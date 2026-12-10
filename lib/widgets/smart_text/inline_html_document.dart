@@ -29,6 +29,7 @@ import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_tokenizer.dart';
+import 'package:otzaria/widgets/smart_text/line_direction.dart';
 import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_css.dart';
 
@@ -73,11 +74,17 @@ class InlineLink {
 
 /// תוכן שורה מוכן לרינדור: [style] הוא סגנון השורה (סגנון כותרת בשורת כותרת).
 class InlineHtmlLine {
-  InlineHtmlLine(this.style, this.document, {required this.isHeading});
+  InlineHtmlLine(
+    this.style,
+    this.document, {
+    required this.isHeading,
+    this.isLtr = false,
+  });
 
   final TextStyle style;
   final InlineHtmlDocument document;
   final bool isHeading;
+  final bool isLtr;
 
   /// קיבוע גובה השורה; נקבע לפי גדלי הגופן בלבד, ולא לפי צבעים וקישורים.
   late final StrutStyle? strutStyle = exactLineHeightStrut(
@@ -189,7 +196,12 @@ class InlineHtmlDocument {
     }
     final document = _InlineBuilder(baseStyle).build(nodes);
     if (document == null) return null;
-    return InlineHtmlLine(baseStyle, document, isHeading: false);
+    return InlineHtmlLine(
+      baseStyle,
+      document,
+      isHeading: false,
+      isLtr: isLtrDominantLine(html, nodes: nodes),
+    );
   }
 
   /// כותרת שהיא כל השורה (`<hN>` בלי attributes): fwfh מציג אותה כבלוק יחיד

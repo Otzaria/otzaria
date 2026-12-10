@@ -18,6 +18,7 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_text.dart';
+import 'package:otzaria/widgets/smart_text/line_direction.dart';
 import 'package:otzaria/widgets/misc/inline_link_targets.dart';
 import 'package:otzaria/widgets/selection/paragraph_selection_container.dart';
 import 'package:otzaria/widgets/smart_text/otzaria_widget_factory.dart';
@@ -253,9 +254,10 @@ class SmartTextWidget extends StatelessWidget {
         }
         final lineStyle = line.style;
         final staticSpan = document.staticSpan;
+        final ltr = line.isLtr;
         final textAlign = settings.justifyText
             ? TextAlign.justify
-            : TextAlign.right;
+            : (ltr ? TextAlign.left : TextAlign.right);
         // רוחב מלא כמו <div> בלוק ב-HtmlWidget - אחרת מסכים שעוטפים שורה
         // ב-Center (הגבלת רוחב קריאה) ימרכזו שורות קצרות בטעות.
         return _withPluginFrames(
@@ -264,32 +266,35 @@ class SmartTextWidget extends StatelessWidget {
             context,
             raisedMarkers,
             lineStyle,
-            SizedBox(
-              key: widgetKey,
-              width: double.infinity,
-              child: staticSpan != null
-                  ? inlineSpanText(
-                      staticSpan,
-                      plainTextLength: document.plainText.length,
-                      style: lineStyle,
-                      strutStyle: line.strutStyle,
-                      textAlign: textAlign,
-                      splitLongLines: !line.isHeading,
-                    )
-                  : InlineHtmlText(
-                      document: document,
-                      style: lineStyle,
-                      strutStyle: line.strutStyle,
-                      textAlign: textAlign,
-                      // ב-HtmlWidget צבע הקישור עובר ב-CSS כ-hex בלי שקיפות.
-                      linkColor: Color(0xFF000000 | linkColor.toARGB32()),
-                      primaryColor: colorScheme.primary,
-                      splitLongLines: !line.isHeading,
-                      onTapUrl: onTapUrl,
-                      onAnchorHover: onAnchorHover,
-                      onAnchorHoverExit: onAnchorHoverExit,
-                      onMiddleClickUrl: onMiddleClickUrl,
-                    ),
+            _withLineDirection(
+              ltr,
+              SizedBox(
+                key: widgetKey,
+                width: double.infinity,
+                child: staticSpan != null
+                    ? inlineSpanText(
+                        staticSpan,
+                        plainTextLength: document.plainText.length,
+                        style: lineStyle,
+                        strutStyle: line.strutStyle,
+                        textAlign: textAlign,
+                        splitLongLines: !line.isHeading,
+                      )
+                    : InlineHtmlText(
+                        document: document,
+                        style: lineStyle,
+                        strutStyle: line.strutStyle,
+                        textAlign: textAlign,
+                        // ב-HtmlWidget צבע הקישור עובר ב-CSS כ-hex בלי שקיפות.
+                        linkColor: Color(0xFF000000 | linkColor.toARGB32()),
+                        primaryColor: colorScheme.primary,
+                        splitLongLines: !line.isHeading,
+                        onTapUrl: onTapUrl,
+                        onAnchorHover: onAnchorHover,
+                        onAnchorHoverExit: onAnchorHoverExit,
+                        onMiddleClickUrl: onMiddleClickUrl,
+                      ),
+              ),
             ),
           ),
         );
@@ -322,7 +327,7 @@ class SmartTextWidget extends StatelessWidget {
           onAnchorHoverExit: onAnchorHoverExit,
           onMiddleClickUrl: onMiddleClickUrl,
           child: HtmlWidget(
-            _wrapWithRtlDivCached(processedHtml, settings.justifyText),
+            _wrapReaderLineCached(processedHtml),
             key: widgetKey,
             // מעל 10K תווים fwfh בונה ב-isolate ומציג קודם גובה 0 — שורת רשימה
             // קופצת אחרי פריים ו-jumpTo מחטיא.
@@ -338,9 +343,36 @@ class SmartTextWidget extends StatelessWidget {
               colorScheme.onSurfaceVariant,
               onAnchorHover != null,
               onOpenBook != null,
+              settings.justifyText,
             ],
             factoryBuilder: _SmartTextWidgetFactory.new,
             customStylesBuilder: (dom.Element element) {
+              // משתמשים בעץ ש-HtmlWidget כבר פרסר עבור עטיפת השורה.
+              if (element.parentNode is dom.DocumentFragment &&
+                  element.attributes.containsKey(_readerLineAttribute)) {
+                final ltr = isLtrDominantLine(
+                  processedHtml,
+                  nodes: element.nodes,
+                );
+                return switch ((ltr, settings.justifyText)) {
+                  (false, false) => const {
+                    'direction': 'rtl',
+                    'text-align': 'right',
+                  },
+                  (false, true) => const {
+                    'direction': 'rtl',
+                    'text-align': 'justify',
+                  },
+                  (true, false) => const {
+                    'direction': 'ltr',
+                    'text-align': 'left',
+                  },
+                  (true, true) => const {
+                    'direction': 'ltr',
+                    'text-align': 'justify',
+                  },
+                };
+              }
               final elementCss = smartTextElementCss(
                 element.localName,
                 element.classes,
@@ -374,6 +406,12 @@ class SmartTextWidget extends StatelessWidget {
       ),
     );
   }
+
+  /// שורה שעיקרה לועזית מוצגת LTR. הטקסט במסלול המהיר ([SelectionFillText])
+  /// לוקח את הכיוון מ-[Directionality]; שורה RTL נשארת בלי עטיפה נוספת.
+  static Widget _withLineDirection(bool ltr, Widget child) => ltr
+      ? Directionality(textDirection: TextDirection.ltr, child: child)
+      : child;
 
   /// הטיפול בלחיצה על קישור, משותף ל-HtmlWidget ולמסלול הספאנים. null — אין
   /// callback, והקישור נפתח בדפדפן.
@@ -450,27 +488,24 @@ class SmartTextWidget extends StatelessWidget {
 
 /// ה-HTML העטוף נשמר לפי ה-HTML המעובד (שמוחזר ממטמון processText), כדי
 /// ש-HtmlWidget יקבל בכל build את אותו מופע ולא ישווה מחרוזת חדשה תו אחר תו.
-final LinkedHashMap<(String, bool), String> _rtlDivCache = LinkedHashMap();
-int _rtlDivCacheChars = 0;
-const int _rtlDivCacheMaxChars = 2 * 1024 * 1024;
+final LinkedHashMap<String, String> _readerLineCache = LinkedHashMap();
+int _readerLineCacheChars = 0;
+const int _readerLineCacheMaxChars = 2 * 1024 * 1024;
+const _readerLineAttribute = 'data-otzaria-reader-line';
 
-String _wrapWithRtlDivCached(String html, bool justifyText) {
-  final key = (html, justifyText);
-  final cached = _rtlDivCache.remove(key);
+String _wrapReaderLineCached(String html) {
+  final cached = _readerLineCache.remove(html);
   if (cached != null) {
-    _rtlDivCache[key] = cached;
+    _readerLineCache[html] = cached;
     return cached;
   }
-  final wrapped = TextRendererService.wrapWithRtlDiv(
-    html,
-    justifyText: justifyText,
-  );
-  if (html.length > _rtlDivCacheMaxChars ~/ 4) return wrapped;
-  _rtlDivCache[key] = wrapped;
-  _rtlDivCacheChars += wrapped.length;
-  while (_rtlDivCacheChars > _rtlDivCacheMaxChars) {
-    final oldest = _rtlDivCache.keys.first;
-    _rtlDivCacheChars -= _rtlDivCache.remove(oldest)!.length;
+  final wrapped = '<div $_readerLineAttribute="">$html</div>';
+  if (html.length > _readerLineCacheMaxChars ~/ 4) return wrapped;
+  _readerLineCache[html] = wrapped;
+  _readerLineCacheChars += wrapped.length;
+  while (_readerLineCacheChars > _readerLineCacheMaxChars) {
+    final oldest = _readerLineCache.keys.first;
+    _readerLineCacheChars -= _readerLineCache.remove(oldest)!.length;
   }
   return wrapped;
 }
