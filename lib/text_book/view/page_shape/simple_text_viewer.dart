@@ -1329,6 +1329,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
   bool _handleCommentaryKeyEvent(KeyEvent event) {
     if (!AppWindowKeys.isActiveWindow(context)) return false;
+    // טאב רקע (TickerMode כבוי) נשאר חי; בחירה ישנה בו לא תחטוף קיצורים.
+    if (!TickerMode.valuesOf(context).enabled) return false;
     // קיצור דינמי על אותו צירוף גובר, ו-KeyboardShortcuts מפעיל אותו.
     if (DynamicShortcutRegistry.instance.match(event) != null) return false;
     final addNoteShortcut =
