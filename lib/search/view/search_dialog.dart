@@ -411,7 +411,9 @@ class _SearchDialogState extends State<SearchDialog> {
     final initialDimensions = FacetHelper.dimensionFacetsOf(
       initialScopeFacets,
     ).toSet();
-    final dimensions = initialDimensions.isNotEmpty
+    // טאב בעריכה כבר חיפש, וההיקף שלו (גם בלי ממדים) הוא מה שמוצג — ההעדפה
+    // השמורה היא הבחירה של חיפוש אחר, ו"עדכן חיפוש" היה מצמצם לפיה בשקט.
+    final dimensions = initialDimensions.isNotEmpty || widget.editTab != null
         ? initialDimensions
         : SearchScopePreferences.loadDimensionFacets();
 
