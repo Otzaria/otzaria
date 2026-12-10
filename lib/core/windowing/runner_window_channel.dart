@@ -56,6 +56,18 @@ class RunnerWindowChannel {
   Future<void> centerMainWindow() =>
       channel.invokeMethod<void>('centerMainWindow');
 
+  /// Windows: WM_CLOSE של הראשי מגיע ל-Dart כ-`closeRequested` במקום להסתיר אותו.
+  Future<void> setCloseGuard(bool enabled) =>
+      _send(_hasRunner, 'setCloseGuard', enabled);
+
+  /// ה-HWND (Windows) או ה-`GtkWindow*` (Linux) של הראשי; null כשאין.
+  Future<int?> mainWindowHandle() => _guarded(
+    _hasRunner,
+    'mainWindowHandle',
+    null,
+    () => channel.invokeMethod<int>('mainWindowHandle'),
+  );
+
   /// האם אפשר לפתוח חלונות נוספים: ריבוי תצוגות פעיל. בלעדיו (macOS בלי
   /// handshake, בלי בעלים) התוכנה בחלון יחיד והאפשרויות מוסתרות.
   static bool get canOpenWindows =>

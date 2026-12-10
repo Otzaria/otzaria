@@ -71,7 +71,7 @@ enum MultiViewEnabler {
 }
 
 /// המרת מסגרות בין Cocoa (ראשית בפינה התחתונה של המסך הראשי) לפינה עליונה גלובלית,
-/// באותה מוסכמה של `getBounds` ב-window_manager, כדי שהחלון הראשי וחלונות Dart יחלקו מרחב.
+/// כמו `bounds` של nativeapi (window_manager 0.7), כדי שהחלון הראשי וחלונות Dart יחלקו מרחב.
 enum ViewWindowGeometry {
   static func topLeft(fromCocoa rect: NSRect, primaryScreenHeight: CGFloat) -> NSRect {
     return NSRect(

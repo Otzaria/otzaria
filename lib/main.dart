@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show FrameCallback;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
@@ -93,6 +93,7 @@ import 'package:otzaria/core/windowing/multiview/linux_webview_host.dart';
 import 'package:otzaria/core/windowing/multiview/multiview_flag.dart';
 import 'package:otzaria/core/windowing/app_quit.dart';
 import 'package:otzaria/core/windowing/dialog_owner.dart';
+import 'package:otzaria/core/windowing/main_window_binding.dart';
 import 'package:otzaria/core/windowing/multiview/view_window_opener.dart';
 import 'package:otzaria/core/windowing/multiview/view_window_scope.dart';
 import 'package:otzaria/core/windowing/dock_progress_listener.dart';
@@ -592,19 +593,27 @@ Future<void> _runAppBootstrap() async {
 
   // הגדרת window_manager לפני runApp.
   if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-    // נשאר על ה-singleton: אתחול ה-backend קודם לקיומו של כל חלון.
-    await StartupTimeline.instance.phase(
+    // הקישור קודם לכל קריאה ל-windowManager; ב-Windows הוא טוען את cnativeapi.dll.
+    final mainHandle = await StartupTimeline.instance.phase(
       'windowManager',
-      windowManager.ensureInitialized,
+      () async {
+        final handle = await MainWindowBinding.bind();
+        await windowManager.ensureInitialized();
+        return handle;
+      },
     );
     if (Platform.isWindows) {
-      // בעלי דיאלוגי הקבצים מהחלון הראשי; בלי לעכב את העלייה.
-      unawaited(
-        windowManager.getId().then<void>(
-          (hwnd) => DialogOwner.mainWindowHwnd = hwnd,
-          onError: (Object e) => debugPrint('main window hwnd failed: $e'),
-        ),
-      );
+      // בעלי דיאלוגי הקבצים מהחלון הראשי; בלי קישור — מהחיפוש של הספרייה.
+      if (mainHandle != null) {
+        DialogOwner.mainWindowHwnd = mainHandle;
+      } else {
+        unawaited(
+          windowManager.getId().then<void>(
+            (hwnd) => DialogOwner.mainWindowHwnd = hwnd,
+            onError: (Object e) => debugPrint('main window hwnd failed: $e'),
+          ),
+        );
+      }
     }
     WindowPersistence.splashMode = true;
     // WindowPersistence היא static ואין לה BuildContext — היא מקבלת את
@@ -1800,17 +1809,17 @@ void _maybeScheduleDebugSecondWindow() {
 
 /// מעביר את סגירת החלון הראשי דרך Dart.
 ///
-/// ⚠️ בלי `setPreventClose(true)` הפלאגין מעביר את `WM_CLOSE` הלאה
-/// ל-`Win32Window::MessageHandler`, שמסתיר את החלון — ואף שורת Dart של
-/// הסגירה אינה רצה: לא ה-flush ([PreCloseRegistry]) ולא השאלה על שינויים.
+/// ⚠️ בלעדיו `Win32Window::MessageHandler` מסתיר את החלון ב-WM_CLOSE, ואף שורת
+/// Dart של הסגירה אינה רצה: לא ה-flush ([PreCloseRegistry]) ולא השאלה על שינויים.
 Future<void> _installWindowCloseHandling() async {
   _appWindowListener = AppWindowListener(window: _appWindow);
   windowManager.addListener(_appWindowListener!);
   final listener = _appWindowListener!;
+  listener.listenToRunner();
   ViewWindowOpener.instance.endProcess = listener.quitFromLastViewWindow;
   // אותו מסלול: עדכון ויציאה מכל החלונות אינם עוברים דרך הסתרת הראשי.
   AppQuit.install(listener.quitFromLastViewWindow);
-  await windowManager.setPreventClose(true);
+  await AppWindowListener.enableCloseHandling();
   await AppWindowListener.enableMacOSCloseHandling();
   if (Platform.isMacOS && MultiViewMode.enabled) {
     // רק אחרי טיפול הסגירה: מכאן סגירת החלון האחרון משאירה את האפליקציה ב-Dock.

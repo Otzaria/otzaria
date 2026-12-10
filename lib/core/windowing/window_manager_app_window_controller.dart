@@ -1,12 +1,18 @@
+import 'dart:ffi' show Pointer;
 import 'dart:io' show Platform;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:nativeapi/nativeapi.dart' as nativeapi;
 
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
+import 'package:otzaria/core/windowing/main_window_binding.dart';
+import 'package:otzaria/core/windowing/multiview/view_window_native.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:win32/win32.dart'
+    show HWND, LPARAM, PostMessage, WM_CLOSE, WPARAM;
+import 'package:window_manager/legacy.dart';
 
 /// המימוש של החלון הראשי: מאציל ל-singleton הגלובלי `windowManager`.
 ///
@@ -43,10 +49,36 @@ final class WindowManagerAppWindowController
   Future<void> startDragging() => windowManager.startDragging();
 
   @override
-  Future<void> close() => windowManager.close();
+  Future<void> close() async {
+    final hwnd = _windowsHwnd;
+    if (hwnd == null) return windowManager.close();
+    // ה-runner מחזיק את WM_CLOSE ומעביר ל-Dart; close של 0.7 יוצא מהתהליך
+    // כשבקשת הסגירה נכשלת.
+    postWindowClose(hwnd);
+  }
+
+  @visibleForTesting
+  static void Function(int hwnd) postWindowClose = (hwnd) => PostMessage(
+    HWND(Pointer.fromAddress(hwnd)),
+    WM_CLOSE,
+    const WPARAM(0),
+    const LPARAM(0),
+  );
 
   @override
-  Future<void> quitApplication() => windowManager.destroy();
+  Future<void> quitApplication() async {
+    // ב-0.7 destroy סוגר רק את החלון, וב-macOS האפליקציה הייתה נשארת ב-Dock.
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      terminateMacOSApplication();
+      return;
+    }
+    await windowManager.destroy();
+  }
+
+  /// `NSApp.terminate`, כמו `destroy` של 0.5.x ב-macOS.
+  @visibleForTesting
+  static void Function() terminateMacOSApplication = () =>
+      nativeapi.Application.instance.quit(0);
 
   @override
   Future<bool> isVisible() => windowManager.isVisible();
@@ -63,11 +95,59 @@ final class WindowManagerAppWindowController
   @override
   Listenable get stateChanges => _WindowManagerStateChanges.instance;
 
-  @override
-  Future<Rect> getBounds() => windowManager.getBounds();
+  /// Windows: ה-HWND שנקשר. דרכו הגבולות הם פיזי חלקי DPR, כמו בגבולות השמורים;
+  /// המרחב הלוגי של nativeapi אחיד בין מסכים, ובמסכים ב-DPI שונה מזיז את הראשית.
+  static int? get _windowsHwnd =>
+      defaultTargetPlatform == TargetPlatform.windows
+      ? debugHwndOverride ?? MainWindowBinding.handle
+      : null;
+
+  @visibleForTesting
+  static int? debugHwndOverride;
+
+  @visibleForTesting
+  static ViewWindowNative physicalNative = const Win32ViewWindowNative();
+
+  /// כמו `getDevicePixelRatio` של window_manager: ה-DPR של ה-implicit view.
+  @visibleForTesting
+  static double Function() devicePixelRatio = () =>
+      PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1.0;
+
+  static double get _dpr {
+    final dpr = devicePixelRatio();
+    return dpr > 0 ? dpr : 1.0;
+  }
+
+  static Rect _scale(Rect r, double f) =>
+      Rect.fromLTWH(r.left * f, r.top * f, r.width * f, r.height * f);
 
   @override
-  Future<void> setBounds(Rect bounds) => windowManager.setBounds(bounds);
+  Future<Rect> getBounds() async {
+    final hwnd = _windowsHwnd;
+    final rect = hwnd == null ? null : await physicalNative.windowRect(hwnd);
+    if (rect == null) return windowManager.getBounds();
+    return _scale(rect, 1 / _dpr);
+  }
+
+  @override
+  Future<void> setBounds(Rect bounds) async {
+    final hwnd = _windowsHwnd;
+    if (hwnd == null) return windowManager.setBounds(bounds);
+    final target = _scale(bounds, _dpr);
+    await physicalNative.setWindowRect(hwnd, target);
+    // מעבר למסך ב-DPI אחר משנה את הגודל ב-WM_DPICHANGED; מחילים שוב, כמו nativeapi.
+    final actual = await physicalNative.windowRect(hwnd);
+    if (actual != null && actual != _rounded(target)) {
+      await physicalNative.setWindowRect(hwnd, target);
+    }
+  }
+
+  static Rect _rounded(Rect r) => Rect.fromLTWH(
+    r.left.roundToDouble(),
+    r.top.roundToDouble(),
+    r.width.roundToDouble(),
+    r.height.roundToDouble(),
+  );
 
   @override
   Future<void> setSize(Size size) => windowManager.setSize(size);

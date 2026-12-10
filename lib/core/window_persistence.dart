@@ -9,9 +9,10 @@ import 'package:otzaria/core/user_state/user_state_slot.dart';
 import 'package:otzaria/core/user_state/window_bounds.dart';
 import 'package:otzaria/core/user_state/window_session_store.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
+import 'package:otzaria/core/windowing/multiview/view_window_native.dart';
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:screen_retriever/screen_retriever.dart';
+import 'package:screen_retriever/legacy.dart';
 
 /// שמירה ושחזור של גבולות החלון הראשי.
 ///
@@ -65,7 +66,7 @@ class WindowPersistence {
 
   static void scheduleSave() => current.scheduleSave();
 
-  /// ה-DPR שאיתו window_manager ממיר לוגי→פיזי (window.devicePixelRatio);
+  /// ה-DPR שאיתו בקר החלון הראשי ממיר פיזי↔לוגי (ה-implicit view);
   /// שימוש באותו מקור מבטיח שההמרות מתבטלות במדויק.
   static double _currentDevicePixelRatio() =>
       _validDevicePixelRatio(PlatformDispatcher.instance.implicitView);
@@ -141,7 +142,7 @@ class WindowPersistence {
     Rect workArea,
     double scale,
   ) {
-    // ScreenRetriever rounds logical coordinates before we convert them back.
+    // פיקסל נוסף לעיגול ההמרה של הגבולות השמורים (לוגי כפול DPR).
     final tolerance = (_invisibleFrameExtent + 1) * scale;
     final tolerated = workArea.inflate(tolerance);
     if (screen.inflate(scale).intersect(workArea) != workArea ||
@@ -171,6 +172,9 @@ class WindowPersistence {
   }
 }
 
+/// אזור העבודה ומסגרת המסך בפיקסלים פיזיים (macOS: נקודות); [screen] רק ב-Windows.
+typedef DisplayArea = ({Rect workArea, Rect? screen, double scale});
+
 /// שמירה ושחזור של גבולות חלון אחד, עם המצב של החלון הזה בלבד.
 ///
 /// המשבצת נקבעת בכל קריאה, כי החלון תופס אותה רק אחרי שהמופע נוצר.
@@ -182,7 +186,9 @@ class WindowPersistenceBinding {
     this._sessions,
     double Function()? devicePixelRatio,
     FlutterView? view,
+    Future<List<DisplayArea>> Function()? displayAreas,
   }) : _window = controller,
+       _displayAreas = displayAreas ?? _platformDisplayAreas,
        _slot = slot ?? (() => UserStateSlot.main),
        _devicePixelRatio =
            devicePixelRatio ??
@@ -191,6 +197,7 @@ class WindowPersistenceBinding {
                : () => WindowPersistence._validDevicePixelRatio(view));
 
   final int? Function() _slot;
+  final Future<List<DisplayArea>> Function() _displayAreas;
 
   /// ה-DPR של התצוגה שהחלון הזה מוצג בה ([view], נקרא בכל שימוש); ברירת
   /// המחדל היא ה-implicit view.
@@ -366,52 +373,54 @@ class WindowPersistenceBinding {
 
   Future<(List<Rect>, Rect)> _boundsAndWorkAreas(Rect bounds) async {
     try {
-      final displays = await screenRetriever.getAllDisplays();
-      final platform = defaultTargetPlatform;
-      final displayRects = <Rect>[];
-      for (final display in displays) {
-        final position = display.visiblePosition;
-        final size = display.visibleSize;
-        if (position == null || size == null) continue;
-        final scale = platform == TargetPlatform.macOS
-            ? 1.0
-            : (display.scaleFactor ?? 1).toDouble();
-        final workArea = WindowPersistence.physicalWorkAreaOrNull(
-          position & size,
-          scale,
-        );
-        if (workArea == null) continue;
-        displayRects.add(workArea);
-        if (platform == TargetPlatform.windows &&
-            displays.length == 1 &&
-            display.scaleFactor != null &&
-            !_pendingMaximize &&
-            !_pendingFullscreen) {
-          // ב-Windows גודל המסך נמדד מהפינה הגלויה עד הקצה הימני־תחתון.
-          // למסך יחיד מקור פיזי ידוע (0, 0), גם כשהפס למעלה או משמאל.
-          final screen = WindowPersistence.physicalWorkAreaOrNull(
-            Rect.fromLTWH(
-              0,
-              0,
-              display.size.width + position.dx,
-              display.size.height + position.dy,
-            ),
-            scale,
+      final areas = await _displayAreas();
+      if (defaultTargetPlatform == TargetPlatform.windows &&
+          areas.length == 1 &&
+          !_pendingMaximize &&
+          !_pendingFullscreen) {
+        final area = areas.single;
+        final screen = area.screen;
+        if (screen != null) {
+          bounds = WindowPersistence._fitOverTaskbar(
+            bounds,
+            screen,
+            area.workArea,
+            area.scale,
           );
-          if (screen != null) {
-            bounds = WindowPersistence._fitOverTaskbar(
-              bounds,
-              screen,
-              workArea,
-              scale,
-            );
-          }
         }
       }
-      return (displayRects, bounds);
+      return ([for (final area in areas) area.workArea], bounds);
     } catch (_) {
       return (const <Rect>[], bounds);
     }
+  }
+
+  /// Windows: ישירות מהמערכת. screen_retriever 0.4 מחזיר את המרחב הלוגי של
+  /// nativeapi, שבמסכים ב-DPI שונה אינו "פיזי חלקי קנה המידה".
+  static Future<List<DisplayArea>> _platformDisplayAreas() async {
+    final platform = defaultTargetPlatform;
+    if (platform == TargetPlatform.windows) {
+      return [
+        for (final m in Win32ViewWindowNative.monitors())
+          (workArea: m.workArea, screen: m.screen, scale: m.scale),
+      ];
+    }
+    final areas = <DisplayArea>[];
+    for (final display in await screenRetriever.getAllDisplays()) {
+      final position = display.visiblePosition;
+      final size = display.visibleSize;
+      if (position == null || size == null) continue;
+      final scale = platform == TargetPlatform.macOS
+          ? 1.0
+          : (display.scaleFactor ?? 1).toDouble();
+      final workArea = WindowPersistence.physicalWorkAreaOrNull(
+        position & size,
+        scale,
+      );
+      if (workArea == null) continue;
+      areas.add((workArea: workArea, screen: null, scale: scale));
+    }
+    return areas;
   }
 
   /// Applies a maximize that was deferred from `restoreIfAny` until after

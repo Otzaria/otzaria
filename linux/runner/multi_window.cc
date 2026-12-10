@@ -78,6 +78,18 @@ bool RestoreLastClosedWindow() {
   return true;
 }
 
+// window_manager 0.7 מדווח show/hide רק על קריאות Dart; ה-runner מסתיר ומציג גם בעצמו.
+void ReportVisibility(bool shown) {
+  if (Main().channel == nullptr) return;
+  g_autoptr(FlValue) value = fl_value_new_bool(shown);
+  fl_method_channel_invoke_method(Main().channel, "visibilityChanged", value,
+                                  nullptr, nullptr, nullptr);
+}
+
+void OnMainWindowShown(GtkWidget*, gpointer) { ReportVisibility(true); }
+
+void OnMainWindowHidden(GtkWidget*, gpointer) { ReportVisibility(false); }
+
 void OnMainWindowDestroyed(GtkWidget*, gpointer) {
   MainWindow& main_window = Main();
   g_clear_object(&main_window.channel);
@@ -146,6 +158,8 @@ void otzaria_multi_window_register_main(GtkWindow* window, FlView* view) {
       main_window.channel, MultiWindowMethodCallCb, nullptr, nullptr);
   g_signal_connect(window, "destroy", G_CALLBACK(OnMainWindowDestroyed),
                    nullptr);
+  g_signal_connect(window, "show", G_CALLBACK(OnMainWindowShown), nullptr);
+  g_signal_connect(window, "hide", G_CALLBACK(OnMainWindowHidden), nullptr);
 }
 
 void otzaria_apply_window_titlebar(GtkWindow* window) {

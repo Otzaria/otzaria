@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 import 'package:otzaria/plugins/services/startup_crash_counter.dart';
 import 'package:otzaria/app_report/services/app_crash_session.dart';
 import 'package:otzaria/app_report/services/app_hang_report.dart';
@@ -300,9 +300,44 @@ class AppWindowListener extends WindowListener {
     return ViewWindowRegistry.instance.windows.isEmpty;
   }
 
+  /// האם בקשות הסגירה מגיעות מה-runner ([listenToRunner]) ולא מ-window_manager.
+  @visibleForTesting
+  static bool? debugCloseFromRunnerOverride;
+
+  static bool get _closeFromRunner =>
+      debugCloseFromRunnerOverride ?? (!kIsWeb && Platform.isWindows);
+
   @override
   void onWindowClose() {
+    // ב-Windows nativeapi מדווח כאן גם על סיום סשן; ה-runner מסנן ושולח closeRequested.
+    if (_closeFromRunner) return;
     unawaited(handleWindowClose());
+  }
+
+  /// אירועי ה-runner של הראשי: WM_CLOSE (Windows) והסתרה/הצגה נייטיביות,
+  /// שב-0.7 אינן מגיעות מ-window_manager. ההסתרה וההצגה עוברות למאזיני `windowManager`.
+  void listenToRunner() {
+    RunnerWindowChannel.channel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'closeRequested':
+          unawaited(handleWindowClose());
+        case 'visibilityChanged':
+          final event = call.arguments == true ? 'show' : 'hide';
+          for (final listener in windowManager.listeners) {
+            listener.onWindowEvent(event);
+          }
+      }
+      return null;
+    });
+  }
+
+  /// מעביר את הסגירה של הראשי ל-Dart: ב-Windows דרך ה-runner, ובשאר דרך window_manager.
+  static Future<void> enableCloseHandling() async {
+    if (_closeFromRunner) {
+      await const RunnerWindowChannel().setCloseGuard(true);
+    } else {
+      await windowManager.setPreventClose(true);
+    }
   }
 
   /// גוף הסגירה, כ-`Future` שאפשר להמתין לו.
@@ -653,12 +688,6 @@ class AppWindowListener extends WindowListener {
           exit(0);
         }
 
-        // ⚠️ `setPreventClose(true)` נקבע לפני `runApp`, ולכן
-        // `window_manager` בולע את `WM_CLOSE` ומחזיר `-1` — כלומר מסלול
-        // ה-hide אינו נגיש בחלון הראשי, וכל מסלולי הסגירה שלו (X, Alt+F4,
-        // "סיים משימה") עוברים דרך Dart. זו הסיבה שהמעבר ל"מוסתר ולא
-        // נהרס" לא השאיר את התהליך תלוי.
-        await windowManager.setPreventClose(false);
         // ⚠️ macOS/Linux בלבד. ב-Windows המסלול הסתיים ב-`exit(0)` שמעל —
         // ראו האזהרה בתיעוד של `quitApplication`.
         await allowMacOSApplicationTermination();
@@ -697,8 +726,7 @@ class AppWindowListener extends WindowListener {
 
   @override
   void onWindowEvent(String eventName) {
-    // window_manager forwards native show/hide through the generic callback.
-    // They have no dedicated WindowListener callbacks and need not change focus.
+    // show/hide מ-windowManager.show/hide ומה-runner ([listenToRunner]).
     if (eventName == 'hide') {
       PluginRuntimeDispatcher.instance.setWindowShown(false);
     } else if (eventName == 'show') {

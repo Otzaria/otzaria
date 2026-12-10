@@ -32,11 +32,8 @@ static void splash_method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
   fl_method_call_respond(call, response, &error);
 }
 
-// NOTE: the main window is intentionally NOT shown on the first frame — it
-// stays hidden until Dart reveals it (window_manager.show in presentMainWindow)
-// once the active tab's content is ready, so it appears directly at its final
-// size/position with content. The native splash window (see splash_window.cc)
-// provides the visible floating icon until then.
+// The main window stays hidden until Dart reveals it (`windowManager.show` in
+// presentMainWindow); the native splash (splash_window.cc) is visible meanwhile.
 
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
@@ -67,9 +64,8 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
-  // Realize the view so the engine starts rendering into the (still hidden)
-  // window surface. The window itself is shown only at reveal (Dart calls
-  // window_manager.show), so it appears directly at its final size with content.
+  // Renders into the still-hidden window, which `windowManager.show` reveals
+  // at its final size with content.
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));

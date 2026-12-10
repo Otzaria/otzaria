@@ -593,15 +593,24 @@ bool FlutterWindow::OnCreate() {
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
-        // סוגר את החלון הזה, בדחייה לאיטרציה הבאה של לולאת ההודעות.
-        //
-        // ⚠️ `windowManager.destroy()` קורא ל-`DestroyWindow` מתוך טיפול
-        // בערוץ, כלומר מתוך ריצת ה-Dart של החלון — הריסת המנוע משם היא
-        // ריאנטרנטית ומפילה את התהליך. ראו `kMsgDeferredDestroy`.
+        // סוגר את החלון הזה בדחייה: הריסה מתוך ריצת ה-Dart של החלון ריאנטרנטית
+        // ומפילה את התהליך. ראו `kMsgDeferredDestroy`.
         if (call.method_name() == "closeSelf") {
           const HWND self = GetHandle();
           if (self) ::PostMessageW(self, kMsgDeferredDestroy, 0, 0);
           result->Success();
+          return;
+        }
+        if (call.method_name() == "setCloseGuard") {
+          const auto* enabled = std::get_if<bool>(call.arguments());
+          close_guard_ = enabled != nullptr && *enabled;
+          result->Success();
+          return;
+        }
+        // window_manager 0.7 נקשר לחלון הזה במפורש (main_window_binding.dart).
+        if (call.method_name() == "mainWindowHandle") {
+          result->Success(flutter::EncodableValue(
+              static_cast<int64_t>(reinterpret_cast<intptr_t>(GetHandle()))));
           return;
         }
         if (call.method_name() == "centerMainWindow") {
@@ -1233,6 +1242,23 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case WM_CLOSE:
+      // nativeapi אינו מאפשר לבטל WM_CLOSE ישיר; Dart מחליט ומסתיר ב-closeSelf.
+      if (close_guard_ && multiwindow_channel_) {
+        multiwindow_channel_->InvokeMethod("closeRequested", nullptr);
+        return 0;
+      }
+      break;
+
+    case WM_SHOWWINDOW:
+      // 0.7 מדווח show/hide רק על קריאות Dart; הסתרה והצגה של ה-runner מכאן.
+      if (multiwindow_channel_) {
+        multiwindow_channel_->InvokeMethod(
+            "visibilityChanged",
+            std::make_unique<flutter::EncodableValue>(wparam != FALSE));
+      }
+      break;
+
     case WM_FONTCHANGE:
       if (flutter_controller_ && flutter_controller_->engine()) {
         flutter_controller_->engine()->ReloadSystemFonts();
