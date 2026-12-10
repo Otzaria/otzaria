@@ -28,6 +28,7 @@ import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 
 import '../../../reports/reporting_test_pump.dart';
+import '../../../helpers/report_source_library.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/reading_toc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
@@ -310,7 +311,7 @@ void main() {
       await _pumpView(
         tester,
         continuous: continuous,
-        book: TextBook(title: 'ספר בדיקה', id: 7),
+        book: await useReportSourceLibrary(tester, _lines),
       );
       await tester.tapAt(
         _textBox(tester, 'שלישית').center,
@@ -341,8 +342,8 @@ void main() {
         tester,
         continuous: continuous,
         selectedIndex: 0,
-        book: TextBook(title: 'ספר בדיקה', id: 7),
-        data: const ['פסקה ראשונה', 'אמר רבי יוחנן הלכה', 'פסקה שלישית'],
+        book: await useReportSourceLibrary(tester, _reportLines),
+        data: _reportLines,
         linksByLine: {
           2: [_anchorLink],
         },
@@ -371,6 +372,8 @@ void main() {
     });
   }
 }
+
+const _reportLines = ['פסקה ראשונה', 'אמר רבי יוחנן הלכה', 'פסקה שלישית'];
 
 final _hiddenInCopy = TextDisplayPolicy.empty.merged(
   TextDisplayBookClass.general,

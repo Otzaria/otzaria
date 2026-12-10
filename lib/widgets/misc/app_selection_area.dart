@@ -28,6 +28,12 @@ typedef AppSelectionActionsBuilder = List<AppSelectionAction> Function(
   String? selectedText,
 );
 
+typedef DeferredAppSelectionActionBuilder =
+    Future<AppSelectionAction?> Function(
+      BuildContext context,
+      String? selectedText,
+    );
+
 /// אזור בחירת טקסט שמציג בלחיצה ימנית את תפריט ההקשר של אוצריא
 /// (במקום תפריט ברירת המחדל של Flutter). לתוכן קריא כללי —
 /// דיאלוגים, חלוניות וכותרות.
@@ -37,6 +43,7 @@ class AppSelectionArea extends StatefulWidget {
     required this.child,
     this.protection,
     this.additionalActionsBuilder,
+    this.deferredActionBuilder,
     this.extraMenuEntries,
   });
 
@@ -52,6 +59,9 @@ class AppSelectionArea extends StatefulWidget {
 
   /// הבחירה נלכדת בעת פתיחת התפריט; null מאפשר פעולה על הקטע כולו.
   final AppSelectionActionsBuilder? additionalActionsBuilder;
+
+  /// פעולה שתוצג בתפריט הפתוח לאחר בירור זמינותה.
+  final DeferredAppSelectionActionBuilder? deferredActionBuilder;
 
   @override
   State<AppSelectionArea> createState() => AppSelectionAreaState();
@@ -120,7 +130,29 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
   Widget _buildTouchToolbar(BuildContext context, SelectableRegionState state) {
     final additionalActions =
         widget.additionalActionsBuilder?.call(this.context, _selectedText) ??
-        const [];
+        const <AppSelectionAction>[];
+    final pending = widget.deferredActionBuilder?.call(
+      this.context,
+      _selectedText,
+    );
+    if (pending == null) {
+      return _touchToolbar(context, state, additionalActions);
+    }
+    return FutureBuilder<AppSelectionAction?>(
+      future: pending,
+      builder: (context, snapshot) => _touchToolbar(
+        context,
+        state,
+        [...additionalActions, ?snapshot.data],
+      ),
+    );
+  }
+
+  Widget _touchToolbar(
+    BuildContext context,
+    SelectableRegionState state,
+    List<AppSelectionAction> additionalActions,
+  ) {
     final shareLabel = context.settingsText('שתף');
     return AdaptiveTextSelectionToolbar.buttonItems(
       anchors: state.contextMenuAnchors,
@@ -196,6 +228,13 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
     _selectedText = selection?.plainText;
   }
 
+  AppContextMenuEntry _menuEntryForAction(AppSelectionAction action) =>
+      AppContextMenuEntry(
+        label: action.label,
+        icon: action.icon,
+        onTap: action.onPressed,
+      );
+
   @override
   Widget build(BuildContext context) {
     final platform = Theme.of(context).platform;
@@ -217,7 +256,8 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
               touchLongPressBehavior:
                   platform == TargetPlatform.windows &&
                       widget.extraMenuEntries == null &&
-                      widget.additionalActionsBuilder == null
+                      widget.additionalActionsBuilder == null &&
+                      widget.deferredActionBuilder == null
                   ? TouchLongPressBehavior.selectText
                   : TouchLongPressBehavior.openMenu,
               openOnLongPress: !useNativeTouchMenu,
@@ -236,6 +276,10 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
               },
               menuBuilder: (menuContext, position) {
                 final text = _textToCopyAt(position);
+                final pending = widget.deferredActionBuilder?.call(
+                  context,
+                  text,
+                );
                 final extras =
                     widget.extraMenuEntries?.call(menuContext, position) ??
                     const <AppContextMenuEntry>[];
@@ -255,10 +299,15 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
                   for (final action
                       in widget.additionalActionsBuilder?.call(context, text) ??
                           const <AppSelectionAction>[])
+                    _menuEntryForAction(action),
+                  if (pending != null)
                     AppContextMenuEntry(
-                      label: action.label,
-                      icon: action.icon,
-                      onTap: action.onPressed,
+                      label: null,
+                      enabled: false,
+                      deferredEntry: pending.then(
+                        (action) =>
+                            action == null ? null : _menuEntryForAction(action),
+                      ),
                     ),
                 ];
               },

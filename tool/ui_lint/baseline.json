@@ -424,7 +424,6 @@
         {"scope":"_PaneDragFeedback.build","fp":"a9c1e30c","n":1}
       ],
       "lib/text_book/view/error_report_dialog.dart": [
-        {"scope":"_RegularReportTabState.build","fp":"2d3a28a0","n":1},
         {"scope":"_ReportDetailRow.build","fp":"2d3a28a0","n":1}
       ],
       "lib/text_book/view/page_shape/page_shape_screen.dart": [
@@ -664,8 +663,7 @@
         {"scope":"_SettingsContentPaneState.build","fp":"6cb1f15f","n":1}
       ],
       "lib/text_book/view/error_report_dialog.dart": [
-        {"scope":"_RegularReportTabState._buildDictaSelfEditBanner","fp":"2797d389","n":1},
-        {"scope":"_RegularReportTabState.build","fp":"3bee9d82","n":1}
+        {"scope":"_RegularReportTabState._buildDictaSelfEditBanner","fp":"2797d389","n":1}
       ],
       "lib/text_book/view/text_book_export_dialog.dart": [
         {"scope":"showTextBookExportDialog","fp":"06da8626","n":1}
@@ -919,7 +917,6 @@
     },
     "UIL-027": {
       "lib/text_book/view/error_report_dialog.dart": [
-        {"scope":"_RegularReportTabState.build","fp":"830ee01f","n":1},
         {"scope":"_RegularReportTabState.build","fp":"e85ce32c","n":1}
       ],
       "lib/text_book/view/text_correction_editor.dart": [

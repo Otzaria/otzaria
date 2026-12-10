@@ -14,6 +14,7 @@ import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -110,6 +111,7 @@ void main() {
     ReportedErrorData(
       selectedText: 'quoted text',
       errorDetails: draft.state.form['details'] as String,
+      correction: _correction,
     ),
     target['bookTitle'] as String,
     'reference 7',
@@ -117,6 +119,7 @@ void main() {
     7,
     'unchanged surrounding context',
     'qa-library',
+    source: _source,
     reportId: reportId ?? draft.reportId,
   );
 
@@ -171,10 +174,11 @@ void main() {
       expect(
         await ErrorReportHelper.queueReportForLater(
           context,
-          const ReportedErrorData(
+          ReportedErrorData(
             selectedText: 'quoted text',
             errorDetails: firstText,
             senderEmail: 'confirmed@example.com',
+            correction: _correction,
           ),
           target['bookTitle'] as String,
           'reference 7',
@@ -182,6 +186,7 @@ void main() {
           7,
           'unchanged surrounding context',
           'qa-library',
+          source: _source,
         ),
         isTrue,
       );
@@ -265,3 +270,15 @@ void main() {
     });
   });
 }
+
+/// כל דיווח על ספר הוא הצעת תיקון על שורת מקור.
+final _correction = TextCorrection.wholeLine(
+  originalLine: 'quoted text',
+  proposedText: 'quoted text.',
+);
+const _source = ReportSourceSnapshot(
+  bookId: 1,
+  lineIndex: 6,
+  heRef: null,
+  originalLine: 'quoted text',
+);

@@ -114,11 +114,6 @@ abstract class ReportMessages {
   static String reportSubject(String bookTitle) => 'דיווח על טעות: $bookTitle';
 
   static const String proposalIdentical =
-      'ההצעה זהה למקור. יש לשנות את הטקסט או לבחור "מחיקת הקטע". '
-      'אם אין הצעה — יש לבחור "דיווח חופשי".';
-
-  /// [proposalIdentical] כשאין דיווח חופשי (ספריא, issue #7003).
-  static const String proposalIdenticalNoFreeText =
       'ההצעה זהה למקור. יש לשנות את הטקסט או לבחור "מחיקת הקטע".';
 
   static const proposalTooLongTemplate =
@@ -128,18 +123,24 @@ abstract class ReportMessages {
 
   static const originalTooLongTemplate =
       'השורה המקורית ארוכה מ-{max} תווים, ולכן לא ניתן להציע לה תיקון '
-      'מובנה. ניתן לשלוח דיווח חופשי.';
+      'מובנה ולא ניתן לדווח עליה מכאן.';
   static String originalTooLong(int maxLength) =>
       originalTooLongTemplate.replaceAll('{max}', '$maxLength');
 
   static const String invalidCharacters =
       'הטקסט מכיל תו פגום (חצי מתו מורכב, כמו אימוג׳י שנקטע), ולכן לא ניתן '
-      'לשלוח אותו כהצעה מדויקת. יש למחוק את התו או לשלוח דיווח חופשי.';
-
-  /// [invalidCharacters] כשאין דיווח חופשי (ספריא, issue #7003).
-  static const String invalidCharactersNoFreeText =
-      'הטקסט מכיל תו פגום (חצי מתו מורכב, כמו אימוג׳י שנקטע), ולכן לא ניתן '
       'לשלוח אותו כהצעה מדויקת. יש למחוק את התו.';
+
+  /// אין שורת מקור מאומתת (ספר אישי, קובץ חיצוני, מהדורה, הערת שוליים, מפרש
+  /// שלא אותר): דיווח נשלח רק כהצעת תיקון מובנית, ולכן הטופס לא נפתח.
+  static const String correctionUnavailable =
+      'לא ניתן לדווח על קטע זה: דיווח על טעות נשלח רק כהצעת תיקון לשורה '
+      'מזוהה במאגר הספרייה.';
+
+  /// טיוטה מגרסה קודמת שנשמרה כדיווח חופשי, בלי עורך תיקון.
+  static const String correctionUnavailableForDraft =
+      'טיוטה זו נשמרה בלי הצעת תיקון, ולכן אי אפשר לשלוח אותה. '
+      'אפשר להעתיק ממנה את הפירוט ולהשליך אותה.';
 
   static const String proposalNeedsDetailsOrChange =
       'בלי הצעה יש לפרט מהי הטעות.';
