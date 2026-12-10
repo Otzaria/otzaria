@@ -5,7 +5,6 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/utils/file/windows_library_preload.dart';
 import 'package:pdfrx/pdfrx.dart';
-import 'package:pdfrx_engine/native_worker.dart';
 
 /// ב-Windows כל כניסה ל-pdfrx ממתינה לטעינת pdfium.dll ב-`LoadLibraryW` (FFI, safepoint);
 /// `DynamicLibrary.open` של pdfrx אינו safepoint, וסריקת אנטי-וירוס בו עוצרת את ה-GC.
@@ -261,13 +260,18 @@ class _CooperativePdfiumPreloadGate extends PdfiumPreloadGate
 
   @override
   Future<R> computeCooperativeTask<M, R>(
-    BackgroundWorkerTask<R> Function(M) createTask,
-    M message,
-  ) async {
+    BackgroundWorkerTask<R> Function(M message, int? nativeDocumentHandle)
+    createTask,
+    M message, {
+    PdfDocument? document,
+    BackgroundWorkerPriority? priority,
+  }) async {
     await _waitForPreload();
     return (_inner as PdfrxCooperativeTaskRunner).computeCooperativeTask(
       createTask,
       message,
+      document: document,
+      priority: priority,
     );
   }
 }

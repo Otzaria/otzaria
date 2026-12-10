@@ -1369,39 +1369,36 @@ packages:
   pdfium_dart:
     dependency: "direct main"
     description:
-      path: "packages/pdfium_dart"
-      ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
-      resolved-ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
-      url: "https://github.com/Otzaria/pdfrx"
-    source: git
+      name: pdfium_dart
+      sha256: b8cfc581c0267075f7052d803a46bbc05c7b3ced8537f432060366edd61679aa
+      url: "https://pub.dev"
+    source: hosted
     version: "0.4.4"
   pdfium_flutter:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "packages/pdfium_flutter"
-      ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
-      resolved-ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
-      url: "https://github.com/Otzaria/pdfrx"
-    source: git
+      name: pdfium_flutter
+      sha256: "58a7a43d562c29a4f214a35f5c87b3dcb75ebb4b2ea689113a4dc367b08a1842"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.4.4"
   pdfrx:
     dependency: "direct main"
     description:
       path: "packages/pdfrx"
-      ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
-      resolved-ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
+      ref: b4e99565906647264e4c386734d0461b401855fd
+      resolved-ref: b4e99565906647264e4c386734d0461b401855fd
       url: "https://github.com/Otzaria/pdfrx"
     source: git
-    version: "3.2.0"
+    version: "3.6.0"
   pdfrx_engine:
     dependency: "direct main"
     description:
-      path: "packages/pdfrx_engine"
-      ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
-      resolved-ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
-      url: "https://github.com/Otzaria/pdfrx"
-    source: git
-    version: "0.10.0"
+      name: pdfrx_engine
+      sha256: "6ae12fe1a35c901ec310b31732cfc100f203433fd92c0cd0a833d9937a651a75"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.10.6"
   petitparser:
     dependency: "direct overridden"
     description:
