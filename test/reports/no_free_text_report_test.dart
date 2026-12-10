@@ -22,6 +22,27 @@ import '../test_helpers/memory_cache_provider.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  /// ממתין ל-I/O של פתיחת הדיווח עד שמופיע הטופס או ההודעה, ולא מספר צעדים
+  /// קבוע (בעומס הקריאה מהמסד מתארכת).
+  Future<void> waitForReportOutcome(
+    WidgetTester tester,
+    BuildContext context,
+  ) async {
+    final message = find.text(
+      reportText(context, ReportMessages.correctionUnavailable),
+    );
+    for (var i = 0; i < 500; i++) {
+      if (message.evaluate().isNotEmpty ||
+          find.byType(RegularReportTab).evaluate().isNotEmpty) {
+        return;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, false);
@@ -170,12 +191,7 @@ void main() {
         reportNote: reportNote,
       ),
     );
-    for (var i = 0; i < 40; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-    }
+    await waitForReportOutcome(tester, context);
     return context;
   }
 
@@ -248,10 +264,7 @@ void main() {
         reportBook: TextBook(title: 'ספר אישי', source: BookSource.user),
       ),
     );
-    for (var i = 0; i < 20; i++) {
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await tester.pump(const Duration(milliseconds: 50));
-    }
+    await waitForReportOutcome(tester, context);
     await tester.pumpAndSettle();
 
     expect(find.byType(RegularReportTab), findsNothing);
