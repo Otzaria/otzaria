@@ -275,8 +275,8 @@ line (the tool prints the URL).
 
 Windows Release builds must bundle the patched `flutter_windows.dll` pinned in
 `.github/otzaria-engine/releases.json` (`architectures.<arch>.engineBinarySha256`). Its patches include
-`070-d3d-multithread-protection-196991`; without it, PDF page texture uploads crash inside Intel's D3D11 driver
-(`igd10um64xe.DLL`, `0xc0000005` / `0xc0000374`, #7061). Stock Flutter 3.50.1 has the same engine revision but
+`070-d3d-multithread-protection-196991`, which mitigates D3D11 crashes like the ones reported while viewing PDFs
+(`#7061`, `igd10um64xe.DLL`, `0xc0000005` / `0xc0000374`). Stock Flutter 3.50.1 has the same engine revision but
 not the patch, so `flutter --version` cannot tell them apart. Debug and Profile builds use the official engine by
 design (`nativeModeScope`).
 
@@ -291,10 +291,10 @@ design (`nativeModeScope`).
 - **The build checks it.** The Release install step (`tool/ci/check_flutter_engine.cmake`) hashes the bundled DLL
   and prints `otzaria: warning OTZENGINE: flutter_windows.dll is not the pinned patched engine` when it differs. It
   is a warning, not an error: such a build is fine for local testing but must not be given to users.
-- **Reports show it.** App reports carry `flutterEngine` (`sha256`, `verdict`). CI builds pass
-  `--dart-define=OTZARIA_ENGINE_SHA256=…`, so `verdict` is `patched` or `notPatched`; a local Release build is
-  `unverified` — compare `sha256` with `releases.json` at the report's build commit. A GPU-driver crash in a build
-  without `Build commit` is most likely a local build with a stock engine.
+- **Reports show it.** `reportingRunFlutterEngine` (`sha256`, `verdict`) describes the engine in the run that
+  generated the report, which may follow an update since the crash. Official Release builds pass
+  `--dart-define=OTZARIA_ENGINE_SHA256=…` and report `patched` or `notPatched`. For a local Release build
+  reporting `unverified`, compare `sha256` with `releases.json` at the reporting build's commit.
 
 ## Developer diagnostics (measuring the real app)
 
