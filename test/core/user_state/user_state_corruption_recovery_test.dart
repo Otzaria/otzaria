@@ -27,6 +27,7 @@ void main() {
       .listSync()
       .map((e) => e.uri.pathSegments.last)
       .where((name) => name.startsWith('user_state.db.corrupt-'))
+      .where((name) => !name.endsWith('-wal') && !name.endsWith('-shm'))
       .toList();
 
   group('isCorruptionError', () {
@@ -92,6 +93,50 @@ void main() {
     expect(session!.tabsJson, '[{"a":1}]');
     expect(session.currentIndex, 2);
     expect(asideFiles(), isNotEmpty);
+  });
+
+  test('פגם שני באותו נתיב זורק את שגיאת SQLite ולא מנסה שוב', () async {
+    File(path).writeAsBytesSync(List.filled(8192, 0x42));
+    db = UserStateDatabase.openAt(path);
+    await WindowSessionStore(database: db)
+        .save(1, tabsJson: '[]', currentIndex: 0);
+    db!.close();
+    File(path).writeAsBytesSync(List.filled(8192, 0x42));
+
+    await expectLater(
+      WindowSessionStore(database: db).save(1, tabsJson: '[]', currentIndex: 0),
+      throwsA(isA<SqliteException>()),
+    );
+    expect(asideFiles(), hasLength(1));
+  });
+
+  test('נתיב אחר באותה הפעלה משוחזר בנפרד', () async {
+    File(path).writeAsBytesSync(List.filled(8192, 0x42));
+    db = UserStateDatabase.openAt(path);
+    await WindowSessionStore(database: db)
+        .save(1, tabsJson: '[]', currentIndex: 0);
+
+    final other = '${tmp.path}${Platform.pathSeparator}other.db';
+    File(other).writeAsBytesSync(List.filled(8192, 0x42));
+    db!.overridePath(other);
+    final store = WindowSessionStore(database: db);
+    await store.save(1, tabsJson: '[]', currentIndex: 4);
+
+    expect((await store.load(1))!.currentIndex, 4);
+  });
+
+  test('mutate על טבלה פגומה רץ שוב על המסד החדש', () async {
+    final seed = UserStateDatabase.openAt(path);
+    await UserStateListStore(database: seed).write('history', 'items', ['a']);
+    seed.close();
+    _corruptRootPage(path, 'lists');
+
+    db = UserStateDatabase.openAt(path);
+    final lists = UserStateListStore(database: db);
+    await lists.mutate('history', 'items', (items) => [...items, 'b']);
+
+    expect(await lists.read('history', 'items'), ['b']);
+    expect(asideFiles(), hasLength(1));
   });
 }
 

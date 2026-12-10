@@ -31,6 +31,8 @@ class UserStateDatabase {
   List<(String, List<Object?>)>? _openWriteBatch;
   Future<void>? _writeTail;
   Future<bool>? _recovery;
+  String? _recoveredPath;
+  int _recoveryAttempts = 0;
 
   /// הפתיחה האחרונה יצרה את הקובץ — אין בו עדיין גרסת סכמה.
   bool get createdOnOpen => _createdOnOpen;
@@ -61,12 +63,16 @@ class UserStateDatabase {
     if (open != null) return open;
     final path =
         _pathOverride ?? await AppPaths.resolveNotesDbPath('user_state.db');
+    // בזמן השחזור הקובץ החדש עוד נכתב; פתיחה מקבילה הייתה דורסת חיבור.
+    if (_recovery case final running?) await running;
     if (_database case final db?) return db;
     try {
       return _database = _open(path);
     } catch (error) {
       if (!isCorruptionError(error) || !await _recover(path, error)) rethrow;
-      return _database!;
+      final db = _database;
+      if (db == null) rethrow;
+      return db;
     }
   }
 
@@ -272,10 +278,21 @@ class UserStateDatabase {
         }.contains(code & 0xFF);
   }
 
-  /// פעם אחת בהפעלה: מעביר את הקובץ הפגום הצידה, מעתיק ממנו למסד חדש את
+  /// פעם אחת לכל נתיב: מעביר את הקובץ הפגום הצידה, מעתיק ממנו למסד חדש את
   /// השורות שעוד נקראות, ופותח את החדש. `false` — המסד נשאר כמו שהיה.
-  Future<bool> _recover(String path, Object error) =>
-      _recovery ??= _recoverOnce(path, error);
+  Future<bool> _recover(String path, Object error) {
+    if (_recovery case final running?) return running;
+    if (_recoveredPath == path || _recoveryAttempts >= 3) {
+      return Future.value(false);
+    }
+    _recoveryAttempts++;
+    final run = _recovery = _recoverOnce(path, error).then((recovered) {
+      if (recovered) _recoveredPath = path;
+      return recovered;
+    });
+    run.whenComplete(() => _recovery = null).ignore();
+    return run;
+  }
 
   Future<bool> _recoverOnce(String path, Object error) async {
     final db = _database;
@@ -291,11 +308,21 @@ class UserStateDatabase {
       if (db != null) _reopenBestEffort(path);
       return false;
     }
-    for (final suffix in const ['-wal', '-shm']) {
+    // WAL ישן ליד המסד החדש היה מוחל עליו; אם אינו זז — מחזירים הכול.
+    final wal = File('$path-wal');
+    try {
+      if (wal.existsSync()) wal.renameSync('$aside-wal');
+    } catch (walError) {
+      _logRecovery(error, {'העברת ה-WAL נכשלה': '$walError'});
       try {
-        File('$path$suffix').renameSync('$aside$suffix');
+        File(aside).renameSync(path);
       } catch (_) {}
+      _reopenBestEffort(path);
+      return false;
     }
+    try {
+      File('$path-shm').renameSync('$aside-shm');
+    } catch (_) {}
     Map<String, int> salvaged = const {};
     try {
       salvaged = debugWriteInline
