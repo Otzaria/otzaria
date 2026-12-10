@@ -80,13 +80,16 @@ class GoogleCalendarRepository {
     required DateTime timeMin,
     required DateTime timeMax,
     required bool interactive,
+    required bool Function() canContinue,
   }) async {
     final apiClient = await _service.getApiClient(interactive: interactive);
     if (apiClient == null) return null;
 
     try {
+      if (!canContinue()) return null;
       final calendarColorIndices = await _loadGoogleCalendarColorIndices(
         apiClient.api,
+        canContinue,
       );
       final merger = _GoogleEventsMerger(
         existing: existingEvents(),
@@ -99,6 +102,7 @@ class GoogleCalendarRepository {
         try {
           String? pageToken;
           do {
+            if (!canContinue()) return null;
             final result = await apiClient.api.events
                 .list(
                   calendarId,
@@ -129,6 +133,7 @@ class GoogleCalendarRepository {
       if (!allCalendarsLoaded) return merger.events;
       for (final MapEntry(key: series, value: calendarId)
           in merger.seriesToCheck.entries) {
+        if (!canContinue()) return null;
         try {
           final master = await apiClient.api.events
               .get(calendarId, series)
@@ -197,11 +202,13 @@ class GoogleCalendarRepository {
 
   Future<Map<String, int>> _loadGoogleCalendarColorIndices(
     cal.CalendarApi api,
+    bool Function() canContinue,
   ) async {
     final colors = <String, int>{};
     try {
       String? pageToken;
       do {
+        if (!canContinue()) break;
         final page = await api.calendarList
             .list(pageToken: pageToken)
             .timeout(_apiTimeout);

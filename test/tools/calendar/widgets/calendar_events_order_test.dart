@@ -892,4 +892,40 @@ void main() {
       expect(cellTaps, 1);
     });
   });
+  group('CalendarEventsPanel — מצב מנותק (#6996)', () {
+    Future<void> pumpGooglePanel(
+      WidgetTester tester, {
+      required bool isOfflineMode,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider.value(
+            value: cubit,
+            child: Scaffold(
+              body: SizedBox(
+                width: 600,
+                height: 900,
+                child: CalendarEventsPanel(
+                  state: cubit.state.copyWith(googleCalendarEnabled: true),
+                  isOfflineMode: isOfflineMode,
+                  onCreateEvent: ({existingEvent, specificDate}) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('במצב מנותק אין כפתור התחברות ל-Google', (tester) async {
+      await pumpGooglePanel(tester, isOfflineMode: true);
+      expect(find.byTooltip('חבר ל-Google'), findsNothing);
+    });
+
+    testWidgets('במצב מחובר כפתור ההתחברות ל-Google נשאר', (tester) async {
+      await pumpGooglePanel(tester, isOfflineMode: false);
+      expect(find.byTooltip('חבר ל-Google'), findsOneWidget);
+    });
+  });
 }
