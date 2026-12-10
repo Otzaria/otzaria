@@ -76,6 +76,41 @@ void main() {
     });
   });
 
+  test('חיפושים שהסתיימו נשמרים לדוח, חמשת האחרונים בלבד', () {
+    fakeAsync((async) {
+      final searches = registry(async);
+      for (var i = 0; i < ActiveLexicalSearches.recentLimit + 2; i++) {
+        final search = searches.start(query);
+        async.elapse(const Duration(seconds: 2));
+        search.onEvent(received: i, total: 10);
+        search.finish(i.isEven ? 'completed' : 'cancelled');
+      }
+
+      final recent = searches.collect()['recent'] as List;
+      expect(recent, hasLength(ActiveLexicalSearches.recentLimit));
+      final first = recent.first as Map;
+      final last = recent.last as Map;
+      expect(first['id'], 3);
+      expect(last['id'], 7);
+      expect(last['outcome'], 'completed');
+      expect(last['durationMs'], 2000);
+      expect(last['received'], 6);
+      expect(last['total'], 10);
+      expect(last['query'], query);
+      expect(last['endedAt'], isA<String>());
+    });
+  });
+
+  test('סיום כפול אינו מוסיף רשומה', () {
+    fakeAsync((async) {
+      final searches = registry(async);
+      final search = searches.start(query);
+      search.finish('completed');
+      search.finish('cancelled');
+      expect(searches.collect()['recent'], hasLength(1));
+    });
+  });
+
   test('חיפוש שלא הסתיים בזמן נרשם פעם אחת, ובסיומו נרשם המשך', () {
     fakeAsync((async) {
       final searches = registry(async);
