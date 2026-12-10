@@ -20,7 +20,6 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/core/app_runtime_reset.dart';
 import 'package:otzaria/core/update_check_frequency.dart';
-import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/app_quit.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
 import 'package:otzaria/settings/engine/settings_engine_exports.dart';
@@ -183,14 +182,6 @@ class SystemSettingsTab extends StatefulWidget {
       tab: SettingsTab.system,
       cardId: 'system.semanticData',
       keywords: ['סמנטי', 'הורדה', 'רישיון'],
-    ),
-    SettingsSearchEntry(
-      id: 'system.advanced.restoreAllWindows',
-      title: 'שחזר את כל החלונות בהפעלה',
-      subtitle: 'פתיחת כל החלונות מחדש בהפעלה הבאה',
-      tab: SettingsTab.system,
-      cardId: 'system.advanced',
-      keywords: ['חלון', 'חלונות', 'הפעלה', 'שחזור', 'מופעל', 'לא מופעל'],
     ),
     SettingsSearchEntry(
       id: 'system.advanced.backup',
@@ -1300,22 +1291,6 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
       cardId: 'system.advanced',
       title: context.settingsText('מתקדם'),
       children: [
-        if (RunnerWindowChannel.canOpenWindows)
-          SettingsSwitchTile(
-            icon: FluentIcons.window_apps_24_regular,
-            title: context.settingsText('שחזר את כל החלונות בהפעלה'),
-            subtitle: state.restoreAllWindows
-                ? context.settingsText(
-                    'אחרי "יציאה מכל החלונות", כל החלונות ייפתחו שוב במקומם',
-                  )
-                : context.settingsText(
-                    'אחרי "יציאה מכל החלונות", הכרטיסיות של כולם ייפתחו בחלון אחד',
-                  ),
-            value: state.restoreAllWindows,
-            onChanged: (value) => context.read<SettingsBloc>().add(
-              UpdateRestoreAllWindows(value),
-            ),
-          ),
         // ── צור/שחזר גיבוי ──
         SettingsActionTile.text(
           icon: FluentIcons.arrow_sync_24_regular,

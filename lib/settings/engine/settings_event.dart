@@ -447,15 +447,6 @@ class UpdateUpdateCheckFrequency extends SettingsEvent {
   List<Object?> get props => [value];
 }
 
-class UpdateRestoreAllWindows extends SettingsEvent {
-  final bool enabled;
-
-  const UpdateRestoreAllWindows(this.enabled);
-
-  @override
-  List<Object?> get props => [enabled];
-}
-
 /// תיקיית הגיבוי שנבחרה; ריק = תיקיית ברירת המחדל.
 class UpdateBackupPath extends SettingsEvent {
   final String path;
