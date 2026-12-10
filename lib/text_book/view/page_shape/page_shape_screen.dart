@@ -32,6 +32,7 @@ import 'package:otzaria/text_book/view/page_shape/page_shape_settings_panel.dart
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
@@ -2083,6 +2084,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   int? _lastReferenceMainLine;
   int _initialSyncAttempts = 0; // ניסיונות סנכרון ראשוני עד שה-controller מחובר
   List<Link>? _lastLinks; // לדידוב: מסנן מחדש רק כשהקישורים השתנו
+  bool _showsNoCommentary = false; // ראו _noCommentaryHere
   StreamSubscription<TextBookState>? _blocSubscription;
   Set<int> _highlightedIndices = {}; // אינדקסים להדגשה
   bool _highlightEnabled = false;
@@ -3011,7 +3013,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
         return;
       }
 
-      if (_initialSyncAttempts >= 10) {
+      // בלי רשימה אין למה לחכות; היציאה מ"אין פירוש כאן" מתזמנת מחדש.
+      if (_showsNoCommentary || _initialSyncAttempts >= 10) {
         return;
       }
       _initialSyncAttempts++;
@@ -3162,6 +3165,15 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       buildWhen: shouldRebuildIgnoringSelection,
       loadingWidget: const SizedBox(),
       builder: (context, state) {
+        if (_noCommentaryHere(state)) {
+          return Container(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: OtzariaEmptyState(
+              isCompact: true,
+              title: 'אין ${widget.commentatorName} בקטע זה',
+            ),
+          );
+        }
         return BlocBuilder<SettingsBloc, SettingsState>(
           builder: (context, settingsState) {
             // רק המפרשים התחתונים משתמשים בגופן שנבחר בדיאלוג צורת הדף;
@@ -3210,6 +3222,25 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
         );
       },
     );
+  }
+
+  /// הקישורים נטענים לחלון שורות סביב המיקום. כשנטענו קישורים לחלון ואין
+  /// ביניהם אף אחד של המפרש — אין לו פירוש בקטע זה, ובלי זה הטור הציג את
+  /// תחילת המפרש או את המקום האחרון שסונכרן, כלומר טקסט ממקום אחר (issue #7071).
+  bool _noCommentaryHere(TextBookLoaded state) {
+    if (_isNotesColumn || _superLinks != null) return false;
+    if (!identical(_lastLinks, state.links)) _refreshRelevantLinks(state);
+    final noCommentary =
+        _relevantLinks.isEmpty && state.links.isNotEmpty && !state.linksLoading;
+    if (noCommentary) {
+      // הרשימה תיבנה מחדש מאינדקס 0, והסנכרון הבא חייב לקפוץ ליעד.
+      _lastSyncedIndex = null;
+      _lastSyncedMainIndex = null;
+    } else if (_showsNoCommentary) {
+      _scheduleInitialSync();
+    }
+    _showsNoCommentary = noCommentary;
+    return noCommentary;
   }
 
   void _switchCommentator(String replacement) {
