@@ -38,6 +38,7 @@ import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
 import 'package:otzaria/widgets/commentary/panel_anchor_links.dart';
+import 'package:otzaria/widgets/smart_text/long_line_chunks.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
@@ -246,6 +247,9 @@ const List<String> _typeChipOrder = [
   LinkTypes.onBookKey,
 ];
 
+/// תוצאת חיפוש בקישורים: הקישור, מקומו ברשימה, ומספר ההתאמה בתוכו (-1 בכותרת).
+typedef _LinkSearchResult = ({Link link, int item, int match});
+
 /// רשימת הקישורים (לא-מפרשים) של הקטע המוצג: צ׳יפי סינון לפי סוג ודור,
 /// חיפוש בכותרת ובתוכן, ורינדור ב-[SmartTextWidget].
 ///
@@ -345,7 +349,7 @@ class _LinksListViewState extends State<LinksListView> {
   final Set<String> _linksWithSearchResults = {}; // קישורים עם תוצאות חיפוש
   // null = החיפוש עוד לא הסתיים (או נוקה); -1 = עוד לא נווטה תוצאה.
   // תוצאה לכל התאמה בתוכן; קישור שהתאים בכותרת בלבד הוא תוצאה אחת (match -1).
-  List<({Link link, int item, int match})>? _results;
+  List<_LinkSearchResult>? _results;
   int _currentResult = -1;
   // גוף התוכן המרונדר של כל קישור, למציאת ההתאמה בתוכו.
   final Map<String, GlobalKey> _bodyKeys = {};
@@ -840,7 +844,7 @@ class _LinksListViewState extends State<LinksListView> {
     final query = _searchQuery.toLowerCase();
     final searchTexts = _searchTextsFor(sortedLinks);
     final filteredLinks = <Link>[];
-    final results = <({Link link, int item, int match})>[];
+    final results = <_LinkSearchResult>[];
 
     for (var i = 0; i < sortedLinks.length; i++) {
       final link = sortedLinks[i];
@@ -933,7 +937,7 @@ class _LinksListViewState extends State<LinksListView> {
     bool isCurrent() =>
         mounted && generation == _searchGeneration && _currentResult == index;
     final content = _loadedContent[buildSelectedLinkContentKey(link)];
-    // issue #7035: התאמה בתוכן — אליה, כמו בחלונית המפרשים, ולא לראש הקישור.
+    // התאמה בתוכן: אליה, כמו בחלונית המפרשים. בכותרת בלבד: לראש הקישור.
     final target = match < 0
         ? null
         : commentarySearchMatchTarget(
@@ -949,22 +953,41 @@ class _LinksListViewState extends State<LinksListView> {
             displayProfile: widget.displayProfile,
             matchIndex: match,
           );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    final alignment = match < 0 ? 0.0 : 0.1;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!isCurrent() || !_itemScrollController.isAttached) return;
-      AppMotion.scroll(
+      await AppMotion.scroll(
         context,
         AppTokens.animNormal,
         animate: (duration) => _itemScrollController.scrollTo(
           index: item,
+          alignment: alignment,
           duration: duration,
           curve: Curves.easeInOut,
           targetRectResolver: target,
         ),
         jump: () => _itemScrollController.jumpTo(
           index: item,
+          alignment: alignment,
           targetRectResolver: target,
         ),
       );
+      // שורה ארוכה נבנית מקטע לכל פריים, ועד שהושלמה אין מיקום להתאמה.
+      await WidgetsBinding.instance.endOfFrame;
+      final pixels = _itemScrollController.scrollController;
+      if (target == null || pixels == null || !isCurrent()) return;
+      if (await longLinesBuilt(
+            scrollController: pixels,
+            isCurrent: isCurrent,
+          ) &&
+          isCurrent() &&
+          _itemScrollController.isAttached) {
+        _itemScrollController.jumpTo(
+          index: item,
+          alignment: alignment,
+          targetRectResolver: target,
+        );
+      }
     });
   }
 
