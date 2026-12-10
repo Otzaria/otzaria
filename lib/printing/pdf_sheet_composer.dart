@@ -10,7 +10,6 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:pdfium_dart/pdfium_dart.dart' as pdfium_bindings;
 import 'package:pdfrx/pdfrx.dart';
-import 'package:pdfrx_engine/native_worker.dart';
 
 import 'pdf_export_cancellation.dart';
 
@@ -196,7 +195,7 @@ Object _composeSynchronously(_ComposeRequest request) {
 }
 
 class _ComposeTask extends BackgroundWorkerTask<Object> {
-  _ComposeTask(this.request);
+  _ComposeTask(this.request, [int? _]);
   final _ComposeRequest request;
   pdfium_bindings.FPDF_DOCUMENT? _arranged;
   pdfium_bindings.FPDF_DOCUMENT? _sheets;

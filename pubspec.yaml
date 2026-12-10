@@ -51,9 +51,8 @@ dependencies:
   # RAM פיזי לגודל ה-cache של SQLite בעדכון הספרייה ב-mobile.
   device_info_plus: ^13.3.0
   html: ^0.15.7
-  # הפורק המוצמד ב-overrides מאפשר את שיפורי PDF על Flutter 3.47.9.
-  pdfrx: 3.2.0
-  pdfrx_engine: ^0.10.0
+  pdfrx: ^3.6.0
+  pdfrx_engine: ^0.10.6
   # FPDF_ImportNPagesToOne: הדפסת כמה עמודים בגיליון נשארת וקטורית.
   pdfium_dart: ^0.4.4
   url_launcher: ^6.3.3
@@ -180,28 +179,13 @@ dependencies:
   share_plus: ^13.3.1
 
 dependency_overrides:
-  # TODO: לחזור ל-pub.dev לאחר המעבר ל-Flutter 3.50 ואימות מנוע Windows.
-  # כל ארבע החבילות מאותו פורק, עם דרישת SDK שמאפשרת Flutter 3.47.9.
+  # TODO: לחזור ל-pub.dev אחרי מיזוג espresso3389/pdfrx#921 ותיקון goTo(matrix) המונפש.
+  # הפורק הוא upstream 3.6.0 ועוד שני תיקוני ניווט בזמן מדידת עמודים; שאר החבילות מ-pub.dev.
   pdfrx:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: 862ba1017fce89e427f8e68a9354f36052bfee64
+      ref: b4e99565906647264e4c386734d0461b401855fd
       path: packages/pdfrx
-  pdfrx_engine:
-    git:
-      url: https://github.com/Otzaria/pdfrx
-      ref: 862ba1017fce89e427f8e68a9354f36052bfee64
-      path: packages/pdfrx_engine
-  pdfium_dart:
-    git:
-      url: https://github.com/Otzaria/pdfrx
-      ref: 862ba1017fce89e427f8e68a9354f36052bfee64
-      path: packages/pdfium_dart
-  pdfium_flutter:
-    git:
-      url: https://github.com/Otzaria/pdfrx
-      ref: 862ba1017fce89e427f8e68a9354f36052bfee64
-      path: packages/pdfium_flutter
   # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#386–392.
   timezone:
     git:

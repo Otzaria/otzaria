@@ -1396,7 +1396,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
     return PdfViewerParams(
       isVisible: _isPdfVisible,
-      calculateInitialPageNumber: _pdfFontReloadViewport.initialPage,
+      calculateInitialPageNumber: _initialViewerPage,
       imageCacheBudget: pdfSharedImageBudget,
       // מאזיני ה-controller קוראים את מספר העמוד לפני שהוא מתעדכן, ובפריים
       // האחרון של קפיצה הכותרת והניווט היו נשארים על עמוד ביניים.
@@ -4222,6 +4222,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   static const Duration _kPageMetadataDebounce = Duration(milliseconds: 150);
   Timer? _pageMetadataTimer;
   int? _initialPageNumber; // שמירת מספר העמוד ההתחלתי
+
+  // pdfrx פותח טעינה מחדש באותו מפתח בעמוד ההתחלתי; onDocumentChanged כבר קבע את היעד.
+  int? _initialViewerPage(PdfDocument document, PdfViewerController viewer) =>
+      _pdfFontReloadViewport.initialPage(document, viewer) ??
+      _initialPageNumber;
+
   bool _linksLoading = true; // true עד שטעינת הקישורים מסתיימת
 
   /// טווח השורות והקישורים של העמוד הנוכחי השתנו — בונה מחדש רק את חלונית המפרשים.
