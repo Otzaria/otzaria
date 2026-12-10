@@ -200,31 +200,19 @@ class _AramaicResultCardState extends State<AramaicResultCard> {
             Row(
               children: [
                 Expanded(
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppTokens.spaceSMD,
-                    children: [
-                      Text.rich(
-                        TextSpan(
-                          children: _highlighted(
-                            aramaic,
-                            queryIsAramaic ? query : '',
-                            highlight,
-                          ),
-                        ),
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                  // הצורה המנוקדת היא הכותרת עצמה (#6676); ההדגשה מתעלמת
+                  // מניקוד, ולכן השאילתה מסומנת גם בה.
+                  child: Text.rich(
+                    TextSpan(
+                      children: _highlighted(
+                        vocalized ?? aramaic,
+                        queryIsAramaic ? query : '',
+                        highlight,
                       ),
-                      if (vocalized != null)
-                        Text(
-                          vocalized,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: cs.onSurfaceVariant,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                    ],
+                    ),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 if (!queryIsAramaic && onSearch != null)
