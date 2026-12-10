@@ -1094,11 +1094,12 @@ packages:
   markdown:
     dependency: "direct main"
     description:
-      name: markdown
-      sha256: da4d5fb01371422ff394014df98687f37f6c1378ee7bbee858050bd3edb222f5
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.4.0"
+      path: "pkgs/markdown"
+      ref: "9f2c1af535047d03be4f0a83b0d4ff62c6393782"
+      resolved-ref: "9f2c1af535047d03be4f0a83b0d4ff62c6393782"
+      url: "https://github.com/Otzaria/tools"
+    source: git
+    version: "7.4.1-wip"
   matcher:
     dependency: "direct overridden"
     description:
@@ -1402,13 +1403,14 @@ packages:
     source: git
     version: "0.10.0"
   petitparser:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: petitparser
-      sha256: e26319313eacfffd9bd6050936e8f737348774320a1413df686c5568abfa14f8
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.3.0"
+      path: "."
+      ref: c5eb8c0349a02142fc7577f784ebdf01a1d1daf8
+      resolved-ref: c5eb8c0349a02142fc7577f784ebdf01a1d1daf8
+      url: "https://github.com/petitparser/dart-petitparser.git"
+    source: git
+    version: "7.1.0"
   pinenacl:
     dependency: "direct main"
     description:
@@ -2189,11 +2191,12 @@ packages:
   xml:
     dependency: "direct main"
     description:
-      name: xml
-      sha256: e50aca797a31e0cc84de6fad87088c28adc6ea9f0cc41528c4218024e2253f59
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.2.0"
+      path: "."
+      ref: "1a9c72b8043e84f0da1f8372b4c79009e659c3b0"
+      resolved-ref: "1a9c72b8043e84f0da1f8372b4c79009e659c3b0"
+      url: "https://github.com/Otzaria/dart-xml.git"
+    source: git
+    version: "7.1.0"
   yaml:
     dependency: "direct dev"
     description:
