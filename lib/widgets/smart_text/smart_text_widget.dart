@@ -18,6 +18,7 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_text.dart';
+import 'package:otzaria/widgets/smart_text/line_direction.dart';
 import 'package:otzaria/widgets/misc/inline_link_targets.dart';
 import 'package:otzaria/widgets/selection/paragraph_selection_container.dart';
 import 'package:otzaria/widgets/smart_text/otzaria_widget_factory.dart';
@@ -253,9 +254,11 @@ class SmartTextWidget extends StatelessWidget {
         }
         final lineStyle = line.style;
         final staticSpan = document.staticSpan;
+        // שורה שעיקרה לועזית — LTR ומיושרת לשמאל (ר' lineBaseDirection).
+        final ltr = isLtrDominantLine(processedHtml);
         final textAlign = settings.justifyText
             ? TextAlign.justify
-            : TextAlign.right;
+            : (ltr ? TextAlign.left : TextAlign.right);
         // רוחב מלא כמו <div> בלוק ב-HtmlWidget - אחרת מסכים שעוטפים שורה
         // ב-Center (הגבלת רוחב קריאה) ימרכזו שורות קצרות בטעות.
         return _withPluginFrames(
@@ -264,32 +267,35 @@ class SmartTextWidget extends StatelessWidget {
             context,
             raisedMarkers,
             lineStyle,
-            SizedBox(
-              key: widgetKey,
-              width: double.infinity,
-              child: staticSpan != null
-                  ? inlineSpanText(
-                      staticSpan,
-                      plainTextLength: document.plainText.length,
-                      style: lineStyle,
-                      strutStyle: line.strutStyle,
-                      textAlign: textAlign,
-                      splitLongLines: !line.isHeading,
-                    )
-                  : InlineHtmlText(
-                      document: document,
-                      style: lineStyle,
-                      strutStyle: line.strutStyle,
-                      textAlign: textAlign,
-                      // ב-HtmlWidget צבע הקישור עובר ב-CSS כ-hex בלי שקיפות.
-                      linkColor: Color(0xFF000000 | linkColor.toARGB32()),
-                      primaryColor: colorScheme.primary,
-                      splitLongLines: !line.isHeading,
-                      onTapUrl: onTapUrl,
-                      onAnchorHover: onAnchorHover,
-                      onAnchorHoverExit: onAnchorHoverExit,
-                      onMiddleClickUrl: onMiddleClickUrl,
-                    ),
+            _withLineDirection(
+              ltr,
+              SizedBox(
+                key: widgetKey,
+                width: double.infinity,
+                child: staticSpan != null
+                    ? inlineSpanText(
+                        staticSpan,
+                        plainTextLength: document.plainText.length,
+                        style: lineStyle,
+                        strutStyle: line.strutStyle,
+                        textAlign: textAlign,
+                        splitLongLines: !line.isHeading,
+                      )
+                    : InlineHtmlText(
+                        document: document,
+                        style: lineStyle,
+                        strutStyle: line.strutStyle,
+                        textAlign: textAlign,
+                        // ב-HtmlWidget צבע הקישור עובר ב-CSS כ-hex בלי שקיפות.
+                        linkColor: Color(0xFF000000 | linkColor.toARGB32()),
+                        primaryColor: colorScheme.primary,
+                        splitLongLines: !line.isHeading,
+                        onTapUrl: onTapUrl,
+                        onAnchorHover: onAnchorHover,
+                        onAnchorHoverExit: onAnchorHoverExit,
+                        onMiddleClickUrl: onMiddleClickUrl,
+                      ),
+              ),
             ),
           ),
         );
@@ -374,6 +380,12 @@ class SmartTextWidget extends StatelessWidget {
       ),
     );
   }
+
+  /// שורה שעיקרה לועזית מוצגת LTR. הטקסט במסלול המהיר ([SelectionFillText])
+  /// לוקח את הכיוון מ-[Directionality]; שורה RTL נשארת בלי עטיפה נוספת.
+  static Widget _withLineDirection(bool ltr, Widget child) => ltr
+      ? Directionality(textDirection: TextDirection.ltr, child: child)
+      : child;
 
   /// הטיפול בלחיצה על קישור, משותף ל-HtmlWidget ולמסלול הספאנים. null — אין
   /// callback, והקישור נפתח בדפדפן.
