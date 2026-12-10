@@ -37,6 +37,7 @@ void main() {
     String? currentBottom,
     String? currentBottomRight,
     String? heCategories,
+    String bookTitle = 'בראשית',
     List<String> availableCommentators = const ['רש"י על בראשית'],
     Map<String, int> commentatorDeathYears = const {},
     Map<String, String> superCommentatorParents = const {},
@@ -52,7 +53,7 @@ void main() {
                 child: PageShapeSettingsPanel(
                   availableCommentators: availableCommentators,
                   commentatorDeathYears: commentatorDeathYears,
-                  bookTitle: 'בראשית',
+                  bookTitle: bookTitle,
                   heCategories: heCategories,
                   currentWorkspaceId: currentWorkspaceId,
                   currentLeft: currentLeft,
@@ -373,6 +374,16 @@ void main() {
 
     expect(notified, greaterThan(0));
     expect(find.widgetWithText(FilledButton, 'מסכת שבת'), findsOneWidget);
+  });
+
+  testWidgets('בלי שרשרת קטגוריות לא מוצעת קטגוריה מתוך כותרת הספר', (
+    tester,
+  ) async {
+    // מפתח שנגזר מהכותרת נקרא כהגדרה של קטגוריה בשם הזה.
+    await pumpPanel(tester, bookTitle: 'תוספתא, ברכות');
+    await tester.pumpAndSettle();
+
+    expect(find.text('קטגוריה'), findsNothing);
   });
 
   testWidgets('הגדלת גודל הגופן נשמרת מיידית ומפעילה עדכון חי', (tester) async {

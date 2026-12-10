@@ -1,6 +1,7 @@
-// issue #6986: הגדרות קטגוריה נשמרות לפי הנתיב המלא, כולל קטגוריות־האב
-// הכלליות שאינן מוצגות, כי אותו שם חוזר בענפים שונים. הגדרה ישנה שנשמרה
-// לפי השם בלבד נטענת רק כשהשם מזהה בקטלוג קטגוריה אחת, והאיפוס מוחק גם אותה.
+// issue #6986: הגדרות קטגוריה לפי הנתיב המלא. הגדרה ישנה לפי השם בלבד עוברת
+// לנתיב המלא כשהקטלוג נטען, רק כשהשם מזהה בו קטגוריה אחת.
+
+import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
@@ -33,19 +34,46 @@ Category _category(String title, [List<Category> children = const []]) {
 }
 
 /// קטלוג מוקטן מעץ הקטגוריות האמיתי (seforim.db v41): "אחרונים" חוזר בכמה
-/// ענפים, ו"דפוס וילנא" קיים רק תחת "תוספתא".
+/// ענפים, "דפוס וילנא" קיים רק תחת "תוספתא", ו"ספרות עזר" הוא גם שורש.
+Library _catalog() => Library(
+  categories: [
+    _category('הלכה', [_category('אחרונים')]),
+    _category('קבלה', [_category('אחרונים')]),
+    _category('תוספתא', [_category('דפוס וילנא')]),
+    _category('תלמוד בבלי', [
+      _category('סדר נשים'),
+      _category('ספרות עזר'),
+    ]),
+    _category('משנה', [_category('סדר נשים')]),
+    _category('ספרות עזר'),
+  ],
+);
+
 Future<void> _loadCatalog() async {
-  final library = Library(
-    categories: [
-      _category('הלכה', [_category('אחרונים')]),
-      _category('קבלה', [_category('אחרונים')]),
-      _category('תוספתא', [_category('דפוס וילנא')]),
-      _category('תלמוד בבלי', [_category('סדר נשים')]),
-      _category('משנה', [_category('סדר נשים')]),
-    ],
-  );
-  DataRepository.instance.library = Future.value(library);
+  DataRepository.instance.library = Future.value(_catalog());
   await DataRepository.instance.library;
+}
+
+/// אחסון בזיכרון שמודיע על כל כתיבה, כמו האחסון של האפליקציה.
+class _NotifyingCacheProvider extends MemoryCacheProvider {
+  final _changes = StreamController<String>.broadcast(sync: true);
+
+  @override
+  Stream<String> get changes => _changes.stream;
+
+  @override
+  Future<void> setObject<T>(String key, T? value) {
+    final write = super.setObject(key, value);
+    _changes.add(key);
+    return write;
+  }
+
+  @override
+  Future<void> remove(String key) {
+    final write = super.remove(key);
+    _changes.add(key);
+    return write;
+  }
 }
 
 String _keyOf(String heCategories) => parseBookCategories(heCategories).last;
@@ -54,8 +82,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
-    await Settings.init(cacheProvider: MemoryCacheProvider());
-    await _loadCatalog();
+    await Settings.init(cacheProvider: _NotifyingCacheProvider());
   });
 
   tearDown(() => DataRepository.instance.invalidateLibraryCache());
@@ -70,27 +97,37 @@ void main() {
 
   group('מפרשים קבועים לקטגוריה', () {
     test('"כל המפרשים" ב"הלכה, אחרונים" לא חל על "קבלה, אחרונים"', () async {
+      await _loadCatalog();
       await CategoryCommentatorsService.saveAll(_keyOf(_halachaAcharonim));
 
       expect(CategoryCommentatorsService.loadsAll(_halachaAcharonim), isTrue);
       expect(CategoryCommentatorsService.loadsAll(_kabbalahAcharonim), isFalse);
     });
 
-    test('הגדרה ישנה לפי שם ייחודי בקטלוג ממשיכה לחול', () async {
+    test('הגדרה ישנה לפי שם ייחודי עוברת לנתיב המלא כשהקטלוג נטען', () async {
       await Settings.setValue<String>(
         'commentators_category_דפוס וילנא',
         'ר"ש',
       );
+      expect(CategoryCommentatorsService.loadBaseNames(_toseftaVilna), isNull);
+
+      await _loadCatalog();
 
       expect(CategoryCommentatorsService.loadBaseNames(_toseftaVilna), ['ר"ש']);
       expect(
         CategoryCommentatorsService.getActiveCategory(_toseftaVilna),
         _keyOf(_toseftaVilna),
       );
+      expect(
+        Settings.getValue<String>('commentators_category_דפוס וילנא'),
+        isNull,
+      );
     });
 
     test('הגדרה ישנה לפי שם שחוזר בקטלוג אינה עוברת לאף ענף', () async {
       await Settings.setValue<String>('commentators_category_אחרונים', 'ש"ך');
+
+      await _loadCatalog();
 
       expect(
         CategoryCommentatorsService.loadBaseNames(_halachaAcharonim),
@@ -102,45 +139,58 @@ void main() {
       );
     });
 
-    test('שמירה אחרי מעבר נכתבת למפתח החדש וגוברת על הישן', () async {
+    test('שם של קטגוריית שורש שחוזר גם בפנים נשאר הגדרת השורש', () async {
+      await Settings.setValue<String>('commentators_category_ספרות עזר', 'א');
+
+      await _loadCatalog();
+
+      expect(CategoryCommentatorsService.loadBaseNames('ספרות עזר'), ['א']);
+      expect(
+        CategoryCommentatorsService.loadBaseNames('תלמוד בבלי, ספרות עזר'),
+        isNull,
+      );
+    });
+
+    test('שמירה לפני טעינת הקטלוג גוברת על ההגדרה הישנה', () async {
       await Settings.setValue<String>(
         'commentators_category_דפוס וילנא',
         'ר"ש',
       );
-
       await CategoryCommentatorsService.save(
         _keyOf(_toseftaVilna),
         ['חסדי דוד'],
         bookTitle: 'תוספתא ברכות',
       );
 
-      expect(
-        Settings.getValue<String>('commentators_category_$_toseftaVilna'),
-        'חסדי דוד',
-      );
+      await _loadCatalog();
+
       expect(CategoryCommentatorsService.loadBaseNames(_toseftaVilna), [
         'חסדי דוד',
       ]);
+      expect(
+        Settings.getValue<String>('commentators_category_דפוס וילנא'),
+        isNull,
+      );
     });
 
-    test('איפוס מוחק גם את המפתח הישן, כדי שהקביעה לא תחזור', () async {
+    test('איפוס לפני טעינת הקטלוג: הקביעה הישנה לא חוזרת', () async {
       await Settings.setValue<String>(
         'commentators_category_דפוס וילנא',
         'ר"ש',
       );
+      final catalog = Completer<Library>();
+      DataRepository.instance.library = catalog.future;
       await CategoryCommentatorsService.save(
         _keyOf(_toseftaVilna),
         ['חסדי דוד'],
         bookTitle: 'תוספתא ברכות',
       );
 
-      await CategoryCommentatorsService.reset(_keyOf(_toseftaVilna));
+      final reset = CategoryCommentatorsService.reset(_keyOf(_toseftaVilna));
+      catalog.complete(_catalog());
+      await reset;
 
       expect(CategoryCommentatorsService.loadBaseNames(_toseftaVilna), isNull);
-      expect(
-        CategoryCommentatorsService.hasCategorySettings(_keyOf(_toseftaVilna)),
-        isFalse,
-      );
       expect(
         Settings.getValue<String>('commentators_category_דפוס וילנא'),
         isNull,
@@ -197,7 +247,49 @@ void main() {
       );
     });
 
-    test('הגדרה ישנה לפי שם ייחודי נטענת עם הטורים המוסתרים שלה', () async {
+    test(
+      'קטלוג שעוד לא נטען: הגדרה ישנה מוחלת כשהוא נטען, עם הטורים המוסתרים',
+      () async {
+        await Settings.setValue<String>(
+          'page_shape_category_דפוס וילנא',
+          'left|ר"ש||right|null||bottom|null||bottomRight|null',
+        );
+        await Settings.setValue<String>(
+          'page_shape_category_דפוס וילנא_hidden_columns',
+          'bottom',
+        );
+        expect(
+          PageShapeSettingsManager.loadReaderConfiguration(
+            'תוספתא ברכות',
+            heCategories: _toseftaVilna,
+          ).commentators,
+          isNull,
+        );
+        final changes = <String>[];
+        final subscription = PageShapeSettingsManager.configurationChanges
+            .listen(changes.add);
+        addTearDown(subscription.cancel);
+
+        await _loadCatalog();
+
+        // צורת הדף טוענת מחדש את התצורה כשמגיעה התראה על המפתח החדש.
+        expect(changes, contains('page_shape_category_$_toseftaVilna'));
+        final loaded = PageShapeSettingsManager.loadReaderConfiguration(
+          'תוספתא ברכות',
+          heCategories: _toseftaVilna,
+        );
+        expect(loaded.commentators?['left'], 'ר"ש');
+        expect(loaded.visibility['bottom'], isFalse);
+        expect(
+          Settings.getValue<String>(
+            'page_shape_category_דפוס וילנא_hidden_columns',
+          ),
+          isNull,
+        );
+      },
+    );
+
+    test('שמירה לפני טעינת הקטלוג: הישן נמחק עם הטורים שלו', () async {
       await Settings.setValue<String>(
         'page_shape_category_דפוס וילנא',
         'left|ר"ש||right|null||bottom|null||bottomRight|null',
@@ -206,16 +298,31 @@ void main() {
         'page_shape_category_דפוס וילנא_hidden_columns',
         'bottom',
       );
+      await PageShapeSettingsManager.saveConfiguration(
+        'תוספתא ברכות',
+        config,
+        saveToCategory: _keyOf(_toseftaVilna),
+        columnVisibility: const {'left': true, 'right': false},
+      );
+
+      await _loadCatalog();
 
       final loaded = PageShapeSettingsManager.loadReaderConfiguration(
         'תוספתא ברכות',
         heCategories: _toseftaVilna,
       );
-      expect(loaded.commentators?['left'], 'ר"ש');
-      expect(loaded.visibility['bottom'], isFalse);
+      expect(loaded.commentators?['left'], 'ברטנורא');
+      expect(loaded.visibility['right'], isFalse);
+      expect(loaded.visibility['bottom'], isTrue);
       expect(
-        PageShapeSettingsManager.getActiveCategory(_toseftaVilna),
-        _keyOf(_toseftaVilna),
+        Settings.getValue<String>('page_shape_category_דפוס וילנא'),
+        isNull,
+      );
+      expect(
+        Settings.getValue<String>(
+          'page_shape_category_דפוס וילנא_hidden_columns',
+        ),
+        isNull,
       );
     });
 
@@ -224,6 +331,8 @@ void main() {
         'page_shape_category_אחרונים',
         'left|ש"ך||right|null||bottom|null||bottomRight|null',
       );
+
+      await _loadCatalog();
 
       expect(
         PageShapeSettingsManager.loadConfiguration(
