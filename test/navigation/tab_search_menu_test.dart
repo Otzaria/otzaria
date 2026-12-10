@@ -11,6 +11,10 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/history/view/history_screen.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -19,6 +23,8 @@ import 'package:otzaria/tabs/reading_screen.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+
+import '../helpers/memory_settings_cache.dart';
 
 class _StubTab extends OpenedTab {
   _StubTab(super.title);
@@ -36,6 +42,10 @@ void main() {
   late _TestHistoryBloc historyBloc;
   late List<OpenedTab> tabs;
   late List<OpenedTab> closedTabs;
+
+  setUp(() async {
+    await Settings.init(cacheProvider: MemorySettingsCache());
+  });
 
   Future<void> openMenu(
     WidgetTester tester, {
@@ -123,6 +133,38 @@ void main() {
     }
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'ה-tooltip של הכפתור מציג את קיצור המקלדת הנוכחי (issue #7067)',
+    (tester) async {
+      ShortcutHelper.isMacForTesting = false;
+      addTearDown(() => ShortcutHelper.isMacForTesting = null);
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      addTearDown(settingsBloc.close);
+      await tester.pumpWidget(
+        BlocProvider<SettingsBloc>.value(
+          value: settingsBloc,
+          child: const MaterialApp(
+            home: Scaffold(body: Center(child: TabSearchButton())),
+          ),
+        ),
+      );
+      expect(
+        find.byTooltip('חיפוש כרטיסיות (CTRL + SHIFT + A)'),
+        findsOneWidget,
+      );
+
+      // שינוי הקיצור בהגדרות מתעדכן ב-tooltip.
+      await Settings.setValue<String>('key-shortcut-search-tabs', 'ctrl+k');
+      settingsBloc.emit(
+        settingsBloc.state.copyWith(
+          shortcuts: const {'key-shortcut-search-tabs': 'ctrl+k'},
+        ),
+      );
+      await tester.pump();
+      expect(find.byTooltip('חיפוש כרטיסיות (CTRL + K)'), findsOneWidget);
+    },
+  );
 
   testWidgets('הכפתור פותח חלונית עם שתי הרשימות', (tester) async {
     await openMenu(tester);
@@ -786,6 +828,13 @@ class _TestHistoryBloc extends Cubit<HistoryState> implements HistoryBloc {
 
   @override
   void add(HistoryEvent event) => addedEvents.add(event);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _TestSettingsBloc extends Cubit<SettingsState> implements SettingsBloc {
+  _TestSettingsBloc(super.initialState);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
