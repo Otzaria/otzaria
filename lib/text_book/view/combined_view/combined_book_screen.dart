@@ -486,9 +486,7 @@ class _CombinedViewState extends State<CombinedView> {
     if (state.book.versionTitle != null) return rawLine;
     // linksByLine ולא state.links: סינון על כל קישורי הספר (עשרות אלפים)
     // פר-שורה פר-build מקרטע את הגלילה.
-    final anchorLinks = (state.linksByLine[lineIndex0 + 1] ?? const <Link>[])
-        .where((link) => link.anchorStart != null)
-        .toList();
+    final anchorLinks = state.bodyAnchorLinksAt(lineIndex0);
     if (anchorLinks.isEmpty) return rawLine;
     return injectLinkAnchorMarkers(
       rawLine: rawLine,
@@ -542,9 +540,7 @@ class _CombinedViewState extends State<CombinedView> {
     if (line == null || i == null) return null;
     final state = _textBookBloc.state;
     if (state is! TextBookLoaded) return null;
-    final anchorLinks = (state.linksByLine[line + 1] ?? const <Link>[])
-        .where((link) => link.anchorStart != null)
-        .toList();
+    final anchorLinks = state.bodyAnchorLinksAt(line);
     if (i < 0 || i >= anchorLinks.length) return null;
     return (link: anchorLinks[i], line: line, index: i);
   }

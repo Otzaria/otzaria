@@ -1802,6 +1802,11 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         BlocListener<TextBookBloc, TextBookState>(
           listenWhen: (previous, current) {
             if (previous is TextBookLoaded && current is TextBookLoaded) {
+              // טעינת תוכן מחדש מאפסת את הקשר הקישורים, גם כשהטורים עצמם נשמרו.
+              if (previous.shownCommentators != null &&
+                  current.shownCommentators == null) {
+                return true;
+              }
               // heCategories מועשר ברקע אחרי הטעינה; בלעדיו הגדרות הקטגוריה
               // לא נמצאות וברירות המחדל נשארות על המסך (issue #770).
               return !listEquals(

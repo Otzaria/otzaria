@@ -183,6 +183,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('בחר מפרש'), findsOneWidget);
     expect(bloc.refreshCount, refreshesAfterLoad + 3);
+    expect(bloc.lastRefreshWorkspace, 'ws-2');
+
+    // LoadContent(preserveState: true) יוצר מצב בלי תוצאת סינון הקישורים,
+    // גם כשהספר והגדרות טורי המפרשים נשארים זהים.
+    final reloaded = bloc.state as TextBookLoaded;
+    bloc.emit(reloaded.copyWith(shownCommentators: const <String>{}));
+    await tester.pumpAndSettle();
+    expect(bloc.refreshCount, refreshesAfterLoad + 3);
+    bloc.emit(reloaded);
+    await tester.pumpAndSettle();
+    expect(bloc.refreshCount, refreshesAfterLoad + 4);
+    expect(bloc.lastRefreshWorkspace, 'ws-2');
   });
 }
 
@@ -198,10 +210,14 @@ class _WorkspaceBloc extends Cubit<WorkspaceState> implements WorkspaceBloc {
 class _RecordingBloc extends Bloc<TextBookEvent, TextBookState>
     implements TextBookBloc {
   int refreshCount = 0;
+  String? lastRefreshWorkspace;
 
   _RecordingBloc(super.initialState) {
     on<TextBookEvent>((event, emit) {
-      if (event is RefreshLinksForCurrentWindow) refreshCount++;
+      if (event is RefreshLinksForCurrentWindow) {
+        refreshCount++;
+        lastRefreshWorkspace = event.workspaceId;
+      }
     });
   }
 
