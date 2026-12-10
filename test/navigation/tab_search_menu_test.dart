@@ -42,6 +42,10 @@ void main() {
   late List<OpenedTab> tabs;
   late List<OpenedTab> closedTabs;
 
+  setUp(() async {
+    await Settings.init(cacheProvider: MemorySettingsCache());
+  });
+
   Future<void> openMenu(
     WidgetTester tester, {
     List<String> openTitles = const ['בראשית', 'שמות', 'ויקרא'],
@@ -132,7 +136,6 @@ void main() {
   testWidgets(
     'ה-tooltip של הכפתור מציג את קיצור המקלדת הנוכחי (issue #7067)',
     (tester) async {
-      await Settings.init(cacheProvider: MemorySettingsCache());
       final settingsBloc = _TestSettingsBloc(SettingsState.initial());
       addTearDown(settingsBloc.close);
       await tester.pumpWidget(
