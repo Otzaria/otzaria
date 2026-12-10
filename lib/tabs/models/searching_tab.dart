@@ -143,6 +143,47 @@ class SearchingTab extends OpenedTab {
       queryController.text = searchText;
       // החיפוש מופעל לעצמאי כשהטאב מוצג לראשונה (ראה TantivyFullTextSearch.initState)
     }
+    _followWordState(
+      queryController,
+      alternativeWords,
+      spacingValues,
+      alternativeWordsChanged,
+      spacingValuesChanged,
+    );
+    _followWordState(
+      negativeQueryController,
+      negativeAlternativeWords,
+      negativeSpacingValues,
+      negativeAlternativeWordsChanged,
+      negativeSpacingValuesChanged,
+    );
+  }
+
+  /// מילים חלופיות ומרווחים שמורים לפי אינדקס המילה; בכל שינוי בטקסט — בשדה
+  /// הראשי או בדיאלוג העריכה — הם עוברים עם המילה שלהם או נמחקים איתה, כדי
+  /// שלא יידבקו למילה אחרת בשאילתה חדשה (issue #7069).
+  void _followWordState(
+    TextEditingController controller,
+    Map<int, List<String>> alternatives,
+    Map<String, String> spacing,
+    ValueNotifier<int> alternativesChanged,
+    ValueNotifier<int> spacingChanged,
+  ) {
+    var query = controller.text;
+    controller.addListener(() {
+      final previous = query;
+      query = controller.text;
+      if (previous == query) return;
+      if (SearchQueryBuilder.remapPerWordState(
+        fromQuery: previous,
+        toQuery: query,
+        alternativeWords: alternatives,
+        spacingValues: spacing,
+      )) {
+        alternativesChanged.value++;
+        spacingChanged.value++;
+      }
+    });
   }
 
   /// חיפוש חדש לפי ברירות המחדל של המשתמש — מצב, מרווח, טווח הקרבה, סדר
