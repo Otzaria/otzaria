@@ -270,8 +270,10 @@ class TalmudDafRepository
     if (_closed || libraryWriting) {
       throw StateError('Fixed-page library is not readable');
     }
+    // גישה ישירה לשדה ב־isolate מעתיקה גם את כל אינדקס העמודים.
+    final dbPath = path;
     final job = Isolate.run(
-      () => loadIntegratedFont(path, editionId, name, sha256),
+      () => loadIntegratedFont(dbPath, editionId, name, sha256),
     );
     _pendingIntegratedLoads.add(job);
     try {

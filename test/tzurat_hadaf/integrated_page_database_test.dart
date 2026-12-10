@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +18,12 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'integrated_page_test_support.dart';
+
+// אם קריאת גופן שולחת את אינדקס העמודים ל־isolate, השליחה תיכשל.
+class _LocalTract extends DafTract {
+  _LocalTract(this.port) : super('local', 0, 0);
+  final ReceivePort port;
+}
 
 void main() {
   late IntegratedPageFixture fixture;
@@ -639,6 +646,29 @@ void main() {
               throwsStateError,
             );
           });
+        } finally {
+          await repository.release();
+        }
+      },
+    );
+
+    test(
+      'reading a font does not copy the page index to the isolate',
+      () async {
+        final bytes = await asset('Mekorot-Regular.ttf');
+        fixture.font('Mekorot-Medium', bytes);
+        final repository = await TalmudDafRepository.acquire(fixture.path);
+        try {
+          final port = ReceivePort();
+          addTearDown(port.close);
+          repository.tracts.add(_LocalTract(port));
+          final font = repository.editionFonts(tract)['Mekorot-Medium']!;
+          final data = await repository.readEditionFont(
+            font.editionId,
+            font.name,
+            font.sha256,
+          );
+          expect(data, bytes);
         } finally {
           await repository.release();
         }
