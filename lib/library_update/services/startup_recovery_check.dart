@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
 /// בדיקת ההתאוששות מעדכון ספרייה שנקטע, בעליית התוכנה.
@@ -38,9 +39,29 @@ class StartupRecoveryCheck {
   /// ברירת המחדל: הסריקה המלאה רצה ב-isolate כדי לא להקפיא את ה-main isolate
   /// (טיימרים, ערוץ ה-splash) למשך דקה ויותר.
   static Future<bool> _quickCheckInIsolate(String dbPath) {
-    return Isolate.run(
-      () => const LibraryDbRecoveryService().checkDbHealthAfterCrash(dbPath),
-    );
+    return Isolate.run(() => _quickCheck(dbPath));
+  }
+
+  /// כמו `checkDbHealthAfterCrash` של המעדכן, אבל DB נעול (BUSY/LOCKED) אינו
+  /// "פגום": החריגה נזרקת, לא נשמרת תוצאה, והאימות חוזר בעלייה הבאה. גלגול
+  /// journal חם מחזיק נעילה בלעדית לאורך כל משכו (issue #7057).
+  static bool _quickCheck(String dbPath) {
+    Database? db;
+    try {
+      db = sqlite3.open(dbPath, mode: OpenMode.readWrite);
+      final result = db.select('PRAGMA quick_check');
+      return result.isNotEmpty && result.first.values.first?.toString() == 'ok';
+    } on SqliteException catch (e) {
+      if (e.resultCode == SqlError.SQLITE_BUSY ||
+          e.resultCode == SqlError.SQLITE_LOCKED) {
+        rethrow;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    } finally {
+      db?.close();
+    }
   }
 
   Future<void> Function()? _pendingVerification;
