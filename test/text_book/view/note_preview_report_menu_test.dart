@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,13 +32,17 @@ Future<void> _openMenu(
   required double scale,
   required String mode,
   bool touch = false,
+  String note = _note,
   bool dicta = true,
+  Future<String?> Function(Book)? readSource,
+  VoidCallback? onPreviewShown,
   void Function(String?)? onReportSelection,
 }) async {
   // להערה אין הצעת תיקון; הפריט מוצג רק כשיש תיקון עצמי (ספר מדיקטה).
   final book = TextBook(title: 'חברותא על סוכה', categoryId: 7);
-  ErrorReportHelper.debugIsDictaBook = dicta;
-  addTearDown(() => ErrorReportHelper.debugIsDictaBook = null);
+  ErrorReportHelper.debugReadBookSourceName =
+      readSource ?? (_) async => dicta ? 'Dicta' : null;
+  addTearDown(() => ErrorReportHelper.debugReadBookSourceName = null);
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 640);
   addTearDown(tester.view.reset);
@@ -94,27 +100,27 @@ Future<void> _openMenu(
       ),
     ),
   );
-  final notes = (BookNotesBuilder()..add(1, 0, null, _note)).build();
+  final notes = (BookNotesBuilder()..add(1, 0, null, note)).build();
   final target = bookNotePreviewReportTarget(
     const [],
     'otzaria://book-note?line=1&note=0',
     bookNotes: notes,
   );
+  final reportAction = ContextMenuUtils.bookNotePreviewReportAction(
+    book: book,
+    target: () => target,
+  );
   LinkPreviewOverlay.showContent(
     host,
     globalPosition: Offset(width / 2, 130),
-    contentBuilder: (_) => const InlineBookNotePreviewContent(content: _note),
-    additionalSelectionActions: (previewContext, selection) {
+    contentBuilder: (_) => InlineBookNotePreviewContent(content: note),
+    deferredSelectionAction: (previewContext, selection) {
       onReportSelection?.call(selection);
-      return ContextMenuUtils.bookNotePreviewReportActions(
-        context: previewContext,
-        book: book,
-        target: target,
-        selectedText: selection,
-      );
+      return reportAction(previewContext, selection);
     },
   );
   await tester.pumpAndSettle();
+  onPreviewShown?.call();
   final point = tester.getCenter(find.byType(InlineBookNotePreviewContent));
   if (touch) {
     final gesture = await tester.startGesture(point);
@@ -128,11 +134,14 @@ Future<void> _openMenu(
     buttons: kSecondaryButton,
   );
   await mouse.addPointer(location: point);
-  addTearDown(mouse.removePointer);
-  await mouse.down(point);
-  await tester.pump();
-  await mouse.up();
-  await tester.pumpAndSettle();
+  try {
+    await mouse.down(point);
+    await tester.pump();
+    await mouse.up();
+    await tester.pumpAndSettle();
+  } finally {
+    await mouse.removePointer();
+  }
 }
 
 void main() {
@@ -189,6 +198,69 @@ void main() {
         () => Settings.setValue<bool>(SettingsRepository.keyOfflineMode, false),
       );
       await _openMenu(tester, width: 1100, scale: 1, mode: 'light');
+      expect(find.text('העתק'), findsOneWidget);
+      expect(find.text('דווח על טעות בספר'), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  for (final platform in [
+    TargetPlatform.windows,
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+  ]) {
+    testWidgets(
+      'הפריט מופיע באותו תפריט כשהזיהוי של דיקטה מסתיים ($platform)',
+      (tester) async {
+        final source = Completer<String?>();
+        var reads = 0;
+        await _openMenu(
+          tester,
+          width: 1100,
+          scale: 1,
+          mode: 'light',
+          touch: platform != TargetPlatform.windows,
+          readSource: (_) {
+            reads++;
+            return source.future;
+          },
+          onPreviewShown: () => expect(reads, 0),
+        );
+        if (platform == TargetPlatform.windows) {
+          expect(find.text('העתק'), findsOneWidget);
+        }
+        expect(find.text('דווח על טעות בספר'), findsNothing);
+        expect(reads, 1);
+        source.complete('Dicta');
+        await tester.pumpAndSettle();
+        expect(find.text('דווח על טעות בספר'), findsOneWidget);
+        expect(reads, 1);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
+
+  testWidgets(
+    'תוצאה שהגיעה אחרי החלפת הערה אינה מציגה את הפעולה של התפריט הקודם',
+    (tester) async {
+      final source = Completer<String?>();
+      await _openMenu(
+        tester,
+        width: 1100,
+        scale: 1,
+        mode: 'light',
+        readSource: (_) => source.future,
+      );
+      await _openMenu(
+        tester,
+        width: 1100,
+        scale: 1,
+        mode: 'light',
+        note: 'הערה אחרת',
+        dicta: false,
+      );
+      source.complete('Dicta');
+      await tester.pumpAndSettle();
       expect(find.text('העתק'), findsOneWidget);
       expect(find.text('דווח על טעות בספר'), findsNothing);
     },

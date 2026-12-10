@@ -762,19 +762,15 @@ class _CombinedViewState extends State<CombinedView> {
         url,
         bookNotes: state.bookNotes,
       );
-      ContextMenuUtils.prepareBookNotePreviewReport(state.book);
       LinkPreviewOverlay.showContent(
         context,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
-        additionalSelectionActions: (previewContext, selectedText) =>
-            ContextMenuUtils.bookNotePreviewReportActions(
-              context: previewContext,
-              book: state.book,
-              target: reportTarget,
-              selectedText: selectedText,
-              fontSize: reportFontSize,
-            ),
+        deferredSelectionAction: ContextMenuUtils.bookNotePreviewReportAction(
+          book: state.book,
+          target: () => reportTarget,
+          fontSize: reportFontSize,
+        ),
         contentBuilder: (_) => InlineBookNotePreviewContent(
           content: note,
           removeNikud: state.removeNikud,

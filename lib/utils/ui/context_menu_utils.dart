@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart' show AsyncCallback;
@@ -353,37 +352,32 @@ class ContextMenuUtils {
   static TextBook bookNoteReportBookForLink(Link link) =>
       _targetBookFromLink(link).copyWith(id: link.targetBookId);
 
-  /// להפעיל כשנפתחת חלונית הערה: מכין את [bookNotePreviewReportActions].
-  static void prepareBookNotePreviewReport(TextBook book) {
-    if (book.isOfficialLibraryBook) {
-      unawaited(ErrorReportHelper.prefetchDictaBook(book));
-    }
-  }
-
-  /// דיווח מהחלונית על הערה מזוהה, בלי להפוך את גופה לתיקון שורת האב.
-  /// הערה אינה שורה במאגר ואין לה הצעת תיקון, ולכן הפריט מוצג רק כשיש
-  /// חלופה — תיקון עצמי באתר בספרי דיקטה (מצב מחובר).
-  static List<AppSelectionAction> bookNotePreviewReportActions({
-    required BuildContext context,
+  /// פעולה על הערה בחלונית. שם המקור נקרא רק כשנפתח תפריט ההערה.
+  static DeferredAppSelectionActionBuilder bookNotePreviewReportAction({
     required TextBook book,
-    required BookNoteReportTarget? target,
-    String? selectedText,
+    required BookNoteReportTarget? Function() target,
     double? fontSize,
   }) {
-    if (target == null ||
-        !book.isOfficialLibraryBook ||
-        !ErrorReportHelper.offersDictaSelfEditForBook(book) ||
-        !context.mounted) {
-      return const [];
-    }
-    final noteHtml = target.singleNoteHtml;
-    final text = selectedText != null && selectedText.trim().isNotEmpty
-        ? selectedText
-        : noteHtml == null
-        ? target.contextText
-        : bookNoteReportText(noteHtml);
-    return [
-      (
+    Future<String?>? sourceName;
+    return (context, selectedText) async {
+      if (!book.isOfficialLibraryBook || ErrorReportHelper.isOffline) {
+        return null;
+      }
+      final note = target();
+      if (note == null) return null;
+      final source = await (sourceName ??= ErrorReportHelper.readBookSourceName(
+        book,
+      ));
+      if (!context.mounted || !ErrorReportHelper.offersDictaSelfEdit(source)) {
+        return null;
+      }
+      final noteHtml = note.singleNoteHtml;
+      final text = selectedText != null && selectedText.trim().isNotEmpty
+          ? selectedText
+          : noteHtml == null
+          ? note.contextText
+          : bookNoteReportText(noteHtml);
+      return (
         label: context.settingsText('דווח על טעות בספר'),
         icon: FluentIcons.error_circle_24_regular,
         onPressed: () async {
@@ -400,13 +394,13 @@ class ContextMenuUtils {
             state: null,
             fontSize: reportFontSize,
             bookTitle: book.title,
-            savedSelectedIndex: target.lineIndex,
+            savedSelectedIndex: note.lineIndex,
             reportBook: book,
-            reportNote: target.contextText,
+            reportNote: note.contextText,
           );
         },
-      ),
-    ];
+      );
+    };
   }
 
   /// ממפה מפרש ([link] + תוכנו [rawContent]) לפרמטרי דיווח הטעות: הדיווח מופנה

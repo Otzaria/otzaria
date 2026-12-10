@@ -382,35 +382,17 @@ class ErrorReportHelper {
 
   /// תיקון עצמי באתר זמין לספרי דיקטה, ורק במצב מחובר.
   static bool offersDictaSelfEdit(String? sourceFolder) =>
-      isDictaSourceFolder(sourceFolder) &&
-      !(Settings.getValue<bool>(SettingsRepository.keyOfflineMode) ?? false);
+      isDictaSourceFolder(sourceFolder) && !isOffline;
 
-  /// ספרים שכבר נבדק אם הם מדיקטה — לתפריטים שנבנים בלי המתנה.
-  static final Map<String, bool> _dictaBooks = {};
+  static bool get isOffline =>
+      Settings.getValue<bool>(SettingsRepository.keyOfflineMode) ?? false;
 
-  static String _dictaBookKey(Book book) =>
-      '${book.sourceIdentitySuffix}|${book.categoryId}|${book.id}|${book.title}';
-
-  /// בודק מראש אם [book] מדיקטה, כדי ש-[offersDictaSelfEditForBook] יענה מיד.
-  static Future<void> prefetchDictaBook(Book book) async {
-    final key = _dictaBookKey(book);
-    if (_dictaBooks.containsKey(key)) return;
-    try {
-      final details = await BookDetailsService().getBookDetails(book);
-      _dictaBooks[key] = isDictaSourceFolder(details['תיקיית המקור']);
-    } catch (e) {
-      debugPrint('בדיקת מקור הספר לתיקון עצמי נכשלה: $e');
-    }
-  }
-
-  /// בבדיקות: כל ספר נחשב מדיקטה (true) או לא (false), בלי לקרוא את המסד.
   @visibleForTesting
-  static bool? debugIsDictaBook;
+  static Future<String?> Function(Book)? debugReadBookSourceName;
 
-  /// תשובה מיידית: false כל עוד [prefetchDictaBook] לא סיים.
-  static bool offersDictaSelfEditForBook(Book book) =>
-      (debugIsDictaBook ?? _dictaBooks[_dictaBookKey(book)] == true) &&
-      offersDictaSelfEdit('dicta');
+  static Future<String?> readBookSourceName(Book book) =>
+      debugReadBookSourceName?.call(book) ??
+      BookDetailsService().getBookSourceName(book);
 
   static String resolveDirectReportTargetLabel(String? sourceFolder) {
     return isSefariaSourceFolder(sourceFolder)
@@ -957,19 +939,19 @@ class ErrorReportHelper {
             content: effectiveContent,
             reportLine: reportLine,
           );
-    final bookDetails = await BookDetailsService().getBookDetails(
-      effectiveBook,
-    );
     if (!context.mounted) return;
-    // דיווח נשלח רק כהצעת תיקון; בלי שורת מקור אין טופס. בספרי דיקטה עדיין
-    // אפשר לתקן בעצמך באתר, שצריך רק את שם הספר ואת הקטע.
+    // בלי שורת מקור אין טופס. לתיקון עצמי באתר מספיק לדעת את מקור הספר.
     if (source == null) {
+      final sourceName = isOffline
+          ? null
+          : await BookDetailsService().getBookSourceName(effectiveBook);
+      if (!context.mounted) return;
       final message = reportText(
         context,
         ReportMessages.correctionUnavailable,
       );
       final window = AppWindowKeys.of(context);
-      if (offersDictaSelfEdit(bookDetails['תיקיית המקור'])) {
+      if (offersDictaSelfEdit(sourceName)) {
         final cannotOpen = reportText(
           context,
           ReportMessages.cannotOpenEditPage,
@@ -997,6 +979,10 @@ class ErrorReportHelper {
       }
       return;
     }
+    final bookDetails = await BookDetailsService().getBookDetails(
+      effectiveBook,
+    );
+    if (!context.mounted) return;
     final correctionTemplate = buildCorrectionTemplate(
       source.originalLine,
       selectedText,
@@ -1007,7 +993,6 @@ class ErrorReportHelper {
     final isDictaSource = isDictaSourceFolder(bookDetails['תיקיית המקור']);
     final isSefariaSource = isSefariaSourceFolder(bookDetails['תיקיית המקור']);
 
-    if (!context.mounted) return;
     final lineIndex = currentLineNumber;
 
     // Freeze all routing and source data before opening the form. A draft must
@@ -1237,8 +1222,25 @@ class ErrorReportHelper {
       UiSnack.showError(reportText(context, ReportMessages.linkDraftInvalid));
       return;
     }
-    // טיוטה ישנה בלי תבנית (דיווח חופשי מגרסה קודמת) נפתחת לעיון ולהשלכה בלבד.
-    final template = TextCorrection.fromJson(target['correctionTemplate']);
+    final restoredForm = restored?.payload['form'] as Map?;
+    // מצב דיווח חופשי נשמר גם אם הייתה תבנית או הצעה שלא נבחרה לשליחה.
+    final template = restoredForm?['mode'] == 'freeText'
+        ? null
+        : TextCorrection.fromJson(target['correctionTemplate']);
+    var selectedText = target['selectedText'] as String;
+    if (restoredForm != null && template == null && linkContext == null) {
+      final quote = target['selectionSource'] as String? ?? selectedText;
+      final start = restoredForm['selectionStart'];
+      final end = restoredForm['selectionEnd'];
+      if (start is int &&
+          end is int &&
+          start >= 0 &&
+          start < end &&
+          end <= quote.length) {
+        final passage = quote.substring(start, end);
+        if (!hasLoneSurrogate(passage)) selectedText = passage;
+      }
+    }
     final initialForm = <String, dynamic>{
       'mode': linkContext != null ? 'linkTarget' : 'correction',
       if (linkContext != null) 'proposedTarget': '',
@@ -1298,7 +1300,7 @@ class ErrorReportHelper {
         builder: reportDialogBuilder(
           context,
           (_) => TabbedReportDialog(
-            selectedText: target['selectedText'] as String,
+            selectedText: selectedText,
             fontSize: (target['fontSize'] as num).toDouble(),
             bookTitle: target['bookTitle'] as String,
             currentLineNumber: target['lineNumber'] as int,
@@ -1707,13 +1709,18 @@ class _RegularReportTabState extends State<RegularReportTab> {
     }
   }
 
-  Map<String, dynamic> get _form => {
-    'mode': _isLinkTarget ? 'linkTarget' : 'correction',
-    if (_isLinkTarget) 'proposedTarget': _targetController.text,
-    'details': _detailsController.text,
-    'proposedText': _editorText,
-    'proposalMode': _proposalMode.name,
-  };
+  Map<String, dynamic> get _form {
+    if (!_isLinkTarget && !_isCorrection) {
+      return {...?widget.initialForm, 'details': _detailsController.text};
+    }
+    return {
+      'mode': _isLinkTarget ? 'linkTarget' : 'correction',
+      if (_isLinkTarget) 'proposedTarget': _targetController.text,
+      'details': _detailsController.text,
+      'proposedText': _editorText,
+      'proposalMode': _proposalMode.name,
+    };
+  }
 
   void _draftChanged() {
     widget.onDraftChanged?.call(_form);

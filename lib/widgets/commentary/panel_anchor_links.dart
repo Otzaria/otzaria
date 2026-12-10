@@ -235,18 +235,14 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
       bookNotes: bookNotes,
     );
     late final reportBook = ContextMenuUtils.bookNoteReportBookForLink(link);
-    ContextMenuUtils.prepareBookNotePreviewReport(reportBook);
     LinkPreviewOverlay.showContent(
       context,
       globalPosition: globalPosition,
       hoverMode: hoverMode,
-      additionalSelectionActions: (previewContext, selectedText) =>
-          ContextMenuUtils.bookNotePreviewReportActions(
-            context: previewContext,
-            book: reportBook,
-            target: reportTarget,
-            selectedText: selectedText,
-          ),
+      deferredSelectionAction: ContextMenuUtils.bookNotePreviewReportAction(
+        book: reportBook,
+        target: () => reportTarget,
+      ),
       contentBuilder: (_) => InlineBookNotePreviewContent(
         content: note!,
         displayProfile: displayProfile,

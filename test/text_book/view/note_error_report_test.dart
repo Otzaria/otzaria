@@ -201,8 +201,8 @@ void main() {
   void noteTest(String description, WidgetTesterCallback body) {
     testWidgets(description, (tester) async {
       // פריט הדיווח בחלונית ההערה מוצג רק בספר שיש בו תיקון עצמי (דיקטה).
-      ErrorReportHelper.debugIsDictaBook = true;
-      addTearDown(() => ErrorReportHelper.debugIsDictaBook = null);
+      ErrorReportHelper.debugReadBookSourceName = (_) async => 'Dicta';
+      addTearDown(() => ErrorReportHelper.debugReadBookSourceName = null);
       try {
         await body(tester);
       } finally {
@@ -272,11 +272,12 @@ void main() {
               matching: find.byType(AppContextMenuRegion),
             ),
           );
-          final report = region
+          final report = await region
               .menuBuilder(tester.element(preview), tester.getCenter(preview))
-              .where((entry) => entry.label == 'דווח על טעות בספר');
-          expect(report, hasLength(1));
-          report.single.onTap!();
+              .singleWhere((entry) => entry.deferredEntry != null)
+              .deferredEntry!;
+          expect(report?.label, 'דווח על טעות בספר');
+          report!.onTap!();
           await expectNoNoteReportForm(tester);
         },
       );
@@ -318,10 +319,12 @@ void main() {
             matching: find.byType(AppContextMenuRegion),
           ),
         );
-        region
+        final report = await region
             .menuBuilder(tester.element(preview), tester.getCenter(preview))
-            .singleWhere((entry) => entry.label == 'דווח על טעות בספר')
-            .onTap!();
+            .singleWhere((entry) => entry.deferredEntry != null)
+            .deferredEntry!;
+        expect(report?.label, 'דווח על טעות בספר');
+        report!.onTap!();
         await expectNoNoteReportForm(tester);
       },
     );

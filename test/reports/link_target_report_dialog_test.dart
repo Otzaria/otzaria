@@ -37,6 +37,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/panels/error_reports_panel.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
@@ -725,13 +726,101 @@ void main() {
   );
 
   reportTest(
+    'an explicitly free-text draft cannot reactivate a discarded correction',
+    (tester, harness) async {
+      const oldSelection = 'טקסט מקור';
+      const changedSelection = 'ראה';
+      final start = _sourceLine.indexOf(changedSelection);
+      final template = buildCorrectionTemplate(_sourceLine, oldSelection);
+      final legacy = BookReportDraftCubit(
+        target: {
+          'bookTitle': _sourceTitle,
+          'selectedText': oldSelection,
+          'selectionSource': _sourceLine,
+          'fontSize': 20.0,
+          'lineNumber': 2,
+          'directReportTargetLabel': 'אוצריא',
+          'contextText': _sourceLine,
+          'currentRef': 'ספר מקור פרק א',
+          'libraryVersion': 'unknown',
+          'bookDetails': <String, String>{},
+          'correctionTemplate': template.toJson(),
+          'source': {
+            'bookId': 7,
+            'lineIndex': 1,
+            'heRef': 'ספר מקור פרק א',
+            'originalLine': _sourceLine,
+          },
+        },
+        initialForm: const {'mode': 'correction', 'details': ''},
+      );
+      legacy.updateForm({
+        'mode': 'freeText',
+        'details': 'פירוט ישן',
+        'proposedText': 'הצעה שנזנחה',
+        'proposalMode': 'delete',
+        'selectionStart': start,
+        'selectionEnd': start + changedSelection.length,
+      });
+      await reportIo(tester, legacy.close);
+      final saved = (await reportIo(
+        tester,
+        () => ReportDraftStore.instance.read(legacy.id),
+      ))!;
+
+      final restored = await harness.resume(saved);
+      expect(restored.correctionTemplate, isNull);
+      expect(find.byType(TextCorrectionEditor), findsNothing);
+      expect(
+        find.text(ReportMessages.correctionUnavailableForDraft),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('report-draft-passage')),
+          matching: find.text(changedSelection),
+        ),
+        findsOneWidget,
+      );
+      for (final label in ['שלח ישירות לאוצריא', 'שמור לשליחה מאוחרת']) {
+        expect(
+          tester
+              .widget<ActionButton>(find.widgetWithText(ActionButton, label))
+              .onPressed,
+          isNull,
+        );
+      }
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('report-details-field')),
+          matching: find.byType(EditableText),
+        ),
+        'פירוט מעודכן',
+      );
+      await harness.saveAndClose();
+      final retained = (await reportIo(
+        tester,
+        () => ReportDraftStore.instance.read(legacy.id),
+      ))!;
+      expect(retained.payload['form'], {
+        ...saved.payload['form'] as Map,
+        'details': 'פירוט מעודכן',
+      });
+      final resumed = await harness.resume(retained);
+      expect(resumed.correctionTemplate, isNull);
+    },
+  );
+
+  reportTest(
     'an old free-text book draft opens for viewing and discard only',
     (tester, harness) async {
       const passage = 'הקטע שעליו נכתבה הטיוטה';
+      const originalSelection = 'התחלת הציטוט $passage';
+      final start = originalSelection.indexOf(passage);
       final legacy = BookReportDraftCubit(
         target: const {
           'bookTitle': 'ספר לדוגמה',
-          'selectedText': passage,
+          'selectedText': originalSelection,
           'fontSize': 20.0,
           'lineNumber': 1,
           'directReportTargetLabel': 'אוצריא',
@@ -745,7 +834,12 @@ void main() {
         },
         initialForm: const {'mode': 'freeText', 'details': ''},
       );
-      legacy.updateForm({'mode': 'freeText', 'details': 'פירוט ישן'});
+      legacy.updateForm({
+        'mode': 'freeText',
+        'details': 'פירוט ישן',
+        'selectionStart': start,
+        'selectionEnd': start + passage.length,
+      });
       await reportIo(tester, legacy.close);
       final saved = (await reportIo(
         tester,
