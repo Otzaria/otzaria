@@ -47,10 +47,12 @@ class PageShapeSettingsManager {
       'page_shape_use_workspace_settings_';
 
   // מפתחות פר-קטגוריה
-  static const String _categoryConfigPrefix = 'page_shape_category_';
+  static const String _categoryConfigPrefix =
+      category_utils.pageShapeCategorySettingsPrefix;
 
   // הטורים המוסתרים נשמרים לצד בחירת המפרשים, תחת מפתחה + סיומת זו
-  static const String _hiddenColumnsSuffix = '_hidden_columns';
+  static const String _hiddenColumnsSuffix =
+      category_utils.categoryHiddenColumnsSuffix;
   static const List<String> _columns = [
     'left',
     'right',
@@ -83,6 +85,9 @@ class PageShapeSettingsManager {
   /// חילוץ רשימת קטגוריות מ-heCategories (מסנן קטגוריות כלליות מדי).
   static List<String> parseCategories(String? heCategories) =>
       category_utils.parseBookCategories(heCategories);
+
+  static String _categoryConfigKey(String category) => category_utils
+      .categorySettingsStorageKey(_categoryConfigPrefix, category);
 
   /// קבלת קטגוריית האב הראשית (למשל "משנה תורה" מתוך "הלכה, משנה תורה, ספר מדע")
   static String? getParentCategory(String? heCategories) =>
@@ -254,9 +259,7 @@ class PageShapeSettingsManager {
         _workspaceConfigKey(workspaceId, bookTitle),
       '$_bookConfigPrefix$bookTitle',
       // מהקטגוריה הספציפית ביותר לכללית ביותר
-      ...parseCategories(
-        heCategories,
-      ).reversed.map((category) => '$_categoryConfigPrefix$category'),
+      ...parseCategories(heCategories).reversed.map(_categoryConfigKey),
     ];
     for (final key in candidates) {
       if (Settings.getValue<String>(key) != null) return key;
@@ -297,7 +300,7 @@ class PageShapeSettingsManager {
   /// בדיקה אם יש הגדרות לקטגוריה מסוימת
   static bool hasCategorySettings(String category) {
     final savedConfig = Settings.getValue<String>(
-      '$_categoryConfigPrefix$category',
+      _categoryConfigKey(category),
     );
     return savedConfig != null && savedConfig.isNotEmpty;
   }
@@ -341,7 +344,9 @@ class PageShapeSettingsManager {
     if (saveToWorkspaceId != null && saveToWorkspaceId.isNotEmpty) {
       key = _workspaceConfigKey(saveToWorkspaceId, bookTitle);
     } else if (saveToCategory != null) {
-      key = '$_categoryConfigPrefix$saveToCategory';
+      key = _categoryConfigKey(saveToCategory);
+      final pending = category_utils.pendingCategorySettingsMigration(key);
+      if (pending != null) await pending;
       // שמירה לקטגוריה - שומרים רק את השמות הבסיסיים של המפרשים
       final baseConfig = config.map((key, value) {
         if (isPageShapeRemainingCommentatorsValue(value) ||
