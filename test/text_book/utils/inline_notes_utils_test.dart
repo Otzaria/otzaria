@@ -368,6 +368,15 @@ void main() {
       ]);
     });
 
+    test('סמן עטוף בתגים (נתינת הדורות) — ההערה עם הסימן שלה', () {
+      const input =
+          'וחווה<span><small><sup class="footnote-marker">1</sup></small></span>'
+          '<i class="footnote">ביום השישי</i> – א׳';
+      final split = splitInlineNotes(input);
+      expect(split.line, isNot(contains('ביום השישי')));
+      expect(split.notes, ['<sup class="footnote-marker">1</sup> ביום השישי']);
+    });
+
     test('שורה בלי הערות — כפי שהיא', () {
       const input = 'שורה <i>רגילה</i>';
       final split = splitInlineNotes(input);
