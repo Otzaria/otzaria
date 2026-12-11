@@ -433,22 +433,23 @@ void main() {
         ..debugLoader = null
         ..clear();
     });
-    final first = _Commentary('ראשון', 'א', 0, 'פירוש ראשון');
+    // אותיות שאינן בטקסט: הציון הוא האות לבדה, בלי סוגריים (#4394).
+    final first = _Commentary('ראשון', 'ט', 0, 'פירוש ראשון');
     final second = _Commentary(
       'שני',
-      'ב',
+      'צ',
       visibleCharCount(raw.substring(0, raw.indexOf('שֵׁנִי'))) +
           noteBody.length,
       'פירוש שני',
     );
     final insideNote = _Commentary(
       'בהערה',
-      'ו',
+      'ז',
       noteAt + 3,
       'פירוש בגוף ההערה',
     );
-    final empty = _Commentary('ריק', 'ג', 2, '');
-    final unselected = _Commentary('לא נבחר', 'ד', 4, 'פירוש לא נבחר');
+    final empty = _Commentary('ריק', 'ץ', 2, '');
+    final unselected = _Commentary('לא נבחר', 'ח', 4, 'פירוש לא נבחר');
     final unanchored = _Commentary('ללא עוגן', 'ה', null, 'פירוש ללא עוגן');
     final links = [first, second, insideNote, empty, unselected, unanchored];
     late PrintingSwitchRow markerRow;

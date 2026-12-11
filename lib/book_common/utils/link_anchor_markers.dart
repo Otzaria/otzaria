@@ -32,7 +32,8 @@ String? anchorMarkerLetter(Link link) => _letterFor(link, link.anchorLabel);
 String? anchorMarkerText(Link link) {
   final letter = anchorMarkerLetter(link);
   if (letter == null) return null;
-  return wrapLinkAnchorLetter(letter, _stableStyleIndex(link.path2));
+  return kLinkAnchorVariants[linkAnchorStyleIndexFor(link.path2)].delimiter
+      .wrap(letter);
 }
 
 const _beerHagolah = 'באר הגולה על שולחן ערוך אורח חיים';
@@ -79,7 +80,8 @@ String? _letterFor(Link link, String? storedLabel) {
 String _textPresentation(String label) => label.replaceAll('♦', '◆');
 
 /// הקצאת וריאנט טיפוגרפי קבוע לכל מפרש שיש לו עוגני-מילה — לסמני-האות
-/// (עוגן-נקודה) בלבד, כדי שאפשר יהיה להבדיל בין מפרשים על אותו דף.
+/// (עוגן-נקודה) בלבד: הקומה שלו בהיררכיה וכתב מרובע או רש"י
+/// ([kLinkAnchorCommentatorTiers]).
 ///
 /// הווריאנט נגזר מהכותרת עצמה, ולכן אינו משתנה כשטעינת חלון גלילה מוסיפה
 /// מפרשים חדשים לרשימה.
@@ -88,16 +90,125 @@ Map<String, int> anchorStyleIndexByCommentator(Iterable<Link> links) {
       .where((link) => link.anchorStart != null)
       .map((link) => link.path2)
       .toSet();
-  return {for (final title in titles) title: _stableStyleIndex(title)};
+  return {for (final title in titles) title: linkAnchorStyleIndexFor(title)};
 }
 
-int _stableStyleIndex(String title) {
+/// הקומה, הסוגריים וההדגשה של ציוני המפרשים, לפי תחילת שם הספר (#4394,
+/// העקרונות של Bshlomecha). שם שמתחיל במפתח ואחריו רווח מתאים, למשל "באר
+/// היטב אורח חיים" ו"טורי זהב על שולחן ערוך יורה דעה".
+///
+/// ההבחנה העיקרית בתוך קומה היא (עגולים) מול [מרובעים], כמו בשולחן ערוך
+/// הנדפס; {מסולסלים} והדגשה — כשמפרש נוסף צריך הבחנה משלו על אותו דף. כתב
+/// עילי בלי סוגריים — רק למפרש אחד מאלה שנפגשים על אותו דף.
+const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
+  // נושאי כלים ראשיים.
+  'מגן אברהם': LinkAnchorVariant(LinkAnchorTier.primary),
+  'טורי זהב': LinkAnchorVariant(
+    LinkAnchorTier.primary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'משנה ברורה': LinkAnchorVariant(LinkAnchorTier.primary),
+  'שפתי כהן': LinkAnchorVariant(LinkAnchorTier.primary),
+  'מאירת עיניים': LinkAnchorVariant(
+    LinkAnchorTier.primary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'חלקת מחוקק': LinkAnchorVariant(LinkAnchorTier.primary),
+  // באבן העזר גם ט"ז במרובעים.
+  'בית שמואל': LinkAnchorVariant(
+    LinkAnchorTier.primary,
+    delimiter: LinkAnchorDelimiter.brackets,
+    bold: true,
+  ),
+  // נושאי כלים שניים.
+  'באר היטב': LinkAnchorVariant(LinkAnchorTier.secondary),
+  'שערי תשובה': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'פתחי תשובה': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'ביאור הגר"א': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
+  'עטרת זקנים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
+  'חק יעקב': LinkAnchorVariant(LinkAnchorTier.secondary, bold: true),
+  'שער הציון': LinkAnchorVariant(LinkAnchorTier.secondary),
+  // שלישיים: הערות על הערות — כתב עילי.
+  'באר הגולה': LinkAnchorVariant(
+    LinkAnchorTier.tertiary,
+    delimiter: LinkAnchorDelimiter.none,
+  ),
+  // ביורה דעה הוא נפגש עם באר הגולה.
+  'נקודות הכסף': LinkAnchorVariant(
+    LinkAnchorTier.tertiary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'יכין': LinkAnchorVariant(
+    LinkAnchorTier.tertiary,
+    delimiter: LinkAnchorDelimiter.none,
+  ),
+  'בועז': LinkAnchorVariant(
+    LinkAnchorTier.tertiary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'הגהות': LinkAnchorVariant(LinkAnchorTier.tertiary),
+};
+
+/// מפרשים שאינם מסומנים בתוך ספר בסיס מסוים, לפי שם הבסיס ותחילת שם המפרש
+/// (#4394, Bshlomecha): הם מוצגים לפי בחירת המשתמש בחלון משלהם, וציוניהם
+/// בתוך השולחן ערוך יחד עם שאר נושאי הכלים הם עומס מיותר. פמ"ג מקושר על
+/// מגן אברהם וט"ז, ולא על השולחן ערוך עצמו.
+const Map<String, List<String>> kLinkAnchorHiddenOnBase = {
+  'שולחן ערוך, אורח חיים': ['משנה ברורה', 'פרי מגדים'],
+  'שולחן ערוך, חושן משפט': ['קצות החושן', 'נתיבות המשפט'],
+};
+
+/// האם ציוני [commentator] אינם מוצגים בתוך [baseTitle].
+bool linkAnchorHiddenOnBase(String? baseTitle, String commentator) =>
+    kLinkAnchorHiddenOnBase[baseTitle]?.any(
+      (key) => _titleMatches(commentator, key),
+    ) ??
+    false;
+
+/// אינדקס הווריאנט של המפרש [title]. מפרש שאינו בטבלה הוא בקומה השנייה,
+/// והסוגריים וההדגשה נגזרים מהשם — כדי ששני מפרשים לא מוכרים על אותו דף
+/// יובחנו לעתים קרובות.
+int linkAnchorStyleIndexFor(String title) {
+  for (final MapEntry(:key, value: variant)
+      in kLinkAnchorCommentatorVariants.entries) {
+    if (_titleMatches(title, key)) {
+      return linkAnchorVariantIndex(
+        variant.tier,
+        delimiter: variant.delimiter,
+        bold: variant.bold,
+      );
+    }
+  }
   var hash = 0x811c9dc5;
   for (final rune in title.runes) {
     hash = ((hash ^ rune) * 0x01000193) & 0xffffffff;
   }
-  return hash % kLinkAnchorStyleCount;
+  const delimiters = [
+    LinkAnchorDelimiter.parentheses,
+    LinkAnchorDelimiter.brackets,
+    LinkAnchorDelimiter.braces,
+  ];
+  return linkAnchorVariantIndex(
+    LinkAnchorTier.secondary,
+    delimiter: delimiters[(hash >> 1) % delimiters.length],
+    bold: hash.isOdd,
+  );
 }
+
+bool _titleMatches(String title, String key) =>
+    title == key || title.startsWith('$key ') || title.startsWith('$key,');
 
 /// מזריק את סמני העוגן לשורת ה-HTML הגולמית. הליכה אחת על השורה ממירה את
 /// אופסט התווים-הגלויים לנקודת ההזרקה: לפני התו הגלוי הבא אחרי מיקום העוגן
@@ -117,6 +228,8 @@ int _stableStyleIndex(String title) {
 /// מנווטת ישירות ליעד (ולא רק מקפיצה תצוגה). בלעדיו הכול `<span>` לא-אינטראקטיבי.
 /// [rangesOnly] — רק ציטוטי הלינקר (עוגן-טווח); סמני-האות מדולגים. משמש
 /// בחלונית הקישורים, שאינה מציגה סמני מפרש-על.
+/// [baseTitle] — שם הספר שבו מוזרקים הסמנים: סמני-האות של מפרשים שאינם
+/// מסומנים בו ([kLinkAnchorHiddenOnBase]) מדולגים.
 /// [notes] — הערות השורה מ-`line_note`: [rawLine] היא השורה השמורה, או גוף
 /// ההערה [note] (מיקום ב-[notes]), ומוזרק רק חלק העוגן שבה.
 /// [decorateBeforePointMarkers] מוסיף תגיות בלבד, לפני הוספת טקסט הציונים.
@@ -131,6 +244,7 @@ String injectLinkAnchorMarkers({
   required Map<String, int> styleIndexByCommentator,
   int? lineIndex,
   int? activeIndex,
+  String? baseTitle,
   bool rangesOnly = false,
   String Function(String html)? decorateBeforePointMarkers,
   bool splitRangesAtPointMarkers = false,
@@ -154,11 +268,8 @@ String injectLinkAnchorMarkers({
   // כל המרה היא סריקה של השורה מתחילתה; שורה עם כמה מפרשים מעוגנים שואלת
   // לא פעם על אותו אופסט, ולכן שומרים את התוצאה לאורך הקריאה.
   final visibleAtRaw = <int, int>{};
-  int toVisible(int rawOffset) =>
-      visibleAtRaw[rawOffset] ??= _visibleOffsetAtRaw(
-        sourceRawLine ?? rawLine,
-        rawOffset,
-      );
+  int toVisible(int rawOffset) => visibleAtRaw[rawOffset] ??=
+      _visibleOffsetAtRaw(sourceRawLine ?? rawLine, rawOffset);
   _VisibleChars? visibleChars;
   ({int count, int maxEnd})? rangeBounds;
   List<Match>? noteMarkers;
@@ -230,7 +341,9 @@ String injectLinkAnchorMarkers({
           );
         }
       } else {
-        if (rangesOnly) continue;
+        if (rangesOnly || linkAnchorHiddenOnBase(baseTitle, link.path2)) {
+          continue;
+        }
         final letter = _letterFor(link, span.label);
         if (letter == null) continue;
         // a/span ולא sup: HtmlWidget מממש sup כ-WidgetSpan, ושניים+ בפסקת RTL
@@ -247,7 +360,7 @@ String injectLinkAnchorMarkers({
           order: 1,
           html:
               '<$tag class="link-anchor link-anchor-$styleIndex$activeClass"$href>'
-              '${wrapLinkAnchorLetter(letter, styleIndex)}</$tag>',
+              '${linkAnchorMarkerText(letter, styleIndex)}</$tag>',
         ));
       }
     }

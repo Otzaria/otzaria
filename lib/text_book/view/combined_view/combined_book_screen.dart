@@ -507,6 +507,7 @@ class _CombinedViewState extends State<CombinedView> {
       activeIndex: lineIndex0 == _activeAnchorLine ? _activeAnchorIndex : null,
       notes: state.bookNotes.notesAt(lineIndex0),
       note: note,
+      baseTitle: state.book.title,
     );
   }
 

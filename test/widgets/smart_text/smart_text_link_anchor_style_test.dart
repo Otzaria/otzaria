@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 
@@ -86,7 +87,8 @@ void main() {
     final around = _styleOf(tester, 'לפני')!;
     final marker = _styleOf(tester, '(א)')!;
 
-    expect(marker.fontFamily, 'NotoRashiHebrew');
+    // גופן הציונים, בלי תלות בגופן הקריאה (#4394).
+    expect(marker.fontFamily, kLinkAnchorMarkerFont);
     expect(marker.fontFamily, isNot(around.fontFamily));
     // האות מוקטנת ומורמת, ולכן וריאנט הגופן אינו פוגע בזרימת הטקסט.
     expect(marker.fontSize, lessThan(around.fontSize!));

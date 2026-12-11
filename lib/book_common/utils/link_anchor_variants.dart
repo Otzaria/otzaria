@@ -6,19 +6,18 @@ library;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
-import 'package:otzaria/theme/app_fonts.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 
-/// הסוגריים שבהם נתונה האות המודפסת בסמן — ההבדל הראשון שהעין תופסת בין
-/// שני מפרשים על אותו דף, לפני הבדלי המשקל והנטייה.
+/// הסוגריים שבהם נתונה אות הציון — ההבחנה העיקרית בין מפרשים על אותו דף,
+/// כמו בשולחן ערוך הנדפס (#4394, Bshlomecha): הם ממסגרים את ההפניה ומפרידים
+/// אותה מהכיתוב ומציוני מפרשים אחרים.
 enum LinkAnchorDelimiter {
-  /// לוכסנים — ממד הבחנה שאינו תלוי בגופן: גופן הקריאה עצמו עשוי להיות כתב
-  /// רש"י, ואז [LinkAnchorVariant.rashiScript] אינו משנה דבר. תו ASCII שקיים
-  /// בכל הגופנים המובנים, בטוח ב-HTML ואינו מושפע מכיווניות; לא `|` — זה פסק
-  /// בטקסט המקרא, ו-removeVolwels הופך אותו לרווח.
-  slashes('/', '/'),
-
+  /// בלי סוגריים — רק לציון בכתב עילי, שההרמה מפרידה אותו מהכיתוב.
+  none('', ''),
   parentheses('(', ')'),
   brackets('[', ']'),
+
+  /// בשעת הדחק — כשמפרש שלישי צריך הבחנה משלו.
   braces('{', '}');
 
   const LinkAnchorDelimiter(this.open, this.close);
@@ -30,69 +29,142 @@ enum LinkAnchorDelimiter {
   String wrap(String letter) => '$open$letter$close';
 }
 
-/// גופן כתב רש"י של הווריאנטים.
-const String kLinkAnchorRashiFont = 'NotoRashiHebrew';
+/// גופן הציונים: דק ועדין, ואינו תלוי בגופן הקריאה שבחר המשתמש (#4394).
+/// Mekorot כבר מצורף לאפליקציה, ומשקל הרגיל שלו הוא הקובץ הדק (Light); הבולד
+/// הוא קובץ נפרד, ולכן הדגשה כהבחנה נוספת היא בולד אמיתי.
+const String kLinkAnchorMarkerFont = 'Mekorot';
 
-/// יחס ההקטנה של סמן-האות ביחס לטקסט הסובב.
+/// רווח דק שלפני ואחרי ציון שיושב בשורה: בלעדיו הציון נצמד למילה הסמוכה
+/// ולציוני מפרשים אחרים (#4394: "נוצרה מילה חדשה"). הוא חלק מהסמן, ולכן
+/// מוסר יחד איתו בהעתקה.
+const String kLinkAnchorInlineGap = '\u2009';
+
+/// יחס ההקטנה של סמן-האות ביחס לטקסט הסובב, כשאין וריאנט.
 const double kLinkAnchorMarkerScale = 0.7;
 
-/// וריאנט טיפוגרפי בודד. [delimiter] נכתב לתוך טקסט ה-HTML ולא ל-CSS, ולכן שני
-/// מסלולי הרינדור מקבלים אותו מהתוכן; את השאר כל מסלול מחיל בדרכו.
+/// קומת המפרש בהיררכיה (#4394, העקרונות של Bshlomecha): ככל שהמפרש ראשוני
+/// ויסודי יותר, אות הציון שלו גדולה יותר.
+enum LinkAnchorTier {
+  /// נושאי כלים ראשיים (מגן אברהם, ט"ז): אות גדולה בשורה, מעט קטנה מהטקסט.
+  primary(scale: 0.88, opacity: 0.85, raised: false),
+
+  /// נושאי כלים שניים (באר היטב, שערי תשובה, ביאור הגר"א, שער הציון): קטנה
+  /// יותר, בשורה.
+  secondary(scale: 0.76, opacity: 0.75, raised: false),
+
+  /// הערות על הערות (באר הגולה, נקודות הכסף, יכין): כתב עילי.
+  tertiary(scale: 0.68, opacity: 0.7, raised: true);
+
+  const LinkAnchorTier({
+    required this.scale,
+    required this.opacity,
+    required this.raised,
+  });
+
+  /// יחס הגודל לטקסט הסובב.
+  final double scale;
+
+  /// אטימות צבע הציון: גוון בהיר יותר מפריע פחות לרצף הקריאה.
+  final double opacity;
+
+  /// מורם מעל קו הבסיס (כתב עילי), או יושב בשורה.
+  final bool raised;
+}
+
+/// וריאנט טיפוגרפי בודד: קומה, סוגריים, והדגשה כהבחנה נוספת. [delimiter]
+/// נכתב לתוך טקסט ה-HTML ולא ל-CSS, ולכן שני מסלולי הרינדור מקבלים אותו
+/// מהתוכן; את השאר כל מסלול מחיל בדרכו.
 @immutable
 class LinkAnchorVariant {
-  final bool bold;
-  final bool italic;
-  final bool rashiScript;
+  final LinkAnchorTier tier;
   final LinkAnchorDelimiter delimiter;
+  final bool bold;
 
-  const LinkAnchorVariant({
-    this.bold = false,
-    this.italic = false,
-    this.rashiScript = false,
+  const LinkAnchorVariant(
+    this.tier, {
     this.delimiter = LinkAnchorDelimiter.parentheses,
+    this.bold = false,
   });
+
+  /// טקסט הסמן: האות בסוגריים, ובציון שבשורה — עם רווח דק משני צדיו.
+  String markerText(String letter) {
+    final wrapped = delimiter.wrap(letter);
+    return tier.raised
+        ? wrapped
+        : '$kLinkAnchorInlineGap$wrapped$kLinkAnchorInlineGap';
+  }
 }
 
-/// הווריאנטים לפי האינדקס במחלקה `link-anchor-<index>`: מכפלת סוגי הסוגריים
-/// בהדגשות, כדי שמפרשים על אותו דף יתנגשו לעתים רחוקות. האינדקסים קבועים —
-/// הם השיבוץ של המפרשים.
-const List<LinkAnchorVariant> kLinkAnchorVariants = [
-  LinkAnchorVariant(bold: true),
-  LinkAnchorVariant(italic: true),
-  LinkAnchorVariant(bold: true, italic: true),
-  LinkAnchorVariant(rashiScript: true),
-  LinkAnchorVariant(rashiScript: true, bold: true),
-  LinkAnchorVariant(bold: true, delimiter: LinkAnchorDelimiter.slashes),
-  LinkAnchorVariant(bold: true, delimiter: LinkAnchorDelimiter.brackets),
-  LinkAnchorVariant(italic: true, delimiter: LinkAnchorDelimiter.brackets),
-  LinkAnchorVariant(
-    bold: true,
-    italic: true,
-    delimiter: LinkAnchorDelimiter.brackets,
-  ),
-  LinkAnchorVariant(rashiScript: true, delimiter: LinkAnchorDelimiter.brackets),
-  LinkAnchorVariant(bold: true, delimiter: LinkAnchorDelimiter.braces),
-  LinkAnchorVariant(italic: true, delimiter: LinkAnchorDelimiter.braces),
-  LinkAnchorVariant(
-    bold: true,
-    italic: true,
-    delimiter: LinkAnchorDelimiter.braces,
-  ),
-  LinkAnchorVariant(rashiScript: true, delimiter: LinkAnchorDelimiter.braces),
-];
+/// הווריאנטים לפי האינדקס במחלקה `link-anchor-<index>`: כל צירוף של קומה,
+/// סוגריים והדגשה. הששה הראשונים הם שני הווריאנטים העיקריים של כל קומה,
+/// באותו מקום כמו בסבב הקודם (0-1 ראשי, 2-3 שני, 4-5 עילי), ואחריהם השאר.
+final List<LinkAnchorVariant> kLinkAnchorVariants = () {
+  const main = [
+    LinkAnchorVariant(LinkAnchorTier.primary),
+    LinkAnchorVariant(
+      LinkAnchorTier.primary,
+      delimiter: LinkAnchorDelimiter.brackets,
+    ),
+    LinkAnchorVariant(LinkAnchorTier.secondary),
+    LinkAnchorVariant(
+      LinkAnchorTier.secondary,
+      delimiter: LinkAnchorDelimiter.brackets,
+    ),
+    LinkAnchorVariant(
+      LinkAnchorTier.tertiary,
+      delimiter: LinkAnchorDelimiter.none,
+    ),
+    LinkAnchorVariant(
+      LinkAnchorTier.tertiary,
+      delimiter: LinkAnchorDelimiter.brackets,
+    ),
+  ];
+  return List<LinkAnchorVariant>.unmodifiable([
+    ...main,
+    for (final tier in LinkAnchorTier.values)
+      for (final delimiter in LinkAnchorDelimiter.values)
+        for (final bold in const [false, true])
+          if (!main.any(
+            (variant) =>
+                variant.tier == tier &&
+                variant.delimiter == delimiter &&
+                variant.bold == bold,
+          ))
+            LinkAnchorVariant(tier, delimiter: delimiter, bold: bold),
+  ]);
+}();
 
-/// האות עטופה בסוגריים של הווריאנט שבאינדקס [variantIndex]. אינדקס שאינו
-/// ברשימה נופל לסוגריים העגולים — ברירת המחדל ההיסטורית.
-String wrapLinkAnchorLetter(String letter, int variantIndex) {
-  final delimiter =
-      variantIndex >= 0 && variantIndex < kLinkAnchorVariants.length
-      ? kLinkAnchorVariants[variantIndex].delimiter
-      : LinkAnchorDelimiter.parentheses;
-  return delimiter.wrap(letter);
-}
+final Map<(LinkAnchorTier, LinkAnchorDelimiter, bool), int> _indexByVariant = {
+  for (var index = 0; index < kLinkAnchorVariants.length; index++)
+    (
+      kLinkAnchorVariants[index].tier,
+      kLinkAnchorVariants[index].delimiter,
+      kLinkAnchorVariants[index].bold,
+    ): index,
+};
 
-/// מספר הווריאנטים הזמינים (ראו [anchorStyleIndexByCommentator]).
-final int kLinkAnchorStyleCount = kLinkAnchorVariants.length;
+/// אינדקס הווריאנט ב-[kLinkAnchorVariants].
+int linkAnchorVariantIndex(
+  LinkAnchorTier tier, {
+  required LinkAnchorDelimiter delimiter,
+  bool bold = false,
+}) => _indexByVariant[(tier, delimiter, bold)]!;
+
+/// טקסט הסמן של האות [letter] בווריאנט שבאינדקס [variantIndex]
+/// ([LinkAnchorVariant.markerText]). אינדקס שאינו ברשימה נופל לסוגריים
+/// העגולים — ברירת המחדל ההיסטורית.
+String linkAnchorMarkerText(String letter, int variantIndex) =>
+    variantIndex >= 0 && variantIndex < kLinkAnchorVariants.length
+    ? kLinkAnchorVariants[variantIndex].markerText(letter)
+    : LinkAnchorDelimiter.parentheses.wrap(letter);
+
+/// יחס הגודל של הווריאנט שבאינדקס [variantIndex].
+double linkAnchorVariantScale(int? variantIndex) =>
+    variantIndex != null &&
+        variantIndex >= 0 &&
+        variantIndex < kLinkAnchorVariants.length
+    ? kLinkAnchorVariants[variantIndex].tier.scale
+    : kLinkAnchorMarkerScale;
 
 /// הווריאנט לפי מחלקות ה-CSS של האלמנט, או null כשאין מחלקת וריאנט.
 LinkAnchorVariant? linkAnchorVariantFromClasses(Iterable<String> classes) {
@@ -114,27 +186,30 @@ final Map<String, int> _variantIndexByClass = {
 Map<String, String> linkAnchorVariantCss(LinkAnchorVariant? variant) {
   if (variant == null) return const {};
   return {
+    'font-size': '${variant.tier.scale}em',
+    'font-family': kLinkAnchorMarkerFont,
     if (variant.bold) 'font-weight': 'bold',
-    if (variant.italic) 'font-style': 'italic',
-    if (variant.rashiScript) 'font-family': kLinkAnchorRashiFont,
   };
 }
 
-/// החלת הווריאנט על [style] עבור רינדור ישיר ל-TextSpan (קריאה רציפה).
+/// החלת הווריאנט על [style] עבור רינדור ישיר ל-TextSpan. הגודל נקבע בנפרד
+/// ([linkAnchorVariantScale]): [style] כבר בגודל הציון.
 ///
-/// תכונה שהווריאנט אינו קובע נשארת בירושה מהטקסט הסובב, בדיוק כמו ב-CSS.
+/// הגופן הוא גופן הציונים ולא גופן הקריאה; הדגשה ונטייה שבירושה מבוטלות —
+/// הציון מודגש רק כשהווריאנט קובע זאת (#4394).
 TextStyle applyLinkAnchorVariant(LinkAnchorVariant? variant, TextStyle style) {
   if (variant == null) return style;
-  final fontFamily = variant.rashiScript
-      ? kLinkAnchorRashiFont
-      : style.fontFamily;
   return style.copyWith(
-    fontFamily: fontFamily,
-    fontWeight: variant.bold ? FontWeight.bold : null,
-    // בולד אמיתי לגופן משתנה — נגזר מהגופן שנפתר בפועל בסמן.
-    fontVariations: variant.bold
-        ? AppFonts.boldFontVariations(fontFamily)
-        : null,
-    fontStyle: variant.italic ? FontStyle.italic : null,
+    fontFamily: kLinkAnchorMarkerFont,
+    fontWeight: variant.bold ? FontWeight.bold : FontWeight.normal,
+    // ציר wght שבירושה (טקסט מודגש סביב) היה משנה גופן משתנה.
+    fontVariations: const [],
+    fontStyle: FontStyle.normal,
   );
 }
+
+/// צבע הציון של הווריאנט: הגוון של [color], בהיר יותר לפי הקומה.
+Color linkAnchorVariantColor(LinkAnchorVariant? variant, Color color) =>
+    variant == null
+    ? color
+    : AppSurfaces.anchorMarkerTone(color, variant.tier.opacity);

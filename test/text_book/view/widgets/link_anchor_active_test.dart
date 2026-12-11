@@ -96,7 +96,6 @@ void main() {
     // קורא בלי שכבת סימונים מורמים (hideRaisedMarkers: false) מקבל את המראה
     // המלא בשורה — כמו לפני שהאות עברה לציור המורם.
     test('קורא בלי שכבה — רקע על הגליף עצמו, בלי הדגשה', () {
-      // וריאנט 1 (נטוי) — לא מודגש מעצמו.
       final style = continuousStyleOf(
         activeMarker(1),
         '(א)',
@@ -104,7 +103,11 @@ void main() {
       );
       expect(_background(style), activeBackground.toARGB32());
       expect(style.fontWeight, isNot(FontWeight.bold));
-      expect(style.color, linkColor);
+      // הגוון הבהיר של הקומה (#4394).
+      expect(
+        style.color,
+        linkAnchorVariantColor(kLinkAnchorVariants[1], linkColor),
+      );
     });
 
     test('ברירת המחדל (עם שכבה): הגליף שקוף והרקע עובר לציור המורם', () {
@@ -130,28 +133,32 @@ void main() {
     });
 
     test('הווריאנט נשמר גם כשהסמן פעיל', () {
-      // וריאנט 3 = כתב רש"י; המצב הפעיל לא מחליף אותו.
+      // וריאנט 3 — גופן הציונים; המצב הפעיל לא מחליף אותו.
       expect(
         continuousStyleOf(
           activeMarker(3),
           '(א)',
           hideRaisedMarkers: false,
         ).fontFamily,
-        kLinkAnchorRashiFont,
+        kLinkAnchorMarkerFont,
       );
-      // וריאנט 1 = נטוי, סימנו המבחין של המפרש — חייב לשרוד את המצב הפעיל.
+      // גודל הקומה — חייב לשרוד את המצב הפעיל.
       expect(
         continuousStyleOf(
-          activeMarker(1),
+          activeMarker(4),
           '(א)',
           hideRaisedMarkers: false,
-        ).fontStyle,
-        FontStyle.italic,
+        ).fontSize,
+        continuousStyleOf(
+          activeMarker(4).replaceAll(' link-anchor-active', ''),
+          '(א)',
+          hideRaisedMarkers: false,
+        ).fontSize,
       );
       // הווריאנט נשאר גם על הגליף השקוף — רוחב המקום חייב להתאים לציור.
       expect(
         continuousStyleOf(activeMarker(3), '(א)').fontFamily,
-        kLinkAnchorRashiFont,
+        kLinkAnchorMarkerFont,
       );
     });
 
@@ -202,10 +209,11 @@ void main() {
           htmlStyle.fontFamily,
           reason: 'גופן זהה לרוחב מקום זהה, וריאנט $index',
         );
-        // רוחב האות הפעילה זהה ללא-פעילה, אחרת השורה נשברת מחדש.
+        // רוחב האות הפעילה זהה ללא-פעילה, אחרת השורה נשברת מחדש: המשקל
+        // הוא של הווריאנט בלבד.
         expect(
-          htmlStyle.fontWeight == FontWeight.bold,
-          kLinkAnchorVariants[index].bold,
+          htmlStyle.fontWeight ?? FontWeight.normal,
+          kLinkAnchorVariants[index].bold ? FontWeight.bold : FontWeight.normal,
           reason: 'וריאנט $index',
         );
 
