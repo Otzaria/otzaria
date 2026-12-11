@@ -5,6 +5,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/contained_tooltip.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
 
 // ── ActionButton ──────────────────────────────────────────────────────────────
@@ -492,7 +493,7 @@ class SecondaryIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return IconButton(
-      icon: RtlIcon(icon, size: 20),
+      icon: AnimatedSwapIcon(icon, size: 20, directional: true),
       onPressed: onPressed,
       tooltip: tooltip,
       style: IconButton.styleFrom(

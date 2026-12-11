@@ -10,8 +10,8 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/gematria/models/gematria_search_result.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/layout/tool_result_card_shell.dart';
 
 class GematriaResultCard extends StatelessWidget {
@@ -78,10 +78,13 @@ class GematriaResultCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppTokens.spaceSM),
-                  SecondaryIconButton(
-                    icon: FluentIcons.copy_24_regular,
-                    tooltip: 'העתק',
-                    onPressed: () => _copy(context),
+                  CopyFeedbackBuilder(
+                    onCopy: () => _copy(context),
+                    builder: (context, icon, onPressed) => SecondaryIconButton(
+                      icon: icon,
+                      tooltip: 'העתק',
+                      onPressed: onPressed!,
+                    ),
                   ),
                   const SizedBox(width: AppTokens.spaceXS),
                   PrimaryIconButton(onPressed: () => _navigate(context)),

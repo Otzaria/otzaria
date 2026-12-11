@@ -7,6 +7,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/biographies/models/biographies_bundle.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria/widgets/layout/tool_result_card_shell.dart';
 import 'package:otzaria/widgets/text/app_inline_link.dart';
@@ -187,10 +188,13 @@ class _BiographyCardState extends State<BiographyCard> {
                 ),
               ),
               const SizedBox(width: AppTokens.spaceSM),
-              SecondaryIconButton(
-                icon: FluentIcons.copy_24_regular,
-                tooltip: 'העתק',
-                onPressed: _copy,
+              CopyFeedbackBuilder(
+                onCopy: _copy,
+                builder: (context, icon, onPressed) => SecondaryIconButton(
+                  icon: icon,
+                  tooltip: 'העתק',
+                  onPressed: onPressed!,
+                ),
               ),
             ],
           ),

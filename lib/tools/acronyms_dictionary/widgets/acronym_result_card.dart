@@ -6,10 +6,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/layout/tool_result_card_shell.dart';
 
 class AcronymResultCard extends StatelessWidget {
@@ -53,10 +53,13 @@ class AcronymResultCard extends StatelessWidget {
         color: cs.onSurface,
       ),
     );
-    final copy = SecondaryIconButton(
-      icon: FluentIcons.copy_24_regular,
-      tooltip: 'העתק',
-      onPressed: () => _copy(context),
+    final copy = CopyFeedbackBuilder(
+      onCopy: () => _copy(context),
+      builder: (context, icon, onPressed) => SecondaryIconButton(
+        icon: icon,
+        tooltip: 'העתק',
+        onPressed: onPressed!,
+      ),
     );
 
     return ToolResultCardShell(

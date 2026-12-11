@@ -14,6 +14,7 @@ import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/shortcuts/current_window_search_activator.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
@@ -914,10 +915,13 @@ class _MeasurementConverterScreenState
               duration: AppMotion.duration(context, AppTokens.animFast),
               child: IgnorePointer(
                 ignoring: !(hasResult && isNumber),
-                child: SecondaryIconButton(
-                  icon: FluentIcons.copy_24_regular,
-                  tooltip: 'העתק',
-                  onPressed: _copyResult,
+                child: CopyFeedbackBuilder(
+                  onCopy: _copyResult,
+                  builder: (context, icon, onPressed) => SecondaryIconButton(
+                    icon: icon,
+                    tooltip: 'העתק',
+                    onPressed: onPressed!,
+                  ),
                 ),
               ),
             ),
