@@ -1,0 +1,68 @@
+name: CI required
+
+# הסטטוס "CI required" על ה-head של ה-PR הוא הבדיקה שמיזוג ל-dev דורש (ידני או automerge).
+# "CI result" מדולג בלי run-ci, ו-GitHub סופר check שדולג כעובר; לכן הוא לא יכול להיות חובה בעצמו.
+# אילו בדיקות נדרשות נקבע לפי מה שה-PR משנה (.github/scripts/ci-required-policy.cjs):
+# Analyze, השומרים וסריקת המפתחות הפרטיים של Signing Guard תמיד (בלי Analyze לתיעוד בלבד);
+# workflows לא-מגודרים לפי ה-paths שלהם; בדיקות היחידה (Test shards) לכל שינוי שיכול להשפיע עליהן
+# (לא לתיעוד, מחרוזות l10n, אייקונים והגדרות CI); workflow מגודר שה-paths שלו מכילים קובץ ששונה
+# מחוץ ל-lib/ ול-test/; הסוללה המורחבת (CI result) לשינוי שרק היא בודקת
+# (תלויות, קוד נייטיבי, goldens, בדיקות אינטגרציה, הגדרת ה-CI) או כשיש run-ci.
+# success כשכל הנדרש עבר על הקומיט הזה; pending כשבדיקה נדרשת לא רצה, דולגה, בוטלה או עדיין רצה;
+# failure כש-job נכשל על הקומיט ולא עבר מאז. תווית לא מורידה דרישה שנובעת מהשינוי,
+# וכשל לא נעלם בהסרת run-ci או בהרצה חוזרת בלעדיה.
+# אין כאן checkout של קוד ה-PR: הקוד והגדרות ה-workflows נקראים מענף ברירת המחדל.
+# סריקה לפי שעה (ואפשרות הרצה ידנית ל-PR אחד) מחשבת מחדש PR שהסטטוס שלו אינו success, למקרה שאירוע workflow_run אבד
+# או סיים באיחור; היא קוראת את אותו מצב ומפרסמת על ה-head הנוכחי, ולכן אינה יכולה להעלות סטטוס שלא מגיע לו.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled, edited, ready_for_review]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'מספר PR לחישוב מחדש. ריק: כל PR פתוח שהסטטוס שלו אינו success'
+        required: false
+        type: string
+  workflow_run:
+    # המאזינים מוחרגים זה מזה: אחרת כל סיום של אחד מפעיל את האחרים.
+    workflows: ['**', '!CI required', '!Automerge', '!Auto-Draft Failed CI', '!CI retry on dev and flaky log', '!Dev health']
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report:
+    name: Report CI required status
+    if: >-
+      github.event_name == 'pull_request_target' || github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: write
+    # כל ריצה קוראת את המצב הנוכחי של ה-PR ומפרסמת על ה-head שקראה, ולכן ריצה ישנה שבוטלה
+    # לטובת חדשה לא מאבדת דבר. סיומי workflows רבים בבת אחת מתכנסים לריצה אחת.
+    concurrency:
+      group: ci-required-${{ github.event.workflow_run.head_repository.id || github.event.pull_request.head.repo.id || 'sweep' }}-${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref || github.run_id }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout trusted automation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            .github/workflows
+      - name: Report the status on the PR head
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const report = require('./.github/scripts/ci-required.cjs');
+            await report({ github, context, core });

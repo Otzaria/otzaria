@@ -22,6 +22,7 @@ function scripts(file) {
     return [body.join('\n')];
   });
 }
+const findScript = scripts('automerge.yml')[0];
 const mergeScript = scripts('automerge.yml')[1];
 const revertScript = scripts('dev_health.yml')[0];
 const gateScript = scripts('ci_gate.yml')[0];
@@ -47,6 +48,7 @@ function fixture(t, overrides = {}) {
     devHead: 'dev-head', devHeads: [], behind: 0, devAncestry: 'ahead',
     devRuns: [{ head_sha: 'dev-head', status: 'completed', conclusion: 'success' }],
     workflowRuns: [workflow(1, 10)], checks: [check('CI result', 10)],
+    status: { total_count: 1, state: 'success', statuses: [{ context: 'CI required', state: 'success' }] },
     originalPr: { merge_commit_sha: 'squash', commits: 3 }, ...overrides,
   };
   const fixturePath = path.join(dir, 'fixture.json');
@@ -79,14 +81,14 @@ if (args[0] === 'api') {
     value = { jobs: data.attemptJobs[route.split('/').at(-2)] };
   } else if (route.includes('/actions/runs?')) value = { workflow_runs: data.workflowRuns };
   else if (route.includes('/check-runs?')) value = { check_runs: data.checks };
-  else if (route.endsWith('/status')) value = { total_count: 0, state: 'pending' };
+  else if (route.endsWith('/status')) value = data.status;
   else if (route.endsWith('/comments')) value = data.comments ?? [];
   else if (route.includes('/compare/')) value = route.endsWith('...' + data.devHead)
     ? { status: data.devAncestry } : { behind_by: data.behind };
   else throw new Error('Unexpected API route: ' + route);
 } else if (args[0] === 'pr' && args[1] === 'merge') value = 'merged';
 else if (args[0] === 'pr' && args[1] === 'comment') value = 'commented';
-else if (args[0] === 'pr' && args[1] === 'list') value = data.queue ?? [];
+else if (args[0] === 'pr' && args[1] === 'list') value = data.openPrs ?? data.queue ?? [];
 else throw new Error('Unexpected gh command: ' + args.join(' '));
 const queryIndex = args.indexOf('--jq');
 if (queryIndex >= 0) {
@@ -116,10 +118,11 @@ test('merges when the latest completed dev CI and all PR checks pass', t => {
   const s = fixture(t); s.execute(); assert.equal(s.merged(), true);
 });
 
-test('a branch behind the base is rebased and merged in the same run', t => {
+// GitHub requires CI required on the merged head, and the rebased head has not run CI yet.
+test('a branch behind the base is rebased and merged only after CI passes on the rebased head', t => {
   const s = fixture(t, { behind: 2, pr: { state: 'open', draft: false, labels: [{ name: 'automerge' }, { name: 'run-ci' }],
     head: { sha: 'pr-head', ref: 'feature', repo: { full_name: 'Otzaria/otzaria' } }, base: { ref: 'dev' } } });
-  s.execute(`git() {
+  const output = s.execute(`git() {
   echo "$*" >> "$RUNNER_TEMP/git.log"
   case "$1" in
     clone) mkdir -p "\${@: -1}" ;;
@@ -133,9 +136,29 @@ ${mergeScript}`, { BOT_SLUG: 'otzaria-bot' });
   assert.doesNotMatch(log, /--filter/);
   assert.match(log, /rebase -q FETCH_HEAD/);
   assert.match(log, /push -q --force-with-lease=feature:pr-head origin HEAD:feature/);
-  const merge = s.calls().find(args => args[0] === 'pr' && args[1] === 'merge');
-  assert.ok(merge);
-  assert.equal(merge[merge.indexOf('--match-head-commit') + 1], 'rebased-head');
+  assert.match(output, /Rebased and pushed rebased-head; merging after CI passes on it/);
+  assert.equal(s.merged(), false);
+});
+
+for (const [name, status] of [
+  ['missing', { total_count: 0, state: 'pending', statuses: [] }],
+  ['pending', { total_count: 1, state: 'pending', statuses: [{ context: 'CI required', state: 'pending' }] }],
+  ['failed', { total_count: 1, state: 'failure', statuses: [{ context: 'CI required', state: 'failure' }] }],
+]) {
+  test(`a ${name} CI required status blocks the merge even when CI result passed`, t => {
+    const s = fixture(t, { status });
+    assert.match(s.execute(), /Waiting for a successful CI required status on pr-head/);
+    assert.equal(s.merged(), false);
+  });
+}
+
+test('a finished CI required run makes automerge check every labeled PR', t => {
+  const s = fixture(t, { openPrs: [{ number: 17, isDraft: false }, { number: 18, isDraft: true }] });
+  const output = path.join(s.dir, 'output');
+  s.execute(findScript, { PR: '', SHA: 'dev-head', RUN_EVENT: 'workflow_run', RUN_NAME: 'CI required',
+    GITHUB_EVENT_NAME: 'workflow_run', GITHUB_OUTPUT: output });
+  const prs = readFileSync(output, 'utf8').replace(/^prs=/, '');
+  assert.deepEqual(JSON.parse(prs), [17]);
 });
 
 for (const conflict of [true, false]) {

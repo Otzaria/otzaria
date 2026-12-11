@@ -61,7 +61,8 @@ CHECKOUT_ACTIONS = {
 }
 SIGNING_SCRIPTS = ("tool/signing/", "tool/release/refresh_release_metadata.py")
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.
-PR_TARGET_ALLOWLIST = {"automerge.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
+# ci_required.yml only reads the GitHub API (and the default branch's scripts) and posts the "CI required" commit status.
+PR_TARGET_ALLOWLIST = {"automerge.yml", "ci_required.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
 KEY_PATH = re.compile(r"(\.pfx|\.p12|\.jks|\.keystore|\.gnupg|gnupg|keychain|secret\.asc|signing-key|/keys/)", re.I)
 # Workflows that exist to exercise signing with throw-away TEST keys generated inside the run (never secrets).
 TEST_KEY_WORKFLOW_WORDS = ("smoke", "e2e", "install", "validation", "verify")
