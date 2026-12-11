@@ -1,0 +1,42 @@
+{
+  "company": "Otzaria Project",
+  "productName": "Otzaria / אוצריא",
+  "website": "https://otzaria.org",
+  "legalCopyright": "Copyright (c) 2026 Otzaria Project (אוצריא)",
+  "contactEmail": "otzaria.1@gmail.com",
+  "licenseSpdx": "LicenseRef-Otzaria-Personal-Use",
+  "components": {
+    "otzaria.exe": {
+      "description": "Otzaria · אוצריא",
+      "internalName": "otzaria"
+    },
+    "otzaria_launcher.exe": {
+      "description": "Otzaria portable launcher · מפעיל נייד של אוצריא",
+      "internalName": "otzaria_launcher"
+    },
+    "otzaria_crash_wer.dll": {
+      "description": "Otzaria crash report module · מודול דיווח קריסות של אוצריא",
+      "internalName": "otzaria_crash_wer"
+    },
+    "otzaria_updater.exe": {
+      "description": "Otzaria differential updater · מעדכן הפרשים של אוצריא",
+      "internalName": "otzaria_updater"
+    },
+    "otzaria_verify.exe": {
+      "description": "Otzaria signature verifier · מאמת חתימות של אוצריא",
+      "internalName": "otzaria_verify"
+    }
+  },
+  "installers": {
+    "setup": {
+      "description": "Otzaria Setup · מתקין אוצריא"
+    },
+    "setupFull": {
+      "description": "Otzaria Setup (full) · מתקין אוצריא מלא"
+    },
+    "downloadAssistant": {
+      "productName": "Otzaria Download Assistant · מסייע הורדה לאוצריא",
+      "description": "Downloads, does not install · מוריד ומכין, אינו מתקין"
+    }
+  }
+}

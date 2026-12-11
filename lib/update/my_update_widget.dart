@@ -407,7 +407,7 @@ Future<Map<String, dynamic>?> fetchLatestAppRelease() async {
       release['prerelease'] == true ||
       tag is! String ||
       !RegExp(
-        r'^v?\d+\.\d+\.\d+(?:\.\d+)?(?:\+[0-9A-Za-z.-]+)?$',
+        r'^v?\d+\.\d+\.\d+(?:\.\d+)?(?:\+\d{1,9})?$',
       ).hasMatch(tag)) {
     throw const FormatException('Invalid latest release');
   }
@@ -1131,6 +1131,28 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     }
   }
 
+  /// החלפה קודמת שנקטעה חוסמת עדכון חדש עד שהשחזור שלה הסתיים: הגיבוי שלה הוא ההתקנה
+  /// היחידה שאפשר לשחזר. מבקשים מהמעדכן להשלים אותה (הוא ממתין ליציאת אוצריא) ומודיעים.
+  bool _blockedByInterruptedSwap() {
+    final planFile = pendingInterruptedSwapPlan(differentialWorkDirectory());
+    if (planFile == null) return false;
+    if (Platform.isWindows) {
+      try {
+        requestInterruptedSwapRecovery(
+          planFile: planFile,
+          installRoot: Directory(p.dirname(Platform.resolvedExecutable)),
+          waitForPid: pid,
+        );
+      } catch (error, stackTrace) {
+        debugPrint(
+          '[Update] swap recovery request failed: $error\n$stackTrace',
+        );
+      }
+    }
+    UiSnack.showError(LibraryMessages.updateBlockedByInterruptedSwap);
+    return true;
+  }
+
   Future<void> _startUpdate() async {
     if (_latestVersion == null) {
       return;
@@ -1144,6 +1166,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
         _status != UpdatStatus.availableWithChangelog) {
       return;
     }
+    if (_blockedByInterruptedSwap()) return;
 
     setState(() {
       _status = UpdatStatus.downloading;
@@ -1339,8 +1362,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     final toReleaseTag = release['tag_name'] as String;
     final verifier = _newVerifier(release);
 
-    final work = differentialWorkDirectory();
-    if (work.existsSync()) work.deleteSync(recursive: true);
+    final work = await createDifferentialWorkDirectory();
 
     final service = DifferentialUpdateService(
       installRoot: installRoot,
@@ -1407,7 +1429,8 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     final verifier = _newVerifier(release);
 
     final work = differentialWorkDirectory();
-    if (work.existsSync()) work.deleteSync(recursive: true);
+    assertNoInterruptedSwap(work);
+    clearDifferentialWorkDirectory(work);
 
     final service = DifferentialUpdateService(
       installRoot: installRoot,
@@ -1483,6 +1506,8 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
         throw Exception('Failed to launch the updater helper');
       }
       return true;
+    } on InterruptedSwapPendingException {
+      rethrow;
     } catch (error, stackTrace) {
       debugPrint('[Update] small update launch failed: $error\n$stackTrace');
       _showUpdateError(LibraryMessages.updateInstallerLaunchError);
@@ -1510,8 +1535,14 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       if (installer == null) return false;
       await _launchInstallerDirect(installer, relaunchApp: relaunchApp);
       return true;
+    } on InterruptedSwapPendingException {
+      _blockedByInterruptedSwap();
+      return false;
     } on ReleaseVerificationException catch (e, st) {
       debugPrint('[Update] the installer changed after verification: $e\n$st');
+      // קובץ שנכשל באימות אינו מוכן עוד: בלי איפוס, סגירת התוכנה הייתה מנסה להתקין אותו שוב.
+      _installer = null;
+      _differentialUpdate = null;
       _showUpdateError(
         mounted && Localizations.localeOf(context).languageCode == 'he'
             ? e.userMessageHe
@@ -1574,8 +1605,8 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
           expectedSha256: signedSha256,
         );
         return;
-      } catch (_) {
-        // נפילה ל-openInstaller למטה.
+      } on NoSupportedPackageManagerException {
+        // רק היעדר מנהל חבילות נופל למתקין הגרפי; כשל אחר מגיע ל-_launchInstallerOnce.
       }
     }
 

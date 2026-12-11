@@ -58,7 +58,29 @@ def is_latest_release(release, github):
     return latest is not None and release["id"] == latest["id"]
 
 
-def publish(github, release_id, title, body):
+def gate_policy_mode(policy_path=None):
+    """enforcement.mode of tool/signing/policy.json, read with the signing loader (so a malformed policy fails closed)."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from signing.common import policy as signing_policy
+    path = Path(policy_path) if policy_path else signing_policy.POLICY_PATH
+    return signing_policy.load_policy(path, require_implemented=False)["enforcement"]["mode"]
+
+
+def require_enforced_gate(policy_path=None):
+    """An official release is signed and gated, so it is published only when the gate blocks on every finding.
+
+    While the policy is `report` the gate only warns about integrity findings, so publishing would let an unsigned or
+    partly verified release out. There is no override: no input, variable or environment value changes this.
+    """
+    mode = gate_policy_mode(policy_path)
+    if mode != "enforce":
+        raise ValueError(
+            f"Refusing to publish an official release: the gate policy mode is {mode!r}, not 'enforce' "
+            "(set enforcement.mode to enforce in tool/signing/policy.json by a reviewed change)")
+
+
+def publish(github, release_id, title, body, *, policy_path=None):
     # A signing-validation run (docs/security/release-verification.md) signs with throw-away test keys and must
     # never publish: refused here as well as by the workflow conditions, so no wiring mistake can publish it.
     if os.environ.get("SIGNING_VALIDATION") == "true":
@@ -71,6 +93,7 @@ def publish(github, release_id, title, body):
         raise ValueError("A draft marked as a prerelease (a signing-validation draft) is never published")
     if release.get("draft") is not True:
         raise ValueError("Only a draft release can be published")
+    require_enforced_gate(policy_path)
     candidate = version_tuple(release["tag_name"])
     latest = github.latest()
     promote = latest is None or candidate > version_tuple(latest["tag_name"])

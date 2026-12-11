@@ -13,8 +13,19 @@
 
 #define MyAppName "אוצריא"
 #define MyAppVersion "0.9.98"
-#define MyAppPublisher "sivan22"
-#define MyAppURL "https://github.com/otzaria/otzaria"
+#include "product_identity.iss"
+; גרסת מאפייני הקובץ. טקסט: הגרסה המלאה עם מספר הבנייה; מספרי: major.minor.patch.hotfix
+; (tool/windows/OtzariaVersion.ps1). CI מעביר אותם במשתני סביבה; בלעדיהם נופלים ל-MyAppVersion.
+#define OtzariaVersionText GetEnv("OTZARIA_VERSION_TEXT")
+#if OtzariaVersionText == ""
+  #define OtzariaVersionText MyAppVersion
+#endif
+#define OtzariaVersionNumeric GetEnv("OTZARIA_VERSION_NUMERIC")
+#if OtzariaVersionNumeric == ""
+  #define OtzariaVersionNumeric MyAppVersion + ".0"
+#endif
+#define MyAppPublisher OtzariaPublisher
+#define MyAppURL OtzariaWebsite
 #define MyAppExeName "otzaria.exe"
 ; שם ה-mutex של windows/runner/main.cpp. נבדק בקוד ולא ב-AppMutex, שמבטל בשקט עדכון שקט.
 #define AppMutexName "OtzariaAppSingleInstance"
@@ -57,6 +68,14 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
+AppCopyright={#OtzariaCopyright}
+; Inno בלי ההגדרות האלה כותב ל-Details גרסה 0.0.0.0 וחברה ריקה.
+VersionInfoCompany={#OtzariaPublisher}
+VersionInfoCopyright={#OtzariaCopyright}
+VersionInfoDescription=Otzaria Setup · מתקין אוצריא
+VersionInfoProductName={#OtzariaProductName}
+VersionInfoVersion={#OtzariaVersionNumeric}
+VersionInfoProductTextVersion={#OtzariaVersionText}
 #if AppArch == "arm64"
 ArchitecturesAllowed=arm64
 ArchitecturesInstallIn64BitMode=arm64
@@ -84,6 +103,7 @@ OutputBaseFilename=otzaria-{#MyAppVersion}-windows_arm64
 #else
 OutputBaseFilename=otzaria-{#MyAppVersion}-windows
 #endif
+VersionInfoOriginalFileName={#SetupSetting("OutputBaseFilename")}.exe
 SetupIconFile=white_sketch128x128.ico
 ; האשף מצויר כולו בשכבת התצוגה. התמונה הקטנה נשארת בשביל חלון ההסרה, שאין לו את העיצוב.
 WizardImageFile=

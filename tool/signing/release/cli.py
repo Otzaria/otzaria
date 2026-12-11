@@ -28,6 +28,8 @@ from signing.common.provider import SigningError, normalize_fingerprint  # noqa:
 from signing.providers.openpgp import OpenPgpProvider  # noqa: E402
 from signing.release import assets as assets_mod  # noqa: E402
 from signing.release import sums as sums_mod  # noqa: E402
+
+KEYS_DIR = Path(__file__).resolve().parents[1] / "keys"
 from signing.release import verify_doc  # noqa: E402
 from signing.release.gate import EVIDENCE_FILE  # noqa: E402
 
@@ -228,12 +230,16 @@ def run_gate(
     workflow_path: str | None = None,
     validation: bool = False,
     windows_arm64: bool = True,
+    windows_arm64_result: str | None = None,
+    windows_arm64_requested: bool | None = None,
+    full_distribution: bool = False,
     native_fingerprints: dict[str, set[str]] | None = None,
     reproduce=None,
     repo_dir: Path | None = None,
     verified_out: Path | None = None,
     required_records: list[str] | None = None,
     run_attempt: int = 1,
+    update_target_tag: str = "",
 ) -> tuple[int, list[str]]:
     """Runs every release check; returns (exit code, annotation lines). Pure of `gh` and of the
     network when `github` is a fake (its `list_assets`, `download_asset`, `verify_attestations`), which is how
@@ -242,10 +248,34 @@ def run_gate(
 
     findings: list[G.Finding] = []
     records = assets_mod.load_records(record_dirs)
+    if windows_arm64_result is not None:
+        windows_arm64 = assets_mod.arm64_required(
+            windows_arm64_result, requested=windows_arm64_requested, full_distribution=full_distribution)
+        findings += G.check_windows_arm64(
+            windows_arm64_result, requested=windows_arm64_requested, full_distribution=full_distribution)
+    elif full_distribution:
+        if not windows_arm64:
+            findings += G.check_windows_arm64("skipped", full_distribution=True)
+        windows_arm64 = True
+    contents = assets_mod.record_contents(record_dirs)
     findings += G.check_required_records(
-        assets_mod.record_names(record_dirs),
+        contents,
         assets_mod.required_records(windows_arm64=windows_arm64) if required_records is None else required_records,
+        lambda record: assets_mod.required_artifacts(record, windows_arm64=windows_arm64),
     )
+    if not validation and update_target_tag and update_target_tag != tag:
+        # Only a validation draft (temporary tag) may target another tag; a real release targets its own.
+        findings.append(G.Finding(
+            "update-package-tag", f"update target tag {update_target_tag!r} differs from the release tag {tag!r}", "hard"))
+    findings += G.check_job_contract(contents, windows_arm64=windows_arm64, release_tag=update_target_tag or tag)
+    release_pin: dict[str, object] = {}
+    try:
+        release = github.release()
+        release_pin = {field: release.get(field) for field in G.RELEASE_PIN_FIELDS}
+        if not all(release_pin.values()):
+            findings.append(G.Finding("release-state", f"the release has no {', '.join(k for k, v in release_pin.items() if not v)} to pin", "hard"))
+    except SigningError as error:
+        findings.append(G.Finding("release-state", str(error), "hard"))
     try:
         draft = github.list_assets()
     except SigningError as error:
@@ -257,6 +287,7 @@ def run_gate(
 
     by_name = {str(a["name"]): a for a in draft}
     workdir.mkdir(parents=True, exist_ok=True)
+    legacy_manifest = None  # the OpenPGP-signed release manifest, once downloaded and verified: the independent record of the split archives
     if all(name in by_name for name in SMALL_SIGNED_FILES[:5]):
         try:
             for name in SMALL_SIGNED_FILES:
@@ -275,6 +306,11 @@ def run_gate(
             findings.append(G.Finding("signature", str(error)))
         else:
             findings += G.check_sums_against_github(sums_text, draft)
+            if not any(f.check == "signature" for f in findings):
+                try:
+                    legacy_manifest = json.loads((workdir / assets_mod.LEGACY_MANIFEST).read_text(encoding="utf-8"))
+                except (ValueError, OSError):
+                    findings.append(G.Finding("manifest-mismatch", f"unreadable {assets_mod.LEGACY_MANIFEST}"))
             try:
                 manifest = json.loads((workdir / assets_mod.ASSETS_MANIFEST).read_text(encoding="utf-8"))
                 findings += G.check_manifest(
@@ -285,6 +321,8 @@ def run_gate(
             except (ValueError, OSError, SigningError) as error:
                 findings.append(G.Finding("manifest-mismatch", f"unreadable signed manifest: {error}"))
     findings += G.check_source_commit(trigger_commit, source_commit, reproduce=reproduce, repo=repo_dir)
+    findings += G.check_split_archives(
+        assets_mod.record_assets(record_dirs), G.load_manifest_copies(record_dirs), legacy_manifest=legacy_manifest)
 
     # What must be attested is every file of the draft as GitHub itself hashed it (the signature files and
     # SHA256SUMS included), plus every record: a file the records do not know is a finding above and is still
@@ -321,13 +359,14 @@ def run_gate(
     trusted_dirs = sorted(attested_dirs)
     findings += G.check_native_signatures(
         records, G.load_evidence(trusted_dirs), native_fingerprints or {},
-        require_authorized=not validation, splits=G.load_split_manifests(trusted_dirs, {a.name: a.sha256 for a in records}),
+        require_authorized=True, binding=validation, splits=G.load_split_manifests(trusted_dirs, {a.name: a.sha256 for a in records}),
     )
     findings += G.check_key_validity(keyring, today, warning_days)
     allowed, lines = G.decide(findings, mode)
     if verified_out is not None:
         verified_out.write_text(
-            json.dumps({"releaseAssets": {n: by_name[n].get("digest") for n in sorted(by_name)}, "attested": verified},
+            json.dumps({"releaseAssets": {n: by_name[n].get("digest") for n in sorted(by_name)}, "release": release_pin,
+                        "attested": verified},
                        indent=2, sort_keys=True) + "\n",
             encoding="utf-8", newline="\n",
         )
@@ -372,12 +411,13 @@ def cmd_gate(args: argparse.Namespace) -> int:
             ),
             repository=args.repository,
             tag=args.tag,
+            update_target_tag=args.update_target_tag,
             trigger_commit=args.trigger_commit,
             source_commit=args.source_commit,
             run_id=args.run_id,
             ref=args.ref,
             record_dirs=[Path(p) for p in args.records],
-            mode=args.mode or policy["enforcement"]["mode"],
+            mode="enforce" if validation else args.mode or policy["enforcement"]["mode"],  # a trial run is never relaxed by the policy
             fingerprints=_authorized_release_fingerprints(),
             keyring=load_keyring(),
             warning_days=policy["expiryWarningDays"],
@@ -389,7 +429,10 @@ def cmd_gate(args: argparse.Namespace) -> int:
             workflow_path=args.workflow_path,
             validation=validation,
             windows_arm64=args.windows_arm64 == "true",
-            native_fingerprints={} if validation else _native_fingerprints(),  # test signers differ per job
+            windows_arm64_result=args.windows_arm64_result,
+            windows_arm64_requested=None if args.windows_arm64_requested is None else args.windows_arm64_requested == "true",
+            full_distribution=args.full_distribution == "true",
+            native_fingerprints=_native_fingerprints(),  # in a validation run: the per-job throw-away signers (SIGNING_TEST_FINGERPRINTS_*)
             verified_out=Path(args.verified_out) if args.verified_out else None,
             required_records=args.required_records,
             run_attempt=int(args.run_attempt),
@@ -403,7 +446,7 @@ def cmd_policy_check(args: argparse.Namespace) -> int:
     from signing.common.policy import load_policy
     from signing.release import gate as G
 
-    mode = args.mode or load_policy(require_implemented=False)["enforcement"]["mode"]
+    mode = "enforce" if args.validation == "true" else args.mode or load_policy(require_implemented=False)["enforcement"]["mode"]
     findings = G.check_run_policy(
         event=args.event,
         ref=args.ref,
@@ -417,6 +460,8 @@ def cmd_policy_check(args: argparse.Namespace) -> int:
         validation=args.validation == "true",
         repository=args.repository,
         signing_environment=args.signing_environment,
+        windows_arm64_requested=None if args.windows_arm64_requested is None else args.windows_arm64_requested == "true",
+        full_distribution=args.full_distribution == "true",
     )
     allowed, lines = G.decide(findings, mode)
     for line in lines:
@@ -449,6 +494,36 @@ def cmd_recheck(args: argparse.Namespace) -> int:
     return 0 if allowed else 1
 
 
+def _identified_signer(args: argparse.Namespace, path: Path) -> dict:
+    """The signer of the file. An APK and an RPM are read from the file itself and compared to the authorized
+    list; for the other methods the caller passes the fingerprint its verification step proved. Never empty."""
+    from signing.release import signer_identity as ident
+
+    if args.method in ("rpm", "apk-v2-v3"):
+        if args.signer:
+            raise SigningError(f"--signer is not accepted for {args.method}: the signer is read from the file")
+        accepted = _native_fingerprints().get(args.method) or set()
+        if not accepted:
+            raise SigningError(f"no authorized {args.method} signer is configured")
+        if args.method == "apk-v2-v3":
+            found = ident.identify_apk(path, accepted)
+        else:
+            keyring = load_keyring()
+            files = [Path(p) for p in args.public_key] + [
+                KEYS_DIR / k["file"] for k in keyring["keys"] if k["purpose"] == "linux-rpm" and k.get("file")
+            ]
+            found = ident.identify_rpm(
+                path, accepted, ident.rpm_key_ids(path),
+                ident.public_key_ids([f for f in files if f.is_file()], args.gpg),
+                revoked_subkeys(keyring, "linux-rpm"),
+            )
+        return {"signer": found.signer, "signers": list(found.signers), "signerKeyIds": list(found.key_ids),
+                "identifiedBy": found.identified_by}
+    if not args.signer:
+        raise SigningError(f"the {args.method} signer is not identified")
+    return {"signer": normalize_fingerprint(args.signer), "identifiedBy": "verification-step"}
+
+
 def cmd_evidence(args: argparse.Namespace) -> int:
     """Record that a build job verified the native signature of the FINAL file it is about to upload.
 
@@ -462,16 +537,21 @@ def cmd_evidence(args: argparse.Namespace) -> int:
         print(f"::error::{path} does not exist")
         return 1
     methods = ("authenticode", "rpm", "apk-v2-v3", "codesign")
+    if args.method not in methods:
+        print(f"::error::method must be one of {methods}")
+        return 1
     entry = {
         "name": args.name or path.name,
         "sha256": sums_mod.sha256_file(path),
         "method": args.method,
         "verified": True,
-        "signer": normalize_fingerprint(args.signer) if args.signer else "",
+        "signer": "",
         "job": os.environ.get("GITHUB_JOB", ""),
     }
-    if args.method not in methods:
-        print(f"::error::method must be one of {methods}")
+    try:
+        entry.update(_identified_signer(args, path))
+    except SigningError as error:
+        print(f"::error::no evidence recorded: {error}")
         return 1
     directory = Path(args.record_dir)
     directory.mkdir(parents=True, exist_ok=True)
@@ -571,6 +651,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--repository", required=True)
     p.add_argument("--release-id", required=True)
     p.add_argument("--tag", required=True)
+    p.add_argument("--update-target-tag", default="",
+                   help="the tag the update packages must target when it differs from --tag (a validation draft has a temporary tag)")
     p.add_argument("--trigger-commit", required=True)
     p.add_argument("--source-commit", required=True)
     p.add_argument("--run-id", required=True)
@@ -585,6 +667,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workflow-path", help="default: the release workflow")
     p.add_argument("--repository-id", default="", help="numeric GITHUB_REPOSITORY_ID the attestations must name")
     p.add_argument("--windows-arm64", default="true", choices=("true", "false"), help="was the Windows ARM64 build part of this run?")
+    p.add_argument("--windows-arm64-result", choices=("success", "skipped", "failure", "cancelled"),
+                   help="result of the ARM64 job: only `skipped` (not requested) may leave it out; overrides --windows-arm64")
+    p.add_argument("--windows-arm64-requested", choices=("true", "false"),
+                   help="did the dispatcher ask for the ARM64 build (inputs.build_windows_arm64)? GitHub reports a build that was not requested, "
+                        "skipped by a condition and skipped by a failed dependency all as `skipped`; unset keeps the partial-build behaviour")
+    p.add_argument("--full-distribution", default="false", choices=("true", "false"),
+                   help="an official Production release, or a validation run declared as a full distribution check: a skipped ARM64 job is not a success")
     p.add_argument("--bundle-dir", help="verify offline from `gh attestation download` bundles (sha256-<digest>.jsonl) in this directory")
     p.add_argument("--trusted-root", help="Sigstore trusted root (JSON lines) for offline verification: gh --custom-trusted-root")
     p.add_argument("--verified-out", help="write the verified asset digests here (for the publish-time re-check)")
@@ -602,6 +691,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--validation", default="false", choices=("true", "false"))
     p.add_argument("--repository", default="")
     p.add_argument("--signing-environment", default="production", choices=("production", "test"))
+    p.add_argument("--windows-arm64-requested", choices=("true", "false"), help="inputs.build_windows_arm64")
+    p.add_argument("--full-distribution", default="false", choices=("true", "false"),
+                   help="an official Production release, or a validation run declared as a full distribution check: ARM64 must be requested")
     p.set_defaults(func=cmd_policy_check)
 
     p = sub.add_parser("check-source", help="is the built commit the triggering commit plus the version bump?")
@@ -622,7 +714,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--file", required=True)
     p.add_argument("--name", help="asset name (default: the file name; for a split FULL installer, the whole file's name)")
     p.add_argument("--method", required=True, choices=("authenticode", "rpm", "apk-v2-v3", "codesign"))
-    p.add_argument("--signer", default="", help="fingerprint of the signer that verified")
+    p.add_argument("--signer", default="", help="fingerprint of the signer that verified (authenticode, codesign; an APK and an RPM are read from the file)")
+    p.add_argument("--public-key", action="append", default=[], help="RPM only: an extra public key file to resolve signing subkeys")
+    p.add_argument("--gpg", default="gpg")
     p.set_defaults(func=cmd_evidence)
 
     p = sub.add_parser("required-records", help="print the build records an official release must have")
