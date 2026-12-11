@@ -2,6 +2,7 @@ import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_top_bar.dart';
+import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 
 import 'dart:io';
@@ -246,6 +247,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   final FocusNode _searchFieldFocusNode = FocusNode();
   final FocusNode _navigationFieldFocusNode = FocusNode();
   final FocusNode _pdfViewFocusNode = FocusNode();
+  late final FocusRepository _focusRepository;
   late final _pdfTextSelectionActions = PdfTextSelectionActions(
     widget.tab.pdfViewerController,
     isActive: () => mounted && _isPdfVisible,
@@ -624,6 +626,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _pdfViewFocusNode.canRequestFocus = _isActivePane(
       context.read<TabsBloc>().state,
     );
+    // מעבר לכרטיסייה ממקד את הצופה, כדי שהקיצורים יעבדו בלי קליק נוסף.
+    _focusRepository = FocusRepository.of(context);
+    _focusRepository.registerTabContentFocusRequester(widget.tab, () {
+      if (mounted) _pdfViewFocusNode.requestFocus();
+    });
     _pageTurnController = AnimationController(
       vsync: this,
       duration: AppMotion.controller(AppMotion.pageTurn),
@@ -4194,6 +4201,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _verticalCacheExtent.dispose();
     _searchFieldFocusNode.dispose();
     _navigationFieldFocusNode.dispose();
+    _focusRepository.unregisterTabContentFocusRequester(widget.tab);
     _pdfViewFocusNode.dispose();
     _settingsSub.cancel();
     _libraryReloadSub?.cancel();
