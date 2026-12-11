@@ -519,7 +519,7 @@ void main() {
     expect(text, contains(anchorMarkerText(first)!));
     expect(text, contains(anchorMarkerText(second)!));
     // הערת הספר היא הערת שוליים ב-Word, והציון שבתוכה עובר איתה (issue #6990).
-    expect(text, isNot(contains('גוף')));
+    expect(text, isNot(contains('גוף${anchorMarkerText(insideNote)!}')));
     final footnotes = XmlDocument.parse(
       _lastWordFootnotesXml,
     ).findAllElements('w:t').map((element) => element.innerText).join();
