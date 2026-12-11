@@ -302,6 +302,9 @@ Future<void> main() async {
         await typeQuery(tester, 'תורה');
         final scans = ScopeTree.debugSearchScans;
 
+        // השורה הראשונה היא "סמן הכל" (#6944), ואחריה "תורה".
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
