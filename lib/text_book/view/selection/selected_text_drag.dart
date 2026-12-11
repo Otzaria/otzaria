@@ -177,7 +177,7 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
 
   void _stopListeningForKeys() {
     if (!_listeningForKeys) return;
-    HardwareKeyboard.instance.removeHandler(_onKey);
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
     _listeningForKeys = false;
   }
 
@@ -190,20 +190,24 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
     _stopListeningForKeys();
   }
 
-  bool _onKey(KeyEvent event) {
-    if (!_selection.isHolding) return false;
+  KeyEventResult _onKey(KeyEvent event) {
+    if (!_selection.isHolding) return KeyEventResult.ignored;
     if (_selection.isDragging) {
       final pointer = _pointer;
       if (pointer != null &&
           event is KeyDownEvent &&
           event.logicalKey == LogicalKeyboardKey.escape) {
-        GestureBinding.instance.cancelPointer(pointer);
+        if (_pendingSession?.dragStarted != true) {
+          _cancelPendingSession();
+          GestureBinding.instance.cancelPointer(pointer);
+        }
+        return KeyEventResult.handled;
       }
-      return false;
+      return KeyEventResult.ignored;
     }
     _selection.finish(applyPending: true);
     _abandonCandidate();
-    return false;
+    return KeyEventResult.ignored;
   }
 
   @override
@@ -256,7 +260,8 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
     if (prepare == null) return;
     if (preserveSelection) {
       if (!_selection.begin()) return;
-      keyboard.addHandler(_onKey);
+      // יש לבטל את הגרירה לפני שקיצור ה־Esc של הקורא מנקה את הבחירה.
+      FocusManager.instance.addEarlyKeyEventHandler(_onKey);
       _listeningForKeys = true;
     }
     _prepareAtDown = prepare;

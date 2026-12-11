@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 // ignore: depend_on_referenced_packages
 import 'package:irondash_message_channel/irondash_message_channel.dart';
@@ -6,6 +9,7 @@ import 'package:super_native_extensions/src/native/context.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/ui_snack.dart' as ui_snack;
+import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 
 import 'package:flutter/gestures.dart';
@@ -28,6 +32,7 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
+import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
@@ -83,6 +88,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   final messages = <String>[];
+  Completer<int>? pendingRegistration;
   final mock = MockMessageChannelContext();
   setContextOverride(mock);
   mock.registerMockMethodCallHandler('DataProviderManager', (call) {
@@ -90,11 +96,17 @@ void main() {
       final reps = (call.arguments as Map)['representations'] as Iterable;
       final plain = (reps.first as Map)['data'] as String;
       messages.add(plain);
+      if (pendingRegistration case final registration?) {
+        return registration.future;
+      }
       throw StateError('stop after inspecting drag payload');
     }
     return null;
   });
-  setUp(() => messages.clear());
+  setUp(() {
+    messages.clear();
+    pendingRegistration = null;
+  });
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
@@ -200,6 +212,82 @@ void main() {
   }
 
   for (final pageShape in [false, true]) {
+    testWidgets(
+      'Escape cancels drag and preserves reader copy (pageShape=$pageShape)',
+      (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final registration = pendingRegistration = Completer<int>();
+        final copies = <String>[];
+        debugSelectedTextCopyHandler = (content) =>
+            copies.add(content.plainText);
+        addTearDown(() => debugSelectedTextCopyHandler = null);
+        await pumpView(tester, pageShape: pageShape, segmentCount: 5);
+        tester
+            .state<SelectableRegionState>(
+              find.bySubtype<SelectableRegion>().first,
+            )
+            .selectAll();
+        await tester.pump();
+        final drag = find.byType(SelectedTextDragRegion).first;
+        String? selected() =>
+            tester.widget<SelectedTextDragRegion>(drag).selectedText();
+        final original = selected()!;
+        final paragraph = paragraphFor(tester, 2);
+        final ranges = List<TextSelection>.of(paragraph.selections);
+        final box = paragraph
+            .getBoxesForSelection(
+              const TextSelection(baseOffset: 6, extentOffset: 7),
+            )
+            .first
+            .toRect();
+        final mouse = await tester.startGesture(
+          paragraph.localToGlobal(box.center),
+          kind: PointerDeviceKind.mouse,
+        );
+        addTearDown(mouse.removePointer);
+        await tester.pump(kPressTimeout);
+        await mouse.moveBy(const Offset(-35, 0));
+        await tester.pump();
+        expect(messages, hasLength(1));
+
+        if (!pageShape) {
+          // Exercise the reader's Escape shortcut from the content focus node.
+          tester
+              .widget<ProgressiveScroll>(
+                find
+                    .descendant(
+                      of: drag,
+                      matching: find.byType(ProgressiveScroll),
+                    )
+                    .first,
+              )
+              .focusNode!
+              .requestFocus();
+          await tester.pump();
+        }
+        expect(selected(), original);
+        final escapeHandled = await tester.sendKeyDownEvent(
+          LogicalKeyboardKey.escape,
+        );
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+        registration.complete(1);
+        await tester.pump();
+        await mouse.up();
+        expect(selected(), original);
+        expect(paragraph.selections, ranges);
+        expect(escapeHandled, isTrue);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(copies.single, contains(original.trimRight()));
+      },
+    );
+
     for (final segmentCount in [40, 41, 50]) {
       testWidgets(
         'native drag preserves source protection '
