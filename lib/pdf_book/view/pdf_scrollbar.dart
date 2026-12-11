@@ -288,10 +288,13 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                 final rawThumbHeight = bounds.height <= 0
                     ? trackHeight
                     : trackHeight * (visibleHeight / bounds.height);
-                final computedThumbHeight = rawThumbHeight.clamp(
-                  widget.thumbMinSize,
-                  trackHeight,
-                );
+                // מסלול קצר מהמינימום (#7122): clamp עם גבול תחתון גבוה זורק.
+                final computedThumbHeight = rawThumbHeight
+                    .clamp(
+                      math.min(widget.thumbMinSize, trackHeight),
+                      trackHeight,
+                    )
+                    .toDouble();
                 final pageNumber = widget.controller.pageNumber ?? 1;
                 final useFrozenThumb =
                     widget.freezeThumb && _lastThumbTop != null;
@@ -555,10 +558,12 @@ class _PdfHorizontalScrollbarState extends State<PdfHorizontalScrollbar> {
             final thumbWidthRaw = totalWidth <= 0
                 ? trackWidth
                 : trackWidth * (visibleWidth / totalWidth);
-            final thumbWidth = thumbWidthRaw.clamp(
-              PdfHorizontalScrollbar._minThumbWidth,
-              trackWidth,
-            );
+            final thumbWidth = thumbWidthRaw
+                .clamp(
+                  math.min(PdfHorizontalScrollbar._minThumbWidth, trackWidth),
+                  trackWidth,
+                )
+                .toDouble();
             final maxThumbLeft = math.max(trackWidth - thumbWidth, 0.0);
             final currentLeft = (visibleRect.left).clamp(0.0, scrollableExtent);
             final computedThumbLeft =
