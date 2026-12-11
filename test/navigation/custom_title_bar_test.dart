@@ -2610,8 +2610,9 @@ void main() {
       'בדסקטופ הטאבים עטופים ב-listener מיידי (גרירה מסדרת מיד)',
       (tester) async {
         final tab = _makeTextTab('ספר א');
+        final secondTab = _makeTextTab('ספר ב');
         final tabsBloc = _TestTabsBloc(
-          TabsState(tabs: [tab], currentTabIndex: 0),
+          TabsState(tabs: [tab, secondTab], currentTabIndex: 0),
         );
         final navigationBloc = _TestNavigationBloc(
           const NavigationState(currentScreen: Screen.reading),
@@ -2620,6 +2621,7 @@ void main() {
 
         addTearDown(() async {
           tab.dispose();
+          secondTab.dispose();
           await tabsBloc.close();
           await navigationBloc.close();
           await settingsBloc.close();
@@ -2636,7 +2638,7 @@ void main() {
         // בדסקטופ הגרירה מיידית בעכבר, ללא LongPressDraggable.
         expect(
           find.byWidgetPredicate((w) => w is Draggable<OpenedTab>),
-          findsOneWidget,
+          findsNWidgets(2),
         );
         expect(
           find.bySubtype<LongPressDraggable<OpenedTab>>(),
@@ -2650,8 +2652,9 @@ void main() {
       'בנייד הטאבים עטופים ב-listener מושהה (long-press)',
       (tester) async {
         final tab = _makeTextTab('ספר א');
+        final secondTab = _makeTextTab('ספר ב');
         final tabsBloc = _TestTabsBloc(
-          TabsState(tabs: [tab], currentTabIndex: 0),
+          TabsState(tabs: [tab, secondTab], currentTabIndex: 0),
         );
         final navigationBloc = _TestNavigationBloc(
           const NavigationState(currentScreen: Screen.reading),
@@ -2660,6 +2663,7 @@ void main() {
 
         addTearDown(() async {
           tab.dispose();
+          secondTab.dispose();
           await tabsBloc.close();
           await navigationBloc.close();
           await settingsBloc.close();
@@ -2675,7 +2679,7 @@ void main() {
 
         expect(
           find.bySubtype<LongPressDraggable<OpenedTab>>(),
-          findsOneWidget,
+          findsNWidgets(2),
         );
       },
       variant: TargetPlatformVariant.mobile(),
