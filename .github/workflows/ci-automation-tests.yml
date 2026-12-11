@@ -68,6 +68,8 @@ jobs:
         run: node --test .github/scripts/*.test.cjs
       - name: Test verified SQLite native cache
         run: python3 -m unittest tool.ci.test_prepare_sqlite -v
+      - name: Test the apt update that restores missing Ubuntu sources
+        run: python3 -m unittest tool.ci.test_apt_get_update -v
       - name: Test pinned Flutter SDK setup and checkout comparisons
         run: >-
           python3 -m unittest tool.ci.test_setup_flutter_sdk tool.ci.test_flutter_sdk_identity

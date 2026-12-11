@@ -72,7 +72,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
       - name: Install native test dependencies
-        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev xvfb xauth
+        run: sudo bash "$GITHUB_WORKSPACE/tool/ci/apt_get_update.sh" && sudo apt-get install -y libgtk-3-dev xvfb xauth
       - name: Build and test Linux download assistant
         run: make -C tool/download_assistant/linux all check-needed test test-ui
       - name: Build atomic tree swap helper
@@ -352,7 +352,7 @@ jobs:
           set -euo pipefail
           installer_shard_files=$(dart tool/ci/test_shards.dart ${{ strategy.job-index }} ${{ strategy.job-total }})
           if grep -Eq '(^|/)full_installer_semantic_model_test\.dart$' <<< "$installer_shard_files"; then
-            sudo apt-get update
+            sudo bash "$GITHUB_WORKSPACE/tool/ci/apt_get_update.sh"
             sudo apt-get install -y --no-install-recommends fp-compiler
             command -v fpc
             fpc -iV

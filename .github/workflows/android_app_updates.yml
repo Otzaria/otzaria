@@ -85,7 +85,7 @@ jobs:
           targets: aarch64-linux-android
       - name: Install native build dependencies
         run: |
-          sudo apt-get update
+          sudo bash "$GITHUB_WORKSPACE/tool/ci/apt_get_update.sh"
           sudo apt-get install -y ninja-build
           bash .github/scripts/sdkmanager-install.sh \
             'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358'
