@@ -301,6 +301,7 @@ void main() {
       final lease = token.acquire();
       PdfrxEntryFunctions.instance = _CancelAfterImportBackend(
         original,
+        source,
         lease.address,
       );
       try {
@@ -477,14 +478,15 @@ class _GatedCompute implements PdfrxEntryFunctions {
 
 class _CancelAfterImportBackend
     implements PdfrxEntryFunctions, PdfrxCooperativeTaskRunner {
-  _CancelAfterImportBackend(this.original, this.cancellationAddress);
+  _CancelAfterImportBackend(
+    this.original,
+    this.source,
+    this.cancellationAddress,
+  );
 
   final PdfrxEntryFunctions original;
+  final PdfDocument source;
   final int cancellationAddress;
-
-  @override
-  Future<T> suspendPdfiumWorkerDuringAction<T>(FutureOr<T> Function() action) =>
-      original.suspendPdfiumWorkerDuringAction(action);
 
   @override
   Future<R> computeCooperativeTask<M, R>(
@@ -493,12 +495,15 @@ class _CancelAfterImportBackend
     M message, {
     PdfDocument? document,
     BackgroundWorkerPriority? priority,
-  }) => (original as PdfrxCooperativeTaskRunner).computeCooperativeTask(
-    _CancelAfterYield<M, R>.new,
-    (createTask: createTask, message: message, address: cancellationAddress),
-    document: document,
-    priority: priority,
-  );
+  }) {
+    expect(document, same(source));
+    return (original as PdfrxCooperativeTaskRunner).computeCooperativeTask(
+      _CancelAfterYield<M, R>.new,
+      (createTask: createTask, message: message, address: cancellationAddress),
+      document: document,
+      priority: priority,
+    );
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
