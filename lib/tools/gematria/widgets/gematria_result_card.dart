@@ -1,9 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -24,12 +23,9 @@ class GematriaResultCard extends StatelessWidget {
     required this.result,
   });
 
-  void _copy(BuildContext context) {
-    Clipboard.setData(
-      ClipboardData(text: '${result.internalPath}\n${result.preview}'),
-    );
-    UiSnack.show(UiSnack.textCopied);
-  }
+  Future<bool> _copy() => CopyUtils.copyPlainTextToClipboard(
+    '${result.internalPath}\n${result.preview}',
+  );
 
   void _navigate(BuildContext context) {
     final book = TextBook(title: result.bookTitle);
@@ -79,7 +75,8 @@ class GematriaResultCard extends StatelessWidget {
                   ),
                   const SizedBox(width: AppTokens.spaceSM),
                   CopyFeedbackBuilder(
-                    onCopy: () => _copy(context),
+                    copyIdentity: (result.internalPath, result.preview),
+                    onCopy: _copy,
                     builder: (context, icon, onPressed) => SecondaryIconButton(
                       icon: icon,
                       tooltip: 'העתק',

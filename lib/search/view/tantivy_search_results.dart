@@ -1836,7 +1836,7 @@ class EngineResultCard extends StatelessWidget {
   final ResultGroupingMode groupingMode;
 
   /// null: אין טקסט להעתקה, והכפתור מושבת.
-  final VoidCallback? onCopy;
+  final Future<bool> Function()? onCopy;
   final ValueChanged<MergedSibling> onOpenSibling;
   final ValueChanged<MergedSibling> onOpenSiblingInBackground;
   final ValueChanged<MergedSibling>? onPreviewSibling;
@@ -1905,6 +1905,7 @@ class EngineResultCard extends StatelessWidget {
                       ),
               ),
               CopyFeedbackBuilder(
+                copyIdentity: (result.filePath, result.id),
                 onCopy: onCopy,
                 builder: (context, icon, onPressed) => IconButton(
                   icon: AnimatedSwapIcon(icon, size: AppTokens.iconSM),

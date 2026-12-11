@@ -65,7 +65,7 @@ class SemanticResultCard extends StatelessWidget {
   final VoidCallback onKeyboardOpen;
   final VoidCallback onOpenInBackground;
   final ValueChanged<SearchFeedbackVote> onVote;
-  final VoidCallback onCopy;
+  final Future<bool> Function() onCopy;
   final ValueChanged<MergedSibling> onOpenSibling;
   final ValueChanged<MergedSibling> onOpenSiblingInBackground;
   final ValueChanged<MergedSibling>? onPreviewSibling;
@@ -140,6 +140,7 @@ class SemanticResultCard extends StatelessWidget {
               onPressed: () => onVote(SearchFeedbackVote.dislike),
             ),
             CopyFeedbackBuilder(
+              copyIdentity: (item.filePath, item.id),
               onCopy: onCopy,
               builder: (context, icon, onPressed) => IconButton(
                 icon: AnimatedSwapIcon(icon, size: 16),

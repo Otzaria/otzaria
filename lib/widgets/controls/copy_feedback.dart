@@ -28,15 +28,18 @@ class AnimatedSwapIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
       duration: AppMotion.duration(context, AppTokens.animFast),
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(scale: animation, child: child),
-      ),
+      transitionBuilder: _transition,
       child: directional
           ? RtlIcon(icon, key: ValueKey(icon), size: size)
           : Icon(icon, key: ValueKey(icon), size: size),
     );
   }
+
+  static Widget _transition(Widget child, Animation<double> animation) =>
+      FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(scale: animation, child: child),
+      );
 }
 
 /// מנהל את משוב ההעתקה של כפתור אייקון: אחרי לחיצה האייקון מתחלף ל־V, ואחרי
@@ -48,10 +51,15 @@ class CopyFeedbackBuilder extends StatefulWidget {
   const CopyFeedbackBuilder({
     super.key,
     required this.onCopy,
+    required this.copyIdentity,
     required this.builder,
   });
 
-  final VoidCallback? onCopy;
+  /// מחזיר true כשהטקסט נכתב ללוח.
+  final Future<bool> Function()? onCopy;
+
+  /// זהות התוכן, כדי שמשוב מכרטיס ממוחזר לא ישויך לתוצאה אחרת.
+  final Object copyIdentity;
   final Widget Function(
     BuildContext context,
     IconData icon,
@@ -66,6 +74,18 @@ class CopyFeedbackBuilder extends StatefulWidget {
 class _CopyFeedbackBuilderState extends State<CopyFeedbackBuilder> {
   Timer? _revertTimer;
   bool _copied = false;
+  int _request = 0;
+
+  @override
+  void didUpdateWidget(CopyFeedbackBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.copyIdentity != widget.copyIdentity ||
+        widget.onCopy == null) {
+      _request++;
+      _revertTimer?.cancel();
+      _copied = false;
+    }
+  }
 
   @override
   void dispose() {
@@ -73,8 +93,12 @@ class _CopyFeedbackBuilderState extends State<CopyFeedbackBuilder> {
     super.dispose();
   }
 
-  void _handlePressed() {
-    widget.onCopy?.call();
+  Future<void> _handlePressed() async {
+    final copy = widget.onCopy;
+    if (copy == null) return;
+    final request = ++_request;
+    final copied = await copy();
+    if (!mounted || request != _request || !copied) return;
     _revertTimer?.cancel();
     setState(() => _copied = true);
     _revertTimer = Timer(copyFeedbackHold, () {

@@ -65,7 +65,7 @@ Widget _host({
                   : null,
             ),
             groupingMode: ResultGroupingMode.none,
-            onCopy: () {},
+            onCopy: () async => true,
             onOpenSibling: (_) {},
             onOpenSiblingInBackground: (_) {},
             onPreviewSibling: null,

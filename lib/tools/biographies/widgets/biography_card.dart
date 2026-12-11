@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/biographies/models/biographies_bundle.dart';
@@ -97,7 +96,7 @@ class _BiographyCardState extends State<BiographyCard> {
       _bio.remember != null ||
       _bio.sources.isNotEmpty;
 
-  void _copy() {
+  Future<bool> _copy() {
     String people(List<RelatedPerson> list) =>
         list.map((p) => p.display).join(' · ');
     final text = [
@@ -116,8 +115,7 @@ class _BiographyCardState extends State<BiographyCard> {
       ],
       BiographiesBundle.authorCredit,
     ].whereType<String>().join('\n');
-    Clipboard.setData(ClipboardData(text: text));
-    UiSnack.show(UiSnack.textCopied);
+    return CopyUtils.copyPlainTextToClipboard(text);
   }
 
   void _toggle() => setState(() => _expanded = !_expanded);
@@ -189,6 +187,7 @@ class _BiographyCardState extends State<BiographyCard> {
               ),
               const SizedBox(width: AppTokens.spaceSM),
               CopyFeedbackBuilder(
+                copyIdentity: (_bio.id, _expanded),
                 onCopy: _copy,
                 builder: (context, icon, onPressed) => SecondaryIconButton(
                   icon: icon,

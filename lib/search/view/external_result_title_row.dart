@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
-import 'package:flutter/services.dart';
-import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/search/view/search_result_source_tag.dart';
 
 /// שורת הכותרת בכרטיס תוצאה של ספק חיצוני: שם הספר, מספר המופעים בו, תגית
@@ -123,10 +122,8 @@ class ExternalResultTitleRow extends StatelessWidget {
   /// ואין סיבה שדווקא כאן יידרש לפתוח את הספר כדי להעתיק ממנו.
   Widget _buildCopyButton(BuildContext context, String snippet) {
     return CopyFeedbackBuilder(
-      onCopy: () {
-        Clipboard.setData(ClipboardData(text: snippet));
-        UiSnack.show(UiSnack.textCopied);
-      },
+      copyIdentity: (title, sourceTag, snippet),
+      onCopy: () => CopyUtils.copyPlainTextToClipboard(snippet),
       builder: (context, icon, onPressed) => IconButton(
         icon: AnimatedSwapIcon(icon, size: 16),
         color: Theme.of(context).colorScheme.onSurfaceVariant,

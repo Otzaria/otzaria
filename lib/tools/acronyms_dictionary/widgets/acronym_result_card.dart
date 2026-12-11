@@ -5,8 +5,7 @@
 //  • SelectionArea → Ctrl+C / תפריט הקשר
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/copy_feedback.dart';
@@ -32,14 +31,13 @@ class AcronymResultCard extends StatelessWidget {
 
   static const double _twoColumnsWidth = 440;
 
-  void _copy(BuildContext context) {
+  Future<bool> _copy() {
     final meaningsText = meanings
         .asMap()
         .entries
         .map((e) => meanings.length > 1 ? '${e.key + 1}. ${e.value}' : e.value)
         .join('\n');
-    Clipboard.setData(ClipboardData(text: '$acronym\n$meaningsText'));
-    UiSnack.show(UiSnack.textCopied);
+    return CopyUtils.copyPlainTextToClipboard('$acronym\n$meaningsText');
   }
 
   @override
@@ -54,7 +52,8 @@ class AcronymResultCard extends StatelessWidget {
       ),
     );
     final copy = CopyFeedbackBuilder(
-      onCopy: () => _copy(context),
+      copyIdentity: (acronym, meanings),
+      onCopy: _copy,
       builder: (context, icon, onPressed) => SecondaryIconButton(
         icon: icon,
         tooltip: 'העתק',
