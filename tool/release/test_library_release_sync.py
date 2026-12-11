@@ -1,5 +1,7 @@
 import hashlib
 import json
+import shutil
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -100,7 +102,7 @@ class Reconciliation(unittest.TestCase):
                    'assets': [{'name': n} for n in trust.SIGNED_FILES]}
         gh = Github()
         with patch.object(gh, 'get', return_value=release), patch.object(
-                sync, 'verified_manifest', side_effect=ValueError('invalid signature')), self.assertRaisesRegex(ValueError, 'invalid signature'):
+                sync, 'authenticated_release', side_effect=sync.UntrustedRelease('invalid signature')), self.assertRaisesRegex(ValueError, 'invalid signature'):
             self.run_sync(gh)
         self.assertFalse(self.dispatched)
 
@@ -168,6 +170,8 @@ class Metadata(unittest.TestCase):
             calls.append(command)
             if uploads_fail:
                 raise RuntimeError('upload failed')
+            uploaded = Path(command[-1]).read_bytes()
+            release['assets'] = [dict(a, digest='sha256:' + hashlib.sha256(uploaded).hexdigest()) for a in release['assets']]
 
         with mock.patch.object(metadata.subprocess, 'check_output', lambda *a, **k: json.dumps(release)),                 mock.patch.object(metadata.subprocess, 'run', fake_run),                 mock.patch.object(sys, 'argv', ['refresh', str(release_file), str(self.work)]),                 contextlib.redirect_stdout(io.StringIO()):
             try:
@@ -189,6 +193,296 @@ class Metadata(unittest.TestCase):
         self.path.write_bytes((self.work / (metadata.MANIFEST + '.original')).read_bytes())
         self.assertEqual(self.run_main(), [])
         self.assertFalse(listing.exists())
+
+
+TAG = '1.2.3+4'
+ROOT = Path(__file__).resolve().parents[2]
+DOCUMENTS = [metadata.MANIFEST, metadata.MANIFEST + '.asc', metadata.assets.ASSETS_MANIFEST,
+             metadata.assets.ASSETS_MANIFEST + '.asc', metadata.assets.SUMS_NAME, metadata.assets.SUMS_SIGNATURE]
+
+
+class FakeProvider:
+    """Signatures are `sig:<sha256>`; an attacker's are `evil:<sha256>` and never verify."""
+
+    def __init__(self):
+        self.signed = []
+
+    def sign(self, path):
+        digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        Path(str(path) + '.asc').write_text('sig:' + digest)
+        self.signed.append((Path(path).name, digest))
+
+    def verify(self, path):
+        signature = Path(str(path) + '.asc')
+        digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        if not signature.is_file() or signature.read_text() != 'sig:' + digest:
+            raise metadata.SigningError(f'{Path(path).name}: signature does not verify')
+
+
+class FakeGitHub:
+    """A published release held in memory. `fail_after` successful uploads, every later upload fails."""
+    repository = metadata.APP
+
+    def __init__(self, files, *, fail_after=None, corrupt=None):
+        self.files, self.fail_after, self.corrupt = dict(files), fail_after, corrupt
+        self.uploads = []
+        self.sleeps = []
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+
+    def release(self, release_id):
+        return {'id': 7, 'tag_name': TAG, 'published_at': '2026-12-01T00:00:00Z', 'draft': False,
+                'assets': [{'name': n, 'size': len(d), 'digest': 'sha256:' + hashlib.sha256(d).hexdigest()}
+                           for n, d in sorted(self.files.items())]}
+
+    def upload(self, tag, path):
+        if self.fail_after is not None and len(self.uploads) >= self.fail_after:
+            raise subprocess.CalledProcessError(1, 'gh release upload')
+        data = Path(path).read_bytes()
+        self.files[Path(path).name] = b'corrupted' if self.corrupt == Path(path).name else data
+        self.uploads.append(Path(path).name)
+
+    def download(self, tag, directory, names):
+        for name in names:
+            Path(directory, name).write_bytes(self.files[name])
+
+
+def desired_manifest(original):
+    document = json.loads(original)
+    document['components'] = [{'id': 'vectors', 'libraryReleaseTag': DB}]
+    return (json.dumps(document, indent=2, sort_keys=True) + '\n').encode()
+
+
+def build_release(manifest=None):
+    """A signed, consistent release: binaries, the three signed documents and their signatures."""
+    provider = FakeProvider()
+    with tempfile.TemporaryDirectory() as temporary:
+        directory = Path(temporary)
+        for name, data in {'app.zip': b'application' * 50, 'tool.apk': b'\0apk',
+                           metadata.assets.SIGNING_KEY_NAME: b'public key'}.items():
+            (directory / name).write_bytes(data)
+        (directory / metadata.MANIFEST).write_bytes(manifest or (json.dumps({'releaseTag': TAG, 'components': []}) + '\n').encode())
+        provider.sign(directory / metadata.MANIFEST)
+
+        def table():
+            return [metadata.local_asset(p) for p in sorted(directory.iterdir())]
+
+        document = metadata.sums.build_assets_manifest(
+            table(), repository=metadata.APP, release_tag=TAG, source_commit=SHA, trigger_commit='t' * 40,
+            workflow_run_id='1', workflow_ref='w', signing_policy='release')
+        (directory / metadata.assets.ASSETS_MANIFEST).write_bytes(document.encode())
+        provider.sign(directory / metadata.assets.ASSETS_MANIFEST)
+        (directory / metadata.assets.SUMS_NAME).write_bytes(metadata.sums.build_sums(table()).encode())
+        provider.sign(directory / metadata.assets.SUMS_NAME)
+        return {p.name: p.read_bytes() for p in directory.iterdir()}
+
+
+def refresh(gh, provider, desired=desired_manifest):
+    """One workflow run: download the published documents, compute the desired manifest, publish."""
+    with tempfile.TemporaryDirectory() as temporary:
+        directory = Path(temporary)
+        gh.download(TAG, directory, DOCUMENTS)
+        original = directory / (metadata.MANIFEST + '.original')
+        original.write_bytes((directory / metadata.MANIFEST).read_bytes())
+        (directory / metadata.MANIFEST).write_bytes(desired(original.read_bytes()))
+        return metadata.execute(gh.release(7), directory, provider, gh)
+
+
+def healthy(gh, provider):
+    with tempfile.TemporaryDirectory() as temporary:
+        directory = Path(temporary)
+        gh.download(TAG, directory, DOCUMENTS)
+        shutil.copyfile(directory / metadata.MANIFEST, directory / (metadata.MANIFEST + '.original'))
+        return metadata.prepare(gh.release(7), directory, provider=provider, dry_run=True) == []
+
+
+class UnchangedData(unittest.TestCase):
+    def test_a_run_without_changes_enters_no_signing_and_uploads_nothing(self):
+        provider = FakeProvider()
+        gh = FakeGitHub(build_release(desired_manifest(b'{"releaseTag": "%s"}' % TAG.encode())))
+        before = dict(gh.files)
+        self.assertEqual(refresh(gh, provider), [])
+        self.assertEqual((gh.uploads, provider.signed, gh.files), ([], [], before))
+
+    def test_planning_is_a_no_op_and_needs_no_key(self):
+        gh = FakeGitHub(build_release(desired_manifest(b'{"releaseTag": "%s"}' % TAG.encode())))
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            gh.download(TAG, directory, DOCUMENTS)
+            shutil.copyfile(directory / metadata.MANIFEST, directory / (metadata.MANIFEST + '.original'))
+            self.assertEqual(metadata.prepare(gh.release(7), directory, provider=FakeProvider(), dry_run=True), [])
+            (directory / metadata.MANIFEST).write_bytes(b'{"releaseTag": "%s", "x": 1}\n' % TAG.encode())
+            self.assertTrue(metadata.prepare(gh.release(7), directory, provider=FakeProvider(), dry_run=True))
+
+    def test_repeating_a_completed_refresh_changes_nothing(self):
+        provider, gh = FakeProvider(), FakeGitHub(build_release())
+        self.assertEqual(len(refresh(gh, provider)), 6)
+        settled = dict(gh.files)
+        self.assertEqual(refresh(gh, provider), [])
+        self.assertEqual(gh.files, settled)
+
+
+class PartialFailure(unittest.TestCase):
+    def test_a_refresh_uploads_each_document_once_in_a_fixed_order(self):
+        provider, gh = FakeProvider(), FakeGitHub(build_release())
+        before = dict(gh.files)
+        refresh(gh, provider)
+        self.assertEqual(gh.uploads, [metadata.MANIFEST + '.asc', metadata.MANIFEST, 'otzaria-release-assets.json.asc',
+                                      'otzaria-release-assets.json', 'SHA256SUMS.asc', 'SHA256SUMS'])
+        self.assertTrue(healthy(gh, provider))
+        for name in ('app.zip', 'tool.apk', metadata.assets.SIGNING_KEY_NAME):
+            self.assertEqual(gh.files[name], before[name])
+
+    def test_a_rerun_restores_a_healthy_release_after_an_interruption_at_every_step(self):
+        for done in range(7):
+            with self.subTest(uploads_done=done):
+                provider = FakeProvider()
+                world = build_release()
+                trusted = {hashlib.sha256(world[metadata.MANIFEST]).hexdigest(),
+                           hashlib.sha256(desired_manifest(world[metadata.MANIFEST])).hexdigest()}
+                gh = FakeGitHub(world, fail_after=done)
+                if done < 6:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        refresh(gh, provider)
+                    self.assertEqual(len(gh.uploads), done)
+                else:
+                    refresh(gh, provider)
+                gh.fail_after = None
+                refresh(gh, provider)
+                self.assertTrue(healthy(gh, provider))
+                self.assertEqual(gh.files[metadata.MANIFEST], desired_manifest(world[metadata.MANIFEST]))
+                # no document was ever signed unless it was the original or the intended manifest
+                manifests = {digest for name, digest in provider.signed if name == metadata.MANIFEST}
+                self.assertLessEqual(manifests, trusted)
+                self.assertEqual(refresh(gh, provider), [])
+
+    def test_a_manifest_that_is_already_new_still_gets_its_consistency_repaired(self):
+        provider, gh = FakeProvider(), FakeGitHub(build_release(), fail_after=2)
+        with self.assertRaises(subprocess.CalledProcessError):
+            refresh(gh, provider)
+        new = gh.files[metadata.MANIFEST]
+        self.assertEqual(new, desired_manifest(new))
+        self.assertFalse(healthy(gh, provider))
+        gh.fail_after = None
+        self.assertTrue(refresh(gh, provider))
+        self.assertEqual(gh.files[metadata.MANIFEST], new)
+        self.assertTrue(healthy(gh, provider))
+
+    def test_unauthenticated_data_is_refused_and_never_signed(self):
+        for name, content in ((metadata.MANIFEST, b'{"releaseTag": "%s", "evil": true}\n' % TAG.encode()),
+                              (metadata.assets.ASSETS_MANIFEST, b'{"assets": []}\n')):
+            with self.subTest(name=name):
+                provider, files = FakeProvider(), build_release()
+                files[name] = content
+                files[name + '.asc'] = b'evil:' + hashlib.sha256(content).hexdigest().encode()
+                gh = FakeGitHub(files)
+                with self.assertRaisesRegex(ValueError, 'refusing to sign'):
+                    refresh(gh, provider)
+                self.assertEqual((provider.signed, gh.uploads), ([], []))
+
+    def test_an_unlisted_extra_asset_is_refused(self):
+        provider, files = FakeProvider(), build_release()
+        files['evil.exe'] = b'MZ'
+        with self.assertRaisesRegex(ValueError, 'differs from GitHub'):
+            refresh(FakeGitHub(files), provider)
+        self.assertEqual(provider.signed, [])
+
+
+class BoundedRetryAndVerification(unittest.TestCase):
+    def test_a_transient_failure_is_retried_with_a_pause_and_then_succeeds(self):
+        attempts, pauses = [], []
+
+        def flaky():
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise subprocess.TimeoutExpired('gh', 1)
+            return 'done'
+        self.assertEqual(metadata.retry(flaky, sleep=pauses.append), 'done')
+        self.assertEqual((len(attempts), pauses), (3, [5, 10]))
+
+    def test_retries_are_bounded_and_the_last_error_surfaces(self):
+        attempts = []
+
+        def broken():
+            attempts.append(1)
+            raise subprocess.CalledProcessError(1, 'gh')
+        with self.assertRaises(subprocess.CalledProcessError):
+            metadata.retry(broken, sleep=lambda seconds: None)
+        self.assertEqual(len(attempts), metadata.ATTEMPTS)
+
+    def test_every_github_call_has_a_timeout_and_the_upload_is_retried(self):
+        from unittest import mock
+        calls = []
+
+        def run(command, **kwargs):
+            calls.append((command, kwargs))
+            if len(calls) < 3:
+                raise subprocess.CalledProcessError(1, command)
+        with mock.patch.object(metadata.subprocess, 'run', run):
+            metadata.GitHub(sleep=lambda seconds: None).upload('tag', Path('file'))
+        self.assertEqual(len(calls), 3)
+        self.assertTrue(all(kwargs['timeout'] == metadata.UPLOAD_TIMEOUT for _, kwargs in calls))
+        with mock.patch.object(metadata.subprocess, 'check_output', lambda *a, **k: self.assertIn('timeout', k) or '{}'):
+            metadata.GitHub().release(7)
+
+    def test_an_upload_that_github_does_not_report_back_is_not_accepted(self):
+        provider, gh = FakeProvider(), FakeGitHub(build_release(), corrupt=metadata.MANIFEST)
+        with self.assertRaisesRegex(ValueError, 'uploaded digest'):
+            refresh(gh, provider)
+        self.assertEqual(len(gh.sleeps), metadata.ATTEMPTS - 1)
+
+    def test_the_published_documents_are_verified_after_the_last_upload(self):
+        provider, gh = FakeProvider(), FakeGitHub(build_release())
+        refresh(gh, provider)
+        gh.files['SHA256SUMS'] += b'\n'
+        with self.assertRaisesRegex(RuntimeError, 'not consistent'):
+            metadata.verify_published(gh.release(7), gh, provider)
+        gh.files['SHA256SUMS'] = b'tampered'
+        with self.assertRaisesRegex(RuntimeError, 'not consistent'):
+            metadata.verify_published(gh.release(7), gh, provider)
+
+
+class WorkflowGuarantees(unittest.TestCase):
+    def setUp(self):
+        import yaml
+        self.workflow = yaml.safe_load((ROOT / '.github/workflows/library-release-sync.yml').read_text(encoding='utf-8'))
+        self.jobs = self.workflow['jobs']
+
+    def test_the_decision_to_refresh_is_made_before_the_signing_environment(self):
+        plan, refresh_job = self.jobs['plan_refresh'], self.jobs['refresh_assistant']
+        self.assertNotIn('environment', plan)
+        self.assertEqual(plan['permissions'], {'contents': 'read'})
+        self.assertNotIn('secrets.', json.dumps(plan))
+        self.assertIn('plan_refresh', refresh_job['needs'])
+        self.assertIn("needs.plan_refresh.outputs.needed == 'true'", refresh_job['if'])
+        self.assertIn('production-signing', refresh_job['environment'])
+        self.assertTrue(any('--plan' in str(step.get('run')) for step in plan['steps']))
+
+    def test_runs_are_serialized_and_never_cancelled_midway(self):
+        self.assertEqual(self.workflow['concurrency'], {'group': 'reconcile-released-library-data', 'cancel-in-progress': False})
+        self.assertEqual(self.jobs['refresh_assistant']['concurrency']['group'], 'publish-release')
+        self.assertIs(self.jobs['refresh_assistant']['concurrency']['cancel-in-progress'], False)
+
+    def test_a_failed_publish_still_attests_what_was_uploaded(self):
+        steps = {step.get('id'): step for step in self.jobs['refresh_assistant']['steps']}
+        self.assertIn('!cancelled()', steps['refreshed']['if'])
+
+
+class ImmutableReleasesStayOff(unittest.TestCase):
+    def test_only_the_explicit_owner_command_can_turn_immutable_releases_on(self):
+        offenders = []
+        for base in (ROOT / 'tool', ROOT / '.github'):
+            for path in base.rglob('*'):
+                if (path.is_file() and path.suffix in {'.py', '.sh', '.yml', '.yaml', '.dart', '.ps1'}
+                        and 'test' not in path.name and 'tests' not in path.parts
+                        and 'immutable-releases' in path.read_text(encoding='utf-8', errors='ignore')):
+                    offenders.append(path.relative_to(ROOT).as_posix())
+        self.assertEqual(offenders, ['tool/signing/scripts/configure_repository.py'])
+
+    def test_the_refresh_tooling_does_not_mention_it(self):
+        for name in ('refresh_release_metadata.py', 'sync_library_release.py'):
+            self.assertNotIn('immutable', (Path(__file__).parent / name).read_text(encoding='utf-8').lower())
 
 
 if __name__ == '__main__':

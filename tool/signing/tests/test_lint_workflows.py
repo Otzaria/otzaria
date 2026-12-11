@@ -47,9 +47,27 @@ jobs:
         with:
           ref: dev
           persist-credentials: false
-  refresh_assistant:
+  plan_refresh:
     needs: reconcile
-    if: needs.reconcile.outputs.refresh == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
+    if: needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: dev
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.reconcile.outputs.app_sha }}
+          path: released-app
+          sparse-checkout: assets/semantic
+          persist-credentials: false
+      - name: Decide
+        run: python3 tool/release/refresh_release_metadata.py --plan release.json work
+  refresh_assistant:
+    needs: [reconcile, plan_refresh]
+    if: (needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true') && needs.plan_refresh.outputs.needed == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
     environment: ${{ needs.reconcile.outputs.signed == 'true' && 'production-signing' || '' }}
     runs-on: ubuntu-latest
     steps:
@@ -115,6 +133,33 @@ class LibrarySyncSecretsTest(unittest.TestCase):
             ("needs: reconcile", "needs: alternate"),
             ("github.repository == 'Otzaria/otzaria'", "true"),
         ):
+            with self.subTest(original=original):
+                text = LIBRARY_SYNC_OK.replace(original, replacement)
+                self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
+
+    def test_the_repair_of_an_interrupted_refresh_must_reach_the_planning_and_signing_jobs(self):
+        both = "needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'"
+        for original, replacement in (
+            ("    if: " + both + "\n    permissions", "    if: needs.reconcile.outputs.refresh == 'true'\n    permissions"),
+            ("(" + both + ") && needs.plan_refresh", "needs.reconcile.outputs.refresh == 'true' && needs.plan_refresh"),
+        ):
+            with self.subTest(original=original):
+                self.assertIn(original, LIBRARY_SYNC_OK)
+                text = LIBRARY_SYNC_OK.replace(original, replacement)
+                self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
+
+    def test_the_planning_job_cannot_gain_the_environment_secrets_or_write_access(self):
+        plan = "  plan_refresh:\n    needs: reconcile\n"
+        for replacement in (
+            plan + "    environment: production-signing\n",
+            plan + "    env:\n      K: ${{ secrets.RELEASE_GPG_PASSPHRASE }}\n",
+            plan.replace("needs: reconcile", "needs: [reconcile]"),
+        ):
+            with self.subTest(replacement=replacement):
+                text = LIBRARY_SYNC_OK.replace(plan, replacement)
+                self.assertTrue({"secret-scope", "secret-use"} & set(rules(wf(L.LIBRARY_SYNC, text))))
+        for original, replacement in (("      contents: read", "      contents: write"),
+                                      ("needs.plan_refresh.outputs.needed == 'true' && ", "")):
             with self.subTest(original=original):
                 text = LIBRARY_SYNC_OK.replace(original, replacement)
                 self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))

@@ -16,6 +16,10 @@ on:
       - 'tool/release/test_dispatch_library_index.py'
       - 'tool/release/sync_library_release.py'
       - 'tool/release/refresh_release_metadata.py'
+      - 'tool/release/prepare_assistant_refresh.sh'
+      - 'tool/release/library_release_trust.py'
+      - 'tool/release/library_release_recovery.py'
+      - 'tool/release/test_library_release_recovery.py'
       - 'tool/release/test_library_release_sync.py'
       - '.github/workflows/library-release-sync.yml'
       - '.github/workflows/auto-draft-failed-ci.yml'
@@ -39,6 +43,10 @@ on:
       - 'tool/release/test_dispatch_library_index.py'
       - 'tool/release/sync_library_release.py'
       - 'tool/release/refresh_release_metadata.py'
+      - 'tool/release/prepare_assistant_refresh.sh'
+      - 'tool/release/library_release_trust.py'
+      - 'tool/release/library_release_recovery.py'
+      - 'tool/release/test_library_release_recovery.py'
       - 'tool/release/test_library_release_sync.py'
       - '.github/workflows/library-release-sync.yml'
       - '.github/workflows/auto-draft-failed-ci.yml'
@@ -76,4 +84,6 @@ jobs:
           tool.ci.test_windows_sdk tool.ci.test_checkout_flutter_sdk
           tool.ci.test_measure_db_read_admission tool.ci.test_check_flutter_engine -v
       - name: Test the library index dispatch for a published release
-        run: python3 -m unittest tool.release.test_dispatch_library_index tool.release.test_library_release_sync -v
+        run: >-
+          python3 -m unittest tool.release.test_dispatch_library_index tool.release.test_library_release_sync
+          tool.release.test_library_release_recovery -v

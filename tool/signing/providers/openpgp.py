@@ -85,7 +85,7 @@ class OpenPgpProvider(SigningProvider):
         assert self._home, "initialize() was not called"
         result = subprocess.run(
             [self._gpg(), "--no-options", "--homedir", self._path(self._home), "--batch", "--no-tty", *args],
-            input=stdin, capture_output=True, check=False,
+            input=stdin, capture_output=True, check=False, timeout=120,
         )
         if check and result.returncode != 0:
             raise SigningError(result.stderr.decode("utf-8", "replace").strip() or "gpg failed")

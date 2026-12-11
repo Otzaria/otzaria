@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from dispatch_library_index import api, released_commit
-from library_release_trust import release_is_signed, verified_manifest
+from library_release_recovery import LEGACY, RECOVERABLE, UntrustedRelease, authenticated_release, signing_class
 
 APP = "Otzaria/otzaria"
 LIBRARY = "Otzaria/SeforimLibrary"
@@ -86,9 +86,13 @@ def vectors_ready(gh, tag, provenance):
 def reconcile(gh, *, read_token, dispatch_token, dispatch=api, legacy_tag='', legacy_app_tag=''):
     latest = gh.get(f"repos/{APP}/releases/latest")
     sha = released_commit(latest, token=read_token, repository=APP)
-    signed = release_is_signed(latest)
+    kind = signing_class(latest)
+    signed = kind != LEGACY
+    state = LEGACY
     if signed:
-        manifest = verified_manifest(latest, sha)
+        # Strict verification first; an interrupted refresh that signed data still explains is `recoverable`,
+        # anything else raises UntrustedRelease and stops the run before any dispatch.
+        state, manifest = authenticated_release(latest, sha)
     elif any(a["name"] == "otzaria-release-manifest.json" for a in latest["assets"]):
         manifest = gh.asset(latest["tag_name"], "otzaria-release-manifest.json", APP)
     else:
@@ -130,13 +134,18 @@ def reconcile(gh, *, read_token, dispatch_token, dispatch=api, legacy_tag='', le
         print(f"Dispatched released index and vector reconciliation: {tag} @ {sha}")
     return {"app_tag": latest["tag_name"], "app_sha": sha,
             "library_tag": packaged or "", "refresh": str(refresh).lower(),
-            "signed": str(signed).lower()}
+            "signed": str(signed).lower(), "state": state,
+            "repair": str(state == RECOVERABLE).lower()}
 
 
 def main():
-    result = reconcile(GitHub(), read_token=os.getenv("GH_TOKEN", ""),
-                       dispatch_token=os.getenv("SEFORIM_LIBRARY_DISPATCH_TOKEN", ""),
-                       legacy_tag=os.getenv('LEGACY_LIBRARY_TAG', ''), legacy_app_tag=os.getenv('LEGACY_APP_TAG', ''))
+    try:
+        result = reconcile(GitHub(), read_token=os.getenv("GH_TOKEN", ""),
+                           dispatch_token=os.getenv("SEFORIM_LIBRARY_DISPATCH_TOKEN", ""),
+                           legacy_tag=os.getenv('LEGACY_LIBRARY_TAG', ''), legacy_app_tag=os.getenv('LEGACY_APP_TAG', ''))
+    except UntrustedRelease as error:
+        print(f"::error::{error}")
+        raise SystemExit(1)
     print(json.dumps(result))
     if os.getenv("GITHUB_OUTPUT"):
         with Path(os.environ["GITHUB_OUTPUT"]).open("a") as out:

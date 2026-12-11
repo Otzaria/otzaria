@@ -41,8 +41,11 @@ SECRET_PRESENCE = re.compile(
 LIBRARY_SYNC = "library-release-sync.yml"
 SECRET_FILES = {"build-and-announce.yml", LIBRARY_SYNC}
 LIBRARY_SYNC_EVENTS = {"schedule", "workflow_dispatch", "release"}
+LIBRARY_PLAN_CONDITION = "needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'"
 LIBRARY_REFRESH_CONDITION = (
-    "needs.reconcile.outputs.refresh == 'true' && (needs.reconcile.outputs.signed == 'false' || "
+    "(needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true') && "
+    "needs.plan_refresh.outputs.needed == 'true' && "
+    "(needs.reconcile.outputs.signed == 'false' || "
     "(needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && "
     "vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))"
 )
@@ -155,11 +158,14 @@ def _lint_library_sync(text: str) -> list[Finding]:
         events = workflow["on"]
         reconcile = workflow["jobs"]["reconcile"]
         refresh = workflow["jobs"]["refresh_assistant"]
+        plan = workflow["jobs"]["plan_refresh"]
+        plan_steps = plan["steps"]
         reconcile_steps = reconcile["steps"]
         steps = refresh["steps"]
         if (not isinstance(events, dict) or not isinstance(steps, list)
                 or not isinstance(reconcile_steps, list)
-                or not all(isinstance(step, dict) for step in reconcile_steps + steps)):
+                or not isinstance(plan_steps, list)
+                or not all(isinstance(step, dict) for step in reconcile_steps + steps + plan_steps)):
             raise ValueError("unexpected workflow structure")
     except (yaml.YAMLError, KeyError, TypeError, ValueError):
         return [Finding("secret-scope", LIBRARY_SYNC, "cannot verify library release sync structure")]
@@ -168,10 +174,20 @@ def _lint_library_sync(text: str) -> list[Finding]:
     if (not events or not events.keys() <= LIBRARY_SYNC_EVENTS
             or ("release" in events and events["release"] != {"types": ["published", "edited"]})
             or reconcile.get("if") != "github.repository == 'Otzaria/otzaria'"
-            or refresh.get("needs") != "reconcile"
+            or refresh.get("needs") != ["reconcile", "plan_refresh"]
             or refresh.get("if") != LIBRARY_REFRESH_CONDITION
             or refresh.get("environment") != LIBRARY_ENVIRONMENT):
         findings.append(Finding("secret-scope", LIBRARY_SYNC, "uses unreviewed triggers or repository context"))
+
+    # The planning job decides before the signing environment: it may read and compute, never sign or write.
+    if (plan.get("needs") != "reconcile" or plan.get("if") != LIBRARY_PLAN_CONDITION
+            or "environment" in plan or plan.get("permissions") != {"contents": "read"}
+            or "defaults" in plan or any("secrets" in str(step) for step in plan_steps)
+            or [step for step in plan_steps if _trusted_checkout(step, ref="dev")] != plan_steps[:1]
+            or len(_checkout_steps(plan_steps)) != 2
+            or not _trusted_checkout(_checkout_steps(plan_steps)[1], ref="${{ needs.reconcile.outputs.app_sha }}",
+                                     path="released-app", **{"sparse-checkout": "assets/semantic"})):
+        findings.append(Finding("secret-scope", LIBRARY_SYNC, "the planning job must run before the environment, read-only and without secrets"))
 
     checkouts = _checkout_steps(steps)
     if (len(_checkout_steps(reconcile_steps)) != 1 or not _trusted_checkout(reconcile_steps[0], ref="dev")

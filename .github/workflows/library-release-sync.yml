@@ -34,6 +34,8 @@ jobs:
       library_tag: ${{ steps.sync.outputs.library_tag }}
       refresh: ${{ steps.sync.outputs.refresh }}
       signed: ${{ steps.sync.outputs.signed }}
+      state: ${{ steps.sync.outputs.state }}
+      repair: ${{ steps.sync.outputs.repair }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,29 +50,29 @@ jobs:
           LEGACY_APP_TAG: ${{ inputs.legacy_app_tag }}
         run: python3 tool/release/sync_library_release.py
       - name: Require the production environment for signed library refreshes
-        if: steps.sync.outputs.refresh == 'true' && steps.sync.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT != 'true'
+        if: (steps.sync.outputs.refresh == 'true' || steps.sync.outputs.repair == 'true') && steps.sync.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT != 'true'
         run: |
           echo "::error::Enable the production signing environment before refreshing a signed release."
           exit 1
 
-  refresh_assistant:
+  # Decides, before the signing environment (and its reviewers) is involved, whether anything must change:
+  # either the desired manifest differs from the published one, or the signed documents are inconsistent
+  # (an earlier refresh was interrupted: the reconcile job reports state `recoverable` and repair=true, and this
+  # job then plans a repair that keeps the published manifest). It holds no secrets and cannot write to the release.
+  plan_refresh:
     needs: reconcile
-    if: needs.reconcile.outputs.refresh == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
-    environment: ${{ needs.reconcile.outputs.signed == 'true' && 'production-signing' || '' }}
-    concurrency:
-      group: publish-release
-      cancel-in-progress: false
-      queue: max
+    if: needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
-      contents: write
-      id-token: write       # the refreshed files get their own build-provenance attestation
-      attestations: write
+      contents: read
+    outputs:
+      needed: ${{ steps.plan.outputs.needed }}
     env:
       GH_TOKEN: ${{ github.token }}
       APP_TAG: ${{ needs.reconcile.outputs.app_tag }}
       LIBRARY_TAG: ${{ needs.reconcile.outputs.library_tag }}
+      REFRESH_WANTED: ${{ needs.reconcile.outputs.refresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,27 +89,51 @@ jobs:
         with:
           flutter-version: 3.50.1
       - name: Prepare and validate the assistant manifest
+        run: bash tool/release/prepare_assistant_refresh.sh
+      - name: Decide whether the release metadata needs a refresh
+        id: plan
+        env:
+          SIGNING_ENVIRONMENT: production
         run: |
-          set -euo pipefail
-          work="$RUNNER_TEMP/assistant-refresh"
-          mkdir -p "$work"
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$APP_TAG" > "$work/release.json"
-          gh release download "$APP_TAG" --dir "$work" --pattern otzaria-release-manifest.json
-          cp "$work/otzaria-release-manifest.json" "$work/otzaria-release-manifest.json.original"
-          while IFS= read -r name; do
-            gh release download "$APP_TAG" --dir "$work" --pattern "$name"
-          done < <(jq -r '.assets[].name | select(. == "otzaria-release-manifest.json.asc" or
-            . == "otzaria-release-assets.json" or . == "otzaria-release-assets.json.asc" or
-            . == "SHA256SUMS" or . == "SHA256SUMS.asc")' "$work/release.json")
-          flutter pub get --enforce-lockfile
-          model=(--catalog released-app/assets/semantic/catalog.json)
-          if [ ! -f released-app/assets/semantic/catalog.json ]; then
-            model=(--model-identity released-app/assets/semantic/meivin-qa491-onnx/model.json)
-          fi
-          dart run tool/release/semantic_release_components.dart --library-tag "$LIBRARY_TAG" \
-            "${model[@]}" --out "$work/components.json"
-          dart run tool/release/refresh_semantic_manifest.dart \
-            "$work/otzaria-release-manifest.json" "$work/components.json" "$LIBRARY_TAG"
+          python3 tool/release/refresh_release_metadata.py --plan \
+            "$RUNNER_TEMP/assistant-refresh/release.json" "$RUNNER_TEMP/assistant-refresh"
+
+  refresh_assistant:
+    needs: [reconcile, plan_refresh]
+    if: (needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true') && needs.plan_refresh.outputs.needed == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
+    environment: ${{ needs.reconcile.outputs.signed == 'true' && 'production-signing' || '' }}
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write       # the refreshed files get their own build-provenance attestation
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APP_TAG: ${{ needs.reconcile.outputs.app_tag }}
+      LIBRARY_TAG: ${{ needs.reconcile.outputs.library_tag }}
+      REFRESH_WANTED: ${{ needs.reconcile.outputs.refresh }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+      - name: Read the model policy of the released application
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.reconcile.outputs.app_sha }}
+          path: released-app
+          sparse-checkout: assets/semantic
+          persist-credentials: false
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+      - name: Prepare and validate the assistant manifest
+        run: bash tool/release/prepare_assistant_refresh.sh
       - name: Publish the refreshed metadata and its signatures
         env:
           RELEASE_GPG_PRIVATE_SUBKEY: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY || '' }}
@@ -123,6 +149,7 @@ jobs:
       # The script lists exactly what it uploaded; each of those files is attested by this workflow.
       - name: List the refreshed files for attestation
         id: refreshed
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/assistant-refresh"
@@ -131,7 +158,7 @@ jobs:
           echo "present=true" >> "$GITHUB_OUTPUT"
 
       - name: Attest the refreshed files
-        if: steps.refreshed.outputs.present == 'true'
+        if: ${{ !cancelled() && steps.refreshed.outputs.present == 'true' }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: ${{ runner.temp }}/refresh-subjects.txt
