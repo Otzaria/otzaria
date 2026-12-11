@@ -3,10 +3,8 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 
 import '../support/search_engine_test_init.dart';
 
-/// issue #7069 ("עריכת חיפוש מציגה שאריות מהחיפוש הקודם"): מילים חלופיות
-/// ומרווחים נשמרים לפי אינדקס המילה. כששאילתת הטאב משתנה — בשדה הראשי או
-/// בדיאלוג העריכה, שניהם עורכים את queryController של SearchingTab — הם
-/// נשארו על האינדקס הישן ונדבקו למילה חדשה.
+/// מילים חלופיות ומרווחים שמורים לפי אינדקס המילה, וכששאילתת הטאב משתנה
+/// (בשדה הראשי או בדיאלוג העריכה) הם חייבים לעבור עם המילה שלהם.
 Future<void> main() async {
   final engineReady = await tryInitSearchEngine();
   final skip = engineReady ? false : searchEngineSkipReason;
@@ -92,5 +90,54 @@ Future<void> main() async {
     expect(tab.alternativeWords, {
       1: ['ביתא'],
     });
+  }, skip: skip);
+  test('editing a word and restoring it keeps its options', () {
+    final tab = tabFor('אבא בית')
+      ..alternativeWords[1] = ['ביתא']
+      ..spacingValues['0-1'] = '5';
+
+    tab.queryController.text = 'אבא בי';
+    tab.queryController.text = 'אבא בית';
+
+    expect(tab.alternativeWords, {
+      1: ['ביתא'],
+    });
+    expect(tab.spacingValues, {'0-1': '5'});
+  }, skip: skip);
+
+  test('emptying the field forgets the options of the old words', () {
+    final tab = tabFor('אבא בית')..alternativeWords[1] = ['ביתא'];
+
+    tab.queryController.text = '';
+    tab.queryController.text = 'אבא בית';
+
+    expect(tab.alternativeWords, isEmpty);
+  }, skip: skip);
+
+  test('options set after an edit stay with the edited query', () {
+    final tab = tabFor('אבא בית')..alternativeWords[1] = ['ביתא'];
+
+    tab.queryController.text = 'אבא גמל';
+    tab.alternativeWords[0] = ['אבה'];
+    tab.queryController.text = 'הא אבא גמל';
+
+    expect(tab.alternativeWords, {
+      1: ['אבה'],
+    });
+  }, skip: skip);
+
+  test('a clone keeps the options of the negative query', () {
+    final tab = tabFor('אבא')
+      ..negativeQueryController.text = 'בית גמל'
+      ..negativeAlternativeWords[1] = ['גמלא']
+      ..negativeSpacingValues['0-1'] = '1';
+
+    final clone = SearchingTab.clone(tab);
+    addTearDown(clone.dispose);
+
+    expect(clone.negativeAlternativeWords, {
+      1: ['גמלא'],
+    });
+    expect(clone.negativeSpacingValues, {'0-1': '1'});
   }, skip: skip);
 }
