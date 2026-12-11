@@ -238,7 +238,7 @@ void main() {
   });
 
   test('another format version: invalid data', () async {
-    final path = p.join(dir.path, 'v2.db');
+    final path = p.join(dir.path, 'v3.db');
     writeTestDb(
       path,
       {
@@ -246,7 +246,7 @@ void main() {
       },
       meta: const {
         'format': 'tzurat-hadaf-page',
-        'version': '2',
+        'version': '3',
         'compression': 'zstd',
       },
     );
