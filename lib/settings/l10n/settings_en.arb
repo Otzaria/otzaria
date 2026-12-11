@@ -1938,6 +1938,8 @@
   "תוצאה הבאה": "Next result",
   "הצג מפרשים": "Show commentaries",
   "מזער": "Minimize",
+  "הסתר את סרגל הניווט": "Hide navigation bar",
+  "הצג את סרגל הניווט": "Show navigation bar",
   "הצג היסטוריה ({shortcut})": "Show history ({shortcut})",
   "הצג סימניות ({shortcut})": "Show bookmarks ({shortcut})",
   "החלף שולחן עבודה ({shortcut})": "Switch workspace ({shortcut})",

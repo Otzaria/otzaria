@@ -86,10 +86,17 @@ class CustomTitleBar extends StatefulWidget {
   final VoidCallback? onReadingSettingsPressed;
   final bool isReadingSettingsPanelOpen;
 
+  /// כפתור הפסים שמעל סרגל הניווט הצדי מסתיר ומציג אותו. מוצג רק בחלון
+  /// מחשב שיש בו סרגל צדי, וכשיש callback.
+  final VoidCallback? onNavRailTogglePressed;
+  final bool isNavRailHidden;
+
   const CustomTitleBar({
     super.key,
     this.onReadingSettingsPressed,
     this.isReadingSettingsPanelOpen = false,
+    this.onNavRailTogglePressed,
+    this.isNavRailHidden = false,
   });
 
   @override
@@ -467,8 +474,18 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     final historyShortcut = _shortcutOf('key-shortcut-open-history');
     final bookmarksShortcut = _shortcutOf('key-shortcut-open-bookmarks');
     final workspaceShortcut = _shortcutOf('key-shortcut-switch-workspace');
+    // טלפון לרוחב: גם בו יש סרגל צדי, אבל רוחב הכפתור בא על חשבון הכרטיסיות.
+    final onNavRailToggle =
+        DeviceChrome.hasWindowCaption &&
+            WindowClass.usesSideNavigationOf(context)
+        ? widget.onNavRailTogglePressed
+        : null;
+    // הכפתור ממורכז מעל הסרגל, ברוחבו.
+    final railWidth = AppDensity.of(context).isCompact
+        ? LayoutConstraints.navRailWidthCompact
+        : LayoutConstraints.navRailWidth;
 
-    return SizedBox(
+    final actions = SizedBox(
       width: _kAppBarControlsWidth,
       child: Stack(
         children: [
@@ -539,6 +556,34 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
           ),
         ],
       ),
+    );
+    if (onNavRailToggle == null) return actions;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: railWidth,
+          child: Stack(
+            children: [
+              const AppDragToMoveArea(child: SizedBox.expand()),
+              Center(
+                child: AppIconButton(
+                  size: AppIconButtonSize.small,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  icon: const Icon(FluentIcons.line_horizontal_3_24_regular),
+                  tooltip: context.settingsText(
+                    widget.isNavRailHidden
+                        ? 'הצג את סרגל הניווט'
+                        : 'הסתר את סרגל הניווט',
+                  ),
+                  onPressed: onNavRailToggle,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions,
+      ],
     );
   }
 
