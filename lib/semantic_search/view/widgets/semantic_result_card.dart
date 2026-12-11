@@ -9,6 +9,7 @@ import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -64,7 +65,7 @@ class SemanticResultCard extends StatelessWidget {
   final VoidCallback onKeyboardOpen;
   final VoidCallback onOpenInBackground;
   final ValueChanged<SearchFeedbackVote> onVote;
-  final VoidCallback onCopy;
+  final Future<bool> Function() onCopy;
   final ValueChanged<MergedSibling> onOpenSibling;
   final ValueChanged<MergedSibling> onOpenSiblingInBackground;
   final ValueChanged<MergedSibling>? onPreviewSibling;
@@ -138,17 +139,18 @@ class SemanticResultCard extends StatelessWidget {
               selected: vote == SearchFeedbackVote.dislike,
               onPressed: () => onVote(SearchFeedbackVote.dislike),
             ),
-            IconButton(
-              icon: Icon(
-                FluentIcons.copy_24_regular,
-                size: 16,
+            CopyFeedbackBuilder(
+              copyIdentity: (item.filePath, item.id),
+              onCopy: onCopy,
+              builder: (context, icon, onPressed) => IconButton(
+                icon: AnimatedSwapIcon(icon, size: 16),
                 color: colorScheme.onSurfaceVariant,
+                tooltip: context.settingsText('העתק טקסט'),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                onPressed: onPressed,
               ),
-              tooltip: context.settingsText('העתק טקסט'),
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              onPressed: onCopy,
             ),
           ],
         ),

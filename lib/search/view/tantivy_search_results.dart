@@ -52,6 +52,7 @@ import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/search/view/plugin_search_results_actions.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/middle_click_open.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
@@ -1835,7 +1836,7 @@ class EngineResultCard extends StatelessWidget {
   final ResultGroupingMode groupingMode;
 
   /// null: אין טקסט להעתקה, והכפתור מושבת.
-  final VoidCallback? onCopy;
+  final Future<bool> Function()? onCopy;
   final ValueChanged<MergedSibling> onOpenSibling;
   final ValueChanged<MergedSibling> onOpenSiblingInBackground;
   final ValueChanged<MergedSibling>? onPreviewSibling;
@@ -1903,22 +1904,23 @@ class EngineResultCard extends StatelessWidget {
                         ],
                       ),
               ),
-              IconButton(
-                icon: const Icon(
-                  FluentIcons.copy_24_regular,
-                  size: AppTokens.iconSM,
+              CopyFeedbackBuilder(
+                copyIdentity: (result.filePath, result.id),
+                onCopy: onCopy,
+                builder: (context, icon, onPressed) => IconButton(
+                  icon: AnimatedSwapIcon(icon, size: AppTokens.iconSM),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant,
+                  tooltip: 'העתק טקסט',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  onPressed: onPressed,
                 ),
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant,
-                tooltip: 'העתק טקסט',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 28,
-                  minHeight: 28,
-                ),
-                onPressed: onCopy,
               ),
             ],
           ),
