@@ -7,7 +7,7 @@ import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
-    show getTitleFromPath;
+    show getTitleFromPath, hasNikud;
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -641,6 +641,25 @@ class TextBookLoaded extends TextBookState {
   TextDisplayProfile get commentaryDisplayProfile =>
       displayProfile(target: TextTarget.commentary);
 
+  static final Expando<_NikudScan> _nikudScans = Expando<_NikudScan>();
+
+  /// האם בשורות שנטענו יש ניקוד או טעמים. הסריקה נשמרת לכל גרסת תוכן,
+  /// והניקוד נשמר ב-[content] גם כשהוא מוסתר בתצוגה.
+  bool get contentHasNikud {
+    final cached = _nikudScans[content];
+    if (cached != null &&
+        cached.version == contentVersion &&
+        identical(cached.loadedLineFlags, loadedLineFlags)) {
+      return cached.found;
+    }
+    var found = false;
+    for (var i = 0; i < content.length && !found; i++) {
+      found = isContentLineLoaded(i) && hasNikud(content[i]);
+    }
+    _nikudScans[content] = _NikudScan(contentVersion, loadedLineFlags, found);
+    return found;
+  }
+
   bool get removeNikud => bodyDisplayProfile.removeNikud;
   bool get removePunctuation => bodyDisplayProfile.removePunctuation;
   bool get commentaryRemoveNikud => commentaryDisplayProfile.removeNikud;
@@ -1039,4 +1058,12 @@ class TextBookLoaded extends TextBookState {
     highlightRange,
     permanentHighlightLine,
   ];
+}
+
+class _NikudScan {
+  final int version;
+  final List<bool>? loadedLineFlags;
+  final bool found;
+
+  const _NikudScan(this.version, this.loadedLineFlags, this.found);
 }
