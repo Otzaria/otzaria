@@ -86,8 +86,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: e497165d006f5d7991b3d06d14d54b11b5b1d886
-      resolved-ref: e497165d006f5d7991b3d06d14d54b11b5b1d886
+      ref: bb009297c011ba8ad776c80c86e660a64bae2c26
+      resolved-ref: bb009297c011ba8ad776c80c86e660a64bae2c26
       url: "https://github.com/Otzaria/bidi"
     source: git
     version: "2.0.13"
@@ -297,8 +297,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/csslib"
-      ref: "0b20d2e165235071388861ff3f475d51fcd64c09"
-      resolved-ref: "0b20d2e165235071388861ff3f475d51fcd64c09"
+      ref: "15f1b1205b8bdbe6c110e2dfe6d762db533fbed8"
+      resolved-ref: "15f1b1205b8bdbe6c110e2dfe6d762db533fbed8"
       url: "https://github.com/Otzaria/tools"
     source: git
     version: "1.0.3-wip"
@@ -386,7 +386,7 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "integration/equatable-20261110-performance-qa"
+      ref: c2b2d6c6c8510436f99829ce6aacd383b5d7a71d
       resolved-ref: c2b2d6c6c8510436f99829ce6aacd383b5d7a71d
       url: "https://github.com/Otzaria/equatable.git"
     source: git
@@ -536,8 +536,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
-      resolved-ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      resolved-ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "6.2.0-beta.3"
@@ -545,8 +545,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_android
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
-      resolved-ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      resolved-ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -562,8 +562,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_ios
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
-      resolved-ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      resolved-ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -571,8 +571,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview_linux
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
-      resolved-ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      resolved-ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "0.1.0-beta.1"
@@ -580,8 +580,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_macos
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
-      resolved-ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      resolved-ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -589,8 +589,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_platform_interface
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
-      resolved-ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      resolved-ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.4.0-beta.3"
@@ -598,8 +598,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_web
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
-      resolved-ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      resolved-ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -607,8 +607,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview_windows
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
-      resolved-ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      resolved-ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "0.7.0-beta.3"
@@ -696,8 +696,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_local_notifications_windows
-      ref: "27e9abf2c4cfc1e1053bf06195850099a926a20b"
-      resolved-ref: "27e9abf2c4cfc1e1053bf06195850099a926a20b"
+      ref: f69910644911445471d584fd8692326ea5c188b6
+      resolved-ref: f69910644911445471d584fd8692326ea5c188b6
       url: "https://github.com/Otzaria/flutter_local_notifications"
     source: git
     version: "4.0.1"
@@ -896,11 +896,11 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/html"
-      ref: "3ee1ef902470728b9972233edb874d9a60babe6c"
-      resolved-ref: "3ee1ef902470728b9972233edb874d9a60babe6c"
+      ref: "846fb2c0b3e5260b670c50a0a306b8eccaae9979"
+      resolved-ref: "846fb2c0b3e5260b670c50a0a306b8eccaae9979"
       url: "https://github.com/Otzaria/tools"
     source: git
-    version: "0.15.8-wip"
+    version: "0.15.8"
   http:
     dependency: "direct main"
     description:
@@ -1095,8 +1095,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/markdown"
-      ref: "9f2c1af535047d03be4f0a83b0d4ff62c6393782"
-      resolved-ref: "9f2c1af535047d03be4f0a83b0d4ff62c6393782"
+      ref: d58b80ac7af22526b197aa606991ea973943052d
+      resolved-ref: d58b80ac7af22526b197aa606991ea973943052d
       url: "https://github.com/Otzaria/tools"
     source: git
     version: "7.4.1-wip"
@@ -1353,8 +1353,8 @@ packages:
     dependency: "direct main"
     description:
       path: pdf
-      ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
-      resolved-ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
+      ref: "86f6f53d4e599de86f42caf121ded70d68f0a21f"
+      resolved-ref: "86f6f53d4e599de86f42caf121ded70d68f0a21f"
       url: "https://github.com/Otzaria/dart_pdf"
     source: git
     version: "3.13.2"
@@ -1399,14 +1399,13 @@ packages:
     source: hosted
     version: "0.10.7"
   petitparser:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "."
-      ref: c5eb8c0349a02142fc7577f784ebdf01a1d1daf8
-      resolved-ref: c5eb8c0349a02142fc7577f784ebdf01a1d1daf8
-      url: "https://github.com/petitparser/dart-petitparser.git"
-    source: git
-    version: "7.1.0"
+      name: petitparser
+      sha256: e26319313eacfffd9bd6050936e8f737348774320a1413df686c5568abfa14f8
+      url: "https://pub.dev"
+    source: hosted
+    version: "7.3.0"
   pinenacl:
     dependency: "direct main"
     description:
@@ -1467,8 +1466,8 @@ packages:
     dependency: "direct main"
     description:
       path: printing
-      ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
-      resolved-ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
+      ref: "86f6f53d4e599de86f42caf121ded70d68f0a21f"
+      resolved-ref: "86f6f53d4e599de86f42caf121ded70d68f0a21f"
       url: "https://github.com/Otzaria/dart_pdf"
     source: git
     version: "5.15.2"
@@ -1492,11 +1491,11 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/provider"
-      ref: bf3930e454494525017b94641632577360ca7098
-      resolved-ref: bf3930e454494525017b94641632577360ca7098
+      ref: "087ccb132e2fdfc3ee2014632950345492ffb4ec"
+      resolved-ref: "087ccb132e2fdfc3ee2014632950345492ffb4ec"
       url: "https://github.com/Otzaria/provider"
     source: git
-    version: "6.1.5+1"
+    version: "6.1.6"
   pub_semver:
     dependency: transitive
     description:
@@ -1653,8 +1652,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "3c8460fbd8f640e5a37823c73ac69b2ef7ccd72d"
-      resolved-ref: "3c8460fbd8f640e5a37823c73ac69b2ef7ccd72d"
+      ref: "1ad7567a3ca2a30e0c7b7d1ee0f68c7337389d5c"
+      resolved-ref: "1ad7567a3ca2a30e0c7b7d1ee0f68c7337389d5c"
       url: "https://github.com/Otzaria/otzaria_library_updater"
     source: git
     version: "0.10.0"
@@ -1938,8 +1937,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/timezone"
-      ref: ce13b740535193182422f29013a5a8463be3db49
-      resolved-ref: ce13b740535193182422f29013a5a8463be3db49
+      ref: de907819a50ae12cbc859a7821d4b26521ac8351
+      resolved-ref: de907819a50ae12cbc859a7821d4b26521ac8351
       url: "https://github.com/Otzaria/labs.git"
     source: git
     version: "0.11.3-wip"
@@ -2188,11 +2187,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "1a9c72b8043e84f0da1f8372b4c79009e659c3b0"
-      resolved-ref: "1a9c72b8043e84f0da1f8372b4c79009e659c3b0"
+      ref: c4257c6ac023a6dd3431d7dcb87a01233013864a
+      resolved-ref: c4257c6ac023a6dd3431d7dcb87a01233013864a
       url: "https://github.com/Otzaria/dart-xml.git"
     source: git
-    version: "7.1.0"
+    version: "7.2.0"
   yaml:
     dependency: "direct dev"
     description:

@@ -129,19 +129,18 @@ dependencies:
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
-      ref: 3c8460fbd8f640e5a37823c73ac69b2ef7ccd72d
+      ref: 1ad7567a3ca2a30e0c7b7d1ee0f68c7337389d5c
   # הפורק מסנן הודעות חלון לפי HWND, כדי שמצב החלון הראשי לא יחול על חלונות
-  # נוספים, ומקבע את קצוות שינוי הגודל לפי המסך תחת RTL (#3187). ב-master של
-  # upstream הקוד הזה הוסר (שכתוב לקראת 0.6.0, שטרם שוחרר).
+  # נוספים, ומקבע את קצוות שינוי הגודל לפי המסך תחת RTL (#3187).
   # תיקוני כפתורי הכותרת (ציור, ריחוף, נגישות ומטמון אייקונים) נשארים על 0.5.2.
-  # TODO: לחזור לגרסה הרשמית מ-pub.dev אחרי שחרור 0.6.0 (תמיכה בריבוי חלונות).
+  # TODO: לעבור לגרסה הרשמית 0.7 מ-pub.dev (שכתוב ריבוי החלונות; משימה נפרדת).
   window_manager:
     git:
       url: https://github.com/Otzaria/window_manager
       ref: 181407ed09f1ec98dc6cd47086a4a34b8a38da5a
       path: packages/window_manager
   screen_retriever: ^0.2.2
-  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור ubuntu-flutter-community/flutter_spinbox#102–#114.
+  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור ubuntu-flutter-community/flutter_spinbox#102–#114, #116.
   # תיקוני סקירה חייבים להישמר גם בענף המשולב (main של הפורק) וגם בענפי ה-PRים באפסטרים.
   flutter_spinbox:
     git:
@@ -169,7 +168,7 @@ dependencies:
   flutter_inappwebview:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       path: flutter_inappwebview
   # נדרש ישירות עבור WindowsFileDropManager (גרירת קבצים אל החלון).
   flutter_inappwebview_windows: any
@@ -179,11 +178,11 @@ dependencies:
   share_plus: ^13.3.1
 
 dependency_overrides:
-  # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#386–392.
+  # TODO: לחזור לגרסה רשמית אחרי מיזוג dart-lang/labs#390 וחידוש נתוני ה-tz באפסטרים.
   timezone:
     git:
       url: https://github.com/Otzaria/labs.git
-      ref: ce13b740535193182422f29013a5a8463be3db49
+      ref: de907819a50ae12cbc859a7821d4b26521ac8351
       path: pkgs/timezone
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור dart-lang/core#1043, #1044.
   # בסיס upstream עם שני תיקונים שטרם התקבלו: גבולות characterAt וקיצורי טווחים.
@@ -210,31 +209,31 @@ dependency_overrides:
   # Native assets use upstream 0.10.0-dev.2; see UPSTREAM.md for the remaining patches.
   super_native_extensions:
     path: packages/super_native_extensions
-  # TODO: לחזור ל-pub.dev אחרי #2826, #2869–#2870 ו-#2872–#2874 ב-MaikuB/flutter_local_notifications.
-  # שאריות worker/FFI מעל upstream; במעבר ל-pub.dev להסיר גם core.longpaths מ-workflows של Windows.
+  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור MaikuB/flutter_local_notifications#2874 ו-#2898.
+  # במעבר ל-pub.dev להסיר גם core.longpaths מ-workflows של Windows.
   flutter_local_notifications_windows:
     git:
       url: https://github.com/Otzaria/flutter_local_notifications
-      ref: 27e9abf2c4cfc1e1053bf06195850099a926a20b
+      ref: f69910644911445471d584fd8692326ea5c188b6
       path: flutter_local_notifications_windows
-  # TODO: לחזור ל-pub.dev (printing, pdf) אחרי מיזוג ושחרור DavBfr/dart_pdf#1976, #1984-#1988,
-  # #1993-#1996, #2005, #2008-#2027. קומיט בענף otzaria/integration.
+  # TODO: לחזור ל-pub.dev (printing, pdf) אחרי מיזוג ושחרור DavBfr/dart_pdf#1984-#1988,
+  # #1993-#1996, #2005, #2008-#2027. קומיט בענף otzaria/integration-upstream-tests.
   printing:
     git:
       url: https://github.com/Otzaria/dart_pdf
-      ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
+      ref: 86f6f53d4e599de86f42caf121ded70d68f0a21f
       path: printing
   pdf:
     git:
       url: https://github.com/Otzaria/dart_pdf
-      ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
+      ref: 86f6f53d4e599de86f42caf121ded70d68f0a21f
       path: pdf
-  # TODO: לחזור ל-pub.dev כשמיפוי UTF-16 וסדר הניקוד הנדרש להדפסה נשמרים במהדורה.
-  # ה-fork משמר גם מיפוי מקור תקין לליגטורות ולתווים משלימים.
+  # TODO: לחזור ל-pub.dev אחרי מיזוג olutter/bidi#21 (מיפוי מקור לליגטורות ולתווים משלימים)
+  # ושחרור גרסה (#24); שאר תיקוני הפורק כבר ב-upstream.
   bidi:
     git:
       url: https://github.com/Otzaria/bidi
-      ref: e497165d006f5d7991b3d06d14d54b11b5b1d886
+      ref: bb009297c011ba8ad776c80c86e660a64bae2c26
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור daohoangson/flutter_widget_from_html#1658, #1659,
   # #1660, #1661, #1662, #1663. בסיס upstream ב-6e9da0e כבר כולל חמישה מהם.
   # נותר #1660, כולל תנאי debug של גבולות.
@@ -248,65 +247,65 @@ dependency_overrides:
   csslib:
     git:
       url: https://github.com/Otzaria/tools
-      ref: 0b20d2e165235071388861ff3f475d51fcd64c09
+      ref: 15f1b1205b8bdbe6c110e2dfe6d762db533fbed8
       path: pkgs/csslib
   # html: בסיס upstream עם שאריות הפענוח, בוררי CSS ובדיקות Windows.
   html:
     git:
       url: https://github.com/Otzaria/tools
-      ref: 3ee1ef902470728b9972233edb874d9a60babe6c
+      ref: 846fb2c0b3e5260b670c50a0a306b8eccaae9979
       path: pkgs/html
   # markdown: מעל upstream נשמרים חילוץ טקסט עמוק, האצת עברית והפחתת הקצאות.
   markdown:
     git:
       url: https://github.com/Otzaria/tools
-      ref: 9f2c1af535047d03be4f0a83b0d4ff62c6393782
+      ref: d58b80ac7af22526b197aa606991ea973943052d
       path: pkgs/markdown
   matcher: ^0.12.20
-  # TODO: לחזור לגרסה הרשמית לאחר מיזוג ושחרור תיקוני provider באפסטרים.
+  # TODO: לחזור לגרסה הרשמית אחרי מיזוג ושחרור rrousselGit/provider#928–#932.
   provider:
     git:
       url: https://github.com/Otzaria/provider
-      ref: bf3930e454494525017b94641632577360ca7098
+      ref: 087ccb132e2fdfc3ee2014632950345492ffb4ec
       path: packages/provider
   # TODO: Return to the official release after felangel/equatable#223-#229 merge and release.
   equatable:
     git:
       url: https://github.com/Otzaria/equatable.git
-      ref: integration/equatable-20261110-performance-qa
+      ref: c2b2d6c6c8510436f99829ce6aacd383b5d7a71d
   analyzer: ^14.7.0
   device_info_plus: ^13.3.0
   # הגרסה שב-pub.dev חסרה את תיקון גלילת הטאצ'פד.
   flutter_inappwebview_windows:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       path: flutter_inappwebview_windows
   flutter_inappwebview_platform_interface:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       path: flutter_inappwebview_platform_interface
   flutter_inappwebview_ios:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       path: flutter_inappwebview_ios
   flutter_inappwebview_macos:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       path: flutter_inappwebview_macos
   flutter_inappwebview_linux:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       path: flutter_inappwebview_linux
   # הגרסה שב-pub.dev קוראת ל-setStatusBarColor שהוצא משימוש ב-Android 15.
   flutter_inappwebview_android:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: fece9ff3e4d615a2c280c23599b839b4c12018fd
+      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
       path: flutter_inappwebview_android
 
   # TODO: לחזור ל-pub.dev עם file_picker 14 (שגיאות Darwin/Linux: vicajilau/flutter_file_picker#2299, #2301).
@@ -332,17 +331,12 @@ dependency_overrides:
       ref: 180ab56efeb18a171acad58790290135566a950b
       path: packages/file_picker_web
 
-  # מבוסס על renggli/dart-xml@07f5ea6 עם תאימות Dart 3.13 ושיפור הסריקה #219.
-  # TODO: לחזור לגרסה הרשמית לאחר מיזוג #219 והתאמת גרסת ה-SDK.
+  # main של upstream עם שיפור הסריקה renggli/dart-xml#219.
+  # TODO: לחזור לגרסה הרשמית לאחר מיזוג #219 ושחרורו.
   xml:
     git:
       url: https://github.com/Otzaria/dart-xml.git
-      ref: 1a9c72b8043e84f0da1f8372b4c79009e659c3b0
-  # TODO: להסיר לאחר שחרור petitparser שתומך ב-ParseIterator וב-ParseDecoderSink.
-  petitparser:
-    git:
-      url: https://github.com/petitparser/dart-petitparser.git
-      ref: c5eb8c0349a02142fc7577f784ebdf01a1d1daf8
+      ref: c4257c6ac023a6dd3431d7dcb87a01233013864a
 
 flutter_launcher_icons:
   android: true
