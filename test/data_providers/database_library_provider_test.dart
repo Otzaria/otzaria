@@ -1395,6 +1395,42 @@ void main() {
     );
 
     test(
+      'loadAlternativeStructuresRowsForTesting תומך בטבלת alt_toc_entry בלי structureId',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp('otzaria_db_alt');
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
+
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER)',
+          );
+          db.execute(
+            'CREATE TABLE alt_toc_structure (id INTEGER PRIMARY KEY, bookId INTEGER, key TEXT, title TEXT, heTitle TEXT)',
+          );
+          db.execute('CREATE TABLE alt_toc_entry (id INTEGER PRIMARY KEY)');
+          db.execute(
+            "INSERT INTO book (id, title, categoryId) VALUES (1, 'בראשית', 5)",
+          );
+          db.execute(
+            "INSERT INTO alt_toc_structure (id, bookId, key, title, heTitle) VALUES (1, 1, 'chapters', 'Chapters', 'פרקים')",
+          );
+
+          final rows =
+              DatabaseLibraryProvider.loadAlternativeStructuresRowsForTesting(
+                dbPath: dbPath,
+                bookTitle: 'בראשית',
+              );
+
+          expect(rows.map((row) => row['key']), ['chapters']);
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
+
+    test(
       'loadAlternativeStructuresRowsForTesting מבחין בין ספרים בשם זהה לפי קטגוריה',
       () async {
         final tempDir = await Directory.systemTemp.createTemp('otzaria_db_alt');

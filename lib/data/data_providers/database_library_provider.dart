@@ -1311,7 +1311,7 @@ List<Map<String, dynamic>> _loadAlternativeStructuresRowsInIsolate({
 
     // המחולל יוצר לעיתים מבנה בלי אף ערך (למשל "נושאים" בבן איש חי), והוא
     // היה מוצג כלשונית ריקה. בלי טבלת הערכים אי אפשר לדעת, והמבנה נשאר.
-    final nonEmptyOnly = capabilities.has('alt_toc_entry')
+    final nonEmptyOnly = capabilities.hasColumn('alt_toc_entry', 'structureId')
         ? ' AND EXISTS (SELECT 1 FROM alt_toc_entry e WHERE e.structureId = alt_toc_structure.id)'
         : '';
     return db.select(
