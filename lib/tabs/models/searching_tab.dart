@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/models/external_search_status.dart';
@@ -159,9 +160,9 @@ class SearchingTab extends OpenedTab {
     );
   }
 
-  /// מילים חלופיות ומרווחים שמורים לפי אינדקס המילה; בכל שינוי בטקסט — בשדה
-  /// הראשי או בדיאלוג העריכה — הם עוברים עם המילה שלהם או נמחקים איתה, כדי
-  /// שלא יידבקו למילה אחרת בשאילתה חדשה (issue #7069).
+  /// מילים חלופיות ומרווחים שמורים לפי אינדקס המילה ועוברים עם המילה שלהם
+  /// כשהטקסט משתנה. ההתאמה היא מול הטקסט שבו הוגדרו, כדי שתיקון זמני של
+  /// מילה בזמן ההקלדה לא ימחק אותם.
   void _followWordState(
     TextEditingController controller,
     Map<int, List<String>> alternatives,
@@ -169,20 +170,43 @@ class SearchingTab extends OpenedTab {
     ValueNotifier<int> alternativesChanged,
     ValueNotifier<int> spacingChanged,
   ) {
-    var query = controller.text;
+    const equality = DeepCollectionEquality();
+    Map<int, List<String>> copy(Map<int, List<String>> words) => {
+      for (final entry in words.entries) entry.key: List.of(entry.value),
+    };
+    var lastQuery = controller.text;
+    var anchorQuery = lastQuery;
+    var anchor = (<int, List<String>>{}, <String, String>{});
+    var mapped = anchor;
+    bool isMapped() =>
+        equality.equals(alternatives, mapped.$1) &&
+        equality.equals(spacing, mapped.$2);
     controller.addListener(() {
-      final previous = query;
-      query = controller.text;
-      if (previous == query) return;
-      if (SearchQueryBuilder.remapPerWordState(
-        fromQuery: previous,
-        toQuery: query,
-        alternativeWords: alternatives,
-        spacingValues: spacing,
-      )) {
-        alternativesChanged.value++;
-        spacingChanged.value++;
+      final query = controller.text;
+      if (query == lastQuery) return;
+      // שינוי שלא נעשה כאן (המשתמש, שחזור) הוגדר על הטקסט הקודם.
+      if (!isMapped()) {
+        anchorQuery = lastQuery;
+        anchor = (copy(alternatives), Map.of(spacing));
       }
+      lastQuery = query;
+      mapped = SearchQueryBuilder.remapPerWordState(
+        fromQuery: anchorQuery,
+        toQuery: query,
+        alternativeWords: anchor.$1,
+        spacingValues: anchor.$2,
+      );
+      // שדה שהתרוקן פותח שאילתה חדשה; ההגדרות הישנות לא חוזרות.
+      if (query.trim().isEmpty) (anchorQuery, anchor) = (query, mapped);
+      if (isMapped()) return;
+      alternatives
+        ..clear()
+        ..addAll(copy(mapped.$1));
+      spacing
+        ..clear()
+        ..addAll(mapped.$2);
+      alternativesChanged.value++;
+      spacingChanged.value++;
     });
   }
 
@@ -289,13 +313,13 @@ class SearchingTab extends OpenedTab {
       ),
     );
     cloned.spacingValues.addAll(other.spacingValues);
+    cloned.negativeQueryController.text = other.negativeQueryController.text;
     cloned.negativeAlternativeWords.addAll(
       other.negativeAlternativeWords.map(
         (key, value) => MapEntry(key, List<String>.from(value)),
       ),
     );
     cloned.negativeSpacingValues.addAll(other.negativeSpacingValues);
-    cloned.negativeQueryController.text = other.negativeQueryController.text;
     cloned.isLeftPaneOpen.value = other.isLeftPaneOpen.value;
 
     if (other.searchBloc.state.searchQuery.trim().isNotEmpty) {
