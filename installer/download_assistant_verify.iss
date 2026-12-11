@@ -19,6 +19,8 @@ var
   VerifierRuns, SignatureFetches: Integer;
   { קוד היציאה האחרון של המאמת: -1 לפני הריצה הראשונה, -2 כשאי אפשר היה להריץ אותו. }
   VerifierLastCode: Integer;
+  { תוצאת בדיקת מסמך המטא-דאטה של הספרייה (library-metadata): -1 לא נבדק, אחרת קוד היציאה. }
+  LedgerCode: Integer;
   { מפתח ה-CustomMessages של הכישלון האחרון באימות; ריק כשלא היה. }
   VerifyLastKey: String;
   { התג ש-ReadVerifiedManifest אימת. ריק כל עוד לא אומת: מצב מחמיר אינו פועל בלעדיו. }
@@ -45,6 +47,10 @@ const
   KeyAssetName = 'otzaria-release-signing-key.asc';
   SignedListAssetName = 'otzaria-release-assets.json';
   SignedListSigAssetName = 'otzaria-release-assets.json.asc';
+  LedgerRepository = 'Otzaria/otzaria-library-metadata';
+  LedgerApiUrl = 'https://api.github.com/repos/Otzaria/otzaria-library-metadata/releases/latest';
+  LedgerDocumentAsset = 'otzaria-library-metadata.json';
+  LedgerDocumentSigAsset = 'otzaria-library-metadata.json.asc';
 
 var
   { ההעתק הפרטי של המניפסט שאומת, ורשימת --fingerprint. }
@@ -197,6 +203,79 @@ begin
     ' --tag "' + VerifiedTag + '"';
 end;
 
+#ifdef LedgerMetadata
+{ מסמך המטא-דאטה החתום של הספרייה (מאגר ledger נפרד). שלב best-effort שרץ רק אחרי שהמניפסט הקבוע אומת:
+  קוד 0 מתקבל, 20 נדחה, 21 פג תוקף ברשת, וכל קוד אחר, כולל כשל הורדה, משאיר את המניפסט הקבוע
+  בתוקף בדיוק כמו קודם. התוצאה נרשמת ביומן ובמשתנה LedgerCode ואינה משנה אילו קבצים יורדו. }
+procedure FetchLedgerAsset(const Tag, Name, LocalName: String);
+begin
+#ifdef DevVerifyDump
+  if DevParam('DevLedgerDir') <> '' then
+  begin
+    if not CopyFile(AddBackslash(DevParam('DevLedgerDir')) + Name,
+      ExpandConstant('{tmp}\') + LocalName, False) then
+      RaiseException('cannot read ' + Name);
+    exit;
+  end;
+#endif
+  FetchToTemp(AssetUrl(LedgerRepository, Tag, Name), LocalName);
+end;
+
+{ התג של ההנפקה האחרונה נקרא פעם אחת מה-API, וכל שלושת הקבצים יורדים מאותו תג: שחרור שמתפרסם
+  באמצע ההורדה אינו יוצר זוג לא תואם. }
+function LatestLedgerTag(): String;
+var
+  Raw: AnsiString;
+begin
+  Result := '';
+#ifdef DevVerifyDump
+  if DevParam('DevLedgerDir') <> '' then
+  begin
+    Result := 'meta-dev';
+    exit;
+  end;
+#endif
+  Raw := FetchReleaseJson(LedgerApiUrl, 'ledger-release.json');
+  if Raw <> '' then
+    Result := JStr(Raw, 1, 'tag_name');
+end;
+
+procedure CheckLibraryMetadata();
+var
+  Dir, Tag: String;
+  SavedRuns, SavedCode: Integer;
+begin
+  LedgerCode := -1;
+  try
+    Tag := LatestLedgerTag();
+    if Tag = '' then
+      RaiseException('the ledger has no release');
+    FetchLedgerAsset(Tag, LedgerDocumentAsset, 'ledger.json');
+    FetchLedgerAsset(Tag, LedgerDocumentSigAsset, 'ledger.json.asc');
+    FetchLedgerAsset(Tag, KeyAssetName, 'ledger-key.asc');
+  except
+    Log('DownloadAssistant: no library metadata document: ' + GetExceptionMessage);
+    exit;
+  end;
+  Dir := ExpandConstant('{tmp}\');
+  { מונה הריצות והקוד האחרון שייכים לאימות המניפסט הקבוע ואינם משתנים בגלל שלב זה. }
+  SavedRuns := VerifierRuns;
+  SavedCode := VerifierLastCode;
+  LedgerCode := RunVerifier('library-metadata' + VerifierPins +
+    ' --document "' + Dir + 'ledger.json"' +
+    ' --document-sig "' + Dir + 'ledger.json.asc"' +
+    ' --document-key "' + Dir + 'ledger-key.asc"' +
+    ' --sums "' + Dir + SumsAssetName + '"' +
+    ' --sums-sig "' + Dir + SumsSigAssetName + '"' +
+    ' --sums-key "' + Dir + KeyAssetName + '"' +
+    ' --manifest "' + VerifiedManifestCopy + '"' +
+    ' --app-tag "' + VerifiedTag + '"');
+  VerifierRuns := SavedRuns;
+  VerifierLastCode := SavedCode;
+  Log('DownloadAssistant: library metadata verifier code ' + IntToStr(LedgerCode));
+end;
+#endif
+
 { מחזיר את בתי המניפסט רק אחרי שהמאמת קיבל 0 על ההעתק הפרטי שלהם. SourcePath הוא הקובץ
   שירד (או קובץ הפיתוח); הבתים נקראים שוב מההעתק ונבדקים שלא השתנו בזמן הריצה. }
 function ReadVerifiedManifest(const SourcePath: String; var Raw: AnsiString): Boolean;
@@ -276,6 +355,9 @@ begin
     LoadErrorTech := 'the manifest copy changed during verification';
     exit;
   end;
+#ifdef LedgerMetadata
+  CheckLibraryMetadata();
+#endif
   Result := True;
 end;
 
@@ -551,6 +633,7 @@ begin
   VerifierRuns := 0;
   SignatureFetches := 0;
   VerifierLastCode := -1;
+  LedgerCode := -1;
   LoadErrorMsg := '';
   LoadErrorTech := '';
   StopRequested := False;
@@ -597,7 +680,8 @@ begin
     Text := Text + 'run=skipped' + #10 + 'cache=skipped' + #10 + 'output=skipped' + #10;
 
   Text := Text + 'verifier.runs=' + IntToStr(VerifierRuns) + #10 +
-    'signature.fetches=' + IntToStr(SignatureFetches) + #10 + 'done=1' + #10;
+    'signature.fetches=' + IntToStr(SignatureFetches) + #10 +
+    'ledger.code=' + IntToStr(LedgerCode) + #10 + 'done=1' + #10;
   SaveStringToFile(DevParam('DevResult'), Utf8Encode(Text), False);
 end;
 #endif

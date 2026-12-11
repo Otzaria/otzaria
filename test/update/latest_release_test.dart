@@ -80,6 +80,7 @@ void main() {
       {'tag_name': 'not-a-version'},
       {'tag_name': '1.0.0-dev.1'},
       {'tag_name': '1.0'},
+      {'tag_name': '1.0.0+rc1'},
       {'tag_name': null},
     ]) {
       await expectLater(fetch(release), throwsFormatException);

@@ -38,6 +38,7 @@ def context(*, validation=False, create_release=True, announce=True, builds=True
         "build_windows": builds, "build_windows_arm64": builds, "build_linux": builds, "build_android": builds,
         "build_macos": builds, "create_release": create_release, "announce_release": announce,
         "new_version": new_version, "hotfix": hotfix, "signing_validation": validation,
+        "validation_full_distribution": False,
     }
     ctx = {"github": {"actor_id": actor_id, "event_name": event, "ref": ref, "repository": repository, "event": {"action": "published", "release": {"tag_name": "1.0.0+1"}}},
            "inputs": inputs if event == "workflow_dispatch" else {}, "matrix": {"target": target, "arch": "x86_64"},
@@ -121,7 +122,7 @@ class ValidationModeCannotPublishTest(unittest.TestCase):
         script = 'python3() { printf "%s\\n" "$@"; }\n' + gate["run"]
         names = ("RUNNER_TEMP", "ARM64_RESULT", "GITHUB_REPOSITORY", "RELEASE_ID", "RELEASE_TAG",
                  "TRIGGER_COMMIT", "SOURCE_COMMIT", "GITHUB_RUN_ID", "RUN_REF", "SIGN_RELEASE",
-                 "PROVENANCE", "GITHUB_REPOSITORY_ID", "GITHUB_RUN_ATTEMPT")
+                 "PROVENANCE", "GITHUB_REPOSITORY_ID", "GITHUB_RUN_ATTEMPT", "ARM64_REQUESTED", "FULL_DISTRIBUTION", "UPDATE_TARGET_TAG")
         for validation in (True, False):
             with self.subTest(validation=validation):
                 env = {**os.environ, **dict.fromkeys(names, "fixture")}
@@ -133,6 +134,48 @@ class ValidationModeCannotPublishTest(unittest.TestCase):
                     self.assertEqual(args[args.index("--mode") + 1], "enforce")
                 else:
                     self.assertNotIn("--mode", args)
+
+    def _captured_cli_args(self, step, names, **extra):
+        import shutil
+
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("bash is not available")
+        script = 'python3() { printf "%s\\n" "$@"; }\n' + step["run"]
+        env = {**os.environ, **dict.fromkeys(names, "fixture"), **extra}
+        result = subprocess.run([bash, "-c", script], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.splitlines()
+
+    def test_the_policy_check_of_a_validation_run_is_enforced_too(self):
+        step = next(s for s in JOBS["signing_preflight"]["steps"] if s.get("name") == "Check the signing policy for this run")
+        names = ("EVENT_NAME", "RUN_REF", "HAVE_WINDOWS", "HAVE_MACOS", "HAVE_LINUX", "HAVE_RELEASE", "OFFICIAL_RELEASE",
+                 "REQUESTED_RELEASE", "GITHUB_REPOSITORY", "SIGNING_ENVIRONMENT", "ARM64_REQUESTED", "FULL_DISTRIBUTION")
+        for validation in (True, False):
+            with self.subTest(validation=validation):
+                args = self._captured_cli_args(step, names, SIGNING_VALIDATION=str(validation).lower())
+                if validation:
+                    self.assertEqual(args[args.index("--mode") + 1], "enforce")
+                else:
+                    self.assertNotIn("--mode", args)
+
+    def test_the_gate_step_hands_the_per_job_test_signers_and_the_arm64_result_to_the_gate(self):
+        gate = next(s for s in JOBS["create_release"]["steps"] if s.get("name") == "Release verification gate")
+        self.assertIn("--windows-arm64-result", gate["run"])
+        self.assertIn('"$ARM64_RESULT"', gate["run"])
+        env = gate["env"]
+        windows = env["SIGNING_TEST_FINGERPRINTS_WINDOWS"]
+        for job in ("build_windows", "build_windows_arm64", "build_windows_installer"):
+            self.assertIn(f"needs.{job}.outputs.validation_windows_fingerprint", windows)
+        self.assertIn("validation_android_fingerprint", env["SIGNING_TEST_FINGERPRINTS_ANDROID"])
+        for job in ("build_windows_installer",):
+            self.assertIn("validation_windows_fingerprint", JOBS[job]["outputs"])
+        # macOS and the two RPM jobs hand their throw-away signer over as job outputs too (an empty list is never accepted)
+        self.assertIn("needs.build_macos.outputs.validation_macos_fingerprint", env["SIGNING_TEST_FINGERPRINTS_MACOS"])
+        self.assertIn("validation_macos_fingerprint", JOBS["build_macos"]["outputs"])
+        for arch in ("x86_64", "aarch64"):
+            self.assertIn(f"needs.build_linux.outputs.validation_rpm_fingerprint_{arch}", env["SIGNING_TEST_FINGERPRINTS_LINUX_RPM"])
+            self.assertIn(f"validation_rpm_fingerprint_{arch}", JOBS["build_linux"]["outputs"])
 
     def test_nothing_else_in_the_workflow_can_publish_a_release_or_move_a_tag(self):
         text = WORKFLOW.read_text(encoding="utf-8")
@@ -156,6 +199,21 @@ class ValidationModeCannotPublishTest(unittest.TestCase):
         value = X.render(JOBS["prepare_release"]["env"]["CREATE_RELEASE"], ctx)
         self.assertIs(X.truthy(value), True)
         self.assertFalse(X.truthy(X.render(JOBS["prepare_release"]["env"]["CREATE_RELEASE"], context(validation=False, create_release=False))))
+
+
+    def test_the_draft_is_deleted_even_when_create_release_does_not_run(self):
+        job = JOBS["cleanup_validation_draft"]
+        self.assertIn("create_release", job["needs"])
+        self.assertIn("prepare_release", job["needs"])
+        ctx = context(validation=True, create_release=False)
+        ctx["needs"] = {"prepare_release": {"outputs": {"release_id": "9"}}, "create_release": {"result": "skipped"}}
+        self.assertTrue(X.condition(job["if"], ctx), "must run when create_release was skipped")
+        ctx["needs"]["prepare_release"]["outputs"]["release_id"] = ""
+        self.assertFalse(X.condition(job["if"], ctx), "nothing to delete without a draft")
+        ctx = context(validation=False, create_release=True)
+        ctx["needs"] = {"prepare_release": {"outputs": {"release_id": "9"}}, "create_release": {"result": "skipped"}}
+        self.assertFalse(X.condition(job["if"], ctx), "an official run never deletes its draft here")
+        self.assertIn("-X DELETE", job["steps"][0]["run"])
 
 
 class AttestationsCannotBeSwitchedOffInTheOfficialRepositoryTest(unittest.TestCase):
@@ -284,7 +342,7 @@ class PolicyCheckRunsWhereItMustTest(unittest.TestCase):
                 ctx["secrets"] = {secret: "fixture-only" if secret in present else "" for secret in secrets}
                 output = Path(tmp) / "output"
                 ctx["env"].update({key: self.as_env(X.render(value, ctx)) for key, value in job["env"].items()})
-                job_env = {**os.environ, **ctx["env"], "GITHUB_OUTPUT": output.as_posix(), "GITHUB_REPOSITORY": OFFICIAL}
+                job_env = {**os.environ, **{k: self.as_env(v) for k, v in ctx["env"].items()}, "GITHUB_OUTPUT": output.as_posix(), "GITHUB_REPOSITORY": OFFICIAL}
                 policy_env = {key: self.as_env(X.render(value, ctx)) for key, value in policy["env"].items()}
                 policy_args = subprocess.check_output(
                     [bash, "-ec", 'python3() { printf "%s\\n" "$@"; }\n' + policy["run"]],

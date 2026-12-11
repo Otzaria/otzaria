@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/update/linux_installer.dart';
 
@@ -87,4 +89,18 @@ void main() {
       expect(script, contains("'/home/o'\\''brien/otzaria.deb'"));
     });
   });
+
+  test(
+    'without a package manager only the GUI-fallback exception is thrown',
+    () async {
+      await expectLater(
+        installLinuxUpdate(
+          packageFile: File('otzaria.deb'),
+          relaunchApp: false,
+          commandExists: (_) async => false,
+        ),
+        throwsA(isA<NoSupportedPackageManagerException>()),
+      );
+    },
+  );
 }

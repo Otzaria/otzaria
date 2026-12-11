@@ -41,6 +41,19 @@ void main() {
     }, skip: Platform.isWindows ? 'POSIX permissions' : null);
   });
 
+  test(
+    'a 0700 directory that cannot be written is not private (foreign owner)',
+    () async {
+      final dir = Directory(p.join(tmp.path, 'foreign'))..createSync();
+      await Process.run('chmod', ['500', dir.path]);
+      addTearDown(() => Process.run('chmod', ['700', dir.path]));
+      expect(await isPrivateDirectory(dir), isFalse);
+    },
+    skip: Platform.isWindows || Platform.environment['USER'] == 'root'
+        ? 'POSIX permissions, not root'
+        : null,
+  );
+
   group('VerifiedArtifact (TOCTOU)', () {
     late File file;
     late VerifiedArtifact artifact;

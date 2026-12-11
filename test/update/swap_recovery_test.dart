@@ -122,4 +122,39 @@ void main() {
       expect(pendingInterruptedSwapPlan(work), isNull);
     });
   });
+
+  group('createDifferentialWorkDirectory', () {
+    test(
+      'Windows keeps the fixed directory that crash recovery looks in',
+      () async {
+        final dir = await createDifferentialWorkDirectory(
+          temp: temp,
+          isWindows: true,
+        );
+        expect(p.basename(dir.path), 'otzaria_small_update');
+      },
+    );
+
+    test(
+      'elsewhere each update gets its own directory and stale ones go',
+      () async {
+        final legacy = Directory(p.join(temp.path, 'otzaria_small_update'))
+          ..createSync();
+        final first = await createDifferentialWorkDirectory(
+          temp: temp,
+          isWindows: false,
+        );
+        expect(legacy.existsSync(), isFalse);
+        expect(p.basename(first.path), startsWith('otzaria_small_update_'));
+        expect(first.existsSync(), isTrue);
+        final second = await createDifferentialWorkDirectory(
+          temp: temp,
+          isWindows: false,
+        );
+        expect(second.path, isNot(first.path));
+        expect(first.existsSync(), isFalse);
+        expect(second.existsSync(), isTrue);
+      },
+    );
+  });
 }

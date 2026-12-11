@@ -246,13 +246,11 @@ void main() {
       await verify(['otzaria-release-record-windows']);
 
       expect(release.deleted, ['stale.exe']);
-      final assets =
-          jsonDecode(
-                File(
-                  p.join(temp.path, 'release-assets.json'),
-                ).readAsStringSync(),
-              )
-              as List;
+      final assets = jsonDecode(
+        File(
+          p.join(temp.path, 'release-assets.json'),
+        ).readAsStringSync(),
+      ) as List;
       expect(assets.map((a) => (a as Map)['name']), [
         'a.exe',
         'a.exe.manifest.json',
@@ -296,6 +294,17 @@ void main() {
 
   group('upload_release_assets.sh', () {
     final script = File('tool/release/upload_release_assets.sh').absolute.path;
+
+    test('every upload attempt runs under an outer deadline that kills a stalled curl', () {
+      final text = File(script).readAsStringSync();
+      expect(
+        text,
+        contains('with_deadline "\$attempt_timeout" curl -fsS -X POST'),
+      );
+      expect(text, contains('timeout -k 15 "\$seconds"'));
+      expect(text, contains('alarm \$s'));
+    });
+
     late Directory temp;
     late _FakeRelease release;
 
@@ -334,14 +343,11 @@ void main() {
     File file(String name, List<int> bytes) =>
         File(p.join(temp.path, name))..writeAsBytesSync(bytes);
 
-    List<Map<String, Object?>> recorded() =>
-        (jsonDecode(
-                  File(
-                    p.join(temp.path, 'release-record', kUploadRecordName),
-                  ).readAsStringSync(),
-                )
-                as List)
-            .cast<Map<String, Object?>>();
+    List<Map<String, Object?>> recorded() => (jsonDecode(
+      File(
+        p.join(temp.path, 'release-record', kUploadRecordName),
+      ).readAsStringSync(),
+    ) as List).cast<Map<String, Object?>>();
 
     setUp(() async {
       temp = Directory.systemTemp.createTempSync('release_draft_upload_');
