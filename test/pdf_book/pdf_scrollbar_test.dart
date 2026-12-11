@@ -197,7 +197,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(_thumbFinder(Colors.orange), findsOneWidget);
+      expect(tester.getSize(_thumbFinder(Colors.orange)).width, 40);
     });
 
     testWidgets('גלילה אנכית בגובה 30 לא זורקת', (tester) async {
@@ -225,7 +225,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(_thumbFinder(Colors.green), findsOneWidget);
+      expect(tester.getSize(_thumbFinder(Colors.green)).height, 30);
     });
   });
 
