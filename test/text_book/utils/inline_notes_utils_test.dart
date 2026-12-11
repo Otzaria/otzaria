@@ -354,6 +354,28 @@ void main() {
     });
   });
 
+  group('splitInlineNotes', () {
+    test('השורה בלי גופי ההערות, וכל הערה עם הסימן שלה', () {
+      const input =
+          'א<sup>1</sup><i class="footnote">ראשונה</i>, '
+          'ב<sup>2</sup><i class="footnote">שנייה</i>. ג<i class="footnote">בלי סימן</i>';
+      final split = splitInlineNotes(input);
+      expect(split.line, 'א<sup>1</sup>, ב<sup>2</sup>. ג');
+      expect(split.notes, [
+        '<sup>1</sup> ראשונה',
+        '<sup>2</sup> שנייה',
+        'בלי סימן',
+      ]);
+    });
+
+    test('שורה בלי הערות — כפי שהיא', () {
+      const input = 'שורה <i>רגילה</i>';
+      final split = splitInlineNotes(input);
+      expect(identical(split.line, input), isTrue);
+      expect(split.notes, isEmpty);
+    });
+  });
+
   group('stripInlineNotesFromHeading', () {
     test('מסיר הערה מקוננת בשלמותה ושומר עיצוב וטקסט שסביבה', () {
       const input =
