@@ -113,7 +113,7 @@ class WorkStatusOverlay extends StatelessWidget {
                             !showCollapsed &&
                                 items.any((item) => item.chipLabel != null)
                             ? 'כווץ לשורת הכותרת'
-                            : 'סגור',
+                            : _closeTooltip(items),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         onPressed: () {
@@ -131,6 +131,19 @@ class WorkStatusOverlay extends StatelessWidget {
       },
     );
   }
+}
+
+/// עבודות שונות שממשיכות ברקע מקבלות ניסוח כללי; בלי עבודה רצה — "סגור".
+String _closeTooltip(List<WorkStatusItem> items) {
+  final tooltips = {
+    for (final item in items)
+      if (item.closeTooltip != null) item.closeTooltip!,
+  };
+  return switch (tooltips.length) {
+    0 => 'סגור',
+    1 => tooltips.single,
+    _ => 'סגור את החלונית: העבודות ימשיכו לפעול',
+  };
 }
 
 class _PrimaryItemRow extends StatelessWidget {

@@ -38,6 +38,7 @@ WorkStatusItem? semanticWorkStatusItem(
           : SemanticSearchMessages.downloadingData,
       // בהתקנה אין מדידה — טבעת בלי ערך.
       progress: installing ? null : progress?.fraction,
+      closeTooltip: 'סגור את החלונית: ההורדה תמשיך לפעול',
       actions: [
         WorkStatusAction(
           label: 'ביטול',
