@@ -646,29 +646,42 @@ class TextBookLoaded extends TextBookState {
   /// האם בשורות שנטענו יש ניקוד או טעמים. הסריקה נשמרת לכל גרסת תוכן,
   /// והניקוד נשמר ב-[content] גם כשהוא מוסתר בתצוגה.
   bool get contentHasNikud {
+    final cached = _cachedNikudScan;
+    final found = cached?.found;
+    if (found != null) return found;
+
+    final result = cached == null
+        ? _rangeHasNikud(0, content.length - 1)
+        : cached.ranges.any((range) => _rangeHasNikud(range.first, range.last));
+    _nikudScans[content] = _NikudScan(contentVersion, loadedLineFlags, result);
+    return result;
+  }
+
+  _NikudScan? get _cachedNikudScan {
     final cached = _nikudScans[content];
     if (cached != null &&
         cached.version == contentVersion &&
         identical(cached.loadedLineFlags, loadedLineFlags)) {
-      return cached.found;
+      return cached;
     }
+    return null;
+  }
+
+  /// מעביר לסריקה הבאה רק את הטווחים שהשתנו כשאין ניקוד בתוכן הקודם.
+  void reuseNegativeNikudScan(TextBookLoaded previous) {
     final changes = contentChanges;
-    final previousContent = changes?.previousContent;
-    final previousScan = previousContent == null
-        ? null
-        : _nikudScans[previousContent];
-    // תוצאה שלילית נשארת תקפה מחוץ לטווחים שהשתנו.
-    final found =
-        changes != null &&
-            previousScan != null &&
-            !previousScan.found &&
-            contentVersion == changes.fromVersion + 1 &&
-            previousScan.version == changes.fromVersion &&
-            changes.matchesPreviousFlags(previousScan.loadedLineFlags)
-        ? changes.ranges.any((range) => _rangeHasNikud(range.first, range.last))
-        : _rangeHasNikud(0, content.length - 1);
-    _nikudScans[content] = _NikudScan(contentVersion, loadedLineFlags, found);
-    return found;
+    if (changes == null ||
+        changes.fromVersion != previous.contentVersion ||
+        contentVersion != changes.fromVersion + 1 ||
+        previous._cachedNikudScan?.found != false) {
+      return;
+    }
+    _nikudScans[content] = _NikudScan(
+      contentVersion,
+      loadedLineFlags,
+      null,
+      ranges: changes.ranges,
+    );
   }
 
   bool _rangeHasNikud(int first, int last) {
@@ -1081,7 +1094,13 @@ class TextBookLoaded extends TextBookState {
 class _NikudScan {
   final int version;
   final List<bool>? loadedLineFlags;
-  final bool found;
+  final bool? found;
+  final List<ContentLineRange> ranges;
 
-  const _NikudScan(this.version, this.loadedLineFlags, this.found);
+  const _NikudScan(
+    this.version,
+    this.loadedLineFlags,
+    this.found, {
+    this.ranges = const [],
+  });
 }

@@ -54,11 +54,12 @@ void main() {
         contentVersion: previous.contentVersion + 1,
         contentChanges: ContentLineChanges(
           fromVersion: previous.contentVersion,
-          previousContent: previous.content,
           ranges: [(first: 1, last: 1)],
         ),
-      );
+      )..reuseNegativeNikudScan(previous);
 
+      expect(content.readIndices, isEmpty);
+      expect(current.contentChanges?.previousContent, isNull);
       expect(current.contentHasNikud, isTrue);
       expect(content.readIndices, [1]);
     });
@@ -74,13 +75,13 @@ void main() {
         contentVersion: previous.contentVersion + 1,
         loadedLineFlags: [true, true],
         contentChanges: _lastLineChanged(previous),
-      );
+      )..reuseNegativeNikudScan(previous);
       expect(loaded.contentHasNikud, isTrue);
       final removed = loaded.copyWith(
         content: ['שורה א', 'שורה ב'],
         contentVersion: loaded.contentVersion + 1,
         contentChanges: _lastLineChanged(loaded),
-      );
+      )..reuseNegativeNikudScan(loaded);
       expect(removed.contentHasNikud, isFalse);
     });
 
@@ -91,7 +92,7 @@ void main() {
         content: ['שׁוּרָה א', 'שורה ב'],
         contentVersion: previous.contentVersion + 2,
         contentChanges: _lastLineChanged(previous),
-      );
+      )..reuseNegativeNikudScan(previous);
 
       expect(current.contentHasNikud, isTrue);
     });
@@ -102,17 +103,15 @@ void main() {
         loadedLineFlags: [false, true],
       );
       expect(previous.contentHasNikud, isFalse);
-      final current = previous.copyWith(
-        content: [...previous.content],
-        contentVersion: previous.contentVersion + 1,
-        loadedLineFlags: [true, true],
-        contentChanges: ContentLineChanges(
-          fromVersion: previous.contentVersion,
-          previousContent: previous.content,
-          previousLoadedLineFlags: [true, true],
-          ranges: [(first: 1, last: 1)],
-        ),
-      );
+      final current =
+          previous.copyWith(
+            content: [...previous.content],
+            contentVersion: previous.contentVersion + 1,
+            loadedLineFlags: [true, true],
+            contentChanges: _lastLineChanged(previous),
+          )..reuseNegativeNikudScan(
+            previous.copyWith(loadedLineFlags: [true, true]),
+          );
 
       expect(current.contentHasNikud, isTrue);
     });
@@ -122,8 +121,6 @@ void main() {
 ContentLineChanges _lastLineChanged(TextBookLoaded previous) =>
     ContentLineChanges(
       fromVersion: previous.contentVersion,
-      previousContent: previous.content,
-      previousLoadedLineFlags: previous.loadedLineFlags,
       ranges: [(first: 1, last: 1)],
     );
 
