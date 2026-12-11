@@ -24,6 +24,7 @@ class SplitViewStrategyImpl extends TextBookViewStrategy {
       showSplitView: showSplitView,
       onSidebarTabChanged: config.onSidebarTabChanged,
       onPaneClosed: config.onSidebarPaneClosed,
+      readerChrome: config.readerChrome,
     );
   }
 }

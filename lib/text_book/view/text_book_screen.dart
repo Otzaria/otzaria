@@ -7,6 +7,7 @@ import 'package:otzaria/text_book/view/reader_shamor_zachor_actions.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_motion.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 
@@ -56,6 +57,9 @@ import 'package:otzaria/text_book/utils/reader_build_policy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
+import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
+import 'package:otzaria/plugins/view/plugin_correction_session_banner.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/widgets/reader_back_button.dart';
 import 'package:otzaria/book_common/view/reading_history_tooltip.dart';
@@ -124,6 +128,8 @@ import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/text_book/view/strategies/text_book_view_strategy.dart';
 
 /// המקום המינימלי לתוכן הספר כדי שחלונית הניווט תידחק ליד התוכן. מתחת לזה
 /// היא נפתחת כ-overlay.
@@ -243,6 +249,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   // Key עבור PageShapeScreen
   final GlobalKey _pageShapeKey = GlobalKey();
   final GlobalKey _splitViewKey = GlobalKey();
+  final GlobalKey _topBarLayoutKey = GlobalKey();
 
   // בדיקת הכותרות החלופיות מסתיימת אחרי הבנייה ומשנה את מספר הלשוניות; בלי
   // מפתח גלובלי לשונית החיפוש נבנית מאפס ומה שהוקלד בה עד אז אובד (issue #1263).
@@ -1104,18 +1111,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                       : KeyEventResult.ignored;
                 },
                 child: Scaffold(
-                  body: AppTopBarLayout(
-                    children: [
-                      // בטלפון הסרגל נעלם בגלילה למטה וחוזר בגלילה למעלה
-                      // או בהקשה (ChromeAutoHideScope בחלון הראשי).
-                      ChromeAutoHide(child: _buildAppBar(context, state)),
-                      Expanded(
-                        child: ChromeAutoHideScrollListener(
-                          child: _buildBody(context, state),
-                        ),
-                      ),
-                    ],
-                  ),
+                  // בתצוגה הרגילה הסרגל, חלונית הניווט ועוטפי הקורא נבנים בתוך
+                  // התצוגה (ראו [_withTopBar], [_wrapReader]).
+                  body: state.isPagedView
+                      ? _withTopBar(_wrapReader(_buildTextBookScaffold(state)))
+                      : _buildTextBookScaffold(state),
                 ),
               );
             }
@@ -1128,6 +1128,69 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         );
       },
     );
+  }
+
+  /// הסרגל, חלונית הניווט ובאנר ההגהה סביב [body]. בתצוגה הרגילה [body] הוא
+  /// עמודת הטקסט בלבד: חלונית המפרשים בצד תופסת את כל הגובה וכותרתה באותה
+  /// שורה של הסרגל. [totalWidth] הוא רוחב התצוגה כולה, כולל המפרשים. המפתח
+  /// הגלובלי שומר את מצב הסרגל והניווט במעבר בין התצוגה הרגילה לצורת הדף.
+  Widget _withTopBar(Widget body, [double? totalWidth]) => KeyedSubtree(
+    key: _topBarLayoutKey,
+    child: TextBookStateBuilder(
+      buildWhen: shouldRebuildReader,
+      builder: (context, state) => AppTopBarLayout(
+        children: [
+          // בטלפון הסרגל נעלם בגלילה למטה וחוזר בגלילה למעלה
+          // או בהקשה (ChromeAutoHideScope בחלון הראשי).
+          ChromeAutoHide(child: _buildAppBar(context, state)),
+          Expanded(
+            child: ChromeAutoHideScrollListener(
+              child: LayoutBuilder(
+                builder: (context, constraints) => _buildBody(
+                  context,
+                  state,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PluginCorrectionSessionBanner(
+                        tabId: PluginCorrectionSessionService.tabIdFor(
+                          widget.tab,
+                        ),
+                        pageShape: state.isPagedView,
+                      ),
+                      Expanded(child: body),
+                    ],
+                  ),
+                  // חלונית הניווט נדחקת לפי רוחב התצוגה כולה, כמו כשעטפה גם את
+                  // המפרשים: היא דוחקת בכל רוחב שבו דחקה, והמפרשים אחריה.
+                  navMinMainContentWidth: totalWidth == null
+                      ? _kNavMinMainContentWidth
+                      : max(
+                          SidePaneSpecs.splitView.minMainContentWidth,
+                          _kNavMinMainContentWidth -
+                              (totalWidth - constraints.maxWidth),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// הרוחב שחלונית הניווט הפתוחה דוחקת מתוך [totalWidth] (0 כשהיא מכסה).
+  double _navPushWidthFor(double totalWidth) {
+    final state = context.read<TextBookBloc>().state;
+    if (state is! TextBookLoaded || !state.showLeftPane) return 0;
+    final width = _sidebarWidth.value;
+    return AdaptiveSidePane.fitsSideBySide(
+          availableWidth: totalWidth,
+          occupiedByPane: width,
+          minMainContentWidth: _kNavMinMainContentWidth,
+        )
+        ? width
+        : 0;
   }
 
   Widget _buildAppBar(BuildContext context, TextBookLoaded state) =>
@@ -2625,28 +2688,25 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
-  Widget _buildBody(BuildContext context, TextBookLoaded state) {
+  Widget _buildBody(
+    BuildContext context,
+    TextBookLoaded state,
+    Widget mainContent, {
+    required double navMinMainContentWidth,
+  }) {
     return NavSidePanel(
       isOpen: state.showLeftPane,
       peek: _navPeek,
       alignment: AlignmentDirectional.centerEnd,
       paneWidth: _sidebarWidth.value,
-      minMainContentWidth: _kNavMinMainContentWidth,
+      minMainContentWidth: navMinMainContentWidth,
       onClose: () =>
           context.read<TextBookBloc>().add(const ToggleLeftPane(false)),
       paneContent: NavPanelSearchScope(
         host: _searchHost,
         child: _NavPanelTourTargetBuilder(child: _buildLeftPaneContent(state)),
       ),
-      mainContent: CtrlWheelZoom(
-        onZoom: _zoomFromWheel,
-        child: TrackpadPinchListener(
-          onStart: _onPinchStart,
-          onUpdate: _onPinchScale,
-          onEnd: _onPinchEnd,
-          child: _buildHTMLViewer(state),
-        ),
-      ),
+      mainContent: mainContent,
       isResizable: true,
       minPaneWidth: SidePaneSpecs.textReaderNav.minPaneWidth,
       maxPaneWidth: SidePaneSpecs.textReaderNav.maxPaneWidth,
@@ -2701,66 +2761,86 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     }
   }
 
-  Widget _buildHTMLViewer(TextBookLoaded state) {
-    return Padding(
-      // ללא שוליים אופקיים: רוחב הטקסט נקבע ב-textMaxWidth, ושוליים כאן הרחיקו
-      // את פס הגלילה מדופן החלון בשונה משאר החלוניות.
-      padding: const EdgeInsets.only(bottom: 5),
-      child: RawGestureDetector(
-        gestures: {
-          TouchPinchScaleRecognizer:
-              GestureRecognizerFactoryWithHandlers<TouchPinchScaleRecognizer>(
-                () => TouchPinchScaleRecognizer(debugOwner: this),
-                (recognizer) => recognizer
-                  // היחס נמדד מרגע הנחת האצבעות, לא מרגע זיהוי הצביטה.
-                  ..dragStartBehavior = DragStartBehavior.down
-                  ..onStart = ((_) => _onPinchStart())
-                  ..onUpdate = ((details) => _onPinchScale(details.scale))
-                  ..onEnd = ((_) => _onPinchEnd()),
-              ),
-        },
-        child: CallbackShortcuts(
-          bindings: <ShortcutActivator, VoidCallback>{
-            LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyF):
-                _openSearchFromToolbar,
-            // Mac: Cmd+F
-            LogicalKeySet(LogicalKeyboardKey.meta, LogicalKeyboardKey.keyF):
-                _openSearchFromToolbar,
+  /// זום בגלגלת ובצביטה, Ctrl+F וחיצי מקטע של הקורא. עוטף את הטקסט והמפרשים
+  /// בלבד, לא את הסרגל וחלונית הניווט.
+  Widget _wrapReader(Widget child) => CtrlWheelZoom(
+    onZoom: _zoomFromWheel,
+    child: TrackpadPinchListener(
+      onStart: _onPinchStart,
+      onUpdate: _onPinchScale,
+      onEnd: _onPinchEnd,
+      child: Padding(
+        // ללא שוליים אופקיים: רוחב הטקסט נקבע ב-textMaxWidth, ושוליים כאן הרחיקו
+        // את פס הגלילה מדופן החלון בשונה משאר החלוניות.
+        padding: const EdgeInsets.only(bottom: AppTokens.spaceXS),
+        child: RawGestureDetector(
+          gestures: {
+            TouchPinchScaleRecognizer:
+                GestureRecognizerFactoryWithHandlers<TouchPinchScaleRecognizer>(
+                  () => TouchPinchScaleRecognizer(debugOwner: this),
+                  (recognizer) => recognizer
+                    // היחס נמדד מרגע הנחת האצבעות, לא מרגע זיהוי הצביטה.
+                    ..dragStartBehavior = DragStartBehavior.down
+                    ..onStart = ((_) => _onPinchStart())
+                    ..onUpdate = ((details) => _onPinchScale(details.scale))
+                    ..onEnd = ((_) => _onPinchEnd()),
+                ),
           },
-          child: Focus(
-            canRequestFocus: false,
-            skipTraversal: true,
-            onKeyEvent: passSegmentArrowsToGlobalShortcuts,
-            child: TextBookScaffold(
-              content: state.content,
-              openBookCallback: widget.openBookCallback,
-              openLeftPaneTab: _openLeftPaneTab,
-              onSelectedTextChanged: _onSelectedTextChanged,
-              searchTextController: TextEditingValue(text: state.searchText),
-              tab: widget.tab,
-              initialSidebarTabIndex: _sidebarTabIndex,
-              openInitialSidebarTab: _sidebarOpenRequested,
-              onSidebarPaneClosed: () {
-                if (_sidebarOpenRequested) {
-                  setState(() => _sidebarOpenRequested = false);
-                }
-              },
-              onSidebarTabChanged: (index) {
-                if (_sidebarTabIndex != index) {
-                  setState(() {
-                    _sidebarTabIndex = index;
-                  });
-                }
-              },
-              pageShapeKey: _pageShapeKey,
-              splitViewKey: _splitViewKey,
-              pageShapePrintBoundaryKey: _pageShapePrintBoundaryKey,
-              pageShapeSidebarTabNotifier: _pageShapeSidebarTabNotifier,
-              pageShapeOpenSettingsNotifier: _pageShapeOpenSettingsNotifier,
-              openSearch: _openSearchWithText,
+          child: CallbackShortcuts(
+            bindings: <ShortcutActivator, VoidCallback>{
+              LogicalKeySet(
+                LogicalKeyboardKey.control,
+                LogicalKeyboardKey.keyF,
+              ): _openSearchFromToolbar,
+              // Mac: Cmd+F
+              LogicalKeySet(LogicalKeyboardKey.meta, LogicalKeyboardKey.keyF):
+                  _openSearchFromToolbar,
+            },
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: passSegmentArrowsToGlobalShortcuts,
+              child: child,
             ),
           ),
         ),
+      ),
+    ),
+  );
+
+  Widget _buildTextBookScaffold(TextBookLoaded state) {
+    return TextBookScaffold(
+      content: state.content,
+      openBookCallback: widget.openBookCallback,
+      openLeftPaneTab: _openLeftPaneTab,
+      onSelectedTextChanged: _onSelectedTextChanged,
+      searchTextController: TextEditingValue(text: state.searchText),
+      tab: widget.tab,
+      initialSidebarTabIndex: _sidebarTabIndex,
+      openInitialSidebarTab: _sidebarOpenRequested,
+      onSidebarPaneClosed: () {
+        if (_sidebarOpenRequested) {
+          setState(() => _sidebarOpenRequested = false);
+        }
+      },
+      onSidebarTabChanged: (index) {
+        if (_sidebarTabIndex != index) {
+          setState(() {
+            _sidebarTabIndex = index;
+          });
+        }
+      },
+      pageShapeKey: _pageShapeKey,
+      splitViewKey: _splitViewKey,
+      pageShapePrintBoundaryKey: _pageShapePrintBoundaryKey,
+      pageShapeSidebarTabNotifier: _pageShapeSidebarTabNotifier,
+      pageShapeOpenSettingsNotifier: _pageShapeOpenSettingsNotifier,
+      openSearch: _openSearchWithText,
+      readerChrome: ReaderColumnChrome(
+        withTopBar: _withTopBar,
+        wrapReader: _wrapReader,
+        navPushWidthFor: _navPushWidthFor,
+        navWidth: _sidebarWidth,
       ),
     );
   }

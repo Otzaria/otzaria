@@ -32,6 +32,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
+import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
+import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
@@ -82,6 +84,7 @@ import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/splited_view/splited_view_screen.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
+import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart'
     show isTextInputFocusNode;
@@ -233,6 +236,210 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'חלונית המפרשים בצד באותה שורה של סרגל הטקסט, וסגורה — הסרגל ברוחב מלא (#6996)',
+    (tester) async {
+      final book = TextBook(title: 'ספר בדיקה');
+      final bloc = _TestTextBookBloc(_loadedState(book, showSplitView: true));
+      final tab = TextBookTab(
+        book: book,
+        index: 0,
+        blocOverride: bloc,
+        commentaryPaneOpen: true,
+      );
+      final tabsBloc = _TestTabsBloc(
+        TabsState(tabs: [tab], currentTabIndex: 0),
+      );
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      final notesBloc = StubPersonalNotesBloc();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await bloc.close();
+        await notesBloc.close();
+        await tabsBloc.close();
+        await settingsBloc.close();
+        tab.dispose();
+      });
+      await _setSurfaceSize(tester, const Size(1200, 800));
+      await _pumpTextBookScreen(
+        tester,
+        tab: tab,
+        textBookBloc: bloc,
+        tabsBloc: tabsBloc,
+        settingsBloc: settingsBloc,
+        focusRepository: focusRepository,
+        shamorZachorDataProvider: shamorZachorDataProvider,
+        shamorZachorProgressProvider: shamorZachorProgressProvider,
+        bookmarkBloc: bookmarkBloc,
+        personalNotesBloc: notesBloc,
+        tourCubit: tourCubit,
+        isInCombinedView: false,
+      );
+      await tester.pumpAndSettle();
+
+      final bar = tester.getRect(find.byType(AppTopBar));
+      final header = tester.getRect(
+        find.descendant(
+          of: find.byType(TabbedCommentaryPanel),
+          matching: find.byType(PanelTabHeader),
+        ),
+      );
+      // שורה אחת: כותרת החלונית בגובה הסרגל, והסרגל רק מעל עמודת הטקסט.
+      // החלונית כרטיס עם מרווח עליון קבוע; כותרתה מתחילה בתוך שורת הסרגל.
+      expect(header.top, lessThan(bar.bottom));
+      expect(bar.top, 0);
+      // הסרגל רק מעל עמודת הטקסט: החלונית דוחקת אותו ואינה מתחתיו.
+      expect(
+        bar.right <= header.left || bar.left >= header.right,
+        isTrue,
+        reason: 'bar $bar header $header',
+      );
+      expect(bar.width, lessThan(1200 - header.width));
+
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(find.byType(PanelOpenHandle), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(AppTopBar)),
+        Rect.fromLTWH(0, 0, 1200, bar.height),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  /// קורא בתצוגה הרגילה עם חלונית המפרשים בצד פתוחה.
+  Future<(_TestTextBookBloc, TextBookTab)> pumpSideCommentaries(
+    WidgetTester tester,
+    Size size, {
+    bool showLeftPane = false,
+  }) async {
+    final book = TextBook(title: 'ספר בדיקה');
+    final bloc = _TestTextBookBloc(
+      _loadedState(
+        book,
+        showSplitView: true,
+      ).copyWith(showLeftPane: showLeftPane),
+    );
+    final tab = TextBookTab(
+      book: book,
+      index: 0,
+      blocOverride: bloc,
+      commentaryPaneOpen: true,
+    );
+    final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    final notesBloc = StubPersonalNotesBloc();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await bloc.close();
+      await notesBloc.close();
+      await tabsBloc.close();
+      await settingsBloc.close();
+      tab.dispose();
+    });
+    await _setSurfaceSize(tester, size);
+    await _pumpTextBookScreen(
+      tester,
+      tab: tab,
+      textBookBloc: bloc,
+      tabsBloc: tabsBloc,
+      settingsBloc: settingsBloc,
+      focusRepository: focusRepository,
+      shamorZachorDataProvider: shamorZachorDataProvider,
+      shamorZachorProgressProvider: shamorZachorProgressProvider,
+      bookmarkBloc: bookmarkBloc,
+      personalNotesBloc: notesBloc,
+      tourCubit: tourCubit,
+      isInCombinedView: false,
+    );
+    await tester.pumpAndSettle();
+    return (bloc, tab);
+  }
+
+  Rect commentaryHeader(WidgetTester tester) => tester.getRect(
+    find.descendant(
+      of: find.byType(TabbedCommentaryPanel),
+      matching: find.byType(PanelTabHeader),
+    ),
+  );
+
+  testWidgets(
+    'ב-1000 פיקסלים הניווט והמפרשים דוחקים שניהם את הטקסט, כמו ב-dev (#6996)',
+    (tester) async {
+      await pumpSideCommentaries(
+        tester,
+        const Size(1000, 800),
+        showLeftPane: true,
+      );
+      final text = tester.getRect(find.byType(CombinedView));
+      final nav = tester.getRect(find.byType(NavPanelSearchScope));
+      final header = commentaryHeader(tester);
+      // שתי החלוניות דוחקות: הטקסט ביניהן ואף אחת מהן אינה מכסה אותו.
+      bool besides(Rect pane) =>
+          text.right <= pane.left + 0.5 || text.left >= pane.right - 0.5;
+      expect(besides(nav), isTrue, reason: 'text $text nav $nav');
+      expect(besides(header), isTrue, reason: 'text $text header $header');
+      expect(find.byType(AppTopBar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'מעבר לצורת הדף וחזרה שומר את הסרגל ואת חלונית הניווט (#6996)',
+    (tester) async {
+      final (bloc, _) = await pumpSideCommentaries(
+        tester,
+        const Size(1400, 800),
+        showLeftPane: true,
+      );
+      final nav = tester.state(find.byType(NavSidePanel));
+      final bar = tester.state(find.byType(AppTopBar));
+      for (final pageShape in [true, false]) {
+        bloc.emitStateForTest(
+          (bloc.state as TextBookLoaded).copyWith(showPageShapeView: pageShape),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.state(find.byType(NavSidePanel)), same(nav));
+        expect(tester.state(find.byType(AppTopBar)), same(bar));
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'בחלון צר החלונית מכסה את הטקסט מתחת לסרגל, והסרגל נשאר פעיל (#6996)',
+    (tester) async {
+      await pumpSideCommentaries(tester, const Size(400, 800));
+      final bar = tester.getRect(find.byType(AppTopBar));
+      expect(commentaryHeader(tester).top, greaterThanOrEqualTo(bar.bottom));
+      final hit = HitTestResult();
+      tester.binding.hitTestInView(hit, bar.center, tester.view.viewId);
+      expect(
+        hit.path.map((entry) => entry.target),
+        contains(tester.renderObject(find.byType(AppTopBar))),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'כותרת חלונית המפרשים ממורכזת בשורת הסרגל וגוף החלונית מתחתיה (#6996)',
+    (tester) async {
+      await pumpSideCommentaries(tester, const Size(1200, 800));
+      final bar = tester.getRect(find.byType(AppTopBar));
+      final header = commentaryHeader(tester);
+      expect(header.center.dy, moreOrLessEquals(bar.center.dy, epsilon: 1));
+      final body = tester.getRect(
+        find.descendant(
+          of: find.byType(TabbedCommentaryPanel),
+          matching: find.byType(TabBarView),
+        ),
+      );
+      expect(body.top, moreOrLessEquals(header.bottom, epsilon: 1));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final (size, seed, brightness) in [
     (const Size(300, 800), AppSeedColors.defaultLight, Brightness.light),

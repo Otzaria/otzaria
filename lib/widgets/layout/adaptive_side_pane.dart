@@ -74,6 +74,14 @@ class AdaptiveSidePane extends StatefulWidget {
   /// הצללה מעל התוכן כשהחלונית מכסה אותו; לחיצה עליה סוגרת.
   final bool showScrim;
 
+  /// במצב רחב: המרווח מעל החלונית, במקום ברירת המחדל (14).
+  final double? wideTopGap;
+
+  /// גובה הסרגל שבראש התוכן. כשהחלונית מכסה את התוכן (מצב צר) היא והצללה
+  /// שלה מתחילות מתחתיו, ובמצב רחב ידית הגרירה מתחילה מתחתיו, כדי שהסרגל
+  /// יישאר גלוי ופעיל.
+  final double mainContentTopInset;
+
   /// נכנס/יצא העכבר מהחלונית כשהיא מכסה את התוכן (לא בזמן גרירת רוחב).
   final ValueChanged<bool>? onPaneHoverChanged;
 
@@ -112,6 +120,8 @@ class AdaptiveSidePane extends StatefulWidget {
     this.attachToTopEdge = false,
     this.floatOverContent = false,
     this.showScrim = true,
+    this.wideTopGap,
+    this.mainContentTopInset = 0,
     this.onPaneHoverChanged,
   });
 
@@ -176,7 +186,8 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
 
   // במצב הצמדה החלונית נצמדת לכל הקצוות (ראש, תחתית ודופן חיצונית) ללא
   // מרווחים — היא ממשיכה את הסרגל העליון ומגיעה עד קצוות החלון.
-  double get _wideTopGap => widget.attachToTopEdge ? 0 : _kWideTopGap;
+  double get _wideTopGap =>
+      widget.attachToTopEdge ? 0 : widget.wideTopGap ?? _kWideTopGap;
   double get _wideBottomGap => widget.attachToTopEdge ? 0 : _kWideBottomGap;
   double get _wideOuterSideGap =>
       widget.attachToTopEdge ? 0 : _kWideOuterSideGap;
@@ -645,7 +656,7 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
               children: [
                 // ui-lint: allow UIL-021 — צד פיזי בכוונה: alignment של החלונית מתורגם לשמאל או לימין קבוע (_isPaneOnRight), לא לפי הכיוון (q10 Q17 A)
                 Positioned(
-                  top: _wideTopGap,
+                  top: math.max(_wideTopGap, widget.mainContentTopInset),
                   bottom: _wideBottomGap,
                   right: paneOnRight ? inset : null,
                   left: paneOnRight ? null : inset,
@@ -855,62 +866,38 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
     return Stack(
       children: [
         Positioned.fill(child: _mainHoverRegion()),
-        IgnorePointer(
-          ignoring: !widget.isOpen,
-          child: Stack(
-            children: [
-              if (widget.showScrim) _buildScrim(context),
-              _paneHoverRegion(
-                ValueListenableBuilder<double>(
-                  valueListenable: _livePaneWidth,
-                  builder: (context, liveWidth, _) {
-                    final currentWidth = liveWidth > maxPaneWidth
-                        ? maxPaneWidth
-                        : liveWidth;
-                    final overhang = showHandle ? kPaneHandleInnerReach : 0.0;
-                    // חלונית רחבה כמעט כמו החלון: בלי הגבלה שטח הלחיצה של הידית
-                    // (שיוצא החוצה מהחלונית) היה יוצא מהחלון, ובמגע (32) לא היה
-                    // בו כמעט כלום. מגבילים כך שהידית כולה בתוך החלון.
-                    final handleInset = math.min(
-                      _kNarrowSideGap + currentWidth - overhang,
-                      math.max(0.0, maxWidth - handleHitSize(context)),
-                    );
+        Positioned.fill(
+          top: widget.mainContentTopInset,
+          child: IgnorePointer(
+            ignoring: !widget.isOpen,
+            child: Stack(
+              children: [
+                if (widget.showScrim) _buildScrim(context),
+                _paneHoverRegion(
+                  ValueListenableBuilder<double>(
+                    valueListenable: _livePaneWidth,
+                    builder: (context, liveWidth, _) {
+                      final currentWidth = liveWidth > maxPaneWidth
+                          ? maxPaneWidth
+                          : liveWidth;
+                      final overhang = showHandle ? kPaneHandleInnerReach : 0.0;
+                      // חלונית רחבה כמעט כמו החלון: בלי הגבלה שטח הלחיצה של הידית
+                      // (שיוצא החוצה מהחלונית) היה יוצא מהחלון, ובמגע (32) לא היה
+                      // בו כמעט כלום. מגבילים כך שהידית כולה בתוך החלון.
+                      final handleInset = math.min(
+                        _kNarrowSideGap + currentWidth - overhang,
+                        math.max(0.0, maxWidth - handleHitSize(context)),
+                      );
 
-                    return Stack(
-                      children: [
-                        // ui-lint: allow UIL-021 — צד פיזי בכוונה: alignment של החלונית מתורגם לשמאל או לימין קבוע (_isPaneOnRight), לא לפי הכיוון (q10 Q17 A)
-                        Positioned(
-                          top: _kNarrowTopGap,
-                          bottom: _kNarrowBottomGap,
-                          right: paneOnRight ? _kNarrowSideGap : null,
-                          left: paneOnRight ? null : _kNarrowSideGap,
-                          width: currentWidth,
-                          child: AnimatedOpacity(
-                            duration: AppMotion.duration(
-                              context,
-                              AppTokens.animPanelOpacity,
-                            ),
-                            opacity: widget.isOpen ? 1.0 : 0.0,
-                            child: AnimatedSlide(
-                              duration: AppMotion.duration(
-                                context,
-                                AppTokens.animPanelSlide,
-                              ),
-                              curve: Curves.easeInOut,
-                              offset: widget.isOpen
-                                  ? Offset.zero
-                                  : closedOffset,
-                              child: narrowPane,
-                            ),
-                          ),
-                        ),
-                        if (showHandle)
+                      return Stack(
+                        children: [
                           // ui-lint: allow UIL-021 — צד פיזי בכוונה: alignment של החלונית מתורגם לשמאל או לימין קבוע (_isPaneOnRight), לא לפי הכיוון (q10 Q17 A)
                           Positioned(
                             top: _kNarrowTopGap,
                             bottom: _kNarrowBottomGap,
-                            right: paneOnRight ? handleInset : null,
-                            left: paneOnRight ? null : handleInset,
+                            right: paneOnRight ? _kNarrowSideGap : null,
+                            left: paneOnRight ? null : _kNarrowSideGap,
+                            width: currentWidth,
                             child: AnimatedOpacity(
                               duration: AppMotion.duration(
                                 context,
@@ -926,27 +913,54 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
                                 offset: widget.isOpen
                                     ? Offset.zero
                                     : closedOffset,
-                                // חלונית סגורה: הידית שקופה, ולכן לא תחנת Tab, לא
-                                // מקלדת ולא מוצגת לקורא מסך.
-                                child: ExcludeFocus(
-                                  excluding: !widget.isOpen,
-                                  child: ExcludeSemantics(
+                                child: narrowPane,
+                              ),
+                            ),
+                          ),
+                          if (showHandle)
+                            // ui-lint: allow UIL-021 — צד פיזי בכוונה: alignment של החלונית מתורגם לשמאל או לימין קבוע (_isPaneOnRight), לא לפי הכיוון (q10 Q17 A)
+                            Positioned(
+                              top: _kNarrowTopGap,
+                              bottom: _kNarrowBottomGap,
+                              right: paneOnRight ? handleInset : null,
+                              left: paneOnRight ? null : handleInset,
+                              child: AnimatedOpacity(
+                                duration: AppMotion.duration(
+                                  context,
+                                  AppTokens.animPanelOpacity,
+                                ),
+                                opacity: widget.isOpen ? 1.0 : 0.0,
+                                child: AnimatedSlide(
+                                  duration: AppMotion.duration(
+                                    context,
+                                    AppTokens.animPanelSlide,
+                                  ),
+                                  curve: Curves.easeInOut,
+                                  offset: widget.isOpen
+                                      ? Offset.zero
+                                      : closedOffset,
+                                  // חלונית סגורה: הידית שקופה, ולכן לא תחנת Tab, לא
+                                  // מקלדת ולא מוצגת לקורא מסך.
+                                  child: ExcludeFocus(
                                     excluding: !widget.isOpen,
-                                    child: _buildResizeHandle(
-                                      paneOnRight,
-                                      false,
+                                    child: ExcludeSemantics(
+                                      excluding: !widget.isOpen,
+                                      child: _buildResizeHandle(
+                                        paneOnRight,
+                                        false,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
-                    );
-                  },
+                        ],
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
