@@ -179,12 +179,12 @@ dependencies:
   share_plus: ^13.3.1
 
 dependency_overrides:
-  # TODO: לחזור ל-pub.dev אחרי מיזוג espresso3389/pdfrx#921 ותיקון goTo(matrix) המונפש.
+  # TODO: לחזור ל-pub.dev אחרי מיזוג espresso3389/pdfrx#921 ו-#922.
   # הפורק הוא upstream 3.6.0 ועוד שני תיקוני ניווט בזמן מדידת עמודים; שאר החבילות מ-pub.dev.
   pdfrx:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: b4e99565906647264e4c386734d0461b401855fd
+      ref: 08b9872f6d016fb76c52f2e1894a151dbd0e15bf
       path: packages/pdfrx
   # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#386–392.
   timezone:

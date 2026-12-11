@@ -1386,8 +1386,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/pdfrx"
-      ref: b4e99565906647264e4c386734d0461b401855fd
-      resolved-ref: b4e99565906647264e4c386734d0461b401855fd
+      ref: "08b9872f6d016fb76c52f2e1894a151dbd0e15bf"
+      resolved-ref: "08b9872f6d016fb76c52f2e1894a151dbd0e15bf"
       url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "3.6.0"
