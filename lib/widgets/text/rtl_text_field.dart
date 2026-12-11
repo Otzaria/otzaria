@@ -727,7 +727,9 @@ class _RtlTextFieldState extends State<RtlTextField> {
           ),
         )
         .any((part) => part.direction != box.direction);
-    if (mixedWord) return (position: position, useNativeWord: true);
+    // פעולת המילה המובנית לוגית ולכן במילה מעורבת (מספר ליד אות, "5%") היא
+    // מקפיצה את הסמן לצד ההפוך; צועדים גרפמה אחת (issue #7129).
+    if (mixedWord) return (position: position, useNativeWord: false);
 
     final offset = forward
         ? chars.getLeadingTextBoundaryAt(limit)!
