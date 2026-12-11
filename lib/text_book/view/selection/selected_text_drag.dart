@@ -1,16 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:super_native_extensions/raw_clipboard.dart';
 import 'package:super_native_extensions/raw_drag_drop.dart';
+
+import 'drag_preserving_selection.dart';
+
+export 'drag_preserving_selection.dart'
+    show DragPreservingSelectableRegion, DragPreservingSelectionArea;
 
 typedef SelectedTextDragContent = ({
   String plainText,
@@ -155,6 +160,10 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
   String? _selectionAtDown;
   SelectedTextDragPreparation? _prepareAtDown;
   bool _dragging = false;
+  bool _listeningForKeys = false;
+  late final _selection = NativeDragSelectionController(
+    onSelectionGesture: _abandonCandidate,
+  );
   DragContext? _pendingContext;
   DragSession? _pendingSession;
 
@@ -166,24 +175,73 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
     _pendingContext = null;
   }
 
-  @override
-  void dispose() {
-    _cancelPendingSession();
-    super.dispose();
+  void _stopListeningForKeys() {
+    if (!_listeningForKeys) return;
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    _listeningForKeys = false;
   }
 
-  void _down(PointerDownEvent event) {
+  void _abandonCandidate() {
     _cancelPendingSession();
     _pointer = null;
     _start = null;
     _selectionAtDown = null;
     _prepareAtDown = null;
+    _stopListeningForKeys();
+  }
+
+  KeyEventResult _onKey(KeyEvent event) {
+    if (!_selection.isHolding) return KeyEventResult.ignored;
+    if (_selection.isDragging) {
+      final pointer = _pointer;
+      if (pointer != null &&
+          event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.escape) {
+        if (_pendingSession?.dragStarted != true) {
+          _cancelPendingSession();
+          GestureBinding.instance.cancelPointer(pointer);
+        }
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    _selection.finish(applyPending: true);
+    _abandonCandidate();
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  void deactivate() {
+    _selection.finish();
+    _abandonCandidate();
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _selection.finish();
+    _abandonCandidate();
+    super.dispose();
+  }
+
+  void _down(PointerDownEvent event) {
+    _selection.finish();
+    _abandonCandidate();
     if (_dragging ||
         event.kind != PointerDeviceKind.mouse ||
         event.buttons != kPrimaryMouseButton) {
       return;
     }
     final capture = widget._captureAtPointerDown;
+    final preserveSelection = capture == null && _selection.hasSelectionRegion;
+    final keyboard = HardwareKeyboard.instance;
+    if (preserveSelection &&
+        (keyboard.isShiftPressed ||
+            keyboard.isControlPressed ||
+            keyboard.isAltPressed ||
+            keyboard.isMetaPressed)) {
+      return;
+    }
     String? selected;
     final SelectedTextDragPreparation? prepare;
     if (capture != null) {
@@ -192,9 +250,20 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
       selected = widget.selectedText();
       if (selected == null || selected.trim().isEmpty) return;
       if (!_isOnSelection(event.position)) return;
-      prepare = widget.captureContent(selected);
+      try {
+        prepare = widget.captureContent(selected);
+      } catch (error) {
+        debugPrint('Selected text drag capture failed: $error');
+        return;
+      }
     }
     if (prepare == null) return;
+    if (preserveSelection) {
+      if (!_selection.begin()) return;
+      // יש לבטל את הגרירה לפני שקיצור ה־Esc של הקורא מנקה את הבחירה.
+      FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+      _listeningForKeys = true;
+    }
     _prepareAtDown = prepare;
     _pointer = event.pointer;
     _start = event.position;
@@ -247,7 +316,8 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
     _selectionAtDown = null;
     _prepareAtDown = null;
     _dragging = true;
-    final prepared = prepare();
+    _selection.markDragging();
+    final prepared = Future<SelectedTextDragContent?>.sync(prepare);
     unawaited(
       _startSystemDrag(
         prepared,
@@ -260,11 +330,15 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
 
   void _up(PointerEvent event) {
     if (_pointer != event.pointer) return;
-    _cancelPendingSession();
-    _pointer = null;
-    _start = null;
-    _selectionAtDown = null;
-    _prepareAtDown = null;
+    final preserveSelection =
+        _selection.isDragging || event is PointerCancelEvent;
+    _abandonCandidate();
+    if (!_selection.isHolding) return;
+    if (preserveSelection) {
+      _selection.finishAfterPointerEvent();
+    } else {
+      _selection.finish(applyPending: true);
+    }
   }
 
   Future<void> _startSystemDrag(
@@ -336,12 +410,13 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
       _pendingContext = null;
       _pendingSession = null;
       // Keep receiving release/cancel while preparing and serializing the request.
-      GestureBinding.instance.cancelPointer(pointer);
+      if (started) GestureBinding.instance.cancelPointer(pointer);
     } catch (error) {
       debugPrint('Selected text drag failed: $error');
     } finally {
       _cancelPendingSession();
-      if (_pointer == pointer) _pointer = null;
+      // הכנה שנכשלה עדיין משאירה את הטווח מוגן עד לשחרור המצביע.
+      if (_pointer == pointer && !_selection.isHolding) _pointer = null;
       configuration?.disposeImages();
       if (!started && handle != null) await handle.dispose();
       if (!started || !mounted) _dragging = false;
@@ -379,10 +454,11 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
 
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb || !supportsSelectedTextDrag(Theme.of(context).platform)) {
+    final platform = Theme.of(context).platform;
+    if (kIsWeb || !supportsSelectedTextDrag(platform)) {
       return widget.child;
     }
-    return Listener(
+    final listener = Listener(
       // Some selection regions only contribute translucent hit-test entries.
       // Observe their pointer events without taking over selection gestures.
       behavior: HitTestBehavior.translucent,
@@ -392,5 +468,9 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
       onPointerCancel: _up,
       child: widget.child,
     );
+    return platform == TargetPlatform.windows &&
+            widget._captureAtPointerDown == null
+        ? NativeDragSelectionScope(controller: _selection, child: listener)
+        : listener;
   }
 }

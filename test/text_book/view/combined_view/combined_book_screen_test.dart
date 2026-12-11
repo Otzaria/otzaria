@@ -751,7 +751,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final region = find.byType(SelectableRegion).first;
+      final region = find.bySubtype<SelectableRegion>().first;
       tester.widget<SelectableRegion>(region).onSelectionChanged!(
         const SelectedContent(plainText: '$pesachimNoteSelection (1)'),
       );
@@ -865,7 +865,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       tester
-          .widget<SelectableRegion>(find.byType(SelectableRegion).first)
+          .widget<SelectableRegion>(find.bySubtype<SelectableRegion>().first)
           .onSelectionChanged!(const SelectedContent(plainText: selected));
       await tester.pump();
 
@@ -1306,7 +1306,7 @@ void main() {
       SelectableRegionState region() => tester.state<SelectableRegionState>(
         find.descendant(
           of: _combinedSelectionAreaFinder(),
-          matching: find.byType(SelectableRegion),
+          matching: find.bySubtype<SelectableRegion>(),
         ),
       );
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -67,13 +68,13 @@ void main() {
               preparations++;
               return content;
             },
-            child: const SelectionArea(child: Text('drag text')),
+            child: const DragPreservingSelectionArea(child: Text('drag text')),
           ),
         ),
       ),
     );
     tester
-        .state<SelectionAreaState>(find.byType(SelectionArea))
+        .state<SelectionAreaState>(find.bySubtype<SelectionArea>())
         .selectableRegion
         .selectAll();
     await tester.pump();
@@ -215,21 +216,70 @@ void main() {
     );
   }
 
-  testWidgets('held pointer starts native copy and releases native ownership', (
-    tester,
-  ) async {
-    needsImage = Completer<bool>()..complete(true);
-    final gesture = await startDrag(tester, Future.value(_content));
-    await finishImages(tester);
-    expect(messages, contains('startDrag'));
-    expect(messages, isNot(contains('unregisterDataProvider')));
-    await mock.invokeMethod('DragManager', 'dragSessionDidEnd', {
-      'sessionId': 1,
-      'dropOperation': 'userCancelled',
-    });
-    await mock.invokeMethod('DragManager', 'releaseDataProvider', 1);
-    expect(messages.last, 'unregisterDataProvider');
-    await gesture.up();
-    await tester.pump();
-  });
+  void expectSelectionRetained(WidgetTester tester) {
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('drag text'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(paragraph.selections, [
+      const TextSelection(baseOffset: 0, extentOffset: 9),
+    ]);
+    final root = tester
+        .widget<SelectionContainer>(
+          find
+              .descendant(
+                of: find.bySubtype<SelectableRegion>(),
+                matching: find.byType(SelectionContainer),
+              )
+              .first,
+        )
+        .delegate!;
+    expect(root.value.status, SelectionStatus.uncollapsed);
+    expect(
+      root.getSelection(),
+      const SelectedContentRange(startOffset: 0, endOffset: 9),
+    );
+  }
+
+  testWidgets(
+    'Escape during preparation cancels the drag and keeps the range',
+    (
+      tester,
+    ) async {
+      final prepare = Completer<SelectedTextDragContent?>();
+      final gesture = await startDrag(tester, prepare.future);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      prepare.complete(_content);
+      await finishImages(tester);
+      expect(messages, isEmpty);
+      expectSelectionRetained(tester);
+      await gesture.up();
+    },
+  );
+
+  for (final operation in ['copy', 'userCancelled']) {
+    testWidgets(
+      'native completion retains selection (operation=$operation)',
+      (tester) async {
+        needsImage = Completer<bool>()..complete(true);
+        final gesture = await startDrag(tester, Future.value(_content));
+        await finishImages(tester);
+        expect(messages, contains('startDrag'));
+        expect(messages, isNot(contains('unregisterDataProvider')));
+        expectSelectionRetained(tester);
+        await mock.invokeMethod('DragManager', 'dragSessionDidEnd', {
+          'sessionId': 1,
+          'dropOperation': operation,
+        });
+        await mock.invokeMethod('DragManager', 'releaseDataProvider', 1);
+        expect(messages.last, 'unregisterDataProvider');
+        await gesture.up();
+        await tester.pump();
+        expectSelectionRetained(tester);
+      },
+    );
+  }
 }

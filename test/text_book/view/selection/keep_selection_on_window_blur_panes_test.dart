@@ -115,7 +115,7 @@ void main() {
   Finder regionOf(String text) => find
       .ancestor(
         of: find.textContaining(text).first,
-        matching: find.byType(SelectableRegion),
+        matching: find.bySubtype<SelectableRegion>(),
       )
       .first;
 

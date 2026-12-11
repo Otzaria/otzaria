@@ -261,7 +261,7 @@ void main() {
                 .widget<SelectionArea>(
                   find.ancestor(
                     of: preview,
-                    matching: find.byType(SelectionArea),
+                    matching: find.bySubtype<SelectionArea>(),
                   ),
                 )
                 .onSelectionChanged!(SelectedContent(plainText: selection));
@@ -447,7 +447,9 @@ void main() {
     final note = find.textContaining(selection, findRichText: true).first;
     tester
         .widget<SelectionArea>(
-          find.ancestor(of: note, matching: find.byType(SelectionArea)).first,
+          find
+              .ancestor(of: note, matching: find.bySubtype<SelectionArea>())
+              .first,
         )
         .onSelectionChanged!(SelectedContent(plainText: selection));
     await tester.pump();
@@ -486,7 +488,7 @@ void main() {
           .widget<SelectableRegion>(
             find.descendant(
               of: find.byType(SimpleTextViewer),
-              matching: find.byType(SelectableRegion),
+              matching: find.bySubtype<SelectableRegion>(),
             ),
           )
           .onSelectionChanged!(SelectedContent(plainText: selection));

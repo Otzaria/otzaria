@@ -432,7 +432,10 @@ Future<void> _dragAcross(
 double _selectionWidth(WidgetTester tester, Finder textFinder) {
   final region = tester.state<SelectableRegionState>(
     find
-        .ancestor(of: textFinder.first, matching: find.byType(SelectableRegion))
+        .ancestor(
+          of: textFinder.first,
+          matching: find.bySubtype<SelectableRegion>(),
+        )
         .first,
   );
   try {

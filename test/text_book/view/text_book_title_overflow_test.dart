@@ -787,7 +787,7 @@ void main() {
     );
 
     Finder selectableAround(Finder finder) =>
-        find.ancestor(of: finder, matching: find.byType(SelectableRegion));
+        find.ancestor(of: finder, matching: find.bySubtype<SelectableRegion>());
 
     for (final narrow in [false, true]) {
       testWidgets(
