@@ -596,7 +596,7 @@ class _RtlTextFieldState extends State<RtlTextField> {
         );
         if (step != null) {
           if (step.useNativeWord) {
-            // בטווח מעורב או LTR שנגלש נשמרת פעולת המילה המקורית.
+            // במילה LTR שנגלשת נשמרת פעולת המילה המקורית.
             final index =
                 (selection.affinity == TextAffinity.downstream
                         ? selection.extentOffset
