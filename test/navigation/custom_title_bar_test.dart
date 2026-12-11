@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:otzaria/work_status/work_status_cubit.dart';
+import 'package:otzaria/core/windowing/app_drag_to_move_area.dart';
+import 'package:otzaria/work_status/work_status_title_chips.dart';
+import 'package:otzaria/work_status/work_status_item.dart';
 import 'package:otzaria/navigation/view/tab_background_painter.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:flutter/gestures.dart';
@@ -197,45 +200,69 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
-  group('active workspace name in title-bar tooltip (issue #5501)', () {
+  group('active workspace name in the title bar (issues #5501, #7033)', () {
     final study = Workspace(id: 'a', name: 'עיון', tabs: const []);
     final lesson = Workspace(id: 'b', name: 'שיעור', tabs: const []);
+    const nameKey = ValueKey('title-bar-workspace-name');
 
     Future<void> pump(
       WidgetTester tester, {
       WorkspaceBloc? workspaceBloc,
+      Size size = const Size(1200, 800),
+      int tabCount = 1,
+      WorkStatusCubit? workStatusCubit,
+      AppWindowRole? role,
     }) async {
-      final tab = _makeTextTab('ספר א');
-      final tabsBloc = _TestTabsBloc(
-        TabsState(tabs: [tab], currentTabIndex: 0),
-      );
+      final tabs = [
+        for (var i = 0; i < tabCount; i++) _makeTextTab('ספר ${i + 1}'),
+      ];
+      final tabsBloc = _TestTabsBloc(TabsState(tabs: tabs, currentTabIndex: 0));
       final navigationBloc = _TestNavigationBloc(
         const NavigationState(currentScreen: Screen.reading),
       );
       final settingsBloc = _TestSettingsBloc(SettingsState.initial());
       addTearDown(() async {
-        tab.dispose();
+        for (final tab in tabs) {
+          tab.dispose();
+        }
         await tabsBloc.close();
         await navigationBloc.close();
         await settingsBloc.close();
       });
-      await _setSurfaceSize(tester, const Size(1200, 800));
+      await _setSurfaceSize(tester, size);
       await _pumpTitleBar(
         tester,
         tabsBloc: tabsBloc,
         navigationBloc: navigationBloc,
         settingsBloc: settingsBloc,
         workspaceBloc: workspaceBloc,
+        workStatusCubit: workStatusCubit,
+        role: role,
       );
+    }
+
+    _TestWorkspaceBloc blocOf(List<Workspace> workspaces) {
+      final bloc = _TestWorkspaceBloc(
+        WorkspaceState(workspaces: workspaces, activeWorkspaceId: 'a'),
+      );
+      addTearDown(bloc.close);
+      return bloc;
+    }
+
+    String? shownName(WidgetTester tester) {
+      final finder = find.byKey(nameKey);
+      if (finder.evaluate().isEmpty) return null;
+      return tester
+          .widget<Text>(
+            find.descendant(of: finder, matching: find.byType(Text)),
+          )
+          .data;
     }
 
     testWidgets('the tooltip names the active workspace and follows a switch', (
       tester,
     ) async {
-      final workspaceBloc = _TestWorkspaceBloc(
-        WorkspaceState(workspaces: [study, lesson], activeWorkspaceId: 'a'),
-      );
-      addTearDown(workspaceBloc.close);
+      final workspaceBloc = blocOf([study, lesson]);
       await pump(tester, workspaceBloc: workspaceBloc);
 
       expect(
@@ -275,6 +302,131 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
+
+    testWidgets('with several workspaces the active name is shown and follows '
+        'a switch, a rename and a delete', (tester) async {
+      final workspaceBloc = blocOf([study, lesson]);
+      await pump(tester, workspaceBloc: workspaceBloc);
+      expect(shownName(tester), 'עיון');
+
+      workspaceBloc.push(
+        WorkspaceState(workspaces: [study, lesson], activeWorkspaceId: 'b'),
+      );
+      await tester.pumpAndSettle();
+      expect(shownName(tester), 'שיעור');
+
+      final renamed = lesson.copyWith(name: 'שיעור ערב');
+      workspaceBloc.push(
+        WorkspaceState(workspaces: [study, renamed], activeWorkspaceId: 'b'),
+      );
+      await tester.pumpAndSettle();
+      expect(shownName(tester), 'שיעור ערב');
+
+      workspaceBloc.push(
+        WorkspaceState(workspaces: [renamed], activeWorkspaceId: 'b'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(nameKey), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('the name is not read twice by a screen reader', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, workspaceBloc: blocOf([study, lesson]));
+      expect(shownName(tester), 'עיון');
+      expect(find.bySemanticsLabel('עיון'), findsNothing);
+      semantics.dispose();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a long name is cut on one line and does not overflow', (
+      tester,
+    ) async {
+      final long = study.copyWith(name: 'שולחן עבודה ' * 12);
+      await pump(tester, workspaceBloc: blocOf([long, lesson]));
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byKey(nameKey)).width,
+        lessThanOrEqualTo(160),
+      );
+      final text = tester.widget<Text>(
+        find.descendant(of: find.byKey(nameKey), matching: find.byType(Text)),
+      );
+      expect(text.maxLines, 1);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byKey(nameKey),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(paragraph.didExceedMaxLines, isTrue);
+      expect(
+        paragraph.size.height,
+        lessThan(paragraph.text.style!.fontSize! * 2),
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('the whole bar height around the name drags the window', (
+      tester,
+    ) async {
+      await pump(tester, workspaceBloc: blocOf([study, lesson]));
+      final drag = find.descendant(
+        of: find.byKey(nameKey),
+        matching: find.byType(AppDragToMoveArea),
+      );
+      final bar = tester.getSize(find.byType(CustomTitleBar));
+      expect(tester.getSize(drag).height, bar.height);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a secondary window shows its own workspace name', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        workspaceBloc: blocOf([study, lesson]),
+        role: const AppWindowRole.view(),
+      );
+      expect(shownName(tester), 'עיון');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a single workspace, no WorkspaceBloc or a narrow window '
+        'show no name', (tester) async {
+      await pump(tester, workspaceBloc: blocOf([study]));
+      expect(find.byKey(nameKey), findsNothing);
+
+      await pump(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(nameKey), findsNothing);
+
+      await pump(
+        tester,
+        workspaceBloc: blocOf([study, lesson]),
+        size: const Size(500, 800),
+      );
+      expect(find.byKey(nameKey), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a medium window with many tabs and a status pill shows no '
+        'name and does not overflow', (tester) async {
+      final workStatus = _CollapsedWorkStatusCubit();
+      addTearDown(workStatus.close);
+      await pump(
+        tester,
+        workspaceBloc: blocOf([study, lesson]),
+        size: const Size(620, 800),
+        tabCount: 12,
+        workStatusCubit: workStatus,
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(WorkStatusTitleChips),
+          matching: find.byKey(const ValueKey('library')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(nameKey), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   });
 
   testWidgets(
@@ -5092,6 +5244,7 @@ Future<void> _pumpTitleBar(
   AppWindowController? controller,
   bool captionScope = false,
   TextDirection? textDirection,
+  WorkStatusCubit? workStatusCubit,
 }) async {
   await tester.pumpWidget(
     // CustomTitleBar שולף את החלון מ-[AppWindowScope] (maximize בלחיצה
@@ -5103,7 +5256,10 @@ Future<void> _pumpTitleBar(
       role: role,
       child: MultiBlocProvider(
         providers: [
-          BlocProvider<WorkStatusCubit>(create: (_) => WorkStatusCubit()),
+          if (workStatusCubit != null)
+            BlocProvider<WorkStatusCubit>.value(value: workStatusCubit)
+          else
+            BlocProvider<WorkStatusCubit>(create: (_) => WorkStatusCubit()),
           BlocProvider<TabsBloc>.value(value: tabsBloc),
           BlocProvider<NavigationBloc>.value(value: navigationBloc),
           BlocProvider<SettingsBloc>.value(value: settingsBloc),
@@ -5310,6 +5466,26 @@ class _TestWorkspaceBloc extends Cubit<WorkspaceState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// גלולת מצב מכווצת בשורת הכותרת, בלי לחכות לטיימר הכיווץ.
+class _CollapsedWorkStatusCubit extends WorkStatusCubit {
+  _CollapsedWorkStatusCubit() {
+    emit(
+      const WorkStatusState(
+        items: {
+          'library': WorkStatusItem(
+            id: 'library',
+            title: 'עדכון ספרייה',
+            message: 'מוריד עדכון ספרייה',
+            progress: 0.4,
+            chipLabel: 'ספרייה',
+          ),
+        },
+        collapsedIds: {'library'},
+      ),
+    );
+  }
 }
 
 class _TestHistoryBloc extends Cubit<HistoryState> implements HistoryBloc {

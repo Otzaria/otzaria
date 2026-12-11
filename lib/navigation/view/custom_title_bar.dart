@@ -110,6 +110,8 @@ const double _kWindowCaptionButtonsWidth = 138.0;
 /// רוחב מרבי לטאב בודד: טאב לא נמתח מעבר לזה גם כשיש מעט טאבים ומלא מקום.
 const double _kTabMaxWidth = 140.0;
 
+const double _kWorkspaceNameMaxWidth = 160.0;
+
 /// מתחת לרוחב הזה כפתור ה-X מוצג בשורת הכרטיסיה רק בטאב הנבחר (כמו כרום).
 /// בטאב אחר הוא מופיע בריחוף מעל התוכן ([_CustomTitleBarState._hoverCloseSlots]),
 /// כדי שלחיצה למעבר לא תיפול עליו ותסגור (issue #3797).
@@ -373,6 +375,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                           height: _topBarHeight,
                           child: Center(child: _buildActionButtons(context)),
                         ),
+                        const _ActiveWorkspaceName(),
 
                         // תוכן הכותרת (טאבים או כותרת רגילה)
                         Expanded(
@@ -508,7 +511,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                   onPressed: () => _showBookmarksDialog(context),
                 ),
                 // Builder: החלפת שולחן בונה מחדש רק את הכפתור. בלי
-                // WorkspaceBloc (בדיקות, חלון משני) ה-tooltip נשאר כמקודם.
+                // WorkspaceBloc (בדיקות) ה-tooltip נשאר כמקודם.
                 Builder(
                   builder: (context) {
                     final name = context.select<WorkspaceBloc?, String?>(
@@ -2000,5 +2003,53 @@ class _HoverSelectorState extends State<_HoverSelector> {
   Widget build(BuildContext context) {
     _selected = widget.select(widget.hovered.value);
     return widget.builder(_contentKey);
+  }
+}
+
+/// שם שולחן העבודה הפעיל, רק כשיש כמה שולחנות ובחלון רחב: בחלון בינוני
+/// הכרטיסיות והגלולות שבשורה צריכות את המקום.
+class _ActiveWorkspaceName extends StatelessWidget {
+  const _ActiveWorkspaceName();
+
+  @override
+  Widget build(BuildContext context) {
+    final name = context.select<WorkspaceBloc?, String?>((bloc) {
+      final state = bloc?.state;
+      if (state == null || state.workspaces.length < 2) return null;
+      return state.activeWorkspace?.name;
+    });
+    final windowClass = WindowClass.of(context);
+    if (name == null ||
+        windowClass == WindowClass.compact ||
+        windowClass == WindowClass.medium) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+    // השם כבר נקרא בתיאור כפתור ההחלפה שלידו.
+    return ExcludeSemantics(
+      key: const ValueKey('title-bar-workspace-name'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _kWorkspaceNameMaxWidth),
+        child: AppDragToMoveArea(
+          child: SizedBox(
+            height: AppDensity.of(context).captionHeight,
+            child: Center(
+              widthFactor: 1,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
