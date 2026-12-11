@@ -131,6 +131,59 @@ void main() {
     expect(loggedTitles, hasLength(1));
   });
 
+  // גלגול journal חם בשלב "sqlite" מחזיק נעילה בלעדית. quick_check שרץ באותו
+  // זמן נכשל ב-"database is locked" — וזה אינו DB פגום.
+  test('DB נעול (BUSY) אינו נרשם כפגום, והאימות חוזר בעלייה הבאה', () async {
+    File(dbPath).deleteSync();
+    final setup = sqlite3.open(dbPath);
+    setup.execute('CREATE TABLE books (id INTEGER PRIMARY KEY)');
+    setup.execute('INSERT INTO books VALUES (1)');
+    setup.close();
+    writeMarker();
+
+    StartupRecoveryCheck realCheck() => StartupRecoveryCheck(
+      readPref: (key) => prefs[key],
+      writePref: (key, value) async => prefs[key] = value,
+      logError: (title, message) => loggedTitles.add(title),
+    );
+
+    final locker = sqlite3.open(dbPath);
+    locker.execute('BEGIN EXCLUSIVE');
+    try {
+      await runAndVerify(realCheck());
+    } finally {
+      locker.execute('ROLLBACK');
+      locker.close();
+    }
+    expect(prefs, isEmpty);
+    expect(loggedTitles, isEmpty);
+    expect(File('$dbPath.applying').existsSync(), isTrue);
+
+    // אחרי שהנעילה שוחררה — האימות רץ ומנקה את הסימון.
+    await runAndVerify(realCheck());
+    expect(File('$dbPath.applying').existsSync(), isFalse);
+    expect(prefs, isEmpty);
+    expect(loggedTitles, isEmpty);
+  });
+
+  test('האימות הדחוי מתוזמן רק אחרי שלב "sqlite" (issue #7057)', () {
+    final source = File('lib/main.dart').readAsStringSync();
+    final bootstrap = source.substring(
+      source.indexOf('Future<void> _initializeRestartableRuntime()'),
+    );
+    final sqlite = bootstrap.indexOf("_timedPhase('sqlite'");
+    final finallyAt = bootstrap.indexOf('} finally {', sqlite);
+    final verification = bootstrap.indexOf('_runDeferredRecoveryVerification(');
+    expect(sqlite, greaterThan(0));
+    expect(finallyAt, greaterThan(sqlite));
+    expect(verification, greaterThan(finallyAt));
+    final recover = source.substring(
+      source.indexOf('_recoverInterruptedLibraryUpdate() async'),
+      source.indexOf('Completer<void>? _startupRecoveryVerification;'),
+    );
+    expect(recover, isNot(contains('_runDeferredRecoveryVerification(')));
+  });
+
   test('סימון חדש (עדכון אחר) מפקיע תוצאה שמורה — הסריקה רצה שוב', () async {
     writeMarker();
     const recovery = _UndeletableMarkerRecovery();

@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:seforim_library_updater/seforim_library_updater.dart';
@@ -33,15 +32,11 @@ class StartupRecoveryCheck {
     required this.readPref,
     required this.writePref,
     required this.logError,
-  }) : runQuickCheck = runQuickCheck ?? _quickCheckInIsolate;
-
-  /// ברירת המחדל: הסריקה המלאה רצה ב-isolate כדי לא להקפיא את ה-main isolate
-  /// (טיימרים, ערוץ ה-splash) למשך דקה ויותר.
-  static Future<bool> _quickCheckInIsolate(String dbPath) {
-    return Isolate.run(
-      () => const LibraryDbRecoveryService().checkDbHealthAfterCrash(dbPath),
-    );
-  }
+  }) : runQuickCheck =
+           runQuickCheck ??
+           // ב-isolate, כדי לא להקפיא את ה-main isolate לדקה ויותר. DB נעול או
+           // לקריאה בלבד זורק — לא נשמרת תוצאה, והאימות חוזר בעלייה הבאה.
+           const OfflineLibraryDbRecoveryService().checkDbHealthAfterCrashAsync;
 
   Future<void> Function()? _pendingVerification;
 
