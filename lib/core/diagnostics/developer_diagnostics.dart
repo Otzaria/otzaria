@@ -251,10 +251,10 @@ class DeveloperDiagnostics {
   /// The current search tab's results, for app reports only.
   Map<String, Object?>? Function()? searchResultsProvider;
 
-  /// How often the ticker census runs; each run walks the whole element tree.
+  /// Runs a budgeted census every ten diagnostics timer callbacks.
   static const tickerCensusEveryTicks = 10;
   int _ticksUntilTickerCensus = 0;
-  int _lastMaxTickers = -1;
+  String? _lastTickerCensus;
 
   late String outputPath = _defaultOutputPath();
 
@@ -482,30 +482,31 @@ class DeveloperDiagnostics {
     _processesAt = null;
     _ticksUntilProcessSample = 0;
     _ticksUntilTickerCensus = 0;
-    _lastMaxTickers = -1;
+    _lastTickerCensus = null;
     _processesFresh = false;
     _processSampleFailureLogged = false;
     _processSampling = null;
   }
 
-  /// Writes the per-`TickerMode` ticker counts every [tickerCensusEveryTicks]
-  /// ticks, only when the largest count changed.
+  /// Logs a changed census summary, including its coverage.
   void _maybeWriteTickerCensus() {
     if (_ticksUntilTickerCensus-- > 0) return;
     _ticksUntilTickerCensus = tickerCensusEveryTicks - 1;
     final root = WidgetsBinding.instance.rootElement;
     if (root == null) return;
-    final buckets = censusTickerModes(root)
-      ..sort((a, b) => b.tickers.compareTo(a.tickers));
-    final maxTickers = buckets.isEmpty ? 0 : buckets.first.tickers;
-    if (maxTickers == _lastMaxTickers) return;
-    _lastMaxTickers = maxTickers;
+    final clock = Stopwatch()..start();
+    final census = censusTickerModes(root);
+    final sampleUs = clock.elapsedMicroseconds;
+    final summary = jsonEncode(census);
+    if (summary == _lastTickerCensus) return;
+    _lastTickerCensus = summary;
     _write({
       'type': 'ticker_census',
       't': _elapsedMs,
-      'modes': buckets.length,
-      'maxTickers': maxTickers,
-      'top': [for (final b in buckets.take(5)) b.toJson()],
+      'pid': pid,
+      'session': _session,
+      'sampleUs': sampleUs,
+      ...census,
     });
   }
 
@@ -584,7 +585,8 @@ class DeveloperDiagnostics {
     }
     final startup = StartupTimeline.instance.toJson();
     _maybeSampleProcesses(revealed: startup['revealMs'] != null);
-    _maybeWriteTickerCensus();
+    if (startup['revealMs'] != null) _maybeWriteTickerCensus();
+    if (!_running) return;
     final cutoff = DateTime.now().subtract(window);
     while (_samples.isNotEmpty && _samples.first.$1.isBefore(cutoff)) {
       _samples.removeFirst();
