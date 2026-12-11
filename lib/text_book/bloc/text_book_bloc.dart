@@ -2578,9 +2578,6 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     _setLoadedContentFlags(currentState.book, nextLoadedFlags);
     markAllRanges();
 
-    final previousContinuousState = currentState.continuousReadingMode
-        ? currentState
-        : null;
     emit(
       _withInlineNotesCommentator(
         currentState.copyWith(
@@ -2589,10 +2586,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           loadedLineFlags: _loadedContentFlags,
           contentChanges: ContentLineChanges(
             fromVersion: currentState.contentVersion,
-            previousContent: previousContinuousState?.content,
-            previousLoadedLineFlags: previousContinuousState?.loadedLineFlags,
+            previousContent: currentState.content,
+            previousLoadedLineFlags: currentState.loadedLineFlags,
             ranges: [
-              if (!hasTrackedFlags && nextContent.isNotEmpty)
+              if ((!hasTrackedFlags || flags.length < content.length) &&
+                  nextContent.isNotEmpty)
                 (first: 0, last: nextContent.length - 1)
               else
                 for (final range in applicable)

@@ -652,12 +652,30 @@ class TextBookLoaded extends TextBookState {
         identical(cached.loadedLineFlags, loadedLineFlags)) {
       return cached.found;
     }
-    var found = false;
-    for (var i = 0; i < content.length && !found; i++) {
-      found = isContentLineLoaded(i) && hasNikud(content[i]);
-    }
+    final changes = contentChanges;
+    final previousContent = changes?.previousContent;
+    final previousScan = previousContent == null
+        ? null
+        : _nikudScans[previousContent];
+    // תוצאה שלילית נשארת תקפה מחוץ לטווחים שהשתנו.
+    final found =
+        changes != null &&
+            previousScan != null &&
+            !previousScan.found &&
+            contentVersion == changes.fromVersion + 1 &&
+            previousScan.version == changes.fromVersion &&
+            changes.matchesPreviousFlags(previousScan.loadedLineFlags)
+        ? changes.ranges.any((range) => _rangeHasNikud(range.first, range.last))
+        : _rangeHasNikud(0, content.length - 1);
     _nikudScans[content] = _NikudScan(contentVersion, loadedLineFlags, found);
     return found;
+  }
+
+  bool _rangeHasNikud(int first, int last) {
+    for (var i = first; i <= last && i < content.length; i++) {
+      if (isContentLineLoaded(i) && hasNikud(content[i])) return true;
+    }
+    return false;
   }
 
   bool get removeNikud => bodyDisplayProfile.removeNikud;
