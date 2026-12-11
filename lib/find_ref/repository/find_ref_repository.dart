@@ -444,6 +444,15 @@ class FindRefRepository {
   /// In production: [GenerationCache].
   final int? Function(int bookId)? cachedEraOrder;
 
+  /// שנת פטירת המחבר של ספר רשמי מקאש בזיכרון, או null כשאינה ידועה או
+  /// שהקאש עוד לא נטען (#6877).
+  /// In production: [BookChronologyRepository.cachedDeathYearById].
+  final int? Function(int bookId)? cachedDeathYear;
+
+  /// טוען ברקע את השנים של [cachedDeathYear].
+  /// In production: [BookChronologyRepository.warmUpDeathYearsById].
+  final Future<void> Function()? warmUpDeathYears;
+
   /// דורות המפרשים שאין להם דור בקאש, לפי שם — בבקשה אחת.
   /// In production: [FindRefDbIsolate.getBookEras].
   final Future<List<CommentaryEra>> Function(List<String> bookTitles)?
@@ -614,6 +623,8 @@ class FindRefRepository {
     this.loadBookBaseTexts,
     this.loadCollectiveWorks,
     this.cachedEraOrder,
+    this.cachedDeathYear,
+    this.warmUpDeathYears,
     this.getBookEras,
     this.getCategoryPathSync,
     this.beginSearchEpoch,
@@ -692,6 +703,12 @@ class FindRefRepository {
     } catch (e) {
       debugPrint('[FindRef] AltToc prewarm failed: $e');
     }
+  }
+
+  /// חלון האיתור קורא לזה כשהוא נפתח, ולא בהקשה הראשונה, כדי שגם החיפוש
+  /// הראשון ימוין לפי שנת הפטירה (#6877).
+  Future<void> prewarmDeathYears() async {
+    await warmUpDeathYears?.call();
   }
 
   /// מזהי הספרים בעלי AltToc, מהקאש; `null` = אין מידע (אין לדלג על כלום).
@@ -4410,6 +4427,9 @@ class FindRefRepository {
           bookRank: r.bookId > 0 && r.source.isOfficial
               ? officialBookRank
               : _bookRankFor(null, r.title),
+          deathYear: r.bookId > 0 && r.source.isOfficial
+              ? cachedDeathYear?.call(r.bookId)
+              : null,
           isOfficial: r.source.isOfficial,
           orderIndex: r.orderIndex,
           specificity: _specificityRank(r),

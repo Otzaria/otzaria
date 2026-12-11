@@ -4,11 +4,17 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
 import 'package:otzaria/tools/biographies/data/biographies_downloader.dart';
 import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
 
+import '../helpers/memory_settings_cache.dart';
 import 'biographies_codec_test.dart' show encodeBundle, samplePayload;
 
 void main() {
@@ -57,9 +63,35 @@ void main() {
   );
 
   test('refreshes author links and preserves them on an invalid response', () async {
+    await Settings.init(cacheProvider: MemorySettingsCache());
+    AppPaths.debugOverrideDataRootPath(tempDir.path);
+    addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
+    final data = DataRepository.instance;
+    data.library = Future.value(
+      Library(categories: [])
+        ..books.add(TextBook(title: 'ספר', author: 'מחבר ממופה', id: 7)),
+    );
+    addTearDown(data.invalidateLibraryCache);
+    final bios = BiographiesRepository.instance;
+    addTearDown(bios.invalidateBundle);
+    final payload = samplePayload()
+      ..['entries'] = [
+        {
+          'id': 'Q26456',
+          'name': 'מחבר ממופה',
+          'died': {'gregorian': '1105'},
+        },
+      ];
+    await File(dest).writeAsBytes(encodeBundle(payload));
+    final bundle = bios.loadBundle();
+    await bundle;
+    final chronology = BookChronologyRepository(biographies: bios);
+    await chronology.warmUpDeathYearsById();
+    expect(chronology.cachedDeathYearById(7), isNull);
+
     final mapping = jsonEncode({
       'version': 1,
-      'authors': {'רש״י': 'Q26456'},
+      'authors': {'מחבר ממופה': 'Q26456'},
     });
     var body = mapping;
     final client = MockClient((request) async {
@@ -78,6 +110,10 @@ void main() {
 
     await downloader.refreshAuthorLinks();
     expect(await linksFile.readAsString(), mapping);
+    await chronology.warmUpDeathYearsById();
+    expect(chronology.cachedDeathYearById(7), 1105);
+    expect(bios.loadBundle(), same(bundle));
+
     body = '{"version":2,"authors":{}}';
     await expectLater(downloader.refreshAuthorLinks(), throwsFormatException);
     expect(await linksFile.readAsString(), mapping);

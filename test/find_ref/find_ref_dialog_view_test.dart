@@ -91,6 +91,11 @@ class _FakeRepository implements FindRefRepository {
   @override
   Future<void> prewarmGlobalAltToc() async {}
 
+  int deathYearWarmUps = 0;
+
+  @override
+  Future<void> prewarmDeathYears() async => deathYearWarmUps++;
+
   @override
   void dispose() {}
 
@@ -135,6 +140,9 @@ class _GatedRepository implements FindRefRepository {
 
   @override
   Future<void> prewarmGlobalAltToc() async {}
+
+  @override
+  Future<void> prewarmDeathYears() async {}
 
   @override
   void dispose() {}
@@ -681,6 +689,16 @@ void main() {
     });
   });
 
+  testWidgets(
+    'פתיחת הדיאלוג מתחילה לטעון את שנות הפטירה, לפני ההקשה הראשונה (#6877)',
+    (tester) async {
+      final repository = _FakeRepository(const []);
+      await _pumpDialog(tester, repository: repository);
+      expect(repository.deathYearWarmUps, 1);
+      expect(repository.calls, 0);
+    },
+  );
+
   testWidgets('שדה ריק מתעדכן ברישום ובהסרת כפתור תוסף', (tester) async {
     final registry = PluginSearchFieldActionsRegistry.instance;
     addTearDown(() => registry.removeAll('voice'));
@@ -738,9 +756,9 @@ void main() {
       );
 
       final sessions = PluginSearchFieldSessionService.instance;
-      final binding =
-          tester.state(find.byType(PluginSearchFieldActions))
-              as PluginSearchFieldBinding;
+      final binding = tester.state(
+        find.byType(PluginSearchFieldActions),
+      ) as PluginSearchFieldBinding;
       final session = sessions.sessionFor(binding, 'voice', 'dictate')!;
       sessions.setFieldText('voice', session.id, 'שמות פרק ב');
       await tester.pump(_pastDebounce);

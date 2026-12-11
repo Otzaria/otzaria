@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
@@ -132,6 +133,8 @@ FindRefRepository buildFindRefRepository({bool respectHiddenLibrary = true}) {
     cachedEraOrder: (bookId) => GenerationCache.instance.isLoaded
         ? GenerationCache.instance.getOrderForBook(bookId, BookSource.official)
         : null,
+    cachedDeathYear: BookChronologyRepository.instance.cachedDeathYearById,
+    warmUpDeathYears: BookChronologyRepository.instance.warmUpDeathYearsById,
     getBookEras: (bookTitles) async {
       final request = await searchWorker();
       repository.throwIfSearchGenerationCancelled(request.epoch);

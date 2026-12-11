@@ -1,14 +1,20 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
 import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
+
+import '../../helpers/memory_settings_cache.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -69,7 +75,11 @@ void main() {
   });
   tearDown(() async => temporary.delete(recursive: true));
 
-  BookChronologyRepository repository(List<Book> books) {
+  BiographiesRepository biographies(
+    List<Book> books, {
+    void Function()? onBundleRead,
+    bool useApplicationCatalog = false,
+  }) {
     final payload = {
       'format': 'biographies-app',
       'version': 1,
@@ -90,19 +100,31 @@ void main() {
       'version': 1,
       'authors': {'א': 'a', 'alias': 'a', 'ב': 'b'},
     };
-    return BookChronologyRepository(
-      biographies: BiographiesRepository(
-        updatedPathProvider: () async => '${temporary.path}/absent.json.gz',
-        libraryBooks: () async => books,
-        loadAsset: (key) async => ByteData.sublistView(
+    return BiographiesRepository(
+      updatedPathProvider: () async => '${temporary.path}/absent.json.gz',
+      libraryBooks: useApplicationCatalog ? null : () async => books,
+      loadAsset: (key) async {
+        if (key == BiographiesRepository.bundledAssetKey) onBundleRead?.call();
+        return ByteData.sublistView(
           Uint8List.fromList(
             key == AuthorBiographyLinks.assetKey
                 ? utf8.encode(jsonEncode(links))
                 : gzip.encode(utf8.encode(jsonEncode(payload))),
           ),
-        ),
-      ),
+        );
+      },
     );
+  }
+
+  BookChronologyRepository repository(List<Book> books) =>
+      BookChronologyRepository(biographies: biographies(books));
+
+  Future<int?> loadedYear(BookChronologyRepository repo, int bookId) async {
+    // הטעינה קוראת קבצים (I/O אמיתי), ולכן ממתינים בזמן אמת ולא בתור האירועים.
+    for (var i = 0; i < 250 && repo.cachedDeathYearById(bookId) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    return repo.cachedDeathYearById(bookId);
   }
 
   test('resolves explicit author mappings without fuzzy matching', () async {
@@ -172,6 +194,88 @@ void main() {
       expect((await repository(books).forBooks(books)).values, [1204, 1500]);
     },
   );
+
+  test('cached years by book id load once in the background (#6877)', () async {
+    final books = [
+      TextBook(title: 'ישן', author: 'א', id: 7),
+      TextBook(title: 'חדש', author: 'ב', id: 8),
+      TextBook(title: 'לא ידוע', author: 'מחבר', id: 9),
+    ];
+    final repo = repository(books);
+    // הקריאה הראשונה מתחילה טעינה ואינה ממתינה לה.
+    expect(repo.cachedDeathYearById(7), isNull);
+    expect(await loadedYear(repo, 7), 1204);
+    expect(repo.cachedDeathYearById(8), 1500);
+    expect(repo.cachedDeathYearById(9), isNull);
+  });
+
+  test('a warm-up loads the years before the first lookup (#6877)', () async {
+    final repo = repository([TextBook(title: 'ישן', author: 'א', id: 7)]);
+    await repo.warmUpDeathYearsById();
+    expect(repo.cachedDeathYearById(7), 1204);
+  });
+
+  test('reused book ids follow the current library while warming', () async {
+    await Settings.init(cacheProvider: MemorySettingsCache());
+    final data = DataRepository.instance;
+    addTearDown(data.invalidateLibraryCache);
+    Library catalog(String author) =>
+        Library(categories: [])
+          ..books.add(TextBook(title: 'ספר', author: author, id: 7));
+    final repo = BookChronologyRepository(
+      biographies: biographies([], useApplicationCatalog: true),
+    );
+
+    data.library = Future.value(catalog('א'));
+    await repo.warmUpDeathYearsById();
+    expect(repo.cachedDeathYearById(7), 1204);
+
+    final oldCatalog = Completer<Library>();
+    data.library = oldCatalog.future;
+    expect(repo.cachedDeathYearById(7), isNull);
+    final oldWarmUp = repo.warmUpDeathYearsById();
+    addTearDown(() {
+      if (!oldCatalog.isCompleted) oldCatalog.complete(catalog('א'));
+    });
+
+    data.library = Future.value(catalog('ב'));
+    await repo.warmUpDeathYearsById();
+    expect(repo.cachedDeathYearById(7), 1500);
+    oldCatalog.complete(catalog('א'));
+    await oldWarmUp;
+    expect(repo.cachedDeathYearById(7), 1500);
+  });
+
+  test(
+    'the years by book id do not keep the biographies bundle (#6877)',
+    () async {
+      var reads = 0;
+      final bios = biographies([
+        TextBook(title: 'ישן', author: 'א', id: 7),
+      ], onBundleRead: () => reads++);
+      expect(
+        await loadedYear(BookChronologyRepository(biographies: bios), 7),
+        1204,
+      );
+      expect(reads, 1);
+      // החבילה המפוענחת לא נשמרה: מסך הביוגרפיות קורא אותה מחדש.
+      expect(await bios.loadAll(), hasLength(2));
+      expect(reads, 2);
+    },
+  );
+
+  test('a bundle that a view already loaded is not decoded again', () async {
+    var reads = 0;
+    final bios = biographies([
+      TextBook(title: 'ישן', author: 'א', id: 7),
+    ], onBundleRead: () => reads++);
+    await bios.loadAll();
+    expect(
+      await loadedYear(BookChronologyRepository(biographies: bios), 7),
+      1204,
+    );
+    expect(reads, 1);
+  });
 
   test('missing biographies preserve availability of the catalog', () async {
     final repo = BookChronologyRepository(

@@ -196,6 +196,7 @@ class FindRefRankKey<T> {
     this.directNameMatch = false,
     this.exactAliasMatch = false,
     this.namesBook = false,
+    this.deathYear,
   });
 
   final T item;
@@ -238,6 +239,10 @@ class FindRefRankKey<T> {
 
   /// הספר כותב בגרשיים את מילות השאילתה שנכתבו בגרשיים ("רמב"ם" ולא "רמבם").
   final bool punctuationAgrees;
+
+  /// שנת פטירת המחבר של ספר רשמי (BookChronologyRepository); null כשאינה
+  /// ידועה.
+  final int? deathYear;
 
   /// התאמת תת-מחרוזת בשם הספר, שהזנב של שאילתת מילה-אחת שומר לה מקום.
   bool isSubstringMatch(String query) =>
@@ -383,6 +388,15 @@ int compareFindRefRank(
 ) {
   final rel = compareFindRefRelevance(a, b, query);
   if (rel != 0) return rel;
+  // שנת פטירה מסדרת רק תוצאות שקולות של מפרשים, אחרי המדף והספציפיות.
+  // קבוצת השקולים בחיתוך נקבעת לפי compareFindRefRelevance.
+  if (a.bookRank.foundationalTier == null && a.deathYear != b.deathYear) {
+    final aYear = a.deathYear;
+    final bYear = b.deathYear;
+    if (aYear == null) return 1;
+    if (bYear == null) return -1;
+    return aYear.compareTo(bYear);
+  }
   return compareFindRefDisplayOrder(
     a.reference,
     a.segment,
