@@ -2592,7 +2592,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             previousContent: previousContinuousState?.content,
             previousLoadedLineFlags: previousContinuousState?.loadedLineFlags,
             ranges: [
-              if (!hasTrackedFlags && nextContent.isNotEmpty)
+              if ((!hasTrackedFlags || flags.length < content.length) &&
+                  nextContent.isNotEmpty)
                 (first: 0, last: nextContent.length - 1)
               else
                 for (final range in applicable)
@@ -2606,7 +2607,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
                     ),
             ],
           ),
-        ),
+        )..reuseNegativeNikudScan(currentState),
         // סורקים הערות רק בטווחים החדשים, בלי לחזור על כל הספר.
         scanOnly: [for (final range in applicable) ...range.lines],
       ),

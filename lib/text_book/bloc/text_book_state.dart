@@ -7,7 +7,7 @@ import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
-    show getTitleFromPath;
+    show getTitleFromPath, hasNikud;
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -641,6 +641,56 @@ class TextBookLoaded extends TextBookState {
   TextDisplayProfile get commentaryDisplayProfile =>
       displayProfile(target: TextTarget.commentary);
 
+  static final Expando<_NikudScan> _nikudScans = Expando<_NikudScan>();
+
+  /// האם בשורות שנטענו יש ניקוד או טעמים. הסריקה נשמרת לכל גרסת תוכן,
+  /// והניקוד נשמר ב-[content] גם כשהוא מוסתר בתצוגה.
+  bool get contentHasNikud {
+    final cached = _cachedNikudScan;
+    final found = cached?.found;
+    if (found != null) return found;
+
+    final result = cached == null
+        ? _rangeHasNikud(0, content.length - 1)
+        : cached.ranges.any((range) => _rangeHasNikud(range.first, range.last));
+    _nikudScans[content] = _NikudScan(contentVersion, loadedLineFlags, result);
+    return result;
+  }
+
+  _NikudScan? get _cachedNikudScan {
+    final cached = _nikudScans[content];
+    if (cached != null &&
+        cached.version == contentVersion &&
+        identical(cached.loadedLineFlags, loadedLineFlags)) {
+      return cached;
+    }
+    return null;
+  }
+
+  /// מעביר לסריקה הבאה רק את הטווחים שהשתנו כשאין ניקוד בתוכן הקודם.
+  void reuseNegativeNikudScan(TextBookLoaded previous) {
+    final changes = contentChanges;
+    if (changes == null ||
+        changes.fromVersion != previous.contentVersion ||
+        contentVersion != changes.fromVersion + 1 ||
+        previous._cachedNikudScan?.found != false) {
+      return;
+    }
+    _nikudScans[content] = _NikudScan(
+      contentVersion,
+      loadedLineFlags,
+      null,
+      ranges: changes.ranges,
+    );
+  }
+
+  bool _rangeHasNikud(int first, int last) {
+    for (var i = first; i <= last && i < content.length; i++) {
+      if (isContentLineLoaded(i) && hasNikud(content[i])) return true;
+    }
+    return false;
+  }
+
   bool get removeNikud => bodyDisplayProfile.removeNikud;
   bool get removePunctuation => bodyDisplayProfile.removePunctuation;
   bool get commentaryRemoveNikud => commentaryDisplayProfile.removeNikud;
@@ -1039,4 +1089,18 @@ class TextBookLoaded extends TextBookState {
     highlightRange,
     permanentHighlightLine,
   ];
+}
+
+class _NikudScan {
+  final int version;
+  final List<bool>? loadedLineFlags;
+  final bool? found;
+  final List<ContentLineRange> ranges;
+
+  const _NikudScan(
+    this.version,
+    this.loadedLineFlags,
+    this.found, {
+    this.ranges = const [],
+  });
 }
