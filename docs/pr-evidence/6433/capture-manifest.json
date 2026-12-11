@@ -1,0 +1,161 @@
+{
+  "issue": 6433,
+  "created_at": "2026-11-30T21:05:06.082257+00:00",
+  "source": {
+    "path": "lib/tools/biographies/widgets/biography_card.dart",
+    "baseline_commit": "be7cb3aaa8a7fc957c9844e1e7cefa40cbd35ce8",
+    "baseline_sha256": "978606fb4649a5dfe2728ffda6b93585cc587c9761074e2570717c74b7f0d976",
+    "product_sha256": "aa42392f8bcb708ea306b063be4ac0ed5078deff19f3109574e4faaa69137cc4"
+  },
+  "product_restored_byte_for_byte": true,
+  "runtime_fixture": "test/tools/biography_life_event_layout_test.dart",
+  "host": "macOS Flutter widget test",
+  "target_styling": "Windows",
+  "direction": "RTL",
+  "viewports": [
+    [
+      360,
+      900
+    ],
+    [
+      1200,
+      900
+    ]
+  ],
+  "themes": [
+    "light",
+    "dark",
+    "white"
+  ],
+  "text_scales": [
+    1.0,
+    1.3
+  ],
+  "fonts": "Bundled Rubik under Segoe UI with bundled icons; test/support/golden_fonts.dart.",
+  "content": "Actual BiographyCard widgets. Public v0.3.1 birth fields for Q723557/Q958426 plus a labelled synthetic full-date example.",
+  "isolation": "Under test/; every run asserts and logs the temporary otzaria_test_data_ root. No real profile, notes, books or external links.",
+  "limits": "Component screenshots, not a full installed app or a physical Windows machine.",
+  "reproduce": "Run the recorded layout test with OTZARIA_BIOGRAPHY_DATE_CAPTURE_PHASE=before or after. Before uses the recorded dev BiographyCard blob; restore the validated product byte-for-byte before after. Outputs are in build/issue6433-visual.",
+  "images": [
+    {
+      "path": "before-light-360-x1.0.png",
+      "sha256": "94e2aa860ef3dfe22b7759a20a77b537e3e9337ba6f485f96b523def57e9fa77",
+      "bytes": 23807
+    },
+    {
+      "path": "before-light-360-x1.3.png",
+      "sha256": "5aaa4b55ee6eec1a479157e22fdb6c228194fa5febc247118ef8dc2590a7f507",
+      "bytes": 27838
+    },
+    {
+      "path": "before-light-1200-x1.0.png",
+      "sha256": "b6b57cac6497d0a5e9971d90dcbefc918e0fdcb24b85363b5ec7d80fea547982",
+      "bytes": 28059
+    },
+    {
+      "path": "before-light-1200-x1.3.png",
+      "sha256": "81621e18fa5850f3d3e8939a2dddac51f5b6b10e276fd7a0a9748b0f40edc4d6",
+      "bytes": 32245
+    },
+    {
+      "path": "before-dark-360-x1.0.png",
+      "sha256": "9300f8a1175d80055f3087f302f2172fca0bbdf9a41d1b7db5d46a234a2d1993",
+      "bytes": 23791
+    },
+    {
+      "path": "before-dark-360-x1.3.png",
+      "sha256": "2c813e3c261319de07b85a90c0aacc1a47d807ccfb6de4c2b8ffda9162ae9582",
+      "bytes": 27777
+    },
+    {
+      "path": "before-dark-1200-x1.0.png",
+      "sha256": "ac60c46ea1f9fab98f8ee9edb2da9f2803165608c60532e9b66f8dc6539acfc8",
+      "bytes": 28099
+    },
+    {
+      "path": "before-dark-1200-x1.3.png",
+      "sha256": "7a2cd0fc890a86ebaae02bc37f0ba8bb33eb3c259dd1b4f18311f23e1df231d2",
+      "bytes": 32368
+    },
+    {
+      "path": "before-white-360-x1.0.png",
+      "sha256": "dbb7fffb96fd08428cfe87d53cd8c88586acacff8deb4ff72c5035bba30db120",
+      "bytes": 22399
+    },
+    {
+      "path": "before-white-360-x1.3.png",
+      "sha256": "bed5583fcce46810a04f891758f51f603e0545182ec595ef55c50eeb919674a6",
+      "bytes": 26075
+    },
+    {
+      "path": "before-white-1200-x1.0.png",
+      "sha256": "b3efd73c4c9374670751a11e55a8261db17efa89a22627cf8418422f6df888a7",
+      "bytes": 27314
+    },
+    {
+      "path": "before-white-1200-x1.3.png",
+      "sha256": "f44f559ea2fc506ff3c1b53cb6e10dee9f6c129ae4830ab1d797e103c470c4c3",
+      "bytes": 31069
+    },
+    {
+      "path": "after-light-360-x1.0.png",
+      "sha256": "5a606a0f90e8e5620a2cc062d04313535727beeaedb18d3ca64f6e329ee3724c",
+      "bytes": 38562
+    },
+    {
+      "path": "after-light-360-x1.3.png",
+      "sha256": "c0d6528edf5cc1e52cac95d3c54b1653271e04d9629ec4d9601fe482614177cb",
+      "bytes": 51477
+    },
+    {
+      "path": "after-light-1200-x1.0.png",
+      "sha256": "6e916f2480028b25fdc7974e33df45bca4dacb577ba9a4d87e98b4fbbbd9a637",
+      "bytes": 41029
+    },
+    {
+      "path": "after-light-1200-x1.3.png",
+      "sha256": "2aaffcb6526e7c86f99c4926a9b1933e2abcb85dd9ce86c4e78fb83432042acf",
+      "bytes": 49185
+    },
+    {
+      "path": "after-dark-360-x1.0.png",
+      "sha256": "18887ac216c3b6b85663a10ba93a26ec8dbb443ebc258c49102c50d7db5e6397",
+      "bytes": 38409
+    },
+    {
+      "path": "after-dark-360-x1.3.png",
+      "sha256": "b58d7b83212c487e6e2fdc9c75872475d2f151383a981c49621b928583d91ca6",
+      "bytes": 52137
+    },
+    {
+      "path": "after-dark-1200-x1.0.png",
+      "sha256": "45cfbc1a256cd0b914094aa053f6f9c75a155bbf21a5a7b33d163585aadceadb",
+      "bytes": 41460
+    },
+    {
+      "path": "after-dark-1200-x1.3.png",
+      "sha256": "c8954fd1c99a9865908cc6cb9ecfb013e107cc928be8f410cba5e9b9af057720",
+      "bytes": 49958
+    },
+    {
+      "path": "after-white-360-x1.0.png",
+      "sha256": "a7db61f01d261436db00971830f793353ca30ec6fc30cb1c312e2d88f9b61f2f",
+      "bytes": 36690
+    },
+    {
+      "path": "after-white-360-x1.3.png",
+      "sha256": "ecfb31de82cc171b6ee39333915fff0b2dbf3307d9bb46ef598ec0333df5852b",
+      "bytes": 48072
+    },
+    {
+      "path": "after-white-1200-x1.0.png",
+      "sha256": "114b4bf84e55b957eb8e37440f4428fd543907408b1c9c09a7ac861d17e1b043",
+      "bytes": 38497
+    },
+    {
+      "path": "after-white-1200-x1.3.png",
+      "sha256": "2fe9bca758a8f009005a1b7f699883a968acdbd31bc358183053a12e8adc78a2",
+      "bytes": 47164
+    }
+  ]
+}
