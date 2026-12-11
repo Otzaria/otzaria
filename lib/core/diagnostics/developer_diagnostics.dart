@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/diagnostics/process_tree_sampler.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
+import 'package:otzaria/core/diagnostics/ticker_census.dart';
 import 'package:otzaria/core/info/os_version.dart';
 import 'package:otzaria/core/startup_timeline.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
@@ -250,6 +251,11 @@ class DeveloperDiagnostics {
   /// The current search tab's results, for app reports only.
   Map<String, Object?>? Function()? searchResultsProvider;
 
+  /// How often the ticker census runs; each run walks the whole element tree.
+  static const tickerCensusEveryTicks = 10;
+  int _ticksUntilTickerCensus = 0;
+  int _lastMaxTickers = -1;
+
   late String outputPath = _defaultOutputPath();
 
   /// Lists the WebView processes; registered by the plugin layer.
@@ -475,9 +481,32 @@ class DeveloperDiagnostics {
     _processes = null;
     _processesAt = null;
     _ticksUntilProcessSample = 0;
+    _ticksUntilTickerCensus = 0;
+    _lastMaxTickers = -1;
     _processesFresh = false;
     _processSampleFailureLogged = false;
     _processSampling = null;
+  }
+
+  /// Writes the per-`TickerMode` ticker counts every [tickerCensusEveryTicks]
+  /// ticks, only when the largest count changed.
+  void _maybeWriteTickerCensus() {
+    if (_ticksUntilTickerCensus-- > 0) return;
+    _ticksUntilTickerCensus = tickerCensusEveryTicks - 1;
+    final root = WidgetsBinding.instance.rootElement;
+    if (root == null) return;
+    final buckets = censusTickerModes(root)
+      ..sort((a, b) => b.tickers.compareTo(a.tickers));
+    final maxTickers = buckets.isEmpty ? 0 : buckets.first.tickers;
+    if (maxTickers == _lastMaxTickers) return;
+    _lastMaxTickers = maxTickers;
+    _write({
+      'type': 'ticker_census',
+      't': _elapsedMs,
+      'modes': buckets.length,
+      'maxTickers': maxTickers,
+      'top': [for (final b in buckets.take(5)) b.toJson()],
+    });
   }
 
   /// psapi.dll וה-COM של WebView2 נטענים בדגימה הראשונה — לכן רק אחרי reveal.
@@ -555,6 +584,7 @@ class DeveloperDiagnostics {
     }
     final startup = StartupTimeline.instance.toJson();
     _maybeSampleProcesses(revealed: startup['revealMs'] != null);
+    _maybeWriteTickerCensus();
     final cutoff = DateTime.now().subtract(window);
     while (_samples.isNotEmpty && _samples.first.$1.isBefore(cutoff)) {
       _samples.removeFirst();
