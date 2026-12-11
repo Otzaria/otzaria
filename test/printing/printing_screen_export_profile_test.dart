@@ -159,6 +159,9 @@ Future<T> _settlePrinting<T>(WidgetTester tester, Future<T> future) async {
   return result;
 }
 
+/// word/footnotes.xml של הייצוא האחרון ב-[_exportWord].
+String _lastWordFootnotesXml = '';
+
 /// מייצא את הספר ל-Word ממסך ההדפסה לפי [profile] ומחזיר את word/document.xml.
 Future<String> _exportWord(
   WidgetTester tester,
@@ -246,6 +249,9 @@ Future<String> _exportWord(
   final archive = ZipDecoder().decodeBytes(picker.bytes!);
   final xml = utf8.decode(
     archive.findFile('word/document.xml')!.content as List<int>,
+  );
+  _lastWordFootnotesXml = utf8.decode(
+    archive.findFile('word/footnotes.xml')!.content as List<int>,
   );
   await tester.pumpWidget(const SizedBox());
   await drainPrintingRasterQueue(tester);
@@ -512,7 +518,13 @@ void main() {
     ).findAllElements('w:t').map((element) => element.innerText).join();
     expect(text, contains(anchorMarkerText(first)!));
     expect(text, contains(anchorMarkerText(second)!));
-    expect(text, contains(anchorMarkerText(insideNote)!));
+    // הערת הספר היא הערת שוליים ב-Word, והציון שבתוכה עובר איתה (issue #6990).
+    expect(text, isNot(contains('גוף')));
+    final footnotes = XmlDocument.parse(
+      _lastWordFootnotesXml,
+    ).findAllElements('w:t').map((element) => element.innerText).join();
+    expect(footnotes, contains(anchorMarkerText(insideNote)!));
+    expect(footnotes, contains('גוף'));
     expect(text, isNot(contains(anchorMarkerText(empty)!)));
     for (final (seed, brightness) in [
       (AppSeedColors.defaultLight, Brightness.light),
