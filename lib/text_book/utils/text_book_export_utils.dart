@@ -35,39 +35,69 @@ class TextBookExportRequest {
        bookNotes = bookNotes ?? BookNotes.empty;
 }
 
+/// שורת ייצוא: הטקסט עם סימני ההערות בלבד, וגופי ההערות כטקסט נקי.
+typedef TextBookExportLine = ({String text, List<String> notes});
+
 /// שורות הספר לייצוא: מופעי השמות לפי `lineIndex` על השורה הגולמית, הערות
 /// המסד בחזרה בשורה, ואחריהם פרופיל הייצוא (כולל ה-regex של שם הוי"ה).
-List<String> textBookExportLines(
+/// גופי ההערות יוצאים מהשורה — בשורה נשאר רק הסימן, כמו בקורא.
+List<TextBookExportLine> textBookExportLines(
   TextBookExportRequest request, {
   required bool stripHtml,
 }) {
   final profile = request.profile;
   final lines = request.rawContent.split('\n');
-  for (var i = 0; i < lines.length; i++) {
-    final stored = applyStoredLineData(
-      lines[i],
-      i,
-      names: request.divineNames,
-      notes: request.bookNotes,
-      substituteOtherNames: profile.substituteDivineNames,
-      holyNameStyle: profile.replaceHolyNames ? profile.holyNameStyle : null,
-    );
-    lines[i] = applyTextBookExportProfile(
-      stored,
-      profile: profile,
-      stripHtml: stripHtml,
-    );
-  }
-  return lines;
+  return [
+    for (var i = 0; i < lines.length; i++)
+      _exportLine(
+        applyStoredLineData(
+          lines[i],
+          i,
+          names: request.divineNames,
+          notes: request.bookNotes,
+          substituteOtherNames: profile.substituteDivineNames,
+          holyNameStyle: profile.replaceHolyNames
+              ? profile.holyNameStyle
+              : null,
+        ),
+        profile,
+        stripHtml: stripHtml,
+      ),
+  ];
 }
 
-/// תוכן קובץ הטקסט של ייצוא ספר שלם. בקובץ טקסט אין שבירת שורות לשמור מפניה,
-/// ולכן המקף נשאר רגיל; ב-Word מחבר המילים נשאר.
+TextBookExportLine _exportLine(
+  String stored,
+  TextDisplayProfile profile, {
+  required bool stripHtml,
+}) {
+  final split = splitInlineNotes(stored);
+  return (
+    text: applyTextBookExportProfile(
+      split.line,
+      profile: profile,
+      stripHtml: stripHtml,
+    ),
+    notes: [
+      for (final note in split.notes)
+        applyTextBookExportProfile(note, profile: profile, stripHtml: true),
+    ],
+  );
+}
+
+/// תוכן קובץ הטקסט של ייצוא ספר שלם; כל הערה בשורה משלה אחרי השורה שלה.
+/// בקובץ טקסט אין שבירת שורות לשמור מפניה, ולכן המקף נשאר רגיל; ב-Word מחבר
+/// המילים נשאר.
 String createTextBookTextExport(TextBookExportRequest request) =>
     request.rawContent.isEmpty
     ? ''
     : withoutDivineNameJoiners(
-        textBookExportLines(request, stripHtml: true).join('\n'),
+        [
+          for (final line in textBookExportLines(request, stripHtml: true)) ...[
+            line.text,
+            ...line.notes,
+          ],
+        ].join('\n'),
       );
 
 /// מנקה שם ספר כך שיהיה תקין כשם קובץ במערכות הקבצים הנתמכות.

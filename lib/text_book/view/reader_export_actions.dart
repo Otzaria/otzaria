@@ -44,7 +44,15 @@ class _WordExportRequest {
 
 Uint8List _createTextBookWordExport(_WordExportRequest request) {
   final blocks = textBookExportLines(request.text, stripHtml: false)
-      .map((line) => PrintBlock(kind: PrintBlockKind.text, text: line))
+      .map(
+        (line) => PrintBlock(
+          kind: PrintBlockKind.text,
+          text: line.text,
+          footnotes: [
+            for (final note in line.notes) PrintFootnote(text: note),
+          ],
+        ),
+      )
       .toList(growable: false);
 
   return WordExportService.createWordDocument(

@@ -1271,8 +1271,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
     final fontSize = this.fontSize;
 
     final bookName = stripHtmlIfNeeded(
-      _applyTextTransforms(
-        _withStoredLineData(linesInRange(dataString, 0, 1).first, 0),
+      stripInlineNotes(
+        _applyTextTransforms(
+          _withStoredLineData(linesInRange(dataString, 0, 1).first, 0),
+        ),
       ),
     );
     final selectedStart = startLine.clamp(0, totalLines);
@@ -1771,11 +1773,18 @@ class _PrintingScreenState extends State<PrintingScreen> {
               names: _divineNames,
             )
           : _withStoredLineData(rawLine, i);
-      final lineText = _applyTextTransforms(preparedLine);
+      // בשורה רק סימני ההערות, כמו בקורא; גופי ההערות מתחתיה (ב-Word: הערות שוליים).
+      final line = splitInlineNotes(_applyTextTransforms(preparedLine));
       blocks.add({
         'kind': 'text',
-        'text': keepHtml ? lineText : stripHtmlIfNeeded(lineText),
+        'text': keepHtml ? line.line : stripHtmlIfNeeded(line.line),
       });
+      if (line.notes.isNotEmpty) {
+        blocks.add({'kind': 'noteTitle', 'title': 'הערות'});
+        for (final note in line.notes) {
+          blocks.add({'kind': 'note', 'text': stripHtmlIfNeeded(note).trim()});
+        }
+      }
       blocks.addAll(commentaryBlocks);
 
       if (_includePersonalNotes) {
@@ -1835,8 +1844,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
     // שומרים את תגיות ה-HTML — WordExportService ממיר אותן לעיצוב במסמך
     final totalLines = _lineCounts.of(dataString);
     var bookName = stripHtmlIfNeeded(
-      _applyTextTransforms(
-        _withStoredLineData(linesInRange(dataString, 0, 1).first, 0),
+      stripInlineNotes(
+        _applyTextTransforms(
+          _withStoredLineData(linesInRange(dataString, 0, 1).first, 0),
+        ),
       ),
     );
     if (bookName.trim().isEmpty) {

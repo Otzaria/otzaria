@@ -247,6 +247,16 @@ String stripInlineNotes(String html, {List<int>? sourceOffsets}) {
   return result.toString();
 }
 
+/// מפריד את גופי ההערות מהשורה, להדפסה ולייצוא: בשורה נשאר רק ה-<sup>, וכל
+/// הערה חוזרת עם הסימן שלה (כמו [notesForLines]), לפי סדר הקריאה.
+({String line, List<String> notes}) splitInlineNotes(String html) {
+  if (!html.contains('footnote')) return (line: html, notes: const []);
+  final notes = [
+    for (final body in _footnoteBodies(html)) _inlineNoteHtml(html, body),
+  ];
+  return (line: notes.isEmpty ? html : stripInlineNotes(html), notes: notes);
+}
+
 final _noteMarkerKeyword = RegExp(
   '(?:footnote|book-note)-marker|$storedNumberedNoteMarkerClass',
   caseSensitive: false,
