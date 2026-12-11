@@ -3230,20 +3230,19 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     );
   }
 
-  /// הקישורים נטענים לחלון שורות סביב המיקום. כשנטענו קישורים ואין בחלון
-  /// הזה אף קישור של המפרש — אין לו פירוש בקטע זה. בלי זה הטור הציג את תחילת
-  /// המפרש, או קישור רחוק שנשאר מחלון קודם, כלומר טקסט ממקום אחר (issue #7071).
+  /// חלון קישורים חדש נטען רק כשהנראה מתקרב לקצה הטעון, ולכן בודקים רק שורות
+  /// שבוודאות נטענו. אין בהן קישור של המפרש — אין לו פירוש בקטע זה.
   bool _noCommentaryHere(TextBookLoaded state) {
     if (_isNotesColumn || _superLinks != null) return false;
-    if (state.links.isEmpty || state.linksLoading) return false;
+    final visible = state.visibleIndices;
+    if (state.links.isEmpty || state.linksLoading || visible.isEmpty) {
+      return false;
+    }
     if (!identical(_lastLinks, state.links)) _refreshRelevantLinks(state);
-    final current = CommentarySyncHelper.getLogicalIndex(
-      _resolveCurrentMainIndex(state),
-      state.content,
-    );
+    const reload = TextBookBloc.linksReloadThresholdLines;
     return !_syncIndex.hasSourceBetween(
-      current - TextBookBloc.linkLookBehindLines,
-      current + TextBookBloc.linkLookAheadLines,
+      visible.reduce(math.min) - TextBookBloc.linkLookBehindLines + reload,
+      visible.reduce(math.max) + TextBookBloc.linkLookAheadLines - reload,
     );
   }
 

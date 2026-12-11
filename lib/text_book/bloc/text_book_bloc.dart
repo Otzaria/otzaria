@@ -72,7 +72,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   // הקישורים ובנייה מחדש של חלונית המפרשים על ה-thread שמצייר. הסף — ולא
   // גודל החלון — הוא שקובע את התדירות: טעינה כל ~120 שורות במקום כל ~20.
   /// כמה שורות אחורה נטענות סביב הנראה. חייב להיות ≥ [linksReloadThresholdLines].
-  /// צורת הדף בודקת לפיו אם יש למפרש פירוש בקטע (issue #7071).
+  /// צורת הדף בודקת לפיו (ולפי הסף) אם יש למפרש פירוש בקטע.
   static const int linkLookBehindLines = 150;
 
   /// כמה שורות קדימה נטענות סביב הנראה. חייב להיות ≥ [linksReloadThresholdLines],
@@ -80,7 +80,6 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   static const int linkLookAheadLines = 200;
 
   /// המרחק מקצה החלון הטעון שבו נטענת מנה חדשה. קובע את תדירות הטעינות.
-  @visibleForTesting
   static const int linksReloadThresholdLines = 120;
 
   /// כמה שורות מעבר לחלון הטעון נשמרים קישורים שנצברו. חייב להיות
