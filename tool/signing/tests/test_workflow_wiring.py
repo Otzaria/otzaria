@@ -19,6 +19,16 @@ SIGNING_SECRETS = re.compile(
 )
 
 
+def _json_tool_works():
+    """release_tag.sh needs jq or python3 inside bash; a Windows python3 App Execution Alias stub does not count."""
+    if not BASH:
+        return False
+    for probe in ("jq --version", "python3 -c pass"):
+        if subprocess.run([BASH, "-c", probe], capture_output=True).returncode == 0:
+            return True
+    return False
+
+
 def jobs(text):
     """{job name: text of its block}."""
     matches = list(re.finditer(r"^  ([a-z_0-9]+):\s*$", text, re.M))
@@ -40,6 +50,67 @@ class WorkflowWiringTest(unittest.TestCase):
     def setUpClass(cls):
         cls.text = WORKFLOW.read_text(encoding="utf-8")
         cls.jobs = jobs(cls.text)
+
+    def test_rpm_evidence_gets_the_throw_away_public_key_in_a_validation_run(self):
+        # The validation RPM is signed by a subkey; only its public key ties the subkey id to the authorized primary.
+        action = (WORKFLOW.parents[1] / "actions" / "validation-test-keys" / "action.yml").read_text(encoding="utf-8")
+        self.assertIn("VALIDATION_LINUX_RPM_PUBLIC_KEY=$out/otzaria-linux-rpm-signing-key.asc", action)
+        step = self.text.split("Record the native signature evidence (build_linux)", 1)[1].split("- name:", 1)[0]
+        self.assertIn('--public-key "$VALIDATION_LINUX_RPM_PUBLIC_KEY"', step)
+        self.assertIn("--method rpm", step)
+
+    def test_the_gate_checks_update_packages_against_the_version_tag_not_the_temporary_draft_tag(self):
+        # A validation draft is tagged signing-validation-<run>-<attempt>; its update packages still target the app's version tag.
+        step = self.text.split("cli.py gate --repository", 1)[1].split("--run-attempt", 1)[0]
+        self.assertIn('--update-target-tag "$UPDATE_TARGET_TAG"', step)
+        self.assertIn("UPDATE_TARGET_TAG=$(bash tool/version/release_tag.sh", self.text)
+        cli = (WORKFLOW.parents[2] / "tool" / "signing" / "release" / "cli.py").read_text(encoding="utf-8")
+        self.assertIn("release_tag=update_target_tag or tag", cli)
+
+    def _update_target_step(self):
+        return self.text.split("- name: Work out the tag the update packages target", 1)[1].split("\n      - name:", 1)[0]
+
+    @staticmethod
+    def _pubspec_version(root):
+        line = next(l for l in (root / "pubspec.yaml").read_text(encoding="utf-8").splitlines() if l.startswith("version:"))
+        return line.split()[1].split("+")[0]
+
+    def test_update_target_tag_is_written_once_from_the_official_version_and_never_from_an_input(self):
+        # No input, expression, job or workflow env may supply the value: the single writer is the derivation step.
+        self.assertEqual(len(re.findall(r"UPDATE_TARGET_TAG\s*:", self.text)), 0, "UPDATE_TARGET_TAG must not be set through an env mapping")
+        self.assertEqual(len(re.findall(r"UPDATE_TARGET_TAG=", self.text)), 1)
+        step = self._update_target_step()
+        self.assertNotIn("${{", step)
+        self.assertNotIn("inputs.", step)
+        self.assertIn("grep '^version:' pubspec.yaml", step)
+        self.assertIn('bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER"', step)
+        dispatch = self.text.split("workflow_dispatch:", 1)[1].split("\njobs:", 1)[0]
+        names = re.findall(r"^      ([a-z_0-9]+):\s*$", dispatch, re.M)
+        self.assertTrue(names, "workflow_dispatch inputs not found")
+        for name in names:
+            self.assertNotRegex(name, r"(?i)update|target", f"input {name} could steer the update target")
+        for line in self.text.splitlines():
+            if "inputs." in line:
+                self.assertNotIn("UPDATE_TARGET_TAG", line)
+
+    @unittest.skipUnless(BASH and _json_tool_works(), "bash with a working jq or python3 needed")
+    def test_update_target_tag_step_ignores_a_preset_environment_value(self):
+        import os
+        import tempfile
+
+        root = WORKFLOW.parents[2]
+        script = textwrap.dedent(self._update_target_step().split("run: |\n", 1)[1])
+        expected = subprocess.run(
+            [BASH, "tool/version/release_tag.sh", self._pubspec_version(root), "refs/heads/dev", "77"],
+            cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / "github_env"
+            env_file.write_text("", encoding="utf-8")
+            env = dict(os.environ, GITHUB_ENV=str(env_file), GITHUB_REF="refs/heads/dev", GITHUB_RUN_NUMBER="77",
+                       UPDATE_TARGET_TAG="9.9.9+1", INPUT_UPDATE_TARGET_TAG="9.9.9+1", RELEASE_TAG="9.9.9+1")
+            subprocess.run([BASH, "-c", script], cwd=root, env=env, check=True, capture_output=True)
+            self.assertEqual(env_file.read_text(encoding="utf-8").strip(), f"UPDATE_TARGET_TAG={expected}")
+        self.assertNotIn("9.9.9", expected)
 
     def test_every_iscc_call_goes_through_the_signing_arguments(self):
         calls = [l for l in self.text.splitlines() if '"$env:ISCC"' in l and "&" in l]
@@ -252,6 +323,84 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertIn('if: "!inputs.draft_only && env.SIGNING_VALIDATION != \'true\'"', published)
         self.assertIn("is_latest: ${{ steps.publish.outputs.is_latest }}", self.jobs["create_release"])
         self.assertIn("fetch-depth: 2", self.jobs["create_release"])
+
+    def test_there_is_no_transition_publish_exception_left(self):
+        self.assertNotIn("allow_transition_publish", self.text)
+        self.assertNotIn("SIGNING_ALLOW_TRANSITION_PUBLISH", self.text)
+        root = WORKFLOW.parents[2]
+        for relative in ("tool/release/latest_release_policy.py", "docs/security/OWNER-ACTIONS.md", "docs/security/code-signing.md",
+                         "docs/security/release-verification.md"):
+            body = (root / relative).read_text(encoding="utf-8")
+            self.assertNotIn("allow_transition_publish", body, relative)
+            self.assertNotIn("ALLOW_TRANSITION", body.upper(), relative)
+
+    def test_publishing_is_one_step_that_neither_a_draft_only_nor_a_validation_run_reaches(self):
+        publishers = [n for n, body in steps(self.jobs["create_release"]) if "latest_release_policy.py --publish" in body]
+        self.assertEqual(publishers, ["Publish the release"])
+        self.assertNotIn("--publish", "".join(body for name, job in self.jobs.items() if name != "create_release" for _, body in steps(job)))
+        publish = dict(steps(self.jobs["create_release"]))["Publish the release"]
+        self.assertIn("!inputs.draft_only", publish.split("run:", 1)[0])
+        self.assertIn("env.SIGNING_VALIDATION != 'true'", publish.split("run:", 1)[0])
+        # the gate's mode comes from policy.json (or is `enforce` in a validation run): no input or variable can lower it
+        gate = dict(steps(self.jobs["create_release"]))["Release verification gate"]
+        self.assertNotIn("--mode report", gate)
+        self.assertNotRegex(self.text.split("jobs:", 1)[0], r"\n      (mode|gate_mode|enforcement)\w*:")
+
+    def test_the_full_distribution_declaration_covers_production_and_a_declared_validation_only(self):
+        header = self.text.split("\non:", 1)[0]
+        expression = re.search(r"FULL_DISTRIBUTION: \$\{\{(.*?)\}\}\n", header, re.S).group(1)
+        for needle in ("github.repository == 'Otzaria/otzaria'", "inputs.create_release", "inputs.signing_validation != true", "inputs.build_windows",
+                       "inputs.build_linux", "inputs.build_android", "inputs.build_macos",
+                       "inputs.signing_validation == true && inputs.validation_full_distribution == true"):
+            self.assertIn(needle, expression)
+        self.assertNotIn("inputs.build_windows_arm64", expression, "ARM64 being off must not turn a Production run into a partial one")
+        declared = self.text.split("      validation_full_distribution:", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("type: boolean", declared)
+        self.assertIn("default: false", declared)
+
+    def test_arm64_policy_is_given_to_the_preflight_and_to_the_gate(self):
+        preflight = dict(steps(self.jobs["signing_preflight"]))["Check the signing policy for this run"]
+        gate = dict(steps(self.jobs["create_release"]))["Release verification gate"]
+        for body in (preflight, gate):
+            self.assertIn("ARM64_REQUESTED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64 }}", body)
+            self.assertIn('--windows-arm64-requested "$ARM64_REQUESTED" --full-distribution "$FULL_DISTRIBUTION"', body)
+        self.assertIn('--windows-arm64-result "$ARM64_RESULT"', gate)
+
+    def test_every_native_signer_of_a_validation_run_reaches_the_gate_from_the_job_that_made_it(self):
+        gate = dict(steps(self.jobs["create_release"]))["Release verification gate"]
+        env = gate.split("run:", 1)[0]
+        wanted = {
+            "SIGNING_TEST_FINGERPRINTS_ANDROID": ("needs.build_android.outputs.validation_android_fingerprint",),
+            "SIGNING_TEST_FINGERPRINTS_WINDOWS": tuple(f"needs.{j}.outputs.validation_windows_fingerprint"
+                                                       for j in ("build_windows", "build_windows_arm64", "build_windows_installer")),
+            "SIGNING_TEST_FINGERPRINTS_MACOS": ("needs.build_macos.outputs.validation_macos_fingerprint",),
+            "SIGNING_TEST_FINGERPRINTS_LINUX_RPM": ("needs.build_linux.outputs.validation_rpm_fingerprint_x86_64",
+                                                    "needs.build_linux.outputs.validation_rpm_fingerprint_aarch64"),
+        }
+        for name, sources in wanted.items():
+            line = re.search(rf"^\s+{name}: (.*)$", env, re.M)
+            self.assertIsNotNone(line, name)
+            for source in sources:
+                self.assertIn(source, line.group(1), name)
+        for source in ("validation_macos_fingerprint: ${{ steps.validation_macos_key.outputs.fingerprint }}",):
+            self.assertIn(source, self.jobs["build_macos"])
+        for arch in ("x86_64", "aarch64"):
+            self.assertIn(f"validation_rpm_fingerprint_{arch}: ${{{{ matrix.arch == '{arch}' && steps.validation_rpm_key.outputs.fingerprint || '' }}}}",
+                          self.jobs["build_linux"])
+        macos_key = dict(steps(self.jobs["build_macos"]))["Throw-away test signing key (macos)"]
+        rpm_key = dict(steps(self.jobs["build_linux"]))["Throw-away test signing key (linux-rpm)"]
+        self.assertIn("id: validation_macos_key", macos_key)
+        self.assertIn("id: validation_rpm_key", rpm_key)
+        action = (WORKFLOW.parents[1] / "actions" / "validation-test-keys" / "action.yml").read_text(encoding="utf-8")
+        for source in ("steps.macos.outputs.fingerprint", "steps.pgp.outputs.fingerprint"):
+            self.assertIn(source, action)
+
+    def test_no_test_key_is_in_the_production_keyring(self):
+        import json
+
+        keyring = json.loads((WORKFLOW.parents[2] / "tool" / "signing" / "keys" / "keyring.json").read_text(encoding="utf-8"))
+        self.assertEqual({k["environment"] for k in keyring["keys"]}, {"production"})
+        self.assertEqual(self.text.count("SIGNING_TEST_FINGERPRINTS_MACOS"), 1, "only the gate step takes the macOS test signer from outside the job")
 
     ENVIRONMENT_JOBS = ("signing_preflight", "build_windows", "build_windows_arm64", "build_windows_installer",
                         "build_macos", "build_linux", "create_release")

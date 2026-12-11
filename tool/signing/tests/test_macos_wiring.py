@@ -192,3 +192,23 @@ class MacosScriptsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MacosProviderDocsAgreeWithPolicyTest(unittest.TestCase):
+    """policy.json is the source of truth; the docs must name the same macOS provider and never present the other as current."""
+
+    DOCS = ("code-signing.md", "OWNER-ACTIONS.md", "signing-coverage.md", "fix-round-report.md")
+
+    def test_every_doc_that_states_the_macos_choice_names_the_policy_provider(self):
+        import json
+        policy = json.loads((ROOT / "tool" / "signing" / "policy.json").read_text(encoding="utf-8"))
+        provider = policy["signing"]["macos"]["provider"]
+        for name in self.DOCS:
+            text = (ROOT / "docs" / "security" / name).read_text(encoding="utf-8")
+            self.assertIn(provider, text, f"{name} does not mention the macOS provider from policy.json ({provider})")
+
+    def test_the_owner_actions_do_not_present_ad_hoc_as_the_macos_route(self):
+        text = (ROOT / "docs" / "security" / "OWNER-ACTIONS.md").read_text(encoding="utf-8")
+        line = next(l for l in text.splitlines() if l.startswith("* **macOS:**"))
+        self.assertIn("self_signed", line)
+        self.assertNotIn("המסלול הוא `ad_hoc`", line)
