@@ -175,6 +175,60 @@ Finder _horizontalDragGestureFinder() => find.byWidgetPredicate(
 );
 
 void main() {
+  group('מסלול קצר מגודל הסמן המינימלי (#7122)', () {
+    testWidgets('גלילה אופקית ברוחב 40 לא זורקת', (tester) async {
+      final controller = _InteractiveController();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 40,
+                height: 16,
+                child: PdfHorizontalScrollbar(
+                  controller: controller,
+                  trackThickness: 12,
+                  thumbColor: Colors.orange,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(_thumbFinder(Colors.orange)).width, 40);
+    });
+
+    testWidgets('גלילה אנכית בגובה 30 לא זורקת', (tester) async {
+      final controller = _InteractiveController();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 24,
+                height: 30,
+                child: PdfScrollbar(
+                  controller: controller,
+                  orientation: ScrollbarOrientation.right,
+                  trackThickness: 16,
+                  thumbMinSize: 40,
+                  thumbColor: Colors.green,
+                  scrollBoundsBuilder: (_) =>
+                      const Rect.fromLTWH(0, 0, 100, 1000),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(_thumbFinder(Colors.green)).height, 30);
+    });
+  });
+
   group('PdfScrollbar - לפני חיבור ל-viewer', () {
     testWidgets('גלילה אופקית לא קורסת לפני חיבור', (tester) async {
       final controller = PdfViewerController();
