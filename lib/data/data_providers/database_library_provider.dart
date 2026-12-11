@@ -1309,8 +1309,13 @@ List<Map<String, dynamic>> _loadAlternativeStructuresRowsInIsolate({
     );
     if (bookId == null) return const [];
 
+    // המחולל יוצר לעיתים מבנה בלי אף ערך (למשל "נושאים" בבן איש חי), והוא
+    // היה מוצג כלשונית ריקה. בלי טבלת הערכים אי אפשר לדעת, והמבנה נשאר.
+    final nonEmptyOnly = capabilities.hasColumn('alt_toc_entry', 'structureId')
+        ? ' AND EXISTS (SELECT 1 FROM alt_toc_entry e WHERE e.structureId = alt_toc_structure.id)'
+        : '';
     return db.select(
-      'SELECT * FROM alt_toc_structure WHERE bookId = ? ORDER BY id',
+      'SELECT * FROM alt_toc_structure WHERE bookId = ?$nonEmptyOnly ORDER BY id',
       [bookId],
     ).toMapList();
   } finally {
