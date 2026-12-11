@@ -252,7 +252,8 @@ String stripInlineNotes(String html, {List<int>? sourceOffsets}) {
 ({String line, List<String> notes}) splitInlineNotes(String html) {
   if (!html.contains('footnote')) return (line: html, notes: const []);
   final notes = [
-    for (final body in _footnoteBodies(html)) _inlineNoteHtml(html, body),
+    for (final body in _footnoteBodies(html))
+      _inlineNoteHtml(html, body, acrossClosings: true),
   ];
   return (line: notes.isEmpty ? html : stripInlineNotes(html), notes: notes);
 }
@@ -390,11 +391,17 @@ List<String> notesForLines(
 }
 
 // lastIndexOf ולא regex עם $: אחרת נצמד רצף של <sup>-ים קודמים עם התוכן שביניהם.
-String _inlineNoteHtml(String line, Match iMatch) {
+// [acrossClosings] — גם כשבין ה-</sup> לגוף יש רק תגי סגירה (סמן עטוף ב-<small>).
+String _inlineNoteHtml(
+  String line,
+  Match iMatch, {
+  bool acrossClosings = false,
+}) {
   final body = iMatch.group(1) ?? '';
   final closeIdx = _precedingSupClose(line, iMatch.start);
   if (closeIdx >= 0) {
-    final tail = line.substring(closeIdx + _supCloseTag.length, iMatch.start);
+    var tail = line.substring(closeIdx + _supCloseTag.length, iMatch.start);
+    if (acrossClosings) tail = tail.replaceAll(_inlineCloseTag, '');
     if (tail.trim().isEmpty) {
       final openIdx = line.lastIndexOf('<sup', closeIdx);
       if (openIdx >= 0) {
