@@ -35,6 +35,7 @@ const _booksItem = WorkStatusItem(
   message: 'התוכנה בתהליך אינדוקס',
   detail: 'התקדמות: 133/1633',
   progress: 0.08,
+  closeTooltip: 'סגור את החלונית: האינדקס ימשיך לפעול',
 );
 
 void main() {
@@ -99,7 +100,10 @@ void main() {
     expect(find.text('אינדוקס ספרים'), findsOneWidget);
     expect(find.text('אינדוקס קישורים'), findsOneWidget);
     expect(find.byType(DecoratedBox), findsWidgets);
-    expect(find.byTooltip('סגור'), findsOneWidget);
+    expect(
+      find.byTooltip('סגור את החלונית: האינדקס ימשיך לפעול'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('סגירה בכרטיס מסתירה את הכול לפי המנגנון הקיים', (tester) async {
@@ -108,7 +112,7 @@ void main() {
     startBuild();
     await tester.pump();
 
-    await tester.tap(find.byTooltip('סגור'));
+    await tester.tap(find.byTooltip('סגור את החלונית: האינדקס ימשיך לפעול'));
     await tester.pump();
     expect(cubit.state.isDismissed, isTrue);
     expect(find.text('אינדוקס קישורים'), findsNothing);

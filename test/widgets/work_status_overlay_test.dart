@@ -343,6 +343,67 @@ void main() {
       cubit.close();
     });
 
+    group('טולטיפ הסגירה', () {
+      Future<void> pumpWith(
+        WidgetTester tester,
+        List<WorkStatusItem> items,
+      ) async {
+        final cubit = WorkStatusCubit();
+        addTearDown(cubit.close);
+        items.forEach(cubit.upsert);
+        await tester.pumpWidget(_wrap(const WorkStatusOverlay(), cubit));
+        await tester.pump();
+      }
+
+      testWidgets('עבודה רצה מסבירה שהיא ממשיכה לפעול', (tester) async {
+        await pumpWith(tester, const [
+          WorkStatusItem(
+            id: 'a',
+            title: 'אינדוקס',
+            message: 'רץ',
+            closeTooltip: 'סגור את החלונית: האינדקס ימשיך לפעול',
+          ),
+        ]);
+        expect(
+          find.byTooltip('סגור את החלונית: האינדקס ימשיך לפעול'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('כשל מציג "סגור" בלבד', (tester) async {
+        await pumpWith(tester, const [
+          WorkStatusItem(
+            id: 'a',
+            title: 'הורדה',
+            message: 'נכשל',
+            kind: WorkStatusKind.failed,
+          ),
+        ]);
+        expect(find.byTooltip('סגור'), findsOneWidget);
+      });
+
+      testWidgets('עבודות שונות מקבלות ניסוח כללי', (tester) async {
+        await pumpWith(tester, const [
+          WorkStatusItem(
+            id: 'a',
+            title: 'אינדוקס',
+            message: 'רץ',
+            closeTooltip: 'סגור את החלונית: האינדקס ימשיך לפעול',
+          ),
+          WorkStatusItem(
+            id: 'b',
+            title: 'הורדה',
+            message: 'רץ',
+            closeTooltip: 'סגור את החלונית: ההורדה תמשיך לפעול',
+          ),
+        ]);
+        expect(
+          find.byTooltip('סגור את החלונית: העבודות ימשיכו לפעול'),
+          findsOneWidget,
+        );
+      });
+    });
+
     testWidgets('dismiss מסתיר את הכרטיס מבלי למחוק משימות', (tester) async {
       final cubit = WorkStatusCubit();
       cubit.upsert(
