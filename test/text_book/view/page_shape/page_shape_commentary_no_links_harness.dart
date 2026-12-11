@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -110,6 +111,68 @@ Future<void> expectNoRashiHere(
   // ...אלא אומר שאין לו פירוש בקטע הזה.
   expect(find.text('אין $_left בקטע זה'), findsOneWidget);
 }
+
+/// האם טור רש"י אומר שאין בו פירוש, כשרש"י מקושר רק לשורה [rashiSource]:
+/// פעם בפתיחה בשורה [openAt] וגלילה אל [scrollTo], ופעם בפתיחה ישירה ב-[scrollTo].
+/// הקישורים נטענים מחדש רק כשהנראה מתקרב לקצה החלון, ולכן ההחלטה חייבת להיות
+/// לפי שורות שבוודאות נטענו — אחרת אותו מקום מוצג אחרת לפי דרך ההגעה אליו.
+Future<({bool scrolled, bool opened})> rashiEmptyScrolledVsOpened(
+  WidgetTester tester, {
+  required int openAt,
+  required int scrollTo,
+  required int rashiSource,
+}) async {
+  final root = Directory.systemTemp.createTempSync('7071-');
+  AppPaths.debugOverrideDataRootPath(root.path);
+  addTearDown(() async {
+    AppPaths.debugOverrideDataRootPath(null);
+    LibraryProviderManager.instance.resetForTesting();
+    await root.delete(recursive: true);
+  });
+  final links = _linksWithRashiOn([rashiSource + 1]);
+  final empty = find.text('אין $_left בקטע זה');
+
+  Future<TextBookBloc> open(int index) async {
+    LibraryProviderManager.instance.resetForTesting();
+    final (bloc, _) = await _pumpPageShape(
+      tester,
+      initialIndex: index,
+      links: links,
+    );
+    await _pumpUntilLinksLoaded(tester, bloc);
+    return bloc;
+  }
+
+  final bloc = await open(openAt);
+  final lines = _tabOf(tester).lines;
+  unawaited(lines.scrollToLine(scrollTo, duration: Duration.zero));
+  await _pumpUntil(
+    tester,
+    () => (bloc.state as TextBookLoaded).visibleIndices.contains(scrollTo),
+  );
+  await _pumpUntilLinksLoaded(tester, bloc);
+  final scrolled = empty.evaluate().isNotEmpty;
+
+  await open(scrollTo);
+  return (scrolled: scrolled, opened: empty.evaluate().isNotEmpty);
+}
+
+Future<void> _pumpUntilLinksLoaded(
+  WidgetTester tester,
+  TextBookBloc bloc,
+) async {
+  await _pumpUntil(
+    tester,
+    () =>
+        _viewerFor(_right).evaluate().isNotEmpty &&
+        !(bloc.state as TextBookLoaded).linksLoading &&
+        (bloc.state as TextBookLoaded).links.isNotEmpty,
+  );
+  await tester.pumpAndSettle();
+}
+
+TextBookTab _tabOf(WidgetTester tester) =>
+    tester.widget<PageShapeScreen>(find.byType(PageShapeScreen)).tab!;
 
 Finder _viewerFor(String title) => find.byWidgetPredicate(
   (widget) =>
