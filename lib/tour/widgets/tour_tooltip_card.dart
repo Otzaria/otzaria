@@ -146,9 +146,7 @@ class TourTooltipCard extends StatelessWidget {
                             !isRestartEntry) ...[
                           AppIconButton(
                             tooltip: context.settingsText(
-                              isAutoPlaying
-                                  ? 'עצור הצגה אוטומטית'
-                                  : 'הצגה אוטומטית — מעבר אוטומטי בין השלבים כל 4 שניות',
+                              isAutoPlaying ? 'עצור הצגה אוטומטית' : 'הצגה אוטומטית — מעבר אוטומטי בין השלבים כל 4 שניות',
                             ),
                             onPressed: onToggleAutoPlay,
                             icon: Icon(
