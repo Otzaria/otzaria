@@ -548,8 +548,34 @@ mark{background:none;color:#b3171b;font-weight:700}
 .redit .rehint{margin:8px 6px 2px;font-size:11.5px;font-weight:300;color:var(--onv);line-height:1.45}
 .redit .tlrow .tlname{font-family:var(--ui);font-size:13.5px;display:flex;align-items:center;gap:7px}
 .redit .tlg .ib{color:var(--onv)}
-/* חץ הנתיב מצביע שמאלה, מן המדף אל תת־המדף (סמל החץ בגופן מצביע ימינה, ולכן הוא מוחזר כראי) */
-.crumbs .csep .i{transform:scaleX(-1)}
+
+/* ─── שתי תיבות בספרייה המשולבת (12.12) ─── */
+.sfields{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 8px 6px;border-bottom:1px solid var(--ov)}
+.sfld{display:flex;align-items:center;gap:7px;height:34px;padding-inline:12px 8px;border-radius:999px;background:var(--search);border:1px solid transparent}
+.sfld:focus-within{border-color:var(--primary);background:var(--surface)}
+.sfld>.i{color:var(--primary)}
+.sfld input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:13px}
+.sfld .nxt{display:inline-flex;color:var(--ov);transition:color .15s,transform .15s}
+.sfld.has .nxt{color:var(--gold-d);transform:translateX(2px)}
+.menu.sugg{width:290px;padding:4px;border-radius:10px}
+.menu.sugg .sg-row{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:6px 10px;border-radius:7px}
+.menu.sugg .sg-row b{font-family:var(--head);font-weight:400;font-size:15.5px;color:var(--ink)}
+.menu.sugg .sg-row small{font-size:11.5px;font-weight:300;color:var(--onv)}
+.menu.sugg .sg-row.on,.menu.sugg .sg-row:hover{background:var(--sc)}
+.menu.sugg .sg-none{padding:8px 10px;font-size:12px;color:var(--outline)}
+.menu.sugg .sg-foot{margin-top:2px;padding:5px 10px 3px;border-top:1px solid var(--ov);font-size:11px;font-weight:300;color:var(--onv)}
+
+/* ─── כפתור החיפוש שבעיון: כפתור פעולה (12.12) ─── */
+.iyun .isrch{height:30px;padding-inline:3px 14px;margin-inline-end:4px;border-radius:15px;background:var(--primary);color:#fff;font-size:13px;font-weight:600;
+  box-shadow:0 1px 2px rgba(46,28,8,.25),0 2px 6px rgba(46,28,8,.12);transition:background .15s,box-shadow .15s,transform .1s}
+.iyun .isrch:hover{background:#9c6e28;box-shadow:0 2px 4px rgba(46,28,8,.28),0 4px 12px rgba(46,28,8,.16)}
+.iyun .isrch:active{transform:translateY(1px)}
+.iyun .isrch .circ{position:relative;width:24px;height:24px;background:var(--gold);color:var(--ink)}
+.iyun .isrch .circ .plus{position:absolute;bottom:-3px;left:-3px;width:13px;height:13px;border-radius:50%;background:#fff;color:var(--primary);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px var(--primary)}
+.iyun .isrch .circ .plus .i{font-size:10px;width:10px;height:10px;line-height:10px;font-weight:700}
+/* תווית קבוצת לשוניות במתאר בלבד, כדי שלא תיראה ככפתור הפעולה */
+.glabel{background:transparent;color:var(--g);border:1px solid var(--g);font-weight:600}
+.iyun .isrch+.isep{width:1px;height:20px;background:var(--ov);margin-inline:6px 4px;align-self:center;flex:none}
 </style>
 </head>
 <body>
@@ -712,7 +738,7 @@ function placeBeside(m,anchor,bottom){
 /* ───── מצב ───── */
 const GROUP_COLORS=['#805610','#6f7556','#7a5a76'];
 const fresh=()=>({
-  variant:'new',plugbar:false,railItems:RAIL0(),infomode:1,full:'lib',parts:new Set(),
+  variant:'new',plugbar:false,sbq:'',sfq:'',railItems:RAIL0(),infomode:1,full:'lib',parts:new Set(),
   path:[],openSeries:null,eye:true,preview:null,bq:'',what:{book:true,author:true},match:0,
   tabs:[{n:1,t:'ברכות',g:1},{n:2,t:'רש"י על ברכות',g:1},{n:3,t:'שולחן ערוך אורח חיים',g:0}],tab:1,groups:{1:{name:'ברכות',closed:false}},nextTab:4,
   nav:true,comm:true,zoom:20,
@@ -876,14 +902,18 @@ function iyunHTML(compact,floating){
       +Object.entries(bs).map(([b,n])=>`<button class="sub"><b>${esc(b)}</b><span class="fc">${n}</span></button>`).join('')).join('')}</div></div>`;
   const peek=compact||!st.peek||!sel?'':`<div class="peek"><div class="ptools">${btn('noop','zin','הגדלה')}${btn('noop','zout','הקטנה')}<button class="ib" data-act="toLimud" data-v="${esc(sel.b)}" title="פתיחה בלימוד, לצד העיון">${ic('ext')}</button>${btn('peek','x','סגירה')}</div>
     <div class="pbody"><div style="font-weight:700">${esc(sel.b)} — ${esc(sel.w)}</div><p>${hl(esc(sel.x))}</p></div></div>`;
-  return `<section class="iyun ${compact?'compact':'full'} ${floating?'floating-side':''}" data-win="iyun"><div class="tabs"><button class="isrch" data-act="sdef" title="חיפוש חדש בתוכן הספרים"><span class="circ">${ic('srch','s')}</span><span class="lbl">חיפוש בתוכן הספרים</span></button>${tabs}<button class="ib tlbtn" data-act="menu-tabs" data-v="iyun" title="רשימת הלשוניות — סידור וקיבוץ">${ic('heads','s')}</button><span class="grow"></span>${wctl('iyun')}</div><div class="ibody">${facet}${compact?list:`<div class="rcol">${bar}${list}</div>`}${peek}</div></section>`;
+  return `<section class="iyun ${compact?'compact':'full'} ${floating?'floating-side':''}" data-win="iyun"><div class="tabs"><button class="isrch" data-act="sdef" title="פתיחת חיפוש חדש בתוכן הספרים"><span class="circ">${ic('srch','s')}<i class="plus">${ic('plus','s')}</i></span><span class="lbl">חיפוש חדש בתוכן הספרים</span></button><span class="isep"></span>${tabs}<button class="ib tlbtn" data-act="menu-tabs" data-v="iyun" title="רשימת הלשוניות — סידור וקיבוץ">${ic('heads','s')}</button><span class="grow"></span>${wctl('iyun')}</div><div class="ibody">${facet}${compact?list:`<div class="rcol">${bar}${list}</div>`}${peek}</div></section>`;
 }
 function sideLibHTML(){
   const rows=[];
   ROOT.shelves.forEach((s,i)=>{rows.push(`<button data-act="treeshelf" data-v="${i}">${ic('lib','s')}${esc(s.t)}</button>`);
     if(st.path[0]===i){s.shelves.forEach(x=>rows.push(`<button style="padding-inline-start:30px">${esc(x.t)}</button>`));
       s.books.forEach(b=>rows.push(`<button style="padding-inline-start:30px" data-act="open" data-v="${ALL.indexOf(b)}">${ic('limud','s')}${esc(b.t)}</button>`))}});
-  return `<aside class="sidelib" data-win="lib"><div class="phead">${ic('lib')}ספרייה<span class="grow"></span><button class="ib" data-act="close" data-v="lib" title="סגירה">${ic('x','s')}</button></div><div class="tree">${rows.join('')}</div></aside>`;
+  return `<aside class="sidelib" data-win="lib"><div class="phead">${ic('lib')}ספרייה<span class="grow"></span><button class="ib" data-act="close" data-v="lib" title="סגירה">${ic('x','s')}</button></div>
+    <div class="sfields">
+      <label class="sfld ${st.sbq?'has':''}">${ic('booksrch','s')}<input data-k="book" value="${esc(st.sbq)}" placeholder="ספר או מחבר" autocomplete="off"><span class="nxt" title="ההצעות נפתחות משמאל">${ic('next','s')}</span></label>
+      <label class="sfld ${st.sfq?'has':''}">${ic('find','s')}<input data-k="find" value="${esc(st.sfq)}" placeholder="מראה מקום, כגון: ברכות ב" autocomplete="off"><span class="nxt" title="ההצעות נפתחות משמאל">${ic('next','s')}</span></label>
+    </div><div class="tree">${rows.join('')}</div></aside>`;
 }
 function renderWins(){
   const w=$('#wins'),p=st.parts;let h='';
@@ -1122,12 +1152,48 @@ document.addEventListener('click',e=>{
 $('#bq').addEventListener('input',e=>{st.bq=e.target.value;renderLibrary()});
 /* המקורות הראשונים כסדרם בחלון «איתור מקורות» של היום */
 const SOURCES=[['ברכות','תלמוד בבלי, סדר זרעים'],['משנה ברכות','משנה, סדר זרעים'],['תלמוד ירושלמי ברכות','תלמוד ירושלמי, סדר זרעים'],['משנה תורה, הלכות ברכות','משנה תורה, ספר אהבה']];
+
+/* ───── הספרייה המשולבת: שתי תיבות, והצעות בתפריט משמאל לתיבה ───── */
+let suggSel=0;
+function sideSuggest(input){
+  const k=input.dataset.k,q=input.value.trim();st[k==='book'?'sbq':'sfq']=input.value;
+  input.closest('.sfld').classList.toggle('has',!!q);
+  if(!q){document.querySelectorAll('.menu.sugg').forEach(m=>m.remove());return}
+  let rows;
+  if(k==='book'){const f=fold(q,st.match);
+    rows=ALL.filter(b=>fold(b.t,st.match).includes(f)||fold(b.a,st.match).includes(f)).slice(0,8)
+      .map(b=>`<button class="sg-row" data-act="open" data-v="${ALL.indexOf(b)}"><b>${esc(b.t)}</b><small>${esc(b.a)}</small></button>`);
+  }else{const clean=x=>x.replace(/["'׳״]/g,''),w=clean(q).split(/\s+/),head=w[0],rest=w.slice(1).join(' ');
+    const all=SOURCES.concat(ALL.filter(b=>!SOURCES.some(x=>x[0]===b.t)).map(b=>[b.t,b.path.replace(/ [‹›] /g,', ')]));
+    rows=all.filter(x=>clean(x[0]).includes(head)).slice(0,8)
+      .map(x=>`<button class="sg-row" data-act="find" data-v="${esc(x[0])}"><b>${esc(x[0])}${rest?' '+esc(rest):''}</b><small>${esc(x[1])}</small></button>`);
+  }
+  suggSel=Math.min(suggSel,Math.max(0,rows.length-1));
+  const html=(rows.length?rows.map((r,i)=>i===suggSel?r.replace('class="sg-row"','class="sg-row on"'):r).join(''):'<div class="sg-none">לא נמצא בנתוני ההדגמה</div>')
+    +`<div class="sg-foot">${k==='book'?'ספר או מחבר':'מראה מקום'} · Enter פותח · חצים לבחירה</div>`;
+  let m=document.querySelector('.menu.sugg');
+  if(!m){closeMenus();m=document.createElement('div');m.className='menu sugg';app.appendChild(m)}
+  m.innerHTML=html;m.dataset.k=k;
+  const a=input.closest('.sfld').getBoundingClientRect(),o=app.getBoundingClientRect();
+  m.style.left=Math.max(8,a.left-o.left-m.offsetWidth-8)+'px';
+  m.style.top=Math.max(4,Math.min(a.top-o.top,o.height-m.offsetHeight-8))+'px';
+}
+document.addEventListener('click',e=>{if(e.target.closest('.menu.sugg [data-act]'))setTimeout(()=>document.querySelectorAll('.menu.sugg').forEach(m=>m.remove()))});
+document.addEventListener('input',e=>{if(e.target.matches('.sfld input')){suggSel=0;sideSuggest(e.target)}});
+document.addEventListener('keydown',e=>{
+  if(!e.target.matches('.sfld input'))return;
+  const m=document.querySelector('.menu.sugg');if(!m)return;
+  const rows=[...m.querySelectorAll('.sg-row')];if(!rows.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();suggSel=(suggSel+(e.key==='ArrowDown'?1:rows.length-1))%rows.length;sideSuggest(e.target)}
+  if(e.key==='Enter'){e.preventDefault();rows[suggSel].click()}
+});
+
 let findSel=0;
 function findDrop(input,d){
   const q=input.value.trim();
   if(!q){d.hidden=true;return}
   const clean=x=>x.replace(/["'׳״]/g,''),words=clean(q).split(/\s+/),head=words[0],rest=words.slice(1).join(' ');
-  const all=SOURCES.concat(ALL.filter(b=>!SOURCES.some(x=>x[0]===b.t)).map(b=>[b.t,b.path.replace(/ ‹ /g,', ')]));
+  const all=SOURCES.concat(ALL.filter(b=>!SOURCES.some(x=>x[0]===b.t)).map(b=>[b.t,b.path.replace(/ [‹›] /g,', ')]));
   const m=all.filter(x=>clean(x[0]).includes(head)).slice(0,8);
   findSel=Math.min(findSel,Math.max(0,m.length-1));
   d.innerHTML=`<div class="dhead"><span>${m.length?m.length+' מקורות':'לא נמצא בנתוני ההדגמה'}</span><span class="grow"></span><label><input type="checkbox"> כלול ספרים אישיים</label></div>
