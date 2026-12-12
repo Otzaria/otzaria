@@ -17,6 +17,10 @@ on:
       - 'tool/release/sync_library_release.py'
       - 'tool/release/refresh_release_metadata.py'
       - 'tool/release/test_library_release_sync.py'
+      - 'tool/release/library_index_append.py'
+      - 'tool/release/publish_deferred_library_index.py'
+      - 'tool/release/test_library_index_append.py'
+      - 'tool/release/test_publish_deferred_library_index.py'
       - '.github/workflows/library-release-sync.yml'
       - '.github/workflows/auto-draft-failed-ci.yml'
       - '.github/workflows/automerge.yml'
@@ -40,6 +44,10 @@ on:
       - 'tool/release/sync_library_release.py'
       - 'tool/release/refresh_release_metadata.py'
       - 'tool/release/test_library_release_sync.py'
+      - 'tool/release/library_index_append.py'
+      - 'tool/release/publish_deferred_library_index.py'
+      - 'tool/release/test_library_index_append.py'
+      - 'tool/release/test_publish_deferred_library_index.py'
       - '.github/workflows/library-release-sync.yml'
       - '.github/workflows/auto-draft-failed-ci.yml'
       - '.github/workflows/automerge.yml'
@@ -59,7 +67,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,5 +83,15 @@ jobs:
           python3 -m unittest tool.ci.test_setup_flutter_sdk tool.ci.test_flutter_sdk_identity
           tool.ci.test_windows_sdk tool.ci.test_checkout_flutter_sdk
           tool.ci.test_measure_db_read_admission tool.ci.test_check_flutter_engine -v
-      - name: Test the library index dispatch for a published release
-        run: python3 -m unittest tool.release.test_dispatch_library_index tool.release.test_library_release_sync -v
+      - name: Require real signature and archive verification tools
+        run: |
+          set -euo pipefail
+          if ! command -v gpg >/dev/null || ! command -v gpgconf >/dev/null || ! command -v zstd >/dev/null || ! command -v jq >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends gnupg zstd jq
+          fi
+          for command in gpg gpgconf zstd jq bash git; do command -v "$command"; done
+      - name: Test the library index dispatch and authenticated append
+        run: >-
+          python3 -m unittest tool.release.test_dispatch_library_index tool.release.test_library_release_sync
+          tool.release.test_library_index_append tool.release.test_publish_deferred_library_index -v

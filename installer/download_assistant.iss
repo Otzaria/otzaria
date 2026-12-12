@@ -557,6 +557,7 @@ var
   { --- מה שנקרא מה-release --- }
   PinnedTag: String;
   ReleaseVersion: String;
+  DeferredIndexInstallers: String;
   ManifestLoaded: Boolean;
   LoadErrorMsg: String;
   LoadErrorTech: String;
@@ -570,7 +571,7 @@ var
   CompDownloadSize: TInt64Array;
   CompAssetStart, CompAssetCount: array of Integer;
 
-  AssetKind, AssetRepo, AssetTag, AssetName, AssetSha: TArrayOfString;
+  AssetKind, AssetRepo, AssetTag, AssetName, AssetSha, AssetManifest: TArrayOfString;
   AssetSize: TInt64Array;
   AssetPartStart, AssetPartCount, AssetComp: array of Integer;
 
@@ -1385,6 +1386,37 @@ begin
   end;
 end;
 
+function ReadDeferredIndexCapability(const Raw: AnsiString): Boolean;
+var
+  ObjPos, ItemPos: Integer;
+  Id: String;
+begin
+  Result := True;
+  DeferredIndexInstallers := '';
+  ObjPos := JFind(Raw, 1, 'installerCapabilities');
+  if ObjPos = 0 then
+    exit;
+  ObjPos := JFind(Raw, ObjPos, 'deferredLibraryIndex');
+  if ObjPos = 0 then
+    exit;
+  Result := False;
+  if JInt(Raw, ObjPos, 'schemaVersion') <> 1 then
+    exit;
+  ItemPos := JArrFirst(Raw, JFind(Raw, ObjPos, 'installers'));
+  while ItemPos > 0 do
+  begin
+    if Raw[ItemPos] <> '"' then
+      exit;
+    Id := Utf8Decode(JRawString(Raw, ItemPos));
+    if ((Id <> 'otzaria-windows-x64') and (Id <> 'otzaria-windows-arm64')) or
+      (Pos(',' + Id + ',', ',' + DeferredIndexInstallers) > 0) then
+      exit;
+    DeferredIndexInstallers := DeferredIndexInstallers + Id + ',';
+    ItemPos := JArrNext(Raw, ItemPos);
+  end;
+  Result := DeferredIndexInstallers <> '';
+end;
+
 { פענוח המניפסט לוקח כמה שניות; עמוד החיבור מעבד בינתיים הודעות, כדי שהחלון
   לא ייראה תקוע. בלי אשף (DevSelectionDump) אין מה לעבד. }
 procedure PumpMessages();
@@ -1423,6 +1455,11 @@ begin
   if (PinnedTag = '') or (ReleaseVersion = '') then
   begin
     LoadErrorTech := 'missing releaseTag/releaseVersion';
+    exit;
+  end;
+  if not ReadDeferredIndexCapability(Raw) then
+  begin
+    LoadErrorTech := 'invalid deferred library index capability';
     exit;
   end;
 
@@ -1492,6 +1529,7 @@ begin
       SetArrayLength(AssetTag, NA + 1);
       SetArrayLength(AssetName, NA + 1);
       SetArrayLength(AssetSha, NA + 1);
+      SetArrayLength(AssetManifest, NA + 1);
       SetArrayLength(AssetSize, NA + 1);
       SetArrayLength(AssetPartStart, NA + 1);
       SetArrayLength(AssetPartCount, NA + 1);
@@ -1502,6 +1540,12 @@ begin
       AssetTag[NA] := JStr(Raw, AssetPos, 'releaseTag');
       AssetName[NA] := JStr(Raw, AssetPos, 'name');
       AssetSha[NA] := JStr(Raw, AssetPos, 'sha256');
+      AssetManifest[NA] := JStr(Raw, AssetPos, 'manifestAsset');
+      if (AssetManifest[NA] <> '') and not IsSafeName(AssetManifest[NA]) then
+      begin
+        LoadErrorTech := 'unsafe split manifest name';
+        exit;
+      end;
       AssetSize[NA] := JInt(Raw, AssetPos, 'size');
       AssetPartStart[NA] := NP;
       AssetComp[NA] := NC;
@@ -4890,6 +4934,8 @@ begin
   end;
 end;
 
+#include "download_assistant_deferred_index.iss"
+
 function PrepareOutput(): Boolean;
 var
   C, A, P, Z, Produced: Integer;
@@ -5016,6 +5062,11 @@ begin
   end;
 
   { במצב מחמיר: אין דיווח הצלחה ואין כפתור התקנה לפני שהקבצים שהונחו נבדקו שוב. }
+  if not PrepareDeferredIndexOutput() then
+  begin
+    RunAfterExe := '';
+    exit;
+  end;
   if not StrictVerifyOutput() then
   begin
     RunAfterExe := '';

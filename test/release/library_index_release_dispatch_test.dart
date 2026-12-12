@@ -20,7 +20,7 @@ void main() {
   final env = step['env'] as YamlMap;
 
   test('השיגור רץ אחרי הפרסום, עם השער של הפריסה לחנויות', () {
-    expect(job['needs'], containsAll(['bump_version', 'create_release']));
+    expect(job['needs'], containsAll(['prepare_release', 'create_release']));
     expect(condition, contains("needs.create_release.result == 'success'"));
     expect(
       condition,
@@ -32,15 +32,16 @@ void main() {
     expect(job['permissions'], {'contents': 'read'});
   });
 
-  test('קומיט הבנייה עובר ל-SeforimLibrary בלי מזהה ריצה או תג מסד', () {
-    expect(env['BUILD_SHA'], r'${{ needs.bump_version.outputs.sha }}');
+  test('תג האפליקציה שפורסם עובר ל-SeforimLibrary בלי מזהה ריצה', () {
+    expect(env['RELEASE_TAG'], r'${{ needs.prepare_release.outputs.tag }}');
+    expect(env.containsKey('BUILD_SHA'), isFalse);
     expect(
       env['SEFORIM_LIBRARY_DISPATCH_TOKEN'],
       r'${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}',
     );
     expect(
       run,
-      contains(r'dispatch_library_index.py --otzaria-sha "$BUILD_SHA"'),
+      contains(r'dispatch_library_index.py --published-tag "$RELEASE_TAG"'),
     );
     expect(run, isNot(contains('GITHUB_RUN_ID')));
     expect(run, isNot(contains('release_tag')));
@@ -55,7 +56,7 @@ void main() {
     );
   });
 
-  test('יציאה 3 משגרת את קומיט הבנייה ואת תג המסד שנארז', () {
+  test('אריזת הספרייה אינה משגרת בנייה טרם פרסום ומאפשרת אינדקס חסר', () {
     final packaging = (jobs['build_library_assets']['steps'] as YamlList)
         .cast<YamlMap>()
         .firstWhere(
@@ -63,19 +64,70 @@ void main() {
         );
     final script = packaging['run'] as String;
     final packagingEnv = packaging['env'] as YamlMap;
-    expect(packagingEnv['BUILD_SHA'], r'${{ needs.bump_version.outputs.sha }}');
+    expect(packagingEnv.containsKey('BUILD_SHA'), isFalse);
+    expect(packagingEnv.containsKey('SEFORIM_LIBRARY_DISPATCH_TOKEN'), isFalse);
     expect(
       packagingEnv['SEFORIM_LIBRARY_TAG'],
       r'${{ needs.bump_version.outputs.library_tag }}',
     );
-    expect(script, contains('if [ "\$fetch_status" = 3 ]; then'));
+    expect(script, contains('case "\$fetch_status" in'));
     expect(
       script,
-      contains(
-        "'{ref: \"otzaria\", inputs: {release_tag: \$tag, otzaria_ref: \$ref}}'",
-      ),
+      contains('Publishing the library without an optional prebuilt index'),
     );
-    expect(script, contains(r'--arg ref "$BUILD_SHA"'));
+    expect(script, contains('*) exit "\$fetch_status"'));
+    expect(script, isNot(contains('/dispatches')));
     expect(script, isNot(contains('otzaria_run_id')));
+    expect(script, isNot(contains('PLACEHOLDER')));
+    expect(
+      File('.github/workflows/library_index_schema_trigger.yml').existsSync(),
+      isFalse,
+    );
+  });
+
+  test('המניפסט הקנוני והזיקה למסד הם חובה לפני פרסום', () {
+    final releaseSteps = (jobs['create_release']['steps'] as YamlList)
+        .cast<YamlMap>();
+    final manifest = releaseSteps.firstWhere(
+      (step) => step['name'] == 'Generate release manifest',
+    );
+    expect(manifest.containsKey('continue-on-error'), isFalse);
+    expect(manifest['run'], contains('--deferred-library-index'));
+    expect(manifest['run'], contains('libraryDbSha256'));
+    expect(
+      manifest['env']['LIBRARY_DB_SHA256'],
+      r'${{ needs.build_library_assets.outputs.db_sha256 }}',
+    );
+  });
+
+  test('הוספת אינדקס אחרי הפרסום משתמשת בתכנית חתומה לפני העלאה', () {
+    final sync = loadYaml(
+      File('.github/workflows/library-release-sync.yml').readAsStringSync(),
+    ) as YamlMap;
+    final refresh = sync['jobs']['refresh_assistant'] as YamlMap;
+    final refreshSteps = (refresh['steps'] as YamlList)
+        .cast<YamlMap>()
+        .toList();
+    final prepare = refreshSteps.firstWhere(
+      (step) => step['id'] == 'index_append',
+    );
+    final publish = refreshSteps.firstWhere(
+      (step) => step['id'] == 'publish_index',
+    );
+    expect(
+      prepare['run'],
+      contains('publish_deferred_library_index.py prepare'),
+    );
+    expect(
+      publish['run'],
+      contains('publish_deferred_library_index.py publish'),
+    );
+    expect(
+      refreshSteps.indexOf(prepare),
+      lessThan(refreshSteps.indexOf(publish)),
+    );
+    expect(prepare['env']['SIGNING_ENVIRONMENT'], 'production');
+    expect(publish.containsKey('env'), isFalse);
+    expect(refresh['concurrency']['group'], 'publish-release');
   });
 }

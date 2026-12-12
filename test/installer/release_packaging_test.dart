@@ -710,21 +710,15 @@ packages:
         contains("if: steps.release_manifest.outcome == 'success'"),
       );
 
-      // נכס עזר אינו מבטל release: כישלון כאן מזהיר, מוחק מניפסט חלקי
-      // וממשיך — בדיוק כמו בניית האשף עצמו. בשחרור חתום (SIGN_RELEASE) המניפסט חובה:
-      // מסייע ההורדה קורא אותו והוא נחתם, ולכן כישלון עוצר את השחרור.
+      // מסייע ההורדה ובניית האינדקס מהבינארי שפורסם דורשים את המניפסט.
+      // כשל ביצירתו חוסם פרסום בכל מצב חתימה.
       expect(
         workflow.substring(generate, generate + 500),
-        contains(r"continue-on-error: ${{ env.SIGN_RELEASE != 'true' }}"),
+        isNot(contains('continue-on-error:')),
       );
-      final warn = workflow.indexOf(
-        '- name: Warn when the release manifest is missing',
-      );
-      expect(warn, greaterThan(generate));
-      expect(warn, lessThan(publish));
       expect(
-        workflow.substring(warn, warn + 400),
-        contains('rm -f release-files/otzaria-release-manifest.json'),
+        workflow,
+        isNot(contains('- name: Warn when the release manifest is missing')),
       );
     });
 

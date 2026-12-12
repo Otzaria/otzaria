@@ -806,7 +806,7 @@ void main() {
   });
 
   group('חלקי הספרייה והאינדקס לצד המתקין הרגיל', () {
-    test('$_regular: התמיכה נבנית רק עם המניפסטים, בשתי הארכיטקטורות', () {
+    test('$_regular: תמיכת האינדקס נבנית עם הספרייה, גם לפני האינדקס', () {
       final script = _script(_regular);
 
       expect(
@@ -820,11 +820,19 @@ void main() {
       expect(
         script,
         contains(
+          '  #define LibraryParts\n'
+          '  #define LibraryIndexParts\n',
+        ),
+        reason: 'אינדקס שמתפרסם מאוחר אינו מחייב בנייה חוזרת של המתקין',
+      );
+      expect(
+        script,
+        contains(
           '  #if FileExists(AddBackslash(SourcePath) + '
           '"library_index.manifest.json")\n'
-          '    #define LibraryIndexParts\n',
+          '    #define EmbeddedLibraryIndexParts\n',
         ),
-        reason: 'האינדקס נתמך רק יחד עם הספרייה',
+        reason: 'רק המניפסט המוטמע אופציונלי',
       );
       expect(script, isNot(contains('#if AppArch == "x64" && FileExists')));
       // השמות חייבים להתאים לארכיונים שה-workflow אורז ומפצל.
@@ -917,10 +925,7 @@ void main() {
       expect(noLibrary, isNot(contains('PrepareSplitArchive')));
       expect(
         prepare,
-        contains(
-          "PrepareSplitArchive('library_index.manifest.json',\n"
-          "        '{#IndexArchiveName}'",
-        ),
+        contains('PrepareLibraryIndexParts(SourceDir, PreparedIndexArchive)'),
       );
     });
 
@@ -1124,12 +1129,22 @@ void main() {
         reason: 'ה-ZIP נייד; marker שהיה נארז הופך כל התקנה רגילה לניידת',
       );
       expect(
-        _workflowStep('Build regular installer'),
-        contains(_signedInnoCommand(r'installer\otzaria.iss')),
+        _workflowStep('Build regular installer')
+            .replaceAll(RegExp(r'`\r?\n\s*'), ''),
+        contains(
+          _signedInnoCommand(
+            r'"/DReleaseTag=$env:RELEASE_TAG" "/DPinnedFingerprints=$env:INSTALLER_RELEASE_PINS" installer\otzaria.iss',
+          ),
+        ),
       );
       expect(
-        _workflowStep('Build regular installer (ARM64)'),
-        contains(_signedInnoCommand(r'/DAppArch=arm64 installer\otzaria.iss')),
+        _workflowStep('Build regular installer (ARM64)')
+            .replaceAll(RegExp(r'`\r?\n\s*'), ''),
+        contains(
+          _signedInnoCommand(
+            r'"/DReleaseTag=$env:RELEASE_TAG" "/DPinnedFingerprints=$env:INSTALLER_RELEASE_PINS" /DAppArch=arm64 installer\otzaria.iss',
+          ),
+        ),
       );
       expect(
         workflow.split(r'/DAppArch=arm64 installer\otzaria.iss').length - 1,
@@ -3142,10 +3157,22 @@ void main() {
       for (final signed in signedConsts) {
         expect(script, contains(signed));
       }
+      // Capability identifiers and signature metadata are stable schema fields, not release payload names.
+      const schemaNames = [
+        'otzaria-windows-x64',
+        'otzaria-windows-arm64',
+        'otzaria-release-signing-key.asc',
+        'otzaria-release-assets.json.asc',
+        'otzaria-release-assets.json',
+        'otzaria-release-manifest.json',
+      ];
       expect(
-        signedConsts.fold(
-          script.replaceAll(manifestConst, ''),
-          (text, signed) => text.replaceAll(signed, ''),
+        schemaNames.fold(
+          signedConsts.fold(
+            script.replaceAll(manifestConst, ''),
+            (text, signed) => text.replaceAll(signed, ''),
+          ),
+          (text, name) => text.replaceAll(name, ''),
         ),
         isNot(contains('otzaria-')),
       );
@@ -3221,7 +3248,7 @@ void main() {
       // ושל מחברי זמננו: רשימת ה-release ומניפסט החלקים, שהם מקור ה-hash שלו.
       expect(
         RegExp(r'FetchToTemp\(').allMatches(script).length,
-        6,
+        7,
         reason:
             'רק רשימות ה-release והמניפסטים יורדים בלי hash, וקובצי החתימה '
             '(FetchSignatureAsset): החתימה היא שמאמתת, ולא hash',
@@ -3232,6 +3259,21 @@ void main() {
           'FetchToTemp(AssetUrl(SignedRepository, PinnedTag, Name), Name)',
         ),
         reason: 'קובצי החתימה רק מ-release של Otzaria/otzaria בתג שננעל',
+      );
+      final deferred = _routine(script, 'function PrepareDeferredIndexAsset(');
+      expect(
+        deferred,
+        contains(
+          'FetchToTemp(AssetUrl(SignedRepository, VerifiedTag, ManifestName), ManifestName)',
+        ),
+      );
+      expect(
+        deferred.indexOf('RunVerifier(VerifierBaseArgs()'),
+        greaterThan(deferred.indexOf('FetchToTemp(')),
+      );
+      expect(
+        deferred.indexOf('CopyFile(SourcePath, Dest, True)'),
+        greaterThan(deferred.indexOf('if Code <> 0 then')),
       );
       expect(
         RegExp(
