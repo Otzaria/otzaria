@@ -30,6 +30,16 @@ final _sourceNormalizationRegex = RegExp(r'[-_\s]');
 /// נכס הלוגו של "ים החכמה" — לוגו צבעוני, מוצג בצבעיו המקוריים.
 const String kYamHaHachmaLogoAsset = 'assets/logo_books/yam_hahachma.svg';
 
+/// לוגואים שמוצגים בצבעיהם המקוריים; כל השאר נצבעים בצבע הטקסט, כך שנראים
+/// היטב גם בערכת נושא כהה (כמו בהגדרות → אודות).
+const _originalColorLogos = {
+  kYamHaHachmaLogoAsset,
+  'assets/logo_books/ToratEmet.svg',
+  'assets/logo_books/Orayta.svg',
+  'assets/logo_books/wikisource.svg',
+  'assets/logo_books/hameshiv.svg',
+};
+
 // מיפוי שמות המקורות לטקסט בעברית, קישור ולוגו (ללא כפילויות).
 // logo ריק = אין לוגו למקור. תמונות הלוגו ב-assets/logo_books.
 const _sourceMappings = {
@@ -517,19 +527,13 @@ class _SourceCredit extends StatelessWidget {
       style: hasUrl ? AppInlineLink.styleOf(context) : null,
     );
 
-    // הלוגו מוצג בצבעיו המקוריים (ללא colorFilter), ולכן נראה זהה
-    // במצב בהיר ובמצב כהה ובכל הפלטפורמות.
     final content = info.logo.isEmpty
         ? label
         : Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              SvgPicture.asset(
-                info.logo,
-                height: 36,
-                semanticsLabel: info.text,
-              ),
+              _SourceLogo(logo: info.logo, semanticsLabel: info.text),
               const SizedBox(width: 8),
               Flexible(child: label),
             ],
@@ -537,6 +541,29 @@ class _SourceCredit extends StatelessWidget {
 
     if (!hasUrl) return content;
     return InkWell(onTap: _openSource, child: content);
+  }
+}
+
+/// לוגו מקור בצבעיו המקוריים, או בצבע הטקסט (ראו [_originalColorLogos]).
+class _SourceLogo extends StatelessWidget {
+  const _SourceLogo({required this.logo, required this.semanticsLabel});
+
+  final String logo;
+  final String semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return SvgPicture.asset(
+      logo,
+      height: 36,
+      semanticsLabel: semanticsLabel,
+      colorFilter: _originalColorLogos.contains(logo)
+          ? null
+          : ColorFilter.mode(
+              Theme.of(context).colorScheme.onSurface,
+              BlendMode.srcIn,
+            ),
+    );
   }
 }
 
@@ -764,9 +791,8 @@ class _TashmaCopyrightNoticeState extends State<_TashmaCopyrightNotice> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SvgPicture.asset(
-          'assets/logo_books/tashma.svg',
-          height: 36,
+        const _SourceLogo(
+          logo: 'assets/logo_books/tashma.svg',
           semanticsLabel: 'תא שמע',
         ),
         const SizedBox(width: 8),
