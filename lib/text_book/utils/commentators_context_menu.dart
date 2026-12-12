@@ -236,12 +236,9 @@ List<Link> paragraphReferenceLinks({
       : sectionLinkPriorities(candidates, sectionState, selection: selection);
   final preferred = priorities?.preferred ?? const <Link>{};
   final sections = priorities?.sections ?? const <Link>{};
-  final byEntry = <(int?, (String, String?, String?, Object)), List<Link>>{};
+  final byEntry = <(String, String?, String?, Object), List<Link>>{};
   for (final link in candidates) {
-    final sourceLine = endIndex == null ? null : link.index1;
-    byEntry
-        .putIfAbsent((sourceLine, _linkMenuEntryKey(link)), () => [])
-        .add(link);
+    byEntry.putIfAbsent(_linkMenuEntryKey(link), () => []).add(link);
   }
   final representatives = <Link>[];
   for (final group in byEntry.values) {
