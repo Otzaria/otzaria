@@ -106,6 +106,9 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   // הריצה החדשה תדווח אותו, אחרת הריענון/אינדוקס אובדים.
   bool _unreportedAssetsChange = false;
 
+  // הקבצים הנלווים של הריצה האחרונה לא נבדקו כי המקור לא נקרא.
+  bool _companionsUnreadable = false;
+
   LibraryUpdateBloc({
     required this.repository,
     required this.isOfflineMode,
@@ -307,6 +310,11 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   /// הריצה הפעילה או האחרונה קוראת מהמראה שבכונן ולא מהרשת.
   bool get isMirrorRun => !_source.fromNetwork;
 
+  /// במראה עם קבצים נלווים הכונן נקרא גם אחרי שרשרת ה-patches, ולכן הריצה
+  /// משחררת אותו רק כשהנלווים הסתיימו.
+  bool get _releasesSourceAfterCompanions =>
+      !_source.fromNetwork && _source.companions != null;
+
   static bool _awaitsUserChoice(LibraryUpdateState state) =>
       state.status == LibraryUpdateStatus.needsFullConfirmation ||
       state.status == LibraryUpdateStatus.needsRouteChoice;
@@ -338,21 +346,21 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
         case LibraryUpdatePlanKind.none:
           final assetsChanged =
               await _runCompanionAssets(emit, opId) || _unreportedAssetsChange;
-          // ביטול בזמן הנלווים אחרי שתלמוד/קטלוג כבר שונו: בלי completed עם
-          // hasUpdate הריענון והאינדוקס לא ירוצו עד הפעלה מחדש. state.isBusy
-          // מגן מדריסת ריצה חדשה שכבר התחילה — במקרה כזה השינוי נשמר לדיווח
-          // ע"י הריצה החדשה.
+          // ביטול אחרי שהקטלוג שונה: בלי completed הריענון לא ירוץ. state.isBusy
+          // מגן מדריסת ריצה חדשה — השינוי נשמר לדיווח שלה.
           if (_isStale(opId) && (!assetsChanged || state.isBusy)) {
             _unreportedAssetsChange = assetsChanged;
             return;
           }
-          // תלמוד/קטלוג שהותקנו משנים את תוכן הספרייה — hasUpdate מפעיל
-          // ריענון ואינדוקס ב-UI גם כשה-DB עצמו לא עודכן.
+          // הקטלוג שהותקן משנה את תוכן הספרייה — hasUpdate מפעיל ריענון.
           emit(
             LibraryUpdateState(
               status: LibraryUpdateStatus.completed,
-              message: assetsChanged ? 'הספרייה עודכנה' : 'הספרייה מעודכנת',
+              message: _withCompanionsWarning(
+                assetsChanged ? 'הספרייה עודכנה' : 'הספרייה מעודכנת',
+              ),
               hasUpdate: assetsChanged,
+              sourceReleased: state.sourceReleased,
             ),
           );
         case LibraryUpdatePlanKind.delta:
@@ -786,20 +794,23 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     ?plan.fullDbReleaseTag,
   ];
 
-  /// מוודא שהקבצים הנלווים (תלמוד, קטלוגים, מילון) קיימים ומעודכנים, בסוף
-  /// כל בדיקת/החלת עדכון. best-effort — כשל לא הופך את העדכון לשגיאה.
-  /// מחזיר האם תוכן הספרייה השתנה (ראה [CompanionAssetsService.verifyAndUpdate]).
+  /// מוודא שהקבצים הנלווים (קטלוג, מילון, ביוגרפיות) מעודכנים; best-effort.
+  /// בריצה מהכונן הוא גם משחרר אותו בסיומם ([_releasesSourceAfterCompanions]).
   Future<bool> _runCompanionAssets(
     Emitter<LibraryUpdateState> emit,
     int opId, {
     String? libraryTag,
   }) async {
+    _companionsUnreadable = false;
     final service = _source.companions;
     if (service == null) return false;
     try {
-      return await service.verifyAndUpdate(
+      final changed = await service.verifyAndUpdate(
         libraryReleaseTag: libraryTag,
         isCancelled: () => _isStale(opId),
+        onSourceUnreadable: () {
+          if (!_isStale(opId)) _companionsUnreadable = true;
+        },
         onStatus: (message, phase) {
           if (_isStale(opId)) return;
           emit(
@@ -831,10 +842,45 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
           );
         },
       );
+      final pending = _pendingCompleted;
+      if (pending != null && _companionsUnreadable) {
+        _pendingCompleted = pending.copyWith(
+          message: _withCompanionsWarning(pending.message),
+        );
+      }
+      return changed;
     } catch (e, st) {
       _logUpdateError('companionAssets', e, st);
       return false;
+    } finally {
+      await _releaseSourceAfterCompanions(emit, opId);
     }
+  }
+
+  String _withCompanionsWarning(String message) => _companionsUnreadable
+      ? LibraryMessages.mirrorCompanionsUnreadable(message)
+      : message;
+
+  /// ההערות עוד נקראות מהכונן, לכן הן יורדות לפני השחרור.
+  Future<void> _releaseSourceAfterCompanions(
+    Emitter<LibraryUpdateState> emit,
+    int opId,
+  ) async {
+    if (!_releasesSourceAfterCompanions || isClosed || _isStale(opId)) return;
+    final tags = (_pendingCompleted ?? state).appliedReleaseTags;
+    final fetchNotes = _source.fetchChangesNotes;
+    if (fetchNotes != null && tags.isNotEmpty) {
+      emit(state.copyWith(message: LibraryMessages.mirrorReadingChangesNotes));
+      try {
+        await fetchNotes(tags);
+      } catch (e, st) {
+        _logUpdateError('changesNotes', e, st);
+      }
+      if (isClosed || _isStale(opId)) return;
+    }
+    if (state.sourceReleased) return;
+    _pendingCompleted = _pendingCompleted?.copyWith(sourceReleased: true);
+    emit(state.copyWith(sourceReleased: true));
   }
 
   void _onDeclineFull(
@@ -960,7 +1006,10 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
         bytesDownloaded: p.bytesDownloaded,
         bytesTotal: p.bytesTotal,
         applyProgress: p.applyProgress,
-        sourceReleased: p.sourceReleased,
+        // דיווח מאוחר אינו מבטל שחרור שכבר נפלט.
+        sourceReleased:
+            state.sourceReleased ||
+            (p.sourceReleased && !_releasesSourceAfterCompanions),
       ),
     );
   }

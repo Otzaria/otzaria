@@ -67,7 +67,7 @@ class ExternalCatalogRepository {
     if (maxOutputBytes <= 0 || maxDownloadBytes <= 0) {
       throw ArgumentError('Catalog size limits must be positive');
     }
-    HttpClientRegistry.register(_httpClient.close);
+    if (httpClient == null) HttpClientRegistry.register(_httpClient.close);
   }
 
   /// מחזיר את נתיב קובץ ה-DB של הקטלוגים.

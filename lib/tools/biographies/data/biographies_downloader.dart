@@ -4,6 +4,7 @@ import 'package:otzaria/core/download_network_policy.dart';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
@@ -101,12 +102,8 @@ class BiographiesDownloader {
     await DownloadNetworkPolicy.instance.runResumable(
       () async {
         checkCancelled?.call();
-        final response = await createDownloadClient(_client)
-            .get(Uri.parse(AuthorBiographyLinks.downloadUrl))
-            .timeout(_apiTimeout);
-        if (response.statusCode != 200) return;
-        final bytes = response.bodyBytes;
-        AuthorBiographyLinks.decode(utf8.decode(bytes));
+        final bytes = await _fetchAuthorLinks();
+        if (bytes == null) return;
         final dir = Directory(p.dirname(await _destinationProvider()));
         await dir.create(recursive: true);
         final staging = await dir.createTemp('.author-biographies-');
@@ -128,6 +125,35 @@ class BiographiesDownloader {
       },
       onWaiting: onWaitingForWifi,
     );
+  }
+
+  /// ה-SHA-256 של קובץ קישורי המחברים שבמקור, או `null` כשאין אותו שם.
+  /// זורק כשהתוכן אינו מיפוי תקין.
+  Future<String?> fetchAuthorLinksSha256() async {
+    final bytes = await _fetchAuthorLinks();
+    return bytes == null ? null : sha256.convert(bytes).toString();
+  }
+
+  /// ה-SHA-256 של קובץ קישורי המחברים המותקן, או `null` כשאינו קיים.
+  Future<String?> installedAuthorLinksSha256() async {
+    final file = File(
+      p.join(
+        p.dirname(await _destinationProvider()),
+        AuthorBiographyLinks.fileName,
+      ),
+    );
+    if (!await file.exists()) return null;
+    return sha256.convert(await file.readAsBytes()).toString();
+  }
+
+  Future<List<int>?> _fetchAuthorLinks() async {
+    final response = await createDownloadClient(_client)
+        .get(Uri.parse(AuthorBiographyLinks.downloadUrl))
+        .timeout(_apiTimeout);
+    if (response.statusCode != 200) return null;
+    final bytes = response.bodyBytes;
+    AuthorBiographyLinks.decode(utf8.decode(bytes));
+    return bytes;
   }
 
   /// שולף את פרטי ה-release האחרון. זורק [Exception] בכשל.
@@ -166,6 +192,10 @@ class BiographiesDownloader {
     final tag = (await marker.readAsString()).trim();
     return tag.isEmpty ? null : tag;
   }
+
+  /// [installedTag] כשהקובץ המקומי עצמו קיים, אחרת `null`.
+  Future<String?> usableInstalledTag() async =>
+      await File(await _destinationProvider()).exists() ? installedTag() : null;
 
   /// מוריד אל קובץ `.part` ומשנה שם אטומית, כדי שקובץ חלקי לא ייראה תקין.
   Future<void> _download(BiographiesRelease release, String dest) async {

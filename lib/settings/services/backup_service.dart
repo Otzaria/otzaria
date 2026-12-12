@@ -344,6 +344,9 @@ class BackupService {
         '"מה חדש בספרים" שכבר הוצג; ניתן להורדה שוב מה-release',
     'library_changes_fetch_queue.json':
         'תור זמני של הערות עדכון שטרם פורסמו, לניסיון חוזר במכשיר זה',
+    'mirror_delivered_companions.json':
+        'מה כבר נמסר מכונן העדכונים למכשיר זה; שחזורו למכשיר אחר היה '
+        'מסתיר ממנו עדכון',
     'webview2': 'נתוני מנוע הדפדפן המשובץ',
     'backups': 'תיקיית הגיבויים עצמה',
     'library_loaded.marker':

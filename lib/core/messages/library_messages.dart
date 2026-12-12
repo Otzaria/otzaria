@@ -217,6 +217,13 @@ abstract class LibraryMessages {
 
   static const String libraryUpdateDownloading = 'מוריד עדכון ספרייה';
 
+  /// [message] הוא סיכום העדכון; הקבצים הנלווים לא נבדקו כי הכונן לא נקרא.
+  static String mirrorCompanionsUnreadable(String message) =>
+      '$message — קריאת חלק מהקבצים הנלווים מהכונן נכשלה, ולכן הם לא נבדקו';
+
+  static const String mirrorReadingChangesNotes =
+      'קורא מהכונן את פירוט השינויים';
+
   static const String updateDownloadError = 'שגיאה בהורדת העדכון';
 
   static const String libraryDownloadFailed = 'הורדת הספרייה נכשלה. נסו שוב.';

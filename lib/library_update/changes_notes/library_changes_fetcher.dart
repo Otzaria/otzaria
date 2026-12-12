@@ -67,13 +67,16 @@ class LibraryChangesFetcher {
   }
 
   /// מנסה להוריד כל תג שבתור ומחזיר כמה נשמרו. לעולם אינו זורק.
-  Future<int> fetchQueued() {
-    final next = _fetches.then((_) => _fetchQueued());
+  Future<int> fetchQueued() => fetchQueuedThrough(_clientFactory);
+
+  /// כמו [fetchQueued], דרך לקוח אחר — למשל המראה שבכונן.
+  Future<int> fetchQueuedThrough(http.Client Function() clientFactory) {
+    final next = _fetches.then((_) => _fetchQueued(clientFactory));
     _fetches = next.then<void>((_) {}, onError: (_) {});
     return next;
   }
 
-  Future<int> _fetchQueued() async {
+  Future<int> _fetchQueued(http.Client Function() clientFactory) async {
     final Map<String, DateTime> queue;
     try {
       queue = await store.readFetchQueue();
@@ -85,7 +88,7 @@ class LibraryChangesFetcher {
     final initialTags = queue.keys.toSet();
     final now = _now();
     var saved = 0;
-    final client = _clientFactory();
+    final client = clientFactory();
     try {
       for (final tag in queue.keys.toList()) {
         if (now.difference(queue[tag]!) > giveUpAfter) {

@@ -1,5 +1,6 @@
 import 'package:otzaria/core/download_http_client.dart';
 import 'package:otzaria/core/download_network_policy.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -192,6 +193,12 @@ class MagicDictionaryDownloader {
     final tag = (await marker.readAsString()).trim();
     return tag.isEmpty ? null : tag;
   }
+
+  /// [installedVersion] כשקובץ המילון עצמו קיים ושמיש, אחרת `null`.
+  Future<String?> usableInstalledVersion() async =>
+      await _fileIsUsable(await _destinationProvider())
+      ? installedVersion()
+      : null;
 
   // ── פנימי ──────────────────────────────────────────────────────────────
 
