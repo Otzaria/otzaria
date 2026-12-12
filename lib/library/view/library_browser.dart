@@ -1031,11 +1031,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     final focusRepository = context.read<FocusRepository>();
 
     final handled =
-        await AppWindowKeys.of(
-          context,
-        ).mainWindowScreen.currentState?.handleInternalDeepLink(
-          normalized.toString(),
-        ) ??
+        await AppWindowKeys.of(context).mainWindowScreen.currentState
+            ?.handleInternalDeepLink(normalized.toString()) ??
         false;
 
     if (handled) {
@@ -1048,8 +1045,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
 
   // ── Search bar ────────────────────────────────────────────────────────────
 
-  /// מקלדת בשדה החיפוש: Tab/חץ-מטה נכנסים לרשת הספרים תמיד, וימינה/שמאלה
-  /// רק כשהשדה ריק — עם טקסט הם נשארים תזוזת סמן רגילה.
+  /// מקלדת בשדה החיפוש: Esc משחרר את הפוקוס, Tab/חץ-מטה נכנסים לרשת הספרים
+  /// תמיד, וימינה/שמאלה רק כשהשדה ריק — עם טקסט הם נשארים תזוזת סמן רגילה.
   KeyEventResult _handleSearchFieldKey(
     KeyEvent event,
     LibraryState state,
@@ -1065,6 +1062,13 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     }
 
     final key = event.logicalKey;
+    // Esc משחרר את הפוקוס (#7063). השחרור נדחה עד סוף העברת האירוע, כדי ש-Esc
+    // ימשיך כלפי מעלה כמו קודם ולא יחזיר את התצוגה המקדימה (#4626).
+    if (key == LogicalKeyboardKey.escape) {
+      final searchNode = context.read<FocusRepository>().librarySearchFocusNode;
+      scheduleMicrotask(searchNode.unfocus);
+      return KeyEventResult.ignored;
+    }
     if (key == LogicalKeyboardKey.tab) {
       if (!_focusFirstGridItem(state)) {
         FocusScope.of(fieldContext).nextFocus();
@@ -1168,10 +1172,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   WeakReference<List<Book>>? _topicsSourceResults;
   List<String> _relevantTopicsCache = const [];
 
-  Widget? _buildTopicFilterRow(
-    BuildContext context,
-    LibraryState state,
-  ) {
+  Widget? _buildTopicFilterRow(BuildContext context, LibraryState state) {
     if (state.searchResults == null) return null;
     final author = state.authorFilter;
     if (author != null) {
@@ -1180,10 +1181,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         child: Center(
           child: Chip(
             label: Text(
-              context.settingsText(
-                'מחבר: {author}',
-                args: {'author': author},
-              ),
+              context.settingsText('מחבר: {author}', args: {'author': author}),
             ),
             labelStyle: Theme.of(context).textTheme.labelSmall,
             deleteIcon: const Icon(
@@ -1338,10 +1336,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   LibrarySearchScope? _matchCountsScope;
   Map<LibraryMatchFilter, int> _matchCountsCache = const {};
 
-  Widget? _buildMatchFilterSelection(
-    BuildContext context,
-    LibraryState state,
-  ) {
+  Widget? _buildMatchFilterSelection(BuildContext context, LibraryState state) {
     final results = state.searchResults;
     final kinds = state.searchMatchKinds;
     if (results == null || kinds == null) return null;
@@ -1455,9 +1450,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                     fieldFocusNode: context
                         .read<FocusRepository>()
                         .librarySearchFocusNode,
-                    hint: context.settingsText(
-                      'לחיצה תחליף את הטקסט שהוקלד',
-                    ),
+                    hint: context.settingsText('לחיצה תחליף את הטקסט שהוקלד'),
                     onApplied: _applyLibraryLayoutFix,
                   ),
                   ?_buildBreadcrumbBar(context, state, settingsState),
@@ -1986,10 +1979,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           }
           final filtersHeader = _buildResultFilters(context, state);
           if (settingsState.libraryViewMode == 'grid') {
-            final displayLimit = min(
-              displayBooks.length,
-              _kSearchGridBooksCap,
-            );
+            final displayLimit = min(displayBooks.length, _kSearchGridBooksCap);
             return SingleChildScrollView(
               key: PageStorageKey(state.currentCategory),
               child: Column(
@@ -2513,9 +2503,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         textScaler.scale(style.fontSize!) * (style.height ?? 1);
     // שתי שורות כותרת, שורת נתיב, רווח 3 וריפוד אנכי 20.
     final minItemHeight =
-        categories.any(
-          (category) => categoryParentPath(category).isNotEmpty,
-        )
+        categories.any((category) => categoryParentPath(category).isNotEmpty)
         ? (23 +
                   2 * lineHeight(textTheme.titleMedium!) +
                   lineHeight(textTheme.bodySmall!))
@@ -2701,9 +2689,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
             'הצג עוד {count} פריטים',
             args: {'count': books.length - _kCategoryBooksCap},
           ),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.secondary,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.secondary),
         ),
       ),
     );
@@ -3851,17 +3838,13 @@ class _SearchingIndicator extends StatelessWidget {
         SizedBox(
           width: 36,
           height: 36,
-          child: CircularProgressIndicator(
-            strokeWidth: 3,
-            color: cs.primary,
-          ),
+          child: CircularProgressIndicator(strokeWidth: 3, color: cs.primary),
         ),
         const SizedBox(height: 12),
         Text(
           context.settingsText('מחפש...'),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: cs.onSurfaceVariant),
         ),
       ],
     );
