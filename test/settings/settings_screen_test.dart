@@ -219,8 +219,8 @@ void main() {
         await tester.pump();
         expect(initial.controller.text, 'בדיקה');
 
-        // לחיצה על קטגוריה אחרת (כתב) ב-sidebar
-        await tester.tap(find.widgetWithText(SidebarNavItem, 'כתב'));
+        // לחיצה על קטגוריה אחרת (טקסט) ב-sidebar
+        await tester.tap(find.widgetWithText(SidebarNavItem, 'טקסט'));
         await tester.pump();
         await tester.pump();
 
@@ -335,8 +335,8 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        // פתיחת טאב "כתב" מהתפריט
-        await tester.tap(find.widgetWithText(ListTile, 'כתב'));
+        // פתיחת טאב "טקסט" מהתפריט
+        await tester.tap(find.widgetWithText(ListTile, 'טקסט'));
         await tester.pump();
         await tester.pump();
 
@@ -392,7 +392,7 @@ void main() {
           ?.fontWeight
           ?.value;
 
-      await tester.tap(find.widgetWithText(ListTile, 'כתב'));
+      await tester.tap(find.widgetWithText(ListTile, 'טקסט'));
       await tester.pump();
       await tester.pump();
 
@@ -414,7 +414,7 @@ void main() {
       expect(find.byType(AppTopBar), findsNothing);
       expect(find.text('הגדרות'), findsNothing);
 
-      await tester.tap(find.widgetWithText(ListTile, 'כתב'));
+      await tester.tap(find.widgetWithText(ListTile, 'טקסט'));
       await tester.pump();
       await tester.pump();
 
@@ -427,7 +427,10 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: find.byType(AppTopBar), matching: find.text('כתב')),
+        find.descendant(
+          of: find.byType(AppTopBar),
+          matching: find.text('טקסט'),
+        ),
         findsOneWidget,
       );
     });
@@ -561,7 +564,7 @@ void main() {
         await tester.pump();
         await expectKeysScrollContent('פתיחת ההגדרות');
 
-        await tester.tap(find.widgetWithText(SidebarNavItem, 'כתב'));
+        await tester.tap(find.widgetWithText(SidebarNavItem, 'טקסט'));
         await tester.pumpAndSettle();
         await expectKeysScrollContent('לשונית מהסרגל');
       },

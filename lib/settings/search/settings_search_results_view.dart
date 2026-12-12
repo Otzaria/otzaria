@@ -306,7 +306,7 @@ String _tabLabel(SettingsTab tab) {
     case SettingsTab.design:
       return 'מראה';
     case SettingsTab.text:
-      return 'כתב';
+      return 'טקסט';
     case SettingsTab.library:
       return 'ספרייה';
     case SettingsTab.tools:

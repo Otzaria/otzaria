@@ -428,7 +428,7 @@ void main() {
       _record('settings_open', open);
 
       final switching = await _measure(() async {
-        for (final label in ['כתב', 'מראה', 'כתב', 'מראה']) {
+        for (final label in ['טקסט', 'מראה', 'טקסט', 'מראה']) {
           await tester.tap(find.widgetWithText(SidebarNavItem, label));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));

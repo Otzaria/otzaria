@@ -113,6 +113,15 @@ void main() {
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+    // #6996: הלשונית של גופן, גודל ותצוגת הטקסט נקראת "טקסט" ולא "כתב".
+    testWidgets('עברית — לשונית הטקסט נקראת "טקסט"', (tester) async {
+      givenLanguageCode(SettingsLanguage.hebrew.code);
+      await pumpScreen(tester);
+
+      expect(find.widgetWithText(SidebarNavItem, 'טקסט'), findsOneWidget);
+      expect(find.widgetWithText(SidebarNavItem, 'כתב'), findsNothing);
+    });
+
     testWidgets('אנגלית — לשוניות באנגלית והמסך LTR', (tester) async {
       givenLanguageCode(SettingsLanguage.english.code);
       await pumpScreen(tester);
