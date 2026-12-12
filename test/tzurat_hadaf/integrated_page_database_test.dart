@@ -187,7 +187,7 @@ void main() {
   });
 
   test('unsupported payload format fails when page is loaded', () {
-    final payload = fixture.payload()..['v'] = 2;
+    final payload = fixture.payload()..['v'] = 3;
     final data = jsonEncode(payload);
     fixture.db.execute('UPDATE fixed_page_page SET payload=?,payloadSha256=?', [
       data,

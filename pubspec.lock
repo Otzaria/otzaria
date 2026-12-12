@@ -1962,10 +1962,10 @@ packages:
     dependency: "direct main"
     description:
       name: tzurat_hadaf
-      sha256: eeaed492594f09d926f6d6985abf5ca64fe10815cc36ea590ca56c87cda8ed8f
+      sha256: "501047777f09679a09ca82618e120af17aaeace98a65c2c31b922913d03e44fb"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.0"
+    version: "0.9.0"
   url_launcher:
     dependency: "direct main"
     description:
