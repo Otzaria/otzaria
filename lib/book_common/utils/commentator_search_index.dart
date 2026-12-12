@@ -1,8 +1,9 @@
 import 'package:otzaria/data/cache/acronyms_cache.dart';
+import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
-import 'package:otzaria/find_ref/repository/library_book_index.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/books.dart';
 
 /// חיפוש בשמות מפרשים במנוע של חיפוש הכותרות בספרייה: מתעלם מגרשיים וממקפים,
 /// סלחני לטעות כתיב, מתאים מילים בכל סדר, ומכיר כינויים ("ר"ח ב"ק").
@@ -24,20 +25,44 @@ class CommentatorSearchIndex {
     ]);
   }
 
-  /// הכינויים מהמסד, כשהספרייה כבר נטענה; אחרת רק אלה שנגזרים מהכותרת.
+  /// מאתר כינויים רק לכותרות בחלונית. ללא עץ ספרייה משתמש בקטלוג הרשמי הרזה.
   factory CommentatorSearchIndex.forLibrary(
     Iterable<String> titles, {
     required Library? library,
     required AcronymsCache acronyms,
+    Iterable<BookCacheEntry> officialBooks = const [],
   }) {
-    final books = library == null ? null : LibraryBookIndex(library);
+    final wanted = titles.toSet();
+    final catalogBooks = <String, Book>{};
+    void collect(Category category) {
+      for (final book in category.books) {
+        if (!wanted.contains(book.title)) continue;
+        final existing = catalogBooks[book.title];
+        if (existing == null || (existing is! TextBook && book is TextBook)) {
+          catalogBooks[book.title] = book;
+        }
+      }
+      category.subCategories.forEach(collect);
+    }
+
+    if (library != null) collect(library);
+    final officialIds = <String, int>{};
+    if (library == null) {
+      for (final book in officialBooks) {
+        if (wanted.contains(book.title)) {
+          officialIds.putIfAbsent(book.title, () => book.id);
+        }
+      }
+    }
     return CommentatorSearchIndex(
-      titles,
+      wanted,
       aliasesOf: (title) {
-        final book = books?.resolveCommentatorBook(title, bookId: null);
+        final book = catalogBooks[title];
         return acronyms.aliasesFor(
           book?.source ?? BookSource.official,
-          book?.id,
+          book != null && book.source.isOfficial && !book.isOfficialLibraryBook
+              ? null
+              : book?.id ?? officialIds[title],
           title,
         );
       },
