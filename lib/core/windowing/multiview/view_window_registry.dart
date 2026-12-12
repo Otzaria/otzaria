@@ -3,6 +3,7 @@ import 'dart:ui' show Size;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:otzaria/core/window_persistence.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/multiview/host_window_app_window_controller.dart';
@@ -166,6 +167,7 @@ class ViewWindowRegistry extends ChangeNotifier {
       initialGroup,
     );
     handle.onRetire = () => _retire(entry);
+    handle.setMinimumSize(WindowPersistence.minSize);
     AppWindowKeys.register(entry.keys);
     _windows.add(entry);
     notifyListeners();
