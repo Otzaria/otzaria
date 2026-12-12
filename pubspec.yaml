@@ -83,7 +83,7 @@ dependencies:
   opentype_shaper: ^0.3.4
   # The Unicode bidi algorithm, used to order the runs of a mixed line before
   # they are placed. Already in the graph through `pdf`; declared for direct use.
-  bidi: ^2.0.13
+  bidi: ^3.0.0
   kosher_dart: ^2.2.0
   archive: ^4.7.1
   posix: ^6.5.4
@@ -228,12 +228,8 @@ dependency_overrides:
       url: https://github.com/Otzaria/dart_pdf
       ref: 86f6f53d4e599de86f42caf121ded70d68f0a21f
       path: pdf
-  # TODO: לחזור ל-pub.dev אחרי מיזוג olutter/bidi#21 (מיפוי מקור לליגטורות ולתווים משלימים)
-  # ושחרור גרסה (#24); שאר תיקוני הפורק כבר ב-upstream.
-  bidi:
-    git:
-      url: https://github.com/Otzaria/bidi
-      ref: bb009297c011ba8ad776c80c86e660a64bae2c26
+  # TODO: להסיר כש-pdf יתיר bidi 3 (כרגע `^2.0.10`); 3.0.0 כולל את כל תיקוני הפורק.
+  bidi: 3.0.0
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור daohoangson/flutter_widget_from_html#1658, #1659,
   # #1660, #1661, #1662, #1663. בסיס upstream ב-6e9da0e כבר כולל חמישה מהם.
   # נותר #1660, כולל תנאי debug של גבולות.
