@@ -55,11 +55,19 @@ MANIFEST_COMMAND = (
     'python3 tool/release/refresh_release_metadata.py \\\n'
     '  "$RUNNER_TEMP/assistant-refresh/release.json" "$RUNNER_TEMP/assistant-refresh"'
 )
+SEMANTIC_REFRESH_CONDITION = "needs.reconcile.outputs.semantic_refresh == 'true'"
+INDEX_APPEND_CONDITION = ("needs.reconcile.outputs.index_append == 'true' || "
+                          "needs.reconcile.outputs.append_pending == 'true'")
+INDEX_APPEND_COMMAND = (
+    'python3 tool/release/publish_deferred_library_index.py prepare \\\n'
+    '  "$APP_TAG" "$LIBRARY_TAG" "$RUNNER_TEMP/index-append"'
+)
 CHECKOUT_ACTIONS = {
     "actions/checkout@v7.0.1",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
 }
-SIGNING_SCRIPTS = ("tool/signing/", "tool/release/refresh_release_metadata.py")
+SIGNING_SCRIPTS = ("tool/signing/", "tool/release/refresh_release_metadata.py",
+                   "tool/release/publish_deferred_library_index.py")
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.
 PR_TARGET_ALLOWLIST = {"automerge.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
 KEY_PATH = re.compile(r"(\.pfx|\.p12|\.jks|\.keystore|\.gnupg|gnupg|keychain|secret\.asc|signing-key|/keys/)", re.I)
@@ -139,10 +147,21 @@ def _trusted_checkout(step, **options):
 
 
 def _manifest_signer(step):
-    if step.keys() - {"name", "env", "run"} or not isinstance(step.get("run"), str):
+    if (step.keys() - {"name", "env", "run", "if"} or not isinstance(step.get("run"), str)
+            or step.get("if") not in (None, SEMANTIC_REFRESH_CONDITION)):
         return False
     production = {**MANIFEST_SECRETS, "SIGNING_ENVIRONMENT": "production"}
     return step["run"].rstrip("\n") == MANIFEST_COMMAND and step.get("env") == production
+
+
+def _index_append_signer(step):
+    production = {**MANIFEST_SECRETS, "SIGNING_ENVIRONMENT": "production"}
+    return (not step.keys() - {"name", "id", "env", "run", "if"}
+            and step.get("id") == "index_append"
+            and step.get("if") == INDEX_APPEND_CONDITION
+            and isinstance(step.get("run"), str)
+            and step["run"].rstrip("\n") == INDEX_APPEND_COMMAND
+            and step.get("env") == production)
 
 
 def _checkout_steps(steps):
@@ -183,16 +202,18 @@ def _lint_library_sync(text: str) -> list[Finding]:
         findings.append(Finding("secret-scope", LIBRARY_SYNC, "does not use the reviewed dev and data-only checkouts"))
 
     signer_steps = [step for step in steps if _manifest_signer(step)]
-    expected = Counter(MANIFEST_SECRETS.values())
+    append_steps = [step for step in steps if _index_append_signer(step)]
+    expected = Counter({value: 1 + len(append_steps) for value in MANIFEST_SECRETS.values()})
     dispatch = "${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}"
     for step in reconcile_steps:
         env = step.get("env")
         if (step.get("run") == "python3 tool/release/sync_library_release.py"
                 and isinstance(env, dict) and env.get("SEFORIM_LIBRARY_DISPATCH_TOKEN") == dispatch):
             expected[dispatch] = 1
-    if (len(signer_steps) != 1 or len(checkouts) != 2 or steps.index(signer_steps[0]) < steps.index(checkouts[1])
+    if (len(signer_steps) != 1 or len(append_steps) > 1 or len(checkouts) != 2
+            or any(steps.index(step) < steps.index(checkouts[1]) for step in signer_steps + append_steps)
             or Counter(_secret_references(workflow)) != expected):
-        findings.append(Finding("secret-use", LIBRARY_SYNC, "expected the two manifest secrets only in the reviewed signer step"))
+        findings.append(Finding("secret-use", LIBRARY_SYNC, "expected the two manifest secrets only in the reviewed metadata signer steps"))
     return findings
 
 

@@ -360,6 +360,8 @@ jobs:
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release'"
     needs: [bump_version, prepare_release]
     runs-on: ubuntu-latest
+    outputs:
+      db_sha256: ${{ steps.library_pack.outputs.db_sha256 }}
     permissions:
       contents: write
       id-token: write
@@ -394,11 +396,10 @@ jobs:
             || curl -L --fail https://github.com/Otzaria/SeforimMagicIndexer/releases/latest/download/lexical.db -o full_installer/library_db/lexical.db
 
       - name: Pack library and search index assets
+        id: library_pack
         shell: bash
         env:
-          BUILD_SHA: ${{ needs.bump_version.outputs.sha }}
           SEFORIM_LIBRARY_TAG: ${{ needs.bump_version.outputs.library_tag }}
-          SEFORIM_LIBRARY_DISPATCH_TOKEN: ${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}
           PREBUILT_LIBRARY_INDEX_BASE_URL: https://github.com/Otzaria/SeforimLibrary/releases/download/${{ needs.bump_version.outputs.library_tag }}
         run: |
           set -euo pipefail
@@ -413,49 +414,20 @@ jobs:
           # בלי marker של bundle: המתקין פורס את books לנתיב הספרייה, ו-marker צמוד
           # לאפליקציה היה גורם לנתיב להיחשב לא-ידני בעלייה הבאה.
           bash tool/release/stage_bundled_library.sh full_installer/library_db "$LIBRARY_ROOT/books"
-          # אינדקס חסר או לא תואם לסכמת המנוע: בונים לקומיט של הבנייה, שעשוי
-          # להיות שונה מהקומיט שהפעיל את הריצה בעקבות העלאת גרסה.
-          rebuild_tag_file="$RUNNER_TEMP/prebuilt-index-rebuild-tag"
+          # אינדקס חסר אינו מעכב פרסום: לאחריו ייבנה מהאפליקציה שפורסמה.
+          # optional-prebuilt-index-begin
           fetch_status=0
-          PREBUILT_INDEX_REBUILD_TAG_FILE="$rebuild_tag_file" \
-            bash tool/release/fetch_prebuilt_library_index.sh \
-              "$LIBRARY_ROOT/index" \
-              full_installer/library_db/seforim.db.zst \
-              pubspec.lock || fetch_status=$?
-          if [ "$fetch_status" = 3 ]; then
-            rebuild_tag=$(cat "$rebuild_tag_file")
-            rebuild_hint="build-library-index.yml in Otzaria/SeforimLibrary (release_tag=$rebuild_tag, otzaria_ref=$BUILD_SHA)"
-            if [ "$SIGNING_VALIDATION" = true ]; then
-              echo "::warning::signing validation: not dispatching the library index build ($rebuild_hint)"
-            elif [ -z "$SEFORIM_LIBRARY_DISPATCH_TOKEN" ]; then
-              echo "::warning::SEFORIM_LIBRARY_DISPATCH_TOKEN is not set — dispatch $rebuild_hint manually, then rerun the failed jobs"
-            elif jq -nc --arg tag "$rebuild_tag" --arg ref "$BUILD_SHA" \
-                '{ref: "otzaria", inputs: {release_tag: $tag, otzaria_ref: $ref}}' \
-              | curl -fsS -X POST \
-                  -H "Authorization: Bearer $SEFORIM_LIBRARY_DISPATCH_TOKEN" \
-                  -H "Accept: application/vnd.github+json" \
-                  --data-binary @- \
-                  https://api.github.com/repos/Otzaria/SeforimLibrary/actions/workflows/build-library-index.yml/dispatches; then
-              echo "::notice::Dispatched $rebuild_hint — rerun the failed jobs of this run once it finishes: https://github.com/Otzaria/SeforimLibrary/actions/workflows/build-library-index.yml"
-            else
-              echo "::warning::Could not dispatch $rebuild_hint — dispatch it manually, then rerun the failed jobs"
-            fi
-          fi
-          # validation-placeholder-begin
-          if [ "$fetch_status" != 0 ]; then
-            if [ "$fetch_status" = 3 ] && [ "$SIGNING_VALIDATION" = true ]; then
-              # Only a signing_validation run (an input, never a repository variable) may continue without the library
-              # index of this revision, so that the rest of the pipeline can still be proven. The archive that
-              # ships is a placeholder, loudly named, never a search index; a real release always stops here.
-              echo "::warning::signing validation: no library index for this revision; packaging a PLACEHOLDER index (not a search index)"
-              mkdir -p "$LIBRARY_ROOT/index"
-              printf 'placeholder: this signing validation run has no library index for its revision\n' > "$LIBRARY_ROOT/index/PLACEHOLDER-NOT-A-SEARCH-INDEX.txt"
-            else
-              exit "$fetch_status"
-            fi
-          fi
-          # validation-placeholder-end
-          touch "$LIBRARY_ROOT/index/.otzaria_prebuilt_index"
+          bash tool/release/fetch_prebuilt_library_index.sh \
+            "$LIBRARY_ROOT/index" \
+            full_installer/library_db/seforim.db.zst \
+            pubspec.lock || fetch_status=$?
+          case "$fetch_status" in
+            0) touch "$LIBRARY_ROOT/index/.otzaria_prebuilt_index" ;;
+            3) echo "::notice::Publishing the library without an optional prebuilt index." ;;
+            *) exit "$fetch_status" ;;
+          esac
+          # optional-prebuilt-index-end
+          echo "db_sha256=$(sha256sum full_installer/library_db/seforim.db.zst | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
           VERSION=$(awk '/^version:/ {split($2, v, "+"); print v[1]; exit}' pubspec.yaml)
           mkdir -p library-release-parts
@@ -475,7 +447,9 @@ jobs:
             rm -f -- "$1"
           }
           pack_library_asset "otzaria-${VERSION}-library.tar.zst" books
-          pack_library_asset "otzaria-${VERSION}-library-index.tar.zst" index
+          if [ -d "$LIBRARY_ROOT/index" ]; then
+            pack_library_asset "otzaria-${VERSION}-library-index.tar.zst" index
+          fi
 
       - name: Upload library and search index parts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -968,6 +942,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'dart pub get failed' }
           dart compile exe otzaria_verify.dart -o otzaria_verify.exe
           if ($LASTEXITCODE -ne 0) { throw 'dart compile exe failed' }
+          Copy-Item otzaria_verify.exe ..\..\installer-tools\otzaria_verify.exe -Force
 
       # כלי עזר, לא רכיב של הגרסה: כישלון כאן לא יפיל את שחרור אוצריא.
       - name: Build Download Assistant (non-fatal helper tool)
@@ -2880,10 +2855,8 @@ jobs:
           set -euo pipefail
           BUNDLE_ROOT="full_installer/otzaria-android-full"
           VERSION=$(awk '/^version:/ {split($2, v, "+"); print v[1]; exit}' pubspec.yaml)
-          for kind in library library-index; do
-            [ -f "$BUNDLE_ROOT/otzaria-${VERSION}-${kind}.tar.zst.manifest.json" ] \
-              || { echo "::error::Missing otzaria-${VERSION}-${kind}.tar.zst.manifest.json"; exit 1; }
-          done
+          [ -f "$BUNDLE_ROOT/otzaria-${VERSION}-library.tar.zst.manifest.json" ] \
+            || { echo "::error::Missing library manifest"; exit 1; }
           # כלי ההרכבה מיועדים למחשב; בטלפון הייבוא מחבר את החלקים בעצמו.
           rm -f -- "$BUNDLE_ROOT/assemble_split_asset.sh" "$BUNDLE_ROOT/assemble_split_asset.ps1"
           mv android-apk/otzaria-android.apk android-apk/otzaria-android.json "$BUNDLE_ROOT/"
@@ -2897,7 +2870,7 @@ jobs:
              ובחרו את התיקייה שאליה חולצו קובצי ה-ZIP (גם אם כל אחד חולץ לתיקייה
              משלו — בחרו את התיקייה שמכילה את כולן).
           אין לחלץ או לשנות את שמות קובצי ה-part וה-manifest.json: אוצריא מאמתת אותם
-          ופורסת מהם את הספרייה ואת אינדקס החיפוש.
+          ופורסת מהם את הספרייה. אם צורף אינדקס מוכן הוא מותקן גם כן; אחרת התוכנה בונה אותו.
 
           Otzaria for Android — FULL bundle
 
@@ -2910,7 +2883,8 @@ jobs:
              files into (if each one got a folder of its own, pick the folder that
              contains all of them).
           Do not extract or rename the part and manifest.json files: Otzaria verifies
-          them and installs the library and the search index from them.
+          them and installs the library. A supplied prebuilt index is installed too;
+          otherwise the app builds its search index after installation.
           EOF
           apk_sha256=$(sha256sum "$BUNDLE_ROOT/otzaria-android.apk" | cut -d' ' -f1)
           bash tool/release/pack_android_full.sh full_installer otzaria-android-full .
@@ -3693,11 +3667,19 @@ jobs:
           $index = @(Get-ChildItem installer-inputs\library\*-library-index.tar.zst.manifest.json -ErrorAction SilentlyContinue)
           if ($env:LIBRARY_RESULT -ne 'success') {
             Write-Host "::warning::build_library_assets did not succeed - the regular installers are built without library support"
-          } elseif ($library.Count -ne 1 -or $index.Count -ne 1) {
-            throw "Expected one library and one index manifest, found $($library.Count) and $($index.Count)"
+          } elseif ($library.Count -ne 1 -or $index.Count -gt 1) {
+            throw "Expected one library and at most one index manifest, found $($library.Count) and $($index.Count)"
           } else {
             Copy-Item $library[0].FullName installer\library.manifest.json -Force
-            Copy-Item $index[0].FullName installer\library_index.manifest.json -Force
+            if ($index.Count -eq 1) {
+              Copy-Item $index[0].FullName installer\library_index.manifest.json -Force
+            }
+            Copy-Item installer-inputs\tools\otzaria_verify.exe installer\otzaria_verify.exe -Force
+            $pins = (& bash tool/verify/pinned_fingerprints.sh).Trim()
+            if ($LASTEXITCODE -ne 0 -or $pins -notmatch '^[0-9A-F]{40}( [0-9A-F]{40})*$') {
+              throw 'Deferred library index support requires pinned release signing fingerprints'
+            }
+            "INSTALLER_RELEASE_PINS=$pins" | Out-File -FilePath $env:GITHUB_ENV -Append
             Copy-Item installer-inputs\tools\zstd.exe installer\zstd.exe -Force
             Copy-Item installer-inputs\tools\7za.exe installer\7za.exe -Force
             # הכלים שעברו בין ה-jobs כארטיפקט חייבים להתאים לקיבוע ב-components.json.
@@ -3762,10 +3744,13 @@ jobs:
 
       - name: Build regular installer
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
-          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) installer\otzaria.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) `
+            "/DReleaseTag=$env:RELEASE_TAG" "/DPinnedFingerprints=$env:INSTALLER_RELEASE_PINS" installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
             throw 'Regular installer build failed'
           }
@@ -3773,10 +3758,13 @@ jobs:
       - name: Build regular installer (ARM64)
         if: needs.build_windows_arm64.result == 'success'
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
-          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) /DAppArch=arm64 installer\otzaria.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) `
+            "/DReleaseTag=$env:RELEASE_TAG" "/DPinnedFingerprints=$env:INSTALLER_RELEASE_PINS" /DAppArch=arm64 installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
             throw 'ARM64 installer build failed'
           }
@@ -4203,16 +4191,12 @@ jobs:
             --library-tag "$LIBRARY_TAG" \
             --out "$RUNNER_TEMP/semantic-components.json"
 
-      # מניפסט שבור גרוע ממניפסט חסר, ולכן הגנרטור נכשל ברעש ואינו כותב
-      # קובץ חלקי. כישלונו אינו עוצר את השחרור: מסייע ההורדה מתפקד גם בלי
-      # הנכס הזה, ואין שום סיבה שנכס פגום יבטל release שלם.
+      # המסייע ובניית האינדקס שלאחר הפרסום צורכים את המניפסט הקנוני.
       - name: Generate release manifest
         id: release_manifest
-        # חובה בשחרור חתום (מסייע ההורדה קורא אותו, והוא נחתם): כישלון עוצר את השחרור.
-        # בריצה בלי חתימה הוא נשאר רכיב רשות, כפי שהיה.
-        continue-on-error: ${{ env.SIGN_RELEASE != 'true' }}
         env:
           LIBRARY_TAG: ${{ needs.bump_version.outputs.library_tag }}
+          LIBRARY_DB_SHA256: ${{ needs.build_library_assets.outputs.db_sha256 }}
           RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
           RELEASE_VERSION: ${{ needs.prepare_release.outputs.version }}
         run: |
@@ -4227,18 +4211,14 @@ jobs:
             --version "$RELEASE_VERSION" \
             --dir release-files \
             --assets "$RUNNER_TEMP/release-assets.json" \
+            --deferred-library-index \
             --out release-files/otzaria-release-manifest.json \
             "${external[@]}"
-          jq --arg tag "$LIBRARY_TAG" '. + {libraryReleaseTag: $tag}' \
+          jq --arg tag "$LIBRARY_TAG" --arg sha "$LIBRARY_DB_SHA256" \
+            '. + {libraryReleaseTag: $tag, libraryDbSha256: $sha}' \
             release-files/otzaria-release-manifest.json > "$RUNNER_TEMP/pinned-manifest.json"
           mv "$RUNNER_TEMP/pinned-manifest.json" release-files/otzaria-release-manifest.json
           cat release-files/otzaria-release-manifest.json
-
-      - name: Warn when the release manifest is missing
-        if: steps.release_manifest.outcome != 'success' && env.SIGN_RELEASE != 'true'
-        run: |
-          rm -f release-files/otzaria-release-manifest.json
-          echo "::warning::הגנרטור של מניפסט ה-release נכשל - השחרור יוצא בלעדיו, ומסייע ההורדה יציג שגיאה ידידותית במקום רשימת רכיבים"
 
       - name: Upload the release manifest
         if: steps.release_manifest.outcome == 'success'
@@ -4715,7 +4695,7 @@ jobs:
 
   # Dispatch only after this run verified and published the new Latest release.
   dispatch_library_index:
-    needs: [bump_version, create_release]
+    needs: [prepare_release, create_release]
     if: >-
       !cancelled() && github.repository == 'Otzaria/otzaria' &&
       github.event_name == 'workflow_dispatch' && inputs.signing_validation != true &&
@@ -4737,8 +4717,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SEFORIM_LIBRARY_DISPATCH_TOKEN: ${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}
-          BUILD_SHA: ${{ needs.bump_version.outputs.sha }}
-        run: python3 tool/release/dispatch_library_index.py --otzaria-sha "$BUILD_SHA"
+          RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
+        run: python3 tool/release/dispatch_library_index.py --published-tag "$RELEASE_TAG"
 
   # --- הכרזה על גרסה שפורסמה ---
   announce_release:
