@@ -40,6 +40,8 @@ jobs:
             // מינימום בין התזכורת לביטול, כדי שהקצאה ישנה שקיבלה תזכורת עכשיו לא תבוטל באותו לילה.
             const MIN_DAYS_AFTER_REMINDER = 2;
             const DAY_MS = 24 * 60 * 60 * 1000;
+            // משתמשים שלא מקבלים תזכורת ולא מבוטלת הקצאתם.
+            const EXEMPT = new Set(['palmoni5']);
             const dryRun = process.env.DRY_RUN === 'true';
             const { owner, repo } = context.repo;
             const now = Date.now();
@@ -80,7 +82,7 @@ jobs:
 
             for (const issue of issues) {
               if (issue.pull_request) continue;
-              const humans = issue.assignees.filter((a) => a.type !== 'Bot');
+              const humans = issue.assignees.filter((a) => a.type !== 'Bot' && !EXEMPT.has(a.login.toLowerCase()));
               if (!humans.length) continue;
 
               if (await hasLinkedPullRequest(issue.number)) {
