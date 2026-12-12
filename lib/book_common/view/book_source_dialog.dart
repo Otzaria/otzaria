@@ -68,6 +68,7 @@ const _sourceMappings = {
     url: 'https://www.toratemetfreeware.com/index.html',
     logo: '',
   ),
+  'hameshiv': (text: 'המשיב', url: 'https://hameshiv.com', logo: ''),
   // רישיון "ים החכמה" מחייב להציג את שם המאגר, הלוגו וקישור אליו
   // בכל מקום שבו מוצג מקור הספר.
   'yamhahachma': (

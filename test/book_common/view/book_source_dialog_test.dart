@@ -69,6 +69,15 @@ void main() {
       },
     );
 
+    test('should resolve hameshivToOtzaria as stored in DB', () {
+      for (final source in ['hameshivToOtzaria', 'Hameshiv']) {
+        final info = getSourceDisplayInfo(source);
+
+        expect(info.text, equals('המשיב'));
+        expect(info.url, equals('https://hameshiv.com'));
+      }
+    });
+
     test('should resolve the KSK source as stored in DB', () {
       final info = getSourceDisplayInfo('KSK');
 
