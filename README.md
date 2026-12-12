@@ -321,6 +321,8 @@ flutter build windows
 <a href="https://pninim.org/" title="פנינים" target="_blank"><img src="images/pninim.png" alt="פנינים" width="200" height="80"/></a>
 <a href="https://www.nli.org.il/" title="הספרייה הלאומית" target="_blank"><img src="images/national_library_il.png" alt="הספרייה הלאומית" width="80" height="80"/></a>
 <a href="https://fjms.genizah.org/" title="פרויקט פרידברג" target="_blank"><img src="images/friedberg_logo.png" alt="פרויקט פרידברג" width="200" height="80"/></a>
+<a href="https://machon.co.il/" title="מכון בית אהרן וישראל" target="_blank"><img src="images/machon.svg" alt="מכון בית אהרן וישראל" width="100" height="80"/></a>
+<a href="https://hameshiv.com" title="המשיב" target="_blank"><img src="images/hameshiv.svg" alt="המשיב" width="80" height="80"/></a>
 <!-- <a href="https://github.com/projectbenyehuda/public_domain_dump" title="פרוייקט בן יהודה" target="_blank"><img src="images/Project Ben-Yehuda logo.jpg" alt="פרוייקט בן יהודה" width="80" height="80"/></a> -->
 
 מציג ה-PDF מופעל באמצעות [pdfrx](https://pub.dev/packages/pdfrx).
