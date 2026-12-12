@@ -750,6 +750,8 @@ class _RtlTextFieldState extends State<RtlTextField> {
     TextPosition caret,
     bool toRight,
   ) {
+    final text = _boundController.text;
+    final chars = CharacterBoundary(text);
     final from = _caretPoint(render, caret);
     final lineHeight = render.preferredLineHeight;
     final hit = render.getPositionForPoint(
@@ -759,17 +761,25 @@ class _RtlTextFieldState extends State<RtlTextField> {
     );
     // בעוקף שבירת השורה המיקום עשוי ליפול בין \r ל-\n — חוזרים לתחילת הגרפמה.
     final edge = TextPosition(
-      offset: CharacterBoundary(
-        _boundController.text,
-      ).getLeadingTextBoundaryAt(hit.offset)!,
+      offset: chars.getLeadingTextBoundaryAt(hit.offset)!,
       affinity: hit.affinity,
     );
     if ((_caretPoint(render, edge).dy - from.dy).abs() < 0.5) return null;
+    // בשורה האחרונה הריקה getLineAtOffset מחזיר את השורה שלפניה.
+    if (edge.offset == text.length && text.endsWith('\n')) {
+      return edge;
+    }
     // בוחרים תיבה קיצונית בשאילתה אחת; נקודה מחוץ לטקסט אינה אמינה.
     final line = render.getLineAtOffset(edge);
+    // מדלגים על גרפמת השבירה לפני בחירת התיבה החזותית.
+    final lineEnd = chars.getLeadingTextBoundaryAt(line.end)!;
+    final contentEnd =
+        lineEnd > line.start && text.codeUnitAt(lineEnd - 1) == 10
+        ? chars.getLeadingTextBoundaryAt(lineEnd - 1)!
+        : lineEnd;
     ui.TextBox? outer;
     for (final box in render.getBoxesForSelection(
-      TextSelection(baseOffset: line.start, extentOffset: line.end),
+      TextSelection(baseOffset: line.start, extentOffset: contentEnd),
     )) {
       if (box.left == box.right) continue;
       if (outer == null ||
@@ -789,11 +799,11 @@ class _RtlTextFieldState extends State<RtlTextField> {
     );
     final after =
         edgeHit.affinity == TextAffinity.downstream &&
-        edgeHit.offset < _boundController.text.length;
+        edgeHit.offset < text.length;
     if (!after && edgeHit.offset == 0) return edge;
-    final grapheme = CharacterBoundary(
-      _boundController.text,
-    ).getTextBoundaryAt(after ? edgeHit.offset : edgeHit.offset - 1);
+    final grapheme = chars.getTextBoundaryAt(
+      after ? edgeHit.offset : edgeHit.offset - 1,
+    );
     final forward = (outer.direction == TextDirection.ltr) != toRight;
     return TextPosition(
       offset: forward ? grapheme.end : grapheme.start,
