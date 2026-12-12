@@ -54,7 +54,7 @@ void main() {
 
         expect(info.text, equals('אוצר הספרים היהודי השיתופי'));
         expect(info.url, equals('https://wiki.jewishbooks.org.il/'));
-        expect(info.logo, isEmpty);
+        expect(info.logo, equals('assets/logo_books/JewishBook.svg'));
       },
     );
 
@@ -75,6 +75,7 @@ void main() {
 
         expect(info.text, equals('המשיב'));
         expect(info.url, equals('https://hameshiv.com'));
+        expect(info.logo, equals('assets/logo_books/hameshiv.svg'));
       }
     });
 
@@ -93,7 +94,7 @@ void main() {
 
         expect(info.text, equals('מכון בית אהרן וישראל'));
         expect(info.url, equals('https://machon.co.il/'));
-        expect(info.logo, isEmpty);
+        expect(info.logo, equals('assets/logo_books/machon.svg'));
       },
     );
 

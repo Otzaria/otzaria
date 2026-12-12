@@ -31,44 +31,64 @@ final _sourceNormalizationRegex = RegExp(r'[-_\s]');
 const String kYamHaHachmaLogoAsset = 'assets/logo_books/yam_hahachma.svg';
 
 // מיפוי שמות המקורות לטקסט בעברית, קישור ולוגו (ללא כפילויות).
-// logo ריק = אין לוגו להצגה; לוגו מוצג רק כשהמקור מחייב קרדיט חזותי.
+// logo ריק = אין לוגו למקור. תמונות הלוגו ב-assets/logo_books.
 const _sourceMappings = {
-  'sefaria': (text: 'ספריא', url: 'https://www.sefaria.org/texts', logo: ''),
+  'sefaria': (
+    text: 'ספריא',
+    url: 'https://www.sefaria.org/texts',
+    logo: 'assets/logo_books/safria.svg',
+  ),
   'benyehuda': (text: 'פרוייקט בן י.', url: 'https://benyehuda.org/', logo: ''),
   'dicta': (
     text: 'ספריית דיקטה',
     url: 'https://library.dicta.org.il/',
-    logo: '',
+    logo: 'assets/logo_books/dicta.svg',
   ),
-  'onyourway': (text: 'ובלכתך בדרך', url: 'https://mobile.tora.ws/', logo: ''),
+  'onyourway': (
+    text: 'ובלכתך בדרך',
+    url: 'https://mobile.tora.ws/',
+    logo: 'assets/logo_books/OnYourWay.svg',
+  ),
   'orayta': (
     text: 'אורייתא',
     url: 'https://github.com/MosheWagner/Orayta-Books',
-    logo: '',
+    logo: 'assets/logo_books/Orayta.svg',
   ),
-  'tashma': (text: 'תא שמע', url: 'https://tashma.co.il/', logo: ''),
-  'pninim': (text: 'פנינים', url: 'https://pninim.org/', logo: ''),
+  'tashma': (
+    text: 'תא שמע',
+    url: 'https://tashma.co.il/',
+    logo: 'assets/logo_books/tashma.svg',
+  ),
+  'pninim': (
+    text: 'פנינים',
+    url: 'https://pninim.org/',
+    logo: 'assets/logo_books/pninim.svg',
+  ),
   'wikisource': (
     text: 'ויקיטקסט',
     url: 'https://he.wikisource.org/wiki',
-    logo: '',
+    logo: 'assets/logo_books/wikisource.svg',
   ),
   'wikijewishbooks': (
     text: 'אוצר הספרים היהודי השיתופי',
     url: 'https://wiki.jewishbooks.org.il/',
-    logo: '',
+    logo: 'assets/logo_books/JewishBook.svg',
   ),
   'nationallibrary': (
     text: 'יד הרמב"ם',
     url: 'https://fjms.genizah.org/',
-    logo: '',
+    logo: 'assets/logo_books/friedberg.svg',
   ),
   'toratemet': (
     text: 'תורת אמת',
     url: 'https://www.toratemetfreeware.com/index.html',
-    logo: '',
+    logo: 'assets/logo_books/ToratEmet.svg',
   ),
-  'hameshiv': (text: 'המשיב', url: 'https://hameshiv.com', logo: ''),
+  'hameshiv': (
+    text: 'המשיב',
+    url: 'https://hameshiv.com',
+    logo: 'assets/logo_books/hameshiv.svg',
+  ),
   // רישיון "ים החכמה" מחייב להציג את שם המאגר, הלוגו וקישור אליו
   // בכל מקום שבו מוצג מקור הספר.
   'yamhahachma': (
@@ -85,7 +105,7 @@ const _sourceMappings = {
   'beitaharonveyisrael': (
     text: 'מכון בית אהרן וישראל',
     url: 'https://machon.co.il/',
-    logo: '',
+    logo: 'assets/logo_books/machon.svg',
   ),
   'unknown': (text: 'מקור לא ידוע', url: '', logo: ''),
 };
@@ -476,8 +496,7 @@ Future<void> _openInOtzar(ExternalLibraryBook book) async {
   }
 }
 
-/// שם המקור כפי שמוצג למשתמש: לוגו (למקורות שהרישיון שלהם מחייב קרדיט חזותי),
-/// שם המאגר, והכל לחיץ כקישור לאתר המקור כשקיים.
+/// שם המקור כפי שמוצג למשתמש: לוגו, שם המאגר, והכל לחיץ כקישור לאתר המקור כשקיים.
 class _SourceCredit extends StatelessWidget {
   const _SourceCredit({required this.info});
 
@@ -725,7 +744,7 @@ class _TashmaCopyrightNoticeState extends State<_TashmaCopyrightNotice> {
 
   @override
   Widget build(BuildContext context) {
-    return Text.rich(
+    final notice = Text.rich(
       TextSpan(
         children: [
           const TextSpan(text: 'כל הזכויות שמורות ל'),
@@ -741,6 +760,18 @@ class _TashmaCopyrightNoticeState extends State<_TashmaCopyrightNotice> {
           ),
         ],
       ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SvgPicture.asset(
+          'assets/logo_books/tashma.svg',
+          height: 36,
+          semanticsLabel: 'תא שמע',
+        ),
+        const SizedBox(width: 8),
+        Flexible(child: notice),
+      ],
     );
   }
 }
