@@ -289,8 +289,10 @@ begin
     if Scenario = 'installer-bad-with-embedded' then MockCode := 11;
     Ok := PrepareLibraryIndexParts(SourceDir, Path);
     Expected := (Scenario = 'installer-success') or (Scenario = 'installer-embedded');
-    Check(Ok = Expected, 'installer verdict');
-    Check(AssemblyCalls = Ord(Expected), 'unexpected assembly/fallback');
+    Check(Ok = (Expected or (Scenario = 'installer-missing-manifest')), 'installer verdict');
+    Check((AssemblyCalls = Ord(Expected)) and ((Path <> '') = Expected), 'unexpected assembly/fallback');
+    if Scenario = 'installer-missing-manifest' then
+      Check(VerifyCalls = 0, 'unexpected verification without a manifest');
     if Scenario = 'installer-success' then
     begin
       Check(Pos('deferred-library-index', LastManifest) > 0, 'unverified source path parsed');

@@ -70,8 +70,8 @@ begin
     Result := PrepareSplitArchive('library_index.manifest.json',
       '{#IndexArchiveName}', CustomMessage('IndexWhat'), SourceDir, ArchivePath);
 #else
-    InstTellSuppressible(CustomMessage('LibraryPartsTitle'),
-      Msg1('LibraryManifestInvalid', CustomMessage('IndexWhat')));
+    Log('Search index parts without a verification manifest are ignored');
+    Result := True;
 #endif
   end;
 end;
