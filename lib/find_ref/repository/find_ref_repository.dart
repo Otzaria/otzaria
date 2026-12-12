@@ -2124,10 +2124,9 @@ class FindRefRepository {
     // בלי אקרוניום → הרא"ש על ב"ב במקום ~138). ממיינים כך שספרים שכותרתם
     // מכסה יותר מטוקני-השאילתה (מעבר לאותיות-מיקום בודדות) ייבדקו קודם.
     final titleCoverage = <ReferenceBookHit, int>{};
-    final bookHits = _prioritizeByTitleCoverage(
-      detection,
+    final bookHits = _withoutOtherVolumes(
+      _prioritizeByTitleCoverage(detection, queryTokens, titleCoverage),
       queryTokens,
-      titleCoverage,
     );
 
     // אורך ה-phrase שזיהה כל hit: זה שנקבע בלולאה, או קצר יותר ל-hits שנאספו
@@ -3697,6 +3696,28 @@ class FindRefRepository {
           return c != 0 ? c : a.index.compareTo(b.index);
         });
     return [for (final e in indexed) e.hit];
+  }
+
+  /// "רשבא חלק א": כרך שכותרתו "חלק ד" סותר את השאילתה, גם כש"חלק" ו"א" מתאימים בתוכו.
+  /// נשמט רק כשהכרך המבוקש עצמו בין הספרים, כדי שמספור פנימי לא יאבד.
+  static List<ReferenceBookHit> _withoutOtherVolumes(
+    List<ReferenceBookHit> hits,
+    List<String> queryTokens,
+  ) {
+    final asked = findRefVolumeNumbers(queryTokens);
+    if (asked.isEmpty) return hits;
+    final titleVolumes = {
+      for (final hit in hits) hit: findRefVolumeNumbers(hit.titleTokens),
+    };
+    bool names(ReferenceBookHit hit, bool Function(int?, int) test) =>
+        titleVolumes[hit]!.entries.any(
+          (e) => asked.containsKey(e.key) && test(asked[e.key], e.value),
+        );
+    if (!hits.any((hit) => names(hit, (a, v) => a == v))) return hits;
+    return [
+      for (final hit in hits)
+        if (!names(hit, (a, v) => a != v)) hit,
+    ];
   }
 
   static int _nameCoverage(ReferenceBookHit hit, List<String> tokens) {
