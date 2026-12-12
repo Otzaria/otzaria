@@ -765,6 +765,11 @@ class _RtlTextFieldState extends State<RtlTextField> {
       affinity: hit.affinity,
     );
     if ((_caretPoint(render, edge).dy - from.dy).abs() < 0.5) return null;
+    // בשורה האחרונה הריקה getLineAtOffset מחזיר את השורה שלפניה.
+    if (edge.offset == _boundController.text.length &&
+        _boundController.text.endsWith('\n')) {
+      return edge;
+    }
     // בוחרים תיבה קיצונית בשאילתה אחת; נקודה מחוץ לטקסט אינה אמינה.
     final line = render.getLineAtOffset(edge);
     ui.TextBox? outer;
@@ -791,9 +796,16 @@ class _RtlTextFieldState extends State<RtlTextField> {
         edgeHit.affinity == TextAffinity.downstream &&
         edgeHit.offset < _boundController.text.length;
     if (!after && edgeHit.offset == 0) return edge;
-    final grapheme = CharacterBoundary(
-      _boundController.text,
-    ).getTextBoundaryAt(after ? edgeHit.offset : edgeHit.offset - 1);
+    final chars = CharacterBoundary(_boundController.text);
+    var grapheme = chars.getTextBoundaryAt(
+      after ? edgeHit.offset : edgeHit.offset - 1,
+    );
+    // שבירת שורה אינה קצה חזותי: בשורה ריקה נשארים בתחילתה, ואחרת הסמן
+    // נשאר על הגרפמה שלפניה.
+    if (_boundController.text.codeUnitAt(grapheme.end - 1) == 10) {
+      if (grapheme.start <= line.start) return edge;
+      grapheme = chars.getTextBoundaryAt(grapheme.start - 1);
+    }
     final forward = (outer.direction == TextDirection.ltr) != toRight;
     return TextPosition(
       offset: forward ? grapheme.end : grapheme.start,
