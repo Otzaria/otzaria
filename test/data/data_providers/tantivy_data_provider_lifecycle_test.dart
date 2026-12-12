@@ -313,7 +313,7 @@ void main() {
           opens++;
           return replacement;
         },
-      );
+      )..deleteRetryDelays = const [];
       await IOOverrides.runWithIOOverrides(
         () =>
             expectLater(provider.clear(), throwsA(isA<FileSystemException>())),
@@ -322,27 +322,105 @@ void main() {
 
       expect(opens, 0);
       await expectLater(provider.engine, throwsStateError);
+      expect(provider.requiresManualReindex, isTrue);
       await provider.clear();
       expect(opens, 1);
+      expect(provider.requiresManualReindex, isFalse);
       expect(await provider.engine, same(replacement));
       await provider.dispose();
     },
   );
+
+  group('clear() מול קבצי אינדקס נעולים', () {
+    late Directory root;
+    late Directory index;
+
+    setUp(() async {
+      root = await Directory.systemTemp.createTemp('writer_clear_');
+      index = await Directory('${root.path}/index').create();
+      await File('${index.path}/segment.bin').writeAsString('x');
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+      await Settings.setValue(SettingsRepository.keyIndexPath, index.path);
+      await Settings.setValue(
+        SettingsRepository.keyLibraryPath,
+        '${root.path}/books',
+      );
+      AppPaths.debugOverrideDataRootPath('${root.path}/data');
+    });
+
+    tearDown(() async {
+      AppPaths.debugOverrideDataRootPath(null);
+      await Settings.clearCache();
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+
+    test('נעילה זמנית נפתרת בניסיון חוזר והמנוע נפתח מחדש', () async {
+      var opens = 0;
+      final replacement = _Engine();
+      final provider = TantivyDataProvider.forTesting(
+        Future.value(_Engine()),
+        createEngine: () async {
+          opens++;
+          return replacement;
+        },
+      )..deleteRetryDelays = const [Duration.zero, Duration.zero];
+      final locked = _LockedIndex(index.path, failedDeletes: 2);
+      await IOOverrides.runWithIOOverrides(provider.clear, locked);
+
+      expect(locked.deleteAttempts, 3);
+      expect(await index.exists(), isFalse);
+      expect(opens, 1);
+      expect(await provider.engine, same(replacement));
+      await provider.dispose();
+    });
+
+    test('נעילה קבועה מזיזה את התיקייה הצידה ואינה מכשילה את האיפוס', () async {
+      var opens = 0;
+      final provider = TantivyDataProvider.forTesting(
+        Future.value(_Engine()),
+        createEngine: () async {
+          opens++;
+          return _Engine();
+        },
+      )..deleteRetryDelays = const [Duration.zero];
+      final locked = _LockedIndex(index.path, renameWorks: true);
+      await IOOverrides.runWithIOOverrides(provider.clear, locked);
+
+      expect(locked.deleteAttempts, 2);
+      expect(await index.exists(), isFalse);
+      expect(opens, 1);
+      await provider.dispose();
+    });
+  });
 }
 
 final class _LockedIndex extends IOOverrides {
-  _LockedIndex(this.path);
+  _LockedIndex(
+    this.path, {
+    this.failedDeletes = 1 << 30,
+    this.renameWorks = false,
+  });
   final String path;
+
+  /// האם הזזת התיקייה הצידה מצליחה למרות הנעילה.
+  final bool renameWorks;
+
+  /// כמה מחיקות ראשונות נכשלות לפני שהנעילה משתחררת.
+  final int failedDeletes;
+  int deleteAttempts = 0;
 
   @override
   Directory createDirectory(String directoryPath) {
     final directory = super.createDirectory(directoryPath);
-    return directoryPath == path ? _LockedDirectory(directory) : directory;
+    return directoryPath == path
+        ? _LockedDirectory(this, directory)
+        : directory;
   }
 }
 
 class _LockedDirectory implements Directory {
-  _LockedDirectory(this.inner);
+  _LockedDirectory(this.locks, this.inner);
+  final _LockedIndex locks;
   final Directory inner;
 
   @override
@@ -355,8 +433,17 @@ class _LockedDirectory implements Directory {
   Future<bool> exists() => inner.exists();
 
   @override
-  Future<Directory> delete({bool recursive = false}) =>
-      Future.error(FileSystemException('index locked', path));
+  Future<Directory> delete({bool recursive = false}) {
+    if (++locks.deleteAttempts <= locks.failedDeletes) {
+      return Future.error(FileSystemException('index locked', path));
+    }
+    return inner.delete(recursive: recursive).then((_) => this);
+  }
+
+  @override
+  Future<Directory> rename(String newPath) => locks.renameWorks
+      ? inner.rename(newPath)
+      : Future.error(FileSystemException('index locked', path));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();

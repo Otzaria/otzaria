@@ -25,6 +25,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
   final void Function(IndexingRunResult result, Duration elapsed)
   _reportFailures;
   final void Function(String message) _showHiddenReconciliationError;
+  final void Function(String message) _showIndexResetFailed;
   final Future<int> Function() _indexFreeBytes;
   final void Function(String message) _showLowIndexDiskSpace;
   bool _lowIndexDiskSpaceShown = false;
@@ -46,11 +47,13 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     this._repository, {
     void Function(IndexingRunResult result, Duration elapsed)? reportFailures,
     void Function(String message)? showHiddenReconciliationError,
+    void Function(String message)? showIndexResetFailed,
     Future<int> Function()? indexFreeBytes,
     void Function(String message)? showLowIndexDiskSpace,
   }) : _reportFailures = reportFailures ?? IndexingFailureReporter.write,
        _showHiddenReconciliationError =
            showHiddenReconciliationError ?? UiSnack.showError,
+       _showIndexResetFailed = showIndexResetFailed ?? UiSnack.showError,
        _indexFreeBytes = indexFreeBytes ?? _repository.indexDriveFreeBytes,
        _showLowIndexDiskSpace =
            showLowIndexDiskSpace ??
@@ -186,12 +189,20 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     if (event is ResetAndIndex) {
       final cancelCount = _cancelCount;
       _activeWorkId = null;
-      final requiresReset = await _repository.requiresManualReindex(
-        event.library,
-      );
-      if (cancelCount != _cancelCount) return;
-      // בקשה כפולה או מחלון שמצבו לא התעדכן הייתה מוחקת אינדקס שזה עתה נבנה.
-      if (requiresReset && !await _repository.clearIndex()) return;
+      try {
+        final requiresReset = await _repository.requiresManualReindex(
+          event.library,
+        );
+        if (cancelCount != _cancelCount) return;
+        // בקשה כפולה או מחלון שמצבו לא התעדכן הייתה מוחקת אינדקס שזה עתה נבנה.
+        if (requiresReset && !await _repository.clearIndex()) return;
+      } catch (error, stackTrace) {
+        debugPrint('⚠️ איפוס האינדקס נכשל: $error\n$stackTrace');
+        if (cancelCount != _cancelCount) return;
+        emit(IndexingError(error.toString()));
+        _showIndexResetFailed(LibraryMessages.searchIndexResetFailed);
+        return;
+      }
       if (cancelCount != _cancelCount) return;
     }
 

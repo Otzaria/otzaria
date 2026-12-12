@@ -237,6 +237,7 @@ class TantivyDataProvider {
       'deferred': isIndexingDeferred.value,
       'economy': isEconomyIndexing,
       if (!_engineClosed) 'temporaryFallback': isTempFallback,
+      if (_resetFailed) 'resetFailed': true,
       'compatibility': _engineClosed
           ? 'unavailable'
           : _indexCompatibility?.status ?? 'unknown',
@@ -645,10 +646,14 @@ class TantivyDataProvider {
     return engine;
   }
 
+  /// איפוס שנכשל באמצע מחיקה: המנוע סגור והתיקייה במצב לא ידוע, ולכן רק
+  /// איפוס מלא חוזר מחזיר את החיפוש.
+  bool _resetFailed = false;
+
   /// האם האינדקס הקיים דורש איפוס ובנייה מחדש — לפי בדיקת התאימות שנקראה
-  /// מהאינדקס עצמו.
+  /// מהאינדקס עצמו, או כי האיפוס הקודם נכשל.
   bool get requiresManualReindex =>
-      isRebuildRequiredStatus(_indexCompatibility?.status);
+      _resetFailed || isRebuildRequiredStatus(_indexCompatibility?.status);
 
   /// האם סטטוס תאימות נתון מחייב בנייה מחדש של האינדקס.
   @visibleForTesting
@@ -728,16 +733,7 @@ class TantivyDataProvider {
 
     Directory indexDirectory = Directory(indexPath);
     if (await indexDirectory.exists()) {
-      try {
-        await indexDirectory.delete(recursive: true);
-      } catch (e) {
-        debugPrint('❌ Failed to delete index directory: $e');
-        // On Windows, sometimes files are locked for a bit longer
-        await Future.delayed(const Duration(seconds: 1));
-        if (await indexDirectory.exists()) {
-          await indexDirectory.delete(recursive: true);
-        }
-      }
+      await _deleteIndexDirectory(indexDirectory);
     }
 
     await indexDirectory.create(recursive: true);
@@ -839,7 +835,21 @@ class TantivyDataProvider {
     // מחיקת תיקיית האינדקס הפעילה + כל ברירות המחדל הישנות. בלי זה,
     // אם נשארת תיקייה ב-APPDATA למשל, getIndexPath בהפעלה הבאה היה
     // ממשיך לבחור בה במקום בנתיב החדש ליד הספרייה.
-    await _deleteAllKnownIndexDirectories();
+    try {
+      await _deleteAllKnownIndexDirectories();
+    } catch (error, stackTrace) {
+      // המנוע נשאר סגור; הדגל מחזיר למסכים את כפתור האיפוס לניסיון חוזר.
+      _resetFailed = true;
+      if (!kDebugMode) {
+        ErrorLogFile.appendInBackground(
+          title: 'Search Index Reset Failure',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+      rethrow;
+    }
+    _resetFailed = false;
 
     // פתיחה מחדש: getIndexPath יחזיר עכשיו את ברירת המחדל הנוכחית
     // (ליד הספרייה, אם אין הגדרה ידנית ב-keyIndexPath). ההמתנה מבטיחה
@@ -857,10 +867,50 @@ class TantivyDataProvider {
       final dir = Directory(path);
       if (await dir.exists()) {
         // גם נתיב ישן עשוי להיבחר מחדש; כשל מחיקה אינו איפוס מוצלח.
-        await dir.delete(recursive: true);
+        await _deleteIndexDirectory(dir);
         debugPrint('🧹 נמחקה תיקיית אינדקס: $path');
       }
       await deleteQuarantinedIndexSiblings(path);
+    }
+  }
+
+  /// השהיות בין ניסיונות מחיקה. ב-Windows אנטי-וירוס או אינדוקס של המערכת
+  /// מחזיקים קבצי אינדקס פתוחים עוד רגעים אחרי סגירת המנוע.
+  @visibleForTesting
+  List<Duration> deleteRetryDelays = const [
+    Duration(milliseconds: 250),
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+  ];
+
+  /// מוחק את [dir] עם ניסיונות חוזרים; אם עדיין נעולה — מזיז אותה הצידה
+  /// בשם הסגר שנמחק ברקע. זורק את כשל המחיקה רק כשגם ההזזה נכשלה.
+  Future<void> _deleteIndexDirectory(Directory dir) async {
+    Object? failure;
+    StackTrace? failureTrace;
+    for (var attempt = 0; attempt <= deleteRetryDelays.length; attempt++) {
+      try {
+        await dir.delete(recursive: true);
+        return;
+      } on FileSystemException catch (error, stackTrace) {
+        if (!await dir.exists()) return;
+        failure = error;
+        failureTrace = stackTrace;
+        debugPrint(
+          '⚠️ מחיקת תיקיית אינדקס נכשלה (ניסיון ${attempt + 1}): $error',
+        );
+      }
+      if (attempt < deleteRetryDelays.length) {
+        await Future<void>.delayed(deleteRetryDelays[attempt]);
+      }
+    }
+    try {
+      await dir.rename(
+        '${dir.path}_corrupted_${DateTime.now().millisecondsSinceEpoch}',
+      );
+    } catch (_) {
+      Error.throwWithStackTrace(failure!, failureTrace!);
     }
   }
 

@@ -462,6 +462,8 @@ class IndexingRepository {
     if (shouldSkipManualReindexCheck(library)) {
       return false;
     }
+    // אחרי איפוס שנכשל המנוע סגור, וההמתנה לו הייתה נכשלת.
+    if (_tantivyDataProvider.requiresManualReindex) return true;
     await _tantivyDataProvider.engine;
     return _tantivyDataProvider.requiresManualReindex;
   }
