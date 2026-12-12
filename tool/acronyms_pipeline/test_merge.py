@@ -46,7 +46,34 @@ class Apply(unittest.TestCase):
             shipped = json.load(f)
         for key, meaning in merge.read_removals():
             self.assertNotIn(meaning, shipped.get(key, []), (key, meaning))
-            self.assertTrue(filters.check_expansion(key, meaning)[0], (key, meaning))
+            self.assertTrue(filters.check_expansion(key, meaning)[0] or filters.number_meaning(meaning), (key, meaning))
+
+    def test_number_variants_are_removed_but_the_first_spelling_stays(self):
+        import csv, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "r.csv")
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write("\n".join(["key,expansion,reason", 'ט"ו,חמישה עשר,gematria_number',
+                                   'ט"ו,חמש עשרה,number_variant', ""]))
+            removals = merge.read_removals(path)
+        self.assertEqual(removals, {('ט"ו', "חמש עשרה")})
+        merged, _ = merge.apply({'ט"ו': ["חמישה עשר", "חמש עשרה", "טוב ורע"]}, [], removals=removals)
+        self.assertEqual(merged, {'ט"ו': ["חמישה עשר", "טוב ורע"]})
+
+    def test_clean_baseline_lists_only_later_spellings_as_number_variants(self):
+        import clean_baseline
+        base = {'ט"ו': ["חמישה עשר", "חמש עשרה", "טוב ורע"], 'בכ"ה': ["בעשרים וחמישה", "בעשרים וחמש"],
+                'כ"א': ["כל אחד", "כל אחת"]}
+        self.assertEqual(clean_baseline.removals(base),
+                         [('ט"ו', "חמישה עשר", "gematria_number"), ('ט"ו', "חמש עשרה", "number_variant"),
+                          ('בכ"ה', "בעשרים וחמש", "number_variant")])
+
+    def test_shipped_dictionary_has_no_key_that_spells_one_number_twice(self):
+        import filters
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "Acronyms.json")
+        with open(path, encoding="utf-8") as f:
+            shipped = json.load(f)
+        self.assertEqual({k: v for k, v in shipped.items() if filters.number_variants(v)}, {})
 
     def test_agent_rows_enter_only_from_flagged_sources(self):
         agent = dict(status="agent_approved", reviewer="agent:claude-sonnet-5-5")

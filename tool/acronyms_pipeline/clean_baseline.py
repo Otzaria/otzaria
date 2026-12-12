@@ -7,6 +7,8 @@ These are not applied by merge.py: a filter warning is not proof that an existin
 rejects it; in the shipped file that is only:
   same_as_key / expansion_is_acronym   the meaning is the key again (רמ"בם = רמבם), no decoding
   gematria_number                      the number the letters stand for (תשפ"ו = שבע מאות שמונים ושש)
+  number_variant                       a number the key already spells, in the other gender or spelling (ארבע עשרה
+                                       after ארבעה עשר, בעשרים וחמש after בעשרים וחמישה); the first spelling is kept
   letter_names / unexpected_characters / structure_chars         scraping leftovers
 Meanings that are merely suspicious (letters do not match the words) are only flagged, not listed.
 """
@@ -23,7 +25,11 @@ import merge  # noqa: E402
 def removals(baseline):
     out = []
     for key, meanings in baseline.items():
+        variants = filters.number_variants(meanings)
         for m in meanings:
+            if m in variants:
+                out.append((key, m, "number_variant"))
+                continue
             reasons, _, _ = filters.check_expansion(key, m)
             if reasons:
                 out.append((key, m, reasons[0]))

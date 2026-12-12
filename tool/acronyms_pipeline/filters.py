@@ -229,6 +229,39 @@ def is_gematria_numeral(key, expansion):
     return bool(words) and number_phrase_value(words) == kv
 
 
+MAX_NUMBER_PREFIX = 4
+
+
+def number_meaning(expansion):
+    """(prefix letters, value) when the whole expansion is number words, optionally with prefix letters stuck to the
+    first word (בעשרים וחמישה = ב + 25); otherwise None.  The value ignores gender and spelling: ארבעה עשר = ארבע
+    עשרה, ושניים = ושתיים."""
+    words = meaning_signature(expansion).split()
+    if not words:
+        return None
+    first = words[0]
+    for cut in range(min(MAX_NUMBER_PREFIX, len(first) - 1) + 1):
+        value = number_phrase_value([first[cut:]] + words[1:])
+        if value is not None:
+            return first[:cut], value
+    return None
+
+
+def number_variants(meanings):
+    """The meanings of one key that spell a number an earlier meaning already spells (ארבעה עשר / ארבע עשרה): the
+    first spelling stays, so a key shows each number once.  Real phrases (כל אחד / כל אחת) are not numbers."""
+    first, variants = {}, set()
+    for meaning in meanings:
+        number = number_meaning(meaning)
+        if number is None:
+            continue
+        if number not in first:
+            first[number] = meaning
+        elif meaning != first[number]:
+            variants.add(meaning)
+    return variants
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # model-guess heuristics: do the key's letters actually fit the words?
 # ---------------------------------------------------------------------------------------------------------------

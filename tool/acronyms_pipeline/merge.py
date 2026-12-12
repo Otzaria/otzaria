@@ -26,9 +26,10 @@ LEDGER = os.path.join(HERE, "data", "decisions.csv")
 SOURCES = os.path.join(HERE, "data", "sources.json")
 REMOVALS = os.path.join(HERE, "data", "baseline_removals.csv")
 REMOVAL_COLUMNS = ["key", "expansion", "reason"]
-# Only these reasons delete a baseline meaning: the "meaning" is the key itself (or another acronym) and decodes nothing.
+# Only these reasons delete a baseline meaning: the "meaning" is the key itself (or another acronym) and decodes nothing,
+# or it repeats a number the key already spells (ארבע עשרה after ארבעה עשר).
 # Gematria values (ט״ו = חמישה עשר) stay listed in the CSV as suggestions; they can be useful and are not deleted.
-REMOVAL_REASONS = {"same_as_key", "expansion_is_acronym", "structure_chars"}
+REMOVAL_REASONS = {"same_as_key", "expansion_is_acronym", "structure_chars", "number_variant"}
 COLUMNS = ["key", "expansion", "status", "source", "reference", "notes", "reviewer", "reviewed_at"]
 STATUSES = {"pending", "approved", "agent_approved", "rejected", "needs_review"}
 # Agent decisions stay in the review queue, except for sources flagged `merge_agent_checked` (see enters()).
