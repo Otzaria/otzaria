@@ -22,9 +22,14 @@ void travelLibraryHistory(
   onNavigate();
 }
 
-String _placeOf(String? path) => path == null || path == '/'
-    ? ''
-    : path.substring(path.lastIndexOf('/') + 1);
+String _placeOf(String? key) {
+  if (key == null) return '';
+  final place = parseLibraryPlaceKey(key);
+  final author = place.author;
+  if (author != null) return author;
+  final path = place.path;
+  return path == '/' ? '' : path.substring(path.lastIndexOf('/') + 1);
+}
 
 ActionButtonData libraryBackAction(
   BuildContext context,
