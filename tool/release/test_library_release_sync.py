@@ -139,6 +139,21 @@ class Reconciliation(unittest.TestCase):
         self.assertEqual(result['refresh'], 'true')
         self.assertEqual(self.dispatched, [])
 
+    def test_starter_metadata_reaches_authenticated_append_recovery(self):
+        gh = Github()
+        latest = gh.get(f'repos/{sync.APP}/releases/latest')
+        latest['assets'] = [DEB] + [
+            {'name': name, 'state': 'starter' if name == 'SHA256SUMS' else 'uploaded'}
+            for name in trust.SIGNED_FILES | {sync.RECEIPT}
+        ]
+        with (patch.object(gh, 'get', return_value=latest),
+              patch.object(trust.subprocess, 'run', side_effect=AssertionError('starter asset cannot be downloaded')),
+              patch.object(sync, 'recoverable_manifest', return_value=app_manifest()) as recover):
+            result = self.run_sync(gh)
+        recover.assert_called_once_with(latest, SHA)
+        self.assertEqual(result['append_pending'], 'true')
+        self.assertEqual(self.dispatched, [])
+
     def test_an_unknown_required_family_never_reports_ready(self):
         with self.assertRaises(ValueError):
             sync.vectors_ready(Github(), DB, {'requiredSemanticModels': ['unknown']})
