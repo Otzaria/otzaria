@@ -26,6 +26,9 @@ class DataRepository {
   /// Provides access to the singleton instance
   static DataRepository get instance => _singleton ??= DataRepository();
 
+  /// הקטלוג האחרון שנטען בהצלחה, בלי לאתחל את המאגר או להתחיל טעינה.
+  static Library? get loadedLibrary => _singleton?._lastSuccessfulLibrary;
+
   /// ההעברה שממתינה לקטלוג הפעיל, בלי לאתחל את המאגר או להתחיל טעינה.
   static Future<void>? get activeCategorySettingsMigration =>
       _singleton?._categorySettingsMigration;
@@ -614,6 +617,20 @@ class BookSearchQuery {
     required this.sortByRatio,
     required this.normalizedQuery,
   });
+
+  /// שאילתה מטקסט גולמי, באותו נרמול של חיפוש הספרייה. ללא מילים — [queryWords] ריק.
+  factory BookSearchQuery.parse(String raw, {bool sortByRatio = true}) {
+    final normalized = _normalizeBookSearchText(raw);
+    return BookSearchQuery(
+      queryWords: [
+        for (final word in normalized.split(' '))
+          if (word.isNotEmpty) word,
+      ],
+      topics: const [],
+      sortByRatio: sortByRatio,
+      normalizedQuery: normalized,
+    );
+  }
 }
 
 /// במה ספר תאם לחיפוש הספרייה. לספר יכולים להיות כמה סוגים; נשמרים כמסכת ביטים.
