@@ -721,7 +721,6 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'הערה ללא מיקום': 'Note without a location',
     'הערה על הספר': 'Note on this sefer',
     'הערות אישיות': 'Personal Notes',
-    'הערות אישיות ({count})': 'Personal notes ({count})',
     'הערות אישיות בתצוגת טקסט': 'Personal Notes in Text View',
     'העתק': 'Copy',
     'העתק את הערך': 'Copy the entry',

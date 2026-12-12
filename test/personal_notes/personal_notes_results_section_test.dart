@@ -148,6 +148,7 @@ void main() {
   late Directory root;
   late ValueNotifier<SearchQuerySnapshot?> input;
   late ValueNotifier<bool> foreground;
+  late ValueNotifier<int?> notesCount;
   late SettingsBloc settings;
   late _Repository repository;
   late _TabsBloc tabs;
@@ -208,6 +209,7 @@ void main() {
     addTearDown(tester.view.reset);
     input = ValueNotifier(_input(query));
     foreground = ValueNotifier(initiallyForeground);
+    notesCount = ValueNotifier(null);
     final settingsRepository = SettingsRepository();
     settings = SettingsBloc(repository: settingsRepository);
     final bloc = _LibraryBloc();
@@ -331,6 +333,7 @@ void main() {
                                                 ),
                                                 snapshot: snapshot,
                                                 repository: repository,
+                                                countSink: notesCount,
                                               ),
                                           ],
                                         ),
@@ -373,7 +376,7 @@ void main() {
       await mount(tester);
       await _until(
         tester,
-        () => find.text('הערות אישיות (7)').evaluate().isNotEmpty,
+        () => notesCount.value == 7,
       );
       expect(_card('same-book-0'), findsOneWidget);
       expect(_card('same-book-5'), findsNothing);
@@ -382,7 +385,7 @@ void main() {
       await tester.ensureVisible(more);
       await tester.tap(more);
       await _until(tester, () => _card('same-book-6').evaluate().isNotEmpty);
-      expect(find.text('הערות אישיות (7)'), findsOneWidget);
+      expect(notesCount.value, 7);
       expect(repository.reconciledBooks, isEmpty);
 
       final reads = repository.queryPreparations;
@@ -489,7 +492,7 @@ void main() {
             fail(tester.widget<Text>(errors.first).data!);
           }
           return find.byType(PersonalNoteEditorDialog).evaluate().isEmpty &&
-              find.text('הערות אישיות (0)').evaluate().isNotEmpty;
+              notesCount.value == 0;
         });
       } catch (_) {
         final stored = await tester.runAsync(() => database.getNote('general'));
@@ -547,7 +550,7 @@ void main() {
       await tester.runAsync(() => database.deleteNote('first'));
       await _until(
         tester,
-        () => find.text('הערות אישיות (0)').evaluate().isNotEmpty,
+        () => notesCount.value == 0,
       );
       await tester.runAsync(
         () => database.batchInsertNotes([
@@ -557,7 +560,7 @@ void main() {
       );
       await _until(
         tester,
-        () => find.text('הערות אישיות (2)').evaluate().isNotEmpty,
+        () => notesCount.value == 2,
       );
       expect(_card('import-a'), findsOneWidget);
       expect(_card('import-b'), findsOneWidget);
@@ -588,7 +591,7 @@ void main() {
       );
       await _until(
         tester,
-        () => find.text('הערות אישיות (2)').evaluate().isNotEmpty,
+        () => notesCount.value == 2,
       );
       expect(
         SettingsRepository().readSettings()['showPersonalNotesInSearch'],
@@ -700,7 +703,7 @@ void main() {
     foreground.value = true;
     await _until(
       tester,
-      () => inFirst(find.text('הערות אישיות (2)')).evaluate().isNotEmpty,
+      () => notesCount.value == 2,
     );
     expect(inFirst(_card('third')), findsNothing);
     expect(repository.queryPreparations, reads + 4);

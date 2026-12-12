@@ -13,6 +13,7 @@ import 'package:otzaria/search/models/external_search_summary.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
+import 'package:otzaria/search/utils/personal_notes_book_filter.dart';
 import 'package:otzaria/search/view/search_navigation_tree.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -260,6 +261,29 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
     return _extraRoots;
   }
 
+  /// תיקיית "הערות אישיות" בעץ. נשארת גלויה גם בספירה 0 כשהיא הסינון
+  /// הפעיל — אחרת אין דרך לבטל אותו מהעץ.
+  List<SearchTreeExtraCategory>? _personalNotesCategory(
+    BuildContext context,
+    SettingsState settings,
+    SearchState search,
+    int? count,
+  ) {
+    final active =
+        settings.showPersonalNotesInSearch &&
+        (search.executedQuery?.query.trim().isNotEmpty ?? false);
+    final selected = search.currentFacets.contains(personalNotesFacet);
+    final total = active ? count ?? 0 : 0;
+    if (total == 0 && !selected) return null;
+    return [
+      SearchTreeExtraCategory(
+        title: context.settingsText('הערות אישיות'),
+        facet: personalNotesFacet,
+        count: total,
+      ),
+    ];
+  }
+
   Widget _buildFacetTree() {
     return BlocBuilder<LibraryBloc, LibraryState>(
       buildWhen: LibraryState.catalogChanged,
@@ -283,6 +307,7 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
               p.currentFacets != c.currentFacets ||
               p.isCounting != c.isCounting ||
               p.facetCountsPending != c.facetCountsPending ||
+              !identical(p.executedQuery, c.executedQuery) ||
               (p.isLoading && p.results.isEmpty) !=
                   (c.isLoading && c.results.isEmpty) ||
               _filterQuery.text != _treeFilterQuery,
@@ -335,27 +360,41 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
                 // הדלי החיצוני בעץ — בראשו או בסופו (ברירת המחדל).
                 return BlocBuilder<SettingsBloc, SettingsState>(
                   buildWhen: (p, c) =>
-                      p.externalResultsFirst != c.externalResultsFirst,
+                      p.externalResultsFirst != c.externalResultsFirst ||
+                      p.showPersonalNotesInSearch !=
+                          c.showPersonalNotesInSearch,
                   builder: (context, settingsState) {
-                    return SearchNavigationTree(
-                      library: library,
-                      facetCounts: counts,
-                      selectedFacets: searchState.currentFacets,
-                      expansion: _expansionState,
-                      filterQuery: _filterQuery.text,
-                      isLoading: searchState.isLoading,
-                      hasResults: searchState.results.isNotEmpty,
-                      onSetFacet: (facet) => _setFacet(context, facet),
-                      onToggleFacet: (facet) =>
-                          _handleFacetToggle(context, facet),
-                      onToggleExpand: (path, isExpanded) => setState(() {
-                        _expansionState[path] = !isExpanded;
-                      }),
-                      onClearAll: () => _clearAllScope(context),
-                      extraRootCategories: extraRoots,
-                      extraCategoriesFirst: settingsState.externalResultsFirst,
-                      rootHeaderAction: _buildDimensionFilterButton(),
-                      scopeFacets: searchState.searchScopeFacets,
+                    return ValueListenableBuilder<int?>(
+                      valueListenable: widget.tab.personalNotesCount,
+                      builder: (context, notesCount, _) {
+                        final notes = _personalNotesCategory(
+                          context,
+                          settingsState,
+                          searchState,
+                          notesCount,
+                        );
+                        return SearchNavigationTree(
+                          library: library,
+                          facetCounts: counts,
+                          selectedFacets: searchState.currentFacets,
+                          expansion: _expansionState,
+                          filterQuery: _filterQuery.text,
+                          isLoading: searchState.isLoading,
+                          hasResults: searchState.results.isNotEmpty,
+                          onSetFacet: (facet) => _setFacet(context, facet),
+                          onToggleFacet: (facet) =>
+                              _handleFacetToggle(context, facet),
+                          onToggleExpand: (path, isExpanded) => setState(() {
+                            _expansionState[path] = !isExpanded;
+                          }),
+                          onClearAll: () => _clearAllScope(context),
+                          extraRootCategories: [...?notes, ...extraRoots],
+                          extraCategoriesFirst:
+                              settingsState.externalResultsFirst,
+                          rootHeaderAction: _buildDimensionFilterButton(),
+                          scopeFacets: searchState.searchScopeFacets,
+                        );
+                      },
                     );
                   },
                 );

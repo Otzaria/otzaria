@@ -1172,6 +1172,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                 PersonalNotesResultsSection(
                   key: const ValueKey('personal-notes-results-sliver'),
                   snapshot: state.executedQuery,
+                  countSink: widget.tab.personalNotesCount,
                 ),
             ];
             final scrollView = CustomScrollView(

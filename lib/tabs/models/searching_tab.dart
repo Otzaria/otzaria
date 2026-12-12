@@ -29,6 +29,10 @@ class SearchingTab extends OpenedTab {
   final ValueNotifier<ExternalSearchSummary?> externalSearchSummary =
       ValueNotifier(null);
 
+  /// כמה הערות אישיות תואמות לחיפוש (בלי קשר לסינון הקטגוריות הנוכחי),
+  /// להצגה כתיקייה בעץ הסינון. נכתב ע"י מדור ההערות; null עד שנספרו.
+  final ValueNotifier<int?> personalNotesCount = ValueNotifier(null);
+
   /// מצב המדור החיצוני להצגה בשורת המונים שבראש הטאב (מקור, התקדמות
   /// וספירות). נכתב ע"י מדור התוצאות החיצוני; null כשאין ספק פעיל.
   final ValueNotifier<ExternalSearchStatus?> externalSearchStatus =
@@ -388,6 +392,7 @@ class SearchingTab extends OpenedTab {
     useGlobalSearchOptions.dispose();
     useGlobalNegativeSearchOptions.dispose();
     externalSearchSummary.dispose();
+    personalNotesCount.dispose();
     externalSearchStatus.dispose();
     previewTarget.dispose();
     filteredOutPreview.dispose();
