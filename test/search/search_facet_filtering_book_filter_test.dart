@@ -208,7 +208,7 @@ void main() {
     await tester.pump();
 
     // העץ חזר — והבחירה הפעילה נראית בו במקום להיעלם בענף מכווץ.
-    expect(find.text('ספריית אוצריא'), findsOneWidget);
+    expect(find.text('כל התוצאות'), findsOneWidget);
     expect(find.text('תנ"ך'), findsOneWidget);
     expect(find.text('כתובים'), findsOneWidget);
     expect(find.text('תהילים'), findsOneWidget);
@@ -262,7 +262,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(OtzariaSearchField), findsOneWidget);
-    expect(find.text('ספריית אוצריא'), findsOneWidget);
+    expect(find.text('כל התוצאות'), findsOneWidget);
 
     final field = tester.widget<RtlTextField>(find.byType(RtlTextField));
     expect(field.controller!.text, isEmpty, reason: 'X מנקה את הסינון');
