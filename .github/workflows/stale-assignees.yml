@@ -1,0 +1,127 @@
+name: Stale issue assignees
+
+# בכל לילה עובר על issues פתוחים שיש להם מוקצה, ובלי PR שסוגר אותם:
+# אחרי 3 ימים מההקצאה - תזכורת עם תיוג, ואחרי 7 ימים (ורק אחרי שנשלחה תזכורת) - ביטול ההקצאה.
+# תזכורת וביטול נשלחים פעם אחת לכל הקצאה; הקצאה מחדש מתחילה את הספירה מההתחלה.
+# הרצה ידנית היא ניסיון יבש כברירת מחדל: מדפיסה מה היה קורה, בלי לכתוב ובלי לבטל.
+
+on:
+  schedule:
+    # 01:00 UTC = 04:00 בשעון קיץ בישראל (03:00 בשעון חורף).
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'ניסיון יבש: רק להדפיס, בלי תגובות ובלי ביטול הקצאות'
+        type: boolean
+        default: true
+
+permissions:
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: stale-assignees
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    if: github.repository == 'Otzaria/otzaria'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/github-script@v9.0.0
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        with:
+          script: |
+            const REMIND_AFTER_DAYS = 3;
+            const UNASSIGN_AFTER_DAYS = 7;
+            // מינימום בין התזכורת לביטול, כדי שהקצאה ישנה שקיבלה תזכורת עכשיו לא תבוטל באותו לילה.
+            const MIN_DAYS_AFTER_REMINDER = 2;
+            const DAY_MS = 24 * 60 * 60 * 1000;
+            const dryRun = process.env.DRY_RUN === 'true';
+            const { owner, repo } = context.repo;
+            const now = Date.now();
+            const marker = (login) => `<!-- stale-assignee-reminder:${login.toLowerCase()} -->`;
+
+            const hasLinkedPullRequest = async (number) => {
+              const result = await github.graphql(
+                `query($owner: String!, $repo: String!, $number: Int!) {
+                  repository(owner: $owner, name: $repo) {
+                    issue(number: $number) {
+                      closedByPullRequestsReferences(first: 1, includeClosedPrs: false) { totalCount }
+                    }
+                  }
+                }`,
+                { owner, repo, number },
+              );
+              return result.repository.issue.closedByPullRequestsReferences.totalCount > 0;
+            };
+
+            // login (באותיות קטנות) -> מועד ההקצאה האחרונה שעדיין בתוקף.
+            const currentAssignmentTimes = async (number) => {
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                owner, repo, issue_number: number, per_page: 100,
+              });
+              const times = new Map();
+              for (const event of events) {
+                const login = event.assignee?.login?.toLowerCase();
+                if (!login) continue;
+                if (event.event === 'assigned') times.set(login, new Date(event.created_at).getTime());
+                if (event.event === 'unassigned') times.delete(login);
+              }
+              return times;
+            };
+
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', assignee: '*', per_page: 100,
+            });
+
+            for (const issue of issues) {
+              if (issue.pull_request) continue;
+              const humans = issue.assignees.filter((a) => a.type !== 'Bot');
+              if (!humans.length) continue;
+
+              if (await hasLinkedPullRequest(issue.number)) {
+                core.info(`#${issue.number}: יש PR מקושר - מדלגים`);
+                continue;
+              }
+
+              const assignedAt = await currentAssignmentTimes(issue.number);
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: issue.number, per_page: 100,
+              });
+
+              for (const { login } of humans) {
+                const since = assignedAt.get(login.toLowerCase());
+                if (since === undefined) {
+                  core.warning(`#${issue.number}: לא נמצא אירוע הקצאה עבור ${login} - מדלגים`);
+                  continue;
+                }
+                const ageDays = (now - since) / DAY_MS;
+                const reminder = comments.find(
+                  (c) => c.body?.includes(marker(login)) && new Date(c.created_at).getTime() > since,
+                );
+                const reminderAgeDays = reminder ? (now - new Date(reminder.created_at).getTime()) / DAY_MS : 0;
+
+                if (ageDays >= UNASSIGN_AFTER_DAYS && reminder && reminderAgeDays >= MIN_DAYS_AFTER_REMINDER) {
+                  core.notice(`#${issue.number}: מבטלים הקצאה של ${login} (${ageDays.toFixed(1)} ימים)`);
+                  if (dryRun) continue;
+                  await github.rest.issues.removeAssignees({
+                    owner, repo, issue_number: issue.number, assignees: [login],
+                  });
+                  await github.rest.issues.createComment({
+                    owner, repo, issue_number: issue.number,
+                    body: `@${login} עברו ${UNASSIGN_AFTER_DAYS} ימים מאז שהוקצית ולא צורף PR שסוגר את ה-issue, לכן ההקצאה בוטלה. ה-issue פתוח שוב למי שרוצה לטפל בו.`,
+                  });
+                } else if (ageDays >= REMIND_AFTER_DAYS && !reminder) {
+                  core.notice(`#${issue.number}: שולחים תזכורת ל-${login} (${ageDays.toFixed(1)} ימים)`);
+                  if (dryRun) continue;
+                  await github.rest.issues.createComment({
+                    owner, repo, issue_number: issue.number,
+                    body: `@${login} עברו כבר ${REMIND_AFTER_DAYS} ימים מאז שהוקצית, אנא טפל ב-issue! אם לא יצורף PR שסוגר אותו עד ${UNASSIGN_AFTER_DAYS} ימים מההקצאה, ההקצאה תבוטל.\n${marker(login)}`,
+                  });
+                }
+              }
+            }
