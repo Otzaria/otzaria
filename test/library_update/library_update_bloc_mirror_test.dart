@@ -60,6 +60,7 @@ class _FakeCompanions extends CompanionAssetsService {
     void Function(int received, int? total)? onDownloadProgress,
     bool Function()? isCancelled,
     String? libraryReleaseTag,
+    void Function()? onSourceUnreadable,
   }) async {
     calls++;
     return false;
