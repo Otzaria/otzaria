@@ -391,6 +391,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   @override
   bool get wantKeepAlive => true;
 
+  final FocusNode _libraryFocusNode = FocusNode();
   final FocusNode _firstGridItemFocusNode = FocusNode();
   final ScrollController _categoryGridController = ScrollController();
   final GlobalKey _tourLibraryKey = GlobalKey();
@@ -532,6 +533,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     pluginBooks.removeListener(_onPluginBooksChanged);
     pluginBooks.sourceFilter.removeListener(_onPluginBooksChanged);
     _focusRepository.unregisterLibraryHomeHandler(_onLibraryHomeRequested);
+    _libraryFocusNode.dispose();
     _firstGridItemFocusNode.dispose();
     _categoryGridController.dispose();
     _scrollDebounce?.cancel();
@@ -719,7 +721,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                 key: _tourLibraryKey,
                 children: [
                   Focus(
-                    canRequestFocus: false,
+                    focusNode: _libraryFocusNode,
                     skipTraversal: true,
                     onKeyEvent: (node, event) =>
                         _handleLibraryKey(event, state, settingsState),
@@ -1062,11 +1064,11 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     }
 
     final key = event.logicalKey;
-    // Esc משחרר את הפוקוס (#7063). השחרור נדחה עד סוף העברת האירוע, כדי ש-Esc
-    // ימשיך כלפי מעלה כמו קודם ולא יחזיר את התצוגה המקדימה (#4626).
-    if (key == LogicalKeyboardKey.escape) {
-      final searchNode = context.read<FocusRepository>().librarySearchFocusNode;
-      scheduleMicrotask(searchNode.unfocus);
+    if (key == LogicalKeyboardKey.escape &&
+        event is KeyDownEvent &&
+        ModalRoute.isCurrentOf(fieldContext) != false) {
+      // העברת הפוקוס בסוף האירוע שומרת על קיצורי הספרייה ועל המשך העברת Esc.
+      _libraryFocusNode.requestFocus();
       return KeyEventResult.ignored;
     }
     if (key == LogicalKeyboardKey.tab) {
@@ -2312,8 +2314,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         BookGridItem.hasFocusedLink) {
       return false;
     }
-    // הספרייה נשארת חיה מאחורי מסך הקריאה; Esc בדיאלוג סוגר את הדיאלוג בלבד;
-    // ו-Esc בשדה טקסט שייך לשדה, חוץ משדה החיפוש של הספרייה שאינו משתמש בו.
+    // כשדיאלוג פתוח או כשעורכים טקסט במקום אחר, שומרים את הבחירה בספרייה.
     final onLibraryScreen =
         context.read<NavigationBloc>().state.currentScreen == Screen.library;
     final searchFocused = context

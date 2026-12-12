@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -20,6 +23,10 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
+import 'package:otzaria/shortcuts/keyboard_shortcuts.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:provider/provider.dart';
 
@@ -34,6 +41,9 @@ class _MockNavigationBloc extends MockBloc<NavigationEvent, NavigationState>
 class _MockLibraryUpdateBloc
     extends MockBloc<LibraryUpdateEvent, LibraryUpdateState>
     implements LibraryUpdateBloc {}
+
+class _MockTabsBloc extends MockBloc<TabsEvent, TabsState>
+    implements TabsBloc {}
 
 class _StubCalendarCubit extends Cubit<CalendarState> implements CalendarCubit {
   _StubCalendarCubit(super.initialState);
@@ -66,7 +76,11 @@ void main() {
   late FocusRepository focusRepository;
   late int escapesAboveLibrary;
 
-  Future<void> pump(WidgetTester tester, {LibraryState? state}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    LibraryState? state,
+    VoidCallback? onFindRefRequested,
+  }) async {
     halacha = _folder('הלכה', books: [TextBook(title: 'שולחן ערוך')]);
     final tanach = _folder('תנ״ך', books: [TextBook(title: 'בראשית')]);
     library = Library(categories: [tanach, halacha]);
@@ -81,11 +95,19 @@ void main() {
     final settingsBloc = _MockSettingsBloc();
     final navigationBloc = _MockNavigationBloc();
     final updateBloc = _MockLibraryUpdateBloc();
+    final tabsBloc = _MockTabsBloc();
+    whenListen(
+      tabsBloc,
+      const Stream<TabsState>.empty(),
+      initialState: TabsState.initial(),
+    );
     final calendarCubit = _StubCalendarCubit(CalendarState.initial());
     whenListen(
       settingsBloc,
       const Stream<SettingsState>.empty(),
-      initialState: SettingsState.initial(),
+      initialState: SettingsState.initial().copyWith(
+        shortcuts: {'key-shortcut-open-find-ref': 'j'},
+      ),
     );
     whenListen(
       navigationBloc,
@@ -108,6 +130,7 @@ void main() {
       await settingsBloc.close();
       await navigationBloc.close();
       await updateBloc.close();
+      await tabsBloc.close();
       await calendarCubit.close();
     });
 
@@ -122,6 +145,10 @@ void main() {
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<NavigationBloc>.value(value: navigationBloc),
             BlocProvider<LibraryUpdateBloc>.value(value: updateBloc),
+            BlocProvider<TabsBloc>.value(value: tabsBloc),
+            BlocProvider<WindowFullscreenCubit>(
+              create: (_) => WindowFullscreenCubit(),
+            ),
             BlocProvider<CalendarCubit>.value(value: calendarCubit),
             BlocProvider<CustomFoldersBloc>(
               create: (_) => CustomFoldersBloc(addLibraryEvent: (_) {}),
@@ -137,7 +164,12 @@ void main() {
               }
               return KeyEventResult.ignored;
             },
-            child: const LibraryBrowser(),
+            child: onFindRefRequested == null
+                ? const LibraryBrowser()
+                : KeyboardShortcuts(
+                    onFindRefRequested: onFindRefRequested,
+                    child: const LibraryBrowser(),
+                  ),
           ),
         ),
       ),
@@ -248,18 +280,147 @@ void main() {
     expect(bloc.state.previewCategory?.title, 'תנ״ך');
   });
 
-  testWidgets('Esc בשדה החיפוש אינו נוגע בתצוגה המקדימה', (tester) async {
+  testWidgets('Esc משחרר את החיפוש ומשאיר את התצוגה המקדימה', (
+    tester,
+  ) async {
     await pump(tester);
     await clickFolder(tester);
 
-    focusRepository.librarySearchFocusNode.requestFocus();
+    final searchFocus = focusRepository.librarySearchFocusNode;
+    searchFocus.requestFocus();
     await tester.pump();
-    expect(focusRepository.librarySearchFocusNode.hasFocus, isTrue);
+    expect(searchFocus.hasFocus, isTrue);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(searchFocus.hasFocus, isFalse);
+    expect(bloc.state.previewCategory, same(halacha));
+    expect(escapesAboveLibrary, 1, reason: 'Esc עובר הלאה משדה החיפוש');
+
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(bloc.state.previewCategory, same(halacha));
+
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
+    expect(bloc.state.previewCategory, same(library));
+    expect(escapesAboveLibrary, 1);
+  });
 
-    expect(bloc.state.previewCategory, same(halacha));
-    expect(escapesAboveLibrary, 1, reason: 'Esc לא נצרך');
+  testWidgets('Backspace אחרי Esc עדיין עולה לתיקיית האב', (tester) async {
+    await pump(tester);
+    bloc.emit(bloc.state.copyWith(currentCategory: halacha));
+    final searchFocus = focusRepository.librarySearchFocusNode;
+    focusRepository.librarySearchController.clear();
+    searchFocus.requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(searchFocus.hasFocus, isFalse);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    expect(bloc.state.currentCategory, same(library));
+    expect(searchFocus.hasFocus, isTrue);
+  });
+
+  testWidgets('Esc משאיר את הטקסט ומאפשר קיצור מקש יחיד', (tester) async {
+    var shortcutCalls = 0;
+    await pump(tester, onFindRefRequested: () => shortcutCalls++);
+    final searchFocus = focusRepository.librarySearchFocusNode;
+    final controller = focusRepository.librarySearchController;
+    controller.text = 'רשב"א';
+    searchFocus.requestFocus();
+    await tester.pump();
+    expect(searchFocus.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+    expect(shortcutCalls, 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(searchFocus.hasFocus, isFalse);
+    expect(controller.text, 'רשב"א');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+    expect(shortcutCalls, 1);
+  });
+
+  testWidgets('Esc עם מקש צירוף משאיר את הפוקוס בשדה החיפוש', (tester) async {
+    await pump(tester);
+    final searchFocus = focusRepository.librarySearchFocusNode;
+    searchFocus.requestFocus();
+    await tester.pump();
+
+    for (final modifier in [
+      LogicalKeyboardKey.shiftLeft,
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.metaLeft,
+    ]) {
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyUpEvent(modifier);
+      await tester.pump();
+      expect(searchFocus.hasFocus, isTrue);
+    }
+  });
+
+  testWidgets('Esc בדיאלוג מחזיר את הפוקוס לשדה החיפוש', (tester) async {
+    await pump(tester);
+    final searchFocus = focusRepository.librarySearchFocusNode;
+    focusRepository.librarySearchController.text = 'רשב"א';
+    searchFocus.requestFocus();
+    await tester.pump();
+
+    final context = tester.element(find.byType(LibraryBrowser));
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => const AlertDialog(title: Text('דיאלוג')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(searchFocus.hasFocus, isFalse);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(searchFocus.hasFocus, isTrue);
+    expect(focusRepository.librarySearchController.text, 'רשב"א');
+    expect(escapesAboveLibrary, 0);
+  });
+
+  testWidgets('Esc עובר הלאה כשפתוח תפריט בלי העברת פוקוס', (
+    tester,
+  ) async {
+    await pump(tester);
+    final searchFocus = focusRepository.librarySearchFocusNode;
+    searchFocus.requestFocus();
+    await tester.pump();
+
+    final context = tester.element(find.byType(LibraryBrowser));
+    unawaited(
+      showMenu<void>(
+        context: context,
+        position: const RelativeRect.fromLTRB(20, 20, 0, 0),
+        requestFocus: false,
+        items: const [PopupMenuItem(child: Text('תפריט'))],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('תפריט'), findsOneWidget);
+    expect(searchFocus.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(searchFocus.hasFocus, isTrue);
+    expect(escapesAboveLibrary, 1);
+
+    if (find.text('תפריט').evaluate().isNotEmpty) Navigator.of(context).pop();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Esc כשהתצוגה המקדימה כבר על התיקייה הנוכחית לא נצרך', (
