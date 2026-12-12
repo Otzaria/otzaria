@@ -50,9 +50,10 @@ class TourSteps {
           id: 'library',
           title: 'הספרייה',
           body:
-              'כאן מוצגים כל הספרים הזמינים. תוכל לדפדף לפי קטגוריות, לחפש לפי שם, או לפתוח ספר בלחיצה.',
+              'כאן מוצגים כל הספרים הזמינים. תוכל לדפדף לפי קטגוריות, לחפש לפי שם, או לפתוח ספר בלחיצה.\n\nקיצור: {shortcut}',
           area: TourSpotlightArea.fullScreen,
           action: TourStepAction.openLibrary,
+          shortcut: TourShortcutHint.library,
         ),
         const TourStep(
           id: 'library_search',
@@ -107,32 +108,37 @@ class TourSteps {
           id: 'toc',
           title: 'תוכן עניינים',
           body:
-              'לחץ כדי לנווט ישירות לפרק או לסעיף בספר. פאנל ניווט נפתח בצד עם כל הפרקים.',
+              'לחץ כדי לנווט ישירות לפרק או לסעיף בספר. פאנל ניווט נפתח בצד עם כל הפרקים.\n\nקיצור: {shortcut}',
           area: TourSpotlightArea.tableOfContents,
           action: TourStepAction.openReading,
+          shortcut: TourShortcutHint.navPane,
         ),
         const TourStep(
           id: 'commentators',
           title: 'מפרשים וביאורים',
-          body: 'בחר אם המפרשים יוצגו לצד הטקסט, מתחתיו, או בתצוגת צורת הדף.',
+          body:
+              'בחר אם המפרשים יוצגו לצד הטקסט, מתחתיו, או בתצוגת צורת הדף.\n\nקיצור: {shortcut}',
           area: TourSpotlightArea.commentators,
           action: TourStepAction.openReading,
+          shortcut: TourShortcutHint.commentatorsPane,
         ),
         const TourStep(
           id: 'bookmark',
           title: 'סימניות והיסטוריה',
           body:
-              'כדי לסמן מקום, לחץ לחיצה ימנית על הטקסט ובחר "הוסף סימניה לקטע זה". כאן תמצא את הסימניות של הספר הנוכחי. ההיסטוריה הכללית נשמרת אוטומטית, ובקצה המסך העליון תמצא סימניות והיסטוריה.',
+              'כדי לסמן מקום, לחץ לחיצה ימנית על הטקסט ובחר "הוסף סימניה לקטע זה". כאן תמצא את הסימניות של הספר הנוכחי. ההיסטוריה הכללית נשמרת אוטומטית, ובקצה המסך העליון תמצא סימניות והיסטוריה.\n\nקיצור להוספת סימניה: {shortcut}',
           area: TourSpotlightArea.bookmark,
           action: TourStepAction.openReading,
+          shortcut: TourShortcutHint.addBookmark,
         ),
         const TourStep(
           id: 'book_search',
           title: 'חיפוש בספר',
           body:
-              'חפש מילה או משפט בספר הנוכחי בלבד. התוצאות מסומנות בתוך הטקסט.',
+              'חפש מילה או משפט בספר הנוכחי בלבד. התוצאות מסומנות בתוך הטקסט.\n\nקיצור: {shortcut}',
           area: TourSpotlightArea.bookSearch,
           action: TourStepAction.openReading,
+          shortcut: TourShortcutHint.bookSearch,
         ),
         const TourStep(
           id: 'reading_settings',
