@@ -125,7 +125,7 @@ dependencies:
   otzaria_report_contract:
     path: packages/otzaria_report_contract
   # Database-backed page view (lib/tzurat_hadaf).
-  tzurat_hadaf: ^0.7.0
+  tzurat_hadaf: ^0.9.0
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
