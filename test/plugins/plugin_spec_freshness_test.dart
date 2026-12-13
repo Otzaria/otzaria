@@ -3,12 +3,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/models/plugin_api_catalog.dart';
+import 'package:otzaria/plugins/models/plugin_network_permission_mode.dart';
 
 import '../../tool/plugins/plugin_spec_generator.dart';
 
-/// `docs/plugin-sdk/spec.json` הוא המפרט שכלי הוולידציה החיצוניים (אתר החנות
-/// ו-otzaria-plugin-validator) צורכים. הבדיקה מריצה את המחולל ומשווה לדיסק,
-/// כך ש-API חדש בקוד בלי הרצת המחולל מפיל את הבנייה במקום לסחוף בשקט.
+/// שינוי API בלי חידוש המפרט חייב להכשיל את הבנייה, לפני שצרכניו מסתנכרנים.
 void main() {
   final root = Directory.current;
   final specFile = File('${root.path}/$specRelativePath');
@@ -56,6 +55,15 @@ void main() {
         reason:
             'הקובץ ${result.outputPath} מיושן. הרץ: '
             'dart run tool/plugins/generate_plugin_spec.dart',
+      );
+    });
+
+    test('סף הפרדת הרשאות הרשת שווה לקבוע שמשמש בזמן ריצה', () {
+      final spec =
+          jsonDecode(specFile.readAsStringSync()) as Map<String, dynamic>;
+      expect(
+        (spec['versions'] as Map)['strictNetworkPermissions'],
+        pluginStrictNetworkPermissionsVersion,
       );
     });
 
