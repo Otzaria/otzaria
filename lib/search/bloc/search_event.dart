@@ -21,7 +21,7 @@ class RerunSearch extends SearchEvent {
   const RerunSearch();
 }
 
-/// עצירת החיפוש שרץ כרגע, ביוזמת המשתמש.
+/// עצירת חיפוש איטי שעדיין ממתין לתוצאה ראשונה.
 class StopSearch extends SearchEvent {
   const StopSearch();
 }

@@ -1133,6 +1133,8 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                 !identical(previous.results, current.results) ||
                 !identical(previous.configuration, current.configuration) ||
                 previous.isLoading != current.isLoading ||
+                previous.isSlowSearch != current.isSlowSearch ||
+                previous.searchStopped != current.searchStopped ||
                 previous.searchQuery != current.searchQuery ||
                 previous.negativeQuery != current.negativeQuery ||
                 previous.totalResults != current.totalResults ||

@@ -25,6 +25,8 @@ class RecordingSearchBloc extends SearchBloc {
   final SearchState initialSearchState;
   final List<SearchEvent> received = [];
 
+  void markSlow() => emit(state.copyWith(isSlowSearch: true));
+
   @override
   void add(SearchEvent event) {
     received.add(event);
@@ -243,10 +245,13 @@ void main() {
         const SearchState(
           searchQuery: 'בדיקה',
           isLoading: true,
-          isSlowSearch: true,
         ),
       );
       await pumpResults(tester, searchBloc);
+      expect(find.text('עצור חיפוש'), findsNothing);
+
+      searchBloc.markSlow();
+      await tester.pump();
 
       expect(find.text('עצור חיפוש'), findsOneWidget);
       expect(find.textContaining('החיפוש נמשך זמן רב'), findsOneWidget);

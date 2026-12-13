@@ -127,6 +127,18 @@ Future<void> main() async {
 
   group('צמצום מקומי בלחיצה על ספר בעץ התוצאות', () {
     blocTest<SearchBloc, SearchState>(
+      'בחירת קטגוריה אחרי עצירה מריצה חיפוש גם כשיש חתימת ספירות תואמת',
+      build: () => SearchBloc(repository: _RecordingSearchRepository()),
+      seed: () => seededState(results: []).copyWith(searchStopped: true),
+      act: clickFacet(beitShearimFacet, treeCounts: {'/': 2}),
+      verify: (bloc) {
+        expect(streamCallsOf(bloc), 1);
+        expect(bloc.state.searchStopped, isFalse);
+        expect(bloc.state.results, [_RecordingSearchRepository.engineResult]);
+      },
+    );
+
+    blocTest<SearchBloc, SearchState>(
       'מזהה את הספר לפי המפתח היציב גם כשהסדר הקטלוגי שבמזהה המסמך זז',
       build: () => SearchBloc(repository: _RecordingSearchRepository()),
       seed: () => seededState(
