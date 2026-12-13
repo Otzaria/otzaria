@@ -675,7 +675,7 @@ class _SemanticSearchResultsScreenState
                 hasResults: state.items.isNotEmpty,
                 onSetFacet: _setFacet,
                 onToggleFacet: _toggleFacet,
-                onClearAll: () => unawaited(_narrow(const [], const [])),
+                onClearAll: () => unawaited(_narrow(const ['/'], const [])),
                 onToggleDimension: _toggleDimension,
               ),
             );
