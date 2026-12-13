@@ -189,6 +189,23 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     setState(() => _bookDisplays[key] = display);
   }
 
+  Widget _buildSlowSearchNotice(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const LoadingIndicator(
+        message:
+            'החיפוש נמשך זמן רב. הגדרות הרחבה רבות, ובמיוחד קידומות, כתיב '
+            'מלא/חסר ומרחק גדול, מאריכות אותו.',
+      ),
+      const SizedBox(height: AppTokens.spaceMD),
+      ActionButton.neutral(
+        text: 'עצור חיפוש',
+        icon: FluentIcons.dismiss_24_regular,
+        onPressed: () => context.read<SearchBloc>().add(const StopSearch()),
+      ),
+    ],
+  );
+
   Widget _buildInformativeEmptyState({
     required IconData icon,
     required String title,
@@ -1116,6 +1133,8 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                 !identical(previous.results, current.results) ||
                 !identical(previous.configuration, current.configuration) ||
                 previous.isLoading != current.isLoading ||
+                previous.isSlowSearch != current.isSlowSearch ||
+                previous.searchStopped != current.searchStopped ||
                 previous.searchQuery != current.searchQuery ||
                 previous.negativeQuery != current.negativeQuery ||
                 previous.totalResults != current.totalResults ||
@@ -1215,9 +1234,11 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     if (state.isLoading && state.results.isEmpty) {
       return [
         _engineStateSliver(
-          const Padding(
-            padding: EdgeInsets.all(AppTokens.spaceLG),
-            child: LoadingIndicator(),
+          Padding(
+            padding: const EdgeInsets.all(AppTokens.spaceLG),
+            child: state.isSlowSearch
+                ? _buildSlowSearchNotice(context)
+                : const LoadingIndicator(),
           ),
           hasExternal: hasExternal,
         ),
@@ -1265,6 +1286,22 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                     icon: FluentIcons.edit_24_regular,
                   ),
               ],
+            ),
+            hasExternal: hasExternal,
+          ),
+        ];
+      }
+      if (state.searchStopped) {
+        return [
+          _engineStateSliver(
+            _buildInformativeEmptyState(
+              icon: FluentIcons.warning_24_regular,
+              title: 'החיפוש הופסק',
+              message:
+                  'כדי שיסתיים מהר יותר, אפשר להוריד הגדרות הרחבה (קידומות, '
+                  'סיומות, כתיב מלא/חסר, שגיאות כתיב), להקטין את המרחק בין '
+                  'המילים או לצמצם את הקטגוריות.',
+              showEditButton: true,
             ),
             hasExternal: hasExternal,
           ),

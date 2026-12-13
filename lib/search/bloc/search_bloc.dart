@@ -57,6 +57,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
   /// מזהה הביטול במנוע של החיפוש הנוכחי; חיפוש חדש או סגירה מבטלים אותו.
   int? _engineRequestId;
+  StreamIterator<SearchStreamUpdate>? _searchStream;
+
+  /// כמה זמן חיפוש יכול לרוץ בלי תוצאה ראשונה לפני שמציעים למשתמש לעצור אותו.
+  static const Duration defaultSlowSearchAfter = Duration(seconds: 10);
+  final Duration _slowSearchAfter;
+  Timer? _slowSearchTimer;
 
   final _submitted = Expando<({Stopwatch elapsed, int session})>();
   SearchPaintTrace? _paintTrace;
@@ -190,6 +196,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     SearchConfiguration? initialConfiguration,
     this._repository = const SearchRepository(),
     this._waitForFirstResultFrame,
+    this._slowSearchAfter = defaultSlowSearchAfter,
   }) : super(
          SearchState(
            configuration: _normalizeInitialConfiguration(
@@ -199,6 +206,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
        ) {
     on<UpdateSearchQuery>(_onUpdateSearchQuery);
     on<RerunSearch>((_, _) => _reSearch());
+    on<StopSearch>(_onStopSearch);
     on<UpdateDistance>(_onUpdateDistance);
     on<UpdateDistanceWithoutSearch>(_onUpdateDistanceWithoutSearch);
     on<UpdateProximityScopeWithoutSearch>(_onUpdateProximityScopeWithoutSearch);
@@ -248,6 +256,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     UpdateSearchQuery event,
     Emitter<SearchState> emit,
   ) async {
+    if (isClosed) return;
     final requestId = ++_searchRequestId;
     _lastCompletion = null;
     _cancelEngineSearch();
@@ -259,7 +268,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     // גם חיפוש שנעצר כאן מייצג את כוונת המשתמש העדכנית — שמירתו מונעת
     // הרצה חוזרת עם אפשרויות של שאילתה קודמת.
     _lastUserSearch = event.query.isEmpty ? null : event;
-    if (event.query.isEmpty) {
+    if (event.query.isEmpty || state.currentFacets.isEmpty) {
       emit(
         state.copyWith(
           searchQuery: event.query,
@@ -272,24 +281,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           isCounting: false,
           facetCounts: const {},
           facetCountsPending: false,
-        ),
-      );
-      return;
-    }
-
-    if (state.currentFacets.isEmpty) {
-      emit(
-        state.copyWith(
-          searchQuery: event.query,
-          negativeQuery: negativeQuery,
-          executedQuery: executedQuery,
-          results: [],
-          totalResults: 0,
-          totalGroups: null,
-          isLoading: false,
-          isCounting: false,
-          facetCounts: const {},
-          facetCountsPending: false,
+          isSlowSearch: false,
+          searchStopped: false,
         ),
       );
       return;
@@ -345,8 +338,16 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         // איפוס דגל התוצאות-החלקיות; ייקבע מחדש מאירוע הספירות אם השאילתה
         // חורגת מתקציב האיסוף במנוע.
         resultsTruncated: false,
+        isSlowSearch: false,
+        searchStopped: false,
       ),
     );
+    final slowSearchTimer = _slowSearchTimer = Timer(_slowSearchAfter, () {
+      if (isClosed || emit.isDone || requestId != _searchRequestId) return;
+      if (state.isLoading && state.results.isEmpty) {
+        emit(state.copyWith(isSlowSearch: true));
+      }
+    });
 
     final tracked = _tracked = ActiveLexicalSearches.instance.start(
       _describeQuery(
@@ -419,18 +420,18 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         ),
         cancelRequestId: engineRequestId,
       );
-      final stream = _repository.searchTextsStreamWithCounts(
-        request,
-        chunkSize: 50,
+      final stream = _searchStream = StreamIterator(
+        _repository.searchTextsStreamWithCounts(request, chunkSize: 50),
       );
 
       final allResults = <SearchResult>[];
 
-      await for (final received in stream) {
+      while (await stream.moveNext()) {
         if (requestId != _searchRequestId) {
           return; // החיפוש בוטל
         }
 
+        final received = stream.current;
         final SearchStreamUpdate update;
         if (received is SearchSnapshotUpdate) {
           _searchSnapshot = received.snapshot;
@@ -486,6 +487,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         if (update.results.isEmpty) {
           continue;
         }
+        slowSearchTimer.cancel();
         allResults.addAll(update.results);
         tracked.onEvent(
           phase: tracked.phase == LexicalSearchPhase.waitingFirstPage
@@ -498,6 +500,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
             // אורך התצוגה קבוע, והרשימה שמתחתיה מקבלת רק תוספות בסוף.
             results: UnmodifiableListView(allResults.take(allResults.length)),
             isLoading: true, // עדיין טוען
+            isSlowSearch: false,
           ),
         );
         if (!firstResultFrame.isCompleted) {
@@ -534,6 +537,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           totalGroups: state.totalGroups == null ? null : reconciledTotal,
           isLoading: false,
           isCounting: false,
+          isSlowSearch: false,
         ),
       );
       tracked.finish('completed');
@@ -555,6 +559,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
             isLoading: false,
             isCounting: false,
             facetCountsPending: false,
+            isSlowSearch: false,
           ),
         );
         return;
@@ -581,9 +586,15 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           isCounting: false,
           errorMessage: 'אירעה שגיאה בעת החיפוש',
           facetCountsPending: false,
+          isSlowSearch: false,
         ),
       );
     } finally {
+      slowSearchTimer.cancel();
+      if (requestId == _searchRequestId) {
+        _slowSearchTimer = null;
+        _cancelSearchStream();
+      }
       if (!firstResultFrame.isCompleted) firstResultFrame.complete();
     }
   }
@@ -649,19 +660,52 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     isRegex: UserRegexQuery.isValid(query),
   );
 
+  void _onStopSearch(StopSearch event, Emitter<SearchState> emit) {
+    if (isClosed || !state.isSlowSearch) return;
+    _searchRequestId++;
+    _cancelEngineSearch();
+    emit(
+      state.copyWith(
+        totalResults: 0,
+        totalGroups: null,
+        isLoading: false,
+        isCounting: false,
+        facetCountsPending: false,
+        resultsTruncated: false,
+        isSlowSearch: false,
+        searchStopped: true,
+      ),
+    );
+  }
+
+  void _cancelSearchStream() {
+    final stream = _searchStream;
+    _searchStream = null;
+    if (stream == null) return;
+    unawaited(
+      stream.cancel().catchError((Object error) {
+        debugPrint('Search stream cancellation failed: $error');
+      }),
+    );
+  }
+
   void _cancelEngineSearch() {
+    _slowSearchTimer?.cancel();
+    _slowSearchTimer = null;
     _paintTrace?.cancel();
     _paintTrace = null;
     _tracked?.finish('cancelled');
     _tracked = null;
     final id = _engineRequestId;
-    if (id == null) return;
     _engineRequestId = null;
-    unawaited(
-      _repository.cancelLexicalSearch(id).catchError((Object error) {
-        debugPrint('Search cancel failed: $error');
-      }),
-    );
+    if (id != null) {
+      unawaited(
+        _repository.cancelLexicalSearch(id).catchError((Object error) {
+          debugPrint('Search cancel failed: $error');
+        }),
+      );
+    }
+    _cancelSearchStream();
   }
 
   @override
@@ -1188,6 +1232,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     // מחברותיה, ו-totalGroups אינו מתעדכן כאן — אז חוזרים למנוע.
     if (state.searchQuery.isEmpty ||
         state.isLoading ||
+        state.searchStopped ||
         state.errorMessage != null ||
         state.currentFacets.isEmpty ||
         state.results.length >= state.numResults ||
