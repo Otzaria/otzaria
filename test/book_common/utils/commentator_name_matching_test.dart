@@ -42,4 +42,59 @@ void main() {
       expect(findMatchingCommentator('ספורנו', const ['רש"י']), isNull);
     });
   });
+
+  group(
+    'findMatchingCommentator with a stray link from another book (#7255)',
+    () {
+      const shabbatCommentators = [
+        'גליון הש"ס על שבת',
+        'רש"י על בבא קמא',
+        'רש"י על שבת',
+        'תוספות על בבא בתרא',
+        'תוספות על שבת',
+      ];
+
+      test('a category base name picks the commentary on the open book', () {
+        expect(
+          findMatchingCommentator(
+            'רש"י',
+            shabbatCommentators,
+            commentedBookTitle: 'שבת',
+          ),
+          'רש"י על שבת',
+        );
+        expect(
+          findMatchingCommentator(
+            'תוספות',
+            shabbatCommentators,
+            commentedBookTitle: 'שבת',
+          ),
+          'תוספות על שבת',
+        );
+      });
+
+      test('the choice does not depend on the order of the list', () {
+        expect(
+          findMatchingCommentator(
+            'רש"י',
+            shabbatCommentators.reversed.toList(),
+            commentedBookTitle: 'שבת',
+          ),
+          'רש"י על שבת',
+        );
+      });
+
+      test(
+        'without a commentary on the open book the first base match stays',
+        () {
+          expect(
+            findMatchingCommentator('רש"י', const [
+              'רש"י על בבא קמא',
+            ], commentedBookTitle: 'שבת'),
+            'רש"י על בבא קמא',
+          );
+        },
+      );
+    },
+  );
 }
