@@ -328,6 +328,49 @@ void main() {
       expect: () => [at(shulchanAruch.path)],
       verify: (bloc) => expect(bloc.state.activeAuthorFilter, isNull),
     );
+
+    blocTest<LibraryBloc, LibraryState>(
+      'אירוע חיפוש ממתין אינו מבטל תצוגת מחבר ששוחזרה',
+      build: build,
+      act: (bloc) => bloc
+        ..add(NavigateToCategory(shulchanAruch))
+        ..add(const ShowAuthorBooks(author))
+        ..add(NavigateToCategory(tanach))
+        ..add(const UpdateSearchQuery('בראשית'))
+        ..add(const TravelLibraryHistory())
+        ..add(const SearchBooks()),
+      skip: 4,
+      expect: () => [authorView(shulchanAruch)],
+      verify: (bloc) => expect(bloc.navigationHistory.canGoForward, isTrue),
+    );
+
+    blocTest<LibraryBloc, LibraryState>(
+      'הקלדה ומחיקה לפני החיפוש אינן רושמות ביקור חוזר אצל המחבר',
+      build: build,
+      act: (bloc) async {
+        final cleared = bloc.stream.firstWhere(
+          (s) => s.searchQuery == '' && s.searchResults == null,
+        );
+        bloc
+          ..add(NavigateToCategory(halacha))
+          ..add(NavigateToCategory(shulchanAruch))
+          ..add(const ShowAuthorBooks(author))
+          ..add(const UpdateSearchQuery('א'))
+          ..add(const UpdateSearchQuery(''))
+          ..add(const SearchBooks());
+        await cleared;
+        bloc
+          ..add(const TravelLibraryHistory())
+          ..add(const TravelLibraryHistory())
+          ..add(const TravelLibraryHistory());
+      },
+      skip: 6,
+      expect: () => [
+        authorView(shulchanAruch),
+        at(shulchanAruch.path),
+        at(halacha.path),
+      ],
+    );
   });
 
   test('סגירת ה־Bloc משחררת את מודל ההיסטוריה', () async {

@@ -887,6 +887,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     emit(
       state.copyWith(
         searchQuery: event.query,
+        clearAuthorFilter: event.query.isNotEmpty,
         searchScope: event.query.trim().isEmpty
             ? const LibrarySearchScope()
             : null,
@@ -903,6 +904,8 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     SearchBooks event,
     Emitter<LibraryState> emit,
   ) async {
+    // חיפוש שנשלח לפני שחזור המחבר לא יכול להחליף את התצוגה ששוחזרה.
+    if (_activeAuthorFilter != null) return;
     _lastSearch = event;
     final searchGeneration = ++_searchGeneration;
     if (state.searchQuery == null || state.searchQuery!.length < 3) {
