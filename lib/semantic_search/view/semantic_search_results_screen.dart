@@ -204,8 +204,12 @@ class _SemanticSearchResultsScreenState
     final tab = widget.tab;
     final original = tab.options;
     final bookFacet = tab.lockedBookFacet;
+    final scope = FacetHelper.categoryFacetsOf(original.facets);
     final selection = [
-      if (bookFacet != null) bookFacet else ...categories,
+      if (bookFacet != null)
+        bookFacet
+      else
+        ...(categories.isEmpty ? scope : categories),
       ...dimensions,
     ];
     final request = ++_narrowRequestId;
@@ -671,7 +675,7 @@ class _SemanticSearchResultsScreenState
                 hasResults: state.items.isNotEmpty,
                 onSetFacet: _setFacet,
                 onToggleFacet: _toggleFacet,
-                onClearAll: () => unawaited(_narrow(const [], const [])),
+                onClearAll: () => unawaited(_narrow(const ['/'], const [])),
                 onToggleDimension: _toggleDimension,
               ),
             );
