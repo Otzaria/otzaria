@@ -253,6 +253,7 @@ class BookOpenCoordinator {
       initialReadingAnchor: useHistoryPosition
           ? lastOpened?.readingAnchor
           : null,
+      initialFixedPage: useHistoryPosition ? lastOpened?.fixedPage : null,
       searchText: searchQuery,
       highlightText: effectiveHighlightText,
       highlightRange: hasMarkText ? markRange : null,

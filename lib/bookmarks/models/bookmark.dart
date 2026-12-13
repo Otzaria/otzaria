@@ -6,6 +6,7 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/utils/file/hive_utils.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
+import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 
 /// מחזירה מזהה יציב לספר לצורך השוואה בין סימניות/טאבים.
 ///
@@ -104,6 +105,9 @@ class Bookmark {
   final DateTime? createdAt;
   final ReadingAnchor? readingAnchor;
 
+  /// העמוד בצורת הדף הקבועה, כשנשמר ממנה; נפתח בו אם הספר נפתח שוב באותה תצוגה.
+  final TalmudDafRef? fixedPage;
+
   /// הפניית סמן בשורה (סעיף בטור) מטאב שטרם הוצג; רק כשאין [readingAnchor].
   final String? markerReference;
 
@@ -188,6 +192,7 @@ class Bookmark {
     this.label,
     this.createdAt,
     this.readingAnchor,
+    this.fixedPage,
     this.markerReference,
     this.historySlot,
     this.navigationHistory,
@@ -234,6 +239,7 @@ class Bookmark {
       label: clearLabel ? null : (label ?? this.label),
       createdAt: createdAt,
       readingAnchor: readingAnchor,
+      fixedPage: fixedPage,
       markerReference: markerReference,
       historySlot: historySlot ?? this.historySlot,
       navigationHistory: navigationHistory ?? this.navigationHistory,
@@ -246,6 +252,7 @@ class Bookmark {
       ref: json['ref'] as String,
       index: json['index'] as int,
       readingAnchor: ReadingAnchor.tryFromJson(json['readingAnchor']),
+      fixedPage: TalmudDafRef.tryFromJson(json['fixedPage']),
       markerReference: json['markerReference'] is String
           ? json['markerReference'] as String
           : null,
@@ -363,6 +370,7 @@ class Bookmark {
       'book': book.toJson(),
       'index': index,
       if (readingAnchor != null) 'readingAnchor': readingAnchor!.toJson(),
+      if (fixedPage != null) 'fixedPage': fixedPage!.toJson(),
       'markerReference': ?markerReference,
       'commentatorsToShow': commentatorsToShow,
       if (hasExplicitCommentators) 'hasExplicitCommentators': true,
