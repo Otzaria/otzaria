@@ -1288,7 +1288,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   ) {
     final newConfig = state.configuration.copyWith(
       currentFacets: event.facets,
-      searchScopeFacets: event.keepScope ? null : event.facets,
+      searchScopeFacets: event.keepScope
+          ? null
+          : FacetHelper.withoutPersonalNotesFacet(
+              event.facets,
+              state.searchScopeFacets,
+            ),
     );
     emit(state.copyWith(configuration: newConfig));
   }

@@ -13,15 +13,14 @@ import 'package:otzaria/personal_notes/utils/personal_note_source_link.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/search/models/personal_notes_query_plan.dart';
 import 'package:otzaria/search/models/search_query_snapshot.dart';
+import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/personal_notes_book_filter.dart';
 import 'package:otzaria/search/utils/personal_notes_result_actions.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
-import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
-import 'package:otzaria_icons/otzaria_icons.dart';
 
 /// מדור עצמאי ברשימת התוצאות. מזהה התוצאה הוא מזהה ההערה, ואינו מתערבב
 /// עם מזהי מקטעים, דירוגים או ספירות של מנוע הספרים.
@@ -30,10 +29,15 @@ class PersonalNotesResultsSection extends StatefulWidget {
     super.key,
     required this.snapshot,
     this.repository,
+    this.onCountChanged,
   });
 
   final SearchQuerySnapshot? snapshot;
   final PersonalNotesRepository? repository;
+
+  /// מקבל את מספר ההערות התואמות לטקסט, בלי תלות בסינון הקטגוריות, כדי שעץ
+  /// הסינון יציג אותן כתיקייה.
+  final void Function(PersonalNotesSearchCount?)? onCountChanged;
 
   @override
   State<PersonalNotesResultsSection> createState() =>
@@ -128,7 +132,8 @@ class _PersonalNotesResultsSectionState
       _createClients();
     }
     if (!identical(widget.snapshot, oldWidget.snapshot) ||
-        !identical(widget.repository, oldWidget.repository)) {
+        !identical(widget.repository, oldWidget.repository) ||
+        widget.onCountChanged != oldWidget.onCountChanged) {
       _actions.invalidate();
       _refreshTimer?.cancel();
       _refreshPending = true;
@@ -181,6 +186,7 @@ class _PersonalNotesResultsSectionState
         }
       });
     }
+    final settings = context.read<SettingsBloc>();
     try {
       if (verify != null) {
         await _search.checkRevision(verify, cancellation: token);
@@ -189,6 +195,7 @@ class _PersonalNotesResultsSectionState
       final plan = reset ? await planPersonalNotesQuery(snapshot) : _plan!;
       if (!_current(generation, token)) return;
       if (plan.unsupported.isNotEmpty) {
+        widget.onCountChanged?.call(null);
         setState(() => _plan = plan);
         return;
       }
@@ -204,12 +211,17 @@ class _PersonalNotesResultsSectionState
         snapshot.query,
         textQuery: plan.query!,
         bookFilter: books,
+        includeTotalWithoutBookFilter: reset && widget.onCountChanged != null,
         offset: reset ? 0 : _hits.length,
         limit: reset ? 5 : 20,
         expectedRevision: reset ? null : _revision,
         cancellation: token,
       );
       if (!_current(generation, token)) return;
+      if (page.totalWithoutBookFilter case final total?
+          when settings.state.showPersonalNotesInSearch) {
+        widget.onCountChanged?.call((snapshot: snapshot, total: total));
+      }
       setState(() {
         _plan = plan;
         _books = books;
@@ -226,11 +238,13 @@ class _PersonalNotesResultsSectionState
       }
     } on PersonalNotesFilterUnavailable {
       if (_current(generation, token)) {
+        if (reset) widget.onCountChanged?.call(null);
         setState(() => _error = 'לא ניתן לטעון את מסנני הספרייה להערות.');
       }
     } catch (error, stack) {
       debugPrint('[PersonalNotesResults] $error\n$stack');
       if (_current(generation, token)) {
+        if (reset) widget.onCountChanged?.call(null);
         setState(() => _error = 'לא ניתן לטעון את תוצאות ההערות.');
       }
     } finally {
@@ -258,80 +272,63 @@ class _PersonalNotesResultsSectionState
     final settings = context.watch<SettingsBloc>().state;
     final theme = Theme.of(context);
     final unsupported = _plan?.unsupported ?? const <String>[];
-    final title = _total == null
-        ? context.settingsText('הערות אישיות')
-        : context.settingsText(
-            'הערות אישיות ({count})',
-            args: {'count': _total},
-          );
+    final notesOnly =
+        widget.snapshot?.configuration.currentFacets.contains(
+          FacetHelper.personalNotesFacet,
+        ) ??
+        false;
+    final showSectionHint = _plan?.noteIsSection == true && _hits.isNotEmpty;
+    final showEmpty = notesOnly && _total == 0 && !_busy;
+    final hasNotice =
+        showSectionHint ||
+        unsupported.isNotEmpty ||
+        showEmpty ||
+        _error != null;
     return SliverMainAxisGroup(
       slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: AppTokens.listRowPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      OtzariaIcons.search_in_document_24_regular,
-                      size: AppTokens.iconMD,
-                      color: theme.colorScheme.primary,
+        if (hasNotice)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: AppTokens.listRowPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (showSectionHint)
+                    Text(
+                      context.settingsText(
+                        'בחיפוש באותו סעיף, כל הערה נבדקת כיחידה אחת.',
+                      ),
+                      style: theme.textTheme.bodySmall,
                     ),
-                    const SizedBox(width: AppTokens.spaceSM),
-                    Expanded(
-                      child: Text(title, style: theme.textTheme.titleMedium),
+                  if (unsupported.isNotEmpty)
+                    Text(
+                      context.settingsText(
+                        'אפשרויות אלו אינן נתמכות בחיפוש בהערות: {options}',
+                        args: {
+                          'options': unsupported
+                              .map(context.settingsText)
+                              .join(', '),
+                        },
+                      ),
                     ),
-                    if (_busy) const LoadingIndicator.inline(),
+                  if (showEmpty)
+                    Text(context.settingsText('לא נמצאו הערות מתאימות.')),
+                  if (_error != null) ...[
+                    Text(
+                      context.settingsText(_error!),
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                    ActionButton.ghost(
+                      text: context.settingsText('נסה שוב'),
+                      onPressed: _busy
+                          ? null
+                          : () => unawaited(_read(reset: _hits.isEmpty)),
+                    ),
                   ],
-                ),
-                if (_plan?.noteIsSection == true) ...[
-                  const SizedBox(height: AppTokens.spaceXS),
-                  Text(
-                    context.settingsText(
-                      'בחיפוש באותו סעיף, כל הערה נבדקת כיחידה אחת.',
-                    ),
-                    style: theme.textTheme.bodySmall,
-                  ),
                 ],
-                if (unsupported.isNotEmpty) ...[
-                  const SizedBox(height: AppTokens.spaceSM),
-                  Text(
-                    context.settingsText(
-                      'אפשרויות אלו אינן נתמכות בחיפוש בהערות: {options}',
-                      args: {
-                        'options': unsupported
-                            .map(context.settingsText)
-                            .join(', '),
-                      },
-                    ),
-                  ),
-                ],
-                if (_total == 0 && !_busy)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppTokens.spaceSM),
-                    child: Text(
-                      context.settingsText('לא נמצאו הערות מתאימות.'),
-                    ),
-                  ),
-                if (_error != null) ...[
-                  const SizedBox(height: AppTokens.spaceSM),
-                  Text(
-                    context.settingsText(_error!),
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
-                  ActionButton.ghost(
-                    text: context.settingsText('נסה שוב'),
-                    onPressed: _busy
-                        ? null
-                        : () => unawaited(_read(reset: _hits.isEmpty)),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
-        ),
         SliverPadding(
           padding: const EdgeInsetsDirectional.symmetric(
             horizontal: AppTokens.spaceMD,

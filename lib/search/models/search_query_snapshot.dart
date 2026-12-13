@@ -1,5 +1,8 @@
 import 'package:otzaria/search/models/search_configuration.dart';
 
+/// ספירת הערות בכל הספרים, משויכת לשאילתה שהופעלה בפועל.
+typedef PersonalNotesSearchCount = ({SearchQuerySnapshot snapshot, int total});
+
 /// הקלט שאושר להרצה, כולל האפשרויות שהיו באירוע. עריכת הדיאלוג או מפות
 /// הטאב בזמן חיפוש אינה משנה אותו, וגם דפדוף אינו קורא אותן מחדש.
 class SearchQuerySnapshot {

@@ -25,6 +25,7 @@ class PersonalNotesReadRequest implements PersonalNotesSqlRead<Object> {
     this.normalizerLibraryPath,
     this.options = const PersonalNotesSearchOptions(),
     this.bookFilter,
+    this.includeTotalWithoutBookFilter = false,
     this.offset = 0,
     this.limit = 50,
   });
@@ -37,6 +38,7 @@ class PersonalNotesReadRequest implements PersonalNotesSqlRead<Object> {
   final String? normalizerLibraryPath;
   final PersonalNotesSearchOptions options;
   final List<String>? bookFilter;
+  final bool includeTotalWithoutBookFilter;
   final int offset;
   final int limit;
 
@@ -67,7 +69,11 @@ class PersonalNotesReadRequest implements PersonalNotesSqlRead<Object> {
   }
 }
 
-typedef PersonalNotesSqlPage = ({List<PersonalNotesSearchHit> hits, int total});
+typedef PersonalNotesSqlPage = ({
+  List<PersonalNotesSearchHit> hits,
+  int total,
+  int? totalWithoutBookFilter,
+});
 typedef PersonalNotesSqlCatalog = ({
   List<BookNotesInfo> books,
   List<String> tags,
@@ -75,6 +81,7 @@ typedef PersonalNotesSqlCatalog = ({
 });
 
 const _bookScope = "(COALESCE(scope, '') = 'book' OR status = 'book')";
+const _bookFilter = 'book_id IN (SELECT value FROM json_each(?))';
 const _missing =
     "NOT $_bookScope AND (status != 'located' OR line_number IS NULL)";
 
@@ -232,6 +239,7 @@ Future<PersonalNotesSqlPage> _readPage(
     args.addAll(List.filled(3, rawQuery));
     clauses.add('(${textClauses.join(' OR ')})');
   }
+  String? encodedBooks;
   if (request.bookFilter case final books?) {
     final keys =
         books
@@ -243,8 +251,7 @@ Future<PersonalNotesSqlPage> _readPage(
             .toSet()
             .toList()
           ..sort();
-    clauses.add('book_id IN (SELECT value FROM json_each(?))');
-    args.add(jsonEncode(keys));
+    encodedBooks = jsonEncode(keys);
   }
   if (options.missingOnly) {
     clauses.add(_missing);
@@ -268,25 +275,52 @@ Future<PersonalNotesSqlPage> _readPage(
     clauses.add('personal_notes_day(updated_at) <= ?');
     args.add(_day(through));
   }
-  final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
+  String where(List<String> clauses) =>
+      clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
+
+  final scopedWhere = encodedBooks == null
+      ? where(clauses)
+      : where([...clauses, _bookFilter]);
+  final scopedArgs = [...args, ?encodedBooks];
+  final countAcrossBooks =
+      request.includeTotalWithoutBookFilter && encodedBooks != null;
   await checkpoint();
-  final total =
-      db
-              .select('SELECT COUNT(*) FROM personal_notes $where', args)
-              .single
-              .values
-              .single
-          as int;
+  // ספירה אחת לשני ההיקפים, והעמוד עצמו נשאר מסונן לפי הספרים.
+  final counts = countAcrossBooks
+      ? db
+            .select(
+              '''
+          SELECT COUNT(*) FILTER (WHERE $_bookFilter) AS total,
+                 COUNT(*) AS all_books
+          FROM personal_notes ${where(clauses)}
+        ''',
+              [encodedBooks, ...args],
+            )
+            .single
+      : db
+            .select(
+              'SELECT COUNT(*) AS total FROM personal_notes $scopedWhere',
+              scopedArgs,
+            )
+            .single;
+  final total = counts['total'] as int;
+  final totalWithoutBookFilter = request.includeTotalWithoutBookFilter
+      ? (countAcrossBooks ? counts['all_books'] as int : total)
+      : null;
   if (request.offset >= total) {
-    return (hits: const <PersonalNotesSearchHit>[], total: total);
+    return (
+      hits: const <PersonalNotesSearchHit>[],
+      total: total,
+      totalWithoutBookFilter: totalWithoutBookFilter,
+    );
   }
   await checkpoint();
   final rows = db.select(
     '''
-    SELECT * FROM personal_notes $where
+    SELECT * FROM personal_notes $scopedWhere
     ORDER BY ${_sortSql(options.sortOrder)} LIMIT ? OFFSET ?
   ''',
-    [...args, request.limit, request.offset],
+    [...scopedArgs, request.limit, request.offset],
   );
   final pattern = request.snippetPattern == null
       ? null
@@ -323,7 +357,11 @@ Future<PersonalNotesSqlPage> _readPage(
       ),
     );
   }
-  return (hits: hits, total: total);
+  return (
+    hits: hits,
+    total: total,
+    totalWithoutBookFilter: totalWithoutBookFilter,
+  );
 }
 
 final _snippetWhitespace = RegExp(r'\s+');
