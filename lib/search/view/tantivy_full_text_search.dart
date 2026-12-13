@@ -117,13 +117,15 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
   /// פר-מילה של השאילתה הקודמת לא רלוונטיות למילים החדשות — מתחילים נקי.
   /// זו הפעולה היחידה שמחליפה את השאילתה, והיא תמיד ביוזמת המשתמש.
   void _acceptLayoutFixSuggestion(String suggestion) {
-    widget.tab.queryController.value = TextEditingValue(
-      text: suggestion,
-      selection: TextSelection.collapsed(offset: suggestion.length),
-    );
     widget.tab.searchOptions.clear();
-    widget.tab.alternativeWords.clear();
-    widget.tab.spacingValues.clear();
+    widget.tab.replaceQueryWordSettings(
+      suggestion,
+      alternatives: const {},
+      spacing: const {},
+    );
+    widget.tab.queryController.selection = TextSelection.collapsed(
+      offset: suggestion.length,
+    );
     widget.tab.updateTitleFromAppliedQuery(suggestion);
     context.read<HistoryBloc>().add(AddHistory(widget.tab));
 

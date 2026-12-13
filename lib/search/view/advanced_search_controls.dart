@@ -91,6 +91,7 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
   String? _currentWord;
   int? _wordIndex;
   List<String> _words = [];
+  String _analyzedQuery = '';
 
   // כל מילות-המנוע שהבחירה בשדה חופפת. בסמן נקודתי — מילה בודדת;
   // בבחירת טווח — כל מה שהבחירה תופסת. תיבות האפשרויות חלות על כולן.
@@ -169,6 +170,8 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
     final text = widget.supportsCategorySyntax
         ? categoryQueryPart(_queryController.text)
         : _queryController.text;
+    final textChanged = text != _analyzedQuery;
+    _analyzedQuery = text;
     final selection = _queryController.selection;
 
     if (text.isEmpty || selection.baseOffset < 0) {
@@ -216,10 +219,12 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
     final anchor = selected.isNotEmpty ? selected.first : null;
     // השוואה לפי המפתח המלא `word_index` — אינדקס לבדו יחמיץ שינוי טקסט
     // של מילה לא-ראשונה בטווח, וישאיר מפתח ישן לכתיבת האפשרויות.
-    final changed = !listEquals(
-      selected.map((s) => '${s.word}_${s.index}').toList(),
-      _selectedSpans.map((s) => '${s.word}_${s.index}').toList(),
-    );
+    final changed =
+        textChanged ||
+        !listEquals(
+          selected.map((s) => '${s.word}_${s.index}').toList(),
+          _selectedSpans.map((s) => '${s.word}_${s.index}').toList(),
+        );
 
     if (changed) {
       setState(() {
@@ -258,7 +263,8 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
     if (index < wordsCount - 1) {
       final key = '$index-${index + 1}';
       final spacing = _spacingValues[key] ?? '';
-      _getSpacingController(index, index + 1).text = spacing;
+      final controller = _getSpacingController(index, index + 1);
+      if (controller.text != spacing) controller.text = spacing;
     }
   }
 
