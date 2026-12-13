@@ -767,6 +767,7 @@ void main() {
         BookSource source = BookSource.official,
         String highlightText = '',
         int? permanentHighlightLine,
+        bool showFixedPageView = false,
       }) {
         final book = TextBook(title: 'ספר הבדיקה', source: source);
         return TextBookTab(
@@ -791,6 +792,7 @@ void main() {
               visibleIndices: const [0],
               selectedIndex: 0,
               continuousReadingMode: true,
+              showFixedPageView: showFixedPageView,
               highlightText: highlightText,
               permanentHighlightLine: permanentHighlightLine,
               searchText: searchText,
@@ -943,6 +945,13 @@ void main() {
         for (final word in query.split(' ')) {
           expect(encoded.contains(word), isFalse, reason: word);
         }
+      });
+
+      test('צורת הדף הקבועה מדווחת כתצוגה נפרדת', () {
+        final tab = loadedTab(searchText: '', showFixedPageView: true);
+        addTearDown(tab.dispose);
+        final reader = (contextOf(tab)['readers'] as List).single as Map;
+        expect(reader['view'], 'fixedPage');
       });
 
       test('כרטיסייה שאינה קורא: אין מפתח readers', () {
