@@ -125,8 +125,8 @@ void main() {
         );
         expect(actions.menuHeaderActions!.map((a) => a.tooltip), [
           'תחילת הספר',
-          'הקודם',
-          'הבא',
+          'הפרק הקודם',
+          'הפרק הבא',
           'סוף הספר',
         ]);
         expect(
