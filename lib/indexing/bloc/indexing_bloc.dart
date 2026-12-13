@@ -495,9 +495,6 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
         !emit.isDone &&
         generation == (_statusCheckId, _nextWorkId, _cancelCount);
 
-    await _repository.awaitReady();
-    if (!isCurrent()) return;
-
     final requiresReindex = await _repository.requiresManualReindex(
       event.library,
     );
@@ -506,6 +503,9 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
       emit(IndexingInitial());
       return;
     }
+
+    await _repository.awaitReady();
+    if (!isCurrent()) return;
 
     final hasUnindexedBooks = await _repository.hasUnindexedBooks(
       event.library,
@@ -583,6 +583,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
       emit(IndexingInitial());
     } catch (error) {
       emit(IndexingError(error.toString()));
+      _showIndexResetFailed(LibraryMessages.searchIndexResetFailed);
     }
   }
 

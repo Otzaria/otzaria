@@ -73,8 +73,8 @@ abstract class LibraryMessages {
   }
 
   static const String searchIndexResetFailed =
-      'איפוס אינדקס החיפוש נכשל — ייתכן שקובץ באינדקס נעול (למשל בידי סורק '
-      'אנטי־וירוס). נסה שוב בעוד רגע; אם זה חוזר, הפעל מחדש את התוכנה';
+      'איפוס אינדקס החיפוש נכשל. ודא שתיקיית האינדקס נגישה וניתנת לכתיבה ונסה שוב. '
+      'אם התקלה חוזרת, הפעל מחדש את התוכנה';
 
   /// בנייד אין העברת אינדקס: באנדרואיד הוא תמיד באחסון הפנימי.
   static String indexDiskSpaceLow(int freeBytes, {required bool canMove}) {

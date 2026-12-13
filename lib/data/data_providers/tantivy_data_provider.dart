@@ -237,7 +237,7 @@ class TantivyDataProvider {
       'deferred': isIndexingDeferred.value,
       'economy': isEconomyIndexing,
       if (!_engineClosed) 'temporaryFallback': isTempFallback,
-      if (_resetFailed) 'resetFailed': true,
+      if (indexResetFailed.value) 'resetFailed': true,
       'compatibility': _engineClosed
           ? 'unavailable'
           : _indexCompatibility?.status ?? 'unknown',
@@ -646,14 +646,14 @@ class TantivyDataProvider {
     return engine;
   }
 
-  /// איפוס שנכשל באמצע מחיקה: המנוע סגור והתיקייה במצב לא ידוע, ולכן רק
-  /// איפוס מלא חוזר מחזיר את החיפוש.
-  bool _resetFailed = false;
+  /// האם האיפוס נכשל והמנוע נשאר סגור עד ניסיון חוזר.
+  final ValueNotifier<bool> indexResetFailed = ValueNotifier(false);
 
   /// האם האינדקס הקיים דורש איפוס ובנייה מחדש — לפי בדיקת התאימות שנקראה
   /// מהאינדקס עצמו, או כי האיפוס הקודם נכשל.
   bool get requiresManualReindex =>
-      _resetFailed || isRebuildRequiredStatus(_indexCompatibility?.status);
+      indexResetFailed.value ||
+      isRebuildRequiredStatus(_indexCompatibility?.status);
 
   /// האם סטטוס תאימות נתון מחייב בנייה מחדש של האינדקס.
   @visibleForTesting
@@ -837,9 +837,10 @@ class TantivyDataProvider {
     // ממשיך לבחור בה במקום בנתיב החדש ליד הספרייה.
     try {
       await _deleteAllKnownIndexDirectories();
+      await _startEngineInit();
     } catch (error, stackTrace) {
-      // המנוע נשאר סגור; הדגל מחזיר למסכים את כפתור האיפוס לניסיון חוזר.
-      _resetFailed = true;
+      _engineClosed = true;
+      indexResetFailed.value = true;
       if (!kDebugMode) {
         ErrorLogFile.appendInBackground(
           title: 'Search Index Reset Failure',
@@ -849,12 +850,7 @@ class TantivyDataProvider {
       }
       rethrow;
     }
-    _resetFailed = false;
-
-    // פתיחה מחדש: getIndexPath יחזיר עכשיו את ברירת המחדל הנוכחית
-    // (ליד הספרייה, אם אין הגדרה ידנית ב-keyIndexPath). ההמתנה מבטיחה
-    // שתאימות האינדקס ורשימת הספרים נקראו מחדש לפני שממשיכים.
-    await _startEngineInit();
+    indexResetFailed.value = false;
   }
 
   Future<void> _deleteAllKnownIndexDirectories() async {

@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -15,6 +18,42 @@ import '../../test_helpers/memory_cache_provider.dart';
 Future<void> _tick() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  test(
+    'a reindex check waits for an in-flight reopen before using compatibility',
+    () async {
+      final library = Library(categories: [])
+        ..books.add(TextBook(id: 1, title: 'ספר'));
+      final old = _Engine()..closeGate = Completer<void>();
+      late TantivyDataProvider provider;
+      provider =
+          TantivyDataProvider.forTesting(
+              Future.value(old),
+              createEngine: () async {
+                provider.indexCompatibility = null;
+                return _Engine();
+              },
+            )
+            ..indexCompatibility = const IndexCompatibility(
+              compatible: false,
+              status: 'rebuild_required',
+              requiredSchemaVersion: 2,
+              engineVersion: 'test',
+              metadataPath: '',
+            );
+      addTearDown(provider.dispose);
+      final reopening = provider.reopenIndex(force: true);
+      await old.closeEntered.future;
+
+      final needsReset = IndexingRepository(provider)
+          .requiresManualReindex(library);
+      await _tick();
+      old.closeGate!.complete();
+      await reopening;
+
+      expect(await needsReset, isFalse);
+    },
+  );
+
   test(
     'a diagnostics snapshot never opens or waits for a cold index',
     () async {
@@ -390,6 +429,30 @@ void main() {
       expect(await index.exists(), isFalse);
       expect(opens, 1);
       await provider.dispose();
+    });
+
+    test('פתיחה שנכשלה אחרי מחיקה משאירה אפשרות לנסות שוב', () async {
+      final library = Library(categories: [])
+        ..books.add(TextBook(id: 1, title: 'ספר'));
+      var opens = 0;
+      final replacement = _Engine();
+      final provider = TantivyDataProvider.forTesting(
+        Future.value(_Engine()),
+        createEngine: () async {
+          if (++opens == 1) throw StateError('open failed');
+          return replacement;
+        },
+      );
+      addTearDown(provider.dispose);
+      final repository = IndexingRepository(provider);
+
+      await expectLater(provider.clear(), throwsStateError);
+      expect(await index.exists(), isFalse);
+      expect(await repository.requiresManualReindex(library), isTrue);
+      expect(opens, 1);
+      await provider.clear();
+      expect(await repository.requiresManualReindex(library), isFalse);
+      expect(await provider.engine, same(replacement));
     });
   });
 }

@@ -1375,9 +1375,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final requiresManualReindex = await _indexingRepository
         .requiresManualReindex(library);
     // בדיקה זולה שמונעת ריצת אינדוקס מלאה בכל עלייה כשאין עבודה אמיתית.
-    final hasUnindexedBooks = await _indexingRepository.hasUnindexedBooks(
-      library,
-    );
+    final hasUnindexedBooks =
+        !requiresManualReindex &&
+        await _indexingRepository.hasUnindexedBooks(library);
     if (!mounted || !context.mounted) {
       return;
     }
