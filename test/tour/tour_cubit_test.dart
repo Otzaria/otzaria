@@ -750,58 +750,6 @@ void main() {
     expect(fourthSession.state.activeLiveTipId, LiveTipId.offlineReportsHint);
   });
 
-  testWidgets('טיפ דיווח התקלות ממתין להפעלה השישית ולשתי דקות שימוש', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    await Settings.setValue<String>(TourSteps.statusKey, TourSteps.completed);
-    await Settings.setValue<String>(
-      LiveTipStorage.resolvedTipsKey,
-      LiveTipStorage.encode({
-        LiveTipId.customFoldersHint,
-        LiveTipId.offlineReportsHint,
-        LiveTipId.shortcutsHint,
-      }),
-    );
-    await Settings.setValue<int>(LiveTipStorage.launchCountKey, 4);
-
-    final fifthSession = TourCubit()..registerSession();
-    await tester.pump(const Duration(minutes: 3));
-    expect(fifthSession.state.activeLiveTipId, isNull);
-    await fifthSession.close();
-
-    final sixthSession = TourCubit()..registerSession();
-    addTearDown(sixthSession.close);
-    await tester.pump(const Duration(seconds: 119));
-    expect(sixthSession.state.activeLiveTipId, isNull);
-    await tester.pump(const Duration(seconds: 1));
-    expect(sixthSession.state.activeLiveTipId, LiveTipId.reportProblemsHint);
-  });
-
-  testWidgets('במובייל טיפ דיווח התקלות מסונן וטיפ הגיבוי מתוזמן במקומו', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    await Settings.setValue<String>(TourSteps.statusKey, TourSteps.completed);
-    await Settings.setValue<String>(
-      LiveTipStorage.resolvedTipsKey,
-      LiveTipStorage.encode({
-        LiveTipId.customFoldersHint,
-        LiveTipId.offlineReportsHint,
-        LiveTipId.shortcutsHint,
-      }),
-    );
-    await Settings.setValue<int>(LiveTipStorage.launchCountKey, 9);
-
-    final cubit = TourCubit()..registerSession();
-    addTearDown(cubit.close);
-    await tester.pump(const Duration(minutes: 3));
-
-    expect(cubit.state.activeLiveTipId, LiveTipId.backupHint);
-  });
-
   test(
     'טיפ התיקיות המותאמות מופיע אחרי ההפעלה השלישית וכמה דקות שימוש',
     () async {

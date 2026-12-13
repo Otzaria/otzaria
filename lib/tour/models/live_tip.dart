@@ -14,7 +14,6 @@ enum LiveTipId {
   backupHint,
   linkHighlightHint,
   offlineReportsHint,
-  reportProblemsHint,
 }
 
 class LiveTipStorage {
@@ -199,22 +198,11 @@ const List<LiveTipSpec> liveTipSpecs = [
     area: TourSpotlightArea.settings,
     title: 'הידעת?',
     description:
-        'אפשר לדווח על טעות בספר גם בלי אינטרנט: מלאו את הטופס ושמרו '
-        'לשליחה מאוחרת (במצב מנותק: "שמור בתור"). בהגדרות ← מערכת ← '
-        'דיווחים, פתחו את הדיווחים השמורים ובחרו "הורד לשליחה במחשב מחובר". '
-        'שמרו את הקובץ בכונן נייד והפעילו אותו במחשב מחובר. גם גרסה תואמת '
-        'של "עדכוני אוצריא" יכולה לאסוף את הדיווחים השמורים.',
-  ),
-  LiveTipSpec(
-    id: LiveTipId.reportProblemsHint,
-    area: TourSpotlightArea.settings,
-    title: 'הידעת?',
-    description:
-        'מצאתם תקלה בתוכנה או טעות בספר? אפשר לדווח מתוך אוצריא: על תקלה — '
+        'אפשר לדווח על תקלה בתוכנה או על טעות בספר גם בלי אינטרנט. על תקלה — '
         'בהגדרות ← מערכת ← דיווחים, ועל טעות — בלחיצה ימנית על הטקסט ← '
-        '"דווח על טעות בספר". גם בלי חיבור לרשת: הדיווח נשמר ונשלח דרך '
-        '"עדכוני אוצריא" בעדכון אופליין (בגרסה עדכנית).',
-    audience: LiveTipAudience.desktopOnly,
+        '"דווח על טעות בספר". במצב מנותק הדיווח נשמר בתור ונשלח דרך '
+        '"עדכוני אוצריא" בעדכון אופליין, או שאפשר להוריד אותו לשליחה במחשב '
+        'מחובר.',
   ),
   LiveTipSpec(
     id: LiveTipId.linkHighlightHint,
