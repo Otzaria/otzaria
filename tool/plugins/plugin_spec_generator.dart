@@ -1,6 +1,6 @@
 // ignore_for_file: avoid_print, depend_on_referenced_packages
 //
-// analyzer משמש לקריאת קבועי manifest/settings; שיטות ה-SDK מיובאות מהקטלוג.
+// analyzer קורא קבועי manifest/settings; קטלוג ה-SDK ותנאי when הם Dart טהור.
 // מחולל את docs/plugin-sdk/spec.json מקוד האפליקציה, בלי רשימות מקומיות.
 
 import 'dart:convert';
@@ -12,6 +12,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/plugins/models/plugin_api_catalog.dart';
+import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 
 /// גרסת סכימה של `spec.json`; שינוי מחייב סנכרון עם צרכני ה-JS לפני פרסום.
 const int specSchemaVersion = 1;
@@ -38,7 +39,7 @@ class PluginSpecResult {
 
 // ===== קריאת קבועים מקוד Dart =====
 
-/// אוסף הצהרות `const`/`static const` מקובץ Dart, ממופות לפי שם פשוט
+/// אוסף ערכי אתחול מקובץ Dart, ממופים לפי שם פשוט
 /// ולפי `Class.field`, כדי שהפניה בין קבצים (SettingsRepository.keyX) תיפתר.
 class _ConstEnv {
   final Map<String, Expression> byName = {};
@@ -72,7 +73,7 @@ class _ConstEnv {
     final expr = byName[name];
     if (expr == null) {
       throw PluginSpecError(
-        'לא נמצאה הצהרת const בשם "$name" — ייתכן ששמה שונה בקוד. '
+        'לא נמצאה הצהרה בשם "$name" — ייתכן ששמה שונה בקוד. '
         'עדכן את tool/plugins/plugin_spec_generator.dart.',
       );
     }
@@ -136,6 +137,27 @@ class _ConstEnv {
   }
 
   String stringConst(String name) => resolveString(require(name), name);
+
+  String regExpPattern(String name) {
+    final expr = require(name);
+    final arguments = switch (expr) {
+      InstanceCreationExpression()
+          when expr.constructorName.toSource() == 'RegExp' =>
+        expr.argumentList.arguments,
+      MethodInvocation()
+          when expr.target == null && expr.methodName.name == 'RegExp' =>
+        expr.argumentList.arguments,
+      _ => throw PluginSpecError('"$name" אינו בנאי RegExp מוכר.'),
+    };
+    // דגל חדש דורש חוזה תואם ב-JS; אין להשמיטו מהמפרט בשקט.
+    if (arguments.length != 1 || arguments.single is NamedArgument) {
+      throw PluginSpecError(
+        '"$name" כולל דגלים או ארגומנטים שאינם מיוצגים במפרט. '
+        'עדכן את המחולל ואת צרכני ה-JS לפני הפרסום.',
+      );
+    }
+    return resolveString(arguments.single.argumentExpression, name);
+  }
 }
 
 /// אוסף כל הצהרת משתנה בקובץ, ורושם אותה גם תחת `Class.field` כשהיא בתוך
@@ -180,6 +202,8 @@ Map<String, Object?> buildPluginSpec(Directory root) {
     'lib/plugins/services/plugin_extended_validator.dart',
     'lib/plugins/services/plugin_design_rules.dart',
     'lib/plugins/models/plugin_valid_permissions.dart',
+    'lib/plugins/models/plugin_manifest.dart',
+    'lib/plugins/models/plugin_network_permission_mode.dart',
     'lib/plugins/services/plugin_manifest_validator.dart',
     'lib/plugins/services/plugin_settings_access_policy.dart',
     'lib/settings/engine/settings_repository.dart',
@@ -213,6 +237,11 @@ Map<String, Object?> buildPluginSpec(Directory root) {
     'legacyPermissionAliases': sortedMap(
       env.stringMap('pluginLegacyPermissionAliases'),
     ),
+    'permissionMinVersions': {
+      env.stringConst('pluginFolderAccessPermission'): env.stringConst(
+        '_folderAccessPermissionMinVersion',
+      ),
+    },
     'apiMethods': sorted(pluginApiKnownMethods),
     'undocumentedApiMethods': sorted(pluginApiUndocumentedMethods),
     'methodPermissions': sortedMap(methodPermissions),
@@ -238,10 +267,26 @@ Map<String, Object?> buildPluginSpec(Directory root) {
       'stability': env.stringCollection(
         'PluginManifestValidator.validStabilityValues',
       ),
+      'toolTabIconNamePattern': env.regExpPattern(
+        'PluginManifest.toolTabIconNamePattern',
+      ),
+    },
+    'whenConditions': {
+      'kinds': sorted(PluginWhenConditionKind.values.map((kind) => kind.name)),
+      'leafOperators': sorted(
+        PluginWhenLeafOperator.values.map((operator) => operator.name),
+      ),
+      'maxDepth': PluginWhenCondition.maxDepth,
+      'maxLeaves': PluginWhenCondition.maxLeaves,
+      'maxKeyLength': PluginWhenCondition.maxKeyLength,
+      'maxContainsLength': PluginWhenCondition.maxContainsLength,
     },
     'versions': {
       'whenCondition': env.stringConst('_whenConditionMinVersion'),
       'headless': env.stringConst('_headlessMinVersion'),
+      'strictNetworkPermissions': env.stringConst(
+        'pluginStrictNetworkPermissionsVersion',
+      ),
     },
     // כללי בדיקת העיצוב (plugin_design_rules.dart). כלי ה-JS צורכים אותם
     // מכאן במקום לשכפל, כדי שכלל או הודעה לא ישתנו רק במימוש אחד.

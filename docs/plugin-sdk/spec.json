@@ -79,6 +79,9 @@
   "legacyPermissionAliases": {
     "fs.folder_access": "ui.feedback"
   },
+  "permissionMinVersions": {
+    "fs.folder_access": "0.9.97"
+  },
   "apiMethods": [
     "app.getConnectivity",
     "app.getDivineNamesDisplay",
@@ -742,11 +745,33 @@
       "stable",
       "beta",
       "experimental"
-    ]
+    ],
+    "toolTabIconNamePattern": "^(?:otzaria:|fluent:)?[a-z0-9_]+_24_(regular|filled)$"
+  },
+  "whenConditions": {
+    "kinds": [
+      "all",
+      "any",
+      "not",
+      "setting",
+      "storage"
+    ],
+    "leafOperators": [
+      "contains",
+      "equals",
+      "exists",
+      "greaterThan",
+      "notEquals"
+    ],
+    "maxDepth": 5,
+    "maxLeaves": 20,
+    "maxKeyLength": 128,
+    "maxContainsLength": 100
   },
   "versions": {
     "whenCondition": "0.9.97",
-    "headless": "0.9.98"
+    "headless": "0.9.98",
+    "strictNetworkPermissions": "0.9.98.1"
   },
   "designRules": {
     "colorKeywords": [
