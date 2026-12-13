@@ -7,6 +7,7 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/migration/database/untrusted_database.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
 
 /// In-memory cache for the `book_acronym` table, used for matching
@@ -95,6 +96,10 @@ class AcronymsCache {
     });
     return _attachedLoading = loading;
   }
+
+  /// כמו [warmUpAttached], ולא עושה כלום לפני אתחול ההגדרות (למשל בטסטי ווידג'ט).
+  Future<void> warmUpAttachedWhenReady() =>
+      Settings.isInitialized ? warmUpAttached() : Future.value();
 
   /// מסד שקריאתו נכשלה — מתי מותר לנסות שוב (כשל זמני אינו נשמר כ"אין כינויים").
   final Map<String, DateTime> _attachedRetryAfter = {};

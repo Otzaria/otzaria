@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/library/models/library.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
@@ -221,8 +220,8 @@ class _CommentatorsSelectionPanelState
           acronyms.warmUp(),
           if (library == null) BooksCache.instance.warmUp(),
         ]).whenComplete(refresh),
-        if (library != null && Settings.isInitialized)
-          acronyms.warmUpAttached().whenComplete(refresh),
+        if (library != null)
+          acronyms.warmUpAttachedWhenReady().whenComplete(refresh),
       ]);
     } finally {
       _warmingSearchAliases = false;
