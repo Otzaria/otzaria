@@ -2185,7 +2185,8 @@ class FindRefRepository {
         // הייתה מודדת אותו.
         tokensAfterRange: search.isDibburQuery
             ? 0
-            : _tokensAfterRange(search.rawQuery, queryTokens),
+            : _tokensAfterRange(search.rawQuery, queryTokens) +
+                  _amudMarkTokens(search.rawQuery),
       ),
     );
 
@@ -3389,14 +3390,19 @@ class FindRefRepository {
     // שאילתה מאוגדת אחת לכל מפתח קנוני, כמו במסלול הספרייה הרשמית.
     final exactLines = <int, _ExactLine>{};
     if (resolveLineRefs != null && queryTokens.length > 1) {
+      final tokensAfterAmudMark = _amudMarkTokens(search.rawQuery);
       final bookIdsByKey = <String, List<int>>{};
       final bookIdsByPlainKey = <String, List<int>>{};
       for (final (:book, :hit) in matches) {
         final remaining = remainingByHit[hit]!;
-        if (book.record.fileType == 'pdf' || remaining.length < 2) continue;
-        final key = buildRefKey(remaining.join(' '));
+        final lineRefTokens =
+            tokensAfterAmudMark > 0 && remaining.length > tokensAfterAmudMark
+            ? remaining.sublist(0, remaining.length - tokensAfterAmudMark)
+            : remaining;
+        if (book.record.fileType == 'pdf' || lineRefTokens.length < 2) continue;
+        final key = buildRefKey(lineRefTokens.join(' '));
         if (key != null) (bookIdsByKey[key] ??= []).add(book.record.id);
-        final plainKey = _plainRefKey(remaining, key);
+        final plainKey = _plainRefKey(lineRefTokens, key);
         if (plainKey != null) {
           (bookIdsByPlainKey[plainKey] ??= []).add(book.record.id);
         }
@@ -4054,6 +4060,16 @@ class FindRefRepository {
     final head = _tokenize(_normalizeForMatch(rawQuery.substring(0, dash)));
     final after = queryTokens.length - head.length;
     return after > 0 ? after : 0;
+  }
+
+  /// 1 כשהשאילתה מסתיימת בציון עמוד ("מגילה ה." / "ה:"): הנרמול הופך את
+  /// הסימן לטוקן "א"/"ב", שהוא עמוד הדף ולא מספר הלכה או פסוק — בלעדיו "ה א"
+  /// נפתר כשורה "אסתר, ה, א" שקודמת לגמרא.
+  int _amudMarkTokens(String rawQuery) {
+    final ref = rawQuery.trimRight();
+    if (!ref.endsWith('.') && !ref.endsWith(':')) return 0;
+    return _tokenize(_normalizeForMatch(ref)).length -
+        _tokenize(_normalizeForMatch(ref.substring(0, ref.length - 1))).length;
   }
 
   /// האם [tokens] הם שם-קטע ואחריו ציטוט דף ("בראשית דף לו") — הצורה שבה
