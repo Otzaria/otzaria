@@ -330,6 +330,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   bool _isHandMode =
       Settings.getValue<bool>(SettingsRepository.keyPdfHandMode) ?? false;
 
+  /// הלחצן הראשי לחוץ על הצפיין — במצב יד הסמן הופך ליד סגורה.
+  final ValueNotifier<bool> _primaryPointerDown = ValueNotifier(false);
+
   void _toggleHandMode() {
     setState(() => _isHandMode = !_isHandMode);
     Settings.setValue<bool>(SettingsRepository.keyPdfHandMode, _isHandMode);
@@ -2055,16 +2058,28 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           child: _pdfViewerSuspended
               ? const SizedBox.expand()
               : Listener(
-                  onPointerDown: (_) => _pdfTextSelectionActions.cancel(),
+                  onPointerDown: (event) {
+                    _pdfTextSelectionActions.cancel();
+                    _primaryPointerDown.value =
+                        event.buttons & kPrimaryButton != 0;
+                  },
+                  onPointerUp: (_) => _primaryPointerDown.value = false,
+                  onPointerCancel: (_) => _primaryPointerDown.value = false,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
                       _pdfViewFocusNode.requestFocus();
                     },
-                    child: MouseRegion(
-                      cursor: _isHandMode
-                          ? AppCursors.grabOf(context)
-                          : MouseCursor.defer,
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _primaryPointerDown,
+                      builder: (context, pressed, viewer) => MouseRegion(
+                        cursor: !_isHandMode
+                            ? MouseCursor.defer
+                            : pressed
+                            ? AppCursors.grabbingOf(context)
+                            : AppCursors.grabOf(context),
+                        child: viewer,
+                      ),
                       child: ValueListenableBuilder<double>(
                         valueListenable: _verticalCacheExtent,
                         builder: (context, _, _) => PdfViewer(
@@ -4204,6 +4219,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _openFilterRequest.dispose();
     _pageNumberNotifier.dispose();
     _verticalCacheExtent.dispose();
+    _primaryPointerDown.dispose();
     _searchFieldFocusNode.dispose();
     _navigationFieldFocusNode.dispose();
     _focusRepository.unregisterTabContentFocusRequester(widget.tab);
