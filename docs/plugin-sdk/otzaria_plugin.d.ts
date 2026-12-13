@@ -1179,6 +1179,8 @@ export interface BookmarkEntry extends BookIdentity {
   ref: string;
   /** בטקסט — אינדקס שורה; ב-PDF — מספר עמוד. */
   index: number;
+  /** שולחן העבודה של הסימנייה; null = משותפת. */
+  workspaceId: string | null;
   label: string | null;
   targetKind: 'book' | 'commentators';
   /** ISO 8601; null בסימניות מגרסאות קודמות. */

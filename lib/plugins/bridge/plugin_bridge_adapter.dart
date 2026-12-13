@@ -133,7 +133,9 @@ import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
@@ -8428,8 +8430,18 @@ class PluginBridgeAdapter {
         final historyState = _windowDependencies.historyBloc.state;
         if (historyState is! HistoryLoaded) return [];
 
+        final scope = args['allWorkspaces'] == true
+            ? WorkspaceScope.all
+            : _workspaceScope();
+        final workspaceName = _currentWorkspaceName();
         return historyState.history
-            .where((b) => !b.isSearch)
+            .where(
+              (b) =>
+                  !b.isSearch &&
+                  (b.workspaceId != null
+                      ? scope.isVisible(b.workspaceId)
+                      : _legacyHistoryVisible(scope, workspaceName, b)),
+            )
             .take(limit)
             .map(
               (b) => {
@@ -8438,6 +8450,7 @@ class PluginBridgeAdapter {
                 'ref': b.ref,
                 'index': b.index,
                 'workspaceName': b.workspaceName,
+                'workspaceId': b.workspaceId,
               },
             )
             .toList();
@@ -8528,7 +8541,11 @@ class PluginBridgeAdapter {
     switch (action) {
       case 'list':
         final limit = (args['limit'] as num?)?.toInt() ?? 50;
+        final scope = args['allWorkspaces'] == true
+            ? WorkspaceScope.all
+            : _workspaceScope();
         return bloc.state.bookmarks
+            .where((b) => scope.isVisible(b.workspaceId))
             .take(limit < 0 ? 0 : limit)
             .map(
               (b) => {
@@ -8536,6 +8553,7 @@ class PluginBridgeAdapter {
                 'title': b.book.title,
                 'ref': b.ref,
                 'index': b.index,
+                'workspaceId': b.workspaceId,
                 'label': b.label,
                 'targetKind': b.targetKind.name,
                 'createdAt': b.createdAt?.toIso8601String(),
@@ -8570,6 +8588,7 @@ class PluginBridgeAdapter {
             book: book,
             index: index,
             label: label == null || label.isEmpty ? null : label,
+            workspaceId: _currentWorkspaceId(),
           );
         }
 
@@ -8588,8 +8607,10 @@ class PluginBridgeAdapter {
           final source = (args['source'] as String?)?.trim().toLowerCase();
           final index = (args['index'] as num?)?.toInt();
           final bookmarks = bloc.state.bookmarks;
+          final scope = _workspaceScope();
           for (var i = 0; i < bookmarks.length; i++) {
             final item = bookmarks[i];
+            if (!scope.isVisible(item.workspaceId)) continue;
             if (!PluginBookIdentity.matches(
               item.book,
               id: id,
@@ -9291,6 +9312,34 @@ class PluginBridgeAdapter {
 
   String? _currentWorkspaceId() {
     return _windowDependencies.workspaceBloc.state.activeWorkspaceId;
+  }
+
+  String? _currentWorkspaceName() {
+    final state = _windowDependencies.workspaceBloc.state;
+    final id = state.activeWorkspaceId;
+    for (final w in state.workspaces) {
+      if (w.id == id) return w.name;
+    }
+    return null;
+  }
+
+  WorkspaceScope _workspaceScope() {
+    final state = _windowDependencies.workspaceBloc.state;
+    return WorkspaceScope(
+      activeId: state.activeWorkspaceId,
+      existingIds: {for (final w in state.workspaces) w.id},
+    );
+  }
+
+  /// רשומת היסטוריה ישנה (בלי מזהה) משויכת לפי שם השולחן.
+  bool _legacyHistoryVisible(
+    WorkspaceScope scope,
+    String? activeName,
+    Bookmark item,
+  ) {
+    final name = item.workspaceName;
+    if (scope.activeId == null || name == null || name.isEmpty) return true;
+    return name == activeName;
   }
 
   // ----------------------------------------------------------------

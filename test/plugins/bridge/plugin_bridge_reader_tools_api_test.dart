@@ -1,6 +1,9 @@
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
@@ -23,6 +26,8 @@ import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.da
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/bloc/workspace_state.dart';
+import 'package:otzaria/workspaces/workspace.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -33,6 +38,20 @@ class _MockNavigationBloc extends Mock implements NavigationBloc {}
 class _MockCalendarCubit extends Mock implements CalendarCubit {}
 
 class _MockWorkspaceBloc extends Mock implements WorkspaceBloc {}
+
+class _StubWorkspaceBloc extends Mock implements WorkspaceBloc {
+  WorkspaceState currentState = const WorkspaceState(workspaces: []);
+
+  @override
+  WorkspaceState get state => currentState;
+}
+
+class _StubHistoryBloc extends Mock implements HistoryBloc {
+  HistoryState currentState = HistoryLoaded([]);
+
+  @override
+  HistoryState get state => currentState;
+}
 
 class _MockSearchRepository extends Mock implements SearchRepository {}
 
@@ -129,15 +148,22 @@ void main() {
   late _StubTabsBloc tabsBloc;
   late BookmarkBloc bookmarkBloc;
   late _InMemoryBookmarkRepository bookmarkRepository;
+  late _StubWorkspaceBloc workspaceBloc;
+  late _StubHistoryBloc historyBloc;
 
   PluginBridgeAdapter buildAdapter() => PluginBridgeAdapter(
-    _plugin(const ['reader.open', 'bookmarks.read', 'bookmarks.write']),
+    _plugin(const [
+      'reader.open',
+      'bookmarks.read',
+      'bookmarks.write',
+      'history.read',
+    ]),
     dependencies: PluginBridgeDependencies(
-      historyBloc: _MockHistoryBloc(),
+      historyBloc: historyBloc,
       tabsBloc: tabsBloc,
       navigationBloc: _MockNavigationBloc(),
       calendarCubit: _MockCalendarCubit(),
-      workspaceBloc: _MockWorkspaceBloc(),
+      workspaceBloc: workspaceBloc,
       searchRepository: _MockSearchRepository(),
       personalNotesRepository: _MockPersonalNotesRepository(),
       bookOpenCoordinator: _MockBookOpenCoordinator(),
@@ -158,6 +184,8 @@ void main() {
     tabsBloc = _StubTabsBloc();
     bookmarkRepository = _InMemoryBookmarkRepository();
     bookmarkBloc = BookmarkBloc(bookmarkRepository);
+    workspaceBloc = _StubWorkspaceBloc();
+    historyBloc = _StubHistoryBloc();
   });
 
   group('reader.getHighlightCapabilities', () {
@@ -516,6 +544,94 @@ void main() {
       );
     });
 
+    void activateWorkspaces(String activeId) {
+      workspaceBloc.currentState = WorkspaceState(
+        workspaces: [
+          Workspace(id: 'a', name: 'א', tabs: const []),
+          Workspace(id: 'b', name: 'ב', tabs: const []),
+        ],
+        activeWorkspaceId: activeId,
+      );
+    }
+
+    Bookmark wsBookmark(String title, int index, String? workspaceId) =>
+        Bookmark(
+          ref: '$title $index',
+          book: TextBook(title: title),
+          index: index,
+          workspaceId: workspaceId,
+        );
+
+    test('list מסנן לשולחן הפעיל ומחזיר workspaceId', () async {
+      activateWorkspaces('a');
+      seedBookmarks([
+        wsBookmark('בראשית', 1, 'a'),
+        wsBookmark('שמות', 2, 'b'),
+        wsBookmark('ויקרא', 3, null),
+      ]);
+
+      final data =
+          await buildAdapter().execute('bookmarks', 'list', {}) as List;
+
+      expect(data.map((e) => (e as Map)['title']), ['בראשית', 'ויקרא']);
+      expect((data.first as Map)['workspaceId'], 'a');
+      expect((data.last as Map)['workspaceId'], isNull);
+    });
+
+    test('list עם allWorkspaces מחזיר את כל הסימניות', () async {
+      activateWorkspaces('a');
+      seedBookmarks([
+        wsBookmark('בראשית', 1, 'a'),
+        wsBookmark('שמות', 2, 'b'),
+      ]);
+
+      final data =
+          await buildAdapter().execute('bookmarks', 'list', {
+                'allWorkspaces': true,
+              })
+              as List;
+
+      expect(data, hasLength(2));
+    });
+
+    test('remove אינו מוחק סימנייה של שולחן אחר', () async {
+      activateWorkspaces('a');
+      seedBookmarks([wsBookmark('בראשית', 1, 'b')]);
+
+      final removed = await buildAdapter().execute('bookmarks', 'remove', {
+        'bookId': 'בראשית',
+      });
+
+      expect(removed, isFalse);
+      expect(bookmarkBloc.state.bookmarks, hasLength(1));
+    });
+
+    test('add משייך את הסימנייה לשולחן הפעיל', () async {
+      activateWorkspaces('b');
+      final book = TextBook(title: 'בראשית');
+      final category = Category(
+        title: 'x',
+        description: '',
+        shortDescription: '',
+        order: 0,
+        subCategories: [],
+        books: [book],
+        parent: null,
+      );
+      final library = Library(categories: [category]);
+      category.parent = library;
+      DataRepository.instance.library = Future.value(library);
+
+      final added = await buildAdapter().execute('bookmarks', 'add', {
+        'bookId': 'בראשית',
+        'ref': 'בראשית 1',
+        'index': 1,
+      });
+
+      expect(added, isTrue);
+      expect(bookmarkBloc.state.bookmarks.single.workspaceId, 'b');
+    });
+
     test('remove — התאמה עם שמירה מוצלחת מחזיר true ומתמיד לדיסק', () async {
       seedBookmarks([bookmark('בראשית', 3)]);
 
@@ -652,6 +768,47 @@ void main() {
       );
       expect(chosenAramaic, isNotEmpty);
       expect(chosenAramaic.every((e) => e['dictionary'] == other), isTrue);
+    });
+  });
+
+  group('history.list', () {
+    Bookmark entry(String title, {String? id, String? name}) => Bookmark(
+      ref: title,
+      book: TextBook(title: title),
+      index: 0,
+      workspaceId: id,
+      workspaceName: name,
+    );
+
+    test('מסנן לשולחן הפעיל, כולל רשומה ישנה לפי שם', () async {
+      workspaceBloc.currentState = WorkspaceState(
+        workspaces: [
+          Workspace(id: 'a', name: 'א', tabs: const []),
+          Workspace(id: 'b', name: 'ב', tabs: const []),
+        ],
+        activeWorkspaceId: 'a',
+      );
+      historyBloc.currentState = HistoryLoaded([
+        entry('בראשית', id: 'a', name: 'א'),
+        entry('שמות', id: 'b', name: 'ב'),
+        entry('ויקרא', name: 'א'),
+        entry('במדבר', name: 'ב'),
+        entry('דברים'),
+      ]);
+
+      final data = await buildAdapter().execute('history', 'list', {}) as List;
+      expect(data.map((e) => (e as Map)['title']), [
+        'בראשית',
+        'ויקרא',
+        'דברים',
+      ]);
+
+      final all =
+          await buildAdapter().execute('history', 'list', {
+                'allWorkspaces': true,
+              })
+              as List;
+      expect(all, hasLength(5));
     });
   });
 }

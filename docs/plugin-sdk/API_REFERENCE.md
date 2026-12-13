@@ -5151,15 +5151,19 @@ const { data } = await Otzaria.call('feedback.hasReporterEmail');
 ### `history.list`
 **הרשאה:** `history.read`
 
-קבלת רשימת הספרים שנקראו לאחרונה (ללא חיפושים).
+קבלת רשימת הספרים שנקראו לאחרונה (ללא חיפושים). כברירת מחדל מוחזרות רק
+רשומות של שולחן העבודה הפעיל בחלון הקורא וכן רשומות משותפות (בלי שולחן);
+`allWorkspaces: true` מחזיר את כל הרשומות. היסטוריית החיפושים
+(`history.listSearches`) נשארת גלובלית.
 
 ```javascript
 const { data } = await Otzaria.call('history.list', {
-  limit: 50  // אופציונלי, ברירת מחדל: 50
+  limit: 50,            // אופציונלי, ברירת מחדל: 50
+  allWorkspaces: false  // אופציונלי; true = כל השולחנות
 });
 // [
-//   { bookId: "בראשית", title: "בראשית", ref: "פרק א", index: 0, workspaceName: "לימוד יומי" },
-//   { bookId: "שמות", title: "שמות", ref: "פרק ב", index: 42, workspaceName: null },
+//   { bookId: "בראשית", title: "בראשית", ref: "פרק א", index: 0, workspaceName: "לימוד יומי", workspaceId: "ws1" },
+//   { bookId: "שמות", title: "שמות", ref: "פרק ב", index: 42, workspaceName: null, workspaceId: null },
 //   ...
 // ]
 ```
@@ -5218,10 +5222,17 @@ const { data } = await Otzaria.call('history.remove', {
 ### `bookmarks.list`
 **הרשאה:** `bookmarks.read` · **מגרסה:** 0.9.97
 
+כברירת מחדל מוחזרות הסימניות הגלויות בשולחן העבודה הפעיל בחלון הקורא
+(של השולחן, משותפות ויתומות); `allWorkspaces: true` מחזיר את כולן.
+`workspaceId` הוא `null` בסימנייה משותפת.
+
 ```javascript
-const { data } = await Otzaria.call('bookmarks.list', { limit: 50 });
+const { data } = await Otzaria.call('bookmarks.list', {
+  limit: 50,
+  allWorkspaces: false  // אופציונלי
+});
 // [{ id, type, source, title: 'בראשית', ref: 'בראשית, פרק א',
-//    index: 0, label: 'בראשית ברא', targetKind: 'book',
+//    index: 0, workspaceId: 'ws1', label: 'בראשית ברא', targetKind: 'book',
 //    createdAt: '2026-08-24T10:00:00.000' }]
 ```
 
@@ -5231,7 +5242,7 @@ const { data } = await Otzaria.call('bookmarks.list', { limit: 50 });
 הספר מזוהה כמו בכל API אחר (`id` או `bookId`). כש-`ref` אינו נמסר הוא
 מחושב מתוכן העניינים של הספר, בדיוק כמו סימנייה שהמשתמש הוסיף מהתפריט.
 מחזיר `false` כשהספר לא נמצא **או** כשכבר קיימת סימנייה זהה (אותו ספר
-ואותו `index`) — אין כפילויות.
+ואותו `index`) — אין כפילויות. הסימנייה משויכת לשולחן העבודה הפעיל.
 
 ```javascript
 await Otzaria.call('bookmarks.add', {
@@ -5245,6 +5256,7 @@ await Otzaria.call('bookmarks.add', {
 **הרשאה:** `bookmarks.write` · **מגרסה:** 0.9.97
 
 מוחק את הסימנייה הראשונה שמתאימה לזהות. בלי `index` — הראשונה של הספר.
+המחיקה מוגבלת לסימניות הגלויות בשולחן העבודה הפעיל.
 
 ```javascript
 await Otzaria.call('bookmarks.remove', { bookId: 'בראשית', index: 12 });
