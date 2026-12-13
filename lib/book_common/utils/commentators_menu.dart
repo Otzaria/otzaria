@@ -45,7 +45,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   BookSortOrder sortOrder = BookSortOrder.catalog,
   ValueChanged<String>? onSelectOnlyCommentator,
   bool linksLoading = false,
-  String selectOnlyLabel = 'הצג רק מפרש אחד (נשמר לספר)',
+  String selectOnlyLabel = 'הצג בספר זה מפרש יחיד',
   String showAllLabel = 'הצג את כל המפרשים על פסקה זו',
   bool keepPaneEntriesWithoutCommentators = false,
 }) {

@@ -1619,7 +1619,7 @@ class _CombinedViewState extends State<CombinedView> {
       );
       return buildCommentatorsContextMenuChildren(
         sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
-        selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
+        selectOnlyLabel: context.settingsText('הצג בספר זה מפרש יחיד'),
         getActiveCommentators: () => state.activeCommentators,
         availableCommentators: paragraphCommentators(
           availableCommentators: state.availableCommentators,
