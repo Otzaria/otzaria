@@ -1162,22 +1162,25 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       isCommentatorsTabActive: isCommentatorsTabActive,
     );
 
-    final commentatorChildren = buildCommentatorsContextMenuChildren(
-      sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
-      selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
-      getActiveCommentators: () => widget.tab.activeCommentators,
-      availableCommentators: relevantCommentators,
-      commentatorGroups: _commentatorGroups,
-      // Every change opens the pane, as the PDF has no inline commentaries.
-      onCommentatorsChanged: (updated, {required isAdding}) =>
-          _setActiveCommentators(updated),
-      onSelectOnlyCommentator: (title) =>
-          _setActiveCommentators([title], expand: title),
-      onOpenPane: shouldShowOpenPaneEntry ? _openCommentaryPane : null,
-      onSelectMultiple: shouldShowSelectEntry ? _openCommentatorsFilter : null,
-      showAllLabel: 'הצג את כל המפרשים',
-      keepPaneEntriesWithoutCommentators: true,
-    );
+    List<AppContextMenuEntry> buildCommentatorChildren() =>
+        buildCommentatorsContextMenuChildren(
+          sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
+          selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
+          getActiveCommentators: () => widget.tab.activeCommentators,
+          availableCommentators: relevantCommentators,
+          commentatorGroups: _commentatorGroups,
+          // Every change opens the pane, as the PDF has no inline commentaries.
+          onCommentatorsChanged: (updated, {required isAdding}) =>
+              _setActiveCommentators(updated),
+          onSelectOnlyCommentator: (title) =>
+              _setActiveCommentators([title], expand: title),
+          onOpenPane: shouldShowOpenPaneEntry ? _openCommentaryPane : null,
+          onSelectMultiple: shouldShowSelectEntry
+              ? _openCommentatorsFilter
+              : null,
+          showAllLabel: 'הצג את כל המפרשים',
+          keepPaneEntriesWithoutCommentators: true,
+        );
 
     final showOpenLinksPaneEntry = shouldShowOpenLinksPaneEntry(
       hasLinks: relevantLinks.isNotEmpty,
@@ -1200,7 +1203,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final noteAnchor = _pdfNoteAnchorAtGlobalPosition(tapPosition);
 
     return buildPdfContextMenuEntries(
-      commentatorChildren: commentatorChildren,
+      commentatorChildrenBuilder: buildCommentatorChildren,
       hasRelevantCommentators: relevantCommentators.isNotEmpty,
       canSelectCommentators: _hasCompanionTextBook && shouldShowSelectEntry,
       linksEntry: buildPdfLinksContextMenuEntry(

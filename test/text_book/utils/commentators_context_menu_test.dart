@@ -368,6 +368,48 @@ void main() {
       },
     );
 
+    test('מפרשים, קבוצות ו"הצג הכול" משאירים את התפריט פתוח', () {
+      final entries = build();
+
+      for (final label in [
+        'רש"י',
+        'הצג את כל ראשונים',
+        'הצג את כל המפרשים על פסקה זו',
+      ]) {
+        expect(entryNamed(entries, label).keepOpen, isTrue, reason: label);
+      }
+      expect(
+        entryNamed(entries, 'הצג רק מפרש אחד (נשמר לספר)').keepOpen,
+        isFalse,
+      );
+    });
+
+    test('בחירה ברצף: הלחיצה הבאה נשענת על הבחירה שנרשמה בלחיצה הקודמת', () {
+      final selection = CommentatorsMenuSelection(() => const <String>[]);
+      final changes = <List<String>>[];
+      List<AppContextMenuEntry> rebuild() =>
+          buildCommentatorsContextMenuChildren(
+            getActiveCommentators: () => selection.current,
+            availableCommentators: available,
+            commentatorGroups: groups,
+            onCommentatorsChanged: (commentators, {required isAdding}) {
+              selection.record(commentators);
+              changes.add(commentators);
+            },
+          );
+
+      entryNamed(rebuild(), 'רש"י').onTap!();
+      entryNamed(rebuild(), 'מלבי"ם').onTap!();
+
+      expect(changes, [
+        ['רש"י'],
+        ['רש"י', 'מלבי"ם'],
+      ]);
+      expect(entryNamed(rebuild(), 'רש"י').isSelected, isTrue);
+      expect(entryNamed(rebuild(), 'מלבי"ם').isSelected, isTrue);
+      expect(entryNamed(rebuild(), 'רמב"ן').isSelected, isFalse);
+    });
+
     test('מפרש בודד שנבחר מדווח לגלילה; קבוצה ו"הצג הכול" — לא (#4798)', () {
       final picked = <String>[];
       final entries = buildCommentatorsContextMenuChildren(

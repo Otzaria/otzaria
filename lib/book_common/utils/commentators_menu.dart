@@ -33,6 +33,19 @@ typedef CommentatorsSelectionChanged = void Function(
   required bool isAdding,
 });
 
+/// בחירת המפרשים בזמן שהתפריט פתוח. הלחיצה נרשמת כאן מיד, כי ה-BLoC פולט
+/// רק אחריה, והתת-תפריט נבנה מחדש מיד בסיום הלחיצה.
+class CommentatorsMenuSelection {
+  CommentatorsMenuSelection(this._live);
+
+  final Iterable<String> Function() _live;
+  Set<String>? _pending;
+
+  Set<String> get current => _pending ?? _live().toSet();
+
+  void record(Iterable<String> commentators) => _pending = commentators.toSet();
+}
+
 /// בונה תפריט למפרשי הפסקה או העמוד; הקבוצות מסוננות למפרשים הזמינים.
 /// [getActiveCommentators] נקרא גם בלחיצה, כדי לשמר בחירה שנטענה אחרי הפתיחה.
 /// [onCommentatorPicked] מקבל את המפרש הבודד שנבחר, כדי לגלול אליו בחלונית.
@@ -76,6 +89,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
     return AppContextMenuEntry(
       label: title,
       isSelected: isActive,
+      keepOpen: true,
       onTap: pick,
       hoverPreviewBuilder: previewLinks == null || previewLinks.isEmpty
           ? null
@@ -98,6 +112,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
       AppContextMenuEntry(
         label: 'הצג את כל ${group.title}',
         isSelected: groupActive,
+        keepOpen: true,
         onTap: () {
           final updated = getActiveCommentators().toSet();
           final isRemoving = updated.containsAll(commentators);
@@ -145,6 +160,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
     AppContextMenuEntry(
       label: showAllLabel,
       isSelected: allActive,
+      keepOpen: true,
       // בחירות מפסקאות או עמודים אחרים נשמרות.
       onTap: () {
         final updated = getActiveCommentators().toSet();
