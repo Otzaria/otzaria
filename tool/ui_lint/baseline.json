@@ -935,9 +935,6 @@
         {"scope":"_PersonalSourceBadge.build","fp":"335fec9e","n":1},
         {"scope":"_libraryInfoButton","fp":"86f041c4","n":1}
       ],
-      "lib/library/view/library_breadcrumb_bar.dart": [
-        {"scope":"LibraryBreadcrumbBar.build","fp":"84f03e9e","n":1}
-      ],
       "lib/navigation/view/custom_title_bar.dart": [
         {"scope":"_CustomTitleBarState._buildTab","fp":"87f04357","n":2}
       ],

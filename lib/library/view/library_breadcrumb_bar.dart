@@ -19,11 +19,26 @@ class LibraryBreadcrumbBar extends StatelessWidget {
     required this.onNavigateHome,
   });
 
-  /// מעבר לכמות זו — הקטעים האמצעיים מוחלפים ב"…" כדי שהשורה תישאר קצרה.
+  /// שרשרת עד אורך זה מוצגת תמיד במלואה.
   static const int maxVisibleSegments = 4;
+
+  /// שרשרת ארוכה יותר מוצגת במלואה כל עוד היא תופסת עד חלק זה מרוחב השורה;
+  /// מעבר לכך הקטעים האמצעיים מוחלפים ב"…".
+  static const double maxWidthFraction = 0.33;
+
+  static const double _chevronWidth = 13;
+  static const double _segmentPadding = 12;
+  static const double _barPadding = 24;
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _buildBar(context, constraints.maxWidth),
+    );
+  }
+
+  Widget _buildBar(BuildContext context, double width) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final linkStyle = textTheme.bodySmall?.copyWith(
@@ -46,20 +61,13 @@ class LibraryBreadcrumbBar extends StatelessWidget {
       ),
     ];
 
-    final visible = chain.length <= maxVisibleSegments
-        ? chain
-        : [
-            chain.first,
-            null,
-            chain[chain.length - 2],
-            chain.last,
-          ];
+    final visible = _visibleSegments(context, linkStyle, currentStyle, width);
 
     for (final category in visible) {
       children.add(
         Icon(
           FluentIcons.chevron_right_16_regular,
-          size: 13,
+          size: _chevronWidth,
           color: cs.outline,
         ),
       );
@@ -109,4 +117,55 @@ class LibraryBreadcrumbBar extends StatelessWidget {
     if (tooltip == null) return button;
     return Tooltip(message: tooltip, child: button);
   }
+
+  /// הקטעים להצגה: כל השרשרת אם נכנסת בתקציב הרוחב, אחרת הראשון, "…" והזנב
+  /// הארוך ביותר שנכנס (לפחות שני קטעים אחרונים).
+  List<Category?> _visibleSegments(
+    BuildContext context,
+    TextStyle? linkStyle,
+    TextStyle? currentStyle,
+    double width,
+  ) {
+    if (chain.length <= maxVisibleSegments) return chain;
+    if (!width.isFinite) return _collapsed(2);
+
+    final textDirection = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    double widthOf(Category c) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: c.title,
+          style: identical(c, chain.last) ? currentStyle : linkStyle,
+        ),
+        textDirection: textDirection,
+        textScaler: textScaler,
+        maxLines: 1,
+      )..layout();
+      final result = painter.width;
+      painter.dispose();
+      return result + _segmentPadding + _chevronWidth;
+    }
+
+    final budget = width * maxWidthFraction;
+    final fixed = _barPadding + AppTokens.iconSM + _segmentPadding;
+    final widths = [for (final c in chain) widthOf(c)];
+    final ellipsisWidth = _segmentPadding + _chevronWidth + 8;
+    final full = fixed + widths.fold<double>(0, (a, b) => a + b);
+    if (full <= budget) return chain;
+
+    var used = fixed + widths.first + ellipsisWidth;
+    var tail = 0;
+    for (var i = chain.length - 1; i > 0; i--) {
+      used += widths[i];
+      if (used > budget) break;
+      tail++;
+    }
+    return _collapsed(tail.clamp(2, chain.length - 2));
+  }
+
+  List<Category?> _collapsed(int tail) => [
+    chain.first,
+    null,
+    ...chain.sublist(chain.length - tail),
+  ];
 }
