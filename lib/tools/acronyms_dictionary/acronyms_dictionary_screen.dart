@@ -135,7 +135,7 @@ class _AcronymsDictionaryScreenState extends State<AcronymsDictionaryScreen>
       if (entry.displayAcronym.contains(query) ||
           (normalizedQuery.isNotEmpty &&
               entry.normalizedKey.contains(normalizedQuery)) ||
-          entry.meanings.any((meaning) => meaning.contains(query))) {
+          entry.matchesMeaning(query)) {
         matches.add(entry);
         byRank[_matchRank(entry, query, normalizedQuery)].add(entry);
       }
