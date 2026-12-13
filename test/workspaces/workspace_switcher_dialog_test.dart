@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -348,6 +349,119 @@ void main() {
       },
     );
   }
+
+  // issue #7248 — בבורר לא היה פוקוס בשדה החיפוש, והחיצים ו-Enter לא פעלו.
+  group('מקלדת בבורר (#7248)', () {
+    // האיפוס חייב לקרות בתוך הטסט, לפני בדיקת השמירה של flutter_test.
+    void desktopTest(
+      String name,
+      Future<void> Function(WidgetTester tester) body,
+    ) {
+      testWidgets(name, (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          await body(tester);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+
+    FocusNode searchFocus(WidgetTester tester) => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byType(OtzariaSearchField),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .focusNode;
+
+    desktopTest('שדה החיפוש מקבל פוקוס בפתיחה, וההקלדה נכנסת אליו ישר', (
+      tester,
+    ) async {
+      await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+        'שולחן א',
+        'שולחן ב',
+      ]);
+      expect(searchFocus(tester).hasFocus, isTrue);
+
+      await tester.enterText(find.byType(OtzariaSearchField), 'ב');
+      await tester.pumpAndSettle();
+      expect(find.text('שולחן א'), findsNothing);
+      expect(find.text('שולחן ב'), findsOneWidget);
+    });
+
+    desktopTest('Enter בשדה החיפוש פותח את השולחן הראשון שנמצא', (
+      tester,
+    ) async {
+      final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+        'שולחן א',
+        'שולחן ב',
+        'שולחן ג',
+      ]);
+      await tester.enterText(find.byType(OtzariaSearchField), 'ג');
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      final switches = bloc.addedEvents.whereType<SwitchToWorkspace>().toList();
+      expect(switches, hasLength(1));
+      expect(
+        switches.single.targetWorkspaceId,
+        bloc.state.workspaces[2].id,
+      );
+    });
+
+    desktopTest('Enter בשדה חיפוש ריק לא פותח שולחן', (tester) async {
+      final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+        'שולחן א',
+        'שולחן ב',
+      ]);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(bloc.addedEvents.whereType<SwitchToWorkspace>(), isEmpty);
+    });
+
+    desktopTest(
+      'חץ למטה מעביר מהשדה לאריחים, חצים עוברים בין אריחים ו-Enter פותח',
+      (
+        tester,
+      ) async {
+        final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+          'שולחן א',
+          'שולחן ב',
+          'שולחן ג',
+        ]);
+        await tester.enterText(find.byType(OtzariaSearchField), 'שולחן');
+        await tester.pumpAndSettle();
+        expect(searchFocus(tester).hasFocus, isTrue);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        final focused = FocusManager.instance.primaryFocus!;
+        expect(focused, isNot(searchFocus(tester)));
+        expect(
+          find.ancestor(
+            of: find.byWidget(focused.context!.widget),
+            matching: find.byType(AppCard),
+          ),
+          findsWidgets,
+        );
+
+        // חץ לאריח הבא, ו-Enter פותח אותו. בטסט אין delegates של לוקליזציה,
+        // ולכן הרשת LTR והבא מימין.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        final switches = bloc.addedEvents
+            .whereType<SwitchToWorkspace>()
+            .toList();
+        expect(switches, hasLength(1));
+        expect(switches.single.targetWorkspaceId, bloc.state.workspaces[1].id);
+      },
+    );
+  });
 
   // q9 שאלה 7: פח בשורת השם, מושבת בפעיל; מסגרת הבחירה ורק התצוגה המקדימה
   // בצבע "נבחר" בפעיל; הלא פעילים על רקע נייטרלי; הגוף בצבע הדיאלוג.
