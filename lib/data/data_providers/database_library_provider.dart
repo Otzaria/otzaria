@@ -1309,8 +1309,13 @@ List<Map<String, dynamic>> _loadAlternativeStructuresRowsInIsolate({
     );
     if (bookId == null) return const [];
 
+    // המחולל יוצר לעיתים מבנה בלי אף ערך (למשל "נושאים" בבן איש חי), והוא
+    // היה מוצג כלשונית ריקה. בלי טבלת הערכים אי אפשר לדעת, והמבנה נשאר.
+    final nonEmptyOnly = capabilities.hasColumn('alt_toc_entry', 'structureId')
+        ? ' AND EXISTS (SELECT 1 FROM alt_toc_entry e WHERE e.structureId = alt_toc_structure.id)'
+        : '';
     return db.select(
-      'SELECT * FROM alt_toc_structure WHERE bookId = ? ORDER BY id',
+      'SELECT * FROM alt_toc_structure WHERE bookId = ?$nonEmptyOnly ORDER BY id',
       [bookId],
     ).toMapList();
   } finally {
@@ -2119,14 +2124,25 @@ List<Map<String, dynamic>> _loadBookVersionsRowsInIsolate({
     );
     if (bookId == null) return const [];
 
+    // startLine: מהדורה חלקית (למשל רק ההוספות שבסוף הספר) מתחילה בשורות
+    // המבנה שמיד לפני השורה הראשונה שיש בה, ולא בשורה 0 שאין בה נוסח (#6976).
+    final startLine =
+        capabilities.hasLines && capabilities.hasColumn('line', 'heRef')
+        ? '''(SELECT COALESCE(MAX(p.lineIndex) + 1, 0) FROM line p
+              WHERE p.bookId = bv.bookId AND p.heRef IS NOT NULL
+                AND p.lineIndex < (SELECT MIN(l.lineIndex) FROM version_line vl
+                                   JOIN line l ON l.id = vl.lineId
+                                   WHERE vl.versionId = bv.id))'''
+        : '0';
     return db
         .select(
           '''
-      SELECT versionTitle, heVersionTitle, versionSource, priority, license,
-             versionNotes, heVersionNotes, hasContent
-      FROM book_version
-      WHERE bookId = ?
-      ORDER BY hasContent DESC, priority DESC, versionTitle
+      SELECT bv.versionTitle, bv.heVersionTitle, bv.versionSource, bv.priority,
+             bv.license, bv.versionNotes, bv.heVersionNotes, bv.hasContent,
+             $startLine AS startLine
+      FROM book_version bv
+      WHERE bv.bookId = ?
+      ORDER BY bv.hasContent DESC, bv.priority DESC, bv.versionTitle
     ''',
           [bookId],
         )

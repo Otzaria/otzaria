@@ -28,23 +28,25 @@ class BiographiesRepository extends ChangeNotifier {
 
   final Future<String> Function() _updatedPathProvider;
   final Future<ByteData> Function(String key) _loadAsset;
-  final Future<List<Book>> Function() _libraryBooks;
+  final Future<List<Book>> Function()? _libraryBooks;
 
   Future<BiographiesBundle>? _loading;
   int _revision = 0;
   int get revision => _revision;
+  int _catalogAuthorRevision = 0;
+
+  /// משתנה בהתקנת חבילת ביוגרפיות או מיפוי מחברים.
+  int get catalogAuthorRevision => _catalogAuthorRevision;
+
   Future<Map<String, String>>? _bundledAuthorLinks;
 
   BiographiesRepository({
     Future<String> Function()? updatedPathProvider,
     Future<ByteData> Function(String key)? loadAsset,
-    Future<List<Book>> Function()? libraryBooks,
+    this._libraryBooks,
   }) : _updatedPathProvider =
            updatedPathProvider ?? AppPaths.getBiographiesPath,
-       _loadAsset = loadAsset ?? rootBundle.load,
-       _libraryBooks =
-           libraryBooks ??
-           (() async => (await DataRepository.instance.library).getAllBooks());
+       _loadAsset = loadAsset ?? rootBundle.load;
 
   /// Loads the bundle once; repeated (also concurrent) calls share the Future.
   ///
@@ -55,8 +57,12 @@ class BiographiesRepository extends ChangeNotifier {
   void invalidateBundle() {
     _loading = null;
     _revision++;
+    _catalogAuthorRevision++;
     notifyListeners();
   }
+
+  /// מסמן שמיפוי המחברים של הקטלוג הוחלף.
+  void invalidateAuthorLinks() => _catalogAuthorRevision++;
 
   /// All entries, in the bundle's order (by era, then by year).
   Future<List<Biography>> loadAll() async => (await loadBundle()).entries;
@@ -83,11 +89,52 @@ class BiographiesRepository extends ChangeNotifier {
     };
   }
 
+  /// שנת פטירה לכל מחבר ממופה, בלי לשמור את החבילה שלא לצורך.
+  /// [yearOf] חייבת להיות פונקציה סטטית או עליונה כדי להעבירה ל-isolate.
+  Future<Map<String, int>> catalogAuthorYears(
+    int? Function(Biography biography) yearOf,
+  ) async {
+    final links = await _loadAuthorLinks();
+    if (links.isEmpty) return const {};
+    final years = switch (_loading) {
+      final loading? => _yearsOf(await loading, yearOf),
+      null => await _readBundle(_decodeYears(yearOf)),
+    };
+    return {
+      for (final MapEntry(:key, :value) in links.entries)
+        if (years[value] case final int year) key: year,
+    };
+  }
+
+  static Map<String, int> _yearsOf(
+    BiographiesBundle bundle,
+    int? Function(Biography biography) yearOf,
+  ) => {
+    for (final entry in bundle.entries)
+      if (yearOf(entry) case final int year) entry.id: year,
+  };
+
+  // הלכידה מוגבלת ל-[yearOf] כדי לא להעביר את המאגר ל-isolate.
+  static Map<String, int> Function(Uint8List bytes) _decodeYears(
+    int? Function(Biography biography) yearOf,
+  ) =>
+      (bytes) => _yearsOf(BiographiesCodec.decode(bytes), yearOf);
+
+  /// מזהה טעינת הקטלוג שמשמשת את [libraryBooks].
+  Object? get libraryCacheIdentity => _libraryBooks == null
+      ? DataRepository.instance.libraryCacheIdentity
+      : null;
+
+  /// כל הספרים בעץ הספרייה.
+  Future<List<Book>> libraryBooks() async =>
+      _libraryBooks?.call() ??
+      DataRepository.instance.library.then((library) => library.getAllBooks());
+
   /// Books of the official library by title, leaving out a title that
   /// several of them share.
   Future<Map<String, Book>> libraryBooksByTitle() async {
     final byTitle = <String, Book?>{};
-    for (final book in await _libraryBooks()) {
+    for (final book in await libraryBooks()) {
       if (!book.isOfficialLibraryBook) continue;
       byTitle[book.title] = byTitle.containsKey(book.title) ? null : book;
     }
@@ -133,7 +180,7 @@ class BiographiesRepository extends ChangeNotifier {
 
   Future<BiographiesBundle> _load(int revision) async {
     try {
-      final bundle = await _readBundle();
+      final bundle = await _readBundle(BiographiesCodec.decode);
       if (revision == _revision) return bundle;
     } catch (_) {
       if (revision == _revision) {
@@ -146,14 +193,11 @@ class BiographiesRepository extends ChangeNotifier {
     return loadBundle();
   }
 
-  Future<BiographiesBundle> _readBundle() async {
+  Future<T> _readBundle<T>(T Function(Uint8List bytes) decode) async {
     final updated = File(await _updatedPathProvider());
     if (await updated.exists()) {
       try {
-        return await compute(
-          BiographiesCodec.decode,
-          await updated.readAsBytes(),
-        );
+        return await compute(decode, await updated.readAsBytes());
       } catch (e) {
         debugPrint('[Biographies] downloaded bundle unreadable: $e');
       }
@@ -165,7 +209,7 @@ class BiographiesRepository extends ChangeNotifier {
       throw StateError('נתוני הביוגרפיות אינם זמינים');
     }
     return await compute(
-      BiographiesCodec.decode,
+      decode,
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
     );
   }

@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/reports/view_scope.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -31,7 +33,6 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
-import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/target_line_links_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -156,6 +157,21 @@ void main() {
     return tester.widget<TabbedReportDialog>(find.byType(TabbedReportDialog));
   }
 
+  /// להערה אין שורת מקור להצעת תיקון, ולכן הטופס לא נפתח ומוצגת הודעה במקומו.
+  Future<void> expectNoNoteReportForm(WidgetTester tester) async {
+    final message = reportText(
+      tester.element(find.byType(Scaffold).first),
+      ReportMessages.correctionUnavailable,
+    );
+    for (var i = 0; i < 100; i++) {
+      if (find.text(message).evaluate().isNotEmpty) break;
+      await tester.runAsync(() => Future<void>.delayed(_tick));
+      await tester.pump(_tick);
+    }
+    expect(find.text(message), findsOneWidget);
+    expect(find.byType(TabbedReportDialog), findsNothing);
+  }
+
   Future<void> waitForReportExit(
     WidgetTester tester,
     BookReportDraftCubit? draft,
@@ -184,6 +200,9 @@ void main() {
 
   void noteTest(String description, WidgetTesterCallback body) {
     testWidgets(description, (tester) async {
+      // פריט הדיווח בחלונית ההערה מוצג רק בספר שיש בו תיקון עצמי (דיקטה).
+      ErrorReportHelper.debugReadBookSourceName = (_) async => 'Dicta';
+      addTearDown(() => ErrorReportHelper.debugReadBookSourceName = null);
       try {
         await body(tester);
       } finally {
@@ -242,7 +261,7 @@ void main() {
                 .widget<SelectionArea>(
                   find.ancestor(
                     of: preview,
-                    matching: find.byType(SelectionArea),
+                    matching: find.bySubtype<SelectionArea>(),
                   ),
                 )
                 .onSelectionChanged!(SelectedContent(plainText: selection));
@@ -253,25 +272,13 @@ void main() {
               matching: find.byType(AppContextMenuRegion),
             ),
           );
-          final report = region
+          final report = await region
               .menuBuilder(tester.element(preview), tester.getCenter(preview))
-              .where((entry) => entry.label == 'דווח על טעות בספר');
-          expect(report, hasLength(1));
-          report.single.onTap!();
-          final dialog = await openedDialog(tester);
-          expect(find.byType(InlineBookNotePreviewContent), findsNothing);
-          expect(dialog.bookTitle, _popupTitle);
-          expect(dialog.currentLineNumber, 2);
-          expect(dialog.correctionTemplate, isNull);
-          expect(
-            dialog.selectedText,
-            selection ?? 'ב הערה שנייה על $_noteSelection <b> &amp;',
-          );
-          final target = dialog.draft!.target;
-          expect(target['reportNote'], contains('הערת שוליים 2 (שורה 2)'));
-          expect(target['contextText'], contains('הערה שנייה'));
-          expect(target['contextText'], isNot(contains('ראשונה')));
-          expect(target['contextText'], isNot(contains('גוף הספר')));
+              .singleWhere((entry) => entry.deferredEntry != null)
+              .deferredEntry!;
+          expect(report?.label, 'דווח על טעות בספר');
+          report!.onTap!();
+          await expectNoNoteReportForm(tester);
         },
       );
     }
@@ -312,21 +319,13 @@ void main() {
             matching: find.byType(AppContextMenuRegion),
           ),
         );
-        region
+        final report = await region
             .menuBuilder(tester.element(preview), tester.getCenter(preview))
-            .singleWhere((entry) => entry.label == 'דווח על טעות בספר')
-            .onTap!();
-        final dialog = await openedDialog(tester);
-        expect(dialog.bookTitle, _popupTitle);
-        expect(dialog.currentLineNumber, 3);
-        expect(dialog.correctionTemplate, isNull);
-        expect(dialog.selectedText, '(26) הערת המפרש על $_noteSelection');
-        expect(
-          dialog.draft!.target['reportNote'],
-          contains('הערת שוליים 2 (שורה 3)'),
-        );
-        expect(dialog.draft!.target['contextText'], isNot(contains('אחרת')));
-        expect(dialog.draft!.target['contextText'], isNot(contains(_title)));
+            .singleWhere((entry) => entry.deferredEntry != null)
+            .deferredEntry!;
+        expect(report?.label, 'דווח על טעות בספר');
+        report!.onTap!();
+        await expectNoNoteReportForm(tester);
       },
     );
   }
@@ -337,7 +336,6 @@ void main() {
     ) async {
       _stubPanelNotes(_popupNotes);
       await tester.runAsync(() async {
-        await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
         await Settings.setValue<String>(
           SettingsRepository.keyErrorReportSenderEmail,
           'qa@example.com',
@@ -389,24 +387,7 @@ void main() {
       expect(report, findsOneWidget);
       AppWindowKeys.activate(otherWindow);
       await tester.tap(report);
-      final dialog = await openedDialog(tester);
-      expect(dialog.bookTitle, _popupTitle);
-      expect(dialog.currentLineNumber, 3);
-      expect(preview, findsNothing);
-      expect(
-        AppWindowKeys.of(tester.element(find.byWidget(dialog))),
-        same(window),
-      );
-      expect(dialog.draft!.target['source'], isNull);
-      expect(dialog.correctionTemplate, isNull);
-      final details = find.byType(EditableText).first;
-      await tester.ensureVisible(details);
-      await tester.enterText(details, 'יש לתקן את נוסח ההערה');
-      await tester.pump();
-      final queue = find.text('שמור בתור ל${dialog.directReportTargetLabel}');
-      await tester.ensureVisible(queue);
-      await tester.tap(queue);
-      await waitForReportExit(tester, dialog.draft);
+      await expectNoNoteReportForm(tester);
       final reports = await tester.runAsync(() async {
         final service = DirectErrorReportService();
         try {
@@ -415,13 +396,7 @@ void main() {
           await service.closeHttpClient();
         }
       });
-      final payload = reports!.single.toApiPayload();
-      expect(payload['report_kind'], 'free_text');
-      expect(payload['book_title'], _popupTitle);
-      expect(payload['line_number'], 3);
-      expect(payload['context_text'], contains('הערת שוליים 2 (שורה 3)'));
-      expect(payload['context_text'], isNot(contains('הערה אחרת')));
-      expect(payload, isNot(contains('correction')));
+      expect(reports, isEmpty);
     });
 
     noteTest('הקשת מגע מפעילה דיווח מהערת המפרש ($fullCommentary)', (
@@ -450,19 +425,12 @@ void main() {
       final report = find.text('דווח על טעות בספר');
       expect(report, findsOneWidget);
       await tester.tap(report);
-      final dialog = await openedDialog(tester);
-      expect(dialog.bookTitle, _popupTitle);
-      expect(dialog.currentLineNumber, 3);
-      expect(dialog.correctionTemplate, isNull);
-      expect(
-        dialog.draft!.target['reportNote'],
-        contains('הערת שוליים 2 (שורה 3)'),
-      );
+      await expectNoNoteReportForm(tester);
     });
   }
 
   /// סימון טקסט בהערה בחלונית המפרשים ודיווח מתפריט ההקשר שלה.
-  Future<TabbedReportDialog> reportFromNotesPanel(
+  Future<void> reportFromNotesPanel(
     WidgetTester tester,
     TextBookLoaded state, {
     String selection = _noteSelection,
@@ -479,7 +447,9 @@ void main() {
     final note = find.textContaining(selection, findRichText: true).first;
     tester
         .widget<SelectionArea>(
-          find.ancestor(of: note, matching: find.byType(SelectionArea)).first,
+          find
+              .ancestor(of: note, matching: find.bySubtype<SelectionArea>())
+              .first,
         )
         .onSelectionChanged!(SelectedContent(plainText: selection));
     await tester.pump();
@@ -492,11 +462,10 @@ void main() {
         .menuBuilder(tester.element(note), Offset.zero)
         .singleWhere((entry) => entry.label == 'דווח על טעות בספר')
         .onTap!();
-    return openedDialog(tester);
   }
 
   /// דיווח מתפריט ההקשר של ההערה בטור ההערות של צורת הדף.
-  Future<TabbedReportDialog> reportFromNotesColumn(
+  Future<void> reportFromNotesColumn(
     WidgetTester tester,
     TextBookLoaded state, {
     String? selection,
@@ -519,7 +488,7 @@ void main() {
           .widget<SelectableRegion>(
             find.descendant(
               of: find.byType(SimpleTextViewer),
-              matching: find.byType(SelectableRegion),
+              matching: find.bySubtype<SelectableRegion>(),
             ),
           )
           .onSelectionChanged!(SelectedContent(plainText: selection));
@@ -538,36 +507,15 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     await tester.tap(find.text('דווח על טעות בספר'));
-    return openedDialog(tester);
   }
 
   noteTest(
-    'הערה במפרשים: דיווח חופשי עם גוף ההערה, ולשורת הספר הצעת תיקון (issue #3509)',
+    'הערה במפרשים: אין טופס דיווח על ההערה, ולשורת הספר הצעת תיקון (issues #3509, #7003)',
     (tester) async {
-      final dialog = await reportFromNotesPanel(tester, _state);
-      expect(dialog.correctionTemplate, isNull);
-      expect(dialog.selectedText, _noteSelection);
-      expect(dialog.bookTitle, _title);
-      expect(dialog.currentLineNumber, 2);
-      expect(dialog.draft!.target['reportNote'], contains(_noteBody));
-      expect(
-        dialog.draft!.target['contextText'],
-        isNot(contains('גוף החברותא')),
-      );
-
-      await tester.enterText(
-        find.byKey(const ValueKey('report-details-field')),
-        'טעות בהערה',
-      );
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('book-report-save-draft')));
-      await waitForReportExit(tester, dialog.draft);
-      final retained = await tester.runAsync(
-        () => ReportDraftStore.instance.read(dialog.draft!.id),
-      );
-      expect(retained, isNotNull);
-      expect(retained!.payload['target'], dialog.draft!.target);
-      expect((retained.payload['form'] as Map)['details'], 'טעות בהערה');
+      await reportFromNotesPanel(tester, _state);
+      await expectNoNoteReportForm(tester);
+      UiSnack.hide();
+      await tester.pump(const Duration(seconds: 1));
 
       unawaited(
         ErrorReportHelper.showErrorReportDialog(
@@ -586,27 +534,25 @@ void main() {
   );
 
   noteTest(
-    'צורת הדף, טור ההערות: דיווח על הערה הוא דיווח חופשי על גוף ההערה (issue #3509)',
+    'צורת הדף, טור ההערות: אין טופס דיווח על גוף ההערה (issues #3509, #7003)',
     (tester) async {
-      final dialog = await reportFromNotesColumn(tester, _state);
-      expect(dialog.correctionTemplate, isNull);
-      expect(dialog.selectedText, endsWith(_noteBody));
-      expect(dialog.selectedText, isNot(contains('<sup')));
-      expect(dialog.currentLineNumber, 2);
-      expect(dialog.draft!.target['reportNote'], contains(_noteBody));
+      await reportFromNotesColumn(tester, _state);
+      await expectNoNoteReportForm(tester);
     },
   );
 
   noteTest(
     'הערת inline שבתוך השורה: הדיווח עליה נשאר הצעת תיקון לשורה (issue #3509)',
     (tester) async {
-      final panel = await reportFromNotesPanel(tester, _inlineState);
+      await reportFromNotesPanel(tester, _inlineState);
+      final panel = await openedDialog(tester);
       expect(panel.correctionTemplate?.originalLine, _inlineLines[1]);
       expect(panel.correctionTemplate?.hasSelection, isTrue);
       expect(panel.draft!.target['reportNote'], isNull);
       await closeDialog(tester);
 
-      final column = await reportFromNotesColumn(tester, _inlineState);
+      await reportFromNotesColumn(tester, _inlineState);
+      final column = await openedDialog(tester);
       expect(column.correctionTemplate?.originalLine, _inlineLines[1]);
       expect(column.currentLineNumber, 2);
       expect(column.draft!.target['reportNote'], isNull);
@@ -616,28 +562,17 @@ void main() {
   noteTest(
     'inline text repeated in the parent cannot create a parent-row correction',
     (tester) async {
-      final panel = await reportFromNotesPanel(tester, _ambiguousInlineState);
-      expect(panel.correctionTemplate, isNull);
-      expect(panel.selectedText, _noteSelection);
-      expect(panel.draft!.target['reportNote'], contains(_noteBody));
-      expect(
-        panel.draft!.target['contextText'],
-        isNot(contains('גוף החברותא')),
-      );
-      await closeDialog(tester);
+      await reportFromNotesPanel(tester, _ambiguousInlineState);
+      await expectNoNoteReportForm(tester);
+      UiSnack.hide();
+      await tester.pump(const Duration(seconds: 1));
 
-      final column = await reportFromNotesColumn(
+      await reportFromNotesColumn(
         tester,
         _ambiguousInlineState,
         selection: _noteSelection,
       );
-      expect(column.correctionTemplate, isNull);
-      expect(column.selectedText, _noteSelection);
-      expect(column.draft!.target['reportNote'], contains(_noteBody));
-      expect(
-        column.draft!.target['contextText'],
-        isNot(contains('גוף החברותא')),
-      );
+      await expectNoNoteReportForm(tester);
     },
   );
 
@@ -648,26 +583,13 @@ void main() {
         removePunctuation: true,
         commentaryRemovePunctuationOverride: true,
       );
-      final panel = await reportFromNotesPanel(
-        tester,
-        state,
-        selection: 'אב גד',
-      );
-      expect(panel.correctionTemplate, isNull);
-      expect(panel.selectedText, 'אב גד');
-      expect(panel.draft!.target['reportNote'], contains('אב-גד'));
-      expect(panel.draft!.target['contextText'], isNot(contains('גוף אב גד')));
-      await closeDialog(tester);
+      await reportFromNotesPanel(tester, state, selection: 'אב גד');
+      await expectNoNoteReportForm(tester);
+      UiSnack.hide();
+      await tester.pump(const Duration(seconds: 1));
 
-      final column = await reportFromNotesColumn(
-        tester,
-        state,
-        selection: 'אב גד',
-      );
-      expect(column.correctionTemplate, isNull);
-      expect(column.selectedText, 'אב גד');
-      expect(column.draft!.target['reportNote'], contains('אב-גד'));
-      expect(column.draft!.target['contextText'], isNot(contains('גוף אב גד')));
+      await reportFromNotesColumn(tester, state, selection: 'אב גד');
+      await expectNoNoteReportForm(tester);
     },
   );
 }
@@ -800,7 +722,7 @@ Future<void> _pumpWithBlocs(
       BlocProvider<PersonalNotesBloc>.value(value: notes),
     ],
     child: MaterialApp(
-      navigatorKey: window?.navigator,
+      navigatorKey: window?.navigator ?? navigatorKey,
       theme: ThemeData(platform: platform),
       home: Scaffold(body: SizedBox(width: 600, height: 500, child: child)),
     ),

@@ -103,9 +103,16 @@ void main() {
     for (final shell in const ['ShellExec', 'cmd.exe', 'powershell', 'pwsh']) {
       expect(strict, isNot(contains(shell)), reason: shell);
     }
-    final args = _routine(strict, 'function VerifierBaseArgs(');
+    final base = _routine(strict, 'function VerifierBaseArgs(');
+    expect(base, contains('ReleaseVerifierBundleArgs('));
+    expect(base, contains('VerifiedManifestCopy, VerifiedTag, VerifierPins'));
+    final args = _routine(
+      _read('release_verifier_bundle.iss'),
+      'function ReleaseVerifierBundleArgs(',
+    );
     for (final flag in const [
-      "'verify' + VerifierPins",
+      "'verify' + Pins",
+      '--repository "Otzaria/otzaria"',
       '--sums "',
       '--sums-sig "',
       '--key "',
@@ -120,6 +127,13 @@ void main() {
     expect(strict, contains("' --file \"'"));
     expect(
       _routine(strict, 'function PreparePins('),
+      contains("ReleaseVerifierPins('{#PinnedFingerprints}', VerifierPins)"),
+    );
+    expect(
+      _routine(
+        _read('release_verifier_bundle.iss'),
+        'function ReleaseVerifierPins(',
+      ),
       contains("' --fingerprint '"),
     );
     // קובצי החתימה מ-Otzaria/otzaria בלבד, בתג שננעל.

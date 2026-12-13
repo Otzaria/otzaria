@@ -787,7 +787,7 @@ void main() {
     );
 
     Finder selectableAround(Finder finder) =>
-        find.ancestor(of: finder, matching: find.byType(SelectableRegion));
+        find.ancestor(of: finder, matching: find.bySubtype<SelectableRegion>());
 
     for (final narrow in [false, true]) {
       testWidgets(
@@ -918,7 +918,8 @@ TextBookLoaded _loadedState(
     displayPolicy: displayPolicy,
     book: book,
     showLeftPane: false,
-    content: const ['שורה א', 'שורה ב', 'שורה ג'],
+    // סימן ניקוד בשורה האחרונה: הסרגל מכויל לרוחב עם כפתור הניקוד.
+    content: const ['שורה א', 'שורה ב', 'שורה ג\u05B7'],
     fontSize: 18,
     showSplitView: false,
     activeCommentators: const [],

@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart' show lowerBound;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/foundation.dart' show AsyncCallback;
@@ -38,6 +39,7 @@ import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
 import 'package:otzaria/widgets/commentary/panel_anchor_links.dart';
+import 'package:otzaria/widgets/smart_text/long_line_chunks.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
@@ -344,8 +346,12 @@ class _LinksListViewState extends State<LinksListView> {
   List<(String, String)> _searchTexts = const [];
   final Set<String> _linksWithSearchResults = {}; // קישורים עם תוצאות חיפוש
   // null = החיפוש עוד לא הסתיים (או נוקה); -1 = עוד לא נווטה תוצאה.
-  List<Link>? _filteredLinks;
+  // לכל קישור נשמר האינדקס שאחרי ההתאמה האחרונה בו.
+  ({List<Link> links, List<int> ends})? _results;
+  int get _resultCount => _results?.ends.lastOrNull ?? 0;
   int _currentResult = -1;
+  // המפתח שייך לגוף המרונדר; אין להחזיק דרכו את צומת הפוקוס אחרי הסרת הגוף.
+  final _bodyKeys = Expando<WeakReference<GlobalKey>>();
   // ExpansionTile קורא initiallyExpanded רק בבנייה; מפתח חדש בונה אותו מחדש פתוח.
   final Map<String, int> _forcedOpen = {};
   final FocusNode _searchFocusNode = FocusNode();
@@ -550,7 +556,7 @@ class _LinksListViewState extends State<LinksListView> {
   }
 
   Widget _buildSearchField() {
-    final results = _filteredLinks;
+    final count = _resultCount;
     return OtzariaSearchField(
       controller: _searchController,
       focusNode: _searchFocusNode,
@@ -562,17 +568,17 @@ class _LinksListViewState extends State<LinksListView> {
       trailingActions: [
         // issue #6550: כמו בחלונית המפרשים (#6152) — גם 0/1 תוצאות, ומונה
         // לפני ניווט.
-        if (_searchQuery.isNotEmpty && results != null)
+        if (_searchQuery.isNotEmpty && _results != null)
           SearchResultNavigator(
             current: _currentResult >= 0 ? _currentResult + 1 : null,
-            total: results.length,
+            total: count,
             label: _currentResult >= 0
                 ? null
-                : commentarySearchCountText(results.length, -1),
+                : commentarySearchCountText(count, -1),
             onPrevious: _currentResult > 0
                 ? () => _goToResult(_currentResult - 1)
                 : null,
-            onNext: _currentResult < results.length - 1
+            onNext: _currentResult < count - 1
                 ? () => _goToResult(_currentResult + 1)
                 : null,
           ),
@@ -731,7 +737,7 @@ class _LinksListViewState extends State<LinksListView> {
       // Future חדש רק כשהחיפוש השתנה, גם כשהרשימה עצמה הוחלפה.
       if (_lastSearchKey != searchKey) {
         _lastSearchKey = searchKey;
-        _filteredLinks = null;
+        _results = null;
         _filteredLinksFuture = _filterLinksAsync(
           typeFilteredLinks,
           ++_searchGeneration,
@@ -813,7 +819,7 @@ class _LinksListViewState extends State<LinksListView> {
     _searchGeneration++;
     _lastSearchInputs = null;
     _lastSearchKey = '';
-    _filteredLinks = null;
+    _results = null;
   }
 
   // פונקציה אסינכרונית לסינון הקישורים עם חיפוש בתוכן
@@ -837,13 +843,17 @@ class _LinksListViewState extends State<LinksListView> {
     final query = _searchQuery.toLowerCase();
     final searchTexts = _searchTextsFor(sortedLinks);
     final filteredLinks = <Link>[];
+    final resultEnds = <int>[];
+    var count = 0;
+    var firstContentHit = -1;
 
     for (var i = 0; i < sortedLinks.length; i++) {
       final link = sortedLinks[i];
       final (title, bookTitle) = searchTexts[i];
 
-      // חיפוש בכותרת ושם הספר
+      // התאמת כותרת זמינה גם כשהתוכן טרם נטען.
       if (title.contains(query) || bookTitle.contains(query)) {
+        resultEnds.add(++count);
         filteredLinks.add(link);
         continue;
       }
@@ -869,6 +879,9 @@ class _LinksListViewState extends State<LinksListView> {
         );
         if (matches > 0) {
           final instanceKey = buildSelectedLinkInstanceKey(link);
+          if (firstContentHit < 0) firstContentHit = count;
+          count += matches;
+          resultEnds.add(count);
           filteredLinks.add(link);
           _linksWithSearchResults.add(instanceKey); // מסמן שיש תוצאות בתוכן
           _cacheLinkContent(buildSelectedLinkContentKey(link), link);
@@ -876,19 +889,15 @@ class _LinksListViewState extends State<LinksListView> {
       }
     }
 
-    // התוצאה הנוכחית היא הקישור הראשון עם התאמה בתוכן; אם אין — אף אחת,
+    // התוצאה הנוכחית היא ההתאמה הראשונה בתוכן; אם אין — אף אחת,
     // ו-Enter הראשון מגיע לראשון ברשימה.
-    final firstContentHit = filteredLinks.indexWhere(
-      (link) =>
-          _linksWithSearchResults.contains(buildSelectedLinkInstanceKey(link)),
-    );
-    _filteredLinks = filteredLinks;
+    _results = (links: filteredLinks, ends: resultEnds);
     _currentResult = firstContentHit;
     // הרענון מציג את מונה התוצאות בשדה, שנבנה מחוץ ל-FutureBuilder.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _searchGeneration) return;
       if (firstContentHit >= 0) {
-        _openResult(_currentResult);
+        _goToResult(_currentResult);
       } else {
         setState(() {});
       }
@@ -896,11 +905,16 @@ class _LinksListViewState extends State<LinksListView> {
     return filteredLinks;
   }
 
-  void _openResult(int index) {
-    final results = _filteredLinks;
-    if (results == null || index < 0 || index >= results.length) return;
-    final link = results[index];
+  void _goToResult(int index) {
+    final results = _results;
+    if (results == null || index < 0 || index >= _resultCount) return;
+    final item = lowerBound(results.ends, index + 1);
+    final link = results.links[item];
+    final start = item == 0 ? 0 : results.ends[item - 1];
     final instanceKey = buildSelectedLinkInstanceKey(link);
+    final match = _linksWithSearchResults.contains(instanceKey)
+        ? index - start
+        : -1;
     final contentKey = buildSelectedLinkContentKey(link);
     if (!_contentCache.containsKey(contentKey) ||
         _failedContentKeys.contains(contentKey)) {
@@ -917,28 +931,61 @@ class _LinksListViewState extends State<LinksListView> {
       }
       _expanded[instanceKey] = true;
     });
-  }
-
-  void _goToResult(int index) {
-    if (index < 0 || index >= (_filteredLinks?.length ?? 0)) return;
-    _openResult(index);
     final generation = _searchGeneration;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          generation != _searchGeneration ||
-          !_itemScrollController.isAttached) {
-        return;
-      }
-      AppMotion.scroll(
+    bool isCurrent() =>
+        mounted && generation == _searchGeneration && _currentResult == index;
+    final content = _loadedContent[contentKey];
+    // התאמה בתוכן: אליה, כמו בחלונית המפרשים. בכותרת בלבד: לראש הקישור.
+    final target = match < 0
+        ? null
+        : commentarySearchMatchTarget(
+            // קישור שזה עתה נפתח: גופו נבנה רק בפריים הגלילה.
+            renderedBody: () {
+              final bodyKey = _bodyKeys[link]?.target;
+              return bodyKey == null
+                  ? null
+                  : CommentarySelectionTracker.renderedBodyIn(bodyKey);
+            },
+            content: content == null ? null : utils.stripHtmlIfNeeded(content),
+            query: _searchQuery,
+            displayProfile: widget.displayProfile,
+            matchIndex: match,
+          );
+    final alignment = match < 0 ? 0.0 : 0.1;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!isCurrent() || !_itemScrollController.isAttached) return;
+      await AppMotion.scroll(
         context,
         AppTokens.animNormal,
         animate: (duration) => _itemScrollController.scrollTo(
-          index: index,
+          index: item,
+          alignment: alignment,
           duration: duration,
           curve: Curves.easeInOut,
+          targetRectResolver: target,
         ),
-        jump: () => _itemScrollController.jumpTo(index: index),
+        jump: () => _itemScrollController.jumpTo(
+          index: item,
+          alignment: alignment,
+          targetRectResolver: target,
+        ),
       );
+      // שורה ארוכה נבנית מקטע לכל פריים, ועד שהושלמה אין מיקום להתאמה.
+      await WidgetsBinding.instance.endOfFrame;
+      final pixels = _itemScrollController.scrollController;
+      if (target == null || pixels == null || !isCurrent()) return;
+      if (await longLinesBuilt(
+            scrollController: pixels,
+            isCurrent: isCurrent,
+          ) &&
+          isCurrent() &&
+          _itemScrollController.isAttached) {
+        _itemScrollController.jumpTo(
+          index: item,
+          alignment: alignment,
+          targetRectResolver: target,
+        );
+      }
     });
   }
 
@@ -1139,6 +1186,7 @@ class _LinksListViewState extends State<LinksListView> {
     }
 
     final bodyKey = GlobalObjectKey(focusNode);
+    _bodyKeys[link] = WeakReference(bodyKey);
     // בחירה מהמצביע (עכבר, אצבע) וגם מסיום גרירת עט (PenSelectionGestures).
     void onSelectionChanged(SelectedContent? selection) {
       // עדכון מעקב כיוון הגרירה (ל-RtlSelectionShortcuts).

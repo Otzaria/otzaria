@@ -140,6 +140,41 @@ class Numbers(unittest.TestCase):
         self.assertEqual(f.number_phrase_value("חמש עשרה".split()), 15)
         self.assertIsNone(f.number_phrase_value(["רבי"]))
 
+    def test_number_meaning_reads_prefix_letters_and_every_spelling(self):
+        self.assertEqual(f.number_meaning("עשרים ושתיים"), ("", 22))
+        self.assertEqual(f.number_meaning("עשרים ושניים"), ("", 22))
+        self.assertEqual(f.number_meaning("ארבע עשרה"), ("", 14))
+        self.assertEqual(f.number_meaning("בעשרים וחמש"), ("ב", 25))
+        self.assertEqual(f.number_meaning("אדארבעה עשר"), ("אד", 14))
+        self.assertEqual(f.number_meaning("וכדאמאתיים ואחד"), ("וכדא", 201))
+
+    def test_number_meaning_ignores_real_phrases(self):
+        for text in ["כל אחד", "על כל אחד ואחד", "תוספת רי\"ד", "שנים עשר שבטים", "אחד באב"]:
+            self.assertIsNone(f.number_meaning(text), text)
+
+    def test_number_variants_keep_the_first_spelling_of_each_number(self):
+        self.assertEqual(f.number_variants(["ארבעה עשר", "יורה דעה", "ארבע עשרה"]), {"ארבע עשרה"})
+        self.assertEqual(
+            f.number_variants(["ארבעים ושתים", "ארבעים ושנים", "ארבעים ושניים", "ארבעים ושתיים", "משנה ברורה"]),
+            {"ארבעים ושנים", "ארבעים ושניים", "ארבעים ושתיים"})
+        self.assertEqual(f.number_variants(["שמונה עשרה", "שמונה עשר"]), {"שמונה עשר"})
+
+    def test_number_variants_need_the_same_prefix_letters(self):
+        self.assertEqual(f.number_variants(["עשרים וחמישה", "בעשרים וחמישה"]), set())
+        self.assertEqual(f.number_variants(["בעשרים וחמישה", "בעשרים וחמש"]), {"בעשרים וחמש"})
+        self.assertEqual(f.number_variants(["עשרים וחמישה", "ועשרים וחמישה"]), set())
+        self.assertEqual(f.number_variants(["ועשרים וחמישה", "ועשרים וחמש"]), {"ועשרים וחמש"})
+
+    def test_number_variants_prefer_standard_word_order(self):
+        self.assertEqual(
+            f.number_variants(["שלוש מאות עשרה ושמונה", "שלוש מאות ושמונה עשר"]),
+            {"שלוש מאות עשרה ושמונה"})
+
+    def test_number_variants_leave_phrases_and_different_numbers_alone(self):
+        self.assertEqual(f.number_variants(["כל אחד", "כל אחת"]), set())
+        self.assertEqual(f.number_variants(["עשרים וחמישה", "עשרים ושישה"]), set())
+        self.assertEqual(f.number_variants(["חמישה עשר", "חמישה עשר"]), set())  # an identical string is no variant
+
 
 if __name__ == "__main__":
     unittest.main()

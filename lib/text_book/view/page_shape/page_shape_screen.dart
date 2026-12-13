@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
+import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1001,7 +1002,9 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           : target.workspaceId != null
           ? TextBookMessages.columnHiddenInWorkspace
           : target.category != null
-          ? TextBookMessages.columnHiddenInCategory(target.category!)
+          ? TextBookMessages.columnHiddenInCategory(
+              categoryDisplayName(target.category!),
+            )
           : TextBookMessages.columnHiddenInBook,
     );
   }
@@ -1802,6 +1805,11 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         BlocListener<TextBookBloc, TextBookState>(
           listenWhen: (previous, current) {
             if (previous is TextBookLoaded && current is TextBookLoaded) {
+              // טעינת תוכן מחדש מאפסת את הקשר הקישורים, גם כשהטורים עצמם נשמרו.
+              if (previous.shownCommentators != null &&
+                  current.shownCommentators == null) {
+                return true;
+              }
               // heCategories מועשר ברקע אחרי הטעינה; בלעדיו הגדרות הקטגוריה
               // לא נמצאות וברירות המחדל נשארות על המסך (issue #770).
               return !listEquals(

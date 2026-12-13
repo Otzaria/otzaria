@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
 
       - name: Install ELF tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq binutils zstd
+        run: sudo bash "$GITHUB_WORKSPACE/tool/ci/apt_get_update.sh" -qq && sudo apt-get install -y -qq binutils zstd
 
       - name: Run independent symlink, hardlink and SDK safety fixtures
         shell: bash

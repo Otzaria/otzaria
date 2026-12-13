@@ -872,6 +872,9 @@ class _ManyResultsRepository implements FindRefRepository {
   Future<void> prewarmGlobalAltToc() async {}
 
   @override
+  Future<void> prewarmDeathYears() async {}
+
+  @override
   void dispose() {}
 
   @override

@@ -1345,6 +1345,92 @@ void main() {
     );
 
     test(
+      'loadAlternativeStructuresRowsForTesting מדלג על מבנה בלי אף ערך (#7086)',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp('otzaria_db_alt');
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
+
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER)',
+          );
+          db.execute(
+            'CREATE TABLE alt_toc_structure (id INTEGER PRIMARY KEY, bookId INTEGER, key TEXT, title TEXT, heTitle TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE alt_toc_entry (id INTEGER PRIMARY KEY, structureId INTEGER, parentId INTEGER, textId INTEGER, level INTEGER, lineId INTEGER, isLastChild INTEGER, hasChildren INTEGER)',
+          );
+          db.execute('CREATE TABLE line (id INTEGER PRIMARY KEY)');
+          db.execute(
+            'CREATE TABLE tocText (id INTEGER PRIMARY KEY, text TEXT)',
+          );
+
+          db.execute(
+            "INSERT INTO book (id, title, categoryId) VALUES (1, 'בן איש חי', 5)",
+          );
+          db.execute(
+            "INSERT INTO alt_toc_structure (id, bookId, key, title, heTitle) VALUES "
+            "(8, 1, 'Parasha', 'Parasha', 'פרשות'), "
+            "(9, 1, 'Topic', 'Topic', 'נושאים')",
+          );
+          db.execute("INSERT INTO tocText (id, text) VALUES (1, 'בראשית')");
+          db.execute(
+            'INSERT INTO alt_toc_entry (id, structureId, textId, level, isLastChild, hasChildren) '
+            'VALUES (1, 8, 1, 0, 1, 0)',
+          );
+
+          final rows =
+              DatabaseLibraryProvider.loadAlternativeStructuresRowsForTesting(
+                dbPath: dbPath,
+                bookTitle: 'בן איש חי',
+              );
+
+          expect(rows.map((row) => row['key']), ['Parasha']);
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
+
+    test(
+      'loadAlternativeStructuresRowsForTesting תומך בטבלת alt_toc_entry בלי structureId',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp('otzaria_db_alt');
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
+
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER)',
+          );
+          db.execute(
+            'CREATE TABLE alt_toc_structure (id INTEGER PRIMARY KEY, bookId INTEGER, key TEXT, title TEXT, heTitle TEXT)',
+          );
+          db.execute('CREATE TABLE alt_toc_entry (id INTEGER PRIMARY KEY)');
+          db.execute(
+            "INSERT INTO book (id, title, categoryId) VALUES (1, 'בראשית', 5)",
+          );
+          db.execute(
+            "INSERT INTO alt_toc_structure (id, bookId, key, title, heTitle) VALUES (1, 1, 'chapters', 'Chapters', 'פרקים')",
+          );
+
+          final rows =
+              DatabaseLibraryProvider.loadAlternativeStructuresRowsForTesting(
+                dbPath: dbPath,
+                bookTitle: 'בראשית',
+              );
+
+          expect(rows.map((row) => row['key']), ['chapters']);
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
+
+    test(
       'loadAlternativeStructuresRowsForTesting מבחין בין ספרים בשם זהה לפי קטגוריה',
       () async {
         final tempDir = await Directory.systemTemp.createTemp('otzaria_db_alt');
@@ -1833,6 +1919,11 @@ void main() {
           );
           db.execute(
             "INSERT INTO alt_toc_structure (id, bookId, key, title, heTitle) VALUES (1, 1, 'chapters', 'Chapters', 'פרקים')",
+          );
+          db.execute("INSERT INTO tocText (id, text) VALUES (1, 'פרק א')");
+          db.execute(
+            'INSERT INTO alt_toc_entry (id, structureId, textId, level, isLastChild, hasChildren) '
+            'VALUES (1, 1, 1, 0, 1, 0)',
           );
 
           final structures = await provider.getAlternativeStructuresForBook(

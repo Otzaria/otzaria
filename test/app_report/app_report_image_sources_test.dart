@@ -89,6 +89,7 @@ void main() {
         );
         final source = AppReportImageSources(
           clipboardReader: () async => ClipboardReader([item]),
+          clipboardText: () async => text,
         );
         final images = await source.readClipboard(skipIfText: true);
         expect(images, hasLength(1));
@@ -105,25 +106,31 @@ void main() {
         advertiseText: true,
         files: {Formats.png: Uint8List(4)},
       );
+      var readerOpened = 0;
       final source = AppReportImageSources(
-        clipboardReader: () async => ClipboardReader([item]),
+        clipboardReader: () async {
+          readerOpened++;
+          return ClipboardReader([item]);
+        },
+        clipboardText: () async => 'טקסט רגיל',
       );
       expect(await source.readClipboard(skipIfText: true), isEmpty);
+      // #7107: קריאה דרך super_clipboard נועלת את הלוח מול הדבקת השדה.
+      expect(readerOpened, 0);
       expect(item.reads, isEmpty);
       expect(await source.readClipboard(), hasLength(1));
+      expect(readerOpened, 1);
     },
   );
 
   test(
     'GIF bytes are preserved when a PNG alternative is also available',
     () async {
-      final fixture =
-          jsonDecode(
-                File(
-                  'packages/otzaria_report_contract/test/fixtures/app_report_schema2.json',
-                ).readAsStringSync(),
-              )
-              as Map;
+      final fixture = jsonDecode(
+        File(
+          'packages/otzaria_report_contract/test/fixtures/app_report_schema2.json',
+        ).readAsStringSync(),
+      ) as Map;
       final gif = base64Decode(
         ((fixture['stored'] as Map)['images'] as List).first['data'] as String,
       );

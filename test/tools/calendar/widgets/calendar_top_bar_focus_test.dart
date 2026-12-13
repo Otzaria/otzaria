@@ -44,6 +44,7 @@ void main() {
     List<AppLifecycleState> states = const [],
     CalendarState? state,
     bool open = true,
+    bool isOfflineMode = false,
   }) async {
     int closeCount = 0;
     await tester.pumpWidget(
@@ -53,6 +54,7 @@ void main() {
           child: Scaffold(
             body: CalendarTopBar(
               state: state ?? CalendarState.initial(),
+              isOfflineMode: isOfflineMode,
               onJumpToToday: () {},
               onPreviousPeriod: () {},
               onNextPeriod: () {},
@@ -164,5 +166,25 @@ void main() {
       expect(shown, contains('חשון ה׳תשפ״ז'), reason: '$view');
       expect(hint, contains('חשון ה׳תשפ״ז'), reason: '$view');
     }
+  });
+  group('סטטוס Google במצב מנותק (#6996)', () {
+    final googleEnabled = CalendarState.initial().copyWith(
+      googleCalendarEnabled: true,
+    );
+
+    testWidgets('במצב מנותק סטטוס Google לא מוצג', (tester) async {
+      await pumpAndDispatch(
+        tester,
+        state: googleEnabled,
+        open: false,
+        isOfflineMode: true,
+      );
+      expect(find.text('Google'), findsNothing);
+    });
+
+    testWidgets('במצב מחובר סטטוס Google מוצג', (tester) async {
+      await pumpAndDispatch(tester, state: googleEnabled, open: false);
+      expect(find.text('Google'), findsOneWidget);
+    });
   });
 }

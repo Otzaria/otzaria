@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
@@ -1311,6 +1312,68 @@ void main() {
     );
 
     test(
+      'ResetAndIndex שמחיקתו נכשלה מציג שגיאה, לא מאנדקס, וניתן לנסות שוב',
+      () async {
+        final repository = _FakeIndexingRepository()
+          ..manualReindex = true
+          ..clearError = StateError('index locked');
+        final bloc = _FakeIndexingBloc(repository);
+        final states = <IndexingState>[];
+        final subscription = bloc.stream.listen(states.add);
+        final settled = Completer<void>();
+        bloc.add(
+          ResetAndIndex(libraryWithBooks(), onSettled: settled.complete),
+        );
+        await settled.future.timeout(const Duration(seconds: 2));
+        await pumpEventQueue();
+
+        expect(states, [isA<IndexingError>()]);
+        expect(repository.resetFailureMessages, [
+          LibraryMessages.searchIndexResetFailed,
+        ]);
+        expect(repository.runs, isEmpty);
+
+        repository.clearError = null;
+        final retried = Completer<void>();
+        bloc.add(
+          ResetAndIndex(libraryWithBooks(), onSettled: retried.complete),
+        );
+        await retried.future.timeout(const Duration(seconds: 2));
+
+        expect(repository.clearCalls, 2);
+        expect(repository.indexAllCalls, 1);
+        expect(repository.resetFailureMessages, hasLength(1));
+        await subscription.cancel();
+        await bloc.close();
+      },
+    );
+
+    test(
+      'ResetAndIndex שבוטל בזמן מחיקה שנכשלה אינו מציג שגיאה',
+      () async {
+        final gate = Completer<void>();
+        final repository = _FakeIndexingRepository()
+          ..manualReindex = true
+          ..clearGate = gate
+          ..clearError = StateError('index locked');
+        final bloc = _FakeIndexingBloc(repository);
+        final settled = Completer<void>();
+        bloc.add(
+          ResetAndIndex(libraryWithBooks(), onSettled: settled.complete),
+        );
+        await pumpEventQueue();
+        bloc.add(CancelIndexing());
+        await pumpEventQueue();
+        gate.complete();
+        await settled.future.timeout(const Duration(seconds: 2));
+
+        expect(bloc.state, isA<IndexingStopped>());
+        expect(repository.resetFailureMessages, isEmpty);
+        await bloc.close();
+      },
+    );
+
+    test(
       'ClearIndex מנקז ריצה מושהית לפני מחיקה וחוסם את הריצה הבאה',
       () async {
         final repository = _FakeIndexingRepository()
@@ -1600,6 +1663,7 @@ class _FakeIndexingBloc extends IndexingBloc {
     : super(
         repository,
         reportFailures: (result, _) => repository.reportedResults.add(result),
+        showIndexResetFailed: repository.resetFailureMessages.add,
       );
 
   final _FakeIndexingRepository repository;
@@ -1625,6 +1689,7 @@ class _FakeIndexingRepository extends IndexingRepository {
   int statusChecks = 0;
   Completer<void>? clearGate;
   Object? clearError;
+  final resetFailureMessages = <String>[];
   final reportedResults = <IndexingRunResult>[];
   final runs =
       <({List<Book>? books, List<Book> changedBooks, IndexCheckScope check})>[];

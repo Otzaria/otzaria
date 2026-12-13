@@ -40,7 +40,7 @@ rebuild() {
   shift
   [[ "$tag" =~ ^v[0-9]+-[0-9]{14}$ ]] || fail "$* — no database release tag for rebuilding"
   [ -z "${PREBUILT_INDEX_REBUILD_TAG_FILE:-}" ] || printf '%s\n' "$tag" > "$PREBUILT_INDEX_REBUILD_TAG_FILE"
-  echo "::error::$* — rerun build-library-index.yml in Otzaria/SeforimLibrary with release_tag=$tag and otzaria_ref set to the build commit" >&2
+  echo "::notice::$* — the optional index will be built from a published application release (release_tag=$tag)" >&2
   exit 3
 }
 

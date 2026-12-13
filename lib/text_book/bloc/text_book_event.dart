@@ -488,6 +488,16 @@ class UpdateLinks extends TextBookEvent {
   ];
 }
 
+/// המפרשים שהקורא מציג — יעדי הטעינה הרגילה של הקישורים (issue #6994).
+class UpdateShownCommentators extends TextBookEvent {
+  final Set<String> titles;
+
+  const UpdateShownCommentators(this.titles);
+
+  @override
+  List<Object?> get props => [titles];
+}
+
 class SetLinksLoading extends TextBookEvent {
   final bool isLoading;
 

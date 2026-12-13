@@ -238,6 +238,8 @@ class _FindRefDialogState extends State<FindRefDialog> {
     unawaited(
       context.read<FindRefBloc>().findRefRepository.prewarmGlobalAltToc(),
     );
+    // גם שנות הפטירה, כדי שהחיפוש הראשון כבר ימוין לפיהן (#6877).
+    unawaited(_findRefBloc.findRefRepository.prewarmDeathYears());
 
     // בחירת הטקסט הקיים כאשר חוזרים למסך
     // מבוצע מיד ולא ב-postFrameCallback כדי למנוע אובדן פוקוס באנדרואיד

@@ -31,7 +31,7 @@ CI = "ci-only"
 EXTERNAL = "external-effect"
 ROLES = {
     "build-and-announce.yml": (OFFICIAL, "builds, signs, attests and publishes the GitHub Release; announces it"),
-    "library-release-sync.yml": (OFFICIAL, "re-signs and re-attests the assistant metadata of an already published release (release key; production-signing environment; no signer choice by variable)"),
+    "library-release-sync.yml": (OFFICIAL, "appends a signed index and re-signs/re-attests assistant metadata for an already published release (release key; production-signing environment; no signer choice by variable)"),
     "deploy-google-play.yml": (STORE, "uploads the AAB to Google Play (Play re-signs with the app signing key)"),
     "deploy-app-store.yml": (STORE, "uploads the macOS/iOS build to App Store Connect (Apple signs)"),
     "deploy-microsoft-store.yml": (STORE, "submits the MSIX to Microsoft Store (Microsoft signs)"),
@@ -45,11 +45,11 @@ ROLES = {
     "pr_labels.yml": (EXTERNAL, "labels pull requests (pull_request_target, reviewed allowlist)"),
     "cleanup_pr_caches.yml": (EXTERNAL, "deletes PR caches (pull_request_target, reviewed allowlist)"),
     "forum-labels.yml": (EXTERNAL, "labels issues from the forum bot"),
+    "malicious-commands.yml": (EXTERNAL, "moderates issues/comments; the organization-blocking bot token is minted only after repeat-campaign verification by the script checked out at the event ref"),
     "plugin-developer-label.yml": (EXTERNAL, "labels pull requests"),
     "wiki-edit-log.yml": (EXTERNAL, "writes the wiki edit log"),
     "ci_failure.yml": (EXTERNAL, "reacts to failed CI (bot app token)"),
     "dev_health.yml": (EXTERNAL, "reports the health of dev (bot app token)"),
-    "library_index_schema_trigger.yml": (EXTERNAL, "dispatches the library index build in SeforimLibrary (dispatch token)"),
     "auto-draft-failed-ci.yml": (EXTERNAL, "turns a pull request into a draft after failed CI"),
 }
 

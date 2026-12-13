@@ -217,8 +217,13 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
 
   @override
   void onChange(Change<LibraryState> change) {
-    final path = change.nextState.currentCategory?.path;
-    if (path != null) navigationHistory.visit(path);
+    final next = change.nextState;
+    final path = next.currentCategory?.path;
+    if (path != null) {
+      navigationHistory.visit(
+        libraryPlaceKey(path, author: next.activeAuthorFilter),
+      );
+    }
     super.onChange(change);
   }
 
@@ -333,8 +338,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
 
   bool get _showsSearch => state.searchResults != null || state.isSearching;
 
-  String? get _activeAuthorFilter =>
-      state.searchQuery == '' ? state.authorFilter : null;
+  String? get _activeAuthorFilter => state.activeAuthorFilter;
 
   List<Book>? _activeAuthorResults(Library library) {
     final author = _activeAuthorFilter;
@@ -820,19 +824,25 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     final library = state.library;
     if (library == null || state.currentCategory == null) return;
     Category? category;
-    bool exists(String path) {
-      category = _historyCategoryAtPath(library, path);
-      return category != null;
+    String? author;
+    bool exists(String key) {
+      final place = parseLibraryPlaceKey(key);
+      category = _historyCategoryAtPath(library, place.path);
+      author = place.author;
+      return category != null &&
+          (author == null || _booksByAuthor(library, author!).isNotEmpty);
     }
 
-    final path = event.forward
+    final key = event.forward
         ? navigationHistory.forward(isAvailable: exists)
         : navigationHistory.back(isAvailable: exists);
-    if (path == null) return;
-    _onNavigateToCategory(
-      NavigateToCategory(category!),
-      emit,
-    );
+    if (key == null) return;
+    if (author == null) {
+      _onNavigateToCategory(NavigateToCategory(category!), emit);
+      return;
+    }
+    _searchGeneration++;
+    emit(_authorBooksState(library, author!, category: category));
   }
 
   Category? _historyCategoryAtPath(Library library, String path) {
@@ -877,6 +887,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     emit(
       state.copyWith(
         searchQuery: event.query,
+        clearAuthorFilter: event.query.isNotEmpty,
         searchScope: event.query.trim().isEmpty
             ? const LibrarySearchScope()
             : null,
@@ -893,6 +904,8 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     SearchBooks event,
     Emitter<LibraryState> emit,
   ) async {
+    // חיפוש שנשלח לפני שחזור המחבר לא יכול להחליף את התצוגה ששוחזרה.
+    if (_activeAuthorFilter != null) return;
     _lastSearch = event;
     final searchGeneration = ++_searchGeneration;
     if (state.searchQuery == null || state.searchQuery!.length < 3) {
@@ -1030,20 +1043,27 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
       );
       return;
     }
+    emit(_authorBooksState(library, author));
+  }
+
+  LibraryState _authorBooksState(
+    Library library,
+    String author, {
+    Category? category,
+  }) {
     final books = _booksByAuthor(library, author);
-    emit(
-      state.copyWith(
-        searchQuery: '',
-        searchResults: books,
-        searchCategoryResults: const [],
-        authorFilter: author,
-        searchScope: const LibrarySearchScope(),
-        selectedTopics: const [],
-        selectedMatchFilters: const {},
-        isSearching: false,
-        previewBook: books.firstOrNull,
-        clearPreviewBook: books.isEmpty,
-      ),
+    return state.copyWith(
+      currentCategory: category,
+      searchQuery: '',
+      searchResults: books,
+      searchCategoryResults: const [],
+      authorFilter: author,
+      searchScope: const LibrarySearchScope(),
+      selectedTopics: const [],
+      selectedMatchFilters: const {},
+      isSearching: false,
+      previewBook: books.firstOrNull,
+      clearPreviewBook: books.isEmpty,
     );
   }
 

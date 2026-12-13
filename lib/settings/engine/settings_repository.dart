@@ -77,7 +77,6 @@ class SettingsRepository {
   static const String keyCopyWithHeaders = 'key-copy-with-headers';
   static const String keyCopyHeaderFormat = 'key-copy-header-format';
   static const String keyIsFullscreen = 'key-is-fullscreen';
-  static const String keyRestoreAllWindows = 'key-restore-all-windows';
   static const String keyLibraryViewMode = 'key-library-view-mode';
   static const String keyBookSortOrder = 'key-book-sort-order';
   static const String keyLibraryShowPreview = 'key-library-show-preview';
@@ -358,7 +357,6 @@ class SettingsRepository {
     keyCopyWithHeaders,
     keyCopyHeaderFormat,
     keyIsFullscreen,
-    keyRestoreAllWindows,
     keyLibraryViewMode,
     keyBookSortOrder,
     keyLibraryShowPreview,
@@ -674,10 +672,6 @@ class SettingsRepository {
       'updateCheckFrequency': _settings.getValue<String>(
         keyUpdateCheckFrequency,
         defaultValue: '',
-      ),
-      'restoreAllWindows': _settings.getValue<bool>(
-        keyRestoreAllWindows,
-        defaultValue: false,
       ),
       'backupPath': _settings.getValue<String>(keyBackupPath, defaultValue: ''),
       'autoBackupFrequency': _settings.getValue<String>(
@@ -1062,10 +1056,6 @@ class SettingsRepository {
 
   Future<void> updateUpdateCheckFrequency(String value) async {
     await _settings.setValue(keyUpdateCheckFrequency, value);
-  }
-
-  Future<void> updateRestoreAllWindows(bool value) async {
-    await _settings.setValue(keyRestoreAllWindows, value);
   }
 
   Future<void> updateBackupPath(String value) async {

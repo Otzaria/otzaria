@@ -104,7 +104,7 @@ void main() {
     final region = find
         .ancestor(
           of: line,
-          matching: find.byType(SelectableRegion, skipOffstage: false),
+          matching: find.bySubtype<SelectableRegion>(skipOffstage: false),
         )
         .first;
     String selected() {

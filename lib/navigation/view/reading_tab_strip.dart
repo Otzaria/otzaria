@@ -593,6 +593,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                     extent: widget.widths[i],
                     crossExtent: widget.crossExtent,
                     requireLongPress: widget.requireLongPressToDrag,
+                    draggable: widget.tabs.length > 1,
                     touchDrag: _touchDrag,
                     touchDragAffinity: widget.scrollable
                         ? (isVertical ? Axis.horizontal : Axis.vertical)
@@ -716,6 +717,10 @@ class _DraggableTab extends StatefulWidget {
   final double extent;
   final double? crossExtent;
   final bool requireLongPress;
+
+  /// כרטיסיה יחידה אינה נגררת: אין מה לסדר, ושחרורה מחוץ לחלון משאיר חלון
+  /// ריק.
+  final bool draggable;
   final _TouchTabDragSession touchDrag;
   final Axis? touchDragAffinity;
 
@@ -745,6 +750,7 @@ class _DraggableTab extends StatefulWidget {
     required this.extent,
     required this.crossExtent,
     required this.requireLongPress,
+    required this.draggable,
     required this.touchDrag,
     required this.touchDragAffinity,
     required this.stripColor,
@@ -881,9 +887,8 @@ class _DraggableTabState extends State<_DraggableTab> {
 
     // המוק נמדד לפי אזור התוכן, ולא לפי החלון הרחב ממנו.
     final contentBox =
-        AppWindowKeys.of(
-              context,
-            ).windowContentBoundary.currentContext?.findRenderObject()
+        AppWindowKeys.of(context).windowContentBoundary.currentContext
+                ?.findRenderObject()
             as RenderBox?;
     final size = contentBox != null && contentBox.hasSize
         ? contentBox.size
@@ -962,10 +967,12 @@ class _DraggableTabState extends State<_DraggableTab> {
     // קיים רק בזמן הגרירה, והצילום נדרש **ברגע** שהיא מתחילה.
     final child = RepaintBoundary(
       key: _boundaryKey,
-      child: widget.requireLongPress
+      child: widget.requireLongPress && widget.draggable
           ? ContextMenuLongPressOwner(child: widget.child)
           : widget.child,
     );
+
+    if (!widget.draggable) return child;
 
     // הכרטיסיה נשארת במקומה מעומעמת ולא נעלמת: היעלמותה הייתה משנה את חלוקת
     // המידות באמצע הגרירה ומזיזה את שאר הכרטיסיות תחת הסמן.
@@ -1314,11 +1321,7 @@ class _TabDragFeedback extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: content == null
                 ? SizedBox(width: width, height: height, child: child)
-                : _MiniWindow(
-                    content: content,
-                    tabWidth: width,
-                    tab: child,
-                  ),
+                : _MiniWindow(content: content, tabWidth: width, tab: child),
           ),
         ),
       ),

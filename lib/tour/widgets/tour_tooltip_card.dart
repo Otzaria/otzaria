@@ -47,7 +47,6 @@ class TourTooltipCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final shortcutText = tourShortcutText(context, shortcut);
 
     // הכרטיס יושב ב-Overlay שכיוונו RTL תמיד; כיוונו נקבע לפי שפת ההגדרות.
     return Directionality(
@@ -104,12 +103,7 @@ class TourTooltipCard extends StatelessWidget {
                   child: SingleChildScrollView(
                     primary: false,
                     child: Text(
-                      context.settingsText(
-                        body,
-                        args: shortcutText == null
-                            ? null
-                            : {'shortcut': shortcutText},
-                      ),
+                      tourBodyText(context, body, shortcut),
                       style: textTheme.bodyLarge?.copyWith(
                         height: 1.45,
                         color: colorScheme.onSecondaryContainer,
@@ -152,9 +146,7 @@ class TourTooltipCard extends StatelessWidget {
                             !isRestartEntry) ...[
                           AppIconButton(
                             tooltip: context.settingsText(
-                              isAutoPlaying
-                                  ? 'עצור הצגה אוטומטית'
-                                  : 'הצגה אוטומטית — מעבר אוטומטי בין השלבים כל 4 שניות',
+                              isAutoPlaying ? 'עצור הצגה אוטומטית' : 'הצגה אוטומטית — מעבר אוטומטי בין השלבים כל 4 שניות',
                             ),
                             onPressed: onToggleAutoPlay,
                             icon: Icon(

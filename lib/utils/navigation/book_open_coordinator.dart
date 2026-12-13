@@ -46,6 +46,7 @@ class BookOpenCoordinator {
     String searchQuery, {
     bool ignoreHistory = false,
     bool explicitIndex = false,
+    int? fallbackIndex,
     bool requiresStableLayout = false,
     String? pinpointHighlight,
     bool markSection = false,
@@ -68,6 +69,7 @@ class BookOpenCoordinator {
       searchQuery,
       ignoreHistory: ignoreHistory,
       explicitIndex: explicitIndex,
+      fallbackIndex: fallbackIndex,
       requiresStableLayout: requiresStableLayout,
       pinpointHighlight: pinpointHighlight,
       markSection: markSection,
@@ -151,6 +153,7 @@ class BookOpenCoordinator {
     String searchQuery, {
     bool ignoreHistory = false,
     bool explicitIndex = false,
+    int? fallbackIndex,
     bool requiresStableLayout = false,
     String? pinpointHighlight,
     bool markSection = false,
@@ -203,7 +206,7 @@ class BookOpenCoordinator {
             explicitIndex ||
             index != defaultIndex);
     final initialIndex = useHistoryPosition
-        ? (lastOpened?.index ?? defaultIndex)
+        ? (lastOpened?.index ?? fallbackIndex ?? defaultIndex)
         : index;
     // סמנטיקה של [initialCommentators]:
     //   null   → ברירת מחדל: נופלים להיסטוריה (commentatorsToShow).
