@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
@@ -79,6 +80,9 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
   final ScrollbarTargetLabelController _labelController =
       ScrollbarTargetLabelController();
   bool _isDraggingThumb = false;
+
+  /// הלחיצה הנוכחית כבר שמרה את המיקום לחזרה (לחיצה על המסילה או תחילת גרירה).
+  bool _pressNavigated = false;
   int? _labelPage;
   String? _labelText;
 
@@ -377,11 +381,23 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
 
                 void startThumbDrag(DragStartDetails details) {
                   if (widget.freezeThumb) return;
-                  widget.onNavigationStarted?.call();
+                  if (!_pressNavigated) widget.onNavigationStarted?.call();
+                  _pressNavigated = true;
                   _isDraggingThumb = true;
-                  _dragPointerOffsetWithinThumb = details.localPosition.dy;
-                  // נצמד מיד לאצבע מהמיקום הנוכחי של המחוון.
-                  setState(() => _activeDragThumbTop = thumbTop);
+                  final y = details.localPosition.dy;
+                  final onThumb = y >= thumbTop && y <= thumbTop + thumbHeight;
+                  // גרירה שמתחילה במסילה מחוץ למחוון: המחוון קופץ אל הסמן
+                  // ונתפס בו, כמו בפס הגלילה של הטקסט (#7115).
+                  _dragPointerOffsetWithinThumb = onThumb
+                      ? y - thumbTop
+                      : thumbHeight / 2;
+                  final top = onThumb
+                      ? thumbTop
+                      : (y - thumbHeight / 2)
+                            .clamp(0.0, maxThumbTop)
+                            .toDouble();
+                  setState(() => _activeDragThumbTop = top);
+                  if (!onThumb) jumpToThumbTop(top, animate: false);
                 }
 
                 void updateThumbDrag(DragUpdateDetails details) {
@@ -436,36 +452,38 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                     if (_isDraggingThumb) return;
                     _hideLabel();
                   },
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (details) {
-                      if (widget.freezeThumb) return;
-                      final tapY = details.localPosition.dy;
-                      final isTapOnThumb =
-                          tapY >= thumbTop && tapY <= thumbTop + thumbHeight;
-                      if (isTapOnThumb) return;
-                      widget.onNavigationStarted?.call();
-                      jumpToThumbTop(
-                        details.localPosition.dy - thumbHeight / 2,
-                      );
-                    },
-                    child: Stack(
-                      children: [
-                        SizedBox(
-                          key: _trackKey,
-                          width: widget.trackThickness,
-                        ),
-                        Positioned(
-                          top: thumbTop,
-                          left: 0,
-                          right: 0,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            supportedDevices: kScrollbarDragDevices,
-                            onVerticalDragStart: startThumbDrag,
-                            onVerticalDragUpdate: updateThumbDrag,
-                            onVerticalDragEnd: (_) => endThumbDrag(),
-                            onVerticalDragCancel: endThumbDrag,
+                  child: Listener(
+                    onPointerDown: (_) => _pressNavigated = false,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      supportedDevices: kScrollbarDragDevices,
+                      dragStartBehavior: DragStartBehavior.down,
+                      onTapDown: (details) {
+                        if (widget.freezeThumb) return;
+                        final tapY = details.localPosition.dy;
+                        final isTapOnThumb =
+                            tapY >= thumbTop && tapY <= thumbTop + thumbHeight;
+                        if (isTapOnThumb) return;
+                        widget.onNavigationStarted?.call();
+                        _pressNavigated = true;
+                        jumpToThumbTop(
+                          details.localPosition.dy - thumbHeight / 2,
+                        );
+                      },
+                      onVerticalDragStart: startThumbDrag,
+                      onVerticalDragUpdate: updateThumbDrag,
+                      onVerticalDragEnd: (_) => endThumbDrag(),
+                      onVerticalDragCancel: endThumbDrag,
+                      child: Stack(
+                        children: [
+                          SizedBox(
+                            key: _trackKey,
+                            width: widget.trackThickness,
+                          ),
+                          Positioned(
+                            top: thumbTop,
+                            left: 0,
+                            right: 0,
                             child: Container(
                               width: widget.trackThickness,
                               height: thumbHeight,
@@ -481,8 +499,8 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 );
