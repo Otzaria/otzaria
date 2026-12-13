@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/models/external_search_status.dart';
@@ -30,10 +31,17 @@ class SearchingTab extends OpenedTab {
   final ValueNotifier<ExternalSearchSummary?> externalSearchSummary =
       ValueNotifier(null);
 
-  /// כמה הערות אישיות תואמות לחיפוש (בלי קשר לסינון הקטגוריות הנוכחי),
-  /// להצגה כתיקייה בעץ הסינון. נכתב ע"י מדור ההערות; null עד שנספרו.
-  final ValueNotifier<PersonalNotesSearchCount?> personalNotesCount =
+  final ValueNotifier<PersonalNotesSearchCount?> _personalNotesCount =
       ValueNotifier(null);
+
+  /// מספר ההערות התואמות לחיפוש בכל הקטגוריות, או null עד שנספרו.
+  ValueListenable<PersonalNotesSearchCount?> get personalNotesCount =>
+      _personalNotesCount;
+
+  /// קריאה למדור עשויה להסתיים אחרי שחרור הטאב ולפני פירוק העץ.
+  void publishPersonalNotesCount(PersonalNotesSearchCount? count) {
+    if (!searchBloc.isClosed) _personalNotesCount.value = count;
+  }
 
   /// מצב המדור החיצוני להצגה בשורת המונים שבראש הטאב (מקור, התקדמות
   /// וספירות). נכתב ע"י מדור התוצאות החיצוני; null כשאין ספק פעיל.
@@ -394,7 +402,7 @@ class SearchingTab extends OpenedTab {
     useGlobalSearchOptions.dispose();
     useGlobalNegativeSearchOptions.dispose();
     externalSearchSummary.dispose();
-    personalNotesCount.dispose();
+    _personalNotesCount.dispose();
     externalSearchStatus.dispose();
     previewTarget.dispose();
     filteredOutPreview.dispose();

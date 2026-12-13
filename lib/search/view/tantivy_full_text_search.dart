@@ -171,7 +171,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
     PluginSearchDialogRegistry.instance.addListener(_onPluginActionsChanged);
 
     if (!context.read<SettingsBloc>().state.showPersonalNotesInSearch) {
-      _disablePersonalNotesFilter();
+      _removePersonalNotesFilter();
     }
 
     // Request focus on search field when the widget is first created
@@ -243,10 +243,9 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
     }
   }
 
-  void _disablePersonalNotesFilter() {
-    final tab = widget.tab;
-    tab.personalNotesCount.value = null;
-    final bloc = tab.searchBloc;
+  void _removePersonalNotesFilter() {
+    final bloc = widget.tab.searchBloc;
+    if (bloc.isClosed) return;
     final state = bloc.state;
     if (!state.currentFacets.contains(FacetHelper.personalNotesFacet)) return;
     final facets = FacetHelper.withoutPersonalNotesFacet(
@@ -269,9 +268,14 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
         ),
         BlocListener<SettingsBloc, SettingsState>(
           listenWhen: (previous, current) =>
-              previous.showPersonalNotesInSearch &&
-              !current.showPersonalNotesInSearch,
-          listener: (_, _) => _disablePersonalNotesFilter(),
+              previous.showPersonalNotesInSearch !=
+              current.showPersonalNotesInSearch,
+          listener: (_, settings) {
+            widget.tab.publishPersonalNotesCount(null);
+            if (!settings.showPersonalNotesInSearch) {
+              _removePersonalNotesFilter();
+            }
+          },
         ),
       ],
       child: BlocListener<SearchBloc, SearchState>(

@@ -136,6 +136,11 @@ void main() {
     await tester.pump();
   }
 
+  void publishCount(int total) => tab.publishPersonalNotesCount((
+    snapshot: searchBloc.state.executedQuery!,
+    total: total,
+  ));
+
   Finder notesTile() => find.ancestor(
     of: find.text('הערות אישיות'),
     matching: find.byType(NavTreeTile),
@@ -148,10 +153,7 @@ void main() {
     await pumpPanel(tester);
     expect(find.text('הערות אישיות'), findsNothing);
 
-    tab.personalNotesCount.value = (
-      snapshot: searchBloc.state.executedQuery!,
-      total: 3,
-    );
+    publishCount(3);
     await tester.pump();
 
     expect(notesTile(), findsOneWidget);
@@ -164,10 +166,7 @@ void main() {
   testWidgets('בלי הערות תואמות התיקייה אינה מוצגת', (tester) async {
     setUpBlocs();
     await pumpPanel(tester);
-    tab.personalNotesCount.value = (
-      snapshot: searchBloc.state.executedQuery!,
-      total: 0,
-    );
+    publishCount(0);
     await tester.pump();
 
     expect(find.text('הערות אישיות'), findsNothing);
@@ -178,10 +177,7 @@ void main() {
   ) async {
     setUpBlocs(currentFacets: const [FacetHelper.personalNotesFacet]);
     await pumpPanel(tester);
-    tab.personalNotesCount.value = (
-      snapshot: searchBloc.state.executedQuery!,
-      total: 0,
-    );
+    publishCount(0);
     await tester.pump();
 
     expect(find.text('הערות אישיות'), findsOneWidget);
@@ -190,10 +186,7 @@ void main() {
   testWidgets('לחיצה על התיקייה בוחרת את ה-facet שלה', (tester) async {
     setUpBlocs();
     await pumpPanel(tester);
-    tab.personalNotesCount.value = (
-      snapshot: searchBloc.state.executedQuery!,
-      total: 2,
-    );
+    publishCount(2);
     await tester.pump();
 
     await tester.tap(find.text('הערות אישיות'));
@@ -217,10 +210,7 @@ void main() {
   ) async {
     setUpBlocs(showNotes: false);
     await pumpPanel(tester);
-    tab.personalNotesCount.value = (
-      snapshot: searchBloc.state.executedQuery!,
-      total: 5,
-    );
+    publishCount(5);
     await tester.pump();
 
     expect(find.text('הערות אישיות'), findsNothing);
@@ -231,10 +221,7 @@ void main() {
   ) async {
     setUpBlocs(categoryTitle: 'הערות אישיות');
     await pumpPanel(tester);
-    tab.personalNotesCount.value = (
-      snapshot: searchBloc.state.executedQuery!,
-      total: 3,
-    );
+    publishCount(3);
     await tester.pump();
 
     await tester.tap(
@@ -264,10 +251,7 @@ void main() {
   testWidgets('חיפוש חדש אינו מציג ספירה של החיפוש הקודם', (tester) async {
     setUpBlocs();
     await pumpPanel(tester);
-    tab.personalNotesCount.value = (
-      snapshot: searchBloc.state.executedQuery!,
-      total: 3,
-    );
+    publishCount(3);
     await tester.pump();
     expect(notesTile(), findsOneWidget);
 
@@ -289,13 +273,13 @@ void main() {
   testWidgets('בלי טקסט חיפוש ספירה ישנה אינה מציגה תיקייה', (tester) async {
     setUpBlocs(query: '');
     await pumpPanel(tester);
-    tab.personalNotesCount.value = (
+    tab.publishPersonalNotesCount((
       snapshot: SearchQuerySnapshot(
         query: 'ניגונים',
         configuration: const SearchConfiguration(),
       ),
       total: 5,
-    );
+    ));
     await tester.pump();
 
     expect(find.text('הערות אישיות'), findsNothing);

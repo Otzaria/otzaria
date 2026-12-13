@@ -41,6 +41,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:path/path.dart' as p;
 
@@ -203,6 +204,7 @@ void main() {
     List<Book>? sourceBooks,
     List<Bookmark> historyEntries = const [],
     bool initiallyForeground = true,
+    void Function(PersonalNotesSearchCount?)? onCountChanged,
   }) async {
     tester.view.physicalSize = const Size(1200, 1000);
     tester.view.devicePixelRatio = 1;
@@ -210,6 +212,9 @@ void main() {
     input = ValueNotifier(_input(query));
     foreground = ValueNotifier(initiallyForeground);
     notesCount = ValueNotifier(null);
+    final publishCount =
+        onCountChanged ??
+        (PersonalNotesSearchCount? count) => notesCount.value = count;
     final settingsRepository = SettingsRepository();
     settings = SettingsBloc(repository: settingsRepository);
     final bloc = _LibraryBloc();
@@ -334,7 +339,7 @@ void main() {
                                                 ),
                                                 snapshot: snapshot,
                                                 repository: repository,
-                                                countSink: notesCount,
+                                                onCountChanged: publishCount,
                                               ),
                                           ],
                                         ),
@@ -693,6 +698,35 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(_card('b'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a late note count does not write to a disposed search tab', (
+    tester,
+  ) async {
+    await database.insertNote(_note('found', 'תורה'));
+    final tab = SearchingTab('חיפוש', 'תורה');
+    final release = repository.blockFirstQuery = Completer<void>();
+    try {
+      await mount(tester, onCountChanged: tab.publishPersonalNotesCount);
+      await _until(tester, () => repository.queryPreparations == 1);
+    } finally {
+      tab.dispose();
+    }
+    expect(tab.searchBloc.isClosed, isTrue);
+    expect(
+      find.byKey(const ValueKey('section-a'), skipOffstage: false),
+      findsOneWidget,
+    );
+
+    release.complete();
+    Object? error;
+    await _until(tester, () {
+      error ??= tester.takeException();
+      return error != null || _card('found').evaluate().isNotEmpty;
+    });
+
+    expect(error, isNull);
+    expect(tab.personalNotesCount.value, isNull);
   });
 
   testWidgets('notes refresh once when a background tab becomes visible', (

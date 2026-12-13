@@ -29,7 +29,7 @@ class PersonalNotesResultsSection extends StatefulWidget {
     super.key,
     required this.snapshot,
     this.repository,
-    this.countSink,
+    this.onCountChanged,
   });
 
   final SearchQuerySnapshot? snapshot;
@@ -37,7 +37,7 @@ class PersonalNotesResultsSection extends StatefulWidget {
 
   /// מקבל את מספר ההערות התואמות לטקסט, בלי תלות בסינון הקטגוריות, כדי שעץ
   /// הסינון יציג אותן כתיקייה.
-  final ValueNotifier<PersonalNotesSearchCount?>? countSink;
+  final void Function(PersonalNotesSearchCount?)? onCountChanged;
 
   @override
   State<PersonalNotesResultsSection> createState() =>
@@ -133,7 +133,7 @@ class _PersonalNotesResultsSectionState
     }
     if (!identical(widget.snapshot, oldWidget.snapshot) ||
         !identical(widget.repository, oldWidget.repository) ||
-        !identical(widget.countSink, oldWidget.countSink)) {
+        widget.onCountChanged != oldWidget.onCountChanged) {
       _actions.invalidate();
       _refreshTimer?.cancel();
       _refreshPending = true;
@@ -195,7 +195,7 @@ class _PersonalNotesResultsSectionState
       final plan = reset ? await planPersonalNotesQuery(snapshot) : _plan!;
       if (!_current(generation, token)) return;
       if (plan.unsupported.isNotEmpty) {
-        widget.countSink?.value = null;
+        widget.onCountChanged?.call(null);
         setState(() => _plan = plan);
         return;
       }
@@ -211,7 +211,7 @@ class _PersonalNotesResultsSectionState
         snapshot.query,
         textQuery: plan.query!,
         bookFilter: books,
-        includeTotalWithoutBookFilter: reset && widget.countSink != null,
+        includeTotalWithoutBookFilter: reset && widget.onCountChanged != null,
         offset: reset ? 0 : _hits.length,
         limit: reset ? 5 : 20,
         expectedRevision: reset ? null : _revision,
@@ -220,7 +220,7 @@ class _PersonalNotesResultsSectionState
       if (!_current(generation, token)) return;
       if (page.totalWithoutBookFilter case final total?
           when settings.state.showPersonalNotesInSearch) {
-        widget.countSink?.value = (snapshot: snapshot, total: total);
+        widget.onCountChanged?.call((snapshot: snapshot, total: total));
       }
       setState(() {
         _plan = plan;
@@ -238,13 +238,13 @@ class _PersonalNotesResultsSectionState
       }
     } on PersonalNotesFilterUnavailable {
       if (_current(generation, token)) {
-        if (reset) widget.countSink?.value = null;
+        if (reset) widget.onCountChanged?.call(null);
         setState(() => _error = 'לא ניתן לטעון את מסנני הספרייה להערות.');
       }
     } catch (error, stack) {
       debugPrint('[PersonalNotesResults] $error\n$stack');
       if (_current(generation, token)) {
-        if (reset) widget.countSink?.value = null;
+        if (reset) widget.onCountChanged?.call(null);
         setState(() => _error = 'לא ניתן לטעון את תוצאות ההערות.');
       }
     } finally {
