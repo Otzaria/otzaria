@@ -23,6 +23,7 @@ import 'package:otzaria/text_book/utils/link_processing.dart';
 import 'package:otzaria/services/commentary_service.dart';
 
 import 'dart:io';
+import 'dart:math';
 
 import 'package:otzaria/utils/file/markdown_to_otzaria.dart';
 
@@ -269,6 +270,56 @@ class TextBookRepository {
     return mergeExtraLinks(base, [...userLinks, ...externalLinks]);
   }
 
+  /// שורות (0-based) עם ציוני עוגן בטווח הנתון, כולל קישורי המשתמש.
+  Future<Set<int>> getBookAnchorLinesInRange(
+    TextBook book, {
+    required int startIndex,
+    required int endIndex,
+  }) async {
+    final first = max(0, startIndex);
+    final last = max(first, endIndex);
+    final provider = _rangeLinksProvider(book);
+    final anchored = provider == null
+        ? <int>{}
+        : await provider.getAnchoredSourceLinesForBookRange(
+            book.title,
+            book.categoryId!,
+            book.fileType ?? 'txt',
+            startLineIndex: first,
+            endLineIndex: last,
+            source: book.source.isAttached ? book.source : BookSource.official,
+          );
+    // קישורים חוצי מסדים אינם נושאים עוגני מילה.
+    final links = provider == null
+        ? await getBookLinksInRange(book, startIndex: first, endIndex: last)
+        : await loadUserLinksForBook(
+            bookTitle: book.title,
+            bookCategoryId: book.categoryId,
+            source: book.source,
+            startLineIndex: first,
+            endLineIndex: last,
+          );
+    for (final link in links) {
+      if (link.anchorStart == null) continue;
+      final end = min(last, (link.index1End ?? link.index1) - 1);
+      for (var line = max(first, link.index1 - 1); line <= end; line++) {
+        anchored.add(line);
+      }
+    }
+    return anchored;
+  }
+
+  DatabaseLibraryProvider? _rangeLinksProvider(TextBook book) {
+    if (book.categoryId == null) return null;
+    if (book.source.isAttached) return DatabaseLibraryProvider.instance;
+    final provider = LibraryProviderManager.instance.getProviderForBook(
+      book.title,
+      categoryId: book.categoryId,
+      fileType: book.fileType ?? 'txt',
+    );
+    return provider is DatabaseLibraryProvider ? provider : null;
+  }
+
   /// הקישורים שספרים אחרים שומרים אל השורות [startIndex]..[endIndex] (0-based)
   /// של [book], כפי שנשמרו: סוג מקורי, בלי סינוני תצוגה. [Link.index1] היא
   /// השורה ב-[book], ו-[Link.path2]/[Link.index2] — הספר והשורה ששומרים את
@@ -343,35 +394,17 @@ class TextBookRepository {
     final categoryId = book.categoryId;
     final fileType = book.fileType ?? 'txt';
 
-    // ספר ממסד מצורף: קישוריו במסד שלו בלבד — ספר בשם זהה ב-seforim.db
-    // הוא ספר אחר.
-    if (book.source.isAttached) {
-      if (categoryId == null) return const [];
-      return DatabaseLibraryProvider.instance.getLinksForBookRange(
+    if (book.source.isAttached && categoryId == null) return const [];
+    final provider = _rangeLinksProvider(book);
+    if (provider != null && categoryId != null) {
+      return provider.getLinksForBookRange(
         title,
         categoryId,
         fileType,
         startLineIndex: normalizedStart,
         endLineIndex: normalizedEnd,
         targetBookTitles: normalizedTargetBookTitles,
-        source: book.source,
-      );
-    }
-
-    final provider = LibraryProviderManager.instance.getProviderForBook(
-      title,
-      categoryId: categoryId,
-      fileType: fileType,
-    );
-
-    if (provider is DatabaseLibraryProvider && categoryId != null) {
-      return await provider.getLinksForBookRange(
-        title,
-        categoryId,
-        fileType,
-        startLineIndex: normalizedStart,
-        endLineIndex: normalizedEnd,
-        targetBookTitles: normalizedTargetBookTitles,
+        source: book.source.isAttached ? book.source : BookSource.official,
       );
     }
 

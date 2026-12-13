@@ -456,6 +456,82 @@ const officialForwardWindowSql = '''win(id, bookId) AS (
           CROSS JOIN link l
             ON l.sourceLineId = w.id AND +l.sourceBookId = w.bookId''';
 
+String _inverseDisplayedBookFilter(
+  DbCapabilities capabilities, {
+  required String displayedLineId,
+}) {
+  final hasSuppressedSide = capabilities.hasLinkSuppressedSide;
+  final hasLinkRanges = capabilities.hasLinkRanges;
+  final referenceTypes = LinkTypes.referenceTypes
+      .map((type) => "'$type'")
+      .join(', ');
+  return hasSuppressedSide
+      ? '''
+        AND (l.sourceBookId != l.targetBookId OR (
+          ct.name IN ($referenceTypes)
+          AND (
+            EXISTS (SELECT 1 FROM link_suppressed_side sourceSuppressed
+                    WHERE sourceSuppressed.linkId = l.id AND sourceSuppressed.side = 0)
+            OR (
+              $displayedLineId != l.sourceLineId
+              ${hasLinkRanges ? 'AND NOT EXISTS (SELECT 1 FROM link_coverage sourceCoverage WHERE sourceCoverage.linkId = l.id AND sourceCoverage.side = 0 AND sourceCoverage.lineId = $displayedLineId)' : ''}
+            )
+          )
+        ))'''
+      : 'AND l.sourceBookId != l.targetBookId';
+}
+
+List<Map<String, dynamic>> _loadAnchoredSourceLines(
+  sqlite3.Database db,
+  DbCapabilities capabilities, {
+  required bool official,
+  required int bookId,
+  required int startLineIndex,
+  required int endLineIndex,
+}) {
+  if (!capabilities.hasLinkAnchors) return const [];
+  final hasSuppressedSide = capabilities.hasLinkSuppressedSide;
+  final inverseTypes = LinkTypes.inverseQueryTypes(
+    bidirectional: hasSuppressedSide,
+  );
+  final typePlaceholders = List.filled(inverseTypes.length, '?').join(', ');
+  final linkJoin = official ? 'CROSS JOIN' : 'JOIN';
+  // אופסט העוגן שייך לשורת המקור, גם כשהקישור מכסה שורות נוספות.
+  return db
+      .select(
+        '''
+    WITH win AS (
+      SELECT id, bookId, lineIndex FROM line
+      WHERE bookId = ? AND lineIndex BETWEEN ? AND ?
+    )
+    SELECT w.lineIndex AS sourceLineIndex
+    FROM win w
+    $linkJoin link l ON l.sourceLineId = w.id
+      ${official ? 'AND +l.sourceBookId = w.bookId' : ''}
+    JOIN line tl ON tl.id = l.targetLineId
+    JOIN book tb ON tb.id = l.targetBookId
+    WHERE EXISTS (SELECT 1 FROM link_anchor la
+                  WHERE la.linkId = l.id AND la.side = 0 AND la.charStart IS NOT NULL)
+      ${suppressedSideFilter(hasSuppressedSide, displayedSide: 0)}
+    UNION
+    SELECT w.lineIndex
+    FROM win w
+    $linkJoin link l ON l.targetLineId = w.id
+      ${official ? '' : 'AND l.targetBookId = w.bookId'}
+    JOIN line sl ON sl.id = l.sourceLineId
+    JOIN book sb ON sb.id = l.sourceBookId
+    JOIN connection_type ct ON ct.id = l.connectionTypeId
+    WHERE ct.name IN ($typePlaceholders)
+      ${_inverseDisplayedBookFilter(capabilities, displayedLineId: 'w.id')}
+      ${suppressedSideFilter(hasSuppressedSide, displayedSide: 1)}
+      AND EXISTS (SELECT 1 FROM link_anchor la
+                  WHERE la.linkId = l.id AND la.side = 1 AND la.charStart IS NOT NULL)
+  ''',
+        [bookId, startLineIndex, endLineIndex, ...inverseTypes],
+      )
+      .toMapList();
+}
+
 /// טוען קישורי "מקור" (SOURCE וירטואלי) לספר כ-target: הופך source↔target כדי
 /// שספר מפרש יציג את מקורו. ב-v3 הקישור נשמר בכיוון קנוני אחד בלבד.
 /// שורות ה-anchors כוללות גם שורות מכוסות של קישורי-טווח (link_coverage,
@@ -482,23 +558,10 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
   );
   final hasLinkAnchor = capabilities.hasLinkAnchors;
   final hasLinkRanges = capabilities.hasLinkRanges;
-  final referenceTypes = LinkTypes.referenceTypes
-      .map((type) => "'$type'")
-      .join(', ');
-  final inverseBookFilter = hasSuppressedSide
-      ? '''
-        AND (l.sourceBookId != l.targetBookId OR (
-          ct.name IN ($referenceTypes)
-          AND (
-            EXISTS (SELECT 1 FROM link_suppressed_side sourceSuppressed
-                    WHERE sourceSuppressed.linkId = l.id AND sourceSuppressed.side = 0)
-            OR (
-              a.anchorLineId != l.sourceLineId
-              ${hasLinkRanges ? 'AND NOT EXISTS (SELECT 1 FROM link_coverage sourceCoverage WHERE sourceCoverage.linkId = l.id AND sourceCoverage.side = 0 AND sourceCoverage.lineId = a.anchorLineId)' : ''}
-            )
-          )
-        ))'''
-      : 'AND l.sourceBookId != l.targetBookId';
+  final inverseBookFilter = _inverseDisplayedBookFilter(
+    capabilities,
+    displayedLineId: 'a.anchorLineId',
+  );
   final anchorSelect = _anchorSelectColumns(hasLinkAnchor);
   final anchorJoin = _anchorJoinClause(hasLinkAnchor, displayedSide: 1);
   final provenanceSelect = capabilities.hasLinkBaseProvenance
@@ -1155,6 +1218,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInRangeInIsolate({
   List<String>? incomingConnectionTypes,
   List<String>? incomingTitlePrefixes,
   int? incomingLimit,
+  bool anchorLinesOnly = false,
   ReadOnlyConnection? connection,
 }) {
   sqlite3.Database? db;
@@ -1183,6 +1247,16 @@ List<Map<String, dynamic>> _loadBookLinksRowsInRangeInIsolate({
       }
     }
     if (bookId == null) return const [];
+    if (anchorLinesOnly) {
+      return _loadAnchoredSourceLines(
+        db,
+        capabilities,
+        official: official,
+        bookId: bookId,
+        startLineIndex: startLineIndex,
+        endLineIndex: endLineIndex,
+      );
+    }
     if (incoming) {
       return _loadIncomingLinkRows(
         db,
@@ -1835,6 +1909,7 @@ Future<List<Map<String, Object?>>> _runBookLinksInRangeInIsolate({
   List<String>? incomingConnectionTypes,
   List<String>? incomingTitlePrefixes,
   int? incomingLimit,
+  bool anchorLinesOnly = false,
 }) {
   return Isolate.run(
     () => _loadBookLinksRowsInRangeInIsolate(
@@ -1851,6 +1926,7 @@ Future<List<Map<String, Object?>>> _runBookLinksInRangeInIsolate({
       incomingConnectionTypes: incomingConnectionTypes,
       incomingTitlePrefixes: incomingTitlePrefixes,
       incomingLimit: incomingLimit,
+      anchorLinesOnly: anchorLinesOnly,
     ),
   );
 }
@@ -2045,6 +2121,7 @@ Object? runRangeRequestOnConnection(
       incomingTitlePrefixes: (args['incomingTitlePrefixes'] as List?)
           ?.cast<String>(),
       incomingLimit: args['incomingLimit'] as int?,
+      anchorLinesOnly: args['anchorLinesOnly'] as bool? ?? false,
       connection: connection,
     ),
     'searchParashaLabels' => _loadSearchParashaLabels(
@@ -2824,6 +2901,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     required int startLineIndex,
     required int endLineIndex,
     List<String>? targetBookTitles,
+    bool anchorLinesOnly = false,
   }) {
     return _loadBookLinksRowsInRangeInIsolate(
       target: (path: dbPath, untrusted: untrusted, immutable: false),
@@ -2835,6 +2913,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       startLineIndex: startLineIndex,
       endLineIndex: endLineIndex,
       targetBookTitles: targetBookTitles,
+      anchorLinesOnly: anchorLinesOnly,
     );
   }
 
@@ -5156,6 +5235,59 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     List<String>? incomingConnectionTypes,
     List<String>? incomingTitlePrefixes,
     int? incomingLimit,
+  }) async => [
+    for (final row in await _getLinkRowsForBookRange(
+      title,
+      categoryId,
+      fileType,
+      exactBookId: exactBookId,
+      startLineIndex: startLineIndex,
+      endLineIndex: endLineIndex,
+      targetBookTitles: targetBookTitles,
+      source: source,
+      incoming: incoming,
+      incomingConnectionTypes: incomingConnectionTypes,
+      incomingTitlePrefixes: incomingTitlePrefixes,
+      incomingLimit: incomingLimit,
+    ))
+      _linkFromRow(row, source),
+  ];
+
+  /// שורות המקור שיש בהן עוגן בגוף הטקסט (0-based), משני כיווני הקישור.
+  Future<Set<int>> getAnchoredSourceLinesForBookRange(
+    String title,
+    int categoryId,
+    String fileType, {
+    required int startLineIndex,
+    required int endLineIndex,
+    BookSource source = BookSource.official,
+  }) async => {
+    for (final row in await _getLinkRowsForBookRange(
+      title,
+      categoryId,
+      fileType,
+      startLineIndex: startLineIndex,
+      endLineIndex: endLineIndex,
+      source: source,
+      anchorLinesOnly: true,
+    ))
+      row['sourceLineIndex'] as int,
+  };
+
+  Future<List<Map<String, Object?>>> _getLinkRowsForBookRange(
+    String title,
+    int categoryId,
+    String fileType, {
+    int? exactBookId,
+    required int startLineIndex,
+    required int endLineIndex,
+    Iterable<String>? targetBookTitles,
+    required BookSource source,
+    bool incoming = false,
+    List<String>? incomingConnectionTypes,
+    List<String>? incomingTitlePrefixes,
+    int? incomingLimit,
+    bool anchorLinesOnly = false,
   }) async {
     final normalizedTargetBookTitles =
         targetBookTitles
@@ -5175,7 +5307,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     }
 
     // ראה הערה ב-_runBookLoadInIsolate.
-    final result = await _loadOnReadWorker(
+    return _loadOnReadWorker(
       target,
       'linksRange',
       {
@@ -5190,6 +5322,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         'incomingConnectionTypes': ?incomingConnectionTypes,
         'incomingTitlePrefixes': ?incomingTitlePrefixes,
         'incomingLimit': ?incomingLimit,
+        if (anchorLinesOnly) 'anchorLinesOnly': true,
       },
       () => _runBookLinksInRangeInIsolate(
         target: target,
@@ -5205,10 +5338,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         incomingConnectionTypes: incomingConnectionTypes,
         incomingTitlePrefixes: incomingTitlePrefixes,
         incomingLimit: incomingLimit,
+        anchorLinesOnly: anchorLinesOnly,
       ),
     );
-
-    return [for (final row in result) _linkFromRow(row, source)];
   }
 
   /// סיכום קישורי הספר לפי (ספר-יעד, סוג חיבור), בתוספת השורה הגבוהה ביותר

@@ -488,6 +488,18 @@ class UpdateLinks extends TextBookEvent {
   ];
 }
 
+/// ההמתנה לציוני המפרשים בפתיחה הסתיימה בלי קישורים להחיל (כשל, חלון שכבר
+/// נטען, או גבול ההמתנה): הטקסט מוצג כמו שהוא (issue #6610).
+class InitialLinksSettled extends TextBookEvent {
+  const InitialLinksSettled({this.targetBookTitlesSignature});
+
+  /// חתימת הבחירה שתוצאתה כבר ידועה. null כשחלף זמן ההמתנה.
+  final String? targetBookTitlesSignature;
+
+  @override
+  List<Object?> get props => [targetBookTitlesSignature];
+}
+
 /// המפרשים שהקורא מציג — יעדי הטעינה הרגילה של הקישורים (issue #6994).
 class UpdateShownCommentators extends TextBookEvent {
   final Set<String> titles;
