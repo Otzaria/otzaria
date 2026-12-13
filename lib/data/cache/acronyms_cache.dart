@@ -5,10 +5,16 @@ import 'package:otzaria/attached_libraries/repository/attached_library_registry.
 import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
+import 'package:otzaria/migration/database/db_capabilities.dart';
 import 'package:otzaria/migration/database/untrusted_database.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
+
+typedef _AttachedAcronyms = ({
+  Map<int, List<String>> terms,
+  Map<int, String> titles,
+});
 
 /// In-memory cache for the `book_acronym` table, used for matching
 /// book acronyms and alternative titles (FindRef, library book search).
@@ -25,10 +31,12 @@ class AcronymsCache {
 
   /// מונה דורות לזיהוי [clear] שקרה במהלך טעינה.
   int _generation = 0;
-  int _revision = 0;
+  final _revision = ValueNotifier(0);
 
   /// משתנה כשכינויי הספרים משתנים, כולל השלמת טעינה של מסד מצורף.
-  int get revision => _revision;
+  int get revision => _revision.value;
+
+  ValueListenable<int> get revisionChanges => _revision;
 
   static const _empty = AcronymCacheData(
     acronymsByBookId: {},
@@ -40,7 +48,7 @@ class AcronymsCache {
   AcronymCacheData _official = _empty;
 
   /// כינויי ספרי המסדים המצורפים, לפי slug — מרחב id נפרד לכל מסד.
-  final Map<String, Map<int, List<String>>> _attachedAcronyms = {};
+  final Map<String, _AttachedAcronyms> _attachedAcronyms = {};
   Future<void>? _attachedLoading;
   int _attachedGeneration = 0;
 
@@ -61,7 +69,7 @@ class AcronymsCache {
   /// הכינויים המילוליים של ספר [bookId] במסד של [source]. לספר אישי אין.
   List<String>? acronymsFor(BookSource source, int bookId) => switch (source) {
     OfficialBookSource() => _official.acronymsByBookId[bookId],
-    AttachedBookSource(:final slug) => _attachedAcronyms[slug]?[bookId],
+    AttachedBookSource(:final slug) => _attachedAcronyms[slug]?.terms[bookId],
     UserBookSource() => null,
   };
 
@@ -80,9 +88,24 @@ class AcronymsCache {
         aliasRules,
       );
 
+  /// מאמת שהמזהה עדיין שייך לאותה כותרת אחרי החלפת קובץ המסד.
+  List<String> aliasesForLinkedBook(
+    BookSource source,
+    int bookId,
+    String title,
+  ) {
+    final currentTitle = switch (source) {
+      OfficialBookSource() => _official.titlesByBookId[bookId],
+      AttachedBookSource(:final slug) =>
+        _attachedAcronyms[slug]?.titles[bookId],
+      UserBookSource() => null,
+    };
+    return aliasesFor(source, currentTitle == title ? bookId : null, title);
+  }
+
   /// כל הכינויים של מסד מצורף, או `null` כשלא נטענו. מוחלף בכל טעינה מחדש.
   Map<int, List<String>>? attachedAcronymsOf(String slug) =>
-      _attachedAcronyms[slug];
+      _attachedAcronyms[slug]?.terms;
 
   /// טוען את טבלת `book_acronym` של כל מסד מצורף גלוי שעוד לא נטען, ב-isolate
   /// ובפתיחה מוקשחת. מסד בלי הטבלה או שקריאתו נכשלה נשאר בלי כינויים.
@@ -123,12 +146,12 @@ class AcronymsCache {
           final immutable = library.immutable;
           try {
             final terms = await Isolate.run(
-              () => readAttachedAcronyms(path, immutable: immutable),
+              () => _readAttachedAcronyms(path, immutable: immutable),
             ).timeout(AttachedLibraryRegistry.openTimeout);
             if (myGen != _attachedGeneration) return;
             _attachedAcronyms[library.slug] = terms;
-            if (terms.isNotEmpty) _revision++;
             _attachedRetryAfter.remove(library.slug);
+            if (terms.terms.isNotEmpty) _revision.value++;
           } catch (e) {
             debugPrint('[AcronymsCache] ${library.slug} acronyms skipped: $e');
             if (myGen != _attachedGeneration) return;
@@ -143,10 +166,10 @@ class AcronymsCache {
   /// שוכח את כינויי המסדים המצורפים; הם נטענים שוב בגישה הבאה.
   void clearAttached() {
     _attachedGeneration++;
-    _revision++;
     _attachedAcronyms.clear();
     _attachedRetryAfter.clear();
     _attachedLoading = null;
+    _revision.value++;
   }
 
   /// קריאת הכינויים ממסד מצורף — רץ ב-isolate.
@@ -154,23 +177,45 @@ class AcronymsCache {
   static Map<int, List<String>> readAttachedAcronyms(
     String path, {
     bool immutable = false,
+  }) => _readAttachedAcronyms(path, immutable: immutable).terms;
+
+  static _AttachedAcronyms _readAttachedAcronyms(
+    String path, {
+    bool immutable = false,
   }) {
     final db = openUntrustedReadOnlyDatabase(path, immutable: immutable);
     try {
-      final hasTable = db.select(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' "
-        "AND name = 'book_acronym'",
+      final capabilities = DbCapabilities.probe(db);
+      if (!capabilities.has('book_acronym')) {
+        return (terms: const {}, titles: const {});
+      }
+      final rows = db.select(
+        capabilities.hasColumn('book', 'id') &&
+                capabilities.hasColumn('book', 'title')
+            ? 'SELECT a.bookId, a.term, b.title FROM book_acronym a '
+                  'LEFT JOIN book b ON b.id = a.bookId'
+            : 'SELECT bookId, term FROM book_acronym',
       );
-      if (hasTable.isEmpty) return const {};
-      return collectBookAliasTerms(
+      final terms = collectBookAliasTerms(
         [
-          for (final row in db.select('SELECT bookId, term FROM book_acronym'))
+          for (final row in rows)
             if (row['bookId'] case final int bookId)
               if (row['term'] case final String term) (bookId, term),
         ],
         normalizeForFindRefMatch,
         withQuotedWords: false,
       ).aliasesByBookId;
+      return (
+        terms: terms,
+        titles: {
+          for (final row in rows)
+            if ((row['bookId'], row['title']) case (
+              final int id,
+              final String title,
+            ))
+              id: title,
+        },
+      );
     } finally {
       db.close();
     }
@@ -214,7 +259,7 @@ class AcronymsCache {
       if (myGen != _generation) return;
       _official = data;
       _isLoaded = true;
-      _revision++;
+      _revision.value++;
       debugPrint(
         '[AcronymsCache] Loaded ${data.rowCount} acronyms for ${data.acronymsByBookId.length} books',
       );
@@ -230,16 +275,17 @@ class AcronymsCache {
 
   void clear() {
     _generation++;
-    clearAttached();
     _official = _empty;
     _isLoaded = false;
     _loadingFuture = null;
+    clearAttached();
   }
 
   @visibleForTesting
   void setAcronymsForTesting(
     Map<int, List<String>> rawTermsByBookId, {
     BookAliasRules aliasRules = BookAliasRules.empty,
+    Map<int, String> titlesByBookId = const {},
   }) {
     final data = buildAcronymCacheData(
       rawTermsByBookId.entries.expand(
@@ -248,8 +294,15 @@ class AcronymsCache {
       normalizeForFindRefMatch,
       aliasRules: aliasRules,
     );
-    _official = data;
+    _official = AcronymCacheData(
+      acronymsByBookId: data.acronymsByBookId,
+      bookIdsByBigram: data.bookIdsByBigram,
+      rowCount: data.rowCount,
+      titlesByBookId: titlesByBookId,
+      quotedWordsByBookId: data.quotedWordsByBookId,
+      aliasRules: data.aliasRules,
+    );
     _isLoaded = true;
-    _revision++;
+    _revision.value++;
   }
 }

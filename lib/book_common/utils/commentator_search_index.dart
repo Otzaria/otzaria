@@ -1,70 +1,57 @@
+import 'package:otzaria/book_aliases/book_aliases.dart';
+import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
-import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
-import 'package:otzaria/library/models/library.dart';
-import 'package:otzaria/models/book_source.dart';
-import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
 
 /// חיפוש בשמות מפרשים במנוע של חיפוש הכותרות בספרייה: מתעלם מגרשיים וממקפים,
 /// סלחני לטעות כתיב, מתאים מילים בכל סדר, ומכיר כינויים ("ר"ח ב"ק").
 class CommentatorSearchIndex {
-  /// [aliasesOf] מחזיר כינויים מנורמלים של מפרש, כפי שנשמרים ב-[AcronymsCache].
+  /// [aliasesOf] מחזיר רשימת כינויים מנורמלים לכל ספר יעד של הכותרת.
   CommentatorSearchIndex(
     Iterable<String> titles, {
-    required List<String> Function(String title) aliasesOf,
+    required Iterable<List<String>> Function(String title) aliasesOf,
   }) : _titles = titles.toSet().toList(growable: false) {
     _index = PreparedBookSearchIndex([
       for (var i = 0; i < _titles.length; i++)
-        BookSearchEntry(
-          index: i,
-          title: _titles[i],
-          author: '',
-          topics: '',
-          acronyms: aliasesOf(_titles[i]),
-        ),
+        for (final aliases in aliasesOf(_titles[i]))
+          BookSearchEntry(
+            index: i,
+            title: _titles[i],
+            author: '',
+            topics: '',
+            acronyms: aliases,
+          ),
     ]);
   }
 
-  /// מאתר כינויים רק לכותרות בחלונית. ללא עץ ספרייה משתמש בקטלוג הרשמי הרזה.
-  factory CommentatorSearchIndex.forLibrary(
-    Iterable<String> titles, {
-    required Library? library,
+  /// אוסף את הכינויים של הספרים המקושרים בפועל לכל כותרת.
+  factory CommentatorSearchIndex.forGroups(
+    Iterable<CommentatorGroup> groups, {
     required AcronymsCache acronyms,
-    Iterable<BookCacheEntry> officialBooks = const [],
   }) {
-    final wanted = titles.toSet();
-    final catalogBooks = <String, Book>{};
-    void collect(Category category) {
-      for (final book in category.books) {
-        if (!wanted.contains(book.title)) continue;
-        final existing = catalogBooks[book.title];
-        if (existing == null || (existing is! TextBook && book is TextBook)) {
-          catalogBooks[book.title] = book;
-        }
-      }
-      category.subCategories.forEach(collect);
-    }
-
-    if (library != null) collect(library);
-    final officialIds = <String, int>{};
-    if (library == null) {
-      for (final book in officialBooks) {
-        if (wanted.contains(book.title)) {
-          officialIds.putIfAbsent(book.title, () => book.id);
-        }
+    final targetsByTitle = <String, Set<LinkTargetIdentity>>{};
+    for (final group in groups) {
+      for (final title in group.commentators) {
+        (targetsByTitle[title] ??= {}).addAll(
+          group.targetsByTitle[title] ?? const {},
+        );
       }
     }
     return CommentatorSearchIndex(
-      wanted,
-      aliasesOf: (title) {
-        final book = catalogBooks[title];
-        return acronyms.aliasesFor(
-          book?.source ?? BookSource.official,
-          book != null && book.source.isOfficial && !book.isOfficialLibraryBook
-              ? null
-              : book?.id ?? officialIds[title],
-          title,
-        );
+      targetsByTitle.keys,
+      aliasesOf: (title) sync* {
+        final targets = targetsByTitle[title]!;
+        if (targets.isEmpty) {
+          yield bookAliasesForTitle(null, title, acronyms.aliasRules);
+        }
+        for (final target in targets) {
+          yield acronyms.aliasesForLinkedBook(
+            target.source,
+            target.bookId,
+            title,
+          );
+        }
       },
     );
   }

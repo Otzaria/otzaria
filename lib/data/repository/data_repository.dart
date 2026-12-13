@@ -26,9 +26,6 @@ class DataRepository {
   /// Provides access to the singleton instance
   static DataRepository get instance => _singleton ??= DataRepository();
 
-  /// הקטלוג האחרון שנטען בהצלחה, בלי לאתחל את המאגר או להתחיל טעינה.
-  static Library? get loadedLibrary => _singleton?._lastSuccessfulLibrary;
-
   /// ההעברה שממתינה לקטלוג הפעיל, בלי לאתחל את המאגר או להתחיל טעינה.
   static Future<void>? get activeCategorySettingsMigration =>
       _singleton?._categorySettingsMigration;
@@ -300,18 +297,18 @@ class DataRepository {
         categories: const <Category>[],
         bookMatchKinds: const <Book, int>{},
       );
-      final normalizedQuery = _normalizeForSearch(query);
-      final queryWords = normalizedQuery
-          .split(RegExp(r'\s+'))
-          .where((w) => w.isNotEmpty)
-          .toList();
+      final searchQuery = BookSearchQuery.parse(
+        query,
+        topics: topics ?? const [],
+        sortByRatio: sortByRatio,
+      );
       final tracked = tracking = BookTitleSearchDiagnostics.instance.start(
-        words: queryWords.length,
+        words: searchQuery.queryWords.length,
         wholeLibrary:
             !extraBooksOnly && (category == null || category is Library),
         repositoryState: describeBookSearchState,
       );
-      if (queryWords.isEmpty) {
+      if (searchQuery.queryWords.isEmpty) {
         return empty;
       }
 
@@ -371,12 +368,7 @@ class DataRepository {
       if (reuseCatalog) _bookSearchCatalog = catalog;
       final matches = await _bookSearchWorker.search(
         catalog.entries,
-        BookSearchQuery(
-          queryWords: queryWords,
-          topics: topics ?? const <String>[],
-          sortByRatio: sortByRatio,
-          normalizedQuery: normalizedQuery,
-        ),
+        searchQuery,
         supersedeKey: supersedeKey,
       );
 
@@ -422,8 +414,6 @@ class DataRepository {
     'generationsLoaded': GenerationCache.instance.isLoaded,
     'worker': _bookSearchWorker.describe(),
   };
-
-  String _normalizeForSearch(String input) => _normalizeBookSearchText(input);
 }
 
 /// [bookMatchKinds] ממפה כל ספר בתוצאות (לפי זהות) למסכת [BookMatchKind].
@@ -619,14 +609,18 @@ class BookSearchQuery {
   });
 
   /// שאילתה מטקסט גולמי, באותו נרמול של חיפוש הספרייה. ללא מילים — [queryWords] ריק.
-  factory BookSearchQuery.parse(String raw, {bool sortByRatio = true}) {
+  factory BookSearchQuery.parse(
+    String raw, {
+    List<String> topics = const [],
+    bool sortByRatio = true,
+  }) {
     final normalized = _normalizeBookSearchText(raw);
     return BookSearchQuery(
       queryWords: [
         for (final word in normalized.split(' '))
           if (word.isNotEmpty) word,
       ],
-      topics: const [],
+      topics: topics,
       sortByRatio: sortByRatio,
       normalizedQuery: normalized,
     );

@@ -13,6 +13,9 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 /// שורת יעד גולמית עם האינדקס שלה בספר (0-based), גם בטווח שיש בו חורים.
 typedef LinkContentLine = ({int lineIndex, String content});
 
+/// מזהה ספר יעד בתוך המסד שלו.
+typedef LinkTargetIdentity = ({BookSource source, int bookId});
+
 /// שורת סיכום של קישורי ספר לפי ספר-יעד וסוג חיבור — תחליף קל-משקל לטעינת
 /// כל הקישורים כשנדרשת רק רשימת המפרשים/היעדים של הספר (פאנל מפרשים ב-PDF).
 class LinkTargetSummary {

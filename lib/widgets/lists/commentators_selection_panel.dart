@@ -1,16 +1,16 @@
+import 'dart:async';
+
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
 import 'package:otzaria/book_common/utils/commentator_search_index.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
-import 'package:otzaria/data/cache/books_cache.dart';
-import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
@@ -29,8 +29,6 @@ const Key commentatorTypeChipsGroupKey = Key('commentator_type_chips_group');
 
 @visibleForTesting
 const Key commentatorChipAxesDividerKey = Key('commentator_chip_axes_divider');
-
-typedef _SearchCatalog = ({Library? library, int aliases, (int, bool)? books});
 
 class CommentatorsSelectionPanel extends StatefulWidget {
   final List<CommentatorGroup> groups;
@@ -121,8 +119,7 @@ class _CommentatorsSelectionPanelState
   List<String> _ungrouped = [];
   int _updateGeneration = 0;
   CommentatorSearchIndex? _searchIndex;
-  _SearchCatalog? _searchIndexCatalog;
-  bool _warmingSearchAliases = false;
+  bool _listeningForSearchAliases = false;
 
   @override
   void initState() {
@@ -134,7 +131,10 @@ class _CommentatorsSelectionPanelState
   void didUpdateWidget(CommentatorsSelectionPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     final groupsChanged = !listEquals(oldWidget.groups, widget.groups);
-    if (groupsChanged) _searchIndex = null;
+    if (groupsChanged) {
+      _searchIndex = null;
+      _warmSearchAliases();
+    }
     if (groupsChanged ||
         oldWidget.sortOrder != widget.sortOrder ||
         oldWidget.bookTitle != widget.bookTitle ||
@@ -175,6 +175,7 @@ class _CommentatorsSelectionPanelState
 
   @override
   void dispose() {
+    _listenForSearchAliases(false);
     _searchController.dispose();
     super.dispose();
   }
@@ -191,59 +192,55 @@ class _CommentatorsSelectionPanelState
     return allowed;
   }
 
-  _SearchCatalog get _searchCatalog {
-    final library = DataRepository.loadedLibrary;
-    final books = BooksCache.instance;
-    return (
-      library: library,
-      aliases: AcronymsCache.instance.revision,
-      books: library == null ? (books.generation, books.isLoaded) : null,
-    );
+  void _listenForSearchAliases(bool active) {
+    if (_listeningForSearchAliases == active) return;
+    _listeningForSearchAliases = active;
+    final aliases = AcronymsCache.instance.revisionChanges;
+    final repository = SqliteDataProvider.instance.repositoryChanges;
+    if (active) {
+      aliases.addListener(_onAliasRevisionChanged);
+      repository.addListener(_warmSearchAliases);
+    } else {
+      aliases.removeListener(_onAliasRevisionChanged);
+      repository.removeListener(_warmSearchAliases);
+      _searchIndex = null;
+    }
   }
 
-  Future<void> _warmSearchAliases() async {
-    if (_warmingSearchAliases) return;
-    _warmingSearchAliases = true;
-    final library = DataRepository.loadedLibrary;
-    final acronyms = AcronymsCache.instance;
-    void refresh() {
-      if (mounted &&
-          _searchController.text.trim().isNotEmpty &&
-          _searchIndexCatalog != _searchCatalog) {
-        _update();
-      }
-    }
+  void _onSearchChanged(String text) {
+    _listenForSearchAliases(text.trim().isNotEmpty);
+    _update();
+    _warmSearchAliases();
+  }
 
-    try {
-      await Future.wait([
-        Future.wait([
-          acronyms.warmUp(),
-          if (library == null) BooksCache.instance.warmUp(),
-        ]).whenComplete(refresh),
-        if (library != null)
-          acronyms.warmUpAttachedWhenReady().whenComplete(refresh),
-      ]);
-    } finally {
-      _warmingSearchAliases = false;
+  void _onAliasRevisionChanged() {
+    _searchIndex = null;
+    _update();
+    scheduleMicrotask(_warmSearchAliases);
+  }
+
+  void _warmSearchAliases() {
+    if (!_listeningForSearchAliases) return;
+    final acronyms = AcronymsCache.instance;
+    unawaited(acronyms.warmUp());
+    if (widget.groups.any(
+      (group) => group.targetsByTitle.values.any(
+        (targets) => targets.any((target) => target.source.isAttached),
+      ),
+    )) {
+      unawaited(acronyms.warmUpAttachedWhenReady());
     }
   }
 
   /// המפרשים התואמים לטקסט החיפוש; null כשאין סינון. האינדקס נבנה בהקלדה
-  /// הראשונה ונשמר עד שהקבוצות, הספרייה או הכינויים מתחלפים.
+  /// הראשונה ונשמר עד שהקבוצות או הכינויים מתחלפים.
   Set<String>? _titlesMatchingSearch() {
     final text = _searchController.text;
     if (text.trim().isEmpty) return null;
-    final catalog = _searchCatalog;
-    var index = _searchIndex;
-    if (index == null || _searchIndexCatalog != catalog) {
-      index = _searchIndex = CommentatorSearchIndex.forLibrary(
-        [for (final group in widget.groups) ...group.commentators],
-        library: catalog.library,
-        acronyms: AcronymsCache.instance,
-        officialBooks: BooksCache.instance.books,
-      );
-      _searchIndexCatalog = catalog;
-    }
+    final index = _searchIndex ??= CommentatorSearchIndex.forGroups(
+      widget.groups,
+      acronyms: AcronymsCache.instance,
+    );
     return index.match(text);
   }
 
@@ -645,11 +642,8 @@ class _CommentatorsSelectionPanelState
     final delegate = NavPanelSearchDelegate(
       controller: _searchController,
       hintText: 'סינון מפרשים...',
-      onChanged: (text) {
-        _update();
-        if (text.trim().isNotEmpty) _warmSearchAliases();
-      },
-      onClear: _update,
+      onChanged: _onSearchChanged,
+      onClear: () => _onSearchChanged(''),
     );
     final hasVisibleCommentators = _commentatorsList.isNotEmpty;
     final isSearchEmpty =

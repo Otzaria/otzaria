@@ -34,6 +34,7 @@ import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/pdf_book/utils/pdf_plugin_menu_entries.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/models/link_types.dart';
@@ -215,6 +216,7 @@ typedef LinkTargetsAggregation = ({
   Map<String, int> linkCountByTitle,
   Set<String> nonCommentaryTitles,
   int maxSourceLine,
+  Map<String, Set<LinkTargetIdentity>> targetsByTitle,
 });
 
 /// סיווג מתוך רשימת קישורים טעונה — הרשימה המלאה, או חלון הקישורים
@@ -224,6 +226,7 @@ LinkTargetsAggregation aggregateLinkTargetsFromLinks(Iterable<Link> links) {
   final commentators = <String>{};
   final linkCountByTitle = <String, int>{};
   final nonCommentaryTitles = <String>{};
+  final targetsByTitle = <String, Set<LinkTargetIdentity>>{};
   var maxSourceLine = 0;
   for (final link in links) {
     final lastLine = link.index1End ?? link.index1;
@@ -232,6 +235,12 @@ LinkTargetsAggregation aggregateLinkTargetsFromLinks(Iterable<Link> links) {
     if (LinkTypes.isDependentTextLink(link.connectionType)) {
       commentators.add(title);
       linkCountByTitle[title] = (linkCountByTitle[title] ?? 0) + 1;
+      if (link.targetBookId case final int bookId) {
+        (targetsByTitle[title] ??= {}).add((
+          source: link.targetSource,
+          bookId: bookId,
+        ));
+      }
     } else {
       nonCommentaryTitles.add(title);
     }
@@ -241,6 +250,7 @@ LinkTargetsAggregation aggregateLinkTargetsFromLinks(Iterable<Link> links) {
     linkCountByTitle: linkCountByTitle,
     nonCommentaryTitles: nonCommentaryTitles,
     maxSourceLine: maxSourceLine,
+    targetsByTitle: targetsByTitle,
   );
 }
 
@@ -249,17 +259,25 @@ LinkTargetsAggregation aggregateLinkTargetsFromLinks(Iterable<Link> links) {
 @visibleForTesting
 LinkTargetsAggregation aggregateLinkTargetsFromSummary(
   List<LinkTargetSummary> targets,
-  int maxSourceLine,
-) {
+  int maxSourceLine, {
+  BookSource source = BookSource.official,
+}) {
   final commentators = <String>{};
   final linkCountByTitle = <String, int>{};
   final nonCommentaryTitles = <String>{};
+  final targetsByTitle = <String, Set<LinkTargetIdentity>>{};
   for (final target in targets) {
     final title = utils.getTitleFromPath(target.targetTitle);
     if (LinkTypes.isDependentTextLink(target.connectionType)) {
       commentators.add(title);
       linkCountByTitle[title] =
           (linkCountByTitle[title] ?? 0) + target.linkCount;
+      if (target.targetBookIds.isNotEmpty) {
+        (targetsByTitle[title] ??= {}).addAll([
+          for (final id in target.targetBookIds)
+            (source: target.targetSource ?? source, bookId: id),
+        ]);
+      }
     } else {
       nonCommentaryTitles.add(title);
     }
@@ -269,6 +287,7 @@ LinkTargetsAggregation aggregateLinkTargetsFromSummary(
     linkCountByTitle: linkCountByTitle,
     nonCommentaryTitles: nonCommentaryTitles,
     maxSourceLine: maxSourceLine,
+    targetsByTitle: targetsByTitle,
   );
 }
 
@@ -280,11 +299,13 @@ LinkTargetsAggregation aggregateLinkTargetsForCommentatorSelection({
   required Iterable<Link> links,
   List<LinkTargetSummary>? summaryTargets,
   int summaryMaxSourceLine = 0,
+  BookSource summarySource = BookSource.official,
 }) {
   if (!linksAreComplete && summaryTargets != null) {
     return aggregateLinkTargetsFromSummary(
       summaryTargets,
       summaryMaxSourceLine,
+      source: summarySource,
     );
   }
   return aggregateLinkTargetsFromLinks(links);
@@ -660,7 +681,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// סיכום קישורי הספר (יעדים + ספירות) מהמסד — תחליף קל לסריקת כל הקישורים
   /// כש-tab.links מחזיק רק חלון סביב המיקום הנוכחי.
-  Future<({List<LinkTargetSummary> targets, int maxSourceLine})?>
+  Future<
+    ({List<LinkTargetSummary> targets, int maxSourceLine, BookSource source})?
+  >
   _loadLinkTargetsSummary() async {
     try {
       final library = await DataRepository.instance.library;
@@ -676,9 +699,16 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
           !companion.source.isAttached) {
         return null;
       }
-      return await DatabaseLibraryProvider.instance.getBookLinkTargetsSummary(
-        companion.title,
-        companion.categoryId!,
+      final summary = await DatabaseLibraryProvider.instance
+          .getBookLinkTargetsSummary(
+            companion.title,
+            companion.categoryId!,
+            source: companion.source,
+          );
+      if (summary == null) return null;
+      return (
+        targets: summary.targets,
+        maxSourceLine: summary.maxSourceLine,
         source: companion.source,
       );
     } catch (_) {
@@ -705,6 +735,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
           )
           .toList(),
       summaryMaxSourceLine: summary?.maxSourceLine ?? 0,
+      summarySource: summary?.source ?? widget.tab.book.source,
     );
     final nonCommentaryTitles = aggregation.nonCommentaryTitles;
 
@@ -744,6 +775,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
           utils.getTitleFromPath(link.path2): link.targetSource,
       },
       baseCommentators: baseCommentators,
+      targetsByTitle: aggregation.targetsByTitle,
     );
     if (!mounted || generation != _visibilityLoadGeneration) return;
     setState(() {

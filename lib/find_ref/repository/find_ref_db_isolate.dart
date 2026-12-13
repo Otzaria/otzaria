@@ -504,6 +504,7 @@ class FindRefDbIsolate {
     return AcronymCacheData(
       acronymsByBookId: (raw['acronymsByBookId'] as Map)
           .cast<int, List<String>>(),
+      titlesByBookId: (raw['titlesByBookId'] as Map).cast<int, String>(),
       bookIdsByBigram: (raw['bookIdsByBigram'] as Map).cast<int, List<int>>(),
       rowCount: raw['rowCount'] as int,
       quotedWordsByBookId: (raw['quotedWordsByBookId'] as Map)
@@ -1261,8 +1262,14 @@ void _workerMain(_Bootstrap bootstrap) {
         }
         final db = await repo.database.database;
         final capabilities = await repo.database.capabilities;
+        final hasTitles = capabilities.hasColumn('book', 'title');
         final rows = capabilities.hasAcronyms
-            ? db.select('SELECT bookId, term FROM book_acronym ORDER BY bookId')
+            ? db.select(
+                hasTitles
+                    ? 'SELECT a.bookId, a.term, b.title FROM book_acronym a '
+                          'LEFT JOIN book b ON b.id = a.bookId ORDER BY a.bookId'
+                    : 'SELECT bookId, term FROM book_acronym ORDER BY bookId',
+              )
             : const <Map<String, Object?>>[];
         var aliasRules = capabilities.hasAliasRules
             ? BookAliasRules.fromSqlRows(
@@ -1277,7 +1284,7 @@ void _workerMain(_Bootstrap bootstrap) {
           ),
           normalizeForFindRefMatch,
         );
-        if (!aliasRules.isEmpty && capabilities.hasColumn('book', 'title')) {
+        if (!aliasRules.isEmpty && hasTitles) {
           aliasRules = aliasRules.withLegacyAliases().withCatalogBooks([
             for (final row in db.select('SELECT id, title FROM book'))
               if ((row['id'], row['title']) case (
@@ -1289,6 +1296,14 @@ void _workerMain(_Bootstrap bootstrap) {
         }
         return {
           'acronymsByBookId': data.acronymsByBookId,
+          'titlesByBookId': {
+            for (final row in rows)
+              if ((row['bookId'], row['title']) case (
+                final int id,
+                final String title,
+              ))
+                id: title,
+          },
           'bookIdsByBigram': data.bookIdsByBigram,
           'rowCount': data.rowCount,
           'quotedWordsByBookId': data.quotedWordsByBookId,
