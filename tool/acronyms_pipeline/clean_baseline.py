@@ -3,12 +3,12 @@
   py tool/acronyms_pipeline/clean_baseline.py --baseline baseline.json
 
 Writes suggestions to data/baseline_removals.csv (key, expansion, reason).
-These are not applied by merge.py: a filter warning is not proof that an existing meaning should be deleted.  A meaning is listed when any noise filter in filters.check_expansion
-rejects it; in the shipped file that is only:
+merge.py applies only the reasons listed in REMOVAL_REASONS. A meaning is listed when a noise filter rejects it
+or when another spelling already expresses the same number:
   same_as_key / expansion_is_acronym   the meaning is the key again (רמ"בם = רמבם), no decoding
   gematria_number                      the number the letters stand for (תשפ"ו = שבע מאות שמונים ושש)
   number_variant                       a number the key already spells, in the other gender or spelling (ארבע עשרה
-                                       after ארבעה עשר, בעשרים וחמש after בעשרים וחמישה); the first spelling is kept
+                                       after ארבעה עשר, בעשרים וחמש after בעשרים וחמישה); prefer standard word order
   letter_names / unexpected_characters / structure_chars         scraping leftovers
 Meanings that are merely suspicious (letters do not match the words) are only flagged, not listed.
 """

@@ -162,6 +162,13 @@ class Numbers(unittest.TestCase):
     def test_number_variants_need_the_same_prefix_letters(self):
         self.assertEqual(f.number_variants(["עשרים וחמישה", "בעשרים וחמישה"]), set())
         self.assertEqual(f.number_variants(["בעשרים וחמישה", "בעשרים וחמש"]), {"בעשרים וחמש"})
+        self.assertEqual(f.number_variants(["עשרים וחמישה", "ועשרים וחמישה"]), set())
+        self.assertEqual(f.number_variants(["ועשרים וחמישה", "ועשרים וחמש"]), {"ועשרים וחמש"})
+
+    def test_number_variants_prefer_standard_word_order(self):
+        self.assertEqual(
+            f.number_variants(["שלוש מאות עשרה ושמונה", "שלוש מאות ושמונה עשר"]),
+            {"שלוש מאות עשרה ושמונה"})
 
     def test_number_variants_leave_phrases_and_different_numbers_alone(self):
         self.assertEqual(f.number_variants(["כל אחד", "כל אחת"]), set())

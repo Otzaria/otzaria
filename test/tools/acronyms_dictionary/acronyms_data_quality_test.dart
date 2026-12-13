@@ -164,7 +164,10 @@ bool _gematriaOnly(String key, String meaning) {
 String? _numberMeaningKey(String meaning) {
   final words = _signature(meaning).split(' ');
   final first = words.first;
+  const prefixLetters = 'ובהלמשכדא';
   for (var cut = 0; cut <= 4 && cut < first.length; cut++) {
+    if (cut > 0 && !prefixLetters.contains(first[cut - 1])) break;
+    if (first[cut] == 'ו') continue;
     final value = _numberPhraseValue([first.substring(cut), ...words.skip(1)]);
     if (value != null) return '${first.substring(0, cut)}|$value';
   }
@@ -543,6 +546,12 @@ void main() {
         }
       },
     );
+
+    test('שי"ח שומר על סדר המילים התקין של 318', () {
+      final meanings = repository.findAcronym('שי"ח')!.meanings;
+      expect(meanings, contains('שלוש מאות ושמונה עשר'));
+      expect(meanings, isNot(contains('שלוש מאות עשרה ושמונה')));
+    });
 
     test('ביטויים אמיתיים בזכר ובנקבה אינם נמחקים (כל אחד / כל אחת)', () {
       expect(

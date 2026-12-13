@@ -217,6 +217,26 @@ void main() {
     expect(find.text('תוספת רי"ד'), findsOneWidget);
   });
 
+  testWidgets('חיפוש לפי כתיב מספר חלופי מציג את הפירוש פעם אחת', (
+    tester,
+  ) async {
+    final repository = DictionaryLookupRepository();
+    await tester.runAsync(repository.ensureAcronymsLoaded);
+    await pumpScreen(tester, repository);
+    await tester.pumpAndSettle();
+
+    for (final query in ['שש מאות וארבע עשר', 'שש מאות וארבע עשרה']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pumpAndSettle();
+
+      final result = find.byType(AcronymResultCard);
+      expect(result, findsOneWidget);
+      final card = tester.widget<AcronymResultCard>(result);
+      expect(card.acronym, 'תרי"ד');
+      expect(card.meanings, ['שש מאות וארבעה עשר', 'תוספת רי"ד']);
+    }
+  });
+
   testWidgets('כשל בטעינה מציג שגיאה עם ניסיון חוזר, והניסיון טוען', (
     tester,
   ) async {

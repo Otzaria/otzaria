@@ -230,6 +230,8 @@ def is_gematria_numeral(key, expansion):
 
 
 MAX_NUMBER_PREFIX = 4
+NUMBER_PREFIX_LETTERS = PREFIX_LETTERS + "א"
+_REVERSED_TEEN = re.compile(r"(?:^| )(?:עשר|עשרה) ו([^ ]+)$")
 
 
 def number_meaning(expansion):
@@ -241,17 +243,25 @@ def number_meaning(expansion):
         return None
     first = words[0]
     for cut in range(min(MAX_NUMBER_PREFIX, len(first) - 1) + 1):
+        if cut and first[cut - 1] not in NUMBER_PREFIX_LETTERS:
+            break
+        if first[cut] == "ו":
+            continue  # A conjunction on the first word is part of the prefix.
         value = number_phrase_value([first[cut:]] + words[1:])
         if value is not None:
             return first[:cut], value
     return None
 
 
+def _reversed_teen(meaning):
+    match = _REVERSED_TEEN.search(meaning_signature(meaning))
+    return bool(match and match[1] in _UNITS)
+
+
 def number_variants(meanings):
-    """The meanings of one key that spell a number an earlier meaning already spells (ארבעה עשר / ארבע עשרה): the
-    first spelling stays, so a key shows each number once.  Real phrases (כל אחד / כל אחת) are not numbers."""
+    """Alternate spellings of the same number; keep the first spelling with standard word order."""
     first, variants = {}, set()
-    for meaning in meanings:
+    for meaning in sorted(meanings, key=_reversed_teen):
         number = number_meaning(meaning)
         if number is None:
             continue
