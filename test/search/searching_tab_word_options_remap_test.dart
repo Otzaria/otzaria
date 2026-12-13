@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 
@@ -124,6 +125,79 @@ Future<void> main() async {
     expect(tab.alternativeWords, {
       1: ['אבה'],
     });
+  }, skip: skip);
+
+  test('deleting the selected occurrence keeps the other one', () {
+    final tab = tabFor('בית בית שלום')
+      ..alternativeWords[0] = ['הראשון']
+      ..alternativeWords[1] = ['השני']
+      ..spacingValues['1-2'] = '4';
+    tab.queryController.selection = const TextSelection(
+      baseOffset: 0,
+      extentOffset: 4,
+    );
+    tab.queryController.value = const TextEditingValue(
+      text: 'בית שלום',
+      selection: TextSelection.collapsed(offset: 0),
+    );
+    expect(tab.alternativeWords, {
+      0: ['השני'],
+    });
+    expect(tab.spacingValues, {'0-1': '4'});
+  }, skip: skip);
+
+  test('inserting a repeated word leaves the option on the original one', () {
+    final tab = tabFor('בית שלום')..alternativeWords[0] = ['ביתא'];
+    tab.queryController.selection = const TextSelection.collapsed(offset: 0);
+    tab.queryController.value = const TextEditingValue(
+      text: 'בית בית שלום',
+      selection: TextSelection.collapsed(offset: 4),
+    );
+    expect(tab.alternativeWords, {
+      1: ['ביתא'],
+    });
+  }, skip: skip);
+
+  test('a category suffix cannot inherit word options', () {
+    final tab = tabFor('שלום בית@בית')
+      ..alternativeWords[1] = ['ביתא']
+      ..spacingValues['0-1'] = '4';
+    tab.queryController.text = 'שלום@בית';
+    expect(tab.alternativeWords, isEmpty);
+    expect(tab.spacingValues, isEmpty);
+  }, skip: skip);
+
+  test('words after @ are tracked in queries without category syntax', () {
+    final tab = SearchingTab('חיפוש', 'שלום@בית', supportsCategorySyntax: false)
+      ..alternativeWords[1] = ['ביתא']
+      ..negativeQueryController.text = 'שלום@בית'
+      ..negativeAlternativeWords[1] = ['ביתא'];
+    addTearDown(tab.dispose);
+
+    tab.queryController.text = 'בוקר שלום@בית';
+    tab.negativeQueryController.text = 'בוקר שלום@בית';
+
+    expect(tab.alternativeWords, {
+      2: ['ביתא'],
+    });
+    expect(tab.negativeAlternativeWords, {
+      2: ['ביתא'],
+    });
+  }, skip: skip);
+
+  test('replacing the query and settings clears dormant settings', () {
+    final tab = tabFor('אבא בית')..alternativeWords[1] = ['ביתא'];
+    tab.queryController.text = 'אבא בי';
+    expect(tab.alternativeWords, isEmpty);
+
+    tab.replaceQueryWordSettings(
+      'אבא בי',
+      alternatives: const {},
+      spacing: const {},
+    );
+    tab.queryController.text = 'אבא בית';
+
+    expect(tab.alternativeWords, isEmpty);
   }, skip: skip);
 
   test('a clone keeps the options of the negative query', () {

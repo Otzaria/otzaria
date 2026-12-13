@@ -973,7 +973,11 @@ class _SearchDialogState extends State<SearchDialog> {
 
   void _restoreSemanticHistory(SemanticSearchHistory search) {
     _cancelPendingSemanticSubmit();
-    _searchTab.queryController.text = search.options.query;
+    _searchTab.replaceQueryWordSettings(
+      search.options.query,
+      alternatives: const {},
+      spacing: const {},
+    );
     setState(() {
       _historySemanticSearch = search;
       _semanticSelected = true;
@@ -1009,7 +1013,6 @@ class _SearchDialogState extends State<SearchDialog> {
               _restoreSemanticHistory(semantic);
               return;
             }
-            _searchTab.queryController.text = bookmark.book.title;
 
             // תחום של חיפוש מילולי עשוי לכלול ספר שאינו נתמך בחיפוש חכם.
             final restoreLibrarySearch =
@@ -1034,16 +1037,11 @@ class _SearchDialogState extends State<SearchDialog> {
                 ..addAll(exactOptions ?? const {});
               _searchTab.useGlobalSearchOptions.value = exactOptions != null;
             }
-            if (bookmark.alternativeWords != null || restoreLibrarySearch) {
-              _searchTab.alternativeWords
-                ..clear()
-                ..addAll(bookmark.alternativeWords ?? const {});
-            }
-            if (bookmark.spacingValues != null || restoreLibrarySearch) {
-              _searchTab.spacingValues
-                ..clear()
-                ..addAll(bookmark.spacingValues ?? const {});
-            }
+            _searchTab.replaceQueryWordSettings(
+              bookmark.book.title,
+              alternatives: bookmark.alternativeWords ?? const {},
+              spacing: bookmark.spacingValues ?? const {},
+            );
             _historyResultFilter = null;
             if (configuration != null) {
               final scope = bookmark.searchScopeFacets;
@@ -1054,19 +1052,17 @@ class _SearchDialogState extends State<SearchDialog> {
                 _historyResultFilter = bookmark.searchFilterFacets;
               });
               _searchTab.useSavedAlternatives = false;
-              _searchTab.negativeQueryController.text =
-                  bookmark.negativeSearchText ?? '';
+              _searchTab.replaceQueryWordSettings(
+                bookmark.negativeSearchText ?? '',
+                alternatives: bookmark.negativeAlternativeWords ?? const {},
+                spacing: bookmark.negativeSpacingValues ?? const {},
+                negative: true,
+              );
               _searchTab.negativeSearchOptions
                 ..clear()
                 ..addAll(bookmark.negativeSearchOptions ?? {});
               _searchTab.negativeGlobalSearchOptions.clear();
               _searchTab.useGlobalNegativeSearchOptions.value = false;
-              _searchTab.negativeAlternativeWords
-                ..clear()
-                ..addAll(bookmark.negativeAlternativeWords ?? {});
-              _searchTab.negativeSpacingValues
-                ..clear()
-                ..addAll(bookmark.negativeSpacingValues ?? {});
               _searchTab.searchBloc
                 ..add(SetSearchModeWithoutSearch(configuration.searchMode))
                 ..add(UpdateDistanceWithoutSearch(configuration.distance))

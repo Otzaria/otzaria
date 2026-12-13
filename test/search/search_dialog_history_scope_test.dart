@@ -26,6 +26,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
+import 'package:otzaria/search/view/enhanced_search_field.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_history_menu.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
@@ -138,6 +139,48 @@ Future<void> main() async {
   Set<String> currentScope(WidgetTester tester) => tester
       .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
       .selected;
+
+  testWidgets('שחזור מההיסטוריה מאפס חלופות של הטיוטה הקודמת', (tester) async {
+    final target = SearchingTab(
+      'חיפוש',
+      'דרך אור',
+      initialConfiguration: const SearchConfiguration(
+        searchMode: SearchMode.advanced,
+      ),
+    )..alternativeWords[1] = ['אורה'];
+    addTearDown(target.dispose);
+    await pumpDialog(
+      tester,
+      [
+        Bookmark(
+          ref: 'טל גשם',
+          book: TextBook(title: 'טל גשם'),
+          index: 0,
+          isSearch: true,
+        ),
+      ],
+      editTab: target,
+    );
+    await tester.tap(find.byTooltip('היסטוריית חיפושים'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(searchHistoryMenuKey),
+        matching: find.text('טל גשם'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final field = find.byType(EnhancedSearchField);
+    final draft = tester.widget<EnhancedSearchField>(field).tab;
+    expect(draft.queryController.text, 'טל גשם');
+    expect(draft.alternativeWords, isEmpty);
+    await tester.enterText(
+      find.descendant(of: field, matching: find.byType(TextField)),
+      'אור עולם',
+    );
+    await tester.pump();
+    expect(draft.alternativeWords, isEmpty);
+  }, skip: !engineReady);
 
   // issue #4067: בחירת חיפוש מתפריט ההיסטוריה שבדיאלוג משחזרת גם את היקף
   // החיפוש שנשמר איתו, ולא רק את השאילתה.

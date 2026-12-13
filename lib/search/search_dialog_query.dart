@@ -218,8 +218,6 @@ class SearchDialogQuery {
     required String negativeQuery,
     required Map<int, List<String>> effectiveAlternatives,
   }) {
-    target.queryController.text = query;
-    target.negativeQueryController.text = negativeQuery;
     target.searchOptions
       ..clear()
       ..addAll(
@@ -243,25 +241,16 @@ class SearchDialogQuery {
     target.useGlobalSearchOptions.value = tab.useGlobalSearchOptions.value;
     target.useGlobalNegativeSearchOptions.value =
         tab.useGlobalNegativeSearchOptions.value;
-    target.alternativeWords
-      ..clear()
-      ..addAll(
-        effectiveAlternatives.map(
-          (key, value) => MapEntry(key, List<String>.from(value)),
-        ),
-      );
-    target.spacingValues
-      ..clear()
-      ..addAll(tab.spacingValues);
-    target.negativeAlternativeWords
-      ..clear()
-      ..addAll(
-        tab.negativeAlternativeWords.map(
-          (key, value) => MapEntry(key, List<String>.from(value)),
-        ),
-      );
-    target.negativeSpacingValues
-      ..clear()
-      ..addAll(tab.negativeSpacingValues);
+    target.replaceQueryWordSettings(
+      query,
+      alternatives: effectiveAlternatives,
+      spacing: tab.spacingValues,
+    );
+    target.replaceQueryWordSettings(
+      negativeQuery,
+      alternatives: tab.negativeAlternativeWords,
+      spacing: tab.negativeSpacingValues,
+      negative: true,
+    );
   }
 }

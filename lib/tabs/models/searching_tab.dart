@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/models/external_search_status.dart';
@@ -7,6 +6,8 @@ import 'package:otzaria/search/models/search_preview_target.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_query_builder.dart';
+import 'package:otzaria/search/search_word_settings.dart';
+import 'package:otzaria/search/utils/category_query_parser.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
@@ -59,27 +60,35 @@ class SearchingTab extends OpenedTab {
   );
 
   // מילים חילופיות לכל מילה (אינדקס_מילה -> רשימת מילים חילופיות)
-  final Map<int, List<String>> alternativeWords = {};
-  final Map<int, List<String>> negativeAlternativeWords = {};
+  late final SearchWordSettings _wordSettings;
+  late final SearchWordSettings _negativeWordSettings;
+  final bool supportsCategorySyntax;
+  Map<int, List<String>> get alternativeWords => _wordSettings.alternatives;
+  Map<int, List<String>> get negativeAlternativeWords =>
+      _negativeWordSettings.alternatives;
 
   // הרחבת החיפוש בחלופות השמורות הגלובליות — כבוי בכל חיפוש חדש (לא נשמר)
   bool useSavedAlternatives = false;
 
   // מרווחים בין מילים (מפתח_מרווח -> ערך_מרווח)
-  final Map<String, String> spacingValues = {};
-  final Map<String, String> negativeSpacingValues = {};
+  Map<String, String> get spacingValues => _wordSettings.spacing;
+  Map<String, String> get negativeSpacingValues =>
+      _negativeWordSettings.spacing;
 
   // notifier לעדכון התצוגה כשמשתמש משנה אפשרויות
   final ValueNotifier<int> searchOptionsChanged = ValueNotifier(0);
   final ValueNotifier<int> negativeSearchOptionsChanged = ValueNotifier(0);
 
   // notifier לעדכון התצוגה כשמשתמש משנה מילים חילופיות
-  final ValueNotifier<int> alternativeWordsChanged = ValueNotifier(0);
-  final ValueNotifier<int> negativeAlternativeWordsChanged = ValueNotifier(0);
+  ValueNotifier<int> get alternativeWordsChanged =>
+      _wordSettings.alternativesChanged;
+  ValueNotifier<int> get negativeAlternativeWordsChanged =>
+      _negativeWordSettings.alternativesChanged;
 
   // notifier לעדכון התצוגה כשמשתמש משנה מרווחים
-  final ValueNotifier<int> spacingValuesChanged = ValueNotifier(0);
-  final ValueNotifier<int> negativeSpacingValuesChanged = ValueNotifier(0);
+  ValueNotifier<int> get spacingValuesChanged => _wordSettings.spacingChanged;
+  ValueNotifier<int> get negativeSpacingValuesChanged =>
+      _negativeWordSettings.spacingChanged;
 
   // מטמון של בקשות ספירה פעילות כדי למנוע קריאות כפולות
 
@@ -120,6 +129,7 @@ class SearchingTab extends OpenedTab {
     super.dedupeKey,
     SearchConfiguration? initialConfiguration,
     SearchBloc? searchBloc,
+    this.supportsCategorySyntax = true,
 
     /// האם להריץ אוטומטית שאילתה ממתינה (queryController) כשהטאב מוצג
     /// לראשונה. תוספים יכולים לפתוח טאב עם הטקסט בשדה בלי להריץ חיפוש
@@ -144,70 +154,28 @@ class SearchingTab extends OpenedTab {
       queryController.text = searchText;
       // החיפוש מופעל לעצמאי כשהטאב מוצג לראשונה (ראה TantivyFullTextSearch.initState)
     }
-    _followWordState(
+    _wordSettings = SearchWordSettings(
       queryController,
-      alternativeWords,
-      spacingValues,
-      alternativeWordsChanged,
-      spacingValuesChanged,
+      supportsCategorySyntax ? categoryQueryPart : (query) => query,
     );
-    _followWordState(
+    _negativeWordSettings = SearchWordSettings(
       negativeQueryController,
-      negativeAlternativeWords,
-      negativeSpacingValues,
-      negativeAlternativeWordsChanged,
-      negativeSpacingValuesChanged,
+      (query) => query,
     );
   }
 
-  /// מילים חלופיות ומרווחים שמורים לפי אינדקס המילה ועוברים עם המילה שלהם
-  /// כשהטקסט משתנה. ההתאמה היא מול הטקסט שבו הוגדרו, כדי שתיקון זמני של
-  /// מילה בזמן ההקלדה לא ימחק אותם.
-  void _followWordState(
-    TextEditingController controller,
-    Map<int, List<String>> alternatives,
-    Map<String, String> spacing,
-    ValueNotifier<int> alternativesChanged,
-    ValueNotifier<int> spacingChanged,
-  ) {
-    const equality = DeepCollectionEquality();
-    Map<int, List<String>> copy(Map<int, List<String>> words) => {
-      for (final entry in words.entries) entry.key: List.of(entry.value),
-    };
-    var lastQuery = controller.text;
-    var anchorQuery = lastQuery;
-    var anchor = (<int, List<String>>{}, <String, String>{});
-    var mapped = anchor;
-    bool isMapped() =>
-        equality.equals(alternatives, mapped.$1) &&
-        equality.equals(spacing, mapped.$2);
-    controller.addListener(() {
-      final query = controller.text;
-      if (query == lastQuery) return;
-      // שינוי שלא נעשה כאן (המשתמש, שחזור) הוגדר על הטקסט הקודם.
-      if (!isMapped()) {
-        anchorQuery = lastQuery;
-        anchor = (copy(alternatives), Map.of(spacing));
-      }
-      lastQuery = query;
-      mapped = SearchQueryBuilder.remapPerWordState(
-        fromQuery: anchorQuery,
-        toQuery: query,
-        alternativeWords: anchor.$1,
-        spacingValues: anchor.$2,
-      );
-      // שדה שהתרוקן פותח שאילתה חדשה; ההגדרות הישנות לא חוזרות.
-      if (query.trim().isEmpty) (anchorQuery, anchor) = (query, mapped);
-      if (isMapped()) return;
-      alternatives
-        ..clear()
-        ..addAll(copy(mapped.$1));
-      spacing
-        ..clear()
-        ..addAll(mapped.$2);
-      alternativesChanged.value++;
-      spacingChanged.value++;
-    });
+  /// מחליף שאילתה ואת החלופות והמרווחים שנשמרו איתה.
+  void replaceQueryWordSettings(
+    String query, {
+    required Map<int, List<String>> alternatives,
+    required Map<String, String> spacing,
+    bool negative = false,
+  }) {
+    (negative ? _negativeWordSettings : _wordSettings).replace(
+      query,
+      alternatives,
+      spacing,
+    );
   }
 
   /// חיפוש חדש לפי ברירות המחדל של המשתמש — מצב, מרווח, טווח הקרבה, סדר
@@ -243,6 +211,7 @@ class SearchingTab extends OpenedTab {
     return SearchingTab(
         title,
         query,
+        supportsCategorySyntax: defaultsScope == SearchDefaultsScope.library,
         initialConfiguration: withResultPreferences
             ? SearchDefaults.withResultPreferences(config)
             : config,
@@ -288,6 +257,7 @@ class SearchingTab extends OpenedTab {
       dedupeKey: other.dedupeKey,
       initialConfiguration: other.searchBloc.state.configuration,
       autoRunInitialSearch: other.autoRunInitialSearch,
+      supportsCategorySyntax: other.supportsCategorySyntax,
     );
 
     cloned.searchOptions.addAll(
@@ -307,19 +277,17 @@ class SearchingTab extends OpenedTab {
     cloned.useGlobalSearchOptions.value = other.useGlobalSearchOptions.value;
     cloned.useGlobalNegativeSearchOptions.value =
         other.useGlobalNegativeSearchOptions.value;
-    cloned.alternativeWords.addAll(
-      other.alternativeWords.map(
-        (key, value) => MapEntry(key, List<String>.from(value)),
-      ),
+    cloned.replaceQueryWordSettings(
+      other.queryController.text,
+      alternatives: other.alternativeWords,
+      spacing: other.spacingValues,
     );
-    cloned.spacingValues.addAll(other.spacingValues);
-    cloned.negativeQueryController.text = other.negativeQueryController.text;
-    cloned.negativeAlternativeWords.addAll(
-      other.negativeAlternativeWords.map(
-        (key, value) => MapEntry(key, List<String>.from(value)),
-      ),
+    cloned.replaceQueryWordSettings(
+      other.negativeQueryController.text,
+      alternatives: other.negativeAlternativeWords,
+      spacing: other.negativeSpacingValues,
+      negative: true,
     );
-    cloned.negativeSpacingValues.addAll(other.negativeSpacingValues);
     cloned.isLeftPaneOpen.value = other.isLeftPaneOpen.value;
 
     if (other.searchBloc.state.searchQuery.trim().isNotEmpty) {

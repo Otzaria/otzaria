@@ -22,6 +22,7 @@ SearchingTab createInBookSearchDialogTab({
   final tab = SearchingTab(
     'חיפוש',
     query,
+    supportsCategorySyntax: false,
     initialConfiguration: SearchConfiguration.forInBookSearch(
       searchMode: searchMode,
       distance: distance,

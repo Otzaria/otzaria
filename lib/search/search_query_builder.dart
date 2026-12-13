@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
@@ -171,61 +169,6 @@ class SearchQueryBuilder {
       for (var i = 0; i < words.length; i++)
         QueryWordSpan(words[i].word, i, words[i].start, words[i].end),
     ];
-  }
-
-  /// מילים חלופיות ומרווחים של מילות [fromQuery], לפי האינדקסים של אותן מילים
-  /// ב-[toQuery] (רצף משותף ארוך ביותר). של מילה שנעלמה נמחקים, ומרווח נשמר
-  /// רק כששתי מילותיו נשארו צמודות.
-  static (Map<int, List<String>>, Map<String, String>) remapPerWordState({
-    required String fromQuery,
-    required String toQuery,
-    required Map<int, List<String>> alternativeWords,
-    required Map<String, String> spacingValues,
-  }) {
-    if (alternativeWords.isEmpty && spacingValues.isEmpty) return ({}, {});
-    final from = splitQueryWords(fromQuery);
-    final to = splitQueryWords(toQuery);
-    if (listEquals(from, to)) return (alternativeWords, spacingValues);
-
-    // lcs[i][j] = אורך הרצף המשותף של from[i..] ו-to[j..].
-    final lcs = List.generate(
-      from.length + 1,
-      (_) => List<int>.filled(to.length + 1, 0),
-    );
-    for (var i = from.length - 1; i >= 0; i--) {
-      for (var j = to.length - 1; j >= 0; j--) {
-        lcs[i][j] = from[i] == to[j]
-            ? lcs[i + 1][j + 1] + 1
-            : max(lcs[i + 1][j], lcs[i][j + 1]);
-      }
-    }
-    final moved = <int, int>{};
-    for (var i = 0, j = 0; i < from.length && j < to.length;) {
-      if (from[i] == to[j]) {
-        moved[i++] = j++;
-      } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
-        i++;
-      } else {
-        j++;
-      }
-    }
-
-    final spacing = <String, String>{};
-    for (final entry in spacingValues.entries) {
-      final parts = entry.key.split('-');
-      final left = moved[int.tryParse(parts.first)];
-      final right = parts.length == 2 ? moved[int.tryParse(parts.last)] : null;
-      if (left != null && right == left + 1) {
-        spacing['$left-$right'] = entry.value;
-      }
-    }
-    return (
-      {
-        for (final entry in alternativeWords.entries)
-          ?moved[entry.key]: entry.value,
-      },
-      spacing,
-    );
   }
 
   /// אימות state פר-מילה משוחזר (סשן/היסטוריה) מול הפיצול הנוכחי:
