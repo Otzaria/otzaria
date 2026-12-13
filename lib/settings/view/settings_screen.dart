@@ -374,7 +374,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
       desktopOnly: false,
     ),
     (
-      label: 'טקסט',
+      label: 'כתב',
       icon: OtzariaIcons.text_font_hebrew_24_regular,
       iconFilled: OtzariaIcons.text_font_hebrew_24_filled,
       pageBuilder: () => const TextSettingsTab(),
