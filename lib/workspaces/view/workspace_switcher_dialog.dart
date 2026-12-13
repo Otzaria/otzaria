@@ -8,6 +8,7 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -26,7 +27,10 @@ import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
 class WorkspaceSwitcherDialog extends StatefulWidget {
-  const WorkspaceSwitcherDialog({super.key});
+  const WorkspaceSwitcherDialog({super.key, this.cleanup});
+
+  /// ניקוי נתוני שולחן שנמחק; ברירת המחדל פועלת על מאגרי האפליקציה.
+  final WorkspaceDeleteCleanup? cleanup;
 
   @override
   State<WorkspaceSwitcherDialog> createState() =>
@@ -355,13 +359,28 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
     Workspace workspace,
   ) async {
     final workspaceBloc = context.read<WorkspaceBloc>();
+    final targetId = workspaceBloc.state.activeWorkspaceId;
+    final cleanup = widget.cleanup ?? WorkspaceDeleteCleanup();
+    final summary = await cleanup.summarize(workspace.id);
+    if (!context.mounted) return;
+    final moved = targetId == null
+        ? null
+        : workspaceDeleteMoveText(summary.bookmarks, summary.groups);
     final confirmed = await showWarningDialog(
       context: context,
       title: 'למחוק את שולחן העבודה?',
-      content: 'שולחן העבודה "${workspace.name}" והכרטיסיות שנשמרו בו יימחקו.',
+      content: [
+        'שולחן העבודה "${workspace.name}" והכרטיסיות שנשמרו בו יימחקו.',
+        ?moved,
+        if (summary.history > 0)
+          'היסטוריית הקריאה שלו (${summary.history}) תימחק.',
+      ].join('\n'),
       confirmText: 'מחק',
     );
     if (confirmed != true) return;
+    if (targetId != null) {
+      await cleanup.run(deletedId: workspace.id, targetId: targetId);
+    }
     workspaceBloc.add(RemoveWorkspace(workspace.id));
     UiSnack.show(NotesMessages.workspaceDeleted);
   }

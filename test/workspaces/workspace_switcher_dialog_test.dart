@@ -20,6 +20,7 @@ import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/view/workspace_switcher_dialog.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 
 import '../helpers/memory_settings_cache.dart';
 
@@ -480,8 +481,9 @@ void main() {
     Future<_TestWorkspaceBloc> pumpDialog(
       WidgetTester tester,
       Workspace active,
-      Workspace other,
-    ) async {
+      Workspace other, {
+      WorkspaceDeleteCleanup? cleanup,
+    }) async {
       final workspaceBloc = _TestWorkspaceBloc(
         WorkspaceState(
           workspaces: [active, other],
@@ -510,9 +512,11 @@ void main() {
             BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<NavigationBloc>.value(value: navigationBloc),
           ],
-          child: const MaterialApp(
-            locale: Locale('he', 'IL'),
-            home: Scaffold(body: WorkspaceSwitcherDialog()),
+          child: MaterialApp(
+            locale: const Locale('he', 'IL'),
+            home: Scaffold(
+              body: WorkspaceSwitcherDialog(cleanup: cleanup ?? _FakeCleanup()),
+            ),
           ),
         ),
       );
@@ -565,6 +569,65 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('למחוק את שולחן העבודה?'), findsOneWidget);
+    });
+
+    testWidgets('אישור המחיקה מציג מה יועבר ומה יימחק, ומריץ את הניקוי', (
+      tester,
+    ) async {
+      final active = Workspace(name: 'פעיל', tabs: const []);
+      final other = Workspace(name: 'אחר', tabs: const []);
+      final cleanup = _FakeCleanup(
+        const WorkspaceDeleteSummary(bookmarks: 3, groups: 1, history: 5),
+      );
+      final bloc = await pumpDialog(tester, active, other, cleanup: cleanup);
+      await tester.tap(
+        find.descendant(
+          of: card('אחר'),
+          matching: find.byIcon(FluentIcons.delete_24_regular),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('3 סימניות וסימנייה מרוכזת אחת'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('יועברו לשולחן הפעיל'), findsOneWidget);
+      expect(
+        find.textContaining('היסטוריית הקריאה שלו (5) תימחק'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      expect(cleanup.runs, [(other.id, active.id)]);
+      expect(
+        bloc.addedEvents.whereType<RemoveWorkspace>().single.workspaceId,
+        other.id,
+      );
+    });
+
+    testWidgets('ביטול המחיקה לא נוגע בנתונים', (tester) async {
+      final active = Workspace(name: 'פעיל', tabs: const []);
+      final other = Workspace(name: 'אחר', tabs: const []);
+      final cleanup = _FakeCleanup(
+        const WorkspaceDeleteSummary(bookmarks: 1),
+      );
+      final bloc = await pumpDialog(tester, active, other, cleanup: cleanup);
+      await tester.tap(
+        find.descendant(
+          of: card('אחר'),
+          matching: find.byIcon(FluentIcons.delete_24_regular),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('סימנייה אחת תועבר לשולחן הפעיל'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('ביטול'));
+      await tester.pumpAndSettle();
+      expect(cleanup.runs, isEmpty);
+      expect(bloc.addedEvents.whereType<RemoveWorkspace>(), isEmpty);
     });
 
     testWidgets('הפעיל במסגרת הבחירה, ורק התצוגה המקדימה שלו בצבע "נבחר"', (
@@ -734,3 +797,19 @@ Finder get _renameField => find.descendant(
   of: find.byType(GridView),
   matching: find.byType(RtlTextField),
 );
+
+class _FakeCleanup implements WorkspaceDeleteCleanup {
+  _FakeCleanup([this.summary = const WorkspaceDeleteSummary()]);
+
+  final WorkspaceDeleteSummary summary;
+  final runs = <(String, String)>[];
+
+  @override
+  Future<WorkspaceDeleteSummary> summarize(String workspaceId) async => summary;
+
+  @override
+  Future<void> run({
+    required String deletedId,
+    required String targetId,
+  }) async => runs.add((deletedId, targetId));
+}
