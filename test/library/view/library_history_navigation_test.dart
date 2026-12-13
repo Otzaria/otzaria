@@ -71,7 +71,10 @@ void main() {
     String? viewMode,
     TextDirection direction = TextDirection.rtl,
   }) async {
-    halacha = _folder('הלכה', books: [TextBook(title: 'שולחן ערוך')]);
+    halacha = _folder(
+      'הלכה',
+      books: [TextBook(title: 'שולחן ערוך', author: 'יוסף קארו')],
+    );
     tanach = _folder('תנ״ך', books: [TextBook(title: 'בראשית')]);
     library = Library(categories: [tanach, halacha]);
     for (final c in library.subCategories) {
@@ -225,6 +228,29 @@ void main() {
     await tester.tap(backButton);
     await settle(tester);
     expect(bloc.state.currentCategory, same(library));
+  });
+
+  testWidgets('חזרה למחבר מאפסת את שדה החיפוש ואת ההקלדה הממתינה', (
+    tester,
+  ) async {
+    await pump(tester);
+    await navigateTo(tester, halacha);
+    bloc.add(const ShowAuthorBooks('יוסף קארו'));
+    await settle(tester);
+    await navigateTo(tester, tanach);
+    expect(tester.widget<BarButton>(backButton).tooltip, contains('יוסף קארו'));
+
+    final searchField = find.byType(EditableText);
+    await tester.enterText(searchField, 'בראשית');
+    await tester.pump();
+    await tester.tap(backButton);
+    await settle(tester);
+
+    expect(bloc.state.currentCategory, same(halacha));
+    expect(bloc.state.activeAuthorFilter, 'יוסף קארו');
+    expect(bloc.state.searchResults?.single.title, 'שולחן ערוך');
+    expect(tester.widget<EditableText>(searchField).controller.text, isEmpty);
+    expect(tester.widget<BarButton>(forwardButton).tooltip, contains('תנ״ך'));
   });
 
   testWidgets('לחצני הצד של העכבר חוזרים וממשיכים', (tester) async {

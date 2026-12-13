@@ -287,6 +287,9 @@ class LibraryState extends Equatable {
     );
   }
 
+  /// המחבר שספריו מוצגים כעת; בהקלדת שאילתה התצוגה נסגרת.
+  String? get activeAuthorFilter => searchQuery == '' ? authorFilter : null;
+
   /// [clearPreviewBook] מאפס את התצוגה המקדימה (ספר ותיקייה); בלי הדגל null נשמר.
   LibraryState copyWith({
     Library? library,

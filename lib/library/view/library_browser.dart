@@ -596,6 +596,12 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       listeners: [
         BlocListener<LibraryBloc, LibraryState>(
           listenWhen: (previous, current) =>
+              current.activeAuthorFilter != null &&
+              previous.activeAuthorFilter != current.activeAuthorFilter,
+          listener: (_, _) => _resetSearchForAuthorView(),
+        ),
+        BlocListener<LibraryBloc, LibraryState>(
+          listenWhen: (previous, current) =>
               !identical(previous.library, current.library),
           listener: (_, _) => _refreshChronology(),
         ),
@@ -3505,10 +3511,14 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   }
 
   void _showAuthorBooks(String author) {
+    _resetSearchForAuthorView();
+    context.read<LibraryBloc>().add(ShowAuthorBooks(author));
+  }
+
+  void _resetSearchForAuthorView() {
     _searchDebounce?.cancel();
     _searchDebounce = null;
     context.read<FocusRepository>().librarySearchController.clear();
-    context.read<LibraryBloc>().add(ShowAuthorBooks(author));
   }
 
   void _openCategory(Category category) {
