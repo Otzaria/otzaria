@@ -53,7 +53,7 @@ class _FindRefPersonalOrderTileState extends State<FindRefPersonalOrderTile> {
       context: context,
       title: context.settingsText('איפוס הסדר האישי באיתור'),
       content: context.settingsText(
-        'האיתור ישכח אילו ספרים פתחת, והתוצאות יוצגו בסדר הרגיל.',
+        'האיתור ישכח אילו ספרים פתחת, והתוצאות יוצגו בסדר הרגיל. ההיסטוריה והסימניות לא יימחקו, ופתיחות חדשות מהאיתור יצטברו מחדש.',
       ),
       cancelText: context.settingsText('ביטול'),
       confirmText: context.settingsText('איפוס'),
@@ -71,9 +71,11 @@ class _FindRefPersonalOrderTileState extends State<FindRefPersonalOrderTile> {
       icon: FluentIcons.person_star_24_regular,
       title: context.settingsText('איתור מותאם אישית'),
       subtitle: context.settingsText(
-        enabled
-            ? 'ספרים שפתחת לאחרונה מהאיתור יוקדמו בתוצאות'
-            : 'תוצאות האיתור יוצגו בסדר הרגיל',
+        !enabled
+            ? 'תוצאות האיתור יוצגו בסדר הרגיל'
+            : FindRefPreferenceStore.hasData
+            ? 'ספרים שפתחת מהאיתור יוקדמו בין תוצאות מתאימות באותה מידה. אפשר לאפס בלחצן'
+            : 'ספרים שתפתח מהאיתור יוקדמו בהמשך בין תוצאות מתאימות באותה מידה',
       ),
       value: enabled,
       onChanged: _setEnabled,
