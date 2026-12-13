@@ -2671,7 +2671,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     // חייב להשתמש באותו חישוב כמו _syncWithMainText, אחרת ה-preview ייטען
     // בחלון קטן סביב יעד אחר, והסנכרון השוטף לא יוכל לגלול ליעד כי הוא
     // מחוץ לחלון שנטען.
-    return _syncIndex.targetIndexFor(logicalIndex);
+    return _syncIndex.targetIndexFor(
+      logicalIndex,
+      sourceRange: _commentarySourceRange(state),
+    );
   }
 
   Future<_LoadedCommentaryData?> _fetchFullCommentaryData(
@@ -3028,7 +3031,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     if (_content == null || _content!.isEmpty) return;
 
     // הטור עובר בין הטקסט ל"אין פירוש כאן" גם בגלילה, שאינה בונה אותו מחדש.
-    final noCommentary = _noCommentaryHere(state);
+    final sourceRange = _commentarySourceRange(state);
+    final noCommentary = _noCommentaryHere(state, sourceRange);
     if (noCommentary != _showsNoCommentary) {
       setState(() => _setNoCommentaryHere(noCommentary));
     }
@@ -3049,7 +3053,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
         : CommentarySyncHelper.getLogicalIndex(currentMainIndex, state.content);
 
     // חישוב האינדקס היעד במפרש — היצמדות לקישור הקודם הקרוב ביותר
-    final targetIndex = _syncIndex.targetIndexFor(logicalIndex);
+    final targetIndex = _syncIndex.targetIndexFor(
+      logicalIndex,
+      sourceRange: sourceRange,
+    );
 
     // אם אין קישור - לא מזיזים את המפרש
     if (targetIndex == null) {
@@ -3170,7 +3177,13 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       buildWhen: shouldRebuildIgnoringSelection,
       loadingWidget: const SizedBox(),
       builder: (context, state) {
-        _setNoCommentaryHere(_noCommentaryHere(state));
+        // סינון הבנייה מדלג על פליטות גלילה, לכן קוראים את המצב החי.
+        final current = context.read<TextBookBloc>().state;
+        if (current is TextBookLoaded) {
+          _setNoCommentaryHere(
+            _noCommentaryHere(current, _commentarySourceRange(current)),
+          );
+        }
         if (_showsNoCommentary) {
           return Container(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -3230,20 +3243,33 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     );
   }
 
-  /// חלון קישורים חדש נטען רק כשהנראה מתקרב לקצה הטעון, ולכן בודקים רק שורות
-  /// שבוודאות נטענו. אין בהן קישור של המפרש — אין לו פירוש בקטע זה.
-  bool _noCommentaryHere(TextBookLoaded state) {
-    if (_isNotesColumn || _superLinks != null) return false;
+  /// שולי הסנכרון שמכוסים גם כשהגלילה עדיין מתחת לסף הטעינה מחדש.
+  ({int start, int end})? _commentarySourceRange(TextBookLoaded state) {
     final visible = state.visibleIndices;
-    if (state.links.isEmpty || state.linksLoading || visible.isEmpty) {
-      return false;
-    }
-    if (!identical(_lastLinks, state.links)) _refreshRelevantLinks(state);
+    if (_isNotesColumn || _superLinks != null || visible.isEmpty) return null;
     const reload = TextBookBloc.linksReloadThresholdLines;
-    return !_syncIndex.hasSourceBetween(
-      visible.reduce(math.min) - TextBookBloc.linkLookBehindLines + reload,
-      visible.reduce(math.max) + TextBookBloc.linkLookAheadLines - reload,
+    return (
+      start: math.max(
+        0,
+        visible.reduce(math.min) - TextBookBloc.linkLookBehindLines + reload,
+      ),
+      end: visible.reduce(math.max) + TextBookBloc.linkLookAheadLines - reload,
     );
+  }
+
+  bool _noCommentaryHere(
+    TextBookLoaded state,
+    ({int start, int end})? range,
+  ) {
+    if (range == null) return false;
+    if (!identical(_lastLinks, state.links)) _refreshRelevantLinks(state);
+    if (_syncIndex.hasSourceBetween(range.start, range.end)) return false;
+    return _showsNoCommentary ||
+        context.read<TextBookBloc>().hasLoadedCommentaryRange(
+          widget.commentatorName,
+          range.start,
+          range.end,
+        );
   }
 
   void _setNoCommentaryHere(bool value) {

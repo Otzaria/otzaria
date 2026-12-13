@@ -97,36 +97,40 @@ class CommentarySyncIndex {
 
   /// האם יש קישור ששורת המקור שלו (מבוססת אפס) בין [first] ל-[last].
   bool hasSourceBetween(int first, int last) {
-    final firstLine = first + 1;
-    var low = 0;
-    var high = _targets.length;
-    while (low < high) {
-      final mid = low + (high - low) ~/ 2;
-      if (_targets[mid].sourceLine < firstLine) {
-        low = mid + 1;
-      } else {
-        high = mid;
-      }
-    }
-    return low < _targets.length && _targets[low].sourceLine <= last + 1;
+    final match = _lowerBound(first + 1);
+    return match < _targets.length && _targets[match].sourceLine <= last + 1;
   }
 
   /// מחזיר יעד מבוסס אפס לפי הקישור הקודם הקרוב או לפי הראשון כשאין קודם.
-  int? targetIndexFor(int logicalMainIndex) {
-    if (_targets.isEmpty) return null;
+  /// אם הוגדר [sourceRange], רק קישורים בטווח המקור הזה הם יעדים אפשריים.
+  int? targetIndexFor(
+    int logicalMainIndex, {
+    ({int start, int end})? sourceRange,
+  }) {
+    final first = sourceRange == null ? 0 : _lowerBound(sourceRange.start + 1);
+    if (first == _targets.length) return null;
 
-    final mainLine = logicalMainIndex + 1;
-    var low = 0;
+    final end = sourceRange?.end;
+    final mainLine = end != null && logicalMainIndex > end
+        ? end
+        : logicalMainIndex;
+    final next = _lowerBound(mainLine + 2, start: first);
+    final target = _targets[next == first ? first : next - 1];
+    if (end != null && target.sourceLine > end + 1) return null;
+    return target.targetLine - 1;
+  }
+
+  int _lowerBound(int sourceLine, {int start = 0}) {
+    var low = start;
     var high = _targets.length;
     while (low < high) {
       final mid = low + (high - low) ~/ 2;
-      if (_targets[mid].sourceLine <= mainLine) {
+      if (_targets[mid].sourceLine < sourceLine) {
         low = mid + 1;
       } else {
         high = mid;
       }
     }
-    final target = _targets[low == 0 ? 0 : low - 1];
-    return target.targetLine - 1;
+    return low;
   }
 }

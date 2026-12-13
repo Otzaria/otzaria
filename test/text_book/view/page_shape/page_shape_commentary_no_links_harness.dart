@@ -157,6 +157,99 @@ Future<({bool scrolled, bool opened})> rashiEmptyScrolledVsOpened(
   return (scrolled: scrolled, opened: empty.evaluate().isNotEmpty);
 }
 
+/// מעבר בתוך חלון טעון, מעבר כשהקישור הישן עדיין שמור, וחלון ריק לגמרי.
+Future<void> expectRashiTracksWindow(WidgetTester tester) async {
+  final root = Directory.systemTemp.createTempSync('7071-');
+  AppPaths.debugOverrideDataRootPath(root.path);
+  addTearDown(() async {
+    AppPaths.debugOverrideDataRootPath(null);
+    LibraryProviderManager.instance.resetForTesting();
+    await root.delete(recursive: true);
+  });
+  LibraryProviderManager.instance.resetForTesting();
+  final (bloc, tab) = await _pumpPageShape(
+    tester,
+    initialIndex: 925,
+    links: [_link(911, _left, 911), _link(1161, _left, 1161)],
+  );
+  final viewer = _viewerFor(_left);
+  final empty = find.text('אין $_left בקטע זה');
+  TextBookLoaded loaded() => bloc.state as TextBookLoaded;
+  await _pumpUntil(
+    tester,
+    () =>
+        viewer.evaluate().isNotEmpty &&
+        loaded().links.isNotEmpty &&
+        !loaded().linksLoading,
+  );
+  await tester.pump(const Duration(milliseconds: 250));
+  await tester.pump();
+
+  List<int> commentaryPositions() {
+    if (viewer.evaluate().isEmpty) return const [];
+    final pane = tester.widget<SimpleTextViewer>(viewer);
+    return pane.positionsListener!.itemPositions.value
+        .map((position) => position.index)
+        .toList();
+  }
+
+  Future<void> moveTo(int index) async {
+    unawaited(tab.lines.scrollToLine(index, duration: Duration.zero));
+    await _pumpUntil(
+      tester,
+      () => loaded().visibleIndices.contains(index) && !loaded().linksLoading,
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    expect(loaded().visibleIndices, contains(index));
+  }
+
+  final initialPositions = commentaryPositions();
+  await moveTo(990);
+  final gapIsEmpty = empty.evaluate().isNotEmpty;
+  expect(loaded().links.any((link) => link.index1 == 911), isTrue);
+  await moveTo(925);
+  final returnedPositions = commentaryPositions();
+
+  await moveTo(1100);
+  await _pumpUntil(
+    tester,
+    () => loaded().links.any((link) => link.index1 == 1161),
+  );
+  await tester.pump(const Duration(milliseconds: 250));
+  await tester.pump();
+  expect(loaded().links.map((link) => link.index1), containsAll([911, 1161]));
+  final nextPositions = commentaryPositions();
+
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump();
+  final (emptyBloc, _) = await _pumpPageShape(
+    tester,
+    initialIndex: 1770,
+    links: [_link(911, _left, 911), _link(1161, _left, 1161)],
+  );
+  await _pumpUntil(tester, () {
+    final state = emptyBloc.state as TextBookLoaded;
+    return state.shownCommentators?.contains(_left) == true &&
+        !state.linksLoading &&
+        (viewer.evaluate().isNotEmpty || empty.evaluate().isNotEmpty);
+  });
+  await tester.pump(const Duration(milliseconds: 250));
+  await tester.pump();
+  expect((emptyBloc.state as TextBookLoaded).links, isEmpty);
+
+  expect(
+    [
+      if (!initialPositions.contains(910)) 'initial target missing',
+      if (!gapIsEmpty) 'gap in loaded window shows commentary',
+      if (!returnedPositions.contains(910)) 'return target missing',
+      if (!nextPositions.contains(1160)) 'retained link overrides new target',
+      if (empty.evaluate().isEmpty) 'window without links shows commentary',
+    ],
+    isEmpty,
+  );
+}
+
 Future<void> _pumpUntilLinksLoaded(
   WidgetTester tester,
   TextBookBloc bloc,
