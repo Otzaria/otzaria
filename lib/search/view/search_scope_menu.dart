@@ -1140,7 +1140,8 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
 
   List<_MenuItem> _rootItems() {
     final categoryPart = _categoryPart;
-    // "נקה הכל" מוצג רק כשיש צמצום כלשהו (קטגוריה או ממד).
+    // "נקה הכל" פעיל רק כשיש צמצום כלשהו (קטגוריה או ממד). השורה קיימת
+    // תמיד: הופעתה בסימון הראשון דחפה את כל השורות מתחת לסמן (issue #7117).
     final isEverything = !_canSaveCurrent;
     // התיבה משקפת את חלק הקטגוריות בלבד, בעקביות עם התיקיות שבמסך הפנימי:
     // סט ריק = לא מסומן (אף שחיפוש בלי שום סינון עדיין רץ על הכול).
@@ -1149,13 +1150,12 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     final baseSelected = _selection.contains(FacetHelper.baseDimensionFacet);
 
     return [
-      if (!isEverything)
-        _MenuItem(
-          label: 'נקה הכל',
-          icon: FluentIcons.arrow_reset_24_regular,
-          check: null,
-          onTap: _clearAll,
-        ),
+      _MenuItem(
+        label: 'נקה הכל',
+        icon: FluentIcons.arrow_reset_24_regular,
+        check: null,
+        onTap: isEverything ? null : _clearAll,
+      ),
       _MenuItem(
         label: 'כל הספרים',
         icon: FluentIcons.library_24_regular,
@@ -1494,7 +1494,9 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
                           )
                         : TextStyle(
                             fontSize: 14,
-                            color: colorScheme.onSurface,
+                            color: item.isEnabled
+                                ? colorScheme.onSurface
+                                : Theme.of(context).disabledColor,
                           ),
                     maxLines: isFooter ? null : 1,
                     overflow: isFooter
