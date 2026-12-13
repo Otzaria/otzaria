@@ -2039,20 +2039,31 @@ class _ActiveWorkspaceName extends StatelessWidget {
         child: AppDragToMoveArea(
           child: SizedBox(
             height: AppDensity.of(context).captionHeight,
-            child: Center(
-              widthFactor: 1,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  // משני ובמשקל רגיל: פחות בולט מכותרת כרטיסיה.
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    // משני ובמשקל רגיל: פחות בולט מכותרת כרטיסיה.
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
+                // פס אפור שמבדיל את השם מהכרטיסיות, כמו המפרידים שבין
+                // הכרטיסיות עצמן.
+                SizedBox(
+                  height: 24,
+                  child: VerticalDivider(
+                    width: 17,
+                    thickness: 1,
+                    color: theme.colorScheme.outlineVariant,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
