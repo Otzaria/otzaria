@@ -19,6 +19,7 @@ import 'package:otzaria/empty_library/bloc/empty_library_event.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_state.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
+import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
 import 'package:path/path.dart' as path;
 import 'package:seforim_library_updater/seforim_library_updater.dart';
@@ -95,9 +96,9 @@ void main() {
         );
         bloc.add(DownloadLibraryRequested());
         expect(
-          (await waiting.timeout(const Duration(seconds: 5))
-                  as EmptyLibraryDownloading)
-              .message,
+          (await waiting.timeout(
+            const Duration(seconds: 5),
+          ) as EmptyLibraryDownloading).message,
           CommonMessages.waitingForWifi,
         );
         expect(fileRequests, 0);
@@ -114,6 +115,281 @@ void main() {
         expect(SettingsRepository().readSettings()['isOfflineMode'], isTrue);
       },
     );
+
+    group('מקום פנוי בהורדה ראשונית (#6443)', () {
+      Future<EmptyLibraryState> download({
+        Future<DiskSpaceInfo> Function(String dirPath)? diskSpaceProvider,
+        Future<String?> Function(int?)? downloadSpaceChecker,
+        LibraryDownloadExtractor extract = copyAsExtracted,
+        required Directory target,
+      }) async {
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        final bloc = EmptyLibraryBloc(
+          verifyDatabase: verifyFixtureDatabase,
+          httpClient: fakeLibraryReleaseClient(() => 'new db'),
+          defaultLibraryPathOverride: target.path,
+          diskSpaceProvider: diskSpaceProvider,
+          downloadSpaceChecker: downloadSpaceChecker,
+          extractCompressedDatabase: extract,
+          extractTarArchive: ignoreTarArchive,
+        );
+        addTearDown(bloc.close);
+        final done = bloc.stream.firstWhere(
+          (state) =>
+              state is EmptyLibraryError && state.errorMessage != null ||
+              state is EmptyLibraryDirectorySelected,
+        );
+        bloc.add(DownloadLibraryRequested());
+        return done.timeout(const Duration(seconds: 30));
+      }
+
+      test('אין די מקום בכונן → נחסם לפני ההורדה עם הודעה ברורה', () async {
+        final target = await Directory.systemTemp.createTemp('no-space-');
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (_) async =>
+              const DiskSpaceInfo(volumeId: 'C:\\', freeBytes: 1 << 20),
+        );
+        expect(state, isA<EmptyLibraryError>());
+        expect(
+          (state as EmptyLibraryError).errorMessage,
+          startsWith('אין מספיק מקום פנוי.'),
+        );
+        expect(File(path.join(target.path, 'seforim.db')).existsSync(), false);
+      });
+
+      test('ספרייה בכונן אחר מ-temp מורדת לכונן שלה, גם כש-temp קטן', () async {
+        final target = await Directory.systemTemp.createTemp('split-volume-');
+        final archives = <String>[];
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (dirPath) async =>
+              dirPath == Directory.systemTemp.path
+              ? const DiskSpaceInfo(volumeId: 'C:\\', freeBytes: 1 << 20)
+              : const DiskSpaceInfo(volumeId: 'D:\\', freeBytes: 1 << 40),
+          extract:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) {
+                archives.add(archivePath);
+                return copyAsExtracted(archivePath, outputPath, onProgress);
+              },
+        );
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+        expect(archives, isNotEmpty);
+        for (final archive in archives) {
+          expect(path.dirname(archive), '${target.path}.download');
+        }
+        final cache = Directory('${target.path}.download');
+        expect(
+          await cache.list().any((entry) => !entry.path.endsWith('.lock')),
+          isFalse,
+        );
+      });
+
+      test('שומר קבצים שהיו בתיקיית ההורדה לפני ההתקנה', () async {
+        final target = await Directory.systemTemp.createTemp('existing-cache-');
+        final cache = await Directory('${target.path}.download').create();
+        final personal = await File(
+          path.join(cache.path, 'personal.txt'),
+        ).writeAsString('personal data');
+
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (dirPath) async => DiskSpaceInfo(
+            volumeId: dirPath == Directory.systemTemp.path ? 'system' : 'books',
+            freeBytes: 1 << 40,
+          ),
+        );
+
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+        expect(await personal.readAsString(), 'personal data');
+      });
+
+      test('ספרייה שהיא נקודת עגינה אינה משתמשת בכונן האב', () async {
+        final target = await Directory.systemTemp.createTemp('mount-root-');
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (dirPath) async =>
+              dirPath == target.path || path.isWithin(target.path, dirPath)
+              ? const DiskSpaceInfo(volumeId: 'external', freeBytes: 1 << 40)
+              : const DiskSpaceInfo(volumeId: 'system', freeBytes: 1 << 20),
+          extract:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) {
+                expect(path.isWithin(target.path, archivePath), isTrue);
+                return copyAsExtracted(archivePath, outputPath, onProgress);
+              },
+        );
+
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+      });
+
+      test('סגירה בזמן בדיקת הכרך אינה מתחילה הורדה', () async {
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        final target = await Directory.systemTemp.createTemp('close-probe-');
+        final started = Completer<void>();
+        final release = Completer<DiskSpaceInfo>();
+        final eventFinished = Completer<void>();
+        final network = <Uri>[];
+        final bloc = EmptyLibraryBloc(
+          defaultLibraryPathOverride: target.path,
+          httpClient: MockClient((request) async {
+            network.add(request.url);
+            throw StateError('נשלחה בקשה לאחר סגירה');
+          }),
+          diskSpaceProvider: (_) {
+            if (!started.isCompleted) started.complete();
+            return release.future;
+          },
+          logError: (_, _, _) => eventFinished.complete(),
+        );
+        bloc.add(DownloadLibraryRequested());
+        await started.future;
+        final closed = bloc.close();
+        release.complete(DiskSpaceInfo.unknown);
+        await eventFinished.future.timeout(const Duration(seconds: 2));
+        await closed;
+        expect(network, isEmpty);
+      });
+
+      test('גיבוי שנקטע בין כרכים משאיר את הספרייה המקורית', () async {
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        final target = await Directory.systemTemp.createTemp('backup-full-');
+        final original = await File(
+          path.join(target.path, DatabaseConstants.databaseFileName),
+        ).writeAsString('complete original');
+        final io = IOOverrides.current!;
+        Object? backupError;
+        final state = await IOOverrides.runZoned(
+          () async {
+            final bloc = EmptyLibraryBloc(
+              defaultLibraryPathOverride: target.path,
+              httpClient: fakeLibraryReleaseClient(() => 'new db'),
+              logError: (_, error, _) => backupError = error,
+            );
+            addTearDown(bloc.close);
+            final result = bloc.stream.firstWhere(
+              (s) => s is EmptyLibraryError,
+            );
+            bloc.add(
+              UpdateLibraryRequested(
+                targetPath: target.path,
+                existingLibraryPath: target.path,
+              ),
+            );
+            return result.timeout(const Duration(seconds: 5));
+          },
+          createFile: (filePath) => filePath == original.path
+              ? _InterruptedBackupFile(original)
+              : io.createFile(filePath),
+        );
+
+        expect(
+          state.errorMessage,
+          LibraryMessages.libraryDownloadDiskFull,
+          reason: "$backupError",
+        );
+        expect(await original.readAsString(), 'complete original');
+        expect(
+          await Directory(EmptyLibraryBloc.dbBackupDirPath).exists(),
+          isFalse,
+        );
+      });
+
+      test('כשאי אפשר ליצור תיקייה ליד הספרייה, ההורדה נשארת ב-temp', () async {
+        final target = await Directory.systemTemp.createTemp(
+          'blocked-sibling-',
+        );
+        await File('${target.path}.download').writeAsString('not a folder');
+        final archives = <String>[];
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (dirPath) async => DiskSpaceInfo(
+            volumeId: dirPath == Directory.systemTemp.path ? 'C:\\' : 'D:\\',
+            freeBytes: 1 << 40,
+          ),
+          extract:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) {
+                archives.add(archivePath);
+                return copyAsExtracted(archivePath, outputPath, onProgress);
+              },
+        );
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+        expect(archives, isNotEmpty);
+        for (final archive in archives) {
+          expect(path.dirname(archive), Directory.systemTemp.path);
+        }
+      });
+
+      test('יצירת ה-bloc אינה בודקת מקום פנוי בכונן', () async {
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        var probes = 0;
+        final bloc = EmptyLibraryBloc(
+          diskSpaceProvider: (_) async {
+            probes++;
+            return DiskSpaceInfo.unknown;
+          },
+        );
+        addTearDown(bloc.close);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(probes, 0);
+      });
+
+      test('מקום פנוי לא ידוע אינו חוסם את ההורדה', () async {
+        final target = await Directory.systemTemp.createTemp('unknown-space-');
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (_) async => DiskSpaceInfo.unknown,
+        );
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+      });
+
+      test(
+        'הכונן התמלא בחיבור/חילוץ → הודעת חוסר מקום ולא שגיאה גולמית',
+        () async {
+          final target = await Directory.systemTemp.createTemp('disk-full-');
+          final state = await download(
+            target: target,
+            downloadSpaceChecker: (_) async => null,
+            extract:
+                (
+                  archivePath,
+                  outputPath,
+                  onProgress, {
+                  required maxOutputBytes,
+                  isCancelled,
+                }) async => throw FileSystemException(
+                  'writeFrom failed',
+                  outputPath,
+                  OSError(
+                    'There is not enough space on the disk',
+                    Platform.isWindows ? 112 : 28,
+                  ),
+                ),
+          );
+          expect(
+            (state as EmptyLibraryError).errorMessage,
+            LibraryMessages.libraryDownloadDiskFull,
+          );
+        },
+      );
+    });
 
     for (final backupState in ['none', 'orphaned', 'committed']) {
       test(
@@ -163,13 +439,25 @@ void main() {
               path.join(backup.path, 'משותף.pdf'),
             ).writeAsString('old release');
           }
+          var tarExtractions = 0;
+          final requestedUrls = <String>[];
+          final inner = fakeLibraryReleaseClient(() => 'new db');
           final bloc = EmptyLibraryBloc(
             verifyDatabase: verifyFixtureDatabase,
-            httpClient: fakeLibraryReleaseClient(() => 'new db'),
+            httpClient: MockClient((request) async {
+              requestedUrls.add(request.url.toString());
+              return http.Response.fromStream(
+                await inner.send(
+                  http.Request(request.method, request.url)
+                    ..headers.addAll(request.headers),
+                ),
+              );
+            }),
             defaultLibraryPathOverride: target.path,
             extractCompressedDatabase: copyAsExtracted,
             extractTarArchive:
                 (_, output, _, {required maxOutputBytes, isCancelled}) async {
+                  tarExtractions++;
                   final replacement = File(
                     path.join(
                       output,
@@ -209,15 +497,133 @@ void main() {
           );
           expect(
             await File(path.join(talmud, 'תוספות', 'משותף.pdf')).readAsString(),
-            'release content',
+            'user content',
+          );
+          expect(tarExtractions, 0);
+          expect(
+            requestedUrls.where((url) => url.contains('talmud_bavli')),
+            isEmpty,
           );
           expect(await Directory('$talmud.replaced').exists(), isFalse);
         },
       );
     }
 
+    for (final missingDb in [false, true]) {
+      test(
+        'PDF conflict keeps both entries and the ${missingDb ? 'restored' : 'active'} DB',
+        () async {
+          final target = await Directory.systemTemp.createTemp(
+            'legacy-pdf-conflict-',
+          );
+          final db = File(path.join(target.path, 'seforim.db'));
+          final originalDb = missingDb
+              ? File(path.join(EmptyLibraryBloc.dbBackupDirPath, 'seforim.db'))
+              : db;
+          await originalDb.parent.create(recursive: true);
+          await originalDb.writeAsString('original db');
+          final talmud = path.join(
+            target.path,
+            DatabaseConstants.talmudBavliFolderName,
+          );
+          await Directory(talmud).create();
+          final active = await File(path.join(talmud, 'notes'))
+              .writeAsString('active file');
+          final backedUp = File(
+            path.join('$talmud.replaced', 'notes', 'personal.pdf'),
+          );
+          await backedUp.parent.create(recursive: true);
+          await backedUp.writeAsString('personal backup');
+          await EmptyLibraryBloc.recoverOrphanedDbBackup(
+            target.path,
+            onlyIfDbMissing: missingDb,
+          );
+          expect(await backedUp.readAsString(), 'personal backup');
+          expect(await active.readAsString(), 'active file');
+          expect(await db.readAsString(), 'original db');
+        },
+      );
+    }
+
+    for (final download in [false, true]) {
+      test(
+        'PDF backup conflict leaves both trees intact during ${download ? 'download' : 'import'}',
+        () async {
+          await Settings.init(cacheProvider: MemoryCacheProvider());
+          final target = await Directory.systemTemp.createTemp('pdf-conflict-');
+          addTearDown(() => target.delete(recursive: true));
+          final db = File(path.join(target.path, 'seforim.db'));
+          await db.writeAsString('old db');
+          final name = DatabaseConstants.talmudBavliFolderName;
+          final active = Directory(path.join(target.path, name));
+          final backup = Directory('${active.path}.replaced');
+          await active.create();
+          await backup.create();
+          final activeNotes = File(path.join(active.path, 'notes'));
+          await activeNotes.writeAsString('active');
+          final backupNotes = File(
+            path.join(backup.path, download ? 'notes' : 'notes/personal.pdf'),
+          );
+          await backupNotes.parent.create(recursive: true);
+          await backupNotes.writeAsString('backup');
+          final backupOnly = File(path.join(backup.path, 'backup-only.pdf'));
+          await backupOnly.writeAsString('preserve in backup');
+
+          if (download) {
+            var extractedTalmud = false;
+            final bloc = EmptyLibraryBloc(
+              verifyDatabase: verifyFixtureDatabase,
+              httpClient: fakeLibraryReleaseClient(() => 'new db'),
+              defaultLibraryPathOverride: target.path,
+              extractCompressedDatabase: copyAsExtracted,
+              extractTarArchive:
+                  (_, _, _, {required maxOutputBytes, isCancelled}) async {
+                    extractedTalmud = true;
+                  },
+            );
+            addTearDown(bloc.close);
+            final finished = bloc.stream
+                .where(
+                  (s) =>
+                      s is EmptyLibraryDirectorySelected ||
+                      s is EmptyLibraryError,
+                )
+                .first;
+            bloc.add(DownloadLibraryRequested());
+            expect(
+              await finished.timeout(const Duration(seconds: 10)),
+              isA<EmptyLibraryDirectorySelected>(),
+            );
+            expect(extractedTalmud, isFalse);
+          } else {
+            final staging = await target.createTemp('staging-');
+            await File(path.join(staging.path, 'seforim.db'))
+                .writeAsString('new db');
+            final imported = File(path.join(staging.path, name, 'notes'));
+            await imported.parent.create(recursive: true);
+            await imported.writeAsString('imported');
+            expect(
+              await EmptyLibraryBloc.promoteStagedImport(
+                staging.path,
+                target.path,
+              ),
+              isFalse,
+            );
+          }
+          expect(await db.readAsString(), 'new db');
+          expect(await activeNotes.readAsString(), 'active');
+          expect(await backupNotes.readAsString(), 'backup');
+          expect(await backupOnly.readAsString(), 'preserve in backup');
+          expect(
+            await File(path.join(active.path, 'backup-only.pdf')).exists(),
+            isFalse,
+          );
+        },
+      );
+    }
+
     test(
-      'redownload output limit leaves existing Talmud content intact',
+      'redownload leaves oversized existing PDF untouched without extracting it',
       () async {
         await Settings.init(cacheProvider: MemoryCacheProvider());
         final target = await Directory.systemTemp.createTemp('talmud-limit-');
@@ -230,12 +636,16 @@ void main() {
         final userFile = File(path.join(talmud, 'הערות.pdf'));
         await userFile.parent.create();
         await userFile.writeAsBytes(List.filled(128, 7));
+        var tarExtractions = 0;
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: fakeLibraryReleaseClient(() => 'new db'),
           defaultLibraryPathOverride: target.path,
           extractCompressedDatabase: copyAsExtracted,
-          extractTarArchive: ignoreTarArchive,
+          extractTarArchive:
+              (_, _, _, {required maxOutputBytes, isCancelled}) async {
+                tarExtractions++;
+              },
           maxExtractedBytes: 64,
         );
         addTearDown(bloc.close);
@@ -248,10 +658,11 @@ void main() {
         bloc.add(DownloadLibraryRequested());
         expect(
           await finished.timeout(const Duration(seconds: 10)),
-          isA<EmptyLibraryError>(),
+          isA<EmptyLibraryDirectorySelected>(),
         );
         expect(await userFile.readAsBytes(), List.filled(128, 7));
-        expect(await db.readAsString(), 'old db');
+        expect(await db.readAsString(), 'new db');
+        expect(tarExtractions, 0);
         expect(await Directory('$talmud.replaced').exists(), isFalse);
         expect(
           await target.list().any(
@@ -475,10 +886,20 @@ void main() {
         httpClient: client,
         defaultLibraryPathOverride: tempDir.path,
         downloadConnectTimeout: const Duration(milliseconds: 20),
-        extractCompressedDatabase:
-            (a, o, p, {required maxOutputBytes, isCancelled}) async {},
-        extractTarArchive:
-            (a, o, p, {required maxOutputBytes, isCancelled}) async {},
+        extractCompressedDatabase: (
+          a,
+          o,
+          p, {
+          required maxOutputBytes,
+          isCancelled,
+        }) async {},
+        extractTarArchive: (
+          a,
+          o,
+          p, {
+          required maxOutputBytes,
+          isCancelled,
+        }) async {},
       );
       addTearDown(bloc.close);
 
@@ -489,7 +910,7 @@ void main() {
       bloc.add(DownloadLibraryRequested());
       final state = await error.timeout(const Duration(seconds: 1));
 
-      expect(state.errorMessage, contains('TimeoutException'));
+      expect(state.errorMessage, LibraryMessages.libraryDownloadFailed);
     });
 
     test('releaseTagFromUrl מחלץ תג מנתיב redirect של GitHub', () {
@@ -717,8 +1138,7 @@ void main() {
               'assets': [
                 {
                   'name': DatabaseConstants.talmudBavliArchiveFileName,
-                  'browser_download_url':
-                      'https://github.com/Otzaria/otzaria-library/releases/download/v5.0.0/talmud_bavli_latest.tar.zst',
+                  'browser_download_url': 'https://github.com/Otzaria/otzaria-library/releases/download/v5.0.0/talmud_bavli_latest.tar.zst',
                   'digest': 'sha256:$talmudDigest',
                   'size': talmudBytes.length,
                 },
@@ -772,8 +1192,7 @@ void main() {
             '',
             302,
             headers: const {
-              'location':
-                  'https://github.com/Otzaria/SeforimMagicIndexer/releases/download/v0.3.0/lexical-v2.db',
+              'location': 'https://github.com/Otzaria/SeforimMagicIndexer/releases/download/v0.3.0/lexical-v2.db',
             },
           );
         }
@@ -894,17 +1313,11 @@ void main() {
         File(path.join(tempDir.path, 'lexical.db.version')).readAsStringSync(),
         lexicalDigest,
       );
-      // גם לתלמוד נכתב סימון גרסה — digest של הנכס מה-API, כדי שבדיקות עדכון
-      // ישוו תוכן ולא תג (תגי otzaria-library מתחלפים כמעט יומית).
       expect(
-        File(
-          path.join(
-            tempDir.path,
-            DatabaseConstants.talmudBavliFolderName,
-            DatabaseConstants.talmudBavliVersionFileName,
-          ),
-        ).readAsStringSync(),
-        talmudDigest,
+        Directory(
+          path.join(tempDir.path, DatabaseConstants.talmudBavliFolderName),
+        ).existsSync(),
+        isFalse,
       );
     });
 
@@ -1126,9 +1539,13 @@ void main() {
                   outputPath,
                 ).writeAsBytes(const [1, 2, 3], flush: true);
               },
-          extractTarArchive:
-              (a, o, p, {required maxOutputBytes, isCancelled}) async =>
-                  fail('אסור לחלץ תלמוד כשהנכס לא קיים באף release'),
+          extractTarArchive: (
+            a,
+            o,
+            p, {
+            required maxOutputBytes,
+            isCancelled,
+          }) async => fail('אסור לחלץ תלמוד כשהנכס לא קיים באף release'),
         );
         addTearDown(bloc.close);
 
@@ -1244,7 +1661,6 @@ void main() {
         titles,
         containsAll(<String>[
           'מוריד את ספריית אוצריא',
-          'מוריד את התלמוד הבבלי',
           'מוריד את הקטלוגים',
           'מוריד מילון לחיפוש המקורב',
         ]),
@@ -1443,6 +1859,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -1541,6 +1958,7 @@ void main() {
       final bloc = EmptyLibraryBloc(
         verifyDatabase: verifyFixtureDatabase,
         httpClient: client,
+        downloadSpaceChecker: (_) async => null,
         defaultLibraryPathOverride: tempDir.path,
         extractCompressedDatabase:
             (
@@ -1725,6 +2143,7 @@ void main() {
             EmptyLibraryBloc(
               verifyDatabase: verifyFixtureDatabase,
               httpClient: client,
+              downloadSpaceChecker: (_) async => null,
               defaultLibraryPathOverride: tempDir.path,
               extractCompressedDatabase:
                   (
@@ -1926,6 +2345,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -2029,6 +2449,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -2135,6 +2556,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -3194,7 +3616,7 @@ void main() {
     );
 
     test(
-      'משתמש בכתובות ההורדה המדויקות של התלמוד, הקטלוג והמילון',
+      'משתמש בכתובות DB קטלוג ומילון ואינו מוריד תלמוד בבלי',
       () async {
         final tempDir = await Directory.systemTemp.createTemp(
           'otzaria-exact-urls-',
@@ -3292,8 +3714,9 @@ void main() {
         expect(File('$lexicalPath.next.version').existsSync(), isFalse);
         expect(
           requestedUrls,
-          containsAll([seforimUrl, talmudUrl, catalogUrl, lexicalUrl]),
+          containsAll([seforimUrl, catalogUrl, lexicalUrl]),
         );
+        expect(requestedUrls, isNot(contains(talmudUrl)));
       },
     );
 
@@ -3424,7 +3847,7 @@ void main() {
         final state = await failed.timeout(const Duration(seconds: 10));
         await foregroundWork.settled;
         expect(platform.calls, ['start', 'stop']);
-        expect(state.errorMessage, startsWith('שגיאה בהורדה:'));
+        expect(state.errorMessage, LibraryMessages.libraryDownloadFailed);
         expect(
           state.errorMessage,
           isNot(contains(LibraryMessages.downloadPausedResumable)),
@@ -3568,6 +3991,48 @@ class _UpdateLibraryBloc extends EmptyLibraryBloc {
       done?.completeError(error, stackTrace);
     }
   }
+}
+
+final class _InterruptedBackupFile implements File {
+  _InterruptedBackupFile(this.original);
+
+  final File original;
+
+  @override
+  String get path => original.path;
+
+  @override
+  bool existsSync() => original.existsSync();
+
+  @override
+  Future<bool> exists() => original.exists();
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) =>
+      original.delete(recursive: recursive);
+
+  @override
+  File renameSync(String newPath) => original.renameSync(newPath);
+
+  @override
+  Future<File> rename(String newPath) async => throw FileSystemException(
+    'Cross-device rename',
+    path,
+    OSError('Cross-device rename', Platform.isWindows ? 17 : 18),
+  );
+
+  @override
+  Future<File> copy(String newPath) async {
+    await File(newPath).writeAsString('partial');
+    throw FileSystemException(
+      'Short write',
+      newPath,
+      OSError('Disk full', Platform.isWindows ? 112 : 28),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 final class _IsolatedTempOverrides extends IOOverrides {

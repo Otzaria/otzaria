@@ -7,6 +7,7 @@ import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/utils/text/numeral_formats.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
+import 'package:otzaria/widgets/smart_text/line_direction.dart';
 import 'package:otzaria/widgets/smart_text/raised_markers.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
@@ -75,6 +76,12 @@ class TextRendererService {
 
     // 0b. הסרת גוף הערות inline (<i class="footnote">...</i>) - מוצגות כמפרש בצד.
     processed = notes.stripInlineNotes(processed, sourceOffsets: sourceOffsets);
+    if (settings.hideNoteMarkers) {
+      processed = notes.removeFootnoteMarkers(
+        processed,
+        sourceOffsets: sourceOffsets,
+      );
+    }
 
     // 1+2. טעמים וניקוד — בנפרד, כדי ש"בלי ניקוד, עם טעמים" יהיה אפשרי.
     processed = utils.removeMarks(
@@ -276,9 +283,7 @@ class TextRendererService {
             .where((element) => element.localName == 'sup')
             .map((element) => element.sourceSpan?.start.offset)
             .toSet();
-        if (!offsets.contains(
-          originalTags?.current.start ?? match.start,
-        )) {
+        if (!offsets.contains(originalTags?.current.start ?? match.start)) {
           return '<sup$attrs>$wrappedInner</sup>';
         }
       }
@@ -343,10 +348,15 @@ class TextRendererService {
     return '$isolateStart$innerHtml$isolateEnd';
   }
 
-  /// עוטף טקסט ב-div עם כיווניות RTL ו-justify
+  /// עוטף טקסט ב-div עם כיוון הבסיס של השורה ([lineBaseDirection]) ו-justify.
+  ///
+  /// שורה שעיקרה לועזית מקבלת `direction: ltr` ו-`text-align: left` (או
+  /// justify): בלי יישור מפורש היא יורשת את `right` ונשארת צמודה לימין.
   static String wrapWithRtlDiv(String text, {bool justifyText = true}) {
-    final textAlign = justifyText ? 'justify' : 'right';
-    return '<div style="text-align: $textAlign; direction: rtl;">$text</div>';
+    final ltr = isLtrDominantLine(text);
+    final textAlign = justifyText ? 'justify' : (ltr ? 'left' : 'right');
+    final direction = ltr ? 'ltr' : 'rtl';
+    return '<div style="text-align: $textAlign; direction: $direction;">$text</div>';
   }
 
   /// הגדרות שמשפיעות על טווחי החיפוש, לשימוש במטמון של [visitSearchHighlights].
@@ -373,6 +383,7 @@ class TextRendererService {
           : defaults.holyNameStyle,
       substituteDivineNames:
           includePostProcessing && settings.substituteDivineNames,
+      hideNoteMarkers: settings.hideNoteMarkers,
       searchText: search.searchText,
       sourceHighlight: includePostProcessing ? settings.sourceHighlight : null,
       currentSearchIndex: search.currentSearchIndex,

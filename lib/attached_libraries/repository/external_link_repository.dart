@@ -250,11 +250,21 @@ class ExternalLinkRepository {
     await AttachedLibraryRegistry.waitForPortablePaths();
     try {
       if (_withExternalLinks.isEmpty) return empty;
-      final counts = <(String, String, BookSource), int>{};
+      final counts =
+          <(String, String, BookSource), ({int count, Set<int> ids})>{};
       var maxLine = -1;
-      void add(String target, String type, BookSource targetSource, int line) {
+      void add(
+        String target,
+        String type,
+        BookSource targetSource,
+        int bookId,
+        int line,
+      ) {
         final key = (target, type, targetSource);
-        counts[key] = (counts[key] ?? 0) + 1;
+        final previous = counts[key];
+        final ids = previous?.ids ?? <int>{};
+        ids.add(bookId);
+        counts[key] = (count: (previous?.count ?? 0) + 1, ids: ids);
         if (line > maxLine) maxLine = line;
       }
 
@@ -263,6 +273,7 @@ class ExternalLinkRepository {
           row.targetTitle,
           row.connectionType,
           BookSource.tryParse(row.targetWireKey) ?? BookSource.official,
+          row.targetBookId,
           row.sourceLineIndex,
         );
       }
@@ -271,6 +282,7 @@ class ExternalLinkRepository {
           row.sourceTitle,
           LinkTypes.inverse(row.connectionType),
           BookSource.attached(row.sourceSlug),
+          row.sourceBookId,
           row.targetLineIndex,
         );
       }
@@ -281,8 +293,9 @@ class ExternalLinkRepository {
             LinkTargetSummary(
               targetTitle: target,
               connectionType: type,
-              linkCount: value,
+              linkCount: value.count,
               targetSource: targetSource,
+              targetBookIds: value.ids.toList(),
             ),
         ],
         maxSourceLine: maxLine + 1,
@@ -429,6 +442,20 @@ class ExternalLinkRepository {
     required int? categoryId,
     required BookSource source,
   }) async {
+    final sources = await commentatorTargetSources(
+      title: title,
+      categoryId: categoryId,
+      source: source,
+    );
+    return {for (final entry in sources.entries) entry.key: entry.value.first};
+  }
+
+  /// כל מקורות היעד לכל כותרת, כדי שמיון לא ישייך שנה לכותרת דו-משמעית.
+  Future<Map<String, Set<BookSource>>> commentatorTargetSources({
+    required String title,
+    required int? categoryId,
+    required BookSource source,
+  }) async {
     if (!source.isUser) {
       await AttachedLibraryRegistry.waitForPortablePaths();
     }
@@ -461,19 +488,21 @@ class ExternalLinkRepository {
     }
   }
 
-  final Map<String, Future<Map<String, BookSource>>> _commentatorSourcesCache =
-      {};
+  final _commentatorSourcesCache =
+      <String, Future<Map<String, Set<BookSource>>>>{};
 
-  Future<Map<String, BookSource>> _readCommentatorSources(
+  Future<Map<String, Set<BookSource>>> _readCommentatorSources(
     String title,
     int? categoryId,
     BookSource source,
   ) async {
-    final result = <String, BookSource>{};
+    final result = <String, Set<BookSource>>{};
     for (final row in await _forwardBookRows(title, categoryId, source)) {
       if (!LinkTypes.isDependentTextLink(row.connectionType)) continue;
       final target = BookSource.tryParse(row.targetWireKey);
-      if (target != null) result.putIfAbsent(row.targetTitle, () => target);
+      if (target != null) {
+        result.putIfAbsent(row.targetTitle, () => {}).add(target);
+      }
     }
     for (final row in await _reverseRows(
       title,
@@ -481,10 +510,9 @@ class ExternalLinkRepository {
       source,
       connectionType: LinkTypes.source,
     )) {
-      result.putIfAbsent(
-        row.sourceTitle,
-        () => BookSource.attached(row.sourceSlug),
-      );
+      result
+          .putIfAbsent(row.sourceTitle, () => {})
+          .add(BookSource.attached(row.sourceSlug));
     }
     return result;
   }

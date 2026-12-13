@@ -36,10 +36,12 @@ class SemanticVoteToggled extends SemanticResultsEvent {
   /// [SearchFeedbackVote.like] או [SearchFeedbackVote.dislike].
   final SearchFeedbackVote vote;
 
-  const SemanticVoteToggled(this.index, this.vote);
+  final int? searchId;
+
+  const SemanticVoteToggled(this.index, this.vote, {this.searchId});
 
   @override
-  List<Object?> get props => [index, vote];
+  List<Object?> get props => [index, vote, searchId];
 }
 
 /// סימון הקטע הקרוב לשאילתה בתוצאות [start]..[end] של החיפוש [searchId],

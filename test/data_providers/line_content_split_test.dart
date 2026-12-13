@@ -28,7 +28,7 @@ const _lines = [
   (11, 1, 'נוסח ממוזג א', 'טור א'),
   (12, 2, 'הלכות שבת פתיחה', 'טור ב'),
   (13, 3, 'נוסח ממוזג ג', 'טור ג'),
-  (14, 4, 'נוסח ממוזג ד', 'טור ד'),
+  (14, 4, '<b>(ד)</b> נוסח ממוזג ד', 'טור ד'),
 ];
 
 /// ספר שני עם תמונות מוטמעות: (id, lineIndex, content).
@@ -189,6 +189,17 @@ String _createDb(Directory dir, _Shape shape, {DynamicLibrary? zstd}) {
     db.execute(
       'INSERT INTO alt_toc_entry VALUES (3, 2, 3, 13, 0, 1), (4, 2, 4, 14, 1, 0)',
     );
+    // סעיפים בספר בלי בסיס מוצהר: שורה 4 כבר נפתחת ב-"(ד)".
+    db.execute("INSERT INTO tocText VALUES (5, 'סעיף ג'), (6, 'סעיף ד')");
+    db.execute("INSERT INTO alt_toc_structure VALUES (3, ?, 'Seifim')", [
+      _bookId,
+    ]);
+    db.execute(
+      'INSERT INTO alt_toc_entry VALUES (5, 3, 5, 13, 1, 0), (6, 3, 6, 14, 1, 0)',
+    );
+    db.execute(
+      'CREATE TABLE book_base_text (bookId INTEGER, baseBookId INTEGER)',
+    );
     if (shape == _Shape.compressed) _compressText(db, zstd!);
   } finally {
     db.close();
@@ -322,6 +333,34 @@ void main() {
         3: ['פרשת נח'],
         4: ['הלכות עירובין'],
       });
+    }, skip: skip);
+
+    test('${shape.label}: סמן סעיף שמשכפל את אות השורה מושמט', () {
+      Map<int, String> markers() =>
+          DatabaseLibraryProvider.loadInlineSectionMarksForTesting(
+            dbPath: dbPaths[shape]!,
+            bookTitle: _title,
+            categoryId: _categoryId,
+          ).markers;
+      expect(markers(), {3: 'סעיף ג'});
+
+      // בנושא-כלים "(ד)" הוא ס"ק, ולכן הסמן נשאר.
+      final writable = sqlite3.sqlite3.open(dbPaths[shape]!);
+      try {
+        writable.execute('INSERT INTO book_base_text VALUES (?, 2)', [_bookId]);
+      } finally {
+        writable.close();
+      }
+      expect(markers(), {3: 'סעיף ג', 4: 'סעיף ד'});
+
+      // מסד ישן בלי יכולת לזהות ספרי בסיס לא מסווג ספר כנושא-כלים.
+      final legacy = sqlite3.sqlite3.open(dbPaths[shape]!);
+      try {
+        legacy.execute('DROP TABLE book_base_text');
+      } finally {
+        legacy.close();
+      }
+      expect(markers(), {3: 'סעיף ג', 4: 'סעיף ד'});
     }, skip: skip);
 
     test('${shape.label}: LineDao מחזיר את אותן שורות ואותו תוכן', () async {

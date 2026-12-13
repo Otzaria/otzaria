@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'package:otzaria/printing/reader_print_delegate.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -10,6 +12,7 @@ import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:provider/provider.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
@@ -17,11 +20,13 @@ import 'package:otzaria/printing/page_shape_print_policy.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:otzaria/text_book/view/reader_export_actions.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_print.dart';
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// פותח את [screen] כדיאלוג שלא נסגר בלחיצה בחוץ. כל פתיחה של מסך ההדפסה
 /// בקורא הטקסט ובחלונית המפרשים שלו עוברת כאן.
 Future<void> showPrintingScreen(BuildContext context, PrintingScreen screen) =>
-    showDialog<void>(
+    showDialogUntilTornDown<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => screen,
@@ -62,20 +67,51 @@ void showBookPrintingScreen(
   );
 }
 
-/// הדפסת הספר מהקורא, לפי מדיניות ההדפסה של תצוגת צורת הדף.
+/// מדפיס את הבחירה הפעילה, ובהיעדרה את הספר לפי מצב התצוגה.
 mixin ReaderPrintActions<T extends StatefulWidget> on State<T> {
   TextBookTab get readerTab;
 
   /// צילום תצוגת צורת הדף להדפסה; null כשאין מה לצלם.
   Future<Uint8List?> capturePageShapeViewPng();
 
+  bool _selectionPrintPending = false;
+
   Future<void> handlePrintPress(TextBookLoaded state) async {
+    if (_selectionPrintPending) return;
     context.read<TourCubit>().recordInteraction(
       TourInteraction(type: TourInteractionType.printUsed),
     );
+    final selection = ReaderSelectionCopyRegistry.instance
+        .readerFor(
+          readerTab,
+          state.showPageShapeView
+              ? ReaderSelectionCopySurface.pageShape
+              : ReaderSelectionCopySurface.regular,
+        )
+        ?.capture();
+    if (selection != null) {
+      if (!selection.isCurrent()) return;
+      _selectionPrintPending = true;
+      try {
+        final request = await SelectedTextPrintRequest.capture(
+          state: selection.state,
+          selectedText: selection.plainText,
+          lineStart: selection.lineStart,
+          lineEnd: selection.lineEnd,
+          source: selection.source,
+          maxMatchingLineCount: selection.maxMatchingLineCount,
+        );
+        if (!mounted || request == null) return;
+        await showSelectedTextPrintingScreen(context, request);
+      } finally {
+        _selectionPrintPending = false;
+      }
+      return;
+    }
     var commentators = state.activeCommentators;
     var protection = state.protection;
     var useScreenshot = state.showPageShapeView;
+    if (await ReaderPrintDelegate.invoke(readerTab)) return;
     if (state.showPageShapeView) {
       final policy = await resolvePageShapePrintPolicy(
         mainProtection: state.protection,

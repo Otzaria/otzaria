@@ -95,6 +95,35 @@ void main() {
     expect(FindRefPreferenceStore.snapshot(), isNotNull);
   });
 
+  testWidgets('הכותרת המשנית מסבירה מה מוקדם, ורק כשנצבר מידע מזכירה איפוס', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap());
+    expect(
+      find.textContaining('בין תוצאות מתאימות באותה מידה'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('אפשר לאפס'), findsNothing);
+
+    FindRefPreferenceStore.recordOpen(_book);
+    await tester.pump();
+    expect(find.textContaining('ספרים שפתחת מהאיתור יוקדמו'), findsOneWidget);
+    expect(find.textContaining('אפשר לאפס'), findsOneWidget);
+  });
+
+  testWidgets('דיאלוג האיפוס מבהיר שההיסטוריה והסימניות נשארות', (
+    tester,
+  ) async {
+    FindRefPreferenceStore.recordOpen(_book);
+    await tester.pumpWidget(_wrap());
+    await tester.tap(find.byKey(_resetKey));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('ההיסטוריה והסימניות לא יימחקו'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('בלי נתונים אין לחצן איפוס', (tester) async {
     await tester.pumpWidget(_wrap());
     expect(find.byKey(_resetKey), findsNothing);

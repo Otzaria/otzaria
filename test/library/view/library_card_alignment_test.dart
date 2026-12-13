@@ -1,4 +1,8 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -28,6 +32,8 @@ Future<void> _pumpGrid(
   required double width,
   required Book book,
   bool showTopics = false,
+  List<(String, VoidCallback)> authorLinks = const [],
+  List<(String, VoidCallback)> pathLinks = const [],
   VoidCallback? onBookTap,
 }) async {
   tester.view.physicalSize = Size(width, 900);
@@ -70,6 +76,8 @@ Future<void> _pumpGrid(
             BookGridItem(
               book: book,
               showTopics: showTopics,
+              authorLinks: authorLinks,
+              pathLinks: pathLinks,
               onBookClickCallback: onBookTap ?? () {},
             ),
           ],
@@ -165,4 +173,62 @@ void main() {
       expect(tester.takeException(), isNull);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   }
+
+  testWidgets('מחברים בכרטיס צר מקבלים שתי שורות ושם מלא בריחוף', (
+    tester,
+  ) async {
+    final long = List.filled(12, 'רבי יוסף קארו').join(' ');
+    const short = 'רבי יואל';
+    await _pumpGrid(
+      tester,
+      width: 360,
+      book: TextBook(title: 'ספר', author: '$long, $short'),
+      authorLinks: [(long, () {}), (short, () {})],
+    );
+
+    final first = find.text(long);
+    final second = find.text(short);
+    final firstRect = tester.getRect(first);
+    final secondRect = tester.getRect(second);
+    final card = tester.getRect(find.byType(BookGridItem));
+    final paragraph = tester.renderObject<RenderParagraph>(first);
+    expect(paragraph.didExceedMaxLines, isTrue);
+    expect(secondRect.top, closeTo(firstRect.bottom, 0.5));
+    expect(secondRect.bottom, lessThan(card.bottom));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: firstRect.center);
+    await tester.pumpAndSettle();
+    expect(find.text(long), findsNWidgets(2));
+    await mouse.removePointer();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('נתיב בכרטיס תוצאה מנצל שלוש שורות בתוך הכרטיס', (
+    tester,
+  ) async {
+    final long = List.filled(12, 'הלכות תפילה').join(' ');
+    const short = 'ברכות';
+    await _pumpGrid(
+      tester,
+      width: 1200,
+      book: TextBook(title: 'ספר', categoryPath: '$long, $short'),
+      showTopics: true,
+      pathLinks: [(long, () {}), (short, () {})],
+    );
+
+    final first = tester.getRect(find.text(long));
+    final second = tester.getRect(find.text(short));
+    final card = tester.getRect(find.byType(BookGridItem));
+    final paragraph = tester.renderObject<RenderParagraph>(find.text(long));
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: long.length),
+      boxHeightStyle: ui.BoxHeightStyle.max,
+    );
+    expect(boxes.map((box) => box.top).toSet(), hasLength(2));
+    expect(second.top, closeTo(first.bottom, 0.5));
+    expect(card.bottom - second.bottom, closeTo(10, 0.5));
+    expect(find.byTooltip(long), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

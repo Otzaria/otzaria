@@ -15,6 +15,23 @@ class StartLibraryUpdate extends LibraryUpdateEvent {
   final bool automatic;
 }
 
+/// בקשה לעדכן מהמראה שבכונן, שהמשתמש אישר במפורש. אינה פונה לרשת, ולכן
+/// רצה גם במצב לא מקוון וגם כשעדכוני הספרים כבויים.
+///
+/// [started] מושלם ב-`true` כשהריצה התחילה, וב-`false` כשעדכון אחר פועל.
+class StartLibraryMirrorUpdate extends LibraryUpdateEvent {
+  const StartLibraryMirrorUpdate(this.mirror, {required this.started});
+
+  final LibraryMirror mirror;
+  final Completer<bool> started;
+}
+
+/// "נסה שוב" / "המשך" מתוך הודעת העדכון: בודק שוב באותו מקור שבו רצה העדכון
+/// האחרון (רשת או מראה).
+class RetryLibraryUpdate extends LibraryUpdateEvent {
+  const RetryLibraryUpdate();
+}
+
 /// אישור המשתמש לבצע הורדה מלאה (אחרי שהוצג גודל ההורדה).
 class ConfirmFullDownload extends LibraryUpdateEvent {
   const ConfirmFullDownload();

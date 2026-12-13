@@ -101,7 +101,9 @@ void main() {
             .replaceFirst(
               '{EXTRACTED_ROUTINES}',
               [
+                _routine(helper, 'function CopyPreservedDirectory('),
                 _routine(helper, 'function CopySemanticModelDirectory('),
+                _routine(helper, 'function CopyExistingPdfFiles('),
                 cleanupHelper,
                 swap,
               ].join('\n\n'),
@@ -124,10 +126,14 @@ void main() {
       });
 
       for (final scenario in {
+        'unrelated-tree-unreadable':
+            'upgrade does not enumerate unrelated linked or unreadable trees',
         'success': 'החלפת הספרייה משמרת את כל קבצי המודל ונתוני ההדגשה',
         'no-model': 'התקנה בלי מודל קודם אינה יוצרת מודל ריק',
         'empty-model': 'תיקיית מודל ריקה אינה מכשילה את העדכון',
         'copy-fails': 'כשל העתקת מודל משאיר את הספרייה והמודל המקוריים',
+        'pdf-copy-fails': 'כשל בשימור PDF קיים עוצר לפני החלפת הספרייה',
+        'orphaned-bavli': 'גיבוי PDF מהחלפה שנקטעה משוחזר בהתקנה',
         'mkdir-fails': 'כשל יצירת תיקיית המודל עוצר לפני החלפת הספרייה',
         'swap-fails': 'כשל בהחלפת הספרייה משחזר גם את המודל הקיים',
         'occupied-staging': 'תיקיות חילוץ וקובצי גיבוי קיימים נשמרים',
@@ -147,9 +153,6 @@ void main() {
         'custom-path-success': 'ספרים ואינדקס מותקנים לצד היעדים שנבחרו',
         'custom-path-extract-raises':
             'כשל בנתיב ספרים מותאם מנקה גם אינדקס בנתיב נפרד',
-        if (!variant.parts)
-          'tar-extract-aborts':
-              'כשל בחילוץ ארכיון ספרים מנקה גם קבצים שחולצו קודם',
         if (variant.parts) ...{
           'index-swap-fails': 'כשל בהחלפת האינדקס משחזר גם את הספרייה והמודל',
           'index-contains-library':

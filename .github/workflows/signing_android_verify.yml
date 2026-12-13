@@ -1,0 +1,182 @@
+name: Signing Android Verify
+
+# Real checks of the Android signing story with throw-away TEST keys and a tiny generated sample app
+# (never the full Otzaria build, never the production key):
+#   unit    the Python tests of the Android verifiers, with a real JDK
+#   aab     a sample AAB built with aapt2 + bundletool, signed with a test upload key, verified with
+#           jarsigner/keytool/bundletool and the Python reader; tampered, re-keyed, unsigned, extended AABs are refused
+#   bundle  the Android FULL bundle (multi-volume zip with the APK inside) built by the real pack script
+#   emulator  update compatibility on a REAL emulator (KVM): same key updates over the old app and keeps its data,
+#           another key is rejected with INSTALL_FAILED_UPDATE_INCOMPATIBLE; and the PUBLISHED Otzaria APK is
+#           installed, launched and checked against the keyring fingerprint
+# The remaining production check (updating the real app with the real key) can only be done by the key owner.
+
+on:
+  push:
+    branches:
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/android/**'
+      - 'tool/signing/cli.py'
+      - 'tool/signing/providers/existing_keystore.py'
+      - 'tool/signing/tests/test_android*.py'
+      - 'tool/release/pack_android_full.sh'
+      - '.github/workflows/signing_android_verify.yml'
+  pull_request:
+    branches:
+      - main
+      - dev
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/android/**'
+      - 'tool/signing/cli.py'
+      - 'tool/signing/providers/existing_keystore.py'
+      - 'tool/signing/tests/test_android*.py'
+      - 'tool/release/pack_android_full.sh'
+      - '.github/workflows/signing_android_verify.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-android-verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  RELEASE_REPO: Otzaria/otzaria
+  BUNDLETOOL_VERSION: 1.18.3
+  BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  unit:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: Python tests (real JDK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run the Android signing tests
+        working-directory: tool
+        shell: bash
+        run: python3 -m unittest signing.tests.test_android_aab signing.tests.test_android_full_bundle signing.tests.test_android_and_cli signing.tests.test_existing_keystore -v 2>&1 | tail -80
+
+  aab:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: AAB signature verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: bundletool (pinned by SHA-256)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" "https://github.com/google/bundletool/releases/download/$BUNDLETOOL_VERSION/bundletool-all-$BUNDLETOOL_VERSION.jar"
+          echo "$BUNDLETOOL_SHA256  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+          echo "BUNDLETOOL_JAR=$RUNNER_TEMP/bundletool.jar" >>"$GITHUB_ENV"
+      - name: Build, sign and verify sample bundles
+        run: bash tool/signing/android/ci_aab_scenario.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/aab" 2>&1 | tee "$RUNNER_TEMP/aab.log"; exit "${PIPESTATUS[0]}"
+
+  bundle:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: Android FULL bundle (multi-volume)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Pack, verify and tamper with sample FULL bundles
+        run: bash tool/signing/android/ci_full_bundle_scenario.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/full" 2>&1 | tee "$RUNNER_TEMP/full.log"; exit "${PIPESTATUS[0]}"
+
+  emulator:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: Update on a real emulator (API ${{ matrix.api }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build the sample app (v1/v2 with key A, v3 with key B)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/emu/real"
+          head -c 18 /dev/urandom | base64 | tr -d '/+=' >"$RUNNER_TEMP/emu/pass.txt"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/emu/pass.txt")"
+          for k in A B; do
+            keytool -genkeypair -keystore "$RUNNER_TEMP/emu/$k.jks" -storepass:file "$RUNNER_TEMP/emu/pass.txt" \
+              -keypass:file "$RUNNER_TEMP/emu/pass.txt" -alias "key$k" -keyalg RSA -keysize 2048 -validity 3650 \
+              -dname "CN=Otzaria TEST $k, O=Otzaria TEST" >/dev/null 2>&1
+          done
+          build() { bash tool/signing/android/sample_app.sh apk --out "$RUNNER_TEMP/emu/$1.apk" --version-code "$2" \
+            --keystore "$RUNNER_TEMP/emu/$3.jks" --alias "key$3" --pass-file "$RUNNER_TEMP/emu/pass.txt"; }
+          build a_v1 1 A; build a_v2 2 A; build b_v3 3 B
+          "$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | sort -V | tail -1)" verify --print-certs "$RUNNER_TEMP/emu/a_v2.apk" | head -3
+      - name: Download the published Otzaria APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)
+          echo "release: $tag"
+          gh release download "$tag" --repo "$RELEASE_REPO" --pattern '*.apk' --dir "$RUNNER_TEMP/emu/real"
+          ls -l "$RUNNER_TEMP/emu/real"
+      - name: Verify the published APK against the production keyring (no test fingerprints)
+        run: python3 tool/signing/cli.py verify-android --apk "$RUNNER_TEMP"/emu/real/*.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Run the update scenario on the emulator
+        uses: reactivecircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a # v2.37.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tool/signing/android/emulator_update_scenario.sh ${{ runner.temp }}/emu
+      - name: Upload the launch screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: emulator-launch-api${{ matrix.api }}
+          path: ${{ runner.temp }}/emu/otzaria-launch.png
+          if-no-files-found: ignore

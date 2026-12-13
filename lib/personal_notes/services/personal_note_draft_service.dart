@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -123,10 +124,15 @@ class PersonalNoteDraftService {
     if (raw == null) return null;
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      return PersonalNoteDraft.fromJson(decoded);
+      final draft = PersonalNoteDraft.fromJson(decoded);
+      if (draft.contentPlain.length <= personalNoteMaxLength) return draft;
     } catch (e) {
       return null;
     }
+    // טיוטה מגרסה שלפני התקרה תוקעת את העורך ששוחזר, ונקראת מ-Hive בכל
+    // הפעלה (#5133). העורך אינו נפתח איתה, ולכן גם לא ינקה אותה בעצמו.
+    unawaited(Settings.setValue<String?>(key, null));
+    return null;
   }
 
   Future<PersonalNoteDraft?> loadDraft({

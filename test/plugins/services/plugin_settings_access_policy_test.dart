@@ -10,9 +10,10 @@ void main() {
   group('חסום', () {
     const secrets = [
       SettingsRepository.keyProtectedModePasswordHash,
-      SettingsRepository.keyGoogleCalendarClientSecret,
+      // מפתח ישן שעדיין עשוי להימצא באחסון של התקנות קודמות.
+      'key-google-calendar-client-secret',
       SettingsRepository.keyGoogleCalendarCredentialsJson,
-      SettingsRepository.keyGoogleCalendarClientId,
+      'key-google-calendar-client-id',
       SettingsRepository.keyErrorReportSenderEmail,
     ];
 
@@ -38,6 +39,7 @@ void main() {
       'key-saved-alternative-words',
       'key-plugin-search-selections',
       FindRefPreferenceStore.scoresKey,
+      FindRefPreferenceStore.queriesKey,
       'sz:tracked_books',
       'sz:progress_by_id',
       SettingsRepository.keyCalendarEvents,

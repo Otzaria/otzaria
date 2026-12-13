@@ -142,6 +142,10 @@ class FakeBackend implements SemanticEngineBackend {
   final List<SemanticInstallRequest> installRequests = [];
   final List<SemanticCancelHandle> searchHandles = [];
   final List<SemanticSearchRequest> searchRequests = [];
+  final List<String> endedSessions = [];
+
+  @override
+  Future<void> endResultSession(String id) async => endedSessions.add(id);
 
   /// התשובה לחיפוש; `null` = [emptyResponse].
   SemanticSearchResponse? response;
@@ -285,6 +289,32 @@ class FakeBackend implements SemanticEngineBackend {
       libraryVersion: vectors.libraryVersion,
       libraryReleaseTag: vectors.libraryReleaseTag,
     );
+  }
+
+  /// כשלים למחיקות הבאות של הדור הקודם, לפי הסדר.
+  final List<SemanticFailure> retireFailures = [];
+  final List<String> retireDirs = [];
+  final List<String> retiredDirs = [];
+  Completer<void>? retireGate;
+  SemanticCancelHandle? retireCancel;
+
+  @override
+  Future<bool> retirePreviousGeneration(
+    String vectorsDir, {
+    required SemanticCancelHandle cancel,
+  }) async {
+    calls.add('retire');
+    retireDirs.add(vectorsDir);
+    retireCancel = cancel;
+    final gate = retireGate;
+    if (gate != null) await gate.future;
+    if (cancel.isCancelled) {
+      throw const SemanticFailure(SemanticFailureKind.cancelled);
+    }
+    if (retireFailures.isNotEmpty) throw retireFailures.removeAt(0);
+    if (vectors.recoveredFromPrevious) return false;
+    retiredDirs.add(vectorsDir);
+    return true;
   }
 
   @override

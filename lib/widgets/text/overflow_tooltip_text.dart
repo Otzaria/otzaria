@@ -68,6 +68,7 @@ class OverflowTooltipText extends StatelessWidget {
   final int maxLines;
   final TextAlign textAlign;
   final String? tooltipMessage;
+  final TooltipTriggerMode? triggerMode;
 
   /// null משתמש בזמן ההמתנה של ערכת הנושא.
   final Duration? waitDuration;
@@ -85,6 +86,7 @@ class OverflowTooltipText extends StatelessWidget {
     this.maxLines = 1,
     this.textAlign = TextAlign.start,
     this.tooltipMessage,
+    this.triggerMode,
     this.waitDuration = const Duration(milliseconds: 300),
     this.tooltipTheme,
     this.cache,
@@ -122,6 +124,7 @@ class OverflowTooltipText extends StatelessWidget {
           final tooltip = Tooltip(
             message: tooltipMessage ?? text,
             waitDuration: waitDuration,
+            triggerMode: triggerMode,
             child: child,
           );
           final theme = tooltipTheme;

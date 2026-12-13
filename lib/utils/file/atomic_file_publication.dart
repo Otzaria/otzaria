@@ -21,15 +21,18 @@ final _pendingPublications = <String, Future<void>>{};
 
 /// The producer must close its staging file before returning. Cancellation
 /// returns false; producer and filesystem failures retain their original error.
+/// [checkTarget] receives the resolved path before staging and before rename.
 Future<bool> publishFileAtomically({
   required DesktopSaveTarget target,
   required Future<void> Function(String stagingPath) producer,
   bool Function()? isCancelled,
+  Future<void> Function(String path)? checkTarget,
 }) async {
   if (isCancelled?.call() ?? false) return false;
   final requested = File(target.path).absolute;
   final parent = await requested.parent.resolveSymbolicLinks();
   final destination = File(p.join(parent, p.basename(requested.path)));
+  if (checkTarget != null) await checkTarget(destination.path);
   await _checkOverwrite(destination.path, target.overwriteApproved);
   if (isCancelled?.call() ?? false) return false;
 
@@ -87,6 +90,7 @@ Future<bool> publishFileAtomically({
       if (isCancelled?.call() ?? false) return false;
       await _checkOverwrite(destination.path, target.overwriteApproved);
       await preserveFilePublicationPermissions(destination.path, staging.path);
+      if (checkTarget != null) await checkTarget(destination.path);
       if (isCancelled?.call() ?? false) return false;
       // Same-directory rename has filesystem-specific guarantees. Never fall
       // back to writing over the destination when replacement fails.

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
+import 'package:otzaria/personal_notes/search/personal_notes_search_normalizer.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_import_export_service.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_service.dart';
@@ -40,21 +41,30 @@ PersonalNote _note(
   updatedAt: DateTime(2025, 1, 2),
 );
 
-Future<PersonalNote?> _readNoteInIsolate(String rootPath, String id) =>
-    Isolate.run(() async {
-      AppPaths.debugOverrideDataRootPath(rootPath);
-      await Settings.init(cacheProvider: MemoryCacheProvider());
-      await Settings.setValue(
-        SettingsRepository.keyDatabasesPath,
-        '$rootPath/databases',
-      );
-      final database = PersonalNotesDatabase.instance;
-      try {
-        return await database.getNote(id);
-      } finally {
-        await database.close();
-      }
-    });
+Future<PersonalNote?> _readNoteInIsolate(
+  String rootPath,
+  String id,
+  String libraryPath,
+) => Isolate.run(() async {
+  AppPaths.debugOverrideDataRootPath(rootPath);
+  await Settings.init(cacheProvider: MemoryCacheProvider());
+  await Settings.setValue(
+    SettingsRepository.keyDatabasesPath,
+    '$rootPath/databases',
+  );
+  final database = PersonalNotesDatabase.instance;
+  var ownsNormalizer = false;
+  try {
+    PersonalNotesSearchNormalizer.debugLibraryPath = libraryPath;
+    ownsNormalizer = await PersonalNotesSearchNormalizer.initializeInWorker(
+      libraryPath,
+    );
+    return await database.getNote(id);
+  } finally {
+    await database.close();
+    if (ownsNormalizer) PersonalNotesSearchNormalizer.disposeInWorker();
+  }
+});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -84,13 +94,25 @@ void main() {
     await database.insertNote(legacy);
     final db = await database.database;
     db.execute('ALTER TABLE personal_notes DROP COLUMN tags');
+    db.execute('DROP TRIGGER IF EXISTS notes_invalidate_cached_search');
+    db.execute('ALTER TABLE personal_notes DROP COLUMN content_search');
     await database.close();
 
+    final libraryPath = PersonalNotesSearchNormalizer.workerLibraryPath;
+    expect(libraryPath, isNotNull);
     final opened = await Future.wait([
-      for (var i = 0; i < 4; i++) _readNoteInIsolate(root.path, legacy.id),
+      for (var i = 0; i < 4; i++)
+        _readNoteInIsolate(root.path, legacy.id, libraryPath!),
     ]);
     expect(opened, everyElement(legacy));
     final migrated = await database.database;
+    expect(
+      migrated.select(
+        'SELECT content_search FROM personal_notes WHERE id = ?',
+        [legacy.id],
+      ).single['content_search'],
+      'תוכן ההערה',
+    );
     final column = migrated
         .select('PRAGMA table_info(personal_notes)')
         .singleWhere((row) => row['name'] == 'tags');

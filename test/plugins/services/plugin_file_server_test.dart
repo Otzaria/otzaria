@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
 import 'package:otzaria/plugins/services/plugin_file_server.dart';
@@ -9,7 +11,7 @@ import 'package:otzaria/plugins/services/plugin_remote_file_cache.dart';
 
 /// ה-frame-ancestors שמצופה לתוסף p1 בפלטפורמה הנוכחית: במק רק הסכימה הייעודית,
 /// ובשאר גם דפי file://.
-final _p1Ancestors = Platform.isMacOS
+String get _p1Ancestors => defaultTargetPlatform == TargetPlatform.macOS
     ? 'frame-ancestors otzaria-plugin://p1'
     : 'frame-ancestors otzaria-plugin://p1 file:';
 
@@ -221,6 +223,25 @@ void main() {
     expect(response.statusCode, 404);
     await response.drain();
   });
+
+  test(
+    'frame-ancestors uses the actual installation origin on a grant',
+    () async {
+      final pdf = await writeFile('book.pdf', '%PDF-1.4 fake');
+      const origin = 'otzaria-plugin-isolated://id-7031-install';
+      final reg = await server.register(
+        pluginId: 'p1',
+        canonicalPath: pdf.path,
+        frameAncestorOrigin: origin,
+      );
+      final response = await get(reg.url);
+      expect(
+        response.headers.value('content-security-policy'),
+        'frame-ancestors $origin',
+      );
+      await response.drain();
+    },
+  );
 
   test('revokeAllForPlugin מסיר רק את הקבצים של אותו תוסף', () async {
     final fileA = await writeFile('a.txt', 'a');

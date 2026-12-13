@@ -96,6 +96,60 @@ void main() {
     const installUri =
         'otzaria://plugin/install?url=https%3A%2F%2Fexample.com%2Fplugin.otzplugin';
 
+    test('לחיצה על קישור למסדי הספרים פותחת את היעד המוכר', () {
+      final uri = Uri.parse(
+        'otzaria://open/settings/library/attached-databases',
+      );
+      expect(
+        PluginDeepLinkPolicy.dispatchUriForUserNavigation(
+          uri,
+          _action(type: NavigationType.LINK_ACTIVATED, uri: uri.toString()),
+        ),
+        uri,
+      );
+    });
+
+    test('קישור מסדי הספרים ללא מחווה נחסם', () {
+      final uri = Uri.parse(
+        'otzaria://open/settings/library/attached-databases',
+      );
+      for (final action in [
+        _action(type: NavigationType.OTHER, hasGesture: false),
+        _action(),
+      ]) {
+        expect(
+          PluginDeepLinkPolicy.dispatchUriForUserNavigation(uri, action),
+          isNull,
+        );
+      }
+    });
+
+    test('קישור מסדי הספרים עם מחוות Android מותר', () {
+      final uri = Uri.parse(
+        'otzaria://open/settings/library/attached-databases',
+      );
+      expect(
+        PluginDeepLinkPolicy.dispatchUriForUserNavigation(
+          uri,
+          _action(hasGesture: true),
+        ),
+        uri,
+      );
+    });
+
+    test('גם מחווה אינה מתירה יעד הגדרות לא מוכר', () {
+      final uri = Uri.parse(
+        'otzaria://open/settings/system/attached-databases',
+      );
+      expect(
+        PluginDeepLinkPolicy.dispatchUriForUserNavigation(
+          uri,
+          _action(type: NavigationType.LINK_ACTIVATED),
+        ),
+        isNull,
+      );
+    });
+
     test('התקנת תוסף מרחוק מחייבת מחוות משתמש', () {
       expect(
         PluginDeepLinkPolicy.dispatchUriForUserNavigation(

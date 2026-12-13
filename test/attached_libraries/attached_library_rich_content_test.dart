@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -13,6 +14,7 @@ import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/file_system_library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
+import 'package:otzaria/data/data_providers/missing_link_file_log.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/migration/database/untrusted_database.dart';
@@ -374,6 +376,84 @@ void main() {
       },
     );
 
+    test('טעינה איטית של מסד מצורף אינה מקבעת דורות מהמסד הרשמי', () async {
+      final library = await attach(fullAttached('דורות מושהים'));
+      final source = library.source!;
+      const title = SeforimFixtureIds.rashiTitle;
+      final official = await utils.splitByEra([title]);
+      expect(official['ראשונים'], [title]);
+
+      final gate = Completer<void>();
+      final previousGate = AttachedLibraryRegistry.startupGate;
+      final previousTimeout = AttachedLibraryRegistry.openTimeout;
+      var reads = 0;
+      AttachedLibraryRegistry.startupGate = () {
+        reads++;
+        return gate.future;
+      };
+      AttachedLibraryRegistry.openTimeout = const Duration(milliseconds: 20);
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+        AttachedLibraryRegistry.startupGate = previousGate;
+        AttachedLibraryRegistry.openTimeout = previousTimeout;
+      });
+
+      await CommentaryService.preloadEras([
+        title,
+      ], source: source).timeout(const Duration(seconds: 3));
+      expect(
+        CommentaryService.getCachedBookEra(title, source: source),
+        CommentaryEra.other,
+      );
+      await CommentaryService.preloadEras([title], source: source);
+      expect(reads, 1);
+
+      AttachedLibraryRegistry.openTimeout = previousTimeout;
+      gate.complete();
+      await CommentaryService.preloadEras([title], source: source);
+      expect(
+        CommentaryService.getCachedBookEra(title, source: source),
+        CommentaryEra.acharonim,
+      );
+      expect(reads, 1);
+    });
+
+    test('איפוס מטמון בזמן טעינה מונע פרסום של דור מיושן', () async {
+      final library = await attach(fullAttached('דורות לאחר איפוס'));
+      final source = library.source!;
+      const title = SeforimFixtureIds.rashiTitle;
+      await utils.splitByEra([title]);
+
+      final entered = Completer<void>();
+      final gate = Completer<void>();
+      final previousGate = AttachedLibraryRegistry.startupGate;
+      AttachedLibraryRegistry.startupGate = () {
+        if (!entered.isCompleted) entered.complete();
+        return gate.future;
+      };
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+        AttachedLibraryRegistry.startupGate = previousGate;
+      });
+
+      final stale = CommentaryService.preloadEras([title], source: source);
+      await entered.future;
+      CommentaryService.clearEraCache();
+      // מוודאים שהדור הרשמי החדש כבר זמין לפני שהטעינה הישנה חוזרת.
+      await utils.splitByEra([title]);
+      gate.complete();
+      await stale;
+      expect(
+        CommentaryService.getCachedBookEra(title, source: source),
+        CommentaryEra.other,
+      );
+      await CommentaryService.preloadEras([title], source: source);
+      expect(
+        CommentaryService.getCachedBookEra(title, source: source),
+        CommentaryEra.acharonim,
+      );
+    });
+
     test("'כותרות': עוגן מאוחר נבדק מול הבן במסד המצורף", () async {
       final path = fullAttached('עוגן מאוחר');
       final db = sqlite3.sqlite3.open(path);
@@ -589,7 +669,34 @@ void main() {
     );
     expect(await provider.getLinkContent(link), 'תוכן מהקובץ');
     File(p.join(dir.path, 'txt', 'a.txt')).deleteSync();
+    final reports = <Map<String, String?>>[];
+    final reportArrived = Completer<void>();
+    MissingLinkFileLog.reportForTesting = (details) {
+      reports.add(details);
+      if (!reportArrived.isCompleted) reportArrived.complete();
+    };
+    addTearDown(MissingLinkFileLog.resetForTesting);
     expect(await provider.getLinkContent(link), 'שגיאה: הקובץ לא נמצא');
+    // רשומת אבחון אחת לספר, גם כשכמה כרטיסי מפרש נכשלים עליו.
+    expect(await provider.getLinkContent(link), 'שגיאה: הקובץ לא נמצא');
+    await reportArrived.future.timeout(const Duration(seconds: 1));
+    expect(reports, hasLength(1));
+    expect(reports.single, containsPair('Link target', 'קובץ טקסט'));
+    expect(
+      reports.single,
+      containsPair('Link source', library.source!.wireKey),
+    );
+    expect(
+      reports.single,
+      containsPair('Resolved source', library.source!.wireKey),
+    );
+    expect(reports.single, containsPair('Resolved fileType', 'txt'));
+    expect(reports.single, containsPair('Resolved by legacy title', 'false'));
+    expect(
+      reports.single,
+      containsPair('File path', p.join(dir.path, 'txt', 'a.txt')),
+    );
+    expect(reports.single, containsPair('Parent folder exists', 'true'));
   });
 
   test('בידוד: חיבור מוקשח ב-isolate דוחה כתיבה', () async {

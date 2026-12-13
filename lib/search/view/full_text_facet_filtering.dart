@@ -282,6 +282,7 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
               p.facetCounts != c.facetCounts ||
               p.currentFacets != c.currentFacets ||
               p.isCounting != c.isCounting ||
+              p.facetCountsPending != c.facetCountsPending ||
               (p.isLoading && p.results.isEmpty) !=
                   (c.isLoading && c.results.isEmpty) ||
               _filterQuery.text != _treeFilterQuery,
@@ -325,7 +326,9 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
                     extraRoots = _extraRootsFor(summary);
                   }
                 }
-                if (searchState.isCounting && counts.isEmpty) {
+                if ((searchState.isCounting ||
+                        searchState.facetCountsPending) &&
+                    counts.isEmpty) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 // הגדרת "תוצאות מ<מקור> קודמות/מאוחרות" קובעת גם את מיקום

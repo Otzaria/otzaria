@@ -87,19 +87,37 @@ class WorkflowWiringTest(unittest.TestCase):
         ):
             order = [n for n, _ in steps(self.jobs[job])]
             sign = order.index(f"Sign the Windows binaries ({arch})")
-            for step in ("Build differential updater helper", "Stamp installed release", "Stage zstd for small updates"):
+            # everything that goes into the tree (zstd.exe included, pinned by components.json) is there BEFORE the
+            # final signature, so the signed and verified tree is the packed one (test_windows_components)
+            for step in ("Build differential updater helper", "Stamp installed release", "Stage pinned third-party tools"):
                 self.assertLess(order.index(f"{step} ({arch})"), sign)
             for step in (zip_step, full, f"Generate application file manifest ({arch})"):
                 self.assertLess(sign, order.index(step))
         x64 = dict(steps(self.jobs["build_windows"]))
-        self.assertNotIn("Compress-Archive", x64["Stage zstd for small updates (x64)"])
-        self.assertIn(r"build\windows\x64\runner\Release\*", x64["Zip Windows build"])
+        self.assertNotIn("Stage zstd for small updates (x64)", x64, "zstd is staged only through the pinned third-party step")
+        self.assertIn(r'Compress-Archive -Path "build\windows\x64\runner\Release\*"', x64["Zip Windows build"])
 
-    def test_the_patched_engine_is_excluded_from_signing(self):
+    def test_the_installer_job_verifies_each_tree_with_the_key_that_signed_it(self):
+        # signing_validation: build_windows, build_windows_arm64 and build_windows_installer each create their own
+        # throw-away key, so the installer job cannot expect ITS key on a tree another job signed
+        for job in ("build_windows", "build_windows_arm64"):
+            self.assertIn("validation_windows_fingerprint: ${{ steps.validation_windows_key.outputs.fingerprint }}", self.jobs[job], job)
+        body = dict(steps(self.jobs["build_windows_installer"]))["Verify the signed trees the installers are built from"]
+        self.assertIn("X64_TREE_SIGNER", body)
+        self.assertIn("ARM64_TREE_SIGNER", body)
+        self.assertNotIn("-ExpectedSha256 $env:WINDOWS_SIGNING_SHA256", body)
+
+    def test_the_patched_engine_is_pinned_in_the_verification(self):
+        # flutter_windows.dll is not signed by Otzaria (components.json: class "engine"); the verifier
+        # compares it with the hash the build pinned instead of skipping it.
+        seen = 0
         for name in ("build_windows", "build_windows_arm64"):
             for step_name, body in steps(self.jobs[name]):
                 if step_name.startswith("Sign the Windows binaries"):
-                    self.assertIn("-Exclude flutter_windows.dll", body)
+                    seen += 1
+                    self.assertIn("-EngineSha256 $env:PATCHED_FLUTTER_DLL_SHA256", body)
+                    self.assertNotIn("-AllowUnsigned", body)
+        self.assertEqual(seen, 2)
 
     def test_macos_signs_before_manifest_dmg_and_zip(self):
         order = [n for n, _ in steps(self.jobs["build_macos"])]
@@ -158,11 +176,14 @@ class WorkflowWiringTest(unittest.TestCase):
         top = self.text.split("jobs:", 1)[0]
         self.assertNotIn("id-token", top)
         with_oidc = {n for n, b in self.jobs.items() if "id-token: write" in b}
-        self.assertEqual(with_oidc, self.ATTEST_JOBS | {"create_release"})
+        # trigger_google_play_deploy only passes the permission down: deploy-google-play.yml (a reusable workflow
+        # that now attests the AAB it uploads) cannot be granted more than its caller holds.
+        self.assertEqual(with_oidc, self.ATTEST_JOBS | {"create_release", "trigger_google_play_deploy"})
         for name in with_oidc:
             block = self.jobs[name]
             self.assertIn("attestations: write", block, name)
-            self.assertIn("contents: write", block, name)  # job-level permissions replace the inherited ones
+            # job-level permissions replace the inherited ones; the pass-through caller needs no write access
+            self.assertIn("contents: read" if name == "trigger_google_play_deploy" else "contents: write", block, name)
 
     def test_every_uploading_job_attests_its_record(self):
         for name in self.ATTEST_JOBS:
@@ -171,7 +192,9 @@ class WorkflowWiringTest(unittest.TestCase):
             attest = [t for n, t in steps(block) if n == "Attest the uploaded release assets"]
             self.assertEqual(len(attest), 1, name)
             self.assertIn("records: release-record", attest[0])
-            self.assertIn("needs.prepare_release.outputs.sign_release == 'true'", attest[0])
+            # provenance is independent of the signing keys: no signing key, no condition on sign_release
+            self.assertNotIn("sign_release", attest[0], name)
+            self.assertIn("github.repository == 'Otzaria/otzaria' || env.SIGNING_VALIDATION == 'true'", attest[0])
             self.assertNotIn("continue-on-error", attest[0], name)
             order = [n for n, _ in steps(block)]
             self.assertLess(order.index("Attest the uploaded release assets"), order.index("Upload release record"), name)
@@ -199,12 +222,15 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertIn("if: steps.subjects.outputs.present == 'true'", action)
 
     def test_the_signing_policy_runs_first_so_a_failure_stops_every_downstream_job(self):
-        order = [n for n, _ in steps(self.jobs["bump_version"])]
-        self.assertLess(order.index("Check the signing policy for this run"), order.index("Resolve the library release for this run"))
-        body = dict(steps(self.jobs["bump_version"]))["Check the signing policy for this run"]
+        order = [n for n, _ in steps(self.jobs["signing_preflight"])]
+        # nothing that can fail the run comes after the policy check; the last step only publishes the signing decision
+        self.assertEqual(order[-2:], ["Check the signing policy for this run", "Decide whether this release is signed"])
+        body = dict(steps(self.jobs["signing_preflight"]))["Check the signing policy for this run"]
         self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
         self.assertNotIn("${{", body.split("run:", 1)[1])  # values reach the script through env only
-        # every job that gates on the build stack depends on bump_version
+        # bump_version (which pushes a commit) waits for it; every job that gates on the build stack
+        # depends on bump_version, so a failed preflight stops everything before anything is built
+        self.assertIn("needs: [signing_preflight]", self.jobs["bump_version"])
         for name in ("build_windows", "build_linux", "build_android", "build_macos", "prepare_release"):
             self.assertIn("bump_version", self.jobs[name].split("steps:", 1)[0], name)
 
@@ -221,17 +247,39 @@ class WorkflowWiringTest(unittest.TestCase):
 
     def test_draft_only_runs_gate_without_publishing(self):
         publish = dict(steps(self.jobs["create_release"]))["Publish the release"]
-        self.assertIn('if: "!inputs.draft_only"', publish)
+        self.assertIn('if: "!inputs.draft_only && env.SIGNING_VALIDATION != \'true\'"', publish)
+        published = dict(steps(self.jobs["create_release"]))["Verify the published release is exactly what the gate verified"]
+        self.assertIn('if: "!inputs.draft_only && env.SIGNING_VALIDATION != \'true\'"', published)
         self.assertIn("is_latest: ${{ steps.publish.outputs.is_latest }}", self.jobs["create_release"])
         self.assertIn("fetch-depth: 2", self.jobs["create_release"])
 
+    ENVIRONMENT_JOBS = ("signing_preflight", "build_windows", "build_windows_arm64", "build_windows_installer",
+                        "build_macos", "build_linux", "create_release")
+
     def test_environment_opt_in_covers_secret_checks_and_signing(self):
-        for name in ("bump_version", "prepare_release", "build_windows", "build_windows_arm64",
-                     "build_windows_installer", "build_macos", "build_linux", "create_release"):
+        route = None
+        for name in self.ENVIRONMENT_JOBS:
             with self.subTest(job=name):
                 header = self.jobs[name].split("    steps:", 1)[0]
                 self.assertIn("vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'", header)
+                self.assertIn("github.repository == 'Otzaria/otzaria'", header)
+                self.assertIn("inputs.signing_validation != true", header)
                 self.assertIn("'production-signing' || ''", header)
+                # one expression, spelled the same in every job (the Linux job adds its RPM-only prefix)
+                expression = re.search(r"environment: >-\n\s+\$\{\{(.*?)\}\}", header, re.S).group(1)
+                expression = re.sub(r"\s+", " ", expression).replace("matrix.target == 'rpm' && ", "").strip()
+                route = route or expression
+                self.assertEqual(expression, route, name)
+
+    def test_only_the_jobs_that_hold_secrets_use_the_environment(self):
+        """The version PR uses the repository token; only signing jobs need the protected environment."""
+        with_environment = {n for n, b in self.jobs.items() if re.search(r"^    environment:", b, re.M)}
+        self.assertEqual(with_environment, set(self.ENVIRONMENT_JOBS))
+        self.assertNotIn("secrets.", self.jobs["bump_version"])
+        self.assertNotIn("secrets.", self.jobs["prepare_release"])
+        self.assertIn("needs.signing_preflight.outputs.sign_release", self.jobs["prepare_release"])
+        for name in with_environment - {"create_release"}:
+            self.assertNotIn("id-token", self.jobs["signing_preflight"])
 
     def test_release_signing_happens_after_the_manifest_and_before_publishing(self):
         order = [n for n, _ in steps(self.jobs["create_release"])]
@@ -241,12 +289,17 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertLess(sign, order.index("Publish the release"))
         body = dict(steps(self.jobs["create_release"]))["Sign the release manifests and publish the verification files"]
         # SHA256SUMS is built after the other signature files are uploaded, so it covers them
-        self.assertLess(body.index("--only manifest"), body.index("--only sums"))
-        self.assertLess(body.index("signing-record-1"), body.index("--only sums"))
-        self.assertIn('sign --fingerprint-out "$fingerprint_file"', body)
-        self.assertEqual(body.count('--fingerprint "$fingerprint"'), 2)
-        self.assertIn("check-draft", body)
+        self.assertIn("tool/signing/release/sign_and_upload.sh", body)
         self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
+        # the script is the one the real end-to-end validation workflow runs: SHA256SUMS is built after the
+        # other signature files are uploaded, so it covers them
+        script = (WORKFLOW.parents[2] / "tool" / "signing" / "release" / "sign_and_upload.sh").read_text(encoding="utf-8")
+        self.assertLess(script.index("--only manifest"), script.index("--only sums"))
+        self.assertLess(script.index("signing-record-1"), script.index("--only sums"))
+        self.assertIn("check-draft", script)
+        e2e = (WORKFLOW.parent / "signing_e2e_validation.yml").read_text(encoding="utf-8")
+        self.assertIn("tool/signing/release/sign_and_upload.sh", e2e)
+
 
 if __name__ == "__main__":
     unittest.main()

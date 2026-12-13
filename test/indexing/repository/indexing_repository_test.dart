@@ -1,4 +1,6 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
@@ -23,6 +25,7 @@ import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../support/fake_line_source_engine.dart';
 
@@ -35,6 +38,8 @@ import 'package:otzaria/indexing/models/index_check_scope.dart';
 import 'package:otzaria/indexing/models/index_commit_policy.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
+import 'package:otzaria/indexing/models/indexing_run_diagnostics.dart';
+import 'package:otzaria/indexing/repository/index_change_detector.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/indexing/utils/indexing_crash_canary.dart';
 import 'package:otzaria/indexing/utils/pdf_extraction_prefetcher.dart';
@@ -81,6 +86,80 @@ void main() {
   tearDown(() {
     IndexingCrashCanary.writeLog = ErrorLogFile.appendText;
     IndexingRepository.contentFingerprint = computeContentFingerprintBytes;
+  });
+  group('אבחון ריצות אינדוקס', () {
+    test('שתי ריצות שומרות תמונות מצב נפרדות ושלבי עבודה', () async {
+      final provider = _RecordingTantivyDataProvider(_RecordingSearchEngine());
+      final repository = _FakeExtractionRepository(provider);
+      final pdf = PdfBook(title: 'ראשון', path: 'first.pdf');
+      final text = TextBook(id: 62187, title: 'שני');
+      final library = Library(categories: [])..books.addAll([pdf, text]);
+      final first = await repository.runIndexing(
+        library,
+        books: [pdf],
+        onProgress: (_, _) {},
+      );
+      final firstDiagnostics = first.diagnostics!;
+      expect(firstDiagnostics.counters[IndexingCounter.pdfPages], 1);
+      expect(
+        firstDiagnostics.counters[IndexingCounter.documents],
+        greaterThan(0),
+      );
+      expect(
+        firstDiagnostics.stageTimes,
+        contains(IndexingStage.pdfExtraction),
+      );
+      expect(firstDiagnostics.stageTimes, contains(IndexingStage.engine));
+      expect(firstDiagnostics.stageTimes, contains(IndexingStage.commit));
+      final second = await repository.runIndexing(
+        library,
+        books: [text],
+        onProgress: (_, _) {},
+      );
+      expect(second.diagnostics!.counters[IndexingCounter.pdfPages], isNull);
+      expect(
+        second.diagnostics!.stageTimes,
+        contains(IndexingStage.sourceLoading),
+      );
+      expect(firstDiagnostics.counters[IndexingCounter.pdfPages], 1);
+      expect(firstDiagnostics, isNot(same(second.diagnostics)));
+    });
+
+    test('ביטול בזמן טעינת ספר שומר אבחון בלי כתיבת מסמכים', () async {
+      final provider = _RecordingTantivyDataProvider(_RecordingSearchEngine());
+      final repository = _CancelDuringLoadRepository(provider);
+      final book = TextBook(id: 62188, title: 'ביטול');
+      final result = await repository.runIndexing(
+        Library(categories: [])..books.add(book),
+        books: [book],
+        onProgress: (_, _) {},
+      );
+      expect(result.cancelled, isTrue);
+      expect(
+        result.diagnostics!.stageTimes,
+        contains(IndexingStage.sourceLoading),
+      );
+      expect(result.diagnostics!.counters[IndexingCounter.documents], isNull);
+    });
+
+    test('סריקה ללא שינוי שומרת זמן בדיקה בלי משאבי כתיבה', () async {
+      final provider = _RecordingTantivyDataProvider(_RecordingSearchEngine());
+      final repository = _FakeExtractionRepository(provider)
+        ..changeDetector = _EmptyDiagnosticsChangeDetector();
+      final book = TextBook(id: 62189, title: 'תואם');
+      provider.indexedFilePaths.add(BookIdentity.indexedFilePath(book));
+      final result = await repository.runIndexing(
+        Library(categories: [])..books.add(book),
+        books: const [],
+        check: IndexCheckScope.library,
+        onProgress: (_, _) {},
+      );
+      expect(result.completed, isTrue);
+      expect(result.indexedBooks, 0);
+      expect(result.diagnostics!.stageTimes, contains(IndexingStage.scan));
+      expect(result.diagnostics!.counters, isEmpty);
+      expect(result.diagnostics!.resourceDecisions, isEmpty);
+    });
   });
   group('הסתרות ואינדקס מלא', () {
     test('סטטוס כולל מהדורה גלויה מחוץ לעץ ומחריג קטגוריה מוסתרת', () async {
@@ -3084,6 +3163,60 @@ void main() {
       expect(provider.indexedFilePaths, {r'C:\missing\א.pdf'});
     });
 
+    test('PDF נספר בסף המסמכים לשמירת ביניים', () async {
+      IndexingRepository.newCommitPolicy = () => IndexCommitPolicy(maxDocs: 1);
+      addTearDown(
+        () => IndexingRepository.newCommitPolicy = IndexCommitPolicy.new,
+      );
+      final engine = _RecordingSearchEngine();
+      final provider = _RecordingTantivyDataProvider(engine);
+      final books = [
+        for (var i = 0; i < 2; i++) PdfBook(title: 'p$i', path: 'C:\\p$i.pdf'),
+      ];
+      final library = Library(categories: [])..books.addAll(books);
+      final commits = <List<String>>[];
+      engine.onCommit = () => commits.add([...engine.addedPdfTitles]);
+      final result = await _FakeExtractionRepository(provider)
+          .indexAllBooks(library, onProgress: (_, _) {});
+      expect(result.isClean, isTrue);
+      expect(commits.first, ['p0']);
+      expect(commits.last, ['p0', 'p1']);
+      expect(provider.indexedFilePaths, books.map((b) => b.path).toSet());
+    });
+
+    test('התאוששות PDF מחזירה חפיפה לאחר סיום החשוד', () async {
+      final temp = await io.Directory.systemTemp.createTemp('pdf_recovery_');
+      addTearDown(() => temp.delete(recursive: true));
+      final engine = _RecordingSearchEngine();
+      final provider = _RecordingTantivyDataProvider(engine)
+        ..activeIndexPath = '${temp.path}/index';
+      final books = [
+        for (var i = 0; i < 3; i++) PdfBook(title: 'p$i', path: 'C:\\p$i.pdf'),
+      ];
+      io.File('${provider.activeIndexPath}.in_flight.json')
+          .writeAsStringSync(jsonEncode({books.first.path: 1}));
+      final repository = _CanaryExtractionRepository(provider);
+      final extractedDuringWrite = <String, List<String>>{};
+      engine.onPdfAdded = (title) =>
+          extractedDuringWrite[title] = [...repository.extractedTitles];
+      final result = await repository.indexAllBooks(
+        Library(categories: [])..books.addAll(books),
+        onProgress: (_, _) {},
+      );
+      expect(result.isClean, isTrue);
+      expect(extractedDuringWrite['p0'], [
+        'p0',
+      ], reason: 'החשוד מבודד מהספרים הבאים');
+      expect(extractedDuringWrite['p1'], [
+        'p0',
+        'p1',
+        'p2',
+      ], reason: 'החילוץ הבא כבר הוזנק בזמן כתיבת השני');
+      expect(engine.addedPdfTitles, ['p0', 'p1', 'p2']);
+      expect(repository.extractedTitles, ['p0', 'p1', 'p2']);
+      expect(provider.indexedFilePaths, books.map((b) => b.path).toSet());
+    });
+
     for (final recoveringCommitted in [false, true]) {
       test(
         'חילוצי PDF מוקדמים ללא כפילות (${recoveringCommitted ? 'אחרי קריסה וסמן חתום' : 'ריצה בריאה'})',
@@ -5064,6 +5197,18 @@ class FakeTantivyDataProvider implements TantivyDataProvider {
   }
 }
 
+class _EmptyDiagnosticsChangeDetector implements IndexChangeDetector {
+  @override
+  Future<List<Book>?> detectChanged(
+    List<Book> candidates, {
+    required Library library,
+    required bool Function() isCancelled,
+    required Future<void> Function() waitWhilePaused,
+    void Function(Book book)? onMetadataOnlyChanged,
+    void Function(int processed, int total)? onProgress,
+  }) async => const [];
+}
+
 class _FakeSearchEngine implements SearchEngine {
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -5257,7 +5402,10 @@ class _FakeExtractionRepository extends IndexingRepository {
   }
 
   @override
-  Future<PdfExtraction> extractPdfPagesGuarded(PdfBook book) async {
+  Future<PdfExtraction> extractPdfPagesGuarded(
+    PdfBook book, {
+    void Function(PdfIndexingProgress? progress)? onProgress,
+  }) async {
     extractedTitles.add(book.title);
     _activeExtractions++;
     peakConcurrentExtractions = max(
@@ -5301,15 +5449,33 @@ class _FakeExtractionRepository extends IndexingRepository {
   }
 }
 
+class _CanaryExtractionRepository extends _FakeExtractionRepository {
+  _CanaryExtractionRepository(super.provider);
+
+  @override
+  Future<PdfExtraction> extractPdfPagesGuarded(
+    PdfBook book, {
+    void Function(PdfIndexingProgress? progress)? onProgress,
+  }) {
+    if (IndexingCrashCanary.current?.begin(book.path) == false) {
+      throw const IndexingCrashedBefore();
+    }
+    return super.extractPdfPagesGuarded(book, onProgress: onProgress);
+  }
+}
+
 class _GatedPdfExtractionRepository extends _FakeExtractionRepository {
   _GatedPdfExtractionRepository(super.provider, this.extractionGate);
 
   final Future<void> extractionGate;
 
   @override
-  Future<PdfExtraction> extractPdfPagesGuarded(PdfBook book) async {
+  Future<PdfExtraction> extractPdfPagesGuarded(
+    PdfBook book, {
+    void Function(PdfIndexingProgress? progress)? onProgress,
+  }) async {
     await extractionGate;
-    return super.extractPdfPagesGuarded(book);
+    return super.extractPdfPagesGuarded(book, onProgress: onProgress);
   }
 }
 
@@ -5569,12 +5735,11 @@ StampChangeDetector _textDetector(
 }) => StampChangeDetector(
   repository,
   loadSourceHashes: (_) async => sourceHashes ?? BookSourceHashes.none,
-  metadataFingerprint:
-      ({
-        required String title,
-        required String topics,
-        List<String>? extraFacets,
-      }) => metadataOf?.call(title) ?? _metadata,
+  metadataFingerprint: ({
+    required String title,
+    required String topics,
+    List<String>? extraFacets,
+  }) => metadataOf?.call(title) ?? _metadata,
   textMatchesIndex: fingerprintOf == null || loadText == null
       ? null
       : (book, textHash) async {

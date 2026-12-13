@@ -30,8 +30,7 @@ extension SearchModePresentation on SearchMode {
       'חיפוש מתקדם מאפשר קידומות, סיומות, מילים חילופיות ומרווחים בין מילים.',
     SearchMode.exact =>
       'חיפוש מדויק מחפש את המילים כפי שהוקלדו, בלי התאמות מקורבות.',
-    SearchMode.fuzzy =>
-      'חיפוש מקורב מרשה התאמות דומות ושיבושי כתיב קלים לפי מרחק החיפוש.',
+    SearchMode.fuzzy => 'חיפוש מקורב מוצא מילים דומות בכתיב או בנטייה, לפי מרחק החיפוש. לחיפוש לפי משמעות השתמשו בחיפוש החכם.',
   };
 }
 
@@ -43,8 +42,7 @@ extension SearchScopePresentation on SearchScope {
   };
 
   String get tooltip => switch (this) {
-    SearchScope.wordDistance =>
-      'המילים מופיעות עם מגבלת מילים ביניהן, לפי הסדר — אלא אם בוטל "שמור על סדר המילים המקורי".',
+    SearchScope.wordDistance => 'המילים מופיעות עם מגבלת מילים ביניהן, לפי הסדר — אלא אם בוטל "שמור על סדר המילים המקורי".',
     SearchScope.sameParagraph =>
       'כל מילות החיפוש נמצאות באותה פסקה, בכל סדר ובכל מרחק.',
     SearchScope.sameSection =>
@@ -152,7 +150,8 @@ class SearchConfiguration {
     this.distance = 0,
     this.proximityScope = SearchScope.wordDistance,
     this.searchMode = SearchMode.advanced,
-    this.sortBy = ResultsOrder.catalogue,
+    // סדר הדורות מעמיד את המקור לפני המפרשים שמצטטים אותו.
+    this.sortBy = ResultsOrder.generation,
     this.numResults = 100,
     this.currentFacets = const ["/"],
     this.searchScopeFacets = const ["/"],
@@ -314,7 +313,7 @@ class SearchConfiguration {
       sortBy: enumFrom(
         ResultsOrder.values,
         map['sortBy'],
-        ResultsOrder.catalogue,
+        const SearchConfiguration().sortBy,
       ),
       numResults: map['numResults'] ?? 100,
       currentFacets: List<String>.from(map['currentFacets'] ?? ["/"]),

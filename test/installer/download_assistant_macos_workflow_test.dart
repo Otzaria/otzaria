@@ -129,6 +129,11 @@ void main() {
         contains('swift build -c release --arch arm64 --arch x86_64'),
       );
       expect(buildScript, contains('lipo -archs'));
+      // Ad-hoc ("-") unless the release workflow supplies a signing identity.
+      expect(
+        buildScript,
+        contains(r'codesign --force --sign "${MACOS_SIGNING_IDENTITY:--}"'),
+      );
       expect(buildScript, contains('<string>12.0</string>'));
       expect(buildScript, contains('<string>he</string>'));
       expect(buildScript, contains('מסייע הורדה לאוצריא'));

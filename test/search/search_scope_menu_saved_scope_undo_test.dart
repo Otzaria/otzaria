@@ -12,6 +12,7 @@ import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
+
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -79,9 +80,26 @@ Future<void> main() async {
             matching: find.byType(InkWell),
           )
           .first;
-      await tester.tap(
-        find.descendant(of: row, matching: find.byType(IconButton)),
+      await tester.scrollUntilVisible(
+        find.descendant(
+          of: find.byType(SuperListView),
+          matching: find.text(deletedName),
+        ),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(SuperListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
+      await tester.pumpAndSettle();
+      final delete = find.descendant(
+        of: row,
+        matching: find.byType(IconButton),
+      );
+      expect(delete.hitTestable(), findsOneWidget);
+      await tester.tap(delete);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 

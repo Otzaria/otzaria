@@ -1,8 +1,10 @@
 // הפאנל נגלל ב-ContextOverlayPanel; כאן נדרשת מעטפת גלילה מקבילה.
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_commentary_font_slider.dart';
@@ -35,7 +37,9 @@ void main() {
     String? currentBottom,
     String? currentBottomRight,
     String? heCategories,
+    String bookTitle = 'בראשית',
     List<String> availableCommentators = const ['רש"י על בראשית'],
+    Map<String, int> commentatorDeathYears = const {},
     Map<String, String> superCommentatorParents = const {},
   }) async {
     await tester.pumpWidget(
@@ -48,7 +52,8 @@ void main() {
               body: SingleChildScrollView(
                 child: PageShapeSettingsPanel(
                   availableCommentators: availableCommentators,
-                  bookTitle: 'בראשית',
+                  commentatorDeathYears: commentatorDeathYears,
+                  bookTitle: bookTitle,
                   heCategories: heCategories,
                   currentWorkspaceId: currentWorkspaceId,
                   currentLeft: currentLeft,
@@ -96,6 +101,29 @@ void main() {
         ),
       ),
   ];
+
+  testWidgets('מיון צורת הדף משתמש בשנים שאומתו למפרשי הספר', (tester) async {
+    await Settings.setValue(
+      SettingsRepository.keyBookSortOrder,
+      BookSortOrder.chronological.name,
+    );
+    const titles = ['מפרש אישי בשם משותף', 'מפרש רשמי'];
+    await pumpPanel(tester, availableCommentators: titles);
+    await tester.pumpAndSettle();
+
+    Iterable<String> entries() =>
+        commentatorFields(tester).first.entries
+            .map((entry) => entry.value)
+            .where(titles.contains);
+
+    expect(entries(), titles);
+    await pumpPanel(
+      tester,
+      availableCommentators: titles,
+      commentatorDeathYears: const {'מפרש רשמי': 1500},
+    );
+    expect(entries(), titles.reversed);
+  });
 
   testWidgets('פאנל פתוח מתעדכן בכל ארבע הבחירות ושומר ערכים גלויים בלבד', (
     tester,
@@ -346,6 +374,16 @@ void main() {
 
     expect(notified, greaterThan(0));
     expect(find.widgetWithText(FilledButton, 'מסכת שבת'), findsOneWidget);
+  });
+
+  testWidgets('בלי שרשרת קטגוריות לא מוצעת קטגוריה מתוך כותרת הספר', (
+    tester,
+  ) async {
+    // מפתח שנגזר מהכותרת נקרא כהגדרה של קטגוריה בשם הזה.
+    await pumpPanel(tester, bookTitle: 'תוספתא, ברכות');
+    await tester.pumpAndSettle();
+
+    expect(find.text('קטגוריה'), findsNothing);
   });
 
   testWidgets('הגדלת גודל הגופן נשמרת מיידית ומפעילה עדכון חי', (tester) async {

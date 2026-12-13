@@ -12,6 +12,9 @@ import 'package:otzaria/widgets/misc/ui_label_nudge.dart';
 class AppDropdownField<T> extends StatefulWidget {
   final T? value;
   final List<AppMenuEntry<T>> entries;
+
+  /// פעולות קבועות בראש התפריט, מעל הרשימה הנגללת; לעולם אינן מסומנות כנבחרות.
+  final List<AppMenuEntry<T>> pinnedEntries;
   final ValueChanged<T?>? onSelected;
 
   /// [InputDecoration.labelText] מוצג כתווית מעל השדה ונקרא יחד עמו בקורא
@@ -49,6 +52,7 @@ class AppDropdownField<T> extends StatefulWidget {
     required this.value,
     required this.entries,
     required this.onSelected,
+    this.pinnedEntries = const [],
     this.decoration,
     this.semanticLabel,
     this.enabled = true,
@@ -109,7 +113,11 @@ class _AppDropdownFieldState<T> extends State<AppDropdownField<T>> {
     final metrics =
         Theme.of(context).extension<AppMenuMetrics>() ??
         AppMenuMetrics.create(compactMenus: false);
-    final computed = calculateAppMenuPreferredWidth(metrics, widget.entries);
+    final computed = calculateAppMenuPreferredWidth(
+      metrics,
+      [...widget.pinnedEntries, ...widget.entries],
+      textScaler: MediaQuery.textScalerOf(context),
+    );
     return max(computed, widget.menuMinWidth ?? 0.0);
   }
 
@@ -117,7 +125,7 @@ class _AppDropdownFieldState<T> extends State<AppDropdownField<T>> {
     if (_menuOpen ||
         !widget.enabled ||
         widget.onSelected == null ||
-        widget.entries.isEmpty) {
+        (widget.entries.isEmpty && widget.pinnedEntries.isEmpty)) {
       return;
     }
     final anchorContext = _anchorKey.currentContext;
@@ -160,6 +168,10 @@ class _AppDropdownFieldState<T> extends State<AppDropdownField<T>> {
                         ),
                       )
                       .toList(),
+              pinnedItemsBuilder: (metrics) => [
+                for (final entry in widget.pinnedEntries)
+                  buildAppPopupMenuItem<T>(context, entry, metrics, null),
+              ],
             );
     } finally {
       _menuOpen = false;
@@ -178,10 +190,11 @@ class _AppDropdownFieldState<T> extends State<AppDropdownField<T>> {
 
   @override
   Widget build(BuildContext context) {
+    assert(widget.pinnedEntries.isEmpty || !widget.enableSearch);
     final effectiveEnabled =
         widget.enabled &&
         widget.onSelected != null &&
-        widget.entries.isNotEmpty;
+        (widget.entries.isNotEmpty || widget.pinnedEntries.isNotEmpty);
 
     final selectedEntry = _selectedEntry;
     final customLabelWidget = widget.selectedBuilder?.call(

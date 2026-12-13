@@ -248,6 +248,66 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
+  // issue #6728: עוגן לכל עמוד — שורה בתוך העמוד שייכת לעמוד של העוגן שלפניה
+  // ---------------------------------------------------------------------------
+  group('PageMap — anchor per amud (issue #6728)', () {
+    // העוגנים האמיתיים של שבת (ספרייה v41): כותרות תוכן העניינים בטקסט מול
+    // מתאר ה-PDF של "תלמוד בבלי/שבת.pdf".
+    final m = PageMap(
+      [173, 174, 175, 176, 177],
+      [2092, 2102, 2111, 2119, 2129],
+    );
+
+    test('השורה מהדיווח ("שבת, פט., ה") נפתחת בפט. ולא בפט:', () {
+      expect(m.textToPdf(2116), 175);
+    });
+
+    test('כל שורות העמוד, מהכותרת ועד לפני העמוד הבא, באותו עמוד', () {
+      for (var line = 2111; line < 2119; line++) {
+        expect(m.textToPdf(line), 175, reason: 'line $line');
+      }
+      expect(m.textToPdf(2119), 176);
+      for (var line = 2092; line < 2102; line++) {
+        expect(m.textToPdf(line), 173, reason: 'line $line');
+      }
+    });
+
+    test('העמוד הראשון והאחרון', () {
+      expect(m.textToPdf(2092), 173);
+      expect(m.textToPdf(2128), 176);
+      expect(m.textToPdf(2129), 177);
+      expect(m.textToPdf(3000), 177);
+    });
+
+    test('מעבר PDF←טקסט←PDF חוזר לאותו עמוד', () {
+      for (var page = 173; page <= 177; page++) {
+        expect(m.textToPdf(m.pdfToText(page)!), page, reason: 'page $page');
+      }
+    });
+  });
+
+  group('PageMap — anchors several pages apart (issue #6728)', () {
+    // עוגן לכל פרק: 10 שורות על פני 3 עמודים, 3⅓ שורות לעמוד.
+    final m = PageMap([10, 13], [100, 110]);
+
+    test('שורה שייכת לעמוד שבו היא מתחילה', () {
+      expect(m.textToPdf(101), 10); // 10.3
+      expect(m.textToPdf(102), 10); // 10.6
+      expect(m.textToPdf(103), 10); // 10.9
+      expect(m.textToPdf(104), 11); // 11.2
+      expect(m.textToPdf(109), 12); // 12.7
+    });
+
+    test('עמוד נפתח בשורה הראשונה שמתחילה בו, והמעבר חזרה עקבי', () {
+      expect(m.pdfToText(11), 104); // 103.3
+      expect(m.pdfToText(12), 107); // 106.7
+      for (var page = 10; page <= 13; page++) {
+        expect(m.textToPdf(m.pdfToText(page)!), page, reason: 'page $page');
+      }
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // buildPageMapFromAnchors – full-path matching
   // ---------------------------------------------------------------------------
   group('buildPageMapFromAnchors – full-path match', () {
@@ -552,9 +612,11 @@ void main() {
       expect(m.textToPdf(90), 5);
       expect(m.textToPdf(135), 6);
 
-      // Midpoint interpolation: index 22 is halfway between 0 and 45
-      expect(m.textToPdf(22), 3); // still on page 3 (rounds down)
-      expect(m.textToPdf(23), 4); // crosses to page 4 (rounds up)
+      // Every line of an amud stays on its page until the next anchor
+      // (issue #6728: rounding sent the second half to the next amud).
+      expect(m.textToPdf(22), 3);
+      expect(m.textToPdf(23), 3);
+      expect(m.textToPdf(44), 3);
 
       expect(m.pdfToText(3), 0);
       expect(m.pdfToText(4), 45);

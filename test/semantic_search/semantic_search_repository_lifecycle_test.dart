@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:crypto/crypto.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_release.dart';
@@ -11,6 +12,7 @@ import 'package:otzaria/semantic_search/repository/semantic_search_repository.da
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:path/path.dart' as p;
+
 import 'semantic_test_support.dart';
 
 class DelayedOpenBackend extends FakeBackend {
@@ -187,6 +189,7 @@ void main() {
         modelReleases: {SemanticQuantization.int8: release},
       );
       await expectLater(repo.ensureOpen(), throwsA(isA<SemanticFailure>()));
+      expect(repo.availability.isUsable, isFalse);
       await repo.enableAndDownload();
       expect(downloads.urls, ['https://model.test/graph.onnx']);
       downloads.urls.clear();

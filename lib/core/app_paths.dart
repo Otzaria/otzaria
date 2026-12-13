@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -6,6 +7,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/core/directory_writability.dart';
+import 'package:otzaria/core/error_log_file.dart';
 
 enum InstallMode { systemWide, perUser }
 
@@ -35,6 +37,22 @@ class AppPaths {
   /// ה-executable במקום בתיקיית המשתמש (APPDATA וכדומה). רלוונטי לדסקטופ
   /// בלבד.
   static const String portableMarkerFileName = 'portable.marker';
+
+  /// נכתב ליד ה-executable ע"י מתקין Windows כשבזמן ההתקנה otzaria.org לא
+  /// ענה — אותה בדיקה שקובעת אם להתקין את חנות התוספים (issue #6996).
+  static const String offlineInstallMarkerFileName = 'offline_install.marker';
+
+  /// מצב מנותק לפי המתקין, רק כשהמשתמש עוד לא בחר בעצמו: בחירה קיימת (גם
+  /// "מקוון") אינה נדרסת בעדכון.
+  static Future<void> applyInstallerOfflineMode() async {
+    if (Settings.containsKey(SettingsRepository.keyOfflineMode)) return;
+    final marker = p.join(
+      p.dirname(_resolvedExecutable),
+      offlineInstallMarkerFileName,
+    );
+    if (!File(marker).existsSync()) return;
+    await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+  }
 
   /// שם תיקיית הנתונים במצב נייד. לא 'data' — תיקייה בשם זה כבר קיימת
   /// ליד ה-executable בחבילות Flutter ל-Windows ול-Linux (flutter_assets).
@@ -971,6 +989,9 @@ class AppPaths {
     return p.join(await _writableDatabasesDirectory(), fileName);
   }
 
+  // נפילה שכבר נרשמה ל-errors.txt; כל פתיחת מסד עוברת בנתיב הזה.
+  static final Set<String> _loggedUnwritableDatabases = {};
+
   /// תיקיית המסדים הפעילה: המועדפת כשהיא כתיבה, ואחרת זו שבאחסון הפנימי.
   ///
   /// הנפילה דביקה מעצמה — מרגע ש-`<dataRoot>/databases` נוצרה,
@@ -982,7 +1003,13 @@ class AppPaths {
     final internal = p.join(await getDataRootPath(), 'databases');
     if (p.equals(internal, preferred)) return preferred;
 
-    debugPrint('[AppPaths] תיקיית המסדים $preferred אינה כתיבה — $internal');
+    if (_loggedUnwritableDatabases.add(preferred)) {
+      ErrorLogFile.appendInBackground(
+        title: '[AppPaths] תיקיית המסדים אינה כתיבה',
+        error: preferred,
+        details: {'נפילה אל': internal},
+      );
+    }
     await _copyPersonalDatabases(preferred, internal);
     return internal;
   }

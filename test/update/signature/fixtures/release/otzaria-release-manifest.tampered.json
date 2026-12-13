@@ -1,0 +1,59 @@
+{
+  "components": [
+    {
+      "assets": [
+        {
+          "kind": "single",
+          "name": "otzaria-windows.exe",
+          "releaseTag": "1.0.0+5",
+          "repository": "Otzaria/otzaria",
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "size": 27
+        }
+      ],
+      "id": "otzaria-windows"
+    },
+    {
+      "assets": [
+        {
+          "kind": "split",
+          "manifestAsset": "otzaria-library.manifest.json",
+          "name": "otzaria-library.bin",
+          "parts": [
+            {
+              "name": "otzaria-library.part-001",
+              "sha256": "2b4d1ac7cba0f6450774c95b31428ef386959cf6370e8ef0a03c9d3444670ed6",
+              "size": 16
+            },
+            {
+              "name": "otzaria-library.part-002",
+              "sha256": "ddabd318d0ba637bc5500c639be68548adc6e6d3a02fabaaad4dd88baafad8b0",
+              "size": 16
+            }
+          ],
+          "releaseTag": "1.0.0+5",
+          "repository": "Otzaria/otzaria",
+          "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "size": 32
+        }
+      ],
+      "id": "otzaria-library"
+    },
+    {
+      "assets": [
+        {
+          "kind": "single",
+          "name": "zmanenu.zip",
+          "releaseTag": "9",
+          "repository": "Otzaria/zmanenu",
+          "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "size": 5
+        }
+      ],
+      "id": "zmanenu"
+    }
+  ],
+  "releaseTag": "1.0.0+5",
+  "releaseVersion": "1.0.0",
+  "schemaVersion": 1
+}

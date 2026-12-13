@@ -48,6 +48,28 @@ bool _always(PdfBook book) => true;
 
 void main() {
   group('PdfExtractionPrefetcher.fill', () {
+    test('התאוששות מעכבת סריקה וחידוש אינו מדלג על ספר', () async {
+      final extractor = _ControlledExtractor();
+      var recovering = true;
+      final prefetcher = PdfExtractionPrefetcher(
+        extract: extractor.call,
+        canPrefetch: () => !recovering,
+        fileSizeOf: (_) async => 0,
+      );
+      addTearDown(prefetcher.dispose);
+      final books = [_pdf('p0'), _pdf('p1')];
+      await prefetcher.fill(books, 0, shouldPrefetch: _always);
+      expect(extractor.started, isEmpty);
+      recovering = false;
+      await prefetcher.fill(books, 0, shouldPrefetch: _always);
+      expect(extractor.started, ['p0']);
+      await extractor.finish('p0');
+      prefetcher.takeReady();
+      await prefetcher.fill(books, 0, shouldPrefetch: _always);
+      expect(extractor.started, ['p0', 'p1']);
+      await extractor.finish('p1');
+    });
+
     test('ברירת המחדל משאירה רק חילוץ יחיד בטיסה', () async {
       final extractor = _ControlledExtractor();
       final prefetcher = PdfExtractionPrefetcher(

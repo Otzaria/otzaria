@@ -1,3 +1,5 @@
+import 'package:otzaria/settings/engine/settings_event.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -40,6 +42,11 @@ class CommentatorsListViewState extends State<CommentatorsListView> {
       buildWhen: _shouldRebuild,
       builder: (context, state) {
         return CommentatorsSelectionPanel(
+          sortOrder: context.select(
+            (SettingsBloc bloc) => bloc.state.bookSortOrder,
+          ),
+          onSortOrderChanged: (order) =>
+              context.read<SettingsBloc>().add(UpdateBookSortOrder(order)),
           groups: state.commentatorGroups,
           selectedCommentators: state.activeCommentators,
           bookTitle: state.book.title,

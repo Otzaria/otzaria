@@ -2,14 +2,17 @@
 """Command line entry point of the signing tooling, used by the release workflows.
 
   authorized         print the fingerprints a verifier may accept for a purpose
+  provider           print the provider tool/signing/policy.json configures for a platform
   verify-android     apksigner + independent cross-check of one or more APKs
   verify-android-zip find the APK inside Android FULL bundle volume(s) and check
                      it is the very APK that was verified
+  verify-android-aab jarsigner + independent cross-check of the Google Play upload
+                     bundle (AAB: v1/JAR signature only)
 
 Run from the repository root:  python3 tool/signing/cli.py <command> ...
 
 Which keys are accepted is decided by keys/keyring.json. SIGNING_ENVIRONMENT
-selects the environment (default "production"). In "test" runs on forks, extra
+selects the environment (default "production"). In "test" runs, extra
 throw-away fingerprints can be given with SIGNING_TEST_FINGERPRINTS_<PURPOSE>
 (comma separated, PURPOSE upper-case with '-' as '_'); they are ignored in
 production, so a test key can never authorize a production build.
@@ -19,7 +22,6 @@ from __future__ import annotations
 import argparse
 import glob
 import os
-import shutil
 import sys
 import tempfile
 import zipfile
@@ -28,9 +30,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from signing.android.aab_verify import verify_aab  # noqa: E402
 from signing.android.apk_signer_certs import ApkFormatError, signer_fingerprints  # noqa: E402
+from signing.android.artifacts import authorized_android  # noqa: E402
+from signing.android.bundle_tools import extract_member, find_jdk_tool, uploaded_sha256  # noqa: E402
 from signing.common.keyring import authorized_fingerprints, load_keyring  # noqa: E402
-from signing.common.provider import SigningError, normalize_fingerprint  # noqa: E402
+from signing.common.policy import load_policy  # noqa: E402
+from signing.common.provider import SigningError, normalize_fingerprint, registered_providers  # noqa: E402
+from signing.providers import ad_hoc, apple_developer_id  # noqa: E402,F401  (register the macOS providers)
 from signing.providers.existing_keystore import ExistingKeystoreProvider  # noqa: E402
 from signing.release.sums import sha256_file  # noqa: E402
 
@@ -42,14 +49,21 @@ def environment() -> str:
     return value
 
 
-def authorized(purpose: str, today: date | None = None, env: dict | None = None) -> set[str]:
+def authorized(
+    purpose: str, today: date | None = None, env: dict | None = None, artifact: str | None = None
+) -> set[str]:
+    """Accepted fingerprints. `artifact` (purpose "android" only: "apk", "aab-upload",
+    "play-app-signing") narrows the keyring to the entries meant for that kind of file."""
     env = os.environ if env is None else env
+    if artifact is not None:
+        if purpose != "android":
+            raise SigningError("artifact kinds exist only for the android purpose")
+        return authorized_android(artifact, today, env)
     selected = (env.get("SIGNING_ENVIRONMENT", "production").strip() or "production")
     if selected not in ("production", "test"):
         raise SigningError(f"SIGNING_ENVIRONMENT must be production or test, got {selected!r}")
     keyring = load_keyring()
-    environments = ("production",) if selected == "production" else ("production", "test")
-    result = authorized_fingerprints(keyring, purpose, today or date.today(), environments)
+    result = authorized_fingerprints(keyring, purpose, today or date.today(), (selected,))
     if selected == "test":
         extra = env.get("SIGNING_TEST_FINGERPRINTS_" + purpose.upper().replace("-", "_"), "")
         result |= {normalize_fingerprint(p) for p in extra.split(",") if p.strip()}
@@ -101,14 +115,42 @@ def cmd_authorized(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_provider(args: argparse.Namespace) -> int:
+    """Print the provider configured for a platform in tool/signing/policy.json (the workflow reads this).
+    A provider the policy names but this checkout does not implement is refused by `load_policy` (never a
+    silent fallback to another provider)."""
+    platform = args.purpose.replace("-", "_")
+    entry = load_policy()["signing"].get(platform)
+    if not entry:
+        print(f"::error::no signing entry for {args.purpose!r} in tool/signing/policy.json", file=sys.stderr)
+        return 1
+    provider = entry["provider"]
+    if args.require_registered and provider not in registered_providers(platform):
+        print(f"::error::provider {provider!r} has no implementation for {platform}; registered: {registered_providers(platform)}", file=sys.stderr)
+        return 1
+    print(provider)
+    return 0
+
+
 def cmd_verify_android(args: argparse.Namespace) -> int:
-    accepted = authorized("android")
+    accepted = authorized("android", artifact="apk")
     apksigner = find_apksigner(args.apksigner)
     failed = False
     for path in args.apk:
         try:
             fingerprint = verify_apk(Path(path), accepted, apksigner)
             print(f"OK   {path}  signer SHA-256 {fingerprint}")
+            if args.uploaded_record:
+                # The file that was verified must be byte for byte the file that went into the release.
+                digest = sha256_file(path)
+                recorded = uploaded_sha256(args.uploaded_record, Path(path).name)
+                if not recorded:
+                    raise SigningError(f"{Path(path).name} is not in the upload record: the verified file was not uploaded")
+                if any(r != digest for r in recorded):
+                    raise SigningError(
+                        f"{Path(path).name}: the uploaded file ({recorded[0]}) is not the verified file ({digest})"
+                    )
+                print(f"OK   {path}  the upload record lists this exact file (sha256 {digest})")
         except SigningError as error:
             failed = True
             print(f"::error::{error}")
@@ -116,36 +158,63 @@ def cmd_verify_android(args: argparse.Namespace) -> int:
 
 
 def cmd_verify_android_zip(args: argparse.Namespace) -> int:
-    accepted = authorized("android")
+    accepted = authorized("android", artifact="apk")
     apksigner = find_apksigner(args.apksigner)
     expected = args.apk_sha256.lower()
     found = 0
+    scratch = Path(args.workdir)
+    scratch.mkdir(parents=True, exist_ok=True)
     for volume in args.zip:
-        with zipfile.ZipFile(volume) as archive:
+        try:
+            archive = zipfile.ZipFile(volume)
+        except (OSError, zipfile.BadZipFile) as error:
+            print(f"::error::{volume}: not a readable zip volume ({error})")
+            return 1
+        with archive:
             for info in archive.infolist():
                 if not info.filename.lower().endswith(".apk"):
                     continue
                 found += 1
-                scratch = Path(args.workdir)
-                scratch.mkdir(parents=True, exist_ok=True)
-                with tempfile.TemporaryDirectory(dir=scratch) as temporary:
-                    target = Path(temporary) / Path(info.filename).name
-                    with archive.open(info) as source, target.open("wb") as sink:
-                        shutil.copyfileobj(source, sink)
-                    actual = sha256_file(target)
-                    if actual != expected:
-                        print(f"::error::{volume}: {info.filename} is not the verified APK ({actual} != {expected})")
-                        return 1
-                    try:
+                name = Path(info.filename).name
+                if args.apk_name and name != args.apk_name:
+                    print(f"::error::{volume}: unexpected APK {info.filename} (only {args.apk_name} belongs in the bundle)")
+                    return 1
+                try:
+                    # a private temp directory per member (removed even on failure), streamed once for hash and bytes
+                    with tempfile.TemporaryDirectory(dir=scratch) as temporary:
+                        target = Path(temporary) / name
+                        actual = extract_member(archive, info, target)
+                        if actual != expected:
+                            print(f"::error::{volume}: {info.filename} is not the verified APK ({actual} != {expected})")
+                            return 1
                         verify_apk(target, accepted, apksigner)
-                    except SigningError as error:
-                        print(f"::error::{error}")
-                        return 1
+                except SigningError as error:
+                    print(f"::error::{error}")
+                    return 1
+                except (OSError, zipfile.BadZipFile) as error:
+                    print(f"::error::{volume}: cannot read {info.filename} ({error})")
+                    return 1
                 print(f"OK   {volume}: {info.filename} is the verified, authorized-signer APK")
     if found == 0:
         print("::error::no APK found in the Android bundle")
         return 1
     return 0
+
+
+def cmd_verify_android_aab(args: argparse.Namespace) -> int:
+    accepted = authorized("android", artifact="aab-upload")
+    jarsigner = find_jdk_tool("jarsigner", args.jarsigner)
+    keytool = find_jdk_tool("keytool", args.keytool)
+    bundletool = args.bundletool or os.environ.get("BUNDLETOOL_JAR")
+    failed = False
+    for path in args.aab:
+        try:
+            fingerprint = verify_aab(Path(path), accepted, jarsigner, keytool, bundletool)
+            print(f"OK   {path}  upload-key SHA-256 {fingerprint}")
+        except SigningError as error:
+            failed = True
+            print(f"::error::{error}")
+    return 1 if failed else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -157,9 +226,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--require", action="store_true", help="fail when there is none")
     p.set_defaults(func=cmd_authorized)
 
+    p = sub.add_parser("provider", help="print the signing provider configured for a platform")
+    p.add_argument("--purpose", required=True)
+    p.add_argument("--require-registered", action="store_true", help="fail for a provider that has no implementation")
+    p.set_defaults(func=cmd_provider)
+
     p = sub.add_parser("verify-android")
     p.add_argument("--apk", nargs="+", required=True)
     p.add_argument("--apksigner")
+    p.add_argument("--uploaded-record", nargs="+", help="directories with uploaded-assets.json: the verified APK must be the recorded upload")
     p.set_defaults(func=cmd_verify_android)
 
     p = sub.add_parser("verify-android-zip")
@@ -167,7 +242,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--apk-sha256", required=True)
     p.add_argument("--apksigner")
     p.add_argument("--workdir", default=".signing-verify-tmp")
+    p.add_argument("--apk-name", help="the only APK file name allowed in the bundle (e.g. otzaria-android.apk)")
     p.set_defaults(func=cmd_verify_android_zip)
+
+    p = sub.add_parser("verify-android-aab", help="verify the signature of a Google Play upload bundle")
+    p.add_argument("--aab", nargs="+", required=True)
+    p.add_argument("--jarsigner")
+    p.add_argument("--keytool")
+    p.add_argument("--bundletool", help="bundletool-all.jar: also run `bundletool validate` (or $BUNDLETOOL_JAR)")
+    p.set_defaults(func=cmd_verify_android_aab)
 
     args = parser.parse_args(argv)
     try:

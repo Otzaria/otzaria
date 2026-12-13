@@ -53,8 +53,10 @@ import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
+
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 
 void main() {
@@ -97,6 +99,122 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
     await tester.pumpAndSettle();
     expect(position.pixels, closeTo(before, 0.1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('חיצים בצורת הדף גוללים חלק בתוך פסקה ארוכה (issue #6441)', (
+    tester,
+  ) async {
+    final lines = LineScrollController();
+    addTearDown(lines.dispose);
+    await _pumpMarkedViewer(
+      tester,
+      lines: [
+        '${'מילה ' * 1500}סוף הפסקה',
+        for (var i = 1; i < 40; i++) 'שורה $i',
+      ],
+      lineScroll: lines,
+    );
+    final position = lines.itemController.scrollController!.position;
+    final before = position.pixels;
+    final focus = tester
+        .widget<Focus>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Focus &&
+                widget.focusNode?.debugLabel == 'PageShapeContentFocus',
+          ),
+        )
+        .focusNode!;
+    focus.requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(position.pixels - before, closeTo(100, 1.0));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(position.pixels, closeTo(before, 1.0));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('חצי ימין/שמאל בצורת הדף מפעילים ניווט קטע כמו בתצוגה המשולבת '
+      '(issue #7184)', (tester) async {
+    final tab = TextBookTab(book: TextBook(title: 'ספר בדיקה'), index: 0);
+    addTearDown(tab.dispose);
+    await _pumpMarkedViewer(
+      tester,
+      lines: [for (var i = 0; i < 40; i++) 'שורה $i'],
+      lineScroll: tab.lines,
+      tab: tab,
+    );
+    final focus = tester
+        .widget<Focus>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Focus &&
+                widget.focusNode?.debugLabel == 'PageShapeContentFocus',
+          ),
+        )
+        .focusNode!;
+    focus.requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    expect(tab.navNextSegmentNotifier.value, 1);
+    expect(tab.navPreviousSegmentNotifier.value, 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(tab.navPreviousSegmentNotifier.value, 1);
+    expect(tab.navNextSegmentNotifier.value, 1);
+
+    // Shift+חץ נשאר להרחבת הבחירה.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(tab.navNextSegmentNotifier.value, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('רווח אחרי החזקת חץ ממשיך מהמיקום הנראה ושומר חזרה אחת', (
+    tester,
+  ) async {
+    final lines = LineScrollController();
+    addTearDown(lines.dispose);
+    final bloc = await _pumpMarkedViewer(
+      tester,
+      lines: [for (var i = 0; i < 500; i++) 'שורה $i'],
+      lineScroll: lines,
+    );
+    final link = lines.scrollToLine(200);
+    await tester.pumpAndSettle();
+    await link;
+    final beforeArrow = lines.captureAnchor()!.line;
+    bloc.setVisibleSelectionForTest(beforeArrow);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    for (var i = 0; i < 80; i++) {
+      await tester.pump(const Duration(milliseconds: 17));
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    final afterArrow = lines.captureAnchor()!.line;
+    expect(afterArrow, greaterThan(beforeArrow + 20));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(lines.captureAnchor()!.line, greaterThan(afterArrow));
+
+    Future<int> back() async {
+      final navigation = lines.goBack();
+      await tester.pumpAndSettle();
+      await navigation;
+      return lines.captureAnchor()!.line;
+    }
+
+    expect(await back(), afterArrow);
+    expect(await back(), beforeArrow);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -522,8 +640,7 @@ void main() {
     addTearDown(lines.dispose);
     final content = [for (var i = 1; i <= 40; i++) 'שורה $i'];
     final note = _note().copyWith(
-      content:
-          r'[{"insert":"עיין שורה 30","attributes":{"link":"otzaria://book?bookId=ספר בדיקה&line=30"}},{"insert":"\n"}]',
+      content: r'[{"insert":"עיין שורה 30","attributes":{"link":"otzaria://book?bookId=ספר בדיקה&line=30"}},{"insert":"\n"}]',
       contentFormat: PersonalNoteContentFormat.quillDelta,
     );
     await tester.pumpWidget(
@@ -2160,8 +2277,7 @@ void main() {
       expect(
         menuItemFocusNode.hasFocus,
         isTrue,
-        reason:
-            'תת-התפריט אמור להישאר פתוח: הטקסט הראשי לא צריך לגנוב פוקוס מתפריט פעיל',
+        reason: 'תת-התפריט אמור להישאר פתוח: הטקסט הראשי לא צריך לגנוב פוקוס מתפריט פעיל',
       );
 
       menuItemFocusNode.dispose();
@@ -2929,8 +3045,7 @@ void main() {
       expect(
         elementAfterClear,
         same(elementAfterActivate),
-        reason:
-            'ניקוי בחירה (activeOwner=null) אסור שיגרום ל-rebuild — אחרת הגלילה קופצת',
+        reason: 'ניקוי בחירה (activeOwner=null) אסור שיגרום ל-rebuild — אחרת הגלילה קופצת',
       );
     },
   );
@@ -3461,6 +3576,146 @@ void main() {
 
     expect(selectedText(), selected);
   });
+
+  testWidgets('מפרש בטאב רקע אינו חוטף את קיצורי הטאב הפעיל (issue #7051)', (
+    tester,
+  ) async {
+    ShortcutHelper.isMacForTesting = false;
+    addTearDown(() => ShortcutHelper.isMacForTesting = null);
+    final textBookBloc = _TestTextBookBloc(_loadedState());
+    final personalNotesBloc = _TestPersonalNotesBloc(
+      PersonalNotesState(
+        isLoading: false,
+        bookId: 'ספר בדיקה',
+        locatedNotes: const [],
+        missingNotes: const [],
+        errorMessage: null,
+        filteredLocatedNotes: const [],
+        filteredMissingNotes: const [],
+      ),
+    );
+    final settingsBloc = StubSettingsBloc(SettingsState.initial());
+    final commentaryKey = GlobalKey();
+    final otherTabFocus = FocusNode(debugLabel: 'other-tab');
+    addTearDown(otherTabFocus.dispose);
+    var firstTabActive = true;
+    late StateSetter switchTab;
+
+    // כמו reading_screen: טאב רקע עטוף ב-ExcludeFocus וב-TickerMode כבוי.
+    Widget tabSlot({required bool active, required Widget child}) =>
+        ExcludeFocus(
+          excluding: !active,
+          child: TickerMode(enabled: active, child: child),
+        );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<TextBookBloc>.value(value: textBookBloc),
+            BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+            BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          ],
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) {
+                  switchTab = setState;
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: tabSlot(
+                          active: firstTabActive,
+                          child: KeyedSubtree(
+                            key: commentaryKey,
+                            child: SimpleTextViewer(
+                              content: const ['פירוש על הפסוק בבראשית'],
+                              fontSize: 18,
+                              openBookCallback: (_) {},
+                              isMainText: false,
+                              bookTitle: 'רש"י על בראשית',
+                              scrollOffsetController: ScrollOffsetController(),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: tabSlot(
+                          active: !firstTabActive,
+                          child: Focus(
+                            focusNode: otherTabFocus,
+                            onKeyEvent: (node, event) => KeyEventResult.handled,
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // טאב 1: בחירת טקסט במפרש.
+    final line = find.descendant(
+      of: find.byKey(commentaryKey),
+      matching: find.textContaining('בבראשית', findRichText: true),
+    );
+    final rect = tester.getRect(line.first);
+    final drag = await tester.startGesture(
+      rect.centerRight - const Offset(2, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    await drag.moveTo(rect.centerLeft + const Offset(2, 0));
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+    final region = tester.state<SelectableRegionState>(
+      find.descendant(
+        of: find.byKey(commentaryKey),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is SelectableRegion &&
+              w.key is GlobalKey<SelectableRegionState>,
+        ),
+      ),
+    );
+    expect(region.selectionEndpoints, isNotEmpty);
+
+    // מעבר לטאב 2; הבחירה של טאב 1 נשמרת בו (KeepAlive).
+    switchTab(() => firstTabActive = false);
+    await tester.pump();
+    otherTabFocus.requestFocus();
+    await tester.pumpAndSettle();
+
+    Future<void> pressWithModifiers(
+      List<LogicalKeyboardKey> modifiers,
+      LogicalKeyboardKey key,
+    ) async {
+      for (final m in modifiers) {
+        await tester.sendKeyDownEvent(m);
+      }
+      await tester.sendKeyEvent(key);
+      for (final m in modifiers.reversed) {
+        await tester.sendKeyUpEvent(m);
+      }
+      await tester.pump();
+    }
+
+    // דיווח טעות (Ctrl+Shift+R) שייך לטאב הפעיל.
+    await pressWithModifiers([
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.shiftLeft,
+    ], LogicalKeyboardKey.keyR);
+    expect(SimpleTextViewer.commentaryReportHandledRecently, isFalse);
+    await tester.pump(const Duration(milliseconds: 500));
+  });
 }
 
 class _NotesPanelOwner extends StatefulWidget {
@@ -3618,6 +3873,15 @@ class _SelectionEmittingTextBookBloc extends Bloc<TextBookEvent, TextBookState>
   final List<String?> selectionEvents = [];
   final List<UpdateSelectedTextForNote> noteEvents = [];
 
+  void setVisibleSelectionForTest(int line) {
+    emit(
+      (state as TextBookLoaded).copyWith(
+        selectedIndex: line,
+        visibleIndices: [line],
+      ),
+    );
+  }
+
   void setContinuousForTest(bool enabled) {
     emit(
       (state as TextBookLoaded).copyWith(
@@ -3635,7 +3899,9 @@ class _SelectionEmittingTextBookBloc extends Bloc<TextBookEvent, TextBookState>
 /// SimpleTextViewer משתמש ב-`GlobalKey<SelectableRegionState>` — מה שמאפשר
 /// לזהות אותו בין שאר ה-SelectableRegion שעשויים להימצא בעץ.
 Element? _findSelectableRegionElement(WidgetTester tester) {
-  for (final element in tester.elementList(find.byType(SelectableRegion))) {
+  for (final element in tester.elementList(
+    find.bySubtype<SelectableRegion>(),
+  )) {
     if ((element.widget as SelectableRegion).key
         is GlobalKey<SelectableRegionState>) {
       return element;

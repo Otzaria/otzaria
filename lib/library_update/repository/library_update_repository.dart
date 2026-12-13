@@ -1,13 +1,16 @@
 import 'package:otzaria/core/download_network_policy.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/directory_writability.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
@@ -23,11 +26,18 @@ import 'package:otzaria/empty_library/services/library_space_estimate.dart'
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     hide StreamingPatchDownloader;
 
+import 'library_chain_verification.dart';
+import 'library_update_pipeline.dart';
+import 'library_update_plans.dart';
 import '../services/library_access_gate.dart';
 import '../services/library_db_locks.dart';
 import '../services/library_runtime_refresh_service.dart';
+import '../services/library_update_timings.dart';
 import '../services/streaming_patch_downloader.dart';
 import '../services/update_sqlite_setup.dart';
+
+export 'library_update_pipeline.dart' show LibraryUpdatePipeline;
+export 'library_update_plans.dart';
 
 /// שלבי תהליך העדכון — לתצוגת הודעות למשתמש.
 enum LibraryUpdatePhase {
@@ -55,6 +65,10 @@ class LibraryUpdateProgress {
   /// בתים באימות ה-hash); null כשאין מדידה לשלב.
   final double? applyProgress;
 
+  /// `true` מהרגע שהריצה סיימה לקרוא ממקורה (הכונן) ולא תקרא ממנו עוד.
+  /// עדכון מהרשת אינו מדווח אותו לעולם.
+  final bool sourceReleased;
+
   const LibraryUpdateProgress({
     required this.phase,
     this.stepIndex = 0,
@@ -64,24 +78,38 @@ class LibraryUpdateProgress {
     this.stage,
     this.waitingForWifi = false,
     this.applyProgress,
+    this.sourceReleased = false,
   });
+
+  LibraryUpdateProgress copyWith({bool? sourceReleased}) =>
+      LibraryUpdateProgress(
+        phase: phase,
+        stepIndex: stepIndex,
+        totalSteps: totalSteps,
+        bytesDownloaded: bytesDownloaded,
+        bytesTotal: bytesTotal,
+        stage: stage,
+        waitingForWifi: waitingForWifi,
+        applyProgress: applyProgress,
+        sourceReleased: sourceReleased ?? this.sourceReleased,
+      );
 }
 
-typedef LibraryUpdateProgressCallback =
-    void Function(LibraryUpdateProgress progress);
+typedef LibraryUpdateProgressCallback = void Function(
+  LibraryUpdateProgress progress,
+);
 
 /// נורה סינכרונית ברגע שבו ה-DB המלא החדש כבר החליף את הישן ואין עוד נקודת
 /// ביטול בטוחה. המאזין חייב לבצע עבודה סינכרונית וקלה בלבד.
 typedef FullDbReplacedCallback = void Function();
 
-typedef FullDbExtractor =
-    Future<void> Function(
-      String archivePath,
-      String outputPath, {
-      required int maxOutputBytes,
-      bool Function()? isCancelled,
-      void Function(double progress)? onProgress,
-    });
+typedef FullDbExtractor = Future<void> Function(
+  String archivePath,
+  String outputPath, {
+  required int maxOutputBytes,
+  bool Function()? isCancelled,
+  void Function(double progress)? onProgress,
+});
 
 /// אין מספיק מקום פנוי בדיסק לעדכון (הורדה מלאה או צעד דלתא) — נבדק לפני
 /// תחילת ההורדה.
@@ -183,10 +211,14 @@ class PartiallyAppliedLibraryDeltaException implements Exception {
   final LibraryDeltaApplyResult appliedResult;
   final Object? refreshError;
 
+  /// הצעדים שהוחלו לא אומתו ב-hash: האימות היחיד של השרשרת היה בצעד האחרון.
+  final bool appliedStepsUnverified;
+
   const PartiallyAppliedLibraryDeltaException({
     required this.cause,
     required this.appliedResult,
     this.refreshError,
+    this.appliedStepsUnverified = false,
   });
 
   @override
@@ -220,11 +252,13 @@ abstract interface class LibraryUpdateService {
 /// מתזמר את כל תהליך עדכון הספרייה: התאוששות, בדיקת עדכון, הורדה, החלת
 /// patches (אטומית, ב-Isolate), וריענון runtime.
 class LibraryUpdateRepository implements LibraryUpdateService {
-  final LibraryUpdateDiscovery discovery;
-  final LibraryUpdatePlanner planner;
+  final LibraryUpdatePlans plans;
   final LocalDbVersionReader versionReader;
   final PatchDownloader downloader;
   final LibraryDbRecoveryService recovery;
+
+  /// סימון `<db>.unverified`: תוכן ה-DB לא אומת ב-hash (שרשרת מאומתת-בסוף).
+  final OfflineLibraryDbRecoveryService unverifiedMarker;
   final LibraryRuntimeRefreshService refreshService;
   final FullDbExtractor fullDbExtractor;
   final int maxFullDbBytes;
@@ -243,14 +277,15 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   final bool isAndroid;
   final LibraryUpdateLockPolicy lockPolicy;
 
+  /// מדיניות הכנת ה-patches של הריצה; המקור קובע אותה, לא הריפוזיטורי.
+  final LibraryUpdatePipeline pipeline;
+
   LibraryUpdateRepository({
-    required this.discovery,
-    this.planner = const LibraryUpdatePlanner(
-      supportedDbSchemaVersion: DatabaseConstants.readableDbSchemaVersion,
-    ),
+    required this.plans,
     this.versionReader = const LocalDbVersionReader(),
     required this.downloader,
     this.recovery = const LibraryDbRecoveryService(),
+    this.unverifiedMarker = const OfflineLibraryDbRecoveryService(),
     this.refreshService = const LibraryRuntimeRefreshService(),
     FullDbExtractor? fullDbExtractor,
     this.maxFullDbBytes = kDefaultMaxExtractedBytes,
@@ -264,8 +299,9 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     Future<int?> Function(ReleaseAsset)? fullDbSizeProbe,
     bool? isAndroid,
     this.lockPolicy = const LibraryUpdateLockPolicy(),
+    this.pipeline = LibraryUpdatePipeline.sequential,
   }) : isAndroid = isAndroid ?? Platform.isAndroid,
-       fullDbSizeProbe = fullDbSizeProbe ?? _probeReleaseDbSize,
+       fullDbSizeProbe = fullDbSizeProbe ?? probeReleaseDbSize,
        dbPathProvider = dbPathProvider ?? DatabaseConstants.getDatabasePath,
        dataRootProvider = dataRootProvider ?? AppPaths.getDataRootPath,
        nowTimestamp = nowTimestamp ?? (() => DateTime.now().toIso8601String()),
@@ -294,12 +330,16 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     }
   }
 
-  static Future<int?> _probeReleaseDbSize(ReleaseAsset asset) {
+  /// גודל ה-DB המחולץ מכותרת ה-zstd של הנכס, דרך [client] אם ניתן.
+  static Future<int?> probeReleaseDbSize(
+    ReleaseAsset asset, {
+    http.Client? client,
+  }) {
     final split = asset.split;
     final url = split != null && split.parts.isNotEmpty
         ? split.parts.first.downloadUrl
         : asset.downloadUrl;
-    return probeZstdFrameContentSize(url);
+    return probeZstdFrameContentSize(url, client: client);
   }
 
   /// גודל הקובץ, או null כשהוא חסר/ריק — ה-planner מתעלם מגודל לא ידוע.
@@ -350,17 +390,40 @@ class LibraryUpdateRepository implements LibraryUpdateService {
             hasVersionMeta: false,
           )
         : await _readLocalVersion(versionReader, dbPath);
-    final result = await discovery.discover(allowPrerelease: allowPrerelease);
-    return planner.plan(
+    final plan = await plans.plan(
+      local: local,
       localDbSizeBytes: await _fileSizeOrNull(dbPath),
-      localVersion: local.dbVersion,
-      localSchemaVersion: local.schemaVersion,
-      hasLocalVersionMeta: local.hasVersionMeta,
-      latestVersion: result.latestVersion,
-      latestDbSchemaVersion: result.latestDbSchemaVersion,
-      edges: result.edges,
-      latestFullDbAsset: result.latestFullDbAsset,
-      latestReleaseTag: result.latestReleaseTag,
+      allowPrerelease: allowPrerelease,
+    );
+    if (plan.kind == LibraryUpdatePlanKind.none &&
+        await File(unverifiedMarker.unverifiedMarkerPathFor(dbPath)).exists()) {
+      return LibraryUpdatePlan.blocked(
+        localVersion: plan.localVersion,
+        targetVersion: plan.targetVersion,
+        reason: LibraryMessages.libraryUpdateUnverifiedNoUpdate,
+      );
+    }
+    return plan;
+  }
+
+  bool get _stagesCompressedCopy {
+    final current = downloader;
+    return current is! StreamingPatchDownloader || current.stagesCompressedCopy;
+  }
+
+  Future<T> _runDownload<T>(
+    Future<T> Function() download, {
+    required bool Function()? isCancelled,
+    required void Function() onWaiting,
+  }) {
+    final current = downloader;
+    if (current is StreamingPatchDownloader && !current.usesNetwork) {
+      return download();
+    }
+    return DownloadNetworkPolicy.instance.runResumable<T>(
+      download,
+      checkCancelled: () => _throwIfCancelled(isCancelled),
+      onWaiting: onWaiting,
     );
   }
 
@@ -373,22 +436,48 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     LibraryUpdatePlan plan, {
     LibraryUpdateProgressCallback? onProgress,
     bool Function()? isCancelled,
-  }) => _withUpdateLocks(
-    (dbPath, cacheDir) => _applyDeltaPlan(
-      plan,
-      dbPath: dbPath,
-      cacheDir: cacheDir,
-      onProgress: onProgress,
+  }) => _withTimings(
+    (timings) => _withUpdateLocks(
+      (dbPath, cacheDir) => _applyDeltaPlan(
+        plan,
+        dbPath: dbPath,
+        cacheDir: cacheDir,
+        timings: timings,
+        progress: LibraryUpdateRunProgress(onProgress),
+        isCancelled: isCancelled,
+      ),
       isCancelled: isCancelled,
     ),
-    isCancelled: isCancelled,
   );
+
+  /// מריץ [body], ובמראה רושם בסופה את משכי השלבים גם בכשל או בביטול.
+  Future<T> _withTimings<T>(
+    Future<T> Function(LibraryUpdateTimings timings) body,
+  ) async {
+    final timings = LibraryUpdateTimings();
+    var outcome = 'completed';
+    try {
+      return await body(timings);
+    } on PatchDownloadCancelled {
+      outcome = 'cancelled';
+      rethrow;
+    } catch (error) {
+      outcome = 'failed: ${error.runtimeType}';
+      rethrow;
+    } finally {
+      // errors.txt מצורף לדיווחי באגים, ולכן עדכון מהרשת אינו כותב אליו.
+      if (pipeline == LibraryUpdatePipeline.overlapped) {
+        timings.writeToLog(outcome);
+      }
+    }
+  }
 
   Future<LibraryDeltaApplyResult> _applyDeltaPlan(
     LibraryUpdatePlan plan, {
     required String dbPath,
     required Directory cacheDir,
-    LibraryUpdateProgressCallback? onProgress,
+    required LibraryUpdateTimings timings,
+    required LibraryUpdateRunProgress progress,
     bool Function()? isCancelled,
   }) async {
     if (_hasWindowsReadOnlyAttribute(dbPath)) {
@@ -397,220 +486,316 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     // סך-הבתים של ה-hash מהריצה הקודמת — total מדויק למד ההתקדמות (גודל
     // הקובץ הוא הערכת-יתר של ~25%). בריצה הראשונה נופלים לגודל הקובץ.
     final hintFile = File(p.join(cacheDir.path, 'verify_total_bytes.txt'));
-    var verifyTotalHint = await _readIntQuietly(hintFile);
-    var lastVerifyDone = 0;
+    final verifyTotalHint = await _readIntQuietly(hintFile);
 
     // רמז בתים לכל טבלה — נדרש כשהמניפסט מאפשר אימות חלקי, שאז ה-total הוא
     // סכום הטבלאות המאומתות בלבד ולא גודל הקובץ.
     final tableBytesFile = File(
       p.join(cacheDir.path, 'verify_table_bytes.json'),
     );
-    var verifyTableBytes = await _readTableBytesQuietly(tableBytesFile);
+    final verifyTableBytes = await _readTableBytesQuietly(tableBytesFile);
 
-    // הטבלאות שאף צעד לא אימת — מועמדות לבדיקת סטייה אחרי סיום השרשרת.
-    Set<String>? deferredIntersection;
-    DeltaManifest? lastAppliedManifest;
-
-    var result = const LibraryDeltaApplyResult();
-    final runId = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
     final steps = plan.deltaSteps;
+    timings.describe(
+      'plan: ${plan.kind.name} ${plan.localVersion}->${plan.targetVersion}, '
+      '${steps.length} steps, pipeline=${pipeline.name}, '
+      'download=${plan.totalDownloadSize}B, '
+      'extracted=${plan.deltaUncompressedBytes}B',
+    );
+    // שרשרת קודמת נקטעה לפני שאומתה: הצעד הראשון מאמת גם את מצב ההתחלה.
+    final startsUnverified = await File(
+      unverifiedMarker.unverifiedMarkerPathFor(dbPath),
+    ).exists();
+    final markerVersion = unverifiedMarker.unverifiedVersion(dbPath);
+    final startState = startsUnverified
+        ? 'unverified (marker v${markerVersion ?? '?'})'
+        : 'trusted';
+    timings.describe(
+      'verification: ${pipeline.chainVerification.name}, '
+      'start state: $startState',
+    );
     // לפני בדיקת המקום: patch של תוכנית אחרת שנשאר בקאש תופס גיגה-בייטים
     // שבלעדיהם הבדיקה תיכשל, והניקוי שבסוף לא היה מגיע לעולם.
     await _deleteStalePatchFiles(cacheDir, steps);
     // מכינים את הנתיב כעת; מתקינים אותו רק אחרי השהיית חיבורי SQLite.
-    final applier = await applierProvider();
-    var sqliteTempDirectoryInitialized = false;
+    final run = _DeltaRun(
+      steps: steps,
+      dbPath: dbPath,
+      cacheDir: cacheDir,
+      applier: await applierProvider(),
+      timings: timings,
+      progress: progress,
+      isCancelled: isCancelled,
+      verification: pipeline.chainVerification,
+      startsUnverified: startsUnverified,
+      hintFile: hintFile,
+      tableBytesFile: tableBytesFile,
+      verifyTotalHint: verifyTotalHint,
+      verifyTableBytes: verifyTableBytes,
+    );
     try {
-      for (var i = 0; i < steps.length; i++) {
-        final step = steps[i];
-        void report(
-          LibraryUpdatePhase phase, {
-          String? stage,
-          bool waitingForWifi = false,
-          int? bytesDownloaded,
-          int? bytesTotal,
-          double? applyProgress,
-        }) => onProgress?.call(
-          LibraryUpdateProgress(
-            phase: phase,
-            stepIndex: i,
-            totalSteps: steps.length,
-            bytesDownloaded: bytesDownloaded,
-            bytesTotal: bytesTotal,
-            stage: stage,
-            waitingForWifi: waitingForWifi,
-            applyProgress: applyProgress,
-          ),
-        );
-        void reportVerify(int done, int total) => report(
-          LibraryUpdatePhase.verifying,
-          applyProgress: _fraction(done, total),
-        );
-
-        final patchFile = step.manifest.patchFiles.first;
-        final url = step.patchFileUrls[patchFile.file];
-        if (url == null) {
-          throw StateError('חסר URL להורדת ${patchFile.file}');
+      try {
+        for (var i = 0; i < steps.length; i++) {
+          await _runStep(run, i);
         }
-
-        final reusablePatchPath = downloader is StreamingPatchDownloader
-            ? await (downloader as StreamingPatchDownloader)
-                  .findReusableExtracted(
-                    patchFile: patchFile,
-                    destDir: cacheDir,
-                    isCancelled: isCancelled,
-                    onVerifyProgress: reportVerify,
-                  )
-            : null;
-
-        // נבדק לכל צעד בנפרד: ה-patch נמחק בסיום, ולכן שיא הצרכן
-        // הוא צעד בודד.
-        await _ensureDiskSpaceForDeltaStep(
-          cacheDir: cacheDir,
-          patchFile: patchFile,
-          dbDir: p.dirname(dbPath),
-          reusableExtracted: reusablePatchPath != null,
-        );
-
-        report(LibraryUpdatePhase.downloading);
-        final patchPath =
-            reusablePatchPath ??
-            await DownloadNetworkPolicy.instance.runResumable<String>(
-              () => downloader.downloadAndExtract(
-                patchFile: patchFile,
-                downloadUrl: url,
-                destDir: cacheDir,
-                isCancelled: isCancelled,
-                onProgress: (downloaded, total) => report(
-                  LibraryUpdatePhase.downloading,
-                  bytesDownloaded: downloaded,
-                  bytesTotal: total,
-                ),
-                // אימות patch פרוס של כמה GB נמשך עשרות שניות — בלי מד הוא נראה קפוא.
-                onVerifyProgress: reportVerify,
-              ),
-              checkCancelled: () => _throwIfCancelled(isCancelled),
-              onWaiting: () =>
-                  report(LibraryUpdatePhase.downloading, waitingForWifi: true),
-            );
-
-        var keepPatch = false;
-        try {
-          // ביטול בדיוק אחרי החילוץ ולפני ההחלה — עוצרים לפני שנוגעים ב-DB.
-          _throwIfCancelled(isCancelled);
-          report(LibraryUpdatePhase.applying);
-          // מד השורות מדווח בלי שם שלב; ה-onStage האחרון הוא השלב שבו הוא נמדד
-          // ('upserts' או 'deletes'), וה-BLoC גוזר ממנו את ההודעה.
-          String? currentStage;
-          final stepResult = await _applyStepInQueue(
-            applier: applier,
-            initializeSqliteTempDirectory: () async {
-              if (sqliteTempDirectoryInitialized) return;
-              await sqliteTempDirectoryInitializer();
-              sqliteTempDirectoryInitialized = true;
-            },
-            dbPath: dbPath,
-            patchPath: patchPath,
-            step: step,
-            runId: runId,
-            stepIndex: i,
-            totalSteps: steps.length,
-            isCancelled: isCancelled,
-            verifyTotalBytesHint: verifyTotalHint,
-            verifyTableBytesHint: verifyTableBytes,
-            onStage: (stage) {
-              currentStage = stage;
-              report(LibraryUpdatePhase.applying, stage: stage);
-            },
-            onApplyProgress: (rowsDone, rowsTotal) => report(
-              LibraryUpdatePhase.applying,
-              stage: currentStage,
-              applyProgress: _fraction(rowsDone, rowsTotal),
-            ),
-            onVerifyProgress: (done, total) {
-              lastVerifyDone = done;
-              report(
-                LibraryUpdatePhase.applying,
-                stage: 'verifyToHash',
-                applyProgress: _fraction(done, total),
-              );
-            },
+      } finally {
+        // כל יציאה מהלולאה עוצרת את ההבאה שברקע וממתינה לה, כדי שלא תמשיך
+        // לכתוב לקאש אחרי שהריצה חזרה.
+        final dropped = await run.pending?.patch.discard(_deleteQuietlyAsync);
+        if (dropped != null && StagedPatch.isWorthLogging(dropped)) {
+          timings.describe(
+            'prefetched patch dropped with its error: ${dropped.runtimeType}',
           );
-          result = result.addStep(stepResult);
-          lastAppliedManifest = step.manifest;
-          final deferred = stepResult.deferredTables.toSet();
-          final previousDeferred = deferredIntersection;
-          deferredIntersection = previousDeferred == null
-              ? deferred
-              : previousDeferred.intersection(deferred);
-          if (stepResult.verifyTableBytes.isNotEmpty) {
-            final mergedTableBytes = {
-              ...?verifyTableBytes,
-              ...stepResult.verifyTableBytes,
-            };
-            verifyTableBytes = mergedTableBytes;
-            await _writeTableBytesQuietly(tableBytesFile, mergedTableBytes);
-          }
-          // באימות מלא הדיווח האחרון הוא ה-total המדויק לריצה הבאה.
-          if (lastVerifyDone > 0 && deferred.isEmpty) {
-            verifyTotalHint = lastVerifyDone;
-            await _writeIntQuietly(hintFile, lastVerifyDone);
-          }
-        } on LibraryUpdateDatabaseBusyException {
-          // ה-patch אומת, והנעילה זמנית; הניסיון הבא משתמש בו בלי הורדה מחדש.
-          keepPatch = true;
-          rethrow;
-        } finally {
-          // מנקה גם בכשל apply, לא רק בהצלחה.
-          if (!keepPatch) await _deleteQuietlyAsync(patchPath);
         }
       }
     } catch (error, stackTrace) {
-      if (!result.hasDatabaseChanges) rethrow;
-      // הצעדים שכבר הושלמו נשארים ב-DB גם אם צעד מאוחר נכשל. מרעננים את
-      // ה-runtime לפני שמחזירים שליטה ל-BLoC, ושומרים את פרטי השינוי כדי
-      // שסירוב ל-fallback לא ישאיר קטלוג ואינדקס ישנים.
-      onProgress?.call(
-        const LibraryUpdateProgress(phase: LibraryUpdatePhase.refreshing),
-      );
-      Object? refreshError;
-      try {
-        await refreshService.refreshAfterDbUpdate();
-      } catch (error) {
-        // אסור שכשל ריענון יסתיר את העובדה שכבר נכתבו צעדים או את סיבת
-        // הכשל המקורית; ה-BLoC עדיין יוכל להציע fallback ולרענן אחרי ההחלטה.
-        refreshError = error;
-      }
-      final drifted = await _verifyDeferredTables(
-        applier: applier,
-        dbPath: dbPath,
-        manifest: lastAppliedManifest,
-        deferred: deferredIntersection,
-        tableBytesHint: verifyTableBytes,
-        onProgress: onProgress,
-      );
-      _throwIfContentDrifted(drifted, result);
-      Error.throwWithStackTrace(
-        PartiallyAppliedLibraryDeltaException(
-          cause: error,
-          appliedResult: result,
-          refreshError: refreshError,
-        ),
-        stackTrace,
-      );
+      if (!run.result.hasDatabaseChanges) rethrow;
+      await _failAfterAppliedSteps(run, error, stackTrace);
     }
+    return _finishRun(run);
+  }
 
-    onProgress?.call(
+  /// צעד אחד: קבלת ה-patch, החלתו, וניקויו (נשמר רק כשהמסד היה נעול).
+  Future<void> _runStep(_DeltaRun run, int i) async {
+    final prefetched = run.pending;
+    run.pending = null;
+    final report =
+        prefetched?.progress ??
+        LibraryUpdateStepProgress(
+          sink: run.progress.call,
+          stepIndex: i,
+          totalSteps: run.steps.length,
+        );
+    final patchPath = await _takeStepPatch(run, i, prefetched?.patch, report);
+    var keepPatch = false;
+    try {
+      await _applyStep(run, i, patchPath, report);
+    } on LibraryUpdateDatabaseBusyException {
+      // ה-patch אומת, והנעילה זמנית; הניסיון הבא משתמש בו בלי הורדה מחדש.
+      keepPatch = true;
+      rethrow;
+    } finally {
+      // מנקה גם בכשל apply, לא רק בהצלחה.
+      if (!keepPatch) await _deleteQuietlyAsync(patchPath);
+    }
+  }
+
+  /// ה-patch של צעד [i]: זה שהובא מראש ([prefetched]), או הבאה רגילה.
+  Future<String> _takeStepPatch(
+    _DeltaRun run,
+    int i,
+    StagedPatch? prefetched,
+    LibraryUpdateStepProgress report,
+  ) async {
+    final label = 'step ${i + 1}/${run.steps.length}';
+    final step = run.steps[i];
+    String? staged;
+    if (prefetched != null) {
+      // מכאן ההתקדמות של ההבאה מוצגת, והצעד הקודם כבר הסתיים.
+      report.muted = false;
+      report(LibraryUpdatePhase.downloading);
+      final waited = Stopwatch()..start();
+      try {
+        staged = await prefetched.take();
+      } finally {
+        run.timings.record('$label waited for prefetch', waited.elapsed);
+      }
+      if (staged != null) {
+        try {
+          // ה-patch כבר תופס את מקומו, וההחלה מוסיפה את ה-WAL שלה.
+          await _ensureDiskSpaceForDeltaStep(
+            cacheDir: run.cacheDir,
+            patchFile: step.manifest.patchFiles.first,
+            dbDir: p.dirname(run.dbPath),
+            reusableExtracted: true,
+          );
+        } catch (_) {
+          await _deleteQuietlyAsync(staged);
+          rethrow;
+        }
+      }
+    }
+    return staged ??
+        await run.timings.measure(
+          '$label fetch',
+          () => _stageStepPatch(
+            cacheDir: run.cacheDir,
+            dbPath: run.dbPath,
+            step: step,
+            report: report,
+            isCancelled: run.isCancelled,
+          ),
+        );
+  }
+
+  /// מחיל את [patchPath] של צעד [i], ותוך כדי כך מתחיל להביא את הבא.
+  Future<void> _applyStep(
+    _DeltaRun run,
+    int i,
+    String patchPath,
+    LibraryUpdateStepProgress report,
+  ) async {
+    final step = run.steps[i];
+    final label = 'step ${i + 1}/${run.steps.length}';
+    final overlapped = pipeline == LibraryUpdatePipeline.overlapped;
+    final verification = run.verificationFor(i);
+    // צעד שאינו מאמת לא מדווח בתים, ואסור שישאיר את הספירה של קודמו.
+    if (run.verification == LibraryChainVerification.onceOnLastStep) {
+      run.lastVerifyDone = 0;
+    }
+    // ביטול בדיוק אחרי החילוץ ולפני ההחלה — עוצרים לפני שנוגעים ב-DB.
+    _throwIfCancelled(run.isCancelled);
+    report(LibraryUpdatePhase.applying);
+    if (_shouldPrefetch(run.steps, i)) {
+      run.pending = _prefetchStep(
+        steps: run.steps,
+        index: i + 1,
+        cacheDir: run.cacheDir,
+        dbPath: run.dbPath,
+        timings: run.timings,
+        progress: run.progress,
+        isCancelled: run.isCancelled,
+      );
+    } else if (overlapped && i == run.steps.length - 1) {
+      // הצעדים הקודמים הוחלו וה-patch האחרון חולץ במלואו: הכונן אינו נקרא עוד.
+      run.progress.releaseSource();
+    }
+    // מד השורות מדווח בלי שם שלב; ה-onStage האחרון הוא השלב שבו הוא נמדד
+    // ('upserts' או 'deletes'), וה-BLoC גוזר ממנו את ההודעה.
+    String? currentStage;
+    final stageClock = run.timings.stageClock('$label apply');
+    final applyTimer = Stopwatch()..start();
+    final PatchApplyResult stepResult;
+    try {
+      stepResult = await _applyStepInQueue(
+        applier: run.applier,
+        initializeSqliteTempDirectory: () async {
+          if (run.sqliteTempDirectoryInitialized) return;
+          await sqliteTempDirectoryInitializer();
+          run.sqliteTempDirectoryInitialized = true;
+        },
+        dbPath: run.dbPath,
+        patchPath: patchPath,
+        step: step,
+        verification: verification,
+        runId: run.runId,
+        stepIndex: i,
+        totalSteps: run.steps.length,
+        timings: run.timings,
+        isCancelled: run.isCancelled,
+        verifyTotalBytesHint: run.verifyTotalHint,
+        verifyTableBytesHint: run.verifyTableBytes,
+        onStage: (stage) {
+          currentStage = stage;
+          stageClock.enter(stage);
+          report(LibraryUpdatePhase.applying, stage: stage);
+        },
+        onApplyProgress: (rowsDone, rowsTotal) => report(
+          LibraryUpdatePhase.applying,
+          stage: currentStage,
+          applyProgress: _fraction(rowsDone, rowsTotal),
+        ),
+        onVerifyProgress: (done, total) {
+          run.lastVerifyDone = done;
+          report(
+            LibraryUpdatePhase.applying,
+            stage: currentStage ?? 'verifyToHash',
+            applyProgress: _fraction(done, total),
+          );
+        },
+      );
+    } finally {
+      stageClock.close();
+      run.timings.record('$label apply (total)', applyTimer.elapsed);
+    }
+    if (verification.toHash &&
+        run.verification == LibraryChainVerification.onceOnLastStep) {
+      run.timings.describe('verify (last step, full)');
+    }
+    await _recordAppliedStep(run, step, stepResult);
+  }
+
+  Future<void> _recordAppliedStep(
+    _DeltaRun run,
+    PatchEdge step,
+    PatchApplyResult stepResult,
+  ) async {
+    run.result = run.result.addStep(stepResult);
+    final deferred = stepResult.deferredTables.toSet();
+    if (run.verification == LibraryChainVerification.everyStep) {
+      run.lastAppliedManifest = step.manifest;
+      final previousDeferred = run.deferredIntersection;
+      run.deferredIntersection = previousDeferred == null
+          ? deferred
+          : previousDeferred.intersection(deferred);
+    }
+    if (stepResult.verifyTableBytes.isNotEmpty) {
+      final mergedTableBytes = {
+        ...?run.verifyTableBytes,
+        ...stepResult.verifyTableBytes,
+      };
+      run.verifyTableBytes = mergedTableBytes;
+      await _writeTableBytesQuietly(run.tableBytesFile, mergedTableBytes);
+    }
+    // באימות מלא הדיווח האחרון הוא ה-total המדויק לריצה הבאה.
+    if (run.lastVerifyDone > 0 && deferred.isEmpty) {
+      run.verifyTotalHint = run.lastVerifyDone;
+      await _writeIntQuietly(run.hintFile, run.lastVerifyDone);
+    }
+  }
+
+  /// צעד נכשל אחרי שצעדים קודמים כבר נכתבו: מרענן ומדווח עליהם. תמיד זורק.
+  Future<Never> _failAfterAppliedSteps(
+    _DeltaRun run,
+    Object error,
+    StackTrace stackTrace,
+  ) async {
+    // הצעדים שכבר הושלמו נשארים ב-DB גם אם צעד מאוחר נכשל. מרעננים את
+    // ה-runtime לפני שמחזירים שליטה ל-BLoC, ושומרים את פרטי השינוי כדי
+    // שסירוב ל-fallback לא ישאיר קטלוג ואינדקס ישנים.
+    run.progress(
+      const LibraryUpdateProgress(phase: LibraryUpdatePhase.refreshing),
+    );
+    Object? refreshError;
+    try {
+      await run.timings.measure(
+        'refresh',
+        () => refreshService.refreshAfterDbUpdate(),
+      );
+    } catch (failure) {
+      // אסור שכשל ריענון יסתיר את העובדה שכבר נכתבו צעדים או את סיבת
+      // הכשל המקורית; ה-BLoC עדיין יוכל להציע fallback ולרענן אחרי ההחלטה.
+      refreshError = failure;
+    }
+    final drifted = await _verifyRunDeferredTables(run);
+    _throwIfContentDrifted(drifted, run.result);
+    Error.throwWithStackTrace(
+      PartiallyAppliedLibraryDeltaException(
+        cause: error,
+        appliedResult: run.result,
+        refreshError: refreshError,
+        appliedStepsUnverified:
+            run.verification == LibraryChainVerification.onceOnLastStep,
+      ),
+      stackTrace,
+    );
+  }
+
+  Future<LibraryDeltaApplyResult> _finishRun(_DeltaRun run) async {
+    run.progress(
       const LibraryUpdateProgress(phase: LibraryUpdatePhase.refreshing),
     );
     try {
-      await refreshService.refreshAfterDbUpdate();
+      await run.timings.measure(
+        'refresh',
+        () => refreshService.refreshAfterDbUpdate(),
+      );
     } catch (error, stackTrace) {
-      if (!result.hasDatabaseChanges) rethrow;
+      if (!run.result.hasDatabaseChanges) rethrow;
       Error.throwWithStackTrace(
         PartiallyAppliedLibraryDeltaException(
           cause: error,
-          appliedResult: result,
+          appliedResult: run.result,
           refreshError: error,
         ),
         stackTrace,
@@ -619,21 +804,134 @@ class LibraryUpdateRepository implements LibraryUpdateService {
 
     // אחרי שחיבור ה-RO נפתח מחדש והריענון הסתיים — מעבר קריאה
     // בלבד, בלי תור פעולות, כך שניתן להמשיך לקרוא בזמן הבדיקה.
-    final drifted = await _verifyDeferredTables(
-      applier: applier,
-      dbPath: dbPath,
-      manifest: lastAppliedManifest,
-      deferred: deferredIntersection,
-      tableBytesHint: verifyTableBytes,
-      onProgress: onProgress,
+    final drifted = await _verifyRunDeferredTables(run);
+    _throwIfContentDrifted(drifted, run.result);
+
+    run.progress(const LibraryUpdateProgress(phase: LibraryUpdatePhase.done));
+    return run.result;
+  }
+
+  Future<List<String>> _verifyRunDeferredTables(_DeltaRun run) =>
+      _verifyDeferredTables(
+        applier: run.applier,
+        dbPath: run.dbPath,
+        manifest: run.lastAppliedManifest,
+        deferred: run.deferredIntersection,
+        tableBytesHint: run.verifyTableBytes,
+        timings: run.timings,
+        onProgress: run.progress.call,
+      );
+
+  /// מביא ומחלץ את ה-patch של [step] לקאש. עם [besideApplying] ללא מקום לשני
+  /// ה-patches זורק [LibraryUpdateDiskSpaceException].
+  Future<String> _stageStepPatch({
+    required Directory cacheDir,
+    required String dbPath,
+    required PatchEdge step,
+    required LibraryUpdateStepProgress report,
+    PatchFileEntry? besideApplying,
+    bool Function()? isCancelled,
+  }) async {
+    final patchFile = step.manifest.patchFiles.first;
+    final url = step.patchFileUrls[patchFile.file];
+    if (url == null) {
+      throw StateError('חסר URL להורדת ${patchFile.file}');
+    }
+    void reportVerify(int done, int total) => report(
+      LibraryUpdatePhase.verifying,
+      applyProgress: _fraction(done, total),
     );
 
-    _throwIfContentDrifted(drifted, result);
+    final reusablePatchPath = downloader is StreamingPatchDownloader
+        ? await (downloader as StreamingPatchDownloader).findReusableExtracted(
+            patchFile: patchFile,
+            destDir: cacheDir,
+            isCancelled: isCancelled,
+            onVerifyProgress: reportVerify,
+          )
+        : null;
 
-    onProgress?.call(
-      const LibraryUpdateProgress(phase: LibraryUpdatePhase.done),
+    // נבדק לכל צעד בנפרד: ה-patch נמחק בסיום, ולכן שיא הצרכן
+    // הוא צעד בודד.
+    await _ensureDiskSpaceForDeltaStep(
+      cacheDir: cacheDir,
+      patchFile: patchFile,
+      dbDir: p.dirname(dbPath),
+      reusableExtracted: reusablePatchPath != null,
+      besideApplying: besideApplying,
     );
-    return result;
+
+    report(LibraryUpdatePhase.downloading);
+    return reusablePatchPath ??
+        await _runDownload<String>(
+          () => downloader.downloadAndExtract(
+            patchFile: patchFile,
+            downloadUrl: url,
+            destDir: cacheDir,
+            isCancelled: isCancelled,
+            onProgress: (downloaded, total) => report(
+              LibraryUpdatePhase.downloading,
+              bytesDownloaded: downloaded,
+              bytesTotal: total,
+            ),
+            // אימות patch פרוס של כמה GB נמשך עשרות שניות — בלי מד הוא נראה קפוא.
+            onVerifyProgress: reportVerify,
+          ),
+          isCancelled: isCancelled,
+          onWaiting: () =>
+              report(LibraryUpdatePhase.downloading, waitingForWifi: true),
+        );
+  }
+
+  /// האם ה-patch של הצעד שאחרי [index] מובא בזמן שהצעד [index] מוחל.
+  bool _shouldPrefetch(List<PatchEdge> steps, int index) {
+    if (pipeline != LibraryUpdatePipeline.overlapped) return false;
+    if (index + 1 >= steps.length) return false;
+    final current = steps[index].manifest.patchFiles.first;
+    final next = steps[index + 1].manifest.patchFiles.first;
+    // שני צעדים על אותו קובץ מחולץ היו דורסים זה את זה.
+    return extractedPatchFileName(current.file) !=
+        extractedPatchFileName(next.file);
+  }
+
+  /// מתחיל להביא את הצעד [index] ברקע. ההתקדמות שלו מושתקת עד שהצעד מגיע,
+  /// ואי-הוכחת מקום לשני ה-patches מבטלת את ההבאה (הצעד יובא אז כרגיל).
+  ({StagedPatch patch, LibraryUpdateStepProgress progress}) _prefetchStep({
+    required List<PatchEdge> steps,
+    required int index,
+    required Directory cacheDir,
+    required String dbPath,
+    required LibraryUpdateTimings timings,
+    required LibraryUpdateRunProgress progress,
+    bool Function()? isCancelled,
+  }) {
+    final label = 'step ${index + 1}/${steps.length}';
+    final stepProgress = LibraryUpdateStepProgress(
+      sink: progress.call,
+      stepIndex: index,
+      totalSteps: steps.length,
+      muted: true,
+    );
+    final applying = steps[index - 1].manifest.patchFiles.first;
+    final patch = StagedPatch((staged) async {
+      final timer = Stopwatch()..start();
+      try {
+        final path = await _stageStepPatch(
+          cacheDir: cacheDir,
+          dbPath: dbPath,
+          step: steps[index],
+          report: stepProgress,
+          besideApplying: applying,
+          isCancelled: () => staged.aborted || (isCancelled?.call() ?? false),
+        );
+        timings.record('$label prefetch (copy+extract)', timer.elapsed);
+        return path;
+      } on LibraryUpdateDiskSpaceException {
+        timings.describe('$label prefetch skipped: space for two not proven');
+        return null;
+      }
+    });
+    return (patch: patch, progress: stepProgress);
   }
 
   void _throwIfContentDrifted(
@@ -661,6 +959,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     required DeltaManifest? manifest,
     required Set<String>? deferred,
     required Map<String, int>? tableBytesHint,
+    required LibraryUpdateTimings timings,
     LibraryUpdateProgressCallback? onProgress,
   }) async {
     final expected = manifest?.toTableContentHashes;
@@ -673,18 +972,21 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       ),
     );
     try {
-      return await _verifyTablesInIsolateWithProgress(
-        applier: applier,
-        dbPath: dbPath,
-        schemaVersion: manifest.toSchemaVersion,
-        expected: expected,
-        tables: deferred.toList(),
-        tableBytesHint: tableBytesHint,
-        onVerifyProgress: (done, total) => onProgress?.call(
-          LibraryUpdateProgress(
-            phase: LibraryUpdatePhase.applying,
-            stage: 'verifyDeferred',
-            applyProgress: _fraction(done, total),
+      return await timings.measure(
+        'deferred verification',
+        () => _verifyTablesInIsolateWithProgress(
+          applier: applier,
+          dbPath: dbPath,
+          schemaVersion: manifest.toSchemaVersion,
+          expected: expected,
+          tables: deferred.toList(),
+          tableBytesHint: tableBytesHint,
+          onVerifyProgress: (done, total) => onProgress?.call(
+            LibraryUpdateProgress(
+              phase: LibraryUpdatePhase.applying,
+              stage: 'verifyDeferred',
+              applyProgress: _fraction(done, total),
+            ),
           ),
         ),
       );
@@ -745,29 +1047,39 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         error.osError?.errorCode,
       );
 
-  /// זורק [LibraryUpdateDiskSpaceException] אם אין מקום ל-patch של הצעד:
-  /// בקאש — הדחוס והמחולץ; ליד ה-DB — ה-WAL של טרנזקציית ההחלה היחידה.
+  /// זורק [LibraryUpdateDiskSpaceException] אם אין מקום ל-patch של הצעד.
+  /// [besideApplying]: הבאה בצד החלה — כולל ה-WAL שלה, ומקום לא ידוע אינו הוכחה.
   Future<void> _ensureDiskSpaceForDeltaStep({
     required Directory cacheDir,
     required PatchFileEntry patchFile,
     required String dbDir,
     required bool reusableExtracted,
+    PatchFileEntry? besideApplying,
   }) async {
     await cacheDir.create(recursive: true);
     int cacheNeeded = 0;
     if (!reusableExtracted) {
       final partial = File(p.join(cacheDir.path, patchFile.file));
       final resumed = await _resumablePatchBytes(partial, patchFile);
-      cacheNeeded =
-          (patchFile.size - resumed).clamp(0, patchFile.size) +
-          patchFile.uncompressedSize;
+      final compressed = _stagesCompressedCopy
+          ? (patchFile.size - resumed).clamp(0, patchFile.size)
+          : 0;
+      cacheNeeded = compressed + patchFile.uncompressedSize;
     }
     // כל דף שה-patch נוגע בו נכתב ל-WAL פעם אחת — נפח ה-patch הוא האומדן.
-    final walNeeded = patchFile.uncompressedSize;
+    final walNeeded = besideApplying == null ? patchFile.uncompressedSize : 0;
+    // בלי גודל ה-DB: beginApply עם createBackup:false הוא rename ולא העתקה.
+    final runningWal = besideApplying?.uncompressedSize ?? 0;
 
     final cacheInfo = await diskSpaceProvider(cacheDir.path);
     final dbInfo = await diskSpaceProvider(dbDir);
     String gb(int bytes) => (bytes / (1 << 30)).toStringAsFixed(1);
+    if (besideApplying != null &&
+        (cacheInfo.freeBytes < 0 || dbInfo.freeBytes < 0)) {
+      throw const LibraryUpdateDiskSpaceException(
+        LibraryMessages.libraryPrefetchSpaceUnknown,
+      );
+    }
 
     final sameVolume = isSameVolume(
       cacheDir.path,
@@ -777,7 +1089,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       isAndroid: isAndroid,
     );
     if (sameVolume) {
-      final needed = cacheNeeded + walNeeded;
+      final needed = cacheNeeded + walNeeded + runningWal;
       if (cacheInfo.freeBytes >= 0 && cacheInfo.freeBytes < needed) {
         throw LibraryUpdateDiskSpaceException(
           'אין מספיק מקום פנוי בכונן: נדרש ~${gb(needed)}GB להורדת עדכון '
@@ -830,16 +1142,19 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     LibraryUpdateProgressCallback? onProgress,
     FullDbReplacedCallback? onDbReplaced,
     bool Function()? isCancelled,
-  }) => _withUpdateLocks(
-    (dbPath, cacheDir) => _applyFullDownload(
-      plan,
-      dbPath: dbPath,
-      cacheDir: cacheDir,
-      onProgress: onProgress,
-      onDbReplaced: onDbReplaced,
+  }) => _withTimings(
+    (timings) => _withUpdateLocks(
+      (dbPath, cacheDir) => _applyFullDownload(
+        plan,
+        dbPath: dbPath,
+        cacheDir: cacheDir,
+        timings: timings,
+        progress: LibraryUpdateRunProgress(onProgress),
+        onDbReplaced: onDbReplaced,
+        isCancelled: isCancelled,
+      ),
       isCancelled: isCancelled,
     ),
-    isCancelled: isCancelled,
   );
 
   Future<T> _withUpdateLocks<T>(
@@ -871,7 +1186,8 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     LibraryUpdatePlan plan, {
     required String dbPath,
     required Directory cacheDir,
-    LibraryUpdateProgressCallback? onProgress,
+    required LibraryUpdateTimings timings,
+    required LibraryUpdateRunProgress progress,
     FullDbReplacedCallback? onDbReplaced,
     bool Function()? isCancelled,
   }) async {
@@ -879,6 +1195,11 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     if (asset == null) {
       throw StateError('אין DB מלא בתוכנית');
     }
+    timings.describe(
+      'plan: ${plan.kind.name} ${plan.localVersion}->${plan.targetVersion}, '
+      'pipeline=${pipeline.name}, archive=${asset.size}B, '
+      'followUpDelta=${plan.followUpDelta != null}',
+    );
     await _deleteStalePatchFiles(cacheDir, const []);
     final archivePath = p.join(cacheDir.path, 'seforim.db.zst');
     final sidecarPath = PatchDownloader.resumeSidecarPath(archivePath);
@@ -903,48 +1224,57 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     );
 
     try {
-      onProgress?.call(
+      progress(
         const LibraryUpdateProgress(phase: LibraryUpdatePhase.downloading),
       );
-      await DownloadNetworkPolicy.instance.runResumable(
-        () => downloader.downloadReleaseAssetToFile(
-          asset: asset,
-          destPath: archivePath,
-          // קושר את הקובץ החלקי ל-release — מונע resume על ארכיון מגרסה אחרת.
-          resumeToken: resumeToken,
-          isCancelled: isCancelled,
-          onProgress: (downloaded, total) => onProgress?.call(
-            LibraryUpdateProgress(
-              phase: LibraryUpdatePhase.downloading,
-              bytesDownloaded: downloaded,
-              bytesTotal: total,
+      await timings.measure(
+        'archive download',
+        () => _runDownload<void>(
+          () => downloader.downloadReleaseAssetToFile(
+            asset: asset,
+            destPath: archivePath,
+            // קושר את הקובץ החלקי ל-release — מונע resume על ארכיון מגרסה אחרת.
+            resumeToken: resumeToken,
+            isCancelled: isCancelled,
+            onProgress: (downloaded, total) => progress(
+              LibraryUpdateProgress(
+                phase: LibraryUpdatePhase.downloading,
+                bytesDownloaded: downloaded,
+                bytesTotal: total,
+              ),
             ),
           ),
-        ),
-        checkCancelled: () => _throwIfCancelled(isCancelled),
-        onWaiting: () => onProgress?.call(
-          const LibraryUpdateProgress(
-            phase: LibraryUpdatePhase.downloading,
-            waitingForWifi: true,
+          isCancelled: isCancelled,
+          onWaiting: () => progress(
+            const LibraryUpdateProgress(
+              phase: LibraryUpdatePhase.downloading,
+              waitingForWifi: true,
+            ),
           ),
         ),
       );
       _throwIfCancelled(isCancelled);
+      // התוכנית עם followUpDelta ממשיכה לקרוא patches מהמקור.
+      if (pipeline == LibraryUpdatePipeline.overlapped &&
+          plan.followUpDelta == null) {
+        progress.releaseSource();
+      }
 
-      onProgress?.call(
-        const LibraryUpdateProgress(phase: LibraryUpdatePhase.applying),
-      );
+      progress(const LibraryUpdateProgress(phase: LibraryUpdatePhase.applying));
       await _deleteDbWithSidecarsQuietlyAsync(newDbPath);
       try {
-        await fullDbExtractor(
-          archivePath,
-          newDbPath,
-          maxOutputBytes: maxFullDbBytes,
-          isCancelled: isCancelled,
-          onProgress: (progress) => onProgress?.call(
-            LibraryUpdateProgress(
-              phase: LibraryUpdatePhase.applying,
-              applyProgress: progress,
+        await timings.measure(
+          'extract',
+          () => fullDbExtractor(
+            archivePath,
+            newDbPath,
+            maxOutputBytes: maxFullDbBytes,
+            isCancelled: isCancelled,
+            onProgress: (fraction) => progress(
+              LibraryUpdateProgress(
+                phase: LibraryUpdatePhase.applying,
+                applyProgress: fraction,
+              ),
             ),
           ),
         );
@@ -958,13 +1288,16 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         throw ZstdOutputLimitExceeded(maxFullDbBytes);
       }
 
-      onProgress?.call(
+      progress(
         const LibraryUpdateProgress(phase: LibraryUpdatePhase.verifying),
       );
       // האימות הכבד (quick_check על ~5.5GB) רץ ב-isolate כדי לא לחסום UI.
       try {
         _throwIfCancelled(isCancelled);
-        await _verifyFullDbInIsolate(newDbPath, plan.targetVersion);
+        await timings.measure(
+          'quick_check verification',
+          () => _verifyFullDbInIsolate(newDbPath, plan.targetVersion),
+        );
       } catch (error) {
         if (error is _FullDbValidationFailure ||
             (error is sqlite3.SqliteException &&
@@ -975,23 +1308,27 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       }
       _throwIfCancelled(isCancelled);
 
-      await _replaceDbInQueue(
-        dbPath: dbPath,
-        newDbPath: newDbPath,
-        plan: plan,
-        isCancelled: isCancelled,
-        onDbReplaced: onDbReplaced,
+      await timings.measure(
+        'replace database',
+        () => _replaceDbInQueue(
+          dbPath: dbPath,
+          newDbPath: newDbPath,
+          plan: plan,
+          isCancelled: isCancelled,
+          onDbReplaced: onDbReplaced,
+        ),
       );
       await _deleteDownloadStateQuietly(archivePath, sidecarPath);
 
-      onProgress?.call(
+      progress(
         const LibraryUpdateProgress(phase: LibraryUpdatePhase.refreshing),
       );
-      await refreshService.refreshAfterDbUpdate();
-
-      onProgress?.call(
-        const LibraryUpdateProgress(phase: LibraryUpdatePhase.done),
+      await timings.measure(
+        'refresh',
+        () => refreshService.refreshAfterDbUpdate(),
       );
+
+      progress(const LibraryUpdateProgress(phase: LibraryUpdatePhase.done));
     } catch (_) {
       // הארכיון החלקי נשמר בכוונה — ההורדה תתחדש ממנו בניסיון הבא.
       await _deleteDbWithSidecarsQuietlyAsync(newDbPath);
@@ -1170,6 +1507,8 @@ class LibraryUpdateRepository implements LibraryUpdateService {
             _throwIfCancelled(isCancelled);
             _deleteDbWithSidecarsQuietly(dbPath);
             File(newDbPath).renameSync(dbPath);
+            // ה-DB המלא אומת (quick_check וארכיון מאומת); הסימון כבר מיותר.
+            unverifiedMarker.clearUnverified(dbPath);
             _deleteQuietly('$newDbPath-wal');
             _deleteQuietly('$newDbPath-shm');
             final cleanup = recovery.finishSuccessAsync(dbPath);
@@ -1210,9 +1549,11 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     required String dbPath,
     required String patchPath,
     required PatchEdge step,
+    required StepVerification verification,
     required String runId,
     required int stepIndex,
     required int totalSteps,
+    required LibraryUpdateTimings timings,
     bool Function()? isCancelled,
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
@@ -1220,7 +1561,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     void Function(int done, int total)? onVerifyProgress,
     void Function(int rowsDone, int rowsTotal)? onApplyProgress,
   }) {
+    final label = 'step ${stepIndex + 1}/$totalSteps';
+    final queueTimer = Stopwatch()..start();
     return DatabaseLibraryProvider.operationQueue.enqueue(() async {
+      timings.record('$label apply queue wait', queueTimer.elapsed);
       await initializeSqliteTempDirectory();
       _throwIfCancelled(isCancelled);
       final report = LibraryUpdateLockReport(
@@ -1235,19 +1579,20 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       // WAL מאפשר לקוראים להמשיך לקרוא את ה-snapshot שלפני העדכון בזמן
       // שהאיזולייט כותב — בלי לסגור את חיבור ה-RO (שחסם פתיחת ספרים לדקות).
       // קריאה ארוכה חוסמת את ההמרה, ולכן סוגרים את הקוראים רק לרגע ההמרה.
-      var walAttempt = await LibraryDbLocks.setJournalMode(
-        dbPath,
-        'WAL',
-        journalTimeout,
+      var walAttempt = await timings.measure(
+        '$label journal_mode=WAL',
+        () => LibraryDbLocks.setJournalMode(dbPath, 'WAL', journalTimeout),
       );
       report.walAttempts.add(walAttempt);
       final readersClosed = walAttempt.failure != null;
       if (readersClosed) {
-        await SqliteDataProvider.instance.closeForExternalWrite();
-        walAttempt = await LibraryDbLocks.setJournalMode(
-          dbPath,
-          'WAL',
-          journalTimeout,
+        await timings.measure(
+          '$label closeForExternalWrite (WAL retry)',
+          () => SqliteDataProvider.instance.closeForExternalWrite(),
+        );
+        walAttempt = await timings.measure(
+          '$label journal_mode=WAL (retry)',
+          () => LibraryDbLocks.setJournalMode(dbPath, 'WAL', journalTimeout),
         );
         report.walAttempts.add(walAttempt);
       }
@@ -1264,7 +1609,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       SqliteDataProvider.instance.keepWalJournal = concurrentReads;
       if (concurrentReads && readersClosed) {
         try {
-          await SqliteDataProvider.instance.reopenAfterExternalWrite();
+          await timings.measure(
+            '$label reopenAfterExternalWrite (WAL)',
+            () => SqliteDataProvider.instance.reopenAfterExternalWrite(),
+          );
         } catch (_) {
           SqliteDataProvider.instance.keepWalJournal = false;
           rethrow;
@@ -1273,39 +1621,66 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       Object? failure;
       LibraryUpdateDatabaseBusyException? busyFailure;
       var applyStarted = false;
+      var markerWritten = false;
+      var markerExistedBefore = false;
       final applyTimer = Stopwatch()..start();
       try {
         // PatchApplier פותח transaction רגיל, שתופס נעילת כתיבה רק בכתיבה
         // הראשונה; לכן במסלול ללא WAL מוודאים מראש שאפשר לתפוס אותה.
         if (!concurrentReads) {
-          await _requireWriteLock(dbPath, report, isCancelled);
+          await timings.measure(
+            '$label write lock',
+            () => _requireWriteLock(dbPath, report, isCancelled),
+          );
         }
         _throwIfCancelled(isCancelled);
         // ללא גיבוי מלא: ה-apply עטוף ב-transaction יחיד של SQLite, אז קריסה
         // באמצע מתגלגלת אחורה אוטומטית — ה-DB תמיד נשאר תקין (מקור או יעד).
         applyStarted = true;
-        await recovery.beginApply(
-          dbPath: dbPath,
-          fromVersion: step.fromVersion,
-          toVersion: step.toVersion,
-          timestamp: nowTimestamp(),
-          createBackup: false,
+        await timings.measure(
+          '$label recovery.beginApply',
+          () => recovery.beginApply(
+            dbPath: dbPath,
+            fromVersion: step.fromVersion,
+            toVersion: step.toVersion,
+            timestamp: nowTimestamp(),
+            createBackup: false,
+          ),
         );
-        final booksTouched = await _applyPatchInIsolate(
-          applier: applier,
-          dbPath: dbPath,
-          patchPath: patchPath,
-          manifest: step.manifest,
-          verifyTotalBytesHint: verifyTotalBytesHint,
-          verifyTableBytesHint: verifyTableBytesHint,
-          onStage: (stage) {
-            report.lastStage = stage;
-            onStage?.call(stage);
-          },
-          onVerifyProgress: onVerifyProgress,
-          onApplyProgress: onApplyProgress,
+        // נכתב לפני ההחלה, כדי לכסות גם קריסה אחרי ה-COMMIT; כשל בכתיבה עוצר
+        // את הצעד לפני שה-DB משתנה.
+        if (verification.leavesUnverified) {
+          final markerPath = unverifiedMarker.unverifiedMarkerPathFor(dbPath);
+          markerExistedBefore = await File(markerPath).exists();
+          markerWritten = true;
+          await timings.measure(
+            '$label mark unverified',
+            () => _markUnverified(markerPath, step.toVersion),
+          );
+        }
+        final booksTouched = await timings.measure(
+          '$label PatchApplier isolate',
+          () => _applyPatchInIsolate(
+            applier: applier,
+            dbPath: dbPath,
+            patchPath: patchPath,
+            verification: verification,
+            verifyTotalBytesHint: verifyTotalBytesHint,
+            verifyTableBytesHint: verifyTableBytesHint,
+            onStage: (stage) {
+              report.lastStage = stage;
+              onStage?.call(stage);
+            },
+            onVerifyProgress: onVerifyProgress,
+            onApplyProgress: onApplyProgress,
+          ),
         );
         DbReadWorker.clearBookCacheIfRunning();
+        if (verification.clearsUnverified) {
+          await _deleteQuietlyAsync(
+            unverifiedMarker.unverifiedMarkerPathFor(dbPath),
+          );
+        }
         recovery.finishSuccess(dbPath);
         return booksTouched;
       } catch (error, stackTrace) {
@@ -1313,6 +1688,9 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         report.applyElapsedMs = applyTimer.elapsedMilliseconds;
         if (applyStarted) {
           report.rollbackResult = await _rollbackQuietly(dbPath);
+        }
+        if (markerWritten && !markerExistedBefore) {
+          await _clearMarkerIfNotAdvanced(dbPath, step.fromVersion);
         }
         if (error is sqlite3.SqliteException && error.resultCode == 8) {
           throw LibraryUpdateReadOnlyException(p.dirname(dbPath));
@@ -1343,17 +1721,23 @@ class LibraryUpdateRepository implements LibraryUpdateService {
             try {
               // השער נשאר סגור גם בכישלון: שחרור הקוראים לפני המעבר ל-DELETE
               // היה פותח אותם מחדש ומכשיל את המעבר.
-              await SqliteDataProvider.instance.closeForExternalWrite(
-                releaseOnFailure: false,
+              await timings.measure(
+                '$label closeForExternalWrite (leave WAL)',
+                () => SqliteDataProvider.instance.closeForExternalWrite(
+                  releaseOnFailure: false,
+                ),
               );
             } on DbReadWorkerNotReleased catch (error) {
               // העדכון כבר נשמר; worker תקוע רק מונע את החזרה ל-DELETE.
               _logJournalModeFailure('DELETE', error.message);
             }
-            final revert = await LibraryDbLocks.setJournalMode(
-              dbPath,
-              'DELETE',
-              journalTimeout,
+            final revert = await timings.measure(
+              '$label journal_mode=DELETE',
+              () => LibraryDbLocks.setJournalMode(
+                dbPath,
+                'DELETE',
+                journalTimeout,
+              ),
             );
             if (revert.failure != null) {
               _logJournalModeFailure('DELETE', revert.failure!);
@@ -1364,7 +1748,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
           cleanupStack = stackTrace;
         }
         try {
-          await SqliteDataProvider.instance.reopenAfterExternalWrite();
+          await timings.measure(
+            '$label reopenAfterExternalWrite',
+            () => SqliteDataProvider.instance.reopenAfterExternalWrite(),
+          );
           report.reopenResult = 'ok';
         } catch (error, stackTrace) {
           report.reopenResult = 'failed: ${error.runtimeType}';
@@ -1431,6 +1818,26 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         }
       }
       await Future<void>.delayed(policy.writeLockRetryDelay);
+    }
+  }
+
+  /// בפורמט של `markUnverified` במנוע, אך אסינכרוני: flush סינכרוני על דיסק
+  /// איטי חוסם את ה-UI בזמן שה-patch הבא מחולץ.
+  Future<void> _markUnverified(String markerPath, int version) {
+    final marker = File(markerPath);
+    return marker.writeAsString(jsonEncode({'version': version}), flush: true);
+  }
+
+  /// צעד שנכשל כשה-DB נשאר בגרסת ההתחלה לא השאיר תוכן לא מאומת. ההכרעה לפי
+  /// הגרסה בלבד, ולא לפי סוג הכשל.
+  Future<void> _clearMarkerIfNotAdvanced(String dbPath, int fromVersion) async {
+    try {
+      final local = await _readLocalVersion(versionReader, dbPath);
+      if (local.dbVersion != fromVersion) return;
+      final marker = unverifiedMarker.unverifiedMarkerPathFor(dbPath);
+      await _deleteQuietlyAsync(marker);
+    } catch (_) {
+      // לא ברור מה מצב ה-DB: הסימון נשאר, והריצה הבאה תאמת.
     }
   }
 
@@ -1510,7 +1917,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     required PatchApplier applier,
     required String dbPath,
     required String patchPath,
-    required DeltaManifest manifest,
+    required StepVerification verification,
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
     void Function(String stage)? onStage,
@@ -1534,7 +1941,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         applier: applier,
         dbPath: dbPath,
         patchPath: patchPath,
-        manifest: manifest,
+        manifest: verification.manifest,
+        verifyFromHash: verification.fromHash,
+        verifyToHash: verification.toHash,
+        partialVerification: verification.partial,
         verifyTotalBytesHint: verifyTotalBytesHint,
         verifyTableBytesHint: verifyTableBytesHint,
         sendPort: port.sendPort,
@@ -1553,6 +1963,9 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     required String dbPath,
     required String patchPath,
     required DeltaManifest manifest,
+    required bool verifyFromHash,
+    required bool verifyToHash,
+    required bool partialVerification,
     required SendPort sendPort,
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
@@ -1564,16 +1977,16 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         manifest: manifest,
         verifyTotalBytesHint: verifyTotalBytesHint,
         verifyTableBytesHint: verifyTableBytesHint,
-        // האימות החלקי הוא opt-in ב-updater: הריפוזיטורי משלים אותו במעבר
-        // read-only על deferredTables אחרי ה-commit (ראו _verifyDeferredTables).
-        enablePartialTableVerification: true,
-        // verifyFromHash=false: verifyToHash אחרי ה-apply הוא הערובה האמיתית —
-        // אם המקור שונה, ה-toHash ייכשל וה-transaction יתגלגל אחורה. הבדיקה
-        // המקדימה רק כפילה קריאה של כל ה-DB (5.5GB) לחינם.
-        verifyFromHash: false,
+        // האימות החלקי הוא opt-in ב-updater: במסלול everyStep הריפוזיטורי
+        // משלים אותו במעבר read-only על deferredTables אחרי ה-commit.
+        enablePartialTableVerification: partialVerification,
+        // verifyFromHash רק כשהריצה מתחילה ממסד לא מאומת: אחרת verifyToHash
+        // הוא הערובה, וכשל בו מגלגל את ה-transaction אחורה.
+        verifyFromHash: verifyFromHash,
+        verifyToHash: verifyToHash,
         // checkForeignKeys=false: התאמת ה-hash של הטבלאות שנגעו בהן ל-DB
         // הקנוני שוללת הפרות שה-patch יצר; הטבלאות האחרות נבדקות במעבר
-        // deferred שאחרי ה-commit. כך נמנעת סריקת FK מלאה נוספת.
+        // deferred (everyStep) או נשענות על התחלה מהימנה. אין סריקת FK מלאה.
         checkForeignKeys: false,
         onStage: (stage) => sendPort.send(stage),
         onVerifyProgress: (done, total) => sendPort.send((done, total)),
@@ -1697,4 +2110,60 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       await file.writeAsString(jsonEncode(value));
     } catch (_) {}
   }
+}
+
+/// מצב ריצת דלתא אחת, המשותף לצעדיה.
+class _DeltaRun {
+  _DeltaRun({
+    required this.steps,
+    required this.dbPath,
+    required this.cacheDir,
+    required this.applier,
+    required this.timings,
+    required this.progress,
+    required this.isCancelled,
+    required this.verification,
+    required this.startsUnverified,
+    required this.hintFile,
+    required this.tableBytesFile,
+    required this.verifyTotalHint,
+    required this.verifyTableBytes,
+  }) : runId = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+
+  final List<PatchEdge> steps;
+  final String dbPath;
+  final Directory cacheDir;
+  final PatchApplier applier;
+  final LibraryUpdateTimings timings;
+  final LibraryUpdateRunProgress progress;
+  final bool Function()? isCancelled;
+  final LibraryChainVerification verification;
+
+  /// המסד שהריצה התחילה ממנו סומן כלא-מאומת (שרשרת קודמת נקטעה).
+  final bool startsUnverified;
+  final File hintFile;
+  final File tableBytesFile;
+  final String runId;
+
+  int? verifyTotalHint;
+  Map<String, int>? verifyTableBytes;
+  var lastVerifyDone = 0;
+  var sqliteTempDirectoryInitialized = false;
+  var result = const LibraryDeltaApplyResult();
+
+  /// הטבלאות שאף צעד לא אימת — מועמדות לבדיקת סטייה אחרי סיום השרשרת.
+  /// רק ב-[LibraryChainVerification.everyStep].
+  Set<String>? deferredIntersection;
+  DeltaManifest? lastAppliedManifest;
+
+  StepVerification verificationFor(int index) => stepVerification(
+    mode: verification,
+    manifest: steps[index].manifest,
+    isFirst: index == 0,
+    isLast: index == steps.length - 1,
+    startsUnverified: startsUnverified,
+  );
+
+  /// ה-patch של הצעד הבא, שמובא בזמן שהנוכחי מוחל (רק ב-overlapped).
+  ({StagedPatch patch, LibraryUpdateStepProgress progress})? pending;
 }

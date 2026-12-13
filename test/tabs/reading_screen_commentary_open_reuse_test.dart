@@ -133,6 +133,15 @@ void main() {
             'בלי הדגל הטאב הפתוח של המפרש מותאם רק באותה כותרת, ובכותרת '
             'אחרת נפתח טאב כפול במקום גלילה בטאב הקיים',
       );
+      await Settings.setValue('key-open-books-in-new-tab', true);
+      final newTarget = TextBookTab(book: commentary, index: 43);
+      addTearDown(newTarget.dispose);
+      viewer.openBookCallback(newTarget);
+      final newOpen = tabsBloc.events.whereType<AddTab>().single;
+      expect(newOpen.tab, same(newTarget));
+      expect(newOpen.insertAdjacent, isTrue);
+      expect(newOpen.inBackground, isFalse);
+      expect(newTarget.index, 43);
     },
   );
 }

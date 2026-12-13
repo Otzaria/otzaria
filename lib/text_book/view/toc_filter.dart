@@ -1,5 +1,7 @@
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/find_match_utils.dart';
+import 'package:otzaria/utils/file/page_map_builder.dart'
+    show hebrewNumeralValue;
 
 /// מחזירה עץ תוכן עניינים מסונן לפי טקסט החיפוש.
 ///
@@ -10,9 +12,18 @@ List<TocEntry> filterTocEntriesForSearch(
 ) {
   final query = normalizeFindQuery(rawQuery);
   if (query.isEmpty) return [];
+  // הנרמול המילולי מסיר גם פיסוק שיכול לציין את צד הדף.
+  final dafQueryKey = rawQuery.contains('.') || rawQuery.contains(':')
+      ? null
+      : _amudQueryKey(query);
 
   return [
-    for (final entry in _filterEntries(entries, query, skipFirst: true))
+    for (final entry in _filterEntries(
+      entries,
+      query,
+      dafQueryKey: dafQueryKey,
+      skipFirst: true,
+    ))
       entry.toTocEntry(null),
   ];
 }
@@ -21,10 +32,35 @@ List<TocEntry> filterTocEntriesForSearch(
 final Expando<String> _matchTextCache = Expando<String>();
 final Expando<String> _rankTextCache = Expando<String>();
 final Expando<String> _rankFullTextCache = Expando<String>();
+final Expando<int> _dafKeyCache = Expando<int>();
+final _amudQueryPattern = RegExp(r'^(?:דף )?([א-ת]{1,4}) (?:ע|עמוד )?([אב])$');
 
 /// הטקסט שלפיו נקבעת ההתאמה.
 String _matchText(TocEntry entry) =>
     _matchTextCache[entry] ??= normalizeFindText(entry.text);
+
+int? _amudQueryKey(String query) {
+  final match = _amudQueryPattern.firstMatch(query);
+  if (match == null) return null;
+  final number = hebrewNumeralValue(match.group(1)!);
+  if (number == null) return null;
+  return number * 2 + (match.group(2) == 'ב' ? 1 : 0);
+}
+
+int _dafTitleKey(TocEntry entry) {
+  final cached = _dafKeyCache[entry];
+  if (cached != null) return cached;
+  final normalized = _matchText(entry);
+  if (!normalized.startsWith('דף ')) return _dafKeyCache[entry] = 0;
+  final raw = entry.text.trimRight();
+  final side = raw.endsWith('.')
+      ? ' א'
+      : raw.endsWith(':')
+      ? ' ב'
+      : '';
+  // גם כותרת שנדחתה נשמרת במטמון; היעדר סימן אינו עמוד ב.
+  return _dafKeyCache[entry] = _amudQueryKey('$normalized$side') ?? 0;
+}
 
 // נרמול הדירוג שומר על סמנטיקת השאילתה בלי FFI לכל כותרת.
 String _rankText(TocEntry entry) => _rankTextCache[entry] ??=
@@ -68,20 +104,33 @@ class _RetainedEntry {
 List<_RetainedEntry> _filterEntries(
   List<TocEntry> entries,
   String query, {
+  int? dafQueryKey,
   bool skipFirst = false,
 }) {
   List<_RetainedEntry>? kept;
   for (var i = 0; i < entries.length; i++) {
     final entry = entries[i];
-    final selfMatches =
-        !(skipFirst && i == 0) &&
+    final isTitle = skipFirst && i == 0 && isBookTitleRoot(entry);
+    final literalMatches =
+        !isTitle &&
         findNormalizedTextMatches(
           normalizedQuery: query,
           normalizedPrimaryText: _matchText(entry),
         );
-    final children = _filterEntries(entry.children, query);
+    final selfMatches =
+        literalMatches ||
+        (!isTitle && dafQueryKey != null && _dafTitleKey(entry) == dafQueryKey);
+    final children = _filterEntries(
+      entry.children,
+      query,
+      dafQueryKey: dafQueryKey,
+    );
     if (!selfMatches && children.isEmpty) continue;
 
+    if (selfMatches && !literalMatches && children.isEmpty) {
+      (kept ??= []).add(_RetainedEntry(entry, children, rank: 7));
+      continue;
+    }
     // אב לצאצא תואם נשאר בסדר הספר, אלא אם השאילתה תואמת מילים שלמות בשמו.
     final rankByTitle =
         children.isEmpty ||

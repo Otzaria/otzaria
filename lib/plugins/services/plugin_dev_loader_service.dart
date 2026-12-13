@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -128,6 +130,12 @@ class PluginDevLoaderService {
       pinnedToNavRail: existingPlugin?.pinnedToNavRail ?? false,
       manifest: manifest,
       installedAt: existingPlugin?.installedAt ?? DateTime.now(),
+      windowsStorageOrigin:
+          existingPlugin?.resolvedWindowsStorageOrigin ??
+          PluginWindowsStorageOrigin.isolated,
+      linuxIsolatedStorage:
+          existingPlugin?.linuxIsolatedStorage ??
+          (defaultTargetPlatform == TargetPlatform.linux),
       updatedAt: DateTime.now(),
       sourceType: 'development',
       devRootPath: directoryPath,
@@ -227,6 +235,10 @@ class PluginDevLoaderService {
       pinnedToNavRail: existingPlugin?.pinnedToNavRail ?? false,
       manifest: manifest,
       installedAt: existingPlugin?.installedAt ?? DateTime.now(),
+      windowsStorageOrigin:
+          existingPlugin?.resolvedWindowsStorageOrigin ??
+          PluginWindowsStorageOrigin.isolated,
+      linuxIsolatedStorage: existingPlugin?.linuxIsolatedStorage ?? false,
       updatedAt: DateTime.now(),
       sourceType: 'localhost_dev',
       devRootPath: normalizedUrl,

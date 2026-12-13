@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/data/data_providers/attached_line_ref_reader.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
@@ -8,6 +8,7 @@ import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/pdf_book/utils/pdf_outline_page_lookup.dart';
+import 'package:otzaria/utils/text/ref_key.dart' show isHebrewNumeral;
 import 'package:pdfrx/pdfrx.dart';
 
 Future<String> refFromIndex(
@@ -25,7 +26,7 @@ Future<String> refFromIndex(
 Future<String?> refFromDbLine(TextBook book, int index) => _lineRefFromDb(
   book,
   index,
-  'breadcrumb',
+  heRef: false,
   (repo, bookId) => repo.getLineBreadcrumb(bookId, index),
 );
 
@@ -34,36 +35,40 @@ Future<String?> refFromDbLine(TextBook book, int index) => _lineRefFromDb(
 Future<String?> heRefFromDbLine(TextBook book, int index) => _lineRefFromDb(
   book,
   index,
-  'heRef',
+  heRef: true,
   (repo, bookId) => repo.getLineHeRef(bookId, index),
 );
 
-/// ספר רשמי נקרא ב-[DbReadWorker]: שאילתה סינכרונית על ה-UI תוקעת את
-/// החלון כשהדיסק איטי. ספרים אישיים ומצורפים נקראים מהמאגר שלהם.
+/// שאילתה סינכרונית על ה-UI תוקעת את החלון כשהדיסק איטי: ספר רשמי נקרא
+/// ב-[DbReadWorker] ומצורף ב-[AttachedLineRefReader]. רק user_books.db נקרא בחיבור שלו, שגם כותב אליו.
 Future<String?> _lineRefFromDb(
   TextBook book,
   int index,
-  String workerMethod,
-  Future<String?> Function(SeforimRepository repo, int bookId) direct,
-) async {
+  Future<String?> Function(SeforimRepository repo, int bookId) direct, {
+  required bool heRef,
+}) async {
   final bookId = book.id;
   if (bookId == null) return null;
   try {
-    final repository = switch (book.source) {
-      OfficialBookSource() => SqliteDataProvider.instance.repository,
-      UserBookSource() => await UserBooksDatabaseHolder.instance.repository,
-      AttachedBookSource(:final slug) =>
-        await AttachedLibraryRegistry.instance.repositoryFor(slug),
-    };
+    final source = book.source;
+    if (source case AttachedBookSource(:final slug)) {
+      return await AttachedLineRefReader.readForSlug(slug, (
+        bookId: bookId,
+        lineIndex: index,
+        heRef: heRef,
+      ));
+    }
+    final repository = source.isOfficial
+        ? SqliteDataProvider.instance.repository
+        : await UserBooksDatabaseHolder.instance.repository;
     if (repository == null) return null;
     final dbPath = SqliteDataProvider.instance.dbPath;
     if (book.source.isOfficial && dbPath.isNotEmpty) {
-      return await DbReadWorker.batched(workerMethod, {
-            'dbPath': dbPath,
-            'bookId': bookId,
-            'lineIndex': index,
-          })
-          as String?;
+      return await DbReadWorker.batched(heRef ? 'heRef' : 'breadcrumb', {
+        'dbPath': dbPath,
+        'bookId': bookId,
+        'lineIndex': index,
+      }) as String?;
     }
     return await direct(repository, bookId);
   } catch (_) {
@@ -246,22 +251,38 @@ String _normalizeReferenceForDisplay(String ref) {
       .map((part) => part.trim())
       .where((part) => part.isNotEmpty);
 
+  return _deduplicateHeadings(parts, _looksLikeHeadingSegment).join(', ');
+}
+
+/// מאחדת כותרות סמוכות זהות לתצוגה, בלי לפצל פסיק בתוך כותרת.
+/// ערכי מיקום מספריים זהים נשארים רמות נפרדות.
+List<String> deduplicateDisplayHeadings(Iterable<String> headings) =>
+    _deduplicateHeadings(
+      headings,
+      (part) =>
+          _looksLikeHeadingSegment(part) &&
+          !_decimalLocation.hasMatch(part) &&
+          !isHebrewNumeral(part.replaceAll(_quoteMarks, '')),
+    );
+
+List<String> _deduplicateHeadings(
+  Iterable<String> headings,
+  bool Function(String) isHeading,
+) {
   final dedupedParts = <String>[];
-  for (final part in parts) {
+  for (final part in headings) {
     if (dedupedParts.isNotEmpty &&
         dedupedParts.last == part &&
-        _looksLikeHeadingSegment(part)) {
+        isHeading(part)) {
       continue;
     }
     dedupedParts.add(part);
   }
 
-  return dedupedParts.join(', ');
+  return dedupedParts;
 }
 
-/// רכיב שנראה ככותרת TOC (מילים/טקסט ארוך) ולא כערך מיקום גימטרי קצר.
-/// "פרק א, פרק א" הוא כפל כותרות שיש לאחד; "א, א" הוא פרק א פסוק א — שתי
-/// רמות לגיטימיות שאסור למזג.
+/// כותרות כגון "פרק א" אפשר לאחד; "א, א" עשוי לציין פרק ופסוק נפרדים.
 bool _looksLikeHeadingSegment(String part) =>
     part.contains(' ') || part.length > 3;
 
@@ -355,6 +376,7 @@ List<String> _significantWordList(String s) {
 // נקרא בכל תזוזת עכבר על פס הגלילה; הידור RegExp בכל קריאה חוסם את ה-UI.
 final _nonSpacingMarks = RegExp(r'\p{Mn}', unicode: true);
 final _quoteMarks = RegExp('''['"״׳’”“`]''');
+final _decimalLocation = RegExp(r'^\d+$');
 final _wordSeparators = RegExp(r'[-–־,.]');
 final _whitespaceRun = RegExp(r'\s+');
 final _hebrewOrDigitRun = RegExp(r'[א-ת0-9]+');

@@ -12,6 +12,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/widgets/add_books_to_tracking_dialog.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
+import 'package:otzaria_icons/otzaria_icons.dart';
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
@@ -95,18 +96,40 @@ Future<void> _expandCategory(WidgetTester tester, String title) async {
   await tester.pump();
 }
 
+Finder _bavliBookTile({required bool pdf}) => find.ancestor(
+  of: find.byIcon(
+    pdf ? OtzariaIcons.book_pdf_24_regular : OtzariaIcons.book_24_regular,
+  ),
+  matching: find.widgetWithText(CheckboxListTile, 'ברכות'),
+);
+
 void main() {
-  testWidgets('מהדורת ה-PDF המצורפת של מסכת בבלי אינה מוצגת ברשימה', (
+  testWidgets('מהדורת PDF קיימת של מסכת בבלי מוצגת לצד ספר הטקסט בחיפוש', (
     tester,
   ) async {
     await _pumpDialogAndSearch(tester);
 
-    expect(find.widgetWithText(CheckboxListTile, 'ברכות'), findsOneWidget);
-    final tile = tester.widget<CheckboxListTile>(
-      find.widgetWithText(CheckboxListTile, 'ברכות'),
+    expect(find.widgetWithText(CheckboxListTile, 'ברכות'), findsNWidgets(2));
+    final text = _bavliBookTile(pdf: false);
+    final pdf = _bavliBookTile(pdf: true);
+    expect(text, findsOneWidget);
+    expect(pdf, findsOneWidget);
+    expect(tester.widget<CheckboxListTile>(text).onChanged, isNotNull);
+    expect(tester.widget<CheckboxListTile>(pdf).onChanged, isNull);
+    expect(
+      find.descendant(
+        of: pdf,
+        matching: find.text('ספר ללא מזהה — לא נתמך במעקב'),
+      ),
+      findsOneWidget,
     );
-    expect(tile.onChanged, isNotNull);
     expect(find.text('ספר חיצוני — לא נתמך במעקב'), findsOneWidget);
+
+    await tester.tap(text);
+    await tester.pump();
+    expect(tester.widget<CheckboxListTile>(text).value, isTrue);
+    expect(tester.widget<CheckboxListTile>(pdf).value, isFalse);
+    expect(find.text('הוסף (1)'), findsOneWidget);
   });
 
   testWidgets('ספר מקטלוג חיצוני אמיתי מוצג עם הנימוק "ספר חיצוני"', (
@@ -135,7 +158,7 @@ void main() {
     expect(find.text('ספר אישי — לא נתמך במעקב'), findsNothing);
   });
 
-  testWidgets('גם בעץ הקטגוריות מוצגת רק מהדורת הטקסט של המסכת', (
+  testWidgets('גם בעץ הקטגוריות מוצג PDF הבבלי הקיים לצד ספר הטקסט', (
     tester,
   ) async {
     await _pumpDialog(tester);
@@ -143,14 +166,20 @@ void main() {
     await _expandCategory(tester, DatabaseConstants.talmudBavliFolderName);
     await _expandCategory(tester, 'סדר זרעים');
 
-    expect(find.widgetWithText(CheckboxListTile, 'ברכות'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'ברכות'), findsNWidgets(2));
+    expect(_bavliBookTile(pdf: false), findsOneWidget);
+    expect(_bavliBookTile(pdf: true), findsOneWidget);
     expect(
       tester
           .widget<CheckboxListTile>(
-            find.widgetWithText(CheckboxListTile, 'ברכות'),
+            _bavliBookTile(pdf: false),
           )
           .onChanged,
       isNotNull,
+    );
+    expect(
+      tester.widget<CheckboxListTile>(_bavliBookTile(pdf: true)).onChanged,
+      isNull,
     );
   });
   testWidgets('שורות הקטגוריות והספרים מופרדות בקו דק לכל רוחב השורה', (
@@ -160,15 +189,17 @@ void main() {
     await _expandCategory(tester, DatabaseConstants.talmudBavliFolderName);
     await _expandCategory(tester, 'סדר זרעים');
 
-    final tile = find.widgetWithText(CheckboxListTile, 'ברכות');
-    final shape = tester.widget<CheckboxListTile>(tile).shape as Border;
-    expect(shape.bottom.style, BorderStyle.solid);
-    expect(shape.bottom.width, greaterThan(0));
-
     // The indent is inside the tile, so the divider is as wide as the card.
     final card = find.byType(ListView).first;
-    expect(tester.getRect(tile).left, tester.getRect(card).left);
-    expect(tester.getRect(tile).right, tester.getRect(card).right);
+    for (final pdf in [false, true]) {
+      final tile = _bavliBookTile(pdf: pdf);
+      expect(tile, findsOneWidget);
+      final shape = tester.widget<CheckboxListTile>(tile).shape as Border;
+      expect(shape.bottom.style, BorderStyle.solid);
+      expect(shape.bottom.width, greaterThan(0));
+      expect(tester.getRect(tile).left, tester.getRect(card).left);
+      expect(tester.getRect(tile).right, tester.getRect(card).right);
+    }
 
     final categoryRow = find.ancestor(
       of: find.text('סדר זרעים'),

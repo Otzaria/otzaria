@@ -5,6 +5,8 @@
 #include "http.h"
 #include "json.h"
 #include "otz_common.h"
+#include "texts.h"
+#include "verify.h"
 
 #define MAX_API_REPLY (16 * 1024 * 1024)
 #define MAX_MANIFEST (16 * 1024 * 1024)
@@ -86,14 +88,66 @@ gboolean otz_api_failure_uses_direct_manifest(const GError *api_error,
          !g_error_matches(api_error, G_IO_ERROR, G_IO_ERROR_CANCELLED);
 }
 
-static OtzManifest *fetch_manifest(const char *url, GCancellable *cancellable,
-                                   GError **error) {
+OtzManifest *otz_release_parse_manifest(const char *fingerprints,
+                                        const char *verifier, const char *tag,
+                                        const char *asset_name, const char *data,
+                                        gsize length, OtzSignedAssetsFetch fetch,
+                                        const char **user_message,
+                                        GCancellable *cancellable, GError **error) {
+  if (!otz_verify_enforced(fingerprints))
+    return otz_manifest_parse(data, length, error);
+
+  g_autoptr(OtzVerification) verification = NULL;
+  g_autofree char *binary = NULL;
+  g_autoptr(GError) local = NULL;
+  g_autofree char *repository = g_strdup_printf("%s/otzaria", otz_allowed_owner());
+  /* Refuse to run at all without the verifier: enforced means verified. */
+  binary = verifier != NULL ? g_strdup(verifier) : otz_verify_binary_path(&local);
+  if (binary != NULL)
+    verification =
+        otz_verification_new(NULL, fingerprints, binary, repository, tag, &local);
+  if (verification != NULL) {
+    if (fetch == NULL) fetch = otz_verification_fetch;
+    /* A network failure keeps its own error (offline, cancelled); a missing signed
+     * asset is a verification failure. Neither falls back to the unverified parse. */
+    if (fetch(verification, cancellable, &local) &&
+        otz_verification_store_manifest(verification, asset_name, data, length,
+                                        &local) &&
+        otz_verification_check_release(verification, cancellable, &local)) {
+      /* The verified bytes are the ones parsed: read back from the private copy. */
+      gsize copy_length;
+      g_autofree char *copy =
+          otz_verification_read_manifest(verification, &copy_length, &local);
+      OtzManifest *manifest =
+          copy != NULL ? otz_manifest_parse(copy, copy_length, &local) : NULL;
+      if (manifest != NULL) {
+        manifest->verification = g_steal_pointer(&verification);
+        return manifest;
+      }
+    }
+  }
+  if (local == NULL)
+    g_set_error_literal(&local, OTZ_ERROR, OTZ_ERROR_VERIFY,
+                        "release verification failed");
+  if (g_error_matches(local, OTZ_ERROR, OTZ_ERROR_VERIFY))
+    *user_message = otz_tr_hebrew(otz_verify_status_text(
+        verification != NULL ? otz_verification_status(verification)
+                             : OTZ_VERIFY_NOT_RUN));
+  g_propagate_error(error, g_steal_pointer(&local));
+  return NULL;
+}
+
+static OtzManifest *fetch_manifest(const char *url, const char *tag,
+                                   const char *asset_name, const char **user_message,
+                                   GCancellable *cancellable, GError **error) {
   g_autoptr(GBytes) bytes =
       otz_http_fetch(url, NULL, MAX_MANIFEST, cancellable, error);
   if (bytes == NULL) return NULL;
   gsize size;
   const char *data = g_bytes_get_data(bytes, &size);
-  return otz_manifest_parse(data, size, error);
+  return otz_release_parse_manifest(otz_pinned_fingerprints(), NULL, tag, asset_name,
+                                    data, size, NULL, user_message, cancellable,
+                                    error);
 }
 
 /* The embedded tag locates the manifest even when the API is unavailable. */
@@ -105,7 +159,8 @@ static OtzManifest *load_direct(const char *tag, const GError *api_error,
             api_error->message, tag);
   *user_message = "לא ניתן לקרוא את רשימת הקבצים של אוצריא.";
   g_autofree char *url = otz_direct_manifest_url(tag);
-  OtzManifest *manifest = fetch_manifest(url, cancellable, error);
+  OtzManifest *manifest = fetch_manifest(url, tag, OTZ_DIRECT_MANIFEST_NAME,
+                                         user_message, cancellable, error);
   if (manifest != NULL) *pinned_tag = g_strdup(tag);
   return manifest;
 }
@@ -175,7 +230,8 @@ OtzManifest *otz_load_release_manifest(char **pinned_tag,
   g_autofree char *url =
       g_strdup_printf("https://github.com/%s/otzaria/releases/download/%s/%s",
                       otz_allowed_owner(), tag, manifest_asset);
-  OtzManifest *manifest = fetch_manifest(url, cancellable, error);
+  OtzManifest *manifest = fetch_manifest(url, tag, manifest_asset, user_message,
+                                         cancellable, error);
   if (manifest != NULL) *pinned_tag = g_steal_pointer(&tag);
   return manifest;
 }

@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/search/search_repository.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
@@ -37,9 +39,9 @@ Future<void> main() async {
       ),
       29126,
     );
-    final dictionary =
-        jsonDecode(await rootBundle.loadString('assets/Acronyms.json'))
-            as Map<String, dynamic>;
+    final dictionary = jsonDecode(
+      await rootBundle.loadString('assets/Acronyms.json'),
+    ) as Map<String, dynamic>;
     expect(dictionary.length, greaterThan(search.length));
   });
 
@@ -60,11 +62,22 @@ Future<void> main() async {
     });
     final engine = await provider.engine;
     expect(
-      await File(
-        '${root.path}/data/dictionaries/search_acronyms.json',
-      ).readAsBytes(),
-      await File('assets/search_acronyms.json').readAsBytes(),
+      await provider.highlightPatternStatsIfReady(),
+      containsPair('started', 0),
     );
+    final beforeDictionaryDownload = await engine.searchSnapshot();
+    var installed = false;
+    await provider.replaceMagicDictionaryDetached(() async {
+      installed = true;
+    });
+    expect(installed, isTrue);
+    expect(await engine.searchSnapshot(), beforeDictionaryDownload);
+    const repository = SearchRepository();
+    await repository.searchTexts(
+      const SearchEngineRequest(query: 'אב', facets: [], limit: 1),
+    );
+    expect(await engine.hasAcronymsDictionary(), isFalse);
+    expect(await engine.hasTranslationDictionary(), isFalse);
     const lines = [
       'אביו ואמו',
       'אלוהינו ואלוהי אבותינו',
@@ -91,33 +104,34 @@ Future<void> main() async {
     }
     await engine.commit();
     Future<List<int>> find(String query) async {
-      final result = await engine.searchAdvanced(
-        query: query,
-        negativeQuery: '',
-        facets: ['/test/acronyms'],
-        limit: 100,
-        offset: 0,
-        distance: 0,
-        negativeDistance: 0,
-        customSpacing: {},
-        negativeCustomSpacing: {},
-        alternativeWords: {},
-        negativeAlternativeWords: {},
-        searchOptions: {
-          '${query}_0': {'ראשי תיבות': true},
-        },
-        negativeSearchOptions: {},
-        order: ResultsOrder.catalogue,
-        matchNikud: false,
-        matchTaamim: false,
-        scope: SearchScope.wordDistance,
-        negativeScope: SearchScope.wordDistance,
+      final result = await repository.searchTexts(
+        SearchEngineRequest(
+          query: query,
+          facets: const ['/test/acronyms'],
+          limit: 100,
+          searchMode: SearchMode.advanced,
+          searchOptions: {
+            '${query}_0': {'ראשי תיבות': true},
+          },
+          order: ResultsOrder.catalogue,
+        ),
       );
       return result.map((r) => r.segment.toInt()).toList()..sort();
     }
 
-    expect(await find('או"א'), [0, 1, 2, 3]);
-    expect(await find('בה"מ'), [5, 6]);
+    expect(await Future.wait([find('או"א'), find('בה"מ')]), [
+      [0, 1, 2, 3],
+      [5, 6],
+    ]);
+    final snapshot = await engine.searchSnapshot();
     expect(await find('מו"מ'), [7, 8, 9]);
+    expect(await engine.searchSnapshot(), snapshot);
+    expect(await engine.hasAcronymsDictionary(), isTrue);
+    expect(await engine.hasTranslationDictionary(), isTrue);
+    expect(
+      await File('${root.path}/data/dictionaries/search_acronyms.json')
+          .exists(),
+      isFalse,
+    );
   }, skip: ready ? false : searchEngineSkipReason);
 }

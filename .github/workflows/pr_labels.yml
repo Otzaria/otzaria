@@ -9,13 +9,24 @@ permissions: {}
 
 jobs:
   # automerge מאשר קומיט מסוים: כל דחיפה מסירה אותו, ודחיפה בכוח מסירה גם את run-ci.
+  # ui-baseline ו-goldens-approved מאשרים קבצים מסוימים (הכרעת בעל הפרויקט
+  # 18.11, אפשרות ב): דחיפה מסירה כל אחת מהן רק כשהיא נגעה בקבצים שהתווית מכסה.
+  # תיקון בקובץ אחר לא מבטל את האישור (וה-guards לא מתעוררים עליו: הם בודקים רק
+  # את הקבצים האלה). דחיפה בכוח, או דחיפה שאי אפשר לדעת מה נגעה בה, מסירה הכול.
   # הדחיפה של הבוט (ריבייס לפני מיזוג, automerge.yml) לא מסירה תוויות.
+  #
+  # ui-baseline מכסה את מה ש-ui_baseline_guard.yml בודק ב-diff מול הבסיס: baseline,
+  # config, כללי ה-lint, בדיקותיהם ו-fixtures, וארבעת ה-workflows של ה-guards.
+  # goldens-approved מכסה את test/goldens/. הרשימות (ui_re/gold_re למטה) חייבות
+  # להישאר זהות לבדיקות ב-ui_baseline_guard.yml וב-goldens_guard.yml.
   drop_on_push:
     name: Drop labels on push
     if: >-
       github.event.action == 'synchronize' && github.event.sender.login != 'otzaria-bot[bot]' &&
       (contains(github.event.pull_request.labels.*.name, 'automerge') ||
-       contains(github.event.pull_request.labels.*.name, 'run-ci'))
+       contains(github.event.pull_request.labels.*.name, 'run-ci') ||
+       contains(github.event.pull_request.labels.*.name, 'ui-baseline') ||
+       contains(github.event.pull_request.labels.*.name, 'goldens-approved'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -34,12 +45,25 @@ jobs:
             echo "Removing $1"
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/$1" > /dev/null || echo "$1 already removed"
           }
+          ui_re='^(tool/ui_lint/(baseline\.json|config\.yaml|rules/|ui_lint\.dart|ast_helpers\.dart)|tool/ui_lint_cli\.dart|test/design_system/(ui_lint_test\.dart|ui_lint_pending_test\.dart|fixtures/)|\.github/workflows/(ui_baseline_guard|goldens_guard|flutter_tests|pr_labels)\.yml$)'
+          gold_re='^test/goldens/'
           drop automerge
           status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" --jq .status) || status=unavailable
-          if [ "$status" = ahead ]; then
-            echo "Regular push; run-ci stays."
+          # הקבצים שהדחיפה שינתה (גם שם קודם של קובץ שהועבר). לא ידוע: מסירים הכול.
+          known=0
+          if [ "$status" = ahead ] && files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" \
+              --jq '.files[] | .filename, (.previous_filename // empty)'); then
+            known=1
+          fi
+          if [ "$known" = 1 ]; then
+            echo "Regular push; run-ci stays. Files changed by the push:"
+            echo "$files"
+            if grep -Eq "$ui_re" <<< "$files"; then drop ui-baseline; else echo "ui-baseline: no covered file changed, kept"; fi
+            if grep -Eq "$gold_re" <<< "$files"; then drop goldens-approved; else echo "goldens-approved: no covered file changed, kept"; fi
           else
-            echo "Force push ($status)."
+            echo "Force push or unknown changes ($status): dropping every approval."
+            drop ui-baseline
+            drop goldens-approved
             drop run-ci
           fi
 
@@ -54,6 +78,8 @@ jobs:
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          permission-actions: write
+          permission-pull-requests: read
       - env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -90,20 +116,44 @@ jobs:
             --jq '.workflow_runs[] | [.workflow_id, .run_number, .id, .name] | @tsv' \
             | sort -t$'\t' -k1,1n -k2,2nr | sort -s -t$'\t' -u -k1,1n)
           [ -n "$runs" ] || { echo "No pull_request runs for $SHA"; exit 0; }
+          run_status() {
+            local attempt status
+            for attempt in 1 2 3; do
+              if status=$(gh api "repos/$R/actions/runs/$1" --jq .status); then
+                case "$status" in
+                  completed|queued|in_progress|requested|waiting|pending)
+                    printf '%s\n' "$status"
+                    return 0
+                    ;;
+                esac
+              fi
+              [ "$attempt" = 3 ] || sleep 5
+            done
+            return 1
+          }
+          status_read_failed=0
           while IFS=$'\t' read -r _ _ id name; do
             if grep -qxE "$ungated" <<< "$name"; then
               echo "$name: not gated"
               continue
             fi
             require_current_pr
-            status=$(gh api "repos/$R/actions/runs/$id" --jq .status)
+            if ! status=$(run_status "$id"); then
+              echo "::error::$name: could not verify status of run $id; leaving it untouched"
+              status_read_failed=1
+              continue
+            fi
             if [ "$status" != completed ]; then
               require_current_pr
               echo "$name: run $id is $status; cancelling before rerun"
               gh run cancel "$id" -R "$R" || true
               for _ in $(seq 60); do
                 require_current_pr
-                status=$(gh api "repos/$R/actions/runs/$id" --jq .status)
+                if ! status=$(run_status "$id"); then
+                  echo "::error::$name: could not verify cancellation of run $id"
+                  status_read_failed=1
+                  continue 2
+                fi
                 [ "$status" = completed ] && break
                 sleep 5
               done
@@ -116,3 +166,4 @@ jobs:
             echo "$name: rerunning run $id"
             gh run rerun "$id" -R "$R" || echo "::warning::$name: rerun of $id failed"
           done <<< "$runs"
+          exit "$status_read_failed"

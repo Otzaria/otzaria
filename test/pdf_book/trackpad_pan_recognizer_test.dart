@@ -102,6 +102,47 @@ void main() {
     expect(tabSwipeUpdates, 0);
   });
 
+  testWidgets('גלילה אלכסונית קלה אינה נדחית למעבר כרטיסיות (#3048)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildHarness(canPanHorizontally: false));
+
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.trackpad,
+    );
+    const center = Offset(400, 300);
+    await gesture.panZoomStart(center);
+    // יחס |dx|/|dy| = 1.25 (בעבר נדחה מעל 1.0, כעת נשאר ב-PDF מתחת ל-1.5).
+    for (var i = 1; i <= 8; i++) {
+      await gesture.panZoomUpdate(center, pan: Offset(5.0 * i, 4.0 * i));
+    }
+    await gesture.panZoomEnd();
+    await tester.pump();
+
+    expect(panDeltas, isNotEmpty);
+    expect(tabSwipeUpdates, 0);
+  });
+
+  testWidgets('רעש אופקי התחלתי קצר שאחריו גלילה אנכית נשאר ב-PDF (#3048)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildHarness(canPanHorizontally: false));
+
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.trackpad,
+    );
+    const center = Offset(400, 300);
+    await gesture.panZoomStart(center);
+    await gesture.panZoomUpdate(center, pan: const Offset(7, 1));
+    await gesture.panZoomUpdate(center, pan: const Offset(7, 14));
+    await gesture.panZoomUpdate(center, pan: const Offset(7, 30));
+    await gesture.panZoomEnd();
+    await tester.pump();
+
+    expect(panDeltas, const [Offset(7, 14), Offset(0, 16)]);
+    expect(tabSwipeUpdates, 0);
+  });
+
   testWidgets('מחוות pan נתבעת אצלנו ולא מגיעה ל-onScaleUpdate שמתחת', (
     tester,
   ) async {

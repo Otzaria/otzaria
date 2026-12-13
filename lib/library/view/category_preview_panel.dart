@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
-    show SuperListView;
+    show SuperSliverList;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/grid_items.dart';
@@ -60,42 +60,51 @@ class CategoryPreviewPanel extends StatelessWidget {
           24 - kNavTreeSideInset,
           12,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: headerInset,
-              child: _header(theme, cs),
-            ),
-            if (description != null) ...[
-              const SizedBox(height: 16),
-              Padding(
-                padding: headerInset,
-                child: Text(description, style: theme.textTheme.bodyMedium),
-              ),
-            ],
-            if (counts != null) ...[
-              const SizedBox(height: 16),
-              Padding(
-                padding: headerInset,
-                child: Text(
-                  counts,
-                  style: AppTextStyles.settingTitle.copyWith(
-                    fontSize: AppTokens.fontMD,
-                    color: cs.onSurfaceVariant,
+        // הכותרת והרשימה גוללות יחד: בהגדלת טקסט ובשם ארוך הכותרת לבדה גבוהה
+        // מהחלון, וברשימה נפרדת התוכן שמתחתיה לא היה נגיש.
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: headerInset,
+                    child: _header(theme, cs),
                   ),
-                ),
+                  if (description != null) ...[
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: headerInset,
+                      child: Text(
+                        description,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                  ],
+                  if (counts != null) ...[
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: headerInset,
+                      child: Text(
+                        counts,
+                        style: AppTextStyles.settingTitle.copyWith(
+                          fontSize: AppTokens.fontMD,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                ],
               ),
-            ],
-            const SizedBox(height: 12),
-            Expanded(
-              child: SuperListView.builder(
-                itemCount: itemCount,
-                itemBuilder: (context, index) => NavTreeGroupCard(
-                  isGroupStart: index == 0,
-                  isGroupEnd: index == itemCount - 1,
-                  child: _contentRow(index),
-                ),
+            ),
+            SuperSliverList.builder(
+              itemCount: itemCount,
+              itemBuilder: (context, index) => NavTreeGroupCard(
+                isGroupStart: index == 0,
+                isGroupEnd: index == itemCount - 1,
+                child: _contentRow(index),
               ),
             ),
           ],

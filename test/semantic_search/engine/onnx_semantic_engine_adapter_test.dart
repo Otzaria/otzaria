@@ -54,6 +54,14 @@ class _FakeEngine implements SearchEngine {
   SemanticRankingOptions? ranking;
   List<SemanticVote>? votes;
   String? paginationSessionId;
+  bool? requestedLexicalCount;
+  String? endedSession;
+
+  @override
+  Future<void> endSemanticSession({required String paginationSessionId}) async {
+    endedSession = paginationSessionId;
+  }
+
   SemanticCancellationToken? searchToken;
   Object? failure;
   Completer<void>? searchPause;
@@ -77,6 +85,29 @@ class _FakeEngine implements SearchEngine {
     needsCompaction: false,
     recoveredFromPrevious: vectorsRecovered,
   );
+
+  String? retiredDir;
+  SemanticCancellationToken? retireToken;
+  Completer<void>? retirePause;
+
+  @override
+  Future<SemanticGenerationRetireReport>
+  retirePreviousOpenedSemanticGeneration({
+    required String vectorsDir,
+    required SemanticCancellationToken cancellation,
+  }) async {
+    final error = failure;
+    if (error != null) throw error;
+    retiredDir = vectorsDir;
+    retireToken = cancellation;
+    await retirePause?.future;
+    return SemanticGenerationRetireReport(
+      generation: BigInt.two,
+      retired: true,
+      retiredGeneration: BigInt.one,
+      bytesFreed: BigInt.from(10),
+    );
+  }
 
   @override
   Future<SemanticStatus> semanticStatus() async => status;
@@ -113,7 +144,8 @@ class _FakeEngine implements SearchEngine {
   }
 
   @override
-  Future<SemanticSearchResponse> searchSemantic({
+  Future<SemanticSearchResponse> searchSemanticWithLexicalCount({
+    required bool lexicalCount,
     required String query,
     required List<String> facets,
     required int limit,
@@ -125,6 +157,8 @@ class _FakeEngine implements SearchEngine {
     required bool matchNikud,
     required bool matchTaamim,
     bool? boldOnly,
+    ResultsOrder? order,
+    List<BookLineRange>? lineRanges,
     SemanticRankingOptions? ranking,
     List<SemanticVote>? votes,
     String? paginationSessionId,
@@ -133,6 +167,7 @@ class _FakeEngine implements SearchEngine {
     this.ranking = ranking;
     this.votes = votes;
     this.paginationSessionId = paginationSessionId;
+    requestedLexicalCount = lexicalCount;
     searchToken = cancellation;
     await searchPause?.future;
     return SemanticSearchResponse(
@@ -412,6 +447,47 @@ void main() {
     );
   });
 
+  const openRequest = SemanticOpenRequest(
+    vectorsDir: '/v',
+    modelPath: '/m/query.onnx',
+    modelIdentityJson: '{}',
+  );
+
+  test('פינוי גיבוי מעביר למנוע את הנתיב ואת הביטול', () async {
+    await adapter.open(openRequest);
+    final pause = engine.retirePause = Completer<void>();
+    final cancel = SemanticCancelHandle();
+    final pending = adapter.retirePreviousGeneration('/v', cancel: cancel);
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.retiredDir, '/v');
+    expect(engine.retireToken, same(tokens.single));
+    cancel.cancel();
+    expect(tokens.single.isCancelled, isTrue);
+    expect(tokens.single.isDisposed, isFalse);
+    pause.complete();
+    expect(await pending, isTrue);
+    expect(tokens.single.isDisposed, isTrue);
+  });
+
+  test('פינוי גיבוי ממפה סט תפוס', () async {
+    await adapter.open(openRequest);
+    engine.failure = const SemanticError(
+      kind: SemanticErrorKind.vectorsBusy,
+      message: 'compaction is running',
+      field: 'vectors_dir',
+    );
+    await expectLater(
+      adapter.retirePreviousGeneration('/v', cancel: SemanticCancelHandle()),
+      throwsA(
+        isA<SemanticFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          SemanticFailureKind.vectorsBusy,
+        ),
+      ),
+    );
+  });
+
   test('search: ביטול מגיע ל-token, והדירוג ו-fallbackKind ממופים', () async {
     final cancel = SemanticCancelHandle();
     final outcome = await adapter.search(
@@ -448,11 +524,16 @@ void main() {
         offset: 30,
         votes: votes,
         paginationSessionId: 'local-session',
+        retrievalMode: SemanticRetrievalMode.semanticOnly,
+        lexicalCount: false,
       ),
       cancel: SemanticCancelHandle(),
     );
     expect(engine.votes, votes);
     expect(engine.paginationSessionId, 'local-session');
+    expect(engine.requestedLexicalCount, isFalse);
+    await adapter.endResultSession('local-session');
+    expect(engine.endedSession, 'local-session');
   });
 
   test('mapRanking ממפה את כל השדות, כולל ספרי היסוד', () {

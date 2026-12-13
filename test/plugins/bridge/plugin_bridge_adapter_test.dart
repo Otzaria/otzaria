@@ -39,6 +39,7 @@ import 'package:otzaria/plugins/services/plugin_book_content_gate.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
@@ -86,16 +87,24 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
+
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/link.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/dst_days.dart';
@@ -108,6 +117,17 @@ class _StubTabsBloc extends Mock implements TabsBloc {
 
   @override
   TabsState get state => currentState;
+}
+
+class _ReaderTabsRepository extends TabsRepository {
+  @override
+  Future<void> saveTabs(List<OpenedTab> tabs, int currentTabIndex) async {}
+
+  @override
+  Future<void> saveCurrentTabIndex(
+    List<OpenedTab> tabs,
+    int currentTabIndex,
+  ) async {}
 }
 
 /// לוכד את ה-events ששולח ה-bridge אל TabsBloc (בעיקר AddTab) כדי שנוכל
@@ -128,6 +148,11 @@ class _CapturingTabsBloc extends Cubit<TabsState> implements TabsBloc {
 
 class _MockNavigationBloc extends Mock implements NavigationBloc {}
 
+class _ReaderNavigationBloc extends _MockNavigationBloc {
+  @override
+  NavigationState get state => NavigationState.initial(true);
+}
+
 class _StubCalendarCubit extends Mock implements CalendarCubit {
   _StubCalendarCubit(this.currentState);
 
@@ -138,6 +163,22 @@ class _StubCalendarCubit extends Mock implements CalendarCubit {
 }
 
 class _MockWorkspaceBloc extends Mock implements WorkspaceBloc {}
+
+class _RecordingUrlLauncher extends UrlLauncherPlatform {
+  final launched = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched.add(url);
+    return true;
+  }
+}
 
 class _MockSearchRepository extends Mock implements SearchRepository {}
 
@@ -227,10 +268,12 @@ class _RecordingReaderCoordinator extends BookOpenCoordinator {
     OpenedTab tab, {
     bool insertAdjacent = false,
     bool navigateToPositionIfReused = false,
+    bool reuseOnlyAtSameLocation = false,
     bool matchBookOnly = false,
     bool inSidePane = false,
     bool navigate = true,
     bool captureHistory = true,
+    OpenedTab? targetPane,
   }) {
     opened = tab;
     // הפרמטר navigate מסתיר את השדה באותו שם.
@@ -271,6 +314,26 @@ class _StubPluginRegistryRepository extends PluginRegistryRepository {
     String valueJson,
   ) async {
     kv['$namespace/$key'] = valueJson;
+  }
+
+  @override
+  Future<void> updateKVStringList(
+    String pluginId,
+    String namespace,
+    String key,
+    String item, {
+    required bool include,
+  }) async {
+    final storageKey = '$namespace/$key';
+    final items = (jsonDecode(kv[storageKey] ?? '[]') as List)
+        .whereType<String>()
+        .toSet();
+    if (include) {
+      items.add(item);
+    } else {
+      items.remove(item);
+    }
+    kv[storageKey] = jsonEncode(items.toList());
   }
 
   @override
@@ -1221,6 +1284,159 @@ Future<void> main() async {
         expect(prompts.single, contains('zayit://search?q=abc'));
       },
     );
+
+    group('app.openUrl — "אל תשאל שוב"', () {
+      late _StubPluginRegistryRepository repo;
+      late _RecordingUrlLauncher launcher;
+      late List<String> prompts;
+      late ({bool confirmed, bool remember}) answer;
+
+      setUp(() {
+        repo = _StubPluginRegistryRepository();
+        prompts = [];
+        answer = (confirmed: true, remember: true);
+        final previous = UrlLauncherPlatform.instance;
+        launcher = _RecordingUrlLauncher();
+        UrlLauncherPlatform.instance = launcher;
+        addTearDown(() => UrlLauncherPlatform.instance = previous);
+      });
+
+      PluginBridgeAdapter buildAdapter({
+        String instanceId = PluginInstanceIds.defaultForeground,
+      }) => PluginBridgeAdapter(
+        _buildInstalledPlugin(permissions: const ['app.open_url']),
+        dependencies: PluginBridgeDependencies(
+          historyBloc: _MockHistoryBloc(),
+          tabsBloc: _StubTabsBloc(),
+          navigationBloc: _MockNavigationBloc(),
+          calendarCubit: _StubCalendarCubit(
+            _buildCalendarState(DateTime(2026, 1, 1), inIsrael: true),
+          ),
+          workspaceBloc: _MockWorkspaceBloc(),
+          searchRepository: _MockSearchRepository(),
+          personalNotesRepository: _MockPersonalNotesRepository(),
+          bookOpenCoordinator: _MockBookOpenCoordinator(),
+          themePayloadBuilder: () => <String, dynamic>{},
+          showConfirmDialog: ({required title, required content}) async =>
+              fail('expected the rememberable dialog'),
+          showRememberableConfirmDialog:
+              ({
+                required title,
+                required content,
+                required rememberLabel,
+              }) async {
+                prompts.add(rememberLabel);
+                return answer;
+              },
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
+        ),
+        pluginRepository: repo,
+        instanceId: instanceId,
+      );
+
+      Future<Object?> open(String url) =>
+          buildAdapter().execute('app', 'openUrl', {'url': url});
+
+      test('אישור עם סימון פותח, ובפעם הבאה פותח בלי לשאול', () async {
+        expect(await open('zayit://search?q=a'), isTrue);
+        expect(prompts.single, contains('zayit'));
+
+        expect(await open('zayit://search?q=b'), isTrue);
+        expect(prompts, hasLength(1));
+        expect(launcher.launched, [
+          'zayit://search?q=a',
+          'zayit://search?q=b',
+        ]);
+      });
+
+      test('אמון ביעד אחד אינו חל על אתר אחר', () async {
+        await open('zayit://search?q=a');
+        await open('https://a.example.org/x');
+        answer = (confirmed: false, remember: false);
+
+        expect(await open('https://b.example.org/x'), isFalse);
+        expect(await open('http://a.example.org/x'), isFalse);
+        expect(prompts, hasLength(4));
+        expect(launcher.launched, [
+          'zayit://search?q=a',
+          'https://a.example.org/x',
+        ]);
+      });
+
+      test('אישור בלי סימון, או סירוב עם סימון, אינם נשמרים', () async {
+        answer = (confirmed: true, remember: false);
+        expect(await open('zayit://search?q=a'), isTrue);
+        answer = (confirmed: false, remember: true);
+        expect(await open('zayit://search?q=a'), isFalse);
+        answer = (confirmed: false, remember: false);
+        expect(await open('zayit://search?q=a'), isFalse);
+
+        expect(prompts, hasLength(3));
+        expect(launcher.launched, ['zayit://search?q=a']);
+      });
+
+      test('אחרי ביטול האמון שואל שוב', () async {
+        await open('zayit://search?q=a');
+        await PluginTrustedLinkTargets(repo).revoke('test.plugin', 'zayit:');
+
+        await open('zayit://search?q=b');
+        expect(prompts, hasLength(2));
+      });
+
+      test('אמון נשמר לפי origin של IPv6 ומשמש גם מופע רקע', () async {
+        expect(await open('https://[::1]:8443/one'), isTrue);
+        answer = (confirmed: false, remember: false);
+        final background = buildAdapter(
+          instanceId: PluginInstanceIds.background,
+        );
+        Future<Object?> openInBackground(String url) =>
+            background.execute('app', 'openUrl', {'url': url});
+
+        expect(await openInBackground('https://[::1]:8443/two'), isTrue);
+        expect(await openInBackground('https://[::1]/two'), isFalse);
+        expect(await openInBackground('https://[::2]:8443/two'), isFalse);
+        await PluginTrustedLinkTargets(repo).revoke(
+          'test.plugin',
+          'https://[::1]:8443',
+        );
+        expect(await openInBackground('https://[::1]:8443/three'), isFalse);
+      });
+
+      test('targetOf: סכמה לאפליקציה, סכמה ואתר לדף', () {
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('zayit://x/y?q=1')),
+          'zayit:',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(
+            Uri.parse('https://Sub.Example.org:8443/p?q=1'),
+          ),
+          'https://sub.example.org:8443',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https://a.org:443/p')),
+          'https://a.org',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(
+            Uri.parse('https://user@[2001:DB8::1]:8443/p?q=1'),
+          ),
+          'https://[2001:db8::1]:8443',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https://[::1]:443/p')),
+          'https://[::1]',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https:empty')),
+          isNull,
+        );
+      });
+    });
 
     test('app.openUrl דוחה סכמה לא מאושרת', () async {
       await expectLater(
@@ -5760,6 +5976,7 @@ Future<void> main() async {
       int currentTabIndex = 0,
       SearchRepository? searchRepository,
       BookOpenCoordinator? readerCoordinator,
+      TabsBloc? readerTabsBloc,
       Future<BookProtection> Function(Book)? bookProtectionResolver,
     }) {
       tabsBloc = _StubTabsBloc();
@@ -5789,7 +6006,7 @@ Future<void> main() async {
         ),
         dependencies: PluginBridgeDependencies(
           historyBloc: _MockHistoryBloc(),
-          tabsBloc: tabsBloc,
+          tabsBloc: readerTabsBloc ?? tabsBloc,
           navigationBloc: _MockNavigationBloc(),
           calendarCubit: _StubCalendarCubit(
             _buildCalendarState(DateTime(2026, 1, 1), inIsrael: true),
@@ -6350,6 +6567,188 @@ Future<void> main() async {
         expect(registry.usesPlugin(bound), false);
         expect(registry.usesPlugin(official), true);
         expect(registry.selectedPluginId, selected.pluginId);
+      },
+    );
+
+    test(
+      'reader: plugin ממקד חלונית מזוהה מבין עותקים של אותו ספר',
+      () async {
+        final registry = PluginTextReaderRegistry.instance;
+        final selected = _buildInstalledPlugin(
+          permissions: PluginTextReaderRegistry.requiredPermissions.toList(),
+        );
+        await registry.select(selected, true);
+        addTearDown(() => registry.select(selected, false));
+        const setting = SettingsRepository.keyOpenBooksInNewTab;
+        final previous = Settings.getValue<bool>(setting) ?? false;
+        await Settings.setValue(setting, true);
+        addTearDown(() => Settings.setValue(setting, previous));
+
+        final book = TextBook(
+          id: 10,
+          title: 'בראשית',
+          source: BookSource.attached('test-library'),
+        );
+        final first = TextBookTab(book: book, index: 3);
+        final target = TextBookTab(book: book, index: 5);
+        final official = TextBookTab(
+          book: TextBook(id: 10, title: 'בראשית'),
+          index: 2,
+        );
+        final split = CombinedTab(rightTab: official, leftTab: target);
+        final bloc = TabsBloc(
+          repository: _ReaderTabsRepository(),
+          disposeDelay: Duration.zero,
+        );
+        addTearDown(bloc.close);
+        final navigation = _ReaderNavigationBloc();
+        final adapter = buildAdapter(
+          books: [book, official.book],
+          readerTabsBloc: bloc,
+          readerCoordinator: BookOpenCoordinator(
+            tabsBloc: bloc,
+            historyBloc: _ReaderHistoryBloc(),
+            navigationBloc: navigation,
+          ),
+        );
+        final installed = bloc.stream.first;
+        bloc.add(ReplaceAllTabs([first, split], 1, activePane: 'left'));
+        await installed;
+        for (final tab in [first, target, official]) {
+          registry.useNative(tab);
+        }
+        final state =
+            await adapter.execute('reader', 'getCurrentState', {}) as Map;
+        final args = {
+          'bookUid': state['bookUid'],
+          'index': 42,
+          'reader': 'plugin',
+        };
+        final tabId = state['currentTabId'];
+        expect(tabId, isA<String>());
+        expect(args['bookUid'], PluginBookIdentity.uidOf(book));
+
+        final firstFocused = bloc.stream.first;
+        bloc.add(const SetCurrentTab(0));
+        expect((await firstFocused).activePane, same(first));
+        final focused = bloc.stream.first;
+        expect(
+          await adapter.execute('reader', 'openBook', {
+            ...args,
+            'tabId': tabId,
+            'openInSidePane': true,
+          }),
+          isTrue,
+        );
+        final afterSwitch = await focused;
+        expect(afterSwitch.tabs, orderedEquals([first, split]));
+        expect(afterSwitch.activePane, same(target));
+        expect(target.index, 42);
+        expect(first.index, 3);
+        expect(official.index, 2);
+        expect(registry.usesPlugin(target), true);
+        expect(registry.usesPlugin(first), false);
+        expect(registry.usesPlugin(official), false);
+
+        registry.useNative(target);
+        final legacyFocus = bloc.stream.first;
+        expect(
+          await adapter.execute('reader', 'openBook', {...args, 'index': 0}),
+          isTrue,
+        );
+        expect((await legacyFocus).activePane, same(target));
+        expect(target.index, 0);
+        expect(first.index, 3);
+        expect(registry.usesPlugin(target), true);
+        expect(registry.usesPlugin(first), false);
+
+        final officialFocused = bloc.stream.first;
+        bloc.add(SetCurrentTab(1, pane: official));
+        expect((await officialFocused).activePane, same(official));
+        registry.useNative(target);
+        expect(await adapter.execute('reader', 'openBook', args), isFalse);
+        expect(bloc.state.activePane, same(official));
+        expect(registry.usesPlugin(target), false);
+      },
+    );
+
+    test(
+      'reader: plugin דוחה זהות ספר שגויה, מזהה סגור ותוסף שאינו הקורא הפעיל',
+      () async {
+        final registry = PluginTextReaderRegistry.instance;
+        final selected = _buildInstalledPlugin(
+          permissions: PluginTextReaderRegistry.requiredPermissions.toList(),
+        );
+        await registry.select(selected, true);
+        addTearDown(() => registry.select(selected, false));
+        final book = TextBook(id: 10, title: 'בראשית');
+        final attached = TextBook(
+          id: 10,
+          title: 'בראשית',
+          source: BookSource.attached('test-library'),
+        );
+        final first = TextBookTab(book: book, index: 3);
+        final target = TextBookTab(book: book, index: 4);
+        addTearDown(first.dispose);
+        addTearDown(target.dispose);
+        final adapter = buildAdapter(
+          books: [book, attached],
+          tabs: [first, target],
+        );
+        final state =
+            await adapter.execute('reader', 'getCurrentState', {}) as Map;
+        final openTabs = state['openTabs'] as List;
+        final tabId = (openTabs[1] as Map)['tabId'];
+        expect(tabId, isA<String>());
+        final args = {
+          'bookUid': PluginBookIdentity.uidOf(book),
+          'index': 42,
+          'reader': 'plugin',
+          'tabId': tabId,
+        };
+        registry.useNative(first);
+        registry.useNative(target);
+        expect(
+          await adapter.execute('reader', 'openBook', {
+            ...args,
+            'bookUid': PluginBookIdentity.uidOf(attached),
+          }),
+          isFalse,
+        );
+        expect(
+          await adapter.execute('reader', 'openBook', {
+            ...args,
+            'bookId': 'שמות',
+          }),
+          isFalse,
+        );
+        final other = _buildInstalledPlugin(
+          permissions: PluginTextReaderRegistry.requiredPermissions.toList(),
+          pluginId: 'other.reader',
+        );
+        await registry.select(other, true);
+        addTearDown(() => registry.select(other, false));
+        registry.useNative(target);
+        await expectLater(
+          adapter.execute('reader', 'openBook', args),
+          throwsA(
+            isA<Exception>().having(
+              (e) => e.toString(),
+              'message',
+              contains('error.forbidden'),
+            ),
+          ),
+        );
+        expect(registry.usesPlugin(target), false);
+
+        await registry.select(selected, true);
+        registry.useNative(first);
+        tabsBloc.currentState = TabsState(tabs: [first], currentTabIndex: 0);
+        expect(await adapter.execute('reader', 'openBook', args), isFalse);
+        expect(first.index, 3);
+        expect(target.index, 4);
+        expect(registry.usesPlugin(first), false);
+        verifyZeroInteractions(mockCoordinator);
       },
     );
 

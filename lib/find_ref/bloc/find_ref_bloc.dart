@@ -26,11 +26,15 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
   static const Duration _searchDebounce = Duration(milliseconds: 250);
 
   /// הנרמול שקובע אם שתי שאילתות זהות — משותף לבלוק ולמסך.
-  static String normalizeQuery(String query) => normalizeForFindRefMatch(query);
+  static String normalizeQuery(String query) {
+    final normalized = normalizeForFindRefMatch(query);
+    // הגרשיים קובעים אם ציון הפרק וההלכה יתפרש כקיצור.
+    return FindRefRepository.namedLawsCitation(query) == null
+        ? normalized
+        : '$normalized|הלכות';
+  }
 
-  /// השאילתה המנורמלת שהניבה את התוצאות שמוצגות כרגע, יחד עם מצב הטוגל.
-  /// הקלדה שאינה משנה את הנרמול (רווח, גרשיים, פיסוק) לא מריצה חיפוש מחדש
-  /// ולא מהבהבת ספינר על אותן תוצאות בדיוק.
+  /// השאילתה שהניבה את התוצאות המוצגות, יחד עם מצב הטוגל.
   String? _shownNormalizedQuery;
   bool? _shownIncludePersonalBooks;
   HiddenLibrarySelection? _shownVisibility;

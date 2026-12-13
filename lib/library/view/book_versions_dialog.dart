@@ -13,6 +13,7 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// המהדורות של [book] לרשימת הבחירה. לספר אישי — קובצי הגרסאות של קבוצתו.
 Future<List<BookVersionInfo>> loadBookVersions(Book book) async {
@@ -62,9 +63,9 @@ Future<void> showBookVersionsDialog(
   Book book, {
   String? title,
   String? hint,
-  void Function(Book target)? onVersionSelected,
+  void Function(Book target, int startLine)? onVersionSelected,
 }) {
-  return showDialog<void>(
+  return showDialogUntilTornDown<void>(
     context: context,
     builder: (context) => BookVersionsDialog(
       book: book,
@@ -85,7 +86,7 @@ class BookVersionsDialog extends StatefulWidget {
   final String? hint;
 
   /// כשמסופק — מקבל את הספר בנוסח שנבחר במקום פתיחת כרטיסייה חדשה.
-  final void Function(Book target)? onVersionSelected;
+  final void Function(Book target, int startLine)? onVersionSelected;
 
   const BookVersionsDialog({
     super.key,
@@ -214,8 +215,9 @@ class BookVersionTile extends StatelessWidget {
   final BookVersionInfo version;
   final bool isOnlyVersion;
 
-  /// כשמסופק — מקבל את הספר בנוסח שנבחר במקום פתיחת כרטיסייה חדשה.
-  final void Function(Book target)? onSelected;
+  /// כשמסופק — מקבל את הספר בנוסח שנבחר, ואת השורה שבה הנוסח מתחיל, במקום
+  /// פתיחת כרטיסייה חדשה.
+  final void Function(Book target, int startLine)? onSelected;
 
   const BookVersionTile({
     super.key,
@@ -307,10 +309,16 @@ class BookVersionTile extends StatelessWidget {
                         ));
               final handler = onSelected;
               if (handler != null) {
-                handler(target);
+                handler(target, version.startLine);
                 return;
               }
-              openBook(context, target, 0, '');
+              openBook(
+                context,
+                target,
+                0,
+                '',
+                fallbackIndex: version.startLine,
+              );
             }
           : null,
     );

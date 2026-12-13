@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../models/semantic_paths.dart';
+
 /// קובץ סימון בתיקייה שהאפליקציה יצרה לחיפוש הסמנטי.
 const String kSemanticOwnerMarker = '.otzaria-semantic';
 
@@ -36,6 +38,28 @@ Future<bool> isSemanticOwnedDirectory(
     if (await File(p.join(dir, name)).exists()) return true;
   }
   return false;
+}
+
+/// רשומות הקטלוג שמעבירים לצד המסד כדי לפתוח את הסט במיקום החדש.
+Future<Set<String>> semanticCatalogStorageEntries(
+  String databaseDirectory,
+) async {
+  final entries = <String>{};
+  await for (final entry in Directory(
+    databaseDirectory,
+  ).list(followLinks: false)) {
+    final name = p.basename(entry.path);
+    if (entry is File && name == kSemanticCatalogCacheFileName ||
+        entry is Directory &&
+            name.startsWith(kSemanticCatalogFolderPrefix) &&
+            await isSemanticOwnedDirectory(
+              entry.path,
+              allowVectorMarkers: false,
+            )) {
+      entries.add(name);
+    }
+  }
+  return entries;
 }
 
 /// מוחק את [dir] רק כשהיא שלנו. מחזיר האם נמחקה.

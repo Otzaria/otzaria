@@ -4,7 +4,10 @@ import 'package:otzaria/text_book/models/content_line_changes.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show getTitleFromPath, hasNikud;
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -160,6 +163,10 @@ class TextBookInitial extends TextBookState {
   final Set<int>? initialSearchResultLines;
   final bool splitedView;
   final bool showPageShapeView;
+  final bool showFixedPageView;
+
+  /// בפתיחה חדשה בלבד: בדיקת ברירת המחדל אחרי זיהוי הנתונים המותקנים.
+  final bool resolveFixedPageDefault;
 
   /// בחירה שהועברה לטאב במפורש, כולל בחירה ריקה.
   final bool hasExplicitCommentators;
@@ -200,6 +207,8 @@ class TextBookInitial extends TextBookState {
     this.searchTemplate,
     this.hasExplicitCommentators = false,
     this.highlightRange,
+    this.showFixedPageView = false,
+    this.resolveFixedPageDefault = false,
   ]);
 
   // קונסטרקטור עם פרמטרים בשם
@@ -221,6 +230,8 @@ class TextBookInitial extends TextBookState {
     this.hasExplicitCommentators = false,
     bool? splitedView,
     this.showPageShapeView = false,
+    this.showFixedPageView = false,
+    this.resolveFixedPageDefault = false,
     this.highlightText = '',
     this.highlightRange,
     this.permanentHighlightLine,
@@ -246,6 +257,8 @@ class TextBookInitial extends TextBookState {
     _SetProp(initialSearchResultLines),
     splitedView,
     showPageShapeView,
+    showFixedPageView,
+    resolveFixedPageDefault,
     hasExplicitCommentators,
     pinpointHighlightIndex,
     pinpointHighlightText,
@@ -290,12 +303,23 @@ class TextBookLoaded extends TextBookState {
   final double? lineHeight;
   final bool showSplitView;
   final bool showPageShapeView;
+  final bool showFixedPageView;
   final List<String> activeCommentators;
 
   /// האם המשתמש קבע את רשימת המפרשים או שהיא שוחזרה מבחירה שמורה.
   final bool hasExplicitCommentators;
   final List<CommentatorGroup> commentatorGroups;
   final List<String> availableCommentators;
+
+  /// כותרות שנשארות ברשימת הבחירה אף שאין להן קישור פתיר.
+  final Set<String> unresolvedCommentators;
+
+  Iterable<String> get availableCommentatorsForAutoOpen =>
+      unresolvedCommentators.isEmpty
+      ? availableCommentators
+      : availableCommentators.where(
+          (title) => !unresolvedCommentators.contains(title),
+        );
 
   /// טעינת רשימת המפרשים הסתיימה; מבחין בין ספר בלי מפרשים לרשימה שעוד נטענת.
   final bool commentatorsLoaded;
@@ -341,8 +365,8 @@ class TextBookLoaded extends TextBookState {
   /// העוגן הראשי של הבחירה — מניע גלילה, highlight, ניווט TOC ודיווח טעות.
   final int? selectedIndex;
 
-  /// יעד בקשת החיפוש האחרונה; המזהה מבדיל גם בין לחיצות על אותה תוצאה.
-  final ({int line, int requestId})? searchResultNavigation;
+  /// יעד החיפוש האחרון. בקשת אתחול יכולה להגיע גם משחזור כרטיסייה.
+  final ({int line, int requestId, bool isInitial})? searchResultNavigation;
 
   /// מזהה הבחירה הפעילה מקישור, להצגת המפרשים שמתחת לפסקה.
   final int linkSelectionRequestId;
@@ -350,6 +374,14 @@ class TextBookLoaded extends TextBookState {
   /// כל הקטעים שנבחרו להצגת מפרשים (Ctrl+לחיצה). [selectedIndex] תמיד נכלל בו
   /// כשאינו null. ריק = אין בחירה.
   final Set<int> selectedIndices;
+
+  /// סוף הטווח שנבחר בלחיצה על כותרת.
+  final int? selectedHeadingSectionEnd;
+
+  bool shouldClearSelectionOnTap(int line) =>
+      selectedIndices.contains(line) &&
+      (selectedHeadingSectionEnd == null || selectedIndex == line);
+
   final String searchText;
   final Object? searchTextSource;
   final Map<String, Map<String, bool>> searchOptions;
@@ -389,6 +421,24 @@ class TextBookLoaded extends TextBookState {
   // Caches
   final Map<int, List<Link>> linksByLine;
 
+  /// המפרשים שהקורא מציג (יעדי הטעינה הרגילה של הקישורים); null = לא ידוע.
+  /// טעינת קטע מלא (בחירת כותרת, כרטיסיית מפרשים) מביאה ל-[linksByLine] גם
+  /// קישורי מפרשים אחרים, ואותיותיהם אינן שייכות לגוף הספר (issue #6994).
+  final Set<String>? shownCommentators;
+
+  /// קישורי העוגן שסמניהם מוזרקים לגוף השורה [lineIndex] (0-based).
+  List<Link> bodyAnchorLinksAt(int lineIndex) {
+    final shown = shownCommentators;
+    return [
+      for (final link in linksByLine[lineIndex + 1] ?? const <Link>[])
+        if (link.anchorStart != null &&
+            (shown == null ||
+                !LinkTypes.isDependentTextLink(link.connectionType) ||
+                shown.contains(getTitleFromPath(link.path2))))
+          link,
+    ];
+  }
+
   /// זהות הקורא, קבועה לאורך כל ה-states שלו — מפתח לזיכרון הפריסה.
   final Object readerIdentity;
 
@@ -417,16 +467,19 @@ class TextBookLoaded extends TextBookState {
     this.lineHeight,
     required this.showSplitView,
     this.showPageShapeView = false,
+    this.showFixedPageView = false,
     required this.activeCommentators,
     this.hasExplicitCommentators = false,
     required this.commentatorGroups,
     required this.availableCommentators,
+    this.unresolvedCommentators = const {},
     this.commentatorsLoaded = false,
     this.rareCommentators = const {},
     required this.links,
     this.visibleLinks = const [],
     this.selectedLinkTypes = const {},
     required this.linksByLine,
+    this.shownCommentators,
     DivineNameSpans? divineNames,
     BookNotes? bookNotes,
     required this.tableOfContents,
@@ -449,6 +502,7 @@ class TextBookLoaded extends TextBookState {
     this.searchResultNavigation,
     this.linkSelectionRequestId = 0,
     this.selectedIndices = const {},
+    this.selectedHeadingSectionEnd,
     required this.searchText,
     this.searchTextSource,
     this.searchOptions = const {},
@@ -550,7 +604,10 @@ class TextBookLoaded extends TextBookState {
     return content[neighbour];
   }
 
-  /// מצב התצוגה הפעיל — קובע מאיזה חריץ נפתרות ההגדרות.
+  /// תצוגה המנהלת עמודים וטורים במקום רשימת קטעים רציפה.
+  bool get isPagedView => showPageShapeView || showFixedPageView;
+
+  /// חריץ מדיניות הטקסט; הפריסה הקבועה אינה משנה את מדיניות הטורים.
   TextView get activeView =>
       showPageShapeView ? TextView.pageShape : TextView.regular;
 
@@ -583,6 +640,56 @@ class TextBookLoaded extends TextBookState {
   /// חל על המפרשים, הקישורים והתצוגות המקדימות.
   TextDisplayProfile get commentaryDisplayProfile =>
       displayProfile(target: TextTarget.commentary);
+
+  static final Expando<_NikudScan> _nikudScans = Expando<_NikudScan>();
+
+  /// האם בשורות שנטענו יש ניקוד או טעמים. הסריקה נשמרת לכל גרסת תוכן,
+  /// והניקוד נשמר ב-[content] גם כשהוא מוסתר בתצוגה.
+  bool get contentHasNikud {
+    final cached = _cachedNikudScan;
+    final found = cached?.found;
+    if (found != null) return found;
+
+    final result = cached == null
+        ? _rangeHasNikud(0, content.length - 1)
+        : cached.ranges.any((range) => _rangeHasNikud(range.first, range.last));
+    _nikudScans[content] = _NikudScan(contentVersion, loadedLineFlags, result);
+    return result;
+  }
+
+  _NikudScan? get _cachedNikudScan {
+    final cached = _nikudScans[content];
+    if (cached != null &&
+        cached.version == contentVersion &&
+        identical(cached.loadedLineFlags, loadedLineFlags)) {
+      return cached;
+    }
+    return null;
+  }
+
+  /// מעביר לסריקה הבאה רק את הטווחים שהשתנו כשאין ניקוד בתוכן הקודם.
+  void reuseNegativeNikudScan(TextBookLoaded previous) {
+    final changes = contentChanges;
+    if (changes == null ||
+        changes.fromVersion != previous.contentVersion ||
+        contentVersion != changes.fromVersion + 1 ||
+        previous._cachedNikudScan?.found != false) {
+      return;
+    }
+    _nikudScans[content] = _NikudScan(
+      contentVersion,
+      loadedLineFlags,
+      null,
+      ranges: changes.ranges,
+    );
+  }
+
+  bool _rangeHasNikud(int first, int last) {
+    for (var i = first; i <= last && i < content.length; i++) {
+      if (isContentLineLoaded(i) && hasNikud(content[i])) return true;
+    }
+    return false;
+  }
 
   bool get removeNikud => bodyDisplayProfile.removeNikud;
   bool get removePunctuation => bodyDisplayProfile.removePunctuation;
@@ -632,16 +739,19 @@ class TextBookLoaded extends TextBookState {
     bool? showLeftPane,
     bool? showSplitView,
     bool? showPageShapeView,
+    bool? showFixedPageView,
     List<String>? activeCommentators,
     bool? hasExplicitCommentators,
     List<CommentatorGroup>? commentatorGroups,
     List<String>? availableCommentators,
+    Set<String>? unresolvedCommentators,
     bool? commentatorsLoaded,
     Set<String>? rareCommentators,
     List<Link>? links,
     List<Link>? visibleLinks,
     Set<String>? selectedLinkTypes,
     Map<int, List<Link>>? linksByLine,
+    Set<String>? shownCommentators,
     DivineNameSpans? divineNames,
     BookNotes? bookNotes,
     List<TocEntry>? tableOfContents,
@@ -662,12 +772,14 @@ class TextBookLoaded extends TextBookState {
     bool? continuousReadingMode,
     List<bool>? loadedLineFlags,
     int? selectedIndex,
-    ({int line, int requestId})? searchResultNavigation,
+    ({int line, int requestId, bool isInitial})? searchResultNavigation,
     bool clearSearchResultNavigation = false,
     int? linkSelectionRequestId,
     bool clearSelectedIndex = false,
     Set<int>? selectedIndices,
     bool clearSelectedIndices = false,
+    int? selectedHeadingSectionEnd,
+    bool clearSelectedHeadingSection = false,
     List<int>? visibleIndices,
     String? searchText,
     Object? searchTextSource,
@@ -703,9 +815,12 @@ class TextBookLoaded extends TextBookState {
     int? permanentHighlightLine,
     bool clearPermanentHighlight = false,
   }) {
-    final nextView = (showPageShapeView ?? this.showPageShapeView)
-        ? TextView.pageShape
-        : TextView.regular;
+    final nextFixedPage =
+        showFixedPageView ??
+        (showPageShapeView == true ? false : this.showFixedPageView);
+    final nextPageShape =
+        !nextFixedPage && (showPageShapeView ?? this.showPageShapeView);
+    final nextView = nextPageShape ? TextView.pageShape : TextView.regular;
     final bodySlot = TextDisplaySlot(
       target: TextTarget.body,
       view: nextView,
@@ -786,19 +901,23 @@ class TextBookLoaded extends TextBookState {
       lineHeight: clearLineHeight ? null : lineHeight ?? this.lineHeight,
       showLeftPane: showLeftPane ?? this.showLeftPane,
       showSplitView: showSplitView ?? this.showSplitView,
-      showPageShapeView: showPageShapeView ?? this.showPageShapeView,
+      showPageShapeView: nextPageShape,
+      showFixedPageView: nextFixedPage,
       activeCommentators: activeCommentators ?? this.activeCommentators,
       hasExplicitCommentators:
           hasExplicitCommentators ?? this.hasExplicitCommentators,
       commentatorGroups: commentatorGroups ?? this.commentatorGroups,
       availableCommentators:
           availableCommentators ?? this.availableCommentators,
+      unresolvedCommentators:
+          unresolvedCommentators ?? this.unresolvedCommentators,
       commentatorsLoaded: commentatorsLoaded ?? this.commentatorsLoaded,
       rareCommentators: rareCommentators ?? this.rareCommentators,
       links: links ?? this.links,
       visibleLinks: visibleLinks ?? this.visibleLinks,
       selectedLinkTypes: selectedLinkTypes ?? this.selectedLinkTypes,
       linksByLine: linksByLine ?? this.linksByLine,
+      shownCommentators: shownCommentators ?? this.shownCommentators,
       divineNames: divineNames ?? this.divineNames,
       bookNotes: bookNotes ?? this.bookNotes,
       tableOfContents: tableOfContents ?? this.tableOfContents,
@@ -824,6 +943,12 @@ class TextBookLoaded extends TextBookState {
       selectedIndices: clearSelectedIndices
           ? const {}
           : (selectedIndices ?? this.selectedIndices),
+      selectedHeadingSectionEnd:
+          clearSelectedIndex ||
+              clearSelectedIndices ||
+              clearSelectedHeadingSection
+          ? null
+          : selectedHeadingSectionEnd ?? this.selectedHeadingSectionEnd,
       searchText: searchText ?? this.searchText,
       searchTextSource: searchText == null
           ? this.searchTextSource
@@ -906,6 +1031,7 @@ class TextBookLoaded extends TextBookState {
     showLeftPane,
     showSplitView,
     showPageShapeView,
+    showFixedPageView,
     // השוואה לפי תוכן (לא רק אורך) — אחרת החלפת מפרש אחד באחר באותו אורך
     // נבלעת ע"י השוואת ה-state והבחירה לא מתעדכנת.
     activeCommentators,
@@ -914,10 +1040,12 @@ class TextBookLoaded extends TextBookState {
     divineNames,
     bookNotes,
     availableCommentators.length,
+    _SetProp(unresolvedCommentators),
     commentatorsLoaded,
     _SetProp(rareCommentators),
     links.length,
     visibleLinks.length,
+    _SetProp(shownCommentators),
     // השוואה לפי תוכן — החלפת סוג אחד באחר שומרת על אותו גודל ותיבלע
     // בהשוואת ה-state, והסינון לא יתעדכן.
     _SetProp(selectedLinkTypes),
@@ -934,6 +1062,7 @@ class TextBookLoaded extends TextBookState {
     searchResultNavigation,
     linkSelectionRequestId,
     _SetProp(selectedIndices),
+    selectedHeadingSectionEnd,
     searchText,
     searchTextSource,
     _SearchOptionsProp(searchOptions),
@@ -960,4 +1089,18 @@ class TextBookLoaded extends TextBookState {
     highlightRange,
     permanentHighlightLine,
   ];
+}
+
+class _NikudScan {
+  final int version;
+  final List<bool>? loadedLineFlags;
+  final bool? found;
+  final List<ContentLineRange> ranges;
+
+  const _NikudScan(
+    this.version,
+    this.loadedLineFlags,
+    this.found, {
+    this.ranges = const [],
+  });
 }

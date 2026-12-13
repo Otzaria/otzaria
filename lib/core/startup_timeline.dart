@@ -12,7 +12,8 @@ class StartupTimeline {
   StartupTimeline({
     void Function(String text)? sink,
     this.slowThreshold = const Duration(seconds: 20),
-  }) : _sink = sink ?? ErrorLogFile.appendText;
+    // עלייה איטית מעידה לרוב על דיסק איטי, וכתיבה סינכרונית בחשיפה תוקעת את ה-UI.
+  }) : _sink = sink ?? ErrorLogFile.appendTextInBackground;
 
   static final StartupTimeline instance = StartupTimeline();
 

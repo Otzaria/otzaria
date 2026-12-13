@@ -141,7 +141,10 @@ void main() {
     await tester.runAsync(ErrorLogFile.flushPending);
     expect(
       File(ErrorLogFile.resolvePath()).readAsStringSync(),
-      allOf(contains('כשל בטעינת מפרש בצורת הדף'), contains('no such table')),
+      allOf(
+        contains('כשל בטעינת מפרש בתצוגת טורים'),
+        contains('no such table'),
+      ),
     );
 
     writer.execute('ALTER TABLE saved_line RENAME TO line');

@@ -42,9 +42,19 @@ void main() {
 
   setUpAll(() => Settings.init(cacheProvider: MemoryCacheProvider()));
   setUp(() {
-    SearchDefaults.saveModeDefault(SearchMode.exact);
-    SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact);
-    SearchDefaults.saveExactDefaults(const {});
+    SearchDefaults.saveModeDefault(
+      SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveDistanceDefault(
+      0,
+      mode: SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveExactDefaults(
+      const {},
+      scope: SearchDefaultsScope.inBook,
+    );
   });
   tearDown(() {
     TargetLineLinksService.resetInstanceForTesting();
@@ -158,7 +168,7 @@ void main() {
         );
         final regionFinder = find.descendant(
           of: viewerFinder,
-          matching: find.byType(SelectableRegion),
+          matching: find.bySubtype<SelectableRegion>(),
         );
         expect(regionFinder, findsOneWidget);
         tester.widget<SelectableRegion>(regionFinder).onSelectionChanged!(
@@ -323,7 +333,7 @@ void main() {
 
     final regionFinder = find.descendant(
       of: viewer,
-      matching: find.byType(SelectableRegion),
+      matching: find.bySubtype<SelectableRegion>(),
     );
     tester.widget<SelectableRegion>(regionFinder).onSelectionChanged!(
       const SelectedContent(plainText: selected),
@@ -443,7 +453,7 @@ void main() {
       );
       final region = find.descendant(
         of: viewer,
-        matching: find.byType(SelectableRegion),
+        matching: find.bySubtype<SelectableRegion>(),
       );
       tester.widget<SelectableRegion>(region).onSelectionChanged!(
         SelectedContent(plainText: selected),
@@ -466,7 +476,7 @@ void main() {
     final notesViewer = find.byKey(ValueKey(contents.length));
     final notesRegion = find.descendant(
       of: notesViewer,
-      matching: find.byType(SelectableRegion),
+      matching: find.bySubtype<SelectableRegion>(),
     );
     tester.widget<SelectableRegion>(notesRegion).onSelectionChanged!(
       const SelectedContent(plainText: 'הודאתו\u20663963\u206927'),

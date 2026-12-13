@@ -26,6 +26,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../helpers/printing_raster_idle.dart';
 import '../helpers/pdf_viewer_mounted.dart';
 import '../test_helpers/pdf_document_dispose.dart';
 import '../test_helpers/stub_settings_bloc.dart';
@@ -143,12 +144,32 @@ void main() {
       await tester.pump();
       final print = printAction(tester).onPressed;
       expect(print, isNotNull);
+      await pumpUntilPdfViewer(tester);
+      final listenable = tester
+          .widget<PdfViewer>(find.byType(PdfViewer))
+          .documentRef
+          .resolveListenable();
+      // מחזיקים את הטעינה כדי לסגור אותה לפני שה-FakeAsync של הבדיקה מסתיים.
+      final releaseDocument = listenable.addListener(() {});
+      addTearDown(releaseDocument);
+      unawaited(listenable.load());
       print!.call();
       await tester.pump();
 
       final dialog = tester.widget<PrintingScreen>(find.byType(PrintingScreen));
       expect(dialog.pdfFilePath, activePath);
       await tester.pumpWidget(const SizedBox.shrink());
+      for (var i = 0; i < 200 && !listenable.loadAttempted; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(listenable.loadAttempted, isTrue);
+      final document = listenable.document!;
+      releaseDocument();
+      await disposePdfDocument(tester, document);
+      await drainPrintingRasterQueue(tester);
     });
   });
 
@@ -177,6 +198,7 @@ void main() {
       final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer));
       final listenable = viewer.documentRef.resolveListenable();
       expect(listenable.error, isNotNull);
+      expect(viewer.params.calculateInitialPageNumber, isNotNull);
       await tester.tap(find.text('נסה שוב'));
       await tester.pump();
       expect(bloc.state, isA<PdfBookLoading>());

@@ -46,6 +46,7 @@ void main() {
     required _StripLog log,
     required List<OpenedTab> tabs,
     void Function(OpenedTab, PaneDropSide)? onPaneDrop,
+    ValueChanged<OpenedTab>? onShortDropInPlace,
     TextDirection textDirection = TextDirection.rtl,
     bool requireLongPress = false,
     bool withContextMenu = false,
@@ -75,6 +76,8 @@ void main() {
                   requireLongPressToDrag: requireLongPress,
                   scrollable: scrollable,
                   onReorder: log.reorder,
+                  allowsShortDropSelection: (_) => true,
+                  onShortDropInPlace: onShortDropInPlace,
                   onDragStarted: (_, _) => log.dragStarts++,
                   onSpringOpen: log.springOpened.add,
                   onDroppedOutside: (_) => log.droppedOutside++,
@@ -277,6 +280,44 @@ void main() {
       await dragFrom(tester, 'ב', tester.getCenter(find.text('ב')));
 
       expect(log.moves, 0);
+    });
+
+    testWidgets('תזוזה קצרה מגבול ב-RTL פועלת לפי תא ההכנסה', (tester) async {
+      final log = _StripLog();
+      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
+      final selected = <OpenedTab>[];
+      await tester.pumpWidget(
+        host(
+          log: log,
+          tabs: tabs,
+          tabWidths: const [10, 10, 10],
+          onShortDropInPlace: selected.add,
+        ),
+      );
+
+      final start = tester.getRect(find.byKey(ObjectKey(tabs[1]))).centerLeft;
+
+      Future<void> dropAt(Offset delta) async {
+        final mouse = await tester.startGesture(
+          start,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await mouse.moveBy(delta);
+        await tester.pump();
+        await mouse.up();
+        await tester.pumpAndSettle();
+      }
+
+      await dropAt(const Offset(4, 0));
+      expect(selected, [same(tabs[1])]);
+      expect(log.moves, 0);
+
+      await dropAt(const Offset(-8, 0));
+      expect(log.moves, 1);
+      expect(log.movedTab, same(tabs[1]));
+      expect(log.newIndex, 2);
+      expect(selected, [same(tabs[1])]);
     });
 
     testWidgets('היעד מדווח בקונבנציית הסרה-ואז-הכנסה', (tester) async {
@@ -511,11 +552,13 @@ void main() {
   group('פלטפורמה', () {
     testWidgets('בדסקטופ הגרירה מיידית', (tester) async {
       final log = _StripLog();
-      await tester.pumpWidget(host(log: log, tabs: [_StubTab('א')]));
+      await tester.pumpWidget(
+        host(log: log, tabs: [_StubTab('א'), _StubTab('ב')]),
+      );
 
       expect(
         find.byWidgetPredicate((w) => w is Draggable<OpenedTab>),
-        findsOneWidget,
+        findsNWidgets(2),
       );
       expect(find.bySubtype<LongPressDraggable<OpenedTab>>(), findsNothing);
     });
@@ -523,10 +566,14 @@ void main() {
     testWidgets('במגע נדרשת לחיצה ארוכה', (tester) async {
       final log = _StripLog();
       await tester.pumpWidget(
-        host(log: log, tabs: [_StubTab('א')], requireLongPress: true),
+        host(
+          log: log,
+          tabs: [_StubTab('א'), _StubTab('ב')],
+          requireLongPress: true,
+        ),
       );
 
-      expect(find.bySubtype<LongPressDraggable<OpenedTab>>(), findsOneWidget);
+      expect(find.bySubtype<LongPressDraggable<OpenedTab>>(), findsNWidgets(2));
     });
 
     Future<void> touchLongPress(
@@ -631,7 +678,7 @@ void main() {
       await tester.pumpWidget(
         host(
           log: log,
-          tabs: [_StubTab('א')],
+          tabs: [_StubTab('א'), _StubTab('ב')],
           requireLongPress: true,
           withContextMenu: true,
         ),
@@ -661,7 +708,7 @@ void main() {
         await tester.pumpWidget(
           host(
             log: log,
-            tabs: [_StubTab('א')],
+            tabs: [_StubTab('א'), _StubTab('ב')],
             requireLongPress: true,
             withContextMenu: true,
           ),
@@ -1111,14 +1158,58 @@ void main() {
   });
 
   group('מקרי קצה', () {
-    testWidgets('כרטיסיה יחידה אינה מסדרת מחדש', (tester) async {
+    testWidgets('כרטיסיה יחידה אינה ניתנת לגרירה', (tester) async {
       final log = _StripLog();
       await tester.pumpWidget(host(log: log, tabs: [_StubTab('יחיד')]));
 
-      final strip = tester.getRect(find.byKey(stripKey));
-      await dragFrom(tester, 'יחיד', Offset(strip.left + 4, strip.center.dy));
+      expect(find.bySubtype<Draggable<OpenedTab>>(), findsNothing);
 
+      final strip = tester.getRect(find.byKey(stripKey));
+      final pane = tester.getCenter(find.byKey(paneKey));
+      await dragFrom(tester, 'יחיד', Offset(strip.left + 4, strip.center.dy));
+      await dragFrom(tester, 'יחיד', pane);
+
+      expect(log.dragStarts, 0);
       expect(log.moves, 0);
+      expect(log.droppedOutside, 0);
+    });
+
+    testWidgets('במגע: כרטיסיה יחידה אינה נגררת ותפריט ההקשר שלה נפתח', (
+      tester,
+    ) async {
+      final log = _StripLog();
+      await tester.pumpWidget(
+        host(
+          log: log,
+          tabs: [_StubTab('יחיד')],
+          requireLongPress: true,
+          withContextMenu: true,
+        ),
+      );
+
+      expect(find.bySubtype<Draggable<OpenedTab>>(), findsNothing);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('יחיד')),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(log.dragStarts, 0);
+      expect(log.menusOpened, 1);
+    });
+
+    testWidgets('כשנשארת כרטיסיה אחת היא חדלה להיות נגררת', (tester) async {
+      final log = _StripLog();
+      final first = _StubTab('א');
+      await tester.pumpWidget(host(log: log, tabs: [first, _StubTab('ב')]));
+      expect(find.bySubtype<Draggable<OpenedTab>>(), findsNWidgets(2));
+
+      await tester.pumpWidget(host(log: log, tabs: [first]));
+
+      expect(find.bySubtype<Draggable<OpenedTab>>(), findsNothing);
     });
 
     testWidgets('רצועה ריקה נבנית בלי שגיאה', (tester) async {

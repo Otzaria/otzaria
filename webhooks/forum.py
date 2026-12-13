@@ -5,6 +5,13 @@ import requests
 from bs4 import BeautifulSoup
 
 
+TIMEOUT = 60
+
+
+class ForumRejected(RuntimeError):
+    pass
+
+
 class NodeBBClient:
     """לקוח גנרי לפורומי NodeBB (כניסה, פרסום הודעה, יציאה)."""
 
@@ -35,7 +42,8 @@ class NodeBBClient:
         return None
 
     def _fetch_csrf_token(self) -> None:
-        page = self.session.get(f"{self.base_url}/login", headers=self.headers)
+        page = self.session.get(f"{self.base_url}/login", headers=self.headers, timeout=TIMEOUT)
+        page.raise_for_status()
         self.csrf_token = self._extract_csrf_token(page.text)
 
     def login(self) -> None:
@@ -57,7 +65,7 @@ class NodeBBClient:
         })
 
         response = self.session.post(
-            f"{self.base_url}/login", headers=headers, data=data
+            f"{self.base_url}/login", headers=headers, data=data, timeout=TIMEOUT
         )
         if response.status_code != 200:
             raise ValueError(f"Login failed with status code {response.status_code}")
@@ -76,10 +84,17 @@ class NodeBBClient:
             "content": content,
             "toPid": to_pid,
         }
-        response = self.session.post(url, json=data, headers=headers)
-        return response.json()
+        response = self.session.post(url, json=data, headers=headers, timeout=TIMEOUT)
+        if response.status_code in (400, 401, 403, 404, 429):
+            raise ForumRejected(f"NodeBB rejected the post: HTTP {response.status_code}")
+        response.raise_for_status()
+        body = response.json()
+        pid = body.get("response", {}).get("pid")
+        if body.get("status", {}).get("code") != "ok" or not pid:
+            raise RuntimeError("NodeBB did not confirm publication")
+        return body
 
     def logout(self) -> None:
         headers = self.headers.copy()
         headers["x-csrf-token"] = self.csrf_token or ""
-        self.session.post(f"{self.base_url}/logout", headers=headers)
+        self.session.post(f"{self.base_url}/logout", headers=headers, timeout=TIMEOUT)

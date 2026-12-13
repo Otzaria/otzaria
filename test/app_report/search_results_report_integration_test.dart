@@ -18,6 +18,7 @@ import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../reports/reporting_test_pump.dart';
 
 class _FakeWindow extends Fake
     implements AppWindowController, AppWindowGeometry {}
@@ -58,7 +59,10 @@ void main() {
           ),
         );
         final collector = AppReportCollector(appInfoLoader: () async => {});
-        final single = (await collector.collectDiagnostics())['searchResults'];
+        Future<Map<String, dynamic>> collectDiagnostics() =>
+            reportIo(tester, collector.collectDiagnostics);
+
+        final single = (await collectDiagnostics())['searchResults'];
         expect(single, containsPair('kind', semantic ? 'semantic' : 'lexical'));
         expect(single.toString(), isNot(contains('שאילתה פרטית')));
 
@@ -69,19 +73,25 @@ void main() {
           rawActivePane: search,
         );
         expect(tabs.activePane, same(search));
-        expect((await collector.collectDiagnostics())['searchResults'], single);
+        expect(
+          (await collectDiagnostics())['searchResults'],
+          single,
+        );
 
         tabs = tabs.copyWith(activePane: ActivePaneUpdate.set(book));
         expect(
-          (await collector.collectDiagnostics()).containsKey('searchResults'),
+          (await collectDiagnostics()).containsKey('searchResults'),
           isFalse,
         );
         tabs = tabs.copyWith(activePane: ActivePaneUpdate.set(search));
-        expect((await collector.collectDiagnostics())['searchResults'], single);
+        expect(
+          (await collectDiagnostics())['searchResults'],
+          single,
+        );
         tabs = tabs.copyWith(activePane: const ActivePaneUpdate.clear());
         expect(tabs.activePane, same(book));
         expect(
-          (await collector.collectDiagnostics()).containsKey('searchResults'),
+          (await collectDiagnostics()).containsKey('searchResults'),
           isFalse,
         );
         if (search is SemanticSearchTab) {
@@ -136,17 +146,17 @@ void main() {
     );
     final collector = AppReportCollector(appInfoLoader: () async => {});
     expect(
-      await collector.collectDiagnostics(),
+      await reportIo(tester, collector.collectDiagnostics),
       containsPair('searchResults', containsPair('kind', 'lexical')),
     );
     AppWindowKeys.activate(second);
     expect(
-      await collector.collectDiagnostics(),
+      await reportIo(tester, collector.collectDiagnostics),
       containsPair('searchResults', containsPair('kind', 'semantic')),
     );
     AppWindowKeys.activate(first);
     expect(
-      await collector.collectDiagnostics(),
+      await reportIo(tester, collector.collectDiagnostics),
       containsPair('searchResults', containsPair('kind', 'lexical')),
     );
 
@@ -155,11 +165,15 @@ void main() {
       'context': {'screen': 'reading'},
       'searches': {'activeCount': 0},
     };
-    final previous = await AppReportCollector(
+    final previousCollector = AppReportCollector(
       appInfoLoader: () async => {},
       includeCurrentContext: false,
       previousRunContext: () async => saved,
-    ).collectDiagnostics();
+    );
+    final previous = await reportIo(
+      tester,
+      previousCollector.collectDiagnostics,
+    );
     expect(previous['previousRun'], saved);
     expect(previous.containsKey('searchResults'), isFalse);
     expect(previous.containsKey('recentBookOpens'), isFalse);

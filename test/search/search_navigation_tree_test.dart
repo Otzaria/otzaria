@@ -413,7 +413,7 @@ void main() {
 
       for (final (library, expected) in [
         (before, ['ויקרא']),
-        (after, ['ויקרא רבה', 'ויקרא']),
+        (after, ['ויקרא', 'ויקרא רבה']),
         (before, ['ויקרא']),
       ]) {
         await pumpTree(
@@ -1354,6 +1354,55 @@ void main() {
 
       expect(find.text('סדר זרעים'), findsNothing);
     });
+  });
+  // #6821: בעץ תוצאות החיפוש ספר שבתת-תיקייה זז הרבה הצידה ושמו נחתך.
+  // ההזחה לכל רמה בעץ החיפוש צריכה להיות קטנה מזו של שאר עצי הניווט.
+  testWidgets('ספר בתת-תיקייה מוזח פחות מהזחת עצי הניווט הרגילה (#6821)', (
+    tester,
+  ) async {
+    final library = makeLibraryFrom([
+      makeCategory(
+        'תנ"ך',
+        subCategories: [
+          makeCategory(
+            'ראשונים',
+            books: [makeBook(5, 'אברבנאל', '/תנ"ך/ראשונים')],
+          ),
+        ],
+      ),
+    ]);
+
+    await pumpTree(
+      tester,
+      library: library,
+      facetCounts: const {
+        '/': 3,
+        '/תנ"ך': 3,
+        '/תנ"ך/ראשונים': 3,
+        '/תנ"ך/ראשונים/id:5': 3,
+      },
+      expansion: const {'/תנ"ך': true, '/תנ"ך/ראשונים': true},
+    );
+
+    double startOf(String text) {
+      final rect = tester.getRect(find.text(text));
+      final rtl =
+          Directionality.of(tester.element(find.text(text))) ==
+          TextDirection.rtl;
+      return rtl ? -rect.right : rect.left;
+    }
+
+    final top = startOf('תנ"ך');
+    final sub = startOf('ראשונים');
+    final book = startOf('אברבנאל');
+
+    // ההזחה הרגילה של NavTreeTile היא 12 לרמה (+12 לספר): ספר ברמה 2 זז 36.
+    // בעץ החיפוש כל רמה זזה פחות, כך שנשאר יותר מקום לשם הספר.
+    expect(sub - top, lessThan(12));
+    expect(book - top, lessThan(36));
+    // ועדיין נראה מבנה עץ: כל רמה מוזחת יותר מקודמתה.
+    expect(sub, greaterThan(top));
+    expect(book, greaterThan(sub));
   });
 }
 

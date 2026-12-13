@@ -1,3 +1,5 @@
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/attached_libraries/repository/external_link_repository.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -8,6 +10,8 @@ import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/indexing/utils/book_facet_metadata_cache.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
+import 'package:otzaria/data/data_providers/db_read_worker.dart'
+    show LibraryDbNotReleased;
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
@@ -30,12 +34,17 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 
 /// מאפס מצב runtime מקומי כדי שהאפליקציה תוכל להיבנות מחדש בלי סגירת תהליך.
+/// [afterLibraryDbRelease] פועל אחרי אישור השחרור ולפני איפוס מסדי המשתמש.
 Future<void> resetRuntimeStateForAppRestart({
   String? correctionStorageMoveRequestId,
-}) async {
+  Future<void> Function()? afterLibraryDbRelease,
+}) => TalmudDafRepository.withLibraryReadHold(() async {
+  await TalmudDafAvailability.waitForReads();
   await _prepareLibraryRuntimeReset(
     correctionStorageMoveRequestId: correctionStorageMoveRequestId,
+    requireDbRelease: afterLibraryDbRelease != null,
   );
+  if (afterLibraryDbRelease != null) await afterLibraryDbRelease();
   await UserBooksDatabaseHolder.instance.close();
   await AttachedLibraryRegistry.instance.reset();
   await CacheDatabaseHolder.instance.close();
@@ -51,26 +60,35 @@ Future<void> resetRuntimeStateForAppRestart({
   // תיקיות אישיות ששוחזרו מגיבוי צריכות להיסרק שוב לאחר הבנייה מחדש.
   BackgroundSyncInitializer.resetForAppRestart();
   TocExpansionSettings.reload();
-}
+});
 
 /// מאפס משאבים תלויי מקור ומטמוני ספרייה, בלי לסגור מסדי משתמש עצמאיים.
-Future<void> resetLibraryRuntimeState() async {
-  await _prepareLibraryRuntimeReset();
-  _invalidateLibraryRuntimeCaches();
-}
+Future<void> resetLibraryRuntimeState() =>
+    TalmudDafRepository.withLibraryReadHold(() async {
+      await TalmudDafAvailability.waitForReads();
+      await _prepareLibraryRuntimeReset(requireDbRelease: true);
+      _invalidateLibraryRuntimeCaches();
+    });
 
 Future<void> _prepareLibraryRuntimeReset({
   String? correctionStorageMoveRequestId,
+  required bool requireDbRelease,
 }) async {
   await PluginCorrectionSessionService.instance.prepareForRuntimeReset(
     requestId: correctionStorageMoveRequestId,
   );
   await const HiddenLibraryStore().resetRuntimeStateForAppRestart();
   await PluginRuntimeDispatcher.instance.prepareForAppRestart();
-  await SqliteDataProvider.instance.dispose();
+  try {
+    await SqliteDataProvider.instance.dispose();
+  } on LibraryDbNotReleased {
+    // כשהקובץ נשאר במקומו, ה-worker נסגר בהתאוששות ופותח אותו שוב אחרי ההפעלה.
+    if (requireDbRelease) rethrow;
+  }
 }
 
 void _invalidateLibraryRuntimeCaches() {
+  TalmudDafAvailability.invalidate();
   ExternalLinkRepository.instance.resetRuntime();
   FileSystemData.instance.clearBookCache();
   LibraryProviderManager.instance.resetRuntimeState();

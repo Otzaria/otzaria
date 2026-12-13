@@ -1,4 +1,6 @@
 import 'package:otzaria/bookmarks/models/bookmark.dart';
+import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
+import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
@@ -14,6 +16,7 @@ class SetCurrentWorkspaceName extends HistoryEvent {
 
 class AddHistory extends HistoryEvent {
   final OpenedTab tab;
+  final SemanticSearchHistory? semanticSearch;
 
   /// scope מפורש לחיפוש, במקום קריאה מ-state של ה-SearchBloc.
   /// נדרש כי SetFacetsWithoutSearch מעבד את ה-state אסינכרונית, אחרי
@@ -26,11 +29,17 @@ class AddHistory extends HistoryEvent {
   final SearchScope? proximityScope;
 
   AddHistory(
-    this.tab, {
+    OpenedTab tab, {
     this.scopeFacets,
     this.filterFacets,
     this.proximityScope,
-  });
+  }) : tab = tab,
+       semanticSearch = tab is SemanticSearchTab
+           ? SemanticSearchHistory(
+               options: tab.options,
+               lockedBookFacet: tab.lockedBookFacet,
+             )
+           : null;
 }
 
 /// הוספת כמה כרטיסיות להיסטוריה בשמירה אחת (סגירה קבוצתית). אירועי

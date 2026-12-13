@@ -199,6 +199,20 @@ void main() {
   });
 
   group('הסימון נוסע עם החלונית', () {
+    test('החלפת צדדים משמרת גם חלונית פעילה שנבחרה כברירת מחדל', () async {
+      final worked = pdf('עבדתי כאן');
+      final split = CombinedTab(rightTab: worked, leftTab: pdf('אחות'));
+      final bloc = await blocWith([split]);
+      addTearDown(bloc.close);
+      expect(bloc.state.rawActivePane, isNull);
+
+      bloc.add(const SwapSideBySideTabs());
+      await bloc.stream.first;
+
+      expect(bloc.state.activePane, same(worked));
+      expect((bloc.state.currentTab as CombinedTab).leftTab, same(worked));
+    });
+
     test('החלפת צדדים אינה מעבירה את הסימון לספר האחר', () async {
       final worked = pdf('עבדתי כאן');
       final split = CombinedTab(rightTab: pdf('א'), leftTab: worked);

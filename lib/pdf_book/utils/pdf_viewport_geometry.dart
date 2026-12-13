@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 
 /// מלבן הכפולה במרחב התצוגה, בלי חיתוך לגבולותיה. גאומטריית הדפדוף נשענת
 /// עליו: מרכזו הוא השדרה, וחצי מרוחבו הוא עמוד אחד.
@@ -82,4 +83,4 @@ class PdfPaneToggleAnchor {
 
 /// המתג עובר לעמוד שלם כשהתצוגה כבר מותאמת לרוחב, ולרוחב בכל מצב אחר.
 bool pdfNextFitIsPage({required double zoom, required double widthZoom}) =>
-    (zoom - widthZoom).abs() <= widthZoom * 0.01;
+    bookViewNextFitIsPage(zoom: zoom, widthZoom: widthZoom);

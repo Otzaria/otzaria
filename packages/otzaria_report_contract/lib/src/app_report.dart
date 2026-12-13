@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:meta/meta.dart';
 
@@ -517,6 +518,15 @@ class AppReport {
       ],
     );
   }
+
+  /// Runs Unicode matching and attachment redaction off the calling isolate.
+  Future<AppReport> redactedInBackground(AppReportRedactor redactor) =>
+      _redactReportInIsolate(this, redactor);
+
+  static Future<AppReport> _redactReportInIsolate(
+    AppReport report,
+    AppReportRedactor redactor,
+  ) => Isolate.run(() => report.redactedWith(redactor));
 
   /// שומר את סוף הטקסט (החדש ביותר בלוג) בגבול [maxBytes] של UTF-8.
   static String keepTailBytes(String text, int maxBytes) {

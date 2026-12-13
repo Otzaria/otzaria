@@ -374,23 +374,47 @@ void AppendMemory(std::string* report) {
   process.cb = sizeof(process);
   MEMORYSTATUSEX system = {};
   system.dwLength = sizeof(system);
-  if (!::GetProcessMemoryInfo(
+  char line[256];
+  if (::GetProcessMemoryInfo(
           ::GetCurrentProcess(),
           reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&process),
-          sizeof(process)) ||
-      !::GlobalMemoryStatusEx(&system)) {
-    return;
+          sizeof(process)) &&
+      ::GlobalMemoryStatusEx(&system)) {
+    snprintf(line, sizeof(line),
+             "Memory: private %lluMB, working set %lluMB; system available "
+             "%llu/%lluMB (load %lu%%), commit available %llu/%lluMB\n",
+             static_cast<ULONGLONG>(process.PrivateUsage) / kMb,
+             static_cast<ULONGLONG>(process.WorkingSetSize) / kMb,
+             system.ullAvailPhys / kMb, system.ullTotalPhys / kMb,
+             system.dwMemoryLoad, system.ullAvailPageFile / kMb,
+             system.ullTotalPageFile / kMb);
+    *report += line;
   }
-  char line[256];
-  snprintf(line, sizeof(line),
-           "Memory: private %lluMB, working set %lluMB; system available "
-           "%llu/%lluMB (load %lu%%), commit available %llu/%lluMB\n",
-           static_cast<ULONGLONG>(process.PrivateUsage) / kMb,
-           static_cast<ULONGLONG>(process.WorkingSetSize) / kMb,
-           system.ullAvailPhys / kMb, system.ullTotalPhys / kMb,
-           system.dwMemoryLoad, system.ullAvailPageFile / kMb,
-           system.ullTotalPageFile / kMb);
+
+  const HANDLE current_process = ::GetCurrentProcess();
+  DWORD handles = 0;
+  const bool has_handles = ::GetProcessHandleCount(current_process, &handles);
+  auto gui_count = [current_process](DWORD flag) {
+    ::SetLastError(ERROR_SUCCESS);
+    const DWORD count = ::GetGuiResources(current_process, flag);
+    return count != 0 || ::GetLastError() == ERROR_SUCCESS
+               ? std::to_string(count)
+               : std::string("unknown");
+  };
+  snprintf(line, sizeof(line), "Handles: %s, GDI %s, USER %s\n",
+           has_handles ? std::to_string(handles).c_str() : "unknown",
+           gui_count(GR_GDIOBJECTS).c_str(), gui_count(GR_USEROBJECTS).c_str());
   *report += line;
+}
+
+std::optional<DWORD> PageFaultCount() {
+  PROCESS_MEMORY_COUNTERS process = {};
+  process.cb = sizeof(process);
+  if (!::GetProcessMemoryInfo(::GetCurrentProcess(), &process,
+                              sizeof(process))) {
+    return std::nullopt;
+  }
+  return process.PageFaultCount;
 }
 
 void ReportHang(const std::vector<ULONG_PTR>& frames, bool first_report,
@@ -463,12 +487,18 @@ std::vector<ULONG_PTR> CaptureFrames() {
   return frames;
 }
 
-void ReportRecovered(ULONGLONG duration_ms) {
+// כולל כשלים רכים וקשים בכל התהליכונים, מהזיהוי הראשון ועד ההתאוששות.
+void ReportRecovered(ULONGLONG duration_ms, std::optional<DWORD> page_faults) {
   char text[96];
   snprintf(text, sizeof(text), "Duration: %llums\n", duration_ms);
-  startup_watchdog::AppendReport("\n=== App hang recovered " +
-                                 startup_watchdog::UtcTimestamp() + " ===\n" +
-                                 text);
+  std::string report = "\n=== App hang recovered " +
+                       startup_watchdog::UtcTimestamp() + " ===\n" + text;
+  if (page_faults) {
+    snprintf(text, sizeof(text), "Process page faults during hang: %lu\n",
+             *page_faults);
+    report += text;
+  }
+  startup_watchdog::AppendReport(report);
 }
 
 enum class PollGap { kNone, kSleep, kProcessStall };
@@ -504,6 +534,7 @@ void WatcherLoop() {
   size_t thread_bytes_left = kProcessThreadBytes;
   int stalls = 0;
   int samples = 0;
+  std::optional<DWORD> faults_at_first_hung;
   bool in_hang = false;
 
   while (::WaitForSingleObject(g_stop_event, kPollIntervalMs) == WAIT_TIMEOUT) {
@@ -535,18 +566,27 @@ void WatcherLoop() {
       }
       in_hang = false;
       const ULONGLONG duration = awake - hang_started_at;
-      ReportRecovered(duration);
+      const auto faults = PageFaultCount();
+      std::optional<DWORD> faults_during_hang;
+      if (faults_at_first_hung && faults) {
+        faults_during_hang = *faults - *faults_at_first_hung;
+      }
+      ReportRecovered(duration, faults_during_hang);
       ::PostMessageW(g_window, kMsgAppHangRecovered, 0,
                      static_cast<LPARAM>(duration));
       continue;
     }
 
-    if (!hung || ::IsDebuggerPresent() || awake < grace_until) {
+    if (!hung || ::IsDebuggerPresent() || awake < grace_until ||
+        reports >= kMaxReports) {
       hung_polls = 0;
       continue;
     }
-    if (++hung_polls == 1) first_hung_at = awake;
-    if (hung_polls < kRequiredHungPolls || reports >= kMaxReports) continue;
+    if (++hung_polls == 1) {
+      first_hung_at = awake;
+      faults_at_first_hung = PageFaultCount();
+    }
+    if (hung_polls < kRequiredHungPolls) continue;
 
     hung_polls = 0;
     ++reports;

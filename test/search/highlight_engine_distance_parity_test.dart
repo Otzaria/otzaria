@@ -19,6 +19,7 @@ Future<void> main() async {
     late SearchEngine engine;
 
     const samples = <String, String>{
+      'customGaps': 'אמר רבי שמעון בן לקיש',
       'gap1': 'אלף בית גימל',
       'gap2': 'אלף בית גימל דלת',
       'maqaf': 'תדע כי־גר יהיה זרעך',
@@ -64,7 +65,12 @@ Future<void> main() async {
       }
     });
 
-    Future<bool> engineFinds(String sample, String query, int distance) async {
+    Future<bool> engineFinds(
+      String sample,
+      String query,
+      int distance, {
+      Map<String, String> customSpacing = const {},
+    }) async {
       final results = await engine.searchAdvanced(
         query: query,
         negativeQuery: '',
@@ -73,7 +79,7 @@ Future<void> main() async {
         offset: 0,
         distance: distance,
         negativeDistance: 0,
-        customSpacing: const {},
+        customSpacing: customSpacing,
         negativeCustomSpacing: const {},
         alternativeWords: const {},
         negativeAlternativeWords: const {},
@@ -143,6 +149,31 @@ Future<void> main() async {
       // מרווח 3, ואילו ההדגשה סימנה כבר במרווח 2 — הדגשה בלי תוצאות.
       return expectParity('maqaf', 'תדע זרעך');
     });
+
+    for (final scenario in [
+      (distance: 0, gaps: {'0-1': '1'}, matches: false),
+      (distance: 0, gaps: {'0-1': '1', '1-2': '1'}, matches: true),
+      (distance: 1, gaps: {'0-1': '2'}, matches: true),
+      (distance: 2, gaps: {'0-1': '0'}, matches: false),
+    ]) {
+      test('מרווחי זוגות תואמים למנוע: $scenario', () async {
+        const query = 'אמר שמעון לקיש';
+        final found = await engineFinds(
+          'customGaps',
+          query,
+          scenario.distance,
+          customSpacing: scenario.gaps,
+        );
+        final highlighted = utils.computeHighlightRanges(
+          samples['customGaps']!,
+          query,
+          searchDistance: scenario.distance,
+          spacingValues: scenario.gaps,
+        );
+        expect(found, scenario.matches);
+        expect(highlighted.isNotEmpty, scenario.matches);
+      });
+    }
 
     test('אותו טקסט עם רווח במקום מקף', () {
       return expectParity('maqafPlain', 'תדע זרעך');

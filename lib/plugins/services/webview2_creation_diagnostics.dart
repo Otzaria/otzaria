@@ -173,31 +173,43 @@ $r.events = Section {
             'none readable: may be an unreadable process '
             '(elevated or another user)';
       }
-      final redactor = AppReportRedactor.fromPlatform();
+      final (error, details) = await _redactLog(
+        'WebView2 creation failed: ${_firstLine(trigger)}',
+        {
+          'UserDataFolder': folder,
+          'OwnPid': '$pid',
+          'ScanMs': '${stopwatch.elapsedMilliseconds}',
+          'RuntimeVersion': runtimeVersion,
+          'Prewarm': prewarmOutcome,
+          'ProcessQueryError': decoded?['processError']?.toString(),
+          'Holders': holders,
+          'UnreadableWebView2Processes': scan?.unreadable.length.toString(),
+          'Unreadable': scan?.unreadable.join('\n'),
+          'OtherWebView2Browsers': scan?.otherBrowsers.toString(),
+          ...describeEnvironment(decoded),
+        },
+      );
       ErrorLogFile.appendInBackground(
         title: logTitle,
-        error: redactor.redactText(
-          'WebView2 creation failed: ${_firstLine(trigger)}',
-        ),
-        details: {
-          for (final MapEntry(:key, :value) in {
-            'UserDataFolder': folder,
-            'OwnPid': '$pid',
-            'ScanMs': '${stopwatch.elapsedMilliseconds}',
-            'RuntimeVersion': runtimeVersion,
-            'Prewarm': prewarmOutcome,
-            'ProcessQueryError': decoded?['processError']?.toString(),
-            'Holders': holders,
-            'UnreadableWebView2Processes': scan?.unreadable.length.toString(),
-            'Unreadable': scan?.unreadable.join('\n'),
-            'OtherWebView2Browsers': scan?.otherBrowsers.toString(),
-            ...describeEnvironment(decoded),
-          }.entries)
-            key: value == null ? null : redactor.redactText(_clip(value)),
-        },
+        error: error,
+        details: details,
       );
     } catch (_) {}
   }
+
+  static Future<(String, Map<String, String?>)> _redactLog(
+    String error,
+    Map<String, String?> details,
+  ) => Isolate.run(() {
+    final redactor = AppReportRedactor.fromPlatform();
+    return (
+      redactor.redactText(error),
+      {
+        for (final MapEntry(:key, :value) in details.entries)
+          key: value == null ? null : redactor.redactText(_clip(value)),
+      },
+    );
+  });
 
   /// שדות הסביבה מפלט הסקריפט כשורות טקסט; ערך null מושמט מהרשומה.
   @visibleForTesting
@@ -291,10 +303,8 @@ $r.events = Section {
         .join();
     unawaited(process.stderr.drain<void>());
     try {
-      final results = await Future.wait<Object>([
-        process.exitCode,
-        stdout,
-      ]).timeout(timeout);
+      final results = await Future.wait<Object>([process.exitCode, stdout])
+          .timeout(timeout);
       return results[0] == 0 ? results[1] as String : null;
     } on TimeoutException {
       process.kill();

@@ -26,6 +26,8 @@ class _ReportDraftsSectionState extends State<ReportDraftsSection> {
   List<ReportDraftRecord> _drafts = const [];
   final Set<String> _busy = {};
   int _generation = 0;
+  ModalRoute<Object?>? _route;
+  bool _routeIsCurrent = true;
 
   @override
   void initState() {
@@ -33,6 +35,20 @@ class _ReportDraftsSectionState extends State<ReportDraftsSection> {
     _store = widget.store ?? ReportDraftStore.instance;
     _store.changes.addListener(_reload);
     _initialize();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+    final isCurrent = _route?.isCurrent ?? true;
+    if (_routeIsCurrent == isCurrent) return;
+    _routeIsCurrent = isCurrent;
+    if (isCurrent) {
+      _reload();
+    } else {
+      _generation++;
+    }
   }
 
   Future<void> _initialize() async {
@@ -45,10 +61,13 @@ class _ReportDraftsSectionState extends State<ReportDraftsSection> {
   }
 
   Future<void> _reload() async {
+    // Autosave must not move the settings behind an open report form.
+    if (!mounted || !_routeIsCurrent || _route?.isCurrent == false) return;
     final generation = ++_generation;
     try {
       final drafts = await _store.list();
-      if (mounted && generation == _generation) {
+      // The route can change before didChangeDependencies runs.
+      if (mounted && generation == _generation && _route?.isCurrent != false) {
         setState(() => _drafts = drafts);
       }
     } catch (error) {

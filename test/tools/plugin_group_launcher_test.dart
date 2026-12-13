@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -247,6 +248,59 @@ void main() {
         );
       }
     });
+    test('tool groups collapse built-ins only and stay in their section', () {
+      const calendar = ToolCatalogEntry(
+        toolId: 'builtin.calendar',
+        label: 'לוח שנה',
+        order: 0,
+      );
+      const gematria = ToolCatalogEntry(
+        toolId: 'builtin.gematria',
+        label: 'גימטריה',
+        order: 1,
+      );
+      final grouped = collapsePluginGroups(
+        [calendar, gematria, _entry('builtin.calendar'), _entry('a')],
+        [
+          PluginGroup(
+            id: 'tools',
+            name: 'עזרים',
+            section: PluginGroupSection.tools,
+            pluginIds: const ['builtin.calendar'],
+          ),
+          PluginGroup(
+            id: 'empty',
+            name: 'ריקה',
+            section: PluginGroupSection.tools,
+            pluginIds: const [],
+          ),
+        ],
+      );
+      expect(grouped.map((entry) => entry.toolId), [
+        'plugin-group:tools',
+        'builtin.gematria',
+        'plugin-group:empty',
+        'builtin.calendar',
+        'a',
+      ]);
+      expect(grouped.first.isPlugin, isFalse);
+      expect(grouped[2].isPlugin, isFalse);
+      expect(canReorderBetween(grouped.first, grouped[3]), isFalse);
+      expect(
+        groupToolEntries(grouped).map((group) => group.label),
+        [kBuiltInToolsGroupLabel, kPluginsGroupLabel],
+      );
+    });
+
+    test('joining tools move to the end so the group keeps its place', () {
+      final order = orderedBuiltInTools(
+        const [],
+      ).map((meta) => meta.toolId).toList();
+      final moved = builtInToolIdsMovedToEnd(const [], [order.first]);
+      expect(moved.last, order.first);
+      expect(moved.toSet(), order.toSet());
+      expect(builtInToolIdsMovedToEnd(order, const []), order);
+    });
   });
 
   test('reordering members preserves the positions of their folders', () {
@@ -364,8 +418,30 @@ void main() {
     Future<void> verifyFolderAndPluginSurfaces(WidgetTester tester) async {
       final context = tester.element(tile('כתיבה'));
       final cs = Theme.of(context).colorScheme;
-      expect(surface(tester, 'כתיבה').color, AppSurfaces.card(context));
-      expect(surface(tester, 'כתיבה').shape, AppCard.shape(cs));
+      expect(surface(tester, 'כתיבה').color, Colors.transparent);
+      expect(surface(tester, 'כתיבה').shape, AppTokens.roundedShape);
+      // הקבוצה מזוהה בריבוע האייקון עם מסגרת דקה, לא במסגרת הקובייה.
+      expect(
+        tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: tile('כתיבה'),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .map((box) => box.decoration)
+            .whereType<BoxDecoration>()
+            .where(
+              (decoration) =>
+                  decoration.color == cs.surfaceContainerHighest &&
+                  decoration.border ==
+                      Border.all(
+                        color: cs.outlineVariant,
+                        width: AppTokens.borderThin,
+                      ),
+            ),
+        hasLength(1),
+      );
       expect(surface(tester, 'חזרות').color, Colors.transparent);
       expect(surface(tester, 'חזרות').shape, AppTokens.roundedShape);
 
@@ -448,7 +524,7 @@ void main() {
 
       await tester.tap(find.text('קבוצה ריקה'));
       await tester.pumpAndSettle();
-      expect(find.text('אין תוספים זמינים בקבוצה'), findsOneWidget);
+      expect(find.text('הקבוצה ריקה'), findsOneWidget);
       expect(search.focusNode!.hasFocus, isFalse);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -596,7 +672,7 @@ void main() {
         await tester.tap(find.text('כתיבה'));
         await tester.pumpAndSettle();
         expect(find.byType(ToolTile), findsNothing);
-        expect(find.text('אין תוספים זמינים בקבוצה'), findsOneWidget);
+        expect(find.text('הקבוצה ריקה'), findsOneWidget);
         expect(find.byTooltip('עריכת קבוצה'), findsOneWidget);
       },
     );
@@ -608,12 +684,12 @@ void main() {
       ) async {
         await pumpLauncher(tester, state: PluginSystemLoaded(plugins));
         expect(pluginBloc.recorded.whereType<LoadPluginGroups>(), hasLength(1));
-        await tester.tap(find.byTooltip('קבוצה חדשה'));
+        await tester.tap(find.byTooltip('קבוצה חדשה בתוספים'));
         await tester.pumpAndSettle();
         expect(find.byType(PluginGroupEditor), findsNothing);
         pluginBloc.publish(PluginSystemLoaded(plugins, groupsLoaded: true));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('קבוצה חדשה'));
+        await tester.tap(find.byTooltip('קבוצה חדשה בתוספים'));
         await tester.pumpAndSettle();
         expect(find.byType(PluginGroupEditor), findsOneWidget);
       },
@@ -851,6 +927,305 @@ void main() {
       expect(surface(tester, 'הערות').color, Colors.transparent);
       expect(surface(tester, 'הערות').shape, AppTokens.roundedShape);
       expect(tester.takeException(), isNull);
+    });
+
+    group('built-in tool groups', () {
+      const calendar = 'builtin.calendar';
+      const gematria = 'builtin.gematria';
+      const notes = 'builtin.notes';
+      final toolGroup = PluginGroup(
+        id: 'helpers',
+        name: 'עזרים',
+        section: PluginGroupSection.tools,
+        pluginIds: const [calendar, gematria],
+      );
+
+      Future<void> pumpWithTools(
+        WidgetTester tester, {
+        List<PluginGroup>? groups,
+      }) => pumpLauncher(
+        tester,
+        state: PluginSystemLoaded(
+          plugins,
+          groups: groups ?? [folder, toolGroup],
+          groupsLoaded: true,
+        ),
+        visibleBuiltIns: {calendar, gematria, notes},
+      );
+
+      testWidgets('a tool group collapses its tools in the tools section', (
+        tester,
+      ) async {
+        await pumpWithTools(tester);
+        expect(tile('עזרים'), findsOneWidget);
+        expect(tile('לוח שנה'), findsNothing);
+        expect(tile('הערות אישיות'), findsOneWidget);
+        expect(find.byTooltip('קבוצה חדשה בכלים'), findsOneWidget);
+        expect(find.byTooltip('קבוצה חדשה בתוספים'), findsOneWidget);
+        // הקבוצה נשארת במקטע הכלים, לפני כותרת התוספים.
+        expect(
+          tester.getTopLeft(tile('עזרים')).dy,
+          lessThan(tester.getTopLeft(find.text('תוספים')).dy),
+        );
+
+        await tester.tap(find.text('עזרים'));
+        await tester.pumpAndSettle();
+        expect(tile('לוח שנה'), findsOneWidget);
+        expect(tile('גימטריה'), findsOneWidget);
+        expect(tile('הערות אישיות'), findsNothing);
+        expect(find.byTooltip('קבוצה חדשה בכלים'), findsNothing);
+        await tester.tap(find.text('לוח שנה'));
+        expect(opened.single.toolId, calendar);
+      });
+
+      testWidgets('hidden tools stay hidden inside a tool group', (
+        tester,
+      ) async {
+        await pumpLauncher(
+          tester,
+          state: PluginSystemLoaded(
+            plugins,
+            groups: [toolGroup],
+            groupsLoaded: true,
+          ),
+          visibleBuiltIns: {gematria},
+        );
+        await tester.tap(find.text('עזרים'));
+        await tester.pumpAndSettle();
+        expect(tile('גימטריה'), findsOneWidget);
+        expect(tile('לוח שנה'), findsNothing);
+      });
+
+      testWidgets('tool menu offers grouping actions for its own section', (
+        tester,
+      ) async {
+        await pumpWithTools(tester);
+        await menu(tester, 'הערות אישיות');
+        expect(find.text('העבר לקבוצה'), findsOneWidget);
+        await tester.tap(find.text('קבוצה חדשה…'));
+        await tester.pumpAndSettle();
+        final editor = tester.widget<PluginGroupEditor>(
+          find.byType(PluginGroupEditor),
+        );
+        expect(editor.section, PluginGroupSection.tools);
+        expect(editor.initialPluginIds, [notes]);
+        final inEditor = find.descendant(
+          of: find.byType(PluginGroupEditor),
+          matching: find.text('חזרות'),
+        );
+        expect(inEditor, findsNothing);
+        // הרשימה נבנית בעצלות; הכלי הראשון בסדר תמיד גלוי.
+        expect(
+          find.byKey(const ValueKey('group-member-builtin.calendar')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('removing a tool from its group keeps its section', (
+        tester,
+      ) async {
+        await pumpWithTools(tester);
+        await tester.tap(find.text('עזרים'));
+        await tester.pumpAndSettle();
+        await menu(tester, 'גימטריה');
+        await tester.tap(find.text('הוצא מהקבוצה'));
+        await tester.pumpAndSettle();
+        final move = pluginBloc.recorded
+            .whereType<MovePluginToGroupRequested>()
+            .single;
+        expect(move.pluginId, gematria);
+        expect(move.groupId, isNull);
+        expect(move.section, PluginGroupSection.tools);
+      });
+
+      testWidgets('center drop of a tool on a tool group adds it', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          await pumpWithTools(tester);
+          final gesture = await tester.startGesture(
+            tester.getCenter(tile('הערות אישיות')),
+            kind: PointerDeviceKind.mouse,
+          );
+          final target = tester.getRect(tile('עזרים'));
+          await gesture.moveTo(target.center + Offset(target.width * 0.45, 0));
+          await tester.pump();
+          await gesture.moveTo(target.center);
+          await tester.pump();
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('plugin-group-drop-indicator')),
+              matching: find.byIcon(FluentIcons.folder_arrow_right_24_regular),
+            ),
+            findsOneWidget,
+          );
+          await gesture.up();
+          await tester.pumpAndSettle();
+          final move = pluginBloc.recorded
+              .whereType<MovePluginToGroupRequested>()
+              .single;
+          expect(move.pluginId, notes);
+          expect(move.groupId, 'helpers');
+          expect(move.section, PluginGroupSection.tools);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+
+      testWidgets(
+        'center drop of a tool on another tool creates a tool group',
+        (
+          tester,
+        ) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+          try {
+            await pumpWithTools(tester, groups: [folder]);
+            await drag(tester, 'גימטריה', 'לוח שנה');
+            final editor = tester.widget<PluginGroupEditor>(
+              find.byType(PluginGroupEditor),
+            );
+            expect(editor.section, PluginGroupSection.tools);
+            expect(editor.initialPluginIds, [calendar, gematria]);
+            expect(
+              pluginBloc.recorded.whereType<ReorderPluginsRequested>(),
+              isEmpty,
+            );
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
+        },
+      );
+
+      testWidgets('a tool never groups with a plugin', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          await pumpWithTools(tester);
+          final gesture = await tester.startGesture(
+            tester.getCenter(tile('הערות אישיות')),
+            kind: PointerDeviceKind.mouse,
+          );
+          final target = tester.getRect(tile('כתיבה'));
+          await gesture.moveTo(target.center + Offset(target.width * 0.45, 0));
+          await tester.pump();
+          await gesture.moveTo(target.center);
+          await tester.pump();
+          expect(
+            find.byKey(const Key('plugin-group-drop-indicator')),
+            findsNothing,
+          );
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(
+            pluginBloc.recorded.whereType<MovePluginToGroupRequested>(),
+            isEmpty,
+          );
+          expect(find.byType(PluginGroupEditor), findsNothing);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    });
+
+    group('dragging out of a group', () {
+      Future<void> dragToNavigation(
+        WidgetTester tester,
+        String source, {
+        required void Function() whileDragging,
+      }) async {
+        final gesture = await tester.startGesture(
+          tester.getCenter(tile(source)),
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveBy(const Offset(0, 20));
+        await tester.pump();
+        whileDragging();
+        await gesture.moveTo(
+          tester.getCenter(find.byKey(kGroupLeaveDropTargetKey)),
+        );
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('dropping a plugin on the navigation row removes it', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        final semantics = tester.ensureSemantics();
+        try {
+          await pumpLauncher(tester);
+          await tester.tap(find.text('כתיבה'));
+          await tester.pumpAndSettle();
+          expect(find.text('גרור לכאן כדי להוציא מהקבוצה'), findsNothing);
+          await dragToNavigation(
+            tester,
+            'הערות',
+            whileDragging: () {
+              expect(
+                find.text('גרור לכאן כדי להוציא מהקבוצה'),
+                findsOneWidget,
+              );
+              expect(
+                find.bySemanticsLabel(RegExp('הוצאה מהקבוצה')),
+                findsOneWidget,
+              );
+            },
+          );
+          final move = pluginBloc.recorded
+              .whereType<MovePluginToGroupRequested>()
+              .single;
+          expect(move.pluginId, 'com.test.notes');
+          expect(move.groupId, isNull);
+          expect(move.section, PluginGroupSection.plugins);
+          // חוזרים צעד אחורה לרשימה הראשית, שם הפריט נוחת.
+          expect(find.byTooltip('חזרה לכל הכלים'), findsNothing);
+          expect(find.text('גרור לכאן כדי להוציא מהקבוצה'), findsNothing);
+          expect(
+            pluginBloc.recorded.whereType<ReorderPluginsRequested>(),
+            isEmpty,
+          );
+        } finally {
+          semantics.dispose();
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+
+      testWidgets('dropping a tool on the navigation row removes it', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          await pumpLauncher(
+            tester,
+            state: PluginSystemLoaded(
+              plugins,
+              groups: [
+                PluginGroup(
+                  id: 'helpers',
+                  name: 'עזרים',
+                  section: PluginGroupSection.tools,
+                  pluginIds: const ['builtin.calendar', 'builtin.gematria'],
+                ),
+              ],
+              groupsLoaded: true,
+            ),
+            visibleBuiltIns: {'builtin.calendar', 'builtin.gematria'},
+          );
+          await tester.tap(find.text('עזרים'));
+          await tester.pumpAndSettle();
+          await dragToNavigation(tester, 'גימטריה', whileDragging: () {});
+          final move = pluginBloc.recorded
+              .whereType<MovePluginToGroupRequested>()
+              .single;
+          expect(move.pluginId, 'builtin.gematria');
+          expect(move.groupId, isNull);
+          expect(move.section, PluginGroupSection.tools);
+          expect(find.byTooltip('חזרה לכל הכלים'), findsNothing);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
     });
   });
 }

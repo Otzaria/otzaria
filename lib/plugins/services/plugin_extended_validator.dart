@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:otzaria/plugins/models/plugin_api_catalog.dart';
 
 import 'package:flutter/foundation.dart';
@@ -18,6 +19,7 @@ import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
+import 'package:otzaria/plugins/services/plugin_design_rules.dart';
 import 'package:otzaria/plugins/services/plugin_settings_access_policy.dart';
 import 'package:otzaria/plugins/services/plugin_external_editions_registry.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
@@ -75,6 +77,8 @@ const Set<String> _knownEvents = {
   'reader.textReaderCommand',
   'reader.inBookSearch.requested',
   'ui.messageClicked',
+  // מצב המסך המלא של החלון השתנה; הרשאת בסיס, ללא הצהרה (מ-0.9.99).
+  'ui.fullscreenChanged',
   'plugin.page_opened',
   'contextMenu.itemClicked',
   'contextMenu.colorClicked',
@@ -82,6 +86,7 @@ const Set<String> _knownEvents = {
   'calendar.city_changed',
   'workspace.changed',
   'settings.changed',
+  'network.downloadProgress',
   'plugin.permissions_changed',
   'app.command',
   'search.requested',
@@ -172,7 +177,9 @@ class PluginExtendedValidator {
       } catch (_) {
         continue;
       }
-      final scan = _scanCodeForApiUsage(text);
+      final scan = _scanCodeForApiUsage(
+        _markupFileRe.hasMatch(relName) ? _withoutHtmlComments(text) : text,
+      );
       for (final method in scan.methods) {
         apiUsage.putIfAbsent(method, () => <String>{}).add(relName);
       }
@@ -279,6 +286,15 @@ class PluginExtendedValidator {
         manifest,
         _searchCompletedMinVersion,
         'האירוע search.completed',
+        errors,
+      );
+    }
+
+    if (eventUsage.containsKey('network.downloadProgress')) {
+      _requireMinVersion(
+        manifest,
+        '0.9.99',
+        'האירוע network.downloadProgress',
         errors,
       );
     }
@@ -1642,89 +1658,285 @@ class PluginExtendedValidator {
     return _ApiUsage(methods: methods, events: events);
   }
 
-  /// מסיר הערות HTML/JS לפני סריקת קריאות API. סדר הפעולות:
-  ///
-  ///   1. הערות בלוקיות (HTML `<!-- -->` ו-JS `/* */`) מוסרות.
-  ///   2. **string literals** (single/double/backtick) מוחלפים זמנית
-  ///      ב-placeholders — כך ש-`//` בתוך URL לא ייחתך.
-  ///   3. **regex literals** (`/.../flags` אחרי הקשר מתאים) נמחקים — כך
-  ///      ש-`//` בתוך regex כמו `/https?:\/\/example/` לא יחתוך את שאר
-  ///      השורה, ותוכן ה-regex (כולל הטקסט "Otzaria.call") לא ייספר כקריאה.
-  ///   4. הערות שורה (`//`) מוסרות — בתחילת שורה וגם inline.
-  ///   5. ה-placeholders של ה-strings מוחזרים לקדמותם (regex לא — הוא נמחק).
-  ///
-  /// זיהוי regex ב-JS הוא קלאסית חצי-החלטה (`/` יכול להיות חלוקה).
-  /// אנחנו לא בונים lexer מלא; אנחנו מזהים regex רק כשהוא מופיע אחרי
-  /// תווי הקשר ש**לא** יכולים להיות אופרנד שמאלי של חלוקה (כמו `=`,
-  /// `(`, `,`, `;`, `return`, `=>`).
-  static String _stripCommentsForScan(String text) {
-    var stripped = text
-        .replaceAll(RegExp(r'<!--[\s\S]*?-->'), '')
-        .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
+  @visibleForTesting
+  static String stripCommentsForScan(String text, {bool html = false}) =>
+      _stripCommentsForScan(html ? _withoutHtmlComments(text) : text);
 
-    // מחליפים מחרוזות בערך תפסן כדי שהריגקס של `//` לא יחתוך URL/regex.
-    // הריגקסים תופסים מחרוזות single/double/backtick, ומתעלמים מתווי escape
-    // (`\'`, `\"`, ``\` ``) כדי לא לסגור מוקדם.
-    final placeholders = <String>[];
-    String replaceLiteral(Match m) {
-      final idx = placeholders.length;
-      placeholders.add(m.group(0)!);
-      return '__OTZ_STR_${idx}__';
+  static final RegExp _markupFileRe = RegExp(
+    r'\.(?:html?|vue|svelte)$',
+    caseSensitive: false,
+  );
+
+  /// בטקסט HTML גרשיים (רמב"ם) אינם מחרוזת JS, ולכן הערות HTML מוסרות לפני
+  /// הסריקה, שאחרת הייתה רואה את ההערה כחלק ממחרוזת.
+  static String _withoutHtmlComments(String text) {
+    final out = StringBuffer();
+    var from = 0;
+    while (true) {
+      final open = text.indexOf('<!--', from);
+      final close = open < 0 ? -1 : text.indexOf('-->', open + 4);
+      if (close < 0) break;
+      out.write(text.substring(from, open));
+      from = close + 3;
     }
-
-    // (2) string literals — single/double/backtick. `\\.` תופס escape
-    // sequences כדי שמרכאות בורחות לא יסגרו את הספירה מוקדם.
-    stripped = stripped.replaceAllMapped(
-      RegExp(
-        r"'(?:\\.|[^'\\])*'"
-        r'|"(?:\\.|[^"\\])*"'
-        r'|`(?:\\.|[^`\\])*`',
-      ),
-      replaceLiteral,
-    );
-
-    // (3) regex literals — רק אחרי "הקשר רגקס" (תו או מילת מפתח שמרמזים
-    // שהבא הוא ביטוי, לא חלוקה). שומרים את ההקשר ב-group(1) וב-group(2),
-    // ואת ה-regex עצמו (group(3)) מוחקים (לא נסרק ולא משוחזר). ה-character-class
-    // `\[…\]` בתוך הregex מאפשר `/` בלתי בורח בתוך class (למשל `/[a-z\/]/`).
-    // `[` מוחרג מענף התו הבודד: חפיפה בין הענפים גרמה ל-backtracking מעריכי.
-    stripped = stripped.replaceAllMapped(
-      RegExp(
-        r'(^|[=(,;:!?~&|+\-*/%<>{}\[\]]|=>|\breturn\b|\bthrow\b|\bin\b|\bof\b|\btypeof\b|\bdelete\b|\bvoid\b|\binstanceof\b|\bnew\b)'
-        r'(\s*)'
-        r'(/(?:\\.|\[(?:\\.|[^\]\\\n\r])*\]|[^/\\\n\r\[])+?/[gimsuyd]*)',
-      ),
-      (m) {
-        // regex literals נמחקים מהסריקה (לא משוחזרים): `//` או הטקסט
-        // "Otzaria.call" בתוכם אינם קריאה אמיתית ואסור שייספרו.
-        return '${m.group(1)}${m.group(2)} ';
-      },
-    );
-
-    // (4) line comments — בטוח להסיר כעת, כי strings ו-regex כבר
-    // הוחלפו ב-placeholders.
-    stripped = stripped.replaceAll(RegExp(r'//[^\n\r]*'), '');
-
-    // מחזירים את המחרוזות לקדמותן.
-    stripped = stripped.replaceAllMapped(
-      RegExp(r'__OTZ_STR_(\d+)__'),
-      (m) => placeholders[int.parse(m.group(1)!)],
-    );
-
-    return stripped;
+    out.write(text.substring(from));
+    return out.toString();
   }
 
-  // ===== Design compliance =====
+  static const int _slash = 0x2F; // /
+  static const int _star = 0x2A; // *
+  static const int _backslash = 0x5C; // \
+  static const int _lineFeed = 0x0A;
+  static const int _carriageReturn = 0x0D;
 
-  static const Set<String> _allowedColorKeywords = {
-    'inherit',
-    'initial',
-    'unset',
-    'revert',
-    'currentcolor',
-    'transparent',
-    'none',
+  /// `/` אחרי אחד מאלה פותח regex literal ולא חלוקה. `]` לא ברשימה: `e[t]/2`.
+  static final Set<int> _regexContextChars = r'=(,;:!?~&|+-*/%<>{}['.codeUnits
+      .toSet();
+
+  static const int _regexLookaheadLimit = 4096;
+  static const Set<String> _regexContextKeywords = {
+    'return',
+    'throw',
+    'in',
+    'of',
+    'typeof',
+    'delete',
+    'void',
+    'instanceof',
+    'new',
   };
+
+  /// מסיר הערות ו-regex literals ומשאיר מחרוזות. לולאה ולא ריגקס: ריגקס על קובץ
+  /// של מגה-בתים לא מגיע ל-safepoint ועוצר את ה-GC של כל ה-isolates, כולל ה-UI.
+  static String _stripCommentsForScan(String text) {
+    final n = text.length;
+    final out = StringBuffer();
+    var copyFrom = 0;
+    void drop(int start, int end) {
+      out.write(text.substring(copyFrom, start));
+      copyFrom = end;
+    }
+
+    final longLineRegexEnds = <int, int>{};
+
+    // מצב התו המשמעותי האחרון, לזיהוי regex מול חלוקה.
+    var regexAllowed = true;
+    var lastSignificant = -1;
+    var wordStart = -1;
+    // אחרי חיפוש כושל אין סוגר בהמשך, וחיפוש חוזר היה ריבועי.
+    var noBlockEnd = false;
+    var noHtmlEnd = false;
+    final unterminatedQuotes = <int>{};
+
+    var i = 0;
+    while (i < n) {
+      final c = text.codeUnitAt(i);
+      final next = i + 1 < n ? text.codeUnitAt(i + 1) : -1;
+
+      if (c == _slash && next == _slash) {
+        var end = i + 2;
+        while (end < n && !_isLineBreak(text.codeUnitAt(end))) {
+          end++;
+        }
+        drop(i, end);
+        i = end;
+        continue;
+      }
+      if (c == _slash && next == _star && !noBlockEnd) {
+        final close = text.indexOf('*/', i + 2);
+        if (close >= 0) {
+          drop(i, close + 2);
+          i = close + 2;
+          continue;
+        }
+        noBlockEnd = true;
+      }
+      if (c == 0x3C && !noHtmlEnd && text.startsWith('<!--', i)) {
+        final close = text.indexOf('-->', i + 4);
+        if (close >= 0) {
+          drop(i, close + 3);
+          i = close + 3;
+          continue;
+        }
+        noHtmlEnd = true;
+      }
+      if ((c == 0x27 || c == 0x22 || c == 0x60) &&
+          !unterminatedQuotes.contains(c)) {
+        final end = _stringLiteralEnd(text, i);
+        if (end > 0) {
+          lastSignificant = end - 1;
+          regexAllowed = false;
+          wordStart = -1;
+          i = end;
+          continue;
+        }
+        unterminatedQuotes.add(c);
+      }
+      if (c == _slash &&
+          (regexAllowed ||
+              _endsWithRegexKeyword(text, wordStart, lastSignificant))) {
+        final end = _regexLiteralEnd(text, i, longLineRegexEnds);
+        if (end > 0) {
+          drop(i, end);
+          out.write(' ');
+          lastSignificant = end - 1;
+          regexAllowed = false;
+          wordStart = -1;
+          i = end;
+          continue;
+        }
+      }
+
+      if (!_isWhitespace(c)) {
+        if (_isWordChar(c)) {
+          if (wordStart < 0 || lastSignificant != i - 1) wordStart = i;
+          regexAllowed = false;
+        } else {
+          wordStart = -1;
+          // `i++ / 2` הוא חלוקה, אבל ב־`i+++ /x/` הפלוס השלישי פותח ביטוי.
+          final isIncrement =
+              (c == 0x2B || c == 0x2D) &&
+              regexAllowed &&
+              i > 0 &&
+              lastSignificant == i - 1 &&
+              text.codeUnitAt(i - 1) == c;
+          regexAllowed = _regexContextChars.contains(c) && !isIncrement;
+        }
+        lastSignificant = i;
+      }
+      i++;
+    }
+    out.write(text.substring(copyFrom));
+    return out.toString();
+  }
+
+  /// המיקום שאחרי המרכאה הסוגרת, או -1 אם המחרוזת לא נסגרת עד סוף הטקסט.
+  static int _stringLiteralEnd(String text, int start) {
+    final quote = text.codeUnitAt(start);
+    var i = start + 1;
+    while (i < text.length) {
+      final c = text.codeUnitAt(i);
+      if (c == _backslash) {
+        i += 2;
+      } else if (c == quote) {
+        return i + 1;
+      } else {
+        i++;
+      }
+    }
+    return -1;
+  }
+
+  /// המיקום שאחרי ה-flags של regex literal שמתחיל ב-[start], או -1 אם
+  /// אין `/` סוגר באותה שורה. ב-character class מותר `/` לא בורח.
+  static int _regexLiteralEnd(
+    String text,
+    int start,
+    Map<int, int> longLineEnds,
+  ) {
+    if (longLineEnds.isNotEmpty) {
+      final cached = longLineEnds[start];
+      if (cached != null) return _afterRegexFlags(text, cached);
+    }
+    final n = text.length;
+    var i = start + 1;
+    var inClass = false;
+    final limit = start + _regexLookaheadLimit;
+    while (i < n) {
+      final c = text.codeUnitAt(i);
+      if (_isLineBreak(c)) return -1;
+      if (i > limit) {
+        _cacheLongLineRegexEnds(text, start, i, longLineEnds);
+        return _afterRegexFlags(text, longLineEnds[start]!);
+      }
+      if (c == _backslash) {
+        if (i + 1 >= n || _isLineBreak(text.codeUnitAt(i + 1))) return -1;
+        i += 2;
+        continue;
+      }
+      if (inClass) {
+        if (c == 0x5D) inClass = false; // ]
+      } else if (c == 0x5B) {
+        inClass = true; // [
+      } else if (c == _slash) {
+        if (i == start + 1) return -1;
+        return _afterRegexFlags(text, i + 1);
+      }
+      i++;
+    }
+    return -1;
+  }
+
+  static int _afterRegexFlags(String text, int end) {
+    if (end < 0) return -1;
+    while (end < text.length && 'dgimsuvy'.contains(text[end])) {
+      end++;
+    }
+    return end;
+  }
+
+  // מעבר לאחור מחשב את הסוגר מכל לוכסן לפי המצב בתוך ומחוץ למחלקת תווים.
+  // כך ניסיונות נוספים באותה שורה אינם חוזרים על החיפוש הארוך.
+  static void _cacheLongLineRegexEnds(
+    String text,
+    int start,
+    int lineEnd,
+    Map<int, int> ends,
+  ) {
+    ends.clear();
+    while (lineEnd < text.length && !_isLineBreak(text.codeUnitAt(lineEnd))) {
+      lineEnd++;
+    }
+    var patternEnd = -1;
+    var classEnd = -1;
+    var afterEscape = (patternEnd, classEnd);
+    for (var i = lineEnd - 1; i >= start; i--) {
+      final c = text.codeUnitAt(i);
+      if (c == _slash) ends[i] = patternEnd;
+      final next = (patternEnd, classEnd);
+      (patternEnd, classEnd) = switch (c) {
+        _backslash => afterEscape,
+        _slash => (i + 1, classEnd),
+        0x5B => (classEnd, classEnd),
+        0x5D => (patternEnd, patternEnd),
+        _ => next,
+      };
+      afterEscape = next;
+    }
+  }
+
+  static bool _endsWithRegexKeyword(String text, int wordStart, int wordEnd) {
+    if (wordStart < 0 || wordEnd - wordStart >= 10) return false;
+    return _regexContextKeywords.contains(
+      text.substring(wordStart, wordEnd + 1),
+    );
+  }
+
+  static bool _isLineBreak(int c) => c == _lineFeed || c == _carriageReturn;
+
+  static bool _isWhitespace(int c) =>
+      c == 0x20 ||
+      c == 0x09 ||
+      c == 0x0B ||
+      c == 0x0C ||
+      _isLineBreak(c) ||
+      c == 0xA0 ||
+      c == 0x1680 ||
+      (c >= 0x2000 && c <= 0x200A) ||
+      c == 0x2028 ||
+      c == 0x2029 ||
+      c == 0x202F ||
+      c == 0x205F ||
+      c == 0x3000 ||
+      c == 0xFEFF;
+
+  static bool _isWordChar(int c) =>
+      (c >= 0x30 && c <= 0x39) ||
+      (c >= 0x41 && c <= 0x5A) ||
+      (c >= 0x61 && c <= 0x7A) ||
+      c == 0x5F;
+
+  // ===== Design compliance =====
 
   static final RegExp _namedColorRe = RegExp(
     r'\b(black|white|red|green|blue|yellow|gray|grey|purple|orange|pink|brown|cyan|magenta|silver|gold|maroon|navy|teal|olive|aqua|fuchsia|lime|violet|indigo|coral|crimson|salmon|khaki|beige|ivory|wheat|tan|chocolate|tomato|turquoise|orchid)\b',
@@ -1806,7 +2018,7 @@ class PluginExtendedValidator {
     }
 
     for (final chunk in cssChunks) {
-      var stripped = _stripCssComments(chunk.css);
+      var stripped = _stripSkippedAtRules(_stripCssComments(chunk.css));
       // הגדרות של CSS custom properties (`--color-foo: #xxx;`,
       // `--font-size-base: 18px;`, וכד') מותרות במפורש לפי DESIGN_GUIDE —
       // הן ברירות מחדל לפני applyTheme. מוציאים אותן מהמחרוזת לפני סריקה
@@ -1847,7 +2059,7 @@ class PluginExtendedValidator {
         final value = (propMatch.group(2) ?? '').trim();
         if (RegExp(r'var\s*\(').hasMatch(value)) continue;
         final firstToken = value.split(RegExp(r'[\s,]'))[0].toLowerCase();
-        if (_allowedColorKeywords.contains(firstToken)) continue;
+        if (pluginDesignColorKeywords.contains(firstToken)) continue;
         if (RegExp(r'^[\d.]+(px|em|rem|%)?$').hasMatch(firstToken)) continue;
         if (_namedColorRe.hasMatch(value)) {
           final preview = value.length > 40 ? value.substring(0, 40) : value;
@@ -1859,23 +2071,28 @@ class PluginExtendedValidator {
         }
       }
 
-      // 4. font-family שאינו var(--font-*)
+      // 4. font-family שאינו var(--font-*) ואינו מילת מפתח מותרת
       for (final m in RegExp(
         r'font-family\s*:\s*([^;}]+)',
         caseSensitive: false,
       ).allMatches(stripped)) {
         final value = (m.group(1) ?? '').trim();
-        if (!RegExp(
+        if (RegExp(
           r'var\s*\(\s*--font',
           caseSensitive: false,
         ).hasMatch(value)) {
-          final preview = value.length > 50 ? value.substring(0, 50) : value;
-          addOnce(
-            'font-family',
-            '${chunk.name}: font-family מקודד ("$preview"). חובה var(--font-main)',
-          );
-          break;
+          continue;
         }
+        if (pluginDesignFontFamilyKeywords.contains(value.toLowerCase())) {
+          continue;
+        }
+        final preview = value.length > 50 ? value.substring(0, 50) : value;
+        addOnce(
+          'font-family',
+          '${chunk.name}: font-family מקודד ("$preview"). '
+              '$pluginDesignFontFamilyHint',
+        );
+        break;
       }
 
       // 5. font-size ב-px קבוע
@@ -1899,9 +2116,8 @@ class PluginExtendedValidator {
           final preview = value.length > 30 ? value.substring(0, 30) : value;
           addOnce(
             'font-size-px',
-            '${chunk.name}: font-size ב-px קבוע ("$preview"). חובה em/rem או '
-                'var(--font-size-base) (px מותר רק בסלקטור פס הכותרת — ראו '
-                'DESIGN_GUIDE.md)',
+            '${chunk.name}: font-size ב-px קבוע ("$preview"). '
+                '$pluginDesignFontSizeHint',
           );
           break;
         }
@@ -1920,7 +2136,8 @@ class PluginExtendedValidator {
           final preview = value.length > 30 ? value.substring(0, 30) : value;
           addOnce(
             'radius-px',
-            '${chunk.name}: border-radius ב-px קבוע ("$preview"). חובה var(--radius-sm/md/lg/pill)',
+            '${chunk.name}: border-radius ב-px קבוע ("$preview"). '
+                '$pluginDesignRadiusHint',
           );
           break;
         }
@@ -1955,11 +2172,23 @@ class PluginExtendedValidator {
   }
 
   /// פס כותרת התוסף — הסלקטור המוסכם ב-DESIGN_GUIDE (`.topbar` / `.top-bar`).
-  static bool _isTopBarSelector(String selector) =>
-      RegExp(r'top-?bar', caseSensitive: false).hasMatch(selector);
+  static bool _isTopBarSelector(String selector) => RegExp(
+    pluginDesignTopBarSelectorPattern,
+    caseSensitive: false,
+  ).hasMatch(selector);
 
   static String _stripCssComments(String css) =>
       css.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
+
+  /// מוציא כללי @ שאינם נבדקים (`@font-face`: שם הגופן שם הוא ההגדרה עצמה).
+  static String _stripSkippedAtRules(String css) => css.replaceAll(
+    RegExp(
+      '@(?:${pluginDesignSkippedAtRules.join('|')})'
+      r'\s*\{[^}]*\}',
+      caseSensitive: false,
+    ),
+    '',
+  );
 }
 
 class _ApiUsage {

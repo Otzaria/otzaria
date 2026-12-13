@@ -1,3 +1,6 @@
+import 'package:otzaria/book_common/utils/toc_open_menu.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/widgets/misc/app_context_menu.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:flutter/material.dart';
@@ -152,6 +155,7 @@ class OutlineView extends StatefulWidget {
     required this.controller,
     required this.focusNode,
     this.title,
+    this.book,
     this.isPaneOpen = true,
     this.onNavigateToPage,
   });
@@ -162,6 +166,9 @@ class OutlineView extends StatefulWidget {
 
   /// כותרת ראשית מעל הרשימה (שם הספר).
   final String? title;
+
+  /// הספר שאליו שייכים היעדים, לפתיחה עצמאית בכרטיסייה או בחלון.
+  final PdfBook? book;
 
   /// האם הפאנל הצדדי פתוח. כשהוא סגור אין לגלול (הגלילה נכשלת ומשבשת
   /// את ה-guard), וברגע הפתיחה יש לגלול למיקום הנוכחי.
@@ -553,14 +560,19 @@ class _OutlineViewState extends State<OutlineView>
     );
     final hasChildren = node.children.isNotEmpty;
     final isExpanded = row.isExpanded;
+    final book = widget.book;
+    final targetPage = node.dest?.pageNumber;
 
-    return NavTreeGroupCard(
+    final tile = NavTreeGroupCard(
       isGroupStart: isGroupStart,
       isGroupEnd: isGroupEnd,
       child: ValueListenableBuilder<bool>(
         valueListenable: selected,
         builder: (context, isSelected, _) => NavTreeTile.heading(
           title: node.title,
+          titleTooltipTriggerMode: book != null && targetPage != null
+              ? TooltipTriggerMode.manual
+              : null,
           level: row.level,
           isSelected: isSelected,
           isExpanded: isExpanded,
@@ -577,6 +589,15 @@ class _OutlineViewState extends State<OutlineView>
               : null,
         ),
       ),
+    );
+    if (book == null || targetPage == null) return tile;
+    return AppContextMenuRegion(
+      menuBuilder: (context, _) => buildTocOpenMenuEntries(
+        context,
+        book: book,
+        index: targetPage,
+      ),
+      child: tile,
     );
   }
 }

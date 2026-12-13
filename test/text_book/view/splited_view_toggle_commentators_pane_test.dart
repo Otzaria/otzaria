@@ -4,6 +4,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
@@ -22,6 +23,8 @@ import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/tour/bloc/tour_state.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
+import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -50,20 +53,33 @@ void main() {
   Future<TextBookTab> pumpSplitedView(
     WidgetTester tester, {
     required bool showSplitView,
+    TextBookTab? openedTab,
+    List<String> activeCommentators = const [],
+    List<String> availableCommentators = const [],
+    bool commentatorsLoaded = false,
+    bool defaultCommentaryOpen = false,
   }) async {
     final book = TextBook(title: bookTitle);
-    final textBookBloc = StubTextBookBloc(
-      _loadedState(book, showSplitView: showSplitView),
+    final textBookBloc = EmittingStubTextBookBloc(
+      _loadedState(
+        book,
+        showSplitView: showSplitView,
+        activeCommentators: activeCommentators,
+        availableCommentators: availableCommentators,
+        commentatorsLoaded: commentatorsLoaded,
+      ),
     );
     final personalNotesBloc = _TestPersonalNotesBloc(
       const PersonalNotesState.initial(),
     );
-    final settingsBloc = StubSettingsBloc(SettingsState.initial());
-    final tab = TextBookTab(
-      book: book,
-      index: 0,
-      blocOverride: textBookBloc,
+    final settingsBloc = StubSettingsBloc(
+      SettingsState.initial().copyWith(
+        defaultCommentaryOpen: defaultCommentaryOpen,
+      ),
     );
+    final tab =
+        openedTab ??
+        TextBookTab(book: book, index: 0, blocOverride: textBookBloc);
     final tabsBloc = StubTabsBloc(
       TabsState(tabs: [tab], currentTabIndex: 0),
     );
@@ -190,6 +206,44 @@ void main() {
     );
   });
 
+  testWidgets(
+    '"הצג את כל המפרשים" פותח את חלונית המפרשים גם כשפתיחתה האוטומטית כבויה '
+    '(issue #4993)',
+    (tester) async {
+      expect(SettingsState.initial().defaultCommentaryOpen, isFalse);
+      final opened = await buildLinkTargetTab(
+        Link(
+          heRef: 'משנה מכות א א',
+          index1: 1,
+          path2: 'משנה מכות',
+          index2: 1,
+          connectionType: LinkTypes.source,
+        ),
+        commentators: const ['ברטנורא'],
+      );
+      final tab = await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        openedTab: opened as TextBookTab,
+        activeCommentators: const ['ברטנורא'],
+      );
+
+      expect(find.byType(TabbedCommentaryPanel), findsOneWidget);
+      expect(find.byType(PanelOpenHandle), findsNothing);
+      expect(tab.openCommentaryPane, isFalse);
+      final clone = tab.clone() as TextBookTab;
+      expect(clone.openCommentaryPane, isFalse);
+      clone.dispose();
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(find.byType(PanelOpenHandle), findsOneWidget);
+      tab.commentaryPaneRequest.value = true;
+      await tester.pumpAndSettle();
+      expect(find.byType(PanelOpenHandle), findsNothing);
+      expect(tab.openCommentaryPane, isFalse);
+    },
+  );
+
   group('קיצור מפרשים (toggleCommentatorsPaneNotifier) במצב "מפרשים בצד"', () {
     testWidgets('פתיחה וסגירה פועלות כסדרן', (tester) async {
       final tab = await pumpSplitedView(tester, showSplitView: true);
@@ -244,18 +298,147 @@ void main() {
       expect(shownTab(tester), kLinksTabIndex);
     });
   });
+
+  // #6650: פתיחה אוטומטית רק כשלספר יש באמת מפרש מהנבחרים.
+  group('פתיחה אוטומטית של חלונית המפרשים (issue #6650)', () {
+    bool paneOpen(WidgetTester tester) => tester
+        .widget<AdaptiveSidePane>(find.byType(AdaptiveSidePane).first)
+        .isOpen;
+
+    testWidgets('ספר שיש בו מפרש נבחר — החלונית נפתחת', (tester) async {
+      await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+        availableCommentators: const ['רש"י', 'תוספות'],
+        commentatorsLoaded: true,
+      );
+      expect(paneOpen(tester), isTrue);
+    });
+
+    testWidgets('ספר בלי מפרשים — החלונית לא נפתחת', (tester) async {
+      await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+        commentatorsLoaded: true,
+      );
+      expect(paneOpen(tester), isFalse);
+    });
+
+    testWidgets('אף מפרש נבחר אינו זמין בספר — החלונית לא נפתחת', (
+      tester,
+    ) async {
+      await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+        availableCommentators: const ['תוספות'],
+        commentatorsLoaded: true,
+      );
+      expect(paneOpen(tester), isFalse);
+    });
+
+    testWidgets('קישור משתמש לא פתיר אינו פותח את החלונית', (tester) async {
+      final tab = await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['מפרש משתמש'],
+      );
+      final bloc = tab.bloc as EmittingStubTextBookBloc;
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          availableCommentators: const ['מפרש משתמש'],
+          unresolvedCommentators: const {'מפרש משתמש'},
+          commentatorsLoaded: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isFalse);
+
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          unresolvedCommentators: const {},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isTrue);
+    });
+
+    testWidgets('ההחלטה מתקבלת רק אחרי טעינת רשימת מפרשי הספר', (
+      tester,
+    ) async {
+      await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+      );
+      expect(paneOpen(tester), isFalse);
+
+      final bloc =
+          tester.element(find.byType(SplitedViewScreen)).read<TextBookBloc>()
+              as EmittingStubTextBookBloc;
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          availableCommentators: const ['רש"י'],
+          commentatorsLoaded: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isTrue);
+    });
+
+    testWidgets('טעינת המפרשים אינה מבטלת סגירה ידנית של החלונית', (
+      tester,
+    ) async {
+      final tab = await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+      );
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isTrue);
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isFalse);
+
+      final bloc = tab.bloc as EmittingStubTextBookBloc;
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          availableCommentators: const ['רש"י'],
+          commentatorsLoaded: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isFalse);
+    });
+  });
 }
 
-TextBookLoaded _loadedState(TextBook book, {required bool showSplitView}) {
+TextBookLoaded _loadedState(
+  TextBook book, {
+  required bool showSplitView,
+  List<String> activeCommentators = const [],
+  List<String> availableCommentators = const [],
+  bool commentatorsLoaded = false,
+}) {
   return TextBookLoaded(
     book: book,
     showLeftPane: false,
     content: const ['פסקה א', 'פסקה ב'],
     fontSize: 18,
     showSplitView: showSplitView,
-    activeCommentators: const [],
+    activeCommentators: activeCommentators,
     commentatorGroups: const [],
-    availableCommentators: const [],
+    availableCommentators: availableCommentators,
+    commentatorsLoaded: commentatorsLoaded,
     links: const <Link>[],
     visibleLinks: const <Link>[],
     linksByLine: const {},

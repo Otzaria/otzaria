@@ -15,6 +15,7 @@ import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
+import '../../reports/reporting_test_pump.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../app_report_test_fakes.dart';
 
@@ -101,8 +102,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await waitForAppReportForm(tester);
   }
 
   /// ממלא את שדות החובה ומשאיר את הפוקוס בשדה התיאור הרב־שורתי.
@@ -122,13 +122,28 @@ void main() {
     await tester.pump();
   }
 
+  Future<void> waitForShortcutDispatch(WidgetTester tester) async {
+    if (service is _SlowAppReportService) {
+      await pumpUntilReport(
+        tester,
+        () => service.sent.isNotEmpty,
+        reason: 'The keyboard shortcut must send the report after redaction.',
+      );
+    } else {
+      await pumpUntilReport(
+        tester,
+        () => find.byType(AppReportDialog).evaluate().isEmpty,
+        reason: 'The dialog must close after the keyboard shortcut submits the report.',
+      );
+    }
+  }
+
   Future<void> ctrlEnter(WidgetTester tester) async {
     ShortcutHelper.isMacForTesting = false;
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await waitForShortcutDispatch(tester);
   }
 
   Future<void> cleanUp(WidgetTester tester) async {
@@ -158,8 +173,7 @@ void main() {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await waitForShortcutDispatch(tester);
 
       expect(service.sent, hasLength(1));
       expect(service.queued, isEmpty);

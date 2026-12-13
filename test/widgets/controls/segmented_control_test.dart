@@ -246,6 +246,106 @@ void main() {
     expect(find.text('חכם'), findsNothing);
   });
 
+  // #5644: בשתי אפשרויות הפריסה נבחרה רק לפי הרוחב הקבוע (96), בלי מדידה,
+  // ובטלפון התווית המלאה נחתכה ב-ellipsis אף שיש לה תווית קצרה. בגופן
+  // הבדיקות כל אות ברוחב 14: "בנפרד ב׳ספרים אישיים׳" (294) לא נכנס בשתי שורות
+  // של 90 (מקטע 142 פחות אייקון וריווח), ונכנס בשורה במקטע של 400.
+  testWidgets('שתי אפשרויות: תווית שלא נכנסת במדידה מוחלפת בקצרה', (
+    tester,
+  ) async {
+    Widget at(double width) => MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: width,
+            child: AppSegmentedControl<int>(
+              maxLabelLines: 2,
+              options: const [
+                SegmentOption(
+                  value: 1,
+                  label: 'בנפרד ב׳ספרים אישיים׳',
+                  shortLabel: 'בנפרד',
+                  icon: FluentIcons.folder_24_regular,
+                ),
+                SegmentOption(
+                  value: 2,
+                  label: 'מיזוג לעץ הספרייה הכללי',
+                  shortLabel: 'ממוזג',
+                  icon: FluentIcons.merge_24_regular,
+                ),
+              ],
+              currentValue: 1,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    // התוויות (Text), בלי האייקונים, שגם הם RichText.
+    Iterable<RenderParagraph> labels() => tester.renderObjectList(
+      find.descendant(
+        of: find.descendant(
+          of: find.byType(SegmentedButton<int>),
+          matching: find.byType(Text),
+        ),
+        matching: find.byType(RichText),
+      ),
+    );
+
+    await tester.pumpWidget(at(284));
+    expect(labels(), hasLength(2));
+    for (final p in labels()) {
+      expect(
+        p.didExceedMaxLines,
+        isFalse,
+        reason: '"${p.text.toPlainText()}" נחתך',
+      );
+    }
+    expect(find.text('בנפרד'), findsOneWidget);
+    expect(find.byTooltip('בנפרד ב׳ספרים אישיים׳'), findsOneWidget);
+
+    await tester.pumpWidget(at(800));
+    expect(find.text('בנפרד ב׳ספרים אישיים׳'), findsOneWidget);
+    expect(find.byIcon(FluentIcons.folder_24_regular), findsOneWidget);
+    for (final p in labels()) {
+      expect(p.didExceedMaxLines, isFalse);
+    }
+  });
+
+  testWidgets('שתי אפשרויות: קיצור תווית מתחשב בריווח נגישות', (
+    tester,
+  ) async {
+    const label = 'Separate';
+    Widget app(double? spacing) => MaterialApp(
+      home: Scaffold(
+        body: MediaQuery(
+          data: MediaQueryData(letterSpacingOverride: spacing),
+          child: SizedBox(
+            width: 340,
+            child: AppSegmentedControl<int>(
+              options: const [
+                SegmentOption(value: 1, label: label, shortLabel: 'Own'),
+                SegmentOption(value: 2, label: 'Merge'),
+              ],
+              currentValue: 1,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(app(null));
+    expect(find.text(label), findsOneWidget);
+    await tester.pumpWidget(app(12));
+    expect(find.text('Own'), findsOneWidget);
+    expect(find.byTooltip(label), findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(find.text('Own')).didExceedMaxLines,
+      isFalse,
+    );
+  });
+
   // סקירה שלישית 4.11, q-ss7: 2×2 "רק כשממש קטן ויחתך חלק מהטקסט בכפתור".
   // בגופן הבדיקות כל אות ברוחב 14, והריווח 12 מכל צד: "Three" (70) נכנס
   // במקטע של 94 ומעלה.

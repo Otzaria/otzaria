@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "status": "verified",
+  "repository": "https://github.com/palmoni5/flutter.git",
+  "baseVersion": "3.50.1",
+  "baseRevision": "ae9b586f34a8443573f82ef57c3bf914a908cbf7",
+  "revision": "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626",
+  "engineRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
+  "dartSdkVersion": "3.14.0"
+}

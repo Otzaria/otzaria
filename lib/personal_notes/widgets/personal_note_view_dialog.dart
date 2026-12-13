@@ -16,8 +16,10 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 typedef PersonalNoteLookup = Future<PersonalNote?> Function(String noteId);
 
 /// קישור שאינו להערה, מתוך תוכן ההערה [source].
-typedef PersonalNoteLinkHandler =
-    void Function(PersonalNote source, String url);
+typedef PersonalNoteLinkHandler = void Function(
+  PersonalNote source,
+  String url,
+);
 
 /// מציג את [note] לקריאה בלבד. קישור להערה אחרת מחליף את התצוגה בהערת היעד.
 ///
@@ -152,7 +154,7 @@ class PersonalNoteViewDialog extends StatelessWidget {
             icon: FluentIcons.edit_24_regular,
             onPressed: () => _closeThen(context, edit),
           ),
-        ActionButton.recommended(
+        ActionButton.neutral(
           text: 'סגור',
           autofocus: true,
           onPressed: () => Navigator.of(context).pop(),

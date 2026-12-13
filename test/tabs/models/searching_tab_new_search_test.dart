@@ -122,17 +122,29 @@ void main() {
     });
 
     test('חיפוש בספר מתחיל מברירת המחדל; טווח חל רק במתקדם', () {
-      SearchDefaults.saveMatchPolicyDefault(savedPolicy);
-      SearchDefaults.saveAnyOrderDefault(true);
+      SearchDefaults.saveMatchPolicyDefault(
+        savedPolicy,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveAnyOrderDefault(
+        true,
+        scope: SearchDefaultsScope.inBook,
+      );
 
-      SearchDefaults.saveModeDefault(SearchMode.advanced);
+      SearchDefaults.saveModeDefault(
+        SearchMode.advanced,
+        scope: SearchDefaultsScope.inBook,
+      );
       // טווח פסקה מבטל את "בכל סדר" — המילים בכל סדר ממילא.
       expect(
         InBookSearchSettings.savedDefaults().matchPolicy,
         savedPolicy,
       );
 
-      SearchDefaults.saveModeDefault(SearchMode.exact);
+      SearchDefaults.saveModeDefault(
+        SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
       expect(
         InBookSearchSettings.savedDefaults().matchPolicy,
         const SearchMatchPolicy(wordMatchCount: 3, anyOrder: true),

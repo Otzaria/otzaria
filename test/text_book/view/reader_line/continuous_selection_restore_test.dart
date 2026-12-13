@@ -42,6 +42,7 @@ void main() {
           endLine: 1,
           startColumn: 0,
           ambiguous: false,
+          maxMatchingLineCount: 2,
         ));
       },
     );

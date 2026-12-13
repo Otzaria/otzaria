@@ -209,8 +209,7 @@ void main() {
     reader.notifyPage();
     await _until(tester, () => document.calls.isNotEmpty);
     final stale = document.calls.single;
-    reader.controller.page = 20;
-    reader.notifyPage();
+    reader.changePage(20);
     await tester.pump();
     expect(stale.token.isCanceled, isTrue);
     stale.complete();
@@ -260,8 +259,7 @@ void main() {
     await _until(tester, () => document.calls.length == 3);
     await _settle(tester);
     document.replacePage(2);
-    reader.controller.page = 2;
-    reader.notifyPage();
+    reader.changePage(2);
     await _until(
       tester,
       () => document.calls.where((call) => call.page == 2).length == 2,
@@ -391,7 +389,12 @@ class _Reader {
 
   void notifyPage() {
     documents.add(controller.document);
-    params.onPageChanged!(controller.page);
+    params.onPageChanged!(controller.pageNumber);
+  }
+
+  void changePage(int page) {
+    documents.add(controller.document);
+    actual.setCurrentPageNumber(page);
   }
 
   void replaceDocument(_ControlledDocument document) {
@@ -421,14 +424,13 @@ class _ControlledController extends PdfViewerController {
   _ControlledController(this.actual, this.document) : zoom = actual.currentZoom;
   final PdfViewerController actual;
   bool ready = false;
-  int page = 1;
   double zoom;
   @override
   _ControlledDocument document;
   @override
   bool get isReady => ready;
   @override
-  int? get pageNumber => page;
+  int? get pageNumber => actual.pageNumber;
   @override
   int get pageCount => document.pages.length;
   @override

@@ -101,6 +101,109 @@ void main() {
     expect(find.text('התקנה'), findsNothing);
   });
 
+  group('action rows stay at the directional end (#6262)', () {
+    for (final direction in TextDirection.values) {
+      for (final width in [800.0, 360.0]) {
+        for (final layout in [
+          'single row',
+          'full-width notice',
+          'wrapped actions',
+        ]) {
+          final withNotice = layout == 'full-width notice';
+          testWidgets('$direction / $width / $layout', (
+            tester,
+          ) async {
+            tester.view.physicalSize = Size(width, 700);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+            const surface = Key('action-alignment-surface');
+            const notice = Key('action-alignment-notice');
+            const cancel = Key('action-alignment-cancel');
+            const submit = Key('action-alignment-submit');
+            await tester.pumpWidget(
+              MaterialApp(
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: Size(width, 700),
+                    textScaler: TextScaler.linear(1.3),
+                  ),
+                  child: Directionality(
+                    textDirection: direction,
+                    child: AppDialogFrame(
+                      title: 'Report',
+                      icon: FluentIcons.person_feedback_24_regular,
+                      size: AppDialogSize.large,
+                      surfaceKey: surface,
+                      actions: [
+                        if (withNotice)
+                          const SizedBox(
+                            key: notice,
+                            width: double.infinity,
+                            child: Text('Offline'),
+                          ),
+                        ActionButton.neutral(
+                          key: cancel,
+                          text: 'Cancel',
+                          onPressed: () {},
+                        ),
+                        if (layout == 'wrapped actions')
+                          SizedBox(
+                            width: 200,
+                            child: ActionButton.neutral(
+                              text: 'Save',
+                              onPressed: () {},
+                            ),
+                          ),
+                        ActionButton.recommended(
+                          key: submit,
+                          text: 'Send',
+                          onPressed: () {},
+                        ),
+                      ],
+                      child: const SizedBox(height: 80),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            final frame = tester.getRect(find.byKey(surface));
+            final primary = tester.getRect(find.byKey(submit));
+            final secondary = tester.getRect(find.byKey(cancel));
+            final padding = AppTokens.dialogPadding.resolve(direction);
+            final rtl = direction == TextDirection.rtl;
+            expect(
+              rtl ? primary.left : primary.right,
+              closeTo(
+                rtl ? frame.left + padding.left : frame.right - padding.right,
+                0.5,
+              ),
+              reason: 'Every action row stays at the end, including below a full-width notice.',
+            );
+            expect(
+              secondary.top < primary.top ||
+                  (rtl
+                      ? secondary.center.dx > primary.center.dx
+                      : secondary.center.dx < primary.center.dx),
+              isTrue,
+              reason: 'Secondary and primary actions retain their directional order.',
+            );
+            if (withNotice) {
+              expect(
+                primary.top,
+                greaterThan(tester.getRect(find.byKey(notice)).bottom),
+              );
+            }
+            if (layout == 'wrapped actions' && width == 360) {
+              expect(primary.top, greaterThan(secondary.bottom));
+            }
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
+  });
+
   group('AppDialogFrame — fitTitle', () {
     testWidgets('הכותרת בשורה אחת ב-FittedBox עם BoxFit.scaleDown', (
       tester,
@@ -534,6 +637,45 @@ void main() {
     testWidgets('גוף שנכנס כולו: הקו שקוף', (tester) async {
       await pumpFrame(tester, scrollable: true, lines: 3);
       expect(lineColor(tester), Colors.transparent);
+    });
+
+    // #6922: בגוף שגולל, הריפוד התחתון גולל יחד עם התוכן. כשהתוכן נחתך,
+    // הכפתורים נצמדו לקו ולא עמדו באמצע שורת הפעולות.
+    testWidgets('גוף שנחתך: הכפתורים באמצע שורת הפעולות', (tester) async {
+      await pumpFrame(tester, scrollable: true);
+      final line = tester.getRect(
+        find.byKey(const ValueKey('app-dialog-more-below-line')),
+      );
+      final button = tester.getRect(find.text('סגור'));
+      final buttonBox = tester.getRect(
+        find.ancestor(of: find.text('סגור'), matching: find.byType(Wrap)),
+      );
+      final surface = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(button.top, greaterThan(line.bottom));
+      expect(buttonBox.top - line.bottom, AppTokens.dialogPadding.bottom);
+      expect(surface.bottom - buttonBox.bottom, AppTokens.dialogPadding.bottom);
+    });
+
+    testWidgets('גוף שנכנס כולו: אותו רווח בין התוכן לכפתורים', (tester) async {
+      await pumpFrame(tester, scrollable: true, lines: 3);
+      final last = tester.getRect(find.text('שורה 2'));
+      final lastRow = tester.getRect(
+        find
+            .ancestor(of: find.text('שורה 2'), matching: find.byType(SizedBox))
+            .first,
+      );
+      final buttonBox = tester.getRect(
+        find.ancestor(of: find.text('סגור'), matching: find.byType(Wrap)),
+      );
+      expect(last.bottom, lessThanOrEqualTo(lastRow.bottom));
+      expect(buttonBox.top - lastRow.bottom, AppTokens.dialogPadding.bottom);
     });
 
     testWidgets('דיאלוג שלא גולל: אין קו', (tester) async {

@@ -4,6 +4,7 @@ library;
 
 import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/find_ref/book_name_match.dart';
+import 'package:otzaria/find_ref/find_ref_preference_store.dart';
 import 'package:otzaria/utils/text/ref_key.dart';
 
 /// תקרת-ביטחון מוחלטת על מספר תוצאות האיתור.
@@ -195,6 +196,7 @@ class FindRefRankKey<T> {
     this.directNameMatch = false,
     this.exactAliasMatch = false,
     this.namesBook = false,
+    this.deathYear,
   });
 
   final T item;
@@ -237,6 +239,10 @@ class FindRefRankKey<T> {
 
   /// הספר כותב בגרשיים את מילות השאילתה שנכתבו בגרשיים ("רמב"ם" ולא "רמבם").
   final bool punctuationAgrees;
+
+  /// שנת פטירת המחבר של ספר רשמי (BookChronologyRepository); null כשאינה
+  /// ידועה.
+  final int? deathYear;
 
   /// התאמת תת-מחרוזת בשם הספר, שהזנב של שאילתת מילה-אחת שומר לה מקום.
   bool isSubstringMatch(String query) =>
@@ -382,6 +388,15 @@ int compareFindRefRank(
 ) {
   final rel = compareFindRefRelevance(a, b, query);
   if (rel != 0) return rel;
+  // שנת פטירה מסדרת רק תוצאות שקולות של מפרשים, אחרי המדף והספציפיות.
+  // קבוצת השקולים בחיתוך נקבעת לפי compareFindRefRelevance.
+  if (a.bookRank.foundationalTier == null && a.deathYear != b.deathYear) {
+    final aYear = a.deathYear;
+    final bYear = b.deathYear;
+    if (aYear == null) return 1;
+    if (bYear == null) return -1;
+    return aYear.compareTo(bYear);
+  }
   return compareFindRefDisplayOrder(
     a.reference,
     a.segment,
@@ -426,7 +441,12 @@ List<int> personalizeFindRefOrder(
   if (cutoff > 0 && cutoff < sorted.length) {
     final boundary = sorted[cutoff - 1];
     var additions = 0;
-    for (final i in candidates) {
+    // זיקה ישירה קודמת במכסה לזיקה לפי שם, שתמיד מתחת לסף.
+    bool direct(int i) => affinities[i] >= FindRefPreferences.affinityThreshold;
+    for (final i in [
+      ...candidates.where(direct),
+      ...candidates.where((i) => !direct(i)),
+    ]) {
       if (additions >= findRefPersonalMaxAdditions) break;
       if (i < cutoff || included.contains(i)) continue;
       // רק שורה שמחלקת ההתאמה שלה אינה גרועה משל האחרונה שבחיתוך.

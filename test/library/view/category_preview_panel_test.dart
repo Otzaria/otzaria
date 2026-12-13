@@ -11,8 +11,6 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:positioned_sliver_list/positioned_sliver_list.dart'
-    show SuperListView;
 
 import '../../helpers/memory_settings_cache.dart';
 
@@ -298,7 +296,7 @@ void main() {
     expect(initialReads, lessThan(25));
     expect(find.byType(NavTreeTile).evaluate().length, lessThan(25));
     final initialIndices = Set<int>.of(books.indices);
-    await tester.drag(find.byType(SuperListView), const Offset(0, -700));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -700));
     await tester.pumpAndSettle();
     final scrollReads = books.reads;
     expect(books.indices.difference(initialIndices), isNotEmpty);

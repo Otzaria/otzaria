@@ -538,6 +538,14 @@ const Map<String, Map<String, Map<String, dynamic>>> cityCoordinates = {
       'timezone': 'Europe/Madrid',
     },
   },
+  'בלגיה': {
+    'אנטוורפן': {
+      'lat': 51.2194,
+      'lng': 4.4025,
+      'elevation': 10.0,
+      'timezone': 'Europe/Brussels',
+    },
+  },
   'הולנד': {
     'אמסטרדם': {
       'lat': 52.3676,
@@ -865,6 +873,7 @@ const Map<String, int> candleLightingMinutesByCity = {
   'אופקים': 20,
   'אילת': 18,
   'אלעד': 30,
+  'אנטוורפן': 18,
   'אשדוד': 18,
   'אשקלון': 18,
   'באר שבע': 18,

@@ -250,6 +250,8 @@ which floods starve) and writes `=== App hang` / `=== App hang recovered`; Dart 
 under the crash-report setting (`lib/app_report/services/app_hang_report.dart`).
 `native_exception_log.cpp` records only the UI thread’s exception code, address and time in a fixed buffer.
 The hang report includes the metadata when the captured stack contains that address.
+A `Native crash` record for `0xc0000006` (EXCEPTION_IN_PAGE_ERROR) adds `In-page error:` with the NTSTATUS of the failed page read, and `Mapped file:` with the file's device path.
+A device, network, or cloud-file status points to the affected I/O layer. 0xc000009a (STATUS_INSUFFICIENT_RESOURCES) indicates an allocation or resource failure. Use the status, mapped path, and crash context together to investigate the cause.
 
 **Reading a hang stack.** Every Dart-code hang ends in the same engine frames (`DartEntry::Invoke*`
 called from `BeginFrame` or a platform message). The cause is in the `app.so+0x…` frames above them.
@@ -268,6 +270,31 @@ For `otzaria.exe` and the DLLs CMake builds from source (e.g. `flutter_inappwebv
 asset `otzaria-native-symbols-<arch>.zip`; Release builds write them to `build/windows/<arch>/pdb/Release`.
 For system-DLL frames, fetch the PDB from the Microsoft symbol server using the record's `Module PDB`
 line (the tool prints the URL).
+
+## Building a Windows Release locally (patched engine)
+
+Windows Release builds must bundle the patched `flutter_windows.dll` pinned in
+`.github/otzaria-engine/releases.json` (`architectures.<arch>.engineBinarySha256`). Its patches include
+`070-d3d-multithread-protection-196991`, which mitigates D3D11 crashes like the ones reported while viewing PDFs
+(`#7061`, `igd10um64xe.DLL`, `0xc0000005` / `0xc0000374`). Stock Flutter 3.50.1 has the same engine revision but
+not the patch, so `flutter --version` cannot tell them apart. Debug and Profile builds use the official engine by
+design (`nativeModeScope`).
+
+- **Use the pinned SDK.** Download `flutter-otzaria-3.50.1-windows-<arch>-native-test-candidate.zip` from the
+  `palmoni5/flutter` release `otzaria-3.50.1-sdk.1`, check its SHA-256 against `architectures.<arch>.sdkArchive`
+  in `releases.json`, extract it outside the repo and put its `bin` first on `PATH` for Otzaria builds. CI installs
+  the same SDK with `tool/ci/setup_flutter_sdk.py` and verifies it with `.github/actions/patched-flutter-engine`.
+- **Engine only.** On an existing stock 3.50.1 SDK, replace the four `flutter_windows.dll*` files in
+  `<flutter>/bin/cache/artifacts/engine/windows-<arch>-release/` with those in
+  `flutter_windows-windows-<arch>-release.zip` from release `otzaria-3.50.1-native.1` (archive SHA-256 under
+  `architectures.<arch>.engineArchive`). Keep the originals to switch back.
+- **The build checks it.** The Release install step (`tool/ci/check_flutter_engine.cmake`) hashes the bundled DLL
+  and prints `otzaria: warning OTZENGINE: flutter_windows.dll is not the pinned patched engine` when it differs. It
+  is a warning, not an error: such a build is fine for local testing but must not be given to users.
+- **Reports show it.** `reportingRunFlutterEngine` (`sha256`, `verdict`) describes the engine in the run that
+  generated the report, which may follow an update since the crash. Official Release builds pass
+  `--dart-define=OTZARIA_ENGINE_SHA256=…` and report `patched` or `notPatched`. For a local Release build
+  reporting `unverified`, compare `sha256` with `releases.json` at the reporting build's commit.
 
 ## Developer diagnostics (measuring the real app)
 
@@ -294,7 +321,12 @@ OTZARIA_DEV_DIAGNOSTICS=log flutter run -d windows --profile          # env var 
 | `context` | the screen, the current tab or the recent tab swipes changed | screen, tabs, currentTabIndex, currentTab, currentTitle, tabSwipes (last 5 swipes: kind, tab type, from, to, dx, dy, velocity, pages) |
 | `stats` | every second with frames, rebuilds, estimate refreshes or rendered lines, and every 5 s with a process sample | fps, build/raster avg and max ms, slowInWindow, slowTotal, rssMb, peakRssMb, rebuilds (debug), processes, estimates (reader lists' estimate refreshes in that second: count, totalMs when each list refreshed once, items, deferred, skipped; only when one of them is non-zero), smartText (SmartTextWidget lines per path, full-path reasons, processText cache, fwfh subtree build ms) |
 | `slow_frame` | a frame took 100 ms or more | buildMs, rasterMs, totalMs, context |
+| `ticker_census` | every ~10 s after reveal, when the summary changes | coverage (`complete`, `visitedElements`), scan time (`sampleUs`), and for a complete scan: `modes`, `maxProviderStates`, `top` (up to five `TickerMode` groups with mode/view IDs, child type, requested enabled flag, element count and the most common provider State types) |
 | `snapshot` | the panel's camera button | stats + processes + context + startup (also written to errors.txt) |
+
+The ticker census counts mounted `TickerProvider` States under their closest `TickerMode`.
+It measures mounted UI composition. Verifying listener accumulation requires measuring actual
+notifier registrations. If the traversal exceeds its budget, only coverage and scan time are logged.
 
 `processes` is private memory (commit charge) in MB: `hostPrivMb`, `webviewPrivMb`, and per kind
 `webview.<KIND>.count/privMb`, with `eachMb` and `pages` (the main frame of each renderer) for
@@ -312,7 +344,7 @@ The binding UI standard is the design system in `docs/design-system/`. Read only
 
 | Document | Use it for |
 |---|---|
-| `DESIGN_SYSTEM.md` | The standard. Start with its "מתחילים כאן" section (need → component table, the five things never to write, what to do when ui_lint fails). Then: tokens (§2), component catalog (§3), layer boundaries (§4), responsive rules (§5), RTL/keyboard/accessibility (§6), themes (§7), and how to work with it (§8: picking a token, building a dialog/field/card/screen, loading-empty-error states, new components, exceptions, ui_lint failures, required tests) |
+| `DESIGN_SYSTEM.md` | The standard. Start with its "מתחילים כאן" section (need → component table, the five things never to write, what to do when ui_lint fails). Then: tokens (§2), component catalog (§3), layer boundaries (§4), responsive rules (§5: breakpoints, the "no room" policy, `testResponsive`, touch, platform matrix), RTL/keyboard/accessibility (§6), themes (§7), and how to work with it (§8: picking a token, building a dialog/field/card/screen, loading-empty-error states, new components, exceptions, ui_lint failures, required tests, and the short QA checklist in §8.8) |
 | `DESIGN_DECISIONS.md` | Settled decisions (DD-xx). Follow them; do not re-decide in a PR. Each one lists the alternatives, the reason, what is implemented and the commits |
 | `CI_ENFORCEMENT.md` | The `tool/ui_lint` rules, baseline, goldens and CI guards |
 
@@ -320,7 +352,7 @@ Component-specific usage notes (icons, UiSnack catalogs, settings strings, nav p
 
 ### Core rules
 - Pick a role, not a value. Colour comes from `ColorScheme` / `AppSurfaces`, UI text from `textTheme` (no `fontSize:` or literal `fontFamily` in feature code), and spacing, radius (8 only), icon size and motion from `AppTokens` / `AppDensity` / `AppMotion`. Book-content typography comes from the reading settings. Do not add colour overrides in feature files.
-- Layout decisions use `WindowClass` or the parent's `LayoutBuilder` constraints, never orientation. Use directional APIs (`EdgeInsetsDirectional`, `AlignmentDirectional`, `start`/`end`).
+- Layout decisions use `WindowClass` or the parent's `LayoutBuilder` constraints, never orientation. When something does not fit, shorten the label, move it to "more", wrap, or scroll; never drop an essential action (`DESIGN_SYSTEM.md` §5.4). A new screen gets a `testResponsive` scene in `test/design_system/responsive/` (§5.5, `docs/agent_ui_reference.md` §14). Use directional APIs (`EdgeInsetsDirectional`, `AlignmentDirectional`, `start`/`end`).
 - Every icon-only button has a `tooltip`. A tappable widget that is not a Material button needs `Semantics(button:)`, Enter/Space and focus.
 - Icons: prefer `otzaria_icons` for its supported cases, and use Fluent for generic chrome and the documented exceptions. `OtzariaIcons` always uses plain `Icon`; registered directional Fluent icons use `RtlIcon`. Never use Material/Cupertino icons, and never flip icons manually.
 - New settings, navigation and tour strings use `context.settingsText` and `settings_en.arb`. Regenerate the catalog and run `flutter test test/settings/l10n/`.
@@ -339,8 +371,9 @@ Never add a raw `AlertDialog`/`Dialog`/`TextButton`/`FilledButton`/`OutlinedButt
 | Choice | `AppSegmentedControl`, `AppDropdownField`, `AppPopupMenuButton` / `showAnchoredAppMenu` | `lib/widgets/controls/`, `lib/widgets/misc/` |
 | Cards and results | `AppCard`, `ResultCardFrame`, `ToolResultCardShell`, `ToolResultsHeader`, `MetaChip` | `lib/widgets/layout/` |
 | Section headings | `AppSectionLabel` | `lib/widgets/text/` |
+| Link inside text, colour choice circle | `AppInlineLink` / `AppColorSwatch` | `lib/widgets/text/`, `lib/widgets/controls/` |
 | Loading, empty, error, notices | `LoadingIndicator` / `SkeletonLines`, `OtzariaEmptyState`, `OtzariaErrorState`, `AppInfoBanner`, `UiSnack` | `lib/widgets/feedback/`, `lib/core/ui_snack.dart` |
-| Screen layout | `AppTopBar`, `ToolScaffold`, `AdaptiveSidePane`, `ContextOverlayPanel`, `NavSidePanel`, `SearchResultNavigator` | `lib/widgets/layout/`, `lib/widgets/navigation/` |
+| Screen layout | `AppTopBar`, `ToolScaffold`, `AdaptiveSidePane` / `ContextOverlayPanel` (dimensions from `SidePaneSpecs`), `NavSidePanel`, `SearchResultNavigator` | `lib/widgets/layout/`, `lib/widgets/navigation/` |
 | Settings | `SettingsCard` and its tiles (`SettingsSwitchTile`, `SettingsDropdownTile`, `SettingsSegmentedTile`, `SettingsSliderTile`, `SettingsPathTile`, `SettingsActionTile`) | `lib/settings/widgets/` |
 | Window caption (Windows) | `AppWindowCaption`, `AppCaptionIconButton` | `lib/core/windowing/` |
 
@@ -536,6 +569,13 @@ dart format lib/file.dart    # Format ONLY files you modified
 > From that point, `dart format` and `dart analyze` run automatically on staged files
 > before every commit. Tests must still be run manually — they are not part of the hook.
 
+### Keep test runs off the disk
+`flutter test` compiles every test file into a kernel file of the whole app (~220MB) and writes it twice to the system temp directory: ~440MB per test file, about 1TB for the full suite. Point that directory at RAM:
+
+- **macOS / Linux:** wherever this file says `flutter test`, run `tool/flutter_test_in_ram.sh` with the same arguments (e.g. `tool/flutter_test_in_ram.sh test/search/`). On macOS it creates a 4GB RAM disk for the run and removes it afterwards; on Linux it uses `/dev/shm`.
+- **Windows:** run `powershell -ExecutionPolicy Bypass -File tool\flutter_test_in_ram.ps1` with the same arguments. Windows has no built-in RAM disk: set one up once with `powershell -ExecutionPolicy Bypass -File tool\setup_test_ramdisk.ps1` from an administrator shell. It installs [AIM Toolkit](https://sourceforge.net/projects/aim-toolkit/) (pass `-Package <AIMtk.zip or its extracted folder>` when the download is blocked), mounts a 4GB `R:` with dynamic memory at every startup, and sets `OTZARIA_TEST_TMP` to it. Dynamic memory matters: a fixed RAM disk holds all its RAM while mounted, a dynamic one only while files are on it. Runs then need no administrator rights, and parallel runs share the disk, each in its own subfolder. Without it the tests use the regular temp directory and the script prints a warning.
+- Both scripts use `OTZARIA_TEST_TMP` first when it is set, and fall back to the regular temp directory when it has less than 2GB free.
+
 ### When to Run Which Tests
 | Change Type | Tests to Run |
 |-------------|--------------|
@@ -569,7 +609,7 @@ A pull request runs only Analyze and the guards (Lockfile, Goldens, UI Baseline,
 
 A failed run is retried once (except Analyze and the guards); a job that then passes is logged in the open `flaky-ci` issue, and a repeated failure moves the PR to draft. Flutter Tests also runs on every push to `dev`: a commit that fails twice there, after a green one, gets a revert PR from Otzaria Bot. A merge commit reverts its whole PR; a single-parent commit (including squash or rebase) reverts only that commit, never an inferred range based on the original PR's commit count.
 
-The `automerge` label (added by someone with write access) merges the PR with a merge commit as Otzaria Bot once every check passed, including `CI result`. Merges share one queue and normally require a successful completed CI run on an ancestor of the current `dev` SHA; a newer retry still blocks merging. If the latest completed `dev` CI failed, timed out or was cancelled, an approved PR targeting `dev` may recover it only when its fully tested head contains the current `dev` SHA, with no automatic rebase. Checks from different workflows remain distinct; only superseded runs of the same workflow and event are replaced. The bot first rebases a branch that is behind, then merges it in the same run without waiting for CI on the rebased head (CI already passed on the PR's own head). Any push by a person removes `automerge`.
+The `automerge` label (added by someone with write access) merges the PR with a merge commit as Otzaria Bot once every check passed, including `CI result`. Merges share one queue; after a merge, the same job goes on to every other labelled PR that is ready, so a batch does not wait for a runner per PR. Merges normally require a successful completed CI run on an ancestor of the current `dev` SHA; a newer retry still blocks merging. If the latest completed `dev` CI failed, timed out or was cancelled, an approved PR targeting `dev` may recover it only when its fully tested head contains the current `dev` SHA, with no automatic rebase. Checks from different workflows remain distinct; only superseded runs of the same workflow and event are replaced. The bot first rebases a branch that is behind, then merges it in the same run without waiting for CI on the rebased head (CI already passed on the PR's own head). Any push by a person removes `automerge`.
 
 ## Keeping a Branch Up to Date
 

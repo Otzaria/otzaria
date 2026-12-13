@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import '../helpers/memory_settings_cache.dart';
+
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
@@ -223,11 +225,9 @@ void main() {
       addTearDown(bloc.close);
 
       bloc.add(const LoadPdfDocument());
-      final loading =
-          await bloc.stream.firstWhere(
-                (state) => state is PdfBookLoading,
-              )
-              as PdfBookLoading;
+      final loading = await bloc.stream.firstWhere(
+        (state) => state is PdfBookLoading,
+      ) as PdfBookLoading;
 
       expect(loading.book.path, activePath);
     });
@@ -334,6 +334,19 @@ void main() {
         expect((b.state as PdfBookLoaded).showLeftPane, isTrue);
         expect(b.tab.showLeftPane.value, isTrue);
       },
+    );
+
+    // רוחב חלונית המפרשים נשמר בהגדרות אבל לא נטען ב-PDF.
+    blocTest<PdfBookBloc, PdfBookState>(
+      'הרוחב השמור של חלונית המפרשים נטען בפתיחה',
+      setUp: () => Settings.setValue<double>('key-commentary-pane-width', 450),
+      tearDown: () =>
+          Settings.setValue<double>('key-commentary-pane-width', 400),
+      build: () => _makeBloc(_tab()),
+      seed: () => PdfBookLoading(book: _book()),
+      act: (b) =>
+          b.add(DocumentReady(documentRef: _FakeDocumentRef(), totalPages: 5)),
+      verify: (b) => expect((b.state as PdfBookLoaded).rightPaneWidth, 450),
     );
   });
 
@@ -1059,9 +1072,9 @@ void main() {
         );
         addTearDown(bloc.close);
         bloc.add(const LoadPdfDocument());
-        final error =
-            await bloc.stream.firstWhere((s) => s is PdfBookError)
-                as PdfBookError;
+        final error = await bloc.stream.firstWhere(
+          (s) => s is PdfBookError,
+        ) as PdfBookError;
         expect(error.autoRetry, isFalse);
         expect(pdfViewerStaysMountedFor(error), isTrue);
 

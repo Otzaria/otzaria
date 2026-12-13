@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'dart:convert';
 
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -76,9 +75,15 @@ class PluginRuntimeDispatcher {
     'reader.sectionContentChanged',
   };
 
+  static const _fullscreenTopic = 'ui.fullscreenChanged';
+
+  static bool _isWindowUiEvent(String topic, int? viewId) =>
+      topic == _fullscreenTopic || (topic == 'theme.changed' && viewId != null);
+
   /// נושאי מצב: מופע מושהה מקבל ב-resume רק את האחרון מכל מפתח.
   static const Set<String> _stateTopics = {
     'theme.changed',
+    _fullscreenTopic,
     'navigation.changed',
     'workspace.changed',
     'settings.changed',
@@ -160,7 +165,10 @@ class PluginRuntimeDispatcher {
   PluginInstanceKey _keyOf(String pluginId, PluginInstanceId instanceId) =>
       (pluginId: pluginId, instanceId: instanceId);
 
-  PluginRuntimeInstance _instanceFor(String pluginId, PluginInstanceId instanceId) {
+  PluginRuntimeInstance _instanceFor(
+    String pluginId,
+    PluginInstanceId instanceId,
+  ) {
     final key = _keyOf(pluginId, instanceId);
     final instance = _instances.putIfAbsent(
       key,
@@ -769,8 +777,7 @@ class PluginRuntimeDispatcher {
       final instance = _instances[key];
       final runtime = instance?.runtime;
       if (runtime == null ||
-          instance?.suspensionState !=
-              PluginSuspensionState.suspendRequested ||
+          instance?.suspensionState != PluginSuspensionState.suspendRequested ||
           defaultTargetPlatform != TargetPlatform.windows) {
         continue;
       }
@@ -1675,7 +1682,6 @@ class PluginRuntimeDispatcher {
     // מסירה מקבילית: WebView תקוע של תוסף אחד לא יחסום את המסירה לשאר.
     // אירועי עבודה שייכים למופע הרקע (אינו מושהה ביציאה ממסך העיון); theme
     // הוא אירוע UI ולכן מעדיפים עבורו את הקדמיים.
-    final preferBackground = _backgroundEventTopics.contains(topic);
     final queueKey = queueKeyFor(topic, payload);
     final pluginIds = onlyPluginId != null
         ? [if (_instancesByPlugin.containsKey(onlyPluginId)) onlyPluginId]
@@ -1686,13 +1692,16 @@ class PluginRuntimeDispatcher {
           pluginId,
           topic,
           json,
-          preferBackground: preferBackground,
           queueKey: queueKey,
           viewId: viewId,
           isCurrent: isCurrent,
         ),
     ]);
-    if (onlyPluginId != null || !(isCurrent?.call() ?? true)) return;
+    if (_isWindowUiEvent(topic, viewId) ||
+        onlyPluginId != null ||
+        !(isCurrent?.call() ?? true)) {
+      return;
+    }
 
     // הערה עצלה: תוסף עם contributes.startup שהצהיר על הנושא ואין לו מופע
     // שמסוגל לקבל אותו — מקבל מנוע רק עכשיו, כשהאירוע באמת קרה.
@@ -1730,7 +1739,6 @@ class PluginRuntimeDispatcher {
     String pluginId,
     String topic,
     String? Function({required bool raw}) json, {
-    required bool preferBackground,
     required String? queueKey,
     int? viewId,
     bool Function()? isCurrent,
@@ -1740,7 +1748,7 @@ class PluginRuntimeDispatcher {
       // האירוע (הוא עדיין דף ריק), ומופע שבוטל רישומו לא מקבל אותו.
       final selection = _selectEventTargets(
         pluginId,
-        preferBackground: preferBackground,
+        topic: topic,
         isState: queueKey != null,
         viewId: viewId,
       );
@@ -2156,7 +2164,7 @@ class PluginRuntimeDispatcher {
   /// מצייר UI; ולאירוע חד-פעמי רק כשאין יעד אחר.
   ({List<_EventTarget> now, List<_EventTarget> queue}) _selectEventTargets(
     String pluginId, {
-    required bool preferBackground,
+    required String topic,
     required bool isState,
     int? viewId,
   }) {
@@ -2168,6 +2176,7 @@ class PluginRuntimeDispatcher {
       final instance = _instances[key];
       final runtime = instance?.runtime;
       if (instance == null || runtime == null) continue;
+      if (instance.isBackground && _isWindowUiEvent(topic, viewId)) continue;
       if (viewId != null &&
           (instance.isBackground
               ? PluginLazyActivationService.instance.isBootPending(pluginId)
@@ -2188,7 +2197,7 @@ class PluginRuntimeDispatcher {
         active.add(target);
       }
     }
-    final now = preferBackground && background != null
+    final now = _backgroundEventTopics.contains(topic) && background != null
         ? [background]
         : active.isNotEmpty
         ? active

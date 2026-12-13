@@ -1,7 +1,9 @@
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
+
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,11 +17,13 @@ import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/repository/book_search_worker.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
+import 'package:otzaria/library/services/hebrew_books_tree_merge.dart';
 import 'package:otzaria/library/hidden/hidden_library_filter.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_match_filter.dart';
 import 'package:otzaria/library/models/library_navigation_history.dart';
+import 'package:otzaria/library/models/library_search_scope.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/migration/sync/file_sync_service.dart';
@@ -45,15 +49,84 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
   ///
   /// ⚠️ הסינון כאן ולא ב-[DataRepository]: העץ שם משותף עם גשר התוספים ועם
   /// קוד התחזוקה, וההסתרה היא של הממשק בלבד.
-  Future<Library> _visibleLibrary() async =>
-      filterHiddenFromLibrary(await _repository.library, hiddenStore.load());
+  Future<Library> _visibleLibrary() async {
+    var pending = _repository.library;
+    var base = await pending;
+    while (true) {
+      final library = await _visibleTreeOf(base);
+      final latest = _repository.library;
+      if (identical(latest, pending)) return library;
+      final latestBase = await latest;
+      if (identical(latestBase, base)) return library;
+      pending = latest;
+      base = latestBase;
+    }
+  }
+
+  ({Library base, LocalHebrewBooksForTree data, Library merged})?
+  _hebrewBooksTree;
+  Set<String> _hiddenHebrewBookIds = const {};
+
+  bool? get _localHebrewBooksPreference => Settings.isInitialized
+      ? Settings.getValue<bool>(SettingsRepository.keyShowLocalHebrewBooks)
+      : null;
+
+  bool get _showLocalHebrewBooks => _localHebrewBooksPreference ?? true;
+
+  Library _filterVisibleTree(Library library, {Library? withHebrewBooks}) {
+    final hidden = hiddenStore.load();
+    _hiddenHebrewBookIds = const {};
+    if (withHebrewBooks != null && !hidden.isEmpty) {
+      final hiddenByCategory = hidden.booksHiddenByCategory(withHebrewBooks);
+      _hiddenHebrewBookIds = {
+        for (final book in withHebrewBooks.getAllBooks())
+          if (book.externalLibraryId case final id?
+              when id.startsWith('hb:') &&
+                  (hiddenByCategory.contains(book) ||
+                      hidden.isBookHidden(book)))
+            id,
+      };
+    }
+    return filterHiddenFromLibrary(withHebrewBooks ?? library, hidden);
+  }
+
+  /// המיזוג נעשה לפני סינון ההסתרות כדי שהסתרת תיקייה תחול גם על ספריה.
+  Future<Library> _visibleTreeOf(Library library) async {
+    try {
+      while (_showLocalHebrewBooks) {
+        final pending = _repository.localHebrewBooksForTree;
+        final data = await pending;
+        if (!_showLocalHebrewBooks) break;
+        if (!identical(pending, _repository.localHebrewBooksForTree)) continue;
+        final cached = _hebrewBooksTree;
+        final merged =
+            cached != null &&
+                identical(cached.base, library) &&
+                identical(cached.data.books, data.books)
+            ? cached.merged
+            : mergeHebrewBooksIntoLibrary(library, data.books, data.mapping);
+        _hebrewBooksTree = (base: library, data: data, merged: merged);
+        return _filterVisibleTree(library, withHebrewBooks: merged);
+      }
+    } catch (e) {
+      developer.log(
+        'Merging local HebrewBooks into the tree failed: $e',
+        name: 'LibraryBloc',
+      );
+    }
+    _hebrewBooksTree = null;
+    return _filterVisibleTree(library);
+  }
 
   /// טוען את העץ הגלוי ומציג את שורש הספרייה במקום התצוגה הקודמת.
   Future<void> _emitLibraryRoot(
     Emitter<LibraryState> emit, {
     String? changedHebrewBooksPath,
+    bool deferHebrewBooks = false,
   }) async {
-    final library = await _visibleLibrary();
+    final library = deferHebrewBooks
+        ? _filterVisibleTree(await _repository.library)
+        : await _visibleLibrary();
     emit(
       state.copyWith(
         library: library,
@@ -63,6 +136,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         searchQuery: null,
         clearAuthorFilter: true,
         selectedTopics: null,
+        searchScope: const LibrarySearchScope(),
         changedHebrewBooksPath: changedHebrewBooksPath,
       ),
     );
@@ -91,9 +165,10 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     on<LibraryChangedInOtherWindow>(
       (event, emit) => _rebuildVisibleTree(emit),
     );
-    on<ExternalBooksChanged>((event, emit) {
-      _repository.invalidateHebrewBooksCache();
-      _repeatSearch(_showsSearch);
+    on<ExternalBooksChanged>((event, emit) async {
+      // טעינה או רענון פעילים קוראים את המטמון העדכני בעצמם.
+      if (state.isLoading) return;
+      if (!await _rebuildVisibleTree(emit)) _repeatSearch(_showsSearch);
     });
     on<UpdateLibraryPath>(_onUpdateLibraryPath);
     on<UpdateHebrewBooksPath>(_onUpdateHebrewBooksPath);
@@ -105,9 +180,21 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     on<SelectTopics>(_onSelectTopics);
     on<SelectMatchFilters>(_onSelectMatchFilters);
     on<ShowAuthorBooks>(_onShowAuthorBooks);
+    on<SelectSearchAuthor>(_onSelectSearchAuthor);
+    on<SelectSearchCategory>(_onSelectSearchCategory);
     on<UpdateSearchQuery>(_onUpdateSearchQuery);
     on<SelectBookForPreview>(_onSelectBookForPreview);
     on<SelectCategoryForPreview>(_onSelectCategoryForPreview);
+    _hebrewBooksVisibilitySub = Settings.changes
+        .where((key) => key == SettingsRepository.keyShowLocalHebrewBooks)
+        .listen((_) {
+          if (!isClosed) add(const ExternalBooksChanged());
+        });
+    _hebrewBooksChangedSub = DataRepository.hebrewBooksChanges.listen((source) {
+      if (identical(source, _repository) && !isClosed) {
+        add(const ExternalBooksChanged());
+      }
+    });
     _catalogChangedSub = _catalogChanged.stream.listen((source) {
       if (!identical(source, this) && !isClosed) {
         add(const LibraryChangedInOtherWindow());
@@ -120,19 +207,31 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
   static final StreamController<LibraryBloc> _catalogChanged =
       StreamController<LibraryBloc>.broadcast();
   late final StreamSubscription<LibraryBloc> _catalogChangedSub;
+  late final StreamSubscription<DataRepository> _hebrewBooksChangedSub;
+  late final StreamSubscription<String> _hebrewBooksVisibilitySub;
 
   void _announceCatalogChanged() => _catalogChanged.add(this);
 
+  /// הורדה שהסתיימה מרעננת את כל החלונות החולקים את הספרייה.
+  void notifyHebrewBooksChanged() => _repository.notifyHebrewBooksChanged();
+
   @override
   void onChange(Change<LibraryState> change) {
-    final path = change.nextState.currentCategory?.path;
-    if (path != null) navigationHistory.visit(path);
+    final next = change.nextState;
+    final path = next.currentCategory?.path;
+    if (path != null) {
+      navigationHistory.visit(
+        libraryPlaceKey(path, author: next.activeAuthorFilter),
+      );
+    }
     super.onChange(change);
   }
 
   @override
   Future<void> close() async {
     await _catalogChangedSub.cancel();
+    await _hebrewBooksChangedSub.cancel();
+    await _hebrewBooksVisibilitySub.cancel();
     await super.close();
     navigationHistory.dispose();
   }
@@ -149,8 +248,14 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     try {
       // אין כאן `set library = getLibrary()`: ה-getter הממוטמן משתף בנייה שכבר
       // התחילה, ודריסתו הייתה בונה את הקטלוג פעמיים בעלייה.
-      DataRepository.instance.invalidateExternalBooksCache();
-      await _emitLibraryRoot(emit);
+      await _emitLibraryRoot(emit, deferHebrewBooks: true);
+      if (Settings.isInitialized &&
+          _showLocalHebrewBooks &&
+          (Settings.getValue<String>(SettingsRepository.keyHebrewBooksPath)
+                  ?.isNotEmpty ??
+              false)) {
+        add(const ExternalBooksChanged());
+      }
 
       // ה-prune כולל I/O סינכרוני כבד (1500ms+ על ה-UI thread) ולכן רץ ברקע;
       // תוצאתו תיראה ברענון הבא של הספרייה או בהפעלה הבאה.
@@ -207,6 +312,13 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         ? null
         : _categoryByPath(library, state.previewCategory!.path);
     final authorResults = _activeAuthorResults(library);
+    final previewBook = state.previewBook;
+    final previewId = previewBook?.externalLibraryId;
+    final hiddenHebrewPreview =
+        previewBook is PdfBook &&
+        previewId != null &&
+        previewId.startsWith('hb:') &&
+        (!_showLocalHebrewBooks || _hiddenHebrewBookIds.contains(previewId));
     emit(
       state.copyWith(
         library: library,
@@ -216,6 +328,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         previewCategory: authorResults == null ? preview : null,
         clearPreviewBook:
             authorResults?.isEmpty == true ||
+            hiddenHebrewPreview ||
             (preview == null && state.previewCategory != null),
       ),
     );
@@ -225,8 +338,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
 
   bool get _showsSearch => state.searchResults != null || state.isSearching;
 
-  String? get _activeAuthorFilter =>
-      state.searchQuery == '' ? state.authorFilter : null;
+  String? get _activeAuthorFilter => state.activeAuthorFilter;
 
   List<Book>? _activeAuthorResults(Library library) {
     final author = _activeAuthorFilter;
@@ -363,8 +475,6 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
       DataRepository.instance.invalidateExternalBooksCache();
       // ייבוא, מחיקה וסנכרון תיקיות כותבים ל-user_books.db לפני הרענון.
       FindRefRepository.revalidateUserBooks();
-      final library = filterHiddenFromLibrary(fullLibrary, hiddenStore.load());
-
       try {
         await TantivyDataProvider.instance.reopenIndex();
       } catch (e) {
@@ -406,6 +516,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         changedAttachedSlugs: const {},
       );
 
+      final library = await _visibleLibrary();
       final hadResults = _showsSearch;
       final targetCategory = _findCategoryByPath(
         library,
@@ -698,6 +809,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         searchQuery: null,
         searchResults: null,
         clearAuthorFilter: true,
+        searchScope: const LibrarySearchScope(),
         isSearching: false,
         selectedTopics: null,
         previewCategory: category,
@@ -712,19 +824,25 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     final library = state.library;
     if (library == null || state.currentCategory == null) return;
     Category? category;
-    bool exists(String path) {
-      category = _historyCategoryAtPath(library, path);
-      return category != null;
+    String? author;
+    bool exists(String key) {
+      final place = parseLibraryPlaceKey(key);
+      category = _historyCategoryAtPath(library, place.path);
+      author = place.author;
+      return category != null &&
+          (author == null || _booksByAuthor(library, author!).isNotEmpty);
     }
 
-    final path = event.forward
+    final key = event.forward
         ? navigationHistory.forward(isAvailable: exists)
         : navigationHistory.back(isAvailable: exists);
-    if (path == null) return;
-    _onNavigateToCategory(
-      NavigateToCategory(category!),
-      emit,
-    );
+    if (key == null) return;
+    if (author == null) {
+      _onNavigateToCategory(NavigateToCategory(category!), emit);
+      return;
+    }
+    _searchGeneration++;
+    emit(_authorBooksState(library, author!, category: category));
   }
 
   Category? _historyCategoryAtPath(Library library, String path) {
@@ -754,6 +872,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         searchQuery: null,
         searchResults: null,
         clearAuthorFilter: true,
+        searchScope: const LibrarySearchScope(),
         isSearching: false,
         selectedTopics: null,
         previewCategory: parent,
@@ -768,6 +887,10 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     emit(
       state.copyWith(
         searchQuery: event.query,
+        clearAuthorFilter: event.query.isNotEmpty,
+        searchScope: event.query.trim().isEmpty
+            ? const LibrarySearchScope()
+            : null,
         selectedMatchFilters: event.query == state.searchQuery
             ? null
             : const {},
@@ -781,6 +904,8 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     SearchBooks event,
     Emitter<LibraryState> emit,
   ) async {
+    // חיפוש שנשלח לפני שחזור המחבר לא יכול להחליף את התצוגה ששוחזרה.
+    if (_activeAuthorFilter != null) return;
     _lastSearch = event;
     final searchGeneration = ++_searchGeneration;
     if (state.searchQuery == null || state.searchQuery!.length < 3) {
@@ -788,6 +913,9 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         state.copyWith(
           searchResults: null,
           clearAuthorFilter: true,
+          searchScope: (state.searchQuery?.trim().isEmpty ?? true)
+              ? const LibrarySearchScope()
+              : null,
           isSearching: false,
           previewCategory: state.searchResults == null
               ? null
@@ -802,7 +930,8 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     try {
       final includeOtzar = event.showOtzarHachochma ?? false;
       final includeHebrewBooks = event.showHebrewBooks ?? false;
-      final includeLocalHebrewBooks = event.showLocalHebrewBooks ?? true;
+      final includeLocalHebrewBooks =
+          _localHebrewBooksPreference ?? event.showLocalHebrewBooks ?? true;
 
       emit(
         state.copyWith(
@@ -822,6 +951,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         includeLocalHebrewBooks: includeLocalHebrewBooks,
         extraBooks: event.extraBooks,
         extraBooksOnly: event.extraBooksOnly,
+        hiddenHebrewBookIds: _hiddenHebrewBookIds,
         supersedeKey: this,
         reuseCatalog: true,
       );
@@ -904,22 +1034,36 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     final library = state.library;
     _searchGeneration++;
     if (author.isEmpty || library == null) {
-      emit(state.copyWith(clearAuthorFilter: true, isSearching: false));
+      emit(
+        state.copyWith(
+          clearAuthorFilter: true,
+          searchScope: const LibrarySearchScope(),
+          isSearching: false,
+        ),
+      );
       return;
     }
+    emit(_authorBooksState(library, author));
+  }
+
+  LibraryState _authorBooksState(
+    Library library,
+    String author, {
+    Category? category,
+  }) {
     final books = _booksByAuthor(library, author);
-    emit(
-      state.copyWith(
-        searchQuery: '',
-        searchResults: books,
-        searchCategoryResults: const [],
-        authorFilter: author,
-        selectedTopics: const [],
-        selectedMatchFilters: const {},
-        isSearching: false,
-        previewBook: books.firstOrNull,
-        clearPreviewBook: books.isEmpty,
-      ),
+    return state.copyWith(
+      currentCategory: category,
+      searchQuery: '',
+      searchResults: books,
+      searchCategoryResults: const [],
+      authorFilter: author,
+      searchScope: const LibrarySearchScope(),
+      selectedTopics: const [],
+      selectedMatchFilters: const {},
+      isSearching: false,
+      previewBook: books.firstOrNull,
+      clearPreviewBook: books.isEmpty,
     );
   }
 
@@ -931,6 +1075,29 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         ),
       )
       .toList();
+
+  void _onSelectSearchAuthor(
+    SelectSearchAuthor event,
+    Emitter<LibraryState> emit,
+  ) => _emitSearchScope(emit, state.searchScope.withAuthor(event.author));
+
+  void _onSelectSearchCategory(
+    SelectSearchCategory event,
+    Emitter<LibraryState> emit,
+  ) => _emitSearchScope(emit, state.searchScope.withCategory(event.category));
+
+  void _emitSearchScope(
+    Emitter<LibraryState> emit,
+    LibrarySearchScope scope,
+  ) => _emitSearchPreview(
+    emit,
+    state.copyWith(
+      searchScope: scope,
+      searchResults: state.searchResults,
+      searchCategoryResults: state.searchCategoryResults,
+    ),
+    keepPreview: true,
+  );
 
   void _onSelectTopics(
     SelectTopics event,
@@ -994,11 +1161,15 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         searchCategoryResults: next.searchCategoryResults,
         previewBook: preview,
         clearPreviewBook:
-            results != null &&
-            previous != null &&
-            preview == null &&
-            (next.selectedMatchFilters.isNotEmpty ||
-                (next.selectedTopics?.isNotEmpty ?? false)),
+            (results != null &&
+                previous != null &&
+                preview == null &&
+                (next.searchScope.isActive ||
+                    next.selectedMatchFilters.isNotEmpty ||
+                    (next.selectedTopics?.isNotEmpty ?? false))) ||
+            (preview == null &&
+                next.previewCategory != null &&
+                !next.searchScope.matchesCategory(next.previewCategory!)),
       ),
     );
   }

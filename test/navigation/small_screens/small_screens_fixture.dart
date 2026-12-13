@@ -16,6 +16,7 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
@@ -134,7 +135,18 @@ class _SettingsBloc extends Bloc<SettingsEvent, SettingsState>
 class _TabsBloc extends _Cubit<TabsState> implements TabsBloc {
   _TabsBloc(super.initialState);
   @override
-  void add(TabsEvent event) {}
+  void add(TabsEvent event) {
+    if (event is RemoveTab) {
+      final tabs = state.tabs
+          .where((tab) => !identical(tab, event.tab))
+          .toList();
+      final index = tabs.isEmpty
+          ? 0
+          : state.currentTabIndex.clamp(0, tabs.length - 1);
+      emit(state.copyWith(tabs: tabs, currentTabIndex: index));
+    }
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -366,6 +378,9 @@ Widget Function(Widget app) smallScreenProviders(
   required Size size,
   String? pdfPath,
   bool? compactMenuMode,
+  String? readingTabsPlacement,
+  AppWindowKeys? windowKeys,
+  Future<void> Function()? focusWindow,
 }) {
   tz.initializeTimeZones();
   final dataRoot = Directory.systemTemp.createTempSync('otzaria-small-screen-');
@@ -397,7 +412,11 @@ Widget Function(Widget app) smallScreenProviders(
   final library = smallScreenLibrary();
   DataRepository.instance.library = Future.value(library);
 
-  final focus = FocusRepository()..resetForTesting();
+  final focus =
+      (windowKeys == null
+            ? FocusRepository()
+            : FocusRepository.forWindow(windowKeys))
+        ..resetForTesting();
   final List<OpenedTab> tabs;
   OpenedTab? openTab;
   _TextBookBloc? bookBloc;
@@ -449,6 +468,7 @@ Widget Function(Widget app) smallScreenProviders(
       settingsLanguageCode: 'he',
       compactMenuMode: compactMenuMode,
       compactMenuModeIsSet: compactMenuMode != null,
+      readingTabsPlacement: readingTabsPlacement,
     ),
   );
   final tabsBloc = _TabsBloc(TabsState(tabs: tabs, currentTabIndex: 0));
@@ -494,11 +514,17 @@ Widget Function(Widget app) smallScreenProviders(
     DataRepository.instance.invalidateLibraryCache();
   });
 
-  const window = _FakeWindow(AppWindowId('small-screen-window'));
+  final window = _FakeWindow(
+    windowKeys?.id ?? const AppWindowId('small-screen-window'),
+    focusWindow,
+  );
   return (app) => AppWindowScope(
     controller: window,
     geometry: window,
-    role: const AppWindowRole(isPrimaryView: false, openedWithTab: true),
+    keys: windowKeys,
+    role: windowKeys == null
+        ? const AppWindowRole(isPrimaryView: false, openedWithTab: true)
+        : const AppWindowRole.view(openedWithTab: true),
     child: MultiProvider(
       providers: [
         Provider<FocusRepository>.value(value: focus),
@@ -541,7 +567,9 @@ Widget Function(Widget app) smallScreenProviders(
 }
 
 class _FakeWindow implements AppWindowController, AppWindowGeometry {
-  const _FakeWindow(this.id);
+  const _FakeWindow(this.id, this.focusWindow);
+
+  final Future<void> Function()? focusWindow;
 
   @override
   final AppWindowId id;
@@ -553,7 +581,7 @@ class _FakeWindow implements AppWindowController, AppWindowGeometry {
   @override
   Future<void> quitApplication() async {}
   @override
-  Future<void> focus() async {}
+  Future<void> focus() async => focusWindow?.call();
   @override
   Future<Rect> getBounds() async => Rect.zero;
   @override

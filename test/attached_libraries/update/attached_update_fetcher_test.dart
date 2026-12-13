@@ -256,6 +256,22 @@ void main() {
     expect(s.ranges, isEmpty);
   });
 
+  test('cache-only input rejects different bytes of the same size', () async {
+    final newBytes = _data(1000, 1);
+    final oldBytes = _data(1000, 2);
+    final cached = File(p.join(temp.path, 'combined'))
+      ..writeAsBytesSync(oldBytes);
+    await expectLater(
+      fetcher.downloadParts(
+        [_part(s, '/new', newBytes)],
+        cached.path,
+        input: AttachedUpdateInput.cacheOnly,
+      ),
+      throwsA(isA<AttachedUpdateCacheMiss>()),
+    );
+    expect(await cached.readAsBytes(), oldBytes);
+  });
+
   test('server ignoring Range restarts the part', () async {
     final a = _data(4000, 3);
     s.files['/a'] = a;

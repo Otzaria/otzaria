@@ -26,8 +26,10 @@ const int kSearchFeedbackConsentVersion = 1;
 const String kSearchFeedbackLocalOnlyKey = 'localOnly';
 
 /// יוצר טיימר חד-פעמי (ניתן להחלפה בבדיקות).
-typedef SearchFeedbackTimerFactory =
-    Timer Function(Duration duration, void Function() callback);
+typedef SearchFeedbackTimerFactory = Timer Function(
+  Duration duration,
+  void Function() callback,
+);
 
 /// אחסון מצב ההסכמה.
 abstract interface class SearchFeedbackConsentPersistence {
@@ -307,6 +309,9 @@ class SearchFeedbackService
     }
     return SearchFeedbackConsent.unknown;
   }
+
+  /// Changes as soon as revocation starts, before its disk write completes.
+  int get consentEpoch => _epoch;
 
   @override
   Stream<SearchFeedbackConsent> get changes => _changes.stream;

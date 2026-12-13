@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
@@ -40,6 +41,9 @@ abstract class _ToastTokens {
 // סוגי ההתראה
 // ─────────────────────────────────────────────────────────────────────────────
 enum _SnackVariant { standard, error, warning }
+
+/// מיקום כפתור הפעולה ביחס לטקסט ההודעה.
+enum UiSnackActionPlacement { inline, belowMessage }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // UiSnack — ממשק ציבורי
@@ -114,14 +118,18 @@ class UiSnack {
     required String message,
     required String actionLabel,
     required VoidCallback onAction,
+    AppWindowKeys? window,
+    UiSnackActionPlacement actionPlacement = UiSnackActionPlacement.inline,
     Duration duration = const Duration(seconds: 5),
     IconData? icon,
   }) => _showOverlay(
+    window: window,
     message: message,
     variant: _SnackVariant.standard,
     duration: duration,
     actionLabel: actionLabel,
     onAction: onAction,
+    actionPlacement: actionPlacement,
     icon: icon,
   );
 
@@ -169,6 +177,7 @@ class UiSnack {
     IconData? icon,
     String? actionLabel,
     VoidCallback? onAction,
+    UiSnackActionPlacement actionPlacement = UiSnackActionPlacement.inline,
     bool enableHaptic = false,
     bool showCloseButton = false,
     VoidCallback? onTap,
@@ -212,6 +221,7 @@ class UiSnack {
             icon: icon,
             actionLabel: actionLabel,
             onAction: onAction,
+            actionPlacement: actionPlacement,
             enableHaptic: enableHaptic,
             showCloseButton: showCloseButton,
             onTap: onTap,
@@ -229,6 +239,7 @@ class UiSnack {
         icon: icon,
         actionLabel: actionLabel,
         onAction: onAction,
+        actionPlacement: actionPlacement,
         enableHaptic: enableHaptic,
         showCloseButton: showCloseButton,
         onTap: onTap,
@@ -248,6 +259,7 @@ class UiSnack {
     required String message,
     required _SnackVariant variant,
     required Duration duration,
+    required UiSnackActionPlacement actionPlacement,
     IconData? icon,
     String? actionLabel,
     VoidCallback? onAction,
@@ -266,6 +278,7 @@ class UiSnack {
         icon: icon,
         actionLabel: actionLabel,
         onAction: onAction,
+        actionPlacement: actionPlacement,
         showCloseButton: showCloseButton,
         onDismiss: () => hide(owner: owner),
         onTap: onTap,
@@ -318,6 +331,7 @@ class _SnackToast extends StatefulWidget {
   final IconData? icon;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final UiSnackActionPlacement actionPlacement;
   final bool showCloseButton;
   final VoidCallback onDismiss;
   final VoidCallback? onTap;
@@ -328,6 +342,7 @@ class _SnackToast extends StatefulWidget {
     required this.duration,
     required this.showCloseButton,
     required this.onDismiss,
+    required this.actionPlacement,
     this.icon,
     this.actionLabel,
     this.onAction,
@@ -444,6 +459,28 @@ class _SnackToastState extends State<_SnackToast>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final c = _colors(cs, AppSurfaceColors.of(context));
+    final message = Text(
+      widget.message,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: c.fg,
+        fontSize: _ToastTokens.fontMessage,
+        fontWeight: FontWeight.w400,
+        height: 1.4,
+      ),
+    );
+    final action = widget.actionLabel != null && widget.onAction != null
+        ? ActionButton.inline(
+            text: widget.actionLabel!,
+            color: c.action,
+            onPressed: () {
+              widget.onAction!();
+              _close();
+            },
+          )
+        : null;
+    final actionBelow =
+        widget.actionPlacement == UiSnackActionPlacement.belowMessage;
 
     // רקע שקוף-למחצה — מספיק אטום לקריאות, מספיק שקוף לאפקט עמוק
     final bgColor = c.bg.withValues(alpha: _ToastTokens.bgAlpha);
@@ -512,28 +549,22 @@ class _SnackToastState extends State<_SnackToast>
                                 const SizedBox(width: AppTokens.spaceSM),
                               ],
                               Flexible(
-                                child: Text(
-                                  widget.message,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: c.fg,
-                                    fontSize: _ToastTokens.fontMessage,
-                                    fontWeight: FontWeight.w400,
-                                    height: 1.4,
-                                  ),
-                                ),
+                                child: actionBelow && action != null
+                                    ? Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          message,
+                                          const SizedBox(
+                                            height: AppTokens.spaceSM,
+                                          ),
+                                          action,
+                                        ],
+                                      )
+                                    : message,
                               ),
-                              if (widget.actionLabel != null &&
-                                  widget.onAction != null) ...[
+                              if (!actionBelow && action != null) ...[
                                 const SizedBox(width: AppTokens.spaceSM),
-                                ActionButton.inline(
-                                  text: widget.actionLabel!,
-                                  color: c.action,
-                                  onPressed: () {
-                                    widget.onAction!();
-                                    _close();
-                                  },
-                                ),
+                                action,
                               ],
                               if (widget.showCloseButton) ...[
                                 const SizedBox(width: AppTokens.spaceSM),

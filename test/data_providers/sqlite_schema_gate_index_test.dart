@@ -188,12 +188,19 @@ void main() {
     );
     await settled.future.timeout(const Duration(seconds: 5));
     bloc.add(StartIndexing(empty));
+    var checks = 0;
+    var settledRuns = 0;
     bloc.add(
       RunIndexing(
         empty,
         changedBooks: [
           TextBook(id: 99, title: 'ספר אישי קיים', source: BookSource.user),
         ],
+        shouldRun: () async {
+          checks++;
+          return true;
+        },
+        onSettled: () => settledRuns++,
       ),
     );
     bloc.add(ResetAndIndex(empty));
@@ -208,6 +215,8 @@ void main() {
     );
     await settle(bloc);
     expect(await deltaCompleted.future, isFalse);
+    expect(checks, 0);
+    expect(settledRuns, 1);
     expect(await pending.load(), {'id:1', 'uid:99'});
     expect(await pending.checkLibraryPending(), isTrue);
     expect(states.whereType<IndexingComplete>(), isEmpty);

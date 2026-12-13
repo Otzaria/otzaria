@@ -1,7 +1,9 @@
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/android_update/view/android_update_view.dart';
+
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart'
     show mapEquals, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
@@ -18,7 +20,6 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/core/app_runtime_reset.dart';
 import 'package:otzaria/core/update_check_frequency.dart';
-import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/app_quit.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
 import 'package:otzaria/settings/engine/settings_engine_exports.dart';
@@ -181,14 +182,6 @@ class SystemSettingsTab extends StatefulWidget {
       tab: SettingsTab.system,
       cardId: 'system.semanticData',
       keywords: ['סמנטי', 'הורדה', 'רישיון'],
-    ),
-    SettingsSearchEntry(
-      id: 'system.advanced.restoreAllWindows',
-      title: 'שחזר את כל החלונות בהפעלה',
-      subtitle: 'פתיחת כל החלונות מחדש בהפעלה הבאה',
-      tab: SettingsTab.system,
-      cardId: 'system.advanced',
-      keywords: ['חלון', 'חלונות', 'הפעלה', 'שחזור', 'מופעל', 'לא מופעל'],
     ),
     SettingsSearchEntry(
       id: 'system.advanced.backup',
@@ -367,6 +360,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
   BackupStatus? _backupStatus;
   BackupOverview? _backupOverview;
   bool _isRunningMaintenance = false;
+  bool _isCreatingBackup = false;
 
   // ── גרסאות ────────────────────────────────────────────────────────────────
   String? _appVersion;
@@ -896,6 +890,10 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
   }
 
   Future<void> _createBackup() async {
+    // הכפתור מושבת בזמן ההרצה (isLoading), אבל קיצור או לחיצה כפולה מהירה
+    // יכולים להגיע לפני הבנייה מחדש; שתי יצירות במקביל כותבות לאותו קובץ.
+    if (_isCreatingBackup) return;
+    setState(() => _isCreatingBackup = true);
     try {
       final result = await BackupService.createBackup(
         includeSettings: _shouldInclude(SettingsRepository.keyBackupSettings),
@@ -953,6 +951,8 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
     } catch (e) {
       if (!mounted) return;
       UiSnack.showError(SettingsMessages.backupCreateError(e));
+    } finally {
+      if (mounted) setState(() => _isCreatingBackup = false);
     }
   }
 
@@ -966,6 +966,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         fileName: p.basename(file.path),
         extension: 'json',
         bytes: bytes,
+        directoryPurpose: 'backup.export',
       );
       if (path == null || !mounted) return;
       UiSnack.showSuccess(SettingsMessages.backupExported);
@@ -986,6 +987,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'backup.restore',
     );
     final filePath = result?.path;
     if (filePath == null || !mounted) return;
@@ -1016,6 +1018,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'backup.merge',
     );
     final filePath = result?.path;
     if (filePath == null || !mounted) return;
@@ -1155,7 +1158,8 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
     BackupImportMode mode = BackupImportMode.replace,
   }) async {
     try {
-      final result = await BackupService.restoreFromBackup(
+      final result = await BackupRestoreFlow.restoreWithProgress(
+        context,
         filePath,
         mode: mode,
       );
@@ -1235,7 +1239,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
     }
     if (!context.mounted) return;
     final settingsBloc = context.read<SettingsBloc>();
-    final result = await showDialog<bool>(
+    final result = await showDialogUntilTornDown<bool>(
       context: context,
       builder: settingsDialogBuilder(
         context,
@@ -1287,22 +1291,6 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
       cardId: 'system.advanced',
       title: context.settingsText('מתקדם'),
       children: [
-        if (RunnerWindowChannel.canOpenWindows)
-          SettingsSwitchTile(
-            icon: FluentIcons.window_apps_24_regular,
-            title: context.settingsText('שחזר את כל החלונות בהפעלה'),
-            subtitle: state.restoreAllWindows
-                ? context.settingsText(
-                    'אחרי "יציאה מכל החלונות", כל החלונות ייפתחו שוב במקומם',
-                  )
-                : context.settingsText(
-                    'אחרי "יציאה מכל החלונות", הכרטיסיות של כולם ייפתחו בחלון אחד',
-                  ),
-            value: state.restoreAllWindows,
-            onChanged: (value) => context.read<SettingsBloc>().add(
-              UpdateRestoreAllWindows(value),
-            ),
-          ),
         // ── צור/שחזר גיבוי ──
         SettingsActionTile.text(
           icon: FluentIcons.arrow_sync_24_regular,
@@ -1314,6 +1302,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
             ActionButton.recommended(
               icon: FluentIcons.arrow_upload_24_regular,
               text: context.settingsText('צור כעת'),
+              isLoading: _isCreatingBackup,
               onPressed: _createBackup,
             ),
             AppDropdownField<String>(
@@ -1417,6 +1406,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
               SettingsPathTile(
                 icon: FluentIcons.folder_24_regular,
                 title: context.settingsText('תיקיית גיבוי'),
+                directoryPurpose: 'backup.location',
                 currentPath: _resolvedBackupPath,
                 placeholder: context.settingsText(
                   'שימוש בתיקיית ברירת המחדל',
@@ -1425,6 +1415,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
                 clearPathEnabled: state.backupPath.isNotEmpty,
                 onFolderChanged: _setBackupPath,
                 requestChangeLocation: makeChangeLocationCallback(
+                  directoryPurpose: 'backup.location',
                   currentPath: _resolvedBackupPath,
                   folderName: _backupFolderName,
                   onPathChanged: _setBackupPath,
@@ -1689,7 +1680,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
       changelog = notFoundText;
     }
     if (!context.mounted) return;
-    showDialog(
+    showDialogUntilTornDown(
       context: context,
       builder: settingsDialogBuilder(
         context,
@@ -1704,14 +1695,18 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
             // Markdown הגלילתי אומד את היקף התוכן מהפריטים הבנויים בלבד
             // והאגודל "רוקד" בגלילה; היקף מדויק דרך SingleChildScrollView.
             child: AppCard(
+              // RepaintBoundary: הגלילה מזיזה את ציור היומן השמור במקום
+              // לצייר מחדש את כל מאות הפסקאות בכל פריים (issue #6694).
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
-                child: MarkdownBody(
-                  data: changelog,
-                  styleSheet: changelogMarkdownStyle(Theme.of(ctx)),
-                  onTapLink: (text, href, title) {
-                    if (href != null) launchUrl(Uri.parse(href));
-                  },
+                child: RepaintBoundary(
+                  child: MarkdownBody(
+                    data: changelog,
+                    styleSheet: changelogMarkdownStyle(Theme.of(ctx)),
+                    onTapLink: (text, href, title) {
+                      if (href != null) launchUrl(Uri.parse(href));
+                    },
+                  ),
                 ),
               ),
             ),

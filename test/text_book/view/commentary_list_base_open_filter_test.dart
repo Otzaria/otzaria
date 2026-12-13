@@ -217,6 +217,184 @@ void main() {
     });
   });
 
+  testWidgets(
+    'pane סגור: שינוי בחירה לפני סיום הטעינה לא פותח filter מנתונים ישנים',
+    (tester) async {
+      final link = _commentaryLink(1);
+      final initial = _loadedStateWithCommentators([]).copyWith(
+        links: [link],
+        linksByLine: {
+          1: [link],
+        },
+        commentatorGroups: [
+          CommentatorGroup(
+            title: 'שאר מפרשים',
+            commentators: const ['מפרש בדיקה'],
+          ),
+        ],
+        commentatorsLoaded: true,
+        linksLoading: true,
+      );
+      final bloc = EmittingStubTextBookBloc(initial);
+      addTearDown(() async => bloc.close());
+
+      Widget buildPane({required bool isPaneOpen}) => MaterialApp(
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<TextBookBloc>.value(value: bloc),
+            BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          ],
+          child: Scaffold(
+            body: CommentaryListBase(
+              openBookCallback: (_) {},
+              fontSize: 18,
+              showSearch: true,
+              shrinkWrap: false,
+              isPaneOpen: isPaneOpen,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(buildPane(isPaneOpen: true));
+      await tester.pump();
+      expect(find.text('טוען מפרשים...'), findsOneWidget);
+
+      await tester.pumpWidget(buildPane(isPaneOpen: false));
+      await tester.pump();
+      bloc.emitState(
+        initial.copyWith(activeCommentators: const ['מפרש בדיקה']),
+      );
+      await tester.pump();
+      bloc.emitState(
+        initial.copyWith(
+          activeCommentators: const ['מפרש בדיקה'],
+          linksLoading: false,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      await tester.pumpWidget(buildPane(isPaneOpen: true));
+      await tester.pumpAndSettle();
+      expect(find.text('בחירת מפרשים'), findsNothing);
+
+      await tester.pumpWidget(buildPane(isPaneOpen: false));
+      await tester.pump();
+      bloc.emitState(initial.copyWith(linksLoading: true));
+      await tester.pump();
+      bloc.emitState(initial.copyWith(linksLoading: false));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('בחירת מפרשים'), findsNothing);
+
+      await tester.pumpWidget(buildPane(isPaneOpen: true));
+      await tester.pumpAndSettle();
+      expect(find.text('בחירת מפרשים'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'auto-open בודק בחירה עדכנית כשזו משתנה לפני post-frame callback',
+    (tester) async {
+      final link = _commentaryLink(1);
+      final initial = _loadedStateWithCommentators([]).copyWith(
+        links: [link],
+        linksByLine: {
+          1: [link],
+        },
+        commentatorGroups: [
+          CommentatorGroup(
+            title: 'שאר מפרשים',
+            commentators: const ['מפרש בדיקה'],
+          ),
+        ],
+        commentatorsLoaded: true,
+        linksLoading: false,
+      );
+      final bloc = EmittingStubTextBookBloc(initial);
+      addTearDown(() async => bloc.close());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        bloc.emitState(
+          initial.copyWith(activeCommentators: const ['מפרש בדיקה']),
+        );
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: bloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: Scaffold(
+              body: CommentaryListBase(
+                openBookCallback: (_) {},
+                fontSize: 18,
+                showSearch: true,
+                shrinkWrap: false,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('בחירת מפרשים'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'auto-open מוותר כשהספר יוצא ממצב טעון לפני side effect מתוזמן',
+    (tester) async {
+      final link = _commentaryLink(1);
+      final initial = _loadedStateWithCommentators([]).copyWith(
+        links: [link],
+        linksByLine: {
+          1: [link],
+        },
+        commentatorGroups: [
+          CommentatorGroup(
+            title: 'שאר מפרשים',
+            commentators: const ['מפרש בדיקה'],
+          ),
+        ],
+        commentatorsLoaded: true,
+        linksLoading: false,
+      );
+      final bloc = EmittingStubTextBookBloc(initial);
+      addTearDown(() async => bloc.close());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        bloc.emitState(TextBookLoading(initial.book, 0, true, const []));
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: bloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: Scaffold(
+              body: CommentaryListBase(
+                openBookCallback: (_) {},
+                fontSize: 18,
+                showSearch: true,
+                shrinkWrap: false,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('בחירת מפרשים'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   group('CommentaryListBase - notesIsActive prevents auto-open filter', () {
     // 'הערות' אינה מפרש רגיל, אבל בחירה בה עדיין מונעת פתיחה שמסתירה אותה.
 

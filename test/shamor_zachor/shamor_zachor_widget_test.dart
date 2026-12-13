@@ -362,8 +362,11 @@ class _FakeProgressProvider extends ShamorZachorProgressProvider {
       _progressByBookId[bookId] ?? const {};
 
   @override
-  PageProgress getProgressForItemById(int bookId, int absoluteIndex) =>
-      _progressByBookId[bookId]?[absoluteIndex.toString()] ?? PageProgress();
+  PageProgress getProgressForItemById(
+    int bookId,
+    int absoluteIndex, {
+    BookDetails? bookDetails,
+  }) => _progressByBookId[bookId]?[absoluteIndex.toString()] ?? PageProgress();
 
   @override
   double getLearnProgressPercentageById(int bookId, BookDetails bookDetails) {

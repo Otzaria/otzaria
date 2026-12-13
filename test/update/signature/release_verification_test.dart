@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/update/signature/openpgp.dart';
 import 'package:otzaria/update/signature/release_verification.dart';
 
-const _dir = 'test/update/signature/fixtures';
+const _dir = 'test/update/signature/fixtures/release';
 Uint8List _bytes(String name) => File('$_dir/$name').readAsBytesSync();
 String _fp(String name) => File('$_dir/$name').readAsStringSync().trim();
 
@@ -28,7 +28,7 @@ class _Release {
   static const names = {
     'SHA256SUMS': 'SHA256SUMS',
     'SHA256SUMS.asc': 'SHA256SUMS.asc',
-    'otzaria-release-signing-key.asc': 'release-key.asc',
+    'otzaria-release-signing-key.asc': 'key.asc',
     'otzaria-release-assets.json': 'otzaria-release-assets.json',
     'otzaria-release-assets.json.asc': 'otzaria-release-assets.json.asc',
   };
@@ -55,7 +55,7 @@ class _Release {
     releaseTag: tag,
     releaseAssets: assets,
     fetch: fetch,
-    pinnedFingerprints: pins ?? [_fp('release-key.fingerprint')],
+    pinnedFingerprints: pins ?? [_fp('key.fingerprint')],
     now: () => now ?? _fixtureTime,
   );
 }
@@ -82,10 +82,12 @@ void main() {
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('release_verify_');
-    installer = File('${tmp.path}/otzaria-1.0.0-windows.exe')
-      ..writeAsBytesSync(_bytes('otzaria-1.0.0-windows.exe'));
+    installer = File('${tmp.path}/otzaria-windows.exe')
+      ..writeAsBytesSync(_bytes('otzaria-windows.exe'));
     delta = File('${tmp.path}/delta.zip')
-      ..writeAsBytesSync(_bytes('otzaria-update-windows-x64-1_1-to-2_2.zip'));
+      ..writeAsBytesSync(
+        _bytes('otzaria-update-windows-x64-0_9_0-to-1_0_0-5.zip'),
+      );
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
@@ -100,7 +102,7 @@ void main() {
         2,
         3,
       ]); // even a wrong file passes: nothing can be checked
-      await verifier.verifyFile(installer, 'otzaria-1.0.0-windows.exe');
+      await verifier.verifyFile(installer, 'otzaria-windows.exe');
       expect(release.fetches, isEmpty);
     });
   });
@@ -110,10 +112,10 @@ void main() {
       final release = _Release();
       final verifier = release.verifier();
       expect(verifier.enforced, isTrue);
-      await verifier.verifyFile(installer, 'otzaria-1.0.0-windows.exe');
+      await verifier.verifyFile(installer, 'otzaria-windows.exe');
       await verifier.verifyFile(
         delta,
-        'otzaria-update-windows-x64-1_1-to-2_2.zip',
+        'otzaria-update-windows-x64-0_9_0-to-1_0_0-5.zip',
       );
     });
 
@@ -122,10 +124,10 @@ void main() {
       () async {
         final release = _Release();
         final verifier = release.verifier();
-        await verifier.verifyFile(installer, 'otzaria-1.0.0-windows.exe');
+        await verifier.verifyFile(installer, 'otzaria-windows.exe');
         await verifier.verifyFile(
           delta,
-          'otzaria-update-windows-x64-1_1-to-2_2.zip',
+          'otzaria-update-windows-x64-0_9_0-to-1_0_0-5.zip',
         );
         await verifier.verifyRelease();
         expect(
@@ -141,7 +143,7 @@ void main() {
       await expectFailure(
         () => _Release().verifier().verifyFile(
           installer,
-          'otzaria-1.0.0-windows.exe',
+          'otzaria-windows.exe',
         ),
         ReleaseVerificationFailure.mismatch,
       );
@@ -158,7 +160,7 @@ void main() {
       await expectFailure(
         () => _Release().verifier().verifyFile(
           delta,
-          'otzaria-1.0.0-windows.exe',
+          'otzaria-windows.exe',
         ),
         ReleaseVerificationFailure.mismatch,
       );
@@ -171,7 +173,7 @@ void main() {
           () =>
               _Release(missing: {'SHA256SUMS.asc'})
                   .verifier()
-                  .verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+                  .verifyFile(installer, 'otzaria-windows.exe'),
           ReleaseVerificationFailure.unsigned,
         );
       },
@@ -183,7 +185,7 @@ void main() {
           () =>
               _Release(missing: {name})
                   .verifier()
-                  .verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+                  .verifyFile(installer, 'otzaria-windows.exe'),
           ReleaseVerificationFailure.unsigned,
         );
       }
@@ -196,7 +198,7 @@ void main() {
         () =>
             _Release(overrides: {'SHA256SUMS': forged})
                 .verifier()
-                .verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+                .verifyFile(installer, 'otzaria-windows.exe'),
         ReleaseVerificationFailure.badSignature,
       );
     });
@@ -207,7 +209,7 @@ void main() {
         await expectFailure(
           () => _Release(
             overrides: {'SHA256SUMS.asc': _bytes('SHA256SUMS.attacker.asc')},
-          ).verifier().verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+          ).verifier().verifyFile(installer, 'otzaria-windows.exe'),
           ReleaseVerificationFailure.badSignature,
         );
       },
@@ -222,7 +224,7 @@ void main() {
               'otzaria-release-signing-key.asc': _bytes('attacker-key.asc'),
               'SHA256SUMS.asc': _bytes('SHA256SUMS.attacker.asc'),
             },
-          ).verifier().verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+          ).verifier().verifyFile(installer, 'otzaria-windows.exe'),
           ReleaseVerificationFailure.untrustedKey,
         );
       },
@@ -234,7 +236,7 @@ void main() {
         await expectFailure(
           () => _Release()
               .verifier(pins: [_fp('attacker-key.fingerprint')])
-              .verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+              .verifyFile(installer, 'otzaria-windows.exe'),
           ReleaseVerificationFailure.untrustedKey,
         );
       },
@@ -242,9 +244,9 @@ void main() {
 
     test('the pinned fingerprint is what matters: during migration either of two works', () async {
       final verifier = _Release().verifier(
-        pins: [_fp('attacker-key.fingerprint'), _fp('release-key.fingerprint')],
+        pins: [_fp('attacker-key.fingerprint'), _fp('key.fingerprint')],
       );
-      await verifier.verifyFile(installer, 'otzaria-1.0.0-windows.exe');
+      await verifier.verifyFile(installer, 'otzaria-windows.exe');
     });
 
     test(
@@ -260,7 +262,7 @@ void main() {
                 'otzaria-release-assets.old.json.asc',
               ),
             },
-          ).verifier().verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+          ).verifier().verifyFile(installer, 'otzaria-windows.exe'),
           ReleaseVerificationFailure.wrongRelease,
         );
       },
@@ -270,7 +272,7 @@ void main() {
       await expectFailure(
         () => _Release()
             .verifier(tag: '2.0.0+9')
-            .verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+            .verifyFile(installer, 'otzaria-windows.exe'),
         ReleaseVerificationFailure.wrongRelease,
       );
     });
@@ -279,9 +281,9 @@ void main() {
       await expectFailure(
         () => _Release()
             .verifier(
-              now: _fixtureTime.add(const Duration(days: 800)),
+              now: _fixtureTime.add(const Duration(days: 8000)),
             )
-            .verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+            .verifyFile(installer, 'otzaria-windows.exe'),
         ReleaseVerificationFailure.badSignature,
       );
     });
@@ -294,10 +296,10 @@ void main() {
           releaseAssets: _Release().assets,
           fetch: (url, {required maxBytes}) async =>
               throw const SocketException('offline'),
-          pinnedFingerprints: [_fp('release-key.fingerprint')],
+          pinnedFingerprints: [_fp('key.fingerprint')],
         );
         await expectFailure(
-          () => verifier.verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+          () => verifier.verifyFile(installer, 'otzaria-windows.exe'),
           ReleaseVerificationFailure.network,
         );
       },
@@ -311,7 +313,7 @@ void main() {
               'not a key'.codeUnits,
             ),
           },
-        ).verifier().verifyFile(installer, 'otzaria-1.0.0-windows.exe'),
+        ).verifier().verifyFile(installer, 'otzaria-windows.exe'),
         ReleaseVerificationFailure.untrustedKey,
       );
     });

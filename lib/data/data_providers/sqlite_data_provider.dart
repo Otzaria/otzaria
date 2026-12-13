@@ -1,6 +1,11 @@
 import 'dart:async';
+
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, debugPrint, visibleForTesting;
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
@@ -214,9 +219,17 @@ class SqliteDataProvider {
       _repositoryChanges.value = null;
     }
     // ה-worker פותח לפי הנתיב של החיבור הזה, ולכן לא יחזיק את הקובץ אחריו.
-    await DbReadWorker.closeConnectionIfRunning(wait: waitForWorker);
-    // ביציאה אין טעם, ובכתיבה חיצונית closeForExternalWrite מחזיק אותו סגור.
-    if (waitForWorker) await LibraryLineSource.closeNow();
+    try {
+      await DbReadWorker.closeConnectionIfRunning(wait: waitForWorker);
+    } on DbReadWorkerBusy catch (_, stackTrace) {
+      Error.throwWithStackTrace(
+        LibraryDbNotReleased(LibraryMessages.libraryDbBusy),
+        stackTrace,
+      );
+    } finally {
+      // ביציאה אין טעם, ובכתיבה חיצונית closeForExternalWrite מחזיק אותו סגור.
+      if (waitForWorker) await LibraryLineSource.closeNow();
+    }
   }
 
   /// מספר ה-write-sessions הפעילים. כשהוא > 0 חיבור ה-RO סגור ו-[initialize]
@@ -254,10 +267,7 @@ class SqliteDataProvider {
   /// עקיפת פרמטרי ההמתנה ל-gate בטסטים בלבד, כדי לבדוק את חסימת הקיפאון
   /// בלי להמתין את התקרה המלאה (~30ש').
   @visibleForTesting
-  void debugSetExternalWriteWait({
-    Duration? pollInterval,
-    int? maxPolls,
-  }) {
+  void debugSetExternalWriteWait({Duration? pollInterval, int? maxPolls}) {
     if (pollInterval != null) _externalWriteWaitPollInterval = pollInterval;
     if (maxPolls != null) _maxExternalWriteWaitPolls = maxPolls;
   }
@@ -296,6 +306,9 @@ class SqliteDataProvider {
     _externalWriteGate ??= Completer<void>();
     _activeWriteSessions++;
     try {
+      await TalmudDafRepository.holdForLibraryWrite();
+      await TalmudDafAvailability.waitForReads();
+      TalmudDafAvailability.invalidate();
       await LibraryLineSource.holdForExternalWrite();
       try {
         await _initializationFuture;
@@ -331,6 +344,8 @@ class SqliteDataProvider {
     if (_activeWriteSessions > 0) {
       return;
     }
+    TalmudDafRepository.resumeAfterLibraryWrite();
+    TalmudDafAvailability.invalidate();
     try {
       if (reopenDatabase) {
         // המונה כבר 0, ולכן initialize() לא ייכנס לבלוק ההמתנה ל-gate (אין
@@ -594,32 +609,7 @@ class SqliteDataProvider {
         preferSource: preferSource,
       );
       if (resolvedBook == null) return null;
-      final migrationTocEntries = await readBookTocEntries(
-        resolvedBook.repository,
-        resolvedBook.book.id,
-      );
-
-      // Convert migration TOC entries to otzaria TOC entries
-      final Map<int, TocEntry> idToEntry = {};
-      final List<TocEntry> rootEntries = [];
-
-      for (final migrationToc in migrationTocEntries) {
-        TocEntry? parent;
-        if (migrationToc.parentId != null) {
-          parent = idToEntry[migrationToc.parentId];
-        }
-
-        final otzariaToc = migrationTocToOtzariaToc(migrationToc, parent);
-        idToEntry[migrationToc.id] = otzariaToc;
-
-        if (parent != null) {
-          parent.children.add(otzariaToc);
-        } else {
-          rootEntries.add(otzariaToc);
-        }
-      }
-
-      return rootEntries;
+      return await readBookTocTree(resolvedBook);
     } catch (e, st) {
       debugPrint(
         '[SqliteDataProvider] getBookTocFromDb failed for '
@@ -708,6 +698,37 @@ class SqliteDataProvider {
       preferSource: preferSource,
     );
   }
+}
+
+/// עץ כותרות לפי מזהה ומסד שכבר אומתו.
+Future<List<TocEntry>> readBookTocTree(
+  ResolvedDbBookRecord resolvedBook,
+) async {
+  final migrationTocEntries = await readBookTocEntries(
+    resolvedBook.repository,
+    resolvedBook.book.id,
+  );
+
+  final Map<int, TocEntry> idToEntry = {};
+  final List<TocEntry> rootEntries = [];
+
+  for (final migrationToc in migrationTocEntries) {
+    TocEntry? parent;
+    if (migrationToc.parentId != null) {
+      parent = idToEntry[migrationToc.parentId];
+    }
+
+    final otzariaToc = migrationTocToOtzariaToc(migrationToc, parent);
+    idToEntry[migrationToc.id] = otzariaToc;
+
+    if (parent != null) {
+      parent.children.add(otzariaToc);
+    } else {
+      rootEntries.add(otzariaToc);
+    }
+  }
+
+  return rootEntries;
 }
 
 /// ערכי ה-TOC של [bookId]. TOC יכול למנות אלפי שורות, ולכן אינו נקרא ב-UI

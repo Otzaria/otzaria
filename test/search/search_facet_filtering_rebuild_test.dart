@@ -195,6 +195,16 @@ void main() {
     await pumpPanel(tester, base);
     expect(find.byType(SearchNavigationTree), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await emit(
+      tester,
+      base.copyWith(
+        isCounting: false,
+        facetCountsPending: true,
+        totalResults: 5,
+      ),
+    );
+    expect(find.byType(SearchNavigationTree), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await emit(tester, base.copyWith(isCounting: false, facetCounts: counts));
     expect(tree(tester).facetCounts, counts);
     expect(find.byType(CircularProgressIndicator), findsNothing);

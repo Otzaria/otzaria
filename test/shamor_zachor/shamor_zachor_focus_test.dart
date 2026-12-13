@@ -21,6 +21,7 @@ import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/tools/shamor_zachor/widgets/category_books_grid.dart';
+
 import '../test_helpers/memory_cache_provider.dart';
 
 void main() {
@@ -136,8 +137,7 @@ void main() {
                   width: 320,
                   child: BookCardWidget(
                     topLevelCategoryKey: 'בדיקה',
-                    categoryName:
-                        'נתיב קטגוריה ארוך מאוד עם הרבה מילים כדי לבדוק יציבות במסך צר במיוחד',
+                    categoryName: 'נתיב קטגוריה ארוך מאוד עם הרבה מילים כדי לבדוק יציבות במסך צר במיוחד',
                     bookName: 'ספר בדיקה',
                     bookDetails: BookDetails(
                       id: 1,
@@ -145,8 +145,7 @@ void main() {
                       parts: const [
                         BookPart(name: 'ראשי', startPage: 1, endPage: 1),
                       ],
-                      categoryPath:
-                          'נתיב קטגוריה ארוך מאוד עם הרבה מילים כדי לבדוק יציבות במסך צר במיוחד',
+                      categoryPath: 'נתיב קטגוריה ארוך מאוד עם הרבה מילים כדי לבדוק יציבות במסך צר במיוחד',
                     ),
                     onTap: () {},
                   ),
@@ -867,7 +866,11 @@ class _FakeShamorZachorProgressProvider extends ShamorZachorProgressProvider {
   }
 
   @override
-  PageProgress getProgressForItemById(int bookId, int absoluteIndex) {
+  PageProgress getProgressForItemById(
+    int bookId,
+    int absoluteIndex, {
+    BookDetails? bookDetails,
+  }) {
     return _progressByBookId[bookId]?[absoluteIndex.toString()] ??
         PageProgress();
   }

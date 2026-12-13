@@ -33,6 +33,11 @@ BOOTSTRAP = {"protocol": 1, "campaignId": CAMPAIGN, "runId": "123-456", "pid": 1
 DOCUMENT = {"pluginId": "controlled", "instanceId": "same-instance", "controllerObjectId": 7,
             "nativeViewId": "9", "documentToken": "same-document"}
 LAUNCHER = "com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher"
+from tool.ci.test_flutter_sdk_identity import copy_sdk_inputs, measured_sdk_fixture
+
+SDK = measured_sdk_fixture()
+
+
 COMMIT = "c" * 40
 NATIVE_TEST_PIN = "f" * 40
 
@@ -474,6 +479,7 @@ class RunnerTests(unittest.TestCase):
         root = self.directory / "source"
         (root / ".dart_tool").mkdir(parents=True)
         write_native_pin_files(root)
+        copy_sdk_inputs(root)
         (root / ".dart_tool/package_config.json").write_text(json.dumps({"packages": [
             {"name": name, "rootUri": (root / "native" / name).as_uri()} for name in probe.PACKAGES
         ]}))
@@ -500,7 +506,7 @@ class RunnerTests(unittest.TestCase):
             calls.append(argv)
             out = b""
             if argv == [flutter, "--version", "--machine"]:
-                out = json.dumps({"frameworkVersion": "3.47.9", "frameworkRevision": COMMIT}).encode()
+                out = json.dumps(SDK).encode()
             elif argv[:3] == [flutter, "build", "apk"]:
                 self.assertIn("--flavor", argv)
                 self.assertEqual(argv[argv.index("--flavor") + 1], "direct")
@@ -513,12 +519,14 @@ class RunnerTests(unittest.TestCase):
             elif argv == ["git", "rev-parse", "HEAD^{tree}"]:
                 out = b"d" * 40
             elif argv[:2] == ["git", "-C"] and argv[3:] == ["rev-parse", "HEAD"]:
-                out = (COMMIT if argv[2] == str(sdk) else NATIVE_TEST_PIN).encode()
+                out = (SDK["frameworkRevision"] if argv[2] == str(sdk) else NATIVE_TEST_PIN).encode()
             elif argv[:3] == ["aapt2", "dump", "badging"]:
                 self.assertEqual(argv[3], str(apk))
                 self.assertEqual(apk.read_bytes(), payload)
                 out = badging
             elif argv == [flutter, "pub", "get", "--enforce-lockfile"]:
+                pass
+            elif argv == ["git", "ls-files", "--error-unmatch", "--", *probe.SDK_INPUTS]:
                 pass
             elif argv[:1] == ["git"] and argv[-3:] == ["status", "--porcelain", "--untracked-files=no"]:
                 pass
@@ -539,6 +547,9 @@ class RunnerTests(unittest.TestCase):
             self.runner.build()
 
         self.assertIn(["aapt2", "dump", "badging", str(apk)], calls)
+        self.assertEqual(self.runner.result["sdkInputs"], probe.input_hashes(root))
+        defines = json.loads((self.runner.output / "defines.json").read_text())
+        self.assertEqual(defines["INSTALLED_PROBE_FLUTTER_VERSION"], SDK["frameworkVersion"])
         self.assertEqual(self.runner.result["apk"], {
             "package": probe.PACKAGE, "activity": probe.ACTIVITY, "debuggable": True,
             "sha256": hashlib.sha256(payload).hexdigest(), "bytes": len(payload),
@@ -568,6 +579,37 @@ class RunnerTests(unittest.TestCase):
         receipt = json.loads((self.runner.output / "commands.jsonl").read_text().splitlines()[-1])
         self.assertEqual(receipt["exitCode"], 23)
         self.assertEqual(receipt["stderr"], record["stderr"])
+
+    def test_apk_build_retries_only_a_final_gradle_rate_limit(self):
+        limited = (b"FAILURE: Build failed with an exception.\nReceived status code 429 from server: Too Many Requests\n"
+                   b"[!] " + probe.GRADLE_NETWORK_ERROR + b".\n")
+        other = b"FAILURE: Build failed with an exception.\nCompilation error\n"
+        earlier_limit = limited + b"FAILURE: Build failed with an exception.\nCompilation error\n"
+        counter = self.directory / "attempts"
+
+        def build(*outputs):
+            counter.write_text("0")
+            program = ("import pathlib, sys\n"
+                       f"counter = pathlib.Path({str(counter)!r}); attempt = int(counter.read_text())\n"
+                       "counter.write_text(str(attempt + 1))\n"
+                       f"outputs = {list(outputs)!r}\n"
+                       "if attempt < len(outputs): sys.stderr.buffer.write(outputs[attempt]); sys.exit(1)\n")
+            return [sys.executable, "-c", program]
+
+        for outputs, attempts, error in (([limited], 2, None), ([limited, limited, limited], 3, RuntimeError),
+                                         ([other], 1, RuntimeError), ([earlier_limit], 1, RuntimeError)):
+            with self.subTest(outputs=outputs), patch.object(probe.time, "sleep") as sleep, \
+                    redirect_stderr(io.StringIO()):
+                argv = build(*outputs)
+                if error is None:
+                    self.assertEqual(self.runner.build_apk(argv, None).returncode, 0)
+                else:
+                    with self.assertRaisesRegex(error, r"failed \(1\)"):
+                        self.runner.build_apk(argv, None)
+                self.assertEqual(counter.read_text(), str(attempts))
+                # Popen.wait also sleeps through the shared time module; keep only the retry backoff.
+                self.assertEqual([call.args for call in sleep.call_args_list if call.args[0] >= 60],
+                                 [(60 * attempt,) for attempt in range(1, min(attempts, 3))])
 
     def test_successful_build_and_other_failed_commands_do_not_emit_diagnostics(self):
         for exit_code, enabled in ((0, True), (23, False)):

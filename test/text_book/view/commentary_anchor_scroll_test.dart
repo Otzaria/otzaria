@@ -60,6 +60,128 @@ void main() {
 
   tearDown(() => LibraryProviderManager.instance.resetForTesting());
 
+  group('המפרש הבא (#6183)', () {
+    testWidgets('עובר בסדר המוצג ועוצר במפרש האחרון', (tester) async {
+      await _pump(tester, surfaceSize: const Size(360, 600));
+      await _settleAnchorScroll(tester);
+      final next = find.byTooltip('המפרש הבא');
+      expect(next, findsOneWidget);
+      for (var i = 1; i < _commentatorCount; i++) {
+        await tester.tap(next);
+        await _settleAnchorScroll(tester);
+        expect(_isNearTop(tester, find.text('מפרש $i')), isTrue);
+      }
+      final button = find.ancestor(of: next, matching: find.byType(IconButton));
+      expect(tester.widget<IconButton>(button).onPressed, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('פותח את הקבוצה הבאה אחרי כיווץ של כולן', (tester) async {
+      final key = await _pump(tester);
+      await _settleAnchorScroll(tester);
+      key.currentState!.toggleAllExpanded();
+      await _settleAnchorScroll(tester);
+      await tester.tap(find.byTooltip('המפרש הבא'));
+      await _settleAnchorScroll(tester);
+      expect(_isNearTop(tester, find.text('מפרש 1')), isTrue);
+      expect(
+        find.byKey(
+          ValueKey(commentaryLinkKey(_link(title: 'מפרש 1', segment: 0))),
+        ),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('סינון וסדר אישי קובעים את הקבוצה הבאה', (tester) async {
+      final key = await _pump(tester);
+      await _settleAnchorScroll(tester);
+      _lastBloc!.emitState(
+        _loadedState(commentatorsOrder: ['מפרש 4', 'מפרש 1']),
+      );
+      await _settleAnchorScroll(tester);
+      // שינוי הסינון שומר את עוגן הגלילה; מתחילים במפרש הראשון בסדר החדש.
+      key.currentState!.scrollToCommentator('מפרש 4');
+      await _settleAnchorScroll(tester);
+      final before = _offsetOf(tester, find.text('מפרש 1'))!;
+      await tester.tap(find.byTooltip('המפרש הבא'));
+      await _settleAnchorScroll(tester);
+      final after = _offsetOf(tester, find.text('מפרש 1'))!;
+      expect(after, allOf(greaterThanOrEqualTo(0), lessThan(before)));
+      // הקבוצה האחרונה קצרה מגובה החלונית: הניווט מגיע לסוף הרשימה,
+      // והכותרת נשארת גלויה גם כשאין די תוכן להצמיד אותה לראש.
+      final list = tester.widget<ScrollablePositionedList>(_listFinder);
+      final positions = list.itemPositionsListener!.itemPositions.value;
+      final targetHeader = positions.singleWhere(
+        (position) => position.index == _segmentsPerCommentator + 1,
+      );
+      expect(targetHeader.itemLeadingEdge, greaterThanOrEqualTo(0));
+      expect(targetHeader.itemTrailingEdge, lessThanOrEqualTo(1));
+      final last = positions.singleWhere(
+        (position) => position.index == list.itemCount - 1,
+      );
+      expect(last.itemTrailingEdge, closeTo(1, 0.01));
+      final next = find.ancestor(
+        of: find.byTooltip('המפרש הבא'),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<IconButton>(next).onPressed, isNull);
+      expect(find.text('מפרש 2'), findsNothing);
+      _lastBloc!.emitState(_loadedState(commentatorsOrder: ['מפרש 4']));
+      await _settleAnchorScroll(tester);
+      expect(tester.widget<IconButton>(next).onPressed, isNull);
+    });
+
+    testWidgets('גלילה ידנית משחררת את יעד הניווט הקודם', (tester) async {
+      final key = await _pump(tester, surfaceSize: const Size(360, 600));
+      await _settleAnchorScroll(tester);
+      key.currentState!.scrollToCommentator('מפרש 4');
+      await _settleAnchorScroll(tester);
+      final list = tester.widget<ScrollablePositionedList>(_listFinder);
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: tester.getCenter(_listFinder));
+      await gesture.down(tester.getCenter(_listFinder));
+      await gesture.up();
+      await gesture.removePointer();
+      list.itemScrollController!.jumpTo(index: 0);
+      await _settleAnchorScroll(tester);
+      await tester.tap(find.byTooltip('המפרש הבא'));
+      await _settleAnchorScroll(tester);
+      expect(_isNearTop(tester, find.text('מפרש 1')), isTrue);
+    });
+
+    testWidgets('גלילת משטח מגע מחזירה את המפרש הבא לפעולה', (
+      tester,
+    ) async {
+      final key = await _pump(tester, surfaceSize: const Size(360, 600));
+      await _settleAnchorScroll(tester);
+      key.currentState!.scrollToCommentator(_commentators.last);
+      await _settleAnchorScroll(tester);
+      final next = find.ancestor(
+        of: find.byTooltip('המפרש הבא'),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<IconButton>(next).onPressed, isNull);
+      expect(_isNearTop(tester, find.text(_commentators.first)), isFalse);
+
+      final at = tester.getCenter(_listFinder);
+      final pad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      await pad.panZoomStart(at);
+      for (var step = 1; step <= 20; step++) {
+        await pad.panZoomUpdate(
+          at,
+          pan: Offset(0, 80.0 * step),
+          timeStamp: Duration(milliseconds: 16 * step),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await pad.panZoomEnd(timeStamp: const Duration(milliseconds: 336));
+      await _settleAnchorScroll(tester);
+
+      expect(_isNearTop(tester, find.text(_commentators.first)), isTrue);
+      expect(tester.widget<IconButton>(next).onPressed, isNotNull);
+    });
+  });
+
   group('commentaryLinkKey', () {
     test('index2 מבדיל בין שני קטעים של אותו מפרש על אותה שורה', () {
       expect(

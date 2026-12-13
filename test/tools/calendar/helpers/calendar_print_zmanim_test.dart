@@ -226,6 +226,45 @@ void main() {
       expect(clocks(text), 1);
       expect(text, contains(shown('sunset')));
     });
+
+    test('מלווה מלכה מודפס לפני חצות גם כשחצות חל ביום ראשון', () async {
+      final saturday = DateTime(2026, 8, 8);
+      final jewish = JewishDate.fromDateTime(saturday);
+      final state = stateFor(CalendarView.day, twelve: true).copyWith(
+        selectedGregorianDate: saturday,
+        currentGregorianDate: saturday,
+        selectedJewishDate: jewish,
+        currentJewishDate: jewish,
+        dailyTimes: calculateDailyTimes(saturday, 'ירושלים'),
+      );
+      final text = await pdfText(
+        state,
+        zmanim: {'sunset', 'chatzosLayla', 'melaveMalka'},
+      );
+      expect(clocks(text), 3);
+      final normalizedText = text.replaceAll(RegExp(r'\s+'), ' ');
+      expect(normalizedText, contains(names['melaveMalka']!));
+      final sunset = normalizedText.indexOf(names['sunset']!);
+      final midnight = normalizedText.indexOf(names['chatzosLayla']!);
+      final meal = normalizedText.indexOf(names['melaveMalka']!);
+      expect(sunset, greaterThanOrEqualTo(0));
+      expect(meal, greaterThan(sunset), reason: text);
+      expect(midnight, greaterThan(meal));
+      String compact(String value) => value.replaceAll(
+        RegExp(r'[\s\u200e\u200f\u202a-\u202e\u2066-\u2069]'),
+        '',
+      );
+      final mealTime = zmanTimeForDisplay(
+        state.dailyTimes['melaveMalka']!,
+        twelveHourClock: true,
+      );
+      expect(
+        compact(normalizedText.substring(meal, midnight)),
+        compact('${names['melaveMalka']} $mealTime'),
+      );
+      expect(text, contains('PM'));
+      expect(text, contains('AM'));
+    });
   });
 
   group('שמירת הבחירה', () {

@@ -32,16 +32,23 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:xml/xml.dart';
+
 import '../test_helpers/capture_file_saves.dart';
+
 // ignore: depend_on_referenced_packages
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../test_helpers/memory_personal_notes_search.dart';
 
 class _LibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
 
 class _NotesRepository extends PersonalNotesRepository {
+  @override
+  MemoryPersonalNotesSearch createSearch() =>
+      MemoryPersonalNotesSearch(() => notes);
+
   final notes = [
     for (var line = 1; line <= 3; line++)
       PersonalNote(
@@ -98,7 +105,9 @@ class _ExportPicker extends FilePickerPlatform with MockPlatformInterfaceMixin {
     String mimeType = 'application/octet-stream',
     String? dialogTitle,
     String? initialDirectory,
+    List<String>? allowedExtensions,
     Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),

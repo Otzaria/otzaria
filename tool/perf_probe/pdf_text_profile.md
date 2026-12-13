@@ -2,7 +2,7 @@
 
 `run_pdf_text_profile.py` בונה ומריץ רכיב Dart AOT ב־Linux x64 עם
 `pdfrx_engine 0.10.0`, אותה גרסה הנעולה תחת `pdfrx 3.2.0` באפליקציה.
-ה־CI משתמש ב־Flutter 3.47.9 / Dart 3.13.7 ובספריית PDFium `chromium/8125`
+ה־CI משתמש ב־SDK המותאם על בסיס Flutter 3.50.1 / Dart 3.14.0, המוצמד לפי SHA ב־`.github/otzaria-sdk.json`, ובספריית PDFium `chromium/8125`
 שזהותה מאומתת לפי SHA-256. הכלי מודד את ה־API הציבורי בלי לשנות את החבילה,
 ואינו מפעיל את ממשק הקורא. זמני UI, פריימים, RSS וביצועי האפליקציה כולה
 אינם נמדדים כאן.

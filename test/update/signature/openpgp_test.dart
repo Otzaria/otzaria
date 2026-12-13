@@ -34,6 +34,7 @@ List<Uint8List> _keyPackets(String name) {
 
 void main() {
   final now = DateTime.utc(2026, 11, 30);
+
   final sums = _bytes('SHA256SUMS');
   final key = parsePublicKeyBlock(_fixture('release-key.asc'), now: now);
 

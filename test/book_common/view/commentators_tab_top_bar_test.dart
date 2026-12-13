@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
@@ -8,7 +10,9 @@ import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+
 import '../../helpers/memory_settings_cache.dart';
+
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -36,6 +40,93 @@ class _BookmarksBloc extends Cubit<BookmarkState> implements BookmarkBloc {
 
 void main() {
   setUpAll(() => Settings.init(cacheProvider: MemorySettingsCache()));
+  testWidgets('קיצורי הזום משתמשים באותו צעד של שלוש כמו הסרגל', (
+    tester,
+  ) async {
+    final deltas = <double>[];
+    var resets = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Focus(
+          autofocus: true,
+          onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
+            event,
+            onZoom: deltas.add,
+            onResetZoom: () => resets++,
+            onPrint: () {},
+            onSearch: () {},
+            onToggleNavPane: () {},
+            onPrevMajor: () {},
+            onPrevMinor: () {},
+            onNextMinor: () {},
+            onNextMajor: () {},
+            onToggleAllExpanded: () {},
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+    await tester.pump();
+    final modifier = ShortcutHelper.usesMacModifiers
+        ? LogicalKeyboardKey.metaLeft
+        : LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(modifier);
+    await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+    await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
+    await tester.sendKeyUpEvent(modifier);
+    expect(deltas, [3, -3]);
+    expect(resets, 1);
+  });
+
+  testWidgets(
+    'קיצור הרחב/כווץ את כל המפרשים מפעיל את פעולת הסרגל (issue #6836)',
+    (tester) async {
+      await Settings.setValue<String>(
+        'key-shortcut-toggle-all-commentaries',
+        'ctrl+shift+e',
+      );
+      addTearDown(
+        () => Settings.setValue<String>(
+          'key-shortcut-toggle-all-commentaries',
+          '',
+        ),
+      );
+      var toggles = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Focus(
+            autofocus: true,
+            onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
+              event,
+              onZoom: (_) {},
+              onResetZoom: () {},
+              onPrint: () {},
+              onSearch: () {},
+              onToggleNavPane: () {},
+              onPrevMajor: () {},
+              onPrevMinor: () {},
+              onNextMinor: () {},
+              onNextMajor: () {},
+              onToggleAllExpanded: () => toggles++,
+            ),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+      await tester.pump();
+      final modifier = ShortcutHelper.usesMacModifiers
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(modifier);
+      expect(toggles, 1);
+    },
+  );
+
   testWidgets('shows the title and runs the screen actions', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1600, 400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -46,6 +137,7 @@ void main() {
       await settings.close();
     });
     final calls = <String>[];
+    final zoomSteps = <double>[];
 
     await tester.pumpWidget(
       MaterialApp(
@@ -75,6 +167,7 @@ void main() {
                 onPressed: () => calls.add('display'),
               ),
               onPrint: () => calls.add('print'),
+              onZoom: zoomSteps.add,
               onSearch: () => calls.add('search'),
               allExpanded: allExpanded,
               onToggleAllExpanded: () => calls.add('expand'),
@@ -108,12 +201,8 @@ void main() {
     await tester.tap(find.byTooltip('הגדל את גודל הטקסט'));
     await tester.tap(find.byTooltip('הקטן את גודל הטקסט'));
     await tester.pump();
-    expect(
-      settings.received.whereType<AdjustCommentatorsFontSize>().map(
-        (e) => e.delta,
-      ),
-      [2, -2],
-    );
+    expect(zoomSteps, [3, -3]);
+    expect(settings.received.whereType<AdjustCommentatorsFontSize>(), isEmpty);
 
     allExpanded.value = false;
     await tester.pump();
@@ -207,6 +296,7 @@ void main() {
                       onPressed: () {},
                     ),
                     onPrint: () {},
+                    onZoom: (_) {},
                     onSearch: () {},
                     allExpanded: allExpanded,
                     onToggleAllExpanded: () {},

@@ -168,31 +168,43 @@ void main() {
     expect(link.overlapsSourceLines(5, 6), isTrue);
   });
 
-  test('getLinksforIndexs שומר קישורים נפרדים משורות מקור שונות', () async {
+  // #6693: קישור-טווח מהמסד מגיע כקישור לכל שורה מכוסה, ו"כל הדף" הציג אותו פעמיים.
+  test('אותו קטע מפרש משתי שורות מקור מוחזר פעם אחת', () async {
+    final first = _link(
+      heRef: 'ריטב"א, ד., ו',
+      index1: 22,
+      path2: 'ריטב"א על קידושין',
+      index2: 37,
+    );
     final links = [
+      first,
       _link(
-        heRef: 'רש"י פסוק א',
-        index1: 22,
-        path2: 'רש"י על בראשית',
-        index2: 5,
+        heRef: 'ריטב"א, ד., ו',
+        index1: 23,
+        path2: 'ריטב"א על קידושין',
+        index2: 37,
       ),
       _link(
-        heRef: 'רש"י פסוק א',
+        heRef: 'ריטב"א, ד., ז',
         index1: 23,
-        path2: 'רש"י על בראשית',
-        index2: 5,
+        path2: 'ריטב"א על קידושין',
+        index2: 38,
       ),
     ];
 
-    final result = await getLinksforIndexs(
+    final both = await getLinksforIndexs(
       indexes: const [21, 22],
       links: links,
-      commentatorsToShow: const ['רש"י על בראשית'],
+      commentatorsToShow: const ['ריטב"א על קידושין'],
     );
+    expect(both, [same(first), same(links[2])]);
 
-    expect(result, hasLength(2));
-    expect(result.first.path2, 'רש"י על בראשית');
-    expect(result.first.index2, 5);
+    final second = await getLinksforIndexs(
+      indexes: const [22],
+      links: links,
+      commentatorsToShow: const ['ריטב"א על קידושין'],
+    );
+    expect(second, [same(links[1]), same(links[2])]);
   });
 
   test('מיון לפי דרגה מחושבת מראש זהה למיון עם indexOf בכל השוואה', () {
@@ -508,7 +520,7 @@ void main() {
       expect(result.map((l) => l.index2).toList(), const [2707, 3495]);
     });
 
-    test('שני קישורים לאותה שורת יעד נשמרים שניהם', () async {
+    test('שני קישורים לאותה שורת יעד מוחזרים פעם אחת', () async {
       final links = [
         _link(heRef: 'משנה ברורה,  א, ה', index2: 5),
         _link(heRef: 'משנה ברורה,  א, ה', index2: 5, index1: 1),
@@ -520,8 +532,7 @@ void main() {
         commentatorsToShow: const ['משנה ברורה'],
       );
 
-      expect(result, hasLength(2));
-      expect(result.every((l) => l.index2 == 5), isTrue);
+      expect(result, [same(links.first)]);
     });
   });
 

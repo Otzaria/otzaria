@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # בונה את Otzaria-Download-Assistant-macos.zip (Universal: arm64 + x86_64).
 # התג המוטבע מגיע רק ממשתנה הסביבה OTZARIA_ASSISTANT_RELEASE_TAG, לעולם לא מארגומנט.
+#
+# אימות חתימות: הטביעות המקובעות מוטבעות מ-tool/verify/pinned_fingerprints.sh (אותו מנגנון כמו התג).
+#   ריקות (המצב של היום) — המסייע מתנהג כמו תמיד ואינו מריץ מאמת. לא ריקות — אכיפה קשיחה, ולכן
+#   חובה לספק את המאמת: OTZARIA_VERIFY_SLICES_DIR = תיקייה עם otzaria_verify-arm64 ו-otzaria_verify-x86_64
+#   (build_verifier.sh בונה אותן). הפרוסות נארזות ב-Contents/Resources ונחתמות באותה זהות כמו ה-.app.
+#   OTZARIA_ASSISTANT_PINNED_FINGERPRINTS גובר על הסקריפט — לבדיקות CI בלבד, לא לבניית release.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,13 +27,35 @@ if ! [[ "$TAG" =~ ^[0-9A-Za-z.+_-]*$ ]]; then
   exit 1
 fi
 
+# 40 ספרות הקס גדולות מופרדות ברווח, או ריק; כל תו אחר נעצר כאן ולא מגיע לקובץ המקור.
+PINNED="$(bash "$REPO_ROOT/tool/verify/pinned_fingerprints.sh")"
+if [ -n "${OTZARIA_ASSISTANT_PINNED_FINGERPRINTS+x}" ]; then
+  echo "::warning::pinned fingerprints overridden by OTZARIA_ASSISTANT_PINNED_FINGERPRINTS (tests only)" >&2
+  PINNED="$OTZARIA_ASSISTANT_PINNED_FINGERPRINTS"
+fi
+if [ -n "$PINNED" ] && ! [[ "$PINNED" =~ ^[0-9A-F]{40}( [0-9A-F]{40})*$ ]]; then
+  echo "::error::pinned fingerprints are malformed: '$PINNED'" >&2
+  exit 1
+fi
+VERIFY_SLICES_DIR="${OTZARIA_VERIFY_SLICES_DIR:-}"
+if [ -n "$PINNED" ] && [ -z "$VERIFY_SLICES_DIR" ]; then
+  echo "::error::fingerprints are pinned, so the assistant enforces signatures and must ship the verifier: set OTZARIA_VERIFY_SLICES_DIR" >&2
+  exit 1
+fi
+if [ -n "$PINNED" ]; then
+  echo "Signature verification: ENFORCED ($(echo "$PINNED" | wc -w | tr -d ' ') pinned fingerprint(s))"
+else
+  echo "Signature verification: OFF (no pinned fingerprints; the assistant behaves as before)"
+fi
+
 BUILD_INFO="$HERE/Sources/DownloadAssistant/BuildInfo.generated.swift"
 # הקובץ במאגר נשאר עם תג ריק; הגרסה המוטבעת קיימת רק בזמן הבנייה.
 BUILD_INFO_ORIGINAL="$(cat "$BUILD_INFO")"
 trap 'printf "%s\n" "$BUILD_INFO_ORIGINAL" > "$BUILD_INFO"' EXIT
 cat > "$BUILD_INFO" <<EOF
-// נכתב מחדש ב-build_app.sh מתוך OTZARIA_ASSISTANT_RELEASE_TAG. ריק = בנייה מקומית (latest בלבד).
+// נכתב מחדש ב-build_app.sh מתוך OTZARIA_ASSISTANT_RELEASE_TAG ו-tool/verify/pinned_fingerprints.sh. ריק = בנייה מקומית (latest בלבד, בלי אימות חתימות).
 let embeddedReleaseTag = "$TAG"
+let embeddedPinnedFingerprints = "$PINNED"
 EOF
 
 VERSION="${TAG%%+*}"
@@ -65,6 +93,31 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BINARY" "$APP/Contents/MacOS/$EXECUTABLE"
 mkdir -p "$APP/Contents/Resources/Art"
 cp "$ART_DIR"/*.png "$APP/Contents/Resources/Art/"
+
+# המאמת: שתי פרוסות נפרדות, כי הקובץ ש-`dart compile exe` מפיק אינו ניתן ל-lipo (הוא מחפש את ה-snapshot שלו
+# בקובץ עצמו). המסייע בוחר לפי ארכיטקטורת התהליך (VerifierLocator). נחתמות לפני ה-.app, שחותם את הגיבוב שלהן.
+VERIFIER_SLICES=""
+if [ -n "$VERIFY_SLICES_DIR" ]; then
+  for arch in arm64 x86_64; do
+    slice="$VERIFY_SLICES_DIR/otzaria_verify-$arch"
+    [ -f "$slice" ] || { echo "::error::missing verifier slice $slice" >&2; exit 1; }
+    [ "$(lipo -archs "$slice")" = "$arch" ] || { echo "::error::$slice is not a pure $arch binary ($(lipo -archs "$slice"))" >&2; exit 1; }
+    cp "$slice" "$APP/Contents/Resources/otzaria_verify-$arch"
+    chmod 755 "$APP/Contents/Resources/otzaria_verify-$arch"
+    codesign --force --sign "${MACOS_SIGNING_IDENTITY:--}" ${MACOS_SIGNING_KEYCHAIN:+--keychain "$MACOS_SIGNING_KEYCHAIN"} --timestamp=none "$APP/Contents/Resources/otzaria_verify-$arch"
+    codesign --verify --verbose "$APP/Contents/Resources/otzaria_verify-$arch"
+    VERIFIER_SLICES="$VERIFIER_SLICES otzaria_verify-$arch"
+  done
+  # הפרוסה של המחשב הזה חייבת לרוץ: בלי ארגומנטים היא עונה "שימוש שגוי" (קוד 2) ואינה נוגעת בדבר.
+  native="$APP/Contents/Resources/otzaria_verify-$(uname -m)"
+  if [ -x "$native" ]; then
+    set +e
+    "$native" >/dev/null 2>&1
+    code=$?
+    set -e
+    [ "$code" = 2 ] || { echo "::error::the bundled verifier did not start (exit $code)" >&2; exit 1; }
+  fi
+fi
 
 # שם האפליקציה ב-Finder וב-Dock בשפת המערכת; הממשק עצמו בוחר שפה לבד (UILanguage.detect).
 mkdir -p "$APP/Contents/Resources/he.lproj" "$APP/Contents/Resources/en.lproj"
@@ -148,4 +201,4 @@ codesign "${sign_args[@]}" "$APP"
 bash "$REPO_ROOT/tool/signing/macos/verify_app.sh" "$APP" ${MACOS_SIGNING_SHA256:+"$MACOS_SIGNING_SHA256"}
 
 (cd "$OUT_DIR" && ditto -c -k --keepParent "$APP_NAME.app" "$ZIP_NAME")
-echo "Built $OUT_DIR/$ZIP_NAME (tag: ${TAG:-<none>})"
+echo "Built $OUT_DIR/$ZIP_NAME (tag: ${TAG:-<none>}, verifier:${VERIFIER_SLICES:- none})"

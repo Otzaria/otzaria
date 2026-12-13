@@ -6,6 +6,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
 import 'package:otzaria/text_book/view/strategies/strategies.dart';
 import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
+import 'package:otzaria/tzurat_hadaf/view/fixed_page_strategy.dart';
 
 /// Scaffold for text book viewing that uses Strategy Pattern
 /// to select the appropriate view mode.
@@ -18,6 +19,7 @@ class TextBookScaffold extends StatelessWidget {
   final TextEditingValue searchTextController;
   final TextBookTab tab;
   final int? initialSidebarTabIndex;
+  final bool openInitialSidebarTab;
   final Key? pageShapeKey; // מפתח עבור PageShapeScreen
   final Key? splitViewKey;
   final GlobalKey? pageShapePrintBoundaryKey; // מפתח עבור צילום למסמך הדפסה
@@ -27,6 +29,7 @@ class TextBookScaffold extends StatelessWidget {
   final ValueNotifier<int>? pageShapeOpenSettingsNotifier;
   final ValueChanged<String?>? openSearch;
   final ValueChanged<int>? onSidebarTabChanged;
+  final VoidCallback? onSidebarPaneClosed;
 
   const TextBookScaffold({
     super.key,
@@ -37,6 +40,7 @@ class TextBookScaffold extends StatelessWidget {
     required this.searchTextController,
     required this.tab,
     this.initialSidebarTabIndex,
+    this.openInitialSidebarTab = true,
     this.pageShapeKey,
     this.splitViewKey,
     this.pageShapePrintBoundaryKey,
@@ -44,6 +48,7 @@ class TextBookScaffold extends StatelessWidget {
     this.pageShapeOpenSettingsNotifier,
     this.openSearch,
     this.onSidebarTabChanged,
+    this.onSidebarPaneClosed,
   });
 
   @override
@@ -63,6 +68,7 @@ class TextBookScaffold extends StatelessWidget {
           searchTextController: searchTextController,
           tab: tab,
           initialSidebarTabIndex: initialSidebarTabIndex,
+          openInitialSidebarTab: openInitialSidebarTab,
           pageShapeKey: pageShapeKey,
           splitViewKey: splitViewKey,
           pageShapePrintBoundaryKey: pageShapePrintBoundaryKey,
@@ -70,11 +76,12 @@ class TextBookScaffold extends StatelessWidget {
           pageShapeOpenSettingsNotifier: pageShapeOpenSettingsNotifier,
           openSearch: openSearch,
           onSidebarTabChanged: onSidebarTabChanged,
+          onSidebarPaneClosed: onSidebarPaneClosed,
         );
 
         return _withCorrectionBanner(
           strategy.buildView(context, config),
-          pageShape: state.showPageShapeView,
+          pageShape: state.isPagedView,
         );
       },
     );
@@ -98,6 +105,9 @@ class TextBookScaffold extends StatelessWidget {
   /// Selects the appropriate view strategy based on the current state
   TextBookViewStrategy _selectStrategy(dynamic state) {
     // Check for page shape view first (highest priority)
+    if (state.showFixedPageView) {
+      return FixedPageStrategyImpl();
+    }
     if (state.showPageShapeView) {
       return PageShapeStrategyImpl();
     }

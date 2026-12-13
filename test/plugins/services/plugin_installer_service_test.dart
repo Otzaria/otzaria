@@ -399,6 +399,10 @@ void main() {
         },
       );
 
+      expect(
+        repository.savedPlugins.single.resolvedWindowsStorageOrigin,
+        PluginWindowsStorageOrigin.isolated,
+      );
       expect(repository.permissions, {
         '$pluginId|app.startup_contributions': false,
         '$pluginId|reader.open': true,
@@ -561,6 +565,10 @@ void main() {
         grantedPermissions: const {},
       );
 
+      expect(
+        repository.savedPlugins.single.resolvedWindowsStorageOrigin,
+        PluginWindowsStorageOrigin.legacyFile,
+      );
       final activePath = repository.savedPlugins.single.installPath;
       expect(activePath, isNot(oldInstallPath));
       expect(p.dirname(activePath), p.dirname(oldInstallPath));

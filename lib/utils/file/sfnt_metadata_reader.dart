@@ -4,7 +4,7 @@ import 'sfnt_metadata_reader_stub.dart'
     if (dart.library.io) 'sfnt_metadata_reader_io.dart'
     as impl;
 
-/// קורא מקובץ גופן רק את הטבלאות שנדרשות לזיהוי (cmap/OS-2/head/name/fvar),
+/// קורא מקובץ גופן רק את המטא־דאטה הדרוש לזיהוי המשפחה, הגליפים והמשקל,
 /// ומדלג על טבלאות הגליפים — שהן כמעט כל נפח הקובץ.
 class SfntMetadataReader {
   SfntMetadataReader._();

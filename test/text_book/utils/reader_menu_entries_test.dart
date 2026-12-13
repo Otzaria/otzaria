@@ -306,7 +306,7 @@ void main() {
         ),
       );
       String? copied;
-      final row = buildReaderIconRow(
+      final row = buildTextBookActionsRow(
         context: context,
         selection: selection,
         book: TextBook(title: 'ספר בדיקה'),
@@ -328,7 +328,7 @@ void main() {
     });
   });
 
-  group('buildReaderIconRow', () {
+  group('buildTextBookActionsRow', () {
     testWidgets('העתקה שומרת תצוגה; קישור מדגיש מקור מנוקד או מקטע בלבד', (
       tester,
     ) async {
@@ -356,7 +356,7 @@ void main() {
       for (final source in ['גּוּף', '']) {
         final shown = source.isEmpty ? '[סעיף א]' : 'כותרת\n[סעיף א] $source';
         String? copiedText;
-        final row = buildReaderIconRow(
+        final row = buildTextBookActionsRow(
           context: context,
           selection: ReaderMenuSelection(source),
           book: TextBook(id: 7, title: 'ספר'),
@@ -401,7 +401,7 @@ void main() {
           },
         ),
       );
-      final row = buildReaderIconRow(
+      final row = buildTextBookActionsRow(
         context: context,
         selection: ReaderMenuSelection(selectedText),
         book: TextBook(title: 'ספר בדיקה', id: bookId),
@@ -471,6 +471,26 @@ void main() {
       expect(loading.single.enabled, isFalse);
     });
 
+    test(
+      'a source resolved while the menu is open leaves no pane-only submenu',
+      () {
+        List<AppContextMenuEntry> refresh({required bool loading}) =>
+            buildParagraphLinksMenuChildren(
+              links: [link],
+              displayedSourceLink: link,
+              isLoading: loading,
+              removeNikud: false,
+              removePunctuation: false,
+              maxFontSize: 18,
+              openPaneEntry: const AppContextMenuEntry(label: 'פתח'),
+              onOpenLink: (_) {},
+            );
+
+        expect(refresh(loading: true).single.enabled, isFalse);
+        expect(refresh(loading: false), isEmpty);
+      },
+    );
+
     test('puts the open pane entry and a divider above the links', () {
       final opened = <Link>[];
       final entries = children(
@@ -488,6 +508,81 @@ void main() {
 
     test('without an open pane entry lists only the links', () {
       expect(children(links: [link], isLoading: true), hasLength(1));
+    });
+
+    test(
+      'omits the exact source while preserving another line on its page',
+      () {
+        Link menachot(String heRef, int index2) => Link(
+          heRef: heRef,
+          index1: 1,
+          path2: 'מנחות',
+          index2: index2,
+          connectionType: 'source',
+        );
+        final source = menachot('מנחות, לו., ו', 15);
+        final other = menachot('מנחות, לו., א', 10);
+        final opened = <Link>[];
+        final entries = buildParagraphLinksMenuChildren(
+          links: [source, other, link],
+          displayedSourceLink: source,
+          isLoading: false,
+          removeNikud: false,
+          removePunctuation: false,
+          maxFontSize: 18,
+          onOpenLink: opened.add,
+        );
+
+        for (final entry in entries) {
+          entry.onTap!();
+        }
+        expect(opened, [other, link]);
+      },
+    );
+  });
+
+  group('hasParagraphLinksMenuItems', () {
+    Link target(String type, int index2) => Link(
+      heRef: 'מנחות, לו., א',
+      index1: 1,
+      path2: 'מנחות',
+      index2: index2,
+      connectionType: type,
+    );
+
+    test('is disabled with no links unless they are still loading', () {
+      expect(
+        hasParagraphLinksMenuItems(links: const [], isLoading: false),
+        isFalse,
+      );
+      expect(
+        hasParagraphLinksMenuItems(links: const [], isLoading: true),
+        isTrue,
+      );
+    });
+
+    test('is disabled when the only link is the displayed source', () {
+      final source = target('source', 15);
+      expect(
+        hasParagraphLinksMenuItems(
+          links: [source],
+          displayedSourceLink: source,
+          isLoading: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('is enabled when a link other than the source remains', () {
+      final source = target('source', 15);
+      expect(
+        hasParagraphLinksMenuItems(
+          links: [source, target('reference', 10)],
+          displayedSourceLink: source,
+          isLoading: false,
+        ),
+        isTrue,
+      );
     });
   });
 

@@ -86,7 +86,11 @@ Future<void> main() async {
     });
     await tester.pump();
     await tester.pump();
-    expect(bloc.state.results, hasLength(50));
+    // The engine hydrates a screenful before processing the larger chunks.
+    // The UI must expose that exact batch while the native stream is paused.
+    expect(operations.firstBatch, isNotEmpty);
+    expect(operations.firstBatch.length, lessThan(operations.requestedSize));
+    expect(bloc.state.results, orderedEquals(operations.firstBatch));
     expect(bloc.state.totalResults, 120);
     expect(bloc.state.isLoading, isTrue);
     expect(find.text('ספר בדיקת זרם'), findsWidgets);
@@ -98,6 +102,10 @@ Future<void> main() async {
     });
     await tester.pump();
     expect(bloc.state.results, hasLength(bloc.state.numResults));
+    expect(
+      bloc.state.results.take(operations.firstBatch.length),
+      orderedEquals(operations.firstBatch),
+    );
     expect(bloc.state.totalResults, 120);
     expect(bloc.state.isLoading, isFalse);
     expect(tester.takeException(), isNull);
@@ -109,6 +117,8 @@ class _PausedRustOperations extends RustSearchEngineOperations {
   _PausedRustOperations(super.engine);
 
   final resume = Completer<void>();
+  List<SearchResult> firstBatch = const [];
+  late int requestedSize;
   bool pauseNext = false;
 
   @override
@@ -121,11 +131,14 @@ class _PausedRustOperations extends RustSearchEngineOperations {
       request,
       chunkSize: chunkSize,
     )) {
-      yield update;
-      if (pauseNext && !paused && update.results.isNotEmpty) {
+      final pauseHere = pauseNext && !paused && update.results.isNotEmpty;
+      if (pauseHere) {
         paused = true;
-        await resume.future;
+        requestedSize = chunkSize;
+        firstBatch = update.results;
       }
+      yield update;
+      if (pauseHere) await resume.future;
     }
   }
 }

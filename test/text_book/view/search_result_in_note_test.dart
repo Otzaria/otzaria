@@ -114,10 +114,12 @@ Future<void> main() async {
 
   group('"מפרשים בצד": לחיצה על תוצאה שנחתה בהערה', () {
     late TextBookTab tab;
+    late ValueNotifier<int> readerGeneration;
 
     Future<_TestTextBookBloc> pumpSplitedView(
       WidgetTester tester, {
       TextBookLoaded? initial,
+      bool? savedPaneOpen,
     }) async {
       final bloc = _TestTextBookBloc(initial ?? loadedState());
       final book = (bloc.state as TextBookLoaded).book;
@@ -125,7 +127,13 @@ Future<void> main() async {
         const PersonalNotesState.initial(),
       );
       final settingsBloc = StubSettingsBloc(SettingsState.initial());
-      tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+      tab = TextBookTab(
+        book: book,
+        index: 0,
+        blocOverride: bloc,
+        commentaryPaneOpen: savedPaneOpen,
+      );
+      readerGeneration = ValueNotifier(0);
       final tabsBloc = StubTabsBloc(
         TabsState(tabs: [tab], currentTabIndex: 0),
       );
@@ -133,6 +141,7 @@ Future<void> main() async {
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
+        readerGeneration.dispose();
         await bloc.close();
         await personalNotesBloc.close();
         await settingsBloc.close();
@@ -157,14 +166,18 @@ Future<void> main() async {
           ],
           child: MaterialApp(
             home: Scaffold(
-              body: SplitedViewScreen(
-                content: content,
-                openBookCallback: (_) {},
-                searchTextController: TextEditingValue.empty,
-                openLeftPaneTab: (_, {searchText}) {},
-                onSelectedTextChanged: null,
-                tab: tab,
-                showSplitView: true,
+              body: ValueListenableBuilder<int>(
+                valueListenable: readerGeneration,
+                builder: (context, generation, child) => SplitedViewScreen(
+                  key: ValueKey(generation),
+                  content: content,
+                  openBookCallback: (_) {},
+                  searchTextController: TextEditingValue.empty,
+                  openLeftPaneTab: (_, {searchText}) {},
+                  onSelectedTextChanged: null,
+                  tab: tab,
+                  showSplitView: true,
+                ),
               ),
             ),
           ),
@@ -316,7 +329,9 @@ Future<void> main() async {
           content: [content[0], '', content[2], content[3]],
           bookNotes: BookNotes.empty,
           loadedLineFlags: const [true, false, true, true],
-          searchResultNavigation: initial ? (line: line, requestId: 100) : null,
+          searchResultNavigation: initial
+              ? (line: line, requestId: 100, isInitial: true)
+              : null,
         );
 
     Future<void> finishLoading(
@@ -386,6 +401,21 @@ Future<void> main() async {
       expect(find.byType(PanelOpenHandle), findsNothing);
     }, skip: !engineReady);
 
+    testWidgets('שחזור חיפוש בהערה מכבד חלונית שנשמרה סגורה', (tester) async {
+      final bloc = await pumpSplitedView(
+        tester,
+        initial: pendingState(initial: true),
+        savedPaneOpen: false,
+      );
+      await finishLoading(tester, bloc);
+      expect(find.byType(PanelOpenHandle), findsOneWidget);
+      expect(tab.toJson()['commentaryPaneOpen'], isFalse);
+
+      await openResult(tester, bloc, 1);
+      expect(find.byType(PanelOpenHandle), findsNothing);
+      expect(tab.toJson()['commentaryPaneOpen'], isTrue);
+    }, skip: !engineReady);
+
     testWidgets('שינוי שאילתה מבטל גם תוצאה ראשונית שטרם נטענה', (
       tester,
     ) async {
@@ -413,7 +443,7 @@ Future<void> main() async {
     }, skip: !engineReady);
 
     testWidgets(
-      'חלונית שנסגרה אינה נפתחת שוב מעצמה לאותה תוצאה',
+      'חלונית שנסגרה אינה נפתחת לאותה תוצאה גם בבנייה מחדש של הקורא',
       (tester) async {
         final bloc = await pumpSplitedView(tester);
         await openResult(tester, bloc, 0);
@@ -422,8 +452,12 @@ Future<void> main() async {
         // שינוי מצב שאינו תוצאה חדשה (הוספת מפרש) מריץ שוב את הבדיקה.
         bloc.add(const UpdateCommentators([kNotesCommentatorTitle, 'רש"י']));
         await tester.pumpAndSettle();
-
         expect(find.byType(PanelOpenHandle), findsOneWidget);
+
+        readerGeneration.value++;
+        await tester.pumpAndSettle();
+        expect(find.byType(PanelOpenHandle), findsOneWidget);
+        expect(tab.toJson()['commentaryPaneOpen'], isFalse);
       },
       skip: !engineReady,
     );
@@ -529,7 +563,7 @@ class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
       (event, emit) => emit(
         (state as TextBookLoaded).copyWith(
           searchResultNavigation: event is SelectSearchResult
-              ? (line: event.index!, requestId: ++_requestId)
+              ? (line: event.index!, requestId: ++_requestId, isInitial: false)
               : null,
           clearSearchResultNavigation: event is! SelectSearchResult,
           selectedIndex: event.index,

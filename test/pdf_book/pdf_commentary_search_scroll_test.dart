@@ -23,6 +23,7 @@ import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/widgets/commentary/commentary_content.dart';
+import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../support/search_engine_test_init.dart';
@@ -93,6 +94,134 @@ Future<void> main() async {
   });
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
+
+  group('המפרש הבא ב־PDF (#6183)', () {
+    for (final collapsed in [false, true]) {
+      testWidgets('סדר מוצג, סינון וקבוצה אחרונה; collapsed=$collapsed', (
+        tester,
+      ) async {
+        Link.clearContentCache();
+        tester.view.physicalSize = const Size(360, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final tab = _tab(index2: collapsed ? 61831 : 61830);
+        tab.activeCommentators = {_title(5), _title(2), _title(8)};
+        final key = GlobalKey<PdfCommentaryPanelState>();
+        addTearDown(tab.dispose);
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+        await tester.pumpWidget(
+          _wrap(
+            PdfCommentaryPanel(
+              key: key,
+              tab: tab,
+              linksCount: tab.links.length,
+              openBookCallback: (_) {},
+              fontSize: 18,
+              commentaryGroupsLoader: (links) async => [
+                for (final title in [_title(5), _title(2), _title(8)])
+                  LinkGroup(
+                    bookTitle: title,
+                    links: links.where((l) => l.path2 == '$title.txt').toList(),
+                  ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (collapsed) {
+          key.currentState!.toggleAllExpanded();
+          await tester.pumpAndSettle();
+        }
+        final next = find.byTooltip('המפרש הבא');
+        expect(next, findsOneWidget);
+        for (final title in [_title(2), _title(8)]) {
+          await tester.tap(next);
+          await tester.pumpAndSettle();
+          expect(find.byKey(ValueKey('h:$title')), findsOneWidget);
+          final content = find.byType(CommentaryContent);
+          expect(content, findsWidgets);
+        }
+        final button = find.ancestor(
+          of: next,
+          matching: find.byType(IconButton),
+        );
+        expect(tester.widget<IconButton>(button).onPressed, isNull);
+        expect(find.text(_title(1)), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('גלילת משטח מגע מחזירה את המפרש הבא לפעולה', (
+      tester,
+    ) async {
+      Link.clearContentCache();
+      tester.view.physicalSize = const Size(360, 300);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final tab = _tab(index2: 61832);
+      final titles = [for (var i = 1; i <= 8; i++) _title(i)];
+      tab.activeCommentators = titles.toSet();
+      addTearDown(tab.dispose);
+      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+      await tester.pumpWidget(
+        _wrap(
+          PdfCommentaryPanel(
+            tab: tab,
+            linksCount: tab.links.length,
+            openBookCallback: (_) {},
+            fontSize: 18,
+            commentaryGroupsLoader: (links) async => [
+              for (final link in links)
+                LinkGroup(
+                  bookTitle: link.path2.replaceAll('.txt', ''),
+                  links: [link],
+                ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final next = find.byTooltip('המפרש הבא');
+      for (final _ in titles.skip(1)) {
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+      }
+      final button = find.ancestor(of: next, matching: find.byType(IconButton));
+      expect(tester.widget<IconButton>(button).onPressed, isNull);
+
+      final list = find.byType(ScrollablePositionedList);
+      final positions = tester
+          .widget<ScrollablePositionedList>(list)
+          .itemPositionsListener!;
+      bool firstHeaderIsVisible() => positions.itemPositions.value.any(
+        (item) =>
+            item.index == 0 &&
+            item.itemTrailingEdge > 0 &&
+            item.itemLeadingEdge < 1,
+      );
+      expect(firstHeaderIsVisible(), isFalse);
+
+      final at = tester.getCenter(list);
+      final pad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      await pad.panZoomStart(at);
+      for (var step = 1; step <= 20; step++) {
+        await pad.panZoomUpdate(
+          at,
+          pan: Offset(0, 50.0 * step),
+          timeStamp: Duration(milliseconds: 16 * step),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await pad.panZoomEnd(timeStamp: const Duration(milliseconds: 336));
+      await tester.pumpAndSettle();
+
+      expect(firstHeaderIsVisible(), isTrue);
+      expect(tester.widget<IconButton>(button).onPressed, isNotNull);
+    });
+  });
 
   group('חיפוש חיצוני לאחר שינוי קטע המפרשים', () {
     late PdfBookTab tab;
@@ -241,6 +370,42 @@ Future<void> main() async {
         '${_title(1)}.txt',
       ]);
       expect(tester.takeException(), isNull);
+    }, skip: !engineReady);
+
+    testWidgets('מעבר קטע באותה שאילתה מסתיר מיד את המונה הקודם', (
+      tester,
+    ) async {
+      final nextContent = Completer<String>();
+      tab.links = [
+        _SearchLink(2, 1, Future.value('אמר אמר')),
+        _SearchLink(10, 2, nextContent.future),
+      ];
+      await tester.pumpWidget(panel(1, 9, externalSearch: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(FluentIcons.search_24_regular).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'אמר');
+      await finishSearch(tester);
+      expect(find.text('נמצאו 2 תוצאות'), findsOneWidget);
+      key.currentState!.navigateSearchNext();
+      await tester.pumpAndSettle();
+      expect(find.text('1/2'), findsOneWidget);
+
+      await tester.pumpWidget(panel(10, 19, externalSearch: false));
+      expect(find.text('1/2'), findsNothing);
+      expect(find.text('נמצאו 2 תוצאות'), findsNothing);
+      expect(find.text('אין תוצאות'), findsNothing);
+      key.currentState!.navigateToGlobalIndex(1);
+      expect(current.value, -1);
+      expect(total.value, 0);
+      expect(snippets.value, isEmpty);
+
+      nextContent.complete('אמר');
+      await finishSearch(tester);
+      expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
+      key.currentState!.navigateSearchNext();
+      await tester.pumpAndSettle();
+      expect(find.text('1/1'), findsOneWidget);
     }, skip: !engineReady);
 
     testWidgets('איפוס קטע אינו דורס שאילתה חדשה שנקבעת בסוף ה-frame', (
@@ -437,6 +602,10 @@ Future<void> main() async {
     }, skip: !engineReady);
 
     testWidgets('Enter בשדה החיפוש עובר לתוצאה הבאה', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final tab = _tab(index2: 2);
       addTearDown(tab.dispose);
 
@@ -465,6 +634,8 @@ Future<void> main() async {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();
       expect(find.textContaining('/$_groupCount'), findsNothing);
+      // issue #6152: לפני ניווט המונה מציג את מספר התוצאות.
+      expect(find.text('נמצאו $_groupCount תוצאות'), findsOneWidget);
 
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
@@ -477,6 +648,28 @@ Future<void> main() async {
         tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
         isTrue,
       );
+
+      await tester.enterText(find.byType(TextField), 'מילהשאינהקיימת');
+      tester
+          .state<PdfCommentaryPanelState>(find.byType(PdfCommentaryPanel))
+          .navigateSearchNext();
+      await tester.pump();
+      expect(find.textContaining('2/$_groupCount'), findsNothing);
+      expect(find.text('אין תוצאות'), findsNothing);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byIcon(FluentIcons.chevron_down_24_regular),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.text('אין תוצאות'), findsOneWidget);
     }, skip: !engineReady);
 
     testWidgets('מונה התוצאות לא חוטף את סימון הטקסט במפרשים (issue #2198)', (

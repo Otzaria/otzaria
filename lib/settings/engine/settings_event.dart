@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
@@ -284,6 +285,14 @@ class UpdateExternalResultsFirst extends SettingsEvent {
   List<Object?> get props => [externalResultsFirst];
 }
 
+class UpdateShowPersonalNotesInSearch extends SettingsEvent {
+  const UpdateShowPersonalNotesInSearch(this.visible);
+  final bool visible;
+
+  @override
+  List<Object?> get props => [visible];
+}
+
 class UpdateCommentaryPaneWidth extends SettingsEvent {
   final double commentaryPaneWidth;
 
@@ -309,6 +318,15 @@ class UpdateCopyHeaderFormat extends SettingsEvent {
 
   @override
   List<Object?> get props => [copyHeaderFormat];
+}
+
+class UpdateBookSortOrder extends SettingsEvent {
+  final BookSortOrder order;
+
+  const UpdateBookSortOrder(this.order);
+
+  @override
+  List<Object?> get props => [order];
 }
 
 class UpdateLibraryViewMode extends SettingsEvent {
@@ -375,15 +393,6 @@ class UpdatePdfBookViewByDefault extends SettingsEvent {
   List<Object?> get props => [pdfBookViewByDefault];
 }
 
-class UpdateTalmudBavliOpenFormat extends SettingsEvent {
-  final String talmudBavliOpenFormat;
-
-  const UpdateTalmudBavliOpenFormat(this.talmudBavliOpenFormat);
-
-  @override
-  List<Object?> get props => [talmudBavliOpenFormat];
-}
-
 class UpdateDownloadsWifiOnly extends SettingsEvent {
   const UpdateDownloadsWifiOnly(this.enabled);
   final bool enabled;
@@ -436,15 +445,6 @@ class UpdateUpdateCheckFrequency extends SettingsEvent {
 
   @override
   List<Object?> get props => [value];
-}
-
-class UpdateRestoreAllWindows extends SettingsEvent {
-  final bool enabled;
-
-  const UpdateRestoreAllWindows(this.enabled);
-
-  @override
-  List<Object?> get props => [enabled];
 }
 
 /// תיקיית הגיבוי שנבחרה; ריק = תיקיית ברירת המחדל.
@@ -532,6 +532,15 @@ class UpdateFullscreenAutoHideToolbar extends SettingsEvent {
 
   @override
   List<Object?> get props => [autoHide];
+}
+
+class UpdateOpenBooksInNewTab extends SettingsEvent {
+  final bool enabled;
+
+  const UpdateOpenBooksInNewTab(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
 }
 
 class UpdateReadingTabsPlacement extends SettingsEvent {

@@ -4,8 +4,16 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import sys
 import re
 import struct
+
+if __package__:
+    from ..ci.flutter_sdk_identity import read_sdk, verify_sdk
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import read_sdk, verify_sdk
+
 
 MODULES = {
     "linux": ("libpdfium.so", "libpdfium_printing.so", "libprinting_plugin.so"),
@@ -80,14 +88,15 @@ def binary_receipt(path, *, platform, architecture):
             "sha256": digest(path), **identity}
 
 
-def validate_bundle(report, *, executable, platform, architecture, commit):
+def validate_bundle(report, *, executable, platform, architecture, commit, sdk):
+    sdk = verify_sdk(sdk)
     require(platform in MODULES and architecture in ("x64", "arm64"),
             "Unsupported desktop architecture")
     require(re.fullmatch(r"[0-9a-f]{40}", commit) is not None,
             "Expected a full source commit")
     require(isinstance(report, dict) and report.get("status") == "passed"
             and report.get("platform") == platform and report.get("buildMode") == "profile"
-            and report.get("commit") == commit and report.get("flutterVersion") == "3.47.9"
+            and report.get("commit") == commit and report.get("flutterVersion") == sdk["frameworkVersion"]
             and report.get("errors") == [] and report.get("contractErrors") == [],
             "Missing successful current-commit installed-app report")
     require(type(report.get("pid")) is int and report["pid"] > 0
@@ -141,7 +150,7 @@ def validate_bundle(report, *, executable, platform, architecture, commit):
     require(receipts[0]["sha256"] != receipts[1]["sha256"],
             "pdfrx and printing must retain their separate PDFium binaries")
     return {"schemaVersion": 1, "status": "passed", "platform": platform,
-            "architecture": architecture, "commit": commit, "pid": report["pid"],
+            "architecture": architecture, "commit": commit, "sdk": sdk, "pid": report["pid"],
             "runId": report["runId"], "executable": executable_proof, "modules": receipts,
             "scope": "Native file headers and mapped PDF modules from the completed Q02 run"}
 
@@ -153,6 +162,7 @@ def main():
     parser.add_argument("--platform", choices=tuple(MODULES), required=True)
     parser.add_argument("--architecture", choices=("x64", "arm64"), required=True)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--flutter-json", type=Path, required=True)
     arguments = parser.parse_args()
     files = list(arguments.reports.glob("run-*/report.json"))
     require(len(files) == 1, "Expected exactly one fresh installed-app driver report")
@@ -160,7 +170,7 @@ def main():
     require(isinstance(raw, dict), "Expected an installed-app report object")
     result = validate_bundle(raw.get("installedPluginProbe"), executable=arguments.executable,
                              platform=arguments.platform, architecture=arguments.architecture,
-                             commit=arguments.commit)
+                             commit=arguments.commit, sdk=read_sdk(arguments.flutter_json))
     result.update(report=str(files[0].resolve()), reportSha256=digest(files[0]))
     print(json.dumps(result, indent=2))
 

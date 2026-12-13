@@ -9,6 +9,26 @@ typedef BookNoteReportTarget = ({
   String? singleNoteHtml,
 });
 
+/// מזהה ההערה שבחלונית לפי הקישור, גם כשגופן של שתי הערות זהה.
+BookNoteReportTarget? bookNotePreviewReportTarget(
+  List<String> content,
+  String url, {
+  required BookNotes bookNotes,
+}) {
+  final html = notes.inlineNoteFromPreviewUrl(content, url, dbNotes: bookNotes);
+  if (html == null) return null;
+  final parameters = Uri.parse(url).queryParameters;
+  final lineIndex = int.parse(parameters['line']!);
+  final noteIndex = int.parse(parameters['note']!);
+  return (
+    lineIndex: lineIndex,
+    singleNoteHtml: html,
+    contextText:
+        'הערת שוליים ${noteIndex + 1} (שורה ${lineIndex + 1}):\n'
+        '${bookNoteReportText(html)}',
+  );
+}
+
 /// מזהה הערה רק בין ההערות המוצגות; בחירה עמומה שומרת את כולן עם מיקומן.
 BookNoteReportTarget? bookNoteReportTarget({
   required List<String> content,

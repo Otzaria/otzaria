@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -42,8 +43,10 @@ import 'package:otzaria/text_book/view/text_book_search_screen.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:pdfrx/pdfrx.dart';
+
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
+
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 
 Future<void> main() async {
@@ -439,7 +442,7 @@ class _ReadyController extends PdfViewerController {
   @override
   PdfDocument get document => _Document();
   @override
-  void invalidate() {}
+  void invalidate({bool relayout = true}) {}
   @override
   FutureOr<T?> useDocument<T>(
     FutureOr<T> Function(PdfDocument) task, {
@@ -491,6 +494,8 @@ class _IdleIndex extends Fake implements TantivyDataProvider {
   final Future<SearchEngine> engine = Future.value(_EmptyEngine());
   @override
   final ValueNotifier<bool> isInitialized = ValueNotifier(false);
+  @override
+  final ValueNotifier<bool> indexResetFailed = ValueNotifier(false);
   @override
   final ValueNotifier<bool> isIndexing = ValueNotifier(false);
   @override

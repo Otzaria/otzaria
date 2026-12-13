@@ -19,7 +19,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "DownloadAssistant",
-            dependencies: ["AssistantUI"]
+            dependencies: ["AssistantUI", "AssistantCore"]
         ),
         // מצלם כל מסך ל-PNG, בעברית ובאנגלית (.github/workflows/macos-assistant-screenshots.yml).
         .executableTarget(

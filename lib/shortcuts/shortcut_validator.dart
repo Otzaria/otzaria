@@ -28,6 +28,13 @@ class ShortcutValidator {
   /// פתיחת רשימת קיצורי המקשים (הגדרות ← קיצורים), ללא ברירת מחדל.
   static const String openShortcutsListKey = 'key-shortcut-open-shortcuts-list';
 
+  /// הרחבה/כיווץ של כל המפרשים, כמו כפתור הסרגל — אופציונלי, ללא ברירת מחדל.
+  static const String toggleAllCommentariesKey =
+      'key-shortcut-toggle-all-commentaries';
+
+  /// חזרה לכרטיסייה האחרונה שנצפתה — אופציונלי, ללא ברירת מחדל.
+  static const String lastViewedTabKey = 'key-shortcut-last-viewed-tab';
+
   /// פתיחת חלון אוצריא נוסף — פעיל רק בפלטפורמה שתומכת בריבוי חלונות.
   static const String openNewWindowKey = 'key-shortcut-open-new-window';
 
@@ -36,6 +43,9 @@ class ShortcutValidator {
 
   /// רענון ספר אישי פתוח — סורק מחדש את תיקיית הקובץ שלו.
   static const String refreshBookKey = 'key-shortcut-refresh-book';
+
+  /// גלילה אוטומטית מהמיקום של הסמן, בלי גלגלת (משטח מגע).
+  static const String toggleAutoScrollKey = 'key-shortcut-toggle-autoscroll';
 
   /// דפדוף בין עמודי תיקון קוראים.
   static const String tikkunPrevPageKey = 'key-shortcut-tikkun-prev-page';
@@ -223,6 +233,7 @@ class ShortcutValidator {
     'key-shortcut-close-tab',
     'key-shortcut-close-all-tabs',
     'key-shortcut-restore-closed-tab',
+    lastViewedTabKey,
     'key-shortcut-search-tabs',
     'key-shortcut-open-reading-screen',
     'key-shortcut-open-new-search',
@@ -260,6 +271,7 @@ class ShortcutValidator {
     'key-shortcut-toggle-nav-pane',
     'key-shortcut-toggle-commentators-pane',
     'key-shortcut-open-commentators-tab',
+    toggleAllCommentariesKey,
     'key-shortcut-prev-segment',
     'key-shortcut-next-segment',
     'key-shortcut-prev-toc',
@@ -267,6 +279,7 @@ class ShortcutValidator {
     ...readerShortcutKeys,
     reportErrorKey,
     refreshBookKey,
+    toggleAutoScrollKey,
     // פתיחת כלים — אופציונלי, ללא ברירת מחדל (ראה openToolShortcutKeys).
     'key-shortcut-open-tool-calendar',
     'key-shortcut-open-tool-shamor-zachor',
@@ -306,6 +319,7 @@ class ShortcutValidator {
     'key-shortcut-close-tab': 'ctrl+w',
     'key-shortcut-close-all-tabs': 'ctrl+shift+w',
     'key-shortcut-restore-closed-tab': 'ctrl+shift+t',
+    lastViewedTabKey: '',
     'key-shortcut-search-tabs': 'ctrl+shift+a',
     'key-shortcut-open-reading-screen': 'ctrl+r',
     'key-shortcut-open-new-search': 'ctrl+shift+f',
@@ -342,6 +356,7 @@ class ShortcutValidator {
     'key-shortcut-toggle-nav-pane': 'ctrl+shift+l',
     'key-shortcut-toggle-commentators-pane': 'ctrl+shift+c',
     'key-shortcut-open-commentators-tab': '',
+    toggleAllCommentariesKey: '',
     'key-shortcut-prev-segment': 'alt+arrowup',
     'key-shortcut-next-segment': 'alt+arrowdown',
     'key-shortcut-prev-toc': 'alt+pageup',
@@ -352,6 +367,7 @@ class ShortcutValidator {
     prevTocReaderKey: 'ctrl+arrowright',
     reportErrorKey: 'ctrl+shift+r',
     refreshBookKey: 'f5',
+    toggleAutoScrollKey: 'alt+s',
     'key-shortcut-open-tool-calendar': '',
     'key-shortcut-open-tool-shamor-zachor': '',
     'key-shortcut-open-tool-measurements': '',
@@ -381,6 +397,7 @@ class ShortcutValidator {
     'key-shortcut-close-tab': 'סגור ספר נוכחי',
     'key-shortcut-close-all-tabs': 'סגור כל הספרים',
     'key-shortcut-restore-closed-tab': 'פתח כרטיסייה אחרונה שנסגרה',
+    lastViewedTabKey: 'חזרה לכרטיסייה האחרונה שנצפתה',
     'key-shortcut-search-tabs': 'חיפוש כרטיסיות',
     'key-shortcut-open-reading-screen': 'עיון',
     'key-shortcut-open-new-search': 'חיפוש חדש בכל הספרים',
@@ -417,6 +434,7 @@ class ShortcutValidator {
     'key-shortcut-toggle-nav-pane': 'פתח/סגור חלונית ניווט',
     'key-shortcut-toggle-commentators-pane': 'פתח/סגור חלונית מפרשים',
     'key-shortcut-open-commentators-tab': 'פתח כרטיסיית מפרשים',
+    toggleAllCommentariesKey: 'הרחב/כווץ את כל המפרשים',
     'key-shortcut-prev-segment': 'הקטע הקודם',
     'key-shortcut-next-segment': 'הקטע הבא',
     'key-shortcut-prev-toc': 'הדף/פרק הקודם',
@@ -427,6 +445,7 @@ class ShortcutValidator {
     prevTocReaderKey: 'הדף/פרק הקודם (באזור הקריאה)',
     reportErrorKey: 'דווח על טעות בספר',
     refreshBookKey: 'רענון ספר אישי',
+    toggleAutoScrollKey: 'גלילה אוטומטית (הפעלה/עצירה)',
     'key-shortcut-open-tool-calendar': 'פתיחת לוח שנה',
     'key-shortcut-open-tool-shamor-zachor': 'פתיחת שמור וזכור',
     'key-shortcut-open-tool-measurements': 'פתיחת מדות ושיעורים',
@@ -530,10 +549,10 @@ class ShortcutValidator {
     if (normalizedDefaultKey.isEmpty) return false;
     for (final key in shortcutKeys) {
       if (key == settingKey) continue;
-      // ברירת המחדל החדשה של הרענון מפנה מקום ל-F5 של תוסף קיים.
-      if (key == refreshBookKey &&
-          normalizedDefaultKey == _defaultShortcuts[refreshBookKey] &&
-          !Settings.containsKey(refreshBookKey)) {
+      // ברירות המחדל של רענון וגלילה אוטומטית מפנות מקום לקיצור של תוסף.
+      if ((key == refreshBookKey || key == toggleAutoScrollKey) &&
+          normalizedDefaultKey == _defaultShortcuts[key] &&
+          !Settings.containsKey(key)) {
         continue;
       }
       if (_pluginShortcuts.containsKey(key)) {

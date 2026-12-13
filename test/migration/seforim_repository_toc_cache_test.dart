@@ -1408,8 +1408,7 @@ void main() {
         expect(
           results.map((r) => r['reference']),
           ['בית יוסף אורח חיים סימן ה', 'בית יוסף יורה דעה סימן ה'],
-          reason:
-              'הציטוט מדלג על רמת החלק — כמו "בית יוסף אורח חיים סימן ה" שכן עובד',
+          reason: 'הציטוט מדלג על רמת החלק — כמו "בית יוסף אורח חיים סימן ה" שכן עובד',
         );
       },
     );
@@ -1547,6 +1546,223 @@ void main() {
       await lru.getTocEntriesForReference(b, 'ספר 1');
       expect(lru.debugTocCachedBookIds, [b]);
       expect(lru.debugTocCacheEntryCount, 4);
+    });
+  });
+
+  group('מספר סודר וכתיב מקובל בכותרות', () {
+    Future<int> buildFlatBook(String title, List<String> headings) async {
+      final bookId = await createBook(await createCategory(), title);
+      await insertLines(bookId, [for (final h in headings) 'l $h']);
+      for (var i = 0; i < headings.length; i++) {
+        await insertToc(
+          bookId: bookId,
+          lineIndex: i,
+          text: headings[i],
+          level: 1,
+        );
+      }
+      await repository.updateTocEntryLineIdsByLineIndex(bookId);
+      return bookId;
+    }
+
+    Future<List<String>> refsFor(
+      int bookId,
+      String title,
+      List<String> tokens, {
+      bool completeOnly = true,
+    }) async => [
+      for (final r in await repository.getTocEntriesForReference(
+        bookId,
+        title,
+        queryTokens: tokens,
+      ))
+        if (!completeOnly || r['partialMatch'] != true)
+          r['reference'] as String,
+    ];
+
+    test('"חלק ראשון" נתפסת גם ב"א" וב"חלק א"', () async {
+      const title = 'משפטי שבועות';
+      final bookId = await buildFlatBook(title, [
+        'פתח דבר',
+        'מבוא',
+        'חלק ראשון',
+        'חלק שני',
+        'הוספות',
+      ]);
+      for (final tokens in [
+        ['א'],
+        ['חלק', 'א'],
+        ['חלק', 'ראשון'],
+      ]) {
+        expect(await refsFor(bookId, title, tokens), [
+          '$title חלק ראשון',
+        ], reason: '$tokens');
+      }
+      expect(await refsFor(bookId, title, ['חלק', 'ב']), ['$title חלק שני']);
+    });
+
+    test('"שער א" במשפטי שבועות מגיע ל"חלק ראשון" (#5697)', () async {
+      for (final title in ['משפטי שבועות', 'משפטי שבועות (נוסח כתב היד)']) {
+        final bookId = await buildFlatBook(title, [
+          'פתח דבר',
+          'חלק ראשון',
+          'חלק שני',
+        ]);
+        expect(await refsFor(bookId, title, ['שער', 'א']), [
+          '$title חלק ראשון',
+        ], reason: title);
+        expect(await refsFor(bookId, title, ['שער', 'ב']), [
+          '$title חלק שני',
+        ], reason: title);
+        expect(await refsFor(bookId, title, ['חלק', 'א']), [
+          '$title חלק ראשון',
+        ], reason: title);
+        expect(await refsFor(bookId, title, ['שער', 'ג']), isEmpty);
+      }
+    });
+
+    test('"שער" אינו מתאים ל"חלק" בספר בלי כינוי', () async {
+      const title = 'ספר אחר';
+      final bookId = await buildFlatBook(title, ['חלק ראשון', 'חלק שני']);
+      expect(await refsFor(bookId, title, ['שער', 'א']), isEmpty);
+    });
+
+    test('אות בשם ספר עם מספר סודר אינה מספקת מיקום', () async {
+      const title = 'ספר חלק ראשון ב';
+      final bookId = await createBook(await createCategory(), title);
+      await insertLines(bookId, ['מבוא', 'סימן ג']);
+      final intro = await insertToc(
+        bookId: bookId,
+        lineIndex: 0,
+        text: 'מבוא',
+        level: 1,
+      );
+      await insertToc(
+        bookId: bookId,
+        lineIndex: 1,
+        text: 'סימן ג',
+        level: 2,
+        parentId: intro,
+      );
+      await repository.updateTocEntryLineIdsByLineIndex(bookId);
+      expect(await refsFor(bookId, title, ['ב', 'ג']), isEmpty);
+    });
+
+    test('מילה סודרת שייכת לשער שצוין גם כשהיא מופיעה בילד', () async {
+      const title = 'ספר בדיקה';
+      final bookId = await createBook(await createCategory(), title);
+      await insertLines(bookId, ['שער ראשון', 'חלק ראשון']);
+      final gate = await insertToc(
+        bookId: bookId,
+        lineIndex: 0,
+        text: 'שער ראשון',
+        level: 1,
+      );
+      await insertToc(
+        bookId: bookId,
+        lineIndex: 1,
+        text: 'חלק ראשון',
+        level: 2,
+        parentId: gate,
+      );
+      await repository.updateTocEntryLineIdsByLineIndex(bookId);
+      expect(await refsFor(bookId, title, ['שער', 'ראשון']), [
+        '$title שער ראשון',
+      ]);
+    });
+
+    test('צורה מילולית קודמת למספר בתוכן העניינים של אותו ספר', () async {
+      const title = 'לישרים תהילה';
+      final bookId = await buildFlatBook(title, ['חלק ב', 'חלק ג', 'חלק שני']);
+      expect(await refsFor(bookId, title, ['חלק', 'שני']), [
+        '$title חלק שני',
+      ]);
+      expect(await refsFor(bookId, title, ['חלק', 'ב']), ['$title חלק ב']);
+      expect(await refsFor(bookId, title, ['חלק', 'שלישי']), [
+        '$title חלק ג',
+      ]);
+      expect(await refsFor(bookId, title, ['חלק', 'רביעי']), isEmpty);
+    });
+
+    test('כותרת שורש שזהה לשם הספר אינה מספקת מספר מיקום', () async {
+      const title = 'פרק ראשון - מסעי יהודה';
+      final bookId = await buildFlatBook(title, [title]);
+      expect(await refsFor(bookId, title, ['א']), isEmpty);
+    });
+
+    test('מספר סודר בתוכן חלופי, לפני ואחרי בניית האינדקס', () async {
+      const title = 'לישרים תהילה';
+      final bookId = await buildFlatBook(title, ['חלק ב', 'חלק ג', 'חלק שני']);
+      final db = await database.database;
+      db.execute(
+        'INSERT INTO alt_toc_structure (bookId, key, title) '
+        "VALUES (?, 'Topic', 'Topic')",
+        [bookId],
+      );
+      db.execute(
+        'INSERT INTO alt_toc_entry (structureId, textId, level, lineId) '
+        'SELECT ?, textId, level, lineId FROM tocEntry WHERE bookId = ?',
+        [db.lastInsertRowId, bookId],
+      );
+
+      Future<List<Object?>> refs(List<String> tokens) async =>
+          (await repository.getAltTocEntriesForReference(
+            bookId,
+            title,
+            queryTokens: tokens,
+          )).map((row) => row['reference']).toList();
+      Future<void> checkMatches() async {
+        expect(await refs(['חלק', 'שני']), ['חלק שני']);
+        expect(await refs(['חלק', 'שלישי']), ['חלק ג']);
+        expect(await refs(['חלק', 'רביעי']), isEmpty);
+      }
+
+      await checkMatches();
+      final build = repository.beginAltTocFlatIndex();
+      while (!await build.step()) {}
+      repository.attachAltTocIndex(build.index);
+      await checkMatches();
+    });
+
+    test('"פרשת שמיני" אינה נמצאת ב"ח"', () async {
+      const title = 'ויקרא';
+      final bookId = await buildFlatBook(title, ['פרשת צו', 'פרשת שמיני']);
+      expect(
+        await refsFor(bookId, title, ['ח'], completeOnly: false),
+        isNot(contains('$title פרשת שמיני')),
+      );
+    });
+
+    test('"פב" מגיע ל"פרק שני"', () async {
+      const title = 'ספר בדיקה';
+      final bookId = await buildFlatBook(title, ['פרק ראשון', 'פרק שני']);
+      expect(await refsFor(bookId, title, ['פב']), ['$title פרק שני']);
+    });
+
+    test('"סימן ז״ך" וטו״ב נמצאים במספר הרגיל', () async {
+      const title = 'ברכי יוסף';
+      final bookId = await buildFlatBook(title, [
+        'סימן טז',
+        'סימן טו״ב',
+        'סימן כו',
+        'סימן ז״ך',
+      ]);
+      expect(await refsFor(bookId, title, ['כז']), ['$title סימן ז״ך']);
+      expect(await refsFor(bookId, title, ['כו']), ['$title סימן כו']);
+      expect(await refsFor(bookId, title, ['יז']), ['$title סימן טו״ב']);
+    });
+
+    test('מספר שנגזר ממספר סודר אינו מציף התאמה למספר ככתבו', () async {
+      const title = 'מנורת המאור';
+      final bookId = await buildFlatBook(title, [
+        'הקדמה [א]',
+        'חלק ראשון',
+        'חלק שני',
+      ]);
+      expect(await refsFor(bookId, title, ['א']), ['$title הקדמה [א]']);
+      expect(await refsFor(bookId, title, ['חלק', 'א']), [
+        '$title חלק ראשון',
+      ]);
     });
   });
 }

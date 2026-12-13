@@ -1,12 +1,17 @@
 #Requires -Version 7.0
 param(
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Commit,
-    [string]$FlutterVersion = '3.47.9',
+    [string]$FlutterVersion = '',
     [ValidateSet('x64', 'arm64')][string]$Architecture = 'x64'
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'This launcher requires Windows process trace events.' }
+if ([string]::IsNullOrWhiteSpace($FlutterVersion)) {
+    $versionText = (& flutter --version --machine | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw 'Reading the Flutter SDK version failed.' }
+    $FlutterVersion = ($versionText.Substring($versionText.IndexOf('{')) | ConvertFrom-Json).frameworkVersion
+}
 Import-Module (Join-Path $PSScriptRoot 'installed_plugin_windows_exit.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'installed_plugin_windows_diagnostics.psm1') -Force
 

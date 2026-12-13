@@ -1,49 +1,112 @@
 {
-  "schema": 1,
-  "engineRevision": "89c39edfdfae2949f6806e4a315c0c08522238b7",
-  "patchSha256": {
-    "windows-numpad.patch": "544bd5c5799b8227636c3e4b53f36ff184f334003cf09b2552f8a54ff88b4a57",
-    "skia-style.patch": "02b37d56b7ab6e82814f22d0b7653908f65f836077bfa22ccfe540c94c88debb"
+  "schema": 2,
+  "repository": "palmoni5/flutter",
+  "frameworkRevision": "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626",
+  "frameworkTree": "a3c0541d5f59a9efe8060a85eae2f1b8cae1a161",
+  "engineRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
+  "sourceCommit": "eebeb072a742554c4ebce4ae09158455578afa7b",
+  "compiledContentHash": "ecb4256ac52e7073bbf8d0ee0819c9973c73d72c",
+  "assemblyCommit": "ee4f909a9966ce03bf82143bd741d135fa98bc34",
+  "sdkReleaseUrl": "https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-sdk.1",
+  "releaseUrl": "https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-native.1",
+  "historicalReleaseApproval": false,
+  "nativeModeScope": {
+    "windowsRelease": "custom",
+    "windowsDebug": "official",
+    "windowsProfile": "official",
+    "flutterTester": "official"
   },
-  "releases": [
-    {
-      "patches": [],
-      "url": "https://github.com/Y-PLONI/flutter/releases/download/otzaria-3.47.9-a11y.1",
-      "sha256": {
-        "x64": "47600fb0bab510e6adebdaca117fdcaf7cabf67fb91d768a373276315a1305a3",
-        "arm64": "5b12b1e6f66f3b8220ac1e14b95a359edbe43cdb869557b986e2dd65ca8f3569"
-      }
+  "architectures": {
+    "x64": {
+      "sdkArchive": {
+        "name": "flutter-otzaria-3.50.1-windows-x64-native-test-candidate.zip",
+        "sha256": "b5b502406ff598b09f82738f6bf6170e393412f6799cedf8d05c868132b674fb",
+        "bytes": 771238174
+      },
+      "engineArchive": {
+        "name": "flutter_windows-windows-x64-release.zip",
+        "sha256": "185450e137292db5e65ebdd934b07213e2bc413f218b2475d0c6157974b6050f",
+        "bytes": 70045446
+      },
+      "engineBinarySha256": {
+        "flutter_windows.dll": "a4a7a9951d573336697555cdcca13c2a561d9d9b62b60de6872f7ba95f388e7c",
+        "flutter_windows.dll.exp": "f23c94d9b226361474ae3b24ea4430ae058ba518b5a1e21ccbcd1c5a5aed33d3",
+        "flutter_windows.dll.lib": "2ead86b9b2941c961557e8455e4a55ff51197590bf69e26a6bc5d8bc681a511b",
+        "flutter_windows.dll.pdb": "f4ab381369ed7592fc2ae15126441588ed6fdf2f0da892d078b2fa5c8ea561b3"
+      },
+      "overlayManifestSha256": "77b1ab248a299ecfe944131811c4ba5546c19db033f8b14a0f6c25254b6ba2bc",
+      "candidateGateSha256": "ee860550ae35d0430326b331fc2db31b50891d2b1ceb56fa0ad803ea483c9465",
+      "combinedSmokeSha256": "40c3887c1fb0737cb7a5c7ab8a780b621aacbb07dfc97d14f008ba84323c8dd4"
     },
-    {
-      "patches": [
-        "windows-numpad.patch"
-      ],
-      "url": "https://github.com/Y-PLONI/flutter/releases/download/otzaria-3.47.9-a11y-numpad.1",
-      "sha256": {
-        "x64": "76efdd1bf523c7944c292bb9179dca95e5d8a2faec78b4da8f0aaa06616e77c8",
-        "arm64": "63a2fd903284411cd32d1e1ebbd643bdd3ab35b3e8f07f85ebbff188f839880c"
-      }
-    },
-    {
-      "patches": [
-        "skia-style.patch"
-      ],
-      "url": "https://github.com/Y-PLONI/flutter/releases/download/otzaria-3.47.9-a11y-skia.1",
-      "sha256": {
-        "x64": "ce1604d9aef694673dbac26799368846bf3385bf91acf6ef62522053139f29c4",
-        "arm64": "037b8cd3fe3f7e3bd7c768b49d62254f6cf50f24bc8eb630d220b5842cbaf7e5"
-      }
-    },
-    {
-      "patches": [
-        "skia-style.patch",
-        "windows-numpad.patch"
-      ],
-      "url": "https://github.com/Y-PLONI/flutter/releases/download/otzaria-3.47.9-a11y-skia-numpad.1",
-      "sha256": {
-        "x64": "9d0ffd637cfaecc0c09485804bfd13ade5696eecf805ecec5cc89b22f13b1670",
-        "arm64": "613095605724ec93884304841263e0522a82ed4a1e122fcf5dfde97fc36bef09"
-      }
+    "arm64": {
+      "sdkArchive": {
+        "name": "flutter-otzaria-3.50.1-windows-arm64-native-test-candidate.zip",
+        "sha256": "67c4bd04fbd7cbd8212c5369154218d515f0946297bc00120842671f53ed0c91",
+        "bytes": 688640908
+      },
+      "engineArchive": {
+        "name": "flutter_windows-windows-arm64-release.zip",
+        "sha256": "557289ae18b0d791d33b3a7cf51888a7df10604e44683732602a34c88240a601",
+        "bytes": 66264577
+      },
+      "engineBinarySha256": {
+        "flutter_windows.dll": "1434034d7a242abdae411f0bcb42a98c7b6e5d66c4400d3d8c11f2ddb6a8c50f",
+        "flutter_windows.dll.exp": "54bbb55701817a27d20350f8e0aeee3759f7b37f15ee36d0cb4964702242a3fd",
+        "flutter_windows.dll.lib": "8bd7b9f0b1d10e275f40074156de6f2ae47e05ff6821f6911cf4b608146d385f",
+        "flutter_windows.dll.pdb": "a8af99ead09495b8b949fca890e662837dda26d2f44d5ea8509c4735cbdf1066"
+      },
+      "overlayManifestSha256": "74820069764b3e8538d3247b09ba99df4dde34d0c98081ba8e78b9e866246d9f",
+      "candidateGateSha256": "c9559c3b82f0d6863de60b0380ed00cbd46deb625e686c1f1ceff71e38909cd7",
+      "combinedSmokeSha256": "29cd597d0a24bbaa6dc9bafc63664cce5b952d7f6c5d48c1d870ac6a86d21d44"
     }
-  ]
+  },
+  "legacy": {
+    "schema": 1,
+    "engineRevision": "89c39edfdfae2949f6806e4a315c0c08522238b7",
+    "patchSha256": {
+      "windows-numpad.patch": "544bd5c5799b8227636c3e4b53f36ff184f334003cf09b2552f8a54ff88b4a57",
+      "skia-style.patch": "02b37d56b7ab6e82814f22d0b7653908f65f836077bfa22ccfe540c94c88debb"
+    },
+    "releases": [
+      {
+        "patches": [],
+        "url": "https://github.com/Y-PLONI/flutter/releases/download/otzaria-3.47.9-a11y.1",
+        "sha256": {
+          "x64": "47600fb0bab510e6adebdaca117fdcaf7cabf67fb91d768a373276315a1305a3",
+          "arm64": "5b12b1e6f66f3b8220ac1e14b95a359edbe43cdb869557b986e2dd65ca8f3569"
+        }
+      },
+      {
+        "patches": [
+          "windows-numpad.patch"
+        ],
+        "url": "https://github.com/Y-PLONI/flutter/releases/download/otzaria-3.47.9-a11y-numpad.1",
+        "sha256": {
+          "x64": "76efdd1bf523c7944c292bb9179dca95e5d8a2faec78b4da8f0aaa06616e77c8",
+          "arm64": "63a2fd903284411cd32d1e1ebbd643bdd3ab35b3e8f07f85ebbff188f839880c"
+        }
+      },
+      {
+        "patches": [
+          "skia-style.patch"
+        ],
+        "url": "https://github.com/Y-PLONI/flutter/releases/download/otzaria-3.47.9-a11y-skia.1",
+        "sha256": {
+          "x64": "ce1604d9aef694673dbac26799368846bf3385bf91acf6ef62522053139f29c4",
+          "arm64": "037b8cd3fe3f7e3bd7c768b49d62254f6cf50f24bc8eb630d220b5842cbaf7e5"
+        }
+      },
+      {
+        "patches": [
+          "skia-style.patch",
+          "windows-numpad.patch"
+        ],
+        "url": "https://github.com/Y-PLONI/flutter/releases/download/otzaria-3.47.9-a11y-skia-numpad.1",
+        "sha256": {
+          "x64": "9d0ffd637cfaecc0c09485804bfd13ade5696eecf805ecec5cc89b22f13b1670",
+          "arm64": "613095605724ec93884304841263e0522a82ed4a1e122fcf5dfde97fc36bef09"
+        }
+      }
+    ]
+  }
 }

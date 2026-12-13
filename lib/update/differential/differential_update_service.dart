@@ -175,8 +175,11 @@ class PreparedDifferentialUpdate {
 
 /// מוריד קובץ ל-[target]. מוזרק כדי שבדיקות לא ייגשו לרשת.
 /// [expectedSize] הוא הגודל שה-release מדווח, לאימות הורדה שנקטעה.
-typedef PackageDownloader =
-    Future<File> Function(String url, File target, {int? expectedSize});
+typedef PackageDownloader = Future<File> Function(
+  String url,
+  File target, {
+  int? expectedSize,
+});
 
 /// איתור החבילה, הורדתה ובנייה מאומתת ב-staging. חבילת הקבצים המלאים
 /// יורדת **רק** אם ערך כלשהו נכשל; כל כשל מחזיר למתקין המלא.
@@ -247,6 +250,7 @@ class DifferentialUpdateService {
       preparedRoot: preparedRoot,
       treeFs: treeFs,
       allowUnmanagedFiles: allowUnmanagedFiles,
+      expectedToReleaseTag: toReleaseTag,
     );
     final staged = await engine.prepare(
       patchFile,

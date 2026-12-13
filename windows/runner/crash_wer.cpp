@@ -14,6 +14,7 @@
 
 #include "crash_wer_context.h"
 #include "image_identity.h"
+#include "in_page_error.h"
 #include "incident_context.h"
 
 namespace {
@@ -144,6 +145,9 @@ std::string BuildRecord(const CrashWerContext& context, uint32_t incident_contex
   if (context.version[0] != '\0') {
     report += std::string("Version: ") + context.version + "\n";
   }
+  snprintf(line, sizeof(line), "Pid: %lu\n",
+           static_cast<unsigned long>(::GetProcessId(process)));
+  report += line;
   snprintf(line, sizeof(line), "Exception code: 0x%08lx\n",
            static_cast<unsigned long>(record.ExceptionCode));
   report += line;
@@ -157,6 +161,7 @@ std::string BuildRecord(const CrashWerContext& context, uint32_t incident_contex
              static_cast<unsigned long long>(record.ExceptionInformation[0]));
     report += line;
   }
+  AppendInPageError(process, record, &report);
   report += ::GetThreadId(info.hThread) == context.main_thread_id
                 ? "Thread: main\n"
                 : "Thread: other\n";

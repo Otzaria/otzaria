@@ -146,7 +146,9 @@ class SemanticResultsPage {
   final String? fallbackKind;
   final int latencyMs;
   final int totalCount;
-  final int lexicalTotalCount;
+
+  /// Null when the engine skipped the independent lexical count.
+  final int? lexicalTotalCount;
   final int? groupCount;
   final bool countsAreExact;
   final bool truncated;

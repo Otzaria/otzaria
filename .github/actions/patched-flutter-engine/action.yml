@@ -1,67 +1,37 @@
-name: Install patched Flutter Windows engine
+name: Verify patched Flutter Windows engine
 description: >
-  Replaces the release-mode flutter_windows.dll (with its .pdb, .lib and .exp)
-  in the Flutter SDK cache with the pinned build matching the repository's engine
-  patches, retaining the accessibility fixes. Rejects mismatched source patches,
-  archive checksums and Flutter engine revisions.
+  Verifies the permanent combined SDK, its original stock backups and protected
+  debug/profile/tester inputs. Repeated calls preserve the same release overlay.
 
 inputs:
   arch:
-    description: Windows target architecture, x64 or arm64.
+    description: Native Windows target architecture, x64 or arm64.
     required: true
 
 runs:
   using: composite
   steps:
-    - name: Replace flutter_windows.dll in the Flutter cache
+    - name: Verify the permanent native engine before and after precache
       shell: pwsh
       env:
         ENGINE_ARCH: ${{ inputs.arch }}
-        ENGINE_REVISION: 89c39edfdfae2949f6806e4a315c0c08522238b7
+        ENGINE_SELECTOR: ${{ github.action_path }}/../../scripts/patched-engine-release.cjs
+        SDK_VERIFIER: ${{ github.action_path }}/../../../tool/ci/windows_sdk.py
       run: |
         $ErrorActionPreference = 'Stop'
-
-        $versionText = flutter --version --machine | Out-String
-        if ($LASTEXITCODE -ne 0) { throw 'flutter --version failed' }
-        $version = $versionText.Substring($versionText.IndexOf('{')) | ConvertFrom-Json
-        if ($version.engineRevision -ne $env:ENGINE_REVISION) {
-          throw "Patched engine is built for $env:ENGINE_REVISION but Flutter uses $($version.engineRevision). Rebuild it or remove this step."
-        }
-        $selectionText = node .github/scripts/patched-engine-release.cjs $env:ENGINE_ARCH $version.engineRevision
-        if ($LASTEXITCODE -ne 0) { throw 'Selecting the verified engine patch set failed' }
+        if ($env:FLUTTER_HOST_ARCH -cne $env:ENGINE_ARCH) { throw 'The SDK and native target architectures differ.' }
+        if ([string]::IsNullOrWhiteSpace($env:FLUTTER_ROOT)) { throw 'Run setup-flutter before verifying the native engine.' }
+        $report = Join-Path $env:RUNNER_TEMP "otzaria-permanent-engine-$env:ENGINE_ARCH.json"
+        python $env:SDK_VERIFIER verify --sdk "$env:FLUTTER_ROOT" --arch "$env:ENGINE_ARCH" --precache --output "$report"
+        if ($LASTEXITCODE -ne 0) { throw 'Permanent SDK/native integrity verification failed.' }
+        $verified = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+        $selectionText = node $env:ENGINE_SELECTOR $env:ENGINE_ARCH $verified.compatibilityEngineVersion
+        if ($LASTEXITCODE -ne 0) { throw 'Selecting the permanent native release failed.' }
         $selection = $selectionText | ConvertFrom-Json
-        $expectedSha = $selection.sha256
-        $releaseUrl = $selection.releaseUrl
-
-        # מוריד את ארטיפקטי Windows עכשיו: אחרת flutter build מחלץ אותם מחדש מעל הקבצים שלנו.
-        flutter precache --windows
-        if ($LASTEXITCODE -ne 0) { throw 'flutter precache --windows failed' }
-        $engineDir = Join-Path $version.flutterRoot "bin\cache\artifacts\engine\windows-$env:ENGINE_ARCH-release"
-        if (-not (Test-Path (Join-Path $engineDir 'flutter_windows.dll'))) {
-          throw "Official engine not found in $engineDir"
+        if ($selection.dllSha256 -cne $verified.engineDllSha256 -or
+            $selection.sourceCommit -cne $verified.customEngineSourceCommit -or
+            $selection.frameworkRevision -cne $verified.frameworkRevision) {
+          throw 'The selected release and installed SDK provenance differ.'
         }
-
-        $name = "flutter_windows-windows-$env:ENGINE_ARCH-release.zip"
-        $zip = Join-Path $env:RUNNER_TEMP $name
-        curl.exe -fsSL --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 30 -o $zip "$releaseUrl/$name"
-        if ($LASTEXITCODE -ne 0) { throw "Download of $name failed" }
-        $actualSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
-        if ($actualSha -ne $expectedSha) {
-          throw "SHA-256 mismatch for $name`: expected $expectedSha, got $actualSha"
-        }
-
-        $unpacked = Join-Path $env:RUNNER_TEMP "patched-engine-$env:ENGINE_ARCH"
-        Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -Force
-        foreach ($file in 'flutter_windows.dll', 'flutter_windows.dll.pdb', 'flutter_windows.dll.lib', 'flutter_windows.dll.exp') {
-          Copy-Item -LiteralPath (Join-Path $unpacked $file) -Destination (Join-Path $engineDir $file) -Force
-        }
-
-        $dll = Join-Path $engineDir 'flutter_windows.dll'
-        $dllSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $dll).Hash.ToLowerInvariant()
-        flutter precache --windows
-        if ($LASTEXITCODE -ne 0) { throw 'flutter precache --windows failed' }
-        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $dll).Hash.ToLowerInvariant() -ne $dllSha) {
-          throw 'flutter precache replaced the patched flutter_windows.dll'
-        }
-        "PATCHED_FLUTTER_DLL_SHA256=$dllSha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-        Write-Host "Patched flutter_windows.dll ($env:ENGINE_ARCH, patches $($selection.patches -join ', '), sha256 $dllSha) installed in $engineDir"
+        "PATCHED_FLUTTER_DLL_SHA256=$($verified.engineDllSha256)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        Write-Host "Verified $env:ENGINE_ARCH release engine $($selection.sourceCommit): $($verified.engineDllSha256)"

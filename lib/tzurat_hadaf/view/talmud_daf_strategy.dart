@@ -1,7 +1,47 @@
+import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
+
+import 'dart:async';
+
+import '../repository/daf_source_coverage.dart';
+
+import 'package:otzaria/book_protection/models/book_protection.dart';
+
+import '../models/talmud_daf_ref.dart';
+
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/messages/common_messages.dart';
+import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+import 'package:otzaria/models/links.dart';
+import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/commentary/links_list_view.dart';
+import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
+import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/printing/reader_print_delegate.dart';
+import 'package:otzaria/printing/view/printing_screen.dart';
+import 'package:otzaria/text_book/view/reader_print_actions.dart'
+    show showPrintingScreen;
+import 'package:otzaria/text_display/text_display_exports.dart';
+
+import '../models/daf_reader_actions.dart';
+import '../models/daf_reader_geometry.dart';
+import '../repository/daf_commentary_repository.dart';
+import 'daf_print.dart';
+import 'daf_print_range.dart';
+
+import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/view/strategies/text_book_view_strategy.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
+import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
@@ -12,9 +52,6 @@ import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 /// מצב תצוגה של ספר טקסט: מסכת בבלי בצורת הדף.
-///
-/// אינו רשום במנגנון האסטרטגיות; החיבור (הגדרה, מסך הספר, נתיב המסד) נעשה
-/// בשלב השילוב.
 class TalmudDafStrategyImpl extends TextBookViewStrategy {
   TalmudDafStrategyImpl({required this.dbPath});
 
@@ -22,12 +59,21 @@ class TalmudDafStrategyImpl extends TextBookViewStrategy {
 
   @override
   Widget buildView(BuildContext context, TextBookViewConfig config) {
+    final state = config.tab.bloc.state;
     return TalmudDafBookView(
       key: ValueKey((dbPath, config.tab.book)),
       dbPath: dbPath,
       book: config.tab.book,
+      tableOfContents: state is TextBookLoaded ? state.tableOfContents : null,
       textIndex: config.tab.index,
       lineCount: config.content.length,
+      lines: config.tab.lines,
+      tab: config.tab,
+      openBookCallback: config.openBookCallback,
+      initialSidebarTabIndex: config.pageShapeSidebarTabNotifier?.value,
+      sidebarTabNotifier: config.pageShapeSidebarTabNotifier,
+      focusKey: config.tab,
+      settingsKey: PerBookSettings.bookKey(config.tab.book),
       // השורות שבעמוד קובעות את כותרת הלשונית ואת הקישורים הגלויים.
       onVisibleLinesChanged: (lines) =>
           config.tab.bloc.add(UpdateVisibleIndecies(lines)),
@@ -44,13 +90,34 @@ class TalmudDafBookView extends StatefulWidget {
     required this.book,
     required this.textIndex,
     required this.lineCount,
+    this.lines,
+    this.tab,
+    this.openBookCallback,
+    this.initialSidebarTabIndex,
+    this.sidebarTabNotifier,
+    this.focusKey,
+    this.settingsKey,
     this.onVisibleLinesChanged,
+    this.tableOfContents,
   });
+
+  /// תוכן העניינים שכבר נטען בלשונית.
+  final List<TocEntry>? tableOfContents;
 
   final String dbPath;
   final TextBook book;
   final int textIndex;
   final int lineCount;
+
+  /// הניווט של הלשונית. כל עוד התצוגה פתוחה, ניווט לשורה (תוכן עניינים,
+  /// חיפוש, קישור, היסטוריה) עובר לעמוד שלה, ודפדוף מדווח בו את מקום הקריאה.
+  final LineScrollController? lines;
+  final TextBookTab? tab;
+  final void Function(OpenedTab)? openBookCallback;
+  final int? initialSidebarTabIndex;
+  final ValueNotifier<int?>? sidebarTabNotifier;
+  final Object? focusKey;
+  final String? settingsKey;
   final ValueChanged<List<int>>? onVisibleLinesChanged;
 
   @override
@@ -58,25 +125,561 @@ class TalmudDafBookView extends StatefulWidget {
 }
 
 class _TalmudDafBookViewState extends State<TalmudDafBookView> {
-  late final Future<TalmudDafLocation?> _location = _locate();
+  late Future<TalmudDafLocation?> _location = _locate();
 
   /// החיבור שנפתח לאיתור העמוד נשמר עד שהמסך נסגר, כך ש-[TalmudDafView]
   /// מקבל את אותו חיבור פתוח ואינו קורא ומאמת את המסד שוב.
   TalmudDafRepository? _held;
   bool _disposed = false;
+  TalmudDafLocation? _found;
+  int? _locatedEpoch;
+  final _navigator = TalmudDafNavigator();
+  final _commands = DafReaderCommands();
+  DafCommentaryRepository? _commentaries;
+  bool _paneOpen = false, _segmentScope = false;
+  int _paneIndex = 0;
+  List<int> _pageLines = const [];
+  String? _visibleTitle;
+  int _visibleRequest = 0, _navigationRequest = 0;
+  List<DafTextSource> _sources = const [];
+  Set<String> _linkTypes = const {};
+  Future<List<Link>>? _commentaryLinks;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.sidebarTabNotifier?.addListener(_openRequestedSidebarTab);
+    final tab = widget.tab;
+    if (tab != null) {
+      _commands.register(tab);
+      _commentaries = DafCommentaryRepository(tab.bloc.repository, widget.book);
+      _paneOpen = widget.initialSidebarTabIndex != null;
+    }
+  }
+
+  Future<void> _printCurrent() async {
+    try {
+      await _commands.print();
+    } catch (_) {
+      if (mounted) UiSnack.showError(CommonMessages.loadFailed);
+    }
+  }
+
+  void _openRequestedSidebarTab() {
+    final index = widget.sidebarTabNotifier?.value;
+    if (index == null) return;
+    setState(() {
+      _paneIndex = index.clamp(0, kSidebarTabCount - 1);
+      _paneOpen = true;
+    });
+    _commands.reportSidebar(_paneIndex);
+    _refreshCommentary();
+  }
+
+  void _toggleCommentary() {
+    setState(() {
+      _paneOpen = !_paneOpen;
+    });
+    _commands.reportSidebar(_paneOpen ? _paneIndex : null);
+    if (_paneOpen) _refreshCommentary();
+  }
+
+  void _refreshCommentary() {
+    final repository = _commentaries;
+    if (repository == null) return;
+    setState(() {
+      _commentaryLinks = _segmentScope
+          ? repository.segment(_sources)
+          : repository.page(_pageLines);
+    });
+    _commentaryLinks!.ignore();
+  }
+
+  Future<void> _visiblePages(
+    TalmudDafRef current,
+    List<TalmudDafRef> refs,
+  ) async {
+    final request = ++_visibleRequest;
+    final location = _found;
+    final epoch = widget.lines?.navigationEpoch.value;
+    if (location == null ||
+        epoch != _locatedEpoch ||
+        current.tract != location.tract ||
+        refs.any((r) => r.tract != location.tract)) {
+      return;
+    }
+    final lines = <int>{};
+    int? currentLine;
+    if (location.map.hasSourceRanges) {
+      final held = _held;
+      if (held == null) return;
+      try {
+        for (final ref in refs) {
+          final pages = held.pages(ref.tract);
+          final page = pages.where((p) => p.page == ref.stem).firstOrNull;
+          if (page == null) throw StateError('Visible source page unavailable');
+          final verified = await verifiedFixedPageSourceLines(
+            widget.book,
+            page,
+            held,
+          );
+          if (ref == current) currentLine = verified.firstOrNull;
+          lines.addAll(verified);
+        }
+      } catch (_) {
+        if (mounted && request == _visibleRequest) {
+          UiSnack.showError(CommonMessages.loadFailed);
+        }
+        return;
+      }
+      if (!mounted ||
+          request != _visibleRequest ||
+          _disposed ||
+          epoch != widget.lines?.navigationEpoch.value ||
+          !identical(_found, location)) {
+        return;
+      }
+    }
+    for (final ref in refs) {
+      final i = location.map.stems.indexOf(ref.stem);
+      if (i >= 0 && !location.map.hasSourceRanges) {
+        final mapped = talmudDafPageLines(
+          location.map,
+          i,
+          lineCount: widget.lineCount,
+          maxLines: widget.lineCount,
+        );
+        if (ref == current) currentLine = mapped.firstOrNull;
+        lines.addAll(mapped);
+      }
+    }
+    final ordered = lines.toList()..sort();
+    final title = refs
+        .map(
+          (ref) =>
+              location.map.labelForPage(location.map.stems.indexOf(ref.stem)) ??
+              TalmudDafPosition.fromStem(ref.stem)?.tocLabel ??
+              ref.stem,
+        )
+        .join('–');
+    widget.tab?.reportFixedPage(currentLine == null ? null : current);
+    if (ordered.isNotEmpty) {
+      widget.lines?.reportExternalLine(
+        currentLine ?? ordered.first,
+        visibleLines: ordered,
+      );
+    }
+    if (listEquals(_pageLines, ordered) && _visibleTitle == title) return;
+    _visibleTitle = title;
+    _pageLines = ordered;
+    if (ordered.isNotEmpty) {
+      widget.tab?.bloc.add(UpdateVisibleIndecies(ordered, currentTitle: title));
+      widget.onVisibleLinesChanged?.call(ordered);
+    }
+    if (_paneOpen && !_segmentScope) _refreshCommentary();
+  }
+
+  void _textSources(List<DafTextSource> sources) {
+    _sources = sources;
+    if (_paneOpen && _segmentScope) _refreshCommentary();
+  }
+
+  Future<void> _print(DafPrintJob job, TalmudDafLocation location) async {
+    final map = location.map;
+    if (!listEquals(map.stems, [for (final page in job.pages) page.page]) ||
+        job.pages.any((page) => page.tract != location.tract)) {
+      throw StateError('Print location changed');
+    }
+    var selected = switch (job.kind) {
+      DafPrintKind.page => [job.current],
+      DafPrintKind.spread => job.spread.whereType<int>().toList(),
+      DafPrintKind.range => <int>[],
+    };
+    if (job.kind == DafPrintKind.range) {
+      final range = await showDafPrintRange(
+        context,
+        job.pages,
+        job.current,
+        labelForPage: map.labelForPage,
+      );
+      if (range == null || !mounted) {
+        return;
+      }
+      selected = [for (var i = range.$1; i <= range.$2; i++) i];
+    }
+    final state = widget.tab?.bloc.state;
+    if (widget.tab != null && state is! TextBookLoaded) {
+      throw StateError('Base book protection unavailable');
+    }
+    final protection = state is TextBookLoaded ? state.protection : null;
+    final limit = protection?.maxPrintSegments;
+    if (limit != null &&
+        !talmudDafPrintRangeFitsLimit(
+          map,
+          selected,
+          widget.lineCount,
+          limit,
+        )) {
+      UiSnack.show(PdfMessages.printLimitedByPublisher(limit));
+      return;
+    }
+    final sourcePolicy = await _printPolicy(job, selected, map: map);
+    if (!mounted) return;
+    final combinedProtection = combineDafOutputProtection(
+      protection ?? BookProtection.none,
+      sourcePolicy.protection,
+    );
+    final dbPath = widget.dbPath;
+    await showPrintingScreen(
+      context,
+      PrintingScreen(
+        data: Future.value(''),
+        bookId: widget.book.title,
+        book: widget.book,
+        protection: combinedProtection,
+        pdfOverrideCache: PrintPdfOverrideCache.perRequest,
+        capturePdfOutputValidity: captureDafLibraryVersion,
+        createPdfOverride: (format) async {
+          final repository = await TalmudDafRepository.acquire(dbPath);
+          final Uint8List bytes;
+          final DafOutputPolicy checked;
+          final DafOutputPolicy current;
+          try {
+            final loaded = <int, DafPage>{
+              for (final i in selected.toSet())
+                i: await repository.load(job.pages[i]),
+            };
+            checked = await _printPolicy(
+              job,
+              selected,
+              map: map,
+              repository: repository,
+              loaded: loaded,
+            );
+            if (!checked.protection.allowsPdfExport &&
+                combinedProtection.allowsPdfExport) {
+              throw StateError('Source export policy changed');
+            }
+            bytes = await buildDafPrintPdf(
+              pages: job.pages,
+              selected: selected,
+              loader: (i) async => loaded[i]!,
+              style: job.style,
+              layout: job.kind == DafPrintKind.page
+                  ? DafBookLayout.single
+                  : job.layout,
+              format: format,
+              sourceAttribution: checked.protection.bannerText,
+            );
+            checked.assertCurrentLibrary();
+            current = await _printPolicy(
+              job,
+              selected,
+              map: map,
+              repository: repository,
+              loaded: loaded,
+            );
+            if (current.protection != checked.protection) {
+              throw StateError(
+                'Output protection changed during PDF generation',
+              );
+            }
+          } finally {
+            await repository.release();
+          }
+          checked.assertCurrentLibrary();
+          current.assertCurrentLibrary();
+          return bytes;
+        },
+      ),
+    );
+  }
+
+  Future<DafOutputPolicy> _printPolicy(
+    DafPrintJob job,
+    List<int> selected, {
+    required TalmudDafIndexMap map,
+    TalmudDafRepository? repository,
+    Map<int, DafPage>? loaded,
+  }) async {
+    final source = repository ?? _held!;
+    final coverage = source.coverage;
+    if (coverage == null) {
+      throw StateError('Embedded content coverage unavailable');
+    }
+    final policy = DafOutputPolicy(coverage);
+    await policy.includeSelectedBook(widget.book);
+    final selectedLimit = policy.selectedProtection.maxPrintSegments;
+    if (selectedLimit != null &&
+        !talmudDafPrintRangeFitsLimit(
+          map,
+          selected,
+          widget.lineCount,
+          selectedLimit,
+        )) {
+      throw StateError('Print exceeds current selected book limit');
+    }
+    for (final i in selected.toSet()) {
+      await policy.include(loaded?[i] ?? await source.load(job.pages[i]));
+    }
+    final state = widget.tab?.bloc.state;
+    if (widget.tab != null && state is! TextBookLoaded) {
+      throw StateError('Base book protection unavailable');
+    }
+    final baseProtection = state is TextBookLoaded
+        ? state.protection
+        : BookProtection.none;
+    policy.requirePrint(
+      baseProtection: baseProtection,
+      selectedBookSegments: {
+        for (final page in selected)
+          ...talmudDafPageLines(
+            map,
+            page,
+            lineCount: widget.lineCount,
+            maxLines: widget.lineCount,
+          ),
+      }.length,
+    );
+    policy.protection = combineDafOutputProtection(
+      baseProtection,
+      policy.protection,
+    );
+    return policy;
+  }
+
+  Future<String> _copyText(
+    DafSelectionController selection,
+    TalmudDafLocation location,
+  ) async {
+    final source = _held!;
+    final coverage = source.coverage;
+    if (coverage == null) {
+      throw StateError('Embedded content coverage unavailable');
+    }
+    final state = widget.tab?.bloc.state;
+    if (widget.tab != null && state is! TextBookLoaded) {
+      throw StateError('Base book protection unavailable');
+    }
+    final loader = fixedPageSnapshotLoader(
+      source,
+      source.pages(location.tract),
+    );
+    return coveredDafSelectionText(
+      selection,
+      loader,
+      coverage,
+      selectedBook: widget.book,
+      baseProtection: state is TextBookLoaded
+          ? state.protection
+          : BookProtection.none,
+    );
+  }
+
+  Widget _commentaryPane() => BlocBuilder<SettingsBloc, SettingsState>(
+    builder: (context, settings) {
+      final state = widget.tab!.bloc.state;
+      if (state is! TextBookLoaded) return const LoadingIndicator();
+      final compact = AppDensity.of(context).isCompact;
+      ActionButtonData scope(bool segment) => ActionButtonData.simple(
+        icon: FluentIcons.book_open_24_regular,
+        tooltip: segment ? 'מפרשים לפי קטע מסומן או לחוץ' : 'מפרשים לפי עמוד',
+        compact: compact,
+        selected: _segmentScope == segment,
+        actionId: segment
+            ? ToolbarActionId.textDisplay
+            : ToolbarActionId.viewMode,
+        onPressed: () {
+          _segmentScope = segment;
+          _refreshCommentary();
+        },
+      );
+      return Column(
+        children: [
+          ResponsiveActionBar(
+            actions: [scope(false), scope(true)],
+            alwaysInMenu: const [],
+          ),
+          if (_segmentScope)
+            Padding(
+              padding: const EdgeInsets.all(AppTokens.spaceSM),
+              child: Text(
+                _sources.isEmpty
+                    ? 'בחר או לחץ על קטע בעל עוגן מקור'
+                    : _sources.map((s) => s.ref).join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          Expanded(
+            child: FutureBuilder<List<Link>>(
+              future: _commentaryLinks,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const LoadingIndicator();
+                }
+                if (snapshot.hasError) {
+                  return OtzariaEmptyState(
+                    icon: FluentIcons.book_question_mark_24_regular,
+                    title: _segmentScope && _sources.isEmpty
+                        ? 'אין עוגן מקור לקטע זה; אפשר להציג מפרשים לפי עמוד'
+                        : 'לא ניתן לטעון מפרשים לקטע זה',
+                  );
+                }
+                final links = snapshot.data ?? const <Link>[];
+                return LinksListView(
+                  links: links,
+                  chipSourceLinks: links,
+                  openBookTitle: widget.book.title,
+                  selectedLinkTypes: _linkTypes,
+                  onSelectedLinkTypesChanged: (types) =>
+                      setState(() => _linkTypes = types),
+                  openBookCallback: widget.openBookCallback!,
+                  fontSize: settings.commentatorsFontSize,
+                  displayProfile: state.commentaryDisplayProfile,
+                  copyDisplayProfile: state.displayProfile(
+                    target: TextTarget.commentary,
+                    channel: TextChannel.copy,
+                  ),
+                  contentScopeKey: (
+                    _segmentScope,
+                    _pageLines.join(','),
+                    _sources.map((s) => s.ref).join('|'),
+                  ),
+                  emptyMessage: 'אין מפרשים לקטע זה',
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  bool _fallBackToText(int line) {
+    final tab = widget.tab;
+    if (!mounted || _disposed || tab == null || tab.bloc.isClosed) return false;
+    final state = tab.bloc.state;
+    if (state is! TextBookLoaded || !state.showFixedPageView) return false;
+    final lines = tab.lines;
+    ++_visibleRequest;
+    if (!lines.hasPendingTarget) lines.scrollToLineOnNextAttach(line);
+    tab.bloc.add(FallbackFromFixedPageView(lines.navigationEpoch.value));
+    return true;
+  }
+
+  /// ניווט לשורת טקסט: לעמוד שבו היא נמצאת.
+  Future<void> _navigate(int line) async {
+    final request = ++_navigationRequest;
+    final held = _held;
+    if (held == null) return;
+    final epoch = widget.lines?.navigationEpoch.value;
+    final savedPage = widget.tab?.fixedPage;
+    // חיבור הנווט מוסר גם את עוגן השורה שכבר שימש לפתיחת העמוד.
+    if (savedPage != null && savedPage == _found?.ref) return;
+    final location = await locateTalmudDaf(
+      widget.book,
+      line,
+      held,
+      toc: widget.tableOfContents,
+    );
+    if (_disposed ||
+        !mounted ||
+        request != _navigationRequest ||
+        epoch != widget.lines?.navigationEpoch.value) {
+      return;
+    }
+    if (location == null) {
+      _fallBackToText(line);
+      return;
+    }
+    _locatedEpoch = epoch;
+    if (location.tract != _found?.tract) {
+      ++_visibleRequest;
+      _pageLines = const [];
+      _visibleTitle = null;
+      _sources = const [];
+      setState(() {
+        _found = location;
+        _location = Future.value(location);
+      });
+    } else {
+      _found = location;
+      _navigator.goTo(location.ref.stem);
+    }
+  }
 
   Future<TalmudDafLocation?> _locate() async {
-    final repository = await TalmudDafRepository.acquire(widget.dbPath);
+    final TalmudDafRepository repository;
+    try {
+      repository = await TalmudDafRepository.acquire(widget.dbPath);
+    } on Exception catch (error) {
+      if ((error is TalmudDafMissingDataException ||
+              error is TalmudDafInvalidDataException) &&
+          _fallBackToText(widget.textIndex)) {
+        return null;
+      }
+      rethrow;
+    }
     if (_disposed) {
       await repository.release();
       return null;
     }
     _held = repository;
-    return locateTalmudDaf(widget.book, widget.textIndex, repository);
+    TalmudDafLocation? location;
+    int? epoch;
+    if (repository.coverage != null) {
+      final lines = widget.lines;
+      do {
+        epoch = lines?.navigationEpoch.value;
+        final position = lines?.position.value;
+        location = await locateTalmudDaf(
+          widget.book,
+          position?.isTarget == true ? position!.topLine : widget.textIndex,
+          repository,
+          toc: widget.tableOfContents,
+          preferredPage: widget.tab?.fixedPage,
+        );
+      } while (!_disposed && mounted && epoch != lines?.navigationEpoch.value);
+    }
+    if (location == null) {
+      _fallBackToText(widget.textIndex);
+      return null;
+    }
+    if (!_disposed && mounted) {
+      _found = location;
+      _locatedEpoch = epoch;
+      final tab = widget.tab;
+      if (tab != null) {
+        if (tab.fixedPage != location.ref) tab.reportFixedPage(null);
+        tab.toggleCommentatorsPaneNotifier.addListener(_toggleCommentary);
+        ReaderPrintDelegate.register(tab, _printCurrent);
+        _paneOpen =
+            _paneOpen ||
+            context.read<SettingsBloc>().state.defaultCommentaryOpen;
+        _paneIndex = widget.initialSidebarTabIndex ?? _paneIndex;
+        _commands.reportSidebar(_paneOpen ? _paneIndex : null);
+      }
+      // ניווט שממתין (למשל מקום הקריאה של הלשונית) מגיע כאן מיד.
+      widget.lines?.externalNavigator = _navigate;
+    }
+    return location;
   }
 
   @override
   void dispose() {
+    widget.sidebarTabNotifier?.removeListener(_openRequestedSidebarTab);
+    final lines = widget.lines;
+    if (lines != null && lines.externalNavigator == _navigate) {
+      lines.externalNavigator = null;
+    }
+    final tab = widget.tab;
+    if (tab != null) {
+      tab.toggleCommentatorsPaneNotifier.removeListener(_toggleCommentary);
+      ReaderPrintDelegate.unregister(tab, _printCurrent);
+    }
+    _commands.dispose();
+    _navigator.dispose();
     _disposed = true;
     _held?.release();
     _held = null;
@@ -104,6 +707,12 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             details: error,
           );
         }
+        if (error != null) {
+          return OtzariaErrorState(
+            title: 'לא ניתן לטעון את צורת הדף',
+            details: error,
+          );
+        }
         final location = snapshot.data;
         if (location == null) {
           return const OtzariaEmptyState(
@@ -111,22 +720,76 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             title: 'אין לספר הזה צורת דף',
           );
         }
-        return TalmudDafView(
+        final reader = TalmudDafView(
           dbPath: widget.dbPath,
           tract: location.tract,
           initialStem: location.ref.stem,
-          onPageChanged: (ref) {
-            final lines = talmudDafPageLines(
-              location.map,
-              location.map.stems.indexOf(ref.stem),
-              lineCount: widget.lineCount,
-            );
-            if (lines.isNotEmpty) widget.onVisibleLinesChanged?.call(lines);
-          },
+          navigator: _navigator,
+          focusKey: widget.focusKey,
+          settingsKey: widget.settingsKey,
+          commands: _commands,
+          onPrint: widget.tab == null ? null : (job) => _print(job, location),
+          copyText: (selection) => _copyText(selection, location),
+          onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
+          onTextSources: _textSources,
+          onVisiblePagesChanged: _visiblePages,
+        );
+        if (widget.tab == null) return reader;
+        final settings = context.read<SettingsBloc>().state;
+        return AdaptiveSidePane(
+          isOpen: _paneOpen,
+          mainContent: reader,
+          paneContent: TabbedCommentaryPanel(
+            openBookCallback: widget.openBookCallback!,
+            fontSize: settings.commentatorsFontSize,
+            showSearch: true,
+            tab: widget.tab,
+            isPaneOpen: _paneOpen,
+            initialTabIndex: _paneIndex,
+            onTabChanged: (index) {
+              _paneIndex = index;
+              _commands.reportSidebar(_paneOpen ? index : null);
+            },
+            onClosePane: _toggleCommentary,
+            commentaryContent: _commentaryPane(),
+          ),
+          paneWidth: settings.commentaryPaneWidth,
+          alignment: AlignmentDirectional.centerStart,
+          onClose: _toggleCommentary,
         );
       },
     );
   }
+}
+
+/// טווח מוגן דורש מיפוי של כל עמוד לשורות מקור בתוך המכסה.
+@visibleForTesting
+bool talmudDafPrintRangeFitsLimit(
+  TalmudDafIndexMap map,
+  Iterable<int> pages,
+  int lineCount,
+  int limit,
+) {
+  if (map.hasSourceRanges) {
+    final selected = <int>{};
+    for (final page in pages) {
+      final lines = map.sourceLinesOf(page)!;
+      if (lines.isEmpty || lines.any((i) => i < 0 || i >= lineCount)) {
+        return false;
+      }
+      selected.addAll(lines);
+    }
+    return selected.length <= limit;
+  }
+  var remaining = limit;
+  for (final page in pages) {
+    final start = map.textIndexOf(page);
+    if (start == null || !start.exact || start.index >= lineCount) return false;
+    final end = map.nextTextIndexAfter(start.index) ?? lineCount;
+    remaining -= end.clamp(start.index, lineCount) - start.index;
+    if (remaining < 0) return false;
+  }
+  return true;
 }
 
 /// שורות הטקסט של העמוד [page], עד העוגן הבא או סוף הספר (עד [maxLines]).
@@ -138,6 +801,13 @@ List<int> talmudDafPageLines(
   required int lineCount,
   int maxLines = 200,
 }) {
+  final explicit = map.sourceLinesOf(page);
+  if (explicit != null) {
+    return explicit
+        .where((i) => i >= 0 && i < lineCount)
+        .take(maxLines)
+        .toList();
+  }
   final start = map.textIndexOf(page);
   if (start == null || start.index < 0 || start.index >= lineCount) {
     return const [];

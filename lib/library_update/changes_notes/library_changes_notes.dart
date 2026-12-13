@@ -47,10 +47,14 @@ class LibraryChangesNotes {
 
   /// אחרי עדכון ספרייה: מוריד את ההערות של [releaseTags] ומציג את הממתינות.
   /// תג שעוד אין לו קובץ נשאר בתור לעליות הבאות. לעולם אינו זורק.
-  Future<void> afterLibraryUpdate(List<String> releaseTags) async {
+  /// [fetch] כבוי בעדכון מהכונן: התגים נשארים בתור לעלייה מחוברת.
+  Future<void> afterLibraryUpdate(
+    List<String> releaseTags, {
+    bool fetch = true,
+  }) async {
     try {
       await _fetcher.enqueue(releaseTags);
-      await _fetcher.fetchQueued();
+      if (fetch) await _fetcher.fetchQueued();
       await showPending();
     } catch (error, stackTrace) {
       _log(error, stackTrace);

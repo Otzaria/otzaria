@@ -26,7 +26,14 @@ void _loadLibrary(String modulePath) {
 /// עוטף את [PdfrxEntryFunctions]: הטעינה רצה פעם אחת, וכשל בה לא חוסם.
 @visibleForTesting
 class PdfiumPreloadGate implements PdfrxEntryFunctions {
-  PdfiumPreloadGate(this._inner, this._preload);
+  factory PdfiumPreloadGate(
+    PdfrxEntryFunctions inner,
+    Future<void> Function() preload,
+  ) => inner is PdfrxCooperativeTaskRunner
+      ? _CooperativePdfiumPreloadGate(inner, preload)
+      : PdfiumPreloadGate._(inner, preload);
+
+  PdfiumPreloadGate._(this._inner, this._preload);
 
   final PdfrxEntryFunctions _inner;
   final Future<void> Function() _preload;
@@ -245,4 +252,26 @@ class PdfiumPreloadGate implements PdfrxEntryFunctions {
 
   @override
   PdfrxBackendType get backendType => _inner.backendType;
+}
+
+class _CooperativePdfiumPreloadGate extends PdfiumPreloadGate
+    implements PdfrxCooperativeTaskRunner {
+  _CooperativePdfiumPreloadGate(super.inner, super.preload) : super._();
+
+  @override
+  Future<R> computeCooperativeTask<M, R>(
+    BackgroundWorkerTask<R> Function(M message, int? nativeDocumentHandle)
+    createTask,
+    M message, {
+    PdfDocument? document,
+    BackgroundWorkerPriority? priority,
+  }) async {
+    await _waitForPreload();
+    return (_inner as PdfrxCooperativeTaskRunner).computeCooperativeTask(
+      createTask,
+      message,
+      document: document,
+      priority: priority,
+    );
+  }
 }

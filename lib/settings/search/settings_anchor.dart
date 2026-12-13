@@ -38,7 +38,11 @@ class _SettingsAnchorState extends State<SettingsAnchor>
   @override
   void initState() {
     super.initState();
-    SettingsSearchRegistry.instance.registerAnchor(widget.cardId, _key);
+    SettingsSearchRegistry.instance.registerAnchor(
+      widget.cardId,
+      _key,
+      onFlash: _flash,
+    );
     _flashController = AnimationController(
       vsync: this,
       duration: AppMotion.controller(const Duration(milliseconds: 1300)),
@@ -68,7 +72,11 @@ class _SettingsAnchorState extends State<SettingsAnchor>
       SettingsSearchRegistry.instance
           .flashNotifierFor(oldWidget.cardId)
           .removeListener(_onFlashChanged);
-      SettingsSearchRegistry.instance.registerAnchor(widget.cardId, _key);
+      SettingsSearchRegistry.instance.registerAnchor(
+        widget.cardId,
+        _key,
+        onFlash: _flash,
+      );
       SettingsSearchRegistry.instance
           .flashNotifierFor(widget.cardId)
           .addListener(_onFlashChanged);
@@ -89,9 +97,11 @@ class _SettingsAnchorState extends State<SettingsAnchor>
     final flashing = SettingsSearchRegistry.instance
         .flashNotifierFor(widget.cardId)
         .value;
-    if (flashing) {
-      _flashController.forward(from: 0.0);
-    }
+    if (flashing) _flash();
+  }
+
+  void _flash() {
+    if (mounted) _flashController.forward(from: 0.0);
   }
 
   @override

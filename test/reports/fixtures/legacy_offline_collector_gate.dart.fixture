@@ -47,6 +47,7 @@ void main() {
       unorderedEquals([
         manifest['extendedReportId'],
         manifest['protectedDumpReportId'],
+        manifest['protectedLinkReportId'],
       ]),
     );
   });

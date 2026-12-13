@@ -52,6 +52,14 @@ String? findMatchingCommentator(
 
   for (final predicate in <bool Function(String)>[
     (commentator) => commentator == selection,
+    // שם בסיס שנשמר לקטגוריה: "תוספות" הוא "תוספות על ברכות", ולא
+    // "תוספות הרא"ש על ברכות" שמתחיל באותן אותיות וקודם לו בסדר.
+    (commentator) =>
+        commentatorBaseName(
+          commentator,
+          commentedBookTitle: commentedBookTitle,
+        ) ==
+        selection,
     (commentator) => commentator.startsWith(selection),
     (commentator) => commentator.contains(selection),
     (commentator) => selection.contains(commentator),

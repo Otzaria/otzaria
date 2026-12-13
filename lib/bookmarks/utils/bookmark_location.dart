@@ -1,10 +1,10 @@
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/models/books.dart';
 
-/// כותרת המיקום בתוך הספר — חותך את שם הספר מ-ref.
-/// fallback: "תחילת הספר" (index 0), "עמוד X" (PDF), "פסקה X" (טקסט).
-String bookmarkLocationSubtitle(Bookmark item) {
-  final ref = item.ref;
+/// מחזיר תיאור מיקום בלי שם הספר, או ברירת מחדל לפי סוג הספר והמיקום.
+/// [reference] מספק תיאור מעודכן לתצוגה בלבד.
+String bookmarkLocationSubtitle(Bookmark item, {String? reference}) {
+  final ref = reference ?? item.ref;
   final bookTitle = item.book.title;
 
   String location;

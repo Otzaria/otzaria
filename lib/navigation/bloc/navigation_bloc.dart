@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/messages/library_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/data/data_providers/db_read_worker.dart'
+    show LibraryDbNotReleased;
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/navigation_repository.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -64,7 +68,12 @@ class NavigationBloc extends Bloc<NavigationEvent, NavigationState> {
   }
 
   Future<void> refreshLibrary() async {
-    await _repository.refreshLibrary();
+    try {
+      await _repository.refreshLibrary();
+    } on LibraryDbNotReleased {
+      UiSnack.showError(LibraryMessages.libraryRefreshDbBusy);
+      return;
+    }
     add(const CheckLibrary());
   }
 

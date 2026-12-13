@@ -5,6 +5,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/contained_tooltip.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
 
 // ── ActionButton ──────────────────────────────────────────────────────────────
@@ -354,6 +355,7 @@ class _BalancedText extends StatelessWidget {
       context,
     ).style.copyWith(inherit: true);
     final textDir = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth;
@@ -361,6 +363,7 @@ class _BalancedText extends StatelessWidget {
         final singleLinePainter = TextPainter(
           text: TextSpan(text: text, style: effectiveStyle),
           textDirection: textDir,
+          textScaler: textScaler,
           maxLines: 1,
         )..layout(maxWidth: double.infinity);
 
@@ -383,6 +386,7 @@ class _BalancedText extends StatelessWidget {
           final p1 = TextPainter(
             text: TextSpan(text: line1, style: effectiveStyle),
             textDirection: textDir,
+            textScaler: textScaler,
             maxLines: 1,
           )..layout(maxWidth: double.infinity);
 
@@ -391,6 +395,7 @@ class _BalancedText extends StatelessWidget {
           final p2 = TextPainter(
             text: TextSpan(text: line2, style: effectiveStyle),
             textDirection: textDir,
+            textScaler: textScaler,
             maxLines: 1,
           )..layout(maxWidth: double.infinity);
 
@@ -488,7 +493,7 @@ class SecondaryIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return IconButton(
-      icon: RtlIcon(icon, size: 20),
+      icon: AnimatedSwapIcon(icon, size: 20, directional: true),
       onPressed: onPressed,
       tooltip: tooltip,
       style: IconButton.styleFrom(

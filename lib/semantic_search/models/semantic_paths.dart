@@ -2,6 +2,9 @@ import 'package:path/path.dart' as p;
 
 import 'semantic_model_identity.dart';
 
+const kSemanticCatalogCacheFileName = 'semantic-model-catalog.json';
+const kSemanticCatalogFolderPrefix = 'semantic-catalog-';
+
 /// שם תיקיית חבילת המודל, ליד `seforim.db`.
 const String kSemanticModelFolderName = 'meivin-qa491-onnx';
 
@@ -33,12 +36,18 @@ class SemanticPaths {
   final String? _root;
 
   final SemanticModelChoice modelChoice;
+  final String? catalogFolder;
+  final String? catalogGraph;
+  final String? catalogLicense;
 
   /// [root] — ההורה של תיקיית הספרייה; ברירת המחדל: ההורה של [databaseDirectory].
   const SemanticPaths(
     this.databaseDirectory, {
     this._root,
     this.modelChoice = SemanticModelChoice.meivin,
+    this.catalogFolder,
+    this.catalogGraph,
+    this.catalogLicense,
   });
 
   SemanticPaths forModel(SemanticModelChoice choice) => SemanticPaths(
@@ -47,15 +56,29 @@ class SemanticPaths {
     modelChoice: choice,
   );
 
+  SemanticPaths forCatalog({
+    required String folder,
+    required String graph,
+    required String license,
+  }) => SemanticPaths(
+    databaseDirectory,
+    root: _root,
+    modelChoice: modelChoice,
+    catalogFolder: folder,
+    catalogGraph: graph,
+    catalogLicense: license,
+  );
+
   /// `<root>`.
   String get root => _root ?? p.dirname(databaseDirectory);
 
   /// תיקיית חבילת המודל.
   String get modelDirectory => p.join(
     databaseDirectory,
-    modelChoice == SemanticModelChoice.pardesQa491
-        ? 'pardesqa491-onnx'
-        : kSemanticModelFolderName,
+    catalogFolder ??
+        (modelChoice == SemanticModelChoice.pardesQa491
+            ? 'pardesqa491-onnx'
+            : kSemanticModelFolderName),
   );
 
   /// תיקיות המודל של גרסאות קודמות.
@@ -71,10 +94,11 @@ class SemanticPaths {
   /// גרף ה-onnx של [quantization].
   String modelFile(SemanticQuantization quantization) => p.join(
     modelDirectory,
-    modelChoice == SemanticModelChoice.pardesQa491 &&
-            quantization == SemanticQuantization.int8
-        ? 'model.onnx'
-        : quantization.modelFileName,
+    catalogGraph ??
+        (modelChoice == SemanticModelChoice.pardesQa491 &&
+                quantization == SemanticQuantization.int8
+            ? 'model.onnx'
+            : quantization.modelFileName),
   );
 
   /// `tokenizer.json` שליד הגרף.
@@ -88,8 +112,9 @@ class SemanticPaths {
   /// רישיון המודל, כפי שהורד עם החבילה.
   String get licenseFile => p.join(
     modelDirectory,
-    modelChoice == SemanticModelChoice.pardesQa491
-        ? 'LICENSE-AGPL-3.0.txt'
-        : 'LICENSE',
+    catalogLicense ??
+        (modelChoice == SemanticModelChoice.pardesQa491
+            ? 'LICENSE-AGPL-3.0.txt'
+            : 'LICENSE'),
   );
 }

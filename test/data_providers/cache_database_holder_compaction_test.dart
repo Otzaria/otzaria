@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -37,6 +38,12 @@ void main() {
     expect(await File(dbPath).exists(), isFalse);
 
     expect(await CacheDatabaseHolder.instance.compactIfFragmented(), isFalse);
+    final moving = Completer<void>();
+    try {
+      await CacheDatabaseHolder.instance.close(reopenAfter: moving.future);
+    } finally {
+      moving.complete();
+    }
     expect(
       await File(dbPath).exists(),
       isFalse,
@@ -197,6 +204,71 @@ void main() {
           .single['accessedAt'],
       1,
     );
+  });
+
+  test('סגירה אינה חוסמת את ה-isolate כשכותב אחר מחזיק את המסד', () async {
+    final holder = CacheDatabaseHolder.instance;
+    final db = await (await holder.repository).database.database;
+    db.execute('CREATE TABLE wal_probe(x INTEGER)');
+    db.execute('INSERT INTO wal_probe VALUES (1)');
+    final dbPath = await CacheDatabaseHolder.resolveDbPath();
+    final writer = sqlite3.open(dbPath)..execute('BEGIN IMMEDIATE');
+    addTearDown(writer.close);
+
+    final stopwatch = Stopwatch()..start();
+    final closing = holder.close();
+    final timerDelay = await Future<Duration>.delayed(
+      const Duration(milliseconds: 100),
+      () => stopwatch.elapsed,
+    );
+    writer.execute('ROLLBACK');
+    await closing;
+
+    expect(timerDelay, lessThan(const Duration(seconds: 2)));
+    final wal = File('$dbPath-wal');
+    expect(!wal.existsSync() || wal.lengthSync() == 0, isTrue);
+  });
+
+  test('העברה נעצרת כשקורא עדיין מחזיק את ה-WAL של המטמון', () async {
+    final holder = CacheDatabaseHolder.instance;
+    final db = await (await holder.repository).database.database;
+    db.execute('PRAGMA busy_timeout=100');
+    db.execute('CREATE TABLE wal_probe(value INTEGER)');
+    db.execute('INSERT INTO wal_probe VALUES (7)');
+    final dbPath = await CacheDatabaseHolder.resolveDbPath();
+    final reader = sqlite3.open(dbPath, mode: OpenMode.readOnly)
+      ..execute('BEGIN');
+    final moving = Completer<void>();
+    try {
+      expect(reader.select('SELECT * FROM wal_probe').single['value'], 7);
+      db.execute('UPDATE wal_probe SET value = 8');
+      await expectLater(
+        holder.close(reopenAfter: moving.future),
+        throwsStateError,
+      );
+      expect(await File('$dbPath-wal').length(), greaterThan(0));
+      await expectLater(
+        holder.close(reopenAfter: moving.future),
+        throwsStateError,
+      );
+    } finally {
+      reader.close();
+      moving.complete();
+    }
+
+    final retry = Completer<void>();
+    try {
+      await holder.close(reopenAfter: retry.future);
+      final copy = await File(dbPath).copy('$dbPath.moved');
+      final moved = sqlite3.open(copy.path, mode: OpenMode.readOnly);
+      try {
+        expect(moved.select('SELECT * FROM wal_probe').single['value'], 8);
+      } finally {
+        moved.close();
+      }
+    } finally {
+      retry.complete();
+    }
   });
 
   test('פתיחה ממתינה לנעילת SQLite בלי לחסום את ה-isolate', () async {

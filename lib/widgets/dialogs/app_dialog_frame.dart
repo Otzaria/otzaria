@@ -54,6 +54,10 @@ enum AppDialogSize {
 /// [Dialog] עם [AppDialogHeader] — תג אייקון בתחילת הכותרת, איקס סגירה בסופה
 /// (מ-[AppDialogSize.medium]) וקו חוצץ מתחתיה — ואחריה [child] ושורת [actions]
 /// אופציונלית.
+/// ברירת המחדל לשורות הכותרת: כותרת ארוכה מאוד (שם שהמשתמש בחר) בהגדלת טקסט
+/// תופסת את כל החלון ודוחקת החוצה את התוכן והכפתורים.
+const int _kDefaultTitleMaxLines = 4;
+
 class AppDialogFrame extends StatelessWidget {
   const AppDialogFrame({
     super.key,
@@ -184,14 +188,20 @@ class AppDialogFrame extends StatelessWidget {
         size.index >= AppDialogSize.large.index;
     final fills = fullscreen || size == AppDialogSize.full;
     final fixedHeight = fills || height != null;
+    final hasActions = actions != null && actions!.isNotEmpty;
+    // בגוף שגולל, הריפוד התחתון גולל יחד עם התוכן: כשהתוכן נחתך, הכפתורים
+    // נצמדו לקצה שלו (#6922). לכן הריפוד הזה עובר לשורת הפעולות.
+    final bodyPadding = padding.resolve(Directionality.of(context));
     final body = scrollable
         ? PanelScrollableContent(
             thumbVisibility: true,
-            padding: padding,
+            padding: hasActions ? bodyPadding.copyWith(bottom: 0) : padding,
             child: child,
           )
         : Padding(padding: padding, child: child);
-    final actionsPadding = AppTokens.dialogPadding.copyWith(top: 0);
+    final actionsPadding = AppTokens.dialogPadding.copyWith(
+      top: scrollable ? bodyPadding.bottom : 0,
+    );
     final content = Column(
       mainAxisSize: fixedHeight ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,7 +209,7 @@ class AppDialogFrame extends StatelessWidget {
         AppDialogHeader(
           icon: icon,
           title: title,
-          titleMaxLines: titleMaxLines,
+          titleMaxLines: titleMaxLines ?? _kDefaultTitleMaxLines,
           subtitle: subtitle,
           subtitleMaxLines: subtitleMaxLines,
           leading: leading,
@@ -214,16 +224,15 @@ class AppDialogFrame extends StatelessWidget {
         ?tabs,
         Flexible(
           fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
-          child: scrollable && actions != null && actions!.isNotEmpty
-              ? _MoreBelowLine(child: body)
-              : body,
+          child: scrollable && hasActions ? _MoreBelowLine(child: body) : body,
         ),
-        if (actions != null && actions!.isNotEmpty)
+        if (hasActions)
           Padding(
             padding: actionsPadding,
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
               child: Wrap(
+                alignment: WrapAlignment.end,
                 spacing: AppTokens.spaceSM,
                 runSpacing: AppTokens.spaceSM,
                 children: actions!,

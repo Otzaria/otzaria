@@ -163,7 +163,7 @@ class CrashReportFlow {
           : {...?attachments?.diagnostics, 'hangDetails': candidate.details},
       errorLog: attachments?.errorLog,
       // בלי minidump: הוא מכיל זיכרון של התהליך ונשלח רק בהסכמה בטופס.
-    ).redactedWith(_redactor);
-    await _service.send(report);
+    );
+    await _service.send(await report.redactedInBackground(_redactor));
   }
 }

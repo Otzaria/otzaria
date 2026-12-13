@@ -11,6 +11,12 @@ on:
       - ".github/scripts/patched-engine-release*"
       - ".github/workflows/build-and-announce.yml"
       - ".github/workflows/patched_flutter_engine_release_smoke.yml"
+      - '.github/otzaria-sdk.json'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
+      - 'tool/ci/windows_sdk.py'
+      - 'tool/ci/windows_engine_overlay.py'
   workflow_dispatch:
 
 permissions:
@@ -51,21 +57,19 @@ jobs:
 
       - name: Setup pinned Flutter
         if: matrix.arch == 'x64'
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
+          cache-suffix: patched-engine
           cache: false
 
       - name: Bootstrap the pinned native ARM64 Flutter SDK
         if: matrix.arch == 'arm64'
-        run: |
-          $ErrorActionPreference = 'Stop'
-          git clone --depth 1 --branch 3.47.9 https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
-          if ($LASTEXITCODE -ne 0) { throw 'Cloning the pinned ARM64 Flutter SDK failed' }
-          "$env:RUNNER_TEMP\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
-          if ($LASTEXITCODE -ne 0) { throw 'Bootstrapping the native ARM64 Flutter SDK failed' }
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+          cache-suffix: patched-engine
+          cache: false
 
       - name: Require the native host and Dart architecture
         run: |

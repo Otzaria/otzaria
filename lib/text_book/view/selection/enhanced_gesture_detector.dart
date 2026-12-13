@@ -47,23 +47,37 @@ class EnhancedGestureDetector extends StatefulWidget {
 
 class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   Offset? _tapDownPosition;
+  double _mouseDragDistance = 0;
   int? _tapDownButtons;
   static final _pendingTaps = Expando<_EnhancedGestureDetectorState>();
+  static final _contactsByGroup =
+      Expando<Map<int, _EnhancedGestureDetectorState>>();
+  Map<int, _EnhancedGestureDetectorState>? _contacts;
   ScrollPosition? _scrollPosition;
   Object? _pendingGroup;
   int? _tapPointer;
   Object? get _coordinationGroup => widget.coordinationGroup ?? _scrollPosition;
   Timer? _tapTimer;
+  Timer? _longPressTimer;
   int _tapCount = 0;
   static const int _multiTapTimeout = 300; // זמן מקסימלי בין לחיצות רצופות
   static const double _dragThreshold = 5.0;
+
+  // בחירת עכבר ב-SelectableRegion מתחילה לפי סף המצביע המדויק של Flutter.
+  static double _pointerDragThreshold(PointerDeviceKind kind) =>
+      kind == PointerDeviceKind.mouse ? kPrecisePointerPanSlop : _dragThreshold;
+
+  static Offset _pointerPosition(PointerEvent event) =>
+      event.kind == PointerDeviceKind.mouse
+      ? event.position
+      : event.localPosition;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final position = Scrollable.maybeOf(context)?.position;
     if (position != _scrollPosition) {
-      _cancelPendingTap();
+      _cancelPointerTracking();
       _scrollPosition = position;
     }
   }
@@ -72,15 +86,31 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   void didUpdateWidget(EnhancedGestureDetector oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.coordinationGroup, widget.coordinationGroup)) {
-      _cancelPendingTap();
+      _cancelPointerTracking();
+    }
+  }
+
+  void _cancelPointerTracking() {
+    _contacts?.removeWhere((_, owner) => identical(owner, this));
+    _contacts = null;
+    _cancelPendingTap();
+  }
+
+  void _removeContact(int pointer) {
+    final contacts = _contacts;
+    if (contacts != null && identical(contacts[pointer], this)) {
+      contacts.remove(pointer);
     }
   }
 
   void _cancelPendingTap() {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
     _tapTimer?.cancel();
     _tapTimer = null;
     _tapCount = 0;
     _tapDownPosition = null;
+    _mouseDragDistance = 0;
     _tapDownButtons = null;
     _tapPointer = null;
     final position = _scrollPosition;
@@ -119,13 +149,13 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
 
   @override
   void deactivate() {
-    _cancelPendingTap();
+    _cancelPointerTracking();
     super.deactivate();
   }
 
   @override
   void dispose() {
-    _cancelPendingTap();
+    _cancelPointerTracking();
     super.dispose();
   }
 
@@ -136,13 +166,38 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
       onPointerDown: _handlePointerDown,
       onPointerUp: _handlePointerUp,
       onPointerMove: _handlePointerMove,
-      onPointerCancel: (_) => _cancelPendingTap(),
+      onPointerCancel: (event) {
+        _removeContact(event.pointer);
+        if (event.pointer == _tapPointer) _cancelPendingTap();
+      },
       onPointerSignal: (_) => _cancelPendingTap(),
       child: widget.child,
     );
   }
 
   void _handlePointerDown(PointerDownEvent event) {
+    final isTouchOrPen =
+        event.buttons == kPrimaryMouseButton &&
+        (event.kind == PointerDeviceKind.touch ||
+            event.kind == PointerDeviceKind.stylus ||
+            event.kind == PointerDeviceKind.invertedStylus);
+    if (isTouchOrPen) {
+      final contacts = _contacts ??=
+          (_contactsByGroup[_coordinationGroup ?? this] ??= {});
+      if (contacts.containsKey(event.pointer)) return;
+      final overlapping = contacts.isNotEmpty;
+      // ביטול לחיצה לא מסיר אצבע שעדיין מונחת על המסך, גם במעבר בין פסקאות.
+      for (final owner in contacts.values) {
+        owner._cancelPendingTap();
+      }
+      contacts[event.pointer] = this;
+      if (overlapping) {
+        _cancelPendingTap();
+        return;
+      }
+    }
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
     final group = _coordinationGroup;
     if (group != null) {
       final previous = _pendingTaps[group];
@@ -150,8 +205,14 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
     }
     if (event.buttons != kPrimaryMouseButton) _cancelPendingTap();
     _tapPointer = event.pointer;
-    _tapDownPosition = event.localPosition;
+    _tapDownPosition = _pointerPosition(event);
+    _mouseDragDistance = 0;
     _tapDownButtons = event.buttons;
+
+    // בחירה בהחזקה אינה לחיצה על הפסקה כשמשחררים את האצבע או העט.
+    if (isTouchOrPen) {
+      _longPressTimer = Timer(kLongPressTimeout, _cancelPendingTap);
+    }
 
     if (event.buttons == kSecondaryMouseButton) {
       widget.onSecondaryTapDown?.call(
@@ -164,9 +225,17 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   }
 
   void _handlePointerMove(PointerMoveEvent event) {
+    if (event.pointer != _tapPointer) return;
     if (_tapDownPosition != null && _tapDownButtons == kPrimaryMouseButton) {
-      final distance = (event.localPosition - _tapDownPosition!).distance;
-      if (distance > _dragThreshold) {
+      final double distance;
+      if (event.kind == PointerDeviceKind.mouse) {
+        // TapAndPanGestureRecognizer סוכם את תנועת העכבר גם כשהיא משנה כיוון.
+        _mouseDragDistance += event.delta.distance;
+        distance = _mouseDragDistance;
+      } else {
+        distance = (event.localPosition - _tapDownPosition!).distance;
+      }
+      if (distance > _pointerDragThreshold(event.kind)) {
         widget.onDragSelectionStart?.call();
         _cancelPendingTap();
       }
@@ -174,6 +243,10 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   }
 
   void _handlePointerUp(PointerUpEvent event) {
+    _removeContact(event.pointer);
+    if (event.pointer != _tapPointer) return;
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
     if (_tapDownButtons != kPrimaryMouseButton) {
       _cancelPendingTap();
       return;
@@ -183,8 +256,8 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
       return;
     }
 
-    final distance = (event.localPosition - _tapDownPosition!).distance;
-    if (distance > _dragThreshold) {
+    final distance = (_pointerPosition(event) - _tapDownPosition!).distance;
+    if (distance > _pointerDragThreshold(event.kind)) {
       _cancelPendingTap();
       return;
     }
@@ -218,6 +291,7 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
     if (_tapCount == 2) widget.onDoubleTap?.call();
 
     _tapDownPosition = null;
+    _mouseDragDistance = 0;
     _tapDownButtons = null;
   }
 }

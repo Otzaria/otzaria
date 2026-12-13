@@ -15,8 +15,7 @@ void main() {
     test('rejects translocated apps (read-only randomized path)', () {
       expect(
         findInstalledMacAppBundlePath(
-          executablePath:
-              '/private/var/folders/ab/xyz/T/AppTranslocation/1234/d/אוצריא.app/Contents/MacOS/אוצריא',
+          executablePath: '/private/var/folders/ab/xyz/T/AppTranslocation/1234/d/אוצריא.app/Contents/MacOS/אוצריא',
         ),
         isNull,
       );

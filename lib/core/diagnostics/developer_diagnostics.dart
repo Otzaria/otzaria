@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/diagnostics/process_tree_sampler.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
+import 'package:otzaria/core/diagnostics/ticker_census.dart';
 import 'package:otzaria/core/info/os_version.dart';
 import 'package:otzaria/core/startup_timeline.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
@@ -250,6 +251,11 @@ class DeveloperDiagnostics {
   /// The current search tab's results, for app reports only.
   Map<String, Object?>? Function()? searchResultsProvider;
 
+  /// Runs a budgeted census every ten diagnostics timer callbacks.
+  static const tickerCensusEveryTicks = 10;
+  int _ticksUntilTickerCensus = 0;
+  String? _lastTickerCensus;
+
   late String outputPath = _defaultOutputPath();
 
   /// Lists the WebView processes; registered by the plugin layer.
@@ -294,8 +300,15 @@ class DeveloperDiagnostics {
   /// A sample started in an earlier collection is dropped when it lands.
   int _session = 0;
   String? _probeRunId;
+  int? _collectionStartUs;
+  int? get collectionStartUs => _collectionStartUs;
 
   bool get isCollecting => _running;
+  int? get collectionSession => _running ? _session : null;
+
+  /// Registered once the native search library is loaded. Taking a snapshot
+  /// drains its bounded trace buffer without polling during normal searches.
+  Future<Map<String, dynamic>> Function()? searchEngineSnapshot;
 
   /// מודיע כשהאיסוף מתחיל או נפסק, גם בלי הצגת חלונית האבחון.
   ValueListenable<bool> get collectionState => _collectionState;
@@ -387,6 +400,7 @@ class DeveloperDiagnostics {
   void _start() {
     _running = true;
     _session++;
+    _collectionStartUs = DateTime.now().microsecondsSinceEpoch;
     _clock = Stopwatch()..start();
     _slowTotal = 0;
     _peakRss = 0;
@@ -467,9 +481,33 @@ class DeveloperDiagnostics {
     _processes = null;
     _processesAt = null;
     _ticksUntilProcessSample = 0;
+    _ticksUntilTickerCensus = 0;
+    _lastTickerCensus = null;
     _processesFresh = false;
     _processSampleFailureLogged = false;
     _processSampling = null;
+  }
+
+  /// Logs a changed census summary, including its coverage.
+  void _maybeWriteTickerCensus() {
+    if (_ticksUntilTickerCensus-- > 0) return;
+    _ticksUntilTickerCensus = tickerCensusEveryTicks - 1;
+    final root = WidgetsBinding.instance.rootElement;
+    if (root == null) return;
+    final clock = Stopwatch()..start();
+    final census = censusTickerModes(root);
+    final sampleUs = clock.elapsedMicroseconds;
+    final summary = jsonEncode(census);
+    if (summary == _lastTickerCensus) return;
+    _lastTickerCensus = summary;
+    _write({
+      'type': 'ticker_census',
+      't': _elapsedMs,
+      'pid': pid,
+      'session': _session,
+      'sampleUs': sampleUs,
+      ...census,
+    });
   }
 
   /// psapi.dll וה-COM של WebView2 נטענים בדגימה הראשונה — לכן רק אחרי reveal.
@@ -493,9 +531,7 @@ class DeveloperDiagnostics {
   Future<void> _runProcessSample() async {
     final session = _session;
     try {
-      final sample = await processSampler().timeout(
-        const Duration(seconds: 2),
-      );
+      final sample = await processSampler().timeout(const Duration(seconds: 2));
       if (!_running || session != _session || sample == null) return;
       _processes = sample;
       _processesAt = DateTime.now();
@@ -549,6 +585,8 @@ class DeveloperDiagnostics {
     }
     final startup = StartupTimeline.instance.toJson();
     _maybeSampleProcesses(revealed: startup['revealMs'] != null);
+    if (startup['revealMs'] != null) _maybeWriteTickerCensus();
+    if (!_running) return;
     final cutoff = DateTime.now().subtract(window);
     while (_samples.isNotEmpty && _samples.first.$1.isBefore(cutoff)) {
       _samples.removeFirst();
@@ -636,8 +674,15 @@ class DeveloperDiagnostics {
     }
     await _sampleProcesses();
     final processesAt = _processesAt;
+    Map<String, dynamic>? searchEngine;
+    try {
+      searchEngine = await searchEngineSnapshot?.call();
+    } catch (error) {
+      debugPrint('Search engine diagnostics unavailable: $error');
+    }
     final record = {
       'type': 'snapshot',
+      'searchEngine': ?searchEngine,
       'osVersion': osVersionForTesting(),
       't': _elapsedMs,
       'time': DateTime.now().toIso8601String(),
@@ -768,6 +813,8 @@ class DeveloperDiagnostics {
     _lastEstimates = Expando();
     contextProvider = null;
     searchResultsProvider = null;
+    searchEngineSnapshot = null;
+    _collectionStartUs = null;
     osVersionForTesting = displayOsVersion;
     _lastOsVersion = null;
     errorLogWriter = ErrorLogFile.appendText;

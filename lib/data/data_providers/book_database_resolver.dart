@@ -242,15 +242,16 @@ class BookDatabaseResolver {
     SeforimRepository repository,
     String title, {
     int? categoryId,
+    bool includeRelations = true,
   }) async {
+    final dao = includeRelations ? null : repository.database.bookDao;
     if (categoryId != null) {
-      final book = await repository.getBookByTitleAndCategory(
-        title,
-        categoryId,
-      );
+      final book =
+          await (dao?.getBookByTitleAndCategory(title, categoryId) ??
+              repository.getBookByTitleAndCategory(title, categoryId));
       if (book != null) return book;
     }
-    return repository.getBookByTitle(title);
+    return dao?.getBookByTitle(title) ?? repository.getBookByTitle(title);
   }
 
   static Future<String> buildCategoryPath(

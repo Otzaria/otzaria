@@ -5,7 +5,11 @@
 #   With fingerprints: every signed object's leaf certificate must be one of them
 #   (self-signed run). Without: ad-hoc signatures are accepted (fallback mode).
 # Checks: codesign --verify --deep --strict, per-object signature and leaf certificate,
-# and that the main executable's entitlements are intact.
+# and that the entitlements are intact (VERIFY_ENTITLEMENTS_FILE: the WHOLE plist, key by key
+# and value by value, not only the key names).
+# Optional (env): VERIFY_UNIVERSAL=1 requires an arm64 and an x86_64 slice in the main executable;
+#                 VERIFY_HARDENED_RUNTIME=1 requires the runtime flag and a secure timestamp
+#                 (Developer ID; NOT exercised against Apple).
 set -euo pipefail
 
 target=${1:?usage: verify_app.sh <path> [<expected-leaf-sha256> ...]}
@@ -67,6 +71,32 @@ PY
   then
     echo "::error::entitlements of $target differ from $VERIFY_ENTITLEMENTS_FILE"; problems=$((problems + 1))
   fi
+fi
+
+if [ "${VERIFY_UNIVERSAL:-0}" = 1 ] && [ -d "$target" ]; then
+  main_exec=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$target/Contents/Info.plist" 2>/dev/null || true)
+  archs=$(lipo -archs "$target/Contents/MacOS/$main_exec" 2>/dev/null || true)
+  case " $archs " in *" arm64 "*) ;; *) echo "::error::main executable has no arm64 slice ($archs)"; problems=$((problems + 1)) ;; esac
+  case " $archs " in *" x86_64 "*) ;; *) echo "::error::main executable has no x86_64 slice ($archs)"; problems=$((problems + 1)) ;; esac
+  # Nested code that is not universal is reported, not failed: libonnxruntime.dylib of 0.9.98.3 is arm64-only,
+  # so an Intel Mac cannot load it (the app keeps running, without ONNX Runtime).
+  while IFS= read -r nested; do
+    if file -b "$nested" | grep -q 'Mach-O'; then
+      nested_archs=$(lipo -archs "$nested" 2>/dev/null || echo unknown)
+      has_arm64=0; has_x86_64=0
+      case " $nested_archs " in *" arm64 "*) has_arm64=1 ;; esac
+      case " $nested_archs " in *" x86_64 "*) has_x86_64=1 ;; esac
+      if [ "$has_arm64$has_x86_64" != 11 ]; then
+        echo "::warning::${nested#"$target"/} is not universal ($nested_archs)"
+      fi
+    fi
+  done < <(find "$target/Contents" -type f)
+fi
+
+if [ "${VERIFY_HARDENED_RUNTIME:-0}" = 1 ]; then
+  details=$(codesign -dvv "$target" 2>&1 || true)
+  printf '%s\n' "$details" | grep -Eq 'flags=0x[0-9a-f]+\(.*runtime.*\)' || { echo "::error::$target is not signed with the hardened runtime"; problems=$((problems + 1)); }
+  printf '%s\n' "$details" | grep -q '^Timestamp=' || { echo "::error::$target carries no secure timestamp"; problems=$((problems + 1)); }
 fi
 
 echo "macOS verification: $checked objects checked, $problems problems"

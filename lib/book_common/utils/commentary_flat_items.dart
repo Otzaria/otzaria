@@ -71,3 +71,20 @@ String? groupTitleAtFlatIndex(Map<String, int> headerIndexes, int flatIndex) {
   });
   return title;
 }
+
+/// כותרת המפרש הבא בסדר המוצג, אחרי הקבוצה של [flatIndex].
+String? nextCommentaryGroupTitle(
+  Map<String, int> headerIndexes,
+  int flatIndex,
+) {
+  String? title;
+  int? nextIndex;
+  for (final entry in headerIndexes.entries) {
+    if (entry.value > flatIndex &&
+        (nextIndex == null || entry.value < nextIndex)) {
+      nextIndex = entry.value;
+      title = entry.key;
+    }
+  }
+  return title;
+}

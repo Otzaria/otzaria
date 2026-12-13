@@ -10,13 +10,16 @@ import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 
 /// מתאם פתיחת הספרים של החלון ש-[context] שייך אליו.
-BookOpenCoordinator bookOpenCoordinatorOf(BuildContext context) =>
-    BookOpenCoordinator(
-      tabsBloc: context.read<TabsBloc>(),
-      historyBloc: context.read<HistoryBloc>(),
-      navigationBloc: context.read<NavigationBloc>(),
-      layoutWidth: readingLayoutWidthResolverOf(context),
-    );
+BookOpenCoordinator bookOpenCoordinatorOf(
+  BuildContext context, {
+  bool fromLibrary = false,
+}) => BookOpenCoordinator(
+  tabsBloc: context.read<TabsBloc>(),
+  historyBloc: context.read<HistoryBloc>(),
+  navigationBloc: context.read<NavigationBloc>(),
+  layoutWidth: readingLayoutWidthResolverOf(context),
+  fromLibrary: fromLibrary,
+);
 
 /// מיקום חסר שומר על מקום הקריאה אם הספר כבר פתוח.
 void openBook(
@@ -26,6 +29,7 @@ void openBook(
   String searchQuery, {
   bool ignoreHistory = false,
   bool explicitIndex = false,
+  int? fallbackIndex,
   bool requiresStableLayout = false,
   String? pinpointHighlight,
   bool markSection = false,
@@ -34,6 +38,7 @@ void openBook(
   bool selectLine = false,
   bool insertAdjacent = false,
   bool navigateToPositionIfReused = false,
+  bool reuseOnlyAtSameLocation = false,
   List<String>? initialCommentators,
   String? markerReference,
 }) {
@@ -43,6 +48,7 @@ void openBook(
     searchQuery,
     ignoreHistory: ignoreHistory,
     explicitIndex: explicitIndex,
+    fallbackIndex: fallbackIndex,
     requiresStableLayout: requiresStableLayout,
     pinpointHighlight: pinpointHighlight,
     markSection: markSection,
@@ -52,6 +58,7 @@ void openBook(
     insertAdjacent: insertAdjacent,
     initialCommentators: initialCommentators,
     navigateToPositionIfReused: navigateToPositionIfReused,
+    reuseOnlyAtSameLocation: reuseOnlyAtSameLocation,
     markerReference: markerReference,
   );
 }

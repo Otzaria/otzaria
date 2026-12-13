@@ -305,7 +305,12 @@ class SemanticModePanel extends StatelessWidget {
             hintText: context.settingsText(
               'תארו במילים שלכם את העניין שאתם מחפשים',
             ),
-            prefixIcon: const Icon(OtzariaIcons.search_24_regular),
+            prefixIcon: IconButton(
+              key: const ValueKey('semantic-query-search'),
+              tooltip: context.settingsText('חיפוש'),
+              onPressed: onSubmit,
+              icon: const Icon(OtzariaIcons.search_24_regular),
+            ),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -340,12 +345,17 @@ class SemanticModePanel extends StatelessWidget {
                   coveredFilePaths: coveredBookFilePaths,
                   onChanged: onScopeChanged,
                 ),
-              FilterChip(
-                key: const ValueKey('semantic-include-lexical'),
-                label: Text(context.settingsText('שלב גם התאמה מילולית')),
-                visualDensity: VisualDensity.compact,
-                selected: includeLexical,
-                onSelected: onIncludeLexicalChanged,
+              Tooltip(
+                message: context.settingsText(
+                  'כבוי: רק קטעים שנמצאו לפי המשמעות. פעיל: גם קטעים שמכילים את מילות החיפוש או צורות שלהן.',
+                ),
+                child: FilterChip(
+                  key: const ValueKey('semantic-include-lexical'),
+                  label: Text(context.settingsText('שלב גם התאמה מילולית')),
+                  visualDensity: VisualDensity.compact,
+                  selected: includeLexical,
+                  onSelected: onIncludeLexicalChanged,
+                ),
               ),
               FilterChip(
                 key: const ValueKey('semantic-group-identical'),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/app_scope/process_duties.dart';
@@ -49,6 +51,8 @@ class WindowScopeProviders extends StatelessWidget {
     super.key,
     required this.historyRepository,
     this.initialTab,
+    this.takeInitialGroup,
+    this.onInitialGroupApplied,
     this.tabsSession,
     this.duties,
     this.initialFullscreen,
@@ -59,6 +63,10 @@ class WindowScopeProviders extends StatelessWidget {
 
   /// כרטיסיה שהחלון נפתח איתה; נוספת פעם אחת, ביצירת `TabsBloc`.
   final OpenedTab? initialTab;
+
+  /// מסירת הבעלות על קבוצת הכרטיסיות ל־[TabsBloc] עם יצירתו.
+  final List<OpenedTab> Function()? takeInitialGroup;
+  final ValueChanged<bool>? onInitialGroupApplied;
 
   /// סשן הכרטיסיות של החלון; `null` — [WindowTabsSession.current].
   final WindowTabsSession? tabsSession;
@@ -124,13 +132,24 @@ class WindowScopeProviders extends StatelessWidget {
                       viewId: View.of(context).viewId,
                       windowId: AppWindowKeys.of(context).id.value,
                     ),
-                  )..add(LoadTabs());
+                  );
                 },
               );
-              // `LoadTabs` נשלח קודם כדי שסדר האירועים יהיה זהה לחלון רגיל —
-              // הכרטיסיה המועברת נכנסת אחריו, ולכן היא זו שתהיה פעילה.
               final tab = initialTab;
-              if (tab != null) bloc.add(AddTab(tab));
+              final group = takeInitialGroup?.call() ?? const <OpenedTab>[];
+              if (group.isEmpty) {
+                bloc.add(LoadTabs());
+                if (tab != null) bloc.add(AddTab(tab));
+              } else {
+                // העברה משמרת את הכרטיסיות הקיימות, כולל מופעים מסשן ישן.
+                unawaited(
+                  _replaceWindowTabs(bloc, group, group.indexOf(tab!)).then(
+                    (_) => onInitialGroupApplied?.call(true),
+                    onError: (Object _, StackTrace _) =>
+                        onInitialGroupApplied?.call(false),
+                  ),
+                );
+              }
               return bloc;
             },
           ),
@@ -204,24 +223,12 @@ class WindowScopeProviders extends StatelessWidget {
                       List<OpenedTab> tabs,
                       int activeIndex,
                       String? activePane,
-                    ) async {
-                      // ⚠️ ההמתנה נרשמת **לפני** השליחה: `ReplaceAllTabs`
-                      // מטופל סינכרונית, ורישום אחריו היה מפספס את המצב
-                      // שהוא מחפש ומחכה לנצח.
-                      final replaced = tabsBloc.stream.firstWhere(
-                        (state) =>
-                            identical(state.tabs, tabs) &&
-                            state.currentTabIndex == activeIndex,
-                      );
-                      tabsBloc.add(
-                        ReplaceAllTabs(
-                          tabs,
-                          activeIndex,
-                          activePane: activePane,
-                        ),
-                      );
-                      await replaced;
-                    },
+                    ) => _replaceWindowTabs(
+                      tabsBloc,
+                      tabs,
+                      activeIndex,
+                      activePane: activePane,
+                    ),
               )..add(LoadWorkspaces());
             },
           ),
@@ -245,6 +252,21 @@ class WindowScopeProviders extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _replaceWindowTabs(
+  TabsBloc bloc,
+  List<OpenedTab> tabs,
+  int activeIndex, {
+  String? activePane,
+}) async {
+  // ההמתנה נרשמת לפני השליחה כדי לקבל גם עדכון מצב מיידי.
+  final applied = bloc.stream.firstWhere(
+    (state) =>
+        identical(state.tabs, tabs) && state.currentTabIndex == activeIndex,
+  );
+  bloc.add(ReplaceAllTabs(tabs, activeIndex, activePane: activePane));
+  await applied;
 }
 
 class _WindowUiLifetime {

@@ -16,7 +16,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/process_tree_sampler.dart';
+import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
+import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
 
 const _nativeDeadline = Duration(seconds: 10);
@@ -44,6 +49,168 @@ setInterval(() => {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('WebView2 preserves legacy storage and isolates new installs', (
+    tester,
+  ) async {
+    final dataDir = await Directory.systemTemp.createTemp('wv2_storage_check');
+    AppPaths.debugOverrideDataRootPath(dataDir.path);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() async {
+      await WebViewEnvironmentHolder.disposeForAppRestart();
+      AppPaths.debugOverrideDataRootPath(null);
+      debugDefaultTargetPlatformOverride = null;
+      try {
+        await dataDir.delete(recursive: true);
+      } on FileSystemException {
+        // WebView2 can briefly keep the test profile open during shutdown.
+      }
+    });
+    await WebViewEnvironmentHolder.initialize();
+    final environment = WebViewEnvironmentHolder.environment!;
+
+    Future<InstalledPlugin> install(
+      String id, {
+      bool isolated = false,
+      bool headless = false,
+    }) async {
+      final root = await dataDir.createTemp('plugin-');
+      final manifest = PluginManifest.fromJson({
+        'id': id,
+        'name': 'Storage fixture',
+        'version': '1.0.0',
+        'entrypoint': headless ? 'index.js' : 'index.html',
+        'headless': headless,
+      });
+      await File(p.join(root.path, manifest.entrypoint)).writeAsString(
+        headless
+            ? 'window.fixtureModuleLoaded = true;'
+            : '<!doctype html><meta charset="utf-8">',
+      );
+      await File(p.join(root.path, 'background.html')).writeAsString(
+        '<!doctype html><meta charset="utf-8">',
+      );
+      return InstalledPlugin(
+        pluginId: id,
+        name: manifest.name,
+        version: manifest.version,
+        installPath: root.path,
+        entrypointPath: manifest.entrypoint,
+        enabled: true,
+        pinned: false,
+        manifest: manifest,
+        installedAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        windowsStorageOrigin: isolated
+            ? PluginWindowsStorageOrigin.isolated
+            : null,
+      );
+    }
+
+    Future<Object?> run(
+      InstalledPlugin plugin,
+      String body, {
+      bool background = false,
+    }) {
+      final path = plugin.manifest.headless
+          ? pluginHeadlessShellPath(plugin.resolvedRootPath)
+          : p.join(
+              plugin.resolvedRootPath,
+              background ? 'background.html' : plugin.entrypointPath,
+            );
+      return _storagePage(
+        environment,
+        plugin,
+        pluginEntrypointUriFor(plugin, path),
+        body,
+      );
+    }
+
+    String seed(String draft) =>
+        '''
+      localStorage.setItem('draft', ${jsonEncode(draft)});
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open('workspace', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('notes');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('notes', 'readwrite');
+          tx.objectStore('notes').put(${jsonEncode(draft)}, 'first');
+          tx.oncomplete = () => { db.close(); resolve(true); };
+          tx.onabort = () => { db.close(); reject(tx.error); };
+        };
+      });
+    ''';
+
+    const read = '''
+      const draft = localStorage.getItem('draft');
+      const infos = await indexedDB.databases();
+      if (!infos.some((db) => db.name === 'workspace')) return [draft, null];
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open('workspace');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const read = db.transaction('notes').objectStore('notes').get('first');
+          read.onsuccess = () => { db.close(); resolve([draft, read.result]); };
+          read.onerror = () => { db.close(); reject(read.error); };
+        };
+      });
+    ''';
+
+    final oldA = await install('com.example.legacy_a');
+    final oldB = await install('com.example.legacy-b');
+    final legacyHeadless = await install(
+      'com.example.headless',
+      headless: true,
+    );
+    final newA = await install(
+      'com.example.notes_one',
+      isolated: true,
+    );
+    final newB = await install(
+      'com.example.notes-one',
+      isolated: true,
+    );
+    expect(await run(oldA, seed('existing')), isTrue);
+    expect(await run(oldB, read), ['existing', 'existing']);
+    expect(await run(oldB, read, background: true), ['existing', 'existing']);
+    expect(
+      await run(legacyHeadless, '''
+      localStorage.setItem('draft', 'legacy headless');
+      return window.fixtureModuleLoaded === true;
+    '''),
+      isTrue,
+    );
+    expect(await run(newA, read), [null, null]);
+    expect(await run(newB, read), [null, null]);
+    expect(await run(newA, seed('new A')), isTrue);
+    expect(await run(newA, read, background: true), ['new A', 'new A']);
+    expect(await run(newB, seed('new B')), isTrue);
+    expect(
+      await run(newA, '''
+      localStorage.clear();
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.deleteDatabase('workspace');
+        request.onsuccess = () => resolve(true);
+        request.onerror = () => reject(request.error);
+      });
+    '''),
+      isTrue,
+    );
+    expect(await run(newA, read), [null, null]);
+    expect(await run(newB, read), ['new B', 'new B']);
+    expect(await run(oldA, read), ['existing', 'existing']);
+    expect(
+      await run(legacyHeadless, "return localStorage.getItem('draft');"),
+      'legacy headless',
+    );
+    final reinstalledLegacy = await install(oldA.pluginId, isolated: true);
+    expect(await run(reinstalledLegacy, read), [null, null]);
+    final reinstalledIsolated = await install(newB.pluginId, isolated: true);
+    expect(await run(reinstalledIsolated, read), ['new B', 'new B']);
+  }, skip: !Platform.isWindows);
 
   testWidgets(
     'WebView2 confirms suspend, preserves drafts, and releases repeated hosts',
@@ -986,4 +1153,52 @@ void _report(Map<String, Object?> values) {
       ...values,
     })}',
   );
+}
+
+Future<Object?> _storagePage(
+  WebViewEnvironment environment,
+  InstalledPlugin plugin,
+  WebUri url,
+  String body,
+) async {
+  final ready = Completer<InAppWebViewController>();
+  final view = HeadlessInAppWebView(
+    webViewEnvironment: environment,
+    initialUrlRequest: URLRequest(url: url),
+    initialSettings: InAppWebViewSettings(
+      resourceCustomSchemes: isPluginAssetScheme(url.scheme)
+          ? [url.scheme]
+          : [],
+    ),
+    onLoadResourceWithCustomScheme: (_, request) => servePluginAsset(
+      url: request.url,
+      pluginId: plugin.pluginId,
+      rootPath: plugin.resolvedRootPath,
+      origin: pluginAssetOriginFor(plugin),
+      headlessEntrypoint: plugin.manifest.headless
+          ? plugin.entrypointPath
+          : null,
+    ),
+    onLoadStop: (controller, loadedUrl) {
+      if (!ready.isCompleted && loadedUrl?.uriValue == url.uriValue) {
+        ready.complete(controller);
+      }
+    },
+    onReceivedError: (_, request, error) {
+      if (!ready.isCompleted && request.isForMainFrame != false) {
+        ready.completeError(StateError(error.description));
+      }
+    },
+  );
+  try {
+    await view.run();
+    final controller = await ready.future.timeout(_firstLoadDeadline);
+    final result = await controller
+        .callAsyncJavaScript(functionBody: body)
+        .timeout(_loadDeadline);
+    expect(result?.error, isNull);
+    return result?.value;
+  } finally {
+    await view.dispose();
+  }
 }

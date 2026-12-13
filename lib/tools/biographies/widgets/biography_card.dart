@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/biographies/models/biographies_bundle.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria/widgets/layout/tool_result_card_shell.dart';
+import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -95,7 +96,7 @@ class _BiographyCardState extends State<BiographyCard> {
       _bio.remember != null ||
       _bio.sources.isNotEmpty;
 
-  void _copy() {
+  Future<bool> _copy() {
     String people(List<RelatedPerson> list) =>
         list.map((p) => p.display).join(' · ');
     final text = [
@@ -114,8 +115,7 @@ class _BiographyCardState extends State<BiographyCard> {
       ],
       BiographiesBundle.authorCredit,
     ].whereType<String>().join('\n');
-    Clipboard.setData(ClipboardData(text: text));
-    UiSnack.show(UiSnack.textCopied);
+    return CopyUtils.copyPlainTextToClipboard(text);
   }
 
   void _toggle() => setState(() => _expanded = !_expanded);
@@ -186,10 +186,14 @@ class _BiographyCardState extends State<BiographyCard> {
                 ),
               ),
               const SizedBox(width: AppTokens.spaceSM),
-              SecondaryIconButton(
-                icon: FluentIcons.copy_24_regular,
-                tooltip: 'העתק',
-                onPressed: _copy,
+              CopyFeedbackBuilder(
+                copyIdentity: (_bio.id, _expanded),
+                onCopy: _copy,
+                builder: (context, icon, onPressed) => SecondaryIconButton(
+                  icon: icon,
+                  tooltip: 'העתק',
+                  onPressed: onPressed!,
+                ),
               ),
             ],
           ),
@@ -229,6 +233,8 @@ class _BiographyCardState extends State<BiographyCard> {
                     _lifeEvent('נולד', _bio.born!, cs, bodyStyle),
                   if (_bio.died != null)
                     _lifeEvent('נפטר', _bio.died!, cs, bodyStyle),
+                  if (_bio.died?.yearsAgo(DateTime.now()) case final ago?)
+                    Text(ago, style: mutedStyle),
                 ],
               ),
             ),
@@ -279,12 +285,7 @@ class _BiographyCardState extends State<BiographyCard> {
   }
 
   /// A work's title, as a link when it has a book in the library.
-  Widget _work(
-    BiographyWork work,
-    ColorScheme cs,
-    TextStyle bodyStyle,
-    TextStyle linkStyle,
-  ) {
+  Widget _work(BiographyWork work, ColorScheme cs, TextStyle bodyStyle) {
     final book = widget.onOpenBook == null ? null : widget.bookForWork(work);
     return Text.rich(
       TextSpan(
@@ -296,18 +297,14 @@ class _BiographyCardState extends State<BiographyCard> {
             WidgetSpan(
               alignment: PlaceholderAlignment.baseline,
               baseline: TextBaseline.alphabetic,
-              child: Tooltip(
-                message: 'פתח את הספר',
-                child: Semantics(
-                  container: true,
-                  link: true,
-                  child: InkWell(
-                    onTap: () => widget.onOpenBook!(book),
-                    child: Text(
-                      work.title,
-                      style: linkStyle.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
+              child: Semantics(
+                container: true,
+                link: true,
+                child: AppInlineLink(
+                  text: work.title,
+                  onTap: () => widget.onOpenBook!(book),
+                  tooltip: 'פתח את הספר',
+                  style: bodyStyle.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -329,11 +326,6 @@ class _BiographyCardState extends State<BiographyCard> {
       fontSize: AppTokens.fontSM,
       fontWeight: FontWeight.w600,
       color: cs.onSurfaceVariant,
-    );
-    final linkStyle = bodyStyle.copyWith(
-      color: cs.primary,
-      decoration: TextDecoration.underline,
-      decorationColor: cs.primary,
     );
 
     Widget row(String label, IconData icon, Widget value) => Padding(
@@ -379,9 +371,10 @@ class _BiographyCardState extends State<BiographyCard> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (prefix.isNotEmpty) Text(prefix, style: bodyStyle),
-          InkWell(
+          AppInlineLink(
+            text: p.name,
             onTap: () => widget.onOpen!(ref),
-            child: Text(p.name, style: linkStyle),
+            style: bodyStyle,
           ),
         ],
       );
@@ -420,7 +413,7 @@ class _BiographyCardState extends State<BiographyCard> {
               for (final work in _bio.works)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppTokens.spaceXS),
-                  child: _work(work, cs, bodyStyle, linkStyle),
+                  child: _work(work, cs, bodyStyle),
                 ),
             ],
           ),
@@ -431,18 +424,14 @@ class _BiographyCardState extends State<BiographyCard> {
           OtzariaIcons.link_24_regular,
           values([
             for (final source in _bio.sources)
-              InkWell(
+              AppInlineLink(
+                text: source.title ?? source.url,
                 onTap: () => launchUrl(
                   Uri.parse(source.url),
                   mode: LaunchMode.externalApplication,
                 ),
-                child: Text(
-                  source.title ?? source.url,
-                  style: linkStyle,
-                  textDirection: source.title == null
-                      ? TextDirection.ltr
-                      : null,
-                ),
+                style: bodyStyle,
+                textDirection: source.title == null ? TextDirection.ltr : null,
               ),
           ]),
         ),

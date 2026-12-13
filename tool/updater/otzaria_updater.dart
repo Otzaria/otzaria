@@ -2,6 +2,7 @@
 /// `CREATE_BREAKAWAY_FROM_JOB`, אחרת ה-Job Object שלה היה הורג אותו.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
@@ -24,7 +25,7 @@ void main(List<String> args) {
   final planPath = _option(args, '--plan');
   if (planPath == null) {
     stderr.writeln(
-      'usage: otzaria_updater --plan <swap-plan.json> [--no-relaunch] '
+      'usage: otzaria_updater --plan <swap-plan.json> [--plan-sha256 <hex>] [--no-relaunch] '
       '[--recover] [--wait-pid <pid>]',
     );
     exitCode = kExitUsage;
@@ -45,7 +46,19 @@ void main(List<String> args) {
 
   final SwapPlan plan;
   try {
-    plan = SwapPlan.decode(planFile.readAsStringSync());
+    // נקודת האמון של המעדכן: האפליקציה (שאימתה את החבילה) מעבירה בשורת הפקודה את ה-SHA-256 של
+    // התוכנית שכתבה. תוכנית שהוחלפה בדיסק בין הכתיבה להרצה נדחית לפני שנקראת, וה-hash של כל
+    // קובץ ב-staging נבדק מול התוכנית הזאת בלבד. מאותם בתים מפענחים — לא קוראים פעמיים.
+    final planBytes = planFile.readAsBytesSync();
+    final expectedPlanHash = _option(args, '--plan-sha256');
+    if (!swapPlanMatchesDigest(planBytes, expectedPlanHash)) {
+      log.write(
+        'the swap plan changed after it was written - nothing was changed',
+      );
+      exitCode = kExitAborted;
+      return;
+    }
+    plan = SwapPlan.decode(utf8.decode(planBytes));
   } catch (error) {
     log.write('the swap plan could not be read: $error');
     exitCode = kExitAborted;

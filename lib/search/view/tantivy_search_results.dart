@@ -1,12 +1,16 @@
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
+import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
-    show SuperSliverList;
+    show ListController, SuperSliverList;
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
+import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:flutter/rendering.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
@@ -16,9 +20,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
+import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_preview_target.dart';
+import 'package:otzaria/search/services/search_result_parasha_resolver.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
@@ -35,7 +42,9 @@ import 'package:otzaria/search/utils/search_result_opener.dart';
 import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/search/utils/title_break_opportunities.dart';
 import 'package:otzaria/search/view/external_search_results_section.dart';
+import 'package:otzaria/search/view/personal_notes_results_section.dart';
 import 'package:otzaria/search/view/search_result_source_tag.dart';
+import 'package:otzaria/search/view/selected_result_anchor.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
@@ -43,11 +52,14 @@ import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/search/view/plugin_search_results_actions.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/middle_click_open.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
+import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
@@ -62,6 +74,9 @@ class TantivySearchResults extends StatefulWidget {
   final SearchingTab tab;
   final VoidCallback? onEditSearch;
 
+  @visibleForTesting
+  final SearchResultParashaResolver? parashaResolver;
+
   /// האם לצרף חלונית תצוגה מקדימה לצד הרשימה (רק בפריסה הרחבה). כשפעילה
   /// (יחד עם ההגדרה), לחיצה אחת על תוצאה פותחת/סוגרת תצוגה מקדימה ולחיצה
   /// כפולה פותחת בעיון; אחרת לחיצה אחת פותחת בעיון כרגיל.
@@ -72,17 +87,26 @@ class TantivySearchResults extends StatefulWidget {
     required this.tab,
     this.onEditSearch,
     this.showPreviewPane = false,
+    this.parashaResolver,
   });
 
   @override
-  State<TantivySearchResults> createState() => _TantivySearchResultsState();
+  State<TantivySearchResults> createState() => TantivySearchResultsState();
 }
 
-class _TantivySearchResultsState extends State<TantivySearchResults> {
+typedef _ResultCard = ({int index, SearchResult result});
+typedef _PreviewSelection = ({
+  SelectedResultCard card,
+  SearchPreviewTarget target,
+  _ResultCard? engineCard,
+});
+
+class TantivySearchResultsState extends State<TantivySearchResults> {
   static const int _maxUnbrokenWordLength = 12;
   static const double _loadMoreThreshold = 200;
   static const int _snippetCacheCapacity = 300;
   final ScrollController _scrollController = ScrollController();
+  final ListController _engineListController = ListController();
   final _snippetCache =
       <
         ({
@@ -98,6 +122,10 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   final Map<String, SearchResultBookDisplay> _bookDisplays = {};
   final Set<String> _bookDisplayLoads = {};
   bool _isAutoLoadInFlight = false;
+  late SearchResultParashaResolver _parashaResolver;
+  StreamSubscription<LibraryState>? _parashaCatalogSubscription;
+  List<SearchResult>? _pendingParashaResults;
+  bool _loadingParashaLabels = false;
 
   /// חתימת החיפוש האחרון, להבחנה בין חיפוש חדש לטעינת המשך ששומרת גלילה.
   String? _lastSearchSignature;
@@ -117,6 +145,10 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
 
   /// מפתחות לכרטיסי התוצאות — לגלילת התוצאה שנבחרה בחיצים אל תחום הנראה.
   final Map<int, GlobalKey> _resultCardKeys = {};
+
+  /// התוצאה שנבחרה נשארת במקומה כשהתצוגה המקדימה נפתחת או נסגרת.
+  late final SelectedResultAnchor _anchor;
+  _PreviewSelection? _previewSelection;
 
   /// הגדרות התצוגה של ספר התוצאה; עד שנטענו — הכלליות.
   SearchResultBookDisplay _bookDisplayFor(
@@ -202,12 +234,84 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   void initState() {
     super.initState();
     _scrollController.addListener(_handleScroll);
+    _anchor = SelectedResultAnchor(_scrollController);
     // אתחול החתימה מה-state הנוכחי כדי שהשינוי הראשון (למשל טעינת המשך בטאב
     // חיפוש משוחזר) לא ייחשב בטעות ל"חיפוש חדש" ויאפס את הגלילה.
     final searchState = context.read<SearchBloc>().state;
     _previewResultsState = searchState;
     _lastSearchSignature = _searchSignature(searchState);
     _lastFacets = searchState.currentFacets.join('|');
+    _initializeParashaResolver();
+    final libraryBloc = context.read<LibraryBloc?>();
+    if (libraryBloc != null) {
+      var previous = libraryBloc.state;
+      _parashaCatalogSubscription = libraryBloc.stream.listen((state) {
+        final completed =
+            LibraryState.reloadCompleted(previous, state) ||
+            !identical(previous.library, state.library);
+        previous = state;
+        if (!mounted ||
+            !completed ||
+            state.isLoading ||
+            state.error != null ||
+            state.library == null ||
+            _parashaResolver.isCatalogCurrent) {
+          return;
+        }
+        setState(() {});
+        _queueParashaLabels(context.read<SearchBloc>().state.results);
+      });
+    }
+    _queueParashaLabels(searchState.results);
+  }
+
+  void _initializeParashaResolver() {
+    _parashaResolver =
+        widget.parashaResolver ??
+        SearchResultParashaResolver(
+          resolveBook: (path, {required indexedTitle}) => widget.tab.searchBloc
+              .resolveBookForIndexedPath(path, indexedTitle: indexedTitle),
+        );
+  }
+
+  @override
+  void didUpdateWidget(covariant TantivySearchResults oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // בקשת תצוגה שעוד ממתינה לפתרון הספר שייכת למצב התצוגה שבו נלחצה: מעבר
+    // סף התצוגה (גם הלוך וחזור) מבטל אותה, והתצוגה נפתחת רק מלחיצה במצב הנוכחי.
+    if (oldWidget.showPreviewPane != widget.showPreviewPane) {
+      _previewRequestId++;
+    }
+    if (oldWidget.tab != widget.tab ||
+        oldWidget.parashaResolver != widget.parashaResolver) {
+      _parashaResolver.dispose();
+      _initializeParashaResolver();
+      _queueParashaLabels(context.read<SearchBloc>().state.results);
+    }
+  }
+
+  void _queueParashaLabels(List<SearchResult> results) {
+    _pendingParashaResults = results;
+    _parashaResolver.cancelPending();
+    if (!_loadingParashaLabels) unawaited(_loadParashaLabels());
+  }
+
+  Future<void> _loadParashaLabels() async {
+    _loadingParashaLabels = true;
+    try {
+      while (mounted && _pendingParashaResults != null) {
+        final results = _pendingParashaResults!;
+        _pendingParashaResults = null;
+        final changed = await _parashaResolver.load(results);
+        if (!mounted) return;
+        if (!_parashaResolver.isCatalogCurrent) {
+          _pendingParashaResults ??= context.read<SearchBloc>().state.results;
+        }
+        if (changed) setState(() {});
+      }
+    } finally {
+      _loadingParashaLabels = false;
+    }
   }
 
   /// חתימת חיפוש: זהה בין chunks של אותו חיפוש ובטעינת המשך, ומשתנה בכל
@@ -237,7 +341,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
 
     final state = context.read<SearchBloc>().state;
     // במצב איחוד הרשימה נספרת בקבוצות — displayTotal מחזיר totalGroups.
-    final hasMoreResults = state.results.length < state.displayTotal;
+    final hasMoreResults = state.hasMoreEngineResults;
 
     if (state.isLoading || !hasMoreResults) {
       return;
@@ -269,43 +373,149 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
 
   @override
   void dispose() {
+    unawaited(_parashaCatalogSubscription?.cancel());
+    _pendingParashaResults = null;
+    _parashaResolver.dispose();
     _scrollController.removeListener(_handleScroll);
+    _anchor.dispose();
+    _engineListController.dispose();
     _scrollController.dispose();
     _arrowNavFocusNode.dispose();
     super.dispose();
   }
 
-  /// חיצים מעלה/מטה כשהתצוגה המקדימה פתוחה — מעבר לתוצאה השכנה ברשימה.
-  KeyEventResult _handleArrowNavKey(FocusNode node, KeyEvent event) {
+  /// Enter ללא מקשי עזר (גם ב-numpad).
+  static bool _isPlainEnter(KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    return (event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
+        !keyboard.isControlPressed &&
+        !keyboard.isShiftPressed &&
+        !keyboard.isAltPressed &&
+        !keyboard.isMetaPressed;
+  }
+
+  /// התוצאה שמוצגת עכשיו בתצוגה המקדימה; null כשאין תצוגה מקדימה, או
+  /// כשהסינון הסתיר את התוצאה והחלונית מבקשת לבחור (אין מה לפתוח).
+  SearchPreviewTarget? _shownPreviewTarget() {
+    if (!widget.showPreviewPane ||
+        !context.read<SettingsBloc>().state.searchShowPreview) {
+      return null;
+    }
+    final target = widget.tab.previewTarget.value;
+    if (target == null ||
+        identical(target, widget.tab.filteredOutPreview.value)) {
+      return null;
+    }
+    return target;
+  }
+
+  /// פותח בעיון את התוצאה שבתצוגה המקדימה: הכפתור "פתח" שבחלונית, וגם Enter
+  /// פעם שנייה על תוצאה שכבר מוצגת.
+  void _openPreviewTarget() {
+    final openTarget = widget.tab.previewTarget.value;
+    if (openTarget == null) return;
+    final external = openTarget.openInReader;
+    if (external != null) {
+      external();
+      return;
+    }
+    _openResultLocation(
+      title: openTarget.title,
+      reference: openTarget.reference,
+      segment: openTarget.segment,
+      isPdf: openTarget.isPdf,
+      filePath: openTarget.filePath,
+      effectiveOptions: widget.tab.effectiveSearchOptions(
+        query: widget.tab.searchBloc.state.searchQuery,
+      ),
+      continuesToNextLine: openTarget.continuesToNextLine,
+    );
+  }
+
+  /// Enter על הכרטיס שכבר מוצג פותח את הספר. Enter על פקד בכרטיס מפעיל את הפקד.
+  KeyEventResult _handleCardKey(
+    FocusNode node,
+    KeyEvent event,
+    SearchResult result,
+    int index,
+  ) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (!_isPlainEnter(event)) {
+      return _handleArrowNavKey(node, event, cardIndex: index);
+    }
+    final target = _shownPreviewTarget();
+    if (target == null ||
+        !node.children.any((child) => child.hasPrimaryFocus) ||
+        !target.matchesResult(
+          filePath: result.filePath,
+          segment: result.segment.toInt(),
+          isPdf: result.isPdf,
+        )) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) _openPreviewTarget();
+    return KeyEventResult.handled;
+  }
+
+  /// כשהתצוגה פתוחה הרשימה מנווטת לפיה, ובמצב סגור הכרטיס הממוקד קובע את המיקום.
+  KeyEventResult _handleArrowNavKey(
+    FocusNode node,
+    KeyEvent event, {
+    int? cardIndex,
+  }) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (_isPlainEnter(event)) {
+      if (!node.hasPrimaryFocus || _shownPreviewTarget() == null) {
+        return KeyEventResult.ignored;
+      }
+      if (event is KeyDownEvent) _openPreviewTarget();
+      return KeyEventResult.handled;
+    }
     final isDown = event.logicalKey == LogicalKeyboardKey.arrowDown;
     if (!isDown && event.logicalKey != LogicalKeyboardKey.arrowUp) {
       return KeyEventResult.ignored;
     }
     final target = widget.tab.previewTarget.value;
-    if (target == null ||
-        !widget.showPreviewPane ||
-        !context.read<SettingsBloc>().state.searchShowPreview) {
+    final isPreviewing =
+        target != null &&
+        widget.showPreviewPane &&
+        context.read<SettingsBloc>().state.searchShowPreview;
+    if (isPreviewing ? cardIndex != null : cardIndex == null) {
       return KeyEventResult.ignored;
     }
     final results = widget.tab.searchBloc.state.results;
     // תוצאה חיצונית (או sibling מאוחד) אינה ברשימה הראשית — אין ממנה ניווט.
-    final currentIndex = results.indexWhere(
-      (r) => target.matchesResult(
-        filePath: r.filePath,
-        segment: r.segment.toInt(),
-        isPdf: r.isPdf,
-      ),
-    );
+    final currentIndex = isPreviewing
+        ? results.indexWhere(
+            (r) => target.matchesResult(
+              filePath: r.filePath,
+              segment: r.segment.toInt(),
+              isPdf: r.isPdf,
+            ),
+          )
+        : cardIndex!;
     if (currentIndex < 0) return KeyEventResult.ignored;
     final nextIndex = currentIndex + (isDown ? 1 : -1);
-    if (nextIndex < 0) return KeyEventResult.handled;
+    // בלי תצוגה מקדימה חץ מעלה מהתוצאה הראשונה יוצא מהרשימה כמו קודם.
+    if (nextIndex < 0) {
+      return isPreviewing ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
     if (nextIndex >= results.length) {
       _maybeLoadMore();
       return KeyEventResult.handled;
     }
+    if (!isPreviewing) {
+      _ensureResultVisible(
+        nextIndex,
+        forward: isDown,
+        focusResult: results[nextIndex],
+      );
+      return KeyEventResult.handled;
+    }
     final next = results[nextIndex];
     _togglePreview(
+      card: (index: nextIndex, result: next),
       title: next.title,
       reference: next.reference,
       segment: next.segment.toInt(),
@@ -334,8 +544,74 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
         !_scrollController.hasClients) {
       return KeyEventResult.ignored;
     }
+    _anchor.clear();
     animatePageScroll(_scrollController.position, forward: isPageDown);
     return KeyEventResult.handled;
+  }
+
+  /// מסגרת הכרטיס ([ResultCardFrame]) שמעל [cardContext]; null כשלא נבנה.
+  static RenderObject? _cardFrameRenderObject(BuildContext? cardContext) {
+    BuildContext? frameContext;
+    cardContext?.visitAncestorElements((ancestor) {
+      if (ancestor.widget is! ResultCardFrame) return true;
+      frameContext = ancestor;
+      return false;
+    });
+    return frameContext?.findRenderObject();
+  }
+
+  static bool _containsCard(SearchState state, _ResultCard card) =>
+      card.index < state.results.length &&
+      identical(state.results[card.index], card.result);
+
+  SelectedResultCard _engineAnchorCard(_ResultCard card) {
+    final bloc = widget.tab.searchBloc;
+    final query = bloc.state.executedQuery;
+    return (
+      list: _engineListController,
+      index: card.index,
+      findRenderObject: () =>
+          _cardFrameRenderObject(_resultCardKeys[card.index]?.currentContext),
+      isCurrent: () =>
+          identical(widget.tab.searchBloc, bloc) &&
+          identical(bloc.state.executedQuery, query) &&
+          _containsCard(bloc.state, card),
+    );
+  }
+
+  void _anchorResult(
+    SelectedResultCard card,
+    SearchPreviewTarget? expectedTarget,
+  ) {
+    _anchor.keep(
+      card,
+      isCurrent: () =>
+          identical(widget.tab.previewTarget.value, expectedTarget),
+    );
+  }
+
+  /// סוגר את התצוגה המקדימה ושומר את מיקום הכרטיס אם הוא גלוי.
+  void closePreview() {
+    final selection = _previewSelection;
+    final target = widget.tab.previewTarget.value;
+    _clearPreview();
+    if (selection != null && identical(selection.target, target)) {
+      _anchorResult(selection.card, null);
+    }
+  }
+
+  void _showPreview(
+    SearchPreviewTarget target,
+    SelectedResultCard card, {
+    _ResultCard? engineCard,
+  }) {
+    if (widget.tab.previewTarget.value == null) {
+      _anchorResult(card, target);
+    } else {
+      _anchor.clear();
+    }
+    _previewSelection = (card: card, target: target, engineCard: engineCard);
+    widget.tab.previewTarget.value = target;
   }
 
   /// גולל את הכרטיס שנבחר אל תחום הנראה: גלילה מינימלית, ובלבד שראש
@@ -344,11 +620,18 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     int index, {
     required bool forward,
     int retriesLeft = 3,
+    SearchResult? focusResult,
   }) {
     if (!_scrollController.hasClients) return;
+    if (focusResult != null) {
+      final results = widget.tab.searchBloc.state.results;
+      if (index >= results.length || !identical(results[index], focusResult)) {
+        return;
+      }
+    }
     final position = _scrollController.position;
-    final renderObject = _resultCardKeys[index]?.currentContext
-        ?.findRenderObject();
+    final cardContext = _resultCardKeys[index]?.currentContext;
+    final renderObject = _cardFrameRenderObject(cardContext);
     final viewport = renderObject == null
         ? null
         : RenderAbstractViewport.maybeOf(renderObject);
@@ -368,10 +651,14 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
             index,
             forward: forward,
             retriesLeft: retriesLeft - 1,
+            focusResult: focusResult,
           );
         }
       });
       return;
+    }
+    if (focusResult != null) {
+      Focus.of(cardContext!, createDependency: false).requestFocus();
     }
     final revealTop = viewport.getOffsetToReveal(renderObject, 0.0).offset;
     final revealBottom = viewport.getOffsetToReveal(renderObject, 1.0).offset;
@@ -395,6 +682,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   /// על אותה תוצאה סוגרת); אחרת — פתיחה בעיון כמו לחיצה כפולה.
   void _handleResultTap({
     required bool previewEnabled,
+    required _ResultCard card,
     required String title,
     required String reference,
     required int segment,
@@ -405,6 +693,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   }) {
     if (previewEnabled) {
       _togglePreview(
+        card: card,
         title: title,
         reference: reference,
         segment: segment,
@@ -440,15 +729,20 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   /// התוצאה ברשימה (גם בתוך קבוצה מאוחדת), או בספר שבתוך הסינון כשנותרו
   /// תוצאות לטעינה.
   bool _inFilteredResults(SearchState state, SearchPreviewTarget target) {
-    if (_hasLoadedResult(
-      state,
-      filePath: target.filePath,
-      segment: target.segment,
-      isPdf: target.isPdf,
-    )) {
+    final selection = _previewSelection;
+    final engineCard = selection?.engineCard;
+    if ((engineCard != null &&
+            identical(selection?.target, target) &&
+            _containsCard(state, engineCard)) ||
+        _hasLoadedResult(
+          state,
+          filePath: target.filePath,
+          segment: target.segment,
+          isPdf: target.isPdf,
+        )) {
       return true;
     }
-    if (!state.isCounting && state.results.length >= state.displayTotal) {
+    if (!state.isCounting && !state.hasMoreEngineResults) {
       return false;
     }
     for (final prefix in const ['/author/', '/era/', '/base']) {
@@ -491,7 +785,15 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     );
   }
 
+  void _clearPreview() {
+    _previewRequestId++;
+    _previewSelection = null;
+    _anchor.clear();
+    widget.tab.previewTarget.value = null;
+  }
+
   Future<void> _togglePreview({
+    required _ResultCard card,
     required String title,
     required String reference,
     required int segment,
@@ -500,6 +802,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     bool continuesToNextLine = false,
   }) async {
     final requestId = ++_previewRequestId;
+    final bloc = widget.tab.searchBloc;
     final current = widget.tab.previewTarget.value;
     if (current != null &&
         current.matchesResult(
@@ -507,32 +810,39 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
           segment: segment,
           isPdf: isPdf,
         )) {
-      widget.tab.previewTarget.value = null;
+      closePreview();
       return;
     }
 
     final dimensions =
-        _hasLoadedResult(
-          _previewResultsState,
-          filePath: filePath,
-          segment: segment,
-          isPdf: isPdf,
-        )
+        _containsCard(_previewResultsState, card) ||
+            _hasLoadedResult(
+              _previewResultsState,
+              filePath: filePath,
+              segment: segment,
+              isPdf: isPdf,
+            )
         ? List<String>.unmodifiable(
             FacetHelper.dimensionFacetsOf(_previewResultsState.currentFacets),
           )
         : const <String>[];
     // אותו אימות זהות כמו בפתיחה בעיון — אינדקס לא מסונכרן לא מציג ספר שגוי.
-    final resolution = await widget.tab.searchBloc.resolveBookForIndexedPath(
+    final resolution = await bloc.resolveBookForIndexedPath(
       filePath,
       indexedTitle: title,
     );
-    if (!mounted || requestId != _previewRequestId) return;
+    if (!mounted ||
+        requestId != _previewRequestId ||
+        !identical(bloc, widget.tab.searchBloc) ||
+        !identical(widget.tab.previewTarget.value, current) ||
+        !context.read<SettingsBloc>().state.searchShowPreview) {
+      return;
+    }
     if (resolution.isStale) {
       UiSnack.showError(LibraryMessages.searchResultIndexOutOfDate);
       return;
     }
-    widget.tab.previewTarget.value = SearchPreviewTarget(
+    final target = SearchPreviewTarget(
       book: searchResultBook(resolution.book, title, filePath, isPdf: isPdf),
       title: title,
       reference: reference,
@@ -542,6 +852,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       matchedDimensionFacets: dimensions,
       continuesToNextLine: continuesToNextLine,
     );
+    _showPreview(target, _engineAnchorCard(card), engineCard: card);
     _syncFilteredOutPreview(widget.tab.searchBloc.state);
     // לחיצה אינה מעבירה פוקוס ב-Flutter — בלי זה החיצים לא מגיעים לאזור.
     _arrowNavFocusNode.requestFocus();
@@ -637,6 +948,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
         await IndexFreshnessWarner.instance.warnIfContentDrifted(
           book,
           indexingBloc: context.read<IndexingBloc?>(),
+          window: AppWindowKeys.of(context),
         );
       }
     }
@@ -667,16 +979,25 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               previewOptions,
             );
             final available = constraints.maxWidth;
-            final minWidth = available < 280 ? available : 280.0;
-            final maxWidth = (available - 320).clamp(minWidth, available);
-            final paneWidth = (_previewPaneWidthOverride ?? available * 0.4)
-                .clamp(minWidth, maxWidth);
+            const spec = SidePaneSpecs.searchPreview;
+            final minWidth = available < spec.minPaneWidth
+                ? available
+                : spec.minPaneWidth;
+            final maxWidth = (available - spec.dragLeavesForMain!).clamp(
+              minWidth,
+              available,
+            );
+            final paneWidth =
+                (_previewPaneWidthOverride ??
+                        available * spec.defaultPaneFraction!)
+                    .clamp(minWidth, maxWidth);
             return AdaptiveSidePane(
               isOpen: settings.searchShowPreview && target != null,
               alignment: AlignmentDirectional.centerStart,
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
                 book: shown?.book,
+                onClose: closePreview,
                 initialTextIndex: shown != null && !shown.isPdf
                     ? shown.segment
                     : null,
@@ -693,35 +1014,17 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                 searchMode: previewParameters.searchMode,
                 searchDistance: previewParameters.distance,
                 matchPolicy: previewParameters.matchPolicy,
-                onOpenInReader: (_, {bool? forcePdf}) {
-                  final openTarget = widget.tab.previewTarget.value;
-                  if (openTarget == null) return;
-                  final external = openTarget.openInReader;
-                  if (external != null) {
-                    external();
-                    return;
-                  }
-                  _openResultLocation(
-                    title: openTarget.title,
-                    reference: openTarget.reference,
-                    segment: openTarget.segment,
-                    isPdf: openTarget.isPdf,
-                    filePath: openTarget.filePath,
-                    effectiveOptions: widget.tab.effectiveSearchOptions(
-                      query: widget.tab.searchBloc.state.searchQuery,
-                    ),
-                    continuesToNextLine: openTarget.continuesToNextLine,
-                  );
-                },
+                onOpenInReader: (_, {bool? forcePdf}) => _openPreviewTarget(),
               ),
               paneWidth: paneWidth,
               minPaneWidth: minWidth,
               maxPaneWidth: maxWidth,
-              minMainContentWidth: 300,
+              minMainContentWidth:
+                  SidePaneSpecs.searchPreview.minMainContentWidth,
               isResizable: true,
               autoHandleResponsiveVisibility: false,
               onPaneWidthChanged: (w) => _previewPaneWidthOverride = w,
-              onClose: () => widget.tab.previewTarget.value = null,
+              onClose: closePreview,
             );
           },
         );
@@ -737,8 +1040,11 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
         // לחיצה אינה מעבירה פוקוס ב-Flutter — בלי זה המקשים לא מגיעים לאזור.
         final resultsArea = Listener(
           onPointerDown: (_) {
+            _anchor.clear();
             if (!_arrowNavFocusNode.hasFocus) _arrowNavFocusNode.requestFocus();
           },
+          onPointerSignal: (_) => _anchor.clear(),
+          onPointerPanZoomStart: (_) => _anchor.clear(),
           child: Focus(
             focusNode: _arrowNavFocusNode,
             onKeyEvent: _handleResultsKey,
@@ -754,6 +1060,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   Widget _buildListenerArea() {
     return LayoutBuilder(
       builder: (context, constrains) {
+        _anchor.onWidth(constrains.maxWidth);
         return BlocListener<SearchBloc, SearchState>(
           listenWhen: (previous, current) =>
               previous.isLoading != current.isLoading ||
@@ -765,6 +1072,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               previous.currentFacets.join('|') !=
                   current.currentFacets.join('|'),
           listener: (context, state) {
+            _queueParashaLabels(state.results);
             // שינוי הגדרות עשוי להקדים את החלפת התוצאות; הוא אינו מוכיח התאמה.
             if (!identical(state.results, _previewResultsState.results)) {
               _previewResultsState = state;
@@ -778,12 +1086,12 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
             final signature = _searchSignature(state);
             final facets = state.currentFacets.join('|');
             if (signature != _lastSearchSignature) {
-              _previewRequestId++;
               // חיפוש חדש מחליף את התוצאות ולכן סוגר את התצוגה המקדימה; בסינון
               // בעץ החלונית נשארת (ראו _syncFilteredOutPreview).
-              widget.tab.previewTarget.value = null;
+              _clearPreview();
             }
             if (signature != _lastSearchSignature || facets != _lastFacets) {
+              _anchor.clear();
               _lastSearchSignature = signature;
               _lastFacets = facets;
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -813,6 +1121,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                 previous.totalResults != current.totalResults ||
                 previous.totalGroups != current.totalGroups ||
                 previous.errorMessage != current.errorMessage ||
+                !identical(previous.executedQuery, current.executedQuery) ||
                 previous.resultsTruncated != current.resultsTruncated,
             builder: (context, state) {
               return _buildResultsContent(state, constrains);
@@ -824,6 +1133,13 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   }
 
   Widget _buildResultsContent(SearchState state, BoxConstraints constrains) {
+    if (!_parashaResolver.isCatalogCurrent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_parashaResolver.isCatalogCurrent) {
+          _queueParashaLabels(context.read<SearchBloc>().state.results);
+        }
+      });
+    }
     // רשימת גלילה אחת לשני המקורות: הבלוק החיצוני הוא sliver באותו
     // CustomScrollView, ולכן כל מצבי המנוע (כולל ריק/טעינה/שגיאה) מרונדרים
     // אף הם כ-slivers — אחרת הבלוק החיצוני היה יורד מהעץ יחד עם הרשימה.
@@ -831,7 +1147,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       valueListenable: widget.tab.externalSearchStatus,
       builder: (context, externalStatus, _) {
         return BlocBuilder<SettingsBloc, SettingsState>(
-          buildWhen: (p, c) => p.externalResultsFirst != c.externalResultsFirst,
+          buildWhen: (p, c) =>
+              p.externalResultsFirst != c.externalResultsFirst ||
+              p.showPersonalNotesInSearch != c.showPersonalNotesInSearch,
           builder: (context, settings) {
             // ה-key שומר את ה-State כשהמדור נודד בין ראש הרשימה לסופה
             // ("קודמות/מאוחרות"): בלעדיו המדור נבנה מחדש ויורה חיפוש חיצוני.
@@ -839,11 +1157,23 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               key: const ValueKey('external-results-sliver'),
               tab: widget.tab,
               showPreviewPane: widget.showPreviewPane,
+              onShowPreview: _showPreview,
+              onClosePreview: closePreview,
             );
+            final showNotes =
+                settings.showPersonalNotesInSearch &&
+                (state.executedQuery?.query.trim().isNotEmpty ?? false);
             final engineSlivers = _buildEngineSlivers(
               state,
-              hasExternal: externalStatus != null,
+              hasExternal: externalStatus != null || showNotes,
             );
+            final notesSlivers = [
+              if (showNotes)
+                PersonalNotesResultsSection(
+                  key: const ValueKey('personal-notes-results-sliver'),
+                  snapshot: state.executedQuery,
+                ),
+            ];
             final scrollView = CustomScrollView(
               key: PageStorageKey(widget.tab),
               controller: _scrollController,
@@ -851,8 +1181,8 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               // (ExternalResultsPositionControl): כברירת מחדל אחרי תוצאות
               // המנוע — כמו הקטגוריה "עוד מ<מקור>" בסוף עץ הקטגוריות.
               slivers: settings.externalResultsFirst
-                  ? [externalSliver, ...engineSlivers]
-                  : [...engineSlivers, externalSliver],
+                  ? [externalSliver, ...notesSlivers, ...engineSlivers]
+                  : [...notesSlivers, ...engineSlivers, externalSliver],
             );
             if (!state.resultsTruncated || state.results.isEmpty) {
               return scrollView;
@@ -882,10 +1212,13 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     required bool hasExternal,
   }) {
     if (state.isLoading && state.results.isEmpty) {
-      return const [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Center(child: CircularProgressIndicator()),
+      return [
+        _engineStateSliver(
+          const Padding(
+            padding: EdgeInsets.all(AppTokens.spaceLG),
+            child: LoadingIndicator(),
+          ),
+          hasExternal: hasExternal,
         ),
       ];
     }
@@ -920,14 +1253,17 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       if (state.errorMessage != null) {
         return [
           _engineStateSliver(
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Text(
-                  state.errorMessage!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
+            OtzariaErrorState(
+              scrollable: false,
+              title: state.errorMessage!,
+              actions: [
+                if (widget.onEditSearch != null)
+                  ActionButton.recommended(
+                    text: 'ערוך חיפוש',
+                    onPressed: widget.onEditSearch!,
+                    icon: FluentIcons.edit_24_regular,
+                  ),
+              ],
             ),
             hasExternal: hasExternal,
           ),
@@ -956,8 +1292,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
           _buildInformativeEmptyState(
             icon: OtzariaIcons.search_not_found_24_regular,
             title: 'אין תוצאות',
-            message:
-                'נסה להרחיב קטגוריות, לשנות מצב חיפוש או לעדכן את מילות החיפוש.',
+            message: 'נסה להרחיב קטגוריות, לשנות מצב חיפוש או לעדכן את מילות החיפוש.',
             showEditButton: true,
             showPluginActions: true,
           ),
@@ -968,7 +1303,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     return [
       _buildEngineListSliver(state),
       // אחרי התוצאות האחרונות: המשך החיפוש בתוסף שהצהיר resultsAction.
-      if (state.results.length >= state.displayTotal)
+      if (!state.hasMoreEngineResults)
         SliverToBoxAdapter(
           child: PluginSearchResultsActions(
             tab: widget.tab,
@@ -981,7 +1316,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
 
   Widget _buildEngineListSliver(SearchState state) {
     // (במצב איחוד הספירה היא בקבוצות — displayTotal).
-    final hasMoreResults = state.results.length < state.displayTotal;
+    final hasMoreResults = state.hasMoreEngineResults;
     final showInlineLoadingIndicator =
         state.isLoading && state.results.isNotEmpty && !hasMoreResults;
     final showLoadMoreButton = hasMoreResults;
@@ -992,10 +1327,12 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       query: state.searchQuery,
     );
 
+    final trace = widget.tab.searchBloc.paintTrace;
     return SliverPadding(
       padding: const EdgeInsets.all(16),
       // SliverList בונה בקפיצה בפס הגלילה כל כרטיס שבדרך (#4766).
       sliver: SuperSliverList.builder(
+        listController: _engineListController,
         itemCount:
             state.results.length +
             ((showInlineLoadingIndicator || showLoadMoreButton) ? 1 : 0),
@@ -1015,7 +1352,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                 child: Center(
                   child: Column(
                     children: [
-                      CircularProgressIndicator(),
+                      LoadingIndicator(),
                       SizedBox(height: 8),
                       Text('טוען תוצאות...'),
                     ],
@@ -1025,7 +1362,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
             }
 
             final remainingText =
-                'טען תוצאות נוספות (${state.displayTotal - state.results.length})';
+                'טען תוצאות נוספות (${state.pageableTotal - state.results.length})';
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 16.0),
               child: Center(
@@ -1060,12 +1397,25 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
             );
           }
           final result = state.results[index];
-          return BlocBuilder<SettingsBloc, SettingsState>(
+          final card = BlocBuilder<SettingsBloc, SettingsState>(
             builder: (context, settingsState) {
               final colorScheme = Theme.of(context).colorScheme;
               final previewEnabled =
                   widget.showPreviewPane && settingsState.searchShowPreview;
-              String titleText = result.reference;
+              final copyTitleText = settingsState.replaceHolyNames
+                  ? utils.replaceHolyNames(
+                      result.reference,
+                      style: settingsState.holyNameStyle,
+                    )
+                  : result.reference;
+              String titleText = _parashaResolver.referenceFor(
+                path: result.filePath,
+                title: result.title,
+                segment: result.segment.toInt(),
+                reference: result.reference,
+                textStatus: result.textStatus,
+                isPdf: result.isPdf,
+              );
               if (settingsState.replaceHolyNames) {
                 titleText = utils.replaceHolyNames(
                   titleText,
@@ -1139,7 +1489,6 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                         isPdf: result.isPdf,
                       );
                   return ResultCardFrame(
-                    key: _resultCardKeys.putIfAbsent(index, GlobalKey.new),
                     isPreviewed: isPreviewed,
                     child: child!,
                   );
@@ -1155,78 +1504,106 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                     inBackground: true,
                     continuesToNextLine: result.continuesToNextLine,
                   ),
-                  child: InkWell(
-                    onTap: () => _handleResultTap(
-                      previewEnabled: previewEnabled,
-                      title: result.title,
-                      reference: result.reference,
-                      segment: result.segment.toInt(),
-                      isPdf: result.isPdf,
-                      filePath: result.filePath,
-                      effectiveOptions: effectiveOptions,
-                      continuesToNextLine: result.continuesToNextLine,
-                    ),
-                    onDoubleTap: previewEnabled
-                        ? () => _openResultLocation(
-                            title: result.title,
-                            reference: result.reference,
-                            segment: result.segment.toInt(),
-                            isPdf: result.isPdf,
-                            filePath: result.filePath,
-                            effectiveOptions: effectiveOptions,
-                            continuesToNextLine: result.continuesToNextLine,
-                          )
-                        : null,
-                    borderRadius: AppTokens.borderRadiusAll,
-                    child: EngineResultCard(
-                      result: result,
-                      rank: index + 1,
-                      titleText: titleText,
-                      wrappedTitleText: wrappedTitleText,
-                      snippetSpans: snippet.spans,
-                      externalSearchStatus: widget.tab.externalSearchStatus,
-                      groupingMode: state.resultGrouping,
-                      onCopy: !hasCopyableResultText(result)
-                          ? null
-                          : () => copySearchResultText(
-                              result: result,
-                              rawHtml: snippet.displayHtml,
-                              titleText: titleText,
-                              settingsState: settingsState,
-                            ),
-                      onOpenSibling: (sibling) => _openResultLocation(
-                        title: sibling.title,
-                        reference: sibling.reference,
-                        segment: sibling.segment.toInt(),
-                        isPdf: sibling.isPdf,
-                        filePath: sibling.filePath,
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: (node, event) =>
+                        _handleCardKey(node, event, result, index),
+                    child: InkWell(
+                      onTap: () => _handleResultTap(
+                        previewEnabled: previewEnabled,
+                        card: (index: index, result: result),
+                        title: result.title,
+                        reference: result.reference,
+                        segment: result.segment.toInt(),
+                        isPdf: result.isPdf,
+                        filePath: result.filePath,
                         effectiveOptions: effectiveOptions,
+                        continuesToNextLine: result.continuesToNextLine,
                       ),
-                      onOpenSiblingInBackground: (sibling) =>
-                          _openResultLocation(
+                      onDoubleTap: previewEnabled
+                          ? () => _openResultLocation(
+                              title: result.title,
+                              reference: result.reference,
+                              segment: result.segment.toInt(),
+                              isPdf: result.isPdf,
+                              filePath: result.filePath,
+                              effectiveOptions: effectiveOptions,
+                              continuesToNextLine: result.continuesToNextLine,
+                            )
+                          : null,
+                      borderRadius: AppTokens.borderRadiusAll,
+                      child: EngineResultCard(
+                        key: _resultCardKeys.putIfAbsent(index, GlobalKey.new),
+                        result: result,
+                        rank: index + 1,
+                        titleText: titleText,
+                        wrappedTitleText: wrappedTitleText,
+                        snippetSpans: snippet.spans,
+                        externalSearchStatus: widget.tab.externalSearchStatus,
+                        groupingMode: state.resultGrouping,
+                        onCopy: !hasCopyableResultText(result)
+                            ? null
+                            : () => copySearchResultText(
+                                result: result,
+                                rawHtml: snippet.displayHtml,
+                                titleText: copyTitleText,
+                                settingsState: settingsState,
+                              ),
+                        referenceForSibling: (sibling) {
+                          final reference = _parashaResolver.referenceFor(
+                            path: sibling.filePath,
                             title: sibling.title,
-                            reference: sibling.reference,
                             segment: sibling.segment.toInt(),
+                            reference: sibling.reference,
+                            textStatus: null,
                             isPdf: sibling.isPdf,
-                            filePath: sibling.filePath,
-                            effectiveOptions: effectiveOptions,
-                            inBackground: true,
-                          ),
-                      onPreviewSibling: previewEnabled
-                          ? (sibling) => _togglePreview(
+                          );
+                          return settingsState.replaceHolyNames
+                              ? utils.replaceHolyNames(
+                                  reference,
+                                  style: settingsState.holyNameStyle,
+                                )
+                              : reference;
+                        },
+                        onOpenSibling: (sibling) => _openResultLocation(
+                          title: sibling.title,
+                          reference: sibling.reference,
+                          segment: sibling.segment.toInt(),
+                          isPdf: sibling.isPdf,
+                          filePath: sibling.filePath,
+                          effectiveOptions: effectiveOptions,
+                        ),
+                        onOpenSiblingInBackground: (sibling) =>
+                            _openResultLocation(
                               title: sibling.title,
                               reference: sibling.reference,
                               segment: sibling.segment.toInt(),
                               isPdf: sibling.isPdf,
                               filePath: sibling.filePath,
-                            )
-                          : null,
+                              effectiveOptions: effectiveOptions,
+                              inBackground: true,
+                            ),
+                        onPreviewSibling: previewEnabled
+                            ? (sibling) => _togglePreview(
+                                card: (index: index, result: result),
+                                title: sibling.title,
+                                reference: sibling.reference,
+                                segment: sibling.segment.toInt(),
+                                isPdf: sibling.isPdf,
+                                filePath: sibling.filePath,
+                              )
+                            : null,
+                      ),
                     ),
                   ),
                 ),
               );
             },
           );
+          return index == 0 && trace != null
+              ? SearchResultPaintProbe(trace: trace, child: card)
+              : card;
         },
       ),
     );
@@ -1287,6 +1664,7 @@ class MergedSiblingsSection extends StatefulWidget {
     required this.onOpenSibling,
     required this.onOpenSiblingInBackground,
     this.onPreviewSibling,
+    this.referenceForSibling,
   });
 
   /// גודל הקבוצה כולה (כולל הנציג המוצג בכרטיס).
@@ -1304,6 +1682,7 @@ class MergedSiblingsSection extends StatefulWidget {
   /// כשהתצוגה המקדימה פעילה: לחיצה אחת על שורה עוברת לכאן (טוגל תצוגה)
   /// ולחיצה כפולה פותחת בעיון; null = לחיצה אחת פותחת בעיון כרגיל.
   final ValueChanged<MergedSibling>? onPreviewSibling;
+  final String Function(MergedSibling)? referenceForSibling;
 
   @override
   State<MergedSiblingsSection> createState() => _MergedSiblingsSectionState();
@@ -1390,12 +1769,13 @@ class _MergedSiblingsSectionState extends State<MergedSiblingsSection> {
                             vertical: 4.0,
                           ),
                           child: Text(
-                            '${sibling.title} — ${sibling.reference}',
+                            '${sibling.title} — '
+                            '${widget.referenceForSibling?.call(sibling) ?? sibling.reference}',
                             style: TextStyle(
                               fontSize: 13,
                               color: colorScheme.primary,
                             ),
-                            textAlign: TextAlign.right,
+                            textAlign: TextAlign.start,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1442,6 +1822,7 @@ class EngineResultCard extends StatelessWidget {
     required this.onOpenSibling,
     required this.onOpenSiblingInBackground,
     required this.onPreviewSibling,
+    this.referenceForSibling,
   });
 
   final SearchResult result;
@@ -1455,10 +1836,11 @@ class EngineResultCard extends StatelessWidget {
   final ResultGroupingMode groupingMode;
 
   /// null: אין טקסט להעתקה, והכפתור מושבת.
-  final VoidCallback? onCopy;
+  final Future<bool> Function()? onCopy;
   final ValueChanged<MergedSibling> onOpenSibling;
   final ValueChanged<MergedSibling> onOpenSiblingInBackground;
   final ValueChanged<MergedSibling>? onPreviewSibling;
+  final String Function(MergedSibling)? referenceForSibling;
 
   @override
   Widget build(BuildContext context) {
@@ -1500,7 +1882,7 @@ class EngineResultCard extends StatelessWidget {
                       context,
                     ).colorScheme.primary,
                   ),
-                  textAlign: TextAlign.right,
+                  textAlign: TextAlign.start,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1522,22 +1904,23 @@ class EngineResultCard extends StatelessWidget {
                         ],
                       ),
               ),
-              IconButton(
-                icon: const Icon(
-                  FluentIcons.copy_24_regular,
-                  size: AppTokens.iconSM,
+              CopyFeedbackBuilder(
+                copyIdentity: (result.filePath, result.id),
+                onCopy: onCopy,
+                builder: (context, icon, onPressed) => IconButton(
+                  icon: AnimatedSwapIcon(icon, size: AppTokens.iconSM),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant,
+                  tooltip: 'העתק טקסט',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  onPressed: onPressed,
                 ),
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant,
-                tooltip: 'העתק טקסט',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 28,
-                  minHeight: 28,
-                ),
-                onPressed: onCopy,
               ),
             ],
           ),
@@ -1547,7 +1930,7 @@ class EngineResultCard extends StatelessWidget {
               child: Text(
                 wrappedTitleText,
                 style: secondaryLineStyle,
-                textAlign: TextAlign.right,
+                textAlign: TextAlign.start,
                 softWrap: true,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -1594,6 +1977,7 @@ class EngineResultCard extends StatelessWidget {
               onOpenSibling: onOpenSibling,
               onOpenSiblingInBackground: onOpenSiblingInBackground,
               onPreviewSibling: onPreviewSibling,
+              referenceForSibling: referenceForSibling,
             ),
         ],
       ),

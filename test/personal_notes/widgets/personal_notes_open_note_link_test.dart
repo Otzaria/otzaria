@@ -85,7 +85,15 @@ class _HistoryBloc extends MockBloc<HistoryEvent, HistoryState>
 }
 
 class _NavigationBloc extends MockBloc<NavigationEvent, NavigationState>
-    implements NavigationBloc {}
+    implements NavigationBloc {
+  _NavigationBloc() {
+    whenListen(
+      this,
+      const Stream<NavigationState>.empty(),
+      initialState: const NavigationState(currentScreen: Screen.reading),
+    );
+  }
+}
 
 void main() {
   final database = PersonalNotesDatabase.instance;
@@ -159,6 +167,8 @@ void main() {
       context: hostContext,
       builder: (_) => PersonalNoteLinkDialog(bookId: bookId, notes: const []),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('קישור לספר'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'מספר שורה'), '7');
     await tester.tap(find.text('הוסף'));

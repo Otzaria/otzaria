@@ -111,17 +111,23 @@ class PendingReportStore {
     String? whereField,
     Object? equals,
     int? limit,
+    int? afterId,
   }) async {
+    if (afterId != null && afterId < 0) {
+      throw ArgumentError('Invalid queue cursor');
+    }
     final db = await _database.database;
     final rows = db.select(
       'SELECT id, kind, payload_json, created_at FROM pending_reports '
       'WHERE ${_kindPredicate(additionalKind)}'
       '${whereField == null ? '' : ' AND json_extract(payload_json, ?) = ?'}'
+      '${afterId == null ? '' : ' AND id > ?'}'
       ' ORDER BY id LIMIT ?',
       [
         kind,
         ?additionalKind,
         if (whereField != null) ...['\$.$whereField', equals],
+        ?afterId,
         limit ?? -1,
       ],
     );
@@ -291,12 +297,14 @@ class PendingReportStore {
     int id,
     Map<String, dynamic> payload, {
     String? kind,
+    String? expectedPayloadId,
   }) async {
     final db = await _database.database;
     db.execute(
       'UPDATE pending_reports SET payload_json = ?'
-      '${kind == null ? '' : ', kind = ?'} WHERE id = ?',
-      [jsonEncode(payload), ?kind, id],
+      '${kind == null ? '' : ', kind = ?'} WHERE id = ?'
+      '${expectedPayloadId == null ? '' : _payloadIdPredicate}',
+      [jsonEncode(payload), ?kind, id, ?expectedPayloadId],
     );
   }
 
@@ -347,14 +355,21 @@ class PendingReportStore {
     );
   }
 
-  Future<void> deleteIds(Iterable<int> ids) async {
+  static const _payloadIdPredicate =
+      " AND json_extract(payload_json, '\$.id') = ?";
+
+  Future<void> deleteIds(
+    Iterable<int> ids, {
+    String? expectedPayloadId,
+  }) async {
     final list = ids.toList();
     if (list.isEmpty) return;
     final db = await _database.database;
     final placeholders = List.filled(list.length, '?').join(',');
     db.execute(
-      'DELETE FROM pending_reports WHERE id IN ($placeholders)',
-      list,
+      'DELETE FROM pending_reports WHERE id IN ($placeholders)'
+      '${expectedPayloadId == null ? '' : _payloadIdPredicate}',
+      [...list, ?expectedPayloadId],
     );
   }
 

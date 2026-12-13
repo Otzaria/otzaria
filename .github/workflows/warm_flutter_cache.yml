@@ -15,6 +15,10 @@ on:
       - '**/pubspec.yaml'
       - .github/workflows/warm_flutter_cache.yml
       - .github/workflows/flutter_tests.yml
+      - .github/otzaria-sdk.json
+      - .github/actions/setup-flutter/**
+      - tool/ci/setup_flutter_sdk.py
+      - 'tool/ci/flutter_sdk_identity.py'
   # משחזר cache שנמחק (פינוי לפי מקום) גם בלי שינוי בתלויות.
   schedule:
     - cron: '0 3 * * 0'
@@ -35,10 +39,9 @@ jobs:
 
       # הגרסה חייבת להיות זהה ל-flutter_tests.yml, אחרת המפתח לא יתאים.
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
 
       - name: Install dependencies
@@ -55,10 +58,9 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
 
       - name: Install dependencies
@@ -90,10 +92,9 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
 
       - name: Install dependencies

@@ -134,13 +134,30 @@ Future<void> main() async {
   testWidgets(
     'איפוס במסכת PDF מצורפת משמר חיפוש מקומי עם ברירות מחדל מתקדמות',
     (tester) async {
-      SearchDefaults.saveModeDefault(SearchMode.advanced);
-      SearchDefaults.saveDistanceDefault(3, mode: SearchMode.advanced);
-      SearchDefaults.saveDefaults({'קידומות': true, 'ראשי תיבות': true});
+      SearchDefaults.saveModeDefault(
+        SearchMode.advanced,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveDistanceDefault(
+        3,
+        mode: SearchMode.advanced,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveDefaults({
+        'קידומות': true,
+        'ראשי תיבות': true,
+      }, scope: SearchDefaultsScope.inBook);
       addTearDown(() {
-        SearchDefaults.saveModeDefault(SearchMode.exact);
-        SearchDefaults.saveDistanceDefault(0, mode: SearchMode.advanced);
-        SearchDefaults.saveDefaults({});
+        SearchDefaults.saveModeDefault(
+          SearchMode.exact,
+          scope: SearchDefaultsScope.inBook,
+        );
+        SearchDefaults.saveDistanceDefault(
+          0,
+          mode: SearchMode.advanced,
+          scope: SearchDefaultsScope.inBook,
+        );
+        SearchDefaults.saveDefaults({}, scope: SearchDefaultsScope.inBook);
       });
       final repository = await pumpPdfSearch(
         tester,
@@ -183,14 +200,28 @@ Future<void> main() async {
   testWidgets('ברירות מחדל ומפות המילים נשמרות בטאב PDF ובחלונית משוחזרת', (
     tester,
   ) async {
-    SearchDefaults.saveModeDefault(SearchMode.advanced);
-    SearchDefaults.saveDistanceDefault(3, mode: SearchMode.advanced);
+    SearchDefaults.saveModeDefault(
+      SearchMode.advanced,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveDistanceDefault(
+      3,
+      mode: SearchMode.advanced,
+      scope: SearchDefaultsScope.inBook,
+    );
     const wordOptions = {'קידומות': true, 'ראשי תיבות': true};
-    SearchDefaults.saveDefaults(wordOptions);
+    SearchDefaults.saveDefaults(wordOptions, scope: SearchDefaultsScope.inBook);
     addTearDown(() {
-      SearchDefaults.saveModeDefault(SearchMode.exact);
-      SearchDefaults.saveDistanceDefault(0, mode: SearchMode.advanced);
-      SearchDefaults.saveDefaults({});
+      SearchDefaults.saveModeDefault(
+        SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveDistanceDefault(
+        0,
+        mode: SearchMode.advanced,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveDefaults({}, scope: SearchDefaultsScope.inBook);
     });
     final tab = PdfBookTab(book: _loadedState().book, pageNumber: 1);
     final persistenceBloc = PdfBookBloc(
@@ -244,9 +275,16 @@ Future<void> main() async {
     expect(restored.searchMode, SearchMode.advanced);
     expect(restored.searchDistance, 3);
     expect(restored.searchOptions, expectedOptions);
-    SearchDefaults.saveModeDefault(SearchMode.exact);
-    SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact);
-    SearchDefaults.saveDefaults({});
+    SearchDefaults.saveModeDefault(
+      SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveDistanceDefault(
+      0,
+      mode: SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveDefaults({}, scope: SearchDefaultsScope.inBook);
     await tester.pumpWidget(const SizedBox.shrink());
     final reopened = await pumpPdfSearch(
       tester,
@@ -332,7 +370,7 @@ Future<void> main() async {
     await tester.pump(const Duration(milliseconds: 800));
     expect(reopened.requests.last.anyOrder, isTrue);
     expect(
-      reopened.requests.last.searchOptions!.containsKey('תובעין_1'),
+      reopened.requests.last.searchOptions.containsKey('תובעין_1'),
       isFalse,
     );
   });
@@ -428,8 +466,15 @@ Future<void> main() async {
   );
 
   testWidgets('עריכת חיפוש מתקדם משוחזר משמרת את ההגדרות', (tester) async {
-    SearchDefaults.saveModeDefault(SearchMode.exact);
-    SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact);
+    SearchDefaults.saveModeDefault(
+      SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveDistanceDefault(
+      0,
+      mode: SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
     final repository = await pumpPdfSearch(
       tester,
       query: 'תדע זרעך',
@@ -493,9 +538,17 @@ Future<void> main() async {
 
   // issue #1937: ברירת מחדל שנשמרה מחלון החיפוש לא חלה על חיפוש בספר.
   testWidgets('מרווח שנקבע כברירת מחדל חל על הקלדה בספר PDF', (tester) async {
-    SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
+    SearchDefaults.saveDistanceDefault(
+      3,
+      mode: SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
     addTearDown(
-      () => SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact),
+      () => SearchDefaults.saveDistanceDefault(
+        0,
+        mode: SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      ),
     );
     final repository = await pumpPdfSearch(
       tester,
@@ -514,11 +567,25 @@ Future<void> main() async {
   testWidgets(
     'מצב מתקדם שמור אינו חוסם חלק ממילה ב-PDF בשאילתה של מילה אחת (issue #4078)',
     (tester) async {
-      SearchDefaults.saveModeDefault(SearchMode.advanced);
-      SearchDefaults.saveDistanceDefault(10, mode: SearchMode.advanced);
+      SearchDefaults.saveModeDefault(
+        SearchMode.advanced,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveDistanceDefault(
+        10,
+        mode: SearchMode.advanced,
+        scope: SearchDefaultsScope.inBook,
+      );
       addTearDown(() {
-        SearchDefaults.saveModeDefault(SearchMode.exact);
-        SearchDefaults.saveDistanceDefault(0, mode: SearchMode.advanced);
+        SearchDefaults.saveModeDefault(
+          SearchMode.exact,
+          scope: SearchDefaultsScope.inBook,
+        );
+        SearchDefaults.saveDistanceDefault(
+          0,
+          mode: SearchMode.advanced,
+          scope: SearchDefaultsScope.inBook,
+        );
       });
       final repository = await pumpPdfSearch(
         tester,
@@ -556,6 +623,9 @@ Future<void> main() async {
 
     expect(repository.requests, isNotEmpty);
     expect(repository.requests.last.facets, ['/תנך/id:12']);
+    expect(repository.requests.last.lineRanges, const [
+      BookLineRange(filePath: '/nonexistent/test.pdf', start: 0),
+    ]);
 
     await tester.pump(const Duration(milliseconds: 800));
   }, skip: !engineReady);
@@ -572,6 +642,9 @@ Future<void> main() async {
 
     expect(repository.requests, isNotEmpty);
     expect(repository.requests.last.facets, ['/תנך/uid:7']);
+    expect(repository.requests.last.lineRanges, const [
+      BookLineRange(filePath: '/nonexistent/test.pdf', start: 0),
+    ]);
 
     await tester.pump(const Duration(milliseconds: 800));
   }, skip: !engineReady);
@@ -586,7 +659,10 @@ Future<void> main() async {
     );
 
     expect(repository.requests, isNotEmpty);
-    expect(repository.requests.last.facets, ['/תנך/ext:HB_12345']);
+    expect(repository.requests.last.facets, isEmpty);
+    expect(repository.requests.last.lineRanges, const [
+      BookLineRange(filePath: 'ext:HB_12345', start: 0),
+    ]);
 
     await tester.pump(const Duration(milliseconds: 800));
   }, skip: !engineReady);
@@ -848,11 +924,22 @@ Future<void> main() async {
     testWidgets('השאילתה מתוצאה גלובלית נושאת את מקורה רק עד שנערכת', (
       tester,
     ) async {
+      SearchDefaults.saveModeDefault(SearchMode.advanced);
+      SearchDefaults.saveDistanceDefault(9, mode: SearchMode.advanced);
+      SearchDefaults.saveModeDefault(
+        SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveDistanceDefault(
+        3,
+        mode: SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
       final repository = await pumpPdfSearch(
         tester,
         query: 'שמים',
         searchMode: SearchMode.exact,
-        searchDistance: 0,
+        searchDistance: 5,
         searchOrigin: InBookSearchOrigin.globalResult,
       );
 
@@ -873,7 +960,11 @@ Future<void> main() async {
 
       await tester.enterText(find.byType(TextField).first, 'ארץ');
       await tester.pump(const Duration(milliseconds: 800));
-      expect(lastOptions(repository).searchOrigin, InBookSearchOrigin.inBook);
+      final edited = lastOptions(repository);
+      expect(edited.searchOrigin, InBookSearchOrigin.inBook);
+      expect(edited.searchMode, SearchMode.exact);
+      expect(edited.searchDistance, 3);
+      expect(SearchDefaults.loadModeDefault(), SearchMode.advanced);
     });
 
     testWidgets('איפוס מבטל את ההורשה ומשאיר את מתג מילים שלמות', (
@@ -922,47 +1013,14 @@ Future<void> main() async {
   });
 }
 
-class _SearchRequest {
-  const _SearchRequest({
-    required this.query,
-    required this.distance,
-    required this.scope,
-    required this.wordMatchMode,
-    required this.anyOrder,
-    required this.facets,
-    required this.searchMode,
-    required this.searchOptions,
-  });
-
-  final String query;
-  final int distance;
-  final SearchScope scope;
-  final WordMatchMode wordMatchMode;
-  final bool anyOrder;
-  final List<String> facets;
-  final SearchMode searchMode;
-  final Map<String, Map<String, bool>>? searchOptions;
-}
-
 class _RecordingSearchRepository extends SearchRepository {
-  final List<_SearchRequest> requests = [];
+  final List<SearchEngineRequest> requests = [];
   late PdfBookBloc bloc;
   late PdfTextSearchSession textSearcher;
 
   @override
   Future<List<SearchResult>> searchTexts(SearchEngineRequest request) async {
-    requests.add(
-      _SearchRequest(
-        query: request.query,
-        distance: request.distance,
-        scope: request.scope,
-        wordMatchMode: request.wordMatchMode,
-        anyOrder: request.anyOrder,
-        facets: request.facets,
-        searchMode: request.searchMode,
-        searchOptions: request.searchOptions,
-      ),
-    );
+    requests.add(request);
     return const [];
   }
 }
@@ -992,7 +1050,7 @@ class _FakeReadyController extends PdfViewerController {
   PdfDocument get document => _FakeDocument();
 
   @override
-  void invalidate() {}
+  void invalidate({bool relayout = true}) {}
 
   @override
   FutureOr<T?> useDocument<T>(

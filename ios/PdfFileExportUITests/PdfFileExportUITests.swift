@@ -39,14 +39,18 @@ final class PdfFileExportUITests: XCTestCase {
   func testFilesCancelTerminatesTheRealServiceWithoutCreatingADestination() {
     launch(caseName: "files-cancel")
     app.buttons["Export files-cancel fixture"].tap()
-    waitForPicker()
+    let picker = app.otherElements["Browse View (Picker)"].firstMatch
+    XCTAssertTrue(picker.waitForExistence(timeout: 30), app.debugDescription)
+    XCTAssertEqual(state.label, "pending", app.debugDescription)
+
     let cancel = app.buttons["Cancel"].firstMatch
     if cancel.exists && cancel.isHittable {
       cancel.tap()
     } else {
-      let navigation = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
-      XCTAssertTrue(navigation.exists && navigation.isHittable, app.debugDescription)
-      navigation.swipeDown()
+      // Start at the sheet edge, above Files' navigation controls.
+      let edge = picker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.01))
+      let end = picker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+      edge.press(forDuration: 0.05, thenDragTo: end)
     }
     waitForState("cancelled")
     XCTAssertEqual(evidence.label, "validated=true;stagingAbsent=true;status=cancelled")

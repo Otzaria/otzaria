@@ -45,12 +45,15 @@ void main() {
     TextBook? book,
     List<String> availableCommentators = const [],
     bool isMainText = true,
+    List<CommentatorGroup>? commentatorGroups,
+    ValueChanged<String>? onSwitchCommentator,
     TextBook? reportBook,
     List<String> content = const ['שורה א'],
     Map<int, List<Link>> anchorLinksByLine = const {},
     int? selectLine,
     PluginMenuClickRecorder? recorder,
     void Function(List<AppContextMenuEntry> entries)? onMenu,
+    bool withIcons = false,
   }) async {
     await tester.binding.setSurfaceSize(const Size(900, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -58,6 +61,7 @@ void main() {
       _loadedState(
         book: book ?? TextBook(title: 'ספר בדיקה'),
         availableCommentators: availableCommentators,
+        commentatorGroups: commentatorGroups,
       ),
     );
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
@@ -83,6 +87,7 @@ void main() {
                 fontSize: 18,
                 openBookCallback: (_) {},
                 isMainText: isMainText,
+                onSwitchCommentator: onSwitchCommentator,
                 bookTitle: isMainText ? null : 'רש"י על ספר בדיקה',
                 reportBook: reportBook,
                 anchorLinksByLine: anchorLinksByLine,
@@ -106,7 +111,7 @@ void main() {
           );
       expect(renderedText, contains('(ז)'));
       tester
-          .widget<SelectableRegion>(find.byType(SelectableRegion))
+          .widget<SelectableRegion>(find.bySubtype<SelectableRegion>())
           .onSelectionChanged!(SelectedContent(plainText: renderedText));
       await tester.pump();
     }
@@ -117,7 +122,7 @@ void main() {
         tester.getCenter(regionFinder),
       );
       onMenu?.call(entries);
-      return describeContextMenu(entries);
+      return describeContextMenu(entries, withIcons: withIcons);
     }
 
     // The first build starts loading the paragraph's commentators and links.
@@ -151,6 +156,47 @@ void main() {
     ]);
   });
 
+  // Icons (code point and font in angle brackets) and tooltips (in quotes).
+  testWidgets('icons of the main text menu', (tester) async {
+    expect(
+      await menuFor(
+        tester,
+        book: TextBook(title: 'ספר בדיקה', id: 7),
+        availableCommentators: const ['רש"י'],
+        withIcons: true,
+      ),
+      [
+        '[חיפוש "חיפוש בכל הספרים" <f4d3 FluentSystemIcons-Regular fluentui_system_icons> (disabled) | העתקה "null" <f32c FluentSystemIcons-Regular fluentui_system_icons> (disabled) | הערה "null" <f56f FluentSystemIcons-Regular fluentui_system_icons> | קישור "null" <e0b1 OtzariaIcons otzaria_icons> >]',
+        'העתק כ... <e0cb OtzariaIcons otzaria_icons> (disabled)',
+        '  ניקוד (disabled) [x]',
+        '  טעמים (disabled) [x]',
+        '  פיסוק (disabled) [x]',
+        '  שם הוי"ה ככתבו (disabled)',
+        '  ציוני המפרשים (disabled) [x]',
+        '  ---',
+        '  העתק <e0cb OtzariaIcons otzaria_icons> (disabled)',
+        '  כמו בתצוגה <e0ce OtzariaIcons otzaria_icons> (disabled)',
+        '---',
+        'חיפוש <e018 OtzariaIcons otzaria_icons>',
+        'מפרשים על פסקה זו <e001 OtzariaIcons otzaria_icons>',
+        '  בחר מפרשים מרובים <f407 FluentSystemIcons-Regular fluentui_system_icons>',
+        '  ---',
+        '  הצג את כל המפרשים על פסקה זו',
+        '  הצג רק מפרש אחד (נשמר לספר)',
+        '    רש"י',
+        '  ---',
+        '  הצג את כל ראשונים',
+        '  רש"י',
+        'קישורים <e027 OtzariaIcons otzaria_icons> (disabled)',
+        '---',
+        'הוסף סימניה לקטע זה <f1e9 FluentSystemIcons-Regular fluentui_system_icons>',
+        'דווח על טעות בספר <f3f2 FluentSystemIcons-Regular fluentui_system_icons>',
+        '---',
+        'העתק את כל הפסקה <f381 FluentSystemIcons-Regular fluentui_system_icons>',
+      ],
+    );
+  });
+
   testWidgets('main text of an official book with commentators', (
     tester,
   ) async {
@@ -177,6 +223,9 @@ void main() {
         '  בחר מפרשים מרובים',
         '  ---',
         '  הצג את כל המפרשים על פסקה זו',
+        '  הצג רק מפרש אחד (נשמר לספר)',
+        '    רש"י',
+        '    רמב"ן',
         '  ---',
         '  הצג את כל ראשונים',
         '  רש"י',
@@ -229,9 +278,7 @@ void main() {
   for (final source in [BookSource.official, BookSource.attached('test-db')]) {
     testWidgets(
       'commentary link highlights source text from ${source.wireKey}',
-      (
-        tester,
-      ) async {
+      (tester) async {
         const sourceText = 'בראשית ברא העולם';
         final checkedSources = <BookSource>[];
         BookProtectionRepository.instance.debugRepositoryFor = (source) async {
@@ -298,6 +345,54 @@ void main() {
     );
   }
 
+  testWidgets('commentary switching places geonim before rishonim', (
+    tester,
+  ) async {
+    late List<AppContextMenuEntry> entries;
+    String? switchedTo;
+    await menuFor(
+      tester,
+      isMainText: false,
+      availableCommentators: const [
+        'רמב"ם',
+        'האמונות והדעות',
+        'ספר לא מסווג',
+        'ברכות',
+      ],
+      commentatorGroups: const [
+        CommentatorGroup(title: 'חז"ל', commentators: ['ברכות']),
+        CommentatorGroup(
+          title: 'גאונים',
+          commentators: ['האמונות והדעות'],
+        ),
+        CommentatorGroup(title: 'ראשונים', commentators: ['רמב"ם']),
+      ],
+      onSwitchCommentator: (title) => switchedTo = title,
+      onMenu: (menu) => entries = menu,
+    );
+    final children = entries
+        .singleWhere(
+          (entry) => entry.label == 'החלף מפרש',
+        )
+        .children!;
+    expect(children.map((entry) => entry.label), [
+      'ברכות',
+      null,
+      'האמונות והדעות',
+      null,
+      'רמב"ם',
+      null,
+      'ספר לא מסווג',
+    ]);
+    children
+        .singleWhere(
+          (entry) => entry.label == 'האמונות והדעות',
+        )
+        .onTap!();
+    expect(switchedTo, 'האמונות והדעות');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a commentary column gives reader-commentary items its line', (
     tester,
   ) async {
@@ -339,6 +434,7 @@ Link _commentaryLink(String title) => Link(
 TextBookLoaded _loadedState({
   required TextBook book,
   required List<String> availableCommentators,
+  List<CommentatorGroup>? commentatorGroups,
 }) => TextBookLoaded(
   book: book,
   showLeftPane: false,
@@ -347,10 +443,15 @@ TextBookLoaded _loadedState({
   showSplitView: false,
   showPageShapeView: true,
   activeCommentators: const [],
-  commentatorGroups: [
-    if (availableCommentators.isNotEmpty)
-      CommentatorGroup(title: 'ראשונים', commentators: availableCommentators),
-  ],
+  commentatorGroups:
+      commentatorGroups ??
+      [
+        if (availableCommentators.isNotEmpty)
+          CommentatorGroup(
+            title: 'ראשונים',
+            commentators: availableCommentators,
+          ),
+      ],
   availableCommentators: availableCommentators,
   links: const [],
   visibleLinks: const [],

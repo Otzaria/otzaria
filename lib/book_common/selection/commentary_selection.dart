@@ -3,6 +3,86 @@ import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 
+typedef CommentarySelectionCopy = ({
+  String? text,
+  Link? link,
+  SourceSelection? source,
+});
+
+SelectionLine plainCommentarySelectionLine(String text) => (
+  text: text,
+  blockPrefixLength: 0,
+  markers: const [],
+  structural: const [],
+  notes: const [],
+);
+
+List<SelectionLine> renderedCommentarySelectionLines({
+  required Iterable<String> orderedKeys,
+  required Map<String, String> titlesByKey,
+  required Map<String, SelectionLine> linesByKey,
+}) => [
+  for (final key in orderedKeys) ...[
+    if (titlesByKey[key] case final title? when title.isNotEmpty)
+      plainCommentarySelectionLine(title),
+    if (linesByKey[key] case final line? when line.text.isNotEmpty) line,
+  ],
+];
+
+/// משחזר מעברי שורה ומשייך ציוני הערות רק כשהמיקום חד-משמעי.
+({String? text, SourceSelection? source}) restoreCommentarySelection(
+  String? shownText,
+  List<SelectionLine> lines, {
+  String prefix = '',
+}) {
+  if (shownText == null || shownText.isEmpty || lines.isEmpty) {
+    return (text: shownText, source: null);
+  }
+  final restored = restoreSelectedTextLineBreaksDetailed(
+    selectedText: shownText,
+    visibleLines: [for (final line in lines) line.text],
+  );
+  final start = restored.startLine;
+  final end = restored.endLine;
+  final column = restored.startColumn;
+  final text = '$prefix${shownText.contains('\n') ? shownText : restored.text}';
+  if (restored.ambiguous ||
+      start == null ||
+      end == null ||
+      column == null ||
+      !lines.getRange(start, end + 1).any((line) => line.notes.isNotEmpty)) {
+    return (text: text, source: null);
+  }
+  SelectionLine copyLine(int i) {
+    final line = lines[i];
+    final before = i == start ? prefix : '';
+    final skip = before.isEmpty ? 0 : column;
+    return (
+      text: '$before${line.text.substring(skip)}',
+      blockPrefixLength: 0,
+      markers: const [],
+      structural: const [],
+      notes: [
+        for (final (from, to) in line.notes)
+          if (to > skip)
+            (
+              before.length + (from < skip ? 0 : from - skip),
+              before.length + to - skip,
+            ),
+      ],
+    );
+  }
+
+  return (
+    text: text,
+    source: SourceSelection.strip(
+      shownText: text,
+      lines: [for (var i = start; i <= end; i++) copyLine(i)],
+      startColumn: prefix.isEmpty ? column : 0,
+    ),
+  );
+}
+
 /// Restores the line breaks of a multi-line selection that Flutter returns
 /// flat, from the rendered title and text of each shown commentary item.
 String? restoreCommentaryLineBreaks(

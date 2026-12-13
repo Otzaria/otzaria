@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/user_content_import/models/user_import_models.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
@@ -379,6 +380,117 @@ void main() {
       expect(commentators, ['ביאורי יוסף']);
     });
 
+    test('סיכום מפרשי משתמש כולל רק יעדים פתירים לפי מקור וקטגוריה', () async {
+      for (final link in const [
+        UserLinkRecord(
+          sourceTitle: 'ברכות',
+          sourceIsUserBook: false,
+          sourceCategoryId: 4,
+          sourceLineIndex: 900,
+          targetTitle: 'ביאור',
+          targetIsUserBook: true,
+          targetCategoryId: 10,
+          targetLineIndex: 2,
+          connectionType: LinkTypes.commentary,
+        ),
+        UserLinkRecord(
+          sourceTitle: 'ברכות',
+          sourceIsUserBook: false,
+          sourceCategoryId: 4,
+          sourceLineIndex: 901,
+          targetTitle: 'ביאור',
+          targetIsUserBook: true,
+          targetCategoryId: 20,
+          targetLineIndex: 2,
+          connectionType: LinkTypes.commentary,
+        ),
+        UserLinkRecord(
+          sourceTitle: 'פירוש מצורף',
+          sourceIsUserBook: false,
+          sourceDb: 'extra',
+          sourceLineIndex: 2,
+          targetTitle: 'ברכות',
+          targetCategoryId: 4,
+          targetLineIndex: 902,
+          connectionType: LinkTypes.source,
+        ),
+        UserLinkRecord(
+          sourceTitle: 'ברכות',
+          sourceIsUserBook: false,
+          sourceCategoryId: 4,
+          sourceLineIndex: 903,
+          targetTitle: 'ללא יעד פתור',
+          targetRef: 'לא קיים',
+          connectionType: LinkTypes.targum,
+        ),
+        UserLinkRecord(
+          sourceTitle: 'ברכות',
+          sourceIsUserBook: false,
+          sourceCategoryId: 4,
+          sourceLineIndex: 906,
+          targetTitle: 'ביאור',
+          targetIsUserBook: true,
+          targetCategoryId: 10,
+          targetRef: 'לא קיים',
+          connectionType: LinkTypes.commentary,
+        ),
+        UserLinkRecord(
+          sourceTitle: 'ברכות',
+          sourceIsUserBook: false,
+          sourceCategoryId: 7,
+          sourceLineIndex: 904,
+          targetTitle: 'קטגוריה אחרת',
+          targetLineIndex: 0,
+          connectionType: LinkTypes.commentary,
+        ),
+        UserLinkRecord(
+          sourceTitle: 'ברכות',
+          sourceIsUserBook: false,
+          sourceCategoryId: 4,
+          sourceLineIndex: 905,
+          targetTitle: 'הפניה',
+          targetLineIndex: 0,
+          connectionType: LinkTypes.reference,
+        ),
+      ]) {
+        await repo.upsertUserLink(link);
+      }
+
+      final targets = await repo.resolvedUserCommentatorTargets(
+        'ברכות',
+        sourceIsUserBook: false,
+        sourceCategoryId: 4,
+      );
+      expect(
+        targets,
+        unorderedEquals([
+          (title: 'ביאור', source: BookSource.user, categoryId: 10),
+          (title: 'ביאור', source: BookSource.user, categoryId: 20),
+          (
+            title: 'פירוש מצורף',
+            source: BookSource.attached('extra'),
+            categoryId: null,
+          ),
+        ]),
+      );
+      expect(
+        await repo.userCommentatorTitles(
+          'ברכות',
+          sourceIsUserBook: false,
+          sourceCategoryId: 4,
+        ),
+        ['ביאור', 'ללא יעד פתור', 'פירוש מצורף'],
+      );
+      expect(
+        await repo.userCommentatorAvailability(
+          'ברכות',
+          sourceIsUserBook: false,
+          sourceCategoryId: 4,
+        ),
+        {'ביאור': true, 'ללא יעד פתור': false, 'פירוש מצורף': true},
+      );
+    });
+
     test('קישור ממקור רשמי נקלט ונשמר עם sourceIsUserBook=0', () async {
       final f = writeCsv(
         'קישורים.csv',
@@ -389,9 +501,11 @@ void main() {
         [f],
         db,
         resolveRef: fakeResolver,
-        sourceExists:
-            ({required title, categoryId, required isUserBook}) async =>
-                !isUserBook && title == 'שולחן ערוך אורח חיים',
+        sourceExists: ({
+          required title,
+          categoryId,
+          required isUserBook,
+        }) async => !isUserBook && title == 'שולחן ערוך אורח חיים',
       );
       expect(result.errors, isEmpty);
       expect(result.linksApplied, 1);
@@ -424,8 +538,11 @@ void main() {
         [f],
         db,
         resolveRef: fakeResolver,
-        sourceExists:
-            ({required title, categoryId, required isUserBook}) async => false,
+        sourceExists: ({
+          required title,
+          categoryId,
+          required isUserBook,
+        }) async => false,
       );
       expect(result.errors, isNotEmpty);
       expect(result.linksApplied, 0);
@@ -928,9 +1045,11 @@ void main() {
           final result = await UserContentImporter.importFiles(
             [f],
             db,
-            sourceExists:
-                ({required title, categoryId, required isUserBook}) async =>
-                    title == 'בראשית',
+            sourceExists: ({
+              required title,
+              categoryId,
+              required isUserBook,
+            }) async => title == 'בראשית',
             attachedBooks: attached,
           );
           expect(result.errors, isEmpty);
@@ -959,8 +1078,11 @@ void main() {
         final result = await UserContentImporter.importFiles(
           [f],
           db,
-          sourceExists:
-              ({required title, categoryId, required isUserBook}) async => true,
+          sourceExists: ({
+            required title,
+            categoryId,
+            required isUserBook,
+          }) async => true,
           attachedBooks: attached,
         );
         expect(result.errors.single, contains('לא נמצא במסד "other"'));

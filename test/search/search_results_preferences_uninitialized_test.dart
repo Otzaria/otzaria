@@ -18,7 +18,7 @@ void main() {
   test('קריאת ההעדפות בלי אתחול מחזירה ברירות מחדל', () {
     expect(
       SearchDefaults.initialSortOrderForNewSearch(),
-      ResultsOrder.catalogue,
+      ResultsOrder.generation,
     );
     expect(
       SearchDefaults.initialResultGroupingForNewSearch(),
@@ -59,7 +59,7 @@ void main() {
     final tab = SearchingTab('חיפוש', 'בראשית');
     addTearDown(tab.dispose);
 
-    expect(tab.searchBloc.state.sortBy, ResultsOrder.catalogue);
+    expect(tab.searchBloc.state.sortBy, ResultsOrder.generation);
     expect(tab.searchBloc.state.resultGrouping, ResultGroupingMode.none);
   });
 }

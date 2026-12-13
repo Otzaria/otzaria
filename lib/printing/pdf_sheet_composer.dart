@@ -3,6 +3,7 @@ library;
 
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -39,8 +40,8 @@ List<int?> sheetSlotOrder({
   return slots;
 }
 
-/// מסדר טווח עמודים (אינדקס מאפס) בגיליונות; תא יחיד משמר את גודל העמוד.
-/// [document] נשאר בבעלות הקורא וחייב להישאר פתוח עד ההשלמה.
+/// מסדר עמודים בגיליונות ומפנה את העובד בין השלבים ובמנות סידור הקריאה.
+/// [document] בבעלות הקורא עד הסיום. ייבוא, N-up ושמירה הן קריאות אטומיות.
 Future<Uint8List> composePdfSheets(
   PdfDocument document, {
   required int firstIndex,
@@ -51,8 +52,7 @@ Future<Uint8List> composePdfSheets(
   required double sheetHeight,
   bool rightToLeft = true,
 }) async {
-  final request = await _composeRequest(
-    document,
+  final request = _composeRequest(
     firstIndex: firstIndex,
     lastIndex: lastIndex,
     rows: rows,
@@ -61,7 +61,7 @@ Future<Uint8List> composePdfSheets(
     sheetHeight: sheetHeight,
     rightToLeft: rightToLeft,
   );
-  final result = await PdfrxEntryFunctions.instance.compute(_compose, request);
+  final result = await _runCompose(document, request);
   return result.bytes!;
 }
 
@@ -81,8 +81,7 @@ Future<int> composePdfSheetsToFile(
 }) async {
   final lease = cancellationToken?.acquire();
   try {
-    final request = await _composeRequest(
-      document,
+    final request = _composeRequest(
       firstIndex: firstIndex,
       lastIndex: lastIndex,
       rows: rows,
@@ -93,26 +92,15 @@ Future<int> composePdfSheetsToFile(
       outputPath: outputPath,
       cancellationAddress: lease?.address ?? 0,
     );
-    // All PDFium calls stay on its worker; synchronous file writes also stay off UI.
-    final result = await PdfrxEntryFunctions.instance.compute(
-      _composeToFile,
-      request,
-    );
-    if (result is _FileComposeFailure) {
-      Error.throwWithStackTrace(
-        result.error,
-        StackTrace.fromString(result.stack),
-      );
-    }
+    final result = await _runCompose(document, request);
     PdfExportCancellationToken.throwIfCancelledAt(lease?.address ?? 0);
-    return result as int;
+    return result.length;
   } finally {
     lease?.dispose();
   }
 }
 
-Future<_ComposeRequest> _composeRequest(
-  PdfDocument document, {
+_ComposeRequest _composeRequest({
   required int firstIndex,
   required int lastIndex,
   required int rows,
@@ -122,7 +110,7 @@ Future<_ComposeRequest> _composeRequest(
   required bool rightToLeft,
   String? outputPath,
   int cancellationAddress = 0,
-}) async {
+}) {
   if (firstIndex < 0 ||
       lastIndex < firstIndex ||
       rows <= 0 ||
@@ -134,9 +122,7 @@ Future<_ComposeRequest> _composeRequest(
     throw ArgumentError('Invalid PDF sheet range or dimensions.');
   }
   PdfExportCancellationToken.throwIfCancelledAt(cancellationAddress);
-  final handle = await document.useNativeDocumentHandle((handle) => handle);
   return (
-    document: handle,
     modulePath: Pdfrx.pdfiumModulePath,
     slots: sheetSlotOrder(
       firstIndex: firstIndex,
@@ -156,7 +142,6 @@ Future<_ComposeRequest> _composeRequest(
 }
 
 typedef _ComposeRequest = ({
-  int document,
   String? modulePath,
   List<int?> slots,
   int rows,
@@ -176,22 +161,142 @@ class _FileComposeFailure {
   final String stack;
 }
 
-// compute stringifies thrown errors; preserve these sendable errors for callers.
-Object _composeToFile(_ComposeRequest request) {
-  try {
-    return _compose(request).length;
-  } on PdfExportCancelledException catch (error, stack) {
-    return _FileComposeFailure(error, stack.toString());
-  } on FileSystemException catch (error, stack) {
-    final osError = error.osError;
-    return _FileComposeFailure(
-      FileSystemException(
-        error.message,
-        error.path,
-        osError == null ? null : OSError(osError.message, osError.errorCode),
-      ),
-      stack.toString(),
+Future<_ComposeResult> _runCompose(
+  PdfDocument document,
+  _ComposeRequest request,
+) async {
+  final backend = PdfrxEntryFunctions.instance;
+  final result = backend is PdfrxCooperativeTaskRunner
+      ? await (backend as PdfrxCooperativeTaskRunner).computeCooperativeTask(
+          _ComposeTask.new,
+          request,
+          document: document,
+        )
+      : await backend.compute(_composeSynchronously, (
+          request: request,
+          handle: await document.useNativeDocumentHandle((handle) => handle),
+        ));
+  if (result is _FileComposeFailure) {
+    Error.throwWithStackTrace(
+      result.error,
+      StackTrace.fromString(result.stack),
     );
+  }
+  return result as _ComposeResult;
+}
+
+Object _composeSynchronously(({_ComposeRequest request, int handle}) input) {
+  final task = _ComposeTask(input.request, input.handle);
+  try {
+    while (!task.run()) {}
+    return task.result;
+  } finally {
+    task.dispose();
+  }
+}
+
+class _ComposeTask extends BackgroundWorkerTask<Object> {
+  _ComposeTask(this.request, int? nativeDocumentHandle)
+    : _sourceHandle = nativeDocumentHandle!;
+
+  final _ComposeRequest request;
+  final int _sourceHandle;
+  pdfium_bindings.FPDF_DOCUMENT? _arranged;
+  pdfium_bindings.FPDF_DOCUMENT? _sheets;
+  int _cursor = 0;
+  Object? _result;
+
+  @override
+  bool get isCanceled =>
+      PdfExportCancellationToken.isCancelledAt(request.cancellationAddress);
+
+  @override
+  Object get result => _result!;
+
+  @override
+  bool run() {
+    try {
+      PdfExportCancellationToken.throwIfCancelledAt(
+        request.cancellationAddress,
+      );
+      final pdfium = pdfium_bindings.getPdfium(modulePath: request.modulePath);
+      if (_arranged == null) {
+        _arranged = pdfium.FPDF_CreateNewDocument();
+        if (_arranged!.address == 0) {
+          throw StateError('PDFium could not create the output document.');
+        }
+        // One bulk import preserves shared fonts and images across all sheets.
+        using(
+          (arena) => _arrange(
+            pdfium,
+            pdfium_bindings.FPDF_DOCUMENT.fromAddress(_sourceHandle),
+            _arranged!,
+            request,
+            arena,
+          ),
+        );
+        return false;
+      }
+      final single = request.rows * request.cols == 1;
+      if (!single && _sheets == null) {
+        _sheets = pdfium.FPDF_ImportNPagesToOne(
+          _arranged!,
+          request.sheetWidth,
+          request.sheetHeight,
+          request.cols,
+          request.rows,
+        );
+        if (_sheets!.address == 0) {
+          throw StateError('PDFium could not compose the sheets.');
+        }
+        return false;
+      }
+      final output = _sheets ?? _arranged!;
+      final count = pdfium.FPDF_GetPageCount(output);
+      if (!single && request.rightToLeft && _cursor < count) {
+        final end = min(_cursor + 32, count);
+        using(
+          (arena) => _putCellsInReadingOrder(
+            pdfium,
+            output,
+            request,
+            arena,
+            firstPage: _cursor,
+            endPage: end,
+          ),
+        );
+        _cursor = end;
+        return false;
+      }
+      _result = using((arena) => _save(pdfium, output, request, arena));
+      return true;
+    } on PdfExportCancelledException catch (error, stack) {
+      _result = _FileComposeFailure(error, stack.toString());
+      return true;
+    } on FileSystemException catch (error, stack) {
+      final osError = error.osError;
+      _result = _FileComposeFailure(
+        FileSystemException(
+          error.message,
+          error.path,
+          osError == null ? null : OSError(osError.message, osError.errorCode),
+        ),
+        stack.toString(),
+      );
+      return true;
+    }
+  }
+
+  @override
+  void dispose() {
+    final pdfium = pdfium_bindings.getPdfium(modulePath: request.modulePath);
+    for (final document in [_sheets, _arranged]) {
+      if (document != null && document.address != 0) {
+        pdfium.FPDF_CloseDocument(document);
+      }
+    }
+    _sheets = null;
+    _arranged = null;
   }
 }
 
@@ -203,47 +308,6 @@ typedef _WriteBlock = Int Function(
 
 /// `FPDF_SaveAsCopy` flag: write the whole file rather than an update.
 const int _noIncremental = 2;
-
-_ComposeResult _compose(_ComposeRequest request) {
-  PdfExportCancellationToken.throwIfCancelledAt(request.cancellationAddress);
-  final pdfium = pdfium_bindings.getPdfium(modulePath: request.modulePath);
-  final source = pdfium_bindings.FPDF_DOCUMENT.fromAddress(request.document);
-  return using((arena) {
-    final arranged = pdfium.FPDF_CreateNewDocument();
-    if (arranged.address == 0) {
-      throw StateError('PDFium could not create the sheet document.');
-    }
-    pdfium_bindings.FPDF_DOCUMENT? sheets;
-    try {
-      _arrange(pdfium, source, arranged, request, arena);
-      PdfExportCancellationToken.throwIfCancelledAt(
-        request.cancellationAddress,
-      );
-      final single = request.rows * request.cols == 1;
-      final output = single
-          ? arranged
-          : sheets = pdfium.FPDF_ImportNPagesToOne(
-              arranged,
-              request.sheetWidth,
-              request.sheetHeight,
-              request.cols,
-              request.rows,
-            );
-      if (output.address == 0) {
-        throw StateError('PDFium could not compose the sheets.');
-      }
-      if (!single && request.rightToLeft) {
-        _putCellsInReadingOrder(pdfium, output, request, arena);
-      }
-      return _save(pdfium, output, request, arena);
-    } finally {
-      if (sheets != null && sheets.address != 0) {
-        pdfium.FPDF_CloseDocument(sheets);
-      }
-      pdfium.FPDF_CloseDocument(arranged);
-    }
-  });
-}
 
 /// מעתיק לפי סדר התאים; תא ריק מקבל את גודל עמוד המקור הראשון.
 void _arrange(
@@ -260,48 +324,31 @@ void _arrange(
   pdfium.FPDF_GetPageSizeByIndex(source, firstPage, width, height);
 
   final indices = arena<Int>(slots.length);
-  var start = 0;
-  while (start < slots.length) {
+  var count = 0;
+  for (final slot in slots) {
+    if (slot != null) indices[count++] = slot;
+  }
+  PdfExportCancellationToken.throwIfCancelledAt(request.cancellationAddress);
+  if (pdfium.FPDF_ImportPagesByIndex(target, source, indices, count, 0) == 0) {
+    throw StateError('PDFium could not copy the pages.');
+  }
+  for (var index = 0; index < slots.length; index++) {
+    if (slots[index] != null) continue;
     PdfExportCancellationToken.throwIfCancelledAt(request.cancellationAddress);
-    if (slots[start] == null) {
-      final page = pdfium.FPDFPage_New(
-        target,
-        start,
-        width.value,
-        height.value,
-      );
-      pdfium.FPDF_ClosePage(page);
-      start++;
-      continue;
-    }
-    // Consecutive pages go over in one call.
-    var end = start;
-    while (end < slots.length && slots[end] != null) {
-      indices[end - start] = slots[end]!;
-      end++;
-    }
-    final imported = pdfium.FPDF_ImportPagesByIndex(
-      target,
-      source,
-      indices,
-      end - start,
-      start,
-    );
-    if (imported == 0) {
-      throw StateError('PDFium could not copy the pages.');
-    }
-    start = end;
+    final page = pdfium.FPDFPage_New(target, index, width.value, height.value);
+    pdfium.FPDF_ClosePage(page);
   }
 }
 
-/// PDFium writes a sheet's cells left to right, which is also the order text
-/// is selected and extracted in; right-to-left sheets need the right cell first.
+/// PDFium inserts cells left to right; RTL extraction and selection need the right cell first.
 void _putCellsInReadingOrder(
   pdfium_bindings.PDFium pdfium,
   pdfium_bindings.FPDF_DOCUMENT sheets,
   _ComposeRequest request,
-  Arena arena,
-) {
+  Arena arena, {
+  required int firstPage,
+  required int endPage,
+}) {
   final cellWidth = request.sheetWidth / request.cols;
   final cellHeight = request.sheetHeight / request.rows;
   final left = arena<Float>();
@@ -321,7 +368,7 @@ void _putCellsInReadingOrder(
     return row * request.cols + (request.cols - 1 - col);
   }
 
-  for (var index = 0; index < pdfium.FPDF_GetPageCount(sheets); index++) {
+  for (var index = firstPage; index < endPage; index++) {
     PdfExportCancellationToken.throwIfCancelledAt(request.cancellationAddress);
     final page = pdfium.FPDF_LoadPage(sheets, index);
     if (page.address == 0) {

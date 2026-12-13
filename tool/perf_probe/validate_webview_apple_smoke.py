@@ -11,6 +11,13 @@ from pathlib import Path
 import re
 import sys
 
+if __package__:
+    from ..ci.flutter_sdk_identity import read_sdk, verify_sdk
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import read_sdk, verify_sdk
+
+
 PASSED = {
     "firstOpen", "visibleIdle", "multipleOpen", "multipleIdle", "scroll",
     "activeHeartbeat", "hide", "hiddenIdle", "resume", "discardWidget",
@@ -29,7 +36,8 @@ def require(ok, detail):
         raise ValueError(detail)
 
 
-def validate(report_wrapper, platform, mode, commit):
+def validate(report_wrapper, platform, mode, commit, *, sdk):
+    sdk = verify_sdk(sdk)
     require(platform in ("macos", "ios"), "Only Apple platforms accepted")
     require(mode == ("profile" if platform == "macos" else "debug"),
             "Unexpected build mode for Apple runner")
@@ -44,7 +52,7 @@ def validate(report_wrapper, platform, mode, commit):
     require(len(metadata) == 1, "Expected one unique native metadata record")
     metadata = metadata[0]
     expected = {"os": platform, "buildMode": mode, "appCommit": commit,
-                "flutterVersion": "3.47.9", "tabs": 3, "idleMs": 3000}
+                "flutterVersion": sdk["frameworkVersion"], "tabs": 3, "idleMs": 3000}
     for key, value in expected.items():
         require(metadata.get(key) == value, f"Native provenance mismatch: {key}")
     require(isinstance(metadata.get("osVersion"), str) and metadata["osVersion"].strip(),
@@ -97,15 +105,15 @@ def validate(report_wrapper, platform, mode, commit):
     return {"status": "passed", "scope": "synthetic native WKWebView only",
             "passedPhases": len(PASSED), "unsupportedPhases": len(UNSUPPORTED),
             "notRunPhases": len(NOT_RUN), "platform": platform, "mode": mode,
-            "commit": commit, "fixtureSha256": metadata["fixtureSha256"],
+            "commit": commit, "sdk": sdk, "fixtureSha256": metadata["fixtureSha256"],
             "limitations": metadata.get("limitations", [])}
 
 
-def validate_directory(root, platform, mode, commit):
+def validate_directory(root, platform, mode, commit, *, sdk):
     matches = list(Path(root).glob("run-*/report.json"))
     require(len(matches) == 1, f"Expected one fresh native report, found {len(matches)}")
     return validate(json.loads(matches[0].read_text(encoding="utf-8-sig")),
-                    platform, mode, commit)
+                    platform, mode, commit, sdk=sdk)
 
 
 if __name__ == "__main__":
@@ -114,9 +122,10 @@ if __name__ == "__main__":
     parser.add_argument("--platform", choices=("macos", "ios"), required=True)
     parser.add_argument("--mode", choices=("profile", "debug"), required=True)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--flutter-json", type=Path, required=True)
     args = parser.parse_args()
     try:
-        outcome = validate_directory(args.root, args.platform, args.mode, args.commit)
+        outcome = validate_directory(args.root, args.platform, args.mode, args.commit, sdk=read_sdk(args.flutter_json))
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         print(f"NATIVE APPLE SMOKE INVALID: {exc}", file=sys.stderr)
         raise SystemExit(1)

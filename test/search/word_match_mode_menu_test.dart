@@ -182,6 +182,22 @@ void main() {
   });
 
   group('SearchConfiguration — wordMatchMode', () {
+    test('ברירת המחדל, מפת מיון חסרה ומיון מפורש נשמרים', () {
+      expect(const SearchConfiguration().sortBy, ResultsOrder.generation);
+      expect(SearchConfiguration.fromMap({}).sortBy, ResultsOrder.generation);
+      expect(
+        SearchConfiguration.fromMap({'sortBy': null}).sortBy,
+        ResultsOrder.generation,
+      );
+      expect(
+        SearchConfiguration.fromMap({'sortBy': 99}).sortBy,
+        ResultsOrder.generation,
+      );
+
+      const saved = SearchConfiguration(sortBy: ResultsOrder.catalogue);
+      expect(SearchConfiguration.fromMap(saved.toMap()).sortBy, saved.sortBy);
+    });
+
     test('toMap/fromMap משמרים מצב וספירה', () {
       const config = SearchConfiguration(
         wordMatchMode: WordMatchMode.atLeast,
@@ -207,7 +223,7 @@ void main() {
         'resultGrouping': -2,
       });
       expect(restored.wordMatchMode, WordMatchMode.all);
-      expect(restored.sortBy, ResultsOrder.catalogue);
+      expect(restored.sortBy, ResultsOrder.generation);
       expect(restored.searchMode, SearchMode.advanced);
       expect(restored.proximityScope, SearchScope.wordDistance);
       expect(restored.resultGrouping, ResultGroupingMode.none);

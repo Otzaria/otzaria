@@ -10,6 +10,22 @@ function selectRelease(root, arch, engineRevision) {
   }
   const directory = path.join(root, '.github/otzaria-engine');
   const manifest = JSON.parse(readFileSync(path.join(directory, 'releases.json'), 'utf8'));
+  if (manifest.schema === 2) {
+    const sdk = JSON.parse(readFileSync(path.join(root, '.github/otzaria-sdk.json'), 'utf8'));
+    const artifact = manifest.architectures?.[arch];
+    if (manifest.repository !== 'palmoni5/flutter' || manifest.engineRevision !== engineRevision ||
+        sdk.engineRevision !== engineRevision || sdk.revision !== manifest.frameworkRevision ||
+        !/^[0-9a-f]{40}$/.test(manifest.sourceCommit ?? '') ||
+        manifest.releaseUrl !== 'https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-native.1' ||
+        artifact?.engineArchive?.name !== `flutter_windows-windows-${arch}-release.zip` ||
+        !/^[0-9a-f]{64}$/.test(artifact?.engineArchive?.sha256 ?? '') ||
+        !/^[0-9a-f]{64}$/.test(artifact?.engineBinarySha256?.['flutter_windows.dll'] ?? '')) {
+      throw new Error('Permanent engine source, SDK revision, release URL or architecture checksum differs.');
+    }
+    return { releaseUrl: manifest.releaseUrl, sha256: artifact.engineArchive.sha256,
+      sourceCommit: manifest.sourceCommit, engineRevision, frameworkRevision: manifest.frameworkRevision,
+      dllSha256: artifact.engineBinarySha256['flutter_windows.dll'] };
+  }
   if (manifest.schema !== 1 || manifest.engineRevision !== engineRevision) {
     throw new Error('The engine release manifest does not match the Flutter SDK revision.');
   }

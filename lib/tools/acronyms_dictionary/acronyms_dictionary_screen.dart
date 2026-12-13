@@ -135,7 +135,7 @@ class _AcronymsDictionaryScreenState extends State<AcronymsDictionaryScreen>
       if (entry.displayAcronym.contains(query) ||
           (normalizedQuery.isNotEmpty &&
               entry.normalizedKey.contains(normalizedQuery)) ||
-          entry.meanings.any((meaning) => meaning.contains(query))) {
+          entry.matchesMeaning(query)) {
         matches.add(entry);
         byRank[_matchRank(entry, query, normalizedQuery)].add(entry);
       }
@@ -177,14 +177,16 @@ class _AcronymsDictionaryScreenState extends State<AcronymsDictionaryScreen>
       loadError: _loadFailed ? 'טעינת המילון נכשלה' : null,
       onRetry: _loadDictionary,
       topBar: AppTopBar(
-        center: OtzariaSearchField(
-          controller: _searchController,
-          focusNode: _searchFocusNode,
-          icon: OtzariaIcons.search_in_quote_24_regular,
-          hintText: 'חפש ראשי תיבות...',
-          autofocus: true,
-          onChanged: _performSearch,
-          onClear: () => setState(() => _filteredResults = []),
+        center: AppTopBarField(
+          child: OtzariaSearchField(
+            controller: _searchController,
+            focusNode: _searchFocusNode,
+            icon: OtzariaIcons.search_in_quote_24_regular,
+            hintText: 'חפש ראשי תיבות...',
+            autofocus: true,
+            onChanged: _performSearch,
+            onClear: () => setState(() => _filteredResults = []),
+          ),
         ),
       ),
       body: _buildResultsList(),

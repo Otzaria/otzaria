@@ -20,8 +20,10 @@ class SplitViewStrategyImpl extends TextBookViewStrategy {
       onSelectedTextChanged: config.onSelectedTextChanged,
       tab: config.tab,
       initialTabIndex: config.initialSidebarTabIndex,
+      openInitialTab: config.openInitialSidebarTab,
       showSplitView: showSplitView,
       onSidebarTabChanged: config.onSidebarTabChanged,
+      onPaneClosed: config.onSidebarPaneClosed,
     );
   }
 }

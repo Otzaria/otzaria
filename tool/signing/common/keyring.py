@@ -4,7 +4,13 @@ keyring.json is the single list verifiers trust. A key is authorized only while
 it is `active`, inside its validity window and of the requested environment;
 `retired` keys still verify old releases when asked, `revoked` ones never do.
 Rotation = add the new key as `active`, later mark the old one `retired` and set
-its `replacedBy`; compromise = mark `revoked`.
+its `replacedBy`; compromise = mark `revoked` (with `revokedAt`); a compromised OpenPGP SIGNING SUBKEY of
+a key that stays in use is listed in `revokedSubkeys` (a stale copy of the public key that predates the
+revocation then still cannot be used to accept a signature of that subkey).
+
+`keyringVersion` increases with EVERY change of this file. Verifiers remember the highest version they
+have seen, and keyring_progress.py (CI) refuses a change that lowers it, drops a revoked key or
+re-activates one: removing or reverting a revocation is the rollback attack this prevents.
 """
 from __future__ import annotations
 
@@ -41,6 +47,11 @@ def validate_keyring(keyring: Any) -> None:
     keys = keyring.get("keys")
     if not isinstance(keys, list):
         raise SigningError("invalid keyring: keys must be a list")
+    version = keyring.get("keyringVersion")
+    if version is None or isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        problems.append("keyringVersion must be a positive integer that grows with every change")
+    if "updatedAt" in keyring:
+        _date(keyring.get("updatedAt"), "updatedAt", problems, "keyring")
     seen_ids: set[str] = set()
     seen_fingerprints: set[tuple[str, str]] = set()
     for index, key in enumerate(keys):
@@ -80,6 +91,25 @@ def validate_keyring(keyring: Any) -> None:
             problems.append(f"{key_id}: notAfter must be after notBefore")
         if key.get("status") == "active" and key.get("environment") == "production" and not_after is None:
             problems.append(f"{key_id}: an active production key needs notAfter")
+        artifacts = key.get("artifacts")
+        if artifacts is not None and (
+            key.get("purpose") != "android" or not isinstance(artifacts, list) or not artifacts
+            or any(a not in ("apk", "aab-upload", "play-app-signing") for a in artifacts)
+        ):
+            problems.append(f"{key_id}: artifacts is for android entries only: a non-empty list of apk, aab-upload, play-app-signing")
+        if key.get("status") == "revoked":
+            if "revokedAt" not in key:
+                problems.append(f"{key_id}: a revoked key needs revokedAt (YYYY-MM-DD)")
+            else:
+                _date(key.get("revokedAt"), "revokedAt", problems, key_id)
+        elif "revokedAt" in key:
+            problems.append(f"{key_id}: revokedAt is only valid on a revoked key")
+        for subkey in key.get("revokedSubkeys", []) or []:
+            try:
+                if len(normalize_fingerprint(str(subkey))) not in FINGERPRINT_LENGTHS:
+                    problems.append(f"{key_id}: revoked subkey fingerprint has the wrong length")
+            except SigningError as error:
+                problems.append(f"{key_id}: revokedSubkeys: {error}")
     for key in keys:
         if isinstance(key, dict) and "replacedBy" in key:
             replacement = key["replacedBy"]
@@ -87,6 +117,20 @@ def validate_keyring(keyring: Any) -> None:
                 problems.append(f"{key.get('id')}: replacedBy must name a different key in the keyring")
     if problems:
         raise SigningError("invalid keyring:\n  - " + "\n  - ".join(problems))
+
+
+def keyring_version(keyring: dict[str, Any]) -> int:
+    return int(keyring["keyringVersion"])
+
+
+def revoked_subkeys(keyring: dict[str, Any], purpose: str) -> set[str]:
+    """Signing-subkey fingerprints that must never be accepted for `purpose`, whatever the public
+    key bundle in front of a verifier says (a copy older than the revocation does not know it)."""
+    result: set[str] = set()
+    for key in keyring.get("keys", []):
+        if key["purpose"] == purpose:
+            result |= {normalize_fingerprint(str(f)) for f in key.get("revokedSubkeys", []) or []}
+    return result
 
 
 def load_keyring(path: Path = KEYRING_PATH) -> dict[str, Any]:

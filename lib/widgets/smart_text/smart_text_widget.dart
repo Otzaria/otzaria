@@ -7,6 +7,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/text_book/utils/hadran_spacing.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
@@ -17,6 +18,7 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_text.dart';
+import 'package:otzaria/widgets/smart_text/line_direction.dart';
 import 'package:otzaria/widgets/misc/inline_link_targets.dart';
 import 'package:otzaria/widgets/selection/paragraph_selection_container.dart';
 import 'package:otzaria/widgets/smart_text/otzaria_widget_factory.dart';
@@ -72,6 +74,9 @@ class SmartTextWidget extends StatelessWidget {
   /// ([isTouchPreviewUrl]) — מקבל את ה-URL ואת מיקום ההקשה.
   final void Function(String url, Offset globalPosition)? onTouchPreview;
 
+  /// מסנן את הקישורים שייפתחו בחלונית במגע.
+  final bool Function(String url)? touchPreviewFilter;
+
   /// מפתח ייחודי לווידג'ט (לאופטימיזציה)
   final Key? widgetKey;
 
@@ -104,6 +109,7 @@ class SmartTextWidget extends StatelessWidget {
     this.onAnchorHover,
     this.onAnchorHoverExit,
     this.onTouchPreview,
+    this.touchPreviewFilter,
     this.widgetKey,
     this.renderMode = RenderMode.column,
     this.highlightBookId,
@@ -134,16 +140,34 @@ class SmartTextWidget extends StatelessWidget {
         ),
       );
     }
-    Widget buildResolved() => _buildResolved(
-      context,
-      bookId != null && sectionIndex != null
-          ? PluginHighlightRegistry.instance.getAllHighlights(
-              bookId: bookId,
-              sectionIndex: sectionIndex,
-              bookUid: highlightBookUid,
-            )
-          : const [],
-    );
+    Widget buildResolved() {
+      final processed = TextRendererService.processText(text, settings);
+      final hadran = hadranDisplayHtml(
+        processed,
+        source: highlightSourceText ?? text,
+      );
+      final content = _buildResolved(
+        context,
+        bookId != null && sectionIndex != null
+            ? PluginHighlightRegistry.instance.getAllHighlights(
+                bookId: bookId,
+                sectionIndex: sectionIndex,
+                bookUid: highlightBookUid,
+              )
+            : const [],
+        hadran ?? processed,
+      );
+      if (hadran == null) return content;
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom:
+              MediaQuery.textScalerOf(context).scale(settings.fontSize) *
+              settings.lineHeight,
+        ),
+        child: content,
+      );
+    }
+
     if (listenables.isEmpty) return buildResolved();
     return ListenableBuilder(
       listenable: listenables.length == 1
@@ -156,9 +180,8 @@ class SmartTextWidget extends StatelessWidget {
   Widget _buildResolved(
     BuildContext context,
     List<PluginHighlight> highlights,
+    String processedHtml,
   ) {
-    // עיבוד הטקסט דרך השירות המרכזי
-    var processedHtml = TextRendererService.processText(text, settings);
     final bookId = highlightBookId;
     final sectionIndex = highlightSectionIndex;
     if (bookId != null && sectionIndex != null) {
@@ -231,9 +254,10 @@ class SmartTextWidget extends StatelessWidget {
         }
         final lineStyle = line.style;
         final staticSpan = document.staticSpan;
+        final ltr = line.isLtr;
         final textAlign = settings.justifyText
             ? TextAlign.justify
-            : TextAlign.right;
+            : (ltr ? TextAlign.left : TextAlign.right);
         // רוחב מלא כמו <div> בלוק ב-HtmlWidget - אחרת מסכים שעוטפים שורה
         // ב-Center (הגבלת רוחב קריאה) ימרכזו שורות קצרות בטעות.
         return _withPluginFrames(
@@ -242,32 +266,35 @@ class SmartTextWidget extends StatelessWidget {
             context,
             raisedMarkers,
             lineStyle,
-            SizedBox(
-              key: widgetKey,
-              width: double.infinity,
-              child: staticSpan != null
-                  ? inlineSpanText(
-                      staticSpan,
-                      plainTextLength: document.plainText.length,
-                      style: lineStyle,
-                      strutStyle: line.strutStyle,
-                      textAlign: textAlign,
-                      splitLongLines: !line.isHeading,
-                    )
-                  : InlineHtmlText(
-                      document: document,
-                      style: lineStyle,
-                      strutStyle: line.strutStyle,
-                      textAlign: textAlign,
-                      // ב-HtmlWidget צבע הקישור עובר ב-CSS כ-hex בלי שקיפות.
-                      linkColor: Color(0xFF000000 | linkColor.toARGB32()),
-                      primaryColor: colorScheme.primary,
-                      splitLongLines: !line.isHeading,
-                      onTapUrl: onTapUrl,
-                      onAnchorHover: onAnchorHover,
-                      onAnchorHoverExit: onAnchorHoverExit,
-                      onMiddleClickUrl: onMiddleClickUrl,
-                    ),
+            _withLineDirection(
+              ltr,
+              SizedBox(
+                key: widgetKey,
+                width: double.infinity,
+                child: staticSpan != null
+                    ? inlineSpanText(
+                        staticSpan,
+                        plainTextLength: document.plainText.length,
+                        style: lineStyle,
+                        strutStyle: line.strutStyle,
+                        textAlign: textAlign,
+                        splitLongLines: !line.isHeading,
+                      )
+                    : InlineHtmlText(
+                        document: document,
+                        style: lineStyle,
+                        strutStyle: line.strutStyle,
+                        textAlign: textAlign,
+                        // ב-HtmlWidget צבע הקישור עובר ב-CSS כ-hex בלי שקיפות.
+                        linkColor: Color(0xFF000000 | linkColor.toARGB32()),
+                        primaryColor: colorScheme.primary,
+                        splitLongLines: !line.isHeading,
+                        onTapUrl: onTapUrl,
+                        onAnchorHover: onAnchorHover,
+                        onAnchorHoverExit: onAnchorHoverExit,
+                        onMiddleClickUrl: onMiddleClickUrl,
+                      ),
+              ),
             ),
           ),
         );
@@ -300,7 +327,7 @@ class SmartTextWidget extends StatelessWidget {
           onAnchorHoverExit: onAnchorHoverExit,
           onMiddleClickUrl: onMiddleClickUrl,
           child: HtmlWidget(
-            _wrapWithRtlDivCached(processedHtml, settings.justifyText),
+            _wrapReaderLineCached(processedHtml),
             key: widgetKey,
             // מעל 10K תווים fwfh בונה ב-isolate ומציג קודם גובה 0 — שורת רשימה
             // קופצת אחרי פריים ו-jumpTo מחטיא.
@@ -316,9 +343,36 @@ class SmartTextWidget extends StatelessWidget {
               colorScheme.onSurfaceVariant,
               onAnchorHover != null,
               onOpenBook != null,
+              settings.justifyText,
             ],
             factoryBuilder: _SmartTextWidgetFactory.new,
             customStylesBuilder: (dom.Element element) {
+              // משתמשים בעץ ש-HtmlWidget כבר פרסר עבור עטיפת השורה.
+              if (element.parentNode is dom.DocumentFragment &&
+                  element.attributes.containsKey(_readerLineAttribute)) {
+                final ltr = isLtrDominantLine(
+                  processedHtml,
+                  nodes: element.nodes,
+                );
+                return switch ((ltr, settings.justifyText)) {
+                  (false, false) => const {
+                    'direction': 'rtl',
+                    'text-align': 'right',
+                  },
+                  (false, true) => const {
+                    'direction': 'rtl',
+                    'text-align': 'justify',
+                  },
+                  (true, false) => const {
+                    'direction': 'ltr',
+                    'text-align': 'left',
+                  },
+                  (true, true) => const {
+                    'direction': 'ltr',
+                    'text-align': 'justify',
+                  },
+                };
+              }
               final elementCss = smartTextElementCss(
                 element.localName,
                 element.classes,
@@ -353,6 +407,12 @@ class SmartTextWidget extends StatelessWidget {
     );
   }
 
+  /// שורה שעיקרה לועזית מוצגת LTR. הטקסט במסלול המהיר ([SelectionFillText])
+  /// לוקח את הכיוון מ-[Directionality]; שורה RTL נשארת בלי עטיפה נוספת.
+  static Widget _withLineDirection(bool ltr, Widget child) => ltr
+      ? Directionality(textDirection: TextDirection.ltr, child: child)
+      : child;
+
   /// הטיפול בלחיצה על קישור, משותף ל-HtmlWidget ולמסלול הספאנים. null — אין
   /// callback, והקישור נפתח בדפדפן.
   Future<bool> Function(String url)? _tapHandler(BuildContext context) {
@@ -363,7 +423,8 @@ class SmartTextWidget extends StatelessWidget {
       final touchPosition = touchLinkTapPosition();
       if (touchPosition != null &&
           onTouchPreview != null &&
-          isTouchPreviewUrl(url)) {
+          isTouchPreviewUrl(url) &&
+          (touchPreviewFilter?.call(url) ?? true)) {
         onTouchPreview!(url, touchPosition);
         return true;
       }
@@ -427,27 +488,24 @@ class SmartTextWidget extends StatelessWidget {
 
 /// ה-HTML העטוף נשמר לפי ה-HTML המעובד (שמוחזר ממטמון processText), כדי
 /// ש-HtmlWidget יקבל בכל build את אותו מופע ולא ישווה מחרוזת חדשה תו אחר תו.
-final LinkedHashMap<(String, bool), String> _rtlDivCache = LinkedHashMap();
-int _rtlDivCacheChars = 0;
-const int _rtlDivCacheMaxChars = 2 * 1024 * 1024;
+final LinkedHashMap<String, String> _readerLineCache = LinkedHashMap();
+int _readerLineCacheChars = 0;
+const int _readerLineCacheMaxChars = 2 * 1024 * 1024;
+const _readerLineAttribute = 'data-otzaria-reader-line';
 
-String _wrapWithRtlDivCached(String html, bool justifyText) {
-  final key = (html, justifyText);
-  final cached = _rtlDivCache.remove(key);
+String _wrapReaderLineCached(String html) {
+  final cached = _readerLineCache.remove(html);
   if (cached != null) {
-    _rtlDivCache[key] = cached;
+    _readerLineCache[html] = cached;
     return cached;
   }
-  final wrapped = TextRendererService.wrapWithRtlDiv(
-    html,
-    justifyText: justifyText,
-  );
-  if (html.length > _rtlDivCacheMaxChars ~/ 4) return wrapped;
-  _rtlDivCache[key] = wrapped;
-  _rtlDivCacheChars += wrapped.length;
-  while (_rtlDivCacheChars > _rtlDivCacheMaxChars) {
-    final oldest = _rtlDivCache.keys.first;
-    _rtlDivCacheChars -= _rtlDivCache.remove(oldest)!.length;
+  final wrapped = '<div $_readerLineAttribute="">$html</div>';
+  if (html.length > _readerLineCacheMaxChars ~/ 4) return wrapped;
+  _readerLineCache[html] = wrapped;
+  _readerLineCacheChars += wrapped.length;
+  while (_readerLineCacheChars > _readerLineCacheMaxChars) {
+    final oldest = _readerLineCache.keys.first;
+    _readerLineCacheChars -= _readerLineCache.remove(oldest)!.length;
   }
   return wrapped;
 }

@@ -127,4 +127,30 @@ void main() {
 
     expect(died.dy, greaterThan(born.dy));
   });
+
+  // issue #6663: לצד שנת הפטירה מוצג לפני כמה שנים הייתה.
+  testWidgets('נפטר מציג לפני כמה שנים, לפי השנה הלועזית', (tester) async {
+    Future<void> pump(LifeEvent died) => tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: BiographyCard(
+              biography: Biography(id: 'x', name: 'רבי ישראל', died: died),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await pump(const LifeEvent(hebrew: 'ה\'רמ"ח', gregorian: '1488'));
+    final years = DateTime.now().year - 1488;
+    expect(find.textContaining('לפני כ-$years שנה'), findsOneWidget);
+
+    // שנה לא מדויקת או חסרה: אין חישוב.
+    await pump(const LifeEvent(hebrew: 'ה\'רמ"ח', gregorian: 'בערך 1488'));
+    expect(find.textContaining('לפני'), findsNothing);
+    await pump(const LifeEvent(hebrew: 'ה\'רמ"ח'));
+    expect(find.textContaining('לפני'), findsNothing);
+  });
 }

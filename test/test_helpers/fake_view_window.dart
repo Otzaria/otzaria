@@ -12,12 +12,13 @@ import 'package:window_manager/window_manager.dart' show ResizeEdge;
 import 'second_test_view.dart';
 
 /// בקר חלון בלי נייטיב: המצב נקבע ידנית, ו-[notify] מדמה WM_SIZE/WM_ACTIVATE.
-class StubWindowController extends RegularWindowController {
+class StubWindowController extends WindowController {
   StubWindowController(FlutterView view) : super.empty() {
     rootView = view;
   }
 
   VoidCallback? onDestroy;
+  VoidCallback? onSetConstraints;
   bool destroyed = false;
   bool disposed = false;
   bool activated = false;
@@ -27,6 +28,7 @@ class StubWindowController extends RegularWindowController {
   int fullscreenReads = 0;
   final List<String> titles = [];
   BoxConstraints? constraints;
+  final List<BoxConstraints> constraintUpdates = [];
   Size logicalContentSize = Size.zero;
 
   void notify() => notifyListeners();
@@ -35,6 +37,8 @@ class StubWindowController extends RegularWindowController {
   void destroy() {
     if (destroyed) return;
     destroyed = true;
+    // כמו WM_DESTROY: המאזינים נקראים לפני onWindowDestroyed.
+    notifyListeners();
     onDestroy?.call();
   }
 
@@ -44,6 +48,8 @@ class StubWindowController extends RegularWindowController {
     super.dispose();
   }
 
+  @override
+  bool get isDestroyed => destroyed;
   @override
   Size get contentSize => logicalContentSize;
   @override
@@ -63,8 +69,12 @@ class StubWindowController extends RegularWindowController {
   @override
   void setSize(Size size) {}
   @override
-  void setConstraints(BoxConstraints constraints) =>
-      this.constraints = constraints;
+  void setConstraints(BoxConstraints constraints) {
+    this.constraints = constraints;
+    constraintUpdates.add(constraints);
+    onSetConstraints?.call();
+  }
+
   @override
   void setTitle(String title) => titles.add(title);
   @override
@@ -108,6 +118,7 @@ class StubWindowHandle extends ViewWindowHandle {
 /// נייטיב בזיכרון: מלבן לכל HWND, ורישום של הקריאות.
 class FakeViewWindowNative implements ViewWindowNative {
   final Map<int, Rect> rects = {};
+  final List<String> events = [];
   int windowRectReads = 0;
   Rect area = const Rect.fromLTWH(0, 0, 3840, 2160);
   final List<int> hooked = [];
@@ -128,11 +139,7 @@ class FakeViewWindowNative implements ViewWindowNative {
   ({Rect normal, bool maximized, int dpi})? placement(int hwnd) {
     final rect = rects[hwnd];
     if (rect == null) return null;
-    return (
-      normal: rect,
-      maximized: maximizedWindows.contains(hwnd),
-      dpi: dpi,
-    );
+    return (normal: rect, maximized: maximizedWindows.contains(hwnd), dpi: dpi);
   }
 
   @override
@@ -142,7 +149,11 @@ class FakeViewWindowNative implements ViewWindowNative {
   }
 
   @override
-  void setWindowRect(int hwnd, Rect rect) => rects[hwnd] = rect;
+  void setWindowRect(int hwnd, Rect rect) {
+    events.add('setWindowRect:$hwnd');
+    rects[hwnd] = rect;
+  }
+
   @override
   bool isVisible(int hwnd) => rects.containsKey(hwnd);
   @override
@@ -169,12 +180,13 @@ class FakeViewWindowNative implements ViewWindowNative {
 
 /// רשימת חלונות שכל חלון בה הוא [SecondTestView] עם בקר מדומה.
 class FakeViewWindows {
-  FakeViewWindows(this.tester) {
-    registry = ViewWindowRegistry(factory: _create, native: native);
+  FakeViewWindows(this.tester, {FakeViewWindowNative? native})
+    : native = native ?? FakeViewWindowNative() {
+    registry = ViewWindowRegistry(factory: _create, native: this.native);
   }
 
   final WidgetTester tester;
-  final FakeViewWindowNative native = FakeViewWindowNative();
+  final FakeViewWindowNative native;
   late final ViewWindowRegistry registry;
   final List<StubWindowHandle> handles = [];
   var _nextId = 100;
@@ -190,6 +202,9 @@ class FakeViewWindows {
   }) {
     final id = _nextId++;
     final stub = StubWindowController(SecondTestView(tester.view, viewId: id));
+    stub.onSetConstraints = () {
+      native.events.add('setConstraints:$id');
+    };
     final handle = StubWindowHandle(
       stub,
       onCloseRequested,

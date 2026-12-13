@@ -5,8 +5,16 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import sys
 import re
 from urllib.parse import unquote, urlsplit
+
+
+if __package__:
+    from ..ci.flutter_sdk_identity import SDK_INPUTS, read_sdk
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import SDK_INPUTS, read_sdk
 
 
 REVIEWED_SOURCES = (
@@ -23,6 +31,7 @@ REVIEWED_SOURCES = (
     "pubspec.yaml",
     "pubspec.lock",
 )
+REVIEWED_SOURCES += SDK_INPUTS
 TEST_SOURCES = {
     "PdfFileExportTests": "ios/PdfFileExportTests/PdfFileExportTests.swift",
     "PdfFileExportUITests": "ios/PdfFileExportUITests/PdfFileExportUITests.swift",
@@ -54,9 +63,7 @@ def validate(root: Path, source: Path, commit: str) -> dict:
     before, after = provenance.get("filesBefore", {}), provenance.get("filesAfter", {})
     require(set(before) == set(REVIEWED_SOURCES) and before == after, "reviewed source changed or was not recorded")
     require(all(before[name] == sha256(source / name) for name in REVIEWED_SOURCES), "source bytes do not match the checkout")
-    flutter = read(root, "flutter.json")
-    require(flutter.get("frameworkVersion") == "3.47.9", "Flutter version changed")
-    require(flutter.get("frameworkRevision") == "c197ca5199e9ee5661e865596c9c07294dfab51c", "Flutter source revision changed")
+    flutter = read_sdk(root / "flutter.json", source)
     for stage in ("build", "tests"):
         command = read(root, stage + ".command.json")
         require(command.get("exitCode") == 0 and command.get("timedOut") is False, f"{stage} did not finish successfully")

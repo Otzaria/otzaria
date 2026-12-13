@@ -61,9 +61,9 @@
 | **שחרור מלא אמיתי** (`build-and-announce` עם חתימה ו-Attestations) | ⬜ לא בוצע | אין הרשאת הרצה בריפו הרשמי; Actions מושבת בפורק ("Actions has been disabled for this repository"). המנגנון נבדק ברכיבים (smoke על תוצרים אמיתיים) ולא כשחרור שלם |
 | GitHub Artifact Attestations של אוצריא | ⬜ לא נוצרו | GitHub CLI אימת מקומית fixture חתום מתוך `cli/cli` ודחה שינוי בתוצר. שחרור טיוטה עדיין נדרש כדי לבדוק את הזרימה בריפו של אוצריא (OWNER-ACTIONS שלב 6) |
 | התקנה/הסרה של FULL (2.6GB) ושל מתקין ARM64 אמיתי | ⬜ | נבדק Inno אמיתי עם `SignedUninstaller` על מתקין קטן; ה-iss המלא מכיל אותו בלוק |
-| macOS: Gatekeeper אמיתי על מחשב משתמש, Intel אמיתי, Apple Silicon אמיתי | ⬜ | רק runners של GitHub (arm64); `spctl` מודפס אינפורמטיבית. תעודה עצמאית אינה מוכרת ל-Gatekeeper (כצפוי; כמו ad-hoc) |
-| Linux: התקנת DEB/RPM בפועל על הפצות, עדכון אטומי | ⬜ | נבדקה החתימה, לא ההתקנה |
-| Android: התקנת עדכון מעל גרסה רשמית על אמולטור/מכשיר | ⬜ | המפתח לא הוחלף ולא נגע בו; בוצעה השוואת טביעה מול APK שפורסם. עדכון בפועל לא נבדק |
+| macOS: Gatekeeper אמיתי על מחשב משתמש | ⚠️ (סעיף 7) | נמדד על runners של GitHub (arm64 ו-Intel) אחרי quarantine מדומה; ההודעה שרואה משתמש ועקיפות GUI לא נבדקו. תעודה עצמאית אינה מוכרת ל-Gatekeeper (כמו ad-hoc) |
+| Linux: התקנת DEB/RPM בפועל על הפצות, עדכון אטומי | ✅ (סעיף 7) | Fedora, Ubuntu, Debian על x86_64 ו-aarch64; החלפה אטומית וגלגול לאחור |
+| Android: התקנת עדכון מעל גרסה רשמית על אמולטור/מכשיר | ⚠️ (סעיף 7) | אמולטור (API 34) עם מפתחות test בלבד: אותו מפתח שומר נתונים, מפתח אחר נדחה. **אינו הוכחה לעדכון במפתח הייצור**; מכשיר פיזי לא נבדק |
 | מסייעי הורדה (Inno / C / Swift) | ⚠️ ללא אימות חתימת OpenPGP | אין להם ספריית OpenPGP; מתועד ב-`update-verification.md` |
 | MSIX / App Store / Google Play (חנויות) | ⬜ לא שונו | החנות חותמת בעצמה; מחוץ להיקף |
 | ביצועי build מלאים לפני/אחרי | ⬜ | ראה `performance-report.md` — מדידות רכיבים, לא שחרור שלם |
@@ -81,3 +81,21 @@
 * `mapfile` אינו קיים ב-bash 3.2 של macOS — הוחלף בלולאת `while read` בשלב ה-macOS ובפעולת ה-attest.
 * ביטוי splat של מחרוזת בודדת ב-PowerShell פוצל לתווים (`@archArgs`) — בדיקה בלבד, נתפס ב-ARM64.
 * `bump_version` דוחף commit לפני הבנייה: ה-Attestation נושא את `GITHUB_SHA` ולא את מה שנבנה — נרשמים שניהם והשער בודק שההפרש הוא קובצי גרסה בלבד.
+
+## 7. סבב האיחוד של PR 6, אזור ה-Native (29.11.2026, מאגר הניסוי, מפתחות test בלבד)
+
+ההתאמה המלאה מול `upstream/dev`: [`reconciliation/native.md`](reconciliation/native.md). הריצות (ענפי `pr6-native-*` של `mmichaelush/otzaria-signing-validation`):
+
+| Workflow | תוצאה | ריצה |
+|---|---|---|
+| Signing Native Smoke | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285609904 |
+| Signing Real Artifacts Smoke | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285615209 |
+| Signing Install Windows (x64 + ARM64) | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285620253 |
+| Signing Install macOS (arm64 + Intel) | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285626189 |
+| Signing Linux Install (ריצה ראשונה: `git` חסר בקונטיינר Fedora, הכשיל את הבדיקות; תוקן) | ❌ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285631465 |
+| Signing Linux Install (אחרי התיקון) | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46286437778 |
+| Signing Linux Install על חבילות שנבנו מ-`upstream/dev` (RPM שמראה את הפגמים ותיקון הסינון, DEB תקין, FULL) | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46287981514 |
+| Signing Android Verify | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285641557 |
+
+הבדיקות המקומיות של האזור (Python, מ-`tool/`): ראו סעיף "בדיקות מקומיות" ב-`reconciliation/native.md`.
+

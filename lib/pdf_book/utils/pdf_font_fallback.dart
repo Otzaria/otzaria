@@ -1,13 +1,15 @@
 import 'dart:async';
+import 'dart:developer' as developer;
+import 'dart:ui' show Offset;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-/// פתיחת PDF כשלגופנים שאינם מוטמעים בקובץ נרשם גופן אמיתי.
-///
-/// pdfrx אינו פונה לגופני המערכת בעצמו: גופן לא מוטמע שלא נרשם מוחלף בגופן
-/// פנימי בלי עברית, והאותיות נעלמות גם מהתצוגה וגם מהטקסט (חיפוש, אינדוקס).
+typedef _FontQueryKey = (String, int, bool, PdfFontCharset, int);
+
+/// פתיחת PDF עם גופנים אמיתיים עבור גופנים שאינם מוטמעים.
+/// כך נשמרות האותיות העבריות בתצוגה, בחיפוש ובאינדוקס.
 class PdfFontFallback {
   PdfFontFallback._();
 
@@ -20,68 +22,188 @@ class PdfFontFallback {
     ],
   );
 
-  /// פותח את [filePath]. גופן שחסר נקבע בזמן הטעינה, ולכן אחרי רישום
-  /// גופנים חדשים המסמך נפתח מחדש. הרישום גלובלי — פתיחה חוזרת קורית פעם אחת.
+  /// פותח את [filePath] ורושם גופנים חסרים לפני פרסום המסמך.
+  /// הרישום גלובלי; המסמך נפתח מחדש כשנטענו גופנים חדשים.
   static Future<PdfDocument> openFile(
     String filePath, {
     PdfPasswordProvider? passwordProvider,
     bool useProgressiveLoading = false,
-  }) async {
-    Future<PdfDocument> open() => PdfDocument.openFile(
+  }) => _openWithFallback(
+    _fileOpener(
+      filePath,
+      passwordProvider: passwordProvider,
+      useProgressiveLoading: useProgressiveLoading,
+    ),
+  );
+
+  static Future<PdfDocument> _openWithFallback(
+    Future<PdfDocument> Function() open,
+  ) async {
+    final attempted = <_FontQueryKey>{};
+    while (true) {
+      final document = await open();
+      final missing = <_FontQueryKey, PdfFontQuery>{};
+      await _collectMissingFonts(document, missing);
+      if (missing.isEmpty) return document;
+
+      final previousRequirements = attempted.length;
+      attempted.addAll(missing.keys);
+      final PdfFontLoadResult result;
+      try {
+        result = await _manager.loadMissingFonts(missing.values);
+      } catch (_) {
+        return document;
+      }
+      // גם גופן שכבר רשום יכול להגיע ממסמך שנפתח לפני רישומו.
+      if (!result.hasLoadedFonts && attempted.length == previousRequirements) {
+        return document;
+      }
+
+      // ה-worker של pdfrx חייב להשתחרר מהמסמך לפני פתיחתו מחדש.
+      await document.dispose();
+    }
+  }
+
+  /// הפניה למסמך עבור [PdfViewer], עם אותו מפתח שמשמש [PdfDocumentRefFile].
+  /// מכין את עמוד הפתיחה ושכניו לפני ההצגה כדי למנוע רענון גופן גלוי.
+  static PdfDocumentRef documentRef(
+    String filePath, {
+    int initialPageNumber = 1,
+    PdfPasswordProvider? passwordProvider,
+    bool useProgressiveLoading = true,
+  }) {
+    final openFile = _fileOpener(
       filePath,
       passwordProvider: passwordProvider,
       useProgressiveLoading: useProgressiveLoading,
     );
+    Future<PdfDocument> open() async {
+      final document = await openFile();
+      try {
+        final count = document.pages.length;
+        if (count > 0) {
+          final page = initialPageNumber.clamp(1, count);
+          await document.loadPageMetadata(
+            pageNumbers: [
+              for (var number = page - 1; number <= page + 1; number++)
+                if (number >= 1 && number <= count) number,
+            ],
+          );
+        }
+        return document;
+      } catch (_) {
+        await document.dispose();
+        rethrow;
+      }
+    }
 
-    final document = await open();
-    final missing = await _reportedMissingFonts(document);
-    if (missing.isEmpty) return document;
+    late final PdfDocumentRef ref;
+    Future<PdfDocument> load(PdfDocumentListenable listenable) async {
+      final document = await _openWithFallback(open);
+      document.events
+          .where((event) => event is PdfDocumentMissingFontsEvent)
+          .cast<PdfDocumentMissingFontsEvent>()
+          .asyncMap((event) async {
+            if (!identical(listenable.document, document)) return;
+            final result = await _manager.loadMissingFonts(event.missingFonts);
+            if (!result.hasLoadedFonts ||
+                !identical(listenable.document, document)) {
+              return;
+            }
 
-    final PdfFontLoadResult result;
-    try {
-      result = await _manager.loadMissingFonts(missing);
-    } catch (_) {
+            final replacement = await load(listenable);
+            if (!identical(listenable.document, document)) {
+              await replacement.dispose();
+              return;
+            }
+            for (final viewport
+                in _viewports[document] ?? const <PdfFontReloadViewport>{}) {
+              viewport._capture(replacement);
+            }
+            listenable.setDocument(replacement);
+          })
+          .listen(
+            null,
+            onError: (Object error, StackTrace stackTrace) {
+              developer.log(
+                'PDF font recovery failed',
+                name: 'PdfFontFallback',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            },
+          );
       return document;
     }
-    if (!result.hasLoadedFonts) return document;
 
-    // ה-worker של pdfrx חייב להשתחרר מהמסמך לפני פתיחתו מחדש.
-    await document.dispose();
-    return open();
-  }
-
-  /// הפניה למסמך עבור [PdfViewer], עם אותו מפתח שמשמש [PdfDocumentRefFile].
-  static PdfDocumentRef documentRef(
-    String filePath, {
-    PdfPasswordProvider? passwordProvider,
-    bool useProgressiveLoading = true,
-  }) {
-    return PdfDocumentRefByLoader(
+    return ref = PdfDocumentRefByLoader(
       (_) async {
+        final listenable = ref.resolveListenable();
         await pdfrxFlutterInitialize();
-        return openFile(
-          filePath,
-          passwordProvider: passwordProvider,
-          useProgressiveLoading: useProgressiveLoading,
-        );
+        return load(listenable);
       },
       key: PdfDocumentRefKey(filePath),
     );
   }
 
-  static Future<List<PdfFontQuery>> _reportedMissingFonts(
+  static final _viewports = Expando<Set<PdfFontReloadViewport>>();
+
+  static Future<PdfDocument> Function() _fileOpener(
+    String filePath, {
+    PdfPasswordProvider? passwordProvider,
+    required bool useProgressiveLoading,
+  }) {
+    String? acceptedPassword;
+    return () async {
+      var candidate = acceptedPassword;
+      String? attemptedPassword;
+      final document = await PdfDocument.openFile(
+        filePath,
+        useProgressiveLoading: useProgressiveLoading,
+        passwordProvider: passwordProvider == null
+            ? null
+            : () async {
+                attemptedPassword = candidate ?? await passwordProvider();
+                candidate = null;
+                return attemptedPassword;
+              },
+      );
+      acceptedPassword = attemptedPassword;
+      return document;
+    };
+  }
+
+  static Future<void> _collectMissingFonts(
     PdfDocument document,
+    Map<_FontQueryKey, PdfFontQuery> missing,
   ) async {
-    final missing = <PdfFontQuery>[];
     final subscription = document.events.listen((event) {
       if (event is PdfDocumentMissingFontsEvent) {
-        missing.addAll(event.missingFonts);
+        for (final query in event.missingFonts) {
+          missing[(
+                query.face,
+                query.weight,
+                query.isItalic,
+                query.charset,
+                query.pitchFamily,
+              )] =
+              query;
+        }
       }
     });
-    // האירוע נשמר ב-replay של המסמך ונמסר למאזין חדש באסינכרוניות.
-    await Future<void>.delayed(Duration.zero);
-    await subscription.cancel();
-    return missing;
+    try {
+      // גופן חסר מחייב פתיחה מחדש; אוספים גם גופנים מהעמודים הנסתרים לפני ההצגה.
+      await Future<void>.delayed(Duration.zero);
+      if (missing.isNotEmpty && document.pages.any((page) => !page.isLoaded)) {
+        await document.loadPagesProgressively();
+        await Future<void>.delayed(Duration.zero);
+      }
+    } catch (_) {
+      await document.dispose();
+      rethrow;
+    } finally {
+      await subscription.cancel();
+    }
   }
 
   /// שם המשפחה ששמור בשם גופן של PDF: בלי קידומת subset ובלי סיומת סגנון.
@@ -90,6 +212,72 @@ class PdfFontFallback {
     final base = plus >= 0 ? face.substring(plus + 1) : face;
     final styleStart = base.indexOf(RegExp('[-,]'));
     return (styleStart > 0 ? base.substring(0, styleStart) : base).trim();
+  }
+}
+
+/// שומר את המרכז ביחס לעמוד, גם כשפריסת המסמך מתעדכנת בהדרגה.
+class PdfFontReloadViewport {
+  PdfDocument? _document;
+  PdfViewerController? _controller;
+  ({PdfDocument document, int page, Offset fraction, double zoom})? _anchor;
+
+  int? initialPage(PdfDocument document, PdfViewerController _) =>
+      identical(_anchor?.document, document) ? _anchor?.page : null;
+
+  /// רושם את הצפיין למסמך החדש ומשחזר את המיקום אם הוא בעמוד היעד.
+  bool restore(
+    PdfDocument document,
+    PdfViewerController controller, {
+    int? targetPage,
+  }) {
+    final anchor = _anchor;
+    detach();
+    _document = document;
+    _controller = controller;
+    (PdfFontFallback._viewports[document] ??= {}).add(this);
+    if (anchor == null ||
+        !identical(anchor.document, document) ||
+        (targetPage != null && targetPage != anchor.page)) {
+      return false;
+    }
+    final pages = controller.layout.pageLayouts;
+    if (anchor.page > pages.length) return false;
+    final page = pages[anchor.page - 1];
+    controller.value = controller.calcMatrixFor(
+      page.topLeft +
+          Offset(
+            page.width * anchor.fraction.dx,
+            page.height * anchor.fraction.dy,
+          ),
+      zoom: anchor.zoom,
+    );
+    return true;
+  }
+
+  void _capture(PdfDocument replacement) {
+    final controller = _controller!;
+    if (!controller.isReady || !identical(controller.document, _document)) {
+      return;
+    }
+    final page = controller.pageNumber;
+    if (page == null || page > controller.layout.pageLayouts.length) return;
+    final rect = controller.layout.pageLayouts[page - 1];
+    if (rect.isEmpty) return;
+    final offset = controller.centerPosition - rect.topLeft;
+    _anchor = (
+      document: replacement,
+      page: page,
+      fraction: Offset(offset.dx / rect.width, offset.dy / rect.height),
+      zoom: controller.currentZoom,
+    );
+  }
+
+  void detach() {
+    final document = _document;
+    if (document != null) PdfFontFallback._viewports[document]?.remove(this);
+    _document = null;
+    _controller = null;
+    _anchor = null;
   }
 }
 
@@ -111,8 +299,8 @@ class _SystemFamilyResolver implements PdfFontResolver {
         query.weight >= 600 || query.face.toLowerCase().contains('bold');
     return PdfFontResolution.localFontFile(
       fontFilePath: isBold
-          ? faces.boldPath ?? faces.regularPath
-          : faces.regularPath,
+          ? await faces.boldPath ?? await faces.regularPath
+          : await faces.regularPath,
       targetFace: query.face,
       resolvedFace: faces.family,
     );

@@ -1,11 +1,11 @@
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+
 import 'dart:math' as math;
 
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart'
     show DomElementExtension;
@@ -172,8 +172,7 @@ bool _canInlineHeading(html_dom.Element heading) {
 class LinkHoverPreviewContent extends StatefulWidget {
   final Link link;
 
-  /// כשמסופק — תוכן המפרש נחתך לגובה של [maxContentLines] שורות, ומופיע לחצן
-  /// "…" כשהתוכן ארוך מהחיתוך; לחיצה עליו פורשת אותו לתצוגה נגללת מלאה.
+  /// מגביל את גובה התוכן למספר שורות; תוכן ארוך נגלל בתוך אותו שטח.
   final int? maxContentLines;
 
   /// כותרת זעירה ומרווחים צמודים — לחלונית קופצת קטנה (עוגן-מילה).
@@ -211,15 +210,6 @@ class LinkHoverPreviewContent extends StatefulWidget {
 }
 
 class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
-  /// חלק מגובה המסך שהתוכן הפרוש מוגבל אליו, לפני הגלילה הפנימית.
-  static const double _expandedScreenFraction = 0.6;
-  static const double _expandedMaxHeight = 420;
-
-  /// שולי החלונית והמסך שמתחת לתוכן — התוכן הפרוש נעצר לפניהם.
-  static const double _expandedBottomMargin = 24;
-
-  bool _expanded = false;
-
   AppSelectionAreaState? _selectionArea;
 
   Future<BookProtection> _protection() =>
@@ -242,10 +232,6 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
     super.dispose();
   }
 
-  /// המקום הפנוי מתחת לתוכן ברגע הפרישה; מגביל את הגובה הפרוש, כדי שהחלונית
-  /// תגדל כלפי מטה עד שולי המסך ולא תקפוץ למעלה.
-  double? _spaceBelow;
-
   Link get link => widget.link;
   int? get maxContentLines => widget.maxContentLines;
   bool get compact => widget.compact;
@@ -258,25 +244,6 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
         removeNikud: widget.removeNikud,
         removePunctuation: widget.removePunctuation,
       );
-
-  double get _expandedHeight {
-    final height = (MediaQuery.sizeOf(context).height * _expandedScreenFraction)
-        .clamp(0.0, _expandedMaxHeight);
-    final spaceBelow = _spaceBelow;
-    return spaceBelow == null ? height : math.min(height, spaceBelow);
-  }
-
-  void _expand(BuildContext contentContext) {
-    final box = contentContext.findRenderObject();
-    if (box is RenderBox && box.hasSize) {
-      final top = box.localToGlobal(Offset.zero).dy;
-      _spaceBelow = math.max(
-        MediaQuery.sizeOf(context).height - top - _expandedBottomMargin,
-        0,
-      );
-    }
-    setState(() => _expanded = true);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -414,14 +381,6 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                         child: content,
                       );
                     }
-                    if (_expanded) {
-                      return ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: _expandedHeight,
-                        ),
-                        child: SingleChildScrollView(child: content),
-                      );
-                    }
                     final lineHeight = settingsState.lineHeight;
                     // גובה השורה כמו בתוכן, שיורש את סגנון ברירת המחדל.
                     final measureStyle = DefaultTextStyle.of(context).style
@@ -453,42 +412,11 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                         painter.preferredLineHeight * maxContentLines!;
                     painter.dispose();
 
-                    // התוכן נפרס בגובהו המלא (כותרות, מעברי שורה) ונחתך; "…"
-                    // מוצג רק כשהוא גבוה מהחיתוך.
-                    return ClipRect(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxHeight: maxHeight),
-                        child: OverflowBox(
-                          maxHeight: double.infinity,
-                          fit: OverflowBoxFit.deferToChild,
-                          alignment: Alignment.topCenter,
-                          child: Stack(
-                            fit: StackFit.passthrough,
-                            children: [
-                              content,
-                              Positioned.fill(
-                                child: LayoutBuilder(
-                                  builder: (_, full) => Stack(
-                                    children: [
-                                      if (full.maxHeight > maxHeight)
-                                        Positioned(
-                                          bottom: full.maxHeight - maxHeight,
-                                          left: 0,
-                                          child: _ExpandContentButton(
-                                            fontSize: fontSize,
-                                            fontFamily: settingsState
-                                                .commentatorsFontFamily,
-                                            lineHeight: lineHeight,
-                                            onPressed: () => _expand(context),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                    return ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: maxHeight),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        child: content,
                       ),
                     );
                   },
@@ -498,55 +426,6 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
           ),
         );
       },
-    );
-  }
-}
-
-/// לחצן "…" בתחתית תוכן חתוך — לחיצה פורשת את התוכן לתצוגה נגללת.
-class _ExpandContentButton extends StatelessWidget {
-  final double fontSize;
-  final String fontFamily;
-  final double lineHeight;
-  final VoidCallback onPressed;
-
-  const _ExpandContentButton({
-    required this.fontSize,
-    required this.fontFamily,
-    required this.lineHeight,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    // הלחצן מסתיר את סוף השורה החתוכה, ולכן הוא בצבע המשטח שהוא יושב עליו.
-    final surface =
-        context.findAncestorWidgetOfExactType<Material>()?.color ??
-        colorScheme.surfaceContainerHigh;
-    return Material(
-      color: surface,
-      child: Tooltip(
-        message: 'הצגת כל התוכן',
-        child: InkWell(
-          onTap: onPressed,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            // לחצן ולא תוכן — לא נכלל בהעתקת הטקסט.
-            child: SelectionContainer.disabled(
-              child: Text(
-                '…',
-                style: TextStyle(
-                  fontSize: fontSize,
-                  fontFamily: AppFonts.renderFontFamily(fontFamily),
-                  height: lineHeight,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.primary,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

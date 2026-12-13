@@ -254,6 +254,8 @@ void main() {
       expect(hang, contains('"Message: AppHang: UI thread not responding\\n"'));
       expect(hang, contains('"\\n=== App hang recovered " +'));
       expect(hang, contains('"Duration: %llums\\n"'));
+      expect(hang, contains('"Process page faults during hang: %lu\\n"'));
+      expect(hang, contains('"Handles: %s, GDI %s, USER %s\\n"'));
     });
 
     test('זהות הבנייה לפני Stack, ודגימות נוספות אחרי `---` ובמספר מוגבל', () {

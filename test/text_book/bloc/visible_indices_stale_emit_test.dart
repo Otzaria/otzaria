@@ -21,6 +21,23 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
+  test(
+    'explicit spread title updates even when visible lines stay equal',
+    () async {
+      final bloc = await _loadedBloc(showLeftPane: false);
+      final visible = (bloc.state as TextBookLoaded).visibleIndices;
+      bloc.add(UpdateVisibleIndecies(visible, currentTitle: 'דף ב.–דף ב:'));
+      await _waitFor(
+        () => (bloc.state as TextBookLoaded).currentTitle == 'דף ב.–דף ב:',
+        description: 'spread title',
+      );
+      bloc.add(UpdateVisibleIndecies(visible));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect((bloc.state as TextBookLoaded).currentTitle, 'דף ב.–דף ב:');
+      await bloc.close();
+    },
+  );
+
   test('סגירת חלונית הצד מיד אחרי עדכון הגלילה לא נדרסת', () async {
     final bloc = await _loadedBloc(showLeftPane: true);
 

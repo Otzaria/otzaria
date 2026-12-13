@@ -27,6 +27,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tool_sort_mode.dart';
+import 'package:otzaria/tools/view/tool_tile_metrics.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
@@ -637,21 +638,20 @@ void main() {
       movePulse: movePulse,
     );
 
-    // אותו כרטיס כמו בקוביות הספרייה — צבע הכרטיס שבערכת הנושא, ומסגרת
-    // outlineVariant בלי צל (DD-12).
-    testWidgets('הקובייה על צבע הכרטיס של הספרייה', (tester) async {
+    testWidgets('כלי מובנה בלי מסגרת, כמו תוסף', (tester) async {
       await tester.pumpWidget(_tileHost(buildTile()));
-      expect(find.byType(AppCard), findsOneWidget);
+      expect(find.byType(AppCard), findsNothing);
 
-      final context = tester.element(find.byType(ToolTile));
       final material = tester.widget<Material>(
-        find.descendant(
-          of: find.byType(AppCard),
-          matching: find.byType(Material),
-        ),
+        find
+            .descendant(
+              of: find.byType(ToolTile),
+              matching: find.byType(Material),
+            )
+            .first,
       );
-      expect(material.color, AppSurfaces.card(context));
-      expect(material.shape, AppCard.shape(Theme.of(context).colorScheme));
+      expect(material.color, Colors.transparent);
+      expect(material.shape, AppTokens.roundedShape);
     });
 
     // סדר גודל של סמל תוכנה: בקובייה רגילה האייקון מגיע לגודלו המרבי.
@@ -661,8 +661,11 @@ void main() {
       final icon = tester.widget<Icon>(
         find.byIcon(FluentIcons.calendar_24_regular),
       );
-      expect(icon.size, ToolTile.iconSizeFor(100 - AppTokens.spaceXS * 2));
-      expect(icon.size, ToolTile.maxIconSize);
+      expect(
+        icon.size,
+        ToolTileMetrics.iconSizeFor(100 - AppTokens.spaceXS * 2),
+      );
+      expect(icon.size, ToolTileMetrics.maxIconSize);
     });
 
     // בפאנל מצומצם האייקון מתכווץ, אחרת שתי שורות התווית נחתכות.
@@ -673,8 +676,8 @@ void main() {
       final icon = tester.widget<Icon>(
         find.byIcon(FluentIcons.calendar_24_regular),
       );
-      expect(icon.size, lessThan(ToolTile.maxIconSize));
-      expect(icon.size, greaterThanOrEqualTo(ToolTile.minIconSize));
+      expect(icon.size, lessThan(ToolTileMetrics.maxIconSize));
+      expect(icon.size, greaterThanOrEqualTo(ToolTileMetrics.minIconSize));
     });
 
     testWidgets('האייקון והטקסט ממורכזים אופקית בקובייה', (tester) async {
@@ -731,7 +734,10 @@ void main() {
       );
       expect(find.byType(ImageIcon), findsOneWidget);
       final imageIcon = tester.widget<ImageIcon>(find.byType(ImageIcon));
-      expect(imageIcon.size, ToolTile.iconSizeFor(100 - AppTokens.spaceXS * 2));
+      expect(
+        imageIcon.size,
+        ToolTileMetrics.iconSizeFor(100 - AppTokens.spaceXS * 2),
+      );
     });
 
     testWidgets('לחיצה מפעילה את onTap', (tester) async {
@@ -992,11 +998,23 @@ void main() {
     });
 
     testWidgets('סימון מקלדת מסמן את הכרטיס כנבחר', (tester) async {
+      Material surface() => tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(ToolTile),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
       await tester.pumpWidget(_tileHost(buildTile()));
-      expect(tester.widget<AppCard>(find.byType(AppCard)).selected, isFalse);
+      expect(surface().color, Colors.transparent);
 
       await tester.pumpWidget(_tileHost(buildTile(isHighlighted: true)));
-      expect(tester.widget<AppCard>(find.byType(AppCard)).selected, isTrue);
+      final context = tester.element(find.byType(ToolTile));
+      expect(
+        surface().color,
+        AppSurfaces.selectedRow(Theme.of(context).colorScheme),
+      );
     });
 
     testWidgets('בלי פעולות אין כפתור ⋯', (tester) async {
@@ -1203,6 +1221,114 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('לוח שנה'), findsOneWidget);
+    });
+    // #6409: כפתור ⋮ מוצג רק כשהעכבר מעל הקובייה (או כשהיא מסומנת במקלדת,
+    // או כשהתפריט שלה פתוח). בלי עכבר — מגע — הכפתור מוצג תמיד.
+    group('כפתור הפעולות בריחוף (issue #6409)', () {
+      final actionTile = buildTile(
+        actions: [
+          ToolTileAction(
+            icon: FluentIcons.eye_off_24_regular,
+            label: 'הסתר מהממשק',
+            onTap: () {},
+          ),
+        ],
+      );
+
+      double menuOpacity(WidgetTester tester) => tester
+          .widgetList<AnimatedOpacity>(
+            find.ancestor(
+              of: find.byIcon(FluentIcons.more_vertical_24_regular),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .fold(1.0, (value, w) => value * w.opacity);
+
+      Future<TestGesture> connectMouse(WidgetTester tester) async {
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await tester.pumpAndSettle();
+        return mouse;
+      }
+
+      testWidgets('עם עכבר: מוסתר, מופיע בריחוף ונעלם ביציאה', (tester) async {
+        await tester.pumpWidget(_tileHost(actionTile));
+        final mouse = await connectMouse(tester);
+        expect(menuOpacity(tester), 0);
+
+        await mouse.moveTo(tester.getCenter(find.byType(ToolTile)));
+        await tester.pumpAndSettle();
+        expect(menuOpacity(tester), 1);
+
+        await mouse.moveTo(Offset.zero);
+        await tester.pumpAndSettle();
+        expect(menuOpacity(tester), 0);
+      });
+
+      testWidgets('בלי עכבר (מגע) הכפתור מוצג תמיד', (tester) async {
+        await tester.pumpWidget(_tileHost(actionTile));
+        await tester.pumpAndSettle();
+        expect(menuOpacity(tester), 1);
+      });
+
+      testWidgets('קובייה מסומנת במקלדת מציגה את הכפתור גם בלי ריחוף', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _tileHost(
+            buildTile(
+              isHighlighted: true,
+              actions: [
+                ToolTileAction(
+                  icon: FluentIcons.eye_off_24_regular,
+                  label: 'הסתר מהממשק',
+                  onTap: () {},
+                ),
+              ],
+            ),
+          ),
+        );
+        await connectMouse(tester);
+        expect(menuOpacity(tester), 1);
+      });
+
+      testWidgets('הכפתור נשאר גלוי כשהתפריט פתוח, והבחירה עובדת', (
+        tester,
+      ) async {
+        var hidden = 0;
+        await tester.pumpWidget(
+          _tileHost(
+            buildTile(
+              actions: [
+                ToolTileAction(
+                  icon: FluentIcons.eye_off_24_regular,
+                  label: 'הסתר מהממשק',
+                  onTap: () => hidden++,
+                ),
+              ],
+            ),
+          ),
+        );
+        final mouse = await connectMouse(tester);
+        final button = find.byIcon(FluentIcons.more_vertical_24_regular);
+        await mouse.moveTo(tester.getCenter(button));
+        await tester.pumpAndSettle();
+        await mouse.down(tester.getCenter(button));
+        await mouse.up();
+        await tester.pumpAndSettle();
+
+        final item = find.text('הסתר מהממשק');
+        expect(item, findsOneWidget);
+        await mouse.moveTo(tester.getCenter(item));
+        await tester.pumpAndSettle();
+        expect(menuOpacity(tester), 1, reason: 'הכפתור לא נעלם מתחת לתפריט');
+
+        await mouse.down(tester.getCenter(item));
+        await mouse.up();
+        await tester.pumpAndSettle();
+        expect(hidden, 1);
+      });
     });
   });
 
@@ -1647,9 +1773,11 @@ void main() {
           matching: find.byIcon(OtzariaIcons.calendar_24_regular),
         ),
       );
-      expect(icon.size, ToolTile.maxIconSize);
+      expect(icon.size, ToolTileMetrics.maxIconSize);
       expect(
-        ToolTile.maxIconSize + AppTokens.spaceXS + ToolTile.labelBlockHeight,
+        ToolTileMetrics.maxIconSize +
+            AppTokens.spaceXS +
+            ToolTileMetrics.labelBlockHeight,
         lessThan(tileHeight - AppTokens.spaceXS * 2),
       );
     });
@@ -2099,6 +2227,184 @@ void main() {
               .first,
         )
         .position;
+
+    // ── issue #6939: חצים גוללים את הרשת אל הקובייה המסומנת ─────────────────
+
+    testWidgets('חץ למטה גולל את הרשת כך שהקובייה המסומנת נראית (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 20; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        expect(position.pixels, 0);
+        expect(position.maxScrollExtent, greaterThan(0));
+
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+
+        expect(position.pixels, greaterThan(0));
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        expect(highlighted, findsOneWidget);
+        final grid = tester.getRect(find.byType(CustomScrollView));
+        final tile = tester.getRect(highlighted);
+        // הסרגל הצף שבתחתית הרשת אינו מסתיר את הקובייה המסומנת.
+        final toolbarTop = tester.getRect(find.byTooltip('התקן תוסף חדש')).top;
+        expect(tile.top, greaterThanOrEqualTo(grid.top));
+        expect(tile.bottom, lessThan(toolbarTop));
+
+        // וחזרה למעלה: הקובייה הראשונה חוזרת אל התצוגה.
+        final scrolledDown = position.pixels;
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pumpAndSettle();
+        }
+        expect(position.pixels, lessThan(scrolledDown));
+        final first = tester.getRect(highlighted);
+        expect(first.top, greaterThanOrEqualTo(grid.top));
+        expect(first.bottom, lessThanOrEqualTo(grid.bottom));
+      });
+    });
+
+    testWidgets('גלילה בעכבר אל קובייה מסומנת אינה מקפיצה את הרשת (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 60; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        for (var i = 0; i < 25; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        final down = position.pixels;
+        expect(down, greaterThan(0));
+
+        // גלילה למעלה עד שהקובייה המסומנת יוצאת מהרשת ואינה בנויה עוד.
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(highlighted, findsNothing);
+
+        // גלילה חזרה למטה בצעדים קטנים: הקובייה נבנית מחדש לפני שהיא נראית,
+        // והרשת נשארת בדיוק במקום שאליו נגללה.
+        for (var y = 0.0; y < down; y += 20) {
+          position.jumpTo(y);
+          await tester.pumpAndSettle();
+          expect(position.pixels, moreOrLessEquals(y), reason: 'y=$y');
+        }
+      });
+    });
+
+    testWidgets('חץ חושף את הסימון אחרי גלילה ידנית הרחק מהקובייה (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 60; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        for (var i = 0; i < 25; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+        final previous = tester.widget<ToolTile>(highlighted).entry;
+        expect(previous.isPlugin, isTrue);
+
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(highlighted, findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+
+        expect(highlighted, findsOneWidget);
+        expect(
+          tester.widget<ToolTile>(highlighted).entry.toolId,
+          previous.toolId,
+        );
+
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(highlighted, findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+
+        expect(highlighted, findsOneWidget);
+        expect(
+          tester.widget<ToolTile>(highlighted).entry.toolId,
+          isNot(previous.toolId),
+        );
+        final tile = tester.getRect(highlighted);
+        expect(
+          tile.top,
+          greaterThanOrEqualTo(
+            tester.getTopLeft(find.byType(CustomScrollView)).dy,
+          ),
+        );
+        expect(
+          tile.bottom,
+          lessThan(
+            tester.getTopLeft(find.byTooltip('התקן תוסף חדש')).dy,
+          ),
+        );
+      });
+    });
+
+    testWidgets('סינון אחרי גלילה חושף את התוצאה הראשונה (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 60; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'תוסף מספר');
+        await tester.pumpAndSettle();
+
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        expect(highlighted, findsOneWidget);
+        expect(
+          tester.getTopLeft(highlighted).dy,
+          greaterThanOrEqualTo(
+            tester.getTopLeft(find.byType(CustomScrollView)).dy,
+          ),
+        );
+      });
+    });
 
     /// גורר קובייה אל השטח הריק שמתחת לרשת, בלי לשחרר.
     Future<TestGesture> dragTileToEmptySpace(

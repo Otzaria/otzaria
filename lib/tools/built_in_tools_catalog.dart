@@ -153,3 +153,19 @@ List<String> reorderedBuiltInToolIds(
     placeAfter: placeAfter,
   );
 }
+
+bool isBuiltInToolId(String toolId) =>
+    kBuiltInToolsCatalog.any((meta) => meta.toolId == toolId);
+
+/// מעביר את [toolIds] לסוף הסדר, כדי שקבוצה שהם מצטרפים אליה לא תזוז אל מקומם.
+List<String> builtInToolIdsMovedToEnd(
+  List<String> currentOrder,
+  Iterable<String> toolIds,
+) {
+  final moved = toolIds.toSet();
+  final full = orderedBuiltInTools(currentOrder).map((meta) => meta.toolId);
+  return [
+    ...full.where((id) => !moved.contains(id)),
+    ...full.where(moved.contains),
+  ];
+}

@@ -102,6 +102,10 @@ Finder get _name => find.byKey(const ValueKey('plugin-group-name'));
 Finder get _search => find.byKey(const ValueKey('plugin-group-search'));
 
 void main() {
+  Finder tile(String id) => find.byKey(ValueKey('group-member-$id'));
+  Finder badge(String id, IconData icon) =>
+      find.descendant(of: tile(id), matching: find.byIcon(icon));
+
   testWidgets('canceling an untouched editor does not save', (tester) async {
     var saves = 0;
     await _openEditor(tester, onSave: (_, _) async => saves++);
@@ -224,6 +228,42 @@ void main() {
     expect(saves, 0);
   });
 
+  testWidgets('saving without a name brings the validation error into view', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _openEditor(
+      tester,
+      textScale: 1.3,
+      plugins: [for (var i = 0; i < 100; i++) _plugin('$i', 'תוסף $i')],
+    );
+
+    final scrollable = find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(tile('99'), 240, scrollable: scrollable);
+    await tester.ensureVisible(tile('99'));
+    await tester.pumpAndSettle();
+    expect(_name.hitTestable(), findsNothing);
+
+    await tester.tap(tile('99'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('שמור'));
+    await tester.pumpAndSettle();
+
+    final error = find.text('הזן שם לקבוצה');
+    final errorBounds = tester.getRect(error);
+    expect(_name.hitTestable(), findsOneWidget);
+    expect(error.hitTestable(), findsOneWidget);
+    expect(tester.getRect(scrollable).intersect(errorBounds), errorBounds);
+    expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
+  });
+
   testWidgets('editing preserves hidden and disabled members', (tester) async {
     List<String>? savedIds;
     final group = PluginGroup(id: 'one', name: 'לימוד', pluginIds: ['b', 'a']);
@@ -237,8 +277,12 @@ void main() {
       ],
       onSave: (_, ids) async => savedIds = ids,
     );
-    expect(find.textContaining('מושבת'), findsOneWidget);
-    expect(find.textContaining('מוסתר מלוח הכלים'), findsOneWidget);
+    expect(find.byTooltip(RegExp('מושבת')), findsOneWidget);
+    expect(find.byTooltip(RegExp('מוסתר מלוח הכלים')), findsOneWidget);
+    expect(badge('a', FluentIcons.prohibited_24_regular), findsOneWidget);
+    expect(badge('b', FluentIcons.eye_off_24_regular), findsOneWidget);
+    expect(badge('a', FluentIcons.folder_24_regular), findsNothing);
+    expect(badge('b', FluentIcons.folder_24_regular), findsNothing);
     await tester.enterText(_name, 'לימוד יומי');
     await tester.tap(find.text('שמור'));
     await tester.pumpAndSettle();
@@ -276,11 +320,198 @@ void main() {
           ),
         );
         await tester.enterText(_name, 'לימוד');
-        await tester.drag(find.byType(ListView), const Offset(0, -1200));
+        await tester.drag(
+          find.byType(CustomScrollView),
+          const Offset(0, -1200),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('שמור'), findsOneWidget);
       });
     }
   }
+
+  testWidgets('selected tiles show a checked box, others an empty box', (
+    tester,
+  ) async {
+    await _openEditor(tester, initialIds: ['a']);
+    expect(badge('a', FluentIcons.checkbox_checked_24_filled), findsOneWidget);
+    expect(badge('a', FluentIcons.checkbox_unchecked_24_regular), findsNothing);
+    expect(
+      badge('b', FluentIcons.checkbox_unchecked_24_regular),
+      findsOneWidget,
+    );
+    expect(badge('b', FluentIcons.checkbox_checked_24_filled), findsNothing);
+    await tester.tap(tile('b'));
+    await tester.pump();
+    expect(badge('b', FluentIcons.checkbox_checked_24_filled), findsOneWidget);
+  });
+
+  testWidgets('tiles expose checked button semantics', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _openEditor(tester, initialIds: ['a']);
+    expect(
+      tester.getSemantics(tile('a')),
+      matchesSemantics(
+        label: 'חזרות',
+        isButton: true,
+        hasCheckedState: true,
+        isChecked: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(tile('b')),
+      matchesSemantics(
+        label: 'כתיבה',
+        isButton: true,
+        hasCheckedState: true,
+        isChecked: false,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
+  for (final key in [LogicalKeyboardKey.space, LogicalKeyboardKey.enter]) {
+    testWidgets('${key.keyLabel} toggles the focused tile', (tester) async {
+      await _openEditor(tester);
+      final inkWell = find.descendant(
+        of: tile('b'),
+        matching: find.byType(InkWell),
+      );
+      Focus.of(tester.element(find.text('כתיבה'))).requestFocus();
+      await tester.pump();
+      expect(
+        Focus.of(tester.element(find.text('כתיבה'))).hasPrimaryFocus,
+        isTrue,
+      );
+      expect(inkWell, findsOneWidget);
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
+      expect(
+        badge('b', FluentIcons.checkbox_checked_24_filled),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      expect(find.text('נבחרו 0 תוספים'), findsOneWidget);
+    });
+  }
+
+  testWidgets('Tab shows the full name and status of each focused tile', (
+    tester,
+  ) async {
+    const prefix = 'תוסף ללימוד משותף עם כותרת ארוכה במיוחד';
+    const firstTitle = '$prefix א';
+    const secondTitle = '$prefix ב';
+    final firstTip = find.text('$firstTitle\nבקבוצה: עיון');
+    final secondTip = find.text('$secondTitle\nמושבת');
+    await _openEditor(
+      tester,
+      plugins: [
+        _plugin('a', firstTitle),
+        _plugin('b', secondTitle, enabled: false),
+      ],
+      groups: [
+        PluginGroup(id: 'other', name: 'עיון', pluginIds: ['a']),
+      ],
+    );
+    await tester.tap(_search);
+    await tester.pumpAndSettle();
+    expect(firstTip, findsNothing);
+    expect(secondTip, findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(firstTip, findsOneWidget);
+    expect(secondTip, findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(badge('a', FluentIcons.checkbox_checked_24_filled), findsOneWidget);
+    expect(firstTip, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(
+      badge('a', FluentIcons.checkbox_unchecked_24_regular),
+      findsOneWidget,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(firstTip, findsNothing);
+    expect(secondTip, findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(secondTip, findsNothing);
+  });
+
+  testWidgets('tapping a tile while saving does nothing', (tester) async {
+    final completion = Completer<void>();
+    await _openEditor(tester, onSave: (_, _) => completion.future);
+    await tester.enterText(_name, 'לימוד');
+    await tester.tap(tile('a'));
+    await tester.tap(find.text('שמור'));
+    await tester.pump();
+    await tester.tap(tile('b'), warnIfMissed: false);
+    await tester.pump();
+    expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
+    expect(
+      badge('b', FluentIcons.checkbox_unchecked_24_regular),
+      findsOneWidget,
+    );
+    completion.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('saving blocks a tile tap before the disabled frame', (
+    tester,
+  ) async {
+    final completion = Completer<void>();
+    List<String>? savedIds;
+    await _openEditor(
+      tester,
+      initialIds: ['a'],
+      onSave: (_, ids) {
+        savedIds = ids;
+        return completion.future;
+      },
+    );
+    await tester.enterText(_name, 'לימוד');
+    await tester.tap(find.text('שמור'));
+    await tester.tap(tile('b'));
+    await tester.pump();
+    expect(savedIds, ['a']);
+    expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
+    completion.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a member of another group says so in its tooltip', (
+    tester,
+  ) async {
+    await _openEditor(
+      tester,
+      groups: [
+        PluginGroup(id: 'other', name: 'עיון', pluginIds: ['b']),
+      ],
+    );
+    final tooltip = tester.widget<Tooltip>(
+      find.descendant(of: tile('b'), matching: find.byType(Tooltip)),
+    );
+    expect(tooltip.message, contains('בקבוצה: עיון'));
+    expect(tooltip.message, startsWith('כתיבה'));
+    expect(badge('b', FluentIcons.folder_24_regular), findsOneWidget);
+  });
 }

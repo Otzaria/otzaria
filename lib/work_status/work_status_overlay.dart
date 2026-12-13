@@ -73,26 +73,30 @@ class WorkStatusOverlay extends StatelessWidget {
                             ),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 380),
-                        child: isSingle
-                            ? _PrimaryItemRow(item: items.single)
-                            : Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  for (final (index, item)
-                                      in items.indexed) ...[
-                                    if (index > 0)
-                                      Divider(
-                                        height: 13,
-                                        color:
-                                            colorScheme.surfaceContainerHighest,
+                        // בחלון נמוך או בהודעה ארוכה הכרטיס מוגבל לגובה החלון,
+                        // והתוכן נגלל.
+                        child: SingleChildScrollView(
+                          child: isSingle
+                              ? _PrimaryItemRow(item: items.single)
+                              : Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (final (index, item)
+                                        in items.indexed) ...[
+                                      if (index > 0)
+                                        Divider(
+                                          height: 13,
+                                          color: colorScheme
+                                              .surfaceContainerHighest,
+                                        ),
+                                      _WorkItemRow(
+                                        key: ValueKey(item.id),
+                                        item: item,
                                       ),
-                                    _WorkItemRow(
-                                      key: ValueKey(item.id),
-                                      item: item,
-                                    ),
+                                    ],
                                   ],
-                                ],
-                              ),
+                                ),
+                        ),
                       ),
                     ),
                     Positioned(
@@ -109,7 +113,7 @@ class WorkStatusOverlay extends StatelessWidget {
                             !showCollapsed &&
                                 items.any((item) => item.chipLabel != null)
                             ? 'כווץ לשורת הכותרת'
-                            : 'סגור',
+                            : _closeTooltip(items),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         onPressed: () {
@@ -127,6 +131,19 @@ class WorkStatusOverlay extends StatelessWidget {
       },
     );
   }
+}
+
+/// עבודות שונות שממשיכות ברקע מקבלות ניסוח כללי; בלי עבודה רצה — "סגור".
+String _closeTooltip(List<WorkStatusItem> items) {
+  final tooltips = {
+    for (final item in items)
+      if (item.closeTooltip != null) item.closeTooltip!,
+  };
+  return switch (tooltips.length) {
+    0 => 'סגור',
+    1 => tooltips.single,
+    _ => 'סגור את החלונית: העבודות ימשיכו לפעול',
+  };
 }
 
 class _PrimaryItemRow extends StatelessWidget {

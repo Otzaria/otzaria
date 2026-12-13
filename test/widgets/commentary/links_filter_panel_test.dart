@@ -1,8 +1,4 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,8 +53,6 @@ final _links = [
     _PanelLink(type, index),
 ];
 
-const _captureKey = Key('links-panel-capture');
-
 Future<ValueNotifier<Set<String>>> _pumpPanel(
   WidgetTester tester, {
   required double width,
@@ -111,23 +105,20 @@ Future<ValueNotifier<Set<String>>> _pumpPanel(
                 child: SizedBox(
                   width: width,
                   height: 320,
-                  child: RepaintBoundary(
-                    key: _captureKey,
-                    child: Material(
-                      color: scheme.surface,
-                      child: ValueListenableBuilder<Set<String>>(
-                        valueListenable: selected,
-                        builder: (context, types, _) => LinksListView(
-                          links: _links,
-                          chipSourceLinks: _links,
-                          openBookTitle: 'שבת',
-                          selectedLinkTypes: types,
-                          onSelectedLinkTypesChanged: (types) =>
-                              selected.value = types,
-                          openBookCallback: (_) {},
-                          fontSize: 16,
-                          displayProfile: TextDisplayProfile.defaults,
-                        ),
+                  child: Material(
+                    color: scheme.surface,
+                    child: ValueListenableBuilder<Set<String>>(
+                      valueListenable: selected,
+                      builder: (context, types, _) => LinksListView(
+                        links: _links,
+                        chipSourceLinks: _links,
+                        openBookTitle: 'שבת',
+                        selectedLinkTypes: types,
+                        onSelectedLinkTypesChanged: (types) =>
+                            selected.value = types,
+                        openBookCallback: (_) {},
+                        fontSize: 16,
+                        displayProfile: TextDisplayProfile.defaults,
                       ),
                     ),
                   ),
@@ -144,7 +135,6 @@ Future<ValueNotifier<Set<String>>> _pumpPanel(
 }
 
 void main() {
-  final screenshot = Platform.environment['ISSUE4940_SCREENSHOT'];
   setUpAll(() async {
     WidgetsFlutterBinding.ensureInitialized();
     await Settings.init(cacheProvider: MemorySettingsCache());
@@ -203,24 +193,4 @@ void main() {
       }
     }
   }
-
-  testWidgets(
-    'צילום חלונית הקישורים האמיתית',
-    (tester) async {
-      await _pumpPanel(tester, width: 360, scale: 1.3);
-      final boundary = tester.renderObject<RenderRepaintBoundary>(
-        find.byKey(_captureKey),
-      );
-      await tester.runAsync(() async {
-        final image = await boundary.toImage(pixelRatio: 1);
-        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        final file = File('docs/screenshots/issue-4940/$screenshot.png');
-        await file.parent.create(recursive: true);
-        await file.writeAsBytes(bytes!.buffer.asUint8List());
-        image.dispose();
-      });
-    },
-    skip: screenshot == null,
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/navigation/view/tab_thumbnail_tooltip.dart';
@@ -476,6 +477,18 @@ class TabTitleTooltip extends StatelessWidget {
   }
 }
 
+final _tabActionHitMarker = Object();
+
+/// האם הלחיצה התחילה בכפתור פעולה של כרטיסיה.
+bool hitTestTabAction(PointerDownEvent event) {
+  final result = HitTestResult();
+  WidgetsBinding.instance.hitTestInView(result, event.position, event.viewId);
+  return result.path
+      .map((entry) => entry.target)
+      .whereType<RenderMetaData>()
+      .any((target) => identical(target.metaData, _tabActionHitMarker));
+}
+
 /// כפתור ה-X של כרטיסיה — משותף לפס העליון ולעמודה הצדדית.
 ///
 /// ה-tooltip ניתן לכפתור עצמו (`IconButton.tooltip`) ולא עוטף אותו מבחוץ:
@@ -513,17 +526,19 @@ class TabCloseButton extends StatelessWidget {
         preferBelow: preferBelow,
         triggerMode: TooltipTriggerMode.manual,
       ),
-      child: IconButton(
-        tooltip: tooltip,
-        // shrinkWrap + padding אפס: בלעדיהם שטח-המגע ברירת-המחדל (48px)
-        // גולש בטאב צר.
-        style: IconButton.styleFrom(
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: EdgeInsets.zero,
+      child: MetaData(
+        metaData: _tabActionHitMarker,
+        child: IconButton(
+          tooltip: tooltip,
+          // shrinkWrap + padding אפס מונעים גלישה מכרטיסיה צרה.
+          style: IconButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: EdgeInsets.zero,
+          ),
+          constraints: BoxConstraints.tight(size),
+          onPressed: onPressed,
+          icon: Icon(FluentIcons.dismiss_24_regular, size: iconSize),
         ),
-        constraints: BoxConstraints.tight(size),
-        onPressed: onPressed,
-        icon: Icon(FluentIcons.dismiss_24_regular, size: iconSize),
       ),
     );
   }
@@ -549,15 +564,18 @@ class TabPinButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      style: IconButton.styleFrom(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: EdgeInsets.zero,
+    return MetaData(
+      metaData: _tabActionHitMarker,
+      child: IconButton(
+        tooltip: tooltip,
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: EdgeInsets.zero,
+        ),
+        constraints: BoxConstraints.tight(const Size.square(extent)),
+        onPressed: onPressed,
+        icon: const Icon(FluentIcons.pin_24_filled, size: extent),
       ),
-      constraints: BoxConstraints.tight(const Size.square(extent)),
-      onPressed: onPressed,
-      icon: const Icon(FluentIcons.pin_24_filled, size: extent),
     );
   }
 }

@@ -28,82 +28,102 @@ import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/theme/app_motion.dart';
+import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 // LEFT/RIGHT swapped (flutter_quill doesn't flip them for RTL). UP/DOWN use
 // Quill's adjacentLineAction: Windows input can't find lines across blocks.
-const _rtlArrowShortcuts = <ShortcutActivator, Intent>{
-  // Horizontal navigation (RTL-swapped)
-  SingleActivator(LogicalKeyboardKey.arrowRight):
-      ExtendSelectionByCharacterIntent(forward: false, collapseSelection: true),
-  SingleActivator(LogicalKeyboardKey.arrowLeft):
-      ExtendSelectionByCharacterIntent(forward: true, collapseSelection: true),
-  SingleActivator(
-    LogicalKeyboardKey.arrowRight,
-    shift: true,
-  ): ExtendSelectionByCharacterIntent(
-    forward: false,
-    collapseSelection: false,
-  ),
-  SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true):
-      ExtendSelectionByCharacterIntent(forward: true, collapseSelection: false),
-  SingleActivator(
-    LogicalKeyboardKey.arrowRight,
-    control: true,
-  ): ExtendSelectionToNextWordBoundaryIntent(
-    forward: false,
-    collapseSelection: true,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowLeft,
-    control: true,
-  ): ExtendSelectionToNextWordBoundaryIntent(
-    forward: true,
-    collapseSelection: true,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowRight,
-    control: true,
-    shift: true,
-  ): ExtendSelectionToNextWordBoundaryIntent(
-    forward: false,
-    collapseSelection: false,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowLeft,
-    control: true,
-    shift: true,
-  ): ExtendSelectionToNextWordBoundaryIntent(
-    forward: true,
-    collapseSelection: false,
-  ),
-  // Vertical navigation (routed through Quill's adjacentLineAction)
-  SingleActivator(
-    LogicalKeyboardKey.arrowUp,
-  ): ExtendSelectionVerticallyToAdjacentLineIntent(
-    forward: false,
-    collapseSelection: true,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowDown,
-  ): ExtendSelectionVerticallyToAdjacentLineIntent(
-    forward: true,
-    collapseSelection: true,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowUp,
-    shift: true,
-  ): ExtendSelectionVerticallyToAdjacentLineIntent(
-    forward: false,
-    collapseSelection: false,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowDown,
-    shift: true,
-  ): ExtendSelectionVerticallyToAdjacentLineIntent(
-    forward: true,
-    collapseSelection: false,
-  ),
-};
+// Word jumps use Option on macOS/iOS and Ctrl elsewhere, like the book text
+// (RtlSelectionShortcuts): Ctrl+arrow belongs to the system on macOS.
+Map<ShortcutActivator, Intent> personalNoteArrowShortcuts([
+  TargetPlatform? platform,
+]) {
+  final alt = usesAltForWordNavigation(platform);
+  SingleActivator word(LogicalKeyboardKey key, {bool shift = false}) =>
+      SingleActivator(key, alt: alt, control: !alt, shift: shift);
+  return <ShortcutActivator, Intent>{
+    // Horizontal navigation (RTL-swapped)
+    const SingleActivator(
+      LogicalKeyboardKey.arrowRight,
+    ): const ExtendSelectionByCharacterIntent(
+      forward: false,
+      collapseSelection: true,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowLeft,
+    ): const ExtendSelectionByCharacterIntent(
+      forward: true,
+      collapseSelection: true,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowRight,
+      shift: true,
+    ): const ExtendSelectionByCharacterIntent(
+      forward: false,
+      collapseSelection: false,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowLeft,
+      shift: true,
+    ): const ExtendSelectionByCharacterIntent(
+      forward: true,
+      collapseSelection: false,
+    ),
+    word(
+      LogicalKeyboardKey.arrowRight,
+    ): const ExtendSelectionToNextWordBoundaryIntent(
+      forward: false,
+      collapseSelection: true,
+    ),
+    word(
+      LogicalKeyboardKey.arrowLeft,
+    ): const ExtendSelectionToNextWordBoundaryIntent(
+      forward: true,
+      collapseSelection: true,
+    ),
+    word(
+      LogicalKeyboardKey.arrowRight,
+      shift: true,
+    ): const ExtendSelectionToNextWordBoundaryIntent(
+      forward: false,
+      collapseSelection: false,
+    ),
+    word(
+      LogicalKeyboardKey.arrowLeft,
+      shift: true,
+    ): const ExtendSelectionToNextWordBoundaryIntent(
+      forward: true,
+      collapseSelection: false,
+    ),
+    // Vertical navigation (routed through Quill's adjacentLineAction)
+    const SingleActivator(
+      LogicalKeyboardKey.arrowUp,
+    ): const ExtendSelectionVerticallyToAdjacentLineIntent(
+      forward: false,
+      collapseSelection: true,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowDown,
+    ): const ExtendSelectionVerticallyToAdjacentLineIntent(
+      forward: true,
+      collapseSelection: true,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowUp,
+      shift: true,
+    ): const ExtendSelectionVerticallyToAdjacentLineIntent(
+      forward: false,
+      collapseSelection: false,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowDown,
+      shift: true,
+    ): const ExtendSelectionVerticallyToAdjacentLineIntent(
+      forward: true,
+      collapseSelection: false,
+    ),
+  };
+}
 
 class PersonalNoteEditorResult {
   final String content;
@@ -386,6 +406,7 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
         editorState.hideToolbar(false);
         _editMenuKey.currentState?.openMenuAt(
           editorState.contextMenuAnchors.primaryAnchor,
+          kind: _lastPointerKind,
         );
       });
     }
@@ -433,7 +454,7 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
   }
 
   Future<void> _insertLink() async {
-    final result = await showDialog<PersonalNoteLinkTarget>(
+    final result = await showDialogUntilTornDown<PersonalNoteLinkTarget>(
       context: context,
       builder: (context) => PersonalNoteLinkDialog(
         bookId: widget.bookId,
@@ -523,7 +544,7 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
                   child: Text(
                     widget.referenceText!,
                     style: referenceStyle,
-                    textAlign: TextAlign.right,
+                    textAlign: TextAlign.start,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -636,6 +657,9 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
                                   // כמו שאר שדות הטקסט באפליקציה; ברירת המחדל של Quill היא 2.
                                   cursorWidth: 1,
                                   customStyles: personalNoteStyles(context),
+                                  textSpanBuilder: personalNoteSpanBuilder(
+                                    AppSurfaces.card(context),
+                                  ),
                                   autoFocus: widget.autofocus,
                                   expands: false,
                                   padding: const EdgeInsets.all(
@@ -646,9 +670,9 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
                                       'כתוב כאן... (${ShortcutHelper.formatShortcutForDisplay('ctrl+enter')} לשמירה)',
                                   customShortcuts:
                                       widget.onCancelShortcut == null
-                                      ? _rtlArrowShortcuts
+                                      ? personalNoteArrowShortcuts()
                                       : {
-                                          ..._rtlArrowShortcuts,
+                                          ...personalNoteArrowShortcuts(),
                                           // Quill דורס התאמת SingleActivator בקיצור המובנה.
                                           // LogicalKeySet משמר את קדימות קיצור הסגירה.
                                           LogicalKeySet(
@@ -738,9 +762,6 @@ const _noteControllerConfig = quill.QuillControllerConfig(
   // ignore: experimental_member_use
   clipboardConfig: _noteClipboardConfig,
 );
-
-/// תקרה זמנית לאורך הערה: טקסט ענק תוקע את הפריסה והשמירה של Quill (#5131).
-const int personalNoteMaxLength = 50000;
 
 class _PersonalNoteQuillController extends quill.QuillController {
   _PersonalNoteQuillController(quill.Document document)
@@ -1048,7 +1069,9 @@ class _PersonalNoteToolbar extends StatelessWidget {
                 id: ToolbarActionId.noteHighlight,
                 tooltip: 'הדגשה',
                 icon: FluentIcons.circle_highlight_24_regular,
-                attribute: const quill.BackgroundAttribute('#fff59d'),
+                attribute: const quill.BackgroundAttribute(
+                  personalNoteHighlightBackground,
+                ),
               ),
               tool(
                 id: ToolbarActionId.noteFontIncrease,

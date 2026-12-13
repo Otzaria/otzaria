@@ -43,7 +43,7 @@ public enum StringKey: String, CaseIterable {
     case finishedTitle, guideThisFile, guideOtherFile, guideThisFolder, guideOtherFolder, guideRunExe
     case guideJoin, preparedFiles, openHintExe, openHintDmg, openHintPackage, openHintApk
     case openHintArchive, revealFile, revealFolder, installNow, openFolder
-    case offlineTitle, offlineBody, loadFailedBody, stoppedTitle, stoppedBody, runFailedBody
+    case offlineTitle, offlineBody, loadFailedBody, verifyFailedBody, stoppedTitle, stoppedBody, runFailedBody
     case noTargetTitle, noTargetText, nothingTitle, nothingText
     case folderBadTitle, folderBadFallback, folderBadText
     case spaceTitle, spaceText, spaceYes
@@ -187,6 +187,7 @@ public struct Strings {
         .offlineTitle: "אין חיבור לאינטרנט",
         .offlineBody: "בדוק את החיבור לאינטרנט ונסה שוב. אפשר גם לפתוח את עמוד ההורדות של אוצריא בדפדפן ולהוריד משם ידנית (אפשרות מוגבלת: המסייע לא יוכל לבדוק את הקבצים או לחבר אותם).",
         .loadFailedBody: "אפשר לנסות שוב, או לפתוח את עמוד ההורדות של אוצריא בדפדפן ולהוריד משם ידנית (אפשרות מוגבלת: המסייע לא יוכל לבדוק את הקבצים או לחבר אותם).",
+        .verifyFailedBody: "מטעמי בטיחות לא נשמרו קבצים מהגרסה הזאת, ואין להשתמש בקבצים שלה. אפשר לנסות שוב מאוחר יותר, או לפנות לצוות אוצריא ולצרף את הפרטים הטכניים.",
         .stoppedTitle: "ההורדה הופסקה",
         .stoppedBody: "קבצים שכבר ירדו נשמרו, ו\"המשך\" ימשיך מאותו מקום.",
         .runFailedBody: "קבצים שכבר ירדו נשמרו, ו\"נסה שוב\" ימשיך מהמקום שבו נעצרה הפעולה.",
@@ -336,6 +337,7 @@ public struct Strings {
         .offlineTitle: "No internet connection",
         .offlineBody: "Check your internet connection and try again. You can also open the Otzaria downloads page in your browser and download manually from there (a limited option: the assistant won't be able to check the files or join them).",
         .loadFailedBody: "You can try again, or open the Otzaria downloads page in your browser and download manually from there (a limited option: the assistant won't be able to check the files or join them).",
+        .verifyFailedBody: "For safety, no files from this release were saved and its files should not be used. You can try again later, or contact the Otzaria team and include the technical details.",
         .stoppedTitle: "The download was stopped",
         .stoppedBody: "Files that were already downloaded are saved, and \"Continue\" picks up from the same point.",
         .runFailedBody: "Files that were already downloaded are saved, and \"Try Again\" continues from where it stopped.",

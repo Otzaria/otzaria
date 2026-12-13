@@ -7,6 +7,7 @@ import 'package:otzaria/tools/calendar/models/calendar_event.dart';
 import 'package:otzaria/tools/calendar/models/calendar_location.dart'
     as calendar_location;
 import 'package:otzaria/tools/calendar/models/zman_alert_preference.dart';
+import 'package:otzaria/tools/calendar/models/zman_definition.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -132,6 +133,27 @@ abstract final class CalendarAlertPlanner {
     return plan;
   }
 
+  /// [planEventReminders] ב-isolate נפרד: כל אירוע חוזר בונה עשרות תאריכים
+  /// מקומיים, וכל אחד קורא לאזור הזמן של מערכת ההפעלה (#6543).
+  static Future<List<PlannedAlert>> planEventRemindersInBackground({
+    required List<CustomEvent> events,
+    required bool enabled,
+    required int defaultMinutes,
+    required bool soundEnabled,
+    required DateTime now,
+  }) async {
+    if (!enabled || events.isEmpty) return const [];
+    return Isolate.run(
+      () => planEventReminders(
+        events: events,
+        enabled: enabled,
+        defaultMinutes: defaultMinutes,
+        soundEnabled: soundEnabled,
+        now: now,
+      ),
+    );
+  }
+
   /// [planZmanAlerts] ב-isolate נפרד: החישוב קורא לאזור הזמן של מערכת ההפעלה
   /// בכל תאריך, ובמחשב עמוס זה תקע את ה-UI לעשרות שניות (#5157).
   static Future<List<PlannedAlert>> planZmanAlertsInBackground({
@@ -158,53 +180,52 @@ abstract final class CalendarAlertPlanner {
     required String city,
     required DateTime now,
     bool twelveHourClock = false,
-    // Optional source for deterministic testing and future integrations.
-    Map<String, String> Function(DateTime, String, {Set<String>? only})?
-    dailyTimesProvider,
+    // A single calculation supplies both the display label and actual date.
+    Map<String, CalculatedZman> Function(DateTime, String, {Set<String>? only})?
+    dailyZmanimProvider,
   }) sync* {
     if (alerts.isEmpty) return;
-    final calculateDailyTimes =
-        dailyTimesProvider ?? zmanim_helpers.calculateDailyTimes;
+    final calculateDailyZmanim =
+        dailyZmanimProvider ?? zmanim_helpers.calculateDailyZmanim;
     final requestedTimeIds = alerts.keys.toSet();
     // Keep results only for this planning session. Multiple alerts should
     // share each day's expensive calculation without retaining data globally.
-    final perDayTimes = List<Map<String, String>?>.filled(
-      zmanScheduleDaysAhead + 1,
+    final perDayTimes = List<Map<String, CalculatedZman>?>.filled(
+      zmanScheduleDaysAhead + 2,
       null,
     );
     final cityData = calendar_location.getCityData(city);
     final location = tz.getLocation(
       cityData?['timezone'] as String? ?? 'Asia/Jerusalem',
     );
-    final today = DateTime(now.year, now.month, now.day);
-    final timePattern = RegExp(
-      '^\u2066?'
-      r'(\d{1,2}):(\d{2})',
-    );
+    final nowInCity = tz.TZDateTime.from(now, location);
+    // תאריך לוח של העיר, שאינו תלוי במעברי השעון של המכשיר.
+    final today = DateTime.utc(nowInCity.year, nowInCity.month, nowInCity.day);
 
     for (final entry in alerts.entries) {
       final timeId = entry.key;
       final pref = entry.value;
-      for (int i = 0; i <= zmanScheduleDaysAhead; i++) {
-        final d = DateTime(today.year, today.month, today.day + i);
-        final daily = perDayTimes[i] ??= calculateDailyTimes(
+      // The preceding logical day can still have an upcoming midnight zman.
+      for (int i = -1; i <= zmanScheduleDaysAhead; i++) {
+        final d = DateTime.utc(today.year, today.month, today.day + i);
+        final daily = perDayTimes[i + 1] ??= calculateDailyZmanim(
           d,
           city,
           only: requestedTimeIds,
         );
-        final timeStr = daily[timeId];
-        if (timeStr == null) continue;
-        // מחלצים שעה:דקה תוך התעלמות מעטיפת ה-LTR isolate (\u2066) ומסימן
-        // השניות (`.`/`:`) שבסוף.
-        final match = timePattern.firstMatch(timeStr);
-        if (match == null) continue;
-        final eventDt = tz.TZDateTime(
-          location,
-          d.year,
-          d.month,
-          d.day,
-          int.parse(match.group(1)!),
-          int.parse(match.group(2)!),
+        final calculated = daily[timeId];
+        final instant = calculated?.instant;
+        if (calculated == null || instant == null) continue;
+        final timeStr = calculated.label;
+        final localTime = tz.TZDateTime.from(instant, location);
+        // Keep the established minute precision without rebuilding a wall time
+        // on the wrong date or choosing a different offset at a DST fold.
+        final eventDt = localTime.subtract(
+          Duration(
+            seconds: localTime.second,
+            milliseconds: localTime.millisecond,
+            microseconds: localTime.microsecond,
+          ),
         );
         if (NotificationService.resolveScheduleTime(
               eventDate: eventDt,

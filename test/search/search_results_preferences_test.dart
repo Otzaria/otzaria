@@ -30,7 +30,7 @@ Future<void> main() async {
     test('בלי העדפה שמורה מוחזרות ברירות המחדל', () {
       expect(
         SearchDefaults.initialSortOrderForNewSearch(),
-        ResultsOrder.catalogue,
+        ResultsOrder.generation,
       );
       expect(
         SearchDefaults.initialResultGroupingForNewSearch(),
@@ -106,7 +106,7 @@ Future<void> main() async {
       );
       expect(
         SearchDefaults.initialSortOrderForNewSearch(),
-        ResultsOrder.catalogue,
+        ResultsOrder.generation,
       );
     });
 
@@ -120,7 +120,7 @@ Future<void> main() async {
       );
       expect(
         SearchDefaults.initialSortOrderForNewSearch(),
-        ResultsOrder.catalogue,
+        ResultsOrder.generation,
       );
     });
   });
@@ -332,7 +332,7 @@ Future<void> main() async {
       final tab = SearchingTab('חיפוש', null);
       addTearDown(tab.dispose);
 
-      expect(tab.searchBloc.state.sortBy, ResultsOrder.catalogue);
+      expect(tab.searchBloc.state.sortBy, ResultsOrder.generation);
       expect(tab.searchBloc.state.resultGrouping, ResultGroupingMode.none);
     });
 
@@ -426,6 +426,22 @@ Future<void> main() async {
 
         expect(engine.lastRequest!.grouping, ResultGrouping.sameSection);
         expect(engine.lastRequest!.order, ResultsOrder.relevance);
+      });
+
+      test('בלי העדפת מיון שמורה ברירת המחדל מגיעה לבקשת המנוע', () async {
+        final engine = RecordingSearchEngine();
+        final bloc = SearchBloc(
+          initialConfiguration: SearchDefaults.withResultPreferences(
+            const SearchConfiguration(currentFacets: ['/']),
+          ),
+          repository: SearchRepository(engineProvider: () async => engine),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(UpdateSearchQuery('בראשית ברא'));
+        await bloc.stream.firstWhere((state) => !state.isLoading);
+
+        expect(engine.lastRequest!.order, ResultsOrder.generation);
       });
 
       test('"ללא איחוד" שמור אינו מקבץ במנוע', () async {

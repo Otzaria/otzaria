@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,9 +15,11 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
+
 import '../../test_helpers/fake_commentary_library_provider.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
+
 import 'package:otzaria/theme/app_theme_data.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -225,6 +228,7 @@ void main() {
                 'בחירת מפרשים',
                 'כווץ את כל המפרשים',
                 'פתח כרטיסיית מפרשים',
+                'המפרש הבא',
               ]) {
                 final finder = find.byTooltip(tooltip);
                 expect(

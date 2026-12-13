@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -288,6 +289,39 @@ void main() {
     }
   });
 
+  test(
+    'ביטול אחרי ייבוא העמודים משאיר את המקור פתוח ואת היעד ללא שינוי',
+    () async {
+      final source = await PdfDocument.openFile(sourceFile.path);
+      addTearDown(source.dispose);
+      final target = File('${directory.path}/cancelled-after-import.pdf');
+      await target.writeAsString('reserved');
+      final original = PdfrxEntryFunctions.instance;
+      final token = PdfExportCancellationToken();
+      final lease = token.acquire();
+      PdfrxEntryFunctions.instance = _CancelAfterImportBackend(
+        original,
+        source,
+        lease.address,
+      );
+      try {
+        await expectLater(
+          write(source, target.path, token: token),
+          throwsA(isA<PdfExportCancelledException>()),
+        );
+      } finally {
+        PdfrxEntryFunctions.instance = original;
+        lease.dispose();
+        token.dispose();
+      }
+      expect(await target.readAsString(), 'reserved');
+      expect(await write(source, target.path), await target.length());
+      final output = await PdfDocument.openFile(target.path);
+      addTearDown(output.dispose);
+      expect(output.pages, hasLength(3));
+    },
+  );
+
   test('כשל פתיחת יעד אינו מדליף מסמך, והייצוא הבא מצליח', () async {
     final source = await PdfDocument.openFile(sourceFile.path);
     try {
@@ -440,4 +474,69 @@ class _GatedCompute implements PdfrxEntryFunctions {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CancelAfterImportBackend
+    implements PdfrxEntryFunctions, PdfrxCooperativeTaskRunner {
+  _CancelAfterImportBackend(
+    this.original,
+    this.source,
+    this.cancellationAddress,
+  );
+
+  final PdfrxEntryFunctions original;
+  final PdfDocument source;
+  final int cancellationAddress;
+
+  @override
+  Future<R> computeCooperativeTask<M, R>(
+    BackgroundWorkerTask<R> Function(M message, int? nativeDocumentHandle)
+    createTask,
+    M message, {
+    PdfDocument? document,
+    BackgroundWorkerPriority? priority,
+  }) {
+    expect(document, same(source));
+    return (original as PdfrxCooperativeTaskRunner).computeCooperativeTask(
+      _CancelAfterYield<M, R>.new,
+      (createTask: createTask, message: message, address: cancellationAddress),
+      document: document,
+      priority: priority,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CancelAfterYield<M, R> extends BackgroundWorkerTask<R> {
+  _CancelAfterYield(
+    ({
+      BackgroundWorkerTask<R> Function(M, int?) createTask,
+      M message,
+      int address,
+    })
+    args, [
+    int? nativeDocumentHandle,
+  ]) : _task = args.createTask(args.message, nativeDocumentHandle),
+       _address = args.address;
+
+  final BackgroundWorkerTask<R> _task;
+  final int _address;
+
+  @override
+  bool get isCanceled => _task.isCanceled;
+
+  @override
+  bool run() {
+    final finished = _task.run();
+    if (!finished) Pointer<Bool>.fromAddress(_address).value = true;
+    return finished;
+  }
+
+  @override
+  R get result => _task.result;
+
+  @override
+  void dispose() => _task.dispose();
 }

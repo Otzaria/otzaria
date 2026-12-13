@@ -10,6 +10,16 @@ class TalmudDafRef extends Equatable {
   final String tract;
   final String stem;
 
+  Map<String, String> toJson() => {'tract': tract, 'stem': stem};
+
+  static TalmudDafRef? tryFromJson(Object? value) {
+    if (value case {'tract': final String tract, 'stem': final String stem}
+        when tract.isNotEmpty && stem.isNotEmpty) {
+      return TalmudDafRef(tract, stem);
+    }
+    return null;
+  }
+
   @override
   List<Object?> get props => [tract, stem];
 

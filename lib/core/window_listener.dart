@@ -22,6 +22,7 @@ import 'package:otzaria/core/windowing/multiview/view_window_registry.dart';
 import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
 import 'package:otzaria/core/windowing/multiview/view_focus_sync.dart';
 import 'package:otzaria/core/windowing/multiview/view_window_opener.dart';
+import 'package:otzaria/core/windowing/multiview/view_window_native.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/core/user_state/user_state_database.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
@@ -244,7 +245,6 @@ class AppWindowListener extends WindowListener {
     // מתחילים לנקז כתיבות לפני הסגירה הסינכרונית של user_state.
     await Future.wait([
       PluginSystemDatabase.instance.close(),
-      CacheDatabaseHolder.instance.close(),
       Future<void>(UserStateDatabase.instance.close),
     ]);
   }
@@ -273,6 +273,7 @@ class AppWindowListener extends WindowListener {
     if (kDebugMode) {
       debugPrint('Window left fullscreen');
     }
+    _checkMainFrame();
     onFullscreenChanged?.call(false);
     onWindowStateChanged?.call();
   }
@@ -289,8 +290,12 @@ class AppWindowListener extends WindowListener {
         const Duration(seconds: 2),
       );
       if (info != null) return info.count <= 1;
-    } catch (e) {
-      debugPrint('windowCount failed during close: $e');
+    } catch (e, st) {
+      ErrorLogFile.appendInBackground(
+        title: 'windowCount failed during close',
+        error: e,
+        stackTrace: st,
+      );
     }
     return ViewWindowRegistry.instance.windows.isEmpty;
   }
@@ -405,7 +410,7 @@ class AppWindowListener extends WindowListener {
           return;
         }
         correctionQuitFinished = true;
-        // לפני הפירוק: כשל בהמשך הסגירה אינו קריסה שכדאי להציע לדווח עליה.
+        // לפני הפירוק: מכאן רק קריסה נייטיבית תדווח, כקריסה בזמן סגירה.
         AppCrashSession.markCleanExitSync();
         await _shutdownProcessUpToFlush();
       }
@@ -545,11 +550,18 @@ class AppWindowListener extends WindowListener {
         timeout: const Duration(seconds: 10),
       );
       // אחרי ה-flush, שכותב ל-user_state.db — אחרת הוא היה פותח אותו מחדש.
-      await _runBestEffortShutdownStep(
-        'closeWritableDatabases',
-        _closeWritableDatabases,
-        timeout: const Duration(seconds: 2),
-      );
+      await Future.wait([
+        _runBestEffortShutdownStep(
+          'closeWritableDatabases',
+          _closeWritableDatabases,
+          timeout: const Duration(seconds: 2),
+        ),
+        _runBestEffortShutdownStep(
+          'closeCacheDatabase',
+          CacheDatabaseHolder.instance.close,
+          timeout: const Duration(seconds: 10),
+        ),
+      ]);
       // ה-exit שבהמשך חותך רשומות לוג שעוד בתור הכתיבה ברקע.
       await ErrorLogFile.flushPending();
 
@@ -713,6 +725,7 @@ class AppWindowListener extends WindowListener {
       );
     }
     AppWindowKeys.activateWindow(windowId);
+    _checkMainFrame();
     ViewFocusSync.mainWindowActivated();
     // חלון שהוחזר מהסתרה מקבל פוקוס — זה האות שהוא מוצג שוב.
     PluginRuntimeDispatcher.instance.setWindowShown(true);
@@ -750,6 +763,7 @@ class AppWindowListener extends WindowListener {
       debugPrint('Window restored');
     }
     _notifyRestoredFromMinimize();
+    _checkMainFrame();
     onWindowStateChanged?.call();
   }
 
@@ -758,6 +772,7 @@ class AppWindowListener extends WindowListener {
     if (kDebugMode) {
       debugPrint('Window resized');
     }
+    _checkMainFrame();
 
     if (WindowPersistence.isRestoring) return;
     WindowPersistence.scheduleSave();
@@ -781,6 +796,7 @@ class AppWindowListener extends WindowListener {
     }
     // חלון שהיה מוגדל לפני המיזעור חוזר כ-maximize ולא כ-restore.
     _notifyRestoredFromMinimize();
+    _checkMainFrame();
     if (WindowPersistence.isRestoring) return;
     WindowPersistence.scheduleSave();
     onWindowStateChanged?.call();
@@ -791,8 +807,22 @@ class AppWindowListener extends WindowListener {
     if (kDebugMode) {
       debugPrint('Window unmaximized');
     }
+    _checkMainFrame();
     if (WindowPersistence.isRestoring) return;
     WindowPersistence.scheduleSave();
     onWindowStateChanged?.call();
+  }
+
+  bool _mainWindowRevealed = false;
+
+  void mainWindowRevealed() {
+    _mainWindowRevealed = true;
+    _checkMainFrame();
+  }
+
+  /// פס עליון כפול בראשי (#7011): כותרת מערכת שחזרה נרשמת בדוח.
+  void _checkMainFrame() {
+    if (!_mainWindowRevealed || windowId != AppWindowId.primary) return;
+    Win32ViewWindowNative.scheduleMainFrameCheck();
   }
 }

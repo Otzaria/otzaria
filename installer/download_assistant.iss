@@ -24,6 +24,17 @@
   #define TagVersionPart Copy(TagVersionPart, 1, Pos("+", TagVersionPart) - 1)
 #endif
 
+; אימות חתימות (tool/verify/otzaria_verify.dart): הטביעות המקובעות של מפתחות החתימה, מופרדות
+; ברווח או בפסיק (tool/verify/pinned_fingerprints.sh מדפיס אותן). ריק, כמו בייצור היום:
+; המסייע מתנהג בדיוק כמו קודם ואינו דורש את המאמת. לא ריק: מצב מחמיר והמאמת נארז בתוך המסייע.
+; כמו תג ה-release, מגיע ממשתנה סביבה: /D של ערך עם רווחים מגיע מ-pwsh עטוף במרכאות.
+#ifndef PinnedFingerprints
+  #define PinnedFingerprints GetEnv("OTZARIA_PINNED_FINGERPRINTS")
+#endif
+#ifndef VerifierExe
+  #define VerifierExe AddBackslash(SourcePath) + "..\tool\verify\otzaria_verify.exe"
+#endif
+
 [Setup]
 AppId={{9A6B5F2E-7C31-4E18-9D44-1F0B8C3A5D72}
 AppName={cm:AppTitle}
@@ -411,9 +422,44 @@ hebrew.WorkTitle=הכנת ההתקנה
 hebrew.WorkDesc=רגע, מכינים את הקבצים.
 hebrew.CheckingCached=בודק קבצים שכבר הורדו
 
+; אימות חתימות. מוצגות רק כשהמסייע נבנה עם PinnedFingerprints, ובכישלון של tool/verify/otzaria_verify.dart
+; (הטבלה VerifierMessageKey ב-download_assistant_verify.iss, שנבדקת מול קודי היציאה שלו).
+english.CheckingSignatures=Checking the signatures of the downloaded files
+english.VerifyUnsigned=This release isn't signed: a signature file is missing, so nothing was downloaded.
+english.VerifyBadSignature=The signature of this release is invalid, so nothing was downloaded.
+english.VerifyUntrusted=This release was signed with a key that Otzaria doesn't trust, so nothing was downloaded.
+english.VerifyMismatch=A file doesn't match the signed list of this release, so it was rejected.
+english.VerifyWrongRelease=The signed list belongs to a different release or product, so nothing was downloaded.
+english.VerifyMalformed=The signed list of this release is malformed, so nothing was downloaded.
+english.VerifyRollback=This release is older than the one already installed, so nothing was downloaded.
+english.VerifyUnreadable=Can't read the signature files of this release, so nothing was downloaded.
+english.VerifyFailed=Can't verify the signature of this release, so nothing was downloaded.
+hebrew.CheckingSignatures=בודק את חתימות הקבצים שהורדו
+hebrew.VerifyUnsigned=הגרסה אינה חתומה: חסר קובץ חתימה, ולכן לא הורד דבר.
+hebrew.VerifyBadSignature=חתימת הגרסה אינה תקינה, ולכן לא הורד דבר.
+hebrew.VerifyUntrusted=הגרסה נחתמה במפתח שאוצריא אינה סומכת עליו, ולכן לא הורד דבר.
+hebrew.VerifyMismatch=קובץ אינו תואם לרשימה החתומה של הגרסה, ולכן נדחה.
+hebrew.VerifyWrongRelease=הרשימה החתומה שייכת לגרסה או למוצר אחר, ולכן לא הורד דבר.
+hebrew.VerifyMalformed=הרשימה החתומה של הגרסה פגומה, ולכן לא הורד דבר.
+hebrew.VerifyRollback=הגרסה ישנה מזו שכבר מותקנת, ולכן לא הורד דבר.
+hebrew.VerifyUnreadable=לא ניתן לקרוא את קובצי החתימה של הגרסה, ולכן לא הורד דבר.
+hebrew.VerifyFailed=לא ניתן לאמת את חתימת הגרסה, ולכן לא הורד דבר.
+
 ; שכבת התצוגה המשותפת לאוצריא: העיצוב ([Files]) והליבה, לפני כל הקוד שמשתמש בהם.
 #include "otzaria_ui_art.iss"
 #include "otzaria_ui_core.iss"
+
+#if PinnedFingerprints != ""
+  #if !FileExists(VerifierExe)
+    #error "PinnedFingerprints אינו ריק אבל המאמת חסר. יש לבנות אותו: cd tool/verify; dart compile exe otzaria_verify.dart -o otzaria_verify.exe (Verifier missing)"
+  #endif
+  #if ExtractFileName(VerifierExe) != "otzaria_verify.exe"
+    #error "שם הקובץ של VerifierExe חייב להיות otzaria_verify.exe (VerifierExe must be named otzaria_verify.exe)"
+  #endif
+[Files]
+; המאמת נארז רק במצב מחמיר. נשלף ל-tmp בזמן ריצה בלבד ואינו מותקן.
+Source: "{#VerifierExe}"; DestDir: "{tmp}"; Flags: dontcopy
+#endif
 
 [Code]
 type
@@ -462,6 +508,7 @@ const
   CopyChunkSize = 4194304;
   AppendSliceSize = 67108864;
   ManifestSchemaVersion = 1;
+  CacheOwnerName = '.assistant-cache-owner-v1';
   { הערכת הזמן: סכומים דועכים של בתים ושל זמן, e^(-dt/τ) דרך ExpNeg. }
   EtaTauSec = 8;
   SpeedTauSec = 3;
@@ -510,6 +557,7 @@ var
   { --- מה שנקרא מה-release --- }
   PinnedTag: String;
   ReleaseVersion: String;
+  DeferredIndexInstallers: String;
   ManifestLoaded: Boolean;
   LoadErrorMsg: String;
   LoadErrorTech: String;
@@ -523,7 +571,7 @@ var
   CompDownloadSize: TInt64Array;
   CompAssetStart, CompAssetCount: array of Integer;
 
-  AssetKind, AssetRepo, AssetTag, AssetName, AssetSha: TArrayOfString;
+  AssetKind, AssetRepo, AssetTag, AssetName, AssetSha, AssetManifest: TArrayOfString;
   AssetSize: TInt64Array;
   AssetPartStart, AssetPartCount, AssetComp: array of Integer;
 
@@ -542,8 +590,9 @@ var
   ZmanenuTag: String;
   ZmanenuName, ZmanenuSha, ZmanenuUrl: TArrayOfString;
   ZmanenuSize: TInt64Array;
-  { חלקים: מניפסט החלקים ({tmp}\ZmanenuPartsFile) נכתב אחריהם. }
+  { חלקים: מניפסט החלקים (הקובץ ZmanenuPartsFile בתיקיית tmp) נכתב אחריהם. אסור לכתוב כאן סוגריים מסולסלים: הם סוגרים את ההערה. }
   ZmanenuSplit: Boolean;
+  ZmanenuLoaded: Boolean;
   ZmanenuChecked: Boolean;
   { השורה בעמוד ההצעות, -1 כשאינה מוצגת. }
   ZmanenuIndex: Integer;
@@ -576,6 +625,10 @@ var
   { פקודות החיבור שבהנחיית הסיום, כדי שהתצוגה תבדיל אותן מטקסט רגיל. }
   ResultCommands: TArrayOfString;
   QueueSize: TInt64Array;
+  CacheLeaseHandle, CacheMutexHandle: Longint;
+  CacheLeaseName: String;
+  CacheSessionActive: Boolean;
+  CacheDirectoryHandles: array[0..3] of Longint;
   ProgressCaption: String;
   ProgressDone, ProgressTotal: Int64;
   VerifyStartTick: Int64;
@@ -1016,9 +1069,41 @@ begin
   end;
 end;
 
-function CacheDir(): String;
+{ המטמון ההיסטורי: לקריאה ולהמשך הורדה בלבד, בלי למחוק ממנו קבצים. }
+function LegacyCacheDir(): String;
 begin
   Result := ExpandConstant('{localappdata}\Otzaria\DownloadAssistant\cache');
+end;
+
+function LegacyCachePath(const Name: String): String;
+begin
+  Result := LegacyCacheDir() + '\' + Name;
+end;
+
+function LegacyMarkerPath(const Name: String): String;
+begin
+  Result := LegacyCachePath(Name) + '.sha256';
+end;
+
+function CacheProfileDir(): String;
+begin
+#ifdef DevVerifyDump
+  Result := ExpandConstant('{param:DevCacheProfile|}');
+  if Result <> '' then
+    exit;
+#endif
+  Result := ExpandConstant('{localappdata}');
+end;
+
+function CacheDir(): String;
+begin
+#ifdef DevVerifyDump
+  { פיתוח בלבד (/DDevVerifyDump): מטמון בתיקייה שנקבעת ב-/DevCache. }
+  Result := ExpandConstant('{param:DevCache|}');
+  if Result <> '' then
+    exit;
+#endif
+  Result := AddBackslash(CacheProfileDir()) + 'Otzaria\DownloadAssistant\managed-cache\downloads-v1';
 end;
 
 function CachePath(const Name: String): String;
@@ -1149,15 +1234,20 @@ begin
   Result := CachePath(Name) + '.sha256';
 end;
 
-function ReadMarkerHex(const Name: String): String;
+function ReadMarkerHexAt(const Path: String): String;
 var
   Raw: AnsiString;
 begin
   Result := '';
-  if not LoadStringFromFile(MarkerPath(Name), Raw) then
+  if not LoadStringFromFile(Path, Raw) then
     exit;
   if Length(Raw) >= 64 then
     Result := Lowercase(Copy(Raw, 1, 64));
+end;
+
+function ReadMarkerHex(const Name: String): String;
+begin
+  Result := ReadMarkerHexAt(MarkerPath(Name));
 end;
 
 procedure WriteMarker(const Name, Sha: String);
@@ -1220,6 +1310,35 @@ begin
   Result := FileMatchesMarker(CachePath(Name), Name, Size, Sha);
 end;
 
+{ בדיקה לקריאה בלבד מהמטמון ההיסטורי, בלי כתיבה או מחיקה בו. }
+function LegacyFileMatches(const Path, Name: String; Size: Int64;
+  const Sha: String): Boolean;
+var
+  Actual, FileStamp, MarkerStamp: Int64;
+  Marker, MarkerFile: String;
+begin
+  Result := False;
+  if (Sha = '') or not FileSize64(Path, Actual) or (Actual <> Size) then
+    exit;
+  MarkerFile := LegacyMarkerPath(Name);
+  Marker := ReadMarkerHexAt(MarkerFile);
+  if (Marker <> '') and (Marker <> Lowercase(Sha)) then
+    exit;
+  if (Marker <> '') and FileWriteTime(Path, FileStamp) and
+     FileWriteTime(MarkerFile, MarkerStamp) and
+     (FileStamp <= MarkerStamp) and (LinkCount(Path) = 1) then
+  begin
+    Result := True;
+    exit;
+  end;
+  Result := HashFile(Path) = Lowercase(Sha);
+end;
+
+function LegacyFileIsGood(const Name: String; Size: Int64; const Sha: String): Boolean;
+begin
+  Result := LegacyFileMatches(LegacyCachePath(Name), Name, Size, Sha);
+end;
+
 { עמוד ההורדה כבר אימת את ה-sha256 כשיש, ולכן כאן נבדק גודל בלבד (0 — לא ידוע).
   הקובץ מקבל את שמו הסופי רק אחרי הבדיקה, והחותם — אחריו, ורק עם sha256. }
 function PromoteToCache(const TempPath, Name: String; Size: Int64;
@@ -1267,6 +1386,37 @@ begin
   end;
 end;
 
+function ReadDeferredIndexCapability(const Raw: AnsiString): Boolean;
+var
+  ObjPos, ItemPos: Integer;
+  Id: String;
+begin
+  Result := True;
+  DeferredIndexInstallers := '';
+  ObjPos := JFind(Raw, 1, 'installerCapabilities');
+  if ObjPos = 0 then
+    exit;
+  ObjPos := JFind(Raw, ObjPos, 'deferredLibraryIndex');
+  if ObjPos = 0 then
+    exit;
+  Result := False;
+  if JInt(Raw, ObjPos, 'schemaVersion') <> 1 then
+    exit;
+  ItemPos := JArrFirst(Raw, JFind(Raw, ObjPos, 'installers'));
+  while ItemPos > 0 do
+  begin
+    if Raw[ItemPos] <> '"' then
+      exit;
+    Id := Utf8Decode(JRawString(Raw, ItemPos));
+    if ((Id <> 'otzaria-windows-x64') and (Id <> 'otzaria-windows-arm64')) or
+      (Pos(',' + Id + ',', ',' + DeferredIndexInstallers) > 0) then
+      exit;
+    DeferredIndexInstallers := DeferredIndexInstallers + Id + ',';
+    ItemPos := JArrNext(Raw, ItemPos);
+  end;
+  Result := DeferredIndexInstallers <> '';
+end;
+
 { פענוח המניפסט לוקח כמה שניות; עמוד החיבור מעבד בינתיים הודעות, כדי שהחלון
   לא ייראה תקוע. בלי אשף (DevSelectionDump) אין מה לעבד. }
 procedure PumpMessages();
@@ -1305,6 +1455,11 @@ begin
   if (PinnedTag = '') or (ReleaseVersion = '') then
   begin
     LoadErrorTech := 'missing releaseTag/releaseVersion';
+    exit;
+  end;
+  if not ReadDeferredIndexCapability(Raw) then
+  begin
+    LoadErrorTech := 'invalid deferred library index capability';
     exit;
   end;
 
@@ -1374,6 +1529,7 @@ begin
       SetArrayLength(AssetTag, NA + 1);
       SetArrayLength(AssetName, NA + 1);
       SetArrayLength(AssetSha, NA + 1);
+      SetArrayLength(AssetManifest, NA + 1);
       SetArrayLength(AssetSize, NA + 1);
       SetArrayLength(AssetPartStart, NA + 1);
       SetArrayLength(AssetPartCount, NA + 1);
@@ -1384,6 +1540,12 @@ begin
       AssetTag[NA] := JStr(Raw, AssetPos, 'releaseTag');
       AssetName[NA] := JStr(Raw, AssetPos, 'name');
       AssetSha[NA] := JStr(Raw, AssetPos, 'sha256');
+      AssetManifest[NA] := JStr(Raw, AssetPos, 'manifestAsset');
+      if (AssetManifest[NA] <> '') and not IsSafeName(AssetManifest[NA]) then
+      begin
+        LoadErrorTech := 'unsafe split manifest name';
+        exit;
+      end;
       AssetSize[NA] := JInt(Raw, AssetPos, 'size');
       AssetPartStart[NA] := NP;
       AssetComp[NA] := NC;
@@ -1491,6 +1653,10 @@ begin
     LoadErrorTech := 'cannot read ' + FileName;
 end;
 
+{ אימות חתימות ה-release (ריק כש-PinnedFingerprints ריק): ReadVerifiedManifest, והבדיקות
+  מחדש של הקבצים. }
+#include "download_assistant_verify.iss"
+
 { התג ננעל לכל הריצה — release שמתעדכן באמצע היה מערבב גרסאות. latest מדלג
   על prerelease, ולכן הוא גובר על התג המוטבע רק כשגרסתו גבוהה יותר. }
 function LoadReleaseManifest(): Boolean;
@@ -1507,9 +1673,9 @@ begin
 #ifdef DevManifestFile
   { פיתוח בלבד (/DDevManifestFile=<path>): ה-CI לעולם אינו מגדיר את זה. }
   Log('DownloadAssistant: DEV manifest from {#DevManifestFile}');
-  if LoadStringFromFile('{#DevManifestFile}', ManifestRaw) then
+  if ReadVerifiedManifest('{#DevManifestFile}', ManifestRaw) then
     Result := ParseManifest(ManifestRaw)
-  else
+  else if LoadErrorTech = '' then
     LoadErrorTech := 'cannot read {#DevManifestFile}';
   exit;
 #endif
@@ -1575,9 +1741,11 @@ begin
     exit;
   end;
   ManifestPath := ExpandConstant('{tmp}\manifest.json');
-  if not LoadStringFromFile(ManifestPath, ManifestRaw) then
+  { במצב מחמיר הבתים שמנותחים הם אלה שהמאמת אישר, מההעתק הפרטי שלו. }
+  if not ReadVerifiedManifest(ManifestPath, ManifestRaw) then
   begin
-    LoadErrorTech := 'cannot read manifest.json';
+    if LoadErrorTech = '' then
+      LoadErrorTech := 'cannot read manifest.json';
     exit;
   end;
   Result := ParseManifest(ManifestRaw);
@@ -1618,6 +1786,7 @@ begin
   SetArrayLength(ZmanenuUrl, 0);
   SetArrayLength(ZmanenuSize, 0);
   ZmanenuSplit := False;
+  ZmanenuLoaded := False;
 end;
 
 procedure ZmanenuAdd(const Name: String; Size: Int64; const Sha: String);
@@ -1709,7 +1878,12 @@ begin
     NotFound := Pos('404', GetExceptionMessage) > 0;
     Log('DownloadAssistant: zmanenu release: ' + GetExceptionMessage);
   end;
-  if NotFound or StopRequested then
+  if NotFound then
+  begin
+    ZmanenuLoaded := True;
+    exit;
+  end;
+  if StopRequested then
     exit;
   if ApiOk then
   begin
@@ -1728,6 +1902,7 @@ begin
          IsSha256Hex(Copy(Digest, 8, 64)) and (Size > 0) then
       begin
         ZmanenuAdd(ZmanenuArchive, Size, Copy(Digest, 8, 64));
+        ZmanenuLoaded := True;
         Log('DownloadAssistant: zmanenu ' + ZmanenuTag + ' whole');
         exit;
       end;
@@ -1748,7 +1923,10 @@ begin
     if not ApiOk then
       ZmanenuAdd(ZmanenuArchive, 0, '')
     else if (ElemPos > 0) and (Size > 0) then
+    begin
       ZmanenuAdd(ZmanenuArchive, Size, '');
+      ZmanenuLoaded := True;
+    end;
     if GetArrayLength(ZmanenuName) > 0 then
       Log('DownloadAssistant: zmanenu ' + ZmanenuTag + ' whole, without sha256');
     exit;
@@ -1756,6 +1934,7 @@ begin
   if ZmanenuReadParts(ApiRaw, PartsRaw, ApiOk) then
   begin
     ZmanenuSplit := True;
+    ZmanenuLoaded := True;
     Log('DownloadAssistant: zmanenu ' + ZmanenuTag + ' in ' +
       IntToStr(GetArrayLength(ZmanenuName)) + ' parts');
   end
@@ -1836,6 +2015,13 @@ function RunInstaller(): Boolean;
 var
   ErrorCode: Integer;
 begin
+  { במצב מחמיר מתקין שלא עבר אימות מול הרשימה החתומה אינו מופעל לעולם. }
+  if not StrictVerifyRunTarget() then
+  begin
+    Result := False;
+    Log('DownloadAssistant: refusing to run ' + RunAfterExe + ': ' + LoadErrorTech);
+    exit;
+  end;
   Result := ShellExec('', RunAfterExe, '', ExtractFileDir(RunAfterExe),
     SW_SHOWNORMAL, ewNoWait, ErrorCode);
   if not Result then
@@ -3588,6 +3774,650 @@ begin
   end;
 end;
 
+function CacheCreateFile(lpFileName: String; dwDesiredAccess, dwShareMode: LongWord;
+  lpSecurityAttributes: Longint; dwCreationDisposition, dwFlagsAndAttributes: LongWord;
+  hTemplateFile: Longint): Longint;
+  external 'CreateFileW@kernel32.dll stdcall';
+function CacheCreateMutex(lpMutexAttributes: Longint; bInitialOwner: BOOL;
+  lpName: String): Longint;
+  external 'CreateMutexW@kernel32.dll stdcall';
+function CacheWaitForSingleObject(hHandle: Longint; dwMilliseconds: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CacheReleaseMutex(hMutex: Longint): BOOL;
+  external 'ReleaseMutex@kernel32.dll stdcall';
+
+function CacheMutexName(): String;
+var
+  Raw, Clean: String;
+  I: Integer;
+  Ch: Char;
+begin
+  Raw := Lowercase(RemoveBackslashUnlessRoot(CacheDir()));
+  Clean := '';
+  for I := 1 to Length(Raw) do
+  begin
+    Ch := Raw[I];
+    if ((Ch >= 'a') and (Ch <= 'z')) or ((Ch >= '0') and (Ch <= '9')) or
+       (Ch = '-') or (Ch = '_') then
+      Clean := Clean + Ch
+    else
+      Clean := Clean + '_';
+  end;
+  if Length(Clean) > 160 then
+    Clean := Copy(Clean, Length(Clean) - 159, 160);
+  Result := 'Global\OtzariaDownloadAssistantCache-' + Clean;
+end;
+
+function CacheLockMutex(): Boolean;
+var
+  WaitRes: LongWord;
+begin
+  Result := False;
+  if CacheMutexHandle = 0 then
+    CacheMutexHandle := CacheCreateMutex(0, False, CacheMutexName());
+  if CacheMutexHandle = 0 then
+    exit;
+  WaitRes := CacheWaitForSingleObject(CacheMutexHandle, 0);
+  { WAIT_OBJECT_0 (0) או WAIT_ABANDONED ($80) מקנים בעלות על ה-Mutex. }
+  Result := (WaitRes = 0) or (WaitRes = $00000080);
+end;
+
+procedure CacheUnlockMutex();
+begin
+  if CacheMutexHandle <> 0 then
+    CacheReleaseMutex(CacheMutexHandle);
+end;
+
+procedure CacheCloseMutex();
+begin
+  if CacheMutexHandle <> 0 then
+  begin
+    UiCloseHandle(CacheMutexHandle);
+    CacheMutexHandle := 0;
+  end;
+end;
+
+procedure CacheUnpinDirectories();
+var
+  I: Integer;
+begin
+  for I := 3 downto 0 do
+    if CacheDirectoryHandles[I] <> 0 then
+    begin
+      UiCloseHandle(CacheDirectoryHandles[I]);
+      CacheDirectoryHandles[I] := 0;
+    end;
+end;
+
+function CachePinDirectory(const Dir: String; Slot: Integer): Boolean;
+var
+  H: Longint;
+  Info: TByHandleFileInformation;
+  TypeMask: LongWord;
+begin
+  Result := False;
+  { פותחים את התיקייה עצמה בלי לעקוב אחרי junction, ומונעים שינוי שם עד סוף ההרצה. }
+  H := CacheCreateFile(Dir, $81, 3, 0, 3, $02200000, 0);
+  if H = -1 then
+    exit;
+  TypeMask := $410;
+  if GetFileInformationByHandle(H, Info) then
+    Result := (Info.dwFileAttributes and TypeMask) = FILE_ATTRIBUTE_DIRECTORY;
+  if Result then
+    CacheDirectoryHandles[Slot] := H
+  else
+    UiCloseHandle(H);
+end;
+
+function CacheHasOwner(): Boolean;
+var
+  H: Longint;
+  Info: TByHandleFileInformation;
+  TypeMask: LongWord;
+  Rec: TFindRec;
+  Empty: Boolean;
+begin
+  H := CacheCreateFile(CachePath(CacheOwnerName), $80, 3, 0, 3, $00200080, 0);
+  if H <> -1 then
+  begin
+    Result := False;
+    TypeMask := $410;
+    if GetFileInformationByHandle(H, Info) then
+      Result := ((Info.dwFileAttributes and TypeMask) = 0) and
+        (Info.nNumberOfLinks = 1) and (Info.nFileSizeHigh = 0) and (Info.nFileSizeLow = 0);
+    UiCloseHandle(H);
+    exit;
+  end;
+
+  Result := False;
+  if DLLGetLastError() <> 2 then
+    exit;
+  { חותם חדש נכתב רק בתיקייה ריקה, גם אחרי עצירה בין יצירת התיקייה לחותם. }
+  if not FindFirst(AddBackslash(CacheDir()) + '*', Rec) then
+    exit;
+  Empty := True;
+  try
+    repeat
+      if (Rec.Name <> '.') and (Rec.Name <> '..') then
+        Empty := False;
+    until not Empty or not FindNext(Rec);
+  finally
+    FindClose(Rec);
+  end;
+  if not Empty then
+    exit;
+  H := CacheCreateFile(CachePath(CacheOwnerName), $40000000, 0, 0, 1, $80, 0);
+  if H = -1 then
+    exit;
+  UiCloseHandle(H);
+  Result := True;
+end;
+
+function CachePinOwnedDirectory(): Boolean;
+var
+  Dir: String;
+begin
+#ifdef DevVerifyDump
+  if DevParam('DevCache') <> '' then
+  begin
+    Result := CachePinDirectory(CacheDir(), 3);
+    exit;
+  end;
+#endif
+  Result := False;
+  Dir := AddBackslash(CacheProfileDir()) + 'Otzaria';
+  CreateDir(Dir);
+  if not CachePinDirectory(Dir, 0) then
+    exit;
+  Dir := Dir + '\DownloadAssistant';
+  CreateDir(Dir);
+  if not CachePinDirectory(Dir, 1) then
+    exit;
+  Dir := Dir + '\managed-cache';
+  CreateDir(Dir);
+  if not CachePinDirectory(Dir, 2) then
+    exit;
+  CreateDir(CacheDir());
+  if CachePinDirectory(CacheDir(), 3) then
+    Result := CacheHasOwner();
+end;
+
+procedure CacheAcquireLease();
+var
+  I: Integer;
+  Name, Path: String;
+  H: Longint;
+begin
+  if CacheLeaseHandle <> 0 then
+    exit;
+  for I := 1 to 32 do
+  begin
+    Name := '.assistant-' + IntToStr(I) + '.lease';
+    Path := CachePath(Name);
+    { GENERIC_READ | GENERIC_WRITE, בלי שיתוף, OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE }
+    H := CacheCreateFile(Path, $C0000000, 0, 0, 4, $04200080, 0);
+    if H <> -1 then
+    begin
+      CacheLeaseHandle := H;
+      CacheLeaseName := Name;
+      exit;
+    end;
+  end;
+end;
+
+procedure CacheReleaseLease();
+begin
+  if CacheLeaseHandle = 0 then
+    exit;
+  UiCloseHandle(CacheLeaseHandle);
+  CacheLeaseHandle := 0;
+  CacheLeaseName := '';
+end;
+
+procedure CacheBeginSession();
+begin
+  CacheSessionActive := False;
+  if not CacheLockMutex() then
+    exit;
+  try
+    if CachePinOwnedDirectory() then
+    begin
+      CacheAcquireLease();
+      CacheSessionActive := CacheLeaseHandle <> 0;
+    end;
+  finally
+    if not CacheSessionActive then
+      CacheUnpinDirectories();
+    CacheUnlockMutex();
+  end;
+end;
+
+procedure CacheEndSession();
+begin
+  CacheSessionActive := False;
+  if CacheLeaseHandle = 0 then
+    exit;
+  if CacheLockMutex() then
+  begin
+    try
+      CacheReleaseLease();
+    finally
+      CacheUnlockMutex();
+    end;
+  end
+  else
+    CacheReleaseLease();
+  CacheUnpinDirectories();
+end;
+
+function CacheFileIsLocked(const Path: String): Boolean;
+var
+  H: Longint;
+  Err: LongWord;
+begin
+  Result := False;
+  { OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, בלי שיתוף }
+  H := CacheCreateFile(Path, $C0000000, 0, 0, 3, $80, 0);
+  if H <> -1 then
+  begin
+    UiCloseHandle(H);
+    exit;
+  end;
+  Err := DLLGetLastError();
+  { רק שגיאה של נתיב חסר מוכיחה שאין נעילה: FILE_NOT_FOUND או PATH_NOT_FOUND. }
+  Result := (Err <> 2) and (Err <> 3);
+end;
+
+{ בודק האם מסייע הורדה אחר פעיל על האזור שבבעלותנו, ומנקה קובצי lease יתומים. }
+function OtherAssistantActive(): Boolean;
+var
+  Rec: TFindRec;
+  Dir: String;
+  StaleLeases: TArrayOfString;
+  I: Integer;
+begin
+  Result := False;
+  Dir := CacheDir();
+  if not DirExists(Dir) then
+    exit;
+  SetArrayLength(StaleLeases, 0);
+  if FindFirst(Dir + '\.assistant-*.lease', Rec) then
+  begin
+    try
+      repeat
+        if ((Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) and
+           ((CacheLeaseName = '') or (CompareText(Rec.Name, CacheLeaseName) <> 0)) then
+        begin
+          if CacheFileIsLocked(Dir + '\' + Rec.Name) then
+          begin
+            Result := True;
+            exit;
+          end;
+          ListAdd(StaleLeases, Rec.Name);
+        end;
+      until not FindNext(Rec);
+    finally
+      FindClose(Rec);
+    end;
+  end;
+  for I := 0 to GetArrayLength(StaleLeases) - 1 do
+    DeleteFile(Dir + '\' + StaleLeases[I]);
+
+  if FindFirst(Dir + '\*.partial.lock', Rec) then
+  begin
+    try
+      repeat
+        if ((Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) and
+           CacheFileIsLocked(Dir + '\' + Rec.Name) then
+        begin
+          Result := True;
+          exit;
+        end;
+      until not FindNext(Rec);
+    finally
+      FindClose(Rec);
+    end;
+  end;
+end;
+
+function CacheGetFinalPath(hFile: Longint; Path: String;
+  PathSize, Flags: LongWord): LongWord;
+  external 'GetFinalPathNameByHandleW@kernel32.dll stdcall';
+
+function ExistingDirectoryPath(const Dir: String): String;
+var
+  Current, Parent, Buffer: String;
+  H: Longint;
+  Count: LongWord;
+begin
+  Result := '';
+  Current := RemoveBackslashUnlessRoot(ExpandFileName(Dir));
+  while not DirExists(Current) do
+  begin
+    Parent := RemoveBackslashUnlessRoot(ExtractFileDir(Current));
+    if (Parent = '') or (Parent = Current) then
+      exit;
+    Current := Parent;
+  end;
+  { FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, FILE_FLAG_BACKUP_SEMANTICS }
+  H := CacheCreateFile(Current, 0, 7, 0, 3, $02000000, 0);
+  if H = -1 then
+    exit;
+  try
+    SetLength(Buffer, 32768);
+    Count := CacheGetFinalPath(H, Buffer, Length(Buffer), 0);
+    if (Count > 0) and (Count < Length(Buffer)) then
+      Result := Lowercase(RemoveBackslashUnlessRoot(Copy(Buffer, 1, Count)));
+  finally
+    UiCloseHandle(H);
+  end;
+end;
+
+function PathInsideCacheDir(const Dir: String): Boolean;
+var
+  Target, Cache: String;
+begin
+  Result := False;
+  if Dir = '' then
+    exit;
+  Target := ExistingDirectoryPath(Dir);
+  Cache := ExistingDirectoryPath(CacheDir());
+  Result := (Target = '') or (Cache = '') or (Target = Cache) or
+    (Pos(AddBackslash(Cache), Target) = 1);
+end;
+
+function CacheOutputIsSeparate(): Boolean;
+var
+  A: Integer;
+  ZmanenuFolder: String;
+begin
+  Result := False;
+  if PathInsideCacheDir(OutputBaseDir()) or PathInsideCacheDir(OutputDir()) then
+    exit;
+  for A := 0 to GetArrayLength(AssetName) - 1 do
+    if CompSelected[AssetComp[A]] and PathInsideCacheDir(AssetOutputDir(A)) then
+      exit;
+  if ZmanenuSelected() then
+  begin
+    ZmanenuFolder := OutputDir();
+    if IsThisComputerMode() then
+      ZmanenuFolder := ZmanenuDropDir();
+    if PathInsideCacheDir(ZmanenuFolder) then
+      exit;
+  end;
+  Result := True;
+end;
+
+function CacheMatchesEntry(const FileName, Name, Sha: String): Boolean;
+var
+  Prefix: String;
+begin
+  Result := False;
+  if Name = '' then
+    exit;
+  if (CompareText(FileName, Name) = 0) or
+     (CompareText(FileName, Name + '.sha256') = 0) or
+     (CompareText(FileName, Name + '.partial.lock') = 0) then
+  begin
+    Result := True;
+    exit;
+  end;
+  if Length(Sha) < 12 then
+    exit;
+  Prefix := Name + '.' + Copy(Lowercase(Sha), 1, 12) + '.';
+  Result := (CompareText(Copy(FileName, 1, Length(Prefix)), Prefix) = 0) and
+    EndsWithText(FileName, '.partial') and
+    not EndsWithText(FileName, '.probe.partial');
+end;
+
+function CacheEntryIsCurrent(const FileName: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  if CompareText(FileName, CacheOwnerName) = 0 then
+    exit;
+  if (CacheLeaseName <> '') and (CompareText(FileName, CacheLeaseName) = 0) then
+    exit;
+  for I := 0 to GetArrayLength(AssetName) - 1 do
+    if CacheMatchesEntry(FileName, AssetName[I], AssetSha[I]) then
+      exit;
+  for I := 0 to GetArrayLength(PartName) - 1 do
+    if CacheMatchesEntry(FileName, PartName[I], PartSha[I]) then
+      exit;
+  if not ZmanenuLoaded then
+  begin
+    if CompareText(Copy(FileName, 1, Length(ZmanenuArchive)),
+      ZmanenuArchive) = 0 then
+      exit;
+  end
+  else
+    for I := 0 to GetArrayLength(ZmanenuName) - 1 do
+      if CacheMatchesEntry(FileName, ZmanenuName[I], ZmanenuSha[I]) then
+        exit;
+  Result := False;
+end;
+
+{ מנקה שאריות מגרסאות קודמות רק מתוך האזור שבבעלותנו המזוהה ותחת נעילת ה-Mutex. }
+procedure PruneManagedCache();
+var
+  Rec: TFindRec;
+  Dir, Path: String;
+  StaleFiles: TArrayOfString;
+  I: Integer;
+begin
+  if not ManifestLoaded or not CacheSessionActive then
+    exit;
+  Dir := CacheDir();
+  if not DirExists(Dir) or PathInsideCacheDir(OutputBaseDir()) or
+     PathInsideCacheDir(OutputDir()) then
+    exit;
+  if not CacheLockMutex() then
+    exit;
+  try
+    if OtherAssistantActive() then
+      exit;
+    SetArrayLength(StaleFiles, 0);
+    if not FindFirst(Dir + '\*', Rec) then
+      exit;
+    try
+      repeat
+        if ((Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) and
+           not CacheEntryIsCurrent(Rec.Name) then
+          ListAdd(StaleFiles, Rec.Name);
+      until not FindNext(Rec);
+    finally
+      FindClose(Rec);
+    end;
+    for I := 0 to GetArrayLength(StaleFiles) - 1 do
+    begin
+      Path := Dir + '\' + StaleFiles[I];
+      if DeleteFile(Path) then
+        Log('DownloadAssistant: pruned stale managed cache ' + StaleFiles[I])
+      else
+        Log('DownloadAssistant: could not prune stale managed cache ' + StaleFiles[I]);
+    end;
+  finally
+    CacheUnlockMutex();
+  end;
+end;
+
+procedure RemoveCachedAsset(const Name, Sha, OutputTargetDir: String);
+var
+  Rec: TFindRec;
+  Dir, Path, Prefix: String;
+  Partials: TArrayOfString;
+  I: Integer;
+begin
+  if (Name = '') or PathInsideCacheDir(OutputTargetDir) or
+     CacheFileIsLocked(CachePath(Name) + '.partial.lock') then
+    exit;
+  Path := CachePath(Name);
+  if FileExists(Path) then
+  begin
+    if DeleteFile(Path) then
+      Log('DownloadAssistant: removed cached ' + Name)
+    else
+      Log('DownloadAssistant: could not remove cached ' + Name);
+  end;
+  if FileExists(MarkerPath(Name)) then
+    DeleteFile(MarkerPath(Name));
+  if FileExists(Path + '.download') then
+    DeleteFile(Path + '.download');
+  Dir := CacheDir();
+  Prefix := '';
+  if Length(Sha) >= 12 then
+    Prefix := Name + '.' + Copy(Lowercase(Sha), 1, 12) + '.';
+  SetArrayLength(Partials, 0);
+  if FindFirst(CachePath(Name) + '.*.partial*', Rec) then
+  begin
+    try
+      repeat
+        if ((Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) and
+           not EndsWithText(Rec.Name, '.lock') and
+           ((Prefix = '') or
+            (CompareText(Copy(Rec.Name, 1, Length(Prefix)), Prefix) = 0)) then
+          ListAdd(Partials, Rec.Name);
+      until not FindNext(Rec);
+    finally
+      FindClose(Rec);
+    end;
+  end;
+  for I := 0 to GetArrayLength(Partials) - 1 do
+    DeleteFile(Dir + '\' + Partials[I]);
+end;
+
+{ מפנה מהאזור שבבעלותנו רק קבצים של רכיבים שהוכנו ואומתו בהצלחה ביעד. }
+procedure CleanupManagedCache(const ZmanenuFolder: String);
+var
+  C, A, P, Z: Integer;
+begin
+  if not CacheSessionActive or not CacheLockMutex() then
+    exit;
+  try
+    if OtherAssistantActive() then
+      exit;
+    for C := 0 to GetArrayLength(CompId) - 1 do
+    begin
+      if not CompSelected[C] then
+        Continue;
+      for A := CompAssetStart[C] to CompAssetStart[C] + CompAssetCount[C] - 1 do
+      begin
+        if AssetKind[A] = 'split' then
+        begin
+          for P := AssetPartStart[A] to AssetPartStart[A] + AssetPartCount[A] - 1 do
+            RemoveCachedAsset(PartName[P], PartSha[P], AssetOutputDir(A));
+        end
+        else
+          RemoveCachedAsset(AssetName[A], AssetSha[A], AssetOutputDir(A));
+      end;
+    end;
+    if ZmanenuSelected() then
+      for Z := 0 to GetArrayLength(ZmanenuName) - 1 do
+        RemoveCachedAsset(ZmanenuName[Z], ZmanenuSha[Z], ZmanenuFolder);
+  finally
+    CacheUnlockMutex();
+  end;
+end;
+
+function LegacyCacheIsSameAsManaged(): Boolean;
+begin
+  Result := CompareText(RemoveBackslashUnlessRoot(LegacyCacheDir()),
+    RemoveBackslashUnlessRoot(CacheDir())) = 0;
+end;
+
+{ משמר קריאה מהמטמון ההיסטורי: מקשר/מעתיק קובץ שלם ומאומת לאזור החדש בלי למחוק מהישן. }
+procedure AdoptLegacyCacheFile(const Name: String; Size: Int64; const Sha: String);
+var
+  Src, Dest, Staged: String;
+  Linked, StagedOk: Boolean;
+begin
+  if not CacheSessionActive or (Name = '') or (Sha = '') or
+     CachedFileIsGood(Name, Size, Sha) then
+    exit;
+  if LegacyCacheIsSameAsManaged() then
+    exit;
+  if not LegacyFileIsGood(Name, Size, Sha) then
+    exit;
+  if CacheFileIsLocked(CachePath(Name) + '.partial.lock') or
+     CacheFileIsLocked(LegacyCachePath(Name) + '.partial.lock') then
+    exit;
+  Src := LegacyCachePath(Name);
+  Dest := CachePath(Name);
+  { המקור עלול להתחלף לאחר בדיקתו. מאמתים את הקישור או העותק בתיקיית
+    המטמון לפני פרסום, בלי להחליף יעד שמסייע מקביל כבר יצר. }
+  Staged := Dest + CacheLeaseName + '.legacy.download';
+  DeleteFile(Staged);
+  try
+    Linked := CreateHardLink(Staged, Src, 0);
+    StagedOk := Linked or CopyFile(Src, Staged, True);
+    if StagedOk and (HashFile(Staged) = Lowercase(Sha)) and
+       RenameFile(Staged, Dest) then
+    begin
+      WriteMarker(Name, Sha);
+      if Linked then
+        Log('DownloadAssistant: linked legacy cache file ' + Name)
+      else
+        Log('DownloadAssistant: copied legacy cache file ' + Name);
+    end;
+  finally
+    DeleteFile(Staged);
+  end;
+end;
+
+{ משמר המשך הורדה מהמטמון ההיסטורי: מעתיק קובצי .partial תואמי sha לאזור החדש. }
+procedure CurlAdoptLegacyPartials(const Name, Sha: String);
+var
+  Rec: TFindRec;
+  Prefix, LegacyDir, TargetDir, Src, Dest, Staged: String;
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  if not CacheSessionActive or (Name = '') or (Length(Sha) < 12) or
+     LegacyCacheIsSameAsManaged() then
+    exit;
+  LegacyDir := LegacyCacheDir();
+  TargetDir := CacheDir();
+  if not DirExists(LegacyDir) or
+     CacheFileIsLocked(LegacyCachePath(Name) + '.partial.lock') then
+    exit;
+  Prefix := Name + '.' + Copy(Lowercase(Sha), 1, 12) + '.';
+  if FindFirst(TargetDir + '\' + Prefix + '*partial', Rec) then
+  begin
+    FindClose(Rec);
+    exit;
+  end;
+  SetArrayLength(Names, 0);
+  if FindFirst(LegacyDir + '\' + Prefix + '*partial', Rec) then
+  begin
+    try
+      repeat
+        if ((Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) and
+           EndsWithText(Rec.Name, '.partial') and
+           not EndsWithText(Rec.Name, '.probe.partial') then
+          ListAdd(Names, Rec.Name);
+      until not FindNext(Rec);
+    finally
+      FindClose(Rec);
+    end;
+  end;
+  if GetArrayLength(Names) = 0 then
+    exit;
+  for I := 0 to GetArrayLength(Names) - 1 do
+  begin
+    Src := LegacyDir + '\' + Names[I];
+    Dest := TargetDir + '\' + Names[I];
+    if FileExists(Dest) then
+      Continue;
+    Staged := Dest + '.download';
+    DeleteFile(Staged);
+    if CopyFile(Src, Staged, False) and RenameFile(Staged, Dest) then
+      Log('DownloadAssistant: resumed legacy partial ' + Names[I])
+    else
+      DeleteFile(Staged);
+  end;
+end;
+
 { בונה את תור ההורדה: מה שכבר במטמון ומאומת אינו נכנס אליו. }
 function BuildQueue(): Boolean;
 var
@@ -3603,6 +4433,7 @@ begin
   JoinCopyLeft := 0;
   JoinHashLeft := 0;
   Result := True;
+  PruneManagedCache();
 
   WorkPage.SetText(CustomMessage('CheckingCached'), '');
   WorkPage.Show;
@@ -3629,6 +4460,7 @@ begin
           First := AssetPartStart[A];
           for P := First + Consumed to First + AssetPartCount[A] - 1 do
           begin
+            AdoptLegacyCacheFile(PartName[P], PartSize[P], PartSha[P]);
             if CachedFileIsGood(PartName[P], PartSize[P], PartSha[P]) then
               Continue;
             Url := AssetUrl(AssetRepo[A], AssetTag[A], PartName[P]);
@@ -3643,6 +4475,7 @@ begin
         end
         else
         begin
+          AdoptLegacyCacheFile(AssetName[A], AssetSize[A], AssetSha[A]);
           if CachedFileIsGood(AssetName[A], AssetSize[A], AssetSha[A]) then
             Continue;
           Url := AssetUrl(AssetRepo[A], AssetTag[A], AssetName[A]);
@@ -3658,9 +4491,12 @@ begin
     end;
     if ZmanenuSelected() then
       for Z := 0 to GetArrayLength(ZmanenuName) - 1 do
+      begin
+        AdoptLegacyCacheFile(ZmanenuName[Z], ZmanenuSize[Z], ZmanenuSha[Z]);
         if not CachedFileIsGood(ZmanenuName[Z], ZmanenuSize[Z], ZmanenuSha[Z]) then
           QueueAdd(ZmanenuUrl[Z], ZmanenuName[Z], ZmanenuSha[Z],
             CustomMessage('ZmanenuName'), ZmanenuSize[Z]);
+      end;
   finally
     WorkPage.Hide;
   end;
@@ -4098,10 +4934,12 @@ begin
   end;
 end;
 
+#include "download_assistant_deferred_index.iss"
+
 function PrepareOutput(): Boolean;
 var
   C, A, P, Z, Produced: Integer;
-  Notes, PartsNote, SingleName, JoinNote, FirstExe, Folder: String;
+  Notes, PartsNote, SingleName, JoinNote, FirstExe, Folder, ZmanenuFolder: String;
   Done, Total: Int64;
   OutputNotes: TArrayOfString;
 begin
@@ -4111,6 +4949,7 @@ begin
   SingleName := '';
   JoinNote := '';
   FirstExe := '';
+  ZmanenuFolder := '';
   Produced := 0;
   Done := 0;
   RunAfterExe := '';
@@ -4120,6 +4959,9 @@ begin
 
   WorkPage.Show;
   try
+    { במצב מחמיר: הקבצים שבמטמון נבדקים מול הרשימה החתומה לפני שמשתמשים בהם. }
+    if not StrictVerifyCache() then
+      exit;
     for C := 0 to GetArrayLength(CompId) - 1 do
     begin
       if not CompSelected[C] then
@@ -4196,10 +5038,10 @@ begin
     if ZmanenuSelected() then
     begin
       if IsThisComputerMode() then
-        Folder := ZmanenuDropDir()
+        ZmanenuFolder := ZmanenuDropDir()
       else
-        Folder := OutputDir();
-      if not PlaceZmanenu(Folder, Done, Total) then
+        ZmanenuFolder := OutputDir();
+      if not PlaceZmanenu(ZmanenuFolder, Done, Total) then
       begin
         LoadErrorMsg := CustomMessage('ErrorCopy');
         exit;
@@ -4218,6 +5060,19 @@ begin
   finally
     WorkPage.Hide;
   end;
+
+  { במצב מחמיר: אין דיווח הצלחה ואין כפתור התקנה לפני שהקבצים שהונחו נבדקו שוב. }
+  if not PrepareDeferredIndexOutput() then
+  begin
+    RunAfterExe := '';
+    exit;
+  end;
+  if not StrictVerifyOutput() then
+  begin
+    RunAfterExe := '';
+    exit;
+  end;
+  CleanupManagedCache(ZmanenuFolder);
 
   { הניסוח נגזר ממה שנוצר בפועל, ולא מהרכיב שנבחר. }
   ResultFile := '';
@@ -4345,6 +5200,30 @@ begin
   ShowFailure(FailureLoad);
 end;
 
+#ifdef DevVerifyDump
+procedure DevCacheProbe();
+var
+  Text, LeasePath: String;
+begin
+  Text := 'inside=' + DevWord(PathInsideCacheDir(DevParam('DevOut'))) + #10;
+  try
+    CacheBeginSession();
+    Text := Text + 'lease=' + DevWord(CacheSessionActive) + #10;
+    if CacheSessionActive then
+    begin
+      LeasePath := CachePath(CacheLeaseName);
+      Text := Text + 'locked=' + DevWord(CacheFileIsLocked(LeasePath)) + #10;
+    end;
+  finally
+    CacheEndSession();
+    CacheCloseMutex();
+  end;
+  if LeasePath <> '' then
+    Text := Text + 'released=' + DevWord(not FileExists(LeasePath)) + #10;
+  SaveStringToFile(DevParam('DevResult'), Utf8Encode(Text + 'done=1' + #10), False);
+end;
+#endif
+
 { לפני הצגת החלון אין כאן שום פנייה לרשת: המניפסט נטען ב"בואו נתחיל". }
 function InitializeSetup(): Boolean;
 begin
@@ -4352,6 +5231,13 @@ begin
 #ifdef DevSelectionDump
   if LoadReleaseManifest() then
     DumpSelections();
+  Result := False;
+#endif
+#ifdef DevVerifyDump
+  if DevParam('DevCacheProbe') = '1' then
+    DevCacheProbe()
+  else
+    DevVerifyRun();
   Result := False;
 #endif
 end;
@@ -4394,6 +5280,8 @@ procedure DeinitializeSetup();
 var
   ErrorCode: Integer;
 begin
+  CacheEndSession();
+  CacheCloseMutex();
   UiDeinitializeSetup();
   UiReleaseLanguageEvents();
   if (RevealPath = '') or not Assigned(RevealCheck) or
@@ -4505,14 +5393,24 @@ begin
   LoadErrorMsg := '';
   LoadErrorTech := '';
   StopRequested := False;
-  if not BuildQueue() or not RunDownloads() or not PrepareOutput() then
-  begin
-    if LoadErrorMsg = '' then
-      LoadErrorMsg := CustomMessage('ErrorPrepare');
-    if StopRequested then
-      ShowFailure(RunStopped)
-    else
-      ShowFailure(FailureRun);
-    Result := False;
+  try
+    CacheBeginSession();
+    if not CacheSessionActive then
+      LoadErrorTech := 'cannot acquire a download cache lease';
+    if CacheSessionActive and not CacheOutputIsSeparate() then
+      LoadErrorTech := 'the output directory overlaps the download cache or cannot be resolved';
+    if (LoadErrorTech <> '') or not BuildQueue() or not RunDownloads() or
+       not PrepareOutput() then
+    begin
+      if LoadErrorMsg = '' then
+        LoadErrorMsg := CustomMessage('ErrorPrepare');
+      if StopRequested then
+        ShowFailure(RunStopped)
+      else
+        ShowFailure(FailureRun);
+      Result := False;
+    end;
+  finally
+    CacheEndSession();
   end;
 end;

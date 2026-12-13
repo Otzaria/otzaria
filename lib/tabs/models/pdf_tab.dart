@@ -138,7 +138,24 @@ class PdfBookTab extends OpenedTab {
   PdfHeadings? pdfHeadings;
 
   /// Links for the current book
-  List<Link> links = [];
+  List<Link> _links = [];
+  List<Link> get links => _links;
+
+  set links(List<Link> value) {
+    _links = value;
+    _linkSourceBook = null;
+  }
+
+  TextBook? _linkSourceBook;
+
+  /// The text book that supplied this link list. Replacing the list without
+  /// source metadata clears this identity, including when restoring a tab.
+  TextBook? get linkSourceBook => _linkSourceBook;
+
+  void setLinksForSource(List<Link> value, {required TextBook sourceBook}) {
+    _links = value;
+    _linkSourceBook = sourceBook.copyWith();
+  }
 
   /// true כשהכרטיסייה מחזיקה את כל קישורי הספר, כדי שטעינת חלון לא תדרוס אותם.
   bool linksAreComplete = false;
@@ -154,6 +171,9 @@ class PdfBookTab extends OpenedTab {
 
   /// End line number in text for the current page (start of next page - 1)
   int? currentTextLineNumberEnd;
+
+  /// עמוד שטווח שורות הטקסט הנוכחי נפתר עבורו במיפוי מאומת.
+  int? currentTextLinePageNumber;
 
   /// Saved zoom level for restoration after rebuild
   double? savedZoom;

@@ -14,15 +14,19 @@ import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 String? sliceHtmlBySelection({
   required String html,
   required String selectedText,
-}) {
-  return sliceHtmlLinesBySelection(lines: [html], selectedText: selectedText);
-}
+  bool preferLiteral = false,
+}) => sliceHtmlLinesBySelection(
+  lines: [html],
+  selectedText: selectedText,
+  preferLiteral: preferLiteral,
+);
 
 /// חיתוך מתוך השורות שזוהו בבחירה. ההתאמה חייבת להגיע לשתי שורות הקצה.
 /// כל שורה מפוענחת בנפרד, כפי שהיא מוצגת בקורא.
 String? sliceHtmlLinesBySelection({
   required List<String> lines,
   required String selectedText,
+  bool preferLiteral = false,
 }) {
   if (lines.isEmpty || selectedText.trim().isEmpty) return null;
 
@@ -61,7 +65,7 @@ String? sliceHtmlLinesBySelection({
 
   final sourceText = rawText.toString();
   // פיסוק גלוי יכול להיות כל הטקסט המסומן בשורת קצה.
-  for (final literal in [if (lines.length > 1) true, false]) {
+  for (final literal in [if (preferLiteral || lines.length > 1) true, false]) {
     String? sliced;
     final ranges = <(int, int)>{};
     final sources = literal
@@ -290,7 +294,8 @@ bool _isWhitespace(int codeUnit) =>
     codeUnit == 0x09 || // טאב
     codeUnit == 0x0A || // מעבר שורה
     codeUnit == 0x0D || // גרירת שורה
-    codeUnit == 0xA0; // רווח קשיח
+    codeUnit == 0xA0 || // רווח קשיח
+    codeUnit == 0x2009; // רווח דק: removeVolwels בולע אותו סביב פסק
 
 /// תווים שהקורא עשוי להשמיט לגמרי: ניקוד וטעמים, וסימני הפיסוק
 /// ש-[text_utils.removePunctuation] מסיר.

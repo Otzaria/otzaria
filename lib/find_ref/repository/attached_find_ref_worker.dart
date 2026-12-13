@@ -46,6 +46,9 @@ class AttachedFindRefWorker {
   final Map<int, int> _epochs = {};
   int _generation = 0;
 
+  /// מאפשר לקורא עם תור משלו לבטל בקשות שטרם הגיעו ל-worker.
+  int get generation => _generation;
+
   /// מבטל את יתר העבודות של דורות ישנים באותו מאגר.
   void cancelSearchScope(int scope, int epoch) {
     _epochs[scope] = epoch;

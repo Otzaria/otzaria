@@ -197,7 +197,9 @@ void main() {
 
   group('שחזור טאב אינו נחטף על ידי ההעדפה השמורה', () {
     test('טאב שנשמר עם "ללא איחוד" נפתח בלי איחוד גם כשההעדפה מאחדת', () {
-      final saved = tabWith(const SearchConfiguration()).toJson();
+      final saved = tabWith(
+        const SearchConfiguration(sortBy: ResultsOrder.catalogue),
+      ).toJson();
       SearchDefaults.saveResultGroupingDefault(
         ResultGroupingMode.identicalText,
       );
@@ -207,6 +209,29 @@ void main() {
 
       expect(restored.searchBloc.state.resultGrouping, ResultGroupingMode.none);
       expect(restored.searchBloc.state.sortBy, ResultsOrder.catalogue);
+    });
+
+    test('מיון ברירת המחדל חל על שדה חסר או פגום בטאב ישן', () {
+      final saved = tabWith(
+        const SearchConfiguration(sortBy: ResultsOrder.catalogue),
+      ).toJson();
+
+      expect(
+        restore({...saved}..remove('sortBy')).searchBloc.state.sortBy,
+        ResultsOrder.generation,
+      );
+      for (final broken in [
+        null,
+        -1,
+        ResultsOrder.values.length,
+        'catalogue',
+      ]) {
+        expect(
+          restore({...saved, 'sortBy': broken}).searchBloc.state.sortBy,
+          ResultsOrder.generation,
+          reason: '$broken',
+        );
+      }
     });
 
     test('טאב שנשמר עם איחוד נפתח מאוחד גם כשההעדפה "ללא איחוד"', () {

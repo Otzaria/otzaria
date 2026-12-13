@@ -4,6 +4,8 @@ import 'package:otzaria/theme/theme_exports.dart';
 /// מצב טעינה: ספינר ממורכז, אופציונלית עם הודעה מתחתיו ([message]) ואייקון
 /// מערכת במרכז הטבעת ([icon]).
 /// בתוך שורה, ליד טקסט או בכפתור: [LoadingIndicator.inline] (16, עובי 2).
+/// בחלונית צרה עם הודעה, כמו חלוניות המפרשים: [LoadingIndicator.compact]
+/// (24, עובי 2, וההודעה מתחתיו בגודל `bodySmall`).
 /// לתוכן שעוד לא נטען: [SkeletonLines].
 class LoadingIndicator extends StatelessWidget {
   final double? strokeWidth;
@@ -37,8 +39,18 @@ class LoadingIndicator extends StatelessWidget {
       message = null,
       icon = null;
 
+  /// ספינר קטן עם הודעה מתחתיו, לחלונית צרה: 24, עובי 2, ממורכז.
+  const LoadingIndicator.compact({super.key, required String this.message})
+    : size = compactSize,
+      strokeWidth = compactStrokeWidth,
+      color = null,
+      value = null,
+      icon = null;
+
   static const double inlineSize = AppTokens.iconSM;
   static const double inlineStrokeWidth = 2;
+  static const double compactSize = AppTokens.iconLG;
+  static const double compactStrokeWidth = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -48,15 +60,31 @@ class LoadingIndicator extends StatelessWidget {
       valueColor: color != null ? AlwaysStoppedAnimation<Color>(color!) : null,
     );
 
+    final theme = Theme.of(context);
     if (size != null) {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: indicator,
+      final spinner = SizedBox(width: size, height: size, child: indicator);
+      if (message == null) return spinner;
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppTokens.spaceSM),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              spinner,
+              const SizedBox(height: AppTokens.spaceSM),
+              Text(
+                message!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
       );
     }
 
-    final theme = Theme.of(context);
     final ring = icon == null
         ? indicator
         : SizedBox.square(
@@ -100,6 +128,73 @@ class LoadingIndicator extends StatelessWidget {
   }
 }
 
+/// עוקב אחרי השלדים שמותקנים בכרטיס ומודיע כשהאחרון הוסר.
+class SkeletonLinesTracker {
+  final VoidCallback onEmpty;
+  int _mountedCount = 0;
+
+  SkeletonLinesTracker({required this.onEmpty});
+
+  bool get hasSkeletons => _mountedCount > 0;
+
+  void _mount() => _mountedCount++;
+
+  void _unmount() {
+    _mountedCount--;
+    if (_mountedCount == 0) onEmpty();
+  }
+}
+
+class SkeletonLinesObserver extends InheritedWidget {
+  final SkeletonLinesTracker tracker;
+
+  const SkeletonLinesObserver({
+    super.key,
+    required this.tracker,
+    required super.child,
+  });
+
+  @override
+  bool updateShouldNotify(SkeletonLinesObserver oldWidget) =>
+      tracker != oldWidget.tracker;
+}
+
+class _ObservedSkeletonLines extends StatefulWidget {
+  final SkeletonLinesTracker tracker;
+  final Widget child;
+
+  const _ObservedSkeletonLines({required this.tracker, required this.child});
+
+  @override
+  State<_ObservedSkeletonLines> createState() => _ObservedSkeletonLinesState();
+}
+
+class _ObservedSkeletonLinesState extends State<_ObservedSkeletonLines> {
+  @override
+  void initState() {
+    super.initState();
+    widget.tracker._mount();
+  }
+
+  @override
+  void didUpdateWidget(_ObservedSkeletonLines oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tracker != widget.tracker) {
+      oldWidget.tracker._unmount();
+      widget.tracker._mount();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.tracker._unmount();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// שורות שלד לתוכן שנטען. [widths] הם חלקים מרוחב המקום שהשורות קיבלו
 /// (לא מרוחב החלון), מיושרים לתחילת השורה.
 class SkeletonLines extends StatelessWidget {
@@ -119,7 +214,7 @@ class SkeletonLines extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.surfaceContainerHighest;
-    return Column(
+    final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -139,6 +234,13 @@ class SkeletonLines extends StatelessWidget {
             ),
           ),
       ],
+    );
+    final observer = context
+        .dependOnInheritedWidgetOfExactType<SkeletonLinesObserver>();
+    if (observer == null) return content;
+    return _ObservedSkeletonLines(
+      tracker: observer.tracker,
+      child: content,
     );
   }
 }

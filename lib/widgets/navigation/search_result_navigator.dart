@@ -7,8 +7,8 @@ import 'package:otzaria/theme/theme_exports.dart';
 /// רכיב בשדה החיפוש, בסרגל התוצאות של חלונית החיפוש ובסרגלי ההתאמות.
 ///
 /// [current] (מ-1) ו-[total] מציגים מונה "3/12"; null = בלי מונה. [label]
-/// נכתב לפני המונה ("במפרשים: 3/12"). [counter] מחליף את המונה, למשל ברשימה
-/// נפתחת. [onPrevious]/[onNext] null מציגים את הכפתור כמושבת.
+/// נכתב לפני המונה ("במפרשים: 3/12"), ובלי מונה מוצג לבדו. [counter] מחליף
+/// את המונה, למשל ברשימה נפתחת. [onPrevious]/[onNext] null מציגים את הכפתור כמושבת.
 /// [axis] אופקי — חצים לצדדים, לדפדוף בין עמודים.
 class SearchResultNavigator extends StatelessWidget {
   static const double buttonSize = 32;
@@ -49,14 +49,19 @@ class SearchResultNavigator extends StatelessWidget {
     final vertical = axis == Axis.vertical;
     final current = this.current;
     final total = this.total;
+    final text = current == null || total == null
+        ? label
+        : label == null
+        ? '$current/$total'
+        : '$label: $current/$total';
     final Widget? counterWidget =
         counter ??
-        (current == null || total == null
+        (text == null
             ? null
             : Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Text(
-                  label == null ? '$current/$total' : '$label: $current/$total',
+                  text,
                   style: TextStyle(
                     fontSize: AppTokens.fontMD,
                     fontWeight: FontWeight.w500,

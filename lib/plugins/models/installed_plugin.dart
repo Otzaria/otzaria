@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 
+enum PluginWindowsStorageOrigin { isolated, legacyFile, legacyHeadless }
+
 class InstalledPlugin {
   final String pluginId;
   final String name;
@@ -33,6 +35,22 @@ class InstalledPlugin {
   final PluginManifest manifest;
   final DateTime installedAt;
   final DateTime updatedAt;
+
+  final PluginWindowsStorageOrigin? windowsStorageOrigin;
+
+  /// Recorded only for new Linux disk installs. Older builds wrote
+  /// [windowsStorageOrigin] on all platforms regardless of the origin used.
+  final bool linuxIsolatedStorage;
+
+  /// Existing rows predate this field. Resolve it using their previous entry
+  /// type on the first update so future manifest changes keep the origin.
+  PluginWindowsStorageOrigin get resolvedWindowsStorageOrigin =>
+      windowsStorageOrigin ??
+      (isLocalhostDev
+          ? PluginWindowsStorageOrigin.isolated
+          : manifest.headless
+          ? PluginWindowsStorageOrigin.legacyHeadless
+          : PluginWindowsStorageOrigin.legacyFile);
   final String sourceType;
   final String? devRootPath;
 
@@ -103,6 +121,8 @@ class InstalledPlugin {
     required this.manifest,
     required this.installedAt,
     required this.updatedAt,
+    this.windowsStorageOrigin,
+    this.linuxIsolatedStorage = false,
     this.sourceType = 'packaged',
     this.devRootPath,
     this.userOrder,
@@ -128,6 +148,10 @@ class InstalledPlugin {
       manifest: manifest,
       installedAt: DateTime.parse(map['installed_at'] as String),
       updatedAt: DateTime.parse(map['updated_at'] as String),
+      windowsStorageOrigin: PluginWindowsStorageOrigin.values
+          .where((origin) => origin.name == map['windows_storage_origin'])
+          .firstOrNull,
+      linuxIsolatedStorage: map['linux_isolated_storage'] == 1,
       sourceType: map['source_type'] as String? ?? 'packaged',
       devRootPath: map['dev_root_path'] as String?,
       userOrder: map['user_order'] as int?,
@@ -149,6 +173,8 @@ class InstalledPlugin {
       'manifest_json': jsonEncode(manifest.toJson()),
       'installed_at': installedAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
+      'windows_storage_origin': windowsStorageOrigin?.name,
+      'linux_isolated_storage': linuxIsolatedStorage ? 1 : 0,
       'source_type': sourceType,
       'dev_root_path': devRootPath,
       'user_order': userOrder,
@@ -195,6 +221,10 @@ class InstalledPlugin {
       manifest: manifest ?? this.manifest,
       installedAt: installedAt ?? this.installedAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      windowsStorageOrigin: manifest == null
+          ? windowsStorageOrigin
+          : resolvedWindowsStorageOrigin,
+      linuxIsolatedStorage: linuxIsolatedStorage,
       sourceType: sourceType ?? this.sourceType,
       devRootPath: clearDevRootPath ? null : (devRootPath ?? this.devRootPath),
       userOrder: clearUserOrder ? null : (userOrder ?? this.userOrder),

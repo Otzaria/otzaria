@@ -250,6 +250,46 @@ void main() {
     expect(_chipItems(tester), ['חסידות', 'קבלה']);
   });
 
+  testWidgets('גאונים מופיעים לפני ראשונים ומסננים לפי שיוך הספר', (
+    tester,
+  ) async {
+    final library = Library(categories: []);
+    final state = LibraryState(
+      library: library,
+      currentCategory: library,
+      searchResults: [
+        TextBook(title: 'האמונות והדעות', topics: 'מחשבת ישראל, גאונים'),
+        TextBook(title: 'רמב"ם', topics: 'ראשונים'),
+        TextBook(title: 'דברי גאונים', topics: 'אחרונים'),
+      ],
+      searchQuery: 'ספר',
+    );
+    final states = await _pump(tester, state);
+    expect(_chipItems(tester), ['גאונים', 'ראשונים', 'אחרונים']);
+
+    states.add(
+      state.copyWith(
+        searchResults: state.searchResults,
+        selectedTopics: ['גאונים'],
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(_chipItems(tester), ['גאונים', 'ראשונים', 'אחרונים']);
+    expect(
+      tester
+          .widget<FilterChipsSelector<String>>(
+            find.byType(FilterChipsSelector<String>),
+          )
+          .selectedItems,
+      ['גאונים'],
+    );
+    expect(find.text('האמונות והדעות'), findsOneWidget);
+    expect(find.text('רמב"ם'), findsNothing);
+    expect(find.text('דברי גאונים'), findsNothing);
+  });
+
   testWidgets('מטמון הנושאים מתעדכן אחרי רענון וניקוי חיפוש', (tester) async {
     final oldLibrary = Library(categories: []);
     final oldResults = <Book>[

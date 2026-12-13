@@ -45,6 +45,8 @@ bool shouldRebuildIgnoringSelection(
       selectedIndex: previous.selectedIndex,
       clearSelectedIndex: previous.selectedIndex == null,
       selectedIndices: previous.selectedIndices,
+      selectedHeadingSectionEnd: previous.selectedHeadingSectionEnd,
+      clearSelectedHeadingSection: previous.selectedHeadingSectionEnd == null,
     ),
   );
 }

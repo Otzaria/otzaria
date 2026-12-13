@@ -3,6 +3,8 @@
 class PluginLoadGeneration {
   int _current = 0;
 
+  int get current => _current;
+
   /// נקרא ב-onLoadStart: הזרימה הפעילה, אם יש, כבר אינה של הדף הנוכחי.
   void invalidate() => _current++;
 

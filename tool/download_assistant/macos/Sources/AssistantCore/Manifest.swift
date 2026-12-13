@@ -6,11 +6,14 @@ public struct AssistantError: Error, Equatable {
     public let technical: String
     /// הבקשה לא הגיעה לשרת כלל (אין רשת, שם שאינו נפתר) — הממשק מציג "אין חיבור לאינטרנט".
     public let offline: Bool
+    /// נעצר באימות החתימה של ה-release: הממשק מסביר שזה לא תקלת רשת ושלא נשמר דבר.
+    public let signature: Bool
 
-    public init(_ message: String, technical: String, offline: Bool = false) {
+    public init(_ message: String, technical: String, offline: Bool = false, signature: Bool = false) {
         self.message = message
         self.technical = technical
         self.offline = offline
+        self.signature = signature
     }
 
     /// שגיאות URLSession שפירושן שאין חיבור — כמו קודי WinHTTP שהמסייע ל-Windows מזהה.
@@ -33,6 +36,23 @@ public struct AssistantError: Error, Equatable {
     public static let writeJoinedFailed = "לא ניתן היה לכתוב את הקובץ המאוחד. ייתכן שאין מספיק מקום פנוי."
     public static let joinedDamaged = "הקובץ המאוחד נמצא פגום ולכן לא נשמר."
 
+    // אימות חתימות (ReleaseVerification.swift). כל אחד מהם עוצר את ההורדה: אין המשך בלי אימות.
+    public static let verifyUnsigned = "הגרסה אינה חתומה (חסר קובץ חתימה), ולכן ההורדה נעצרה."
+    public static let verifyBadSignature = "חתימת הגרסה אינה תקינה, ולכן ההורדה נעצרה."
+    public static let verifyUntrustedKey =
+        "הגרסה נחתמה במפתח שאינו מהמפתחות המהימנים של אוצריא, ולכן ההורדה נעצרה."
+    public static let verifyMismatch =
+        "תוכן הגרסה או אחד הקבצים אינו תואם לרשימה החתומה, ולכן ההורדה נעצרה."
+    public static let verifyWrongRelease = "הרשימה החתומה אינה שייכת לגרסה הזאת של אוצריא, ולכן ההורדה נעצרה."
+    public static let verifyMalformed = "אחת הרשימות החתומות של הגרסה פגומה, ולכן ההורדה נעצרה."
+    public static let verifyRollback = "זו גרסה ישנה מהגרסה המותקנת, ולכן ההורדה נעצרה."
+    public static let verifyUnreadable = "לא ניתן היה לקרוא קובץ לצורך בדיקת החתימה, ולכן ההורדה נעצרה."
+    public static let verifyToolMissing =
+        "רכיב בדיקת החתימות חסר במסייע, ולכן ההורדה נעצרה. יש להוריד את המסייע מחדש מאתר אוצריא."
+    public static let verifyToolFailed = "בדיקת החתימות לא הצליחה לפעול, ולכן ההורדה נעצרה."
+    public static let verifyBadConfiguration =
+        "הגדרת מפתחות האימות במסייע פגומה, ולכן ההורדה נעצרה. יש להוריד את המסייע מחדש מאתר אוצריא."
+
     /// כל משפט שהלוגיקה מציגה, ובאנגלית — בשביל ממשק באנגלית. משפט שאינו כאן מוצג כפי שהוא.
     public static let english: [String: String] = [
         fileUnavailable: "Can't prepare the installation because one of the required files isn't available.",
@@ -44,6 +64,17 @@ public struct AssistantError: Error, Equatable {
         downloadDamaged: "One of the downloaded files was damaged, so it wasn't saved.",
         writeJoinedFailed: "Couldn't write the joined file. There may not be enough free space.",
         joinedDamaged: "The joined file was damaged, so it wasn't saved.",
+        verifyUnsigned: "The release isn't signed (a signature file is missing), so the download was stopped.",
+        verifyBadSignature: "The release signature is not valid, so the download was stopped.",
+        verifyUntrustedKey: "The release was signed with a key that isn't one of Otzaria's trusted keys, so the download was stopped.",
+        verifyMismatch: "The contents of the release or one of its files doesn't match the signed list, so the download was stopped.",
+        verifyWrongRelease: "The signed list doesn't belong to this Otzaria release, so the download was stopped.",
+        verifyMalformed: "One of the release's signed lists is damaged, so the download was stopped.",
+        verifyRollback: "This is an older version than the installed one, so the download was stopped.",
+        verifyUnreadable: "A file couldn't be read for the signature check, so the download was stopped.",
+        verifyToolMissing: "The signature-checking component is missing from the assistant, so the download was stopped. Download the assistant again from the Otzaria site.",
+        verifyToolFailed: "The signature check couldn't run, so the download was stopped.",
+        verifyBadConfiguration: "The assistant's verification-key setting is damaged, so the download was stopped. Download the assistant again from the Otzaria site.",
     ]
 
     public func message(english: Bool) -> String {

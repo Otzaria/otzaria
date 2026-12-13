@@ -12,6 +12,7 @@ import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/overlay_scroll_anchor.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/theme/app_shadows.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 
 /// חלונית צפה עם תצוגה מקדימה של מפרש, שנפתחת בריחוף או בלחיצה על עוגן-מילה,
 /// או לצד פריט בתפריט הקשר ([showBesideMenuItem]).
@@ -67,6 +68,7 @@ class LinkPreviewOverlay {
   static void showContent(
     BuildContext context, {
     required WidgetBuilder contentBuilder,
+    DeferredAppSelectionActionBuilder? deferredSelectionAction,
     required Offset globalPosition,
     VoidCallback? onDismissed,
     bool hoverMode = false,
@@ -74,6 +76,7 @@ class LinkPreviewOverlay {
     _show(
       context,
       contentBuilder: contentBuilder,
+      deferredSelectionAction: deferredSelectionAction,
       anchorPosition: globalPosition,
       onDismissed: onDismissed,
       hoverMode: hoverMode,
@@ -117,6 +120,7 @@ class LinkPreviewOverlay {
   static Object? _show(
     BuildContext context, {
     required WidgetBuilder contentBuilder,
+    DeferredAppSelectionActionBuilder? deferredSelectionAction,
     required Offset anchorPosition,
     Rect? anchorRect,
     _PanelStyle style = const _PanelStyle.floating(),
@@ -147,6 +151,7 @@ class LinkPreviewOverlay {
       builder: (_) => _LinkPreviewPanel(
         slot: slot,
         contentBuilder: contentBuilder,
+        deferredSelectionAction: deferredSelectionAction,
         anchorPosition: anchorPosition,
         anchorRect: anchorRect,
         style: style,
@@ -248,12 +253,12 @@ class _PanelStyle {
   Color color(ColorScheme colorScheme) =>
       _inMenu ? colorScheme.surfaceContainer : colorScheme.surfaceContainerHigh;
 
-  ShapeBorder shape(ColorScheme colorScheme) => RoundedRectangleBorder(
-    borderRadius: AppTokens.borderRadiusAll,
-    side: _inMenu
-        ? BorderSide(color: colorScheme.outlineVariant)
-        : BorderSide.none,
-  );
+  ShapeBorder shape(BuildContext context) => _inMenu
+      ? RoundedRectangleBorder(
+          borderRadius: AppTokens.borderRadiusAll,
+          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+        )
+      : AppSurfaces.raisedShape(context);
 }
 
 /// תוכן תצוגה מקדימה להערה המוטמעת בגוף הספר.
@@ -313,6 +318,7 @@ class InlineBookNotePreviewContent extends StatelessWidget {
 class _LinkPreviewPanel extends StatefulWidget {
   final _PreviewSlot slot;
   final WidgetBuilder contentBuilder;
+  final DeferredAppSelectionActionBuilder? deferredSelectionAction;
   final Offset anchorPosition;
 
   /// כשמסופק — החלונית מוצבת לצד המלבן (פריט תפריט) ולא ליד נקודה.
@@ -334,6 +340,7 @@ class _LinkPreviewPanel extends StatefulWidget {
   const _LinkPreviewPanel({
     required this.slot,
     required this.contentBuilder,
+    this.deferredSelectionAction,
     required this.anchorPosition,
     required this.onDismiss,
     this.anchorRect,
@@ -539,7 +546,10 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
     final style = widget.style;
     final content = Padding(
       padding: style.padding,
-      child: AppSelectionArea(child: Builder(builder: widget.contentBuilder)),
+      child: AppSelectionArea(
+        deferredActionBuilder: widget.deferredSelectionAction,
+        child: Builder(builder: widget.contentBuilder),
+      ),
     );
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -617,7 +627,7 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
                         elevation: AppTokens.elevation2,
                         shadowColor: AppShadows.color(colorScheme),
                         color: style.color(colorScheme),
-                        shape: style.shape(colorScheme),
+                        shape: style.shape(context),
                         clipBehavior: Clip.antiAlias,
                         child: _buildPanelChild(maxWidth, maxHeight),
                       ),

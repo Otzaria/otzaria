@@ -13,6 +13,8 @@ import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_blo
 import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/settings/services/custom_folders/android_folder_import_channel.dart';
 import 'package:otzaria/settings/services/custom_folders/personal_books_import_service.dart';
+import 'package:otzaria/settings/widgets/emphasized_settings_text.dart';
+import 'package:otzaria/settings/widgets/personal_books_storage_note.dart';
 import 'package:otzaria/settings/services/orphan_library_service.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
 import 'package:otzaria/utils/file/document_format.dart';
@@ -105,6 +107,7 @@ class _PersonalBooksImportPanelState extends State<PersonalBooksImportPanel> {
             windowsOptions: modalWindowsOptions(context),
             linuxOptions: kModalLinuxOptions,
           ),
+          directoryPurpose: 'personal-books.import',
         )) ??
         [];
     return files.map((f) => f.path).whereType<String>().toList();
@@ -135,16 +138,28 @@ class _PersonalBooksImportPanelState extends State<PersonalBooksImportPanel> {
       UiSnack.show(SettingsMessages.folderHasNoBooks);
       return null;
     }
+    final copyPrompt = context.settingsText(
+      'נמצאו {count} קבצי ספרים ({size}). להעתיק אותם לספרייה?',
+      args: {
+        'count': scan.fileCount,
+        'size': OrphanLibraryService.formatBytes(scan.totalBytes),
+      },
+    );
+    final storageNote = personalBooksStorageNote(context);
     final confirmed = await showTwoActionsDialog(
       context: context,
       title: context.settingsText('ייבוא תיקייה'),
       icon: FluentIcons.arrow_import_24_regular,
-      content: context.settingsText(
-        'נמצאו {count} קבצי ספרים ({size}). להעתיק אותם לספרייה?',
-        args: {
-          'count': scan.fileCount,
-          'size': OrphanLibraryService.formatBytes(scan.totalBytes),
-        },
+      customContent: SingleChildScrollView(
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: copyPrompt),
+              const TextSpan(text: '\n\n'),
+              emphasizedSettingsText(storageNote.text, storageNote.emphasis),
+            ],
+          ),
+        ),
       ),
       cancelText: context.settingsText('ביטול'),
       confirmText: context.settingsText('ייבא'),
@@ -233,7 +248,7 @@ class _PersonalBooksImportPanelState extends State<PersonalBooksImportPanel> {
     final title = p.basenameWithoutExtension(file.path);
     final confirmed = await showWarningDialog(
       context: context,
-      title: context.settingsText('מחיקת ספר'),
+      title: context.settingsText('למחוק את הספר?'),
       content: context.settingsText(
         'האם למחוק את "{title}" מהספרים האישיים?',
         args: {'title': title},

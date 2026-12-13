@@ -1,0 +1,166 @@
+name: Otzaria permanent Windows SDK integration
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/actions/setup-flutter/**'
+      - '.github/actions/patched-flutter-engine/**'
+      - '.github/otzaria-engine/**'
+      - '.github/otzaria-sdk.json'
+      - '.github/scripts/patched-engine-release*'
+      - '.github/workflows/build-and-announce.yml'
+      - '.github/workflows/otzaria-permanent-sdk-integration.yml'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/windows_sdk*'
+      - 'tool/ci/windows_engine_overlay.py'
+      - 'tool/ci/validate_otzaria_windows_release.py'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'windows/**'
+  pull_request:
+    branches: [dev]
+    paths:
+      - '.github/actions/setup-flutter/**'
+      - '.github/actions/patched-flutter-engine/**'
+      - '.github/otzaria-engine/**'
+      - '.github/otzaria-sdk.json'
+      - '.github/scripts/patched-engine-release*'
+      - '.github/workflows/build-and-announce.yml'
+      - '.github/workflows/otzaria-permanent-sdk-integration.yml'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/windows_sdk*'
+      - 'tool/ci/windows_engine_overlay.py'
+      - 'tool/ci/validate_otzaria_windows_release.py'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'windows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: otzaria-permanent-sdk-integration-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: 'true'
+  BOT: 'true'
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  DART_SUPPRESS_ANALYTICS: 'true'
+  FLUTTER_WINDOWING: 'false'
+  FLUTTER_WINDOWS: 'true'
+  CARGO_BUILD_JOBS: '2'
+  CMAKE_BUILD_PARALLEL_LEVEL: '4'
+  UseMultiToolTask: 'true'
+  EnforceProcessCountAcrossBuilds: 'true'
+  GIT_CONFIG_COUNT: '4'
+  GIT_CONFIG_KEY_0: core.longpaths
+  GIT_CONFIG_VALUE_0: 'true'
+  GIT_CONFIG_KEY_1: core.autocrlf
+  GIT_CONFIG_VALUE_1: 'false'
+  GIT_CONFIG_KEY_2: core.eol
+  GIT_CONFIG_VALUE_2: lf
+  GIT_CONFIG_KEY_3: core.symlinks
+  GIT_CONFIG_VALUE_3: 'false'
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  app:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: Build Otzaria with permanent SDK (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2025
+            rust-host: x86_64-pc-windows-msvc
+          - arch: arm64
+            runner: windows-11-arm
+            rust-host: aarch64-pc-windows-msvc
+    env:
+      FLUTTER_HOST_ARCH: ${{ matrix.arch }}
+      RUSTUP_TOOLCHAIN: 1.99.0-${{ matrix.rust-host }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the integration source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Require the native Windows host
+        run: |
+          $actual = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+          if ($actual -cne '${{ matrix.arch }}') { throw "Expected native ${{ matrix.arch }} host, got $actual" }
+          "PUB_CACHE=$(Join-Path $env:RUNNER_TEMP 'otzaria-integration-pub-cache')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install the permanent SDK with the production action
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+          cache: 'true'
+          cache-suffix: permanent-release-integration
+
+      - name: Verify the custom engine with the production action
+        uses: ./.github/actions/patched-flutter-engine
+        with:
+          arch: ${{ matrix.arch }}
+
+      # An already overlaid SDK must remain verified on reuse; it must never
+      # become the saved stock engine or receive the obsolete engine overlay.
+      - name: Reuse and verify the installed SDK
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+          cache: 'true'
+          cache-suffix: permanent-release-integration
+
+      - name: Recheck engine identity after SDK reuse
+        uses: ./.github/actions/patched-flutter-engine
+        with:
+          arch: ${{ matrix.arch }}
+
+      - name: Install the validated native Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: 1.99.0-${{ matrix.rust-host }}
+          targets: ${{ matrix.rust-host }}
+
+      - name: Build the real Otzaria app and verify its whole Release bundle
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = Join-Path $env:RUNNER_TEMP 'otzaria-permanent-sdk-result'
+          python tool/ci/validate_otzaria_windows_release.py --build --arch '${{ matrix.arch }}' --project-root . --evidence (Join-Path $output 'evidence') --package-dir (Join-Path $output 'package')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve the complete verified application bundle
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-permanent-sdk-windows-${{ matrix.arch }}
+          path: ${{ runner.temp }}/otzaria-permanent-sdk-result/package/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Preserve SDK identity, source and bundle evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-permanent-sdk-integration-evidence-${{ matrix.arch }}
+          path: ${{ runner.temp }}/otzaria-permanent-sdk-result/evidence/
+          if-no-files-found: warn
+          retention-days: 30

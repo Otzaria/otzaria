@@ -56,11 +56,21 @@ void main() {
     });
 
     test('חיפוש בתוך ספר לוקח את המרווח של מצב ברירת המחדל', () {
-      SearchDefaults.saveDistanceDefault(3, mode: SearchMode.advanced);
-      SearchDefaults.saveModeDefault(SearchMode.advanced);
+      SearchDefaults.saveDistanceDefault(
+        3,
+        mode: SearchMode.advanced,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveModeDefault(
+        SearchMode.advanced,
+        scope: SearchDefaultsScope.inBook,
+      );
       expect(InBookSearchSettings.savedDefaults().distance, 3);
 
-      SearchDefaults.saveModeDefault(SearchMode.exact);
+      SearchDefaults.saveModeDefault(
+        SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
       expect(InBookSearchSettings.savedDefaults().distance, 0);
     });
 

@@ -18,11 +18,13 @@ import 'package:otzaria/widgets/lists/list_search_match.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import '../helpers/seforim_fixture_db.dart';
+import 'support/alias_rules_fixture.dart';
 
 class _MockDataRepository extends Mock implements DataRepository {}
 
 /// אותו כינוי נגזר ("פיה"מ סוכה") מזהה את אותו ספר בכל הצרכנים — גם כשהספר
-/// ממסד מצורף שאין בו טבלת `book_acronym`, וגם כשהוא ספר אישי.
+/// ממסד מצורף שאין בו טבלת `book_acronym`, וגם כשהוא ספר אישי: הכללים הם של
+/// המסד הראשי.
 const _slug = 'lib-a';
 const _bookId = SeforimFixtureIds.rashiId;
 const _title = 'רמב"ם על משנה סוכה';
@@ -42,7 +44,9 @@ void main() {
     previousRegistry = AttachedLibraryRegistry.instance;
     registry = AttachedLibraryRegistry(idleTimeout: null);
     AttachedLibraryRegistry.instance = registry;
-    AcronymsCache.instance.clear();
+    AcronymsCache.instance
+      ..clear()
+      ..setAcronymsForTesting(const {}, aliasRules: fixtureAliasRules());
 
     final path = SeforimFixtureDb.create(tempDir, SeforimFixtureVariant.full);
     final db = sqlite3.sqlite3.open(path);
@@ -92,6 +96,7 @@ void main() {
       0,
       book,
       acronymsFor: AcronymsCache.instance.acronymsFor,
+      aliasRules: AcronymsCache.instance.aliasRules,
       eraOrderForId: (_, _) => 5,
     );
     final matches = PreparedBookSearchIndex([entry]).search(
@@ -125,6 +130,64 @@ void main() {
       FacetHelper.buildBookFacet(FacetHelper.resolveCategoryPath(book), book),
     ]);
   });
+
+  for (final canonical in [false, true]) {
+    test(
+      'צמצום @שם שומר את הבעלות של ${canonical ? 'כותרת' : 'כינוי מפורש'}',
+      () {
+        final owner = TextBook(id: 2, title: canonical ? _query : 'ספר אחר');
+        final derived = TextBook(
+          id: 1,
+          title: _title,
+          categoryPath: '/פירושים',
+        );
+        final longer = TextBook(id: 3, title: '$_title מבוא');
+        final titleMatch = TextBook(id: 4, title: 'ביאור $_query');
+        final literalMatch = TextBook(id: 5, title: 'חיבור נוסף');
+        AcronymsCache.instance.setAcronymsForTesting({
+          if (!canonical) 2: [_query],
+          5: ['כללי $_query'],
+        }, aliasRules: fixtureAliasRules());
+        Category category(String title, List<Book> books) => Category(
+          title: title,
+          description: '',
+          shortDescription: '',
+          order: 0,
+          subCategories: const [],
+          books: books,
+          parent: null,
+        );
+        final library = Library(
+          categories: [
+            category('פירושים', [derived]),
+            category('ספרים אחרים', [owner, longer, titleMatch, literalMatch]),
+          ],
+        );
+        String facet(Book book) => FacetHelper.buildBookFacet(
+          FacetHelper.resolveCategoryPath(book),
+          book,
+        );
+        expect(parseCategoryQuery('מילה@$_query', library).facets, [
+          facet(owner),
+          if (!canonical) ...[facet(titleMatch), facet(literalMatch)],
+        ]);
+        expect(
+          parseCategoryQuery('מילה@פיה"מ', library).facets,
+          unorderedEquals([
+            facet(derived),
+            facet(longer),
+            facet(owner),
+            facet(titleMatch),
+            facet(literalMatch),
+          ]),
+        );
+        expect(
+          parseCategoryQuery('מילה@פירושים/$_query', library).facets,
+          [facet(derived)],
+        );
+      },
+    );
+  }
 
   for (final listBook in [
     book,

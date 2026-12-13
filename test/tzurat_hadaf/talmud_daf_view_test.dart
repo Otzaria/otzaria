@@ -1,3 +1,4 @@
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,8 @@ import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
@@ -28,6 +31,7 @@ ThemeData _theme(Brightness b) => AppThemeData.light(
 );
 
 void main() {
+  setUpAll(() async => Settings.init(cacheProvider: _MemoryCacheProvider()));
   late FakeDafSource source;
   late List<TalmudDafRef> changes;
 
@@ -43,8 +47,14 @@ void main() {
     TalmudDafSourceOpener? open,
     String tract = 'ברכות',
     void Function(bool zoomIn)? onHostZoom,
+    DafReaderCommands? commands,
+    bool reducedMotion = false,
   }) => MaterialApp(
     theme: _theme(brightness),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: reducedMotion),
+      child: child!,
+    ),
     home: Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -58,6 +68,7 @@ void main() {
               loadFonts: () async => fakeFonts,
             ),
             prefetchRadius: 1,
+            commands: commands,
             onPageChanged: changes.add,
           ),
         ),
@@ -74,8 +85,159 @@ void main() {
   TalmudDafPagerState pager(WidgetTester tester) =>
       tester.state<TalmudDafPagerState>(find.byType(TalmudDafPager));
 
+  Finder currentDafPageView(WidgetTester tester) {
+    final cache = pager(tester).cache;
+    final current = cache.peek(cache.current);
+    return find.byWidgetPredicate(
+      (widget) => widget is DafPageView && identical(widget.page, current),
+    );
+  }
+
   String shownStem(WidgetTester tester) =>
-      tester.widget<DafPageView>(find.byType(DafPageView)).page.page.page;
+      tester.widget<DafPageView>(currentDafPageView(tester)).page.page.page;
+
+  for (final layout in [DafBookLayout.single, DafBookLayout.pairs]) {
+    testWidgets('rapid navigation settles once in ${layout.name}', (
+      tester,
+    ) async {
+      source = FakeDafSource({
+        'ברכות': [
+          for (var daf = 2; daf <= 30; daf++)
+            for (final bet in [false, true])
+              TalmudDafPosition(daf, isAmudBet: bet).stem,
+        ],
+      });
+      final commands = DafReaderCommands();
+      addTearDown(commands.dispose);
+      await tester.pumpWidget(app(commands: commands));
+      await settle(tester);
+      commands.setLayout(layout);
+      await settle(tester);
+      changes.clear();
+      var scrollChanges = 0;
+      if (layout == DafBookLayout.single) {
+        tester
+            .widget<DafContinuousView>(find.byType(DafContinuousView))
+            .controller
+            .addListener(() => scrollChanges++);
+      }
+      for (var i = 0; i < 12; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      }
+      final expected = layout == DafBookLayout.single ? 'ח-ב' : 'ג-א';
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(shownStem(tester), expected);
+      if (layout == DafBookLayout.single) {
+        expect(
+          scrollChanges,
+          lessThanOrEqualTo(1),
+          reason: 'one scroll for the final target per frame',
+        );
+      }
+      final settledChanges = changes.length;
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+      expect(shownStem(tester), expected);
+      expect(
+        changes.length,
+        settledChanges,
+        reason: 'no old turns replay after input ends',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    });
+  }
+
+  testWidgets('layout switch during burst keeps latest target', (tester) async {
+    source = FakeDafSource({
+      'ברכות': [
+        for (var daf = 2; daf <= 30; daf++)
+          for (final bet in [false, true])
+            TalmudDafPosition(daf, isAmudBet: bet).stem,
+      ],
+    });
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands));
+    await settle(tester);
+    commands.setLayout(DafBookLayout.pairs);
+    await settle(tester);
+    for (var i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    }
+    commands.setLayout(DafBookLayout.single);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(shownStem(tester), 'ג-א');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await settle(tester);
+    expect(shownStem(tester), 'ג-ב');
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+    expect(shownStem(tester), 'ג-ב');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('mixed page sizes stop moving after one scroll', (tester) async {
+    source = _MixedSizeSource();
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands));
+    await settle(tester);
+    for (var i = 0; i < 5; i++) {
+      commands.zoomOut();
+      await settle(tester);
+    }
+    final scroll = pager(tester).continuousController;
+    scroll.jumpToPage(18);
+    await settle(tester);
+    scroll.scrollBy(150);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    final offsets = <double>[];
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      offsets.add(scroll.offset);
+    }
+    expect(
+      offsets.toSet().length,
+      1,
+      reason: 'no geometry feedback while idle: $offsets',
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('host navigation commands move the actual rendered pages', (
+    tester,
+  ) async {
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands));
+    await settle(tester);
+    commands.lastPage();
+    await settle(tester);
+    expect(shownStem(tester), 'ד-ב');
+    commands.firstPage();
+    await settle(tester);
+    expect(shownStem(tester), 'ב-א');
+    commands.nextPage();
+    await settle(tester);
+    expect(shownStem(tester), 'ב-ב');
+    commands.previousPage();
+    await settle(tester);
+    expect(shownStem(tester), 'ב-א');
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
 
   testWidgets('opens the initial page, fit to width, and its neighbours', (
     tester,
@@ -87,7 +249,10 @@ void main() {
     await settle(tester);
 
     expect(shownStem(tester), 'ב-ב');
-    expect(tester.getSize(find.byType(DafPageView)).width, 800);
+    expect(
+      tester.getSize(currentDafPageView(tester)).width,
+      800 - 2 * TalmudDafPagerState.pageMargin(800),
+    );
     final loaded = {for (final r in source.loads) r.page};
     expect(loaded, containsAll(['ב-א', 'ב-ב', 'ג-א']));
     expect(loaded, isNot(contains('ד-א')));
@@ -122,120 +287,192 @@ void main() {
     await settle(tester);
   });
 
-  testWidgets('a horizontal fling flips; a fling while zoomed does not', (
+  testWidgets('horizontal flings turn only explicit book pairs at fit scale', (
     tester,
   ) async {
-    await tester.pumpWidget(app());
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands, reducedMotion: true));
     await settle(tester);
 
     await tester.flingFrom(const Offset(400, 300), const Offset(300, 0), 2000);
     await settle(tester);
-    expect(shownStem(tester), 'ג-א', reason: 'finger to the right: forward');
+    expect(shownStem(tester), 'ב-ב');
+    expect(changes, isEmpty, reason: 'continuous reading pans without turning');
 
+    commands.setLayout(DafBookLayout.pairs);
+    await settle(tester);
+    expect(commands.layout, DafBookLayout.pairs);
+    await tester.flingFrom(const Offset(400, 300), const Offset(300, 0), 2000);
+    await settle(tester);
+    expect(shownStem(tester), 'ג-א', reason: 'finger to the right: next pair');
     await tester.flingFrom(const Offset(400, 300), const Offset(-300, 0), 2000);
     await settle(tester);
     expect(shownStem(tester), 'ב-ב');
 
-    pager(tester).transformationController.value = Matrix4.diagonal3Values(
-      3,
-      3,
-      1,
-    );
-    await tester.pump();
+    commands.zoomIn();
+    await settle(tester);
+    expect(commands.scale, greaterThan(1));
     await tester.flingFrom(const Offset(400, 300), const Offset(300, 0), 2000);
     await settle(tester);
-    expect(shownStem(tester), 'ב-ב');
+    expect(shownStem(tester), 'ב-ב', reason: 'zoomed book gesture pans');
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
   });
 
-  testWidgets('wheel scrolls, ctrl+wheel zooms, a flip resets to fit', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(600, 500);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    // בתוך מסך הספר, ש-Ctrl+גלגלת בו מגדילה את גופן הטקסט.
-    final hostZooms = <bool>[];
-    await tester.pumpWidget(app(onHostZoom: hostZooms.add));
-    await settle(tester);
-    final transform = pager(tester).transformationController;
-    final center = tester.getCenter(find.byType(Scaffold));
+  testWidgets(
+    'wheel scrolls continuously, ctrl+wheel zooms the reader and navigation retains zoom',
+    (tester) async {
+      tester.view.physicalSize = const Size(600, 500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final hostZooms = <bool>[];
+      await tester.pumpWidget(app(onHostZoom: hostZooms.add));
+      await settle(tester);
+      final state = pager(tester);
+      final transform = state.transformationController;
+      final scroll = state.continuousController;
+      final center = tester.getCenter(find.byType(DafContinuousView));
+      final initialOffset = scroll.offset;
 
-    tester.binding.handlePointerEvent(
-      PointerScrollEvent(position: center, scrollDelta: const Offset(0, 120)),
-    );
-    await tester.pump();
-    expect(transform.value.getMaxScaleOnAxis(), 1);
-    expect(transform.value.getTranslation().y, -120);
+      tester.binding.handlePointerEvent(
+        PointerScrollEvent(
+          position: center,
+          scrollDelta: const Offset(0, 120),
+        ),
+      );
+      await tester.pump();
+      expect(scroll.offset, closeTo(initialOffset + 120, .01));
+      expect(transform.value.getMaxScaleOnAxis(), 1);
+      expect(transform.value.getTranslation().y, 0);
 
-    // the wheel up scrolls back and does not zoom, also at the top
-    for (var i = 0; i < 2; i++) {
+      scroll.jumpToPage(0);
+      await settle(tester);
+      for (var i = 0; i < 2; i++) {
+        tester.binding.handlePointerEvent(
+          PointerScrollEvent(
+            position: center,
+            scrollDelta: const Offset(0, -120),
+          ),
+        );
+        await tester.pump();
+        expect(scroll.offset, 0);
+        expect(transform.value.getMaxScaleOnAxis(), 1);
+      }
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       tester.binding.handlePointerEvent(
         PointerScrollEvent(
           position: center,
           scrollDelta: const Offset(0, -120),
         ),
       );
-      await tester.pump();
-      expect(transform.value.getMaxScaleOnAxis(), 1);
-      expect(transform.value.getTranslation().y, 0);
-    }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(tester);
+      final zoom = transform.value.getMaxScaleOnAxis();
+      expect(zoom, greaterThan(1));
+      expect(hostZooms, isEmpty);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    tester.binding.handlePointerEvent(
-      PointerScrollEvent(position: center, scrollDelta: const Offset(0, -120)),
-    );
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    expect(transform.value.getMaxScaleOnAxis(), greaterThan(1));
-    expect(hostZooms, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await settle(tester);
+      expect(shownStem(tester), 'ב-ב');
+      expect(transform.value.getMaxScaleOnAxis(), closeTo(zoom, 1e-6));
+      expect(scroll.offset, greaterThan(0));
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    },
+  );
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await settle(tester);
-    expect(transform.value, Matrix4.identity());
-    await tester.pumpWidget(const SizedBox());
-    await settle(tester);
-  });
+  testWidgets(
+    'continuous culling uses physical page coordinates through resize and zoom',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final commands = DafReaderCommands();
+      addTearDown(commands.dispose);
+      await tester.pumpWidget(app(commands: commands));
+      await settle(tester);
+      final state = pager(tester);
 
-  testWidgets('the page view paints only the part near the view', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(800, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(app());
-    await settle(tester);
-    final state = pager(tester);
-    final view = tester.widget<DafPageView>(find.byType(DafPageView));
-    expect(view.viewport, same(state.viewport));
-    expect(state.viewport.viewportSize, const Size(800, 1000));
-    expect(state.viewport.visibleRect, const Rect.fromLTWH(0, 0, 800, 1000));
+      void expectPhysicalViewport() {
+        final reader = find.byType(DafContinuousView);
+        final current = currentDafPageView(tester);
+        final view = tester.widget<DafPageView>(current);
+        final viewportSize = tester.getSize(reader);
+        final pagePosition =
+            tester.getTopLeft(current) - tester.getTopLeft(reader);
+        final expected = (Offset.zero & viewportSize).shift(-pagePosition);
+        expect(view.viewport, same(state.viewport));
+        expect(view.viewport!.viewportSize, viewportSize);
+        expect(
+          view.viewport!.scale,
+          1,
+          reason: 'continuous page geometry is physically scaled',
+        );
+        final actual = view.viewport!.visibleRect!;
+        expect(actual.left, closeTo(expected.left, .01));
+        expect(actual.top, closeTo(expected.top, .01));
+        expect(actual.width, closeTo(expected.width, .01));
+        expect(actual.height, closeTo(expected.height, .01));
+        expect(
+          find.byType(DafPageView).evaluate().length,
+          inInclusiveRange(1, 3),
+          reason: 'visible and nearby cached pages may coexist; the tract stays lazy',
+        );
+      }
 
-    // חלון שגדל אחרי הפריים הראשון (כמו חלון האפליקציה שנפתח קטן).
-    tester.view.physicalSize = const Size(1264, 681);
-    await settle(tester);
-    expect(state.viewport.viewportSize, const Size(1264, 681));
-    expect(state.viewport.visibleRect, const Rect.fromLTWH(0, 0, 1264, 681));
-    expect(tester.getSize(find.byType(DafPageView)).width, 1264);
-    expect(state.transformationController.value, Matrix4.identity());
-    tester.view.physicalSize = const Size(800, 1000);
-    await settle(tester);
+      expectPhysicalViewport();
+      tester.view.physicalSize = const Size(1264, 681);
+      await settle(tester);
+      expectPhysicalViewport();
+      final margin = TalmudDafPagerState.pageMargin(1264);
+      expect(
+        tester.getSize(currentDafPageView(tester)).width,
+        1264 - 2 * margin,
+      );
+      tester.view.physicalSize = const Size(800, 1000);
+      await settle(tester);
 
-    state.transformationController.value = Matrix4.diagonal3Values(4, 4, 1);
-    await settle(tester);
-    expect(state.viewport.scale, 4);
-    expect(state.viewport.visibleRect, const Rect.fromLTWH(0, 0, 200, 250));
-    final render = tester.renderObject<RenderDafPage>(find.byType(DafPageView));
-    expect(render.paintedRect, isNotNull);
-    expect(render.paintedRect!.width, lessThan(800));
+      // The renderer paints half a visible width beyond each side. At
+      // 1.2^4 the 1575.936px page fits inside that 1600px overscan window,
+      // so full-width painting is valid. Exercise horizontal culling only
+      // after the physical page exceeds two viewport widths.
+      for (var i = 0; i < 7; i++) {
+        commands.zoomIn();
+      }
+      await settle(tester);
+      final zoom = commands.scale;
+      expect(zoom, greaterThan(3));
+      expectPhysicalViewport();
+      final render = tester.renderObject<RenderDafPage>(
+        currentDafPageView(tester),
+      );
+      final viewportWidth = state.viewport.viewportSize!.width;
+      expect(render.size.width, greaterThan(2 * viewportWidth));
+      expect(render.paintedRect, isNotNull);
+      final painted = render.paintedRect!;
+      final pageBounds = Offset.zero & render.size;
+      final visible = state.viewport.visibleRect!.intersect(pageBounds);
+      expect(painted.width, lessThan(render.size.width));
+      expect(painted.height, lessThan(render.size.height));
+      // Culling must retain all visible content, stay inside the page and
+      // limit the extra painting to the documented half-size overscan.
+      expect(painted.left, lessThanOrEqualTo(visible.left + .01));
+      expect(painted.top, lessThanOrEqualTo(visible.top + .01));
+      expect(painted.right, greaterThanOrEqualTo(visible.right - .01));
+      expect(painted.bottom, greaterThanOrEqualTo(visible.bottom - .01));
+      expect(painted.intersect(pageBounds), painted);
+      expect(painted.width, lessThanOrEqualTo(2 * visible.width + .01));
+      expect(painted.height, lessThanOrEqualTo(2 * visible.height + .01));
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await settle(tester);
-    expect(state.viewport.scale, 1);
-    await tester.pumpWidget(const SizedBox());
-    await settle(tester);
-  });
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await settle(tester);
+      expect(commands.scale, closeTo(zoom, 1e-6));
+      expectPhysicalViewport();
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    },
+  );
 
   testWidgets('paper and ink come from the theme, also in dark mode', (
     tester,
@@ -292,3 +529,77 @@ class _FailingSource extends FakeDafSource {
 
 Widget _hostZoom(void Function(bool zoomIn)? onZoom, Widget child) =>
     onZoom == null ? child : CtrlWheelZoom(onZoom: onZoom, child: child);
+
+class _MemoryCacheProvider extends CacheProvider {
+  final Map<String, Object?> _values = {};
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  bool containsKey(String key) => _values.containsKey(key);
+
+  @override
+  bool? getBool(String key, {bool? defaultValue}) =>
+      (_values[key] as bool?) ?? defaultValue;
+
+  @override
+  double? getDouble(String key, {double? defaultValue}) =>
+      (_values[key] as double?) ?? defaultValue;
+
+  @override
+  int? getInt(String key, {int? defaultValue}) =>
+      (_values[key] as int?) ?? defaultValue;
+
+  @override
+  String? getString(String key, {String? defaultValue}) =>
+      (_values[key] as String?) ?? defaultValue;
+
+  @override
+  Set<Object?> getKeys() => _values.keys.toSet();
+
+  @override
+  T? getValue<T>(String key, {T? defaultValue}) =>
+      (_values[key] as T?) ?? defaultValue;
+
+  @override
+  Future<void> remove(String key) async => _values.remove(key);
+
+  @override
+  Future<void> removeAll() async => _values.clear();
+
+  @override
+  Future<void> setBool(String key, bool? value) async => _values[key] = value;
+
+  @override
+  Future<void> setDouble(String key, double? value) async =>
+      _values[key] = value;
+
+  @override
+  Future<void> setInt(String key, int? value) async => _values[key] = value;
+
+  @override
+  Future<void> setObject<T>(String key, T? value) async => _values[key] = value;
+
+  @override
+  Future<void> setString(String key, String? value) async =>
+      _values[key] = value;
+}
+
+class _MixedSizeSource extends FakeDafSource {
+  _MixedSizeSource()
+    : super({
+        'ברכות': [
+          for (var daf = 2; daf <= 40; daf++)
+            for (final bet in [false, true])
+              TalmudDafPosition(daf, isAmudBet: bet).stem,
+        ],
+      });
+  @override
+  Future<DafPage> load(DafPageRef ref) async {
+    loads.add(ref);
+    final data = pageJson(ref.tract, ref.page);
+    data['h'] = ref.ord.isEven ? 1200 : 1800;
+    return DafPage.fromJson(data);
+  }
+}

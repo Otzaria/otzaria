@@ -48,13 +48,13 @@ void main() {
     expect(started, 8);
     expect(peak, 8);
 
-    final loaded = bloc.stream.firstWhere(
-      (state) => state.status == SemanticResultsStatus.loaded,
-    );
+    expect(bloc.state.status, SemanticResultsStatus.loaded);
+    expect(bloc.isUserBookAt(1), isTrue);
+    final classified = bloc.feedbackContextFor(bloc.state.searchId);
     for (var i = gates.length - 1; i >= 0; i--) {
       gates[i].complete(i.isEven);
     }
-    await loaded.timeout(const Duration(seconds: 2));
+    await classified.timeout(const Duration(seconds: 2));
 
     expect(started, 40);
     expect(peak, lessThanOrEqualTo(8));
@@ -63,42 +63,51 @@ void main() {
     }
   });
 
-  test('cancellation prevents scheduling more stale lookups', () async {
-    final firstBatchStarted = Completer<void>();
-    final release = Completer<void>();
-    var started = 0;
-    final bloc = SemanticResultsBloc(
-      resolveSource: () async => FakeResultsSource(total: 40),
-      feedback: _feedback(),
-      pageSize: 40,
-      isUserBook: (_) async {
-        started++;
-        if (started == 8) firstBatchStarted.complete();
-        await release.future;
-        return false;
-      },
-    );
-    addTearDown(() async {
-      if (!release.isCompleted) release.complete();
-      await bloc.close();
-    });
+  test(
+    'replacing the visible page stops scheduling its stale lookups',
+    () async {
+      final firstBatchStarted = Completer<void>();
+      final release = Completer<void>();
+      var started = 0;
+      var firstSearch = true;
+      final bloc = SemanticResultsBloc(
+        resolveSource: () async =>
+            FakeResultsSource(total: firstSearch ? 40 : 0),
+        feedback: _feedback(),
+        pageSize: 40,
+        isUserBook: (_) async {
+          started++;
+          if (started == 8) firstBatchStarted.complete();
+          await release.future;
+          return false;
+        },
+      );
+      addTearDown(() async {
+        if (!release.isCompleted) release.complete();
+        await bloc.close();
+      });
 
-    bloc.add(const SemanticSearchSubmitted(_options));
-    await firstBatchStarted.future.timeout(const Duration(seconds: 2));
-    expect(started, 8);
+      bloc.add(const SemanticSearchSubmitted(_options));
+      await firstBatchStarted.future.timeout(const Duration(seconds: 2));
+      expect(started, 8);
 
-    final cancelled = bloc.stream.firstWhere(
-      (state) => state.status == SemanticResultsStatus.cancelled,
-    );
-    bloc.add(const SemanticSearchCancelRequested());
-    await cancelled.timeout(const Duration(seconds: 2));
-    release.complete();
-    for (var i = 0; i < 4; i++) {
-      await Future<void>.delayed(Duration.zero);
-    }
-    expect(started, 8);
-    expect(bloc.state.status, SemanticResultsStatus.cancelled);
-  });
+      firstSearch = false;
+      final oldId = bloc.state.searchId;
+      final replaced = bloc.stream.firstWhere(
+        (state) =>
+            state.status == SemanticResultsStatus.loaded &&
+            state.searchId != oldId,
+      );
+      bloc.add(const SemanticSearchSubmitted(_options));
+      await replaced.timeout(const Duration(seconds: 2));
+      release.complete();
+      for (var i = 0; i < 4; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(started, 8);
+      expect(bloc.state.items, isEmpty);
+    },
+  );
 
   test('failed source classification remains private', () async {
     final bloc = SemanticResultsBloc(
@@ -116,6 +125,7 @@ void main() {
     );
     bloc.add(const SemanticSearchSubmitted(_options));
     await loaded.timeout(const Duration(seconds: 2));
+    await bloc.feedbackContextFor(bloc.state.searchId);
 
     expect(bloc.isUserBookAt(0), isFalse);
     expect(bloc.isUserBookAt(1), isTrue);

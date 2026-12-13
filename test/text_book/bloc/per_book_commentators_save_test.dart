@@ -6,6 +6,7 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
@@ -16,6 +17,46 @@ import '../../test_helpers/memory_cache_provider.dart';
 
 class _FakeTextBookRepository extends TextBookRepository {
   _FakeTextBookRepository() : super(fileSystem: FileSystemData.instance);
+
+  @override
+  Future<BookContentRange?> getBookContentRange(
+    TextBook book, {
+    required int startLine,
+    required int endLine,
+    int? maxChars,
+    bool budgetFromEnd = false,
+  }) async => const BookContentRange(
+    startLine: 0,
+    endLine: 0,
+    totalLines: 1,
+    lines: ['שורה'],
+  );
+
+  @override
+  Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
+
+  @override
+  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
+  getCommentatorsWithRarity(
+    TextBook book,
+  ) async => (
+    all: const ['רש"י', 'רמב"ן'],
+    rare: const <String>{},
+    unresolved: const <String>{},
+  );
+
+  @override
+  Future<Map<String, BookSource>> getExternalCommentatorSources(
+    TextBook book,
+  ) async => const {};
+
+  @override
+  Future<List<Link>> getBookLinksInRange(
+    TextBook book, {
+    required int startIndex,
+    required int endIndex,
+    Iterable<String>? targetBookTitles,
+  }) async => const [];
 }
 
 TextBookLoaded _seed(TextBook book, {List<String> active = const []}) {
@@ -139,11 +180,37 @@ void main() {
       expect(await TextBookPerBookSettings.load(book), isNull);
     });
 
-    test('ספר אישי אינו נשמר פר-ספר', () async {
-      final userBook = TextBook(title: 'ספר אישי', source: BookSource.user);
-      await select(const ['רש"י'], forBook: userBook);
+    test('פתיחה מחדש משחזרת בחירה אישית בנפרד מספר רשמי באותו שם', () async {
+      final userBook = TextBook(title: book.title, source: BookSource.user);
+      await select(const ['רש"י']);
+      await select(const ['רמב"ן'], forBook: userBook);
 
-      expect(await TextBookPerBookSettings.load(userBook), isNull);
+      expect((await TextBookPerBookSettings.load(book))?.activeCommentators, [
+        'רש"י',
+      ]);
+      expect(
+        (await TextBookPerBookSettings.load(userBook))?.activeCommentators,
+        ['רמב"ן'],
+      );
+
+      await bloc.close();
+      bloc = TextBookBloc(
+        repository: _FakeTextBookRepository(),
+        initialState: TextBookInitial.named(userBook, 0, true, const []),
+      );
+      final restored = bloc.stream.firstWhere(
+        (state) => state is TextBookLoaded && state.hasExplicitCommentators,
+      );
+      bloc.add(
+        const LoadContent(
+          fontSize: 20,
+          showSplitView: false,
+          removeNikud: false,
+          loadCommentators: true,
+        ),
+      );
+      final state = await restored.timeout(const Duration(seconds: 5));
+      expect((state as TextBookLoaded).activeCommentators, ['רמב"ן']);
     });
 
     test('בחירות עוקבות — האחרונה מנצחת', () async {

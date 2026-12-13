@@ -32,6 +32,8 @@ def add_entry(entry: dict, keyring: dict) -> dict:
     if any(k.get("id") == entry.get("id") for k in updated["keys"]):
         raise SigningError(f"a key with id {entry.get('id')!r} is already in the keyring")
     updated["keys"].append(entry)
+    # every change of the keyring raises its version (rollback protection: signing/common/keyring_progress.py)
+    updated["keyringVersion"] = int(keyring.get("keyringVersion", 0)) + 1
     validate_keyring(updated)
     return updated
 

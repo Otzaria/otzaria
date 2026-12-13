@@ -59,7 +59,7 @@ class _CountedRange extends Link {
 }
 
 void main() {
-  test('אינדקס המפרשים שומר טווחים, כפילויות וסדר מקור בתיקו', () async {
+  test('אינדקס המפרשים: טווחים, איחוד כפילויות וסדר תיקו', () async {
     const path = 'מפרש.txt';
     const indexes = [5, 2, 5, 7];
     const commentators = ['מפרש'];
@@ -68,6 +68,8 @@ void main() {
       path2: path,
       index1: 2,
       index1End: 6,
+      // יעד שונה מ-point עם אותו index2, כדי שיישאר תיקו במיון.
+      targetCategoryId: 7,
       connectionType: LinkTypes.commentary,
     );
     final point = makeLink(
@@ -94,7 +96,7 @@ void main() {
       commentatorsToShow: commentators,
       typesToShow: types,
     );
-    expect(expected, [point, range, point]);
+    expect(expected, [point, range]);
     expect(
       await getCommentaryLinksForLines(
         indexes: indexes,
@@ -153,7 +155,7 @@ void main() {
     final scanEndReads = overlapping.endReads;
     overlapping.endReads = 0;
 
-    expect(expected, [selected, selected]);
+    expect(expected, [selected]);
     expect(
       await getCommentaryLinksForLines(
         indexes: indexes,

@@ -161,6 +161,7 @@ void main() {
 
       expect(restored.text, 'אב גד');
       expect(restored.startLine, isNull);
+      expect(restored.maxMatchingLineCount, 2);
     });
 
     test('preferredLine מכריע בין כמה מופעים תואמים לטובת השורה הידועה', () {
@@ -196,6 +197,7 @@ void main() {
         endLine: 1,
         startColumn: 0,
         ambiguous: false,
+        maxMatchingLineCount: 2,
       ));
     });
 
@@ -212,6 +214,7 @@ void main() {
         endLine: 1,
         startColumn: 0,
         ambiguous: false,
+        maxMatchingLineCount: 1,
       ));
     });
 
@@ -228,6 +231,7 @@ void main() {
         endLine: null,
         startColumn: null,
         ambiguous: true,
+        maxMatchingLineCount: 1,
       ));
     });
 
@@ -248,6 +252,7 @@ void main() {
         endLine: 1,
         startColumn: firstLine.length - 2,
         ambiguous: false,
+        maxMatchingLineCount: 2,
       ));
     });
 
@@ -456,6 +461,7 @@ void main() {
           endLine: 2,
           startColumn: 4,
           ambiguous: false,
+          maxMatchingLineCount: 2,
         ),
         baseIndex: 10,
         fallbackIndex: 99,
@@ -475,6 +481,7 @@ void main() {
           endLine: null,
           startColumn: null,
           ambiguous: true,
+          maxMatchingLineCount: 1,
         ),
         baseIndex: 10,
         fallbackIndex: 99,
@@ -494,6 +501,7 @@ void main() {
           endLine: null,
           startColumn: null,
           ambiguous: false,
+          maxMatchingLineCount: 0,
         ),
         baseIndex: 10,
         fallbackIndex: 99,
@@ -662,6 +670,7 @@ void main() {
           endLine: 1,
           startColumn: 0,
           ambiguous: false,
+          maxMatchingLineCount: 2,
         ));
       });
     }
@@ -685,6 +694,7 @@ void main() {
             endLine: 1,
             startColumn: 0,
             ambiguous: false,
+            maxMatchingLineCount: 2,
           ));
         },
       );

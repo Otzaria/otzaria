@@ -19,6 +19,7 @@ import 'package:otzaria/attached_libraries/repository/update/attached_update_art
 import 'package:otzaria/attached_libraries/repository/update/attached_update_downloader.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_fetcher.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_file_swap.dart';
+import 'package:otzaria/attached_libraries/repository/update/attached_update_host_policy.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_signature.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/empty_library/services/library_package/package_folder.dart';
@@ -83,6 +84,7 @@ class _FakeDownloader extends AttachedUpdateDownloader {
     AttachedUpdateProgress? onExtractionProgress,
     AttachedUpdateCancelToken? cancel,
     void Function()? onWaitingForWifi,
+    AttachedUpdateInput input = AttachedUpdateInput.networkAllowed,
   }) async {
     artifacts.add(artifact);
     basePaths.add(basePath);
@@ -96,6 +98,50 @@ class _FailBackupCleanup extends AttachedUpdateFileSwap {
   @override
   Future<void> discardBackup(String target) async {
     throw FileSystemException('backup cleanup failed', target);
+  }
+}
+
+/// The real fetcher, with the published part URLs served from loopback.
+class _LoopbackPartsFetcher extends AttachedUpdateFetcher {
+  _LoopbackPartsFetcher(this.port)
+    : super(policy: AttachedUpdateHostPolicy.allowLoopbackForTesting({port}));
+
+  final int port;
+
+  @override
+  Future<void> downloadParts(
+    List<AttachedUpdatePart> parts,
+    String targetPath, {
+    void Function(int received, int total)? onProgress,
+    AttachedUpdateCancelToken? cancel,
+    AttachedUpdateInput input = AttachedUpdateInput.networkAllowed,
+  }) => super.downloadParts(
+    [
+      for (final part in parts)
+        AttachedUpdatePart(
+          url:
+              'http://127.0.0.1:$port/${Uri.parse(part.url).pathSegments.last}',
+          size: part.size,
+          sha256: part.sha256,
+        ),
+    ],
+    targetPath,
+    onProgress: onProgress,
+    cancel: cancel,
+    input: input,
+  );
+}
+
+/// Another program holds the database for the first [locks] swaps.
+class _LockedSwap extends AttachedUpdateFileSwap {
+  _LockedSwap(this.locks) : super(lockRetries: 1);
+
+  int locks;
+
+  @override
+  Future<void> swapIn(String target, String staged) async {
+    if (locks-- > 0) throw AttachedUpdateFileLocked(target);
+    return super.swapIn(target, staged);
   }
 }
 
@@ -121,10 +167,11 @@ void main() {
   AttachedLibraryUpdateService service({
     Future<AttachedLibraryProbeResult> Function(String)? probe,
     AttachedUpdateFileSwap swap = const AttachedUpdateFileSwap(lockRetries: 1),
+    AttachedUpdateDownloader? realDownloader,
   }) => AttachedLibraryUpdateService(
     repository: repository,
     fetcher: fetcher,
-    downloader: downloader,
+    downloader: realDownloader ?? downloader,
     probe: probe ?? (path) async => AttachedLibraryProbe.probeSync(path),
     swap: swap,
     diskSpace: (_) async => DiskSpaceInfo(volumeId: 'V', freeBytes: 1 << 40),
@@ -304,28 +351,31 @@ void main() {
     } catch (_) {}
   });
 
-  test('the built-in entry: name, release manifest URL, active with its key', () {
-    OfficialAttachedLibraries.catalogForTesting = null;
-    final builtIn = OfficialAttachedLibraries.byId(_id)!;
-    expect(builtIn.displayName, 'מחברי זמננו');
-    expect(
-      builtIn.manifestUrl,
-      'https://github.com/Otzaria/zmanenu-library/releases/latest/download/manifest.json',
-    );
-    expect(
-      builtIn.releaseManifestUrlFor(3),
-      'https://github.com/Otzaria/zmanenu-library/releases/download/v3/manifest.json',
-    );
-    expect(builtIn.offlinePackageName, 'zmanenu-offline.tar.zst');
-    expect(builtIn.offlineDatabaseName, 'zmanenu.db');
-    expect(builtIn.isActive, zmanenuPublicKey.isNotEmpty);
-    if (!builtIn.isActive) {
+  test(
+    'the built-in entry: name, release manifest URL, active with its key',
+    () {
+      OfficialAttachedLibraries.catalogForTesting = null;
+      final builtIn = OfficialAttachedLibraries.byId(_id)!;
+      expect(builtIn.displayName, 'מחברי זמננו');
       expect(
-        AttachedLibraryUpdateService.notInstalledOfficial(const []),
-        isEmpty,
+        builtIn.manifestUrl,
+        'https://github.com/Otzaria/zmanenu-library/releases/latest/download/manifest.json',
       );
-    }
-  });
+      expect(
+        builtIn.releaseManifestUrlFor(3),
+        'https://github.com/Otzaria/zmanenu-library/releases/download/v3/manifest.json',
+      );
+      expect(builtIn.offlinePackageName, 'zmanenu-offline.tar.zst');
+      expect(builtIn.offlineDatabaseName, 'zmanenu.db');
+      expect(builtIn.isActive, zmanenuPublicKey.isNotEmpty);
+      if (!builtIn.isActive) {
+        expect(
+          AttachedLibraryUpdateService.notInstalledOfficial(const []),
+          isEmpty,
+        );
+      }
+    },
+  );
 
   group('trust comes from the signature, not from the file', () {
     test('a copied id and key do not make a file official', () async {
@@ -432,6 +482,56 @@ void main() {
       isFalse,
     );
   });
+
+  // #6740: נעילה בזמן ההחלפה אינה מוחקת את ההורדה שהושלמה ואומתה.
+  test(
+    'locked by another program ⇒ the retry installs without downloading again (#6740)',
+    () async {
+      final published = database();
+      publish(published);
+      final target = await repository.officialPathFor(_id);
+      Directory(p.dirname(target)).createSync(recursive: true);
+      File(database(version: '0')).copySync(target);
+      var requests = 0;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        requests++;
+        final bytes = File(published).readAsBytesSync();
+        request.response.contentLength = bytes.length;
+        request.response.add(bytes);
+        await request.response.close();
+      });
+      final svc = service(
+        realDownloader: AttachedUpdateDownloader(
+          fetcher: _LoopbackPartsFetcher(server.port),
+          certificates: () async => const [],
+        ),
+        swap: _LockedSwap(1),
+      );
+      await svc.checkOfficialOffers();
+
+      await svc.installOfficial(entry);
+      expect(
+        svc.officialStatusOf(_id),
+        isA<AttachedUpdateFailed>().having(
+          (s) => s.error,
+          'error',
+          AttachedUpdateError.fileLocked,
+        ),
+      );
+      expect(requests, 1);
+
+      await svc.installOfficial(entry);
+      expect(svc.officialStatusOf(_id), isA<AttachedUpdateInstalled>());
+      expect(requests, 1);
+      expect(_sha(target), _sha(published));
+      expect(
+        File(AttachedUpdateFileSwap.localDownloadPathFor(target)).existsSync(),
+        isFalse,
+      );
+    },
+  );
 
   test('an installed official copy updates itself through a delta', () async {
     publish(database());

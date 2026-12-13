@@ -44,6 +44,10 @@ const EdgeInsets kNavTreeListPadding = EdgeInsets.symmetric(vertical: 6);
 /// משמשת בעץ ניווט תוצאות החיפוש, בהערות אישיות ובשמור וזכור.
 class NavTreeTile extends StatelessWidget {
   final String title;
+
+  /// מאפשר להציג רמז בריחוף כשהשורה עצמה מטפלת בלחיצה ארוכה.
+  final TooltipTriggerMode? titleTooltipTriggerMode;
+
   final String? subtitle;
 
   /// רמת ההזחה (0 = שורש).
@@ -81,12 +85,16 @@ class NavTreeTile extends StatelessWidget {
   /// הזחה נוספת (למשל לספרים תחת קטגוריה).
   final double extraIndent;
 
+  /// ההזחה לכל רמה ב-[level].
+  final double indentPerLevel;
+
   final FontWeight fontWeight;
 
   const NavTreeTile({
     super.key,
     required this.title,
     required this.level,
+    this.titleTooltipTriggerMode,
     this.subtitle,
     this.isSelected = false,
     this.isExpanded = false,
@@ -101,6 +109,7 @@ class NavTreeTile extends StatelessWidget {
     this.onToggleExpand,
     this.focusOnTap = false,
     this.extraIndent = 0,
+    this.indentPerLevel = 12,
     this.fontWeight = FontWeight.w600,
   });
 
@@ -117,11 +126,13 @@ class NavTreeTile extends StatelessWidget {
     VoidCallback? onClearFilter,
     VoidCallback? onTap,
     VoidCallback? onToggleExpand,
+    double indentPerLevel = 12,
   }) {
     return NavTreeTile(
       key: key,
       title: title,
       level: level,
+      indentPerLevel: indentPerLevel,
       isSelected: isSelected,
       isExpanded: isExpanded,
       hasChildren: hasChildren,
@@ -148,11 +159,13 @@ class NavTreeTile extends StatelessWidget {
     Widget? trailing,
     VoidCallback? onClearFilter,
     VoidCallback? onTap,
+    double indentPerLevel = 12,
   }) {
     return NavTreeTile(
       key: key,
       title: title,
       level: level,
+      indentPerLevel: indentPerLevel,
       subtitle: subtitle,
       isSelected: isSelected,
       count: count,
@@ -173,6 +186,7 @@ class NavTreeTile extends StatelessWidget {
     Key? key,
     required String title,
     required int level,
+    TooltipTriggerMode? titleTooltipTriggerMode,
     String? subtitle,
     bool isSelected = false,
     bool isExpanded = false,
@@ -189,6 +203,7 @@ class NavTreeTile extends StatelessWidget {
       key: key,
       title: title,
       level: level,
+      titleTooltipTriggerMode: titleTooltipTriggerMode,
       subtitle: subtitle,
       isSelected: isSelected,
       isExpanded: isExpanded,
@@ -228,7 +243,7 @@ class NavTreeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final indent = level * 12.0 + extraIndent;
+    final indent = level * indentPerLevel + extraIndent;
 
     final iconData = useFolderIcon
         ? (isExpanded
@@ -280,6 +295,7 @@ class NavTreeTile extends StatelessWidget {
                       OverflowTooltipText(
                         text: title,
                         maxLines: 1,
+                        triggerMode: titleTooltipTriggerMode,
                         style: AppTextStyles.settingTitle.copyWith(
                           fontWeight: isSelected ? FontWeight.w700 : fontWeight,
                           color: cs.onSurface,

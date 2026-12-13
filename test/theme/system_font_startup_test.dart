@@ -285,7 +285,7 @@ void main() {
     expect(loaded, isFalse);
     finishScan.complete();
     await loading.timeout(const Duration(seconds: 5));
-    expect(AppFonts.systemFamilyFaces('PrEe')!.regularPath, regular.key);
+    expect(await AppFonts.systemFamilyFaces('PrEe')!.regularPath, regular.key);
   });
 }
 

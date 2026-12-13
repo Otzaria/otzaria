@@ -1,11 +1,19 @@
 import 'package:otzaria/models/books.dart';
+
+import '../repository/daf_source_coverage.dart';
+
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+
+import 'fixed_page_source_index.dart';
+
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 
 /// מיקום של ספר טקסט במסד צורת הדף: המסכת, המיפוי, והעמוד של השורה.
 class TalmudDafLocation {
-  const TalmudDafLocation(this.tract, this.map, this.page);
+  const TalmudDafLocation(this.tract, this.map, this.page, {this.sourceLine});
+  final int? sourceLine;
 
   final String tract;
   final TalmudDafIndexMap map;
@@ -25,7 +33,71 @@ Future<TalmudDafLocation?> locateTalmudDaf(
   int textIndex,
   TalmudDafPageSource source, {
   List<TocEntry>? toc,
+  DafSourceProtectionResolver? verifySource,
+  TalmudDafRef? preferredPage,
 }) async {
+  if (source is DafSourceIndexedPages) {
+    final indexed = source as DafSourceIndexedPages;
+    final coverage = indexed.coverage;
+    if (coverage != null) {
+      final index = indexed.sourceIndex;
+      final entries = index?.forBook(book) ?? const <FixedPageSourceEntry>[];
+      final nearest = nearestFixedPageSource(entries, textIndex);
+      if (nearest != null) {
+        final preferred = preferredPage == null
+            ? null
+            : index
+                  ?.onPage(
+                    book,
+                    DafPageRef(preferredPage.tract, preferredPage.stem),
+                  )
+                  .where(
+                    (entry) =>
+                        entry.source.firstLine <= textIndex &&
+                        textIndex <= entry.source.lastLine,
+                  )
+                  .firstOrNull;
+        var target = nearest;
+        if (preferred != null &&
+            preferred != nearest.entry &&
+            await _verifyLocation(preferred, coverage, source, verifySource)) {
+          target = (entry: preferred, line: textIndex);
+        } else if (!await _verifyLocation(
+          nearest.entry,
+          coverage,
+          source,
+          verifySource,
+        )) {
+          return null;
+        }
+        final tract = target.entry.page.tract;
+        final pages = source.pages(tract);
+        final ranges = <int, List<(int, int)>>{};
+        for (final entry in entries.where((e) => e.page.tract == tract)) {
+          final page = pages.indexWhere((p) => p.page == entry.page.page);
+          if (page >= 0) {
+            (ranges[page] ??= []).add((
+              entry.source.firstLine,
+              entry.source.lastLine,
+            ));
+          }
+        }
+        final map = TalmudDafIndexMap.fromSourceRanges(
+          [
+            for (final p in pages) p.page,
+          ],
+          ranges,
+          toc: toc ?? const [],
+        );
+        final page = pages.indexOf(target.entry.page);
+        if (page < 0) return null;
+        return TalmudDafLocation(tract, map, page, sourceLine: target.line);
+      }
+      if (index?.hasSources ?? false) {
+        return null;
+      }
+    }
+  }
   final tract = talmudDafTractFor(book, [
     for (final t in source.tracts) t.name,
   ]);
@@ -38,4 +110,47 @@ Future<TalmudDafLocation?> locateTalmudDaf(
   final page = map.pageAt(textIndex);
   if (page == null) return null;
   return TalmudDafLocation(tract, map, page);
+}
+
+Future<bool> _verifyLocation(
+  FixedPageSourceEntry entry,
+  DafSourceCoverage coverage,
+  TalmudDafPageSource source,
+  DafSourceProtectionResolver? verifySource,
+) async {
+  try {
+    final verification = DafOutputPolicy(coverage, resolve: verifySource);
+    await verification.verifySource(entry.source);
+    coverage.verify(await source.load(entry.page));
+    verification.assertCurrentLibrary();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// מאמת את מקור הספר הנבחר בעמוד הנראה לפני עדכון מיקום הקריאה שלו.
+Future<List<int>> verifiedFixedPageSourceLines(
+  TextBook book,
+  DafPageRef page,
+  TalmudDafPageSource source, {
+  DafSourceProtectionResolver? verifySource,
+}) async {
+  final coverage = source is DafSourceIndexedPages
+      ? (source as DafSourceIndexedPages).coverage
+      : null;
+  if (coverage == null) throw StateError('Reviewed source mapping unavailable');
+  final verification = DafOutputPolicy(coverage, resolve: verifySource);
+  coverage.verify(await source.load(page));
+  final lines = <int>{};
+  final index = (source as DafSourceIndexedPages).sourceIndex;
+  if (index == null) throw StateError('Reviewed source index unavailable');
+  for (final entry in index.onPage(book, page)) {
+    await verification.verifySource(entry.source);
+    for (var i = entry.source.firstLine; i <= entry.source.lastLine; i++) {
+      lines.add(i);
+    }
+  }
+  verification.assertCurrentLibrary();
+  return lines.toList()..sort();
 }

@@ -190,5 +190,38 @@ Future<void> main() async {
       expect(currentScope(tester), contains('/מדרש'));
       expect(currentScope(tester), isNot(contains('/תנ״ך/בראשית')));
     });
+
+    // issue #7069: ממד שנבחר בחיפוש אחר (קודם) נשמר כהעדפה לדיאלוג חדש,
+    // אבל עריכת טאב שחיפש בלי ממדים חייבת להציג את ההיקף של הטאב עצמו —
+    // אחרת "עדכן חיפוש" מצמצם אותו בשקט לפי החיפוש הקודם.
+    testWidgets('עריכת טאב בלי ממדים לא מציגה ממד שנשמר מחיפוש קודם', (
+      tester,
+    ) async {
+      if (!engineReady) {
+        markTestSkipped(searchEngineSkipReason);
+        return;
+      }
+      final authorFacet = FacetHelper.buildAuthorFacet('רש״י');
+      await SearchScopePreferences.save(
+        searchAllCategories: true,
+        manualFacets: const {},
+      );
+      await SearchScopePreferences.saveDimensionFacets({authorFacet});
+      addTearDown(() => SearchScopePreferences.saveDimensionFacets(const {}));
+
+      final editTab = SearchingTab(
+        'חיפוש',
+        'בדיקה',
+        initialConfiguration: const SearchConfiguration(
+          currentFacets: ['/'],
+          searchScopeFacets: ['/'],
+        ),
+      );
+      addTearDown(editTab.dispose);
+
+      await pumpDialog(tester, editTab: editTab);
+
+      expect(currentScope(tester), {'/'});
+    });
   });
 }

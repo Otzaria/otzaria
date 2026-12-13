@@ -176,4 +176,39 @@ void main() {
       expect(map.pdfToText(1), isNull);
     });
   });
+
+  // issue #6728: מעבר מטקסט שבת ל-PDF פתח את פט: במקום פט.
+  // כותרות ועמודים אמיתיים: תוכן העניינים של "שבת" (v41) ומתאר שבת.pdf.
+  test('שורה באמצע דף פט. של שבת ממופה לעמוד ה-PDF של פט.', () {
+    const amudim = [
+      ('דף פח.', 2092, 173),
+      ('דף פח:', 2102, 174),
+      ('דף פט.', 2111, 175),
+      ('דף פט:', 2119, 176),
+      ('דף צ.', 2129, 177),
+    ];
+    final root = TocEntry(text: 'שבת', index: 0);
+    root.children = [
+      for (final (title, line, _) in amudim)
+        TocEntry(text: title, index: line, level: 2, parent: root),
+    ];
+    final outline = [
+      node(
+        'שבת',
+        1,
+        children: [for (final (title, _, page) in amudim) node(title, page)],
+      ),
+    ];
+
+    final map = buildPageMapFromAnchors(
+      collectPdfAnchors(outline),
+      collectTextAnchors([root]),
+    );
+
+    expect(map.hasReliableAnchors, isTrue);
+    // "ואמר רבי יהושע בן לוי: בשעה שעלה משה למרום" — "שבת, פט., ה".
+    expect(map.textToPdf(2116), 175);
+    expect(map.textToPdf(2118), 175);
+    expect(map.textToPdf(2119), 176);
+  });
 }

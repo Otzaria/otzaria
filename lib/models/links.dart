@@ -28,11 +28,15 @@ class LinkTargetSummary {
   /// המסד של ספר היעד; null — המסד של הספר הנקרא.
   final BookSource? targetSource;
 
+  /// הספרים שבפועל מקושרים תחת הכותרת במקור היעד.
+  final List<int> targetBookIds;
+
   const LinkTargetSummary({
     required this.targetTitle,
     required this.connectionType,
     required this.linkCount,
     this.targetSource,
+    this.targetBookIds = const [],
   });
 }
 
@@ -496,7 +500,7 @@ class Link {
   ///
   /// עוגני-מילה ו-[baseProvenance] מגיעים רק מהמסד ולכן מאופסים.
   Link.fromJson(Map<String, dynamic> json)
-    : heRef = json['heRef_2'].toString(),
+    : heRef = json['heRef_2']?.toString() ?? '',
       index1 = int.parse(json['line_index_1'].toString().split('.').first),
       index1End = json['line_index_1_end'] == null
           ? null
@@ -572,6 +576,10 @@ Future<List<Link>> getLinksforIndexs({
     return low < orderedIndexes.length && orderedIndexes[low] <= end;
   }
 
+  // קישור-טווח מהמסד מגיע פעם לכל שורה שהוא מכסה; בבחירת כמה שורות
+  // ("כל הדף") אותו קטע מפרש מוצג פעם אחת, לפי המופע הראשון.
+  final seenTargets = <String>{};
+
   // סינון אחד במקום לולאה עם סינונים מרובים
   final filteredLinks = links.where((link) {
     // בדיקות מהירות קודם
@@ -584,7 +592,8 @@ Future<List<Link>> getLinksforIndexs({
     if (link.path2.isEmpty || link.index2 <= 0) return false;
 
     // בדיקה איטית יותר בסוף
-    return commentatorsSet.contains(utils.getTitleFromPath(link.path2));
+    return commentatorsSet.contains(utils.getTitleFromPath(link.path2)) &&
+        seenTargets.add(link.contentIdentityKey);
   }).toList();
 
   if (filteredLinks.length < 2) {

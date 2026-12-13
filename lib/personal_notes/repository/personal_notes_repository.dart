@@ -10,6 +10,7 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/search/personal_notes_search.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_service.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
@@ -53,6 +54,12 @@ class PersonalNotesRepository {
        _service = service ?? PersonalNotesService(),
        _database = database ?? PersonalNotesDatabase.instance;
 
+  /// לקוח נפרד לכל תצוגה, כדי שביטול במנהל לא יבטל חיפוש בחלונית אחרת.
+  PersonalNotesSearch createSearch() =>
+      PersonalNotesSearch(database: _database);
+
+  int? get localSearchRevision => _database.localSearchRevision;
+
   Future<List<PersonalNote>> loadNotes(String bookId, {int? categoryId}) =>
       _service.loadNotes(
         bookId: bookId,
@@ -63,6 +70,9 @@ class PersonalNotesRepository {
   /// ההערות כפי שנשמרו, בלי לקרוא את תוכן הספר ובלי ליישב מחדש את מיקומן.
   Future<List<PersonalNote>> loadStoredNotes(String bookId) =>
       _database.loadNotes(bookId);
+
+  Future<PersonalNote?> loadStoredNote(String noteId) =>
+      _database.getNote(noteId);
 
   Future<List<PersonalNote>> addNote({
     required String bookId,

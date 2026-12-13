@@ -1,0 +1,84 @@
+# AliasRules rows of SeforimAcronymizer data/acronymizer.sql: id<TAB>kind<TAB>pattern<TAB>replacement
+1	collective	רמבם על משנה	פירוש המשניות
+2	collective	רמבם על משנה	פרוש המשניות
+3	collective	רמבם על משנה	פיהמ
+4	collective	רמבם על משנה	פיהמש
+5	collective	רמבם על משנה	פירוש המשניות לרמבם
+6	collective	רמבם על משנה	פירוש המשניות להרמבם
+7	collective	רמבם על משנה	פרוש המשניות לרמבם
+8	collective	רמבם על משנה	פרוש המשניות להרמבם
+9	collective	משנה תורה	יד החזקה
+10	collective	משנה תורה	רמבם
+11	section	בבא קמא	בק
+12	section	בבא מציעא	במ
+13	section	בבא בתרא	בב
+14	section	עבודה זרה	עז
+15	section	ראש השנה	רה
+16	section	מועד קטן	מוק
+17	section	אורח חיים	אוח
+18	section	יורה דעה	יוד
+19	section	אבן העזר	אהע
+20	section	חושן משפט	חומ
+21	novellae_prefix	חידושי	
+22	novellae_prefix	חדושי	
+23	collective	משנה תורה	משנת
+24	collective	משנה תורה הלכות	רמבם
+25	collective	משנה תורה הלכות	יד החזקה
+26	collective	משנה תורה הלכות	משנת
+27	phrase	תוספות	תוס
+28	phrase	תוספות יום טוב	תויט
+29	phrase	תוספות יום טוב	תוסי
+30	phrase	תוספות יום טוב	תוס יום טוב
+31	phrase	רבי עקיבא איגר	רעקא
+32	phrase	רבי עקיבא איגר	הגרעא
+33	phrase	רבי עקיבא איגר	רעא
+34	phrase	תלמוד ירושלמי	ירושלמי
+35	phrase	תלמוד ירושלמי	ירו
+36	phrase	תלמוד ירושלמי	ירוש
+37	phrase	שולחן ערוך	שוע
+38	phrase	כסף משנה	כסמ
+39	phrase	שער המלך	שעהמ
+40	phrase	חתם סופר	חתס
+41	phrase	קובץ שיטות קמאי	קשק
+42	phrase	יום טוב	יוט
+43	phrase	הלכות	הל
+44	phrase	השס	שס
+45	phrase	הראבד	ראבד
+46	phrase	בבא קמא	בק
+47	phrase	בבא מציעא	במ
+48	phrase	בבא בתרא	בב
+49	phrase	עבודה זרה	עז
+50	phrase	ראש השנה	רה
+51	phrase	מועד קטן	מוק
+52	phrase	תלמוד תורה	תת
+53	phrase	אורח חיים	אוח
+54	phrase	יורה דעה	יוד
+55	phrase	אבן העזר	אהע
+56	phrase	חושן משפט	חומ
+57	after_al	משנה תורה הלכות	
+58	after_al	משנה תורה הלכות	הל
+59	after_al	משנה תורה הלכות	הלכות
+60	after_al	משנה תורה הלכות	רמבם
+61	after_al	משנה תורה הלכות	רמבם הל
+62	after_al	משנה תורה הלכות	הרמבם
+63	after_al	משנה תורה הלכות	הרמבם הל
+64	after_al	משנה תורה הלכות	מת
+65	after_al	משנה תורה הלכות	מת הל
+66	after_al	משנה תורה הלכות	משנה תורה
+67	after_al	משנה תורה הלכות	משנה תורה הל
+68	after_al	משנה תורה	
+69	after_al	משנה תורה	רמבם
+70	after_al	הלכות	
+71	collective	מאירי	בית הבחירה
+72	collective	ריף	הלכות הריף
+73	collective	ריף	הלכות רב אלפס
+74	collective	פסקי הראש	הלכות הראש
+75	collective	תשובות	שות
+76	collective	שות	תשובות
+77	phrase	הרמבם	רמבם
+78	phrase	הבח	בח
+79	phrase	הרשבא	רשבא
+80	phrase	חלק א	חא
+81	phrase	חלק ב	חב
+82	phrase	חלק ג	חג
+83	phrase	חלק ד	חד

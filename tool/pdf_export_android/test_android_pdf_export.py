@@ -7,7 +7,12 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr
 
-from .run_android_pdf_export import APP, ENGINE_REVISION, EXPECTED_CASES, FRAMEWORK_REVISION, finalize_run, instrumentation_report, provider_blocks, source_receipt, validate_report
+from .run_android_pdf_export import APP, EXPECTED_CASES, finalize_run, instrumentation_report, provider_blocks, source_receipt, validate_report
+
+from tool.ci.flutter_sdk_identity import SDK_INPUTS
+from tool.ci.test_flutter_sdk_identity import copy_sdk_inputs, measured_sdk_fixture
+
+SDK = measured_sdk_fixture()
 
 
 def complete_report():
@@ -219,11 +224,11 @@ class SourceContracts(unittest.TestCase):
         self.picker_support.write_text("picker action fixture\n")
         (self.root / "pubspec.yaml").write_text("name: fixture\n")
         (self.root / "pubspec.lock").write_text("locked fixture\n")
-        self.git("add", "lib", "android", "pubspec.yaml", "pubspec.lock")
+        copy_sdk_inputs(self.root)
+        self.git("add", "lib", "android", "pubspec.yaml", "pubspec.lock", ".github/otzaria-sdk.json", "tool/ci/flutter_sdk_identity.py")
         self.git("commit", "-qm", "source fixture")
         self.sdk = self.root / "sdk.json"
-        self.sdk.write_text(json.dumps({"frameworkVersion": "3.47.9", "dartSdkVersion": "3.13.7",
-                                       "frameworkRevision": FRAMEWORK_REVISION, "engineRevision": ENGINE_REVISION}))
+        self.sdk.write_text(json.dumps(SDK))
 
     def git(self, *arguments):
         return subprocess.run(["git", *arguments], cwd=self.root, capture_output=True, text=True, check=True).stdout.strip()
@@ -236,6 +241,23 @@ class SourceContracts(unittest.TestCase):
         self.assertIn("pubspec.yaml", receipt["files"])
         self.assertIn("pubspec.lock", receipt["files"])
         self.assertIn("android/app/src/pdfExportTestSupport/kotlin/PickerActionWaiter.kt", receipt["files"])
+        self.assertTrue(set(SDK_INPUTS).issubset(receipt["files"]))
+        self.assertEqual(receipt["sdk"], SDK)
+
+    def test_hidden_sdk_identity_changes_cannot_be_attributed_to_head(self):
+        for name in SDK_INPUTS:
+            with self.subTest(name=name):
+                path = self.root / name
+                original = path.read_bytes()
+                self.git("update-index", "--assume-unchanged", name)
+                path.write_bytes(original + b"\n")
+                try:
+                    self.assertEqual(self.git("status", "--porcelain", "--", name), "")
+                    with self.assertRaisesRegex(ValueError, "HEAD blob"):
+                        source_receipt(self.root, self.sdk)
+                finally:
+                    path.write_bytes(original)
+                    self.git("update-index", "--no-assume-unchanged", name)
 
     def test_uncommitted_picker_support_cannot_be_attributed_to_head(self):
         self.picker_support.write_text("changed picker acquisition\n")
@@ -262,7 +284,7 @@ class SourceContracts(unittest.TestCase):
         data = json.loads(self.sdk.read_text())
         data["frameworkRevision"] = "0" * 40
         self.sdk.write_text(json.dumps(data))
-        with self.assertRaisesRegex(ValueError, "framework/engine revision"):
+        with self.assertRaisesRegex(ValueError, "frameworkRevision"):
             source_receipt(self.root, self.sdk)
 
 

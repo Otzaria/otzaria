@@ -167,5 +167,41 @@ class AnnouncementTest(unittest.TestCase):
             policy.is_latest_release(release(), github)
 
 
+class SigningValidationNeverPublishesTest(unittest.TestCase):
+    def test_a_validation_run_cannot_publish_even_a_draft_with_a_real_looking_tag(self):
+        github = fake_github(release("1.0.0+10", id=9))
+        github.request.return_value = release("2.0.0+5", id=11, draft=True)
+        with patch.dict("os.environ", {"SIGNING_VALIDATION": "true"}):
+            with self.assertRaises(ValueError):
+                policy.publish(github, 11, "t", "b")
+        patched = [c for c in github.request.call_args_list if c.kwargs.get("method") == "PATCH"]
+        self.assertEqual(patched, [], "nothing may have been changed")
+
+    def test_a_validation_tagged_draft_is_never_published_in_any_mode(self):
+        github = fake_github(release("1.0.0+10", id=9))
+        github.request.return_value = release("signing-validation-123-1", id=11, draft=True)
+        with patch.dict("os.environ", {"SIGNING_VALIDATION": "false"}):
+            with self.assertRaisesRegex(ValueError, "signing-validation"):
+                policy.publish(github, 11, "t", "b")
+
+    def test_a_draft_marked_prerelease_is_never_published_whatever_its_tag(self):
+        github = fake_github(release("1.0.0+10", id=9))
+        draft = release("2.0.0+5", id=11, draft=True)
+        draft["prerelease"] = True
+        github.request.return_value = draft
+        with patch.dict("os.environ", {"SIGNING_VALIDATION": "false"}):
+            with self.assertRaisesRegex(ValueError, "prerelease"):
+                policy.publish(github, 11, "t", "b")
+        patched = [c for c in github.request.call_args_list if c.kwargs.get("method") == "PATCH"]
+        self.assertEqual(patched, [], "nothing may have been changed")
+
+    def test_a_normal_release_still_publishes(self):
+        github = fake_github(release("1.0.0+10", id=9))
+        github.request.return_value = release("2.0.0+5", id=11, draft=True)
+        with patch.dict("os.environ", {"SIGNING_VALIDATION": "false"}):
+            policy.publish(github, 11, "t", "b")
+        self.assertTrue([c for c in github.request.call_args_list if c.kwargs.get("method") == "PATCH"])
+
+
 if __name__ == "__main__":
     unittest.main()

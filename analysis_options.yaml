@@ -1,6 +1,10 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  errors:
+    # TODO(#5635): להסיר אחרי העברת Material/Cupertino והתלויות לחבילות UI החדשות.
+    # ב-3.50 הספריות הישנות ו-Global*Localizations מסומנים deprecated.
+    deprecated_member_use: ignore
   exclude:
     # Unchanged upstream Dart is checked by tool/verify_super_native_extensions.py.
     - packages/super_native_extensions/**

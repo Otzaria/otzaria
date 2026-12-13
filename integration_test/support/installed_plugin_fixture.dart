@@ -70,7 +70,10 @@ const installedPluginProbeHtml = r'''<!doctype html>
     if (restored) {
       if (restored.version !== 1 || typeof restored.text !== 'string')
         throw new Error('Invalid restore payload');
-      text.value = restored.text; scroll.scrollTop = restored.scrollTop;
+      text.value = restored.text;
+      // A new WKWebView can drop scrollTop set before its first frames, as the store also handles.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      scroll.scrollTop = restored.scrollTop;
     }
     if (payload.app.runMode === 'foreground') await save(view());
     state.ready = true;

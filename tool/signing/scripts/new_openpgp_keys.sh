@@ -7,15 +7,17 @@
 #                            [--purpose release-manifest|linux-rpm]
 #                            [--primary-expiry 5y] [--subkey-expiry 1y]
 #
-#   --test         throw-away key, empty passphrase, uid marked "(TEST)". Never
+#   --test         throw-away key, empty passphrase unless --passphrase-file is given (a
+#                  signing-validation run gives a random one), uid marked "(TEST)". Never
 #                  put a test key into the production environment.
+#   --purpose      release-manifest (default) or linux-rpm: a SEPARATE key for RPM packages.
 #   --production   requires a passphrase file. Run on an offline, trusted
 #                  machine, by the key owner, never inside CI or an AI session.
 #
-# DIR must be new and outside any git checkout.
+# DIR must be new and OUTSIDE any git checkout.
 # Nothing secret is printed. Written to DIR:
-#   <public key file>                 public key (publish): otzaria-release-signing-key.asc,
-#                                     or otzaria-linux-rpm-signing-key.asc with --purpose linux-rpm
+#   <public key file>                 otzaria-release-signing-key.asc, or
+#                                     otzaria-linux-rpm-signing-key.asc with --purpose linux-rpm
 #   release-signing-subkey.secret.asc secret SUBKEY only  -> GitHub secret
 #   primary-key.secret.asc            primary secret key  -> encrypted offline backup
 #   revocation-certificate.asc        keep separately from the primary key
@@ -26,9 +28,9 @@ mode=""; out=""; passfile=""; primary_expiry="5y"; subkey_expiry="1y"; purpose="
 while [ $# -gt 0 ]; do
   case "$1" in
     --out) out=${2:?}; shift 2 ;;
-    --purpose) purpose=${2:?}; shift 2 ;;
     --test|--production) [ -z "$mode" ] || { echo "choose exactly one mode" >&2; exit 2; }; mode=${1#--}; shift ;;
     --passphrase-file) passfile=${2:?}; shift 2 ;;
+    --purpose) purpose=${2:?}; shift 2 ;;
     --primary-expiry) primary_expiry=${2:?}; shift 2 ;;
     --subkey-expiry) subkey_expiry=${2:?}; shift 2 ;;
     -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
@@ -42,9 +44,9 @@ case "$purpose" in
   *) echo "--purpose must be release-manifest or linux-rpm" >&2; exit 2 ;;
 esac
 [ -n "$out" ] || { echo "--out DIR is required" >&2; exit 2; }
-if [ "$mode" = production ]; then
+if [ "$mode" = production ] || [ -n "$passfile" ]; then
   if [ ! -f "$passfile" ] || ! password=$(head -n 1 <"$passfile" | tr -d '\r\n') || [ -z "$password" ]; then
-    echo "--production needs --passphrase-file with a non-empty first line" >&2; exit 2
+    echo "--production (or a given --passphrase-file) needs a file with a non-empty first line" >&2; exit 2
   fi
 fi
 command -v gpg >/dev/null || { echo "gpg is not installed" >&2; exit 2; }
@@ -67,13 +69,13 @@ chmod 700 "$home"
 cleanup() { gpgconf --homedir "$home" --kill all >/dev/null 2>&1 || true; rm -rf "$home"; }
 trap cleanup EXIT
 
-if [ "$mode" = test ]; then
-  : >"$home/pass"; label="Otzaria $title (TEST)"
-else
+if [ -n "${password:-}" ]; then
   printf '%s' "$password" >"$home/pass"
   unset password
-  label="Otzaria $title"
+else
+  : >"$home/pass"  # test key without a passphrase
 fi
+if [ "$mode" = test ]; then label="Otzaria $title (TEST)"; else label="Otzaria $title"; fi
 chmod 600 "$home/pass"
 G=(gpg --homedir "$home" --batch --yes --pinentry-mode loopback --passphrase-file "$home/pass")
 uid="$label <otzaria.1@gmail.com>"
@@ -104,7 +106,7 @@ notafter=$(python3 -c 'import sys,datetime; print(datetime.datetime.fromtimestam
 } >"$out/fingerprints.txt"
 cat >"$out/keyring-entry.json" <<EOF
 {
-  "id": "$purpose-$(date -u +%Y)-$mode-${primary:0:12}",
+  "id": "$purpose-$(date -u +%Y)${mode:+-$mode}",
   "purpose": "$purpose",
   "fingerprint": "$primary",
   "signingSubkeyFingerprint": "$subkey",

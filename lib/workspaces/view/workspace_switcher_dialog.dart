@@ -101,7 +101,13 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
                   crossAxisCount: crossAxisCount,
                   crossAxisSpacing: AppTokens.spaceMD,
                   mainAxisSpacing: AppTokens.spaceMD,
-                  childAspectRatio: 1.2,
+                  // האריח גבוה יותר כשהטקסט מוגדל: בהגדלה 2.0 תוכנו גבוה מ-1/1.2 מרוחבו.
+                  childAspectRatio:
+                      1.2 /
+                      (MediaQuery.textScalerOf(context).scale(1) / 1.5).clamp(
+                        1.0,
+                        2.0,
+                      ),
                 ),
                 // אריח "חדש" תמיד בסוף, גם כשהחיפוש לא מצא דבר.
                 itemCount: workspaces.length + 1,
@@ -474,9 +480,10 @@ class _WorkspaceNameFieldState extends State<_WorkspaceNameField> {
 
   void _startEditing() {
     final name = widget.workspace.name;
-    _controller.text = name;
-    _controller.selection = TextSelection.fromPosition(
-      TextPosition(offset: name.length),
+    // השם כולו מסומן, כך שהקלדה מחליפה אותו מיד (#6993).
+    _controller.value = TextEditingValue(
+      text: name,
+      selection: TextSelection(baseOffset: 0, extentOffset: name.length),
     );
     setState(() => _isEditing = true);
   }

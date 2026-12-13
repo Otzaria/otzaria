@@ -1,3 +1,4 @@
+import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
@@ -10,6 +11,9 @@ import 'package:otzaria/utils/text/text_manipulation.dart';
 ///
 /// הכותרות, ראשי-התיבות ומזהי הספרים בטסטים הם נתוני אמת מ-`seforim.db`.
 typedef SeedBook = ({int id, String title, List<String> acronyms});
+
+/// כללי הכינויים הנגזרים שהספרייה הזרועה נושאת; מתאפס ב-[resetSeededLibrary].
+BookAliasRules seededAliasRules = BookAliasRules.empty;
 
 /// זורע את הספרים ל-[BooksCache], [AcronymsCache] ו-[ReferenceBooksCache].
 /// ה-`orderIndex` נקבע לפי מקום הספר ברשימה, כדי שסדר התוצאות יהיה צפוי.
@@ -31,7 +35,7 @@ void seedLibrary(
   ]);
   AcronymsCache.instance.setAcronymsForTesting({
     for (final b in books) b.id: b.acronyms,
-  });
+  }, aliasRules: seededAliasRules);
   ReferenceBooksCache.instance
     ..setFsPdfBooksForTesting(const [])
     ..seedForTesting(
@@ -73,6 +77,7 @@ FindRefRepository buildFindRefRepo({
 
 /// לקריאה ב-`tearDown`: מנקה את ה-repositories ואת שלושת המטמונים.
 void resetSeededLibrary() {
+  seededAliasRules = BookAliasRules.empty;
   for (final repo in _repos) {
     repo.disposeForTesting();
   }

@@ -30,14 +30,29 @@
   #define AppArch "x64"
 #endif
 
-; חלקי הספרייה ואינדקס החיפוש שמסייע ההורדה מכין לצד המתקין. ה-workflow מניח
-; כאן את המניפסטים שלהם; בבנייה בלעדיהם המתקין אינו מכיר אותם כלל.
+; ספרייה מוטמעת מקבעת את הקלט; אינדקס יכול להגיע אחר כך עם מניפסט חתום של אותו שחרור.
 #if FileExists(AddBackslash(SourcePath) + "library.manifest.json")
   #define LibraryParts
+  #define LibraryIndexParts
   #define LibraryArchiveName "otzaria-" + MyAppVersion + "-library.tar.zst"
+  #define IndexArchiveName "otzaria-" + MyAppVersion + "-library-index.tar.zst"
   #if FileExists(AddBackslash(SourcePath) + "library_index.manifest.json")
-    #define LibraryIndexParts
-    #define IndexArchiveName "otzaria-" + MyAppVersion + "-library-index.tar.zst"
+    #define EmbeddedLibraryIndexParts
+  #endif
+  #ifndef ReleaseTag
+    #error ReleaseTag is required when LibraryParts is enabled
+  #endif
+  #ifndef PinnedFingerprints
+    #error PinnedFingerprints is required when LibraryParts is enabled
+  #endif
+  #if ReleaseTag == "" || PinnedFingerprints == ""
+    #error Deferred library indexes require a release tag and pinned signing keys
+  #endif
+  #ifndef VerifierExe
+    #define VerifierExe AddBackslash(SourcePath) + "otzaria_verify.exe"
+  #endif
+  #if !FileExists(VerifierExe) || ExtractFileName(VerifierExe) != "otzaria_verify.exe"
+    #error VerifierExe must name the bundled otzaria_verify.exe
   #endif
   #if FileExists(AddBackslash(SourcePath) + "zstd.exe") == 0
     #error zstd.exe must sit next to otzaria.iss to unpack the library parts
@@ -121,6 +136,8 @@ Type: filesandordirs; Name: "{app}\default.isar";
 ; המסמן נכתב רק בהתקנת מנהל (ראה [INI]) והאפליקציה גוזרת ממנו את מיקום
 ; ברירת המחדל של הספרייה — מסמן ששרד מעבר להתקנת משתמש מפנה אותה ל-ProgramData.
 Type: files; Name: "{app}\system_install.marker"; Check: (not IsAdminInstallMode) or IsPortableInstall
+; תוצאת בדיקת הרשת של ההתקנה הקודמת — נכתבת מחדש רק אם שוב אין רשת (ראה [INI]).
+Type: files; Name: "{app}\offline_install.marker"
 ; המסמן מפעיל את המצב הנייד ומפנה את כל הנתונים ל-otzaria_data ליד ה-EXE — מסמן ששרד
 ; מעבר להתקנה רגילה משאיר את הנתונים תחת Program Files, שאינה כתיבה (issue #1031).
 Type: files; Name: "{app}\portable.marker"; Check: not IsPortableInstall
@@ -204,9 +221,10 @@ Name: "hebrew"; MessagesFile: "compiler:Languages\Hebrew.isl"
 #ifdef LibraryParts
 ; ראשונים בכוונה: ב-SolidCompression חילוץ קובץ זמני מפענח את כל מה שלפניו.
 Source: "library.manifest.json"; Flags: dontcopy
-#ifdef LibraryIndexParts
+#ifdef EmbeddedLibraryIndexParts
 Source: "library_index.manifest.json"; Flags: dontcopy
 #endif
+Source: "{#VerifierExe}"; Flags: dontcopy
 Source: "read_split_manifest.ps1"; Flags: dontcopy
 Source: "..\tool\release\assemble_split_asset.ps1"; Flags: dontcopy
 Source: "zstd.exe"; Flags: dontcopy
@@ -226,6 +244,8 @@ Source: "{src}\zmanenu-offline.tar.zst*"; DestDir: "{code:GetOfficialDropDir}"; 
 
 [INI]
 Filename: "{app}\system_install.marker"; Section: "Install"; Key: "Mode"; String: "Admin"; Check: IsAdminInstallMode and not IsPortableInstall
+; בלי רשת בזמן ההתקנה האפליקציה נפתחת במצב מנותק (AppPaths.applyInstallerOfflineMode, issue #6996).
+Filename: "{app}\offline_install.marker"; Section: "Install"; Key: "Offline"; String: "1"; Check: not OtzariaSiteReachable
 
 ; הליבה של שכבת התצוגה לפני כל הקוד: היא מגדירה את EnglishUi ואת UiTell/UiAsk.
 #include "otzaria_ui_core.iss"
@@ -802,8 +822,13 @@ var
   PartNames: TArrayOfString;
 begin
   Result := False;
-  ExtractTemporaryFile(ManifestFile);
-  ManifestPath := ExpandConstant('{tmp}\') + ManifestFile;
+  if ExtractFilePath(ManifestFile) = '' then
+  begin
+    ExtractTemporaryFile(ManifestFile);
+    ManifestPath := ExpandConstant('{tmp}\') + ManifestFile;
+  end
+  else
+    ManifestPath := ManifestFile;
   if not ReadSplitManifest(ManifestPath, ArchiveName, PartNames) then
   begin
     InstTellSuppressible(CustomMessage('LibraryPartsTitle'),
@@ -836,6 +861,9 @@ begin
   if Result then
     FindClose(FindRec);
 end;
+
+#include "release_verifier_bundle.iss"
+#include "deferred_library_index.iss"
 
 // חלקי ספרייה או אינדקס של גרסה אחרת: שמם כולל את הגרסה, ולכן אינם נפרסים.
 function OtherVersionPartsName(const SourceDir: String): String;
@@ -904,8 +932,7 @@ begin
       '{#LibraryArchiveName}', CustomMessage('LibraryWhat'), SourceDir, PreparedLibraryArchive);
 #ifdef LibraryIndexParts
     if Result and HasSplitArchiveParts(SourceDir, '{#IndexArchiveName}') then
-      Result := PrepareSplitArchive('library_index.manifest.json',
-        '{#IndexArchiveName}', CustomMessage('IndexWhat'), SourceDir, PreparedIndexArchive);
+      Result := PrepareLibraryIndexParts(SourceDir, PreparedIndexArchive);
 #endif
   finally
     if LibraryPrepPage <> nil then
@@ -1883,6 +1910,12 @@ begin
     begin
       LibraryInstallFailed(CustomMessage('BooksSwapFailed'),
         BooksPath + '\' + SemanticModelFolderName);
+      exit;
+    end;
+
+    if not CopyExistingPdfFiles(BooksPath, SourceBooks) then
+    begin
+      LibraryInstallFailed(CustomMessage('BooksSwapFailed'), BooksPath);
       exit;
     end;
 

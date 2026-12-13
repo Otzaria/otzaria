@@ -14,6 +14,44 @@ void main() {
   });
   tearDown(() => IndexingCrashCanary.writeLog = ErrorLogFile.appendText);
 
+  test('עבודה חדשה אינה מחזירה ריצה בריאה למצב התאוששות', () async {
+    final temp = await Directory.systemTemp.createTemp('canary_recovery_');
+    addTearDown(() => temp.delete(recursive: true));
+    final index = p.join(temp.path, 'index');
+    File('$index.in_flight.json').writeAsStringSync(jsonEncode({'old': 1}));
+    IndexingCrashCanary.start(index);
+    final canary = IndexingCrashCanary.current!;
+    addTearDown(canary.finish);
+    expect(canary.recovering, isTrue);
+    canary.begin('new');
+    canary.begin('old');
+    canary.end('old');
+    expect(canary.recovering, isFalse);
+    await canary.flush();
+    expect(jsonDecode(File('$index.in_flight.json').readAsStringSync()), {
+      'new': 1,
+    });
+    expect(canary.begin('old'), isTrue);
+    expect(canary.recovering, isFalse);
+  });
+
+  test('דילוג על חשוד נשאר בהתאוששות עד שנחתם', () async {
+    final temp = await Directory.systemTemp.createTemp('canary_skipped_');
+    addTearDown(() => temp.delete(recursive: true));
+    final index = p.join(temp.path, 'index');
+    File('$index.in_flight.json').writeAsStringSync(jsonEncode({'old': 2}));
+    IndexingCrashCanary.start(index);
+    final canary = IndexingCrashCanary.current!;
+    addTearDown(canary.finish);
+    expect(canary.begin('old'), isFalse);
+    canary.end('old');
+    expect(canary.recovering, isTrue);
+    canary.committed({'other'});
+    expect(canary.recovering, isTrue);
+    canary.committed({'old'});
+    expect(canary.recovering, isFalse);
+  });
+
   test(
     'commit מנקה רק דילוג שנחתם, ומשמר ספר שעדיין מחולץ וספר שלא נבדק',
     () async {

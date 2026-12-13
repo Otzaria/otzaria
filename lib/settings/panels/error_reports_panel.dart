@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -11,6 +12,7 @@ import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
+import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/dialogs/error_report_sender_email_dialog.dart';
 import 'package:otzaria/reports/view/report_sender_email_field.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
@@ -89,11 +91,21 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
             setState(() {});
           },
         ),
-        FutureBuilder<List<DirectErrorReport>>(
-          future: reportService.getPendingReports(),
+        FutureBuilder<DirectReportQueueSnapshot>(
+          future: reportService.getPendingReportsSnapshot(),
           builder: (context, snapshot) {
-            final pendingReports = snapshot.data ?? const <DirectErrorReport>[];
-            final pendingCount = pendingReports.length;
+            if (snapshot.hasError) {
+              return AppInfoBanner(
+                message: context.settingsText(
+                  ReportMessages.reportQueueReadFailed,
+                ),
+                tone: AppInfoBannerTone.error,
+              );
+            }
+            final pendingReports =
+                snapshot.data?.reports ?? const <DirectErrorReport>[];
+            final unreadableCount = snapshot.data?.unreadableCount ?? 0;
+            final pendingCount = pendingReports.length + unreadableCount;
             final hasReports = pendingCount > 0;
 
             return ExpandableCard(
@@ -112,7 +124,14 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
                     : null,
               ),
               children: [
-                if (hasReports)
+                if (unreadableCount > 0)
+                  AppInfoBanner(
+                    message: context.settingsText(
+                      ReportMessages.unreadableSavedReports,
+                    ),
+                    tone: AppInfoBannerTone.warning,
+                  ),
+                if (pendingReports.isNotEmpty)
                   buildPendingQueueToolbar(
                     canSend: !widget.isOfflineMode,
                     hasReports: hasReports,
@@ -136,34 +155,52 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
             );
           },
         ),
-        FutureBuilder<(List<DirectErrorReport>, int)>(
+        FutureBuilder<(DirectReportQueueSnapshot, int)>(
           future: (
-            reportService.getSentReports(),
+            reportService.getSentReportsSnapshot(),
             reportService.getSentReportsTotal(),
           ).wait,
           builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return AppInfoBanner(
+                message: context.settingsText(
+                  ReportMessages.reportQueueReadFailed,
+                ),
+                tone: AppInfoBannerTone.error,
+              );
+            }
             final sentReports =
-                snapshot.data?.$1 ?? const <DirectErrorReport>[];
+                snapshot.data?.$1.reports ?? const <DirectErrorReport>[];
+            final unreadableCount = snapshot.data?.$1.unreadableCount ?? 0;
 
             return ExpandableCard(
               wrapInCard: false,
-              isExpanded: _isSentReportsExpanded && sentReports.isNotEmpty,
+              isExpanded:
+                  _isSentReportsExpanded &&
+                  (sentReports.isNotEmpty || unreadableCount > 0),
               header: ExpandableSettingsTile(
                 icon: FluentIcons.checkmark_circle_24_regular,
                 title: context.settingsText('דיווחים שנשלחו'),
                 subtitle: sentReportsSubtitle(
                   context,
-                  shown: sentReports.length,
+                  shown: sentReports.length + unreadableCount,
                   total: snapshot.data?.$2 ?? 0,
                 ),
                 isExpanded: _isSentReportsExpanded,
-                onTap: sentReports.isNotEmpty
+                onTap: sentReports.isNotEmpty || unreadableCount > 0
                     ? () => setState(
                         () => _isSentReportsExpanded = !_isSentReportsExpanded,
                       )
                     : null,
               ),
               children: [
+                if (unreadableCount > 0)
+                  AppInfoBanner(
+                    message: context.settingsText(
+                      ReportMessages.unreadableSavedReports,
+                    ),
+                    tone: AppInfoBannerTone.warning,
+                  ),
                 buildClearSentHistoryButton(
                   context,
                   enabled: sentReports.isNotEmpty,
@@ -297,6 +334,7 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
       errorDetails: report.errorDetails,
       contextText: report.contextText,
       senderEmail: report.senderEmail,
+      proposedTarget: report.linkTarget?.proposedTarget,
     );
     final hasChanges = ValueNotifier(false);
     final emailField = GlobalKey<ReportSenderEmailFieldState>();
@@ -310,7 +348,35 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
       confirmText: context.settingsText('שמור'),
       handleEnterKey: false,
       isDirty: hasChanges,
-      onConfirm: () => emailField.currentState?.validate() ?? true,
+      onConfirm: () {
+        if (!(emailField.currentState?.validate() ?? true)) return false;
+        if (report.linkTarget case final link?) {
+          try {
+            final updated = report.copyWith(
+              linkTarget: LinkTargetReportData(
+                context: link.context,
+                proposedTarget: editValues.proposedTarget ?? '',
+              ),
+              errorDetails: editValues.errorDetails,
+            );
+            if (updated.exceedsApiBodyLimit) {
+              UiSnack.showError(
+                context.settingsText(
+                  ReportMessages.bodyTooLargeTemplate,
+                  args: {'limit': DirectErrorReport.maxApiBodyBytes ~/ 1024},
+                ),
+              );
+              return false;
+            }
+          } on ArgumentError {
+            UiSnack.showError(
+              context.settingsText(ReportMessages.linkTargetRequired),
+            );
+            return false;
+          }
+        }
+        return true;
+      },
       customContent: wrapWithReportScope(
         context,
         SizedBox(
@@ -319,6 +385,7 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
             initialValues: editValues,
             emailField: emailField,
             correction: report.correction,
+            linkTarget: report.linkTarget,
             onChanged: (values) {
               editValues = values;
               final draft = values.correctionDraft;
@@ -327,6 +394,7 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
                   values.errorDetails != report.errorDetails ||
                   values.contextText != report.contextText ||
                   values.senderEmail.trim() != report.senderEmail ||
+                  values.proposedTarget != report.linkTarget?.proposedTarget ||
                   (draft != null && draft.correction != report.correction);
             },
           ),
@@ -337,7 +405,9 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
 
     if (confirmed == true && mounted) {
       final draft = editValues.correctionDraft;
-      if (draft == null && editValues.errorDetails.trim().isEmpty) {
+      if (!report.isLinkTarget &&
+          draft == null &&
+          editValues.errorDetails.trim().isEmpty) {
         UiSnack.showError(context.settingsText(ReportMessages.detailsRequired));
         return;
       }
@@ -357,9 +427,18 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
         report.copyWith(
           senderEmail: senderEmail,
           selectedText: replaceLoneSurrogates(editValues.selectedText.trim()),
-          errorDetails: replaceLoneSurrogates(editValues.errorDetails.trim()),
+          errorDetails: report.isLinkTarget
+              ? editValues.errorDetails
+              : replaceLoneSurrogates(editValues.errorDetails.trim()),
           contextText: replaceLoneSurrogates(editValues.contextText.trim()),
           correction: draft?.correction,
+          linkTarget: report.linkTarget == null
+              ? null
+              : LinkTargetReportData(
+                  context: report.linkTarget!.context,
+                  proposedTarget: editValues.proposedTarget!,
+                ),
+          clearRejectionReason: true,
         ),
       );
       if (!mounted) return;
@@ -417,6 +496,7 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
     final reportService = DirectErrorReportService();
     return exportOfflineSendScript(
       context,
+      directoryPurpose: 'error-reports.export-script',
       loadPending: reportService.getPendingReports,
       buildScript: (reports, target) =>
           reportService.buildOfflineSendScript(reports, target: target),
@@ -425,6 +505,15 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
   }
 
   String _reportSummary(BuildContext context, DirectErrorReport report) {
+    if (report.linkTarget case final link?) {
+      return [
+        context.settingsText('הצעת יעד מדויק לקישור'),
+        report.currentRef,
+        link.proposedTarget,
+        if (report.rejectionReason != null)
+          reportFeedbackText(context, report.rejectionReason!),
+      ].join(' · ');
+    }
     final noDetails = context.settingsText('ללא פירוט');
     return '${report.currentRef} · '
         '${report.errorDetails.isEmpty ? noDetails : report.errorDetails}';
@@ -476,6 +565,7 @@ class _PendingReportEditValues {
   final String contextText;
   final String senderEmail;
   final TextCorrectionDraft? correctionDraft;
+  final String? proposedTarget;
 
   const _PendingReportEditValues({
     required this.selectedText,
@@ -483,6 +573,7 @@ class _PendingReportEditValues {
     required this.contextText,
     required this.senderEmail,
     this.correctionDraft,
+    this.proposedTarget,
   });
 }
 
@@ -493,12 +584,14 @@ class _PendingReportEditFields extends StatefulWidget {
 
   /// בדיווח הצעת תיקון נפתח אותו עורך כמו בטופס המקורי.
   final TextCorrection? correction;
+  final LinkTargetReportData? linkTarget;
 
   const _PendingReportEditFields({
     required this.initialValues,
     required this.onChanged,
     required this.emailField,
     this.correction,
+    this.linkTarget,
   });
 
   @override
@@ -511,6 +604,7 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
   late final TextEditingController _detailsController;
   late final TextEditingController _contextController;
   late final TextEditingController _emailController;
+  late final TextEditingController _targetController;
   TextCorrectionDraft? _draft;
 
   @override
@@ -528,6 +622,9 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
     _emailController = TextEditingController(
       text: widget.initialValues.senderEmail,
     );
+    _targetController = TextEditingController(
+      text: widget.initialValues.proposedTarget,
+    );
   }
 
   @override
@@ -536,6 +633,7 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
     _detailsController.dispose();
     _contextController.dispose();
     _emailController.dispose();
+    _targetController.dispose();
     super.dispose();
   }
 
@@ -547,6 +645,9 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
         contextText: _contextController.text,
         senderEmail: _emailController.text,
         correctionDraft: _draft,
+        proposedTarget: widget.linkTarget == null
+            ? null
+            : _targetController.text,
       ),
     );
   }
@@ -554,6 +655,44 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
   @override
   Widget build(BuildContext context) {
     final correction = widget.correction;
+    if (widget.linkTarget != null) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.only(top: AppTokens.spaceSM),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.settingsText(ReportMessages.linkTargetReview)),
+            const SizedBox(height: AppTokens.spaceSM),
+            Text(widget.initialValues.contextText),
+            const SizedBox(height: AppTokens.spaceMD),
+            RtlTextField(
+              key: const ValueKey('book-report-edit-proposed-target'),
+              controller: _targetController,
+              minLines: 2,
+              maxLines: 4,
+              onChanged: (_) => _notifyChanged(),
+              decoration: InputDecoration(
+                labelText: context.settingsText('היעד המדויק המוצע (חובה)'),
+              ),
+            ),
+            const SizedBox(height: AppTokens.spaceMD),
+            RtlTextField(
+              key: const ValueKey('book-report-edit-details'),
+              controller: _detailsController,
+              minLines: 1,
+              maxLines: 6,
+              onChanged: (_) => _notifyChanged(),
+              decoration: InputDecoration(
+                labelText: context.settingsText('הסבר להצעת היעד (רשות)'),
+              ),
+            ),
+            const SizedBox(height: AppTokens.spaceMD),
+            _buildEmailField(context),
+          ],
+        ),
+      );
+    }
     if (correction != null) {
       return SingleChildScrollView(
         child: Column(

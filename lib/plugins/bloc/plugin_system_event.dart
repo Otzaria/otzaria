@@ -258,27 +258,31 @@ class LoadPluginGroups extends PluginGroupsEvent {
 class CreatePluginGroupRequested extends PluginGroupsEvent {
   final String name;
   final List<String> pluginIds;
+  final PluginGroupSection section;
 
   const CreatePluginGroupRequested({
     required this.name,
     required this.pluginIds,
+    this.section = PluginGroupSection.plugins,
     super.completion,
   });
 
   @override
-  List<Object?> get props => [name, pluginIds, completion];
+  List<Object?> get props => [name, pluginIds, section, completion];
 }
 
 class UpdatePluginGroupRequested extends PluginGroupsEvent {
   final String groupId;
   final String name;
   final List<String> pluginIds;
+  final PluginGroupSection section;
   final PluginGroup? expectedGroup;
 
   const UpdatePluginGroupRequested({
     required this.groupId,
     required this.name,
     required this.pluginIds,
+    this.section = PluginGroupSection.plugins,
     this.expectedGroup,
     super.completion,
   });
@@ -288,6 +292,7 @@ class UpdatePluginGroupRequested extends PluginGroupsEvent {
     groupId,
     name,
     pluginIds,
+    section,
     expectedGroup,
     completion,
   ];
@@ -302,18 +307,21 @@ class DeletePluginGroupRequested extends PluginGroupsEvent {
   List<Object?> get props => [groupId, completion];
 }
 
+/// [pluginId] הוא מזהה כלי מובנה כש-[section] הוא כלים.
 class MovePluginToGroupRequested extends PluginGroupsEvent {
   final String pluginId;
   final String? groupId;
+  final PluginGroupSection section;
 
   const MovePluginToGroupRequested({
     required this.pluginId,
     this.groupId,
+    this.section = PluginGroupSection.plugins,
     super.completion,
   });
 
   @override
-  List<Object?> get props => [pluginId, groupId, completion];
+  List<Object?> get props => [pluginId, groupId, section, completion];
 }
 
 class LoadDevelopmentPluginRequested extends PluginSystemEvent {

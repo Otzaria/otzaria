@@ -19,6 +19,7 @@ import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../test_helpers/capture_file_saves.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -39,7 +40,9 @@ class _CapturingFilePicker extends FilePickerPlatform
     String mimeType = 'application/octet-stream',
     String? dialogTitle,
     String? initialDirectory,
+    List<String>? allowedExtensions,
     Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
@@ -57,7 +60,7 @@ Future<String> _exportWord(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final picker = _CapturingFilePicker();
-  FilePickerPlatform.instance = picker;
+  captureFileSaves(picker, (bytes) => picker.bytes = bytes);
   final settingsBloc = _MockSettingsBloc();
   whenListen(
     settingsBloc,

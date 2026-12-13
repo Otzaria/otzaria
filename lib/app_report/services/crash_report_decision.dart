@@ -65,8 +65,16 @@ abstract class CrashReportDecision {
       return seconds > 0 ? '$hangTitle ($seconds שניות)' : hangTitle;
     }
     final exceptionType = candidate.signature?.exceptionType.trim() ?? '';
+    if (candidate.duringExit) {
+      return exceptionType.isEmpty
+          ? exitTitle
+          : '$exceptionType ($exitTitleSuffix)';
+    }
     return exceptionType.isEmpty ? fallbackTitle : exceptionType;
   }
+
+  static const String exitTitle = 'קריסה בזמן סגירה';
+  static const String exitTitleSuffix = 'בזמן סגירה';
 
   static AppReportType reportTypeFor(CrashCandidate candidate) =>
       candidate.isHang ? AppReportType.performance : AppReportType.crash;

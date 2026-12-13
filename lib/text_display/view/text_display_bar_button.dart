@@ -418,7 +418,9 @@ class TextBookDisplayPanel extends StatelessWidget {
         if (state is! TextBookLoaded) return const SizedBox.shrink();
         final settings = context.watch<SettingsBloc>().state;
         return TextDisplayPopupPanel(
-          viewLabel: state.showPageShapeView ? 'צורת הדף' : 'תצוגה רגילה',
+          viewLabel: state.showPageShapeView
+              ? context.settingsText('תצוגת טורים')
+              : 'תצוגה רגילה',
           sections: [
             for (final target in targets)
               TextDisplaySection(

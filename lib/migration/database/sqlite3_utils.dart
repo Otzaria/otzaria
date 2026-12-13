@@ -51,6 +51,14 @@ void checkpointWalBestEffort(Database db) {
   } catch (_) {}
 }
 
+/// ממזג את ה-WAL במלואו. SQLite מדווח על נעילה בעמודת תוצאה.
+void checkpointWal(Database db) {
+  final result = db.select('PRAGMA wal_checkpoint(TRUNCATE)').single;
+  if (result['busy'] != 0) {
+    throw StateError('SQLite WAL checkpoint did not complete: $result');
+  }
+}
+
 const _sqliteDbConfigNoCheckpointOnClose = 1006;
 
 /// כמו [closeWithCheckpoint], אבל המיזוג רץ ב-isolate: fsync איטי או נעילה

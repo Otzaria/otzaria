@@ -342,11 +342,12 @@ class WebViewEnvironmentHolder {
     exclusiveUserDataFolderAccess: true,
     // בלי רישום ה-scheme אינו נטען כלל, ועם treatAsSecure מודולים ו-fetch עובדים בו.
     customSchemeRegistrations: [
-      CustomSchemeRegistration(
-        scheme: pluginAssetScheme,
-        treatAsSecure: true,
-        hasAuthorityComponent: true,
-      ),
+      for (final scheme in [pluginAssetScheme, isolatedPluginAssetScheme])
+        CustomSchemeRegistration(
+          scheme: scheme,
+          treatAsSecure: true,
+          hasAuthorityComponent: true,
+        ),
     ],
   );
 

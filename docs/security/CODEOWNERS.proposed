@@ -1,0 +1,13 @@
+# Proposed .github/CODEOWNERS for the code-signing and release paths.
+# Replace OWNER with the GitHub users or teams that should review these files (no owners are defined in the
+# repository today, so none are invented here), save as .github/CODEOWNERS, then enable
+# "Require review from Code Owners" on dev and main. `python tool/signing/scripts/configure_repository.py verify`
+# reports a path that has no owner.
+/.github/workflows/      OWNER
+/.github/actions/        OWNER
+/tool/signing/           OWNER
+/tool/release/           OWNER
+/tool/verify/            OWNER
+/docs/security/          OWNER
+/lib/update/             OWNER
+/CODE_SIGNING_POLICY.md  OWNER

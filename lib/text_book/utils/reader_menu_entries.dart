@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
+import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -13,9 +14,7 @@ import 'package:otzaria/utils/text/global_search_helper.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
-import 'package:otzaria/widgets/misc/direct_link_menu_entries.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
-import 'package:otzaria_icons/otzaria_icons.dart';
 
 /// בחירת טקסט לחיפוש: ללא ניקוד וטעמים, ועם רווחים ומעברי שורה מכווצים.
 class ReaderMenuSelection {
@@ -161,9 +160,9 @@ class ReaderMenuSelection {
   }
 }
 
-/// שורת פעולות לטקסט הראשי: חיפוש, העתקה, הערה וקישור.
+/// שורת האייקונים של הטקסט הראשי; שיתוף מוצג כש-[onShare] ניתן (מובייל).
 /// [selectedText] מועתק כפי שהוצג; [sourceSelectedText] משמש להדגשה במקור.
-AppContextMenuEntry buildReaderIconRow({
+AppContextMenuEntry buildTextBookActionsRow({
   required BuildContext context,
   required ReaderMenuSelection selection,
   required Book book,
@@ -174,56 +173,79 @@ AppContextMenuEntry buildReaderIconRow({
   required VoidCallback onCopy,
   required VoidCallback onAddNote,
   BookProtection protection = BookProtection.none,
+  VoidCallback? onShare,
 }) {
   final bookId = book.id;
-  return AppContextMenuEntry.iconRow([
-    buildSearchAllBooksIconAction(
-      selection: selection,
-      onTap: () =>
-          openGlobalSearch(context, selection.cleaned, insertAdjacent: true),
-    ),
-    AppContextMenuIconAction(
-      label: 'העתקה',
-      icon: FluentIcons.copy_24_regular,
-      enabled: selectedText?.trim().isNotEmpty == true,
-      onTap: onCopy,
-    ),
-    AppContextMenuIconAction(
-      label: 'הערה',
-      icon: FluentIcons.note_add_24_regular,
-      onTap: onAddNote,
-    ),
-    if (bookId != null)
-      AppContextMenuIconAction(
-        label: 'קישור',
-        icon: OtzariaIcons.link_24_regular,
-        submenuBuilder: () => buildDirectLinkSubmenuActions(
-          bookId: bookId,
-          source: book.source,
-          index: paragraphIndex,
-          selectedText: sourceSelectedText,
-          markSelection: markSelection,
-          protection: () async => protection,
-        ),
-      ),
-  ]);
+  return buildReaderActionsRow(
+    selection: selection,
+    onSearchAllBooks: () =>
+        openGlobalSearch(context, selection.cleaned, insertAdjacent: true),
+    copyEnabled: selectedText?.trim().isNotEmpty == true,
+    onCopy: onCopy,
+    onShare: onShare,
+    onAddNote: onAddNote,
+    linkAction: bookId == null
+        ? null
+        : buildReaderDirectLinkAction(
+            bookId: bookId,
+            source: book.source,
+            index: paragraphIndex,
+            selectedText: sourceSelectedText,
+            markSelection: markSelection,
+            protection: () async => protection,
+          ),
+  );
 }
 
-/// פעולת חיפוש בכל הספרים; [enabled] נקבע לפי הבחירה אם לא סופק.
-AppContextMenuIconAction buildSearchAllBooksIconAction({
-  required ReaderMenuSelection selection,
-  required VoidCallback onTap,
-  bool? enabled,
+/// תווית "חיפוש בספר" של קורא טקסט: מצטטת את הבחירה כשיש כזו.
+String readerSearchInBookLabel(ReaderMenuSelection selection) =>
+    selection.hasText ? 'חפש "${selection.quote(10)}" בספר זה' : 'חיפוש';
+
+/// The links listed in a paragraph's "קישורים" submenu: [links] without the
+/// one already shown by the direct source item.
+List<Link> paragraphLinksMenuVisibleLinks(
+  List<Link> links,
+  Link? displayedSourceLink,
+) {
+  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
+  if (sourceIdentity == null) return links;
+  return links
+      .where((link) => _isParagraphLinkMenuVisible(link, sourceIdentity))
+      .toList();
+}
+
+bool _isParagraphLinkMenuVisible(Link link, String? sourceIdentity) =>
+    sourceIdentity == null || link.contentIdentityKey != sourceIdentity;
+
+/// Whether the "קישורים" row has anything to open: a link beyond the source
+/// item, or links still loading. Otherwise the row is shown disabled.
+bool hasParagraphLinksMenuItems({
+  required List<Link> links,
+  required bool isLoading,
+  Link? displayedSourceLink,
 }) {
-  return AppContextMenuIconAction(
-    label: 'חיפוש',
-    tooltip: selection.hasText
-        ? 'חיפוש "${selection.quote(14)}" בכל הספרים'
-        : 'חיפוש בכל הספרים',
-    icon: FluentIcons.library_24_regular,
-    enabled: enabled ?? selection.hasText,
-    onTap: onTap,
+  if (isLoading) return true;
+  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
+  return links.any(
+    (link) => _isParagraphLinkMenuVisible(link, sourceIdentity),
   );
+}
+
+/// Whether the links row should open the sidebar directly when its only link
+/// is already available as the direct source entry.
+bool shouldOpenLinksPaneDirectly({
+  required List<Link> links,
+  required bool isLoading,
+  required bool canOpenLinksPane,
+  required Link? displayedSourceLink,
+}) {
+  if (isLoading ||
+      !canOpenLinksPane ||
+      links.isEmpty ||
+      displayedSourceLink == null) {
+    return false;
+  }
+  return paragraphLinksMenuVisibleLinks(links, displayedSourceLink).isEmpty;
 }
 
 /// The children of a paragraph's "קישורים" submenu: [openPaneEntry], when
@@ -234,28 +256,26 @@ AppContextMenuIconAction buildSearchAllBooksIconAction({
 List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required List<Link> links,
   required bool isLoading,
-  required bool removeNikud,
-  required bool removePunctuation,
-  required double maxFontSize,
+  bool? removeNikud,
+  bool? removePunctuation,
+  double? maxFontSize,
   required void Function(Link link) onOpenLink,
   AppContextMenuEntry? openPaneEntry,
   Link? displayedSourceLink,
 }) {
-  if (links.isEmpty) {
+  final visibleLinks = paragraphLinksMenuVisibleLinks(
+    links,
+    displayedSourceLink,
+  );
+  if (visibleLinks.isEmpty) {
     return isLoading
         ? const [AppContextMenuEntry(label: 'טוען קישורים…', enabled: false)]
         : const <AppContextMenuEntry>[];
   }
-  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
-  final visibleLinks = sourceIdentity == null
-      ? links
-      : links
-            .where((link) => link.contentIdentityKey != sourceIdentity)
-            .toList();
   return [
     if (openPaneEntry != null) ...[
       openPaneEntry,
-      if (visibleLinks.isNotEmpty) const AppContextMenuEntry.divider(),
+      const AppContextMenuEntry.divider(),
     ],
     for (final link in visibleLinks)
       buildLinkContextMenuEntry(

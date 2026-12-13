@@ -1,0 +1,239 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+
+import 'daf_source_coverage.dart';
+import 'talmud_daf_fonts.dart';
+
+typedef IntegratedPageIndex = ({
+  List<DafTract> tracts,
+  Map<String, List<DafPageRef>> pages,
+  DafSourceCoverage coverage,
+  Map<String, String> hashes,
+  Map<String, DafSquareFace> squareFaces,
+  Map<String, Map<String, IntegratedFontFace>> fonts,
+});
+
+/// גופן שהמהדורה נושאת במסד, בשם שעמודיה מבקשים ב-`fonts`, עם קובץ ההדגשה שלו.
+/// [boldSha256] הוא null כשקובץ ההדגשה שהוגדר חסר במהדורה או אינו מוצמד במתכון.
+typedef IntegratedFontFace = ({
+  String editionId,
+  String name,
+  String sha256,
+  String? boldName,
+  String? boldSha256,
+});
+
+const _readyEdition = r'''
+  e.formatVersion=1 AND e.builtInputHash=e.inputHash
+  AND EXISTS(SELECT 1 FROM fixed_page_dependency d WHERE d.editionId=e.id)
+  AND (SELECT COUNT(*) FROM fixed_page_dependency d WHERE d.editionId=e.id)
+    = json_array_length(e.recipeJson,'$.books')
+  AND NOT EXISTS(SELECT 1 FROM json_each(e.recipeJson,'$.books') j
+    WHERE NOT EXISTS(SELECT 1 FROM fixed_page_dependency d
+      WHERE d.editionId=e.id AND d.bookId=j.value))
+  AND NOT EXISTS(SELECT 1 FROM fixed_page_dependency d LEFT JOIN book b ON b.id=d.bookId
+    WHERE d.editionId=e.id AND (b.id IS NULL OR b.contentHash=0
+      OR CAST(b.contentHash AS TEXT)<>d.contentHash))
+''';
+
+/// קובץ גופן ש-`recipe.fonts` של המהדורה מצמיד, בשם הקובץ וב-SHA של השורה [row].
+String _pinnedFont(String row) =>
+    '''
+  EXISTS(SELECT 1 FROM json_each(e.recipeJson,'\$.recipe.fonts') p
+    WHERE p.value=$row.sha256 AND p.key IN ($row.name||'.ttf',$row.name||'.otf'))
+''';
+
+/// קובץ הספרייה נפתח לזמן השאילתה בלבד, כדי לא לחסום החלפת ספרייה ב-Windows.
+IntegratedPageIndex? readIntegratedPageIndex(String path) {
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    // העמודים והגופנים נקראים מאותה תמונת מצב.
+    db.execute('BEGIN');
+    if (db
+        .select(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixed_page_edition'",
+        )
+        .isEmpty) {
+      return null;
+    }
+    final records = <String, List<DafCoveredRun>>{};
+    final pages = <String, List<DafPageRef>>{};
+    final hashes = <String, String>{};
+    // בדיקת התלויות והגופן פעם אחת לכל מהדורה, באותה תמונת מצב של העמודים.
+    final rows = db.select('''
+      WITH ready AS MATERIALIZED (
+        SELECT e.id, EXISTS(
+          SELECT 1 FROM json_each(e.recipeJson,'\$.recipe.fonts') f
+          WHERE f.key LIKE 'FrankRuehlCLM%'
+        ) AS frankRuehl
+        FROM fixed_page_edition e WHERE $_readyEdition
+      )
+      SELECT p.editionId,p.volume,p.page,p.ordinal,p.payloadSha256,p.coverageJson,
+        e.frankRuehl
+      FROM fixed_page_page p JOIN ready e ON e.id=p.editionId
+      ORDER BY p.editionId,p.volume,p.ordinal
+    ''');
+    final squareFaces = <String, DafSquareFace>{};
+    for (final row in rows) {
+      final tract = jsonEncode([row['editionId'], row['volume']]);
+      if (row['frankRuehl'] == 1) {
+        squareFaces[tract] = DafSquareFace.frankRuehl;
+      }
+      final page = row['page'] as String;
+      if (row['ordinal'] != (pages[tract]?.length ?? 0)) {
+        throw StateError('Fixed-page order is not contiguous and unique');
+      }
+      final key = DafSourceCoverage.pageKey(tract, page);
+      final runs = jsonDecode(row['coverageJson'] as String) as List;
+      records[key] = [
+        for (final raw in runs)
+          _coveredRun((raw as Map).cast<String, dynamic>()),
+      ];
+      hashes[key] = row['payloadSha256'] as String;
+      (pages[tract] ??= []).add(DafPageRef(tract, page, row['ordinal'] as int));
+    }
+    final editionFonts = _editionFonts(db);
+    return (
+      tracts: [
+        for (final entry in pages.entries.indexed)
+          DafTract(entry.$2.key, entry.$1, entry.$2.value.length),
+      ],
+      pages: pages,
+      coverage: DafSourceCoverage(records),
+      hashes: hashes,
+      squareFaces: squareFaces,
+      fonts: {
+        for (final tract in pages.keys)
+          tract: ?editionFonts[(jsonDecode(tract) as List).first],
+      },
+    );
+  } finally {
+    // הסגירה מבטלת את טרנזקציית הקריאה; אין מה לאשר.
+    db.dispose();
+  }
+}
+
+/// הגופנים של המהדורות המוכנות, בלי הקבצים עצמם; ספרייה בלי הטבלה: אין גופנים.
+/// שורה שה-SHA שלה אינו מוצמד במתכון אינה נמסרת, גם לא כקובץ הדגשה.
+Map<String, Map<String, IntegratedFontFace>> _editionFonts(Database db) {
+  if (db
+      .select(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixed_page_font'",
+      )
+      .isEmpty) {
+    return const {};
+  }
+  final result = <String, Map<String, IntegratedFontFace>>{};
+  for (final row in db.select('''
+    SELECT f.editionId,f.name,f.sha256,f.boldName,b.sha256 AS boldSha256
+    FROM fixed_page_font f
+    JOIN fixed_page_edition e ON e.id=f.editionId
+    LEFT JOIN fixed_page_font b
+      ON b.editionId=f.editionId AND b.name=f.boldName AND ${_pinnedFont('b')}
+    WHERE $_readyEdition AND ${_pinnedFont('f')}
+  ''')) {
+    final edition = row['editionId'] as String;
+    final name = row['name'] as String;
+    (result[edition] ??= {})[name] = (
+      editionId: edition,
+      name: name,
+      sha256: row['sha256'] as String,
+      boldName: row['boldName'] as String?,
+      boldSha256: row['boldSha256'] as String?,
+    );
+  }
+  return result;
+}
+
+/// קובץ גופן של מהדורה, אחרי אימות ה-SHA-256 מול [expectedSha256].
+Uint8List loadIntegratedFont(
+  String path,
+  String editionId,
+  String name,
+  String expectedSha256,
+) {
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    final rows = db.select(
+      '''
+      SELECT f.data FROM fixed_page_font f
+      JOIN fixed_page_edition e ON e.id=f.editionId
+      WHERE f.editionId=? AND f.name=? AND f.sha256=? AND $_readyEdition
+        AND ${_pinnedFont('f')}
+    ''',
+      [editionId, name, expectedSha256],
+    );
+    if (rows.length != 1) {
+      throw StateError('Fixed-page font changed during reading');
+    }
+    final data = rows.single['data'] as Uint8List;
+    if (sha256.convert(data).toString() != expectedSha256) {
+      throw StateError('Fixed-page font hash mismatch');
+    }
+    return data;
+  } finally {
+    db.dispose();
+  }
+}
+
+DafCoveredRun _coveredRun(Map<String, dynamic> value) {
+  final raw = value['source'] as Map?;
+  return DafCoveredRun(
+    value['element'] as int,
+    value['run'] as int,
+    value['textSha256'] as String,
+    reviewedUnrestricted: value['reviewedUnrestricted'] == true,
+    source: raw == null
+        ? null
+        : DafCoveredSource(
+            raw['bookId'] as int,
+            raw['title'] as String,
+            raw['firstLine'] as int,
+            raw['lastLine'] as int,
+            raw['contentSha256'] as String,
+          ),
+  );
+}
+
+DafPage loadIntegratedPage(String path, DafPageRef ref, String expectedHash) {
+  final identity = jsonDecode(ref.tract) as List;
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    final rows = db.select(
+      '''
+      SELECT p.payload,p.payloadSha256,p.coverageJson FROM fixed_page_page p
+      JOIN fixed_page_edition e ON e.id=p.editionId
+      WHERE p.editionId=? AND p.volume=? AND p.page=?
+        AND $_readyEdition
+    ''',
+      [identity[0], identity[1], ref.page],
+    );
+    if (rows.length != 1 || rows.single['payloadSha256'] != expectedHash) {
+      throw StateError('Fixed-page edition changed during reading');
+    }
+    final payload = rows.single['payload'] as String;
+    if (DafSourceCoverage.textHash(payload) != expectedHash) {
+      throw StateError('Fixed-page payload hash mismatch');
+    }
+    final value = jsonDecode(payload) as Map<String, dynamic>;
+    if (value['tract'] != identity[1] || value['page'] != ref.page) {
+      throw StateError('Fixed-page payload identity mismatch');
+    }
+    value['tract'] = ref.tract;
+    final page = DafPage.fromJson(value);
+    final records = jsonDecode(rows.single['coverageJson'] as String) as List;
+    DafSourceCoverage({
+      DafSourceCoverage.pageKey(ref.tract, ref.page): [
+        for (final record in records)
+          _coveredRun((record as Map).cast<String, dynamic>()),
+      ],
+    }).verify(page);
+    return page;
+  } finally {
+    db.dispose();
+  }
+}

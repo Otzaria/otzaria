@@ -14,7 +14,9 @@ class IndexingCrashedBefore implements Exception {
 
 /// מוני קריסות של ספרים שבאינדוקס וחסימות שטרם נחתמו באינדקס.
 class IndexingCrashCanary {
-  IndexingCrashCanary._(this._file) : _attempts = _read(_file);
+  IndexingCrashCanary._(this._file) : _attempts = _read(_file) {
+    _recoveryKeys.addAll(_attempts.keys);
+  }
 
   /// הריצה הפעילה; סגירה מסודרת של התוכנה מסיימת אותה ([finish]).
   static IndexingCrashCanary? current;
@@ -31,6 +33,7 @@ class IndexingCrashCanary {
       final keys = pendingKeys().toSet();
       final previousCount = canary._attempts.length;
       canary._attempts.removeWhere((key, _) => !keys.contains(key));
+      canary._recoveryKeys.retainAll(keys);
       if (canary._attempts.length != previousCount) canary._write();
     }
     if (canary != null && canary.recovering) canary._logCrash();
@@ -43,6 +46,7 @@ class IndexingCrashCanary {
 
   final File _file;
   final Map<String, int> _attempts;
+  final Set<String> _recoveryKeys = {};
   final Set<String> _inFlight = {};
   final Set<String> _skipped = {};
   RandomAccessFile? _raf;
@@ -50,7 +54,7 @@ class IndexingCrashCanary {
   bool _dirty = false;
 
   /// ריצה קודמת מתה באמצע: מאנדקסים ספר-ספר, כדי שרק האשם ייספר.
-  bool get recovering => _attempts.isNotEmpty;
+  bool get recovering => _recoveryKeys.isNotEmpty;
 
   static Map<String, int> _read(File file) {
     try {
@@ -80,7 +84,7 @@ class IndexingCrashCanary {
   void end(String key) {
     if (_skipped.contains(key)) return;
     if (!_inFlight.remove(key)) return;
-    if (_attempts.remove(key) != null) _write();
+    if (_removeAttempt(key)) _write();
   }
 
   /// מסתיים כשכל השינויים עד עכשיו בדיסק.
@@ -91,7 +95,7 @@ class IndexingCrashCanary {
     if (_skipped.isEmpty) return;
     final saved = _skipped.where(indexedKeys.contains).toList();
     if (saved.isEmpty) return;
-    saved.forEach(_attempts.remove);
+    saved.forEach(_removeAttempt);
     _skipped.removeAll(saved);
     _write();
   }
@@ -99,8 +103,14 @@ class IndexingCrashCanary {
   /// מנקה רק ספרים שה-reader קרא מהאינדקס החתום בדיסק.
   void forgetIndexed(Iterable<String> committedKeys) {
     final previousCount = _attempts.length;
-    committedKeys.forEach(_attempts.remove);
+    committedKeys.forEach(_removeAttempt);
     if (_attempts.length != previousCount) _write();
+  }
+
+  bool _removeAttempt(String key) {
+    if (_attempts.remove(key) == null) return false;
+    _recoveryKeys.remove(key);
+    return true;
   }
 
   /// הריצה הסתיימה (או התוכנה נסגרה) בלי שהתהליך מת — מה שבטיסה לא הפיל אותו.

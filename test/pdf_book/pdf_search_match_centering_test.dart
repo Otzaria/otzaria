@@ -88,7 +88,7 @@ class _RecordingController extends PdfViewerController {
   void setCurrentPageNumber(int pageNumber) => pageSelections.add(pageNumber);
 
   @override
-  void invalidate() {}
+  void invalidate({bool relayout = true}) {}
 }
 
 class _Session extends CenteredTextSearchSession {

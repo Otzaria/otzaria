@@ -8,6 +8,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/plugin_permission_labels.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/view/plugin_new_tab_page_choice.dart';
@@ -37,7 +38,7 @@ Future<bool> showDeletePluginDialog(
   }
   final confirmed = await showWarningDialog(
     context: context,
-    title: 'מחיקת תוסף סופית',
+    title: 'למחוק את התוסף סופית?',
     content: 'האם אתה בטוח שברצונך למחוק את התוסף "${plugin.name}"?',
     subtitle:
         'המחיקה תכלול את כל נתוני התוסף, המטמון והפעולות שלו, '
@@ -85,7 +86,7 @@ Future<bool?> showPluginSettingsDialog(
   BuildContext context,
   InstalledPlugin plugin,
 ) {
-  return showDialog<bool>(
+  return showDialogUntilTornDown<bool>(
     context: context,
     builder: settingsDialogBuilder(
       context,
@@ -135,8 +136,10 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
   final _repo = PluginRegistryRepository();
   static final RegExp _pathSeparatorRegExp = RegExp(r'[/\\]');
   late final _folderGrants = PluginUserFolderGrants(_repo);
+  late final _trustedLinks = PluginTrustedLinkTargets(_repo);
   Map<String, bool> _permissions = {};
   List<PluginUserFolderGrant> _userFolders = const [];
+  List<String> _trustedLinkTargets = const [];
   String? _newTabOwnerName;
 
   static String _formatPathForDisplay(String path) =>
@@ -148,6 +151,7 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
     PluginNewTabPageRegistry.instance.addListener(_loadPermissions);
     _loadPermissions();
     _loadUserFolders();
+    _loadTrustedLinks();
   }
 
   @override
@@ -167,6 +171,17 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
   Future<void> _revokeUserFolder(PluginUserFolderGrant folder) async {
     await _folderGrants.revoke(widget.plugin.pluginId, folder.token);
     await _loadUserFolders();
+  }
+
+  Future<void> _loadTrustedLinks() async {
+    final targets = await _trustedLinks.list(widget.plugin.pluginId);
+    if (!mounted) return;
+    setState(() => _trustedLinkTargets = targets);
+  }
+
+  Future<void> _revokeTrustedLink(String target) async {
+    await _trustedLinks.revoke(widget.plugin.pluginId, target);
+    await _loadTrustedLinks();
   }
 
   Future<void> _loadPermissions() async {
@@ -223,6 +238,9 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
         return AppDialogFrame(
           icon: FluentIcons.shield_keyhole_24_regular,
           title: 'ניהול הרשאות: ${currentPlugin.name}',
+          // שם תוסף ארוך בהגדלת טקסט היה דוחף את הגוף מחוץ לחלון; השם המלא
+          // נשאר ברמז ובראש הגוף (_PluginIdentity).
+          titleMaxLines: 2,
           size: AppDialogSize.medium,
           child: SingleChildScrollView(
             child: Column(
@@ -374,6 +392,34 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
                     ],
                   ),
                 ],
+                if (_trustedLinkTargets.isNotEmpty) ...[
+                  const SizedBox(height: AppTokens.spaceMD),
+                  SettingsCard(
+                    title: 'קישורים שנפתחים בלי אישור',
+                    subtitle:
+                        'התוסף פותח קישורים לאפליקציות ולאתרים אלה בלי לשאול. '
+                        'הסרה מחזירה את חלון האישור.',
+                    children: [
+                      for (final target in _trustedLinkTargets)
+                        SettingsActionTile.text(
+                          key: ValueKey(target),
+                          icon: FluentIcons.open_24_regular,
+                          iconColor: Theme.of(context).colorScheme.primary,
+                          title: target.endsWith(':') ? 'אפליקציה' : 'אתר',
+                          subtitle: target,
+                          subtitleLtr: true,
+                          pinnedTrailing: IconButton(
+                            icon: const Icon(
+                              FluentIcons.dismiss_24_regular,
+                              size: AppTokens.iconSM,
+                            ),
+                            tooltip: 'הסר אישור קבוע',
+                            onPressed: () => _revokeTrustedLink(target),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
                 if (currentPlugin.isDevelopment) ...[
                   const SizedBox(height: AppTokens.spaceMD),
                   SettingsCard(
@@ -435,8 +481,8 @@ class _PluginIdentity extends StatelessWidget {
         ),
         const SizedBox(height: AppTokens.spaceSM),
         Wrap(
-          spacing: AppTokens.spaceSM - 2,
-          runSpacing: AppTokens.spaceSM - 2,
+          spacing: AppTokens.spaceSM,
+          runSpacing: AppTokens.spaceSM,
           children: [
             MetaChip(
               icon: plugin.enabled

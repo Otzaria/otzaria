@@ -1,19 +1,24 @@
 // lib/tools/measurement_converter/measurement_converter_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/services.dart';
+
 import 'measurement_data.dart';
+
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/shortcuts/current_window_search_activator.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
-import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/utils/text/copy_utils.dart';
 
 const List<String> modernLengthUnits = ['מ"מ', 'ס"מ', 'מטר', 'ק"מ'];
 const List<String> modernAreaUnits = ['ס"מ רבוע', 'מ"ר', 'ק"מ רבוע', 'דונם'];
@@ -572,15 +577,6 @@ class _MeasurementConverterScreenState
     };
   }
 
-  // ── העתקת תוצאה ─────────────────────────────────────────────────────────
-  void _copyResult() {
-    final text =
-        '${_inputController.text} $_selectedFromUnit = '
-        '${_resultController.text} $_selectedToUnit';
-    Clipboard.setData(ClipboardData(text: text));
-    UiSnack.show(UiSnack.textCopied);
-  }
-
   // ════════════════════════════════════════════════════════════════════════════
   //  אדפטיבי: AdaptiveSidePane
   // ════════════════════════════════════════════════════════════════════════════
@@ -591,7 +587,8 @@ class _MeasurementConverterScreenState
       alignment:
           AlignmentDirectional.centerEnd, // ימין בעברית (RTL) - סרגל ניווט
       paneWidth: _categoriesPaneWidth,
-      minMainContentWidth: 420,
+      minMainContentWidth:
+          SidePaneSpecs.measurementConverter.minMainContentWidth,
       onClose: () {
         setState(() {
           if (isWide) {
@@ -611,8 +608,8 @@ class _MeasurementConverterScreenState
         });
       },
       isResizable: true,
-      minPaneWidth: 150,
-      maxPaneWidth: 280,
+      minPaneWidth: SidePaneSpecs.measurementConverter.minPaneWidth,
+      maxPaneWidth: SidePaneSpecs.measurementConverter.maxPaneWidth,
       onPaneWidthChanged: (nextWidth) {
         _categoriesPaneWidth = nextWidth;
       },
@@ -671,8 +668,9 @@ class _MeasurementConverterScreenState
     );
   }
 
-  Widget _swapUnitsButton() => IconButton.filledTonal(
+  Widget _swapUnitsButton() => AppIconButton(
     icon: const Icon(FluentIcons.arrow_swap_24_regular),
+    fill: AppIconButtonFill.tonal,
     onPressed: () {
       setState(() {
         final temp = _selectedFromUnit;
@@ -685,9 +683,6 @@ class _MeasurementConverterScreenState
       );
     },
     tooltip: 'החלף יחידות',
-    style: IconButton.styleFrom(
-      shape: AppTokens.roundedShape,
-    ),
   );
 
   // ── קלט ──────────────────────────────────────────────────────────────────────
@@ -861,6 +856,9 @@ class _MeasurementConverterScreenState
     final hasResult = text.isNotEmpty;
     // ההודעה "נא לבחור שיטה" נכתבת לאותו שדה כמו התוצאה.
     final isNumber = double.tryParse(text) != null;
+    final copyText =
+        '${_inputController.text} $_selectedFromUnit = '
+        '$text $_selectedToUnit';
     final onColor = cs.onPrimaryContainer;
 
     return DecoratedBox(
@@ -911,10 +909,14 @@ class _MeasurementConverterScreenState
               duration: AppMotion.duration(context, AppTokens.animFast),
               child: IgnorePointer(
                 ignoring: !(hasResult && isNumber),
-                child: SecondaryIconButton(
-                  icon: FluentIcons.copy_24_regular,
-                  tooltip: 'העתק',
-                  onPressed: _copyResult,
+                child: CopyFeedbackBuilder(
+                  copyIdentity: copyText,
+                  onCopy: () => CopyUtils.copyPlainTextToClipboard(copyText),
+                  builder: (context, icon, onPressed) => SecondaryIconButton(
+                    icon: icon,
+                    tooltip: 'העתק',
+                    onPressed: onPressed!,
+                  ),
                 ),
               ),
             ),

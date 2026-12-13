@@ -276,6 +276,76 @@ void main() {
     _expectPhysicalThumb(tester, fixture);
   });
 
+  for (final reverse in [false, true]) {
+    testWidgets(
+      'גרירה איטית בספר ארוך אינה מדלגת על טקסט והאגודל צמוד לתוכן '
+      '(issue #5594): reverse=$reverse',
+      (tester) async {
+        final fixture = await _pumpList(
+          tester,
+          heights: List.filled(10000, 100),
+          reverse: reverse,
+        );
+        final position = fixture.pixels.position;
+        fixture.pixels.jumpTo(position.maxScrollExtent / 2);
+        await tester.pumpAndSettle();
+        final gesture = await tester.startGesture(
+          tester.getRect(_thumb).center,
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveBy(const Offset(0, 20));
+        await tester.pump(const Duration(milliseconds: 16));
+        _expectPhysicalThumb(tester, fixture);
+        var previous = position.pixels;
+        for (var i = 0; i < 20; i++) {
+          await gesture.moveBy(const Offset(0, 1));
+          await tester.pump(const Duration(milliseconds: 16));
+          final moved = (position.pixels - previous) * (reverse ? -1 : 1);
+          expect(moved, greaterThan(0));
+          expect(
+            moved,
+            lessThanOrEqualTo(position.viewportDimension / 4 + 0.01),
+            reason: 'פיקסל אחד של גרירה דילג על יותר מרבע מסך של טקסט',
+          );
+          _expectPhysicalThumb(tester, fixture);
+          previous = position.pixels;
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(position.pixels, closeTo(previous, 0.01));
+        _expectPhysicalThumb(tester, fixture);
+      },
+    );
+  }
+
+  testWidgets('אותה תנועת גרירה נותנת אותו מיקום באירוע אחד ובהרבה אירועים', (
+    tester,
+  ) async {
+    Future<double> drag(List<double> steps) async {
+      final fixture = await _pumpList(tester, heights: List.filled(10000, 100));
+      fixture.pixels.jumpTo(fixture.pixels.position.maxScrollExtent / 2);
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getRect(_thumb).center,
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump(const Duration(milliseconds: 16));
+      for (final step in steps) {
+        await gesture.moveBy(Offset(0, step));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      _expectPhysicalThumb(tester, fixture);
+      return fixture.pixels.offset;
+    }
+
+    final single = await drag([30]);
+    final split = await drag(List.filled(60, 0.5));
+    expect(split, closeTo(single, 0.01));
+  });
+
   testWidgets('עדכונים באותו פריים מתאחדים והשחרור נוחת ביעד האחרון', (
     tester,
   ) async {
@@ -286,8 +356,6 @@ void main() {
     await gesture.moveBy(const Offset(0, 40));
     final first = fixture.pixels.offset;
     final firstUpdates = updates;
-    final movementRange =
-        tester.getRect(_track).height - tester.getRect(_thumb).height;
     for (var i = 0; i < 20; i++) {
       await gesture.moveBy(const Offset(0, 2));
     }
@@ -297,7 +365,7 @@ void main() {
     expect(
       fixture.pixels.offset,
       closeTo(
-        first + 40 / movementRange * fixture.pixels.position.maxScrollExtent,
+        first + 40 * _dragRatio(tester, fixture.pixels.position),
         0.01,
       ),
     );
@@ -702,11 +770,11 @@ void main() {
               newRange,
               closeTo(oldRange + 400 * (estimatedHeight - 100), 0.01),
             );
+            await tester.pump();
+            _expectPhysicalThumb(tester, fixture);
 
-            final movementRange =
-                tester.getRect(_track).height - tester.getRect(_thumb).height;
             final pixelsPerDragPixel =
-                (reverse ? -1 : 1) * newRange / movementRange;
+                (reverse ? -1 : 1) * _dragRatio(tester, position);
             await gesture.moveBy(const Offset(0, 1));
             final firstTarget = beforeUpdate + pixelsPerDragPixel;
             expect(position.pixels, closeTo(firstTarget, 0.01));
@@ -756,10 +824,7 @@ void main() {
         final sourceTop = tester.getTopLeft(source).dy;
         expect(sourceTop, inExclusiveRange(0, position.viewportDimension));
         final beforeDrag = position.pixels;
-        final range = position.maxScrollExtent - position.minScrollExtent;
-        final movementRange =
-            tester.getRect(_track).height - tester.getRect(_thumb).height;
-        final distance = 0.75 * range / movementRange;
+        final distance = 0.75 * _dragRatio(tester, position);
         expect(sourceTop - distance, greaterThanOrEqualTo(0));
         await gesture.moveBy(const Offset(0, 0.5));
         final immediateTarget = position.pixels;
@@ -801,6 +866,7 @@ void main() {
             tester,
             heights: List.filled(1000, 100.0),
             reverse: reverse,
+            label: (index) => 'יעד $index',
           );
           final position = fixture.pixels.position;
           fixture.pixels.jumpTo(position.maxScrollExtent / 2);
@@ -812,10 +878,8 @@ void main() {
           await gesture.moveBy(const Offset(0, 40));
           await tester.pump(const Duration(milliseconds: 16));
           final beforeDrag = position.pixels;
-          final range = position.maxScrollExtent - position.minScrollExtent;
-          final movementRange =
-              tester.getRect(_track).height - tester.getRect(_thumb).height;
-          final distance = (reverse ? -1 : 1) * 3.5 * range / movementRange;
+          final distance =
+              (reverse ? -1 : 1) * 3.5 * _dragRatio(tester, position);
           await gesture.moveBy(const Offset(0, 1));
           final immediateTarget = position.pixels;
           for (var i = 0; i < 10; i++) {
@@ -837,6 +901,10 @@ void main() {
           } else {
             await tester.pump(const Duration(milliseconds: 16));
             expect(position.pixels, closeTo(target, 0.01));
+            _expectPhysicalThumb(tester, fixture);
+            final index = fixture.item.indexForScrollOffset(position.pixels);
+            expect(index, isNotNull);
+            expect(find.text('יעד $index'), findsOneWidget);
             await gesture.up();
           }
           await tester.pumpAndSettle();
@@ -852,9 +920,9 @@ void main() {
       for (final returnBeforeRelease in [false, true]) {
         testWidgets(
           returnBeforeRelease
-              ? 'קצה ממתין וחזרה 1px נוחתים ליד הקצה: '
+              ? 'חזרה 1px אחרי גרירה מעבר לקצה זזה מיד מהקצה: '
                     'reverse=$reverse bottom=$bottom'
-              : 'גרירה לקצה אחרי הגדלת טווח מגיעה לקצה התוכן: '
+              : 'גרירה מעבר לקצה אחרי הגדלת טווח מגיעה לקצה התוכן: '
                     'reverse=$reverse bottom=$bottom',
           (tester) async {
             final fixture = await _pumpList(
@@ -879,48 +947,41 @@ void main() {
             await update;
             expect(position.pixels, closeTo(beforeUpdate, 0.01));
 
-            final track = tester.getRect(_track);
-            final movementRange = track.height - tester.getRect(_thumb).height;
-            final pixelsPerDragPixel =
-                (position.maxScrollExtent - position.minScrollExtent) /
-                movementRange;
-            final firstTarget =
-                position.pixels +
-                (reverse ? -1 : 1) * (bottom ? 1 : -1) * pixelsPerDragPixel;
-            if (returnBeforeRelease) {
-              await gesture.moveBy(Offset(0, bottom ? 1 : -1));
-              expect(position.pixels, closeTo(firstTarget, 0.01));
-            }
-            var target = bottom != reverse
-                ? position.maxScrollExtent
-                : position.minScrollExtent;
-            await gesture.moveTo(
-              bottom
-                  ? track.bottomCenter - const Offset(0, 1)
-                  : track.topCenter + const Offset(0, 1),
+            double pixelsPerDragPixel() => _dragRatio(tester, position);
+            final toward = bottom ? 1.0 : -1.0;
+            final toMax = bottom != reverse;
+            double edge() =>
+                toMax ? position.maxScrollExtent : position.minScrollExtent;
+            // הסמן ממשיך מעבר לקצה המסילה עד שהתוכן מגיע לקצה, ועוד קצת.
+            await gesture.moveBy(
+              Offset(
+                0,
+                toward *
+                    ((edge() - position.pixels).abs() / pixelsPerDragPixel() +
+                        100),
+              ),
             );
+            await tester.pump(const Duration(milliseconds: 16));
+            await gesture.moveBy(Offset(0, toward * 100));
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(position.pixels, closeTo(edge(), 0.01));
+            _expectPhysicalThumb(tester, fixture);
+            var target = edge();
+            final ratio = pixelsPerDragPixel();
             if (returnBeforeRelease) {
-              expect(position.pixels, closeTo(firstTarget, 0.01));
-              await gesture.moveBy(Offset(0, bottom ? -1 : 1));
-              expect(position.pixels, closeTo(firstTarget, 0.01));
-              target += bottom != reverse
-                  ? -pixelsPerDragPixel
-                  : pixelsPerDragPixel;
+              // העודף שמעבר לקצה אינו נצבר כחוב: חזרה של פיקסל זזה מיד.
+              await gesture.moveBy(Offset(0, -toward));
+              target += toMax ? -ratio : ratio;
+              expect(position.pixels, closeTo(target, 0.01));
             }
             await gesture.up();
             expect(position.pixels, closeTo(target, 0.01));
             await tester.pumpAndSettle();
-            if (!returnBeforeRelease) {
-              expect(
-                position.pixels,
-                closeTo(
-                  bottom != reverse
-                      ? position.maxScrollExtent
-                      : position.minScrollExtent,
-                  0.01,
-                ),
-              );
-            }
+            // תיקון אומדן ליד הסוף מזיז את pixels ואת הקצה יחד; המרחק נשמר.
+            expect(
+              (edge() - position.pixels).abs(),
+              closeTo(returnBeforeRelease ? ratio : 0, 0.01),
+            );
             _expectPhysicalThumb(tester, fixture);
           },
         );
@@ -1003,3 +1064,10 @@ void main() {
     _expectPhysicalThumb(tester, fixture);
   });
 }
+
+/// כמה פיקסלי תוכן מזיז פיקסל של גרירה: היחס המלא, עד רבע מסך (#5594).
+double _dragRatio(WidgetTester tester, ScrollPosition position) => math.min(
+  (position.maxScrollExtent - position.minScrollExtent) /
+      (tester.getRect(_track).height - tester.getRect(_thumb).height),
+  position.viewportDimension / 4,
+);

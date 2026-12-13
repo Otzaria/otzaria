@@ -23,6 +23,9 @@ Library filterHiddenFromLibrary(
   for (final category in filtered.subCategories) {
     category.parent = filtered;
   }
+  filtered.books.addAll(
+    library.books.where((book) => !hidden.isBookHidden(book)),
+  );
   filtered.offTreeBooks = library.offTreeBooks;
   return filtered;
 }

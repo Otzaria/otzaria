@@ -1,13 +1,15 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/models/books.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
-    show stripInlineNotesFromHeading;
+    show removeFootnoteMarkers, stripInlineNotesFromHeading;
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 
@@ -52,12 +54,15 @@ class CopyUtils {
     bool removeNikud = false,
     TextDisplayProfile? profile,
   }) {
+    final textProfile = profile?.showAnchorMarkers == false
+        ? profile!.copyWith(anchorMarkers: MarkVisibility.show)
+        : profile;
     final processedPlainText = applyCopyPreferences(
       text: plainText,
       replaceHolyNames: replaceHolyNames,
       holyNameStyle: holyNameStyle,
       removeNikud: removeNikud,
-      profile: profile,
+      profile: textProfile,
     );
 
     if ((!replaceHolyNames && !removeNikud && profile == null) ||
@@ -74,11 +79,13 @@ class CopyUtils {
     }
 
     final processedHtmlText = _applyCopyPreferencesToHtml(
-      htmlText: htmlText,
+      htmlText: profile?.showAnchorMarkers == false && htmlText != plainText
+          ? removeFootnoteMarkers(htmlText)
+          : htmlText,
       replaceHolyNames: replaceHolyNames,
       holyNameStyle: holyNameStyle,
       removeNikud: removeNikud,
-      profile: profile,
+      profile: textProfile,
     );
 
     final normalizedPlainText = _normalizeCopiedText(processedPlainText);
@@ -298,6 +305,20 @@ class CopyUtils {
       );
     }
     return item;
+  }
+
+  /// כותב טקסט פשוט ללוח ומחזיר אם הכתיבה הצליחה.
+  static Future<bool> copyPlainTextToClipboard(String text) async {
+    final window = AppWindowKeys.current;
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } on PlatformException catch (error) {
+      debugPrint('Clipboard write failed: ${error.code}');
+      UiSnack.showError(CommonMessages.clipboardCopyError, window: window);
+      return false;
+    }
+    UiSnack.show(CommonMessages.textCopied, window: window);
+    return true;
   }
 
   /// העתקת טקסט מעוצב ללוח עם HTML

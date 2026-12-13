@@ -14,8 +14,10 @@ abstract interface class WindowOpener {
 
   /// [tab] נשאר של הקורא — החלון החדש מקבל עותק. מעבר מחלון מסיר אותה שם
   /// (`RemoveTab`); כרטיסיה שלא הוצגה בשום חלון הקורא משחרר בעצמו.
+  /// [tabs]: קבוצה שעוברת יחד, לפי הסדר ברצועה; [tab] היא שבתוכה והפעילה.
   Future<bool> openWindow({
     OpenedTab? tab,
+    List<OpenedTab> tabs = const [],
     ({int x, int y})? origin,
     ({int left, int top, int width, int height})? bounds,
     bool inheritPlacement = true,

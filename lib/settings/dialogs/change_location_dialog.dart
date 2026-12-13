@@ -1,7 +1,9 @@
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:async';
 import 'dart:io';
+
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -61,6 +63,7 @@ Future<void> Function(BuildContext) makeChangeLocationCallback({
   onMoveContents,
   String? moveContentsWarning,
   String? defaultPath,
+  String? directoryPurpose,
 }) {
   final canMoveContents =
       (onAfterMove != null || onMoveContents != null) && currentPath.isNotEmpty;
@@ -74,6 +77,7 @@ Future<void> Function(BuildContext) makeChangeLocationCallback({
       canMoveContents: canMoveContents,
       defaultPath: defaultPath,
       moveContentsWarning: moveContentsWarning,
+      directoryPurpose: directoryPurpose,
     );
     if (result == null) return;
 
@@ -153,6 +157,7 @@ Future<void> remapMovedFileBookPaths(
   String from,
   String to, {
   String? movedUserBooksDbPath,
+  SeforimRepository? retainedUserBooks,
 }) async {
   final movedBooks = books.where((book) {
     if (book is! FileBook || book.id == null) {
@@ -171,7 +176,7 @@ Future<void> remapMovedFileBookPaths(
       : await MyDatabase.openWritableInBackground(movedUserBooksDbPath);
   try {
     final repository = movedDatabase == null
-        ? await UserBooksDatabaseHolder.instance.repository
+        ? retainedUserBooks ?? await UserBooksDatabaseHolder.instance.repository
         : SeforimRepository(movedDatabase);
     for (final book in userBooks) {
       final storage = await _movedStorage(book, from, to);
@@ -490,6 +495,7 @@ Future<void> performLibraryMove({
     }
     // עוצר הורדה/התקנה וחוסם חדשות עד סוף ההעברה; ה-session נפתח בחיפוש הבא.
     await SemanticSearchRepository.instance.releaseForLibraryMove();
+    include.addAll(await semanticCatalogStorageEntries(from));
     if (vectorsNeedsMove) await _ensureMoveTargetAvailable(vectors.to);
 
     final staging = await Directory(
@@ -530,16 +536,17 @@ Future<void> performLibraryMove({
     await _deleteIfExists(staging.path);
     stagingRoot = null;
 
-    // 2. עדכון נתיבי ספרי קובץ שהועברו יחד עם הספרייה.
-    await remapMovedFileBookPaths(
-      scan.relocated,
-      from,
-      newLibrary,
-      movedUserBooksDbPath: databasesNeedsMove
-          ? p.join(newDatabases, 'user_books.db')
-          : null,
-    );
-    // 3. עדכון הגדרות המיקום בקבצי המשתמש.
+    final retainedUserBooks = databasesNeedsMove
+        ? null
+        : UserBooksDatabaseHolder.instance.repositoryIfInitialized;
+    String? userBooksDbPath;
+    if (databasesNeedsMove) {
+      userBooksDbPath = p.join(newDatabases, 'user_books.db');
+    } else if (retainedUserBooks == null &&
+        scan.relocated.any((book) => book.isUserBook && book.id != null)) {
+      userBooksDbPath = await UserBooksDatabaseHolder.resolveDbPath();
+    }
+    // 2. עדכון הגדרות המיקום, כדי שקריאות חדשות יפנו ליעד לאחר שחרור המסד.
     settingsUpdated = true;
     await Settings.setValue<String>(
       SettingsRepository.keyLibraryPath,
@@ -568,17 +575,26 @@ Future<void> performLibraryMove({
       );
     }
     await AppPaths.recordLibraryPathForUninstaller();
-    // 4. מיפוי נתיבי הספרים הפתוחים *בזיכרון* (לא רק ב-Hive), אחרת שמירת
-    //    הטאבים בעת הרענון תדרוס את המיפוי וה-PDF ייפתח מהנתיב הישן.
-    //    awaited בכוונה: חובה שהמיפוי יושלם לפני ה-reset/restart, אחרת יש race.
-    if (context.mounted) {
-      await context.read<TabsBloc>().remapBookPathsAwaitable(from, newLibrary);
-    }
-    // 5. סגירת חיבורי ה-DB (משחרר את נעילת seforim.db) והפניה למיקום החדש.
+    // 3. שומרים נתיבי ספרים רק אחרי השחרור, כדי שביטול לא יפנה ליעד שנמחק.
     await resetRuntimeStateForAppRestart(
       correctionStorageMoveRequestId: moveId,
+      afterLibraryDbRelease: () async {
+        await remapMovedFileBookPaths(
+          scan.relocated,
+          from,
+          newLibrary,
+          movedUserBooksDbPath: userBooksDbPath,
+          retainedUserBooks: retainedUserBooks,
+        );
+        if (context.mounted) {
+          await context.read<TabsBloc>().remapBookPathsAwaitable(
+            from,
+            newLibrary,
+          );
+        }
+      },
     );
-    // 6. פתיחה מחדש של האינדקס בנתיב החדש — סוגר את האינדקס הישן ומשחרר אותו.
+    // 4. פתיחה מחדש של האינדקס בנתיב החדש משחררת את האינדקס הישן.
     try {
       await TantivyDataProvider.instance.reopenIndex();
     } catch (e) {
@@ -590,7 +606,7 @@ Future<void> performLibraryMove({
         await Directory(newIndex).exists()) {
       finalIndexCreated = true;
     }
-    // 7. ניקוי רשומות אינדקס של ספרי קובץ שנתיבם השתנה (PDF וכו'), כדי
+    // 5. ניקוי רשומות אינדקס של ספרי קובץ שנתיבם השתנה (PDF וכו'), כדי
     //    שהאינדוקס שלאחר הרענון יוסיף אותם בנתיב החדש בלי כפילויות. ספרי
     //    הטקסט מ-DB מאונדקסים לפי id ושורדים את ההעברה — אינם נוגעים בזה.
     if (scan.relocated.isNotEmpty) {
@@ -703,7 +719,8 @@ Future<ChangeLocationResult?> showChangeLocationDialog({
   bool canMoveContents = true,
   String? defaultPath,
   String? moveContentsWarning,
-}) => showDialog<ChangeLocationResult>(
+  String? directoryPurpose,
+}) => showDialogUntilTornDown<ChangeLocationResult>(
   context: context,
   builder: settingsDialogBuilder(
     context,
@@ -713,6 +730,7 @@ Future<ChangeLocationResult?> showChangeLocationDialog({
       canMoveContents: canMoveContents,
       defaultPath: defaultPath,
       moveContentsWarning: moveContentsWarning,
+      directoryPurpose: directoryPurpose,
     ),
   ),
 );
@@ -723,6 +741,7 @@ class _ChangeLocationDialogContent extends StatefulWidget {
   final bool canMoveContents;
   final String? defaultPath;
   final String? moveContentsWarning;
+  final String? directoryPurpose;
 
   const _ChangeLocationDialogContent({
     required this.currentPath,
@@ -730,6 +749,7 @@ class _ChangeLocationDialogContent extends StatefulWidget {
     required this.canMoveContents,
     this.defaultPath,
     this.moveContentsWarning,
+    this.directoryPurpose,
   });
 
   @override
@@ -759,6 +779,7 @@ class _ChangeLocationDialogContentState
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: widget.directoryPurpose,
     );
     if (path != null && mounted) setState(() => _selectedPath = path);
   }

@@ -201,6 +201,16 @@ void main() {
     });
   });
 
+  test(
+    'קיצור אופציונלי להרחבת/כיווץ כל המפרשים, בלי ברירת מחדל (issue #6836)',
+    () {
+      const key = 'key-shortcut-toggle-all-commentaries';
+      expect(ShortcutValidator.shortcutKeys, contains(key));
+      expect(ShortcutValidator.defaultShortcuts[key], '');
+      expect(ShortcutValidator.shortcutNames[key], 'הרחב/כווץ את כל המפרשים');
+    },
+  );
+
   group('openToolShortcutKeys', () {
     test(
       'כל מפתח רשום ב-shortcutKeys, defaultShortcuts (ריק) ו-shortcutNames',
@@ -440,6 +450,28 @@ void main() {
       expect(ShortcutValidator.getShortcutValue(pluginKey), isNull);
       expect(ShortcutValidator.getShortcutValue(refreshKey), 'f5');
       expect(ShortcutValidator.hasConflict(refreshKey), isFalse);
+    });
+
+    test('קיצור Alt+S של תוסף קודם לברירת המחדל של הגלילה', () async {
+      final pluginKey = ShortcutValidator.pluginShortcutKey(pluginId, 'pan');
+      const autoScrollKey = ShortcutValidator.toggleAutoScrollKey;
+      ShortcutValidator.registerPluginShortcuts({
+        pluginKey: (
+          pluginId: pluginId,
+          shortcutId: 'pan',
+          label: 'פעולת תוסף',
+          defaultKey: 'alt+s',
+          command: 'pan',
+          contextMenuItemId: null,
+        ),
+      });
+
+      expect(ShortcutValidator.getShortcutValue(pluginKey), 'alt+s');
+
+      await Settings.setValue<String>(autoScrollKey, 'alt+s');
+
+      expect(ShortcutValidator.getShortcutValue(pluginKey), isNull);
+      expect(ShortcutValidator.getShortcutValue(autoScrollKey), 'alt+s');
     });
 
     test('ברירת מחדל באותיות גדולות מתנגשת עם קיצור מובנה', () {

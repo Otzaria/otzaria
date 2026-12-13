@@ -22,14 +22,22 @@ class UserAltTocRepository {
 
   UserAltTocRepository(this._db);
 
-  /// מזהה הספר ב-user_books.db: לפי נתיב הקובץ כשידוע, אחרת לפי כותרת
-  /// (וקטגוריה, אם צוינה).
+  /// מזהה מפורש מאומת מול הכותרת, בלי נפילה לספר אחר. בלעדיו נשמרת
+  /// בחירה לפי נתיב, או לפי כותרת וקטגוריה.
   Future<int?> bookId({
     required String title,
+    int? id,
     int? categoryId,
     String? filePath,
   }) async {
     final db = await _db.database;
+    if (id != null) {
+      final rows = db.select(
+        'SELECT id FROM book WHERE id = ? AND title = ?',
+        [id, title],
+      );
+      return rows.isEmpty ? null : rows.first['id'] as int;
+    }
     if (filePath != null) {
       final rows = db.select('SELECT id FROM book WHERE filePath = ? LIMIT 1', [
         filePath,
@@ -61,6 +69,54 @@ class UserAltTocRepository {
           source: BookSource.user,
         ),
     ];
+  }
+
+  /// הפרשה הפעילה בשורות התוצאה; כותרת ללא שורה יורשת את תחילת צאצאיה.
+  Future<Map<int, String>> parashaLabelsForLines(
+    int bookId,
+    Iterable<int> lineIndices,
+  ) async {
+    final indices = lineIndices.where((index) => index >= 0).toSet();
+    if (indices.isEmpty) return const {};
+    final parashot = (await structures(bookId))
+        .where((structure) => structure.key == 'Parasha')
+        .toList();
+    if (parashot.isEmpty) return const {};
+    final rows = await entriesWithLineIndex(parashot.first.id);
+    final byId = {for (final row in rows) row.id: row};
+    final lines = navigationLines(rows);
+    final ordered = rows.where((row) => lines.containsKey(row.id)).toList()
+      ..sort((a, b) {
+        final lineOrder = lines[a.id]!.compareTo(lines[b.id]!);
+        if (lineOrder != 0) return lineOrder;
+        final levelOrder = a.level.compareTo(b.level);
+        return levelOrder != 0 ? levelOrder : a.id.compareTo(b.id);
+      });
+    final labels = <int, String>{};
+    for (final index in indices) {
+      var low = 0;
+      var high = ordered.length;
+      while (low < high) {
+        final middle = (low + high) ~/ 2;
+        if (lines[ordered[middle].id]! <= index) {
+          low = middle + 1;
+        } else {
+          high = middle;
+        }
+      }
+      if (low == 0) continue;
+      UserAltTocRow? row = ordered[low - 1];
+      final visited = <int>{};
+      while (row != null && visited.add(row.id)) {
+        if (row.parentId == null) {
+          final label = parashaHeadingLabel(row.text);
+          if (label != null) labels[index] = label;
+          break;
+        }
+        row = byId[row.parentId];
+      }
+    }
+    return labels;
   }
 
   Future<List<AltTocEntry>> entries(int structureId) async {

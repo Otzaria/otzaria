@@ -373,10 +373,8 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
     if (mounted) setState(() => _entryExists = _entryExists == true || exists);
   }
 
-  bool get _usesAssetScheme => pluginUsesAssetScheme(headless: _isHeadless);
-
   WebUri get _entrypointUri =>
-      pluginEntrypointUri(_localHtmlPath, assetScheme: _usesAssetScheme);
+      pluginEntrypointUriFor(widget.plugin, _localHtmlPath);
 
   Future<void> _reloadFromDisk() async {
     if (!mounted) return;
@@ -452,16 +450,10 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
       initialUrlRequest: widget.plugin.isLocalhostDev
           ? null
           : URLRequest(url: _entrypointUri),
-      onLoadResourceWithCustomScheme: (controller, request) async =>
-          servePluginAsset(
-            url: request.url,
-            pluginId: widget.plugin.pluginId,
-            rootPath: widget.plugin.resolvedRootPath,
-            headlessEntrypoint: _isHeadless
-                ? widget.plugin.entrypointPath
-                : null,
-            contentSecurityPolicy: await pluginContentSecurityPolicy(),
-          ),
+      onLoadResourceWithCustomScheme: (_, request) => servePluginResource(
+        request.url,
+        headlessEntrypoint: _isHeadless ? widget.plugin.entrypointPath : null,
+      ),
       initialSettings: InAppWebViewSettings(
         contentBlockers: contentBlockers,
         consoleMessageLevels: pluginConsoleMessageLevels,
@@ -477,9 +469,7 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
         isInspectable: kDebugMode,
         // הפורק מנתק והורס renderer מת ומשלים את בקשות ה-JavaScript הממתינות.
         useOnRenderProcessGone: true,
-        resourceCustomSchemes: _usesAssetScheme
-            ? const [pluginAssetScheme]
-            : const [],
+        resourceCustomSchemes: pluginAssetResourceSchemes,
       ),
       initialUserScripts: UnmodifiableListView<UserScript>([
         UserScript(

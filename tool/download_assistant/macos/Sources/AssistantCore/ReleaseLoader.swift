@@ -53,17 +53,33 @@ public enum ManifestSource: Equatable {
 public struct LoadedRelease {
     public let tag: String
     public let manifest: ReleaseManifest
+    /// nil כשאין אכיפה (רשימת הטביעות המוטבעת ריקה). אחרת: המניפסט שבתוצאה מפוענח מההעתק שאומת.
+    public let verification: ReleaseVerification?
+
+    public init(tag: String, manifest: ReleaseManifest, verification: ReleaseVerification? = nil) {
+        self.tag = tag
+        self.manifest = manifest
+        self.verification = verification
+    }
 }
 
 /// קובע את התג (ננעל לכל הריצה), מאתר את נכס המניפסט באותו release ומוריד אותו.
 public final class ReleaseLoader {
     private let session: URLSession
+    private let verification: VerificationPolicy
 
-    public init() {
-        session = URLSession(
-            configuration: makeSessionConfiguration(timeout: 30),
-            delegate: RedirectGuard(), delegateQueue: nil
-        )
+    public convenience init(verification: VerificationPolicy = .disabled) {
+        self.init(verification: verification, protocolClasses: [])
+    }
+
+    /// `protocolClasses` — לבדיקות בלבד: מגישים תשובות בלי רשת, ושאר הנתיב (כתובות, הפניות, אימות) אמיתי.
+    init(verification: VerificationPolicy, protocolClasses: [AnyClass]) {
+        self.verification = verification
+        let configuration = makeSessionConfiguration(timeout: 30)
+        if !protocolClasses.isEmpty {
+            configuration.protocolClasses = protocolClasses + (configuration.protocolClasses ?? [])
+        }
+        session = URLSession(configuration: configuration, delegate: RedirectGuard(), delegateQueue: nil)
     }
 
     deinit {
@@ -131,6 +147,10 @@ public final class ReleaseLoader {
                     AssistantError.cannotReadList, technical: error.technical, offline: error.offline
                 )))
             case .success(let data):
+                if self.verification.isEnforced {
+                    self.authenticateAndParse(tag: tag, manifestName: url.lastPathComponent, data: data, completion: completion)
+                    return
+                }
                 do {
                     completion(.success(LoadedRelease(tag: tag, manifest: try ReleaseManifest.parse(data))))
                 } catch let error as AssistantError {
@@ -140,6 +160,34 @@ public final class ReleaseLoader {
                         AssistantError.cannotReadList, technical: "\(error)"
                     )))
                 }
+            }
+        }
+    }
+
+    /// אכיפה: קודם חתימה והשוואה מול SHA256SUMS, ורק אז פענוח — מההעתק שאומת, לא מהורדה שנייה.
+    /// ברקע, כי ההורדות והמאמת חוסמים; הכישלון עוצר הכול ואין חזרה למצב בלי אימות.
+    private func authenticateAndParse(
+        tag: String, manifestName: String, data: Data,
+        completion: @escaping (Result<LoadedRelease, AssistantError>) -> Void
+    ) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            var authenticated: ReleaseVerification?
+            do {
+                authenticated = try self.verification.authenticate(
+                    tag: tag, manifestName: manifestName, manifestData: data
+                )
+                let bytes = try authenticated.map { try Data(contentsOf: $0.bundle.legacyManifest) } ?? data
+                completion(.success(LoadedRelease(
+                    tag: tag, manifest: try ReleaseManifest.parse(bytes), verification: authenticated
+                )))
+            } catch let error as AssistantError {
+                authenticated?.bundle.remove()
+                completion(.failure(error))
+            } catch {
+                authenticated?.bundle.remove()
+                completion(.failure(AssistantError(
+                    AssistantError.cannotReadList, technical: "\(error)"
+                )))
             }
         }
     }

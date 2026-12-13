@@ -29,6 +29,145 @@ Future<void> _settle(SemanticResultsBloc bloc) async {
 }
 
 void main() {
+  test('both pages display before feedback, then private and public opens use the original list', () async {
+    final frame = Completer<void>();
+    final source = FakeResultsSource(total: 4);
+    final recorder = RecordingRecorder();
+    final bloc = SemanticResultsBloc(
+      resolveSource: () async => source,
+      afterResultsFrame: () => frame.future,
+      pageSize: 2,
+      feedback: SemanticFeedbackPorts(
+        recorder: () => recorder,
+        consent: () => FakeConsentStore(),
+        newId: () => 'id',
+      ),
+      isUserBook: (item) async => item.segment == 1,
+      resolvePassage: (_) async => null,
+    );
+    addTearDown(bloc.close);
+    bloc.add(const SemanticSearchSubmitted(_options));
+    await _settle(bloc);
+    expect(bloc.state.items, hasLength(2));
+    final privateOpen = bloc.recordOpen(0, SearchFeedbackOpenVia.click);
+    final publicOpen = bloc.recordOpen(1, SearchFeedbackOpenVia.click);
+    bloc.add(const SemanticMoreResultsRequested());
+    await _settle(bloc);
+    expect(bloc.state.items, hasLength(4));
+    expect(bloc.isUserBookAt(1), isTrue);
+    expect(recorder.total, 0);
+    frame.complete();
+    expect(await privateOpen, isNull);
+    expect(await publicOpen, isNotNull);
+    await bloc.feedbackContextFor(bloc.state.searchId);
+    expect(recorder.opens.single.result.rank, 2);
+    expect(recorder.shown.map((s) => s.offset), [0, 2]);
+    expect(recorder.shown.first.results.map((r) => r.isUserBook), [
+      true,
+      false,
+    ]);
+    expect(source.endedSessions, 1);
+  });
+
+  test('הצבעה נרשמת לרשימה שלה גם כשחיפוש חדש מתחיל בזמן הכנתה', () async {
+    final passage = Completer<String?>();
+    final recorder = RecordingRecorder();
+    final bloc = SemanticResultsBloc(
+      resolveSource: () async => FakeResultsSource(total: 3),
+      feedback: SemanticFeedbackPorts(
+        recorder: () => recorder,
+        consent: () => FakeConsentStore(),
+        newId: () => 'id',
+      ),
+      isUserBook: (_) async => false,
+      resolvePassage: (_) => passage.future,
+    );
+    addTearDown(bloc.close);
+    bloc.add(const SemanticSearchSubmitted(_options));
+    await _settle(bloc);
+    final voted = bloc.state.items.first.title;
+    bloc.add(const SemanticVoteToggled(0, SearchFeedbackVote.like));
+    await _settle(bloc);
+    bloc.add(const SemanticSearchSubmitted(SemanticQueryOptions(query: 'אחר')));
+    await _settle(bloc);
+    passage.complete(null);
+    await _settle(bloc);
+
+    expect(recorder.votes.map((entry) => entry.result.title), [voted]);
+  });
+
+  test('early feedback follows the old page after a new search', () async {
+    final releaseOldPage = Completer<void>();
+    final recorder = RecordingRecorder();
+    final consent = FakeConsentStore();
+    var frames = 0;
+    final bloc = SemanticResultsBloc(
+      resolveSource: () async => FakeResultsSource(total: 2),
+      afterResultsFrame: () async {
+        if (++frames == 1) await releaseOldPage.future;
+      },
+      feedback: SemanticFeedbackPorts(
+        recorder: () => recorder,
+        consent: () => consent,
+        newId: () => 'id',
+      ),
+      isUserBook: (item) async => item.segment == 2,
+      resolvePassage: (_) async => null,
+    );
+    addTearDown(bloc.close);
+    bloc.add(const SemanticSearchSubmitted(_options));
+    await _settle(bloc);
+    final original = bloc.state.items.first;
+    final open = bloc.recordOpen(0, SearchFeedbackOpenVia.click);
+    final privateOpen = bloc.recordOpen(1, SearchFeedbackOpenVia.click);
+    bloc.add(const SemanticVoteToggled(0, SearchFeedbackVote.like));
+    await _settle(bloc);
+    bloc.add(const SemanticSearchSubmitted(SemanticQueryOptions(query: 'אחר')));
+    await _settle(bloc);
+    releaseOldPage.complete();
+
+    expect(await open, isNotNull);
+    expect(await privateOpen, isNull);
+    await _settle(bloc);
+    expect(recorder.opens.single.result.title, original.title);
+    expect(recorder.votes.single.result.title, original.title);
+    expect(bloc.state.votes, isEmpty);
+  });
+
+  test(
+    'pending open is discarded after consent is revoked and granted again',
+    () async {
+      final passage = Completer<String?>();
+      final started = Completer<void>();
+      final recorder = RecordingRecorder();
+      final consent = FakeConsentStore();
+      final bloc = SemanticResultsBloc(
+        resolveSource: () async => FakeResultsSource(total: 1),
+        feedback: SemanticFeedbackPorts(
+          recorder: () => recorder,
+          consent: () => consent,
+          newId: () => 'id',
+        ),
+        isUserBook: (_) async => false,
+        resolvePassage: (_) {
+          started.complete();
+          return passage.future;
+        },
+      );
+      addTearDown(bloc.close);
+      bloc.add(const SemanticSearchSubmitted(_options));
+      await _settle(bloc);
+      final opened = bloc.recordOpen(0, SearchFeedbackOpenVia.click);
+      await started.future;
+      await consent.revoke();
+      await consent.grant();
+      passage.complete(null);
+
+      expect(await opened, isNull);
+      expect(recorder.opens, isEmpty);
+    },
+  );
+
   group('כשל החלק הסמנטי (fallbackKind)', () {
     test('בלי תוצאות — failed עם הודעת כשל, לא "אין תוצאות"', () async {
       final source = FakeResultsSource(items: const [])

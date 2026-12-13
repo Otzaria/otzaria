@@ -1,3 +1,5 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
+
 import 'dart:async';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
@@ -13,6 +15,7 @@ import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/indexing/services/indexing_failure_reporter.dart';
 import 'package:otzaria/indexing/services/indexing_wakelock.dart';
+import 'package:otzaria/indexing/services/indexing_diagnostics.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
@@ -22,6 +25,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
   final void Function(IndexingRunResult result, Duration elapsed)
   _reportFailures;
   final void Function(String message) _showHiddenReconciliationError;
+  final void Function(String message) _showIndexResetFailed;
   final Future<int> Function() _indexFreeBytes;
   final void Function(String message) _showLowIndexDiskSpace;
   bool _lowIndexDiskSpaceShown = false;
@@ -29,20 +33,27 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
   int? _activeWorkId;
   bool _isPaused = false;
   bool _isFinalizing = false;
+  int? _pdfPagesProcessed;
+  int? _pdfTotalPages;
+  PdfIndexingPhase _pdfPhase = PdfIndexingPhase.extraction;
 
   // ביטול מנקז את ריצות האינדוקס שכבר בתור: הן נשלחו לפני שהמשתמש עצר.
   final _enqueuedAtCancelCount = Expando<int>();
   int _cancelCount = 0;
+  int _statusCheckId = 0;
+  final _diagnosticsOwner = Object();
 
   IndexingBloc(
     this._repository, {
     void Function(IndexingRunResult result, Duration elapsed)? reportFailures,
     void Function(String message)? showHiddenReconciliationError,
+    void Function(String message)? showIndexResetFailed,
     Future<int> Function()? indexFreeBytes,
     void Function(String message)? showLowIndexDiskSpace,
   }) : _reportFailures = reportFailures ?? IndexingFailureReporter.write,
        _showHiddenReconciliationError =
            showHiddenReconciliationError ?? UiSnack.showError,
+       _showIndexResetFailed = showIndexResetFailed ?? UiSnack.showError,
        _indexFreeBytes = indexFreeBytes ?? _repository.indexDriveFreeBytes,
        _showLowIndexDiskSpace =
            showLowIndexDiskSpace ??
@@ -51,6 +62,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
              duration: const Duration(seconds: 10),
            )),
        super(IndexingInitial()) {
+    IndexingDiagnostics.instance.attach(_diagnosticsOwner, state);
     on<IndexingWorkEvent>((event, emit) async {
       try {
         await _onIndexingWork(event, emit);
@@ -66,6 +78,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     on<ActualIndexingStarted>(_onActualIndexingStarted);
     on<IndexingFinalizing>(_onFinalizing);
     on<UpdateIndexingProgress>(_onUpdateProgress);
+    on<UpdatePdfIndexingProgress>(_onPdfProgress);
   }
 
   /// Factory constructor that creates an IndexingBloc with a default repository
@@ -74,6 +87,18 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     return IndexingBloc(
       IndexingRepository(TantivyDataProvider.instance),
     );
+  }
+
+  @override
+  void onChange(Change<IndexingState> change) {
+    super.onChange(change);
+    IndexingDiagnostics.instance.update(_diagnosticsOwner, change.nextState);
+  }
+
+  @override
+  Future<void> close() {
+    IndexingDiagnostics.instance.clear(_diagnosticsOwner);
+    return super.close();
   }
 
   @override
@@ -98,6 +123,9 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     isPaused: _isPaused,
     isEconomy: _repository.isEconomyIndexing,
     isFinalizing: _isFinalizing,
+    pdfPagesProcessed: _pdfPagesProcessed,
+    pdfTotalPages: _pdfTotalPages,
+    pdfPhase: _pdfPhase,
   );
 
   Future<void> _onIndexingWork(
@@ -121,20 +149,30 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     // בלי קטלוג תקין אין לאנדקס או לסמן שחזור הסתרות כהצלחה.
     final schemaCheck = SqliteDataProvider.instance.checkUnsupportedDbSchema();
     final schemaBlocked = schemaCheck is bool ? schemaCheck : await schemaCheck;
-    if (event is RunIndexing &&
-        (schemaBlocked ||
-            (_enqueuedAtCancelCount[event] ?? _cancelCount) != _cancelCount)) {
-      // שינוי תוכן מחייב החלפה; שינוי מיקום שיחזור למצבו המקורי דורש בדיקה.
-      try {
-        await _repository.rememberChangedBooks(
-          event.changedBooks,
-          checkBooks: event.check.books,
-          checkLibrary: schemaBlocked || event.check.wholeLibrary,
-        );
-      } catch (e) {
-        debugPrint('⚠️ שמירת ספרים שהשתנו מריצה שבוטלה נכשלה: $e');
+    if (event is RunIndexing) {
+      if (event.isCurrent?.call() == false) return;
+      final enqueuedAt = _enqueuedAtCancelCount[event] ?? _cancelCount;
+      if (!schemaBlocked && enqueuedAt == _cancelCount) {
+        final shouldRun = event.shouldRun?.call();
+        if (shouldRun is Future<bool>) {
+          if (!await shouldRun || event.isCurrent?.call() == false) return;
+        } else if (shouldRun == false) {
+          return;
+        }
       }
-      return;
+      if (schemaBlocked || enqueuedAt != _cancelCount) {
+        // שינוי תוכן מחייב החלפה; שינוי מיקום שיחזור למצבו המקורי דורש בדיקה.
+        try {
+          await _repository.rememberChangedBooks(
+            event.changedBooks,
+            checkBooks: event.check.books,
+            checkLibrary: schemaBlocked || event.check.wholeLibrary,
+          );
+        } catch (e) {
+          debugPrint('⚠️ שמירת ספרים שהשתנו מריצה שבוטלה נכשלה: $e');
+        }
+        return;
+      }
     }
     if (schemaBlocked) {
       if (event is ApplyHiddenIndexDelta) event.onCompleted?.call(false);
@@ -151,12 +189,20 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     if (event is ResetAndIndex) {
       final cancelCount = _cancelCount;
       _activeWorkId = null;
-      final requiresReset = await _repository.requiresManualReindex(
-        event.library,
-      );
-      if (cancelCount != _cancelCount) return;
-      // בקשה כפולה או מחלון שמצבו לא התעדכן הייתה מוחקת אינדקס שזה עתה נבנה.
-      if (requiresReset && !await _repository.clearIndex()) return;
+      try {
+        final requiresReset = await _repository.requiresManualReindex(
+          event.library,
+        );
+        if (cancelCount != _cancelCount) return;
+        // בקשה כפולה או מחלון שמצבו לא התעדכן הייתה מוחקת אינדקס שזה עתה נבנה.
+        if (requiresReset && !await _repository.clearIndex()) return;
+      } catch (error, stackTrace) {
+        debugPrint('⚠️ איפוס האינדקס נכשל: $error\n$stackTrace');
+        if (cancelCount != _cancelCount) return;
+        emit(IndexingError(error.toString()));
+        _showIndexResetFailed(LibraryMessages.searchIndexResetFailed);
+        return;
+      }
       if (cancelCount != _cancelCount) return;
     }
 
@@ -268,6 +314,9 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     Emitter<IndexingState> emit,
   ) async {
     final workId = ++_nextWorkId;
+    _pdfPagesProcessed = null;
+    _pdfTotalPages = null;
+    _pdfPhase = PdfIndexingPhase.extraction;
     final runClock = Stopwatch()..start();
     _activeWorkId = workId;
 
@@ -300,6 +349,11 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
         },
         onActualIndexingStarted: () => add(ActualIndexingStarted(workId)),
         onProgress: _progressOf(workId),
+        onPdfProgress: (progress) {
+          if (!isClosed && _activeWorkId == workId) {
+            add(UpdatePdfIndexingProgress(workId, progress));
+          }
+        },
         onFinalizing: () => add(IndexingFinalizing(workId)),
       ),
     );
@@ -370,6 +424,9 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     final currentState = state;
     if (currentState is! IndexingInProgress) return;
     _isFinalizing = true;
+    _pdfPagesProcessed = null;
+    _pdfTotalPages = null;
+    _pdfPhase = PdfIndexingPhase.extraction;
     emit(
       _inProgress(
         booksProcessed: currentState.booksProcessed,
@@ -432,20 +489,28 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     CheckIndexStatus event,
     Emitter<IndexingState> emit,
   ) async {
-    if (state is IndexingInProgress) return;
+    if (_activeWorkId != null || state is IndexingInProgress) return;
+    final generation = (++_statusCheckId, _nextWorkId, _cancelCount);
+    bool isCurrent() =>
+        !emit.isDone &&
+        generation == (_statusCheckId, _nextWorkId, _cancelCount);
 
-    await _repository.awaitReady();
-
-    if (state is IndexingInProgress) return;
-
-    if (await _repository.requiresManualReindex(event.library)) {
+    final requiresReindex = await _repository.requiresManualReindex(
+      event.library,
+    );
+    if (!isCurrent()) return;
+    if (requiresReindex) {
       emit(IndexingInitial());
       return;
     }
 
+    await _repository.awaitReady();
+    if (!isCurrent()) return;
+
     final hasUnindexedBooks = await _repository.hasUnindexedBooks(
       event.library,
     );
+    if (!isCurrent()) return;
     emit(hasUnindexedBooks ? IndexingInitial() : const IndexingComplete());
   }
 
@@ -459,6 +524,9 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
 
   void _cancelWork() {
     _activeWorkId = null;
+    _pdfPagesProcessed = null;
+    _pdfTotalPages = null;
+    _pdfPhase = PdfIndexingPhase.extraction;
     _isPaused = false;
     _cancelCount++;
     _repository.cancelIndexing();
@@ -515,6 +583,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
       emit(IndexingInitial());
     } catch (error) {
       emit(IndexingError(error.toString()));
+      _showIndexResetFailed(LibraryMessages.searchIndexResetFailed);
     }
   }
 
@@ -539,5 +608,26 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
         ),
       );
     }
+  }
+
+  void _onPdfProgress(
+    UpdatePdfIndexingProgress event,
+    Emitter<IndexingState> emit,
+  ) {
+    if (_activeWorkId != event.workId ||
+        state is! IndexingInProgress ||
+        _isFinalizing) {
+      return;
+    }
+    final progress = event.progress;
+    if (progress != null && !_repository.isIndexing()) return;
+    _pdfTotalPages = progress != null && progress.total > 0
+        ? progress.total
+        : null;
+    _pdfPagesProcessed = _pdfTotalPages == null
+        ? null
+        : progress!.processed.clamp(0, progress.total);
+    _pdfPhase = progress?.phase ?? PdfIndexingPhase.extraction;
+    _reemitProgressFlags(emit);
   }
 }

@@ -42,11 +42,17 @@ typedef struct {
   GPtrArray *assets;       /* OtzAsset* */
 } OtzComponent;
 
+typedef struct OtzVerification OtzVerification;
+
 typedef struct {
   gint64 schema_version;
   char *release_tag;
   char *release_version;
   GPtrArray *components; /* OtzComponent*, manifest order */
+  /* Set only when the release was signature-verified (verify.h); the verified
+   * copy of the manifest bytes lives in its private directory, which this
+   * manifest deletes when it is freed. NULL: not enforced. */
+  OtzVerification *verification;
 } OtzManifest;
 
 /* Parses and validates. Every downloadable file must carry a size and sha256,

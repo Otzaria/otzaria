@@ -66,8 +66,18 @@ abstract interface class SemanticEngineBackend {
     required SemanticCancelHandle cancel,
   });
 
+  /// מפנה את הגיבוי רק אם הסשן משרת את הדור החי השלם.
+  /// אימות הדור, בדיקת השלמות והפינוי מתבצעים תחת אותה נעילה.
+  Future<bool> retirePreviousGeneration(
+    String vectorsDir, {
+    required SemanticCancelHandle cancel,
+  });
+
   /// סוגר את ה-session הפתוח.
   Future<void> disable();
+
+  /// Releases one result list while leaving other tabs and the model open.
+  Future<void> endResultSession(String id);
 
   /// חיפוש היברידי או סמנטי. [ranking] `null` = הדירוג של המנוע.
   Future<SemanticSearchOutcome> search(
@@ -160,7 +170,16 @@ class UnavailableSemanticEngineBackend implements SemanticEngineBackend {
   }) => Future.error(_unavailable);
 
   @override
+  Future<bool> retirePreviousGeneration(
+    String vectorsDir, {
+    required SemanticCancelHandle cancel,
+  }) => Future.error(_unavailable);
+
+  @override
   Future<void> disable() async {}
+
+  @override
+  Future<void> endResultSession(String id) async {}
 
   @override
   Future<SemanticSearchOutcome> search(

@@ -101,7 +101,7 @@ void main() {
       'במפרשים',
       'בהעתקה',
       'בייצוא ובהדפסה',
-      'בצורת הדף',
+      'בתצוגת טורים',
       'בתנ"ך',
     ]) {
       expect(find.text(title), findsOneWidget);
@@ -163,7 +163,7 @@ void main() {
     final section = _caseSection('general', _pageShapeCommentaryCopy);
 
     expect(find.text('התאמות מתקדמות שהוגדרו'), findsOneWidget);
-    expect(_inSection(section, 'מפרשים · צורת הדף · העתקה'), findsOneWidget);
+    expect(_inSection(section, 'מפרשים · תצוגת טורים · העתקה'), findsOneWidget);
     expect(
       _inSection(section, 'סימני פיסוק: הסתר · שם הוי"ה: ככתבו'),
       findsOneWidget,

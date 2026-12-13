@@ -45,7 +45,7 @@ class LibraryChangedInOtherWindow extends LibraryEvent {
   const LibraryChangedInOtherWindow();
 }
 
-/// קובץ ספר חיצוני נוסף לתיקייה: הקטלוג נסרק מחדש והאיתור המוצג רץ שוב.
+/// עדכון ספרי היברובוקס בעץ וחזרה על האיתור המוצג.
 class ExternalBooksChanged extends LibraryEvent {
   const ExternalBooksChanged();
 }
@@ -179,6 +179,26 @@ class ShowAuthorBooks extends LibraryEvent {
 
   @override
   List<Object?> get props => [author];
+}
+
+/// צמצום תוצאות השאילתה למחבר, בנפרד מהצגת כל ספריו.
+class SelectSearchAuthor extends LibraryEvent {
+  final String? author;
+
+  const SelectSearchAuthor(this.author);
+
+  @override
+  List<Object?> get props => [author];
+}
+
+/// צמצום לקטגוריה ולצאצאיה; null מסיר רק את צמצום הקטגוריה.
+class SelectSearchCategory extends LibraryEvent {
+  final Category? category;
+
+  const SelectSearchCategory(this.category);
+
+  @override
+  List<Object?> get props => [category];
 }
 
 class SelectTopics extends LibraryEvent {

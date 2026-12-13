@@ -1,7 +1,11 @@
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import 'dart:io';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,6 +24,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/settings/panels/settings_panels_exports.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
+import 'package:otzaria/settings/widgets/personal_books_storage_note.dart';
 import 'package:otzaria/widgets/dialogs/zip_extraction_progress_dialog.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
@@ -181,7 +186,9 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
   final IndexingRepository _indexingRepository = IndexingRepository(
     TantivyDataProvider.instance,
   );
+  late final _indexResetFailure = TantivyDataProvider.instance.indexResetFailed;
   bool? _requiresManualReindex;
+  bool _isResettingIndex = false;
   String? _defaultLibraryPath;
   String? _indexPath;
   String? _databasesPath;
@@ -191,6 +198,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
   @override
   void initState() {
     super.initState();
+    _indexResetFailure.addListener(_refreshIndexResetRequirement);
     AppPaths.getDefaultLibraryPath().then((path) {
       if (mounted) setState(() => _defaultLibraryPath = path);
     });
@@ -211,6 +219,25 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         _refreshManualReindexRequirement(context.read<LibraryBloc>().state),
       );
     });
+  }
+
+  @override
+  void dispose() {
+    _indexResetFailure.removeListener(_refreshIndexResetRequirement);
+    super.dispose();
+  }
+
+  /// נקרא בסוף האיפוס, גם כשנכשל: הדרישה נקראת מחדש כדי שכפתור האיפוס יחזור.
+  void _onIndexResetSettled() {
+    if (!mounted) return;
+    setState(() => _isResettingIndex = false);
+    _refreshIndexResetRequirement();
+  }
+
+  void _refreshIndexResetRequirement() {
+    unawaited(
+      _refreshManualReindexRequirement(context.read<LibraryBloc>().state),
+    );
   }
 
   Future<void> _refreshManualReindexRequirement(
@@ -383,7 +410,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
     final size = OrphanLibraryService.formatBytes(orphan.sizeBytes);
     final confirmed = await showWarningDialog(
       context: context,
-      title: context.settingsText('מחיקת עותק ספרייה ישן'),
+      title: context.settingsText('למחוק את עותק הספרייה הישן?'),
       content: context.settingsText(
         'העותק הישן בנתיב {path} יימחק לצמיתות ויתפנו {size}. הספרייה הפעילה לא תושפע.',
         args: {'path': orphan.path, 'size': size},
@@ -447,6 +474,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
     return SettingsPathTile(
       icon: FluentIcons.folder_24_regular,
       title: context.settingsText('מיקום הספרייה והאינדקס'),
+      directoryPurpose: 'library.location',
       currentPath: rootPath,
       placeholder: context.settingsText('בחר מיקום עבור מאגר הספרים'),
       onFolderChanged: (root) async {
@@ -483,6 +511,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
     return SettingsPathTile(
       icon: FluentIcons.folder_24_regular,
       title: context.settingsText('מיקום ספרי היברובוקס'),
+      directoryPurpose: 'hebrewbooks.location',
       currentPath: pathStr,
       placeholder: context.settingsText(
         'במידה וקיימים ברשותך ספרים ממאגר זה',
@@ -496,6 +525,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         if (mounted) setState(() {});
       },
       requestChangeLocation: makeChangeLocationCallback(
+        directoryPurpose: 'hebrewbooks.location',
         currentPath: pathStr,
         folderName: _hebrewBooksFolderName,
         onPathChanged: (newPath) async {
@@ -670,6 +700,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         bloc.state.libraries,
       ).map((library) => library.slug).join(','),
     );
+    final storageNote = personalBooksStorageNote(context);
     return [
       SettingsSegmentedTile<IndexUpdateMode>(
         icon: FluentIcons.arrow_clockwise_24_regular,
@@ -678,7 +709,8 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
           SegmentOption(
             value: IndexUpdateMode.all,
             label: context.settingsText('כל הספרים'),
-            subtitle: context.settingsText('אינדקס החיפוש יתעדכן אוטומטית'),
+            subtitle: storageNote.text,
+            subtitleEmphasis: storageNote.emphasis,
           ),
           SegmentOption(
             value: IndexUpdateMode.libraryOnly,
@@ -739,6 +771,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
             context.read<SettingsBloc>().add(UpdateIndexingResourceMode(mode)),
       ),
       BlocBuilder<IndexingBloc, IndexingState>(
+        buildWhen: IndexingInProgress.bookProgressChanged,
         builder: (context, indexingState) {
           final processed = indexingState.booksProcessed ?? 0;
           final total = indexingState.totalBooks ?? 0;
@@ -761,7 +794,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
             subtitleText = context.settingsText(
               'בודק אם נדרש איפוס ואינדוקס מחדש',
             );
-          } else if (_requiresManualReindex == true) {
+          } else if (_requiresManualReindex == true && !_isResettingIndex) {
             subtitleText = context.settingsText(
               'נדרש איפוס ואינדוקס מחדש באישור המשתמש',
             );
@@ -846,14 +879,22 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
               else if (_requiresManualReindex == true)
                 ActionButton.recommended(
                   text: context.settingsText('אפס ועדכן'),
-                  onPressed: () async {
-                    if (library == null) return;
-                    final indexingBloc = context.read<IndexingBloc>();
-                    final fullLibrary = await DataRepository.instance.library;
-                    if (!mounted) return;
-                    setState(() => _requiresManualReindex = false);
-                    indexingBloc.add(ResetAndIndex(fullLibrary));
-                  },
+                  onPressed: _isResettingIndex
+                      ? null
+                      : () async {
+                          if (library == null) return;
+                          final indexingBloc = context.read<IndexingBloc>();
+                          final fullLibrary =
+                              await DataRepository.instance.library;
+                          if (!mounted || _isResettingIndex) return;
+                          setState(() => _isResettingIndex = true);
+                          indexingBloc.add(
+                            ResetAndIndex(
+                              fullLibrary,
+                              onSettled: _onIndexResetSettled,
+                            ),
+                          );
+                        },
                 )
               else if (indexingState is IndexingComplete)
                 ActionButton.ghost(

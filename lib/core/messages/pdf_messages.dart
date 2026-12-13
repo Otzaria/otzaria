@@ -3,6 +3,10 @@ abstract class PdfMessages {
   static const String textSelectionLoading =
       'המסמך עדיין נטען. יש לנסות שוב לאחר סיום הטעינה';
   static const String textSelectionFailed = 'שגיאה בבחירת הטקסט';
+  static const String printSelectionTooLong =
+      'לבקשת המו"ל, ניתן להדפיס מספר זה עד {max} שורות בכל פעם';
+  static const String printSelectionRangeUnavailable =
+      'לא ניתן לזהות את שורות המקור של הבחירה בספר מוגן. יש לסמן את הקטע שוב.';
   static const String noCommentariesToPrint = 'אין מפרשים להדפסה';
   static const String directLinkUnavailableForBook =
       'קישור ישיר אינו זמין לספר זה';

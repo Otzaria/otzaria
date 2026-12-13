@@ -1,6 +1,10 @@
 import 'dart:isolate';
 
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
+import 'package:otzaria/migration/database/db_capabilities.dart';
+
+import '../models/book_model.dart';
+import 'mishnah_tracking_catalog.dart';
 
 /// Worker לטעינת עץ הספרים של שמור וזכור מחוץ ל-main isolate.
 ///
@@ -32,8 +36,15 @@ Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
   try {
     db.execute('PRAGMA query_only = ON');
 
+    final capabilities = DbCapabilities.probe(db);
+    final optionalColumns = [
+      'heRef',
+      'sourceId',
+      'isPersonal',
+    ].map((column) => capabilities.column('book', column)).join(', ');
     final allBooks = _selectMaps(db, '''
-      SELECT id, categoryId, title, orderIndex, totalLines, isBaseBook
+      SELECT id, categoryId, title, orderIndex, totalLines, isBaseBook,
+             $optionalColumns
       FROM book
       ORDER BY orderIndex, title
     ''');
@@ -75,6 +86,7 @@ Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
     for (final rootCat in categoriesByParentId[null] ?? const []) {
       final builtCat = _buildRecursiveCategory(
         db: db,
+        capabilities: capabilities,
         currentCat: rootCat,
         categoriesByParentId: categoriesByParentId,
         booksByCatId: booksByCatId,
@@ -99,6 +111,7 @@ Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
 
 Map<String, dynamic>? _buildRecursiveCategory({
   required sqlite3.Database db,
+  required DbCapabilities capabilities,
   required Map<String, dynamic> currentCat,
   required Map<int?, List<Map<String, dynamic>>> categoriesByParentId,
   required Map<int, List<Map<String, dynamic>>> booksByCatId,
@@ -122,6 +135,7 @@ Map<String, dynamic>? _buildRecursiveCategory({
   for (final dbBook in directBooks) {
     validBooks[dbBook['title'] as String] = _convertBookToDetails(
       db: db,
+      capabilities: capabilities,
       dbBook: dbBook,
       contentType: contentType,
       categoryPath: currentPath,
@@ -132,6 +146,7 @@ Map<String, dynamic>? _buildRecursiveCategory({
   for (final child in categoriesByParentId[categoryId] ?? const []) {
     final subcategory = _buildRecursiveCategory(
       db: db,
+      capabilities: capabilities,
       currentCat: child,
       categoriesByParentId: categoriesByParentId,
       booksByCatId: booksByCatId,
@@ -164,6 +179,7 @@ Map<String, dynamic>? _buildRecursiveCategory({
 
 Map<String, dynamic> _convertBookToDetails({
   required sqlite3.Database db,
+  required DbCapabilities capabilities,
   required Map<String, dynamic> dbBook,
   required String contentType,
   required List<String> categoryPath,
@@ -174,6 +190,12 @@ Map<String, dynamic> _convertBookToDetails({
     db,
     dbBook['id'] as int,
     totalLines > 0 ? totalLines : 100,
+  );
+  final mishnah = loadMishnahTrackingCatalog(
+    db,
+    dbBook,
+    sections.map(BookSection.fromJson).toList(),
+    capabilities: capabilities,
   );
 
   return {
@@ -189,6 +211,7 @@ Map<String, dynamic> _convertBookToDetails({
       },
     ],
     if (sections.isNotEmpty) 'sections': sections,
+    'mishnahCatalog': ?mishnah,
     'categoryPath': categoryPath.isNotEmpty ? categoryPath.first : '',
   };
 }

@@ -117,6 +117,9 @@ class RenderSettings {
   /// האם להציג את שאר שמות הקודש שסומנו במסד בצורת התצוגה שלהם
   final bool substituteDivineNames;
 
+  /// האם להסתיר את ציוני הערות השוליים — נגזר מ"ציוני המפרשים" (issue #4389)
+  final bool hideNoteMarkers;
+
   /// טקסט לחיפוש והדגשה
   final String searchText;
 
@@ -191,6 +194,7 @@ class RenderSettings {
     this.replaceHolyNames = false,
     this.holyNameStyle = HolyNameStyle.kufKuf,
     this.substituteDivineNames = false,
+    this.hideNoteMarkers = false,
     this.searchText = '',
     this.sourceHighlight,
     this.currentSearchIndex = -1,
@@ -249,6 +253,7 @@ class RenderSettings {
       replaceHolyNames: profile.replaceHolyNames,
       holyNameStyle: profile.holyNameStyle,
       substituteDivineNames: profile.substituteDivineNames,
+      hideNoteMarkers: !profile.showAnchorMarkers,
       searchText: searchText,
       sourceHighlight: sourceHighlight,
       currentSearchIndex: currentSearchIndex,
@@ -286,6 +291,7 @@ class RenderSettings {
     replaceHolyNames: replaceHolyNames,
     holyNameStyle: holyNameStyle,
     substituteDivineNames: substituteDivineNames,
+    hideNoteMarkers: hideNoteMarkers,
     fontSize: fontSize,
     fontFamily: fontFamily,
     fontWeight: fontWeight,
@@ -303,6 +309,7 @@ class RenderSettings {
     bool? replaceHolyNames,
     HolyNameStyle? holyNameStyle,
     bool? substituteDivineNames,
+    bool? hideNoteMarkers,
     String? searchText,
     TextHighlightTransform? sourceHighlight,
     bool clearSourceHighlight = false,
@@ -335,6 +342,7 @@ class RenderSettings {
       holyNameStyle: holyNameStyle ?? this.holyNameStyle,
       substituteDivineNames:
           substituteDivineNames ?? this.substituteDivineNames,
+      hideNoteMarkers: hideNoteMarkers ?? this.hideNoteMarkers,
       searchText: searchText ?? this.searchText,
       sourceHighlight: clearSourceHighlight
           ? null
@@ -373,6 +381,7 @@ class RenderSettings {
         replaceHolyNames == other.replaceHolyNames &&
         holyNameStyle == other.holyNameStyle &&
         substituteDivineNames == other.substituteDivineNames &&
+        hideNoteMarkers == other.hideNoteMarkers &&
         searchText == other.searchText &&
         sourceHighlight == other.sourceHighlight &&
         currentSearchIndex == other.currentSearchIndex &&
@@ -406,6 +415,7 @@ class RenderSettings {
       replaceHolyNames,
       holyNameStyle,
       substituteDivineNames,
+      hideNoteMarkers,
       searchText,
       sourceHighlight,
       currentSearchIndex,

@@ -38,15 +38,18 @@ while IFS=$'\t' read -r part_name expected_sha; do
   }
 done < <(jq -r '.parts[] | [.name, .sha256] | @tsv' "$manifest")
 
-touch "$output"
+temporary=$(mktemp "${output}.partial.XXXXXX")
+trap 'rm -f "$temporary"' EXIT
 for part_name in $(jq -r '.parts[].name' "$manifest"); do
-  cat "$manifest_dir/$part_name" >> "$output"
+  cat "$manifest_dir/$part_name" >> "$temporary"
 done
 
 expected_archive_sha=$(jq -er '.sha256' "$manifest")
-actual_archive_sha=$(hash_file "$output")
+actual_archive_sha=$(hash_file "$temporary")
 [ "$actual_archive_sha" = "$expected_archive_sha" ] || {
   echo "archive checksum mismatch: $output" >&2
   exit 1
 }
+mv -n "$temporary" "$output"
+[ ! -e "$temporary" ] || { echo "output already exists: $output" >&2; exit 1; }
 echo "Reassembled and verified: $output"

@@ -1,13 +1,13 @@
-import 'package:otzaria/core/download_network_policy.dart';
 import 'dart:async';
-import 'dart:isolate';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:otzaria/attached_libraries/models/attached_update_manifest.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_artifact_builder.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_delta_applier.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_fetcher.dart';
+import 'package:otzaria/core/download_network_policy.dart';
 import 'package:otzaria/core/netfree_certificates.dart';
 import 'package:path/path.dart' as p;
 import 'package:seforim_library_updater/seforim_library_updater.dart';
@@ -38,8 +38,10 @@ class AttachedUpdateDownloader {
   final Duration progressInterval;
 
   /// Downloads [artifact] into [combinedPath] (resuming a partial file) and
-  /// assembles the verified database at [outputPath]. A `zstd-patch` artifact
-  /// needs [basePath] — the installed database, which is only read.
+  /// assembles the verified database at [outputPath]. [combinedPath] is left
+  /// for the caller, which keeps it when the install itself fails. A
+  /// `zstd-patch` artifact needs [basePath] — the installed database, which is
+  /// only read.
   Future<void> download(
     AttachedUpdateArtifact artifact, {
     required String combinedPath,
@@ -49,6 +51,7 @@ class AttachedUpdateDownloader {
     AttachedUpdateProgress? onExtractionProgress,
     AttachedUpdateCancelToken? cancel,
     void Function()? onWaitingForWifi,
+    AttachedUpdateInput input = AttachedUpdateInput.networkAllowed,
   }) async {
     AttachedUpdateArtifactBuilder.checkCancelled(cancel);
     await AttachedUpdateArtifactBuilder.ensureDistinctPaths([
@@ -65,8 +68,8 @@ class AttachedUpdateDownloader {
       outputPath,
       () => withFileOperationLock(
         combinedPath,
-        () => DownloadNetworkPolicy.instance.runResumable(
-          () => _downloadLocked(
+        () {
+          Future<void> run() => _downloadLocked(
             artifact,
             combinedPath,
             outputPath,
@@ -74,11 +77,17 @@ class AttachedUpdateDownloader {
             onProgress,
             onExtractionProgress,
             cancel,
-          ),
-          checkCancelled: () =>
-              AttachedUpdateArtifactBuilder.checkCancelled(cancel),
-          onWaiting: onWaitingForWifi,
-        ),
+            input,
+          );
+          return input == AttachedUpdateInput.cacheOnly
+              ? run()
+              : DownloadNetworkPolicy.instance.runResumable(
+                  run,
+                  checkCancelled: () =>
+                      AttachedUpdateArtifactBuilder.checkCancelled(cancel),
+                  onWaiting: onWaitingForWifi,
+                );
+        },
       ),
     );
   }
@@ -91,9 +100,11 @@ class AttachedUpdateDownloader {
     AttachedUpdateProgress? onProgress,
     AttachedUpdateProgress? onExtractionProgress,
     AttachedUpdateCancelToken? cancel,
+    AttachedUpdateInput input,
   ) async {
     AttachedUpdateArtifactBuilder.checkCancelled(cancel);
-    final certs = await certificates();
+    final cacheOnly = input == AttachedUpdateInput.cacheOnly;
+    final certs = cacheOnly ? const <Uint8List>[] : await certificates();
     AttachedUpdateArtifactBuilder.checkCancelled(cancel);
     final events = ReceivePort();
     final drained = Completer<void>();
@@ -107,19 +118,20 @@ class AttachedUpdateDownloader {
     }
 
     final unsubscribe = cancel?.onCancel(requestStop);
-    final networkSubscription = DownloadNetworkPolicy.instance.changes.listen((
-      status,
-    ) {
-      control?.send(status == DownloadNetworkStatus.allowed);
-    });
+    final networkSubscription = cacheOnly
+        ? null
+        : DownloadNetworkPolicy.instance.changes.listen((status) {
+            control?.send(status == DownloadNetworkStatus.allowed);
+          });
     final subscription = events.listen((message) {
       if (message == null) {
         if (!drained.isCompleted) drained.complete();
       } else if (message is SendPort) {
         control = message;
         message.send(
-          DownloadNetworkPolicy.instance.status ==
-              DownloadNetworkStatus.allowed,
+          cacheOnly ||
+              DownloadNetworkPolicy.instance.status ==
+                  DownloadNetworkStatus.allowed,
         );
         if (stopRequested || (cancel?.isCancelled ?? false)) message.send(null);
       } else if (callbackError == null) {
@@ -142,6 +154,7 @@ class AttachedUpdateDownloader {
     });
     final job = _Job(
       artifact: artifact,
+      input: input,
       combinedPath: combinedPath,
       outputPath: outputPath,
       basePath: basePath,
@@ -165,8 +178,6 @@ class AttachedUpdateDownloader {
       }
       AttachedUpdateArtifactBuilder.checkCancelled(cancel);
       if (stopRequested) throw const AttachedUpdateCancelled();
-      final input = File(combinedPath);
-      if (await input.exists()) await input.delete();
     } catch (_) {
       if (completed) {
         try {
@@ -178,7 +189,7 @@ class AttachedUpdateDownloader {
       rethrow;
     } finally {
       unsubscribe?.call();
-      await networkSubscription.cancel();
+      await networkSubscription?.cancel();
       await subscription.cancel();
       events.close();
     }
@@ -240,6 +251,7 @@ class AttachedUpdateDownloader {
         await job.fetcher.downloadParts(
           job.artifact.parts,
           job.combinedPath,
+          input: job.input,
           cancel: transferCancel,
           onProgress: (received, total) {
             final now = DateTime.now();
@@ -306,6 +318,7 @@ class AttachedUpdateDownloader {
 class _Job {
   const _Job({
     required this.artifact,
+    required this.input,
     required this.combinedPath,
     required this.outputPath,
     required this.basePath,
@@ -318,6 +331,7 @@ class _Job {
   });
 
   final AttachedUpdateArtifact artifact;
+  final AttachedUpdateInput input;
   final String combinedPath;
   final String outputPath;
   final String? basePath;

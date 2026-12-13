@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:otzaria/theme/app_tokens.dart';
 
 import 'package:flutter/material.dart';
@@ -6,10 +7,13 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
+
 import 'updat_compat.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/widgets/controls/status_chip.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// רכיב לחיצה (chip) בעברית - דומה ל-flatChip המקורי
 Widget hebrewFlatChip({
@@ -105,7 +109,7 @@ void hebrewDefaultDialog({
 }) {
   final changelogText = changelog?.trim() ?? '';
 
-  showDialog<bool>(
+  showDialogUntilTornDown<bool>(
     context: context,
     builder: (context) {
       final theme = Theme.of(context);

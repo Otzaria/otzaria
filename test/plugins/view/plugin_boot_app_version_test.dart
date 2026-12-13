@@ -7,6 +7,7 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/connectivity_status_service.dart';
 import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_handler.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -21,6 +22,11 @@ import '../../helpers/memory_settings_cache.dart';
 class _NonceBridge extends Fake implements PluginBridgeHandler {
   @override
   String get bridgeNonce => 'nonce';
+}
+
+class _PageBridgeAdapter extends Fake implements PluginBridgeAdapter {
+  @override
+  int get downloadPageGeneration => 7;
 }
 
 class _HostWidget extends StatefulWidget {
@@ -92,7 +98,8 @@ void main() {
   ) async {
     await tester.pumpWidget(const _HostWidget());
     final host = tester.state<_Host>(find.byType(_HostWidget))
-      ..bridge = _NonceBridge();
+      ..bridge = _NonceBridge()
+      ..adapter = _PageBridgeAdapter();
 
     Future<String> bootFor(String buildNumber) => host.pluginBootScript(
       runMode: 'tab',
@@ -106,6 +113,7 @@ void main() {
       theme: const {},
     );
 
+    expect(await bootFor('99801'), contains('var downloadPage = 7;'));
     expect(await bootFor('99801'), contains('"app":{"version":"0.9.98.1"'));
     expect(await bootFor('99800'), contains('"app":{"version":"0.9.98"'));
   });
@@ -115,7 +123,8 @@ void main() {
   ) async {
     await tester.pumpWidget(const _HostWidget());
     final host = tester.state<_Host>(find.byType(_HostWidget))
-      ..bridge = _NonceBridge();
+      ..bridge = _NonceBridge()
+      ..adapter = _PageBridgeAdapter();
     const css = '@font-face{font-family:"עברית";}';
     final source = await tester.runAsync(
       () => host.pluginBootScript(
@@ -133,6 +142,7 @@ void main() {
         fontFaceJson: jsonEncode(css),
       ),
     );
+    expect(source, contains('var downloadPage = 7;'));
     expect(source, contains('var __css = ${jsonEncode(css)};'));
     expect(source, contains('"runMode":"foreground"'));
     expect(source, contains('"reader":{"book":"טור"}'));

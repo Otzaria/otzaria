@@ -130,16 +130,22 @@ const String _hostShortcutsJs = r'''
     }, 0);
   }
   // שלב bubble: קיצור שהתוסף טיפל בו (preventDefault) נשאר שלו. בשדה עריכה
-  // מועברים הקיצורים הקבועים וחיפוש חדש; קיצורי עריכה (Ctrl+K, Ctrl+H) נשארים.
+  // מועברים הקיצורים הקבועים, חיפוש חדש ואיתור; קיצורי עריכה נשארים.
   function _forwardHostShortcut(e) {
     if (!window.flutter_inappwebview || e.key === 'Escape') return;
     if (e.repeat || e.defaultPrevented) return;
     var match = window.__otzariaMatchHostShortcut(e, window.__otzariaHostShortcuts);
     if (!match) return;
+    var isFindRef = match.id === 'key-shortcut-open-find-ref';
+    if (isFindRef && (!e.isTrusted || e.isComposing || e.keyCode === 229)) return;
     if (match.id.indexOf('fixed:') !== 0 &&
         match.id !== 'key-shortcut-open-new-search' &&
         window.__otzariaIsEditableTarget(e)) {
-      return;
+      // כמו בשדה Flutter, Shift לבדו ותווים מ-AltGr נשארים לעריכה.
+      if (!isFindRef || e.getModifierState?.('AltGraph') ||
+          !(match.ctrl || match.meta || match.alt || /^F(?:[1-9]|1[0-2])$/.test(e.key))) {
+        return;
+      }
     }
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -148,24 +154,58 @@ const String _hostShortcutsJs = r'''
   window.addEventListener('keydown', _forwardHostShortcut);
 ''';
 
+// ב-Windows וב-Linux ה-WebView אינו משתתף בזירת המחוות של Flutter, ולכן
+// Flutter שואל בתחילת מחווה אם מתחת לנקודה יש אלמנט שנגלל לרוחב — גם תפריט
+// מקונן, ב-Shadow DOM או ב-slot שלו (issue #3640).
+const String _horizontalScrollQueryJs = r'''
+
+  function _scrollsX(el) {
+    if (el.scrollWidth <= el.clientWidth) return false;
+    var overflow = getComputedStyle(el).overflowX;
+    if (el !== document.scrollingElement) {
+      return overflow === 'auto' || overflow === 'scroll';
+    }
+    // overflow של body עובר לחלון כשזה של השורש visible.
+    if (overflow === 'visible' && document.body) {
+      overflow = getComputedStyle(document.body).overflowX;
+    }
+    return overflow !== 'hidden' && overflow !== 'clip';
+  }
+  window.__otzariaScrollsXAt = function (x, y) {
+    var el = document.elementFromPoint(x, y);
+    while (el && el.shadowRoot && el.shadowRoot.elementFromPoint) {
+      var inner = el.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === el) break;
+      el = inner;
+    }
+    // הורה הפריסה של אלמנט משובץ הוא ה-slot שלו, לא ה-host.
+    for (var node = el; node; node = node.assignedSlot || node.parentNode || node.host) {
+      if (node.nodeType === 1 && _scrollsX(node)) return true;
+    }
+    return false;
+  };
+''';
+
 /// ה-stub של מופע רקע.
 const String pluginBackgroundSdkStubScript =
     '(function () {\n$_sdkStubCore})();\n';
 
-/// ה-stub של לשונית תוסף, שמעביר גם מקשים ל-Flutter.
+/// ה-stub של לשונית תוסף, שמעביר גם מקשים ל-Flutter ועונה על גלילה אופקית.
 const String pluginSdkStubScript =
-    '(function () {\n$_sdkStubCore$_hostShortcutsJs})();\n';
+    '(function () {\n$_sdkStubCore$_hostShortcutsJs$_horizontalScrollQueryJs})();\n';
 
 /// מרכיב את הסקריפט עם הגופנים מחוץ ל-UI, בלי ללכוד State או משאבי פלטפורמה.
 Future<String> buildPluginBootScriptWithFonts({
   required String nonceJson,
   required String payloadJson,
   required String fontFaceJson,
+  int? downloadPage,
 }) => Isolate.run(
   () => buildPluginBootScript(
     nonceJson: nonceJson,
     payloadJson: payloadJson,
     fontFaceJson: fontFaceJson,
+    downloadPage: downloadPage,
   ),
 );
 
@@ -188,6 +228,7 @@ String buildPluginBootScript({
   required String nonceJson,
   required String payloadJson,
   String? fontFaceJson,
+  int? downloadPage,
 }) =>
     '''
 (function () {
@@ -203,12 +244,16 @@ ${fontFaceJson == null ? '' : _fontFaceJs(fontFaceJson)}  var _ls = {};
   var _semanticDocument = null;
   var _semanticSequence = 0;
   var _semanticEvent = '__otzaria.semantic.nearest.chunk';
+  var downloadPage = $downloadPage;
+  window.__otzariaDownloadPage = downloadPage;
   var rpc = function (method, payload) {
-    return window.flutter_inappwebview.callHandler('otzaria_rpc', {
-      method: method,
-      payload: payload || {},
-      nonce: $nonceJson
-    });
+    var request = { method: method, payload: payload || {}, nonce: $nonceJson };
+    if (method === 'network.download' || method === 'network.cancelDownload') {
+      request.downloadPage = downloadPage;
+    } else if (method === 'ui.verifySaferMode') {
+      request.pageGeneration = downloadPage;
+    }
+    return window.flutter_inappwebview.callHandler('otzaria_rpc', request);
   };
   window.addEventListener(_searchEvent, function (event) {
     var detail = event.detail || {};

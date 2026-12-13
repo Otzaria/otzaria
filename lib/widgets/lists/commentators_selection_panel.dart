@@ -1,3 +1,7 @@
+import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/settings/l10n/settings_text.dart';
+import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -26,6 +30,8 @@ class CommentatorsSelectionPanel extends StatefulWidget {
   final List<String> selectedCommentators;
   final ValueChanged<List<String>> onSelectionChanged;
   final String bookTitle;
+  final BookSortOrder sortOrder;
+  final ValueChanged<BookSortOrder>? onSortOrderChanged;
 
   /// מפרשים "נדירים" שמוסתרים מהרשימה, אלא אם הם ב-[lineRelevantCommentators].
   final Set<String> rareCommentators;
@@ -61,6 +67,8 @@ class CommentatorsSelectionPanel extends StatefulWidget {
     required this.selectedCommentators,
     required this.onSelectionChanged,
     required this.bookTitle,
+    this.sortOrder = BookSortOrder.catalog,
+    this.onSortOrderChanged,
     this.rareCommentators = const {},
     this.lineRelevantCommentators = const {},
     this.typeChipKeys = const [],
@@ -81,12 +89,14 @@ class _CommentatorsSelectionPanelState
     extends State<CommentatorsSelectionPanel> {
   static const String _torahShebichtavTitle = '__TITLE_TORAH_SHEBICHTAV__';
   static const String _chazalTitle = '__TITLE_CHAZAL__';
+  static const String _geonimTitle = '__TITLE_GEONIM__';
   static const String _rishonimTitle = '__TITLE_RISHONIM__';
   static const String _acharonimTitle = '__TITLE_ACHARONIM__';
   static const String _modernTitle = '__TITLE_MODERN__';
   static const String _ungroupedTitle = '__TITLE_UNGROUPED__';
   static const String _torahShebichtavButton = '__BUTTON_TORAH_SHEBICHTAV__';
   static const String _chazalButton = '__BUTTON_CHAZAL__';
+  static const String _geonimButton = '__BUTTON_GEONIM__';
   static const String _rishonimButton = '__BUTTON_RISHONIM__';
   static const String _acharonimButton = '__BUTTON_ACHARONIM__';
   static const String _modernButton = '__BUTTON_MODERN__';
@@ -97,10 +107,12 @@ class _CommentatorsSelectionPanelState
   List<String> _commentatorsList = [];
   List<String> _torahShebichtav = [];
   List<String> _chazal = [];
+  List<String> _geonim = [];
   List<String> _rishonim = [];
   List<String> _acharonim = [];
   List<String> _modern = [];
   List<String> _ungrouped = [];
+  int _updateGeneration = 0;
 
   @override
   void initState() {
@@ -112,6 +124,7 @@ class _CommentatorsSelectionPanelState
   void didUpdateWidget(CommentatorsSelectionPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.groups != widget.groups ||
+        oldWidget.sortOrder != widget.sortOrder ||
         oldWidget.bookTitle != widget.bookTitle ||
         !setEquals(oldWidget.rareCommentators, widget.rareCommentators) ||
         !setEquals(
@@ -166,9 +179,13 @@ class _CommentatorsSelectionPanelState
     return allowed;
   }
 
-  Future<List<String>> _filterGroup(List<String> group) async {
+  Future<List<String>> _filterGroup(
+    List<CommentatorGroup> groups,
+    String groupTitle,
+  ) async {
+    final group = CommentatorGroup.groupByTitle(groups, groupTitle);
     final allowedByType = _titlesAllowedByType();
-    final filteredByQuery = group
+    final filteredByQuery = group.commentators
         .where(_isCommentatorVisible)
         .where((title) => allowedByType?.contains(title) ?? true)
         .where((title) => title.contains(_searchController.text));
@@ -180,7 +197,10 @@ class _CommentatorsSelectionPanelState
     final filtered = <String>[];
     for (final title in filteredByQuery) {
       for (final topic in _selectedTopics) {
-        if (await hasTopic(title, topic)) {
+        // הקבוצה כבר סווגה לפי מקור הספר, כולל הצמדת הערות לספר הבסיס.
+        if (topic == 'גאונים'
+            ? groupTitle == topic
+            : await hasTopic(title, topic)) {
           filtered.add(title);
           break;
         }
@@ -191,24 +211,15 @@ class _CommentatorsSelectionPanelState
   }
 
   Future<void> _update() async {
-    final torahShebichtav = await _filterGroup(
-      CommentatorGroup.groupByTitle(widget.groups, 'תורה שבכתב').commentators,
-    );
-    final chazal = await _filterGroup(
-      CommentatorGroup.groupByTitle(widget.groups, 'חז"ל').commentators,
-    );
-    final rishonim = await _filterGroup(
-      CommentatorGroup.groupByTitle(widget.groups, 'ראשונים').commentators,
-    );
-    final acharonim = await _filterGroup(
-      CommentatorGroup.groupByTitle(widget.groups, 'אחרונים').commentators,
-    );
-    final modern = await _filterGroup(
-      CommentatorGroup.groupByTitle(widget.groups, 'מחברי זמננו').commentators,
-    );
-    final ungrouped = await _filterGroup(
-      CommentatorGroup.groupByTitle(widget.groups, 'שאר מפרשים').commentators,
-    );
+    final generation = ++_updateGeneration;
+    final groups = orderCommentatorGroups(widget.groups, widget.sortOrder);
+    final torahShebichtav = await _filterGroup(groups, 'תורה שבכתב');
+    final chazal = await _filterGroup(groups, 'חז"ל');
+    final geonim = await _filterGroup(groups, 'גאונים');
+    final rishonim = await _filterGroup(groups, 'ראשונים');
+    final acharonim = await _filterGroup(groups, 'אחרונים');
+    final modern = await _filterGroup(groups, 'מחברי זמננו');
+    final ungrouped = await _filterGroup(groups, 'שאר מפרשים');
 
     final merged = <String>[];
 
@@ -221,6 +232,11 @@ class _CommentatorsSelectionPanelState
       merged.add(_chazalTitle);
       merged.add(_chazalButton);
       merged.addAll(chazal);
+    }
+    if (geonim.isNotEmpty) {
+      merged.add(_geonimTitle);
+      merged.add(_geonimButton);
+      merged.addAll(geonim);
     }
     if (rishonim.isNotEmpty) {
       merged.add(_rishonimTitle);
@@ -243,11 +259,12 @@ class _CommentatorsSelectionPanelState
       merged.addAll(ungrouped);
     }
 
-    if (!mounted) return;
+    if (!mounted || generation != _updateGeneration) return;
 
     setState(() {
       _torahShebichtav = torahShebichtav;
       _chazal = chazal;
+      _geonim = geonim;
       _rishonim = rishonim;
       _acharonim = acharonim;
       _modern = modern;
@@ -261,13 +278,32 @@ class _CommentatorsSelectionPanelState
   }
 
   List<String> _selectionOrder() {
-    return [
+    final displayed = [
       ..._torahShebichtav,
       ..._chazal,
+      ..._geonim,
       ..._rishonim,
       ..._acharonim,
       ..._modern,
       ..._ungrouped,
+    ];
+    if (widget.sortOrder == BookSortOrder.catalog) return displayed;
+    // מיון התצוגה אינו משנה את חוזה סדר הבחירה בעת הוספה או הסרה.
+    final visible = displayed.toSet();
+    return [
+      for (final era in const [
+        'תורה שבכתב',
+        'חז"ל',
+        'גאונים',
+        'ראשונים',
+        'אחרונים',
+        'מחברי זמננו',
+        'שאר מפרשים',
+      ])
+        ...CommentatorGroup.groupByTitle(
+          widget.groups,
+          era,
+        ).commentators.where(visible.contains),
     ];
   }
 
@@ -337,6 +373,8 @@ class _CommentatorsSelectionPanelState
         return 'תורה שבכתב';
       case _chazalTitle:
         return 'חז"ל';
+      case _geonimTitle:
+        return 'גאונים';
       case _rishonimTitle:
         return 'ראשונים';
       case _acharonimTitle:
@@ -363,6 +401,11 @@ class _CommentatorsSelectionPanelState
       'חז"ל',
     ).commentators.isNotEmpty)
       'חז"ל',
+    if (CommentatorGroup.groupByTitle(
+      widget.groups,
+      'גאונים',
+    ).commentators.isNotEmpty)
+      'גאונים',
     if (CommentatorGroup.groupByTitle(
       widget.groups,
       'ראשונים',
@@ -453,6 +496,15 @@ class _CommentatorsSelectionPanelState
     return hasVisible;
   }
 
+  /// האם כל מפרשי הספר מסומנים, בלי קשר לסינון — מפרש נדיר שמוסתר
+  /// מהרשימה אינו נדרש, כמו ב"הצג את כל המפרשים".
+  bool get _allSelected {
+    final all = widget.groups
+        .expand((group) => group.commentators)
+        .where((title) => !widget.rareCommentators.contains(title));
+    return all.isNotEmpty && all.every(widget.selectedCommentators.contains);
+  }
+
   /// תיבת סימון קומפקטית לשורת מפרש — ה-trailing של שורת עץ הניווט.
   Widget _selectionCheckbox({
     required bool value,
@@ -480,6 +532,7 @@ class _CommentatorsSelectionPanelState
         bookTitle: widget.bookTitle,
         heCategories: widget.heCategories,
         selectedCommentators: widget.selectedCommentators,
+        allCommentators: _allSelected,
         onSaved: widget.onCategoryDefaultsSaved,
       ),
     );
@@ -494,6 +547,8 @@ class _CommentatorsSelectionPanelState
         return (label: 'הצג את כל התורה שבכתב', commentators: _torahShebichtav);
       case _chazalButton:
         return (label: 'הצג את כל חז"ל', commentators: _chazal);
+      case _geonimButton:
+        return (label: 'הצג את כל הגאונים', commentators: _geonim);
       case _rishonimButton:
         return (label: 'הצג את כל הראשונים', commentators: _rishonim);
       case _acharonimButton:
@@ -548,6 +603,24 @@ class _CommentatorsSelectionPanelState
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (widget.onSortOrderChanged != null)
+                            AppPopupMenuButton<BookSortOrder>(
+                              iconData: FluentIcons.arrow_sort_24_regular,
+                              tooltip: context.settingsText(
+                                'מיון ספרים ומפרשים',
+                              ),
+                              initialValue: widget.sortOrder,
+                              highlighted:
+                                  widget.sortOrder != BookSortOrder.catalog,
+                              entries: [
+                                for (final order in BookSortOrder.values)
+                                  AppMenuEntry(
+                                    value: order,
+                                    label: context.settingsText(order.label),
+                                  ),
+                              ],
+                              onSelected: widget.onSortOrderChanged!,
+                            ),
                           const NavPanelSearchToggle(),
                           ?_buildCategoryDefaultsButton(context),
                         ],
