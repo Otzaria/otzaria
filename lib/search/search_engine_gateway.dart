@@ -1239,7 +1239,8 @@ class RustSearchEngineOperations
     if (!_warming) unawaited(_drainWarmups());
   }
 
-  Future<void> primeReaderHighlightPattern(
+  /// ראו את הערך המוחזר ב-[text_utils.primeHighlightPattern].
+  Future<bool> primeReaderHighlightPattern(
     SearchEngineRequest request,
     SearchQuerySemantics semantics, {
     bool Function()? isVisible,
