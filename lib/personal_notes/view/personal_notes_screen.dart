@@ -795,7 +795,7 @@ class _PersonalNotesManagerScreenState
     title: 'גיבוי הערות',
     confirmText: 'גבה',
     dialogTitle: 'בחר מיקום לשמירת קובץ הגיבוי',
-    fileName: 'otzaria_notes_backup.json',
+    fileName: personalNotesBackupFileName(DateTime.now()),
     extension: 'json',
     successMessage: NotesMessages.backupCompleted,
     buildBytes: (selection) async => Uint8List.fromList(
