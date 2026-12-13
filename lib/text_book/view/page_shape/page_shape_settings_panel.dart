@@ -657,8 +657,8 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
         ),
         SettingsSwitchTile(
           icon: FluentIcons.text_align_distributed_24_regular,
-          title: 'החל את רוחב הטקסט',
-          subtitle: 'הגבלת רוחב הטקסט שבהגדרות תחול גם על הדף כולו',
+          title: 'החל את רוחב העמוד',
+          subtitle: 'הגבלת רוחב העמוד שבהגדרות תחול גם על הדף כולו',
           value: _applyTextMaxWidth,
           onChanged: _onApplyTextMaxWidthChanged,
         ),
