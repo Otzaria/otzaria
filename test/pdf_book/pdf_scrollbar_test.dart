@@ -674,6 +674,40 @@ void main() {
       expect(starts, 0);
     });
 
+    testWidgets(
+      'לחיצה על המסילה מחוץ למחוון תופסת אותו לגרירה (issue #7115)',
+      (tester) async {
+        final controller = _InteractiveController();
+        await tester.pumpWidget(_buildVerticalScrollbarHarness(controller));
+
+        final thumb = _thumbFinder(Colors.green);
+        expect(
+          tester.getCenter(thumb).dy,
+          lessThan(
+            tester.getTopLeft(find.byKey(_verticalHostKey)).dy + 60,
+          ),
+        );
+        final origin = tester.getTopLeft(find.byKey(_verticalHostKey));
+        // לחיצה והחזקה מתחת למחוון, ואז גרירה בלי לשחרר.
+        final gesture = await tester.startGesture(
+          origin + const Offset(12, 100),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump(const Duration(milliseconds: 150));
+        for (var i = 0; i < 6; i++) {
+          await gesture.moveBy(const Offset(0, 5));
+          await tester.pump();
+        }
+
+        // המחוון נתפס: מרכזו צמוד לסמן, והתצוגה עוקבת בלי אנימציה.
+        expect(tester.getCenter(thumb).dy, closeTo(origin.dy + 130, 1));
+        expect(controller.goToDurations.last, Duration.zero);
+
+        await gesture.up();
+        await tester.pump();
+      },
+    );
+
     testWidgets('tap על track אנכי שומר אנימציית 200ms', (tester) async {
       final controller = _InteractiveController();
       await tester.pumpWidget(_buildVerticalScrollbarHarness(controller));
