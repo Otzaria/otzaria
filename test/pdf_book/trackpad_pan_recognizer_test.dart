@@ -153,6 +153,7 @@ void main() {
     Future<void> flick(
       WidgetTester tester, {
       required List<double> pans,
+      List<double>? horizontalPans,
       required List<int> atMs,
       required int endMs,
     }) async {
@@ -164,7 +165,7 @@ void main() {
       for (var i = 0; i < pans.length; i++) {
         await gesture.panZoomUpdate(
           center,
-          pan: Offset(0, pans[i]),
+          pan: Offset(horizontalPans?[i] ?? 0, pans[i]),
           timeStamp: Duration(milliseconds: atMs[i]),
         );
       }
@@ -190,6 +191,33 @@ void main() {
       expect(panEndVelocities.single.dy, lessThan(-400));
     });
 
+    testWidgets('מחווה חדשה מבטלת מחווה קצרה בלי מהירות הרמה', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      final first = await tester.createGesture(
+        kind: PointerDeviceKind.trackpad,
+      );
+      final next = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      const center = Offset(400, 300);
+      await first.panZoomStart(
+        center,
+        timeStamp: const Duration(milliseconds: 1000),
+      );
+      await first.panZoomUpdate(
+        center,
+        pan: const Offset(0, -128),
+        timeStamp: const Duration(milliseconds: 1080),
+      );
+      await next.panZoomStart(
+        center,
+        timeStamp: const Duration(milliseconds: 1120),
+      );
+      await first.panZoomEnd(timeStamp: const Duration(milliseconds: 1130));
+      await next.panZoomEnd(timeStamp: const Duration(milliseconds: 1140));
+
+      expect(panEndVelocities, [Offset.zero]);
+      expect(tabSwipeUpdates, 0);
+    });
+
     testWidgets('שלושה עדכונים בקצב איטי מדווחים מהירות הרמה', (tester) async {
       await tester.pumpWidget(buildHarness());
       await flick(
@@ -207,6 +235,45 @@ void main() {
       await flick(tester, pans: [-6], atMs: [90], endMs: 127);
 
       expect(panEndVelocities.single.distance, lessThan(kMinFlingVelocity));
+    });
+
+    testWidgets('עדכון ללא תזוזה לפני ההרמה אינו יוצר החלקה', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(tester, pans: [-80, -80], atMs: [20, 90], endMs: 110);
+
+      expect(panEndVelocities.single, Offset.zero);
+    });
+
+    testWidgets('דגימה ישנה במחווה קצרה אינה יוצרת החלקה', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(tester, pans: [-80], atMs: [20], endMs: 250);
+
+      expect(panEndVelocities.single, Offset.zero);
+    });
+
+    testWidgets('מחווה קצרה אינה מחליקה נגד הכיוון בעדכון האחרון', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(tester, pans: [-120, -40], atMs: [30, 80], endMs: 129);
+
+      expect(panEndVelocities.single, Offset.zero);
+    });
+
+    testWidgets('מחווה קצרה אינה מחליקה בציר שעצר בעדכון האחרון', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(
+        tester,
+        pans: [-120, -120],
+        horizontalPans: [0, 8],
+        atMs: [30, 80],
+        endMs: 129,
+      );
+
+      expect(panEndVelocities.single.dy, 0);
+      expect(panEndVelocities.single.dx, closeTo(8000 / 129, 0.001));
     });
 
     testWidgets('מחווה ארוכה עם עצירה לפני ההרמה אינה נחשבת החלקה', (
