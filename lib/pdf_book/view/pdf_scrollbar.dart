@@ -81,7 +81,7 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
       ScrollbarTargetLabelController();
   bool _isDraggingThumb = false;
 
-  /// הלחיצה הנוכחית כבר שמרה את המיקום לחזרה (לחיצה על המסילה או תחילת גרירה).
+  /// הלחיצה על המסילה כבר שמרה את המיקום לחזרה.
   bool _pressNavigated = false;
   int? _labelPage;
   String? _labelText;
@@ -382,22 +382,12 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                 void startThumbDrag(DragStartDetails details) {
                   if (widget.freezeThumb) return;
                   if (!_pressNavigated) widget.onNavigationStarted?.call();
-                  _pressNavigated = true;
                   _isDraggingThumb = true;
-                  final y = details.localPosition.dy;
-                  final onThumb = y >= thumbTop && y <= thumbTop + thumbHeight;
-                  // גרירה שמתחילה במסילה מחוץ למחוון: המחוון קופץ אל הסמן
-                  // ונתפס בו, כמו בפס הגלילה של הטקסט (#7115).
-                  _dragPointerOffsetWithinThumb = onThumb
-                      ? y - thumbTop
-                      : thumbHeight / 2;
-                  final top = onThumb
-                      ? thumbTop
-                      : (y - thumbHeight / 2)
-                            .clamp(0.0, maxThumbTop)
-                            .toDouble();
+                  final offset = _dragPointerOffsetWithinThumb;
+                  final top =
+                      details.localPosition.dy - (offset ?? thumbHeight / 2);
                   setState(() => _activeDragThumbTop = top);
-                  if (!onThumb) jumpToThumbTop(top, animate: false);
+                  if (offset == null) jumpToThumbTop(top, animate: false);
                 }
 
                 void updateThumbDrag(DragUpdateDetails details) {
@@ -452,55 +442,59 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                     if (_isDraggingThumb) return;
                     _hideLabel();
                   },
-                  child: Listener(
-                    onPointerDown: (_) => _pressNavigated = false,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      supportedDevices: kScrollbarDragDevices,
-                      dragStartBehavior: DragStartBehavior.down,
-                      onTapDown: (details) {
-                        if (widget.freezeThumb) return;
-                        final tapY = details.localPosition.dy;
-                        final isTapOnThumb =
-                            tapY >= thumbTop && tapY <= thumbTop + thumbHeight;
-                        if (isTapOnThumb) return;
-                        widget.onNavigationStarted?.call();
-                        _pressNavigated = true;
-                        jumpToThumbTop(
-                          details.localPosition.dy - thumbHeight / 2,
-                        );
-                      },
-                      onVerticalDragStart: startThumbDrag,
-                      onVerticalDragUpdate: updateThumbDrag,
-                      onVerticalDragEnd: (_) => endThumbDrag(),
-                      onVerticalDragCancel: endThumbDrag,
-                      child: Stack(
-                        children: [
-                          SizedBox(
-                            key: _trackKey,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    supportedDevices: kScrollbarDragDevices,
+                    dragStartBehavior: DragStartBehavior.down,
+                    onTapDown: (details) {
+                      if (widget.freezeThumb) return;
+                      final tapY = details.localPosition.dy;
+                      final isTapOnThumb =
+                          tapY >= thumbTop && tapY <= thumbTop + thumbHeight;
+                      if (isTapOnThumb) return;
+                      widget.onNavigationStarted?.call();
+                      _pressNavigated = true;
+                      jumpToThumbTop(
+                        details.localPosition.dy - thumbHeight / 2,
+                      );
+                    },
+                    onVerticalDragDown: (details) {
+                      _pressNavigated = false;
+                      // אנימציית הלחיצה יכולה להזיז את המחוון לפני תחילת הגרירה.
+                      final offset = details.localPosition.dy - thumbTop;
+                      _dragPointerOffsetWithinThumb =
+                          offset >= 0 && offset <= thumbHeight ? offset : null;
+                    },
+                    onVerticalDragStart: startThumbDrag,
+                    onVerticalDragUpdate: updateThumbDrag,
+                    onVerticalDragEnd: (_) => endThumbDrag(),
+                    onVerticalDragCancel: endThumbDrag,
+                    child: Stack(
+                      children: [
+                        SizedBox(
+                          key: _trackKey,
+                          width: widget.trackThickness,
+                        ),
+                        Positioned(
+                          top: thumbTop,
+                          left: 0,
+                          right: 0,
+                          child: Container(
                             width: widget.trackThickness,
-                          ),
-                          Positioned(
-                            top: thumbTop,
-                            left: 0,
-                            right: 0,
-                            child: Container(
-                              width: widget.trackThickness,
-                              height: thumbHeight,
-                              decoration: BoxDecoration(
-                                color: resolvedThumbColor,
-                                borderRadius: AppTokens.borderRadiusAll,
-                              ),
-                              child: Center(
-                                child: _buildPageNumberText(
-                                  displayedPageNumber,
-                                  colorScheme,
-                                ),
+                            height: thumbHeight,
+                            decoration: BoxDecoration(
+                              color: resolvedThumbColor,
+                              borderRadius: AppTokens.borderRadiusAll,
+                            ),
+                            child: Center(
+                              child: _buildPageNumberText(
+                                displayedPageNumber,
+                                colorScheme,
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 );
