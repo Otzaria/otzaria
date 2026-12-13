@@ -351,6 +351,44 @@ void main() {
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+    testWidgets('a gray separator stands between the name and the tabs, '
+        'only while the name is shown (PR #7041)', (tester) async {
+      final workspaceBloc = blocOf([study, lesson]);
+      await pump(tester, workspaceBloc: workspaceBloc);
+      final separator = find.descendant(
+        of: find.byKey(nameKey),
+        matching: find.byType(VerticalDivider),
+      );
+      expect(separator, findsOneWidget);
+      final cs = Theme.of(tester.element(find.byKey(nameKey))).colorScheme;
+      expect(
+        tester.widget<VerticalDivider>(separator).color,
+        cs.outlineVariant,
+      );
+      // השם, המפריד ואז הכרטיסיות — בכל כיוון כתיבה.
+      final nameX = tester
+          .getCenter(
+            find.descendant(
+              of: find.byKey(nameKey),
+              matching: find.byType(Text),
+            ),
+          )
+          .dx;
+      final separatorX = tester.getCenter(separator).dx;
+      final tabX = tester.getCenter(find.text('ספר 1')).dx;
+      expect(
+        (separatorX - nameX).sign,
+        (tabX - separatorX).sign,
+        reason: 'the separator lies between the name and the first tab',
+      );
+
+      workspaceBloc.push(
+        WorkspaceState(workspaces: [study], activeWorkspaceId: 'a'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(VerticalDivider), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
     testWidgets('the name is not read twice by a screen reader', (
       tester,
     ) async {
