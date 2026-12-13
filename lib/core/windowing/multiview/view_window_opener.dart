@@ -530,6 +530,8 @@ class ViewWindowOpener implements WindowOpener {
       if (await _native.windowRect(hwnd) != target) {
         await _native.setWindowRect(hwnd, target);
       }
+      // SetWindowPos יכול לעקוף את מגבלת הגודל בזמן שחזור גבולות ישנים.
+      entry.handle.setMinimumSize(WindowPersistence.minSize);
       return;
     }
     if (origin == null) return;
