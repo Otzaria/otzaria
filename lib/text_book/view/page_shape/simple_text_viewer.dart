@@ -572,7 +572,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   int? _selectionPointerLineIndex;
   final DictionaryLookupRepository _dictionaryLookupRepository =
       DictionaryLookupRepository.instance;
-  final ParagraphCommentatorsCache _paragraphCommentatorsCache =
+  ParagraphCommentatorsCache _paragraphCommentatorsCache =
       ParagraphCommentatorsCache();
   List<Link>? _anchorStyleSourceLinks;
   Map<String, int> _anchorStyleCache = const {};
@@ -1501,6 +1501,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       // ה-State עלול להישמר במעבר ספר — מטמון ה"מפרשים הנוספים" ממופה לפי
       // שורה בלבד, ולכן חייב להתאפס כדי לא להחזיר מפרשים של הספר הקודם.
       _siblingController?.clear();
+      _paragraphCommentatorsCache.dispose();
+      _paragraphCommentatorsCache = ParagraphCommentatorsCache();
+      LinkPreviewOverlay.dismiss(window: _previewWindow);
       _sectionMarkersByLine = const {};
       _sectionHeadingsByLine = const {};
       _loadSectionMarks();
@@ -2715,10 +2718,18 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       isCommentatorsTabActive: widget.isCommentatorsTabActive,
     );
 
+    final bloc = context.read<TextBookBloc>();
+    final tab = widget.tab;
+    bool canApplySelection() =>
+        mounted && !bloc.isClosed && identical(widget.tab, tab);
+
     return buildCommentatorsContextMenuChildren(
       sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
       selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
-      getActiveCommentators: () => state.activeCommentators,
+      getActiveCommentators: () => switch (bloc.state) {
+        TextBookLoaded(:final activeCommentators) => activeCommentators,
+        _ => const <String>[],
+      },
       availableCommentators: paragraphCommentators(
         availableCommentators: state.availableCommentators,
         content: widget.content,
@@ -2735,6 +2746,20 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               ),
       ),
       commentatorGroups: state.commentatorGroups,
+      previewLinksByCommentator: isLoading
+          ? const {}
+          : paragraphCommentatorLinks(
+              linksByLine: state.linksByLine,
+              paragraphIndex: index,
+              endIndex: section?.end,
+              queriedLinks: _paragraphCommentatorsCache.commentaryLinks(
+                state.book,
+                index,
+                endIndex: section?.end,
+              ),
+            ),
+      displayProfile: state.commentaryDisplayProfile,
+      maxFontSize: widget.fontSize,
       linksLoading: state.linksLoading || isLoading,
       showAllLabel: section == null
           ? 'הצג את כל המפרשים על פסקה זו'
@@ -2752,13 +2777,18 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             }
           : null,
       onCommentatorsChanged: (commentators, {required isAdding}) {
+        if (!canApplySelection()) return;
         _selectParagraphForContextMenu(index);
-        context.read<TextBookBloc>().add(UpdateCommentators(commentators));
+        bloc.add(UpdateCommentators(commentators));
         if (isAdding) widget.onOpenCommentatorsPane?.call();
       },
       onCommentatorPicked: widget.onCommentatorPicked == null
           ? null
-          : (title) => widget.onCommentatorPicked!(title, index),
+          : (title) {
+              if (canApplySelection()) {
+                widget.onCommentatorPicked?.call(title, index);
+              }
+            },
     );
   }
 

@@ -18,6 +18,18 @@ class CommentarySelectionTracker extends StatefulWidget {
   static CommentarySourceSelection? selectionIn(GlobalKey key) =>
       _trackerIn(key)?.snapshot;
 
+  /// רשומה בלי בחירה שונה ממעקב חסר שאינו יכול לאמת את הבחירה.
+  static ({CommentarySourceSelection? selection})? captureIn(GlobalKey key) {
+    final tracker = _trackerIn(key);
+    if (tracker == null || !tracker._notifier.registered) return null;
+    final selection = tracker.snapshot;
+    if (selection == null &&
+        tracker._notifier.selection.status == SelectionStatus.uncollapsed) {
+      return null;
+    }
+    return (selection: selection);
+  }
+
   /// גוף המפרש בלבד, בלי הכותרת ובלי בלוק הלעז הנוסף.
   static RenderObject? renderedBodyIn(GlobalKey key) =>
       _trackerIn(key)?.context.findRenderObject();

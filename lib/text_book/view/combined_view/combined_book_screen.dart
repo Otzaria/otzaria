@@ -1612,6 +1612,7 @@ class _CombinedViewState extends State<CombinedView> {
       isCommentatorsTabActive: isCommentatorsTabActive,
     );
 
+    final bloc = _textBookBloc;
     List<AppContextMenuEntry> buildCommentatorChildren() {
       final isLoading = _paragraphCommentatorsCache.isLoading(
         state.book,
@@ -1621,7 +1622,10 @@ class _CombinedViewState extends State<CombinedView> {
       return buildCommentatorsContextMenuChildren(
         sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
         selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
-        getActiveCommentators: () => state.activeCommentators,
+        getActiveCommentators: () => switch (bloc.state) {
+          TextBookLoaded(:final activeCommentators) => activeCommentators,
+          _ => const <String>[],
+        },
         availableCommentators: paragraphCommentators(
           availableCommentators: state.availableCommentators,
           content: state.content,
@@ -1638,6 +1642,20 @@ class _CombinedViewState extends State<CombinedView> {
                 ),
         ),
         commentatorGroups: state.commentatorGroups,
+        previewLinksByCommentator: isLoading
+            ? const {}
+            : paragraphCommentatorLinks(
+                linksByLine: state.linksByLine,
+                paragraphIndex: paragraphIndex,
+                endIndex: section?.end,
+                queriedLinks: _paragraphCommentatorsCache.commentaryLinks(
+                  state.book,
+                  paragraphIndex,
+                  endIndex: section?.end,
+                ),
+              ),
+        displayProfile: state.commentaryDisplayProfile,
+        maxFontSize: widget.textSize,
         linksLoading: state.linksLoading || isLoading,
         showAllLabel: section == null
             ? 'הצג את כל המפרשים על פסקה זו'
@@ -1655,12 +1673,14 @@ class _CombinedViewState extends State<CombinedView> {
               }
             : null,
         onCommentatorsChanged: (commentators, {required isAdding}) {
+          if (!mounted || bloc.isClosed) return;
           _cancelCommentaryReveal();
           _selectParagraphForContextMenu(paragraphIndex);
-          context.read<TextBookBloc>().add(UpdateCommentators(commentators));
+          bloc.add(UpdateCommentators(commentators));
           _openCommentatorsPane(isAdding: isAdding);
         },
         onCommentatorPicked: (title) {
+          if (!mounted || bloc.isClosed) return;
           if (widget.showCommentaryAsExpansionTiles) {
             final sourceLine = section == null
                 ? paragraphIndex
