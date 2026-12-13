@@ -12,6 +12,7 @@ import 'package:otzaria/migration/database/db_capabilities.dart';
 import 'package:otzaria/migration/database/line_content_codec.dart';
 import 'package:otzaria/migration/database/query_loader.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
@@ -181,8 +182,11 @@ String _createDb(Directory dir, _Shape shape, {DynamicLibrary? zstd}) {
       'INSERT INTO alt_toc_entry VALUES (1, 1, 1, 12, 1, 0), (2, 1, 2, 14, 1, 0)',
     );
 
-    // פרשה בשורה 3 ועלייה בשורה 4 — רק שם הפרשה נכנס לגוף הטקסט.
-    db.execute("INSERT INTO tocText VALUES (3, 'נח'), (4, 'שני')");
+    // פרשה בשורה 3 ועלייה בשורה 4 — שתיהן נכנסות לגוף הטקסט (issue #7144).
+    db.execute('INSERT INTO tocText VALUES (3, ?), (4, ?)', [
+      'נח',
+      '\u00a0\tשני\ufeff',
+    ]);
     db.execute("INSERT INTO alt_toc_structure VALUES (2, ?, 'Parasha')", [
       _bookId,
     ]);
@@ -330,8 +334,11 @@ void main() {
         categoryId: _categoryId,
       );
       expect(marks.headings, {
-        3: ['פרשת נח'],
-        4: ['הלכות עירובין'],
+        3: [(label: 'פרשת נח', kind: InlineSectionHeadingKind.section)],
+        4: [
+          (label: 'הלכות עירובין', kind: InlineSectionHeadingKind.section),
+          (label: 'שני', kind: InlineSectionHeadingKind.aliyah),
+        ],
       });
     }, skip: skip);
 

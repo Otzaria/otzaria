@@ -9,6 +9,8 @@ import 'package:otzaria/user_content_import/repository/user_content_repository.d
 import 'package:otzaria/user_content_import/services/user_headings_builder.dart';
 import 'package:path/path.dart' as p;
 
+const _section = InlineSectionHeadingKind.section;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -166,7 +168,7 @@ void main() {
       expect(
         buildSectionHeadings(rows.headings, (i) => i == 5 ? 'טקסט' : null),
         {
-          5: ['הלכות שבת'],
+          5: [(label: 'הלכות שבת', kind: _section)],
         },
       );
       expect(
@@ -178,6 +180,21 @@ void main() {
       );
     },
   );
+
+  test('כותרת נושא של ספר אישי בשם ראשון נשארת כותרת רגילה', () async {
+    await UserContentRepository(db).replaceBookHeadings(bookId, [
+      UserAltTocStructureData(
+        key: 'Topic',
+        heTitle: 'נושאים',
+        entries: [entry('ראשון', line: 5)],
+      ),
+    ], source: 'first-topic');
+
+    final rows = await reader.inlineSectionRows(bookId);
+    final headings = buildSectionHeadings(rows.headings, (_) => 'טקסט');
+
+    expect(headings[5], [(label: 'ראשון', kind: _section)]);
+  });
 
   test('פרשות מוזרקות ככותרת "פרשת…" ברמה העליונה בלבד', () async {
     await UserContentRepository(db).replaceBookHeadings(bookId, [
@@ -227,7 +244,10 @@ void main() {
 
     expect(structure.key, 'Parasha');
     expect(target.index2, 7);
-    expect(rows.headings, contains((lineIndex: 6, label: 'פרשת ויצא')));
+    expect(
+      rows.headings,
+      contains((lineIndex: 6, label: 'פרשת ויצא', kind: _section)),
+    );
   });
 
   test('ייבוא פרשות ממקור אחר מחליף גם את המבנה במפתח הישן', () async {
@@ -255,8 +275,14 @@ void main() {
     expect(structures, hasLength(1));
     expect(await reader.entries(oldStructure.id), isEmpty);
     final rows = await reader.inlineSectionRows(bookId);
-    expect(rows.headings, contains((lineIndex: 10, label: 'פרשת וישלח')));
-    expect(rows.headings, isNot(contains((lineIndex: 6, label: 'פרשת ויצא'))));
+    expect(
+      rows.headings,
+      contains((lineIndex: 10, label: 'פרשת וישלח', kind: _section)),
+    );
+    expect(
+      rows.headings,
+      isNot(contains((lineIndex: 6, label: 'פרשת ויצא', kind: _section))),
+    );
   });
 
   test('מזהה מפורש מאמת כותרת ולא נופל לנתיב או לספר אחר באותו שם', () async {
@@ -355,9 +381,12 @@ void main() {
       rows[1].id,
       rows[1].id,
     ]);
-    raw.execute('UPDATE user_alt_toc_entry SET parentId = 999999 WHERE id = ?', [
-      rows[2].id,
-    ]);
+    raw.execute(
+      'UPDATE user_alt_toc_entry SET parentId = 999999 WHERE id = ?',
+      [
+        rows[2].id,
+      ],
+    );
     expect(await reader.parashaLabelsForLines(bookId, [160, 170]), isEmpty);
   });
 
@@ -399,8 +428,7 @@ void main() {
     expect(
       await reader.parashaLabelsForLines(bookId, [...indices, 153, -1]),
       {
-        for (final i in indices)
-          i: i < 153 ? 'פרשת בראשית' : 'פרשת נח',
+        for (final i in indices) i: i < 153 ? 'פרשת בראשית' : 'פרשת נח',
       },
     );
   });

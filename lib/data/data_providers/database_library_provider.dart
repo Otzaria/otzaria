@@ -1479,10 +1479,21 @@ Future<T> _runBookLoadInIsolate<T>(
   () => load(target: target, bookTitle: bookTitle, categoryId: categoryId),
 );
 
+final _inlineAliyahPatterns = [for (final label in kAliyahLabels) '*$label*'];
+
+// סינון ראשוני לפני קריאת השורות. ההתאמה המדויקת נשארת ב-Dart, כולל trim של Unicode.
+final _inlineHeadingStructures =
+    '''
+  (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
+    OR (s.key = 'Parasha' AND e.level = 1
+      AND (${_inlineAliyahPatterns.map((_) => 't.text GLOB ?').join(' OR ')}))
+    OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
+''';
+
 /// סמני חלוקה וכותרות נושא בגוף הטקסט של ספר, ממופתחים לפי `lineIndex`.
 /// [markers] — עלי `Simanim` (אותיות פסקה במדרש רבה, "א") ו-`Seifim`
 /// (סעיפים בנושאי-כלים ובשו"ע הרב, "סעיף ג"; מגרסת ספרייה 24).
-/// [headings] — רשומות `Topic`, פרשות, וימי חלוקה חודשית/שבועית וחמשת הספרים
+/// [headings] — רשומות `Topic`, פרשות ועליותיהן בחומש, וימי חלוקה חודשית/שבועית וחמשת הספרים
 /// בתהלים, רק כשאינם כבר גלויים בטקסט.
 InlineSectionMarks _loadInlineSectionMarksInIsolate({
   required ReadOnlyDbTarget target,
@@ -1494,7 +1505,7 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
   try {
     db = connection?.db ?? openReadOnlyTarget(target);
     final capabilities = connection?.capabilities ?? DbCapabilities.probe(db);
-    if (!capabilities.hasAltToc) return (markers: const {}, headings: const {});
+    if (!capabilities.hasAltToc) return _emptyInlineSectionMarks;
 
     final bookId = _selectBookId(
       db,
@@ -1502,7 +1513,7 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       bookTitle,
       categoryId: categoryId,
     );
-    if (bookId == null) return (markers: const {}, headings: const {});
+    if (bookId == null) return _emptyInlineSectionMarks;
 
     // בלי בסיס מוצהר, "סעיף X" הוא מספור הספר עצמו (שו"ע הרב), שלרוב כבר
     // מודפס בראש השורה. בנושאי-כלים "(א)" הוא ס"ק, ולכן שם אין השוואה.
@@ -1551,7 +1562,8 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
     final headingRows = db.select(
       capabilities.hasSplitLineContent
           ? '''
-      SELECT s.key AS structureKey, l.lineIndex AS lineIndex, t.text AS label,
+      SELECT s.key AS structureKey, e.level AS level, l.lineIndex AS lineIndex,
+        t.text AS label,
         lc.content AS line0,
         (SELECT pc.content FROM line p JOIN line_content pc ON pc.id = p.id
           WHERE p.bookId = l.bookId AND p.lineIndex = l.lineIndex - 1) AS line1,
@@ -1562,13 +1574,12 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN tocText t ON t.id = e.textId
       JOIN line l ON l.id = e.lineId
       LEFT JOIN line_content lc ON lc.id = l.id
-      WHERE s.bookId = ?
-        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
-          OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
+      WHERE s.bookId = ? AND $_inlineHeadingStructures
       ORDER BY l.lineIndex, e.level
       '''
           : '''
-      SELECT s.key AS structureKey, l.lineIndex AS lineIndex, t.text AS label,
+      SELECT s.key AS structureKey, e.level AS level, l.lineIndex AS lineIndex,
+        t.text AS label,
         l.content AS line0,
         (SELECT p.content FROM line p
           WHERE p.bookId = l.bookId AND p.lineIndex = l.lineIndex - 1) AS line1,
@@ -1578,14 +1589,13 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN alt_toc_entry e ON e.structureId = s.id
       JOIN tocText t ON t.id = e.textId
       JOIN line l ON l.id = e.lineId
-      WHERE s.bookId = ?
-        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
-          OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
+      WHERE s.bookId = ? AND $_inlineHeadingStructures
       ORDER BY l.lineIndex, e.level
       ''',
       [
         bookId,
         kMonthlyCycleStructureKey,
+        ..._inlineAliyahPatterns,
         isTehillimBookTitle(bookTitle) ? 1 : 0,
       ],
     ).toMapList();
@@ -1593,12 +1603,17 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
     // השאילתה מביאה לכל כותרת את שורתה ושתיים שלפניה — חלון הבדיקה כולו.
     // שורה מפוענחת רק כשבדיקת הנראוּת מגיעה אליה, ופעם אחת.
     final rawByIndex = <int, Object?>{};
-    final rows = <({int lineIndex, String label})>[];
+    final rows = <InlineSectionHeadingRow>[];
     for (final row in headingRows) {
       final lineIndex = row['lineIndex'];
       final rawLabel = row['label'];
       if (lineIndex is! int || rawLabel is! String) continue;
-      final label = switch (row['structureKey']) {
+      final structureKey = row['structureKey'];
+      final isAliyah = structureKey == 'Parasha' && row['level'] == 1;
+      final label = switch (structureKey) {
+        // רמה 1 — עליות ("ראשון", "שני"...); ילד אחר של פרשה אינו מוזרק.
+        'Parasha' when isAliyah =>
+          isAliyahLabel(rawLabel) ? rawLabel.trim() : null,
         'Parasha' => parashaHeadingLabel(rawLabel),
         kMonthlyCycleStructureKey => monthlyCycleHeadingLabel(rawLabel),
         _ => rawLabel,
@@ -1607,7 +1622,13 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       rawByIndex[lineIndex] = row['line0'];
       rawByIndex[lineIndex - 1] ??= row['line1'];
       rawByIndex[lineIndex - 2] ??= row['line2'];
-      rows.add((lineIndex: lineIndex, label: label));
+      rows.add((
+        lineIndex: lineIndex,
+        label: label,
+        kind: isAliyah
+            ? InlineSectionHeadingKind.aliyah
+            : InlineSectionHeadingKind.section,
+      ));
     }
     final linesByIndex = <int, String?>{};
     final headings = buildSectionHeadings(
@@ -1720,8 +1741,10 @@ Future<Map<int, SearchParashaLabel>> _runSearchParashaLabelsInIsolate({
 /// סמני חלוקה ([markers]) וכותרות נושא ([headings]) לפי `lineIndex`.
 typedef InlineSectionMarks = ({
   Map<int, String> markers,
-  Map<int, List<String>> headings,
+  Map<int, List<InlineSectionHeading>> headings,
 });
+
+const InlineSectionMarks _emptyInlineSectionMarks = (markers: {}, headings: {});
 
 /// דיבורי-המתחיל של ספר, ממופתחים לפי `lineIndex` — הצורה המודפסת
 /// (`dhDisplay`) מטבלת `line_dh`. מסד ישן, בלי הטבלה או בלי העמודה, נותן
@@ -5858,16 +5881,14 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           categoryId: book.categoryId,
           filePath: book.filePath,
         );
-        if (bookId == null) {
-          return (markers: <int, String>{}, headings: <int, List<String>>{});
-        }
+        if (bookId == null) return _emptyInlineSectionMarks;
         final rows = await repo.inlineSectionRows(bookId);
         return (
           markers: rows.markers,
           headings: buildSectionHeadings(rows.headings, lineAt),
         );
       },
-      (markers: <int, String>{}, headings: <int, List<String>>{}),
+      _emptyInlineSectionMarks,
       'getUserInlineSectionMarks "${book.title}"',
     );
   }
@@ -5916,11 +5937,10 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     int? categoryId,
     BookSource source = BookSource.official,
   }) async {
-    const empty = (markers: <int, String>{}, headings: <int, List<String>>{});
     // ב-worker הקבוע: מפענח השורות נטען פעם אחת לחיבור, לא בכל פתיחת ספר.
     return _readTarget(
       source,
-      empty,
+      _emptyInlineSectionMarks,
       'getInlineSectionMarksByLineIndex "$bookTitle"',
       (target) => _loadOnReadWorker(
         target,

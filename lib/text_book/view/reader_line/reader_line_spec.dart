@@ -14,6 +14,7 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/hadran_spacing.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -110,8 +111,10 @@ bool isReaderBlockLine(String rawLine) =>
         (_hasBlockMarkup(rawLine) || _leadingBlockElement.hasMatch(rawLine)));
 
 /// טקסט כותרות הנושא שמוצג בתוך פסקה ממוזגת לפני השורה שהן פותחות.
-String? readerInlineHeading(List<String>? headings) =>
-    headings == null || headings.isEmpty ? null : headings.join(' · ');
+String? readerInlineHeading(List<InlineSectionHeading>? headings) =>
+    headings == null || headings.isEmpty
+    ? null
+    : headings.map((heading) => heading.label).join(' · ');
 
 /// האם [line] מוצגת בתוך פסקה ממוזגת ולא כפריט או כבלוק משלה.
 bool readerLineInParagraph(
@@ -130,10 +133,10 @@ List<String> readerSelectionBlockHeadings({
   required ReadingLayout layout,
   required List<String> lines,
   required int line,
-  required Map<int, List<String>> sectionHeadings,
+  required Map<int, List<InlineSectionHeading>> sectionHeadings,
 }) => readerLineInParagraph(layout, lines, line)
     ? const []
-    : sectionHeadings[line] ?? const [];
+    : [for (final heading in sectionHeadings[line] ?? const []) heading.label];
 
 /// מבנה הפסקאות של חלון בחירה שמתחיל בשורה [baseIndex]; null במצב רגיל.
 /// [splitsAfter] — שורה שאחריה הפסקה נחתכת (כרטיס מפרשים מתחתיה).
@@ -141,7 +144,7 @@ SelectionParagraphs? readerSelectionParagraphs({
   required ReadingLayout layout,
   required List<String> lines,
   required int baseIndex,
-  Map<int, List<String>> sectionHeadings = const {},
+  Map<int, List<InlineSectionHeading>> sectionHeadings = const {},
   bool Function(int line)? splitsAfter,
 }) {
   if (!layout.continuous) return null;
@@ -194,7 +197,7 @@ class ReaderLineContext {
   final String? fontFamily;
   final FontWeight? fontWeight;
   final bool isMainText;
-  final Map<int, List<String>> sectionHeadings;
+  final Map<int, List<InlineSectionHeading>> sectionHeadings;
   final bool Function(int lineIndex)? isRelated;
 }
 
@@ -221,7 +224,7 @@ class ReaderLineSpec {
 
   /// נבדק רק בפריט של כמה שורות; בשורה בודדת אין לו משמעות.
   bool get isBlock => isReaderBlockLine(sourceText);
-  final List<String>? sectionHeadings;
+  final List<InlineSectionHeading>? sectionHeadings;
 }
 
 ReaderLineSpec buildReaderLineSpec(int lineIndex, ReaderLineContext ctx) {

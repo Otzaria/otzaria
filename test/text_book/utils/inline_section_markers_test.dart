@@ -61,7 +61,10 @@ void main() {
   group('sectionHeadingsHtml', () {
     test('כל כותרת נכנסת כבלוק h3 עם מחלקת העיצוב, לפי הסדר', () {
       expect(
-        sectionHeadingsHtml(['הלכות תפילין', 'דיני הנחה']),
+        sectionHeadingsHtml(const [
+          (label: 'הלכות תפילין', kind: InlineSectionHeadingKind.section),
+          (label: 'דיני הנחה', kind: InlineSectionHeadingKind.section),
+        ]),
         '<h3 class="$kSectionHeadingClass">הלכות תפילין</h3>'
         '<h3 class="$kSectionHeadingClass">דיני הנחה</h3>',
       );
@@ -171,10 +174,12 @@ void main() {
   });
 
   group('buildSectionHeadings', () {
+    const section = InlineSectionHeadingKind.section;
+
     test('לא קורא שורות שמעל כותרת שכבר גלויה בשורתה', () {
       final read = <int>[];
       final headings = buildSectionHeadings(
-        [(lineIndex: 10, label: 'הלכות ציצית')],
+        [(lineIndex: 10, label: 'הלכות ציצית', kind: section)],
         (i) {
           read.add(i);
           return i == 10 ? '<b>הלכות ציצית</b>' : 'טקסט';
@@ -190,21 +195,21 @@ void main() {
 
     test('כותרת בת אינה עולה מעל שורת ההורה (תפארת ישראל, issue #5791)', () {
       final headings = buildSectionHeadings([
-        (lineIndex: 0, label: 'פרק א'),
-        (lineIndex: 2, label: 'משנה א'),
+        (lineIndex: 0, label: 'פרק א', kind: section),
+        (lineIndex: 2, label: 'משנה א', kind: section),
       ], yachinLineAt);
       // מוזרקת לפני שורה 1: פרק א ← משנה א ← אות א ← תוכן.
       expect(headings, {
-        1: ['משנה א'],
+        1: [(label: 'משנה א', kind: section)],
       });
     });
 
     test('בלי רשומה מעוגנת מעליה — עולה מעל רצף הכותרות', () {
       final headings = buildSectionHeadings([
-        (lineIndex: 2, label: 'משנה א'),
+        (lineIndex: 2, label: 'משנה א', kind: section),
       ], yachinLineAt);
       expect(headings, {
-        0: ['משנה א'],
+        0: [(label: 'משנה א', kind: section)],
       });
     });
   });

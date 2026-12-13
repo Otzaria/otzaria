@@ -583,7 +583,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   int _commentaryNotesLoadGeneration = 0;
 
   Map<int, String> _sectionMarkersByLine = const {};
-  Map<int, List<String>> _sectionHeadingsByLine = const {};
+  Map<int, List<InlineSectionHeading>> _sectionHeadingsByLine = const {};
   int _sectionMarksGeneration = 0;
   StreamSubscription<String>? _notesChangesSubscription;
 
@@ -3962,19 +3962,21 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   /// כותרות נושא/פרשה שמוזרקות מעל השורה.
-  Widget _sectionHeadingsText(TextBookLoaded state, List<String> headings) =>
-      BlocBuilder<SettingsBloc, SettingsState>(
-        builder: (context, settingsState) => SmartTextWidget(
-          text: sectionHeadingsHtml(headings),
-          settings: RenderSettings.fromProfile(
-            _displayProfile(state),
-            fontSize: widget.fontSize,
-            fontFamily: widget.fontFamily ?? settingsState.fontFamily,
-            fontWeight: settingsState.fontBold ? FontWeight.bold : null,
-            lineHeight: settingsState.lineHeightForBook(state.lineHeight),
-          ),
-        ),
-      );
+  Widget _sectionHeadingsText(
+    TextBookLoaded state,
+    List<InlineSectionHeading> headings,
+  ) => BlocBuilder<SettingsBloc, SettingsState>(
+    builder: (context, settingsState) => SmartTextWidget(
+      text: sectionHeadingsHtml(headings),
+      settings: RenderSettings.fromProfile(
+        _displayProfile(state),
+        fontSize: widget.fontSize,
+        fontFamily: widget.fontFamily ?? settingsState.fontFamily,
+        fontWeight: settingsState.fontBold ? FontWeight.bold : null,
+        lineHeight: settingsState.lineHeightForBook(state.lineHeight),
+      ),
+    ),
+  );
 
   ReaderLineContext _readerLineContext(
     TextBookLoaded state,
