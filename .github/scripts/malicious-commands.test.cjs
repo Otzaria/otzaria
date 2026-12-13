@@ -88,8 +88,8 @@ function harness({ records = [], identity = user, role = 'read', queryError, del
           calls.push(['delete', id]);
           if (deleteError) throw deleteError;
         },
-        update: async ({ issue_number: number, body: text, state, state_reason: reason }) =>
-          calls.push(['update', number, state, reason, text.includes('Removed automatically')]),
+        update: async ({ issue_number: number, title, body: text, state, state_reason: reason }) =>
+          calls.push(['update', number, state, reason, title.includes('Removed') && text.includes('Removed automatically')]),
         lock: async ({ issue_number: number, lock_reason: reason }) => calls.push(['lock', number, reason]),
       },
       repos: {
@@ -168,7 +168,8 @@ test('deletes matching comments, new or edited, from untrusted authors', async (
     await remove(h.github, context(comment, overrides), h.core);
     assert.deepEqual(h.calls, [['delete', comment.id]]);
     assert.deepEqual(h.warnings, [`Removing a download-and-execute command by user ID ${user.id}: ${comment.html_url}`]);
-    assert.ok(h.logs[0].includes(text));
+    assert.ok(h.logs[0].includes(JSON.stringify(text)));
+    assert.ok(!h.logs[0].includes('\n'));
   }
 });
 
