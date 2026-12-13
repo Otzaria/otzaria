@@ -54,6 +54,7 @@ class _FakeEngine implements SearchEngine {
   SemanticRankingOptions? ranking;
   List<SemanticVote>? votes;
   String? paginationSessionId;
+  ResultsOrder? order;
   bool? requestedLexicalCount;
   String? endedSession;
 
@@ -167,6 +168,7 @@ class _FakeEngine implements SearchEngine {
     this.ranking = ranking;
     this.votes = votes;
     this.paginationSessionId = paginationSessionId;
+    this.order = order;
     requestedLexicalCount = lexicalCount;
     searchToken = cancellation;
     await searchPause?.future;
@@ -513,7 +515,7 @@ void main() {
     expect(tokens.last.isCancelled, isTrue);
   });
 
-  test('הסימונים ומזהה העימוד מגיעים למנוע', () async {
+  test('הסימונים, הסדר ומזהה העימוד מגיעים למנוע', () async {
     final votes = [
       SemanticVote(filePath: 'id:1', id: BigInt.one, relevant: true),
     ];
@@ -524,6 +526,7 @@ void main() {
         offset: 30,
         votes: votes,
         paginationSessionId: 'local-session',
+        order: ResultsOrder.generation,
         retrievalMode: SemanticRetrievalMode.semanticOnly,
         lexicalCount: false,
       ),
@@ -531,6 +534,7 @@ void main() {
     );
     expect(engine.votes, votes);
     expect(engine.paginationSessionId, 'local-session');
+    expect(engine.order, ResultsOrder.generation);
     expect(engine.requestedLexicalCount, isFalse);
     await adapter.endResultSession('local-session');
     expect(engine.endedSession, 'local-session');

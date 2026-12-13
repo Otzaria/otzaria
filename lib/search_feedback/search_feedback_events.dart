@@ -126,6 +126,7 @@ double? _finite(double? value) =>
 abstract final class SearchFeedbackEnums {
   static const retrievalMode = {'hybrid', 'semanticOnly', 'lexicalOnly'};
   static const lexicalMode = {'exact', 'fuzzy'};
+  static const order = {'relevance', 'catalogue', 'generation'};
   static const grouping = {'sameSection', 'identicalText'};
   static const executedMode = {
     'disabled',
@@ -163,6 +164,7 @@ class SearchFeedbackEventBuilder {
     final response = context.response;
     if (!SearchFeedbackEnums.retrievalMode.contains(params.retrievalMode) ||
         !SearchFeedbackEnums.lexicalMode.contains(params.lexicalMode) ||
+        !SearchFeedbackEnums.order.contains(params.order) ||
         !SearchFeedbackEnums.executedMode.contains(response.executedMode)) {
       return null;
     }
@@ -177,6 +179,7 @@ class SearchFeedbackEventBuilder {
       'params': {
         'retrievalMode': params.retrievalMode,
         'lexicalMode': params.lexicalMode,
+        'order': params.order,
         'fuzzyMaxDistance': params.fuzzyMaxDistance.clamp(
           0,
           SearchFeedbackLimits.maxFuzzyDistance,

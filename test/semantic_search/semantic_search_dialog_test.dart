@@ -1,8 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,7 +50,12 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+    show ResultsOrder;
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../support/search_engine_test_init.dart';
@@ -153,9 +163,23 @@ class _DelayedConsent extends FakeConsentStore {
 }
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     registerFallbackValue(_FakeTabsEvent());
     registerFallbackValue(_FakeNavigationEvent());
+    final manifest =
+        jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+    for (final entry in manifest.cast<Map<String, dynamic>>()) {
+      final family = entry['family'] as String;
+      if (family == 'Rubik' ||
+          family.contains('FluentSystemIcons') ||
+          family.contains('OtzariaIcons')) {
+        final loader = FontLoader(family);
+        for (final font in (entry['fonts'] as List).cast<Map>()) {
+          loader.addFont(rootBundle.load(font['asset'] as String));
+        }
+        await loader.load();
+      }
+    }
   });
 
   setUp(() async {
@@ -185,6 +209,10 @@ void main() {
     Library? library,
     List<Bookmark> historyEntries = const [],
     bool showMessages = false,
+    ThemeData? theme,
+    TextScaler? textScaler,
+    TextDirection? textDirection,
+    GlobalKey? captureKey,
   }) async {
     final repository = _FakeRepository(availability);
     final consent =
@@ -245,18 +273,39 @@ void main() {
           BlocProvider<LibraryBloc>.value(value: libraryBloc),
           BlocProvider<TabsBloc>.value(value: tabs),
         ],
-        child: MaterialApp(
-          navigatorKey: showMessages ? navigatorKey : null,
-          home: Scaffold(
-            body: Center(
-              child: ElevatedButtonLauncher(
-                dialog: SearchDialog(
-                  initialSearchMode: initialMode,
-                  existingTab: existingTab,
-                  editTab: editTab,
-                  semanticRepository: repository,
-                  semanticConsent: consent,
-                  semanticDebugPreview: debug,
+        child: RepaintBoundary(
+          key: captureKey,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme,
+            builder: (context, child) {
+              Widget result = child!;
+              if (textScaler != null) {
+                result = MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                  child: result,
+                );
+              }
+              if (textDirection != null) {
+                result = Directionality(
+                  textDirection: textDirection,
+                  child: result,
+                );
+              }
+              return result;
+            },
+            navigatorKey: showMessages ? navigatorKey : null,
+            home: Scaffold(
+              body: Center(
+                child: ElevatedButtonLauncher(
+                  dialog: SearchDialog(
+                    initialSearchMode: initialMode,
+                    existingTab: existingTab,
+                    editTab: editTab,
+                    semanticRepository: repository,
+                    semanticConsent: consent,
+                    semanticDebugPreview: debug,
+                  ),
                 ),
               ),
             ),
@@ -280,9 +329,93 @@ void main() {
     find.byKey(const ValueKey('search-dialog-submit')),
   );
 
+  for (final variant in [
+    ('light', AppSeedColors.blue, Brightness.light),
+    ('dark', AppSeedColors.blue, Brightness.dark),
+    ('white', AppSeedColors.white, Brightness.light),
+  ]) {
+    for (final width in [320.0, 360.0, 900.0]) {
+      testWidgets('בחירת סדר דורות — ${variant.$1}, רוחב $width, RTL וטקסט1.3', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 700);
+        addTearDown(tester.view.reset);
+        final theme = AppThemeData.light(
+          AppThemeData.createColorScheme(variant.$2, variant.$3),
+          compactMenuMode: false,
+          variant: AppThemeVariant.ofSeed(variant.$2),
+        );
+        final captureKey = GlobalKey();
+        final harness = await pumpDialog(
+          tester,
+          _availability(SemanticAvailabilityPhase.ready),
+          theme: theme.copyWith(
+            textTheme: theme.textTheme.apply(fontFamily: 'Rubik'),
+            chipTheme: theme.chipTheme.copyWith(
+              labelStyle: theme.chipTheme.labelStyle?.copyWith(
+                fontFamily: 'Rubik',
+              ),
+            ),
+          ),
+          textScaler: const TextScaler.linear(1.3),
+          textDirection: TextDirection.rtl,
+          captureKey: captureKey,
+        );
+        await tester.tap(_semanticSegment);
+        await tester.pumpAndSettle();
+        await tester.enterText(_queryField, 'הלכות שבת');
+        final order = find.byKey(const ValueKey('semantic-order'));
+        await tester.ensureVisible(order);
+        await tester.tap(order);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('לפי סדר הדורות').last);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<AppDropdownField<ResultsOrder>>(order).value,
+          ResultsOrder.generation,
+        );
+        final bounds = tester.getRect(order);
+        expect(bounds.left, greaterThanOrEqualTo(0));
+        expect(bounds.right, lessThanOrEqualTo(width));
+        expect(tester.takeException(), isNull);
+
+        if (Platform.environment['OTZARIA_CAPTURE_UI'] == '1') {
+          final boundary =
+              captureKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          await tester.runAsync(() async {
+            final image = await boundary.toImage();
+            final bytes = await image.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            final file = File(
+              'docs/screenshots/issue-2445/order-${variant.$1}-${width.toInt()}.png',
+            );
+            await file.parent.create(recursive: true);
+            await file.writeAsBytes(bytes!.buffer.asUint8List());
+            image.dispose();
+          });
+        }
+
+        final submit = find.byKey(const ValueKey('search-dialog-submit'));
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        final tab =
+            harness.addedEvents.whereType<AddTab>().single.tab
+                as SemanticSearchTab;
+        addTearDown(tab.dispose);
+        expect(tab.options.query, 'הלכות שבת');
+        expect(tab.options.order, ResultsOrder.generation);
+      });
+    }
+  }
+
   Bookmark semanticHistory({
     String query = 'השבת אבדה',
     String? lockedBookFacet,
+    String? order,
   }) => Bookmark.fromJson({
     'ref': 'חיפוש חכם: $query',
     'book': TextBook(title: query).toJson(),
@@ -294,6 +427,7 @@ void main() {
       'includeLexical': false,
       'groupIdenticalText': false,
       'lockedBookFacet': ?lockedBookFacet,
+      'order': ?order,
     },
   });
 
@@ -308,6 +442,38 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'semantic history restores the saved order and defaults legacy entries',
+    (
+      tester,
+    ) async {
+      final ordered = semanticHistory(order: 'generation');
+      final legacy = semanticHistory(query: 'הלכות שבת');
+      final harness = await pumpDialog(
+        tester,
+        _availability(SemanticAvailabilityPhase.ready),
+        historyEntries: [ordered, legacy],
+      );
+      final orderField = find.byKey(const ValueKey('semantic-order'));
+      ResultsOrder selectedOrder() =>
+          tester.widget<AppDropdownField<ResultsOrder>>(orderField).value!;
+
+      await chooseHistory(tester, ordered.ref);
+      expect(selectedOrder(), ResultsOrder.generation);
+      await chooseHistory(tester, legacy.ref);
+      expect(selectedOrder(), ResultsOrder.relevance);
+      await chooseHistory(tester, ordered.ref);
+      await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+      await tester.pumpAndSettle();
+
+      final tab =
+          harness.addedEvents.whereType<AddTab>().single.tab
+              as SemanticSearchTab;
+      addTearDown(tab.dispose);
+      expect(tab.options.order, ResultsOrder.generation);
+    },
+  );
 
   testWidgets('semantic history: submitting a smart query records history', (
     tester,
@@ -1904,6 +2070,7 @@ void main() {
         facets: ['/הלכה'],
         includeLexical: false,
         groupIdenticalText: false,
+        order: ResultsOrder.generation,
       ),
       createResultsBloc: (_) =>
           buildResultsBloc(source: null, recorder: RecordingRecorder()),
@@ -1928,6 +2095,7 @@ void main() {
     expect(tab.options.facets, ['/הלכה']);
     expect(tab.options.includeLexical, isFalse);
     expect(tab.options.groupIdenticalText, isFalse);
+    expect(tab.options.order, ResultsOrder.generation);
   });
 
   group('זכירת אפשרויות החיפוש החכם (issue #2511)', () {
