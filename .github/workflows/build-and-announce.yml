@@ -2380,7 +2380,7 @@ jobs:
       # המאמת העצמאי שנארז במסייע ל-Linux (ריק = בלי מאמת, כמו היום). לא חוסם: כמו המסייע עצמו.
       - name: Set up Dart (verifier shipped with the Linux Download Assistant)
         if: matrix.target == 'raw'
-        uses: dart-lang/setup-dart@65eb853c7ba17dde3be364c3d2858773e7144260 # v1.7.2
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
 
       # כלי עזר, לא רכיב של הגרסה: כישלון כאן לא יפיל את שחרור אוצריא.
       # C + GTK3 בלבד (docs/download_assistant.md, "מסייע ההורדה ל-Linux").

@@ -52,7 +52,7 @@ jobs:
         run: echo "OTZARIA_VERIFY_BIN=$RUNNER_TEMP/otzaria_verify" >> "$GITHUB_ENV"
 
       - name: Set up Dart
-        uses: dart-lang/setup-dart@65eb853c7ba17dde3be364c3d2858773e7144260 # v1.7.2
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
 
       - name: Install build dependencies
         run: |
@@ -178,7 +178,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Dart
-        uses: dart-lang/setup-dart@65eb853c7ba17dde3be364c3d2858773e7144260 # v1.7.2
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
 
       - name: Build, test and package the assistant with the verifier
         shell: bash
