@@ -3390,14 +3390,19 @@ class FindRefRepository {
     // שאילתה מאוגדת אחת לכל מפתח קנוני, כמו במסלול הספרייה הרשמית.
     final exactLines = <int, _ExactLine>{};
     if (resolveLineRefs != null && queryTokens.length > 1) {
+      final tokensAfterAmudMark = _amudMarkTokens(search.rawQuery);
       final bookIdsByKey = <String, List<int>>{};
       final bookIdsByPlainKey = <String, List<int>>{};
       for (final (:book, :hit) in matches) {
         final remaining = remainingByHit[hit]!;
-        if (book.record.fileType == 'pdf' || remaining.length < 2) continue;
-        final key = buildRefKey(remaining.join(' '));
+        final lineRefTokens =
+            tokensAfterAmudMark > 0 && remaining.length > tokensAfterAmudMark
+            ? remaining.sublist(0, remaining.length - tokensAfterAmudMark)
+            : remaining;
+        if (book.record.fileType == 'pdf' || lineRefTokens.length < 2) continue;
+        final key = buildRefKey(lineRefTokens.join(' '));
         if (key != null) (bookIdsByKey[key] ??= []).add(book.record.id);
-        final plainKey = _plainRefKey(remaining, key);
+        final plainKey = _plainRefKey(lineRefTokens, key);
         if (plainKey != null) {
           (bookIdsByPlainKey[plainKey] ??= []).add(book.record.id);
         }
