@@ -2124,10 +2124,12 @@ class FindRefRepository {
     // בלי אקרוניום → הרא"ש על ב"ב במקום ~138). ממיינים כך שספרים שכותרתם
     // מכסה יותר מטוקני-השאילתה (מעבר לאותיות-מיקום בודדות) ייבדקו קודם.
     final titleCoverage = <ReferenceBookHit, int>{};
-    final bookHits = _withoutOtherVolumes(
-      _prioritizeByTitleCoverage(detection, queryTokens, titleCoverage),
+    final bookHits = _prioritizeByTitleCoverage(
+      detection,
       queryTokens,
+      titleCoverage,
     );
+    final volumeRequirements = _volumeRequirements(bookHits, queryTokens);
 
     // אורך ה-phrase שזיהה כל hit: זה שנקבע בלולאה, או קצר יותר ל-hits שנאספו
     // בפירוש חלופי — חיתוך לפי האורך הגלובלי היה בולע להם טוקן-קטע.
@@ -2216,12 +2218,28 @@ class FindRefRepository {
       );
     }
 
+    bool wrongVolume(DbReferenceResult result) {
+      final required = volumeRequirements[result.title];
+      if (required == null) return false;
+      final title = _tokenize(_normalizeForMatch(result.title));
+      final path = _tokenize(_normalizeForMatch(result.reference));
+      final location = listEquals(path.take(title.length).toList(), title)
+          ? path.sublist(title.length)
+          : path;
+      final volumes = findRefVolumes(location).toList();
+      return required.any(
+        (part) => !volumes.any(
+          (volume) => volume.unit == part.unit && volume.number == part.number,
+        ),
+      );
+    }
+
     final directMatches = <DbReferenceResult>{};
     // AltToc גלובלי רק כשהלולאה הפר-ספר לא מצאה שום כותרת פנימית (AltToc או
     // TOC ברמה 2+), למשל "נח עליה ב" בלי שם ספר. אחרת התאמות ה-`every(contains)`
     // מספרים מוקדמים דוחקות תוצאות ספציפיות ("ברכות ב" מאבד את ה-PDF של ברכות).
     final perBookHasSpecificMatch = results.any(
-      (r) => r.isAltToc || r.tocLevel >= 2,
+      (r) => (r.isAltToc || r.tocLevel >= 2) && !wrongVolume(r),
     );
     if (!perBookHasSpecificMatch) {
       final start = results.length;
@@ -2236,6 +2254,7 @@ class FindRefRepository {
       directMatches.addAll(results.skip(start));
     }
 
+    if (volumeRequirements.isNotEmpty) results.removeWhere(wrongVolume);
     await _addSecondaryBookResults(results, search);
 
     final unique = _dedupeRefs(results, queryTokens: queryTokens);
@@ -3698,26 +3717,47 @@ class FindRefRepository {
     return [for (final e in indexed) e.hit];
   }
 
-  /// "רשבא חלק א": כרך שכותרתו "חלק ד" סותר את השאילתה, גם כש"חלק" ו"א" מתאימים בתוכו.
-  /// נשמט רק כשהכרך המבוקש עצמו בין הספרים, כדי שמספור פנימי לא יאבד.
-  static List<ReferenceBookHit> _withoutOtherVolumes(
+  /// כרך אחר דורש התאמה פנימית כשהתגלה כרך מבוקש עם אותו שם חיבור.
+  static Map<String, List<({String unit, int number})>> _volumeRequirements(
     List<ReferenceBookHit> hits,
     List<String> queryTokens,
   ) {
-    final asked = findRefVolumeNumbers(queryTokens);
-    if (asked.isEmpty) return hits;
-    final titleVolumes = {
-      for (final hit in hits) hit: findRefVolumeNumbers(hit.titleTokens),
-    };
-    bool names(ReferenceBookHit hit, bool Function(int?, int) test) =>
-        titleVolumes[hit]!.entries.any(
-          (e) => asked.containsKey(e.key) && test(asked[e.key], e.value),
-        );
-    if (!hits.any((hit) => names(hit, (a, v) => a == v))) return hits;
-    return [
-      for (final hit in hits)
-        if (!names(hit, (a, v) => a != v)) hit,
-    ];
+    final requested = <String, int>{};
+    for (final volume in findRefVolumes(queryTokens)) {
+      requested.putIfAbsent(volume.unit, () => volume.number);
+    }
+    if (requested.isEmpty) return const {};
+
+    final namedWorks = <String>{};
+    final otherVolumes =
+        <String, List<({String title, String unit, int number})>>{};
+    for (final hit in hits) {
+      if (hit.titleTokens.length <= 2) continue;
+      for (final volume in findRefVolumes(hit.titleTokens)) {
+        final number = requested[volume.unit];
+        if (number == null) continue;
+        final work = ([
+          ...hit.titleTokens,
+        ]..removeAt(volume.index + 1)).join(' ');
+        if (number == volume.number) {
+          namedWorks.add(work);
+        } else {
+          (otherVolumes[work] ??= []).add(
+            (title: hit.title, unit: volume.unit, number: number),
+          );
+        }
+      }
+    }
+    final required = <String, List<({String unit, int number})>>{};
+    for (final work in namedWorks) {
+      for (final other in otherVolumes[work] ?? const []) {
+        (required[other.title] ??= []).add((
+          unit: other.unit,
+          number: other.number,
+        ));
+      }
+    }
+    return required;
   }
 
   static int _nameCoverage(ReferenceBookHit hit, List<String> tokens) {

@@ -319,15 +319,22 @@ String? _ordinalNumeral(String previous, String token) {
 
 const Set<String> _volumeUnitWords = {'חלק', 'כרך'};
 
-/// הכרכים שמצוינים ב-[tokens] ("חלק א", "כרך שני"): מילת הכרך ← ערך המספר.
-Map<String, int> findRefVolumeNumbers(List<String> tokens) {
+/// הציונים המפורשים של כרכים ב-[tokens] ("חלק א", "כרך שני").
+Iterable<({String unit, int number, int index})> findRefVolumes(
+  List<String> tokens,
+) sync* {
   final numerals = findRefOrdinalsAsNumerals(tokens);
-  return {
-    for (var i = 0; i + 1 < numerals.length; i++)
-      if (_volumeUnitWords.contains(numerals[i]) &&
-          readsAsHebrewNumber(numerals[i + 1]))
-        numerals[i]: gematriaToNumber(numerals[i + 1]),
-  };
+  for (var i = 0; i + 1 < numerals.length; i++) {
+    final unit = numerals[i];
+    if (!_volumeUnitWords.contains(unit)) continue;
+    final token = numerals[i + 1];
+    final number =
+        int.tryParse(token, radix: 10) ??
+        (hebrewTokenAlternatives(token).any(readsAsHebrewNumber)
+            ? gematriaToNumber(token)
+            : 0);
+    if (number > 0) yield (unit: unit, number: number, index: i);
+  }
 }
 
 /// האם [token] כתוב ב-[tokens] במפורש, ולא רק נגזר ממספר סודר שאחריו ("פרק ראשון" ל-"א").
@@ -392,8 +399,6 @@ bool readsAsHebrewNumber(String token) =>
 /// הסף (3 תווים, שתי מילים לפחות) מונע מטוקן-מיקום קצר להיתפס ככותרת.
 bool hebrewAbbreviationMatchesWords(String token, List<String> words) {
   if (token.length < 3 || words.length < 2) return false;
-  // "תקמח" הוא 548, לא "ת[שובה] קמח".
-  if (readsAsHebrewNumber(token)) return false;
 
   bool walk(int wordIndex, int pos) {
     if (wordIndex == words.length) return pos == token.length;

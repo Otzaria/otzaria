@@ -2963,6 +2963,22 @@ extension BookAcronymRepository on SeforimRepository {
       int.tryParse(token) != null ||
       hebrewTokenAlternatives(token).skip(1).any(isHebrewNumeral);
 
+  static bool _isNumberedHeading(List<String> tokens) =>
+      tokens.length >= 2 &&
+      (isStructureWord(tokens.first) ||
+          responsaUnitWords.contains(tokens.first) ||
+          const {
+            'פרק',
+            'משנה',
+            'חלק',
+            'כרך',
+            'דף',
+            'עמוד',
+            'מזמור',
+            'רמז',
+          }.contains(tokens.first)) &&
+      readsAsHebrewNumber(tokens[1]);
+
   /// חיפוש היררכי ב-TOC: יורד רמה-אחר-רמה עבור כל טוקן.
   /// [complete] = false כשהירידה נעצרה לפני סוף השאילתה ("פרק א" ל"א ב").
   ({List<_CachedTocEntry> matches, bool complete}) _searchTocHierarchically(
@@ -3013,9 +3029,15 @@ extension BookAcronymRepository on SeforimRepository {
 
       // ראשי-תיבות של כותרת רב-מילים ("יו"ד" ← "יורה דעה") — רק אחרי שההתאמה
       // המילולית נכשלה, כדי שלא ייתפסו טוקני-מיקום לגיטימיים.
-      if (found.isEmpty) {
+      if (found.isEmpty && token.length >= 3) {
+        final isNumber = readsAsHebrewNumber(token);
+        // "תקמח" לא מקצר "תשובה קמח", אבל "שנח" יכול לקצר "שבת נחמו".
         found = searchScope
-            .where((e) => hebrewAbbreviationMatchesWords(token, e.ownTokens))
+            .where(
+              (e) =>
+                  (!isNumber || !_isNumberedHeading(e.ownTokens)) &&
+                  hebrewAbbreviationMatchesWords(token, e.ownTokens),
+            )
             .toList();
       }
 
