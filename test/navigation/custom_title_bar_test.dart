@@ -329,6 +329,28 @@ void main() {
       expect(find.byKey(nameKey), findsNothing);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+    testWidgets('the name is quieter than the tabs: secondary text colour and '
+        'regular weight', (tester) async {
+      await pump(tester, workspaceBloc: blocOf([study, lesson]));
+      final name = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byKey(nameKey),
+          matching: find.byType(RichText),
+        ),
+      );
+      final style = name.text.style!;
+      final cs = Theme.of(tester.element(find.byKey(nameKey))).colorScheme;
+      expect(style.color, cs.onSurfaceVariant);
+      expect(style.fontWeight ?? FontWeight.normal, FontWeight.normal);
+      expect(
+        style.fontSize,
+        Theme.of(tester.element(find.byKey(nameKey)))
+            .textTheme
+            .labelLarge!
+            .fontSize,
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
     testWidgets('the name is not read twice by a screen reader', (
       tester,
     ) async {
