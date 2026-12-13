@@ -34,6 +34,7 @@ import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/dialogs/input_dialog.dart';
 import 'package:otzaria/utils/calendar_days.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 class BookmarksDialog extends StatelessWidget {
   /// אם מסופק, יוצגו רק סימניות של ספר זה (הדיאלוג הופך לתצוגת
@@ -74,6 +75,7 @@ class _BookmarkViewState extends State<BookmarkView> {
   /// קאש לספירת הסימניות לפי ספר — נמנע מחישוב בכל קריאה ל-build
   /// כשרשימת הסימניות לא משתנה.
   List<Bookmark>? _cachedBookmarks;
+  String? _cachedScopeId;
   Map<String, int>? _cachedCountPerBook;
 
   final _dateGroups = BookmarkDateGroups();
@@ -97,14 +99,22 @@ class _BookmarkViewState extends State<BookmarkView> {
     _searchFocusNode.requestFocus();
   }
 
-  Map<String, int> _getCountPerBook(List<Bookmark> bookmarks) {
-    if (identical(_cachedBookmarks, bookmarks)) return _cachedCountPerBook!;
+  Map<String, int> _getCountPerBook(
+    List<Bookmark> bookmarks,
+    WorkspaceScope scope,
+  ) {
+    if (identical(_cachedBookmarks, bookmarks) &&
+        _cachedScopeId == scope.activeId) {
+      return _cachedCountPerBook!;
+    }
     final counts = <String, int>{};
     for (final bm in bookmarks) {
+      if (!scope.isVisible(bm.workspaceId)) continue;
       final id = bookIdentity(bm.book);
       counts[id] = (counts[id] ?? 0) + 1;
     }
     _cachedBookmarks = bookmarks;
+    _cachedScopeId = scope.activeId;
     _cachedCountPerBook = counts;
     return counts;
   }
@@ -324,12 +334,20 @@ class _BookmarkViewState extends State<BookmarkView> {
     );
   }
 
-  Widget _buildSearchTrailing(BuildContext context) {
+  Widget _buildSearchTrailing(BuildContext context, {int sharedCount = 0}) {
     final sortButton = _buildSortButton(context);
     if (widget.bookFilter != null) return sortButton;
+    final activeId = WorkspaceScope.of(context).activeId;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (activeId != null && sharedCount > 0)
+          IconButton(
+            icon: const Icon(FluentIcons.folder_arrow_right_24_regular),
+            color: Theme.of(context).colorScheme.primary,
+            tooltip: 'שייך את הסימניות המשותפות לשולחן עבודה זה',
+            onPressed: () => _assignShared(context, activeId),
+          ),
         Padding(
           padding: const EdgeInsetsDirectional.only(start: 8),
           child: IconButton(
@@ -364,9 +382,18 @@ class _BookmarkViewState extends State<BookmarkView> {
     bloc.updateBookmarkLabel(originalIndex, result);
   }
 
+  void _assignShared(BuildContext context, String workspaceId) {
+    final count = context.read<BookmarkBloc>().assignSharedBookmarks(
+      workspaceId,
+      WorkspaceScope.of(context),
+    );
+    UiSnack.show(NotesMessages.bookmarksAssignedToWorkspace(count));
+  }
+
   /// מחיקה גורפת של סימניות. פעולה בלתי הפיכה ולכן מאושרת בדיאלוג אזהרה.
   Future<void> _clearAll(BuildContext context, Book? bookFilter) async {
     final bloc = context.read<BookmarkBloc>();
+    final scope = WorkspaceScope.of(context);
     final confirmed = await showWarningDialog(
       context: context,
       title: bookFilter == null
@@ -381,14 +408,14 @@ class _BookmarkViewState extends State<BookmarkView> {
     if (confirmed != true) return;
 
     if (bookFilter == null) {
-      bloc.clearBookmarks();
+      bloc.clearBookmarks(scope: scope);
       UiSnack.show(NotesMessages.allBookmarksDeleted);
       return;
     }
     // הודעת ההצלחה תוצג רק אם באמת נמחקה סימניה - בלי זה היה
     // ייתכן שתוצג "סימניות הספר נמחקו" גם כשלא היו לספר סימניות
     // (לחיצת כפתור בעת מצב ריק).
-    if (bloc.clearBookmarksForBook(bookFilter)) {
+    if (bloc.clearBookmarksForBook(bookFilter, scope: scope)) {
       UiSnack.show(NotesMessages.bookBookmarksDeleted);
     }
   }
@@ -399,8 +426,22 @@ class _BookmarkViewState extends State<BookmarkView> {
     final filterIdentity = bookFilter == null ? null : bookIdentity(bookFilter);
     return BlocBuilder<BookmarkBloc, BookmarkState>(
       builder: (context, state) {
+        final scope = WorkspaceScope.of(context, listen: true);
+        final visibleBookmarkCount = state.bookmarks
+            .where((b) => scope.isVisible(b.workspaceId))
+            .length;
+        final sharedCount = state.bookmarks
+            .where(
+              (b) =>
+                  WorkspaceScope.isShared(b.workspaceId) &&
+                  scope.isVisible(b.workspaceId),
+            )
+            .length;
+        final groups = state.groups
+            .where((g) => scope.isVisible(g.workspaceId))
+            .toList();
         // ספר עם 2+ סימניות יקבל קבוצה משלו
-        final countPerBook = _getCountPerBook(state.bookmarks);
+        final countPerBook = _getCountPerBook(state.bookmarks, scope);
 
         String bookmarkGroupKey(Bookmark bm) {
           final id = bookIdentity(bm.book);
@@ -422,15 +463,19 @@ class _BookmarkViewState extends State<BookmarkView> {
         final listView = ItemsListView(
           searchFocusNode: _searchFocusNode,
           items: state.bookmarks,
-          searchFieldTrailing: _buildSearchTrailing(context),
+          searchFieldTrailing: _buildSearchTrailing(
+            context,
+            sharedCount: sharedCount,
+          ),
           searchAliasesBuilder: bookmarkSearchAliases,
           searchTitleBuilder: bookmarkSearchTitle,
           itemSortComparator: byDate
               ? (a, b) => _compareByDateAdded(a as Bookmark, b as Bookmark)
               : (a, b) => _compareBookmarks(b as Bookmark, a as Bookmark),
-          additionalFilter: filterIdentity == null
-              ? null
-              : (item) => bookIdentity(item.book) == filterIdentity,
+          additionalFilter: (item) =>
+              scope.isVisible((item as Bookmark).workspaceId) &&
+              (filterIdentity == null ||
+                  bookIdentity(item.book) == filterIdentity),
           groupKeyBuilder: byDate
               ? (item) => _dateGroups.keyFor((item as Bookmark).createdAt)
               : (item) => bookmarkGroupKey(item as Bookmark),
@@ -475,15 +520,14 @@ class _BookmarkViewState extends State<BookmarkView> {
 
         // כשאין סימניות ItemsListView מציג רק את טקסט המצב הריק, בלי שורת
         // החיפוש — ולכן כפתור השמירה המרוכזת שבה לא נראה. מציגים אותו במרכז.
-        if (bookFilter == null && state.bookmarks.isEmpty) {
+        if (bookFilter == null && visibleBookmarkCount == 0) {
           return Column(
             children: [
-              if (state.groups.isNotEmpty)
-                _buildGroupsSection(context, state.groups),
+              if (groups.isNotEmpty) _buildGroupsSection(context, groups),
               Expanded(
                 child: OtzariaEmptyState(
                   icon: FluentIcons.bookmark_24_regular,
-                  title: state.groups.isEmpty
+                  title: groups.isEmpty
                       ? 'אין סימניות'
                       : context.settingsText('אין סימניות לספר בודד'),
                   action: ActionButton.neutral(
@@ -497,10 +541,10 @@ class _BookmarkViewState extends State<BookmarkView> {
           );
         }
 
-        if (bookFilter != null || state.groups.isEmpty) return listView;
+        if (bookFilter != null || groups.isEmpty) return listView;
         return Column(
           children: [
-            _buildGroupsSection(context, state.groups),
+            _buildGroupsSection(context, groups),
             Expanded(child: listView),
           ],
         );

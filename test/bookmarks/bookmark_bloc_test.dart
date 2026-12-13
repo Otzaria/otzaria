@@ -5,6 +5,7 @@ import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 // ─── Fake repository ─────────────────────────────────────────────────────────
 
@@ -469,6 +470,24 @@ void main() {
 
         expect(repo.clearCallCount, 1);
       });
+
+      test('מוחק רק את הגלוי בשולחן: משותפות ויתומות כן, אחרים לא', () async {
+        final bloc = await _makeBloc(
+          initial: [
+            _bookmark(ref: 'משותפת', index: 1),
+            _bookmark(ref: 'שלי', index: 2).copyWith(workspaceId: 'a'),
+            _bookmark(ref: 'אחר', index: 3).copyWith(workspaceId: 'b'),
+            _bookmark(ref: 'יתומה', index: 4).copyWith(workspaceId: 'gone'),
+          ],
+        );
+
+        bloc.clearBookmarks(
+          scope: const WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'}),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(bloc.state.bookmarks.map((b) => b.ref), ['אחר']);
+      });
     });
 
     group('clearBookmarksForBook', () {
@@ -511,6 +530,84 @@ void main() {
           expect(bloc.state.bookmarks.length, 1);
           expect(repo.saveCallCount, 0);
         },
+      );
+    });
+  });
+
+  group('הפרדה לפי שולחן עבודה', () {
+    test('addBookmark שומר את workspaceId של השולחן', () async {
+      final bloc = await _makeBloc();
+
+      bloc.addBookmark(
+        ref: 'בראשית א',
+        book: _book(),
+        index: 0,
+        workspaceId: 'a',
+      );
+
+      expect(bloc.state.bookmarks.single.workspaceId, 'a');
+    });
+
+    test('אותו מיקום בשני שולחנות אינו כפילות', () async {
+      final bloc = await _makeBloc(
+        initial: [_bookmark().copyWith(workspaceId: 'a')],
+      );
+
+      final added = bloc.addBookmark(
+        ref: 'בראשית א',
+        book: _book(),
+        index: 0,
+        workspaceId: 'b',
+      );
+      final duplicate = bloc.addBookmark(
+        ref: 'בראשית א',
+        book: _book(),
+        index: 0,
+        workspaceId: 'b',
+      );
+
+      expect(added, isTrue);
+      expect(duplicate, isFalse);
+      expect(bloc.state.bookmarks, hasLength(2));
+    });
+
+    test('clearBookmarksForBook מוחק רק סימניות הספר הגלויות בשולחן', () async {
+      final bloc = await _makeBloc(
+        initial: [
+          _bookmark(index: 1).copyWith(workspaceId: 'a'),
+          _bookmark(index: 2).copyWith(workspaceId: 'b'),
+        ],
+      );
+
+      final removed = bloc.clearBookmarksForBook(
+        _book(),
+        scope: const WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'}),
+      );
+
+      expect(removed, isTrue);
+      expect(bloc.state.bookmarks.single.workspaceId, 'b');
+    });
+
+    test('assignSharedBookmarks משייך רק משותפות ומדלג על כפילות', () async {
+      final bloc = await _makeBloc(
+        initial: [
+          _bookmark(index: 1),
+          _bookmark(index: 2),
+          _bookmark(index: 2).copyWith(workspaceId: 'a'),
+          _bookmark(index: 3).copyWith(workspaceId: 'b'),
+        ],
+      );
+
+      final count = bloc.assignSharedBookmarks(
+        'a',
+        const WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'}),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(count, 2);
+      expect(
+        bloc.state.bookmarks.map((b) => '${b.index}:${b.workspaceId}'),
+        ['1:a', '2:a', '3:b'],
       );
     });
   });

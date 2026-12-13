@@ -49,6 +49,7 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/widgets/layout/reading_area_width.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 /// ערך מיוחד ל-_selectedParagraphIdx שמשמעו "כל הכותרת" (כל המפרשים בקטע),
 /// במקביל ל-_kAllChapter בכרטסיית הטקסט.
@@ -1002,6 +1003,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
   Future<void> _addBookmark(BuildContext context) async {
     final source = widget.tab.sourceTab;
     final bookmarkBloc = context.read<BookmarkBloc>();
+    final workspaceId = activeWorkspaceIdOf(context);
     final book = source.book;
     final selected = _selectedHeading;
     final heading = (selected?.key ?? source.currentTitle.value).trim();
@@ -1022,6 +1024,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       index: page,
       commentatorsToShow: commentators,
       pdfCommentatorsHeading: heading.isEmpty ? null : heading,
+      workspaceId: workspaceId,
     );
     UiSnack.show(
       added ? NotesMessages.bookmarkAdded : NotesMessages.bookmarkAlreadyExists,

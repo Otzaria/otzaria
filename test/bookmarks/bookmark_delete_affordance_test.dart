@@ -13,6 +13,7 @@ import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 import '../helpers/memory_settings_cache.dart';
 
@@ -39,7 +40,8 @@ class _StubBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
   }
 
   @override
-  void clearBookmarks() => clearAllCalls++;
+  void clearBookmarks({WorkspaceScope scope = WorkspaceScope.all}) =>
+      clearAllCalls++;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

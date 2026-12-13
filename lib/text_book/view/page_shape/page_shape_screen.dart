@@ -24,7 +24,7 @@ import 'package:otzaria/text_book/view/page_shape/utils/commentary_anchor_links.
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/commentary_sync_helper.dart';
-import 'package:otzaria/text_book/view/page_shape/utils/page_shape_workspace_scope.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_pane_sizes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_notes_column.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/super_commentary_links.dart';
@@ -201,7 +201,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   };
   final Map<String, bool> _pluginVisibilityOverrides = {};
 
-  String? get _activeWorkspaceId => activePageShapeWorkspaceId(context);
+  String? get _activeWorkspaceId => activeWorkspaceIdOf(context);
 
   TabPageShapeLayout? get _tabLayout => widget.tab?.pageShapeLayout;
 

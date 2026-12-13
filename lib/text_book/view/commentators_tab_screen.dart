@@ -53,6 +53,7 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:positioned_sliver_list/positioned_list.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 const _kAllChapter = -1;
 
@@ -1106,6 +1107,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       index: index,
       commentatorsToShow: commentatorsToShow,
       targetKind: BookmarkTargetKind.commentators,
+      workspaceId: activeWorkspaceIdOf(context),
     );
     UiSnack.showQuick(
       added ? NotesMessages.bookmarkAdded : NotesMessages.bookmarkAlreadyExists,
