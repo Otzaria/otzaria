@@ -21,7 +21,8 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
-const _results = 'גודל טקסט בתוצאות החיפוש';
+// 'כתב' ולא 'טקסט': כאן הכוונה לאותיות, כמו שם הלשונית (Bshlomecha, #7020).
+const _results = 'גודל הכתב בתוצאות החיפוש';
 const _book = 'גודל גופן הספר';
 const _bookOnly = ['גודל גופן מפרשים', 'גופן מפרשים', 'רוחב הטקסט'];
 const _shared = [
