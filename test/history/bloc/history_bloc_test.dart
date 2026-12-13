@@ -303,6 +303,26 @@ void main() {
       expect(repository.stored.map((b) => b.ref), ['של אחר', 'יתום']);
     });
 
+    test('ניקוי לא מוחק רשומה ישנה ששמה של שולחן אחר', () async {
+      final scope = WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'});
+      Bookmark legacy(String title, String name) => Bookmark(
+        ref: title,
+        book: TextBook(title: title),
+        index: 0,
+        workspaceName: name,
+      );
+      final (bloc, repository) = await loadedBloc([
+        legacy('ישן שלי', 'גמרא'),
+        legacy('ישן אחר', 'הלכה'),
+      ]);
+      bloc.add(SetCurrentWorkspaceName('גמרא', workspaceId: 'a'));
+
+      bloc.add(ClearHistory(scope: scope));
+      await bloc.stream.firstWhere((s) => s.history.length == 1);
+
+      expect(repository.stored.map((b) => b.ref), ['ישן אחר']);
+    });
+
     test('ניקוי בלי שולחן פעיל מוחק הכול', () async {
       final (bloc, repository) = await loadedBloc([
         entry('שלי', workspaceId: 'a'),

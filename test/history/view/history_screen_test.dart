@@ -531,6 +531,23 @@ Future<void> main() async {
       expect(find.text('חיפוש'), findsOneWidget);
     });
 
+    testWidgets('רשומה ישנה בלי מזהה מוצגת רק בשולחן ששמה', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(buildWidget(activeId: 'a'));
+      stateController.add(
+        HistoryLoaded([
+          _bookmark('ישן גמרא', workspaceName: 'גמרא'),
+          _bookmark('ישן הלכה', workspaceName: 'הלכה'),
+        ]),
+      );
+      await tester.pump();
+
+      expect(find.text('ישן גמרא'), findsOneWidget);
+      expect(find.text('ישן הלכה'), findsNothing);
+    });
+
     testWidgets('בלי שולחן פעיל הכול מוצג', (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 600));
       addTearDown(() => tester.binding.setSurfaceSize(null));

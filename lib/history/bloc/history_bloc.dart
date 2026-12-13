@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/history/utils/history_cap.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
@@ -227,6 +228,18 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
 
   /// חיפוש גלובלי ולכן נחשב משותף; קריאה שייכת לשולחן שלה.
   static String? _scopeIdOf(Bookmark b) => b.isSearch ? null : b.workspaceId;
+
+  /// רשומה ישנה בלי מזהה אך עם שם שייכת לשולחן בשמו בלבד.
+  bool _clearedBy(WorkspaceScope scope, Bookmark b) {
+    final name = b.workspaceName;
+    if (!b.isSearch &&
+        WorkspaceScope.isShared(b.workspaceId) &&
+        name != null &&
+        name.isNotEmpty) {
+      return name == _currentWorkspaceName;
+    }
+    return scope.ownsOrShares(_scopeIdOf(b));
+  }
 
   static bool Function(Bookmark) _historyMatcher(
     Bookmark bookmark, {
@@ -577,9 +590,7 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
         return;
       }
       final updated = await _repository.mutateHistory(
-        (current) => current
-            .where((b) => !event.scope.ownsOrShares(_scopeIdOf(b)))
-            .toList(),
+        (current) => current.where((b) => !_clearedBy(event.scope, b)).toList(),
       );
       _emitWritten(emit, updated);
     } catch (e) {

@@ -36,6 +36,7 @@ import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/lists/items_list_view.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
+import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 
 /// משחזר אפשרויות חיפוש שההיסטוריה שומרת תמיד פר-מילה. אפשרויות אחידות
@@ -208,6 +209,9 @@ class _HistoryViewState extends State<HistoryView> {
 
         _locations.prepare(state.history);
         final scope = WorkspaceScope.of(context, listen: true);
+        final activeName = scope.activeId == null
+            ? null
+            : context.watch<WorkspaceBloc>().state.activeWorkspace?.name;
 
         return Column(
           children: [
@@ -217,8 +221,16 @@ class _HistoryViewState extends State<HistoryView> {
                 items: state.history,
                 additionalFilter: (item) {
                   final bookmark = item as Bookmark;
-                  return bookmark.isSearch ||
-                      scope.isVisible(bookmark.workspaceId);
+                  if (bookmark.isSearch) return true;
+                  // רשומה ישנה בלי מזהה משויכת לפי שם השולחן.
+                  final legacyName = bookmark.workspaceName;
+                  if (scope.activeId != null &&
+                      WorkspaceScope.isShared(bookmark.workspaceId) &&
+                      legacyName != null &&
+                      legacyName.isNotEmpty) {
+                    return legacyName == activeName;
+                  }
+                  return scope.isVisible(bookmark.workspaceId);
                 },
                 searchAliasesBuilder: bookmarkSearchAliases,
                 searchTitleBuilder: bookmarkSearchTitle,
