@@ -32,7 +32,7 @@ enum TextSettingsScope {
   /// מסך ההגדרות: כל ההגדרות.
   all,
 
-  /// כרטיסיית ספר: הכל חוץ מגודל הטקסט בתוצאות החיפוש.
+  /// כרטיסיית ספר: הכל חוץ מגודל הכתב בתוצאות החיפוש.
   book,
 
   /// כרטיסיית תוצאות חיפוש: מה שחל על רשימת התוצאות או על התצוגה המקדימה.
@@ -72,7 +72,7 @@ class TextSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'text.font.book_size',
       title: 'גודל גופן הספר',
-      subtitle: 'גודל הטקסט בספרים',
+      subtitle: 'גודל הכתב בספרים',
       tab: SettingsTab.text,
       cardId: 'text.font',
       keywords: ['גודל אות', 'פונט'],
@@ -87,7 +87,7 @@ class TextSettingsTab extends StatelessWidget {
     ),
     SettingsSearchEntry(
       id: 'text.font.search_results_size',
-      title: 'גודל טקסט בתוצאות החיפוש',
+      title: 'גודל הכתב בתוצאות החיפוש',
       subtitle: 'גודל הקטעים ברשימת תוצאות החיפוש, בנפרד מגודל הספר',
       tab: SettingsTab.text,
       cardId: 'text.font',
@@ -96,7 +96,7 @@ class TextSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'text.font.commentators_size',
       title: 'גודל גופן מפרשים',
-      subtitle: 'גודל הטקסט במפרשים',
+      subtitle: 'גודל הכתב במפרשים',
       tab: SettingsTab.text,
       cardId: 'text.font',
       keywords: ['פרשנים', 'מפרשים'],
@@ -336,7 +336,7 @@ class TextSettingsTab extends StatelessWidget {
     final resultsFontSize = _FontSizeSlider(
       applyWhileDragging: isDialog,
       icon: OtzariaIcons.alef_search_24_filled,
-      label: context.settingsText('גודל טקסט בתוצאות החיפוש'),
+      label: context.settingsText('גודל הכתב בתוצאות החיפוש'),
       value: state.searchResultsFontSize.clamp(10, 60),
       min: 10,
       max: 60,

@@ -327,7 +327,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'גודל גופן מפרשים (תצוגת טורים)': 'Meforshim Font Size (Columns View)',
     'גודל הגופן, גודל המפרשים, מרווח השורות, הניקוד והמפרשים שנקבעו בספר יישמרו לו בנפרד. סוג הגופן נשאר כללי': 'Font size, commentary size, line spacing, nikud and commentators set in a sefer are saved for that sefer. The font itself stays global',
     'גודל ההורדה: {size}': 'Download size: {size}',
-    'גודל טקסט בתוצאות החיפוש': 'Search Results Text Size',
+    'גודל הכתב בתוצאות החיפוש': 'Search Results Text Size',
     'גוף הספר': 'Main Text',
     'גופן טקסט': 'Text Font',
     'גופן מערכת שמוצג בקריאה בלבד: בהדפסה, בייצוא PDF, בטיקון ובתוספים יוחלף בגופן מובנה': 'System font shown for reading only: printing, PDF export, Tikkun and plugins use a built-in font instead',
