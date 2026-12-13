@@ -34,12 +34,14 @@ import 'package:otzaria/text_display/text_display_exports.dart';
 import '../models/daf_reader_actions.dart';
 import '../models/daf_reader_geometry.dart';
 import '../repository/daf_commentary_repository.dart';
+import '../utils/daf_page_text_profile.dart';
 import 'daf_print.dart';
 import 'daf_print_range.dart';
 
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/view/strategies/text_book_view_strategy.dart';
+import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
@@ -144,6 +146,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   List<DafTextSource> _sources = const [];
   Set<String> _linkTypes = const {};
   Future<List<Link>>? _commentaryLinks;
+  TextDisplayProfile? _bodyProfile;
 
   @override
   void initState() {
@@ -312,6 +315,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       throw StateError('Base book protection unavailable');
     }
     final protection = state is TextBookLoaded ? state.protection : null;
+    final printProfile = state is TextBookLoaded
+        ? fixedPagePrintProfile(state)
+        : null;
     final limit = protection?.maxPrintSegments;
     if (limit != null &&
         !talmudDafPrintRangeFitsLimit(
@@ -363,7 +369,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             bytes = await buildDafPrintPdf(
               pages: job.pages,
               selected: selected,
-              loader: (i) async => loaded[i]!,
+              loader: (i) async => printProfile == null
+                  ? loaded[i]!
+                  : applyDafTextProfile(loaded[i]!, printProfile),
               style: job.style,
               layout: job.kind == DafPrintKind.page
                   ? DafBookLayout.single
@@ -465,7 +473,8 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       source,
       source.pages(location.tract),
     );
-    return coveredDafSelectionText(
+    final shownProfile = _bodyProfile;
+    final text = await coveredDafSelectionText(
       selection,
       loader,
       coverage,
@@ -473,6 +482,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       baseProtection: state is TextBookLoaded
           ? state.protection
           : BookProtection.none,
+      display: shownProfile == null
+          ? null
+          : (page) => applyDafTextProfile(page, shownProfile),
+    );
+    if (state is! TextBookLoaded) return text;
+    // מה שהתצוגה הסירה אינו חוזר; פרופיל ההעתקה מסיר רק מה שנותר.
+    return applyTextDisplayProfile(
+      text,
+      state.displayProfile(target: TextTarget.body, channel: TextChannel.copy),
     );
   }
 
@@ -720,7 +738,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             title: 'אין לספר הזה צורת דף',
           );
         }
-        final reader = TalmudDafView(
+        Widget readerWith(TextDisplayProfile? profile) => TalmudDafView(
           dbPath: widget.dbPath,
           tract: location.tract,
           initialStem: location.ref.stem,
@@ -733,8 +751,18 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onVisiblePagesChanged: _visiblePages,
+          textProfile: profile,
         );
-        if (widget.tab == null) return reader;
+        final tab = widget.tab;
+        if (tab == null) return readerWith(null);
+        final reader =
+            BlocSelector<TextBookBloc, TextBookState, TextDisplayProfile?>(
+              bloc: tab.bloc,
+              selector: (state) => _bodyProfile = state is TextBookLoaded
+                  ? state.bodyDisplayProfile
+                  : _bodyProfile,
+              builder: (_, profile) => readerWith(profile),
+            );
         final settings = context.read<SettingsBloc>().state;
         return AdaptiveSidePane(
           isOpen: _paneOpen,

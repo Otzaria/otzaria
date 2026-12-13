@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
@@ -49,6 +50,7 @@ void main() {
     void Function(bool zoomIn)? onHostZoom,
     DafReaderCommands? commands,
     bool reducedMotion = false,
+    TextDisplayProfile? textProfile,
   }) => MaterialApp(
     theme: _theme(brightness),
     builder: (context, child) => MediaQuery(
@@ -69,6 +71,7 @@ void main() {
             ),
             prefetchRadius: 1,
             commands: commands,
+            textProfile: textProfile,
             onPageChanged: changes.add,
           ),
         ),
@@ -95,6 +98,46 @@ void main() {
 
   String shownStem(WidgetTester tester) =>
       tester.widget<DafPageView>(currentDafPageView(tester)).page.page.page;
+
+  testWidgets('a text profile change redraws the page in that profile', (
+    tester,
+  ) async {
+    source = _VocalizedSource();
+    String shownText() => tester
+        .widget<DafPageView>(currentDafPageView(tester))
+        .page
+        .page
+        .elements
+        .first
+        .runs
+        .single
+        .text;
+
+    await tester.pumpWidget(
+      app(
+        textProfile: const TextDisplayProfile(holyName: HolyNameDisplay.asIs),
+      ),
+    );
+    await settle(tester);
+    expect(shownText(), 'יְהוָה אֱלֹהִים');
+    final before = pager(tester).cache;
+    final selection = pager(tester).selection;
+
+    await tester.pumpWidget(
+      app(textProfile: const TextDisplayProfile(nikud: MarkVisibility.hide)),
+    );
+    await settle(tester);
+    expect(shownText(), 'יקוק אלהים');
+    expect(pager(tester).cache, isNot(same(before)));
+    expect(pager(tester).cache.current, before.current);
+    expect(pager(tester).selection, isNot(same(selection)));
+    final index = pager(tester).selection.indexOf(pager(tester).cache.current);
+    expect(index?.fragments[0]?.text, 'יקוק אלהים');
+
+    await tester.pumpWidget(app());
+    await settle(tester);
+    expect(shownText(), 'יְהוָה אֱלֹהִים');
+  });
 
   for (final layout in [DafBookLayout.single, DafBookLayout.pairs]) {
     testWidgets('rapid navigation settles once in ${layout.name}', (
@@ -600,6 +643,22 @@ class _MixedSizeSource extends FakeDafSource {
     loads.add(ref);
     final data = pageJson(ref.tract, ref.page);
     data['h'] = ref.ord.isEven ? 1200 : 1800;
+    return DafPage.fromJson(data);
+  }
+}
+
+class _VocalizedSource extends FakeDafSource {
+  _VocalizedSource()
+    : super({
+        'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
+      });
+  @override
+  Future<DafPage> load(DafPageRef ref) async {
+    loads.add(ref);
+    final data = pageJson(ref.tract, ref.page);
+    ((data['els'] as List).first as Map)['runs'] = [
+      ['יְהוָה אֱלֹהִים', <String>[]],
+    ];
     return DafPage.fromJson(data);
   }
 }

@@ -329,6 +329,7 @@ class DafOutputPolicy {
 }
 
 /// מצלם את הבחירה לפני await, כדי לאשר ולהעתיק בדיוק אותו טקסט.
+/// [display] הופך עמוד שמור לעמוד שהבחירה נעשתה בו; האישור נעשה על השמור.
 Future<String> coveredDafSelectionText(
   DafSelectionController selection,
   Future<DafPage> Function(int) loader,
@@ -336,30 +337,35 @@ Future<String> coveredDafSelectionText(
   DafSourceProtectionResolver? resolve,
   BookProtection baseProtection = BookProtection.none,
   TextBook? selectedBook,
+  DafPage Function(DafPage stored)? display,
 }) async {
   final ends = selection.ordered;
   if (ends == null || !selection.hasSelection) return '';
   final (a, b) = ends;
   final policy = DafOutputPolicy(coverage, resolve: resolve);
   if (selectedBook != null) await policy.includeSelectedBook(selectedBook);
-  final loaded = <int, DafPage>{};
+  final loaded = <int, DafPage>{}, shown = <int, DafPage>{};
   for (var p = a.page; p <= b.page; p++) {
-    loaded[p] = await loader(p);
+    final stored = loaded[p] = await loader(p);
+    shown[p] = display?.call(stored) ?? stored;
   }
   final snapshot = DafSelectionController(
     length: selection.length,
-    loader: (i) async => loaded[i]!,
+    loader: (i) async => shown[i]!,
   );
   try {
     // Endpoints first: ranges uses logical ranks, not physical element indices.
-    snapshot.register(a.page, loaded[a.page]!);
-    if (b.page != a.page) snapshot.register(b.page, loaded[b.page]!);
+    snapshot.register(a.page, shown[a.page]!);
+    if (b.page != a.page) snapshot.register(b.page, shown[b.page]!);
     snapshot.begin(a.page, a.element, a.offset);
     snapshot.extend(b.page, b.element, b.offset);
     for (var p = a.page; p <= b.page; p++) {
-      final page = loaded[p]!;
+      final page = shown[p]!;
       snapshot.register(p, page);
-      await policy.include(page, ranges: snapshot.ranges(p));
+      await policy.include(
+        loaded[p]!,
+        ranges: _storedRanges(page, loaded[p]!, snapshot.ranges(p)),
+      );
     }
     policy.requireCopy(baseProtection: baseProtection);
     final text = await snapshot.selectedText();
@@ -368,4 +374,51 @@ Future<String> coveredDafSelectionText(
   } finally {
     snapshot.dispose();
   }
+}
+
+/// ממיר טווחי בחירה בעמוד המוצג לטווחים שמכסים את אותן ריצות בעמוד השמור;
+/// הפרופיל משנה אורכי ריצות אך לא את מספרן.
+Map<int, (int, int)> _storedRanges(
+  DafPage shown,
+  DafPage stored,
+  Map<int, (int, int)> ranges,
+) {
+  if (identical(shown, stored)) return ranges;
+  return {
+    for (final MapEntry(key: e, value: (from, to)) in ranges.entries)
+      e: _storedRange(
+        shown.elements[e].runs,
+        stored.elements[e].runs,
+        from,
+        to,
+      ),
+  };
+}
+
+(int, int) _storedRange(
+  List<DafRun> shown,
+  List<DafRun> stored,
+  int from,
+  int to,
+) {
+  int? first, last;
+  var at = 0;
+  for (var r = 0; r < shown.length; r++) {
+    final length = shown[r].text.length;
+    if (length > 0 && at < to && at + length > from) {
+      first ??= r;
+      last = r;
+    }
+    at += length;
+  }
+  if (first == null) return (0, 0);
+  var start = 0;
+  for (var r = 0; r < first; r++) {
+    start += stored[r].text.length;
+  }
+  var end = start;
+  for (var r = first; r <= last!; r++) {
+    end += stored[r].text.length;
+  }
+  return (start, end);
 }

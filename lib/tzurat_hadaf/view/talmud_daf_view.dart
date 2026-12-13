@@ -26,6 +26,9 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 import 'package:otzaria/core/focus_repository.dart';
 
 import '../models/daf_reader_actions.dart';
+import '../utils/daf_page_text_profile.dart';
+
+import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
@@ -56,6 +59,7 @@ class TalmudDafView extends StatelessWidget {
     this.onPrint,
     this.copyText,
     this.commands,
+    this.textProfile,
   }) : createBloc = null;
 
   /// עם bloc חיצוני (בדיקות, רתמת מדידה).
@@ -73,6 +77,7 @@ class TalmudDafView extends StatelessWidget {
     this.onPrint,
     this.copyText,
     this.commands,
+    this.textProfile,
   }) : dbPath = '',
        tract = '',
        initialStem = null;
@@ -96,6 +101,9 @@ class TalmudDafView extends StatelessWidget {
   final Future<void> Function(DafPrintJob)? onPrint;
   final Future<String> Function(DafSelectionController)? copyText;
   final DafReaderCommands? commands;
+
+  /// פרופיל התצוגה של גוף הספר; null מצייר את העמודים כפי שנשמרו.
+  final TextDisplayProfile? textProfile;
 
   final TalmudDafBloc Function()? createBloc;
 
@@ -128,6 +136,7 @@ class TalmudDafView extends StatelessWidget {
           onPrint: onPrint,
           copyText: copyText,
           commands: commands,
+          textProfile: textProfile,
           onPageChanged: onPageChanged,
         ),
       },
@@ -235,6 +244,7 @@ class TalmudDafPager extends StatefulWidget {
     this.onPrint,
     this.copyText,
     this.commands,
+    this.textProfile,
     this.onPageChanged,
   });
 
@@ -247,6 +257,7 @@ class TalmudDafPager extends StatefulWidget {
   final Future<void> Function(DafPrintJob)? onPrint;
   final Future<String> Function(DafSelectionController)? copyText;
   final DafReaderCommands? commands;
+  final TextDisplayProfile? textProfile;
 
   final ValueChanged<TalmudDafRef>? onPageChanged;
 
@@ -259,7 +270,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   static const double maxScale = 10;
   static double pageMargin(double width) => math.max(8, width * .025);
   late TalmudDafReady _ready;
-  DafPageCache? _cacheOrNull;
+  DafPageCache? _cacheOrNull, _pendingCache;
   DafPageCache get cache => _cacheOrNull!;
   DafPageCache get _cache => cache;
   final _transform = TransformationController();
@@ -282,7 +293,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   final _pageKeys = <int, GlobalKey>{};
   final _viewports = <int, DafViewport>{};
   final _contextMenu = ContextMenuController();
-  late final DafSelectionController selection;
+  late DafSelectionController selection;
   FocusRepository? _focusRepository;
   Timer? _styleTimer, _edgeTimer, _sourceTimer;
   int _sourceRevision = 0;
@@ -328,10 +339,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   void initState() {
     super.initState();
     _ready = context.read<TalmudDafBloc>().state as TalmudDafReady;
-    selection = DafSelectionController(
-      length: _ready.pages.length,
-      loader: (i) => _ready.source.load(_ready.pages[i]),
-    )..addListener(_selectionChanged);
+    selection = _createSelection();
     if (Settings.isInitialized) {
       final saved = _preferenceKey == null
           ? null
@@ -361,6 +369,65 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       fitHeight: () => _fit(true),
       setLayout: (mode) => unawaited(_setMode(mode)),
     );
+  }
+
+  DafPageLoader _pageLoader() {
+    final profile = widget.textProfile;
+    return (i) async {
+      final page = await _ready.source.load(_ready.pages[i]);
+      return profile == null ? page : applyDafTextProfile(page, profile);
+    };
+  }
+
+  DafSelectionController _createSelection() =>
+      DafSelectionController(length: _ready.pages.length, loader: _pageLoader())
+        ..addListener(_selectionChanged);
+
+  DafPageCache _createCache(DafStyle style) => DafPageCache(
+    length: _ready.pages.length,
+    loader: _pageLoader(),
+    style: style,
+    radius: math.max(1, widget.prefetchRadius),
+    maxPages: math.max(_continuousBudget, 2 * widget.prefetchRadius + 1),
+  );
+
+  @override
+  void didUpdateWidget(TalmudDafPager oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.textProfile != widget.textProfile && _cacheOrNull != null) {
+      _replaceForTextProfile();
+    }
+  }
+
+  // העמודים הקודמים נשארים מוצגים עד שהעמודים הגלויים מוכנים בפרופיל החדש.
+  void _replaceForTextProfile() {
+    final next = _createCache(_cache.style);
+    _pendingCache?.dispose();
+    _pendingCache = next;
+    final indices = _visiblePages;
+    next.focusRange(indices.first, indices.last, current: _ready.index);
+    Future.wait([
+      for (final i in indices) next.get(i),
+    ]).then((_) => _swapCache(next), onError: (Object _) => _swapCache(next));
+  }
+
+  void _swapCache(DafPageCache next) {
+    if (!mounted || !identical(_pendingCache, next)) return;
+    _pendingCache = null;
+    final oldCache = _cache, oldSelection = selection;
+    oldCache.removeListener(_prepared);
+    oldSelection.removeListener(_selectionChanged);
+    setState(() {
+      _cacheOrNull = next..addListener(_prepared);
+      selection = _createSelection();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldCache.dispose();
+      oldSelection.dispose();
+    });
+    _focusVisibleCache();
+    _selectionChanged();
+    _prepared();
   }
 
   void _selectionChanged() {
@@ -405,22 +472,15 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     );
     if (_cacheOrNull != null) {
       _styleTimer?.cancel();
-      _styleTimer = Timer(kThemeAnimationDuration, () => _cache.style = style);
+      _styleTimer = Timer(kThemeAnimationDuration, () {
+        _cache.style = style;
+        _pendingCache?.style = style;
+      });
       return;
     }
-    _cacheOrNull =
-        DafPageCache(
-            length: _ready.pages.length,
-            loader: (i) => _ready.source.load(_ready.pages[i]),
-            style: style,
-            radius: math.max(1, widget.prefetchRadius),
-            maxPages: math.max(
-              _continuousBudget,
-              2 * widget.prefetchRadius + 1,
-            ),
-          )
-          ..addListener(_prepared)
-          ..focus(_ready.index);
+    _cacheOrNull = _createCache(style)
+      ..addListener(_prepared)
+      ..focus(_ready.index);
   }
 
   @override
@@ -439,6 +499,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     selection.dispose();
     _cacheOrNull?.removeListener(_prepared);
     _cacheOrNull?.dispose();
+    _pendingCache?.dispose();
     _continuous.removeListener(_syncViewports);
     _continuous.dispose();
     _transform.removeListener(_syncViewports);
