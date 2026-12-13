@@ -139,6 +139,44 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('חצי ימין/שמאל בצורת הדף מפעילים ניווט קטע כמו בתצוגה המשולבת '
+      '(issue #7184)', (tester) async {
+    final tab = TextBookTab(book: TextBook(title: 'ספר בדיקה'), index: 0);
+    addTearDown(tab.dispose);
+    await _pumpMarkedViewer(
+      tester,
+      lines: [for (var i = 0; i < 40; i++) 'שורה $i'],
+      lineScroll: tab.lines,
+      tab: tab,
+    );
+    final focus = tester
+        .widget<Focus>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Focus &&
+                widget.focusNode?.debugLabel == 'PageShapeContentFocus',
+          ),
+        )
+        .focusNode!;
+    focus.requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    expect(tab.navNextSegmentNotifier.value, 1);
+    expect(tab.navPreviousSegmentNotifier.value, 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(tab.navPreviousSegmentNotifier.value, 1);
+    expect(tab.navNextSegmentNotifier.value, 1);
+
+    // Shift+חץ נשאר להרחבת הבחירה.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(tab.navNextSegmentNotifier.value, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('רווח אחרי החזקת חץ ממשיך מהמיקום הנראה ושומר חזרה אחת', (
     tester,
   ) async {
