@@ -97,8 +97,9 @@ void main() {
     Future<(String, String, String?)> build(
       WidgetTester tester,
       String bookTitle,
-      String location,
-    ) async {
+      String location, {
+      bool optional = false,
+    }) async {
       final tab = TextBookTab(
         book: TextBook(title: bookTitle),
         index: 0,
@@ -108,7 +109,6 @@ void main() {
         MaterialApp(
           home: LiveTabTitleBuilder(
             tab: tab,
-            showLocationInTitle: true,
             builder: (context, displayTitle, tooltipMessage, titleLocation) {
               shown = (displayTitle, tooltipMessage, titleLocation);
               return Directionality(
@@ -123,6 +123,7 @@ void main() {
                           context,
                           displayTitle,
                           location: titleLocation,
+                          bookTitle: optional ? bookTitle : null,
                         ),
                       ),
                     ),
@@ -168,6 +169,13 @@ void main() {
           expect(shown.$2, reference);
           expect(shown.$3, 'סימן תקמח');
           expect(find.text(', סימן תקמח'), findsOneWidget);
+
+          expect(
+            await build(tester, bookTitle, reference, optional: true),
+            shown,
+          );
+          expect(find.text(bookTitle), findsOneWidget);
+          expect(find.textContaining('סימן תקמח'), findsNothing);
         },
       );
     }

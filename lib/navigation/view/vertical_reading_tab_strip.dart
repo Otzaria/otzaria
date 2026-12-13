@@ -9,6 +9,7 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
@@ -257,7 +258,6 @@ class _VerticalTabRow extends StatelessWidget {
           ),
           child: LiveTabTitleBuilder(
             tab: tab,
-            showLocationInTitle: showLocationInTitle,
             builder: (context, displayTitle, tooltipMessage, titleLocation) {
               final title = tabTitleBesideContentIcon(tab, displayTitle);
               final platform = Theme.of(context).platform;
@@ -321,6 +321,11 @@ class _VerticalTabRow extends StatelessWidget {
                                     context,
                                     title,
                                     location: titleLocation,
+                                    bookTitle:
+                                        !showLocationInTitle &&
+                                            tab is! SearchingTab
+                                        ? tab.title
+                                        : null,
                                   );
                                 },
                               ),

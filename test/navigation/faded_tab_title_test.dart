@@ -38,6 +38,41 @@ void main() {
     expect(find.byType(ShaderMask), findsOneWidget);
   });
 
+  testWidgets('מיקום אופציונלי מתווסף רק כשהכותרת כולה נכנסת (#7267)', (
+    tester,
+  ) async {
+    const book = 'אבגדהוזחטי';
+    const location = 'דף א';
+    Future<void> pump(double width) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.rtl,
+        child: DefaultTextStyle(
+          style: const TextStyle(fontSize: 10),
+          child: Center(
+            child: SizedBox(
+              width: width,
+              child: Builder(
+                builder: (context) => buildFadedTabTitle(
+                  context,
+                  '$book, $location',
+                  location: location,
+                  bookTitle: book,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await pump(300);
+    expect(find.text('$book, $location'), findsOneWidget);
+
+    await pump(150);
+    expect(find.text(book), findsOneWidget);
+    expect(find.textContaining(location), findsNothing);
+  });
+
   for (final direction in TextDirection.values) {
     for (final scale in [1.0, 1.3]) {
       testWidgets('תחילת הכותרת והמיקום נשמרים ב־$direction ×$scale', (
