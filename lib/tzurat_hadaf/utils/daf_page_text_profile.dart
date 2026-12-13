@@ -45,10 +45,11 @@ DafPage applyDafTextProfile(
   DafPageDivineNames divineNames = const {},
 }) {
   if (!dafTextProfileChangesText(profile)) return page;
+  final placed = _placeDivineNames(page, divineNames);
   List<DafElement>? elements;
   for (var e = 0; e < page.elements.length; e++) {
     final element = page.elements[e];
-    final texts = _elementTexts(element.runs, profile, divineNames);
+    final texts = _elementTexts(element.runs, profile, placed[e] ?? const []);
     List<DafRun>? runs;
     for (var r = 0; r < element.runs.length; r++) {
       final run = element.runs[r];
@@ -82,16 +83,46 @@ DafPage applyDafTextProfile(
 
 /// טקסט ריצה בודדת לפי [profile], באותו סדר כמו `applyTextDisplayProfile`.
 String dafRunDisplayText(String value, TextDisplayProfile profile) =>
-    _elementTexts([DafRun(value, const [])], profile, const {}).single;
+    _elementTexts([DafRun(value, const [])], profile, const []).single;
+
+/// מופע שם בטקסט רכיב: טווח המילה שלו, כפי שהחבילה סופרת מ-firstWord.
+typedef _PlacedName = ({int start, int end, DafDivineWord name});
+
+Map<int, List<_PlacedName>> _placeDivineNames(
+  DafPage page,
+  DafPageDivineNames names,
+) {
+  if (names.isEmpty) return const {};
+  final index = DafTextIndex(page);
+  final out = <int, List<_PlacedName>>{};
+  for (final MapEntry(key: sourceIndex, value: list) in names.entries) {
+    for (final name in list) {
+      for (final range in index.rangesForSource(
+        sourceIndex: sourceIndex,
+        wordStart: name.word,
+        wordEnd: name.word + 1,
+      )) {
+        (out[range.element] ??= []).add((
+          start: range.start,
+          end: range.end,
+          name: name,
+        ));
+      }
+    }
+  }
+  return out;
+}
 
 List<String> _elementTexts(
   List<DafRun> runs,
   TextDisplayProfile profile,
-  DafPageDivineNames names,
+  List<_PlacedName> names,
 ) {
   final texts = [for (final r in runs) r.text];
+  var offset = 0;
   for (var i = 0; i < runs.length;) {
     if (_isMark(runs[i])) {
+      offset += runs[i].text.length;
       i++;
       continue;
     }
@@ -99,7 +130,10 @@ List<String> _elementTexts(
     while (j < runs.length && !_isMark(runs[j])) {
       j++;
     }
-    final edits = _nameEdits(runs, i, j, texts, profile, names);
+    final edits = _nameEdits(texts, i, j, offset, profile, names);
+    for (var r = i; r < j; r++) {
+      offset += runs[r].text.length;
+    }
     if (edits.isNotEmpty) _distribute(texts, i, j, edits);
     for (var r = i; r < j; r++) {
       texts[r] = _shapeRun(texts[r], profile);
@@ -114,17 +148,16 @@ bool _isMark(DafRun run) => run.flags.contains('mk');
 typedef _Edit = ({int start, int end, String text});
 
 List<_Edit> _nameEdits(
-  List<DafRun> runs,
+  List<String> texts,
   int from,
   int to,
-  List<String> texts,
+  int offset,
   TextDisplayProfile profile,
-  DafPageDivineNames names,
+  List<_PlacedName> names,
 ) {
   final joined = texts.sublist(from, to).join();
   final edits = <_Edit>[
-    if (names.isNotEmpty)
-      ..._divineEdits(runs, from, to, joined, profile, names),
+    if (names.isNotEmpty) ..._divineEdits(joined, offset, profile, names),
   ];
   if (profile.replaceHolyNames) {
     for (final m in text.findReplaceableHolyNames(joined)) {
@@ -148,73 +181,50 @@ List<_Edit> _nameEdits(
 }
 
 /// מופעי המסד ממוקמים לפי מילה ואות, ונבדקים מול השלד ומול גבולות המילה.
+/// [offset] — מקום הרצף [joined] בטקסט הרכיב.
 Iterable<_Edit> _divineEdits(
-  List<DafRun> runs,
-  int from,
-  int to,
   String joined,
+  int offset,
   TextDisplayProfile profile,
-  DafPageDivineNames names,
+  List<_PlacedName> names,
 ) sync* {
-  // לכל תו ברצף: המקור והמילה שלו, או null לרווח ולריצה בלי מקור.
-  final words = <(int, int)?>[];
-  for (var r = from; r < to; r++) {
-    final source = runs[r].source;
-    final value = runs[r].text;
-    var k = 0;
-    var started = false, inWord = false;
-    for (var i = 0; i < value.length; i++) {
-      if (_space.hasMatch(value[i])) {
-        inWord = false;
-        words.add(null);
-        continue;
-      }
-      if (!inWord && started) k++;
-      inWord = started = true;
-      words.add(
-        source == null ? null : (source.sourceIndex, source.firstWord + k),
-      );
+  for (final (:start, :end, :name) in names) {
+    final enabled = name.kind == DivineNameKind.hvyh
+        ? profile.replaceHolyNames
+        : profile.substituteDivineNames;
+    final from = start - offset, to = end - offset;
+    if (!enabled || from < 0 || to > joined.length) continue;
+    final letters = <int>[
+      for (var i = from; i < to; i++)
+        if (isHebrewLetter(joined.codeUnitAt(i))) i,
+    ];
+    final last = name.letter + name.letters;
+    if (name.letters < 1 ||
+        name.letter > 3 ||
+        letters.length != last ||
+        letters
+            .take(name.letter)
+            .any((i) => !_prefixLetters.contains(joined[i]))) {
+      continue;
     }
-  }
-  for (final MapEntry(key: sourceIndex, value: list) in names.entries) {
-    for (final name in list) {
-      final enabled = name.kind == DivineNameKind.hvyh
-          ? profile.replaceHolyNames
-          : profile.substituteDivineNames;
-      if (!enabled) continue;
-      final key = (sourceIndex, name.word);
-      final letters = <int>[
-        for (var i = 0; i < words.length; i++)
-          if (words[i] == key && isHebrewLetter(joined.codeUnitAt(i))) i,
-      ];
-      final last = name.letter + name.letters;
-      if (name.letters < 1 ||
-          name.letter > 3 ||
-          letters.length != last ||
-          letters
-              .take(name.letter)
-              .any((i) => !_prefixLetters.contains(joined[i]))) {
-        continue;
-      }
-      final start = letters[name.letter];
-      var end = letters[last - 1] + 1;
-      while (end < joined.length &&
-          words[end] == key &&
-          isDivineNameMark(joined.codeUnitAt(end))) {
-        end++;
-      }
-      final inner = joined.substring(start, end);
-      final skeleton = divineNameSkeleton(inner);
-      if (skeleton == null || !divineNameSkeletonMatches(name.kind, skeleton)) {
-        continue;
-      }
-      final replaced = name.kind == DivineNameKind.hvyh
-          ? text.replaceHolyNames(inner, style: profile.holyNameStyle)
-          : resolveDivineNameMarkers(
-              '${divineNameMarkerOpen(name.kind)}$inner</span>',
-              substituteOtherNames: true,
-            );
-      if (replaced != inner) yield (start: start, end: end, text: replaced);
+    final nameStart = letters[name.letter];
+    var nameEnd = letters[last - 1] + 1;
+    while (nameEnd < to && isDivineNameMark(joined.codeUnitAt(nameEnd))) {
+      nameEnd++;
+    }
+    final inner = joined.substring(nameStart, nameEnd);
+    final skeleton = divineNameSkeleton(inner);
+    if (skeleton == null || !divineNameSkeletonMatches(name.kind, skeleton)) {
+      continue;
+    }
+    final replaced = name.kind == DivineNameKind.hvyh
+        ? text.replaceHolyNames(inner, style: profile.holyNameStyle)
+        : resolveDivineNameMarkers(
+            '${divineNameMarkerOpen(name.kind)}$inner</span>',
+            substituteOtherNames: true,
+          );
+    if (replaced != inner) {
+      yield (start: nameStart, end: nameEnd, text: replaced);
     }
   }
 }
