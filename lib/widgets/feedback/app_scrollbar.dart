@@ -134,11 +134,14 @@ class _ScrollbarGutterState extends State<ScrollbarGutter> {
   ScrollHoldController? _hold;
   Drag? _drag;
 
+  _EdgeThumbGesture? _edgeThumbGesture;
+
   @override
   void dispose() {
     _hold?.cancel();
     _drag?.cancel();
     _recognizer?.dispose();
+    _edgeThumbGesture?.dispose();
     _metricsChanged.dispose();
     super.dispose();
   }
@@ -189,8 +192,68 @@ class _ScrollbarGutterState extends State<ScrollbarGutter> {
   }
 
   void _onPointerDown(PointerDownEvent event) {
+    if (_startEdgeThumbGesture(event)) return;
     if (!_inGutter(event.position)) return;
     _dragRecognizer()?.addPointer(event);
+  }
+
+  ScrollPosition? _edgeThumbPosition() {
+    final controller =
+        widget.controller ?? PrimaryScrollController.maybeOf(context);
+    if (controller == null || controller.positions.length != 1) return null;
+    final position = controller.position;
+    if (!position.hasContentDimensions ||
+        position.axis != Axis.vertical ||
+        !position.minScrollExtent.isFinite ||
+        !position.maxScrollExtent.isFinite ||
+        position.minScrollExtent >= position.maxScrollExtent ||
+        !position.physics.shouldAcceptUserOffset(position)) {
+      return null;
+    }
+    return position;
+  }
+
+  bool _startEdgeThumbGesture(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.mouse ||
+        event.buttons != kPrimaryMouseButton ||
+        _edgeThumbGesture != null) {
+      return false;
+    }
+    final paint = _boxKey.currentContext
+        ?.findAncestorRenderObjectOfType<RenderCustomPaint>();
+    final painter = paint?.foregroundPainter;
+    if (paint == null || !paint.hasSize || painter is! ScrollbarPainter) {
+      return false;
+    }
+    final margin = painter.crossAxisMargin;
+    if (margin <= 0) return false;
+    final local = paint.globalToLocal(event.position);
+    final padding = painter.padding.resolve(painter.textDirection);
+    final onLeft = widget.side == ScrollbarOrientation.left;
+    final edge = onLeft ? padding.left : paint.size.width - padding.right;
+    final distance = onLeft ? local.dx - edge : edge - local.dx;
+    if (distance < 0 || distance > margin) return false;
+    final thumbCenter = onLeft
+        ? edge + margin + painter.thickness / 2
+        : edge - margin - painter.thickness / 2;
+    if (!painter.hitTestInteractive(local, event.kind) ||
+        painter.hitTestOnlyThumbInteractive(local, event.kind) ||
+        !painter.hitTestOnlyThumbInteractive(
+          Offset(thumbCenter, local.dy),
+          event.kind,
+        )) {
+      return false;
+    }
+    final position = _edgeThumbPosition();
+    if (position == null) return false;
+    (_edgeThumbGesture = _EdgeThumbGesture(
+      this,
+      paint,
+      painter,
+      position,
+      local.dy,
+    )).addPointer(event);
+    return true;
   }
 
   void _onPointerPanZoomStart(PointerPanZoomStartEvent event) {
@@ -294,6 +357,121 @@ class _ScrollbarGutterState extends State<ScrollbarGutter> {
 
 class _Signal extends ChangeNotifier {
   void notify() => notifyListeners();
+}
+
+/// זוכה בלחיצה בשולי האגודל במקום הקשת המסילה של [RawScrollbar].
+class _EdgeThumbGesture extends OneSequenceGestureRecognizer {
+  _EdgeThumbGesture(
+    this.owner,
+    this.paint,
+    this.painter,
+    this.position,
+    this.startY,
+  ) : _lastY = startY,
+      super(debugOwner: owner);
+
+  final _ScrollbarGutterState owner;
+  final RenderCustomPaint paint;
+  final ScrollbarPainter painter;
+  final ScrollPosition position;
+  final double startY;
+  double _lastY;
+  late double _startOffset;
+  ScrollHoldController? _hold;
+  Drag? _drag;
+
+  bool get _isCurrent =>
+      paint.attached &&
+      paint.foregroundPainter == painter &&
+      !painter.ignorePointer &&
+      position.context.notificationContext != null &&
+      identical(position, owner._edgeThumbPosition());
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolvePointer(event.pointer, GestureDisposition.accepted);
+  }
+
+  @override
+  void acceptGesture(int pointer) {
+    if (!_isCurrent) return;
+    _startOffset = painter.getThumbScrollOffset();
+    _hold = position.hold(() => _hold = null);
+  }
+
+  void _update(Offset globalPosition) {
+    if (_hold == null && _drag == null) return;
+    final local = paint.globalToLocal(globalPosition);
+    if (local.dy == _lastY) return;
+    final direction = axisDirectionIsReversed(position.axisDirection) ? -1 : 1;
+    final moved = (local.dy - startY) * direction;
+    var target = painter.getTrackToScroll(_startOffset + moved);
+    // אחרי שינוי מידות, תזוזה מהעדכון הקודם מונעת גלילה בכיוון ההפוך.
+    if ((target - position.pixels) * moved < 0) {
+      target =
+          position.pixels +
+          painter.getTrackToScroll((local.dy - _lastY) * direction);
+    }
+    if (!target.isFinite) return;
+    target = math.min(
+      math.max(target, position.minScrollExtent),
+      position.maxScrollExtent,
+    );
+    _lastY = local.dy;
+    final delta = (position.pixels - target) * direction;
+    if (delta == 0) return;
+    _drag ??= position.drag(
+      DragStartDetails(globalPosition: globalPosition, localPosition: local),
+      () => _drag = null,
+    );
+    _drag?.update(
+      DragUpdateDetails(
+        globalPosition: globalPosition,
+        localPosition: local,
+        delta: Offset(0, delta),
+        primaryDelta: delta,
+      ),
+    );
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent &&
+        event.buttons == kPrimaryMouseButton &&
+        _isCurrent) {
+      _update(event.position);
+    } else if (event is PointerMoveEvent ||
+        event is PointerUpEvent ||
+        event is PointerCancelEvent) {
+      if (event is PointerUpEvent && _isCurrent) {
+        _drag?.end(DragEndDetails(primaryVelocity: 0));
+      }
+      stopTrackingPointer(event.pointer);
+    }
+  }
+
+  @override
+  void rejectGesture(int pointer) => stopTrackingPointer(pointer);
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    owner._edgeThumbGesture = null;
+    dispose();
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    // בלי הקשר להתראות, ה-Scrollable כבר מנקה את הפעילות בעצמו בפירוק.
+    if (position.context.notificationContext != null) {
+      _hold?.cancel();
+      _drag?.cancel();
+    }
+  }
+
+  @override
+  String get debugDescription => 'scrollbar edge thumb press';
 }
 
 /// הריווח של הרצועה, שנקבע בפריסה לפי מה שהרשימה מדווחת אחריה.
