@@ -867,7 +867,7 @@ class _CombinedViewState extends State<CombinedView> {
   Map<int, String> _sectionMarkersByLine = const {};
 
   /// כותרות נושא (מבנה `Topic`) לפי lineIndex, שאינן כתובות בגוף הספר.
-  Map<int, List<String>> _sectionHeadingsByLine = const {};
+  Map<int, List<InlineSectionHeading>> _sectionHeadingsByLine = const {};
 
   // מנהל בחירת טקסט משופר
   late final TextSelectionManager _selectionManager;
@@ -3755,7 +3755,10 @@ class _CombinedViewState extends State<CombinedView> {
   );
 
   /// כותרות נושא/פרשה שמוזרקות מעל השורה, ברוחב עמודת הטקסט.
-  Widget _buildSectionHeadings(TextBookLoaded state, List<String> headings) {
+  Widget _buildSectionHeadings(
+    TextBookLoaded state,
+    List<InlineSectionHeading> headings,
+  ) {
     return LayoutBuilder(
       builder: (context, constraints) =>
           BlocBuilder<SettingsBloc, SettingsState>(
@@ -3783,7 +3786,7 @@ class _CombinedViewState extends State<CombinedView> {
   Widget _sectionHeadingsText(
     TextBookLoaded state,
     SettingsState settingsState,
-    List<String> headings,
+    List<InlineSectionHeading> headings,
   ) => SmartTextWidget(
     text: sectionHeadingsHtml(headings),
     settings: RenderSettings.fromProfile(

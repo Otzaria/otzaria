@@ -20,6 +20,7 @@ import 'package:otzaria/migration/models/category.dart' as migration_models;
 import 'package:otzaria/migration/models/line.dart' as migration_models;
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:otzaria/tools/dictionary/repository/db_dictionary_book_source.dart';
 import 'package:path/path.dart' as path;
@@ -159,7 +160,7 @@ void main() {
       final marks = await DatabaseLibraryProvider.instance
           .getInlineSectionMarksByLineIndex(_title, categoryId: categoryId);
       expect(marks.headings, {
-        10: [_topics[10]],
+        10: [(label: _topics[10]!, kind: InlineSectionHeadingKind.section)],
       });
     }
     expect(DbReadWorker.sentMessageCount - before, 2);

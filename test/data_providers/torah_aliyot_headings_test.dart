@@ -9,6 +9,8 @@ import 'package:sqlite3/sqlite3.dart' as sqlite3;
 const _title = 'בראשית';
 const _categoryId = 2;
 const _bookId = 1;
+const _section = InlineSectionHeadingKind.section;
+const _aliyah = InlineSectionHeadingKind.aliyah;
 
 /// תחילת בראשית כמו במסד (ספרייה v41): כותרת ספר, כותרת פרק, ופסוקים.
 const _lines = [
@@ -107,31 +109,117 @@ void main() {
 
       expect(marks.headings, {
         // הפרשה והעלייה הראשונה מעוגנות באותו פסוק — מעל כותרת הפרק שלפניו.
-        1: ['פרשת בראשית', 'ראשון'],
-        6: ['שני'],
-        7: ['פרשת נח', 'ראשון'],
+        1: [
+          (label: 'פרשת בראשית', kind: _section),
+          (label: 'ראשון', kind: _aliyah),
+        ],
+        6: [(label: 'שני', kind: _aliyah)],
+        7: [
+          (label: 'פרשת נח', kind: _section),
+          (label: 'ראשון', kind: _aliyah),
+        ],
       });
       expect(marks.markers, isEmpty);
     });
 
-    test('העלייה מסומנת כציון עדין, ולא ככותרת הפרשה', () {
-      final html = sectionHeadingsHtml(['פרשת בראשית', 'ראשון']);
+    test('רק עלייה מסומנת כציון עדין גם כשכותרת נושא נושאת את שמה', () {
+      final db = sqlite3.sqlite3.open(dbPath);
+      try {
+        db.execute("INSERT INTO alt_toc_structure VALUES (2, ?, 'Topic')", [
+          _bookId,
+        ]);
+        db.execute(
+          'INSERT INTO alt_toc_entry VALUES (6, 2, 2, 103, 0, 0), '
+          '(7, 2, 3, 106, 0, 0)',
+        );
+      } finally {
+        db.close();
+      }
+      final marks = DatabaseLibraryProvider.loadInlineSectionMarksForTesting(
+        dbPath: dbPath,
+        untrusted: true,
+        bookTitle: _title,
+        categoryId: _categoryId,
+      );
 
       expect(
-        html,
+        sectionHeadingsHtml(marks.headings[1]!),
         '<h3 class="$kSectionHeadingClass">פרשת בראשית</h3>'
         '<h3 class="$kSectionHeadingClass aliyah-heading">ראשון</h3>',
+      );
+      expect(
+        sectionHeadingsHtml(marks.headings[3]!),
+        '<h3 class="$kSectionHeadingClass">ראשון</h3>',
+      );
+      expect(
+        sectionHeadingsHtml(marks.headings[6]!),
+        '<h3 class="$kSectionHeadingClass">שני</h3>'
+        '<h3 class="$kSectionHeadingClass aliyah-heading">שני</h3>',
       );
     });
 
     test('ילד ברמה 1 שאינו שם עלייה אינו מוזרק', () {
       final db = sqlite3.sqlite3.open(dbPath);
       try {
-        db.execute("UPDATE tocText SET text = 'פסוק כה' WHERE id = 3");
+        db.execute("UPDATE tocText SET text = 'ענייני יום שני' WHERE id = 3");
       } finally {
         db.close();
       }
 
+      final marks = DatabaseLibraryProvider.loadInlineSectionMarksForTesting(
+        dbPath: dbPath,
+        bookTitle: _title,
+        categoryId: _categoryId,
+      );
+
+      expect(marks.headings.containsKey(6), isFalse);
+    });
+
+    for (final (source, label, lineIndex, content) in const [
+      (
+        'ויקרא כה, יג',
+        'שני',
+        5,
+        '(יג) בִּשְׁנַ֥ת הַיּוֹבֵ֖ל הַזֹּ֑את תָּשֻׁ֕בוּ אִ֖ישׁ אֶל־אֲחֻזָּתֽוֹ׃',
+      ),
+      (
+        'במדבר ז, מב',
+        'שישי',
+        6,
+        '(מב) בַּיּוֹם֙ הַשִּׁשִּׁ֔י נָשִׂ֖יא לִבְנֵ֣י גָ֑ד אֶלְיָסָ֖ף בֶּן־דְּעוּאֵֽל׃',
+      ),
+      ('מילה מודגשת בפני עצמה', 'שני', 6, '<b>שִׁנּוּי</b> וְהָאָרֶץ'),
+    ]) {
+      test('ציון העלייה נשמר מול טקסט דומה במקור ($source)', () {
+        final db = sqlite3.sqlite3.open(dbPath);
+        try {
+          db.execute('UPDATE tocText SET text = ? WHERE id = 3', [label]);
+          db.execute('UPDATE line SET content = ? WHERE lineIndex = ?', [
+            content,
+            lineIndex,
+          ]);
+        } finally {
+          db.close();
+        }
+        final marks = DatabaseLibraryProvider.loadInlineSectionMarksForTesting(
+          dbPath: dbPath,
+          bookTitle: _title,
+          categoryId: _categoryId,
+        );
+
+        expect(marks.headings[6], [(label: label, kind: _aliyah)]);
+      });
+    }
+
+    test('ציון עלייה מודפס בראש הפסוק אינו מוכפל', () {
+      final db = sqlite3.sqlite3.open(dbPath);
+      try {
+        db.execute('UPDATE line SET content = ? WHERE lineIndex = 6', [
+          '<small>שֵׁנִי</small> ${_lines[6]}',
+        ]);
+      } finally {
+        db.close();
+      }
       final marks = DatabaseLibraryProvider.loadInlineSectionMarksForTesting(
         dbPath: dbPath,
         bookTitle: _title,
