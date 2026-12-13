@@ -1219,9 +1219,9 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
           check: null,
           onTap: _clearAll,
         ),
-      // כמו "כל הספרים" שבלי סינון: תיבה אחת לכל הספרים והתיקיות שנמצאו,
-      // במקום לסמן אותם אחד-אחד (#6944).
-      if (treeResults.length > 1) _selectAllMatchesItem(tree, treeResults),
+      // "בחר הכל" לכל הספרים והתיקיות שנמצאו, במקום לסמן אותם אחד-אחד
+      // (#6944). כשכולם כבר מסומנים הוא נעלם, ו"נקה הכל" שמעליו נשאר.
+      if (treeResults.length > 1) ?_selectAllMatchesItem(tree, treeResults),
       for (final author in _authorResults)
         _MenuItem(
           label: author,
@@ -1257,29 +1257,27 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     ];
   }
 
-  _MenuItem _selectAllMatchesItem(
+  _MenuItem? _selectAllMatchesItem(
     ScopeTree tree,
     List<ScopeSearchResultItem> matches,
   ) {
-    // אב לפני צאצא: סימון אב מכסה את צאצאיו, וביטולו לפני הצאצא לא משאיר
-    // את אחיו של הצאצא מסומנים.
+    // אב לפני צאצא: סימון אב מכסה את צאצאיו.
     final facets = [for (final item in matches) item.facet]
       ..sort((a, b) => a.length.compareTo(b.length));
     final categoryPart = _categoryPart;
-    final covered = facets
-        .where((facet) => tree.isFacetCovered(facet, categoryPart))
-        .length;
+    if (facets.every((facet) => tree.isFacetCovered(facet, categoryPart))) {
+      return null;
+    }
     return _MenuItem(
-      label: 'סמן הכל',
+      label: 'בחר הכל',
       icon: FluentIcons.checkbox_checked_24_regular,
-      check: covered == facets.length ? true : (covered == 0 ? false : null),
-      onToggle: (select) {
+      check: null,
+      onTap: () {
         var next = Set<String>.of(_categoryPart);
         for (final facet in facets) {
-          if (tree.isFacetCovered(facet, next) == select) continue;
-          next = select
-              ? tree.selectFacet(facet, next)
-              : tree.deselectFacet(facet, next);
+          if (!tree.isFacetCovered(facet, next)) {
+            next = tree.selectFacet(facet, next);
+          }
         }
         _setCategorySelection(next);
       },
