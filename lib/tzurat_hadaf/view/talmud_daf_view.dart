@@ -35,6 +35,8 @@ import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
+import 'package:otzaria/core/messages/text_book_messages.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
@@ -57,6 +59,7 @@ class TalmudDafView extends StatelessWidget {
     this.focusKey,
     this.settingsKey,
     this.onTextSources,
+    this.onSegmentTap,
     this.onVisiblePagesChanged,
     this.onToggleCommentary,
     this.onPrint,
@@ -76,6 +79,7 @@ class TalmudDafView extends StatelessWidget {
     this.focusKey,
     this.settingsKey,
     this.onTextSources,
+    this.onSegmentTap,
     this.onVisiblePagesChanged,
     this.onToggleCommentary,
     this.onPrint,
@@ -101,6 +105,7 @@ class TalmudDafView extends StatelessWidget {
   final Object? focusKey;
   final String? settingsKey;
   final ValueChanged<List<DafTextSource>>? onTextSources;
+  final DafSegmentTap? onSegmentTap;
   final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
   final VoidCallback? onToggleCommentary;
   final Future<bool> Function(DafPrintJob)? onPrint;
@@ -139,6 +144,7 @@ class TalmudDafView extends StatelessWidget {
           focusKey: focusKey,
           settingsKey: settingsKey,
           onTextSources: onTextSources,
+          onSegmentTap: onSegmentTap,
           onVisiblePagesChanged: onVisiblePagesChanged,
           onToggleCommentary: onToggleCommentary,
           onPrint: onPrint,
@@ -165,6 +171,12 @@ class TalmudDafView extends StatelessWidget {
     );
   }
 }
+
+/// לחיצה בלי גרירה על קטע: מקורות הקטע, והאם נלחץ סימן הפניה (`mk`).
+typedef DafSegmentTap = void Function(
+  List<DafTextSource> sources, {
+  required bool isMark,
+});
 
 /// בקשה מבחוץ לעבור לעמוד במסכת. בקשה שמגיעה לפני שהמסכת נפתחה ממתינה עד
 /// הפתיחה; כל בקשה מבוצעת גם אם היא לאותו עמוד כמו הקודמת.
@@ -248,6 +260,7 @@ class TalmudDafPager extends StatefulWidget {
     this.focusKey,
     this.settingsKey,
     this.onTextSources,
+    this.onSegmentTap,
     this.onVisiblePagesChanged,
     this.onToggleCommentary,
     this.onPrint,
@@ -262,6 +275,7 @@ class TalmudDafPager extends StatefulWidget {
   final Object? focusKey;
   final String? settingsKey;
   final ValueChanged<List<DafTextSource>>? onTextSources;
+  final DafSegmentTap? onSegmentTap;
   final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
   final VoidCallback? onToggleCommentary;
   final Future<bool> Function(DafPrintJob)? onPrint;
@@ -291,7 +305,21 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   int _navigationRevision = 0;
   int? _scrollTarget;
   List<int> _continuousVisible = [];
-  static const _continuousBudget = 32;
+  static const _maxContinuousPages = 32;
+
+  /// כ-16 עמודים טיפוסיים (כ-6MB לעמוד מוכן); עמודים קטנים מקבלים יותר, עד התקרה.
+  static const continuousBytesBudget = 96 << 20;
+
+  /// כמה עמודים מותר להציג יחד בגלילה הרציפה, לפי הזיכרון של העמודים המוכנים.
+  int get continuousBudget {
+    final cache = _cacheOrNull;
+    final prepared = cache?.preparedCount ?? 0;
+    final perPage = prepared == 0 ? 6 << 20 : cache!.estimatedBytes ~/ prepared;
+    return (continuousBytesBudget ~/ math.max(1, perPage))
+        .clamp(2 * widget.prefetchRadius + 3, _maxContinuousPages)
+        .toInt();
+  }
+
   List<int> get _visiblePages => _mode == DafBookLayout.single
       ? (_continuousVisible.isEmpty ? [_ready.index] : _continuousVisible)
       : _spread.whereType<int>().toList();
@@ -306,16 +334,21 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   final _contextMenu = ContextMenuController();
   late DafSelectionController selection;
   FocusRepository? _focusRepository;
-  Timer? _styleTimer, _edgeTimer, _sourceTimer;
+  Timer? _styleTimer, _edgeTimer, _sourceTimer, _zoomSaveTimer;
+  double? _restoreScale;
   int _sourceRevision = 0;
   String? _reportedPages;
   Size _viewport = Size.zero;
   double? _lastAspect, _continuousBaseAspect;
   final _pageAspects = <int, double>{};
-  DafBookLayout _mode = DafBookLayout.single;
+  final _fontsChecked = <int>{};
+  DafBookLayout _mode = DafBookLayout.single,
+      _preferredMode = DafBookLayout.single;
   bool _dragging = false,
+      _tapOnMark = false,
       _movingAnchor = false,
       _fitPageMode = false,
+      _fitPending = true,
       _manualZoom = false;
   int? _mousePointer, _pressOnSelection;
   Offset? _dragGlobal, _pressAt;
@@ -346,6 +379,38 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       ? null
       : 'key-daf-layout-${widget.settingsKey}';
 
+  /// `width`, `page` או קנה מידה ידני, לפי ספר.
+  String? get _zoomKey =>
+      widget.settingsKey == null ? null : 'key-daf-zoom-${widget.settingsKey}';
+
+  void _restoreZoom() {
+    final key = _zoomKey;
+    final saved = key == null ? null : Settings.getValue<String>(key);
+    if (saved == 'page') _fitPageMode = true;
+    final scale = double.tryParse(saved ?? '');
+    if (scale != null && scale.isFinite && scale > 0) {
+      _manualZoom = true;
+      _restoreScale = scale;
+    }
+  }
+
+  void _scheduleZoomSave() {
+    if (_zoomKey == null || !Settings.isInitialized) return;
+    _zoomSaveTimer?.cancel();
+    _zoomSaveTimer = Timer(const Duration(milliseconds: 500), _saveZoom);
+  }
+
+  void _saveZoom() {
+    _zoomSaveTimer?.cancel();
+    _zoomSaveTimer = null;
+    final key = _zoomKey;
+    if (key == null || !Settings.isInitialized) return;
+    final value = _manualZoom
+        ? _scale.toStringAsFixed(3)
+        : (_fitPageMode ? 'page' : 'width');
+    unawaited(Settings.setValue<String>(key, value));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -356,7 +421,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       final saved = _preferenceKey == null
           ? null
           : Settings.getValue<String>(_preferenceKey!);
-      _mode =
+      _mode = _preferredMode =
           DafBookLayout.values.where((m) => m.name == saved).firstOrNull ??
           ((Settings.getValue<bool>(
                     SettingsRepository.keyPdfBookViewByDefault,
@@ -364,12 +429,14 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
                   false)
               ? DafBookLayout.cover
               : DafBookLayout.single);
+      _restoreZoom();
     }
     widget.commands?.attachNavigation(
       first: () => _go(0),
       previous: _previous,
       next: _next,
       last: () => _go(_ready.pages.length - 1),
+      step: _stepBy,
     );
     _transform.addListener(_syncViewports);
     _continuous.addListener(_syncViewports);
@@ -429,7 +496,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       loader: _pageLoader(token),
       style: style,
       radius: math.max(1, widget.prefetchRadius),
-      maxPages: math.max(_continuousBudget, 2 * widget.prefetchRadius + 1),
+      maxPages: math.max(_maxContinuousPages, 2 * widget.prefetchRadius + 1),
     );
     _loadTokens[cache] = token;
     return cache;
@@ -615,6 +682,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _styleTimer?.cancel();
     _edgeTimer?.cancel();
     _sourceTimer?.cancel();
+    if (_zoomSaveTimer != null) _saveZoom();
     widget.commands?.detachViewport();
     widget.commands?.detachNavigation();
     widget.commands?.detach(_requestPrint);
@@ -697,7 +765,15 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _reportNikud();
     for (final i in _visiblePages) {
       final page = _cache.peek(i);
-      if (page != null) selection.register(i, page.page);
+      if (page == null) continue;
+      selection.register(i, page.page);
+      if (_fontsChecked.add(i) &&
+          TalmudDafFontLoader.reportMissingFaces(
+            page.page.tract,
+            _cache.style.missingFaces(page.page),
+          )) {
+        UiSnack.showWarning(TextBookMessages.fixedPageFontsMissing);
+      }
     }
     if (_dragging &&
         _pendingEdge != null &&
@@ -718,6 +794,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         _cancelPendingEdge();
       }
     }
+    // ההתאמה הראשונה (כולל זו ששוחזרה) ממתינה למידות העמוד הראשון.
+    if (_fitPending) _applyFit();
     if (mounted) setState(() {});
   }
 
@@ -818,14 +896,22 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _go(_navigationSpread.whereType<int>().first - 1);
   }
 
+  void _stepBy(int delta) {
+    if (_mode != DafBookLayout.single && _bookTurn.isTurning) return;
+    final state = context.read<TalmudDafBloc>().state;
+    final index = state is TalmudDafReady ? state.index : _ready.index;
+    _go((index + delta).clamp(0, _ready.pages.length - 1));
+  }
+
   Future<void> _setMode(DafBookLayout mode) async {
     final latest = context.read<TalmudDafBloc>().state;
     final moved = latest is TalmudDafReady && latest.index != _ready.index;
     _navigationRevision++;
     _scrollTarget = null;
+    _preferredMode = mode;
     setState(() {
       if (latest is TalmudDafReady) _ready = latest;
-      _mode = mode;
+      _mode = _spreadsAllowed ? mode : DafBookLayout.single;
       _continuousVisible = [_ready.index];
       _reportedPages = null;
       _manualZoom = false;
@@ -834,6 +920,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _prepared();
     _applyFit();
     _reportCommands();
+    _scheduleZoomSave();
     if (moved) widget.onPageChanged?.call(_ready.current);
     _requestFocus();
     final key = _preferenceKey;
@@ -1096,6 +1183,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       return false;
     }
     selection.begin(h.$1, h.$2.element, h.$2.offset, word: word);
+    _tapOnMark = h.$2.isMark;
     _dragging = true;
     _movingAnchor = false;
     _dragGlobal = point;
@@ -1130,6 +1218,24 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (mounted) setState(() {});
     final point = _dragGlobal;
     if (point != null) _showCopyMenu(point);
+    if (selection.anchor != null && !selection.hasSelection) _reportTap();
+  }
+
+  void _reportTap() {
+    final tap = widget.onSegmentTap;
+    if (tap == null) return;
+    final revision = _sourceRevision, mark = _tapOnMark;
+    unawaited(
+      selection.selectedSources().then(
+        (sources) {
+          if (mounted && revision == _sourceRevision) {
+            tap(sources, isMark: mark);
+          }
+        },
+        // שגיאת טעינה כבר מדווחת דרך onTextSources.
+        onError: (Object _) {},
+      ),
+    );
   }
 
   void _onTapUp(TapUpDetails details) {
@@ -1190,9 +1296,12 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   void _applyFit() {
     final g = _geometry;
     if (g == null) return;
+    _fitPending = false;
     if (_manualZoom) {
       final t = _transform.value.getTranslation();
-      _setTransform(_scale.clamp(_minimumScale(g), maxScale), Offset(t.x, t.y));
+      final scale = _restoreScale ?? _scale;
+      _restoreScale = null;
+      _setTransform(scale.clamp(_minimumScale(g), maxScale), Offset(t.x, t.y));
       return;
     }
     final target = math.max(
@@ -1204,15 +1313,17 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
 
   void _fit(bool page) {
     _manualZoom = false;
+    _restoreScale = null;
     _fitPageMode = page;
     _applyFit();
     _requestFocus();
+    _scheduleZoomSave();
   }
 
   double _minimumScale(DafReaderGeometry g) => _mode == DafBookLayout.single
       ? math.max(
           math.min(.1, g.fitPage),
-          _viewport.height / (g.scene.height * (_continuousBudget - 2)),
+          _viewport.height / (g.scene.height * (continuousBudget - 2)),
         )
       : math.min(.1, g.fitPage);
 
@@ -1223,6 +1334,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final g = _geometry;
     if (g == null) return;
     _manualZoom = true;
+    _restoreScale = null;
+    _scheduleZoomSave();
     final s = _scale,
         next = (_scale * factor).clamp(_minimumScale(g), maxScale).toDouble();
     final t = _transform.value.getTranslation();
@@ -1261,10 +1374,31 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     });
   }
 
+  bool get _spreadsAllowed => !WindowClass.fromWidth(_viewport.width).isCompact;
+
+  /// נקרא בבניית הפריסה, לפני בניית העמודים, כדי שכפולה לא תצויר בחלון צר.
+  void _fitModeToViewport() {
+    final mode = _spreadsAllowed ? _preferredMode : DafBookLayout.single;
+    if (mode == _mode) return;
+    _navigationRevision++;
+    _scrollTarget = null;
+    _mode = mode;
+    _continuousVisible = [_ready.index];
+    _reportedPages = null;
+    _manualZoom = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focusVisibleCache();
+      _prepared();
+      _reportCommands();
+    });
+  }
+
   void _reportCommands() {
     final g = _geometry;
     widget.commands?.report(
       layout: _mode,
+      spreadsAllowed: _spreadsAllowed,
       scale: _scale,
       nextFitIsPage:
           g != null &&
@@ -1329,6 +1463,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
                     builder: (context, constraints) {
                       if (_viewport != constraints.biggest) {
                         _viewport = constraints.biggest;
+                        _fitModeToViewport();
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (mounted) _applyFit();
                         });
@@ -1627,7 +1762,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
             onPageChanged: (index) => _go(index, fromScroll: true),
             onVisiblePagesChanged: (indices) {
               if (!mounted || listEquals(indices, _continuousVisible)) return;
-              if (indices.length > _continuousBudget) {
+              if (indices.length > continuousBudget) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) _applyFit();
                 });

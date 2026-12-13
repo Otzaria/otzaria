@@ -17,6 +17,7 @@ import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
@@ -59,6 +60,8 @@ void main() {
     bool reducedMotion = false,
     TextDisplayProfile? textProfile,
     DafDivineNamesRepository? divineNames,
+    DafSegmentTap? onSegmentTap,
+    String? settingsKey,
   }) => MaterialApp(
     theme: _theme(brightness),
     builder: (context, child) => MediaQuery(
@@ -82,6 +85,8 @@ void main() {
             textProfile: textProfile,
             divineNames: divineNames,
             onPrint: onPrint,
+            onSegmentTap: onSegmentTap,
+            settingsKey: settingsKey,
             onPageChanged: changes.add,
           ),
         ),
@@ -698,6 +703,180 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('daf steps move two pages and stop at the edges', (
+    tester,
+  ) async {
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands));
+    await settle(tester);
+    expect(shownStem(tester), 'ב-ב');
+    commands.nextDaf();
+    await settle(tester);
+    expect(shownStem(tester), 'ג-ב');
+    commands.nextDaf();
+    await settle(tester);
+    commands.nextDaf();
+    await settle(tester);
+    expect(shownStem(tester), 'ד-ב');
+    commands.previousDaf();
+    await settle(tester);
+    expect(shownStem(tester), 'ג-ב');
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('continuous page budget follows the prepared pages memory', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app());
+    await settle(tester);
+    final state = pager(tester);
+    final cache = state.cache;
+    expect(cache.preparedCount, greaterThan(0));
+    final perPage = cache.estimatedBytes ~/ cache.preparedCount;
+    final budget = state.continuousBudget;
+    expect(budget, inInclusiveRange(5, 32));
+    expect(
+      budget == 5 ||
+          budget == 32 ||
+          budget * perPage <= TalmudDafPagerState.continuousBytesBudget,
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets(
+    'a click without drag reports its sources and whether it hit a mark',
+    (
+      tester,
+    ) async {
+      source = _MarkedSource();
+      final taps = <String>[];
+      await tester.pumpWidget(
+        app(
+          onSegmentTap: (sources, {required isMark}) =>
+              taps.add('${sources.map((s) => s.ref).join(',')} mark=$isMark'),
+        ),
+      );
+      await settle(tester);
+      final view = currentDafPageView(tester);
+      final page = tester.widget<DafPageView>(view).page;
+      final box = tester.renderObject<RenderBox>(view);
+      Offset point(int offset) => box.localToGlobal(
+        page.fromPage(
+          page.boxesForRange(0, offset, offset + 1).first.center,
+          box.size,
+        ),
+      );
+      final mark = page.page.elements[0].text.indexOf('*');
+      for (final offset in [1, mark]) {
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.down(point(offset));
+        await tester.pump();
+        await gesture.up();
+        await settle(tester);
+      }
+      expect(taps, ['ברכות ב: mark=false', 'ברכות ב: mark=true']);
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.down(point(0));
+      await tester.pump();
+      await gesture.moveTo(point(mark - 1));
+      await tester.pump();
+      await gesture.up();
+      await settle(tester);
+      expect(taps, hasLength(2), reason: 'a drag is a selection, not a tap');
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    },
+  );
+
+  testWidgets('zoom and fit mode are restored per book', (tester) async {
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands, settingsKey: 'zoom-a'));
+    await settle(tester);
+    commands.zoomIn();
+    await tester.pump(const Duration(milliseconds: 600));
+    final zoomed = pager(tester).transformationController.value
+        .getMaxScaleOnAxis();
+    expect(zoomed, greaterThan(1.1));
+    expect(
+      double.parse(Settings.getValue<String>('key-daf-zoom-zoom-a')!),
+      closeTo(zoomed, 0.001),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await tester.pumpWidget(app(commands: commands, settingsKey: 'zoom-a'));
+    await settle(tester);
+    expect(
+      pager(tester).transformationController.value.getMaxScaleOnAxis(),
+      closeTo(zoomed, 0.001),
+    );
+    commands.fitHeight();
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    expect(Settings.getValue<String>('key-daf-zoom-zoom-a'), 'page');
+    await tester.pumpWidget(app(commands: commands, settingsKey: 'zoom-b'));
+    await settle(tester);
+    expect(
+      pager(tester).transformationController.value.getMaxScaleOnAxis(),
+      1,
+      reason: 'another book opens fit to width',
+    );
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('a compact window shows the saved spread as continuous pages', (
+    tester,
+  ) async {
+    await Settings.setValue<String>('key-daf-layout-narrow', 'cover');
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(commands: commands, settingsKey: 'narrow'));
+    await settle(tester);
+    expect(commands.layout, DafBookLayout.single);
+    expect(commands.spreadsAllowed, isFalse);
+    commands.setLayout(DafBookLayout.pairs);
+    await settle(tester);
+    expect(commands.layout, DafBookLayout.single);
+    tester.view.physicalSize = const Size(1000, 800);
+    await settle(tester);
+    expect(commands.spreadsAllowed, isTrue);
+    expect(commands.layout, DafBookLayout.pairs);
+    expect(find.byType(DafPageView), findsNWidgets(2));
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('a page font the set lacks is reported once per edition', (
+    tester,
+  ) async {
+    TalmudDafFontLoader.debugReset();
+    addTearDown(TalmudDafFontLoader.debugReset);
+    source = _MissingFontSource();
+    await tester.pumpWidget(app());
+    await settle(tester);
+    expect(
+      TalmudDafFontLoader.reportMissingFaces('ברכות', {'NoSuchFace'}),
+      isFalse,
+      reason: 'the visible page already reported it',
+    );
+    expect(
+      TalmudDafFontLoader.reportMissingFaces('שבת', {'NoSuchFace'}),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
   testWidgets('opens the initial page, fit to width, and its neighbours', (
     tester,
   ) async {
@@ -1092,5 +1271,53 @@ class _VocalizedSource extends FakeDafSource {
       ];
     }
     return DafPage.fromJson(data);
+  }
+}
+
+/// שורה עם מקור מפורש וסימן הפניה (`mk`).
+class _MarkedSource extends FakeDafSource {
+  _MarkedSource()
+    : super({
+        'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
+      });
+  @override
+  Future<DafPage> load(DafPageRef ref) async {
+    loads.add(ref);
+    final data = pageJson(ref.tract, ref.page);
+    data['srcs'] = [
+      {'ref': 'ברכות ב:', 'title': 'ברכות', 'lineIndex': 3},
+    ];
+    ((data['els'] as List).single as Map)['runs'] = [
+      [
+        'שורה ראשונה ',
+        <String>[],
+        [0, 0],
+      ],
+      [
+        '*',
+        ['mk'],
+        [0, 2],
+      ],
+      [
+        ' סוף',
+        <String>[],
+        [0, 2],
+      ],
+    ];
+    return DafPage.fromJson(data);
+  }
+}
+
+class _MissingFontSource extends FakeDafSource {
+  _MissingFontSource()
+    : super({
+        'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
+      });
+  @override
+  Future<DafPage> load(DafPageRef ref) async {
+    loads.add(ref);
+    return DafPage.fromJson(
+      pageJson(ref.tract, ref.page)..['fonts'] = {'square': 'NoSuchFace'},
+    );
   }
 }

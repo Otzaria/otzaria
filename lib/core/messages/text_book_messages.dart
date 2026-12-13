@@ -3,6 +3,8 @@ abstract class TextBookMessages {
   // ── שמור וזכור ──────────────────────────────────────────────────────────
 
   static const String shamorZachorDataNotLoaded = 'נתוני שמור וזכור לא נטענו';
+  static const String fixedPageFontsMissing =
+      'חלק מגופני צורת הדף חסרים; ייתכן שהשורות לא יוצגו בדיוק כבדפוס';
   static const String bookNotFoundInDatabase = 'הספר לא נמצא במסד הנתונים';
   static const String bookNotFoundInShamorZachor = 'הספר לא נמצא בשמור וזכור';
   static const String onlyOfficialBooksSupportedInTracking =
