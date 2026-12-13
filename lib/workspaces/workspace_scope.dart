@@ -44,6 +44,13 @@ class WorkspaceScope {
         !existingIds.contains(itemWorkspaceId);
   }
 
+  /// מחיקה גורפת נוגעת רק בפריט של השולחן הפעיל או במשותף, לעולם לא ביתום:
+  /// רשימת השולחנות בחלון זה עלולה לפגר אחרי חלון אחר.
+  bool ownsOrShares(String? itemWorkspaceId) =>
+      activeId == null ||
+      isShared(itemWorkspaceId) ||
+      itemWorkspaceId == activeId;
+
   /// פריט משותף: לא משויך לשום שולחן.
   static bool isShared(String? itemWorkspaceId) =>
       itemWorkspaceId == null || itemWorkspaceId.isEmpty;

@@ -213,14 +213,25 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     // ושוב בתוך `apply` מול הרשימה הטרייה — כי חלון אחר יכול היה להוסיף
     // בדיוק את אותה סימנייה מאז שנטענה.
     final identity = bookmark.bookmarkIdentity;
-    if (state.bookmarks.any((b) => b.bookmarkIdentity == identity)) {
+    // סימנייה משותפת באותו מקום כבר מוצגת בשולחן, ולכן אינה מוכפלת.
+    final sharedIdentity = Bookmark(
+      ref: ref,
+      book: book,
+      index: index,
+      targetKind: targetKind,
+    ).bookmarkIdentity;
+    bool exists(Bookmark b) =>
+        b.bookmarkIdentity == identity ||
+        (workspaceId != null &&
+            workspaceId.isNotEmpty &&
+            WorkspaceScope.isShared(b.workspaceId) &&
+            b.bookmarkIdentity == sharedIdentity);
+    if (state.bookmarks.any(exists)) {
       return null;
     }
 
     return _applyBookmarks(
-      (current) => current.any((b) => b.bookmarkIdentity == identity)
-          ? current
-          : [...current, bookmark],
+      (current) => current.any(exists) ? current : [...current, bookmark],
       optimistic: [...state.bookmarks, bookmark],
     );
   }
@@ -277,7 +288,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
   /// מוחק את הסימניות שגלויות ב-[scope]; סימניות של שולחנות אחרים נשארות.
   void clearBookmarks({WorkspaceScope scope = WorkspaceScope.all}) {
     if (scope.activeId != null) {
-      bool keep(Bookmark b) => !scope.isVisible(b.workspaceId);
+      bool keep(Bookmark b) => !scope.ownsOrShares(b.workspaceId);
       List<Bookmark> remaining(List<Bookmark> current) =>
           current.where(keep).toList();
       unawaited(
@@ -387,7 +398,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     final targetIdentity = bookIdentity(book);
     bool keep(Bookmark b) =>
         bookIdentity(b.book) != targetIdentity ||
-        !scope.isVisible(b.workspaceId);
+        !scope.ownsOrShares(b.workspaceId);
     final remaining = state.bookmarks.where(keep).toList();
     if (remaining.length == state.bookmarks.length) return false;
     unawaited(
@@ -424,7 +435,9 @@ class BookmarkBloc extends Cubit<BookmarkState> {
       ];
     }
 
-    unawaited(_applyBookmarks(assigned, optimistic: assigned(state.bookmarks)));
-    return count;
+    final optimistic = assigned(state.bookmarks);
+    final skipped = state.bookmarks.length - optimistic.length;
+    unawaited(_applyBookmarks(assigned, optimistic: optimistic));
+    return count - skipped;
   }
 }

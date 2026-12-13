@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -76,6 +77,7 @@ class _BookmarkViewState extends State<BookmarkView> {
   /// כשרשימת הסימניות לא משתנה.
   List<Bookmark>? _cachedBookmarks;
   String? _cachedScopeId;
+  Set<String>? _cachedExistingIds;
   Map<String, int>? _cachedCountPerBook;
 
   final _dateGroups = BookmarkDateGroups();
@@ -104,7 +106,8 @@ class _BookmarkViewState extends State<BookmarkView> {
     WorkspaceScope scope,
   ) {
     if (identical(_cachedBookmarks, bookmarks) &&
-        _cachedScopeId == scope.activeId) {
+        _cachedScopeId == scope.activeId &&
+        setEquals(_cachedExistingIds, scope.existingIds)) {
       return _cachedCountPerBook!;
     }
     final counts = <String, int>{};
@@ -115,6 +118,7 @@ class _BookmarkViewState extends State<BookmarkView> {
     }
     _cachedBookmarks = bookmarks;
     _cachedScopeId = scope.activeId;
+    _cachedExistingIds = scope.existingIds;
     _cachedCountPerBook = counts;
     return counts;
   }
@@ -344,7 +348,6 @@ class _BookmarkViewState extends State<BookmarkView> {
         if (activeId != null && sharedCount > 0)
           IconButton(
             icon: const Icon(FluentIcons.folder_arrow_right_24_regular),
-            color: Theme.of(context).colorScheme.primary,
             tooltip: 'שייך את הסימניות המשותפות לשולחן עבודה זה',
             onPressed: () => _assignShared(context, activeId),
           ),

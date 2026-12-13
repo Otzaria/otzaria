@@ -471,7 +471,7 @@ void main() {
         expect(repo.clearCallCount, 1);
       });
 
-      test('מוחק רק את הגלוי בשולחן: משותפות ויתומות כן, אחרים לא', () async {
+      test('מוחק רק שלי ומשותפות; יתומה ושל אחר שורדות', () async {
         final bloc = await _makeBloc(
           initial: [
             _bookmark(ref: 'משותפת', index: 1),
@@ -486,7 +486,7 @@ void main() {
         );
         await Future<void>.delayed(Duration.zero);
 
-        expect(bloc.state.bookmarks.map((b) => b.ref), ['אחר']);
+        expect(bloc.state.bookmarks.map((b) => b.ref), ['אחר', 'יתומה']);
       });
     });
 
@@ -548,6 +548,20 @@ void main() {
       expect(bloc.state.bookmarks.single.workspaceId, 'a');
     });
 
+    test('סימנייה משותפת באותו מקום חוסמת הוספה בשולחן', () async {
+      final bloc = await _makeBloc(initial: [_bookmark()]);
+
+      final added = bloc.addBookmark(
+        ref: 'בראשית א',
+        book: _book(),
+        index: 0,
+        workspaceId: 'a',
+      );
+
+      expect(added, isFalse);
+      expect(bloc.state.bookmarks, hasLength(1));
+    });
+
     test('אותו מיקום בשני שולחנות אינו כפילות', () async {
       final bloc = await _makeBloc(
         initial: [_bookmark().copyWith(workspaceId: 'a')],
@@ -604,7 +618,7 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
 
-      expect(count, 2);
+      expect(count, 1);
       expect(
         bloc.state.bookmarks.map((b) => '${b.index}:${b.workspaceId}'),
         ['1:a', '2:a', '3:b'],
