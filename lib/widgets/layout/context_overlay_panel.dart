@@ -290,11 +290,18 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
         alignment: Alignment.center,
         children: [
           Center(
-            child: Text(
-              widget.title!,
-              style: Theme.of(
-                context,
-              ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+            // מקום לכפתור הסגירה משני הצדדים, כדי שכותרת ארוכה תישבר ולא תעלה עליו.
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: kMinInteractiveDimension,
+              ),
+              child: Text(
+                widget.title!,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ),
           Align(

@@ -308,6 +308,36 @@ void main() {
 
       expect(closed, isTrue);
     });
+
+    testWidgets('כותרת ארוכה לא עולה על כפתור הסגירה (#7151)', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: Stack(
+                children: [
+                  const SizedBox.expand(),
+                  ContextOverlayPanel(
+                    isOpen: true,
+                    onClose: () {},
+                    title: 'הגדרות תצוגת הספרים הגדרות תצוגת הספרים',
+                    child: const Text('תוכן'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final titleRect = tester.getRect(
+        find.text('הגדרות תצוגת הספרים הגדרות תצוגת הספרים'),
+      );
+      final buttonRect = tester.getRect(find.byTooltip('סגור'));
+      expect(titleRect.overlaps(buttonRect), isFalse);
+    });
   });
 
   group('ContextOverlayPanel — שוליים בחלון צר', () {
