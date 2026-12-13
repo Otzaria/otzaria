@@ -373,6 +373,130 @@ void main() {
     );
   });
 
+  group('הערות ספר ב-Word', () {
+    const prefix = ['<h1>ספר בדיקה</h1>', '<h2>פרק ראשון</h2>'];
+
+    String annotated(String start, String end, String body) =>
+        '$start<small><sup class="footnote-marker">1</sup></small>'
+        '<i class="footnote">$body</i>$end';
+
+    testWidgets('סימן חוזר מקושר במקומו ובאותו סימן בשני צדי ההערה', (
+      tester,
+    ) async {
+      _isolateSelectionMetadata();
+      final xml = XmlDocument.parse(
+        await _exportWord(
+          tester,
+          const TextDisplayProfile(),
+          book: [
+            ...prefix,
+            annotated('טקסט ראשון', 'סוף ראשון', 'גוף ראשון'),
+            annotated('טקסט שני', 'סוף שני', 'גוף שני'),
+          ],
+        ),
+      );
+      final refs = xml.findAllElements('w:footnoteReference').toList();
+      final notes = XmlDocument.parse(_lastWordFootnotesXml);
+      expect(refs.map((r) => r.getAttribute('w:id')).toSet(), hasLength(2));
+      for (final (index, ref) in refs.indexed) {
+        expect(ref.getAttribute('w:customMarkFollows'), '1');
+        final run = ref.parentElement!;
+        expect(run.findElements('w:t').single.innerText, '1');
+        final paragraph = run.parentElement!;
+        final ordinal = index == 0 ? 'ראשון' : 'שני';
+        expect(paragraph.findElements('w:r').map((r) => r.innerText), [
+          'טקסט $ordinal',
+          '1',
+          'סוף $ordinal',
+        ]);
+        final note = notes
+            .findAllElements('w:footnote')
+            .singleWhere(
+              (n) => n.getAttribute('w:id') == ref.getAttribute('w:id'),
+            );
+        expect(note.findAllElements('w:footnoteRef'), isEmpty);
+        expect(
+          note.findAllElements('w:t').map((r) => r.innerText).join(),
+          '1 גוף $ordinal',
+        );
+        expect(run.findAllElements('w:sz'), isNotEmpty);
+      }
+    });
+
+    testWidgets('שומר הדגשה, נטוי מקונן, שבירה וישויות', (tester) async {
+      _isolateSelectionMetadata();
+      await _exportWord(
+        tester,
+        const TextDisplayProfile(),
+        book: [
+          ...prefix,
+          annotated(
+            'מילה ראשונה',
+            'מילה שנייה',
+            'גוף <b>מודגש</b> <i>נטוי</i> אחריו<br>המשך &amp; &lt;x&gt;',
+          ),
+        ],
+      );
+      final footnotes = XmlDocument.parse(_lastWordFootnotesXml);
+      final text = footnotes
+          .findAllElements('w:t')
+          .map((t) => t.innerText)
+          .join();
+      expect(text, '1 גוף מודגש נטוי אחריוהמשך & <x>');
+      expect(footnotes.findAllElements('w:b'), hasLength(1));
+      expect(footnotes.findAllElements('w:i'), isNotEmpty);
+      expect(footnotes.findAllElements('w:br'), hasLength(1));
+    });
+
+    testWidgets('פרופיל הסתרה אינו מוסיף סימן נראה או בולע את המשך השורה', (
+      tester,
+    ) async {
+      _isolateSelectionMetadata();
+      final xml = XmlDocument.parse(
+        await _exportWord(
+          tester,
+          const TextDisplayProfile(anchorMarkers: MarkVisibility.hide),
+          book: [...prefix, annotated('לפני', 'אחרי', 'גוף הערה')],
+        ),
+      );
+      final ref = xml.findAllElements('w:footnoteReference').single;
+      expect(ref.getAttribute('w:customMarkFollows'), '1');
+      final run = ref.parentElement!;
+      expect(run.findElements('w:t').single.innerText, '\u200B');
+      expect(run.parentElement!.findElements('w:r').map((r) => r.innerText), [
+        'לפני',
+        '\u200B',
+        'אחרי',
+      ]);
+      final footnotes = XmlDocument.parse(_lastWordFootnotesXml);
+      expect(footnotes.findAllElements('w:footnoteRef'), isEmpty);
+      expect(
+        footnotes.findAllElements('w:t').map((t) => t.innerText).join(),
+        '\u200B גוף הערה',
+      );
+    });
+
+    testWidgets('שורה עם הערת ספר בלבד שומרת את תוכנה המילולי', (tester) async {
+      _isolateSelectionMetadata();
+      const body = '[{"insert":"מילולי ␞ &lt;דבר&gt;"}]';
+      final xml = XmlDocument.parse(
+        await _exportWord(
+          tester,
+          const TextDisplayProfile(),
+          book: [...prefix, '<i class="footnote">$body</i>'],
+        ),
+      );
+      expect(xml.findAllElements('w:footnoteReference'), hasLength(1));
+      final footnotes = XmlDocument.parse(_lastWordFootnotesXml);
+      final text = footnotes
+          .findAllElements('w:t')
+          .map((t) => t.innerText)
+          .join();
+      expect(text, contains('[{"insert":"מילולי ␞ <דבר>"}]'));
+      expect(footnotes.findAllElements('w:footnoteRef'), isEmpty);
+    });
+  });
+
   testWidgets('printing wait advances a queue released during native I/O', (
     tester,
   ) async {

@@ -53,9 +53,9 @@ void main() {
 
   test('ייצוא Word שומר את ה-HTML, בלי סמני השמות', () {
     final lines = textBookExportLines(request(), stripHtml: false);
-    expect(lines[1].text, 'בראשית ברא <b>אלקים</b>');
+    expect(lines[1], 'בראשית ברא <b>אלקים</b>');
     expect(
-      lines.map((line) => line.text).join(),
+      lines.join(),
       isNot(contains('divine-name')),
     );
   });
@@ -87,7 +87,7 @@ void main() {
     );
     expect(createTextBookTextExport(adnut), 'אמר אד-ני');
     expect(
-      textBookExportLines(adnut, stripHtml: false).single.text,
+      textBookExportLines(adnut, stripHtml: false).single,
       'אמר אד-⁠ני',
     );
   });
@@ -111,11 +111,10 @@ void main() {
       'בראשית\nבראשית ברא אלקים*\n* הערה מודגשת\nויאמר יקוק',
     );
 
-    // Word: השורה בלי גוף ההערה, וההערה כהערת שוליים.
+    // ב-Word הממיר מקבל HTML עם הסמן והגוף המעוצב.
     final word = textBookExportLines(withNote, stripHtml: false)[1];
-    expect(word.text, isNot(contains('class="footnote"')));
-    expect(word.text, contains('<sup class="footnote-marker">*</sup>'));
-    expect(word.notes, ['* הערה מודגשת']);
+    expect(word, contains('<sup class="footnote-marker">*</sup>'));
+    expect(word, contains('<i class="footnote">הערה <b>מודגשת</b></i>'));
   });
 
   test('הערה בגוף השורה (מסד ישן) — גם היא יוצאת מהשורה', () {
@@ -126,5 +125,26 @@ void main() {
       profile: const TextDisplayProfile(),
     );
     expect(createTextBookTextExport(inline), 'וחווה1ביום\n1 ראה בראשית');
+  });
+
+  test('ייצוא TXT ללא הערות שומר את עיבוד הרווחים הקיים', () {
+    final request = TextBookExportRequest(
+      rawContent: '  פתיחה  ואמצע  \n  \n\t<br>סיום  <br>  ',
+      profile: const TextDisplayProfile(),
+    );
+    expect(createTextBookTextExport(request), 'פתיחה  ואמצע\n\nסיום');
+  });
+
+  test('גוף הערה עם נטוי מקונן יוצא בשלמותו מהשורה ב-TXT', () {
+    final request = TextBookExportRequest(
+      rawContent:
+          'לפני<sup class="footnote-marker">1</sup>'
+          '<i class="footnote">גוף <i>נטוי</i> המשך הגוף</i>אחרי',
+      profile: const TextDisplayProfile(),
+    );
+    expect(
+      createTextBookTextExport(request),
+      'לפני1אחרי\n1 גוף נטוי המשך הגוף',
+    );
   });
 }

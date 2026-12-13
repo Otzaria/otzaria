@@ -354,16 +354,19 @@ void main() {
     });
   });
 
-  group('splitInlineNotes', () {
+  group('bookNotesForExport', () {
     test('השורה בלי גופי ההערות, וכל הערה עם הסימן שלה', () {
       const input =
           'א<sup>1</sup><i class="footnote">ראשונה</i>, '
           'ב<sup>2</sup><i class="footnote">שנייה</i>. ג<i class="footnote">בלי סימן</i>';
-      final split = splitInlineNotes(input);
-      expect(split.line, 'א<sup>1</sup>, ב<sup>2</sup>. ג');
-      expect(split.notes, [
-        '<sup>1</sup> ראשונה',
-        '<sup>2</sup> שנייה',
+      final notes = bookNotesForExport(input);
+      expect(
+        stripBookNotesForExport(input, notes),
+        'א<sup>1</sup>, ב<sup>2</sup>. ג',
+      );
+      expect(notes.map((note) => bookNotePlainText(input, note)), [
+        '1 ראשונה',
+        '2 שנייה',
         'בלי סימן',
       ]);
     });
@@ -372,16 +375,18 @@ void main() {
       const input =
           'וחווה<span><small><sup class="footnote-marker">1</sup></small></span>'
           '<i class="footnote">ביום השישי</i> – א׳';
-      final split = splitInlineNotes(input);
-      expect(split.line, isNot(contains('ביום השישי')));
-      expect(split.notes, ['<sup class="footnote-marker">1</sup> ביום השישי']);
+      final notes = bookNotesForExport(input);
+      expect(
+        stripBookNotesForExport(input, notes),
+        isNot(contains('ביום השישי')),
+      );
+      expect(bookNotePlainText(input, notes.single), '1 ביום השישי');
     });
 
     test('שורה בלי הערות — כפי שהיא', () {
       const input = 'שורה <i>רגילה</i>';
-      final split = splitInlineNotes(input);
-      expect(identical(split.line, input), isTrue);
-      expect(split.notes, isEmpty);
+      expect(identical(stripBookNotesForExport(input), input), isTrue);
+      expect(bookNotesForExport(input), isEmpty);
     });
   });
 

@@ -1271,7 +1271,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     final fontSize = this.fontSize;
 
     final bookName = stripHtmlIfNeeded(
-      stripInlineNotes(
+      stripBookNotesForExport(
         _applyTextTransforms(
           _withStoredLineData(linesInRange(dataString, 0, 1).first, 0),
         ),
@@ -1773,16 +1773,20 @@ class _PrintingScreenState extends State<PrintingScreen> {
               names: _divineNames,
             )
           : _withStoredLineData(rawLine, i);
-      // בשורה רק סימני ההערות, כמו בקורא; גופי ההערות מתחתיה (ב-Word: הערות שוליים).
-      final line = splitInlineNotes(_applyTextTransforms(preparedLine));
+      final line = _applyTextTransforms(preparedLine);
+      final notes = keepHtml
+          ? const <PrintBookNote>[]
+          : bookNotesForExport(line);
       blocks.add({
         'kind': 'text',
-        'text': keepHtml ? line.line : stripHtmlIfNeeded(line.line),
+        'text': keepHtml
+            ? line
+            : stripHtmlIfNeeded(stripBookNotesForExport(line, notes)),
       });
-      if (line.notes.isNotEmpty) {
+      if (notes.isNotEmpty) {
         blocks.add({'kind': 'noteTitle', 'title': 'הערות'});
-        for (final note in line.notes) {
-          blocks.add({'kind': 'note', 'text': stripHtmlIfNeeded(note).trim()});
+        for (final note in notes) {
+          blocks.add({'kind': 'note', 'text': bookNotePlainText(line, note)});
         }
       }
       blocks.addAll(commentaryBlocks);
@@ -1844,7 +1848,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     // שומרים את תגיות ה-HTML — WordExportService ממיר אותן לעיצוב במסמך
     final totalLines = _lineCounts.of(dataString);
     var bookName = stripHtmlIfNeeded(
-      stripInlineNotes(
+      stripBookNotesForExport(
         _applyTextTransforms(
           _withStoredLineData(linesInRange(dataString, 0, 1).first, 0),
         ),
@@ -2110,6 +2114,45 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
   }
 
+  static PrintBlock _withWordBookNotes(PrintBlock block) {
+    if (block.kind != PrintBlockKind.heading &&
+        block.kind != PrintBlockKind.text) {
+      return block;
+    }
+    final notes = bookNotesForExport(block.text);
+    if (notes.isEmpty) return block;
+    return PrintBlock(
+      kind: block.kind,
+      text: block.text,
+      headingLevel: block.headingLevel,
+      footnotes: block.footnotes,
+      sourceLink: block.sourceLink,
+      bookNotes: notes,
+    );
+  }
+
+  static Future<Uint8List> _renderWordDocument(
+    PreparedPrintDocument prepared, {
+    required bool extractBookNotes,
+    required PdfPageFormat format,
+    required bool isLandscape,
+    required double pageMargin,
+    required String fontFamily,
+    required double fontSize,
+  }) => Isolate.run(
+    () => WordExportService.createWordDocument(
+      title: prepared.bookName,
+      blocks: extractBookNotes
+          ? prepared.blocks.map(_withWordBookNotes).toList(growable: false)
+          : prepared.blocks,
+      format: format,
+      isLandscape: isLandscape,
+      pageMargin: pageMargin,
+      fontFamily: fontFamily,
+      fontSize: fontSize,
+    ),
+  );
+
   Future<bool> _saveToFile(_ExportFormat selectedFormat) async {
     final cancellation = _exportCancellation!;
     if (!mounted || cancellation.isCancelled) return false;
@@ -2165,9 +2208,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
       final String successMessage;
       if (selectedFormat == _ExportFormat.word) {
         final prepared = await _prepareWordDocument();
-        bytes = WordExportService.createWordDocument(
-          title: prepared.bookName,
-          blocks: prepared.blocks,
+        bytes = await _renderWordDocument(
+          prepared,
+          extractBookNotes: widget.prebuiltBlocks == null,
           format: format,
           isLandscape: orientation == pw.PageOrientation.landscape,
           pageMargin: pageMargin,

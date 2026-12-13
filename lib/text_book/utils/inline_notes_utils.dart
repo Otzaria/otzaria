@@ -6,13 +6,16 @@
 library;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
+import 'package:otzaria/printing/print_content_models.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
-import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show HolyNameStyle, stripHtmlIfNeeded;
 
 final RegExp _footnoteBodyRegExp = RegExp(
   r'<i\b[^>]*\bclass\s*=\s*"[^"]*\bfootnote\b[^"]*"[^>]*>(.*?)</i>',
@@ -247,15 +250,87 @@ String stripInlineNotes(String html, {List<int>? sourceOffsets}) {
   return result.toString();
 }
 
-/// מפריד את גופי ההערות מהשורה, להדפסה ולייצוא: בשורה נשאר רק ה-<sup>, וכל
-/// הערה חוזרת עם הסימן שלה (כמו [notesForLines]), לפי סדר הקריאה.
-({String line, List<String> notes}) splitInlineNotes(String html) {
-  if (!html.contains('footnote')) return (line: html, notes: const []);
-  final notes = [
-    for (final body in _footnoteBodies(html))
-      _inlineNoteHtml(html, body, acrossClosings: true),
-  ];
-  return (line: notes.isEmpty ? html : stripInlineNotes(html), notes: notes);
+final _exportNoteKeyword = RegExp('footnote', caseSensitive: false);
+
+bool _hasFootnoteClass(dom.Element element) =>
+    element.classes.any((name) => name.toLowerCase() == 'footnote');
+
+/// מיקומי הערות לייצוא ב-HTML אחרי החלת הפרופיל, כולל גופים עם תגיות מקוננות.
+List<PrintBookNote> bookNotesForExport(String html) {
+  if (!_exportNoteKeyword.hasMatch(html)) return const [];
+  final fragment = html_parser.parseFragment(html, generateSpans: true);
+  final markers = [
+    for (final marker in fragment.querySelectorAll('sup'))
+      if (marker.sourceSpan != null && marker.endSourceSpan != null)
+        (
+          start: marker.sourceSpan!.start.offset,
+          end: marker.endSourceSpan!.end.offset,
+        ),
+  ]..sort((a, b) => a.end.compareTo(b.end));
+  final bodies = [
+    for (final body in fragment.querySelectorAll('i'))
+      if (_hasFootnoteClass(body) &&
+          body.sourceSpan != null &&
+          body.endSourceSpan != null)
+        (
+          start: body.sourceSpan!.start.offset,
+          end: body.endSourceSpan!.end.offset,
+        ),
+  ]..sort((a, b) => a.start.compareTo(b.start));
+
+  final notes = <PrintBookNote>[];
+  var markerIndex = 0;
+  var previousBodyEnd = 0;
+  for (final body in bodies) {
+    if (body.start < previousBodyEnd) continue;
+    while (markerIndex < markers.length &&
+        markers[markerIndex].end <= body.start) {
+      markerIndex++;
+    }
+    final marker = markerIndex > 0 ? markers[markerIndex - 1] : null;
+    if (markerIndex < markers.length &&
+        markers[markerIndex].start < body.start) {
+      continue; // גוף בתוך סמן שייך לסמן.
+    }
+    final hasMarker =
+        marker != null &&
+        marker.start >= previousBodyEnd &&
+        html
+            .substring(marker.end, body.start)
+            .replaceAll(_inlineCloseTag, '')
+            .trim()
+            .isEmpty;
+    notes.add((
+      start: body.start,
+      end: body.end,
+      markerStart: hasMarker ? marker.start : null,
+      markerEnd: hasMarker ? marker.end : null,
+    ));
+    previousBodyEnd = body.end;
+  }
+  return notes;
+}
+
+/// מטקסט שעבר פרופיל ייצוא מסיר רק את גופי ההערות.
+String stripBookNotesForExport(String html, [List<PrintBookNote>? notes]) {
+  notes ??= bookNotesForExport(html);
+  if (notes.isEmpty) return html;
+  final line = StringBuffer();
+  var from = 0;
+  for (final note in notes) {
+    line.write(html.substring(from, note.start));
+    from = note.end;
+  }
+  return (line..write(html.substring(from))).toString();
+}
+
+/// גוף ההערה עם סימן המקור שלה בייצוא טקסט או PDF.
+String bookNotePlainText(String html, PrintBookNote note) {
+  final marker = note.markerStart == null
+      ? ''
+      : html.substring(note.markerStart!, note.markerEnd!);
+  final body = html.substring(note.start, note.end);
+  return stripHtmlIfNeeded('$marker $body').trim();
 }
 
 final _noteMarkerKeyword = RegExp(
@@ -391,17 +466,11 @@ List<String> notesForLines(
 }
 
 // lastIndexOf ולא regex עם $: אחרת נצמד רצף של <sup>-ים קודמים עם התוכן שביניהם.
-// [acrossClosings] — גם כשבין ה-</sup> לגוף יש רק תגי סגירה (סמן עטוף ב-<small>).
-String _inlineNoteHtml(
-  String line,
-  Match iMatch, {
-  bool acrossClosings = false,
-}) {
+String _inlineNoteHtml(String line, Match iMatch) {
   final body = iMatch.group(1) ?? '';
   final closeIdx = _precedingSupClose(line, iMatch.start);
   if (closeIdx >= 0) {
-    var tail = line.substring(closeIdx + _supCloseTag.length, iMatch.start);
-    if (acrossClosings) tail = tail.replaceAll(_inlineCloseTag, '');
+    final tail = line.substring(closeIdx + _supCloseTag.length, iMatch.start);
     if (tail.trim().isEmpty) {
       final openIdx = line.lastIndexOf('<sup', closeIdx);
       if (openIdx >= 0) {
