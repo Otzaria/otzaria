@@ -43,6 +43,7 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
   int _selectedTab = 2;
   PersonalNote? _selectedNote;
   String? _urlError;
+  String? _lineError;
 
   @override
   void dispose() {
@@ -77,8 +78,20 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
 
   void _submit() {
     if (_selectedTab == 0) {
-      final lineNumber = int.tryParse(_lineController.text.trim());
-      if (lineNumber == null || lineNumber <= 0) return;
+      final input = _lineController.text.trim();
+      final lineNumber = int.tryParse(input);
+      if (lineNumber == null || lineNumber <= 0) {
+        // קישור שהודבק כאן במקום בלשונית "הדבקת קישור" (#7254).
+        final uri = Uri.tryParse(input);
+        if (uri != null && _isValidPastedLink(uri)) {
+          Navigator.of(
+            context,
+          ).pop(PersonalNoteLinkTarget(label: _labelOr(input), url: input));
+        } else {
+          setState(() => _lineError = 'יש להזין מספר שורה או קישור');
+        }
+        return;
+      }
       final bookId = widget.bookId ?? '';
       final label = _labelOr('שורה $lineNumber');
       final url = Uri(
@@ -154,6 +167,7 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
                   _selectedTab = index;
                   _labelController.clear();
                   _urlError = null;
+                  _lineError = null;
                 });
               },
             ),
@@ -187,10 +201,14 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
                   RtlTextField(
                     controller: _lineController,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'מספר שורה',
                       isDense: true,
+                      errorText: _lineError,
                     ),
+                    onChanged: (_) {
+                      if (_lineError != null) setState(() => _lineError = null);
+                    },
                   ),
                   const SizedBox(height: AppTokens.spaceMD),
                   _buildLabelField(),

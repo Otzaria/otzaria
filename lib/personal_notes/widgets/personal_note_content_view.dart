@@ -229,8 +229,7 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
             showCursor: false,
             enableInteractiveSelection: widget.interactive,
             scrollable: false,
-            // בלי הרישום, Quill מוסיף https:// לפני otzaria:// בעת לחיצה.
-            customLinkPrefixes: const ['otzaria://', 'zayit://'],
+            customLinkPrefixes: personalNoteLinkPrefixes,
             onLaunchUrl: widget.onLinkTap,
           ),
         ),

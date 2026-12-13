@@ -605,6 +605,8 @@ void main() {
         ))?.contentPlain,
         'טיוטה $cycle',
       );
+      // עורך חדש באותה שורה ממשיך מהטיוטה; כל מחזור מתחיל ריק.
+      await drafts.clearDraft(bookId: 'test-book', lineNumber: 1);
     }
     await tester.pump(const Duration(seconds: 1));
     expect(closedDocuments, 30);

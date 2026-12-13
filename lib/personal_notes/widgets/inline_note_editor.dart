@@ -87,17 +87,32 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
     // שומרים את נקודת ההשוואה של העורך גם אם הכרטיס מתרענן בזמן עריכה.
     _saveExistingNote = widget.onSave;
     _draftVersion = _currentDraftVersion();
-    final initialContent = widget.initialContent.isNotEmpty
-        ? widget.initialContent
+    // הערה חדשה נמסרת עם התוכן מרגע פתיחתה. עורך שנבנה מחדש (מעבר לצורת
+    // הדף, חלונית נוספת) ממשיך מהטיוטה השמורה, כמו NoteTile בעריכת הערה.
+    final savedDraft = widget.note == null && widget.draftLineNumber != null
+        ? _draftService.readDraft(
+            bookId: widget.bookId,
+            categoryId: widget.categoryId,
+            lineNumber: widget.draftLineNumber,
+            pdfAnchor: widget.pdfAnchor,
+          )
+        : null;
+    final openingContent = savedDraft?.content ?? widget.initialContent;
+    final initialContent = openingContent.isNotEmpty
+        ? openingContent
         : (widget.note?.content ?? '');
-    final initialFormat = widget.initialContent.isNotEmpty
-        ? widget.initialFormat
+    final initialFormat = openingContent.isNotEmpty
+        ? (savedDraft?.contentFormat ?? widget.initialFormat)
         : (widget.note?.contentFormat ?? PersonalNoteContentFormat.plain);
     final originalNote = widget.note;
     _controller = buildPersonalNoteEditorController(
       initialContent: initialContent,
       initialFormat: initialFormat,
-      initialTags: widget.initialTags ?? originalNote?.tags ?? const [],
+      initialTags:
+          savedDraft?.tags ??
+          widget.initialTags ??
+          originalNote?.tags ??
+          const [],
       initialContentPlain:
           originalNote != null &&
               initialContent == originalNote.content &&

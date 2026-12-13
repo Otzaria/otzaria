@@ -15,6 +15,7 @@ import 'package:flutter_quill/quill_delta.dart' show Delta;
 import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_link_dialog.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_styles.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -661,6 +662,7 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
                                     AppSurfaces.card(context),
                                   ),
                                   autoFocus: widget.autofocus,
+                                  customLinkPrefixes: personalNoteLinkPrefixes,
                                   expands: false,
                                   padding: const EdgeInsets.all(
                                     AppTokens.spaceSMD,

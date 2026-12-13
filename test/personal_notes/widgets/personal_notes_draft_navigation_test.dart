@@ -396,6 +396,27 @@ void main() {
     },
   );
 
+  // #7254: מעבר לצורת הדף בונה את החלונית מחדש; העורך הציג את תוכן הפתיחה.
+  testWidgets('panel rebuilt mid-edit shows the saved draft, not the opening', (
+    tester,
+  ) async {
+    final host = await open(tester);
+    await replace(tester, 'טקסט שנכתב לפני מעבר תצוגה');
+
+    host.visible.value = false;
+    await tester.pumpAndSettle();
+    host.visible.value = true;
+    await tester.pumpAndSettle();
+
+    expect(
+      controller(tester).document.toPlainText().trim(),
+      'טקסט שנכתב לפני מעבר תצוגה',
+    );
+    expect((await readDraft())?.contentPlain, 'טקסט שנכתב לפני מעבר תצוגה');
+    expect(draftKeys(), hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('adaptive pane hide and show without Save keeps one live draft', (
     tester,
   ) async {

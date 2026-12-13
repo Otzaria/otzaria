@@ -73,6 +73,7 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
+import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/personal_notes/widgets/commentary_notes_section.dart';
@@ -1868,7 +1869,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
             if (!state.isCreatingNewNote) return;
             final textBookState = context.read<TextBookBloc>().state;
             if (textBookState is! TextBookLoaded) return;
-            if (state.newNoteBookId != textBookState.book.title) return;
+            if (state.newNoteBookId !=
+                personalNotesBookKey(textBookState.book)) {
+              return;
+            }
             _openLeftSidebarTab(kNotesTabIndex);
           },
         ),

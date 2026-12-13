@@ -141,7 +141,22 @@ class PersonalNoteDraftService {
     int? lineNumber,
     String? noteId,
     PdfNoteAnchor? pdfAnchor,
-  }) async {
+  }) async => readDraft(
+    bookId: bookId,
+    categoryId: categoryId,
+    lineNumber: lineNumber,
+    noteId: noteId,
+    pdfAnchor: pdfAnchor,
+  );
+
+  /// כמו [loadDraft], בלי המתנה — לעורך שנבנה מחדש באמצע עריכה.
+  PersonalNoteDraft? readDraft({
+    required String bookId,
+    int? categoryId,
+    int? lineNumber,
+    String? noteId,
+    PdfNoteAnchor? pdfAnchor,
+  }) {
     final key = _key(
       bookId,
       categoryId: categoryId,
