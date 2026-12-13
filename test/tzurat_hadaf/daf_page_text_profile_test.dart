@@ -134,14 +134,18 @@ void main() {
       expect(dafRunDisplayText('אמר רבא, שמע', profile), 'אמר רבא שמע');
     });
 
-    test('שאר שמות הקודש וציוני המפרשים אינם משנים טקסט', () {
-      const profile = TextDisplayProfile(
+    test('ציוני המפרשים אינם מוסתרים; שאר השמות רק לפי מופעי המסד', () {
+      const markers = TextDisplayProfile(
         holyName: HolyNameDisplay.asIs,
-        divineNames: DivineNamesDisplay.substitute,
         anchorMarkers: MarkVisibility.hide,
       );
-      expect(dafTextProfileChangesText(profile), isFalse);
-      expect(dafRunDisplayText('אֱלֹהִים (א)', profile), 'אֱלֹהִים (א)');
+      expect(dafTextProfileChangesText(markers), isFalse);
+      const names = TextDisplayProfile(
+        holyName: HolyNameDisplay.asIs,
+        divineNames: DivineNamesDisplay.substitute,
+      );
+      expect(dafTextProfileChangesText(names), isTrue);
+      expect(dafRunDisplayText('אֱלֹהִים (א)', names), 'אֱלֹהִים (א)');
     });
   });
 
