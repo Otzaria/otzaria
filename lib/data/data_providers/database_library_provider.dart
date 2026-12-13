@@ -1482,7 +1482,7 @@ Future<T> _runBookLoadInIsolate<T>(
 /// סמני חלוקה וכותרות נושא בגוף הטקסט של ספר, ממופתחים לפי `lineIndex`.
 /// [markers] — עלי `Simanim` (אותיות פסקה במדרש רבה, "א") ו-`Seifim`
 /// (סעיפים בנושאי-כלים ובשו"ע הרב, "סעיף ג"; מגרסת ספרייה 24).
-/// [headings] — רשומות `Topic`, פרשות, וימי חלוקה חודשית/שבועית וחמשת הספרים
+/// [headings] — רשומות `Topic`, פרשות ועליותיהן בחומש, וימי חלוקה חודשית/שבועית וחמשת הספרים
 /// בתהלים, רק כשאינם כבר גלויים בטקסט.
 InlineSectionMarks _loadInlineSectionMarksInIsolate({
   required ReadOnlyDbTarget target,
@@ -1551,7 +1551,8 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
     final headingRows = db.select(
       capabilities.hasSplitLineContent
           ? '''
-      SELECT s.key AS structureKey, l.lineIndex AS lineIndex, t.text AS label,
+      SELECT s.key AS structureKey, e.level AS level, l.lineIndex AS lineIndex,
+        t.text AS label,
         lc.content AS line0,
         (SELECT pc.content FROM line p JOIN line_content pc ON pc.id = p.id
           WHERE p.bookId = l.bookId AND p.lineIndex = l.lineIndex - 1) AS line1,
@@ -1564,11 +1565,13 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       LEFT JOIN line_content lc ON lc.id = l.id
       WHERE s.bookId = ?
         AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
+          OR (s.key = 'Parasha' AND e.level = 1)
           OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
       ORDER BY l.lineIndex, e.level
       '''
           : '''
-      SELECT s.key AS structureKey, l.lineIndex AS lineIndex, t.text AS label,
+      SELECT s.key AS structureKey, e.level AS level, l.lineIndex AS lineIndex,
+        t.text AS label,
         l.content AS line0,
         (SELECT p.content FROM line p
           WHERE p.bookId = l.bookId AND p.lineIndex = l.lineIndex - 1) AS line1,
@@ -1580,6 +1583,7 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN line l ON l.id = e.lineId
       WHERE s.bookId = ?
         AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
+          OR (s.key = 'Parasha' AND e.level = 1)
           OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
       ORDER BY l.lineIndex, e.level
       ''',
@@ -1599,6 +1603,9 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       final rawLabel = row['label'];
       if (lineIndex is! int || rawLabel is! String) continue;
       final label = switch (row['structureKey']) {
+        // רמה 1 — עליות ("ראשון", "שני"...); ילד אחר של פרשה אינו מוזרק.
+        'Parasha' when row['level'] == 1 =>
+          isAliyahLabel(rawLabel) ? rawLabel.trim() : null,
         'Parasha' => parashaHeadingLabel(rawLabel),
         kMonthlyCycleStructureKey => monthlyCycleHeadingLabel(rawLabel),
         _ => rawLabel,

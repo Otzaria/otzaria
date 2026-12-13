@@ -32,9 +32,33 @@ bool lineOpensWithSeifLetter(String? html, String label) {
 /// מחלקת ה-CSS של כותרת נושא מוזרקת (מבנה `Topic`), לעיצובה ברנדרר.
 const String kSectionHeadingClass = 'section-heading';
 
-/// כותרות הנושא שנפתחות בשורה, כל אחת כבלוק `<h3>`.
-String sectionHeadingsHtml(List<String> headings) =>
-    headings.map((h) => '<h3 class="$kSectionHeadingClass">$h</h3>').join();
+/// מחלקת ה-CSS של ציון עלייה בחומש ("ראשון", "שני"...), שמוצג עדין מכותרת.
+const String kAliyahHeadingClass = 'aliyah-heading';
+
+/// שמות העליות כפי שהם במבנה `Parasha` של החומש (ילדי הפרשה ברמה 1).
+const Set<String> kAliyahLabels = {
+  'ראשון',
+  'שני',
+  'שלישי',
+  'רביעי',
+  'חמישי',
+  'שישי',
+  'שביעי',
+  'מפטיר',
+};
+
+/// האם [label] הוא שם עלייה (ולא, למשל, "פסוק כה" שגם הוא ילד של פרשה).
+bool isAliyahLabel(String label) => kAliyahLabels.contains(label.trim());
+
+/// כותרות הנושא שנפתחות בשורה, כל אחת כבלוק `<h3>`. ציון עלייה מקבל גם
+/// [kAliyahHeadingClass].
+String sectionHeadingsHtml(List<String> headings) => headings
+    .map(
+      (h) => isAliyahLabel(h)
+          ? '<h3 class="$kSectionHeadingClass $kAliyahHeadingClass">$h</h3>'
+          : '<h3 class="$kSectionHeadingClass">$h</h3>',
+    )
+    .join();
 
 final RegExp _bracketPrefix = RegExp(r'^\s*\[[^\]]*\]\s*');
 
@@ -64,7 +88,7 @@ const String kMonthlyCycleStructureKey = '30 Day Cycle';
 bool isTehillimBookTitle(String title) => title == 'תהלים' || title == 'תהילים';
 
 /// מבני הכותרות החלופיות שכותרותיהם מוזרקות לגוף הטקסט
-/// ([buildSectionHeadings]).
+/// ([buildSectionHeadings]). ב-`Parasha` — הפרשה (רמה 0) והעליות שלה (רמה 1).
 bool injectsSectionHeadings(String structureKey, {String? bookTitle}) =>
     structureKey == 'Topic' ||
     structureKey == 'Parasha' ||
