@@ -513,6 +513,27 @@ void main() {
       expect(clipboard, isEmpty);
     });
 
+    testWidgets('תחום חסר או בלי מדידת בחירה שומר על ההגנה', (tester) async {
+      await tester.pumpWidget(
+        buildHarness(child: Text(_lines(_copyLimit + 1))),
+      );
+      final area = tester.state<AppSelectionAreaState>(
+        find.byType(AppSelectionArea),
+      );
+      final scope = Object();
+      area.addProtectionSource(
+        () async => const BookProtection(level: 1),
+        scope: scope,
+      );
+      await selectAll(tester);
+      await invokeCopy(tester);
+      expect(clipboard, isEmpty);
+
+      area.addProtectionScope(scope, () => null);
+      await invokeCopy(tester);
+      expect(clipboard, isEmpty);
+    });
+
     testWidgets('כפתור ההעתקה בסרגל המגע עובר דרך המגבלה', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(800, 1200);
