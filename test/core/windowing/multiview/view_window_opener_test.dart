@@ -183,7 +183,7 @@ void main() {
     bool mainFullscreen = false,
     bool keepsProcess = false,
   }) {
-    windows = FakeViewWindows(tester);
+    windows = FakeViewWindows(tester, native: native);
     sessions = store ?? _MemorySessions();
     mainVisible = true;
     mainRestores = 0;
@@ -191,7 +191,7 @@ void main() {
     mainShows = 0;
     return ViewWindowOpener(
       registry: windows.registry,
-      native: native ?? windows.native,
+      native: windows.native,
       sessions: sessions,
       isMainWindowVisible: () async => mainVisible,
       restoreMainWindow: () async {
@@ -711,6 +711,42 @@ void main() {
     );
     expect(windows.stubOf(bySlot[3]!).maximized, isTrue);
     expect(opener.pendingRestoreForTest, isEmpty);
+  });
+
+  testWidgets('שחזור גבולות קטנים מחיל שוב את המינימום אחרי המיקום', (
+    tester,
+  ) async {
+    final opener = makeOpener(tester, native: _DpiChangeNative());
+    await pumpHost(tester);
+    sessions.rows[2] = WindowSession(
+      slot: 2,
+      tabsJson: '[]',
+      currentIndex: 0,
+      boundsJson: const WindowBounds(
+        left: 10,
+        top: 20,
+        width: 320,
+        height: 240,
+        dpr: 1,
+      ).encode(),
+    );
+
+    await settle(tester, opener.restoreAllWindows([2]));
+
+    final entry = windows.registry.windows.single;
+    expect(
+      windows.stubOf(entry).constraintUpdates,
+      [
+        const BoxConstraints(minWidth: 420, minHeight: 400),
+        const BoxConstraints(minWidth: 420, minHeight: 400),
+      ],
+    );
+    expect(windows.native.events, [
+      'setConstraints:100',
+      'setWindowRect:100',
+      'setWindowRect:100',
+      'setConstraints:100',
+    ]);
   });
 
   testWidgets(
