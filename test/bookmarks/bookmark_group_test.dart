@@ -4,6 +4,7 @@ import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 // ─── Fake repository ─────────────────────────────────────────────────────────
 
@@ -59,9 +60,11 @@ BookmarkGroup _group({
   String? id,
   String name = 'פסחים דף ט',
   List<String> bookTitles = const ['ספר א', 'ספר ב'],
+  String? workspaceId,
 }) => BookmarkGroup(
   id: id,
   name: name,
+  workspaceId: workspaceId,
   items: bookTitles.map((t) => _bookmark(bookTitle: t)).toList(),
 );
 
@@ -182,6 +185,41 @@ void main() {
 
       bloc.renameGroup(group.id, '   ');
       expect(bloc.state.groups.single.name, 'חדש');
+    });
+
+    test('workspaceId של קבוצה עובר סיבוב JSON; בלעדיו המפתח נעדר', () {
+      final scoped = _group(workspaceId: 'a');
+      expect(BookmarkGroup.fromJson(scoped.toJson()).workspaceId, 'a');
+      expect(_group().toJson().containsKey('workspaceId'), isFalse);
+      expect(BookmarkGroup.fromJson(_group().toJson()).workspaceId, isNull);
+    });
+
+    test('findSimilarGroup מחפש רק בקבוצות השולחן והמשותפות', () async {
+      const scope = WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'});
+      final titles = ['פסחים', 'שו"ע', 'רמב"ם'];
+      final other = _group(bookTitles: titles, workspaceId: 'b');
+      final bloc = await _makeBloc(initial: [other]);
+      final incoming = _group(bookTitles: titles);
+
+      expect(
+        bloc.findSimilarGroup(incoming.bookIdentities, scope: scope),
+        isNull,
+      );
+
+      final own = _group(bookTitles: titles, workspaceId: 'a');
+      final shared = _group(bookTitles: titles);
+      final blocWithOwn = await _makeBloc(initial: [other, own]);
+      final blocWithShared = await _makeBloc(initial: [other, shared]);
+      expect(
+        blocWithOwn.findSimilarGroup(incoming.bookIdentities, scope: scope)?.id,
+        own.id,
+      );
+      expect(
+        blocWithShared
+            .findSimilarGroup(incoming.bookIdentities, scope: scope)
+            ?.id,
+        shared.id,
+      );
     });
 
     test('findSimilarGroup מזהה קבוצה זהה', () async {

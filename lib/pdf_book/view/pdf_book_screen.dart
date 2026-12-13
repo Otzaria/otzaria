@@ -153,6 +153,7 @@ import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 export 'package:otzaria/pdf_book/utils/pdf_book_layout.dart';
 export 'package:otzaria/pdf_book/utils/pdf_context_menu_builders.dart';
@@ -6208,6 +6209,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         ref: ref,
         book: widget.tab.book,
         index: index,
+        workspaceId: activeWorkspaceIdOf(context),
       );
       if (mounted) {
         UiSnack.show(

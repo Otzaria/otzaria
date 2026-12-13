@@ -9,6 +9,7 @@ import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 /// כל שינוי עובר דרך `mutate*` על הרשימה הטרייה, כדי לשמר כתיבות מחלונות אחרים.
 class BookmarkBloc extends Cubit<BookmarkState> {
@@ -116,6 +117,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     List<String>? commentatorsToShow,
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
+    String? workspaceId,
   }) async {
     final save = _addBookmark(
       ref: ref,
@@ -124,6 +126,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
       commentatorsToShow: commentatorsToShow,
       targetKind: targetKind,
       label: label,
+      workspaceId: workspaceId,
     );
     if (save == null) return false;
     return save;
@@ -136,6 +139,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     List<String>? commentatorsToShow,
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
+    String? workspaceId,
   }) {
     return _startBookmarkSave(
       _addBookmark(
@@ -145,6 +149,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
         commentatorsToShow: commentatorsToShow,
         targetKind: targetKind,
         label: label,
+        workspaceId: workspaceId,
       ),
     );
   }
@@ -156,6 +161,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     required int index,
     required List<String> commentatorsToShow,
     required String? pdfCommentatorsHeading,
+    String? workspaceId,
   }) => _startBookmarkSave(
     _addBookmark(
       ref: ref,
@@ -164,6 +170,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
       commentatorsToShow: commentatorsToShow,
       targetKind: BookmarkTargetKind.commentators,
       pdfCommentatorsHeading: pdfCommentatorsHeading,
+      workspaceId: workspaceId,
     ),
   );
 
@@ -182,6 +189,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
     String? pdfCommentatorsHeading,
+    String? workspaceId,
   }) {
     final bookmark = Bookmark(
       ref: ref,
@@ -192,6 +200,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
       targetKind: targetKind,
       label: label,
       pdfCommentatorsHeading: pdfCommentatorsHeading,
+      workspaceId: workspaceId,
       createdAt: DateTime.now(),
     );
     // כפילות נמדדת לפי זיהוי הספר + המיקום (index), כדי לאפשר מספר סימניות
@@ -204,14 +213,25 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     // ושוב בתוך `apply` מול הרשימה הטרייה — כי חלון אחר יכול היה להוסיף
     // בדיוק את אותה סימנייה מאז שנטענה.
     final identity = bookmark.bookmarkIdentity;
-    if (state.bookmarks.any((b) => b.bookmarkIdentity == identity)) {
+    // סימנייה משותפת באותו מקום כבר מוצגת בשולחן, ולכן אינה מוכפלת.
+    final sharedIdentity = Bookmark(
+      ref: ref,
+      book: book,
+      index: index,
+      targetKind: targetKind,
+    ).bookmarkIdentity;
+    bool exists(Bookmark b) =>
+        b.bookmarkIdentity == identity ||
+        (workspaceId != null &&
+            workspaceId.isNotEmpty &&
+            WorkspaceScope.isShared(b.workspaceId) &&
+            b.bookmarkIdentity == sharedIdentity);
+    if (state.bookmarks.any(exists)) {
       return null;
     }
 
     return _applyBookmarks(
-      (current) => current.any((b) => b.bookmarkIdentity == identity)
-          ? current
-          : [...current, bookmark],
+      (current) => current.any(exists) ? current : [...current, bookmark],
       optimistic: [...state.bookmarks, bookmark],
     );
   }
@@ -265,7 +285,17 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     );
   }
 
-  void clearBookmarks() {
+  /// מוחק את הסימניות של השולחן הפעיל ואת המשותפות.
+  void clearBookmarks({WorkspaceScope scope = WorkspaceScope.all}) {
+    if (scope.activeId != null) {
+      bool keep(Bookmark b) => !scope.ownsOrShares(b.workspaceId);
+      List<Bookmark> remaining(List<Bookmark> current) =>
+          current.where(keep).toList();
+      unawaited(
+        _applyBookmarks(remaining, optimistic: remaining(state.bookmarks)),
+      );
+      return;
+    }
     _bookmarksGeneration++;
     // דריסה מכוונת: "מחק את כל הסימניות" פירושו הכול.
     _repository
@@ -287,10 +317,14 @@ class BookmarkBloc extends Cubit<BookmarkState> {
 
   /// מחזיר את הקבוצה הקיימת הדומה ביותר לקבוצת ספרים בעלת הזהויות
   /// [identities], או null אם אף קבוצה אינה חופפת ברוב ספריה.
-  BookmarkGroup? findSimilarGroup(Set<String> identities) {
+  BookmarkGroup? findSimilarGroup(
+    Set<String> identities, {
+    WorkspaceScope scope = WorkspaceScope.all,
+  }) {
     BookmarkGroup? best;
     var bestOverlap = 0.0;
     for (final group in state.groups) {
+      if (!scope.isVisible(group.workspaceId)) continue;
       final overlap = group.overlapWith(identities);
       if (overlap >= _groupOverlapThreshold && overlap > bestOverlap) {
         best = group;
@@ -357,20 +391,50 @@ class BookmarkBloc extends Cubit<BookmarkState> {
   ///
   /// מחזיר true אם נמחקה לפחות סימניה אחת, false אם לא היו סימניות תואמות.
   /// מאפשר ל-UI להימנע מהודעת הצלחה מטעה כשלא בוצעה מחיקה בפועל.
-  bool clearBookmarksForBook(Book book) {
+  bool clearBookmarksForBook(
+    Book book, {
+    WorkspaceScope scope = WorkspaceScope.all,
+  }) {
     final targetIdentity = bookIdentity(book);
-    final remaining = state.bookmarks
-        .where((b) => bookIdentity(b.book) != targetIdentity)
-        .toList();
+    bool keep(Bookmark b) =>
+        bookIdentity(b.book) != targetIdentity ||
+        !scope.ownsOrShares(b.workspaceId);
+    final remaining = state.bookmarks.where(keep).toList();
     if (remaining.length == state.bookmarks.length) return false;
     unawaited(
       _applyBookmarks(
-        (current) => current
-            .where((b) => bookIdentity(b.book) != targetIdentity)
-            .toList(),
+        (current) => current.where(keep).toList(),
         optimistic: remaining,
       ),
     );
     return true;
+  }
+
+  /// משייך סימניות משותפות ומחזיר כמה נשמרו, או null בכשל שמירה.
+  Future<int?> assignSharedBookmarks(String workspaceId) async {
+    ({List<Bookmark> items, int count}) assigned(List<Bookmark> current) {
+      final taken = {
+        for (final b in current)
+          if (b.workspaceId == workspaceId) b.bookmarkIdentity,
+      };
+      var count = 0;
+      final items = current.map((b) {
+        if (!WorkspaceScope.isShared(b.workspaceId)) return b;
+        final moved = b.copyWith(workspaceId: workspaceId);
+        // סימנייה משותפת שמתנגשת עשויה לשמור תיאור או מפרשים אחרים.
+        if (!taken.add(moved.bookmarkIdentity)) return b;
+        count++;
+        return moved;
+      }).toList();
+      return (items: items, count: count);
+    }
+
+    var count = 0;
+    final saved = await _applyBookmarks((current) {
+      final result = assigned(current);
+      count = result.count;
+      return result.items;
+    }, optimistic: assigned(state.bookmarks).items);
+    return saved ? count : null;
   }
 }
