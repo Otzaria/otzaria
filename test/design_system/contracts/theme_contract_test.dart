@@ -115,6 +115,12 @@ void main() {
         );
       });
 
+      test('ב-$brightness: סרגל ניווט תחתון ובורר שעה בפינות 8', () {
+        final theme = appTheme(brightness);
+        expect(theme.navigationBarTheme.indicatorShape, AppTokens.roundedShape);
+        expect(theme.timePickerTheme.shape, AppTokens.roundedShape);
+      });
+
       test('ב-$brightness: תפריטים, בועות מידע ולשוניות', () {
         final theme = appTheme(brightness);
         final cs = theme.colorScheme;
