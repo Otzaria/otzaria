@@ -32,6 +32,7 @@ import 'package:otzaria/text_book/view/page_shape/page_shape_settings_panel.dart
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
@@ -2083,6 +2084,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   int? _lastReferenceMainLine;
   int _initialSyncAttempts = 0; // ניסיונות סנכרון ראשוני עד שה-controller מחובר
   List<Link>? _lastLinks; // לדידוב: מסנן מחדש רק כשהקישורים השתנו
+  bool _showsNoCommentary = false; // ראו _noCommentaryHere
   StreamSubscription<TextBookState>? _blocSubscription;
   Set<int> _highlightedIndices = {}; // אינדקסים להדגשה
   bool _highlightEnabled = false;
@@ -2669,7 +2671,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     // חייב להשתמש באותו חישוב כמו _syncWithMainText, אחרת ה-preview ייטען
     // בחלון קטן סביב יעד אחר, והסנכרון השוטף לא יוכל לגלול ליעד כי הוא
     // מחוץ לחלון שנטען.
-    return _syncIndex.targetIndexFor(logicalIndex);
+    return _syncIndex.targetIndexFor(
+      logicalIndex,
+      sourceRange: _commentarySourceRange(state),
+    );
   }
 
   Future<_LoadedCommentaryData?> _fetchFullCommentaryData(
@@ -3011,7 +3016,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
         return;
       }
 
-      if (_initialSyncAttempts >= 10) {
+      // בלי רשימה אין למה לחכות; היציאה מ"אין פירוש כאן" מתזמנת מחדש.
+      if (_showsNoCommentary || _initialSyncAttempts >= 10) {
         return;
       }
       _initialSyncAttempts++;
@@ -3021,10 +3027,16 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
 
   /// סנכרון המפרש עם הטקסט הראשי
   void _syncWithMainText(TextBookLoaded state) {
-    // אם אין תוכן או אין קישורים - אין מה לסנכרן
-    if (_content == null || _content!.isEmpty || _relevantLinks.isEmpty) {
-      return;
+    // אם אין תוכן - אין מה לסנכרן
+    if (_content == null || _content!.isEmpty) return;
+
+    // הטור עובר בין הטקסט ל"אין פירוש כאן" גם בגלילה, שאינה בונה אותו מחדש.
+    final sourceRange = _commentarySourceRange(state);
+    final noCommentary = _noCommentaryHere(state, sourceRange);
+    if (noCommentary != _showsNoCommentary) {
+      setState(() => _setNoCommentaryHere(noCommentary));
     }
+    if (noCommentary || _relevantLinks.isEmpty) return;
 
     // אם ה-ScrollController עדיין לא מחובר, נדחה את הסנכרון
     if (!_scrollController.isAttached) {
@@ -3041,7 +3053,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
         : CommentarySyncHelper.getLogicalIndex(currentMainIndex, state.content);
 
     // חישוב האינדקס היעד במפרש — היצמדות לקישור הקודם הקרוב ביותר
-    final targetIndex = _syncIndex.targetIndexFor(logicalIndex);
+    final targetIndex = _syncIndex.targetIndexFor(
+      logicalIndex,
+      sourceRange: sourceRange,
+    );
 
     // אם אין קישור - לא מזיזים את המפרש
     if (targetIndex == null) {
@@ -3162,6 +3177,22 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       buildWhen: shouldRebuildIgnoringSelection,
       loadingWidget: const SizedBox(),
       builder: (context, state) {
+        // סינון הבנייה מדלג על פליטות גלילה, לכן קוראים את המצב החי.
+        final current = context.read<TextBookBloc>().state;
+        if (current is TextBookLoaded) {
+          _setNoCommentaryHere(
+            _noCommentaryHere(current, _commentarySourceRange(current)),
+          );
+        }
+        if (_showsNoCommentary) {
+          return Container(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: OtzariaEmptyState(
+              isCompact: true,
+              title: 'אין ${widget.commentatorName} בקטע זה',
+            ),
+          );
+        }
         return BlocBuilder<SettingsBloc, SettingsState>(
           builder: (context, settingsState) {
             // רק המפרשים התחתונים משתמשים בגופן שנבחר בדיאלוג צורת הדף;
@@ -3210,6 +3241,44 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
         );
       },
     );
+  }
+
+  /// שולי הסנכרון שמכוסים גם כשהגלילה עדיין מתחת לסף הטעינה מחדש.
+  ({int start, int end})? _commentarySourceRange(TextBookLoaded state) {
+    final visible = state.visibleIndices;
+    if (_isNotesColumn || _superLinks != null || visible.isEmpty) return null;
+    const reload = TextBookBloc.linksReloadThresholdLines;
+    return (
+      start: math.max(
+        0,
+        visible.reduce(math.min) - TextBookBloc.linkLookBehindLines + reload,
+      ),
+      end: visible.reduce(math.max) + TextBookBloc.linkLookAheadLines - reload,
+    );
+  }
+
+  bool _noCommentaryHere(
+    TextBookLoaded state,
+    ({int start, int end})? range,
+  ) {
+    if (range == null) return false;
+    if (!identical(_lastLinks, state.links)) _refreshRelevantLinks(state);
+    if (_syncIndex.hasSourceBetween(range.start, range.end)) return false;
+    return _showsNoCommentary ||
+        context.read<TextBookBloc>().hasLoadedCommentaryRange(
+          widget.commentatorName,
+          range.start,
+          range.end,
+        );
+  }
+
+  void _setNoCommentaryHere(bool value) {
+    if (value == _showsNoCommentary) return;
+    _showsNoCommentary = value;
+    // הרשימה נבנית מחדש מאינדקס 0, והסנכרון הבא חייב לקפוץ ליעד.
+    _lastSyncedIndex = null;
+    _lastSyncedMainIndex = null;
+    if (!value) _scheduleInitialSync();
   }
 
   void _switchCommentator(String replacement) {
