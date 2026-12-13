@@ -336,7 +336,7 @@ void main() {
       'completed_unverified',
     ]);
     expect(l.last['final'], isTrue);
-    expect(l.last['message'], LibraryMessages.mirrorUpdateCompletedUnverified);
+    expect(l.last['message'], LibraryMessages.libraryUpdateStoppedUnverified);
   });
 
   for (final install in [false, true]) {

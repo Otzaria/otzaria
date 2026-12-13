@@ -106,20 +106,27 @@ const int _kCategoryBooksCap = 500;
 const int _kSearchGridBooksCap = 100;
 
 /// הסמל בכפתור עדכון הספרייה. מצב מנותק מקבל סמל משלו — כך המשתמש יודע
-/// שהעדכון לא רץ, בלי הודעת שגיאה קופצת שאין לו מה לעשות איתה.
+/// שהעדכון לא רץ, בלי הודעת שגיאה קופצת שאין לו מה לעשות איתה. עדכון שנעצר
+/// בגרסת ביניים לא מאומתת ([appliedUnverified]) אינו מוצג כהצלחה.
 @visibleForTesting
-IconData libraryUpdateButtonIcon(LibraryUpdateStatus status) =>
-    switch (status) {
-      LibraryUpdateStatus.completed => FluentIcons.checkmark_circle_24_regular,
-      LibraryUpdateStatus.disconnected => FluentIcons.cloud_off_24_regular,
-      LibraryUpdateStatus.error => FluentIcons.error_circle_24_regular,
-      _ => FluentIcons.arrow_sync_24_regular,
-    };
+IconData libraryUpdateButtonIcon(
+  LibraryUpdateStatus status, {
+  bool appliedUnverified = false,
+}) => switch (status) {
+  LibraryUpdateStatus.completed when appliedUnverified =>
+    FluentIcons.warning_24_regular,
+  LibraryUpdateStatus.completed => FluentIcons.checkmark_circle_24_regular,
+  LibraryUpdateStatus.disconnected => FluentIcons.cloud_off_24_regular,
+  LibraryUpdateStatus.error => FluentIcons.error_circle_24_regular,
+  _ => FluentIcons.arrow_sync_24_regular,
+};
 
 /// התיאור (tooltip) של כפתור עדכון הספרייה.
 @visibleForTesting
 String libraryUpdateButtonTooltip(LibraryUpdateState state) =>
     switch (state.status) {
+      LibraryUpdateStatus.completed when state.appliedUnverified =>
+        state.message,
       LibraryUpdateStatus.completed =>
         state.hasUpdate ? 'העדכון הושלם' : 'הספרייה מעודכנת',
       LibraryUpdateStatus.error => 'שגיאה בעדכון - לחץ לנסות שוב',
@@ -1593,7 +1600,10 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           return BarButton.icon(
             compact: compact,
             tooltip: ctx.settingsText(libraryUpdateButtonTooltip(state)),
-            icon: libraryUpdateButtonIcon(state.status),
+            icon: libraryUpdateButtonIcon(
+              state.status,
+              appliedUnverified: state.appliedUnverified,
+            ),
             // ספינר מסתובב בזמן עדכון — אינדיקציית פעילות רציפה (ticker עצמאי),
             // כי בשלב ה-apply הארוך אין שינויי state שיבנו מחדש את הכפתור.
             iconWidget: isBusy ? const LoadingIndicator.inline() : null,

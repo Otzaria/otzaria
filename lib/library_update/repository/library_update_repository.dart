@@ -36,6 +36,7 @@ import '../services/library_update_timings.dart';
 import '../services/streaming_patch_downloader.dart';
 import '../services/update_sqlite_setup.dart';
 
+export 'library_chain_verification.dart' show LibraryChainVerification;
 export 'library_update_pipeline.dart' show LibraryUpdatePipeline;
 export 'library_update_plans.dart';
 
@@ -280,6 +281,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   /// מדיניות הכנת ה-patches של הריצה; המקור קובע אותה, לא הריפוזיטורי.
   final LibraryUpdatePipeline pipeline;
 
+  /// מתי נבדק ה-hash של המסד לאורך שרשרת. ברירת המחדל, לרשת ולכונן כאחד:
+  /// אימות מלא אחד בצעד האחרון, וסימון `.unverified` עד שהוא עובר (#6854).
+  final LibraryChainVerification chainVerification;
+
   LibraryUpdateRepository({
     required this.plans,
     this.versionReader = const LocalDbVersionReader(),
@@ -300,6 +305,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     bool? isAndroid,
     this.lockPolicy = const LibraryUpdateLockPolicy(),
     this.pipeline = LibraryUpdatePipeline.sequential,
+    this.chainVerification = LibraryChainVerification.onceOnLastStep,
   }) : isAndroid = isAndroid ?? Platform.isAndroid,
        fullDbSizeProbe = fullDbSizeProbe ?? probeReleaseDbSize,
        dbPathProvider = dbPathProvider ?? DatabaseConstants.getDatabasePath,
@@ -511,7 +517,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         ? 'unverified (marker v${markerVersion ?? '?'})'
         : 'trusted';
     timings.describe(
-      'verification: ${pipeline.chainVerification.name}, '
+      'verification: ${chainVerification.name}, '
       'start state: $startState',
     );
     // לפני בדיקת המקום: patch של תוכנית אחרת שנשאר בקאש תופס גיגה-בייטים
@@ -526,7 +532,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       timings: timings,
       progress: progress,
       isCancelled: isCancelled,
-      verification: pipeline.chainVerification,
+      verification: chainVerification,
       startsUnverified: startsUnverified,
       hintFile: hintFile,
       tableBytesFile: tableBytesFile,

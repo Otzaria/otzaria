@@ -7,6 +7,20 @@ import 'package:seforim_library_updater/seforim_library_updater.dart';
 
 void main() {
   group('libraryUpdateButtonIcon', () {
+    test('עדכון שנעצר בגרסת ביניים לא מאומתת מקבל סמל אזהרה', () {
+      expect(
+        libraryUpdateButtonIcon(
+          LibraryUpdateStatus.completed,
+          appliedUnverified: true,
+        ),
+        FluentIcons.warning_24_regular,
+      );
+      expect(
+        libraryUpdateButtonIcon(LibraryUpdateStatus.completed),
+        FluentIcons.checkmark_circle_24_regular,
+      );
+    });
+
     test('סמל המנותק שונה מסמל העדכון הרגיל ומסמל הסיום', () {
       final offline = libraryUpdateButtonIcon(LibraryUpdateStatus.disconnected);
 
@@ -48,6 +62,26 @@ void main() {
       );
 
       expect(libraryUpdateButtonTooltip(state), 'אין מסלול דלתא');
+    });
+
+    test('עדכון שנעצר בגרסת ביניים לא מאומתת אינו מוצג כהושלם', () {
+      const stopped = LibraryUpdateState(
+        status: LibraryUpdateStatus.completed,
+        message: LibraryMessages.libraryUpdateStoppedUnverified,
+        hasUpdate: true,
+        appliedUnverified: true,
+      );
+      const done = LibraryUpdateState(
+        status: LibraryUpdateStatus.completed,
+        message: 'הספרייה עודכנה לגרסה 5',
+        hasUpdate: true,
+      );
+
+      expect(
+        libraryUpdateButtonTooltip(stopped),
+        LibraryMessages.libraryUpdateStoppedUnverified,
+      );
+      expect(libraryUpdateButtonTooltip(done), 'העדכון הושלם');
     });
 
     test('מנותק מסביר את המצב ומזמין ניסיון חוזר', () {

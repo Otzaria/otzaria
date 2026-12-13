@@ -23,6 +23,7 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/library_update/mirror/library_mirror.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_http_client.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_patch_downloader.dart';
+import 'package:otzaria/library_update/mirror/library_mirror_source.dart';
 import 'package:otzaria/library_update/repository/library_update_repository.dart';
 import 'package:otzaria/library_update/services/library_access_gate.dart';
 import 'package:otzaria/library_update/services/library_db_locks.dart';
@@ -61,6 +62,25 @@ void main() {
   tearDown(() async {
     await SqliteDataProvider.instance.dispose();
     tmp.deleteSync(recursive: true);
+  });
+
+  test('רשת וכונן מאמתים כברירת מחדל פעם אחת לשרשרת (#6854)', () {
+    final network = LibraryUpdateRepository(
+      plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
+      downloader: StreamingPatchDownloader(),
+    );
+    final mirror = LibraryMirror.parse(tmp.path, {
+      'formatVersion': 1,
+      'repositories': <String, Object?>{},
+      'files': <String, Object?>{},
+    });
+    final drive =
+        libraryMirrorUpdateSource(mirror).library as LibraryUpdateRepository;
+
+    expect(network.pipeline, LibraryUpdatePipeline.sequential);
+    expect(network.chainVerification, LibraryChainVerification.onceOnLastStep);
+    expect(drive.pipeline, LibraryUpdatePipeline.overlapped);
+    expect(drive.chainVerification, LibraryChainVerification.onceOnLastStep);
   });
 
   test('ה-planner של האפליקציה מצהיר על הסכמה שהיא קוראת', () {
@@ -2310,14 +2330,17 @@ void main() {
           toVersion: 3,
           sourceName: 'newer',
         );
+        // הצעד הראשון נשמר בלי אימות, ולכן החזרה מאמתת את מצב ההתחלה.
         final edge23 = _schema4Edge(
           fromVersion: 2,
           toVersion: 3,
           patchName: 'patch-2-3.db',
+          fromHash: _logicalHash(expectedPath),
           toHash: _logicalHash(expected3),
         );
         final twoSteps = _schema4DeltaPlan([plan.deltaSteps.single, edge23]);
         final refresh = _NoopRefreshService();
+        const markers = OfflineLibraryDbRecoveryService();
 
         await expectLater(
           buildRepository(
@@ -2328,11 +2351,13 @@ void main() {
           throwsA(
             isA<PartiallyAppliedLibraryDeltaException>()
                 .having((e) => e.appliedResult.appliedSteps, 'applied', 1)
-                .having((e) => e.cause, 'cause', busyException('apply')),
+                .having((e) => e.cause, 'cause', busyException('apply'))
+                .having((e) => e.appliedStepsUnverified, 'unverified', true),
           ),
         );
         expect(const LocalDbVersionReader().read(dbPath).dbVersion, 2);
         expect(_readSourceName(dbPath), 'new');
+        expect(markers.unverifiedVersion(dbPath), 2);
         expect(refresh.called, isTrue);
         expect(File(patchPath).existsSync(), isFalse);
         expect(File(patch23).existsSync(), isTrue);
@@ -2344,6 +2369,10 @@ void main() {
         expect(resumed.appliedSteps, 1);
         expect(const LocalDbVersionReader().read(dbPath).dbVersion, 3);
         expect(_readSourceName(dbPath), 'newer');
+        expect(
+          File(markers.unverifiedMarkerPathFor(dbPath)).existsSync(),
+          isFalse,
+        );
       },
       timeout: const Timeout(Duration(seconds: 30)),
     );
@@ -2899,6 +2928,7 @@ void main() {
     LibraryUpdateRepository build(
       PatchDownloader downloader, {
       LibraryUpdatePipeline pipeline = LibraryUpdatePipeline.overlapped,
+      LibraryChainVerification? chainVerification,
       LibraryDbRecoveryService recovery = const LibraryDbRecoveryService(),
       PatchApplier? applier,
     }) => LibraryUpdateRepository(
@@ -2911,6 +2941,8 @@ void main() {
       dataRootProvider: () async => tmp.path,
       nowTimestamp: () => '2026-12-02T00:00:00Z',
       pipeline: pipeline,
+      chainVerification:
+          chainVerification ?? LibraryChainVerification.onceOnLastStep,
       diskSpaceProvider: (_) async =>
           const DiskSpaceInfo(volumeId: 'V:', freeBytes: 1 << 40),
       applierProvider: () async => applier ?? _RecordingApplier(applyLog),
@@ -3186,12 +3218,80 @@ void main() {
     );
 
     test(
-      'עדכון מהרשת: כל צעד מאמת, ואין סימון',
+      'עדכון מהרשת: צעדי ביניים מסומנים, והצעד האחרון מאמת פעם אחת (#6854)',
+      () async {
+        final gate = _StepGateRecovery(3);
+        final fetcher = downloader();
+        final update = LibraryUpdateRepository(
+          fullDbSizeProbe: (_) async => null,
+          plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
+          downloader: fetcher,
+          refreshService: _NoopRefreshService(),
+          recovery: gate,
+          dbPathProvider: () => dbPath,
+          dataRootProvider: () async => tmp.path,
+          nowTimestamp: () => '2026-12-13T00:00:00Z',
+          diskSpaceProvider: (_) async =>
+              const DiskSpaceInfo(volumeId: 'V:', freeBytes: 1 << 40),
+          applierProvider: () async => _RecordingApplier(applyLog),
+        ).applyDeltaPlan(plan(), onProgress: events.add);
+
+        // הצעד השני מוחזק לפני ההחלה: הראשון כבר נשמר בלי אימות, והסימון
+        // קיים; ברשת אין הבאה מוקדמת של הצעד הבא.
+        await gate.reached.future.timeout(const Duration(seconds: 10));
+        expect(markers.unverifiedVersion(dbPath), 2);
+        expect(fetcher.started, ['patch-1-2.db', 'patch-2-3.db']);
+        gate.release.complete();
+        final result = await update;
+
+        expect(result.appliedSteps, 3);
+        expect(appliedSteps(), [
+          '2 from=false to=false partial=false',
+          '3 from=false to=false partial=false',
+          '4 from=false to=true partial=false',
+        ]);
+        expect(
+          {
+            for (final e in events)
+              if (e.stage == 'verifyToHash') e.stepIndex,
+          },
+          {2},
+        );
+        expect(events.map((e) => e.stage), isNot(contains('verifyDeferred')));
+        expect(events.every((e) => !e.sourceReleased), isTrue);
+        expect(File(markerPath()).existsSync(), isFalse);
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'עדכון מהרשת: כשל באימות האחרון משאיר סימון ומדווח על צעדים לא מאומתים',
+      () async {
+        await expectLater(
+          build(
+            downloader(),
+            pipeline: LibraryUpdatePipeline.sequential,
+          ).applyDeltaPlan(plan(steps: 2, lastToHash: 'bad')),
+          throwsA(
+            isA<PartiallyAppliedLibraryDeltaException>()
+                .having((e) => e.appliedResult.appliedSteps, 'applied', 1)
+                .having((e) => e.appliedStepsUnverified, 'unverified', true),
+          ),
+        );
+
+        expect(markers.unverifiedVersion(dbPath), 2);
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'everyStep: כל צעד מאמת, ואין סימון',
       () async {
         final gate = _StepGateRecovery(3);
         final update = build(
           downloader(),
           pipeline: LibraryUpdatePipeline.sequential,
+          chainVerification: LibraryChainVerification.everyStep,
           recovery: gate,
         ).applyDeltaPlan(plan(steps: 2));
 
@@ -3210,13 +3310,14 @@ void main() {
     );
 
     test(
-      'עדכון מהרשת עם סימון: הצעד הראשון מאמת התחלה ומוחק את הסימון',
+      'everyStep עם סימון: הצעד הראשון מאמת התחלה ומוחק את הסימון',
       () async {
         markers.markUnverified(dbPath, 7);
         final gate = _StepGateRecovery(3);
         final update = build(
           downloader(),
           pipeline: LibraryUpdatePipeline.sequential,
+          chainVerification: LibraryChainVerification.everyStep,
           recovery: gate,
         ).applyDeltaPlan(plan(steps: 2));
 
@@ -3342,12 +3443,13 @@ void main() {
     );
 
     test(
-      'כשל באימות האחרון ברשת: אין סימון, והחריגה אינה מסומנת כלא מאומתת',
+      'everyStep: כשל באימות האחרון אינו משאיר סימון ואינו מסומן כלא מאומת',
       () async {
         await expectLater(
           build(
             downloader(),
             pipeline: LibraryUpdatePipeline.sequential,
+            chainVerification: LibraryChainVerification.everyStep,
           ).applyDeltaPlan(plan(steps: 2, lastToHash: 'bad')),
           throwsA(
             isA<PartiallyAppliedLibraryDeltaException>()
@@ -4054,7 +4156,7 @@ void main() {
   });
 
   test(
-    'מניפסט עם hash לכל טבלה: אימות חלקי, שלב verifyDeferred, בלי סטייה',
+    'everyStep: מניפסט עם hash לכל טבלה: אימות חלקי, שלב verifyDeferred, בלי סטייה',
     () async {
       final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
       _writeSchema4SourceDb(dbPath, version: 1, sourceName: 'old');
@@ -4068,6 +4170,7 @@ void main() {
         sourceName: 'new',
       );
       final repository = LibraryUpdateRepository(
+        chainVerification: LibraryChainVerification.everyStep,
         fullDbSizeProbe: (_) async => null,
         plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
@@ -4118,7 +4221,7 @@ void main() {
   );
 
   test(
-    'סטייה בטבלה שאף צעד לא נגע בה מדווחת אחרי ה-commit ונרשמת ל-errors.txt',
+    'everyStep: סטייה בטבלה שאף צעד לא נגע בה מדווחת אחרי ה-commit ונרשמת ל-errors.txt',
     () async {
       final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
       final pristinePath = p.join(tmp.path, 'pristine.db');
@@ -4152,6 +4255,7 @@ void main() {
       AppPaths.debugOverrideDataRootPath(tmp.path);
       final refresh = _NoopRefreshService();
       final repository = LibraryUpdateRepository(
+        chainVerification: LibraryChainVerification.everyStep,
         fullDbSizeProbe: (_) async => null,
         plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
@@ -4270,7 +4374,7 @@ void main() {
   );
 
   test(
-    'כשל בצעד מאוחר עדיין מדווח סטייה בטבלה שנדחתה בצעד שהושלם',
+    'everyStep: כשל בצעד מאוחר עדיין מדווח סטייה בטבלה שנדחתה בצעד שהושלם',
     () async {
       final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
       final pristinePath = p.join(tmp.path, 'pristine.db');
@@ -4309,6 +4413,7 @@ void main() {
         patchFormatVersion: 99,
       );
       final repository = LibraryUpdateRepository(
+        chainVerification: LibraryChainVerification.everyStep,
         fullDbSizeProbe: (_) async => null,
         plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({

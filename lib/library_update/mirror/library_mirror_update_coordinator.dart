@@ -174,7 +174,7 @@ class _RunFollower {
     _append(
       outcome,
       message: outcome == LibraryMirrorUpdateOutcome.completedUnverified
-          ? LibraryMessages.mirrorUpdateCompletedUnverified
+          ? LibraryMessages.libraryUpdateStoppedUnverified
           : state.message,
     );
   }

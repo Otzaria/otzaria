@@ -66,7 +66,7 @@ class StartupRecoveryCheck {
     await _noteUnverifiedContent(dbPath);
   }
 
-  /// שרשרת עדכון מהכונן שנקטעה משאירה תוכן שלא אומת ב-hash. הקריאה נשארת
+  /// שרשרת עדכון שנקטעה (מהרשת או מהכונן) משאירה תוכן שלא אומת ב-hash. הקריאה נשארת
   /// מותרת, והעדכון הבא מאמת את מצב ההתחלה; מצב תקין אינו נרשם כשגיאה.
   Future<void> _noteUnverifiedContent(String dbPath) async {
     try {

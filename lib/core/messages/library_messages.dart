@@ -304,8 +304,12 @@ abstract class LibraryMessages {
     String size,
   ) => '${fullLibraryDownloadRequired(reason, size)}. הספרייה הנוכחית לא אומתה';
 
-  static const String mirrorUpdateCompletedUnverified =
+  /// שרשרת שנעצרה אחרי צעדים שהוחלו בלי אימות, והמשתמש לא הוריד את המלאה.
+  static const String libraryUpdateStoppedUnverified =
       'העדכון נעצר בגרסת ביניים שלא אומתה. הורד את הספרייה מחדש כדי להשלים.';
+
+  static const String libraryUpdateKeepsCurrentVersion =
+      'ממשיך עם הגרסה הנוכחית';
 
   static const String libraryPrefetchSpaceUnknown =
       'מקום פנוי לא ידוע — אין הבאה מוקדמת של ה-patch הבא';

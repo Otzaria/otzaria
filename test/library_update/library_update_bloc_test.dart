@@ -2386,6 +2386,56 @@ void main() {
       );
     }
 
+    for (final (label, answer, unverified) in [
+      for (final unverified in [true, false]) ...[
+        ('סירוב', const DeclineFullDownload(), unverified),
+        ('ביטול', const CancelLibraryUpdate(), unverified),
+      ],
+    ]) {
+      blocTest<LibraryUpdateBloc, LibraryUpdateState>(
+        '$label בהצעת ההורדה המלאה אחרי צעדים '
+        '${unverified ? 'לא מאומתים: ההודעה אומרת שהעדכון נעצר בגרסה לא מאומתת' : 'מאומתים: ממשיך עם הגרסה הנוכחית'}',
+        build: () => _bloc(
+          _FakeService(
+            deltaWithFallbackPlan,
+            applyError: PartiallyAppliedLibraryDeltaException(
+              cause: const PatchApplyException(
+                'mismatch',
+                hashMismatchStage: PatchHashMismatchStage.toContentHash,
+              ),
+              appliedResult: const LibraryDeltaApplyResult(appliedSteps: 1),
+              appliedStepsUnverified: unverified,
+            ),
+          ),
+        ),
+        act: (b) async {
+          b.add(const StartLibraryUpdate());
+          await b.stream.firstWhere(
+            (s) => s.status == LibraryUpdateStatus.needsFullConfirmation,
+          );
+          b.add(answer);
+        },
+        skip: 2,
+        expect: () => [
+          isA<LibraryUpdateState>()
+              .having(
+                (s) => s.status,
+                'status',
+                LibraryUpdateStatus.completed,
+              )
+              .having((s) => s.hasUpdate, 'hasUpdate', true)
+              .having((s) => s.appliedUnverified, 'unverified', unverified)
+              .having(
+                (s) => s.message,
+                'message',
+                unverified
+                    ? LibraryMessages.libraryUpdateStoppedUnverified
+                    : LibraryMessages.libraryUpdateKeepsCurrentVersion,
+              ),
+        ],
+      );
+    }
+
     blocTest<LibraryUpdateBloc, LibraryUpdateState>(
       'סטייה בטבלאות שלא נגעו בהן אחרי commit → fallback עם שינויי הצעדים',
       build: () => _bloc(

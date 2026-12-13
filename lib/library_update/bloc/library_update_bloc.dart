@@ -847,7 +847,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     emit(
       LibraryUpdateState(
         status: LibraryUpdateStatus.completed,
-        message: 'ממשיך עם הגרסה הנוכחית',
+        message: _keepCurrentVersionMessage(state),
         hasUpdate: state.hasUpdate,
         changedBookIds: state.changedBookIds,
         requiresFullIndexRefresh: state.requiresFullIndexRefresh,
@@ -856,6 +856,12 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
       ),
     );
   }
+
+  /// ויתור על ההורדה המלאה: אם הצעדים שנשמרו לא אומתו, המשתמש צריך לדעת זאת.
+  static String _keepCurrentVersionMessage(LibraryUpdateState state) =>
+      state.appliedUnverified
+      ? LibraryMessages.libraryUpdateStoppedUnverified
+      : LibraryMessages.libraryUpdateKeepsCurrentVersion;
 
   void _onCancel(CancelLibraryUpdate event, Emitter<LibraryUpdateState> emit) {
     // משלב כתיבת ה-DB ואילך ביטול אסור: ה-DB מתעדכן אטומית והריענון כבר בדרך,
@@ -876,7 +882,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
       emit(
         LibraryUpdateState(
           status: LibraryUpdateStatus.completed,
-          message: 'ממשיך עם הגרסה הנוכחית',
+          message: _keepCurrentVersionMessage(state),
           hasUpdate: true,
           changedBookIds: state.changedBookIds,
           requiresFullIndexRefresh: state.requiresFullIndexRefresh,

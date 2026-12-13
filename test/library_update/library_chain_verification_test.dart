@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library_update/repository/library_chain_verification.dart';
-import 'package:otzaria/library_update/repository/library_update_pipeline.dart';
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     show DeltaManifest;
 
@@ -114,17 +113,6 @@ void main() {
       expect(last.clearsUnverified, isTrue);
       expect(last.partial, isFalse);
       expect(last.fromHash, isFalse);
-    });
-
-    test('המסלול קובע את מדיניות האימות: רשת כל צעד, כונן פעם אחת', () {
-      expect(
-        LibraryUpdatePipeline.sequential.chainVerification,
-        LibraryChainVerification.everyStep,
-      );
-      expect(
-        LibraryUpdatePipeline.overlapped.chainVerification,
-        LibraryChainVerification.onceOnLastStep,
-      );
     });
   });
 }
