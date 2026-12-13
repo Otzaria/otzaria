@@ -490,7 +490,9 @@ class _SearchDialogState extends State<SearchDialog> {
     final processed = indexingState.booksProcessed ?? 0;
     final total = indexingState.totalBooks ?? 0;
     // אינדקס בסכמה ישנה אינו נפתח, ואינדוקס רגיל נדחה עליו עד שיאופס.
-    final rebuildRequired = TantivyDataProvider.instance.requiresManualReindex;
+    final provider = TantivyDataProvider.instance;
+    final resetFailed = provider.indexResetFailed.value;
+    final rebuildRequired = provider.requiresManualReindex;
     return OtzariaEmptyState.large(
       icon: FluentIcons.search_24_regular,
       title: isBuilding
@@ -502,6 +504,8 @@ class _SearchDialogState extends State<SearchDialog> {
           ? context.settingsText(
               'החיפוש יתאפשר כשבניית האינדקס תסתיים. ניתן להמשיך לעיין בספרים בינתיים.',
             )
+          : resetFailed
+          ? LibraryMessages.searchIndexResetFailed
           : rebuildRequired
           ? context.settingsText(
               'האינדקס הקיים נבנה בגרסה קודמת של מנוע החיפוש, ויש לבנות אותו מחדש כדי לחפש. הבנייה רצה ברקע, וניתן להמשיך לעיין בספרים בינתיים.',
@@ -2245,6 +2249,7 @@ class _SearchDialogState extends State<SearchDialog> {
   }
 
   Widget _buildFooter() {
+    final provider = TantivyDataProvider.instance;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 24, 14),
       child: Row(
@@ -2259,11 +2264,14 @@ class _SearchDialogState extends State<SearchDialog> {
             ),
           ),
           const Spacer(),
-          ValueListenableBuilder<bool>(
-            valueListenable: TantivyDataProvider.instance.isInitialized,
-            builder: (context, providerInitialized, _) {
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              provider.isInitialized,
+              provider.indexResetFailed,
+            ]),
+            builder: (context, _) {
               final blocked = isSearchBlockedByMissingIndex(
-                providerInitialized: providerInitialized,
+                providerInitialized: provider.isInitialized.value,
               );
               return _withSemanticAvailability(
                 (semanticAvailability) => _buildSearchButton(
@@ -2460,18 +2468,21 @@ class _IndexMissingGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: TantivyDataProvider.instance.isInitialized,
-      builder: (context, providerInitialized, _) =>
-          BlocBuilder<IndexingBloc, IndexingState>(
-            buildWhen: IndexingInProgress.bookProgressChanged,
-            builder: (context, state) =>
-                isSearchBlockedByMissingIndex(
-                  providerInitialized: providerInitialized,
-                )
-                ? missingBuilder(state)
-                : child,
-          ),
+    final provider = TantivyDataProvider.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        provider.isInitialized,
+        provider.indexResetFailed,
+      ]),
+      builder: (context, _) => BlocBuilder<IndexingBloc, IndexingState>(
+        buildWhen: IndexingInProgress.bookProgressChanged,
+        builder: (context, state) =>
+            isSearchBlockedByMissingIndex(
+              providerInitialized: provider.isInitialized.value,
+            )
+            ? missingBuilder(state)
+            : child,
+      ),
     );
   }
 }

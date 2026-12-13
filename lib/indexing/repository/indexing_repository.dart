@@ -462,7 +462,12 @@ class IndexingRepository {
     if (shouldSkipManualReindexCheck(library)) {
       return false;
     }
-    await _tantivyDataProvider.engine;
+    // ממתינים להחלפה פעילה לפני שבודקים תאימות של המנוע.
+    try {
+      await _tantivyDataProvider.engine;
+    } on StateError {
+      if (!_tantivyDataProvider.indexResetFailed.value) rethrow;
+    }
     return _tantivyDataProvider.requiresManualReindex;
   }
 
