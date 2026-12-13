@@ -48,6 +48,11 @@ class TourCubit extends Cubit<TourState> {
       delay: Duration(minutes: 2),
     ),
     DelayedTipSchedule(
+      id: LiveTipId.reportProblemsHint,
+      minimumLaunchCount: 6,
+      delay: Duration(minutes: 2),
+    ),
+    DelayedTipSchedule(
       id: LiveTipId.backupHint,
       minimumLaunchCount: 10,
       delay: Duration(minutes: 2),

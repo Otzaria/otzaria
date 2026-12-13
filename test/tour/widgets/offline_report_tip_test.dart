@@ -27,131 +27,147 @@ void main() {
   setUp(() async {
     await Settings.init(cacheProvider: MemorySettingsCache());
     await Settings.setValue<String>(TourSteps.statusKey, TourSteps.completed);
-    await Settings.setValue<int>(LiveTipStorage.launchCountKey, 3);
-    await Settings.setValue<String>(
-      LiveTipStorage.resolvedTipsKey,
-      LiveTipId.customFoldersHint.name,
-    );
   });
 
-  for (final (name, language, size, scale, brightness, white) in [
+  // לכל טיפ: מספר ההפעלות שקדמו להפעלה הנוכחית והטיפים שכבר נסגרו לפניו.
+  final tipCases = [
+    (LiveTipId.offlineReportsHint, 3, [LiveTipId.customFoldersHint]),
     (
-      'he-light-narrow',
-      SettingsLanguage.hebrew,
-      const Size(360, 640),
-      1.0,
-      Brightness.light,
-      false,
+      LiveTipId.reportProblemsHint,
+      5,
+      [
+        LiveTipId.customFoldersHint,
+        LiveTipId.offlineReportsHint,
+        LiveTipId.shortcutsHint,
+      ],
     ),
-    (
-      'he-dark-narrow',
-      SettingsLanguage.hebrew,
-      const Size(360, 640),
-      1.3,
-      Brightness.dark,
-      false,
-    ),
-    (
-      'en-light-narrow',
-      SettingsLanguage.english,
-      const Size(360, 640),
-      1.3,
-      Brightness.light,
-      false,
-    ),
-    (
-      'en-white-short',
-      SettingsLanguage.english,
-      const Size(420, 500),
-      1.3,
-      Brightness.light,
-      true,
-    ),
-    (
-      'he-white-wide',
-      SettingsLanguage.hebrew,
-      const Size(1100, 800),
-      1.3,
-      Brightness.light,
-      true,
-    ),
-    (
-      'en-dark-wide',
-      SettingsLanguage.english,
-      const Size(1100, 800),
-      1.0,
-      Brightness.dark,
-      false,
-    ),
-  ]) {
-    testWidgets('טיפ דיווח מנותק נשאר קריא וניתן לסגירה — $name', (
-      tester,
-    ) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final cubit = TourCubit()..registerSession();
-      addTearDown(cubit.close);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: white
-              ? AppThemeData.light(
-                  AppThemeData.createColorScheme(
-                    AppSeedColors.white,
-                    brightness,
+  ];
+
+  for (final (tipId, launches, resolved) in tipCases) {
+    for (final (name, language, size, scale, brightness, white) in [
+      (
+        'he-light-narrow',
+        SettingsLanguage.hebrew,
+        const Size(360, 640),
+        1.0,
+        Brightness.light,
+        false,
+      ),
+      (
+        'he-dark-narrow',
+        SettingsLanguage.hebrew,
+        const Size(360, 640),
+        1.3,
+        Brightness.dark,
+        false,
+      ),
+      (
+        'en-light-narrow',
+        SettingsLanguage.english,
+        const Size(360, 640),
+        1.3,
+        Brightness.light,
+        false,
+      ),
+      (
+        'en-white-short',
+        SettingsLanguage.english,
+        const Size(420, 500),
+        1.3,
+        Brightness.light,
+        true,
+      ),
+      (
+        'he-white-wide',
+        SettingsLanguage.hebrew,
+        const Size(1100, 800),
+        1.3,
+        Brightness.light,
+        true,
+      ),
+      (
+        'en-dark-wide',
+        SettingsLanguage.english,
+        const Size(1100, 800),
+        1.0,
+        Brightness.dark,
+        false,
+      ),
+    ]) {
+      testWidgets('טיפ ${tipId.name} נשאר קריא וניתן לסגירה — $name', (
+        tester,
+      ) async {
+        await Settings.setValue<int>(LiveTipStorage.launchCountKey, launches);
+        await Settings.setValue<String>(
+          LiveTipStorage.resolvedTipsKey,
+          resolved.map((tip) => tip.name).join(','),
+        );
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final cubit = TourCubit()..registerSession();
+        addTearDown(cubit.close);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: white
+                ? AppThemeData.light(
+                    AppThemeData.createColorScheme(
+                      AppSeedColors.white,
+                      brightness,
+                    ),
+                    compactMenuMode: false,
+                  )
+                : appTheme(brightness),
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: SettingsTextScope(
+                language: language,
+                child: MediaQuery(
+                  data: MediaQueryData(
+                    size: size,
+                    textScaler: TextScaler.linear(scale),
                   ),
-                  compactMenuMode: false,
-                )
-              : appTheme(brightness),
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: SettingsTextScope(
-              language: language,
-              child: MediaQuery(
-                data: MediaQueryData(
-                  size: size,
-                  textScaler: TextScaler.linear(scale),
-                ),
-                child: BlocProvider.value(
-                  value: cubit,
-                  child: Scaffold(
-                    body: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        TourOverlayScreen(onStepChanged: (_) {}),
-                      ],
+                  child: BlocProvider.value(
+                    value: cubit,
+                    child: Scaffold(
+                      body: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          TourOverlayScreen(onStepChanged: (_) {}),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump(const Duration(minutes: 2));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.byType(LiveTipCard), findsOneWidget);
-      final cardRect = tester.getRect(find.byType(LiveTipCard));
-      expect(cardRect.left, greaterThanOrEqualTo(16));
-      expect(cardRect.top, greaterThanOrEqualTo(16));
-      expect(cardRect.right, lessThanOrEqualTo(size.width - 16));
-      expect(cardRect.bottom, lessThanOrEqualTo(size.height - 16));
-      final context = tester.element(find.byType(LiveTipCard));
-      final description = liveTipSpecs
-          .singleWhere((tip) => tip.id == LiveTipId.offlineReportsHint)
-          .description;
-      expect(find.text(context.settingsText(description)), findsOneWidget);
-      final dismiss = find.text(context.settingsText('הבנתי')).hitTestable();
-      final dismissAll = find
-          .text(context.settingsText('אל תציג טיפים נוספים'))
-          .hitTestable();
-      expect(dismiss, findsOneWidget);
-      expect(dismissAll, findsOneWidget);
-      await tester.tap(dismiss);
-      await tester.pumpAndSettle();
-      expect(find.byType(LiveTipCard), findsNothing);
-      expect(cubit.state.resolvedTips, contains(LiveTipId.offlineReportsHint));
-    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+        );
+        await tester.pump(const Duration(minutes: 2));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(LiveTipCard), findsOneWidget);
+        final cardRect = tester.getRect(find.byType(LiveTipCard));
+        expect(cardRect.left, greaterThanOrEqualTo(16));
+        expect(cardRect.top, greaterThanOrEqualTo(16));
+        expect(cardRect.right, lessThanOrEqualTo(size.width - 16));
+        expect(cardRect.bottom, lessThanOrEqualTo(size.height - 16));
+        final context = tester.element(find.byType(LiveTipCard));
+        final description = liveTipSpecs
+            .singleWhere((tip) => tip.id == tipId)
+            .description;
+        expect(find.text(context.settingsText(description)), findsOneWidget);
+        final dismiss = find.text(context.settingsText('הבנתי')).hitTestable();
+        final dismissAll = find
+            .text(context.settingsText('אל תציג טיפים נוספים'))
+            .hitTestable();
+        expect(dismiss, findsOneWidget);
+        expect(dismissAll, findsOneWidget);
+        await tester.tap(dismiss);
+        await tester.pumpAndSettle();
+        expect(find.byType(LiveTipCard), findsNothing);
+        expect(cubit.state.resolvedTips, contains(tipId));
+      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+    }
   }
 }

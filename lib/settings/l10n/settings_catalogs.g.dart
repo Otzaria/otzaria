@@ -1459,6 +1459,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'מפרשים מתחת': 'Meforshim Below',
     'מפרשים, העתקה, ייצוא והדפסה, תצוגת טורים ותנ"ך': 'Commentaries, copy, export & print, columns view and Tanach',
     'מפתחים': 'Developers',
+    'מצאתם תקלה בתוכנה או טעות בספר? אפשר לדווח מתוך אוצריא: על תקלה — בהגדרות ← מערכת ← דיווחים, ועל טעות — בלחיצה ימנית על הטקסט ← "דווח על טעות בספר". גם בלי חיבור לרשת: הדיווח נשמר ונשלח דרך "עדכוני אוצריא" בעדכון אופליין (בגרסה עדכנית).': 'Found an app problem or a book error? Report it from Otzaria — an app problem in Settings → System → Reports, a book error by right-clicking the text → "Report a book error". Even without a network connection: the report is saved and sent through "Otzaria Updates" during an offline update (current version).',
     'מצב אופליין פעיל, והגדרת התור האוטומטי כבויה.': 'Offline mode is on and automatic queueing is off.',
     'מצב בטוח': 'Safe mode',
     'מצב גיבוי': 'Backup Options',
