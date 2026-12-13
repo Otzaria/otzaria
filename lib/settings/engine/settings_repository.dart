@@ -20,6 +20,10 @@ class SettingsRepository {
   static const String keyDarkSwatchColor = 'key-dark-swatch-color';
   // לא key-text-max-width: ערכיו (אחוזים/פיקסלים יחסיים למסך) אינם רוחב יעד.
   static const String keyTextColumnWidth = 'key-text-column-width';
+
+  /// רוחב הטקסט בהתקנה חדשה: 30 ס"מ (96 DPI, כמו עצירות הסליידר), כי שורה
+  /// לרוחב כל המסך לא נוחה לקריאה (issue #7101). משתמש קיים שומר את הערך שלו.
+  static const double defaultTextColumnWidth = 30 * 96 / 2.54;
   static const String keyFontSize = 'key-font-size';
   static const String keyFontFamily = 'key-font-family';
   static const String keyCommentatorsFontFamily =
@@ -487,7 +491,13 @@ class SettingsRepository {
       ),
       'textMaxWidth': _settings.getValue<double>(
         keyTextColumnWidth,
-        defaultValue: 0,
+        defaultValue:
+            _settings.getValue<bool>(
+              'settings_initialized',
+              defaultValue: false,
+            )
+            ? 0
+            : defaultTextColumnWidth,
       ),
       'fontSize': fontSize,
       'searchResultsFontSize': _settings.getValue<double>(
@@ -1445,7 +1455,10 @@ class SettingsRepository {
       keyDarkSwatchColor,
       AppSeedColors.defaultDark.toARGB32(),
     );
-    await _settings.setValue(keyTextColumnWidth, 0.0);
+    if (_settings.getValue<double?>(keyTextColumnWidth, defaultValue: null) ==
+        null) {
+      await _settings.setValue(keyTextColumnWidth, defaultTextColumnWidth);
+    }
     await _settings.setValue(keyFontSize, AppFonts.defaultReadingSize);
     await _settings.setValue(keyFontFamily, AppFonts.defaultFont);
     await _settings.setValue(
