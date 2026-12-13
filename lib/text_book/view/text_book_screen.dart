@@ -1197,14 +1197,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               nextMajorTooltip: state.showFixedPageView
                   ? 'הדף הבא'
                   : 'הדף/פרק הבא',
-              onPrevMajor: state.showFixedPageView
-                  ? () => DafReaderCommands.forTab(widget.tab)?.previousDaf()
-                  : () => _navigateToPreviousToc(state),
+              onPrevMajor: _onNavPreviousToc,
               onPrevMinor: _onNavPreviousSegment,
               onNextMinor: _onNavNextSegment,
-              onNextMajor: state.showFixedPageView
-                  ? () => DafReaderCommands.forTab(widget.tab)?.nextDaf()
-                  : () => _navigateToNextToc(state),
+              onNextMajor: _onNavNextToc,
             ),
       trailingItems: [
         AppTopBarItem(flexible: true, widget: _buildActions(context, state)),
@@ -2236,8 +2232,16 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       ),
     ),
   );
-  void _onNavPreviousToc() => _runNavigation(_navigateToPreviousToc);
-  void _onNavNextToc() => _runNavigation(_navigateToNextToc);
+  void _onNavPreviousToc() => _runNavigation(
+    (state) => state.showFixedPageView
+        ? DafReaderCommands.forTab(widget.tab)?.previousDaf()
+        : _navigateToPreviousToc(state),
+  );
+  void _onNavNextToc() => _runNavigation(
+    (state) => state.showFixedPageView
+        ? DafReaderCommands.forTab(widget.tab)?.nextDaf()
+        : _navigateToNextToc(state),
+  );
   void _onNavPreviousTopToc() => _runNavigation(
     (state) => _scrollToTocLine(
       _findPreviousTocIndex(_topLevelTocIndices(state), widget.tab.index),
@@ -3607,6 +3611,7 @@ void _addBookmarkFromKeyboard(
     context,
     state,
     DafReaderCommands.readingLineFor(tab, tab.index),
+    fixedPage: state.showFixedPageView ? tab.fixedPage : null,
   );
 }
 

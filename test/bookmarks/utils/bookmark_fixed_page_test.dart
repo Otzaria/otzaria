@@ -57,6 +57,22 @@ void main() {
     expect(old.toJson().containsKey('fixedPage'), isFalse);
   });
 
+  test('a malformed or stale stored page is dropped without throwing', () {
+    final json = Bookmark(ref: 'ברכות', book: _Book(), index: 2).toJson();
+    for (final value in <Object?>[
+      'ב-ב',
+      7,
+      const <Object>[],
+      {'tract': 'ברכות'},
+      {'tract': '', 'stem': 'ב-ב'},
+      {'tract': 'ברכות', 'stem': 3},
+    ]) {
+      final restored = Bookmark.fromJson({...json, 'fixedPage': value});
+      expect(restored.fixedPage, isNull, reason: '$value');
+      expect(restored.index, 2);
+    }
+  });
+
   test('a reader in fixed mode records its page; other views do not', () async {
     for (final fixed in [true, false]) {
       final book = _Book();
