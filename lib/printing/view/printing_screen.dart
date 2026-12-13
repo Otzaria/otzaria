@@ -176,6 +176,10 @@ enum PrintPdfOverrideCache { reusable, perRequest }
 class PrintingScreen extends StatefulWidget {
   final Future<String> data;
   final Future<Uint8List> Function(PdfPageFormat format)? createPdfOverride;
+
+  /// כמו [createPdfOverride], ומציג במסך את השוליים ומעביר אותם ליצירה.
+  final Future<Uint8List> Function(PdfPageFormat format, double pageMargin)?
+  createPdfOverrideWithMargin;
   final PrintPdfOverrideCache pdfOverrideCache;
 
   /// מצלם גרסת נתונים לפלט ובודק אותה לפני מסירה למדפסת או ליעד השמירה.
@@ -229,6 +233,7 @@ class PrintingScreen extends StatefulWidget {
     super.key,
     required this.data,
     this.createPdfOverride,
+    this.createPdfOverrideWithMargin,
     this.pdfOverrideCache = PrintPdfOverrideCache.reusable,
     this.capturePdfOutputValidity,
     this.pdfFilePath,
@@ -253,7 +258,11 @@ class PrintingScreen extends StatefulWidget {
     this.preservePrebuiltLineBreaks = false,
     this.documentTitle,
     this.protection,
-  }) : assert(createPdfOverride == null || pdfFilePath == null);
+  }) : assert(
+         (createPdfOverride == null && createPdfOverrideWithMargin == null) ||
+             pdfFilePath == null,
+       ),
+       assert(createPdfOverride == null || createPdfOverrideWithMargin == null);
 
   /// בבדיקות: מקבל את בלוקי הטקסט שנבנו לטווח ההדפסה.
   @visibleForTesting
@@ -276,7 +285,16 @@ class PrintingScreen extends StatefulWidget {
 
 class _PrintingScreenState extends State<PrintingScreen> {
   bool get _isPdfSource =>
-      widget.pdfFilePath != null || widget.createPdfOverride != null;
+      widget.pdfFilePath != null ||
+      widget.createPdfOverride != null ||
+      widget.createPdfOverrideWithMargin != null;
+
+  Future<Uint8List> Function(PdfPageFormat format)? get _pdfOverride {
+    final withMargin = widget.createPdfOverrideWithMargin;
+    if (withMargin == null) return widget.createPdfOverride;
+    final margin = pageMargin;
+    return (format) => withMargin(format, margin);
+  }
 
   /// מתחת לרוחב הזה פאנל ההגדרות עובר מתחת לתצוגה המקדימה.
   bool _isNarrowLayout(BuildContext context) =>
@@ -558,6 +576,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
     if (oldWidget.pdfFilePath != widget.pdfFilePath ||
         oldWidget.createPdfOverride != widget.createPdfOverride ||
+        oldWidget.createPdfOverrideWithMargin !=
+            widget.createPdfOverrideWithMargin ||
         oldWidget.pdfOverrideCache != widget.pdfOverrideCache ||
         (!_isPdfSource && oldWidget.data != widget.data) ||
         oldWidget.prebuiltBlocks != widget.prebuiltBlocks ||
@@ -1076,7 +1096,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
     PdfPageFormat? sourceFormat,
   }) {
     if (_isPdfSource) {
-      return 'override|${identityHashCode(widget.createPdfOverride)}|${orientation.name}|${format.width}x${format.height}';
+      final margin = widget.createPdfOverrideWithMargin;
+      return 'override|${identityHashCode(widget.createPdfOverride ?? margin)}|${margin == null ? '' : pageMargin}|${orientation.name}|${format.width}x${format.height}';
     }
     final source = sourceFormat ?? _sourcePageFormat(format);
     final holyNames = _shouldReplaceHolyNames;
@@ -1116,7 +1137,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     final sourceFormat = _sourcePageFormat(format);
     await _divineNamesReady;
     final key = _baseCacheKey(format, sourceFormat: sourceFormat);
-    final override = widget.createPdfOverride;
+    final override = _pdfOverride;
     if (override == null) {
       final lease = await _basePdfFiles.acquire(key, (path) async {
         await _createTextPdf(
@@ -2700,6 +2721,19 @@ class _PrintingScreenState extends State<PrintingScreen> {
       title: 'הגדרות דף',
       icon: FluentIcons.options_24_regular,
       children: [
+        if (widget.createPdfOverrideWithMargin != null)
+          PrintingSliderRow(
+            label: 'שוליים',
+            value: pageMargin,
+            min: 0,
+            max: 100,
+            displayValue: '${pageMargin.toInt()} px',
+            onChanged: (value) => setState(() => pageMargin = value),
+            onChangeEnd: (value) {
+              pageMargin = value;
+              setState(_refreshPreview);
+            },
+          ),
         PrintingDropdownRow(
           label: 'גודל דף',
           child: AppDropdownField<PdfPageFormat>(

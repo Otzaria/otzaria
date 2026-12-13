@@ -358,7 +358,10 @@ void main() {
                       }),
                       loadFonts: () async => fakeFonts,
                     ),
-                    onPrint: (job) async => jobs.add(job),
+                    onPrint: (job) async {
+                      jobs.add(job);
+                      return true;
+                    },
                   ),
                 ),
               ],

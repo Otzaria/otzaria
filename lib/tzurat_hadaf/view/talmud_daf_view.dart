@@ -103,7 +103,7 @@ class TalmudDafView extends StatelessWidget {
   final ValueChanged<List<DafTextSource>>? onTextSources;
   final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
   final VoidCallback? onToggleCommentary;
-  final Future<void> Function(DafPrintJob)? onPrint;
+  final Future<bool> Function(DafPrintJob)? onPrint;
   final Future<String> Function(DafSelectionController)? copyText;
   final DafReaderCommands? commands;
 
@@ -264,7 +264,7 @@ class TalmudDafPager extends StatefulWidget {
   final ValueChanged<List<DafTextSource>>? onTextSources;
   final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
   final VoidCallback? onToggleCommentary;
-  final Future<void> Function(DafPrintJob)? onPrint;
+  final Future<bool> Function(DafPrintJob)? onPrint;
   final Future<String> Function(DafSelectionController)? copyText;
   final DafReaderCommands? commands;
   final TextDisplayProfile? textProfile;
@@ -639,11 +639,11 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     super.dispose();
   }
 
-  Future<void> _requestPrint(DafPrintKind kind) async {
+  Future<bool> _requestPrint(DafPrintKind kind, [(int, int?)? lines]) async {
     final print = widget.onPrint;
-    if (print == null) return;
+    if (print == null) return false;
     try {
-      await print(
+      return await print(
         DafPrintJob(
           pages: _ready.pages,
           current: _ready.index,
@@ -651,10 +651,12 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
           style: _cache.style,
           layout: _mode,
           kind: kind,
+          lines: lines,
         ),
       );
     } catch (_) {
       if (mounted) UiSnack.showError(CommonMessages.loadFailed);
+      return false;
     }
   }
 
