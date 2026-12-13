@@ -410,6 +410,11 @@ class TextBookLoaded extends TextBookState {
   final int? highlightedLine;
   final bool linksLoading;
 
+  /// פתיחת ספר שיש ציוני מפרשים בשורות הנראות: אזור הטקסט מוסתר עד שהקישורים
+  /// של בחירת המפרשים הסופית מוחלים, כדי שיוצג פעם אחת, כבר עם הציונים
+  /// (issue #6610).
+  final bool awaitingInitialLinks;
+
   /// אינדקס הסעיף שבו מבוצעת הדגשה ממוקדת (deep link). null = אין.
   final int? pinpointHighlightIndex;
 
@@ -523,6 +528,7 @@ class TextBookLoaded extends TextBookState {
     this.selectedTextEnd,
     this.highlightedLine,
     this.linksLoading = false,
+    this.awaitingInitialLinks = false,
     this.pinpointHighlightIndex,
     this.pinpointHighlightText,
     this.hasLinksFile = false,
@@ -802,6 +808,7 @@ class TextBookLoaded extends TextBookState {
     int? highlightedLine,
     bool clearHighlight = false,
     bool? linksLoading,
+    bool? awaitingInitialLinks,
     int? pinpointHighlightIndex,
     String? pinpointHighlightText,
     bool clearPinpointHighlight = false,
@@ -985,6 +992,7 @@ class TextBookLoaded extends TextBookState {
           ? null
           : (highlightedLine ?? this.highlightedLine),
       linksLoading: linksLoading ?? this.linksLoading,
+      awaitingInitialLinks: awaitingInitialLinks ?? this.awaitingInitialLinks,
       pinpointHighlightIndex: clearPinpointHighlight
           ? null
           : (pinpointHighlightIndex ?? this.pinpointHighlightIndex),
@@ -1082,6 +1090,7 @@ class TextBookLoaded extends TextBookState {
     selectedTextEnd,
     highlightedLine,
     linksLoading,
+    awaitingInitialLinks,
     pinpointHighlightIndex,
     pinpointHighlightText,
     hasLinksFile,

@@ -1,6 +1,7 @@
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/book_identity.dart';
+import 'package:otzaria/text_book/view/initial_links_cover.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/book_note_report.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
@@ -4002,9 +4003,18 @@ class _CombinedViewState extends State<CombinedView> {
     _readerItems.clear();
     // קישורים פנימיים מנווטים דרך ה-scope — גם בתצוגה המקדימה, שאינה בתוך הקורא.
     final bloc = context.select<TextBookBloc, TextBookBloc>((bloc) => bloc);
-    return LineScrollScope(
-      controller: widget.tab.lines,
-      child: buildKeyboardListener(bloc),
+    final awaitingInitialLinks = context.select<TextBookBloc, bool>(
+      (bloc) => switch (bloc.state) {
+        TextBookLoaded(:final awaitingInitialLinks) => awaitingInitialLinks,
+        _ => false,
+      },
+    );
+    return InitialLinksCover(
+      awaiting: awaitingInitialLinks,
+      child: LineScrollScope(
+        controller: widget.tab.lines,
+        child: buildKeyboardListener(bloc),
+      ),
     );
   }
 

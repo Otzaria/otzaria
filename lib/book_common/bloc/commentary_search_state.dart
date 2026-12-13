@@ -36,7 +36,7 @@ class CommentarySearchState {
                  keyOf: (entry) => entry.key,
                  pathOf: (entry) => entry.path,
                  partialWordMatchOf: (entry) =>
-                     entry.isNote && notesPartialWordMatch,
+                     !entry.isNote || notesPartialWordMatch,
                  countsByKey: counts,
                  snippetsOf: (key, count) =>
                      count > 0 ? snippetsByKey[key] ?? const [] : const [],

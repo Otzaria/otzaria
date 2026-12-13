@@ -147,6 +147,20 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
   Timer? _debounceTimer;
   Timer? _highlightTimer;
+
+  /// גבול ההמתנה לציוני המפרשים לפני הצגת הטקסט בפתיחה (issue #6610).
+  static const _initialLinksWaitLimit = Duration(seconds: 3);
+
+  /// יותר ממסך מלא של השורות הקצרות ביותר (פסוק בגופן קטן).
+  static const _initialAnchorLookAheadLines = 60;
+  Timer? _initialLinksWaitTimer;
+
+  /// שורות (0-based) סביב נקודת הפתיחה שיש בהן ציוני מפרשים, מכל המפרשים
+  /// ומקישורי המשתמש: הקורא ממתין רק כשאחת מהן נראית.
+  Set<int> _initialAnchorLines = const {};
+
+  /// בחירת המפרשים של הפתיחה כבר הוחלה, או שהוכרעה כבחירה ריקה.
+  bool _openingSelectionResolved = true;
   SearchEngineRequest? _highlightRequest;
   SearchQuerySemantics _highlightSemantics = SearchQuerySemantics.regular;
   VoidCallback? _releaseHighlightPattern;
@@ -320,6 +334,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     // אצווה מהירה שהגיעה אחריה, והקישורים שאבדו לא ייטענו שוב (issue #1095).
     on<UpdateLinks>(_onUpdateLinks, transformer: sequential());
     on<SetLinksLoading>(_onSetLinksLoading);
+    on<InitialLinksSettled>(_onInitialLinksSettled);
     on<UpdateShownCommentators>(_onUpdateShownCommentators);
     on<UpdateAvailableCommentators>(_onUpdateAvailableCommentators);
     on<RefreshCommentatorVisibility>(_onRefreshCommentatorVisibility);
@@ -1096,6 +1111,33 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
                   )
                 : patch,
           );
+      if (initialShowFixedPageView || resolveFixedPageDefault) {
+        initialShowFixedPageView = await TalmudDafAvailability.canOpen(
+          book,
+          tableOfContents,
+        );
+      }
+      final initialLinksWait = Stopwatch();
+      final initialAnchorLinesFuture =
+          !event.loadCommentators ||
+              event.preserveState ||
+              readingPosition == null ||
+              book.versionTitle != null ||
+              visibleIndices.isEmpty ||
+              initialShowPageShapeView ||
+              initialShowFixedPageView ||
+              !TextDisplayResolver.resolve(
+                slot: TextDisplaySlot.root,
+                layers: [
+                  displayOverrides,
+                  bookDisplayLayer,
+                  ...displayPolicy.layersFor(isTanach: isTanach),
+                ],
+              ).showAnchorMarkers
+          ? null
+          : _anchorLinesNear(book, visibleIndices.first);
+      if (initialAnchorLinesFuture != null) initialLinksWait.start();
+
       final supportsContinuousReading = await repository
           .supportsContinuousReadingMode(book);
 
@@ -1126,12 +1168,6 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       const List<Link> emptyLinks = [];
       const List<Link> emptyVisibleLinks = [];
 
-      if (initialShowFixedPageView || resolveFixedPageDefault) {
-        initialShowFixedPageView = await TalmudDafAvailability.canOpen(
-          book,
-          tableOfContents,
-        );
-      }
       _listenToReadingPosition();
 
       _setAwaitingInitialPageShapeVisibleSync(
@@ -1145,6 +1181,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       final protection = await protectionFuture;
       _openAttempt?.phase('bookNotes');
       final bookNotes = await bookNotesFuture;
+      _openAttempt?.phase('anchorLines');
+      final initialAnchorLines = await initialAnchorLinesFuture;
+      if (emit.isDone || isClosed) return;
       _openAttempt?.phase('emit');
       final latest = state;
       if (event.preserveState && latest is TextBookLoaded) {
@@ -1255,6 +1294,19 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       // _withInlineNotesCommentator).
       if (notes.hasInlineNotes(contentLines, dbNotes: bookNotes)) {
         loadedState = _attachInlineNotesCommentator(loadedState);
+      }
+
+      _initialLinksWaitTimer?.cancel();
+      if (initialAnchorLines != null) {
+        _openingSelectionResolved = hasExplicitCommentators;
+        _initialAnchorLines = initialAnchorLines;
+        final remainingWait = _initialLinksWaitLimit - initialLinksWait.elapsed;
+        if (_initialAnchorLines.isNotEmpty && remainingWait > Duration.zero) {
+          loadedState = loadedState.copyWith(awaitingInitialLinks: true);
+          _initialLinksWaitTimer = Timer(remainingWait, () {
+            if (!isClosed) add(const InitialLinksSettled());
+          });
+        }
       }
 
       _pendingOpeningCommentators = null;
@@ -1488,6 +1540,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         _loadLinksAfterCommentatorsResolved(currentState.book);
         return;
       }
+      _openingSelectionResolved = true;
       if (event.isUserAction) {
         unawaited(
           _saveActiveCommentatorsPerBook(
@@ -1771,6 +1824,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           selectedIndices: newIndices,
           clearSelectedIndices: newIndices.isEmpty,
           visibleLinks: visibleLinks,
+          // אין ציון בשורות שנראות בפועל — אין למה להמתין.
+          awaitingInitialLinks:
+              currentState.awaitingInitialLinks &&
+              event.visibleIndecies.any(_initialAnchorLines.contains),
         ),
       );
 
@@ -2719,6 +2776,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   Future<void> close() async {
     _debounceTimer?.cancel();
     _highlightTimer?.cancel();
+    _initialLinksWaitTimer?.cancel();
     _openAttempt?.finish(BookOpenOutcome.closed);
     _highlightRequest = null;
     _releaseHighlightPattern?.call();
@@ -3249,6 +3307,46 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     }
   }
 
+  /// השורות (0-based) במסך הראשון מ-[firstLine] שיש בהן ציון מפרש, מכל
+  /// המפרשים ומקישורי המשתמש. כשל — אין המתנה (issue #6610).
+  Future<Set<int>> _anchorLinesNear(TextBook book, int firstLine) async {
+    try {
+      return await repository
+          .getBookAnchorLinesInRange(
+            book,
+            startIndex: firstLine,
+            endIndex: firstLine + _initialAnchorLookAheadLines,
+          )
+          .timeout(_initialLinksWaitLimit);
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  bool _matchesOpeningSelection(
+    TextBookLoaded current,
+    String? targetBookTitlesSignature,
+  ) =>
+      _openingSelectionResolved &&
+      targetBookTitlesSignature ==
+          _targetBookTitlesSignature(
+            _normalizeCommentaryTargets(current.activeCommentators),
+          );
+
+  void _onInitialLinksSettled(
+    InitialLinksSettled event,
+    Emitter<TextBookState> emit,
+  ) {
+    final current = state;
+    if (current is! TextBookLoaded || !current.awaitingInitialLinks) return;
+    final signature = event.targetBookTitlesSignature;
+    if (signature != null && !_matchesOpeningSelection(current, signature)) {
+      return;
+    }
+    _initialLinksWaitTimer?.cancel();
+    emit(current.copyWith(awaitingInitialLinks: false));
+  }
+
   Future<void> _loadLinksInBackground(
     TextBook book,
     List<int> visibleIndices, {
@@ -3257,6 +3355,16 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     bool forceLoadAll = false,
   }) async {
     final loadGeneration = _linksLoadGeneration;
+    void settleInitialWait(String signature) {
+      final current = state;
+      if (!isClosed &&
+          current is TextBookLoaded &&
+          current.awaitingInitialLinks &&
+          _matchesOpeningSelection(current, signature)) {
+        add(InitialLinksSettled(targetBookTitlesSignature: signature));
+      }
+    }
+
     final runtimeStateBeforeWindowCheck = state;
     if (!force &&
         runtimeStateBeforeWindowCheck is TextBookLoaded &&
@@ -3321,6 +3429,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             window.end,
             targetBookTitlesSignature,
           )) {
+        if (_activeLinksTargetBookTitlesSignature ==
+            targetBookTitlesSignature) {
+          settleInitialWait(targetBookTitlesSignature);
+        }
         return;
       }
       add(const SetLinksLoading(true));
@@ -3364,6 +3476,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       if (!isClosed) {
         add(const SetLinksLoading(false));
       }
+      // כשל: הטקסט מוצג בלי הציונים.
+      settleInitialWait(targetBookTitlesSignature);
       try {
         ErrorLogFile.appendInBackground(
           title: 'כשל בטעינת קישורי ספר',
@@ -3506,14 +3620,20 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       );
     }
 
+    final settlesInitialWait =
+        currentState.awaitingInitialLinks &&
+        _matchesOpeningSelection(currentState, event.targetBookTitlesSignature);
     emit(
       currentState.copyWith(
         links: processedLinks.links,
         linksByLine: processedLinks.linksByLine,
         visibleLinks: processedLinks.visibleLinks,
         linksLoading: false,
+        awaitingInitialLinks:
+            currentState.awaitingInitialLinks && !settlesInitialWait,
       ),
     );
+    if (settlesInitialWait) _initialLinksWaitTimer?.cancel();
     _activeLinksTargetBookTitlesSignature =
         event.targetBookTitlesSignature ?? _allTargetBookTitlesSignature;
 
@@ -3564,6 +3684,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       final restoredSelection = currentState.hasExplicitCommentators
           ? null
           : event.restoredSelection;
+      if (restoredSelection != null) _openingSelectionResolved = true;
       final refreshedState = currentState.copyWith(
         availableCommentators: _withoutHiddenCommentators(
           event.availableCommentators,
@@ -3899,6 +4020,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     final current = state;
     if (isClosed || current is! TextBookLoaded) return;
     if (current.book.title != book.title) return;
+    _openingSelectionResolved = true;
     _loadLinksInBackground(book, current.visibleIndices);
   }
 

@@ -314,6 +314,74 @@ void main() {
 
   const windows = [(0, 0), (0, 9), (3, 17), (18, 25), (30, 39), (0, 39)];
 
+  test('שאילתת ציוני פתיחה תואמת לקישורים בכל סוגי המסדים', () {
+    for (final shape in _Shape.values) {
+      final official = _officialShapes.contains(shape);
+      for (final title in ['base', 'commentary-a', 'commentary-b', 'other']) {
+        for (final (start, end) in windows) {
+          List<Map<String, dynamic>> read({required bool anchorLinesOnly}) =>
+              DatabaseLibraryProvider.loadBookLinksRowsInRangeForTesting(
+                dbPath: paths[shape]!,
+                untrusted: !official,
+                official: official,
+                title: title,
+                categoryId: 7,
+                fileType: 'txt',
+                startLineIndex: start,
+                endLineIndex: end,
+                anchorLinesOnly: anchorLinesOnly,
+              );
+
+          expect(
+            read(anchorLinesOnly: true)
+                .map((row) => row['sourceLineIndex'])
+                .toSet(),
+            {
+              for (final row in read(anchorLinesOnly: false))
+                if (row['anchorCharStart'] != null) row['sourceLineIndex'],
+            },
+            reason: '${shape.name}: $title [$start, $end]',
+          );
+        }
+      }
+    }
+  });
+
+  test('שאילתת ציוני הפתיחה תומכת במסד ישן ובמסד בלי טבלת עוגנים', () {
+    final dbPath = path.join(tempDir.path, 'old-anchors.db');
+    final db = sqlite3.sqlite3.open(dbPath);
+    addTearDown(db.close);
+    _buildFixture(db, _Shape.seforimTargetOrder);
+    db.execute('''
+      DELETE FROM link_anchor;
+      DELETE FROM link_range;
+      DELETE FROM link_coverage;
+      DELETE FROM link;
+      DROP TABLE link_suppressed_side;
+      INSERT INTO link (id, sourceBookId, targetBookId, sourceLineId, targetLineId, connectionTypeId)
+        VALUES (1, 2, 1, 2000, 1001, 1), (2, 3, 1, 3000, 1002, 3),
+               (3, 1, 2, 1003, 2001, 1);
+      INSERT INTO link_anchor VALUES (1, 1, 0, 1, 'א'), (2, 1, 0, 1, 'ב'), (3, 0, 0, 1, 'ג');
+      INSERT INTO link_range VALUES (3, 0, 1004, 4);
+      INSERT INTO link_coverage VALUES (1004, 3, 0);
+    ''');
+    Set<int> read() =>
+        DatabaseLibraryProvider.loadBookLinksRowsInRangeForTesting(
+          dbPath: dbPath,
+          official: true,
+          title: 'base',
+          categoryId: 7,
+          fileType: 'txt',
+          startLineIndex: 0,
+          endLineIndex: 5,
+          anchorLinesOnly: true,
+        ).map((row) => row['sourceLineIndex'] as int).toSet();
+
+    expect(read(), {1, 3});
+    db.execute('DROP TABLE link_anchor');
+    expect(read(), isEmpty);
+  });
+
   test('inverse anchors are read only after visibility and type filtering', () {
     final db = sqlite3.sqlite3.openInMemory();
     addTearDown(db.close);
