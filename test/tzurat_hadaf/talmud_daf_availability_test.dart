@@ -7,6 +7,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import 'integrated_page_test_support.dart';
@@ -35,6 +36,25 @@ void main() {
     TalmudDafAvailability.invalidate();
     await TalmudDafRepository.debugCloseAll();
     fixture.close();
+  });
+  test('an edition that needs a newer renderer is not offered', () async {
+    final source = integratedTestSources.first;
+    final candidate = book(source.$1, source.$2);
+    for (final (version, offered) in [
+      ('99.0.0', false),
+      (null, false),
+      (kDafRendererVersion, true),
+      ('0.1.0', true),
+    ]) {
+      fixture.setRequiredRenderer(version);
+      TalmudDafAvailability.invalidate();
+      await TalmudDafAvailability.ensureLoaded();
+      expect(
+        TalmudDafAvailability.supports(candidate),
+        offered,
+        reason: '$version',
+      );
+    }
   });
   test('availability comes from main library source identity for every kind of book', () async {
     await Future.wait(
