@@ -48,6 +48,7 @@ class CommentatorInfo {
   final int linkCount;
   final bool hasResolvedLinks;
   final BookSource? source;
+  final Set<LinkTargetIdentity> targets;
 
   const CommentatorInfo({
     required this.title,
@@ -55,6 +56,7 @@ class CommentatorInfo {
     this.linkCount = 0,
     this.hasResolvedLinks = true,
     this.source,
+    this.targets = const {},
   });
 }
 
@@ -532,12 +534,11 @@ class TextBookRepository {
       bookCategoryId: book.categoryId,
       source: book.source,
     );
-    final external = await ExternalLinkRepository.instance
-        .commentatorTargetSources(
-          title: book.title,
-          categoryId: book.categoryId,
-          source: book.source,
-        );
+    final external = await ExternalLinkRepository.instance.commentatorTargets(
+      title: book.title,
+      categoryId: book.categoryId,
+      source: book.source,
+    );
     final userCommentators = {...userDetails.keys, ...external.keys};
     bool hasResolvedUserOrExternalLinks(String title) =>
         external.containsKey(title) || userDetails[title]?.resolved == true;
@@ -545,7 +546,8 @@ class TextBookRepository {
       final candidates = <BookSource?>{
         if (hasCatalogLinks) book.source,
         ...?userDetails[title]?.sources,
-        ...?external[title],
+        for (final target in external[title] ?? const <LinkTargetIdentity>{})
+          target.source,
       };
       return candidates.length == 1 ? candidates.single : null;
     }
@@ -557,6 +559,7 @@ class TextBookRepository {
             title: title,
             hasResolvedLinks: hasResolvedUserOrExternalLinks(title),
             source: uniqueSource(title),
+            targets: external[title] ?? const {},
           ),
       ],
       rare: const <String>{},
@@ -585,9 +588,16 @@ class TextBookRepository {
     // את הערך המרבי כמספר הקישורים לספר.
     final linkCountByTitle = <String, int>{};
     final authorByTitle = <String, String>{};
+    final catalogTargets = <String, Set<LinkTargetIdentity>>{};
     final declaredBaseTitles = <String>{};
     for (final row in commentatorsData) {
       final title = row['targetBookTitle'] as String;
+      if (row['targetBookId'] case final int bookId) {
+        (catalogTargets[title] ??= {}).add((
+          source: book.source,
+          bookId: bookId,
+        ));
+      }
       if (row['declaredBase'] == true) declaredBaseTitles.add(title);
       final count = (row['linkCount'] as int?) ?? 0;
       if (count > (linkCountByTitle[title] ?? 0)) {
@@ -618,6 +628,7 @@ class TextBookRepository {
               title,
               hasCatalogLinks: linkCountByTitle.containsKey(title),
             ),
+            targets: {...?catalogTargets[title], ...?external[title]},
             hasResolvedLinks:
                 linkCountByTitle.containsKey(title) ||
                 hasResolvedUserOrExternalLinks(title),

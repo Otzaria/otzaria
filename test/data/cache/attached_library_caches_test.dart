@@ -108,6 +108,17 @@ void main() {
     expect(AcronymsCache.instance.acronymsFor(source, bookId), isNull);
   });
 
+  test('מסד ישן בלי טבלת ספרים ממשיך להחזיר כינויים לפי מזהה', () {
+    final path = '${tempDir.path}/legacy.db';
+    final db = sqlite3.sqlite3.open(path);
+    db.execute('CREATE TABLE book_acronym (bookId INTEGER, term TEXT)');
+    db.execute("INSERT INTO book_acronym VALUES (2, 'כינוי')");
+    db.close();
+    expect(AcronymsCache.readAttachedAcronyms(path), {
+      2: ['כינוי'],
+    });
+  });
+
   test(
     'מטמון החיפוש מתעדכן כשמטא־דאטה מצורפת נטענת אחרי החיפוש הראשון',
     () async {

@@ -537,6 +537,7 @@ final AcronymCandidateBooks _noCandidates = AcronymCandidateBooks._(
 /// כינויים מנורמלים לפי ספר, עם אינדקס ביגרמים שמצמצם את הסריקה.
 class AcronymCacheData {
   final Map<int, List<String>> acronymsByBookId;
+  final Map<int, String> titlesByBookId;
 
   /// לכל צמד תווים סמוכים שמופיע במונח כלשהו — מזהי הספרים שלהם יש מונח כזה,
   /// ממוינים. המפתח הוא `(תו ראשון << 16) | תו שני`.
@@ -554,6 +555,7 @@ class AcronymCacheData {
     required this.acronymsByBookId,
     required this.bookIdsByBigram,
     required this.rowCount,
+    this.titlesByBookId = const {},
     this.quotedWordsByBookId = const {},
     this.aliasRules = BookAliasRules.empty,
   });

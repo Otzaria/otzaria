@@ -9,6 +9,7 @@ import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/pdf_book/utils/pdf_commentary_visibility.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -631,11 +632,18 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     final visibility = await PdfCommentaryVisibility.current();
     if (!mounted || generation != _visibilityLoadGeneration) return;
     final commentatorsSet = <String>{};
+    final targetsByTitle = <String, Set<LinkTargetIdentity>>{};
     for (final link in widget.tab.sourceTab.links) {
       if (visibility.allowsLink(link) &&
           LinkTypes.isDependentTextLink(link.connectionType)) {
         final title = utils.getTitleFromPath(link.path2);
         commentatorsSet.add(title);
+        if (link.targetBookId case final int bookId) {
+          (targetsByTitle[title] ??= {}).add((
+            source: link.targetSource,
+            bookId: bookId,
+          ));
+        }
       }
     }
     final available = commentatorsSet.toList();
@@ -645,6 +653,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       available,
       sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
       source: widget.tab.sourceTab.book.source,
+      targetsByTitle: targetsByTitle,
       sourceByTitle: {
         for (final link in widget.tab.sourceTab.links.where(
           visibility.allowsLink,

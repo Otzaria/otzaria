@@ -3885,19 +3885,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       final sortOrder = BookSortOrder.fromName(
         Settings.getValue<String>(SettingsRepository.keyBookSortOrder),
       );
-      final detailed = sortOrder == BookSortOrder.chronological
-          ? await repository.getCommentatorsDetailed(book)
-          : null;
-      final commentatorsData = detailed == null
-          ? await repository.getCommentatorsWithRarity(book)
-          : (
-              all: [for (final item in detailed.commentators) item.title],
-              rare: detailed.rare,
-              unresolved: {
-                for (final item in detailed.commentators)
-                  if (!item.hasResolvedLinks) item.title,
-              },
-            );
+      final detailed = await repository.getCommentatorsDetailed(book);
+      final commentatorsData = (
+        all: [for (final item in detailed.commentators) item.title],
+        rare: detailed.rare,
+        unresolved: {
+          for (final item in detailed.commentators)
+            if (!item.hasResolvedLinks) item.title,
+        },
+      );
       if (book.source.isOfficial &&
           commentatorsData.all.isEmpty &&
           !repository.isLibraryConnectionOpen) {
@@ -3923,7 +3919,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       );
 
       final commentatorSources = <String, BookSource>{
-        if (detailed != null)
+        if (sortOrder == BookSortOrder.chronological)
           for (final item in detailed.commentators)
             if (item.source case final BookSource source) item.title: source,
       };
@@ -3932,6 +3928,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         source: book.source,
         sourceByTitle: await repository.getExternalCommentatorSources(book),
         baseCommentators: baseCommentators,
+        targetsByTitle: {
+          for (final item in detailed.commentators)
+            if (item.targets.isNotEmpty) item.title: item.targets,
+        },
       );
       if (!groupsCurrent() && !openingCurrent()) return;
       final unresolved = commentatorsData.unresolved.difference(hiddenTitles);
@@ -3960,12 +3960,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           await openingReady;
           if (!groupsCurrent()) return;
           publishGroups([
-            for (final group in groups)
-              CommentatorGroup(
-                title: group.title,
-                commentators: group.commentators,
-                deathYears: years,
-              ),
+            for (final group in groups) group.copyWith(deathYears: years),
           ]);
         } catch (error, stackTrace) {
           await openingReady;
