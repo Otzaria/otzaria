@@ -79,7 +79,7 @@ class TextSettingsTab extends StatelessWidget {
     ),
     SettingsSearchEntry(
       id: 'text.font.book_family',
-      title: 'גופן טקסט',
+      title: 'גופן הספר',
       subtitle: 'בחירת סוג הגופן לספרים',
       tab: SettingsTab.text,
       cardId: 'text.font',
@@ -119,7 +119,7 @@ class TextSettingsTab extends StatelessWidget {
     ),
     SettingsSearchEntry(
       id: 'text.font.text_width',
-      title: 'רוחב הטקסט',
+      title: 'רוחב העמוד',
       subtitle: 'רוחב מקסימלי של עמודת הטקסט',
       tab: SettingsTab.text,
       cardId: 'text.font',
@@ -309,7 +309,7 @@ class TextSettingsTab extends StatelessWidget {
     );
     final fontFamily = _FontDropdown(
       icon: OtzariaIcons.alef_alef_24_filled,
-      label: context.settingsText('גופן טקסט'),
+      label: context.settingsText('גופן הספר'),
       value: state.fontFamily,
       onChanged: (value) {
         if (value != null) {
@@ -347,7 +347,7 @@ class TextSettingsTab extends StatelessWidget {
 
     final List<Widget> rows;
     if (scope == TextSettingsScope.searchResults) {
-      // באותו סדר כמו בספר, בלי המפרשים ורוחב הטקסט. גודל התוצאות בשורה של
+      // באותו סדר כמו בספר, בלי המפרשים ורוחב העמוד. גודל התוצאות בשורה של
       // מרווח השורות, כמו במסך ההגדרות, ממש מעל "מצב קריאה" (הערת בעל הפרויקט
       // 4.11).
       rows = [
@@ -356,7 +356,7 @@ class TextSettingsTab extends StatelessWidget {
       ];
     } else {
       rows = [
-        // שורה 1: גודל גופן הספר + גופן טקסט
+        // שורה 1: גודל גופן הספר + גופן הספר
         _pairRow(bookFontSize, fontFamily),
         // שורה 2: גודל גופן מפרשים + גופן מפרשים
         _pairRow(
@@ -817,7 +817,7 @@ class _TextWidthSliderState extends State<_TextWidthSlider> {
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       child: SettingsSliderTile(
         icon: FluentIcons.text_align_distributed_24_regular,
-        title: context.settingsText('רוחב הטקסט'),
+        title: context.settingsText('רוחב העמוד'),
         subtitle: context.settingsText(
           isFull
               ? 'הטקסט ימלא את כל הרוחב הזמין'
