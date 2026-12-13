@@ -1087,6 +1087,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     TextBookLoaded state,
     List<int>? effectiveIndexes,
   ) async {
+    final workspaceId = activeWorkspaceIdOf(context);
     final fallbackIndex =
         state.selectedIndex ??
         (state.visibleIndices.isNotEmpty ? state.visibleIndices.first : 0);
@@ -1107,7 +1108,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       index: index,
       commentatorsToShow: commentatorsToShow,
       targetKind: BookmarkTargetKind.commentators,
-      workspaceId: activeWorkspaceIdOf(context),
+      workspaceId: workspaceId,
     );
     UiSnack.showQuick(
       added ? NotesMessages.bookmarkAdded : NotesMessages.bookmarkAlreadyExists,

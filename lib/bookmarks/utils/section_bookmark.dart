@@ -18,6 +18,7 @@ Future<void> addTextSectionBookmark(
   TextBookLoaded state,
   int index,
 ) async {
+  final workspaceId = activeWorkspaceIdOf(context);
   final ref = addBookTitleToRef(
     await refFromIndex(index, state.book.tableOfContents),
     state.book.title,
@@ -43,7 +44,7 @@ Future<void> addTextSectionBookmark(
         ? state.activeCommentators
         : null,
     label: label,
-    workspaceId: activeWorkspaceIdOf(context),
+    workspaceId: workspaceId,
   );
   UiSnack.showQuick(
     added ? NotesMessages.bookmarkAdded : NotesMessages.bookmarkAlreadyExists,
