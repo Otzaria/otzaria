@@ -2047,7 +2047,8 @@ class _ActiveWorkspaceName extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
+                  // משני ובמשקל רגיל: פחות בולט מכותרת כרטיסיה.
+                  style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
