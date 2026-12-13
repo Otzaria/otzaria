@@ -625,7 +625,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
         $inverseFilters
       )'''
       : '';
-  return db.select('''
+  final rows = db.select('''
       WITH $anchorSource(linkId, anchorLineId) AS (
         $windowLinksArm
         $coverageArm
@@ -654,6 +654,67 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
       ${filterBeforeAnchors ? '' : inverseFilters}
       ORDER BY tl.lineIndex
     ''', params).toMapList();
+  _markDeclaredBaseSources(db, capabilities, bookId, rows);
+  return rows;
+}
+
+/// מסמן בכל שורת SOURCE את `declaredBase` (ראו [Link.declaredBase]).
+void _markDeclaredBaseSources(
+  sqlite3.Database db,
+  DbCapabilities capabilities,
+  int bookId,
+  List<Map<String, dynamic>> rows,
+) {
+  Set<int>? family;
+  for (final row in rows) {
+    if (!LinkTypes.isVirtualSource(row['connectionTypeName'] as String?)) {
+      continue;
+    }
+    if ((row['baseProvenance'] as int? ?? 0) > 0) {
+      row['declaredBase'] = true;
+      continue;
+    }
+    family ??= _declaredBaseFamily(db, capabilities, bookId);
+    if (family.isNotEmpty) {
+      row['declaredBase'] = family.contains(row['targetBookId']);
+    }
+  }
+}
+
+/// ספרי הבסיס המוצהרים של [bookId], בסיסיהם, וכל ספר אחר שמצהיר על אחד מהם
+/// כבסיס (מפרש-על-מפרש כגור אריה על רש"י). ריק כשהספר אינו מצהיר על בסיס.
+Set<int> _declaredBaseFamily(
+  sqlite3.Database db,
+  DbCapabilities capabilities,
+  int bookId,
+) {
+  final declarations = [
+    if (capabilities.hasBookBaseTexts)
+      'SELECT bookId, baseBookId FROM book_base_text',
+    if (capabilities.hasDefaultCommentators)
+      'SELECT commentatorBookId, bookId FROM default_commentator',
+  ];
+  if (declarations.isEmpty) return const {};
+  return db
+      .select(
+        '''
+      WITH RECURSIVE
+        decl(bookId, baseId) AS (${declarations.join(' UNION ALL ')}),
+        ancestors(id) AS (
+          SELECT baseId FROM decl WHERE bookId = ?
+          UNION
+          SELECT d.baseId FROM decl d JOIN ancestors a ON d.bookId = a.id
+        )
+      SELECT id FROM ancestors
+      UNION
+      SELECT d.bookId FROM decl d JOIN ancestors a ON d.baseId = a.id
+      WHERE d.bookId != ?
+      ''',
+        [bookId, bookId],
+      )
+      .map((row) => row['id'])
+      .whereType<int>()
+      .toSet();
 }
 
 final _incomingTitleMatchers = Expando<_IncomingTitleMatcher>();
@@ -918,6 +979,7 @@ Link _linkFromRow(Map<String, Object?> row, BookSource source) {
         ? (row['targetRangeEndLineIndex'] as int) + 1
         : null,
     baseProvenance: row['baseProvenance'] as int? ?? 0,
+    declaredBase: row['declaredBase'] as bool?,
     targetSource: source,
   );
 }

@@ -453,6 +453,117 @@ void main() {
       },
     );
 
+    test(
+      'SOURCE inverse מסמן declaredBase לפי משפחת הבסיס המוצהרת של הספר',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'otzaria_db_declared_base',
+        );
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
+
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER, fileType TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE line (id INTEGER PRIMARY KEY, lineIndex INTEGER, heRef TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE connection_type (id INTEGER PRIMARY KEY, name TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE link (id INTEGER PRIMARY KEY, sourceBookId INTEGER, sourceLineId INTEGER, targetLineId INTEGER, targetBookId INTEGER, connectionTypeId INTEGER, baseProvenance INTEGER NOT NULL DEFAULT 0)',
+          );
+          db.execute(
+            'CREATE TABLE book_base_text (bookId INTEGER, baseBookId INTEGER)',
+          );
+          db.execute(
+            'CREATE TABLE default_commentator (bookId INTEGER, commentatorBookId INTEGER, position INTEGER)',
+          );
+          db.execute(
+            "INSERT INTO connection_type (id, name) VALUES (1, 'COMMENTARY')",
+          );
+          const books = {
+            1: 'טור',
+            2: 'בית יוסף',
+            3: 'שו"ת מהרי"ק',
+            4: 'שולחן ערוך',
+            5: 'בראשית',
+            6: 'רש"י על בראשית',
+            7: 'גור אריה על בראשית',
+            8: 'תורה תמימה',
+          };
+          for (final MapEntry(:key, :value) in books.entries) {
+            db.execute(
+              "INSERT INTO book (id, title, categoryId, fileType) VALUES (?, ?, 1, 'txt')",
+              [key, value],
+            );
+            db.execute(
+              "INSERT INTO line (id, lineIndex, heRef) VALUES (?, 0, 'א')",
+              [key * 10],
+            );
+          }
+          // בית יוסף מוצהר על הטור רק דרך default_commentator; שולחן ערוך,
+          // שמבוסס על הטור, הוא מפרש נוסף על הבסיס ולכן בתוך המשפחה.
+          db.execute(
+            'INSERT INTO default_commentator (bookId, commentatorBookId, position) VALUES (1, 2, 0)',
+          );
+          db.execute(
+            'INSERT INTO book_base_text (bookId, baseBookId) VALUES (4, 1)',
+          );
+          // גור אריה מצהיר רק על בראשית, ורש"י על אותו בסיס הוא בסיסו בפועל.
+          db.execute(
+            'INSERT INTO book_base_text (bookId, baseBookId) VALUES (6, 5), (7, 5)',
+          );
+          void storeCommentary(int base, int commentary, {int bp = 0}) =>
+              db.execute(
+                'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, targetBookId, connectionTypeId, baseProvenance) VALUES (?, ?, ?, ?, 1, ?)',
+                [base, base * 10, commentary * 10, commentary, bp],
+              );
+          storeCommentary(1, 2);
+          storeCommentary(3, 2);
+          storeCommentary(4, 2);
+          storeCommentary(5, 7);
+          storeCommentary(6, 7);
+          storeCommentary(3, 7, bp: 1);
+          storeCommentary(5, 8);
+          storeCommentary(3, 8);
+
+          Map<String, Object?> declaredBaseBySource(String title) => {
+            for (final row
+                in DatabaseLibraryProvider.loadBookLinksRowsForTesting(
+                  dbPath: dbPath,
+                  title: title,
+                  categoryId: 1,
+                  fileType: 'txt',
+                ))
+              if (row['connectionTypeName'] == 'SOURCE')
+                row['targetBookTitle'] as String: row['declaredBase'],
+          };
+
+          expect(declaredBaseBySource('בית יוסף'), {
+            'טור': true,
+            'שו"ת מהרי"ק': false,
+            'שולחן ערוך': true,
+          });
+          expect(declaredBaseBySource('גור אריה על בראשית'), {
+            'בראשית': true,
+            'רש"י על בראשית': true,
+            'שו"ת מהרי"ק': true,
+          });
+          // ספר בלי הצהרה: אין ראיה להבחין בין בסיס למובאה.
+          expect(declaredBaseBySource('תורה תמימה'), {
+            'בראשית': null,
+            'שו"ת מהרי"ק': null,
+          });
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
+
     test('חלון שורות חלקי וסיכום כלל־ספרי נשארים עקביים', () async {
       final tempDir = await Directory.systemTemp.createTemp('otzaria_db_range');
       final dbPath = path.join(tempDir.path, 'db.sqlite');

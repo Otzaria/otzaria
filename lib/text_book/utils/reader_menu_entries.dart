@@ -5,6 +5,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/tools/dictionary/dictionary_context_menu_entries.dart';
@@ -248,8 +249,31 @@ bool shouldOpenLinksPaneDirectly({
   return paragraphLinksMenuVisibleLinks(links, displayedSourceLink).isEmpty;
 }
 
+/// קישורי הפסקה בקבוצות של מקורות, הפניות מעוגנות ושאר הקישורים.
+/// סדר הקישורים בתוך כל קבוצה נשמר.
+@visibleForTesting
+List<List<Link>> groupParagraphLinks(List<Link> links) {
+  final groups = <List<Link>>[[], [], []];
+  for (final link in links) {
+    groups[_paragraphLinkGroup(link)].add(link);
+  }
+  return groups;
+}
+
+int _paragraphLinkGroup(Link link) {
+  final type = LinkTypes.normalize(link.connectionType);
+  // הצהרות הבסיס חלקיות, ולכן SOURCE מחוץ למשפחה נשאר בשאר הקישורים.
+  if (type == LinkTypes.source) return link.declaredBase == false ? 2 : 0;
+  // עוגן בצד המקושר לבדו אינו מוכיח שהפסקה הנוכחית מצטטת את היעד.
+  final citesHere =
+      type == LinkTypes.linker &&
+      (link.anchorStart != null || link.anchorSpans.isNotEmpty);
+  return citesHere ? 1 : 2;
+}
+
 /// The children of a paragraph's "קישורים" submenu: [openPaneEntry], when
-/// given, then one entry per link. While the links of the paragraph are
+/// given, then the links in [groupParagraphLinks] order, with a divider
+/// between non-empty groups. While the links of the paragraph are
 /// still loading and none is known yet, a disabled "loading" entry.
 /// [displayedSourceLink] is already reachable through the direct source item;
 /// only that exact target, range and library are omitted from this submenu.
@@ -272,19 +296,25 @@ List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
         ? const [AppContextMenuEntry(label: 'טוען קישורים…', enabled: false)]
         : const <AppContextMenuEntry>[];
   }
+  final groups = groupParagraphLinks(
+    visibleLinks,
+  ).where((group) => group.isNotEmpty).toList();
   return [
     if (openPaneEntry != null) ...[
       openPaneEntry,
       const AppContextMenuEntry.divider(),
     ],
-    for (final link in visibleLinks)
-      buildLinkContextMenuEntry(
-        link: link,
-        removeNikud: removeNikud,
-        removePunctuation: removePunctuation,
-        maxFontSize: maxFontSize,
-        onTap: () => onOpenLink(link),
-      ),
+    for (var i = 0; i < groups.length; i++) ...[
+      if (i > 0) const AppContextMenuEntry.divider(),
+      for (final link in groups[i])
+        buildLinkContextMenuEntry(
+          link: link,
+          removeNikud: removeNikud,
+          removePunctuation: removePunctuation,
+          maxFontSize: maxFontSize,
+          onTap: () => onOpenLink(link),
+        ),
+    ],
   ];
 }
 
