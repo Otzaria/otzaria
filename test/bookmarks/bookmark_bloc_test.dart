@@ -602,26 +602,26 @@ void main() {
       expect(bloc.state.bookmarks.single.workspaceId, 'b');
     });
 
-    test('assignSharedBookmarks משייך רק משותפות ומדלג על כפילות', () async {
+    test('שיוך שומר סימנייה משותפת שמתנגשת בסימנייה בשולחן', () async {
       final bloc = await _makeBloc(
         initial: [
           _bookmark(index: 1),
-          _bookmark(index: 2),
-          _bookmark(index: 2).copyWith(workspaceId: 'a'),
+          _bookmark(index: 2).copyWith(label: 'תיאור משותף'),
+          _bookmark(index: 2).copyWith(workspaceId: 'a', label: 'תיאור מקומי'),
           _bookmark(index: 3).copyWith(workspaceId: 'b'),
         ],
       );
 
-      final count = bloc.assignSharedBookmarks(
-        'a',
-        const WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'}),
-      );
-      await Future<void>.delayed(Duration.zero);
+      final count = await bloc.assignSharedBookmarks('a');
 
       expect(count, 1);
       expect(
         bloc.state.bookmarks.map((b) => '${b.index}:${b.workspaceId}'),
-        ['1:a', '2:a', '3:b'],
+        ['1:a', '2:null', '2:a', '3:b'],
+      );
+      expect(
+        bloc.state.bookmarks.where((b) => b.index == 2).map((b) => b.label),
+        ['תיאור משותף', 'תיאור מקומי'],
       );
     });
   });

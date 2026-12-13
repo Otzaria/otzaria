@@ -188,8 +188,12 @@ void main() {
           Map<String, dynamic>.from(jsonDecode(jsonEncode(b.toJson())) as Map),
       ];
       final merged = merge(
-        {'bookmarks': encode([inA, shared])},
-        {'bookmarks': encode([inA, inB])},
+        {
+          'bookmarks': encode([inA, shared]),
+        },
+        {
+          'bookmarks': encode([inA, inB]),
+        },
       );
 
       expect(merged['bookmarks'] as List, hasLength(3));

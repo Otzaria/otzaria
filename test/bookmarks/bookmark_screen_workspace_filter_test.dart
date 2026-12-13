@@ -9,6 +9,11 @@ import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/widgets/lists/items_list_view.dart';
+import 'package:otzaria/widgets/misc/app_context_menu.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
@@ -20,16 +25,37 @@ class _StubBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
   _StubBookmarkBloc(super.state);
 
   final removedIndexes = <int>[];
+  final removedBookmarks = <Bookmark>[];
+  final editedBookmarks = <Bookmark>[];
   final assigned = <String>[];
+  BookmarkGroup? savedGroup;
+
+  void replaceBookmarks(List<Bookmark> bookmarks) =>
+      emit(state.copyWith(bookmarks: bookmarks));
 
   @override
   bool removeBookmark(int index) {
     removedIndexes.add(index);
+    removedBookmarks.add(state.bookmarks[index]);
     return true;
   }
 
   @override
-  int assignSharedBookmarks(String workspaceId, WorkspaceScope scope) {
+  void updateBookmarkLabel(int index, String? label) {
+    editedBookmarks.add(state.bookmarks[index]);
+  }
+
+  @override
+  BookmarkGroup? findSimilarGroup(
+    Set<String> identities, {
+    WorkspaceScope scope = WorkspaceScope.all,
+  }) => null;
+
+  @override
+  void addGroup(BookmarkGroup group) => savedGroup = group;
+
+  @override
+  Future<int?> assignSharedBookmarks(String workspaceId) async {
     assigned.add(workspaceId);
     return 1;
   }
@@ -41,6 +67,25 @@ class _StubBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
 class _StubWorkspaceBloc extends Cubit<WorkspaceState>
     implements WorkspaceBloc {
   _StubWorkspaceBloc(super.state);
+
+  void removeActiveWorkspace() {
+    final remaining = state.workspaces
+        .where((workspace) => workspace.id != state.activeWorkspaceId)
+        .toList();
+    emit(
+      state.copyWith(
+        workspaces: remaining,
+        activeWorkspaceId: remaining.first.id,
+      ),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _StubTabsBloc extends Cubit<TabsState> implements TabsBloc {
+  _StubTabsBloc(super.state);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -71,6 +116,7 @@ void main() {
     String? activeWorkspaceId,
     List<BookmarkGroup> groups = const [],
     List<Bookmark>? items,
+    TabsState? tabs,
   }) async {
     final bookmarkBloc = _StubBookmarkBloc(
       BookmarkState(bookmarks: items ?? bookmarks, groups: groups),
@@ -87,12 +133,15 @@ void main() {
     );
     addTearDown(bookmarkBloc.close);
     addTearDown(workspaceBloc.close);
+    final tabsBloc = tabs == null ? null : _StubTabsBloc(tabs);
+    if (tabsBloc != null) addTearDown(tabsBloc.close);
     await tester.pumpWidget(
       MaterialApp(
         home: MultiBlocProvider(
           providers: [
             BlocProvider<BookmarkBloc>.value(value: bookmarkBloc),
             BlocProvider<WorkspaceBloc>.value(value: workspaceBloc),
+            if (tabsBloc != null) BlocProvider<TabsBloc>.value(value: tabsBloc),
           ],
           child: const Scaffold(body: BookmarkView()),
         ),
@@ -146,6 +195,67 @@ void main() {
     // האינדקס מצביע לרשימה המלאה; 'של אחר' (2) מוסתר ולכן אינו נמחק.
     expect(bloc.removedIndexes, hasLength(1));
     expect(bloc.removedIndexes.single, isIn([0, 1, 3]));
+  });
+
+  testWidgets('עריכת תיאור אחרי רענון עדיין פונה לסימנייה שנבחרה', (
+    tester,
+  ) async {
+    final bloc = await pump(tester, activeWorkspaceId: 'a');
+    final list = find.byType(ItemsListView);
+    final view = tester.widget<ItemsListView>(list);
+    view.onEdit!(tester.element(list), bookmarks[1], 1);
+    await tester.pumpAndSettle();
+
+    bloc.replaceBookmarks(bookmarks.skip(1).toList());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('שמור'));
+    await tester.pumpAndSettle();
+
+    expect(bloc.editedBookmarks, [bookmarks[1]]);
+  });
+
+  testWidgets('מחיקה מתפריט אחרי רענון עדיין פונה לסימנייה שנבחרה', (
+    tester,
+  ) async {
+    final bloc = await pump(tester, activeWorkspaceId: 'a');
+    final region = find.ancestor(
+      of: find.text('שלי'),
+      matching: find.byType(AppContextMenuRegion),
+    );
+    final menu = tester.widget<AppContextMenuRegion>(region);
+    final delete = menu.menuBuilder(tester.element(region), Offset.zero).last;
+
+    bloc.replaceBookmarks(bookmarks.skip(1).toList());
+    await tester.pumpAndSettle();
+    delete.onTap!();
+
+    expect(bloc.removedBookmarks, [bookmarks[1]]);
+  });
+
+  testWidgets('קבוצה נשמרת בשולחן שממנו צולמו הטאבים', (tester) async {
+    final tab = PdfBookTab(
+      book: PdfBook(title: 'מקורות', path: '/fake.pdf'),
+      pageNumber: 1,
+    );
+    addTearDown(tab.dispose);
+    final bloc = await pump(
+      tester,
+      activeWorkspaceId: 'a',
+      tabs: TabsState(tabs: [tab], currentTabIndex: 0),
+    );
+    final workspace =
+        tester.element(find.byType(BookmarkView)).read<WorkspaceBloc>()
+            as _StubWorkspaceBloc;
+
+    await tester.tap(find.byTooltip('שמור סימניה לכל הספרים הפתוחים'));
+    await tester.pumpAndSettle();
+    workspace.removeActiveWorkspace();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('שמור'));
+    await tester.pumpAndSettle();
+
+    expect(bloc.savedGroup?.workspaceId, 'a');
+    expect(bloc.savedGroup?.items.single.book.title, 'מקורות');
   });
 
   testWidgets('כפתור השיוך מופיע רק עם משותפות ושולחן פעיל', (tester) async {

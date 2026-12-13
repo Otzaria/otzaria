@@ -201,7 +201,10 @@ void main() {
       final bloc = await _makeBloc(initial: [other]);
       final incoming = _group(bookTitles: titles);
 
-      expect(bloc.findSimilarGroup(incoming.bookIdentities, scope: scope), isNull);
+      expect(
+        bloc.findSimilarGroup(incoming.bookIdentities, scope: scope),
+        isNull,
+      );
 
       final own = _group(bookTitles: titles, workspaceId: 'a');
       final shared = _group(bookTitles: titles);

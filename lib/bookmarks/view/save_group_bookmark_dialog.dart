@@ -24,6 +24,7 @@ Future<void> showSaveGroupBookmarkDialog(BuildContext context) async {
   final tabsBloc = context.read<TabsBloc>();
   final bookmarkBloc = context.read<BookmarkBloc>();
   final tabsState = tabsBloc.state;
+  final workspaceId = activeWorkspaceIdOf(context);
 
   final entries = <Bookmark>[];
   final seenKeys = <String>{};
@@ -63,7 +64,10 @@ Future<void> showSaveGroupBookmarkDialog(BuildContext context) async {
       );
   if (result == null || !context.mounted) return;
 
-  final scope = WorkspaceScope.of(context);
+  final scope = WorkspaceScope(
+    activeId: workspaceId,
+    existingIds: WorkspaceScope.of(context).existingIds,
+  );
   final group = BookmarkGroup(
     name: result.name,
     items: result.selected,

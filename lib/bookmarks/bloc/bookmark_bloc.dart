@@ -285,7 +285,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     );
   }
 
-  /// מוחק את הסימניות שגלויות ב-[scope]; סימניות של שולחנות אחרים נשארות.
+  /// מוחק את הסימניות של השולחן הפעיל ואת המשותפות.
   void clearBookmarks({WorkspaceScope scope = WorkspaceScope.all}) {
     if (scope.activeId != null) {
       bool keep(Bookmark b) => !scope.ownsOrShares(b.workspaceId);
@@ -410,34 +410,31 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     return true;
   }
 
-  /// משייך לשולחן [workspaceId] את הסימניות המשותפות שגלויות ב-[scope].
-  /// מחזיר את מספר הסימניות ששויכו.
-  int assignSharedBookmarks(String workspaceId, WorkspaceScope scope) {
-    bool movable(Bookmark b) =>
-        WorkspaceScope.isShared(b.workspaceId) &&
-        scope.isVisible(b.workspaceId);
-    final count = state.bookmarks.where(movable).length;
-    if (count == 0) return 0;
-    // סימנייה משותפת שכבר קיימת בשולחן עם אותה זהות נמחקת במקום להכפיל.
-    List<Bookmark> assigned(List<Bookmark> current) {
+  /// משייך סימניות משותפות ומחזיר כמה נשמרו, או null בכשל שמירה.
+  Future<int?> assignSharedBookmarks(String workspaceId) async {
+    ({List<Bookmark> items, int count}) assigned(List<Bookmark> current) {
       final taken = {
         for (final b in current)
           if (b.workspaceId == workspaceId) b.bookmarkIdentity,
       };
-      return [
-        for (final b in current)
-          if (!movable(b))
-            b
-          else if (taken.add(
-            b.copyWith(workspaceId: workspaceId).bookmarkIdentity,
-          ))
-            b.copyWith(workspaceId: workspaceId),
-      ];
+      var count = 0;
+      final items = current.map((b) {
+        if (!WorkspaceScope.isShared(b.workspaceId)) return b;
+        final moved = b.copyWith(workspaceId: workspaceId);
+        // סימנייה משותפת שמתנגשת עשויה לשמור תיאור או מפרשים אחרים.
+        if (!taken.add(moved.bookmarkIdentity)) return b;
+        count++;
+        return moved;
+      }).toList();
+      return (items: items, count: count);
     }
 
-    final optimistic = assigned(state.bookmarks);
-    final skipped = state.bookmarks.length - optimistic.length;
-    unawaited(_applyBookmarks(assigned, optimistic: optimistic));
-    return count - skipped;
+    var count = 0;
+    final saved = await _applyBookmarks((current) {
+      final result = assigned(current);
+      count = result.count;
+      return result.items;
+    }, optimistic: assigned(state.bookmarks).items);
+    return saved ? count : null;
   }
 }

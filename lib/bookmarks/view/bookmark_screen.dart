@@ -338,14 +338,17 @@ class _BookmarkViewState extends State<BookmarkView> {
     );
   }
 
-  Widget _buildSearchTrailing(BuildContext context, {int sharedCount = 0}) {
+  Widget _buildSearchTrailing(
+    BuildContext context, {
+    required String? activeId,
+    required bool hasSharedBookmarks,
+  }) {
     final sortButton = _buildSortButton(context);
     if (widget.bookFilter != null) return sortButton;
-    final activeId = WorkspaceScope.of(context).activeId;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (activeId != null && sharedCount > 0)
+        if (activeId != null && hasSharedBookmarks)
           IconButton(
             icon: const Icon(FluentIcons.folder_arrow_right_24_regular),
             tooltip: 'שייך את הסימניות המשותפות לשולחן עבודה זה',
@@ -365,11 +368,17 @@ class _BookmarkViewState extends State<BookmarkView> {
     );
   }
 
+  static int _currentBookmarkIndex(BookmarkBloc bloc, Bookmark bookmark) {
+    final identity = bookmark.bookmarkIdentity;
+    return bloc.state.bookmarks.indexWhere(
+      (b) => b.bookmarkIdentity == identity,
+    );
+  }
+
   /// עריכת טקסט התיאור המוצג של סימניה. ערך ריק מאפס לברירת המחדל (המיקום).
   Future<void> _editBookmarkLabel(
     BuildContext context,
     Bookmark bookmark,
-    int originalIndex,
   ) async {
     final bloc = context.read<BookmarkBloc>();
     final current = bookmark.label?.trim().isNotEmpty == true
@@ -382,15 +391,16 @@ class _BookmarkViewState extends State<BookmarkView> {
       initialValue: current,
     );
     if (result == null) return;
-    bloc.updateBookmarkLabel(originalIndex, result);
+    bloc.updateBookmarkLabel(_currentBookmarkIndex(bloc, bookmark), result);
   }
 
-  void _assignShared(BuildContext context, String workspaceId) {
-    final count = context.read<BookmarkBloc>().assignSharedBookmarks(
+  Future<void> _assignShared(BuildContext context, String workspaceId) async {
+    final count = await context.read<BookmarkBloc>().assignSharedBookmarks(
       workspaceId,
-      WorkspaceScope.of(context),
     );
-    UiSnack.show(NotesMessages.bookmarksAssignedToWorkspace(count));
+    if (count != null) {
+      UiSnack.show(NotesMessages.bookmarksAssignedToWorkspace(count));
+    }
   }
 
   /// מחיקה גורפת של סימניות. פעולה בלתי הפיכה ולכן מאושרת בדיאלוג אזהרה.
@@ -430,16 +440,10 @@ class _BookmarkViewState extends State<BookmarkView> {
     return BlocBuilder<BookmarkBloc, BookmarkState>(
       builder: (context, state) {
         final scope = WorkspaceScope.of(context, listen: true);
-        final visibleBookmarkCount = state.bookmarks
-            .where((b) => scope.isVisible(b.workspaceId))
-            .length;
-        final sharedCount = state.bookmarks
-            .where(
-              (b) =>
-                  WorkspaceScope.isShared(b.workspaceId) &&
-                  scope.isVisible(b.workspaceId),
-            )
-            .length;
+        final hasSharedBookmarks =
+            bookFilter == null &&
+            scope.activeId != null &&
+            state.bookmarks.any((b) => WorkspaceScope.isShared(b.workspaceId));
         final groups = state.groups
             .where((g) => scope.isVisible(g.workspaceId))
             .toList();
@@ -468,7 +472,8 @@ class _BookmarkViewState extends State<BookmarkView> {
           items: state.bookmarks,
           searchFieldTrailing: _buildSearchTrailing(
             context,
-            sharedCount: sharedCount,
+            activeId: scope.activeId,
+            hasSharedBookmarks: hasSharedBookmarks,
           ),
           searchAliasesBuilder: bookmarkSearchAliases,
           searchTitleBuilder: bookmarkSearchTitle,
@@ -493,11 +498,16 @@ class _BookmarkViewState extends State<BookmarkView> {
             item,
             targetTitle: item.ref,
           ),
-          onEdit: (ctx, item, originalIndex) =>
-              _editBookmarkLabel(ctx, item as Bookmark, originalIndex),
+          onEdit: (ctx, item, _) => _editBookmarkLabel(ctx, item as Bookmark),
           onDelete: (ctx, originalIndex) {
-            ctx.read<BookmarkBloc>().removeBookmark(originalIndex);
-            UiSnack.show(NotesMessages.bookmarkDeleted);
+            final bloc = ctx.read<BookmarkBloc>();
+            final index = _currentBookmarkIndex(
+              bloc,
+              state.bookmarks[originalIndex],
+            );
+            if (bloc.removeBookmark(index)) {
+              UiSnack.show(NotesMessages.bookmarkDeleted);
+            }
           },
           onClearAll: (ctx) => _clearAll(ctx, bookFilter),
           hintText: 'חפש בסימניות...',
@@ -523,7 +533,8 @@ class _BookmarkViewState extends State<BookmarkView> {
 
         // כשאין סימניות ItemsListView מציג רק את טקסט המצב הריק, בלי שורת
         // החיפוש — ולכן כפתור השמירה המרוכזת שבה לא נראה. מציגים אותו במרכז.
-        if (bookFilter == null && visibleBookmarkCount == 0) {
+        if (bookFilter == null &&
+            !state.bookmarks.any((b) => scope.isVisible(b.workspaceId))) {
           return Column(
             children: [
               if (groups.isNotEmpty) _buildGroupsSection(context, groups),
