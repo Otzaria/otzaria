@@ -1070,7 +1070,7 @@
   "גודל גופן הספר": "Sefer Font Size",
   "גופן טקסט": "Text Font",
   "גודל גופן מפרשים": "Meforshim Font Size",
-  "גודל טקסט בתוצאות החיפוש": "Search Results Text Size",
+  "גודל הכתב בתוצאות החיפוש": "Search Results Text Size",
   "גופן מפרשים": "Meforshim font",
   "הגופן אינו תומך בטעמי המקרא; בטקסט עם טעמים יוצג גופן ברירת המחדל": "This font has no cantillation marks; text with te'amim is shown in the default font",
   "מרווח בין שורות": "Line Spacing",
