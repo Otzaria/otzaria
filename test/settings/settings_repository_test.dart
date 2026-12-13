@@ -180,7 +180,7 @@ void main() {
       when(
         mockSettingsWrapper.getValue<double>(
           SettingsRepository.keyTextColumnWidth,
-          defaultValue: 0,
+          defaultValue: anyNamed('defaultValue'),
         ),
       ).thenReturn(800.0);
       when(

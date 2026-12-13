@@ -491,7 +491,13 @@ class SettingsRepository {
       ),
       'textMaxWidth': _settings.getValue<double>(
         keyTextColumnWidth,
-        defaultValue: 0,
+        defaultValue:
+            _settings.getValue<bool>(
+              'settings_initialized',
+              defaultValue: false,
+            )
+            ? 0
+            : defaultTextColumnWidth,
       ),
       'fontSize': fontSize,
       'searchResultsFontSize': _settings.getValue<double>(
@@ -1449,7 +1455,10 @@ class SettingsRepository {
       keyDarkSwatchColor,
       AppSeedColors.defaultDark.toARGB32(),
     );
-    await _settings.setValue(keyTextColumnWidth, defaultTextColumnWidth);
+    if (_settings.getValue<double?>(keyTextColumnWidth, defaultValue: null) ==
+        null) {
+      await _settings.setValue(keyTextColumnWidth, defaultTextColumnWidth);
+    }
     await _settings.setValue(keyFontSize, AppFonts.defaultReadingSize);
     await _settings.setValue(keyFontFamily, AppFonts.defaultFont);
     await _settings.setValue(
