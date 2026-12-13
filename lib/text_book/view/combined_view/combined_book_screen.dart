@@ -1638,6 +1638,20 @@ class _CombinedViewState extends State<CombinedView> {
                 ),
         ),
         commentatorGroups: state.commentatorGroups,
+        previewLinksByCommentator: isLoading
+            ? const {}
+            : paragraphCommentatorLinks(
+                linksByLine: state.linksByLine,
+                paragraphIndex: paragraphIndex,
+                endIndex: section?.end,
+                queriedLinks: _paragraphCommentatorsCache.commentaryLinks(
+                  state.book,
+                  paragraphIndex,
+                  endIndex: section?.end,
+                ),
+              ),
+        displayProfile: state.commentaryDisplayProfile,
+        maxFontSize: widget.textSize,
         linksLoading: state.linksLoading || isLoading,
         showAllLabel: section == null
             ? 'הצג את כל המפרשים על פסקה זו'

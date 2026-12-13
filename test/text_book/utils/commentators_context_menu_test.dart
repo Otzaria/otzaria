@@ -62,6 +62,61 @@ void main() {
     linksLoading: linksLoading,
   );
 
+  group('הצצה בריחוף על מפרש (#2965)', () {
+    Link previewLink(int index2) => Link(
+      heRef: 'א',
+      index1: 1,
+      path2: 'רש"י.txt',
+      index2: index2,
+      connectionType: 'commentary',
+    );
+
+    List<AppContextMenuEntry> buildWithPreview(
+      Map<String, List<Link>> previews, {
+      List<String> active = const [],
+      void Function(List<String>, {required bool isAdding})? onChange,
+    }) => buildCommentatorsContextMenuChildren(
+      getActiveCommentators: () => active,
+      availableCommentators: available,
+      commentatorGroups: groups,
+      onCommentatorsChanged: onChange ?? (_, {required isAdding}) {},
+      previewLinksByCommentator: previews,
+    );
+
+    test('רק מפרש עם קטעים מקבל חלונית ריחוף', () {
+      final entries = buildWithPreview({
+        'רש"י': [previewLink(1)],
+      });
+
+      expect(entryNamed(entries, 'רש"י').hoverPreviewBuilder, isNotNull);
+      expect(entryNamed(entries, 'רמב"ן').hoverPreviewBuilder, isNull);
+    });
+
+    test('בלי קטעים התפריט זהה לקודם', () {
+      final entries = buildWithPreview(const {});
+
+      expect(
+        entries.every((entry) => entry.hoverPreviewBuilder == null),
+        isTrue,
+      );
+    });
+
+    test('לחיצה ממשיכה להוסיף את המפרש לבחירה הנוכחית', () {
+      var active = ['מלבי"ם'];
+      final entries = buildWithPreview(
+        {
+          'רש"י': [previewLink(1)],
+        },
+        onChange: (updated, {required isAdding}) => active = updated,
+        active: active,
+      );
+
+      entryNamed(entries, 'רש"י').onTap!();
+
+      expect(active, unorderedEquals(['מלבי"ם', 'רש"י']));
+    });
+  });
+
   group('בחירה בלעדית (#6183)', () {
     test('מחליפה את הבחירה ושולחת אותו מפרש לפתיחה ולגלילה', () {
       var active = ['משנה ברורה', 'ביאור הלכה', 'טורי זהב'];

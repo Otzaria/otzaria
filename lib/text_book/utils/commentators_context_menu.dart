@@ -21,6 +21,7 @@ const String kSectionCommentatorsMenuLabel = 'מפרשים על כל הקטע';
 /// מטמון מפרשים וקישורים לפסקה או לטווח; [changes] מעדכן תפריט פתוח.
 class ParagraphCommentatorsCache {
   final Map<(Object, int, int), List<String>> _values = {};
+  final Map<(Object, int, int), List<Link>> _commentaryLinks = {};
   final Map<(Object, int, int), List<Link>> _referenceLinks = {};
   final Map<(Object, int, int), Map<String, int>> _firstSourceIndices = {};
   final Map<(Object, int, int), Completer<List<Link>?>> _pending = {};
@@ -33,6 +34,13 @@ class ParagraphCommentatorsCache {
     int paragraphIndex, {
     int? endIndex,
   }) => _values[_key(book, paragraphIndex, endIndex)];
+
+  /// קטעי המפרשים מהשאילתה, לתצוגה מקדימה בריחוף על שם המפרש.
+  List<Link>? commentaryLinks(
+    TextBook book,
+    int paragraphIndex, {
+    int? endIndex,
+  }) => _commentaryLinks[_key(book, paragraphIndex, endIndex)];
 
   /// קישורי הפסקה או הטווח שאינם מפרשים — לתת-התפריט "קישורים".
   List<Link>? referenceLinks(
@@ -85,8 +93,10 @@ class ParagraphCommentatorsCache {
         referenceLinks,
       ).catchError((_) {});
       final firstSourceIndices = <String, int>{};
+      final commentaryLinks = <Link>[];
       for (final link in links) {
         if (!LinkTypes.isDependentTextLink(link.connectionType)) continue;
+        commentaryLinks.add(link);
         final sourceIndex = link.index1 - 1;
         if (sourceIndex < paragraphIndex ||
             sourceIndex > (endIndex ?? paragraphIndex)) {
@@ -100,6 +110,7 @@ class ParagraphCommentatorsCache {
       }
       _values[key] = firstSourceIndices.keys.toList();
       _firstSourceIndices[key] = firstSourceIndices;
+      _commentaryLinks[key] = commentaryLinks;
       _referenceLinks[key] = referenceLinks;
     } finally {
       if (!pending.isCompleted) pending.complete(null);
@@ -155,6 +166,44 @@ List<String> paragraphCommentators({
     onParagraph.add(kNotesCommentatorTitle);
   }
   return availableCommentators.where(onParagraph.contains).toList();
+}
+
+/// קטעי ההצצה של כל מפרש בפסקה או בטווח, לפי שורת המקור ואז מיקום היעד.
+/// [linksByLine] (חלון הטעינה) מאוחד עם [queriedLinks] (שאילתת הפסקה); יעד
+/// זהה (ספר, מסד וטווח) נספר פעם אחת, ויעדים שונים נשארים נפרדים.
+Map<String, List<Link>> paragraphCommentatorLinks({
+  required Map<int, List<Link>> linksByLine,
+  required int paragraphIndex,
+  int? endIndex,
+  List<Link>? queriedLinks,
+}) {
+  final lastIndex = endIndex ?? paragraphIndex;
+  final seen = <String>{};
+  final byCommentator = <String, List<Link>>{};
+  for (final link in [
+    for (var index = paragraphIndex; index <= lastIndex; index++)
+      ...?linksByLine[index + 1],
+    ...?queriedLinks,
+  ]) {
+    if (!LinkTypes.isDependentTextLink(link.connectionType) ||
+        !seen.add(link.contentIdentityKey)) {
+      continue;
+    }
+    byCommentator.putIfAbsent(getTitleFromPath(link.path2), () => []).add(link);
+  }
+  int byPosition(Link a, Link b) {
+    final bySource = a.index1.compareTo(b.index1);
+    if (bySource != 0) return bySource;
+    final byStart = a.index2.compareTo(b.index2);
+    return byStart != 0
+        ? byStart
+        : (a.index2End ?? a.index2).compareTo(b.index2End ?? b.index2);
+  }
+
+  for (final links in byCommentator.values) {
+    links.sort(byPosition);
+  }
+  return byCommentator;
 }
 
 /// שורת המקור הראשונה למפרש בתוך היחידה. הנתון מהשאילתה משלים קישורים

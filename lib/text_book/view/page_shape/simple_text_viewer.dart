@@ -2735,6 +2735,20 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               ),
       ),
       commentatorGroups: state.commentatorGroups,
+      previewLinksByCommentator: isLoading
+          ? const {}
+          : paragraphCommentatorLinks(
+              linksByLine: state.linksByLine,
+              paragraphIndex: index,
+              endIndex: section?.end,
+              queriedLinks: _paragraphCommentatorsCache.commentaryLinks(
+                state.book,
+                index,
+                endIndex: section?.end,
+              ),
+            ),
+      displayProfile: state.commentaryDisplayProfile,
+      maxFontSize: widget.fontSize,
       linksLoading: state.linksLoading || isLoading,
       showAllLabel: section == null
           ? 'הצג את כל המפרשים על פסקה זו'
