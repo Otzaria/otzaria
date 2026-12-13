@@ -677,8 +677,14 @@ void main() {
     testWidgets(
       'לחיצה על המסילה מחוץ למחוון תופסת אותו לגרירה (issue #7115)',
       (tester) async {
+        var starts = 0;
         final controller = _InteractiveController();
-        await tester.pumpWidget(_buildVerticalScrollbarHarness(controller));
+        await tester.pumpWidget(
+          _buildVerticalScrollbarHarness(
+            controller,
+            onNavigationStarted: () => starts++,
+          ),
+        );
 
         final thumb = _thumbFinder(Colors.green);
         expect(
@@ -702,6 +708,8 @@ void main() {
         // המחוון נתפס: מרכזו צמוד לסמן, והתצוגה עוקבת בלי אנימציה.
         expect(tester.getCenter(thumb).dy, closeTo(origin.dy + 130, 1));
         expect(controller.goToDurations.last, Duration.zero);
+        // המיקום לחזרה נשמר פעם אחת בלחיצה, ולא שוב בתחילת הגרירה.
+        expect(starts, 1);
 
         await gesture.up();
         await tester.pump();
