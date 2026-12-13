@@ -15,8 +15,8 @@ import 'package:positioned_sliver_list/positioned_sliver_list.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 /// issue #6944 — אחרי הקלדת סינון בתפריט היקף החיפוש אפשר היה לסמן רק
-/// תוצאה אחת בכל פעם. כמו "כל הספרים" שבלי סינון, יש תיבה שמסמנת את כל
-/// התוצאות המתאימות.
+/// תוצאה אחת בכל פעם. "בחר הכל" מסמן את כל התוצאות המתאימות; כשכולן
+/// מסומנות נשאר "נקה הכל" (העיצוב של Nathaniel-260).
 class _LibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
 
@@ -109,58 +109,52 @@ void main() {
     matching: find.text(text),
   );
 
-  bool? selectAllState(WidgetTester tester) => tester
-      .widget<Checkbox>(
-        find.descendant(
-          of: find.ancestor(
-            of: listText('סמן הכל'),
-            matching: find.byType(InkWell),
-          ),
-          matching: find.byType(Checkbox),
-        ),
-      )
-      .value;
+  testWidgets(
+    '"בחר הכל" מסמן את כל תוצאות הסינון ומתחלף ב"נקה הכל" (Nathaniel-260)',
+    (tester) async {
+      await pumpFiltered(tester, {});
+      expect(listText(_shulchanAruch.title), findsOneWidget);
+      expect(listText(_mishlei.title), findsOneWidget);
+      expect(listText('משנה ברורה'), findsNothing);
+      expect(listText('בחר הכל'), findsOneWidget);
+      expect(listText('נקה הכל'), findsNothing);
 
-  testWidgets('סמן הכל מסמן את כל התוצאות של הסינון, ושוב מבטל', (
-    tester,
-  ) async {
-    await pumpFiltered(tester, {});
-    expect(listText(_shulchanAruch.title), findsOneWidget);
-    expect(listText(_mishlei.title), findsOneWidget);
-    expect(listText('משנה ברורה'), findsNothing);
-    expect(selectAllState(tester), isFalse);
+      await tester.tap(listText('בחר הכל'));
+      await tester.pumpAndSettle();
+      expect(selection, _gra);
+      expect(listText('בחר הכל'), findsNothing);
+      expect(listText('נקה הכל'), findsOneWidget);
 
-    await tester.tap(listText('סמן הכל'));
-    await tester.pumpAndSettle();
-    expect(selection, _gra);
-    expect(selectAllState(tester), isTrue);
+      await tester.tap(listText('נקה הכל'));
+      await tester.pumpAndSettle();
+      expect(selection, isEmpty);
+      expect(listText('בחר הכל'), findsOneWidget);
+    },
+  );
 
-    await tester.tap(listText('סמן הכל'));
-    await tester.pumpAndSettle();
-    expect(selection, isEmpty);
-  });
-
-  testWidgets('חלק מהתוצאות מסומן: מצב ביניים, ולחיצה משלימה את השאר', (
+  testWidgets('חלק מהתוצאות מסומן: "בחר הכל" משלים את השאר ושומר את השאר', (
     tester,
   ) async {
     final first = FacetHelper.buildBookFacet(_halacha, _shulchanAruch);
     await pumpFiltered(tester, {first, '/era/אחרונים'});
-    expect(selectAllState(tester), isNull);
+    expect(listText('בחר הכל'), findsOneWidget);
+    expect(listText('נקה הכל'), findsOneWidget);
 
-    await tester.tap(listText('סמן הכל'));
+    await tester.tap(listText('בחר הכל'));
     await tester.pumpAndSettle();
     expect(selection, {..._gra, '/era/אחרונים'});
+    expect(listText('בחר הכל'), findsNothing);
   });
 
-  testWidgets('ביטול בתוך "כל הספרים" משאיר את שאר הספרייה', (tester) async {
+  testWidgets('"כל הספרים" כבר מכסה את התוצאות: רק "נקה הכל" (#933)', (
+    tester,
+  ) async {
     await pumpFiltered(tester, {'/'});
-    expect(selectAllState(tester), isTrue);
+    expect(listText('בחר הכל'), findsNothing);
+    expect(listText('נקה הכל'), findsOneWidget);
 
-    await tester.tap(listText('סמן הכל'));
+    await tester.tap(listText('נקה הכל'));
     await tester.pumpAndSettle();
-    expect(selection, {
-      FacetHelper.buildBookFacet(_halacha, _other),
-      FacetHelper.buildBookFacet(_tanach, _plainMishlei),
-    });
+    expect(selection, isEmpty);
   });
 }
