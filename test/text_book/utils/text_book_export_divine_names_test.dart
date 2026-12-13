@@ -54,7 +54,10 @@ void main() {
   test('ייצוא Word שומר את ה-HTML, בלי סמני השמות', () {
     final lines = textBookExportLines(request(), stripHtml: false);
     expect(lines[1], 'בראשית ברא <b>אלקים</b>');
-    expect(lines.join(), isNot(contains('divine-name')));
+    expect(
+      lines.join(),
+      isNot(contains('divine-name')),
+    );
   });
 
   test('בלי מופעים (מסד ישן) — כמו קודם', () {
@@ -83,10 +86,13 @@ void main() {
               .build(),
     );
     expect(createTextBookTextExport(adnut), 'אמר אד-ני');
-    expect(textBookExportLines(adnut, stripHtml: false).single, 'אמר אד-⁠ני');
+    expect(
+      textBookExportLines(adnut, stripHtml: false).single,
+      'אמר אד-⁠ני',
+    );
   });
 
-  test('הערות מהמסד חוזרות לשורה, והשמות לפי השורה כפי שנשמרה', () async {
+  test('הערות מהמסד יוצאות מהשורה: בשורה רק הסימן, ההערה בשורה משלה', () async {
     final notes = (BookNotesBuilder()..add(1, 0, '*', 'הערה <b>מודגשת</b>'))
         .build();
     final withNote = TextBookExportRequest(
@@ -100,10 +106,45 @@ void main() {
       bookNotes: notes,
     );
     final text = await compute(createTextBookTextExport, withNote);
-    expect(text.split('\n')[1], 'בראשית ברא אלקים*הערה מודגשת');
     expect(
-      textBookExportLines(withNote, stripHtml: false)[1],
-      contains('<i class="footnote">הערה <b>מודגשת</b></i>'),
+      text,
+      'בראשית\nבראשית ברא אלקים*\n* הערה מודגשת\nויאמר יקוק',
+    );
+
+    // ב-Word הממיר מקבל HTML עם הסמן והגוף המעוצב.
+    final word = textBookExportLines(withNote, stripHtml: false)[1];
+    expect(word, contains('<sup class="footnote-marker">*</sup>'));
+    expect(word, contains('<i class="footnote">הערה <b>מודגשת</b></i>'));
+  });
+
+  test('הערה בגוף השורה (מסד ישן) — גם היא יוצאת מהשורה', () {
+    final inline = TextBookExportRequest(
+      rawContent:
+          'וחווה<sup class="footnote-marker">1</sup>'
+          '<i class="footnote">ראה בראשית</i>ביום',
+      profile: const TextDisplayProfile(),
+    );
+    expect(createTextBookTextExport(inline), 'וחווה1ביום\n1 ראה בראשית');
+  });
+
+  test('ייצוא TXT ללא הערות שומר את עיבוד הרווחים הקיים', () {
+    final request = TextBookExportRequest(
+      rawContent: '  פתיחה  ואמצע  \n  \n\t<br>סיום  <br>  ',
+      profile: const TextDisplayProfile(),
+    );
+    expect(createTextBookTextExport(request), 'פתיחה  ואמצע\n\nסיום');
+  });
+
+  test('גוף הערה עם נטוי מקונן יוצא בשלמותו מהשורה ב-TXT', () {
+    final request = TextBookExportRequest(
+      rawContent:
+          'לפני<sup class="footnote-marker">1</sup>'
+          '<i class="footnote">גוף <i>נטוי</i> המשך הגוף</i>אחרי',
+      profile: const TextDisplayProfile(),
+    );
+    expect(
+      createTextBookTextExport(request),
+      'לפני1אחרי\n1 גוף נטוי המשך הגוף',
     );
   });
 }
