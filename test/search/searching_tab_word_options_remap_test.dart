@@ -181,19 +181,13 @@ Future<void> main() async {
     expect(tab.spacingValues, isEmpty);
   }, skip: skip);
 
-  test('words after @ are tracked in queries without category syntax', () {
-    final tab = SearchingTab('חיפוש', 'שלום@בית', supportsCategorySyntax: false)
-      ..alternativeWords[1] = ['ביתא']
+  test('words after @ are tracked in the negative query', () {
+    final tab = tabFor('חיפוש')
       ..negativeQueryController.text = 'שלום@בית'
       ..negativeAlternativeWords[1] = ['ביתא'];
-    addTearDown(tab.dispose);
 
-    tab.queryController.text = 'בוקר שלום@בית';
     tab.negativeQueryController.text = 'בוקר שלום@בית';
 
-    expect(tab.alternativeWords, {
-      2: ['ביתא'],
-    });
     expect(tab.negativeAlternativeWords, {
       2: ['ביתא'],
     });

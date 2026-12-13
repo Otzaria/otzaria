@@ -62,7 +62,6 @@ class SearchingTab extends OpenedTab {
   // מילים חילופיות לכל מילה (אינדקס_מילה -> רשימת מילים חילופיות)
   late final SearchWordSettings _wordSettings;
   late final SearchWordSettings _negativeWordSettings;
-  final bool supportsCategorySyntax;
   Map<int, List<String>> get alternativeWords => _wordSettings.alternatives;
   Map<int, List<String>> get negativeAlternativeWords =>
       _negativeWordSettings.alternatives;
@@ -129,7 +128,6 @@ class SearchingTab extends OpenedTab {
     super.dedupeKey,
     SearchConfiguration? initialConfiguration,
     SearchBloc? searchBloc,
-    this.supportsCategorySyntax = true,
 
     /// האם להריץ אוטומטית שאילתה ממתינה (queryController) כשהטאב מוצג
     /// לראשונה. תוספים יכולים לפתוח טאב עם הטקסט בשדה בלי להריץ חיפוש
@@ -154,10 +152,7 @@ class SearchingTab extends OpenedTab {
       queryController.text = searchText;
       // החיפוש מופעל לעצמאי כשהטאב מוצג לראשונה (ראה TantivyFullTextSearch.initState)
     }
-    _wordSettings = SearchWordSettings(
-      queryController,
-      supportsCategorySyntax ? categoryQueryPart : (query) => query,
-    );
+    _wordSettings = SearchWordSettings(queryController, categoryQueryPart);
     _negativeWordSettings = SearchWordSettings(
       negativeQueryController,
       (query) => query,
@@ -211,7 +206,6 @@ class SearchingTab extends OpenedTab {
     return SearchingTab(
         title,
         query,
-        supportsCategorySyntax: defaultsScope == SearchDefaultsScope.library,
         initialConfiguration: withResultPreferences
             ? SearchDefaults.withResultPreferences(config)
             : config,
@@ -257,7 +251,6 @@ class SearchingTab extends OpenedTab {
       dedupeKey: other.dedupeKey,
       initialConfiguration: other.searchBloc.state.configuration,
       autoRunInitialSearch: other.autoRunInitialSearch,
-      supportsCategorySyntax: other.supportsCategorySyntax,
     );
 
     cloned.searchOptions.addAll(
