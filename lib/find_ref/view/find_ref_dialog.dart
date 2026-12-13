@@ -7,6 +7,8 @@ import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
 
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
+import 'package:otzaria/tabs/models/commentators_tab.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/widgets/controls/toggle_pill.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
@@ -103,6 +105,9 @@ class FindRefDialog extends StatefulWidget {
   @override
   State<FindRefDialog> createState() => _FindRefDialogState();
 }
+
+/// ערך הפריט "פתח כרטיסיית מפרשים" בתפריט המפרשים של תוצאה.
+const Object _allCommentatorsMenuValue = #allCommentators;
 
 /// רשומת מפרש מוכנה לפתיחה ישירה ללא שאילתות נוספות.
 /// נוצרת בעת טעינת רשימת המפרשים — מאחדת את ה-`title` ו-`targetSegment`
@@ -934,13 +939,28 @@ class _FindRefDialogState extends State<FindRefDialog> {
     final buttonContext = buttonKey.currentContext;
     if (buttonContext == null || !buttonContext.mounted) return;
 
-    final selected = await showAnchoredAppMenu<_CommentatorEntry>(
+    final selected = await showAnchoredAppMenu<Object>(
       context: context,
       anchorContext: buttonContext,
       minWidth: 220,
+      // נעוץ בראש התפריט מעל קו הפרדה, מחוץ לגלילת רשימת המפרשים (#7060).
+      pinnedItemsBuilder: ref.isPdf
+          ? null
+          : (metrics) => [
+              buildAppPopupMenuItem<Object>(
+                context,
+                AppMenuEntry(
+                  value: _allCommentatorsMenuValue,
+                  label: context.settingsText('פתח כרטיסיית מפרשים'),
+                  icon: FluentIcons.open_24_regular,
+                ),
+                metrics,
+                null,
+              ),
+            ],
       itemsBuilder: (metrics) => [
         for (final e in commentators)
-          buildAppPopupMenuItem<_CommentatorEntry>(
+          buildAppPopupMenuItem<Object>(
             context,
             AppMenuEntry(value: e, label: e.title),
             metrics,
@@ -954,11 +974,55 @@ class _FindRefDialogState extends State<FindRefDialog> {
         visibilityRevision != _visibilityRevision) {
       return;
     }
+    if (identical(selected, _allCommentatorsMenuValue)) {
+      return _openCommentatorsTab(ref);
+    }
+    if (selected is! _CommentatorEntry) return;
     if (const HiddenLibraryStore().load() != _lastVisibilitySelection ||
         !_bookIndexes.allowsCommentator(selected.title, selected.bookId)) {
       return;
     }
     _openCommentator(selected, ref, query);
+  }
+
+  /// פותח כרטיסיית מפרשים עם כל המפרשים, במקום התוצאה [ref] (#7060). הספר
+  /// נפתר כמו בפתיחת התוצאה עצמה; תוצאה שאינה נפתחת כספר טקסט נפתחת כרגיל.
+  Future<void> _openCommentatorsTab(DbReferenceResult ref) async {
+    final state = _findRefBloc.state;
+    if (_openingResults ||
+        !_dialogIsCurrent ||
+        state is! FindRefSuccess ||
+        !_isCurrentSuccess(state)) {
+      return;
+    }
+    FindRefRecentStore.remember(state.query);
+    final coordinator = bookOpenCoordinatorOf(context);
+    final navigator = Navigator.of(context);
+    final visibility = _lastVisibilitySelection;
+    _openingResults = true;
+    try {
+      final target = await _prepareRef(ref, coordinator);
+      if (target == null) return;
+      if (!_dialogIsCurrent ||
+          const HiddenLibraryStore().load() != visibility) {
+        target.tab.dispose();
+        return;
+      }
+      navigator.pop();
+      final source = target.tab;
+      coordinator.openTab(
+        source is TextBookTab
+            ? (CommentatorsTab(
+                sourceTab: source,
+                disposeSourceTabOnDispose: true,
+                startIndex: ref.segment.toInt(),
+              )..applyBookSelection = false)
+            : source,
+      );
+      _recordOpenedRef(ref, query: state.query);
+    } finally {
+      _openingResults = false;
+    }
   }
 
   /// פותח את ספר המפרש מתוך רשומה שהוכנה מראש: ה-`book` כבר ידוע, וה-
