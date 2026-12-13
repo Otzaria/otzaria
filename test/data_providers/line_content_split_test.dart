@@ -181,7 +181,7 @@ String _createDb(Directory dir, _Shape shape, {DynamicLibrary? zstd}) {
       'INSERT INTO alt_toc_entry VALUES (1, 1, 1, 12, 1, 0), (2, 1, 2, 14, 1, 0)',
     );
 
-    // פרשה בשורה 3 ועלייה בשורה 4 — רק שם הפרשה נכנס לגוף הטקסט.
+    // פרשה בשורה 3 ועלייה בשורה 4 — שתיהן נכנסות לגוף הטקסט (issue #7144).
     db.execute("INSERT INTO tocText VALUES (3, 'נח'), (4, 'שני')");
     db.execute("INSERT INTO alt_toc_structure VALUES (2, ?, 'Parasha')", [
       _bookId,
@@ -331,7 +331,7 @@ void main() {
       );
       expect(marks.headings, {
         3: ['פרשת נח'],
-        4: ['הלכות עירובין'],
+        4: ['הלכות עירובין', 'שני'],
       });
     }, skip: skip);
 
