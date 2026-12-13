@@ -58,6 +58,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   /// מזהה הביטול במנוע של החיפוש הנוכחי; חיפוש חדש או סגירה מבטלים אותו.
   int? _engineRequestId;
 
+  /// כמה זמן חיפוש יכול לרוץ בלי תוצאה ראשונה לפני שמציעים למשתמש לעצור אותו.
+  static const Duration defaultSlowSearchAfter = Duration(seconds: 10);
+  final Duration _slowSearchAfter;
+  Timer? _slowSearchTimer;
+  int? _stoppedRequestId;
+
   final _submitted = Expando<({Stopwatch elapsed, int session})>();
   SearchPaintTrace? _paintTrace;
   SearchPaintTrace? get paintTrace => _paintTrace;
@@ -190,6 +196,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     SearchConfiguration? initialConfiguration,
     this._repository = const SearchRepository(),
     this._waitForFirstResultFrame,
+    this._slowSearchAfter = defaultSlowSearchAfter,
   }) : super(
          SearchState(
            configuration: _normalizeInitialConfiguration(
@@ -199,6 +206,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
        ) {
     on<UpdateSearchQuery>(_onUpdateSearchQuery);
     on<RerunSearch>((_, _) => _reSearch());
+    on<StopSearch>(_onStopSearch);
     on<UpdateDistance>(_onUpdateDistance);
     on<UpdateDistanceWithoutSearch>(_onUpdateDistanceWithoutSearch);
     on<UpdateProximityScopeWithoutSearch>(_onUpdateProximityScopeWithoutSearch);
@@ -345,8 +353,16 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         // איפוס דגל התוצאות-החלקיות; ייקבע מחדש מאירוע הספירות אם השאילתה
         // חורגת מתקציב האיסוף במנוע.
         resultsTruncated: false,
+        isSlowSearch: false,
+        searchStopped: false,
       ),
     );
+    _slowSearchTimer = Timer(_slowSearchAfter, () {
+      if (isClosed || emit.isDone || requestId != _searchRequestId) return;
+      if (state.isLoading && state.results.isEmpty) {
+        emit(state.copyWith(isSlowSearch: true));
+      }
+    });
 
     final tracked = _tracked = ActiveLexicalSearches.instance.start(
       _describeQuery(
@@ -509,6 +525,19 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       if (requestId != _searchRequestId) {
         return;
       }
+      // מנוע שקיבל ביטול סוגר את הזרם בלי שגיאה: זה אינו חיפוש שהסתיים.
+      if (_stoppedRequestId == requestId) {
+        emit(
+          state.copyWith(
+            isLoading: false,
+            isCounting: false,
+            facetCountsPending: false,
+            isSlowSearch: false,
+            searchStopped: true,
+          ),
+        );
+        return;
+      }
       if (!firstResultFrame.isCompleted) firstResultFrame.complete();
       if (recountAfterStream) refreshFacetCounts();
 
@@ -555,6 +584,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
             isLoading: false,
             isCounting: false,
             facetCountsPending: false,
+            isSlowSearch: false,
+            searchStopped: _stoppedRequestId == requestId,
           ),
         );
         return;
@@ -584,6 +615,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         ),
       );
     } finally {
+      if (requestId == _searchRequestId) {
+        _slowSearchTimer?.cancel();
+        _slowSearchTimer = null;
+      }
       if (!firstResultFrame.isCompleted) firstResultFrame.complete();
     }
   }
@@ -649,7 +684,15 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     isRegex: UserRegexQuery.isValid(query),
   );
 
+  void _onStopSearch(StopSearch event, Emitter<SearchState> emit) {
+    if (!state.isLoading) return;
+    _stoppedRequestId = _searchRequestId;
+    _cancelEngineSearch();
+  }
+
   void _cancelEngineSearch() {
+    _slowSearchTimer?.cancel();
+    _slowSearchTimer = null;
     _paintTrace?.cancel();
     _paintTrace = null;
     _tracked?.finish('cancelled');

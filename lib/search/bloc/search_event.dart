@@ -21,6 +21,11 @@ class RerunSearch extends SearchEvent {
   const RerunSearch();
 }
 
+/// עצירת החיפוש שרץ כרגע, ביוזמת המשתמש.
+class StopSearch extends SearchEvent {
+  const StopSearch();
+}
+
 class UpdateSearchQuery extends SearchEvent {
   final String query;
   final String? negativeQuery;

@@ -23,9 +23,11 @@ class RecordingSearchBloc extends SearchBloc {
   }
 
   final SearchState initialSearchState;
+  final List<SearchEvent> received = [];
 
   @override
   void add(SearchEvent event) {
+    received.add(event);
     if (event is! LoadMoreResults) {
       super.add(event);
     }
@@ -192,6 +194,93 @@ void main() {
       expect(find.text('אין תוצאות'), findsNothing);
     },
   );
+
+  Future<void> pumpResults(
+    WidgetTester tester,
+    RecordingSearchBloc searchBloc, {
+    VoidCallback? onEditSearch,
+  }) async {
+    final settingsBloc = MockSettingsBloc();
+    final tab = SearchingTab('חיפוש', 'בדיקה');
+    whenListen(
+      settingsBloc,
+      const Stream<SettingsState>.empty(),
+      initialState: SettingsState.initial(),
+    );
+    addTearDown(() async {
+      tab.dispose();
+      await searchBloc.close();
+      await settingsBloc.close();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<SearchBloc>.value(value: searchBloc),
+            BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          ],
+          child: Scaffold(
+            body: SizedBox(
+              height: 500,
+              child: TantivySearchResults(
+                tab: tab,
+                onEditSearch: onEditSearch,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets(
+    'חיפוש איטי בלי תוצאות מציע לעצור אותו, והכפתור שולח StopSearch',
+    (
+      WidgetTester tester,
+    ) async {
+      final searchBloc = RecordingSearchBloc(
+        const SearchState(
+          searchQuery: 'בדיקה',
+          isLoading: true,
+          isSlowSearch: true,
+        ),
+      );
+      await pumpResults(tester, searchBloc);
+
+      expect(find.text('עצור חיפוש'), findsOneWidget);
+      expect(find.textContaining('החיפוש נמשך זמן רב'), findsOneWidget);
+
+      await tester.tap(find.text('עצור חיפוש'));
+      expect(searchBloc.received.whereType<StopSearch>(), hasLength(1));
+    },
+  );
+
+  testWidgets('חיפוש שעדיין לא נחשב איטי אינו מציג כפתור עצירה', (
+    WidgetTester tester,
+  ) async {
+    final searchBloc = RecordingSearchBloc(
+      const SearchState(searchQuery: 'בדיקה', isLoading: true),
+    );
+    await pumpResults(tester, searchBloc);
+
+    expect(find.text('עצור חיפוש'), findsNothing);
+  });
+
+  testWidgets('חיפוש שהופסק מוצג כהופסק עם דרך לערוך, ולא כ"אין תוצאות"', (
+    WidgetTester tester,
+  ) async {
+    final searchBloc = RecordingSearchBloc(
+      const SearchState(searchQuery: 'בדיקה', searchStopped: true),
+    );
+    var edited = 0;
+    await pumpResults(tester, searchBloc, onEditSearch: () => edited++);
+
+    expect(find.text('החיפוש הופסק'), findsOneWidget);
+    expect(find.text('אין תוצאות'), findsNothing);
+    await tester.tap(find.text('ערוך חיפוש'));
+    expect(edited, 1);
+  });
 
   testWidgets('הבלוק החיצוני יושב בתוך רשימת הגלילה המאוחדת', (
     WidgetTester tester,
