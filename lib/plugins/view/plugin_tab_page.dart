@@ -58,6 +58,7 @@ import 'package:otzaria/plugins/services/plugin_webview_settings_updater.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tabs/view/tab_swipe_detector.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
@@ -135,15 +136,46 @@ Set<Factory<OneSequenceGestureRecognizer>>? pluginTabWebViewGestureRecognizers({
 
 /// ה-WebView ומעליו מחוון טעינה. רשימת הילדים קבועה, כך שהסתרת המחוון אינה
 /// מחליפה את ההורה של ה-WebView — החלפה כזו הורסת אותו וטוענת מאפס.
+///
+/// ב-Windows וב-Linux ה-WebView מקבל את הקלט דרך Listener ואינו משתתף בזירת
+/// המחוות, ולכן גלילה אופקית בתפריט של תוסף העבירה גם כרטיסייה (issue #3640).
+/// בתחילת מחוות מגע או לוח מגע נשאל הדף ([scrollsHorizontallyAt]) אם מתחת
+/// לנקודה יש אלמנט שנגלל לרוחב. ההחלקה אינה ממתינה לתשובה; "כן" על מחווה
+/// שעדיין נמשכת מחזיר אותה לכרטיסייה ([TabSwipeDetector.yieldToContent]).
 @visibleForTesting
 Widget buildPluginTabBody({
   required Widget webView,
   required bool loading,
   bool creationDelayed = false,
+  Future<bool> Function(Offset position)? scrollsHorizontallyAt,
 }) => Stack(
   fit: StackFit.passthrough,
   children: [
-    webView,
+    switch ((defaultTargetPlatform, scrollsHorizontallyAt)) {
+      (TargetPlatform.windows || TargetPlatform.linux, final query?) => Builder(
+        builder: (context) {
+          void ask(int pointer, Offset position) => query(position).then(
+            (scrolls) {
+              if (scrolls && context.mounted) {
+                TabSwipeDetector.yieldToContent(context, pointer);
+              }
+            },
+            onError: (_) {},
+          );
+          return Listener(
+            onPointerDown: (event) {
+              if (event.kind == PointerDeviceKind.touch) {
+                ask(event.pointer, event.localPosition);
+              }
+            },
+            onPointerPanZoomStart: (event) =>
+                ask(event.pointer, event.localPosition),
+            child: webView,
+          );
+        },
+      ),
+      _ => webView,
+    },
     Visibility(
       visible: loading || creationDelayed,
       child: LoadingIndicator(
@@ -1057,9 +1089,23 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
           webView: webView,
           loading: _awaitingFirstBoot,
           creationDelayed: _creationDelayed,
+          scrollsHorizontallyAt: _scrollsHorizontallyAt,
         ),
       ),
     );
+  }
+
+  /// שואל את הדף אם בנקודה יש אלמנט שנגלל לרוחב (issue #3640).
+  Future<bool> _scrollsHorizontallyAt(Offset position) async {
+    final controller = webViewController;
+    final generation = _loadGeneration.current;
+    final scrolls = await controller?.evaluateJavascript(
+      source:
+          'window.__otzariaScrollsXAt?.(${position.dx}, ${position.dy}) === true',
+    );
+    return scrolls == true &&
+        identical(controller, webViewController) &&
+        _loadGeneration.isCurrent(generation);
   }
 
   static bool get _needsWebViewPrerequisites {

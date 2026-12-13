@@ -531,6 +531,38 @@ void main() {
       );
     });
 
+    // issue #2467: חיבור החלקים (~1.8GB) רץ אחרי שכל הבתים נספרו, והמחוון
+    // נשאר על "מוריד… 100%" בלי תזוזה עד לסיום החיבור.
+    test('חיבור segment מפוצל מוצג כהתקנה ולא כהורדה שנעצרה', () async {
+      installModelFiles(root);
+      final backend = FakeBackend();
+      final repository = buildRepository(
+        root: root,
+        backend: backend,
+        locator: FakeLocator(releaseV30(parts: 2)),
+      );
+      final firstPart = p.join(
+        paths().vectorsDownloadDirectory,
+        'otzaria-vectors-0c3f95be-v30-base.oxv.zst.part-000',
+      );
+      bool? partsPendingWhenInstalling;
+      final subscription = repository.availabilityChanges.listen((state) {
+        if (state.phase == SemanticAvailabilityPhase.installing) {
+          partsPendingWhenInstalling ??= File(firstPart).existsSync();
+        }
+      });
+
+      await repository.enableAndDownload();
+      await subscription.cancel();
+
+      expect(backend.installRequests, hasLength(1));
+      expect(
+        partsPendingWhenInstalling,
+        isTrue,
+        reason: 'שלב ההתקנה צריך להתחיל לפני חיבור החלקים',
+      );
+    });
+
     test('מחיקת הנתונים מוחקת קבצים ומכבה את העדכון ברקע', () async {
       installModelFiles(root);
       File(p.join(paths().vectorsDirectory, 'CURRENT'))

@@ -159,6 +159,21 @@ bool _gematriaOnly(String key, String meaning) {
   return _numberPhraseValue(words) == value;
 }
 
+/// פירוש שכולו מילות מספר, אולי עם אותיות שימוש צמודות למילה הראשונה
+/// ("בעשרים וחמישה" = ב + 25): מפתח הקבוצה "אותיות|ערך", או null.
+String? _numberMeaningKey(String meaning) {
+  final words = _signature(meaning).split(' ');
+  final first = words.first;
+  const prefixLetters = 'ובהלמשכדא';
+  for (var cut = 0; cut <= 4 && cut < first.length; cut++) {
+    if (cut > 0 && !prefixLetters.contains(first[cut - 1])) break;
+    if (first[cut] == 'ו') continue;
+    final value = _numberPhraseValue([first.substring(cut), ...words.skip(1)]);
+    if (value != null) return '${first.substring(0, cut)}|$value';
+  }
+  return null;
+}
+
 /// סיבות פסילה לפירוש חדש. רשימה ריקה = תקין.
 List<String> noiseReasons(String key, String meaning) {
   final reasons = <String>[];
@@ -242,9 +257,9 @@ void main() {
   late Map<String, dynamic> sources;
 
   setUpAll(() {
-    raw =
-        jsonDecode(File('assets/Acronyms.json').readAsStringSync())
-            as Map<String, dynamic>;
+    raw = jsonDecode(
+      File('assets/Acronyms.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     ledger = parseCsv(File(_ledgerPath).readAsStringSync());
     sources =
         (jsonDecode(File(_sourcesPath).readAsStringSync())
@@ -480,6 +495,73 @@ void main() {
           reason: row['key'],
         );
       }
+    });
+  });
+  group('כתיבים כפולים של אותו מספר', () {
+    late DictionaryLookupRepository repository;
+
+    setUpAll(() async {
+      repository = DictionaryLookupRepository(
+        loadAcronyms: () async => raw.map(
+          (k, v) => MapEntry(k, (v as List).cast<String>()),
+        ),
+      );
+      await repository.ensureAcronymsLoaded();
+    });
+
+    test('תרי"ד (דיווח #7125) מציג את המספר פעם אחת, והפירוש האמיתי נשאר', () {
+      final meanings = repository.findAcronym('תרי"ד')!.meanings;
+      expect(meanings, contains('תוספת רי"ד'));
+      expect(
+        meanings.where((m) => _numberMeaningKey(m) != null),
+        hasLength(1),
+        reason: '$meanings',
+      );
+    });
+
+    test('אף מפתח אינו מציג את אותו מספר בזכר ובנקבה (או בשני כתיבים)', () {
+      final offenders = <String>[];
+      for (final entry in repository.getAcronymSearchCatalog()) {
+        final seen = <String>{};
+        for (final meaning in entry.meanings) {
+          final key = _numberMeaningKey(meaning);
+          if (key != null && !seen.add(key)) {
+            offenders.add('${entry.displayAcronym}: ${entry.meanings}');
+            break;
+          }
+        }
+      }
+      expect(offenders, isEmpty, reason: offenders.take(10).join('\n'));
+    });
+
+    test(
+      'מספר יחיד נשאר: כל מפתח של גימטריה שהיה לו פירוש מספרי עדיין מציג אחד',
+      () {
+        for (final key in ['ט"ו', 'י"ד', 'כ"ב', 'בכ"ה', 'אדי"ד', 'מ"ב']) {
+          final numbers = repository
+              .findAcronym(key)!
+              .meanings
+              .where((m) => _numberMeaningKey(m) != null);
+          expect(numbers, hasLength(1), reason: key);
+        }
+      },
+    );
+
+    test('שי"ח שומר על סדר המילים התקין של 318', () {
+      final meanings = repository.findAcronym('שי"ח')!.meanings;
+      expect(meanings, contains('שלוש מאות ושמונה עשר'));
+      expect(meanings, isNot(contains('שלוש מאות עשרה ושמונה')));
+    });
+
+    test('ביטויים אמיתיים בזכר ובנקבה אינם נמחקים (כל אחד / כל אחת)', () {
+      expect(
+        repository.findAcronym('כ"א')!.meanings,
+        containsAll(['כל אחד', 'כל אחת']),
+      );
+      expect(
+        repository.findAcronym('עכא"ו')!.meanings,
+        containsAll(['על כל אחד ואחד', 'על כל אחת ואחת']),
+      );
     });
   });
 }

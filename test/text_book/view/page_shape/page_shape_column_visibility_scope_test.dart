@@ -33,13 +33,13 @@ void main() {
     await PageShapeSettingsManager.saveConfiguration(
       'בראשית',
       config,
-      saveToCategory: 'תורה',
+      saveToCategory: 'תנ"ך, תורה',
       columnVisibility: rightHidden,
     );
     await PageShapeSettingsManager.saveConfiguration(
       'ברכות',
       config,
-      saveToCategory: 'סדר זרעים',
+      saveToCategory: 'תלמוד בבלי, סדר זרעים',
       columnVisibility: const {'right': true},
     );
 
@@ -63,7 +63,7 @@ void main() {
     await PageShapeSettingsManager.saveConfiguration(
       'בראשית',
       config,
-      saveToCategory: 'תורה',
+      saveToCategory: 'תנ"ך, תורה',
       columnVisibility: rightHidden,
     );
     await PageShapeSettingsManager.saveConfiguration(
@@ -109,7 +109,7 @@ void main() {
     await PageShapeSettingsManager.saveConfiguration(
       'ברכות',
       config,
-      saveToCategory: 'סדר זרעים',
+      saveToCategory: 'תלמוד בבלי, סדר זרעים',
     );
 
     expect(

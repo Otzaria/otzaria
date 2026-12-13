@@ -186,7 +186,9 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
   final IndexingRepository _indexingRepository = IndexingRepository(
     TantivyDataProvider.instance,
   );
+  late final _indexResetFailure = TantivyDataProvider.instance.indexResetFailed;
   bool? _requiresManualReindex;
+  bool _isResettingIndex = false;
   String? _defaultLibraryPath;
   String? _indexPath;
   String? _databasesPath;
@@ -196,6 +198,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
   @override
   void initState() {
     super.initState();
+    _indexResetFailure.addListener(_refreshIndexResetRequirement);
     AppPaths.getDefaultLibraryPath().then((path) {
       if (mounted) setState(() => _defaultLibraryPath = path);
     });
@@ -216,6 +219,25 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         _refreshManualReindexRequirement(context.read<LibraryBloc>().state),
       );
     });
+  }
+
+  @override
+  void dispose() {
+    _indexResetFailure.removeListener(_refreshIndexResetRequirement);
+    super.dispose();
+  }
+
+  /// נקרא בסוף האיפוס, גם כשנכשל: הדרישה נקראת מחדש כדי שכפתור האיפוס יחזור.
+  void _onIndexResetSettled() {
+    if (!mounted) return;
+    setState(() => _isResettingIndex = false);
+    _refreshIndexResetRequirement();
+  }
+
+  void _refreshIndexResetRequirement() {
+    unawaited(
+      _refreshManualReindexRequirement(context.read<LibraryBloc>().state),
+    );
   }
 
   Future<void> _refreshManualReindexRequirement(
@@ -772,7 +794,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
             subtitleText = context.settingsText(
               'בודק אם נדרש איפוס ואינדוקס מחדש',
             );
-          } else if (_requiresManualReindex == true) {
+          } else if (_requiresManualReindex == true && !_isResettingIndex) {
             subtitleText = context.settingsText(
               'נדרש איפוס ואינדוקס מחדש באישור המשתמש',
             );
@@ -857,14 +879,22 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
               else if (_requiresManualReindex == true)
                 ActionButton.recommended(
                   text: context.settingsText('אפס ועדכן'),
-                  onPressed: () async {
-                    if (library == null) return;
-                    final indexingBloc = context.read<IndexingBloc>();
-                    final fullLibrary = await DataRepository.instance.library;
-                    if (!mounted) return;
-                    setState(() => _requiresManualReindex = false);
-                    indexingBloc.add(ResetAndIndex(fullLibrary));
-                  },
+                  onPressed: _isResettingIndex
+                      ? null
+                      : () async {
+                          if (library == null) return;
+                          final indexingBloc = context.read<IndexingBloc>();
+                          final fullLibrary =
+                              await DataRepository.instance.library;
+                          if (!mounted || _isResettingIndex) return;
+                          setState(() => _isResettingIndex = true);
+                          indexingBloc.add(
+                            ResetAndIndex(
+                              fullLibrary,
+                              onSettled: _onIndexResetSettled,
+                            ),
+                          );
+                        },
                 )
               else if (indexingState is IndexingComplete)
                 ActionButton.ghost(

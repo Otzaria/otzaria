@@ -1,18 +1,7 @@
-"""משגר את build-library-index.yml שב-SeforimLibrary לגרסה שפורסמה כ-Latest.
+"""משגר אינדקס רק לאפליקציה ולמסד שכבר פורסמו, עם תגים מקובעים.
 
-האינדקס והווקטורים שמתפרסמים למשתמשים נבנים תמיד לגרסה האחרונה שפורסמה
-(GET /releases/latest). שני מצבים:
-
-  --otzaria-sha <sha>
-      ריצת שחרור שזה עתה פרסמה Latest: משגר לקומיט הבנייה.
-      ה-head_sha של הריצה יכול להיות מוקדם מקומיט הבנייה, אם הועלתה גרסה.
-  --published-tag <tag>
-      אירוע release: published (פרסום ידני): משגר רק אם התג הוא Latest עכשיו,
-      לקומיט שלו — target_commitish כשהוא SHA מלא, ואחרת הקומיט שהתג מצביע עליו.
-
-release_tag נשאר ריק: SeforimLibrary בונה ל-DB release האחרון, ובעצמו מחליט אם
-הקומיט הוא "released" (השמות הקבועים) או "candidate" (-s<schema>). שיגור כפול
-אינו מזיק — הבנייה שם מדלגת כשהאינדקס כבר קיים לאותו קומיט ולאותו DB.
+--published-tag הוא התג שפורסם זה עתה. --otzaria-sha נשמר לתאימות,
+אך מתקבל רק כשהוא קומיט הבנייה של ה־Latest שפורסם.
 """
 
 import argparse
@@ -84,8 +73,8 @@ def released_commit(release, *, token, repository, **request):
     return sha
 
 
-def dispatch(sha, *, token, **request):
-    inputs = {"otzaria_ref": sha}
+def dispatch(app_tag, library_tag, *, token, **request):
+    inputs = {"otzaria_ref": app_tag, "release_tag": library_tag}
     api(
         f"repos/{TARGET_REPOSITORY}/actions/workflows/{TARGET_WORKFLOW}/dispatches",
         token=token, method="POST", data={"ref": TARGET_REF, "inputs": inputs}, **request,
@@ -104,35 +93,36 @@ def run(args, env, **request):
     dispatch_token = env.get("SEFORIM_LIBRARY_DISPATCH_TOKEN", "")
     read_token = env.get("GH_TOKEN") or env.get("GITHUB_TOKEN") or ""
     repository = env.get("GITHUB_REPOSITORY", "Otzaria/otzaria")
-    lines = []
-    if args.published_tag:
-        latest = api(f"repos/{repository}/releases/latest", token=read_token, **request)
-        latest_tag = (latest or {}).get("tag_name")
-        if latest_tag != args.published_tag:
-            message = f"Release {args.published_tag} is not Latest (Latest is {latest_tag}); no index build is needed."
-            print(message)
-            summary([f"- {message}"])
-            return None
-        sha = released_commit(latest, token=read_token, repository=repository, **request)
-        lines.append(f"- Release `{args.published_tag}` is Latest; commit `{sha}`")
-    else:
-        sha = args.otzaria_sha
-        if not _SHA.fullmatch(sha or ""):
-            raise DispatchError(f"--otzaria-sha must be a full commit SHA, got {sha!r}")
-        lines.append(f"- Build commit `{sha}`")
+    if not args.published_tag and not _SHA.fullmatch(args.otzaria_sha or ""):
+        raise DispatchError("--otzaria-sha must be a full commit SHA")
     if not dispatch_token:
-        raise DispatchError(
-            f"SEFORIM_LIBRARY_DISPATCH_TOKEN is not set — dispatch {TARGET_WORKFLOW} in {TARGET_REPOSITORY} "
-            f"manually with otzaria_ref={sha}"
-        )
-    inputs = dispatch(sha, token=dispatch_token, **request)
+        raise DispatchError("SEFORIM_LIBRARY_DISPATCH_TOKEN is not set")
+    latest = api(f"repos/{repository}/releases/latest", token=read_token, **request)
+    tag = (latest or {}).get("tag_name")
+    if (not isinstance(tag, str) or not tag or latest.get("draft") is not False
+            or latest.get("prerelease") is not False or not latest.get("published_at")):
+        raise DispatchError("Latest is not a published stable application release")
+    if args.published_tag and tag != args.published_tag:
+        message = f"Release {args.published_tag} is not Latest (Latest is {tag}); no index build is needed."
+        print(message)
+        summary([f"- {message}"])
+        return None
+    sha = released_commit(latest, token=read_token, repository=repository, **request)
+    if args.otzaria_sha and args.otzaria_sha != sha:
+        raise DispatchError("the requested commit is not the build commit of the published Latest release")
+    library = api(f"repos/{TARGET_REPOSITORY}/releases/latest", token=read_token, **request)
+    library_tag = (library or {}).get("tag_name", "")
+    if (not re.fullmatch(r"v[0-9]+-[0-9]{14}", library_tag)
+            or library.get("draft") is not False or not library.get("published_at")):
+        raise DispatchError("Latest database is not a published database release")
+    inputs = dispatch(tag, library_tag, token=dispatch_token, **request)
     shown = ", ".join(f"{key}={value}" for key, value in inputs.items())
     print(f"::notice::Dispatched {TARGET_WORKFLOW} in {TARGET_REPOSITORY} ({shown}): {WORKFLOW_URL}")
-    lines += [
+    summary([
+        f"- Published application `{tag}`, build commit `{sha}`",
+        f"- Published database `{library_tag}`",
         f"- Dispatched [`{TARGET_WORKFLOW}`]({WORKFLOW_URL}) on `{TARGET_REF}` with {shown}",
-        "- `release_tag` is empty: the latest SeforimLibrary DB release.",
-    ]
-    summary(lines)
+    ])
     return inputs
 
 

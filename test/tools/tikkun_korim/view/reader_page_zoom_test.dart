@@ -68,6 +68,87 @@ double _renderedFontSize(WidgetTester tester) {
   fail('לא נמצא טקסט מצויר');
 }
 
+/// מארח שמחזיר את הזום לעמוד, כמו המסך — מחוות רצופות מתחילות מהזום החדש.
+class _ZoomHost extends StatefulWidget {
+  final double initialZoom;
+  final List<double> changes;
+
+  const _ZoomHost(this.initialZoom, this.changes);
+
+  @override
+  State<_ZoomHost> createState() => _ZoomHostState();
+}
+
+class _ZoomHostState extends State<_ZoomHost> {
+  late double _zoom = widget.initialZoom;
+
+  @override
+  Widget build(BuildContext context) => ReaderPage(
+    lineWidthEm: kTestLineWidthEm,
+    lines: _lines(40),
+    settings: TikkunSettings(zoom: _zoom),
+    hideStam: false,
+    hideNikud: false,
+    onZoomChanged: (zoom) {
+      widget.changes.add(zoom);
+      setState(() => _zoom = zoom);
+    },
+  );
+}
+
+/// עמוד ברוחב 600 — בזום 2 הוא רחב מהחלון ונגלל לרוחב.
+Future<void> _pumpHost(
+  WidgetTester tester,
+  double zoom,
+  List<double> changes,
+) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 600,
+              height: 800,
+              child: _ZoomHost(zoom, changes),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// מחוות לוח מגע של Windows: [scale] ו-[pan] מצטברים מתחילת המחווה.
+Future<void> _trackpadGesture(
+  WidgetTester tester, {
+  double scaleStep = 0,
+  Offset panStep = Offset.zero,
+  int steps = 40,
+}) async {
+  final center = tester.getCenter(find.byType(ReaderPage));
+  final pointer = TestPointer(1, PointerDeviceKind.trackpad);
+  await tester.sendEventToBinding(pointer.panZoomStart(center));
+  for (var i = 1; i <= steps; i++) {
+    await tester.sendEventToBinding(
+      pointer.panZoomUpdate(
+        center,
+        pan: panStep * i.toDouble(),
+        scale: 1 + scaleStep * i,
+      ),
+    );
+    await tester.pump();
+  }
+  await tester.sendEventToBinding(pointer.panZoomEnd());
+  await tester.pump();
+}
+
+ScrollPosition _scrollPosition(WidgetTester tester, Axis axis) => tester
+    .stateList<ScrollableState>(find.byType(Scrollable))
+    .firstWhere((s) => s.position.axis == axis)
+    .position;
+
 void main() {
   testWidgets('הזום מגדיל את הכתב ביחס ישר', (tester) async {
     await _pump(tester, const TikkunSettings());
@@ -233,5 +314,76 @@ void main() {
     for (final text in texts) {
       expect(text.textScaler.scale(10), 10);
     }
+  });
+
+  group('צביטה בלוח מגע (#6607)', () {
+    for (final start in [1.0, 2.0]) {
+      for (final dx in [0.0, 3.0, -3.0]) {
+        testWidgets('מגדילה ומקטינה מזום $start, סחיפה אופקית $dx', (
+          tester,
+        ) async {
+          final changes = <double>[];
+          await _pumpHost(tester, start, changes);
+          final h = _scrollPosition(tester, Axis.horizontal);
+          final hBefore = h.pixels;
+
+          // אצבעות נפתחות כשהמרכז ביניהן זז מעט — כמו בלוח מגע אמיתי.
+          await _trackpadGesture(
+            tester,
+            scaleStep: 0.005,
+            panStep: Offset(dx, 0),
+          );
+          expect(changes.last, closeTo(start * 1.2, 1e-9));
+
+          changes.clear();
+          await _trackpadGesture(
+            tester,
+            scaleStep: -0.005,
+            panStep: Offset(dx, 0),
+          );
+          expect(
+            changes.last,
+            closeTo(start * 1.2 * 0.8, 1e-9),
+            reason: 'הצביטה חזרה מקטינה גם כשהעמוד המוגדל נגלל לרוחב',
+          );
+          expect(h.pixels, hBefore, reason: 'הצביטה אינה גוללת את העמוד');
+        });
+      }
+    }
+
+    testWidgets('גלילה בשתי אצבעות בעמוד מוגדל גוללת ואינה מזימה', (
+      tester,
+    ) async {
+      final changes = <double>[];
+      await _pumpHost(tester, 2, changes);
+      final h = _scrollPosition(tester, Axis.horizontal);
+      final v = _scrollPosition(tester, Axis.vertical);
+
+      final hBefore = h.pixels;
+      await _trackpadGesture(tester, panStep: const Offset(5, 0), steps: 20);
+      expect(h.pixels, isNot(hBefore), reason: 'גלילה אופקית');
+
+      final vBefore = v.pixels;
+      await _trackpadGesture(tester, panStep: const Offset(0, -10), steps: 20);
+      expect(v.pixels, greaterThan(vBefore), reason: 'גלילה אנכית');
+      expect(changes, isEmpty);
+    });
+
+    testWidgets('Ctrl+גלגלת בשני הכיוונים גם מעמוד מוגדל', (tester) async {
+      final changes = <double>[];
+      await _pumpHost(tester, 2, changes);
+      final center = tester.getCenter(find.byType(ReaderPage));
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.hover(center));
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      for (final dy in [50.0, 50.0, -50.0]) {
+        await tester.sendEventToBinding(pointer.scroll(Offset(0, dy)));
+        await tester.pump();
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+
+      expect(changes, [1.75, 1.5, 1.75]);
+    });
   });
 }

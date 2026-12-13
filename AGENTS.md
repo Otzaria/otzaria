@@ -271,6 +271,31 @@ asset `otzaria-native-symbols-<arch>.zip`; Release builds write them to `build/w
 For system-DLL frames, fetch the PDB from the Microsoft symbol server using the record's `Module PDB`
 line (the tool prints the URL).
 
+## Building a Windows Release locally (patched engine)
+
+Windows Release builds must bundle the patched `flutter_windows.dll` pinned in
+`.github/otzaria-engine/releases.json` (`architectures.<arch>.engineBinarySha256`). Its patches include
+`070-d3d-multithread-protection-196991`, which mitigates D3D11 crashes like the ones reported while viewing PDFs
+(`#7061`, `igd10um64xe.DLL`, `0xc0000005` / `0xc0000374`). Stock Flutter 3.50.1 has the same engine revision but
+not the patch, so `flutter --version` cannot tell them apart. Debug and Profile builds use the official engine by
+design (`nativeModeScope`).
+
+- **Use the pinned SDK.** Download `flutter-otzaria-3.50.1-windows-<arch>-native-test-candidate.zip` from the
+  `palmoni5/flutter` release `otzaria-3.50.1-sdk.1`, check its SHA-256 against `architectures.<arch>.sdkArchive`
+  in `releases.json`, extract it outside the repo and put its `bin` first on `PATH` for Otzaria builds. CI installs
+  the same SDK with `tool/ci/setup_flutter_sdk.py` and verifies it with `.github/actions/patched-flutter-engine`.
+- **Engine only.** On an existing stock 3.50.1 SDK, replace the four `flutter_windows.dll*` files in
+  `<flutter>/bin/cache/artifacts/engine/windows-<arch>-release/` with those in
+  `flutter_windows-windows-<arch>-release.zip` from release `otzaria-3.50.1-native.1` (archive SHA-256 under
+  `architectures.<arch>.engineArchive`). Keep the originals to switch back.
+- **The build checks it.** The Release install step (`tool/ci/check_flutter_engine.cmake`) hashes the bundled DLL
+  and prints `otzaria: warning OTZENGINE: flutter_windows.dll is not the pinned patched engine` when it differs. It
+  is a warning, not an error: such a build is fine for local testing but must not be given to users.
+- **Reports show it.** `reportingRunFlutterEngine` (`sha256`, `verdict`) describes the engine in the run that
+  generated the report, which may follow an update since the crash. Official Release builds pass
+  `--dart-define=OTZARIA_ENGINE_SHA256=…` and report `patched` or `notPatched`. For a local Release build
+  reporting `unverified`, compare `sha256` with `releases.json` at the reporting build's commit.
+
 ## Developer diagnostics (measuring the real app)
 
 To compare performance before and after a change, run the real app with developer diagnostics
@@ -296,7 +321,12 @@ OTZARIA_DEV_DIAGNOSTICS=log flutter run -d windows --profile          # env var 
 | `context` | the screen, the current tab or the recent tab swipes changed | screen, tabs, currentTabIndex, currentTab, currentTitle, tabSwipes (last 5 swipes: kind, tab type, from, to, dx, dy, velocity, pages) |
 | `stats` | every second with frames, rebuilds, estimate refreshes or rendered lines, and every 5 s with a process sample | fps, build/raster avg and max ms, slowInWindow, slowTotal, rssMb, peakRssMb, rebuilds (debug), processes, estimates (reader lists' estimate refreshes in that second: count, totalMs when each list refreshed once, items, deferred, skipped; only when one of them is non-zero), smartText (SmartTextWidget lines per path, full-path reasons, processText cache, fwfh subtree build ms) |
 | `slow_frame` | a frame took 100 ms or more | buildMs, rasterMs, totalMs, context |
+| `ticker_census` | every ~10 s after reveal, when the summary changes | coverage (`complete`, `visitedElements`), scan time (`sampleUs`), and for a complete scan: `modes`, `maxProviderStates`, `top` (up to five `TickerMode` groups with mode/view IDs, child type, requested enabled flag, element count and the most common provider State types) |
 | `snapshot` | the panel's camera button | stats + processes + context + startup (also written to errors.txt) |
+
+The ticker census counts mounted `TickerProvider` States under their closest `TickerMode`.
+It measures mounted UI composition. Verifying listener accumulation requires measuring actual
+notifier registrations. If the traversal exceeds its budget, only coverage and scan time are logged.
 
 `processes` is private memory (commit charge) in MB: `hostPrivMb`, `webviewPrivMb`, and per kind
 `webview.<KIND>.count/privMb`, with `eachMb` and `pages` (the main frame of each renderer) for

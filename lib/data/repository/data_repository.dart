@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:otzaria/book_aliases/book_aliases.dart';
+import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
@@ -20,10 +21,14 @@ class DataRepository {
   final FileSystemData _fileSystemData;
 
   /// Singleton instance of the DataRepository
-  static final DataRepository _singleton = DataRepository();
+  static DataRepository? _singleton;
 
   /// Provides access to the singleton instance
-  static DataRepository get instance => _singleton;
+  static DataRepository get instance => _singleton ??= DataRepository();
+
+  /// ההעברה שממתינה לקטלוג הפעיל, בלי לאתחל את המאגר או להתחיל טעינה.
+  static Future<void>? get activeCategorySettingsMigration =>
+      _singleton?._categorySettingsMigration;
 
   /// כמה חיפוש בספרייה ממתין לכינויי המסדים המצורפים לפני שהוא ממשיך בלעדיהם.
   @visibleForTesting
@@ -31,6 +36,8 @@ class DataRepository {
 
   Future<Library>? _libraryFuture;
   Library? _lastSuccessfulLibrary;
+  Future<void>? _categorySettingsMigration;
+
   @visibleForTesting
   Future<Library>? get cachedLibraryFutureForTesting => _libraryFuture;
 
@@ -71,6 +78,19 @@ class DataRepository {
         Error.throwWithStackTrace(error, stackTrace);
       },
     );
+    late final Future<void> migration;
+    migration = tracked
+        .then<void>((library) async {
+          if (identical(_libraryFuture, tracked)) {
+            await migrateNameOnlyCategorySettings(library);
+          }
+        }, onError: (Object _, StackTrace _) {})
+        .whenComplete(() {
+          if (identical(_categorySettingsMigration, migration)) {
+            _categorySettingsMigration = null;
+          }
+        });
+    _categorySettingsMigration = migration;
     return tracked;
   }
 
@@ -78,6 +98,7 @@ class DataRepository {
   void invalidateLibraryCache() {
     _libraryFuture = null;
     _lastSuccessfulLibrary = null;
+    _categorySettingsMigration = null;
     _bookSearchCatalog = null;
     _bookSearchWorker.dispose();
   }

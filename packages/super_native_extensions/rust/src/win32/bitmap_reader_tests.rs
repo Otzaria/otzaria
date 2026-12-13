@@ -523,22 +523,256 @@ fn bitmap_gdi_is_advertised_as_png_and_preserves_every_pixel() {
     )));
 }
 
+static CLIPBOARD: Mutex<()> = Mutex::new(());
+
+fn assert_clipboard_empty() {
+    let object = unsafe { OleGetClipboard() }.unwrap();
+    let formats = unsafe { object.EnumFormatEtc(DATADIR_GET.0 as u32) }.unwrap();
+    let mut format = [FORMATETC::default()];
+    let mut fetched = 0;
+    unsafe { formats.Next(&mut format, Some(&mut fetched)) }.unwrap();
+    if !format[0].ptd.is_null() {
+        unsafe { CoTaskMemFree(Some(format[0].ptd.cast())) };
+    }
+    assert_eq!(fetched, 0, "This test requires an empty clipboard");
+}
+
+/// Runs [body] with the test clipboard, clearing it afterwards even when [body] panics.
+fn with_test_clipboard(body: impl FnOnce()) {
+    let _serial = CLIPBOARD.lock().unwrap_or_else(|e| e.into_inner());
+    let _ole = OleApartment::new();
+    // OleGetClipboard returns a live proxy, not a snapshot that can safely be restored.
+    assert_clipboard_empty();
+    let outcome = catch_unwind(AssertUnwindSafe(body));
+    unsafe { OleSetClipboard(None::<&IDataObject>) }.expect("Failed to clear the test clipboard");
+    assert_clipboard_empty();
+    if let Err(panic) = outcome {
+        resume_unwind(panic);
+    }
+}
+
+fn try_read(reader: Rc<PlatformDataReader>, format: u32) -> Result<Value, String> {
+    let result = Rc::new(RefCell::new(None));
+    let captured = result.clone();
+    let run_loop = RunLoop::current();
+    let _timeout = run_loop.schedule(Duration::from_secs(10), || RunLoop::current().stop());
+    let _task = run_loop.spawn(async move {
+        captured.replace(Some(
+            reader
+                .get_data_for_item(0, format_to_string(format), None)
+                .await,
+        ));
+        RunLoop::current().stop();
+    });
+    run_loop.run();
+    let result = result.borrow_mut().take();
+    result
+        .expect("Reader did not complete before timeout")
+        .map_err(|e| e.to_string())
+}
+
+#[test]
+fn clipboard_reader_reads_text_and_synthesized_png() {
+    with_test_clipboard(|| {
+        let text: Vec<u8> = "שלום test\0"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        let object: IDataObject = BitmapDataObject::bitmap(MediumKind::CustomOwner, vec![0; 64])
+            .with_bytes(CF_DIBV5.0 as u32, dib(&pattern(127), true))
+            .with_bytes(CF_UNICODETEXT.0 as u32, text.clone())
+            .into();
+        unsafe { OleSetClipboard(&object) }.unwrap();
+        let reader = PlatformDataReader::new_clipboard_reader().unwrap();
+        assert!(reader.clipboard_sequence.is_some());
+        assert_eq!(
+            read(reader.clone(), CF_UNICODETEXT.0 as u32),
+            text[..text.len() - 2]
+        );
+        assert_eq!(decode_png(&read(reader, registered("PNG"))), pattern(127));
+    });
+}
+
+#[test]
+fn clipboard_reader_rejects_content_replaced_after_it_was_opened() {
+    with_test_clipboard(|| {
+        let text = |s: &str| -> Vec<u8> { s.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+        let a: IDataObject = BitmapDataObject::bitmap(MediumKind::CustomOwner, pattern(0))
+            .with_bytes(CF_UNICODETEXT.0 as u32, text("a"))
+            .into();
+        unsafe { OleSetClipboard(&a) }.unwrap();
+        let reader = PlatformDataReader::new_clipboard_reader().unwrap();
+        let b: IDataObject = BitmapDataObject::bitmap(MediumKind::CustomOwner, pattern(0))
+            .with_bytes(CF_UNICODETEXT.0 as u32, text("b"))
+            .into();
+        unsafe { OleSetClipboard(&b) }.unwrap();
+        let error = try_read(reader, CF_UNICODETEXT.0 as u32).unwrap_err();
+        assert!(error.contains("clipboard content changed"), "{error}");
+    });
+}
+
+#[test]
+fn clipboard_reader_keeps_the_run_loop_responsive_while_the_owner_renders() {
+    with_test_clipboard(|| {
+        let text: Vec<u8> = "late\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+        let (quit_tx, quit_rx) = std::sync::mpsc::channel::<()>();
+        let owner_text = text.clone();
+        let owner = thread::spawn(move || {
+            let _ole = OleApartment::new();
+            let object: IDataObject = BitmapDataObject::bitmap(MediumKind::CustomOwner, pattern(0))
+                .with_bytes(CF_UNICODETEXT.0 as u32, owner_text)
+                .into();
+            unsafe { OleSetClipboard(&object) }.unwrap();
+            ready_tx.send(()).unwrap();
+            // A slow owner: rendering requests wait until this thread pumps again.
+            thread::sleep(Duration::from_millis(1500));
+            while quit_rx.try_recv().is_err() {
+                pump_messages();
+                thread::sleep(Duration::from_millis(5));
+            }
+            unsafe { OleSetClipboard(None::<&IDataObject>) }.unwrap();
+        });
+        ready_rx.recv().unwrap();
+        let reader = PlatformDataReader::new_clipboard_reader().unwrap();
+        let started = std::time::Instant::now();
+        let ticked = Rc::new(RefCell::new(None));
+        let tick = ticked.clone();
+        let _timer = RunLoop::current().schedule(Duration::from_millis(100), move || {
+            tick.replace(Some(started.elapsed()));
+        });
+        let value = try_read(reader, CF_UNICODETEXT.0 as u32);
+        quit_tx.send(()).unwrap();
+        owner.join().unwrap();
+        let ticked = ticked.borrow().expect("Run loop timer never fired");
+        assert!(
+            ticked < Duration::from_millis(1000),
+            "Run loop was blocked for {ticked:?}"
+        );
+        match value.unwrap() {
+            Value::U8List(bytes) => assert_eq!(bytes, text[..text.len() - 2]),
+            other => panic!("Expected text bytes, got {other:?}"),
+        }
+    });
+}
+
+fn pump_messages() {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
+    };
+    let mut message = MSG::default();
+    while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
+        unsafe {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+}
+
+#[test]
+fn clipboard_reader_reads_native_delayed_rendering() {
+    use windows::{
+        core::w,
+        Win32::{
+            Foundation::{GlobalFree, HANDLE, HWND, LPARAM, LRESULT, WPARAM},
+            System::{
+                DataExchange::{
+                    CloseClipboard, EmptyClipboard, GetClipboardOwner, GetClipboardSequenceNumber,
+                    IsClipboardFormatAvailable, OpenClipboard, SetClipboardData,
+                },
+                Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE},
+            },
+            UI::WindowsAndMessaging::{
+                CreateWindowExW, DefWindowProcW, DestroyWindow, SetWindowLongPtrW, GWLP_WNDPROC,
+                WINDOW_EX_STYLE, WINDOW_STYLE, WM_RENDERFORMAT,
+            },
+        },
+    };
+
+    const TEXT: [u16; 5] = [b'l' as u16, b'a' as u16, b't' as u16, b'e' as u16, 0];
+    static RENDERS: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "system" fn render(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        if msg != WM_RENDERFORMAT || wparam.0 != CF_UNICODETEXT.0 as usize {
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
+        if let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, size_of::<[u16; 5]>()) {
+            let data = GlobalLock(memory).cast::<u16>();
+            if !data.is_null() {
+                data.copy_from_nonoverlapping(TEXT.as_ptr(), TEXT.len());
+                let _ = GlobalUnlock(memory);
+                if SetClipboardData(CF_UNICODETEXT.0 as u32, HANDLE(memory.0 as isize)).is_ok() {
+                    RENDERS.fetch_add(1, Ordering::SeqCst);
+                    return LRESULT(0);
+                }
+            }
+            let _ = GlobalFree(memory);
+        }
+        LRESULT(0)
+    }
+
+    struct Owner(HWND);
+    impl Drop for Owner {
+        fn drop(&mut self) {
+            let _ = unsafe { DestroyWindow(self.0) };
+        }
+    }
+
+    with_test_clipboard(|| unsafe {
+        let owner = Owner(CreateWindowExW(
+            WINDOW_EX_STYLE::default(),
+            w!("STATIC"),
+            w!(""),
+            WINDOW_STYLE::default(),
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            None,
+            None,
+        ));
+        assert_ne!(owner.0, HWND::default());
+        assert_ne!(
+            SetWindowLongPtrW(owner.0, GWLP_WNDPROC, render as *const () as isize),
+            0
+        );
+        let format = CF_UNICODETEXT.0 as u32;
+        OpenClipboard(owner.0).unwrap();
+        let emptied = EmptyClipboard();
+        // The API can return NULL for a successful delayed registration.
+        let _ = SetClipboardData(format, HANDLE::default());
+        CloseClipboard().unwrap();
+        emptied.unwrap();
+        IsClipboardFormatAvailable(format).unwrap();
+
+        let reader = PlatformDataReader::new_clipboard_reader().unwrap();
+        assert_eq!(RENDERS.load(Ordering::SeqCst), 0);
+        let before = GetClipboardSequenceNumber();
+        let result = try_read(reader, format);
+        let after = GetClipboardSequenceNumber();
+        assert_eq!(RENDERS.load(Ordering::SeqCst), 1);
+        assert_eq!(GetClipboardOwner(), owner.0);
+        let value = result.unwrap_or_else(|error| {
+            panic!("Delayed rendering changed sequence {before} -> {after}: {error}")
+        });
+        let Value::U8List(bytes) = value else {
+            panic!("Expected rendered clipboard bytes, got {value:?}");
+        };
+        assert_eq!(bytes, as_u8_slice(&TEXT)[..size_of::<[u16; 4]>()]);
+    });
+}
+
 #[test]
 fn bitmap_snapshot_ignores_a_later_global_clipboard_value() {
-    static CLIPBOARD: Mutex<()> = Mutex::new(());
-    let _serial = CLIPBOARD.lock().unwrap();
+    let _serial = CLIPBOARD.lock().unwrap_or_else(|e| e.into_inner());
     let _ole = OleApartment::new();
-    fn assert_clipboard_empty() {
-        let object = unsafe { OleGetClipboard() }.unwrap();
-        let formats = unsafe { object.EnumFormatEtc(DATADIR_GET.0 as u32) }.unwrap();
-        let mut format = [FORMATETC::default()];
-        let mut fetched = 0;
-        unsafe { formats.Next(&mut format, Some(&mut fetched)) }.unwrap();
-        if !format[0].ptd.is_null() {
-            unsafe { CoTaskMemFree(Some(format[0].ptd.cast())) };
-        }
-        assert_eq!(fetched, 0, "This test requires an empty clipboard");
-    }
     // OleGetClipboard returns a live proxy, not a snapshot that can safely be restored.
     assert_clipboard_empty();
     let outcome = catch_unwind(AssertUnwindSafe(|| {

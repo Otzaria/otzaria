@@ -424,7 +424,6 @@
         {"scope":"_PaneDragFeedback.build","fp":"a9c1e30c","n":1}
       ],
       "lib/text_book/view/error_report_dialog.dart": [
-        {"scope":"_RegularReportTabState.build","fp":"2d3a28a0","n":1},
         {"scope":"_ReportDetailRow.build","fp":"2d3a28a0","n":1}
       ],
       "lib/text_book/view/page_shape/page_shape_screen.dart": [
@@ -664,8 +663,7 @@
         {"scope":"_SettingsContentPaneState.build","fp":"6cb1f15f","n":1}
       ],
       "lib/text_book/view/error_report_dialog.dart": [
-        {"scope":"_RegularReportTabState._buildDictaSelfEditBanner","fp":"2797d389","n":1},
-        {"scope":"_RegularReportTabState.build","fp":"3bee9d82","n":1}
+        {"scope":"_RegularReportTabState._buildDictaSelfEditBanner","fp":"2797d389","n":1}
       ],
       "lib/text_book/view/text_book_export_dialog.dart": [
         {"scope":"showTextBookExportDialog","fp":"06da8626","n":1}
@@ -919,7 +917,6 @@
     },
     "UIL-027": {
       "lib/text_book/view/error_report_dialog.dart": [
-        {"scope":"_RegularReportTabState.build","fp":"830ee01f","n":1},
         {"scope":"_RegularReportTabState.build","fp":"e85ce32c","n":1}
       ],
       "lib/text_book/view/text_correction_editor.dart": [
@@ -977,9 +974,6 @@
       "lib/search/view/advanced_search_controls.dart": [
         {"scope":"_AdvancedSearchControlsState._buildInputColumn","fp":"f1e89b70","n":2}
       ],
-      "lib/search/view/external_result_title_row.dart": [
-        {"scope":"ExternalResultTitleRow._buildCopyButton","fp":"89f0467d","n":1}
-      ],
       "lib/search/view/external_search_results_section.dart": [
         {"scope":"_ExternalSearchResultsSectionState._buildResultRow","fp":"f1e89b70","n":1}
       ],
@@ -1009,7 +1003,7 @@
         {"scope":"_MergedSiblingsSectionState.build","fp":"89f0467d","n":2}
       ],
       "lib/semantic_search/view/widgets/semantic_result_card.dart": [
-        {"scope":"SemanticResultCard._buildContent","fp":"89f0467d","n":2},
+        {"scope":"SemanticResultCard._buildContent","fp":"89f0467d","n":1},
         {"scope":"_VoteButton.build","fp":"89f0467d","n":1}
       ],
       "lib/settings/dialogs/hidden_books_list_dialog.dart": [
@@ -1059,8 +1053,7 @@
         {"scope":"ToolTile.build","fp":"85f04031","n":1}
       ],
       "lib/widgets/controls/action_buttons.dart": [
-        {"scope":"PrimaryIconButton.build","fp":"f1e89b70","n":1},
-        {"scope":"SecondaryIconButton.build","fp":"f1e89b70","n":1}
+        {"scope":"PrimaryIconButton.build","fp":"f1e89b70","n":1}
       ],
       "lib/widgets/controls/bar_split_button.dart": [
         {"scope":"_BarSplitButtonState.build","fp":"87f04357","n":1},

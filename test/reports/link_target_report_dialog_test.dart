@@ -29,6 +29,7 @@ import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -36,6 +37,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/panels/error_reports_panel.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
@@ -720,6 +722,173 @@ void main() {
       );
       expect(input.controller.text, '');
       expect(find.textContaining('הדיווח יישלח לספריא'), findsNothing);
+    },
+  );
+
+  reportTest(
+    'an explicitly free-text draft cannot reactivate a discarded correction',
+    (tester, harness) async {
+      const oldSelection = 'טקסט מקור';
+      const changedSelection = 'ראה';
+      final start = _sourceLine.indexOf(changedSelection);
+      final template = buildCorrectionTemplate(_sourceLine, oldSelection);
+      final legacy = BookReportDraftCubit(
+        target: {
+          'bookTitle': _sourceTitle,
+          'selectedText': oldSelection,
+          'selectionSource': _sourceLine,
+          'fontSize': 20.0,
+          'lineNumber': 2,
+          'directReportTargetLabel': 'אוצריא',
+          'contextText': _sourceLine,
+          'currentRef': 'ספר מקור פרק א',
+          'libraryVersion': 'unknown',
+          'bookDetails': <String, String>{},
+          'correctionTemplate': template.toJson(),
+          'source': {
+            'bookId': 7,
+            'lineIndex': 1,
+            'heRef': 'ספר מקור פרק א',
+            'originalLine': _sourceLine,
+          },
+        },
+        initialForm: const {'mode': 'correction', 'details': ''},
+      );
+      legacy.updateForm({
+        'mode': 'freeText',
+        'details': 'פירוט ישן',
+        'proposedText': 'הצעה שנזנחה',
+        'proposalMode': 'delete',
+        'selectionStart': start,
+        'selectionEnd': start + changedSelection.length,
+      });
+      await reportIo(tester, legacy.close);
+      final saved = (await reportIo(
+        tester,
+        () => ReportDraftStore.instance.read(legacy.id),
+      ))!;
+
+      final restored = await harness.resume(saved);
+      expect(restored.correctionTemplate, isNull);
+      expect(find.byType(TextCorrectionEditor), findsNothing);
+      expect(
+        find.text(ReportMessages.correctionUnavailableForDraft),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('report-draft-passage')),
+          matching: find.text(changedSelection),
+        ),
+        findsOneWidget,
+      );
+      for (final label in ['שלח ישירות לאוצריא', 'שמור לשליחה מאוחרת']) {
+        expect(
+          tester
+              .widget<ActionButton>(find.widgetWithText(ActionButton, label))
+              .onPressed,
+          isNull,
+        );
+      }
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('report-details-field')),
+          matching: find.byType(EditableText),
+        ),
+        'פירוט מעודכן',
+      );
+      await harness.saveAndClose();
+      final retained = (await reportIo(
+        tester,
+        () => ReportDraftStore.instance.read(legacy.id),
+      ))!;
+      expect(retained.payload['form'], {
+        ...saved.payload['form'] as Map,
+        'details': 'פירוט מעודכן',
+      });
+      final resumed = await harness.resume(retained);
+      expect(resumed.correctionTemplate, isNull);
+    },
+  );
+
+  reportTest(
+    'an old free-text book draft opens for viewing and discard only',
+    (tester, harness) async {
+      const passage = 'הקטע שעליו נכתבה הטיוטה';
+      const originalSelection = 'התחלת הציטוט $passage';
+      final start = originalSelection.indexOf(passage);
+      final legacy = BookReportDraftCubit(
+        target: const {
+          'bookTitle': 'ספר לדוגמה',
+          'selectedText': originalSelection,
+          'fontSize': 20.0,
+          'lineNumber': 1,
+          'directReportTargetLabel': 'אוצריא',
+          'isDictaSource': false,
+          'isSefariaSource': false,
+          'contextText': passage,
+          'currentRef': 'ספר לדוגמה א',
+          'libraryVersion': 'unknown',
+          'bookDetails': <String, String>{},
+          'source': null,
+        },
+        initialForm: const {'mode': 'freeText', 'details': ''},
+      );
+      legacy.updateForm({
+        'mode': 'freeText',
+        'details': 'פירוט ישן',
+        'selectionStart': start,
+        'selectionEnd': start + passage.length,
+      });
+      await reportIo(tester, legacy.close);
+      final saved = (await reportIo(
+        tester,
+        () => ReportDraftStore.instance.read(legacy.id),
+      ))!;
+
+      final restored = await harness.resume(saved);
+      expect(restored.correctionTemplate, isNull);
+      expect(
+        find.text(ReportMessages.correctionUnavailableForDraft),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('report-draft-passage')),
+          matching: find.text(passage),
+        ),
+        findsOneWidget,
+      );
+      final details = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('report-details-field')),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(details.controller.text, 'פירוט ישן');
+      expect(
+        tester
+            .widget<ActionButton>(
+              find.widgetWithText(ActionButton, 'שלח ישירות לאוצריא'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      final discard = find.byKey(const ValueKey('book-report-discard-draft'));
+      await tester.ensureVisible(discard);
+      await tester.tap(discard);
+      await finishReportDialog(
+        tester,
+        dialog: find.byType(TabbedReportDialog),
+        reporting: harness.pendingReports.last,
+      );
+      expect(find.byType(TabbedReportDialog), findsNothing);
+      expect(
+        await reportIo(tester, () => ReportDraftStore.instance.read(saved.id)),
+        isNull,
+      );
+      expect(tester.takeException(), isNull);
     },
   );
 

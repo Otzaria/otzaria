@@ -1622,6 +1622,66 @@ void main() {
     expect(harness.recorder.searches.last.query, 'כבוד אב');
   });
 
+  testWidgets('נקה סינון מחזיר לכל הספרייה גם כשההיקף השמור מצומצם (#7174)', (
+    tester,
+  ) async {
+    final harness = await pumpScreen(
+      tester,
+      initialOptions: const SemanticQueryOptions(
+        query: 'כבוד אב',
+        facets: ['/הלכה/id:1'],
+      ),
+    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
+    expect(tree().selectedFacets, ['/הלכה/id:1']);
+
+    tree().onClearAll();
+    await settle(tester);
+    expect(harness.tab.resultsBloc.state.options!.facets, ['/']);
+    expect(tree().selectedFacets, ['/']);
+    expect(harness.tab.options.facets, ['/הלכה/id:1']);
+  });
+
+  testWidgets('לחיצה על שורש העץ חוזרת להיקף השמור (#7174)', (
+    tester,
+  ) async {
+    final harness = await pumpScreen(
+      tester,
+      initialOptions: const SemanticQueryOptions(
+        query: 'כבוד אב',
+        facets: ['/הלכה/id:1'],
+      ),
+    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
+
+    tree().onSetFacet('/');
+    await settle(tester);
+    expect(harness.tab.resultsBloc.state.options!.facets, ['/הלכה/id:1']);
+    expect(harness.tab.options.facets, ['/הלכה/id:1']);
+  });
+
+  testWidgets('ביטול הבחירה האחרונה חוזר להיקף השמור (#7174)', (tester) async {
+    final harness = await pumpScreen(
+      tester,
+      initialOptions: const SemanticQueryOptions(
+        query: 'כבוד אב',
+        facets: ['/הלכה'],
+      ),
+    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
+
+    tree().onSetFacet('/הלכה/id:1');
+    await settle(tester);
+    tree().onToggleFacet('/הלכה/id:1');
+    await settle(tester);
+
+    expect(harness.tab.resultsBloc.state.options!.facets, ['/הלכה']);
+    expect(harness.tab.options.facets, ['/הלכה']);
+  });
+
   testWidgets('צמצום לספר אישי נשמר בחיפוש משולב (issue #2538)', (
     tester,
   ) async {

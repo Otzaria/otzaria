@@ -86,6 +86,29 @@ class _FakeEngine implements SearchEngine {
     recoveredFromPrevious: vectorsRecovered,
   );
 
+  String? retiredDir;
+  SemanticCancellationToken? retireToken;
+  Completer<void>? retirePause;
+
+  @override
+  Future<SemanticGenerationRetireReport>
+  retirePreviousOpenedSemanticGeneration({
+    required String vectorsDir,
+    required SemanticCancellationToken cancellation,
+  }) async {
+    final error = failure;
+    if (error != null) throw error;
+    retiredDir = vectorsDir;
+    retireToken = cancellation;
+    await retirePause?.future;
+    return SemanticGenerationRetireReport(
+      generation: BigInt.two,
+      retired: true,
+      retiredGeneration: BigInt.one,
+      bytesFreed: BigInt.from(10),
+    );
+  }
+
   @override
   Future<SemanticStatus> semanticStatus() async => status;
 
@@ -420,6 +443,47 @@ void main() {
         isA<SemanticFailure>()
             .having((f) => f.kind, 'kind', SemanticFailureKind.vectorsBusy)
             .having((f) => f.field, 'field', 'vectors_dir'),
+      ),
+    );
+  });
+
+  const openRequest = SemanticOpenRequest(
+    vectorsDir: '/v',
+    modelPath: '/m/query.onnx',
+    modelIdentityJson: '{}',
+  );
+
+  test('פינוי גיבוי מעביר למנוע את הנתיב ואת הביטול', () async {
+    await adapter.open(openRequest);
+    final pause = engine.retirePause = Completer<void>();
+    final cancel = SemanticCancelHandle();
+    final pending = adapter.retirePreviousGeneration('/v', cancel: cancel);
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.retiredDir, '/v');
+    expect(engine.retireToken, same(tokens.single));
+    cancel.cancel();
+    expect(tokens.single.isCancelled, isTrue);
+    expect(tokens.single.isDisposed, isFalse);
+    pause.complete();
+    expect(await pending, isTrue);
+    expect(tokens.single.isDisposed, isTrue);
+  });
+
+  test('פינוי גיבוי ממפה סט תפוס', () async {
+    await adapter.open(openRequest);
+    engine.failure = const SemanticError(
+      kind: SemanticErrorKind.vectorsBusy,
+      message: 'compaction is running',
+      field: 'vectors_dir',
+    );
+    await expectLater(
+      adapter.retirePreviousGeneration('/v', cancel: SemanticCancelHandle()),
+      throwsA(
+        isA<SemanticFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          SemanticFailureKind.vectorsBusy,
+        ),
       ),
     );
   });

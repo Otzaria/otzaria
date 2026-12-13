@@ -135,7 +135,7 @@ void main() {
               onPressed: () => showBookVersionsDialog(
                 context,
                 primary,
-                onVersionSelected: (target) => selected = target,
+                onVersionSelected: (target, _) => selected = target,
               ),
               child: const Text('פתח'),
             ),
@@ -178,7 +178,7 @@ void main() {
                 onPressed: () => showBookVersionsDialog(
                   context,
                   opened,
-                  onVersionSelected: (target) => selected = target,
+                  onVersionSelected: (target, _) => selected = target,
                 ),
                 child: const Text('פתח'),
               ),
@@ -247,6 +247,7 @@ void main() {
     tester,
   ) async {
     Book? selected;
+    int? startLine;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -258,9 +259,18 @@ void main() {
                 builder: (_) => Dialog(
                   child: BookVersionTile(
                     book: book,
-                    version: davidson,
+                    // מהדורה חלקית (#6976): הנוסח שלה מתחיל בשורה 2432.
+                    version: const BookVersionInfo(
+                      versionTitle: 'William Davidson Edition - Aramaic',
+                      heVersionTitle: 'מהדורת דיווידסון - ארמית',
+                      hasContent: true,
+                      startLine: 2432,
+                    ),
                     isOnlyVersion: false,
-                    onSelected: (target) => selected = target,
+                    onSelected: (target, line) {
+                      selected = target;
+                      startLine = line;
+                    },
                   ),
                 ),
               ),
@@ -278,6 +288,7 @@ void main() {
 
     expect(selected?.title, 'כתובות');
     expect((selected as TextBook?)?.versionTitle, davidson.versionTitle);
+    expect(startLine, 2432);
   });
 
   testWidgets('הערות גרסה עם HTML מוצגות כטקסט מרונדר ולא כתגיות גולמיות', (

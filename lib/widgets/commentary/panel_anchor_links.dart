@@ -239,13 +239,10 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
       context,
       globalPosition: globalPosition,
       hoverMode: hoverMode,
-      additionalSelectionActions: (previewContext, selectedText) =>
-          ContextMenuUtils.bookNotePreviewReportActions(
-            context: previewContext,
-            book: reportBook,
-            target: reportTarget,
-            selectedText: selectedText,
-          ),
+      deferredSelectionAction: ContextMenuUtils.bookNotePreviewReportAction(
+        book: reportBook,
+        target: () => reportTarget,
+      ),
       contentBuilder: (_) => InlineBookNotePreviewContent(
         content: note!,
         displayProfile: displayProfile,

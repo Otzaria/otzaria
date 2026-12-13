@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 // ignore: depend_on_referenced_packages
 import 'package:irondash_message_channel/irondash_message_channel.dart';
 import 'package:super_native_extensions/src/native/context.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/core/messages/text_book_messages.dart';
+import 'package:otzaria/core/ui_snack.dart' as ui_snack;
+import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 
 import 'package:flutter/gestures.dart';
@@ -26,6 +32,7 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
+import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
@@ -81,6 +88,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   final messages = <String>[];
+  Completer<int>? pendingRegistration;
   final mock = MockMessageChannelContext();
   setContextOverride(mock);
   mock.registerMockMethodCallHandler('DataProviderManager', (call) {
@@ -88,11 +96,17 @@ void main() {
       final reps = (call.arguments as Map)['representations'] as Iterable;
       final plain = (reps.first as Map)['data'] as String;
       messages.add(plain);
+      if (pendingRegistration case final registration?) {
+        return registration.future;
+      }
       throw StateError('stop after inspecting drag payload');
     }
     return null;
   });
-  setUp(() => messages.clear());
+  setUp(() {
+    messages.clear();
+    pendingRegistration = null;
+  });
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
@@ -103,16 +117,18 @@ void main() {
     int anchor = 0,
     BookProtection protection = BookProtection.none,
     bool pageShape = false,
+    int segmentCount = 50,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
+    final content = _content.take(segmentCount).toList(growable: false);
     final state = TextBookLoaded(
       book: TextBook(title: _title),
       protection: protection,
       showLeftPane: false,
-      content: _content,
+      content: content,
       fontSize: 18,
       showSplitView: false,
       showPageShapeView: false,
@@ -124,7 +140,7 @@ void main() {
       linksByLine: const {},
       tableOfContents: const [],
       removeNikud: false,
-      visibleIndices: List<int>.generate(_content.length, (index) => index),
+      visibleIndices: List<int>.generate(content.length, (index) => index),
       selectedIndex: null,
       searchText: '',
     );
@@ -144,6 +160,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        navigatorKey: ui_snack.navigatorKey,
         locale: const Locale('he', 'IL'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: const [Locale('he', 'IL')],
@@ -156,13 +173,13 @@ void main() {
           child: Scaffold(
             body: pageShape
                 ? SimpleTextViewer(
-                    content: _content,
+                    content: content,
                     fontSize: 18,
                     isMainText: true,
                     openBookCallback: (_) {},
                   )
                 : CombinedView(
-                    data: _content,
+                    data: content,
                     openBookCallback: (_) {},
                     openLeftPaneTab: (_, {searchText}) {},
                     textSize: 18,
@@ -196,64 +213,178 @@ void main() {
 
   for (final pageShape in [false, true]) {
     testWidgets(
-      'native drag preserves source protection (pageShape=$pageShape)',
-      (tester) async {
+      'Escape cancels drag and preserves reader copy (pageShape=$pageShape)',
+      (
+        tester,
+      ) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.windows;
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
-        await pumpView(
-          tester,
-          pageShape: pageShape,
-          size: const Size(700, 3000),
-          protection: const BookProtection(level: 1),
-        );
+        final registration = pendingRegistration = Completer<int>();
+        final copies = <String>[];
+        debugSelectedTextCopyHandler = (content) =>
+            copies.add(content.plainText);
+        addTearDown(() => debugSelectedTextCopyHandler = null);
+        await pumpView(tester, pageShape: pageShape, segmentCount: 5);
         tester
-            .state<SelectableRegionState>(find.byType(SelectableRegion).first)
+            .state<SelectableRegionState>(
+              find.bySubtype<SelectableRegion>().first,
+            )
             .selectAll();
         await tester.pump();
-        final original = tester
-            .widget<SelectedTextDragRegion>(
-              find.byType(SelectedTextDragRegion).first,
-            )
-            .selectedText()!;
+        final drag = find.byType(SelectedTextDragRegion).first;
+        String? selected() =>
+            tester.widget<SelectedTextDragRegion>(drag).selectedText();
+        final original = selected()!;
         final paragraph = paragraphFor(tester, 2);
+        final ranges = List<TextSelection>.of(paragraph.selections);
         final box = paragraph
             .getBoxesForSelection(
               const TextSelection(baseOffset: 6, extentOffset: 7),
             )
             .first
             .toRect();
-        final point = paragraph.localToGlobal(box.center);
-        final gesture = await tester.startGesture(
-          point,
+        final mouse = await tester.startGesture(
+          paragraph.localToGlobal(box.center),
           kind: PointerDeviceKind.mouse,
         );
-        await tester.pump(const Duration(milliseconds: 200));
-        await gesture.moveBy(const Offset(-12, 0));
+        addTearDown(mouse.removePointer);
+        await tester.pump(kPressTimeout);
+        await mouse.moveBy(const Offset(-35, 0));
         await tester.pump();
-        final live = tester
-            .widget<SelectedTextDragRegion>(
-              find.byType(SelectedTextDragRegion).first,
-            )
-            .selectedText();
-        await gesture.moveBy(const Offset(-20, 0));
-        await tester.pump();
-        await gesture.up();
-        await tester.pump();
-        debugDefaultTargetPlatformOverride = null;
-        expect(original.split('\n').length, greaterThan(40));
-        expect(
-          live,
-          isNot(original),
-          reason:
-              'Flutter changed its live selection before the drag threshold',
+        expect(messages, hasLength(1));
+
+        if (!pageShape) {
+          // Exercise the reader's Escape shortcut from the content focus node.
+          tester
+              .widget<ProgressiveScroll>(
+                find
+                    .descendant(
+                      of: drag,
+                      matching: find.byType(ProgressiveScroll),
+                    )
+                    .first,
+              )
+              .focusNode!
+              .requestFocus();
+          await tester.pump();
+        }
+        expect(selected(), original);
+        final escapeHandled = await tester.sendKeyDownEvent(
+          LogicalKeyboardKey.escape,
         );
-        expect(
-          messages,
-          isEmpty,
-          reason: 'publisher forbids exporting more than 40 source segments',
-        );
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+        registration.complete(1);
+        await tester.pump();
+        await mouse.up();
+        expect(selected(), original);
+        expect(paragraph.selections, ranges);
+        expect(escapeHandled, isTrue);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(copies.single, contains(original.trimRight()));
       },
     );
+
+    for (final segmentCount in [40, 41, 50]) {
+      testWidgets(
+        'native drag preserves source protection '
+        '(pageShape=$pageShape, segments=$segmentCount)',
+        (tester) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          await pumpView(
+            tester,
+            pageShape: pageShape,
+            size: const Size(700, 3000),
+            protection: const BookProtection(level: 1),
+            segmentCount: segmentCount,
+          );
+          tester
+              .state<SelectableRegionState>(
+                find.bySubtype<SelectableRegion>().first,
+              )
+              .selectAll();
+          await tester.pump();
+          final original = tester
+              .widget<SelectedTextDragRegion>(
+                find.byType(SelectedTextDragRegion).first,
+              )
+              .selectedText()!;
+          final paragraph = paragraphFor(tester, 2);
+          final originalRanges = List<TextSelection>.of(paragraph.selections);
+          final box = paragraph
+              .getBoxesForSelection(
+                const TextSelection(baseOffset: 6, extentOffset: 7),
+              )
+              .first
+              .toRect();
+          final point = paragraph.localToGlobal(box.center);
+          final gesture = await tester.startGesture(
+            point,
+            kind: PointerDeviceKind.mouse,
+          );
+          try {
+            await tester.pump(const Duration(milliseconds: 200));
+            await gesture.moveBy(const Offset(-12, 0));
+            await tester.pump();
+            final live = tester
+                .widget<SelectedTextDragRegion>(
+                  find.byType(SelectedTextDragRegion).first,
+                )
+                .selectedText();
+            expect(live, original);
+            expect(paragraph.selections, originalRanges);
+            await gesture.moveBy(const Offset(-20, 0));
+            await tester.pump();
+            await gesture.up();
+            await tester.pump();
+            expect(
+              original.split('\n').where((line) => line.trim().isNotEmpty),
+              hasLength(segmentCount),
+            );
+            expect(
+              tester
+                  .widget<SelectedTextDragRegion>(
+                    find.byType(SelectedTextDragRegion).first,
+                  )
+                  .selectedText(),
+              original,
+            );
+            expect(paragraph.selections, originalRanges);
+            if (segmentCount == 40) {
+              expect(messages, hasLength(1));
+              expect(messages.single, contains(original.trimRight()));
+              expect(
+                find.text(TextBookMessages.copyLimitedByPublisher(40)),
+                findsNothing,
+              );
+            } else {
+              expect(
+                find.text(TextBookMessages.copyLimitedByPublisher(40)),
+                findsOneWidget,
+                reason: 'the drag reached the publisher copy guard',
+              );
+              expect(
+                messages,
+                isEmpty,
+                reason:
+                    'publisher forbids exporting more than 40 source segments',
+              );
+            }
+          } finally {
+            try {
+              await gesture.removePointer();
+            } finally {
+              ui_snack.UiSnack.hide();
+              debugDefaultTargetPlatformOverride = null;
+            }
+          }
+        },
+      );
+    }
     testWidgets(
       'drag snapshot retains original HTML and source (pageShape=$pageShape)',
       (tester) async {
@@ -287,7 +418,9 @@ void main() {
         final original = region.selectedText()!;
         final prepare = region.captureContent(original)!;
         tester
-            .state<SelectableRegionState>(find.byType(SelectableRegion).first)
+            .state<SelectableRegionState>(
+              find.bySubtype<SelectableRegion>().first,
+            )
             .selectAll();
         await tester.pump();
         expect(region.selectedText(), isNot(original));

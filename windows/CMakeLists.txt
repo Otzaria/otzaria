@@ -160,6 +160,15 @@ install(DIRECTORY "${CMAKE_SOURCE_DIR}/../installer/vcredist/${VCREDIST_ARCH}/"
   COMPONENT Runtime
   FILES_MATCHING PATTERN "*.dll")
 
+# Release must bundle the pinned patched engine; a stock one only warns (local builds).
+install(CODE "
+  set(OTZARIA_ENGINE_DLL \"\$ENV{DESTDIR}${INSTALL_BUNDLE_LIB_DIR}/flutter_windows.dll\")
+  set(OTZARIA_ENGINE_MANIFEST \"${CMAKE_SOURCE_DIR}/../.github/otzaria-engine/releases.json\")
+  set(OTZARIA_ENGINE_ARCH \"${VCREDIST_ARCH}\")
+  set(OTZARIA_ENGINE_CONFIG \"\${CMAKE_INSTALL_CONFIG_NAME}\")
+  include(\"${CMAKE_SOURCE_DIR}/../tool/ci/check_flutter_engine.cmake\")
+  " COMPONENT Runtime)
+
 # ONNX Runtime for semantic search, in its own folder: System32 may hold an
 # older onnxruntime.dll, so the app passes this file's full path explicitly.
 include("${CMAKE_SOURCE_DIR}/../tool/onnxruntime/onnxruntime.cmake")

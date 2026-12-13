@@ -5,6 +5,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/view/text_correction_editor.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -71,6 +72,7 @@ void main() {
                   selectedText: 'קטע.',
                   fontSize: 18,
                   directReportTargetLabel: 'אוצריא',
+                  correctionTemplate: buildCorrectionTemplate('קטע.', 'קטע.'),
                   onActionSelected: (action, _) => actions.add(action),
                   onCancel: () {},
                 ),
@@ -82,10 +84,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
         find.descendant(
-          of: find.byKey(const ValueKey('report-details-field')),
+          of: find.byKey(const ValueKey('correction-proposal-field')),
           matching: find.byType(TextField),
         ),
-        'פירוט',
+        'קטע מתוקן.',
       );
       await tester.pumpAndSettle();
       return actions;

@@ -299,7 +299,7 @@ void main() {
       'key-shortcut-next-segment': 'ctrl+arrowleft',
     });
     final region = tester.state<SelectableRegionState>(
-      find.byType(SelectableRegion).first,
+      find.bySubtype<SelectableRegion>().first,
     );
     region.selectAll();
     await tester.pump();

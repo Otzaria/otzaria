@@ -68,7 +68,7 @@ class LinkPreviewOverlay {
   static void showContent(
     BuildContext context, {
     required WidgetBuilder contentBuilder,
-    AppSelectionActionsBuilder? additionalSelectionActions,
+    DeferredAppSelectionActionBuilder? deferredSelectionAction,
     required Offset globalPosition,
     VoidCallback? onDismissed,
     bool hoverMode = false,
@@ -76,7 +76,7 @@ class LinkPreviewOverlay {
     _show(
       context,
       contentBuilder: contentBuilder,
-      additionalSelectionActions: additionalSelectionActions,
+      deferredSelectionAction: deferredSelectionAction,
       anchorPosition: globalPosition,
       onDismissed: onDismissed,
       hoverMode: hoverMode,
@@ -120,7 +120,7 @@ class LinkPreviewOverlay {
   static Object? _show(
     BuildContext context, {
     required WidgetBuilder contentBuilder,
-    AppSelectionActionsBuilder? additionalSelectionActions,
+    DeferredAppSelectionActionBuilder? deferredSelectionAction,
     required Offset anchorPosition,
     Rect? anchorRect,
     _PanelStyle style = const _PanelStyle.floating(),
@@ -151,7 +151,7 @@ class LinkPreviewOverlay {
       builder: (_) => _LinkPreviewPanel(
         slot: slot,
         contentBuilder: contentBuilder,
-        additionalSelectionActions: additionalSelectionActions,
+        deferredSelectionAction: deferredSelectionAction,
         anchorPosition: anchorPosition,
         anchorRect: anchorRect,
         style: style,
@@ -318,7 +318,7 @@ class InlineBookNotePreviewContent extends StatelessWidget {
 class _LinkPreviewPanel extends StatefulWidget {
   final _PreviewSlot slot;
   final WidgetBuilder contentBuilder;
-  final AppSelectionActionsBuilder? additionalSelectionActions;
+  final DeferredAppSelectionActionBuilder? deferredSelectionAction;
   final Offset anchorPosition;
 
   /// כשמסופק — החלונית מוצבת לצד המלבן (פריט תפריט) ולא ליד נקודה.
@@ -340,7 +340,7 @@ class _LinkPreviewPanel extends StatefulWidget {
   const _LinkPreviewPanel({
     required this.slot,
     required this.contentBuilder,
-    this.additionalSelectionActions,
+    this.deferredSelectionAction,
     required this.anchorPosition,
     required this.onDismiss,
     this.anchorRect,
@@ -547,7 +547,7 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
     final content = Padding(
       padding: style.padding,
       child: AppSelectionArea(
-        additionalActionsBuilder: widget.additionalSelectionActions,
+        deferredActionBuilder: widget.deferredSelectionAction,
         child: Builder(builder: widget.contentBuilder),
       ),
     );

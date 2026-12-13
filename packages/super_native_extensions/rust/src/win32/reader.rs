@@ -36,11 +36,11 @@ use windows::{
                 STATFLAG_NONAME, STATSTG, STGMEDIUM, STREAM_SEEK_SET, TYMED, TYMED_GDI,
                 TYMED_HGLOBAL, TYMED_ISTREAM,
             },
-            DataExchange::RegisterClipboardFormatW,
+            DataExchange::{GetClipboardSequenceNumber, RegisterClipboardFormatW},
             Memory::{GlobalLock, GlobalSize, GlobalUnlock},
             Ole::{
-                OleGetClipboard, ReleaseStgMedium, CF_BITMAP, CF_DIB, CF_DIBV5, CF_HDROP, CF_TIFF,
-                CF_UNICODETEXT,
+                OleGetClipboard, OleInitialize, OleUninitialize, ReleaseStgMedium, CF_BITMAP,
+                CF_DIB, CF_DIBV5, CF_HDROP, CF_TIFF, CF_UNICODETEXT,
             },
         },
         UI::{
@@ -72,6 +72,8 @@ use super::{
 
 pub struct PlatformDataReader {
     data_object: IDataObject,
+    // Clipboard readers fetch data on a worker so a slow clipboard owner cannot freeze the UI.
+    clipboard_sequence: Option<u32>,
     _drop_notifier: Option<Arc<DropNotifier>>,
     supports_async: Cell<bool>,
     formats_raw: RefCell<Option<DataObjectFormats>>,
@@ -83,6 +85,29 @@ pub struct PlatformDataReader {
 struct DataObjectFormats {
     readable: Vec<u32>,
     has_gdi_bitmap: bool,
+}
+
+impl DataObjectFormats {
+    fn of(data_object: &IDataObject) -> NativeExtensionsResult<Self> {
+        let available = extract_formats(data_object)?;
+        Ok(Self {
+            readable: available
+                .iter()
+                .filter_map(|f| {
+                    if (f.tymed & TYMED_HGLOBAL.0 as u32) != 0
+                        || (f.tymed & TYMED_ISTREAM.0 as u32) != 0
+                    {
+                        Some(f.cfFormat as u32)
+                    } else {
+                        None
+                    }
+                })
+                .collect(),
+            has_gdi_bitmap: available
+                .iter()
+                .any(|f| f.cfFormat == CF_BITMAP.0 && (f.tymed & TYMED_GDI.0 as u32) != 0),
+        })
+    }
 }
 
 struct OwnedBitmap(HBITMAP);
@@ -114,6 +139,82 @@ impl Drop for ComApartment {
     fn drop(&mut self) {
         unsafe { CoUninitialize() };
     }
+}
+
+struct OleThread;
+
+impl OleThread {
+    fn new() -> windows::core::Result<Self> {
+        unsafe { OleInitialize(None)? };
+        Ok(Self)
+    }
+}
+
+impl Drop for OleThread {
+    fn drop(&mut self) {
+        unsafe { OleUninitialize() };
+    }
+}
+
+enum ItemData {
+    Bytes(Vec<u8>),
+    Png(PngSource),
+}
+
+impl ItemData {
+    fn read(
+        data_object: &IDataObject,
+        format: u32,
+        synthesize_png: bool,
+    ) -> NativeExtensionsResult<Self> {
+        if synthesize_png {
+            let formats = DataObjectFormats::of(data_object)?;
+            return Ok(Self::Png(snapshot_png_source(data_object, &formats)?));
+        }
+        let mut data = data_object.get_data(format)?;
+        // CF_UNICODETEXT text may be null terminated - in which case trucate
+        // the text before sending it to Dart.
+        if format == CF_UNICODETEXT.0 as u32 {
+            let terminator = data.chunks(2).position(|c| c == [0; 2]);
+            if let Some(terminator) = terminator {
+                data.truncate(terminator * 2);
+            }
+        }
+        Ok(Self::Bytes(data))
+    }
+
+    fn into_bytes(self) -> NativeExtensionsResult<Vec<u8>> {
+        match self {
+            Self::Bytes(data) => Ok(data),
+            Self::Png(source) => source.encode(),
+        }
+    }
+}
+
+fn clipboard_changed() -> NativeExtensionsError {
+    NativeExtensionsError::OtherError("The clipboard content changed while reading".into())
+}
+
+/// Reads from a fresh clipboard object on the calling (worker) thread.
+fn read_clipboard_item(
+    sequence: u32,
+    format: u32,
+    synthesize_png: bool,
+) -> NativeExtensionsResult<Vec<u8>> {
+    let data = {
+        let _ole = OleThread::new()?;
+        if unsafe { GetClipboardSequenceNumber() } != sequence {
+            return Err(clipboard_changed());
+        }
+        let data_object = unsafe { OleGetClipboard() }?;
+        let data = ItemData::read(&data_object, format, synthesize_png)?;
+        if unsafe { GetClipboardSequenceNumber() } != sequence {
+            return Err(clipboard_changed());
+        }
+        data
+    };
+    // Encoding initializes its own MTA, so OLE's STA must be gone first.
+    data.into_bytes()
 }
 
 enum PngSource {
@@ -224,6 +325,24 @@ fn snapshot_bitmap(data_object: &IDataObject) -> windows::core::Result<OwnedBitm
     Ok(OwnedBitmap(HBITMAP(copy.0)))
 }
 
+fn snapshot_png_source(
+    data_object: &IDataObject,
+    formats: &DataObjectFormats,
+) -> NativeExtensionsResult<PngSource> {
+    // Prefer DIBV5 to preserve a defined alpha channel.
+    if formats.readable.contains(&(CF_DIBV5.0 as u32)) {
+        Ok(PngSource::Dib(data_object.get_data(CF_DIBV5.0 as u32)?))
+    } else if formats.readable.contains(&(CF_DIB.0 as u32)) {
+        Ok(PngSource::Dib(data_object.get_data(CF_DIB.0 as u32)?))
+    } else if formats.has_gdi_bitmap {
+        Ok(PngSource::Bitmap(snapshot_bitmap(data_object)?))
+    } else {
+        Err(NativeExtensionsError::OtherError(
+            "No DIB, DIBV5 or GDI bitmap data found in data object".into(),
+        ))
+    }
+}
+
 /// Virtual file descriptor
 #[derive(Clone)]
 struct FileDescriptor {
@@ -260,24 +379,7 @@ impl PlatformDataReader {
         match formats {
             Some(formats) => Ok(formats),
             None => {
-                let available = extract_formats(&self.data_object)?;
-                let formats = DataObjectFormats {
-                    readable: available
-                        .iter()
-                        .filter_map(|f| {
-                            if (f.tymed & TYMED_HGLOBAL.0 as u32) != 0
-                                || (f.tymed & TYMED_ISTREAM.0 as u32) != 0
-                            {
-                                Some(f.cfFormat as u32)
-                            } else {
-                                None
-                            }
-                        })
-                        .collect(),
-                    has_gdi_bitmap: available
-                        .iter()
-                        .any(|f| f.cfFormat == CF_BITMAP.0 && (f.tymed & TYMED_GDI.0 as u32) != 0),
-                };
+                let formats = DataObjectFormats::of(&self.data_object)?;
                 self.formats_raw.replace(Some(formats.clone()));
                 Ok(formats)
             }
@@ -375,37 +477,43 @@ impl PlatformDataReader {
     }
 
     fn snapshot_png_source(&self) -> NativeExtensionsResult<PngSource> {
-        let formats = self.data_object_formats_raw()?;
-        // Prefer DIBV5 to preserve a defined alpha channel.
-        if formats.readable.contains(&(CF_DIBV5.0 as u32)) {
-            Ok(PngSource::Dib(
-                self.data_object.get_data(CF_DIBV5.0 as u32)?,
-            ))
-        } else if formats.readable.contains(&(CF_DIB.0 as u32)) {
-            Ok(PngSource::Dib(self.data_object.get_data(CF_DIB.0 as u32)?))
-        } else if formats.has_gdi_bitmap {
-            Ok(PngSource::Bitmap(snapshot_bitmap(&self.data_object)?))
-        } else {
-            Err(NativeExtensionsError::OtherError(
-                "No DIB, DIBV5 or GDI bitmap data found in data object".into(),
-            ))
-        }
+        snapshot_png_source(&self.data_object, &self.data_object_formats_raw()?)
     }
 
-    async fn generate_png(&self) -> NativeExtensionsResult<Vec<u8>> {
-        let source = self.snapshot_png_source()?;
+    async fn on_worker<F>(work: F) -> NativeExtensionsResult<Vec<u8>>
+    where
+        F: FnOnce() -> NativeExtensionsResult<Vec<u8>> + Send + 'static,
+    {
         let (future, completer) = FutureCompleter::new();
         let mut completer = Capsule::new(completer);
         let sender = RunLoop::current().new_sender();
 
-        thread::spawn(move || {
-            let res = source.encode();
+        thread::Builder::new().spawn(move || {
+            let res = work();
             sender.send(move || {
                 let completer = completer.take().unwrap();
                 completer.complete(res);
             });
-        });
+        })?;
         future.await
+    }
+
+    async fn generate_png(&self) -> NativeExtensionsResult<Vec<u8>> {
+        if let Some(sequence) = self.clipboard_sequence {
+            let png = unsafe { RegisterClipboardFormatW(w!("PNG")) };
+            return Self::on_worker(move || read_clipboard_item(sequence, png, true)).await;
+        }
+        let source = self.snapshot_png_source()?;
+        Self::on_worker(move || source.encode()).await
+    }
+
+    async fn read_item_data(&self, format: u32) -> NativeExtensionsResult<Vec<u8>> {
+        match self.clipboard_sequence {
+            Some(sequence) => {
+                Self::on_worker(move || read_clipboard_item(sequence, format, false)).await
+            }
+            None => ItemData::read(&self.data_object, format, false)?.into_bytes(),
+        }
     }
 
     pub async fn get_data_for_item(
@@ -429,16 +537,7 @@ impl PlatformDataReader {
         } else {
             let formats = self.data_object_formats()?;
             if formats.contains(&format) {
-                let mut data = self.data_object.get_data(format)?;
-                // CF_UNICODETEXT text may be null terminated - in which case trucate
-                // the text before sending it to Dart.
-                if format == CF_UNICODETEXT.0 as u32 {
-                    let terminator = data.chunks(2).position(|c| c == [0; 2]);
-                    if let Some(terminator) = terminator {
-                        data.truncate(terminator * 2);
-                    }
-                }
-                Ok(data.into())
+                Ok(self.read_item_data(format).await?.into())
             } else {
                 // possibly virtual
                 Ok(Value::Null)
@@ -450,8 +549,17 @@ impl PlatformDataReader {
         data_object: IDataObject,
         drop_notifier: Option<Arc<DropNotifier>>,
     ) -> Rc<Self> {
+        Self::new_reader(data_object, None, drop_notifier)
+    }
+
+    fn new_reader(
+        data_object: IDataObject,
+        clipboard_sequence: Option<u32>,
+        drop_notifier: Option<Arc<DropNotifier>>,
+    ) -> Rc<Self> {
         let res = Rc::new(PlatformDataReader {
             data_object,
+            clipboard_sequence,
             _drop_notifier: drop_notifier,
             supports_async: Cell::new(false),
             formats_raw: RefCell::new(None),
@@ -467,8 +575,9 @@ impl PlatformDataReader {
     }
 
     pub fn new_clipboard_reader() -> NativeExtensionsResult<Rc<Self>> {
+        let sequence = unsafe { GetClipboardSequenceNumber() };
         let data_object = unsafe { OleGetClipboard() }?;
-        Ok(Self::new_with_data_object(data_object, None))
+        Ok(Self::new_reader(data_object, Some(sequence), None))
     }
 
     pub fn assign_weak_self(&self, _weak: Weak<PlatformDataReader>) {}

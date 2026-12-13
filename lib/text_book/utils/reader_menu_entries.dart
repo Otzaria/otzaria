@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
+import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -13,9 +14,7 @@ import 'package:otzaria/utils/text/global_search_helper.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
-import 'package:otzaria/widgets/misc/direct_link_menu_entries.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
-import 'package:otzaria_icons/otzaria_icons.dart';
 
 /// בחירת טקסט לחיפוש: ללא ניקוד וטעמים, ועם רווחים ומעברי שורה מכווצים.
 class ReaderMenuSelection {
@@ -161,10 +160,9 @@ class ReaderMenuSelection {
   }
 }
 
-/// שורת פעולות לטקסט הראשי: חיפוש, העתקה, שיתוף (כש-[onShare] ניתן: מובייל),
-/// הערה וקישור.
+/// שורת האייקונים של הטקסט הראשי; שיתוף מוצג כש-[onShare] ניתן (מובייל).
 /// [selectedText] מועתק כפי שהוצג; [sourceSelectedText] משמש להדגשה במקור.
-AppContextMenuEntry buildReaderIconRow({
+AppContextMenuEntry buildTextBookActionsRow({
   required BuildContext context,
   required ReaderMenuSelection selection,
   required Book book,
@@ -178,62 +176,30 @@ AppContextMenuEntry buildReaderIconRow({
   VoidCallback? onShare,
 }) {
   final bookId = book.id;
-  return AppContextMenuEntry.iconRow([
-    buildSearchAllBooksIconAction(
-      selection: selection,
-      onTap: () =>
-          openGlobalSearch(context, selection.cleaned, insertAdjacent: true),
-    ),
-    AppContextMenuIconAction(
-      label: 'העתקה',
-      icon: FluentIcons.copy_24_regular,
-      enabled: selectedText?.trim().isNotEmpty == true,
-      onTap: onCopy,
-    ),
-    if (onShare != null)
-      AppContextMenuIconAction(
-        label: 'שיתוף',
-        icon: OtzariaIcons.document_share_24_regular,
-        enabled: selectedText?.trim().isNotEmpty == true,
-        onTap: onShare,
-      ),
-    AppContextMenuIconAction(
-      label: 'הערה',
-      icon: FluentIcons.note_add_24_regular,
-      onTap: onAddNote,
-    ),
-    if (bookId != null)
-      AppContextMenuIconAction(
-        label: 'קישור',
-        icon: OtzariaIcons.link_24_regular,
-        submenuBuilder: () => buildDirectLinkSubmenuActions(
-          bookId: bookId,
-          source: book.source,
-          index: paragraphIndex,
-          selectedText: sourceSelectedText,
-          markSelection: markSelection,
-          protection: () async => protection,
-        ),
-      ),
-  ]);
-}
-
-/// פעולת חיפוש בכל הספרים; [enabled] נקבע לפי הבחירה אם לא סופק.
-AppContextMenuIconAction buildSearchAllBooksIconAction({
-  required ReaderMenuSelection selection,
-  required VoidCallback onTap,
-  bool? enabled,
-}) {
-  return AppContextMenuIconAction(
-    label: 'חיפוש',
-    tooltip: selection.hasText
-        ? 'חיפוש "${selection.quote(14)}" בכל הספרים'
-        : 'חיפוש בכל הספרים',
-    icon: FluentIcons.library_24_regular,
-    enabled: enabled ?? selection.hasText,
-    onTap: onTap,
+  return buildReaderActionsRow(
+    selection: selection,
+    onSearchAllBooks: () =>
+        openGlobalSearch(context, selection.cleaned, insertAdjacent: true),
+    copyEnabled: selectedText?.trim().isNotEmpty == true,
+    onCopy: onCopy,
+    onShare: onShare,
+    onAddNote: onAddNote,
+    linkAction: bookId == null
+        ? null
+        : buildReaderDirectLinkAction(
+            bookId: bookId,
+            source: book.source,
+            index: paragraphIndex,
+            selectedText: sourceSelectedText,
+            markSelection: markSelection,
+            protection: () async => protection,
+          ),
   );
 }
+
+/// תווית "חיפוש בספר" של קורא טקסט: מצטטת את הבחירה כשיש כזו.
+String readerSearchInBookLabel(ReaderMenuSelection selection) =>
+    selection.hasText ? 'חפש "${selection.quote(10)}" בספר זה' : 'חיפוש';
 
 /// The links listed in a paragraph's "קישורים" submenu: [links] without the
 /// one already shown by the direct source item.
@@ -290,9 +256,9 @@ bool shouldOpenLinksPaneDirectly({
 List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required List<Link> links,
   required bool isLoading,
-  required bool removeNikud,
-  required bool removePunctuation,
-  required double maxFontSize,
+  bool? removeNikud,
+  bool? removePunctuation,
+  double? maxFontSize,
   required void Function(Link link) onOpenLink,
   AppContextMenuEntry? openPaneEntry,
   Link? displayedSourceLink,

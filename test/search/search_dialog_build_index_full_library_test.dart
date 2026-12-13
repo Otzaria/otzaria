@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show IndexCompatibility;
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
@@ -195,5 +196,36 @@ Future<void> main() async {
     expect(find.text('אינדקס החיפוש דורש בנייה מחדש'), findsOneWidget);
     expect(find.text('אפס ובנה מחדש'), findsOneWidget);
     expect(find.text('בנה אינדקס'), findsNothing);
+  }, skip: !engineReady);
+
+  testWidgets('כשל בפתיחת אינדקס אחרי איפוס מציג ניסיון חוזר', (
+    tester,
+  ) async {
+    final library = Library(categories: [])
+      ..books.add(TextBook(id: 1, title: 'ספר'));
+    final indexing = await _pumpMissingIndexDialog(
+      tester,
+      fullLibrary: library,
+      visibleLibrary: library,
+    );
+    expect(find.text('בנה אינדקס'), findsOneWidget);
+
+    final provider = TantivyDataProvider.instance;
+    final failure = provider.indexResetFailed;
+    addTearDown(() => failure.value = false);
+    provider.isInitialized.value = false;
+    failure.value = true;
+    await tester.pumpAndSettle();
+
+    expect(find.text(LibraryMessages.searchIndexResetFailed), findsOneWidget);
+    await tester.tap(find.text('אפס ובנה מחדש'));
+    await tester.pumpAndSettle();
+    expect(
+      verify(() => indexing.add(captureAny())).captured
+          .whereType<ResetAndIndex>()
+          .single
+          .library,
+      same(library),
+    );
   }, skip: !engineReady);
 }

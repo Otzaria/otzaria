@@ -4,7 +4,10 @@ import 'package:otzaria/text_book/models/content_line_changes.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show getTitleFromPath, hasNikud;
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -418,6 +421,24 @@ class TextBookLoaded extends TextBookState {
   // Caches
   final Map<int, List<Link>> linksByLine;
 
+  /// המפרשים שהקורא מציג (יעדי הטעינה הרגילה של הקישורים); null = לא ידוע.
+  /// טעינת קטע מלא (בחירת כותרת, כרטיסיית מפרשים) מביאה ל-[linksByLine] גם
+  /// קישורי מפרשים אחרים, ואותיותיהם אינן שייכות לגוף הספר (issue #6994).
+  final Set<String>? shownCommentators;
+
+  /// קישורי העוגן שסמניהם מוזרקים לגוף השורה [lineIndex] (0-based).
+  List<Link> bodyAnchorLinksAt(int lineIndex) {
+    final shown = shownCommentators;
+    return [
+      for (final link in linksByLine[lineIndex + 1] ?? const <Link>[])
+        if (link.anchorStart != null &&
+            (shown == null ||
+                !LinkTypes.isDependentTextLink(link.connectionType) ||
+                shown.contains(getTitleFromPath(link.path2))))
+          link,
+    ];
+  }
+
   /// זהות הקורא, קבועה לאורך כל ה-states שלו — מפתח לזיכרון הפריסה.
   final Object readerIdentity;
 
@@ -458,6 +479,7 @@ class TextBookLoaded extends TextBookState {
     this.visibleLinks = const [],
     this.selectedLinkTypes = const {},
     required this.linksByLine,
+    this.shownCommentators,
     DivineNameSpans? divineNames,
     BookNotes? bookNotes,
     required this.tableOfContents,
@@ -619,6 +641,56 @@ class TextBookLoaded extends TextBookState {
   TextDisplayProfile get commentaryDisplayProfile =>
       displayProfile(target: TextTarget.commentary);
 
+  static final Expando<_NikudScan> _nikudScans = Expando<_NikudScan>();
+
+  /// האם בשורות שנטענו יש ניקוד או טעמים. הסריקה נשמרת לכל גרסת תוכן,
+  /// והניקוד נשמר ב-[content] גם כשהוא מוסתר בתצוגה.
+  bool get contentHasNikud {
+    final cached = _cachedNikudScan;
+    final found = cached?.found;
+    if (found != null) return found;
+
+    final result = cached == null
+        ? _rangeHasNikud(0, content.length - 1)
+        : cached.ranges.any((range) => _rangeHasNikud(range.first, range.last));
+    _nikudScans[content] = _NikudScan(contentVersion, loadedLineFlags, result);
+    return result;
+  }
+
+  _NikudScan? get _cachedNikudScan {
+    final cached = _nikudScans[content];
+    if (cached != null &&
+        cached.version == contentVersion &&
+        identical(cached.loadedLineFlags, loadedLineFlags)) {
+      return cached;
+    }
+    return null;
+  }
+
+  /// מעביר לסריקה הבאה רק את הטווחים שהשתנו כשאין ניקוד בתוכן הקודם.
+  void reuseNegativeNikudScan(TextBookLoaded previous) {
+    final changes = contentChanges;
+    if (changes == null ||
+        changes.fromVersion != previous.contentVersion ||
+        contentVersion != changes.fromVersion + 1 ||
+        previous._cachedNikudScan?.found != false) {
+      return;
+    }
+    _nikudScans[content] = _NikudScan(
+      contentVersion,
+      loadedLineFlags,
+      null,
+      ranges: changes.ranges,
+    );
+  }
+
+  bool _rangeHasNikud(int first, int last) {
+    for (var i = first; i <= last && i < content.length; i++) {
+      if (isContentLineLoaded(i) && hasNikud(content[i])) return true;
+    }
+    return false;
+  }
+
   bool get removeNikud => bodyDisplayProfile.removeNikud;
   bool get removePunctuation => bodyDisplayProfile.removePunctuation;
   bool get commentaryRemoveNikud => commentaryDisplayProfile.removeNikud;
@@ -679,6 +751,7 @@ class TextBookLoaded extends TextBookState {
     List<Link>? visibleLinks,
     Set<String>? selectedLinkTypes,
     Map<int, List<Link>>? linksByLine,
+    Set<String>? shownCommentators,
     DivineNameSpans? divineNames,
     BookNotes? bookNotes,
     List<TocEntry>? tableOfContents,
@@ -844,6 +917,7 @@ class TextBookLoaded extends TextBookState {
       visibleLinks: visibleLinks ?? this.visibleLinks,
       selectedLinkTypes: selectedLinkTypes ?? this.selectedLinkTypes,
       linksByLine: linksByLine ?? this.linksByLine,
+      shownCommentators: shownCommentators ?? this.shownCommentators,
       divineNames: divineNames ?? this.divineNames,
       bookNotes: bookNotes ?? this.bookNotes,
       tableOfContents: tableOfContents ?? this.tableOfContents,
@@ -971,6 +1045,7 @@ class TextBookLoaded extends TextBookState {
     _SetProp(rareCommentators),
     links.length,
     visibleLinks.length,
+    _SetProp(shownCommentators),
     // השוואה לפי תוכן — החלפת סוג אחד באחר שומרת על אותו גודל ותיבלע
     // בהשוואת ה-state, והסינון לא יתעדכן.
     _SetProp(selectedLinkTypes),
@@ -1014,4 +1089,18 @@ class TextBookLoaded extends TextBookState {
     highlightRange,
     permanentHighlightLine,
   ];
+}
+
+class _NikudScan {
+  final int version;
+  final List<bool>? loadedLineFlags;
+  final bool? found;
+  final List<ContentLineRange> ranges;
+
+  const _NikudScan(
+    this.version,
+    this.loadedLineFlags,
+    this.found, {
+    this.ranges = const [],
+  });
 }

@@ -1,6 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/repository/integrated_page_database.dart';
@@ -11,6 +18,12 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'integrated_page_test_support.dart';
+
+// אם קריאת גופן שולחת את אינדקס העמודים ל־isolate, השליחה תיכשל.
+class _LocalTract extends DafTract {
+  _LocalTract(this.port) : super('local', 0, 0);
+  final ReceivePort port;
+}
 
 void main() {
   late IntegratedPageFixture fixture;
@@ -304,5 +317,449 @@ void main() {
       jsonEncode(coverage),
     ]);
     expect(() => fixture.load(fixture.ref), throwsStateError);
+  });
+
+  group('edition fonts in the database', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    setUp(TalmudDafFontLoader.debugReset);
+    tearDown(TalmudDafFontLoader.debugReset);
+
+    Future<Uint8List> asset(String name) async => (await rootBundle.load(
+      'packages/otzaria_mekorot/$name',
+    )).buffer.asUint8List();
+    String sha(Uint8List data) => sha256.convert(data).toString();
+    final tract = jsonEncode(['rambam', 'הלכות תשובה']);
+
+    DafPage pageNaming(String face) => DafPage.fromJson({
+      'v': 1,
+      'tract': tract,
+      'page': 'א',
+      'w': 600,
+      'h': 900,
+      'boldEm': 1.0,
+      'leadEm': 1.0,
+      'fonts': {'rashi': face},
+      'els': const [],
+    });
+
+    Future<Uint8List> read(String edition, String name, String hash) async =>
+        loadIntegratedFont(fixture.path, edition, name, hash);
+
+    Set<String> missing(TalmudDafFontSet set, String face) =>
+        DafStyle(fonts: set.fonts, faces: set.faces).missingFaces(
+          pageNaming(face),
+        );
+
+    test('a face the app lacks resolves from the edition', () async {
+      final regular = await asset('Mekorot-Regular.ttf');
+      final bold = await asset('Mekorot-Bold.ttf');
+      fixture.font('Mekorot-Medium', regular, boldName: 'Mekorot-Bold');
+      fixture.font('Mekorot-Bold', bold);
+      final fonts = fixture.index.fonts[tract]!;
+      expect(fonts['Mekorot-Medium']!.boldSha256, sha(bold));
+
+      final reads = <String>[];
+      Future<Uint8List> counted(String e, String n, String h) {
+        reads.add(n);
+        return read(e, n, h);
+      }
+
+      final base = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fonts,
+        counted,
+      );
+      final face = set.faces['Mekorot-Medium']!;
+      final style = DafStyle(fonts: set.fonts, faces: set.faces);
+      expect(style.fontsFor(pageNaming('Mekorot-Medium')).rashi, face.family);
+      expect(style.missingFaces(pageNaming('Mekorot-Medium')), isEmpty);
+      // A file that only bolds another face is not loaded as a face of its own.
+      expect(set.faces.containsKey('Mekorot-Bold'), isFalse);
+
+      final again = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fonts,
+        counted,
+      );
+      expect(again.faces['Mekorot-Medium'], face);
+      expect(reads, unorderedEquals(['Mekorot-Medium', 'Mekorot-Bold']));
+    });
+
+    test('two editions with different files of one name stay apart', () async {
+      fixture.edition('other');
+      fixture.font('Mekorot-Medium', await asset('Mekorot-Regular.ttf'));
+      fixture.font(
+        'Mekorot-Medium',
+        await asset('Mekorot-Light.ttf'),
+        edition: 'other',
+      );
+      final index = fixture.index;
+      final base = await TalmudDafFontLoader.load();
+      final faces = [
+        for (final edition in ['rambam', 'other'])
+          (await TalmudDafFontLoader.withEditionFaces(
+            base,
+            index.fonts[jsonEncode([edition, 'הלכות תשובה'])]!,
+            read,
+          )).faces['Mekorot-Medium']!,
+      ];
+      expect(faces.first.family, isNot(faces.last.family));
+    });
+
+    test('concurrent loads of an edition read each file once', () async {
+      fixture.font('Mekorot-Medium', await asset('Mekorot-Regular.ttf'));
+      final fonts = fixture.index.fonts[tract]!;
+      final gate = Completer<void>();
+      var reads = 0;
+      Future<Uint8List> gated(String e, String n, String h) async {
+        reads++;
+        await gate.future;
+        return read(e, n, h);
+      }
+
+      final base = await TalmudDafFontLoader.load();
+      final both = Future.wait([
+        TalmudDafFontLoader.withEditionFaces(base, fonts, gated),
+        TalmudDafFontLoader.withEditionFaces(base, fonts, gated),
+      ]);
+      gate.complete();
+      final sets = await both;
+      expect(reads, 1);
+      expect(sets.first.faces['Mekorot-Medium'], isNotNull);
+      expect(
+        sets.last.faces['Mekorot-Medium'],
+        sets.first.faces['Mekorot-Medium'],
+      );
+    });
+
+    test('a failed read is retried by the next load', () async {
+      fixture.font('Mekorot-Medium', await asset('Mekorot-Regular.ttf'));
+      final fonts = fixture.index.fonts[tract]!;
+      var fail = true;
+      Future<Uint8List> flaky(String e, String n, String h) async {
+        if (fail) throw StateError('library busy');
+        return read(e, n, h);
+      }
+
+      final base = await TalmudDafFontLoader.load();
+      final failed = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fonts,
+        flaky,
+      );
+      expect(missing(failed, 'Mekorot-Medium'), {'Mekorot-Medium'});
+      fail = false;
+      final retried = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fonts,
+        flaky,
+      );
+      expect(missing(retried, 'Mekorot-Medium'), isEmpty);
+    });
+
+    test('a font whose bytes do not match its hash is rejected', () async {
+      final regular = await asset('Mekorot-Regular.ttf');
+      fixture.font('Mekorot-Medium', regular, sha: 'a' * 64);
+      final font = fixture.index.fonts[tract]!['Mekorot-Medium']!;
+      expect(
+        () =>
+            loadIntegratedFont(fixture.path, 'rambam', font.name, font.sha256),
+        throwsStateError,
+      );
+
+      final base = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.withEditionFaces(base, {
+        font.name: font,
+      }, read);
+      expect(set.faces.containsKey('Mekorot-Medium'), isFalse);
+      expect(set.fallbackFaces, isEmpty);
+      final style = DafStyle(fonts: set.fonts, faces: set.faces);
+      final page = pageNaming('Mekorot-Medium');
+      expect(style.missingFaces(page), {'Mekorot-Medium'});
+      expect(style.fontsFor(page).rashi, TalmudDafFontLoader.rashiFamily);
+    });
+
+    test('a file with a valid hash that is not a font is missing', () async {
+      fixture.font('Mekorot-Medium', Uint8List.fromList(utf8.encode('text')));
+      final base = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fixture.index.fonts[tract]!,
+        read,
+      );
+      expect(missing(set, 'Mekorot-Medium'), {'Mekorot-Medium'});
+    });
+
+    test('a row whose hash the recipe does not pin is not served', () async {
+      final regular = await asset('Mekorot-Regular.ttf');
+      fixture.font('Mekorot-Medium', regular, pin: 'b' * 64);
+      expect(fixture.index.fonts, isEmpty);
+      expect(
+        () => loadIntegratedFont(
+          fixture.path,
+          'rambam',
+          'Mekorot-Medium',
+          sha(regular),
+        ),
+        throwsStateError,
+      );
+      final base = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fixture.index.fonts[tract] ?? const {},
+        read,
+      );
+      expect(missing(set, 'Mekorot-Medium'), {'Mekorot-Medium'});
+    });
+
+    test('a face whose bold file is not pinned is not registered', () async {
+      fixture.font(
+        'Mekorot-Medium',
+        await asset('Mekorot-Regular.ttf'),
+        boldName: 'Mekorot-Bold',
+      );
+      fixture.font(
+        'Mekorot-Bold',
+        await asset('Mekorot-Bold.ttf'),
+        pin: 'c' * 64,
+      );
+      final fonts = fixture.index.fonts[tract]!;
+      expect(fonts.keys, ['Mekorot-Medium']);
+      expect(fonts['Mekorot-Medium']!.boldSha256, isNull);
+    });
+
+    test('a face whose bold file is missing is not registered', () async {
+      fixture.font(
+        'Mekorot-Medium',
+        await asset('Mekorot-Regular.ttf'),
+        boldName: 'Mekorot-Bold',
+      );
+      final fonts = fixture.index.fonts[tract]!;
+      expect(fonts['Mekorot-Medium']!.boldSha256, isNull);
+      final base = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fonts,
+        read,
+      );
+      expect(set.faces.containsKey('Mekorot-Medium'), isFalse);
+    });
+
+    test('an edition font wins over the built-in face of its name', () async {
+      final light = await asset('Mekorot-Light.ttf');
+      fixture.font('Mekorot-Regular', light);
+      final base = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fixture.index.fonts[tract]!,
+        read,
+      );
+      final face = set.faces['Mekorot-Regular']!;
+      expect(face, isNot(base.faces['Mekorot-Regular']));
+      expect(face.family, contains(sha(light)));
+    });
+
+    void useTemporaryLog() {
+      final root = Directory.systemTemp.createTempSync('daf-font-log-');
+      AppPaths.debugOverrideDataRootPath(root.path);
+      addTearDown(() async {
+        await ErrorLogFile.flushPending();
+        AppPaths.debugOverrideDataRootPath(null);
+        root.deleteSync(recursive: true);
+      });
+    }
+
+    test(
+      'a failed edition font shows the built-in face and is logged',
+      () async {
+        useTemporaryLog();
+        fixture.font(
+          'Mekorot-Regular',
+          await asset('Mekorot-Light.ttf'),
+          sha: 'a' * 64,
+        );
+        final base = await TalmudDafFontLoader.load();
+        final set = await TalmudDafFontLoader.withEditionFaces(
+          base,
+          fixture.index.fonts[tract]!,
+          read,
+        );
+        expect(set.faces['Mekorot-Regular'], base.faces['Mekorot-Regular']);
+        expect(
+          set.faces['Mekorot-Regular']!.family,
+          'TzuratHadafMekorotRegular',
+        );
+        expect(set.fallbackFaces, {'Mekorot-Regular'});
+        await ErrorLogFile.flushPending();
+        expect(
+          File(ErrorLogFile.resolvePath()).readAsStringSync(),
+          allOf(
+            contains('edition fonts shown in built-in faces'),
+            contains('Mekorot-Regular'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'Vilna keeps its size and baseline when shared under two names',
+      () async {
+        const vilna = TalmudDafFontLoader.vilnaFaceName;
+        final bytes = (await rootBundle.load(
+          TalmudDafFontLoader.squareAssets.first,
+        )).buffer.asUint8List();
+        fixture.font('Alias', bytes, extension: 'otf');
+        fixture.font(vilna, bytes, extension: 'otf');
+        final base = await TalmudDafFontLoader.load();
+        var reads = 0;
+        final set = await TalmudDafFontLoader.withEditionFaces(
+          base,
+          fixture.index.fonts[tract]!,
+          (e, n, h) {
+            reads++;
+            return read(e, n, h);
+          },
+        );
+        final face = set.faces[vilna]!;
+        expect(reads, 1);
+        expect(face.family, set.faces['Alias']!.family);
+        expect(face.family, isNot(base.faces[vilna]!.family));
+        expect(face.sizeAdjust, base.faces[vilna]!.sizeAdjust);
+        expect(face.baseline, base.faces[vilna]!.baseline);
+        expect(set.faces['Alias']!.sizeAdjust, 1.0);
+      },
+    );
+
+    test(
+      'a truncated pinned font with metrics keeps the built-in face',
+      () async {
+        final bytes = await asset('Mekorot-Light.ttf');
+        useTemporaryLog();
+        final partial = Uint8List.sublistView(bytes, 0, 1024);
+        expect(TalmudDafFontLoader.metricsOf(partial), isNotNull);
+        fixture.font('Mekorot-Regular', partial);
+        final base = await TalmudDafFontLoader.load();
+        final set = await TalmudDafFontLoader.withEditionFaces(
+          base,
+          fixture.index.fonts[tract]!,
+          read,
+        );
+        expect(
+          set.faces['Mekorot-Regular'],
+          same(base.faces['Mekorot-Regular']),
+        );
+        expect(set.fallbackFaces, {'Mekorot-Regular'});
+      },
+    );
+
+    test('an edition font pinned as .otf is served', () async {
+      fixture.font(
+        'Mekorot-Medium',
+        await asset('Mekorot-Regular.ttf'),
+        extension: 'otf',
+      );
+      final base = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fixture.index.fonts[tract]!,
+        read,
+      );
+      expect(missing(set, 'Mekorot-Medium'), isEmpty);
+    });
+
+    test('an edition without fonts keeps the bundled set', () async {
+      expect(fixture.index.fonts, isEmpty);
+      final base = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        const {},
+        (_, _, _) => fail('nothing to read'),
+      );
+      expect(identical(set, base), isTrue);
+    });
+
+    test(
+      'the repository reads edition fonts through the library hold',
+      () async {
+        fixture.font('Mekorot-Medium', await asset('Mekorot-Regular.ttf'));
+        final repository = await TalmudDafRepository.acquire(fixture.path);
+        try {
+          final base = await TalmudDafFontLoader.load();
+          final set = await TalmudDafFontLoader.withEditionFaces(
+            base,
+            repository.editionFonts(tract),
+            repository.readEditionFont,
+          );
+          expect(missing(set, 'Mekorot-Medium'), isEmpty);
+
+          final font = repository.editionFonts(tract)['Mekorot-Medium']!;
+          await TalmudDafRepository.withLibraryReadHold(() async {
+            expect(
+              () =>
+                  repository.readEditionFont('rambam', font.name, font.sha256),
+              throwsStateError,
+            );
+          });
+        } finally {
+          await repository.release();
+        }
+      },
+    );
+
+    test(
+      'reading a font does not copy the page index to the isolate',
+      () async {
+        final bytes = await asset('Mekorot-Regular.ttf');
+        fixture.font('Mekorot-Medium', bytes);
+        final repository = await TalmudDafRepository.acquire(fixture.path);
+        try {
+          final port = ReceivePort();
+          addTearDown(port.close);
+          repository.tracts.add(_LocalTract(port));
+          final font = repository.editionFonts(tract)['Mekorot-Medium']!;
+          final data = await repository.readEditionFont(
+            font.editionId,
+            font.name,
+            font.sha256,
+          );
+          expect(data, bytes);
+        } finally {
+          await repository.release();
+        }
+      },
+    );
+
+    test('a library write waits for an in-flight font read', () async {
+      fixture.font('Mekorot-Medium', await asset('Mekorot-Regular.ttf'));
+      final repository = await TalmudDafRepository.acquire(fixture.path);
+      final font = repository.editionFonts(tract)['Mekorot-Medium']!;
+      var settled = false;
+      final reading = repository
+          .readEditionFont('rambam', font.name, font.sha256)
+          .whenComplete(() => settled = true);
+      await TalmudDafRepository.holdForLibraryWrite();
+      try {
+        expect(settled, isTrue);
+        await reading;
+      } finally {
+        TalmudDafRepository.resumeAfterLibraryWrite();
+        await repository.release();
+      }
+    });
+
+    test('a library without the font table reads as before', () {
+      fixture.db.execute('DROP TABLE fixed_page_font');
+      final index = fixture.index;
+      expect(index.fonts, isEmpty);
+      expect(index.pages, hasLength(1));
+      expect(fixture.load(fixture.ref).page, 'א');
+    });
+
+    test('fonts of an edition that is not ready are not listed', () async {
+      fixture.font('Mekorot-Medium', await asset('Mekorot-Regular.ttf'));
+      fixture.db.execute("UPDATE fixed_page_edition SET builtInputHash='old'");
+      expect(fixture.index.fonts, isEmpty);
+    });
   });
 }

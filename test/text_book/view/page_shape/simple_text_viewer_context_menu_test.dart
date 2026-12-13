@@ -212,7 +212,7 @@ void main() {
       );
 
       tester
-          .widget<SelectableRegion>(find.byType(SelectableRegion).first)
+          .widget<SelectableRegion>(find.bySubtype<SelectableRegion>().first)
           .onSelectionChanged!(const SelectedContent(plainText: selected));
       await tester.pump();
       final regionFinder = find.byType(AppContextMenuRegion).first;

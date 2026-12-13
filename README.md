@@ -230,6 +230,13 @@ flutter run --flavor direct --dart-define-from-file=dart_defines.local.json
 
 ### פתרון בעיות בבנייה (Build)
 
+**אזהרת `OTZENGINE` בבניית Release ל-Windows**
+
+בניית Release ל-Windows צריכה את מנוע Flutter המתוקן של אוצריא. עם Flutter רגיל הבנייה מצליחה, אך מוצגת
+האזהרה `flutter_windows.dll is not the pinned patched engine`, והתוכנה עלולה לקרוס בדרייבר הגרפי בעת הצגת PDF.
+בנייה כזו מתאימה לבדיקות מקומיות בלבד ואין להפיץ אותה. הוראות לבנייה עם ה-SDK המתוקן
+(`otzaria-3.50.1-sdk.1` ב-`palmoni5/flutter`) נמצאות ב-[AGENTS.md](AGENTS.md#building-a-windows-release-locally-patched-engine).
+
 **שגיאת תעודת SSL ברשתות מסוננות (NetFree וכדומה)**
 
 אם אתם נתקלים בשגיאת תעודת SSL בעת בנייה ל-Windows (למשל `status_code: 60`, `CERT_TRUST_REVOCATION_STATUS_UNKNOWN`), סביר להניח שהדבר נובע מסינון רשת.
@@ -314,6 +321,8 @@ flutter build windows
 <a href="https://pninim.org/" title="פנינים" target="_blank"><img src="images/pninim.png" alt="פנינים" width="200" height="80"/></a>
 <a href="https://www.nli.org.il/" title="הספרייה הלאומית" target="_blank"><img src="images/national_library_il.png" alt="הספרייה הלאומית" width="80" height="80"/></a>
 <a href="https://fjms.genizah.org/" title="פרויקט פרידברג" target="_blank"><img src="images/friedberg_logo.png" alt="פרויקט פרידברג" width="200" height="80"/></a>
+<a href="https://machon.co.il/" title="מכון בית אהרן וישראל" target="_blank"><img src="images/machon.svg" alt="מכון בית אהרן וישראל" width="100" height="80"/></a>
+<a href="https://hameshiv.com" title="המשיב" target="_blank"><img src="images/hameshiv.svg" alt="המשיב" width="80" height="80"/></a>
 <!-- <a href="https://github.com/projectbenyehuda/public_domain_dump" title="פרוייקט בן יהודה" target="_blank"><img src="images/Project Ben-Yehuda logo.jpg" alt="פרוייקט בן יהודה" width="80" height="80"/></a> -->
 
 מציג ה-PDF מופעל באמצעות [pdfrx](https://pub.dev/packages/pdfrx).

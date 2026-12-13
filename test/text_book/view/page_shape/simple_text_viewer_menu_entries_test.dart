@@ -53,6 +53,7 @@ void main() {
     int? selectLine,
     PluginMenuClickRecorder? recorder,
     void Function(List<AppContextMenuEntry> entries)? onMenu,
+    bool withIcons = false,
   }) async {
     await tester.binding.setSurfaceSize(const Size(900, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -110,7 +111,7 @@ void main() {
           );
       expect(renderedText, contains('(ז)'));
       tester
-          .widget<SelectableRegion>(find.byType(SelectableRegion))
+          .widget<SelectableRegion>(find.bySubtype<SelectableRegion>())
           .onSelectionChanged!(SelectedContent(plainText: renderedText));
       await tester.pump();
     }
@@ -121,7 +122,7 @@ void main() {
         tester.getCenter(regionFinder),
       );
       onMenu?.call(entries);
-      return describeContextMenu(entries);
+      return describeContextMenu(entries, withIcons: withIcons);
     }
 
     // The first build starts loading the paragraph's commentators and links.
@@ -153,6 +154,47 @@ void main() {
       '---',
       'העתק את כל הפסקה',
     ]);
+  });
+
+  // Icons (code point and font in angle brackets) and tooltips (in quotes).
+  testWidgets('icons of the main text menu', (tester) async {
+    expect(
+      await menuFor(
+        tester,
+        book: TextBook(title: 'ספר בדיקה', id: 7),
+        availableCommentators: const ['רש"י'],
+        withIcons: true,
+      ),
+      [
+        '[חיפוש "חיפוש בכל הספרים" <f4d3 FluentSystemIcons-Regular fluentui_system_icons> (disabled) | העתקה "null" <f32c FluentSystemIcons-Regular fluentui_system_icons> (disabled) | הערה "null" <f56f FluentSystemIcons-Regular fluentui_system_icons> | קישור "null" <e0b1 OtzariaIcons otzaria_icons> >]',
+        'העתק כ... <e0cb OtzariaIcons otzaria_icons> (disabled)',
+        '  ניקוד (disabled) [x]',
+        '  טעמים (disabled) [x]',
+        '  פיסוק (disabled) [x]',
+        '  שם הוי"ה ככתבו (disabled)',
+        '  ציוני המפרשים (disabled) [x]',
+        '  ---',
+        '  העתק <e0cb OtzariaIcons otzaria_icons> (disabled)',
+        '  כמו בתצוגה <e0ce OtzariaIcons otzaria_icons> (disabled)',
+        '---',
+        'חיפוש <e018 OtzariaIcons otzaria_icons>',
+        'מפרשים על פסקה זו <e001 OtzariaIcons otzaria_icons>',
+        '  בחר מפרשים מרובים <f407 FluentSystemIcons-Regular fluentui_system_icons>',
+        '  ---',
+        '  הצג את כל המפרשים על פסקה זו',
+        '  הצג רק מפרש אחד (נשמר לספר)',
+        '    רש"י',
+        '  ---',
+        '  הצג את כל ראשונים',
+        '  רש"י',
+        'קישורים <e027 OtzariaIcons otzaria_icons> (disabled)',
+        '---',
+        'הוסף סימניה לקטע זה <f1e9 FluentSystemIcons-Regular fluentui_system_icons>',
+        'דווח על טעות בספר <f3f2 FluentSystemIcons-Regular fluentui_system_icons>',
+        '---',
+        'העתק את כל הפסקה <f381 FluentSystemIcons-Regular fluentui_system_icons>',
+      ],
+    );
   });
 
   testWidgets('main text of an official book with commentators', (

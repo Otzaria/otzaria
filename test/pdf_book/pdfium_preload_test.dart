@@ -4,7 +4,8 @@ import 'dart:isolate';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/pdf_book/utils/pdfium_preload.dart';
 import 'package:pdfrx/pdfrx.dart';
-import 'package:pdfrx_engine/native_worker.dart';
+// ignore: implementation_imports
+import 'package:pdfrx_engine/src/native/worker.dart' show BackgroundWorker;
 
 class _OpenReached implements Exception {}
 
@@ -33,16 +34,22 @@ class _CooperativeEntryFunctions extends _FakeEntryFunctions
     implements PdfrxCooperativeTaskRunner {
   @override
   Future<R> computeCooperativeTask<M, R>(
-    BackgroundWorkerTask<R> Function(M) createTask,
-    M message,
-  ) {
+    BackgroundWorkerTask<R> Function(M message, int? nativeDocumentHandle)
+    createTask,
+    M message, {
+    PdfDocument? document,
+    BackgroundWorkerPriority? priority,
+  }) {
     calls.add('cooperative:$message');
-    return BackgroundWorker.computeTask(createTask, message);
+    return BackgroundWorker.computeTask(
+      (M message) => createTask(message, null),
+      message,
+    );
   }
 }
 
 class _WorkerTask extends BackgroundWorkerTask<String> {
-  _WorkerTask(this.message);
+  _WorkerTask(this.message, [int? _]);
 
   final String message;
   late final String _result;

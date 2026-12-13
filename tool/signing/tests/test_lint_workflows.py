@@ -80,6 +80,49 @@ jobs:
 
 
 class LibrarySyncSecretsTest(unittest.TestCase):
+    def with_index_append(self):
+        step = """
+      - name: Prepare the signed deferred index append
+        id: index_append
+        if: needs.reconcile.outputs.index_append == 'true' || needs.reconcile.outputs.append_pending == 'true'
+        env:
+          RELEASE_GPG_PRIVATE_SUBKEY: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY || '' }}
+          RELEASE_GPG_PASSPHRASE: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PASSPHRASE || '' }}
+          SIGNING_ENVIRONMENT: production
+        run: |
+          python3 tool/release/publish_deferred_library_index.py prepare \\
+            "$APP_TAG" "$LIBRARY_TAG" "$RUNNER_TEMP/index-append"
+"""
+        return LIBRARY_SYNC_OK.replace("      - name: Publish refreshed metadata",
+                                       step + "      - name: Publish refreshed metadata")
+
+    def test_exact_append_signer_and_conditional_semantic_signer_are_allowed(self):
+        text = self.with_index_append().replace(
+            "      - name: Publish refreshed metadata\n",
+            "      - name: Publish refreshed metadata\n"
+            "        if: needs.reconcile.outputs.semantic_refresh == 'true'\n")
+        self.assertEqual(wf(L.LIBRARY_SYNC, text), [])
+
+    def test_append_signer_requires_the_reviewed_command_condition_and_scope(self):
+        text = self.with_index_append()
+        for original, replacement in (
+            ("publish_deferred_library_index.py prepare", "publish_deferred_library_index.py publish"),
+            ("publish_deferred_library_index.py prepare", "other.py prepare"),
+            ("        id: index_append", "        id: other"),
+            ("needs.reconcile.outputs.append_pending == 'true'", "true"),
+            ('"$APP_TAG" "$LIBRARY_TAG" "$RUNNER_TEMP/index-append"',
+             '"$APP_TAG" "$LIBRARY_TAG" "$RUNNER_TEMP/other"'),
+        ):
+            with self.subTest(replacement=replacement):
+                self.assertIn("secret-use", rules(wf(L.LIBRARY_SYNC, text.replace(original, replacement))))
+
+    def test_duplicate_append_signers_are_rejected(self):
+        text = self.with_index_append()
+        start = text.index("      - name: Prepare the signed deferred index append")
+        end = text.index("      - name: Publish refreshed metadata")
+        text = text[:end] + text[start:end] + text[end:]
+        self.assertIn("secret-use", rules(wf(L.LIBRARY_SYNC, text)))
+
     def test_the_reviewed_step_can_use_manifest_secrets(self):
         self.assertEqual(wf(L.LIBRARY_SYNC, LIBRARY_SYNC_OK), [])
         self.assertIn("secret-scope", rules(wf("other.yml", LIBRARY_SYNC_OK)))

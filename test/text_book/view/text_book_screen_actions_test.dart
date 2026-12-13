@@ -796,7 +796,9 @@ void main() {
       tester,
     ) async {
       final book = TextBook(title: 'ספר בדיקה');
-      final bloc = _TestTextBookBloc(_loadedState(book));
+      final bloc = _TestTextBookBloc(
+        _loadedState(book, content: const ['בְּרֵאשִׁית', 'שורה ב']),
+      );
       final tab = TextBookTab(
         book: book,
         index: 0,
@@ -851,6 +853,53 @@ void main() {
       expect(find.text('אודות הספר'), findsOneWidget);
       // ספר בלי מהדורות במאגר — אין מה להציע
       expect(find.text('הצג נוסחאות נוספות'), findsNothing);
+    });
+
+    testWidgets('ספר בלי ניקוד — כפתור הניקוד אינו מוצג (issue #7105)', (
+      tester,
+    ) async {
+      final book = TextBook(title: 'ספר בדיקה');
+      final bloc = _TestTextBookBloc(_loadedState(book));
+      final tab = TextBookTab(
+        book: book,
+        index: 0,
+        blocOverride: bloc,
+      );
+      final tabsBloc = _TestTabsBloc(
+        TabsState(tabs: [tab], currentTabIndex: 0),
+      );
+      final settingsBloc = _TestSettingsBloc(
+        SettingsState.initial().copyWith(enablePerBookSettings: true),
+      );
+
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await bloc.close();
+        await tabsBloc.close();
+        await settingsBloc.close();
+        tab.dispose();
+      });
+
+      await _setSurfaceSize(tester, const Size(1600, 900));
+      await _pumpTextBookScreen(
+        tester,
+        tab: tab,
+        textBookBloc: bloc,
+        tabsBloc: tabsBloc,
+        settingsBloc: settingsBloc,
+        focusRepository: focusRepository,
+        shamorZachorDataProvider: shamorZachorDataProvider,
+        shamorZachorProgressProvider: shamorZachorProgressProvider,
+        bookmarkBloc: bookmarkBloc,
+        personalNotesBloc: personalNotesBloc,
+        tourCubit: tourCubit,
+        isInCombinedView: false,
+      );
+
+      expect(find.byType(NavPanelToggleButton), findsOneWidget);
+      expect(find.byIcon(OtzariaIcons.alef_delete_24_filled), findsNothing);
+      expect(find.byIcon(OtzariaIcons.alef_niqqud_24_filled), findsNothing);
     });
 
     testWidgets('ספר עם הגבלת מו"ל — פריט הייצוא נעדר', (tester) async {
@@ -2836,7 +2885,7 @@ void main() {
       await tester.pump();
       expect(
         FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<SelectionArea>(),
+            ?.findAncestorStateOfType<SelectionAreaState>(),
         isNotNull,
         reason: 'הפוקוס צריך להיות באזור הקריאה, כמו אצל המדווח',
       );
@@ -3406,7 +3455,9 @@ class _CapturingFilePicker extends FilePickerPlatform
     String mimeType = 'application/octet-stream',
     String? dialogTitle,
     String? initialDirectory,
+    List<String>? allowedExtensions,
     Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),

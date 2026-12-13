@@ -399,6 +399,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
     final style = DafStyle(
       fonts: _ready.fonts.fonts,
+      faces: _ready.fonts.faces,
       paper: AppSurfaces.readerBackground(context),
       ink: Theme.of(context).colorScheme.onSurface,
     );

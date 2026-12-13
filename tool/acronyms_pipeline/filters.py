@@ -229,6 +229,49 @@ def is_gematria_numeral(key, expansion):
     return bool(words) and number_phrase_value(words) == kv
 
 
+MAX_NUMBER_PREFIX = 4
+NUMBER_PREFIX_LETTERS = PREFIX_LETTERS + "א"
+_REVERSED_TEEN = re.compile(r"(?:^| )(?:עשר|עשרה) ו([^ ]+)$")
+
+
+def number_meaning(expansion):
+    """(prefix letters, value) when the whole expansion is number words, optionally with prefix letters stuck to the
+    first word (בעשרים וחמישה = ב + 25); otherwise None.  The value ignores gender and spelling: ארבעה עשר = ארבע
+    עשרה, ושניים = ושתיים."""
+    words = meaning_signature(expansion).split()
+    if not words:
+        return None
+    first = words[0]
+    for cut in range(min(MAX_NUMBER_PREFIX, len(first) - 1) + 1):
+        if cut and first[cut - 1] not in NUMBER_PREFIX_LETTERS:
+            break
+        if first[cut] == "ו":
+            continue  # A conjunction on the first word is part of the prefix.
+        value = number_phrase_value([first[cut:]] + words[1:])
+        if value is not None:
+            return first[:cut], value
+    return None
+
+
+def _reversed_teen(meaning):
+    match = _REVERSED_TEEN.search(meaning_signature(meaning))
+    return bool(match and match[1] in _UNITS)
+
+
+def number_variants(meanings):
+    """Alternate spellings of the same number; keep the first spelling with standard word order."""
+    first, variants = {}, set()
+    for meaning in sorted(meanings, key=_reversed_teen):
+        number = number_meaning(meaning)
+        if number is None:
+            continue
+        if number not in first:
+            first[number] = meaning
+        elif meaning != first[number]:
+            variants.add(meaning)
+    return variants
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # model-guess heuristics: do the key's letters actually fit the words?
 # ---------------------------------------------------------------------------------------------------------------

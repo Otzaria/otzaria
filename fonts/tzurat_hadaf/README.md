@@ -13,8 +13,27 @@ Copyright © 2025 Levi Chyrek. All rights reserved.
 להעתקה או לשימוש מחוץ לאוצריא, ואין רישיון לשימוש מסחרי. רישיון הקוד של
 המאגר אינו חל על קבצים אלה.
 
+## Romm Vilna
+
+| קובץ | גופן |
+|---|---|
+| `RommVilna-Regular.ttf` | Romm Vilna Regular |
+
+Copyright (c) 2025, Ross Ilan Elovitz, with Reserved Font Name "Romm Vilna".
+מופץ ברישיון SIL Open Font License 1.1, בקובץ `OFL-RommVilna.txt`; אותו
+רישיון מוטמע גם בטבלת השמות של הגופן. הקובץ זהה לעותק שבמאגר
+[Otzaria/tzurat-hadaf](https://github.com/Otzaria/tzurat-hadaf). הגופן
+כלול ישירות כי אין לו חבילת Flutter. אין בו משקל מודגש.
+
+## Mekorot
+
 כתב רש"י בצורת הדף הוא גופן Mekorot מהחבילה `otzaria_mekorot` שכבר כלולה
 באפליקציה: SemiBold לטקסט (נכס נוסף ב-`pubspec.yaml`) ו-Bold להדגשה.
+
+עמוד רשאי לבקש בשמם גם את Romm Vilna ואת Mekorot Regular ו-Light
+(מהדורת הרמב"ם). שני המשקלים של Mekorot באים מאותה חבילה: Light כבר רשום
+במשפחת `Mekorot`, ו-Regular נוסף כנכס. רשימת השמות ב-
+`docs/fixed_page_source_coverage.md`.
 
 הגופנים נטענים בזמן ריצה (`FontLoader`) רק כשתצוגת צורת הדף נפתחת, ואינם
 רשומים כמשפחות ב-`pubspec.yaml`.
