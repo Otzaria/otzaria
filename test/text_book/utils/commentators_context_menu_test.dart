@@ -76,7 +76,7 @@ void main() {
         },
         onCommentatorPicked: picked.add,
       );
-      final only = entryNamed(entries, 'הצג רק מפרש אחד (נשמר לספר)');
+      final only = entryNamed(entries, 'הצג בספר זה מפרש יחיד');
       expect(only.children!.map((e) => e.label), ['משנה ברורה', 'ביאור הלכה']);
       // בחירה שהתעדכנה אחרי פתיחת התפריט אינה נשארת במסלול הבלעדי.
       active.add('מפרש שנטען מאוחר');
@@ -94,7 +94,7 @@ void main() {
       );
       final choices = entryNamed(
         entries,
-        'הצג רק מפרש אחד (נשמר לספר)',
+        'הצג בספר זה מפרש יחיד',
       ).children!;
       expect(choices.map((e) => e.label), ['רש"י', 'רמב"ן']);
       expect(choices.map((e) => e.isSelected), [true, false]);
@@ -102,7 +102,7 @@ void main() {
       expect(
         entryNamed(
           multiple,
-          'הצג רק מפרש אחד (נשמר לספר)',
+          'הצג בספר זה מפרש יחיד',
         ).children!.every((e) => !e.isSelected),
         isTrue,
       );
@@ -123,7 +123,7 @@ void main() {
         sortOrder: BookSortOrder.chronological,
       );
 
-      final only = entryNamed(entries, 'הצג רק מפרש אחד (נשמר לספר)');
+      final only = entryNamed(entries, 'הצג בספר זה מפרש יחיד');
       expect(labelsOf(only.children!), ['Earlier', 'Later', 'Ungrouped']);
     });
 
@@ -187,7 +187,7 @@ void main() {
       );
       expect(labelsOf(entries), [
         'הצג את כל המפרשים על פסקה זו',
-        'הצג רק מפרש אחד (נשמר לספר)',
+        'הצג בספר זה מפרש יחיד',
         ...available,
       ]);
     });
@@ -195,7 +195,7 @@ void main() {
     test('מציג את כל הקבוצות והמפרשים בסדר הדורות', () {
       expect(labelsOf(build()), [
         'הצג את כל המפרשים על פסקה זו',
-        'הצג רק מפרש אחד (נשמר לספר)',
+        'הצג בספר זה מפרש יחיד',
         'הצג את כל ראשונים',
         'רש"י',
         'רמב"ן',
@@ -357,7 +357,7 @@ void main() {
       );
       expect(labelsOf(entries), [
         'הצג את כל המפרשים על פסקה זו',
-        'הצג רק מפרש אחד (נשמר לספר)',
+        'הצג בספר זה מפרש יחיד',
         'רש"י',
       ]);
       expect(entries.where((e) => e.isDivider), hasLength(1));
@@ -367,7 +367,7 @@ void main() {
       final entries = build(availableCommentators: const ['רמב"ן']);
       expect(labelsOf(entries), [
         'הצג את כל המפרשים על פסקה זו',
-        'הצג רק מפרש אחד (נשמר לספר)',
+        'הצג בספר זה מפרש יחיד',
         'הצג את כל ראשונים',
         'רמב"ן',
       ]);

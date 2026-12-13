@@ -371,7 +371,7 @@ void main() {
         await openContextMenu(tester);
         await tester.tap(find.text('מפרשים על פסקה זו'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('הצג רק מפרש אחד (נשמר לספר)'));
+        await tester.tap(find.text('הצג בספר זה מפרש יחיד'));
         await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(const ValueKey('select-only-commentator:רמב"ן')),

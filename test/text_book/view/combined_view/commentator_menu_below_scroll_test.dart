@@ -112,7 +112,7 @@ void main() {
 
     final entries = await _children(tester, 0);
     final exclusive = entries.singleWhere(
-      (entry) => entry.label == 'הצג רק מפרש אחד (נשמר לספר)',
+      (entry) => entry.label == 'הצג בספר זה מפרש יחיד',
     );
     final target = _commentators.last;
     final choice = exclusive.children!.singleWhere(

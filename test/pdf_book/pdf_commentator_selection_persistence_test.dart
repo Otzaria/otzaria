@@ -87,7 +87,7 @@ void main() {
           ),
     );
     entries
-        .firstWhere((e) => e.label == 'הצג רק מפרש אחד (נשמר לספר)')
+        .firstWhere((e) => e.label == 'הצג בספר זה מפרש יחיד')
         .children!
         .first
         .onTap!();
