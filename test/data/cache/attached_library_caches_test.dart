@@ -114,7 +114,9 @@ void main() {
     db.execute('CREATE TABLE book_acronym (bookId INTEGER, term TEXT)');
     db.execute("INSERT INTO book_acronym VALUES (2, 'כינוי')");
     db.close();
-    expect(AcronymsCache.readAttachedAcronyms(path), {2: ['כינוי']});
+    expect(AcronymsCache.readAttachedAcronyms(path), {
+      2: ['כינוי'],
+    });
   });
 
   test(
