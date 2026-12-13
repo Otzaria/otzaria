@@ -75,7 +75,7 @@ function classify(body, hosts = CAMPAIGN_HOSTS) {
 
 function removable(body) {
   if (typeof body !== 'string') return false;
-  return (EXEC.test(body) && FETCH.test(body)) || ENCODED_ANYWHERE.test(body) || classify(body) !== null;
+  return (EXEC.test(body) && FETCH.test(body)) || ENCODED_ANYWHERE.test(body);
 }
 
 const usableUser = (user) => user?.type === 'User' && Number.isSafeInteger(user.id) && user.id > 0 &&
@@ -174,7 +174,7 @@ async function remove(github, context, core) {
   const url = expectedUrl(context, issue, isComment ? item.id : null);
   core.warning(`Removing a download-and-execute command by user ID ${item.user.id}: ${url}`);
   // A false positive is restored from this log; the content itself is gone.
-  core.info(`Removed text (${item.user.login}):\n${item.body.slice(0, 4000)}`);
+  core.info(`Removed text (${item.user.login}): ${JSON.stringify(item.body.slice(0, 4000))}`);
   const { owner, repo } = context.repo;
   if (isComment) {
     try {
@@ -186,7 +186,8 @@ async function remove(github, context, core) {
     return;
   }
   await github.rest.issues.update({
-    owner, repo, issue_number: issue.number, body: REMOVED_ISSUE_BODY, state: 'closed', state_reason: 'not_planned',
+    owner, repo, issue_number: issue.number, title: 'הוסר: תוכן זדוני / Removed: malicious content',
+    body: REMOVED_ISSUE_BODY, state: 'closed', state_reason: 'not_planned',
   });
   await github.rest.issues.lock({ owner, repo, issue_number: issue.number, lock_reason: 'spam' });
 }

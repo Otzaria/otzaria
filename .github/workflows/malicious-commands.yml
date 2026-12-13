@@ -24,7 +24,7 @@ jobs:
       (contains(github.event.comment.body, 'iex') ||
       contains(github.event.comment.body, 'invoke-expression'))
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 2
     permissions:
       contents: read
       issues: read
