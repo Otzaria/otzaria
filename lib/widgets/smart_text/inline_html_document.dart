@@ -40,6 +40,10 @@ enum InlineColorRole {
 
   /// ברירת המחדל של fwfh ל-`<a href>` (`colorScheme.primary`).
   primary,
+
+  /// צבע מעומעם (`colorScheme.onSurfaceVariant`): מובאה נטויה בגוף הספר
+  /// (`book_body_display.dart`), כמו במסלול ה-HtmlWidget.
+  readerMuted,
 }
 
 /// רצף טקסט בסגנון אחד. [style] הוא ההפרש מסגנון השורה; צבע שתלוי בערכת
@@ -964,8 +968,7 @@ class _InlineBuilder {
         _kLinkColorToken => const _CssColor.role(InlineColorRole.readerLink),
         // צבע כותרת הקטע שייך ל-h3 בלבד, שאינו נתמך כאן.
         _kHeadingColorToken => throw const _Unsupported(),
-        // צבע מובאה נטויה תלוי בערכת הנושא, ומחושב רק במסלול ה-HtmlWidget.
-        _kQuoteColorToken => throw const _Unsupported(),
+        _kQuoteColorToken => const _CssColor.role(InlineColorRole.readerMuted),
         _ => null,
       };
     }
