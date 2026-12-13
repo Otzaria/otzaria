@@ -2185,7 +2185,8 @@ class FindRefRepository {
         // הייתה מודדת אותו.
         tokensAfterRange: search.isDibburQuery
             ? 0
-            : _tokensAfterRange(search.rawQuery, queryTokens),
+            : _tokensAfterRange(search.rawQuery, queryTokens) +
+                  _amudMarkTokens(search.rawQuery),
       ),
     );
 
@@ -4054,6 +4055,16 @@ class FindRefRepository {
     final head = _tokenize(_normalizeForMatch(rawQuery.substring(0, dash)));
     final after = queryTokens.length - head.length;
     return after > 0 ? after : 0;
+  }
+
+  /// 1 כשהשאילתה מסתיימת בציון עמוד ("מגילה ה." / "ה:"): הנרמול הופך את
+  /// הסימן לטוקן "א"/"ב", שהוא עמוד הדף ולא מספר הלכה או פסוק — בלעדיו "ה א"
+  /// נפתר כשורה "אסתר, ה, א" שקודמת לגמרא.
+  int _amudMarkTokens(String rawQuery) {
+    final ref = rawQuery.trimRight();
+    if (!ref.endsWith('.') && !ref.endsWith(':')) return 0;
+    return _tokenize(_normalizeForMatch(ref)).length -
+        _tokenize(_normalizeForMatch(ref.substring(0, ref.length - 1))).length;
   }
 
   /// האם [tokens] הם שם-קטע ואחריו ציטוט דף ("בראשית דף לו") — הצורה שבה
