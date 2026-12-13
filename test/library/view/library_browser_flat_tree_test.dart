@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/library_browser.dart';
@@ -272,6 +273,52 @@ void main() {
       expect(
         [for (final r in _rows(root)) r.book?.title ?? r.category!.title],
         ['מפרשים', 'מבוא', 'ספר אחר'],
+      );
+    });
+    // החלטה מוסכמת ב-#6232 (Bshlomecha, Y-PLONI ו-palmoni5): הספר עצמו לפני
+    // תיקיית המפרשים שלו, וכל שאר התיקיות לפני הספרים. אל תשנו בלי החלטה חדשה.
+    test('נעילת ההחלטה ב-#6232: ספר לפני מפרשיו, ושאר התיקיות לפני הספרים', () {
+      String names(List<FlatLibraryRow> rows) =>
+          [for (final r in rows) r.book?.title ?? r.category!.title]
+              .join(' | ');
+
+      final withCommentators = _category(
+        'חובת הלבבות',
+        subCategories: [
+          _category('מפרשים', books: [_book('מרפא לנפש')]),
+        ],
+        books: [_book('הקדמה', order: 1), _book('חובת הלבבות', order: 2)],
+      );
+      for (final order in BookSortOrder.values) {
+        expect(
+          names(
+            buildFlatLibraryRows(
+              category: withCommentators,
+              expandedPaths: const {},
+              bookSortOrder: order,
+            ),
+          ),
+          'חובת הלבבות | מפרשים | הקדמה',
+          reason:
+              '#6232 (${order.name}): הספר עצמו חייב להופיע לפני תיקיית '
+              'המפרשים שלו, ושאר הספרים אחרי התיקיות',
+        );
+      }
+
+      final eras = _category(
+        'מפרשי התורה',
+        subCategories: [
+          _category('קדומים', order: 1, books: [_book('רש"י')]),
+          _category('מאוחרים', order: 2, books: [_book('אור החיים')]),
+        ],
+        books: [_book('מבוא', order: 1)],
+      );
+      expect(
+        names(_rows(eras)),
+        'קדומים | מאוחרים | מבוא',
+        reason:
+            '#6232: מלבד ספר לפני מפרשיו, תיקיות (כמו קדומים ומאוחרים) '
+            'נשארות לפני הספרים',
       );
     });
   });
