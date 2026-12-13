@@ -3662,6 +3662,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               if (widget.highlightedIndices?.contains(line) ?? false) line,
           };
     final isSelected = selectedLines.isNotEmpty;
+    final joins = selectionBarJoins(
+      itemLines,
+      widget.isMainText
+          ? state.selectedIndices.contains
+          : (line) => widget.highlightedIndices?.contains(line) ?? false,
+    );
     // נתפס בזמן BUILD (כמו selectedText ב-ValueListenableBuilder של Combined),
     // כך שגם אם onSelectionChanged(null) ירוץ לפני menuBuilder, ה-closure
     // כבר סגור על הערך הנכון מהבנייה האחרונה.
@@ -3922,6 +3928,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                     color: markerColor,
                     selectedLines: selectedLines,
                     gutter: _markerGutter,
+                    joinTop: joins.top,
+                    joinBottom: joins.bottom,
                     child: gutterChild,
                   )
                 : CustomPaint(
@@ -3929,6 +3937,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                         ? SelectionGutterPainter(
                             markerColor,
                             gutter: _markerGutter,
+                            joinTop: joins.top,
+                            joinBottom: joins.bottom,
                           )
                         : null,
                     child: gutterChild,

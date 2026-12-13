@@ -2890,7 +2890,10 @@ class _CombinedViewState extends State<CombinedView> {
   }
 
   // פריטים המחוברים לרשימה נשמרים לשימוש חוזר כשהבחירה בתוכם לא השתנתה.
-  final Map<int, ({List<int> selected, Widget item})> _readerItems = {};
+  // [neighbors]: לפריט נבחר — האם גם בפריט שמעליו / שמתחתיו יש שורה נבחרת; הסמן
+  // מתחבר אליהם.
+  final Map<int, ({List<int> selected, (bool, bool) neighbors, Widget item})>
+  _readerItems = {};
   ({TextBookLoaded state, Object notes, double viewport})? _readerItemsInputs;
 
   Widget buildOuterList(
@@ -2978,8 +2981,16 @@ class _CombinedViewState extends State<CombinedView> {
             itemCount: itemCount,
             itemBuilder: (context, index) {
               final selected = selectedLinesByItem[index] ?? const <int>[];
+              final neighbors = (
+                selected.isNotEmpty &&
+                    selectedLinesByItem.containsKey(index - 1),
+                selected.isNotEmpty &&
+                    selectedLinesByItem.containsKey(index + 1),
+              );
               final cached = _readerItems[index];
-              if (cached != null && listEquals(cached.selected, selected)) {
+              if (cached != null &&
+                  listEquals(cached.selected, selected) &&
+                  cached.neighbors == neighbors) {
                 return cached.item;
               }
               // מבודד את שכבת הצביעה של כל פריט - rebuild של פריט בודד (בחירה/
@@ -3014,7 +3025,11 @@ class _CombinedViewState extends State<CombinedView> {
                 },
                 child: item,
               );
-              _readerItems[index] = (selected: selected, item: wrapped);
+              _readerItems[index] = (
+                selected: selected,
+                neighbors: neighbors,
+                item: wrapped,
+              );
               return wrapped;
             },
           ),
@@ -3382,6 +3397,10 @@ class _CombinedViewState extends State<CombinedView> {
                             isMultiLine: isMultiLine,
                             isSelected: isSelected,
                             selectedLines: selectedLines,
+                            joins: selectionBarJoins(
+                              itemLines,
+                              state.selectedIndices.contains,
+                            ),
                             color: theme.colorScheme.primary,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -3482,6 +3501,7 @@ class _CombinedViewState extends State<CombinedView> {
     required bool isMultiLine,
     required bool isSelected,
     required Set<int> selectedLines,
+    required ({bool top, bool bottom}) joins,
     required Color color,
     required Widget child,
   }) {
@@ -3490,12 +3510,19 @@ class _CombinedViewState extends State<CombinedView> {
         color: color,
         selectedLines: selectedLines,
         gutter: kSelectionGutterWidth,
+        joinTop: joins.top,
+        joinBottom: joins.bottom,
         child: child,
       );
     }
     return CustomPaint(
       painter: isSelected
-          ? SelectionGutterPainter(color, gutter: kSelectionGutterWidth)
+          ? SelectionGutterPainter(
+              color,
+              gutter: kSelectionGutterWidth,
+              joinTop: joins.top,
+              joinBottom: joins.bottom,
+            )
           : null,
       child: child,
     );
