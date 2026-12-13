@@ -162,7 +162,6 @@ void main() {
         of: find.byTooltip('המפרש הבא'),
         matching: find.byType(IconButton),
       );
-      expect(tester.widget<IconButton>(next).onPressed, isNull);
       expect(_isNearTop(tester, find.text(_commentators.first)), isFalse);
 
       final at = tester.getCenter(_listFinder);
@@ -180,7 +179,10 @@ void main() {
       await _settleAnchorScroll(tester);
 
       expect(_isNearTop(tester, find.text(_commentators.first)), isTrue);
-      expect(tester.widget<IconButton>(next).onPressed, isNotNull);
+      // היעד הקודם (האחרון) שוחרר: הבא הוא השני, לא חזרה לראשון (#7157).
+      await tester.tap(next);
+      await _settleAnchorScroll(tester);
+      expect(_isNearTop(tester, find.text(_commentators[1])), isTrue);
     });
   });
 
