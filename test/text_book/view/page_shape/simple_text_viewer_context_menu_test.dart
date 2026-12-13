@@ -229,8 +229,13 @@ void main() {
       pending.complete([general, first, second]);
       await tester.pumpAndSettle();
       expect(
-        linkEntries().map((entry) => entry.label),
-        [second, first, general].map((link) => link.fallbackDisplayReference),
+        [for (final entry in linkEntries()) (entry.label, entry.isDivider)],
+        [
+          (second.fallbackDisplayReference, false),
+          (first.fallbackDisplayReference, false),
+          (null, true),
+          (general.fallbackDisplayReference, false),
+        ],
       );
     });
 

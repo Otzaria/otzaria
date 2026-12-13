@@ -249,8 +249,8 @@ bool shouldOpenLinksPaneDirectly({
   return paragraphLinksMenuVisibleLinks(links, displayedSourceLink).isEmpty;
 }
 
-/// The paragraph's links in three groups, each in its given order: the base
-/// text, then what the paragraph cites, then every other link.
+/// קישורי הפסקה בקבוצות של מקורות, הפניות מעוגנות ושאר הקישורים.
+/// סדר הקישורים בתוך כל קבוצה נשמר.
 @visibleForTesting
 List<List<Link>> groupParagraphLinks(List<Link> links) {
   final groups = <List<Link>>[[], [], []];
@@ -262,8 +262,8 @@ List<List<Link>> groupParagraphLinks(List<Link> links) {
 
 int _paragraphLinkGroup(Link link) {
   final type = LinkTypes.normalize(link.connectionType);
-  // SOURCE מחוץ לבסיס המוצהר הוא פירוש שנשמר על ספר מצוטט (מהרי"ק בבית יוסף).
-  if (type == LinkTypes.source) return link.declaredBase == false ? 1 : 0;
+  // הצהרות הבסיס חלקיות, ולכן SOURCE מחוץ למשפחה נשאר בשאר הקישורים.
+  if (type == LinkTypes.source) return link.declaredBase == false ? 2 : 0;
   // עוגן בצד המקושר לבדו אינו מוכיח שהפסקה הנוכחית מצטטת את היעד.
   final citesHere =
       type == LinkTypes.linker &&

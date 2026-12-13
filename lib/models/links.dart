@@ -134,13 +134,12 @@ class Link {
   /// קישור-טווח: אינדקס (1-based) של השורה האחרונה בטווח בצד המקושר, או null.
   final int? index2End;
 
-  /// מהימנות כיוון הקישור (עמודת `baseProvenance` במסד): 2 = יחס בסיס מוצהר,
-  /// 1 = הוסק מכותרת "X על Y", 0 = ציטוט לטרלי. מבדיל את המקור האמיתי מציטוט
-  /// כשלשורה אחת יש כמה קישורי SOURCE.
+  /// עדות לכיוון הקישור במסד. 2 מציין בסיס מוצהר, 1 מציין בסיס שהוסק
+  /// מכותרת "X על Y", ו-0 מציין שלא נשמרה עדות מסוג זה.
   final int baseProvenance;
 
-  /// SOURCE: האם היעד בבסיס המוצהר של הספר (book_base_text/default_commentator).
-  /// false = מובאה שנשמרה בכיוון ההפוך; null = הספר אינו מצהיר על בסיס.
+  /// עדות לקשר SOURCE מתוך [baseProvenance] או משפחת הבסיס המוצהרת.
+  /// false מציין יעד מחוץ למשפחה. null מציין שאין הצהרת בסיס לספר.
   final bool? declaredBase;
 
   /// Creates a new instance of [Link] with the provided parameters.

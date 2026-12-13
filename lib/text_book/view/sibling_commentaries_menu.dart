@@ -41,9 +41,8 @@ class SiblingCommentariesController {
 
   /// מאתר את קישור ה-SOURCE הווירטואלי של השורה (הקפיצה מפרש→מקור). מוחזר null
   /// כשהשורה אינה בספר מפרש — ואז אין להציג את הפריט כלל.
-  /// לשורה יכולים להיות כמה קישורי SOURCE; נבחר בעל ה-[Link.baseProvenance]
-  /// הגבוה — יחס הבסיס המוצהר ולא ציטוט לטרלי שנשמר במסד בכיוון ההפוך.
-  /// SOURCE מחוץ לבסיס המוצהר ([Link.declaredBase] false) אינו מקור כלל.
+  /// נבחר קישור ה-SOURCE בעל ה-[Link.baseProvenance] הגבוה. מקור מחוץ לבסיס
+  /// המוצהר נשאר זמין כשאין מועמד אחר, כי הצהרות הבסיס חלקיות.
   Link? sourceLinkForLine(
     Map<int, List<Link>> linksByLine,
     int lineIndex, {
@@ -54,16 +53,16 @@ class SiblingCommentariesController {
   Link? _preferredSource(List<Link>? links, [Link? best]) {
     if (links == null) return best;
     for (final link in links) {
-      if (!LinkTypes.isVirtualSource(link.connectionType) ||
-          link.declaredBase == false) {
-        continue;
-      }
-      if (best == null || link.baseProvenance > best.baseProvenance) {
+      if (!LinkTypes.isVirtualSource(link.connectionType)) continue;
+      if (best == null || _sourcePriority(link) > _sourcePriority(best)) {
         best = link;
       }
     }
     return best;
   }
+
+  int _sourcePriority(Link link) =>
+      link.declaredBase == false ? -1 : link.baseProvenance;
 
   /// מעבר ישיר למקור, עם ריחוף. כשהשורה בטעינה הפריט מופיע עם קבלת המקור.
   /// [onSourceResolved] משתף עם יתר התפריט את זהות המקור של הפריט שנוצר,

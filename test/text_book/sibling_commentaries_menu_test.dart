@@ -60,17 +60,23 @@ void main() {
       c.dispose();
     });
 
-    test('sourceLinkForLine מדלג על SOURCE מחוץ לבסיס המוצהר', () {
+    test('sourceLinkForLine מעדיף בסיס מוכר ושומר מקור יחיד', () {
       final c = SiblingCommentariesController(loadSiblings: (_) async => []);
+      final tur = _sourceLink(path2: 'טור', declaredBase: false);
       final linksByLine = {
         5: [
           _sourceLink(path2: 'שו"ת מהרי"ק', declaredBase: false),
           _sourceLink(path2: 'טור', declaredBase: true),
         ],
-        6: [_sourceLink(path2: 'שו"ת מהרי"ק', declaredBase: false)],
+        6: [tur],
       };
       expect(c.sourceLinkForLine(linksByLine, 5)?.path2, 'טור');
-      expect(c.sourceLinkForLine(linksByLine, 6), isNull);
+      expect(c.sourceLinkForLine(linksByLine, 6), same(tur));
+      final preferred = _sourceLink(path2: 'שולחן ערוך', declaredBase: true);
+      expect(
+        c.sourceLinkForLine(linksByLine, 6, queriedLinks: [preferred]),
+        same(preferred),
+      );
       c.dispose();
     });
 

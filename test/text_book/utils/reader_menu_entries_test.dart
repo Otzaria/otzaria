@@ -584,18 +584,21 @@ void main() {
       );
     });
 
-    test('SOURCE מחוץ לבסיס המוצהר עובר להפניות (מהרי"ק בבית יוסף חו"מ)', () {
+    test('SOURCE מחוץ למשפחה נשאר בשאר הקישורים גם כשיש LINKER לאותו יעד', () {
+      final base = target('טור', 'SOURCE', declaredBase: true);
+      final unknownSource = target(
+        'שו"ת מהרי"ק',
+        'SOURCE',
+        declaredBase: false,
+      );
+      final anchoredLink = target('שו"ת מהרי"ק', 'LINKER', anchorStart: 3178);
+      final other = target('כתובות', 'RELATED');
       expect(
-        titles([
-          target('טור', 'SOURCE', declaredBase: true),
-          target('שו"ת מהרי"ק', 'SOURCE', declaredBase: false),
-          target('שו"ת מהרי"ק', 'LINKER', anchorStart: 3178),
-          target('כתובות', 'RELATED'),
-        ]),
+        groupParagraphLinks([base, unknownSource, anchoredLink, other]),
         [
-          ['טור'],
-          ['שו"ת מהרי"ק', 'שו"ת מהרי"ק'],
-          ['כתובות'],
+          [base],
+          [anchoredLink],
+          [unknownSource, other],
         ],
       );
     });
