@@ -34,6 +34,7 @@ import 'package:otzaria/text_display/text_display_exports.dart';
 import '../models/daf_reader_actions.dart';
 import '../models/daf_reader_geometry.dart';
 import '../repository/daf_commentary_repository.dart';
+import '../repository/daf_divine_names.dart';
 import '../utils/daf_page_text_profile.dart';
 import 'daf_print.dart';
 import 'daf_print_range.dart';
@@ -355,6 +356,16 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               for (final i in selected.toSet())
                 i: await repository.load(job.pages[i]),
             };
+            final shown = <int, DafPage>{
+              for (final MapEntry(key: i, value: page) in loaded.entries)
+                i: printProfile == null
+                    ? page
+                    : await prepareDafPageText(
+                        page,
+                        printProfile,
+                        names: DafDivineNamesRepository.instance,
+                      ),
+            };
             checked = await _printPolicy(
               job,
               selected,
@@ -369,9 +380,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             bytes = await buildDafPrintPdf(
               pages: job.pages,
               selected: selected,
-              loader: (i) async => printProfile == null
-                  ? loaded[i]!
-                  : applyDafTextProfile(loaded[i]!, printProfile),
+              loader: (i) async => shown[i]!,
               style: job.style,
               layout: job.kind == DafPrintKind.page
                   ? DafBookLayout.single
@@ -484,7 +493,11 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           : BookProtection.none,
       display: shownProfile == null
           ? null
-          : (page) => applyDafTextProfile(page, shownProfile),
+          : (page) => prepareDafPageText(
+              page,
+              shownProfile,
+              names: DafDivineNamesRepository.instance,
+            ),
     );
     if (state is! TextBookLoaded) return text;
     // מה שהתצוגה הסירה אינו חוזר; פרופיל ההעתקה מסיר רק מה שנותר.
@@ -752,6 +765,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           onTextSources: _textSources,
           onVisiblePagesChanged: _visiblePages,
           textProfile: profile,
+          divineNames: DafDivineNamesRepository.instance,
         );
         final tab = widget.tab;
         if (tab == null) return readerWith(null);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -6,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_divine_names.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
@@ -51,6 +55,7 @@ void main() {
     DafReaderCommands? commands,
     bool reducedMotion = false,
     TextDisplayProfile? textProfile,
+    DafDivineNamesRepository? divineNames,
   }) => MaterialApp(
     theme: _theme(brightness),
     builder: (context, child) => MediaQuery(
@@ -72,6 +77,7 @@ void main() {
             prefetchRadius: 1,
             commands: commands,
             textProfile: textProfile,
+            divineNames: divineNames,
             onPageChanged: changes.add,
           ),
         ),
@@ -137,6 +143,139 @@ void main() {
     await tester.pumpWidget(app());
     await settle(tester);
     expect(shownText(), 'יְהוָה אֱלֹהִים');
+  });
+
+  testWidgets('a profile swap disposes the old cache, pages and selection', (
+    tester,
+  ) async {
+    source = _VocalizedSource();
+    await tester.pumpWidget(app());
+    await settle(tester);
+    final oldCache = pager(tester).cache;
+    final oldSelection = pager(tester).selection;
+    expect(oldCache.preparedCount, greaterThan(0));
+
+    await tester.pumpWidget(
+      app(textProfile: const TextDisplayProfile(nikud: MarkVisibility.hide)),
+    );
+    await settle(tester);
+    expect(pager(tester).cache, isNot(same(oldCache)));
+    expect(oldCache.preparedCount, 0);
+    expect(
+      () => ChangeNotifier.debugAssertNotDisposed(oldSelection),
+      throwsFlutterError,
+    );
+    expect(tester.takeException(), isNull);
+
+    final cache = pager(tester).cache;
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    expect(cache.preparedCount, 0);
+  });
+
+  testWidgets('navigating a spread during a profile swap shows no error', (
+    tester,
+  ) async {
+    source = _VocalizedSource();
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands));
+    await settle(tester);
+    commands.setLayout(DafBookLayout.pairs);
+    await settle(tester);
+
+    await tester.pumpWidget(
+      app(
+        commands: commands,
+        textProfile: const TextDisplayProfile(nikud: MarkVisibility.hide),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpWidget(
+      app(
+        commands: commands,
+        textProfile: const TextDisplayProfile(
+          nikud: MarkVisibility.hide,
+          holyName: HolyNameDisplay.daletDalet,
+        ),
+      ),
+    );
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.byType(OtzariaErrorState), findsNothing);
+    final cache = pager(tester).cache;
+    expect(
+      cache.peek(cache.current)?.page.elements.first.runs.single.text,
+      'ידוד אלהים',
+    );
+  });
+
+  testWidgets('reports nikud on the visible pages to the toolbar', (
+    tester,
+  ) async {
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands));
+    await settle(tester);
+    expect(commands.visibleNikud, isFalse);
+
+    source = _VocalizedSource();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(commands: commands));
+    await settle(tester);
+    expect(commands.visibleNikud, isTrue);
+  });
+
+  testWidgets('substitutes other divine names from the source lines', (
+    tester,
+  ) async {
+    source = _VocalizedSource(withSource: true);
+    final names = DafDivineNamesRepository(
+      spans: (_) async => _elohimSpans(),
+      lines: (_, lines) async => {for (final l in lines) l: _vocalizedLine},
+    );
+    await tester.pumpWidget(
+      app(
+        textProfile: const TextDisplayProfile(
+          divineNames: DivineNamesDisplay.substitute,
+        ),
+        divineNames: names,
+      ),
+    );
+    await settle(tester);
+    final page = pager(tester).cache.peek(pager(tester).cache.current)!;
+    expect(page.page.elements.first.runs.single.text, 'יְקוָק אֱלֹקִים');
+  });
+
+  testWidgets('closing the reader cancels divine-name loading', (
+    tester,
+  ) async {
+    source = _VocalizedSource(withSource: true);
+    final spans = Completer<DivineNameSpans>();
+    var lineLoads = 0;
+    final names = DafDivineNamesRepository(
+      spans: (_) => spans.future,
+      lines: (_, lines) async {
+        lineLoads++;
+        return {for (final l in lines) l: _vocalizedLine};
+      },
+    );
+    await tester.pumpWidget(
+      app(
+        textProfile: const TextDisplayProfile(
+          divineNames: DivineNamesDisplay.substitute,
+        ),
+        divineNames: names,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpWidget(const SizedBox());
+    spans.complete(_elohimSpans());
+    await settle(tester);
+    expect(lineLoads, 0);
+    expect(tester.takeException(), isNull);
   });
 
   for (final layout in [DafBookLayout.single, DafBookLayout.pairs]) {
@@ -647,18 +786,33 @@ class _MixedSizeSource extends FakeDafSource {
   }
 }
 
+const _vocalizedLine = 'יְהוָה אֱלֹהִים';
+
+DivineNameSpans _elohimSpans() =>
+    (DivineNameSpansBuilder()..add(0, 7, 15, DivineNameKind.elohim)).build();
+
 class _VocalizedSource extends FakeDafSource {
-  _VocalizedSource()
+  _VocalizedSource({this.withSource = false})
     : super({
-        'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
+        'ברכות': ['ב-א', 'ב-ב', 'ג-א', 'ג-ב'],
       });
+  final bool withSource;
   @override
   Future<DafPage> load(DafPageRef ref) async {
     loads.add(ref);
     final data = pageJson(ref.tract, ref.page);
     ((data['els'] as List).first as Map)['runs'] = [
-      ['יְהוָה אֱלֹהִים', <String>[]],
+      [
+        _vocalizedLine,
+        <String>[],
+        if (withSource) [0, 0],
+      ],
     ];
+    if (withSource) {
+      data['srcs'] = [
+        {'ref': 'ברכות ב.', 'title': 'ברכות', 'lineIndex': 0},
+      ];
+    }
     return DafPage.fromJson(data);
   }
 }

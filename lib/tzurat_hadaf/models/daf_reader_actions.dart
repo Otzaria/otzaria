@@ -81,6 +81,17 @@ class DafReaderCommands extends ChangeNotifier {
     _scheduleReport();
   }
 
+  bool _visibleNikud = false;
+
+  /// האם יש ניקוד או טעמים בעמודים הגלויים.
+  bool get visibleNikud => _visibleNikud;
+
+  void reportVisibleNikud(bool found) {
+    if (_visibleNikud == found) return;
+    _visibleNikud = found;
+    _scheduleReport();
+  }
+
   bool get ready => _setLayout != null;
   DafBookLayout get layout => _layout;
   double get scale => _scale;

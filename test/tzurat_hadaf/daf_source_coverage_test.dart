@@ -221,7 +221,7 @@ void main() {
       selection,
       (_) async => stored,
       c,
-      display: (page) => applyDafTextProfile(
+      display: (page) async => applyDafTextProfile(
         page,
         const TextDisplayProfile(nikud: MarkVisibility.hide),
       ),
