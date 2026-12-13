@@ -202,6 +202,7 @@ class SearchWordSettings {
       return (start: start, oldEnd: oldEnd, newEnd: newEnd);
     }
 
+    // הבחירה מזהה את מופע המילה שנערך גם כשהטקסט חוזר על עצמו.
     final selection = before.selection;
     if (selection.isValid) {
       final selected = at(selection.start, selection.end);
@@ -223,11 +224,21 @@ class SearchWordSettings {
     }
     var oldEnd = oldText.length;
     var newEnd = newText.length;
-    while (oldEnd > start &&
-        newEnd > start &&
+    while (oldEnd > 0 &&
+        newEnd > 0 &&
         oldText.codeUnitAt(oldEnd - 1) == newText.codeUnitAt(newEnd - 1)) {
       oldEnd--;
       newEnd--;
+    }
+    // חפיפה בין התחילית לסיומת מצביעה על יותר מטווח עריכה אפשרי אחד.
+    final earliestStart = oldEnd < newEnd ? oldEnd : newEnd;
+    if (earliestStart < start) {
+      final overlap = start - earliestStart;
+      return (
+        start: earliestStart,
+        oldEnd: oldEnd + overlap,
+        newEnd: newEnd + overlap,
+      );
     }
     return (start: start, oldEnd: oldEnd, newEnd: newEnd);
   }

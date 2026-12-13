@@ -158,6 +158,20 @@ Future<void> main() async {
     });
   }, skip: skip);
 
+  test('a replacement without a selection drops ambiguous word options', () {
+    final tab = tabFor('בית בית שלום')
+      ..alternativeWords[0] = ['הראשון']
+      ..alternativeWords[1] = ['השני']
+      ..alternativeWords[2] = ['שלמא']
+      ..spacingValues['1-2'] = '4';
+    tab.queryController.text = 'בית שלום';
+
+    expect(tab.alternativeWords, {
+      1: ['שלמא'],
+    });
+    expect(tab.spacingValues, isEmpty);
+  }, skip: skip);
+
   test('a category suffix cannot inherit word options', () {
     final tab = tabFor('שלום בית@בית')
       ..alternativeWords[1] = ['ביתא']
