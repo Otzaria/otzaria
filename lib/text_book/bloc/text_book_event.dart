@@ -472,16 +472,11 @@ class UpdateLinks extends TextBookEvent {
   /// שורות (0-based, כולל) שהקישורים הקיימים בהן נשמרים; null = כולם.
   final ({int start, int end})? retainLines;
 
-  /// הקישורים נטענו לבחירת המפרשים הסופית של הפתיחה: החלתם מציגה את הטקסט
-  /// ([TextBookLoaded.awaitingInitialLinks]).
-  final bool settlesInitialWait;
-
   const UpdateLinks(
     this.links, {
     this.replaceExisting = false,
     this.targetBookTitlesSignature,
     this.retainLines,
-    this.settlesInitialWait = false,
   });
 
   @override
@@ -490,14 +485,19 @@ class UpdateLinks extends TextBookEvent {
     replaceExisting,
     targetBookTitlesSignature,
     retainLines,
-    settlesInitialWait,
   ];
 }
 
 /// ההמתנה לציוני המפרשים בפתיחה הסתיימה בלי קישורים להחיל (כשל, חלון שכבר
 /// נטען, או גבול ההמתנה): הטקסט מוצג כמו שהוא (issue #6610).
 class InitialLinksSettled extends TextBookEvent {
-  const InitialLinksSettled();
+  const InitialLinksSettled({this.targetBookTitlesSignature});
+
+  /// חתימת הבחירה שתוצאתה כבר ידועה. null כשחלף זמן ההמתנה.
+  final String? targetBookTitlesSignature;
+
+  @override
+  List<Object?> get props => [targetBookTitlesSignature];
 }
 
 /// המפרשים שהקורא מציג — יעדי הטעינה הרגילה של הקישורים (issue #6994).

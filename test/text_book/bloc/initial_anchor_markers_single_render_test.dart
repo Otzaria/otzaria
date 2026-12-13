@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -7,9 +8,12 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
+import 'package:otzaria/text_display/text_display_exports.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -23,6 +27,8 @@ class _Repository extends TextBookRepository {
     this.commentatorsDelay = const Duration(milliseconds: 40),
     this.failSelectedLinks = false,
     this.noCommentators = false,
+    this.anchorQuery,
+    this.unfilteredLinks,
   }) : super(fileSystem: FileSystemData.instance);
 
   final int anchoredLine;
@@ -31,6 +37,8 @@ class _Repository extends TextBookRepository {
   /// כשל רק בטעינת הקישורים של המפרשים שנבחרו (הטעינה האמיתית).
   final bool failSelectedLinks;
   final bool noCommentators;
+  final Future<Set<int>> Function()? anchorQuery;
+  final Future<List<Link>> Function()? unfilteredLinks;
 
   /// היעדים שבהם נטענו הקישורים, לפי הסדר.
   final linkRequests = <List<String>?>[];
@@ -73,6 +81,19 @@ class _Repository extends TextBookRepository {
   }
 
   @override
+  Future<Set<int>> getBookAnchorLinesInRange(
+    TextBook book, {
+    required int startIndex,
+    required int endIndex,
+  }) =>
+      anchorQuery?.call() ??
+      super.getBookAnchorLinesInRange(
+        book,
+        startIndex: startIndex,
+        endIndex: endIndex,
+      );
+
+  @override
   Future<List<Link>> getBookLinksInRange(
     TextBook book, {
     required int startIndex,
@@ -80,6 +101,9 @@ class _Repository extends TextBookRepository {
     Iterable<String>? targetBookTitles,
   }) async {
     linkRequests.add(targetBookTitles?.toList());
+    if (targetBookTitles?.isEmpty == true && unfilteredLinks != null) {
+      return unfilteredLinks!();
+    }
     await Future<void>.delayed(const Duration(milliseconds: 20));
     if (failSelectedLinks && targetBookTitles != null) {
       throw StateError('links db closed');
@@ -106,11 +130,22 @@ class _Repository extends TextBookRepository {
 bool _hasAnchorMarker(TextBookLoaded state, int line) =>
     state.bodyAnchorLinksAt(line).isNotEmpty;
 
-TextBookBloc _open(_Repository repository, {required int index}) {
+ValueNotifier<ReadingPosition?> _readingPosition() {
+  final position = ValueNotifier<ReadingPosition?>(null);
+  addTearDown(position.dispose);
+  return position;
+}
+
+TextBookBloc _open(
+  _Repository repository, {
+  required int index,
+  bool isReader = true,
+}) {
   final book = TextBook(title: 'ספר בדיקה', source: BookSource.user);
   final bloc = TextBookBloc(
     repository: repository,
     initialState: TextBookInitial.named(book, index, false, const []),
+    readingPosition: isReader ? _readingPosition() : null,
   );
   bloc.add(
     const LoadContent(
@@ -139,6 +174,7 @@ void main() {
     final bloc = TextBookBloc(
       repository: repository,
       initialState: TextBookInitial.named(book, 10, false, const []),
+      readingPosition: _readingPosition(),
     );
     addTearDown(bloc.close);
     final sub = bloc.stream.listen((state) {
@@ -184,6 +220,7 @@ void main() {
         const [],
         resolveFixedPageDefault: true,
       ),
+      readingPosition: _readingPosition(),
     );
     addTearDown(bloc.close);
     bloc.add(
@@ -331,6 +368,121 @@ void main() {
           const Duration(milliseconds: 1500),
           onTimeout: () => fail('ספר בלי מפרשים המתין לגבול ההמתנה'),
         );
+  });
+
+  test('אין שאילתת עוגנים כשהציונים מוסתרים', () async {
+    final settings = SettingsRepository();
+    final original = settings.loadTextDisplayPolicy();
+    addTearDown(() => settings.updateTextDisplayPolicy(original));
+    await settings.updateTextDisplayPolicy(
+      original.merged(
+        TextDisplayBookClass.general,
+        TextDisplaySlot.root,
+        const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
+      ),
+    );
+    final repository = _Repository(anchoredLine: 10);
+    final bloc = _open(repository, index: 10);
+    addTearDown(bloc.close);
+
+    final first = await bloc.stream
+        .where((state) => state is TextBookLoaded)
+        .cast<TextBookLoaded>()
+        .first;
+    expect(first.awaitingInitialLinks, isFalse);
+    expect(repository.linkRequests, isNot(contains(null)));
+  });
+
+  test('אין שאילתת עוגנים בטאב המפרשים העצמאי', () async {
+    final repository = _Repository(anchoredLine: 10);
+    final bloc = _open(repository, index: 10, isReader: false);
+    addTearDown(bloc.close);
+
+    final first = await bloc.stream
+        .where((state) => state is TextBookLoaded)
+        .cast<TextBookLoaded>()
+        .first;
+    expect(first.awaitingInitialLinks, isFalse);
+    expect(repository.linkRequests, isNot(contains(null)));
+  });
+
+  test('סגירה בזמן שאילתת העוגנים אינה יוצרת טיימר כיסוי', () async {
+    final queryStarted = Completer<void>();
+    final queryResult = Completer<Set<int>>();
+    final startedTimers = <Duration>[];
+    final repository = _Repository(
+      anchoredLine: 10,
+      anchorQuery: () {
+        queryStarted.complete();
+        return queryResult.future;
+      },
+    );
+
+    await runZoned(
+      () async {
+        final bloc = _open(repository, index: 10);
+        await queryStarted.future;
+        await bloc.close();
+        startedTimers.clear();
+        queryResult.complete({10});
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          startedTimers.where((duration) => duration > Duration.zero),
+          isEmpty,
+        );
+      },
+      zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, duration, callback) {
+          startedTimers.add(duration);
+          return parent.createTimer(zone, duration, callback);
+        },
+      ),
+    );
+  });
+
+  test('תשובה שכבר נמצאת במטמון נחשפת אחרי החלת הקישורים', () async {
+    final queryStarted = Completer<void>();
+    final queryResult = Completer<List<Link>>();
+    final repository = _Repository(
+      anchoredLine: 10,
+      noCommentators: true,
+      commentatorsDelay: const Duration(seconds: 30),
+      unfilteredLinks: () {
+        queryStarted.complete();
+        return queryResult.future;
+      },
+    );
+    final bloc = _open(repository, index: 10);
+    addTearDown(bloc.close);
+
+    await bloc.stream
+        .where((state) => state is TextBookLoaded)
+        .cast<TextBookLoaded>()
+        .first;
+    bloc.add(const UpdateVisibleIndecies([10, 11]));
+    await queryStarted.future;
+    final selected = bloc.stream
+        .where((state) => state is TextBookLoaded)
+        .cast<TextBookLoaded>()
+        .firstWhere((state) => state.hasExplicitCommentators);
+    bloc.add(const UpdateCommentators([]));
+    await selected;
+    final shown = bloc.stream
+        .where((state) => state is TextBookLoaded)
+        .cast<TextBookLoaded>()
+        .firstWhere((state) => !state.awaitingInitialLinks);
+    queryResult.complete([
+      for (var i = 1; i <= 251; i++)
+        Link(
+          heRef: 'הפניה $i',
+          index1: 11,
+          path2: 'ספר מקושר',
+          index2: i,
+          connectionType: 'REFERENCE',
+          anchorStart: i == 1 ? 2 : null,
+        ),
+    ]);
+    expect(_hasAnchorMarker(await shown, 10), isTrue);
   });
 
   test('סגירת הקורא בזמן ההמתנה: שום טיימר אינו פועל אחרי הסגירה '
