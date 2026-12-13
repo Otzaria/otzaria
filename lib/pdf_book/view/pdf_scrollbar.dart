@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
@@ -79,6 +80,9 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
   final ScrollbarTargetLabelController _labelController =
       ScrollbarTargetLabelController();
   bool _isDraggingThumb = false;
+
+  /// הלחיצה על המסילה כבר שמרה את המיקום לחזרה.
+  bool _pressNavigated = false;
   int? _labelPage;
   String? _labelText;
 
@@ -377,11 +381,13 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
 
                 void startThumbDrag(DragStartDetails details) {
                   if (widget.freezeThumb) return;
-                  widget.onNavigationStarted?.call();
+                  if (!_pressNavigated) widget.onNavigationStarted?.call();
                   _isDraggingThumb = true;
-                  _dragPointerOffsetWithinThumb = details.localPosition.dy;
-                  // נצמד מיד לאצבע מהמיקום הנוכחי של המחוון.
-                  setState(() => _activeDragThumbTop = thumbTop);
+                  final offset = _dragPointerOffsetWithinThumb;
+                  final top =
+                      details.localPosition.dy - (offset ?? thumbHeight / 2);
+                  setState(() => _activeDragThumbTop = top);
+                  if (offset == null) jumpToThumbTop(top, animate: false);
                 }
 
                 void updateThumbDrag(DragUpdateDetails details) {
@@ -438,6 +444,8 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                   },
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
+                    supportedDevices: kScrollbarDragDevices,
+                    dragStartBehavior: DragStartBehavior.down,
                     onTapDown: (details) {
                       if (widget.freezeThumb) return;
                       final tapY = details.localPosition.dy;
@@ -445,10 +453,22 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                           tapY >= thumbTop && tapY <= thumbTop + thumbHeight;
                       if (isTapOnThumb) return;
                       widget.onNavigationStarted?.call();
+                      _pressNavigated = true;
                       jumpToThumbTop(
                         details.localPosition.dy - thumbHeight / 2,
                       );
                     },
+                    onVerticalDragDown: (details) {
+                      _pressNavigated = false;
+                      // אנימציית הלחיצה יכולה להזיז את המחוון לפני תחילת הגרירה.
+                      final offset = details.localPosition.dy - thumbTop;
+                      _dragPointerOffsetWithinThumb =
+                          offset >= 0 && offset <= thumbHeight ? offset : null;
+                    },
+                    onVerticalDragStart: startThumbDrag,
+                    onVerticalDragUpdate: updateThumbDrag,
+                    onVerticalDragEnd: (_) => endThumbDrag(),
+                    onVerticalDragCancel: endThumbDrag,
                     child: Stack(
                       children: [
                         SizedBox(
@@ -459,25 +479,17 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                           top: thumbTop,
                           left: 0,
                           right: 0,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            supportedDevices: kScrollbarDragDevices,
-                            onVerticalDragStart: startThumbDrag,
-                            onVerticalDragUpdate: updateThumbDrag,
-                            onVerticalDragEnd: (_) => endThumbDrag(),
-                            onVerticalDragCancel: endThumbDrag,
-                            child: Container(
-                              width: widget.trackThickness,
-                              height: thumbHeight,
-                              decoration: BoxDecoration(
-                                color: resolvedThumbColor,
-                                borderRadius: AppTokens.borderRadiusAll,
-                              ),
-                              child: Center(
-                                child: _buildPageNumberText(
-                                  displayedPageNumber,
-                                  colorScheme,
-                                ),
+                          child: Container(
+                            width: widget.trackThickness,
+                            height: thumbHeight,
+                            decoration: BoxDecoration(
+                              color: resolvedThumbColor,
+                              borderRadius: AppTokens.borderRadiusAll,
+                            ),
+                            child: Center(
+                              child: _buildPageNumberText(
+                                displayedPageNumber,
+                                colorScheme,
                               ),
                             ),
                           ),

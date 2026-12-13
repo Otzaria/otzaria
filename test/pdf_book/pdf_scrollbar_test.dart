@@ -41,7 +41,7 @@ class _InteractiveController extends PdfViewerController {
 
   final int page;
   PdfPageLayout pageLayout;
-  final Rect _visibleRect;
+  Rect _visibleRect;
   final List<Duration> goToDurations = [];
   final List<Offset> calcMatrixPositions = [];
 
@@ -491,21 +491,19 @@ void main() {
           onNavigationStarted: () => starts++,
         ),
       );
-      final center = tester.getCenter(_thumbFinder(Colors.green));
-      final gesture = tester.widget<GestureDetector>(
-        _verticalDragGestureFinder(),
+      final thumb = _thumbFinder(Colors.green);
+      final initialTop = tester.getTopLeft(thumb);
+      final gesture = await tester.startGesture(
+        initialTop + const Offset(8, 7),
+        kind: PointerDeviceKind.mouse,
       );
-      gesture.onVerticalDragStart!(
-        DragStartDetails(localPosition: const Offset(8, 20)),
-      );
-      for (final delta in [20.0, 40.0, 60.0]) {
-        gesture.onVerticalDragUpdate!(
-          DragUpdateDetails(globalPosition: center + Offset(0, delta)),
-        );
+      for (var i = 0; i < 3; i++) {
+        await gesture.moveBy(const Offset(0, 20));
         await tester.pump();
       }
+      expect(tester.getTopLeft(thumb).dy, closeTo(initialTop.dy + 60, 1));
       expect(starts, 1);
-      gesture.onVerticalDragEnd!(DragEndDetails());
+      await gesture.up();
       await tester.pump();
       final origin = tester.getTopLeft(find.byKey(_verticalHostKey));
       await tester.tapAt(origin + const Offset(12, 170));
@@ -597,6 +595,9 @@ void main() {
         _verticalDragGestureFinder(),
       );
 
+      dragGesture.onVerticalDragDown!(
+        DragDownDetails(localPosition: const Offset(8, 20)),
+      );
       dragGesture.onVerticalDragStart!(
         DragStartDetails(localPosition: const Offset(8, 20)),
       );
@@ -623,6 +624,9 @@ void main() {
         _verticalDragGestureFinder(),
       );
 
+      dragGesture.onVerticalDragDown!(
+        DragDownDetails(localPosition: const Offset(8, 20)),
+      );
       dragGesture.onVerticalDragStart!(
         DragStartDetails(localPosition: const Offset(8, 20)),
       );
@@ -656,6 +660,9 @@ void main() {
         _verticalDragGestureFinder(),
       );
 
+      dragGesture.onVerticalDragDown!(
+        DragDownDetails(localPosition: const Offset(8, 20)),
+      );
       dragGesture.onVerticalDragStart!(
         DragStartDetails(localPosition: const Offset(8, 20)),
       );
@@ -672,6 +679,112 @@ void main() {
       final origin = tester.getTopLeft(find.byKey(_verticalHostKey));
       await tester.tapAt(origin + const Offset(12, 170));
       expect(starts, 0);
+    });
+
+    testWidgets(
+      'לחיצה על המסילה מחוץ למחוון תופסת אותו לגרירה (issue #7115)',
+      (tester) async {
+        var starts = 0;
+        final controller = _InteractiveController();
+        await tester.pumpWidget(
+          _buildVerticalScrollbarHarness(
+            controller,
+            onNavigationStarted: () => starts++,
+          ),
+        );
+
+        final thumb = _thumbFinder(Colors.green);
+        expect(
+          tester.getCenter(thumb).dy,
+          lessThan(
+            tester.getTopLeft(find.byKey(_verticalHostKey)).dy + 60,
+          ),
+        );
+        final origin = tester.getTopLeft(find.byKey(_verticalHostKey));
+        // לחיצה והחזקה מתחת למחוון, ואז גרירה בלי לשחרר.
+        final pressAt = origin + const Offset(12, 100);
+        final gesture = await tester.startGesture(
+          pressAt,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(
+          controller.goToDurations.single,
+          const Duration(milliseconds: 200),
+        );
+        // בזמן אנימציית הקפיצה המחוון כבר עובר מתחת לנקודת הלחיצה.
+        controller._visibleRect = controller.visibleRect.shift(
+          const Offset(0, 393.75),
+        );
+        await tester.pumpWidget(
+          _buildVerticalScrollbarHarness(
+            controller,
+            onNavigationStarted: () => starts++,
+          ),
+        );
+        expect(tester.getRect(thumb).contains(pressAt), isTrue);
+        for (var i = 0; i < 6; i++) {
+          await gesture.moveBy(const Offset(0, 5));
+          await tester.pump();
+        }
+
+        // המחוון נתפס: מרכזו צמוד לסמן, והתצוגה עוקבת בלי אנימציה.
+        expect(tester.getCenter(thumb).dy, closeTo(origin.dy + 130, 1));
+        expect(controller.goToDurations.last, Duration.zero);
+        // המיקום לחזרה נשמר פעם אחת בלחיצה, ולא שוב בתחילת הגרירה.
+        expect(starts, 1);
+
+        await gesture.up();
+        await tester.pump();
+      },
+    );
+
+    testWidgets('אצבע נוספת בזמן החזקה במסילה שומרת מיקום פעם אחת', (
+      tester,
+    ) async {
+      var starts = 0;
+      final controller = _InteractiveController();
+      await tester.pumpWidget(
+        _buildVerticalScrollbarHarness(
+          controller,
+          onNavigationStarted: () => starts++,
+        ),
+      );
+      final origin = tester.getTopLeft(find.byKey(_verticalHostKey));
+      final primary = await tester.startGesture(
+        origin + const Offset(12, 100),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(starts, 1);
+
+      final touch = await tester.startGesture(
+        origin + const Offset(12, 110),
+      );
+      await touch.up();
+      expect(starts, 1);
+      for (var i = 0; i < 6; i++) {
+        await primary.moveBy(const Offset(0, 5));
+        await tester.pump();
+      }
+      expect(controller.goToDurations.last, Duration.zero);
+      expect(starts, 1);
+
+      await primary.cancel();
+      await tester.pump();
+      final secondary = await tester.startGesture(
+        origin + const Offset(12, 130),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      final movesAfterCancel = controller.goToDurations.length;
+      await secondary.moveBy(const Offset(0, 30));
+      await secondary.up();
+      expect(controller.goToDurations, hasLength(movesAfterCancel));
+      expect(starts, 1);
+
+      await tester.tapAt(origin + const Offset(12, 130));
+      expect(starts, 2);
     });
 
     testWidgets('tap על track אנכי שומר אנימציית 200ms', (tester) async {
