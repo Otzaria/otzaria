@@ -41,10 +41,6 @@ Map<String, String>? smartTextElementCss(
       return const {'font-style': 'normal'};
     }
   }
-  // הדגשה במשקל בינוני; סימני הקטעים והמחלקות המיוחדות נשארים כפי שהיו.
-  if ((tag == 'b' || tag == 'strong') && classes.isEmpty) {
-    return const {'font-weight': '500'};
-  }
   if (tag == 'span' && classes.contains('subscript-text')) {
     return const {'font-size': 'smaller'};
   }

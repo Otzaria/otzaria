@@ -114,9 +114,9 @@ void main() {
       expect(_css('i'), isNull);
     });
 
-    test('הדגשה במשקל בינוני — רק בתג חשוף, בלי מחלקה', () {
-      expect(_css('b'), {'font-weight': '500'});
-      expect(_css('strong'), {'font-weight': '500'});
+    test('מודגש נשאר מודגש רגיל — אין כלל מיוחד ל-b ול-strong', () {
+      expect(_css('b'), isNull);
+      expect(_css('strong'), isNull);
       expect(_css('b', classes: {'section-marker'}), isNull);
     });
   });
