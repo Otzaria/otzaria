@@ -43,6 +43,7 @@ class SiblingCommentariesController {
   /// כשהשורה אינה בספר מפרש — ואז אין להציג את הפריט כלל.
   /// לשורה יכולים להיות כמה קישורי SOURCE; נבחר בעל ה-[Link.baseProvenance]
   /// הגבוה — יחס הבסיס המוצהר ולא ציטוט לטרלי שנשמר במסד בכיוון ההפוך.
+  /// SOURCE מחוץ לבסיס המוצהר ([Link.declaredBase] false) אינו מקור כלל.
   Link? sourceLinkForLine(
     Map<int, List<Link>> linksByLine,
     int lineIndex, {
@@ -53,7 +54,10 @@ class SiblingCommentariesController {
   Link? _preferredSource(List<Link>? links, [Link? best]) {
     if (links == null) return best;
     for (final link in links) {
-      if (!LinkTypes.isVirtualSource(link.connectionType)) continue;
+      if (!LinkTypes.isVirtualSource(link.connectionType) ||
+          link.declaredBase == false) {
+        continue;
+      }
       if (best == null || link.baseProvenance > best.baseProvenance) {
         best = link;
       }

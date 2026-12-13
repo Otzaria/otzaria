@@ -139,6 +139,10 @@ class Link {
   /// כשלשורה אחת יש כמה קישורי SOURCE.
   final int baseProvenance;
 
+  /// SOURCE: האם היעד בבסיס המוצהר של הספר (book_base_text/default_commentator).
+  /// false = מובאה שנשמרה בכיוון ההפוך; null = הספר אינו מצהיר על בסיס.
+  final bool? declaredBase;
+
   /// Creates a new instance of [Link] with the provided parameters.
   Link({
     required this.heRef,
@@ -163,6 +167,7 @@ class Link {
     this.heRefEnd,
     this.index2End,
     this.baseProvenance = 0,
+    this.declaredBase,
   });
 
   /// זהות תוכן היעד, כולל המסד והטווח, לשיתוף בין מטמוני תצוגה וייצוא.
@@ -197,6 +202,7 @@ class Link {
     anchorSpans: anchorSpans,
     heRefEnd: last == index2End ? heRefEnd : null,
     baseProvenance: baseProvenance,
+    declaredBase: declaredBase,
   );
 
   static final LinkedHashMap<String, Future<String>> _contentCache =
@@ -498,7 +504,7 @@ class Link {
   /// בונה [Link] משורת `links.json`. סלחני בכוונה: מקבל אינדקסים כמספר או
   /// כמחרוזת (`"3.0"` → `3`), וסוג חיבור ריק הופך ל-`reference`.
   ///
-  /// עוגני-מילה ו-[baseProvenance] מגיעים רק מהמסד ולכן מאופסים.
+  /// עוגני-מילה, [baseProvenance] ו-[declaredBase] מגיעים רק מהמסד ולכן מאופסים.
   Link.fromJson(Map<String, dynamic> json)
     : heRef = json['heRef_2']?.toString() ?? '',
       index1 = int.parse(json['line_index_1'].toString().split('.').first),
@@ -531,7 +537,8 @@ class Link {
       // סוף טווח היעד מגיע רק ממסד הנתונים (link_range).
       heRefEnd = null,
       index2End = null,
-      baseProvenance = 0;
+      baseProvenance = 0,
+      declaredBase = null;
 }
 
 /// קישורי המפרשים שחופפים לשורות [indexes] (0-based), לפי סדר המפרשים.
