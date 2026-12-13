@@ -115,6 +115,45 @@ void main() {
         );
       });
 
+      test('ב-$brightness: סרגל ניווט תחתון ובורר שעה בפינות 8', () {
+        final theme = appTheme(brightness);
+        expect(theme.navigationBarTheme.indicatorShape, AppTokens.roundedShape);
+        expect(theme.timePickerTheme.shape, AppTokens.roundedShape);
+      });
+
+      testWidgets('ב-$brightness: מחוון הסרגל התחתון מצויר בפינות 8', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appTheme(brightness),
+            home: Scaffold(
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: 0,
+                destinations: const [
+                  NavigationDestination(icon: Icon(Icons.circle), label: 'א'),
+                  NavigationDestination(icon: Icon(Icons.square), label: 'ב'),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final shapes = tester
+            .widgetList<Ink>(
+              find.descendant(
+                of: find.byType(NavigationBar),
+                matching: find.byType(Ink),
+              ),
+            )
+            .map((ink) => ink.decoration)
+            .whereType<ShapeDecoration>()
+            .map((decoration) => decoration.shape)
+            .toList();
+        expect(shapes, isNotEmpty);
+        expect(shapes, everyElement(AppTokens.roundedShape));
+      });
+
       test('ב-$brightness: תפריטים, בועות מידע ולשוניות', () {
         final theme = appTheme(brightness);
         final cs = theme.colorScheme;
