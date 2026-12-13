@@ -54,7 +54,7 @@ void main() {
 
         expect(info.text, equals('אוצר הספרים היהודי השיתופי'));
         expect(info.url, equals('https://wiki.jewishbooks.org.il/'));
-        expect(info.logo, isEmpty);
+        expect(info.logo, equals('assets/logo_books/JewishBook.svg'));
       },
     );
 
@@ -68,6 +68,16 @@ void main() {
         expect(info.logo, equals(kYamHaHachmaLogoAsset));
       },
     );
+
+    test('should resolve hameshivToOtzaria as stored in DB', () {
+      for (final source in ['hameshivToOtzaria', 'Hameshiv']) {
+        final info = getSourceDisplayInfo(source);
+
+        expect(info.text, equals('המשיב'));
+        expect(info.url, equals('https://hameshiv.com'));
+        expect(info.logo, equals('assets/logo_books/hameshiv.svg'));
+      }
+    });
 
     test('should resolve the KSK source as stored in DB', () {
       final info = getSourceDisplayInfo('KSK');
@@ -84,7 +94,7 @@ void main() {
 
         expect(info.text, equals('מכון בית אהרן וישראל'));
         expect(info.url, equals('https://machon.co.il/'));
-        expect(info.logo, isEmpty);
+        expect(info.logo, equals('assets/logo_books/machon.svg'));
       },
     );
 
