@@ -4,6 +4,7 @@ import 'package:otzaria/search/models/external_search_status.dart';
 import 'package:otzaria/search/models/external_search_summary.dart';
 import 'package:otzaria/search/models/search_preview_target.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_query_snapshot.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/search_word_settings.dart';
@@ -31,7 +32,8 @@ class SearchingTab extends OpenedTab {
 
   /// כמה הערות אישיות תואמות לחיפוש (בלי קשר לסינון הקטגוריות הנוכחי),
   /// להצגה כתיקייה בעץ הסינון. נכתב ע"י מדור ההערות; null עד שנספרו.
-  final ValueNotifier<int?> personalNotesCount = ValueNotifier(null);
+  final ValueNotifier<PersonalNotesSearchCount?> personalNotesCount =
+      ValueNotifier(null);
 
   /// מצב המדור החיצוני להצגה בשורת המונים שבראש הטאב (מקור, התקדמות
   /// וספירות). נכתב ע"י מדור התוצאות החיצוני; null כשאין ספק פעיל.

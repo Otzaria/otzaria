@@ -13,6 +13,7 @@ import 'package:otzaria/personal_notes/utils/personal_note_source_link.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/search/models/personal_notes_query_plan.dart';
 import 'package:otzaria/search/models/search_query_snapshot.dart';
+import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/personal_notes_book_filter.dart';
 import 'package:otzaria/search/utils/personal_notes_result_actions.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -36,7 +37,7 @@ class PersonalNotesResultsSection extends StatefulWidget {
 
   /// מקבל את מספר ההערות התואמות לטקסט, בלי תלות בסינון הקטגוריות, כדי שעץ
   /// הסינון יציג אותן כתיקייה.
-  final ValueNotifier<int?>? countSink;
+  final ValueNotifier<PersonalNotesSearchCount?>? countSink;
 
   @override
   State<PersonalNotesResultsSection> createState() =>
@@ -131,7 +132,8 @@ class _PersonalNotesResultsSectionState
       _createClients();
     }
     if (!identical(widget.snapshot, oldWidget.snapshot) ||
-        !identical(widget.repository, oldWidget.repository)) {
+        !identical(widget.repository, oldWidget.repository) ||
+        !identical(widget.countSink, oldWidget.countSink)) {
       _actions.invalidate();
       _refreshTimer?.cancel();
       _refreshPending = true;
@@ -184,6 +186,7 @@ class _PersonalNotesResultsSectionState
         }
       });
     }
+    final settings = context.read<SettingsBloc>();
     try {
       if (verify != null) {
         await _search.checkRevision(verify, cancellation: token);
@@ -208,23 +211,16 @@ class _PersonalNotesResultsSectionState
         snapshot.query,
         textQuery: plan.query!,
         bookFilter: books,
+        includeTotalWithoutBookFilter: reset && widget.countSink != null,
         offset: reset ? 0 : _hits.length,
         limit: reset ? 5 : 20,
         expectedRevision: reset ? null : _revision,
         cancellation: token,
       );
       if (!_current(generation, token)) return;
-      if (reset) {
-        final allTotal = books == null
-            ? page.total
-            : (await _search.query(
-                snapshot.query,
-                textQuery: plan.query!,
-                limit: 1,
-                cancellation: token,
-              )).total;
-        if (!_current(generation, token)) return;
-        widget.countSink?.value = allTotal;
+      if (page.totalWithoutBookFilter case final total?
+          when settings.state.showPersonalNotesInSearch) {
+        widget.countSink?.value = (snapshot: snapshot, total: total);
       }
       setState(() {
         _plan = plan;
@@ -242,11 +238,13 @@ class _PersonalNotesResultsSectionState
       }
     } on PersonalNotesFilterUnavailable {
       if (_current(generation, token)) {
+        if (reset) widget.countSink?.value = null;
         setState(() => _error = 'לא ניתן לטעון את מסנני הספרייה להערות.');
       }
     } catch (error, stack) {
       debugPrint('[PersonalNotesResults] $error\n$stack');
       if (_current(generation, token)) {
+        if (reset) widget.countSink?.value = null;
         setState(() => _error = 'לא ניתן לטעון את תוצאות ההערות.');
       }
     } finally {
@@ -276,7 +274,7 @@ class _PersonalNotesResultsSectionState
     final unsupported = _plan?.unsupported ?? const <String>[];
     final notesOnly =
         widget.snapshot?.configuration.currentFacets.contains(
-          personalNotesFacet,
+          FacetHelper.personalNotesFacet,
         ) ??
         false;
     final showSectionHint = _plan?.noteIsSection == true && _hits.isNotEmpty;

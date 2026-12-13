@@ -10,10 +10,10 @@ import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/external_search_summary.dart';
+import 'package:otzaria/search/models/search_query_snapshot.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
-import 'package:otzaria/search/utils/personal_notes_book_filter.dart';
 import 'package:otzaria/search/view/search_navigation_tree.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -267,18 +267,21 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
     BuildContext context,
     SettingsState settings,
     SearchState search,
-    int? count,
+    PersonalNotesSearchCount? count,
   ) {
-    final active =
-        settings.showPersonalNotesInSearch &&
-        (search.executedQuery?.query.trim().isNotEmpty ?? false);
-    final selected = search.currentFacets.contains(personalNotesFacet);
-    final total = active ? count ?? 0 : 0;
+    if (!settings.showPersonalNotesInSearch) return null;
+    final selected = search.currentFacets.contains(
+      FacetHelper.personalNotesFacet,
+    );
+    final total =
+        count != null && identical(count.snapshot, search.executedQuery)
+        ? count.total
+        : 0;
     if (total == 0 && !selected) return null;
     return [
       SearchTreeExtraCategory(
         title: context.settingsText('הערות אישיות'),
-        facet: personalNotesFacet,
+        facet: FacetHelper.personalNotesFacet,
         count: total,
       ),
     ];
@@ -364,7 +367,7 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
                       p.showPersonalNotesInSearch !=
                           c.showPersonalNotesInSearch,
                   builder: (context, settingsState) {
-                    return ValueListenableBuilder<int?>(
+                    return ValueListenableBuilder<PersonalNotesSearchCount?>(
                       valueListenable: widget.tab.personalNotesCount,
                       builder: (context, notesCount, _) {
                         final notes = _personalNotesCategory(

@@ -8,10 +8,6 @@ import 'package:otzaria/personal_notes/search/personal_notes_search.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 
-/// ה-facet הסינתטי של תיקיית "הערות אישיות" בעץ הסינון. אינו קיים במנוע
-/// (בחירתו מחזירה משם 0 תוצאות), והמדור מציג את כל ההערות התואמות לטקסט.
-const personalNotesFacet = '/הערות אישיות';
-
 class PersonalNotesFilterUnavailable implements Exception {
   const PersonalNotesFilterUnavailable();
 }
@@ -25,7 +21,7 @@ Future<Set<String>?> personalNotesBooksForFacets(
 }) async {
   cancellation.throwIfCancelled();
   if (facets.isEmpty) return const {};
-  if (facets.contains(personalNotesFacet)) return null;
+  if (facets.contains(FacetHelper.personalNotesFacet)) return null;
   final categories = FacetHelper.categoryFacetsOf(facets);
   final dimensions = FacetHelper.dimensionFacetsOf(facets);
   if (categories.contains('/') && dimensions.isEmpty) return null;

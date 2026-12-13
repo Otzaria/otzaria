@@ -113,7 +113,7 @@ void main() {
               expect(host.settings.state.fontFamily, AppFonts.defaultFont);
               await waitForPersonalNotesUi(
                 tester,
-                () => host.tab.personalNotesCount.value == 3,
+                () => host.tab.personalNotesCount.value?.total == 3,
               );
               expect(
                 find

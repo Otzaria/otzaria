@@ -131,7 +131,7 @@ void main() {
         isNull,
       );
       expect(await filter([]), isEmpty);
-      expect(await filter([personalNotesFacet]), isNull);
+      expect(await filter([FacetHelper.personalNotesFacet]), isNull);
       expect(await filter(['/missing']), isEmpty);
       await expectLater(
         personalNotesBooksForFacets(

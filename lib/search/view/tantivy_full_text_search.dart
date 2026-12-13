@@ -28,6 +28,7 @@ import 'package:otzaria/search/view/plugin_search_results_actions.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_results_layout.dart';
 import 'package:otzaria/search/view/search_results_export.dart';
+import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/widgets/feedback/indexing_warning.dart';
 import 'package:otzaria/theme/app_shadows.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
@@ -169,6 +170,10 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
     _focus = FocusRepository.of(context);
     PluginSearchDialogRegistry.instance.addListener(_onPluginActionsChanged);
 
+    if (!context.read<SettingsBloc>().state.showPersonalNotesInSearch) {
+      _disablePersonalNotesFilter();
+    }
+
     // Request focus on search field when the widget is first created
     _requestSearchFieldFocus();
 
@@ -238,13 +243,37 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
     }
   }
 
+  void _disablePersonalNotesFilter() {
+    final tab = widget.tab;
+    tab.personalNotesCount.value = null;
+    final bloc = tab.searchBloc;
+    final state = bloc.state;
+    if (!state.currentFacets.contains(FacetHelper.personalNotesFacet)) return;
+    final facets = FacetHelper.withoutPersonalNotesFacet(
+      state.currentFacets,
+      state.searchScopeFacets,
+    );
+    bloc.add(SetFacetsWithoutSearch(facets, keepScope: true));
+    if (state.searchQuery.isNotEmpty) bloc.add(const RerunSearch());
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     // אותו child מונע מפעימות ההורה לעקוף את buildWhen של עץ הסינון.
     final facetPane = SearchFacetFiltering(tab: widget.tab);
-    return BlocListener<NavigationBloc, NavigationState>(
-      listener: (context, state) => _onNavigationChanged(state),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<NavigationBloc, NavigationState>(
+          listener: (context, state) => _onNavigationChanged(state),
+        ),
+        BlocListener<SettingsBloc, SettingsState>(
+          listenWhen: (previous, current) =>
+              previous.showPersonalNotesInSearch &&
+              !current.showPersonalNotesInSearch,
+          listener: (_, _) => _disablePersonalNotesFilter(),
+        ),
+      ],
       child: BlocListener<SearchBloc, SearchState>(
         // חיפוש חדש (שינוי שאילתה) או שינוי טווח → מציגים שוב חיווי שהוסתר ידנית.
         listenWhen: (previous, current) =>

@@ -14,7 +14,7 @@ import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/search_query_snapshot.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/search/utils/personal_notes_book_filter.dart';
+import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/full_text_facet_filtering.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
@@ -35,9 +35,9 @@ class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Library makeLibrary() {
+  Library makeLibrary(String categoryTitle) {
     final tanach = Category(
-      title: 'תנ"ך',
+      title: categoryTitle,
       description: '',
       shortDescription: '',
       order: 1,
@@ -60,6 +60,7 @@ void main() {
     List<String> currentFacets = const ['/'],
     String query = 'ניגונים',
     bool showNotes = true,
+    String categoryTitle = 'תנ"ך',
   }) {
     searchStates = StreamController<SearchState>.broadcast();
     searchBloc = _MockSearchBloc();
@@ -69,7 +70,7 @@ void main() {
       searchStates.stream,
       initialState: SearchState(
         searchQuery: query,
-        facetCounts: const {'/': 4, '/תנ"ך': 4},
+        facetCounts: {'/': 4, '/$categoryTitle': 4},
         configuration: SearchConfiguration(currentFacets: currentFacets),
         executedQuery: SearchQuerySnapshot(
           query: query,
@@ -83,7 +84,7 @@ void main() {
       libraryBloc,
       const Stream<LibraryState>.empty(),
       initialState: LibraryState(
-        library: makeLibrary(),
+        library: makeLibrary(categoryTitle),
         isLoading: false,
         currentCategory: null,
       ),
@@ -147,7 +148,10 @@ void main() {
     await pumpPanel(tester);
     expect(find.text('הערות אישיות'), findsNothing);
 
-    tab.personalNotesCount.value = 3;
+    tab.personalNotesCount.value = (
+      snapshot: searchBloc.state.executedQuery!,
+      total: 3,
+    );
     await tester.pump();
 
     expect(notesTile(), findsOneWidget);
@@ -160,7 +164,10 @@ void main() {
   testWidgets('בלי הערות תואמות התיקייה אינה מוצגת', (tester) async {
     setUpBlocs();
     await pumpPanel(tester);
-    tab.personalNotesCount.value = 0;
+    tab.personalNotesCount.value = (
+      snapshot: searchBloc.state.executedQuery!,
+      total: 0,
+    );
     await tester.pump();
 
     expect(find.text('הערות אישיות'), findsNothing);
@@ -169,9 +176,12 @@ void main() {
   testWidgets('תיקייה נבחרת נשארת בעץ גם בספירה 0, כדי שאפשר יהיה לבטל', (
     tester,
   ) async {
-    setUpBlocs(currentFacets: const [personalNotesFacet]);
+    setUpBlocs(currentFacets: const [FacetHelper.personalNotesFacet]);
     await pumpPanel(tester);
-    tab.personalNotesCount.value = 0;
+    tab.personalNotesCount.value = (
+      snapshot: searchBloc.state.executedQuery!,
+      total: 0,
+    );
     await tester.pump();
 
     expect(find.text('הערות אישיות'), findsOneWidget);
@@ -180,7 +190,10 @@ void main() {
   testWidgets('לחיצה על התיקייה בוחרת את ה-facet שלה', (tester) async {
     setUpBlocs();
     await pumpPanel(tester);
-    tab.personalNotesCount.value = 2;
+    tab.personalNotesCount.value = (
+      snapshot: searchBloc.state.executedQuery!,
+      total: 2,
+    );
     await tester.pump();
 
     await tester.tap(find.text('הערות אישיות'));
@@ -192,7 +205,7 @@ void main() {
           that: isA<SetFacet>().having(
             (event) => event.facet,
             'facet',
-            personalNotesFacet,
+            FacetHelper.personalNotesFacet,
           ),
         ),
       ),
@@ -204,16 +217,85 @@ void main() {
   ) async {
     setUpBlocs(showNotes: false);
     await pumpPanel(tester);
-    tab.personalNotesCount.value = 5;
+    tab.personalNotesCount.value = (
+      snapshot: searchBloc.state.executedQuery!,
+      total: 5,
+    );
     await tester.pump();
 
     expect(find.text('הערות אישיות'), findsNothing);
   });
 
+  testWidgets('תיקיית הערות אישיות נבדלת מתיקיית ספרייה באותו השם', (
+    tester,
+  ) async {
+    setUpBlocs(categoryTitle: 'הערות אישיות');
+    await pumpPanel(tester);
+    tab.personalNotesCount.value = (
+      snapshot: searchBloc.state.executedQuery!,
+      total: 3,
+    );
+    await tester.pump();
+
+    await tester.tap(
+      find.ancestor(of: find.text('(4)'), matching: notesTile()),
+    );
+    await tester.tap(
+      find.ancestor(of: find.text('(3)'), matching: notesTile()),
+    );
+
+    final picks = verify(
+      () => searchBloc.add(captureAny(that: isA<SetFacet>())),
+    ).captured.cast<SetFacet>().map((event) => event.facet).toList();
+    expect(picks, ['/הערות אישיות', FacetHelper.personalNotesFacet]);
+    expect(picks.toSet(), hasLength(2));
+  });
+
+  testWidgets('כשהצגת ההערות כבויה גם תיקייה נבחרת מוסתרת', (tester) async {
+    setUpBlocs(
+      currentFacets: const [FacetHelper.personalNotesFacet],
+      showNotes: false,
+    );
+    await pumpPanel(tester);
+
+    expect(notesTile(), findsNothing);
+  });
+
+  testWidgets('חיפוש חדש אינו מציג ספירה של החיפוש הקודם', (tester) async {
+    setUpBlocs();
+    await pumpPanel(tester);
+    tab.personalNotesCount.value = (
+      snapshot: searchBloc.state.executedQuery!,
+      total: 3,
+    );
+    await tester.pump();
+    expect(notesTile(), findsOneWidget);
+
+    searchStates.add(
+      searchBloc.state.copyWith(
+        searchQuery: 'שאילתה אחרת',
+        executedQuery: SearchQuerySnapshot(
+          query: 'שאילתה אחרת',
+          configuration: searchBloc.state.configuration,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(searchBloc.state.executedQuery?.query, 'שאילתה אחרת');
+    expect(notesTile(), findsNothing);
+  });
+
   testWidgets('בלי טקסט חיפוש ספירה ישנה אינה מציגה תיקייה', (tester) async {
     setUpBlocs(query: '');
     await pumpPanel(tester);
-    tab.personalNotesCount.value = 5;
+    tab.personalNotesCount.value = (
+      snapshot: SearchQuerySnapshot(
+        query: 'ניגונים',
+        configuration: const SearchConfiguration(),
+      ),
+      total: 5,
+    );
     await tester.pump();
 
     expect(find.text('הערות אישיות'), findsNothing);

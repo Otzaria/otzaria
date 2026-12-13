@@ -148,7 +148,7 @@ void main() {
   late Directory root;
   late ValueNotifier<SearchQuerySnapshot?> input;
   late ValueNotifier<bool> foreground;
-  late ValueNotifier<int?> notesCount;
+  late ValueNotifier<PersonalNotesSearchCount?> notesCount;
   late SettingsBloc settings;
   late _Repository repository;
   late _TabsBloc tabs;
@@ -275,6 +275,7 @@ void main() {
       await navigation.close();
       input.dispose();
       foreground.dispose();
+      notesCount.dispose();
     });
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -376,7 +377,7 @@ void main() {
       await mount(tester);
       await _until(
         tester,
-        () => notesCount.value == 7,
+        () => notesCount.value?.total == 7,
       );
       expect(_card('same-book-0'), findsOneWidget);
       expect(_card('same-book-5'), findsNothing);
@@ -385,7 +386,7 @@ void main() {
       await tester.ensureVisible(more);
       await tester.tap(more);
       await _until(tester, () => _card('same-book-6').evaluate().isNotEmpty);
-      expect(notesCount.value, 7);
+      expect(notesCount.value?.total, 7);
       expect(repository.reconciledBooks, isEmpty);
 
       final reads = repository.queryPreparations;
@@ -492,7 +493,7 @@ void main() {
             fail(tester.widget<Text>(errors.first).data!);
           }
           return find.byType(PersonalNoteEditorDialog).evaluate().isEmpty &&
-              notesCount.value == 0;
+              notesCount.value?.total == 0;
         });
       } catch (_) {
         final stored = await tester.runAsync(() => database.getNote('general'));
@@ -550,7 +551,7 @@ void main() {
       await tester.runAsync(() => database.deleteNote('first'));
       await _until(
         tester,
-        () => notesCount.value == 0,
+        () => notesCount.value?.total == 0,
       );
       await tester.runAsync(
         () => database.batchInsertNotes([
@@ -560,7 +561,7 @@ void main() {
       );
       await _until(
         tester,
-        () => notesCount.value == 2,
+        () => notesCount.value?.total == 2,
       );
       expect(_card('import-a'), findsOneWidget);
       expect(_card('import-b'), findsOneWidget);
@@ -591,7 +592,7 @@ void main() {
       );
       await _until(
         tester,
-        () => notesCount.value == 2,
+        () => notesCount.value?.total == 2,
       );
       expect(
         SettingsRepository().readSettings()['showPersonalNotesInSearch'],
@@ -617,6 +618,36 @@ void main() {
     gate.complete();
     await _until(tester, () => _card('new').evaluate().isNotEmpty);
     expect(find.byType(PersonalNoteViewDialog), findsNothing);
+  });
+
+  testWidgets('filtered notes publish the global count after one search read', (
+    tester,
+  ) async {
+    await database.batchInsertNotes([
+      _note('book', 'תורה', book: 'ספר א'),
+      _note('general', 'תורה'),
+    ]);
+    await mount(tester);
+    await _until(tester, () => _card('general').evaluate().isNotEmpty);
+    final readsBeforeFiltering = repository.queryPreparations;
+
+    input.value = SearchQuerySnapshot(
+      query: 'תורה',
+      configuration: const SearchConfiguration(
+        searchMode: SearchMode.exact,
+        currentFacets: ['/מדף'],
+      ),
+    );
+    await tester.pump();
+    await _until(
+      tester,
+      () =>
+          _card('book').evaluate().isNotEmpty &&
+          _card('general').evaluate().isEmpty,
+    );
+
+    expect(notesCount.value?.total, 2);
+    expect(repository.queryPreparations, readsBeforeFiltering + 1);
   });
 
   testWidgets('hiding then showing notes discards the waiting query', (
@@ -703,7 +734,7 @@ void main() {
     foreground.value = true;
     await _until(
       tester,
-      () => notesCount.value == 2,
+      () => notesCount.value?.total == 2,
     );
     expect(inFirst(_card('third')), findsNothing);
     expect(repository.queryPreparations, reads + 4);
@@ -727,6 +758,7 @@ void main() {
     release.complete();
     await tester.pump(const Duration(milliseconds: 160));
     expect(_card('old'), findsNothing);
+    expect(notesCount.value, isNull);
     expect(repository.queryPreparations, 1);
 
     input.value = null;
