@@ -472,6 +472,11 @@ export interface ReaderPrintRangeArgs extends BookIdentity {
   endIndex?: number;
   /** Omitted: active reader selection for this book, otherwise linked commentators. []: none. */
   commentators?: string[];
+  /**
+   * `"fixed"` (from 0.9.99): prints the fixed-page view already open in the
+   * reading pane for this book, the pages holding the lines. Default `"text"`.
+   */
+  view?: 'text' | 'fixed';
 }
 
 /** One book in `library.setProviderBooks`. */

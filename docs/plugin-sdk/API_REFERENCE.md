@@ -2709,6 +2709,12 @@ await Otzaria.call('reader.openBookAtRef', {
 הקריאה ממתינה לסגירת מסך ההדפסה ללא פסק הזמן הכללי של 30 שניות; ביטול מחזיר
 `{ printed: false }` גם אחרי המתנה ממושכת.
 
+`view: "fixed"` (מגרסה 0.9.99) מדפיס את **צורת הדף** במקום הטקסט: הספר צריך
+להיות פתוח בחלונית הקריאה בתצוגת צורת הדף, ונפתח מסך ההדפסה שלה על העמודים
+שבהם נמצאות השורות `startIndex`..`endIndex`. המשתמש קובע בו גודל דף, כיוון
+ושוליים; הטקסט מודפס וקטורית בגופני התצוגה. `commentators` אינו חל בתצוגה הזו.
+ברירת המחדל היא `"text"`.
+
 ```javascript
 // לחיצה של המשתמש בלבד — כמו ui.print
 button.onclick = async () => {
@@ -2727,6 +2733,8 @@ button.onclick = async () => {
   ואם כבר פתוח דיאלוג מערכת של המופע מוחזר `error.forbidden`.
 - נתמך רק בספרי טקסט; ספר PDF מחזיר `error.unsupported`, ספר שלא נמצא —
   `error.not_found`.
+- `view: "fixed"` כשהספר אינו פתוח בחלונית הקריאה בצורת הדף מחזיר
+  `error.unsupported`; ערך `view` אחר מ-`"text"`/`"fixed"` מחזיר `error.invalid_params`.
 - `endIndex` שאינו גדול מ-`startIndex`, או אינדקס שלילי/לא שלם, מחזירים
   `error.invalid_params`. גם `commentators` שאינו מערך של שמות לא ריקים מחזיר
   `error.invalid_params`; מפרש שאינו מקושר לספר מחזיר `error.not_found`.
@@ -7172,7 +7180,7 @@ Otzaria.on('search.fieldAction.ended', ({ sessionId, reason }) => { /* ניקו�
   סשן חדש באותו שדה, או סשן אחר של אותו תוסף).
 - סשן אחד לכל שדה ולכל תוסף בכל רגע.
 
-**הקשר נוסף באירוע (מגרסה 0.9.98.3).** בנוסף לשדות שלמעלה, `search.fieldAction.invoked`
+**הקשר נוסף באירוע (מגרסה 0.9.99).** בנוסף לשדות שלמעלה, `search.fieldAction.invoked`
 נושא מפתחות שנוספו, והם חסרים כשאינם רלוונטיים לשדה:
 
 | מפתח | שדה | תוכן |

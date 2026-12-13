@@ -109,6 +109,7 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -3817,7 +3818,7 @@ class PluginBridgeAdapter {
           return true;
         }
       case 'printRange':
-        // spec: printRange({ id?, bookUid?, bookId?, type?, startIndex, endIndex?, commentators? })
+        // spec: printRange({ id?, bookUid?, bookId?, type?, startIndex, endIndex?, commentators?, view? })
         // התוסף אינו מקבל טקסט; המסך נפתח רק מתוך מחוות משתמש.
         {
           final startIndex = pluginNonNegativeIntArg(args['startIndex']);
@@ -3837,6 +3838,12 @@ class PluginBridgeAdapter {
             );
           }
           _requireBookIdentity(args);
+          final view = args['view'] ?? 'text';
+          if (view != 'text' && view != 'fixed') {
+            throw Exception(
+              'error.invalid_params: view must be "text" or "fixed"',
+            );
+          }
           final rawCommentators = args['commentators'];
           if (args.containsKey('commentators') &&
               (rawCommentators is! List ||
@@ -3867,6 +3874,23 @@ class PluginBridgeAdapter {
               throw Exception(
                 'error.unsupported: printRange supports text books only',
               );
+            }
+            if (view == 'fixed') {
+              final pane = _windowDependencies.tabsBloc.state.readingPane;
+              final commands =
+                  pane is TextBookTab &&
+                      PluginBookIdentity.uidOf(pane.book) ==
+                          PluginBookIdentity.uidOf(book)
+                  ? DafReaderCommands.forTab(pane)
+                  : null;
+              if (commands == null || !commands.ready) {
+                throw Exception(
+                  'error.unsupported: the book is not open in the fixed page view',
+                );
+              }
+              return {
+                'printed': await commands.printLines(startIndex, endIndex),
+              };
             }
             final available =
                 await (_dependencies.textBookRepository ??
