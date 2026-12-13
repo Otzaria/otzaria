@@ -192,3 +192,14 @@ class TalmudDafIndexMap {
     return null;
   }
 }
+
+/// שורת הפרק הבא או הקודם ל-[line]: כותרת בתוכן העניינים שאינה כותרת "דף".
+int? talmudChapterLine(List<TocEntry> toc, int line, {required bool forward}) {
+  final lines = [
+    for (final entry in flattenToc(toc))
+      if (TalmudDafPosition.fromTocLabel(entry.text) == null) entry.index,
+  ]..sort();
+  return forward
+      ? lines.where((i) => i > line).firstOrNull
+      : lines.where((i) => i < line).lastOrNull;
+}

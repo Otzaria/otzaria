@@ -139,9 +139,12 @@ class TextBookTab extends OpenedTab {
     TextBookLoaded state, {
     required bool fixed,
     bool? pageShape,
+    int? anchorLine,
   }) {
     if (fixed != state.showFixedPageView) {
-      final anchor = state.visibleIndices.firstOrNull ?? state.selectedIndex;
+      final anchor = anchorLine ??
+          state.visibleIndices.firstOrNull ??
+          state.selectedIndex;
       if (anchor != null) lines.scrollToLineOnNextAttach(anchor);
       bloc.add(ToggleFixedPageView(fixed));
     }
