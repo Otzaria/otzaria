@@ -26,6 +26,7 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/view/reader_print_actions.dart';
@@ -694,13 +695,20 @@ void main() {
         TocEntry(text: 'דף ב.', index: 0, level: 1, parent: toc),
         TocEntry(text: 'דף ב:', index: 5, level: 1, parent: toc),
       ];
+      final rashiLink = Link(
+        heRef: 'רש״י ב.',
+        index1: 2,
+        path2: 'מפרשים/רש״י.txt',
+        index2: 43,
+        connectionType: 'commentary',
+      );
       final bloc = HostTextBloc(
         TextBookLoaded.initial(
           book: book,
           index: 0,
           showLeftPane: false,
           splitView: false,
-        ),
+        ).copyWith(links: [rashiLink]),
         EmptyRepository(),
       );
       final settings = HostSettingsBloc(), tab = HostTab(bloc);
@@ -744,9 +752,13 @@ void main() {
       expect(find.byType(CommentaryListBase), findsNothing);
 
       final reader = t.widget<TalmudDafView>(find.byType(TalmudDafView));
-      reader.onSegmentTap!([
-        const DafTextSource(ref: 'ברכות ב., ד', title: 'ברכות', lineIndex: 3),
-      ], isMark: false);
+      reader.onSegmentTap!(
+        [
+          const DafTextSource(ref: 'ברכות ב., ד', title: 'ברכות', lineIndex: 3),
+        ],
+        isMark: false,
+        markTargets: const [],
+      );
       await settle(t);
       expect(bloc.events.whereType<UpdateSelectedIndex>().last.index, 3);
       expect(commands.anchorLine, 3);
@@ -755,9 +767,13 @@ void main() {
       );
       expect(list.indexes, [3]);
 
-      reader.onSegmentTap!([
-        const DafTextSource(ref: 'רש״י, ב., א', title: 'רש״י', lineIndex: 42),
-      ], isMark: true);
+      reader.onSegmentTap!(
+        [
+          const DafTextSource(ref: 'רש״י, ב., א', title: 'רש״י', lineIndex: 7),
+        ],
+        isMark: false,
+        markTargets: const [],
+      );
       await settle(t);
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -777,6 +793,51 @@ void main() {
         t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
         [0, 1, 2, 3, 4],
       );
+
+      // קטע מעורב: שורת הספר ברשימה הרגילה, והמקור הזר בנפרד מתחתיה.
+      reader.onSegmentTap!(
+        [
+          const DafTextSource(ref: 'ברכות ב., ד', title: 'ברכות', lineIndex: 3),
+          const DafTextSource(ref: 'רש״י, ב., א', title: 'רש״י', lineIndex: 7),
+        ],
+        isMark: false,
+        markTargets: const [],
+      );
+      await settle(t);
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await settle(t);
+      expect(
+        t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
+        [3],
+      );
+      expect(find.text('מקורות מספרים אחרים'), findsOneWidget);
+      expect(
+        find.widgetWithText(OtzariaEmptyState, 'לא ניתן לטעון מפרשים לקטע זה'),
+        findsOneWidget,
+      );
+
+      // סימן של רש״י: הקטע שבספר המקושר אליו, והרשימה נגללת אל רש״י.
+      reader.onSegmentTap!(
+        [const DafTextSource(ref: 'ברכות ב., ד', title: 'ברכות', lineIndex: 3)],
+        isMark: true,
+        markTargets: const [
+          DafTextSource(ref: 'ברכות ב., ד', title: 'ברכות', lineIndex: 3),
+          DafTextSource(ref: 'רש״י, ב., מב', title: 'רש״י', lineIndex: 42),
+        ],
+      );
+      await settle(t);
+      expect(bloc.events.whereType<UpdateSelectedIndex>().last.index, 1);
+      final focused = t.widget<CommentaryListBase>(
+        find.byType(CommentaryListBase),
+      );
+      expect(focused.indexes, [1]);
+      final request = focused.scrollTargetListenable!.value!;
+      expect(request.title, 'רש״י');
+      expect(request.linkKey, commentaryLinkKey(rashiLink));
+      expect(request.sourceLine, 1);
+      expect(find.text('מקורות מספרים אחרים'), findsNothing);
 
       await t.pumpWidget(const SizedBox());
       await settle(t);

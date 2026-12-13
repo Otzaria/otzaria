@@ -173,10 +173,34 @@ class TalmudDafView extends StatelessWidget {
 }
 
 /// לחיצה בלי גרירה על קטע: מקורות הקטע, והאם נלחץ סימן הפניה (`mk`).
+/// [markTargets]: מקור הסימן ואחריו מקורות הסימנים באותה אות בזרמים אחרים.
 typedef DafSegmentTap = void Function(
   List<DafTextSource> sources, {
   required bool isMark,
+  required List<DafTextSource> markTargets,
 });
+
+/// מקור סימן ההפניה [hit], ואחריו מקורות הסימנים באותה אות בזרמים האחרים של
+/// העמוד — הסימן שבגמרא מוביל כך אל הקטע שבמפרש שמתחיל באותה אות.
+List<DafTextSource> dafMarkTargets(DafPage page, DafHit hit) {
+  final result = <DafTextSource>[?hit.source];
+  final letter = hit.runText.trim();
+  if (!hit.isMark || letter.isEmpty) return result;
+  final stream = page.elements[hit.element].selectionStream;
+  for (final element in page.elements) {
+    if (element.selectionStream == stream) continue;
+    for (final run in element.runs) {
+      final index = run.source?.sourceIndex ?? -1;
+      if (run.flags.contains('mk') &&
+          run.text.trim() == letter &&
+          index >= 0 &&
+          index < page.sourceDetails.length) {
+        result.add(page.sourceDetails[index]);
+      }
+    }
+  }
+  return result;
+}
 
 /// בקשה מבחוץ לעבור לעמוד במסכת. בקשה שמגיעה לפני שהמסכת נפתחה ממתינה עד
 /// הפתיחה; כל בקשה מבוצעת גם אם היא לאותו עמוד כמו הקודמת.
@@ -336,6 +360,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   FocusRepository? _focusRepository;
   Timer? _styleTimer, _edgeTimer, _sourceTimer, _zoomSaveTimer;
   double? _restoreScale;
+  List<DafTextSource>? _tapMark;
   int _sourceRevision = 0;
   String? _reportedPages;
   Size _viewport = Size.zero;
@@ -345,7 +370,6 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   DafBookLayout _mode = DafBookLayout.single,
       _preferredMode = DafBookLayout.single;
   bool _dragging = false,
-      _tapOnMark = false,
       _movingAnchor = false,
       _fitPageMode = false,
       _fitPending = true,
@@ -395,7 +419,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   }
 
   void _scheduleZoomSave() {
-    if (_zoomKey == null || !Settings.isInitialized) return;
+    if (!mounted || _zoomKey == null || !Settings.isInitialized) return;
     _zoomSaveTimer?.cancel();
     _zoomSaveTimer = Timer(const Duration(milliseconds: 500), _saveZoom);
   }
@@ -1183,7 +1207,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       return false;
     }
     selection.begin(h.$1, h.$2.element, h.$2.offset, word: word);
-    _tapOnMark = h.$2.isMark;
+    final page = _cache.peek(h.$1)?.page;
+    _tapMark = h.$2.isMark && page != null ? dafMarkTargets(page, h.$2) : null;
     _dragging = true;
     _movingAnchor = false;
     _dragGlobal = point;
@@ -1224,12 +1249,16 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   void _reportTap() {
     final tap = widget.onSegmentTap;
     if (tap == null) return;
-    final revision = _sourceRevision, mark = _tapOnMark;
+    final revision = _sourceRevision, mark = _tapMark;
     unawaited(
       selection.selectedSources().then(
         (sources) {
           if (mounted && revision == _sourceRevision) {
-            tap(sources, isMark: mark);
+            tap(
+              sources,
+              isMark: mark != null,
+              markTargets: mark ?? const [],
+            );
           }
         },
         // שגיאת טעינה כבר מדווחת דרך onTextSources.

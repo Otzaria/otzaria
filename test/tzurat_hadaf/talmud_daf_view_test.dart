@@ -756,7 +756,7 @@ void main() {
       final taps = <String>[];
       await tester.pumpWidget(
         app(
-          onSegmentTap: (sources, {required isMark}) =>
+          onSegmentTap: (sources, {required isMark, required markTargets}) =>
               taps.add('${sources.map((s) => s.ref).join(',')} mark=$isMark'),
         ),
       );
@@ -793,6 +793,148 @@ void main() {
       await settle(tester);
     },
   );
+
+  test('a mark leads to the marks with its letter in the other streams', () {
+    final data = pageJson('ברכות', 'ב-א');
+    final gemara = (data['els'] as List).single as Map<String, Object?>;
+    data['srcs'] = [
+      {'ref': 'ברכות ב.', 'title': 'ברכות', 'lineIndex': 4},
+      {'ref': 'עין משפט ב.', 'title': 'עין משפט על ברכות', 'lineIndex': 9},
+      {'ref': 'מסורת ב.', 'title': 'מסורת הש"ס על ברכות', 'lineIndex': 1},
+    ];
+    gemara['runs'] = [
+      [
+        'מאימתי ',
+        <String>[],
+        [0, 0],
+      ],
+      [
+        'א',
+        ['mk'],
+        [0, 1],
+      ],
+      [
+        'ב',
+        ['mk'],
+        [0, 1],
+      ],
+    ];
+    data['els'] = [
+      gemara,
+      {
+        ...gemara,
+        'c': ['line', 'mg'],
+        'dk': 'עין',
+        't': 40,
+        'runs': [
+          [
+            'א',
+            ['mk'],
+            [1, 0],
+          ],
+          [
+            ' מיי׳ פ״א',
+            <String>[],
+            [1, 0],
+          ],
+        ],
+      },
+      {
+        ...gemara,
+        'c': ['line', 'mg'],
+        'dk': 'מסורת',
+        't': 60,
+        'runs': [
+          [
+            'ג',
+            ['mk'],
+            [2, 0],
+          ],
+          [
+            ' שבת',
+            <String>[],
+            [2, 0],
+          ],
+        ],
+      },
+    ];
+    final page = DafPage.fromJson(data);
+    DafHit hit(String letter) => DafHit(
+      element: 0,
+      run: 1,
+      offset: 7,
+      runOffset: 0,
+      isMark: true,
+      runText: letter,
+      source: page.sourceDetails[0],
+    );
+    expect(dafMarkTargets(page, hit('א')).map((s) => s.title), [
+      'ברכות',
+      'עין משפט על ברכות',
+    ]);
+    expect(dafMarkTargets(page, hit('ב')).map((s) => s.title), ['ברכות']);
+  });
+
+  testWidgets(
+    'closing during a pending zoom save writes it once and leaks nothing',
+    (
+      tester,
+    ) async {
+      final commands = DafReaderCommands();
+      addTearDown(commands.dispose);
+      await tester.pumpWidget(
+        app(commands: commands, settingsKey: 'zoom-close'),
+      );
+      await settle(tester);
+      commands.zoomIn();
+      await tester.pump();
+      final zoomed = pager(tester).transformationController.value
+          .getMaxScaleOnAxis();
+      await tester.pumpWidget(const SizedBox());
+      expect(
+        double.parse(Settings.getValue<String>('key-daf-zoom-zoom-close')!),
+        closeTo(zoomed, 0.001),
+      );
+      commands
+        ..zoomIn()
+        ..nextDaf()
+        ..fitHeight();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      expect(
+        double.parse(Settings.getValue<String>('key-daf-zoom-zoom-close')!),
+        closeTo(zoomed, 0.001),
+      );
+    },
+  );
+
+  testWidgets('pages far behind are freed while reading on', (tester) async {
+    source = FakeDafSource({
+      'ברכות': [
+        for (var daf = 2; daf <= 30; daf++)
+          for (final bet in [false, true])
+            TalmudDafPosition(daf, isAmudBet: bet).stem,
+      ],
+    });
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands));
+    await settle(tester);
+    final cache = pager(tester).cache;
+    expect(cache.peek(1), isNotNull);
+    for (var i = 0; i < 20; i++) {
+      commands.nextDaf();
+      await settle(tester);
+    }
+    expect(cache.peek(1), isNull);
+    expect(cache.peek(0), isNull);
+    expect(
+      cache.preparedCount,
+      lessThanOrEqualTo(pager(tester).continuousBudget + 2),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
 
   testWidgets('zoom and fit mode are restored per book', (tester) async {
     final commands = DafReaderCommands();
