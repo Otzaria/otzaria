@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/history/utils/history_cap.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
@@ -224,6 +225,9 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
 
   static const int _maxHistorySize = 200;
 
+  /// חיפוש גלובלי ולכן נחשב משותף; קריאה שייכת לשולחן שלה.
+  static String? _scopeIdOf(Bookmark b) => b.isSearch ? null : b.workspaceId;
+
   static bool Function(Bookmark) _historyMatcher(
     Bookmark bookmark, {
     bool upgradeLegacyWorkspace = false,
@@ -283,10 +287,11 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
       );
       updated.insert(0, bookmark);
     }
-    if (updated.length > _maxHistorySize) {
-      updated.removeRange(_maxHistorySize, updated.length);
-    }
-    return updated;
+    return capPerGroup(
+      updated,
+      _maxHistorySize,
+      (b) => historyCapGroup(isSearch: b.isSearch, workspaceId: b.workspaceId),
+    );
   }
 
   Future<List<Bookmark>> _updateAndSaveHistory(List<Bookmark> snapshots) =>
@@ -566,8 +571,17 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
     Emitter<HistoryState> emit,
   ) async {
     try {
-      await _repository.clearHistory();
-      _emitWritten(emit, []);
+      if (event.scope.activeId == null) {
+        await _repository.clearHistory();
+        _emitWritten(emit, []);
+        return;
+      }
+      final updated = await _repository.mutateHistory(
+        (current) => current
+            .where((b) => !event.scope.ownsOrShares(_scopeIdOf(b)))
+            .toList(),
+      );
+      _emitWritten(emit, updated);
     } catch (e) {
       emit(HistoryError(state.history, e.toString()));
     }

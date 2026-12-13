@@ -2,6 +2,7 @@ import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 abstract class HistoryEvent {}
@@ -67,4 +68,9 @@ class RemoveHistory extends HistoryEvent {
   RemoveHistory(this.index);
 }
 
-class ClearHistory extends HistoryEvent {}
+class ClearHistory extends HistoryEvent {
+  /// בלי שולחן פעיל נמחקת כל ההיסטוריה; אחרת רק של השולחן הפעיל והמשותפת.
+  final WorkspaceScope scope;
+
+  ClearHistory({this.scope = WorkspaceScope.all});
+}

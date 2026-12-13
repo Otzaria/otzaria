@@ -15,11 +15,13 @@ void main() {
     String title = 'ספר א',
     String? label,
     bool isSearch = false,
+    String? workspaceId,
   }) => Bookmark.fromJson({
     'ref': ref,
     'index': index,
     'isSearch': isSearch,
     'label': label,
+    'workspaceId': ?workspaceId,
     'book': {'title': title, 'type': 'TextBook'},
   });
 
@@ -89,6 +91,26 @@ void main() {
       expect(result.merged.first.ref, 'מקומי 0');
       expect(result.merged.last.ref, 'מיובא');
       expect(result.merged.any((item) => item.ref == 'מקומי 199'), isFalse);
+    });
+
+    test('התקרה נספרת לכל שולחן בנפרד', () {
+      final local = [
+        for (var i = 0; i < BackupImportMerge.maxHistory; i++)
+          bookmark(ref: 'א$i', title: 'א$i', workspaceId: 'a'),
+        bookmark(ref: 'ב', title: 'ב', workspaceId: 'b'),
+      ];
+      final incoming = [
+        bookmark(ref: 'מיובא', title: 'מיובא', workspaceId: 'a'),
+        bookmark(ref: 'מיובא ב', title: 'מיובא ב', workspaceId: 'b'),
+      ];
+
+      final result = BackupImportMerge.mergeHistory(local, incoming);
+
+      expect(result.added, 2);
+      expect(result.merged.where((b) => b.workspaceId == 'a'), hasLength(200));
+      expect(result.merged.where((b) => b.workspaceId == 'b'), hasLength(2));
+      expect(result.merged.any((b) => b.ref == 'א199'), isFalse);
+      expect(result.merged.any((b) => b.ref == 'ב'), isTrue);
     });
 
     test('סימניית חיפוש מזוהה לפי טקסט החיפוש', () {

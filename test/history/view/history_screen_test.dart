@@ -15,6 +15,9 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/history/view/history_screen.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/bloc/workspace_state.dart';
+import 'package:otzaria/workspaces/workspace.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
@@ -34,6 +37,22 @@ import '../../helpers/memory_settings_cache.dart';
 
 class MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
+
+class _RecordingHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
+    implements HistoryBloc {
+  final sent = <HistoryEvent>[];
+
+  @override
+  void add(HistoryEvent event) => sent.add(event);
+}
+
+class _StubWorkspaceBloc extends Cubit<WorkspaceState>
+    implements WorkspaceBloc {
+  _StubWorkspaceBloc(super.state);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _RecordingTabsBloc extends MockBloc<TabsEvent, TabsState>
     implements TabsBloc {
@@ -62,6 +81,7 @@ class _HistoryFileSystem implements FileSystemData {
 Bookmark _searchBookmark(
   String ref, {
   required String query,
+  String? workspaceId,
   SearchConfiguration? configuration,
 }) {
   return Bookmark(
@@ -69,16 +89,18 @@ Bookmark _searchBookmark(
     book: TextBook(title: query),
     index: 0,
     isSearch: true,
+    workspaceId: workspaceId,
     searchConfiguration: configuration?.toMap(),
   );
 }
 
-Bookmark _bookmark(String ref, {String? workspaceName}) {
+Bookmark _bookmark(String ref, {String? workspaceName, String? workspaceId}) {
   return Bookmark(
     ref: ref,
     book: TextBook(title: ref),
     index: 0,
     workspaceName: workspaceName,
+    workspaceId: workspaceId,
   );
 }
 
@@ -440,12 +462,12 @@ Future<void> main() async {
     await history.close();
   });
 
-  group('HistoryView - workspace filter chips', () {
-    late MockHistoryBloc historyBloc;
+  group('HistoryView - תצוגה לפי שולחן עבודה', () {
+    late _RecordingHistoryBloc historyBloc;
     late StreamController<HistoryState> stateController;
 
     setUp(() {
-      historyBloc = MockHistoryBloc();
+      historyBloc = _RecordingHistoryBloc();
       stateController = StreamController<HistoryState>.broadcast();
       whenListen(
         historyBloc,
@@ -458,199 +480,119 @@ Future<void> main() async {
       await stateController.close();
     });
 
-    Widget buildWidget() {
+    Widget buildWidget({String? activeId}) {
+      final workspaceBloc = _StubWorkspaceBloc(
+        WorkspaceState(
+          workspaces: [
+            Workspace(id: 'a', name: 'גמרא', tabs: []),
+            Workspace(id: 'b', name: 'הלכה', tabs: []),
+          ],
+          isLoading: false,
+          activeWorkspaceId: activeId,
+        ),
+      );
+      addTearDown(workspaceBloc.close);
       return MaterialApp(
         home: Scaffold(
-          body: BlocProvider<HistoryBloc>.value(
-            value: historyBloc,
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider<HistoryBloc>.value(value: historyBloc),
+              BlocProvider<WorkspaceBloc>.value(value: workspaceBloc),
+            ],
             child: const HistoryView(),
           ),
         ),
       );
     }
 
-    testWidgets('לא מציג צ\'יפים כשכל הפריטים שייכים ל-workspace אחד', (
+    final entries = [
+      _bookmark('שבת עד:', workspaceId: 'a'),
+      _bookmark('הלכות שבת', workspaceId: 'b'),
+      _bookmark('משותף'),
+      _bookmark('יתום', workspaceId: 'gone'),
+      _searchBookmark('חיפוש', query: 'חיפוש', workspaceId: 'b'),
+    ];
+
+    testWidgets('מציג רק את השולחן הפעיל, המשותף, היתום והחיפוש הגלובלי', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(800, 600));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(buildWidget());
-      stateController.add(
-        HistoryLoaded([
-          _bookmark('שבת עד:', workspaceName: 'גמרא'),
-          _bookmark('ברכות ב.', workspaceName: 'גמרא'),
-        ]),
-      );
+      await tester.pumpWidget(buildWidget(activeId: 'a'));
+      stateController.add(HistoryLoaded(entries));
       await tester.pump();
 
       expect(find.byType(FilterChip), findsNothing);
-    });
-
-    testWidgets('לא מציג צ\'יפים כשאין workspaceName בפריטים', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await tester.pumpWidget(buildWidget());
-      stateController.add(
-        HistoryLoaded([
-          _bookmark('שבת עד:'),
-          _bookmark('ברכות ב.'),
-        ]),
-      );
-      await tester.pump();
-
-      expect(find.byType(FilterChip), findsNothing);
-    });
-
-    testWidgets('מציג צ\'יפים עם שמות ה-workspaces כשיש 2+', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await tester.pumpWidget(buildWidget());
-      stateController.add(
-        HistoryLoaded([
-          _bookmark('שבת עד:', workspaceName: 'גמרא'),
-          _bookmark('הלכות שבת', workspaceName: 'הלכה'),
-        ]),
-      );
-      await tester.pump();
-
-      expect(find.byType(FilterChip), findsNWidgets(2));
-      expect(find.widgetWithText(FilterChip, 'גמרא'), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'הלכה'), findsOneWidget);
-    });
-
-    testWidgets('לחיצה על צ\'יפ מסננת את הרשימה לאותו workspace', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(800, 600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await tester.pumpWidget(buildWidget());
-      stateController.add(
-        HistoryLoaded([
-          _bookmark('שבת עד:', workspaceName: 'גמרא'),
-          _bookmark('ברכות ב.', workspaceName: 'גמרא'),
-          _bookmark('הלכות שבת', workspaceName: 'הלכה'),
-        ]),
-      );
-      await tester.pump();
-
-      await tester.tap(find.widgetWithText(FilterChip, 'גמרא'));
-      await tester.pump();
-
       expect(find.text('שבת עד:'), findsOneWidget);
-      expect(find.text('ברכות ב.'), findsOneWidget);
       expect(find.text('הלכות שבת'), findsNothing);
+      expect(find.text('משותף'), findsOneWidget);
+      expect(find.text('יתום'), findsOneWidget);
+      expect(find.text('חיפוש'), findsOneWidget);
     });
 
-    testWidgets('לחיצה שנייה על צ\'יפ שנבחר מבטלת את הסינון', (tester) async {
+    testWidgets('בלי שולחן פעיל הכול מוצג', (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 600));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await tester.pumpWidget(buildWidget());
-      stateController.add(
-        HistoryLoaded([
-          _bookmark('שבת עד:', workspaceName: 'גמרא'),
-          _bookmark('הלכות שבת', workspaceName: 'הלכה'),
-        ]),
-      );
+      stateController.add(HistoryLoaded(entries));
       await tester.pump();
 
-      // בחר גמרא
-      await tester.tap(find.widgetWithText(FilterChip, 'גמרא'));
-      await tester.pump();
-      expect(find.text('הלכות שבת'), findsNothing);
-
-      // בטל בחירה
-      await tester.tap(find.widgetWithText(FilterChip, 'גמרא'));
-      await tester.pump();
       expect(find.text('שבת עד:'), findsOneWidget);
       expect(find.text('הלכות שבת'), findsOneWidget);
     });
 
-    testWidgets(
-      'workspace שנבחר ונמחק מההיסטוריה - הסינון מתבטל אוטומטית (P1 regression)',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(800, 600));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-
-        await tester.pumpWidget(buildWidget());
-        stateController.add(
-          HistoryLoaded([
-            _bookmark('שבת עד:', workspaceName: 'גמרא'),
-            _bookmark('הלכות שבת', workspaceName: 'הלכה'),
-          ]),
-        );
-        await tester.pump();
-
-        // בחר workspace 'גמרא'
-        await tester.tap(find.widgetWithText(FilterChip, 'גמרא'));
-        await tester.pump();
-        expect(find.text('שבת עד:'), findsOneWidget);
-        expect(find.text('הלכות שבת'), findsNothing);
-
-        // state חדש - workspace 'גמרא' נעלם
-        stateController.add(
-          HistoryLoaded([
-            _bookmark('הלכות שבת', workspaceName: 'הלכה'),
-          ]),
-        );
-        await tester.pump();
-
-        // אין צ'יפים (workspace יחיד)
-        expect(find.byType(FilterChip), findsNothing);
-        // הפריט הנותר מוצג - סינון לא תקוע
-        expect(find.text('הלכות שבת'), findsOneWidget);
-      },
-    );
-
-    testWidgets('חיפוש טקסט מוצא פריטים לפי שם workspace', (tester) async {
+    testWidgets('מחיקת פריט מבוטאת באינדקס המקורי גם כשהרשימה מסוננת', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(800, 600));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(buildWidget());
-      stateController.add(
-        HistoryLoaded([
-          _bookmark('שבת עד:', workspaceName: 'גמרא'),
-          _bookmark('הלכות שבת', workspaceName: 'הלכה'),
-        ]),
-      );
+      await tester.pumpWidget(buildWidget(activeId: 'b'));
+      stateController.add(HistoryLoaded(entries));
       await tester.pump();
 
-      // חפש לפי שם workspace
-      await tester.enterText(find.byType(TextField).first, 'גמרא');
+      await tester.tap(find.byTooltip('מחק').first);
       await tester.pump();
 
-      expect(find.text('שבת עד:'), findsOneWidget);
-      expect(find.text('הלכות שבת'), findsNothing);
+      final removed = historyBloc.sent.whereType<RemoveHistory>().single;
+      expect(entries[removed.index].ref, 'הלכות שבת');
     });
 
-    testWidgets('צ\'יפ וחיפוש טקסט פועלים ביחד', (tester) async {
+    testWidgets('מחיקת הכול שולחת ניקוי מוגבל לשולחן הפעיל', (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 600));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(buildWidget());
-      stateController.add(
-        HistoryLoaded([
-          _bookmark('שבת עד:', workspaceName: 'גמרא'),
-          _bookmark('ברכות ב.', workspaceName: 'גמרא'),
-          _bookmark('הלכות שבת', workspaceName: 'הלכה'),
-        ]),
-      );
+      await tester.pumpWidget(buildWidget(activeId: 'a'));
+      stateController.add(HistoryLoaded(entries));
       await tester.pump();
 
-      // סנן לגמרא
-      await tester.tap(find.widgetWithText(FilterChip, 'גמרא'));
+      await tester.tap(find.text('מחק את כל ההיסטוריה'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'מחק'));
+      await tester.pumpAndSettle();
+
+      final clear = historyBloc.sent.whereType<ClearHistory>().single;
+      expect(clear.scope.activeId, 'a');
+      expect(clear.scope.ownsOrShares('gone'), isFalse);
+      expect(clear.scope.ownsOrShares('b'), isFalse);
+    });
+
+    testWidgets('חיפוש טקסט מוצא פריטים לפי שם הספר בתוך השולחן', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(buildWidget(activeId: 'a'));
+      stateController.add(HistoryLoaded(entries));
       await tester.pump();
 
-      // חיפוש על גבי הסינון
       await tester.enterText(find.byType(TextField).first, 'שבת');
       await tester.pump();
 
       expect(find.text('שבת עד:'), findsOneWidget);
-      expect(find.text('ברכות ב.'), findsNothing);
       expect(find.text('הלכות שבת'), findsNothing);
     });
   });

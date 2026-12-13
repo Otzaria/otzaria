@@ -48,6 +48,25 @@ void main() {
     });
   });
 
+  test('תקרת הארכיון להיסטוריה נספרת לכל שולחן', () {
+    Map<String, dynamic> read(String ref, String ws) => {
+      ...bookmark(ref, title: ref),
+      'workspaceId': ws,
+    };
+    final merged = merge(
+      {
+        'history': [
+          for (var i = 0; i < 500; i++) read('א$i', 'a'),
+          read('ב', 'b'),
+        ],
+      },
+      {'history': <Object>[]},
+    );
+    final history = (merged['history'] as List).cast<Map>();
+    expect(history.where((m) => m['workspaceId'] == 'a'), hasLength(500));
+    expect(history.where((m) => m['workspaceId'] == 'b'), hasLength(1));
+  });
+
   test('קבוצות מזוהות לפי id, החדש מנצח ופריטים ישנים נגזמים', () {
     final oldOnly = {'id': 'old', 'name': 'נשמרת', 'items': <Object>[]};
     final updated = {'id': 'same', 'name': 'שם חדש', 'items': <Object>[]};

@@ -3275,19 +3275,23 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 'workspace.changed',
                 {'workspaceId': state.activeWorkspaceId},
               );
-              // עדכון שם שולחן העבודה הנוכחי ב-HistoryBloc
-              final currentId = state.activeWorkspaceId;
-              if (currentId != null) {
-                final workspace = state.workspaces.firstWhere(
-                  (w) => w.id == currentId,
-                );
-                context.read<HistoryBloc>().add(
-                  SetCurrentWorkspaceName(
-                    workspace.name,
-                    workspaceId: workspace.id,
-                  ),
-                );
-              }
+            },
+          ),
+          BlocListener<WorkspaceBloc, WorkspaceState>(
+            listenWhen: (previous, current) =>
+                previous.activeWorkspaceId != current.activeWorkspaceId ||
+                previous.activeWorkspace?.name !=
+                    current.activeWorkspace?.name ||
+                (previous.isLoading && !current.isLoading),
+            listener: (context, state) {
+              final workspace = state.activeWorkspace;
+              if (workspace == null) return;
+              context.read<HistoryBloc>().add(
+                SetCurrentWorkspaceName(
+                  workspace.name,
+                  workspaceId: workspace.id,
+                ),
+              );
             },
           ),
           // ריענון הספרייה אחרי עדכון, ואישור הורדה מלאה. מוגדר כאן (לא

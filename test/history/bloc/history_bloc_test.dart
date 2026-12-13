@@ -7,6 +7,7 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 class _BlockingHistoryRepository extends HistoryRepository {
   final loadStarted = Completer<void>();
@@ -41,6 +42,9 @@ class _BlockingHistoryRepository extends HistoryRepository {
 
 class _MemoryHistoryRepository extends HistoryRepository {
   List<Bookmark> stored = [];
+
+  @override
+  Future<void> clear() async => stored = [];
 
   @override
   Future<List<Bookmark>> load() async => stored;
@@ -240,6 +244,75 @@ void main() {
       final history = await addAll(bloc, [older, newer]);
 
       expect(history, [newer]);
+    });
+  });
+
+  group('תקרה וניקוי לפי שולחן עבודה', () {
+    Bookmark entry(
+      String title, {
+      String? workspaceId,
+      bool isSearch = false,
+    }) => Bookmark(
+      ref: title,
+      book: TextBook(title: title),
+      index: 0,
+      workspaceId: workspaceId,
+      isSearch: isSearch,
+    );
+
+    Future<(HistoryBloc, _MemoryHistoryRepository)> loadedBloc(
+      List<Bookmark> initial,
+    ) async {
+      final repository = _MemoryHistoryRepository()..stored = initial;
+      final bloc = HistoryBloc(repository);
+      addTearDown(bloc.close);
+      await bloc.stream.firstWhere((state) => state is HistoryLoaded);
+      return (bloc, repository);
+    }
+
+    test('היסטוריה עמוסה בשולחן אחד אינה מוחקת את זו של שולחן אחר', () async {
+      final other = [
+        for (var i = 0; i < 5; i++) entry('b$i', workspaceId: 'b'),
+      ];
+      final mine = [
+        for (var i = 0; i < 200; i++) entry('a$i', workspaceId: 'a'),
+      ];
+      final (bloc, repository) = await loadedBloc([...mine, ...other]);
+
+      bloc.add(BulkAddHistory([entry('חדש', workspaceId: 'a')]));
+      await bloc.stream.firstWhere((s) => s.history.first.ref == 'חדש');
+
+      final stored = repository.stored;
+      expect(stored.where((b) => b.workspaceId == 'a'), hasLength(200));
+      expect(stored.where((b) => b.workspaceId == 'b'), hasLength(5));
+      expect(stored.any((b) => b.ref == 'a199'), isFalse);
+    });
+
+    test('ניקוי עם שולחן פעיל מוחק רק את שלו ואת המשותף', () async {
+      final scope = WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'});
+      final (bloc, repository) = await loadedBloc([
+        entry('שלי', workspaceId: 'a'),
+        entry('משותף'),
+        entry('של אחר', workspaceId: 'b'),
+        entry('יתום', workspaceId: 'gone'),
+      ]);
+
+      bloc.add(ClearHistory(scope: scope));
+      await bloc.stream.firstWhere((s) => s.history.length == 2);
+
+      expect(repository.stored.map((b) => b.ref), ['של אחר', 'יתום']);
+    });
+
+    test('ניקוי בלי שולחן פעיל מוחק הכול', () async {
+      final (bloc, repository) = await loadedBloc([
+        entry('שלי', workspaceId: 'a'),
+        entry('של אחר', workspaceId: 'b'),
+      ]);
+
+      bloc.add(ClearHistory());
+      await bloc.stream.firstWhere((s) => s.history.isEmpty);
+
+      expect(repository.stored, isEmpty);
     });
   });
 }
