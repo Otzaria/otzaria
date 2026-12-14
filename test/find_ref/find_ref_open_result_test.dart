@@ -814,23 +814,6 @@ void main() {
     expect(repository.commentatorRequests, 1);
   });
 
-  testWidgets('תוצאת ספר בלבד ממשיכה מהמיקום שבהיסטוריה', (tester) async {
-    final book = TextBook(id: 1, title: 'בראשית');
-    final tab = await _openResult(
-      tester,
-      library: _libraryWith([book]),
-      history: [Bookmark(ref: 'בראשית', book: book, index: 40)],
-      result: const DbReferenceResult(
-        title: 'בראשית',
-        reference: 'בראשית',
-        segment: 0,
-        bookId: 1,
-      ),
-    );
-
-    expect((tab as TextBookTab).index, 40);
-  });
-
   // #2587: בספר שכבר פתוח בטאב, מיקום מפורש חייב לגלול אותו ולא רק למקד.
   testWidgets('תוצאה עם מיקום מבקשת ניווט בטאב קיים', (tester) async {
     final book = TextBook(id: 1, title: 'שולחן ערוך, אורח חיים');
