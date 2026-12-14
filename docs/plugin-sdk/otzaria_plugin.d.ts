@@ -1206,7 +1206,7 @@ export interface FixedPageRunSource {
   title: string | null;
   /** שורה בספר המקור, מבוססת-0. */
   lineIndex: number | null;
-  /** מילים [wordStart, wordEnd) בשורה השמורה; חסרים בריצה שנשמרה. */
+  /** מילים [wordStart, wordEnd) בשורה השמורה; חסרים כשבעמוד יש ריצה מוגנת מאותו מקור. */
   wordStart?: number;
   wordEnd?: number;
   /** הספר הרשמי שהמיפוי המאושר מצביע עליו. */

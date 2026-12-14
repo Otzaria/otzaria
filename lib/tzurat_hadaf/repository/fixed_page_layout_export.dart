@@ -249,12 +249,21 @@ class FixedPageLayoutGeometry {
     FixedPageLayoutBoxes boxes = FixedPageLayoutBoxes.words,
   }) {
     final withheldRuns = <int>{};
+    // ההפרש בין עוגנים גלויים של מקור שיש בו ריצה מוגנת מסגיר את מספר מילותיה.
+    final hiddenSources = {
+      for (final (e, el) in page.elements.indexed)
+        for (final (i, r) in el.runs.indexed)
+          if (r.text.isNotEmpty && release.withheld(e, i) != null)
+            ?r.source?.sourceIndex,
+    };
     Map<String, dynamic> run(int element, Map<String, dynamic> run) {
       final i = run['run'] as int;
       final text = page.elements[element].runs[i].text;
       final reason = text.isEmpty ? null : release.withheld(element, i);
       final book = release.sourceBook(element, i);
       final anchor = run['source'] as Map<String, dynamic>?;
+      final words =
+          reason == null && !hiddenSources.contains(anchor?['sourceIndex']);
       if (reason != null) withheldRuns.add(element);
       return {
         for (final e in run.entries)
@@ -272,7 +281,7 @@ class FixedPageLayoutGeometry {
             ? null
             : {
                 for (final e in anchor.entries)
-                  if (reason == null || _withheldSourceKeys.contains(e.key))
+                  if (words || _withheldSourceKeys.contains(e.key))
                     e.key: e.value,
                 'bookId': book?.bookId,
                 'bookTitle': book?.title,

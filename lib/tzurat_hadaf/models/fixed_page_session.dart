@@ -147,8 +147,6 @@ class FixedPageReaderSession {
   void next() => _commands.nextPage();
   void previous() => _commands.previousPage();
 
-  // ---- פריסה ----
-
   static const _maxLayouts = 2;
   final _layouts = <String, Future<FixedPageLayoutGeometry>>{};
   Future<void> _building = Future.value();

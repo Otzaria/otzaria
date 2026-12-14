@@ -3159,8 +3159,9 @@ const { data } = await Otzaria.call('reader.getFixedPageLayout', {
 ריצה שנשמרה (`textWithheld: true`) כוללת רק `run`, `rect`, `isMark`, `text: null`
 ו-`source` בלי `wordStart`/`wordEnd`: אין בה טווח, גופן, מילים או אשכולות,
 שמהם אפשר לשחזר את הטקסט. באלמנט שיש בו ריצה כזאת אין `scaleX`, ואין `start`/`end`
-לאף ריצה, כי ההיסט של ריצה גלויה מסגיר את אורך המוגנת. מה-`rect` עדיין אפשר
-להעריך את אורך הריצה המוגנת בקירוב.
+לאף ריצה, כי ההיסט של ריצה גלויה מסגיר את אורך המוגנת. מאותה סיבה, לכל ריצה
+מאותו `sourceIndex` של ריצה מוגנת בעמוד אין `wordStart`/`wordEnd`, גם כשהיא
+גלויה. מה-`rect` עדיין אפשר להעריך את אורך הריצה המוגנת בקירוב.
 
 `text` ו-`altText` הם הטקסט שצויר, בלי סינון שמות הקודש. כשמציגים אותם למשתמש —
 סננו לפי [`app.getDivineNamesDisplay`](#appgetdivinenamesdisplay).

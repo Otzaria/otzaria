@@ -486,8 +486,6 @@ void main() {
         'ref': 'ברכות ב.',
         'title': 'ברכות',
         'lineIndex': 4,
-        'wordStart': 0,
-        'wordEnd': 2,
         'bookId': 1,
         'bookTitle': 'ברכות',
       });
@@ -592,8 +590,47 @@ void main() {
       expect(jsonEncode(layout), isNot(contains('את שמע')));
     });
 
+    test('ריצה גלויה אחרי מוגנת מאותו מקור — בלי עוגן מילים', () async {
+      open(
+        _tab(),
+        build: (stem) {
+          final page = _page(stem);
+          final el = page.elements.single;
+          return page.copyWith(
+            elements: [
+              el.copyWith(
+                runs: [
+                  ...el.runs,
+                  const DafRun(' בערבית', [], DafRunSource(0, 4)),
+                ],
+              ),
+            ],
+          );
+        },
+      );
+      final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
+      final runs = (layout['elements'] as List).single['runs'] as List;
+      expect(runs.last['text'], ' בערבית');
+      for (final run in runs.cast<Map>()) {
+        expect((run['source'] as Map).containsKey('wordStart'), isFalse);
+        expect((run['source'] as Map).containsKey('wordEnd'), isFalse);
+      }
+    });
+
     test('עוגן מקור בכותרת ובתופסת שאין להן זרם בחירה', () async {
-      open(_tab(), build: (stem) => _page(stem, extra: _unstreamed));
+      open(
+        _tab(),
+        build: (stem) {
+          final page = _page(stem, extra: _unstreamed);
+          final first = page.elements.first;
+          return page.copyWith(
+            elements: [
+              first.copyWith(runs: [first.runs.first]),
+              ...page.elements.skip(1),
+            ],
+          );
+        },
+      );
       final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
       final elements = (layout['elements'] as List).cast<Map>();
       Map source(int element) =>
@@ -601,6 +638,8 @@ void main() {
                   .single['source']
               as Map;
       expect(elements.singleWhere((e) => e['element'] == 1)['stream'], isNull);
+      expect(source(0)['wordStart'], 0);
+      expect(source(0)['wordEnd'], 2);
       expect(source(1)['wordStart'], 5);
       expect(source(1)['wordEnd'], 7);
       expect(source(2)['wordStart'], 0);
