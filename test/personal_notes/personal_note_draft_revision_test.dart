@@ -128,6 +128,19 @@ void main() {
     },
   );
 
+  test('point edit is visible while its legacy migration is pending', () async {
+    await legacyPdf();
+    final gate = cache.pointWriteGate = Completer<void>();
+    final pending = write(first, 'עריכת נקודה', anchor: point);
+    try {
+      expect(cache.gatedPointWrite, isTrue);
+      expect((await read(anchor: point))?.contentPlain, 'עריכת נקודה');
+    } finally {
+      gate.complete();
+      await pending;
+    }
+  });
+
   test(
     'clear during legacy migration cancels pending text without deleting PDF',
     () async {

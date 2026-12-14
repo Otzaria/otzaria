@@ -226,16 +226,19 @@ class PersonalNoteDraftService {
           lineNumber: lineNumber,
           pdfAnchor: legacyDraft!.pdfAnchor,
         );
-        if (_readDraft(pointKey) == null) {
+        if (pointKey == key || _readDraft(pointKey) == null) {
+          // עורך שנפתח באותו פריים צריך לקרוא את התוכן החדש תחת גרסתו.
+          final pointDraft = pointKey == key ? normalizedDraft : legacyDraft;
           await Settings.setValue<String>(
             pointKey,
-            jsonEncode(legacyDraft.toJson()),
+            jsonEncode(pointDraft.toJson()),
           );
         }
         if (identical(_versions[legacyKey], legacyVersion) &&
             Settings.getValue<String>(legacyKey) == legacyRaw) {
           await Settings.setValue<String?>(legacyKey, null);
         }
+        if (pointKey == key) return;
       }
     }
     // העברה ממפתח PDF ישן עשויה להמתין. כתיבה/ניקוי חדשים גוברים עליה.
