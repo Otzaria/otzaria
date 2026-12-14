@@ -27,17 +27,23 @@ void main() {
       final raw = await db.database;
       raw.execute('PRAGMA foreign_keys = OFF');
       raw.execute("INSERT INTO source (name) VALUES ('external')");
+      // ספר היעד האישי של [linksFile]; קישור לספר אישי שאינו בספרייה אינו מוצג.
+      raw.execute(
+        "INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, 'מפרש')",
+      );
       library = UserImportLibrary(
         db,
-        resolveRef:
-            ({
-              required targetTitle,
-              required targetCategoryId,
-              required targetIsUserBook,
-              required ref,
-            }) async => int.tryParse(ref),
-        sourceExists:
-            ({required title, categoryId, required isUserBook}) async => true,
+        resolveRef: ({
+          required targetTitle,
+          required targetCategoryId,
+          required targetIsUserBook,
+          required ref,
+        }) async => int.tryParse(ref),
+        sourceExists: ({
+          required title,
+          categoryId,
+          required isUserBook,
+        }) async => true,
       );
       repo = UserContentRepository(db);
     });
@@ -135,15 +141,17 @@ void main() {
       // ספר המקור נמחק בינתיים, ולכן הקובץ כבר אינו נקלט.
       final missingSource = UserImportLibrary(
         db,
-        resolveRef:
-            ({
-              required targetTitle,
-              required targetCategoryId,
-              required targetIsUserBook,
-              required ref,
-            }) async => int.tryParse(ref),
-        sourceExists:
-            ({required title, categoryId, required isUserBook}) async => false,
+        resolveRef: ({
+          required targetTitle,
+          required targetCategoryId,
+          required targetIsUserBook,
+          required ref,
+        }) async => int.tryParse(ref),
+        sourceExists: ({
+          required title,
+          categoryId,
+          required isUserBook,
+        }) async => false,
       );
       final outcome = await missingSource.setEnabled(id, true);
 
@@ -386,13 +394,12 @@ void main() {
       final release = Completer<void>();
       final slow = UserImportLibrary(
         db,
-        resolveRef:
-            ({
-              required targetTitle,
-              required targetCategoryId,
-              required targetIsUserBook,
-              required ref,
-            }) async => int.tryParse(ref),
+        resolveRef: ({
+          required targetTitle,
+          required targetCategoryId,
+          required targetIsUserBook,
+          required ref,
+        }) async => int.tryParse(ref),
         sourceExists:
             ({required title, categoryId, required isUserBook}) async {
               entered.complete();
@@ -434,8 +441,11 @@ void main() {
               autocommitDuringResolve.add(raw.autocommit);
               return 11;
             },
-        sourceExists:
-            ({required title, categoryId, required isUserBook}) async => true,
+        sourceExists: ({
+          required title,
+          categoryId,
+          required isUserBook,
+        }) async => true,
       );
       final path = write(
         'קישורים.csv',
@@ -453,10 +463,9 @@ void main() {
       raw.execute(
         "INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, 'מקור')",
       );
-      raw.execute(
-        "INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, 'מפרש')",
-      );
-      final targetId = raw.lastInsertRowId;
+      final targetId =
+          raw.select("SELECT id FROM book WHERE title = 'מפרש'").single['id']
+              as int;
       raw.execute("INSERT INTO tocText (text) VALUES ('פרק א')");
       raw.execute(
         'INSERT INTO tocEntry (bookId, textId, level, lineIndex) '
@@ -529,15 +538,17 @@ void main() {
         addTearDown(attached.close);
         return UserImportLibrary(
           db,
-          resolveRef:
-              ({
-                required targetTitle,
-                required targetCategoryId,
-                required targetIsUserBook,
-                required ref,
-              }) async => int.tryParse(ref),
-          sourceExists:
-              ({required title, categoryId, required isUserBook}) async => true,
+          resolveRef: ({
+            required targetTitle,
+            required targetCategoryId,
+            required targetIsUserBook,
+            required ref,
+          }) async => int.tryParse(ref),
+          sourceExists: ({
+            required title,
+            categoryId,
+            required isUserBook,
+          }) async => true,
           locateBook: (title) {
             if (title == unavailableTitle) {
               throw const UnavailableUserLinkCatalogException();

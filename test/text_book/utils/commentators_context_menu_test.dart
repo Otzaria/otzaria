@@ -565,6 +565,12 @@ void main() {
     test('שאילת הטווח כוללת מפרש משתמש שאינו פעיל', () async {
       final userBooksRepository =
           await UserBooksDatabaseHolder.instance.repository;
+      final raw = await userBooksRepository.database.database;
+      raw.execute('PRAGMA foreign_keys = OFF');
+      raw.execute(
+        'INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, ?)',
+        ['מפרש אישי'],
+      );
       await UserContentRepository(userBooksRepository.database).upsertUserLink(
         const UserLinkRecord(
           sourceTitle: 'ספר בסיס',
@@ -593,6 +599,12 @@ void main() {
     test('שאילת הטווח שומרת את קישורי הפסקה שאינם מפרשים', () async {
       final userBooksRepository =
           await UserBooksDatabaseHolder.instance.repository;
+      final raw = await userBooksRepository.database.database;
+      raw.execute('PRAGMA foreign_keys = OFF');
+      raw.execute(
+        'INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, ?)',
+        ['ספר מקושר'],
+      );
       await UserContentRepository(userBooksRepository.database).upsertUserLink(
         const UserLinkRecord(
           sourceTitle: 'ספר בסיס',

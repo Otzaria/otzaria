@@ -19,6 +19,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/utils/text/ref_helper.dart' show addBookTitleToRef;
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -372,17 +373,32 @@ class LiveTabTitleBuilder extends StatelessWidget {
         if (tab is SearchingTab) return builder(context, value, value, null);
         // טאב שטרם נבנה (שוחזר בעלייה) עוד לא קיבל מיקום מה-BLoC.
         if (value.isEmpty && tab is TextBookTab) tab.ensureLocationTitle();
-        final withLocation = value.isEmpty ? tab.title : '${tab.title}, $value';
-        final inTitle = showLocationInTitle && value.isNotEmpty;
+        // המיקום מתוכן העניינים מתחיל לרוב בכותרת הספר עצמו.
+        final withLocation = addBookTitleToRef(value, tab.title);
+        final inTitle = showLocationInTitle && withLocation != tab.title;
         return builder(
           context,
           inTitle ? withLocation : tab.title,
           withLocation,
-          inTitle ? value : null,
+          inTitle ? _locationAfterBookHeading(tab.title, withLocation) : null,
         );
       },
     );
   }
+}
+
+String? _locationAfterBookHeading(String bookTitle, String reference) {
+  final prefix = '$bookTitle, ';
+  if (reference.startsWith(prefix)) return reference.substring(prefix.length);
+  for (final separator in ', '.allMatches(reference)) {
+    final heading = reference.substring(0, separator.start);
+    // הפסיק יכול להיות חלק משם הספר, גם כשהשם מופיע בכתיב חלופי.
+    if (addBookTitleToRef(heading, bookTitle) == heading &&
+        addBookTitleToRef(bookTitle, heading) == bookTitle) {
+      return reference.substring(separator.end);
+    }
+  }
+  return null;
 }
 
 /// ברצועת הכרטיסיות מציג תצוגה מקדימה; מחוץ לה מציג [Tooltip] רק לכותרת
