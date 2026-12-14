@@ -16,6 +16,7 @@ import 'package:otzaria/settings/panels/custom_folders_panel.dart';
 import 'package:otzaria/settings/widgets/expandable_settings_tile.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
@@ -319,6 +320,70 @@ void main() {
         },
       );
     }
+
+    for (final width in [360.0, 900.0]) {
+      testWidgets(
+        'issue #7053 "מידע נוסף" בשורת "הוסף תיקייה" ואין שורת הסבר בענף, רוחב $width',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = Size(width, 850);
+          addTearDown(tester.view.reset);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          await pumpTile(tester, bloc);
+
+          // הענף פתוח (התיקייה מוצגת), ושורת ההסבר כבר לא בו.
+          expect(
+            find.byIcon(FluentIcons.more_vertical_24_regular),
+            findsOneWidget,
+          );
+          expect(find.text('הצגה או הוספה של הקבצים למערכת'), findsNothing);
+
+          final info = find.byTooltip('מידע נוסף');
+          expect(info, findsOneWidget);
+          expect(
+            find.ancestor(
+              of: info,
+              matching: find.byType(ExpandableSettingsTile),
+            ),
+            findsOneWidget,
+          );
+          // סדר הקריאה בשורה: מידע נוסף, סרוק מחדש, הוסף תיקייה (האפליקציה
+          // בבדיקה היא LTR, ולכן משמאל לימין).
+          final rescan = find.byTooltip('סרוק מחדש תיקיות אישיות');
+          final add = find.descendant(
+            of: find.byType(ExpandableSettingsTile),
+            matching: find.byType(ActionButton),
+          );
+          expect(
+            tester.getCenter(info).dx,
+            lessThan(tester.getCenter(rescan).dx),
+          );
+          expect(
+            tester.getCenter(rescan).dx,
+            lessThan(tester.getCenter(add).dx),
+          );
+
+          await tester.tap(info);
+          await tester.pumpAndSettle();
+          expect(find.byType(AppDialogFrame), findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets('issue #7053 "מידע נוסף" גלוי ופותח גם בלי תיקיות', (
+      tester,
+    ) async {
+      final bloc = buildBloc(empty: true);
+      addTearDown(bloc.close);
+      await pumpTile(tester, bloc, expand: false);
+
+      final info = find.byTooltip('מידע נוסף');
+      expect(info, findsOneWidget);
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppDialogFrame), findsOneWidget);
+    });
 
     testWidgets('issue #7053 בלי תיקיות אין כפתור סריקה מחדש', (tester) async {
       final bloc = buildBloc(empty: true);
@@ -631,6 +696,19 @@ void main() {
         );
         expect(headings.left, title.left);
       });
+    });
+
+    testWidgets('issue #7053 הדיאלוג אומר ששינוי בקובץ מוצג מיידית בהצגה', (
+      tester,
+    ) async {
+      await openInfo(tester);
+      expect(
+        find.textContaining(
+          'שינוי בקובץ מוצג מיידית בתוכנה',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('"סגור" ו-Escape סוגרים את הדיאלוג', (tester) async {
