@@ -14,6 +14,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdfrx/pdfrx.dart' as rx;
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
+import '../support/force_gc.dart';
+
 final _fixture = File('test/tzurat_hadaf/fixtures/ברכות__ב-א.json');
 
 Map<String, Object?> _diagramPage(String tract, String stem) => {
@@ -180,7 +182,8 @@ void main() {
       expect(ticksAtSave, greaterThanOrEqualTo(pages.length - 1));
       expect(ticks, greaterThan(ticksAtSave));
 
-      var loads = 0;
+      // ביטול בזמן טעינת העמוד הראשון נבדק לפני התכנון, שטוען את הגופנים.
+      var loads = 0, resolved = 0;
       await expectLater(
         buildDafPrintPdf(
           pages: pages,
@@ -192,12 +195,36 @@ void main() {
           style: style,
           layout: DafBookLayout.single,
           format: PdfPageFormat.a4,
-          isCancelled: () => loads >= 2,
+          isCancelled: () => loads >= 1,
+          resolveFaces: (family) {
+            resolved++;
+            return resolveDafPrintFaces(family);
+          },
           onRasterFallback: (_, _) => fail('a cancel is not a raster fallback'),
         ),
         throwsA(isA<PdfExportCancelledException>()),
       );
-      expect(loads, 2);
+      expect((loads, resolved), (1, 0));
+    });
+  });
+
+  testWidgets('a page plan does not keep the full export', (t) async {
+    await t.runAsync(() async {
+      final page = DafPage.fromJsonBytes(_fixture.readAsBytesSync());
+      final prepared = DafPreparedPage.prepare(page, style: await _style());
+      final fonts = DafVectorFonts(PdfDocument());
+      // בפונקציה נפרדת: משתנה מקומי בטסט עצמו נשאר חי במסגרת עד סופו.
+      Future<(WeakReference<DafLayoutExport>, DafVectorPagePlan)> plan() async {
+        final export = prepared.exportLayout();
+        return (WeakReference(export), await planDafVectorPage(export, fonts));
+      }
+
+      final (export, kept) = await plan();
+      prepared.dispose();
+      await forceGc();
+      expect(export.target, isNull);
+      expect(kept.size.width, greaterThan(0));
+      fonts.dispose();
     });
   });
 
