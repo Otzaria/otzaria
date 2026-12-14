@@ -63,6 +63,8 @@ const _commentatorsOnBase = {
     'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט',
     'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
     'קצות החושן על שולחן ערוך חושן משפט',
+    'אורים ותומים, אורים',
+    'אורים ותומים, תומים',
   ],
 };
 
@@ -107,16 +109,13 @@ void main() {
   test('על כל דף בשולחן ערוך כל מפרש מסומן נבדל מחברו', () {
     for (final MapEntry(key: base, value: titles)
         in _commentatorsOnBase.entries) {
-      final shown = titles
-          .where((title) => !linkAnchorHiddenOnBase(base, title))
-          .toList();
       final variants = {
-        for (final title in shown) linkAnchorStyleIndexFor(title): title,
+        for (final title in titles) linkAnchorStyleIndexFor(title): title,
       };
-      expect(variants, hasLength(shown.length), reason: base);
+      expect(variants, hasLength(titles.length), reason: base);
       // כתב עילי בלי סוגריים — רק למפרש אחד בדף.
       expect(
-        shown.where((title) {
+        titles.where((title) {
           final variant = _variantOf(title);
           return variant.delimiter == LinkAnchorDelimiter.none;
         }),
@@ -126,45 +125,60 @@ void main() {
     }
   });
 
-  test('משנה ברורה וקצות החושן אינם מסומנים בתוך השולחן ערוך', () {
+  test('משנה ברורה, קצות החושן ונתיבות המשפט מסומנים בתוך השולחן ערוך', () {
+    // Y-PLONI (סבב 3): "שכח מזה" — הציונים שמשתמשים רואים היום נשארים.
     const oc = 'שולחן ערוך, אורח חיים';
     const cm = 'שולחן ערוך, חושן משפט';
-    expect(linkAnchorHiddenOnBase(oc, 'משנה ברורה'), isTrue);
+    for (final (base, title) in [
+      (oc, 'משנה ברורה'),
+      (cm, 'קצות החושן על שולחן ערוך חושן משפט'),
+      (cm, 'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט'),
+      (cm, 'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט'),
+    ]) {
+      expect(linkAnchorHiddenOnBase(base, title), isFalse, reason: title);
+    }
+    // פמ"ג מקושר על מגן אברהם וט"ז, ולא על השולחן ערוך עצמו.
     expect(
       linkAnchorHiddenOnBase(oc, 'פרי מגדים אשל אברהם על אורח חיים'),
       isTrue,
     );
-    expect(
-      linkAnchorHiddenOnBase(cm, 'קצות החושן על שולחן ערוך חושן משפט'),
-      isTrue,
-    );
-    expect(
-      linkAnchorHiddenOnBase(
-        cm,
-        'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
-      ),
-      isTrue,
-    );
-    // שאר נושאי הכלים, ואותו מפרש בספר אחר — מסומנים כרגיל.
-    expect(linkAnchorHiddenOnBase(oc, 'מגן אברהם'), isFalse);
-    expect(
-      linkAnchorHiddenOnBase(oc, 'אשל אברהם על שולחן ערוך אורח חיים'),
-      isFalse,
-    );
-    expect(linkAnchorHiddenOnBase('משנה ברורה', 'שער הציון'), isFalse);
-    expect(linkAnchorHiddenOnBase(null, 'משנה ברורה'), isFalse);
+    expect(linkAnchorHiddenOnBase(null, 'פרי מגדים אשל אברהם'), isFalse);
 
     final mb = _link('משנה ברורה', 3, 'א');
     final ma = _link('מגן אברהם', 3, 'א');
     final links = [mb, ma];
-    String inject(String? base) => injectLinkAnchorMarkers(
+    final html = injectLinkAnchorMarkers(
       rawLine: 'המשכים לבית',
       anchorLinks: links,
       styleIndexByCommentator: anchorStyleIndexByCommentator(links),
-      baseTitle: base,
+      baseTitle: oc,
     );
-    expect('link-anchor '.allMatches(inject(oc)), hasLength(1));
-    expect('link-anchor '.allMatches(inject(null)), hasLength(2));
+    expect('link-anchor '.allMatches(html), hasLength(2));
+    // שני ציוני "א" באותו מקום — מג"א בעגולים, משנה ברורה במסולסלים.
+    expect(html, contains('>$_thin(א)$_thin</'));
+    expect(html, contains('>$_thin{א}$_thin</'));
+  });
+
+  test('הציונים שחזרו — סגנון שאין למפרש אחר באותו ספר', () {
+    const p = LinkAnchorTier.primary;
+    const s = LinkAnchorTier.secondary;
+    const braces = LinkAnchorDelimiter.braces;
+    const brackets = LinkAnchorDelimiter.brackets;
+    const expected = {
+      'משנה ברורה': (p, braces, false),
+      'קצות החושן על שולחן ערוך חושן משפט': (p, braces, false),
+      'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט': (s, braces, true),
+      'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט': (s, brackets, false),
+    };
+    for (final MapEntry(key: title, value: (tier, delimiter, bold))
+        in expected.entries) {
+      final variant = _variantOf(title);
+      expect(
+        (variant.tier, variant.delimiter, variant.bold),
+        (tier, delimiter, bold),
+        reason: title,
+      );
+    }
   });
 
   test('ציון בשורה בסוגריים ומוקף רווח דק; ציון עילי בלי רווח', () {
