@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/view/reader_export_actions.dart'
+    show readerExportProfile;
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
@@ -21,11 +23,10 @@ const _noMarks = TextDisplayProfile(
 );
 
 /// טקסט ריצה בודדת אחרי הפרופיל.
-String dafRunDisplayText(String value, TextDisplayProfile profile) =>
-    applyDafTextProfile(
-      _page([DafRun(value, const [])]),
-      profile,
-    ).elements.first.runs.single.text;
+String _shown(String value, TextDisplayProfile profile) => applyDafTextProfile(
+  _page([DafRun(value, const [])]),
+  profile,
+).elements.first.runs.single.text;
 
 DafPage _page(List<DafRun> runs, {List<DafRun> commentary = const []}) =>
     DafPage(
@@ -61,40 +62,40 @@ DafPage _page(List<DafRun> runs, {List<DafRun> commentary = const []}) =>
       ],
     );
 
-int _words(String s) => RegExp(r'\S+').allMatches(s).length;
+int _words(String s) => wordRanges(s).length;
 
 void main() {
-  group('dafRunDisplayText', () {
+  group('ניקוד, טעמים ופיסוק בריצה אחת', () {
     test('מסיר ניקוד בלבד ומשאיר את הטעמים', () {
       expect(
-        dafRunDisplayText('בְּרֵאשִׁ֖ית בָּרָ֣א', _noNikud),
+        _shown('בְּרֵאשִׁ֖ית בָּרָ֣א', _noNikud),
         'בראש֖ית בר֣א',
       );
     });
 
     test('מסיר טעמים בלבד ומשאיר את הניקוד', () {
       expect(
-        dafRunDisplayText('בְּרֵאשִׁ֖ית בָּרָ֣א', _noTeamim),
+        _shown('בְּרֵאשִׁ֖ית בָּרָ֣א', _noTeamim),
         'בְּרֵאשִׁית בָּרָא',
       );
     });
 
     test('מסיר ניקוד וטעמים יחד', () {
-      expect(dafRunDisplayText('אֱלֹהִ֑ים', _noMarks), 'אלהים');
+      expect(_shown('אֱלֹהִ֑ים', _noMarks), 'אלהים');
     });
 
     test('מקף ופסק אינם משנים את מספר המילים', () {
       const verse = 'כָּל־הָעָ֖ם ׀ וַיֹּ֣אמֶר';
       for (final profile in [_noNikud, _noTeamim, _noMarks]) {
-        final shown = dafRunDisplayText(verse, profile);
+        final shown = _shown(verse, profile);
         expect(_words(shown), _words(verse), reason: '$profile → $shown');
       }
-      expect(dafRunDisplayText(verse, _noMarks), 'כל־העם ׀ ויאמר');
+      expect(_shown(verse, _noMarks), 'כל־העם ׀ ויאמר');
     });
 
     test('רווחים בקצוות הריצה נשמרים', () {
-      expect(dafRunDisplayText(' אֱלֹהִים ', _noMarks), ' אלהים ');
-      expect(dafRunDisplayText('ה֣', _noMarks), 'ה');
+      expect(_shown(' אֱלֹהִים ', _noMarks), ' אלהים ');
+      expect(_shown('ה֣', _noMarks), 'ה');
     });
 
     test('כל סגנון של שם הוי"ה שומר על מספר המילים', () {
@@ -107,7 +108,7 @@ void main() {
         HolyNameDisplay.doubleYod: 'וַיֹּאמֶר יְיָ אֶל מֹשֶׁה',
       };
       for (final MapEntry(key: style, value: want) in expected.entries) {
-        final shown = dafRunDisplayText(
+        final shown = _shown(
           text,
           TextDisplayProfile(holyName: style),
         );
@@ -118,7 +119,7 @@ void main() {
 
     test('שם הוי"ה עם תחילית ובלי ניקוד', () {
       expect(
-        dafRunDisplayText(
+        _shown(
           'וַיהוָה',
           const TextDisplayProfile(
             nikud: MarkVisibility.hide,
@@ -135,10 +136,10 @@ void main() {
         holyName: HolyNameDisplay.asIs,
       );
       for (final text in ['אמר רבא, - שמע מינה.', 'א,ב ג', ' : ']) {
-        final shown = dafRunDisplayText(text, profile);
+        final shown = _shown(text, profile);
         expect(_words(shown), _words(text), reason: '"$text" → "$shown"');
       }
-      expect(dafRunDisplayText('אמר רבא, שמע', profile), 'אמר רבא שמע');
+      expect(_shown('אמר רבא, שמע', profile), 'אמר רבא שמע');
     });
 
     test('ציוני המפרשים אינם מוסתרים; שאר השמות רק לפי מופעי המסד', () {
@@ -152,7 +153,7 @@ void main() {
         divineNames: DivineNamesDisplay.substitute,
       );
       expect(dafTextProfileChangesText(names), isTrue);
-      expect(dafRunDisplayText('אֱלֹהִים (א)', names), 'אֱלֹהִים (א)');
+      expect(_shown('אֱלֹהִים (א)', names), 'אֱלֹהִים (א)');
     });
   });
 
@@ -263,6 +264,6 @@ void main() {
         applyDafTextProfile(page, p).elements.first.runs.single.text;
 
     expect(text(printing.bodyDisplayProfile), 'יְקוָק אֱלֹהִים');
-    expect(text(fixedPagePrintProfile(printing)), "ה' אלהים");
+    expect(text(readerExportProfile(printing)), "ה' אלהים");
   });
 }

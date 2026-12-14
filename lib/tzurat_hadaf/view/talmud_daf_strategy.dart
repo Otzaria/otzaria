@@ -27,6 +27,8 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/printing/reader_print_delegate.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
+import 'package:otzaria/text_book/view/reader_export_actions.dart'
+    show readerExportProfile;
 import 'package:otzaria/text_book/view/reader_print_actions.dart'
     show showPrintingScreen;
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -35,7 +37,6 @@ import '../models/daf_reader_actions.dart';
 import '../models/daf_reader_geometry.dart';
 import '../repository/daf_commentary_repository.dart';
 import '../repository/daf_divine_names.dart';
-import '../utils/daf_page_text_profile.dart';
 import 'daf_print.dart';
 import 'daf_print_range.dart';
 
@@ -316,7 +317,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     }
     final protection = state is TextBookLoaded ? state.protection : null;
     final printProfile = state is TextBookLoaded
-        ? fixedPagePrintProfile(state)
+        ? readerExportProfile(state)
         : null;
     final limit = protection?.maxPrintSegments;
     if (limit != null &&

@@ -111,10 +111,10 @@ void main() {
         if (w == expected.length) expected.add('');
         expected[w] += l.visible[i];
       }
-      final ours = RegExp(r'\S+')
-          .allMatches(text.stripHtmlIfNeeded(l.stored))
-          .map((m) => m[0]!)
-          .toList();
+      final stripped = text.stripHtmlIfNeeded(l.stored);
+      final ours = [
+        for (final (a, b) in wordRanges(stripped)) stripped.substring(a, b),
+      ];
       expect(ours, expected, reason: '${l.title} ${l.line}');
       checked += expected.length;
     }
@@ -206,8 +206,8 @@ void main() {
       expect(shown.elements.first.runs.single.text, opening);
       for (var r = 0; r < runs.length; r++) {
         expect(
-          RegExp(r'\S+').allMatches(texts[r]).length,
-          RegExp(r'\S+').allMatches(runs[r].text).length,
+          wordRanges(texts[r]).length,
+          wordRanges(runs[r].text).length,
         );
       }
     }

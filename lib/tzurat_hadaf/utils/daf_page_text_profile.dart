@@ -1,9 +1,8 @@
+import 'package:collection/collection.dart' show mergeSort;
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
-import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
-import 'package:otzaria/text_display/models/text_display_slot.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text;
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
@@ -44,10 +43,6 @@ Object? _dafTextKey(TextDisplayProfile? p) =>
         p.substituteDivineNames,
       );
 
-/// פרופיל ההדפסה של עמוד קבוע: ערוץ הייצוא של הגוף, כמו בהדפסת הספר הרגילה.
-TextDisplayProfile fixedPagePrintProfile(TextBookLoaded state) =>
-    state.displayProfile(target: TextTarget.body, channel: TextChannel.export);
-
 /// האם בטקסט העמוד (בלי ציוני `mk`) יש ניקוד או טעמים.
 bool dafPageHasNikud(DafPage page) => page.elements.any(
   (e) => e.runs.any((r) => !_isMark(r) && text.hasNikud(r.text)),
@@ -61,12 +56,16 @@ DafPage applyDafTextProfile(
   DafPageDivineNames divineNames = const {},
 }) {
   if (!dafTextProfileChangesText(profile)) return page;
-  final shaped = _mapRuns(
-    page,
-    (_, runs) => [
-      for (final r in runs) _isMark(r) ? r.text : _shapeRun(r.text, profile),
-    ],
-  );
+  var shaped = profile.removeNikud || profile.removeTeamim
+      ? _mapRuns(
+          page,
+          (_, runs) => [
+            for (final r in runs)
+              _isMark(r) ? r.text : _removeMarks(r.text, profile),
+          ],
+        )
+      : page;
+  if (profile.removePunctuation) shaped = _hidePunctuation(shaped);
   final placed = _placeDivineNames(shaped, divineNames, profile);
   if (!profile.replaceHolyNames && placed.isEmpty) return shaped;
   return _mapRuns(
@@ -188,7 +187,8 @@ List<_Edit> _nameEdits(
     }
   }
   if (edits.length < 2) return edits;
-  edits.sort((a, b) => a.start.compareTo(b.start));
+  // יציב: במקום זהה מופע מהמסד (שנוסף ראשון) קודם להחלפת השם המפורש.
+  mergeSort(edits, compare: (a, b) => a.start.compareTo(b.start));
   final kept = <_Edit>[];
   for (final edit in edits) {
     if (kept.isEmpty || edit.start >= kept.last.end) kept.add(edit);
@@ -331,54 +331,104 @@ List<String> _clusters(String value) {
   return out;
 }
 
-String _shapeRun(String value, TextDisplayProfile profile) {
-  if (value.isEmpty) return value;
-  var result = value;
-  if (profile.removeNikud || profile.removeTeamim) {
-    result = _mapWords(result, (word) => _removeMarks(word, profile));
+// מקף ופסק עומד נשארים (בקורא הרגיל הם נעשים רווח), כדי לשמור על מספר המילים.
+String _removeMarks(String value, TextDisplayProfile profile) {
+  String part(String p) {
+    final r = text.removeMarks(
+      p,
+      nikud: profile.removeNikud,
+      teamim: profile.removeTeamim,
+    );
+    return r.isEmpty || r.codeUnits.any(isSpaceUnit) ? p : r;
   }
-  if (profile.removePunctuation) result = _removePunctuation(result);
-  return result;
+
+  final out = StringBuffer();
+  var at = 0;
+  for (final (start, end) in wordRanges(value)) {
+    out
+      ..write(value.substring(at, start))
+      ..write(value.substring(start, end).split('־').map(part).join('־'));
+    at = end;
+  }
+  return (out..write(value.substring(at))).toString();
 }
 
-final RegExp _space = RegExp(r'\s');
-final RegExp _teamimOnly = RegExp(r'[֑-ֽ֯]');
-
-bool _keepsWord(String word) => word.isNotEmpty && !_space.hasMatch(word);
-
-// מקף שהופך לרווח או פסק שנמחק היו משנים את מספר המילים; אז מוסרים רק סימנים צמודים.
-String _removeMarks(String word, TextDisplayProfile profile) {
-  final nikud = profile.removeNikud, teamim = profile.removeTeamim;
-  final full = text.removeMarks(word, nikud: nikud, teamim: teamim);
-  if (_keepsWord(full)) return full;
-  final attached = nikud && teamim
-      ? text.removeAttachedMarks(word)
-      : nikud
-      ? text.removeNikudOnly(word)
-      : word.replaceAll(_teamimOnly, '');
-  return attached.isEmpty ? word : attached;
+/// הפיסוק מוסר פעם אחת לכל מקור, על טקסט ריצותיו ברצף — `.`/`:` נשמרים רק בסופו.
+/// מילה שנמחקה או נחצתה נשארת ככתבה; חלק מילה שנמחק בריצה אחת נעשה מצמד בלתי נראה.
+DafPage _hidePunctuation(DafPage page) {
+  final groups = <Object, List<(int, int)>>{};
+  for (var e = 0; e < page.elements.length; e++) {
+    final runs = page.elements[e].runs;
+    for (var r = 0; r < runs.length; r++) {
+      if (_isMark(runs[r])) continue;
+      (groups[runs[r].source?.sourceIndex ?? (e, r)] ??= []).add((e, r));
+    }
+  }
+  final shown = <(int, int), String>{};
+  for (final group in groups.values) {
+    var joined = '';
+    final starts = <int>[];
+    var lastWord = -1;
+    for (final (e, r) in group) {
+      final run = page.elements[e].runs[r];
+      final first = run.source?.firstWord ?? lastWord + 1;
+      // ריצה שפותחת מילה חדשה בשורה אחרת לא תידבק למילה שלפניה.
+      if (first > lastWord &&
+          joined.isNotEmpty &&
+          run.text.isNotEmpty &&
+          !isSpaceUnit(joined.codeUnitAt(joined.length - 1)) &&
+          !isSpaceUnit(run.text.codeUnitAt(0))) {
+        joined += ' ';
+      }
+      starts.add(joined.length);
+      joined += run.text;
+      final words = wordRanges(run.text).length;
+      if (words > 0) lastWord = first + words - 1;
+    }
+    final offsets = List<int>.generate(joined.length, (i) => i);
+    final out = text.removePunctuation(joined, sourceOffsets: offsets);
+    final kept = List<String>.filled(joined.length, '');
+    for (var j = 0; j < out.length; j++) {
+      if (offsets[j] >= 0) kept[offsets[j]] += out[j];
+    }
+    var next = 0;
+    for (final (a, b) in wordRanges(joined)) {
+      for (; next < a; next++) {
+        kept[next] = joined[next];
+      }
+      final cuts = [
+        a,
+        for (final s in starts)
+          if (s > a && s < b) s,
+        b,
+      ];
+      final word = kept.sublist(a, b).join();
+      if (word.isEmpty || word.codeUnits.any(isSpaceUnit)) {
+        for (var i = a; i < b; i++) {
+          kept[i] = joined[i];
+        }
+      } else {
+        for (var c = 1; c < cuts.length; c++) {
+          if (kept.sublist(cuts[c - 1], cuts[c]).join().isEmpty) {
+            kept[cuts[c - 1]] = kDivineNameWordJoiner;
+          }
+        }
+      }
+      next = b;
+    }
+    for (; next < joined.length; next++) {
+      kept[next] = joined[next];
+    }
+    for (var k = 0; k < group.length; k++) {
+      final (e, r) = group[k];
+      final length = page.elements[e].runs[r].text.length;
+      shown[(e, r)] = kept.sublist(starts[k], starts[k] + length).join();
+    }
+  }
+  return _mapRuns(
+    page,
+    (e, runs) => [
+      for (var r = 0; r < runs.length; r++) shown[(e, r)] ?? runs[r].text,
+    ],
+  );
 }
-
-String _removePunctuation(String value) {
-  final whole = text.removePunctuation(value);
-  if (_sameShape(value, whole)) return whole;
-  return _mapWords(value, (word) {
-    final stripped = text.removePunctuation(word);
-    return _keepsWord(stripped) ? stripped : word;
-  });
-}
-
-bool _sameShape(String a, String b) =>
-    _wordCount(a) == _wordCount(b) &&
-    a.startsWith(_space) == b.startsWith(_space) &&
-    _endsWithSpace(a) == _endsWithSpace(b);
-
-bool _endsWithSpace(String s) =>
-    s.isNotEmpty && _space.hasMatch(s[s.length - 1]);
-
-final RegExp _word = RegExp(r'\S+');
-
-int _wordCount(String s) => _word.allMatches(s).length;
-
-String _mapWords(String s, String Function(String word) map) =>
-    s.replaceAllMapped(_word, (m) => map(m[0]!));

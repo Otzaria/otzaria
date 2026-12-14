@@ -115,6 +115,70 @@ void main() {
     );
   });
 
+  group('פיסוק מוסר פעם אחת לכל שורת מקור', () {
+    const hide = TextDisplayProfile(
+      punctuation: MarkVisibility.hide,
+      holyName: HolyNameDisplay.asIs,
+    );
+    List<String> shown(List<String> runs) => _texts(
+      applyDafTextProfile(
+        _page([
+          for (var k = 0, w = 0; k < runs.length; k++)
+            DafRun(
+              runs[k],
+              const [],
+              DafRunSource(0, () {
+                final first = w;
+                w += wordRanges(runs[k]).length;
+                return first;
+              }()),
+            ),
+        ]),
+        hide,
+      ),
+    );
+
+    test('נקודה ונקודתיים באמצע השורה נמחקות גם בסוף ריצה', () {
+      expect(shown(['בעית אימא: ', 'יליף לקרות. ', 'ולא זו:']), [
+        'בעית אימא ',
+        'יליף לקרות ',
+        'ולא זו:',
+      ]);
+    });
+
+    test('דיבור המתחיל ומילה עם פיסוק פנימי שומרים את המילים', () {
+      expect(shown(['עד חצות – בקריאת', ' שמע א.ב.']), [
+        'עד חצות – בקריאת',
+        ' שמע א.ב.',
+      ]);
+    });
+
+    test('פיסוק שנחתך לריצה משלו נעשה מצמד בלתי נראה', () {
+      final page = _page(const [
+        DafRun('בערבין', ['b'], DafRunSource(0, 0)),
+        DafRun('. משעה:', [], DafRunSource(0, 0)),
+      ]);
+      expect(_texts(applyDafTextProfile(page, hide)), [
+        'בערבין',
+        '$kDivineNameWordJoiner משעה:',
+      ]);
+    });
+  });
+
+  test('מקף נשאר ושאר הסימנים נמחקים מכל חלק', () {
+    final page = _page(const [
+      DafRun('עַל־הָאָֽרֶץ׃ וְהָאָ֗רֶץ ׀ הָיְתָ֥ה', [], DafRunSource(0, 0)),
+    ]);
+    const marks = TextDisplayProfile(
+      nikud: MarkVisibility.hide,
+      teamim: TeamimVisibility.hide,
+      holyName: HolyNameDisplay.asIs,
+    );
+    expect(_texts(applyDafTextProfile(page, marks)), [
+      'על־הארץ והארץ ׀ היתה',
+    ]);
+  });
+
   group('מילה שאינה המילה השמורה אינה מוחלפת', () {
     const substitute = TextDisplayProfile(
       divineNames: DivineNamesDisplay.substitute,
