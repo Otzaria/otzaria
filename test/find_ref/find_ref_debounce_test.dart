@@ -157,21 +157,6 @@ void main() {
       expect(fetchIndex, 2);
     });
 
-    test('הקלדה חדשה במהלך ה-debounce של הקודמת — רק האחרונה מגיעה', () async {
-      final repo = _RecordingRepo();
-      final bloc = FindRefBloc(findRefRepository: repo);
-
-      bloc.add(const SearchRefRequested('אבג'));
-      await Future.delayed(_kBelowDebounce); // עדיין בתוך הדיליי
-      bloc.add(const SearchRefRequested('אבגד'));
-      await Future.delayed(_kPastDebounce);
-
-      // ה-handler הראשון בוטל ב-await Future.delayed שלו — שום fetch לא יצא.
-      expect(repo.calls, ['אבגד']);
-
-      await bloc.close();
-    });
-
     test('כל הקלדה מבטלת עבודה קיימת לפני 250ms של debounce', () async {
       final repo = _RecordingRepo();
       final bloc = FindRefBloc(findRefRepository: repo);
