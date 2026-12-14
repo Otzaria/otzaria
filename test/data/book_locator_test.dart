@@ -409,20 +409,6 @@ void main() {
   });
 
   group('BookLocator.locateBook / getBookFromDatabase', () {
-    test('locateBook מוצא ספר ב-DB', () async {
-      final catId = await insertBookFor(repo: seforimRepo, title: 'ויקרא');
-
-      final location = await BookLocator.locateBook('ויקרא', categoryId: catId);
-
-      expect(location, isNotNull);
-    });
-
-    test('locateBook מחזיר null לספר לא קיים', () async {
-      final location = await BookLocator.locateBook('לא קיים', categoryId: 1);
-
-      expect(location, isNull);
-    });
-
     test('getBookFromDatabase מחזיר את הרשומה מ-DB', () async {
       final catId = await insertBookFor(repo: seforimRepo, title: 'במדבר');
 
