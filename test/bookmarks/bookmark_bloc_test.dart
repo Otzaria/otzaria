@@ -196,8 +196,12 @@ void main() {
 
       test('מגדיר createdAt בסימנייה חדשה', () async {
         final bloc = await _makeBloc();
+        final before = DateTime.now();
         bloc.addBookmark(ref: 'בראשית א', book: _book(), index: 0);
-        expect(bloc.state.bookmarks.first.createdAt, isNotNull);
+        final after = DateTime.now();
+        final createdAt = bloc.state.bookmarks.first.createdAt!;
+        expect(createdAt.isBefore(before), isFalse);
+        expect(createdAt.isAfter(after), isFalse);
       });
 
       test(
