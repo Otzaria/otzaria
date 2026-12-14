@@ -23,7 +23,7 @@ from pathlib import Path
 from library_release_trust import APP, SIGNED_FILES, read_verified_manifest, release_is_signed
 from signing.cli import authorized
 from signing.common.keyring import load_keyring, revoked_subkeys
-from signing.common.provider import SigningError
+from signing.common.provider import SignerIdentity, SigningError
 from signing.providers.openpgp import OpenPgpProvider
 from signing.release import assets, sums
 
@@ -85,14 +85,13 @@ def sha256_of(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def signature_ok(provider, path):
+def signature_identity(provider, path):
     if not Path(str(path) + ".asc").is_file():
-        return False
+        return None
     try:
-        provider.verify(Path(path))
+        return provider.verify(Path(path))
     except SigningError:
-        return False
-    return True
+        return None
 
 
 @dataclass
@@ -101,11 +100,18 @@ class Authenticated:
     document: dict
     detailed_text: str
     sums_text: "str | None"
-    manifest_signed: bool
-    assets_signed: bool
-    sums_signed: bool
+    manifest_signer: "SignerIdentity | None"
+    assets_signer: "SignerIdentity | None"
+    sums_signer: "SignerIdentity | None"
     authenticated: "dict | None"
     binaries: set
+
+    @property
+    def consistent_signer(self):
+        signers = (self.manifest_signer, self.assets_signer, self.sums_signer)
+        if all(signers) and len({signer.fingerprint for signer in signers}) == 1:
+            return self.manifest_signer
+        return None
 
 
 def authenticate(release, directory, manifest, provider, repository=APP):
@@ -131,17 +137,17 @@ def authenticate(release, directory, manifest, provider, repository=APP):
     for path, name in ((manifest, MANIFEST), (detailed, assets.ASSETS_MANIFEST), (checksum_file, assets.SUMS_NAME)):
         if path.is_file() and (name not in current or current[name].sha256 != sha256_of(path)):
             raise ValueError(f"the downloaded {name} does not match GitHub's digest")
-    manifest_signed = signature_ok(provider, manifest)
-    assets_signed = signature_ok(provider, detailed)
-    sums_signed = checksum_file.is_file() and signature_ok(provider, checksum_file)
+    manifest_signer = signature_identity(provider, manifest)
+    assets_signer = signature_identity(provider, detailed)
+    sums_signer = signature_identity(provider, checksum_file) if checksum_file.is_file() else None
     try:
-        authenticated = sums.parse_sums(checksum_file.read_text()) if sums_signed else None
+        authenticated = sums.parse_sums(checksum_file.read_text()) if sums_signer else None
     except SigningError as error:
         raise UntrustedRelease(f"the signed checksum file is malformed: {error}") from error
-    if not (manifest_signed or (authenticated is not None and authenticated.get(MANIFEST) == sha256_of(manifest))):
+    if not (manifest_signer or (authenticated is not None and authenticated.get(MANIFEST) == sha256_of(manifest))):
         raise UntrustedRelease("the published manifest is neither signed nor listed in a signed checksum file; "
                                "refusing to sign it")
-    if not (assets_signed or (authenticated is not None and authenticated.get(assets.ASSETS_MANIFEST) == sha256_of(detailed))):
+    if not (assets_signer or (authenticated is not None and authenticated.get(assets.ASSETS_MANIFEST) == sha256_of(detailed))):
         raise UntrustedRelease("the published assets manifest is neither signed nor listed in a signed checksum "
                                "file; refusing to sign it")
 
@@ -164,7 +170,7 @@ def authenticate(release, directory, manifest, provider, repository=APP):
             raise UntrustedRelease(f"signed asset {name} differs from GitHub")
     return Authenticated(current, document, detailed.read_text(),
                          checksum_file.read_text() if checksum_file.is_file() else None,
-                         manifest_signed, assets_signed, sums_signed, authenticated, binaries)
+                         manifest_signer, assets_signer, sums_signer, authenticated, binaries)
 
 
 def classify(release, sha, directory, provider, *, strict=read_verified_manifest, repository=APP):

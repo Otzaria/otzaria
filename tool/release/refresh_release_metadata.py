@@ -17,9 +17,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from library_index_append import application_identity
 from library_release_recovery import (LEGACY, MANIFEST, PINNED_RELEASE_KEY, UPLOAD_ORDER, VOLATILE,
                                       authenticate, release_records, sha256_of, signing_class, uploaded_assets)
-from library_release_trust import SIGNED_FILES
+from library_release_trust import SIGNED_FILES, read_verified_manifest
 from signing.common.keyring import load_keyring, revoked_subkeys
 from signing.common.provider import SigningError  # noqa: F401  (re-exported for callers)
 from signing.release import assets, sums
@@ -129,7 +130,7 @@ def prepare(release, work, *, provider=None, repository=APP, dry_run=False):
             signing_policy=document["signingPolicy"]))["assets"]
         return json.dumps(rebuilt, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 
-    healthy = state.manifest_signed and state.assets_signed and state.sums_signed
+    healthy = state.consistent_signer is not None
     if healthy:
         healthy = (rebuild(current.values()) == state.detailed_text
                    and sums.build_sums(current.values()) == state.sums_text)
@@ -138,6 +139,7 @@ def prepare(release, work, *, provider=None, repository=APP, dry_run=False):
     if dry_run:
         return [manifest]
 
+    signer = provider.get_signer_identity().fingerprint
     replaced = set()
 
     def remember(*paths):
@@ -145,20 +147,20 @@ def prepare(release, work, *, provider=None, repository=APP, dry_run=False):
             current[path.name] = local_asset(path)
             replaced.add(path.name)
 
-    if changed or not state.manifest_signed:
+    if changed or state.manifest_signer is None or state.manifest_signer.fingerprint != signer:
         provider.sign(manifest)
         remember(work / (MANIFEST + ".asc"))
         if changed:
             remember(manifest)
     text = rebuild(current.values())
-    if text != state.detailed_text or not state.assets_signed:
+    if text != state.detailed_text or state.assets_signer is None or state.assets_signer.fingerprint != signer:
         if text != state.detailed_text:
             detailed.write_bytes(text.encode())
             remember(detailed)
         provider.sign(detailed)
         remember(work / (detailed.name + ".asc"))
     text = sums.build_sums(current.values())
-    if text != state.sums_text or not state.sums_signed:
+    if text != state.sums_text or state.sums_signer is None or state.sums_signer.fingerprint != signer:
         if text != state.sums_text:
             checksum_file.write_bytes(text.encode())
             remember(checksum_file)
@@ -167,22 +169,32 @@ def prepare(release, work, *, provider=None, repository=APP, dry_run=False):
     return [work / name for name in UPLOAD_ORDER if name in replaced]
 
 
-def verify_published(release, gh, provider):
-    """Download what is published now and require every signed document to be consistent."""
+def current_release(release, gh):
+    expected = application_identity(release)
     fresh = gh.release(release["id"])
+    if application_identity(fresh) != expected:
+        raise ValueError("published application release identity changed")
+    return fresh
+
+
+def verify_published(release, gh, source_commit):
+    """Download what is published now and require every signed document to be consistent."""
+    current_release(release, gh)
     with tempfile.TemporaryDirectory() as temporary:
         directory = Path(temporary)
         gh.download(release["tag_name"], directory, sorted(SIGNED_FILES))
-        shutil.copyfile(directory / MANIFEST, directory / (MANIFEST + ".original"))
-        if prepare(fresh, directory, provider=provider, repository=gh.repository, dry_run=True):
-            raise RuntimeError("the release is not consistent after the refresh; the next run repairs it")
+        fresh = current_release(release, gh)
+        try:
+            read_verified_manifest(directory, fresh, source_commit)
+        except (ValueError, SigningError) as error:
+            raise RuntimeError("the release is not consistent after the refresh; the next run repairs it") from error
 
 
-def confirm_upload(release_id, path, gh):
+def confirm_upload(release, path, gh):
     expected = f"sha256:{sha256_of(path)}"
 
     def check():
-        row = next((a for a in gh.release(release_id)["assets"] if a["name"] == path.name), None)
+        row = next((a for a in current_release(release, gh)["assets"] if a["name"] == path.name), None)
         if row is None or row.get("digest") != expected or row.get("state", "uploaded") != "uploaded":
             raise ValueError(f"{path.name} is not on GitHub with the uploaded digest")
     retry(check, sleep=gh.sleep)
@@ -194,29 +206,30 @@ def execute(release, directory, provider, gh):
     uploads = prepare(release, directory, provider=provider, repository=gh.repository)
     if not uploads:
         return []
-    if records(gh.release(release["id"])) != records(release):
+    if records(current_release(release, gh)) != records(release):
         raise ValueError("release assets changed while preparing the refresh; retry")
     listing = directory / UPLOADED_LIST
     listing.unlink(missing_ok=True)
     for path in uploads:
         def upload():
+            current_release(release, gh)
             try:
                 gh.upload(release["tag_name"], path)
             except (subprocess.SubprocessError, OSError) as error:
                 # An accepted upload can lose its response; confirm it before retrying a destructive clobber.
                 try:
-                    confirm_upload(release["id"], path, gh)
+                    confirm_upload(release, path, gh)
                 except (subprocess.SubprocessError, OSError, ValueError):
                     raise error
                 return True
             return False
         if not retry(upload, sleep=gh.sleep):
-            confirm_upload(release["id"], path, gh)
+            confirm_upload(release, path, gh)
         # recorded per file so the workflow attests exactly what reached the release, even after a failure
         with listing.open("a", encoding="utf-8", newline="\n") as out:
             out.write(f"{path.name}\n")
     if provider is not None:
-        verify_published(release, gh, provider)
+        verify_published(release, gh, json.loads((directory / assets.ASSETS_MANIFEST).read_bytes())["sourceCommit"])
     return uploads
 
 
@@ -227,11 +240,10 @@ def _provider(signed, *, signing):
     config = {
         "authorizedFingerprints": sorted(_authorized_release_fingerprints()),
         "revokedSubkeys": sorted(revoked_subkeys(load_keyring(), "release-manifest")),
+        "publicKeyFile": str(PINNED_RELEASE_KEY),
         "secretKey": secret,
         "passphrase": os.environ.get("RELEASE_GPG_PASSPHRASE", "") if signing else "",
     }
-    if not secret:
-        config["publicKeyFile"] = str(PINNED_RELEASE_KEY)
     provider = OpenPgpProvider(config)
     provider.initialize()
     return provider

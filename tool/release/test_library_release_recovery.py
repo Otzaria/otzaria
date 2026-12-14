@@ -55,7 +55,7 @@ class MicroGitHub(base.FakeGitHub):
             else:
                 rows.append({'name': name, 'size': 0, 'state': self.states[name], 'digest': None})
         return {'id': 7, 'tag_name': TAG, 'target_commitish': SOURCE, 'published_at': '2026-12-01T00:00:00Z',
-                'draft': False, 'assets': rows}
+                'draft': False, 'prerelease': False, 'assets': rows}
 
     def upload(self, tag, path):
         name, data = Path(path).name, Path(path).read_bytes()
@@ -80,23 +80,10 @@ class Verifier(base.FakeProvider):
 
 
 def fake_strict(directory, release, sha):
-    """The strict check of `read_verified_manifest` with the fake signatures."""
+    """Use the production strict contract with only the cryptographic primitive replaced."""
     assert isinstance(directory, Path), "verify_release_folder needs a Path"
-    provider = base.FakeProvider()
-    try:
-        for name in (SUMS, ASSETS, MANIFEST):
-            provider.verify(directory / name)
-    except (metadata.SigningError, FileNotFoundError) as error:
-        raise ValueError(f'cannot authenticate release metadata: {error}') from error
-    expected = metadata.sums.parse_sums((directory / SUMS).read_text())
-    current = {row['name']: (row.get('digest') or '').removeprefix('sha256:') for row in release['assets']
-               if row['name'] not in metadata.assets.EXCLUDED_FROM_SUMS}
-    if current != expected:
-        raise ValueError('published release assets differ from signed checksums')
-    signed = json.loads((directory / ASSETS).read_bytes())
-    if signed['repository'] != trust.APP or signed['releaseTag'] != release['tag_name'] or signed['sourceCommit'] != sha:
-        raise ValueError('signed metadata differs from the published repository, tag or commit')
-    return json.loads((directory / MANIFEST).read_bytes())
+    with base.fake_signatures():
+        return trust.read_verified_manifest(directory, release, sha)
 
 
 def reconcile_state(gh):
@@ -209,7 +196,7 @@ class InterruptedAtEveryStep(unittest.TestCase):
             release['assets'][[a['name'] for a in release['assets']].index(MANIFEST + '.asc')].update(
                 digest='sha256:' + digest, state='starter')
             with mock.patch.object(gh, 'release', return_value=release), self.assertRaisesRegex(ValueError, 'uploaded digest'):
-                metadata.confirm_upload(7, path, gh)
+                metadata.confirm_upload(release, path, gh)
 
 
 class UntrustedIsRefused(unittest.TestCase):
