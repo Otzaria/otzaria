@@ -143,12 +143,25 @@ class SearchNavigationTree extends StatelessWidget {
     // שיטוח לשורות + SuperListView.builder: בנייה מוקדמת של כל העץ מקפיאה את
     // הגלילה, ו-ListView בונה בקפיצה בפס הגלילה כל שורה שבדרך (#4766).
     final rows = _flattenRows();
+    // כותרת השורש (עם "הרחב הכל"/"כווץ הכל") קבועה מעל השורות הנגללות —
+    // אחרת הכפתור נעלם אחרי גלילה קצרה (#6818).
     return NavTreeFocusGroup(
-      child: SuperListView.builder(
-        padding: kNavTreeListPadding,
-        itemCount: rows.length,
-        itemBuilder: (context, index) =>
-            _buildFlatRow(context, rows[index], rows),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(top: kNavTreeListPadding.top),
+            child: _buildFlatRow(context, rows.first, rows),
+          ),
+          Expanded(
+            child: SuperListView.builder(
+              padding: kNavTreeListPadding.copyWith(top: 0),
+              itemCount: rows.length - 1,
+              itemBuilder: (context, index) =>
+                  _buildFlatRow(context, rows[index + 1], rows),
+            ),
+          ),
+        ],
       ),
     );
   }
