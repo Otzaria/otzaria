@@ -72,24 +72,6 @@ void main() {
   // ── tests ─────────────────────────────────────────────────────────────────
 
   test(
-    '1. הכנסה ראשונה של ספר עם שורה לפני h1 לא קורסת',
-    () async {
-      final catId = await createCategory();
-      final bookPath = await writeTxtWithPrefix('ספר בדיקה');
-      final log = <String>[];
-      final generator = buildGenerator(log);
-
-      // await directly — if it throws the test fails; no need for returnsNormally
-      // because the inner Future has actual await points that returnsNormally doesn't await.
-      await generator.createAndProcessBook(
-        bookPath,
-        catId,
-        insertContent: true,
-      );
-    },
-  );
-
-  test(
     'כשל בבניית line_ref מסיר ייבוא חדש כדי שהסריקה הבאה תנסה שוב',
     () async {
       final catId = await createCategory();

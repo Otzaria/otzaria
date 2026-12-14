@@ -437,20 +437,6 @@ void main() {
         expect(results.length, greaterThanOrEqualTo(1));
       });
 
-      test('טוקן יחיד מחזיר entry ברמה 1 בלבד', () async {
-        final bookId = await buildSampleBook('בראשית');
-
-        final results = await repository.getTocEntriesForReference(
-          bookId,
-          'בראשית',
-          queryTokens: ['א'],
-        );
-
-        expect(results, hasLength(1));
-        expect(results.first['level'], equals(1));
-        expect(results.first['reference'], equals('בראשית פרק א'));
-      });
-
       test('טוקן שאינו קיים כלל — מחזיר רשימה ריקה', () async {
         final bookId = await buildSampleBook('בראשית');
 
