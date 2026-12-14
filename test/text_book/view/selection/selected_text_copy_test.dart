@@ -847,6 +847,124 @@ void main() {
       expect(copied.htmlText, isNot(contains('(1)')));
     });
   });
+
+  group('כותרת דף בבחירה שחוצה עמוד (#6943)', () {
+    const rows = [
+      'ראשית <b>הטקסט</b>',
+      '<h2>דף פח.</h2>',
+      'המשך <i>הטקסט</i> כאן',
+      'סוף',
+    ];
+
+    Future<({String plainText, String htmlText})?> copy({
+      required String plain,
+      required int start,
+      required int end,
+      List<String> lines = rows,
+    }) => buildSelectedTextCopy(
+      plainText: plain,
+      selectedIndex: start,
+      selectionLineStart: start,
+      selectionLineEnd: end,
+      sourceContent: lines,
+      textBookState: null,
+      settingsState: SettingsState.initial(),
+    );
+
+    for (final gap in ['\n', ' ']) {
+      test(
+        'כותרת דף אמצעית אינה מועתקת, והעיצוב נשמר (${gap.codeUnits})',
+        () async {
+          final copied = await copy(
+            plain: ['ראשית הטקסט', 'דף פח.', 'המשך הטקסט כאן'].join(gap),
+            start: 0,
+            end: 2,
+          );
+          expect(copied!.plainText, 'ראשית הטקסט$gapהמשך הטקסט כאן');
+          expect(copied.htmlText, isNot(contains('דף פח')));
+          expect(copied.htmlText, contains('<b>הטקסט</b>'));
+          expect(copied.htmlText, contains('<i>הטקסט</i>'));
+        },
+      );
+    }
+
+    test('כותרת דף בשורת קצה נשארת — נבחרה בכוונה', () async {
+      final copied = await copy(
+        plain: 'דף פח.\nהמשך הטקסט כאן',
+        start: 1,
+        end: 2,
+      );
+      expect(copied!.plainText, 'דף פח.\nהמשך הטקסט כאן');
+      expect(copied.htmlText, contains('דף פח.'));
+    });
+
+    test('כותרת אחרת באמצע הבחירה נשארת', () async {
+      const lines = ['ראשית', '<h2>פרק ב</h2>', 'המשך'];
+      final copied = await copy(
+        plain: 'ראשית\nפרק ב\nהמשך',
+        start: 0,
+        end: 2,
+        lines: lines,
+      );
+      expect(copied!.plainText, 'ראשית\nפרק ב\nהמשך');
+      expect(copied.htmlText, contains('פרק ב'));
+    });
+
+    test('שורה רגילה שנראית כמו כותרת דף נשארת', () async {
+      const lines = ['ראשית', 'דף פח.', 'המשך'];
+      final copied = await copy(
+        plain: 'ראשית\nדף פח.\nהמשך',
+        start: 0,
+        end: 2,
+        lines: lines,
+      );
+      expect(copied!.plainText, 'ראשית\nדף פח.\nהמשך');
+    });
+
+    for (final title in [
+      'דף כב ע"א',
+      'דף כב עמוד ב',
+      'דף כב - א',
+      'דף קי"ב.',
+    ]) {
+      test('כותרת דף בצורה "$title" מוסרת', () async {
+        final lines = ['ראשית', '<h3>$title</h3>', 'המשך'];
+        final copied = await copy(
+          plain: 'ראשית\n$title\nהמשך',
+          start: 0,
+          end: 2,
+          lines: lines,
+        );
+        expect(copied!.plainText, 'ראשית\nהמשך');
+      });
+    }
+
+    test('כמה דפים באמצע הבחירה מוסרים כולם', () async {
+      const lines = [
+        'א',
+        '<h2>דף פח.</h2>',
+        'ב',
+        '<h2>דף פח:</h2>',
+        'ג',
+      ];
+      final copied = await copy(
+        plain: 'א\nדף פח.\nב\nדף פח:\nג',
+        start: 0,
+        end: 4,
+        lines: lines,
+      );
+      expect(copied!.plainText, 'א\nב\nג');
+    });
+
+    test('כותרת שאינה נמצאת בטקסט הנבחר — ההעתקה כמו קודם', () async {
+      final copied = await copy(
+        plain: 'ראשית הטקסט\nהמשך הטקסט כאן',
+        start: 0,
+        end: 2,
+      );
+      expect(copied!.plainText, 'ראשית הטקסט\nהמשך הטקסט כאן');
+    });
+  });
 }
 
 TextBookLoaded _state(String line, Link link, TextDisplayPatch copy) {

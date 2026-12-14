@@ -12,6 +12,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
+import 'package:otzaria/utils/file/page_map_builder.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/book_link_builder.dart';
@@ -42,6 +43,7 @@ String resolveHtmlTextForSelection({
   bool hideNoteMarkers = false,
   String? textWithNoteMarkers,
   Map<int, List<Link>>? linksByLine,
+  Set<int> omittedLines = const {},
 }) {
   String normalize(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
 
@@ -108,7 +110,7 @@ String resolveHtmlTextForSelection({
         return sliceHtmlLinesBySelection(
               lines: [
                 for (var i = selectionLineStart; i <= selectionLineEnd; i++)
-                  sourceLine(i),
+                  if (!omittedLines.contains(i)) sourceLine(i),
               ],
               selectedText: text,
             ) ??
@@ -227,6 +229,55 @@ Future<void> copySelectedTextForBook({
   );
 }
 
+final RegExp _headingLine = RegExp(
+  r'^\s*<h[1-6]\b[^>]*>.*</h[1-6]>\s*$',
+  caseSensitive: false,
+);
+final RegExp _htmlTags = RegExp(r'<[^>]*>');
+
+String _visibleLineText(String html) =>
+    html.replaceAll(_htmlTags, '').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// שורות כותרת דף ("דף פח.") שבין שורות הקצה של הבחירה. הבחירה רק עברה
+/// דרכן, ולכן אינן מועתקות; כותרת בשורת קצה נבחרה בכוונה ונשארת.
+Set<int> _middleDafHeadingLines(List<String> lines, int? start, int? end) {
+  final omitted = <int>{};
+  if (start == null || end == null || start < 0 || end >= lines.length) {
+    return omitted;
+  }
+  for (var i = start + 1; i < end; i++) {
+    if (_headingLine.hasMatch(lines[i]) &&
+        canonicalDafKey(normalizeRef(_visibleLineText(lines[i]))) != null) {
+      omitted.add(i);
+    }
+  }
+  return omitted;
+}
+
+/// מסיר מ-[text] כל כותרת (לפי הסדר) כשורה שלמה. אם אחת אינה נמצאת מוחזר
+/// null — עדיף להעתיק כמו שהיה מאשר טקסט שאינו תואם ל-HTML.
+String? _withoutHeadingTexts(String text, List<String> headings) {
+  var result = text;
+  var from = 0;
+  bool isGap(int index) => result[index].trim().isEmpty;
+  for (final heading in headings) {
+    var at = result.indexOf(heading, from);
+    while (at >= 0) {
+      final end = at + heading.length;
+      if (at > 0 && end < result.length && isGap(at - 1) && isGap(end)) break;
+      at = result.indexOf(heading, at + 1);
+    }
+    if (at < 0) return null;
+    var start = at;
+    while (start > 0 && isGap(start - 1)) {
+      start--;
+    }
+    result = result.substring(0, start) + result.substring(at + heading.length);
+    from = start;
+  }
+  return result;
+}
+
 /// בבדיקות: מקבל את מה ש-[copySelectedTextForBook] היה כותב ללוח.
 @visibleForTesting
 void Function(({String plainText, String htmlText}) content)?
@@ -273,6 +324,22 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     if (plainText.trim().isEmpty) return null;
   }
 
+  final omittedLines = _middleDafHeadingLines(
+    sourceContent,
+    selectionLineStart,
+    selectionLineEnd,
+  );
+  if (omittedLines.isNotEmpty) {
+    final withoutHeadings = _withoutHeadingTexts(plainText, [
+      for (final index in omittedLines) _visibleLineText(sourceContent[index]),
+    ]);
+    if (withoutHeadings == null) {
+      omittedLines.clear();
+    } else {
+      plainText = withoutHeadings;
+    }
+  }
+
   final showsSubstitutedNames =
       textBookState != null &&
       identical(sourceContent, textBookState.content) &&
@@ -301,6 +368,7 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     linksByLine: isBookContent && textBookState?.book.versionTitle == null
         ? textBookState?.linksByLine
         : null,
+    omittedLines: omittedLines,
   );
   ({String plainText, String htmlText}) applyPreferences(
     String plain,
