@@ -1891,28 +1891,24 @@ void main() {
       expect(find.text('הסר מסרגל הניווט'), findsOneWidget);
     });
 
-    // בראש הקבוצה אין "אחורה" — הלחיצה על פריט מושבת אינה משנה סדר.
-    testWidgets('בראש הקבוצה "הזז אחורה" אינו עושה דבר', (tester) async {
-      await pumpPanel(tester);
-      await openMoveSubmenu(tester, 'לוח שנה');
-      await tapMenuItem(tester, 'הזז אחורה');
+    // בראש הקבוצה אין "אחורה"/"לתחילה", ובסופה אין "קדימה" — הלחיצה על פריט
+    // מושבת אינה משנה סדר.
+    for (final (tool, item, name) in const [
+      ('לוח שנה', 'הזז אחורה', 'בראש הקבוצה "הזז אחורה" אינו עושה דבר'),
+      ('ביוגרפיות', 'הזז קדימה', 'בסוף הקבוצה "הזז קדימה" אינו עושה דבר'),
+      ('לוח שנה', 'הזז לתחילה', 'בראש הקבוצה "הזז לתחילה" אינו משנה סדר'),
+    ]) {
+      testWidgets(name, (tester) async {
+        await pumpPanel(tester);
+        await openMoveSubmenu(tester, tool);
+        await tapMenuItem(tester, item);
 
-      expect(
-        settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
-        isEmpty,
-      );
-    });
-
-    testWidgets('בסוף הקבוצה "הזז קדימה" אינו עושה דבר', (tester) async {
-      await pumpPanel(tester);
-      await openMoveSubmenu(tester, 'ביוגרפיות');
-      await tapMenuItem(tester, 'הזז קדימה');
-
-      expect(
-        settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
-        isEmpty,
-      );
-    });
+        expect(
+          settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
+          isEmpty,
+        );
+      });
+    }
 
     // ── פעולות בפועל ────────────────────────────────────────────────────────
 
@@ -1979,17 +1975,6 @@ void main() {
           .builtInToolsOrder;
       expect(order.last, 'builtin.calendar');
       expect(order.length, kBuiltInToolsCatalog.length);
-    });
-
-    testWidgets('בראש הקבוצה "הזז לתחילה" אינו משנה סדר', (tester) async {
-      await pumpPanel(tester);
-      await openMoveSubmenu(tester, 'לוח שנה');
-      await tapMenuItem(tester, 'הזז לתחילה');
-
-      expect(
-        settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
-        isEmpty,
-      );
     });
 
     testWidgets('"הזז לסוף" על תוסף נשאר בתוך קבוצת התוספים', (tester) async {
