@@ -5,6 +5,8 @@ someone later adds an unsigned ISCC call, leaves a certificate imported without
 cleanup, puts a signing secret in a script body, or marks a signing step
 continue-on-error.
 """
+import json
+import os
 import re
 import shutil
 import subprocess
@@ -13,6 +15,7 @@ import unittest
 from pathlib import Path
 
 BASH = shutil.which("bash")
+PWSH = shutil.which("pwsh")
 WORKFLOW = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "build-and-announce.yml"
 SIGNING_SECRETS = re.compile(
     r"secrets\.(WINDOWS_SIGNING_\w+|MACOS_SIGNING_\w+|LINUX_RPM_SIGNING_\w+|RELEASE_GPG_\w+)"
@@ -309,7 +312,7 @@ class WorkflowWiringTest(unittest.TestCase):
     def test_library_metadata_rollout_is_gated_before_builds_and_identifies_the_exact_release(self):
         guard = dict(steps(self.jobs["signing_preflight"]))["Validate library metadata rollout"]
         self.assertIn("if: vars.OTZARIA_LIBRARY_METADATA == 'true' && env.OFFICIAL_PRODUCTION == 'true' && steps.route.outputs.sign_release == 'true'", guard)
-        self.assertIn("run: python3 tool/release/library_release_routing.py --activation", guard)
+        self.assertIn("python3 tool/release/library_release_routing.py --activation", guard)
         self.assertNotIn("continue-on-error", guard)
         enabled = "--dart-define=OTZARIA_LIBRARY_METADATA=${{ vars.OTZARIA_LIBRARY_METADATA == 'true' && env.OFFICIAL_PRODUCTION == 'true' && needs.prepare_release.outputs.sign_release == 'true' }}"
         tag = "--dart-define=OTZARIA_RELEASE_TAG=${{ needs.prepare_release.outputs.tag }}"
@@ -320,6 +323,130 @@ class WorkflowWiringTest(unittest.TestCase):
             self.assertIn("prepare_release", block.split("steps:", 1)[0], name)
         self.assertEqual(self.text.count(enabled), 5)
         self.assertEqual(self.text.count(tag), 5)
+
+    ASSISTANT_BUILD_STEPS = (
+        ("build_windows", "Build Download Assistant (non-fatal helper tool)"),
+        ("build_linux", "Build Linux Download Assistant (non-fatal helper tool)"),
+        ("build_macos", "Build macOS Download Assistant (non-fatal helper tool)"),
+    )
+
+    def test_assistants_share_the_application_gate_exact_tag_and_verified_floor(self):
+        guard = dict(steps(self.jobs["signing_preflight"]))["Validate library metadata rollout"]
+        self.assertIn("id: library_metadata", guard)
+        self.assertIn("from tool.release.set_library_metadata_floor import read_source", guard)
+        self.assertLess(guard.index("--activation"), guard.index("minimum_sequence={read_source()}"))
+        self.assertIn("library_metadata_floor: ${{ steps.library_metadata.outputs.minimum_sequence }}",
+                      self.jobs["signing_preflight"].split("    steps:", 1)[0])
+        self.assertIn("library_metadata_floor: ${{ needs.signing_preflight.outputs.library_metadata_floor }}",
+                      self.jobs["prepare_release"].split("    steps:", 1)[0])
+        enabled = "ASSISTANT_LEDGER_ENABLED: ${{ vars.OTZARIA_LIBRARY_METADATA == 'true' && env.OFFICIAL_PRODUCTION == 'true' && needs.prepare_release.outputs.sign_release == 'true' }}"
+        for job, step_name in self.ASSISTANT_BUILD_STEPS:
+            with self.subTest(job=job):
+                body = dict(steps(self.jobs[job]))[step_name]
+                self.assertIn(enabled, body)
+                self.assertIn("ASSISTANT_RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}", body)
+                self.assertIn("ASSISTANT_LEDGER_FLOOR: ${{ needs.prepare_release.outputs.library_metadata_floor }}", body)
+                self.assertIn("requires the exact prepared release tag", body)
+                self.assertIn("prepare_release", self.jobs[job].split("    steps:", 1)[0])
+        windows = dict(steps(self.jobs["build_windows"]))[self.ASSISTANT_BUILD_STEPS[0][1]]
+        self.assertIn('& "$env:ISCC" @ledgerArgs @(& ./tool/signing/windows/inno_args.ps1', windows)
+        linux = dict(steps(self.jobs["build_linux"]))[self.ASSISTANT_BUILD_STEPS[1][1]]
+        # The build-info tests include empty pins; only the following product build inherits the rollout floor.
+        self.assertIn("env -u OTZARIA_ASSISTANT_LEDGER_MINIMUM_SEQUENCE make test\n          make\n", linux)
+
+    @staticmethod
+    def _assistant_probe_environment(enabled, floor, tag="1.2.3+77"):
+        return dict(os.environ, ASSISTANT_LEDGER_ENABLED=enabled, ASSISTANT_LEDGER_FLOOR=floor,
+                    ASSISTANT_RELEASE_TAG=tag, OTZARIA_ASSISTANT_RELEASE_TAG="stale-tag",
+                    GITHUB_REF="refs/heads/dev", GITHUB_RUN_NUMBER="77",
+                    OTZARIA_ASSISTANT_LEDGER_MINIMUM_SEQUENCE="99")
+
+    @staticmethod
+    def _assistant_fallback_tag():
+        version = json.loads((WORKFLOW.parents[2] / "tool/version/version.json").read_text(encoding="utf-8"))
+        hotfix = version.get("hotfix", 0)
+        suffix = f".{hotfix}" if hotfix else ""
+        return f"{version['version']}{suffix}+77"
+
+    @staticmethod
+    def _assistant_script(body):
+        lines = []
+        for line in body.split("        run: |\n", 1)[1].splitlines():
+            if line and not line.startswith("          "):
+                break
+            lines.append(line)
+        return textwrap.dedent("\n".join(lines))
+
+    @unittest.skipUnless(BASH, "bash is unavailable")
+    def test_posix_assistants_enable_only_a_positive_floor_and_clear_it_when_disabled(self):
+        probe = """
+        python3 - <<'PY'
+        import json, os
+        print(json.dumps({"tag": os.environ.get("OTZARIA_ASSISTANT_RELEASE_TAG"),
+                          "floor": os.environ.get("OTZARIA_ASSISTANT_LEDGER_MINIMUM_SEQUENCE")}))
+        PY
+        """
+        for job, step_name in self.ASSISTANT_BUILD_STEPS[1:]:
+            body = dict(steps(self.jobs[job]))[step_name]
+            script = self._assistant_script(body)
+            # Execute the actual configuration before any build/download command.
+            script = script[:script.index("\nfi") + len("\nfi")] + "\n" + textwrap.dedent(probe)
+            for enabled, floor, expected in (("false", "5", None), ("true", "5", "5"),
+                                             ("true", "9007199254740991", "9007199254740991")):
+                with self.subTest(job=job, enabled=enabled, floor=floor):
+                    result = subprocess.run([BASH, "-c", script], capture_output=True, text=True,
+                                            env=self._assistant_probe_environment(enabled, floor))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(json.loads(result.stdout), {"tag": "1.2.3+77", "floor": expected})
+            fallback = subprocess.run([BASH, "-c", script], cwd=WORKFLOW.parents[2],
+                                      capture_output=True, text=True,
+                                      env=self._assistant_probe_environment("false", "5", tag=""))
+            self.assertEqual(fallback.returncode, 0, fallback.stderr)
+            self.assertEqual(json.loads(fallback.stdout), {"tag": self._assistant_fallback_tag(), "floor": None})
+            missing_tag = subprocess.run([BASH, "-c", script], cwd=WORKFLOW.parents[2],
+                                         capture_output=True, text=True,
+                                         env=self._assistant_probe_environment("true", "5", tag=""))
+            self.assertNotEqual(missing_tag.returncode, 0, missing_tag.stdout)
+            self.assertIn("requires the exact prepared release tag", missing_tag.stdout)
+            for floor in ("", "0", "-1", "01", "not-a-number", "9007199254740992"):
+                with self.subTest(job=job, invalid_floor=floor):
+                    result = subprocess.run([BASH, "-c", script], capture_output=True, text=True,
+                                            env=self._assistant_probe_environment("true", floor))
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertNotIn('"tag":', result.stdout, "invalid metadata configuration reached the build")
+
+    @unittest.skipUnless(PWSH, "PowerShell is unavailable")
+    def test_windows_assistant_passes_ledger_defines_only_with_a_positive_verified_floor(self):
+        body = dict(steps(self.jobs["build_windows"]))[self.ASSISTANT_BUILD_STEPS[0][1]]
+        script = self._assistant_script(body)
+        script = script.split("\n# ריק =", 1)[0]
+        script += '\n[pscustomobject]@{tag=$env:OTZARIA_ASSISTANT_RELEASE_TAG; args=@($ledgerArgs)} | ConvertTo-Json -Compress\n'
+        for enabled, floor, expected in (("false", "5", []),
+                                        ("true", "5", ["/DLedgerMetadata=1", "/DLedgerMinimumSequence=5"]),
+                                        ("true", "9007199254740991", ["/DLedgerMetadata=1", "/DLedgerMinimumSequence=9007199254740991"])):
+            with self.subTest(enabled=enabled, floor=floor):
+                result = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-Command", script],
+                                        capture_output=True, text=True,
+                                        env=self._assistant_probe_environment(enabled, floor))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout.splitlines()[-1]), {"tag": "1.2.3+77", "args": expected})
+        fallback = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-Command", script],
+                                  cwd=WORKFLOW.parents[2], capture_output=True, text=True,
+                                  env=self._assistant_probe_environment("false", "5", tag=""))
+        self.assertEqual(fallback.returncode, 0, fallback.stderr)
+        self.assertEqual(json.loads(fallback.stdout.splitlines()[-1]), {"tag": self._assistant_fallback_tag(), "args": []})
+        missing_tag = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-Command", script],
+                                     cwd=WORKFLOW.parents[2], capture_output=True, text=True,
+                                     env=self._assistant_probe_environment("true", "5", tag=""))
+        self.assertNotEqual(missing_tag.returncode, 0, missing_tag.stdout)
+        self.assertIn("requires the exact prepared release tag", missing_tag.stderr)
+        for floor in ("", "0", "-1", "01", "not-a-number", "9007199254740992"):
+            with self.subTest(invalid_floor=floor):
+                result = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-Command", script],
+                                        capture_output=True, text=True,
+                                        env=self._assistant_probe_environment("true", floor))
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertNotIn('"tag":', result.stdout, "invalid metadata configuration reached ISCC")
 
     def test_the_gate_runs_after_attestation_and_before_publishing(self):
         order = [n for n, _ in steps(self.jobs["create_release"])]
