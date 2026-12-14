@@ -401,30 +401,28 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         protection: combinedProtection,
         pdfOverrideCache: PrintPdfOverrideCache.perRequest,
         capturePdfOutputValidity: captureDafLibraryVersion,
-        createPdfOverrideWithMargin: (format, margin) async {
-          final repository = await TalmudDafRepository.acquire(dbPath);
-          final Uint8List bytes;
-          final DafOutputPolicy checked;
-          final DafOutputPolicy current;
-          try {
-            final loaded = <int, DafPage>{
-              for (final i in selected.toSet())
-                i: await repository.load(pages[i]),
-            };
-            checked = await _printPolicy(
-              pages,
-              selected,
-              map: map,
-              tract: location.tract,
-              offset: offset,
-              repository: repository,
-              loaded: loaded,
-            );
-            if (!checked.protection.allowsPdfExport &&
-                combinedProtection.allowsPdfExport) {
-              throw StateError('Source export policy changed');
-            }
-            final key = (
+        createPdfOverrideWithMargin: (format, margin) {
+          final loaded = <int, DafPage>{};
+          return dafPrintPdfChecked<TalmudDafRepository>(
+            acquire: () => TalmudDafRepository.acquire(dbPath),
+            release: (repository) => repository.release(),
+            check: (repository) async {
+              for (final i in selected.toSet()) {
+                loaded[i] ??= await repository.load(pages[i]);
+              }
+              return _printPolicy(
+                pages,
+                selected,
+                map: map,
+                tract: location.tract,
+                offset: offset,
+                repository: repository,
+                loaded: loaded,
+              );
+            },
+            shown: combinedProtection,
+            cache: _printCache,
+            key: (
               selected.join(','),
               layout,
               format.width,
@@ -432,55 +430,27 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               margin,
               identityHashCode(job.style),
               printProfile,
-            );
-            bytes = await _printCache.obtain(
-              key: key,
-              owner: repository,
-              protection: checked.protection,
-              captureValidity: captureDafLibraryVersion,
-              build: () => buildDafPrintPdf(
-                pages: pages,
-                selected: selected,
-                loader: (i) async {
-                  final page = loaded[i]!;
-                  if (printProfile == null) return page;
-                  return prepareDafPageText(
-                    page,
-                    printProfile,
-                    names: DafDivineNamesRepository.instance,
-                  );
-                },
-                style: job.style,
-                layout: layout,
-                format: format,
-                pageMargin: margin,
-                pageLabel: (ref) => ref.tract == location.tract
-                    ? map.labelForPage(map.stems.indexOf(ref.page))
-                    : null,
-                sourceAttribution: checked.protection.bannerText,
-              ),
-            );
-            checked.assertCurrentLibrary();
-            current = await _printPolicy(
-              pages,
-              selected,
-              map: map,
-              tract: location.tract,
-              offset: offset,
-              repository: repository,
-              loaded: loaded,
-            );
-            if (current.protection != checked.protection) {
-              throw StateError(
-                'Output protection changed during PDF generation',
-              );
-            }
-          } finally {
-            await repository.release();
-          }
-          checked.assertCurrentLibrary();
-          current.assertCurrentLibrary();
-          return bytes;
+            ),
+            build: (checked) => buildDafPrintPdf(
+              pages: pages,
+              selected: selected,
+              loader: (i) async => printProfile == null
+                  ? loaded[i]!
+                  : prepareDafPageText(
+                      loaded[i]!,
+                      printProfile,
+                      names: DafDivineNamesRepository.instance,
+                    ),
+              style: job.style,
+              layout: layout,
+              format: format,
+              pageMargin: margin,
+              pageLabel: (ref) => ref.tract == location.tract
+                  ? map.labelForPage(map.stems.indexOf(ref.page))
+                  : null,
+              sourceAttribution: checked.protection.bannerText,
+            ),
+          );
         },
       ),
     );
@@ -539,6 +509,16 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     if (baseProtection.maxPrintSegments != null &&
         local.length != selected.length) {
       throw StateError('Print across tractates exceeds base book limit');
+    }
+    // טקסט לא מכוסה במסכת אחרת שייך לספר שלה, כמו במסכת הנבחרת.
+    for (final other in {
+      for (final i in selected)
+        if (pages[i].tract != tract) pages[i].tract,
+    }) {
+      final book = await policy.includeTractBook(other);
+      if (book.maxPrintSegments != null) {
+        throw StateError('Print across tractates exceeds tract book limit');
+      }
     }
     policy.requirePrint(
       baseProtection: baseProtection,
@@ -917,7 +897,66 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   }
 }
 
+/// בודק את מדיניות המקורות לפני יצירת ה-PDF (או שליפתו מ-[cache]) ושוב אחריה,
+/// ונכשל אם ההגנה השתנתה בינתיים.
+@visibleForTesting
+Future<Uint8List> dafPrintPdfChecked<R extends Object>({
+  required Future<R> Function() acquire,
+  required Future<void> Function(R source) release,
+  required Future<DafOutputPolicy> Function(R source) check,
+  required BookProtection shown,
+  required DafPrintPdfCache cache,
+  required Object key,
+  required Future<Uint8List> Function(DafOutputPolicy checked) build,
+  Future<void Function()> Function() captureValidity = captureDafLibraryVersion,
+}) async {
+  final source = await acquire();
+  final Uint8List bytes;
+  final DafOutputPolicy checked;
+  final DafOutputPolicy current;
+  try {
+    checked = await check(source);
+    if (!checked.protection.allowsPdfExport && shown.allowsPdfExport) {
+      throw StateError('Source export policy changed');
+    }
+    bytes = await cache.obtain(
+      key: key,
+      owner: source,
+      protection: checked.protection,
+      captureValidity: captureValidity,
+      build: () => build(checked),
+    );
+    checked.assertCurrentLibrary();
+    current = await check(source);
+    if (current.protection != checked.protection) {
+      throw StateError('Output protection changed during PDF generation');
+    }
+  } finally {
+    await release(source);
+  }
+  checked.assertCurrentLibrary();
+  current.assertCurrentLibrary();
+  return bytes;
+}
+
 /// טווח מוגן דורש מיפוי של כל עמוד לשורות מקור בתוך המכסה.
+/// העמודים במסכת שיש בהם שורה מ-[start, end) של הספר.
+List<int> talmudDafPagesForLines(
+  TalmudDafIndexMap map,
+  int start,
+  int end, {
+  required int lineCount,
+}) => [
+  for (var page = 0; page < map.stems.length; page++)
+    if (talmudDafPageLines(
+      map,
+      page,
+      lineCount: lineCount,
+      maxLines: lineCount,
+    ).any((line) => line >= start && line < end))
+      page,
+];
+
 @visibleForTesting
 bool talmudDafPrintRangeFitsLimit(
   TalmudDafIndexMap map,
@@ -950,23 +989,6 @@ bool talmudDafPrintRangeFitsLimit(
 /// שורות הטקסט של העמוד [page], עד העוגן הבא או סוף הספר (עד [maxLines]).
 /// לעמוד בלי כותרת משלו מוחזרת שורת העוגן הקודם בלבד.
 @visibleForTesting
-/// העמודים במסכת שיש בהם שורה מ-[start, end) של הספר.
-List<int> talmudDafPagesForLines(
-  TalmudDafIndexMap map,
-  int start,
-  int end, {
-  required int lineCount,
-}) => [
-  for (var page = 0; page < map.stems.length; page++)
-    if (talmudDafPageLines(
-      map,
-      page,
-      lineCount: lineCount,
-      maxLines: lineCount,
-    ).any((line) => line >= start && line < end))
-      page,
-];
-
 List<int> talmudDafPageLines(
   TalmudDafIndexMap map,
   int page, {
