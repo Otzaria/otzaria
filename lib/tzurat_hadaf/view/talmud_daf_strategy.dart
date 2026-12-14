@@ -356,16 +356,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               for (final i in selected.toSet())
                 i: await repository.load(job.pages[i]),
             };
-            final shown = <int, DafPage>{
-              for (final MapEntry(key: i, value: page) in loaded.entries)
-                i: printProfile == null
-                    ? page
-                    : await prepareDafPageText(
-                        page,
-                        printProfile,
-                        names: DafDivineNamesRepository.instance,
-                      ),
-            };
             checked = await _printPolicy(
               job,
               selected,
@@ -380,7 +370,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             bytes = await buildDafPrintPdf(
               pages: job.pages,
               selected: selected,
-              loader: (i) async => shown[i]!,
+              loader: (i) async {
+                final page = loaded[i]!;
+                if (printProfile == null) return page;
+                return prepareDafPageText(
+                  page,
+                  printProfile,
+                  names: DafDivineNamesRepository.instance,
+                );
+              },
               style: job.style,
               layout: job.kind == DafPrintKind.page
                   ? DafBookLayout.single
