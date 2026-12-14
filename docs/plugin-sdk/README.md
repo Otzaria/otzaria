@@ -168,7 +168,7 @@ my-plugin/
 | `headless` | `false` | תוסף ללא ממשק: `entrypoint` הוא קובץ JS שרץ רק ברקע. מגרסה 0.9.98. ראו §תוסף ללא ממשק. |
 | `network.enabled` | `false` | האם להצהיר על שימוש ברשת (חובה כדי להפעיל את מנגנון הרשת בתוסף) |
 | `network.allowlist` | `[]` | רשימת ה-URLs שהתוסף מצהיר שהוא צריך. ה-URL חייב להופיע כאן **וגם** להיות מאושר ע"י אוצריא בקובץ `plugin_network_allowlist.txt` שבשורש ריפו אוצריא ב-GitHub (ענף `dev`). הצהרה ב-manifest לבדה **אינה** מספיקה. |
-| `network.required` | `true` | האם התוסף חסר תועלת בלי רשת. `true`: במצב 'מנותק' התוסף מוסתר ואינו נפתח (כשהרשאת הרשת שלו פעילה). `false`: התוסף נשאר גלוי ונפתח גם במצב 'מנותק', וכל פנייה שלו לרשת נחסמת שם (`error.permission_denied`). מתאים לתוסף שרוב התוכן שלו מקומי. גרסאות אוצריא שלפני השדה מתעלמות ממנו ומתייחסות לתוסף כ-`true`. דוגמה: `"network": { "enabled": true, "required": false, "allowlist": ["https://api.example.com/v1"] }` |
+| `network.required` | `true` | האם התוסף חסר תועלת בלי רשת. `true`: במצב 'מנותק' התוסף מוסתר ואינו נפתח (כשהרשאת הרשת שלו פעילה). `false`: התוסף נשאר גלוי ונפתח גם במצב 'מנותק', וכל פנייה שלו לאינטרנט נחסמת שם (`error.permission_denied`; שירות מקומי לפי `network.localhost` נשאר זמין). מתאים לתוסף שרוב התוכן שלו מקומי. גרסאות אוצריא שלפני השדה מתעלמות ממנו ומתייחסות לתוסף כ-`true`. דוגמה: `"network": { "enabled": true, "required": false, "allowlist": ["https://api.example.com/v1"] }` |
 | `contributes.toolTab.title` | שם התוסף | כותרת הטאב. אם מגדירים אותה במפורש — חייבת להיות זהה ל-`name` (עד 14 תווים), אחרת התוסף יידחה |
 | `contributes.toolTab.order` | `900` | סדר הופעה בין התוספים (מספר נמוך = קודם). תוספים מוצגים תמיד אחרי הכלים המובנים |
 | `contributes.toolTab.defaultPinned` | `true` | האם להצמיד אוטומטית בהתקנה |
@@ -990,7 +990,7 @@ Otzaria.on('plugin.boot', async (payload) => {
 - ❌ קבצי ספרים/נתונים של אוצריא
 
 ### רשת
-- במצב 'מנותק' אף תוסף אינו ניגש לרשת. תוסף עם `network.required: true` (ברירת המחדל) מוסתר אז; תוסף עם `network.required: false` נשאר גלוי ופניותיו לרשת נכשלות ב-`error.permission_denied` — הסתירו בו את החלקים המקוונים לפי `isOfflineMode`.
+- במצב 'מנותק' אף תוסף אינו ניגש לאינטרנט (יעד מקומי לפי `network.localhost` נשאר כרגיל). תוסף עם `network.required: true` (ברירת המחדל) מוסתר אז; תוסף עם `network.required: false` נשאר גלוי ופניותיו לאינטרנט נכשלות ב-`error.permission_denied` — הסתירו בו את החלקים המקוונים לפי `isOfflineMode`.
 - חסומה כברירת מחדל. כל פנייה דורשת `network.enabled: true` במניפסט, הצהרת היעד ב-`network.allowlist`, והרשאה **אחת מתוך שתיים** — לפי **סוג היעד**:
 
 > ## ⚠️ `network.access` ו-`network.localhost` הן שתי הרשאות שונות

@@ -9646,7 +9646,7 @@ class PluginBridgeAdapter {
       case PluginNetworkDecision.offlineMode:
         throw Exception(
           'error.permission_denied: '
-          'מצב מנותק פעיל — תוספים אינם ניגשים לרשת.',
+          'מצב מנותק פעיל — תוספים אינם ניגשים לאינטרנט.',
         );
       case PluginNetworkDecision.notAllowlisted:
         throw Exception(

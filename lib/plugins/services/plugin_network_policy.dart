@@ -45,11 +45,11 @@ Future<PluginNetworkPolicy> resolvePluginNetworkPolicy({
   required PluginRegistryRepository registry,
   PluginNetworkAccessResolver? resolver,
 }) async {
-  if (!manifest.networkEnabled || isPluginOfflineMode()) {
-    return PluginNetworkPolicy.none;
-  }
+  if (!manifest.networkEnabled) return PluginNetworkPolicy.none;
   final remoteGranted =
       await registry.getPermission(pluginId, 'network.access') == true;
+  // מצב מנותק חוסם את האינטרנט בלבד; יעד מקומי נשאר כמו קודם.
+  final remoteAllowed = remoteGranted && !isPluginOfflineMode();
   // אותה הכרעה כמו ב-evaluatePluginNetworkAccess: בתקופת המעבר גם
   // network.access מתירה יעד מקומי.
   final loopbackGranted =
@@ -58,7 +58,7 @@ Future<PluginNetworkPolicy> resolvePluginNetworkPolicy({
 
   final officialResolver = resolver ?? PluginNetworkAccessResolver.instance;
   final cachedOfficial = officialResolver.cachedOfficialAllowlist;
-  if (cachedOfficial == null && remoteGranted) {
+  if (cachedOfficial == null && remoteAllowed) {
     unawaited(officialResolver.loadOfficialAllowlist());
   }
   final official = cachedOfficial ?? pluginNetworkAllowlist;
@@ -82,7 +82,7 @@ Future<PluginNetworkPolicy> resolvePluginNetworkPolicy({
       if (loopbackGranted) prefixes.add(entry);
       continue;
     }
-    if (!remoteGranted) continue;
+    if (!remoteAllowed) continue;
     // מותר רק מה שמכוסה גם במניפסט וגם ברשימה הרשמית — הקידומת הצרה מבין השתיים.
     for (final rawOfficial in official) {
       final officialEntry = rawOfficial.trim();

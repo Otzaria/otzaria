@@ -1,4 +1,5 @@
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_network_allowlist.dart';
 import 'package:otzaria/plugins/models/plugin_network_permission_mode.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_network_access_resolver.dart';
@@ -23,7 +24,8 @@ enum PluginNetworkDecision {
   offlineMode,
 }
 
-/// האם המשתמש הפעיל מצב 'מנותק' — אז אף תוסף אינו ניגש לרשת.
+/// האם המשתמש הפעיל מצב 'מנותק' — אז אף תוסף אינו ניגש לאינטרנט. יעד מקומי
+/// (loopback) נשאר כמו קודם, לפי network.localhost.
 bool isPluginOfflineMode() =>
     Settings.isInitialized &&
     (Settings.getValue<bool>(SettingsRepository.keyOfflineMode) ?? false);
@@ -38,7 +40,9 @@ Future<PluginNetworkDecision> evaluatePluginNetworkAccess({
   required PluginRegistryRepository registry,
 }) async {
   if (!manifest.networkEnabled) return PluginNetworkDecision.notDeclared;
-  if (isPluginOfflineMode()) return PluginNetworkDecision.offlineMode;
+  if (isPluginOfflineMode() && !isLoopbackHost(uri.host)) {
+    return PluginNetworkDecision.offlineMode;
+  }
   final accepted = acceptedNetworkPermissionsFor(
     uri,
     strict: await PluginNetworkPermissionMode.isStrict(),
