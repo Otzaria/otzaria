@@ -4,6 +4,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
+import 'package:otzaria/library/bloc/library_event.dart';
+import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -13,8 +16,11 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
+import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
+import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -23,6 +29,9 @@ class MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
 
 class MockNavigationBloc extends MockBloc<NavigationEvent, NavigationState>
     implements NavigationBloc {}
+
+class MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
+    implements LibraryBloc {}
 
 class _FakeSettingsRepository extends Fake implements SettingsRepository {
   @override
@@ -39,12 +48,29 @@ void main() {
   group('MySettingsScreen — שפת ההגדרות', () {
     late MockSettingsBloc settingsBloc;
     late MockNavigationBloc navigationBloc;
+    late MockLibraryBloc libraryBloc;
+    late TourCubit tourCubit;
     late _FakeSettingsRepository settingsRepository;
 
     setUp(() {
       settingsBloc = MockSettingsBloc();
       navigationBloc = MockNavigationBloc();
+      libraryBloc = MockLibraryBloc();
+      tourCubit = TourCubit();
+      addTearDown(tourCubit.close);
       settingsRepository = _FakeSettingsRepository();
+      PackageInfo.setMockInitialValues(
+        appName: 'Otzaria',
+        packageName: 'org.otzaria',
+        version: '1.0.0',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+      whenListen(
+        libraryBloc,
+        const Stream<LibraryState>.empty(),
+        initialState: const LibraryState(),
+      );
       whenListen(
         navigationBloc,
         const Stream<NavigationState>.empty(),
@@ -80,6 +106,8 @@ void main() {
             providers: [
               BlocProvider<SettingsBloc>.value(value: settingsBloc),
               BlocProvider<NavigationBloc>.value(value: navigationBloc),
+              BlocProvider<LibraryBloc>.value(value: libraryBloc),
+              BlocProvider<TourCubit>.value(value: tourCubit),
             ],
             child: const MySettingsScreen(),
           ),
@@ -93,6 +121,19 @@ void main() {
       await tester.pumpWidget(buildScreen());
       await tester.pump(); // SaferModeGuard postFrame
       await tester.pump();
+    }
+
+    final languagePicker = find.descendant(
+      of: find.byWidgetPredicate(
+        (w) => w is SettingsCard && w.cardId == 'system.language',
+      ),
+      matching: find.byType(AppDropdownField<String>),
+    );
+
+    /// בורר שפת ההגדרות נמצא בלשונית "מערכת" (#7049).
+    Future<void> openSystemTab(WidgetTester tester, String label) async {
+      await tester.tap(find.widgetWithText(SidebarNavItem, label));
+      await tester.pumpAndSettle();
     }
 
     // "קיצורי מקשים" מוצג רק בדסקטופ, וברירת המחדל בבדיקות היא Android.
@@ -146,16 +187,19 @@ void main() {
       givenLanguageCode(SettingsLanguage.english.code);
       await pumpScreen(tester);
 
-      expect(find.text('Settings Language'), findsWidgets);
       expect(find.text('Theme'), findsWidgets);
       expect(find.text('ערכת נושא'), findsNothing);
+
+      await openSystemTab(tester, 'System');
+      expect(find.text('Settings Language'), findsWidgets);
     });
 
     testWidgets('הבורר סגור מציג את השפה הנבחרת בלבד', (tester) async {
       givenLanguageCode(SettingsLanguage.hebrew.code);
       await pumpScreen(tester);
+      await openSystemTab(tester, 'מערכת');
 
-      expect(find.byType(AppDropdownField<String>), findsOneWidget);
+      expect(languagePicker, findsOneWidget);
       expect(find.text('עברית'), findsOneWidget);
       // האפשרויות האחרות מוסתרות עד לפתיחת התפריט.
       expect(find.text('English'), findsNothing);
@@ -166,8 +210,9 @@ void main() {
     ) async {
       givenLanguageCode(SettingsLanguage.hebrew.code);
       await pumpScreen(tester);
+      await openSystemTab(tester, 'מערכת');
 
-      await tester.tap(find.byType(AppDropdownField<String>));
+      await tester.tap(languagePicker);
       await tester.pumpAndSettle();
 
       for (final language in SettingsLanguage.values) {
@@ -183,8 +228,9 @@ void main() {
     testWidgets('בחירה בתפריט משדרת את קוד השפה שנבחר', (tester) async {
       givenLanguageCode(SettingsLanguage.hebrew.code);
       await pumpScreen(tester);
+      await openSystemTab(tester, 'מערכת');
 
-      await tester.tap(find.byType(AppDropdownField<String>));
+      await tester.tap(languagePicker);
       await tester.pumpAndSettle();
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
