@@ -741,12 +741,12 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     }
   }
 
-  void _toggleEntryExpanded(int entryId) {
+  void _toggleEntryExpanded(int entryId, {bool updateActive = true}) {
     setState(() {
       _entryExpanded[entryId] = !(_entryExpanded[entryId] ?? false);
     });
     // בדיבורים הסימון עוקב אחרי הרמה הגלויה, ולכן מחושב מחדש אחרי פתיחה/כיווץ.
-    _updateActiveItemFromBloc();
+    if (updateActive) _updateActiveItemFromBloc();
   }
 
   /// גלילת הספר הפתוח לשורה [lineIndex], ולסמן `[markerTitle…]` כשהוא בתוכה.
@@ -895,8 +895,10 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
           (_trees[structureId]?.childrenOf(entry.id).isNotEmpty ?? false)) {
         if (!mounted) return;
         final wasExpanded = _entryExpanded[entry.id] ?? false;
-        _toggleEntryExpanded(entry.id);
-        if (wasExpanded && links.isEmpty) return;
+        final navigates = !wasExpanded || links.isNotEmpty;
+        // כשהלחיצה גם מנווטת, הניווט הוא שקובע את השורה המסומנת.
+        _toggleEntryExpanded(entry.id, updateActive: !navigates);
+        if (!navigates) return;
       }
 
       // 2. If no links, but has children, try to get link from first child (recursively)
