@@ -1,13 +1,10 @@
 /// מחזיר את שם המפרש בלי שם הספר שהוא מפרש.
 /// "רמב"ן על ברכות" → "רמב"ן"; "יכין מקואות" עם [commentedBookTitle]
 /// "משנה מקואות" → "יכין". יש משפחות מפרשים שאינן כוללות "על" בשם.
-String? commentatorBaseName(
-  String? fullName, {
-  String? commentedBookTitle,
-}) {
+String? commentatorBaseName(String? fullName, {String? commentedBookTitle}) {
   if (fullName == null) return null;
 
-  final onIndex = fullName.indexOf(' על ');
+  final onIndex = fullName.indexOf(_commentedBookSeparator);
   if (onIndex > 0) {
     return fullName.substring(0, onIndex).trim();
   }
@@ -34,6 +31,8 @@ String? commentatorBaseName(
   return nameWords.take(nameWords.length - shared).join(' ');
 }
 
+const _commentedBookSeparator = ' על ';
+
 List<String> _splitWords(String value) =>
     value.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
 
@@ -52,6 +51,15 @@ String? findMatchingCommentator(
 
   for (final predicate in <bool Function(String)>[
     (commentator) => commentator == selection,
+    // שם בסיס שנשמר לקטגוריה: המפרש של הספר הנוכחי קודם לשם זהה שמפרש ספר אחר
+    // וקישר אליו בטעות ("רש"י על בבא קמא" בקישור בודד בשבת).
+    (commentator) =>
+        _commentsOnBook(commentator, commentedBookTitle) &&
+        commentatorBaseName(
+              commentator,
+              commentedBookTitle: commentedBookTitle,
+            ) ==
+            selection,
     // שם בסיס שנשמר לקטגוריה: "תוספות" הוא "תוספות על ברכות", ולא
     // "תוספות הרא"ש על ברכות" שמתחיל באותן אותיות וקודם לו בסדר.
     (commentator) =>
@@ -76,6 +84,16 @@ String? findMatchingCommentator(
     availableCommentators,
     commentedBookTitle,
   );
+}
+
+bool _commentsOnBook(String commentator, String? commentedBookTitle) {
+  if (commentedBookTitle == null || commentedBookTitle.isEmpty) return false;
+
+  final onIndex = commentator.indexOf(_commentedBookSeparator);
+  return onIndex > 0
+      ? commentator.substring(onIndex + _commentedBookSeparator.length) ==
+            commentedBookTitle
+      : commentator.endsWith(' $commentedBookTitle');
 }
 
 /// מתאים בחירה ישנה למפרש שחלק-המפרש שלו הוא מילות הפתיחה של הבחירה.
