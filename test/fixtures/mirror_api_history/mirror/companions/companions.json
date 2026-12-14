@@ -1,0 +1,82 @@
+{
+  "formatVersion": 1,
+  "exportedAt": "2026-12-01T07:00:00.000Z",
+  "dictionary": {
+    "fileName": "lexical.db",
+    "size": 4,
+    "tag": "v2026.11.20",
+    "sha256": "8a2e3259a824bf554a53deba37b276b7aaac1f3a6c7ae85b791a80b0f57b182a",
+    "assetName": "lexical-v2.db",
+    "publishedAt": "2026-11-20T08:00:00Z",
+    "history": [
+      {
+        "tag": "v2026.11.20",
+        "publishedAt": "2026-11-20T08:00:00Z",
+        "assets": [
+          {
+            "name": "lexical-v2.db",
+            "size": 4,
+            "sha256": "8a2e3259a824bf554a53deba37b276b7aaac1f3a6c7ae85b791a80b0f57b182a"
+          },
+          {
+            "name": "lexical.db",
+            "size": 7,
+            "sha256": "6def3aa6f44d621570360a102b6d46ccfd8cfee3acca8b9f6b4085e8c3e41a67"
+          }
+        ]
+      },
+      {
+        "tag": "v2026.10.02",
+        "publishedAt": "2026-10-02T08:00:00Z",
+        "assets": [
+          {
+            "name": "lexical-v2.db",
+            "size": 8,
+            "sha256": "33e06090fd422f802f85f18e00b236778357f2f0166f6d6c89b7eb5724fbc0d4"
+          },
+          {
+            "name": "lexical.db",
+            "size": 11,
+            "sha256": "4ea0492eb36c7213292ece62d000409cef474a7bf63e1bf8089bfcad04d32c2c"
+          }
+        ]
+      }
+    ]
+  },
+  "biographies": {
+    "fileName": "biographies-app.json.gz",
+    "size": 3,
+    "tag": "v0.3.0",
+    "sha256": "13a4f1d1012b11f30725dadd19555d0fc1b839f493f2d33a86439dcd9e1e6a1d",
+    "publishedAt": "2026-11-21T07:30:00Z",
+    "history": [
+      {
+        "tag": "v0.3.0",
+        "publishedAt": "2026-11-21T07:30:00Z",
+        "assets": [
+          {
+            "name": "biographies-app.json.gz",
+            "size": 3,
+            "sha256": "13a4f1d1012b11f30725dadd19555d0fc1b839f493f2d33a86439dcd9e1e6a1d"
+          }
+        ]
+      },
+      {
+        "tag": "v0.2.0",
+        "publishedAt": "2026-09-01T07:30:00Z",
+        "assets": [
+          {
+            "name": "biographies-app.json.gz",
+            "size": 7,
+            "sha256": "853a8dbb28e8f6abed13fd368a77a7a817a9ab1f1c59aa975ec777d9c4c1fab2"
+          }
+        ]
+      }
+    ]
+  },
+  "authorLinks": {
+    "fileName": "author_biographies.json",
+    "size": 46,
+    "sha256": "c5403816d8f4bcc3fb084ad8bb6b64c603991658f28ab893b28c6bad89f6ca02"
+  }
+}

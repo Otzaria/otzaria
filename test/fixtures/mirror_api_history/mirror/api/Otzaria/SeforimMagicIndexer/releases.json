@@ -1,0 +1,54 @@
+[
+  {
+    "tag_name": "v2026.11.20",
+    "name": "v2026.11.20",
+    "draft": false,
+    "prerelease": false,
+    "created_at": "2026-11-20T08:00:00.000Z",
+    "published_at": "2026-11-20T08:00:00.000Z",
+    "assets": [
+      {
+        "name": "lexical-v2.db",
+        "state": "uploaded",
+        "content_type": "application/octet-stream",
+        "size": 4,
+        "digest": "sha256:8a2e3259a824bf554a53deba37b276b7aaac1f3a6c7ae85b791a80b0f57b182a",
+        "browser_download_url": "https://github.com/Otzaria/SeforimMagicIndexer/releases/download/v2026.11.20/lexical-v2.db"
+      },
+      {
+        "name": "lexical.db",
+        "state": "uploaded",
+        "content_type": "application/octet-stream",
+        "size": 7,
+        "digest": "sha256:6def3aa6f44d621570360a102b6d46ccfd8cfee3acca8b9f6b4085e8c3e41a67",
+        "browser_download_url": "https://github.com/Otzaria/SeforimMagicIndexer/releases/download/v2026.11.20/lexical.db"
+      }
+    ]
+  },
+  {
+    "tag_name": "v2026.10.02",
+    "name": "v2026.10.02",
+    "draft": false,
+    "prerelease": false,
+    "created_at": "2026-10-02T08:00:00.000Z",
+    "published_at": "2026-10-02T08:00:00.000Z",
+    "assets": [
+      {
+        "name": "lexical-v2.db",
+        "state": "uploaded",
+        "content_type": "application/octet-stream",
+        "size": 8,
+        "digest": "sha256:33e06090fd422f802f85f18e00b236778357f2f0166f6d6c89b7eb5724fbc0d4",
+        "browser_download_url": "https://github.com/Otzaria/SeforimMagicIndexer/releases/download/v2026.10.02/lexical-v2.db"
+      },
+      {
+        "name": "lexical.db",
+        "state": "uploaded",
+        "content_type": "application/octet-stream",
+        "size": 11,
+        "digest": "sha256:4ea0492eb36c7213292ece62d000409cef474a7bf63e1bf8089bfcad04d32c2c",
+        "browser_download_url": "https://github.com/Otzaria/SeforimMagicIndexer/releases/download/v2026.10.02/lexical.db"
+      }
+    ]
+  }
+]

@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +16,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
 import 'package:otzaria/tools/biographies/data/biographies_downloader.dart';
 import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
+import 'package:path/path.dart' as p;
 
 import '../helpers/memory_settings_cache.dart';
 import 'biographies_codec_test.dart' show encodeBundle, samplePayload;
@@ -38,14 +42,15 @@ void main() {
   });
 
   BiographiesDownloader downloader(
-    Stream<List<int>> Function() assetBody,
-  ) => BiographiesDownloader(
+    Stream<List<int>> Function() assetBody, {
+    String? release,
+  }) => BiographiesDownloader(
     destinationProvider: () async => dest,
     client: MockClient.streaming((request, _) async {
       final url = request.url.toString();
       if (url == BiographiesDownloader.latestReleaseApi) {
         return http.StreamedResponse(
-          Stream.value(utf8.encode(releaseJson)),
+          Stream.value(utf8.encode(release ?? releaseJson)),
           200,
         );
       }
@@ -108,8 +113,13 @@ void main() {
       '${tempDir.path}${Platform.pathSeparator}${AuthorBiographyLinks.fileName}',
     );
 
+    final driveMarker = File(
+      '${tempDir.path}${Platform.pathSeparator}${AuthorBiographyLinks.markerFileName}',
+    )..writeAsStringSync(AuthorBiographyLinks.encodeMarker('v1', null, 'a'));
     await downloader.refreshAuthorLinks();
     expect(await linksFile.readAsString(), mapping);
+    // עותק מהרשת אינו נושא את גרסת הכונן הקודם.
+    expect(driveMarker.existsSync(), isFalse);
     await chronology.warmUpDeathYearsById();
     expect(chronology.cachedDeathYearById(7), 1105);
     expect(bios.loadBundle(), same(bundle));
@@ -153,6 +163,148 @@ void main() {
     },
   );
 
+  group('author links from a drive', () {
+    final installed = utf8.encode('{"version":1,"authors":{"א":"Q1"}}');
+    final fromDrive = utf8.encode('{"version":1,"authors":{"ב":"Q2"}}');
+    late File links;
+    late File marker;
+
+    setUp(() {
+      links = File(p.join(tempDir.path, AuthorBiographyLinks.fileName))
+        ..writeAsBytesSync(installed);
+      marker = File(p.join(tempDir.path, AuthorBiographyLinks.markerFileName));
+    });
+
+    BiographiesDownloader linksDownloader(List<int> body) =>
+        BiographiesDownloader(
+          destinationProvider: () async => dest,
+          loadAsset: (_) async => throw StateError('no bundle'),
+          authorLinksTag: () async => 'v2',
+          client: MockClient((_) async => http.Response.bytes(body, 200)),
+        );
+
+    test(
+      'an interrupted install keeps the installed copy\'s version',
+      () async {
+        marker.writeAsStringSync(
+          AuthorBiographyLinks.encodeMarker(
+            'v1',
+            null,
+            sha256.convert(installed).toString(),
+          ),
+        );
+        final downloader = linksDownloader(fromDrive);
+        addTearDown(downloader.dispose);
+
+        await expectLater(
+          IOOverrides.runZoned(
+            downloader.refreshAuthorLinks,
+            createFile: (path) => p.basename(p.dirname(path)).startsWith('.')
+                ? _UnrenamableFile(path)
+                : Zone.root.run(() => File(path)),
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+
+        expect(links.readAsBytesSync(), installed);
+        expect(await downloader.installedAuthorLinksTag(), 'v1');
+
+        await downloader.refreshAuthorLinks();
+
+        expect(links.readAsBytesSync(), fromDrive);
+        expect(await downloader.installedAuthorLinksTag(), 'v2');
+      },
+    );
+
+    test(
+      'an interrupted install over an unmarked copy marks nothing',
+      () async {
+        final downloader = linksDownloader(fromDrive);
+        addTearDown(downloader.dispose);
+
+        await expectLater(
+          IOOverrides.runZoned(
+            downloader.refreshAuthorLinks,
+            createFile: (path) => p.basename(p.dirname(path)).startsWith('.')
+                ? _UnrenamableFile(path)
+                : Zone.root.run(() => File(path)),
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+
+        expect(links.readAsBytesSync(), installed);
+        expect(await downloader.installedAuthorLinksTag(), isNull);
+      },
+    );
+
+    test('a marker cut short by a crash is not trusted', () async {
+      marker.writeAsStringSync('v1\n');
+      final downloader = linksDownloader(fromDrive);
+      addTearDown(downloader.dispose);
+
+      expect(await downloader.installedAuthorLinksTag(), isNull);
+    });
+
+    test('a network refresh clears the drive marker before replacing', () async {
+      marker.writeAsStringSync(
+        AuthorBiographyLinks.encodeMarker(
+          'v1',
+          null,
+          sha256.convert(installed).toString(),
+        ),
+      );
+      final downloader = BiographiesDownloader(
+        destinationProvider: () async => dest,
+        loadAsset: (_) async => throw StateError('no bundle'),
+        client: MockClient((_) async => http.Response.bytes(fromDrive, 200)),
+      );
+      addTearDown(downloader.dispose);
+
+      await expectLater(
+        IOOverrides.runZoned(
+          downloader.refreshAuthorLinks,
+          createFile: (path) => p.basename(p.dirname(path)).startsWith('.')
+              ? _UnrenamableFile(path)
+              : Zone.root.run(() => File(path)),
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(links.readAsBytesSync(), installed);
+      expect(marker.existsSync(), isFalse);
+      expect(await downloader.installedAuthorLinksTag(), isNull);
+
+      await downloader.refreshAuthorLinks();
+
+      expect(links.readAsBytesSync(), fromDrive);
+      expect(marker.existsSync(), isFalse);
+    });
+
+    test('an installed drive copy is marked with its content', () async {
+      final downloader = linksDownloader(fromDrive);
+      addTearDown(downloader.dispose);
+
+      await downloader.refreshAuthorLinks();
+
+      expect(links.readAsBytesSync(), fromDrive);
+      expect(await downloader.installedAuthorLinksTag(), 'v2');
+    });
+
+    test('a mapping over the size cap is rejected', () async {
+      final oversized = [
+        ...utf8.encode('{"version":1,"authors":{},"x":"'),
+        ...List.filled(AuthorBiographyLinks.maxBytes, 0x61),
+        ...utf8.encode('"}'),
+      ];
+      final downloader = linksDownloader(oversized);
+      addTearDown(downloader.dispose);
+
+      await expectLater(downloader.refreshAuthorLinks(), throwsFormatException);
+      expect(links.readAsBytesSync(), installed);
+      expect(marker.existsSync(), isFalse);
+    });
+  });
+
   test('follows the redirect and installs the streamed file', () async {
     final ok = await downloader(
       () => Stream.fromIterable([
@@ -193,4 +345,121 @@ void main() {
     expect(await File(dest).exists(), isFalse);
     expect(await File('$dest.part').exists(), isFalse);
   });
+
+  String releaseWithDigest(List<int> content) => jsonEncode({
+    'tag_name': 'bio-3',
+    'assets': [
+      {
+        'browser_download_url': 'https://example.com/a/biographies-app.json.gz',
+        'digest': 'sha256:${sha256.convert(content)}',
+      },
+    ],
+  });
+
+  test(
+    'a file that does not match the release digest is not installed',
+    () async {
+      await File(dest).writeAsBytes([1]);
+      await File('$dest.version').writeAsString('bio-1');
+
+      final ok = await downloader(
+        () => Stream.value([9, 9]),
+        release: releaseWithDigest([7, 7]),
+      ).ensureLatest();
+
+      expect(ok, isTrue);
+      expect(await File(dest).readAsBytes(), [1]);
+      expect(await File('$dest.version').readAsString(), 'bio-1');
+      expect(await File('$dest.part').exists(), isFalse);
+    },
+  );
+
+  test('a matching digest installs the file', () async {
+    final ok = await downloader(
+      () => Stream.value([7, 7]),
+      release: releaseWithDigest([7, 7]),
+    ).ensureLatest();
+
+    expect(ok, isTrue);
+    expect(await File(dest).readAsBytes(), [7, 7]);
+    expect(await File('$dest.version').readAsString(), 'bio-3');
+  });
+
+  test(
+    'new content never keeps the old marker when writing the marker fails',
+    () async {
+      await File(dest).writeAsBytes([1]);
+      await File('$dest.version').writeAsString('bio-1');
+
+      final ok = await IOOverrides.runZoned(
+        () => downloader(
+          () => Stream.value([3, 3]),
+          release: releaseWithDigest([3, 3]),
+        ).ensureLatest(),
+        createFile: (path) => path.startsWith('$dest.version')
+            ? _UnwritableFile(path)
+            : Zone.root.run(() => File(path)),
+      );
+
+      expect(ok, isTrue);
+      expect(await File(dest).readAsBytes(), [3, 3]);
+      expect(await File('$dest.version').exists(), isFalse);
+    },
+  );
+}
+
+/// סימון גרסה שהכתיבה אליו נכשלת, כמו קריסה בין ההחלפה לסימון.
+class _UnwritableFile implements File {
+  _UnwritableFile(String path) : _file = Zone.root.run(() => File(path));
+
+  final File _file;
+
+  @override
+  String get path => _file.path;
+
+  @override
+  Future<bool> exists() => _file.exists();
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) =>
+      _file.delete(recursive: recursive);
+
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) =>
+      _file.readAsString(encoding: encoding);
+
+  @override
+  Future<File> writeAsString(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) async => throw FileSystemException('disk full', path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A staged file whose move into place fails, like a crash between the steps.
+class _UnrenamableFile implements File {
+  _UnrenamableFile(String path) : _file = Zone.root.run(() => File(path));
+
+  final File _file;
+
+  @override
+  String get path => _file.path;
+
+  @override
+  Future<File> writeAsBytes(
+    List<int> bytes, {
+    FileMode mode = FileMode.write,
+    bool flush = false,
+  }) => _file.writeAsBytes(bytes, mode: mode, flush: flush);
+
+  @override
+  Future<File> rename(String newPath) async =>
+      throw FileSystemException('interrupted', path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
