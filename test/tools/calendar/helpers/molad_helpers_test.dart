@@ -153,87 +153,109 @@ void main() {
   // Covers: hour-12 boundary, singular/plural minute & chalakim, missing units.
   // ==========================================================================
   group('formatMoladAnnouncement', () {
-    test('hour 12 (LMT noon) uses "בצהריים", not "אחר הצהריים"', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום שני',
-        hours: 12,
-        minutes: 0,
-        chalakim: 0,
-      );
-      expect(text, 'יום שני בשעה 12 בצהריים');
-      expect(text, isNot(contains('אחר הצהריים')));
-    });
-
-    test('hour 12:30 still says "בצהריים", with minutes appended', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום שני',
-        hours: 12,
-        minutes: 30,
-        chalakim: 0,
-      );
-      expect(text, 'יום שני בשעה 12 בצהריים ו-30 דקות');
-    });
-
-    test('hour 13 (1 PM) maps to "1 אחר הצהריים"', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום שני',
-        hours: 13,
-        minutes: 0,
-        chalakim: 0,
-      );
-      expect(text, 'יום שני בשעה 1 אחר הצהריים');
-    });
-
-    test('hour 0 (midnight) maps to "12 בלילה"', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום שני',
-        hours: 0,
-        minutes: 5,
-        chalakim: 0,
-      );
-      expect(text, 'יום שני בשעה 12 בלילה ו-5 דקות');
-    });
-
-    test('hour 18 (6 PM) maps to "6 בערב" — user-supplied example shape', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום שני',
-        hours: 18,
-        minutes: 3,
-        chalakim: 2,
-      );
-      expect(text, 'יום שני בשעה 6 בערב ו-3 דקות ו-2 חלקים');
-    });
-
-    test('hour 9 (morning) maps to "בבוקר"', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום שלישי',
-        hours: 9,
-        minutes: 0,
-        chalakim: 0,
-      );
-      expect(text, 'יום שלישי בשעה 9 בבוקר');
-    });
-
-    test('hour 3 (pre-dawn) maps to "בלילה"', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום שישי',
-        hours: 3,
-        minutes: 0,
-        chalakim: 0,
-      );
-      expect(text, 'יום שישי בשעה 3 בלילה');
-    });
-
-    test('singular minute: "1 דקה" (not "1 דקות")', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום שני',
-        hours: 10,
-        minutes: 1,
-        chalakim: 0,
-      );
-      expect(text, 'יום שני בשעה 10 בבוקר ו-1 דקה');
-      expect(text, isNot(contains('דקות')));
-    });
+    // כל שורה: שם, יום, שעות, דקות, חלקים, והטקסט המדויק שנדרש.
+    for (final (name, day, hours, minutes, chalakim, expected) in const [
+      (
+        'hour 12 (LMT noon) uses "בצהריים", not "אחר הצהריים"',
+        'יום שני',
+        12,
+        0,
+        0,
+        'יום שני בשעה 12 בצהריים',
+      ),
+      (
+        'hour 12:30 still says "בצהריים", with minutes appended',
+        'יום שני',
+        12,
+        30,
+        0,
+        'יום שני בשעה 12 בצהריים ו-30 דקות',
+      ),
+      (
+        'hour 13 (1 PM) maps to "1 אחר הצהריים"',
+        'יום שני',
+        13,
+        0,
+        0,
+        'יום שני בשעה 1 אחר הצהריים',
+      ),
+      (
+        'hour 0 (midnight) maps to "12 בלילה"',
+        'יום שני',
+        0,
+        5,
+        0,
+        'יום שני בשעה 12 בלילה ו-5 דקות',
+      ),
+      (
+        'hour 18 (6 PM) maps to "6 בערב" — user-supplied example shape',
+        'יום שני',
+        18,
+        3,
+        2,
+        'יום שני בשעה 6 בערב ו-3 דקות ו-2 חלקים',
+      ),
+      (
+        'hour 9 (morning) maps to "בבוקר"',
+        'יום שלישי',
+        9,
+        0,
+        0,
+        'יום שלישי בשעה 9 בבוקר',
+      ),
+      (
+        'hour 3 (pre-dawn) maps to "בלילה"',
+        'יום שישי',
+        3,
+        0,
+        0,
+        'יום שישי בשעה 3 בלילה',
+      ),
+      (
+        'singular minute: "1 דקה" (not "1 דקות")',
+        'יום שני',
+        10,
+        1,
+        0,
+        'יום שני בשעה 10 בבוקר ו-1 דקה',
+      ),
+      (
+        'singular chalak: "1 חלק" (not "1 חלקים")',
+        'יום שני',
+        10,
+        0,
+        1,
+        'יום שני בשעה 10 בבוקר ו-1 חלק',
+      ),
+      (
+        'non-zero minutes but zero chalakim: only minutes appended',
+        'יום ראשון',
+        8,
+        15,
+        0,
+        'יום ראשון בשעה 8 בבוקר ו-15 דקות',
+      ),
+      (
+        'zero minutes but non-zero chalakim: only chalakim appended',
+        'יום רביעי',
+        8,
+        0,
+        7,
+        'יום רביעי בשעה 8 בבוקר ו-7 חלקים',
+      ),
+    ]) {
+      test(name, () {
+        expect(
+          formatMoladAnnouncement(
+            dayOfWeekName: day,
+            hours: hours,
+            minutes: minutes,
+            chalakim: chalakim,
+          ),
+          expected,
+        );
+      });
+    }
 
     test('plural minutes: "2 דקות"', () {
       final text = formatMoladAnnouncement(
@@ -244,17 +266,6 @@ void main() {
       );
       expect(text, contains('2 דקות'));
       expect(text, isNot(contains('דקה')));
-    });
-
-    test('singular chalak: "1 חלק" (not "1 חלקים")', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום שני',
-        hours: 10,
-        minutes: 0,
-        chalakim: 1,
-      );
-      expect(text, 'יום שני בשעה 10 בבוקר ו-1 חלק');
-      expect(text, isNot(contains('חלקים')));
     });
 
     test('plural chalakim: "5 חלקים"', () {
@@ -279,26 +290,6 @@ void main() {
       expect(text, 'שבת קודש בשעה 7 בבוקר');
       expect(text, isNot(contains('דקות')));
       expect(text, isNot(contains('חלקים')));
-    });
-
-    test('non-zero minutes but zero chalakim: only minutes appended', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום ראשון',
-        hours: 8,
-        minutes: 15,
-        chalakim: 0,
-      );
-      expect(text, 'יום ראשון בשעה 8 בבוקר ו-15 דקות');
-    });
-
-    test('zero minutes but non-zero chalakim: only chalakim appended', () {
-      final text = formatMoladAnnouncement(
-        dayOfWeekName: 'יום רביעי',
-        hours: 8,
-        minutes: 0,
-        chalakim: 7,
-      );
-      expect(text, 'יום רביעי בשעה 8 בבוקר ו-7 חלקים');
     });
   });
 
