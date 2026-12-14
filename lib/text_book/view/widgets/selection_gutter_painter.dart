@@ -31,14 +31,14 @@ RRect selectionBarShape(
 /// קו דק.
 const _joinOverlap = 1.0;
 
-/// האם הסמן של פריט שורותיו [itemLines] ממשיך לפריט שלפניו ולפריט שאחריו, כלומר
-/// השורה הקיצונית נבחרת וגם שכנתה שמחוץ לפריט.
+/// הסמן ממשיך לפריט סמוך כשהשורה שבקצה ושכנתה מחוץ לפריט נבחרות.
 ({bool top, bool bottom}) selectionBarJoins(
-  List<int> itemLines,
-  bool Function(int line) isSelected,
-) => (
-  top: isSelected(itemLines.first) && isSelected(itemLines.first - 1),
-  bottom: isSelected(itemLines.last) && isSelected(itemLines.last + 1),
+  bool Function(int line) isSelected, {
+  required int firstLine,
+  required int lastLine,
+}) => (
+  top: isSelected(firstLine) && isSelected(firstLine - 1),
+  bottom: isSelected(lastLine) && isSelected(lastLine + 1),
 );
 
 /// מותח את [rect] עד קצות הפריט שגובהו [height] בצד שממשיך לפריט נבחר סמוך.

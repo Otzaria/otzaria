@@ -3662,12 +3662,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               if (widget.highlightedIndices?.contains(line) ?? false) line,
           };
     final isSelected = selectedLines.isNotEmpty;
-    final joins = selectionBarJoins(
-      itemLines,
-      widget.isMainText
-          ? state.selectedIndices.contains
-          : (line) => widget.highlightedIndices?.contains(line) ?? false,
-    );
+    final joins = isSelected
+        ? selectionBarJoins(
+            widget.isMainText
+                ? state.selectedIndices.contains
+                : (line) => widget.highlightedIndices?.contains(line) ?? false,
+            firstLine: itemLines.first,
+            lastLine: itemLines.last,
+          )
+        : (top: false, bottom: false);
     // נתפס בזמן BUILD (כמו selectedText ב-ValueListenableBuilder של Combined),
     // כך שגם אם onSelectionChanged(null) ירוץ לפני menuBuilder, ה-closure
     // כבר סגור על הערך הנכון מהבנייה האחרונה.

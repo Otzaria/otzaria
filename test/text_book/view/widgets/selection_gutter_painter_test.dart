@@ -37,15 +37,20 @@ void main() {
   });
 
   test('הסמן ממשיך לשכן רק כשהשורה הקיצונית והשכנה שלה נבחרות', () {
-    expect(selectionBarJoins([5, 6], {4, 5, 6, 7}.contains), (
+    ({bool top, bool bottom}) joins(Set<int> selected) => selectionBarJoins(
+      selected.contains,
+      firstLine: 5,
+      lastLine: 6,
+    );
+    expect(joins({4, 5, 6, 7}), (
       top: true,
       bottom: true,
     ));
-    expect(selectionBarJoins([5, 6], {5, 6}.contains), (
+    expect(joins({5, 6}), (
       top: false,
       bottom: false,
     ));
-    expect(selectionBarJoins([5, 6], {4, 5}.contains), (
+    expect(joins({4, 5}), (
       top: true,
       bottom: false,
     ));

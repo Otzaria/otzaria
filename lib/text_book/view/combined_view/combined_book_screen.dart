@@ -2749,6 +2749,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   Widget _buildPreviewList(TextBookLoaded state) {
     final layout = readingLayoutOf(state);
+    final selectedLinesByItem = _selectedLinesByItem(state, layout);
     final itemCount = layout.itemCount;
     // כמו ב-buildOuterList: פתיחה במיקום הטאב (תצוגה מקדימה של תוצאת
     // חיפוש נפתחת בקטע שנמצא, לא בראש הספר).
@@ -2792,13 +2793,19 @@ class _CombinedViewState extends State<CombinedView> {
                     itemCount: itemCount,
                     itemBuilder: (context, index) => wrapReaderItem(
                       item: index,
-                      layout: readingSegmentsOf(state).layout,
+                      layout: layout,
                       boxes: widget.tab.lines.itemBoxes,
                       child: RepaintBoundary(
                         child: buildExpansiomTile(
                           index,
                           state,
                           const <int, List<PersonalNote>>{},
+                          joins: _readerSelectionJoins(
+                            state,
+                            layout,
+                            index,
+                            selectedLinesByItem,
+                          ),
                         ),
                       ),
                     ),
@@ -2889,12 +2896,54 @@ class _CombinedViewState extends State<CombinedView> {
     return layout.itemForLine(line);
   }
 
-  // פריטים המחוברים לרשימה נשמרים לשימוש חוזר כשהבחירה בתוכם לא השתנתה.
-  // [neighbors]: לפריט נבחר — האם גם בפריט שמעליו / שמתחתיו יש שורה נבחרת; הסמן
-  // מתחבר אליהם.
-  final Map<int, ({List<int> selected, (bool, bool) neighbors, Widget item})>
+  // פריטים נשמרים לשימוש חוזר כשהבחירה בתוכם והחיבור לשכניהם לא השתנו.
+  final Map<
+    int,
+    ({List<int> selected, ({bool top, bool bottom}) joins, Widget item})
+  >
   _readerItems = {};
   ({TextBookLoaded state, Object notes, double viewport})? _readerItemsInputs;
+
+  Map<int, List<int>> _selectedLinesByItem(
+    TextBookLoaded state,
+    ReadingLayout layout,
+  ) {
+    final result = <int, List<int>>{};
+    for (final line in state.selectedIndices) {
+      if (line < 0 || line >= layout.lineCount) continue;
+      (result[layout.itemForLine(line)] ??= []).add(line);
+    }
+    return result;
+  }
+
+  ({bool top, bool bottom}) _readerSelectionJoins(
+    TextBookLoaded state,
+    ReadingLayout layout,
+    int item,
+    Map<int, List<int>> selectedLinesByItem,
+  ) {
+    if (!selectedLinesByItem.containsKey(item)) {
+      return (top: false, bottom: false);
+    }
+    final firstLine = layout.firstLineOf(item);
+    final lastLine = layout.lastLineOf(item);
+    final joins = selectionBarJoins(
+      state.selectedIndices.contains,
+      firstLine: firstLine,
+      lastLine: lastLine,
+    );
+    if (!widget.showCommentaryAsExpansionTiles) return joins;
+
+    // הכרטיס מוצג אחרי השורה הראשונה שנבחרה בפריט. אם היא גם האחרונה,
+    // הכרטיס מפריד בין שני פסי הסימון.
+    bool endsWithCard(int item, int line) =>
+        selectedLinesByItem[item]?.first == line &&
+        _hasCommentaries(state, line);
+    return (
+      top: joins.top && !endsWithCard(item - 1, firstLine - 1),
+      bottom: joins.bottom && !endsWithCard(item, lastLine),
+    );
+  }
 
   Widget buildOuterList(
     TextBookLoaded state,
@@ -2923,11 +2972,7 @@ class _CombinedViewState extends State<CombinedView> {
       notes: noteMap,
       viewport: _viewportHeight,
     );
-    final selectedLinesByItem = <int, List<int>>{};
-    for (final line in state.selectedIndices) {
-      if (line < 0 || line >= layout.lineCount) continue;
-      (selectedLinesByItem[layout.itemForLine(line)] ??= []).add(line);
-    }
+    final selectedLinesByItem = _selectedLinesByItem(state, layout);
     _commentaryCards.removeWhere(
       (line, _) => !state.selectedIndices.contains(line),
     );
@@ -2981,22 +3026,22 @@ class _CombinedViewState extends State<CombinedView> {
             itemCount: itemCount,
             itemBuilder: (context, index) {
               final selected = selectedLinesByItem[index] ?? const <int>[];
-              final neighbors = (
-                selected.isNotEmpty &&
-                    selectedLinesByItem.containsKey(index - 1),
-                selected.isNotEmpty &&
-                    selectedLinesByItem.containsKey(index + 1),
+              final joins = _readerSelectionJoins(
+                state,
+                layout,
+                index,
+                selectedLinesByItem,
               );
               final cached = _readerItems[index];
               if (cached != null &&
                   listEquals(cached.selected, selected) &&
-                  cached.neighbors == neighbors) {
+                  cached.joins == joins) {
                 return cached.item;
               }
               // מבודד את שכבת הצביעה של כל פריט - rebuild של פריט בודד (בחירה/
               // הדגשה) או emit של warming לא יצבע מחדש את כל ה-viewport.
               final tile = RepaintBoundary(
-                child: buildExpansiomTile(index, state, noteMap),
+                child: buildExpansiomTile(index, state, noteMap, joins: joins),
               );
               final bannerText = state.protection.bannerText;
               final item = ItemSelectionContainer(
@@ -3027,7 +3072,7 @@ class _CombinedViewState extends State<CombinedView> {
               );
               _readerItems[index] = (
                 selected: selected,
-                neighbors: neighbors,
+                joins: joins,
                 item: wrapped,
               );
               return wrapped;
@@ -3060,8 +3105,9 @@ class _CombinedViewState extends State<CombinedView> {
   Widget buildExpansiomTile(
     int index,
     TextBookLoaded state,
-    Map<int, List<PersonalNote>> noteMap,
-  ) {
+    Map<int, List<PersonalNote>> noteMap, {
+    required ({bool top, bool bottom}) joins,
+  }) {
     // [index] הוא מספר הפריט; פריט של מצב רציף עשוי לעטוף כמה שורות מקור.
     final segments = readingSegmentsOf(state);
     final segment = index < segments.length ? segments[index] : null;
@@ -3397,10 +3443,7 @@ class _CombinedViewState extends State<CombinedView> {
                             isMultiLine: isMultiLine,
                             isSelected: isSelected,
                             selectedLines: selectedLines,
-                            joins: selectionBarJoins(
-                              itemLines,
-                              state.selectedIndices.contains,
-                            ),
+                            joins: joins,
                             color: theme.colorScheme.primary,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
