@@ -48,13 +48,12 @@ Future<PluginNetworkPolicy> resolvePluginNetworkPolicy({
   if (!manifest.networkEnabled) return PluginNetworkPolicy.none;
   final remoteGranted =
       await registry.getPermission(pluginId, 'network.access') == true;
-  // מצב מנותק חוסם את האינטרנט בלבד; יעד מקומי נשאר כמו קודם.
-  final remoteAllowed = remoteGranted && !isPluginOfflineMode();
   // אותה הכרעה כמו ב-evaluatePluginNetworkAccess: בתקופת המעבר גם
   // network.access מתירה יעד מקומי.
   final loopbackGranted =
       await registry.getPermission(pluginId, 'network.localhost') == true ||
       (remoteGranted && !await PluginNetworkPermissionMode.isStrict());
+  final remoteAllowed = remoteGranted && !isPluginOfflineMode();
 
   final officialResolver = resolver ?? PluginNetworkAccessResolver.instance;
   final cachedOfficial = officialResolver.cachedOfficialAllowlist;

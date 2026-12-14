@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_network_permission_mode.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_extended_validator.dart';
+import 'package:otzaria/plugins/services/plugin_network_access_resolver.dart';
 import 'package:otzaria/plugins/services/plugin_network_gate.dart';
 import 'package:otzaria/plugins/services/plugin_network_policy.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -147,18 +152,50 @@ void main() {
           registry: _FakeRegistry(granted),
         );
 
-    test('מחובר: הרשת מותרת כרגיל', () async {
-      expect(
-        await decide('http://$_local:8080/api'),
-        PluginNetworkDecision.allowed,
+    late Completer<void> allowlistRequested;
+    late Completer<void> allowlistReady;
+    setUp(() {
+      allowlistRequested = Completer<void>();
+      allowlistReady = Completer<void>();
+      final client = MockClient((_) async {
+        allowlistRequested.complete();
+        await allowlistReady.future;
+        return http.Response(
+          _remote,
+          200,
+          headers: const {'content-type': 'text/plain'},
+        );
+      });
+      final previous = PluginNetworkAccessResolver.instance;
+      PluginNetworkAccessResolver.instance = PluginNetworkAccessResolver(
+        client: client,
       );
-      expect((await policy()).loopbackHosts, contains(_local));
+      addTearDown(() {
+        PluginNetworkAccessResolver.instance = previous;
+        client.close();
+      });
     });
 
-    test('מנותק: השער והמדיניות במנוע חוסמים את האינטרנט', () async {
+    test('כיבוי והדלקת מצב מנותק משנים גישה ליעד מאושר', () async {
+      allowlistReady.complete();
+      expect(await decide('$_remote/items'), PluginNetworkDecision.allowed);
+      expect((await policy()).prefixes, [_remote]);
+
       await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
-      expect((await decide('$_remote/items')).name, 'offlineMode');
+      expect(await decide('$_remote/items'), PluginNetworkDecision.offlineMode);
       expect((await policy()).prefixes, isEmpty);
+
+      await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, false);
+      expect(await decide('$_remote/items'), PluginNetworkDecision.allowed);
+      expect((await policy()).prefixes, [_remote]);
+    });
+
+    test('מעבר למנותק בזמן טעינת רשימת ההיתר חוסם את הבקשה', () async {
+      final decision = decide('$_remote/items');
+      await allowlistRequested.future;
+      await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+      allowlistReady.complete();
+      expect(await decision, PluginNetworkDecision.offlineMode);
     });
 
     // כמו ב-dev: מצב מנותק מסתיר רק תוסף עם network.access, ותוסף שיש לו

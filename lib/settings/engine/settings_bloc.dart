@@ -134,6 +134,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   }
 
   @override
+  void onChange(Change<SettingsState> change) {
+    super.onChange(change);
+    if (change.currentState.isOfflineMode != change.nextState.isOfflineMode) {
+      PluginNetworkPolicy.notifyChanged();
+    }
+  }
+
+  @override
   Future<void> close() async {
     await _externalChangesSubscription?.cancel();
     return super.close();
@@ -317,9 +325,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateOfflineMode(event.isOfflineMode);
     emit(state.copyWith(isOfflineMode: event.isOfflineMode));
-    // תוסף שאינו זקוק לרשת נשאר פתוח במצב מנותק; מדיניות הרשת שלו
-    // מחושבת מחדש כדי שהחסימה תחול מיד (#7283).
-    PluginNetworkPolicy.notifyChanged();
   }
 
   Future<void> _onUpdateSoftwareAndBookUpdatesEnabled(

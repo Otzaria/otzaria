@@ -40,7 +40,8 @@ Future<PluginNetworkDecision> evaluatePluginNetworkAccess({
   required PluginRegistryRepository registry,
 }) async {
   if (!manifest.networkEnabled) return PluginNetworkDecision.notDeclared;
-  if (isPluginOfflineMode() && !isLoopbackHost(uri.host)) {
+  final remote = !isLoopbackHost(uri.host);
+  if (remote && isPluginOfflineMode()) {
     return PluginNetworkDecision.offlineMode;
   }
   final accepted = acceptedNetworkPermissionsFor(
@@ -57,6 +58,9 @@ Future<PluginNetworkDecision> evaluatePluginNetworkAccess({
   if (!granted) return PluginNetworkDecision.permissionMissing;
   final allowed = await PluginNetworkAccessResolver.instance
       .isUriAllowedForPlugin(uri, manifest);
+  if (allowed && remote && isPluginOfflineMode()) {
+    return PluginNetworkDecision.offlineMode;
+  }
   return allowed
       ? PluginNetworkDecision.allowed
       : PluginNetworkDecision.notAllowlisted;
