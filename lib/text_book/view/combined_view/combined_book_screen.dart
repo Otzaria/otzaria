@@ -1623,6 +1623,8 @@ class _CombinedViewState extends State<CombinedView> {
         TextBookLoaded(:final activeCommentators) => activeCommentators,
         _ => const <String>[],
       },
+      onSelectionAdjusted:
+          _paragraphCommentatorsCache.notifyCommentatorSelectionAdjusted,
     );
     List<AppContextMenuEntry> buildCommentatorChildren() {
       final isLoading = _paragraphCommentatorsCache.isLoading(

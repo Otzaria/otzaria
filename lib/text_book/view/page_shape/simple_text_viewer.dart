@@ -2304,11 +2304,14 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       widget.onOpenSidebarTab!(kLinksTabIndex);
     }
 
+    final bloc = context.read<TextBookBloc>();
     final commentatorsSelection = CommentatorsMenuSelection(
-      () => switch (context.read<TextBookBloc>().state) {
+      () => switch (bloc.state) {
         TextBookLoaded(:final activeCommentators) => activeCommentators,
         _ => const <String>[],
       },
+      onSelectionAdjusted:
+          _paragraphCommentatorsCache.notifyCommentatorSelectionAdjusted,
     );
 
     List<AppContextMenuEntry> buildLinksItems() =>

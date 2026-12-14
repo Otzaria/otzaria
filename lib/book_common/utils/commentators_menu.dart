@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
 import 'package:otzaria/book_common/view/commentator_links_preview.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/models/links.dart';
@@ -33,17 +36,31 @@ typedef CommentatorsSelectionChanged = void Function(
   required bool isAdding,
 });
 
-/// בחירת המפרשים בזמן שהתפריט פתוח. הלחיצה נרשמת כאן מיד, כי ה-BLoC פולט
-/// רק אחריה, והתת-תפריט נבנה מחדש מיד בסיום הלחיצה.
+/// מגשרת בין לחיצות שנקלטו לפני שמיקרו־משימות ה־BLoC רצות.
 class CommentatorsMenuSelection {
-  CommentatorsMenuSelection(this._live);
+  CommentatorsMenuSelection(this._live, {this.onSelectionAdjusted});
 
   final Iterable<String> Function() _live;
+  final VoidCallback? onSelectionAdjusted;
   Set<String>? _pending;
 
-  Set<String> get current => _pending ?? _live().toSet();
+  Iterable<String> get current => _pending ?? _live();
 
-  void record(Iterable<String> commentators) => _pending = commentators.toSet();
+  void record(Iterable<String> commentators) {
+    if (_pending == null) {
+      scheduleMicrotask(() {
+        final requested = _pending;
+        _pending = null;
+        // התפריט נבנה מהבקשה. מרעננים אם ה־BLoC החיל בחירה אחרת.
+        if (onSelectionAdjusted case final notify?) {
+          Timer.run(() {
+            if (!setEquals(requested, _live().toSet())) notify();
+          });
+        }
+      });
+    }
+    _pending = commentators.toSet();
+  }
 }
 
 /// בונה תפריט למפרשי הפסקה או העמוד; הקבוצות מסוננות למפרשים הזמינים.
