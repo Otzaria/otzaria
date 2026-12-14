@@ -17,10 +17,14 @@ void main() {
   late Directory temp;
   late String fingerprint;
   late List<Uri> requested;
+  late int ledgerRequests;
+  late int services;
 
   setUp(() {
     temp = Directory.systemTemp.createTempSync('library_metadata_check');
     requested = [];
+    ledgerRequests = 0;
+    services = 0;
     fingerprint =
         (jsonDecode(File('$_dir/vectors.json').readAsStringSync())
                 as Map)['fingerprint']
@@ -33,8 +37,12 @@ void main() {
     bool releaseAvailable = true,
     bool ledgerAvailable = true,
     String doc = 'd5',
+    bool enabled = true,
+    int minimumSequence = 1,
   }) {
     return LibraryMetadataCheck(
+      enabled: enabled,
+      minimumSequence: minimumSequence,
       installedAppTag: () async => tag,
       releaseBase: 'https://example.invalid/releases/',
       fetchAsset: (url, max) async {
@@ -44,28 +52,33 @@ void main() {
           'SHA256SUMS' => _bytes('SHA256SUMS'),
           'SHA256SUMS.asc' => _bytes('SHA256SUMS.asc'),
           'otzaria-release-signing-key.asc' => _bytes('key.asc'),
-          'otzaria-release-assets.json' => _bytes(
+          'otzaria-release-manifest.json' => _bytes(
             'otzaria-release-manifest.json',
           ),
           _ => throw StateError('unexpected ${url.path}'),
         };
       },
-      createService: () async => LibraryMetadataService(
-        store: LibraryMetadataStateStore(File('${temp.path}/state.json')),
-        clock: () => _now,
-        pinnedFingerprints: [fingerprint],
-        latestTag: () async => 'meta-5',
-        fetch: (url) async {
-          if (!ledgerAvailable) return null;
-          return switch (url.pathSegments.last) {
-            'otzaria-library-metadata.json' => _bytes('docs/$doc.json'),
-            'otzaria-library-metadata.json.asc' => _bytes(
-              'docs/$doc.json.asc',
-            ),
-            _ => _bytes('key.asc'),
-          };
-        },
-      ),
+      createService: () async {
+        services++;
+        return LibraryMetadataService(
+          store: LibraryMetadataStateStore(File('${temp.path}/state.json')),
+          clock: () => _now,
+          pinnedFingerprints: [fingerprint],
+          minimumSequence: minimumSequence,
+          latestTag: () async => 'meta-5',
+          fetch: (url) async {
+            ledgerRequests++;
+            if (!ledgerAvailable) return null;
+            return switch (url.pathSegments.last) {
+              'otzaria-library-metadata.json' => _bytes('docs/$doc.json'),
+              'otzaria-library-metadata.json.asc' => _bytes(
+                'docs/$doc.json.asc',
+              ),
+              _ => _bytes('key.asc'),
+            };
+          },
+        );
+      },
     );
   }
 
@@ -74,6 +87,12 @@ void main() {
     expect(outcome.usesPermanentManifestOnly, isFalse);
     expect(outcome.verdict!.allowAutomaticUpdate, isTrue);
     expect(requested.first.path, contains(Uri.encodeComponent(_app)));
+    expect(requested.map((url) => url.pathSegments.last).toSet(), {
+      'SHA256SUMS',
+      'SHA256SUMS.asc',
+      'otzaria-release-signing-key.asc',
+      'otzaria-release-manifest.json',
+    });
   });
 
   test('an unknown installed tag skips the check without a download', () async {
@@ -86,6 +105,11 @@ void main() {
     final outcome = await check(ledgerAvailable: false).run();
     expect(outcome.usesPermanentManifestOnly, isTrue);
     expect(outcome.fallbackReason, 'no-document');
+    expect(
+      requested,
+      isEmpty,
+      reason: 'no release files are needed without an issuance',
+    );
   });
 
   test('a failed release download falls back instead of throwing', () async {
@@ -105,4 +129,31 @@ void main() {
     expect(outcome.usesPermanentManifestOnly, isTrue);
     expect(File('${temp.path}/state.json').existsSync(), isFalse);
   });
+
+  test('disabled or unconfigured consumers do no work', () async {
+    expect((await check(enabled: false).run()).fallbackReason, 'disabled');
+    expect(
+      (await check(minimumSequence: 0).run()).fallbackReason,
+      'not-configured',
+    );
+    expect(services, 0);
+    expect(requested, isEmpty);
+    expect(ledgerRequests, 0);
+  });
+
+  test(
+    'simultaneous and repeated reads share downloads and service state',
+    () async {
+      final consumer = check();
+      final outcomes = await Future.wait([consumer.run(), consumer.run()]);
+      expect(
+        outcomes.every((outcome) => !outcome.usesPermanentManifestOnly),
+        isTrue,
+      );
+      expect((await consumer.run()).usesPermanentManifestOnly, isFalse);
+      expect(services, 1);
+      expect(requested, hasLength(4));
+      expect(ledgerRequests, 3);
+    },
+  );
 }

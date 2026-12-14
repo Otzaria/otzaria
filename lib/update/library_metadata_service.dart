@@ -75,7 +75,7 @@ Future<String?> resolveLatestLedgerTag({
         .timeout(const Duration(seconds: 30));
     request.followRedirects = false;
     final response = await request.close().timeout(const Duration(seconds: 30));
-    await response.drain<void>();
+    await response.drain<void>().timeout(const Duration(seconds: 30));
     final location = response.headers.value(HttpHeaders.locationHeader);
     if (location == null) return null;
     final tag = Uri.parse(location).pathSegments.last;
@@ -100,6 +100,7 @@ class LibraryMetadataService {
     this.pinnedFingerprints = kTrustedReleaseKeyFingerprints,
     this.revokedSubkeys = kRevokedReleaseSigningSubkeys,
     this.minimumSequence = kMinimumLibraryMetadataSequence,
+    this.pollInterval = const Duration(minutes: 5),
   }) : _clock = clock ?? DateTime.now;
 
   final LibraryMetadataStateStore store;
@@ -114,33 +115,66 @@ class LibraryMetadataService {
   final List<String> pinnedFingerprints;
   final List<String> revokedSubkeys;
   final int minimumSequence;
+  final Duration pollInterval;
+  Future<LibraryMetadataBundle?>? _fetching;
+  LibraryMetadataBundle? _cachedBundle;
+  DateTime? _nextPoll;
 
   /// Downloads the latest issuance: the latest tag is resolved once and the three files come from that tag,
   /// so an issuance published in between cannot produce a mixed set. The tag is checked against the signed
   /// sequence in [resolve].
-  Future<LibraryMetadataBundle?> fetchLatest() async {
+  Future<LibraryMetadataBundle?> fetchLatest({
+    bool forceRefresh = false,
+  }) async {
+    if (minimumSequence < 1 || minimumSequence > kMaxLibraryMetadataSequence) {
+      return null;
+    }
+    final pending = _fetching;
+    if (pending != null) return pending;
+    final next = _fetchLatest(forceRefresh: forceRefresh);
+    _fetching = next;
+    try {
+      return await next;
+    } finally {
+      _fetching = null;
+    }
+  }
+
+  Future<LibraryMetadataBundle?> _fetchLatest({
+    required bool forceRefresh,
+  }) async {
     final download = fetch;
     final resolveTag = latestTag;
     if (download == null || resolveTag == null) return null;
+    final now = _clock();
+    if (!forceRefresh && _nextPoll != null && now.isBefore(_nextPoll!)) {
+      return _cachedBundle;
+    }
+    _nextPoll = now.add(pollInterval);
     try {
       final tag = await resolveTag();
-      if (tag == null || !_ledgerTag.hasMatch(tag)) return null;
+      if (tag == null || !_ledgerTag.hasMatch(tag)) {
+        _cachedBundle = null;
+        return null;
+      }
+      if (_cachedBundle?.releaseTag == tag) return _cachedBundle;
+      _cachedBundle = null;
       final base = '$ledgerBase$tag/';
-      final document = await download(
-        Uri.parse('$base$kLibraryMetadataAsset'),
-      );
-      final signature = await download(
-        Uri.parse('$base$kLibraryMetadataSignatureAsset'),
-      );
-      final key = await download(Uri.parse('$base$kLibraryMetadataKeyAsset'));
+      final files = await Future.wait([
+        download(Uri.parse('$base$kLibraryMetadataAsset')),
+        download(Uri.parse('$base$kLibraryMetadataSignatureAsset')),
+        download(Uri.parse('$base$kLibraryMetadataKeyAsset')),
+      ]);
+      final [document, signature, key] = files;
       if (document == null || signature == null || key == null) return null;
-      return LibraryMetadataBundle(
+      return _cachedBundle = LibraryMetadataBundle(
         document: document,
         signature: signature,
         key: key,
         releaseTag: tag,
       );
     } on Object {
+      _cachedBundle = null;
       return null;
     }
   }
@@ -152,54 +186,52 @@ class LibraryMetadataService {
     LibraryMetadataBundle? bundle,
     bool offline = false,
   }) async {
+    if (minimumSequence < 0 ||
+        minimumSequence > kMaxLibraryMetadataSequence ||
+        (!offline && minimumSequence == 0)) {
+      return const LibraryMetadataOutcome.permanentOnly('not-configured');
+    }
     final issuance = bundle ?? (offline ? null : await fetchLatest());
     if (issuance == null) {
       return const LibraryMetadataOutcome.permanentOnly('no-document');
     }
-    final stored = await store.read(release.appTag);
     final LibraryMetadataVerdict verdict;
     try {
-      verdict = verifyLibraryMetadata(
-        document: issuance.document,
-        documentSignature: issuance.signature,
-        documentKey: issuance.key,
-        sums: release.sums,
-        sumsSignature: release.sumsSignature,
-        sumsKey: release.sumsKey,
-        manifest: release.manifest,
-        appTag: release.appTag,
-        pinnedFingerprints: pinnedFingerprints,
-        now: _clock(),
-        state: stored,
-        offline: offline,
-        minimumSequence: minimumSequence,
-        revokedSubkeys: revokedSubkeys,
-        minimumKeyUpdate: kMinimumReleaseKeyBundleUpdatedSeconds == 0
-            ? null
-            : DateTime.fromMillisecondsSinceEpoch(
-                kMinimumReleaseKeyBundleUpdatedSeconds * 1000,
-                isUtc: true,
-              ),
+      verdict = await store.accept(
+        release.appTag,
+        (stored) => verifyLibraryMetadata(
+          document: issuance.document,
+          documentSignature: issuance.signature,
+          documentKey: issuance.key,
+          sums: release.sums,
+          sumsSignature: release.sumsSignature,
+          sumsKey: release.sumsKey,
+          manifest: release.manifest,
+          appTag: release.appTag,
+          pinnedFingerprints: pinnedFingerprints,
+          now: _clock(),
+          state: stored,
+          offline: offline,
+          minimumSequence: minimumSequence,
+          ledgerTag: issuance.releaseTag,
+          revokedSubkeys: revokedSubkeys,
+          minimumKeyUpdate: kMinimumReleaseKeyBundleUpdatedSeconds == 0
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(
+                  kMinimumReleaseKeyBundleUpdatedSeconds * 1000,
+                  isUtc: true,
+                ),
+        ),
       );
     } on LibraryMetadataException catch (e) {
       return LibraryMetadataOutcome.permanentOnly(e.code);
+    } on FileSystemException {
+      return const LibraryMetadataOutcome.permanentOnly('state-unwritable');
+    } on StateError {
+      return const LibraryMetadataOutcome.permanentOnly('state-unwritable');
     }
     if (verdict.expired) {
       return const LibraryMetadataOutcome.permanentOnly('expired');
-    }
-    final next = verdict.state;
-    final tag = issuance.releaseTag;
-    if (tag != null && next != null && tag != 'meta-${next.sequence}') {
-      return const LibraryMetadataOutcome.permanentOnly('tag-mismatch');
-    }
-    if (next != null && next != stored) {
-      try {
-        await store.write(release.appTag, next);
-      } on Object {
-        // Without a durable record of what was accepted, rollback protection is gone: do not let this document
-        // drive anything. The permanent manifest stays in charge.
-        return const LibraryMetadataOutcome.permanentOnly('state-unwritable');
-      }
     }
     return LibraryMetadataOutcome.used(verdict);
   }

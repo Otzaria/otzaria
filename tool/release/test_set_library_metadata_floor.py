@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import set_library_metadata_floor as floor
@@ -37,6 +38,22 @@ class FloorTests(unittest.TestCase):
             src.write_text("abc\n")
             with self.assertRaises(SystemExit):
                 floor.read_source(src)
+
+    def test_floor_comes_from_a_verified_document_not_an_unsigned_tag(self):
+        with patch("ledger.ledger_publish.pins", return_value=(["test-pin"], set())), \
+             patch("ledger.ledger_publish.latest_verified", return_value=({"sequence": 42}, False)) as verify:
+            self.assertEqual(floor.latest_ledger_sequence(), 42)
+            self.assertEqual(verify.call_args.kwargs["pinned"], ["test-pin"])
+
+    def test_an_empty_or_unverified_ledger_cannot_enable_a_consumer(self):
+        with patch("ledger.ledger_publish.pins", return_value=([], set())), \
+             patch("ledger.ledger_publish.latest_verified", return_value=(None, True)):
+            with self.assertRaisesRegex(SystemExit, "leave consumers disabled"):
+                floor.latest_ledger_sequence()
+        with patch("ledger.ledger_publish.pins", return_value=([], set())), \
+             patch("ledger.ledger_publish.latest_verified", side_effect=ValueError("not verified")):
+            with self.assertRaisesRegex(ValueError, "not verified"):
+                floor.latest_ledger_sequence()
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -48,7 +49,7 @@ void main() {
     DateTime? now,
     LibraryMetadataFetch? fetch,
     LibraryMetadataLatestTag? latestTag,
-    int minimumSequence = 0,
+    int minimumSequence = 1,
   }) => LibraryMetadataService(
     store: store,
     fetch: fetch,
@@ -80,11 +81,9 @@ void main() {
       ),
     );
     expect(urls, hasLength(3));
-    expect(
-      urls.map((u) => Uri.parse(u).pathSegments[4]).toSet(),
-      {'meta-5'},
-      reason: 'all three files come from the one resolved tag',
-    );
+    expect(urls.map((u) => Uri.parse(u).pathSegments[4]).toSet(), {
+      'meta-5',
+    }, reason: 'all three files come from the one resolved tag');
     expect((await store.read(_app))!.sequence, 5);
   });
 
@@ -99,6 +98,40 @@ void main() {
     }
     expect(await store.read(_app), isNull);
   });
+
+  test(
+    'an unconfigured service never downloads or permits automatic use',
+    () async {
+      var calls = 0;
+      final unconfigured = service(
+        minimumSequence: 0,
+        latestTag: () async {
+          calls++;
+          return 'meta-5';
+        },
+        fetch: (_) async {
+          calls++;
+          return null;
+        },
+      );
+      expect(await unconfigured.fetchLatest(), isNull);
+      expect(
+        (await unconfigured.resolve(
+          release,
+          bundle: _bundle('d5'),
+        )).fallbackReason,
+        'not-configured',
+      );
+      expect(calls, 0);
+      expect(await store.read(_app), isNull);
+      final offline = await unconfigured.resolve(
+        release,
+        bundle: _bundle('d5'),
+        offline: true,
+      );
+      expect(offline.verdict!.allowAutomaticUpdate, isFalse);
+    },
+  );
 
   test('rollback is refused and the stored state is not lowered', () async {
     expect(
@@ -251,4 +284,78 @@ void main() {
       expect((await store.read(_app))!.sequence, 7, reason: entry.key);
     }
   });
+
+  test(
+    'a competing reader verifies against the newly committed sequence',
+    () async {
+      final entered = Completer<void>();
+      final releaseWrite = Completer<void>();
+      store.beforeRename = () {
+        entered.complete();
+        return releaseWrite.future;
+      };
+      final newer = service().resolve(release, bundle: _bundle('d7-update'));
+      await entered.future;
+      final other = LibraryMetadataService(
+        store: LibraryMetadataStateStore(store.file),
+        clock: () => _d0,
+        pinnedFingerprints: [fingerprint],
+        minimumSequence: 1,
+      );
+      final older = other.resolve(release, bundle: _bundle('d5'));
+      releaseWrite.complete();
+      expect((await newer).verdict?.document?.sequence, 7);
+      expect((await older).fallbackReason, 'rollback');
+      expect((await store.read(_app))!.sequence, 7);
+    },
+  );
+
+  test(
+    'the issuance files are fetched concurrently and cached by their fixed tag',
+    () async {
+      var tagReads = 0;
+      var downloads = 0;
+      final allStarted = Completer<void>();
+      final releaseFiles = Completer<void>();
+      final bundle = _bundle('d5');
+      var now = _d0;
+      final resolver = LibraryMetadataService(
+        store: store,
+        clock: () => now,
+        pinnedFingerprints: [fingerprint],
+        minimumSequence: 1,
+        latestTag: () async {
+          tagReads++;
+          return 'meta-5';
+        },
+        fetch: (url) async {
+          downloads++;
+          if (downloads == 3) allStarted.complete();
+          await releaseFiles.future;
+          return switch (url.pathSegments.last) {
+            kLibraryMetadataAsset => bundle.document,
+            kLibraryMetadataSignatureAsset => bundle.signature,
+            kLibraryMetadataKeyAsset => bundle.key,
+            _ => throw StateError('unexpected asset'),
+          };
+        },
+      );
+      final pending = resolver.resolve(release);
+      try {
+        await allStarted.future.timeout(const Duration(seconds: 5));
+      } finally {
+        releaseFiles.complete();
+      }
+      expect((await pending).verdict, isNotNull);
+      expect((await resolver.resolve(release)).verdict, isNotNull);
+      expect((tagReads, downloads), (1, 3));
+      now = _d0.add(const Duration(days: 15));
+      expect((await resolver.resolve(release)).fallbackReason, 'expired');
+      expect(
+        (tagReads, downloads),
+        (2, 3),
+        reason: 'cached bytes still undergo time and state checks',
+      );
+    },
+  );
 }

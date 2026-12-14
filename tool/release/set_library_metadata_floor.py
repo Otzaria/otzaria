@@ -5,11 +5,12 @@
   set_library_metadata_floor.py --from-ledger    N = the latest verified ledger sequence (needs gh)
   set_library_metadata_floor.py --check          fail unless the generated file matches the source file
 
-The release workflow runs --from-ledger before `flutter build`; a floor only ever rises.
+Run --from-ledger before explicitly enabling a ledger consumer; a floor only ever rises.
 """
 import argparse
-import subprocess
 import sys
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,6 +39,8 @@ def read_source(path: Path = SOURCE) -> int:
 
 
 def write(sequence: int, source: Path = SOURCE, generated: Path = GENERATED) -> None:
+    if type(sequence) is not int or not 0 <= sequence <= MAX_SEQUENCE:
+        raise SystemExit("sequence out of range")
     if source.exists() and sequence < read_source(source):
         raise SystemExit("refusing to lower the floor")
     source.write_text(f"{sequence}\n", encoding="utf-8", newline="\n")
@@ -49,17 +52,23 @@ def check(source: Path = SOURCE, generated: Path = GENERATED) -> bool:
 
 
 def latest_ledger_sequence(repo: str = "Otzaria/otzaria-library-metadata") -> int:
-    out = subprocess.run(
-        ["gh", "release", "view", "--repo", repo, "--json", "tagName", "--jq", ".tagName"],
-        check=True, capture_output=True, text=True,
-    ).stdout.strip()
-    if not out.startswith("meta-") or not out[5:].isdigit():
-        raise SystemExit(f"unexpected latest ledger tag {out!r}")
-    return int(out[5:])
+    from ledger.ledger_publish import Gh, latest_verified, pins
+    pinned, revoked = pins()
+    with tempfile.TemporaryDirectory() as directory:
+        document, empty = latest_verified(
+            Gh(), repo, "Otzaria/otzaria", now=datetime.now(timezone.utc),
+            pinned=pinned, revoked=revoked, work=Path(directory))
+    if empty or document is None:
+        raise SystemExit("the ledger has no verified issuance; leave consumers disabled")
+    return document["sequence"]
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Consumers stay disabled by default. For an opt-in Windows assistant build, pass the verified "
+               "positive floor as /DLedgerMinimumSequence=N together with /DLedgerMetadata=1. "
+               "For a Dart consumer, regenerate the source before compiling. This tool does not enable "
+               "repository settings or publish a release.")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--sequence", type=int)
     group.add_argument("--from-ledger", action="store_true")

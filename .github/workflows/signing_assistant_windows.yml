@@ -223,7 +223,7 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP\verifier\otzaria_verify.exe" $defaultVerifier -Force
           Invoke-Iscc 'strict-dev' @('/DDevVerifyDump=1')
           # 5. the optional library-metadata step (LedgerMetadata) must compile; it is off in production builds
-          Invoke-Iscc 'strict-dev-ledger' @('/DDevVerifyDump=1', '/DLedgerMetadata=1')
+          Invoke-Iscc 'strict-dev-ledger' @('/DDevVerifyDump=1', '/DLedgerMetadata=1', '/DLedgerMinimumSequence=5')
           Remove-Item $defaultVerifier -Force
 
       - name: The real verifier honours the library-metadata exit codes the assistant relies on
@@ -240,11 +240,17 @@ jobs:
           if ($LASTEXITCODE -ne 20) { throw "tampered document: exit $LASTEXITCODE, expected 20" }
           $global:LASTEXITCODE = 0
 
+      - name: The ledger changes download selection only after durable verification
+        run: |
+          python tool/verify/library_metadata_smoke_test.py --verifier "$env:RUNNER_TEMP\verifier\otzaria_verify.exe" --fixtures "$env:RUNNER_TEMP\fx"
+          if ($LASTEXITCODE -ne 0) { throw 'ledger download selection failed' }
+
       - name: Drive the compiled assistants against the signed fixtures
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'assistants'
           ./tool/verify/windows_assistant/run_dev_verify.ps1 `
             -StrictExe (Join-Path $out 'strict-dev.exe') -EmptyExe (Join-Path $out 'empty-dev.exe') `
+            -LedgerExe (Join-Path $out 'strict-dev-ledger.exe') `
             -Fixtures (Join-Path $env:RUNNER_TEMP 'fx') -Work (Join-Path $env:RUNNER_TEMP 'assistant-work')
           if ($LASTEXITCODE -ne 0) { throw 'assistant verification scenarios failed' }
 

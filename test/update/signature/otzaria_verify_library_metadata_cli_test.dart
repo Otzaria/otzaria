@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/update/library_metadata_store.dart';
 
 import '../../../tool/verify/otzaria_verify.dart' as cli;
 
@@ -40,6 +41,8 @@ Future<({int code, Map<String, dynamic> json})> _run({
       '0.9.98.3+809',
       '--now',
       now,
+      '--minimum-sequence',
+      '1',
       if (state != null) ...['--state', state],
       if (offline) '--offline',
       ...extra,
@@ -144,4 +147,74 @@ void main() {
     final r = await _run(extra: ['--minimum-sequence', '6']);
     expect((r.code, r.json['code']), (20, 'below-floor'));
   });
+
+  test('a zero floor does not permit automatic use', () async {
+    final result = await _run(state: state, extra: ['--minimum-sequence', '0']);
+    expect(result.code, 0);
+    expect(result.json['allowAutomaticUpdate'], isFalse);
+  });
+
+  test(
+    'without durable state an authentic document cannot drive selection',
+    () async {
+      final result = await _run();
+      expect(result.code, 0);
+      expect(result.json['allowAutomaticUpdate'], isFalse);
+    },
+  );
+
+  test('concurrent CLI calls share the state transaction', () async {
+    final outcomes = await Future.wait([
+      _run(document: 'docs/d7-update.json', state: state),
+      _run(state: state),
+    ]);
+    expect(outcomes.first.code, 0);
+    expect(outcomes.last.code, anyOf(0, cli.exitLibraryMetadataRejected));
+    expect(
+      (await LibraryMetadataStateStore(File(state)).read('0.9.98.3+809'))!
+          .sequence,
+      7,
+    );
+  });
+
+  test('a ledger tag must match the authenticated sequence', () async {
+    final result = await _run(state: state, extra: ['--ledger-tag', 'meta-7']);
+    expect((result.code, result.json['code']), (20, 'tag-mismatch'));
+    expect(File(state).existsSync(), isFalse);
+  });
+
+  test(
+    'invalid floors and unconfigured automatic selection fail explicitly',
+    () async {
+      for (final value in ['-1', 'invalid', '9007199254740992']) {
+        expect(
+          (await _run(extra: ['--minimum-sequence', value])).code,
+          cli.exitUsage,
+        );
+      }
+      final output = '${temp.path}/selected.json';
+      expect(
+        (await _run(state: state, extra: ['--output-manifest', output])).code,
+        cli.exitUsage,
+      );
+      expect(File(output).existsSync(), isFalse);
+      expect(File(state).existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'help explains the explicit opt-in and persistent-state contract',
+    () async {
+      final out = StringBuffer();
+      final code = await cli.run(
+        ['library-metadata', '--help'],
+        out: out,
+        err: StringBuffer(),
+      );
+      expect(code, 0);
+      expect(out.toString(), contains('--output-manifest'));
+      expect(out.toString(), contains('LedgerMinimumSequence'));
+      expect(out.toString(), contains('Without --state'));
+    },
+  );
 }

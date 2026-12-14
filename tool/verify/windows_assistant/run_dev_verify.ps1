@@ -21,6 +21,7 @@ param(
   [Parameter(Mandatory)][string]$StrictExe,
   [Parameter(Mandatory)][string]$EmptyExe,
   [Parameter(Mandatory)][string]$Fixtures,
+  [string]$LedgerExe,
   # No spaces in the path: the assistant parses its own command line.
   [string]$Work = (Join-Path ([IO.Path]::GetTempPath()) 'assistant-verify-work')
 )
@@ -28,6 +29,7 @@ $ErrorActionPreference = 'Stop'
 $Fixtures = (Resolve-Path -LiteralPath $Fixtures).Path
 $StrictExe = (Resolve-Path -LiteralPath $StrictExe).Path
 $EmptyExe = (Resolve-Path -LiteralPath $EmptyExe).Path
+if ($LedgerExe) { $LedgerExe = (Resolve-Path -LiteralPath $LedgerExe).Path }
 if (Test-Path -LiteralPath $Work) { Remove-Item -LiteralPath $Work -Recurse -Force }
 New-Item -ItemType Directory -Path $Work | Out-Null
 $GoodTag = '1.0.0+5'
@@ -73,7 +75,8 @@ function New-Scenario {
 }
 
 function Invoke-Assistant {
-  param([string]$Exe, $S, [switch]$CacheProbe, [string]$CacheProfile)
+  param([string]$Exe, $S, [switch]$CacheProbe, [string]$CacheProfile,
+    [string]$LedgerDir, [string]$LedgerTag, [string]$LedgerState)
   $result = Join-Path $S.Dir 'result.txt'
   if (Test-Path -LiteralPath $result) { Remove-Item -LiteralPath $result }
   $log = Join-Path $S.Dir 'setup.log'
@@ -84,6 +87,9 @@ function Invoke-Assistant {
   else { $argList += "/DevCache=$($S.Cache)" }
   if ($S.Run) { $argList += "/DevRun=$($S.Run)" }
   if ($CacheProbe) { $argList += '/DevCacheProbe=1' }
+  if ($LedgerDir) {
+    $argList += @("/DevLedgerDir=$LedgerDir", "/DevLedgerTag=$LedgerTag", "/DevLedgerState=$LedgerState")
+  }
   $p = Start-Process -FilePath $Exe -ArgumentList $argList -PassThru
   if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "$($S.Name): the assistant did not finish in 180 s" }
   $values = @{}
@@ -309,6 +315,39 @@ Assert-That 'a new cache is marked and accepts a lease' (
 $r = Invoke-Assistant -Exe $EmptyExe -S $s -CacheProbe -CacheProfile $profile
 Assert-That 'a previously marked cache is reopened' (
   $r['done'] -eq '1' -and $r['lease'] -eq 'ok' -and $r['released'] -eq 'ok')
+
+if ($LedgerExe) {
+  $ledgerState = Join-Path $Work 'ledger-state.json'
+  $seenSix = $false
+  foreach ($sequence in 5, 6, 5, 7, 8, 4) {
+    $name = "ledger-$sequence-$([Guid]::NewGuid().ToString('N').Substring(0, 6))"
+    $scenario = New-Scenario $name
+    $ledgerDir = Join-Path $Fixtures "ledger/meta-$sequence"
+    $result = Invoke-Assistant -Exe $LedgerExe -S $scenario -LedgerDir $ledgerDir -LedgerTag "meta-$sequence" -LedgerState $ledgerState
+    $accepted = $sequence -eq 6 -or ($sequence -eq 5 -and -not $seenSix)
+    $expectedCode = if ($accepted) { '0' } elseif ($sequence -eq 7) { '21' } else { '20' }
+    $expectedCount = if ($accepted) { '5' } else { '4' }
+    Assert-That "$name selects only accepted metadata" (
+      $result['done'] -eq '1' -and $result['load'] -eq 'ok' -and
+      $result['ledger.code'] -eq $expectedCode -and $result['components'] -eq $expectedCount)
+    if ($accepted) {
+      $sha = (Get-FileHash (Join-Path $ledgerDir 'semantic-model.bin') -Algorithm SHA256).Hash.ToLowerInvariant()
+      Assert-That "$name uses the signed asset hash in the parsed component" (
+        $result['component.4'] -eq 'semantic-model' -and $result['asset.4'] -eq "semantic-model.bin:$sha")
+    }
+    if ($sequence -eq 6) { $seenSix = $true }
+    $stored = Get-Content -LiteralPath $ledgerState -Raw | ConvertFrom-Json
+    $expectedSequence = if ($seenSix) { 6 } else { 5 }
+    Assert-That "$name keeps the durable maximum" ($stored.releases.$GoodTag.sequence -eq $expectedSequence)
+  }
+  $scenario = New-Scenario 'ledger-disabled'
+  $unusedState = Join-Path $Work 'ledger-disabled-state.json'
+  $result = Invoke-Assistant -Exe $StrictExe -S $scenario -LedgerDir (Join-Path $Fixtures 'ledger/meta-6') -LedgerTag 'meta-6' -LedgerState $unusedState
+  Assert-That 'disabled ledger performs no fetch or state write' (
+    $result['load'] -eq 'ok' -and $result['components'] -eq '4' -and
+    $result['ledger.code'] -eq '-1' -and $result['ledger.fetches'] -eq '0' -and
+    -not (Test-Path -LiteralPath $unusedState))
+}
 
 Write-Host ''
 Write-Host '=== summary ==='

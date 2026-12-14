@@ -95,8 +95,8 @@
 | כרטיס המסדים: צ'יפ מקור העדכונים, שורת העדכון, דיאלוג האישור, סיכום הצירוף | `test/attached_libraries/update/attached_library_update_panel_test.dart` |
 | כלי המפרסם `tool/personal_db_update.dart` (keygen/pack/sign/verify, הלוך-חזור עם zstd) ודיווח המאמת על שדות העדכון | `test/tool/personal_db_update_tool_test.dart` |
 | מסמך מטא-דאטה חתום של הספרייה (יומן): כללי sequence/חידוש/rollback/equivocation, שעון ופקיעה, אופליין, וקטורים משותפים לפייתון ולדארט | `test/update/signature/library_metadata_test.dart`, `tool/release/test_library_metadata.py` |
-| שירות המטא-דאטה בלקוח ומצב לכל גרסה (נפילה למניפסט הקבוע, אופליין, מצב פגום) | `test/update/library_metadata_service_test.dart` |
-| פקודת `library-metadata` של `otzaria_verify` (קוד יציאה, מצב, אזהרה אופליין) | `test/update/signature/otzaria_verify_library_metadata_cli_test.dart` |
+| שירות המטא-דאטה ומצב לכל גרסה (מטמון, רצף מרבי ונעילה בין תהליכים) | `test/update/library_metadata_service_test.dart`, `test/update/library_metadata_store_test.dart`, `tool/release/test_library_metadata_state.py` |
+| פקודת `library-metadata` ובחירת הורדות מאומתת במסייע | `test/update/signature/otzaria_verify_library_metadata_cli_test.dart`, `test/update/signature/library_metadata_manifest_test.dart`, `tool/verify/library_metadata_smoke_test.py` |
 | מפרסם היומן (תכנון בלי מפתח, הקצאת sequence דרך תג, עצירה בקול על latest לא מאומת) | `tool/release/ledger/test_ledger_publish.py` |
 
 **Search**

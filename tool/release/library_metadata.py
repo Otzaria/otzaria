@@ -3,7 +3,7 @@
 
 Replaces re-signing the permanent release manifest: what changes after a build (the library release
 tag and the semantic components) lives in one small document that is issued by a dedicated ledger
-repository, one immutable release per issuance. See docs/security/library-sync-immutable.md, 3.3-3.6.
+repository, one immutable release per issuance.
 
     library_metadata.py content --manifest otzaria-release-manifest.json     # -> {libraryReleaseTag, components}
     library_metadata.py plan    --latest latest.json --content content.json  # issue or not, and why
@@ -26,6 +26,8 @@ import re
 import shutil
 import sys
 import tempfile
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -367,19 +369,77 @@ def next_sequence(latest_sequence: int | None, existing_tag_numbers) -> int:
 # --- client state file ------------------------------------------------------------------------
 
 def load_state(path: Path | None) -> dict:
-    if path is None or not Path(path).is_file():
+    if path is None:
         return {"schemaVersion": 1, "releases": {}}
-    state = json.loads(Path(path).read_text(encoding="utf-8"))
-    if state.get("schemaVersion") != 1 or not isinstance(state.get("releases"), dict):
-        raise ValueError("unknown client state file")
+    try:
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {"schemaVersion": 1, "releases": {}}
+    if not isinstance(state, dict) or state.get("schemaVersion") != 1 or not isinstance(state.get("releases"), dict):
+        return {"schemaVersion": 1, "releases": {}}
     return state
 
 
+_state_mutexes: dict[str, threading.RLock] = {}
+
+
+def _replace_state(path: Path, state: dict) -> None:
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", dir=path.parent,
+                                         prefix=path.name + ".", suffix=".tmp", delete=False) as output:
+            temporary = Path(output.name)
+            output.write(json.dumps(state, sort_keys=True, indent=1) + "\n")
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+@contextmanager
+def state_transaction(path: Path | None):
+    if path is None:
+        yield load_state(None)
+        return
+    path = Path(path).resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    mutex = _state_mutexes.setdefault(str(path), threading.RLock())
+    with mutex, path.with_name(path.name + ".lock").open("a+b") as lock:
+        # Match Dart's one-byte record lock; flock does not coordinate with lockf.
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.lockf(lock, fcntl.LOCK_EX, 1, 0, os.SEEK_SET)
+        try:
+            state = load_state(path)
+            before = json.dumps(state, sort_keys=True)
+            yield state
+            if json.dumps(state, sort_keys=True) != before:
+                _replace_state(path, state)
+        finally:
+            if os.name == "nt":
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def save_state(path: Path, state: dict) -> None:
-    path = Path(path)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps(state, sort_keys=True, indent=1) + "\n", encoding="utf-8", newline="\n")
-    os.replace(temporary, path)
+    with state_transaction(path) as current:
+        for app_tag, incoming in state["releases"].items():
+            stored = current["releases"].get(app_tag)
+            if stored is not None:
+                if incoming["sequence"] < stored["sequence"]:
+                    raise Rejected("rollback", "refusing to lower the stored sequence")
+                if incoming["sequence"] == stored["sequence"] and any(
+                    incoming[key] != stored[key] for key in ("documentDigest", "contentDigest", "notAfter")
+                ):
+                    raise Rejected("equivocation", "refusing a different document at the stored sequence")
+                incoming = dict(incoming, highWaterIssuedAt=max(incoming["highWaterIssuedAt"], stored["highWaterIssuedAt"]))
+            current["releases"][app_tag] = incoming
 
 
 # --- command line -----------------------------------------------------------------------------
@@ -449,21 +509,27 @@ def cmd_sign(args) -> int:
 
 def cmd_verify(args) -> int:
     state_file = Path(args.state) if args.state else None
-    states = load_state(state_file)
+    from release.set_library_metadata_floor import read_source
+    if args.minimum_sequence < 0 or args.minimum_sequence > MAX_SEQUENCE:
+        raise ValueError("minimum sequence must be a non-negative safe integer")
+    minimum_sequence = max(args.minimum_sequence, read_source())
     try:
         pinned, revoked = _pinned(args)
-        verdict = verify_files(
-            document=Path(args.document), key_file=Path(args.key_file), sums=Path(args.sums),
-            sums_key_file=Path(args.sums_key_file), manifest=Path(args.manifest), app_tag=args.app_tag, pinned=pinned,
-            state=states["releases"].get(args.app_tag), now=_now(args.now), offline=args.offline,
-            minimum_sequence=args.minimum_sequence, revoked_subkeys=revoked)
+        with state_transaction(state_file) as states:
+            verdict = verify_files(
+                document=Path(args.document), key_file=Path(args.key_file), sums=Path(args.sums),
+                sums_key_file=Path(args.sums_key_file), manifest=Path(args.manifest), app_tag=args.app_tag, pinned=pinned,
+                state=states["releases"].get(args.app_tag), now=_now(args.now), offline=args.offline,
+                minimum_sequence=minimum_sequence, revoked_subkeys=revoked)
+            if verdict.result == "accepted" and verdict.state is not None:
+                states["releases"][args.app_tag] = verdict.state
     except Rejected as error:
         print(json.dumps({"result": "rejected", "code": error.code, "detail": error.detail}))
         return 1
-    if verdict.result == "accepted" and verdict.state is not None and state_file is not None:
-        states["releases"][args.app_tag] = verdict.state
-        save_state(state_file, states)
-    print(json.dumps(verdict.as_json()))
+    result = verdict.as_json()
+    if state_file is None or minimum_sequence == 0:
+        result["allowAutomaticUpdate"] = False
+    print(json.dumps(result))
     return 0 if verdict.result == "accepted" else 3
 
 
@@ -495,10 +561,10 @@ def main(argv=None) -> int:
     for name in ("document", "key-file", "sums", "sums-key-file", "manifest", "app-tag"):
         p.add_argument("--" + name, required=True)
     p.add_argument("--fingerprint", action="append", default=[])
-    p.add_argument("--state")
+    p.add_argument("--state", help="persistent client state shared by callers; required for automatic use")
     p.add_argument("--now")
     p.add_argument("--offline", action="store_true")
-    p.add_argument("--minimum-sequence", type=int, default=0)
+    p.add_argument("--minimum-sequence", type=int, default=0, help="may raise the checked-in floor, never lower it")
     p.set_defaults(run=cmd_verify)
     args = parser.parse_args(argv)
     try:

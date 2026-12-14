@@ -27,6 +27,8 @@ const String kLibraryMetadataAsset = 'otzaria-library-metadata.json';
 const String kLibraryMetadataSignatureAsset =
     'otzaria-library-metadata.json.asc';
 const String kLibraryMetadataKeyAsset = 'otzaria-release-signing-key.asc';
+const String kLibraryMetadataPermanentManifestAsset =
+    'otzaria-release-manifest.json';
 
 const int kLibraryMetadataSchemaVersion = 1;
 const int kMaxLibraryMetadataBytes = 1024 * 1024;
@@ -42,6 +44,7 @@ enum LibraryMetadataRejection {
   wrongAppRelease('wrong-app-release'),
   wrongSums('wrong-sums'),
   wrongManifest('wrong-manifest'),
+  wrongLedgerTag('tag-mismatch'),
   contentDigest('content-digest'),
   lifetime('lifetime'),
   futureIssuedAt('future-issued-at'),
@@ -518,6 +521,7 @@ LibraryMetadataVerdict verifyLibraryMetadata({
   int minimumSequence = 0,
   Iterable<String> revokedSubkeys = const [],
   DateTime? minimumKeyUpdate,
+  String? ledgerTag,
 }) {
   final pins = normalizePins(pinnedFingerprints);
   final Map<String, String> listed;
@@ -545,6 +549,12 @@ LibraryMetadataVerdict verifyLibraryMetadata({
     _reject(LibraryMetadataRejection.badSignature, e.detail);
   }
   final parsed = LibraryMetadataDocument.parse(document);
+  if (ledgerTag != null && ledgerTag != 'meta-${parsed.sequence}') {
+    _reject(
+      LibraryMetadataRejection.wrongLedgerTag,
+      'the ledger tag does not match the signed sequence',
+    );
+  }
   if (parsed.project != kReleaseProject ||
       parsed.repository != kReleaseRepository ||
       parsed.appReleaseTag != appTag) {
@@ -561,7 +571,7 @@ LibraryMetadataVerdict verifyLibraryMetadata({
   }
   final actual = sha256Hex(manifest);
   if (parsed.permanentManifestDigest != actual ||
-      listed['otzaria-release-manifest.json'] != actual) {
+      listed[kLibraryMetadataPermanentManifestAsset] != actual) {
     _reject(
       LibraryMetadataRejection.wrongManifest,
       'the permanent manifest is not the bound, signed one',

@@ -1,92 +1,135 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:otzaria/update/signature/library_metadata.dart';
+import 'signature/library_metadata.dart';
 
-/// Persists [LibraryMetadataState] per application release tag in one small JSON file (the same
-/// layout as the Python verifier's `--state`). The state never travels with a download.
-///
-/// A missing or damaged file means "nothing seen yet": the built-in sequence floor still applies.
-/// A write never lowers a stored sequence, whatever the caller does.
+/// מצב אימות מקומי לכל גרסת תוכנה, משותף לאפליקציה ולמאמת העצמאי.
 class LibraryMetadataStateStore {
   LibraryMetadataStateStore(this.file);
 
   final File file;
-  Future<void> _queue = Future<void>.value();
+  static final _queues = <String, Future<void>>{};
 
-  Future<Map<String, Object?>> _readAll() async {
+  /// נקודת עצירה לבדיקת התאוששות לפני ההחלפה האטומית.
+  Future<void> Function()? beforeRename;
+
+  Future<Map<String, Object?>> _readAll(File source) async {
     try {
-      final decoded = jsonDecode(await file.readAsString());
+      final decoded = jsonDecode(await source.readAsString());
       if (decoded is Map &&
           decoded['schemaVersion'] == 1 &&
           decoded['releases'] is Map) {
         return Map<String, Object?>.from(decoded['releases'] as Map);
       }
-    } on Object {
-      // missing or damaged: treated as empty
+    } on FormatException {
+      // קובץ פגום אינו מבטל את רצפת הרצף המובנית.
+    } on FileSystemException catch (error) {
+      if (error.osError?.errorCode != 2 && error.osError?.errorCode != 3) {
+        rethrow;
+      }
     }
     return <String, Object?>{};
   }
 
   Future<LibraryMetadataState?> read(String appTag) async =>
-      LibraryMetadataState.tryFromJson((await _readAll())[appTag]);
+      LibraryMetadataState.tryFromJson((await _readAll(file))[appTag]);
 
-  /// Runs between writing the temporary file and renaming it: tests use it to simulate a crash.
-  @visibleForTesting
-  Future<void> Function()? beforeRename;
+  Future<void> write(String appTag, LibraryMetadataState state) =>
+      _locked((target) async {
+        final all = await _readAll(target);
+        final stored = LibraryMetadataState.tryFromJson(all[appTag]);
+        final next = _advance(appTag, stored, state);
+        if (next == stored) return;
+        all[appTag] = next.toJson();
+        await _replace(target, all);
+      });
 
-  /// The read-modify-write is serialised inside the process by a queue and across processes by an
-  /// exclusive lock on a sibling file. The state is replaced atomically (temporary file, flush, rename), so a
-  /// crash leaves the old state or the new one, never a torn file.
-  Future<void> write(String appTag, LibraryMetadataState state) {
-    final next = _queue.then((_) => _writeLocked(appTag, state));
-    _queue = next.catchError((Object _) {});
-    return next;
+  /// האימות מול הרצף האחרון והשמירה נעשים באותה עסקה.
+  Future<LibraryMetadataVerdict> accept(
+    String appTag,
+    LibraryMetadataVerdict Function(LibraryMetadataState? stored) verify,
+  ) => _locked((target) async {
+    final all = await _readAll(target);
+    final stored = LibraryMetadataState.tryFromJson(all[appTag]);
+    final verdict = verify(stored);
+    final state = verdict.state;
+    if (state != null && state != stored) {
+      all[appTag] = _advance(appTag, stored, state).toJson();
+      await _replace(target, all);
+    }
+    return verdict;
+  });
+
+  static LibraryMetadataState _advance(
+    String appTag,
+    LibraryMetadataState? stored,
+    LibraryMetadataState state,
+  ) {
+    if (stored == null) return state;
+    if (state.sequence < stored.sequence) {
+      throw StateError('refusing to lower the stored sequence of $appTag');
+    }
+    if (state.sequence == stored.sequence &&
+        (state.documentDigest != stored.documentDigest ||
+            state.contentDigest != stored.contentDigest ||
+            state.notAfter != stored.notAfter)) {
+      throw StateError(
+        'refusing a different document with the stored sequence of $appTag',
+      );
+    }
+    return LibraryMetadataState(
+      sequence: state.sequence,
+      documentDigest: state.documentDigest,
+      contentDigest: state.contentDigest,
+      notAfter: state.notAfter,
+      highWaterIssuedAt:
+          stored.highWaterIssuedAt.compareTo(state.highWaterIssuedAt) > 0
+          ? stored.highWaterIssuedAt
+          : state.highWaterIssuedAt,
+    );
   }
 
-  Future<void> _writeLocked(String appTag, LibraryMetadataState state) async {
+  Future<T> _locked<T>(Future<T> Function(File target) action) async {
     await file.parent.create(recursive: true);
-    final lock = await File('${file.path}.lock').open(mode: FileMode.append);
+    final parent = await file.parent.resolveSymbolicLinks();
+    final name = file.absolute.uri.normalizePath().pathSegments.last;
+    final target = File('$parent${Platform.pathSeparator}$name');
+    final key = target.path;
+    // נעילות POSIX משותפות לתהליך; התור משותף לכל המופעים באותו isolate.
+    final previous = _queues[key] ?? Future<void>.value();
+    final pending = previous.then((_) async {
+      final lock = await File('$key.lock').open(mode: FileMode.append);
+      try {
+        await lock.lock(FileLock.blockingExclusive, 0, 1);
+        return await action(target);
+      } finally {
+        await lock.close();
+      }
+    });
+    final tail = pending.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    _queues[key] = tail;
     try {
-      await lock.lock(FileLock.blockingExclusive);
-      final all = await _readAll();
-      final stored = LibraryMetadataState.tryFromJson(all[appTag]);
-      if (stored != null) {
-        if (stored.sequence > state.sequence) {
-          throw StateError('refusing to lower the stored sequence of $appTag');
-        }
-        if (stored.sequence == state.sequence &&
-            stored.documentDigest != state.documentDigest) {
-          throw StateError(
-            'refusing a different document with the stored sequence of $appTag',
-          );
-        }
-      }
-      all[appTag] = state.toJson();
-      final temporary = File('${file.path}.$pid.tmp');
-      try {
-        await temporary.writeAsString(
-          '${jsonEncode({'schemaVersion': 1, 'releases': all})}\n',
-          flush: true,
-        );
-        await beforeRename?.call();
-        await temporary.rename(file.path);
-      } on Object {
-        try {
-          if (temporary.existsSync()) temporary.deleteSync();
-        } on Object {
-          // best effort
-        }
-        rethrow;
-      }
+      return await pending;
     } finally {
-      try {
-        await lock.unlock();
-      } on Object {
-        // closing releases the lock anyway
-      }
-      await lock.close();
+      if (identical(_queues[key], tail)) _queues.remove(key);
+    }
+  }
+
+  Future<void> _replace(File target, Map<String, Object?> releases) async {
+    final temporaryDir = await target.parent.createTemp('.library-metadata-');
+    final temporary = File('${temporaryDir.path}/state.tmp');
+    try {
+      await temporary.writeAsString(
+        '${jsonEncode({'schemaVersion': 1, 'releases': releases})}\n',
+        flush: true,
+      );
+      await beforeRename?.call();
+      await temporary.rename(target.path);
+    } finally {
+      await temporaryDir.delete(recursive: true);
     }
   }
 }

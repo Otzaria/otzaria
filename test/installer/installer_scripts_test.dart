@@ -3252,7 +3252,7 @@ void main() {
       // ושל מחברי זמננו: רשימת ה-release ומניפסט החלקים, שהם מקור ה-hash שלו.
       expect(
         RegExp(r'FetchToTemp\(').allMatches(script).length,
-        7,
+        8,
         reason:
             'רק רשימות ה-release והמניפסטים יורדים בלי hash, וקובצי החתימה '
             '(FetchSignatureAsset ו-FetchLedgerAsset, מסמך המטא-דאטה של הספרייה): '

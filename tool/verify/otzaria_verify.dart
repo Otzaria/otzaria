@@ -26,6 +26,7 @@
 ///         --document otzaria-library-metadata.json [--document-sig <f>] --document-key <key block>
 ///         --sums SHA256SUMS [--sums-sig <f>] --sums-key <key block> --manifest otzaria-release-manifest.json
 ///         --app-tag <release tag> [--state <file>] [--offline] [--minimum-sequence <n>]
+///         [--ledger-tag meta-N] [--output-manifest <new file>]
 ///
 /// Checks the signed library metadata document of the ledger against the PERMANENT release it is bound to.
 /// Exit 0 accepted (read `freshness` and `allowAutomaticUpdate`), 20 rejected, 21 ignored (expired while
@@ -50,10 +51,12 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
 
+import '../../lib/update/library_metadata_store.dart';
 import '../../lib/update/signature/library_metadata.dart';
 import '../../lib/update/signature/openpgp.dart' show OpenPgpException;
 import '../../lib/update/signature/release_data.dart';
 import '../../lib/update/signature/trusted_release_keys.dart';
+import 'library_metadata_manifest.dart';
 
 const int exitOk = 0;
 const int exitUsage = 2;
@@ -402,17 +405,51 @@ Future<int> run(
 const int exitLibraryMetadataRejected = 20;
 const int exitLibraryMetadataExpired = 21;
 
-int _runLibraryMetadata(
+Future<int> _runLibraryMetadata(
   List<String> args, {
   required StringSink out,
   required StringSink err,
   required Map<String, String> environment,
   required Iterable<String> revokedSubkeys,
   required int minimumKeyUpdateSeconds,
-}) {
+}) async {
   int finish(Map<String, Object?> json, int code) {
     out.writeln(jsonEncode(json));
     return code;
+  }
+
+  if (args.length == 1 && args.single == '--help') {
+    out.writeln(
+      '''usage: otzaria_verify library-metadata
+  --fingerprint HEX (repeatable; alternatively OTZARIA_PINNED_FINGERPRINTS)
+  --document FILE [--document-sig FILE.asc] --document-key FILE
+  --sums FILE [--sums-sig FILE.asc] --sums-key FILE
+  --manifest otzaria-release-manifest.json --app-tag TAG
+  [--state FILE] [--minimum-sequence N] [--ledger-tag meta-N]
+  [--output-manifest NEW_FILE] [--offline] [--now UTC_TIMESTAMP]
+
+The command is offline: callers download each issuance from one fixed meta-N tag.
+Signature pins, the permanent release binding and the compiled sequence floor apply.
+--minimum-sequence may raise the compiled floor, never lower it.
+--state is persistent client state outside the download folder; share this path
+between callers. Verification and persistence use the same cross-process lock.
+Without --state the result is authenticity only: allowAutomaticUpdate is false.
+--offline never permits automatic selection, including for an unexpired document.
+
+--output-manifest opts into download selection. It requires online mode, --state,
+--ledger-tag and a positive sequence floor. It writes a new manifest only after
+verification and durable state storage; only compatible semantic components change.
+Keep the original manifest for subsequent verification of application binaries.
+No output file is written on rejection. Exit 0 = accepted, 20 = rejected,
+21 = expired online, 2 = usage, 3 = input/output failure.
+
+Windows assistant builds opt in with /DLedgerMetadata=1 and a positive
+/DLedgerMinimumSequence=N. Prepare N using
+python tool/release/set_library_metadata_floor.py --from-ledger.
+The ledger must already exist and publish signed immutable issuances. These options
+do not create a repository, enable a workflow, or change production settings.''',
+    );
+    return exitOk;
   }
 
   final pins = <String>[];
@@ -433,6 +470,8 @@ int _runLibraryMetadata(
     '--app-tag',
     '--state',
     '--minimum-sequence',
+    '--ledger-tag',
+    '--output-manifest',
     '--now',
   };
   try {
@@ -472,56 +511,94 @@ int _runLibraryMetadata(
   final appTag = values['--app-tag']!;
   final statePath = values['--state'];
   try {
+    final requestedFloor = values['--minimum-sequence'] == null
+        ? kMinimumLibraryMetadataSequence
+        : int.tryParse(values['--minimum-sequence']!);
+    if (requestedFloor == null ||
+        requestedFloor < 0 ||
+        requestedFloor > kMaxLibraryMetadataSequence) {
+      throw _Usage('--minimum-sequence must be a non-negative safe integer');
+    }
+    final minimumSequence = requestedFloor < kMinimumLibraryMetadataSequence
+        ? kMinimumLibraryMetadataSequence
+        : requestedFloor;
+    final outputPath = values['--output-manifest'];
+    if (outputPath != null) {
+      if (offline ||
+          statePath == null ||
+          minimumSequence == 0 ||
+          values['--ledger-tag'] == null) {
+        throw _Usage(
+          '--output-manifest requires online mode, --state, --ledger-tag and a positive sequence floor',
+        );
+      }
+      final output = File(outputPath).absolute.uri.normalizePath();
+      if (await File(outputPath).exists() ||
+          values.entries.any(
+            (entry) =>
+                entry.key != '--output-manifest' &&
+                entry.key != '--app-tag' &&
+                entry.key != '--ledger-tag' &&
+                entry.key != '--now' &&
+                entry.key != '--minimum-sequence' &&
+                File(entry.value).absolute.uri.normalizePath() == output,
+          )) {
+        throw _Usage('--output-manifest must name a new, separate file');
+      }
+    }
     final now = values['--now'] == null
         ? DateTime.now().toUtc()
         : DateTime.parse(values['--now']!).toUtc();
     final documentPath = values['--document']!;
     final sumsPath = values['--sums']!;
-    LibraryMetadataState? state;
-    var releases = <String, Object?>{};
-    if (statePath != null && File(statePath).existsSync()) {
-      try {
-        final decoded = jsonDecode(File(statePath).readAsStringSync());
-        if (decoded is Map &&
-            decoded['schemaVersion'] == 1 &&
-            decoded['releases'] is Map) {
-          releases = Map<String, Object?>.from(decoded['releases'] as Map);
-          state = LibraryMetadataState.tryFromJson(releases[appTag]);
-        }
-      } on FormatException {
-        // a damaged state file means "nothing seen yet"; the built-in floor still applies
-      }
-    }
-    final verdict = verifyLibraryMetadata(
-      document: _read(documentPath, kMaxLibraryMetadataBytes),
-      documentSignature: _read(
-        values['--document-sig'] ?? '$documentPath.asc',
-        kMaxSignatureBytes,
-      ),
-      documentKey: _read(values['--document-key']!, kMaxKeyBlockBytes),
-      sums: _read(sumsPath, kMaxSignedListBytes),
-      sumsSignature: _read(
-        values['--sums-sig'] ?? '$sumsPath.asc',
-        kMaxSignatureBytes,
-      ),
-      sumsKey: _read(values['--sums-key']!, kMaxKeyBlockBytes),
-      manifest: _read(values['--manifest']!, kMaxSignedListBytes),
-      appTag: appTag,
-      pinnedFingerprints: pins,
-      now: now,
-      state: state,
-      offline: offline,
-      minimumSequence:
-          int.tryParse(values['--minimum-sequence'] ?? '') ??
-          kMinimumLibraryMetadataSequence,
-      revokedSubkeys: revokedSubkeys,
-      minimumKeyUpdate: minimumKeyUpdateSeconds <= 0
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(
-              minimumKeyUpdateSeconds * 1000,
-              isUtc: true,
-            ),
+    final documentBytes = _read(documentPath, kMaxLibraryMetadataBytes);
+    final documentSignature = _read(
+      values['--document-sig'] ?? '$documentPath.asc',
+      kMaxSignatureBytes,
     );
+    final documentKey = _read(values['--document-key']!, kMaxKeyBlockBytes);
+    final sums = _read(sumsPath, kMaxSignedListBytes);
+    final sumsSignature = _read(
+      values['--sums-sig'] ?? '$sumsPath.asc',
+      kMaxSignatureBytes,
+    );
+    final sumsKey = _read(values['--sums-key']!, kMaxKeyBlockBytes);
+    final manifest = _read(values['--manifest']!, kMaxSignedListBytes);
+    Uint8List? selectedManifest;
+    LibraryMetadataVerdict verify(LibraryMetadataState? state) {
+      final verdict = verifyLibraryMetadata(
+        document: documentBytes,
+        documentSignature: documentSignature,
+        documentKey: documentKey,
+        sums: sums,
+        sumsSignature: sumsSignature,
+        sumsKey: sumsKey,
+        manifest: manifest,
+        appTag: appTag,
+        pinnedFingerprints: pins,
+        now: now,
+        state: state,
+        offline: offline,
+        minimumSequence: minimumSequence,
+        ledgerTag: values['--ledger-tag'],
+        revokedSubkeys: revokedSubkeys,
+        minimumKeyUpdate: minimumKeyUpdateSeconds <= 0
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(
+                minimumKeyUpdateSeconds * 1000,
+                isUtc: true,
+              ),
+      );
+      if (outputPath != null && !verdict.expired) {
+        selectedManifest = libraryMetadataManifest(manifest, verdict);
+      }
+      return verdict;
+    }
+
+    final verdict = statePath == null
+        ? verify(null)
+        : await LibraryMetadataStateStore(File(statePath))
+              .accept(appTag, verify);
     if (verdict.expired) {
       return finish({
         'ok': true,
@@ -529,14 +606,19 @@ int _runLibraryMetadata(
         'code': 'expired',
       }, exitLibraryMetadataExpired);
     }
-    if (statePath != null && verdict.state != null && verdict.state != state) {
-      releases[appTag] = verdict.state!.toJson();
-      final temporary = File('$statePath.tmp')
-        ..writeAsStringSync(
-          '${jsonEncode({'schemaVersion': 1, 'releases': releases})}\n',
-          flush: true,
-        );
-      temporary.renameSync(statePath);
+    if (outputPath != null && selectedManifest != null) {
+      final output = File(outputPath);
+      await output.parent.create(recursive: true);
+      final temporaryDir = await output.parent.createTemp(
+        '.library-selection-',
+      );
+      try {
+        final temporary = File('${temporaryDir.path}/manifest.json');
+        await temporary.writeAsBytes(selectedManifest!, flush: true);
+        await temporary.rename(output.path);
+      } finally {
+        await temporaryDir.delete(recursive: true);
+      }
     }
     final document = verdict.document!;
     return finish({
@@ -544,12 +626,22 @@ int _runLibraryMetadata(
       'result': 'accepted',
       'kind': verdict.kind!.name,
       'freshness': verdict.freshness!.code,
-      'allowAutomaticUpdate': verdict.allowAutomaticUpdate,
+      'allowAutomaticUpdate':
+          statePath != null &&
+          minimumSequence > 0 &&
+          verdict.allowAutomaticUpdate,
       'warning': verdict.warning,
       'sequence': document.sequence,
       'libraryReleaseTag': document.libraryReleaseTag,
       'components': document.components.length,
     }, exitOk);
+  } on _Usage catch (e) {
+    err.writeln(e.message);
+    return finish({
+      'ok': false,
+      'code': 'usage',
+      'detail': e.message,
+    }, exitUsage);
   } on LibraryMetadataException catch (e) {
     err.writeln('library metadata rejected (${e.code}): ${e.detail}');
     return finish({

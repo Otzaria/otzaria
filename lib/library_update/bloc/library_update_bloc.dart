@@ -20,7 +20,6 @@ import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
 import 'package:otzaria/library_update/services/library_db_locks.dart'
     show isSqliteBusy;
-import 'package:otzaria/update/library_metadata_service.dart';
 import 'package:otzaria/utils/text/byte_size_text.dart';
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
@@ -71,13 +70,6 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   /// נקרא אחרי כל בדיקת עדכון שהצליחה (גם "אין עדכון") — משמש לרישום
   /// חותמת הזמן שממנה נגזרת תדירות הבדיקה האוטומטית בעלייה.
   final void Function()? onCheckSucceeded;
-
-  /// בודק את מסמך המטא-דאטה החתום של הספרייה מול ההתקנה. best-effort, אחרי בדיקת רשת
-  /// שהצליחה בלבד; כשל משאיר את המניפסט הקבוע בתוקף. null — מדלגים.
-  final Future<LibraryMetadataOutcome> Function()? libraryMetadataCheck;
-
-  /// תוצאת הבדיקה האחרונה, או null אם לא רצה.
-  LibraryMetadataOutcome? lastLibraryMetadata;
 
   /// שעון — ניתן להזרקה לבדיקות ויסות ההתקדמות.
   final DateTime Function() _now;
@@ -136,7 +128,6 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     this.hasInternet = hasInternetConnection,
     this.isSourceReachable = isUpdateSourceReachable,
     this.onCheckSucceeded,
-    this.libraryMetadataCheck,
     DateTime Function()? now,
     ForegroundWork? foregroundWork,
     @visibleForTesting Duration companionStopLimit = const Duration(seconds: 2),
@@ -368,7 +359,6 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
       // החותמת מתזמנת את הבדיקה מהרשת בעלייה; בדיקה מהכונן אינה דוחה אותה.
       if (_source.fromNetwork) {
         onCheckSucceeded?.call();
-        unawaited(_refreshLibraryMetadata());
       }
       switch (plan.kind) {
         case LibraryUpdatePlanKind.none:
@@ -822,16 +812,6 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     ...state.appliedReleaseTags,
     ?plan.fullDbReleaseTag,
   ];
-
-  Future<void> _refreshLibraryMetadata() async {
-    final check = libraryMetadataCheck;
-    if (check == null) return;
-    try {
-      lastLibraryMetadata = await check();
-    } catch (e, st) {
-      _logUpdateError('libraryMetadata', e, st);
-    }
-  }
 
   /// מוודא שהקבצים הנלווים (קטלוג, מילון, ביוגרפיות) מעודכנים; best-effort.
   /// בריצה מהכונן הוא גם משחרר אותו בסיומם ([_releasesSourceAfterCompanions]).

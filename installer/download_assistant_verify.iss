@@ -14,13 +14,26 @@
   קבצים של מאגרים או תגים אחרים (הספרייה, מחברי זמננו) מאומתים רק דרך המניפסט החתום.
   אסור לכתוב כאן סוגריים מסולסלים בתוך הערות, ואסור לכתוב בהן את שם הקבוע של תיקיית הזמניים. }
 
+#ifdef LedgerMetadata
+  #ifndef LedgerMinimumSequence
+    #error LedgerMetadata requires LedgerMinimumSequence from a verified ledger issuance
+  #endif
+  #if LedgerMinimumSequence <= 0
+    #error LedgerMinimumSequence must be positive
+  #endif
+  #if PinnedFingerprints == ""
+    #error LedgerMetadata requires release signing fingerprints
+  #endif
+#endif
+
 var
   { מונים לבדיקות הפיתוח (DevVerifyDump): כמה פעמים הורץ המאמת וכמה קובצי חתימה נמשכו. }
   VerifierRuns, SignatureFetches: Integer;
   { קוד היציאה האחרון של המאמת: -1 לפני הריצה הראשונה, -2 כשאי אפשר היה להריץ אותו. }
   VerifierLastCode: Integer;
-  { תוצאת בדיקת מסמך המטא-דאטה של הספרייה (library-metadata): -1 לא נבדק, אחרת קוד היציאה. }
+  { קוד אימות המטא-דאטה; -1 כשלא נבדק. }
   LedgerCode: Integer;
+  LedgerFetches: Integer;
   { מפתח ה-CustomMessages של הכישלון האחרון באימות; ריק כשלא היה. }
   VerifyLastKey: String;
   { התג ש-ReadVerifiedManifest אימת. ריק כל עוד לא אומת: מצב מחמיר אינו פועל בלעדיו. }
@@ -159,11 +172,10 @@ begin
 end;
 
 #ifdef LedgerMetadata
-{ מסמך המטא-דאטה החתום של הספרייה (מאגר ledger נפרד). שלב best-effort שרץ רק אחרי שהמניפסט הקבוע אומת:
-  קוד 0 מתקבל, 20 נדחה, 21 פג תוקף ברשת, וכל קוד אחר, כולל כשל הורדה, משאיר את המניפסט הקבוע
-  בתוקף בדיוק כמו קודם. התוצאה נרשמת ביומן ובמשתנה LedgerCode ואינה משנה אילו קבצים יורדו. }
+{ הכשל משאיר את המניפסט הקבוע בתוקף; רק פלט טרי שנשמר עם state משנה את בחירת הרכיבים. }
 procedure FetchLedgerAsset(const Tag, Name, LocalName: String);
 begin
+  LedgerFetches := LedgerFetches + 1;
 #ifdef DevVerifyDump
   if DevParam('DevLedgerDir') <> '' then
   begin
@@ -186,7 +198,9 @@ begin
 #ifdef DevVerifyDump
   if DevParam('DevLedgerDir') <> '' then
   begin
-    Result := 'meta-dev';
+    Result := DevParam('DevLedgerTag');
+    if Result = '' then
+      RaiseException('DevLedgerTag must name the fixed issuance tag');
     exit;
   end;
 #endif
@@ -195,13 +209,28 @@ begin
     Result := JStr(Raw, 1, 'tag_name');
 end;
 
-procedure CheckLibraryMetadata();
+function LedgerStatePath(): String;
+begin
+  Result := ExpandConstant('{userappdata}\otzaria\library_metadata_state.json');
+#ifdef DevVerifyDump
+  if DevParam('DevLedgerDir') <> '' then
+  begin
+    Result := DevParam('DevLedgerState');
+    if Result = '' then
+      RaiseException('DevLedgerState is required for an isolated verification test');
+  end;
+#endif
+end;
+
+procedure CheckLibraryMetadata(var Raw: AnsiString);
 var
-  Dir, Tag: String;
+  Dir, Tag, StatePath, SelectedPath, Args: String;
+  Selected: AnsiString;
   SavedRuns, SavedCode: Integer;
 begin
   LedgerCode := -1;
   try
+    StatePath := LedgerStatePath();
     Tag := LatestLedgerTag();
     if Tag = '' then
       RaiseException('the ledger has no release');
@@ -216,7 +245,9 @@ begin
   { מונה הריצות והקוד האחרון שייכים לאימות המניפסט הקבוע ואינם משתנים בגלל שלב זה. }
   SavedRuns := VerifierRuns;
   SavedCode := VerifierLastCode;
-  LedgerCode := RunVerifier('library-metadata' + VerifierPins +
+  SelectedPath := Dir + 'ledger-selected-manifest.json';
+  DeleteFile(SelectedPath);
+  Args := 'library-metadata' + VerifierPins +
     ' --document "' + Dir + 'ledger.json"' +
     ' --document-sig "' + Dir + 'ledger.json.asc"' +
     ' --document-key "' + Dir + 'ledger-key.asc"' +
@@ -224,9 +255,20 @@ begin
     ' --sums-sig "' + Dir + SumsSigAssetName + '"' +
     ' --sums-key "' + Dir + KeyAssetName + '"' +
     ' --manifest "' + VerifiedManifestCopy + '"' +
-    ' --app-tag "' + VerifiedTag + '"');
-  VerifierRuns := SavedRuns;
-  VerifierLastCode := SavedCode;
+    ' --app-tag "' + VerifiedTag + '"' +
+    ' --ledger-tag "' + Tag + '"' +
+    ' --state "' + StatePath + '"' +
+    ' --minimum-sequence {#LedgerMinimumSequence}' +
+    ' --output-manifest "' + SelectedPath + '"';
+  try
+    LedgerCode := RunVerifier(Args);
+    if (LedgerCode = 0) and LoadStringFromFile(SelectedPath, Selected) then
+      Raw := Selected;
+  finally
+    VerifierRuns := SavedRuns;
+    VerifierLastCode := SavedCode;
+    DeleteFile(SelectedPath);
+  end;
   Log('DownloadAssistant: library metadata verifier code ' + IntToStr(LedgerCode));
 end;
 #endif
@@ -311,7 +353,7 @@ begin
     exit;
   end;
 #ifdef LedgerMetadata
-  CheckLibraryMetadata();
+  CheckLibraryMetadata(Raw);
 #endif
   Result := True;
 end;
@@ -589,6 +631,7 @@ begin
   SignatureFetches := 0;
   VerifierLastCode := -1;
   LedgerCode := -1;
+  LedgerFetches := 0;
   LoadErrorMsg := '';
   LoadErrorTech := '';
   StopRequested := False;
@@ -613,7 +656,12 @@ begin
   if Ok then
   begin
     for I := 0 to GetArrayLength(CompSelected) - 1 do
+    begin
       CompSelected[I] := True;
+      Text := Text + 'component.' + IntToStr(I) + '=' + CompId[I] + #10;
+    end;
+    for I := 0 to GetArrayLength(AssetName) - 1 do
+      Text := Text + 'asset.' + IntToStr(I) + '=' + AssetName[I] + ':' + AssetSha[I] + #10;
     { ההפעלה (RunInstaller) נבדקת לפני ההכנה: DevRun הוא הנתיב של RunAfterExe. }
     RunAfterExe := DevParam('DevRun');
     if RunAfterExe <> '' then
@@ -636,7 +684,8 @@ begin
 
   Text := Text + 'verifier.runs=' + IntToStr(VerifierRuns) + #10 +
     'signature.fetches=' + IntToStr(SignatureFetches) + #10 +
-    'ledger.code=' + IntToStr(LedgerCode) + #10 + 'done=1' + #10;
+    'ledger.code=' + IntToStr(LedgerCode) + #10 +
+    'ledger.fetches=' + IntToStr(LedgerFetches) + #10 + 'done=1' + #10;
   SaveStringToFile(DevParam('DevResult'), Utf8Encode(Text), False);
 end;
 #endif

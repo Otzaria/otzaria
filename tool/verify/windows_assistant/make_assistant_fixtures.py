@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -26,6 +27,7 @@ sys.path.insert(0, str(HERE.parent))  # tool/verify
 import make_fixtures as M  # noqa: E402
 from signing.release import assets as A  # noqa: E402
 from signing.release import sums as S  # noqa: E402
+from release import library_metadata as LM
 
 TAG, REPOSITORY = M.TAG, M.REPOSITORY
 FULL_PARTS = (b"windows full installer, part one....", b"windows full installer, part two....")
@@ -68,7 +70,7 @@ def split(component, kind, whole, parts, manifest, platform, architecture, fmt):
 
 def main():
     out = Path(sys.argv[1])
-    work = Path(tempfile.mkdtemp(prefix="otzaria-asm-fixtures-"))
+    work = Path(tempfile.mkdtemp(prefix="asm-"))
     try:
         main_keys, att_keys = work / "main", work / "attacker"
         primary = M.new_keys(main_keys)
@@ -89,6 +91,7 @@ def main():
 
         legacy = {
             "schemaVersion": 1, "releaseTag": TAG, "releaseVersion": "1.0.0",
+            "libraryReleaseTag": "v42-20261206004418",
             "components": [
                 single("otzaria-windows", "otzaria-windows.exe", "application", "windows", "x64", "exe",
                        FILES["otzaria-windows.exe"]),
@@ -104,6 +107,10 @@ def main():
                              "name": "zmanenu.zip", "size": 5, "sha256": "d" * 64}]},
             ],
         }
+        for index, component in enumerate(legacy["components"]):
+            component.update(description=component["id"], origin="built", installOrder=index, dependsOn=[])
+            if component["type"] == "library":
+                component["installedBy"] = ["otzaria-windows"]
         M.wt(out / "otzaria-release-manifest.json", json.dumps(legacy, indent=2, sort_keys=True) + "\n")
 
         def assets_of(names):
@@ -147,6 +154,32 @@ def main():
             M.sign(work / "h-main", out / name, out / (name + ".asc"))
         M.sign(work / "h-att", out / "SHA256SUMS", out / "SHA256SUMS.attacker.asc")
         M.sign(work / "h-main", out / "otzaria-release-manifest.json", out / "otzaria-release-manifest.json.asc")
+
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        for sequence in (4, 5, 6, 7, 8):
+            directory = out / "ledger" / f"meta-{sequence}"
+            directory.mkdir(parents=True)
+            library_tag = legacy["libraryReleaseTag"] if sequence != 8 else "v43-20261207000000"
+            payload = f"semantic model revision {sequence}".encode()
+            component = {
+                "id": "semantic-model", "name": "semantic model", "description": "test model",
+                "type": "semantic-model", "origin": "imported", "required": False,
+                "installOrder": 10, "downloadSize": len(payload), "dependsOn": [],
+                "compatibility": {"libraryReleaseTag": library_tag},
+                "assets": [{"kind": "single", "repository": "Otzaria/SeforimLibrary",
+                            "releaseTag": library_tag, "name": "semantic-model.bin",
+                            "size": len(payload), "sha256": M.sha(payload)}],
+            }
+            data = LM.build_document(
+                app_tag=TAG, sums=(out / A.SUMS_NAME).read_bytes(),
+                manifest=(out / A.LEGACY_MANIFEST).read_bytes(), sequence=sequence,
+                issued_at=now - timedelta(days=20) if sequence == 7 else now,
+                library_release_tag=library_tag, components=[component])
+            document = directory / LM.METADATA_NAME
+            document.write_bytes(data)
+            M.sign(work / "h-main", document, directory / (LM.METADATA_NAME + ".asc"))
+            shutil.copy(out / A.SIGNING_KEY_NAME, directory / A.SIGNING_KEY_NAME)
+            (directory / "semantic-model.bin").write_bytes(payload)
 
         tampered = json.loads(json.dumps(legacy))
         tampered["components"][0]["assets"][0]["sha256"] = "2" * 64
