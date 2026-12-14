@@ -2304,6 +2304,16 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       widget.onOpenSidebarTab!(kLinksTabIndex);
     }
 
+    final bloc = context.read<TextBookBloc>();
+    final commentatorsSelection = CommentatorsMenuSelection(
+      () => switch (bloc.state) {
+        TextBookLoaded(:final activeCommentators) => activeCommentators,
+        _ => const <String>[],
+      },
+      onSelectionAdjusted:
+          _paragraphCommentatorsCache.notifyCommentatorSelectionAdjusted,
+    );
+
     List<AppContextMenuEntry> buildLinksItems() =>
         buildParagraphLinksMenuChildren(
           links: readyLinks ?? currentLineLinks(),
@@ -2392,8 +2402,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               ? kParagraphCommentatorsMenuLabel
               : kSectionCommentatorsMenuLabel,
           commentatorsEnabled: state.availableCommentators.isNotEmpty,
-          commentatorChildrenBuilder: () =>
-              _buildCommentatorsMenuItems(state, index),
+          commentatorChildrenBuilder: () => _buildCommentatorsMenuItems(
+            state,
+            index,
+            commentatorsSelection,
+          ),
           commentatorsRefreshStream: _paragraphCommentatorsCache.changes,
           linksEntry: AppContextMenuEntry(
             label: kReaderLinksMenuLabel,
@@ -2696,6 +2709,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   List<AppContextMenuEntry> _buildCommentatorsMenuItems(
     TextBookLoaded state,
     int index,
+    CommentatorsMenuSelection selection,
   ) {
     final section = headingSectionRange(
       tableOfContents: state.tableOfContents,
@@ -2726,10 +2740,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     return buildCommentatorsContextMenuChildren(
       sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
       selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
-      getActiveCommentators: () => switch (bloc.state) {
-        TextBookLoaded(:final activeCommentators) => activeCommentators,
-        _ => const <String>[],
-      },
+      getActiveCommentators: () => selection.current,
       availableCommentators: paragraphCommentators(
         availableCommentators: state.availableCommentators,
         content: widget.content,
@@ -2778,6 +2789,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           : null,
       onCommentatorsChanged: (commentators, {required isAdding}) {
         if (!canApplySelection()) return;
+        selection.record(commentators);
         _selectParagraphForContextMenu(index);
         bloc.add(UpdateCommentators(commentators));
         if (isAdding) widget.onOpenCommentatorsPane?.call();

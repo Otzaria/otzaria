@@ -29,7 +29,7 @@ void main() {
     List<Link>? links,
     bool showOpenLinksPaneEntry = true,
   }) => buildPdfContextMenuEntries(
-    commentatorChildren: const [
+    commentatorChildrenBuilder: () => const [
       AppContextMenuEntry(label: 'רש"י'),
       AppContextMenuEntry(label: 'תוספות'),
     ],

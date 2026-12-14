@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
 import 'package:otzaria/book_common/view/commentator_links_preview.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/models/links.dart';
@@ -32,6 +35,33 @@ typedef CommentatorsSelectionChanged = void Function(
   List<String> commentators, {
   required bool isAdding,
 });
+
+/// מגשרת בין לחיצות שנקלטו לפני שמיקרו־משימות ה־BLoC רצות.
+class CommentatorsMenuSelection {
+  CommentatorsMenuSelection(this._live, {this.onSelectionAdjusted});
+
+  final Iterable<String> Function() _live;
+  final VoidCallback? onSelectionAdjusted;
+  Set<String>? _pending;
+
+  Iterable<String> get current => _pending ?? _live();
+
+  void record(Iterable<String> commentators) {
+    if (_pending == null) {
+      scheduleMicrotask(() {
+        final requested = _pending;
+        _pending = null;
+        // התפריט נבנה מהבקשה. מרעננים אם ה־BLoC החיל בחירה אחרת.
+        if (onSelectionAdjusted case final notify?) {
+          Timer.run(() {
+            if (!setEquals(requested, _live().toSet())) notify();
+          });
+        }
+      });
+    }
+    _pending = commentators.toSet();
+  }
+}
 
 /// בונה תפריט למפרשי הפסקה או העמוד; הקבוצות מסוננות למפרשים הזמינים.
 /// [getActiveCommentators] נקרא גם בלחיצה, כדי לשמר בחירה שנטענה אחרי הפתיחה.
@@ -76,6 +106,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
     return AppContextMenuEntry(
       label: title,
       isSelected: isActive,
+      keepOpen: true,
       onTap: pick,
       hoverPreviewBuilder: previewLinks == null || previewLinks.isEmpty
           ? null
@@ -98,6 +129,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
       AppContextMenuEntry(
         label: 'הצג את כל ${group.title}',
         isSelected: groupActive,
+        keepOpen: true,
         onTap: () {
           final updated = getActiveCommentators().toSet();
           final isRemoving = updated.containsAll(commentators);
@@ -145,6 +177,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
     AppContextMenuEntry(
       label: showAllLabel,
       isSelected: allActive,
+      keepOpen: true,
       // בחירות מפסקאות או עמודים אחרים נשמרות.
       onTap: () {
         final updated = getActiveCommentators().toSet();

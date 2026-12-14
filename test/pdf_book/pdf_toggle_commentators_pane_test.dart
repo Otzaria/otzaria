@@ -261,7 +261,7 @@ void main() {
       final commentators = entries.singleWhere(
         (entry) => entry.label == 'מפרשים',
       );
-      final entry = commentators.children!
+      final entry = commentators.childrenBuilder!()
           .expand((entry) => entry.children ?? const <AppContextMenuEntry>[])
           .singleWhere(
             (entry) =>

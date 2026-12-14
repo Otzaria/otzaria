@@ -417,7 +417,7 @@ void main() {
     final commentators = menu
         .menuBuilder(tester.element(viewer), tester.getCenter(viewer))
         .firstWhere((entry) => entry.label == 'מפרשים')
-        .children!;
+        .childrenBuilder!();
     expect(
       commentators.map((entry) => entry.label),
       contains(SeforimFixtureIds.bereshitTitle),

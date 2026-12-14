@@ -1618,6 +1618,14 @@ class _CombinedViewState extends State<CombinedView> {
     );
 
     final bloc = _textBookBloc;
+    final selection = CommentatorsMenuSelection(
+      () => switch (bloc.state) {
+        TextBookLoaded(:final activeCommentators) => activeCommentators,
+        _ => const <String>[],
+      },
+      onSelectionAdjusted:
+          _paragraphCommentatorsCache.notifyCommentatorSelectionAdjusted,
+    );
     List<AppContextMenuEntry> buildCommentatorChildren() {
       final isLoading = _paragraphCommentatorsCache.isLoading(
         state.book,
@@ -1627,10 +1635,7 @@ class _CombinedViewState extends State<CombinedView> {
       return buildCommentatorsContextMenuChildren(
         sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
         selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
-        getActiveCommentators: () => switch (bloc.state) {
-          TextBookLoaded(:final activeCommentators) => activeCommentators,
-          _ => const <String>[],
-        },
+        getActiveCommentators: () => selection.current,
         availableCommentators: paragraphCommentators(
           availableCommentators: state.availableCommentators,
           content: state.content,
@@ -1679,6 +1684,7 @@ class _CombinedViewState extends State<CombinedView> {
             : null,
         onCommentatorsChanged: (commentators, {required isAdding}) {
           if (!mounted || bloc.isClosed) return;
+          selection.record(commentators);
           _cancelCommentaryReveal();
           _selectParagraphForContextMenu(paragraphIndex);
           bloc.add(UpdateCommentators(commentators));

@@ -30,6 +30,11 @@ class ParagraphCommentatorsCache {
 
   Stream<Object?> get changes => _changes.stream;
 
+  /// מרענן את התפריט אם הבחירה שהוחלה שונה מהבקשה.
+  void notifyCommentatorSelectionAdjusted() {
+    if (!_changes.isClosed && _changes.hasListener) _changes.add(null);
+  }
+
   List<String>? value(
     TextBook book,
     int paragraphIndex, {
