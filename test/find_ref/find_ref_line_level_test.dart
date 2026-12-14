@@ -218,6 +218,7 @@ void main() {
     final results = await repo.findRefs('ישעיהו לב');
 
     expect(lookups, isEmpty);
+    expect(results, isNotEmpty);
     expect(results.every((r) => !r.isSourceLine), isTrue);
   });
 
@@ -320,6 +321,7 @@ void main() {
     final results = await buildRepo(
       withPartialKeys: false,
     ).findRefs('טור שט ג');
+    expect(results, isNotEmpty);
     expect(results.every((r) => !r.isSourceLine), isTrue);
   });
 
