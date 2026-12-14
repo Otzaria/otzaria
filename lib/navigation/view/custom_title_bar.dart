@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:otzaria/android_update/view/android_update_view.dart';
 
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/plugins/view/safe_mode_controls.dart';
 import 'package:otzaria/work_status/work_status_title_chips.dart';
@@ -375,7 +376,6 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                           height: _topBarHeight,
                           child: Center(child: _buildActionButtons(context)),
                         ),
-                        const _ActiveWorkspaceName(),
 
                         // תוכן הכותרת (טאבים או כותרת רגילה)
                         Expanded(
@@ -471,11 +471,18 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     final bookmarksShortcut = _shortcutOf('key-shortcut-open-bookmarks');
     final workspaceShortcut = _shortcutOf('key-shortcut-switch-workspace');
 
-    return SizedBox(
-      width: _kAppBarControlsWidth,
+    // רוחב מינימלי ולא קבוע: כפתור שולחן העבודה מתרחב לגלולה עם השם.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: _kAppBarControlsWidth,
+        minHeight: double.infinity,
+      ),
       child: Stack(
+        alignment: Alignment.center,
         children: [
-          const AppDragToMoveArea(child: SizedBox.expand()),
+          const Positioned.fill(
+            child: AppDragToMoveArea(child: SizedBox.expand()),
+          ),
           Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -510,32 +517,11 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                   ),
                   onPressed: () => _showBookmarksDialog(context),
                 ),
-                // Builder: החלפת שולחן בונה מחדש רק את הכפתור. בלי
-                // WorkspaceBloc (בדיקות) ה-tooltip נשאר כמקודם.
-                Builder(
-                  builder: (context) {
-                    final name = context.select<WorkspaceBloc?, String?>(
-                      (bloc) => bloc?.state.activeWorkspace?.name,
-                    );
-                    final shortcut = ShortcutHelper.formatShortcutForDisplay(
-                      workspaceShortcut,
-                    );
-                    return AppIconButton(
-                      size: AppIconButtonSize.small,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      icon: const Icon(FluentIcons.add_square_24_regular),
-                      tooltip: name == null
-                          ? context.settingsText(
-                              'החלף שולחן עבודה ({shortcut})',
-                              args: {'shortcut': shortcut},
-                            )
-                          : context.settingsText(
-                              'החלף שולחן עבודה ({shortcut}) · נוכחי: {name}',
-                              args: {'shortcut': shortcut, 'name': name},
-                            ),
-                      onPressed: () => _showSaveWorkspaceDialog(context),
-                    );
-                  },
+                _WorkspaceSwitchButton(
+                  shortcut: ShortcutHelper.formatShortcutForDisplay(
+                    workspaceShortcut,
+                  ),
+                  onPressed: () => _showSaveWorkspaceDialog(context),
                 ),
               ],
             ),
@@ -2012,62 +1998,117 @@ class _HoverSelectorState extends State<_HoverSelector> {
   }
 }
 
-/// שם שולחן העבודה הפעיל, רק כשיש כמה שולחנות ובחלון רחב: בחלון בינוני
-/// הכרטיסיות והגלולות שבשורה צריכות את המקום.
-class _ActiveWorkspaceName extends StatelessWidget {
-  const _ActiveWorkspaceName();
+/// כפתור החלפת שולחן העבודה. כשיש כמה שולחנות ובחלון רחב הוא גלולה אחת עם
+/// האייקון ושם השולחן הפעיל — משטח ריחוף ולחיצה אחד — ואחריה פס אפור שמבדיל
+/// אותה מהכרטיסיות. בחלון בינוני הכרטיסיות והגלולות שבשורה צריכות את המקום,
+/// ולכן נשאר כפתור האייקון לבדו.
+class _WorkspaceSwitchButton extends StatelessWidget {
+  const _WorkspaceSwitchButton({
+    required this.shortcut,
+    required this.onPressed,
+  });
+
+  final String shortcut;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final name = context.select<WorkspaceBloc?, String?>((bloc) {
-      final state = bloc?.state;
-      if (state == null || state.workspaces.length < 2) return null;
-      return state.activeWorkspace?.name;
-    });
+    // בלי WorkspaceBloc (בדיקות) ה-tooltip נשאר כמקודם.
+    final (name, several) = context.select<WorkspaceBloc?, (String?, bool)>(
+      (bloc) => (
+        bloc?.state.activeWorkspace?.name,
+        (bloc?.state.workspaces.length ?? 0) > 1,
+      ),
+    );
+    final tooltip = name == null
+        ? context.settingsText(
+            'החלף שולחן עבודה ({shortcut})',
+            args: {'shortcut': shortcut},
+          )
+        : context.settingsText(
+            'החלף שולחן עבודה ({shortcut}) · נוכחי: {name}',
+            args: {'shortcut': shortcut, 'name': name},
+          );
+    const icon = Icon(FluentIcons.add_square_24_regular);
     final windowClass = WindowClass.of(context);
     if (name == null ||
+        !several ||
         windowClass == WindowClass.compact ||
         windowClass == WindowClass.medium) {
-      return const SizedBox.shrink();
+      return AppIconButton(
+        size: AppIconButtonSize.small,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        icon: icon,
+        tooltip: tooltip,
+        onPressed: onPressed,
+      );
     }
     final theme = Theme.of(context);
-    // השם כבר נקרא בתיאור כפתור ההחלפה שלידו.
-    return ExcludeSemantics(
-      key: const ValueKey('title-bar-workspace-name'),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _kWorkspaceNameMaxWidth),
-        child: AppDragToMoveArea(
-          child: SizedBox(
-            height: AppDensity.of(context).captionHeight,
+    final cs = theme.colorScheme;
+    final height = AppIconButtonSize.small.extent(
+      compact: AppDensity.of(context).isCompact,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Tooltip(
+          message: tooltip,
+          child: TextButton(
+            key: const ValueKey('title-bar-workspace-switch'),
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              shape: AppTokens.roundedShape,
+              foregroundColor: cs.onSurfaceVariant,
+              minimumSize: Size(height, height),
+              fixedSize: Size.fromHeight(height),
+              padding: const EdgeInsetsDirectional.only(start: 8, end: 10),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.standard,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Flexible(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    // משני ובמשקל רגיל: פחות בולט מכותרת כרטיסיה.
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                IconTheme.merge(
+                  data: IconThemeData(
+                    size: AppIconButtonSize.small.iconSize,
+                    color: cs.onSurfaceVariant,
                   ),
+                  child: icon,
                 ),
-                // פס אפור שמבדיל את השם מהכרטיסיות, כמו המפרידים שבין
-                // הכרטיסיות עצמן.
-                SizedBox(
-                  height: 24,
-                  child: VerticalDivider(
-                    width: 17,
-                    thickness: 1,
-                    color: theme.colorScheme.outlineVariant,
+                const SizedBox(width: 6),
+                // השם כבר נקרא בתיאור הכפתור ("נוכחי: …").
+                ExcludeSemantics(
+                  child: ConstrainedBox(
+                    key: const ValueKey('title-bar-workspace-name'),
+                    constraints: const BoxConstraints(
+                      maxWidth: _kWorkspaceNameMaxWidth,
+                    ),
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      // משני ובמשקל רגיל: פחות בולט מכותרת כרטיסיה.
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         ),
-      ),
+        // פס אפור שמבדיל את הגלולה מהכרטיסיות, כמו המפרידים שבין
+        // הכרטיסיות עצמן.
+        SizedBox(
+          height: 24,
+          child: VerticalDivider(
+            width: 17,
+            thickness: 1,
+            color: cs.outlineVariant,
+          ),
+        ),
+      ],
     );
   }
 }
