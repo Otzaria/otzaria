@@ -13,7 +13,6 @@ import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
 import 'package:otzaria/widgets/commentary/links_list_view.dart';
 
 import 'dart:convert';
-import 'dart:ui' as ui;
 
 import 'package:otzaria/tour/bloc/tour_state.dart';
 
@@ -411,34 +410,10 @@ void main() {
   );
 
   testWidgets(
-    'print raster stays white with black letters from a dark reader, and PDF contains the requested sheets',
+    'the PDF contains the requested sheets',
     (t) async {
       await t.runAsync(() async {
         final page = DafPage.fromJson(pageJson('ברכות', 'ב-א'));
-        final png = await rasterizeDafPrintSheet(
-          pages: [page],
-          style: DafStyle.dark,
-          outputWidth: 300,
-        );
-        final codec = await ui.instantiateImageCodec(png);
-        final frame = await codec.getNextFrame();
-        final rgba = await frame.image.toByteData(
-          format: ui.ImageByteFormat.rawRgba,
-        );
-        expect(rgba!.getUint8(0), 255);
-        expect(rgba.getUint8(1), 255);
-        expect(rgba.getUint8(2), 255);
-        var black = 0;
-        for (var i = 0; i < rgba.lengthInBytes; i += 4) {
-          if (rgba.getUint8(i) < 30 &&
-              rgba.getUint8(i + 1) < 30 &&
-              rgba.getUint8(i + 2) < 30) {
-            black++;
-          }
-        }
-        expect(black, greaterThan(0));
-        frame.image.dispose();
-        codec.dispose();
         expect(dafPrintSheets([1, 2, 3], 6, DafBookLayout.cover), [
           [1, 2],
           [3, null],

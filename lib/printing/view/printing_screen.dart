@@ -2563,6 +2563,19 @@ class _PrintingScreenState extends State<PrintingScreen> {
     _updateRangeFromAnchors();
   }
 
+  Widget _marginRow({required double min}) => PrintingSliderRow(
+    label: 'שוליים',
+    value: pageMargin,
+    min: min,
+    max: 100,
+    displayValue: '${pageMargin.toInt()} px',
+    onChanged: (value) => setState(() => pageMargin = value),
+    onChangeEnd: (value) {
+      pageMargin = value;
+      setState(_refreshPreview);
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -2721,19 +2734,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       title: 'הגדרות דף',
       icon: FluentIcons.options_24_regular,
       children: [
-        if (widget.createPdfOverrideWithMargin != null)
-          PrintingSliderRow(
-            label: 'שוליים',
-            value: pageMargin,
-            min: 0,
-            max: 100,
-            displayValue: '${pageMargin.toInt()} px',
-            onChanged: (value) => setState(() => pageMargin = value),
-            onChangeEnd: (value) {
-              pageMargin = value;
-              setState(_refreshPreview);
-            },
-          ),
+        if (widget.createPdfOverrideWithMargin != null) _marginRow(min: 0),
         PrintingDropdownRow(
           label: 'גודל דף',
           child: AppDropdownField<PdfPageFormat>(
@@ -2995,22 +2996,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       title: 'הגדרות עמוד',
       icon: FluentIcons.document_24_regular,
       children: [
-        PrintingSliderRow(
-          label: 'שוליים',
-          value: pageMargin,
-          min: 10,
-          max: 100,
-          displayValue: '${pageMargin.toInt()} px',
-          onChanged: (value) {
-            setState(() {
-              pageMargin = value;
-            });
-          },
-          onChangeEnd: (value) {
-            pageMargin = value;
-            setState(_refreshPreview);
-          },
-        ),
+        _marginRow(min: 10),
         PrintingDropdownRow(
           label: 'גודל עמוד',
           child: AppDropdownField<PdfPageFormat>(

@@ -73,74 +73,12 @@ String dafPrintSheetHeader(
   return refs.map((r) => '${r.tract} ${label(r)}').join(' – ');
 }
 
-/// ציור מלא בגופני הקורא, עם צבעי נייר ודיו המיועדים להדפסה.
-Future<Uint8List> rasterizeDafPrintSheet({
-  required List<DafPage?> pages,
-  required DafStyle style,
-  int outputWidth = 2480,
-}) async {
-  final image = await _paintDafPrintSheet(pages, style, outputWidth);
-  try {
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (bytes == null) throw StateError('Page image unavailable');
-    return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
-  } finally {
-    image.dispose();
-  }
-}
-
 DafStyle _paperStyle(DafStyle style) => style.copyWith(
   // ui-lint: allow UIL-015 — נייר פלט להדפסה, צבע תוכן קבוע (DD-24)
   paper: const Color(0xffffffff),
   // ui-lint: allow UIL-015 — דיו פלט להדפסה, צבע תוכן קבוע (DD-24)
   ink: const Color(0xff000000),
 );
-
-Future<ui.Image> _paintDafPrintSheet(
-  List<DafPage?> pages,
-  DafStyle style,
-  int outputWidth,
-) async {
-  final loaded = <int, DafPreparedPage>{};
-  ui.Picture? picture;
-  try {
-    final paperStyle = _paperStyle(style);
-    for (var i = 0; i < pages.length; i++) {
-      final data = pages[i];
-      if (data != null) {
-        loaded[i] = DafPreparedPage.prepare(data, style: paperStyle);
-      }
-    }
-    if (loaded.isEmpty) throw ArgumentError('Empty print sheet');
-    final aspect = loaded.values.map((p) => p.page.aspect).reduce(math.max);
-    final g = DafReaderGeometry(
-      viewport: const Size(1000, 1400),
-      aspect: aspect,
-      columns: pages.length,
-    );
-    final scale = outputWidth / g.scene.width;
-    final height = (g.scene.height * scale).ceil();
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)..scale(scale);
-    canvas.drawColor(paperStyle.paper, BlendMode.src);
-    for (var slot = 0; slot < pages.length; slot++) {
-      final page = loaded[slot];
-      if (page == null) continue;
-      final x = g.margin + (pages.length - 1 - slot) * (g.pageWidth + g.margin);
-      page.paintPage(
-        canvas,
-        Rect.fromLTWH(x, g.margin, g.pageWidth, g.pageWidth * page.page.aspect),
-      );
-    }
-    picture = recorder.endRecording();
-    return await picture.toImage(outputWidth, height);
-  } finally {
-    picture?.dispose();
-    for (final page in loaded.values) {
-      page.dispose();
-    }
-  }
-}
 
 Future<Uint8List> _compressOpaqueRgba(Uint8List rgba) => Isolate.run(() {
   final rgb = Uint8List(rgba.length ~/ 4 * 3);
@@ -270,7 +208,7 @@ Future<Uint8List> buildDafPrintPdf({
     await rootBundle.load(AppFonts.fontPaths.values.first),
   );
   final headerFallback = pw.Font.ttf(
-    await rootBundle.load('fonts/NotoSerifHebrew-VariableFont_wdth,wght.ttf'),
+    await rootBundle.load(AppFonts.fontPaths['NotoSerifHebrew']!),
   );
   final fonts = DafVectorFonts(doc.document, resolve: resolveFaces);
   try {
