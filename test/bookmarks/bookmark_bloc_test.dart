@@ -778,34 +778,16 @@ void main() {
       expect(bm.historyKey, isNot(anotherQuery.historyKey));
     });
 
-    test('fromJson מטפל ב-commentatorsToShow חסר', () {
-      final json = {
+    test('fromJson בלי שדות אופציונליים — ברירות המחדל', () {
+      final bm = Bookmark.fromJson({
         'ref': 'א',
         'index': 0,
         'book': _book().toJson(),
-      };
-      final bm = Bookmark.fromJson(json);
+      });
       expect(bm.commentatorsToShow, isEmpty);
-    });
-
-    test('fromJson מטפל ב-isSearch חסר (ברירת מחדל false)', () {
-      final json = {
-        'ref': 'א',
-        'index': 0,
-        'book': _book().toJson(),
-      };
-      final bm = Bookmark.fromJson(json);
       expect(bm.isSearch, isFalse);
-    });
-
-    test('fromJson מטפל ב-targetKind חסר (ברירת מחדל book)', () {
-      final json = {
-        'ref': 'א',
-        'index': 0,
-        'book': _book().toJson(),
-      };
-      final bm = Bookmark.fromJson(json);
       expect(bm.targetKind, BookmarkTargetKind.book);
+      expect(bm.createdAt, isNull);
     });
 
     test('toJson/fromJson שומרים createdAt', () {
@@ -818,16 +800,6 @@ void main() {
       );
       final restored = Bookmark.fromJson(original.toJson());
       expect(restored.createdAt, created);
-    });
-
-    test('fromJson מטפל ב-createdAt חסר (ברירת מחדל null)', () {
-      final json = {
-        'ref': 'א',
-        'index': 0,
-        'book': _book().toJson(),
-      };
-      final bm = Bookmark.fromJson(json);
-      expect(bm.createdAt, isNull);
     });
   });
 }
