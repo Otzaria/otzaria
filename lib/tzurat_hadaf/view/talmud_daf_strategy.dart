@@ -436,13 +436,8 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             build: (checked) => buildDafPrintPdf(
               pages: pages,
               selected: selected,
-              loader: (i) async => printProfile == null
-                  ? loaded[i]!
-                  : prepareDafPageText(
-                      loaded[i]!,
-                      printProfile,
-                      names: DafDivineNamesRepository.instance,
-                    ),
+              loader: (i) async => loaded[i]!,
+              transformPage: dafPrintTransform(printProfile),
               style: job.style,
               layout: layout,
               format: format,
@@ -903,6 +898,17 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     );
   }
 }
+
+/// ההדפסה עוברת את המרת הטקסט של הקורא (ניקוד, טעמים, פיסוק ושמות הקודש).
+@visibleForTesting
+DafPageTransform? dafPrintTransform(TextDisplayProfile? profile) =>
+    profile == null
+    ? null
+    : (page) => prepareDafPageText(
+        page,
+        profile,
+        names: DafDivineNamesRepository.instance,
+      );
 
 /// בודק את מדיניות המקורות לפני יצירת ה-PDF (או שליפתו מ-[cache]) ושוב אחריה,
 /// ונכשל אם ההגנה השתנתה בינתיים.

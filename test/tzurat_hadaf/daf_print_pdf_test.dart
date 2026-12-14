@@ -6,9 +6,13 @@ import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/printing/pdf_export_cancellation.dart';
+import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_divine_names.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_print.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_print_vector.dart';
+import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart'
+    show dafPrintTransform;
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdfrx/pdfrx.dart' as rx;
@@ -356,6 +360,69 @@ void main() {
             DafPage.fromJson(_diagramPage('מוחלף', page.page)),
       );
       expect((await _texts(pdf)).single, contains('שורה מוחלף'));
+    });
+  });
+
+  testWidgets('the print shows the page as the reader shows it under its '
+      'text profile', (t) async {
+    await t.runAsync(() async {
+      final json = jsonDecode(_fixture.readAsStringSync()) as Map;
+      // פיסוק עומד באמצע שורת גמרא: כשהוא מוסתר נשארת במקומו מילת U+2060.
+      final line = (json['els'] as List).cast<Map>().firstWhere(
+        (e) => (e['c'] as List).contains('g') && e['runs'].length == 1,
+      );
+      final run = line['runs'][0] as List;
+      run[0] = (run[0] as String).replaceFirst(' ', ' : ');
+      final page = DafPage.fromJson(json.cast<String, Object?>());
+      const profile = TextDisplayProfile(
+        nikud: MarkVisibility.hide,
+        punctuation: MarkVisibility.hide,
+        holyName: HolyNameDisplay.asIs,
+      );
+      // הקורא מציג את מה ש-prepareDafPageText מחזיר (TalmudDafView._pageLoader).
+      final shown = await prepareDafPageText(page, profile);
+      expect(
+        shown.elements
+            .expand((e) => e.runs)
+            .any((r) => r.text.contains('\u2060')),
+        isTrue,
+      );
+      final fallbacks = <Object>[];
+      Future<String> printed(DafPageTransform? transform) async =>
+          (await _texts(
+            await buildDafPrintPdf(
+              pages: [DafPageRef(page.tract, page.page)],
+              selected: [0],
+              loader: (_) async => page,
+              style: await _style(),
+              layout: DafBookLayout.single,
+              format: PdfPageFormat.a4,
+              transformPage: transform,
+              onRasterFallback: (_, reason) => fallbacks.add(reason),
+            ),
+          )).single;
+      final text = await printed(dafPrintTransform(profile));
+      expect(fallbacks, isEmpty);
+      // מילה שהוסתרה (U+2060) אינה מוסיפה רווח כפול מעבר לעמוד בלי פרופיל.
+      int doubles(String s) => RegExp(r' {2,}').allMatches(s).length;
+      expect(doubles(text), lessThanOrEqualTo(doubles(await printed(null))));
+      expect(text, contains('ויקרא אלהים לאור יום'));
+      expect(text, contains('קורין את שמע'));
+      expect(
+        text,
+        isNot(contains(RegExp('[\u05B0-\u05BC\u05C7\u2060\uFFFD]'))),
+      );
+      expect(text, contains(RegExp(r'(^|\s)זג\s')));
+      String flat(String s) => s.replaceAll(RegExp('[\\s\u2060]'), '');
+      final flatText = flat(text);
+      for (final e in shown.elements) {
+        // סימן הפניה מוגבה יוצא מ-pdfium בקצה השורה (ראו הבדיקה הראשונה).
+        if (!e.classes.contains('g') ||
+            e.runs.any((r) => r.flags.contains('mk'))) {
+          continue;
+        }
+        expect(flatText, contains(flat(e.runs.map((r) => r.text).join())));
+      }
     });
   });
 
