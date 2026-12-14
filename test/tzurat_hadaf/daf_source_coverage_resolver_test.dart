@@ -367,7 +367,13 @@ void main() {
         source(),
         officialRepository: await fixture(retireAfterLines: true),
       ),
-      throwsA(anything),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          contains('was released'),
+        ),
+      ),
     );
   });
 
