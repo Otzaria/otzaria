@@ -43,6 +43,7 @@ import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/library/view/library_breadcrumb_bar.dart';
 import 'package:otzaria/library/view/library_daf_yomi.dart';
+import 'package:otzaria/library/view/library_filter_groups_row.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
@@ -1346,12 +1347,17 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     );
   }
 
-  /// צמצום לפי ספר, סוג ההתאמה והנושאים נשארים ניתנים לביטול בנפרד.
+  /// צמצום לפי ספר, סוג ההתאמה והנושאים נשארים ניתנים לביטול בנפרד; סוג
+  /// ההתאמה והנושאים חולקים שורה אחת עם קו מפריד כשיש מקום (#6893).
   Widget? _buildResultFilters(BuildContext context, LibraryState state) {
+    final match = _buildMatchFilterSelection(context, state);
+    final topics = _buildTopicFilterRow(context, state);
     final rows = [
       ?_buildSearchScopeFilterRow(context, state),
-      ?_buildMatchFilterSelection(context, state),
-      ?_buildTopicFilterRow(context, state),
+      if (match != null && topics != null)
+        LibraryFilterGroupsRow(first: match, second: topics)
+      else
+        ?(match ?? topics),
     ];
     if (rows.isEmpty) return null;
     return rows.length == 1 ? rows.single : Column(children: rows);
