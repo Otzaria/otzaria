@@ -237,11 +237,17 @@ void main() {
       const drift = 0.005;
 
       expect(delta(alignment + drift, viewportHeight: 200), isNull);
-      expect(delta(alignment + drift, viewportHeight: 2000), isNotNull);
+      expect(
+        delta(alignment + drift, viewportHeight: 2000),
+        closeTo(drift * 2000, 0.001),
+      );
     });
 
     test('מעט מעל הסף — כן זזים', () {
-      expect(delta(alignment + (epsilon + 0.5) / 600), isNotNull);
+      expect(
+        delta(alignment + (epsilon + 0.5) / 600),
+        closeTo(epsilon + 0.5, 0.001),
+      );
     });
 
     test('הסימן עקבי עם כיוון הסטייה', () {
