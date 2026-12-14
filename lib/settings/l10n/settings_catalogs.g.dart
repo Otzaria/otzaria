@@ -449,6 +449,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'הדבק': 'Paste',
     'הדבקת תמונה מהלוח': 'Paste image from clipboard',
     'הדגשת הגופן (בולד)': 'Bold the font',
+    'הדיווח בבדיקה. ה-issue ייפתח אחרי הבדיקה.': 'The report is under review. The issue will be opened after the review.',
     'הדיווח גדול מדי לשליחה (הגבול הוא {limit}KB). יש לקצר את הפירוט או את ההצעה — הטקסט לא ייחתך.': 'The report exceeds the sending limit of {limit}KB. Shorten the description or proposal; the text will not be truncated.',
     'הדיווח הוסר מהתור.': 'The report was removed from the queue.',
     'הדיווח יישלח לספריא. דווחו רק על טעות בטקסט עצמו (כתיב, הקלדה, מילה חסרה או מיותרת) — לא על פתיחת ראשי תיבות, מראי מקומות חסרים או עיצוב.': 'This report will be sent to Sefaria. Report errors in the text itself (spelling, typing, or missing or extra words). Expanding abbreviations, missing references and formatting are outside this reporting route.',

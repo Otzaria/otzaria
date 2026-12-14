@@ -1595,6 +1595,7 @@
   "פתח ב-GitHub": "Open on GitHub",
   "פתח דיווח #{number}": "Open issue #{number}",
   "צורף לדיווח קיים": "merged into an existing issue",
+  "הדיווח בבדיקה. ה-issue ייפתח אחרי הבדיקה.": "The report is under review. The issue will be opened after the review.",
   "ביצועים": "Performance",
   "הצעה": "Suggestion",
   "שלבים לשחזור:": "Steps to reproduce:",
