@@ -316,7 +316,10 @@ class PolicyCheckRunsWhereItMustTest(unittest.TestCase):
             self.assertFalse(X.condition(condition, ctx), f"{name}: an ordinary build checks nothing")
 
     def test_the_signing_decision_is_published_as_a_job_output_for_the_jobs_without_secrets(self):
-        self.assertEqual(JOBS["signing_preflight"]["outputs"], {"sign_release": "${{ steps.route.outputs.sign_release }}"})
+        self.assertEqual(JOBS["signing_preflight"]["outputs"], {
+            "sign_release": "${{ steps.route.outputs.sign_release }}",
+            "library_metadata_floor": "${{ steps.library_metadata.outputs.minimum_sequence }}",
+        })
         step = next(st for st in JOBS["signing_preflight"]["steps"] if st.get("id") == "route")
         self.assertEqual(
             step["env"]["SIGN_RELEASE"],

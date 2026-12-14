@@ -273,6 +273,9 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def setUp(self):
+        environment = patch.dict(os.environ, {"SIGNING_ENVIRONMENT": "test"})
+        environment.start()
+        self.addCleanup(environment.stop)
         self.work = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.work, ignore_errors=True)
         self.release = self.work / "release"
@@ -284,7 +287,7 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
             import hashlib
 
             records.append((name, len(content), hashlib.sha256(content).hexdigest()))
-        (self.release / A.LEGACY_MANIFEST).write_text('{"legacy": true}\n')
+        (self.release / A.LEGACY_MANIFEST).write_text('{"legacy": true, "releaseTag": "1.0+1"}\n')
         legacy = (self.release / A.LEGACY_MANIFEST).read_bytes()
         records.append((A.LEGACY_MANIFEST, len(legacy), hashlib.sha256(legacy).hexdigest()))
         rec = self.work / "records" / "r1"
@@ -506,12 +509,12 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
         import refresh_release_metadata as refresh
         self.sign_all()
-        release = {"assets": [{"name": p.name, "size": p.stat().st_size,
+        release = {"tag_name": "1.0+1", "assets": [{"name": p.name, "size": p.stat().st_size,
                     "digest": "sha256:" + S.sha256_file(p)} for p in self.release.iterdir()]}
         path = self.release / A.LEGACY_MANIFEST
         original = Path(str(path) + ".original")
         original.write_bytes(path.read_bytes())
-        path.write_text('{"legacy": true, "semantic": "ready"}\n')
+        path.write_text('{"legacy": true, "releaseTag": "1.0+1", "semantic": "ready"}\n')
         provider = OpenPgpProvider({"authorizedFingerprints": [self.primary],
             "secretKey": (self.keys / "release-signing-subkey.secret.asc").read_text(), "passphrase": ""})
         try:
