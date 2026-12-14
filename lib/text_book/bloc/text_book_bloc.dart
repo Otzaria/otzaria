@@ -848,6 +848,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     Emitter<TextBookState> emit,
   ) async {
     TextBook book;
+    Future<EnrichedBookData>? enrichment;
     String searchText;
     Object? searchTextSource;
     String highlightText = '';
@@ -1133,7 +1134,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       if (initialShowFixedPageView || resolveFixedPageDefault) {
         // ספר שנפתח מקישור מגיע בלי מזהה, וצורת הדף מזהה מסכת לפיו.
         if (book.id == null && TalmudDafAvailability.isCandidate(book)) {
-          final id = await resolveOfficialBookId(book);
+          enrichment = enrichHeCategories(book);
+          final id = (await enrichment).resolvedId;
           if (id != null) book = book.copyWith(id: id);
         }
         initialShowFixedPageView = await TalmudDafAvailability.canOpen(
@@ -1357,7 +1359,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         _loadCommentatorsInBackground(book);
       }
 
-      _enrichHeCategoriesInBackground(book);
+      _enrichHeCategoriesInBackground(book, enrichment);
       _loadDivineNamesInBackground(book);
     } catch (e, st) {
       debugPrint('Error loading textbook: $e\n$st');
@@ -4121,8 +4123,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     emit(current.copyWith(divineNames: event.spans));
   }
 
-  Future<void> _enrichHeCategoriesInBackground(TextBook book) async {
-    final enriched = await enrichHeCategories(book);
+  /// [started] — העשרה שכבר רצה בטעינה (לזיהוי המזהה), כדי לא לשאול שוב.
+  Future<void> _enrichHeCategoriesInBackground(
+    TextBook book, [
+    Future<EnrichedBookData>? started,
+  ]) async {
+    final enriched = await (started ?? enrichHeCategories(book));
     if (isClosed) return;
 
     final heCategoriesChanged =

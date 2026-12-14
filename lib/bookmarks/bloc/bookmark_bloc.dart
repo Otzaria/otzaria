@@ -9,7 +9,7 @@ import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 
 /// כל שינוי עובר דרך `mutate*` על הרשימה הטרייה, כדי לשמר כתיבות מחלונות אחרים.
@@ -141,7 +141,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
     String? workspaceId,
-    TalmudDafRef? fixedPage,
+    ReadingAnchor? readingAnchor,
   }) {
     return _startBookmarkSave(
       _addBookmark(
@@ -152,7 +152,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
         targetKind: targetKind,
         label: label,
         workspaceId: workspaceId,
-        fixedPage: fixedPage,
+        readingAnchor: readingAnchor,
       ),
     );
   }
@@ -193,7 +193,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     String? label,
     String? pdfCommentatorsHeading,
     String? workspaceId,
-    TalmudDafRef? fixedPage,
+    ReadingAnchor? readingAnchor,
   }) {
     final bookmark = Bookmark(
       ref: ref,
@@ -205,7 +205,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
       label: label,
       pdfCommentatorsHeading: pdfCommentatorsHeading,
       workspaceId: workspaceId,
-      fixedPage: fixedPage,
+      readingAnchor: readingAnchor,
       createdAt: DateTime.now(),
     );
     // כפילות נמדדת לפי זיהוי הספר + המיקום (index), כדי לאפשר מספר סימניות

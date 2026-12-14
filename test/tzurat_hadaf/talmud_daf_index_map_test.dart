@@ -150,21 +150,11 @@ void main() {
     });
   });
 
-  test('chapter navigation skips daf headings', () {
-    final root = TocEntry(text: 'ברכות', index: 0, level: 0);
-    final first = TocEntry(text: 'פרק ראשון', index: 0, level: 1, parent: root);
-    final second = TocEntry(text: 'פרק שני', index: 40, level: 1, parent: root);
-    first.children = [
-      TocEntry(text: 'דף ב.', index: 1, level: 2, parent: first),
-      TocEntry(text: 'דף ב:', index: 10, level: 2, parent: first),
-    ];
-    second.children = [
-      TocEntry(text: 'דף יג.', index: 41, level: 2, parent: second),
-    ];
-    root.children = [first, second];
-    final toc = [root];
+  // ב-seforim.db (v42) תוכן העניינים של הבבלי הוא רק "דף …"; הפרקים במבנה Chapters.
+  test('chapter navigation uses the chapter structure lines', () {
+    const chapters = [40, 0];
     int? chapter(int first, int last, bool forward) =>
-        talmudChapterLine(toc, first: first, last: last, forward: forward);
+        talmudChapterLine(chapters, first: first, last: last, forward: forward);
     expect(chapter(10, 12, true), 40);
     expect(chapter(41, 45, false), 40);
     expect(chapter(40, 45, false), 0);

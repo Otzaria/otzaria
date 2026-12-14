@@ -77,41 +77,45 @@ void main() {
     );
     addTearDown(original.dispose);
     const page = TalmudDafRef('כרך ב', 'עמוד 12');
-    original.reportFixedPage(page);
+    original.lastFixedPage = page;
     original.lines.reportExternalLine(10);
     final saved = original.toJson();
     expect(saved['showPageShapeView'], isTrue);
     expect(saved['showFixedPageView'], isTrue);
+    expect(saved.containsKey('fixedPage'), isFalse);
+    TalmudDafRef? pageOf(TextBookTab tab) =>
+        TalmudDafRef.fromViewHint(tab.readingAnchor.viewHint);
     final restored = TextBookTab.fromJson(saved);
     addTearDown(restored.dispose);
     expect(_initial(restored).showFixedPageView, isTrue);
     expect(_initial(restored).showPageShapeView, isTrue);
-    expect(restored.fixedPage, page);
+    expect(pageOf(restored), page);
     expect(restored.readingAnchor.line, 10);
     final clone = restored.clone() as TextBookTab;
     addTearDown(clone.dispose);
-    expect(clone.fixedPage, page);
+    expect(pageOf(clone), page);
     expect(clone.readingAnchor.line, 10);
-    restored.lines.scrollToLineOnNextAttach(20);
-    expect(restored.fixedPage, isNull);
-    expect(restored.toJson().containsKey('fixedPage'), isFalse);
-    expect(restored.readingAnchor.line, 20);
-    // העמוד האחרון נשמר בעוגן; צורת הדף משתמשת בו רק אם הוא מכיל את השורה.
-    final reopened = TextBookTab.fromJson(restored.toJson());
-    addTearDown(reopened.dispose);
-    expect(TalmudDafRef.fromViewHint(reopened.readingAnchor.viewHint), page);
-    expect(reopened.readingAnchor.line, 20);
+    // שמירה ישנה: העמוד בשדה `fixedPage` נכנס לעוגן.
+    final unhinted = Map.of(saved['readingAnchor'] as Map)..remove('viewHint');
+    final legacyPage = TextBookTab.fromJson({
+      ...saved,
+      'readingAnchor': unhinted,
+      'fixedPage': page.toJson(),
+    });
+    addTearDown(legacyPage.dispose);
+    expect(pageOf(legacyPage), page);
+    expect(legacyPage.readingAnchor.line, 10);
     final malformed = TextBookTab.fromJson({
       ...saved,
+      'readingAnchor': unhinted,
       'fixedPage': {'tract': 2, 'stem': 'עמוד 12'},
     });
     addTearDown(malformed.dispose);
-    expect(malformed.fixedPage, isNull);
+    expect(malformed.readingAnchor.viewHint, isNull);
     expect(malformed.readingAnchor.line, 10);
     final legacy = TextBookTab.fromJson({...saved, 'showFixedPageView': false});
     addTearDown(legacy.dispose);
     expect(_initial(legacy).showPageShapeView, isTrue);
-    expect(legacy.fixedPage, isNull);
   });
 
   test(
@@ -146,6 +150,10 @@ void main() {
       );
       addTearDown(tab.dispose);
       expect(_initial(tab).showFixedPageView, isTrue);
+      // ובכיוון ההפוך: בחירה שנשמרה בלי קטגוריה חלה גם על הספר המלא.
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      await FixedPagePreferences.save(tab.book, true);
+      expect(FixedPagePreferences.get(_book()), isTrue);
     },
   );
 }

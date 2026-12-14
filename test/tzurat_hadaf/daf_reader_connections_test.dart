@@ -180,18 +180,8 @@ class HostTab extends Fake implements TextBookTab {
   @override
   final toggleCommentatorsPaneNotifier = ValueNotifier<int>(0);
 
-  TalmudDafRef? _fixedPage;
-
   @override
-  TalmudDafRef? get fixedPage => _fixedPage;
-
-  @override
-  TalmudDafRef? get lastFixedPage => _fixedPage;
-
-  @override
-  void reportFixedPage(TalmudDafRef? page) {
-    _fixedPage = page;
-  }
+  TalmudDafRef? lastFixedPage;
 }
 
 class FakeTab extends Fake implements TextBookTab {}
@@ -736,7 +726,7 @@ void main() {
       );
       for (
         var i = 0;
-        i < 20 && DafReaderCommands.forTab(tab)?.anchorLine == null;
+        i < 20 && (DafReaderCommands.forTab(tab)?.pageLines ?? []).isEmpty;
         i++
       ) {
         await t.runAsync(
@@ -745,7 +735,7 @@ void main() {
         await t.pump();
       }
       final commands = DafReaderCommands.forTab(tab)!;
-      expect(commands.anchorLine, 0, reason: 'the first line of the page');
+      expect(commands.pageLines.first, 0, reason: 'the first page');
       expect(find.byType(CommentaryListBase), findsNothing);
 
       Future<void> wait() async {
@@ -766,19 +756,17 @@ void main() {
       reader.onSegmentTap!([ownLine], isMark: false);
       await settle(t);
       expect(bloc.events.whereType<UpdateSelectedIndex>().last.index, 3);
-      expect(commands.anchorLine, 3);
       expect(
         t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
         [3],
       );
 
-      // גלילה לעמוד הבא: הקטע נשאר בחלונית, והעוגן עובר לעמוד הגלוי.
-      final tract = tab.fixedPage!.tract;
+      // גלילה לעמוד הבא: הקטע נשאר בחלונית, ושורות העמוד מתחלפות.
+      final tract = tab.lastFixedPage!.tract;
       reader.onVisiblePagesChanged!(TalmudDafRef(tract, 'ב-ב'), [
         TalmudDafRef(tract, 'ב-ב'),
       ]);
       await wait();
-      expect(commands.anchorLine, 5);
       expect(commands.pageLines, [5, 6, 7, 8, 9]);
       // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
       settings.emit(
@@ -796,7 +784,7 @@ void main() {
         TalmudDafRef(tract, 'ב-א'),
       ]);
       await wait();
-      expect(commands.anchorLine, 3);
+      expect(tab.lastFixedPage, TalmudDafRef(tract, 'ב-א'));
 
       reader.onSegmentTap!([
         const DafTextSource(ref: 'רש״י, ב., א', title: 'רש״י', lineIndex: 7),
@@ -807,7 +795,6 @@ void main() {
         find.widgetWithText(OtzariaEmptyState, 'לא ניתן לטעון מפרשים לקטע זה'),
         findsOneWidget,
       );
-      expect(commands.anchorLine, 0);
 
       // קטע מעורב: שורת הספר ברשימה הרגילה, והמקור הזר בנפרד מתחתיה.
       reader.onSegmentTap!([

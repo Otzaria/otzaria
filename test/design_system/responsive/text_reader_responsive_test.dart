@@ -61,7 +61,6 @@ import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:provider/provider.dart';
-import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 
 import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/fake_commentary_library_provider.dart';
@@ -970,7 +969,7 @@ class _FakeBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
     String? workspaceId,
-    TalmudDafRef? fixedPage,
+    ReadingAnchor? readingAnchor,
   }) => true;
 
   @override

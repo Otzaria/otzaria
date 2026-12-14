@@ -39,7 +39,7 @@ import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:provider/provider.dart';
 import 'package:path/path.dart' as p;
-import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 
 import '../../support/reader_title_capture.dart';
 import '../../test_helpers/memory_cache_provider.dart';
@@ -959,7 +959,7 @@ class _TestBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
     String? workspaceId,
-    TalmudDafRef? fixedPage,
+    ReadingAnchor? readingAnchor,
   }) {
     return true;
   }

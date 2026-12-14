@@ -18,13 +18,13 @@ class _Book extends TextBook {
   Future<List<TocEntry>> get tableOfContents => Future.value(const []);
 }
 
-TextBookLoaded _loaded(TextBook book, {required bool fixed}) => TextBookLoaded(
+TextBookLoaded _loaded(TextBook book) => TextBookLoaded(
   book: book,
   showLeftPane: false,
   content: const ['שורה', 'שורה', 'שורה', 'שורה'],
   fontSize: 18,
   showSplitView: false,
-  showFixedPageView: fixed,
+  showFixedPageView: true,
   activeCommentators: const [],
   commentatorGroups: const [],
   availableCommentators: const [],
@@ -44,64 +44,25 @@ void main() {
   setUpAll(() => Settings.init(cacheProvider: MemorySettingsCache()));
   const page = TalmudDafRef('ברכות', 'ב-ב');
 
-  test('the fixed page survives JSON and old records have none', () {
+  test('the fixed page travels in the reading anchor of a bookmark', () async {
     final book = _Book();
+    final tab = TextBookTab(
+      book: book,
+      index: 2,
+      blocOverride: StubTextBookBloc(_loaded(book)),
+    );
+    addTearDown(tab.dispose);
+    tab.lines.reportExternalLine(3, viewHint: page.viewHint);
     final saved = Bookmark.fromJson(
-      Bookmark(ref: 'ברכות ב:', book: book, index: 2, fixedPage: page).toJson(),
+      (await bookmarkFromReadingTab(tab))!.toJson(),
     );
-    expect(saved.fixedPage, page);
-    final old = Bookmark.fromJson(
-      Bookmark(ref: 'ברכות', book: book, index: 2).toJson(),
-    );
-    expect(old.fixedPage, isNull);
-    expect(old.toJson().containsKey('fixedPage'), isFalse);
-  });
+    expect(saved.index, 3);
+    expect(TalmudDafRef.fromViewHint(saved.readingAnchor?.viewHint), page);
 
-  test('a malformed or stale stored page is dropped without throwing', () {
-    final json = Bookmark(ref: 'ברכות', book: _Book(), index: 2).toJson();
-    for (final value in <Object?>[
-      'ב-ב',
-      7,
-      const <Object>[],
-      {'tract': 'ברכות'},
-      {'tract': '', 'stem': 'ב-ב'},
-      {'tract': 'ברכות', 'stem': 3},
-    ]) {
-      final restored = Bookmark.fromJson({...json, 'fixedPage': value});
-      expect(restored.fixedPage, isNull, reason: '$value');
-      expect(restored.index, 2);
-    }
-  });
-
-  test('a reader in fixed mode records its page; other views do not', () async {
-    for (final fixed in [true, false]) {
-      final book = _Book();
-      final tab = TextBookTab(
-        book: book,
-        index: 2,
-        blocOverride: StubTextBookBloc(_loaded(book, fixed: fixed)),
-      );
-      addTearDown(tab.dispose);
-      tab.reportFixedPage(page);
-      final bookmark = (await bookmarkFromReadingTab(tab))!;
-      expect(bookmark.fixedPage, fixed ? page : null);
-    }
-  });
-
-  test('reopening in fixed mode starts from the saved page', () async {
-    final book = _Book();
     await FixedPagePreferences.save(book, true);
     addTearDown(() => FixedPagePreferences.save(book, false));
-    final saved = Bookmark.fromJson(
-      Bookmark(ref: 'ברכות ב:', book: book, index: 2, fixedPage: page).toJson(),
-    );
-    final tab = tabFromBookmark(saved) as TextBookTab;
-    addTearDown(tab.dispose);
-    expect(tab.fixedPage, page);
-
-    await FixedPagePreferences.save(book, false);
-    final text = tabFromBookmark(saved) as TextBookTab;
-    addTearDown(text.dispose);
-    expect(text.fixedPage, isNull, reason: 'the text view ignores the page');
+    final reopened = tabFromBookmark(saved) as TextBookTab;
+    addTearDown(reopened.dispose);
+    expect(TalmudDafRef.fromViewHint(reopened.readingAnchor.viewHint), page);
   });
 }

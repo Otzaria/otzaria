@@ -13,7 +13,9 @@ import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.d
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
+import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_event.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
+import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
@@ -221,6 +223,25 @@ void main() {
     }
     expect(visible.map((l) => l.first), [9, 5, 1]);
     expect(lines.position.value?.topLine, 1);
+
+    // דפדוף בדף מדווח את העמוד; יעד שמציין את העמוד שנפתח בתחילה חוזר אליו.
+    final bloc = tester
+        .element(find.byType(TalmudDafPager))
+        .read<TalmudDafBloc>();
+    final opened = (bloc.state as TalmudDafReady).current;
+    bloc.add(const TalmudDafPageRequested(1));
+    for (var i = 0; i < 20 && shown() != 'ב-ב'; i++) {
+      await wait(tester);
+    }
+    expect(
+      TalmudDafRef.fromViewHint(lines.position.value?.viewHint)?.stem,
+      'ב-ב',
+    );
+    unawaited(lines.scrollToLine(1, viewHint: opened.viewHint));
+    for (var i = 0; i < 20 && shown() != 'ב-א'; i++) {
+      await wait(tester);
+    }
+    expect(shown(), 'ב-א');
 
     await tester.pumpWidget(const SizedBox());
     await wait(tester);

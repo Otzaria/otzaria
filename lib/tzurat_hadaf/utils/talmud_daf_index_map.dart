@@ -193,18 +193,15 @@ class TalmudDafIndexMap {
   }
 }
 
-/// הפרק הבא אחרי [last] או הקודם ל-[first] (שורות העמוד הנוכחי): כותרת בתוכן
-/// העניינים שאינה כותרת "דף". פרק שמתחיל באמצע העמוד כבר גלוי ולכן מדולג.
+/// הפרק הבא אחרי [last] או הקודם ל-[first] (שורות העמוד הנוכחי) מתוך [chapterLines].
+/// פרק שמתחיל באמצע העמוד כבר גלוי ולכן מדולג.
 int? talmudChapterLine(
-  List<TocEntry> toc, {
+  List<int> chapterLines, {
   required int first,
   required int last,
   required bool forward,
 }) {
-  final lines = [
-    for (final entry in flattenToc(toc))
-      if (TalmudDafPosition.fromTocLabel(entry.text) == null) entry.index,
-  ]..sort();
+  final lines = chapterLines.toList()..sort();
   return forward
       ? lines.where((i) => i > last).firstOrNull
       : lines.where((i) => i < first).lastOrNull;

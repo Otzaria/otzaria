@@ -10,7 +10,6 @@ import 'package:provider/provider.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/settings_exports.dart' hide UpdateFontSize;
 import 'package:otzaria/tabs/models/text_tab.dart';
-import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
@@ -54,15 +53,13 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
   Future<void> markShamorZachorProgress(String bookTitle) async {
     try {
       final sourceTab = readerTab;
-      int readingLine(TextBookTab tab) =>
-          DafReaderCommands.readingLineFor(tab, tab.index);
-      final currentIndex = readingLine(sourceTab);
+      final currentIndex = sourceTab.index;
       final state = context.read<TextBookBloc>().state;
       if (state is! TextBookLoaded) return;
       bool isCurrentReader() =>
           mounted &&
           identical(readerTab, sourceTab) &&
-          readingLine(readerTab) == currentIndex &&
+          readerTab.index == currentIndex &&
           identical(context.read<TextBookBloc>().state, state);
       final dataProvider = context.read<ShamorZachorDataProvider>();
       final progressProvider = context.read<ShamorZachorProgressProvider>();

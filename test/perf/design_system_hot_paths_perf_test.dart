@@ -49,7 +49,6 @@ import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_pro
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
 import 'package:provider/provider.dart';
-import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/stub_navigation_bloc.dart';
@@ -510,7 +509,7 @@ class _TestBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
     String? workspaceId,
-    TalmudDafRef? fixedPage,
+    ReadingAnchor? readingAnchor,
   }) => true;
 
   @override

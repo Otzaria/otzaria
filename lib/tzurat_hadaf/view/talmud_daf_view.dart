@@ -359,7 +359,6 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   FocusRepository? _focusRepository;
   Timer? _styleTimer, _edgeTimer, _sourceTimer, _zoomSaveTimer;
   double? _restoreScale;
-  bool _tapOnMark = false;
   DafTextSource? _tapMarkSource;
   int _sourceRevision = 0;
   String? _reportedPages;
@@ -925,7 +924,11 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final state = context.read<TalmudDafBloc>().state;
     final index = state is TalmudDafReady ? state.index : _ready.index;
     if (_ready.pages.isEmpty) return;
-    _go((index + delta).clamp(0, _ready.pages.length - 1));
+    // רק עמודי דף (`ב-א`) באים בזוגות; במהדורה אחרת דף הוא עמוד אחד.
+    final paired = TalmudDafPosition.fromStem(_ready.current.stem) != null;
+    _go(
+      (index + (paired ? delta : delta.sign)).clamp(0, _ready.pages.length - 1),
+    );
   }
 
   Future<void> _setMode(DafBookLayout mode) async {
@@ -1209,8 +1212,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
     selection.begin(h.$1, h.$2.element, h.$2.offset, word: word);
     final page = _cache.peek(h.$1)?.page;
-    _tapOnMark = h.$2.isMark;
-    _tapMarkSource = _tapOnMark && page != null
+    _tapMarkSource = h.$2.isMark && page != null
         ? dafMarkSegmentSource(page, h.$2)
         : null;
     _dragging = true;
@@ -1255,8 +1257,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final tap = widget.onSegmentTap;
     if (tap == null) return;
     _sourceTimer?.cancel();
-    if (_tapOnMark) {
-      tap([?_tapMarkSource], isMark: true);
+    final mark = _tapMarkSource;
+    if (mark != null) {
+      tap([mark], isMark: true);
       return;
     }
     final revision = _sourceRevision;

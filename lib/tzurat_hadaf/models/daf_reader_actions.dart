@@ -37,6 +37,7 @@ class DafReaderCommands extends ChangeNotifier {
 
   static DafReaderCommands? forTab(Object tab) => _readers[tab];
 
+<<<<<<< HEAD
   /// מה שתוסף רואה מהקורא הזה.
   late final fixedPage = FixedPageReaderSession(this);
 
@@ -44,6 +45,8 @@ class DafReaderCommands extends ChangeNotifier {
   static int readingLineFor(Object tab, int fallback) =>
       _readers[tab]?.anchorLine ?? fallback;
 
+=======
+>>>>>>> ea83975bd6 (צורת הדף: עמוד הקריאה כ-viewHint בעוגן בלבד, פרקים מה-alt-TOC ותיקוני QA)
   static void _registryChanged() {
     if (_registryPending) return;
     _registryPending = true;
@@ -66,9 +69,6 @@ class DafReaderCommands extends ChangeNotifier {
   ValueChanged<int>? _step;
   int? _sidebarTab;
   int? get sidebarTab => _sidebarTab;
-
-  /// השורה הנבחרת בעמוד, או השורה הראשונה של העמוד הנוכחי (כמו מיקום הקריאה).
-  int? anchorLine;
 
   /// שורות הספר של העמוד הנוכחי, ממוינות.
   List<int> pageLines = const [];

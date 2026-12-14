@@ -35,17 +35,6 @@ Future<EnrichedBookData> enrichHeCategories(TextBook book) async {
   return (resolvedId: null, heCategories: null, author: null, heEra: null);
 }
 
-/// מזהה הספר במסד, לספר שנבנה בלי מזהה (למשל יעד קישור).
-Future<int?> resolveOfficialBookId(TextBook book) async {
-  if (book.id != null) return book.id;
-  if (await _officialDatabaseMissing(book)) return null;
-  try {
-    return (await _resolveInDatabase(book))?.book.id;
-  } catch (_) {
-    return null;
-  }
-}
-
 Future<bool> _officialDatabaseMissing(TextBook book) async =>
     book.source.isOfficial &&
     !await SqliteDataProvider.instance.databaseExists();

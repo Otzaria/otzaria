@@ -64,6 +64,7 @@ void main() {
     ValueChanged<List<DafTextSource>>? onTextSources,
     int prefetchRadius = 1,
     String? settingsKey,
+    String initialStem = 'ב-ב',
   }) => MaterialApp(
     theme: _theme(brightness),
     builder: (context, child) => MediaQuery(
@@ -78,7 +79,7 @@ void main() {
           TalmudDafView.withBloc(
             createBloc: () => TalmudDafBloc(
               tract: tract,
-              initialStem: 'ב-ב',
+              initialStem: initialStem,
               openSource: open ?? () async => source,
               loadFonts: () async => fakeFonts,
             ),
@@ -725,6 +726,27 @@ void main() {
     commands.previousDaf();
     await settle(tester);
     expect(shownStem(tester), 'ג-ב');
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('in an edition without daf pages a daf step is one page', (
+    tester,
+  ) async {
+    source = FakeDafSource({
+      'ברכות': ['1', '2', '3'],
+    });
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands, initialStem: '1'));
+    await settle(tester);
+    expect(shownStem(tester), '1');
+    commands.nextDaf();
+    await settle(tester);
+    expect(shownStem(tester), '2');
+    commands.previousDaf();
+    await settle(tester);
+    expect(shownStem(tester), '1');
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
   });

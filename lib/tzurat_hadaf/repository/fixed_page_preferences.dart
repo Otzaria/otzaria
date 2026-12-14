@@ -13,14 +13,12 @@ class FixedPagePreferences {
     '__*__',
   );
 
-  static bool? get(Book book) => Settings.getValue<bool>(
-    book is TextBook && book.categoryId == null ? _titleKey(book) : _key(book),
-  );
+  static bool? get(Book book) =>
+      Settings.getValue<bool>(_key(book)) ??
+      Settings.getValue<bool>(_titleKey(book));
 
   static Future<void> save(Book book, bool enabled) async {
     await Settings.setValue<bool>(_key(book), enabled);
-    if (book is TextBook) {
-      await Settings.setValue<bool>(_titleKey(book), enabled);
-    }
+    await Settings.setValue<bool>(_titleKey(book), enabled);
   }
 }

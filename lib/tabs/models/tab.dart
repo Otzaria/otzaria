@@ -13,7 +13,6 @@ import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
-import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 
 abstract class OpenedTab {
   String title;
@@ -65,7 +64,6 @@ abstract class OpenedTab {
     Book book,
     int index, {
     ReadingAnchor? initialReadingAnchor,
-    TalmudDafRef? initialFixedPage,
     String searchText = '',
     String highlightText = '',
     TextHighlightRange? highlightRange,
@@ -106,7 +104,6 @@ abstract class OpenedTab {
       book: textBook,
       index: index,
       initialReadingAnchor: initialReadingAnchor,
-      initialFixedPage: initialFixedPage,
       searchText: searchText,
       highlightText: highlightText,
       highlightRange: highlightRange,

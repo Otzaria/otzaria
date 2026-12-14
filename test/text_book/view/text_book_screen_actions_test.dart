@@ -95,6 +95,7 @@ import 'package:provider/provider.dart';
 // ignore: depend_on_referenced_packages
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 
 import '../../test_helpers/capture_file_saves.dart';
@@ -3051,10 +3052,7 @@ void main() {
     late List<int> navigations;
 
     // קורא חיצוני מדווח ששורה 1 היא המיקום הנוכחי.
-    Future<void> pumpAfterTocJump(
-      WidgetTester tester, {
-      bool fixedPage = false,
-    }) async {
+    Future<void> pumpAfterTocJump(WidgetTester tester) async {
       await Settings.setValue<String>(
         ShortcutValidator.addBookmarkKey,
         'ctrl+b',
@@ -3070,7 +3068,6 @@ void main() {
         tableOfContents: [
           for (var i = 0; i < 3; i++) TocEntry(text: 'פרק $i', index: i),
         ],
-        showFixedPageView: fixedPage,
       );
       // repository מזויף - לשונית החיפוש שבחלונית קוראת אותו.
       final bloc = _ExportTextBookBloc(state, content: 'א\nב\nג');
@@ -3121,17 +3118,18 @@ void main() {
       await pumpAfterTocJump(tester);
       await sendCtrl(tester, LogicalKeyboardKey.keyB);
       expect(bookmarkBloc.addedIndices, [1]);
-      expect(bookmarkBloc.addedFixedPages, [null]);
     });
 
-    testWidgets('Ctrl+B בצורת הדף הקבועה שומר גם את העמוד', (tester) async {
-      await pumpAfterTocJump(tester, fixedPage: true);
-      tab.reportFixedPage(const TalmudDafRef('ספר בדיקה', 'ב-ב'));
+    testWidgets('Ctrl+B שומר את עוגן הקריאה, כולל עמוד צורת הדף', (
+      tester,
+    ) async {
+      await pumpAfterTocJump(tester);
+      const page = TalmudDafRef('ספר בדיקה', 'ב-ב');
+      tab.lines.reportExternalLine(2, viewHint: page.viewHint);
       await sendCtrl(tester, LogicalKeyboardKey.keyB);
-      expect(bookmarkBloc.addedIndices, [1]);
-      expect(bookmarkBloc.addedFixedPages, [
-        const TalmudDafRef('ספר בדיקה', 'ב-ב'),
-      ]);
+      expect(bookmarkBloc.addedIndices, [2]);
+      expect(bookmarkBloc.addedAnchors.single?.line, 2);
+      expect(bookmarkBloc.addedAnchors.single?.viewHint, page.viewHint);
     });
 
     testWidgets('קיצור המעבר ל-PDF יוצא מהשורה שבכותרת', (tester) async {
@@ -3694,7 +3692,7 @@ class _TestBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
   _TestBookmarkBloc() : super(BookmarkState.initial());
 
   final List<int> addedIndices = [];
-  final List<TalmudDafRef?> addedFixedPages = [];
+  final List<ReadingAnchor?> addedAnchors = [];
 
   @override
   bool addBookmark({
@@ -3705,10 +3703,10 @@ class _TestBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
     String? workspaceId,
-    TalmudDafRef? fixedPage,
+    ReadingAnchor? readingAnchor,
   }) {
     addedIndices.add(index);
-    addedFixedPages.add(fixedPage);
+    addedAnchors.add(readingAnchor);
     return true;
   }
 

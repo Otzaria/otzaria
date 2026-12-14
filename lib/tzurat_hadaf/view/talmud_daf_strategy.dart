@@ -159,7 +159,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   /// הבחירה המפורשת של המשתמש בין "לפי עמוד" ל"לפי קטע"; לחיצה על קטע לא דורסת אותה.
   bool? _chosenScope;
   int _paneIndex = 0;
-  List<int> _pageLines = const [], _currentPageLines = const [];
+  List<int> _pageLines = const [];
   String? _visibleTitle;
   int _visibleRequest = 0, _navigationRequest = 0;
   List<DafTextSource> _sources = const [];
@@ -240,16 +240,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       if (!_isOwnLine(source)) source,
   ];
 
-  /// הקטע הנבחר אם הוא בעמודים הגלויים, אחרת השורה הראשונה של העמוד הנוכחי.
-  void _reportAnchor() {
-    final current = _currentPageLines;
-    _commands
-      ..pageLines = current
-      ..anchorLine =
-          _segmentLines.where(_pageLines.contains).firstOrNull ??
-          current.firstOrNull;
-  }
-
   void _setSegmentScope(bool segment) {
     _segmentScope = segment;
     _selectSegment(segment);
@@ -270,7 +260,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   void _segmentTapped(List<DafTextSource> sources, {required bool isMark}) {
     if (sources.isEmpty || widget.tab == null) return;
     _sources = sources;
-    _reportAnchor();
     if (isMark) _paneIndex = kCommentaryTabIndex;
     if (!_paneOpen) {
       setState(() => _paneOpen = true);
@@ -348,7 +337,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         .map((ref) => location.map.labelForStem(ref.stem))
         .join('–');
     final currentLine = currentLines.firstOrNull;
-    widget.tab?.reportFixedPage(currentLine == null ? null : current);
+    if (currentLine != null) widget.tab?.lastFixedPage = current;
     if (ordered.isNotEmpty) {
       widget.lines?.reportExternalLine(
         currentLine ?? ordered.first,
@@ -356,12 +345,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         viewHint: currentLine == null ? null : current.viewHint,
       );
     }
-    final unchanged = listEquals(_pageLines, ordered) && _visibleTitle == title;
-    _currentPageLines = currentLines;
+    _commands.pageLines = currentLines;
+    if (listEquals(_pageLines, ordered) && _visibleTitle == title) return;
     _visibleTitle = title;
     _pageLines = ordered;
-    _reportAnchor();
-    if (unchanged) return;
     if (ordered.isNotEmpty) {
       widget.tab?.bloc.add(UpdateVisibleIndecies(ordered, currentTitle: title));
       widget.onVisibleLinesChanged?.call(ordered);
@@ -371,7 +358,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
 
   void _textSources(List<DafTextSource> sources) {
     _sources = sources;
-    _reportAnchor();
     if (_paneOpen && _segmentScope) _setSegmentScope(true);
   }
 
@@ -831,23 +817,25 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     return true;
   }
 
+  /// העמוד שביעד, או האחרון שהוצג; המאתר משתמש בו רק אם הוא מכיל את השורה.
+  TalmudDafRef? _preferredPage(ReadingPosition? target) =>
+      TalmudDafRef.fromViewHint(target?.viewHint) ?? widget.tab?.lastFixedPage;
+
   /// ניווט לשורת טקסט: לעמוד שבו היא נמצאת.
   Future<void> _navigate(int line) async {
     final request = ++_navigationRequest;
     final held = _held;
     if (held == null) return;
     final epoch = widget.lines?.navigationEpoch.value;
+    // חיבור הנווט מוסר שוב את היעד שכבר שימש לפתיחת העמוד, בלי ניווט חדש.
+    if (epoch == _locatedEpoch) return;
     final target = widget.lines?.position.value;
-    final page = TalmudDafRef.fromViewHint(target?.viewHint);
-    final savedPage = page ?? widget.tab?.fixedPage;
-    // חיבור הנווט מוסר גם את עוגן השורה שכבר שימש לפתיחת העמוד.
-    if (savedPage != null && savedPage == _found?.ref) return;
     final location = await locateTalmudDaf(
       widget.book,
       line,
       held,
       toc: widget.tableOfContents,
-      preferredPage: page,
+      preferredPage: _preferredPage(target),
       intraLineFraction: target?.intraLineFraction ?? 0,
     );
     if (_disposed ||
@@ -907,10 +895,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           target?.topLine ?? widget.textIndex,
           repository,
           toc: widget.tableOfContents,
-          preferredPage:
-              TalmudDafRef.fromViewHint(target?.viewHint) ??
-              widget.tab?.fixedPage ??
-              widget.tab?.lastFixedPage,
+          preferredPage: _preferredPage(target),
           intraLineFraction: target?.intraLineFraction ?? 0,
         );
       } while (!_disposed && mounted && epoch != lines?.navigationEpoch.value);
@@ -924,7 +909,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       _locatedEpoch = epoch;
       final tab = widget.tab;
       if (tab != null) {
-        if (tab.fixedPage != location.ref) tab.reportFixedPage(null);
         tab.toggleCommentatorsPaneNotifier.addListener(_toggleCommentary);
         ReaderPrintDelegate.register(tab, _printCurrent);
         _paneOpen =

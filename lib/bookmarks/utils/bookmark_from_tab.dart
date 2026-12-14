@@ -96,7 +96,6 @@ Future<Bookmark?> bookmarkFromReadingTab(
         book: blocState.book,
         index: index,
         readingAnchor: anchor,
-        fixedPage: blocState.showFixedPageView ? tab.fixedPage : null,
         commentatorsToShow: blocState.activeCommentators,
         hasExplicitCommentators: blocState.hasExplicitCommentators,
         workspaceName: workspaceName,
@@ -113,7 +112,6 @@ Future<Bookmark?> bookmarkFromReadingTab(
       book: tab.book,
       index: index,
       readingAnchor: anchor,
-      fixedPage: tab.fixedPage,
       markerReference: anchor == null ? tab.markerReference : null,
       commentatorsToShow: tab.commentators ?? const [],
       hasExplicitCommentators: tab.commentators != null,
@@ -203,7 +201,6 @@ OpenedTab tabFromBookmark(Bookmark bookmark, {double? screenWidth}) {
     bookmark.book,
     bookmark.index,
     initialReadingAnchor: bookmark.readingAnchor,
-    initialFixedPage: bookmark.fixedPage,
     markerReference: bookmark.markerReference,
     commentators:
         bookmark.commentatorsToShow.isEmpty && !bookmark.hasExplicitCommentators
