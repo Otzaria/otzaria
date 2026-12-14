@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +64,12 @@ Future<_TestWorkspaceBloc> _pumpSwitcherAt(
       ],
       child: MaterialApp(
         locale: const Locale('he', 'IL'),
+        localizationsDelegates: const [
+          GlobalCupertinoLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('he', 'IL')],
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -81,6 +88,10 @@ Future<_TestWorkspaceBloc> _pumpSwitcherAt(
   );
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
+  expect(
+    Directionality.of(tester.element(find.byType(WorkspaceSwitcherDialog))),
+    TextDirection.rtl,
+  );
   return workspaceBloc;
 }
 
@@ -132,6 +143,12 @@ void main() {
             ],
             child: const MaterialApp(
               locale: Locale('he', 'IL'),
+              localizationsDelegates: [
+                GlobalCupertinoLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+              ],
+              supportedLocales: [Locale('he', 'IL')],
               home: Scaffold(body: WorkspaceSwitcherDialog()),
             ),
           ),
@@ -201,6 +218,12 @@ void main() {
           ],
           child: const MaterialApp(
             locale: Locale('he', 'IL'),
+            localizationsDelegates: [
+              GlobalCupertinoLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: [Locale('he', 'IL')],
             home: Scaffold(body: WorkspaceSwitcherDialog()),
           ),
         ),
@@ -292,6 +315,12 @@ void main() {
             ],
             child: const MaterialApp(
               locale: Locale('he', 'IL'),
+              localizationsDelegates: [
+                GlobalCupertinoLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+              ],
+              supportedLocales: [Locale('he', 'IL')],
               home: Scaffold(body: WorkspaceSwitcherDialog()),
             ),
           ),
@@ -448,9 +477,8 @@ void main() {
           findsWidgets,
         );
 
-        // חץ לאריח הבא, ו-Enter פותח אותו. בטסט אין delegates של לוקליזציה,
-        // ולכן הרשת LTR והבא מימין.
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        // ברשת RTL האריח הבא משמאל; Enter פותח אותו.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
         await tester.pumpAndSettle();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
