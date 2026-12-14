@@ -257,7 +257,7 @@ jobs:
           $v = "$env:RUNNER_TEMP\verifier\otzaria_verify.exe"
           $common = @('library-metadata', '--fingerprint', $pin, '--document-key', "$fx/key.asc", '--sums', "$fx/SHA256SUMS",
             '--sums-sig', "$fx/SHA256SUMS.asc", '--sums-key', "$fx/key.asc", '--manifest', "$fx/otzaria-release-manifest.json",
-            '--app-tag', '0.9.98.3+809', '--now', '2026-12-08T12:00:00Z')
+            '--app-tag', '0.9.98.3+809', '--library-tag', 'v42-20261206004418', '--now', '2026-12-08T12:00:00Z')
           & $v @common --document "$fx/docs/d5.json" --document-sig "$fx/docs/d5.json.asc" | Out-Host
           if ($LASTEXITCODE -ne 0) { throw "good document: exit $LASTEXITCODE, expected 0" }
           & $v @common --document "$fx/docs/d-tampered.json" --document-sig "$fx/docs/d-tampered.json.asc" | Out-Host

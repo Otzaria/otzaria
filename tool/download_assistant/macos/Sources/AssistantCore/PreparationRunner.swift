@@ -370,6 +370,26 @@ public final class PreparationRunner: PreparationRunning {
     /// חוסם עד סיום; חוזר מיד כשאין אכיפה.
     private func verifyDownloadedFiles() throws {
         guard let verification = verification else { return }
+        let manifestItems = plan.actions.flatMap { action -> [DownloadItem] in
+            switch action {
+            case .place(let item, _): return [item]
+            case .assemble(_, _, _, _, let parts, _): return parts
+            }
+        }
+        for item in manifestItems where !assembledEarlier.contains(item.name) {
+            guard item.url != Endpoints.assetURL(
+                repository: Endpoints.releaseRepository, tag: verification.bundle.tag, name: item.name
+            ) else { continue }
+            let file = cache.fileURL(item.name)
+            let validSize = fileSize(file) == item.size
+            let hash = validSize ? try hashFilePrefix(file, length: item.size, isCancelled: { self.isCancelled }) : nil
+            guard let hash = hash, hexString(hash.finalize()) == item.sha256 else {
+                cache.remove(name: item.name)
+                throw AssistantError(
+                    AssistantError.verifyMismatch, technical: "\(item.name) differs from verified metadata", signature: true
+                )
+            }
+        }
         let items = plan.downloads.filter { item in
             !assembledEarlier.contains(item.name)
                 && item.url == Endpoints.assetURL(

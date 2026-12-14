@@ -3,7 +3,7 @@
 # התג המוטבע מגיע רק ממשתנה הסביבה OTZARIA_ASSISTANT_RELEASE_TAG, לעולם לא מארגומנט.
 #
 # אימות חתימות: הטביעות המקובעות מוטבעות מ-tool/verify/pinned_fingerprints.sh (אותו מנגנון כמו התג).
-#   ריקות (המצב של היום) — המסייע מתנהג כמו תמיד ואינו מריץ מאמת. לא ריקות — אכיפה קשיחה, ולכן
+#   ריקות — אין אימות חתימות. לא ריקות — אכיפה קשיחה, ולכן
 #   חובה לספק את המאמת: OTZARIA_VERIFY_SLICES_DIR = תיקייה עם otzaria_verify-arm64 ו-otzaria_verify-x86_64
 #   (build_verifier.sh בונה אותן). הפרוסות נארזות ב-Contents/Resources ונחתמות באותה זהות כמו ה-.app.
 #   OTZARIA_ASSISTANT_PINNED_FINGERPRINTS גובר על הסקריפט — לבדיקות CI בלבד, לא לבניית release.
@@ -37,6 +37,16 @@ if [ -n "$PINNED" ] && ! [[ "$PINNED" =~ ^[0-9A-F]{40}( [0-9A-F]{40})*$ ]]; then
   echo "::error::pinned fingerprints are malformed: '$PINNED'" >&2
   exit 1
 fi
+LEDGER_MINIMUM=0
+if [ "${OTZARIA_ASSISTANT_LEDGER_MINIMUM_SEQUENCE+x}" = x ]; then
+  LEDGER_MINIMUM="$OTZARIA_ASSISTANT_LEDGER_MINIMUM_SEQUENCE"
+  if ! [[ "$LEDGER_MINIMUM" =~ ^[1-9][0-9]*$ ]] ||
+     [ "${#LEDGER_MINIMUM}" -gt 16 ] || [ "$LEDGER_MINIMUM" -gt 9007199254740991 ] ||
+     [ -z "$PINNED" ]; then
+    echo "::error::ledger metadata requires a positive safe minimum sequence and pinned keys" >&2
+    exit 1
+  fi
+fi
 VERIFY_SLICES_DIR="${OTZARIA_VERIFY_SLICES_DIR:-}"
 if [ -n "$PINNED" ] && [ -z "$VERIFY_SLICES_DIR" ]; then
   echo "::error::fingerprints are pinned, so the assistant enforces signatures and must ship the verifier: set OTZARIA_VERIFY_SLICES_DIR" >&2
@@ -56,6 +66,7 @@ cat > "$BUILD_INFO" <<EOF
 // נכתב מחדש ב-build_app.sh מתוך OTZARIA_ASSISTANT_RELEASE_TAG ו-tool/verify/pinned_fingerprints.sh. ריק = בנייה מקומית (latest בלבד, בלי אימות חתימות).
 let embeddedReleaseTag = "$TAG"
 let embeddedPinnedFingerprints = "$PINNED"
+let embeddedLibraryMetadataMinimumSequence: Int64 = $LEDGER_MINIMUM
 EOF
 
 VERSION="${TAG%%+*}"

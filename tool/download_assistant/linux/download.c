@@ -1024,6 +1024,7 @@ static gboolean verdict_deletes_files(int status) {
  * manifest copy that was verified. */
 static gboolean verify_signed_items(OtzJob *job, GError **error) {
   if (job->verification == NULL) return TRUE;
+  set_phase(job, OTZ_PHASE_VERIFY_SIGNATURE, NULL, 0);
   const char *repository = otz_verification_repository(job->verification);
   const char *tag = otz_verification_tag(job->verification);
   g_autoptr(GPtrArray) checked = g_ptr_array_new();
@@ -1031,14 +1032,34 @@ static gboolean verify_signed_items(OtzJob *job, GError **error) {
   for (guint i = 0; i < job->items->len; i++) {
     Item *item = g_ptr_array_index(job->items, i);
     if (item->skip || item->repository == NULL || item->release_tag == NULL) continue;
-    if (strcmp(item->repository, repository) != 0 || strcmp(item->release_tag, tag) != 0)
+    if (strcmp(item->repository, repository) != 0 || strcmp(item->release_tag, tag) != 0) {
+      int fd = open(item->cache_path, O_RDONLY | O_CLOEXEC);
+      struct stat st;
+      g_autoptr(GChecksum) digest = g_checksum_new(G_CHECKSUM_SHA256);
+      gboolean valid = fd >= 0 && fstat(fd, &st) == 0 && S_ISREG(st.st_mode) &&
+          st.st_size == item->size &&
+          hash_fd(fd, item->size, digest, count_hashed, job, job->inner, error) &&
+          strcmp(g_checksum_get_string(digest), item->sha256) == 0;
+      if (fd >= 0) close(fd);
+      if (!valid) {
+        if (g_error_matches(*error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return FALSE;
+        g_autofree char *marker = g_strconcat(item->cache_path, ".sha256", NULL);
+        g_unlink(item->cache_path);
+        g_unlink(marker);
+        job->failure = OTZ_FAILURE_UNVERIFIED;
+        job->verify_text = S_ERR_VERIFY_MISMATCH;
+        if (*error == NULL)
+          g_set_error(error, OTZ_ERROR, OTZ_ERROR_VERIFY,
+                      "%s does not match the verified metadata", item->name);
+        return FALSE;
+      }
       continue;
+    }
     g_ptr_array_add(checked, item);
     g_ptr_array_add(paths, item->cache_path);
   }
   if (checked->len == 0) return TRUE;
 
-  set_phase(job, OTZ_PHASE_VERIFY_SIGNATURE, NULL, 0);
   if (otz_verification_check_files(job->verification, paths, job->inner, error))
     return TRUE;
   if (g_error_matches(*error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return FALSE;

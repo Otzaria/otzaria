@@ -94,6 +94,22 @@ OtzManifest *otz_release_parse_manifest(const char *fingerprints,
                                         gsize length, OtzSignedAssetsFetch fetch,
                                         const char **user_message,
                                         GCancellable *cancellable, GError **error) {
+  return otz_release_parse_manifest_with_metadata(
+      fingerprints, verifier, tag, asset_name, data, length, fetch, NULL,
+      user_message, cancellable, error);
+}
+
+OtzManifest *otz_release_parse_manifest_with_metadata(
+    const char *fingerprints, const char *verifier, const char *tag,
+    const char *asset_name, const char *data, gsize length,
+    OtzSignedAssetsFetch fetch, const OtzLibraryMetadataOptions *metadata,
+    const char **user_message, GCancellable *cancellable, GError **error) {
+  if (metadata != NULL && metadata->minimum_sequence != 0 &&
+      !otz_verify_enforced(fingerprints)) {
+    g_set_error_literal(error, OTZ_ERROR, OTZ_ERROR_VERIFY,
+                        "library metadata requires a signed release");
+    return NULL;
+  }
   if (!otz_verify_enforced(fingerprints))
     return otz_manifest_parse(data, length, error);
 
@@ -120,6 +136,29 @@ OtzManifest *otz_release_parse_manifest(const char *fingerprints,
           otz_verification_read_manifest(verification, &copy_length, &local);
       OtzManifest *manifest =
           copy != NULL ? otz_manifest_parse(copy, copy_length, &local) : NULL;
+      if (manifest != NULL && metadata != NULL && metadata->minimum_sequence != 0) {
+        g_autoptr(GError) metadata_error = NULL;
+        gsize selected_length = 0;
+        g_autofree char *selected = otz_verification_select_library_metadata(
+            verification, manifest->library_release_tag, metadata, &selected_length,
+            cancellable, &metadata_error);
+        if (g_error_matches(metadata_error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) {
+          otz_manifest_free(manifest);
+          g_propagate_error(error, g_steal_pointer(&metadata_error));
+          return NULL;
+        }
+        OtzManifest *replacement = selected != NULL
+            ? otz_manifest_parse(selected, selected_length, &metadata_error) : NULL;
+        if (replacement != NULL) {
+          otz_manifest_free(manifest);
+          manifest = replacement;
+        } else {
+          /* A fixed semantic component may be older than the durable high-water. */
+          otz_manifest_remove_semantic_components(manifest);
+          g_message("library metadata unavailable; semantic components omitted: %s",
+                    metadata_error != NULL ? metadata_error->message : "no selection");
+        }
+      }
       if (manifest != NULL) {
         manifest->verification = g_steal_pointer(&verification);
         return manifest;
@@ -145,9 +184,11 @@ static OtzManifest *fetch_manifest(const char *url, const char *tag,
   if (bytes == NULL) return NULL;
   gsize size;
   const char *data = g_bytes_get_data(bytes, &size);
-  return otz_release_parse_manifest(otz_pinned_fingerprints(), NULL, tag, asset_name,
-                                    data, size, NULL, user_message, cancellable,
-                                    error);
+  const OtzLibraryMetadataOptions metadata = {
+      .minimum_sequence = otz_library_metadata_minimum_sequence()};
+  return otz_release_parse_manifest_with_metadata(
+      otz_pinned_fingerprints(), NULL, tag, asset_name, data, size, NULL, &metadata,
+      user_message, cancellable, error);
 }
 
 /* The embedded tag locates the manifest even when the API is unavailable. */

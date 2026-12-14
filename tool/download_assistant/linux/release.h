@@ -4,6 +4,7 @@
 #include <gio/gio.h>
 
 #include "manifest.h"
+#include "verify.h"
 
 /* 1 if a > b, -1 if a < b, 0 if equal — on the X.Y.Z part only ("+build" and a
  * leading "v" are ignored: run numbers are not a version order). */
@@ -37,6 +38,12 @@ OtzManifest *otz_release_parse_manifest(const char *fingerprints,
                                         gsize length, OtzSignedAssetsFetch fetch,
                                         const char **user_message,
                                         GCancellable *cancellable, GError **error);
+
+OtzManifest *otz_release_parse_manifest_with_metadata(
+    const char *fingerprints, const char *verifier, const char *tag,
+    const char *asset_name, const char *data, gsize length,
+    OtzSignedAssetsFetch fetch, const OtzLibraryMetadataOptions *metadata,
+    const char **user_message, GCancellable *cancellable, GError **error);
 
 /* Resolves the tag once, finds the *release-manifest.json asset in it and loads
  * the manifest. On failure *user_message is the Hebrew text to show. */

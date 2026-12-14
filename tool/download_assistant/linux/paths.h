@@ -5,6 +5,7 @@
 
 /* ${XDG_CACHE_HOME:-~/.cache}/otzaria/download-assistant */
 char *otz_cache_dir(void);
+char *otz_library_metadata_state_path(void);
 /* Directory of /proc/self/exe. */
 char *otz_executable_dir(void);
 /* Real write test (otzaria_write_test.tmp), creating the directory if needed. */

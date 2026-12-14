@@ -1,11 +1,6 @@
 import Foundation
 
-// אימות חתימות ה-release במסייע ל-macOS. המסייע מריץ את המאמת העצמאי otzaria_verify
-// (tool/verify/otzaria_verify.dart, אותו קוד Dart של העדכון בתוך האפליקציה) שנארז ב-Contents/Resources.
-//
-// רשימת הטביעות המקובעות (PINNED_FINGERPRINTS) מוטבעת בזמן הבנייה:
-//   ריקה  — המצב של היום: המסייע מתנהג בדיוק כמו קודם. לעולם לא מוריד SHA256SUMS ולעולם לא מריץ מאמת.
-//   מלאה — אכיפה קשיחה: בלי חתימה תקפה אין המשך, ואין חזרה למצב בלי אימות.
+// המאמת העצמאי נארז ב-Contents/Resources; טביעות האמון מוטבעות בזמן הבנייה.
 
 /// מקור האמת היחיד לשאלה "האם מאמתים", ומה עושים כדי לאמת.
 public struct VerificationPolicy {
@@ -13,6 +8,7 @@ public struct VerificationPolicy {
     /// הרשימה המוטבעת אינה תקינה: מתייחסים לזה כאכיפה שנכשלת, לא כאל "אין אכיפה".
     public let configurationError: String?
     public let verifier: ReleaseVerifying
+    public let libraryMetadata: LibraryMetadataPolicy
     let fetch: AssetFetcher
     /// התיקייה שבה נוצרת התיקייה הפרטית (0700) של קובצי החתימה.
     let workDirectory: URL
@@ -26,13 +22,17 @@ public struct VerificationPolicy {
     public init(
         pinned: String, verifier: ReleaseVerifying,
         fetch: AssetFetcher? = nil,
-        workDirectory: URL = FileManager.default.temporaryDirectory
+        workDirectory: URL = FileManager.default.temporaryDirectory,
+        libraryMetadata: LibraryMetadataPolicy = .disabled
     ) {
         self.workDirectory = workDirectory
         let parsed = PinnedFingerprints.parse(pinned)
         fingerprints = parsed.fingerprints
-        configurationError = parsed.error
+        configurationError = parsed.error ?? (
+            libraryMetadata.isEnabled && parsed.fingerprints.isEmpty ? "library metadata requires pinned keys" : nil
+        )
         self.verifier = verifier
+        self.libraryMetadata = libraryMetadata
         self.fetch = fetch ?? { try BoundedDownload.fetch($0, limit: $1) }
     }
 
@@ -40,13 +40,17 @@ public struct VerificationPolicy {
     /// כשהרשימה ריקה אין אפילו חיפוש של המאמת.
     public static func production(
         pinned: String, resourcesURL: URL? = Bundle.main.resourceURL,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        libraryMetadataMinimumSequence: Int64 = 0
     ) -> VerificationPolicy {
         let parsed = PinnedFingerprints.parse(pinned)
-        guard !parsed.fingerprints.isEmpty || parsed.error != nil else { return .disabled }
+        guard !parsed.fingerprints.isEmpty || parsed.error != nil || libraryMetadataMinimumSequence != 0 else { return .disabled }
         let executable = VerifierLocator.locate(resourcesURL: resourcesURL, environment: environment)
         let verifier: ReleaseVerifying = executable.map { BundledVerifier(executable: $0) } ?? UnavailableVerifier()
-        return VerificationPolicy(pinned: pinned, verifier: verifier)
+        return VerificationPolicy(
+            pinned: pinned, verifier: verifier,
+            libraryMetadata: LibraryMetadataPolicy(minimumSequence: libraryMetadataMinimumSequence)
+        )
     }
 
     /// הצעד שאחרי טעינת המניפסט: מוריד את קובצי החתימה לתיקייה פרטית, מעתיק אליה את בתי המניפסט
@@ -319,7 +323,7 @@ enum VerifierArguments {
 }
 
 /// מריץ את המאמת כתהליך משנה דרך Foundation Process: בלי מעטפת, מערך ארגומנטים, נתיב מוחלט.
-public final class BundledVerifier: ReleaseVerifying {
+public final class BundledVerifier: ReleaseVerifying, LibraryMetadataVerifying {
     public let executable: URL
 
     public init(executable: URL) {
@@ -328,6 +332,24 @@ public final class BundledVerifier: ReleaseVerifying {
 
     public func verifyRelease(_ bundle: SignedReleaseBundle, isCancelled: () -> Bool) throws {
         try run(VerifierArguments.release(bundle), bundle: bundle, isCancelled: isCancelled)
+    }
+
+    public func selectLibraryMetadata(
+        _ bundle: SignedReleaseBundle, libraryTag: String, policy: LibraryMetadataPolicy,
+        isCancelled: () -> Bool
+    ) throws -> Data {
+        let selected = bundle.file("ledger-selected-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: selected) }
+        let arguments = try VerifierArguments.libraryMetadata(bundle, libraryTag: libraryTag, policy: policy, output: selected)
+        try run(arguments, bundle: bundle, isCancelled: isCancelled)
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: selected.path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              let size = (attributes[.size] as? NSNumber)?.intValue,
+              size > 0, size <= 8 * 1024 * 1024
+        else {
+            throw AssistantError(AssistantError.verifyMalformed, technical: "metadata selection missing or oversized", signature: true)
+        }
+        return try Data(contentsOf: selected)
     }
 
     public func verifyFiles(_ files: [URL], bundle: SignedReleaseBundle, isCancelled: () -> Bool) throws {

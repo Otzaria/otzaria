@@ -10,6 +10,14 @@ char *otz_cache_dir(void) {
                           NULL);
 }
 
+char *otz_library_metadata_state_path(void) {
+  const char *xdg = g_getenv("XDG_DATA_HOME");
+  if (xdg != NULL && g_path_is_absolute(xdg))
+    return g_build_filename(xdg, "otzaria", "library_metadata_state.json", NULL);
+  return g_build_filename(g_get_home_dir(), ".local", "share", "otzaria",
+                          "library_metadata_state.json", NULL);
+}
+
 char *otz_executable_dir(void) {
   g_autofree char *exe = g_file_read_link("/proc/self/exe", NULL);
   if (exe == NULL) return g_get_current_dir();

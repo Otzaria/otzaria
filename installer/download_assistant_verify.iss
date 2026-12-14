@@ -61,8 +61,6 @@ const
   KeyAssetName = 'otzaria-release-signing-key.asc';
   SignedListAssetName = 'otzaria-release-assets.json';
   SignedListSigAssetName = 'otzaria-release-assets.json.asc';
-  LedgerRepository = 'Otzaria/otzaria-library-metadata';
-  LedgerApiUrl = 'https://api.github.com/repos/Otzaria/otzaria-library-metadata/releases/latest';
   LedgerDocumentAsset = 'otzaria-library-metadata.json';
   LedgerDocumentSigAsset = 'otzaria-library-metadata.json.asc';
 
@@ -173,41 +171,30 @@ begin
 end;
 
 #ifdef LedgerMetadata
-{ הכשל משאיר את המניפסט הקבוע בתוקף; רק פלט טרי שנשמר עם state משנה את בחירת הרכיבים. }
-procedure FetchLedgerAsset(const Tag, Name, LocalName: String);
-begin
-  LedgerFetches := LedgerFetches + 1;
-#ifdef DevVerifyDump
-  if DevParam('DevLedgerDir') <> '' then
-  begin
-    if not CopyFile(AddBackslash(DevParam('DevLedgerDir')) + Name,
-      ExpandConstant('{tmp}\') + LocalName, False) then
-      RaiseException('cannot read ' + Name);
-    exit;
-  end;
-#endif
-  FetchToTemp(AssetUrl(LedgerRepository, Tag, Name), LocalName);
-end;
-
-{ התג של ההנפקה האחרונה נקרא פעם אחת מה-API, וכל שלושת הקבצים יורדים מאותו תג: שחרור שמתפרסם
-  באמצע ההורדה אינו יוצר זוג לא תואם. }
-function LatestLedgerTag(): String;
+procedure OmitSemanticComponents(var Raw: AnsiString);
 var
-  Raw: AnsiString;
+  ArrPos, CompPos, ArrEnd: Integer;
+  Kind: String;
+  Kept: AnsiString;
 begin
-  Result := '';
-#ifdef DevVerifyDump
-  if DevParam('DevLedgerDir') <> '' then
+  ArrPos := JFind(Raw, 1, 'components');
+  if ArrPos = 0 then
+    RaiseException('verified manifest has no components');
+  ArrEnd := JSkipValue(Raw, ArrPos);
+  Kept := '[';
+  CompPos := JArrFirst(Raw, ArrPos);
+  while CompPos > 0 do
   begin
-    Result := DevParam('DevLedgerTag');
-    if Result = '' then
-      RaiseException('DevLedgerTag must name the fixed issuance tag');
-    exit;
+    Kind := JStr(Raw, CompPos, 'type');
+    if (Kind <> 'semantic-model') and (Kind <> 'semantic-vectors') then
+    begin
+      if Kept <> '[' then
+        Kept := Kept + ',';
+      Kept := Kept + Copy(Raw, CompPos, JSkipValue(Raw, CompPos) - CompPos);
+    end;
+    CompPos := JArrNext(Raw, CompPos);
   end;
-#endif
-  Raw := FetchReleaseJson(LedgerApiUrl, 'ledger-release.json');
-  if Raw <> '' then
-    Result := JStr(Raw, 1, 'tag_name');
+  Raw := Copy(Raw, 1, ArrPos - 1) + Kept + ']' + Copy(Raw, ArrEnd, Length(Raw));
 end;
 
 function LedgerStatePath(): String;
@@ -225,51 +212,63 @@ end;
 
 procedure CheckLibraryMetadata(var Raw: AnsiString);
 var
-  Dir, Tag, StatePath, SelectedPath, Args: String;
+  Dir, Tag, LibraryTag, StatePath, SelectedPath, Args: String;
   Selected: AnsiString;
   SavedRuns, SavedCode: Integer;
+  Accepted: Boolean;
 begin
   LedgerCode := -1;
-  try
-    StatePath := LedgerStatePath();
-    Tag := LatestLedgerTag();
-    if Tag = '' then
-      RaiseException('the ledger has no release');
-    FetchLedgerAsset(Tag, LedgerDocumentAsset, 'ledger.json');
-    FetchLedgerAsset(Tag, LedgerDocumentSigAsset, 'ledger.json.asc');
-    FetchLedgerAsset(Tag, KeyAssetName, 'ledger-key.asc');
-  except
-    Log('DownloadAssistant: no library metadata document: ' + GetExceptionMessage);
-    exit;
-  end;
   Dir := ExpandConstant('{tmp}\');
-  { מונה הריצות והקוד האחרון שייכים לאימות המניפסט הקבוע ואינם משתנים בגלל שלב זה. }
   SavedRuns := VerifierRuns;
   SavedCode := VerifierLastCode;
   SelectedPath := Dir + 'ledger-selected-manifest.json';
   DeleteFile(SelectedPath);
-  Args := 'library-metadata' + VerifierPins +
-    ' --document "' + Dir + 'ledger.json"' +
-    ' --document-sig "' + Dir + 'ledger.json.asc"' +
-    ' --document-key "' + Dir + 'ledger-key.asc"' +
-    ' --sums "' + Dir + SumsAssetName + '"' +
-    ' --sums-sig "' + Dir + SumsSigAssetName + '"' +
-    ' --sums-key "' + Dir + KeyAssetName + '"' +
-    ' --manifest "' + VerifiedManifestCopy + '"' +
-    ' --app-tag "' + VerifiedTag + '"' +
-    ' --ledger-tag "' + Tag + '"' +
-    ' --state "' + StatePath + '"' +
-    ' --minimum-sequence {#LedgerMinimumSequenceValue}' +
-    ' --output-manifest "' + SelectedPath + '"';
+  Accepted := False;
   try
-    LedgerCode := RunVerifier(Args);
-    if (LedgerCode = 0) and LoadStringFromFile(SelectedPath, Selected) then
-      Raw := Selected;
+    try
+      StatePath := LedgerStatePath();
+      LibraryTag := JStr(Raw, 1, 'libraryReleaseTag');
+      if not IsSafeName(LibraryTag) then
+        RaiseException('verified manifest has no usable libraryReleaseTag');
+      Args := 'library-metadata' + VerifierPins +
+        ' --sums "' + Dir + SumsAssetName + '"' +
+        ' --sums-sig "' + Dir + SumsSigAssetName + '"' +
+        ' --sums-key "' + Dir + KeyAssetName + '"' +
+        ' --manifest "' + VerifiedManifestCopy + '"' +
+        ' --app-tag "' + VerifiedTag + '"' +
+        ' --library-tag "' + LibraryTag + '"' +
+        ' --state "' + StatePath + '"' +
+        ' --minimum-sequence {#LedgerMinimumSequenceValue}' +
+        ' --output-manifest "' + SelectedPath + '"';
+#ifdef DevVerifyDump
+      if DevParam('DevLedgerDir') <> '' then
+      begin
+        Dir := AddBackslash(DevParam('DevLedgerDir'));
+        Tag := DevParam('DevLedgerTag');
+        if not IsSafeName(Tag) then
+          RaiseException('DevLedgerTag must name the scoped issuance');
+        Args := Args + ' --document "' + Dir + LedgerDocumentAsset + '"' +
+          ' --document-sig "' + Dir + LedgerDocumentSigAsset + '"' +
+          ' --document-key "' + Dir + KeyAssetName + '"' +
+          ' --ledger-tag "' + Tag + '"';
+      end
+      else
+#endif
+        Args := Args + ' --discover';
+      LedgerCode := RunVerifier(Args);
+      Accepted := (LedgerCode = 0) and LoadStringFromFile(SelectedPath, Selected);
+      if Accepted then
+        Raw := Selected;
+    except
+      Log('DownloadAssistant: library metadata unavailable: ' + GetExceptionMessage);
+    end;
   finally
     VerifierRuns := SavedRuns;
     VerifierLastCode := SavedCode;
     DeleteFile(SelectedPath);
   end;
+  if not Accepted then
+    OmitSemanticComponents(Raw);
   Log('DownloadAssistant: library metadata verifier code ' + IntToStr(LedgerCode));
 end;
 #endif
@@ -426,16 +425,22 @@ begin
 end;
 
 { קובץ מורכב: ה-sha256 שלו הוא של המניפסט שאומת (הבתים שלו חתומים), ולא של SHA256SUMS. }
-function VerifyWholeFile(AssetIndex: Integer; const Path: String): Boolean;
+function VerifyManifestFile(const Path, Sha: String; Size: Int64): Boolean;
+var
+  Actual: Int64;
 begin
-  Result := FileExists(Path) and (HashFile(Path) = Lowercase(AssetSha[AssetIndex]));
+  Result := FileSize64(Path, Actual) and (Actual = Size) and (HashFile(Path) = Lowercase(Sha));
   if not Result then
   begin
     DiscardVerifiedFile(Path);
     VerifyFail('VerifyMismatch');
-    LoadErrorTech := 'the assembled file does not match the verified manifest: ' +
-      AssetName[AssetIndex];
+    LoadErrorTech := 'the file does not match the verified metadata: ' + ExtractFileName(Path);
   end;
+end;
+
+function VerifyWholeFile(AssetIndex: Integer; const Path: String): Boolean;
+begin
+  Result := VerifyManifestFile(Path, AssetSha[AssetIndex], AssetSize[AssetIndex]);
 end;
 
 procedure ShowCheckingSignatures();
@@ -470,7 +475,19 @@ begin
     for A := CompAssetStart[C] to CompAssetStart[C] + CompAssetCount[C] - 1 do
     begin
       if not IsSignedAsset(A) then
+      begin
+        if AssetKind[A] = 'split' then
+        begin
+          for P := AssetPartStart[A] to AssetPartStart[A] + AssetPartCount[A] - 1 do
+            if FileExists(CachePath(PartName[P])) and
+               not VerifyManifestFile(CachePath(PartName[P]), PartSha[P], PartSize[P]) then
+              exit;
+        end
+        else if FileExists(CachePath(AssetName[A])) and
+                not VerifyWholeFile(A, CachePath(AssetName[A])) then
+          exit;
         Continue;
+      end;
       if AssetKind[A] = 'split' then
       begin
         for P := AssetPartStart[A] to AssetPartStart[A] + AssetPartCount[A] - 1 do
@@ -519,9 +536,20 @@ begin
       Continue;
     for A := CompAssetStart[C] to CompAssetStart[C] + CompAssetCount[C] - 1 do
     begin
-      if not IsSignedAsset(A) then
-        Continue;
       Dir := VerifyOutDir(A);
+      if not IsSignedAsset(A) then
+      begin
+        if (AssetKind[A] <> 'split') or ShouldAssembleSingleFile(A) then
+        begin
+          if not VerifyWholeFile(A, Dir + '\' + AssetName[A]) then
+            exit;
+        end
+        else
+          for P := AssetPartStart[A] to AssetPartStart[A] + AssetPartCount[A] - 1 do
+            if not VerifyManifestFile(Dir + '\' + PartName[P], PartSha[P], PartSize[P]) then
+              exit;
+        Continue;
+      end;
       if AssetKind[A] <> 'split' then
         PathsAdd(Paths, Dir + '\' + AssetName[A])
       else if ShouldAssembleSingleFile(A) then

@@ -531,6 +531,26 @@ final class ReleaseVerificationTests: XCTestCase {
         }
     }
 
+    func testExternalSemanticCacheIsRehashedDespiteAValidMarker() throws {
+        let run = try preparedRun()
+        let external = run.plan.downloads[1]
+        try Data(repeating: 0, count: Int(external.size)).write(to: run.other)
+        try run.cache.writeMarker(name: external.name, sha256: external.sha256)
+        XCTAssertEqual(run.cache.status(name: external.name, size: external.size, sha256: external.sha256), .ready)
+        let plan = PreparationPlan(
+            downloads: [external], actions: [.place(external)], outputFiles: [external.name],
+            outputSubfolder: "", keptSplitAssets: []
+        )
+        let verifier = SpyVerifier()
+        let verification = ReleaseVerification(bundle: bundle(in: directory), verifier: verifier)
+        let result = runToCompletion(PreparationRunner(plan: plan, outputBase: run.output, cache: run.cache, verification: verification))
+        guard case .failure(let error) = result else { return XCTFail("unmatched external bytes were placed") }
+        XCTAssertEqual((error as? AssistantError)?.message, AssistantError.verifyMismatch)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: run.other.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: run.output.appendingPathComponent(external.name).path))
+        XCTAssertTrue(verifier.fileCalls.isEmpty)
+    }
+
     func testPartsAbsorbedByAnEarlierAssemblyAreNotSentToTheVerifier() throws {
         let cache = CacheStore(directory: directory.appendingPathComponent("cache", isDirectory: true))
         try cache.prepare()

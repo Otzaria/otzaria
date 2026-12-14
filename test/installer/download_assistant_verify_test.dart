@@ -226,8 +226,16 @@ void main() {
     expect(strict, isNot(contains('ReadMarkerHex')));
     // קובץ מורכב מושווה ל-sha256 של המניפסט שאומת, ולא מתקבל לפי חותם.
     final whole = _routine(strict, 'function VerifyWholeFile(');
-    expect(whole, contains('HashFile(Path) = Lowercase(AssetSha[AssetIndex])'));
-    expect(whole, contains('DiscardVerifiedFile(Path);'));
+    expect(
+      whole,
+      contains(
+        'VerifyManifestFile(Path, AssetSha[AssetIndex], AssetSize[AssetIndex])',
+      ),
+    );
+    final manifestFile = _routine(strict, 'function VerifyManifestFile(');
+    expect(manifestFile, contains('HashFile(Path) = Lowercase(Sha)'));
+    expect(manifestFile, contains('(Actual = Size)'));
+    expect(manifestFile, contains('DiscardVerifiedFile(Path);'));
     // רק קבצים של Otzaria/otzaria בתג שאומת מכוסים; האחרים (ספרייה, מחברי זמננו) דרך המניפסט.
     expect(
       _routine(strict, 'function IsSignedAsset('),

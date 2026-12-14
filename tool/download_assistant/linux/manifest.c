@@ -48,6 +48,7 @@ void otz_manifest_free(OtzManifest *manifest) {
   if (manifest == NULL) return;
   g_free(manifest->release_tag);
   g_free(manifest->release_version);
+  g_free(manifest->library_release_tag);
   g_ptr_array_unref(manifest->components);
   otz_verification_free(manifest->verification);
   g_free(manifest);
@@ -261,6 +262,7 @@ OtzManifest *otz_manifest_from_json(const OtzJson *root, GError **error) {
   }
   manifest->release_tag = dup_optional(root, "releaseTag");
   manifest->release_version = dup_optional(root, "releaseVersion");
+  manifest->library_release_tag = dup_optional(root, "libraryReleaseTag");
 
   const OtzJson *components = otz_json_get(root, "components");
   guint count = otz_json_array_length(components);
@@ -302,4 +304,13 @@ const OtzComponent *otz_manifest_find(const OtzManifest *manifest,
     if (strcmp(component->id, id) == 0) return component;
   }
   return NULL;
+}
+
+void otz_manifest_remove_semantic_components(OtzManifest *manifest) {
+  for (guint i = manifest->components->len; i > 0; i--) {
+    const OtzComponent *component = g_ptr_array_index(manifest->components, i - 1);
+    if (strcmp(component->type, "semantic-model") == 0 ||
+        strcmp(component->type, "semantic-vectors") == 0)
+      g_ptr_array_remove_index(manifest->components, i - 1);
+  }
 }

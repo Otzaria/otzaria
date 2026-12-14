@@ -5,7 +5,7 @@
 
   The assistant is compiled twice by the CI workflow:
     -StrictExe  PinnedFingerprints = the test key            (signature verification enforced)
-    -EmptyExe   PinnedFingerprints empty (production today)  (must behave exactly as before)
+    -EmptyExe   PinnedFingerprints empty                    (signature enforcement disabled)
   Both contain the dev seam DevVerifyDump (installer/download_assistant_verify.iss): no wizard, the
   release files come from a folder (/DevDir) instead of GitHub, the manifest from /DevManifest, the
   cache from /DevCache, the prepared output from /DevOut, the installer to run from /DevRun, and the
@@ -38,10 +38,10 @@ $summary = [System.Collections.Generic.List[string]]::new()
 
 # What the downloads leave in the cache (single files and split parts) ...
 $cacheFiles = 'otzaria-windows.exe', 'otzaria-windows-full.part-001', 'otzaria-windows-full.part-002',
-  'otzaria-library.part-001', 'otzaria-library.part-002'
+  'otzaria-library.part-001', 'otzaria-library.part-002', 'zmanenu.zip', 'semantic-model-old.bin'
 # ... and what is placed in the output folder: the installer, the library parts (a Windows target keeps
 # them as parts) and the joined whole installer (an .exe is assembled for a Windows target).
-$outFiles = 'otzaria-windows.exe', 'otzaria-library.part-001', 'otzaria-library.part-002', 'otzaria-windows-full.exe'
+$outFiles = 'otzaria-windows.exe', 'otzaria-library.part-001', 'otzaria-library.part-002', 'otzaria-windows-full.exe', 'zmanenu.zip', 'semantic-model-old.bin'
 
 function New-Scenario {
   param(
@@ -135,9 +135,9 @@ function Assert-That {
 }
 
 # Verification passes everywhere. Runs: 1 (manifest) + 1 (cache list) + 1 (placed-files list).
-# Four components: installer, full installer (split, joined), library (split), zmanenu (another repository).
+# Installer, full installer, library, external books, and the permanent semantic model.
 $good = @{
-  'strict' = '1'; 'load' = 'ok'; 'load.code' = '0'; 'load.key' = ''; 'components' = '4'
+  'strict' = '1'; 'load' = 'ok'; 'load.code' = '0'; 'load.key' = ''; 'components' = '5'
   'cache' = 'ok'; 'output' = 'ok'; 'verifier.runs' = '3'; 'signature.fetches' = '5'
 }
 function Refused([string]$key, [string]$code) {
@@ -241,8 +241,8 @@ Assert-That 'an unknown installer is not deleted, only refused' (Test-Path $s.Ru
 $s = New-Scenario 'run-after-refused-load' -Tag '9.9.9'; $s.Run = Join-Path $s.Out 'otzaria-windows.exe'
 $null = Assert-Outcome 'run: nothing is offered after a refused load' $s $StrictExe (Refused 'VerifyWrongRelease' '14')
 
-Write-Host '=== empty pin (production today): must behave exactly as before ==='
-$emptyGood = @{ 'strict' = '0'; 'load' = 'ok'; 'load.key' = ''; 'components' = '4'; 'cache' = 'ok'; 'output' = 'ok'; 'verifier.runs' = '0'; 'signature.fetches' = '0' }
+Write-Host '=== empty pin: signature enforcement disabled ==='
+$emptyGood = @{ 'strict' = '0'; 'load' = 'ok'; 'load.key' = ''; 'components' = '5'; 'cache' = 'ok'; 'output' = 'ok'; 'verifier.runs' = '0'; 'signature.fetches' = '0' }
 $null = Assert-Outcome 'empty pin, good release' (New-Scenario 'empty-good') $EmptyExe $emptyGood
 # every signature problem is invisible to the unchanged behaviour: nothing fetched, nothing run
 $s = New-Scenario 'empty-everything-wrong' -SumsSig 'SHA256SUMS.attacker.asc' -Key 'attacker-key.asc' -Tag '9.9.9'
@@ -323,7 +323,11 @@ if ($LedgerExe) {
     $name = "ledger-$sequence-$([Guid]::NewGuid().ToString('N').Substring(0, 6))"
     $scenario = New-Scenario $name
     $ledgerDir = Join-Path $Fixtures "ledger/meta-$sequence"
-    $result = Invoke-Assistant -Exe $LedgerExe -S $scenario -LedgerDir $ledgerDir -LedgerTag "meta-$sequence" -LedgerState $ledgerState
+    $ledgerTag = (Get-Content -LiteralPath (Join-Path $ledgerDir 'issuance-tag.txt') -Raw).Trim()
+    $priorState = if (Test-Path -LiteralPath $ledgerState) { [IO.File]::ReadAllText($ledgerState) } else { $null }
+    Copy-Item (Join-Path $ledgerDir 'semantic-model.bin') (Join-Path $scenario.Cache 'semantic-model.bin')
+    Copy-Item (Join-Path $ledgerDir 'semantic-model.bin') (Join-Path $scenario.Out 'semantic-model.bin')
+    $result = Invoke-Assistant -Exe $LedgerExe -S $scenario -LedgerDir $ledgerDir -LedgerTag $ledgerTag -LedgerState $ledgerState
     $accepted = $sequence -eq 6 -or ($sequence -eq 5 -and -not $seenSix)
     $expectedCode = if ($accepted) { '0' } elseif ($sequence -eq 7) { '21' } else { '20' }
     $expectedCount = if ($accepted) { '5' } else { '4' }
@@ -334,19 +338,53 @@ if ($LedgerExe) {
       $sha = (Get-FileHash (Join-Path $ledgerDir 'semantic-model.bin') -Algorithm SHA256).Hash.ToLowerInvariant()
       Assert-That "$name uses the signed asset hash in the parsed component" (
         $result['component.4'] -eq 'semantic-model' -and $result['asset.4'] -eq "semantic-model.bin:$sha")
+      Assert-That "$name verifies external semantic bytes before use" (
+        $result['cache'] -eq 'ok' -and $result['output'] -eq 'ok')
+      Assert-That "$name saves state" (Test-Path -LiteralPath $ledgerState)
+    } else {
+      Assert-That "$name omits the permanent semantic fallback" (
+        -not ($result.Values -contains 'semantic-model-old'))
+      Assert-That "$name preserves accepted state byte for byte" (
+        [IO.File]::ReadAllText($ledgerState) -eq $priorState)
     }
     if ($sequence -eq 6) { $seenSix = $true }
-    $stored = Get-Content -LiteralPath $ledgerState -Raw | ConvertFrom-Json
-    $expectedSequence = if ($seenSix) { 6 } else { 5 }
-    Assert-That "$name keeps the durable maximum" ($stored.releases.$GoodTag.sequence -eq $expectedSequence)
   }
   $scenario = New-Scenario 'ledger-disabled'
   $unusedState = Join-Path $Work 'ledger-disabled-state.json'
-  $result = Invoke-Assistant -Exe $StrictExe -S $scenario -LedgerDir (Join-Path $Fixtures 'ledger/meta-6') -LedgerTag 'meta-6' -LedgerState $unusedState
+  $result = Invoke-Assistant -Exe $StrictExe -S $scenario -LedgerDir (Join-Path $Fixtures 'ledger/meta-6') -LedgerTag 'unused' -LedgerState $unusedState
   Assert-That 'disabled ledger performs no fetch or state write' (
-    $result['load'] -eq 'ok' -and $result['components'] -eq '4' -and
+    $result['load'] -eq 'ok' -and $result['components'] -eq '5' -and
     $result['ledger.code'] -eq '-1' -and $result['ledger.fetches'] -eq '0' -and
     -not (Test-Path -LiteralPath $unusedState))
+
+  $scenario = New-Scenario 'ledger-unavailable'
+  $result = Invoke-Assistant -Exe $LedgerExe -S $scenario -LedgerDir (Join-Path $Work 'missing-document') -LedgerTag 'missing' -LedgerState $ledgerState
+  Assert-That 'unavailable metadata omits old semantic components but permits the fixed app and library' (
+    $result['load'] -eq 'ok' -and $result['components'] -eq '4' -and
+    $result['cache'] -eq 'ok' -and $result['output'] -eq 'ok' -and
+    -not ($result.Values -contains 'semantic-model-old'))
+
+  $scenario = New-Scenario 'ledger-external-cache-mismatch'
+  $ledgerDir = Join-Path $Fixtures 'ledger/meta-6'
+  $ledgerTag = (Get-Content -LiteralPath (Join-Path $ledgerDir 'issuance-tag.txt') -Raw).Trim()
+  $payload = [IO.File]::ReadAllBytes((Join-Path $ledgerDir 'semantic-model.bin'))
+  $sha = (Get-FileHash (Join-Path $ledgerDir 'semantic-model.bin') -Algorithm SHA256).Hash.ToLowerInvariant()
+  $payload[0] = $payload[0] -bxor 1
+  [IO.File]::WriteAllBytes((Join-Path $scenario.Cache 'semantic-model.bin'), $payload)
+  [IO.File]::WriteAllText((Join-Path $scenario.Cache 'semantic-model.bin.sha256'), "$sha  semantic-model.bin`n")
+  Copy-Item (Join-Path $ledgerDir 'semantic-model.bin') (Join-Path $scenario.Out 'semantic-model.bin')
+  $result = Invoke-Assistant -Exe $LedgerExe -S $scenario -LedgerDir $ledgerDir -LedgerTag $ledgerTag -LedgerState $ledgerState
+  Assert-That 'accepted ledger cannot trust a matching cache marker over different bytes' (
+    $result['ledger.code'] -eq '0' -and $result['cache'] -eq 'fail' -and $result['cache.key'] -eq 'VerifyMismatch' -and
+    -not (Test-Path -LiteralPath (Join-Path $scenario.Cache 'semantic-model.bin')))
+
+  $scenario = New-Scenario 'ledger-external-output-mismatch'
+  Copy-Item (Join-Path $ledgerDir 'semantic-model.bin') (Join-Path $scenario.Cache 'semantic-model.bin')
+  [IO.File]::WriteAllBytes((Join-Path $scenario.Out 'semantic-model.bin'), $payload)
+  $result = Invoke-Assistant -Exe $LedgerExe -S $scenario -LedgerDir $ledgerDir -LedgerTag $ledgerTag -LedgerState $ledgerState
+  Assert-That 'accepted ledger checks the produced semantic file' (
+    $result['ledger.code'] -eq '0' -and $result['output'] -eq 'fail' -and $result['output.key'] -eq 'VerifyMismatch' -and
+    -not (Test-Path -LiteralPath (Join-Path $scenario.Out 'semantic-model.bin')))
 }
 
 Write-Host ''

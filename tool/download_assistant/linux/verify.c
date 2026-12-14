@@ -378,6 +378,78 @@ gboolean otz_verification_check_release(OtzVerification *v, GCancellable *cancel
   return run_verifier(v, argv, "release", cancellable, error);
 }
 
+char *otz_verification_select_library_metadata(
+    OtzVerification *v, const char *library_tag,
+    const OtzLibraryMetadataOptions *options, gsize *length,
+    GCancellable *cancellable, GError **error) {
+  if (options == NULL || options->minimum_sequence == 0) return NULL;
+  if (options->minimum_sequence < 0 ||
+      options->minimum_sequence > G_GINT64_CONSTANT(9007199254740991) ||
+      !otz_is_safe_token(library_tag) || v->manifest_path == NULL ||
+      (options->document_directory != NULL && !otz_is_safe_token(options->ledger_tag))) {
+    g_set_error_literal(error, OTZ_ERROR, OTZ_ERROR_VERIFY,
+                        "invalid library metadata configuration");
+    return NULL;
+  }
+  g_autofree char *state = options->state_path != NULL
+      ? g_strdup(options->state_path) : otz_library_metadata_state_path();
+  g_autofree char *selected = g_build_filename(v->dir, "ledger-selected-manifest.json", NULL);
+  if (g_unlink(selected) != 0 && errno != ENOENT) {
+    g_set_error_literal(error, OTZ_ERROR, OTZ_ERROR_IO, "cannot discard prior metadata selection");
+    return NULL;
+  }
+  g_autoptr(GPtrArray) args = g_ptr_array_new_with_free_func(g_free);
+  g_ptr_array_add(args, g_strdup(v->verifier));
+  g_ptr_array_add(args, g_strdup("library-metadata"));
+  for (guint i = 0; i < v->fingerprints->len; i++)
+    add_pair(args, "--fingerprint", g_ptr_array_index(v->fingerprints, i));
+  static const struct { const char *flag, *name; } inputs[] = {
+      {"--sums", "SHA256SUMS"}, {"--sums-sig", "SHA256SUMS.asc"},
+      {"--sums-key", "otzaria-release-signing-key.asc"}};
+  for (gsize i = 0; i < G_N_ELEMENTS(inputs); i++) {
+    g_autofree char *path = g_build_filename(v->dir, inputs[i].name, NULL);
+    add_pair(args, inputs[i].flag, path);
+  }
+  add_pair(args, "--manifest", v->manifest_path);
+  add_pair(args, "--app-tag", v->tag);
+  add_pair(args, "--library-tag", library_tag);
+  add_pair(args, "--state", state);
+  g_autofree char *minimum = g_strdup_printf("%" G_GINT64_FORMAT, options->minimum_sequence);
+  add_pair(args, "--minimum-sequence", minimum);
+  add_pair(args, "--output-manifest", selected);
+  if (options->document_directory == NULL) {
+    g_ptr_array_add(args, g_strdup("--discover"));
+  } else {
+    static const struct { const char *flag, *name; } documents[] = {
+        {"--document", "otzaria-library-metadata.json"},
+        {"--document-sig", "otzaria-library-metadata.json.asc"},
+        {"--document-key", "otzaria-release-signing-key.asc"}};
+    for (gsize i = 0; i < G_N_ELEMENTS(documents); i++) {
+      g_autofree char *path = g_build_filename(options->document_directory, documents[i].name, NULL);
+      add_pair(args, documents[i].flag, path);
+    }
+    add_pair(args, "--ledger-tag", options->ledger_tag);
+  }
+  g_ptr_array_add(args, NULL);
+  int release_status = v->status;
+  char *release_report = g_steal_pointer(&v->report);
+  gboolean accepted = run_verifier(v, (char **)args->pdata, "library metadata", cancellable, error);
+  v->status = release_status;
+  g_free(v->report);
+  v->report = release_report;
+  char *data = NULL;
+  struct stat st;
+  if (accepted) {
+    if (g_lstat(selected, &st) != 0 || !S_ISREG(st.st_mode) ||
+        st.st_size <= 0 || st.st_size > MAX_SIGNED_LIST)
+      g_set_error_literal(error, OTZ_ERROR, OTZ_ERROR_VERIFY, "metadata selection is missing or oversized");
+    else
+      g_file_get_contents(selected, &data, length, error);
+  }
+  g_unlink(selected);
+  return data;
+}
+
 gboolean otz_verification_check_files(OtzVerification *v, const GPtrArray *paths,
                                       GCancellable *cancellable, GError **error) {
   if (paths->len == 0) {

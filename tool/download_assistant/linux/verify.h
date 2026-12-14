@@ -31,6 +31,13 @@ extern const char *const otz_signed_assets[OTZ_SIGNED_ASSET_COUNT];
 
 typedef struct OtzVerification OtzVerification;
 
+typedef struct {
+  gint64 minimum_sequence; /* 0: no metadata request or state access */
+  const char *state_path; /* NULL: the shared per-user trust state */
+  const char *document_directory; /* NULL: discover; otherwise local fixtures */
+  const char *ledger_tag;
+} OtzLibraryMetadataOptions;
+
 /* TRUE when fingerprints holds at least one token (spaces, tabs, newlines and
  * commas separate them). */
 gboolean otz_verify_enforced(const char *fingerprints);
@@ -88,6 +95,11 @@ char *otz_verification_read_manifest(OtzVerification *verification, gsize *lengt
 char **otz_verification_release_argv(const OtzVerification *verification);
 char **otz_verification_files_argv(const OtzVerification *verification,
                                    const char *list_path);
+
+char *otz_verification_select_library_metadata(
+    OtzVerification *verification, const char *library_tag,
+    const OtzLibraryMetadataOptions *options, gsize *length,
+    GCancellable *cancellable, GError **error);
 
 /* Release check: the signature over SHA256SUMS and the assets manifest, the
  * pinned key, the tag, and the stored legacy manifest against SHA256SUMS. */

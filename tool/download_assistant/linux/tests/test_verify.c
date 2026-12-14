@@ -728,6 +728,31 @@ static void test_job_checks_only_the_verified_release(void) {
   job_env_clear(&e);
 }
 
+static void test_external_cache_does_not_trust_marker(void) {
+  JobEnv e;
+  job_env_init(&e);
+  g_autofree char *fake = make_script(e.root, "verifier", "exit 0");
+  g_autofree char *hello = seed_cache(&e, "hello.bin", "hello", 5);
+  g_autofree char *world = seed_cache(&e, "world.bin", "other", 5);
+  g_assert_true(otz_marker_write(world, WORLD_SHA, NULL));
+  g_assert_true(otz_marker_matches(world, WORLD_SHA, 5));
+  g_autoptr(GError) error = NULL;
+  g_autoptr(OtzVerification) verification = otz_verification_new(NULL, FP_A, fake, "Otzaria/otzaria", TAG, &error);
+  OtzManifest *manifest;
+  GPtrArray *ids;
+  g_autoptr(OtzJob) job = two_repo_job(&e, &manifest, &ids);
+  otz_job_set_verification(job, verification);
+  g_assert_false(otz_job_run(job, NULL, &error));
+  g_assert_error(error, OTZ_ERROR, OTZ_ERROR_VERIFY);
+  g_assert_cmpint(otz_job_failure(job), ==, OTZ_FAILURE_UNVERIFIED);
+  g_assert_false(g_file_test(world, G_FILE_TEST_EXISTS));
+  g_autofree char *destination = g_build_filename(otz_job_output_dir(job), "world.bin", NULL);
+  g_assert_false(g_file_test(destination, G_FILE_TEST_EXISTS));
+  otz_manifest_free(manifest);
+  g_ptr_array_unref(ids);
+  job_env_clear(&e);
+}
+
 /* The verifier's negative verdicts (10..16) delete the checked files and hand
  * nothing over; a verifier that could not run keeps them for a retry. */
 static void test_job_verdicts(void) {
@@ -1011,6 +1036,7 @@ void otz_register_verify_tests(void) {
   g_test_add_func("/verify/job-checks-only-verified-release",
                   test_job_checks_only_the_verified_release);
   g_test_add_func("/verify/job-verdicts", test_job_verdicts);
+  g_test_add_func("/verify/external-cache-rehash", test_external_cache_does_not_trust_marker);
   g_test_add_func("/verify-e2e/release", test_e2e_release);
   g_test_add_func("/verify-e2e/job-good", test_e2e_job_good);
   g_test_add_func("/verify-e2e/job-tampered-part", test_e2e_job_tampered_part);

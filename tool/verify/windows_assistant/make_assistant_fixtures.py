@@ -40,6 +40,10 @@ FILES = {
     "otzaria-library.part-002": b"library part two",
     "otzaria-library.manifest.json": b'{"parts": 2}',
 }
+EXTERNAL_FILES = {
+    "zmanenu.zip": b"books",
+    "semantic-model-old.bin": b"permanent semantic model",
+}
 # the assembled files exist only in the legacy manifest, never as release assets
 WHOLE = {
     "otzaria-windows-full.exe": FULL_PARTS[0] + FULL_PARTS[1],
@@ -70,13 +74,13 @@ def split(component, kind, whole, parts, manifest, platform, architecture, fmt):
 
 def main():
     out = Path(sys.argv[1])
-    work = Path(tempfile.mkdtemp(prefix="asm-"))
+    work = Path(tempfile.mkdtemp(prefix="a"))
     try:
         main_keys, att_keys = work / "main", work / "attacker"
         primary = M.new_keys(main_keys)
         att_primary = M.new_keys(att_keys)
-        M.import_secret(work / "h-main", main_keys)
-        M.import_secret(work / "h-att", att_keys)
+        M.import_secret(work / "m", main_keys)
+        M.import_secret(work / "a", att_keys)
 
         shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True)
@@ -85,6 +89,8 @@ def main():
         M.wt(out / "key.fingerprint", primary + "\n")
         M.wt(out / "attacker-key.fingerprint", att_primary + "\n")
         for name, data in FILES.items():
+            (out / name).write_bytes(data)
+        for name, data in EXTERNAL_FILES.items():
             (out / name).write_bytes(data)
         for name, data in WHOLE.items():
             (out / name).write_bytes(data)  # test inputs only: not part of the signed release
@@ -104,7 +110,14 @@ def main():
                 {"id": "zmanenu", "name": "zmanenu", "type": "library", "platform": "shared",
                  "architecture": "any", "packageFormat": "data", "required": False, "downloadSize": 5,
                  "assets": [{"kind": "single", "repository": "Otzaria/zmanenu", "releaseTag": "9",
-                             "name": "zmanenu.zip", "size": 5, "sha256": "d" * 64}]},
+                              "name": "zmanenu.zip", "size": 5, "sha256": M.sha(EXTERNAL_FILES["zmanenu.zip"])}]},
+                {"id": "semantic-model-old", "name": "old semantic model", "type": "semantic-model",
+                 "platform": "shared", "architecture": "any", "required": False,
+                 "downloadSize": len(EXTERNAL_FILES["semantic-model-old.bin"]),
+                 "assets": [{"kind": "single", "repository": "Otzaria/SeforimLibrary",
+                             "releaseTag": "v42-20261206004418", "name": "semantic-model-old.bin",
+                             "size": len(EXTERNAL_FILES["semantic-model-old.bin"]),
+                             "sha256": M.sha(EXTERNAL_FILES["semantic-model-old.bin"])}]},
             ],
         }
         for index, component in enumerate(legacy["components"]):
@@ -151,9 +164,9 @@ def main():
             M.wt(out / name, text)
 
         for name in ("SHA256SUMS", "otzaria-release-assets.json", *variants):
-            M.sign(work / "h-main", out / name, out / (name + ".asc"))
-        M.sign(work / "h-att", out / "SHA256SUMS", out / "SHA256SUMS.attacker.asc")
-        M.sign(work / "h-main", out / "otzaria-release-manifest.json", out / "otzaria-release-manifest.json.asc")
+            M.sign(work / "m", out / name, out / (name + ".asc"))
+        M.sign(work / "a", out / "SHA256SUMS", out / "SHA256SUMS.attacker.asc")
+        M.sign(work / "m", out / "otzaria-release-manifest.json", out / "otzaria-release-manifest.json.asc")
 
         now = datetime.now(timezone.utc).replace(microsecond=0)
         for sequence in (4, 5, 6, 7, 8):
@@ -177,9 +190,11 @@ def main():
                 library_release_tag=library_tag, components=[component])
             document = directory / LM.METADATA_NAME
             document.write_bytes(data)
-            M.sign(work / "h-main", document, directory / (LM.METADATA_NAME + ".asc"))
+            M.sign(work / "m", document, directory / (LM.METADATA_NAME + ".asc"))
             shutil.copy(out / A.SIGNING_KEY_NAME, directory / A.SIGNING_KEY_NAME)
             (directory / "semantic-model.bin").write_bytes(payload)
+            tag = LM.issuance_tag(TAG, library_tag, sequence)
+            M.wt(directory / "issuance-tag.txt", tag + "\n")
 
         tampered = json.loads(json.dumps(legacy))
         tampered["components"][0]["assets"][0]["sha256"] = "2" * 64
@@ -187,7 +202,7 @@ def main():
         print("assistant fixtures written to", out)
         print("pinned fingerprint", primary)
     finally:
-        for h in ("h-main", "h-att"):
+        for h in ("m", "a"):
             if (work / h).exists():
                 subprocess.run(["gpgconf", "--homedir", M.pp(work / h), "--kill", "all"], capture_output=True)
         shutil.rmtree(work, ignore_errors=True)

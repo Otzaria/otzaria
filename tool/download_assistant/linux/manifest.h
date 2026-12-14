@@ -48,6 +48,7 @@ typedef struct {
   gint64 schema_version;
   char *release_tag;
   char *release_version;
+  char *library_release_tag;
   GPtrArray *components; /* OtzComponent*, manifest order */
   /* Set only when the release was signature-verified (verify.h); the verified
    * copy of the manifest bytes lives in its private directory, which this
@@ -60,6 +61,7 @@ typedef struct {
 OtzManifest *otz_manifest_parse(const char *data, gsize length, GError **error);
 OtzManifest *otz_manifest_from_json(const OtzJson *root, GError **error);
 void otz_manifest_free(OtzManifest *manifest);
+void otz_manifest_remove_semantic_components(OtzManifest *manifest);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(OtzManifest, otz_manifest_free)
 
 /* The English text when asked for and present, otherwise the Hebrew. */

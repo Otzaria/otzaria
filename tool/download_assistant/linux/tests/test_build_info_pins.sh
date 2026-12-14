@@ -41,4 +41,16 @@ for bad in "ABCDEF" "${fp1}00" "${fp1%C}G" "$fp1\"" "$fp1;touch $work/injected";
 done
 [ ! -e "$work/injected" ] || fail "a pinned value was executed"
 [ ! -e "$work/bad.h" ] || fail "a rejected value still wrote a header"
+emit "$fp1"
+OTZARIA_ASSISTANT_LEDGER_MINIMUM_SEQUENCE=5 sh gen_build_info.sh "$work/ledger.h" "$work/pins.sh"
+grep -q '^#define OTZ_LIBRARY_METADATA_MINIMUM_SEQUENCE 5LL$' "$work/ledger.h" || fail "missing ledger floor"
+for bad in "" 0 -1 wrong 9007199254740992; do
+  if OTZARIA_ASSISTANT_LEDGER_MINIMUM_SEQUENCE="$bad" sh gen_build_info.sh "$work/bad-floor.h" "$work/pins.sh" 2>/dev/null; then
+    fail "accepted invalid ledger floor '$bad'"
+  fi
+done
+emit ""
+if OTZARIA_ASSISTANT_LEDGER_MINIMUM_SEQUENCE=5 sh gen_build_info.sh "$work/no-pins.h" "$work/pins.sh" 2>/dev/null; then
+  fail "accepted ledger metadata without pinned keys"
+fi
 echo "build info pins: ok"

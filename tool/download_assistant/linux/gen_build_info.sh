@@ -6,7 +6,7 @@
 #
 # The pinned fingerprints are the output of tool/verify/pinned_fingerprints.sh (the
 # list in lib/update/signature/trusted_release_keys.dart), never an environment
-# variable: an empty list (today's production state) leaves signature verification
+# variable: an empty list leaves signature verification
 # off, and nothing outside the repository may switch it off once a key is pinned.
 # The optional second argument names another script with the same contract; it is
 # for the tests of this file only (the Makefile passes it through PINNED_SCRIPT).
@@ -43,10 +43,24 @@ done
 # Normalised to single spaces.
 pins=$(echo $pins)
 
+minimum=0
+if [ "${OTZARIA_ASSISTANT_LEDGER_MINIMUM_SEQUENCE+x}" = x ]; then
+  minimum="$OTZARIA_ASSISTANT_LEDGER_MINIMUM_SEQUENCE"
+  case "$minimum" in
+    "" | *[!0-9]* | 0*)
+      echo "gen_build_info.sh: ledger minimum sequence must be a positive integer" >&2
+      exit 1 ;;
+  esac
+  if [ "${#minimum}" -gt 16 ] || [ "$minimum" -gt 9007199254740991 ] || [ -z "$pins" ]; then
+    echo "gen_build_info.sh: ledger metadata requires a safe positive sequence and pinned keys" >&2
+    exit 1
+  fi
+fi
+
 mkdir -p "$(dirname "$out")"
 tmp="$out.tmp"
-printf '#pragma once\n#define OTZ_EMBEDDED_RELEASE_TAG "%s"\n#define OTZ_PINNED_FINGERPRINTS "%s"\n' \
-  "$tag" "$pins" > "$tmp"
+printf '#pragma once\n#define OTZ_EMBEDDED_RELEASE_TAG "%s"\n#define OTZ_PINNED_FINGERPRINTS "%s"\n#define OTZ_LIBRARY_METADATA_MINIMUM_SEQUENCE %sLL\n' \
+  "$tag" "$pins" "$minimum" > "$tmp"
 # Rewritten only on change, so an unchanged tag does not force a rebuild.
 if [ -f "$out" ] && cmp -s "$tmp" "$out"; then
   rm -f "$tmp"

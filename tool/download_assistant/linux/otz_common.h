@@ -32,6 +32,7 @@ const char *otz_embedded_release_tag(void);
  * space separated; "" = signature verification is not enforced and the assistant
  * behaves as it did before it existed. */
 const char *otz_pinned_fingerprints(void);
+gint64 otz_library_metadata_minimum_sequence(void);
 
 /* "1.8 GB", "40 MB", "1 KB" with a no-break space — the units of the app and
  * the other assistants. */

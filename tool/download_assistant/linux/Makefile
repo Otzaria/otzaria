@@ -8,9 +8,8 @@
 #   make dist DIST_ARCH=x64|arm64 [OTZARIA_VERIFY_BIN=/path/to/otzaria_verify]
 #
 # The release tag is embedded from $OTZARIA_ASSISTANT_RELEASE_TAG only. The pinned
-# signing-key fingerprints are embedded from tool/verify/pinned_fingerprints.sh
-# (empty today: the assistant then never verifies signatures). Once a key is
-# pinned, `make dist` refuses to run without OTZARIA_VERIFY_BIN: the compiled
+# signing-key fingerprints are embedded from tool/verify/pinned_fingerprints.sh.
+# When a key is pinned, `make dist` refuses to run without OTZARIA_VERIFY_BIN: the compiled
 # tool/verify/otzaria_verify for this architecture, shipped in the tarball next to
 # the binary, where the assistant looks for it. `make test` also uses
 # OTZARIA_VERIFY_BIN and OTZARIA_SIGNED_FIXTURES (test/update/signature/fixtures/
@@ -99,7 +98,11 @@ $(BUILD)/core/test_verify.o: tests/test_verify.c $(HEADERS) $(BUILD)/build_info.
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(GIO_CFLAGS) -c $< -o $@
 
-$(TEST_BIN): $(CORE:%.c=$(BUILD)/core/%.o) $(BUILD)/core/test_main.o $(BUILD)/core/test_verify.o
+$(BUILD)/core/test_metadata.o: tests/test_metadata.c $(HEADERS) $(BUILD)/build_info.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(GIO_CFLAGS) -c $< -o $@
+
+$(TEST_BIN): $(CORE:%.c=$(BUILD)/core/%.o) $(BUILD)/core/test_main.o $(BUILD)/core/test_verify.o $(BUILD)/core/test_metadata.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(GIO_LIBS) -lm
 
 test: $(TEST_BIN) test-build-info

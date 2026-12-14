@@ -176,7 +176,8 @@ public final class ReleaseLoader {
                 authenticated = try self.verification.authenticate(
                     tag: tag, manifestName: manifestName, manifestData: data
                 )
-                let bytes = try authenticated.map { try Data(contentsOf: $0.bundle.legacyManifest) } ?? data
+                let permanent = try authenticated.map { try Data(contentsOf: $0.bundle.legacyManifest) } ?? data
+                let bytes = try self.verification.selectedManifest(permanent, verification: authenticated)
                 completion(.success(LoadedRelease(
                     tag: tag, manifest: try ReleaseManifest.parse(bytes), verification: authenticated
                 )))

@@ -3,10 +3,12 @@ import AssistantCore
 import AssistantUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    // רשימת הטביעות ריקה (המצב של היום) = בלי אימות; מלאה = אכיפה קשיחה עם המאמת שב-Resources.
     private let model = AssistantModel(
         language: UILanguage.detect(), embeddedTag: embeddedReleaseTag,
-        verification: VerificationPolicy.production(pinned: embeddedPinnedFingerprints)
+        verification: VerificationPolicy.production(
+            pinned: embeddedPinnedFingerprints,
+            libraryMetadataMinimumSequence: embeddedLibraryMetadataMinimumSequence
+        )
     )
     private var controller: AssistantWindowController?
 
