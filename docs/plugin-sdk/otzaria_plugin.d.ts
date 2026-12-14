@@ -1235,7 +1235,7 @@ export interface FixedPageTextRun {
   /** טווח UTF-16 [start, end) בטקסט של האלמנט; חסר כשיש באלמנט ריצה שנשמרה. */
   start?: number;
   end?: number;
-  /** הטקסט שצויר, בלי סינון שמות הקודש; להצגה — לפי `app.getDivineNamesDisplay`. */
+  /** הטקסט לפי פרופיל התצוגה של הקורא. */
   text: string;
   textWithheld: false;
   withheldReason: null;
@@ -1280,7 +1280,7 @@ export interface FixedPageLayout {
   sources: Array<{ index: number; ref: string; title: string | null; lineIndex: number | null }>;
   elements: FixedPageElement[];
   frames: Array<{ element: number; rect: FixedPageRect }>;
-  /** `altText` בלי סינון שמות הקודש; להצגה — לפי `app.getDivineNamesDisplay`. */
+  /** טקסט התרשים לפי פרופיל התצוגה של הקורא. */
   diagrams: Array<{ element: number; rect: FixedPageRect; altText: string | null; textWithheld: boolean }>;
   text: { available: boolean; withheldReason: FixedPageWithheldReason | null; partial: boolean };
 }

@@ -137,10 +137,11 @@ List<double>? _union(List<DafExportBox> boxes) => boxes.isEmpty
 
 /// הגאומטריה של עמוד, בלי טקסט; [withText] מוסיף את הטקסט שמותר למסור.
 class FixedPageLayoutGeometry {
-  FixedPageLayoutGeometry(this.page, DafLayoutExport export)
+  FixedPageLayoutGeometry(this.page, this._shown, DafLayoutExport export)
     : _json = _geometry(page, export);
 
   final DafPage page;
+  final DafPage _shown;
   final Map<String, dynamic> _json;
 
   static Map<String, dynamic> _geometry(DafPage page, DafLayoutExport export) {
@@ -258,8 +259,9 @@ class FixedPageLayoutGeometry {
     };
     Map<String, dynamic> run(int element, Map<String, dynamic> run) {
       final i = run['run'] as int;
-      final text = page.elements[element].runs[i].text;
-      final reason = text.isEmpty ? null : release.withheld(element, i);
+      final stored = page.elements[element].runs[i].text;
+      final text = _shown.elements[element].runs[i].text;
+      final reason = stored.isEmpty ? null : release.withheld(element, i);
       final book = release.sourceBook(element, i);
       final anchor = run['source'] as Map<String, dynamic>?;
       final words =
@@ -326,7 +328,7 @@ class FixedPageLayoutGeometry {
           ].nonNulls.isNotEmpty;
           return {
             ...d,
-            'altText': hidden ? null : page.elements[index].text,
+            'altText': hidden ? null : _shown.elements[index].text,
             'textWithheld': hidden,
           };
         }(),

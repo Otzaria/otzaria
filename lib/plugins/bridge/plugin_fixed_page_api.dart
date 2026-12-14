@@ -40,7 +40,7 @@ class PluginFixedPageApi {
       case 'setFixedPageView':
         return _setView(tab, args);
       case 'getFixedPageLayout':
-        return _layout(_ready(tab), args);
+        return _layout(tab, args);
     }
     throw Exception('error.unknown_method: Unknown method: reader.$action');
   }
@@ -132,7 +132,7 @@ class PluginFixedPageApi {
       _invalid('limit must be an integer from 1 to $maxPagesPerCall');
     }
     final total = session.volume!.pages.length;
-    final end = (offset + limit).clamp(0, total);
+    final end = offset >= total ? total : math.min(offset + limit, total);
     return {
       'total': total,
       'offset': offset,
@@ -197,14 +197,7 @@ class PluginFixedPageApi {
       }
       final step = args['step'];
       if (step != 1 && step != -1) _invalid('step must be 1 or -1');
-      final last = session.volume!.pages.length - 1;
-      final shown = [session.currentIndex, ...session.visibleIndices];
-      final edge = step == 1
-          ? shown.reduce(math.max) >= last
-          : shown.reduce(math.min) <= 0;
-      if (edge) return false;
-      step == 1 ? session.next() : session.previous();
-      return true;
+      return session.step(step == 1 ? 1 : -1);
     }
     final target = _target(session, args);
     if (target == null) _invalid('stem, index, daf or step is required');
@@ -228,9 +221,10 @@ class PluginFixedPageApi {
   }
 
   Future<Map<String, dynamic>> _layout(
-    FixedPageReaderSession session,
+    TextBookTab? tab,
     Map<String, dynamic> args,
   ) async {
+    final session = _ready(tab);
     final boxes = switch (args['boxes'] ?? 'words') {
       'none' => FixedPageLayoutBoxes.none,
       'words' => FixedPageLayoutBoxes.words,
@@ -241,8 +235,14 @@ class PluginFixedPageApi {
     final Map<String, dynamic> layout;
     try {
       layout = await session.layout(index, boxes: boxes);
+      final state = tab?.bloc.state;
+      if (state is! TextBookLoaded ||
+          !state.showFixedPageView ||
+          !identical(session, _sessionOf(tab))) {
+        throw StateError('Fixed page changed');
+      }
     } on StateError {
-      throw Exception('error.unavailable: The fixed page changed or closed');
+      throw Exception('error.unavailable: Fixed page layout is unavailable');
     }
     return {
       'page': pageJson(session, index),

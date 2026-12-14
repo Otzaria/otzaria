@@ -694,6 +694,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         held,
         location,
         book: widget.book,
+        displayProfile: () => switch (tab.bloc.state) {
+          TextBookLoaded(:final bodyDisplayProfile) => bodyDisplayProfile,
+          _ => throw StateError('Fixed page reader is not loaded'),
+        },
         // בלי מצב טעון אין הגנה ידועה, ולכן ההגבלה המחמירה.
         baseProtection: () => switch (tab.bloc.state) {
           TextBookLoaded(:final protection) => protection,

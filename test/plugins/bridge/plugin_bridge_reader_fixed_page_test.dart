@@ -22,6 +22,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/models/fixed_page_session.dart';
@@ -236,6 +237,7 @@ void main() {
     BookProtection base = BookProtection.none,
     TextBook? selectedBook,
     DafPage Function(String) build = _page,
+    TextDisplayProfile? Function()? displayProfile,
   }) {
     final source = _PageSource(build);
     return FixedPageVolume(
@@ -246,6 +248,7 @@ void main() {
       labelOf: (stem) => TalmudDafPosition.fromStem(stem)!.tocLabel,
       style: () async => const DafStyle(),
       baseProtection: () => base,
+      displayProfile: displayProfile,
       selectedBook: selectedBook,
       resolveSource: (s) async => s.bookId == _protectedBookId
           ? const BookProtection(level: 1)
@@ -260,6 +263,7 @@ void main() {
     BookProtection base = BookProtection.none,
     TextBook? selectedBook,
     DafPage Function(String) build = _page,
+    TextDisplayProfile? Function()? displayProfile,
     String stem = 'ב-א',
   }) {
     final reader = DafReaderCommands()..register(tab);
@@ -278,6 +282,7 @@ void main() {
         base: base,
         selectedBook: selectedBook,
         build: build,
+        displayProfile: displayProfile,
       ),
       goTo: navigation.add,
     );
@@ -399,7 +404,10 @@ void main() {
     });
 
     test('הבא והקודם דרך פקודות הקורא; בקצה מחזיר false', () async {
-      open(_tab());
+      final session = open(_tab());
+      const first = TalmudDafRef(_tract, 'ב-א');
+      const last = TalmudDafRef(_tract, 'ב-ב');
+      session.reportVisible(first, [first, last]);
       expect(await call('goToFixedPage', {'step': -1}), isFalse);
       expect(await call('goToFixedPage', {'step': 1}), isTrue);
       expect(navigation, ['next']);
@@ -462,6 +470,45 @@ void main() {
   });
 
   group('reader.getFixedPageLayout', () {
+    test('פרופיל התצוגה מחליף את הפריסה ושומר אימות מול המקור', () async {
+      var profile = const TextDisplayProfile(holyName: HolyNameDisplay.asIs);
+      open(
+        _tab(),
+        displayProfile: () => profile,
+        build: (stem) {
+          final page = _page(stem);
+          final element = page.elements.single;
+          return page.copyWith(
+            elements: [
+              element.copyWith(
+                runs: [
+                  element.runs.first.copyWith(text: 'מֵאֵימָתַי קוֹרִין'),
+                  element.runs.last,
+                ],
+              ),
+            ],
+          );
+        },
+      );
+      Future<List<dynamic>> runs() async {
+        final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
+        expect(layout['text']['partial'], isTrue);
+        return (layout['elements'] as List).single['runs'] as List;
+      }
+
+      final original = await runs();
+      expect(original.first['text'], 'מֵאֵימָתַי קוֹרִין');
+
+      profile = const TextDisplayProfile(
+        holyName: HolyNameDisplay.asIs,
+        nikud: MarkVisibility.hide,
+      );
+      final updated = await runs();
+      expect(updated.first['text'], 'מאימתי קורין');
+      expect(updated.last['text'], isNull);
+      expect(updated.last['withheldReason'], 'protected');
+    });
+
     test('מבנה הפריסה: גאומטריה, עוגני מקור וטקסט מוגן שנשמר', () async {
       open(_tab());
       final layout = await call('getFixedPageLayout') as Map<String, dynamic>;

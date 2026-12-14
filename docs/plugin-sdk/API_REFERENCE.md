@@ -149,9 +149,8 @@
   מחלץ מהקובץ ומציג למשתמש — **סננו בעצמכם** לפי
   [`app.getDivineNamesDisplay`](#appgetdivinenamesdisplay).
 - **פריסת צורת הדף** — `text` ו-`altText` של
-  [`reader.getFixedPageLayout`](#readergetfixedpagelayout) הם הטקסט שצויר, כי
-  `start`/`end`, התיבות והעוגנים נספרים בו. כשמציגים אותם למשתמש — סננו לפי
-  [`app.getDivineNamesDisplay`](#appgetdivinenamesdisplay).
+  [`reader.getFixedPageLayout`](#readergetfixedpagelayout) הם הטקסט לפי פרופיל
+  התצוגה של הקורא. `start`/`end` והתיבות מתייחסים לטקסט הזה.
 
 > 💡 **נווטו לפי `index`, לא לפי טקסט הכותרת.** כותרת מסוננת מתוכן העניינים
 > (למשל `ה'` במקום השם) עשויה שלא להתאים לשום `ref`. העבירו את ה-`index` של
@@ -3124,7 +3123,8 @@ const { data } = await Otzaria.call('reader.getFixedPageLayout', {
 ```
 
 עמוד אחד בכל קריאה. הפריסה מחושבת מחוץ לפריים ונשמרת לשני העמודים האחרונים
-שהתבקשו; הטקסט נבדק מחדש בכל קריאה.
+שהתבקשו; הטקסט נבדק מחדש בכל קריאה. כששתי פריסות עדיין בהכנה, בקשה לפריסה
+נוספת עשויה להחזיר `error.unavailable`. אפשר לנסות שוב כשבקשה קודמת מסתיימת.
 
 **מערכת הקואורדינטות:** פיקסלים לוגיים של רוחב הפריסה (`size.width`, כ-1000),
 ראשית בפינה **השמאלית** העליונה, x ימינה ו-y למטה. כל מלבן הוא
@@ -3163,8 +3163,8 @@ const { data } = await Otzaria.call('reader.getFixedPageLayout', {
 מאותו `sourceIndex` של ריצה מוגנת בעמוד אין `wordStart`/`wordEnd`, גם כשהיא
 גלויה. מה-`rect` עדיין אפשר להעריך את אורך הריצה המוגנת בקירוב.
 
-`text` ו-`altText` הם הטקסט שצויר, בלי סינון שמות הקודש. כשמציגים אותם למשתמש —
-סננו לפי [`app.getDivineNamesDisplay`](#appgetdivinenamesdisplay).
+`text` ו-`altText` משקפים את פרופיל התצוגה של הקורא. אימות הטקסט ועוגני
+המקור מתבססים על העמוד השמור.
 
 ### `reader.findTextOccurrences`
 **הרשאה:** `reader.open`
