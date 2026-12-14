@@ -6,6 +6,7 @@ import 'package:otzaria/android_update/view/android_update_view.dart';
 
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/plugins/view/safe_mode_controls.dart';
 import 'package:otzaria/work_status/work_status_title_chips.dart';
@@ -111,7 +112,8 @@ const double _kWindowCaptionButtonsWidth = 138.0;
 /// רוחב מרבי לטאב בודד: טאב לא נמתח מעבר לזה גם כשיש מעט טאבים ומלא מקום.
 const double _kTabMaxWidth = 140.0;
 
-const double _kWorkspaceNameMaxWidth = 160.0;
+/// רוחב מרבי לגלולת שולחן העבודה: עד 160 לשם, ועוד האייקון והריפוד.
+const double _kWorkspaceNameMaxWidth = 200.0;
 
 /// מתחת לרוחב הזה כפתור ה-X מוצג בשורת הכרטיסיה רק בטאב הנבחר (כמו כרום).
 /// בטאב אחר הוא מופיע בריחוף מעל התוכן ([_CustomTitleBarState._hoverCloseSlots]),
@@ -2001,7 +2003,7 @@ class _HoverSelectorState extends State<_HoverSelector> {
 /// כפתור החלפת שולחן העבודה. כשיש כמה שולחנות ובחלון רחב הוא גלולה אחת עם
 /// האייקון ושם השולחן הפעיל — משטח ריחוף ולחיצה אחד — ואחריה פס אפור שמבדיל
 /// אותה מהכרטיסיות. בחלון בינוני הכרטיסיות והגלולות שבשורה צריכות את המקום,
-/// ולכן נשאר כפתור האייקון לבדו.
+/// ולכן נשאר כפתור האייקון לבדו, והשם מופיע ב-tooltip שלו.
 class _WorkspaceSwitchButton extends StatelessWidget {
   const _WorkspaceSwitchButton({
     required this.shortcut,
@@ -2020,16 +2022,10 @@ class _WorkspaceSwitchButton extends StatelessWidget {
         (bloc?.state.workspaces.length ?? 0) > 1,
       ),
     );
-    final tooltip = name == null
-        ? context.settingsText(
-            'החלף שולחן עבודה ({shortcut})',
-            args: {'shortcut': shortcut},
-          )
-        : context.settingsText(
-            'החלף שולחן עבודה ({shortcut}) · נוכחי: {name}',
-            args: {'shortcut': shortcut, 'name': name},
-          );
-    const icon = Icon(FluentIcons.add_square_24_regular);
+    final plainTooltip = context.settingsText(
+      'החלף שולחן עבודה ({shortcut})',
+      args: {'shortcut': shortcut},
+    );
     final windowClass = WindowClass.of(context);
     if (name == null ||
         !several ||
@@ -2038,63 +2034,48 @@ class _WorkspaceSwitchButton extends StatelessWidget {
       return AppIconButton(
         size: AppIconButtonSize.small,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        icon: icon,
-        tooltip: tooltip,
+        icon: const Icon(FluentIcons.add_square_24_regular),
+        tooltip: name == null
+            ? plainTooltip
+            : context.settingsText(
+                'החלף שולחן עבודה ({shortcut}) · נוכחי: {name}',
+                args: {'shortcut': shortcut, 'name': name},
+              ),
         onPressed: onPressed,
       );
     }
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final height = AppIconButtonSize.small.extent(
       compact: AppDensity.of(context).isCompact,
     );
+    // גובה, פינות וגודל אייקון של כפתורי האייקון שלידה; טקסט במשקל רגיל,
+    // פחות בולט מכותרת כרטיסיה. הצבע המושתק מ-BarButton.text.
+    final style = TextButton.styleFrom(
+      minimumSize: Size(height, height),
+      fixedSize: Size.fromHeight(height),
+      padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+      iconSize: AppIconButtonSize.small.iconSize,
+      textStyle: theme.textTheme.bodyMedium,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+    ).merge(theme.textButtonTheme.style);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Tooltip(
-          message: tooltip,
-          child: TextButton(
-            key: const ValueKey('title-bar-workspace-switch'),
-            onPressed: onPressed,
-            style: TextButton.styleFrom(
-              shape: AppTokens.roundedShape,
-              foregroundColor: cs.onSurfaceVariant,
-              minimumSize: Size(height, height),
-              fixedSize: Size.fromHeight(height),
-              padding: const EdgeInsetsDirectional.only(start: 8, end: 10),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.standard,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _kWorkspaceNameMaxWidth),
+          child: Theme(
+            data: theme.copyWith(
+              textButtonTheme: TextButtonThemeData(style: style),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconTheme.merge(
-                  data: IconThemeData(
-                    size: AppIconButtonSize.small.iconSize,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  child: icon,
-                ),
-                const SizedBox(width: 6),
-                // השם כבר נקרא בתיאור הכפתור ("נוכחי: …").
-                ExcludeSemantics(
-                  child: ConstrainedBox(
-                    key: const ValueKey('title-bar-workspace-name'),
-                    constraints: const BoxConstraints(
-                      maxWidth: _kWorkspaceNameMaxWidth,
-                    ),
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      // משני ובמשקל רגיל: פחות בולט מכותרת כרטיסיה.
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            // השם הוא התווית הנגישה, ולכן ה-tooltip אינו חוזר עליו.
+            child: BarButton.text(
+              key: const ValueKey('title-bar-workspace-name'),
+              text: name,
+              icon: FluentIcons.add_square_24_regular,
+              tooltip: plainTooltip,
+              maxLines: 1,
+              onPressed: onPressed,
             ),
           ),
         ),
@@ -2105,7 +2086,7 @@ class _WorkspaceSwitchButton extends StatelessWidget {
           child: VerticalDivider(
             width: 17,
             thickness: 1,
-            color: cs.outlineVariant,
+            color: theme.colorScheme.outlineVariant,
           ),
         ),
       ],
