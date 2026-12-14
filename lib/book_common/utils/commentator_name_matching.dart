@@ -4,7 +4,7 @@
 String? commentatorBaseName(String? fullName, {String? commentedBookTitle}) {
   if (fullName == null) return null;
 
-  final onIndex = fullName.indexOf(' על ');
+  final onIndex = fullName.indexOf(_commentedBookSeparator);
   if (onIndex > 0) {
     return fullName.substring(0, onIndex).trim();
   }
@@ -30,6 +30,8 @@ String? commentatorBaseName(String? fullName, {String? commentedBookTitle}) {
   if (shared == 0) return fullName;
   return nameWords.take(nameWords.length - shared).join(' ');
 }
+
+const _commentedBookSeparator = ' על ';
 
 List<String> _splitWords(String value) =>
     value.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
@@ -84,10 +86,15 @@ String? findMatchingCommentator(
   );
 }
 
-bool _commentsOnBook(String commentator, String? commentedBookTitle) =>
-    commentedBookTitle != null &&
-    commentedBookTitle.isNotEmpty &&
-    commentator.endsWith(' $commentedBookTitle');
+bool _commentsOnBook(String commentator, String? commentedBookTitle) {
+  if (commentedBookTitle == null || commentedBookTitle.isEmpty) return false;
+
+  final onIndex = commentator.indexOf(_commentedBookSeparator);
+  return onIndex > 0
+      ? commentator.substring(onIndex + _commentedBookSeparator.length) ==
+            commentedBookTitle
+      : commentator.endsWith(' $commentedBookTitle');
+}
 
 /// מתאים בחירה ישנה למפרש שחלק-המפרש שלו הוא מילות הפתיחה של הבחירה.
 /// דורש גבול-מילה מלא, ובוחר את ההתאמה הארוכה ביותר, כדי ש"תוספות רבי עקיבא
