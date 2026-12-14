@@ -1660,6 +1660,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           ),
         ),
       ],
+      if (state.showFixedPageView) (9, _buildFixedPageBookNavigation()),
       // הצגת סימניות הספר הנוכחי (הוספת סימניה עברה לתפריט ההקשר בטקסט)
       (
         10,
@@ -1854,54 +1855,64 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   }
 
   /// פעולות הניווט קוראות מצב עדכני כי התפריט נשאר פתוח בין לחיצות.
+  /// אלה החיצים של הסרגל, כשאינם נכנסים בו.
   List<ActionButtonData> _buildNavigationActions() {
     final state = context.read<TextBookBloc>().state;
-    if (state is TextBookLoaded && state.showFixedPageView) {
-      final commands = DafReaderCommands.forTab(widget.tab);
-      return buildBookViewNavigationActions(
-        firstAction: buildBookViewFirstNavigationAction(
-          widget: const SizedBox.shrink(),
-          tooltip: 'תחילת הספר',
-          onPressed: () => commands?.firstPage(),
-        ),
-        previousAction: buildBookViewPreviousTocNavigationAction(
-          widget: const SizedBox.shrink(),
-          tooltip: 'הפרק הקודם',
-          onPressed: () => _onNavChapter(forward: false),
-        ),
-        nextAction: buildBookViewNextTocNavigationAction(
-          widget: const SizedBox.shrink(),
-          tooltip: 'הפרק הבא',
-          onPressed: () => _onNavChapter(forward: true),
-        ),
-        lastAction: buildBookViewLastNavigationAction(
-          widget: const SizedBox.shrink(),
-          tooltip: 'סוף הספר',
-          onPressed: () => commands?.lastPage(),
-        ),
-      );
-    }
+    final fixed = state is TextBookLoaded && state.showFixedPageView;
     return buildBookViewNavigationActions(
       firstAction: buildBookViewPreviousTocNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: 'הדף/פרק הקודם',
+        tooltip: fixed ? 'הדף הקודם' : 'הדף/פרק הקודם',
         onPressed: _onNavPreviousToc,
       ),
       previousAction: buildBookViewPreviousNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: 'הקטע הקודם',
+        tooltip: fixed ? 'הקודם' : 'הקטע הקודם',
         onPressed: _onNavPreviousSegment,
       ),
       nextAction: buildBookViewNextNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: 'הקטע הבא',
+        tooltip: fixed ? 'הבא' : 'הקטע הבא',
         onPressed: _onNavNextSegment,
       ),
       lastAction: buildBookViewNextTocNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: 'הדף/פרק הבא',
+        tooltip: fixed ? 'הדף הבא' : 'הדף/פרק הבא',
         onPressed: _onNavNextToc,
       ),
+    );
+  }
+
+  /// בצורת הדף: מעבר לתחילת הספר, לפרק הקודם או הבא ולסוף הספר.
+  ActionButtonData _buildFixedPageBookNavigation() {
+    return ActionButtonData(
+      widget: const SizedBox.shrink(),
+      icon: FluentIcons.text_bullet_list_tree_24_regular,
+      tooltip: 'ניווט בספר',
+      submenuItems: [
+        buildBookViewFirstNavigationAction(
+          widget: const SizedBox.shrink(),
+          tooltip: 'תחילת הספר',
+          onPressed: () => DafReaderCommands.forTab(widget.tab)?.firstPage(),
+        ),
+        ActionButtonData(
+          widget: const SizedBox.shrink(),
+          icon: FluentIcons.arrow_up_24_regular,
+          tooltip: 'הפרק הקודם',
+          onPressed: () => _onNavChapter(forward: false),
+        ),
+        ActionButtonData(
+          widget: const SizedBox.shrink(),
+          icon: FluentIcons.arrow_down_24_regular,
+          tooltip: 'הפרק הבא',
+          onPressed: () => _onNavChapter(forward: true),
+        ),
+        buildBookViewLastNavigationAction(
+          widget: const SizedBox.shrink(),
+          tooltip: 'סוף הספר',
+          onPressed: () => DafReaderCommands.forTab(widget.tab)?.lastPage(),
+        ),
+      ],
     );
   }
 
@@ -2223,15 +2234,17 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         ? DafReaderCommands.forTab(widget.tab)?.nextPage()
         : _scrollToNextLine(state),
   );
-  void _onNavChapter({required bool forward}) => _runNavigation(
-    (state) => _scrollToTocLine(
+  void _onNavChapter({required bool forward}) => _runNavigation((state) {
+    final page = DafReaderCommands.forTab(widget.tab)?.pageLines ?? const [];
+    _scrollToTocLine(
       talmudChapterLine(
         state.tableOfContents,
-        widget.tab.index,
+        first: page.firstOrNull ?? widget.tab.index,
+        last: page.lastOrNull ?? widget.tab.index,
         forward: forward,
       ),
-    ),
-  );
+    );
+  });
   void _onNavPreviousToc() => _runNavigation(
     (state) => state.showFixedPageView
         ? DafReaderCommands.forTab(widget.tab)?.previousDaf()

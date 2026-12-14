@@ -163,9 +163,14 @@ void main() {
     ];
     root.children = [first, second];
     final toc = [root];
-    expect(talmudChapterLine(toc, 10, forward: true), 40);
-    expect(talmudChapterLine(toc, 41, forward: false), 40);
-    expect(talmudChapterLine(toc, 40, forward: false), 0);
-    expect(talmudChapterLine(toc, 41, forward: true), isNull);
+    int? chapter(int first, int last, bool forward) =>
+        talmudChapterLine(toc, first: first, last: last, forward: forward);
+    expect(chapter(10, 12, true), 40);
+    expect(chapter(41, 45, false), 40);
+    expect(chapter(40, 45, false), 0);
+    expect(chapter(41, 45, true), isNull);
+    // פרק שמתחיל באמצע העמוד (שורות 35–45) כבר גלוי: מדלגים עליו בלחיצה אחת.
+    expect(chapter(35, 45, true), isNull);
+    expect(chapter(35, 45, false), 0);
   });
 }

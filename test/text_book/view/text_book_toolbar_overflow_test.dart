@@ -125,11 +125,29 @@ void main() {
           find.byKey(const ValueKey('responsive_actions')),
         );
         expect(actions.menuHeaderActions!.map((a) => a.tooltip), [
+          'הדף הקודם',
+          'הקודם',
+          'הבא',
+          'הדף הבא',
+        ]);
+        final book = actions.alwaysInMenu!.singleWhere(
+          (a) => a.tooltip == 'ניווט בספר',
+        );
+        expect(book.submenuItems!.map((a) => a.tooltip), [
           'תחילת הספר',
           'הפרק הקודם',
           'הפרק הבא',
           'סוף הספר',
         ]);
+        expect(
+          book.submenuItems!.map((a) => a.icon).toSet(),
+          hasLength(4),
+          reason: 'chapter and daf icons stay distinct',
+        );
+        expect(
+          book.submenuItems!.map((a) => a.icon),
+          isNot(contains(actions.menuHeaderActions!.first.icon)),
+        );
         expect(
           actions.actions.any((a) => a.tooltip == 'מפרשים, קישורים והערות'),
           isTrue,
