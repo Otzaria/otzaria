@@ -210,11 +210,11 @@ class Metadata(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.work = Path(temporary.name)
         original = self.work / (metadata.MANIFEST + '.original')
-        original.write_text('{"components": []}\n')
+        original.write_text('{"releaseTag":"1+1","components": []}\n')
         self.path = self.work / metadata.MANIFEST
-        self.path.write_text('{"components": [{"id":"vectors"}]}\n')
+        self.path.write_text('{"releaseTag":"1+1","components": [{"id":"vectors"}]}\n')
         data = original.read_bytes()
-        self.release = {'id': 7, 'published_at': '2026-10-01T00:00:00Z', 'draft': False, 'prerelease': False,
+        self.release = {'id': 7, 'tag_name': '1+1', 'published_at': '2026-10-01T00:00:00Z', 'draft': False, 'prerelease': False,
                         'assets': [{'name': metadata.MANIFEST, 'size': len(data),
                                    'digest': 'sha256:' + hashlib.sha256(data).hexdigest()}]}
 
@@ -764,7 +764,21 @@ class ImmutableReleasesStayOff(unittest.TestCase):
                         and 'test' not in path.name and 'tests' not in path.parts
                         and 'immutable-releases' in path.read_text(encoding='utf-8', errors='ignore')):
                     offenders.append(path.relative_to(ROOT).as_posix())
-        self.assertEqual(offenders, ['tool/signing/scripts/configure_repository.py'])
+        self.assertEqual(sorted(offenders), [
+            'tool/release/ledger/ledger_publish.py',
+            'tool/signing/scripts/configure_repository.py',
+        ])
+        import ast
+        tree = ast.parse((ROOT / 'tool/release/ledger/ledger_publish.py').read_text())
+        reads = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                 and node.args and isinstance(node.args[0], ast.JoinedStr)
+                 and any(isinstance(part, ast.Constant) and 'immutable-releases' in str(part.value)
+                         for part in node.args[0].values)]
+        self.assertTrue(reads)
+        for node in reads:
+            self.assertEqual(ast.unparse(node.func), 'gh.get')
+            self.assertEqual(len(node.args), 1)
+            self.assertFalse(node.keywords)
 
     def test_the_refresh_tooling_does_not_mention_it(self):
         for name in ('refresh_release_metadata.py', 'sync_library_release.py'):

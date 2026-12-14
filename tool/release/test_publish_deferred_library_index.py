@@ -163,6 +163,23 @@ class PublishTest(SignedAppendCase):
         self.assertEqual(gh.files[append.RECEIPT], self.receipt)
         self.assert_core_unchanged(gh)
 
+    def test_enrollment_between_upload_attempts_stops_the_legacy_writer(self):
+        import library_release_routing as routing
+        gh = self.github()
+        enrolled = False
+
+        def interrupted(name):
+            nonlocal enrolled
+            self.place(gh.current, gh.files, name, b"interrupted receipt", state="starter")
+            enrolled = True
+            raise OSError("response lost before ownership changed")
+
+        gh.after_upload = interrupted
+        with patch.object(routing, "owner", side_effect=lambda *args: "ledger" if enrolled else "legacy"):
+            with self.assertRaisesRegex(ValueError, "frozen"):
+                self.run_publish(gh)
+        self.assertEqual(gh.uploads, [(append.RECEIPT, False)])
+
     def test_final_attempt_accepted_then_timed_out_is_recorded_for_attestation(self):
         gh = self.github()
         target = append.UPLOAD_ORDER[-1]

@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from library_index_append import application_identity
+from library_release_routing import require_legacy_writer
 from library_release_recovery import (LEGACY, MANIFEST, PINNED_RELEASE_KEY, UPLOAD_ORDER, VOLATILE,
                                       authenticate, release_records, sha256_of, signing_class, uploaded_assets)
 from library_release_trust import SIGNED_FILES, read_verified_manifest
@@ -93,6 +94,7 @@ def prepare(release, work, *, provider=None, repository=APP, dry_run=False):
 
     `dry_run` only decides whether a refresh is needed (nothing is signed or written), so it works
     without a secret key."""
+    require_legacy_writer(release["tag_name"])
     work = Path(work)
     manifest = work / MANIFEST
     original = work / (MANIFEST + ".original")
@@ -202,6 +204,7 @@ def confirm_upload(release, path, gh):
 
 def execute(release, directory, provider, gh):
     """Prepare and publish. Returns the uploaded paths."""
+    require_legacy_writer(release["tag_name"])
     directory = Path(directory)
     uploads = prepare(release, directory, provider=provider, repository=gh.repository)
     if not uploads:
@@ -212,6 +215,7 @@ def execute(release, directory, provider, gh):
     listing.unlink(missing_ok=True)
     for path in uploads:
         def upload():
+            require_legacy_writer(release["tag_name"])
             current_release(release, gh)
             try:
                 gh.upload(release["tag_name"], path)

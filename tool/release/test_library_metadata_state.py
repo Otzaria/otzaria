@@ -25,6 +25,34 @@ class StateTransactions(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.path = Path(self.temporary.name) / "nested" / "state.json"
 
+    def test_two_libraries_of_one_application_have_independent_records(self):
+        lm.save_state(self.path, snapshot(lm.scope_key("app", "lib-a"), 9))
+        lm.save_state(self.path, snapshot(lm.scope_key("app", "lib-b"), 5))
+        current = lm.load_state(self.path)
+        self.assertEqual(lm.state_for_scope(current, "app", "lib-a")["sequence"], 9)
+        self.assertEqual(lm.state_for_scope(current, "app", "lib-b")["sequence"], 5)
+        self.assertIsNone(lm.state_for_scope(current, "other-app", "lib-a"))
+
+    def test_app_migration_boundary_and_clock_survive_new_scoped_writes(self):
+        lm.save_state(self.path, snapshot("app", 7, high_water="2026-12-20T12:00:00Z"))
+        lm.save_state(self.path, snapshot(lm.scope_key("app", "lib-a"), 9))
+        current = lm.load_state(self.path)
+        a = lm.state_for_scope(current, "app", "lib-a")
+        b = lm.state_for_scope(current, "app", "lib-b")
+        self.assertEqual((a["sequence"], b["sequence"]), (9, 7))
+        self.assertEqual(a["highWaterIssuedAt"], "2026-12-20T12:00:00Z")
+        self.assertEqual(current["releases"]["app"]["sequence"], 7)
+
+    def test_migration_and_scope_disagreement_cannot_choose_a_favourable_record(self):
+        for field, value in (("documentDigest", "c" * 64), ("contentDigest", "c" * 64),
+                             ("notAfter", "2026-12-23T12:00:00Z")):
+            with self.subTest(field):
+                current = snapshot("app", 7)
+                current["releases"][lm.scope_key("app", "lib")] = dict(state(7), **{field: value})
+                with self.assertRaises(lm.Rejected) as error:
+                    lm.state_for_scope(current, "app", "lib")
+                self.assertEqual(error.exception.code, "equivocation")
+
     def test_concurrent_instances_preserve_other_application_releases(self):
         with ThreadPoolExecutor(max_workers=4) as executor:
             list(executor.map(lambda i: lm.save_state(self.path, snapshot(f"app-{i}", i + 1)), range(12)))

@@ -191,6 +191,8 @@ def same_descriptor(row, path):
 
 
 def prepare(app_tag, library_tag, work, gh, provider):
+    from library_release_routing import require_legacy_writer
+    require_legacy_writer(app_tag)
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     release = gh.release(app_tag)
@@ -281,8 +283,10 @@ def prepare_metadata(plan, receipt_bytes, current, destination, provider):
 
 
 def publish(work, gh, provider):
+    from library_release_routing import require_legacy_writer
     work = Path(work)
     release = json.loads((work / "release.json").read_bytes())
+    require_legacy_writer(release["tag_name"])
     receipt_path = work / append.RECEIPT
     data = receipt_path.read_bytes()
     fresh = gh.refresh(release)
@@ -308,6 +312,7 @@ def publish(work, gh, provider):
     uploaded = []
 
     def upload(path, *, metadata=False):
+        require_legacy_writer(release["tag_name"])
         expected = append.local_record(path)
         for attempt in range(3):
             fresh = gh.refresh(release)
@@ -332,6 +337,7 @@ def publish(work, gh, provider):
                 break
             if row and row.get("state") == "uploaded" and not metadata:
                 raise ValueError(f"refusing to replace existing asset {path.name}")
+            require_legacy_writer(release["tag_name"])
             try:
                 gh.upload(release, path, replace=bool(row))
                 row = next((r for r in gh.refresh(release)["assets"] if r["name"] == path.name), None)

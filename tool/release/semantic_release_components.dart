@@ -203,7 +203,10 @@ List<Map<String, Object?>> buildSemanticComponents({
         'outputFolder': kSemanticModelOutputFolder,
         'outputNote': semanticOutputNote(platform),
         'outputNoteEn': semanticOutputNoteEn(platform),
-        'compatibility': {'modelFamilyId': modelFamilyId},
+        'compatibility': {
+          'modelFamilyId': modelFamilyId,
+          'libraryReleaseTag': vectors.libraryTag,
+        },
         'assets': modelAssets,
       },
       {
@@ -306,12 +309,21 @@ Future<List<Map<String, Object?>>> resolveSemanticComponents({
     for (final file in vectors.files) {
       _checkAsset(vectorAssets, file.name, file.size, file.sha256);
     }
-    final manifestName = vectorAssets.keys.firstWhere(
-      (name) =>
-          name.startsWith(kSemanticVectorsManifestPrefix) &&
-          name.endsWith(kSemanticVectorsManifestSuffix),
-      orElse: () => throw SemanticComponentsOmitted('no vectors manifest'),
-    );
+    final manifestNames = vectorAssets.keys
+        .where(
+          (name) =>
+              name.startsWith(kSemanticVectorsManifestPrefix) &&
+              name.endsWith(kSemanticVectorsManifestSuffix) &&
+              !name.contains('.oxv.') &&
+              !name.contains('delta'),
+        )
+        .toList();
+    if (manifestNames.length != 1) {
+      throw SemanticComponentsOmitted(
+        'ambiguous or missing base vectors manifest',
+      );
+    }
+    final manifestName = manifestNames.single;
     _checkAsset(
       vectorAssets,
       manifestName,
@@ -433,6 +445,35 @@ String? _option(List<String> args, String name) {
   return index < 0 || index + 1 >= args.length ? null : args[index + 1];
 }
 
+List<Map<String, Object?>> scopeSemanticComponents(
+  List<Map<String, Object?>> components,
+  String profileId, {
+  required bool preferredForInstaller,
+}) {
+  final ids = <String, String>{
+    for (final component in components)
+      component['id'] as String:
+          '${component['type']}-$profileId-${component['platform']}',
+  };
+  return [
+    for (final component in components)
+      {
+        ...component,
+        'id': ids[component['id']],
+        'dependsOn': [
+          for (final id in component['dependsOn'] as List)
+            ids[id] ?? (throw StateError('Unknown semantic dependency')),
+        ],
+        if (component.containsKey('partOf')) 'partOf': ids[component['partOf']],
+        'compatibility': {
+          ...(component['compatibility'] as Map<String, Object?>),
+          'modelProfileId': profileId,
+          'preferredForInstaller': preferredForInstaller,
+        },
+      },
+  ];
+}
+
 Future<void> main(List<String> args) async {
   final tag = _option(args, 'library-tag');
   final out = _option(args, 'out');
@@ -448,28 +489,60 @@ Future<void> main(List<String> args) async {
   final catalogFile = File(
     _option(args, 'catalog') ?? 'assets/semantic/catalog.json',
   );
-  final preferred = identityPath == null && catalogFile.existsSync()
-      ? SemanticModelCatalog.parse(catalogFile.readAsStringSync()).preferred
+  final catalog = identityPath == null && catalogFile.existsSync()
+      ? SemanticModelCatalog.parse(catalogFile.readAsStringSync())
       : null;
+  final preferred = catalog?.preferred;
   final token =
       Platform.environment['GH_TOKEN'] ?? Platform.environment['GITHUB_TOKEN'];
 
   var components = const <Map<String, Object?>>[];
   try {
-    components = await resolveSemanticComponents(
-      libraryTag: tag,
-      modelIdentityJson:
-          preferred?.identity.rawJson ??
-          File(identityPath ?? kSemanticModelBundledIdentity)
-              .readAsStringSync(),
-      model: preferred?.release,
-      clientFactory: () => _GithubApiClient(token),
-    );
+    if (args.contains('--all-profiles')) {
+      if (catalog == null ||
+          catalog.preferred == null ||
+          !catalog.replaceLegacySelection ||
+          catalog.profiles.isEmpty) {
+        throw const FormatException(
+          'Ledger publication needs a complete replacing catalog',
+        );
+      }
+      components = [
+        for (final profile in catalog.profiles.values)
+          ...scopeSemanticComponents(
+            await resolveSemanticComponents(
+              libraryTag: tag,
+              modelIdentityJson: profile.identity.rawJson,
+              model: profile.release,
+              clientFactory: () => _GithubApiClient(token),
+            ),
+            profile.id,
+            preferredForInstaller: profile.id == catalog.recommended,
+          ),
+      ];
+    } else {
+      components = await resolveSemanticComponents(
+        libraryTag: tag,
+        modelIdentityJson:
+            preferred?.identity.rawJson ??
+            File(identityPath ?? kSemanticModelBundledIdentity)
+                .readAsStringSync(),
+        model: preferred?.release,
+        clientFactory: () => _GithubApiClient(token),
+      );
+    }
     print(
       'Semantic search components for library $tag: '
       '${components.map((c) => c['id']).join(', ')}',
     );
   } catch (error) {
+    if (args.contains('--strict')) {
+      stderr.writeln(
+        '::error::Cannot authenticate semantic data for $tag: $error',
+      );
+      exitCode = 1;
+      return;
+    }
     print(
       '::warning::Semantic search data omitted from the release manifest '
       '(library $tag): $error',

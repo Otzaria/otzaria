@@ -9,6 +9,7 @@ from urllib.parse import quote
 from dispatch_library_index import api, released_commit
 from library_release_recovery import LEGACY, RECOVERABLE, UntrustedRelease, authenticated_release, signing_class
 from library_index_append import RECEIPT, capable_installers, index_for_release, recoverable_manifest
+from library_release_routing import owner
 
 APP = "Otzaria/otzaria"
 LIBRARY = "Otzaria/SeforimLibrary"
@@ -86,6 +87,10 @@ def vectors_ready(gh, tag, provenance):
 
 def reconcile(gh, *, read_token, dispatch_token, dispatch=api, legacy_tag='', legacy_app_tag=''):
     latest = gh.get(f"repos/{APP}/releases/latest")
+    if owner(latest["tag_name"]) == "ledger":
+        return {"app_tag": latest["tag_name"], "app_sha": "", "library_tag": "",
+                "signed": "true", "state": "ledger-owned", "repair": "false", "refresh": "false",
+                "index_append": "false", "append_pending": "false", "semantic_refresh": "false"}
     sha = released_commit(latest, token=read_token, repository=APP)
     state = LEGACY
     append_pending = False

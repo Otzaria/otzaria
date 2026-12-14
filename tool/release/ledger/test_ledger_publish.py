@@ -1,4 +1,5 @@
-"""Ledger planning and publishing, against an in-memory GitHub and real throw-away TEST keys."""
+"""Scoped publication, ownership and renewal with real throw-away signing keys."""
+import copy
 import json
 import re
 import shutil
@@ -8,6 +9,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -15,109 +17,136 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[1]))
 import ledger_publish as lp
 import library_metadata as lm
+import library_release_routing as routing
 from signing.providers.openpgp import OpenPgpProvider
-from signing.release import assets as A
-from signing.release import sums as S
+from signing.release import assets as A, sums as S
 
-BASH = shutil.which("bash")
-HAVE_GPG = bool(BASH and shutil.which("gpg"))
 APP_REPO, LEDGER, APP = "Otzaria/otzaria", "Otzaria/otzaria-library-metadata", "0.9.98.3+809"
-NOW = datetime(2026, 12, 8, 12, 0, 0, tzinfo=timezone.utc)
-CONTENT_A = {"libraryReleaseTag": "v42-20261206004418", "components": [{"type": "semantic-model", "size": 3}]}
-CONTENT_B = {"libraryReleaseTag": "v43-20261207000000", "components": [{"type": "semantic-vectors", "size": 9}]}
-MANIFEST = b'{"schemaVersion":1,"releaseTag":"0.9.98.3+809"}\n'
+LIBRARY, OTHER_LIBRARY = "v42-20261206004418", "v43-20261207000000"
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
+SHA = "a" * 40
+CONTENT = {"libraryReleaseTag": LIBRARY, "components": [{"type": "semantic-model", "size": 3}]}
 
 
 class FakeGh:
-    def __init__(self, permanent_files):
-        self.permanent = permanent_files  # {tag: {name: bytes}}
-        self.releases, self.tags, self.calls = {}, set(), []
-        self.fail_draft = False
-        self.taken_on_first_tag = False
+    def __init__(self, permanent):
+        self.permanent, self.releases, self.tags, self.calls = permanent, {}, set(), []
+        self.refs = {"heads/main": SHA}
+        self.commits = {SHA: {"sha": SHA, "message": "initial", "tree": {"sha": "b" * 40}, "parents": []}}
+        self.fail_draft = self.taken_on_first_tag = False
 
-    def get(self, path):
-        if path == f"repos/{LEDGER}/releases/latest":
-            latest = [t for t, r in self.releases.items() if r["latest"]]
-            if not latest:
-                return None
-            tag = latest[-1]
-            return {"tag_name": tag, "draft": False, "prerelease": False,
-                    "assets": [{"name": n} for n in self.releases[tag]["assets"]]}
+    @staticmethod
+    def descriptor(tag, files, release_id=1, draft=False):
+        return {"id": release_id, "tag_name": tag, "draft": draft, "prerelease": False, "immutable": not draft,
+                "assets": [{"id": index, "name": n, "size": len(b), "state": "uploaded", "digest": "sha256:" + lm.sha256_hex(b)}
+                           for index, (n, b) in enumerate(files.items(), 1)]}
+
+    def get(self, path, **kwargs):
+        if "/actions/runs?" in path:
+            return {"total_count": 0, "workflow_runs": []}
+        if path == f"repos/{LEDGER}/immutable-releases":
+            return {"enabled": True}
+        if path.startswith(f"repos/{LEDGER}/git/commits/"):
+            return self.commits[path.rsplit("/", 1)[1]]
+        if path.startswith(f"repos/{LEDGER}/git/ref/"):
+            from urllib.parse import unquote
+            name = unquote(path.split("/git/ref/", 1)[1])
+            sha = self.refs.get(name)
+            if sha is None and name.startswith("tags/") and name[5:] in self.tags:
+                sha = SHA
+            return {"object": {"type": "commit", "sha": sha}} if sha else None
+        if path.startswith(f"repos/{APP_REPO}/git/ref/tags/"):
+            return {"object": {"type": "commit", "sha": SHA}}
         if path.startswith(f"repos/{LEDGER}/git/matching-refs/tags/"):
-            return [{"ref": f"refs/tags/{t}"} for t in sorted(self.tags)]
-        if path.startswith(f"repos/{LEDGER}/releases?"):
-            return [{"tag_name": t, "draft": r["draft"]} for t, r in self.releases.items()]
+            prefix = path.split("tags/", 1)[1]
+            return [{"ref": f"refs/tags/{t}"} for t in sorted(self.tags) if t.startswith(prefix)]
+        if path.startswith(f"repos/{LEDGER}/releases/tags/"):
+            tag = path.split("tags/", 1)[1]
+            release = self.releases.get(tag)
+            return self.descriptor(tag, release["assets"], 2, release["draft"]) if release else None
         if path == f"repos/{LEDGER}":
             return {"default_branch": "main"}
         if path == f"repos/{LEDGER}/git/ref/heads/main":
-            return {"object": {"sha": "a" * 40}}
-        if path == f"repos/{APP_REPO}/releases/latest":
-            return {"tag_name": APP}
+            return {"object": {"sha": SHA}}
+        if path.startswith(f"repos/{APP_REPO}/releases/tags/"):
+            from urllib.parse import unquote
+            tag = unquote(path.split("tags/", 1)[1])
+            return self.descriptor(tag, self.permanent[tag])
+        if path == f"repos/{APP_REPO}/releases/1":
+            return self.descriptor(APP, self.permanent[APP])
         raise AssertionError(path)
 
     def create_tag(self, repo, tag, sha):
         self.calls.append(("create_tag", tag))
-        if self.taken_on_first_tag:
+        if self.taken_on_first_tag and lp.TAG_PATTERN.fullmatch(tag):
             self.taken_on_first_tag = False
             self.tags.add(tag)
+            self.refs["tags/" + tag] = sha
             raise lp.TagExists(tag)
         if tag in self.tags:
             raise lp.TagExists(tag)
         self.tags.add(tag)
+        self.refs["tags/" + tag] = sha
+
+    def create_commit(self, repo, message, tree, parent):
+        value = {"message": message, "tree": {"sha": tree}, "parents": [{"sha": parent}]}
+        sha = lm.sha256_hex(json.dumps(value, sort_keys=True).encode())[:40]
+        self.commits[sha] = dict(value, sha=sha)
+        return sha
+
+    def create_counter(self, repo, name, sha):
+        if "heads/" + name in self.refs:
+            raise RuntimeError("counter already exists")
+        self.refs["heads/" + name] = sha
+
+    def advance_counter(self, repo, name, sha):
+        key = "heads/" + name
+        if self.refs[key] not in (sha, self.commits[sha]["parents"][0]["sha"]):
+            return False
+        self.refs[key] = sha
+        return True
 
     def download(self, repo, tag, names, directory):
         source = self.permanent[tag] if repo == APP_REPO else self.releases[tag]["assets"]
         for name in names:
-            if name in source:
-                (Path(directory) / name).write_bytes(source[name])
+            (directory / name).write_bytes(source[name])
 
     def create_draft(self, repo, tag, title, notes, files):
         self.calls.append(("create_draft", tag))
         if self.fail_draft:
             raise RuntimeError("upload failed")
-        self.releases[tag] = {"draft": True, "latest": False, "assets": {Path(f).name: Path(f).read_bytes() for f in files}}
-
-    def set_latest(self, repo, tag):
-        self.calls.append(("set_latest", tag))
-        for release in self.releases.values():
-            release["latest"] = False
-        self.releases[tag]["latest"] = True
-
-    def delete_release(self, tag):
-        """What a writer can do even with Immutable Releases: the release goes, the tag stays burnt."""
-        was_latest = self.releases.pop(tag)["latest"]
-        if was_latest:
-            remaining = sorted((int(t[5:]), t) for t, r in self.releases.items() if not r["draft"])
-            if remaining:
-                self.releases[remaining[-1][1]]["latest"] = True
+        self.releases[tag] = {"draft": True, "assets": {p.name: p.read_bytes() for p in files}}
 
     def publish(self, repo, tag):
         self.calls.append(("publish", tag))
-        for release in self.releases.values():
-            release["latest"] = False
-        self.releases[tag].update(draft=False, latest=True)
+        self.releases[tag]["draft"] = False
 
 
-@unittest.skipUnless(HAVE_GPG, "bash and gpg are required")
+@unittest.skipUnless(shutil.which("bash") and shutil.which("gpg"), "bash and gpg required")
 class Ledger(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        base = Path(cls.tmp.name)
-        done = subprocess.run([BASH, str(HERE.parents[1] / "signing/scripts/new_openpgp_keys.sh"), "--test", "--out", str(base / "keys"),
-                               "--subkey-expiry", "10y"], capture_output=True, text=True)
-        assert done.returncode == 0, done.stderr
-        cls.keys = base / "keys"
+        root = Path(cls.tmp.name)
+        cls.keys = root / "keys"
+        result = subprocess.run(["bash", str(HERE.parents[1] / "signing/scripts/new_openpgp_keys.sh"),
+            "--test", "--out", str(cls.keys), "--subkey-expiry", "10y"], capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
         cls.primary = re.search(r"primary key\s+(\w+)", (cls.keys / "fingerprints.txt").read_text()).group(1)
-        folder = base / "permanent"
+        folder = root / "permanent"
         folder.mkdir()
-        (folder / A.LEGACY_MANIFEST).write_bytes(MANIFEST)
-        (folder / "app.zip").write_bytes(b"zip")
-        records = [A.Asset(p.name, p.stat().st_size, S.sha256_file(p)) for p in folder.iterdir()]
-        (folder / A.SUMS_NAME).write_bytes(S.build_sums(records).encode())
-        cls.sign(folder / A.SUMS_NAME)
+        (folder / A.LEGACY_MANIFEST).write_text(json.dumps({"schemaVersion": 1, "releaseTag": APP,
+            "libraryReleaseTag": LIBRARY, "components": []}) + "\n")
+        (folder / A.ASSETS_MANIFEST).write_text(json.dumps({"repository": APP_REPO, "releaseTag": APP,
+            "sourceCommit": SHA}) + "\n")
         shutil.copy(cls.keys / A.SIGNING_KEY_NAME, folder / A.SIGNING_KEY_NAME)
-        cls.permanent = {n: (folder / n).read_bytes() for n in lp.PERMANENT_FILES}
+        (folder / "app.zip").write_bytes(b"tiny-test-app")
+        for name in (A.LEGACY_MANIFEST, A.ASSETS_MANIFEST):
+            cls.sign(folder / name)
+        records = [A.Asset(p.name, p.stat().st_size, S.sha256_file(p)) for p in folder.iterdir()]
+        (folder / A.SUMS_NAME).write_text(S.build_sums(records))
+        cls.sign(folder / A.SUMS_NAME)
+        cls.permanent = {p.name: p.read_bytes() for p in folder.iterdir()}
 
     @classmethod
     def tearDownClass(cls):
@@ -126,223 +155,213 @@ class Ledger(unittest.TestCase):
     @classmethod
     def sign(cls, path, not_after=None):
         provider = OpenPgpProvider({"authorizedFingerprints": [cls.primary], "passphrase": "",
-                                    "secretKey": (cls.keys / "release-signing-subkey.secret.asc").read_text()})
+            "secretKey": (cls.keys / "release-signing-subkey.secret.asc").read_text()})
         try:
-            if not_after is None:
-                provider.sign(path)
-            else:
+            if not_after:
                 lm.sign_document(path, provider, not_after=not_after)
+            else:
+                provider.sign(path)
         finally:
             provider.cleanup()
 
     def setUp(self):
-        self.gh = FakeGh({APP: self.permanent})
-        self.work = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.work, ignore_errors=True)
-        (self.work / "signing-key.asc").write_bytes((self.keys / A.SIGNING_KEY_NAME).read_bytes())
+        self.gh = FakeGh({APP: dict(self.permanent)})
+        self.policy = {"schemaVersion": 1, "ledgerRepository": LEDGER, "applications": {APP: {
+            "sourceCommit": SHA, "appSha256sumsDigest": lm.sha256_hex(self.permanent[A.SUMS_NAME]),
+            "permanentManifestDigest": lm.sha256_hex(self.permanent[A.LEGACY_MANIFEST])}}}
+        self.tmp_work = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp_work.cleanup)
 
-    def plan(self, content=CONTENT_A, now=NOW, app_tag=APP):
-        return lp.plan(self.gh, LEDGER, APP_REPO, app_tag=app_tag, content=content, now=now, pinned=[self.primary], revoked=set())
+    def plan(self, content=CONTENT, now=NOW, library=LIBRARY):
+        return lp.plan(self.gh, LEDGER, APP_REPO, app_tag=APP, library_tag=library, content=content,
+                       now=now, pinned=[self.primary], revoked=set(), policy=self.policy)
 
-    def publish(self, content=CONTENT_A, now=NOW, app_tag=APP):
-        folder = Path(tempfile.mkdtemp(dir=self.work))
-        shutil.copy(self.work / "signing-key.asc", folder / "signing-key.asc")
-        return lp.publish(self.gh, LEDGER, APP_REPO, app_tag=app_tag, content=content, now=now, pinned=[self.primary],
-                          revoked=set(), sign=self.sign, work=folder)
+    def publish(self, content=CONTENT, now=NOW, library=LIBRARY, **kwargs):
+        work = Path(tempfile.mkdtemp(dir=self.tmp_work.name))
+        shutil.copy(self.keys / A.SIGNING_KEY_NAME, work / "signing-key.asc")
+        return lp.publish(self.gh, LEDGER, APP_REPO, app_tag=APP, library_tag=library, content=content,
+                          now=now, pinned=[self.primary], revoked=set(), sign=self.sign, work=work, policy=self.policy, **kwargs)
 
-    def test_an_empty_ledger_issues_sequence_one_with_tag_then_draft_then_publish(self):
-        self.assertEqual(self.plan(), {"issue": True, "reason": "first", "appTag": APP, "content": CONTENT_A})
-        self.assertEqual(self.publish(), "meta-1")
-        self.assertEqual(self.gh.calls, [("create_tag", "meta-1"), ("create_draft", "meta-1"), ("publish", "meta-1")])
-        release = self.gh.releases["meta-1"]
-        self.assertEqual(sorted(release["assets"]), sorted(lp.LEDGER_ASSETS))
-        self.assertTrue(release["latest"] and not release["draft"])
+    def test_reservation_and_scoped_release_are_separate_and_latest_is_not_used(self):
+        tag = lm.issuance_tag(APP, LIBRARY, 1)
+        self.assertEqual(self.plan()["reason"], "first")
+        self.assertEqual(self.publish(), tag)
+        visible = [call for call in self.gh.calls if call[1].startswith("meta-")]
+        self.assertEqual(visible, [("create_tag", "meta-1"), ("create_tag", tag),
+                                        ("create_draft", tag), ("publish", tag)])
+        self.assertNotIn("meta-1", self.gh.releases)
 
-    def test_new_content_gets_the_next_sequence_and_the_old_one_is_untouched(self):
-        self.publish()
-        first = dict(self.gh.releases["meta-1"]["assets"])
-        self.assertEqual(self.plan(CONTENT_B)["reason"], "content")
-        self.assertEqual(self.publish(CONTENT_B), "meta-2")
-        self.assertEqual(self.gh.releases["meta-1"]["assets"], first)
-        self.assertTrue(self.gh.releases["meta-2"]["latest"] and not self.gh.releases["meta-1"]["latest"])
+    def test_two_libraries_are_independent_but_sequences_are_global(self):
+        first = self.publish()
+        other = dict(CONTENT, libraryReleaseTag=OTHER_LIBRARY)
+        second = self.publish(other, library=OTHER_LIBRARY)
+        self.assertEqual(second, lm.issuance_tag(APP, OTHER_LIBRARY, 2))
+        self.assertFalse(self.plan()["issue"])
+        self.assertEqual(self.plan(None)["content"] if self.plan(None).get("content") else None, None)
+        self.assertFalse(self.gh.releases[first]["draft"])
 
-    def test_nothing_is_issued_while_the_latest_is_current_and_content_unchanged(self):
-        self.publish()
-        decision = self.plan(now=NOW + timedelta(days=3))
-        self.assertEqual((decision["issue"], decision["reason"]), (False, "current"))
-
-    def test_renewal_is_a_new_sequence_with_the_same_content(self):
-        self.publish()
+    def test_a_renewal_reuses_exact_content_with_a_new_sequence(self):
+        old = self.publish()
         later = NOW + timedelta(days=10)
-        self.assertEqual(self.plan(None, now=later)["reason"], "renewal")
-        self.assertEqual(self.publish(CONTENT_A, now=later), "meta-2")
-        old, new = (lm.parse_document(self.gh.releases[t]["assets"][lm.METADATA_NAME]) for t in ("meta-1", "meta-2"))
-        self.assertEqual((old["contentDigest"], new["sequence"]), (new["contentDigest"], 2))
-        self.assertNotEqual(old["notAfter"], new["notAfter"])
+        decision = self.plan(None, now=later)
+        self.assertEqual((decision["reason"], decision["content"]), ("renewal", CONTENT))
+        new = self.publish(now=later, expected_previous=decision["previous"], expected_sources=decision["sources"])
+        before, after = [lm.parse_document(self.gh.releases[t]["assets"][lm.METADATA_NAME]) for t in (old, new)]
+        self.assertEqual(before["contentDigest"], after["contentDigest"])
+        self.assertEqual(after["sequence"], 2)
+        self.assertNotEqual(before["notAfter"], after["notAfter"])
 
-    def test_without_content_a_renewal_run_reuses_the_latest_content(self):
-        self.publish(CONTENT_B)
-        decision = self.plan(None, now=NOW + timedelta(days=10))
-        self.assertEqual(decision["content"], CONTENT_B)
-
-    def test_without_content_and_without_a_document_for_this_application_there_is_nothing_to_do(self):
-        self.assertEqual(self.plan(None)["reason"], "no-content")
-
-    def test_a_new_application_release_starts_its_own_document(self):
+    def test_an_older_queued_plan_cannot_replace_a_newer_signed_content_revision(self):
         self.publish()
-        self.gh.permanent["0.9.99+1"] = self.permanent
-        self.assertEqual(self.plan(CONTENT_A, app_tag="0.9.99+1")["reason"], "new-application-release")
-        self.assertEqual(self.plan(None, app_tag="0.9.99+1")["reason"], "no-content")
+        stale = self.plan(dict(CONTENT, components=[{"type": "semantic-model", "size": 4}]))
+        changed = dict(CONTENT, components=[{"type": "semantic-model", "size": 5}])
+        self.publish(changed)
+        self.gh.calls.clear()
+        with self.assertRaises(lp.StalePlan):
+            self.publish(stale["content"], expected_previous=stale["previous"])
+        self.assertEqual(self.gh.calls, [])
 
-    def test_a_burnt_tag_is_a_gap_not_a_failure(self):
+    def test_unchanged_content_is_rechecked_before_allocating_or_signing(self):
         self.publish()
-        self.gh.tags.add("meta-4")
-        self.assertEqual(self.publish(CONTENT_B), "meta-5")
+        self.gh.calls.clear()
+        self.assertIsNone(self.publish())
+        self.assertEqual(self.gh.calls, [])
 
-    def test_a_tag_taken_in_the_meantime_moves_to_the_next_sequence(self):
+    def test_content_change_within_the_pair_is_an_update(self):
+        self.publish()
+        changed = dict(CONTENT, components=[{"type": "semantic-vectors", "size": 9}])
+        self.assertEqual(self.plan(changed)["reason"], "content")
+        self.assertEqual(self.publish(changed), lm.issuance_tag(APP, LIBRARY, 2))
+
+    def test_content_cannot_be_relabelled_to_a_different_library(self):
+        with self.assertRaisesRegex(ValueError, "another library"):
+            self.plan(library=OTHER_LIBRARY)
+        self.assertEqual(self.gh.calls, [])
+
+    def test_unknown_ownership_and_changed_pins_stop_before_any_mutation(self):
+        for policy in (routing.empty_policy(), {**self.policy, "ledgerRepository": "Other/repo"}):
+            with patch.object(routing, "load_policy", return_value=policy):
+                with self.assertRaises(ValueError):
+                    routing.require_ledger_writer(APP, LEDGER)
+        self.policy["applications"][APP]["permanentManifestDigest"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "permanent metadata changed"):
+            self.publish()
+        self.assertEqual(self.gh.calls, [])
+
+    def test_bad_newest_is_never_replaced_by_a_valid_older_document(self):
+        self.publish()
+        latest = self.publish(now=NOW + timedelta(days=10))
+        blob = self.gh.releases[latest]["assets"][lm.METADATA_NAME]
+        self.gh.releases[latest]["assets"][lm.METADATA_NAME] = blob.replace(b"semantic-model", b"semantic-other")
+        self.gh.calls.clear()
+        with self.assertRaisesRegex(ValueError, "does not verify"):
+            self.plan(now=NOW + timedelta(days=10))
+        self.assertEqual(self.gh.calls, [])
+
+    def test_published_unexpected_asset_is_not_a_discovery_gap(self):
+        tag = self.publish()
+        self.gh.releases[tag]["assets"]["extra"] = b"x"
+        with self.assertRaisesRegex(ValueError, "well-formed"):
+            self.plan()
+
+    def test_tag_sequence_must_match_signed_sequence(self):
+        tag = self.publish()
+        wrong = lm.issuance_tag(APP, LIBRARY, 7)
+        self.gh.releases[wrong] = self.gh.releases.pop(tag)
+        self.gh.tags.add(wrong)
+        with self.assertRaisesRegex(ValueError, "signed sequence"):
+            self.plan()
+
+    def test_missing_or_draft_issuances_are_gaps_and_reserved_numbers_remain_burnt(self):
+        self.gh.tags.update({"meta-3", lm.issuance_tag(APP, LIBRARY, 3)})
+        self.gh.releases[lm.issuance_tag(APP, LIBRARY, 3)] = {"draft": True, "assets": {}}
+        self.assertEqual(self.publish(), lm.issuance_tag(APP, LIBRARY, 4))
+
+    def test_atomic_reservation_collision_moves_forward(self):
         self.gh.taken_on_first_tag = True
-        self.assertEqual(self.publish(), "meta-2")
-        self.assertEqual([c for c in self.gh.calls if c[0] == "create_tag"], [("create_tag", "meta-1"), ("create_tag", "meta-2")])
+        self.assertEqual(self.publish(), lm.issuance_tag(APP, LIBRARY, 2))
 
-    def test_a_failed_upload_burns_the_sequence_and_publishes_nothing(self):
+    def test_failed_draft_burns_both_tags_without_reusing_its_sequence(self):
         self.gh.fail_draft = True
         with self.assertRaises(RuntimeError):
             self.publish()
-        self.assertNotIn(("publish", "meta-1"), self.gh.calls)
         self.gh.fail_draft = False
-        self.gh.releases.clear()
-        self.assertEqual(self.publish(), "meta-2")
+        self.assertEqual(self.publish(), lm.issuance_tag(APP, LIBRARY, 2))
 
-    def test_an_unverifiable_latest_stops_everything_before_any_tag_is_created(self):
-        self.publish()
-        asset = self.gh.releases["meta-1"]["assets"][lm.METADATA_NAME]
-        self.gh.releases["meta-1"]["assets"][lm.METADATA_NAME] = asset.replace(b"v42", b"v99")
-        self.gh.calls.clear()
-        with self.assertRaisesRegex(ValueError, "does not verify"):
-            self.plan(CONTENT_B)
-        with self.assertRaisesRegex(ValueError, "does not verify"):
-            self.publish(CONTENT_B)
+    def test_first_enrollment_authenticates_all_permanent_documents_and_pins_bytes(self):
+        with patch("ledger_sync.target_catalog", return_value=(b"catalog", "vectors-model-")):
+            proposed = lp.enroll(self.gh, APP_REPO, APP, LEDGER, policy=routing.empty_policy(),
+                                pinned=[self.primary], revoked=set())
+        self.assertEqual(proposed, self.policy)
         self.assertEqual(self.gh.calls, [])
 
-    def test_orphan_tags_in_an_empty_ledger_only_move_the_sequence_forward(self):
-        self.gh.tags.add("meta-3")
-        self.assertEqual(self.plan()["reason"], "first")
-        self.assertEqual(self.publish(), "meta-4")
-
-    def test_a_latest_release_with_unexpected_assets_is_refused(self):
+    def test_renewal_is_allowed_for_expired_but_authentic_latest(self):
         self.publish()
-        self.gh.releases["meta-1"]["assets"]["extra.txt"] = b"x"
-        with self.assertRaisesRegex(ValueError, "not a well-formed issuance"):
-            self.plan(CONTENT_B)
-
-    def test_a_latest_whose_tag_does_not_match_its_sequence_is_refused(self):
-        self.publish()
-        self.gh.releases["meta-7"] = self.gh.releases.pop("meta-1")
-        with self.assertRaisesRegex(ValueError, "does not match the signed sequence"):
-            self.plan(CONTENT_B)
+        self.assertEqual(self.plan(None, now=NOW + timedelta(days=20))["reason"], "renewal")
 
 
-class NoMutationOfPublishedReleases(unittest.TestCase):
-    def test_the_publisher_never_replaces_or_deletes_anything(self):
-        source = (HERE / "ledger_publish.py").read_text(encoding="utf-8")
-        for forbidden in ("--clobber", "delete-asset", '"delete"', "release upload", "-X\", \"DELETE", "git/refs/tags"):
-            self.assertNotIn(forbidden, source, forbidden)
-        edits = re.findall(r'"release", "edit"[^\]]*\]', source)
-        self.assertEqual(len(edits), 2)
-        self.assertIn("--draft=false", edits[0])
-        # the only other edit repairs the Latest pointer; it can touch neither assets nor the draft state
-        self.assertIn("--latest", edits[1])
-        self.assertNotIn("--draft", edits[1])
+class DiscoveryBounds(unittest.TestCase):
+    def test_source_snapshot_pins_asset_identity_and_release_body_as_well_as_hashes(self):
+        from unittest.mock import Mock
+        asset = {"kind": "single", "repository": "Otzaria/models", "releaseTag": "model-1",
+                 "name": "model.bin", "size": 3, "sha256": "a" * 64}
+        release = {"id": 9, "tag_name": "model-1", "draft": False, "prerelease": False, "body": "manifest digest",
+                   "assets": [{"id": 7, "name": "model.bin", "size": 3, "digest": "sha256:" + "a" * 64,
+                               "state": "uploaded", "browser_download_url": "https://github.com/Otzaria/models/releases/download/model-1/model.bin"}]}
+        gh = Mock()
+        gh.get.return_value = release
+        content = {"components": [{"assets": [asset]}]}
+        first = lp.source_snapshots(gh, content)
+        for field, changed in (("id", 8), ("browser_download_url", "other")):
+            old = release["assets"][0][field]
+            release["assets"][0][field] = changed
+            self.assertNotEqual(first, lp.source_snapshots(gh, content))
+            release["assets"][0][field] = old
+        release["body"] = "changed"
+        self.assertNotEqual(first, lp.source_snapshots(gh, content))
+        release["assets"][0]["digest"] = "sha256:" + "b" * 64
+        with self.assertRaises(lp.StalePlan):
+            lp.source_snapshots(gh, content)
 
-    def test_the_workflow_template_is_split_into_a_keyless_plan_and_a_gated_publish(self):
-        text = (HERE / "ledger-publish.yml").read_text(encoding="utf-8")
-        plan_job, publish_job = text.split("\n  publish:", 1)
-        self.assertNotIn("secrets.", plan_job)
-        self.assertNotIn("environment:", plan_job)
-        self.assertIn("contents: read", plan_job)
-        self.assertNotIn("contents: write", plan_job)
-        self.assertIn("environment: ledger-signing", publish_job)
-        self.assertIn("contents: write", publish_job)
-        self.assertIn("if: needs.plan.outputs.issue == 'true'", publish_job)
-        self.assertRegex(text, r"concurrency:\s+group: library-metadata-ledger\s+cancel-in-progress: false")
-        self.assertNotIn("--clobber", text)
-        self.assertNotIn("ref: dev", text)
-        self.assertIn("vars.OTZARIA_TOOLS_SHA", text)
+    def test_disabling_immutable_releases_stops_before_tag_allocation(self):
+        from unittest.mock import Mock
+        gh, sign = Mock(), Mock()
+        gh.get.return_value = {"enabled": False}
+        with patch.object(lp, "plan", return_value={"issue": True, "previous": None}):
+            with self.assertRaisesRegex(ValueError, "Immutable Releases"):
+                lp.publish(gh, LEDGER, APP_REPO, app_tag=APP, library_tag=LIBRARY, content=CONTENT,
+                           now=NOW, pinned=[], revoked=set(), sign=sign, work=Path("unused"), policy={})
+        gh.create_tag.assert_not_called()
+        sign.assert_not_called()
 
+    def test_unknown_or_truncated_ref_lists_fail(self):
+        for rows in (None, {}, [{"ref": "refs/tags/" + lm.issuance_tag(APP, LIBRARY, 1)}] * 512,
+                     [{"ref": "refs/tags/foreign"}]):
+            with self.subTest(rows_type=type(rows)), patch.object(lp.Gh, "get", return_value=rows):
+                with self.assertRaises(ValueError):
+                    list(lp.scoped_releases(lp.Gh(), LEDGER, APP, LIBRARY))
 
-@unittest.skipUnless(HAVE_GPG, "bash and gpg are required")
-class Competition(Ledger):
-    def test_a_lower_sequence_never_becomes_latest_when_a_higher_one_is_already_published(self):
-        original = self.gh.create_draft
+    def test_lookup_budget_is_enforced_on_missing_releases(self):
+        gh = FakeGh({})
+        gh.tags = {lm.issuance_tag(APP, LIBRARY, n) for n in range(1, 66)}
+        with self.assertRaisesRegex(ValueError, "budget"):
+            list(lp.scoped_releases(gh, LEDGER, APP, LIBRARY))
 
-        def competing_draft(repo, tag, title, notes, files):
-            original(repo, tag, title, notes, files)
-            # while meta-1 is a draft, another run allocates and publishes meta-2
-            self.gh.releases["meta-2"] = {"draft": False, "latest": True, "assets": {}}
-            self.gh.tags.add("meta-2")
+    def test_transport_rejects_paginated_or_oversized_responses(self):
+        for stdout in (b'HTTP/2 200\nLink: next\n\n[]', b'HTTP/2 200\n\n' + b'x' * 20):
+            with patch.object(lp.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout, b"")):
+                with self.assertRaisesRegex(ValueError, "incomplete or oversized"):
+                    lp.Gh().get("unused", max_bytes=10)
 
-        self.gh.create_draft = competing_draft
-        with self.assertRaises(lp.Superseded):
-            self.publish()
-        self.assertNotIn(("publish", "meta-1"), self.gh.calls)
-        self.assertTrue(self.gh.releases["meta-2"]["latest"])
-        self.assertTrue(self.gh.releases["meta-1"]["draft"])
+    def test_global_allocator_counts_scoped_tags_even_if_reservation_was_removed(self):
+        gh = FakeGh({})
+        gh.tags = {lm.issuance_tag(APP, LIBRARY, 91), "meta-80"}
+        self.assertEqual(sorted(lp.tag_numbers(gh, LEDGER)), [80, 91])
 
-    def test_latest_is_repaired_when_a_higher_sequence_appears_during_the_publish(self):
-        original = self.gh.publish
-
-        def racing_publish(repo, tag):
-            self.gh.releases["meta-2"] = {"draft": False, "latest": False, "assets": {}}
-            self.gh.tags.add("meta-2")
-            original(repo, tag)
-
-        self.gh.publish = racing_publish
-        self.assertEqual(self.publish(), "meta-1")
-        self.assertIn(("set_latest", "meta-2"), self.gh.calls)
-        self.assertTrue(self.gh.releases["meta-2"]["latest"] and not self.gh.releases["meta-1"]["latest"])
-
-
-@unittest.skipUnless(HAVE_GPG, "bash and gpg are required")
-class DeletedLatest(Ledger):
-    def test_deleting_the_latest_release_falls_back_and_the_next_sequence_skips_the_burnt_tag(self):
-        self.publish()
-        self.publish(CONTENT_B)
-        self.assertEqual(self.publish(CONTENT_B, now=NOW + timedelta(days=10)), "meta-3")
-        self.gh.delete_release("meta-3")
-        self.assertTrue(self.gh.releases["meta-2"]["latest"], "Latest falls back to the previous issuance")
-        self.assertIn("meta-3", self.gh.tags, "the tag of a deleted release stays")
-        decision = self.plan(CONTENT_B, now=NOW + timedelta(days=10))
-        self.assertEqual(decision["issue"], True, "the older latest is due for renewal")
-        self.assertEqual(self.publish(CONTENT_B, now=NOW + timedelta(days=10)), "meta-4")
-        self.assertTrue(self.gh.releases["meta-4"]["latest"])
-        self.assertNotIn("meta-3", self.gh.releases)
-
-    def test_deleting_the_only_release_leaves_an_empty_ledger_that_still_skips_the_burnt_tag(self):
-        self.publish()
-        self.gh.delete_release("meta-1")
-        self.assertIsNone(self.gh.get(f"repos/{LEDGER}/releases/latest"))
-        self.assertEqual(self.plan()["reason"], "first")
-        self.assertEqual(self.publish(), "meta-2")
-
-
-class PublishAppTag(unittest.TestCase):
-    """Found by the first real Actions run: the publish job gets no workflow input, only the plan artifact."""
-
-    def test_an_explicit_plan_tag_is_used_without_asking_for_the_latest_release(self):
-        def boom():
-            raise AssertionError("must not look up the latest release")
-        decided = {"issue": True, "appTag": "0.0.1-test+1", "explicitAppTag": True}
-        self.assertEqual(lp.publish_app_tag(decided, None, boom), "0.0.1-test+1")
-
-    def test_an_implicit_plan_is_published_only_while_the_latest_release_is_unchanged(self):
-        decided = {"issue": True, "appTag": "1.0.0+1", "explicitAppTag": False}
-        self.assertEqual(lp.publish_app_tag(decided, None, lambda: "1.0.0+1"), "1.0.0+1")
-        self.assertIsNone(lp.publish_app_tag(decided, None, lambda: "1.0.0+2"))
-
-    def test_a_tag_given_to_publish_must_match_the_plan(self):
-        decided = {"issue": True, "appTag": "1.0.0+1", "explicitAppTag": True}
-        self.assertEqual(lp.publish_app_tag(decided, "1.0.0+1", lambda: "x"), "1.0.0+1")
-        self.assertIsNone(lp.publish_app_tag(decided, "1.0.0+2", lambda: "x"))
+    def test_no_global_latest_or_mutation_of_existing_published_assets(self):
+        source = (HERE / "ledger_publish.py").read_text()
+        for forbidden in ("releases/latest", "--clobber", "set_latest", '"--latest"'):
+            self.assertNotIn(forbidden, source)
 
 
 if __name__ == "__main__":

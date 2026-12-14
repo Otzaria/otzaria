@@ -18,6 +18,10 @@ on:
       - 'tool/release/refresh_release_metadata.py'
       - 'tool/release/prepare_assistant_refresh.sh'
       - 'tool/release/library_release_trust.py'
+      - 'tool/release/library_release_routing.py'
+      - 'tool/release/test_library_release_routing.py'
+      - 'tool/release/ledger/**'
+      - '.github/workflows/library-ledger.yml'
       - 'tool/release/library_release_recovery.py'
       - 'tool/release/test_library_release_recovery.py'
       - 'tool/release/test_library_release_sync.py'
@@ -49,6 +53,10 @@ on:
       - 'tool/release/refresh_release_metadata.py'
       - 'tool/release/prepare_assistant_refresh.sh'
       - 'tool/release/library_release_trust.py'
+      - 'tool/release/library_release_routing.py'
+      - 'tool/release/test_library_release_routing.py'
+      - 'tool/release/ledger/**'
+      - '.github/workflows/library-ledger.yml'
       - 'tool/release/library_release_recovery.py'
       - 'tool/release/test_library_release_recovery.py'
       - 'tool/release/test_library_release_sync.py'
@@ -100,7 +108,23 @@ jobs:
           fi
           for command in gpg gpgconf zstd jq bash git; do command -v "$command"; done
       - name: Test library reconciliation, metadata recovery and authenticated append
+        env:
+          SIGNING_ENVIRONMENT: test
         run: >-
           python3 -m unittest tool.release.test_dispatch_library_index tool.release.test_library_release_sync
           tool.release.test_library_release_recovery tool.release.test_library_index_append
           tool.release.test_publish_deferred_library_index -v
+      - name: Test scoped ledger publication, renewal and permanent ownership
+        env:
+          SIGNING_ENVIRONMENT: test
+        run: |
+          python3 -m unittest discover -s tool/release -p 'test_library_release_routing.py' -v
+          python3 -m unittest discover -s tool/release/ledger -p 'test_*.py' -v
+      - name: Preserve all enrolled application bindings
+        env:
+          ROUTING_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          [[ "$ROUTING_BASE" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$ROUTING_BASE"
+          python3 tool/release/library_release_routing.py --base-ref "$ROUTING_BASE"

@@ -2,7 +2,7 @@
 """Sets the build's ledger sequence floor (kMinimumLibraryMetadataSequence).
 
   set_library_metadata_floor.py --sequence N     write the source file and the generated Dart constant
-  set_library_metadata_floor.py --from-ledger    N = the latest verified ledger sequence (needs gh)
+  set_library_metadata_floor.py --from-ledger --app-tag T --library-tag L   verified scoped sequence (needs gh)
   set_library_metadata_floor.py --check          fail unless the generated file matches the source file
 
 Run --from-ledger before explicitly enabling a ledger consumer; a floor only ever rises.
@@ -51,12 +51,12 @@ def check(source: Path = SOURCE, generated: Path = GENERATED) -> bool:
     return generated.read_text(encoding="utf-8") == render(read_source(source))
 
 
-def latest_ledger_sequence(repo: str = "Otzaria/otzaria-library-metadata") -> int:
+def latest_ledger_sequence(app_tag: str, library_tag: str, repo: str = "Otzaria/otzaria-library-metadata") -> int:
     from ledger.ledger_publish import Gh, latest_verified, pins
     pinned, revoked = pins()
     with tempfile.TemporaryDirectory() as directory:
         document, empty = latest_verified(
-            Gh(), repo, "Otzaria/otzaria", now=datetime.now(timezone.utc),
+            Gh(), repo, "Otzaria/otzaria", app_tag=app_tag, library_tag=library_tag, now=datetime.now(timezone.utc),
             pinned=pinned, revoked=revoked, work=Path(directory))
     if empty or document is None:
         raise SystemExit("the ledger has no verified issuance; leave consumers disabled")
@@ -73,13 +73,18 @@ def main(argv=None) -> int:
     group.add_argument("--sequence", type=int)
     group.add_argument("--from-ledger", action="store_true")
     group.add_argument("--check", action="store_true")
+    parser.add_argument("--app-tag")
+    parser.add_argument("--library-tag")
+    parser.add_argument("--repo", default="Otzaria/otzaria-library-metadata")
     args = parser.parse_args(argv)
     if args.check:
         if not check():
             print("library_metadata_floor.g.dart does not match library_metadata_floor.txt", file=sys.stderr)
             return 1
         return 0
-    sequence = args.sequence if args.sequence is not None else latest_ledger_sequence()
+    if args.from_ledger and (not args.app_tag or not args.library_tag):
+        parser.error("--from-ledger requires --app-tag and --library-tag")
+    sequence = args.sequence if args.sequence is not None else latest_ledger_sequence(args.app_tag, args.library_tag, args.repo)
     if sequence < 0 or sequence > MAX_SEQUENCE:
         raise SystemExit("sequence out of range")
     write(sequence)

@@ -24,6 +24,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ledger:
+    if: github.repository == 'Otzaria/otzaria' && github.ref == 'refs/heads/dev' && vars.OTZARIA_LIBRARY_METADATA == 'true'
+    uses: ./.github/workflows/library-ledger.yml
+    secrets: inherit
+
   reconcile:
     if: github.repository == 'Otzaria/otzaria'
     runs-on: ubuntu-latest

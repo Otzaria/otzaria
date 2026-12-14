@@ -1,0 +1,95 @@
+name: Publish scoped library metadata
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 */6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: github.repository == 'Otzaria/otzaria' && github.ref == 'refs/heads/dev' && vars.OTZARIA_LIBRARY_METADATA == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      issue: ${{ steps.plan.outputs.issue }}
+      requests: ${{ steps.plan.outputs.requests }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIGNING_ENVIRONMENT: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+      - name: Require the production signing route
+        env:
+          PRODUCTION: ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT }}
+        run: test "$PRODUCTION" = true
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+      - run: flutter pub get --enforce-lockfile
+      - name: Plan every registered application and renew its library scopes
+        id: plan
+        run: python3 tool/release/ledger/ledger_sync.py plan --file ledger-plan.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: library-ledger-plan
+          path: ledger-plan.json
+          if-no-files-found: error
+          retention-days: 2
+
+  dispatch:
+    needs: plan
+    if: needs.plan.outputs.requests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: reconcile-released-library-data-dispatch
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: library-ledger-plan
+          digest-mismatch: error
+      - name: Request missing vectors with the enrolled application's source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEFORIM_LIBRARY_DISPATCH_TOKEN: ${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}
+        run: python3 tool/release/ledger/ledger_sync.py dispatch --file ledger-plan.json
+
+  publish:
+    needs: plan
+    if: needs.plan.outputs.issue == 'true' && github.repository == 'Otzaria/otzaria' && github.ref == 'refs/heads/dev' && vars.OTZARIA_LIBRARY_METADATA == 'true' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production-signing
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: library-ledger-plan
+          digest-mismatch: error
+      - name: Recheck ownership and permanent bindings, then publish immutable issuances
+        env:
+          GH_TOKEN: ${{ secrets.LIBRARY_LEDGER_PUBLISH_TOKEN }}
+          RELEASE_GPG_PRIVATE_SUBKEY: ${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY }}
+          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+          LEDGER_PUBLIC_KEY_FILE: ${{ github.workspace }}/tool/signing/keys/otzaria-release-signing-key.asc
+          SIGNING_ENVIRONMENT: production
+        run: python3 tool/release/ledger/ledger_sync.py publish --file ledger-plan.json

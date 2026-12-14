@@ -42,18 +42,18 @@ class FloorTests(unittest.TestCase):
     def test_floor_comes_from_a_verified_document_not_an_unsigned_tag(self):
         with patch("ledger.ledger_publish.pins", return_value=(["test-pin"], set())), \
              patch("ledger.ledger_publish.latest_verified", return_value=({"sequence": 42}, False)) as verify:
-            self.assertEqual(floor.latest_ledger_sequence(), 42)
+            self.assertEqual(floor.latest_ledger_sequence("app", "library"), 42)
             self.assertEqual(verify.call_args.kwargs["pinned"], ["test-pin"])
 
     def test_an_empty_or_unverified_ledger_cannot_enable_a_consumer(self):
         with patch("ledger.ledger_publish.pins", return_value=([], set())), \
              patch("ledger.ledger_publish.latest_verified", return_value=(None, True)):
             with self.assertRaisesRegex(SystemExit, "leave consumers disabled"):
-                floor.latest_ledger_sequence()
+                floor.latest_ledger_sequence("app", "library")
         with patch("ledger.ledger_publish.pins", return_value=([], set())), \
              patch("ledger.ledger_publish.latest_verified", side_effect=ValueError("not verified")):
             with self.assertRaisesRegex(ValueError, "not verified"):
-                floor.latest_ledger_sequence()
+                floor.latest_ledger_sequence("app", "library")
 
 
 if __name__ == "__main__":

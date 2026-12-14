@@ -24,6 +24,7 @@ BASH = shutil.which("bash")
 HAVE_GPG = bool(BASH and shutil.which("gpg"))
 SCRIPTS = Path(__file__).resolve().parents[1] / "signing" / "scripts"
 APP = "0.9.98.3+809"
+LIBRARY = "v42-20261206004418"
 NOW = datetime(2026, 12, 8, 12, 0, 0, tzinfo=timezone.utc)
 COMPONENTS = [{"id": "semantic-model", "size": 3, "compatibility": {"libraryReleaseTag": "v42-20261206004418"}}]
 SUMS = ("a" * 64 + "  otzaria-windows.zip\n").encode()
@@ -320,7 +321,7 @@ class SignatureChain(unittest.TestCase):
     def verify(self, state=None, **kw):
         args = dict(document=self.document, key_file=self.work / "document-key.asc",
                     sums=self.release / A.SUMS_NAME, sums_key_file=self.release / A.SIGNING_KEY_NAME,
-                    manifest=self.release / A.LEGACY_MANIFEST, app_tag=APP, state=state, now=NOW,
+                    manifest=self.release / A.LEGACY_MANIFEST, app_tag=APP, library_tag=LIBRARY, state=state, now=NOW,
                     pinned=[self.primary])
         args.update(kw)
         return lm.verify_files(**args)
@@ -349,6 +350,10 @@ class SignatureChain(unittest.TestCase):
     def test_a_document_of_another_application_release_is_a_replay(self):
         self.issue()
         rejected(self, "wrong-app-release", lambda: self.verify(app_tag="0.9.98.4+810"))
+
+    def test_a_valid_document_for_another_installed_library_is_refused(self):
+        self.issue()
+        rejected(self, "wrong-library-release", lambda: self.verify(library_tag="v43-20261207000000"))
 
     def test_a_document_bound_to_other_checksums_is_refused(self):
         self.issue()
@@ -384,7 +389,7 @@ class SignatureChain(unittest.TestCase):
         self.document.write_bytes(lm.canonical(document))
         self.sign(self.document)
         shutil.copy(self.keys / A.SIGNING_KEY_NAME, self.work / "document-key.asc")
-        rejected(self, "content-digest", self.verify)
+        rejected(self, "content-digest", lambda: self.verify(library_tag="v50-20261201000000"))
 
     def test_sums_signed_by_an_unpinned_key_are_refused(self):
         self.issue()
@@ -422,12 +427,13 @@ class SignatureChain(unittest.TestCase):
         base = [sys.executable, "-I", str(Path(lm.__file__)), "verify", "--document", str(self.document),
                 "--key-file", str(self.work / "document-key.asc"), "--sums", str(self.release / A.SUMS_NAME),
                 "--sums-key-file", str(self.release / A.SIGNING_KEY_NAME),
-                "--manifest", str(self.release / A.LEGACY_MANIFEST), "--app-tag", APP, "--fingerprint", self.primary,
+                "--manifest", str(self.release / A.LEGACY_MANIFEST), "--app-tag", APP,
+                "--library-tag", LIBRARY, "--fingerprint", self.primary,
                 "--state", str(state), "--now", "2026-12-08T12:00:00Z"]
         done = run(base)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["kind"], "first")
-        self.assertEqual(json.loads(state.read_text())["releases"][APP]["sequence"], 7)
+        self.assertEqual(json.loads(state.read_text())["releases"][lm.scope_key(APP, LIBRARY)]["sequence"], 7)
         self.issue(sequence=6)
         before = state.read_text()
         done = run(base)
@@ -457,7 +463,9 @@ class SharedVectors(unittest.TestCase):
             with self.subTest(case["name"]):
                 kw = dict(document=VECTORS / case["document"], key_file=VECTORS / case["key"], sums=VECTORS / case["sums"],
                           sums_key_file=VECTORS / case["sumsKey"], manifest=VECTORS / case["manifest"],
-                          app_tag=case["appTag"], pinned=[vectors["fingerprint"]], state=case["state"],
+                          app_tag=case["appTag"],
+                          library_tag=case.get("libraryTag") or json.loads((VECTORS / case["document"]).read_bytes())["libraryReleaseTag"],
+                          pinned=[vectors["fingerprint"]], state=case["state"],
                           now=lm._parse_time(case["now"]), offline=case["offline"],
                           minimum_sequence=case["minimumSequence"], revoked_subkeys=case["revokedSubkeys"])
                 expect = case["expect"]

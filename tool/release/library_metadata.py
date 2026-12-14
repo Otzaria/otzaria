@@ -55,6 +55,7 @@ FIELDS = frozenset({
     "schemaVersion", "project", "repository", "appReleaseTag", "appSha256sumsDigest", "permanentManifestDigest",
     "sequence", "issuedAt", "notAfter", "contentDigest", "libraryReleaseTag", "components"})
 TAG = re.compile(r"[A-Za-z0-9._+-]{1,128}")
+ISSUANCE_TAG = re.compile(r"meta-([0-9a-f]{64})-([0-9a-f]{64})-([1-9][0-9]{0,15})")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 
@@ -118,6 +119,50 @@ def content_digest(library_release_tag: str, components: list) -> str:
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _scope_tag(tag: str) -> str:
+    if not isinstance(tag, str) or TAG.fullmatch(tag) is None:
+        raise ValueError("a metadata scope needs an exact application and library release tag")
+    return tag
+
+
+def app_scope_prefix(app_tag: str) -> str:
+    return f"meta-{sha256_hex(_scope_tag(app_tag).encode('utf-8'))}-"
+
+
+def scope_prefix(app_tag: str, library_tag: str) -> str:
+    return app_scope_prefix(app_tag) + sha256_hex(_scope_tag(library_tag).encode('utf-8')) + "-"
+
+
+def issuance_tag(app_tag: str, library_tag: str, sequence: int) -> str:
+    if type(sequence) is not int or not 1 <= sequence <= MAX_SEQUENCE:
+        raise ValueError("sequence must be a positive safe integer")
+    return scope_prefix(app_tag, library_tag) + str(sequence)
+
+
+def parse_issuance_tag(tag: str):
+    match = ISSUANCE_TAG.fullmatch(tag) if isinstance(tag, str) else None
+    if match is None or int(match[3]) > MAX_SEQUENCE:
+        return None
+    return match[1], match[2], int(match[3])
+
+
+def scope_key(app_tag: str, library_tag: str) -> str:
+    return _scope_tag(app_tag) + "/" + _scope_tag(library_tag)
+
+
+def state_for_scope(states: dict, app_tag: str, library_tag: str) -> dict | None:
+    records = [states["releases"].get(key) for key in (app_tag, scope_key(app_tag, library_tag))]
+    records = [record for record in records if record is not None]
+    if not records:
+        return None
+    latest = max(records, key=lambda record: record["sequence"])
+    if any(record["sequence"] == latest["sequence"] and any(
+               record[key] != latest[key] for key in ("documentDigest", "contentDigest", "notAfter"))
+           for record in records):
+        raise Rejected("equivocation", "the scoped and migration state disagree at the same sequence")
+    return dict(latest, highWaterIssuedAt=max(record["highWaterIssuedAt"] for record in records))
 
 
 def _time(value: datetime) -> str:
@@ -265,9 +310,11 @@ def _verify_signature(path: Path, key_file: Path, pinned, revoked) -> None:
         provider.cleanup()
 
 
-def check_binding(document: dict, *, app_tag: str, sums: bytes, manifest: bytes) -> None:
+def check_binding(document: dict, *, app_tag: str, library_tag: str, sums: bytes, manifest: bytes) -> None:
     if (document["project"], document["repository"], document["appReleaseTag"]) != (PROJECT, REPOSITORY, app_tag):
         raise Rejected("wrong-app-release", "the document belongs to another project, repository or release")
+    if document["libraryReleaseTag"] != _scope_tag(library_tag):
+        raise Rejected("wrong-library-release", "the document belongs to another installed library release")
     if document["appSha256sumsDigest"] != sha256_hex(sums):
         raise Rejected("wrong-sums", "the document is bound to other SHA256SUMS")
     try:
@@ -281,7 +328,7 @@ def check_binding(document: dict, *, app_tag: str, sums: bytes, manifest: bytes)
         raise Rejected("content-digest", "contentDigest does not match the content")
 
 
-def verify_files(*, document: Path, key_file: Path, sums: Path, sums_key_file: Path, manifest: Path, app_tag: str,
+def verify_files(*, document: Path, key_file: Path, sums: Path, sums_key_file: Path, manifest: Path, app_tag: str, library_tag: str,
                  pinned, state: dict | None = None, now: datetime | None = None, offline: bool = False,
                  minimum_sequence: int = 0, revoked_subkeys=()) -> Verdict:
     """`<document>.asc` and `<sums>.asc` must sit next to the files. Works from private copies."""
@@ -311,7 +358,8 @@ def verify_files(*, document: Path, key_file: Path, sums: Path, sums_key_file: P
         _verify_signature(copies["document"], keys["key"], pinned, revoked_subkeys)
         data = copies["document"].read_bytes()
         parsed = parse_document(data)
-        check_binding(parsed, app_tag=app_tag, sums=copies["sums"].read_bytes(), manifest=copies["manifest"].read_bytes())
+        check_binding(parsed, app_tag=app_tag, library_tag=library_tag,
+                      sums=copies["sums"].read_bytes(), manifest=copies["manifest"].read_bytes())
         return evaluate(parsed, sha256_hex(data), state, now=now, offline=offline, minimum_sequence=minimum_sequence)
 
 
@@ -527,11 +575,12 @@ def cmd_verify(args) -> int:
         with state_transaction(state_file) as states:
             verdict = verify_files(
                 document=Path(args.document), key_file=Path(args.key_file), sums=Path(args.sums),
-                sums_key_file=Path(args.sums_key_file), manifest=Path(args.manifest), app_tag=args.app_tag, pinned=pinned,
-                state=states["releases"].get(args.app_tag), now=_now(args.now), offline=args.offline,
+                sums_key_file=Path(args.sums_key_file), manifest=Path(args.manifest), app_tag=args.app_tag,
+                library_tag=args.library_tag, pinned=pinned,
+                state=state_for_scope(states, args.app_tag, args.library_tag), now=_now(args.now), offline=args.offline,
                 minimum_sequence=minimum_sequence, revoked_subkeys=revoked)
             if verdict.result == "accepted" and verdict.state is not None:
-                states["releases"][args.app_tag] = verdict.state
+                states["releases"][scope_key(args.app_tag, args.library_tag)] = verdict.state
     except Rejected as error:
         print(json.dumps({"result": "rejected", "code": error.code, "detail": error.detail}))
         return 1
@@ -567,7 +616,7 @@ def main(argv=None) -> int:
     p.add_argument("file")
     p.set_defaults(run=cmd_sign)
     p = sub.add_parser("verify")
-    for name in ("document", "key-file", "sums", "sums-key-file", "manifest", "app-tag"):
+    for name in ("document", "key-file", "sums", "sums-key-file", "manifest", "app-tag", "library-tag"):
         p.add_argument("--" + name, required=True)
     p.add_argument("--fingerprint", action="append", default=[])
     p.add_argument("--state", help="persistent client state shared by callers; required for automatic use")

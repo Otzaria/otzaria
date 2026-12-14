@@ -54,6 +54,7 @@ class _GitHub {
   bool vectorsPublished = true;
   String manifest = _vectorsManifest();
   int graphSize = _model.graph.size;
+  bool extraDeltaManifest = false;
 
   static http.Response _json(Object? body) =>
       http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
@@ -78,6 +79,12 @@ class _GitHub {
             'digest': 'sha256:${'ab' * 32}',
             'browser_download_url': 'https://dl.test/$_segment',
           },
+          if (extraDeltaManifest)
+            {
+              'name': 'otzaria-vectors-unlisted-delta.manifest.json',
+              'size': 1,
+              'digest': 'sha256:${'ef' * 32}',
+            },
         ],
       });
     }
@@ -132,6 +139,10 @@ void main() {
       expect(model['type'], kSemanticModelComponentType);
       expect(model['origin'], 'imported');
       expect(model['required'], isFalse);
+      expect(
+        model['compatibility'],
+        containsPair('libraryReleaseTag', _tag),
+      );
       expect(model['outputFolder'], 'semantic-import/meivin-qa491-onnx');
       expect(
         (model['assets'] as List).map((a) => (a as Map)['repository']).toSet(),
@@ -304,6 +315,42 @@ void main() {
         client.close();
       },
     );
+
+    test('ה-ledger נותן לכל פרופיל זוג נפרד וקשרים פנימיים עקביים', () async {
+      final original = await _GitHub().resolve();
+      final preferred = scopeSemanticComponents(
+        original,
+        'preferred',
+        preferredForInstaller: true,
+      );
+      final alternate = scopeSemanticComponents(
+        original,
+        'alternate',
+        preferredForInstaller: false,
+      );
+      final all = [...preferred, ...alternate];
+      expect(all.map((c) => c['id']).toSet().length, 12);
+      for (final component in all) {
+        final compatibility = component['compatibility'] as Map;
+        final profile = compatibility['modelProfileId'];
+        final platform = component['platform'];
+        expect(
+          compatibility['preferredForInstaller'],
+          profile == 'preferred',
+        );
+        if (component['type'] == kSemanticVectorsComponentType) {
+          expect(component['dependsOn'], ['semantic-model-$profile-$platform']);
+        } else {
+          expect(component['partOf'], 'semantic-vectors-$profile-$platform');
+        }
+      }
+      expect(original.first['id'], 'semantic-model-windows');
+    });
+
+    test('מניפסט delta נוסף אינו נכנס לרכיבי הבסיס החתומים', () async {
+      final components = await (_GitHub()..extraDeltaManifest = true).resolve();
+      expect(jsonEncode(components), isNot(contains('unlisted-delta')));
+    });
 
     test('וקטורים של מודל אחר — מושמטים', () async {
       final github = _GitHub()
