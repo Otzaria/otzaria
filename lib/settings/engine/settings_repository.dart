@@ -21,9 +21,18 @@ class SettingsRepository {
   // לא key-text-max-width: ערכיו (אחוזים/פיקסלים יחסיים למסך) אינם רוחב יעד.
   static const String keyTextColumnWidth = 'key-text-column-width';
 
-  /// רוחב הטקסט בהתקנה חדשה: 30 ס"מ (96 DPI, כמו עצירות הסליידר), כי שורה
-  /// לרוחב כל המסך לא נוחה לקריאה (issue #7101). משתמש קיים שומר את הערך שלו.
+  /// רוחב הטקסט בהתקנה חדשה: חלק זה מהרוחב הלוגי של המסך שהחלון נפתח בו,
+  /// מחושב פעם אחת ונשמר כרוחב קבוע כמו ערך שהמשתמש בחר, כי שורה לרוחב כל
+  /// המסך לא נוחה לקריאה (issue #7101). משתמש קיים שומר את הערך שלו.
+  static const double defaultTextColumnScreenFraction = 0.5;
+
+  /// רוחב הטקסט בהתקנה חדשה כשאין מידע על המסך: 30 ס"מ (96 DPI).
   static const double defaultTextColumnWidth = 30 * 96 / 2.54;
+
+  /// תחום סליידר רוחב הטקסט, בס"מ משוערים לפי 96 DPI.
+  static const double textColumnPxPerCm = 96 / 2.54;
+  static const int textColumnMinCm = 10;
+  static const int textColumnMaxCm = 40;
   static const String keyFontSize = 'key-font-size';
   static const String keyFontFamily = 'key-font-family';
   static const String keyCommentatorsFontFamily =
@@ -497,7 +506,7 @@ class SettingsRepository {
               defaultValue: false,
             )
             ? 0
-            : defaultTextColumnWidth,
+            : _screenDefaultTextColumnWidth(),
       ),
       'fontSize': fontSize,
       'searchResultsFontSize': _settings.getValue<double>(
@@ -1444,6 +1453,26 @@ class SettingsRepository {
     await _settings.remove(legacyKey);
   }
 
+  /// [defaultTextColumnScreenFraction] מרוחב המסך, בתחום הסליידר;
+  /// [defaultTextColumnWidth] כשאין מידע על המסך (למשל בלי binding).
+  static double _screenDefaultTextColumnWidth() {
+    final double screenWidth;
+    try {
+      final display =
+          WidgetsBinding.instance.platformDispatcher.implicitView!.display;
+      screenWidth = display.size.width / display.devicePixelRatio;
+    } catch (_) {
+      return defaultTextColumnWidth;
+    }
+    if (!screenWidth.isFinite || screenWidth <= 0) {
+      return defaultTextColumnWidth;
+    }
+    return (screenWidth * defaultTextColumnScreenFraction).clamp(
+      textColumnMinCm * textColumnPxPerCm,
+      textColumnMaxCm * textColumnPxPerCm,
+    );
+  }
+
   /// Write all default settings to persistent storage
   Future<void> _writeDefaultsToStorage() async {
     await _settings.setValue(keyDarkMode, false);
@@ -1457,7 +1486,10 @@ class SettingsRepository {
     );
     if (_settings.getValue<double?>(keyTextColumnWidth, defaultValue: null) ==
         null) {
-      await _settings.setValue(keyTextColumnWidth, defaultTextColumnWidth);
+      await _settings.setValue(
+        keyTextColumnWidth,
+        _screenDefaultTextColumnWidth(),
+      );
     }
     await _settings.setValue(keyFontSize, AppFonts.defaultReadingSize);
     await _settings.setValue(keyFontFamily, AppFonts.defaultFont);
