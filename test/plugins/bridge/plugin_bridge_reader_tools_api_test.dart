@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -9,12 +11,14 @@ import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
+import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
@@ -48,9 +52,13 @@ class _StubWorkspaceBloc extends Mock implements WorkspaceBloc {
 
 class _StubHistoryBloc extends Mock implements HistoryBloc {
   HistoryState currentState = HistoryLoaded([]);
+  HistoryEvent? lastEvent;
 
   @override
   HistoryState get state => currentState;
+
+  @override
+  void add(HistoryEvent event) => lastEvent = event;
 }
 
 class _MockSearchRepository extends Mock implements SearchRepository {}
@@ -151,30 +159,45 @@ void main() {
   late _StubWorkspaceBloc workspaceBloc;
   late _StubHistoryBloc historyBloc;
 
-  PluginBridgeAdapter buildAdapter() => PluginBridgeAdapter(
-    _plugin(const [
-      'reader.open',
-      'bookmarks.read',
-      'bookmarks.write',
-      'history.read',
-    ]),
-    dependencies: PluginBridgeDependencies(
-      historyBloc: historyBloc,
-      tabsBloc: tabsBloc,
-      navigationBloc: _MockNavigationBloc(),
-      calendarCubit: _MockCalendarCubit(),
-      workspaceBloc: workspaceBloc,
-      searchRepository: _MockSearchRepository(),
-      personalNotesRepository: _MockPersonalNotesRepository(),
-      bookOpenCoordinator: _MockBookOpenCoordinator(),
-      bookmarkBloc: bookmarkBloc,
-      themePayloadBuilder: () => <String, dynamic>{},
-      showConfirmDialog: ({required title, required content}) async => true,
-      showWarningDialog:
-          ({required title, required content, required subtitle}) async => true,
-    ),
-    pluginRepository: PluginRegistryRepository(),
-  );
+  PluginBridgeDependencies dependenciesFor(WorkspaceBloc workspaceBloc) =>
+      PluginBridgeDependencies(
+        historyBloc: historyBloc,
+        tabsBloc: tabsBloc,
+        navigationBloc: _MockNavigationBloc(),
+        calendarCubit: _MockCalendarCubit(),
+        workspaceBloc: workspaceBloc,
+        searchRepository: _MockSearchRepository(),
+        personalNotesRepository: _MockPersonalNotesRepository(),
+        bookOpenCoordinator: _MockBookOpenCoordinator(),
+        bookmarkBloc: bookmarkBloc,
+        themePayloadBuilder: () => <String, dynamic>{},
+        showConfirmDialog: ({required title, required content}) async => true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
+      );
+
+  PluginBridgeAdapter buildAdapter({WorkspaceBloc? rpcWorkspaceBloc}) =>
+      PluginBridgeAdapter(
+        _plugin(const [
+          'reader.open',
+          'bookmarks.read',
+          'bookmarks.write',
+          'history.read',
+          'history.write',
+          'library.books.read',
+        ]),
+        dependencies: dependenciesFor(workspaceBloc),
+        instanceId: rpcWorkspaceBloc == null
+            ? PluginInstanceIds.defaultForeground
+            : PluginInstanceIds.background,
+        windowDependenciesResolver: rpcWorkspaceBloc == null
+            ? null
+            : () => dependenciesFor(rpcWorkspaceBloc).window,
+        pluginRepository: PluginRegistryRepository(),
+      );
 
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
@@ -194,13 +217,11 @@ void main() {
         tabs: [_loadedTextTab()],
         currentTabIndex: 0,
       );
-      final data =
-          await buildAdapter().execute(
-                'reader',
-                'getHighlightCapabilities',
-                {},
-              )
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute(
+        'reader',
+        'getHighlightCapabilities',
+        {},
+      ) as Map<String, dynamic>;
       expect(data['surface'], 'combined');
       expect(data['highlights'], isTrue);
       expect(data['selection'], isTrue);
@@ -212,13 +233,11 @@ void main() {
         tabs: [_loadedTextTab(pageShape: true)],
         currentTabIndex: 0,
       );
-      final data =
-          await buildAdapter().execute(
-                'reader',
-                'getHighlightCapabilities',
-                {},
-              )
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute(
+        'reader',
+        'getHighlightCapabilities',
+        {},
+      ) as Map<String, dynamic>;
       expect(data['surface'], 'pageShape');
       expect(data['highlights'], isTrue);
     });
@@ -233,13 +252,11 @@ void main() {
         ],
         currentTabIndex: 0,
       );
-      final data =
-          await buildAdapter().execute(
-                'reader',
-                'getHighlightCapabilities',
-                {},
-              )
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute(
+        'reader',
+        'getHighlightCapabilities',
+        {},
+      ) as Map<String, dynamic>;
       expect(data['surface'], 'pdf');
       expect(data['highlights'], isFalse);
       expect(data['selection'], isFalse);
@@ -247,13 +264,11 @@ void main() {
     });
 
     test('ללא חלונית קריאה — surface null והכל כבוי', () async {
-      final data =
-          await buildAdapter().execute(
-                'reader',
-                'getHighlightCapabilities',
-                {},
-              )
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute(
+        'reader',
+        'getHighlightCapabilities',
+        {},
+      ) as Map<String, dynamic>;
       expect(data['surface'], isNull);
       expect(data['highlights'], isFalse);
     });
@@ -302,9 +317,11 @@ void main() {
       attachLayout(tab, layout());
       tabsBloc.currentState = TabsState(tabs: [tab], currentTabIndex: 0);
 
-      final data =
-          await buildAdapter().execute('reader', 'getPageShapeLayout', {})
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute(
+        'reader',
+        'getPageShapeLayout',
+        {},
+      ) as Map<String, dynamic>;
 
       expect(data['left'], {'commentator': 'ביאור הלכה', 'visible': false});
       expect(data['right'], [
@@ -319,24 +336,20 @@ void main() {
         attachLayout(tab, layout());
         tabsBloc.currentState = TabsState(tabs: [tab], currentTabIndex: 0);
 
-        final hidden =
-            await buildAdapter().execute(
-                  'reader',
-                  'setPageShapeCommentatorVisibility',
-                  {'commentator': 'רש"י', 'visible': false},
-                )
-                as Map<String, dynamic>;
+        final hidden = await buildAdapter().execute(
+          'reader',
+          'setPageShapeCommentatorVisibility',
+          {'commentator': 'רש"י', 'visible': false},
+        ) as Map<String, dynamic>;
         expect(hidden['right'], [
           {'commentator': 'רש"י', 'visible': false},
         ]);
 
-        final restored =
-            await buildAdapter().execute(
-                  'reader',
-                  'setPageShapeCommentatorVisibility',
-                  {'commentator': 'רש"י', 'visible': true},
-                )
-                as Map<String, dynamic>;
+        final restored = await buildAdapter().execute(
+          'reader',
+          'setPageShapeCommentatorVisibility',
+          {'commentator': 'רש"י', 'visible': true},
+        ) as Map<String, dynamic>;
         expect(restored['right'], [
           {'commentator': 'רש"י', 'visible': true},
         ]);
@@ -419,12 +432,14 @@ void main() {
       );
       tabsBloc.currentState = TabsState(tabs: [tab], currentTabIndex: 0);
 
-      final data =
-          await buildAdapter().execute('reader', 'setActiveCommentators', {
-                'add': ['אבן עזרא'],
-                'remove': ['רמב"ן'],
-              })
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute(
+        'reader',
+        'setActiveCommentators',
+        {
+          'add': ['אבן עזרא'],
+          'remove': ['רמב"ן'],
+        },
+      ) as Map<String, dynamic>;
 
       expect(data['active'], ['רש"י', 'אבן עזרא']);
     });
@@ -500,9 +515,9 @@ void main() {
     test('list מחזיר את הסימניות של ה-bloc', () async {
       seedBookmarks([bookmark('בראשית', 3), bookmark('שמות', 1)]);
 
-      final data =
-          await buildAdapter().execute('bookmarks', 'list', {'limit': 10})
-              as List;
+      final data = await buildAdapter().execute('bookmarks', 'list', {
+        'limit': 10,
+      }) as List;
 
       expect(data, hasLength(2));
       expect((data.first as Map)['title'], 'בראשית');
@@ -585,13 +600,27 @@ void main() {
         wsBookmark('שמות', 2, 'b'),
       ]);
 
-      final data =
-          await buildAdapter().execute('bookmarks', 'list', {
-                'allWorkspaces': true,
-              })
-              as List;
+      final data = await buildAdapter().execute('bookmarks', 'list', {
+        'allWorkspaces': true,
+      }) as List;
 
       expect(data, hasLength(2));
+    });
+
+    test('list ברקע משתמש בשולחן החלון שנבחר לבקשה', () async {
+      activateWorkspaces('a');
+      final activeWindow = _StubWorkspaceBloc()
+        ..currentState = workspaceBloc.state.copyWith(activeWorkspaceId: 'b');
+      seedBookmarks([
+        wsBookmark('בראשית', 1, 'a'),
+        wsBookmark('שמות', 2, 'b'),
+      ]);
+
+      final data = await buildAdapter(
+        rpcWorkspaceBloc: activeWindow,
+      ).execute('bookmarks', 'list', {}) as List;
+
+      expect(data.map((e) => (e as Map)['title']), ['שמות']);
     });
 
     test('remove אינו מוחק סימנייה של שולחן אחר', () async {
@@ -606,7 +635,7 @@ void main() {
       expect(bookmarkBloc.state.bookmarks, hasLength(1));
     });
 
-    test('add משייך את הסימנייה לשולחן הפעיל', () async {
+    test('add משייך לשולחן שבו התחילה הבקשה גם אם התחלף', () async {
       activateWorkspaces('b');
       final book = TextBook(title: 'בראשית');
       final category = Category(
@@ -620,15 +649,19 @@ void main() {
       );
       final library = Library(categories: [category]);
       category.parent = library;
-      DataRepository.instance.library = Future.value(library);
+      final loadingLibrary = Completer<Library>();
+      DataRepository.instance.library = loadingLibrary.future;
+      addTearDown(DataRepository.instance.invalidateLibraryCache);
 
-      final added = await buildAdapter().execute('bookmarks', 'add', {
+      final added = buildAdapter().execute('bookmarks', 'add', {
         'bookId': 'בראשית',
         'ref': 'בראשית 1',
         'index': 1,
       });
+      activateWorkspaces('a');
+      loadingLibrary.complete(library);
 
-      expect(added, isTrue);
+      expect(await added, isTrue);
       expect(bookmarkBloc.state.bookmarks.single.workspaceId, 'b');
     });
 
@@ -658,9 +691,11 @@ void main() {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: PluginRegistryRepository(),
       );
@@ -673,21 +708,19 @@ void main() {
 
   group('tools.gematria', () {
     test('חישוב רגיל', () async {
-      final data =
-          await buildAdapter().execute('tools', 'gematria', {'text': 'אברהם'})
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute('tools', 'gematria', {
+        'text': 'אברהם',
+      }) as Map<String, dynamic>;
       expect(data['value'], 248);
       expect(data['method'], 'regular');
       expect(data['words'], 1);
     });
 
     test('withKolel מוסיף את מספר המילים', () async {
-      final data =
-          await buildAdapter().execute('tools', 'gematria', {
-                'text': 'אברהם יצחק',
-                'withKolel': true,
-              })
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute('tools', 'gematria', {
+        'text': 'אברהם יצחק',
+        'withKolel': true,
+      }) as Map<String, dynamic>;
       expect(data['words'], 2);
       expect(data['value'], 248 + 208 + 2);
     });
@@ -771,29 +804,44 @@ void main() {
     });
   });
 
-  group('history.list', () {
-    Bookmark entry(String title, {String? id, String? name}) => Bookmark(
+  group('history.*', () {
+    Bookmark entry(
+      String title, {
+      String? id,
+      String? name,
+      bool isSearch = false,
+    }) => Bookmark(
       ref: title,
       book: TextBook(title: title),
       index: 0,
       workspaceId: id,
       workspaceName: name,
+      isSearch: isSearch,
     );
 
-    test('מסנן לשולחן הפעיל, כולל רשומה ישנה לפי שם', () async {
+    setUp(() {
       workspaceBloc.currentState = WorkspaceState(
         workspaces: [
           Workspace(id: 'a', name: 'א', tabs: const []),
           Workspace(id: 'b', name: 'ב', tabs: const []),
+          Workspace(id: 'c', name: 'כפול', tabs: const []),
+          Workspace(id: 'd', name: 'כפול', tabs: const []),
         ],
         activeWorkspaceId: 'a',
       );
+    });
+
+    test('list מסנן לשולחן הפעיל, כולל רשומה ישנה לפי שם', () async {
       historyBloc.currentState = HistoryLoaded([
         entry('בראשית', id: 'a', name: 'א'),
         entry('שמות', id: 'b', name: 'ב'),
         entry('ויקרא', name: 'א'),
-        entry('במדבר', name: 'ב'),
+        entry('במדבר', id: '', name: 'ב'),
         entry('דברים'),
+        entry('יהושע', name: 'שם ישן'),
+        entry('שופטים', name: 'כפול'),
+        entry('רות', id: 'deleted'),
+        entry('תורה', id: 'b', isSearch: true),
       ]);
 
       final data = await buildAdapter().execute('history', 'list', {}) as List;
@@ -801,14 +849,76 @@ void main() {
         'בראשית',
         'ויקרא',
         'דברים',
+        'יהושע',
+        'שופטים',
+        'רות',
       ]);
 
-      final all =
-          await buildAdapter().execute('history', 'list', {
-                'allWorkspaces': true,
-              })
-              as List;
-      expect(all, hasLength(5));
+      final all = await buildAdapter().execute('history', 'list', {
+        'allWorkspaces': true,
+      }) as List;
+      expect(all, hasLength(8));
+      expect((data.first as Map)['workspaceId'], 'a');
+      expect((data[1] as Map)['workspaceId'], isNull);
+
+      final searches =
+          await buildAdapter().execute('history', 'listSearches', {}) as List;
+      expect(searches.map((e) => (e as Map)['query']), ['תורה']);
+    });
+
+    test('remove מדלג על רשומת קריאה זהה של שולחן אחר', () async {
+      historyBloc.currentState = HistoryLoaded([
+        entry('בראשית', id: 'b', name: 'ב'),
+        entry('בראשית', id: 'a', name: 'א'),
+      ]);
+
+      final removed = await buildAdapter().execute('history', 'remove', {
+        'bookId': 'בראשית',
+        'index': 0,
+      });
+
+      expect(removed, isTrue);
+      expect(
+        historyBloc.lastEvent,
+        isA<RemoveHistory>().having(
+          (event) => event.index,
+          'index',
+          1,
+        ),
+      );
+
+      final removedAcrossWorkspaces = await buildAdapter().execute(
+        'history',
+        'remove',
+        {
+          'bookId': 'בראשית',
+          'index': 0,
+          'allWorkspaces': true,
+        },
+      );
+
+      expect(removedAcrossWorkspaces, isTrue);
+      expect(
+        historyBloc.lastEvent,
+        isA<RemoveHistory>().having((event) => event.index, 'index', 0),
+      );
+    });
+
+    test('library.listRecentBooks מציג קריאות גלויות בלבד', () async {
+      DataRepository.instance.library = Future.value(Library(categories: []));
+      addTearDown(DataRepository.instance.invalidateLibraryCache);
+      historyBloc.currentState = HistoryLoaded([
+        entry('שמות', id: 'b'),
+        entry('בראשית', id: 'a'),
+      ]);
+
+      final data = await buildAdapter().execute(
+        'library',
+        'listRecentBooks',
+        {},
+      ) as List;
+
+      expect(data.map((e) => (e as Map)['title']), ['בראשית']);
     });
   });
 }

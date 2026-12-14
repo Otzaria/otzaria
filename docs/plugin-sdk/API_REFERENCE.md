@@ -1033,7 +1033,7 @@ const { data } = await Otzaria.call('library.resolveCategoryPaths', {
 ### `library.listRecentBooks`
 **הרשאה:** `library.books.read`
 
-רשימת הספרים שנפתחו לאחרונה.
+עד 20 ספרים שנפתחו לאחרונה, לפי כללי הנראות של `history.list` בחלון הקורא.
 
 ```javascript
 const { data } = await Otzaria.call('library.listRecentBooks');
@@ -5151,10 +5151,12 @@ const { data } = await Otzaria.call('feedback.hasReporterEmail');
 ### `history.list`
 **הרשאה:** `history.read`
 
-קבלת רשימת הספרים שנקראו לאחרונה (ללא חיפושים). כברירת מחדל מוחזרות רק
-רשומות של שולחן העבודה הפעיל בחלון הקורא וכן רשומות משותפות (בלי שולחן);
-`allWorkspaces: true` מחזיר את כל הרשומות. היסטוריית החיפושים
-(`history.listSearches`) נשארת גלובלית.
+קבלת רשימת הספרים שנקראו לאחרונה (ללא חיפושים). כברירת מחדל מוחזרות
+רשומות של שולחן העבודה הפעיל בחלון הקורא, רשומות משותפות ורשומות יתומות.
+בשמירה ישנה, שם שולחן מזהה את השיוך אם הוא ייחודי. `workspaceId` הוא
+המזהה שנשמר ברשומה, או `null` כשאין מזהה שמור. בלי שולחן פעיל או עם
+`allWorkspaces: true` מוחזרות הרשומות מכל השולחנות, עד המגבלה המבוקשת.
+היסטוריית החיפושים (`history.listSearches`) משותפת לכל השולחנות.
 
 ```javascript
 const { data } = await Otzaria.call('history.list', {
@@ -5186,7 +5188,7 @@ const { data } = await Otzaria.call('history.listSearches', {
 ### `history.clear`
 **הרשאה:** `history.write`
 
-ניקוי כל ההיסטוריה (ספרים וחיפושים).
+ניקוי היסטוריית הקריאה בכל השולחנות והיסטוריית החיפושים המשותפת.
 
 ```javascript
 const { data } = await Otzaria.call('history.clear');
@@ -5196,12 +5198,15 @@ const { data } = await Otzaria.call('history.clear');
 ### `history.remove`
 **הרשאה:** `history.write`
 
-מחיקת פריט ספציפי מההיסטוריה.
+מחיקת פריט ספציפי מההיסטוריה. כברירת מחדל רשומות הקריאה כפופות לאותם
+כללי נראות כמו ב־`history.list`. כדי לחפש התאמה בכל השולחנות יש להעביר
+`allWorkspaces: true`. רשומות החיפושים משותפות לכל השולחנות גם במחיקה.
 
 ```javascript
 const { data } = await Otzaria.call('history.remove', {
   bookId: 'בראשית',
-  index: 0  // אופציונלי, אם לא מצוין - מוחק את הפריט הראשון עם bookId זה
+  index: 0,            // אופציונלי, אם לא מצוין - מוחק את הפריט הראשון עם bookId זה
+  allWorkspaces: false // אופציונלי
 });
 // true או false
 ```
@@ -5241,8 +5246,9 @@ const { data } = await Otzaria.call('bookmarks.list', {
 
 הספר מזוהה כמו בכל API אחר (`id` או `bookId`). כש-`ref` אינו נמסר הוא
 מחושב מתוכן העניינים של הספר, בדיוק כמו סימנייה שהמשתמש הוסיף מהתפריט.
-מחזיר `false` כשהספר לא נמצא **או** כשכבר קיימת סימנייה זהה (אותו ספר
-ואותו `index`) — אין כפילויות. הסימנייה משויכת לשולחן העבודה הפעיל.
+הסימנייה משויכת לשולחן העבודה שהיה פעיל בתחילת ההוספה, לפני טעינת הספר. הפעולה מחזירה
+`false` אם הספר לא נמצא, אם השמירה נכשלה, או אם כבר קיימת סימנייה זהה
+(אותו ספר ואותו `index`) בשולחן זה או ברשימת הסימניות המשותפות.
 
 ```javascript
 await Otzaria.call('bookmarks.add', {

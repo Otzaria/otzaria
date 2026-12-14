@@ -94,6 +94,7 @@ import 'package:otzaria/plugins/models/plugin_library_book_provider.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/plugins/services/plugin_reader_actions.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/services/book_details_service.dart';
 import 'package:otzaria/book_common/view/book_source_dialog.dart'
     show getSourceDisplayInfo, libraryDisplayPath;
@@ -133,12 +134,11 @@ import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
-import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
-import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/plugins/database/plugin_database_service.dart';
 import 'package:otzaria/plugins/utils/reader_location_resolver.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
@@ -718,7 +718,6 @@ class PluginBridgeAdapter {
           'storage',
           'settings',
           'calendar',
-          'bookmarks',
           'database',
           'network',
           'semantic',
@@ -1692,6 +1691,16 @@ class PluginBridgeAdapter {
   ) async {
     // מטא־נתונים שמורים אינם תלויים בטעינת הקטלוג או בפתיחת מסדי הספרים.
     switch (action) {
+      case 'listRecentBooks':
+        return _visibleReadingHistory(20)
+            .map(
+              (b) => {
+                ...PluginBookIdentity.toJsonWithUid(b.book),
+                'title': b.book.title,
+                'ref': b.ref,
+              },
+            )
+            .toList();
       case 'listAttachedDatabases':
         return AttachedLibrariesRepository.instance.libraries
             .map((attached) {
@@ -1944,20 +1953,6 @@ class PluginBridgeAdapter {
                 null,
           ];
         }
-      case 'listRecentBooks':
-        final historyState = _windowDependencies.historyBloc.state;
-        if (historyState is! HistoryLoaded) return [];
-        return historyState.history
-            .where((b) => !b.isSearch)
-            .take(20)
-            .map(
-              (b) => {
-                ...PluginBookIdentity.toJsonWithUid(b.book),
-                'title': b.book.title,
-                'ref': b.ref,
-              },
-            )
-            .toList();
       case 'getBookContent':
         final page = Zone.current[_bookContentPageScopeKey]!;
         _requireBookContentPage(page);
@@ -8427,22 +8422,10 @@ class PluginBridgeAdapter {
     switch (action) {
       case 'list':
         final limit = args['limit'] as int? ?? 50;
-        final historyState = _windowDependencies.historyBloc.state;
-        if (historyState is! HistoryLoaded) return [];
-
-        final scope = args['allWorkspaces'] == true
-            ? WorkspaceScope.all
-            : _workspaceScope();
-        final workspaceName = _currentWorkspaceName();
-        return historyState.history
-            .where(
-              (b) =>
-                  !b.isSearch &&
-                  (b.workspaceId != null
-                      ? scope.isVisible(b.workspaceId)
-                      : _legacyHistoryVisible(scope, workspaceName, b)),
+        return _visibleReadingHistory(
+              limit,
+              allWorkspaces: args['allWorkspaces'] == true,
             )
-            .take(limit)
             .map(
               (b) => {
                 ...PluginBookIdentity.toJsonWithUid(b.book),
@@ -8450,7 +8433,9 @@ class PluginBridgeAdapter {
                 'ref': b.ref,
                 'index': b.index,
                 'workspaceName': b.workspaceName,
-                'workspaceId': b.workspaceId,
+                'workspaceId': WorkspaceScope.isShared(b.workspaceId)
+                    ? null
+                    : b.workspaceId,
               },
             )
             .toList();
@@ -8493,11 +8478,12 @@ class PluginBridgeAdapter {
           final historyState = _windowDependencies.historyBloc.state;
           if (historyState is! HistoryLoaded) return false;
 
+          final isVisible = _historyVisibility(args['allWorkspaces'] == true);
           final historyList = historyState.history;
-          int? indexToRemove;
 
           for (int i = 0; i < historyList.length; i++) {
             final item = historyList[i];
+            if (!isVisible(item)) continue;
             if (!PluginBookIdentity.matches(
               item.book,
               id: id,
@@ -8509,12 +8495,7 @@ class PluginBridgeAdapter {
               continue;
             }
             if (index != null && item.index != index) continue;
-            indexToRemove = i;
-            break;
-          }
-
-          if (indexToRemove != null) {
-            _windowDependencies.historyBloc.add(RemoveHistory(indexToRemove));
+            _windowDependencies.historyBloc.add(RemoveHistory(i));
             return true;
           }
           return false;
@@ -8553,7 +8534,9 @@ class PluginBridgeAdapter {
                 'title': b.book.title,
                 'ref': b.ref,
                 'index': b.index,
-                'workspaceId': b.workspaceId,
+                'workspaceId': WorkspaceScope.isShared(b.workspaceId)
+                    ? null
+                    : b.workspaceId,
                 'label': b.label,
                 'targetKind': b.targetKind.name,
                 'createdAt': b.createdAt?.toIso8601String(),
@@ -8568,6 +8551,7 @@ class PluginBridgeAdapter {
             throw Exception('error.invalid_params: index must not be negative');
           }
           _requireBookIdentity(args);
+          final workspaceId = _currentWorkspaceId();
           final book = _findPluginBook(
             await DataRepository.instance.library,
             args,
@@ -8588,7 +8572,7 @@ class PluginBridgeAdapter {
             book: book,
             index: index,
             label: label == null || label.isEmpty ? null : label,
-            workspaceId: _currentWorkspaceId(),
+            workspaceId: workspaceId,
           );
         }
 
@@ -9314,32 +9298,27 @@ class PluginBridgeAdapter {
     return _windowDependencies.workspaceBloc.state.activeWorkspaceId;
   }
 
-  String? _currentWorkspaceName() {
-    final state = _windowDependencies.workspaceBloc.state;
-    final id = state.activeWorkspaceId;
-    for (final w in state.workspaces) {
-      if (w.id == id) return w.name;
-    }
-    return null;
+  WorkspaceScope _workspaceScope() =>
+      WorkspaceScope.fromState(_windowDependencies.workspaceBloc.state);
+
+  Iterable<Bookmark> _visibleReadingHistory(
+    int limit, {
+    bool allWorkspaces = false,
+  }) {
+    final state = _windowDependencies.historyBloc.state;
+    if (state is! HistoryLoaded) return const [];
+    final isVisible = _historyVisibility(allWorkspaces);
+    return state.history
+        .where((item) => !item.isSearch && isVisible(item))
+        .take(limit);
   }
 
-  WorkspaceScope _workspaceScope() {
-    final state = _windowDependencies.workspaceBloc.state;
-    return WorkspaceScope(
-      activeId: state.activeWorkspaceId,
-      existingIds: {for (final w in state.workspaces) w.id},
-    );
-  }
-
-  /// רשומת היסטוריה ישנה (בלי מזהה) משויכת לפי שם השולחן.
-  bool _legacyHistoryVisible(
-    WorkspaceScope scope,
-    String? activeName,
-    Bookmark item,
-  ) {
-    final name = item.workspaceName;
-    if (scope.activeId == null || name == null || name.isEmpty) return true;
-    return name == activeName;
+  bool Function(Bookmark) _historyVisibility(bool allWorkspaces) {
+    if (allWorkspaces) return (_) => true;
+    final scope = _workspaceScope();
+    return (item) =>
+        item.isSearch ||
+        scope.isVisible(item.workspaceId, legacyName: item.workspaceName);
   }
 
   // ----------------------------------------------------------------
