@@ -1,5 +1,6 @@
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -1460,7 +1461,10 @@ class SettingsRepository {
     try {
       final display =
           WidgetsBinding.instance.platformDispatcher.implicitView!.display;
-      screenWidth = display.size.width / display.devicePixelRatio;
+      // מנוע Flutter בלינוקס מחזיר את מידות המסך הלוגיות של GTK.
+      screenWidth = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+          ? display.size.width
+          : display.size.width / display.devicePixelRatio;
     } catch (_) {
       return defaultTextColumnWidth;
     }

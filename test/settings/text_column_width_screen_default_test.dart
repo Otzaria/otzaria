@@ -41,6 +41,20 @@ void main() {
     });
   }
 
+  testWidgets('Linux uses the logical display width reported by GTK', (
+    tester,
+  ) async {
+    tester.view.display.devicePixelRatio = 2;
+    tester.view.display.size = const Size(1536, 864);
+    addTearDown(tester.view.display.reset);
+    final settings = _MemorySettingsWrapper();
+    final repository = SettingsRepository(settings: settings);
+
+    expect(repository.readSettings()['textMaxWidth'], closeTo(1382.4, 1e-9));
+    await repository.loadSettings();
+    expect(settings.values[SettingsRepository.keyTextColumnWidth], 1382.4);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+
   testWidgets('the computed width is clamped into the slider range', (
     tester,
   ) async {
