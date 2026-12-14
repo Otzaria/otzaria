@@ -175,6 +175,10 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
   /// מיקום ההכנסה הנוכחי בטווח `0..tabs.length`, או `null` כשאין גרירה מעל.
   final ValueNotifier<int?> _insertIndex = ValueNotifier(null);
 
+  /// כרטיסיה מהרצועה שנגררת מעליה: היא עוקבת אחרי הסמן והשכנות מפנות לה
+  /// מקום, בלי תצוגה צפה ובלי לבנות מחדש את הכרטיסיות (#7121).
+  final ValueNotifier<_InStripDrag?> _inStrip = ValueNotifier(null);
+
   /// הכרטיסיה שהגרירה משתהה מעליה, והשעון שיפתח אותה.
   OpenedTab? _springTarget;
   Timer? _springTimer;
@@ -314,6 +318,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     _autoScrollTimer?.cancel();
     _scrollController.dispose();
     _insertIndex.dispose();
+    _inStrip.dispose();
     super.dispose();
   }
 
@@ -455,7 +460,41 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
       _updateSpringTarget(dragged, _tabAt(localMain));
     }
 
-    _insertIndex.value = _insertIndexFor(localMain);
+    final insertIndex = _insertIndexFor(localMain);
+    _insertIndex.value = insertIndex;
+    final from = widget.tabs.indexOf(dragged);
+    _inStrip.value = from == -1
+        ? null
+        : _InStripDrag(
+            tab: dragged,
+            from: from,
+            to: insertIndex > from ? insertIndex - 1 : insertIndex,
+            flow: _flipsForRtl ? _geometry.totalWidth - localMain : localMain,
+          );
+  }
+
+  /// הזזת הכרטיסיה [index] לאורך הרצועה בזמן גרירה פנימית.
+  Offset _inStripShift(int index) {
+    final drag = _inStrip.value;
+    if (drag == null) return Offset.zero;
+    final from = drag.from;
+    final width = _geometry.widths[from];
+    double shift;
+    if (index == from) {
+      final start = _geometry.edgeAt(from);
+      shift = (drag.flow - start - width / 2).clamp(
+        -start,
+        _geometry.totalWidth - start - width,
+      );
+    } else if (index > from && index <= drag.to) {
+      shift = -width;
+    } else if (index < from && index >= drag.to) {
+      shift = width;
+    } else {
+      return Offset.zero;
+    }
+    if (_flipsForRtl) shift = -shift;
+    return widget.isVertical ? Offset(0, shift) : Offset(shift, 0);
   }
 
   /// כרטיסיה שנמצאת ברצועה — לסידור מחדש.
@@ -495,6 +534,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     _cancelSpring();
     _stopAutoScroll();
     _insertIndex.value = null;
+    _inStrip.value = null;
     if (insertIndex == null) return;
 
     final oldIndex = widget.tabs.indexOf(tab);
@@ -536,6 +576,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
         _cancelSpring();
         _stopAutoScroll();
         _insertIndex.value = null;
+        _inStrip.value = null;
         // יציאה מהרצועה מאפשרת מסירה מוקדמת ל-Windows.
         widget.onDragLeftStrip?.call();
       },
@@ -604,6 +645,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                         ? (isVertical ? Axis.horizontal : Axis.vertical)
                         : null,
                     stripColor: widget.stripColor,
+                    inStrip: _inStrip,
                     onPointerDown: widget.onShortDropInPlace == null
                         ? null
                         : _noteTabPress,
@@ -626,29 +668,42 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                     onDragFinished: () {
                       _cancelSpring();
                       _stopAutoScroll();
-                      if (mounted) _insertIndex.value = null;
+                      if (mounted) {
+                        _insertIndex.value = null;
+                        _inStrip.value = null;
+                      }
                       widget.onDragFinishedAnywhere?.call();
                     },
-                    child: TabThumbnailScope(
-                      tab: widget.tabs[i],
-                      cache: _thumbnails,
-                      selected: i == widget.selectedIndex,
-                      onActivate: widget.onPreviewActivate == null
-                          ? null
-                          : () => widget.onPreviewActivate!(widget.tabs[i]),
-                      child: widget.tabBuilder(
-                        widget.tabs[i],
-                        i,
-                        widget.widths[i],
+                    child: ValueListenableBuilder<_InStripDrag?>(
+                      valueListenable: _inStrip,
+                      builder: (context, _, child) => Transform.translate(
+                        offset: _inStripShift(i),
+                        child: child,
+                      ),
+                      child: TabThumbnailScope(
+                        tab: widget.tabs[i],
+                        cache: _thumbnails,
+                        selected: i == widget.selectedIndex,
+                        onActivate: widget.onPreviewActivate == null
+                            ? null
+                            : () => widget.onPreviewActivate!(widget.tabs[i]),
+                        child: widget.tabBuilder(
+                          widget.tabs[i],
+                          i,
+                          widget.widths[i],
+                        ),
                       ),
                     ),
                   ),
               ],
             ),
-            ValueListenableBuilder<int?>(
-              valueListenable: _insertIndex,
-              builder: (context, index, child) {
-                if (index == null) return const SizedBox.shrink();
+            ListenableBuilder(
+              listenable: Listenable.merge([_insertIndex, _inStrip]),
+              builder: (context, child) {
+                final index = _insertIndex.value;
+                if (index == null || _inStrip.value != null) {
+                  return const SizedBox.shrink();
+                }
                 return _InsertIndicator(
                   axis: widget.axis,
                   offset: _insertLineOffset(index),
@@ -735,6 +790,9 @@ class _DraggableTab extends StatefulWidget {
   /// רקע הרצועה — ראו [ReadingTabStrip.stripColor].
   final Color stripColor;
 
+  /// גרירה בתוך הרצועה — ראו `_ReadingTabStripState._inStrip`.
+  final ValueListenable<_InStripDrag?> inStrip;
+
   final void Function(OpenedTab tab, PointerDownEvent event)? onPointerDown;
 
   /// נקרא כשמתחילה גרירה מהכרטיסיה הזו, עם דרך לבטל אותה.
@@ -762,6 +820,7 @@ class _DraggableTab extends StatefulWidget {
     required this.touchDrag,
     required this.touchDragAffinity,
     required this.stripColor,
+    required this.inStrip,
     required this.onPointerDown,
     required this.onDragStarted,
     required this.onTabSnapshot,
@@ -984,14 +1043,27 @@ class _DraggableTabState extends State<_DraggableTab> {
 
     // הכרטיסיה נשארת במקומה מעומעמת ולא נעלמת: היעלמותה הייתה משנה את חלוקת
     // המידות באמצע הגרירה ומזיזה את שאר הכרטיסיות תחת הסמן.
-    final placeholder = Opacity(opacity: _kDraggingTabOpacity, child: child);
+    // בתוך הרצועה הכרטיסיה עצמה היא שנגררת, ולכן היא מוצגת במלואה.
+    final placeholder = ValueListenableBuilder<_InStripDrag?>(
+      valueListenable: widget.inStrip,
+      builder: (context, drag, child) => Opacity(
+        opacity: identical(drag?.tab, widget.tab) ? 1 : _kDraggingTabOpacity,
+        child: child,
+      ),
+      child: child,
+    );
     final isVertical = widget.axis == Axis.vertical;
-    final feedback = _TabDragFeedback(
-      width: isVertical ? widget.crossExtent : widget.extent,
-      height: isVertical ? widget.extent : null,
-      stripColor: widget.stripColor,
-      contentImage: _contentImage,
-      child: widget.child,
+    final feedback = ValueListenableBuilder<_InStripDrag?>(
+      valueListenable: widget.inStrip,
+      builder: (context, drag, mock) =>
+          identical(drag?.tab, widget.tab) ? const SizedBox.shrink() : mock!,
+      child: _TabDragFeedback(
+        width: isVertical ? widget.crossExtent : widget.extent,
+        height: isVertical ? widget.extent : null,
+        stripColor: widget.stripColor,
+        contentImage: _contentImage,
+        child: widget.child,
+      ),
     );
 
     final Draggable<OpenedTab> draggable;
@@ -1386,6 +1458,22 @@ class _MiniWindow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// כרטיסיה מהרצועה שנגררת מעליה: מקומה המקורי [from], המקום שתנחת בו
+/// [to] (אחרי הסרה), ומיקום הסמן [flow] לאורך הרצועה בכיוון הקריאה.
+class _InStripDrag {
+  const _InStripDrag({
+    required this.tab,
+    required this.from,
+    required this.to,
+    required this.flow,
+  });
+
+  final OpenedTab tab;
+  final int from;
+  final int to;
+  final double flow;
 }
 
 /// קו המסמן היכן הכרטיסיה הנגררת תיכנס — אנכי ברצועה אופקית ולהפך.
