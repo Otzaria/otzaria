@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,15 +13,31 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/bloc/workspace_state.dart';
+import 'package:otzaria/workspaces/workspace.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
 
 class _Book extends TextBook {
-  _Book() : super(title: 'ספר בדיקה');
+  _Book({this.pendingToc}) : super(title: 'ספר בדיקה');
+
+  final Future<List<TocEntry>>? pendingToc;
 
   @override
-  Future<List<TocEntry>> get tableOfContents async => const [];
+  Future<List<TocEntry>> get tableOfContents =>
+      pendingToc ?? Future.value(const []);
+}
+
+class _StubWorkspaceBloc extends Cubit<WorkspaceState>
+    implements WorkspaceBloc {
+  _StubWorkspaceBloc(super.state);
+
+  void select(String id) => emit(state.copyWith(activeWorkspaceId: id));
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
 class _MemoryBookmarkRepository implements BookmarkRepository {
@@ -104,16 +122,30 @@ void main() {
     expect(_reopen(bookmark).commentators, equals(const <String>[]));
   });
 
-  testWidgets('סימנייה לקטע אחרי כיבוי כל המפרשים נפתחת בלי מפרשים', (
+  testWidgets('סימנייה לקטע שומרת את השולחן המקורי ואת כיבוי המפרשים', (
     tester,
   ) async {
     final repository = _MemoryBookmarkRepository();
     final bloc = BookmarkBloc(repository);
+    final workspace = _StubWorkspaceBloc(
+      WorkspaceState(
+        workspaces: [
+          Workspace(id: 'a', name: 'א', tabs: []),
+          Workspace(id: 'b', name: 'ב', tabs: []),
+        ],
+        activeWorkspaceId: 'a',
+      ),
+    );
+    final toc = Completer<List<TocEntry>>();
     addTearDown(bloc.close);
+    addTearDown(workspace.close);
     late BuildContext context;
     await tester.pumpWidget(
-      BlocProvider.value(
-        value: bloc,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<BookmarkBloc>.value(value: bloc),
+          BlocProvider<WorkspaceBloc>.value(value: workspace),
+        ],
         child: Builder(
           builder: (c) {
             context = c;
@@ -123,10 +155,18 @@ void main() {
       ),
     );
 
-    await addTextSectionBookmark(context, _loaded(_Book()), 0);
+    final adding = addTextSectionBookmark(
+      context,
+      _loaded(_Book(pendingToc: toc.future)),
+      0,
+    );
+    workspace.select('b');
+    toc.complete(const []);
+    await adding;
     await tester.pump();
 
     final saved = (await repository.loadBookmarks()).single;
+    expect(saved.workspaceId, 'a');
     expect(_reopen(saved).commentators, equals(const <String>[]));
   });
 

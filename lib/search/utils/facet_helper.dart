@@ -7,6 +7,29 @@ import 'package:otzaria/search/book_facet.dart';
 class FacetHelper {
   FacetHelper._();
 
+  /// תיקיית הערות בתוצאות. הרכיב הראשון הריק שמור לתיקייה הסינתטית:
+  /// נרמול הקטגוריות של הספרייה מסיר רכיבים ריקים.
+  static const String personalNotesFacet = '//הערות אישיות';
+
+  /// מסיר את תיקיית ההערות ומשאיר את סינון הספרים. כשנותרו רק ממדים,
+  /// קטגוריות הספרים חוזרות להיקף החיפוש המקורי.
+  static List<String> withoutPersonalNotesFacet(
+    List<String> facets,
+    List<String> scopeFacets,
+  ) {
+    if (!facets.contains(personalNotesFacet)) return facets;
+    final books = facets.where((facet) => facet != personalNotesFacet).toList();
+    if (books.every(isDimensionFacet)) {
+      books.insertAll(
+        0,
+        categoryFacetsOf(scopeFacets).where(
+          (facet) => facet != personalNotesFacet,
+        ),
+      );
+    }
+    return books;
+  }
+
   // facets ממדיים חולקים רשימה עם נתיבי הקטגוריות, אך אינם חלק מהעץ.
   // שינוי הרשימה חייב לשמר אותם; המנוע מחבר OR בתוך ממד ו-AND בין ממדים.
 

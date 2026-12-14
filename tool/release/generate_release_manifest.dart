@@ -208,8 +208,7 @@ const List<ComponentSpec> kKnownComponents = [
   ComponentSpec(
     id: 'otzaria-linux-deb-x64',
     name: 'אוצריא ל-Linux (DEB)',
-    description:
-        'חבילת התקנה ל-Ubuntu, Debian, Mint והפצות דומות, למעבדי x64. ללא ספרייה.',
+    description: 'חבילת התקנה ל-Ubuntu, Debian, Mint והפצות דומות, למעבדי x64. ללא ספרייה.',
     nameEn: 'Otzaria for Linux (DEB)',
     descriptionEn:
         'An installation package for Ubuntu, Debian, Mint and similar '
@@ -225,8 +224,7 @@ const List<ComponentSpec> kKnownComponents = [
   ComponentSpec(
     id: 'otzaria-linux-deb-arm64',
     name: 'אוצריא ל-Linux (DEB, ARM64)',
-    description:
-        'חבילת התקנה ל-Ubuntu, Debian, Mint והפצות דומות, למחשבי ARM64. ללא ספרייה.',
+    description: 'חבילת התקנה ל-Ubuntu, Debian, Mint והפצות דומות, למחשבי ARM64. ללא ספרייה.',
     nameEn: 'Otzaria for Linux (DEB, ARM64)',
     descriptionEn:
         'An installation package for Ubuntu, Debian, Mint and similar '
@@ -259,8 +257,7 @@ const List<ComponentSpec> kKnownComponents = [
   ComponentSpec(
     id: 'otzaria-linux-rpm-arm64',
     name: 'אוצריא ל-Linux (RPM, ARM64)',
-    description:
-        'חבילת התקנה ל-Fedora, openSUSE והפצות דומות, למחשבי ARM64. ללא ספרייה.',
+    description: 'חבילת התקנה ל-Fedora, openSUSE והפצות דומות, למחשבי ARM64. ללא ספרייה.',
     nameEn: 'Otzaria for Linux (RPM, ARM64)',
     descriptionEn:
         'An installation package for Fedora, openSUSE and similar '
@@ -502,6 +499,7 @@ Map<String, Object?> buildReleaseManifest({
   List<ComponentSpec> specs = kKnownComponents,
   List<Map<String, Object?>> externalComponents = const [],
   Map<String, MeasuredAsset> measuredAssets = const {},
+  bool deferredLibraryIndex = false,
 }) {
   if (releaseTag.trim().isEmpty) {
     throw ReleaseManifestException('release tag is empty');
@@ -591,7 +589,9 @@ Map<String, Object?> buildReleaseManifest({
 
   // רכיב שאף מתקין שלו, או אחת מתלויותיו, לא נבנו אינו שמיש — מושמט כמו רכיב
   // שנכסיו חסרים. אינדקס בלי ספרייה, למשל.
-  final built = {for (final c in components) c['id']};
+  final built = {
+    for (final c in [...components, ...externalComponents]) c['id'],
+  };
   components.removeWhere((component) {
     if (!(component['dependsOn'] as List<String>).every(built.contains)) {
       return true;
@@ -621,6 +621,26 @@ Map<String, Object?> buildReleaseManifest({
     'releaseTag': releaseTag,
     'releaseVersion': releaseVersion,
     'components': components,
+    if (deferredLibraryIndex &&
+        built.contains('library-full') &&
+        built.any(
+          (id) => const [
+            'otzaria-windows-x64',
+            'otzaria-windows-arm64',
+          ].contains(id),
+        ))
+      'installerCapabilities': {
+        'deferredLibraryIndex': {
+          'schemaVersion': 1,
+          'installers': [
+            for (final id in const [
+              'otzaria-windows-x64',
+              'otzaria-windows-arm64',
+            ])
+              if (built.contains(id)) id,
+          ],
+        },
+      },
   };
 
   final errors = validateReleaseManifest(manifest);
@@ -856,6 +876,36 @@ List<String> validateReleaseManifest(Object? manifest) {
   if (components is! List) {
     errors.add('components must be a list');
     return errors;
+  }
+
+  final databaseSha = manifest['libraryDbSha256'];
+  if (databaseSha != null &&
+      (databaseSha is! String || !_sha256Pattern.hasMatch(databaseSha))) {
+    errors.add('libraryDbSha256 must be a SHA-256 digest');
+  }
+  final capabilities = manifest['installerCapabilities'];
+  if (capabilities != null) {
+    final deferred = capabilities is Map
+        ? capabilities['deferredLibraryIndex']
+        : null;
+    final installers = deferred is Map ? deferred['installers'] : null;
+    if (deferred is! Map ||
+        deferred['schemaVersion'] != 1 ||
+        installers is! List ||
+        installers.isEmpty ||
+        installers.toSet().length != installers.length ||
+        !installers.every(
+          (id) =>
+              const [
+                'otzaria-windows-x64',
+                'otzaria-windows-arm64',
+              ].contains(id) &&
+              (manifest['components'] as List).any(
+                (c) => c is Map && c['id'] == id,
+              ),
+        )) {
+      errors.add('invalid deferred library index installer capability');
+    }
   }
 
   final ids = <String>{};
@@ -1159,7 +1209,8 @@ void main(List<String> args) {
   const usage =
       'usage: dart run tool/release/generate_release_manifest.dart '
       '--tag <release-tag> --version <version> --dir <release-files> '
-      '[--out <file>] [--external <components.json>] [--assets <assets.json>]';
+      '[--out <file>] [--external <components.json>] [--assets <assets.json>] '
+      '[--deferred-library-index]';
   try {
     final tag = _option(args, 'tag');
     final version = _option(args, 'version');
@@ -1195,6 +1246,7 @@ void main(List<String> args) {
       directory: Directory(dir),
       externalComponents: external,
       measuredAssets: measured,
+      deferredLibraryIndex: args.contains('--deferred-library-index'),
     );
     File(out).writeAsStringSync(
       '${const JsonEncoder.withIndent('  ').convert(manifest)}\n',

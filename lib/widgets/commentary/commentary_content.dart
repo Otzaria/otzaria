@@ -229,6 +229,7 @@ class _CommentaryContentState extends State<CommentaryContent>
                         content: data,
                         query: query,
                         displayProfile: profile,
+                        partialWordMatch: true,
                       ),
                     ]);
                   }

@@ -326,7 +326,7 @@ class Reconcile(unittest.TestCase):
                                                   download=lambda directory: gh.download(TAG, directory, names))
         with mock.patch.object(sync, 'authenticated_release', authenticated), mock.patch.object(
                 sync, 'released_commit', return_value=SOURCE):
-            result = sync.reconcile(Github(current=True, vectors=True), read_token='', dispatch_token='t',
+            result = sync.reconcile(Github(current=True, vectors=True, busy=True), read_token='', dispatch_token='t',
                                     dispatch=lambda path, **request: dispatched.append(request))
         return result, dispatched
 
@@ -362,7 +362,7 @@ class Reconcile(unittest.TestCase):
 
 def evaluate(expression, context):
     """Evaluate a workflow `if:` (only `needs.*`, `github.ref`, `vars.*`, ==, !=, &&, ||, parentheses)."""
-    source = re.sub(r"(needs\.[\w.]+|github\.ref|vars\.\w+)", lambda m: f"ctx[{m.group(1)!r}]", expression)
+    source = re.sub(r"((?:needs|steps)\.[\w.]+|github\.ref|vars\.\w+)", lambda m: f"ctx[{m.group(1)!r}]", expression)
     return bool(eval(source.replace('&&', ' and ').replace('||', ' or '), {'ctx': context}))
 
 
@@ -373,6 +373,7 @@ class WorkflowReachesTheRecoveryPath(unittest.TestCase):
         self.jobs = self.workflow['jobs']
 
     def context(self, result, needed='true', ref='refs/heads/dev', production='true'):
+        result = {'index_append': 'false', 'append_pending': 'false', 'semantic_refresh': 'false', **result}
         context = {f'needs.reconcile.outputs.{key}': value for key, value in result.items()}
         context.update({'needs.plan_refresh.outputs.needed': needed, 'github.ref': ref,
                         'vars.SIGNING_USE_PRODUCTION_ENVIRONMENT': production})
@@ -425,7 +426,10 @@ class WorkflowReachesTheRecoveryPath(unittest.TestCase):
 
     def test_a_repair_keeps_the_published_manifest_and_a_refresh_computes_a_new_one(self):
         for job in ('plan_refresh', 'refresh_assistant'):
-            self.assertEqual(self.jobs[job]['env']['REFRESH_WANTED'], '${{ needs.reconcile.outputs.refresh }}')
+            self.assertEqual(self.jobs[job]['env']['REFRESH_WANTED'], '${{ needs.reconcile.outputs.semantic_refresh }}')
+        repair = next(step for step in self.jobs['refresh_assistant']['steps']
+                      if step.get('name') == 'Download the authenticated metadata for repair')
+        self.assertEqual(repair['env']['REFRESH_WANTED'], 'false')
 
     def test_the_production_environment_guard_covers_repairs(self):
         steps = {step.get('name'): step for step in self.jobs['reconcile']['steps']}
@@ -435,6 +439,82 @@ class WorkflowReachesTheRecoveryPath(unittest.TestCase):
                    'vars.SIGNING_USE_PRODUCTION_ENVIRONMENT': 'false'}
         source = re.sub(r"(steps\.[\w.]+|github\.ref|vars\.\w+)", lambda m: f"ctx[{m.group(1)!r}]", guard)
         self.assertTrue(eval(source.replace('&&', ' and ').replace('||', ' or '), {'ctx': context}))
+
+    def test_one_plan_completes_repair_append_and_semantic_work_in_the_same_run(self):
+        cases = (
+            ('repair', False, False, ('true', 'false', 'false', 'false')),
+            ('repair', True, True, ('true', 'true', 'false', 'true')),
+            ('pending', True, True, ('false', 'false', 'true', 'true')),
+            ('pending', True, False, ('false', 'false', 'true', 'false')),
+            ('healthy', True, False, ('false', 'true', 'false', 'false')),
+        )
+        for mode, current, vectors, expected in cases:
+            with self.subTest(mode=mode, vectors=vectors):
+                gh = base.Github(current=current, vectors=vectors, busy=True)
+                latest = gh.get(f'repos/{sync.APP}/releases/latest')
+                manifest = base.app_manifest()
+                manifest['components'].append({'id': 'otzaria-windows-x64'})
+                manifest['installerCapabilities'] = {'deferredLibraryIndex': {
+                    'schemaVersion': 1, 'installers': ['otzaria-windows-x64']}}
+                if mode == 'pending':
+                    latest['assets'].append({'name': sync.RECEIPT})
+                    manifest['components'].append({'id': 'library-index'})
+                get = gh.get
+                with (mock.patch.object(gh, 'get', side_effect=lambda path, **kw:
+                      latest if path == f'repos/{sync.APP}/releases/latest' else get(path, **kw)),
+                      mock.patch.object(sync, 'signing_class', return_value='signed'),
+                      mock.patch.object(sync, 'authenticated_release',
+                          return_value=(recovery.RECOVERABLE if mode == 'repair' else recovery.HEALTHY, manifest),
+                          side_effect=recovery.UntrustedRelease('interrupted append') if mode == 'pending' else None),
+                      mock.patch.object(sync, 'recoverable_manifest', return_value=manifest)):
+                    result = sync.reconcile(gh, read_token='', dispatch_token='t')
+                flags = ('repair', 'index_append', 'append_pending', 'semantic_refresh')
+                self.assertEqual(tuple(result[key] for key in flags), expected)
+                context = self.context(result)
+                plan, publish = self.jobs['plan_refresh'], self.jobs['refresh_assistant']
+                self.assertTrue(evaluate(plan['if'], context))
+                self.assertTrue(evaluate(publish['if'], context))
+                self.assertEqual(plan['permissions'], {'contents': 'read'})
+                self.assertNotIn('environment', plan)
+                self.assertNotIn('secrets.', json.dumps(plan))
+                self.assertNotIn('publish_deferred_library_index.py', json.dumps(plan))
+                for step in plan['steps']:
+                    if step.get('uses') == './.github/actions/setup-flutter' or step.get('run', '').startswith('flutter '):
+                        self.assertFalse(evaluate(step['if'], context))
+                decision = next(step['run'] for step in plan['steps'] if step.get('id') == 'plan')
+                with tempfile.TemporaryDirectory() as temporary:
+                    output = Path(temporary) / 'output'
+                    completed = subprocess.run([shutil.which('bash'), '-c', decision], text=True,
+                        capture_output=True, timeout=10, env={
+                            'PATH': '', 'GITHUB_OUTPUT': str(output), 'RUNNER_TEMP': temporary,
+                            'INDEX_APPEND': result['index_append'], 'APPEND_PENDING': result['append_pending'],
+                            'REPAIR': result['repair']})
+                    self.assertEqual(completed.returncode, 0, completed.stderr)
+                    self.assertEqual(output.read_text(), 'needed=true\n')
+                stages = []
+                step_context = {**context, 'steps.index_append.outputs.needed':
+                    str(result['index_append'] == 'true' or result['append_pending'] == 'true').lower()}
+                for step in publish['steps']:
+                    command = step.get('run', '')
+                    if command.startswith('python3 tool/release/'):
+                        if evaluate(step['if'], step_context):
+                            stages.append(command)
+                    if step.get('uses') == './.github/actions/setup-flutter':
+                        self.assertEqual(evaluate(step['if'], context),
+                                         result['semantic_refresh'] == 'true' or result['index_append'] == 'true')
+                repair_at = [i for i, command in enumerate(stages) if 'assistant-repair' in command]
+                append_at = [i for i, command in enumerate(stages) if 'index-append' in command]
+                semantic_at = [i for i, command in enumerate(stages) if 'assistant-refresh' in command]
+                self.assertEqual(bool(repair_at), result['repair'] == 'true')
+                self.assertEqual(bool(semantic_at), result['semantic_refresh'] == 'true')
+                if result['index_append'] == 'true' or result['append_pending'] == 'true':
+                    self.assertEqual(len(append_at), 2)
+                    if repair_at:
+                        self.assertLess(repair_at[-1], append_at[0])
+                    if semantic_at:
+                        self.assertLess(append_at[-1], semantic_at[0])
+                else:
+                    self.assertEqual(append_at, [])
 
 
 BASH = shutil.which('bash')
@@ -506,7 +586,7 @@ esac
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(self.calls('gh release download')), 3)
-        self.assertTrue(self.calls('flutter pub get'))
+        self.assertEqual(self.calls('flutter pub get'), [])
         self.assertEqual(len(self.calls('dart ')), 2)
         self.assertTrue((self.runner / 'assistant-refresh/otzaria-release-manifest.json.original').is_file())
 
@@ -569,6 +649,26 @@ esac
 
 
 class GitHubClientTimeouts(unittest.TestCase):
+    def test_partial_download_files_are_removed_before_the_next_attempt(self):
+        names = ['SHA256SUMS', 'SHA256SUMS.asc']
+        attempts = []
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+
+            def run(command, **kwargs):
+                attempts.append(1)
+                self.assertFalse(any((directory / name).exists() for name in names))
+                (directory / names[0]).write_bytes(b'incomplete' if len(attempts) == 1 else b'complete')
+                if len(attempts) == 1:
+                    raise subprocess.TimeoutExpired(command, 1)
+                (directory / names[1]).write_bytes(b'signature')
+
+            with mock.patch.object(metadata.subprocess, 'run', run):
+                metadata.GitHub(sleep=lambda seconds: None).download(TAG, directory, iter(names))
+            self.assertEqual((directory / names[0]).read_bytes(), b'complete')
+            self.assertEqual((directory / names[1]).read_bytes(), b'signature')
+        self.assertEqual(len(attempts), 2)
+
     def test_the_download_has_a_timeout_and_is_retried(self):
         calls = []
 
@@ -576,8 +676,8 @@ class GitHubClientTimeouts(unittest.TestCase):
             calls.append(kwargs)
             if len(calls) < 3:
                 raise subprocess.TimeoutExpired(command, 1)
-        with mock.patch.object(metadata.subprocess, 'run', run):
-            metadata.GitHub(sleep=lambda seconds: None).download('tag', Path('.'), ['SHA256SUMS'])
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(metadata.subprocess, 'run', run):
+            metadata.GitHub(sleep=lambda seconds: None).download('tag', Path(temporary), ['SHA256SUMS'])
         self.assertEqual(len(calls), 3)
         self.assertTrue(all(kwargs['timeout'] == metadata.READ_TIMEOUT for kwargs in calls))
 

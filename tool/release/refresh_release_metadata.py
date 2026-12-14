@@ -64,14 +64,20 @@ class GitHub:
             ["gh", "api", f"repos/{self.repository}/releases/{release_id}"], timeout=READ_TIMEOUT), sleep=self.sleep))
 
     def upload(self, tag, path):
-        retry(lambda: subprocess.run(["gh", "release", "upload", tag, "--repo", self.repository,
-                                      "--clobber", str(path)], check=True, timeout=UPLOAD_TIMEOUT), sleep=self.sleep)
+        subprocess.run(["gh", "release", "upload", tag, "--repo", self.repository,
+                        "--clobber", str(path)], check=True, timeout=UPLOAD_TIMEOUT)
 
     def download(self, tag, directory, names):
+        names = tuple(names)
         command = ["gh", "release", "download", tag, "--repo", self.repository, "--dir", str(directory)]
         for name in names:
             command += ["--pattern", name]
-        retry(lambda: subprocess.run(command, check=True, timeout=READ_TIMEOUT), sleep=self.sleep)
+
+        def download():
+            for name in names:
+                (Path(directory) / name).unlink(missing_ok=True)
+            subprocess.run(command, check=True, timeout=READ_TIMEOUT)
+        retry(download, sleep=self.sleep)
 
 
 def _check_original(release, current, original):
@@ -193,11 +199,22 @@ def execute(release, directory, provider, gh):
     listing = directory / UPLOADED_LIST
     listing.unlink(missing_ok=True)
     for path in uploads:
-        gh.upload(release["tag_name"], path)
+        def upload():
+            try:
+                gh.upload(release["tag_name"], path)
+            except (subprocess.SubprocessError, OSError) as error:
+                # An accepted upload can lose its response; confirm it before retrying a destructive clobber.
+                try:
+                    confirm_upload(release["id"], path, gh)
+                except (subprocess.SubprocessError, OSError, ValueError):
+                    raise error
+                return True
+            return False
+        if not retry(upload, sleep=gh.sleep):
+            confirm_upload(release["id"], path, gh)
         # recorded per file so the workflow attests exactly what reached the release, even after a failure
         with listing.open("a", encoding="utf-8", newline="\n") as out:
             out.write(f"{path.name}\n")
-        confirm_upload(release["id"], path, gh)
     if provider is not None:
         verify_published(release, gh, provider)
     return uploads

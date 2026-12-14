@@ -2,6 +2,7 @@ import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_top_bar.dart';
+import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 
 import 'dart:io';
@@ -152,6 +153,7 @@ import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 export 'package:otzaria/pdf_book/utils/pdf_book_layout.dart';
 export 'package:otzaria/pdf_book/utils/pdf_context_menu_builders.dart';
@@ -246,6 +248,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   final FocusNode _searchFieldFocusNode = FocusNode();
   final FocusNode _navigationFieldFocusNode = FocusNode();
   final FocusNode _pdfViewFocusNode = FocusNode();
+  late final FocusRepository _focusRepository;
   late final _pdfTextSelectionActions = PdfTextSelectionActions(
     widget.tab.pdfViewerController,
     isActive: () => mounted && _isPdfVisible,
@@ -302,6 +305,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   int? _interactiveTargetPage;
   bool _pdfViewerSuspended = false;
   bool _bookHasCommentaryLinks = false;
+
+  /// בלי ספר טקסט מלווה (למשל PDF אישי) אין לספר מפרשים בכלל (issue #7150).
+  bool _hasCompanionTextBook = true;
 
   final PdfPaneToggleAnchor _paneToggleAnchor = PdfPaneToggleAnchor();
   final _openingNavPaneSizeDelegate = PdfOpeningNavPaneSizeDelegateProvider();
@@ -624,6 +630,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _pdfViewFocusNode.canRequestFocus = _isActivePane(
       context.read<TabsBloc>().state,
     );
+    // מעבר לכרטיסייה ממקד את הצופה, כדי שהקיצורים יעבדו בלי קליק נוסף.
+    _focusRepository = FocusRepository.of(context);
+    _focusRepository.registerTabContentFocusRequester(widget.tab, () {
+      if (mounted) _pdfViewFocusNode.requestFocus();
+    });
     _pageTurnController = AnimationController(
       vsync: this,
       duration: AppMotion.controller(AppMotion.pageTurn),
@@ -1004,33 +1015,15 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final range = _getCurrentPdfLinesRange();
     if (range == null) return (commentators: const [], links: const []);
 
-    final commentators = <String>{};
-    final links = <otz_links.Link>[];
-
     final source = widget.tab.links;
     if (!identical(source, _contextLinkSource)) {
       _contextLinkSource = source;
       _contextLinkIndex = PdfLinkRangeIndex(source);
     }
-    for (final link in _contextLinkIndex!.overlapping(
-      range.startLine,
-      range.endLine,
-    )) {
-      if (LinkTypes.isDependentTextLink(link.connectionType)) {
-        commentators.add(utils.getTitleFromPath(link.path2));
-        continue;
-      }
-
-      if (link.start == null && link.end == null) {
-        links.add(link);
-      }
-    }
-
-    final sortedCommentators = commentators.toList()..sort();
-
-    return (
-      commentators: sortedCommentators,
-      links: CommentaryService.sortLinksByEraSync(links),
+    return pdfPageMenuContent(
+      _contextLinkIndex!.overlapping(range.startLine, range.endLine),
+      startLine: range.startLine,
+      endLine: range.endLine,
     );
   }
 
@@ -1200,7 +1193,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     return buildPdfContextMenuEntries(
       commentatorChildren: commentatorChildren,
       hasRelevantCommentators: relevantCommentators.isNotEmpty,
-      canSelectCommentators: shouldShowSelectEntry,
+      canSelectCommentators: _hasCompanionTextBook && shouldShowSelectEntry,
       linksEntry: buildPdfLinksContextMenuEntry(
         relevantLinks: relevantLinks,
         showOpenLinksPaneEntry: showOpenLinksPaneEntry,
@@ -1414,7 +1407,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
     return PdfViewerParams(
       isVisible: _isPdfVisible,
-      calculateInitialPageNumber: _pdfFontReloadViewport.initialPage,
+      calculateInitialPageNumber: _initialViewerPage,
       imageCacheBudget: pdfSharedImageBudget,
       // מאזיני ה-controller קוראים את מספר העמוד לפני שהוא מתעדכן, ובפריים
       // האחרון של קפיצה הכותרת והניווט היו נשארים על עמוד ביניים.
@@ -4085,6 +4078,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
       final textBook =
           library.getCompanionBook(widget.tab.book, TextBook) as TextBook?;
+      _hasCompanionTextBook = textBook != null;
 
       if (textBook != null) {
         final provider = LibraryProviderManager.instance.getProviderForBook(
@@ -4212,6 +4206,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _verticalCacheExtent.dispose();
     _searchFieldFocusNode.dispose();
     _navigationFieldFocusNode.dispose();
+    _focusRepository.unregisterTabContentFocusRequester(widget.tab);
     _pdfViewFocusNode.dispose();
     _settingsSub.cancel();
     _libraryReloadSub?.cancel();
@@ -4240,6 +4235,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   static const Duration _kPageMetadataDebounce = Duration(milliseconds: 150);
   Timer? _pageMetadataTimer;
   int? _initialPageNumber; // שמירת מספר העמוד ההתחלתי
+
+  // pdfrx פותח טעינה מחדש באותו מפתח בעמוד ההתחלתי; onDocumentChanged כבר קבע את היעד.
+  int? _initialViewerPage(PdfDocument document, PdfViewerController viewer) =>
+      _pdfFontReloadViewport.initialPage(document, viewer) ??
+      _initialPageNumber;
+
   bool _linksLoading = true; // true עד שטעינת הקישורים מסתיימת
 
   /// טווח השורות והקישורים של העמוד הנוכחי השתנו — בונה מחדש רק את חלונית המפרשים.
@@ -5790,9 +5791,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       ActionButtonData.simple(
         icon: FluentIcons.open_24_regular,
         tooltip: 'פתח כרטיסיית מפרשים',
-        onPressed: () => context.read<TabsBloc>().add(
-          AddTab(PdfCommentatorsTab.of(widget.tab), insertAdjacent: true),
-        ),
+        onPressed: _hasCompanionTextBook
+            ? () => context.read<TabsBloc>().add(
+                AddTab(PdfCommentatorsTab.of(widget.tab), insertAdjacent: true),
+              )
+            : null,
         compact: isCompact,
         actionId: ToolbarActionId.openCommentatorsTab,
       ),
@@ -6212,6 +6215,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         ref: ref,
         book: widget.tab.book,
         index: index,
+        workspaceId: activeWorkspaceIdOf(context),
       );
       if (mounted) {
         UiSnack.show(

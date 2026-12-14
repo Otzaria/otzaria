@@ -60,6 +60,7 @@ class MemoryPersonalNotesSearch extends PersonalNotesSearch {
     PersonalNotesSearchOptions options = const PersonalNotesSearchOptions(),
     PersonalNotesTextQuery? textQuery,
     Set<String>? bookFilter,
+    bool includeTotalWithoutBookFilter = false,
     int offset = 0,
     int limit = 50,
     PersonalNotesSearchRevision? expectedRevision,
@@ -78,15 +79,10 @@ class MemoryPersonalNotesSearch extends PersonalNotesSearch {
     final raw = text.trim().toLowerCase();
     final normalized = raw.isEmpty ? '' : normalizePersonalNotesSearchText(raw);
     int day(DateTime date) => date.year * 10000 + date.month * 100 + date.day;
-    final notes = all.where((note) {
+    final matches = all.where((note) {
       final missing = !note.isBookNote && !note.hasLocation;
       if (options.missingOnly && !missing) return false;
       if (!options.missingOnly && !options.includeMissing && missing) {
-        return false;
-      }
-      if (bookFilter != null &&
-          (!bookFilter.contains(note.bookId) ||
-              (note.isGeneralNote && !options.allowGeneralBookFilter))) {
         return false;
       }
       if (options.tag != null &&
@@ -111,7 +107,15 @@ class MemoryPersonalNotesSearch extends PersonalNotesSearch {
           (normalized.isNotEmpty &&
               normalizePersonalNotesSearchText(note.contentPlain)
                   .contains(normalized));
-    }).toList()..sort(options.sortOrder.compare);
+    }).toList();
+    final notes =
+        (bookFilter == null
+              ? matches
+              : matches.where((note) {
+                  return bookFilter.contains(note.bookId) &&
+                      (!note.isGeneralNote || options.allowGeneralBookFilter);
+                }).toList())
+          ..sort(options.sortOrder.compare);
     return PersonalNotesSearchPage(
       hits: notes
           .skip(offset)
@@ -121,6 +125,9 @@ class MemoryPersonalNotesSearch extends PersonalNotesSearch {
                 PersonalNotesSearchHit(note: note, snippet: note.contentPlain),
           ),
       total: notes.length,
+      totalWithoutBookFilter: includeTotalWithoutBookFilter
+          ? matches.length
+          : null,
       offset: offset,
       revision: revision,
     );

@@ -1,7 +1,20 @@
 import 'package:flutter/foundation.dart';
 
-/// היסטוריית הביקורים בתיקיות הספרייה, כמו בדפדפן; התיקיות נשמרות לפי נתיב
-/// כדי לשרוד טעינה מחדש של עץ הספרייה.
+const _authorMarker = '\u0000';
+
+/// מפתח מקום בהיסטוריה: תיקייה לפי נתיב, או תצוגת ספרי [author] שנפתחה מעליה.
+String libraryPlaceKey(String path, {String? author}) =>
+    author == null ? path : '$path$_authorMarker$author';
+
+({String path, String? author}) parseLibraryPlaceKey(String key) {
+  final marker = key.indexOf(_authorMarker);
+  return marker < 0
+      ? (path: key, author: null)
+      : (path: key.substring(0, marker), author: key.substring(marker + 1));
+}
+
+/// היסטוריית הביקורים בספרייה (תיקיות ותצוגות ספרי מחבר), כמו בדפדפן; המקומות
+/// נשמרים לפי [libraryPlaceKey] כדי לשרוד טעינה מחדש של עץ הספרייה.
 class LibraryNavigationHistory extends ChangeNotifier {
   LibraryNavigationHistory({this.maxDepth = 50});
 
@@ -15,7 +28,7 @@ class LibraryNavigationHistory extends ChangeNotifier {
   bool get canGoBack => _back.isNotEmpty;
   bool get canGoForward => _forward.isNotEmpty;
 
-  /// התיקייה [path] מוצגת. ביקור חדש מבטל את מסלול הקדימה; הגעה ליעד של
+  /// המקום [path] (מפתח מ־[libraryPlaceKey]) מוצג. ביקור חדש מבטל את מסלול הקדימה; הגעה ליעד של
   /// [back] או [forward] אינה ביקור חדש.
   void visit(String path) {
     final current = _current;

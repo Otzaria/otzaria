@@ -5,6 +5,7 @@ import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
 
 // ידית שינוי גודל במסך מגע (סעיף 12, החלטת הבעלים א): הידית גלויה גם כשלא
 // נוגעים בה, ושטח הלחיצה 32 ויוצא החוצה מקצה החלונית; בעכבר שום דבר לא משתנה.
+// מול חלונית מימין הידית לא נכנסת לתוכן גם במגע (#6751).
 
 Widget _app(Widget child, {required bool touch}) => MaterialApp(
   theme: ThemeData(
@@ -60,48 +61,61 @@ void main() {
     expect(_visible(tester), isEmpty);
   });
 
-  testWidgets(
-    'מגע בחלונית צד: הקצה הפנימי של הידית במקומו והיתרה יוצאת החוצה',
-    (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1000, 600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
+  for (final paneOnRight in [true, false]) {
+    testWidgets(
+      'מגע בחלונית צד ${paneOnRight ? 'מימין' : 'משמאל'}: הקצה הפנימי של '
+      'הידית במקומו',
+      (tester) async {
+        tester.view.physicalSize = const Size(1000, 600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-      Future<Rect> handleRect({required bool touch}) async {
-        await tester.pumpWidget(
-          _app(
-            SizedBox(
-              width: 1000,
-              child: AdaptiveSidePane(
-                isOpen: true,
-                paneWidth: 300,
-                minMainContentWidth: 400,
-                isResizable: true,
-                onClose: () {},
-                onPaneWidthChanged: (_) {},
-                mainContent: const SizedBox.expand(),
-                paneContent: const SizedBox.expand(),
+        Future<Rect> handleRect({required bool touch}) async {
+          await tester.pumpWidget(
+            _app(
+              Directionality(
+                textDirection: TextDirection.rtl,
+                child: SizedBox(
+                  width: 1000,
+                  child: AdaptiveSidePane(
+                    isOpen: true,
+                    alignment: paneOnRight
+                        ? AlignmentDirectional.centerEnd
+                        : AlignmentDirectional.centerStart,
+                    paneWidth: 300,
+                    minMainContentWidth: 400,
+                    isResizable: true,
+                    onClose: () {},
+                    onPaneWidthChanged: (_) {},
+                    mainContent: const SizedBox.expand(),
+                    paneContent: const SizedBox.expand(),
+                  ),
+                ),
               ),
+              touch: touch,
             ),
-            touch: touch,
-          ),
-        );
-        await tester.pumpAndSettle();
-        return tester.getRect(find.byType(ResizableDragHandle));
-      }
+          );
+          await tester.pumpAndSettle();
+          return tester.getRect(find.byType(ResizableDragHandle));
+        }
 
-      final mouse = await handleRect(touch: false);
-      final touch = await handleRect(touch: true);
+        final mouse = await handleRect(touch: false);
+        final touch = await handleRect(touch: true);
 
-      expect(mouse.width, 24);
-      expect(touch.width, 32);
-      // החלונית בימין: הקצה הפנימי (הימני של הידית, בתוך החלונית) לא זז,
-      // והתוספת של 8 יוצאת החוצה, אל התוכן.
-      expect(touch.right, mouse.right);
-      expect(touch.left, mouse.left - 8);
-      expect(_visible(tester).keys, [24.0]);
-    },
-  );
+        // בעכבר הידית יוצאת מהחלונית רק עד התוכן, כמו לפני 57347abe7 (#6751).
+        expect(mouse.width, lessThan(24));
+        if (paneOnRight) {
+          // מול חלונית מימין יושב פס הגלילה של התוכן: גם במגע הידית לא
+          // נכנסת לתוכן (#6751, הכרעת Y-PLONI, אפשרות ב).
+          expect(touch, mouse);
+        } else {
+          // משמאל קצה התוכן פנוי: שטח המגע 32, והתוספת יוצאת החוצה, אל התוכן.
+          expect(touch.width, 32);
+          expect(touch.left, mouse.left);
+          expect(touch.right, mouse.left + 32);
+        }
+        expect(_visible(tester).keys, [24.0]);
+      },
+    );
+  }
 }

@@ -76,47 +76,11 @@ begin
   LoadErrorMsg := CustomMessage(Key);
 end;
 
-function IsFingerprintHex(const Value: String): Boolean;
-var
-  I: Integer;
-  C: Char;
-begin
-  Result := False;
-  if Length(Value) <> 40 then
-    exit;
-  for I := 1 to 40 do
-  begin
-    C := Value[I];
-    if not (((C >= '0') and (C <= '9')) or ((C >= 'A') and (C <= 'F'))) then
-      exit;
-  end;
-  Result := True;
-end;
+#include "release_verifier_bundle.iss"
 
-{ ההגדרה בזמן הבנייה היא הטביעות מופרדות ברווח, בפסיק או בנקודה-פסיק. טביעה פגומה אינה
-  מורידה למצב הלא-מחמיר: הטעינה נכשלת. }
 function PreparePins(): Boolean;
-var
-  Raw, Token: String;
-  Parts: TArrayOfString;
-  I: Integer;
 begin
-  Result := False;
-  VerifierPins := '';
-  Raw := '{#PinnedFingerprints}';
-  StringChangeEx(Raw, ',', ' ', True);
-  StringChangeEx(Raw, ';', ' ', True);
-  Parts := StringSplitEx(Raw, [' '], #0, stExcludeEmpty);
-  if GetArrayLength(Parts) = 0 then
-    exit;
-  for I := 0 to GetArrayLength(Parts) - 1 do
-  begin
-    Token := Uppercase(Parts[I]);
-    if not IsFingerprintHex(Token) then
-      exit;
-    VerifierPins := VerifierPins + ' --fingerprint ' + Token;
-  end;
-  Result := True;
+  Result := ReleaseVerifierPins('{#PinnedFingerprints}', VerifierPins);
 end;
 
 function VerifierPath(): String;
@@ -183,18 +147,9 @@ end;
 { כל הארגומנטים המשותפים. כולל --legacy-manifest ו---tag, ולכן כל ריצה בודקת גם שהמניפסט
   הישן מתאים ל-SHA256SUMS ושה-release הוא התג שננעל. }
 function VerifierBaseArgs(): String;
-var
-  Dir: String;
 begin
-  Dir := ExpandConstant('{tmp}\');
-  Result := 'verify' + VerifierPins +
-    ' --sums "' + Dir + SumsAssetName + '"' +
-    ' --sums-sig "' + Dir + SumsSigAssetName + '"' +
-    ' --key "' + Dir + KeyAssetName + '"' +
-    ' --manifest "' + Dir + SignedListAssetName + '"' +
-    ' --manifest-sig "' + Dir + SignedListSigAssetName + '"' +
-    ' --legacy-manifest "' + VerifiedManifestCopy + '"' +
-    ' --tag "' + VerifiedTag + '"';
+  Result := ReleaseVerifierBundleArgs(ExpandConstant('{tmp}'),
+    VerifiedManifestCopy, VerifiedTag, VerifierPins);
 end;
 
 { מחזיר את בתי המניפסט רק אחרי שהמאמת קיבל 0 על ההעתק הפרטי שלהם. SourcePath הוא הקובץ

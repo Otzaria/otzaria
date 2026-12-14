@@ -237,6 +237,12 @@ class PluginSystemDatabase {
         'windows_storage_origin TEXT',
       );
     }
+    if (!cols.any((c) => c['name'] == 'linux_isolated_storage')) {
+      db.execute(
+        'ALTER TABLE plugin_installation ADD COLUMN '
+        'linux_isolated_storage INTEGER NOT NULL DEFAULT 0',
+      );
+    }
     final hasHiddenCol = cols.any((c) => c['name'] == 'hidden_from_tools');
     if (!hasHiddenCol) {
       db.execute(
@@ -316,7 +322,8 @@ class PluginSystemDatabase {
         source_type TEXT NOT NULL DEFAULT 'packaged',
         dev_root_path TEXT,
         user_order INTEGER,
-        windows_storage_origin TEXT
+        windows_storage_origin TEXT,
+        linux_isolated_storage INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -1300,6 +1307,40 @@ class PluginSystemDatabase {
     );
   }
 
+  /// קורא ומעדכן את הרשימה באותה טרנזקציה, גם כשחלונות שונים כותבים.
+  Future<void> updatePluginKVStringList(
+    String pluginId,
+    String namespace,
+    String key,
+    String item, {
+    required bool include,
+  }) {
+    final updatedAt = DateTime.now().toIso8601String();
+    return _enqueueTransaction([
+      if (include)
+        (
+          "INSERT OR IGNORE INTO plugin_kv_store (plugin_id, namespace, key, value_json, updated_at) VALUES (?, ?, ?, '[]', ?)",
+          [pluginId, namespace, key, updatedAt],
+        ),
+      (
+        '''
+        UPDATE plugin_kv_store SET value_json = (
+          SELECT json_group_array(value) FROM (
+            SELECT value FROM json_each(
+              CASE WHEN json_valid(value_json) THEN
+                CASE WHEN json_type(value_json) = 'array' THEN value_json END
+              END
+            ) WHERE type = 'text' AND value <> ?
+            UNION ALL SELECT ? WHERE ?
+          )
+        ), updated_at = ?
+        WHERE plugin_id = ? AND namespace = ? AND key = ?
+        ''',
+        [item, item, include ? 1 : 0, updatedAt, pluginId, namespace, key],
+      ),
+    ]);
+  }
+
   /// מעליו הקריאה רצה ב-isolate: ערך גדול נקרא מהדיסק דף אחר דף ותוקע את ה-UI (#3644).
   static const int maxInlineKVReadBytes = 64 * 1024;
 
@@ -1629,24 +1670,37 @@ class PluginSystemDatabase {
   Future<Map<String, List<Map<String, dynamic>>>> exportPluginAuxData(
     String pluginId,
   ) async {
-    final db = await database;
-    final permissions = db.select(
-      'SELECT permission, granted, granted_at FROM plugin_permission_grant WHERE plugin_id = ?',
-      [pluginId],
-    ).toMapList();
-    final kvStore = db.select(
-      'SELECT namespace, key, value_json, updated_at FROM plugin_kv_store WHERE plugin_id = ?',
-      [pluginId],
-    ).toMapList();
-    final publishedRecords = db.select(
-      'SELECT type, scope, record_key, payload_json, version, created_at, updated_at, expires_at FROM plugin_published_record WHERE plugin_id = ?',
-      [pluginId],
-    ).toMapList();
-    return {
-      'permissions': permissions,
-      'kvStore': kvStore,
-      'publishedRecords': publishedRecords,
-    };
+    await database;
+    // ה-KV והרשומות יכולים להגיע לכמה MB, ופענוח המחרוזות ב-UI תוקע אותו (#6889).
+    return _readInIsolate(_selectPluginAuxData, pluginId);
+  }
+
+  static Map<String, List<Map<String, dynamic>>> _selectPluginAuxData(
+    Database db,
+    String pluginId,
+  ) {
+    // שלוש השאילתות קוראות אותה תמונת מצב גם אם כתיבה מסתיימת במקביל.
+    late Map<String, List<Map<String, dynamic>>> snapshot;
+    withTransaction(db, () {
+      final permissions = db.select(
+        'SELECT permission, granted, granted_at FROM plugin_permission_grant WHERE plugin_id = ?',
+        [pluginId],
+      ).toMapList();
+      final kvStore = db.select(
+        'SELECT namespace, key, value_json, updated_at FROM plugin_kv_store WHERE plugin_id = ?',
+        [pluginId],
+      ).toMapList();
+      final publishedRecords = db.select(
+        'SELECT type, scope, record_key, payload_json, version, created_at, updated_at, expires_at FROM plugin_published_record WHERE plugin_id = ?',
+        [pluginId],
+      ).toMapList();
+      snapshot = {
+        'permissions': permissions,
+        'kvStore': kvStore,
+        'publishedRecords': publishedRecords,
+      };
+    });
+    return snapshot;
   }
 
   /// מייבא רשומות נלוות של תוסף משחזור גיבוי.

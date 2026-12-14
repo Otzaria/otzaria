@@ -261,14 +261,14 @@ class FocusRepository {
     }
   }
 
-  void requestBookContentFocus() {
+  void requestBookContentFocus({bool requestFocus = true}) {
     final node = _currentBookContentFocusNode;
     if (node == null) return;
-    node.requestFocus();
+    if (requestFocus) node.requestFocus();
     setScreenRestorer(
       restore: () {
         final n = _currentBookContentFocusNode;
-        if (n != null && n.canRequestFocus) n.requestFocus();
+        if (n != null && !n.hasFocus && n.canRequestFocus) n.requestFocus();
       },
       canRestore: () => _currentBookContentFocusNode?.canRequestFocus ?? false,
     );

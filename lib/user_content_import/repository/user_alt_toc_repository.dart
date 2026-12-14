@@ -5,7 +5,7 @@ import 'package:otzaria/migration/models/alt_toc_structure.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/text_book/utils/inline_section_markers.dart'
-    show parashaHeadingLabel;
+    show InlineSectionHeadingKind, InlineSectionHeadingRow, parashaHeadingLabel;
 
 typedef UserAltTocRow = ({
   int id,
@@ -233,9 +233,7 @@ class UserAltTocRepository {
 
   /// סימני החלוקה (עלי סימנים/סעיפים) והכותרות המוזרקות של הספר: כותרות
   /// הנושא כמות שהן, וכותרות הפרשה בצורת "פרשת…".
-  Future<
-    ({Map<int, String> markers, List<({int lineIndex, String label})> headings})
-  >
+  Future<({Map<int, String> markers, List<InlineSectionHeadingRow> headings})>
   inlineSectionRows(int bookId) async {
     final db = await _db.database;
     final markers = <int, String>{};
@@ -280,7 +278,12 @@ class UserAltTocRepository {
     return (
       markers: markers,
       headings: [
-        for (final row in ordered) (lineIndex: row.lineIndex, label: row.label),
+        for (final row in ordered)
+          (
+            lineIndex: row.lineIndex,
+            label: row.label,
+            kind: InlineSectionHeadingKind.section,
+          ),
       ],
     );
   }

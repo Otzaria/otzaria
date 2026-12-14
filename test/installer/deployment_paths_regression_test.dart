@@ -96,7 +96,31 @@ void main() {
     expect(prepare, contains("PrepareSplitArchive('library.manifest.json'"));
     expect(
       prepare,
-      contains("PrepareSplitArchive('library_index.manifest.json'"),
+      contains(
+        "if Result and HasSplitArchiveParts(SourceDir, '{#IndexArchiveName}') then",
+      ),
+    );
+    expect(
+      prepare,
+      contains(
+        'Result := PrepareLibraryIndexParts(SourceDir, PreparedIndexArchive);',
+      ),
+    );
+    final indexPrepare = routine(
+      File('installer/deferred_library_index.iss').readAsStringSync(),
+      'function PrepareLibraryIndexParts(',
+    );
+    expect(indexPrepare, isNot(contains('.part-000')));
+    expect(
+      indexPrepare,
+      contains(
+        "Result := PrepareSplitArchive(ManifestPath, '{#IndexArchiveName}',",
+      ),
+    );
+    expect(indexPrepare, contains('#ifdef EmbeddedLibraryIndexParts'));
+    expect(
+      indexPrepare,
+      contains("Result := PrepareSplitArchive('library_index.manifest.json'"),
     );
   });
   test(

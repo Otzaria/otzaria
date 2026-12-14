@@ -290,7 +290,11 @@ class BackupMerge {
     if (m['isSearch'] == true) {
       return _semanticSearchKey(m) ?? 'search:${m['ref']}';
     }
-    return '${_bookIdentityOf(m)}|${m['index']}|${_targetKindOf(m)}';
+    final workspaceId = m['workspaceId'];
+    final base = '${_bookIdentityOf(m)}|${m['index']}|${_targetKindOf(m)}';
+    return workspaceId is String && workspaceId.isNotEmpty
+        ? '$base@ws:$workspaceId'
+        : base;
   }
 
   /// זהות זהה להיסטוריה החיה, כדי שמיזוג לא ידרוס מקום משולחן אחר.

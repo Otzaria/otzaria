@@ -2,8 +2,10 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
+import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/tools/dictionary/dictionary_context_menu_entries.dart';
@@ -13,9 +15,7 @@ import 'package:otzaria/utils/text/global_search_helper.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
-import 'package:otzaria/widgets/misc/direct_link_menu_entries.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
-import 'package:otzaria_icons/otzaria_icons.dart';
 
 /// בחירת טקסט לחיפוש: ללא ניקוד וטעמים, ועם רווחים ומעברי שורה מכווצים.
 class ReaderMenuSelection {
@@ -161,10 +161,9 @@ class ReaderMenuSelection {
   }
 }
 
-/// שורת פעולות לטקסט הראשי: חיפוש, העתקה, שיתוף (כש-[onShare] ניתן: מובייל),
-/// הערה וקישור.
+/// שורת האייקונים של הטקסט הראשי; שיתוף מוצג כש-[onShare] ניתן (מובייל).
 /// [selectedText] מועתק כפי שהוצג; [sourceSelectedText] משמש להדגשה במקור.
-AppContextMenuEntry buildReaderIconRow({
+AppContextMenuEntry buildTextBookActionsRow({
   required BuildContext context,
   required ReaderMenuSelection selection,
   required Book book,
@@ -178,102 +177,144 @@ AppContextMenuEntry buildReaderIconRow({
   VoidCallback? onShare,
 }) {
   final bookId = book.id;
-  return AppContextMenuEntry.iconRow([
-    buildSearchAllBooksIconAction(
-      selection: selection,
-      onTap: () =>
-          openGlobalSearch(context, selection.cleaned, insertAdjacent: true),
-    ),
-    AppContextMenuIconAction(
-      label: 'העתקה',
-      icon: FluentIcons.copy_24_regular,
-      enabled: selectedText?.trim().isNotEmpty == true,
-      onTap: onCopy,
-    ),
-    if (onShare != null)
-      AppContextMenuIconAction(
-        label: 'שיתוף',
-        icon: OtzariaIcons.document_share_24_regular,
-        enabled: selectedText?.trim().isNotEmpty == true,
-        onTap: onShare,
-      ),
-    AppContextMenuIconAction(
-      label: 'הערה',
-      icon: FluentIcons.note_add_24_regular,
-      onTap: onAddNote,
-    ),
-    if (bookId != null)
-      AppContextMenuIconAction(
-        label: 'קישור',
-        icon: OtzariaIcons.link_24_regular,
-        submenuBuilder: () => buildDirectLinkSubmenuActions(
-          bookId: bookId,
-          source: book.source,
-          index: paragraphIndex,
-          selectedText: sourceSelectedText,
-          markSelection: markSelection,
-          protection: () async => protection,
-        ),
-      ),
-  ]);
-}
-
-/// פעולת חיפוש בכל הספרים; [enabled] נקבע לפי הבחירה אם לא סופק.
-AppContextMenuIconAction buildSearchAllBooksIconAction({
-  required ReaderMenuSelection selection,
-  required VoidCallback onTap,
-  bool? enabled,
-}) {
-  return AppContextMenuIconAction(
-    label: 'חיפוש',
-    tooltip: selection.hasText
-        ? 'חיפוש "${selection.quote(14)}" בכל הספרים'
-        : 'חיפוש בכל הספרים',
-    icon: FluentIcons.library_24_regular,
-    enabled: enabled ?? selection.hasText,
-    onTap: onTap,
+  return buildReaderActionsRow(
+    selection: selection,
+    onSearchAllBooks: () =>
+        openGlobalSearch(context, selection.cleaned, insertAdjacent: true),
+    copyEnabled: selectedText?.trim().isNotEmpty == true,
+    onCopy: onCopy,
+    onShare: onShare,
+    onAddNote: onAddNote,
+    linkAction: bookId == null
+        ? null
+        : buildReaderDirectLinkAction(
+            bookId: bookId,
+            source: book.source,
+            index: paragraphIndex,
+            selectedText: sourceSelectedText,
+            markSelection: markSelection,
+            protection: () async => protection,
+          ),
   );
 }
 
+/// תווית "חיפוש בספר" של קורא טקסט: מצטטת את הבחירה כשיש כזו.
+String readerSearchInBookLabel(ReaderMenuSelection selection) =>
+    selection.hasText ? 'חפש "${selection.quote(10)}" בספר זה' : 'חיפוש';
+
+/// The links listed in a paragraph's "קישורים" submenu: [links] without the
+/// one already shown by the direct source item.
+List<Link> paragraphLinksMenuVisibleLinks(
+  List<Link> links,
+  Link? displayedSourceLink,
+) {
+  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
+  if (sourceIdentity == null) return links;
+  return links
+      .where((link) => _isParagraphLinkMenuVisible(link, sourceIdentity))
+      .toList();
+}
+
+bool _isParagraphLinkMenuVisible(Link link, String? sourceIdentity) =>
+    sourceIdentity == null || link.contentIdentityKey != sourceIdentity;
+
+/// Whether the "קישורים" row has anything to open: a link beyond the source
+/// item, or links still loading. Otherwise the row is shown disabled.
+bool hasParagraphLinksMenuItems({
+  required List<Link> links,
+  required bool isLoading,
+  Link? displayedSourceLink,
+}) {
+  if (isLoading) return true;
+  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
+  return links.any(
+    (link) => _isParagraphLinkMenuVisible(link, sourceIdentity),
+  );
+}
+
+/// Whether the links row should open the sidebar directly when its only link
+/// is already available as the direct source entry.
+bool shouldOpenLinksPaneDirectly({
+  required List<Link> links,
+  required bool isLoading,
+  required bool canOpenLinksPane,
+  required Link? displayedSourceLink,
+}) {
+  if (isLoading ||
+      !canOpenLinksPane ||
+      links.isEmpty ||
+      displayedSourceLink == null) {
+    return false;
+  }
+  return paragraphLinksMenuVisibleLinks(links, displayedSourceLink).isEmpty;
+}
+
+/// קישורי הפסקה בקבוצות של מקורות, הפניות מעוגנות ושאר הקישורים.
+/// סדר הקישורים בתוך כל קבוצה נשמר.
+@visibleForTesting
+List<List<Link>> groupParagraphLinks(List<Link> links) {
+  final groups = <List<Link>>[[], [], []];
+  for (final link in links) {
+    groups[_paragraphLinkGroup(link)].add(link);
+  }
+  return groups;
+}
+
+int _paragraphLinkGroup(Link link) {
+  final type = LinkTypes.normalize(link.connectionType);
+  // הצהרות הבסיס חלקיות, ולכן SOURCE מחוץ למשפחה נשאר בשאר הקישורים.
+  if (type == LinkTypes.source) return link.declaredBase == false ? 2 : 0;
+  // עוגן בצד המקושר לבדו אינו מוכיח שהפסקה הנוכחית מצטטת את היעד.
+  final citesHere =
+      type == LinkTypes.linker &&
+      (link.anchorStart != null || link.anchorSpans.isNotEmpty);
+  return citesHere ? 1 : 2;
+}
+
 /// The children of a paragraph's "קישורים" submenu: [openPaneEntry], when
-/// given, then one entry per link. While the links of the paragraph are
+/// given, then the links in [groupParagraphLinks] order, with a divider
+/// between non-empty groups. While the links of the paragraph are
 /// still loading and none is known yet, a disabled "loading" entry.
 /// [displayedSourceLink] is already reachable through the direct source item;
 /// only that exact target, range and library are omitted from this submenu.
 List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required List<Link> links,
   required bool isLoading,
-  required bool removeNikud,
-  required bool removePunctuation,
-  required double maxFontSize,
+  bool? removeNikud,
+  bool? removePunctuation,
+  double? maxFontSize,
   required void Function(Link link) onOpenLink,
   AppContextMenuEntry? openPaneEntry,
   Link? displayedSourceLink,
 }) {
-  if (links.isEmpty) {
+  final visibleLinks = paragraphLinksMenuVisibleLinks(
+    links,
+    displayedSourceLink,
+  );
+  if (visibleLinks.isEmpty) {
     return isLoading
         ? const [AppContextMenuEntry(label: 'טוען קישורים…', enabled: false)]
         : const <AppContextMenuEntry>[];
   }
-  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
-  final visibleLinks = sourceIdentity == null
-      ? links
-      : links
-            .where((link) => link.contentIdentityKey != sourceIdentity)
-            .toList();
+  final groups = groupParagraphLinks(
+    visibleLinks,
+  ).where((group) => group.isNotEmpty).toList();
   return [
     if (openPaneEntry != null) ...[
       openPaneEntry,
-      if (visibleLinks.isNotEmpty) const AppContextMenuEntry.divider(),
+      const AppContextMenuEntry.divider(),
     ],
-    for (final link in visibleLinks)
-      buildLinkContextMenuEntry(
-        link: link,
-        removeNikud: removeNikud,
-        removePunctuation: removePunctuation,
-        maxFontSize: maxFontSize,
-        onTap: () => onOpenLink(link),
-      ),
+    for (var i = 0; i < groups.length; i++) ...[
+      if (i > 0) const AppContextMenuEntry.divider(),
+      for (final link in groups[i])
+        buildLinkContextMenuEntry(
+          link: link,
+          removeNikud: removeNikud,
+          removePunctuation: removePunctuation,
+          maxFontSize: maxFontSize,
+          onTap: () => onOpenLink(link),
+        ),
+    ],
   ];
 }
 

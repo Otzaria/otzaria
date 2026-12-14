@@ -11,7 +11,7 @@ import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/theme/app_tokens.dart';
-import 'package:pdf/pdf.dart';
+import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 
@@ -228,5 +228,34 @@ void main() {
     expect(tester.widget<PdfViewer>(viewer).controller, same(controller));
     await doubleClick(tester, const Offset(636, 375));
     expect(openedPages, [1]);
+  });
+
+  // #7198: החלפת מסמך (טעינת גופנים חסרים) מאפסת את הפריסה עד onViewerReady.
+  testWidgets('החלפת המסמך באותו צפיין לא קוראת לפריסה שאופסה', (tester) async {
+    await pumpPreview(tester, longBook, TextDirection.rtl, []);
+    expect(thumb, findsOneWidget);
+    final listenable = PdfFontFallback.documentRef(
+      longBook.path,
+    ).resolveListenable();
+    final replacement = (await tester.runAsync(
+      () => PdfDocument.openFile(longBook.path),
+    ))!;
+
+    final controller = tester.widget<PdfViewer>(viewer).controller!;
+    listenable.setDocument(replacement);
+    // בנייה מחדש של הסרגל לפני שהצפיין פורס שוב את המסמך החדש.
+    final builders = find.byWidgetPredicate(
+      (w) => w is ListenableBuilder && identical(w.listenable, controller),
+    );
+    for (final element in tester.elementList(builders)) {
+      element.markNeedsBuild();
+    }
+    for (var i = 0; i < 20; i++) {
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(thumb, findsOneWidget);
   });
 }

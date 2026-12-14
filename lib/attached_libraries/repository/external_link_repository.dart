@@ -456,6 +456,23 @@ class ExternalLinkRepository {
     required int? categoryId,
     required BookSource source,
   }) async {
+    final targets = await commentatorTargets(
+      title: title,
+      categoryId: categoryId,
+      source: source,
+    );
+    return {
+      for (final entry in targets.entries)
+        entry.key: {for (final target in entry.value) target.source},
+    };
+  }
+
+  /// כל ספרי היעד המזוהים בקישורים חוצי-מסדים, לפי הכותרת המוצגת.
+  Future<Map<String, Set<LinkTargetIdentity>>> commentatorTargets({
+    required String title,
+    required int? categoryId,
+    required BookSource source,
+  }) async {
     if (!source.isUser) {
       await AttachedLibraryRegistry.waitForPortablePaths();
     }
@@ -471,7 +488,7 @@ class ExternalLinkRepository {
     ]);
     final future =
         _commentatorSourcesCache.remove(key) ??
-        _readCommentatorSources(title, categoryId, source);
+        _readCommentatorTargets(title, categoryId, source);
     _commentatorSourcesCache[key] = future;
     if (_commentatorSourcesCache.length > _forwardCacheSize) {
       _commentatorSourcesCache.remove(_commentatorSourcesCache.keys.first);
@@ -489,19 +506,22 @@ class ExternalLinkRepository {
   }
 
   final _commentatorSourcesCache =
-      <String, Future<Map<String, Set<BookSource>>>>{};
+      <String, Future<Map<String, Set<LinkTargetIdentity>>>>{};
 
-  Future<Map<String, Set<BookSource>>> _readCommentatorSources(
+  Future<Map<String, Set<LinkTargetIdentity>>> _readCommentatorTargets(
     String title,
     int? categoryId,
     BookSource source,
   ) async {
-    final result = <String, Set<BookSource>>{};
+    final result = <String, Set<LinkTargetIdentity>>{};
     for (final row in await _forwardBookRows(title, categoryId, source)) {
       if (!LinkTypes.isDependentTextLink(row.connectionType)) continue;
       final target = BookSource.tryParse(row.targetWireKey);
       if (target != null) {
-        result.putIfAbsent(row.targetTitle, () => {}).add(target);
+        result.putIfAbsent(row.targetTitle, () => {}).add((
+          source: target,
+          bookId: row.targetBookId,
+        ));
       }
     }
     for (final row in await _reverseRows(
@@ -510,9 +530,10 @@ class ExternalLinkRepository {
       source,
       connectionType: LinkTypes.source,
     )) {
-      result
-          .putIfAbsent(row.sourceTitle, () => {})
-          .add(BookSource.attached(row.sourceSlug));
+      result.putIfAbsent(row.sourceTitle, () => {}).add((
+        source: BookSource.attached(row.sourceSlug),
+        bookId: row.sourceBookId,
+      ));
     }
     return result;
   }

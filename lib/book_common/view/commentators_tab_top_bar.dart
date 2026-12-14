@@ -27,6 +27,7 @@ KeyEventResult handleCommentatorsTabShortcuts(
   required VoidCallback onPrevMinor,
   required VoidCallback onNextMinor,
   required VoidCallback onNextMajor,
+  required VoidCallback onToggleAllExpanded,
 }) {
   if (ShortcutHelper.shouldIgnoreWhileEditing(event)) {
     return KeyEventResult.ignored;
@@ -40,6 +41,7 @@ KeyEventResult handleCommentatorsTabShortcuts(
       ('key-shortcut-prev-segment', onPrevMinor),
       ('key-shortcut-next-segment', onNextMinor),
       ('key-shortcut-next-toc', onNextMajor),
+      (ShortcutValidator.toggleAllCommentariesKey, onToggleAllExpanded),
       (
         ShortcutValidator.zoomInKey,
         () => onZoom(readingFontSizeStep),
@@ -60,6 +62,30 @@ KeyEventResult handleCommentatorsTabShortcuts(
     }
   }
   return KeyEventResult.ignored;
+}
+
+/// קיצור "הרחב/כווץ את כל המפרשים" בחלונית מפרשים שבפוקוס (issue #6836).
+/// null כשהאירוע אינו הקיצור, כדי שהטיפול הרגיל של החלונית ימשיך.
+KeyEventResult? toggleAllCommentariesShortcut(
+  KeyEvent event,
+  VoidCallback onToggleAllExpanded,
+) {
+  final shortcut =
+      ShortcutValidator.getShortcutValue(
+        ShortcutValidator.toggleAllCommentariesKey,
+      ) ??
+      '';
+  if (shortcut.isEmpty || !ShortcutHelper.matchesShortcut(event, shortcut)) {
+    return null;
+  }
+  // matchesShortcut already filters ordinary typing while editing. For a
+  // configured modified shortcut, also leave the editor in control, but only
+  // after the key actually matched so unrelated panel keystrokes stay cheap.
+  if (ShortcutHelper.isEditingText) {
+    return null;
+  }
+  onToggleAllExpanded();
+  return KeyEventResult.handled;
 }
 
 /// The top bar of a commentators tab, for text and PDF books: the side pane

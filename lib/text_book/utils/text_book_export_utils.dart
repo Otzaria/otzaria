@@ -61,14 +61,23 @@ List<String> textBookExportLines(
   return lines;
 }
 
-/// תוכן קובץ הטקסט של ייצוא ספר שלם. בקובץ טקסט אין שבירת שורות לשמור מפניה,
-/// ולכן המקף נשאר רגיל; ב-Word מחבר המילים נשאר.
-String createTextBookTextExport(TextBookExportRequest request) =>
-    request.rawContent.isEmpty
-    ? ''
-    : withoutDivineNameJoiners(
-        textBookExportLines(request, stripHtml: true).join('\n'),
-      );
+/// ייצוא ספר שלם לטקסט. כל הערה יוצאת אחרי השורה שלה עם סימן המקור.
+String createTextBookTextExport(TextBookExportRequest request) {
+  if (request.rawContent.isEmpty && request.bookNotes.isEmpty) return '';
+  final text = StringBuffer();
+  final lines = textBookExportLines(request, stripHtml: false);
+  for (final (index, html) in lines.indexed) {
+    if (index != 0) text.writeln();
+    final notes = bookNotesForExport(html);
+    text.write(stripHtmlIfNeeded(stripBookNotesForExport(html, notes)).trim());
+    for (final note in notes) {
+      text
+        ..writeln()
+        ..write(bookNotePlainText(html, note));
+    }
+  }
+  return withoutDivineNameJoiners(text.toString());
+}
 
 /// מנקה שם ספר כך שיהיה תקין כשם קובץ במערכות הקבצים הנתמכות.
 String sanitizeTextBookExportFileName(String value) {

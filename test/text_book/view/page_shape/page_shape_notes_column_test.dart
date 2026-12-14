@@ -14,6 +14,9 @@ import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/reports/view_scope.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
@@ -182,6 +185,7 @@ void main() {
           BlocProvider<NavigationBloc>.value(value: navigation),
         ],
         child: MaterialApp(
+          navigatorKey: navigatorKey,
           home: Scaffold(
             body: PageShapeScreen(
               openBookCallback: (_) {},
@@ -270,7 +274,7 @@ void main() {
     SelectableRegion selectionRegion() => tester.widget<SelectableRegion>(
       find.descendant(
         of: notesViewer(),
-        matching: find.byType(SelectableRegion),
+        matching: find.bySubtype<SelectableRegion>(),
       ),
     );
     selectionRegion().onSelectionChanged?.call(
@@ -288,17 +292,22 @@ void main() {
     await tester.pumpAndSettle();
     await openNoteMenu();
     await tester.tap(find.text('דווח על טעות בספר'));
-    await _pumpUntil(
-      tester,
-      () => find.byType(TabbedReportDialog).evaluate().isNotEmpty,
+    // להערה אין הצעת תיקון, ולכן אין טופס דיווח אלא הודעה.
+    final unavailable = find.text(
+      reportText(
+        tester.element(notesViewer()),
+        ReportMessages.correctionUnavailable,
+      ),
     );
-    final dialog = tester.widget<TabbedReportDialog>(
-      find.byType(TabbedReportDialog),
-    );
-    expect(dialog.bookTitle, bookTitle);
-    expect(dialog.currentLineNumber, 8);
-    expect(dialog.selectedText, 'ב הערה על שורה ח');
-    Navigator.of(tester.element(find.byType(TabbedReportDialog))).pop();
+    for (var i = 0; i < 100 && unavailable.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.byType(TabbedReportDialog), findsNothing);
+    expect(unavailable, findsOneWidget);
+    UiSnack.hide();
     await tester.pumpAndSettle();
 
     bloc.publish((bloc.state as TextBookLoaded).copyWith(selectedIndex: 0));

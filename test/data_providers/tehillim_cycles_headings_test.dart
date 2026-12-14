@@ -115,7 +115,10 @@ void main() {
       }
       expect(marks.headings.keys, unorderedEquals(expected.keys));
       for (final entry in expected.entries) {
-        expect(marks.headings[entry.key], unorderedEquals(entry.value));
+        expect(
+          marks.headings[entry.key]!.map((heading) => heading.label),
+          unorderedEquals(entry.value),
+        );
       }
       expect(
         DatabaseLibraryProvider.loadInlineSectionMarksForTesting(

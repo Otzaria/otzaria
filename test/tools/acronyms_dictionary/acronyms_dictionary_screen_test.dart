@@ -74,9 +74,9 @@ const _letters = 'אבגדהוזחטיכלמנסעפצקרשת';
 
 void main() {
   testWidgets('מילון אמיתי: סדר שקול ונרמול יחיד לכל שאילתה', (tester) async {
-    final raw =
-        jsonDecode(File('assets/Acronyms.json').readAsStringSync())
-            as Map<String, dynamic>;
+    final raw = jsonDecode(
+      File('assets/Acronyms.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     final data = raw.map(
       (key, value) => MapEntry(key, (value as List).cast<String>()),
     );
@@ -194,6 +194,48 @@ void main() {
       ),
     );
   }
+
+  testWidgets('תרי"ד (issue #7125): המספר מוצג בכתיב אחד והפירוש האמיתי נשאר', (
+    tester,
+  ) async {
+    final raw = jsonDecode(
+      File('assets/Acronyms.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    await pumpScreen(
+      tester,
+      DictionaryLookupRepository(
+        loadAcronyms: () async =>
+            raw.map((k, v) => MapEntry(k, (v as List).cast<String>())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'תרי"ד');
+    await tester.pumpAndSettle();
+
+    expect(find.text('שש מאות וארבעה עשר'), findsOneWidget);
+    expect(find.text('שש מאות וארבע עשרה'), findsNothing);
+    expect(find.text('תוספת רי"ד'), findsOneWidget);
+  });
+
+  testWidgets('חיפוש לפי כתיב מספר חלופי מציג את הפירוש פעם אחת', (
+    tester,
+  ) async {
+    final repository = DictionaryLookupRepository();
+    await tester.runAsync(repository.ensureAcronymsLoaded);
+    await pumpScreen(tester, repository);
+    await tester.pumpAndSettle();
+
+    for (final query in ['שש מאות וארבע עשר', 'שש מאות וארבע עשרה']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pumpAndSettle();
+
+      final result = find.byType(AcronymResultCard);
+      expect(result, findsOneWidget);
+      final card = tester.widget<AcronymResultCard>(result);
+      expect(card.acronym, 'תרי"ד');
+      expect(card.meanings, ['שש מאות וארבעה עשר', 'תוספת רי"ד']);
+    }
+  });
 
   testWidgets('כשל בטעינה מציג שגיאה עם ניסיון חוזר, והניסיון טוען', (
     tester,

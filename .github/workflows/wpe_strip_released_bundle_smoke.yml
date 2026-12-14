@@ -43,7 +43,7 @@ jobs:
           persist-credentials: false
 
       - name: Install ELF tools and virtual desktop
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq binutils xvfb
+        run: sudo bash "$GITHUB_WORKSPACE/tool/ci/apt_get_update.sh" -qq && sudo apt-get install -y -qq binutils xvfb
 
       - name: Download and checksum-verify the immutable historical release
         shell: bash

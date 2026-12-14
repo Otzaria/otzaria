@@ -118,24 +118,25 @@ void main() {
     expect(result, ['ראשון', 'אחרון', kNotesCommentatorTitle]);
   });
 
-  test('קישורי הקטע משמרים את שורת המקור ומסירים רק הופעות כפולות', () {
+  test('בבחירת כותרת אותו יעד משורות מקור שונות מוצג פעם אחת (#7156)', () {
     final first = _link(2, 'יעד', 'reference');
     final last = _link(4, 'יעד', 'reference');
+    final other = _link(4, 'אחר', 'reference');
     final outside = _link(5, 'בחוץ', 'reference');
     final links = paragraphReferenceLinks(
       paragraphIndex: 0,
       endIndex: 3,
       linksByLine: {
         2: [first, _link(2, 'מפרש', 'commentary')],
-        4: [last],
+        4: [last, other],
         5: [outside],
       },
-      queriedLinks: [first, last],
+      queriedLinks: [first, last, other],
     );
 
     expect(links, hasLength(2));
-    expect(links, containsAll([same(first), same(last)]));
-    expect(links.map((link) => link.index1), unorderedEquals([2, 4]));
+    expect(links, containsAll([same(first), same(other)]));
+    expect(links, isNot(contains(same(last))));
     expect(links, isNot(contains(outside)));
   });
 

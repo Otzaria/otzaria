@@ -1599,4 +1599,236 @@ Future<void> main() async {
       expect(stopwatch.elapsedMilliseconds, lessThan(300));
     });
   });
+
+  group('פסק — רווח יחיד (#6935)', () {
+    // קלט → פלט זהה ל-removeVolwels ול-removeTeamim (אין ניקוד וטעמים).
+    const shared = {
+      'א ׀ ב': 'א ב',
+      'א׀ב': 'א ב',
+      'א׀': 'א ',
+      '׀': ' ',
+      'א&thinsp;<small>׀</small>&thinsp;ב': 'א<small> </small>ב',
+      'א&thinsp;<b>׀</b> ב': 'א<b></b> ב',
+      'א\u2009׀\u2009ב': 'א ב',
+      'א־׀ב': 'א ב',
+      'א׀׀ב': 'א ב',
+      'א ׀ ׀ ב': 'א ב',
+      'א&nbsp;׀&nbsp;ב': 'א&nbsp;ב',
+      'א\u00A0׀ ב': 'א\u00A0ב',
+      'אל ׀ שמעה': 'אל שמעה',
+    };
+
+    test('removeVolwels: רצף עם פסק הופך לרווח יחיד', () {
+      for (final MapEntry(key: input, value: expected) in shared.entries) {
+        expect(removeVolwels(input), expected, reason: input);
+      }
+      expect(removeVolwels('אֲ ׀ בַ֣'), 'א ב');
+      expect(removeVolwels('א |׀ ב'), 'א ב');
+    });
+
+    test('removeTeamim: רצף עם פסק הופך לרווח יחיד והניקוד נשמר', () {
+      for (final MapEntry(key: input, value: expected) in shared.entries) {
+        expect(removeTeamim(input), expected, reason: input);
+      }
+      expect(removeTeamim('אֲ ׀ בַ֣'), 'אֲ בַ');
+      // | אינו רווח בהסרת טעמים בלבד; מקף כן.
+      expect(removeTeamim('א |׀ ב'), 'א | ב');
+      expect(removeTeamim('אֲ־׀בְ'), 'אֲ בְ');
+    });
+
+    test('תגים שומרים מאפיינים ופסק אינו חוצה מעבר שורה', () {
+      for (final clean in [removeVolwels, removeTeamim]) {
+        expect(
+          clean('א&thinsp;<small title="x> ׀ y">׀</small>&thinsp;ב'),
+          'א<small title="x> ׀ y"> </small>ב',
+        );
+        for (final boundary in ['<br>', '<BR />', '</p><p>', '<hr>']) {
+          expect(clean('א $boundary׀ ב'), 'א $boundary ב');
+        }
+      }
+    });
+
+    test('רווחי HTML מספריים מסביב לפסק שקולים לישויות בשמן', () {
+      for (final clean in [removeVolwels, removeTeamim]) {
+        expect(clean('א&#8201;<b>׀</b>&#x2009;ב'), 'א<b> </b>ב');
+        expect(clean('א&#xA0;<b>׀</b>&#160;ב'), 'א&#xA0;<b></b>ב');
+      }
+    });
+
+    test('היסטים קיימים נשמרים גם בתג קישור עם סימני פיסוק', () {
+      const anchor = '<a href="x>y|z">';
+      const source = 'א&thinsp;$anchor׀</a>&thinsp;ב';
+      const expected = 'א$anchor </a>ב';
+      final map = List<int>.generate(source.length, (i) => 50 + 3 * i);
+
+      expect(removeVolwels(source, sourceOffsets: map), expected);
+      expect(map, [
+        50,
+        for (var i = 0; i < anchor.length; i++)
+          50 + 3 * (source.indexOf(anchor) + i),
+        50 + 3 * source.indexOf('׀'),
+        for (var i = 0; i < 4; i++) 50 + 3 * (source.indexOf('</a>') + i),
+        50 + 3 * (source.length - 1),
+      ]);
+    });
+
+    test('removeMarks לפי הדגלים', () {
+      for (final input in [...shared.keys, 'אֲ ׀ בַ֣', 'א |׀ ב']) {
+        expect(
+          removeMarks(input, nikud: true, teamim: true),
+          removeVolwels(input),
+          reason: input,
+        );
+        expect(
+          removeMarks(input, nikud: false, teamim: true),
+          removeTeamim(input),
+          reason: input,
+        );
+      }
+      // הפסק שייך לטעמים: הסרת ניקוד בלבד משאירה אותו.
+      expect(removeMarks('אֲ ׀ בַ֣', nikud: true, teamim: false), 'א ׀ ב֣');
+      expect(removeMarks('אֲ ׀ ב', nikud: false, teamim: false), 'אֲ ׀ ב');
+    });
+
+    test('שורות אמיתיות מדניאל', () {
+      // דניאל ד, כ: פסק ב-<small> בין שני &thinsp;.
+      const daniel4 =
+          '(כ) וְדִ֣י חֲזָ֣ה מַלְכָּ֡א עִ֣יר וְקַדִּ֣ישׁ '
+          'נָחִ֣ת&thinsp;<small>׀</small>&thinsp;מִן־שְׁמַיָּ֡א וְאָמַר֩ '
+          'גֹּ֨דּוּ אִֽילָנָ֜א וְחַבְּל֗וּהִי בְּרַ֨ם עִקַּ֤ר '
+          'שׇׁרְשׁ֙וֹהִי֙ בְּאַרְעָ֣א שְׁבֻ֔קוּ וּבֶאֱסוּר֙ דִּֽי־פַרְזֶ֣ל '
+          'וּנְחָ֔שׁ בְּדִתְאָ֖א דִּ֣י בָרָ֑א וּבְטַ֧ל שְׁמַיָּ֣א '
+          'יִצְטַבַּ֗ע וְעִם־חֵיוַ֤ת בָּרָא֙ חֲלָקֵ֔הּ עַ֛ד דִּֽי־שִׁבְעָ֥ה '
+          'עִדָּנִ֖ין יַחְלְפ֥וּן עֲלֽוֹהִי׃';
+      expect(
+        removeVolwels(daniel4),
+        '(כ) ודי חזה מלכא עיר וקדיש נחת<small> </small>מן שמיא ואמר גדו '
+        'אילנא וחבלוהי ברם עקר שרשוהי בארעא שבקו ובאסור די פרזל ונחש '
+        'בדתאא די ברא ובטל שמיא יצטבע ועם חיות ברא חלקה עד די שבעה עדנין '
+        'יחלפון עלוהי',
+      );
+      expect(
+        removeTeamim(daniel4),
+        '(כ) וְדִי חֲזָה מַלְכָּא עִיר וְקַדִּישׁ נָחִת<small> '
+        '</small>מִן שְׁמַיָּא וְאָמַר גֹּדּוּ אִילָנָא וְחַבְּלוּהִי '
+        'בְּרַם עִקַּר שׇׁרְשׁוֹהִי בְּאַרְעָא שְׁבֻקוּ וּבֶאֱסוּר דִּי '
+        'פַרְזֶל וּנְחָשׁ בְּדִתְאָא דִּי בָרָא וּבְטַל שְׁמַיָּא '
+        'יִצְטַבַּע וְעִם חֵיוַת בָּרָא חֲלָקֵהּ עַד דִּי שִׁבְעָה '
+        'עִדָּנִין יַחְלְפוּן עֲלוֹהִי׃',
+      );
+      expect(removeVolwels(daniel4), contains('נחת<small> </small>מן שמיא'));
+
+      // דניאל ב, כד: פסק ב-<b> אחרי &thinsp; בודד; רצף &nbsp; בלי פסק נשמר.
+      const daniel2 =
+          '(כד) כׇּל־קֳבֵ֣ל דְּנָ֗ה דָּֽנִיֵּאל֙ עַ֣ל עַל־אַרְי֔וֹךְ דִּ֚י '
+          'מַנִּ֣י מַלְכָּ֔א לְהוֹבָדָ֖ה לְחַכִּימֵ֣י בָבֶ֑ל '
+          'אֲזַ֣ל&thinsp;<b>׀</b> וְכֵ֣ן אֲמַר־לֵ֗הּ לְחַכִּימֵ֤י בָבֶל֙ '
+          'אַל־תְּהוֹבֵ֔ד הַעֵ֙לְנִי֙ קֳדָ֣ם מַלְכָּ֔א וּפִשְׁרָ֖א '
+          'לְמַלְכָּ֥א אֲחַוֵּֽא׃&nbsp;<span '
+          'class="mam-spi-samekh">{ס}</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;';
+      expect(
+        removeVolwels(daniel2),
+        '(כד) כל קבל דנה דניאל על על אריוך די מני מלכא להובדה לחכימי בבל '
+        'אזל<b></b> וכן אמר לה לחכימי בבל אל תהובד העלני קדם מלכא ופשרא '
+        'למלכא אחוא&nbsp;<span '
+        'class="mam-spi-samekh">{ס}</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;',
+      );
+      expect(
+        removeTeamim(daniel2),
+        '(כד) כׇּל קֳבֵל דְּנָה דָּנִיֵּאל עַל עַל אַרְיוֹךְ דִּי מַנִּי '
+        'מַלְכָּא לְהוֹבָדָה לְחַכִּימֵי בָבֶל אֲזַל<b></b> וְכֵן אֲמַר '
+        'לֵהּ לְחַכִּימֵי בָבֶל אַל תְּהוֹבֵד הַעֵלְנִי קֳדָם מַלְכָּא '
+        'וּפִשְׁרָא לְמַלְכָּא אֲחַוֵּא׃&nbsp;<span '
+        'class="mam-spi-samekh">{ס}</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;',
+      );
+      for (final line in [daniel4, daniel2]) {
+        for (final cleaned in [removeVolwels(line), removeTeamim(line)]) {
+          expect(cleaned, isNot(contains('׀')));
+          expect(cleaned, isNot(contains('thinsp')));
+          expect(cleaned, isNot(contains('  ')));
+        }
+      }
+    });
+
+    test('sourceOffsets: אורך כאורך הפלט, עולה ומצביע לתו המקור', () {
+      List<int> offsetsOf(
+        String input,
+        String Function(String, {List<int>? sourceOffsets}) clean,
+      ) {
+        final offsets = List<int>.generate(input.length, (i) => i);
+        final out = clean(input, sourceOffsets: offsets);
+        expect(offsets, hasLength(out.length), reason: input);
+        for (var k = 0; k < out.length; k++) {
+          if (k > 0) expect(offsets[k], greaterThan(offsets[k - 1]));
+          final source = input[offsets[k]];
+          if (out[k] != source) {
+            // יחידה שהוחלפה ברווח: מקף, | או הפסק עצמו.
+            expect(out[k], ' ', reason: '$input @ $k');
+            expect('־|׀', contains(source), reason: '$input @ $k');
+          }
+        }
+        return offsets;
+      }
+
+      for (final clean in [removeVolwels, removeTeamim]) {
+        expect(offsetsOf('א ׀ ב', clean), [0, 1, 4]);
+        expect(offsetsOf('א׀ב', clean), [0, 1, 2]);
+        expect(offsetsOf('א־׀ב', clean), [0, 1, 3]);
+        expect(offsetsOf('א\u2009׀\u2009ב', clean), [0, 2, 4]);
+        // 'א' 0, &thinsp; 1–8, <small> 9–15, ׀ 16, </small> 17–24, &thinsp; 25–32.
+        expect(offsetsOf('א&thinsp;<small>׀</small>&thinsp;ב', clean), [
+          0,
+          for (var i = 9; i <= 24; i++) i,
+          33,
+        ]);
+        // 'א' 0, &thinsp; 1–8, <b> 9–11, ׀ 12, </b> 13–16, ' ' 17, 'ב' 18.
+        expect(offsetsOf('א&thinsp;<b>׀</b> ב', clean), [
+          0,
+          9, 10, 11, //
+          13, 14, 15, 16, 17, 18,
+        ]);
+        expect(offsetsOf('א&nbsp;׀&nbsp;ב', clean), [0, 1, 2, 3, 4, 5, 6, 14]);
+        for (final input in [
+          'אֲ ׀ בַ֣',
+          'אֲדֹנָ֤י&thinsp;<small>׀</small>&thinsp;שֵׁנִית֙',
+          'הָיָ֣ה&thinsp;<b>׀</b> בַּיּ֣וֹם',
+        ]) {
+          offsetsOf(input, clean);
+        }
+      }
+
+      // ההיסטים עוברים דרך המיפוי הקיים, לא רק אינדקסים.
+      const input = 'א ׀ ב';
+      final shifted = [100, 105, 107, 110, 111];
+      expect(removeVolwels(input, sourceOffsets: shifted), 'א ב');
+      expect(shifted, [100, 105, 111]);
+    });
+
+    test('קלט בלי פסק אינו משתנה, ובלי שינוי מוחזר אותו מופע', () {
+      for (final input in [
+        'שלום עולם',
+        'שלום&thinsp;עולם',
+        'א\u2009ב',
+        'א&nbsp;&nbsp;ב',
+        'א <b> </b> ב',
+      ]) {
+        expect(identical(removeVolwels(input), input), isTrue, reason: input);
+        expect(identical(removeTeamim(input), input), isTrue, reason: input);
+      }
+      const nikudOnly = 'אֲ\u2009בְּ  ג';
+      expect(identical(removeTeamim(nikudOnly), nikudOnly), isTrue);
+      // רווח דק ורווחים כפולים בלי פסק נשארים; רק הסימנים נמחקים.
+      expect(removeVolwels('אֲ\u2009בְּ  ג'), 'א\u2009ב  ג');
+      expect(removeTeamim('אֲ֣\u2009בְּ  ג'), 'אֲ\u2009בְּ  ג');
+    });
+
+    test('< שאינו תג אינו שובר את הכיווץ', () {
+      for (final clean in [removeVolwels, removeTeamim]) {
+        expect(clean('a < b ׀ c'), 'a < b c');
+        expect(clean('a <׀ b'), 'a < b');
+        expect(clean('1<2 ׀ 3>0'), '1<2 3>0');
+        expect(clean('a < b ׀ c > d'), 'a < b c > d');
+      }
+    });
+  });
 }

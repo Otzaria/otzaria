@@ -1550,8 +1550,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         ],
       ),
 
-      // 3) תצוגת הטקסט: לחיצה מחליפה ניקוד, החץ פותח את כל הפרופיל
-      if (!state.showFixedPageView)
+      // 3) תצוגת הטקסט: לחיצה מחליפה ניקוד, החץ פותח את כל הפרופיל.
+      // מוצג רק בספר שיש בו ניקוד.
+      if (!state.showFixedPageView && state.contentHasNikud)
         ActionButtonData(
           widget: TextBookDisplayBarButton(
             state: state,
@@ -2596,7 +2597,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         state.book,
         title: 'נוסחאות נוספות — ${state.book.title}',
         hint: 'הגרסה שתיבחר תיפתח בכרטיסייה חדשה.',
-        onVersionSelected: (target) =>
+        onVersionSelected: (target, _) =>
             openBook(context, target, 0, '', insertAdjacent: true),
       );
       return;
@@ -2607,12 +2608,14 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       state.book,
       title: 'נוסחאות נוספות — ${state.book.title}',
       hint: 'הנוסח שייבחר ייפתח בכרטיסייה חדשה, באותו מיקום.',
-      onVersionSelected: (target) => target.source != state.book.source
+      onVersionSelected: (target, startLine) =>
+          target.source != state.book.source
           ? openBook(context, target, 0, '', insertAdjacent: true)
           : openBook(
               context,
               target,
-              lineIndex,
+              // לפני תחילת נוסח המהדורה אין בה טקסט — נפתחים בתחילתו.
+              lineIndex < startLine ? startLine : lineIndex,
               '',
               // המיקום נלקח מהשורה הנראית ולא מהיסטוריית הקריאה של אותו נוסח, וכרטיסייה
               // פתוחה שלו נגללת אליו במקום רק לקבל מיקוד.

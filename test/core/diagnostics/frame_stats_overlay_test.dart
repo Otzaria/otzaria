@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -204,8 +205,21 @@ void main() {
     DeveloperDiagnostics.instance.toggle();
     await tester.pump();
     await tester.runAsync(() async {
-      await tester.tap(find.byIcon(FluentIcons.camera_24_regular));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final collection = DeveloperDiagnostics.instance.collectionState;
+      final stopped = Completer<void>();
+      void onCollectionChanged() {
+        if (!collection.value && !stopped.isCompleted) stopped.complete();
+      }
+
+      collection.addListener(onCollectionChanged);
+      try {
+        await tester.tap(find.byIcon(FluentIcons.camera_24_regular));
+        await stopped.future.timeout(const Duration(seconds: 10));
+        // Let the snapshot's continuation present the toast before pumping.
+        await Future<void>(() {});
+      } finally {
+        collection.removeListener(onCollectionChanged);
+      }
     });
     await tester.pump();
     await tester.pump();

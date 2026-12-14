@@ -97,8 +97,14 @@ import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
+
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/link.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/dst_days.dart';
@@ -157,6 +163,22 @@ class _StubCalendarCubit extends Mock implements CalendarCubit {
 }
 
 class _MockWorkspaceBloc extends Mock implements WorkspaceBloc {}
+
+class _RecordingUrlLauncher extends UrlLauncherPlatform {
+  final launched = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched.add(url);
+    return true;
+  }
+}
 
 class _MockSearchRepository extends Mock implements SearchRepository {}
 
@@ -292,6 +314,26 @@ class _StubPluginRegistryRepository extends PluginRegistryRepository {
     String valueJson,
   ) async {
     kv['$namespace/$key'] = valueJson;
+  }
+
+  @override
+  Future<void> updateKVStringList(
+    String pluginId,
+    String namespace,
+    String key,
+    String item, {
+    required bool include,
+  }) async {
+    final storageKey = '$namespace/$key';
+    final items = (jsonDecode(kv[storageKey] ?? '[]') as List)
+        .whereType<String>()
+        .toSet();
+    if (include) {
+      items.add(item);
+    } else {
+      items.remove(item);
+    }
+    kv[storageKey] = jsonEncode(items.toList());
   }
 
   @override
@@ -1242,6 +1284,159 @@ Future<void> main() async {
         expect(prompts.single, contains('zayit://search?q=abc'));
       },
     );
+
+    group('app.openUrl — "אל תשאל שוב"', () {
+      late _StubPluginRegistryRepository repo;
+      late _RecordingUrlLauncher launcher;
+      late List<String> prompts;
+      late ({bool confirmed, bool remember}) answer;
+
+      setUp(() {
+        repo = _StubPluginRegistryRepository();
+        prompts = [];
+        answer = (confirmed: true, remember: true);
+        final previous = UrlLauncherPlatform.instance;
+        launcher = _RecordingUrlLauncher();
+        UrlLauncherPlatform.instance = launcher;
+        addTearDown(() => UrlLauncherPlatform.instance = previous);
+      });
+
+      PluginBridgeAdapter buildAdapter({
+        String instanceId = PluginInstanceIds.defaultForeground,
+      }) => PluginBridgeAdapter(
+        _buildInstalledPlugin(permissions: const ['app.open_url']),
+        dependencies: PluginBridgeDependencies(
+          historyBloc: _MockHistoryBloc(),
+          tabsBloc: _StubTabsBloc(),
+          navigationBloc: _MockNavigationBloc(),
+          calendarCubit: _StubCalendarCubit(
+            _buildCalendarState(DateTime(2026, 1, 1), inIsrael: true),
+          ),
+          workspaceBloc: _MockWorkspaceBloc(),
+          searchRepository: _MockSearchRepository(),
+          personalNotesRepository: _MockPersonalNotesRepository(),
+          bookOpenCoordinator: _MockBookOpenCoordinator(),
+          themePayloadBuilder: () => <String, dynamic>{},
+          showConfirmDialog: ({required title, required content}) async =>
+              fail('expected the rememberable dialog'),
+          showRememberableConfirmDialog:
+              ({
+                required title,
+                required content,
+                required rememberLabel,
+              }) async {
+                prompts.add(rememberLabel);
+                return answer;
+              },
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
+        ),
+        pluginRepository: repo,
+        instanceId: instanceId,
+      );
+
+      Future<Object?> open(String url) =>
+          buildAdapter().execute('app', 'openUrl', {'url': url});
+
+      test('אישור עם סימון פותח, ובפעם הבאה פותח בלי לשאול', () async {
+        expect(await open('zayit://search?q=a'), isTrue);
+        expect(prompts.single, contains('zayit'));
+
+        expect(await open('zayit://search?q=b'), isTrue);
+        expect(prompts, hasLength(1));
+        expect(launcher.launched, [
+          'zayit://search?q=a',
+          'zayit://search?q=b',
+        ]);
+      });
+
+      test('אמון ביעד אחד אינו חל על אתר אחר', () async {
+        await open('zayit://search?q=a');
+        await open('https://a.example.org/x');
+        answer = (confirmed: false, remember: false);
+
+        expect(await open('https://b.example.org/x'), isFalse);
+        expect(await open('http://a.example.org/x'), isFalse);
+        expect(prompts, hasLength(4));
+        expect(launcher.launched, [
+          'zayit://search?q=a',
+          'https://a.example.org/x',
+        ]);
+      });
+
+      test('אישור בלי סימון, או סירוב עם סימון, אינם נשמרים', () async {
+        answer = (confirmed: true, remember: false);
+        expect(await open('zayit://search?q=a'), isTrue);
+        answer = (confirmed: false, remember: true);
+        expect(await open('zayit://search?q=a'), isFalse);
+        answer = (confirmed: false, remember: false);
+        expect(await open('zayit://search?q=a'), isFalse);
+
+        expect(prompts, hasLength(3));
+        expect(launcher.launched, ['zayit://search?q=a']);
+      });
+
+      test('אחרי ביטול האמון שואל שוב', () async {
+        await open('zayit://search?q=a');
+        await PluginTrustedLinkTargets(repo).revoke('test.plugin', 'zayit:');
+
+        await open('zayit://search?q=b');
+        expect(prompts, hasLength(2));
+      });
+
+      test('אמון נשמר לפי origin של IPv6 ומשמש גם מופע רקע', () async {
+        expect(await open('https://[::1]:8443/one'), isTrue);
+        answer = (confirmed: false, remember: false);
+        final background = buildAdapter(
+          instanceId: PluginInstanceIds.background,
+        );
+        Future<Object?> openInBackground(String url) =>
+            background.execute('app', 'openUrl', {'url': url});
+
+        expect(await openInBackground('https://[::1]:8443/two'), isTrue);
+        expect(await openInBackground('https://[::1]/two'), isFalse);
+        expect(await openInBackground('https://[::2]:8443/two'), isFalse);
+        await PluginTrustedLinkTargets(repo).revoke(
+          'test.plugin',
+          'https://[::1]:8443',
+        );
+        expect(await openInBackground('https://[::1]:8443/three'), isFalse);
+      });
+
+      test('targetOf: סכמה לאפליקציה, סכמה ואתר לדף', () {
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('zayit://x/y?q=1')),
+          'zayit:',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(
+            Uri.parse('https://Sub.Example.org:8443/p?q=1'),
+          ),
+          'https://sub.example.org:8443',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https://a.org:443/p')),
+          'https://a.org',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(
+            Uri.parse('https://user@[2001:DB8::1]:8443/p?q=1'),
+          ),
+          'https://[2001:db8::1]:8443',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https://[::1]:443/p')),
+          'https://[::1]',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https:empty')),
+          isNull,
+        );
+      });
+    });
 
     test('app.openUrl דוחה סכמה לא מאושרת', () async {
       await expectLater(

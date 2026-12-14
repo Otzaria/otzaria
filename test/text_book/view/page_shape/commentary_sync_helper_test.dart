@@ -154,6 +154,28 @@ void main() {
       expect(index.targetIndexFor(19), 79);
       expect(CommentarySyncIndex(links).targetIndexFor(19), 9);
     });
+
+    // issue #7071: טור צורת הדף מציג "אין פירוש" כשאין קישור בחלון סביב המיקום.
+    test(
+      'hasSourceBetween: רק קישורים ששורת המקור שלהם בטווח (כולל קצוות)',
+      () {
+        final index = CommentarySyncIndex([
+          _link(index1: 11, index2: 1), // שורה 10 מבוססת אפס
+          _link(index1: 101, index2: 2), // שורה 100
+        ]);
+        expect(index.hasSourceBetween(0, 9), isFalse);
+        expect(index.hasSourceBetween(0, 10), isTrue);
+        expect(index.hasSourceBetween(10, 10), isTrue);
+        expect(index.hasSourceBetween(11, 99), isFalse);
+        expect(index.hasSourceBetween(50, 100), isTrue);
+        expect(index.hasSourceBetween(101, 3000), isFalse);
+        expect(index.hasSourceBetween(-150, 200), isTrue);
+        expect(
+          const CommentarySyncIndex.empty().hasSourceBetween(0, 99),
+          isFalse,
+        );
+      },
+    );
   });
 
   group('glideDelta', () {

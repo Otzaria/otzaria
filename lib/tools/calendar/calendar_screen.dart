@@ -288,7 +288,10 @@ class CalendarWidgetState extends State<CalendarWidget> {
   Widget build(BuildContext context) {
     return BlocBuilder<CalendarCubit, CalendarState>(
       builder: (context, state) {
-        final shortcuts = context.watch<SettingsBloc>().state.shortcuts;
+        final (shortcuts, isOfflineMode) = context
+            .select<SettingsBloc, (Map<String, String>, bool)>(
+              (bloc) => (bloc.state.shortcuts, bloc.state.isOfflineMode),
+            );
         final bindings = <ShortcutActivator, VoidCallback>{};
 
         void registerShortcut(
@@ -448,6 +451,7 @@ class CalendarWidgetState extends State<CalendarWidget> {
                       children: [
                         CalendarTopBar(
                           state: state,
+                          isOfflineMode: isOfflineMode,
                           onJumpToToday: () =>
                               context.read<CalendarCubit>().jumpToToday(),
                           onPreviousPeriod: () =>
@@ -748,6 +752,8 @@ class CalendarWidgetState extends State<CalendarWidget> {
       ),
       eventsPanel: CalendarEventsPanel(
         state: state,
+        // ה-select ב-build מבטיח בנייה מחדש כשמצב מנותק משתנה.
+        isOfflineMode: context.read<SettingsBloc>().state.isOfflineMode,
         onCreateEvent: ({existingEvent, specificDate}) =>
             _showCreateEventDialog(
               context,

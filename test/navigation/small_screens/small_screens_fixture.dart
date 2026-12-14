@@ -135,7 +135,18 @@ class _SettingsBloc extends Bloc<SettingsEvent, SettingsState>
 class _TabsBloc extends _Cubit<TabsState> implements TabsBloc {
   _TabsBloc(super.initialState);
   @override
-  void add(TabsEvent event) {}
+  void add(TabsEvent event) {
+    if (event is RemoveTab) {
+      final tabs = state.tabs
+          .where((tab) => !identical(tab, event.tab))
+          .toList();
+      final index = tabs.isEmpty
+          ? 0
+          : state.currentTabIndex.clamp(0, tabs.length - 1);
+      emit(state.copyWith(tabs: tabs, currentTabIndex: index));
+    }
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -211,6 +222,7 @@ class _BookmarkBloc extends _Cubit<BookmarkState> implements BookmarkBloc {
     List<String>? commentatorsToShow,
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
+    String? workspaceId,
   }) => true;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -367,6 +379,7 @@ Widget Function(Widget app) smallScreenProviders(
   required Size size,
   String? pdfPath,
   bool? compactMenuMode,
+  String? readingTabsPlacement,
   AppWindowKeys? windowKeys,
   Future<void> Function()? focusWindow,
 }) {
@@ -456,6 +469,7 @@ Widget Function(Widget app) smallScreenProviders(
       settingsLanguageCode: 'he',
       compactMenuMode: compactMenuMode,
       compactMenuModeIsSet: compactMenuMode != null,
+      readingTabsPlacement: readingTabsPlacement,
     ),
   );
   final tabsBloc = _TabsBloc(TabsState(tabs: tabs, currentTabIndex: 0));

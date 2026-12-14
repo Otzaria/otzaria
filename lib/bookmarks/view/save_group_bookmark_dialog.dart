@@ -16,6 +16,7 @@ import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 /// שמירת סימניה מרוכזת לכל הספרים הפתוחים: אוסף את מיקומי כל טאבי הקריאה,
 /// מציג דיאלוג בחירה, ובשמירה מזהה קבוצה דומה קיימת ומציע להחליפה.
@@ -23,6 +24,7 @@ Future<void> showSaveGroupBookmarkDialog(BuildContext context) async {
   final tabsBloc = context.read<TabsBloc>();
   final bookmarkBloc = context.read<BookmarkBloc>();
   final tabsState = tabsBloc.state;
+  final workspaceId = activeWorkspaceIdOf(context);
 
   final entries = <Bookmark>[];
   final seenKeys = <String>{};
@@ -62,13 +64,21 @@ Future<void> showSaveGroupBookmarkDialog(BuildContext context) async {
       );
   if (result == null || !context.mounted) return;
 
+  final scope = WorkspaceScope(
+    activeId: workspaceId,
+    existingIds: WorkspaceScope.of(context).existingIds,
+  );
   final group = BookmarkGroup(
     name: result.name,
     items: result.selected,
     createdAt: DateTime.now(),
+    workspaceId: scope.activeId,
   );
 
-  final similar = bookmarkBloc.findSimilarGroup(group.bookIdentities);
+  final similar = bookmarkBloc.findSimilarGroup(
+    group.bookIdentities,
+    scope: scope,
+  );
   if (similar == null) {
     bookmarkBloc.addGroup(group);
     UiSnack.show(NotesMessages.groupBookmarkSaved);

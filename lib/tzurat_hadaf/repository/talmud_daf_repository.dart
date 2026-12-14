@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'daf_source_coverage.dart';
 import 'integrated_page_database.dart';
+import 'talmud_daf_fonts.dart';
 import '../utils/fixed_page_source_index.dart';
 
 import 'package:otzaria/utils/file/native_sha256.dart';
@@ -93,7 +94,7 @@ class TalmudDafRepository
   final Map<String, List<DafPageRef>> _pages;
   int _users = 0;
   bool _closed = false;
-  static final _pendingIntegratedLoads = <Future<DafPage>>{};
+  static final _pendingIntegratedLoads = <Future<Object>>{};
 
   @visibleForTesting
   static Map<String, DafSourceCoverage>? debugApprovedCoverage;
@@ -251,6 +252,36 @@ class TalmudDafRepository
 
   @override
   List<DafPageRef> pages(String tract) => _pages[tract] ?? const [];
+
+  /// הגופן המרובע שהמהדורה של [tract] נבנתה בו.
+  DafSquareFace squareFace(String tract) =>
+      integrated?.squareFaces[tract] ?? DafSquareFace.vilna;
+
+  /// הגופנים שהמהדורה של [tract] נושאת במסד, לפי השם שעמודיה מבקשים.
+  Map<String, IntegratedFontFace> editionFonts(String tract) =>
+      integrated?.fonts[tract] ?? const {};
+
+  /// קורא ומאמת קובץ גופן של מהדורה מחוץ ל-UI isolate.
+  Future<Uint8List> readEditionFont(
+    String editionId,
+    String name,
+    String sha256,
+  ) async {
+    if (_closed || libraryWriting) {
+      throw StateError('Fixed-page library is not readable');
+    }
+    // גישה ישירה לשדה ב־isolate מעתיקה גם את כל אינדקס העמודים.
+    final dbPath = path;
+    final job = Isolate.run(
+      () => loadIntegratedFont(dbPath, editionId, name, sha256),
+    );
+    _pendingIntegratedLoads.add(job);
+    try {
+      return await job;
+    } finally {
+      _pendingIntegratedLoads.remove(job);
+    }
+  }
 
   @override
   Future<DafPage> load(DafPageRef ref) async {

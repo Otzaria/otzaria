@@ -71,6 +71,15 @@ Map<String, String>? smartTextElementCss(
   if ((tag == 'span' || tag == 'a') && classes.contains('link-anchor-range')) {
     return {'text-decoration': 'none', 'color': linkColorCss};
   }
+  // ציון עלייה בחומש: עדין — בגופן הטקסט, קטן ובאפור, כדי שלא ייראה ככותרת.
+  if (tag == 'h3' && classes.contains(kAliyahHeadingClass)) {
+    return {
+      'font-weight': 'normal',
+      'font-size': '${kHtmlSmallerFontScale}em',
+      'color': headingColorCss,
+      'margin-bottom': '0',
+    };
+  }
   if (tag == 'h3' && classes.contains(kSectionHeadingClass)) {
     return {
       ...smartTextHeadingCss(tag, fontFamily),

@@ -323,4 +323,70 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('icon submenu opens on hover', () {
+    Future<TestGesture> hover(WidgetTester tester, Finder target) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(1, 1));
+      await mouse.moveTo(tester.getCenter(target));
+      await tester.pump();
+      return mouse;
+    }
+
+    testWidgets('opens after the hover delay and closes on leaving', (
+      tester,
+    ) async {
+      final key = await _mount(tester, count: 2, submenu: true);
+      await key.currentState!.openMenuAt(const Offset(400, 100));
+      await tester.pumpAndSettle();
+      final mouse = await hover(tester, find.text('פעולה 1'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('קישור למקטע'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('קישור למקטע'), findsOneWidget);
+
+      await mouse.moveTo(tester.getCenter(find.text('קישור למקטע')));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('קישור למקטע'), findsOneWidget);
+
+      await mouse.moveTo(const Offset(1, 1));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(find.text('קישור למקטע'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a short pass over the button does not open it', (
+      tester,
+    ) async {
+      final key = await _mount(tester, count: 2, submenu: true);
+      await key.currentState!.openMenuAt(const Offset(400, 100));
+      await tester.pumpAndSettle();
+      final mouse = await hover(tester, find.text('פעולה 1'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await mouse.moveTo(const Offset(1, 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('קישור למקטע'), findsNothing);
+    });
+
+    testWidgets('a submenu opened by click stays open after leaving', (
+      tester,
+    ) async {
+      final key = await _mount(tester, count: 2, submenu: true);
+      await key.currentState!.openMenuAt(const Offset(400, 100));
+      await tester.pumpAndSettle();
+      final mouse = await hover(tester, find.text('פעולה 1'));
+      await mouse.down(tester.getCenter(find.text('פעולה 1')));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.text('קישור למקטע'), findsOneWidget);
+      await mouse.moveTo(const Offset(1, 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('קישור למקטע'), findsOneWidget);
+    });
+  });
 }

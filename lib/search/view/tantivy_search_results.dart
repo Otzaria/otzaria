@@ -52,6 +52,7 @@ import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/search/view/plugin_search_results_actions.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/middle_click_open.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
@@ -187,6 +188,23 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     if (!mounted) return;
     setState(() => _bookDisplays[key] = display);
   }
+
+  Widget _buildSlowSearchNotice(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const LoadingIndicator(
+        message:
+            'החיפוש נמשך זמן רב. הגדרות הרחבה רבות, ובמיוחד קידומות, כתיב '
+            'מלא/חסר ומרחק גדול, מאריכות אותו.',
+      ),
+      const SizedBox(height: AppTokens.spaceMD),
+      ActionButton.neutral(
+        text: 'עצור חיפוש',
+        icon: FluentIcons.dismiss_24_regular,
+        onPressed: () => context.read<SearchBloc>().add(const StopSearch()),
+      ),
+    ],
+  );
 
   Widget _buildInformativeEmptyState({
     required IconData icon,
@@ -1115,6 +1133,8 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                 !identical(previous.results, current.results) ||
                 !identical(previous.configuration, current.configuration) ||
                 previous.isLoading != current.isLoading ||
+                previous.isSlowSearch != current.isSlowSearch ||
+                previous.searchStopped != current.searchStopped ||
                 previous.searchQuery != current.searchQuery ||
                 previous.negativeQuery != current.negativeQuery ||
                 previous.totalResults != current.totalResults ||
@@ -1171,6 +1191,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                 PersonalNotesResultsSection(
                   key: const ValueKey('personal-notes-results-sliver'),
                   snapshot: state.executedQuery,
+                  onCountChanged: widget.tab.publishPersonalNotesCount,
                 ),
             ];
             final scrollView = CustomScrollView(
@@ -1213,9 +1234,11 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     if (state.isLoading && state.results.isEmpty) {
       return [
         _engineStateSliver(
-          const Padding(
-            padding: EdgeInsets.all(AppTokens.spaceLG),
-            child: LoadingIndicator(),
+          Padding(
+            padding: const EdgeInsets.all(AppTokens.spaceLG),
+            child: state.isSlowSearch
+                ? _buildSlowSearchNotice(context)
+                : const LoadingIndicator(),
           ),
           hasExternal: hasExternal,
         ),
@@ -1263,6 +1286,22 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                     icon: FluentIcons.edit_24_regular,
                   ),
               ],
+            ),
+            hasExternal: hasExternal,
+          ),
+        ];
+      }
+      if (state.searchStopped) {
+        return [
+          _engineStateSliver(
+            _buildInformativeEmptyState(
+              icon: FluentIcons.warning_24_regular,
+              title: 'החיפוש הופסק',
+              message:
+                  'כדי שיסתיים מהר יותר, אפשר להוריד הגדרות הרחבה (קידומות, '
+                  'סיומות, כתיב מלא/חסר, שגיאות כתיב), להקטין את המרחק בין '
+                  'המילים או לצמצם את הקטגוריות.',
+              showEditButton: true,
             ),
             hasExternal: hasExternal,
           ),
@@ -1835,7 +1874,7 @@ class EngineResultCard extends StatelessWidget {
   final ResultGroupingMode groupingMode;
 
   /// null: אין טקסט להעתקה, והכפתור מושבת.
-  final VoidCallback? onCopy;
+  final Future<bool> Function()? onCopy;
   final ValueChanged<MergedSibling> onOpenSibling;
   final ValueChanged<MergedSibling> onOpenSiblingInBackground;
   final ValueChanged<MergedSibling>? onPreviewSibling;
@@ -1903,22 +1942,23 @@ class EngineResultCard extends StatelessWidget {
                         ],
                       ),
               ),
-              IconButton(
-                icon: const Icon(
-                  FluentIcons.copy_24_regular,
-                  size: AppTokens.iconSM,
+              CopyFeedbackBuilder(
+                copyIdentity: (result.filePath, result.id),
+                onCopy: onCopy,
+                builder: (context, icon, onPressed) => IconButton(
+                  icon: AnimatedSwapIcon(icon, size: AppTokens.iconSM),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant,
+                  tooltip: 'העתק טקסט',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  onPressed: onPressed,
                 ),
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant,
-                tooltip: 'העתק טקסט',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 28,
-                  minHeight: 28,
-                ),
-                onPressed: onCopy,
               ),
             ],
           ),

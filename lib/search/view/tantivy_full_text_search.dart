@@ -28,6 +28,7 @@ import 'package:otzaria/search/view/plugin_search_results_actions.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_results_layout.dart';
 import 'package:otzaria/search/view/search_results_export.dart';
+import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/widgets/feedback/indexing_warning.dart';
 import 'package:otzaria/theme/app_shadows.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
@@ -117,13 +118,15 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
   /// פר-מילה של השאילתה הקודמת לא רלוונטיות למילים החדשות — מתחילים נקי.
   /// זו הפעולה היחידה שמחליפה את השאילתה, והיא תמיד ביוזמת המשתמש.
   void _acceptLayoutFixSuggestion(String suggestion) {
-    widget.tab.queryController.value = TextEditingValue(
-      text: suggestion,
-      selection: TextSelection.collapsed(offset: suggestion.length),
-    );
     widget.tab.searchOptions.clear();
-    widget.tab.alternativeWords.clear();
-    widget.tab.spacingValues.clear();
+    widget.tab.replaceQueryWordSettings(
+      suggestion,
+      alternatives: const {},
+      spacing: const {},
+    );
+    widget.tab.queryController.selection = TextSelection.collapsed(
+      offset: suggestion.length,
+    );
     widget.tab.updateTitleFromAppliedQuery(suggestion);
     context.read<HistoryBloc>().add(AddHistory(widget.tab));
 
@@ -166,6 +169,10 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
     super.initState();
     _focus = FocusRepository.of(context);
     PluginSearchDialogRegistry.instance.addListener(_onPluginActionsChanged);
+
+    if (!context.read<SettingsBloc>().state.showPersonalNotesInSearch) {
+      _removePersonalNotesFilter();
+    }
 
     // Request focus on search field when the widget is first created
     _requestSearchFieldFocus();
@@ -236,13 +243,41 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
     }
   }
 
+  void _removePersonalNotesFilter() {
+    final bloc = widget.tab.searchBloc;
+    if (bloc.isClosed) return;
+    final state = bloc.state;
+    if (!state.currentFacets.contains(FacetHelper.personalNotesFacet)) return;
+    final facets = FacetHelper.withoutPersonalNotesFacet(
+      state.currentFacets,
+      state.searchScopeFacets,
+    );
+    bloc.add(SetFacetsWithoutSearch(facets, keepScope: true));
+    if (state.searchQuery.isNotEmpty) bloc.add(const RerunSearch());
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     // אותו child מונע מפעימות ההורה לעקוף את buildWhen של עץ הסינון.
     final facetPane = SearchFacetFiltering(tab: widget.tab);
-    return BlocListener<NavigationBloc, NavigationState>(
-      listener: (context, state) => _onNavigationChanged(state),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<NavigationBloc, NavigationState>(
+          listener: (context, state) => _onNavigationChanged(state),
+        ),
+        BlocListener<SettingsBloc, SettingsState>(
+          listenWhen: (previous, current) =>
+              previous.showPersonalNotesInSearch !=
+              current.showPersonalNotesInSearch,
+          listener: (_, settings) {
+            widget.tab.publishPersonalNotesCount(null);
+            if (!settings.showPersonalNotesInSearch) {
+              _removePersonalNotesFilter();
+            }
+          },
+        ),
+      ],
       child: BlocListener<SearchBloc, SearchState>(
         // חיפוש חדש (שינוי שאילתה) או שינוי טווח → מציגים שוב חיווי שהוסתר ידנית.
         listenWhen: (previous, current) =>

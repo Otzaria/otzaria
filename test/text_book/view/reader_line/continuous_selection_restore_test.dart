@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_spec.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
@@ -15,7 +16,10 @@ void main() {
     lines: lines,
     baseIndex: 1,
     sectionHeadings: const {
-      2: ['כּוֹתֶרֶת', 'מְנֻקֶּדֶת'],
+      2: [
+        (label: 'כּוֹתֶרֶת', kind: InlineSectionHeadingKind.section),
+        (label: 'מְנֻקֶּדֶת', kind: InlineSectionHeadingKind.section),
+      ],
     },
   );
 

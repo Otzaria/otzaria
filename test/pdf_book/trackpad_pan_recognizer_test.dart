@@ -7,6 +7,7 @@ import 'package:otzaria/pdf_book/utils/trackpad_pan_recognizer.dart';
 void main() {
   late List<Offset> panDeltas;
   late int panEnds;
+  late List<Offset> panEndVelocities;
   late int scaleUpdates;
   late int tabSwipeUpdates;
   late List<PointerEvent> forwardedEvents;
@@ -17,6 +18,7 @@ void main() {
   }) {
     panDeltas = [];
     panEnds = 0;
+    panEndVelocities = [];
     scaleUpdates = 0;
     tabSwipeUpdates = 0;
     forwardedEvents = [];
@@ -53,7 +55,10 @@ void main() {
                       >(
                         () => TrackpadPanRecognizer(
                           onPanDelta: (delta, position) => panDeltas.add(delta),
-                          onPanEnd: (_) => panEnds++,
+                          onPanEnd: (velocity) {
+                            panEnds++;
+                            panEndVelocities.add(velocity);
+                          },
                           canPanHorizontally: () => canPanHorizontally,
                           onPanZoomEvent: forwardScaling
                               ? forwardedEvents.add
@@ -141,6 +146,144 @@ void main() {
 
     expect(panDeltas, const [Offset(7, 14), Offset(0, 16)]);
     expect(tabSwipeUpdates, 0);
+  });
+
+  group('מהירות הרמה במחוות קצרות (#6985)', () {
+    /// מחווה שבה [pans] הם סכומי ה-pan המצטברים בזמני [atMs], והסיום ב-[endMs].
+    Future<void> flick(
+      WidgetTester tester, {
+      required List<double> pans,
+      List<double>? horizontalPans,
+      required List<int> atMs,
+      required int endMs,
+    }) async {
+      final gesture = await tester.createGesture(
+        kind: PointerDeviceKind.trackpad,
+      );
+      const center = Offset(400, 300);
+      await gesture.panZoomStart(center, timeStamp: Duration.zero);
+      for (var i = 0; i < pans.length; i++) {
+        await gesture.panZoomUpdate(
+          center,
+          pan: Offset(horizontalPans?[i] ?? 0, pans[i]),
+          timeStamp: Duration(milliseconds: atMs[i]),
+        );
+      }
+      await gesture.panZoomEnd(timeStamp: Duration(milliseconds: endMs));
+      await tester.pump();
+    }
+
+    // המחוות מדוח המדווח ב-#6985: 1 עד 3 עדכונים, 112 עד 196 מילישניות.
+    testWidgets('שני עדכונים (-2,-126 ב-129ms) מדווחים מהירות הרמה', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(tester, pans: [-2, -128], atMs: [40, 90], endMs: 129);
+
+      expect(panEndVelocities, hasLength(1));
+      expect(panEndVelocities.single.dy, lessThan(-500));
+    });
+
+    testWidgets('עדכון אחד מהיר מדווח מהירות הרמה', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(tester, pans: [-68], atMs: [60], endMs: 121);
+
+      expect(panEndVelocities.single.dy, lessThan(-400));
+    });
+
+    testWidgets('מחווה חדשה מבטלת מחווה קצרה בלי מהירות הרמה', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      final first = await tester.createGesture(
+        kind: PointerDeviceKind.trackpad,
+      );
+      final next = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      const center = Offset(400, 300);
+      await first.panZoomStart(
+        center,
+        timeStamp: const Duration(milliseconds: 1000),
+      );
+      await first.panZoomUpdate(
+        center,
+        pan: const Offset(0, -128),
+        timeStamp: const Duration(milliseconds: 1080),
+      );
+      await next.panZoomStart(
+        center,
+        timeStamp: const Duration(milliseconds: 1120),
+      );
+      await first.panZoomEnd(timeStamp: const Duration(milliseconds: 1130));
+      await next.panZoomEnd(timeStamp: const Duration(milliseconds: 1140));
+
+      expect(panEndVelocities, [Offset.zero]);
+      expect(tabSwipeUpdates, 0);
+    });
+
+    testWidgets('שלושה עדכונים בקצב איטי מדווחים מהירות הרמה', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(
+        tester,
+        pans: [-4, -54, -104],
+        atMs: [20, 70, 120],
+        endMs: 139,
+      );
+
+      expect(panEndVelocities.single.dy, lessThan(-400));
+    });
+
+    testWidgets('תזוזה קטנה ואיטית אינה מדווחת כמהירה', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(tester, pans: [-6], atMs: [90], endMs: 127);
+
+      expect(panEndVelocities.single.distance, lessThan(kMinFlingVelocity));
+    });
+
+    testWidgets('עדכון ללא תזוזה לפני ההרמה אינו יוצר החלקה', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(tester, pans: [-80, -80], atMs: [20, 90], endMs: 110);
+
+      expect(panEndVelocities.single, Offset.zero);
+    });
+
+    testWidgets('דגימה ישנה במחווה קצרה אינה יוצרת החלקה', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(tester, pans: [-80], atMs: [20], endMs: 250);
+
+      expect(panEndVelocities.single, Offset.zero);
+    });
+
+    testWidgets('מחווה קצרה אינה מחליקה נגד הכיוון בעדכון האחרון', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(tester, pans: [-120, -40], atMs: [30, 80], endMs: 129);
+
+      expect(panEndVelocities.single, Offset.zero);
+    });
+
+    testWidgets('מחווה קצרה אינה מחליקה בציר שעצר בעדכון האחרון', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(
+        tester,
+        pans: [-120, -120],
+        horizontalPans: [0, 8],
+        atMs: [30, 80],
+        endMs: 129,
+      );
+
+      expect(panEndVelocities.single.dy, 0);
+      expect(panEndVelocities.single.dx, closeTo(8000 / 129, 0.001));
+    });
+
+    testWidgets('מחווה ארוכה עם עצירה לפני ההרמה אינה נחשבת החלקה', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(tester, pans: [-40, -80], atMs: [100, 800], endMs: 1500);
+
+      expect(panEndVelocities.single, Offset.zero);
+    });
   });
 
   testWidgets('מחוות pan נתבעת אצלנו ולא מגיעה ל-onScaleUpdate שמתחת', (

@@ -4,7 +4,13 @@
 /// ספר מדע"), והסריקה תמיד מהקטגוריה הספציפית ביותר לכללית ביותר.
 library;
 
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 /// קטגוריות כלליות מדי שלא כדאי לשמור עליהן הגדרות.
 const List<String> tooGeneralCategories = [
@@ -30,24 +36,149 @@ String? bookCategoriesSource(Book book) {
   return book.categoryPath;
 }
 
-/// חילוץ רשימת קטגוריות מ-heCategories (מסנן קטגוריות כלליות מדי).
-/// למשל: "הלכה, משנה תורה, ספר מדע" → ["משנה תורה", "ספר מדע"].
-/// אם אין קטגוריות אחרי הסינון, מחזיר את כל הקטגוריות (כולל הכלליות).
+/// מפתחות הקטגוריות של [heCategories], מהכללית לספציפית, בלי הכלליות מדי.
+/// כל מפתח הוא הנתיב המלא מהשורש, כי אותו שם חוזר בענפים שונים.
 List<String> parseBookCategories(String? heCategories) {
   if (heCategories == null || heCategories.isEmpty) {
     return [];
   }
-  final allCategories = heCategories
-      .split(',')
-      .map((c) => c.trim())
-      .where((c) => c.isNotEmpty)
-      .toList();
+  final allCategories = _categoryParts(heCategories);
+  // שורש הספרייה אינו קטגוריה; בלעדיו המפתח זהה בכל מקורות השרשרת.
+  if (allCategories.firstOrNull == 'אוצריא') allCategories.removeAt(0);
 
-  final filtered = allCategories
-      .where((c) => !tooGeneralCategories.contains(c))
-      .toList();
+  final keys = [
+    for (var i = 0; i < allCategories.length; i++)
+      if (!tooGeneralCategories.contains(allCategories[i]))
+        allCategories.take(i + 1).join(', '),
+  ];
+  if (keys.isNotEmpty) return keys;
+  return [
+    for (var i = 1; i <= allCategories.length; i++)
+      allCategories.take(i).join(', '),
+  ];
+}
 
-  return filtered.isNotEmpty ? filtered : allCategories;
+/// שם התצוגה של מפתח קטגוריה: הקטגוריה עצמה, בלי הנתיב שמעליה.
+String categoryDisplayName(String category) => category.split(',').last.trim();
+
+List<String> _categoryParts(String path) =>
+    path.split(',').map((c) => c.trim()).where((c) => c.isNotEmpty).toList();
+
+/// הקידומות של הגדרות הקטגוריה בצורת הדף ובמפרשים הקבועים.
+const pageShapeCategorySettingsPrefix = 'page_shape_category_';
+const commentatorsCategorySettingsPrefix = 'commentators_category_';
+const _categorySettingsPrefixes = [
+  pageShapeCategorySettingsPrefix,
+  commentatorsCategorySettingsPrefix,
+];
+
+const categoryHiddenColumnsSuffix = '_hidden_columns';
+const categoryCommentatorsResetMarker = '__CATEGORY_SETTINGS_REMOVED__';
+
+/// Hive שומר את אורך המפתח בבית אחד. משאירים מקום גם לסיומת הטורים.
+String categorySettingsStorageKey(String prefix, String path) {
+  const hashPrefix = 'sha256:';
+  final key = '$prefix$path';
+  const maxLength = 255 - categoryHiddenColumnsSuffix.length;
+  if (!path.startsWith(hashPrefix) &&
+      !path.endsWith(categoryHiddenColumnsSuffix) &&
+      (key.length * 3 <= maxLength || utf8.encode(key).length <= maxLength)) {
+    return key;
+  }
+  return '$prefix$hashPrefix${sha256.convert(utf8.encode(path))}';
+}
+
+final _pendingCategoryMigrations = <String, Future<void>>{};
+
+/// שמירה ואיפוס ממתינים רק להעברה שכבר החלה עבור אותו מפתח.
+Future<void>? pendingCategorySettingsMigration(String key) =>
+    _pendingCategoryMigrations[key];
+
+/// מעביר הגדרות קטגוריה שגרסאות קודמות שמרו לפי השם בלבד אל הנתיב המלא,
+/// כשהשם מזהה ב-[library] קטגוריה אחת. המפתח הישן נמחק.
+Future<void> migrateNameOnlyCategorySettings(Library library) async {
+  if (!Settings.isInitialized) return;
+  final byName = <String, Category?>{};
+  for (final category in library.getAllCategories()) {
+    // הקורא הישן פיצל גם פסיקים מתוך כותרת כמו "נתיבות המשפט, ביאורים".
+    // רק החלק האחרון מצביע על הקטגוריה כולה. חלקים קודמים עדיין נספרים
+    // כדי שלא להעביר בחירה כזו בטעות לקטגוריה אמיתית בעלת אותו שם.
+    final parts = _categoryParts(category.title);
+    for (final name in parts.toSet()) {
+      byName[name] = !byName.containsKey(name) && name == parts.last
+          ? category
+          : null;
+    }
+  }
+  final writes = <Future<void>>[];
+  for (final MapEntry(key: name, value: category) in byName.entries) {
+    if (category == null) continue;
+    late final path = _categoryKey(category);
+    for (final prefix in _categorySettingsPrefixes) {
+      final oldKey = '$prefix$name';
+      if (Settings.getValue<String>(oldKey) == null) continue;
+      if (path.isEmpty) break;
+      final key = categorySettingsStorageKey(prefix, path);
+      if (key == oldKey) continue;
+      writes.add(
+        _pendingCategoryMigrations[key] ??=
+            _migrateCategorySetting(
+              oldKey: oldKey,
+              key: key,
+              withHiddenColumns: prefix == pageShapeCategorySettingsPrefix,
+            ).whenComplete(() {
+              _pendingCategoryMigrations.remove(key);
+            }),
+      );
+    }
+  }
+  await Future.wait(writes);
+}
+
+Future<void> _migrateCategorySetting({
+  required String oldKey,
+  required String key,
+  required bool withHiddenColumns,
+}) async {
+  try {
+    final value = Settings.getValue<String>(oldKey);
+    if (value == null) return;
+    final oldVisibilityKey = '$oldKey$categoryHiddenColumnsSuffix';
+    final hidden = withHiddenColumns
+        ? Settings.getValue<String>(oldVisibilityKey)
+        : null;
+    if (Settings.getValue<String>(key) == null) {
+      // כותבים את הטורים לפני התצורה: התצורה היא הסימן שהיעד הושלם.
+      if (hidden != null) {
+        await Settings.setValue<String>(
+          '$key$categoryHiddenColumnsSuffix',
+          hidden,
+        );
+      }
+      await Settings.setValue<String>(key, value);
+    }
+    if (hidden != null) {
+      await Settings.setValue<String?>(oldVisibilityKey, null);
+    }
+    await Settings.setValue<String?>(oldKey, null);
+    if (!withHiddenColumns &&
+        Settings.getValue<String>(key) == categoryCommentatorsResetMarker) {
+      await Settings.setValue<String?>(key, null);
+    }
+  } catch (error, stackTrace) {
+    debugPrint('Category settings migration failed: $error\n$stackTrace');
+  }
+}
+
+/// מפתח ההגדרות של [category]: הנתיב שלה בקטלוג, כמו ב-[parseBookCategories].
+String _categoryKey(Category category) {
+  final titles = <String>[];
+  for (Category? c = category; c != null && c is! Library; c = c.parent) {
+    titles.add(c.title);
+  }
+  final parts = _categoryParts(titles.reversed.join(', '));
+  if (parts.firstOrNull == 'אוצריא') parts.removeAt(0);
+  return parts.join(', ');
 }
 
 /// קבלת קטגוריית האב הראשית (למשל "משנה תורה" מתוך "הלכה, משנה תורה, ספר מדע").

@@ -182,9 +182,30 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('קישורים'));
         await tester.pumpAndSettle();
-        final openPane = find.text('פתח קישורים בחלונית צד');
-        expect(openPane, findsOneWidget);
-        await tester.tap(openPane);
+        expect(openedPane, isTrue);
+        expect(find.text('פתח קישורים בחלונית צד'), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      '$mode: מקור יחיד שנפתר כשהתפריט פתוח פותח חלונית בלחיצה אחת (6076)',
+      (tester) async {
+        final pending = Completer<List<Link>>();
+        var openedPane = false;
+        final entries = await pumpReader(
+          tester,
+          combined: combined,
+          loadLinks: () => pending.future,
+          onOpenLinksPane: () => openedPane = true,
+        );
+        entries();
+        final region = find.byType(AppContextMenuRegion).first;
+        await tester.state<AppContextMenuRegionState>(region).showMenu();
+        await tester.pumpAndSettle();
+        pending.complete([_source()]);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('קישורים'));
         await tester.pumpAndSettle();
         expect(openedPane, isTrue);
         await tester.pumpWidget(const SizedBox.shrink());

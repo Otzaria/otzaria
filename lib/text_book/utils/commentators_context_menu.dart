@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -21,6 +22,7 @@ const String kSectionCommentatorsMenuLabel = 'מפרשים על כל הקטע';
 /// מטמון מפרשים וקישורים לפסקה או לטווח; [changes] מעדכן תפריט פתוח.
 class ParagraphCommentatorsCache {
   final Map<(Object, int, int), List<String>> _values = {};
+  final Map<(Object, int, int), List<Link>> _commentaryLinks = {};
   final Map<(Object, int, int), List<Link>> _referenceLinks = {};
   final Map<(Object, int, int), Map<String, int>> _firstSourceIndices = {};
   final Map<(Object, int, int), Completer<List<Link>?>> _pending = {};
@@ -33,6 +35,13 @@ class ParagraphCommentatorsCache {
     int paragraphIndex, {
     int? endIndex,
   }) => _values[_key(book, paragraphIndex, endIndex)];
+
+  /// קטעי המפרשים מהשאילתה, לתצוגה מקדימה בריחוף על שם המפרש.
+  List<Link>? commentaryLinks(
+    TextBook book,
+    int paragraphIndex, {
+    int? endIndex,
+  }) => _commentaryLinks[_key(book, paragraphIndex, endIndex)];
 
   /// קישורי הפסקה או הטווח שאינם מפרשים — לתת-התפריט "קישורים".
   List<Link>? referenceLinks(
@@ -65,7 +74,11 @@ class ParagraphCommentatorsCache {
     int? endIndex,
   }) async {
     final key = _key(book, paragraphIndex, endIndex);
-    if (_values.containsKey(key) || _pending.containsKey(key)) return;
+    if (_changes.isClosed ||
+        _values.containsKey(key) ||
+        _pending.containsKey(key)) {
+      return;
+    }
     final pending = Completer<List<Link>?>();
     _pending[key] = pending;
     try {
@@ -75,6 +88,7 @@ class ParagraphCommentatorsCache {
         endIndex: endIndex ?? paragraphIndex,
         targetBookTitles: null,
       );
+      if (_changes.isClosed) return;
       final referenceLinks = [
         for (final link in links)
           if (!LinkTypes.isDependentTextLink(link.connectionType)) link,
@@ -84,14 +98,19 @@ class ParagraphCommentatorsCache {
       await CommentaryService.preloadErasForLinks(
         referenceLinks,
       ).catchError((_) {});
+      if (_changes.isClosed) return;
       final firstSourceIndices = <String, int>{};
+      final commentaryLinks = <Link>[];
       for (final link in links) {
-        if (!LinkTypes.isDependentTextLink(link.connectionType)) continue;
-        final sourceIndex = link.index1 - 1;
-        if (sourceIndex < paragraphIndex ||
-            sourceIndex > (endIndex ?? paragraphIndex)) {
+        if (!LinkTypes.isDependentTextLink(link.connectionType) ||
+            !link.overlapsSourceLines(
+              paragraphIndex + 1,
+              (endIndex ?? paragraphIndex) + 1,
+            )) {
           continue;
         }
+        commentaryLinks.add(link);
+        final sourceIndex = math.max(link.index1 - 1, paragraphIndex);
         final title = getTitleFromPath(link.path2);
         final previous = firstSourceIndices[title];
         if (previous == null || sourceIndex < previous) {
@@ -100,6 +119,7 @@ class ParagraphCommentatorsCache {
       }
       _values[key] = firstSourceIndices.keys.toList();
       _firstSourceIndices[key] = firstSourceIndices;
+      _commentaryLinks[key] = commentaryLinks;
       _referenceLinks[key] = referenceLinks;
     } finally {
       if (!pending.isCompleted) pending.complete(null);
@@ -121,7 +141,13 @@ class ParagraphCommentatorsCache {
     endIndex ?? paragraphIndex,
   );
 
-  void dispose() => _changes.close();
+  void dispose() {
+    _values.clear();
+    _commentaryLinks.clear();
+    _referenceLinks.clear();
+    _firstSourceIndices.clear();
+    _changes.close();
+  }
 }
 
 /// מסנן את המפרשים לטווח, כולל קישורים מקומיים והערות inline או מהמסד.
@@ -157,6 +183,56 @@ List<String> paragraphCommentators({
   return availableCommentators.where(onParagraph.contains).toList();
 }
 
+/// קטעי ההצצה של כל מפרש בפסקה או בטווח, לפי שורת המקור ואז מיקום היעד.
+/// [linksByLine] (חלון הטעינה) מאוחד עם [queriedLinks] (שאילתת הפסקה); יעד
+/// זהה (ספר, מסד וטווח) נספר פעם אחת, ויעדים שונים נשארים נפרדים.
+Map<String, List<Link>> paragraphCommentatorLinks({
+  required Map<int, List<Link>> linksByLine,
+  required int paragraphIndex,
+  int? endIndex,
+  List<Link>? queriedLinks,
+}) {
+  final lastIndex = endIndex ?? paragraphIndex;
+  final firstLine = paragraphIndex + 1;
+  int byPosition(Link a, Link b) {
+    final bySource = math
+        .max(a.index1, firstLine)
+        .compareTo(math.max(b.index1, firstLine));
+    if (bySource != 0) return bySource;
+    final byStart = a.index2.compareTo(b.index2);
+    return byStart != 0
+        ? byStart
+        : (a.index2End ?? a.index2).compareTo(b.index2End ?? b.index2);
+  }
+
+  final uniqueLinks = <String, Link>{};
+  for (final links in [
+    for (var index = paragraphIndex; index <= lastIndex; index++)
+      ?linksByLine[index + 1],
+    ?queriedLinks,
+  ]) {
+    for (final link in links) {
+      if (!LinkTypes.isDependentTextLink(link.connectionType) ||
+          !link.overlapsSourceLines(firstLine, lastIndex + 1)) {
+        continue;
+      }
+      final key = link.contentIdentityKey;
+      final previous = uniqueLinks[key];
+      if (previous == null || byPosition(link, previous) < 0) {
+        uniqueLinks[key] = link;
+      }
+    }
+  }
+  final byCommentator = <String, List<Link>>{};
+  for (final link in uniqueLinks.values) {
+    byCommentator.putIfAbsent(getTitleFromPath(link.path2), () => []).add(link);
+  }
+  for (final links in byCommentator.values) {
+    links.sort(byPosition);
+  }
+  return byCommentator;
+}
+
 /// שורת המקור הראשונה למפרש בתוך היחידה. הנתון מהשאילתה משלים קישורים
 /// שעדיין אינם בחלון הטעינה; הערות נפתרות מגוף המקור או מטבלת ההערות.
 int? firstCommentatorSourceIndex({
@@ -187,7 +263,7 @@ int? firstCommentatorSourceIndex({
     } else {
       if (index == queried) return index;
       for (final link in linksByLine[index + 1] ?? const <Link>[]) {
-        if (link.index1 == index + 1 &&
+        if (link.overlapsSourceLines(index + 1, index + 1) &&
             LinkTypes.isDependentTextLink(link.connectionType) &&
             getTitleFromPath(link.path2) == title) {
           return index;
@@ -236,12 +312,9 @@ List<Link> paragraphReferenceLinks({
       : sectionLinkPriorities(candidates, sectionState, selection: selection);
   final preferred = priorities?.preferred ?? const <Link>{};
   final sections = priorities?.sections ?? const <Link>{};
-  final byEntry = <(int?, (String, String?, String?, Object)), List<Link>>{};
+  final byEntry = <(String, String?, String?, Object), List<Link>>{};
   for (final link in candidates) {
-    final sourceLine = endIndex == null ? null : link.index1;
-    byEntry
-        .putIfAbsent((sourceLine, _linkMenuEntryKey(link)), () => [])
-        .add(link);
+    byEntry.putIfAbsent(_linkMenuEntryKey(link), () => []).add(link);
   }
   final representatives = <Link>[];
   for (final group in byEntry.values) {

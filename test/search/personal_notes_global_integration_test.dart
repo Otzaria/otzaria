@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/personal_notes_results_section.dart';
 
 import '../support/golden_fonts.dart';
@@ -36,7 +41,7 @@ void main() {
         tracePersonalNotesHost('firstResults:start');
         await waitForPersonalNotesUi(
           tester,
-          () => find.text('הערות אישיות (1)').evaluate().isNotEmpty,
+          () => host.tab.personalNotesCount.value?.total == 1,
         );
         tracePersonalNotesHost('firstResults:done');
         expect(host.engine.lastRequest!.query, 'תורה');
@@ -71,7 +76,7 @@ void main() {
         await tester.tap(toggle);
         await waitForPersonalNotesUi(
           tester,
-          () => find.text('הערות אישיות (3)').evaluate().isNotEmpty,
+          () => host.tab.personalNotesCount.value?.total == 3,
         );
         tracePersonalNotesHost('reshow:done');
         expect(
@@ -85,6 +90,124 @@ void main() {
       }
     },
     timeout: const Timeout(Duration(seconds: 65)),
+  );
+
+  testWidgets('disabling selected notes restores the book search scope', (
+    tester,
+  ) async {
+    try {
+      await host.mount(tester, initialQuery: 'תורה');
+      await waitForPersonalNotesUi(
+        tester,
+        () => host.search.state.executedQuery != null,
+      );
+      host.search.add(const SetFacetsWithoutSearch(['/מדף', '/era/ראשונים']));
+      await tester.pump();
+      host.search.add(
+        const SetFacetsWithoutSearch([
+          FacetHelper.personalNotesFacet,
+          '/era/ראשונים',
+        ]),
+      );
+      host.search.add(const RerunSearch());
+      await waitForPersonalNotesUi(
+        tester,
+        () => host.search.state.currentFacets.contains(
+          FacetHelper.personalNotesFacet,
+        ),
+      );
+      expect(host.search.state.searchScopeFacets, ['/מדף', '/era/ראשונים']);
+
+      await tester.tap(
+        find.byKey(const ValueKey('personal-notes-search-toggle')),
+      );
+      await waitForPersonalNotesUi(
+        tester,
+        () => !host.settings.state.showPersonalNotesInSearch,
+      );
+      expect(host.search.state.currentFacets, ['/מדף', '/era/ראשונים']);
+      expect(host.search.state.searchScopeFacets, ['/מדף', '/era/ראשונים']);
+      expect(find.byType(PersonalNotesResultsSection), findsNothing);
+    } finally {
+      await host.dispose(tester);
+    }
+  });
+
+  testWidgets(
+    'multi-select keeps book facets and advanced note search options',
+    (
+      tester,
+    ) async {
+      try {
+        await host.database.batchInsertNotes([
+          searchFixtureNote('source', 'מילה', book: 'ספר לימוד'),
+          searchFixtureNote('alternative', 'חלופה'),
+          searchFixtureNote('excluded', 'חלופה חסום'),
+        ]);
+        await host.mount(
+          tester,
+          configuration: const SearchConfiguration(
+            currentFacets: ['/מדף'],
+            searchScopeFacets: ['/מדף'],
+          ),
+        );
+        host.tab.isLeftPaneOpen.value = true;
+        host.search.add(
+          UpdateSearchQuery(
+            'מילה',
+            negativeQuery: 'אסור',
+            alternativeWords: {
+              0: ['חלופה'],
+            },
+            negativeAlternativeWords: {
+              0: ['חסום'],
+            },
+          ),
+        );
+        final source = find.byKey(
+          const ValueKey('personal-note-result-source'),
+        );
+        final alternative = find.byKey(
+          const ValueKey('personal-note-result-alternative'),
+        );
+        final notes = find.text('הערות אישיות');
+        await waitForPersonalNotesUi(
+          tester,
+          () =>
+              host.tab.personalNotesCount.value?.total == 2 &&
+              notes.hitTestable().evaluate().isNotEmpty,
+        );
+        expect(source, findsOneWidget);
+        expect(alternative, findsNothing);
+
+        final modifier = Platform.isMacOS
+            ? LogicalKeyboardKey.metaLeft
+            : LogicalKeyboardKey.controlLeft;
+        await tester.sendKeyDownEvent(modifier);
+        try {
+          await tester.tap(notes.hitTestable());
+        } finally {
+          await tester.sendKeyUpEvent(modifier);
+        }
+        await waitForPersonalNotesUi(
+          tester,
+          () => alternative.evaluate().isNotEmpty,
+        );
+
+        expect(host.search.state.currentFacets, [
+          '/מדף',
+          FacetHelper.personalNotesFacet,
+        ]);
+        expect(host.search.state.searchScopeFacets, ['/מדף']);
+        expect(source, findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('personal-note-result-excluded')),
+          findsNothing,
+        );
+      } finally {
+        await host.dispose(tester);
+      }
+    },
   );
 
   testWidgets(
@@ -101,7 +224,7 @@ void main() {
         await waitForPersonalNotesUi(
           tester,
           () =>
-              find.text('הערות אישיות (4)').evaluate().isNotEmpty &&
+              host.tab.personalNotesCount.value?.total == 4 &&
               !host.search.state.isLoading &&
               host.search.facetCountsSignatureForTesting != null,
         );
@@ -126,8 +249,17 @@ void main() {
         expect(host.bookSearchCalls, initialBookCalls);
         await waitForPersonalNotesUi(
           tester,
-          () => find.text('הערות אישיות (1)').evaluate().isNotEmpty,
+          () =>
+              find
+                  .byKey(const ValueKey('personal-note-result-source'))
+                  .evaluate()
+                  .isNotEmpty &&
+              find
+                  .byKey(const ValueKey('personal-note-result-other'))
+                  .evaluate()
+                  .isEmpty,
         );
+        expect(host.tab.personalNotesCount.value?.total, 4);
         expect(host.engine.lastRequest!.facets, ['/']);
         expect(
           find.byKey(const ValueKey('personal-note-result-source')),
@@ -154,13 +286,16 @@ void main() {
           () => host.search.state.currentFacets.single == '/מדף אחר',
         );
         expect(identical(host.search.state.executedQuery, applied), isTrue);
-        expect(find.text('הערות אישיות (1)'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('personal-note-result-source')),
+          findsOneWidget,
+        );
         expect(host.bookSearchCalls, initialBookCalls);
         host.search.add(SetFacet('/'));
         await waitForPersonalNotesUi(
           tester,
           () =>
-              find.text('הערות אישיות (4)').evaluate().isNotEmpty &&
+              host.tab.personalNotesCount.value?.total == 4 &&
               !host.search.state.isLoading,
         );
         expect(host.bookSearchCalls, initialBookCalls + 1);
@@ -183,7 +318,7 @@ void main() {
         await host.mount(tester, initialQuery: 'תורה אור');
         await waitForPersonalNotesUi(
           tester,
-          () => find.text('הערות אישיות (1)').evaluate().isNotEmpty,
+          () => host.tab.personalNotesCount.value?.total == 1,
         );
         final executed = host.search.state.executedQuery;
         host.search.add(UpdateDistanceWithoutSearch(1));
@@ -192,7 +327,7 @@ void main() {
           () => host.search.state.distance == 1,
         );
         expect(identical(host.search.state.executedQuery, executed), isTrue);
-        expect(find.text('הערות אישיות (1)'), findsOneWidget);
+        expect(host.tab.personalNotesCount.value?.total, 1);
         expect(
           find.byKey(const ValueKey('personal-note-result-gap')),
           findsNothing,
@@ -200,7 +335,7 @@ void main() {
         host.search.add(RerunSearch());
         await waitForPersonalNotesUi(
           tester,
-          () => find.text('הערות אישיות (2)').evaluate().isNotEmpty,
+          () => host.tab.personalNotesCount.value?.total == 2,
         );
         expect(host.engine.lastRequest!.distance, 1);
         expect(
@@ -243,7 +378,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('הערות אישיות (0)'), findsNothing);
+        expect(host.tab.personalNotesCount.value, isNull);
         expect(find.text('לא נמצאו הערות מתאימות.'), findsNothing);
         expect(host.engine.lastRequest!.searchOptions['תורה_0'], {
           'שגיאות כתיב': true,
@@ -254,7 +389,7 @@ void main() {
         );
         await waitForPersonalNotesUi(
           tester,
-          () => find.text('הערות אישיות (1)').evaluate().isNotEmpty,
+          () => host.tab.personalNotesCount.value?.total == 1,
         );
         expect(
           find.textContaining('אפשרויות אלו אינן נתמכות בחיפוש בהערות:'),

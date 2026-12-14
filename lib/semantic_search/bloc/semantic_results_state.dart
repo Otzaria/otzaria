@@ -52,6 +52,9 @@ class SemanticResultsState extends Equatable {
   /// החלק הסמנטי נכשל והמנוע החזיר רק התאמות מילוליות.
   final bool onlyLexical;
 
+  /// המנוע עצר בתקרת המועמדים; גם סדר דורות מתייחס לאוסף התחום בלבד.
+  final bool candidateWindowTruncated;
+
   final SemanticSearchStage stage;
 
   const SemanticResultsState({
@@ -66,6 +69,7 @@ class SemanticResultsState extends Equatable {
     this.searchId = 0,
     this.passageHighlights = const {},
     this.onlyLexical = false,
+    this.candidateWindowTruncated = false,
     this.stage = SemanticSearchStage.preparing,
   });
 
@@ -84,6 +88,7 @@ class SemanticResultsState extends Equatable {
     int? searchId,
     Map<int, String>? passageHighlights,
     bool? onlyLexical,
+    bool? candidateWindowTruncated,
     SemanticSearchStage? stage,
   }) => SemanticResultsState(
     status: status ?? this.status,
@@ -97,6 +102,8 @@ class SemanticResultsState extends Equatable {
     searchId: searchId ?? this.searchId,
     passageHighlights: passageHighlights ?? this.passageHighlights,
     onlyLexical: onlyLexical ?? this.onlyLexical,
+    candidateWindowTruncated:
+        candidateWindowTruncated ?? this.candidateWindowTruncated,
     stage: stage ?? this.stage,
   );
 
@@ -113,6 +120,7 @@ class SemanticResultsState extends Equatable {
     searchId,
     passageHighlights,
     onlyLexical,
+    candidateWindowTruncated,
     stage,
   ];
 }

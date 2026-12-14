@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:path/path.dart' as p;
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/user_state/user_state_slot.dart';
 import 'package:otzaria/core/user_state/window_session_store.dart';
 import 'package:otzaria/core/windowing/multiview/view_window_registry.dart';
@@ -339,7 +341,18 @@ class TabsRepository {
   /// המשבצת הגבוהה ביותר שחלון יכול לתפוס: תקרת חלונות ה-Dart.
   static const int maxWindowSlot = ViewWindowRegistry.maxWindows;
 
-  /// החלופה ל-[adoptOrphanWindowSessions] כש"שחזר את כל החלונות" דלוק:
+  /// מסדר בהפעלה את הסשנים שנשארו מההפעלה הקודמת: כשאפשר לפתוח חלונות
+  /// נוספים כל סשן נשמר לחלון משלו ([compactWindowSessions]), ובחלון יחיד
+  /// הם מתמזגים לראשי. מחזיר את המשבצות שיש לפתוח להן חלון.
+  static Future<List<int>> prepareStartupWindowSessions({
+    required bool canOpenWindows,
+  }) async {
+    if (canOpenWindows) return compactWindowSessions();
+    await adoptOrphanWindowSessions();
+    return const [];
+  }
+
+  /// החלופה ל-[adoptOrphanWindowSessions] כשאפשר לפתוח חלונות נוספים:
   /// הסשנים נשארים נפרדים, במשבצות רצופות אחרי המארח, כדי שכל חלון חדש —
   /// שתופס את המשבצת הפנויה הראשונה — ימצא במשבצת שלו את הסשן שנועד לו.
   /// מחזיר את המשבצות שיש לפתוח להן חלון, לפי הסדר.
@@ -381,10 +394,18 @@ class TabsRepository {
     );
     window._pendingIndexSlot = slot;
     window._indexTimer?.cancel();
-    window._indexTimer = Timer(
-      _indexDebounce,
-      () => unawaited(flushPendingWrites()),
-    );
+    window._indexTimer = Timer(_indexDebounce, _flushFromTimer);
+  }
+
+  /// לטיימר אין מי שימתין לכתיבה, ושגיאה שלה הייתה עולה כשגיאה לא מטופלת.
+  void _flushFromTimer() {
+    flushPendingWrites().catchError((Object error, StackTrace stackTrace) {
+      ErrorLogFile.appendInBackground(
+        title: 'שמירת הכרטיסייה הפעילה נכשלה',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    });
   }
 
   /// מוציא כתיבה מושהית של האינדקס הפעיל מיד. נקרא לפני סגירת החלון.

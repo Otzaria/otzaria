@@ -23,6 +23,7 @@ import 'package:otzaria/text_book/utils/link_processing.dart';
 import 'package:otzaria/services/commentary_service.dart';
 
 import 'dart:io';
+import 'dart:math';
 
 import 'package:otzaria/utils/file/markdown_to_otzaria.dart';
 
@@ -47,6 +48,7 @@ class CommentatorInfo {
   final int linkCount;
   final bool hasResolvedLinks;
   final BookSource? source;
+  final Set<LinkTargetIdentity> targets;
 
   const CommentatorInfo({
     required this.title,
@@ -54,6 +56,7 @@ class CommentatorInfo {
     this.linkCount = 0,
     this.hasResolvedLinks = true,
     this.source,
+    this.targets = const {},
   });
 }
 
@@ -269,6 +272,56 @@ class TextBookRepository {
     return mergeExtraLinks(base, [...userLinks, ...externalLinks]);
   }
 
+  /// שורות (0-based) עם ציוני עוגן בטווח הנתון, כולל קישורי המשתמש.
+  Future<Set<int>> getBookAnchorLinesInRange(
+    TextBook book, {
+    required int startIndex,
+    required int endIndex,
+  }) async {
+    final first = max(0, startIndex);
+    final last = max(first, endIndex);
+    final provider = _rangeLinksProvider(book);
+    final anchored = provider == null
+        ? <int>{}
+        : await provider.getAnchoredSourceLinesForBookRange(
+            book.title,
+            book.categoryId!,
+            book.fileType ?? 'txt',
+            startLineIndex: first,
+            endLineIndex: last,
+            source: book.source.isAttached ? book.source : BookSource.official,
+          );
+    // קישורים חוצי מסדים אינם נושאים עוגני מילה.
+    final links = provider == null
+        ? await getBookLinksInRange(book, startIndex: first, endIndex: last)
+        : await loadUserLinksForBook(
+            bookTitle: book.title,
+            bookCategoryId: book.categoryId,
+            source: book.source,
+            startLineIndex: first,
+            endLineIndex: last,
+          );
+    for (final link in links) {
+      if (link.anchorStart == null) continue;
+      final end = min(last, (link.index1End ?? link.index1) - 1);
+      for (var line = max(first, link.index1 - 1); line <= end; line++) {
+        anchored.add(line);
+      }
+    }
+    return anchored;
+  }
+
+  DatabaseLibraryProvider? _rangeLinksProvider(TextBook book) {
+    if (book.categoryId == null) return null;
+    if (book.source.isAttached) return DatabaseLibraryProvider.instance;
+    final provider = LibraryProviderManager.instance.getProviderForBook(
+      book.title,
+      categoryId: book.categoryId,
+      fileType: book.fileType ?? 'txt',
+    );
+    return provider is DatabaseLibraryProvider ? provider : null;
+  }
+
   /// הקישורים שספרים אחרים שומרים אל השורות [startIndex]..[endIndex] (0-based)
   /// של [book], כפי שנשמרו: סוג מקורי, בלי סינוני תצוגה. [Link.index1] היא
   /// השורה ב-[book], ו-[Link.path2]/[Link.index2] — הספר והשורה ששומרים את
@@ -343,35 +396,17 @@ class TextBookRepository {
     final categoryId = book.categoryId;
     final fileType = book.fileType ?? 'txt';
 
-    // ספר ממסד מצורף: קישוריו במסד שלו בלבד — ספר בשם זהה ב-seforim.db
-    // הוא ספר אחר.
-    if (book.source.isAttached) {
-      if (categoryId == null) return const [];
-      return DatabaseLibraryProvider.instance.getLinksForBookRange(
+    if (book.source.isAttached && categoryId == null) return const [];
+    final provider = _rangeLinksProvider(book);
+    if (provider != null && categoryId != null) {
+      return provider.getLinksForBookRange(
         title,
         categoryId,
         fileType,
         startLineIndex: normalizedStart,
         endLineIndex: normalizedEnd,
         targetBookTitles: normalizedTargetBookTitles,
-        source: book.source,
-      );
-    }
-
-    final provider = LibraryProviderManager.instance.getProviderForBook(
-      title,
-      categoryId: categoryId,
-      fileType: fileType,
-    );
-
-    if (provider is DatabaseLibraryProvider && categoryId != null) {
-      return await provider.getLinksForBookRange(
-        title,
-        categoryId,
-        fileType,
-        startLineIndex: normalizedStart,
-        endLineIndex: normalizedEnd,
-        targetBookTitles: normalizedTargetBookTitles,
+        source: book.source.isAttached ? book.source : BookSource.official,
       );
     }
 
@@ -499,12 +534,11 @@ class TextBookRepository {
       bookCategoryId: book.categoryId,
       source: book.source,
     );
-    final external = await ExternalLinkRepository.instance
-        .commentatorTargetSources(
-          title: book.title,
-          categoryId: book.categoryId,
-          source: book.source,
-        );
+    final external = await ExternalLinkRepository.instance.commentatorTargets(
+      title: book.title,
+      categoryId: book.categoryId,
+      source: book.source,
+    );
     final userCommentators = {...userDetails.keys, ...external.keys};
     bool hasResolvedUserOrExternalLinks(String title) =>
         external.containsKey(title) || userDetails[title]?.resolved == true;
@@ -512,7 +546,8 @@ class TextBookRepository {
       final candidates = <BookSource?>{
         if (hasCatalogLinks) book.source,
         ...?userDetails[title]?.sources,
-        ...?external[title],
+        for (final target in external[title] ?? const <LinkTargetIdentity>{})
+          target.source,
       };
       return candidates.length == 1 ? candidates.single : null;
     }
@@ -524,6 +559,7 @@ class TextBookRepository {
             title: title,
             hasResolvedLinks: hasResolvedUserOrExternalLinks(title),
             source: uniqueSource(title),
+            targets: external[title] ?? const {},
           ),
       ],
       rare: const <String>{},
@@ -552,9 +588,16 @@ class TextBookRepository {
     // את הערך המרבי כמספר הקישורים לספר.
     final linkCountByTitle = <String, int>{};
     final authorByTitle = <String, String>{};
+    final catalogTargets = <String, Set<LinkTargetIdentity>>{};
     final declaredBaseTitles = <String>{};
     for (final row in commentatorsData) {
       final title = row['targetBookTitle'] as String;
+      if (row['targetBookId'] case final int bookId) {
+        (catalogTargets[title] ??= {}).add((
+          source: book.source,
+          bookId: bookId,
+        ));
+      }
       if (row['declaredBase'] == true) declaredBaseTitles.add(title);
       final count = (row['linkCount'] as int?) ?? 0;
       if (count > (linkCountByTitle[title] ?? 0)) {
@@ -585,6 +628,7 @@ class TextBookRepository {
               title,
               hasCatalogLinks: linkCountByTitle.containsKey(title),
             ),
+            targets: {...?catalogTargets[title], ...?external[title]},
             hasResolvedLinks:
                 linkCountByTitle.containsKey(title) ||
                 hasResolvedUserOrExternalLinks(title),

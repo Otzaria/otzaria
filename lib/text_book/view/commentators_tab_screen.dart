@@ -53,6 +53,7 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:positioned_sliver_list/positioned_list.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 const _kAllChapter = -1;
 
@@ -833,6 +834,8 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                   onPrevMinor: () => _navigateToPrevVerse(chapters),
                   onNextMinor: () => _navigateToNextVerse(chapters),
                   onNextMajor: () => _navigateToNextChapter(chapters),
+                  onToggleAllExpanded: () =>
+                      _commentaryKey.currentState?.toggleAllExpanded(),
                 ),
                 child: Scaffold(
                   body: AppTopBarLayout(
@@ -1084,6 +1087,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     TextBookLoaded state,
     List<int>? effectiveIndexes,
   ) async {
+    final workspaceId = activeWorkspaceIdOf(context);
     final fallbackIndex =
         state.selectedIndex ??
         (state.visibleIndices.isNotEmpty ? state.visibleIndices.first : 0);
@@ -1104,6 +1108,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       index: index,
       commentatorsToShow: commentatorsToShow,
       targetKind: BookmarkTargetKind.commentators,
+      workspaceId: workspaceId,
     );
     UiSnack.showQuick(
       added ? NotesMessages.bookmarkAdded : NotesMessages.bookmarkAlreadyExists,

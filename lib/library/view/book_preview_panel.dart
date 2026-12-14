@@ -937,8 +937,8 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
           onDocumentChanged: (document) {
             if (!mounted || !identical(_pdfController, controller)) return;
             _clearPdfHighlights();
-            if (document != null) return;
-            _pdfFontReloadViewport.detach();
+            if (document == null) _pdfFontReloadViewport.detach();
+            // מסמך חדש מאפס את הפריסה עד onViewerReady, ו-documentSize זורק בלעדיה.
             if (!_isPdfViewerReady) return;
             setState(() => _isPdfViewerReady = false);
           },

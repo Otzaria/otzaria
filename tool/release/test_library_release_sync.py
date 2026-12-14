@@ -15,6 +15,24 @@ from unittest.mock import patch
 
 SHA = 'a' * 40
 DB = 'v42-20261206004418'
+APP_TAG = '0.9.98.3+809'
+DEB = {'id': 71, 'name': 'otzaria-linux.deb', 'size': 10, 'digest': 'sha256:' + 'd' * 64, 'state': 'uploaded'}
+
+
+def app_manifest(packaged=DB):
+    return {'releaseTag': APP_TAG, 'releaseVersion': '0.9.98', 'libraryReleaseTag': packaged,
+            'libraryDbSha256': 'c' * 64, 'components': [
+                {'id': 'otzaria-linux-deb-x64', 'assets': [{'kind': 'single', 'repository': sync.APP,
+                 'releaseTag': APP_TAG, 'name': DEB['name'], 'size': DEB['size'], 'sha256': 'd' * 64}]}]}
+
+
+def binary_proof():
+    return {'format': 'otzaria-released-app-v1', 'repository': sync.APP,
+            'releaseId': trust.LAST_LEGACY_ID, 'releaseTag': APP_TAG, 'releaseVersion': '0.9.98',
+            'architecture': 'x86_64', 'sourceExpectation': {'sha': SHA},
+            'runtimeApp': {'fullVersion': '0.9.98+99803'},
+            'package': {'Package': 'otzaria', 'Architecture': 'amd64'},
+            'asset': {'id': DEB['id'], 'name': DEB['name'], 'size': DEB['size'], 'sha256': 'd' * 64}}
 
 
 class Github:
@@ -25,7 +43,7 @@ class Github:
         if path == f'repos/{sync.APP}/releases/latest':
             return {'id': trust.LAST_LEGACY_ID, 'published_at': '2026-11-02T21:54:17Z', 'draft': False,
                     'tag_name': '0.9.98.3+809', 'target_commitish': SHA,
-                    'assets': [{'name': 'otzaria-release-manifest.json'}]}
+                    'assets': [{'name': 'otzaria-release-manifest.json'}, DEB]}
         if path == f'repos/{sync.LIBRARY}/releases/latest':
             return {'tag_name': DB}
         if '/releases/tags/vectors-' in path:
@@ -36,9 +54,12 @@ class Github:
         if name == 'vectors.manifest.json':
             return {'libraryReleaseTag': tag[tag.index('v4'):], 'identity': {}}
         if name == 'otzaria-release-manifest.json':
-            return {'libraryReleaseTag': self.packaged}
+            return app_manifest(self.packaged)
         return {'libraryReleaseTag': tag, 'channel': 'released',
-                'otzaria': {'sha': SHA if self.current else 'b' * 40}}
+                'seforimDbZstSha256': 'c' * 64,
+                'otzaria': {'sha': SHA if self.current else 'b' * 40,
+                            'releaseTag': APP_TAG, 'appVersion': '0.9.98+99803',
+                            'releasedApp': binary_proof()}}
 
     def busy(self, workflow):
         return self.running
@@ -52,7 +73,7 @@ class Reconciliation(unittest.TestCase):
 
     def test_manual_latest_change_rebuilds_for_the_current_build_commit(self):
         self.run_sync(Github())
-        self.assertEqual(self.dispatched, [{'ref': 'otzaria', 'inputs': {'release_tag': DB, 'otzaria_ref': SHA}}])
+        self.assertEqual(self.dispatched, [{'ref': 'otzaria', 'inputs': {'release_tag': DB, 'otzaria_ref': APP_TAG}}])
 
     def test_packaged_database_is_reconciled_even_when_latest_has_moved(self):
         self.run_sync(Github(packaged='v41-20261126162443'))
@@ -71,6 +92,73 @@ class Reconciliation(unittest.TestCase):
     def test_a_completed_index_retries_missing_vectors(self):
         self.run_sync(Github(current=True))
         self.assertEqual(len(self.dispatched), 1)
+
+    def test_legacy_sha_only_index_is_rebuilt_once(self):
+        gh = Github(current=True)
+        original = gh.asset
+        def asset(tag, name, repo):
+            result = original(tag, name, repo)
+            if name.endswith('.provenance.json'):
+                result['otzaria'].pop('releasedApp')
+            return result
+        with patch.object(gh, 'asset', asset):
+            self.run_sync(gh)
+        self.assertEqual(len(self.dispatched), 1)
+
+    def test_index_ready_can_publish_before_vectors_finish(self):
+        manifest = app_manifest()
+        manifest['components'].append({'id': 'otzaria-windows-x64'})
+        manifest['installerCapabilities'] = {'deferredLibraryIndex': {
+            'schemaVersion': 1, 'installers': ['otzaria-windows-x64']}}
+        with patch.object(sync, 'signing_class', return_value='signed'), patch.object(
+                sync, 'authenticated_release', return_value=('healthy', manifest)):
+            result = self.run_sync(Github(current=True, busy=True))
+        self.assertEqual(result['index_append'], 'true')
+        self.assertEqual(result['semantic_refresh'], 'false')
+        self.assertEqual(result['refresh'], 'true')
+
+    def test_deferred_index_cannot_change_the_packaged_db_bytes(self):
+        manifest = app_manifest()
+        manifest['components'].append({'id': 'otzaria-windows-x64'})
+        manifest['installerCapabilities'] = {'deferredLibraryIndex': {
+            'schemaVersion': 1, 'installers': ['otzaria-windows-x64']}}
+        manifest['libraryDbSha256'] = 'e' * 64
+        with patch.object(sync, 'signing_class', return_value='signed'), patch.object(
+                sync, 'authenticated_release', return_value=('healthy', manifest)), self.assertRaisesRegex(ValueError, 'packaged database'):
+            self.run_sync(Github(current=True))
+        self.assertEqual(self.dispatched, [])
+
+    def test_authenticated_pending_append_repairs_without_dispatch(self):
+        gh = Github()
+        latest = gh.get(f'repos/{sync.APP}/releases/latest')
+        latest['assets'].append({'name': sync.RECEIPT})
+        get = gh.get
+        with patch.object(gh, 'get', side_effect=lambda path, **kw:
+                          latest if path == f'repos/{sync.APP}/releases/latest' else get(path, **kw)), patch.object(
+                sync, 'signing_class', side_effect=ValueError('incomplete')), patch.object(
+                sync, 'authenticated_release', side_effect=ValueError('partial')), patch.object(
+                sync, 'recoverable_manifest', return_value=app_manifest()):
+            result = self.run_sync(gh)
+        self.assertEqual(result['append_pending'], 'true')
+        self.assertEqual(result['refresh'], 'true')
+        self.assertEqual(self.dispatched, [])
+
+    def test_starter_metadata_reaches_authenticated_append_recovery(self):
+        gh = Github()
+        latest = gh.get(f'repos/{sync.APP}/releases/latest')
+        latest['assets'] = [DEB] + [
+            {'name': name, 'state': 'starter' if name == 'SHA256SUMS' else 'uploaded'}
+            for name in trust.SIGNED_FILES | {sync.RECEIPT}
+        ]
+        get = gh.get
+        with (patch.object(gh, 'get', side_effect=lambda path, **kw:
+                          latest if path == f'repos/{sync.APP}/releases/latest' else get(path, **kw)),
+              patch.object(sync, 'authenticated_release', side_effect=sync.UntrustedRelease('partial append')),
+              patch.object(sync, 'recoverable_manifest', return_value=app_manifest()) as recover):
+            result = self.run_sync(gh)
+        recover.assert_called_once_with(latest, SHA)
+        self.assertEqual(result['append_pending'], 'true')
+        self.assertEqual(self.dispatched, [])
 
     def test_an_unknown_required_family_never_reports_ready(self):
         with self.assertRaises(ValueError):
@@ -411,25 +499,74 @@ class BoundedRetryAndVerification(unittest.TestCase):
             metadata.retry(broken, sleep=lambda seconds: None)
         self.assertEqual(len(attempts), metadata.ATTEMPTS)
 
-    def test_every_github_call_has_a_timeout_and_the_upload_is_retried(self):
+    def test_every_github_call_has_a_timeout(self):
         from unittest import mock
         calls = []
 
         def run(command, **kwargs):
             calls.append((command, kwargs))
-            if len(calls) < 3:
-                raise subprocess.CalledProcessError(1, command)
         with mock.patch.object(metadata.subprocess, 'run', run):
             metadata.GitHub(sleep=lambda seconds: None).upload('tag', Path('file'))
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 1)
         self.assertTrue(all(kwargs['timeout'] == metadata.UPLOAD_TIMEOUT for _, kwargs in calls))
         with mock.patch.object(metadata.subprocess, 'check_output', lambda *a, **k: self.assertIn('timeout', k) or '{}'):
             metadata.GitHub().release(7)
 
+    def test_final_upload_timeout_is_confirmed_and_attested_without_reupload(self):
+        provider, gh = FakeProvider(), FakeGitHub(build_release())
+        upload = gh.upload
+        attempts = []
+
+        def uncertain(tag, path):
+            if path.name != 'SHA256SUMS':
+                return upload(tag, path)
+            attempts.append(path.name)
+            if len(attempts) == metadata.ATTEMPTS:
+                upload(tag, path)
+            raise subprocess.TimeoutExpired('gh release upload', 120)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            gh.download(TAG, work, DOCUMENTS)
+            original = work / (metadata.MANIFEST + '.original')
+            original.write_bytes((work / metadata.MANIFEST).read_bytes())
+            (work / metadata.MANIFEST).write_bytes(desired_manifest(original.read_bytes()))
+            with patch.object(gh, 'upload', uncertain):
+                uploaded = metadata.execute(gh.release(7), work, provider, gh)
+            self.assertEqual((work / metadata.UPLOADED_LIST).read_text().splitlines(),
+                             [path.name for path in uploaded])
+        self.assertEqual(len(attempts), metadata.ATTEMPTS)
+        self.assertEqual(gh.uploads.count('SHA256SUMS'), 1)
+        self.assertTrue(healthy(gh, provider))
+
+    def test_first_accepted_timeout_does_not_clobber_the_same_bytes_again(self):
+        provider, gh = FakeProvider(), FakeGitHub(build_release())
+        upload = gh.upload
+
+        def uncertain(tag, path):
+            upload(tag, path)
+            raise subprocess.TimeoutExpired('gh release upload', 120)
+
+        with patch.object(gh, 'upload', uncertain), \
+                patch.object(metadata, 'confirm_upload', wraps=metadata.confirm_upload) as confirm:
+            self.assertEqual(len(refresh(gh, provider)), 6)
+        self.assertEqual(confirm.call_count, 6)
+        self.assertEqual(len(gh.uploads), 6)
+        self.assertEqual(gh.sleeps, [])
+        self.assertTrue(healthy(gh, provider))
+
     def test_an_upload_that_github_does_not_report_back_is_not_accepted(self):
         provider, gh = FakeProvider(), FakeGitHub(build_release(), corrupt=metadata.MANIFEST)
-        with self.assertRaisesRegex(ValueError, 'uploaded digest'):
-            refresh(gh, provider)
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            gh.download(TAG, work, DOCUMENTS)
+            original = work / (metadata.MANIFEST + '.original')
+            original.write_bytes((work / metadata.MANIFEST).read_bytes())
+            (work / metadata.MANIFEST).write_bytes(desired_manifest(original.read_bytes()))
+            with self.assertRaisesRegex(ValueError, 'uploaded digest'):
+                metadata.execute(gh.release(7), work, provider, gh)
+            self.assertEqual((work / metadata.UPLOADED_LIST).read_text().splitlines(),
+                             [metadata.MANIFEST + '.asc'])
         self.assertEqual(len(gh.sleeps), metadata.ATTEMPTS - 1)
 
     def test_the_published_documents_are_verified_after_the_last_upload(self):

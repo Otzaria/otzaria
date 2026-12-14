@@ -97,12 +97,22 @@ class AppReportRedactor {
   );
   late final RegExp? _userPattern = _buildUserPattern(_environment);
 
+  static final _mappedUserProfile = RegExp(
+    r'(^Mapped file: \\Device\\(?:HarddiskVolume\d+|Mup\\[^\\\r\n]+\\[^\\\r\n]+)\\)Users\\[^\\\r\n]+',
+    caseSensitive: false,
+    multiLine: true,
+  );
+
   String redactText(String text) {
     if (text.isEmpty) return text;
-    var result = _redactEmails(text);
+    var result = text.replaceAllMapped(
+      _mappedUserProfile,
+      (match) => '${match[1]}$profilePlaceholder',
+    );
     for (final pattern in _profilePatterns) {
       result = result.replaceAll(pattern, profilePlaceholder);
     }
+    result = _redactEmails(result);
     final user = _userPattern;
     if (user != null) result = result.replaceAll(user, userPlaceholder);
     return result;
@@ -140,6 +150,7 @@ class AppReportRedactor {
   /// כל צורות הנתיב: שני סוגי הלוכסנים, וגם `\\` כפי שנכתב בתוך JSON.
   static List<RegExp> _buildProfilePatterns(Map<String, String> env) {
     final variants = <String>{};
+    final devicePaths = <String>{};
     for (final key in const ['USERPROFILE', 'HOME']) {
       var path = env[key]?.trim() ?? '';
       while (path.length > 1 && (path.endsWith('/') || path.endsWith('\\'))) {
@@ -148,6 +159,9 @@ class AppReportRedactor {
       // נתיב קצר מדי (`/`, `C:`) היה מוחק חלקים לא אישיים מכל הדוח.
       if (path.length < 4) continue;
       final segments = path.split(RegExp(r'[\\/]+'));
+      if (RegExp(r'^[A-Za-z]:$').hasMatch(segments.first)) {
+        devicePaths.add(segments.skip(1).join(r'\'));
+      }
       variants
         ..add(segments.join('\\'))
         ..add(segments.join('/'))
@@ -156,6 +170,14 @@ class AppReportRedactor {
     final sorted = variants.toList()
       ..sort((a, b) => b.length.compareTo(a.length));
     return [
+      for (final path in devicePaths)
+        RegExp(
+          r'(?<=\\Device\\(?:HarddiskVolume\d+|Mup\\[^\\\r\n]+\\[^\\\r\n]+)\\)' +
+              RegExp.escape(path) +
+              r'(?=\\|\r?$)',
+          caseSensitive: false,
+          multiLine: true,
+        ),
       for (final variant in sorted)
         RegExp(
           '${RegExp.escape(variant)}(?![A-Za-z0-9_\\-.])',

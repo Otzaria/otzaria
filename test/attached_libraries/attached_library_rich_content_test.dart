@@ -376,6 +376,84 @@ void main() {
       },
     );
 
+    test('טעינה איטית של מסד מצורף אינה מקבעת דורות מהמסד הרשמי', () async {
+      final library = await attach(fullAttached('דורות מושהים'));
+      final source = library.source!;
+      const title = SeforimFixtureIds.rashiTitle;
+      final official = await utils.splitByEra([title]);
+      expect(official['ראשונים'], [title]);
+
+      final gate = Completer<void>();
+      final previousGate = AttachedLibraryRegistry.startupGate;
+      final previousTimeout = AttachedLibraryRegistry.openTimeout;
+      var reads = 0;
+      AttachedLibraryRegistry.startupGate = () {
+        reads++;
+        return gate.future;
+      };
+      AttachedLibraryRegistry.openTimeout = const Duration(milliseconds: 20);
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+        AttachedLibraryRegistry.startupGate = previousGate;
+        AttachedLibraryRegistry.openTimeout = previousTimeout;
+      });
+
+      await CommentaryService.preloadEras([
+        title,
+      ], source: source).timeout(const Duration(seconds: 3));
+      expect(
+        CommentaryService.getCachedBookEra(title, source: source),
+        CommentaryEra.other,
+      );
+      await CommentaryService.preloadEras([title], source: source);
+      expect(reads, 1);
+
+      AttachedLibraryRegistry.openTimeout = previousTimeout;
+      gate.complete();
+      await CommentaryService.preloadEras([title], source: source);
+      expect(
+        CommentaryService.getCachedBookEra(title, source: source),
+        CommentaryEra.acharonim,
+      );
+      expect(reads, 1);
+    });
+
+    test('איפוס מטמון בזמן טעינה מונע פרסום של דור מיושן', () async {
+      final library = await attach(fullAttached('דורות לאחר איפוס'));
+      final source = library.source!;
+      const title = SeforimFixtureIds.rashiTitle;
+      await utils.splitByEra([title]);
+
+      final entered = Completer<void>();
+      final gate = Completer<void>();
+      final previousGate = AttachedLibraryRegistry.startupGate;
+      AttachedLibraryRegistry.startupGate = () {
+        if (!entered.isCompleted) entered.complete();
+        return gate.future;
+      };
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+        AttachedLibraryRegistry.startupGate = previousGate;
+      });
+
+      final stale = CommentaryService.preloadEras([title], source: source);
+      await entered.future;
+      CommentaryService.clearEraCache();
+      // מוודאים שהדור הרשמי החדש כבר זמין לפני שהטעינה הישנה חוזרת.
+      await utils.splitByEra([title]);
+      gate.complete();
+      await stale;
+      expect(
+        CommentaryService.getCachedBookEra(title, source: source),
+        CommentaryEra.other,
+      );
+      await CommentaryService.preloadEras([title], source: source);
+      expect(
+        CommentaryService.getCachedBookEra(title, source: source),
+        CommentaryEra.acharonim,
+      );
+    });
+
     test("'כותרות': עוגן מאוחר נבדק מול הבן במסד המצורף", () async {
       final path = fullAttached('עוגן מאוחר');
       final db = sqlite3.sqlite3.open(path);

@@ -20,6 +20,10 @@ class SettingsRepository {
   static const String keyDarkSwatchColor = 'key-dark-swatch-color';
   // לא key-text-max-width: ערכיו (אחוזים/פיקסלים יחסיים למסך) אינם רוחב יעד.
   static const String keyTextColumnWidth = 'key-text-column-width';
+
+  /// רוחב הטקסט בהתקנה חדשה: 30 ס"מ (96 DPI, כמו עצירות הסליידר), כי שורה
+  /// לרוחב כל המסך לא נוחה לקריאה (issue #7101). משתמש קיים שומר את הערך שלו.
+  static const double defaultTextColumnWidth = 30 * 96 / 2.54;
   static const String keyFontSize = 'key-font-size';
   static const String keyFontFamily = 'key-font-family';
   static const String keyCommentatorsFontFamily =
@@ -77,7 +81,6 @@ class SettingsRepository {
   static const String keyCopyWithHeaders = 'key-copy-with-headers';
   static const String keyCopyHeaderFormat = 'key-copy-header-format';
   static const String keyIsFullscreen = 'key-is-fullscreen';
-  static const String keyRestoreAllWindows = 'key-restore-all-windows';
   static const String keyLibraryViewMode = 'key-library-view-mode';
   static const String keyBookSortOrder = 'key-book-sort-order';
   static const String keyLibraryShowPreview = 'key-library-show-preview';
@@ -358,7 +361,6 @@ class SettingsRepository {
     keyCopyWithHeaders,
     keyCopyHeaderFormat,
     keyIsFullscreen,
-    keyRestoreAllWindows,
     keyLibraryViewMode,
     keyBookSortOrder,
     keyLibraryShowPreview,
@@ -489,7 +491,13 @@ class SettingsRepository {
       ),
       'textMaxWidth': _settings.getValue<double>(
         keyTextColumnWidth,
-        defaultValue: 0,
+        defaultValue:
+            _settings.getValue<bool>(
+              'settings_initialized',
+              defaultValue: false,
+            )
+            ? 0
+            : defaultTextColumnWidth,
       ),
       'fontSize': fontSize,
       'searchResultsFontSize': _settings.getValue<double>(
@@ -674,10 +682,6 @@ class SettingsRepository {
       'updateCheckFrequency': _settings.getValue<String>(
         keyUpdateCheckFrequency,
         defaultValue: '',
-      ),
-      'restoreAllWindows': _settings.getValue<bool>(
-        keyRestoreAllWindows,
-        defaultValue: false,
       ),
       'backupPath': _settings.getValue<String>(keyBackupPath, defaultValue: ''),
       'autoBackupFrequency': _settings.getValue<String>(
@@ -1062,10 +1066,6 @@ class SettingsRepository {
 
   Future<void> updateUpdateCheckFrequency(String value) async {
     await _settings.setValue(keyUpdateCheckFrequency, value);
-  }
-
-  Future<void> updateRestoreAllWindows(bool value) async {
-    await _settings.setValue(keyRestoreAllWindows, value);
   }
 
   Future<void> updateBackupPath(String value) async {
@@ -1455,7 +1455,10 @@ class SettingsRepository {
       keyDarkSwatchColor,
       AppSeedColors.defaultDark.toARGB32(),
     );
-    await _settings.setValue(keyTextColumnWidth, 0.0);
+    if (_settings.getValue<double?>(keyTextColumnWidth, defaultValue: null) ==
+        null) {
+      await _settings.setValue(keyTextColumnWidth, defaultTextColumnWidth);
+    }
     await _settings.setValue(keyFontSize, AppFonts.defaultReadingSize);
     await _settings.setValue(keyFontFamily, AppFonts.defaultFont);
     await _settings.setValue(

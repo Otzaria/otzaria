@@ -41,6 +41,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:path/path.dart' as p;
 
@@ -148,6 +149,7 @@ void main() {
   late Directory root;
   late ValueNotifier<SearchQuerySnapshot?> input;
   late ValueNotifier<bool> foreground;
+  late ValueNotifier<PersonalNotesSearchCount?> notesCount;
   late SettingsBloc settings;
   late _Repository repository;
   late _TabsBloc tabs;
@@ -202,12 +204,17 @@ void main() {
     List<Book>? sourceBooks,
     List<Bookmark> historyEntries = const [],
     bool initiallyForeground = true,
+    void Function(PersonalNotesSearchCount?)? onCountChanged,
   }) async {
     tester.view.physicalSize = const Size(1200, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     input = ValueNotifier(_input(query));
     foreground = ValueNotifier(initiallyForeground);
+    notesCount = ValueNotifier(null);
+    final publishCount =
+        onCountChanged ??
+        (PersonalNotesSearchCount? count) => notesCount.value = count;
     final settingsRepository = SettingsRepository();
     settings = SettingsBloc(repository: settingsRepository);
     final bloc = _LibraryBloc();
@@ -273,6 +280,7 @@ void main() {
       await navigation.close();
       input.dispose();
       foreground.dispose();
+      notesCount.dispose();
     });
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -331,6 +339,7 @@ void main() {
                                                 ),
                                                 snapshot: snapshot,
                                                 repository: repository,
+                                                onCountChanged: publishCount,
                                               ),
                                           ],
                                         ),
@@ -373,7 +382,7 @@ void main() {
       await mount(tester);
       await _until(
         tester,
-        () => find.text('הערות אישיות (7)').evaluate().isNotEmpty,
+        () => notesCount.value?.total == 7,
       );
       expect(_card('same-book-0'), findsOneWidget);
       expect(_card('same-book-5'), findsNothing);
@@ -382,7 +391,7 @@ void main() {
       await tester.ensureVisible(more);
       await tester.tap(more);
       await _until(tester, () => _card('same-book-6').evaluate().isNotEmpty);
-      expect(find.text('הערות אישיות (7)'), findsOneWidget);
+      expect(notesCount.value?.total, 7);
       expect(repository.reconciledBooks, isEmpty);
 
       final reads = repository.queryPreparations;
@@ -489,7 +498,7 @@ void main() {
             fail(tester.widget<Text>(errors.first).data!);
           }
           return find.byType(PersonalNoteEditorDialog).evaluate().isEmpty &&
-              find.text('הערות אישיות (0)').evaluate().isNotEmpty;
+              notesCount.value?.total == 0;
         });
       } catch (_) {
         final stored = await tester.runAsync(() => database.getNote('general'));
@@ -547,7 +556,7 @@ void main() {
       await tester.runAsync(() => database.deleteNote('first'));
       await _until(
         tester,
-        () => find.text('הערות אישיות (0)').evaluate().isNotEmpty,
+        () => notesCount.value?.total == 0,
       );
       await tester.runAsync(
         () => database.batchInsertNotes([
@@ -557,7 +566,7 @@ void main() {
       );
       await _until(
         tester,
-        () => find.text('הערות אישיות (2)').evaluate().isNotEmpty,
+        () => notesCount.value?.total == 2,
       );
       expect(_card('import-a'), findsOneWidget);
       expect(_card('import-b'), findsOneWidget);
@@ -588,7 +597,7 @@ void main() {
       );
       await _until(
         tester,
-        () => find.text('הערות אישיות (2)').evaluate().isNotEmpty,
+        () => notesCount.value?.total == 2,
       );
       expect(
         SettingsRepository().readSettings()['showPersonalNotesInSearch'],
@@ -614,6 +623,36 @@ void main() {
     gate.complete();
     await _until(tester, () => _card('new').evaluate().isNotEmpty);
     expect(find.byType(PersonalNoteViewDialog), findsNothing);
+  });
+
+  testWidgets('filtered notes publish the global count after one search read', (
+    tester,
+  ) async {
+    await database.batchInsertNotes([
+      _note('book', 'תורה', book: 'ספר א'),
+      _note('general', 'תורה'),
+    ]);
+    await mount(tester);
+    await _until(tester, () => _card('general').evaluate().isNotEmpty);
+    final readsBeforeFiltering = repository.queryPreparations;
+
+    input.value = SearchQuerySnapshot(
+      query: 'תורה',
+      configuration: const SearchConfiguration(
+        searchMode: SearchMode.exact,
+        currentFacets: ['/מדף'],
+      ),
+    );
+    await tester.pump();
+    await _until(
+      tester,
+      () =>
+          _card('book').evaluate().isNotEmpty &&
+          _card('general').evaluate().isEmpty,
+    );
+
+    expect(notesCount.value?.total, 2);
+    expect(repository.queryPreparations, readsBeforeFiltering + 1);
   });
 
   testWidgets('hiding then showing notes discards the waiting query', (
@@ -661,6 +700,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a late note count does not write to a disposed search tab', (
+    tester,
+  ) async {
+    await database.insertNote(_note('found', 'תורה'));
+    final tab = SearchingTab('חיפוש', 'תורה');
+    final release = repository.blockFirstQuery = Completer<void>();
+    try {
+      await mount(tester, onCountChanged: tab.publishPersonalNotesCount);
+      await _until(tester, () => repository.queryPreparations == 1);
+    } finally {
+      tab.dispose();
+    }
+    expect(tab.searchBloc.isClosed, isTrue);
+    expect(
+      find.byKey(const ValueKey('section-a'), skipOffstage: false),
+      findsOneWidget,
+    );
+
+    release.complete();
+    Object? error;
+    await _until(tester, () {
+      error ??= tester.takeException();
+      return error != null || _card('found').evaluate().isNotEmpty;
+    });
+
+    expect(error, isNull);
+    expect(tab.personalNotesCount.value, isNull);
+  });
+
   testWidgets('notes refresh once when a background tab becomes visible', (
     tester,
   ) async {
@@ -700,7 +768,7 @@ void main() {
     foreground.value = true;
     await _until(
       tester,
-      () => inFirst(find.text('הערות אישיות (2)')).evaluate().isNotEmpty,
+      () => notesCount.value?.total == 2,
     );
     expect(inFirst(_card('third')), findsNothing);
     expect(repository.queryPreparations, reads + 4);
@@ -724,6 +792,7 @@ void main() {
     release.complete();
     await tester.pump(const Duration(milliseconds: 160));
     expect(_card('old'), findsNothing);
+    expect(notesCount.value, isNull);
     expect(repository.queryPreparations, 1);
 
     input.value = null;

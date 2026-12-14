@@ -8,7 +8,7 @@
 # Every GitHub call runs under a timeout and is retried a bounded number of times (GH_TIMEOUT seconds,
 # GH_ATTEMPTS tries, GH_RETRY_DELAY seconds doubling between tries).
 set -euo pipefail
-work="$RUNNER_TEMP/assistant-refresh"
+work="${1:-$RUNNER_TEMP/assistant-refresh}"
 mkdir -p "$work"
 limit="${GH_TIMEOUT:-60}"
 attempts="${GH_ATTEMPTS:-3}"
@@ -58,7 +58,6 @@ if [ "${REFRESH_WANTED:-true}" = "false" ]; then
   echo "Repair only: the assistant manifest keeps its published content"
   exit 0
 fi
-flutter pub get --enforce-lockfile
 model=(--catalog released-app/assets/semantic/catalog.json)
 if [ ! -f released-app/assets/semantic/catalog.json ]; then
   model=(--model-identity released-app/assets/semantic/meivin-qa491-onnx/model.json)

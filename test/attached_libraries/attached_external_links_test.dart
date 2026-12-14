@@ -816,12 +816,20 @@ void main() {
       final detailed = await TextBookRepository(
         fileSystem: FileSystemData.instance,
       ).getCommentatorsDetailed(book);
-      expect(
-        detailed.commentators
-            .singleWhere((c) => c.title == _commentaryTitle)
-            .source,
-        isNull,
+      final commentator = detailed.commentators.singleWhere(
+        (c) => c.title == _commentaryTitle,
       );
+      expect(commentator.source, isNull);
+      expect(commentator.targets, {
+        (
+          source: BookSource.attached(first.slug),
+          bookId: SeforimFixtureIds.rashiId,
+        ),
+        (
+          source: BookSource.attached(second.slug),
+          bookId: SeforimFixtureIds.rashiId,
+        ),
+      });
     });
 
     test('נבנה מחדש רק כשהקובץ השתנה', () async {

@@ -107,7 +107,6 @@ class SettingsState extends Equatable {
 
   /// `UpdateCheckFrequency.storageValue`; ריק = ברירת המחדל.
   final String updateCheckFrequency;
-  final bool restoreAllWindows;
 
   /// תיקיית הגיבוי שנבחרה; ריק = ברירת המחדל.
   final String backupPath;
@@ -207,7 +206,6 @@ class SettingsState extends Equatable {
     this.fullscreenAutoHideToolbar = true,
     this.autoSync = true,
     this.updateCheckFrequency = '',
-    this.restoreAllWindows = false,
     this.backupPath = '',
     this.autoBackupFrequency = 'weekly',
     this.backupRetentionProfile = '',
@@ -335,7 +333,6 @@ class SettingsState extends Equatable {
     bool? fullscreenAutoHideToolbar,
     bool? autoSync,
     String? updateCheckFrequency,
-    bool? restoreAllWindows,
     String? backupPath,
     String? autoBackupFrequency,
     String? backupRetentionProfile,
@@ -436,7 +433,6 @@ class SettingsState extends Equatable {
           fullscreenAutoHideToolbar ?? this.fullscreenAutoHideToolbar,
       autoSync: autoSync ?? this.autoSync,
       updateCheckFrequency: updateCheckFrequency ?? this.updateCheckFrequency,
-      restoreAllWindows: restoreAllWindows ?? this.restoreAllWindows,
       backupPath: backupPath ?? this.backupPath,
       autoBackupFrequency: autoBackupFrequency ?? this.autoBackupFrequency,
       backupRetentionProfile:
@@ -536,7 +532,6 @@ class SettingsState extends Equatable {
     fullscreenAutoHideToolbar,
     autoSync,
     updateCheckFrequency,
-    restoreAllWindows,
     backupPath,
     autoBackupFrequency,
     backupRetentionProfile,

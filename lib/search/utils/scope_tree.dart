@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
+import 'package:otzaria/library/models/catalog_order.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
@@ -141,8 +142,14 @@ class ScopeTree {
 
   /// תת-הקטגוריות והספרים של [category], כל אחד בסדר הקטלוג.
   static (List<Category>, List<Book>) _sortedContents(Category category) => (
-    category.subCategories.toList()..sort((a, b) => _byOrder(a.order, b.order)),
-    category.books.toList()..sort((a, b) => _byOrder(a.order, b.order)),
+    category.subCategories.toList()..sort((a, b) {
+      final byOrder = _byOrder(a.order, b.order);
+      return byOrder != 0 ? byOrder : a.title.compareTo(b.title);
+    }),
+    category.books.toList()..sort((a, b) {
+      final byOrder = _byOrder(a.order, b.order);
+      return byOrder != 0 ? byOrder : compareBooksByCatalogTieBreak(a, b);
+    }),
   );
 
   static BookScopeNode _bookNode(Book book) => BookScopeNode(

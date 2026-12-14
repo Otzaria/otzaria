@@ -71,51 +71,55 @@ void main() {
     expect(await cacheDir.exists(), isFalse);
   });
 
-  test(
-    'legacy uninstall and reinstall switches to the isolated plugin origin',
-    () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final installer = PluginInstallerService(repository: repository);
-      Future<InstalledPlugin> install(String version) async {
-        final stage = await root.createTemp('stage-');
-        await File(p.join(stage.path, 'index.html')).writeAsString('<html/>');
-        await installer.finalizeInstall(
-          stage.path,
-          fixture
-              .installedPlugin(pluginId, stage.path, version: version)
-              .manifest,
-          grantedPermissions: const {},
+  for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+    test(
+      '${platform.name} uninstall and reinstall switches to the isolated origin',
+      () async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final installer = PluginInstallerService(repository: repository);
+        Future<InstalledPlugin> install(String version) async {
+          final stage = await root.createTemp('stage-');
+          await File(p.join(stage.path, 'index.html')).writeAsString('<html/>');
+          await installer.finalizeInstall(
+            stage.path,
+            fixture
+                .installedPlugin(pluginId, stage.path, version: version)
+                .manifest,
+            grantedPermissions: const {},
+          );
+          return (await repository.getPlugin(pluginId))!;
+        }
+
+        final legacyUpdated = await install('1.1.0');
+        expect(
+          legacyUpdated.resolvedWindowsStorageOrigin,
+          PluginWindowsStorageOrigin.legacyFile,
         );
-        return (await repository.getPlugin(pluginId))!;
-      }
+        expect(pluginAssetOriginFor(legacyUpdated), isNull);
+        expect(legacyUpdated.linuxIsolatedStorage, isFalse);
 
-      final legacyUpdated = await install('1.1.0');
-      expect(
-        legacyUpdated.resolvedWindowsStorageOrigin,
-        PluginWindowsStorageOrigin.legacyFile,
-      );
-      expect(pluginAssetOriginFor(legacyUpdated), isNull);
-
-      await installer.uninstallPlugin(pluginId);
-      final fresh = await install('1.2.0');
-      expect(
-        fresh.resolvedWindowsStorageOrigin,
-        PluginWindowsStorageOrigin.isolated,
-      );
-      final origin = pluginAssetOriginFor(fresh);
-      expect(origin, startsWith('$isolatedPluginAssetScheme://'));
-      final updated = await install('1.3.0');
-      expect(pluginAssetOriginFor(updated), origin);
-      await installer.uninstallPlugin(pluginId);
-      final reinstalled = await install('1.4.0');
-      expect(pluginAssetOriginFor(reinstalled), origin);
-      expect(
-        reinstalled.resolvedWindowsStorageOrigin,
-        PluginWindowsStorageOrigin.isolated,
-      );
-    },
-  );
+        await installer.uninstallPlugin(pluginId);
+        final fresh = await install('1.2.0');
+        expect(
+          fresh.resolvedWindowsStorageOrigin,
+          PluginWindowsStorageOrigin.isolated,
+        );
+        expect(fresh.linuxIsolatedStorage, platform == TargetPlatform.linux);
+        final origin = pluginAssetOriginFor(fresh);
+        expect(origin, startsWith('$isolatedPluginAssetScheme://'));
+        final updated = await install('1.3.0');
+        expect(pluginAssetOriginFor(updated), origin);
+        await installer.uninstallPlugin(pluginId);
+        final reinstalled = await install('1.4.0');
+        expect(pluginAssetOriginFor(reinstalled), origin);
+        expect(
+          reinstalled.resolvedWindowsStorageOrigin,
+          PluginWindowsStorageOrigin.isolated,
+        );
+      },
+    );
+  }
 
   test('איפוס נתונים מוחק data ו-cache ומשאיר את קבצי התוסף', () async {
     await PluginInstallerService(

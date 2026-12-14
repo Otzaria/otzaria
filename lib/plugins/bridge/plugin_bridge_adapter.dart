@@ -189,6 +189,7 @@ import 'package:otzaria/plugins/services/plugin_shortcut_registry.dart';
 import 'package:otzaria/plugins/services/plugin_shortcut_service.dart';
 import 'package:otzaria/plugins/services/plugin_path_safety.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder.dart';
+import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/utils/file/file_book_path_resolver.dart';
 import 'package:otzaria/plugins/services/plugin_network_fetch_service.dart';
@@ -404,6 +405,15 @@ class PluginBridgeDependencies {
     required bool emailRequired,
   })?
   showReportSenderDialog;
+
+  /// אישור עם תיבת "אל תשאל שוב" שכותרתה [rememberLabel]. null: [showConfirmDialog]
+  /// בלי התיבה (בבדיקות ובמארחים בלי ממשק).
+  final Future<({bool confirmed, bool remember})> Function({
+    required String title,
+    required String content,
+    required String rememberLabel,
+  })?
+  showRememberableConfirmDialog;
   final void Function(
     String downloadUrl, {
     PluginInstallReportContext? reportContext,
@@ -606,6 +616,7 @@ class PluginBridgeDependencies {
     required this.showConfirmDialog,
     required this.showWarningDialog,
     this.showReportSenderDialog,
+    this.showRememberableConfirmDialog,
     this.requestPluginInstall,
     this.requestLocalPluginInstall,
     this.pickFolder,
@@ -1535,7 +1546,7 @@ class PluginBridgeAdapter {
         }
         // הכתובת עצמה נושאת מידע לאתר. בלי אישור — רק יעד שהתוסף רשאי
         // לפנות אליו ממילא ברשת, אחרת זה ערוץ שליחה שעוקף את רשימת ההיתר.
-        // פתיחת אפליקציה חיצונית דורשת אישור תמיד.
+        // אפליקציה חיצונית — רק באישור, או ביעד שהמשתמש סימן לו "אל תשאל שוב".
         final allowed =
             !isAppScheme &&
             await isPluginNetworkAccessAllowed(
@@ -1544,7 +1555,11 @@ class PluginBridgeAdapter {
               manifest: plugin.manifest,
               registry: _pluginRepo,
             );
-        if (!allowed && !await _confirmOpenUrl(uri)) return false;
+        if (!allowed &&
+            !await _trustedLinks.isTrusted(plugin.pluginId, uri) &&
+            !await _confirmOpenUrl(uri)) {
+          return false;
+        }
         final launched = await launchUrl(
           uri,
           mode: LaunchMode.externalApplication,
@@ -5926,8 +5941,12 @@ class PluginBridgeAdapter {
     }
   }
 
-  /// סכמות של אפליקציות מותקנות שתוסף רשאי לבקש לפתוח (באישור בכל פעם).
+  /// סכמות של אפליקציות מותקנות שתוסף רשאי לבקש לפתוח (באישור, או ביעד שהמשתמש
+  /// סימן לו "אל תשאל שוב").
   static const _approvedAppSchemes = {'zayit'};
+
+  PluginTrustedLinkTargets get _trustedLinks =>
+      PluginTrustedLinkTargets(_pluginRepo);
 
   /// דיאלוג אישור לפתיחת [uri] בדפדפן. אחד בכל רגע, כמו דיאלוגי המערכת.
   Future<bool> _confirmOpenUrl(Uri uri) async {
@@ -5938,14 +5957,33 @@ class PluginBridgeAdapter {
     try {
       final url = uri.toString();
       final shown = url.length > 300 ? '${url.substring(0, 300)}…' : url;
-      return await _dependencies.showConfirmDialog(
-        title: 'פתיחת קישור חיצוני',
-        content: _approvedAppSchemes.contains(uri.scheme)
-            ? 'התוסף "${plugin.name}" מבקש לפתוח את האפליקציה '
-                  '"${uri.scheme}":\n$shown'
-            : 'התוסף "${plugin.name}" מבקש לפתוח בדפדפן כתובת באתר '
-                  '${uri.host}:\n$shown\n\nהכתובת יכולה להעביר לאתר מידע מתוך התוסף.',
+      final isApp = _approvedAppSchemes.contains(uri.scheme);
+      const title = 'פתיחת קישור חיצוני';
+      final content = isApp
+          ? 'התוסף "${plugin.name}" מבקש לפתוח את האפליקציה '
+                '"${uri.scheme}":\n$shown'
+          : 'התוסף "${plugin.name}" מבקש לפתוח בדפדפן כתובת באתר '
+                '${uri.host}:\n$shown\n\nהכתובת יכולה להעביר לאתר מידע מתוך התוסף.';
+      final rememberable = _dependencies.showRememberableConfirmDialog;
+      if (rememberable == null) {
+        return await _dependencies.showConfirmDialog(
+          title: title,
+          content: content,
+        );
+      }
+      final answer = await rememberable(
+        title: title,
+        content: content,
+        rememberLabel: isApp
+            ? 'אל תשאל שוב על פתיחת "${uri.scheme}" מתוסף זה'
+            : 'אל תשאל שוב על קישורים לאתר ${uri.host} מתוסף זה',
       );
+      if (answer.confirmed &&
+          answer.remember &&
+          (isApp || uri.host.isNotEmpty)) {
+        await _trustedLinks.trust(plugin.pluginId, uri);
+      }
+      return answer.confirmed;
     } finally {
       _userDialogOpen = false;
     }

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_spec.dart';
 
@@ -35,8 +36,11 @@ void main() {
       lines: lines,
       baseIndex: 1,
       sectionHeadings: const {
-        2: ['נושא', 'משנה'],
-        3: ['בבלוק'],
+        2: [
+          (label: 'נושא', kind: InlineSectionHeadingKind.section),
+          (label: 'שני', kind: InlineSectionHeadingKind.aliyah),
+        ],
+        3: [(label: 'בבלוק', kind: InlineSectionHeadingKind.section)],
       },
     )!;
 
@@ -53,7 +57,7 @@ void main() {
       [for (var i = 0; i < 4; i++) paragraphs.headingAt(i)],
       [
         null,
-        'נושא · משנה',
+        'נושא · שני',
         null,
         null,
       ],

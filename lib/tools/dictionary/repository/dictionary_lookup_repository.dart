@@ -28,11 +28,18 @@ class AcronymCatalogEntry {
     required this.displayAcronym,
     required this.normalizedKey,
     required this.meanings,
+    this._numberVariants = const [],
   });
 
   final String displayAcronym;
   final String normalizedKey;
   final List<String> meanings;
+  final List<String> _numberVariants;
+
+  /// בודק אם השאילתה מופיעה בפירוש או בכתיב חלופי של מספר.
+  bool matchesMeaning(String query) =>
+      meanings.any((meaning) => meaning.contains(query)) ||
+      _numberVariants.any((variant) => variant.contains(query));
 }
 
 /// מייצג רשומה במילון ארמי-עברי.
@@ -416,6 +423,7 @@ typedef AramaicMatchGroups = ({
 typedef AcronymIndex = ({
   Map<String, List<String>> byKey,
   Map<String, String> originalByKey,
+  Map<String, List<String>> numberVariantsByKey,
   List<String> sortedKeys,
 });
 
@@ -468,6 +476,7 @@ class DictionaryLookupRepository {
   List<String> _sortedAcronymKeys = const [];
   Map<String, List<String>> _acronymsByKey = <String, List<String>>{};
   Map<String, String> _originalAcronymByKey = <String, String>{};
+  Map<String, List<String>> _acronymNumberVariantsByKey = const {};
   List<AramaicDictionaryEntry> _aramaicEntries = <AramaicDictionaryEntry>[];
   Map<String, List<int>> _aramaicPositionsByTerm = const {};
   List<String> _aramaicDictionaryNames = const <String>[];
@@ -538,6 +547,7 @@ class DictionaryLookupRepository {
           displayAcronym: _originalAcronymByKey[entry.key] ?? entry.key,
           normalizedKey: entry.key,
           meanings: entry.value,
+          numberVariants: _acronymNumberVariantsByKey[entry.key] ?? const [],
         ),
     ];
     catalog.sort((a, b) {
@@ -851,13 +861,18 @@ class DictionaryLookupRepository {
         : _buildAcronymIndex(await loadAcronyms());
     _acronymsByKey = index.byKey;
     _originalAcronymByKey = index.originalByKey;
+    _acronymNumberVariantsByKey = index.numberVariantsByKey;
     _acronymCatalog = null;
     _sortedAcronymKeys = index.sortedKeys;
   }
 
-  static AcronymIndex _buildAcronymIndex(Map<String, List<String>> acronyms) {
+  static AcronymIndex _buildAcronymIndex(
+    Map<String, List<String>> acronyms, {
+    Map<String, List<String>> numberVariants = const {},
+  }) {
     final normalizedAcronyms = <String, List<String>>{};
     final originalAcronyms = <String, String>{};
+    final variantsByKey = <String, List<String>>{};
 
     acronyms.forEach((acronym, meanings) {
       final normalized = _normalizeAcronym(acronym);
@@ -872,6 +887,10 @@ class DictionaryLookupRepository {
         ifAbsent: () => List<String>.from(meanings),
       );
       originalAcronyms.putIfAbsent(normalized, () => acronym);
+      final variants = numberVariants[acronym];
+      if (variants != null) {
+        (variantsByKey[normalized] ??= []).addAll(variants);
+      }
     });
 
     return (
@@ -882,6 +901,9 @@ class DictionaryLookupRepository {
         ),
       ),
       originalByKey: originalAcronyms,
+      numberVariantsByKey: variantsByKey.map(
+        (key, variants) => MapEntry(key, List<String>.unmodifiable(variants)),
+      ),
       sortedKeys: normalizedAcronyms.keys.toList()..sort(),
     );
   }
@@ -968,15 +990,23 @@ class DictionaryLookupRepository {
   }
 
   static Future<AcronymIndex> _defaultLoadAcronymIndex() async {
-    final String jsonString = await rootBundle.loadString(
-      'assets/Acronyms.json',
-    );
+    final [dictionaryJson, variantsJson] = await Future.wait([
+      rootBundle.loadString('assets/Acronyms.json'),
+      rootBundle.loadString('assets/acronym_number_variants.json'),
+    ]);
     // נרמול ומיון המפתחות רצים עם הפענוח כדי למנוע חסימה של הממשק.
-    return compute(decodeAcronymIndex, jsonString);
+    return compute(
+      (sources) =>
+          decodeAcronymIndex(sources.$1, numberVariantsJson: sources.$2),
+      (dictionaryJson, variantsJson),
+    );
   }
 
   @visibleForTesting
-  static AcronymIndex decodeAcronymIndex(String jsonString) {
+  static AcronymIndex decodeAcronymIndex(
+    String jsonString, {
+    String numberVariantsJson = '{}',
+  }) {
     final jsonData = _decodeJsonObject(jsonString);
 
     return _buildAcronymIndex(
@@ -987,6 +1017,9 @@ class DictionaryLookupRepository {
 
         return MapEntry(key, <String>[]);
       }),
+      numberVariants: _decodeJsonObject(numberVariantsJson).map(
+        (key, value) => MapEntry(key, (value as List).cast<String>()),
+      ),
     );
   }
 
@@ -1136,6 +1169,7 @@ class DictionaryLookupRepository {
     _sortedAcronymKeys = const [];
     _acronymsByKey = <String, List<String>>{};
     _originalAcronymByKey = <String, String>{};
+    _acronymNumberVariantsByKey = const {};
   }
 
   void _resetAramaicCache() {

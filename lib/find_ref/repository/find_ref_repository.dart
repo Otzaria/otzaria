@@ -444,6 +444,15 @@ class FindRefRepository {
   /// In production: [GenerationCache].
   final int? Function(int bookId)? cachedEraOrder;
 
+  /// שנת פטירת המחבר של ספר רשמי מקאש בזיכרון, או null כשאינה ידועה או
+  /// שהקאש עוד לא נטען (#6877).
+  /// In production: [BookChronologyRepository.cachedDeathYearById].
+  final int? Function(int bookId)? cachedDeathYear;
+
+  /// טוען ברקע את השנים של [cachedDeathYear].
+  /// In production: [BookChronologyRepository.warmUpDeathYearsById].
+  final Future<void> Function()? warmUpDeathYears;
+
   /// דורות המפרשים שאין להם דור בקאש, לפי שם — בבקשה אחת.
   /// In production: [FindRefDbIsolate.getBookEras].
   final Future<List<CommentaryEra>> Function(List<String> bookTitles)?
@@ -614,6 +623,8 @@ class FindRefRepository {
     this.loadBookBaseTexts,
     this.loadCollectiveWorks,
     this.cachedEraOrder,
+    this.cachedDeathYear,
+    this.warmUpDeathYears,
     this.getBookEras,
     this.getCategoryPathSync,
     this.beginSearchEpoch,
@@ -692,6 +703,12 @@ class FindRefRepository {
     } catch (e) {
       debugPrint('[FindRef] AltToc prewarm failed: $e');
     }
+  }
+
+  /// חלון האיתור קורא לזה כשהוא נפתח, ולא בהקשה הראשונה, כדי שגם החיפוש
+  /// הראשון ימוין לפי שנת הפטירה (#6877).
+  Future<void> prewarmDeathYears() async {
+    await warmUpDeathYears?.call();
   }
 
   /// מזהי הספרים בעלי AltToc, מהקאש; `null` = אין מידע (אין לדלג על כלום).
@@ -2112,6 +2129,7 @@ class FindRefRepository {
       queryTokens,
       titleCoverage,
     );
+    final volumeRequirements = _volumeRequirements(bookHits, queryTokens);
 
     // אורך ה-phrase שזיהה כל hit: זה שנקבע בלולאה, או קצר יותר ל-hits שנאספו
     // בפירוש חלופי — חיתוך לפי האורך הגלובלי היה בולע להם טוקן-קטע.
@@ -2167,7 +2185,8 @@ class FindRefRepository {
         // הייתה מודדת אותו.
         tokensAfterRange: search.isDibburQuery
             ? 0
-            : _tokensAfterRange(search.rawQuery, queryTokens),
+            : _tokensAfterRange(search.rawQuery, queryTokens) +
+                  _amudMarkTokens(search.rawQuery),
       ),
     );
 
@@ -2200,12 +2219,28 @@ class FindRefRepository {
       );
     }
 
+    bool wrongVolume(DbReferenceResult result) {
+      final required = volumeRequirements[result.title];
+      if (required == null) return false;
+      final title = _tokenize(_normalizeForMatch(result.title));
+      final path = _tokenize(_normalizeForMatch(result.reference));
+      final location = listEquals(path.take(title.length).toList(), title)
+          ? path.sublist(title.length)
+          : path;
+      final volumes = findRefVolumes(location).toList();
+      return required.any(
+        (part) => !volumes.any(
+          (volume) => volume.unit == part.unit && volume.number == part.number,
+        ),
+      );
+    }
+
     final directMatches = <DbReferenceResult>{};
     // AltToc גלובלי רק כשהלולאה הפר-ספר לא מצאה שום כותרת פנימית (AltToc או
     // TOC ברמה 2+), למשל "נח עליה ב" בלי שם ספר. אחרת התאמות ה-`every(contains)`
     // מספרים מוקדמים דוחקות תוצאות ספציפיות ("ברכות ב" מאבד את ה-PDF של ברכות).
     final perBookHasSpecificMatch = results.any(
-      (r) => r.isAltToc || r.tocLevel >= 2,
+      (r) => (r.isAltToc || r.tocLevel >= 2) && !wrongVolume(r),
     );
     if (!perBookHasSpecificMatch) {
       final start = results.length;
@@ -2220,6 +2255,7 @@ class FindRefRepository {
       directMatches.addAll(results.skip(start));
     }
 
+    if (volumeRequirements.isNotEmpty) results.removeWhere(wrongVolume);
     await _addSecondaryBookResults(results, search);
 
     final unique = _dedupeRefs(results, queryTokens: queryTokens);
@@ -3354,14 +3390,19 @@ class FindRefRepository {
     // שאילתה מאוגדת אחת לכל מפתח קנוני, כמו במסלול הספרייה הרשמית.
     final exactLines = <int, _ExactLine>{};
     if (resolveLineRefs != null && queryTokens.length > 1) {
+      final tokensAfterAmudMark = _amudMarkTokens(search.rawQuery);
       final bookIdsByKey = <String, List<int>>{};
       final bookIdsByPlainKey = <String, List<int>>{};
       for (final (:book, :hit) in matches) {
         final remaining = remainingByHit[hit]!;
-        if (book.record.fileType == 'pdf' || remaining.length < 2) continue;
-        final key = buildRefKey(remaining.join(' '));
+        final lineRefTokens =
+            tokensAfterAmudMark > 0 && remaining.length > tokensAfterAmudMark
+            ? remaining.sublist(0, remaining.length - tokensAfterAmudMark)
+            : remaining;
+        if (book.record.fileType == 'pdf' || lineRefTokens.length < 2) continue;
+        final key = buildRefKey(lineRefTokens.join(' '));
         if (key != null) (bookIdsByKey[key] ??= []).add(book.record.id);
-        final plainKey = _plainRefKey(remaining, key);
+        final plainKey = _plainRefKey(lineRefTokens, key);
         if (plainKey != null) {
           (bookIdsByPlainKey[plainKey] ??= []).add(book.record.id);
         }
@@ -3682,6 +3723,49 @@ class FindRefRepository {
     return [for (final e in indexed) e.hit];
   }
 
+  /// כרך אחר דורש התאמה פנימית כשהתגלה כרך מבוקש עם אותו שם חיבור.
+  static Map<String, List<({String unit, int number})>> _volumeRequirements(
+    List<ReferenceBookHit> hits,
+    List<String> queryTokens,
+  ) {
+    final requested = <String, int>{};
+    for (final volume in findRefVolumes(queryTokens)) {
+      requested.putIfAbsent(volume.unit, () => volume.number);
+    }
+    if (requested.isEmpty) return const {};
+
+    final namedWorks = <String>{};
+    final otherVolumes =
+        <String, List<({String title, String unit, int number})>>{};
+    for (final hit in hits) {
+      if (hit.titleTokens.length <= 2) continue;
+      for (final volume in findRefVolumes(hit.titleTokens)) {
+        final number = requested[volume.unit];
+        if (number == null) continue;
+        final work = ([
+          ...hit.titleTokens,
+        ]..removeAt(volume.index + 1)).join(' ');
+        if (number == volume.number) {
+          namedWorks.add(work);
+        } else {
+          (otherVolumes[work] ??= []).add(
+            (title: hit.title, unit: volume.unit, number: number),
+          );
+        }
+      }
+    }
+    final required = <String, List<({String unit, int number})>>{};
+    for (final work in namedWorks) {
+      for (final other in otherVolumes[work] ?? const []) {
+        (required[other.title] ??= []).add((
+          unit: other.unit,
+          number: other.number,
+        ));
+      }
+    }
+    return required;
+  }
+
   static int _nameCoverage(ReferenceBookHit hit, List<String> tokens) {
     final words = {
       ...hit.titleMatchTokens,
@@ -3978,6 +4062,16 @@ class FindRefRepository {
     return after > 0 ? after : 0;
   }
 
+  /// 1 כשהשאילתה מסתיימת בציון עמוד ("מגילה ה." / "ה:"): הנרמול הופך את
+  /// הסימן לטוקן "א"/"ב", שהוא עמוד הדף ולא מספר הלכה או פסוק — בלעדיו "ה א"
+  /// נפתר כשורה "אסתר, ה, א" שקודמת לגמרא.
+  int _amudMarkTokens(String rawQuery) {
+    final ref = rawQuery.trimRight();
+    if (!ref.endsWith('.') && !ref.endsWith(':')) return 0;
+    return _tokenize(_normalizeForMatch(ref)).length -
+        _tokenize(_normalizeForMatch(ref.substring(0, ref.length - 1))).length;
+  }
+
   /// האם [tokens] הם שם-קטע ואחריו ציטוט דף ("בראשית דף לו") — הצורה שבה
   /// מציינים פרשה בזוהר ואת הדף שבתוכה.
   static bool _isSectionThenDafCitation(List<String> tokens) =>
@@ -4267,6 +4361,15 @@ class FindRefRepository {
     final punctuationAgrees = <String, bool>{};
 
     final query = FindRefRankQuery(queryTokens);
+    final rawRef = rawQuery.trimRight();
+    // נרמול הופך נקודה ונקודתיים לסימון א/ב; במקור הן מציינות דף במפורש.
+    final canPromoteMishnahLine =
+        query.isDafCitation &&
+        !rawRef.endsWith('.') &&
+        !rawRef.endsWith(':') &&
+        !queryTokens.contains('דף') &&
+        !queryTokens.contains('עמוד');
+    var hasPromotedMishnahLine = false;
     // ה-dedupe עשוי לשמור תוצאת ספר שהופיעה לפני AltToc גלובלי באותו מקטע.
     // גם במקרה הזה התוצאה ששרדה מייצגת התאמה ישירה, ולא שם ספר מקורב בלבד.
     final directSegments = {
@@ -4352,6 +4455,14 @@ class FindRefRepository {
                 () => _fuzzyTitleMatch(query, title.normTitle, title.match),
               )
             : title.match;
+        late final officialBookRank = _officialBookRank(r.bookId, r.title);
+        final isMishnahSourceLine =
+            canPromoteMishnahLine &&
+            r.isSourceLine &&
+            r.bookId > 0 &&
+            r.source.isOfficial &&
+            officialBookRank.foundationalTier == 2;
+        hasPromotedMishnahLine |= isMishnahSourceLine;
         return FindRefRankKey(
           item: r,
           normTitle: title.normTitle,
@@ -4385,15 +4496,17 @@ class FindRefRepository {
                 () => _spellsQuotedWords(r, quotedWords),
               ),
           titleWordMatches: title.match.titleWordMatches,
-          citationMatch: findRefCitationMatch(
-            query.isDafCitation,
-            r.reference,
-          ),
+          citationMatch:
+              isMishnahSourceLine ||
+              findRefCitationMatch(query.isDafCitation, r.reference),
           // ספר שאינו רשמי: ה-bookId שלו במרחב של מסד אחר ועלול להתנגש במזהה
           // רשמי — שליפת נתיב לפיו הייתה מסווגת אותו לפי ספר זר.
           bookRank: r.bookId > 0 && r.source.isOfficial
-              ? _officialBookRank(r.bookId, r.title)
+              ? officialBookRank
               : _bookRankFor(null, r.title),
+          deathYear: r.bookId > 0 && r.source.isOfficial
+              ? cachedDeathYear?.call(r.bookId)
+              : null,
           isOfficial: r.source.isOfficial,
           orderIndex: r.orderIndex,
           specificity: _specificityRank(r),
@@ -4421,9 +4534,14 @@ class FindRefRepository {
       },
     );
 
+    // רק אם שורת משנה מדויקת קודמה, משמרים את הבבלי לפניה בציון דו-משמעי.
     final rankQuery = FindRefRankQuery(
       queryTokens,
-      preferBavli: preferBavli,
+      preferBavli:
+          preferBavli ||
+          (hasPromotedMishnahLine &&
+              (queryTokens.length < 3 ||
+                  queryTokens[queryTokens.length - 3] != 'פרק')),
       aliasFoundationalTiers: {
         for (final key in decorated)
           if (key.exactAliasMatch && key.bookRank.foundationalTier != null)

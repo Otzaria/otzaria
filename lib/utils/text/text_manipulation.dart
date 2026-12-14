@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/migration/database/daos/author_dao.dart';
+import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
@@ -368,7 +370,8 @@ bool _isRegExpSpace(int c) => c <= 0x20
 
 final RegExp _nonLatin1 = RegExp(r'[\u0100-\uFFFF]');
 
-/// מקף, פסק ו-| הופכים לרווח; ניקוד וטעמים (U+0591–U+05C7) נמחקים.
+/// מקף ו-| הופכים לרווח; ניקוד וטעמים (U+0591–U+05C7) נמחקים; פסק נבלע
+/// ברווח שסביבו ([_removeMarksCollapsingPaseq]).
 /// קלט נקי מוחזר ללא העתקה; ניקוי נעשה על יחידות הקוד בלי מחרוזות ביניים.
 String removeVolwels(String s, {List<int>? sourceOffsets}) {
   // ב-Latin1 אין ניקוד עברי; החלפה מובנית חוסכת סריקה והעתקה ב-Dart.
@@ -381,17 +384,23 @@ String removeVolwels(String s, {List<int>? sourceOffsets}) {
     firstChange++;
   }
   if (firstChange == s.length) return s;
+  // מיפוי ההיסטים נכתב במקום, ולכן מזהים פסק לפני כתיבה שעלולה לדרוס מקור.
+  if (sourceOffsets != null && s.contains('\u05C0')) {
+    return _removeMarksCollapsingPaseq(s, sourceOffsets, nikud: true);
+  }
 
   final units = Uint16List(s.length);
   var n = 0;
   for (var i = 0; i < s.length; i++) {
     final c = s.codeUnitAt(i);
-    if (c == 0x05BE || c == 0x05C0 || c == 0x7C) {
+    if (c == 0x05BE || c == 0x7C) {
       sourceOffsets?[n] = sourceOffsets[i];
       units[n++] = 0x20;
     } else if (c < 0x0591 || c > 0x05C7) {
       sourceOffsets?[n] = sourceOffsets[i];
       units[n++] = c;
+    } else if (c == 0x05C0) {
+      return _removeMarksCollapsingPaseq(s, null, nikud: true, buffer: units);
     }
   }
   if (sourceOffsets != null) sourceOffsets.length = n;
@@ -2011,12 +2020,36 @@ Map<String, String>? _csvCache;
 // במקום לראות cache ריק באמצע ה-await ולסווג מפרשים כ"שאר מפרשים".
 Future<void>? _csvCacheLoading;
 bool _csvCacheUnavailable = false;
+Map<String, String>? _userEraCache;
+WeakReference<SeforimRepository>? _userEraRepository;
+DateTime? _userEraRetryAfter;
+int _eraTableRevision = 0;
 
 // אחרי כשל טעינה מנסים שוב רק כשה-DB חזר להיות זמין. בלי התנאי הזה כל קריאה
 // בנתיב תצוגה חם הייתה ממתינה מחדש ל-gate של עדכון ספרייה (עד 30 שניות).
-bool _shouldLoadCsvCache() =>
-    _csvCache == null &&
-    (!_csvCacheUnavailable || SqliteDataProvider.instance.isInitialized);
+bool _shouldLoadCsvCache() {
+  if (_csvCache == null) {
+    return !_csvCacheUnavailable || SqliteDataProvider.instance.isInitialized;
+  }
+  final userRepo = UserBooksDatabaseHolder.instance.repositoryIfInitialized;
+  if (userRepo == null) return false;
+  if (!identical(userRepo, _userEraRepository?.target)) return true;
+  final retryAfter = _userEraRetryAfter;
+  return retryAfter != null && !DateTime.now().isBefore(retryAfter);
+}
+
+Future<void> _ensureEraTablesLoaded() async {
+  final pending = _csvCacheLoading;
+  if (pending != null) return pending;
+  if (!_shouldLoadCsvCache()) return;
+  final load = _loadCsvCache();
+  _csvCacheLoading = load;
+  try {
+    await load;
+  } finally {
+    if (identical(_csvCacheLoading, load)) _csvCacheLoading = null;
+  }
+}
 
 // Era categories constant - used across multiple functions
 const List<String> _eraCategories = [
@@ -2127,9 +2160,7 @@ Future<bool> hasTopic(
   BookSource source = BookSource.official,
 }) async {
   // Load CSV data once and cache it (קריאות מקבילות חולקות את אותה טעינה)
-  if (_shouldLoadCsvCache()) {
-    await (_csvCacheLoading ??= _loadCsvCache());
-  }
+  await _ensureEraTablesLoaded();
   final overlay = await _eraOverlayFor(source);
 
   // For non-era topics (like 'על ברכות'), check if the commentator title contains the topic.
@@ -2139,7 +2170,7 @@ Future<bool> hasTopic(
   }
 
   // הטבלה עשויה להיות null אם הטעינה נכשלה; אז אין סיווג ידוע.
-  final generationRaw = overlay[title] ?? _csvCache?[title];
+  final generationRaw = _generationForTitle(title, overlay);
   if (generationRaw != null) {
     return generationRaw
         .split(',')
@@ -2152,63 +2183,95 @@ Future<bool> hasTopic(
 
 /// טוען את ה-cache של תקופות מפרשים מה-DB
 Future<void> _loadCsvCache() async {
-  // _csvCache מקבל ערך רק בהצלחה. קריאה מקבילה שתבדוק `_csvCache == null`
-  // באמצע ה-await תמתין לאותה טעינה ולא תראה מפה ריקה.
-  try {
-    final provider = SqliteDataProvider.instance;
-    if (!provider.isInitialized) {
-      await provider.initialize();
-    }
-    final db = provider.repository?.database;
-    if (db == null) {
-      debugPrint('⚠️ SqliteDataProvider repository is null');
+  final revision = _eraTableRevision;
+  if (_csvCache == null) {
+    try {
+      final provider = SqliteDataProvider.instance;
+      if (!provider.isInitialized) await provider.initialize();
+      if (revision != _eraTableRevision) return;
+      final db = provider.repository?.database;
+      if (db == null) {
+        _csvCacheUnavailable = true;
+        return;
+      }
+      final map = await db.authorDao.getAllBookTitleToGeneration();
+      if (revision != _eraTableRevision) return;
+      _csvCache = map;
+      _csvCacheUnavailable = false;
+    } catch (e) {
+      if (revision != _eraTableRevision) return;
+      debugPrint('⚠️ Failed to load era cache from DB: $e');
       _csvCacheUnavailable = true;
-      _csvCacheLoading = null;
       return;
     }
-    final map = await db.authorDao.getAllBookTitleToGeneration();
-    // מיזוג דורות ספרי-משתמש (אם user_books.db פתוח) — כדי שמפרש-משתמש
-    // ימוין לפי דורו. בהתנגשות כותרת נשמר הערך הרשמי.
-    final userRepo = UserBooksDatabaseHolder.instance.repositoryIfInitialized;
-    if (userRepo != null) {
-      try {
-        final userMap = await userRepo.database.authorDao
-            .getAllBookTitleToGeneration();
-        userMap.forEach((k, v) => map.putIfAbsent(k, () => v));
-      } catch (e) {
-        debugPrint('⚠️ user_books era cache skipped: $e');
-      }
-    }
-    _csvCache = map;
-    _csvCacheUnavailable = false;
-  } catch (e) {
-    debugPrint('⚠️ Failed to load era cache from DB: $e');
-    // כשל זמני (DB נעול, עדכון ספרייה) — משאירים null כדי שניסיון חוזר יתאפשר
-    // כשה-DB יחזור, במקום לקבע את כל הספרייה כ"מפרשים נוספים" עד הפעלה מחדש.
-    _csvCacheUnavailable = true;
-    _csvCacheLoading = null;
   }
+
+  final userHolder = UserBooksDatabaseHolder.instance;
+  final userRepo = userHolder.repositoryIfInitialized;
+  if (userRepo == null ||
+      (identical(userRepo, _userEraRepository?.target) &&
+          _userEraCache != null)) {
+    return;
+  }
+
+  // מסד המשתמש נטען בנפרד כדי שכשל זמני בו לא יגרור קריאה של המסד הרשמי.
+  Map<String, String>? userMap;
+  try {
+    await userHolder.trackRead(() async {
+      userMap = await userRepo.database.authorDao.getAllBookTitleToGeneration();
+    });
+  } catch (e) {
+    debugPrint('⚠️ user_books era cache skipped: $e');
+  }
+  if (revision != _eraTableRevision) return;
+  _userEraRepository = WeakReference(userRepo);
+  _userEraCache = userMap;
+  _userEraRetryAfter = userMap == null
+      ? DateTime.now().add(const Duration(seconds: 1))
+      : null;
 }
 
-/// דורות הספרים של מסד מצורף, לפי כותרת — נטען פעם אחת לכל מסד.
-final Map<String, Future<Map<String, String>>> _attachedEraMaps = {};
+final _attachedEraMaps = <String, Future<Map<String, String>?>>{};
 
-/// מפת הדורות של המסד של [source] שגוברת על הרשמית: ספר ממסד מצורף מסווג
-/// קודם לפי book_generation של המסד שלו. לספר רשמי/אישי — ריקה.
-Future<Map<String, String>> _eraOverlayFor(BookSource source) {
-  if (source is! AttachedBookSource) return Future.value(const {});
-  return _attachedEraMaps[source.slug] ??= () async {
-    try {
-      final repo = await AttachedLibraryRegistry.instance.repositoryFor(
-        source.slug,
-      );
-      if (repo == null) return const <String, String>{};
-      return await repo.database.authorDao.getAllBookTitleToGeneration();
-    } catch (e) {
-      debugPrint('⚠️ attached era cache skipped (${source.slug}): $e');
-      return const <String, String>{};
+Future<Map<String, String>?> _readAttachedEraOverlay(String slug) async {
+  await AttachedLibraryRegistry.startupGate();
+  await AttachedLibraryRegistry.waitForPortablePaths();
+  final library = AttachedLibraryRegistry.instance.libraryFor(slug);
+  if (library == null) return null;
+  return AuthorDao.readTitleGenerations((
+    path: library.path,
+    untrusted: true,
+    immutable: library.immutable,
+  ));
+}
+
+/// null מציין טעינה שלא הושלמה, גם אם אפשר להציג סיווג זמני.
+Future<Map<String, String>?> _eraOverlayFor(BookSource source) async {
+  if (source is! AttachedBookSource) return const {};
+  final slug = source.slug;
+  final current = _attachedEraMaps[slug];
+  final read = current ?? _readAttachedEraOverlay(slug);
+  if (current == null) {
+    _attachedEraMaps[slug] = read;
+    void forget() {
+      if (identical(_attachedEraMaps[slug], read)) {
+        _attachedEraMaps.remove(slug);
+      }
     }
-  }();
+
+    unawaited(
+      read.then<void>((map) {
+        if (map == null) forget();
+      }, onError: (Object _) => forget()),
+    );
+  }
+  try {
+    // מועד ההמתנה אינו מבטל את הקריאה ואינו גורם לפתיחת isolate נוסף.
+    return await read.timeout(AttachedLibraryRegistry.openTimeout);
+  } catch (e) {
+    debugPrint('⚠️ attached era cache skipped ($slug): $e');
+    return null;
+  }
 }
 
 /// האם טבלת הדורות נטענה מה-DB.
@@ -2218,8 +2281,12 @@ bool get isEraTableLoaded => _csvCache != null;
 
 /// מנקה את ה-cache של תקופות כדי לאלץ טעינה מחדש
 void clearCommentatorOrderCache() {
+  _eraTableRevision++;
   _attachedEraMaps.clear();
   _csvCache = null;
+  _userEraCache = null;
+  _userEraRepository = null;
+  _userEraRetryAfter = null;
   _csvCacheLoading = null;
   _csvCacheUnavailable = false;
 }
@@ -2582,7 +2649,8 @@ bool _hasHolyNamePrefixBeforeMatch(String text, int matchStart) {
 bool _isTeamimMark(int c) =>
     (c >= 0x0591 && c <= 0x05AF) || c == 0x05BD || c == 0x05BE || c == 0x05C0;
 
-/// מקף הופך לרווח; פסק (ורווח או מקף שצמודים לפניו), מתג וטעמים נמחקים.
+/// מקף הופך לרווח; פסק, מתג וטעמים נמחקים. פסק נבלע ברווח שסביבו
+/// ([_removeMarksCollapsingPaseq]).
 String removeTeamim(String s, {List<int>? sourceOffsets}) {
   if (!_nonLatin1.hasMatch(s)) return s;
   var firstChange = 0;
@@ -2590,6 +2658,9 @@ String removeTeamim(String s, {List<int>? sourceOffsets}) {
     firstChange++;
   }
   if (firstChange == s.length) return s;
+  if (sourceOffsets != null && s.contains('\u05C0')) {
+    return _removeMarksCollapsingPaseq(s, sourceOffsets, nikud: false);
+  }
 
   final units = Uint16List(s.length);
   var n = 0;
@@ -2599,13 +2670,142 @@ String removeTeamim(String s, {List<int>? sourceOffsets}) {
       sourceOffsets?[n] = sourceOffsets[i];
       units[n++] = 0x20;
     } else if (c == 0x05C0) {
-      final prev = i > 0 ? s.codeUnitAt(i - 1) : 0;
-      if (prev == 0x20 || prev == 0x05BE) n--;
+      return _removeMarksCollapsingPaseq(s, null, nikud: false, buffer: units);
     } else if (c != 0x05BD && (c < 0x0591 || c > 0x05AF)) {
       sourceOffsets?[n] = sourceOffsets[i];
       units[n++] = c;
     }
   }
+  if (sourceOffsets != null) sourceOffsets.length = n;
+  return String.fromCharCodes(units, 0, n);
+}
+
+final RegExp _paseqInlineTag = RegExp(
+  r'</?(?:a|b|bdi|bdo|big|cite|code|del|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|sub|sup|tt|u|var)(?=[\s/>])',
+  caseSensitive: false,
+);
+final RegExp _numericThinSpace = RegExp(r'&#(?:0*8201|[xX]0*2009);');
+final RegExp _numericNbsp = RegExp(r'&#(?:0*160|[xX]0*[aA]0);');
+
+// רוחב חיובי לרווח רגיל, רוחב שלילי לרווח דק, ו-0 לתו אחר.
+int _paseqSpaceWidth(String s, int i, int c, bool nikud) {
+  if (c == 0x20 || c == 0xA0 || c == 0x05BE || (nikud && c == 0x7C)) {
+    return 1;
+  }
+  if (c == 0x2009) return -1;
+  if (c != 0x26) return 0;
+  if (s.startsWith('&thinsp;', i)) return -8;
+  if (s.startsWith('&nbsp;', i)) return 6;
+  if (i + 1 >= s.length || s.codeUnitAt(i + 1) != 0x23) return 0;
+  final thin = _numericThinSpace.matchAsPrefix(s, i);
+  if (thin != null) return i - thin.end;
+  final nbsp = _numericNbsp.matchAsPrefix(s, i);
+  return nbsp == null ? 0 : nbsp.end - i;
+}
+
+int _keptUnit(int c, bool nikud) {
+  if (c == 0x05BE || (nikud && c == 0x7C)) return 0x20;
+  if (nikud) return c < 0x0591 || c > 0x05C7 ? c : -1;
+  return c == 0x05BD || (c >= 0x0591 && c <= 0x05AF) ? -1 : c;
+}
+
+/// רווחים סביב פסק מתכווצים לרווח רגיל אחד. תגי עיצוב שבתוך הרצף
+/// נשמרים, ומעבר שורה, אלמנט בלוק ותוכן ממשי מפרידים בין רצפים.
+String _removeMarksCollapsingPaseq(
+  String s,
+  List<int>? sourceOffsets, {
+  required bool nikud,
+  Uint16List? buffer,
+}) {
+  final length = s.length;
+  final units = buffer ?? Uint16List(length);
+  var n = 0;
+
+  void emit(int c, int at) {
+    sourceOffsets?[n] = sourceOffsets[at];
+    units[n++] = c;
+  }
+
+  var i = 0;
+  while (i < length) {
+    final c = s.codeUnitAt(i);
+    if (c >= 0x05D0 && c <= 0x05EA) {
+      emit(c, i++);
+      continue;
+    }
+    if (c == 0x3C) {
+      final tagEnd = _htmlTagEnd(s, i);
+      if (tagEnd >= 0) {
+        for (; i <= tagEnd; i++) {
+          emit(s.codeUnitAt(i), i);
+        }
+        continue;
+      }
+    }
+    final spaceWidth = _paseqSpaceWidth(s, i, c, nikud);
+    if (c != 0x05C0 && spaceWidth == 0) {
+      final kept = _keptUnit(c, nikud);
+      if (kept >= 0) emit(kept, i);
+      i++;
+      continue;
+    }
+
+    var end = i + (spaceWidth == 0 ? 1 : spaceWidth.abs());
+    var firstPaseq = c == 0x05C0 ? i : -1;
+    var firstSpace = spaceWidth > 0 ? i : -1;
+    var firstSpaceWidth = spaceWidth > 0 ? spaceWidth : 0;
+    while (end < length) {
+      final u = s.codeUnitAt(end);
+      if (u == 0x05C0) {
+        if (firstPaseq < 0) firstPaseq = end;
+        end++;
+        continue;
+      }
+      if (u == 0x3C) {
+        if (_paseqInlineTag.matchAsPrefix(s, end) == null) break;
+        final tagEnd = _htmlTagEnd(s, end);
+        if (tagEnd < 0) break;
+        end = tagEnd + 1;
+        continue;
+      }
+      final width = _paseqSpaceWidth(s, end, u, nikud);
+      if (width > 0 && firstSpace < 0) {
+        firstSpace = end;
+        firstSpaceWidth = width;
+      }
+      if (width != 0) {
+        end += width.abs();
+      } else if (_keptUnit(u, nikud) < 0) {
+        end++;
+      } else {
+        break;
+      }
+    }
+
+    while (i < end) {
+      final u = s.codeUnitAt(i);
+      if (u == 0x3C) {
+        final tagEnd = _htmlTagEnd(s, i);
+        for (; i <= tagEnd; i++) {
+          emit(s.codeUnitAt(i), i);
+        }
+      } else if (firstPaseq < 0) {
+        final kept = _keptUnit(u, nikud);
+        if (kept >= 0) emit(kept, i);
+        i++;
+      } else if (i == firstSpace) {
+        final spaceEnd = i + firstSpaceWidth;
+        for (; i < spaceEnd; i++) {
+          emit(_keptUnit(s.codeUnitAt(i), nikud), i);
+        }
+      } else {
+        if (firstSpace < 0 && i == firstPaseq) emit(0x20, i);
+        final width = _paseqSpaceWidth(s, i, u, nikud);
+        i += width == 0 ? 1 : width.abs();
+      }
+    }
+  }
+
   if (sourceOffsets != null) sourceOffsets.length = n;
   return String.fromCharCodes(units, 0, n);
 }
@@ -2620,20 +2820,27 @@ Future<Map<String, List<String>>> splitByEra(
   List<String> titles, {
   BookSource source = BookSource.official,
   Map<String, BookSource> sourceByTitle = const {},
+}) async => (await splitByEraWithStatus(
+  titles,
+  source: source,
+  sourceByTitle: sourceByTitle,
+)).byEra;
+
+/// מחלק לפי דורות ומציין אם התוצאה מתאימה לשימוש במטמון.
+Future<({Map<String, List<String>> byEra, bool cacheable})>
+splitByEraWithStatus(
+  List<String> titles, {
+  BookSource source = BookSource.official,
+  Map<String, BookSource> sourceByTitle = const {},
 }) async {
+  final revision = _eraTableRevision;
   // טעינת ה-cache פעם אחת בהתחלה (אם עדיין לא נטען).
   // קריאות מקבילות חולקות את אותה טעינה ולא רואות מפה ריקה באמצע.
-  if (_shouldLoadCsvCache()) {
-    await (_csvCacheLoading ??= _loadCsvCache());
-  }
-  final overlays = <BookSource, Map<String, String>>{
-    source: await _eraOverlayFor(source),
+  await _ensureEraTablesLoaded();
+  final sources = {source, ...sourceByTitle.values};
+  final overlays = <BookSource, Map<String, String>?>{
+    for (final source in sources) source: await _eraOverlayFor(source),
   };
-  for (final other in sourceByTitle.values.toSet()) {
-    if (!overlays.containsKey(other)) {
-      overlays[other] = await _eraOverlayFor(other);
-    }
-  }
 
   // יוצרים מבנה נתונים ריק לכל הקטגוריות
   final Map<String, List<String>> byEra = {
@@ -2641,21 +2848,31 @@ Future<Map<String, List<String>>> splitByEra(
     _defaultCategory: [],
   };
 
-  // ממיינים כל פרשן לקטגוריה הראשונה שמתאימה לו (סינכרוני!)
-  for (final t in titles) {
-    final overlay = overlays[sourceByTitle[t] ?? source]!;
-    final category = _getTopicSync(t, overlay);
-    byEra[category]!.add(t);
+  final userRepo = UserBooksDatabaseHolder.instance.repositoryIfInitialized;
+  final userFallbackPending =
+      _userEraRetryAfter != null ||
+      (userRepo != null && !identical(userRepo, _userEraRepository?.target));
+  var cacheable =
+      revision == _eraTableRevision &&
+      isEraTableLoaded &&
+      !overlays.containsValue(null);
+  for (final title in titles) {
+    final raw = _generationForTitle(
+      title,
+      overlays[sourceByTitle[title] ?? source],
+    );
+    // גם פנייה מן המסד הרשמי יכולה להשתמש בנתון של ספר משתמש.
+    if (raw == null && userFallbackPending) cacheable = false;
+    byEra[_getTopicSync(raw)]!.add(title);
   }
 
-  // מחזירים את כל הקטגוריות, גם אם הן ריקות
-  return byEra;
+  return (byEra: byEra, cacheable: cacheable);
 }
 
-/// גרסה סינכרונית של hasTopic - משתמשת ב-cache שכבר נטען
-String _getTopicSync(String title, [Map<String, String> overlay = const {}]) {
-  // הדור נלקח מטבלת book_generation ב-DB; ספר שאינו מתויג -> "מפרשים נוספים"
-  final generationRaw = overlay[title] ?? _csvCache?[title];
+String? _generationForTitle(String title, Map<String, String>? overlay) =>
+    overlay?[title] ?? _csvCache?[title] ?? _userEraCache?[title];
+
+String _getTopicSync(String? generationRaw) {
   if (generationRaw != null) {
     final parsedCategories = generationRaw
         .split(',')

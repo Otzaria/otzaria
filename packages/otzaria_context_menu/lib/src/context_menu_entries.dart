@@ -344,6 +344,12 @@ extension _ContextMenuEntries on ContextMenuRegionState {
                 if (ctrl != controller && ctrl.isOpen) ctrl.close();
               }
             },
+      onEmptySubmenuTap: entry.onEmptySubmenuTap == null
+          ? null
+          : () {
+              _closeContextMenu();
+              entry.onEmptySubmenuTap!.call();
+            },
       buildChildren: (submenuEntries, submenuMaxWidth, rebuildSubmenu) =>
           _buildSubmenuChildren(
             context,

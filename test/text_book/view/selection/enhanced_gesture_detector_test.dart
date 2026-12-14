@@ -58,6 +58,160 @@ void main() {
     expect(taps, ['A']);
   });
 
+  for (final kind in [
+    PointerDeviceKind.touch,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+  ]) {
+    testWidgets('holding $kind does not dispatch a paragraph tap', (
+      tester,
+    ) async {
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      final taps = <String>[];
+      await pump(tester, scroll, taps);
+      final gesture = await tester.createGesture(kind: kind);
+      addTearDown(gesture.removePointer);
+      final point = tester.getCenter(find.byKey(const ValueKey('A')));
+
+      await gesture.down(point);
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 20));
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 301));
+      expect(taps, isEmpty);
+
+      await gesture.down(point);
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 301));
+      expect(taps, ['A'], reason: 'A later short tap still acts normally.');
+    });
+  }
+
+  testWidgets('releasing a different finger does not end a touch hold', (
+    tester,
+  ) async {
+    final taps = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EnhancedGestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onSingleTap: () => taps.add('tap'),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+
+    final point = tester.getCenter(find.byType(EnhancedGestureDetector));
+    final first = await tester.startGesture(point, pointer: 11);
+    final second = await tester.startGesture(
+      point + const Offset(10, 0),
+      pointer: 12,
+    );
+    await first.up();
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 20));
+    await second.up();
+    await tester.pump(const Duration(milliseconds: 301));
+
+    expect(taps, isEmpty);
+  });
+
+  for (final acrossRows in [false, true]) {
+    for (final cancelFirst in [false, true]) {
+      testWidgets(
+        'overlapping touches do not tap a paragraph: '
+        'acrossRows=$acrossRows cancelFirst=$cancelFirst',
+        (tester) async {
+          final taps = <String>[];
+          final downPointers = <(int, int)>[];
+          final group = Object();
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Listener(
+                onPointerDown: (event) =>
+                    downPointers.add((event.pointer, event.device)),
+                child: Column(
+                  children: [
+                    for (final name in ['A', 'B'])
+                      Expanded(
+                        child: EnhancedGestureDetector(
+                          key: ValueKey(name),
+                          coordinationGroup: group,
+                          behavior: HitTestBehavior.opaque,
+                          onSingleTap: () => taps.add(name),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          final point = tester.getCenter(find.byKey(const ValueKey('A')));
+          final secondPoint = acrossRows
+              ? tester.getCenter(find.byKey(const ValueKey('B')))
+              : point + const Offset(10, 0);
+          final first = TestGesture(
+            dispatcher: tester.sendEventToBinding,
+            pointer: 11,
+            device: 7,
+          );
+          final second = TestGesture(
+            dispatcher: tester.sendEventToBinding,
+            pointer: 12,
+            device: 7,
+          );
+          await first.down(point);
+          await second.down(secondPoint);
+          expect(downPointers, [(11, 7), (12, 7)]);
+          await second.up();
+          if (cancelFirst) {
+            await first.cancel();
+          } else {
+            await first.up();
+          }
+          await tester.pump(const Duration(milliseconds: 301));
+          expect(taps, isEmpty);
+
+          await tester.tapAt(point);
+          await tester.pump(const Duration(milliseconds: 301));
+          expect(taps, ['A']);
+        },
+      );
+    }
+  }
+
+  testWidgets('a held mouse click keeps its paragraph action', (tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    final taps = <String>[];
+    await pump(tester, scroll, taps);
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.down(tester.getCenter(find.byKey(const ValueKey('A'))));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 20));
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 301));
+    expect(taps, ['A']);
+  });
+
+  testWidgets('disposing during a touch hold cancels its deadline', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    final taps = <String>[];
+    await pump(tester, scroll, taps);
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.touch);
+    addTearDown(gesture.removePointer);
+    await gesture.down(tester.getCenter(find.byKey(const ValueKey('A'))));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await gesture.up();
+    await tester.pump(kLongPressTimeout);
+    expect(taps, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final wheel in [false, true]) {
     testWidgets('scroll cancels a pending single tap, wheel=$wheel', (
       tester,

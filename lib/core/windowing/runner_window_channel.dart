@@ -27,6 +27,7 @@ typedef SystemDragOutcome = ({
   bool isShellTray,
   bool inWorkArea,
   bool atTaskbarEdge,
+  bool moveLoop,
   int? hwnd,
 });
 
@@ -135,13 +136,25 @@ class RunnerWindowChannel {
   ///
   /// [withHwnd] (חלונות Dart): התשובה כוללת את ה-HWND שתחת הסמן, ו-isSelf
   /// נמדד מול [selfHwnd] (בלעדיו — החלון הראשי).
+  ///
+  /// [ole]: הסמן כבר מחוץ לחלון. הגרירה היא OLE, כדי ששורת המשימות תהיה
+  /// נגישה, ולולאת ההזזה נכנסת רק במחוות הצמדה (#6844).
   Future<SystemDragOutcome?> dragOutToSystem({
     int? selfHwnd,
     bool withHwnd = false,
+    bool ole = false,
   }) => _guarded(canDragTabsOut, 'dragOutToSystem', null, () async {
     final info = await channel.invokeMapMethod<String, dynamic>(
       'dragOutToSystem',
-      withHwnd ? {'selfHwnd': ?selfHwnd} : null,
+      ole
+          ? {
+              'ole': true,
+              'withHwnd': withHwnd,
+              if (withHwnd) 'selfHwnd': ?selfHwnd,
+            }
+          : withHwnd
+          ? {'selfHwnd': ?selfHwnd}
+          : null,
     );
     if (info == null) return null;
     return (
@@ -160,6 +173,8 @@ class RunnerWindowChannel {
       inWorkArea: info['inWorkArea'] != false,
       // הסמן נכלא בקצה אזור העבודה ליד שורת המשימות.
       atTaskbarEdge: info['atTaskbarEdge'] == true,
+      // runner ישן מריץ תמיד את לולאת ההזזה.
+      moveLoop: (info['moveLoop'] as bool?) ?? info['ran'] == true,
       hwnd: info['hwnd'] as int?,
     );
   });

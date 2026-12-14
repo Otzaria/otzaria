@@ -14,6 +14,7 @@ import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
@@ -23,6 +24,7 @@ import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/models/books.dart' show TextBook;
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -405,8 +407,16 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
         return KeyEventResult.handled;
       }
       if (tab is PdfBookTab) {
-        tabsBloc.add(
-          AddTab(PdfCommentatorsTab.of(tab), insertAdjacent: true),
+        unawaited(
+          DataRepository.instance.librarySnapshotForRefresh().then((library) {
+            if (mounted &&
+                identical(tabsBloc.state.currentTab, tab) &&
+                library?.getCompanionBook(tab.book, TextBook) != null) {
+              tabsBloc.add(
+                AddTab(PdfCommentatorsTab.of(tab), insertAdjacent: true),
+              );
+            }
+          }),
         );
         return KeyEventResult.handled;
       }

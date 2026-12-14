@@ -20,6 +20,31 @@ class LifeEvent extends Equatable {
 
   bool get isEmpty => hebrew == null && gregorian == null && place == null;
 
+  /// [gregorian] as a number when it is one plain year ("1204", "-200");
+  /// ranges and approximate years give null.
+  int? get gregorianYear {
+    final value = gregorian?.trim();
+    if (value == null || !RegExp(r'^-?\d{1,4}$').hasMatch(value)) return null;
+    final year = int.tryParse(value);
+    return year == 0 ? null : year;
+  }
+
+  /// "לפני כ-538 שנה": how long before [now] the event was, by
+  /// [gregorianYear]; null when that year is unknown or not yet past.
+  String? yearsAgo(DateTime now) {
+    final year = gregorianYear;
+    if (year == null) return null;
+    // There is no year 0: from 1 BCE (-1) to 1 CE is one year.
+    final years = now.year - year - (year < 0 ? 1 : 0);
+    return switch (years) {
+      < 1 => null,
+      1 => 'לפני כשנה',
+      2 => 'לפני כשנתיים',
+      <= 10 => 'לפני כ-$years שנים',
+      _ => 'לפני כ-$years שנה',
+    };
+  }
+
   /// "ד'תתצ"ח (1138), קורדובה" - only the parts that exist.
   String get display {
     final date = [?hebrew, if (gregorian != null) '($gregorian)'].join(' ');

@@ -3,6 +3,7 @@ import 'package:otzaria/search/utils/result_text_status.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show
         MergedSibling,
+        ResultsOrder,
         SearchResult,
         SemanticResultSource,
         SemanticSearchResult,
@@ -182,12 +183,14 @@ class SemanticQueryOptions extends Equatable {
   /// היברידי (גם התאמה מילולית) או לפי עניין בלבד.
   final bool includeLexical;
   final bool groupIdenticalText;
+  final ResultsOrder order;
 
   const SemanticQueryOptions({
     required this.query,
     this.facets = const ['/'],
     this.includeLexical = true,
     this.groupIdenticalText = true,
+    this.order = ResultsOrder.relevance,
   });
 
   bool get allLibrary => facets.isEmpty || facets.contains('/');
@@ -197,11 +200,13 @@ class SemanticQueryOptions extends Equatable {
     List<String>? facets,
     bool? includeLexical,
     bool? groupIdenticalText,
+    ResultsOrder? order,
   }) => SemanticQueryOptions(
     query: query ?? this.query,
     facets: facets ?? this.facets,
     includeLexical: includeLexical ?? this.includeLexical,
     groupIdenticalText: groupIdenticalText ?? this.groupIdenticalText,
+    order: order ?? this.order,
   );
 
   Map<String, dynamic> toJson() => {
@@ -209,6 +214,7 @@ class SemanticQueryOptions extends Equatable {
     'facets': facets,
     'includeLexical': includeLexical,
     'groupIdenticalText': groupIdenticalText,
+    if (order != ResultsOrder.relevance) 'order': order.name,
   };
 
   factory SemanticQueryOptions.fromJson(Map<String, dynamic> json) =>
@@ -219,6 +225,10 @@ class SemanticQueryOptions extends Equatable {
             : const ['/'],
         includeLexical: json['includeLexical'] != false,
         groupIdenticalText: json['groupIdenticalText'] != false,
+        order: ResultsOrder.values.firstWhere(
+          (order) => order.name == json['order'],
+          orElse: () => ResultsOrder.relevance,
+        ),
       );
 
   @override
@@ -227,5 +237,6 @@ class SemanticQueryOptions extends Equatable {
     facets,
     includeLexical,
     groupIdenticalText,
+    order,
   ];
 }

@@ -61,6 +61,7 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
         SemanticSearchResult,
         MergedSibling,
         TextStatus,
+        ResultsOrder,
         SearchEngine;
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -326,6 +327,32 @@ void main() {
 
     expect(harness.tab.resultsBloc.state.items, same(items));
     expect(counts(), {'/': 1, '/משנה': 1, '/משנה/id:1': 1});
+  });
+
+  testWidgets('תקרת המועמדים מוצגת גם במיון דורות בחלונית צרה', (tester) async {
+    final source = FakeResultsSource(total: 3)..candidateWindowTruncated = true;
+    final setup = await pumpScreen(
+      tester,
+      paneWidth: 360,
+      injectedSource: source,
+      initialOptions: const SemanticQueryOptions(
+        query: 'הלכות שבת',
+        order: ResultsOrder.generation,
+      ),
+    );
+    final banner = find.byKey(
+      const ValueKey('semantic-candidate-limit-banner'),
+    );
+    expect(banner, findsOneWidget);
+    expect(find.textContaining('10,000'), findsOneWidget);
+    expect(tester.getSize(banner).width, lessThanOrEqualTo(360));
+    expect(tester.takeException(), isNull);
+
+    source.candidateWindowTruncated = false;
+    setup.tab.submit(setup.tab.options.copyWith(query: 'היקף מצומצם'));
+    await settle(tester);
+    expect(banner, findsNothing);
+    expect(setup.tab.options.order, ResultsOrder.generation);
   });
 
   testWidgets('restart replaces the list and returns its scroll to zero', (
@@ -1620,6 +1647,66 @@ void main() {
     await settle(tester);
     expect(harness.tab.resultsBloc.state.options!.facets, ['/']);
     expect(harness.recorder.searches.last.query, 'כבוד אב');
+  });
+
+  testWidgets('נקה סינון מחזיר לכל הספרייה גם כשההיקף השמור מצומצם (#7174)', (
+    tester,
+  ) async {
+    final harness = await pumpScreen(
+      tester,
+      initialOptions: const SemanticQueryOptions(
+        query: 'כבוד אב',
+        facets: ['/הלכה/id:1'],
+      ),
+    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
+    expect(tree().selectedFacets, ['/הלכה/id:1']);
+
+    tree().onClearAll();
+    await settle(tester);
+    expect(harness.tab.resultsBloc.state.options!.facets, ['/']);
+    expect(tree().selectedFacets, ['/']);
+    expect(harness.tab.options.facets, ['/הלכה/id:1']);
+  });
+
+  testWidgets('לחיצה על שורש העץ חוזרת להיקף השמור (#7174)', (
+    tester,
+  ) async {
+    final harness = await pumpScreen(
+      tester,
+      initialOptions: const SemanticQueryOptions(
+        query: 'כבוד אב',
+        facets: ['/הלכה/id:1'],
+      ),
+    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
+
+    tree().onSetFacet('/');
+    await settle(tester);
+    expect(harness.tab.resultsBloc.state.options!.facets, ['/הלכה/id:1']);
+    expect(harness.tab.options.facets, ['/הלכה/id:1']);
+  });
+
+  testWidgets('ביטול הבחירה האחרונה חוזר להיקף השמור (#7174)', (tester) async {
+    final harness = await pumpScreen(
+      tester,
+      initialOptions: const SemanticQueryOptions(
+        query: 'כבוד אב',
+        facets: ['/הלכה'],
+      ),
+    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
+
+    tree().onSetFacet('/הלכה/id:1');
+    await settle(tester);
+    tree().onToggleFacet('/הלכה/id:1');
+    await settle(tester);
+
+    expect(harness.tab.resultsBloc.state.options!.facets, ['/הלכה']);
+    expect(harness.tab.options.facets, ['/הלכה']);
   });
 
   testWidgets('צמצום לספר אישי נשמר בחיפוש משולב (issue #2538)', (

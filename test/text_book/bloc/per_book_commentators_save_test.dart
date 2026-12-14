@@ -36,13 +36,15 @@ class _FakeTextBookRepository extends TextBookRepository {
   Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
 
   @override
-  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
-  getCommentatorsWithRarity(
+  Future<({List<CommentatorInfo> commentators, Set<String> rare})>
+  getCommentatorsDetailed(
     TextBook book,
   ) async => (
-    all: const ['רש"י', 'רמב"ן'],
+    commentators: [
+      for (final title in const ['רש"י', 'רמב"ן'])
+        CommentatorInfo(title: title),
+    ],
     rare: const <String>{},
-    unresolved: const <String>{},
   );
 
   @override

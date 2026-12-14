@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
@@ -28,6 +30,16 @@ typedef AppSelectionActionsBuilder = List<AppSelectionAction> Function(
   String? selectedText,
 );
 
+typedef DeferredAppSelectionActionBuilder =
+    Future<AppSelectionAction?> Function(
+      BuildContext context,
+      String? selectedText,
+    );
+
+/// טווח בחירה שנלכד סינכרונית וניתן לבדוק את הגבלתו גם אחרי סגירת התפריט.
+typedef AppSelectionProtectionGuard =
+    Future<({BookProtection protection, int segmentCount})> Function();
+
 /// אזור בחירת טקסט שמציג בלחיצה ימנית את תפריט ההקשר של אוצריא
 /// (במקום תפריט ברירת המחדל של Flutter). לתוכן קריא כללי —
 /// דיאלוגים, חלוניות וכותרות.
@@ -37,6 +49,7 @@ class AppSelectionArea extends StatefulWidget {
     required this.child,
     this.protection,
     this.additionalActionsBuilder,
+    this.deferredActionBuilder,
     this.extraMenuEntries,
   });
 
@@ -52,6 +65,9 @@ class AppSelectionArea extends StatefulWidget {
 
   /// הבחירה נלכדת בעת פתיחת התפריט; null מאפשר פעולה על הקטע כולו.
   final AppSelectionActionsBuilder? additionalActionsBuilder;
+
+  /// פעולה שתוצג בתפריט הפתוח לאחר בירור זמינותה.
+  final DeferredAppSelectionActionBuilder? deferredActionBuilder;
 
   @override
   State<AppSelectionArea> createState() => AppSelectionAreaState();
@@ -73,25 +89,53 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
   void removeSelectionSource(String Function() source) =>
       _selectionSources.remove(source);
 
-  final _protectionSources = <Future<BookProtection> Function()>{};
+  final _protectionSources = <Future<BookProtection> Function(), Object?>{};
+  final _protectionScopes = <Object, AppSelectionProtectionGuard? Function()>{};
 
-  /// תוכן ספר שמוצג באזור (למשל תצוגה מקדימה של קישור) רושם כאן את הגבלתו.
-  void addProtectionSource(Future<BookProtection> Function() source) =>
-      _protectionSources.add(source);
+  /// מקור בלי ספירת שורות מדויקת כפוף להגבלה על כלל הטקסט הנבחר.
+  void addProtectionSource(
+    Future<BookProtection> Function() source, {
+    Object? scope,
+  }) => _protectionSources[source] = scope;
 
   void removeProtectionSource(Future<BookProtection> Function() source) =>
       _protectionSources.remove(source);
 
-  bool get _isGuarded =>
-      widget.protection != null || _protectionSources.isNotEmpty;
+  /// [capture] לוכד את הבחירה בתחומו. null משאיר את הגנת ברירת המחדל.
+  void addProtectionScope(
+    Object scope,
+    AppSelectionProtectionGuard? Function() capture,
+  ) => _protectionScopes[scope] = capture;
 
-  Future<bool> _copyAllowed(String text) async {
-    if (!_isGuarded) return true;
-    var protection = BookProtection.none;
-    for (final source in [?widget.protection, ..._protectionSources]) {
-      protection = protection.strictest(await source());
-    }
-    return ensureCopyAllowed(protection, countTextSegments(text));
+  void removeProtectionScope(Object scope) => _protectionScopes.remove(scope);
+
+  bool get _isGuarded =>
+      widget.protection != null ||
+      _protectionSources.isNotEmpty ||
+      _protectionScopes.isNotEmpty;
+
+  AppSelectionProtectionGuard _captureProtection(String text) {
+    final guards = {
+      for (final entry in _protectionScopes.entries) entry.key: ?entry.value(),
+    };
+    final sources = [
+      ?widget.protection,
+      for (final entry in _protectionSources.entries)
+        if (!guards.containsKey(entry.value)) entry.key,
+    ];
+    return () async {
+      var protection = BookProtection.none;
+      for (final source in sources) {
+        protection = protection.strictest(await source());
+      }
+      var segmentCount = protection.isProtected ? countTextSegments(text) : 0;
+      for (final guard in guards.values) {
+        final result = await guard();
+        protection = protection.strictest(result.protection);
+        segmentCount = math.max(segmentCount, result.segmentCount);
+      }
+      return (protection: protection, segmentCount: segmentCount);
+    };
   }
 
   bool get _hasSelection =>
@@ -120,7 +164,29 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
   Widget _buildTouchToolbar(BuildContext context, SelectableRegionState state) {
     final additionalActions =
         widget.additionalActionsBuilder?.call(this.context, _selectedText) ??
-        const [];
+        const <AppSelectionAction>[];
+    final pending = widget.deferredActionBuilder?.call(
+      this.context,
+      _selectedText,
+    );
+    if (pending == null) {
+      return _touchToolbar(context, state, additionalActions);
+    }
+    return FutureBuilder<AppSelectionAction?>(
+      future: pending,
+      builder: (context, snapshot) => _touchToolbar(
+        context,
+        state,
+        [...additionalActions, ?snapshot.data],
+      ),
+    );
+  }
+
+  Widget _touchToolbar(
+    BuildContext context,
+    SelectableRegionState state,
+    List<AppSelectionAction> additionalActions,
+  ) {
     final shareLabel = context.settingsText('שתף');
     return AdaptiveTextSelectionToolbar.buttonItems(
       anchors: state.contextMenuAnchors,
@@ -171,22 +237,24 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
     );
   }
 
-  Future<void> _copy(String text) async {
+  Future<void> _copy(String text, {AppSelectionProtectionGuard? guard}) async {
     final copiedMessage = context.settingsText(CommonMessages.textCopiedShort);
-    if (!await _copyAllowed(text)) return;
+    final result = await (guard ?? _captureProtection(text))();
+    if (!ensureCopyAllowed(result.protection, result.segmentCount)) return;
     await Clipboard.setData(
       ClipboardData(text: withoutDivineNameJoiners(text)),
     );
     UiSnack.show(copiedMessage);
   }
 
-  /// שיתוף הבחירה; באזור עם תוכן ספר מוגן עובר דרך אותה מגבלה כמו העתקה.
   Future<void> _share(String text, Rect origin) async {
-    var protection = BookProtection.none;
-    for (final source in [?widget.protection, ..._protectionSources]) {
-      protection = protection.strictest(await source());
-    }
-    await shareSelectedText(text, protection: protection, origin: origin);
+    final result = await _captureProtection(text)();
+    await shareSelectedText(
+      text,
+      protection: result.protection,
+      segmentCount: result.segmentCount,
+      origin: origin,
+    );
   }
 
   void _handleSelectionChanged(SelectedContent? selection) {
@@ -195,6 +263,13 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
     if (rtlSelectionPriming) return;
     _selectedText = selection?.plainText;
   }
+
+  AppContextMenuEntry _menuEntryForAction(AppSelectionAction action) =>
+      AppContextMenuEntry(
+        label: action.label,
+        icon: action.icon,
+        onTap: action.onPressed,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -213,6 +288,14 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
           child: PenSelectionGestures(
             onSelectionChanged: _handleSelectionChanged,
             child: AppContextMenuRegion(
+              // פעולות כרטיס ודיווח על הערה שלמה זמינים גם ללא בחירת טקסט.
+              touchLongPressBehavior:
+                  platform == TargetPlatform.windows &&
+                      widget.extraMenuEntries == null &&
+                      widget.additionalActionsBuilder == null &&
+                      widget.deferredActionBuilder == null
+                  ? TouchLongPressBehavior.selectText
+                  : TouchLongPressBehavior.openMenu,
               openOnLongPress: !useNativeTouchMenu,
               // לחיצה ימנית על הטקסט המסומן לא תשחרר את הבחירה (ברירת המחדל של
               // SelectableRegion ב-Windows); לחיצה מחוץ לבחירה מבטלת כרגיל.
@@ -229,14 +312,19 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
               },
               menuBuilder: (menuContext, position) {
                 final text = _textToCopyAt(position);
+                final pending = widget.deferredActionBuilder?.call(
+                  context,
+                  text,
+                );
                 final extras =
                     widget.extraMenuEntries?.call(menuContext, position) ??
                     const <AppContextMenuEntry>[];
+                final guard = text == null ? null : _captureProtection(text);
                 final copyEntry = AppContextMenuEntry(
                   label: context.settingsText('העתק'),
                   icon: FluentIcons.copy_24_regular,
                   enabled: text != null,
-                  onTap: () => _copy(text!),
+                  onTap: () => _copy(text!, guard: guard),
                 );
                 // פעולות האזור הן העיקר; "העתק" של בחירה רק כשיש מה להעתיק.
                 return [
@@ -248,10 +336,15 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
                   for (final action
                       in widget.additionalActionsBuilder?.call(context, text) ??
                           const <AppSelectionAction>[])
+                    _menuEntryForAction(action),
+                  if (pending != null)
                     AppContextMenuEntry(
-                      label: action.label,
-                      icon: action.icon,
-                      onTap: action.onPressed,
+                      label: null,
+                      enabled: false,
+                      deferredEntry: pending.then(
+                        (action) =>
+                            action == null ? null : _menuEntryForAction(action),
+                      ),
                     ),
                 ];
               },

@@ -1,4 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/messages/library_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/data/data_providers/db_read_worker.dart'
+    show LibraryDbNotReleased;
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -21,13 +26,20 @@ class _DummyTab extends OpenedTab {
 
 class _FakeNavigationRepository implements NavigationRepository {
   bool libraryIsEmpty;
+  Object? refreshError;
+  int checks = 0;
   _FakeNavigationRepository({this.libraryIsEmpty = false});
 
   @override
-  Future<bool> checkLibraryIsEmpty() async => libraryIsEmpty;
+  Future<bool> checkLibraryIsEmpty() async {
+    checks++;
+    return libraryIsEmpty;
+  }
 
   @override
-  Future<void> refreshLibrary() async {}
+  Future<void> refreshLibrary() async {
+    if (refreshError case final Object error) throw error;
+  }
 }
 
 class _FakeTabsRepository implements TabsRepository {
@@ -116,6 +128,38 @@ void main() {
         expect(bloc.state.currentScreen, Screen.reading);
         await bloc.close();
       });
+    });
+
+    // רענון ידני (מסך הספרייה / הגדרות הספרייה) כשמסד הספרייה לא שוחרר.
+    testWidgets('רענון שנדחה מציג הודעה ברורה ומאפשר ניסיון חוזר', (
+      tester,
+    ) async {
+      final repository = _FakeNavigationRepository(libraryIsEmpty: true);
+      final bloc = NavigationBloc(
+        repository: repository,
+        tabsRepository: _FakeTabsRepository(),
+      );
+      addTearDown(bloc.close);
+      await tester.pumpWidget(
+        MaterialApp(navigatorKey: navigatorKey, home: const SizedBox()),
+      );
+
+      repository.refreshError = LibraryDbNotReleased(
+        LibraryMessages.libraryDbBusy,
+      );
+      await bloc.refreshLibrary();
+      await tester.pump();
+      expect(find.text(LibraryMessages.libraryRefreshDbBusy), findsOneWidget);
+      expect(repository.checks, 0, reason: 'no library check after a failure');
+      expect(bloc.state.hasCheckedLibrary, isFalse);
+
+      repository.refreshError = null;
+      await bloc.refreshLibrary();
+      await tester.pump();
+      expect(repository.checks, 1);
+      expect(bloc.state.hasCheckedLibrary, isTrue);
+      expect(bloc.state.isLibraryEmpty, isTrue);
+      await tester.pumpAndSettle(const Duration(seconds: 4));
     });
   });
 }

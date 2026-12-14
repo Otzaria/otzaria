@@ -5,8 +5,11 @@ import 'dart:isolate';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
+import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/text_book/utils/link_processing.dart';
@@ -101,7 +104,26 @@ void main() {
         targetLineIndex: 3,
         targetLineIndexEnd: 10,
         connectionType: 'COMMENTARY',
+        anchorStart: 2,
       ),
+    );
+
+    final textBooks = TextBookRepository(fileSystem: FileSystemData.instance);
+    expect(
+      await textBooks.getBookAnchorLinesInRange(
+        TextBook(title: 'בסיס', source: BookSource.official),
+        startIndex: 5,
+        endIndex: 6,
+      ),
+      {5, 6},
+    );
+    expect(
+      await textBooks.getBookAnchorLinesInRange(
+        TextBook(title: 'מפרש', source: BookSource.user),
+        startIndex: 6,
+        endIndex: 7,
+      ),
+      isEmpty,
     );
 
     final forward = await loadUserLinksForBook(

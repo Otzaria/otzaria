@@ -43,10 +43,16 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProviderChannel, (_) async => '/tmp');
-    DivineNamesRepository.instance.debugLoader =
-        (title, {categoryId, required source}) async => spans;
-    BookNotesRepository.instance.debugLoader =
-        (title, {categoryId, required source}) async => BookNotes.empty;
+    DivineNamesRepository.instance.debugLoader = (
+      title, {
+      categoryId,
+      required source,
+    }) async => spans;
+    BookNotesRepository.instance.debugLoader = (
+      title, {
+      categoryId,
+      required source,
+    }) async => BookNotes.empty;
   });
 
   tearDownAll(() {
@@ -62,13 +68,20 @@ void main() {
   });
 
   final printed = <String>[];
+  final printedTitles = <String>[];
   setUp(() {
     printed.clear();
+    printedTitles.clear();
     DivineNamesRepository.instance.clear();
     BookNotesRepository.instance.clear();
-    PrintingScreen.debugOnPrintBlocks = (blocks) => printed
-      ..clear()
-      ..addAll(blocks.map((b) => b['text'] ?? ''));
+    PrintingScreen.debugOnPrintBlocks = (blocks) {
+      printed
+        ..clear()
+        ..addAll(blocks.map((b) => b['text'] ?? ''));
+      printedTitles
+        ..clear()
+        ..addAll(blocks.map((b) => b['title'] ?? ''));
+    };
   });
 
   Future<void> settle(WidgetTester tester) async {
@@ -158,7 +171,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('הערת שוליים מהמסד חוזרת לשורה המודפסת, אחרי החלפת השמות', (
+  testWidgets('הערת שוליים מהמסד מודפסת מתחת לשורה, אחרי החלפת השמות', (
     tester,
   ) async {
     BookNotesRepository.instance.debugLoader =
@@ -168,23 +181,21 @@ void main() {
                   ..addDivineName(1, 0, 11, 16, DivineNameKind.elohim))
                 .build();
     addTearDown(
-      () => BookNotesRepository.instance.debugLoader =
-          (title, {categoryId, required source}) async => BookNotes.empty,
+      () => BookNotesRepository.instance.debugLoader = (
+        title, {
+        categoryId,
+        required source,
+      }) async => BookNotes.empty,
     );
 
     await pumpScreen(
       tester,
       const TextDisplayProfile(divineNames: DivineNamesDisplay.substitute),
     );
-    expect(
-      printed,
-      contains(
-        allOf(
-          startsWith('בראשיתהערה מהמסד אלקים'),
-          endsWith('ברא אלקים'),
-        ),
-      ),
-    );
+    final line = printed.indexOf('בראשית ברא אלקים');
+    expect(line, isNonNegative, reason: 'השורה בלי גוף ההערה: $printed');
+    expect(printedTitles[line + 1], 'הערות');
+    expect(printed[line + 2], 'הערה מהמסד אלקים');
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -192,11 +203,17 @@ void main() {
     tester,
   ) async {
     final pending = Completer<DivineNameSpans>();
-    DivineNamesRepository.instance.debugLoader =
-        (title, {categoryId, required source}) => pending.future;
+    DivineNamesRepository.instance.debugLoader = (
+      title, {
+      categoryId,
+      required source,
+    }) => pending.future;
     addTearDown(
-      () => DivineNamesRepository.instance.debugLoader =
-          (title, {categoryId, required source}) async => spans,
+      () => DivineNamesRepository.instance.debugLoader = (
+        title, {
+        categoryId,
+        required source,
+      }) async => spans,
     );
 
     await pumpScreen(

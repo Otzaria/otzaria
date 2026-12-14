@@ -39,6 +39,7 @@ class PersonalNotesSearch {
     PersonalNotesSearchOptions options = const PersonalNotesSearchOptions(),
     PersonalNotesTextQuery? textQuery,
     Set<String>? bookFilter,
+    bool includeTotalWithoutBookFilter = false,
     int offset = 0,
     int limit = 50,
     PersonalNotesSearchRevision? expectedRevision,
@@ -73,6 +74,7 @@ class PersonalNotesSearch {
               PersonalNotesSearchNormalizer.workerLibraryPath,
           options: options,
           bookFilter: bookFilter?.toList(),
+          includeTotalWithoutBookFilter: includeTotalWithoutBookFilter,
           offset: offset,
           limit: limit,
         );
@@ -84,6 +86,7 @@ class PersonalNotesSearch {
     return PersonalNotesSearchPage(
       hits: page.hits,
       total: page.total,
+      totalWithoutBookFilter: page.totalWithoutBookFilter,
       offset: offset,
       revision: result.revision,
     );

@@ -117,6 +117,7 @@ class BiographiesDownloader {
           await file.writeAsBytes(bytes, flush: true);
           checkCancelled?.call();
           await file.rename(p.join(dir.path, AuthorBiographyLinks.fileName));
+          BiographiesRepository.instance.invalidateAuthorLinks();
         } finally {
           await staging.delete(recursive: true);
         }

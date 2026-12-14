@@ -192,6 +192,10 @@ class LinkHoverPreviewContent extends StatefulWidget {
   /// גודל הטקסט שעליו נפתחה החלונית; ראה [previewFontSize].
   final double? maxFontSize;
 
+  /// עטיפת הגוף לצורך מדידת בחירה בתחומה של הגנת העתקה משותפת.
+  final ({Object scope, Widget Function(Widget, RenderSettings) wrapBody})?
+  selectionSource;
+
   const LinkHoverPreviewContent({
     super.key,
     required this.link,
@@ -202,6 +206,7 @@ class LinkHoverPreviewContent extends StatefulWidget {
     this.removeNikud,
     this.removePunctuation,
     this.maxFontSize,
+    this.selectionSource,
   });
 
   @override
@@ -211,18 +216,29 @@ class LinkHoverPreviewContent extends StatefulWidget {
 
 class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
   AppSelectionAreaState? _selectionArea;
+  late Future<BookProtection> Function() _protection;
 
-  Future<BookProtection> _protection() =>
-      BookProtectionRepository.instance.forLink(widget.link);
+  void _registerProtection(AppSelectionAreaState? area) {
+    _selectionArea?.removeProtectionSource(_protection);
+    final link = widget.link;
+    _protection = () => BookProtectionRepository.instance.forLink(link);
+    _selectionArea = area
+      ?..addProtectionSource(_protection, scope: widget.selectionSource?.scope);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // תוכן הקישור הוא טקסט של ספר אחר; ההעתקה ממנו כפופה להגבלה שלו.
     final area = AppSelectionArea.maybeOf(context);
-    if (!identical(area, _selectionArea)) {
-      _selectionArea?.removeProtectionSource(_protection);
-      _selectionArea = area?..addProtectionSource(_protection);
+    if (!identical(area, _selectionArea)) _registerProtection(area);
+  }
+
+  @override
+  void didUpdateWidget(LinkHoverPreviewContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.link, widget.link) ||
+        oldWidget.selectionSource?.scope != widget.selectionSource?.scope) {
+      _registerProtection(_selectionArea);
     }
   }
 
@@ -362,19 +378,26 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                       );
                     }
 
-                    final content = SmartTextWidget(
-                      text: _inlineHeadingLines(rawContent),
-                      settings: RenderSettings.fromProfile(
-                        profile,
-                        fontSize: fontSize,
-                        fontFamily: settingsState.commentatorsFontFamily,
-                        fontWeight: settingsState.commentatorsFontBold
-                            ? FontWeight.bold
-                            : null,
-                        lineHeight: settingsState.lineHeight,
-                        justifyText: true,
-                      ),
+                    final renderSettings = RenderSettings.fromProfile(
+                      profile,
+                      fontSize: fontSize,
+                      fontFamily: settingsState.commentatorsFontFamily,
+                      fontWeight: settingsState.commentatorsFontBold
+                          ? FontWeight.bold
+                          : null,
+                      lineHeight: settingsState.lineHeight,
+                      justifyText: true,
                     );
+                    final text = SmartTextWidget(
+                      text: _inlineHeadingLines(rawContent),
+                      settings: renderSettings,
+                    );
+                    final content =
+                        widget.selectionSource?.wrapBody(
+                          text,
+                          renderSettings,
+                        ) ??
+                        text;
                     if (maxContentLines == null) {
                       return SingleChildScrollView(
                         primary: false,

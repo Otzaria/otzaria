@@ -10,7 +10,6 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:pdfium_dart/pdfium_dart.dart' as pdfium_bindings;
 import 'package:pdfrx/pdfrx.dart';
-import 'package:pdfrx_engine/native_worker.dart';
 
 import 'pdf_export_cancellation.dart';
 
@@ -53,8 +52,7 @@ Future<Uint8List> composePdfSheets(
   required double sheetHeight,
   bool rightToLeft = true,
 }) async {
-  final request = await _composeRequest(
-    document,
+  final request = _composeRequest(
     firstIndex: firstIndex,
     lastIndex: lastIndex,
     rows: rows,
@@ -63,7 +61,7 @@ Future<Uint8List> composePdfSheets(
     sheetHeight: sheetHeight,
     rightToLeft: rightToLeft,
   );
-  final result = await _runCompose(request);
+  final result = await _runCompose(document, request);
   return result.bytes!;
 }
 
@@ -83,8 +81,7 @@ Future<int> composePdfSheetsToFile(
 }) async {
   final lease = cancellationToken?.acquire();
   try {
-    final request = await _composeRequest(
-      document,
+    final request = _composeRequest(
       firstIndex: firstIndex,
       lastIndex: lastIndex,
       rows: rows,
@@ -95,7 +92,7 @@ Future<int> composePdfSheetsToFile(
       outputPath: outputPath,
       cancellationAddress: lease?.address ?? 0,
     );
-    final result = await _runCompose(request);
+    final result = await _runCompose(document, request);
     PdfExportCancellationToken.throwIfCancelledAt(lease?.address ?? 0);
     return result.length;
   } finally {
@@ -103,8 +100,7 @@ Future<int> composePdfSheetsToFile(
   }
 }
 
-Future<_ComposeRequest> _composeRequest(
-  PdfDocument document, {
+_ComposeRequest _composeRequest({
   required int firstIndex,
   required int lastIndex,
   required int rows,
@@ -114,7 +110,7 @@ Future<_ComposeRequest> _composeRequest(
   required bool rightToLeft,
   String? outputPath,
   int cancellationAddress = 0,
-}) async {
+}) {
   if (firstIndex < 0 ||
       lastIndex < firstIndex ||
       rows <= 0 ||
@@ -126,9 +122,7 @@ Future<_ComposeRequest> _composeRequest(
     throw ArgumentError('Invalid PDF sheet range or dimensions.');
   }
   PdfExportCancellationToken.throwIfCancelledAt(cancellationAddress);
-  final handle = await document.useNativeDocumentHandle((handle) => handle);
   return (
-    document: handle,
     modulePath: Pdfrx.pdfiumModulePath,
     slots: sheetSlotOrder(
       firstIndex: firstIndex,
@@ -148,7 +142,6 @@ Future<_ComposeRequest> _composeRequest(
 }
 
 typedef _ComposeRequest = ({
-  int document,
   String? modulePath,
   List<int?> slots,
   int rows,
@@ -168,14 +161,21 @@ class _FileComposeFailure {
   final String stack;
 }
 
-Future<_ComposeResult> _runCompose(_ComposeRequest request) async {
+Future<_ComposeResult> _runCompose(
+  PdfDocument document,
+  _ComposeRequest request,
+) async {
   final backend = PdfrxEntryFunctions.instance;
   final result = backend is PdfrxCooperativeTaskRunner
       ? await (backend as PdfrxCooperativeTaskRunner).computeCooperativeTask(
           _ComposeTask.new,
           request,
+          document: document,
         )
-      : await backend.compute(_composeSynchronously, request);
+      : await backend.compute(_composeSynchronously, (
+          request: request,
+          handle: await document.useNativeDocumentHandle((handle) => handle),
+        ));
   if (result is _FileComposeFailure) {
     Error.throwWithStackTrace(
       result.error,
@@ -185,8 +185,8 @@ Future<_ComposeResult> _runCompose(_ComposeRequest request) async {
   return result as _ComposeResult;
 }
 
-Object _composeSynchronously(_ComposeRequest request) {
-  final task = _ComposeTask(request);
+Object _composeSynchronously(({_ComposeRequest request, int handle}) input) {
+  final task = _ComposeTask(input.request, input.handle);
   try {
     while (!task.run()) {}
     return task.result;
@@ -196,8 +196,11 @@ Object _composeSynchronously(_ComposeRequest request) {
 }
 
 class _ComposeTask extends BackgroundWorkerTask<Object> {
-  _ComposeTask(this.request);
+  _ComposeTask(this.request, int? nativeDocumentHandle)
+    : _sourceHandle = nativeDocumentHandle!;
+
   final _ComposeRequest request;
+  final int _sourceHandle;
   pdfium_bindings.FPDF_DOCUMENT? _arranged;
   pdfium_bindings.FPDF_DOCUMENT? _sheets;
   int _cursor = 0;
@@ -226,7 +229,7 @@ class _ComposeTask extends BackgroundWorkerTask<Object> {
         using(
           (arena) => _arrange(
             pdfium,
-            pdfium_bindings.FPDF_DOCUMENT.fromAddress(request.document),
+            pdfium_bindings.FPDF_DOCUMENT.fromAddress(_sourceHandle),
             _arranged!,
             request,
             arena,

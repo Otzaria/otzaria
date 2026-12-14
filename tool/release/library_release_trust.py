@@ -39,6 +39,10 @@ def release_is_signed(release):
 
 
 def verified_manifest(release, sha):
+    uploaded = {row["name"] for row in release["assets"] if row.get("state") == "uploaded"}
+    missing = SIGNED_FILES - uploaded
+    if missing:
+        raise ValueError("release metadata is missing or incomplete: " + ", ".join(sorted(missing)))
     # The release public key is untrusted input. verify_release_folder checks the
     # signing key against dev's production pins and denies revoked subkeys.
     with tempfile.TemporaryDirectory() as temporary:

@@ -65,6 +65,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
@@ -89,7 +90,9 @@ jobs:
 
       # The action downloads these without retrying; a truncated download fails the job.
       - name: Preinstall emulator and system image
-        run: bash .github/scripts/sdkmanager-install.sh emulator 'system-images;android-34;google_apis;x86_64'
+        run: |
+          bash .github/scripts/sdkmanager-install.sh emulator 'system-images;android-34;google_apis;x86_64' \
+            'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358'
 
       - name: Run engine SQLite integration test
         uses: reactivecircus/android-emulator-runner@v2
@@ -97,6 +100,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: >-

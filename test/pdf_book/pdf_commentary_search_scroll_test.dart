@@ -144,11 +144,15 @@ Future<void> main() async {
           final content = find.byType(CommentaryContent);
           expect(content, findsWidgets);
         }
+        // מהמפרש האחרון חוזרים לראשון בסדר המוצג (#7157).
         final button = find.ancestor(
           of: next,
           matching: find.byType(IconButton),
         );
-        expect(tester.widget<IconButton>(button).onPressed, isNull);
+        expect(tester.widget<IconButton>(button).onPressed, isNotNull);
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+        expect(find.byKey(ValueKey('h:${_title(5)}')), findsOneWidget);
         expect(find.text(_title(1)), findsNothing);
         expect(tester.takeException(), isNull);
       });
@@ -189,8 +193,6 @@ Future<void> main() async {
         await tester.tap(next);
         await tester.pumpAndSettle();
       }
-      final button = find.ancestor(of: next, matching: find.byType(IconButton));
-      expect(tester.widget<IconButton>(button).onPressed, isNull);
 
       final list = find.byType(ScrollablePositionedList);
       final positions = tester
@@ -219,7 +221,10 @@ Future<void> main() async {
       await tester.pumpAndSettle();
 
       expect(firstHeaderIsVisible(), isTrue);
-      expect(tester.widget<IconButton>(button).onPressed, isNotNull);
+      // היעד הקודם (האחרון) שוחרר: הבא הוא השני, לא חזרה לראשון (#7157).
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(firstHeaderIsVisible(), isFalse);
     });
   });
 

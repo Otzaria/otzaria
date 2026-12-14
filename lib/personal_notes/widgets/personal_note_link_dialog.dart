@@ -39,7 +39,8 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
   final TextEditingController _urlController = TextEditingController();
   // להערה כללית אין ספר לקשר אליו.
   late final bool _hasBookTab = widget.bookId != PersonalNote.generalBookId;
-  late int _selectedTab = _hasBookTab ? 0 : 1;
+  // הדבקת קישור היא הלשונית הראשונה, ולכן נבחרת בפתיחה (#6978).
+  int _selectedTab = 2;
   PersonalNote? _selectedNote;
   String? _urlError;
 
@@ -141,10 +142,10 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
           children: [
             AppSegmentedControl<int>(
               options: [
+                const SegmentOption(value: 2, label: 'הדבקת קישור'),
+                const SegmentOption(value: 1, label: 'קישור להערה'),
                 if (_hasBookTab)
                   const SegmentOption(value: 0, label: 'קישור לספר'),
-                const SegmentOption(value: 1, label: 'קישור להערה'),
-                const SegmentOption(value: 2, label: 'הדבקת קישור'),
               ],
               currentValue: _selectedTab,
               expandToFillWidth: true,

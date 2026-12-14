@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -11,6 +12,8 @@ void main() {
   });
 
   test('ערך התחלתי נקרא מהמפתח השמור, וברירת המחדל היא false', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final fresh = WindowFullscreenCubit(persist: (_) async {});
     addTearDown(fresh.close);
     expect(fresh.state, isFalse);
@@ -20,6 +23,22 @@ void main() {
     addTearDown(restored.close);
     expect(restored.state, isTrue);
   });
+
+  // בנייד שום דבר לא מחיל בעלייה את מצב ה-System UI (window_persistence
+  // משחזר מסך מלא רק בדסקטופ), ולכן מצב שמור היה פורס ממשק מסך מלא עם שורות
+  // המערכת גלויות אחרי שהתהליך נהרג ברקע (issue #7042).
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    test('${platform.name}: מסך מלא שמור אינו משוחזר בעלייה', () async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await Settings.setValue<bool>(SettingsRepository.keyIsFullscreen, true);
+
+      final cubit = WindowFullscreenCubit(persist: (_) async {});
+      addTearDown(cubit.close);
+
+      expect(cubit.state, isFalse);
+    });
+  }
 
   test('set ללא persist מוזרק כותב לאותו מפתח הגדרות', () async {
     final cubit = WindowFullscreenCubit(initial: false);
