@@ -67,8 +67,11 @@ class DafReaderCommands extends ChangeNotifier {
   int? _sidebarTab;
   int? get sidebarTab => _sidebarTab;
 
-  /// השורה הנבחרת בעמוד, או שורת האמצע של העמוד הנוכחי.
+  /// השורה הנבחרת בעמוד, או השורה הראשונה של העמוד הנוכחי (כמו מיקום הקריאה).
   int? anchorLine;
+
+  /// שורות הספר של העמוד הנוכחי, ממוינות.
+  List<int> pageLines = const [];
   void attachNavigation({
     required VoidCallback first,
     required VoidCallback previous,

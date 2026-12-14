@@ -61,6 +61,8 @@ void main() {
     TextDisplayProfile? textProfile,
     DafDivineNamesRepository? divineNames,
     DafSegmentTap? onSegmentTap,
+    ValueChanged<List<DafTextSource>>? onTextSources,
+    int prefetchRadius = 1,
     String? settingsKey,
   }) => MaterialApp(
     theme: _theme(brightness),
@@ -80,12 +82,13 @@ void main() {
               openSource: open ?? () async => source,
               loadFonts: () async => fakeFonts,
             ),
-            prefetchRadius: 1,
+            prefetchRadius: prefetchRadius,
             commands: commands,
             textProfile: textProfile,
             divineNames: divineNames,
             onPrint: onPrint,
             onSegmentTap: onSegmentTap,
+            onTextSources: onTextSources,
             settingsKey: settingsKey,
             onPageChanged: changes.add,
           ),
@@ -756,8 +759,9 @@ void main() {
       final taps = <String>[];
       await tester.pumpWidget(
         app(
-          onSegmentTap: (sources, {required isMark, required markTargets}) =>
+          onSegmentTap: (sources, {required isMark}) =>
               taps.add('${sources.map((s) => s.ref).join(',')} mark=$isMark'),
+          onTextSources: (_) => taps.add('sources'),
         ),
       );
       await settle(tester);
@@ -780,6 +784,7 @@ void main() {
         await gesture.up();
         await settle(tester);
       }
+      // מקורות הבחירה המושהים לא מגיעים אחרי הלחיצה ודורסים אותה.
       expect(taps, ['ברכות ב: mark=false', 'ברכות ב: mark=true']);
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await gesture.down(point(0));
@@ -788,91 +793,103 @@ void main() {
       await tester.pump();
       await gesture.up();
       await settle(tester);
-      expect(taps, hasLength(2), reason: 'a drag is a selection, not a tap');
+      expect(taps, [
+        'ברכות ב: mark=false',
+        'ברכות ב: mark=true',
+        'sources',
+      ], reason: 'a drag is a selection, not a tap');
       await tester.pumpWidget(const SizedBox());
       await settle(tester);
     },
   );
 
-  test('a mark leads to the marks with its letter in the other streams', () {
+  // שורות גמרא מברכות ב. כפי שהן ב-test/fixtures של החבילה; לסימן (`mk`) אין `src`.
+  test('a mark takes the source of the gemara run it marks', () {
     final data = pageJson('ברכות', 'ב-א');
-    final gemara = (data['els'] as List).single as Map<String, Object?>;
+    final line = (data['els'] as List).single as Map<String, Object?>;
     data['srcs'] = [
-      {'ref': 'ברכות ב.', 'title': 'ברכות', 'lineIndex': 4},
-      {'ref': 'עין משפט ב.', 'title': 'עין משפט על ברכות', 'lineIndex': 9},
-      {'ref': 'מסורת ב.', 'title': 'מסורת הש"ס על ברכות', 'lineIndex': 1},
+      for (final i in [0, 1, 2, 3])
+        {'ref': 'ברכות ב., $i', 'title': 'ברכות', 'lineIndex': i},
     ];
-    gemara['runs'] = [
-      [
-        'מאימתי ',
-        <String>[],
-        [0, 0],
-      ],
-      [
-        'א',
-        ['mk'],
-        [0, 1],
-      ],
-      [
-        'ב',
-        ['mk'],
-        [0, 1],
-      ],
-    ];
+    Map<String, Object?> element(double top, List<Object> runs) => {
+      ...line,
+      't': top,
+      'runs': runs,
+    };
     data['els'] = [
-      gemara,
-      {
-        ...gemara,
-        'c': ['line', 'mg'],
-        'dk': 'עין',
-        't': 40,
-        'runs': [
-          [
-            'א',
-            ['mk'],
-            [1, 0],
-          ],
-          [
-            ' מיי׳ פ״א',
-            <String>[],
-            [1, 0],
-          ],
+      element(24, [
+        [
+          'ב',
+          ['mk'],
         ],
-      },
-      {
-        ...gemara,
-        'c': ['line', 'mg'],
-        'dk': 'מסורת',
-        't': 60,
-        'runs': [
-          [
-            'ג',
-            ['mk'],
-            [2, 0],
-          ],
-          [
-            ' שבת',
-            <String>[],
-            [2, 0],
-          ],
+        [
+          'עד חצות רבן גמליאל ',
+          <String>[],
+          [0, 0],
         ],
-      },
+        [
+          'ג',
+          ['mk'],
+        ],
+        [
+          'אומר עד שיעלה',
+          <String>[],
+          [0, 4],
+        ],
+      ]),
+      element(43, [
+        [
+          'דכתיב ',
+          <String>[],
+          [1, 0],
+        ],
+        [
+          'א',
+          ['mk'],
+        ],
+        [
+          'בשכבך ובקומך והכי קתני זמן',
+          <String>[],
+          [2, 0],
+        ],
+      ]),
+      element(65, [
+        [
+          'קמשמע לן דכפרה לא מעכבא כדתניא ',
+          <String>[],
+          [3, 0],
+        ],
+        [
+          'זג',
+          ['mk'],
+        ],
+        ['ובא', <String>[]],
+      ]),
+      element(80, [
+        [
+          'ו',
+          ['mk'],
+        ],
+        ['מברך שתים לפניה', <String>[]],
+      ]),
     ];
     final page = DafPage.fromJson(data);
-    DafHit hit(String letter) => DafHit(
-      element: 0,
-      run: 1,
-      offset: 7,
-      runOffset: 0,
-      isMark: true,
-      runText: letter,
-      source: page.sourceDetails[0],
-    );
-    expect(dafMarkTargets(page, hit('א')).map((s) => s.title), [
-      'ברכות',
-      'עין משפט על ברכות',
-    ]);
-    expect(dafMarkTargets(page, hit('ב')).map((s) => s.title), ['ברכות']);
+    String? at(int element, int run) => dafMarkSegmentSource(
+      page,
+      DafHit(
+        element: element,
+        run: run,
+        offset: 0,
+        runOffset: 0,
+        isMark: true,
+        runText: page.elements[element].runs[run].text,
+      ),
+    )?.ref;
+    expect(at(0, 0), 'ברכות ב., 0');
+    expect(at(0, 2), 'ברכות ב., 0');
+    expect(at(1, 1), 'ברכות ב., 2', reason: 'the word after the mark');
+    expect(at(2, 1), 'ברכות ב., 3', reason: 'a combined mark, no source after');
+    expect(at(3, 0), isNull, reason: 'no source: nothing to open');
   });
 
   testWidgets(
@@ -931,6 +948,65 @@ void main() {
     expect(
       cache.preparedCount,
       lessThanOrEqualTo(pager(tester).continuousBudget + 2),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('a wide prefetch radius keeps a usable page budget', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(prefetchRadius: 16));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(pager(tester).continuousBudget, 35);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('a narrow window keeps the saved manual zoom', (tester) async {
+    await Settings.setValue<String>('key-daf-layout-narrow-zoom', 'cover');
+    await Settings.setValue<String>('key-daf-zoom-narrow-zoom', '1.500');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(settingsKey: 'narrow-zoom'));
+    await settle(tester);
+    expect(
+      pager(tester).transformationController.value.getMaxScaleOnAxis(),
+      closeTo(1.5, 0.001),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('a pinch zoom on a spread is saved for the book', (
+    tester,
+  ) async {
+    await Settings.setValue<String>('key-daf-layout-pinch', 'cover');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(settingsKey: 'pinch'));
+    await settle(tester);
+    final center = tester.getCenter(find.byType(TalmudDafPager));
+    final a = await tester.startGesture(center - const Offset(20, 0));
+    final b = await tester.startGesture(center + const Offset(20, 0));
+    await tester.pump();
+    for (var i = 1; i <= 5; i++) {
+      await a.moveTo(center - Offset(20.0 + 12 * i, 0));
+      await b.moveTo(center + Offset(20.0 + 12 * i, 0));
+      await tester.pump();
+    }
+    await a.up();
+    await b.up();
+    await tester.pump(const Duration(milliseconds: 600));
+    final scale = pager(tester).transformationController.value
+        .getMaxScaleOnAxis();
+    expect(scale, greaterThan(1.1));
+    expect(
+      double.parse(Settings.getValue<String>('key-daf-zoom-pinch') ?? 'NaN'),
+      closeTo(scale, 0.001),
     );
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
@@ -1438,7 +1514,6 @@ class _MarkedSource extends FakeDafSource {
       [
         '*',
         ['mk'],
-        [0, 2],
       ],
       [
         ' סוף',

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -26,7 +28,6 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
-import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/view/reader_print_actions.dart';
@@ -695,20 +696,13 @@ void main() {
         TocEntry(text: 'דף ב.', index: 0, level: 1, parent: toc),
         TocEntry(text: 'דף ב:', index: 5, level: 1, parent: toc),
       ];
-      final rashiLink = Link(
-        heRef: 'רש״י ב.',
-        index1: 2,
-        path2: 'מפרשים/רש״י.txt',
-        index2: 43,
-        connectionType: 'commentary',
-      );
       final bloc = HostTextBloc(
         TextBookLoaded.initial(
           book: book,
           index: 0,
           showLeftPane: false,
           splitView: false,
-        ).copyWith(links: [rashiLink]),
+        ),
         EmptyRepository(),
       );
       final settings = HostSettingsBloc(), tab = HostTab(bloc);
@@ -748,66 +742,76 @@ void main() {
         await t.pump();
       }
       final commands = DafReaderCommands.forTab(tab)!;
-      expect(commands.anchorLine, 2, reason: 'the middle of lines 0–4');
+      expect(commands.anchorLine, 0, reason: 'the first line of the page');
       expect(find.byType(CommentaryListBase), findsNothing);
 
+      Future<void> wait() async {
+        for (var i = 0; i < 4; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await settle(t);
+        }
+      }
+
       final reader = t.widget<TalmudDafView>(find.byType(TalmudDafView));
-      reader.onSegmentTap!(
-        [
-          const DafTextSource(ref: 'ברכות ב., ד', title: 'ברכות', lineIndex: 3),
-        ],
-        isMark: false,
-        markTargets: const [],
+      const ownLine = DafTextSource(
+        ref: 'ברכות ב., ד',
+        title: 'ברכות',
+        lineIndex: 3,
       );
+      reader.onSegmentTap!([ownLine], isMark: false);
       await settle(t);
       expect(bloc.events.whereType<UpdateSelectedIndex>().last.index, 3);
       expect(commands.anchorLine, 3);
-      final list = t.widget<CommentaryListBase>(
-        find.byType(CommentaryListBase),
+      expect(
+        t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
+        [3],
       );
-      expect(list.indexes, [3]);
 
-      reader.onSegmentTap!(
-        [
-          const DafTextSource(ref: 'רש״י, ב., א', title: 'רש״י', lineIndex: 7),
-        ],
-        isMark: false,
-        markTargets: const [],
+      // גלילה לעמוד הבא: הקטע נשאר בחלונית, והעוגן עובר לעמוד הגלוי.
+      final tract = tab.fixedPage!.tract;
+      reader.onVisiblePagesChanged!(TalmudDafRef(tract, 'ב-ב'), [
+        TalmudDafRef(tract, 'ב-ב'),
+      ]);
+      await wait();
+      expect(commands.anchorLine, 5);
+      expect(commands.pageLines, [5, 6, 7, 8, 9]);
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      settings.emit(
+        settings.state.copyWith(
+          commentatorsFontSize: settings.state.commentatorsFontSize + 1,
+        ),
       );
-      await settle(t);
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      await wait();
+      expect(find.byType(LoadingIndicator), findsNothing);
+      expect(
+        t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
+        [3],
       );
-      await settle(t);
+      reader.onVisiblePagesChanged!(TalmudDafRef(tract, 'ב-א'), [
+        TalmudDafRef(tract, 'ב-א'),
+      ]);
+      await wait();
+      expect(commands.anchorLine, 3);
+
+      reader.onSegmentTap!([
+        const DafTextSource(ref: 'רש״י, ב., א', title: 'רש״י', lineIndex: 7),
+      ], isMark: false);
+      await wait();
       expect(find.byType(CommentaryListBase), findsNothing);
       expect(
         find.widgetWithText(OtzariaEmptyState, 'לא ניתן לטעון מפרשים לקטע זה'),
         findsOneWidget,
       );
-      expect(commands.anchorLine, 2);
-
-      await t.tap(find.byTooltip('מפרשים לפי עמוד'));
-      await settle(t);
-      expect(bloc.events.whereType<UpdateSelectedIndex>().last.index, isNull);
-      expect(
-        t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
-        [0, 1, 2, 3, 4],
-      );
+      expect(commands.anchorLine, 0);
 
       // קטע מעורב: שורת הספר ברשימה הרגילה, והמקור הזר בנפרד מתחתיה.
-      reader.onSegmentTap!(
-        [
-          const DafTextSource(ref: 'ברכות ב., ד', title: 'ברכות', lineIndex: 3),
-          const DafTextSource(ref: 'רש״י, ב., א', title: 'רש״י', lineIndex: 7),
-        ],
-        isMark: false,
-        markTargets: const [],
-      );
-      await settle(t);
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await settle(t);
+      reader.onSegmentTap!([
+        ownLine,
+        const DafTextSource(ref: 'רש״י, ב., א', title: 'רש״י', lineIndex: 7),
+      ], isMark: false);
+      await wait();
       expect(
         t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
         [3],
@@ -818,26 +822,23 @@ void main() {
         findsOneWidget,
       );
 
-      // סימן של רש״י: הקטע שבספר המקושר אליו, והרשימה נגללת אל רש״י.
-      reader.onSegmentTap!(
-        [const DafTextSource(ref: 'ברכות ב., ד', title: 'ברכות', lineIndex: 3)],
-        isMark: true,
-        markTargets: const [
-          DafTextSource(ref: 'ברכות ב., ד', title: 'ברכות', lineIndex: 3),
-          DafTextSource(ref: 'רש״י, ב., מב', title: 'רש״י', lineIndex: 42),
-        ],
+      // בחירה מפורשת "לפי עמוד" נשמרת גם כשלוחצים על קטע.
+      await t.tap(find.byTooltip('מפרשים לפי עמוד'));
+      await settle(t);
+      expect(bloc.events.whereType<UpdateSelectedIndex>().last.index, isNull);
+      expect(
+        t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
+        [0, 1, 2, 3, 4],
       );
+      reader.onSegmentTap!([
+        const DafTextSource(ref: 'ברכות ב., ב', title: 'ברכות', lineIndex: 1),
+      ], isMark: false);
       await settle(t);
       expect(bloc.events.whereType<UpdateSelectedIndex>().last.index, 1);
-      final focused = t.widget<CommentaryListBase>(
-        find.byType(CommentaryListBase),
+      expect(
+        t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
+        [0, 1, 2, 3, 4],
       );
-      expect(focused.indexes, [1]);
-      final request = focused.scrollTargetListenable!.value!;
-      expect(request.title, 'רש״י');
-      expect(request.linkKey, commentaryLinkKey(rashiLink));
-      expect(request.sourceLine, 1);
-      expect(find.text('מקורות מספרים אחרים'), findsNothing);
 
       await t.pumpWidget(const SizedBox());
       await settle(t);

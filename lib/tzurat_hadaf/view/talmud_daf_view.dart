@@ -173,33 +173,25 @@ class TalmudDafView extends StatelessWidget {
 }
 
 /// לחיצה בלי גרירה על קטע: מקורות הקטע, והאם נלחץ סימן הפניה (`mk`).
-/// [markTargets]: מקור הסימן ואחריו מקורות הסימנים באותה אות בזרמים אחרים.
 typedef DafSegmentTap = void Function(
   List<DafTextSource> sources, {
   required bool isMark,
-  required List<DafTextSource> markTargets,
 });
 
-/// מקור סימן ההפניה [hit], ואחריו מקורות הסימנים באותה אות בזרמים האחרים של
-/// העמוד — הסימן שבגמרא מוביל כך אל הקטע שבמפרש שמתחיל באותה אות.
-List<DafTextSource> dafMarkTargets(DafPage page, DafHit hit) {
-  final result = <DafTextSource>[?hit.source];
-  final letter = hit.runText.trim();
-  if (!hit.isMark || letter.isEmpty) return result;
-  final stream = page.elements[hit.element].selectionStream;
-  for (final element in page.elements) {
-    if (element.selectionStream == stream) continue;
-    for (final run in element.runs) {
-      final index = run.source?.sourceIndex ?? -1;
-      if (run.flags.contains('mk') &&
-          run.text.trim() == letter &&
-          index >= 0 &&
-          index < page.sourceDetails.length) {
-        result.add(page.sourceDetails[index]);
+/// מקור הגמרא של סימן ההפניה [hit]. לסימן אין `src` (DAF-FORMAT), ולכן נלקח
+/// המקור של הקטע הסמוך באותו אלמנט, קודם שאחריו (הסימן קודם למילה שהוא מסמן).
+DafTextSource? dafMarkSegmentSource(DafPage page, DafHit hit) {
+  final runs = page.elements[hit.element].runs;
+  for (var d = 1; d < runs.length; d++) {
+    for (final i in [hit.run + d, hit.run - d]) {
+      if (i < 0 || i >= runs.length || runs[i].flags.contains('mk')) continue;
+      final index = runs[i].source?.sourceIndex ?? -1;
+      if (index >= 0 && index < page.sourceDetails.length) {
+        return page.sourceDetails[index];
       }
     }
   }
-  return result;
+  return null;
 }
 
 /// בקשה מבחוץ לעבור לעמוד במסכת. בקשה שמגיעה לפני שהמסכת נפתחה ממתינה עד
@@ -340,9 +332,14 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final prepared = cache?.preparedCount ?? 0;
     final perPage = prepared == 0 ? 6 << 20 : cache!.estimatedBytes ~/ prepared;
     return (continuousBytesBudget ~/ math.max(1, perPage))
-        .clamp(2 * widget.prefetchRadius + 3, _maxContinuousPages)
+        .clamp(_minContinuousPages, _pageCap)
         .toInt();
   }
+
+  int get _minContinuousPages => 2 * widget.prefetchRadius + 3;
+
+  /// תקרת העמודים במטמון; לעולם לא פחות מהחלון שהגלילה הרציפה צריכה.
+  int get _pageCap => math.max(_maxContinuousPages, _minContinuousPages);
 
   List<int> get _visiblePages => _mode == DafBookLayout.single
       ? (_continuousVisible.isEmpty ? [_ready.index] : _continuousVisible)
@@ -360,7 +357,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   FocusRepository? _focusRepository;
   Timer? _styleTimer, _edgeTimer, _sourceTimer, _zoomSaveTimer;
   double? _restoreScale;
-  List<DafTextSource>? _tapMark;
+  bool _tapOnMark = false;
+  DafTextSource? _tapMarkSource;
   int _sourceRevision = 0;
   String? _reportedPages;
   Size _viewport = Size.zero;
@@ -520,7 +518,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       loader: _pageLoader(token),
       style: style,
       radius: math.max(1, widget.prefetchRadius),
-      maxPages: math.max(_maxContinuousPages, 2 * widget.prefetchRadius + 1),
+      maxPages: _pageCap,
     );
     _loadTokens[cache] = token;
     return cache;
@@ -924,6 +922,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (_mode != DafBookLayout.single && _bookTurn.isTurning) return;
     final state = context.read<TalmudDafBloc>().state;
     final index = state is TalmudDafReady ? state.index : _ready.index;
+    if (_ready.pages.isEmpty) return;
     _go((index + delta).clamp(0, _ready.pages.length - 1));
   }
 
@@ -1208,7 +1207,10 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
     selection.begin(h.$1, h.$2.element, h.$2.offset, word: word);
     final page = _cache.peek(h.$1)?.page;
-    _tapMark = h.$2.isMark && page != null ? dafMarkTargets(page, h.$2) : null;
+    _tapOnMark = h.$2.isMark;
+    _tapMarkSource = _tapOnMark && page != null
+        ? dafMarkSegmentSource(page, h.$2)
+        : null;
     _dragging = true;
     _movingAnchor = false;
     _dragGlobal = point;
@@ -1246,23 +1248,28 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (selection.anchor != null && !selection.hasSelection) _reportTap();
   }
 
+  /// דיווח המקורות המושהה של הבחירה מבוטל: הלחיצה היא שקובעת את הקטע.
   void _reportTap() {
     final tap = widget.onSegmentTap;
     if (tap == null) return;
-    final revision = _sourceRevision, mark = _tapMark;
+    _sourceTimer?.cancel();
+    if (_tapOnMark) {
+      tap([?_tapMarkSource], isMark: true);
+      return;
+    }
+    final revision = _sourceRevision;
     unawaited(
       selection.selectedSources().then(
         (sources) {
           if (mounted && revision == _sourceRevision) {
-            tap(
-              sources,
-              isMark: mark != null,
-              markTargets: mark ?? const [],
-            );
+            tap(sources, isMark: false);
           }
         },
-        // שגיאת טעינה כבר מדווחת דרך onTextSources.
-        onError: (Object _) {},
+        onError: (Object _) {
+          if (mounted && revision == _sourceRevision) {
+            widget.onTextSources?.call(const []);
+          }
+        },
       ),
     );
   }
@@ -1414,7 +1421,6 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _mode = mode;
     _continuousVisible = [_ready.index];
     _reportedPages = null;
-    _manualZoom = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _focusVisibleCache();
@@ -1725,6 +1731,11 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
               panEnabled: !_dragging && _pressOnSelection == null,
               scaleEnabled: !_dragging && _pressOnSelection == null,
               scaleFactor: double.maxFinite,
+              onInteractionUpdate: (d) {
+                if (d.scale == 1) return;
+                _manualZoom = true;
+                _scheduleZoomSave();
+              },
               onInteractionEnd: (d) {
                 if (_dragging ||
                     _pressOnSelection != null ||
