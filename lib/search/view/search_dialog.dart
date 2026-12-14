@@ -244,7 +244,10 @@ class _SearchDialogState extends State<SearchDialog> {
   late final Map<String, bool> _pluginSearchSelections;
   late Map<String, bool> _persistedPluginSelections;
 
-  ResultsOrder _semanticOrder = ResultsOrder.relevance;
+  // בתוך ספר מחפשים מקום בספר: סדר הספר, כמו בחלונית החיפוש בספר.
+  late ResultsOrder _semanticOrder = widget.semanticBook == null
+      ? ResultsOrder.relevance
+      : ResultsOrder.catalogue;
   bool _semanticSelected = false;
   late bool _semanticIncludeLexical =
       SearchDefaults.initialSemanticIncludeLexicalForNewSearch(
