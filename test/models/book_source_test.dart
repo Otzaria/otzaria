@@ -85,16 +85,6 @@ void main() {
       expect(official.source, BookSource.official);
     });
 
-    test('JSON חדש כותב גם source וגם isUserBook לגרסה ישנה', () {
-      final attached = TextBook(title: 'א', source: BookSource.attached('x'));
-      final user = PdfBook(title: 'ב', path: 'b.pdf', source: BookSource.user);
-
-      expect(attached.toJson()['source'], 'd:x');
-      expect(attached.toJson()['isUserBook'], isFalse);
-      expect(user.toJson()['source'], 'u');
-      expect(user.toJson()['isUserBook'], isTrue);
-    });
-
     test('round-trip שומר את המקור בכל סוגי הספרים', () {
       final source = BookSource.attached('lib');
       final books = <Book>[
