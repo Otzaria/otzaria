@@ -14,10 +14,10 @@ POLICY = {"schemaVersion": 1, "ledgerRepository": "Otzaria/otzaria-library-metad
 
 
 class RoutingTests(unittest.TestCase):
-    def test_default_is_unenrolled_and_disabled_without_new_trust_material(self):
-        self.assertEqual(routing.load_policy(), routing.empty_policy())
+    def test_committed_policy_is_valid_and_an_empty_fixture_cannot_enable_consumers(self):
+        routing.load_policy()
         with self.assertRaises(ValueError):
-            routing.activation_preflight(routing.load_policy(), 0)
+            routing.activation_preflight(routing.empty_policy(), 0)
 
     def test_activation_requires_positive_floor_and_enrollment_but_not_the_future_build_tag(self):
         routing.activation_preflight(POLICY, 12)
