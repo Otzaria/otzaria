@@ -27,9 +27,6 @@ import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
-import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
-import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
@@ -324,30 +321,35 @@ void main() {
     }
   });
 
-  testWidgets('tooltip של טאב טקסט שטרם נבנה כולל את המיקום מה-DB', (
+  testWidgets('טאב טקסט משוחזר מקבל מיקום מה-DB גם לפני שנבנה', (
     tester,
   ) async {
     await Settings.init(cacheProvider: MemorySettingsCache());
     final original = TextBookTab.locationTitleResolver;
-    TextBookTab.locationTitleResolver = (_, _) async => 'פרק ב';
+    final resolvedIndices = <int>[];
+    TextBookTab.locationTitleResolver = (_, index) async {
+      resolvedIndices.add(index);
+      return 'פרק ב';
+    };
     addTearDown(() => TextBookTab.locationTitleResolver = original);
 
     TextBookTab makeTab() {
-      final tab = TextBookTab(
-        book: TextBook(title: 'ספר א'),
-        index: 0,
-        splitedView: false,
-        blocOverride: _StubTextBookBloc(),
-      );
+      final tab = TextBookTab.fromJson({
+        'title': 'ספר א',
+        'initalIndex': 17,
+        'splitedView': false,
+      });
       addTearDown(tab.dispose);
       return tab;
     }
 
     await pumpPanel(tester, width: 300, withTabs: [makeTab()]);
+    expect(find.text('ספר א, פרק ב'), findsOneWidget);
     expect(find.byTooltip('ספר א, פרק ב'), findsOneWidget);
 
     await pumpPanel(tester, collapsed: true, withTabs: [makeTab()]);
     expect(find.byTooltip('ספר א, פרק ב'), findsOneWidget);
+    expect(resolvedIndices, [17, 17]);
   });
 
   testWidgets('אותו ספר בכמה כרטיסיות מציג את המיקום בכותרת (issue #5146)', (
@@ -369,7 +371,11 @@ void main() {
 
     expect(find.textContaining('דף ה.'), findsOneWidget);
     expect(find.textContaining('דף ז:'), findsOneWidget);
-    expect(find.text('בבא בתרא'), findsOneWidget);
+    expect(
+      find.text('בבא בתרא, דף ב.'),
+      findsOneWidget,
+      reason: 'גם בלי תאום המיקום מתווסף כשיש לו מקום (#7267)',
+    );
 
     second.currentTitle.value = 'דף ח.';
     await tester.pump();
@@ -377,12 +383,30 @@ void main() {
 
     tabsBloc.emitState(TabsState(tabs: [first, other], currentTabIndex: 0));
     await tester.pumpAndSettle();
-    expect(
-      find.text('בבא מציעא'),
-      findsOneWidget,
-      reason: 'בלי כפילות המיקום חוזר להופיע רק ב-tooltip',
-    );
+    expect(find.text('בבא מציעא'), findsOneWidget);
     expect(find.textContaining('דף ה.'), findsNothing);
+    expect(find.byTooltip('בבא מציעא, דף ה.'), findsOneWidget);
+    expect(find.textContaining('דף ח.'), findsNothing);
+  });
+
+  testWidgets('מיקום אופציונלי נשמט בכרטיסיית PDF צרה גם בלי פסיק', (
+    tester,
+  ) async {
+    const book = 'ברכות';
+    const reference = 'ברכות דף עא';
+    final tab = PdfBookTab(
+      book: PdfBook(title: book, path: '/tmp/berakhot.pdf'),
+      pageNumber: 1,
+    )..currentTitle.value = reference;
+    addTearDown(tab.dispose);
+
+    await pumpPanel(tester, width: 300, withTabs: [tab]);
+    expect(find.text(reference), findsOneWidget);
+
+    await pumpPanel(tester, width: 150, textScale: 1.3, withTabs: [tab]);
+    expect(find.text(book), findsOneWidget);
+    expect(find.text(reference), findsNothing);
+    expect(find.byTooltip(reference), findsOneWidget);
   });
 
   testWidgets('בכרטיסיה צרה שם הספר מתכווץ והמיקום נשאר שלם (issue #5146)', (
@@ -1402,17 +1426,4 @@ class _TestHistoryBloc extends Cubit<HistoryState> implements HistoryBloc {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _StubTextBookBloc extends Bloc<TextBookEvent, TextBookState>
-    implements TextBookBloc {
-  _StubTextBookBloc()
-    : super(
-        TextBookInitial.named(TextBook(title: 'ספר א'), 0, false, const []),
-      ) {
-    on<TextBookEvent>((_, _) {});
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }

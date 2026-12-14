@@ -1365,7 +1365,14 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         );
       }
 
-      return buildFadedTabTitle(context, displayTitle, location: titleLocation);
+      return buildFadedTabTitle(
+        context,
+        displayTitle,
+        location: titleLocation,
+        bookTitle: !showLocationInTitle && tab is! SearchingTab
+            ? tab.title
+            : null,
+      );
     }
 
     Widget buildTabAppearance(
@@ -1606,7 +1613,6 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
 
     Widget buildLiveTabAppearance() => LiveTabTitleBuilder(
       tab: tab,
-      showLocationInTitle: showLocationInTitle,
       builder: (_, displayTitle, tooltipMessage, titleLocation) =>
           buildTabAppearance(displayTitle, tooltipMessage, titleLocation),
     );
