@@ -1150,9 +1150,10 @@ Future<bool> primeHighlightPattern({
   }
   final done = Completer<void>();
   _primedHighlightInFlight[key] = done.future;
-  var fetched = true;
+  var fetched = false;
   try {
     final pattern = await fetch();
+    fetched = true;
     final compiled = _compileHighlightPattern(pattern);
     // null אינו נשמר: רשומת null הייתה גוברת על ה-fallback (containsKey)
     // וחוסמת גם ניסיון הזנה חוזר — לשאילתה לא הייתה נשארת שום הדגשה.
@@ -1163,7 +1164,6 @@ Future<bool> primeHighlightPattern({
       _highlightPatternRevision.value++;
     }
   } catch (error) {
-    fetched = false;
     debugPrint('primeHighlightPattern failed: $error');
   } finally {
     _primedHighlightInFlight.remove(key);

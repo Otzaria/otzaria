@@ -126,6 +126,17 @@ Future<void> main() async {
         expect(
           await prime(
             () async => const HighlightPattern(
+              combinedPattern: '[',
+              wordPatterns: [],
+              wordBoundaryEligible: [],
+            ),
+          ),
+          true,
+          reason: 'כשל בקימפול אינו כשל בהבאה',
+        );
+        expect(
+          await prime(
+            () async => const HighlightPattern(
               combinedPattern: 'שלום',
               wordPatterns: ['שלום'],
               wordBoundaryEligible: [true],
