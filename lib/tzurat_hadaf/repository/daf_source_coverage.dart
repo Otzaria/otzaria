@@ -329,7 +329,7 @@ class DafOutputPolicy {
 }
 
 /// מצלם את הבחירה לפני await, כדי לאשר ולהעתיק בדיוק אותו טקסט.
-/// [display] הופך עמוד שמור לעמוד שהבחירה נעשתה בו; האישור נעשה על השמור.
+/// [loader] טוען את העמוד השמור: הבחירה נעשתה על המוצג, והאישור נעשה על השמור.
 Future<String> coveredDafSelectionText(
   DafSelectionController selection,
   Future<DafPage> Function(int) loader,

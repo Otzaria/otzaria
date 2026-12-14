@@ -230,7 +230,7 @@ void main() {
     expect(commands.visibleNikud, isTrue);
   });
 
-  testWidgets('copy and drag leave no word joiner of a substituted name', (
+  testWidgets('copy leaves no word joiner of a substituted name', (
     tester,
   ) async {
     const line = 'אָמַר שַׁדַּי אָמַר';

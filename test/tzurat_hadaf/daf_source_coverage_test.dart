@@ -214,9 +214,9 @@ void main() {
       loader: (_) async => shown,
     );
     selection.register(0, shown);
-    // "אמר רבא" במוצג: אורכו קצר מהשמור, והטווח חייב לכסות את אותן ריצות.
-    selection.begin(0, 0, 0);
-    selection.extend(0, 0, 7);
+    // "אלהים" במוצג: בהיסטים שלו בשמור נמצאת הריצה השנייה, והאישור חייב להיות לשלישית.
+    selection.begin(0, 0, 8);
+    selection.extend(0, 0, 13);
     final text = await coveredDafSelectionText(
       selection,
       (_) async => stored,
@@ -226,8 +226,8 @@ void main() {
         return BookProtection.none;
       },
     );
-    expect(text, 'אמר רבא');
-    expect(calls, [1, 2]);
+    expect(text, 'אלהים');
+    expect(calls, [3]);
     selection.dispose();
   });
   test('selection mutation cannot change authorized copied snapshot', () async {

@@ -187,8 +187,15 @@ class DafDivineNamesRepository {
     }
   }
 
-  static Future<DivineNameSpans> _officialSpans(String title) =>
-      DivineNamesRepository.instance.spansFor(title);
+  // אותו ספר שממנו נקראות השורות, ועם הקטגוריה שלו כמו בקורא הרגיל.
+  static Future<DivineNameSpans> _officialSpans(String title) async {
+    final repository = SqliteDataProvider.instance.repository;
+    final book = await repository?.getBookByTitle(title);
+    return DivineNamesRepository.instance.spansFor(
+      title,
+      categoryId: book?.categoryId,
+    );
+  }
 
   static Future<Map<int, String>> _officialLines(
     String title,
