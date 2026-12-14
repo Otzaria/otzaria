@@ -16,6 +16,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/alt_toc_sidebar_view.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
@@ -192,6 +193,14 @@ void main() {
         await tapRow(tester, parent);
         expect(lines.position.value?.topLine, 0);
 
+        // האב היה פתוח, והלחיצה סגרה אותו (#7282); החץ פותח בלי לנווט.
+        await tester.tap(
+          find.descendant(
+            of: find.widgetWithText(NavTreeTile, parent),
+            matching: find.byType(ExpandingChevron),
+          ),
+        );
+        await tester.pumpAndSettle();
         await tapRow(tester, child);
         expect(lines.position.value?.topLine, 0);
       },
@@ -273,7 +282,8 @@ void main() {
     final lines = await pumpSidebar(tester);
     await tapRow(tester, _linklessParent);
     expect(lines.position.value?.topLine, 1);
-    expect(find.text(_linklessChild), findsNothing);
+    // לכותרת יש עוגן משלה: הלחיצה גם פותחת אותה (#7282).
+    expect(find.text(_linklessChild), findsOneWidget);
   });
 
   testWidgets('בן מאוחר בסדר העץ אינו מחליף את תחילת האב', (tester) async {
@@ -290,7 +300,8 @@ void main() {
     final lines = await pumpSidebar(tester);
     await tapRow(tester, _linklessParent);
     expect(lines.position.value?.topLine, 1);
-    expect(find.text(_linklessChild), findsNothing);
+    // לכותרת יש עוגן משלה: הלחיצה גם פותחת אותה (#7282).
+    expect(find.text(_linklessChild), findsOneWidget);
   });
 
   testWidgets('עוגנים בספרים שונים אינם מושווים לפי מספר שורה', (tester) async {
@@ -303,7 +314,8 @@ void main() {
     final lines = await pumpSidebar(tester);
     await tapRow(tester, _linklessParent);
     expect(lines.position.value?.topLine, 2);
-    expect(find.text(_linklessChild), findsNothing);
+    // לכותרת יש עוגן משלה: הלחיצה גם פותחת אותה (#7282).
+    expect(find.text(_linklessChild), findsOneWidget);
   });
 
   for (final lineId in [null, 999]) {
@@ -323,7 +335,8 @@ void main() {
         final lines = await pumpSidebar(tester);
         await tapRow(tester, _linkedParent);
         expect(lines.position.value?.topLine, 1);
-        expect(find.text(_linkedChild), findsNothing);
+        // הלחיצה גם פותחת את הכותרת (#7282).
+        expect(find.text(_linkedChild), findsOneWidget);
       },
     );
   }

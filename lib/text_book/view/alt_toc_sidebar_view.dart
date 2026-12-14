@@ -865,17 +865,17 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   void _handleEntryTap(
     int structureId,
     AltTocEntry entry, {
-    bool toggleIfLinkless = false,
+    bool toggle = false,
   }) {
     _isManuallyScrolling = false;
     _lastScrolledEntryIds.remove(structureId);
-    _handleLeafClick(structureId, entry, toggleIfLinkless: toggleIfLinkless);
+    _handleLeafClick(structureId, entry, toggle: toggle);
   }
 
   void _handleLeafClick(
     int structureId,
     AltTocEntry entry, {
-    bool toggleIfLinkless = false,
+    bool toggle = false,
   }) async {
     if (structureId == kDibburimStructureId) {
       await _scrollToLine(dibburimLineIndex(entry.id));
@@ -889,14 +889,14 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         source: widget.book.source,
       );
 
-      // צומת בלי קישור משלו: הלחיצה פותחת/סוגרת, ורק בפתיחה מנווטת לבן הראשון.
-      if (links.isEmpty &&
-          toggleIfLinkless &&
+      // צומת עם ילדים: הלחיצה פותחת/סוגרת ומנווטת. צומת בלי קישור משלו
+      // מנווט לבן הראשון, ולכן רק בפתיחה.
+      if (toggle &&
           (_trees[structureId]?.childrenOf(entry.id).isNotEmpty ?? false)) {
         if (!mounted) return;
         final wasExpanded = _entryExpanded[entry.id] ?? false;
         _toggleEntryExpanded(entry.id);
-        if (wasExpanded) return;
+        if (wasExpanded && links.isEmpty) return;
       }
 
       // 2. If no links, but has children, try to get link from first child (recursively)
@@ -1305,8 +1305,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         isSelected: entry.id == _activeEntryIds[structureId],
         isExpanded: isExpanded,
         hasChildren: hasChildren,
-        onTap: () =>
-            _handleEntryTap(structureId, entry, toggleIfLinkless: hasChildren),
+        onTap: () => _handleEntryTap(structureId, entry, toggle: hasChildren),
         focusOnTap: true,
         onToggleExpand: hasChildren
             ? () => _toggleEntryExpanded(entry.id)
