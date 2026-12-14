@@ -284,14 +284,10 @@ void main() {
   });
 
   group('calculateDailyTimes — קידוש לבנה', () {
-    test('זמני קידוש לבנה זמינים בכל יום (לא תלויי-יום)', () {
-      final times = calculateDailyTimes(summerDate, city);
-      expect(times['tchilasKidushLevana3'], isNotNull);
-      expect(times['sofKidushLevanaMoldos'], isNotNull);
-    });
-
     test('הערך כולל ליל-שבוע, יום-חודש עברי ושעה', () {
       final times = calculateDailyTimes(summerDate, city);
+      // זמני קידוש לבנה קיימים בכל יום (לא תלויי-יום).
+      expect(times['sofKidushLevanaMoldos'], isNotNull);
       final value = times['tchilasKidushLevana3']!;
       // למשל: "ליל שני ט"ו לחודש 20:02"
       expect(value, startsWith('ליל '));
