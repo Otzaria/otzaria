@@ -154,6 +154,31 @@ void main() {
     expect(gutterOn(5), findsNothing);
   });
 
+  testWidgets('בחירת שורת הגבול מעדכנת את הסמן בפריט השכן', (tester) async {
+    final initial = _state(selectedIndex: 2).copyWith(
+      continuousReadingMode: true,
+      tableOfContents: [TocEntry(text: 'כותרת', index: 2)],
+      selectedIndices: {0, 2},
+    );
+    final bloc = await mount(tester, state: initial);
+    final neighbor = find.ancestor(
+      of: gutterOn(2),
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is SelectionGutterPainter,
+      ),
+    );
+    bool joinsPrevious() =>
+        (tester.widget<CustomPaint>(neighbor).painter!
+                as SelectionGutterPainter)
+            .joinTop;
+
+    expect(joinsPrevious(), isFalse);
+    await emit(tester, bloc, initial.copyWith(selectedIndices: {0, 1, 2}));
+    expect(joinsPrevious(), isTrue);
+    await emit(tester, bloc, initial);
+    expect(joinsPrevious(), isFalse);
+  });
+
   testWidgets('שינוי שאינו בחירה עדיין בונה את כל השורות הגלויות', (
     tester,
   ) async {
