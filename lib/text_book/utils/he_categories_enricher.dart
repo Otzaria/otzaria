@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
@@ -32,6 +33,17 @@ Future<EnrichedBookData> enrichHeCategories(TextBook book) async {
     debugPrint('⚠️ Failed to enrich heCategories in background: $e');
   }
   return (resolvedId: null, heCategories: null, author: null, heEra: null);
+}
+
+/// מזהה הספר במסד, לספר שנבנה בלי מזהה (למשל יעד קישור).
+Future<int?> resolveOfficialBookId(TextBook book) async {
+  if (book.id != null) return book.id;
+  if (await _officialDatabaseMissing(book)) return null;
+  try {
+    return (await _resolveInDatabase(book))?.book.id;
+  } catch (_) {
+    return null;
+  }
 }
 
 Future<bool> _officialDatabaseMissing(TextBook book) async =>

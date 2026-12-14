@@ -5,6 +5,8 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
@@ -56,6 +58,17 @@ void main() {
       );
     }
   });
+  test('daf yomi opens the text when the fixed page can show it', () async {
+    final source = integratedTestSources.first;
+    final text = book(source.$1, source.$2);
+    final pdf = PdfBook(title: source.$2, path: '/pdf/${source.$2}.pdf');
+    expect(await pickDafYomiBook([pdf, text], source.$2), same(text));
+    await FixedPagePreferences.save(text, false);
+    expect(await pickDafYomiBook([pdf, text], source.$2), same(pdf));
+    final unsupported = book(999, source.$2);
+    expect(await pickDafYomiBook([pdf, unsupported], source.$2), same(pdf));
+  });
+
   test('availability comes from main library source identity for every kind of book', () async {
     await Future.wait(
       List.generate(20, (_) => TalmudDafAvailability.ensureLoaded()),

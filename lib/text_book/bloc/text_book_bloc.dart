@@ -1131,6 +1131,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
                 : patch,
           );
       if (initialShowFixedPageView || resolveFixedPageDefault) {
+        // ספר שנפתח מקישור מגיע בלי מזהה, וצורת הדף מזהה מסכת לפיו.
+        if (book.id == null && TalmudDafAvailability.isCandidate(book)) {
+          final id = await resolveOfficialBookId(book);
+          if (id != null) book = book.copyWith(id: id);
+        }
         initialShowFixedPageView = await TalmudDafAvailability.canOpen(
           book,
           tableOfContents,
