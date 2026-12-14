@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_wrapper.dart';
 
-/// issue #7101: בהתקנה חדשה רוחב הטקסט הוא 90% מהרוחב הלוגי של המסך שהחלון
+/// issue #7101: בהתקנה חדשה רוחב הטקסט הוא 80% מהרוחב הלוגי של המסך שהחלון
 /// נפתח בו, מחושב פעם אחת ונשמר כרוחב קבוע (בתחום הסליידר, 10–40 ס"מ).
 void main() {
   const pxPerCm = 96 / 2.54;
@@ -21,11 +21,12 @@ void main() {
     addTearDown(tester.view.display.reset);
   }
 
-  // 1920 × 0.9 = 1728 עובר את 40 ס"מ (1512) ונחתך לקצה הסליידר.
+  // 1920 × 0.8 = 1536 עובר את 40 ס"מ (1512) ונחתך לקצה הסליידר.
   for (final (screen, expected) in [
     (1920.0, 40 * pxPerCm),
-    (1536.0, 1382.4),
-    (1366.0, 1229.4),
+    (1536.0, 1228.8),
+    (1366.0, 1092.8),
+    (1280.0, 1024.0),
   ]) {
     testWidgets('fresh install on a $screen px wide screen stores $expected', (
       tester,
@@ -50,9 +51,12 @@ void main() {
     final settings = _MemorySettingsWrapper();
     final repository = SettingsRepository(settings: settings);
 
-    expect(repository.readSettings()['textMaxWidth'], closeTo(1382.4, 1e-9));
+    expect(repository.readSettings()['textMaxWidth'], closeTo(1228.8, 1e-9));
     await repository.loadSettings();
-    expect(settings.values[SettingsRepository.keyTextColumnWidth], 1382.4);
+    expect(
+      settings.values[SettingsRepository.keyTextColumnWidth],
+      closeTo(1228.8, 1e-9),
+    );
   }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
 
   testWidgets('the computed width is clamped into the slider range', (
