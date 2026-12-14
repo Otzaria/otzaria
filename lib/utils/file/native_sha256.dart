@@ -1,5 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:ffi/ffi.dart';
@@ -22,6 +24,29 @@ Future<String> sha256OfFileFast(
     return (await sha256.bind(File(path).openRead()).first).toString();
   }
   return _hashFile(path, native);
+}
+
+/// כמו [sha256OfFileFast], ב-isolate נפרד, כדי שקובץ גדול לא יחסום את ה-UI.
+Future<String> sha256OfFileInIsolate(String path) =>
+    Isolate.run(() => sha256OfFileFast(path));
+
+/// SHA-256 של [bytes] ב-isolate נפרד, כדי שחבילה גדולה לא תחסום את ה-UI.
+Future<String> sha256OfBytesInIsolate(List<int> bytes) =>
+    Isolate.run(() => sha256.convert(bytes).toString());
+
+/// ה-sha256 של נכס ארוז שנטען ב-[load], או `null` כשהטעינה נכשלה.
+Future<String?> sha256OfAssetOrNull(
+  Future<ByteData> Function(String key) load,
+  String key,
+) async {
+  try {
+    final data = await load(key);
+    return await sha256OfBytesInIsolate(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
+  } catch (_) {
+    return null;
+  }
 }
 
 NativeSha256 Function()? get _platformNative {

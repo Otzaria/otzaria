@@ -8,6 +8,7 @@ class LibraryUpdateSource {
   const LibraryUpdateSource({
     required this.library,
     this.companions,
+    this.fetchChangesNotes,
     required this.fromNetwork,
   });
 
@@ -15,6 +16,14 @@ class LibraryUpdateSource {
 
   /// `null` — מקור שאינו מעדכן את הקבצים הנלווים.
   final CompanionAssetsService? companions;
+
+  /// מוריד את "מה חדש" של התגים שהוחלו, בזמן שהמקור עוד מחובר; זורק
+  /// [CompanionSourceUnreadable] כשהמקור נכשל. `null` — יורדות מהרשת אחרי העדכון.
+  final Future<void> Function(
+    List<String> releaseTags, {
+    bool Function()? isCancelled,
+  })?
+  fetchChangesNotes;
 
   /// `false` למראה שבכונן: הגדרות הרשת אינן חלות עליו, וכשל בו אינו ניתוק.
   final bool fromNetwork;

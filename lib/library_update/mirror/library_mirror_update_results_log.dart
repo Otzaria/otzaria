@@ -22,8 +22,8 @@ enum LibraryMirrorUpdateOutcome {
   /// העדכון ממתין לבחירת המשתמש (הורדה מלאה או מסלול ארוך).
   waitingForUser('waiting_for_user'),
 
-  /// אפשר לנתק את הכונן; נכתב פעם אחת, לא סופי. `waiting_for_user` שאחריו
-  /// פירושו שהכונן נדרש שוב.
+  /// אפשר לנתק: גם הקבצים הנלווים נקראו; פעם אחת, לא סופי. `waiting_for_user`
+  /// שאחריו פירושו שהכונן נדרש שוב.
   sourceReleased('source_released'),
 
   completed('completed'),

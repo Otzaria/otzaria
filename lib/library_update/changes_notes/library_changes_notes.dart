@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -45,9 +46,8 @@ class LibraryChangesNotes {
   bool _showing = false;
   bool _showAgain = false;
 
-  /// אחרי עדכון ספרייה: מוריד את ההערות של [releaseTags] ומציג את הממתינות.
-  /// תג שעוד אין לו קובץ נשאר בתור לעליות הבאות. לעולם אינו זורק.
-  /// [fetch] כבוי בעדכון מהכונן: התגים נשארים בתור לעלייה מחוברת.
+  /// מוריד את ההערות של [releaseTags] ([fetch] כבוי בכונן, שכבר הוריד אותן)
+  /// ומציג את הממתינות; תג בלי קובץ נשאר בתור. לעולם אינו זורק.
   Future<void> afterLibraryUpdate(
     List<String> releaseTags, {
     bool fetch = true,
@@ -56,6 +56,20 @@ class LibraryChangesNotes {
       await _fetcher.enqueue(releaseTags);
       if (fetch) await _fetcher.fetchQueued();
       await showPending();
+    } catch (error, stackTrace) {
+      _log(error, stackTrace);
+    }
+  }
+
+  /// מוריד את ההערות של [releaseTags] דרך [clientFactory] (הכונן) בלי להציגן.
+  /// הערה שאינה בכונן נשארת בתור. לעולם אינו זורק.
+  Future<void> fetchThrough(
+    List<String> releaseTags,
+    http.Client Function() clientFactory,
+  ) async {
+    try {
+      await _fetcher.enqueue(releaseTags);
+      await _fetcher.fetchQueuedThrough(clientFactory);
     } catch (error, stackTrace) {
       _log(error, stackTrace);
     }
