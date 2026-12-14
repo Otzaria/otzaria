@@ -32,7 +32,7 @@ void main() {
         .toJson();
 
     expect(result['schemaVersion'], 1);
-    expect(result['sourceText'], isNotNull);
+    expect(result['sourceText'], map.sourceText);
     expect(result['sourceTextHash'], map.sourceTextHash);
     expect(result.containsKey('renderedText'), isFalse);
     expect(result['sourceMap']['schemaVersion'], 1);
