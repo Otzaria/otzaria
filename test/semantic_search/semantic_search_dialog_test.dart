@@ -1061,8 +1061,9 @@ void main() {
     expect(tab.runOnFirstShow, isTrue);
   });
 
-  // אחרי השליחה שלמעלה הסשן "זוכר" את המצב הסמנטי.
   testWidgets('בלי מצב מבוקש — נפתח במצב הסמנטי שנזכר', (tester) async {
+    SearchDefaults.rememberSessionSemantic(true);
+    addTearDown(() => SearchDefaults.rememberSessionSemantic(false));
     await pumpDialog(
       tester,
       _availability(SemanticAvailabilityPhase.ready),
@@ -1072,6 +1073,8 @@ void main() {
   });
 
   testWidgets('מצב מבוקש במפורש גובר על זיכרון הסשן', (tester) async {
+    SearchDefaults.rememberSessionSemantic(true);
+    addTearDown(() => SearchDefaults.rememberSessionSemantic(false));
     await pumpDialog(tester, _availability(SemanticAvailabilityPhase.ready));
     expect(_queryField, findsNothing);
   });
