@@ -817,10 +817,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     return true;
   }
 
-  /// העמוד שביעד, או האחרון שהוצג; המאתר משתמש בו רק אם הוא מכיל את השורה.
-  TalmudDafRef? _preferredPage(ReadingPosition? target) =>
-      TalmudDafRef.fromViewHint(target?.viewHint) ?? widget.tab?.lastFixedPage;
-
   /// ניווט לשורת טקסט: לעמוד שבו היא נמצאת.
   Future<void> _navigate(int line) async {
     final request = ++_navigationRequest;
@@ -835,7 +831,8 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       line,
       held,
       toc: widget.tableOfContents,
-      preferredPage: _preferredPage(target),
+      // ניווט מפורש: רק עמוד היעד, אחרת המקום בתוך השורה קובע.
+      preferredPage: TalmudDafRef.fromViewHint(target?.viewHint),
       intraLineFraction: target?.intraLineFraction ?? 0,
     );
     if (_disposed ||
@@ -895,7 +892,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           target?.topLine ?? widget.textIndex,
           repository,
           toc: widget.tableOfContents,
-          preferredPage: _preferredPage(target),
+          // העמוד האחרון שהוצג, כל עוד הוא מכיל את השורה.
+          preferredPage:
+              TalmudDafRef.fromViewHint(target?.viewHint) ??
+              widget.tab?.lastFixedPage,
           intraLineFraction: target?.intraLineFraction ?? 0,
         );
       } while (!_disposed && mounted && epoch != lines?.navigationEpoch.value);

@@ -48,6 +48,10 @@ import 'package:otzaria/tzurat_hadaf/repository/daf_commentary_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_print.dart';
 
+import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+
 import 'talmud_daf_test_support.dart';
 
 class FakeRepository extends Fake implements TextBookRepository {
@@ -553,6 +557,97 @@ void main() {
         image.dispose();
       }
       expect(pager.cache.peek(0), isNot(same(old)));
+      await t.pumpWidget(const SizedBox());
+      await settle(t);
+    },
+  );
+  // שורה 5 נמשכת על ב-א וב-ב: בניווט מפורש המקום בשורה גובר על העמוד האחרון שהוצג.
+  testWidgets(
+    'explicit navigation in a split line ignores the last shown page',
+    (
+      t,
+    ) async {
+      final dir = tempDir();
+      final path = '${dir.path}/split.db';
+      writeTestDb(path, {
+        'ברכות': ['ב-א', 'ב-ב'],
+      });
+      final book = TextBook(
+        id: 7,
+        title: 'ברכות',
+        categoryPath: 'תלמוד בבלי/סדר זרעים',
+      );
+      DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
+      addTearDown(() {
+        DafOutputPolicy.debugResolve = null;
+        TalmudDafRepository.debugApprovedCoverage = null;
+      });
+      TalmudDafRepository? held;
+      await t.runAsync(() async {
+        await trustTestDb(
+          path,
+          source: (page) => page == 'ב-א'
+              ? const DafCoveredSource(7, 'ברכות', 0, 5, 'x')
+              : const DafCoveredSource(7, 'ברכות', 5, 9, 'x'),
+        );
+        held = await TalmudDafRepository.acquire(
+          path,
+          decompressor: identityDecompressor,
+        );
+      });
+      addTearDown(() => held?.release());
+      final bloc = HostTextBloc(
+        TextBookLoaded.initial(
+          book: book,
+          index: 5,
+          showLeftPane: false,
+          splitView: false,
+        ),
+        EmptyRepository(),
+      );
+      final settings = HostSettingsBloc(), tab = HostTab(bloc);
+      addTearDown(bloc.close);
+      addTearDown(settings.close);
+      final lines = LineScrollController(
+        initialAnchor: const ReadingAnchor(line: 5, intraLineFraction: 0.8),
+      );
+      addTearDown(lines.dispose);
+      TalmudDafFontLoader.debugReset();
+      await t.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsBloc>.value(value: settings),
+            BlocProvider<TextBookBloc>.value(value: bloc),
+          ],
+          child: MaterialApp(
+            theme: theme(Brightness.light),
+            home: Scaffold(
+              body: TalmudDafBookView(
+                dbPath: path,
+                book: book,
+                textIndex: 5,
+                lineCount: 10,
+                tab: tab,
+                lines: lines,
+                openBookCallback: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      Future<void> shown(String stem) async {
+        for (var i = 0; i < 40 && tab.lastFixedPage?.stem != stem; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await t.pump();
+        }
+        expect(tab.lastFixedPage?.stem, stem);
+      }
+
+      await shown('ב-ב');
+      unawaited(lines.scrollToLine(5, intraLineFraction: 0.2));
+      await shown('ב-א');
       await t.pumpWidget(const SizedBox());
       await settle(t);
     },

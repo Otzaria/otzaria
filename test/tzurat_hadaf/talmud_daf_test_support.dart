@@ -115,7 +115,11 @@ Future<Uint8List> identityDecompressor(Uint8List frame) async => frame;
 Directory tempDir() => Directory.systemTemp.createTempSync('talmud_daf_test_');
 
 /// מאשר במפורש תוכן בדיקה ידוע, ללא השפעה על רשימת הנכסים בייצור.
-Future<void> trustTestDb(String path) async {
+/// [source] — מקור ספר הטקסט של כל עמוד, למיפוי לפי מקורות במקום תוכן העניינים.
+Future<void> trustTestDb(
+  String path, {
+  DafCoveredSource? Function(String page)? source,
+}) async {
   final db = sq.sqlite3.open(path, mode: sq.OpenMode.readOnly);
   final pages = <String, List<DafCoveredRun>>{};
   try {
@@ -139,7 +143,8 @@ Future<void> trustTestDb(String path) async {
                 e,
                 r,
                 DafSourceCoverage.textHash(elements[e]['runs'][r][0] as String),
-                reviewedUnrestricted: true,
+                source: source?.call(row['page'] as String),
+                reviewedUnrestricted: source == null,
               ),
       ];
     }
