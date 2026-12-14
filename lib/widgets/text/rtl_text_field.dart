@@ -22,6 +22,7 @@ class RtlTextField extends StatefulWidget {
   final InputDecoration? decoration;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+  final GestureTapCallback? onTap;
   final bool autofocus;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
@@ -46,6 +47,7 @@ class RtlTextField extends StatefulWidget {
     this.decoration,
     this.onChanged,
     this.onSubmitted,
+    this.onTap,
     this.autofocus = false,
     this.keyboardType,
     this.textInputAction,
@@ -391,7 +393,13 @@ class _RtlTextFieldState extends State<RtlTextField> {
       onSubmitted: _hardBreakWorkaroundActive
           ? _handleRawOnSubmitted
           : widget.onSubmitted,
-      onTap: isRtl ? _snapTapPastLineEdge : null,
+      // קודם תיקון הסמן בשורת RTL, ואחריו ה-callback של הקורא (גם בשדה LTR).
+      onTap: isRtl || widget.onTap != null
+          ? () {
+              if (isRtl) _snapTapPastLineEdge();
+              widget.onTap?.call();
+            }
+          : null,
       autofocus: shouldUseAutofocus,
       keyboardType: widget.keyboardType,
       textInputAction: widget.textInputAction,
