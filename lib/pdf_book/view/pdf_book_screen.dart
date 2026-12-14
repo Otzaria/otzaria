@@ -330,9 +330,18 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   bool _isHandMode =
       Settings.getValue<bool>(SettingsRepository.keyPdfHandMode) ?? false;
 
+  final ValueNotifier<int?> _handDragPointer = ValueNotifier(null);
+
   void _toggleHandMode() {
+    _handDragPointer.value = null;
     setState(() => _isHandMode = !_isHandMode);
     Settings.setValue<bool>(SettingsRepository.keyPdfHandMode, _isHandMode);
+  }
+
+  void _releaseHandCursor(PointerEvent event) {
+    if (mounted && _handDragPointer.value == event.pointer) {
+      _handDragPointer.value = null;
+    }
   }
 
   // FIFO queue of page-turns that came in while another was already running.
@@ -2055,16 +2064,36 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           child: _pdfViewerSuspended
               ? const SizedBox.expand()
               : Listener(
-                  onPointerDown: (_) => _pdfTextSelectionActions.cancel(),
+                  onPointerDown: (event) {
+                    _pdfTextSelectionActions.cancel();
+                    if (_isHandMode &&
+                        event.kind == PointerDeviceKind.mouse &&
+                        event.buttons & kPrimaryButton != 0) {
+                      _handDragPointer.value = event.pointer;
+                    }
+                  },
+                  onPointerMove: (event) {
+                    if (event.buttons & kPrimaryButton == 0) {
+                      _releaseHandCursor(event);
+                    }
+                  },
+                  onPointerUp: _releaseHandCursor,
+                  onPointerCancel: _releaseHandCursor,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
                       _pdfViewFocusNode.requestFocus();
                     },
-                    child: MouseRegion(
-                      cursor: _isHandMode
-                          ? AppCursors.grabOf(context)
-                          : MouseCursor.defer,
+                    child: ValueListenableBuilder<int?>(
+                      valueListenable: _handDragPointer,
+                      builder: (context, pointer, viewer) => MouseRegion(
+                        cursor: !_isHandMode
+                            ? MouseCursor.defer
+                            : pointer != null
+                            ? AppCursors.grabbingOf(context)
+                            : AppCursors.grabOf(context),
+                        child: viewer,
+                      ),
                       child: ValueListenableBuilder<double>(
                         valueListenable: _verticalCacheExtent,
                         builder: (context, _, _) => PdfViewer(
@@ -4204,6 +4233,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _openFilterRequest.dispose();
     _pageNumberNotifier.dispose();
     _verticalCacheExtent.dispose();
+    _handDragPointer.dispose();
     _searchFieldFocusNode.dispose();
     _navigationFieldFocusNode.dispose();
     _focusRepository.unregisterTabContentFocusRequester(widget.tab);
