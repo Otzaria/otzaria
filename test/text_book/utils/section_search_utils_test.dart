@@ -244,99 +244,54 @@ Future<void> main() async {
   });
 
   group('searchInContent - whole word matching', () {
-    test('finds exact whole-word match', () async {
-      final results = await searchInContent(
-        content: ['שמע ישראל'],
-        query: 'שמע',
-        patternSource: literalPatternSource('שמע'),
-      );
-      expect(results.length, 1);
-    });
-
     test(
-      'does not match partial word (query is prefix of longer word)',
+      'finds whole words in every position, rejects partial words',
       () async {
-        final results = await searchInContent(
-          content: ['שמעון'],
-          query: 'שמע',
-          patternSource: literalPatternSource('שמע'),
-        );
-        expect(results, isEmpty);
-      },
-    );
-
-    test(
-      'does not match partial word (query is suffix of longer word)',
-      () async {
-        final results = await searchInContent(
-          content: ['ושמע'],
-          query: 'שמע',
-          patternSource: literalPatternSource('שמע'),
-        );
-        expect(results, isEmpty);
-      },
-    );
-
-    test(
-      'does not match partial word (query is infix of longer word)',
-      () async {
-        final results = await searchInContent(
-          content: ['ושמעון'],
-          query: 'שמע',
-          patternSource: literalPatternSource('שמע'),
-        );
-        expect(results, isEmpty);
-      },
-    );
-
-    test('finds word at beginning of line', () async {
-      final results = await searchInContent(
-        content: ['ישראל עם'],
-        query: 'ישראל',
-        patternSource: literalPatternSource('ישראל'),
-      );
-      expect(results.length, 1);
-    });
-
-    test('finds word at end of line', () async {
-      final results = await searchInContent(
-        content: ['עם ישראל'],
-        query: 'ישראל',
-        patternSource: literalPatternSource('ישראל'),
-      );
-      expect(results.length, 1);
-    });
-
-    test('finds word surrounded by punctuation', () async {
-      final results = await searchInContent(
-        content: ['(שמע)'],
-        query: 'שמע',
-        patternSource: literalPatternSource('שמע'),
-      );
-      expect(results.length, 1);
-    });
-
-    test(
-      'does not match when query appears only as partial in all occurrences',
-      () async {
-        final results = await searchInContent(
-          content: ['שמעון ושמעיהו'],
-          query: 'שמע',
-          patternSource: literalPatternSource('שמע'),
-        );
-        expect(results, isEmpty);
-      },
-    );
-
-    test(
-      'finds match when one occurrence is whole word and another is partial',
-      () async {
-        final results = await searchInContent(
-          content: ['שמע ושמעון'],
-          query: 'שמע',
-          patternSource: literalPatternSource('שמע'),
-        );
-        expect(results.length, 1);
+        // (שם, שורה, שאילתה, מספר תוצאות צפוי)
+        const cases = <(String, String, String, int)>[
+          ('finds exact whole-word match', 'שמע ישראל', 'שמע', 1),
+          (
+            'does not match partial word (query is prefix of longer word)',
+            'שמעון',
+            'שמע',
+            0,
+          ),
+          (
+            'does not match partial word (query is suffix of longer word)',
+            'ושמע',
+            'שמע',
+            0,
+          ),
+          (
+            'does not match partial word (query is infix of longer word)',
+            'ושמעון',
+            'שמע',
+            0,
+          ),
+          ('finds word at beginning of line', 'ישראל עם', 'ישראל', 1),
+          ('finds word at end of line', 'עם ישראל', 'ישראל', 1),
+          ('finds word surrounded by punctuation', '(שמע)', 'שמע', 1),
+          (
+            'does not match when query appears only as partial in all occurrences',
+            'שמעון ושמעיהו',
+            'שמע',
+            0,
+          ),
+          (
+            'finds match when one occurrence is whole word and another is partial',
+            'שמע ושמעון',
+            'שמע',
+            1,
+          ),
+        ];
+        for (final (name, line, query, expected) in cases) {
+          final results = await searchInContent(
+            content: [line],
+            query: query,
+            patternSource: literalPatternSource(query),
+          );
+          expect(results.length, expected, reason: name);
+        }
       },
     );
 
