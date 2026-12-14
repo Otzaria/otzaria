@@ -37,6 +37,8 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
+import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+    show ResultsOrder;
 
 import '../test_helpers/memory_cache_provider.dart';
 import 'semantic_test_support.dart';
@@ -374,6 +376,25 @@ void main() {
     ).called(1);
     expect(harness.results, [null]);
     expect(SearchDefaults.initialSemanticForNewSearch(), isFalse);
+  });
+
+  testWidgets('חיפוש חכם מתוך ספר: התוצאות בסדר הספר כברירת מחדל', (
+    tester,
+  ) async {
+    final harness = await pumpInBookDialog(tester, coveredBook);
+
+    await tester.tap(_semanticSegment);
+    await tester.pumpAndSettle();
+    await tester.enterText(_queryField, 'בריאת העולם');
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+
+    final added = verify(
+      () => harness.tabs.add(captureAny()),
+    ).captured.whereType<AddTab>().single;
+    final tab = added.tab as SemanticSearchTab;
+    addTearDown(tab.dispose);
+    expect(tab.options.order, ResultsOrder.catalogue);
   });
 
   testWidgets('שליחה מתוך ספר בודקת מחדש כיסוי שהשתנה אחרי פתיחת הדיאלוג', (
