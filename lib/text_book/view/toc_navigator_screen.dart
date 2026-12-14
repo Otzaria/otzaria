@@ -65,6 +65,9 @@ class _TocViewerState extends State<TocViewer>
   // ענפים שהמשתמש כיווץ: הגלילה אחרי הכותרת הפעילה לא פותחת אותם מחדש כל עוד
   // הכותרת הפעילה נשארת בתוכם.
   final Set<int> _collapsedByUser = {};
+  // תוצאות החיפוש נפתחות במלואן (#7269): מצב העץ בקריאה (רמה שמורה, ענף
+  // שנסגר) לא מסתיר בהן את הכותרת שנמצאה, וסגירה בהן לא משנה אותו.
+  final Map<int, bool> _searchExpanded = {};
 
   // הסינון והספירה משתנים רק כשהספר או השאילתה משתנים.
   List<TocEntry>? _displaySource;
@@ -384,6 +387,7 @@ class _TocViewerState extends State<TocViewer>
           : roots;
       _displaySource = tableOfContents;
       _displayQuery = query;
+      _searchExpanded.clear();
       _displayResult = _TocDisplayData(entries, isSearching);
       _flatDisplay = null;
       _flatResult = null;
@@ -401,7 +405,7 @@ class _TocViewerState extends State<TocViewer>
       _flatExpandedRevision = _expandedRevision;
       _flatResult = flattenVisibleToc(
         display.entries,
-        _expanded,
+        display.isSearching ? _searchExpanded : _expanded,
         expandByDefault: display.isSearching,
       );
       final flat = _flatResult!;
@@ -443,13 +447,17 @@ class _TocViewerState extends State<TocViewer>
 
     final hasChildren = entry.children.isNotEmpty;
     void setExpanded(bool expand) => setState(() {
+      _expandedRevision++;
+      if (showFullText) {
+        _searchExpanded[entry.index] = expand;
+        return;
+      }
       _expanded[entry.index] = expand;
       if (expand) {
         _collapsedByUser.remove(entry.index);
       } else {
         _collapsedByUser.add(entry.index);
       }
-      _expandedRevision++;
     });
 
     // אותו מופע נשמר כל עוד סימון השורה לא השתנה, ו-Flutter מדלג עליו.
