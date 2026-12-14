@@ -149,16 +149,25 @@ void main() {
     expect(find.text(_linklessChild), findsNothing);
   });
 
-  testWidgets('לחיצה על שורת כותרת עם קישור משלה אינה פותחת אותה', (
-    tester,
-  ) async {
-    final lines = await pumpSidebar(tester);
-    expect(find.text(_linkedChild), findsNothing);
+  // "לחיצה פותחת ועוברת; לחיצה על פתוח סוגרת ועוברת" (Nathaniel-260, #7282).
+  testWidgets(
+    'לחיצה על שורת כותרת עם קישור משלה פותחת וסוגרת אותה ומנווטת (issue #7282)',
+    (tester) async {
+      final lines = await pumpSidebar(tester);
+      expect(find.text(_linkedChild), findsNothing);
+      final epoch = lines.navigationEpoch.value;
 
-    await tapRow(tester, _linkedParent);
-    expect(find.text(_linkedChild), findsNothing);
-    expect(lines.position.value?.topLine, 0);
-  });
+      await tapRow(tester, _linkedParent);
+      expect(find.text(_linkedChild), findsOneWidget);
+      expect(lines.position.value?.topLine, 0);
+      expect(lines.navigationEpoch.value, epoch + 1);
+
+      await tapRow(tester, _linkedParent);
+      expect(find.text(_linkedChild), findsNothing);
+      expect(lines.position.value?.topLine, 0);
+      expect(lines.navigationEpoch.value, epoch + 2);
+    },
+  );
 
   for (final hasParentMapping in [true, false]) {
     testWidgets(
