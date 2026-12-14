@@ -475,6 +475,22 @@ void main() {
     expect(find.byKey(const ValueKey('commentary_card_2')), findsOneWidget);
   });
 
+  testWidgets('הכרטיס בפסקה רציפה נשען על סדר הבחירה המרובה', (
+    tester,
+  ) async {
+    final initial = _continuousState(selectedIndex: 0).copyWith(
+      selectedIndices: {1, 0},
+    );
+    final bloc = await _pumpContinuousView(tester, initial);
+    final card = find.byKey(const ValueKey('commentary_card_1'));
+    expect(card, findsOneWidget);
+
+    bloc.emitState(initial.copyWith(selectedIndex: 1, selectedIndices: {0, 1}));
+    await tester.pump();
+    await tester.pump();
+    expect(card, findsNothing);
+  });
+
   testWidgets('סמן הבחירה אינו נמתח לאורך כרטיס מפרשים בין פסקאות', (
     tester,
   ) async {

@@ -2805,6 +2805,7 @@ class _CombinedViewState extends State<CombinedView> {
                           index,
                           state,
                           const <int, List<PersonalNote>>{},
+                          selectedLines: selectedLinesByItem[index] ?? const [],
                           joins: _readerSelectionJoins(
                             state,
                             layout,
@@ -3046,7 +3047,13 @@ class _CombinedViewState extends State<CombinedView> {
               // מבודד את שכבת הצביעה של כל פריט - rebuild של פריט בודד (בחירה/
               // הדגשה) או emit של warming לא יצבע מחדש את כל ה-viewport.
               final tile = RepaintBoundary(
-                child: buildExpansiomTile(index, state, noteMap, joins: joins),
+                child: buildExpansiomTile(
+                  index,
+                  state,
+                  noteMap,
+                  selectedLines: selected,
+                  joins: joins,
+                ),
               );
               final bannerText = state.protection.bannerText;
               final item = ItemSelectionContainer(
@@ -3111,6 +3118,7 @@ class _CombinedViewState extends State<CombinedView> {
     int index,
     TextBookLoaded state,
     Map<int, List<PersonalNote>> noteMap, {
+    required List<int> selectedLines,
     required ({bool top, bool bottom}) joins,
   }) {
     // [index] הוא מספר הפריט; פריט של מצב רציף עשוי לעטוף כמה שורות מקור.
@@ -3130,24 +3138,18 @@ class _CombinedViewState extends State<CombinedView> {
       );
     }
     final itemLines = segment?.sourceLineIndices ?? [primaryLineIndex];
-    bool inItem(int line) =>
-        segment?.containsLine(line) ?? line == primaryLineIndex;
-
-    final selectedLines = {
-      for (final selected in state.selectedIndices)
-        if (inItem(selected)) selected,
-    };
     final isSelected = selectedLines.isNotEmpty;
     // גם השורה של לחיצה בפריט שלא פגעה בשורה — הכרטיס שבתוכו שייך לה.
-    final selectedLineIndex = isSelected
-        ? state.selectedIndices.firstWhere(inItem)
-        : primaryLineIndex;
+    final selectedLineIndex = selectedLines.firstOrNull ?? primaryLineIndex;
     final marks = readerLineMarks(state, primaryLineIndex);
     final notesForLine =
         noteMap[primaryLineIndex + 1] ?? const <PersonalNote>[];
 
     ReaderLineHit? hitAt(BuildContext itemContext, Offset globalPosition) =>
         readerItemHit(itemContext, globalPosition, isMultiLine: isMultiLine);
+
+    bool inItem(int line) =>
+        segment?.containsLine(line) ?? line == primaryLineIndex;
 
     int? lineAtPointer() => readerItemPointerLine(
       pointerLine: _selectionPointerLineIndex,
@@ -3548,7 +3550,7 @@ class _CombinedViewState extends State<CombinedView> {
   Widget _withSelectionGutter({
     required bool isMultiLine,
     required bool isSelected,
-    required Set<int> selectedLines,
+    required List<int> selectedLines,
     required ({bool top, bool bottom}) joins,
     required Color color,
     required Widget child,
@@ -3556,7 +3558,7 @@ class _CombinedViewState extends State<CombinedView> {
     if (isMultiLine) {
       return ReaderLineGutter(
         color: color,
-        selectedLines: selectedLines,
+        selectedLines: selectedLines.toSet(),
         gutter: kSelectionGutterWidth,
         joinTop: joins.top,
         joinBottom: joins.bottom,

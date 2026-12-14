@@ -51,9 +51,7 @@ void main() {
     final commentaries = await _selectedCommentaryLinks(state);
     expect(commentaries.map((link) => link.index1), [2, 4003]);
     expect(
-      commentaries.every(
-        (link) => link.connectionType == LinkTypes.commentary,
-      ),
+      commentaries.every((link) => link.connectionType == LinkTypes.commentary),
       isTrue,
     );
     expect(state.linksByLine[1], isNull);
@@ -93,6 +91,70 @@ void main() {
     expect(activeOnly.map((link) => link.index1), [2]);
   });
 
+  for (final pageShape in [true, false]) {
+    test(
+      'חלון גלוי רחוק מהכותרת שומר את הבחירה עד מעבר לסוף הקטע (צורת הדף: $pageShape)',
+      () async {
+        final bloc = _bloc(_Repository(), pageShape: pageShape);
+        addTearDown(bloc.close);
+        bloc.add(const SelectHeadingSection(0));
+        await _waitFor(() => _loaded(bloc).links.isNotEmpty);
+        final sectionLinks = _loaded(bloc).visibleLinks;
+        expect(_loaded(bloc).selectedHeadingSectionEnd, 4002);
+
+        for (final visible in [
+          const [20, 21, 22],
+          const [4002, 4003, 4004],
+        ]) {
+          await _updateVisible(bloc, visible);
+          expect(_loaded(bloc).selectedIndex, 0);
+          expect(_loaded(bloc).selectedIndices, hasLength(4003));
+          expect(_loaded(bloc).visibleLinks, same(sectionLinks));
+        }
+
+        await _updateVisible(bloc, const [4003, 4004]);
+        expect(_loaded(bloc).selectedIndex, 0);
+        await _updateVisible(bloc, const [4006, 4007]);
+        expect(_loaded(bloc).selectedIndex, isNull);
+        expect(_loaded(bloc).selectedIndices, isEmpty);
+        expect(_loaded(bloc).selectedHeadingSectionEnd, isNull);
+      },
+    );
+  }
+
+  test('בחירת הקטע האחרון נשמרת כשרק השורה האחרונה בספר גלויה', () async {
+    final bloc = _bloc(_Repository());
+    addTearDown(bloc.close);
+    bloc.add(const SelectHeadingSection(4003));
+    await _waitFor(() => _loaded(bloc).selectedIndex == 4003);
+
+    await _updateVisible(bloc, const [4008]);
+    expect(_loaded(bloc).selectedHeadingSectionEnd, 4008);
+    expect(_loaded(bloc).selectedIndex, 4003);
+  });
+
+  test('קישור שהגיע ברקע נשאר גלוי בגלילה בתוך הקטע הנבחר', () async {
+    final bloc = _bloc(_Repository(), pageShape: false);
+    addTearDown(bloc.close);
+    bloc.add(const SelectHeadingSection(0));
+    await _waitFor(() => _loaded(bloc).links.isNotEmpty);
+    await _updateVisible(bloc, const [20, 21, 22]);
+
+    final link = Link(
+      heRef: 'קישור שהגיע ברקע',
+      index1: 101,
+      path2: 'מראה מקום ג',
+      index2: 1,
+      connectionType: LinkTypes.reference,
+    );
+    bloc.add(UpdateLinks([link]));
+    await _waitFor(() => _loaded(bloc).visibleLinks.contains(link));
+    await _updateVisible(bloc, const [30, 31, 32]);
+
+    expect(_loaded(bloc).selectedIndex, 0);
+    expect(_loaded(bloc).visibleLinks, contains(link));
+  });
+
   test('בחירה רגילה אחרי הכותרת מחזירה בחירה של פסקה אחת', () async {
     final bloc = _bloc(_Repository());
     addTearDown(bloc.close);
@@ -103,7 +165,10 @@ void main() {
     await _waitFor(() => _loaded(bloc).selectedIndices.length == 1);
 
     expect(_loaded(bloc).selectedIndices, {1});
+    expect(_loaded(bloc).selectedHeadingSectionEnd, isNull);
     expect(_loaded(bloc).visibleLinks.map((link) => link.index1), [2]);
+    await _updateVisible(bloc, const [20, 21, 22]);
+    expect(_loaded(bloc).selectedIndex, isNull);
   });
 
   test('השלמת שאילתת כותרת מאוחרת אינה משחזרת בחירה שהוחלפה', () async {
@@ -213,6 +278,11 @@ void main() {
 
 TextBookLoaded _loaded(TextBookBloc bloc) => bloc.state as TextBookLoaded;
 
+Future<void> _updateVisible(TextBookBloc bloc, List<int> visible) async {
+  bloc.add(UpdateVisibleIndecies(visible));
+  await _waitFor(() => _loaded(bloc).visibleIndices.first == visible.first);
+}
+
 Future<List<Link>> _selectedCommentaryLinks(
   TextBookLoaded state, {
   List<String> commentators = const ['מפרש ראשון', 'מפרש אחרון'],
@@ -229,7 +299,7 @@ TextBookBloc _bloc(
   bool pageShape = true,
 }) {
   final book = TextBook(title: 'ספר בדיקת טווח');
-  final content = List<String>.filled(4005, 'טקסט');
+  final content = List<String>.filled(4009, 'טקסט');
   content[0] = '<h2>פרק ראשון</h2>';
   content[4003] = '<h2>פרק שני</h2>';
   final bloc = TextBookBloc(
@@ -276,6 +346,15 @@ Future<void> _waitFor(bool Function() condition) async {
 class _Repository implements TextBookRepository {
   final calls = <({int start, int end, List<String>? targets})>[];
   Completer<void>? gate;
+
+  @override
+  Future<BookContentRange?> getBookContentRange(
+    TextBook book, {
+    required int startLine,
+    required int endLine,
+    int? maxChars,
+    bool budgetFromEnd = false,
+  }) async => null;
 
   @override
   Future<List<Link>> getBookLinksInRange(
