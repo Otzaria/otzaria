@@ -141,6 +141,11 @@ void main() {
       revealed: true,
     );
     expect(style, contains('background-color'));
-    expect(_color(style), isNotNull);
+    final ink = _color(style);
+    expect(ink, isNotNull);
+    expect(
+      _contrast(ink!, const Color(0xFFFFEB3B)),
+      greaterThanOrEqualTo(4.5),
+    );
   });
 }
