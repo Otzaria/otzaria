@@ -145,6 +145,7 @@ void main() {
   open(
     WidgetTester tester, {
     bool adaptivePane = false,
+    bool replacePanelInPlace = false,
     PdfNoteAnchor? pdfAnchor,
   }) async {
     await drafts.saveDraft(
@@ -220,6 +221,9 @@ void main() {
                             valueListenable: visible,
                             builder: (context, show, _) {
                               final sidebar = PersonalNotesSidebar(
+                                key: replacePanelInPlace
+                                    ? ValueKey(show)
+                                    : null,
                                 bookId: _bookId,
                                 categoryId: _categoryId,
                                 isPdf: pdfAnchor != null,
@@ -237,7 +241,9 @@ void main() {
                                   paneContent: sidebar,
                                 );
                               }
-                              return show ? sidebar : const SizedBox.shrink();
+                              return show || replacePanelInPlace
+                                  ? sidebar
+                                  : const SizedBox.shrink();
                             },
                           ),
                           const Center(child: Text('תוכן חלונית אחרת')),
@@ -396,6 +402,67 @@ void main() {
     },
   );
 
+  // #7254: מעבר לצורת הדף בונה את החלונית מחדש; העורך הציג את תוכן הפתיחה.
+  testWidgets('panel rebuilt mid-edit shows the saved draft, not the opening', (
+    tester,
+  ) async {
+    final host = await open(tester);
+    await replace(tester, 'טקסט שנכתב לפני מעבר תצוגה');
+
+    host.visible.value = false;
+    await tester.pumpAndSettle();
+    host.visible.value = true;
+    await tester.pumpAndSettle();
+
+    expect(
+      controller(tester).document.toPlainText().trim(),
+      'טקסט שנכתב לפני מעבר תצוגה',
+    );
+    expect((await readDraft())?.contentPlain, 'טקסט שנכתב לפני מעבר תצוגה');
+    expect(draftKeys(), hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'panel replaced in the same frame restores text before debounce',
+    (
+      tester,
+    ) async {
+      final host = await open(tester, replacePanelInPlace: true);
+      final oldController = controller(tester);
+      const text = 'הקלדה לפני החלפת תצוגה';
+      oldController.replaceText(
+        0,
+        oldController.document.length - 1,
+        text,
+        const TextSelection.collapsed(offset: 0),
+      );
+      expect((await readDraft())?.contentPlain, 'טיוטה מקורית');
+
+      host.visible.value = false;
+      await tester.pumpAndSettle();
+
+      expect(identical(controller(tester), oldController), isFalse);
+      expect(controller(tester).document.toPlainText().trim(), text);
+      expect((await readDraft())?.contentPlain, text);
+      expect(draftKeys(), hasLength(1));
+    },
+  );
+
+  testWidgets('panel rebuilt after clearing the text stays empty', (
+    tester,
+  ) async {
+    final host = await open(tester, replacePanelInPlace: true);
+    await replace(tester, '');
+    expect(await readDraft(), isNull);
+
+    host.visible.value = false;
+    await tester.pumpAndSettle();
+
+    expect(controller(tester).document.toPlainText().trim(), isEmpty);
+    expect(await readDraft(), isNull);
+  });
+
   testWidgets('adaptive pane hide and show without Save keeps one live draft', (
     tester,
   ) async {
@@ -435,7 +502,6 @@ void main() {
       const StartCreatingPersonalNote(
         bookId: _bookId,
         lineNumber: _lineNumber,
-        initialContent: 'בקשה חדשה',
       ),
     );
     await tester.pump();
@@ -594,6 +660,17 @@ void main() {
     tester,
   ) async {
     final host = await open(tester);
+    await drafts.saveDraft(
+      bookId: _bookId,
+      categoryId: _categoryId,
+      lineNumber: 8,
+      draft: PersonalNoteDraft(
+        content: 'יצירה שהמתינה בתור',
+        contentPlain: 'יצירה שהמתינה בתור',
+        contentFormat: PersonalNoteContentFormat.plain,
+        updatedAt: DateTime.utc(2026),
+      ),
+    );
     final pending = host.repository.pendingCreate = Completer<void>();
     await tester.tap(find.widgetWithText(ActionButton, 'שמור'));
     await tester.pump();
@@ -602,7 +679,6 @@ void main() {
       const StartCreatingPersonalNote(
         bookId: _bookId,
         lineNumber: 8,
-        initialContent: 'יצירה שהמתינה בתור',
       ),
     );
     pending.complete();
@@ -700,7 +776,6 @@ void main() {
             StartCreatingPersonalNote(
               bookId: _bookId,
               lineNumber: _lineNumber,
-              initialContent: 'בקשה חוזרת עם תוכן ישן',
               pdfAnchor: pdfAnchor == null
                   ? null
                   : PdfNoteAnchor(
@@ -751,7 +826,6 @@ void main() {
         const StartCreatingPersonalNote(
           bookId: _bookId,
           lineNumber: _lineNumber,
-          initialContent: 'בקשה חוזרת שהמתינה בתור',
         ),
       );
 
@@ -785,7 +859,6 @@ void main() {
             const StartCreatingPersonalNote(
               bookId: _bookId,
               lineNumber: _lineNumber,
-              initialContent: 'בקשה חוזרת לפני הבנייה',
             ),
           );
           if (processRequest) await tester.idle();
@@ -825,7 +898,6 @@ void main() {
           await tester.pump();
           expect(host.repository.creates, 1);
 
-          // בקשת יצירה משחזרת initialContent משירות הטיוטות.
           await drafts.saveDraft(
             bookId: _bookId,
             categoryId: _categoryId,
@@ -842,7 +914,6 @@ void main() {
             const StartCreatingPersonalNote(
               bookId: _bookId,
               lineNumber: _lineNumber,
-              initialContent: 'תוכן של יצירה חדשה',
             ),
           );
           await tester.pump();
@@ -926,7 +997,6 @@ void main() {
         const StartCreatingPersonalNote(
           bookId: _bookId,
           lineNumber: _lineNumber,
-          initialContent: 'בקשה חוזרת בזמן שמירה',
         ),
       );
       await tester.pump();

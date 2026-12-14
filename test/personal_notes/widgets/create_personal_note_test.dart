@@ -216,20 +216,26 @@ void main() {
     tester,
   ) async {
     await saveDraft('תוכן טיוטה', anchor: _anchor, tags: ['לימוד']);
-    await open(tester, panelOpen: true, anchor: _anchor);
+    await open(tester, panelOpen: true, anchor: _anchor, retargetSidebar: true);
     expect(find.byType(PersonalNoteEditorDialog), findsNothing);
     expect(panelOpenCalls, 1);
     final event = bloc.received.whereType<StartCreatingPersonalNote>().single;
     expect(event.bookId, _bookId);
-    expect(event.initialContent, 'תוכן טיוטה');
-    expect(event.initialTags, ['לימוד']);
-    expect(bloc.state.newNoteInitialTags, ['לימוד']);
+    expect(
+      editor(tester).controller.document.toPlainText().trim(),
+      'תוכן טיוטה',
+    );
+    await tester.tap(find.byTooltip('תגיות'));
+    await tester.pumpAndSettle();
+    expect(find.text('לימוד'), findsOneWidget);
     expect(event.pdfAnchor, _anchor);
     expect(event.sourceSelectionOffset, 12);
     expect(bloc.state.bookId, _bookId);
     expect(bloc.state.categoryId, _categoryId);
     expect(bloc.state.isCreatingNewNote, isTrue);
     expect(repository.writes, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('טיוטת תגיות נשמרת דרך יצירת הערה בחלונית', (tester) async {

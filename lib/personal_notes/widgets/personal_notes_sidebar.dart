@@ -262,9 +262,6 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
         sourceSelectionOffset: currentState.newNoteSourceSelectionOffset,
         punctuationHidden: currentState.newNotePunctuationHidden,
         pdfAnchor: draft.pdfAnchor,
-        initialContent: draft.content,
-        initialFormat: draft.contentFormat,
-        initialTags: draft.tags ?? const [],
       ),
     );
   }
@@ -806,10 +803,6 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
         referenceText: state.newNoteReferenceText,
         bookId: widget.bookId,
         categoryId: widget.categoryId,
-        initialContent: state.newNoteInitialContent ?? '',
-        initialFormat:
-            state.newNoteInitialFormat ?? PersonalNoteContentFormat.plain,
-        initialTags: state.newNoteInitialTags,
         draftLineNumber: state.newNoteLineNumber,
         pdfAnchor: state.newNotePdfAnchor,
         linkableNotes: [...state.locatedNotes, ...state.missingNotes],

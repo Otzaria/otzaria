@@ -128,6 +128,19 @@ void main() {
     },
   );
 
+  test('point edit is visible while its legacy migration is pending', () async {
+    await legacyPdf();
+    final gate = cache.pointWriteGate = Completer<void>();
+    final pending = write(first, 'עריכת נקודה', anchor: point);
+    try {
+      expect(cache.gatedPointWrite, isTrue);
+      expect((await read(anchor: point))?.contentPlain, 'עריכת נקודה');
+    } finally {
+      gate.complete();
+      await pending;
+    }
+  });
+
   test(
     'clear during legacy migration cancels pending text without deleting PDF',
     () async {
@@ -135,11 +148,13 @@ void main() {
       final gate = cache.pointWriteGate = Completer<void>();
       final pending = write(first, 'טקסט שבוטל');
       expect(cache.gatedPointWrite, isTrue);
+      expect((await read())?.contentPlain, 'טקסט שבוטל');
       await second.clearDraft(
         bookId: bookId,
         lineNumber: line,
         expectedVersion: version(),
       );
+      expect(await read(), isNull);
       gate.complete();
       await pending;
 
@@ -155,9 +170,17 @@ void main() {
       final gate = cache.pointWriteGate = Completer<void>();
       final pending = write(first, 'טקסט ישן');
       expect(cache.gatedPointWrite, isTrue);
-      await write(second, 'טקסט חדש');
+      expect((await read())?.contentPlain, 'טקסט ישן');
+      final newer = write(second, 'טקסט חדש');
+      expect((await read())?.contentPlain, 'טקסט חדש');
+      expect(
+        Settings.getValue<String>(
+          '${PersonalNoteDraftService.keyPrefix}$bookId:$line',
+        ),
+        contains('טיוטת PDF ישנה'),
+      );
       gate.complete();
-      await pending;
+      await Future.wait([pending, newer]);
 
       expect((await read())?.contentPlain, 'טקסט חדש');
       expect((await read(anchor: point))?.contentPlain, 'טיוטת PDF ישנה');
@@ -172,6 +195,7 @@ void main() {
       final gate = cache.pointWriteGate = Completer<void>();
       final pending = write(first, 'נקודה אחרת', anchor: anotherPoint);
       expect(cache.gatedPointWrite, isTrue);
+      expect((await read(anchor: anotherPoint))?.contentPlain, 'נקודה אחרת');
       await write(second, 'נקודה שהתעדכנה', anchor: point);
       gate.complete();
       await pending;
@@ -179,6 +203,45 @@ void main() {
       expect((await read(anchor: point))?.contentPlain, 'נקודה שהתעדכנה');
       expect((await read(anchor: anotherPoint))?.contentPlain, 'נקודה אחרת');
       expect(await read(), isNull);
+    },
+  );
+
+  test('clear cancels a pending edit at a different point', () async {
+    await legacyPdf();
+    const anotherPoint = PdfNoteAnchor(pageNumber: line, x: .7, y: .8);
+    final gate = cache.pointWriteGate = Completer<void>();
+    final pending = write(first, 'נקודה שבוטלה', anchor: anotherPoint);
+    try {
+      expect(cache.gatedPointWrite, isTrue);
+      expect((await read(anchor: anotherPoint))?.contentPlain, 'נקודה שבוטלה');
+      await second.clearDraft(
+        bookId: bookId,
+        lineNumber: line,
+        pdfAnchor: anotherPoint,
+        expectedVersion: version(anchor: anotherPoint),
+      );
+      expect(await read(anchor: anotherPoint), isNull);
+    } finally {
+      gate.complete();
+      await pending;
+    }
+    expect(await read(anchor: anotherPoint), isNull);
+    expect((await read(anchor: point))?.contentPlain, 'טיוטת PDF ישנה');
+  });
+
+  test(
+    'failed migration removes the pending edit and keeps the legacy key',
+    () async {
+      await legacyPdf();
+      final legacyKey = '${PersonalNoteDraftService.keyPrefix}$bookId:$line';
+      final raw = Settings.getValue<String>(legacyKey);
+      final gate = cache.pointWriteGate = Completer<void>();
+      final pending = write(first, 'טיוטת טקסט');
+      final failure = expectLater(pending, throwsStateError);
+      gate.completeError(StateError('legacy copy failed'));
+      await failure;
+      expect(await read(), isNull);
+      expect(Settings.getValue<String>(legacyKey), raw);
     },
   );
 

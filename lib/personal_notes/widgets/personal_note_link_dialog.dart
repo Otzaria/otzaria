@@ -43,6 +43,7 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
   int _selectedTab = 2;
   PersonalNote? _selectedNote;
   String? _urlError;
+  String? _lineError;
 
   @override
   void dispose() {
@@ -53,12 +54,20 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
     super.dispose();
   }
 
-  /// קישור מודבק תקין: כתובת אינטרנט, או קישור עמוק של האפליקציה שניתן לפענוח.
-  static bool _isValidPastedLink(Uri uri) {
-    final scheme = uri.scheme.toLowerCase();
-    if (scheme == 'http' || scheme == 'https') return true;
-    return (scheme == 'otzaria' || scheme == 'zayit') &&
-        ExternalUriRouter.parseUri(uri) != null;
+  static Uri? _parsePastedLink(String input) {
+    final uri = Uri.tryParse(input);
+    if (uri == null) return null;
+    final scheme = uri.scheme;
+    if (scheme == 'http' || scheme == 'https') {
+      return uri.host.isNotEmpty ? uri : null;
+    }
+    if (scheme != 'otzaria' && scheme != 'zayit') return null;
+    try {
+      return ExternalUriRouter.parseUri(uri) != null ? uri : null;
+    } on FormatException {
+      // פענוח מקטעי הנתיב עדיין יכול להיכשל אחרי Uri.tryParse.
+      return null;
+    }
   }
 
   /// טקסט הקישור שהוקלד, או [fallback] כשהשדה ריק.
@@ -77,8 +86,22 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
 
   void _submit() {
     if (_selectedTab == 0) {
-      final lineNumber = int.tryParse(_lineController.text.trim());
-      if (lineNumber == null || lineNumber <= 0) return;
+      final input = _lineController.text.trim();
+      final lineNumber = int.tryParse(input);
+      if (lineNumber == null || lineNumber <= 0) {
+        // קישור שהודבק כאן במקום בלשונית "הדבקת קישור" (#7254).
+        final uri = _parsePastedLink(input);
+        if (uri != null) {
+          Navigator.of(
+            context,
+          ).pop(
+            PersonalNoteLinkTarget(label: _labelOr(input), url: uri.toString()),
+          );
+        } else {
+          setState(() => _lineError = 'יש להזין מספר שורה או קישור');
+        }
+        return;
+      }
       final bookId = widget.bookId ?? '';
       final label = _labelOr('שורה $lineNumber');
       final url = Uri(
@@ -94,13 +117,15 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
 
     if (_selectedTab == 2) {
       final url = _urlController.text.trim();
-      final uri = Uri.tryParse(url);
-      if (url.isEmpty || uri == null || !_isValidPastedLink(uri)) {
+      final uri = _parsePastedLink(url);
+      if (uri == null) {
         setState(() => _urlError = 'קישור לא תקין או לא נתמך');
         return;
       }
       final label = _labelOr(url);
-      Navigator.of(context).pop(PersonalNoteLinkTarget(label: label, url: url));
+      Navigator.of(context).pop(
+        PersonalNoteLinkTarget(label: label, url: uri.toString()),
+      );
       return;
     }
 
@@ -154,6 +179,7 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
                   _selectedTab = index;
                   _labelController.clear();
                   _urlError = null;
+                  _lineError = null;
                 });
               },
             ),
@@ -187,10 +213,14 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
                   RtlTextField(
                     controller: _lineController,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'מספר שורה',
                       isDense: true,
+                      errorText: _lineError,
                     ),
+                    onChanged: (_) {
+                      if (_lineError != null) setState(() => _lineError = null);
+                    },
                   ),
                   const SizedBox(height: AppTokens.spaceMD),
                   _buildLabelField(),
