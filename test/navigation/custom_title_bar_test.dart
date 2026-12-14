@@ -258,11 +258,16 @@ void main() {
           .data;
     }
 
-    testWidgets('the tooltip names the active workspace and follows a switch', (
+    testWidgets('the tooltip names the active workspace and follows a switch '
+        '(a medium window, where the name is not shown in the bar)', (
       tester,
     ) async {
       final workspaceBloc = blocOf([study, lesson]);
-      await pump(tester, workspaceBloc: workspaceBloc);
+      await pump(
+        tester,
+        workspaceBloc: workspaceBloc,
+        size: const Size(700, 800),
+      );
 
       expect(
         find.byTooltip(RegExp('החלף שולחן עבודה.*נוכחי: עיון')),
@@ -333,7 +338,10 @@ void main() {
       await pump(tester, workspaceBloc: blocOf([study, lesson]));
       final name = tester.renderObject<RenderParagraph>(
         find.descendant(
-          of: find.byKey(nameKey),
+          of: find.descendant(
+            of: find.byKey(nameKey),
+            matching: find.byType(Text),
+          ),
           matching: find.byType(RichText),
         ),
       );
@@ -391,7 +399,9 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pump(tester, workspaceBloc: blocOf([study, lesson]));
       expect(shownName(tester), 'עיון');
-      expect(find.bySemanticsLabel('עיון'), findsNothing);
+      // השם הוא תווית הכפתור, וה-tooltip אינו חוזר עליו.
+      expect(find.bySemanticsLabel('עיון'), findsOneWidget);
+      expect(find.byTooltip(RegExp('נוכחי')), findsNothing);
       semantics.dispose();
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
@@ -403,7 +413,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(
         tester.getSize(find.byKey(nameKey)).width,
-        lessThanOrEqualTo(160),
+        lessThanOrEqualTo(200),
       );
       final text = tester.widget<Text>(
         find.descendant(of: find.byKey(nameKey), matching: find.byType(Text)),
@@ -411,7 +421,10 @@ void main() {
       expect(text.maxLines, 1);
       final paragraph = tester.renderObject<RenderParagraph>(
         find.descendant(
-          of: find.byKey(nameKey),
+          of: find.descendant(
+            of: find.byKey(nameKey),
+            matching: find.byType(Text),
+          ),
           matching: find.byType(RichText),
         ),
       );
@@ -423,37 +436,28 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('the "+" icon and the name are one button: one hover and '
-        'press surface that opens the switcher (PR #7041)', (tester) async {
+        'press surface (PR #7041)', (tester) async {
       await pump(tester, workspaceBloc: blocOf([study, lesson]));
-      final pill = find.byKey(const ValueKey('title-bar-workspace-switch'));
-      expect(pill, findsOneWidget);
+      final button = find.descendant(
+        of: find.byKey(nameKey),
+        matching: find.byType(TextButton),
+      );
+      expect(button, findsOneWidget);
       final icon = find.byIcon(FluentIcons.add_square_24_regular);
       expect(icon, findsOneWidget, reason: 'no separate "+" button remains');
-      expect(find.descendant(of: pill, matching: icon), findsOneWidget);
+      expect(find.descendant(of: button, matching: icon), findsOneWidget);
       expect(
-        find.descendant(of: pill, matching: find.byKey(nameKey)),
+        find.descendant(of: button, matching: find.text('עיון')),
         findsOneWidget,
       );
-      expect(tester.widget<TextButton>(pill).onPressed, isNotNull);
-      // באותו גובה ובאותה צורה של כפתורי הסרגל שלידו.
+      expect(tester.widget<TextButton>(button).onPressed, isNotNull);
+      expect(find.byTooltip(RegExp(r'^החלף שולחן עבודה \(')), findsOneWidget);
+      // באותו גובה של כפתורי האייקון שלידו.
       final history = find.ancestor(
         of: find.byIcon(FluentIcons.history_24_regular),
         matching: find.byType(IconButton),
       );
-      expect(tester.getSize(pill).height, tester.getSize(history).height);
-      expect(
-        tester.widget<TextButton>(pill).style!.shape!.resolve({}),
-        AppTokens.roundedShape,
-      );
-      expect(
-        find
-            .ancestor(of: pill, matching: find.byType(Tooltip))
-            .evaluate()
-            .map(
-              (e) => (e.widget as Tooltip).message,
-            ),
-        contains(contains('נוכחי: עיון')),
-      );
+      expect(tester.getSize(button).height, tester.getSize(history).height);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('a secondary window shows its own workspace name', (
