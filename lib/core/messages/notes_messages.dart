@@ -95,6 +95,8 @@ abstract class NotesMessages {
   static const String cannotDeleteActiveWorkspace =
       'לא ניתן למחוק שולחן עבודה פעיל';
   static const String workspaceDeleted = 'שולחן העבודה נמחק';
+  static const String workspaceCleanupFailed =
+      'שולחן העבודה נמחק, אך ניקוי הנתונים שלו נכשל.';
 
   static const String workspacesLoadFailed = 'טעינת שולחנות העבודה נכשלה';
 

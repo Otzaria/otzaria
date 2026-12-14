@@ -8,6 +8,7 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -355,15 +356,28 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
     Workspace workspace,
   ) async {
     final workspaceBloc = context.read<WorkspaceBloc>();
+    final targetId = workspaceBloc.state.activeWorkspaceId;
+    final route = ModalRoute.of(context);
+    final summary = await workspaceBloc.summarizeDeletion(workspace);
+    if (!context.mounted || route?.isCurrent != true || summary == null) return;
+    final moved = targetId == null
+        ? null
+        : workspaceDeleteMoveText(summary.bookmarks, summary.groups);
     final confirmed = await showWarningDialog(
       context: context,
       title: 'למחוק את שולחן העבודה?',
-      content: 'שולחן העבודה "${workspace.name}" והכרטיסיות שנשמרו בו יימחקו.',
+      content: [
+        'שולחן העבודה "${workspace.name}" והכרטיסיות שנשמרו בו יימחקו.',
+        ?moved,
+        if (summary.history > 0)
+          'היסטוריית הקריאה שלו (${summary.history}) תימחק.',
+      ].join('\n'),
       confirmText: 'מחק',
     );
-    if (confirmed != true) return;
-    workspaceBloc.add(RemoveWorkspace(workspace.id));
-    UiSnack.show(NotesMessages.workspaceDeleted);
+    if (confirmed != true || workspaceBloc.isClosed) return;
+    workspaceBloc.add(
+      RemoveWorkspace(workspace.id, targetWorkspaceId: targetId),
+    );
   }
 
   void _togglePinned(BuildContext context, Workspace workspace) {

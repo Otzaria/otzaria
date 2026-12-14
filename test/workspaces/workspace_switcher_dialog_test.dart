@@ -20,6 +20,7 @@ import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/view/workspace_switcher_dialog.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 
 import '../helpers/memory_settings_cache.dart';
 
@@ -480,14 +481,16 @@ void main() {
     Future<_TestWorkspaceBloc> pumpDialog(
       WidgetTester tester,
       Workspace active,
-      Workspace other,
-    ) async {
+      Workspace other, {
+      WorkspaceDeleteSummary summary = const WorkspaceDeleteSummary(),
+    }) async {
       final workspaceBloc = _TestWorkspaceBloc(
         WorkspaceState(
           workspaces: [active, other],
           isLoading: false,
           activeWorkspaceId: active.id,
         ),
+        deletionSummary: summary,
       );
       final tabsBloc = _TestTabsBloc(TabsState.initial());
       final navigationBloc = _TestNavigationBloc(
@@ -565,6 +568,72 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('למחוק את שולחן העבודה?'), findsOneWidget);
+    });
+
+    testWidgets('אישור המחיקה מציג מה יועבר ומה יימחק ושולח את בקשת המחיקה', (
+      tester,
+    ) async {
+      final active = Workspace(name: 'פעיל', tabs: const []);
+      final other = Workspace(name: 'אחר', tabs: const []);
+      final bloc = await pumpDialog(
+        tester,
+        active,
+        other,
+        summary: const WorkspaceDeleteSummary(
+          bookmarks: 3,
+          groups: 1,
+          history: 5,
+        ),
+      );
+      await tester.tap(
+        find.descendant(
+          of: card('אחר'),
+          matching: find.byIcon(FluentIcons.delete_24_regular),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('3 סימניות וסימנייה מרוכזת אחת'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('יועברו לשולחן הפעיל'), findsOneWidget);
+      expect(
+        find.textContaining('היסטוריית הקריאה שלו (5) תימחק'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      final removal = bloc.addedEvents.whereType<RemoveWorkspace>().single;
+      expect(
+        (removal.workspaceId, removal.targetWorkspaceId),
+        (other.id, active.id),
+      );
+    });
+
+    testWidgets('ביטול המחיקה לא נוגע בנתונים', (tester) async {
+      final active = Workspace(name: 'פעיל', tabs: const []);
+      final other = Workspace(name: 'אחר', tabs: const []);
+      final bloc = await pumpDialog(
+        tester,
+        active,
+        other,
+        summary: const WorkspaceDeleteSummary(bookmarks: 1),
+      );
+      await tester.tap(
+        find.descendant(
+          of: card('אחר'),
+          matching: find.byIcon(FluentIcons.delete_24_regular),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('סימנייה אחת תועבר לשולחן הפעיל'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('ביטול'));
+      await tester.pumpAndSettle();
+      expect(bloc.addedEvents.whereType<RemoveWorkspace>(), isEmpty);
     });
 
     testWidgets('הפעיל במסגרת הבחירה, ורק התצוגה המקדימה שלו בצבע "נבחר"', (
@@ -696,12 +765,20 @@ class _PreviewTab extends OpenedTab {
 
 class _TestWorkspaceBloc extends Cubit<WorkspaceState>
     implements WorkspaceBloc {
-  _TestWorkspaceBloc(super.initialState);
+  _TestWorkspaceBloc(
+    super.initialState, {
+    this.deletionSummary = const WorkspaceDeleteSummary(),
+  });
 
   final List<WorkspaceEvent> addedEvents = [];
+  final WorkspaceDeleteSummary deletionSummary;
 
   @override
   void add(WorkspaceEvent event) => addedEvents.add(event);
+
+  @override
+  Future<WorkspaceDeleteSummary> summarizeDeletion(Workspace workspace) async =>
+      deletionSummary;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
