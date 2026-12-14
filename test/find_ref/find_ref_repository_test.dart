@@ -4025,6 +4025,55 @@ void main() {
         );
       }
 
+      test('מילה אחת משם החיבור משאירה מקום לתשובות (#7037)', () async {
+        final hits = [
+          for (var i = 0; i < 60; i++)
+            _hit(
+              bookId: 3000 + i,
+              title: 'תוספות רבי עקיבא איגר על משנה $i',
+              matchRank: 2,
+            ),
+          _hit(
+            bookId: requestedBook,
+            title: 'תשובות רבי עקיבא איגר',
+            matchRank: 2,
+          ),
+        ];
+        seedWorks(
+          hits,
+          collective: 'תוספות רבי עקיבא איגר',
+          requestedCollective: '',
+        );
+        final requests = <int>[];
+        final repo = repository(hits, titleQuery: 'איגר', requests: requests);
+
+        final refs = await repo.findRefs('איגר קל');
+        expect(
+          refs.map((r) => r.reference),
+          contains('תשובות רבי עקיבא איגר סימן קל'),
+        );
+        expect(requests, hasLength(50));
+      });
+
+      test('מילה מחלקו של הכרך בלבד אינה מפנה מקום מכרכי החיבור', () async {
+        final hits = [
+          for (var i = 0; i < 60; i++)
+            _hit(
+              bookId: 3000 + i,
+              title: 'חידושי פלוני על שבת חלק $i',
+              matchRank: 2,
+            ),
+          _hit(bookId: requestedBook, title: 'שבת הארץ', matchRank: 2),
+        ];
+        seedWorks(hits, collective: 'חידושי פלוני', requestedCollective: '');
+        final requests = <int>[];
+        final repo = repository(hits, titleQuery: 'שבת', requests: requests);
+
+        await repo.findRefs('שבת קל');
+        expect(requests, hasLength(50));
+        expect(requests, isNot(contains(requestedBook)));
+      });
+
       test('כינוי מדויק משמר את עדיפותו על הכלה בתכנון TOC', () async {
         final hits = [
           for (var i = 0; i < 50; i++)
