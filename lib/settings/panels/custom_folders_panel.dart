@@ -398,11 +398,21 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
                         '{count} תיקיות',
                         args: {'count': folders.length},
                       ),
-                trailing: ActionButton.recommended(
-                  text: context.settingsText('הוסף תיקייה'),
-                  icon: FluentIcons.folder_add_24_regular,
-                  onPressed: _addFolder,
-                  isLoading: isSyncing,
+                // סריקה מחדש בשורה עצמה ולא בתוך הענף הסגור (#7053).
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (folders.isNotEmpty) ...[
+                      _buildRescanButton(context, isSyncing),
+                      const SizedBox(width: AppTokens.spaceSM),
+                    ],
+                    ActionButton.recommended(
+                      text: context.settingsText('הוסף תיקייה'),
+                      icon: FluentIcons.folder_add_24_regular,
+                      onPressed: _addFolder,
+                      isLoading: isSyncing,
+                    ),
+                  ],
                 ),
                 isExpanded: _isExpanded,
                 onTap: folders.isNotEmpty
@@ -410,7 +420,7 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
                     : null,
               ),
               children: [
-                ..._buildStorageLegendTiles(context, isSyncing),
+                ..._buildStorageLegendTiles(context),
                 ...folders.map(
                   (folder) => _buildFolderItem(
                     folder,
@@ -526,9 +536,22 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
     );
   }
 
-  /// מסביר בקצרה את ההבדל בין "הצגה" ל"הוספה", עם כפתור מידע נוסף
-  /// וכפתור סריקה מחדש בסוף הכרטיס.
-  List<Widget> _buildStorageLegendTiles(BuildContext context, bool isSyncing) {
+  Widget _buildRescanButton(BuildContext context, bool isSyncing) =>
+      AppIconButton(
+        icon: isSyncing
+            ? const LoadingIndicator.inline()
+            : const Icon(FluentIcons.arrow_clockwise_24_regular),
+        size: AppIconButtonSize.small,
+        onPressed: isSyncing
+            ? null
+            : () => context.read<CustomFoldersBloc>().add(
+                const RescanCustomFolders(),
+              ),
+        tooltip: context.settingsText('סרוק מחדש תיקיות אישיות'),
+      );
+
+  /// מסביר בקצרה את ההבדל בין "הצגה" ל"הוספה", עם כפתור מידע נוסף.
+  List<Widget> _buildStorageLegendTiles(BuildContext context) {
     return [
       SettingsActionTile.text(
         icon: FluentIcons.info_24_regular,
@@ -543,18 +566,6 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
             size: AppIconButtonSize.small,
             onPressed: _showStorageInfoDialog,
             tooltip: context.settingsText('מידע נוסף'),
-          ),
-          AppIconButton(
-            icon: isSyncing
-                ? const LoadingIndicator.inline()
-                : const Icon(FluentIcons.arrow_clockwise_24_regular),
-            size: AppIconButtonSize.small,
-            onPressed: isSyncing
-                ? null
-                : () => context.read<CustomFoldersBloc>().add(
-                    const RescanCustomFolders(),
-                  ),
-            tooltip: context.settingsText('סרוק מחדש תיקיות אישיות'),
           ),
         ],
       ),
