@@ -8495,7 +8495,9 @@ class PluginBridgeAdapter {
               continue;
             }
             if (index != null && item.index != index) continue;
-            _windowDependencies.historyBloc.add(RemoveHistory(i));
+            _windowDependencies.historyBloc.add(
+              RemoveHistory(i, bookmark: item),
+            );
             return true;
           }
           return false;

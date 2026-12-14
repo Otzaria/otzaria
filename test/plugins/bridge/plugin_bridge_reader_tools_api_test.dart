@@ -12,6 +12,7 @@ import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
+import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
@@ -92,6 +93,23 @@ class _InMemoryBookmarkRepository extends BookmarkRepository {
 
   @override
   Future<void> clearBookmarks() async => stored = [];
+}
+
+class _InMemoryHistoryRepository extends HistoryRepository {
+  _InMemoryHistoryRepository(this.stored);
+
+  List<Bookmark> stored;
+
+  @override
+  Stream<void> get remoteChanges => const Stream.empty();
+
+  @override
+  Future<List<Bookmark>> loadHistory() async => stored;
+
+  @override
+  Future<List<Bookmark>> mutateHistory(
+    List<Bookmark> Function(List<Bookmark> current) apply,
+  ) async => stored = apply(stored);
 }
 
 InstalledPlugin _plugin(List<String> permissions) => InstalledPlugin(
@@ -866,11 +884,10 @@ void main() {
       expect(searches.map((e) => (e as Map)['query']), ['תורה']);
     });
 
-    test('remove מדלג על רשומת קריאה זהה של שולחן אחר', () async {
-      historyBloc.currentState = HistoryLoaded([
-        entry('בראשית', id: 'b', name: 'ב'),
-        entry('בראשית', id: 'a', name: 'א'),
-      ]);
+    test('remove שומר על הרשומה הגלויה גם כשהאינדקס השתנה', () async {
+      final hidden = entry('בראשית', id: 'b', name: 'ב');
+      final visible = entry('בראשית', id: 'a', name: 'א');
+      historyBloc.currentState = HistoryLoaded([hidden, visible]);
 
       final removed = await buildAdapter().execute('history', 'remove', {
         'bookId': 'בראשית',
@@ -887,6 +904,17 @@ void main() {
         ),
       );
 
+      final repository = _InMemoryHistoryRepository([visible, hidden]);
+      final refreshedBloc = HistoryBloc(repository);
+      addTearDown(refreshedBloc.close);
+      await refreshedBloc.stream.firstWhere((state) => state is HistoryLoaded);
+      final removal = refreshedBloc.stream.firstWhere(
+        (state) => state is HistoryLoaded,
+      );
+      refreshedBloc.add(historyBloc.lastEvent!);
+      await removal;
+      expect(repository.stored.map((item) => item.workspaceId), ['b']);
+
       final removedAcrossWorkspaces = await buildAdapter().execute(
         'history',
         'remove',
@@ -900,7 +928,9 @@ void main() {
       expect(removedAcrossWorkspaces, isTrue);
       expect(
         historyBloc.lastEvent,
-        isA<RemoveHistory>().having((event) => event.index, 'index', 0),
+        isA<RemoveHistory>()
+            .having((event) => event.index, 'index', 0)
+            .having((event) => event.bookmark, 'bookmark', same(hidden)),
       );
     });
 
