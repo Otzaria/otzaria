@@ -161,13 +161,6 @@ void main() {
       expect(bloc.removeBookmark(-1), isFalse);
       expect(bloc.state.bookmarks, hasLength(1));
     });
-
-    test('אינדקס תקף מחזיר true ומסיר', () async {
-      final bloc = await _makeBloc(initial: [_bookmark()]);
-
-      expect(bloc.removeBookmark(0), isTrue);
-      expect(bloc.state.bookmarks, isEmpty);
-    });
   });
 
   group('BookmarkBloc', () {
@@ -393,7 +386,7 @@ void main() {
             _bookmark(ref: 'שמות א'),
           ],
         );
-        bloc.removeBookmark(0);
+        expect(bloc.removeBookmark(0), isTrue);
         expect(bloc.state.bookmarks.length, 1);
         expect(bloc.state.bookmarks.first.ref, 'שמות א');
       });
