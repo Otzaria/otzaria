@@ -498,7 +498,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
   @override
   TextPosition getPositionForOffset(Offset offset) {
     if (textDirection != TextDirection.rtl) {
-      return super.getPositionForOffset(offset);
+      return _snapToGrapheme(super.getPositionForOffset(offset), offset);
     }
     final bounds = _selectionBounds ??= _measureSelectionBounds();
     if (offset.dy <= bounds.top) return const TextPosition(offset: 0);
@@ -509,7 +509,40 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
       );
     }
     final dx = _shiftAt(offset.dy)?.dx ?? 0;
-    return super.getPositionForOffset(offset.translate(dx, 0));
+    return _snapToGrapheme(
+      super.getPositionForOffset(offset.translate(dx, 0)),
+      offset,
+    );
+  }
+
+  /// המנוע מחזיר עמדות גם בין אות לסימן שמצורף לה (ניקוד, דגש, טעם), ואז גרירה
+  /// שמסתיימת בחצי השני של האות בוחרת אותה בלי הסימן (#6828). עמדה כזו עוברת
+  /// לגבול הצירוף שבצד הנקודה ממרכזו, כמו עמדה שבין שתי אותיות.
+  TextPosition _snapToGrapheme(TextPosition position, Offset offset) {
+    final plain = text.toPlainText(includeSemanticsLabels: false);
+    final i = position.offset;
+    if (i <= 0 || i >= plain.length) return position;
+    final graphemes = CharacterBoundary(plain);
+    final start = graphemes.getLeadingTextBoundaryAt(i);
+    final end = graphemes.getTrailingTextBoundaryAt(i);
+    // \r\n הוא צירוף אחד, אבל העמדה שלפני \n היא סוף השורה.
+    if (start == null ||
+        end == null ||
+        start == i ||
+        plain.substring(start, end).contains('\n')) {
+      return position;
+    }
+    final box = _glyphBoxesForSelection(
+      TextSelection(baseOffset: start, extentOffset: end),
+    ).firstOrNull;
+    if (box == null) return position;
+    final center = (box.left + box.right) / 2;
+    final pastCenter = box.direction == TextDirection.rtl
+        ? offset.dx < center
+        : offset.dx > center;
+    return pastCenter
+        ? TextPosition(offset: end, affinity: TextAffinity.upstream)
+        : TextPosition(offset: start);
   }
 
   /// הסמן נגזר מתיבת האות המתוקנת לפי ה-affinity, כמו ב-TextPainter.
