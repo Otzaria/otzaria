@@ -371,9 +371,10 @@ void main() {
     final windows = Platform.isWindows;
 
     test(
-      'the descriptor includes owner and DACL for a literal directory path',
+      'the descriptor includes owner and DACL for a literal Unicode path',
       () async {
-        final dir = Directory(p.join(tmp.path, 'owned [1]'))..createSync();
+        final dir = Directory(p.join(tmp.path, 'תיקייה פרטית [1]'))
+          ..createSync();
         final sddl = await const IcaclsAclSource().readSddl(dir.path);
         expect(sddl, startsWith('O:'));
         expect(sddl, contains('D:'));

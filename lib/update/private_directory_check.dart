@@ -36,7 +36,14 @@ $sections = [System.Security.AccessControl.AccessControlSections]::Owner -bor [S
 $acl.GetSecurityDescriptorSddlForm($sections)
 ''',
         ],
-        environment: {'OTZARIA_UPDATE_ACL_PATH': path},
+        // PowerShell 7 module paths cannot be loaded by Windows PowerShell 5.1.
+        environment: {
+          for (final entry in Platform.environment.entries)
+            if (entry.key.toUpperCase() != 'PSMODULEPATH')
+              entry.key: entry.value,
+          'OTZARIA_UPDATE_ACL_PATH': path,
+        },
+        includeParentEnvironment: false,
       );
       if (result.exitCode != 0) return null;
       final sddl = result.stdout.toString().trim();
