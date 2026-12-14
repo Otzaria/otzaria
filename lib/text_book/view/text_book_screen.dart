@@ -1551,8 +1551,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       ),
 
       // 3) תצוגת הטקסט: לחיצה מחליפה ניקוד, החץ פותח את כל הפרופיל.
-      // מוצג רק בספר שיש בו ניקוד.
-      if (!state.showFixedPageView && state.contentHasNikud)
+      // מוצג רק בספר שיש בו ניקוד; בעמוד קבוע — לפי העמודים הגלויים.
+      if (state.showFixedPageView
+          ? DafReaderCommands.forTab(widget.tab)?.visibleNikud ?? false
+          : state.contentHasNikud)
         ActionButtonData(
           widget: TextBookDisplayBarButton(
             state: state,

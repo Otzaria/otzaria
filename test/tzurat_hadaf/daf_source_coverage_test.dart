@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 DafPage page(String stem, List<String> runs) => DafPage(
@@ -192,6 +194,40 @@ void main() {
     );
     expect(text, 'allowed');
     expect(calls, [1]);
+    selection.dispose();
+  });
+  test('copy from a displayed profile verifies the stored runs', () async {
+    final stored = page('a', ['אָמַר ', 'רָבָא ', 'אֱלֹהִים']);
+    final c = cover(
+      [stored],
+      [
+        [source(1, 0, 0), source(2, 0, 40), source(3, 0, 0)],
+      ],
+    );
+    final shown = applyDafTextProfile(
+      stored,
+      const TextDisplayProfile(nikud: MarkVisibility.hide),
+    );
+    final calls = <int>[];
+    final selection = DafSelectionController(
+      length: 1,
+      loader: (_) async => shown,
+    );
+    selection.register(0, shown);
+    // "אלהים" במוצג: בהיסטים שלו בשמור נמצאת הריצה השנייה, והאישור חייב להיות לשלישית.
+    selection.begin(0, 0, 8);
+    selection.extend(0, 0, 13);
+    final text = await coveredDafSelectionText(
+      selection,
+      (_) async => stored,
+      c,
+      resolve: (s) async {
+        calls.add(s.bookId);
+        return BookProtection.none;
+      },
+    );
+    expect(text, 'אלהים');
+    expect(calls, [3]);
     selection.dispose();
   });
   test('selection mutation cannot change authorized copied snapshot', () async {

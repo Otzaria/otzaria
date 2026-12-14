@@ -27,6 +27,8 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/printing/reader_print_delegate.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
+import 'package:otzaria/text_book/view/reader_export_actions.dart'
+    show readerExportProfile;
 import 'package:otzaria/text_book/view/reader_print_actions.dart'
     show showPrintingScreen;
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -34,12 +36,14 @@ import 'package:otzaria/text_display/text_display_exports.dart';
 import '../models/daf_reader_actions.dart';
 import '../models/daf_reader_geometry.dart';
 import '../repository/daf_commentary_repository.dart';
+import '../repository/daf_divine_names.dart';
 import 'daf_print.dart';
 import 'daf_print_range.dart';
 
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/view/strategies/text_book_view_strategy.dart';
+import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
@@ -312,6 +316,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       throw StateError('Base book protection unavailable');
     }
     final protection = state is TextBookLoaded ? state.protection : null;
+    final printProfile = state is TextBookLoaded
+        ? readerExportProfile(state)
+        : null;
     final limit = protection?.maxPrintSegments;
     if (limit != null &&
         !talmudDafPrintRangeFitsLimit(
@@ -363,7 +370,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             bytes = await buildDafPrintPdf(
               pages: job.pages,
               selected: selected,
-              loader: (i) async => loaded[i]!,
+              loader: (i) async {
+                final page = loaded[i]!;
+                if (printProfile == null) return page;
+                return prepareDafPageText(
+                  page,
+                  printProfile,
+                  names: DafDivineNamesRepository.instance,
+                );
+              },
               style: job.style,
               layout: job.kind == DafPrintKind.page
                   ? DafBookLayout.single
@@ -465,7 +480,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       source,
       source.pages(location.tract),
     );
-    return coveredDafSelectionText(
+    final text = await coveredDafSelectionText(
       selection,
       loader,
       coverage,
@@ -473,6 +488,12 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       baseProtection: state is TextBookLoaded
           ? state.protection
           : BookProtection.none,
+    );
+    if (state is! TextBookLoaded) return text;
+    // מה שהתצוגה הסירה אינו חוזר; פרופיל ההעתקה מסיר רק מה שנותר.
+    return applyTextDisplayProfile(
+      text,
+      state.displayProfile(target: TextTarget.body, channel: TextChannel.copy),
     );
   }
 
@@ -720,7 +741,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             title: 'אין לספר הזה צורת דף',
           );
         }
-        final reader = TalmudDafView(
+        Widget readerWith(TextDisplayProfile? profile) => TalmudDafView(
           dbPath: widget.dbPath,
           tract: location.tract,
           initialStem: location.ref.stem,
@@ -733,8 +754,22 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onVisiblePagesChanged: _visiblePages,
+          textProfile: profile,
+          divineNames: DafDivineNamesRepository.instance,
         );
-        if (widget.tab == null) return reader;
+        final tab = widget.tab;
+        if (tab == null) return readerWith(null);
+        // מצב שאינו טעון אינו מחליף פרופיל: הבונה מקבל את המצב הטעון האחרון.
+        final reader = BlocBuilder<TextBookBloc, TextBookState>(
+          bloc: tab.bloc,
+          buildWhen: (previous, current) =>
+              current is TextBookLoaded &&
+              (previous is! TextBookLoaded ||
+                  previous.bodyDisplayProfile != current.bodyDisplayProfile),
+          builder: (_, state) => readerWith(
+            state is TextBookLoaded ? state.bodyDisplayProfile : null,
+          ),
+        );
         final settings = context.read<SettingsBloc>().state;
         return AdaptiveSidePane(
           isOpen: _paneOpen,
