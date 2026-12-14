@@ -6,6 +6,7 @@ import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
@@ -13,6 +14,7 @@ import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/utils/book_link_builder.dart';
 import 'package:otzaria/utils/text/html_slice.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show stripHtmlIfNeeded;
@@ -26,6 +28,8 @@ final _bidiIsolates = RegExp(r'[\u2066-\u2069]');
 /// כולל שורות הקצה. בהיעדרם החיתוך מוגבל לשורה [selectedIndex].
 /// [divineNames] — מופעי השמות של [sourceContent] כשהם מוצגים מוחלפים, כדי
 /// שהשורה תושווה לבחירה כפי שהיא על המסך.
+/// [linksByLine] — קישורי הספר לפי שורה (1-based): ציטוט מעוגן (למשל של
+/// הלינקר) נכתב ב-HTML כקישור ישיר ליעדו, כמו שהוא לחיץ בקורא (issue #5290).
 String resolveHtmlTextForSelection({
   required String plainText,
   required int? selectedIndex,
@@ -37,6 +41,7 @@ String resolveHtmlTextForSelection({
   TextBook? sourceBook,
   bool hideNoteMarkers = false,
   String? textWithNoteMarkers,
+  Map<int, List<Link>>? linksByLine,
 }) {
   String normalize(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
 
@@ -52,6 +57,27 @@ String resolveHtmlTextForSelection({
         line = resolveDivineNameMarkers(
           injectDivineNameMarkers(line, divineNames, index),
           substituteOtherNames: true,
+        );
+      }
+      final anchored = linksByLine?[index + 1]
+          ?.where((link) => link.anchorStart != null)
+          .toList();
+      if (anchored != null && anchored.isNotEmpty) {
+        line = injectLinkAnchorMarkers(
+          rawLine: line,
+          sourceRawLine: rawLine,
+          anchorLinks: anchored,
+          styleIndexByCommentator: const {},
+          rangesOnly: true,
+          notes: bookNotes.notesAt(index),
+          rangeHref: (link) => switch (link.targetBookId) {
+            final id? => buildSectionLink(
+              id,
+              link.index2 - 1,
+              source: link.targetSource,
+            ),
+            null => null,
+          },
         );
       }
       if (!hideNoteMarkers) return line;
@@ -272,6 +298,9 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     hideNoteMarkers:
         hideNoteMarkers || displayProfile?.showAnchorMarkers == false,
     textWithNoteMarkers: textWithNoteMarkers,
+    linksByLine: isBookContent && textBookState?.book.versionTitle == null
+        ? textBookState?.linksByLine
+        : null,
   );
   ({String plainText, String htmlText}) applyPreferences(
     String plain,

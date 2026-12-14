@@ -4,6 +4,8 @@ import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 void main() {
+  _identityTests();
+
   test('Bookmark.fromJson handles missing commentators field', () {
     final json = {
       'ref': 'test ref',
@@ -219,5 +221,25 @@ void main() {
     });
 
     expect(restored.distance, isNull);
+  });
+}
+
+void _identityTests() {
+  Bookmark bookmarkIn(String? workspaceId) => Bookmark(
+    ref: 'בראשית א',
+    index: 3,
+    book: Bookmark.fromJson({
+      'ref': 'inner',
+      'index': 1,
+      'book': {'title': 'Book A', 'type': 'TextBook'},
+    }).book,
+    workspaceId: workspaceId,
+  );
+
+  test('bookmarkIdentity מקבל סיומת רק כשיש workspaceId', () {
+    final shared = bookmarkIn(null).bookmarkIdentity;
+    expect(shared.contains('@ws:'), isFalse);
+    expect(bookmarkIn('').bookmarkIdentity, shared);
+    expect(bookmarkIn('w1').bookmarkIdentity, '$shared@ws:w1');
   });
 }

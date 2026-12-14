@@ -8,7 +8,10 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/history/view/history_screen.dart';
 import 'package:otzaria/navigation/view/tab_context_menu.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -39,12 +42,22 @@ class TabSearchButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // נבנה מחדש כשהמשתמש משנה קיצור, כמו כפתורי ההיסטוריה והסימניות.
+    context.select<SettingsBloc?, Map<String, String>?>(
+      (bloc) => bloc?.state.shortcuts,
+    );
+    final label = context.settingsText('חיפוש כרטיסיות');
+    final shortcut = ShortcutValidator.getShortcutValue(
+      'key-shortcut-search-tabs',
+    );
     return Builder(
       builder: (anchorContext) => AppIconButton(
         icon: const Icon(FluentIcons.chevron_down_24_regular),
         size: AppIconButtonSize.small,
         tapTargetSize: tapTargetSize,
-        tooltip: context.settingsText('חיפוש כרטיסיות'),
+        tooltip: shortcut == null
+            ? label
+            : '$label (${ShortcutHelper.formatShortcutForDisplay(shortcut)})',
         onPressed: () =>
             showTabSearchMenu(context, anchorContext: anchorContext),
       ),

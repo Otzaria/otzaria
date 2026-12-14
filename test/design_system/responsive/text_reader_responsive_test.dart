@@ -872,6 +872,9 @@ class _ManyResultsRepository implements FindRefRepository {
   Future<void> prewarmGlobalAltToc() async {}
 
   @override
+  Future<void> prewarmDeathYears() async {}
+
+  @override
   void dispose() {}
 
   @override
@@ -965,6 +968,7 @@ class _FakeBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     List<String>? commentatorsToShow,
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
+    String? workspaceId,
   }) => true;
 
   @override

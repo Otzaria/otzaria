@@ -173,6 +173,32 @@ void main() {
       expect(bookmarks.single['ref'], newBookmark.ref);
     });
 
+    test('אותו מיקום בשני שולחנות נשמר פעמיים, ומפתח המיזוג כמו בחי', () {
+      final book = TextBook(id: 7, title: 'בראשית');
+      final inA = Bookmark(ref: 'א', book: book, index: 1, workspaceId: 'a');
+      final inB = Bookmark(ref: 'א', book: book, index: 1, workspaceId: 'b');
+      final shared = Bookmark(ref: 'א', book: book, index: 1);
+      expect(
+        {inA, inB, shared}.map((b) => b.bookmarkIdentity).toSet(),
+        hasLength(3),
+      );
+
+      List<Map<String, dynamic>> encode(List<Bookmark> items) => [
+        for (final b in items)
+          Map<String, dynamic>.from(jsonDecode(jsonEncode(b.toJson())) as Map),
+      ];
+      final merged = merge(
+        {
+          'bookmarks': encode([inA, shared]),
+        },
+        {
+          'bookmarks': encode([inA, inB]),
+        },
+      );
+
+      expect(merged['bookmarks'] as List, hasLength(3));
+    });
+
     test('שומר מפתח otzarId של ספר חיצוני דרך סיבוב JSON', () {
       final oldBookmark = Bookmark(
         ref: 'דף ב',

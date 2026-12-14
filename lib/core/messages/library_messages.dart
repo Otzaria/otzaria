@@ -72,6 +72,10 @@ abstract class LibraryMessages {
         'המחדל בהגדרות הספרייה. אם זה לא עוזר, הפעל מחדש את התוכנה';
   }
 
+  static const String searchIndexResetFailed =
+      'איפוס אינדקס החיפוש נכשל. ודא שתיקיית האינדקס נגישה וניתנת לכתיבה ונסה שוב. '
+      'אם התקלה חוזרת, הפעל מחדש את התוכנה';
+
   /// בנייד אין העברת אינדקס: באנדרואיד הוא תמיד באחסון הפנימי.
   static String indexDiskSpaceLow(int freeBytes, {required bool canMove}) {
     final free = 'נשארו רק ${freeBytes ~/ (1024 * 1024)} MB פנויים';

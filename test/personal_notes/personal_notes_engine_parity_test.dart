@@ -5,11 +5,13 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/search/personal_notes_search.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
+import 'package:otzaria/search/book_facet.dart';
 import 'package:otzaria/search/models/personal_notes_query_plan.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_query_snapshot.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/search_repository.dart';
+import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
@@ -94,6 +96,21 @@ void main() {
         filePath: 'id:$i',
       );
     }
+    await engine.addDocument(
+      ordinal: corpus.length,
+      title: 'ספר במדף הערות אישיות',
+      reference: 'שורה 1',
+      topics: BookFacet.buildFacetPath(
+        title: 'ספר במדף הערות אישיות',
+        topics: '',
+        categoryPath: '/הערות אישיות',
+        bookId: 1000,
+      ),
+      text: 'קוגניציה',
+      segment: BigInt.zero,
+      isPdf: false,
+      filePath: 'id:1000',
+    );
     await engine.commit();
     await database.batchInsertNotes([
       for (var i = 0; i < corpus.length; i++)
@@ -109,6 +126,26 @@ void main() {
           createdAt: DateTime.utc(2025),
           updatedAt: DateTime.utc(2026),
         ),
+    ]);
+  });
+
+  test('המנוע מבדיל בין תיקיית הערות ספרייתית לפאסט הסינתטי', () async {
+    Future<Iterable<String>> paths(List<String> facets) async {
+      final hits = await books.searchTexts(
+        SearchEngineRequest(
+          query: 'קוגניציה',
+          facets: facets,
+          searchMode: SearchMode.exact,
+          limit: 10,
+        ),
+      );
+      return hits.map((hit) => hit.filePath);
+    }
+
+    expect(await paths(['/הערות אישיות']), ['id:1000']);
+    expect(await paths([FacetHelper.personalNotesFacet]), isEmpty);
+    expect(await paths(['/הערות אישיות', FacetHelper.personalNotesFacet]), [
+      'id:1000',
     ]);
   });
 

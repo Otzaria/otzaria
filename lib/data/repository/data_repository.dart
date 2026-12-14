@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:otzaria/book_aliases/book_aliases.dart';
+import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
@@ -20,10 +21,14 @@ class DataRepository {
   final FileSystemData _fileSystemData;
 
   /// Singleton instance of the DataRepository
-  static final DataRepository _singleton = DataRepository();
+  static DataRepository? _singleton;
 
   /// Provides access to the singleton instance
-  static DataRepository get instance => _singleton;
+  static DataRepository get instance => _singleton ??= DataRepository();
+
+  /// ההעברה שממתינה לקטלוג הפעיל, בלי לאתחל את המאגר או להתחיל טעינה.
+  static Future<void>? get activeCategorySettingsMigration =>
+      _singleton?._categorySettingsMigration;
 
   /// כמה חיפוש בספרייה ממתין לכינויי המסדים המצורפים לפני שהוא ממשיך בלעדיהם.
   @visibleForTesting
@@ -31,6 +36,8 @@ class DataRepository {
 
   Future<Library>? _libraryFuture;
   Library? _lastSuccessfulLibrary;
+  Future<void>? _categorySettingsMigration;
+
   @visibleForTesting
   Future<Library>? get cachedLibraryFutureForTesting => _libraryFuture;
 
@@ -71,6 +78,19 @@ class DataRepository {
         Error.throwWithStackTrace(error, stackTrace);
       },
     );
+    late final Future<void> migration;
+    migration = tracked
+        .then<void>((library) async {
+          if (identical(_libraryFuture, tracked)) {
+            await migrateNameOnlyCategorySettings(library);
+          }
+        }, onError: (Object _, StackTrace _) {})
+        .whenComplete(() {
+          if (identical(_categorySettingsMigration, migration)) {
+            _categorySettingsMigration = null;
+          }
+        });
+    _categorySettingsMigration = migration;
     return tracked;
   }
 
@@ -78,6 +98,7 @@ class DataRepository {
   void invalidateLibraryCache() {
     _libraryFuture = null;
     _lastSuccessfulLibrary = null;
+    _categorySettingsMigration = null;
     _bookSearchCatalog = null;
     _bookSearchWorker.dispose();
   }
@@ -276,18 +297,18 @@ class DataRepository {
         categories: const <Category>[],
         bookMatchKinds: const <Book, int>{},
       );
-      final normalizedQuery = _normalizeForSearch(query);
-      final queryWords = normalizedQuery
-          .split(RegExp(r'\s+'))
-          .where((w) => w.isNotEmpty)
-          .toList();
+      final searchQuery = BookSearchQuery.parse(
+        query,
+        topics: topics ?? const [],
+        sortByRatio: sortByRatio,
+      );
       final tracked = tracking = BookTitleSearchDiagnostics.instance.start(
-        words: queryWords.length,
+        words: searchQuery.queryWords.length,
         wholeLibrary:
             !extraBooksOnly && (category == null || category is Library),
         repositoryState: describeBookSearchState,
       );
-      if (queryWords.isEmpty) {
+      if (searchQuery.queryWords.isEmpty) {
         return empty;
       }
 
@@ -347,12 +368,7 @@ class DataRepository {
       if (reuseCatalog) _bookSearchCatalog = catalog;
       final matches = await _bookSearchWorker.search(
         catalog.entries,
-        BookSearchQuery(
-          queryWords: queryWords,
-          topics: topics ?? const <String>[],
-          sortByRatio: sortByRatio,
-          normalizedQuery: normalizedQuery,
-        ),
+        searchQuery,
         supersedeKey: supersedeKey,
       );
 
@@ -398,8 +414,6 @@ class DataRepository {
     'generationsLoaded': GenerationCache.instance.isLoaded,
     'worker': _bookSearchWorker.describe(),
   };
-
-  String _normalizeForSearch(String input) => _normalizeBookSearchText(input);
 }
 
 /// [bookMatchKinds] ממפה כל ספר בתוצאות (לפי זהות) למסכת [BookMatchKind].
@@ -593,6 +607,24 @@ class BookSearchQuery {
     required this.sortByRatio,
     required this.normalizedQuery,
   });
+
+  /// שאילתה מטקסט גולמי, באותו נרמול של חיפוש הספרייה. ללא מילים — [queryWords] ריק.
+  factory BookSearchQuery.parse(
+    String raw, {
+    List<String> topics = const [],
+    bool sortByRatio = true,
+  }) {
+    final normalized = _normalizeBookSearchText(raw);
+    return BookSearchQuery(
+      queryWords: [
+        for (final word in normalized.split(' '))
+          if (word.isNotEmpty) word,
+      ],
+      topics: topics,
+      sortByRatio: sortByRatio,
+      normalizedQuery: normalized,
+    );
+  }
 }
 
 /// במה ספר תאם לחיפוש הספרייה. לספר יכולים להיות כמה סוגים; נשמרים כמסכת ביטים.

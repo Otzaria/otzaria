@@ -80,6 +80,12 @@ jobs:
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-checks: read
+          permission-contents: write
+          permission-pull-requests: write
+          permission-statuses: read
+          permission-workflows: write
 
       - env:
           GH_TOKEN: ${{ steps.token.outputs.token }}

@@ -126,6 +126,7 @@ class CompanionBookSync {
         state.tableOfContents,
         primaryLine,
         companionState.tableOfContents,
+        houseAndGate: usesHouseAndGateHeadings(state.book),
       );
     }
 
@@ -212,24 +213,26 @@ class CompanionBookSync {
     }
   }
 
-  /// The companion line of the siman and seif heading that [line] is under,
-  /// or `null`. Falls back to the siman alone.
+  /// The companion line with the same heading path as [line], or `null`.
+  /// If the inner heading is missing, falls back to the outer heading.
   @visibleForTesting
   static int? sameSimanLine(
     List<TocEntry> primaryToc,
     int line,
-    List<TocEntry> companionToc,
-  ) {
-    final path = _simanIndex(primaryToc).locationAt(line);
+    List<TocEntry> companionToc, {
+    bool houseAndGate = false,
+  }) {
+    final indexes = houseAndGate ? _houseAndGateIndexes : _simanIndexes;
+    _SimanIndex index(List<TocEntry> toc) =>
+        indexes[toc] ??= _SimanIndex(toc, houseAndGate: houseAndGate);
+    final path = index(primaryToc).locationAt(line);
     if (path == null) return null;
-    final lines = _simanIndex(companionToc).linesByLocation;
+    final lines = index(companionToc).linesByLocation;
     return lines[path] ?? lines[(path.$1, null)];
   }
 
   static final _simanIndexes = Expando<_SimanIndex>();
-
-  static _SimanIndex _simanIndex(List<TocEntry> toc) =>
-      _simanIndexes[toc] ??= _SimanIndex(toc);
+  static final _houseAndGateIndexes = Expando<_SimanIndex>();
 
   void dispose() {
     _disposed = true;
@@ -241,13 +244,18 @@ class CompanionBookSync {
 }
 
 class _SimanIndex {
-  _SimanIndex(List<TocEntry> toc)
-    : _headings = flattenToc(toc)
+  _SimanIndex(List<TocEntry> toc, {required this.houseAndGate})
+    : _outerPrefix = houseAndGate ? 'הבית ' : 'סימן ',
+      _innerPrefix = houseAndGate ? 'השער ' : 'סעיף ',
+      _headings = flattenToc(toc)
         ..sort((a, b) {
           final order = a.index.compareTo(b.index);
           return order == 0 ? a.level.compareTo(b.level) : order;
         });
 
+  final bool houseAndGate;
+  final String _outerPrefix;
+  final String _innerPrefix;
   final List<TocEntry> _headings;
   late final linesByLocation = _indexLines();
 
@@ -255,7 +263,9 @@ class _SimanIndex {
     final lines = <(String, String?), int>{};
     for (final entry in _headings) {
       final label = entry.text.trim();
-      if (!label.startsWith('סימן ') && !label.startsWith('סעיף ')) continue;
+      if (!label.startsWith(_outerPrefix) && !label.startsWith(_innerPrefix)) {
+        continue;
+      }
       final location = _locationOf(entry);
       if (location != null) lines.putIfAbsent(location, () => entry.index);
     }
@@ -276,12 +286,19 @@ class _SimanIndex {
     return low == 0 ? null : _locationOf(_headings[low - 1]);
   }
 
-  static (String, String?)? _locationOf(TocEntry heading) {
-    String? seif;
+  /// "הבית השביעי: בית הנשים" בארוך הוא "הבית השביעי" בקצר.
+  String _outerLabel(String label) {
+    if (!houseAndGate) return label;
+    final colon = label.indexOf(':');
+    return colon < 0 ? label : label.substring(0, colon).trimRight();
+  }
+
+  (String, String?)? _locationOf(TocEntry heading) {
+    String? inner;
     for (TocEntry? entry = heading; entry != null; entry = entry.parent) {
       final label = entry.text.trim();
-      if (label.startsWith('סימן ')) return (label, seif);
-      if (label.startsWith('סעיף ')) seif ??= label;
+      if (label.startsWith(_outerPrefix)) return (_outerLabel(label), inner);
+      if (label.startsWith(_innerPrefix)) inner ??= label;
     }
     return null;
   }

@@ -43,12 +43,17 @@ class PersonalNotesSearchPage {
   PersonalNotesSearchPage({
     required Iterable<PersonalNotesSearchHit> hits,
     required this.total,
+    this.totalWithoutBookFilter,
     required this.offset,
     required this.revision,
   }) : hits = List.unmodifiable(hits);
 
   final List<PersonalNotesSearchHit> hits;
   final int total;
+
+  /// מניין עם אותם תנאי חיפוש פרט לסינון הספרים, אם התבקש.
+  final int? totalWithoutBookFilter;
+
   final int offset;
   final PersonalNotesSearchRevision revision;
 

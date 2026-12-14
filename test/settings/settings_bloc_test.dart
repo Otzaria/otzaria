@@ -235,7 +235,6 @@ void main() {
             isOfflineMode: mockSettings['isOfflineMode'] as bool? ?? false,
             softwareAndBookUpdatesEnabled:
                 mockSettings['softwareAndBookUpdatesEnabled'] as bool? ?? true,
-            enableHtmlLinks: mockSettings['enableHtmlLinks'] as bool? ?? true,
             personalNotesCollapsedByDefault:
                 mockSettings['personalNotesCollapsedByDefault'] as bool? ??
                 true,

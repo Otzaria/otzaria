@@ -64,6 +64,9 @@ WorkStatusItem? libraryUpdateWorkStatusItem(
       title: 'עדכון ספרייה',
       message: state.message,
       progress: _busyProgress(state),
+      closeTooltip: state.status == LibraryUpdateStatus.downloading
+          ? 'סגור את החלונית: ההורדה תמשיך לפעול'
+          : 'סגור את החלונית: העדכון ימשיך לפעול',
       chipLabel: chipLabel,
       collapseAfter: collapsible ? kLibraryCardCollapseAfter : null,
     );

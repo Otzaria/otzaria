@@ -29,6 +29,35 @@ Future<void> _settle(SemanticResultsBloc bloc) async {
 }
 
 void main() {
+  test('חיווי תקרת המועמדים נשמר בהמשך ומתאפס בחיפוש חדש', () async {
+    final source = FakeResultsSource(total: 100)
+      ..candidateWindowTruncated = true;
+    final bloc = buildResultsBloc(
+      source: source,
+      recorder: RecordingRecorder(),
+    );
+    addTearDown(bloc.close);
+    bloc.add(const SemanticSearchSubmitted(_options));
+    await _settle(bloc);
+    expect(bloc.state.candidateWindowTruncated, isTrue);
+
+    source.candidateWindowTruncated = false;
+    bloc.add(const SemanticMoreResultsRequested());
+    await _settle(bloc);
+    expect(bloc.state.items, hasLength(60));
+    expect(bloc.state.candidateWindowTruncated, isTrue);
+
+    bloc.add(SemanticSearchSubmitted(_options.copyWith(query: 'שאילתה חדשה')));
+    await _settle(bloc);
+    expect(bloc.state.items, hasLength(30));
+    expect(bloc.state.candidateWindowTruncated, isFalse);
+
+    source.candidateWindowTruncated = true;
+    bloc.add(const SemanticMoreResultsRequested());
+    await _settle(bloc);
+    expect(bloc.state.candidateWindowTruncated, isTrue);
+  });
+
   test('both pages display before feedback, then private and public opens use the original list', () async {
     final frame = Completer<void>();
     final source = FakeResultsSource(total: 4);

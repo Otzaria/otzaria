@@ -39,14 +39,28 @@ void main() {
     final db = sqlite3.sqlite3.open(path);
     db.execute(
       'INSERT INTO line (id, bookId, lineIndex, content, heRef) VALUES '
-      "(901, ?, 5, 'x', ?), (902, ?, 6, 'y', ?)",
-      [_bookId, '$_title א ב', _bookId, '$_title ג'],
+      "(901, ?, 5, 'x', ?), (902, ?, 6, 'y', ?), "
+      "(903, ?, 7, 'z', ?), (904, ?, 8, 'w', ?)",
+      [
+        _bookId,
+        '$_title א ב',
+        _bookId,
+        '$_title ג',
+        _bookId,
+        '$_title ה, א',
+        _bookId,
+        '$_title ה, ב',
+      ],
     );
-    db.execute("INSERT INTO tocText (id, text) VALUES (901, 'ג')");
+    db.execute(
+      "INSERT INTO tocText (id, text) VALUES "
+      "(901, 'ג'), (903, 'דף ה.'), (904, 'דף ה:')",
+    );
     db.execute(
       'INSERT INTO tocEntry (id, bookId, parentId, textId, level, lineId) '
-      'VALUES (901, ?, NULL, 901, 1, 902)',
-      [_bookId],
+      'VALUES (901, ?, NULL, 901, 1, 902), '
+      '(903, ?, NULL, 903, 1, 903), (904, ?, NULL, 904, 1, 904)',
+      [_bookId, _bookId, _bookId],
     );
     db.execute("INSERT INTO book_acronym (bookId, term) VALUES (?, 'זזז')", [
       _bookId,
@@ -55,6 +69,12 @@ void main() {
       db.execute('INSERT INTO line_ref VALUES (?, ?, 5)', [
         _bookId,
         refKeyHash(buildRefKey('א ב')!),
+      ]);
+      db.execute('INSERT INTO line_ref VALUES (?, ?, 7), (?, ?, 8)', [
+        _bookId,
+        refKeyHash(buildRefKey('ה א')!),
+        _bookId,
+        refKeyHash(buildRefKey('ה ב')!),
       ]);
     } else {
       db.execute('DROP TABLE line_ref');
@@ -148,6 +168,25 @@ void main() {
       results.where((r) => r.isSourceLine).map((r) => r.segment),
       [5],
     );
+  });
+
+  test('סימן עמוד לא פותר פסוק דרך line_ref; TOC עדיין נמצא', () async {
+    await attach(createDb(withLineRef: true));
+    final repo = buildRepo();
+    for (final (query, toc) in [
+      ('$_title ה.', '$_title דף ה.'),
+      ('$_title ה:', '$_title דף ה:'),
+    ]) {
+      final results = attachedOnly(
+        await repo.findRefs(query, includePersonalBooks: true),
+      );
+      expect(results.where((r) => r.isSourceLine), isEmpty, reason: query);
+      expect(results.map((r) => r.reference), contains(toc), reason: query);
+    }
+    final verse = attachedOnly(
+      await repo.findRefs('$_title ה א', includePersonalBooks: true),
+    );
+    expect(verse.where((r) => r.isSourceLine).single.segment, 7);
   });
 
   test('בלי line_ref — אין שורה מדויקת, ותוכן העניינים עדיין נמצא', () async {

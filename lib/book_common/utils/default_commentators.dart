@@ -8,6 +8,7 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/migration/database/book_read.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/settings/services/category_commentators_service.dart';
@@ -170,6 +171,13 @@ class DefaultCommentators {
     List<String>? baseCommentators,
   }) async {
     if (availableCommentators.isEmpty) return const [];
+    final migration = DataRepository.activeCategorySettingsMigration;
+    if (migration != null &&
+        CategoryCommentatorsService.hasLegacySettingsFor(
+          bookCategoriesSource(book),
+        )) {
+      await migration;
+    }
     if (CategoryCommentatorsService.loadsAll(bookCategoriesSource(book))) {
       return List<String>.from(availableCommentators);
     }

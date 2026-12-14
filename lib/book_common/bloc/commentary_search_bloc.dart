@@ -161,11 +161,13 @@ class CommentarySearchBloc
         content = '';
       }
       if (isClosed || generation != _generation) return;
+      // הקטע נבנה באותו כלל התאמה שבו נספרו ההתאמות (issue #7100).
+      final partialWordMatch = !isNote || request.notesPartialWordMatch;
       final count = countCommentarySearchMatches(
         content: content,
         query: request.query,
         displayProfile: request.displayProfile,
-        partialWordMatch: !isNote || request.notesPartialWordMatch,
+        partialWordMatch: partialWordMatch,
       );
       add(
         CommentarySearchReported(
@@ -178,7 +180,7 @@ class CommentarySearchBloc
                     content: content,
                     query: request.query,
                     displayProfile: request.displayProfile,
-                    partialWordMatch: isNote && request.notesPartialWordMatch,
+                    partialWordMatch: partialWordMatch,
                   ),
                 ]
               : const [],

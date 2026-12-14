@@ -9,7 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/external_tab_drag.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
-import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
 import 'package:otzaria/navigation/view/tab_thumbnail_tooltip.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -166,7 +165,7 @@ class ReadingTabStrip extends StatefulWidget {
 
 class _ReadingTabStripState extends State<ReadingTabStrip> {
   late _TabStripGeometry _geometry;
-  late final _thumbnails = TabThumbnailCache(capture: _captureThumbnail);
+  late final _thumbnails = AppWindowKeys.of(context).tabThumbnails;
 
   /// מיקום ההכנסה הנוכחי בטווח `0..tabs.length`, או `null` כשאין גרירה מעל.
   final ValueNotifier<int?> _insertIndex = ValueNotifier(null);
@@ -281,37 +280,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
         : null;
   }
 
-  Future<ui.Image?> _captureThumbnail(Object tab) async {
-    final boundaries = AppWindowKeys.of(context).tabContentBoundaries;
-    final key = boundaries.maybeKeyFor(tab);
-    final boundary = key?.currentContext?.findRenderObject();
-    if (key == null ||
-        boundary is! RenderTabContentBoundary ||
-        !boundary.canCapture ||
-        !boundary.hasSize ||
-        boundary.size.isEmpty) {
-      return null;
-    }
-    final ratio =
-        math.min(
-          kMiniPreviewWidth / boundary.size.width,
-          kMiniPreviewMaxHeight / boundary.size.height,
-        ) *
-        math.min(MediaQuery.devicePixelRatioOf(context), 2);
-    final image = await boundary.toImage(pixelRatio: ratio);
-    if (!mounted ||
-        !identical(
-          AppWindowKeys.of(context).tabContentBoundaries,
-          boundaries,
-        ) ||
-        !identical(boundaries.maybeKeyFor(tab), key) ||
-        !identical(key.currentContext?.findRenderObject(), boundary)) {
-      image.dispose();
-      return null;
-    }
-    return image;
-  }
-
   void _refreshThumbnail(Object tab) {
     // צילום חסר אינו פוגע בכותרת או בניווט.
     unawaited(_thumbnails.refresh(tab).catchError((Object _) {}));
@@ -341,7 +309,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     _autoScrollTimer?.cancel();
     _scrollController.dispose();
     _insertIndex.dispose();
-    _thumbnails.dispose();
     super.dispose();
   }
 
@@ -626,6 +593,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                     extent: widget.widths[i],
                     crossExtent: widget.crossExtent,
                     requireLongPress: widget.requireLongPressToDrag,
+                    draggable: widget.tabs.length > 1,
                     touchDrag: _touchDrag,
                     touchDragAffinity: widget.scrollable
                         ? (isVertical ? Axis.horizontal : Axis.vertical)
@@ -749,6 +717,10 @@ class _DraggableTab extends StatefulWidget {
   final double extent;
   final double? crossExtent;
   final bool requireLongPress;
+
+  /// כרטיסיה יחידה אינה נגררת: אין מה לסדר, ושחרורה מחוץ לחלון משאיר חלון
+  /// ריק.
+  final bool draggable;
   final _TouchTabDragSession touchDrag;
   final Axis? touchDragAffinity;
 
@@ -778,6 +750,7 @@ class _DraggableTab extends StatefulWidget {
     required this.extent,
     required this.crossExtent,
     required this.requireLongPress,
+    required this.draggable,
     required this.touchDrag,
     required this.touchDragAffinity,
     required this.stripColor,
@@ -914,9 +887,8 @@ class _DraggableTabState extends State<_DraggableTab> {
 
     // המוק נמדד לפי אזור התוכן, ולא לפי החלון הרחב ממנו.
     final contentBox =
-        AppWindowKeys.of(
-              context,
-            ).windowContentBoundary.currentContext?.findRenderObject()
+        AppWindowKeys.of(context).windowContentBoundary.currentContext
+                ?.findRenderObject()
             as RenderBox?;
     final size = contentBox != null && contentBox.hasSize
         ? contentBox.size
@@ -995,10 +967,12 @@ class _DraggableTabState extends State<_DraggableTab> {
     // קיים רק בזמן הגרירה, והצילום נדרש **ברגע** שהיא מתחילה.
     final child = RepaintBoundary(
       key: _boundaryKey,
-      child: widget.requireLongPress
+      child: widget.requireLongPress && widget.draggable
           ? ContextMenuLongPressOwner(child: widget.child)
           : widget.child,
     );
+
+    if (!widget.draggable) return child;
 
     // הכרטיסיה נשארת במקומה מעומעמת ולא נעלמת: היעלמותה הייתה משנה את חלוקת
     // המידות באמצע הגרירה ומזיזה את שאר הכרטיסיות תחת הסמן.
@@ -1347,11 +1321,7 @@ class _TabDragFeedback extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: content == null
                 ? SizedBox(width: width, height: height, child: child)
-                : _MiniWindow(
-                    content: content,
-                    tabWidth: width,
-                    tab: child,
-                  ),
+                : _MiniWindow(content: content, tabWidth: width, tab: child),
           ),
         ),
       ),

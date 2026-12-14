@@ -115,6 +115,75 @@ void main() {
     expect(tools, 'ALT + M');
   });
 
+  testWidgets('שלבי הקריאה מציגים את הקיצור שהוגדר להם', (tester) async {
+    await Settings.setValue<String>('key-shortcut-toggle-nav-pane', 'alt+n');
+    // מפתח ישן של "חיפוש בספר הפתוח" נשמר תחת השם הקודם.
+    await Settings.setValue<String>('key-shortcut-search-in-book', 'alt+f');
+
+    final texts = <TourShortcutHint, String?>{};
+    await tester.pumpWidget(
+      Builder(
+        builder: (context) {
+          for (final hint in [
+            TourShortcutHint.library,
+            TourShortcutHint.navPane,
+            TourShortcutHint.commentatorsPane,
+            TourShortcutHint.addBookmark,
+            TourShortcutHint.bookSearch,
+          ]) {
+            texts[hint] = tourShortcutText(context, hint);
+          }
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+
+    expect(texts[TourShortcutHint.library], 'CTRL + L');
+    expect(texts[TourShortcutHint.navPane], 'ALT + N');
+    expect(texts[TourShortcutHint.commentatorsPane], 'CTRL + SHIFT + C');
+    expect(texts[TourShortcutHint.addBookmark], 'CTRL + B');
+    expect(texts[TourShortcutHint.bookSearch], 'ALT + F');
+  });
+
+  testWidgets('קיצור שבוטל לא משאיר שורת "קיצור:" ריקה בגוף השלב', (
+    tester,
+  ) async {
+    await Settings.setValue<String>('key-shortcut-toggle-nav-pane', '');
+    final tocStep = TourSteps.build(
+      libraryLoaded: true,
+    ).firstWhere((step) => step.id == 'toc');
+
+    late String hebrew;
+    late String english;
+    await tester.pumpWidget(
+      Column(
+        children: [
+          Builder(
+            builder: (context) {
+              hebrew = tourBodyText(context, tocStep.body, tocStep.shortcut);
+              return const SizedBox.shrink();
+            },
+          ),
+          SettingsTextScope(
+            language: SettingsLanguage.english,
+            child: Builder(
+              builder: (context) {
+                english = tourBodyText(context, tocStep.body, tocStep.shortcut);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+
+    expect(hebrew, isNot(contains('קיצור')));
+    expect(hebrew, isNot(contains('{shortcut}')));
+    expect(english, isNot(contains('Shortcut')));
+    expect(english, isNot(contains('{shortcut}')));
+    expect(english, endsWith('with all perakim.'));
+  });
+
   testWidgets('תוויות הקיצורים מתורגמות לשפת ההגדרות', (tester) async {
     late String navigation;
     await tester.pumpWidget(

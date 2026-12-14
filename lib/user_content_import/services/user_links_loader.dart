@@ -322,6 +322,7 @@ Link _mergeDisplayLink(List<Link> links, {List<Link>? plain}) {
     heRefEnd: targetRange == null ? best.heRefEnd : targetRange.heRefEnd,
     index2End: targetRange?.index2End,
     baseProvenance: best.baseProvenance,
+    declaredBase: best.declaredBase,
   );
 }
 

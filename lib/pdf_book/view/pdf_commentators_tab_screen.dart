@@ -9,6 +9,7 @@ import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/pdf_book/utils/pdf_commentary_visibility.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -49,6 +50,7 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/widgets/layout/reading_area_width.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 /// ערך מיוחד ל-_selectedParagraphIdx שמשמעו "כל הכותרת" (כל המפרשים בקטע),
 /// במקביל ל-_kAllChapter בכרטסיית הטקסט.
@@ -630,11 +632,18 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     final visibility = await PdfCommentaryVisibility.current();
     if (!mounted || generation != _visibilityLoadGeneration) return;
     final commentatorsSet = <String>{};
+    final targetsByTitle = <String, Set<LinkTargetIdentity>>{};
     for (final link in widget.tab.sourceTab.links) {
       if (visibility.allowsLink(link) &&
           LinkTypes.isDependentTextLink(link.connectionType)) {
         final title = utils.getTitleFromPath(link.path2);
         commentatorsSet.add(title);
+        if (link.targetBookId case final int bookId) {
+          (targetsByTitle[title] ??= {}).add((
+            source: link.targetSource,
+            bookId: bookId,
+          ));
+        }
       }
     }
     final available = commentatorsSet.toList();
@@ -644,6 +653,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       available,
       sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
       source: widget.tab.sourceTab.book.source,
+      targetsByTitle: targetsByTitle,
       sourceByTitle: {
         for (final link in widget.tab.sourceTab.links.where(
           visibility.allowsLink,
@@ -816,6 +826,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
         onPrevMinor: _navigateToPrevParagraph,
         onNextMinor: _navigateToNextParagraph,
         onNextMajor: _navigateToNextHeading,
+        onToggleAllExpanded: () => _panelKey.currentState?.toggleAllExpanded(),
       ),
       child: Scaffold(
         body: AppTopBarLayout(
@@ -1001,6 +1012,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
   Future<void> _addBookmark(BuildContext context) async {
     final source = widget.tab.sourceTab;
     final bookmarkBloc = context.read<BookmarkBloc>();
+    final workspaceId = activeWorkspaceIdOf(context);
     final book = source.book;
     final selected = _selectedHeading;
     final heading = (selected?.key ?? source.currentTitle.value).trim();
@@ -1021,6 +1033,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       index: page,
       commentatorsToShow: commentators,
       pdfCommentatorsHeading: heading.isEmpty ? null : heading,
+      workspaceId: workspaceId,
     );
     UiSnack.show(
       added ? NotesMessages.bookmarkAdded : NotesMessages.bookmarkAlreadyExists,

@@ -46,6 +46,7 @@ class BookOpenCoordinator {
     String searchQuery, {
     bool ignoreHistory = false,
     bool explicitIndex = false,
+    int? fallbackIndex,
     bool requiresStableLayout = false,
     String? pinpointHighlight,
     bool markSection = false,
@@ -55,6 +56,7 @@ class BookOpenCoordinator {
     bool insertAdjacent = false,
     List<String>? initialCommentators,
     bool navigateToPositionIfReused = false,
+    bool reuseOnlyAtSameLocation = false,
     bool inSidePane = false,
     ExternalBookMatches? externalMatches,
     bool navigate = true,
@@ -67,6 +69,7 @@ class BookOpenCoordinator {
       searchQuery,
       ignoreHistory: ignoreHistory,
       explicitIndex: explicitIndex,
+      fallbackIndex: fallbackIndex,
       requiresStableLayout: requiresStableLayout,
       pinpointHighlight: pinpointHighlight,
       markSection: markSection,
@@ -81,6 +84,7 @@ class BookOpenCoordinator {
       tab,
       insertAdjacent: insertAdjacent,
       navigateToPositionIfReused: index != null && navigateToPositionIfReused,
+      reuseOnlyAtSameLocation: reuseOnlyAtSameLocation,
       matchBookOnly: index == null,
       inSidePane: inSidePane,
       navigate: navigate,
@@ -98,6 +102,7 @@ class BookOpenCoordinator {
     OpenedTab tab, {
     bool insertAdjacent = false,
     bool navigateToPositionIfReused = false,
+    bool reuseOnlyAtSameLocation = false,
     bool matchBookOnly = false,
     bool inSidePane = false,
     bool navigate = true,
@@ -121,6 +126,7 @@ class BookOpenCoordinator {
       targetPane: targetPane,
       insertAdjacent: insertAdjacent,
       navigateToPositionIfReused: navigateToPositionIfReused,
+      reuseOnlyAtSameLocation: reuseOnlyAtSameLocation,
       matchBookOnly: matchBookOnly,
     );
     tabsBloc.add(
@@ -147,6 +153,7 @@ class BookOpenCoordinator {
     String searchQuery, {
     bool ignoreHistory = false,
     bool explicitIndex = false,
+    int? fallbackIndex,
     bool requiresStableLayout = false,
     String? pinpointHighlight,
     bool markSection = false,
@@ -199,7 +206,7 @@ class BookOpenCoordinator {
             explicitIndex ||
             index != defaultIndex);
     final initialIndex = useHistoryPosition
-        ? (lastOpened?.index ?? defaultIndex)
+        ? (lastOpened?.index ?? fallbackIndex ?? defaultIndex)
         : index;
     // סמנטיקה של [initialCommentators]:
     //   null   → ברירת מחדל: נופלים להיסטוריה (commentatorsToShow).

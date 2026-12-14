@@ -30,43 +30,74 @@ final _sourceNormalizationRegex = RegExp(r'[-_\s]');
 /// נכס הלוגו של "ים החכמה" — לוגו צבעוני, מוצג בצבעיו המקוריים.
 const String kYamHaHachmaLogoAsset = 'assets/logo_books/yam_hahachma.svg';
 
+/// לוגואים שמוצגים בצבעיהם המקוריים; כל השאר נצבעים בצבע הטקסט, כך שנראים
+/// היטב גם בערכת נושא כהה (כמו בהגדרות → אודות).
+const _originalColorLogos = {
+  kYamHaHachmaLogoAsset,
+  'assets/logo_books/ToratEmet.svg',
+  'assets/logo_books/Orayta.svg',
+  'assets/logo_books/wikisource.svg',
+  'assets/logo_books/hameshiv.svg',
+};
+
 // מיפוי שמות המקורות לטקסט בעברית, קישור ולוגו (ללא כפילויות).
-// logo ריק = אין לוגו להצגה; לוגו מוצג רק כשהמקור מחייב קרדיט חזותי.
+// logo ריק = אין לוגו למקור. תמונות הלוגו ב-assets/logo_books.
 const _sourceMappings = {
-  'sefaria': (text: 'ספריא', url: 'https://www.sefaria.org/texts', logo: ''),
+  'sefaria': (
+    text: 'ספריא',
+    url: 'https://www.sefaria.org/texts',
+    logo: 'assets/logo_books/safria.svg',
+  ),
   'benyehuda': (text: 'פרוייקט בן י.', url: 'https://benyehuda.org/', logo: ''),
   'dicta': (
     text: 'ספריית דיקטה',
     url: 'https://library.dicta.org.il/',
-    logo: '',
+    logo: 'assets/logo_books/dicta.svg',
   ),
-  'onyourway': (text: 'ובלכתך בדרך', url: 'https://mobile.tora.ws/', logo: ''),
+  'onyourway': (
+    text: 'ובלכתך בדרך',
+    url: 'https://mobile.tora.ws/',
+    logo: 'assets/logo_books/OnYourWay.svg',
+  ),
   'orayta': (
     text: 'אורייתא',
     url: 'https://github.com/MosheWagner/Orayta-Books',
-    logo: '',
+    logo: 'assets/logo_books/Orayta.svg',
   ),
-  'tashma': (text: 'תא שמע', url: 'https://tashma.co.il/', logo: ''),
-  'pninim': (text: 'פנינים', url: 'https://pninim.org/', logo: ''),
+  'tashma': (
+    text: 'תא שמע',
+    url: 'https://tashma.co.il/',
+    logo: 'assets/logo_books/tashma.svg',
+  ),
+  'pninim': (
+    text: 'פנינים',
+    url: 'https://pninim.org/',
+    logo: 'assets/logo_books/pninim.svg',
+  ),
   'wikisource': (
     text: 'ויקיטקסט',
     url: 'https://he.wikisource.org/wiki',
-    logo: '',
+    logo: 'assets/logo_books/wikisource.svg',
   ),
   'wikijewishbooks': (
     text: 'אוצר הספרים היהודי השיתופי',
     url: 'https://wiki.jewishbooks.org.il/',
-    logo: '',
+    logo: 'assets/logo_books/JewishBook.svg',
   ),
   'nationallibrary': (
     text: 'יד הרמב"ם',
     url: 'https://fjms.genizah.org/',
-    logo: '',
+    logo: 'assets/logo_books/friedberg.svg',
   ),
   'toratemet': (
     text: 'תורת אמת',
     url: 'https://www.toratemetfreeware.com/index.html',
-    logo: '',
+    logo: 'assets/logo_books/ToratEmet.svg',
+  ),
+  'hameshiv': (
+    text: 'המשיב',
+    url: 'https://hameshiv.com',
+    logo: 'assets/logo_books/hameshiv.svg',
   ),
   // רישיון "ים החכמה" מחייב להציג את שם המאגר, הלוגו וקישור אליו
   // בכל מקום שבו מוצג מקור הספר.
@@ -84,7 +115,7 @@ const _sourceMappings = {
   'beitaharonveyisrael': (
     text: 'מכון בית אהרן וישראל',
     url: 'https://machon.co.il/',
-    logo: '',
+    logo: 'assets/logo_books/machon.svg',
   ),
   'unknown': (text: 'מקור לא ידוע', url: '', logo: ''),
 };
@@ -326,7 +357,7 @@ Widget _buildBookDetailsContent(
       ),
     if (information.categories != null)
       DetailsInfoSection(
-        title: 'קטגוריות:',
+        title: 'מדף:',
         icon: FluentIcons.folder_24_regular,
         value: information.categories!,
       ),
@@ -475,8 +506,7 @@ Future<void> _openInOtzar(ExternalLibraryBook book) async {
   }
 }
 
-/// שם המקור כפי שמוצג למשתמש: לוגו (למקורות שהרישיון שלהם מחייב קרדיט חזותי),
-/// שם המאגר, והכל לחיץ כקישור לאתר המקור כשקיים.
+/// שם המקור כפי שמוצג למשתמש: לוגו, שם המאגר, והכל לחיץ כקישור לאתר המקור כשקיים.
 class _SourceCredit extends StatelessWidget {
   const _SourceCredit({required this.info});
 
@@ -497,19 +527,13 @@ class _SourceCredit extends StatelessWidget {
       style: hasUrl ? AppInlineLink.styleOf(context) : null,
     );
 
-    // הלוגו מוצג בצבעיו המקוריים (ללא colorFilter), ולכן נראה זהה
-    // במצב בהיר ובמצב כהה ובכל הפלטפורמות.
     final content = info.logo.isEmpty
         ? label
         : Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              SvgPicture.asset(
-                info.logo,
-                height: 36,
-                semanticsLabel: info.text,
-              ),
+              _SourceLogo(logo: info.logo, semanticsLabel: info.text),
               const SizedBox(width: 8),
               Flexible(child: label),
             ],
@@ -517,6 +541,29 @@ class _SourceCredit extends StatelessWidget {
 
     if (!hasUrl) return content;
     return InkWell(onTap: _openSource, child: content);
+  }
+}
+
+/// לוגו מקור בצבעיו המקוריים, או בצבע הטקסט (ראו [_originalColorLogos]).
+class _SourceLogo extends StatelessWidget {
+  const _SourceLogo({required this.logo, required this.semanticsLabel});
+
+  final String logo;
+  final String semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return SvgPicture.asset(
+      logo,
+      height: 36,
+      semanticsLabel: semanticsLabel,
+      colorFilter: _originalColorLogos.contains(logo)
+          ? null
+          : ColorFilter.mode(
+              Theme.of(context).colorScheme.onSurface,
+              BlendMode.srcIn,
+            ),
+    );
   }
 }
 
@@ -597,7 +644,44 @@ int? _endOfLead(String lead, String full) {
   return null;
 }
 
-/// תיאור הספר בלי כותרות: הקצר מודגש, ואחריו (בפסקה חדשה) המשך הארוך.
+/// גודל מה שבסוגריים עגולים וגודל ההמשך והמרובעים, יחסית לגודל התיאור.
+const _roundScale = 0.78;
+const _bracketScale = 0.92;
+
+final _parenthetical = RegExp(r'\([^()]*\)|\[[^\[\]]*\]');
+
+/// קטעי טקסט של תיאור: מה שבסוגריים עגולים מוקטן ועמום, ומה שבמרובעים מוקטן
+/// מעט. אף אחד מהם אינו מודגש.
+List<InlineSpan> descriptionSpans(
+  String text,
+  double fontSize,
+  Color mutedColor,
+) {
+  final spans = <InlineSpan>[];
+  var from = 0;
+  for (final match in _parenthetical.allMatches(text)) {
+    if (match.start > from) {
+      spans.add(TextSpan(text: text.substring(from, match.start)));
+    }
+    final round = text[match.start] == '(';
+    spans.add(
+      TextSpan(
+        text: match.group(0),
+        style: TextStyle(
+          fontSize: fontSize * (round ? _roundScale : _bracketScale),
+          fontWeight: FontWeight.normal,
+          color: round ? mutedColor : null,
+        ),
+      ),
+    );
+    from = match.end;
+  }
+  if (from < text.length) spans.add(TextSpan(text: text.substring(from)));
+  return spans;
+}
+
+/// תיאור הספר בלי כותרות: הקצר בהדגשה מעודנת (כמו ערכי שורות הפרטים), ואחריו
+/// (בפסקה חדשה) המשך הארוך בכתב מוקטן מעט.
 class _MergedDescriptionSection extends StatelessWidget {
   const _MergedDescriptionSection({required this.lead, required this.rest});
 
@@ -606,6 +690,8 @@ class _MergedDescriptionSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const restSize = AppTokens.fontMD * _bracketScale;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceSMD),
       child: Text.rich(
@@ -613,14 +699,28 @@ class _MergedDescriptionSection extends StatelessWidget {
           style: TextStyle(
             fontSize: AppTokens.fontMD,
             height: 1.4,
-            color: Theme.of(context).colorScheme.onSurface,
+            color: scheme.onSurface,
           ),
           children: [
             TextSpan(
-              text: lead,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+              children: descriptionSpans(
+                lead,
+                AppTokens.fontMD,
+                scheme.onSurfaceVariant,
+              ),
             ),
-            if (rest.isNotEmpty) TextSpan(text: '\n\n$rest'),
+            if (rest.isNotEmpty) ...[
+              const TextSpan(text: '\n\n'),
+              TextSpan(
+                style: const TextStyle(fontSize: restSize),
+                children: descriptionSpans(
+                  rest,
+                  restSize,
+                  scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -671,7 +771,7 @@ class _TashmaCopyrightNoticeState extends State<_TashmaCopyrightNotice> {
 
   @override
   Widget build(BuildContext context) {
-    return Text.rich(
+    final notice = Text.rich(
       TextSpan(
         children: [
           const TextSpan(text: 'כל הזכויות שמורות ל'),
@@ -687,6 +787,17 @@ class _TashmaCopyrightNoticeState extends State<_TashmaCopyrightNotice> {
           ),
         ],
       ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _SourceLogo(
+          logo: 'assets/logo_books/tashma.svg',
+          semanticsLabel: 'תא שמע',
+        ),
+        const SizedBox(width: 8),
+        Flexible(child: notice),
+      ],
     );
   }
 }

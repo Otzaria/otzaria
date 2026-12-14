@@ -596,7 +596,7 @@ class _RtlTextFieldState extends State<RtlTextField> {
         );
         if (step != null) {
           if (step.useNativeWord) {
-            // בטווח מעורב או LTR שנגלש נשמרת פעולת המילה המקורית.
+            // במילה LTR שנגלשת נשמרת פעולת המילה המקורית.
             final index =
                 (selection.affinity == TextAffinity.downstream
                         ? selection.extentOffset
@@ -727,7 +727,9 @@ class _RtlTextFieldState extends State<RtlTextField> {
           ),
         )
         .any((part) => part.direction != box.direction);
-    if (mixedWord) return (position: position, useNativeWord: true);
+    // פעולת המילה המובנית לוגית ולכן במילה מעורבת (מספר ליד אות, "5%") היא
+    // מקפיצה את הסמן לצד ההפוך; צועדים גרפמה אחת (issue #7129).
+    if (mixedWord) return (position: position, useNativeWord: false);
 
     final offset = forward
         ? chars.getLeadingTextBoundaryAt(limit)!
@@ -748,6 +750,8 @@ class _RtlTextFieldState extends State<RtlTextField> {
     TextPosition caret,
     bool toRight,
   ) {
+    final text = _boundController.text;
+    final chars = CharacterBoundary(text);
     final from = _caretPoint(render, caret);
     final lineHeight = render.preferredLineHeight;
     final hit = render.getPositionForPoint(
@@ -757,17 +761,25 @@ class _RtlTextFieldState extends State<RtlTextField> {
     );
     // בעוקף שבירת השורה המיקום עשוי ליפול בין \r ל-\n — חוזרים לתחילת הגרפמה.
     final edge = TextPosition(
-      offset: CharacterBoundary(
-        _boundController.text,
-      ).getLeadingTextBoundaryAt(hit.offset)!,
+      offset: chars.getLeadingTextBoundaryAt(hit.offset)!,
       affinity: hit.affinity,
     );
     if ((_caretPoint(render, edge).dy - from.dy).abs() < 0.5) return null;
+    // בשורה האחרונה הריקה getLineAtOffset מחזיר את השורה שלפניה.
+    if (edge.offset == text.length && text.endsWith('\n')) {
+      return edge;
+    }
     // בוחרים תיבה קיצונית בשאילתה אחת; נקודה מחוץ לטקסט אינה אמינה.
     final line = render.getLineAtOffset(edge);
+    // מדלגים על גרפמת השבירה לפני בחירת התיבה החזותית.
+    final lineEnd = chars.getLeadingTextBoundaryAt(line.end)!;
+    final contentEnd =
+        lineEnd > line.start && text.codeUnitAt(lineEnd - 1) == 10
+        ? chars.getLeadingTextBoundaryAt(lineEnd - 1)!
+        : lineEnd;
     ui.TextBox? outer;
     for (final box in render.getBoxesForSelection(
-      TextSelection(baseOffset: line.start, extentOffset: line.end),
+      TextSelection(baseOffset: line.start, extentOffset: contentEnd),
     )) {
       if (box.left == box.right) continue;
       if (outer == null ||
@@ -787,11 +799,11 @@ class _RtlTextFieldState extends State<RtlTextField> {
     );
     final after =
         edgeHit.affinity == TextAffinity.downstream &&
-        edgeHit.offset < _boundController.text.length;
+        edgeHit.offset < text.length;
     if (!after && edgeHit.offset == 0) return edge;
-    final grapheme = CharacterBoundary(
-      _boundController.text,
-    ).getTextBoundaryAt(after ? edgeHit.offset : edgeHit.offset - 1);
+    final grapheme = chars.getTextBoundaryAt(
+      after ? edgeHit.offset : edgeHit.offset - 1,
+    );
     final forward = (outer.direction == TextDirection.ltr) != toRight;
     return TextPosition(
       offset: forward ? grapheme.end : grapheme.start,

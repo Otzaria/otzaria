@@ -842,6 +842,7 @@ void main() {
           'hwnd': view.handle.hwnd,
           'inWorkArea': true,
           'atTaskbarEdge': true,
+          'moveLoop': true,
         };
         final drag = CrossWindowTabDrag(inProcess: drops)
           ..begin(tab, colors, tabsBloc: source);
@@ -873,6 +874,7 @@ void main() {
           'hwnd': 4242,
           'inWorkArea': true,
           'atTaskbarEdge': true,
+          'moveLoop': true,
         };
         final drag = CrossWindowTabDrag(inProcess: drops)
           ..begin(tab, colors, tabsBloc: source);
@@ -901,6 +903,7 @@ void main() {
         'snapped': true,
         'hwnd': 4242,
         'atTaskbarEdge': true,
+        'moveLoop': true,
       };
       final drag = CrossWindowTabDrag(inProcess: drops)
         ..begin(tab, colors, tabsBloc: source);
@@ -955,6 +958,7 @@ void main() {
         'y': 1031,
         'inWorkArea': true,
         'atTaskbarEdge': true,
+        'moveLoop': true,
       };
       final drag = CrossWindowTabDrag(inProcess: drops)
         ..begin(tab, colors, tabsBloc: source, cancelDrag: () => cancelled++);
@@ -980,7 +984,11 @@ void main() {
       final source = _RecordingTabsBloc();
       final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
       runner.target = {'isSelf': false, 'isShellTray': false};
-      runner.systemDrag = {'snapped': true, 'atTaskbarEdge': true};
+      runner.systemDrag = {
+        'snapped': true,
+        'atTaskbarEdge': true,
+        'moveLoop': true,
+      };
       final drag = CrossWindowTabDrag(inProcess: drops)
         ..begin(tab, colors, tabsBloc: source);
 

@@ -122,6 +122,8 @@ int _stableStyleIndex(String title) {
 /// [decorateBeforePointMarkers] מוסיף תגיות בלבד, לפני הוספת טקסט הציונים.
 /// [splitRangesAtPointMarkers] שומר על קישורי נקודה וטווח נפרדים בחפיפה.
 /// [sourceRawLine] מאפשר למדוד עוגן גולמי לפני הוספת תגיות ששמרו על הטקסט הגלוי.
+/// [rangeHref] — להעתקה: עוגן-טווח נעטף ב-`<a href>` ליעד שהוא מחזיר, וטווח
+/// שאין לו יעד (null) אינו נעטף.
 String injectLinkAnchorMarkers({
   required String rawLine,
   String? sourceRawLine,
@@ -134,6 +136,7 @@ String injectLinkAnchorMarkers({
   bool splitRangesAtPointMarkers = false,
   List<BookNote> notes = const [],
   int? note,
+  String? Function(Link link)? rangeHref,
 }) {
   final points = <({int at, int order, String html})>[];
   final ranges = <HtmlWrapRange>[];
@@ -175,6 +178,8 @@ String injectLinkAnchorMarkers({
           ? null
           : (link.anchorOffsetsAreRaw ? toVisible(end) : end);
       if (end != null && end > span.start) {
+        final copyHref = rangeHref?.call(link);
+        if (rangeHref != null && copyHref == null) continue;
         // רק כשיש טווח בפועל: סמני נקודה אינם צריכים מפת תווים.
         final bounds = rangeBounds ??= _rangeBounds(
           anchorLinks,
@@ -211,8 +216,10 @@ String injectLinkAnchorMarkers({
             HtmlWrapRange(
               start: rawStart,
               end: rawEnd,
-              openTag: '<$tag class="link-anchor-range"$href>',
-              closeTag: '</$tag>',
+              openTag: copyHref != null
+                  ? '<a href="$copyHref">'
+                  : '<$tag class="link-anchor-range"$href>',
+              closeTag: copyHref != null ? '</a>' : '</$tag>',
               // עטיפה של סמן הערה בתוך קישור ציטוט מציירת אותו פעמיים.
               exclusions: _isLinkerLink(link)
                   ? (noteMarkers ??= _noteMarkerRegExp

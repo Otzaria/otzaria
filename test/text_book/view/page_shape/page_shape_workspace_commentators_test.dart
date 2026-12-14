@@ -80,7 +80,7 @@ void main() {
       await PageShapeSettingsManager.saveConfiguration(
         book,
         {'left': 'מגן אברהם'},
-        saveToCategory: 'שולחן ערוך',
+        saveToCategory: 'הלכה, שולחן ערוך',
       );
       await PageShapeSettingsManager.saveConfiguration(
         book,

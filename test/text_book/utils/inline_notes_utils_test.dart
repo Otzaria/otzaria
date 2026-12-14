@@ -354,6 +354,42 @@ void main() {
     });
   });
 
+  group('bookNotesForExport', () {
+    test('השורה בלי גופי ההערות, וכל הערה עם הסימן שלה', () {
+      const input =
+          'א<sup>1</sup><i class="footnote">ראשונה</i>, '
+          'ב<sup>2</sup><i class="footnote">שנייה</i>. ג<i class="footnote">בלי סימן</i>';
+      final notes = bookNotesForExport(input);
+      expect(
+        stripBookNotesForExport(input, notes),
+        'א<sup>1</sup>, ב<sup>2</sup>. ג',
+      );
+      expect(notes.map((note) => bookNotePlainText(input, note)), [
+        '1 ראשונה',
+        '2 שנייה',
+        'בלי סימן',
+      ]);
+    });
+
+    test('סמן עטוף בתגים (נתינת הדורות) — ההערה עם הסימן שלה', () {
+      const input =
+          'וחווה<span><small><sup class="footnote-marker">1</sup></small></span>'
+          '<i class="footnote">ביום השישי</i> – א׳';
+      final notes = bookNotesForExport(input);
+      expect(
+        stripBookNotesForExport(input, notes),
+        isNot(contains('ביום השישי')),
+      );
+      expect(bookNotePlainText(input, notes.single), '1 ביום השישי');
+    });
+
+    test('שורה בלי הערות — כפי שהיא', () {
+      const input = 'שורה <i>רגילה</i>';
+      expect(identical(stripBookNotesForExport(input), input), isTrue);
+      expect(bookNotesForExport(input), isEmpty);
+    });
+  });
+
   group('stripInlineNotesFromHeading', () {
     test('מסיר הערה מקוננת בשלמותה ושומר עיצוב וטקסט שסביבה', () {
       const input =

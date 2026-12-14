@@ -171,7 +171,6 @@ void main() {
     for (final mode in [
       'missing',
       'ambiguous',
-      'html-disabled',
       'version',
       'unproven-source',
       'inferred-source',
@@ -201,7 +200,6 @@ void main() {
                   if (mode == 'quoted-sources')
                     _PreviewLink(title: 'שו״ת מהרי״ק', rank: 0),
                 ],
-          htmlLinks: mode != 'html-disabled',
           versionTitle: mode == 'version' ? 'מהדורה אחרת' : null,
         );
         try {
@@ -489,7 +487,6 @@ Future<_Harness> _mount(
   required bool pageShape,
   required List<Link> links,
   bool marker = false,
-  bool htmlLinks = true,
   String? versionTitle,
   double width = 720,
   String appearance = 'light',
@@ -529,7 +526,7 @@ Future<_Harness> _mount(
   );
   final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
   final settings = StubSettingsBloc(
-    SettingsState.initial().copyWith(enableHtmlLinks: htmlLinks),
+    SettingsState.initial(),
   );
   final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
   final navigation = StubNavigationBloc();

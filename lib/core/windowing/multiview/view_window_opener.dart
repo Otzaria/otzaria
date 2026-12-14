@@ -290,7 +290,7 @@ class ViewWindowOpener implements WindowOpener {
   /// שומר את [slots] לשחזור עוד לפני שהוא מתחיל, כדי שחלון חדש לא ימחק אותן.
   void reserveForRestore(Iterable<int> slots) => _pendingRestore.addAll(slots);
 
-  /// "שחזר את כל החלונות": חלון לכל משבצת, עם הסשן והגבולות שלה. משבצת
+  /// שחזור החלונות בהפעלה: חלון לכל משבצת, עם הסשן והגבולות שלה. משבצת
   /// שנכשלה נשארת שמורה, כדי שהסשן שלה יאומץ בהפעלה הבאה ולא יימחק.
   Future<void> restoreAllWindows(List<int> slots) async {
     reserveForRestore(slots);
@@ -530,6 +530,8 @@ class ViewWindowOpener implements WindowOpener {
       if (await _native.windowRect(hwnd) != target) {
         await _native.setWindowRect(hwnd, target);
       }
+      // SetWindowPos יכול לעקוף את מגבלת הגודל בזמן שחזור גבולות ישנים.
+      entry.handle.setMinimumSize(WindowPersistence.minSize);
       return;
     }
     if (origin == null) return;

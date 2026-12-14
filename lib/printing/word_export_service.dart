@@ -57,7 +57,9 @@ class WordExportService {
         ),
       )
       ..addFile(xmlFile('word/numbering.xml', _numberingXml))
-      ..addFile(xmlFile('word/footnotes.xml', _buildFootnotesXml(footnotes)))
+      ..addFile(
+        xmlFile('word/footnotes.xml', _buildFootnotesXml(footnotes, basePt)),
+      )
       ..addFile(xmlFile('word/header1.xml', _buildHeaderXml(title)))
       ..addFile(xmlFile('word/footer1.xml', _footerXml))
       ..addFile(
@@ -161,11 +163,13 @@ class WordExportService {
           'Heading$level',
           basePt,
           footnotes: block.footnotes,
+          bookNotes: block.bookNotes,
           registry: footnotes,
           linkId: linkId,
         );
       case PrintBlockKind.text:
-        final headingMatch = _headingWrapper.firstMatch(text.trim());
+        final headingText = text.trim();
+        final headingMatch = _headingWrapper.firstMatch(headingText);
         if (headingMatch != null) {
           final level = int.parse(headingMatch.group(1)!).clamp(1, 4);
           return _paragraphXml(
@@ -173,6 +177,12 @@ class WordExportService {
             'Heading$level',
             basePt,
             footnotes: block.footnotes,
+            bookNotes: block.bookNotes,
+            sourceOffset:
+                text.length -
+                text.trimLeft().length +
+                headingText.indexOf('>') +
+                1,
             registry: footnotes,
             linkId: linkId,
           );
@@ -182,6 +192,7 @@ class WordExportService {
           'BodyRtl',
           basePt,
           footnotes: block.footnotes,
+          bookNotes: block.bookNotes,
           registry: footnotes,
           linkId: linkId,
         );
@@ -204,6 +215,8 @@ class WordExportService {
     String styleId,
     double basePt, {
     List<PrintFootnote> footnotes = const [],
+    List<PrintBookNote> bookNotes = const [],
+    int sourceOffset = 0,
     List<_WordFootnote>? registry,
     String? linkId,
   }) {
@@ -228,7 +241,12 @@ class WordExportService {
     if (linkId != null) {
       buffer.write('<w:hyperlink r:id="$linkId" w:history="1">');
     }
-    for (final run in _parseInlineRuns(text)) {
+    for (final run in _parseInlineRuns(
+      text,
+      bookNotes: bookNotes,
+      sourceOffset: sourceOffset,
+      registry: registry,
+    )) {
       buffer.write(_runXml(run, basePt, hyperlink: linkId != null));
     }
     if (linkId != null) buffer.write('</w:hyperlink>');
@@ -250,9 +268,59 @@ class WordExportService {
 
   /// מפרק שורת HTML לרצף runs עם עיצוב פנים-שורתי (מודגש, נטוי, עילי וכו').
   /// תגיות לא מוכרות מוסרות אך תוכנן נשמר.
-  static List<_InlineRun> _parseInlineRuns(String text) {
-    final fragment = html_parser.parseFragment(text);
+  static List<_InlineRun> _parseInlineRuns(
+    String text, {
+    List<PrintBookNote> bookNotes = const [],
+    int sourceOffset = 0,
+    List<_WordFootnote>? registry,
+  }) {
+    final fragment = html_parser.parseFragment(
+      text,
+      generateSpans: bookNotes.isNotEmpty,
+    );
     final runs = <_InlineRun>[];
+    final bodies = bookNotes.isEmpty
+        ? null
+        : {for (final note in bookNotes) note.start: note};
+    final registered = bookNotes.isEmpty ? null : <int>{};
+    final markers = bookNotes.isEmpty
+        ? null
+        : {
+            for (final note in bookNotes)
+              if (note.markerStart != null) note.markerStart!: note,
+          };
+
+    void addBookNote(PrintBookNote note, int markerStart) {
+      if (registry == null || registered?.add(note.start) != true) return;
+      if (markerStart == runs.length || runs[markerStart].isBreak) {
+        // סימן ברוחב אפס שומר הערה ללא סימן מקור בלי להוסיף מספר נראה.
+        runs.insert(
+          markerStart,
+          const _InlineRun(
+            text: '\u200B',
+            style: _RunStyle(superscript: true),
+          ),
+        );
+      }
+      final id = registry.length + 2;
+      final mark = runs.sublist(markerStart);
+      registry.add(
+        _WordFootnote(
+          id: id,
+          text: text.substring(
+            note.start - sourceOffset,
+            note.end - sourceOffset,
+          ),
+          marker: mark,
+        ),
+      );
+      final first = mark.first;
+      runs[markerStart] = _InlineRun(
+        text: first.text,
+        style: first.style,
+        footnoteId: id,
+      );
+    }
 
     void walk(dom.Node node, _RunStyle style) {
       if (node is dom.Text) {
@@ -268,6 +336,14 @@ class WordExportService {
         return;
       }
       if (node is dom.Element) {
+        final span = node.sourceSpan;
+        final offset = span == null ? -1 : span.start.offset + sourceOffset;
+        final body = bodies?[offset];
+        if (body != null) {
+          addBookNote(body, runs.length);
+          return;
+        }
+        final firstRun = runs.length;
         if (node.localName == 'br') {
           runs.add(const _InlineRun.lineBreak());
           return;
@@ -286,11 +362,16 @@ class WordExportService {
         for (final child in node.nodes) {
           walk(child, childStyle);
         }
+        final marker = markers?[offset];
+        if (marker != null) addBookNote(marker, firstRun);
       }
     }
 
     for (final node in fragment.nodes) {
       walk(node, const _RunStyle());
+    }
+    for (final note in bookNotes) {
+      addBookNote(note, runs.length);
     }
     return runs;
   }
@@ -320,7 +401,10 @@ class WordExportService {
       final sz = _halfPoints(basePt * (style.small ? 0.8 : 1.2));
       props.write('<w:sz w:val="$sz"/><w:szCs w:val="$sz"/>');
     }
-    return '<w:r><w:rPr>$props</w:rPr>'
+    final footnoteRef = run.footnoteId == null
+        ? ''
+        : '<w:footnoteReference w:customMarkFollows="1" w:id="${run.footnoteId}"/>';
+    return '<w:r><w:rPr>$props</w:rPr>$footnoteRef'
         '<w:t xml:space="preserve">${_escapeXml(run.text)}</w:t></w:r>';
   }
 
@@ -336,7 +420,10 @@ class WordExportService {
     return '<w:bidi/>$jc<w:rPr><w:rtl/></w:rPr>';
   }
 
-  static String _buildFootnotesXml(List<_WordFootnote> footnotes) {
+  static String _buildFootnotesXml(
+    List<_WordFootnote> footnotes,
+    double basePt,
+  ) {
     final buffer = StringBuffer(
       '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
@@ -352,9 +439,29 @@ class WordExportService {
       buffer.write('''
   <w:footnote w:id="${footnote.id}">
     <w:p>
-      <w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr>
+      <w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr>''');
+      final marker = footnote.marker;
+      if (marker == null) {
+        buffer.write(
+          '''
       <w:r><w:rPr><w:rtl/><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteRef/></w:r>
-      <w:r><w:rPr><w:rtl/></w:rPr><w:t xml:space="preserve"> ${_escapeXml(footnote.text)}</w:t></w:r>
+      <w:r><w:rPr><w:rtl/></w:rPr><w:t xml:space="preserve"> ${_escapeXml(footnote.text)}</w:t></w:r>''',
+        );
+      } else {
+        for (final run in marker) {
+          buffer.write(_runXml(run, basePt - 3));
+        }
+        buffer.write(
+          _runXml(
+            const _InlineRun(text: ' ', style: _RunStyle()),
+            basePt - 3,
+          ),
+        );
+        for (final run in _parseInlineRuns(footnote.text)) {
+          buffer.write(_runXml(run, basePt - 3));
+        }
+      }
+      buffer.write('''
     </w:p>
   </w:footnote>''');
     }
@@ -704,21 +811,29 @@ class _InlineRun {
   final String text;
   final _RunStyle style;
   final bool isBreak;
+  final int? footnoteId;
 
-  const _InlineRun({required this.text, required this.style}) : isBreak = false;
+  const _InlineRun({
+    required this.text,
+    required this.style,
+    this.footnoteId,
+  }) : isBreak = false;
 
   const _InlineRun.lineBreak()
     : text = '',
       style = const _RunStyle(),
+      footnoteId = null,
       isBreak = true;
 }
 
 class _WordFootnote {
   final int id;
   final String text;
+  final List<_InlineRun>? marker;
 
   const _WordFootnote({
     required this.id,
     required this.text,
+    this.marker,
   });
 }

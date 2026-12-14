@@ -28,7 +28,11 @@ class FakeGithub:
     """מחזיר תשובות לפי נתיב, ושומר כל בקשה."""
 
     def __init__(self, routes):
-        self.routes = routes
+        latest = {"tag_name": APP_TAG, "target_commitish": BUILD_SHA,
+                  "draft": False, "prerelease": False, "published_at": "2026-12-12T18:00:00Z"}
+        latest.update(routes.get(LATEST, {}))
+        self.routes = {**routes, LATEST: latest, DB_LATEST: {
+            "tag_name": DB_TAG, "draft": False, "published_at": "2026-12-12T17:00:00Z"}}
         self.requests = []
 
     def __call__(self, request, timeout):
@@ -49,6 +53,9 @@ class FakeGithub:
 
 DISPATCH = "repos/Otzaria/SeforimLibrary/actions/workflows/build-library-index.yml/dispatches"
 LATEST = "repos/Otzaria/otzaria/releases/latest"
+DB_LATEST = "repos/Otzaria/SeforimLibrary/releases/latest"
+APP_TAG = "0.9.98.3+809"
+DB_TAG = "v43-20261212161059"
 ENV = {
     "SEFORIM_LIBRARY_DISPATCH_TOKEN": "dispatch-token",
     "GH_TOKEN": "read-token",
@@ -73,14 +80,14 @@ class DispatchTest(unittest.TestCase):
     def run_with(self, github, namespace, env=ENV):
         return dli.run(namespace, env, opener=github, sleep=self.sleeps.append)
 
-    def test_release_run_dispatches_only_the_build_commit(self):
+    def test_legacy_build_sha_resolves_both_published_tags(self):
         github = FakeGithub({DISPATCH: None})
         with unittest.mock.patch.dict("os.environ", {"GITHUB_SHA": TAG_SHA, "GITHUB_RUN_ID": "41518475322"}):
             self.run_with(github, args(otzaria_sha=BUILD_SHA))
         self.assertEqual(github.dispatches(), [
-            {"ref": "otzaria", "inputs": {"otzaria_ref": BUILD_SHA}},
+            {"ref": "otzaria", "inputs": {"otzaria_ref": APP_TAG, "release_tag": DB_TAG}},
         ])
-        self.assertEqual(github.requests[0][3], "Bearer dispatch-token")
+        self.assertEqual(github.requests[-1][3], "Bearer dispatch-token")
         self.assertIn("Dispatched", self.summary.read_text(encoding="utf-8"))
 
     def test_release_run_rejects_a_branch_name(self):
@@ -93,7 +100,7 @@ class DispatchTest(unittest.TestCase):
             DISPATCH: None,
         })
         self.run_with(github, args(published_tag="0.9.98.3+809"))
-        self.assertEqual(github.dispatches(), [{"ref": "otzaria", "inputs": {"otzaria_ref": BUILD_SHA}}])
+        self.assertEqual(github.dispatches(), [{"ref": "otzaria", "inputs": {"otzaria_ref": APP_TAG, "release_tag": DB_TAG}}])
         self.assertEqual(github.requests[0][3], "Bearer read-token")
 
     def test_published_latest_with_branch_target_resolves_the_tag_commit(self):
@@ -103,7 +110,7 @@ class DispatchTest(unittest.TestCase):
             DISPATCH: None,
         })
         self.run_with(github, args(published_tag="0.9.98+801"))
-        self.assertEqual(github.dispatches(), [{"ref": "otzaria", "inputs": {"otzaria_ref": TAG_SHA}}])
+        self.assertEqual(github.dispatches(), [{"ref": "otzaria", "inputs": {"otzaria_ref": "0.9.98+801", "release_tag": DB_TAG}}])
 
     def test_published_release_that_is_not_latest_dispatches_nothing(self):
         github = FakeGithub({LATEST: {"tag_name": "0.9.98.3+809", "target_commitish": BUILD_SHA}})
@@ -116,6 +123,24 @@ class DispatchTest(unittest.TestCase):
         self.run_with(github, args(otzaria_sha=BUILD_SHA))
         self.assertEqual(len(github.dispatches()), 3)
         self.assertEqual(self.sleeps, list(dli.RETRY_DELAYS[:2]))
+
+    def test_unpublished_commit_cannot_dispatch(self):
+        github = FakeGithub({DISPATCH: None})
+        with self.assertRaisesRegex(dli.DispatchError, "published Latest"):
+            self.run_with(github, args(otzaria_sha="f" * 40))
+        self.assertEqual(github.dispatches(), [])
+
+    def test_draft_prerelease_and_unpublished_releases_are_refused(self):
+        for changes in ({"draft": True}, {"prerelease": True}, {"published_at": None}):
+            github = FakeGithub({LATEST: changes, DISPATCH: None})
+            with self.subTest(changes=changes), self.assertRaises(dli.DispatchError):
+                self.run_with(github, args(published_tag=APP_TAG))
+            self.assertEqual(github.dispatches(), [])
+
+    def test_database_tag_is_pinned_before_dispatch(self):
+        github = FakeGithub({DISPATCH: None})
+        self.run_with(github, args(published_tag=APP_TAG))
+        self.assertEqual([p for _, p, _, _ in github.requests], [LATEST, DB_LATEST, DISPATCH])
 
     def test_server_errors_give_up_after_the_last_retry(self):
         github = FakeGithub({DISPATCH: 503})

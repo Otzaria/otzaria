@@ -24,7 +24,6 @@ import 'package:otzaria/plugins/services/plugin_file_drop_service.dart';
 import 'package:otzaria/core/user_state/user_state_database.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
-import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
@@ -38,6 +37,7 @@ import 'package:otzaria/settings/panels/app_reports_panel.dart';
 import 'package:otzaria/settings/panels/error_reports_panel.dart';
 import 'package:otzaria/settings/panels/reports_card.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
@@ -45,6 +45,7 @@ import 'package:otzaria/widgets/layout/panel_scrollable_content.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
 
+import '../helpers/report_source_library.dart';
 import 'reporting_test_pump.dart';
 
 class _Collector extends AppReportCollector {
@@ -390,17 +391,18 @@ void main() {
             ),
           ),
         );
+        final book = await useReportSourceLibrary(tester, _fixtureLines);
         Future<void>? reporting;
         await tester.runAsync(() async {
           reporting = ErrorReportHelper.showErrorReportDialog(
             context: openContext,
-            selectedText: 'טקסט',
+            selectedText: 'בראשית',
             state: null,
             fontSize: 18,
-            bookTitle: 'ספר בדיקה',
-            reportBook: TextBook(title: 'ספר בדיקה'),
+            bookTitle: book.title,
+            reportBook: book,
             savedSelectedIndex: 0,
-            reportContent: const ['טקסט מקורי לבדיקה'],
+            reportContent: _fixtureLines,
           );
         });
         await waitForReportDialog(
@@ -448,20 +450,18 @@ void main() {
           ),
           size: const Size(1100, 360),
         );
+        final book = await useReportSourceLibrary(tester, _fixtureLines);
         Future<void>? reporting;
         await tester.runAsync(() async {
           reporting = ErrorReportHelper.showErrorReportDialog(
             context: openContext,
-            selectedText: 'העמידו תלמידים',
+            selectedText: 'בראשית',
             state: null,
             fontSize: 20,
-            bookTitle: 'משנה אבות',
-            reportBook: TextBook(title: 'משנה אבות'),
-            savedSelectedIndex: 11,
-            reportContent: [
-              ...List.filled(11, 'הקשר קודם'),
-              'הוו מתונים בדין והעמידו תלמידים הרבה ועשו סייג לתורה.',
-            ],
+            bookTitle: book.title,
+            reportBook: book,
+            savedSelectedIndex: 0,
+            reportContent: _fixtureLines,
           );
         });
         await waitForReportDialog(
@@ -487,32 +487,18 @@ void main() {
             'Copy',
           );
         }
-        final quote = find.byKey(const ValueKey('report-location-quote'));
-        await tester.ensureVisible(quote);
+        final editor = find.byType(TextCorrectionEditor);
+        await tester.ensureVisible(editor);
         await tester.pumpAndSettle();
-        expect(quote.hitTestable(), findsOneWidget);
-        await capture(tester, 'book-report-low-${language.code}-quote');
-        final quoteText = tester.widget<Text>(quote);
-        expect(
-          quoteText.textDirection,
-          TextDirection.rtl,
-          reason: 'A Hebrew quote keeps its reading direction inside English form labels.',
-        );
-        expect(
-          quoteText.textSpan!.toPlainText(),
-          'הוו מתונים בדין והעמידו תלמידים הרבה ועשו סייג לתורה.',
-        );
-        final quoteParagraph = tester.renderObject<RenderParagraph>(
-          find.descendant(of: quote, matching: find.byType(RichText)),
-        );
-        expect(quoteParagraph.textDirection, TextDirection.rtl);
+        expect(editor.hitTestable(), findsOneWidget);
+        await capture(tester, 'book-report-low-${language.code}-correction');
         final details = find.byKey(const ValueKey('report-details-field'));
         await tester.ensureVisible(details);
         await tester.enterText(
           details,
           language == SettingsLanguage.english
-              ? 'Please compare this wording with the source edition. The marked words locate the report exactly.'
-              : 'יש להשוות את הנוסח למהדורת המקור. המילים שסומנו מציינות במדויק את מקום הדיווח.',
+              ? 'Please compare this wording with the source edition.'
+              : 'יש להשוות את הנוסח למהדורת המקור.',
         );
         await tester.pump();
         await capture(tester, 'book-report-low-${language.code}-details');
@@ -1357,3 +1343,5 @@ void main() {
     });
   }
 }
+
+const _fixtureLines = ['בראשית א', 'בראשית ב', 'בראשית ג'];

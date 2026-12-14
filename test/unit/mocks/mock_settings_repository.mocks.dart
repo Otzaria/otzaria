@@ -442,16 +442,6 @@ class MockSettingsRepository extends _i1.Mock
       ) as _i3.Future<void>);
 
   @override
-  _i3.Future<void> updateEnableHtmlLinks(bool? value) => (super.noSuchMethod(
-    Invocation.method(
-      #updateEnableHtmlLinks,
-      [value],
-    ),
-    returnValue: _i3.Future<void>.value(),
-    returnValueForMissingStub: _i3.Future<void>.value(),
-  ) as _i3.Future<void>);
-
-  @override
   _i3.Future<void> updatePersonalNotesCollapsedByDefault(bool? value) =>
       (super.noSuchMethod(
         Invocation.method(

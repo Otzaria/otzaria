@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "tab_drag_ole.h"
+
 namespace drag_preview {
 namespace {
 
@@ -48,6 +50,11 @@ std::atomic<HWND> g_source{nullptr};
 
 // האם Windows מנהל כרגע את הגרירה. חוסם את המעקב שלנו, שהיה נאבק בו.
 std::atomic<bool> g_system_dragging{false};
+
+// שלב ה-OLE: התצוגה שקופה ל-hit-test וגלויה בכל מקום, גם מעל המקור.
+std::atomic<bool> g_ole_dragging{false};
+LONG_PTR g_saved_ex_style = 0;
+bool g_ex_style_saved = false;
 
 struct Palette {
   COLORREF tab = RGB(0xF7, 0xF2, 0xEA);
@@ -326,6 +333,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT message, WPARAM wparam,
       if (g_system_dragging.load()) return 0;
       POINT pt{};
       if (!::GetCursorPos(&pt)) return 0;
+      // ה-feedback של Flutter בוטל במסירה, ולכן אין ממה להסתתר.
+      if (g_ole_dragging.load()) {
+        if (!::IsWindowVisible(hwnd)) ::ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        MovePreviewTo(pt);
+        return 0;
+      }
       // מעל חלון המקור ה-`feedback` של Flutter כבר מוצג, ולכן התצוגה
       // הנייטיבית מוסתרת כדי שלא ייראו שתי כרטיסיות. מעל כל מקום אחר —
       // כולל חלון אוצריא אחר — היא **חייבת** להיראות, כי ה-feedback
@@ -356,6 +369,33 @@ void EnsureClass() {
   registered = true;
 }
 
+// ⚠️ `WS_EX_TRANSPARENT` חיוני: פינת התצוגה יושבת על הסמן, ובלעדיו היא
+// היעד של OLE — ושורת המשימות לא הייתה מקבלת `DragEnter` לעולם.
+void EnterOlePhase() {
+  g_saved_ex_style = ::GetWindowLongPtrW(g_window, GWL_EXSTYLE);
+  g_ex_style_saved = true;
+  ::SetWindowLongPtrW(g_window, GWL_EXSTYLE,
+                      g_saved_ex_style | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE);
+  ::SetWindowPos(g_window, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+  g_ole_dragging.store(true);
+}
+
+// לולאת ההזזה ו-Snap דורשים את הסגנון המקורי — ראו [Begin].
+void LeaveOlePhase() {
+  g_ole_dragging.store(false);
+  if (g_window && g_ex_style_saved) {
+    ::SetWindowLongPtrW(g_window, GWL_EXSTYLE, g_saved_ex_style);
+  }
+  g_ex_style_saved = false;
+}
+
+bool DragButtonDown() {
+  const int drag_button =
+      ::GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
+  return (::GetAsyncKeyState(drag_button) & 0x8000) != 0;
+}
+
 }  // namespace
 
 std::wstring Utf16FromUtf8(const std::string& utf8) {
@@ -372,7 +412,7 @@ std::wstring Utf16FromUtf8(const std::string& utf8) {
 HWND WindowUnderCursor(POINT pt) {
   // בלי התצוגה השאלה פשוטה. העלייה ל-root חיונית: `WindowFromPoint`
   // מחזיר את החלון הפנימי ביותר, בדרך כלל ה-view של Flutter או WebView2.
-  if (!g_window || !::IsWindowVisible(g_window)) {
+  if (g_ole_dragging.load() || !g_window || !::IsWindowVisible(g_window)) {
     const HWND under = ::WindowFromPoint(pt);
     return under ? ::GetAncestor(under, GA_ROOT) : nullptr;
   }
@@ -405,6 +445,8 @@ void Begin(const std::wstring& title, HWND source, const Colors& colors) {
   }
   g_source.store(source);
   g_system_dragging.store(false);
+  LeaveOlePhase();
+  tab_drag_ole::BeginInputTracking();
   EnsureClass();
 
   if (!g_window) {
@@ -476,7 +518,8 @@ void SetImage(const unsigned char* rgba, size_t rgba_size, int width,
 
 SystemDragResult DragWithSystem() {
   SystemDragResult out;
-  if (!g_window || !g_active.load()) return out;
+  // לולאת הזזה מקוננת בתוך `DoDragDrop` הייתה נאבקת בו על הלכידה.
+  if (!g_window || !g_active.load() || tab_drag_ole::IsRunning()) return out;
 
   POINT cursor{};
   if (!::GetCursorPos(&cursor)) return out;
@@ -489,9 +532,7 @@ SystemDragResult DragWithSystem() {
   // למשתמש שהחליף אותם הבדיקה נכשלה תמיד, המסירה למערכת נדחתה, וכל
   // הגרירה רצה במסלול הנפילה — בלי Snap Layouts ועם התצוגה הנייטיבית
   // מתחדשת ב-60Hz.
-  const int drag_button =
-      ::GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
-  if ((::GetAsyncKeyState(drag_button) & 0x8000) == 0) {
+  if (!DragButtonDown()) {
     ::GetWindowRect(g_window, &out.rect);
     out.under = WindowUnderCursor(cursor);
     return out;
@@ -541,6 +582,7 @@ SystemDragResult DragWithSystem() {
 
   g_system_dragging.store(false);
   out.ran = true;
+  out.move_loop_ran = true;
   ::GetWindowRect(g_window, &out.rect);
   // הצמדה = המערכת שינתה את הגודל. סבילות של 2 פיקסלים כי חלון מוצמד
   // מקבל מסגרת שאינה בהכרח זהה לפיקסל למה שביקשנו. הגודל הצפוי נדגם לפני
@@ -551,6 +593,71 @@ SystemDragResult DragWithSystem() {
       ::abs(actual_w - expected_w) > 2 || ::abs(actual_h - expected_h) > 2;
   ::GetCursorPos(&out.cursor);
   out.under = WindowUnderCursor(out.cursor);
+  return out;
+}
+
+SystemDragResult DragWithOle() {
+  SystemDragResult out;
+  // כניסה חוזרת מתוך הלולאה המודאלית: לא לגעת בגרירה שכבר רצה.
+  if (!g_window || !g_active.load() || tab_drag_ole::IsRunning()) return out;
+  // `DoDragDrop` אינו אמין ממגע — שם נשארת לולאת ההזזה.
+  if (tab_drag_ole::LastInputFromTouchOrPen()) return DragWithSystem();
+
+  POINT cursor{};
+  if (!::GetCursorPos(&cursor)) return out;
+  out.cursor = cursor;
+  // כמו ב-[DragWithSystem]: שוחרר לפני שהתחלנו — `ran=false`.
+  if (!DragButtonDown()) {
+    ::GetWindowRect(g_window, &out.rect);
+    out.under = WindowUnderCursor(cursor);
+    return out;
+  }
+
+  EnterOlePhase();
+  Compose(&cursor);
+  ::ShowWindow(g_window, SW_SHOWNOACTIVATE);
+  // הלכידה של ה-view של Flutter; `DoDragDrop` לוכד בעצמו.
+  ::ReleaseCapture();
+  tab_drag_ole::Outcome outcome = tab_drag_ole::Outcome::kNotStarted;
+  std::optional<tab_drag_ole::ReleaseTarget> release;
+  try {
+    outcome = tab_drag_ole::Run({g_window, g_source.load(), &MovePreviewTo},
+                                release);
+  } catch (...) {
+    LeaveOlePhase();
+    throw;
+  }
+  LeaveOlePhase();
+
+  switch (outcome) {
+    case tab_drag_ole::Outcome::kNotStarted:
+      return DragWithSystem();
+    case tab_drag_ole::Outcome::kBusy:
+      return out;  // ran=false, בלי לולאת הזזה
+    case tab_drag_ole::Outcome::kHandOff:
+      // הכפתור שוחרר בינתיים — שחרור רגיל, בלי לולאה שתיתפס לסמן.
+      if (DragButtonDown()) return DragWithSystem();
+      break;
+    case tab_drag_ole::Outcome::kEscaped:
+      ::KillTimer(g_window, kFollowTimerId);
+      return out;  // ran=false — Dart מטפל בו כ"אל תעשה כלום"
+    case tab_drag_ole::Outcome::kReleased:
+      break;
+  }
+
+  // התצוגה נשארת במקום השחרור; Dart פותח את החלון בפינתה.
+  ::KillTimer(g_window, kFollowTimerId);
+  out.ran = true;
+  if (release) {
+    out.cursor = release->cursor;
+    out.under = release->window;
+    out.released_on_taskbar = release->is_taskbar;
+  } else {
+    ::GetCursorPos(&out.cursor);
+    out.under = WindowUnderCursor(out.cursor);
+  }
+  Compose(&out.cursor);
+  ::GetWindowRect(g_window, &out.rect);
   return out;
 }
 
@@ -580,6 +687,7 @@ void Freeze() {
   if (!::GetCursorPos(&cursor) || IsOverSourceWindow(cursor)) {
     g_active.store(false);
     g_source.store(nullptr);
+    tab_drag_ole::EndInputTracking();
     ::ShowWindow(g_window, SW_HIDE);
     return;
   }
@@ -592,7 +700,9 @@ void End() {
   g_active.store(false);
   g_source.store(nullptr);
   g_system_dragging.store(false);
+  tab_drag_ole::EndInputTracking();
   if (!g_window) return;
+  LeaveOlePhase();
   ::KillTimer(g_window, kFollowTimerId);
   ::KillTimer(g_window, kHoldTimerId);
   ::ShowWindow(g_window, SW_HIDE);

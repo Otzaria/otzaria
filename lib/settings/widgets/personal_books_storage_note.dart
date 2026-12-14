@@ -5,7 +5,7 @@ import 'package:otzaria/settings/l10n/settings_text.dart';
   BuildContext context,
 ) => (
   text: context.settingsText(
-    'נדרש עוד שטח לאינדקס. אפשר לבחור „בלי ספרים אישיים”.',
+    'אינדקס ספרים אישיים תופס שטח. אפשר „בלי ספרים אישיים”.',
   ),
-  emphasis: context.settingsText('עוד שטח לאינדקס'),
+  emphasis: context.settingsText('תופס שטח'),
 );

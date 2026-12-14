@@ -191,6 +191,7 @@ class SemanticSearchRequest {
   final bool matchNikud;
   final bool matchTaamim;
   final List<SemanticVote> votes;
+  final ResultsOrder order;
 
   /// מזהה עימוד מקומי שנשמר בבקשות ההמשך של אותו חיפוש.
   final String? paginationSessionId;
@@ -210,6 +211,7 @@ class SemanticSearchRequest {
     this.matchNikud = false,
     this.matchTaamim = false,
     this.votes = const [],
+    this.order = ResultsOrder.relevance,
     this.paginationSessionId,
     this.lexicalCount = true,
   });
@@ -648,6 +650,7 @@ class RustSearchEngineOperations
           matchTaamim: request.matchTaamim,
           votes: request.votes,
           paginationSessionId: request.paginationSessionId,
+          order: request.order,
           cancellation: token,
         )
         .whenComplete(token.dispose);

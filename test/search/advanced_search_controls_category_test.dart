@@ -49,6 +49,39 @@ Future<void> main() async {
       isTrue,
     );
   }, skip: !engineReady);
+
+  testWidgets('מחיקת מילה כפולה מרעננת את החלופה במיקום הסמן', (tester) async {
+    final tab = SearchingTab('חיפוש', 'בית בית שלום')
+      ..alternativeWords[0] = ['הראשון']
+      ..alternativeWords[1] = ['השני'];
+    tab.useGlobalSearchOptions.value = false;
+    tab.queryController.selection = const TextSelection(
+      baseOffset: 0,
+      extentOffset: 4,
+    );
+    addTearDown(tab.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 900,
+            child: AdvancedSearchControls(tab: tab),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('הראשון'), findsOneWidget);
+
+    tab.queryController.value = const TextEditingValue(
+      text: 'בית שלום',
+      selection: TextSelection.collapsed(offset: 0),
+    );
+    await tester.pump();
+
+    expect(find.text('הראשון'), findsNothing);
+    expect(find.text('השני'), findsOneWidget);
+  }, skip: !engineReady);
 }
 
 final _alternativeFieldFinder = find.byWidgetPredicate(

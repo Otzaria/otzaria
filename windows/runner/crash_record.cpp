@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "crash_wer_context.h"
+#include "in_page_error.h"
 #include "incident_context.h"
 #include "startup_watchdog.h"
 
@@ -152,6 +153,7 @@ bool WriteRecord() {
              static_cast<unsigned long long>(g_record.ExceptionInformation[1]));
     report += line;
   }
+  AppendInPageError(::GetCurrentProcess(), g_record, &report);
   report += g_crash_thread_id == g_main_thread_id ? "Thread: main\n"
                                                   : "Thread: other\n";
   AppendDiagnosticContext(&report);

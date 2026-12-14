@@ -21,6 +21,7 @@ Future<Set<String>?> personalNotesBooksForFacets(
 }) async {
   cancellation.throwIfCancelled();
   if (facets.isEmpty) return const {};
+  if (facets.contains(FacetHelper.personalNotesFacet)) return null;
   final categories = FacetHelper.categoryFacetsOf(facets);
   final dimensions = FacetHelper.dimensionFacetsOf(facets);
   if (categories.contains('/') && dimensions.isEmpty) return null;

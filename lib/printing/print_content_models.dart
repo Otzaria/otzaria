@@ -24,11 +24,20 @@ class PrintFootnote {
   }
 }
 
+/// מיקומי גוף ההערה וסימן המקור שלה בתוך ה-HTML שב-[PrintBlock.text].
+typedef PrintBookNote = ({
+  int start,
+  int end,
+  int? markerStart,
+  int? markerEnd,
+});
+
 class PrintBlock {
   final PrintBlockKind kind;
   final String text;
   final int? headingLevel;
   final List<PrintFootnote> footnotes;
+  final List<PrintBookNote> bookNotes;
   final String? sourceLink;
 
   const PrintBlock({
@@ -36,6 +45,7 @@ class PrintBlock {
     required this.text,
     this.headingLevel,
     this.footnotes = const [],
+    this.bookNotes = const [],
     this.sourceLink,
   });
 
@@ -45,17 +55,37 @@ class PrintBlock {
       'text': text,
       'headingLevel': headingLevel,
       'footnotes': footnotes.map((footnote) => footnote.toJson()).toList(),
+      if (bookNotes.isNotEmpty)
+        'bookNotes': [
+          for (final note in bookNotes)
+            {
+              'start': note.start,
+              'end': note.end,
+              'markerStart': note.markerStart,
+              'markerEnd': note.markerEnd,
+            },
+        ],
       if (sourceLink != null) 'sourceLink': sourceLink,
     };
   }
 
   factory PrintBlock.fromJson(Map<String, Object?> json) {
     final footnotesJson = json['footnotes'] as List<dynamic>? ?? const [];
+    final bookNotesJson = json['bookNotes'] as List<dynamic>? ?? const [];
     return PrintBlock(
       kind: PrintBlockKind.values.byName(json['kind']! as String),
       text: json['text'] as String? ?? '',
       headingLevel: json['headingLevel'] as int?,
       sourceLink: json['sourceLink'] as String?,
+      bookNotes: [
+        for (final note in bookNotesJson.whereType<Map<String, Object?>>())
+          (
+            start: note['start'] as int,
+            end: note['end'] as int,
+            markerStart: note['markerStart'] as int?,
+            markerEnd: note['markerEnd'] as int?,
+          ),
+      ],
       footnotes: footnotesJson
           .whereType<Map<String, Object?>>()
           .map(PrintFootnote.fromJson)

@@ -259,6 +259,7 @@ class _AppContextMenuIconRow extends StatelessWidget {
                   menuStyle: menuStyle,
                   closeMenu: closeMenu,
                   submenuController: submenuControllers[i],
+                  rowControllers: submenuControllers,
                   keyboard: keyboard,
                   kbId: '$rowId#$i',
                 ),
@@ -277,6 +278,7 @@ class _IconRowButton extends StatelessWidget {
   final MenuStyle menuStyle;
   final VoidCallback closeMenu;
   final MenuController submenuController;
+  final List<MenuController> rowControllers;
   final _MenuKeyboard keyboard;
   final String kbId;
 
@@ -287,6 +289,7 @@ class _IconRowButton extends StatelessWidget {
     required this.menuStyle,
     required this.closeMenu,
     required this.submenuController,
+    required this.rowControllers,
     required this.keyboard,
     required this.kbId,
   });
@@ -344,6 +347,7 @@ class _IconRowButton extends StatelessWidget {
         menuStyle: menuStyle,
         closeMenu: closeMenu,
         controller: submenuController,
+        rowControllers: rowControllers,
         enabled: enabled,
         keyboard: keyboard,
         kbId: kbId,
@@ -394,6 +398,7 @@ class _IconRowSubmenu extends StatefulWidget {
   final MenuStyle menuStyle;
   final VoidCallback closeMenu;
   final MenuController controller;
+  final List<MenuController> rowControllers;
   final bool enabled;
   final Widget child;
   final _MenuKeyboard keyboard;
@@ -406,6 +411,7 @@ class _IconRowSubmenu extends StatefulWidget {
     required this.menuStyle,
     required this.closeMenu,
     required this.controller,
+    required this.rowControllers,
     required this.enabled,
     required this.child,
     required this.keyboard,
@@ -417,7 +423,14 @@ class _IconRowSubmenu extends StatefulWidget {
 }
 
 class _IconRowSubmenuState extends State<_IconRowSubmenu> {
+  // אותן השהיות כמו ב-AppSubmenuButton, כדי שכל התת-תפריטים ייפתחו וייסגרו אחד.
+  static const _hoverOpenDelay = Duration(milliseconds: 500);
+  static const _hoverCloseDelay = Duration(milliseconds: 400);
   List<AppContextMenuSubAction>? _entries;
+  Timer? _hoverTimer;
+  bool _overButton = false;
+  bool _overPanel = false;
+  bool _openedByHover = false;
 
   @override
   void initState() {
@@ -427,6 +440,7 @@ class _IconRowSubmenuState extends State<_IconRowSubmenu> {
 
   @override
   void dispose() {
+    _hoverTimer?.cancel();
     widget.keyboard.clearOpener(widget.kbId, _openForKeyboard);
     super.dispose();
   }
@@ -459,10 +473,14 @@ class _IconRowSubmenuState extends State<_IconRowSubmenu> {
     entry.onTap?.call();
   }
 
-  void _open() {
+  void _open({bool byHover = false}) {
     // Direct links and other submenu entries can perform work. Build them
     // when requested, not once for every context-menu opening.
     final entries = widget.action.submenuBuilder!();
+    _openedByHover = byHover;
+    for (final other in widget.rowControllers) {
+      if (other != widget.controller && other.isOpen) other.close();
+    }
     setState(() => _entries = entries);
     _registerKeyboardLevel();
     widget.controller.open();
@@ -470,6 +488,23 @@ class _IconRowSubmenuState extends State<_IconRowSubmenu> {
 
   void _openForKeyboard() {
     if (widget.enabled && !widget.controller.isOpen) _open();
+  }
+
+  // פתיחה בריחוף אחרי השהיה, וסגירה כשהעכבר יוצא מהכפתור ומהתת-תפריט.
+  // תת-תפריט שנפתח בלחיצה או במקלדת נשאר פתוח עד סגירה מפורשת.
+  void _setHover({bool? button, bool? panel}) {
+    _overButton = button ?? _overButton;
+    _overPanel = panel ?? _overPanel;
+    _hoverTimer?.cancel();
+    _hoverTimer = null;
+    if (_overButton) {
+      if (!widget.enabled || widget.controller.isOpen) return;
+      _hoverTimer = Timer(_hoverOpenDelay, () {
+        if (mounted && !widget.controller.isOpen) _open(byHover: true);
+      });
+    } else if (!_overPanel && _openedByHover && widget.controller.isOpen) {
+      _hoverTimer = Timer(_hoverCloseDelay, widget.controller.close);
+    }
   }
 
   void _toggle() {
@@ -488,33 +523,43 @@ class _IconRowSubmenuState extends State<_IconRowSubmenu> {
       menuChildren: [
         for (final (i, entry)
             in (_entries ?? const <AppContextMenuSubAction>[]).indexed)
-          _KbHighlight(
-            keyboard: widget.keyboard,
-            id: '${widget.kbId}/$i',
-            borderRadius: widget.presentation.borderRadius,
-            child: MenuItemButton(
-              requestFocusOnHover: false,
-              style: buildAppSubmenuItemStyle(
-                context,
-                widget.metrics,
-                presentation: widget.presentation,
-              ),
-              onPressed: entry.enabled ? () => _activate(entry) : null,
-              child: buildAppMenuRowContent(
-                context,
-                widget.metrics,
-                presentation: widget.presentation,
-                label: entry.label,
-                icon: entry.icon,
-                enabled: entry.enabled,
+          MouseRegion(
+            onEnter: (_) => _setHover(panel: true),
+            onExit: (_) => _setHover(panel: false),
+            child: _KbHighlight(
+              keyboard: widget.keyboard,
+              id: '${widget.kbId}/$i',
+              borderRadius: widget.presentation.borderRadius,
+              child: MenuItemButton(
+                requestFocusOnHover: false,
+                style: buildAppSubmenuItemStyle(
+                  context,
+                  widget.metrics,
+                  presentation: widget.presentation,
+                ),
+                onPressed: entry.enabled ? () => _activate(entry) : null,
+                child: buildAppMenuRowContent(
+                  context,
+                  widget.metrics,
+                  presentation: widget.presentation,
+                  label: entry.label,
+                  icon: entry.icon,
+                  enabled: entry.enabled,
+                ),
               ),
             ),
           ),
       ],
-      builder: (context, controller, _) => InkWell(
-        onTap: widget.enabled ? _toggle : null,
-        borderRadius: BorderRadius.circular(AppMenuVisuals.iconRowButtonRadius),
-        child: widget.child,
+      builder: (context, controller, _) => MouseRegion(
+        onEnter: (_) => _setHover(button: true),
+        onExit: (_) => _setHover(button: false),
+        child: InkWell(
+          onTap: widget.enabled ? _toggle : null,
+          borderRadius: BorderRadius.circular(
+            AppMenuVisuals.iconRowButtonRadius,
+          ),
+          child: widget.child,
+        ),
       ),
     );
   }

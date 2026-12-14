@@ -128,7 +128,7 @@ void main() {
     ) async {
       final tabs = _RecordingTabsBloc();
       final context = await pumpProviders(tester, tabs);
-      final row = buildReaderIconRow(
+      final row = buildTextBookActionsRow(
         context: context,
         selection: ReaderMenuSelection('תֵּדַע\nזַרְעֲךָ'),
         book: TextBook(title: 'ספר בדיקה'),

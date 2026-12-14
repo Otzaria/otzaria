@@ -244,6 +244,7 @@ class _SearchDialogState extends State<SearchDialog> {
   late final Map<String, bool> _pluginSearchSelections;
   late Map<String, bool> _persistedPluginSelections;
 
+  ResultsOrder _semanticOrder = ResultsOrder.relevance;
   bool _semanticSelected = false;
   late bool _semanticIncludeLexical =
       SearchDefaults.initialSemanticIncludeLexicalForNewSearch(
@@ -411,7 +412,9 @@ class _SearchDialogState extends State<SearchDialog> {
     final initialDimensions = FacetHelper.dimensionFacetsOf(
       initialScopeFacets,
     ).toSet();
-    final dimensions = initialDimensions.isNotEmpty
+    // טאב בעריכה כבר חיפש, וההיקף שלו (גם בלי ממדים) הוא מה שמוצג — ההעדפה
+    // השמורה היא הבחירה של חיפוש אחר, ו"עדכן חיפוש" היה מצמצם לפיה בשקט.
+    final dimensions = initialDimensions.isNotEmpty || widget.editTab != null
         ? initialDimensions
         : SearchScopePreferences.loadDimensionFacets();
 
@@ -435,6 +438,7 @@ class _SearchDialogState extends State<SearchDialog> {
       _scopeSelection = editedOptions.facets.toSet();
       _semanticIncludeLexical = editedOptions.includeLexical;
       _semanticGroupIdentical = editedOptions.groupIdenticalText;
+      _semanticOrder = editedOptions.order;
     }
     if (_semanticSelected &&
         !_semanticIncludeLexical &&
@@ -488,7 +492,9 @@ class _SearchDialogState extends State<SearchDialog> {
     final processed = indexingState.booksProcessed ?? 0;
     final total = indexingState.totalBooks ?? 0;
     // אינדקס בסכמה ישנה אינו נפתח, ואינדוקס רגיל נדחה עליו עד שיאופס.
-    final rebuildRequired = TantivyDataProvider.instance.requiresManualReindex;
+    final provider = TantivyDataProvider.instance;
+    final resetFailed = provider.indexResetFailed.value;
+    final rebuildRequired = provider.requiresManualReindex;
     return OtzariaEmptyState.large(
       icon: FluentIcons.search_24_regular,
       title: isBuilding
@@ -500,6 +506,8 @@ class _SearchDialogState extends State<SearchDialog> {
           ? context.settingsText(
               'החיפוש יתאפשר כשבניית האינדקס תסתיים. ניתן להמשיך לעיין בספרים בינתיים.',
             )
+          : resetFailed
+          ? LibraryMessages.searchIndexResetFailed
           : rebuildRequired
           ? context.settingsText(
               'האינדקס הקיים נבנה בגרסה קודמת של מנוע החיפוש, ויש לבנות אותו מחדש כדי לחפש. הבנייה רצה ברקע, וניתן להמשיך לעיין בספרים בינתיים.',
@@ -965,12 +973,17 @@ class _SearchDialogState extends State<SearchDialog> {
 
   void _restoreSemanticHistory(SemanticSearchHistory search) {
     _cancelPendingSemanticSubmit();
-    _searchTab.queryController.text = search.options.query;
+    _searchTab.replaceQueryWordSettings(
+      search.options.query,
+      alternatives: const {},
+      spacing: const {},
+    );
     setState(() {
       _historySemanticSearch = search;
       _semanticSelected = true;
       _semanticIncludeLexical = search.options.includeLexical;
       _semanticGroupIdentical = search.options.groupIdenticalText;
+      _semanticOrder = search.options.order;
       _scopeSelection = search.options.facets.toSet();
       _historyResultFilter = null;
     });
@@ -1000,7 +1013,6 @@ class _SearchDialogState extends State<SearchDialog> {
               _restoreSemanticHistory(semantic);
               return;
             }
-            _searchTab.queryController.text = bookmark.book.title;
 
             // תחום של חיפוש מילולי עשוי לכלול ספר שאינו נתמך בחיפוש חכם.
             final restoreLibrarySearch =
@@ -1025,16 +1037,11 @@ class _SearchDialogState extends State<SearchDialog> {
                 ..addAll(exactOptions ?? const {});
               _searchTab.useGlobalSearchOptions.value = exactOptions != null;
             }
-            if (bookmark.alternativeWords != null || restoreLibrarySearch) {
-              _searchTab.alternativeWords
-                ..clear()
-                ..addAll(bookmark.alternativeWords ?? const {});
-            }
-            if (bookmark.spacingValues != null || restoreLibrarySearch) {
-              _searchTab.spacingValues
-                ..clear()
-                ..addAll(bookmark.spacingValues ?? const {});
-            }
+            _searchTab.replaceQueryWordSettings(
+              bookmark.book.title,
+              alternatives: bookmark.alternativeWords ?? const {},
+              spacing: bookmark.spacingValues ?? const {},
+            );
             _historyResultFilter = null;
             if (configuration != null) {
               final scope = bookmark.searchScopeFacets;
@@ -1045,19 +1052,17 @@ class _SearchDialogState extends State<SearchDialog> {
                 _historyResultFilter = bookmark.searchFilterFacets;
               });
               _searchTab.useSavedAlternatives = false;
-              _searchTab.negativeQueryController.text =
-                  bookmark.negativeSearchText ?? '';
+              _searchTab.replaceQueryWordSettings(
+                bookmark.negativeSearchText ?? '',
+                alternatives: bookmark.negativeAlternativeWords ?? const {},
+                spacing: bookmark.negativeSpacingValues ?? const {},
+                negative: true,
+              );
               _searchTab.negativeSearchOptions
                 ..clear()
                 ..addAll(bookmark.negativeSearchOptions ?? {});
               _searchTab.negativeGlobalSearchOptions.clear();
               _searchTab.useGlobalNegativeSearchOptions.value = false;
-              _searchTab.negativeAlternativeWords
-                ..clear()
-                ..addAll(bookmark.negativeAlternativeWords ?? {});
-              _searchTab.negativeSpacingValues
-                ..clear()
-                ..addAll(bookmark.negativeSpacingValues ?? {});
               _searchTab.searchBloc
                 ..add(SetSearchModeWithoutSearch(configuration.searchMode))
                 ..add(UpdateDistanceWithoutSearch(configuration.distance))
@@ -1541,6 +1546,7 @@ class _SearchDialogState extends State<SearchDialog> {
       facets: facets,
       includeLexical: _semanticIncludeLexical,
       groupIdenticalText: _semanticGroupIdentical,
+      order: _semanticOrder,
     );
     final edited = _editedSemanticTab;
     final history = context.read<HistoryBloc>();
@@ -1634,6 +1640,11 @@ class _SearchDialogState extends State<SearchDialog> {
             scope: _defaultsScope,
           );
         }
+      },
+      order: _semanticOrder,
+      onOrderChanged: (value) {
+        _cancelPendingSemanticSubmit();
+        setState(() => _semanticOrder = value);
       },
       onSubmit: _performSearch,
       onGrantConsent: _grantSemanticConsent,
@@ -1797,13 +1808,22 @@ class _SearchDialogState extends State<SearchDialog> {
         ? _ModeChoice.semantic
         : _ModeChoice.of(state.configuration.searchMode);
 
+    // ההתאמה המילולית בחיפוש החכם מחליפה את המקורב רק כשהחכם שמיש בדיאלוג.
+    final smartSearchUsable =
+        semanticVisible &&
+        semanticAvailability != null &&
+        semanticAvailability.isUsable &&
+        _semanticBookCovered(semanticAvailability);
+    final showFuzzy = !smartSearchUsable || current == _ModeChoice.fuzzy;
+
     return AppSegmentedControl<_ModeChoice>(
       expandToFillWidth: true,
       twoRowsWhenClipped: true,
       currentValue: current,
       options: [
         for (final choice in _ModeChoice.values)
-          if (choice != _ModeChoice.semantic || semanticVisible)
+          if ((choice != _ModeChoice.semantic || semanticVisible) &&
+              (choice != _ModeChoice.fuzzy || showFuzzy))
             SegmentOption(
               value: choice,
               label: context.settingsText(choice.label),
@@ -2234,6 +2254,7 @@ class _SearchDialogState extends State<SearchDialog> {
   }
 
   Widget _buildFooter() {
+    final provider = TantivyDataProvider.instance;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 24, 14),
       child: Row(
@@ -2248,11 +2269,14 @@ class _SearchDialogState extends State<SearchDialog> {
             ),
           ),
           const Spacer(),
-          ValueListenableBuilder<bool>(
-            valueListenable: TantivyDataProvider.instance.isInitialized,
-            builder: (context, providerInitialized, _) {
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              provider.isInitialized,
+              provider.indexResetFailed,
+            ]),
+            builder: (context, _) {
               final blocked = isSearchBlockedByMissingIndex(
-                providerInitialized: providerInitialized,
+                providerInitialized: provider.isInitialized.value,
               );
               return _withSemanticAvailability(
                 (semanticAvailability) => _buildSearchButton(
@@ -2449,18 +2473,21 @@ class _IndexMissingGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: TantivyDataProvider.instance.isInitialized,
-      builder: (context, providerInitialized, _) =>
-          BlocBuilder<IndexingBloc, IndexingState>(
-            buildWhen: IndexingInProgress.bookProgressChanged,
-            builder: (context, state) =>
-                isSearchBlockedByMissingIndex(
-                  providerInitialized: providerInitialized,
-                )
-                ? missingBuilder(state)
-                : child,
-          ),
+    final provider = TantivyDataProvider.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        provider.isInitialized,
+        provider.indexResetFailed,
+      ]),
+      builder: (context, _) => BlocBuilder<IndexingBloc, IndexingState>(
+        buildWhen: IndexingInProgress.bookProgressChanged,
+        builder: (context, state) =>
+            isSearchBlockedByMissingIndex(
+              providerInitialized: provider.isInitialized.value,
+            )
+            ? missingBuilder(state)
+            : child,
+      ),
     );
   }
 }

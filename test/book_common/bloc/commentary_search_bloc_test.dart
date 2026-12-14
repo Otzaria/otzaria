@@ -297,6 +297,25 @@ Future<void> main() async {
       await bloc.close();
       expect(state.counts, {for (var i = 0; i < 40; i++) 'p$i': i % 5});
     });
+
+    test('התאמה בתוך מילה בדיבור ארוך: הקטע סביב ההתאמה ולא ראש הדיבור '
+        '(issue #7100)', () async {
+      final filler = List.filled(60, 'ועוד').join(' ');
+      final bloc = build();
+      addTearDown(bloc.close);
+      final done = bloc.stream.firstWhere((s) => s.snippets.isNotEmpty);
+      request(bloc, [
+        _Link('רש"י', Future.value('ראש הדיבור. $filler ונטל והאתרוג בידו')),
+      ], 'אתרוג');
+      final state = await done.timeout(const Duration(seconds: 10));
+      // נספרת כמו בהדגשה שבגוף המפרש: גם בתוך מילה.
+      expect(state.total, 1);
+      final snippet = state.snippets.single;
+      expect(snippet.snippet, contains('והאתרוג'));
+      expect(snippet.snippet, isNot(startsWith('ראש הדיבור')));
+      // ההדגשה ברשימת התוצאות לפי אותו כלל.
+      expect(snippet.partialWordMatch, isTrue);
+    });
   }, skip: !engineReady);
 }
 

@@ -11,6 +11,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:otzaria/tools/calendar/calendar_screen.dart';
+
 import '../../../test_helpers/memory_cache_provider.dart';
 
 void main() {
@@ -145,6 +146,63 @@ void main() {
 
       expect(calendarCubit.state.selectedGregorianDate, shiftedDate);
     });
+
+    // #6996: מצב מנותק מגיע מ-SettingsBloc עד פקדי Google שבמסך הלוח.
+    for (final offline in [true, false]) {
+      testWidgets('פקדי Google במסך הלוח כשמצב מנותק=$offline', (tester) async {
+        tester.view.physicalSize = const Size(1400, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        // בלוק בלי LoadSettings, שהיה עלול לדרוס את הערך כשהוא מסתיים.
+        late final SettingsBloc settings;
+        await tester.runAsync(() async {
+          settings = SettingsBloc(repository: SettingsRepository());
+          settings.add(UpdateOfflineMode(offline));
+          while (settings.state.isOfflineMode != offline) {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
+        });
+        await calendarCubit.setGoogleCalendarEnabled(true);
+        addTearDown(() => calendarCubit.setGoogleCalendarEnabled(false));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: MultiBlocProvider(
+                providers: [
+                  BlocProvider.value(value: settings),
+                  BlocProvider.value(value: calendarCubit),
+                ],
+                child: const CalendarWidget(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        addTearDown(settings.close);
+
+        expect(settings.state.isOfflineMode, offline);
+        // תג הסטטוס של Google בסרגל העליון.
+        expect(
+          find.byTooltip('Google Calendar מופעל אך לא מחובר'),
+          offline ? findsNothing : findsOneWidget,
+        );
+
+        await tester.runAsync(() async {
+          final changed = settings.stream.firstWhere(
+            (state) => state.isOfflineMode != offline,
+          );
+          settings.add(UpdateOfflineMode(!offline));
+          await changed;
+        });
+        await tester.pumpAndSettle();
+        expect(settings.state.isOfflineMode, !offline);
+        expect(
+          find.byTooltip('Google Calendar מופעל אך לא מחובר'),
+          offline ? findsOneWidget : findsNothing,
+        );
+      });
+    }
   });
 }
 

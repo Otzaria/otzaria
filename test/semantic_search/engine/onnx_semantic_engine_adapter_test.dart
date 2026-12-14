@@ -54,6 +54,7 @@ class _FakeEngine implements SearchEngine {
   SemanticRankingOptions? ranking;
   List<SemanticVote>? votes;
   String? paginationSessionId;
+  ResultsOrder? order;
   bool? requestedLexicalCount;
   String? endedSession;
 
@@ -85,6 +86,29 @@ class _FakeEngine implements SearchEngine {
     needsCompaction: false,
     recoveredFromPrevious: vectorsRecovered,
   );
+
+  String? retiredDir;
+  SemanticCancellationToken? retireToken;
+  Completer<void>? retirePause;
+
+  @override
+  Future<SemanticGenerationRetireReport>
+  retirePreviousOpenedSemanticGeneration({
+    required String vectorsDir,
+    required SemanticCancellationToken cancellation,
+  }) async {
+    final error = failure;
+    if (error != null) throw error;
+    retiredDir = vectorsDir;
+    retireToken = cancellation;
+    await retirePause?.future;
+    return SemanticGenerationRetireReport(
+      generation: BigInt.two,
+      retired: true,
+      retiredGeneration: BigInt.one,
+      bytesFreed: BigInt.from(10),
+    );
+  }
 
   @override
   Future<SemanticStatus> semanticStatus() async => status;
@@ -144,6 +168,7 @@ class _FakeEngine implements SearchEngine {
     this.ranking = ranking;
     this.votes = votes;
     this.paginationSessionId = paginationSessionId;
+    this.order = order;
     requestedLexicalCount = lexicalCount;
     searchToken = cancellation;
     await searchPause?.future;
@@ -424,6 +449,47 @@ void main() {
     );
   });
 
+  const openRequest = SemanticOpenRequest(
+    vectorsDir: '/v',
+    modelPath: '/m/query.onnx',
+    modelIdentityJson: '{}',
+  );
+
+  test('פינוי גיבוי מעביר למנוע את הנתיב ואת הביטול', () async {
+    await adapter.open(openRequest);
+    final pause = engine.retirePause = Completer<void>();
+    final cancel = SemanticCancelHandle();
+    final pending = adapter.retirePreviousGeneration('/v', cancel: cancel);
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.retiredDir, '/v');
+    expect(engine.retireToken, same(tokens.single));
+    cancel.cancel();
+    expect(tokens.single.isCancelled, isTrue);
+    expect(tokens.single.isDisposed, isFalse);
+    pause.complete();
+    expect(await pending, isTrue);
+    expect(tokens.single.isDisposed, isTrue);
+  });
+
+  test('פינוי גיבוי ממפה סט תפוס', () async {
+    await adapter.open(openRequest);
+    engine.failure = const SemanticError(
+      kind: SemanticErrorKind.vectorsBusy,
+      message: 'compaction is running',
+      field: 'vectors_dir',
+    );
+    await expectLater(
+      adapter.retirePreviousGeneration('/v', cancel: SemanticCancelHandle()),
+      throwsA(
+        isA<SemanticFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          SemanticFailureKind.vectorsBusy,
+        ),
+      ),
+    );
+  });
+
   test('search: ביטול מגיע ל-token, והדירוג ו-fallbackKind ממופים', () async {
     final cancel = SemanticCancelHandle();
     final outcome = await adapter.search(
@@ -449,7 +515,7 @@ void main() {
     expect(tokens.last.isCancelled, isTrue);
   });
 
-  test('הסימונים ומזהה העימוד מגיעים למנוע', () async {
+  test('הסימונים, הסדר ומזהה העימוד מגיעים למנוע', () async {
     final votes = [
       SemanticVote(filePath: 'id:1', id: BigInt.one, relevant: true),
     ];
@@ -460,6 +526,7 @@ void main() {
         offset: 30,
         votes: votes,
         paginationSessionId: 'local-session',
+        order: ResultsOrder.generation,
         retrievalMode: SemanticRetrievalMode.semanticOnly,
         lexicalCount: false,
       ),
@@ -467,6 +534,7 @@ void main() {
     );
     expect(engine.votes, votes);
     expect(engine.paginationSessionId, 'local-session');
+    expect(engine.order, ResultsOrder.generation);
     expect(engine.requestedLexicalCount, isFalse);
     await adapter.endResultSession('local-session');
     expect(engine.endedSession, 'local-session');

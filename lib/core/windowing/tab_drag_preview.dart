@@ -22,6 +22,33 @@ class TabContentBoundaries {
     _keys.removeWhere((tab, _) => !live.contains(tab));
   }
 
+  /// מצלם את [tab] בגודל התצוגה המוקטנת, או null כשהתוכן שלו אינו מצויר.
+  Future<ui.Image?> captureThumbnail(Object tab) async {
+    final key = _keys[tab];
+    final context = key?.currentContext;
+    final boundary = context?.findRenderObject();
+    if (context == null ||
+        boundary is! RenderTabContentBoundary ||
+        !boundary.canCapture ||
+        !boundary.hasSize ||
+        boundary.size.isEmpty) {
+      return null;
+    }
+    final ratio =
+        math.min(
+          kMiniPreviewWidth / boundary.size.width,
+          kMiniPreviewMaxHeight / boundary.size.height,
+        ) *
+        math.min(MediaQuery.devicePixelRatioOf(context), 2);
+    final image = await boundary.toImage(pixelRatio: ratio);
+    if (!identical(_keys[tab], key) ||
+        !identical(key?.currentContext?.findRenderObject(), boundary)) {
+      image.dispose();
+      return null;
+    }
+    return image;
+  }
+
   @visibleForTesting
   void debugClear() => _keys.clear();
 }

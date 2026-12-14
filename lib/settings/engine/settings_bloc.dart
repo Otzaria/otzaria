@@ -102,7 +102,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateFullscreenAutoHideToolbar>(_onUpdateFullscreenAutoHideToolbar);
     on<UpdateAutoSync>(_onUpdateAutoSync);
     on<UpdateUpdateCheckFrequency>(_onUpdateUpdateCheckFrequency);
-    on<UpdateRestoreAllWindows>(_onUpdateRestoreAllWindows);
     on<UpdateBackupPath>(_onUpdateBackupPath);
     on<UpdateAutoBackupFrequency>(_onUpdateAutoBackupFrequency);
     on<UpdateBackupRetentionProfile>(_onUpdateBackupRetentionProfile);
@@ -237,7 +236,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       downloadsWifiOnly: settings['downloadsWifiOnly'] ?? false,
       softwareAndBookUpdatesEnabled:
           settings['softwareAndBookUpdatesEnabled'] ?? true,
-      enableHtmlLinks: settings['enableHtmlLinks'] ?? true,
       personalNotesCollapsedByDefault:
           settings['personalNotesCollapsedByDefault'] ?? true,
       compactMenuMode: settings['compactMenuMode'] ?? false,
@@ -245,7 +243,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       fullscreenAutoHideToolbar: settings['fullscreenAutoHideToolbar'] ?? true,
       autoSync: settings['autoSync'] ?? true,
       updateCheckFrequency: settings['updateCheckFrequency'] ?? '',
-      restoreAllWindows: settings['restoreAllWindows'] ?? false,
       backupPath: settings['backupPath'] ?? '',
       autoBackupFrequency: settings['autoBackupFrequency'] ?? 'weekly',
       backupRetentionProfile: settings['backupRetentionProfile'] ?? '',
@@ -355,14 +352,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateUpdateCheckFrequency(event.value);
     emit(state.copyWith(updateCheckFrequency: event.value));
-  }
-
-  Future<void> _onUpdateRestoreAllWindows(
-    UpdateRestoreAllWindows event,
-    Emitter<SettingsState> emit,
-  ) async {
-    await _repository.updateRestoreAllWindows(event.enabled);
-    emit(state.copyWith(restoreAllWindows: event.enabled));
   }
 
   Future<void> _onUpdateBackupPath(

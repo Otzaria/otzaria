@@ -37,6 +37,7 @@ WorkStatusItem externalLinkWorkStatusItem(
     message: isPaused ? 'האינדוקס מושהה' : 'הקישורים בתהליך אינדוקס',
     detail: 'התקדמות: ${formatLinkCount(done)}/${formatLinkCount(total)}',
     progress: total > 0 ? (done / total).clamp(0.0, 1.0) : null,
+    closeTooltip: 'סגור את החלונית: האינדקס ימשיך לפעול',
     actions: [
       WorkStatusAction(
         label: isPaused ? 'המשך' : 'השהה',

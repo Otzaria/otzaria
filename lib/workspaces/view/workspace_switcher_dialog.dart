@@ -480,9 +480,10 @@ class _WorkspaceNameFieldState extends State<_WorkspaceNameField> {
 
   void _startEditing() {
     final name = widget.workspace.name;
-    _controller.text = name;
-    _controller.selection = TextSelection.fromPosition(
-      TextPosition(offset: name.length),
+    // השם כולו מסומן, כך שהקלדה מחליפה אותו מיד (#6993).
+    _controller.value = TextEditingValue(
+      text: name,
+      selection: TextSelection(baseOffset: 0, extentOffset: name.length),
     );
     setState(() => _isEditing = true);
   }

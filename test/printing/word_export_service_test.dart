@@ -296,6 +296,28 @@ void main() {
 
   // ─── הערות שוליים ────────────────────────────────────────────────────────────
   group('WordExportService - הערות שוליים', () {
+    test('הערה אישית נשמרת כטקסט נקי והפניה ממוספרת בסוף הפסקה', () {
+      const note = PrintFootnote(text: '<b>מילולי</b> & קיים');
+      final block = PrintBlock.fromJson(
+        const PrintBlock(
+          kind: PrintBlockKind.text,
+          text: 'גוף הפסקה',
+          footnotes: [note],
+        ).toJson(),
+      );
+      final archive = _buildArchive([block]);
+      final document = _readArchiveFile(archive, 'word/document.xml');
+      final footnotes = _readArchiveFile(archive, 'word/footnotes.xml');
+      expect(block.footnotes.single.toJson(), note.toJson());
+      expect(document, contains('<w:footnoteReference w:id="2"/>'));
+      expect(
+        document.indexOf('גוף הפסקה'),
+        lessThan(document.indexOf('<w:footnoteReference')),
+      );
+      expect(footnotes, contains('<w:footnoteRef/>'));
+      expect(footnotes, contains('&lt;b&gt;מילולי&lt;/b&gt; &amp; קיים'));
+    });
+
     test('הערת שוליים אחת → id=2', () {
       final archive = _buildArchive(const [
         PrintBlock(

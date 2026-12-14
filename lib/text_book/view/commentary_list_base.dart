@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/text_book/view/reader_print_actions.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/book_common/view/commentary_panel_toolbar.dart';
@@ -2514,6 +2515,10 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                             scrollController: _itemScrollController,
                             onNavigationStart: _cancelPendingNavigation,
                             onKeyEvent: (_, event) =>
+                                toggleAllCommentariesShortcut(
+                                  event,
+                                  toggleAllExpanded,
+                                ) ??
                                 ContextMenuUtils.reportCommentaryErrorShortcut(
                                   context,
                                   event,

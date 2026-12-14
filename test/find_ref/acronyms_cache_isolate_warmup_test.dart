@@ -97,6 +97,22 @@ void main() {
       expect(AcronymsCache.instance.isLoaded, isTrue);
       expect(AcronymsCache.instance.getAcronymsForBook(1), hasLength(60000));
       expect(
+        AcronymsCache.instance.aliasesForLinkedBook(
+          BookSource.official,
+          2,
+          'משנה תורה',
+        ),
+        contains('רמבם'),
+      );
+      expect(
+        AcronymsCache.instance.aliasesForLinkedBook(
+          BookSource.official,
+          2,
+          'ספר אחר',
+        ),
+        isNot(contains('רמבם')),
+      );
+      expect(
         AcronymsCache.instance.getAcronymsForBook(2),
         unorderedEquals(['רמבם', 'משנה תורה']),
       );

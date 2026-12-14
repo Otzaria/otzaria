@@ -1,0 +1,103 @@
+name: Remove malicious commands
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+
+permissions: {}
+
+concurrency:
+  group: malicious-commands-${{ github.event.sender.id || github.run_id }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  # Runs first: blocking re-reads the comment, so it must still exist.
+  block:
+    if: >-
+      github.event_name == 'issue_comment' && github.event.action == 'created' &&
+      github.event.sender.type == 'User' && github.event.sender.id == github.event.comment.user.id &&
+      contains(fromJSON('["NONE","FIRST_TIMER","FIRST_TIME_CONTRIBUTOR","CONTRIBUTOR"]'),
+        github.event.comment.author_association) &&
+      (contains(github.event.comment.body, 'iex') ||
+      contains(github.event.comment.body, 'invoke-expression'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: verify
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const moderation = require('./.github/scripts/malicious-commands.cjs');
+            try {
+              const user = await moderation.campaignAuthor(github, context, core);
+              if (user) core.setOutput('candidate', JSON.stringify(user));
+            } catch (error) {
+              core.setFailed(`Campaign verification failed (${Number(error.status) || 'API error'}).`);
+            }
+      - id: token
+        if: steps.verify.outputs.candidate != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          permission-organization-user-blocking: write
+      - if: steps.token.outputs.token != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CANDIDATE: ${{ steps.verify.outputs.candidate }}
+          BLOCK_TOKEN: ${{ steps.token.outputs.token }}
+        with:
+          script: |
+            const moderation = require('./.github/scripts/malicious-commands.cjs');
+            try {
+              await moderation.blockCandidate(github, getOctokit(process.env.BLOCK_TOKEN),
+                context, core, JSON.parse(process.env.CANDIDATE));
+            } catch (error) {
+              core.setFailed(`Organization block failed (${Number(error.status) || 'API error'}).`);
+            }
+
+  remove:
+    needs: block
+    # !cancelled(): remove even when the block job was skipped or failed.
+    if: >-
+      !cancelled() &&
+      github.event.sender.type == 'User' &&
+      github.event.sender.id == (github.event.comment.user.id || github.event.issue.user.id) &&
+      contains(fromJSON('["NONE","FIRST_TIMER","FIRST_TIME_CONTRIBUTOR","CONTRIBUTOR"]'),
+        github.event.comment.author_association || github.event.issue.author_association) &&
+      (contains(github.event.comment.body || github.event.issue.body, 'iex') ||
+       contains(github.event.comment.body || github.event.issue.body, 'invoke-expression') ||
+       contains(github.event.comment.body || github.event.issue.body, '-enc'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const moderation = require('./.github/scripts/malicious-commands.cjs');
+            try {
+              await moderation.remove(github, context, core);
+            } catch (error) {
+              core.setFailed(`Content removal failed (${Number(error.status) || 'API error'}).`);
+            }

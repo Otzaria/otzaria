@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/search/search_query_builder.dart';
@@ -11,12 +12,11 @@ enum LexicalSearchPhase {
   loadingMore,
 }
 
-typedef SearchStallWriter =
-    void Function({
-      required String title,
-      required Object error,
-      Map<String, String?> details,
-    });
+typedef SearchStallWriter = void Function({
+  required String title,
+  required Object error,
+  Map<String, String?> details,
+});
 
 /// רישום משותף לכל לשוניות החיפוש: מה רץ עכשיו, ורשומת `Search stall` ב-errors.txt
 /// לחיפוש שלא הסתיים תוך [stallThreshold] — המנוע לא ענה, וה-UI לא נתקע.
@@ -35,7 +35,11 @@ class ActiveLexicalSearches {
   final DateTime Function() _now;
   final SearchStallWriter _writeStall;
   final List<TrackedLexicalSearch> _active = [];
+  final Queue<Map<String, Object?>> _recent = Queue();
   int _nextId = 0;
+
+  /// כמה חיפושים שהסתיימו נשמרים לדוח.
+  static const int recentLimit = 5;
 
   List<TrackedLexicalSearch> get active => List.unmodifiable(_active);
 
@@ -64,7 +68,15 @@ class ActiveLexicalSearches {
   Map<String, dynamic> collect() => {
     'activeCount': _active.length,
     'lexical': [for (final search in _active) search.describe()],
+    'recent': List<Map<String, Object?>>.of(_recent),
   };
+
+  void _remember(Map<String, Object?> finished) {
+    _recent.addLast(finished);
+    while (_recent.length > recentLimit) {
+      _recent.removeFirst();
+    }
+  }
 
   /// מאפייני שאילתה בלי הטקסט עצמו: מילות השאילתה ומפתחות [searchOptions]
   /// מזהים את מה שהמשתמש חיפש.
@@ -142,6 +154,17 @@ class TrackedLexicalSearch {
     _stallTimer?.cancel();
     _stallTimer = null;
     _owner._active.remove(this);
+    final now = _owner._now();
+    _owner._remember({
+      'id': id,
+      'outcome': outcome,
+      'durationMs': now.difference(startedAt).inMilliseconds,
+      'endedAt': now.toUtc().toIso8601String(),
+      'phase': _phase.name,
+      'received': _received,
+      'total': _total,
+      'query': query,
+    });
     if (!_stallLogged) return;
     try {
       _owner._writeStall(

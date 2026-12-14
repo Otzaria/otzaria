@@ -128,6 +128,73 @@ class LoadingIndicator extends StatelessWidget {
   }
 }
 
+/// עוקב אחרי השלדים שמותקנים בכרטיס ומודיע כשהאחרון הוסר.
+class SkeletonLinesTracker {
+  final VoidCallback onEmpty;
+  int _mountedCount = 0;
+
+  SkeletonLinesTracker({required this.onEmpty});
+
+  bool get hasSkeletons => _mountedCount > 0;
+
+  void _mount() => _mountedCount++;
+
+  void _unmount() {
+    _mountedCount--;
+    if (_mountedCount == 0) onEmpty();
+  }
+}
+
+class SkeletonLinesObserver extends InheritedWidget {
+  final SkeletonLinesTracker tracker;
+
+  const SkeletonLinesObserver({
+    super.key,
+    required this.tracker,
+    required super.child,
+  });
+
+  @override
+  bool updateShouldNotify(SkeletonLinesObserver oldWidget) =>
+      tracker != oldWidget.tracker;
+}
+
+class _ObservedSkeletonLines extends StatefulWidget {
+  final SkeletonLinesTracker tracker;
+  final Widget child;
+
+  const _ObservedSkeletonLines({required this.tracker, required this.child});
+
+  @override
+  State<_ObservedSkeletonLines> createState() => _ObservedSkeletonLinesState();
+}
+
+class _ObservedSkeletonLinesState extends State<_ObservedSkeletonLines> {
+  @override
+  void initState() {
+    super.initState();
+    widget.tracker._mount();
+  }
+
+  @override
+  void didUpdateWidget(_ObservedSkeletonLines oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tracker != widget.tracker) {
+      oldWidget.tracker._unmount();
+      widget.tracker._mount();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.tracker._unmount();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// שורות שלד לתוכן שנטען. [widths] הם חלקים מרוחב המקום שהשורות קיבלו
 /// (לא מרוחב החלון), מיושרים לתחילת השורה.
 class SkeletonLines extends StatelessWidget {
@@ -147,7 +214,7 @@ class SkeletonLines extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.surfaceContainerHighest;
-    return Column(
+    final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -167,6 +234,13 @@ class SkeletonLines extends StatelessWidget {
             ),
           ),
       ],
+    );
+    final observer = context
+        .dependOnInheritedWidgetOfExactType<SkeletonLinesObserver>();
+    if (observer == null) return content;
+    return _ObservedSkeletonLines(
+      tracker: observer.tracker,
+      child: content,
     );
   }
 }

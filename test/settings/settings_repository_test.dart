@@ -6,6 +6,7 @@ import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+
 import '../unit/mocks/mock_settings_wrapper.mocks.dart';
 
 void main() {
@@ -179,7 +180,7 @@ void main() {
       when(
         mockSettingsWrapper.getValue<double>(
           SettingsRepository.keyTextColumnWidth,
-          defaultValue: 0,
+          defaultValue: anyNamed('defaultValue'),
         ),
       ).thenReturn(800.0);
       when(
@@ -402,10 +403,11 @@ void main() {
           AppSeedColors.defaultDark.toARGB32(),
         ),
       ).called(1);
+      // התקנה חדשה מתחילה ברוחב טקסט של 30 ס"מ ולא ברוחב מלא (issue #7101).
       verify(
         mockSettingsWrapper.setValue(
           SettingsRepository.keyTextColumnWidth,
-          0.0,
+          30 * 96 / 2.54,
         ),
       ).called(1);
       verify(

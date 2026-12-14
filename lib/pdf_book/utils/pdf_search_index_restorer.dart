@@ -12,11 +12,14 @@ class PdfSearchIndexRestorer {
   /// השחזור עדיין ממתין; עד אז האינדקס השמור הוא המיקום של הטאב.
   bool get isPending => _pending != null;
 
+  void discard() => _pending = null;
+
   /// מחזיר את האינדקס שיש לנווט אליו עכשיו, או null. [hasCurrentMatch] —
   /// המשתמש כבר ניווט להתאמה, והשחזור היה מחזיר אותו לישנה.
   int? onSearcherUpdate({
     required int session,
     required bool isSearching,
+    required bool isSearchComplete,
     required int matchCount,
     bool hasCurrentMatch = false,
   }) {
@@ -25,11 +28,12 @@ class PdfSearchIndexRestorer {
     _session ??= session;
     if (session != _session ||
         hasCurrentMatch ||
-        (!isSearching && pending >= matchCount)) {
+        (!isSearching && (!isSearchComplete || pending >= matchCount))) {
       _pending = null;
       return null;
     }
-    if (pending >= matchCount) return null;
+    // בסריקה מעמוד אמצעי יכולות להתפרסם עוד התאמות לפני האינדקס השמור.
+    if (!isSearchComplete) return null;
     _pending = null;
     return pending;
   }

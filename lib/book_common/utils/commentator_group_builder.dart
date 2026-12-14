@@ -53,6 +53,7 @@ List<CommentatorGroup> buildCommentatorGroups(
   List<String> availableCommentators, {
   List<String> baseCommentators = const [],
   Map<String, int> deathYears = const {},
+  Map<String, Set<LinkTargetIdentity>> targetsByTitle = const {},
 }) {
   final known = <String>{
     ...?eras['תורה שבכתב'],
@@ -107,6 +108,7 @@ List<CommentatorGroup> buildCommentatorGroups(
         title: group.title,
         commentators: group.commentators,
         deathYears: deathYears,
+        targetsByTitle: targetsByTitle,
       ),
   ]);
 }
@@ -194,6 +196,7 @@ Future<List<CommentatorGroup>> groupCommentatorsByEra(
   BookSource source = BookSource.official,
   Map<String, BookSource> sourceByTitle = const {},
   Map<String, BookSource>? chronologySources,
+  Map<String, Set<LinkTargetIdentity>> targetsByTitle = const {},
   List<String> baseCommentators = const [],
   BookSortOrder sortOrder = BookSortOrder.catalog,
   BookChronologyRepository? chronologyRepository,
@@ -216,5 +219,6 @@ Future<List<CommentatorGroup>> groupCommentatorsByEra(
     commentators,
     baseCommentators: baseCommentators,
     deathYears: deathYears,
+    targetsByTitle: targetsByTitle,
   );
 }

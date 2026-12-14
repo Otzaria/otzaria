@@ -33,6 +33,8 @@ class CenteredTextSearchSession extends PdfTextSearchSession {
   bool _paintPending = false;
   bool _disposed = false;
   int _highlightNavigation = 0;
+  int? _navigationOriginPage;
+  VoidCallback? _removeMatchNavigationListener;
 
   /// ההדגשות הן לעמודים שנדרשו בלבד, ואינן מניין תוצאות של הספר כולו.
   bool get isPageHighlighting => _pageHighlights.pattern != null;
@@ -57,7 +59,7 @@ class CenteredTextSearchSession extends PdfTextSearchSession {
     }
     _highlightSelection = null;
     if (wasHighlighting) _pendingHighlightRestore = null;
-    _highlightNavigation++;
+    cancelSearchNavigation();
     super.resetTextSearch();
     if (pattern != null) {
       _observeHighlightDocument();
@@ -98,7 +100,7 @@ class CenteredTextSearchSession extends PdfTextSearchSession {
   void discardPageHighlightSelection() {
     _highlightSelection = null;
     _pendingHighlightRestore = null;
-    _highlightNavigation++;
+    cancelSearchNavigation();
   }
 
   List<PdfTextSearchResult>? pageHighlights(int pageNumber) {
@@ -108,7 +110,145 @@ class CenteredTextSearchSession extends PdfTextSearchSession {
     return _pageHighlights.matchesForPage(pageNumber);
   }
 
-  void cancelPageHighlightNavigation() => _highlightNavigation++;
+  bool get hasPendingSearchNavigation => _removeMatchNavigationListener != null;
+
+  void cancelSearchNavigation() {
+    _highlightNavigation++;
+    _navigationOriginPage = null;
+    _removeMatchNavigationListener?.call();
+    _removeMatchNavigationListener = null;
+  }
+
+  void onDisplayedPageChanged(int? pageNumber) {
+    final origin = _navigationOriginPage;
+    if (origin != null && origin != pageNumber) cancelSearchNavigation();
+  }
+
+  /// ההתאמה הראשונה שאליה עוברים כשטרם נבחרה תוצאה: מהעמוד הנוכחי ואילך
+  /// (בחזרה: האחרונה שלפניו), ובלי כאלה עוטפים לצד השני. null כשאין התאמות.
+  static int? navigationStartIndex(
+    List<PdfTextSearchResult> matches, {
+    required int currentPage,
+    required bool forward,
+  }) {
+    if (matches.isEmpty) return null;
+    var low = 0;
+    var high = matches.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (matches[mid].pageNumber < currentPage) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    if (forward) return low < matches.length ? low : 0;
+    return low > 0 ? low - 1 : matches.length - 1;
+  }
+
+  /// מחפש לפי סדר המסמך גם בזמן שהתוצאות עדיין מתפרסמות.
+  void navigateSearchMatch({
+    required bool forward,
+    ValueChanged<int>? beforeNavigate,
+  }) {
+    cancelSearchNavigation();
+    if (isPageHighlighting) {
+      unawaited(
+        navigatePageHighlight(
+          forward: forward,
+          beforeNavigate: beforeNavigate,
+        ),
+      );
+      return;
+    }
+    final viewer = controller;
+    if (viewer == null || !isActive) return;
+    final document = viewer.document;
+    final total = document.pages.length;
+    if (total == 0) return;
+    final shown = viewer.pageNumber;
+    final selectedIndex = currentIndex;
+    final selected = selectedIndex == null ? null : matches[selectedIndex];
+    final search = searchSession;
+    final step = forward ? 1 : -1;
+    final edge = forward ? 1 : total;
+    var page =
+        selected?.pageNumber ??
+        (shown == null ? edge : shown + (forward ? 0 : -1));
+    // בחירה קיימת נשארת מוגבלת לקצה הספר. ניווט ראשון בודק גם את הצד השני.
+    var remaining = selected == null
+        ? total
+        : forward
+        ? total - page + 1
+        : page;
+    _navigationOriginPage = shown;
+
+    void navigate(int? index) {
+      cancelSearchNavigation();
+      if (index == null || index < 0 || index >= matches.length) return;
+      beforeNavigate?.call(matches[index].pageNumber);
+      unawaited(goToMatchOfIndex(index));
+    }
+
+    void advance() {
+      final current = currentIndex;
+      if (_disposed ||
+          !isActive ||
+          search != searchSession ||
+          (current == null
+              ? selected != null
+              : !identical(matches[current], selected)) ||
+          controller?.pageNumber != shown ||
+          !identical(controller?.document, document)) {
+        cancelSearchNavigation();
+        return;
+      }
+      if (!isSearching) {
+        navigate(
+          current == null
+              ? navigationStartIndex(
+                  matches,
+                  currentPage: shown ?? (forward ? 1 : total + 1),
+                  forward: forward,
+                )
+              : current + step,
+        );
+        return;
+      }
+      while (remaining > 0) {
+        if (page < 1 || page > total) page = edge;
+        final range = getMatchesRangeForPage(page);
+        if (range == null) return;
+        final index = selected?.pageNumber == page && current != null
+            ? current + step
+            : forward
+            ? range.start
+            : range.end - 1;
+        if (index >= range.start && index < range.end) {
+          navigate(index);
+          return;
+        }
+        page += step;
+        remaining--;
+      }
+      cancelSearchNavigation();
+    }
+
+    _removeMatchNavigationListener = addListener(advance);
+    advance();
+    final activePattern = pattern;
+    if (_removeMatchNavigationListener != null &&
+        activePattern != null &&
+        page != searchingPageNumber) {
+      // מקדימים את העמוד החסר הראשון בלי לטעון אותו פעם נוספת במקביל לסריקה.
+      super.startTextSearch(
+        activePattern,
+        goToFirstMatch: false,
+        startPageNumber: page,
+        maxResults: maxResults,
+      );
+    }
+  }
 
   Future<PdfPageText?> _loadHighlightText(int page) {
     final document = controller?.document;
@@ -208,47 +348,85 @@ class CenteredTextSearchSession extends PdfTextSearchSession {
   }
 
   /// קיצור הבא/הקודם מחפש מעבר לעמוד הנוכחי רק כשהמשתמש מבקש לעבור.
+  /// ללא בחירה מתחילים מהעמוד המוצג, ואם אין התאמות בכיוון — עוטפים לצד השני.
   Future<void> navigatePageHighlight({
     required bool forward,
     ValueChanged<int>? beforeNavigate,
   }) async {
     final viewer = controller;
     if (viewer == null || !isPageHighlighting || !isActive) return;
-    final navigation = ++_highlightNavigation;
+    cancelSearchNavigation();
+    final navigation = _highlightNavigation;
     final generation = _pageHighlights.generation;
+    final shownPage = viewer.pageNumber;
+    _navigationOriginPage = shownPage;
     await _restorePageHighlight();
     if (_disposed ||
         !isActive ||
         navigation != _highlightNavigation ||
-        generation != _pageHighlights.generation) {
+        generation != _pageHighlights.generation ||
+        viewer.pageNumber != shownPage) {
+      if (navigation == _highlightNavigation) cancelSearchNavigation();
       return;
     }
     final selected = _highlightSelection;
-    var page =
-        selected?.pageNumber ?? (forward ? 1 : viewer.document.pages.length);
-    while (page >= 1 && page <= viewer.document.pages.length) {
-      final matches = await ensurePageHighlights(page, forNavigation: true);
-      if (_disposed ||
-          !isActive ||
-          navigation != _highlightNavigation ||
-          generation != _pageHighlights.generation) {
-        return;
-      }
-      if (matches == null) return;
-      final candidates = forward ? matches : matches.reversed;
-      for (final match in candidates) {
-        if (selected != null &&
-            page == selected.pageNumber &&
-            (forward
-                ? match.start <= selected.start
-                : match.start >= selected.start)) {
-          continue;
+    final total = viewer.document.pages.length;
+    if (total == 0) {
+      cancelSearchNavigation();
+      return;
+    }
+    final end = forward ? total : 1;
+
+    /// true: עברנו להתאמה; false: אין התאמה בטווח; null: הניווט בוטל או התיישן.
+    Future<bool?> scan(int from, int to) async {
+      for (
+        var page = from;
+        forward ? page <= to : page >= to;
+        page += forward ? 1 : -1
+      ) {
+        final matches = await ensurePageHighlights(page, forNavigation: true);
+        if (_disposed ||
+            !isActive ||
+            navigation != _highlightNavigation ||
+            generation != _pageHighlights.generation ||
+            viewer.pageNumber != shownPage ||
+            matches == null) {
+          return null;
         }
-        beforeNavigate?.call(page);
-        await goToPageHighlight(match);
+        final candidates = forward ? matches : matches.reversed;
+        for (final match in candidates) {
+          if (selected != null &&
+              page == selected.pageNumber &&
+              (forward
+                  ? match.start <= selected.start
+                  : match.start >= selected.start)) {
+            continue;
+          }
+          _navigationOriginPage = null;
+          beforeNavigate?.call(page);
+          await goToPageHighlight(match);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    try {
+      if (selected != null) {
+        await scan(selected.pageNumber, end);
         return;
       }
-      page += forward ? 1 : -1;
+      final shown = shownPage?.clamp(1, total);
+      if (shown == null) {
+        await scan(forward ? 1 : total, end);
+        return;
+      }
+      final found = await scan(forward ? shown : shown - 1, end);
+      if (found == false) {
+        await scan(forward ? 1 : total, forward ? shown - 1 : shown);
+      }
+    } finally {
+      if (navigation == _highlightNavigation) _navigationOriginPage = null;
     }
   }
 
@@ -329,7 +507,7 @@ class CenteredTextSearchSession extends PdfTextSearchSession {
   @override
   set isActive(bool value) {
     _pageHighlights.setActive(value);
-    if (!value) _highlightNavigation++;
+    if (!value) cancelSearchNavigation();
     super.isActive = value;
     if (value) unawaited(_restorePageHighlight());
   }
@@ -337,13 +515,14 @@ class CenteredTextSearchSession extends PdfTextSearchSession {
   @override
   void releaseCachedText() {
     _pageHighlights.clear();
-    _highlightNavigation++;
+    cancelSearchNavigation();
     super.releaseCachedText();
   }
 
   @override
   void dispose() {
     _disposed = true;
+    cancelSearchNavigation();
     _highlightEvents?.cancel();
     _pageHighlights.dispose();
     super.dispose();

@@ -250,6 +250,8 @@ which floods starve) and writes `=== App hang` / `=== App hang recovered`; Dart 
 under the crash-report setting (`lib/app_report/services/app_hang_report.dart`).
 `native_exception_log.cpp` records only the UI thread’s exception code, address and time in a fixed buffer.
 The hang report includes the metadata when the captured stack contains that address.
+A `Native crash` record for `0xc0000006` (EXCEPTION_IN_PAGE_ERROR) adds `In-page error:` with the NTSTATUS of the failed page read, and `Mapped file:` with the file's device path.
+A device, network, or cloud-file status points to the affected I/O layer. 0xc000009a (STATUS_INSUFFICIENT_RESOURCES) indicates an allocation or resource failure. Use the status, mapped path, and crash context together to investigate the cause.
 
 **Reading a hang stack.** Every Dart-code hang ends in the same engine frames (`DartEntry::Invoke*`
 called from `BeginFrame` or a platform message). The cause is in the `app.so+0x…` frames above them.
@@ -268,6 +270,31 @@ For `otzaria.exe` and the DLLs CMake builds from source (e.g. `flutter_inappwebv
 asset `otzaria-native-symbols-<arch>.zip`; Release builds write them to `build/windows/<arch>/pdb/Release`.
 For system-DLL frames, fetch the PDB from the Microsoft symbol server using the record's `Module PDB`
 line (the tool prints the URL).
+
+## Building a Windows Release locally (patched engine)
+
+Windows Release builds must bundle the patched `flutter_windows.dll` pinned in
+`.github/otzaria-engine/releases.json` (`architectures.<arch>.engineBinarySha256`). Its patches include
+`070-d3d-multithread-protection-196991`, which mitigates D3D11 crashes like the ones reported while viewing PDFs
+(`#7061`, `igd10um64xe.DLL`, `0xc0000005` / `0xc0000374`). Stock Flutter 3.50.1 has the same engine revision but
+not the patch, so `flutter --version` cannot tell them apart. Debug and Profile builds use the official engine by
+design (`nativeModeScope`).
+
+- **Use the pinned SDK.** Download `flutter-otzaria-3.50.1-windows-<arch>-native-test-candidate.zip` from the
+  `palmoni5/flutter` release `otzaria-3.50.1-sdk.1`, check its SHA-256 against `architectures.<arch>.sdkArchive`
+  in `releases.json`, extract it outside the repo and put its `bin` first on `PATH` for Otzaria builds. CI installs
+  the same SDK with `tool/ci/setup_flutter_sdk.py` and verifies it with `.github/actions/patched-flutter-engine`.
+- **Engine only.** On an existing stock 3.50.1 SDK, replace the four `flutter_windows.dll*` files in
+  `<flutter>/bin/cache/artifacts/engine/windows-<arch>-release/` with those in
+  `flutter_windows-windows-<arch>-release.zip` from release `otzaria-3.50.1-native.1` (archive SHA-256 under
+  `architectures.<arch>.engineArchive`). Keep the originals to switch back.
+- **The build checks it.** The Release install step (`tool/ci/check_flutter_engine.cmake`) hashes the bundled DLL
+  and prints `otzaria: warning OTZENGINE: flutter_windows.dll is not the pinned patched engine` when it differs. It
+  is a warning, not an error: such a build is fine for local testing but must not be given to users.
+- **Reports show it.** `reportingRunFlutterEngine` (`sha256`, `verdict`) describes the engine in the run that
+  generated the report, which may follow an update since the crash. Official Release builds pass
+  `--dart-define=OTZARIA_ENGINE_SHA256=…` and report `patched` or `notPatched`. For a local Release build
+  reporting `unverified`, compare `sha256` with `releases.json` at the reporting build's commit.
 
 ## Developer diagnostics (measuring the real app)
 
@@ -294,7 +321,12 @@ OTZARIA_DEV_DIAGNOSTICS=log flutter run -d windows --profile          # env var 
 | `context` | the screen, the current tab or the recent tab swipes changed | screen, tabs, currentTabIndex, currentTab, currentTitle, tabSwipes (last 5 swipes: kind, tab type, from, to, dx, dy, velocity, pages) |
 | `stats` | every second with frames, rebuilds, estimate refreshes or rendered lines, and every 5 s with a process sample | fps, build/raster avg and max ms, slowInWindow, slowTotal, rssMb, peakRssMb, rebuilds (debug), processes, estimates (reader lists' estimate refreshes in that second: count, totalMs when each list refreshed once, items, deferred, skipped; only when one of them is non-zero), smartText (SmartTextWidget lines per path, full-path reasons, processText cache, fwfh subtree build ms) |
 | `slow_frame` | a frame took 100 ms or more | buildMs, rasterMs, totalMs, context |
+| `ticker_census` | every ~10 s after reveal, when the summary changes | coverage (`complete`, `visitedElements`), scan time (`sampleUs`), and for a complete scan: `modes`, `maxProviderStates`, `top` (up to five `TickerMode` groups with mode/view IDs, child type, requested enabled flag, element count and the most common provider State types) |
 | `snapshot` | the panel's camera button | stats + processes + context + startup (also written to errors.txt) |
+
+The ticker census counts mounted `TickerProvider` States under their closest `TickerMode`.
+It measures mounted UI composition. Verifying listener accumulation requires measuring actual
+notifier registrations. If the traversal exceeds its budget, only coverage and scan time are logged.
 
 `processes` is private memory (commit charge) in MB: `hostPrivMb`, `webviewPrivMb`, and per kind
 `webview.<KIND>.count/privMb`, with `eachMb` and `pages` (the main frame of each renderer) for
@@ -541,7 +573,8 @@ dart format lib/file.dart    # Format ONLY files you modified
 `flutter test` compiles every test file into a kernel file of the whole app (~220MB) and writes it twice to the system temp directory: ~440MB per test file, about 1TB for the full suite. Point that directory at RAM:
 
 - **macOS / Linux:** wherever this file says `flutter test`, run `tool/flutter_test_in_ram.sh` with the same arguments (e.g. `tool/flutter_test_in_ram.sh test/search/`). On macOS it creates a 4GB RAM disk for the run and removes it afterwards; on Linux it uses `/dev/shm`.
-- **Windows:** run `powershell -ExecutionPolicy Bypass -File tool\flutter_test_in_ram.ps1` with the same arguments. Windows has no built-in RAM disk, so the script needs [ImDisk](https://sourceforge.net/projects/imdisk-toolkit/) and an administrator shell; without them it runs the tests from the regular temp directory and prints a warning.
+- **Windows:** run `powershell -ExecutionPolicy Bypass -File tool\flutter_test_in_ram.ps1` with the same arguments. Windows has no built-in RAM disk: set one up once with `powershell -ExecutionPolicy Bypass -File tool\setup_test_ramdisk.ps1` from an administrator shell. It installs [AIM Toolkit](https://sourceforge.net/projects/aim-toolkit/) (pass `-Package <AIMtk.zip or its extracted folder>` when the download is blocked), mounts a 4GB `R:` with dynamic memory at every startup, and sets `OTZARIA_TEST_TMP` to it. Dynamic memory matters: a fixed RAM disk holds all its RAM while mounted, a dynamic one only while files are on it. Runs then need no administrator rights, and parallel runs share the disk, each in its own subfolder. Without it the tests use the regular temp directory and the script prints a warning.
+- Both scripts use `OTZARIA_TEST_TMP` first when it is set, and fall back to the regular temp directory when it has less than 2GB free.
 
 ### When to Run Which Tests
 | Change Type | Tests to Run |

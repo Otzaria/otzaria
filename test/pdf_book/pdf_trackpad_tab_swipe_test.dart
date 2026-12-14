@@ -482,6 +482,39 @@ void main() {
       );
     });
 
+    // מחווה דלילה כמו בדוח של #6985: 2 עדכונים, 129ms מההנחה עד ההרמה.
+    testWidgets('החלקה קצרה של שני עדכונים ממשיכה לגלול אחרי ההרמה', (
+      tester,
+    ) async {
+      final reader = await pumpReader(tester, currentTabIndex: 1);
+      final controller = reader.pdf.pdfViewerController;
+      final top = controller.visibleRect.top;
+      final gesture = await tester.createGesture(
+        kind: PointerDeviceKind.trackpad,
+      );
+      final center = tester.getCenter(find.byType(PageView));
+      await gesture.panZoomStart(center, timeStamp: Duration.zero);
+      await gesture.panZoomUpdate(
+        center,
+        pan: const Offset(0, -2),
+        timeStamp: const Duration(milliseconds: 40),
+      );
+      await tester.pump();
+      await gesture.panZoomUpdate(
+        center,
+        pan: const Offset(0, -128),
+        timeStamp: const Duration(milliseconds: 90),
+      );
+      await tester.pump();
+      await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 129));
+      await frames(tester, 90);
+      expect(
+        controller.visibleRect.top - top,
+        greaterThan(128 / controller.currentZoom * 2),
+        reason: 'בלי המשך תנועה המסמך זז רק כמרחק האצבעות',
+      );
+    });
+
     testWidgets('גלילה איטית זזה כמרחק האצבעות בלבד', (tester) async {
       final reader = await pumpReader(tester, currentTabIndex: 1);
       final controller = reader.pdf.pdfViewerController;

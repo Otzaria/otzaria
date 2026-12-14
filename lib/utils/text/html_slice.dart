@@ -294,7 +294,8 @@ bool _isWhitespace(int codeUnit) =>
     codeUnit == 0x09 || // טאב
     codeUnit == 0x0A || // מעבר שורה
     codeUnit == 0x0D || // גרירת שורה
-    codeUnit == 0xA0; // רווח קשיח
+    codeUnit == 0xA0 || // רווח קשיח
+    codeUnit == 0x2009; // רווח דק: removeVolwels בולע אותו סביב פסק
 
 /// תווים שהקורא עשוי להשמיט לגמרי: ניקוד וטעמים, וסימני הפיסוק
 /// ש-[text_utils.removePunctuation] מסיר.

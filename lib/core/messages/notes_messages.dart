@@ -76,6 +76,9 @@ abstract class NotesMessages {
   static const String bookmarkDeleted = 'הסימניה נמחקה';
   static const String allBookmarksDeleted = 'כל הסימניות נמחקו';
   static const String bookBookmarksDeleted = 'סימניות הספר נמחקו';
+  static String bookmarksAssignedToWorkspace(int count) => count == 1
+      ? 'סימנייה אחת שויכה לשולחן העבודה'
+      : '$count סימניות שויכו לשולחן העבודה';
 
   // ===== סימניות מרוכזות =====
   static const String groupBookmarkSaved = 'הסימניה המרוכזת נשמרה';

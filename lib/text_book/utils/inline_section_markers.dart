@@ -6,6 +6,8 @@ import 'dart:convert';
 
 import 'package:otzaria/tools/tikkun_korim/data/parasha_index.g.dart';
 import 'package:otzaria/utils/text/numeral_formats.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show removeAttachedMarks;
 
 /// סמן חלוקה מודגש בסוגריים, עם קישור למקור כשיש יעד ודאי.
 String prependSectionMarker(String html, String? label, {String? sourceUrl}) {
@@ -32,9 +34,43 @@ bool lineOpensWithSeifLetter(String? html, String label) {
 /// מחלקת ה-CSS של כותרת נושא מוזרקת (מבנה `Topic`), לעיצובה ברנדרר.
 const String kSectionHeadingClass = 'section-heading';
 
-/// כותרות הנושא שנפתחות בשורה, כל אחת כבלוק `<h3>`.
-String sectionHeadingsHtml(List<String> headings) =>
-    headings.map((h) => '<h3 class="$kSectionHeadingClass">$h</h3>').join();
+/// מחלקת ה-CSS של ציון עלייה בחומש ("ראשון", "שני"...), שמוצג עדין מכותרת.
+const String kAliyahHeadingClass = 'aliyah-heading';
+
+/// שמות העליות כפי שהם במבנה `Parasha` של החומש (ילדי הפרשה ברמה 1).
+const Set<String> kAliyahLabels = {
+  'ראשון',
+  'שני',
+  'שלישי',
+  'רביעי',
+  'חמישי',
+  'שישי',
+  'שביעי',
+  'מפטיר',
+};
+
+/// האם [label] הוא שם עלייה (ולא, למשל, "פסוק כה" שגם הוא ילד של פרשה).
+bool isAliyahLabel(String label) => kAliyahLabels.contains(label.trim());
+
+/// סוג כותרת מוזרקת כפי שנקבע במקור הכותרות.
+enum InlineSectionHeadingKind { section, aliyah }
+
+typedef InlineSectionHeading = ({String label, InlineSectionHeadingKind kind});
+typedef InlineSectionHeadingRow = ({
+  int lineIndex,
+  String label,
+  InlineSectionHeadingKind kind,
+});
+
+/// כותרות שנפתחות בשורה, כל אחת כבלוק `<h3>`.
+String sectionHeadingsHtml(List<InlineSectionHeading> headings) => headings.map(
+  (heading) {
+    final extraClass = heading.kind == InlineSectionHeadingKind.aliyah
+        ? ' $kAliyahHeadingClass'
+        : '';
+    return '<h3 class="$kSectionHeadingClass$extraClass">${heading.label}</h3>';
+  },
+).join();
 
 final RegExp _bracketPrefix = RegExp(r'^\s*\[[^\]]*\]\s*');
 
@@ -64,7 +100,7 @@ const String kMonthlyCycleStructureKey = '30 Day Cycle';
 bool isTehillimBookTitle(String title) => title == 'תהלים' || title == 'תהילים';
 
 /// מבני הכותרות החלופיות שכותרותיהם מוזרקות לגוף הטקסט
-/// ([buildSectionHeadings]).
+/// ([buildSectionHeadings]). ב-`Parasha` — הפרשה (רמה 0) והעליות שלה (רמה 1).
 bool injectsSectionHeadings(String structureKey, {String? bookTitle}) =>
     structureKey == 'Topic' ||
     structureKey == 'Parasha' ||
@@ -138,26 +174,56 @@ String _normalizedPrefix(String line, int length) {
 ///
 /// כותרת אינה עולה אל שורה שרשומה אחרת מעוגנת בה (גם רשומה גלויה שלא
 /// הוזרקה): שם מתחילה הרשומה הקודמת — לרוב ההורה ("פרק א" מעל "משנה א").
-Map<int, List<String>> buildSectionHeadings(
-  Iterable<({int lineIndex, String label})> rows,
+Map<int, List<InlineSectionHeading>> buildSectionHeadings(
+  Iterable<InlineSectionHeadingRow> rows,
   String? Function(int lineIndex) lineAt,
 ) {
   final anchoredLines = {for (final row in rows) row.lineIndex};
-  final headings = <int, List<String>>{};
+  final headings = <int, List<InlineSectionHeading>>{};
   for (final row in rows) {
     final label = cleanSectionHeadingLabel(row.label);
     if (label.isEmpty) continue;
     String? above(int offset) => lineAt(row.lineIndex - offset);
-    if (isSectionHeadingVisible(label, [0, 1, 2].map(above))) continue;
+    final window = const [0, 1, 2].map(above);
+    final visible = row.kind == InlineSectionHeadingKind.aliyah
+        ? _isAliyahHeadingVisible(label, window)
+        : isSectionHeadingVisible(label, window);
+    if (visible) continue;
     final liftable = const [
       1,
       2,
     ].takeWhile((offset) => !anchoredLines.contains(row.lineIndex - offset));
     final anchor =
         row.lineIndex - sectionHeadingLinesAbove(liftable.map(above));
-    headings.putIfAbsent(anchor, () => []).add(label);
+    headings.putIfAbsent(anchor, () => []).add((label: label, kind: row.kind));
   }
   return headings;
+}
+
+final _leadingHeadingTags = RegExp(r'(?:\s*<[^>]+>)*');
+final _printedHeadingBoundary = RegExp(r'</|<br\b', caseSensitive: false);
+
+String _printedAliyahLabel(String text) =>
+    removeAttachedMarks(text).replaceAll(_nonLetters, ' ').trim();
+
+// שם עלייה יכול להיות גם חלק ממילה בפסוק ("שני" ב"בשנת"), לכן נדרש ציון עצמאי.
+bool _isAliyahHeadingVisible(String label, Iterable<String?> windowLines) {
+  for (final line in windowLines.nonNulls) {
+    final opening = _openingLetter.firstMatch(line);
+    if (opening != null && _printedAliyahLabel(opening[1]!) == label) {
+      return true;
+    }
+    final start = _leadingHeadingTags
+        .matchAsPrefix(line, opening?.end ?? 0)!
+        .end;
+    final end = line.indexOf('<', start);
+    if (end != -1 && _printedHeadingBoundary.matchAsPrefix(line, end) == null) {
+      continue;
+    }
+    final text = line.substring(start, end == -1 ? null : end);
+    if (_printedAliyahLabel(text) == label) return true;
+  }
+  return false;
 }
 
 /// האם הכותרת כבר גלויה בפתיחת שורת היעד או באחת השורות שלפניה

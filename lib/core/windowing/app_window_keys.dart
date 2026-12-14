@@ -3,6 +3,7 @@ import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/last_active_window.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
+import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
 
 /// ה-GlobalKey-ים שיש מהם אחד בכל חלון, כדי שחלונות ב-isolate משותף לא יתנגשו.
@@ -25,6 +26,11 @@ class AppWindowKeys {
   final GlobalKey windowContentBoundary = GlobalKey();
 
   final TabContentBoundaries tabContentBoundaries = TabContentBoundaries();
+
+  /// נשמר בחלון גם כשהרצועה אינה מוצגת, למשל בספרייה ובהגדרות.
+  late final TabThumbnailCache tabThumbnails = TabThumbnailCache(
+    capture: tabContentBoundaries.captureThumbnail,
+  );
 
   /// יעדי הסיור המודרך.
   final TourTargetKeys tour = TourTargetKeys();
@@ -54,6 +60,7 @@ class AppWindowKeys {
   static void unregister(AppWindowKeys keys) {
     if (!identical(_windows[keys.id], keys)) return;
     _windows.remove(keys.id);
+    keys.tabThumbnails.dispose();
     if (identical(_current, keys) && _windows.isNotEmpty) {
       _current = _windows[AppWindowId.primary] ?? _windows.values.first;
     }

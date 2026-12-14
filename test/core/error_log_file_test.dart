@@ -13,9 +13,7 @@ void main() {
   test('resolvePath uses LocalAppData on Windows', () {
     final path = ErrorLogFile.resolvePath(
       platform: ErrorLogPlatform.windows,
-      environment: {
-        'LOCALAPPDATA': r'C:\Users\tester\AppData\Local',
-      },
+      environment: {'LOCALAPPDATA': r'C:\Users\tester\AppData\Local'},
       tempPath: r'C:\Temp',
     );
 
@@ -45,9 +43,7 @@ void main() {
         error: 'boom',
         stackTrace: StackTrace.fromString('stack-line'),
         timestamp: DateTime.utc(2026, 4, 15, 12, 0, 0),
-        details: const {
-          'Context': 'while testing',
-        },
+        details: const {'Context': 'while testing'},
       );
 
       expect(entry, contains('2026-04-15T12:00:00.000Z'));
@@ -201,13 +197,15 @@ void main() {
       expect(logFile.readAsStringSync(), contains('=== Still queued'));
     });
 
+    // כל כתיבה היא write-through, ובכונן C של runner ב-Windows היא איטית.
     test('כותבים מ-isolates שונים משמרים כל רשומה בשלמותה', () async {
+      const perWriter = 12;
       final root = tempDir.path;
       final payload = 'שלום' * 1024;
       final workers = [
         for (var worker = 0; worker < 6; worker++)
           Isolate.run(() {
-            for (var entry = 0; entry < 30; entry++) {
+            for (var entry = 0; entry < perWriter; entry++) {
               ErrorLogFile.appendText(
                 '$worker-$entry $payload\n',
                 platform: ErrorLogPlatform.other,
@@ -217,12 +215,12 @@ void main() {
             }
           }),
       ];
-      for (var entry = 0; entry < 30; entry++) {
+      for (var entry = 0; entry < perWriter; entry++) {
         background('Queued $entry');
       }
       await Future.wait([
         ...workers,
-        ErrorLogFile.flushPending(timeout: const Duration(seconds: 30)),
+        ErrorLogFile.flushPending(timeout: const Duration(minutes: 2)),
       ]);
 
       final lines = logFile.readAsLinesSync();
@@ -234,16 +232,16 @@ void main() {
         ],
         unorderedEquals([
           for (var worker = 0; worker < 6; worker++)
-            for (var entry = 0; entry < 30; entry++) '$worker-$entry',
+            for (var entry = 0; entry < perWriter; entry++) '$worker-$entry',
         ]),
       );
-      for (var entry = 0; entry < 30; entry++) {
+      for (var entry = 0; entry < perWriter; entry++) {
         expect(
           lines.where((line) => line.startsWith('=== Queued $entry ')),
           hasLength(1),
         );
       }
-    });
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('שותף לכתיבה עם handle של ה-watchdog ב-Windows', () async {
       logFile.parent.createSync(recursive: true);

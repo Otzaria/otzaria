@@ -16,6 +16,9 @@ import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
+import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
+import 'package:otzaria/tools/calendar/widgets/calendar_date_picker_panel.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
@@ -27,6 +30,13 @@ import '../test_helpers/memory_personal_notes_search.dart';
 
 class _LibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
+
+class _StubCalendarCubit extends Cubit<CalendarState> implements CalendarCubit {
+  _StubCalendarCubit(super.initialState);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Repository extends PersonalNotesRepository {
   _Repository(this.notes);
@@ -105,6 +115,7 @@ Future<void> _mount(
   WidgetTester tester,
   _Repository repository, {
   double width = 1400,
+  CalendarType? calendarType,
 }) async {
   tester.view.physicalSize = Size(width, 1000);
   tester.view.devicePixelRatio = 1;
@@ -120,11 +131,17 @@ Future<void> _mount(
       isLoading: false,
     ),
   );
+  final calendar = calendarType == null
+      ? null
+      : _StubCalendarCubit(
+          CalendarState.initial().copyWith(calendarType: calendarType),
+        );
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 1));
     await settings.close();
     await library.close();
+    await calendar?.close();
   });
   await tester.pumpWidget(
     RepositoryProvider<SettingsRepository>.value(
@@ -133,6 +150,8 @@ Future<void> _mount(
         providers: [
           BlocProvider<SettingsBloc>.value(value: settings),
           BlocProvider<LibraryBloc>.value(value: library),
+          if (calendar != null)
+            BlocProvider<CalendarCubit>.value(value: calendar),
         ],
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
@@ -171,8 +190,75 @@ Future<void> _selectTag(WidgetTester tester, String tag) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _filterByToday(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('סנן לפי תאריך'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _confirmRange(WidgetTester tester) async {
+  await tester.tap(find.text('הבא'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('סנן'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() async => Settings.init(cacheProvider: MemoryCacheProvider()));
+
+  group('סינון לפי תאריך לפי סוג הלוח (#6822)', () {
+    testWidgets('ברירת מחדל: בורר עברי ובאנר משולב', (tester) async {
+      await _mount(tester, _Repository([_note('a')]));
+      await _filterByToday(tester);
+
+      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(
+        tester
+            .widget<CalendarDatePickerPanel>(
+              find.byType(CalendarDatePickerPanel),
+            )
+            .showHebrew,
+        isTrue,
+      );
+      await _confirmRange(tester);
+
+      final t = DateTime.now();
+      expect(
+        find.textContaining(getHebrewDateFormattedAsString(t)),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining('(${t.day}/${t.month}/${t.year})'),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('לוח לועזי: בורר לועזי ובאנר לועזי', (tester) async {
+      await _mount(
+        tester,
+        _Repository([_note('a')]),
+        calendarType: CalendarType.gregorian,
+      );
+      await _filterByToday(tester);
+
+      expect(
+        tester
+            .widget<CalendarDatePickerPanel>(
+              find.byType(CalendarDatePickerPanel),
+            )
+            .showHebrew,
+        isFalse,
+      );
+      await _confirmRange(tester);
+
+      final t = DateTime.now();
+      expect(
+        find.textContaining(
+          'מציג הערות מ-${t.day}/${t.month}/${t.year} עד ${t.day}/${t.month}/${t.year}',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
 
   testWidgets(
     'תגית משתלבת עם סינון ספר, תאריך וטקסט; ניקוי שומר את יתר המסננים',

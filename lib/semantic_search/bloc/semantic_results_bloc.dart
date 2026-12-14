@@ -275,6 +275,7 @@ class SemanticResultsBloc
             ? SemanticSearchMessages.resultsRefreshed
             : null,
         onlyLexical: semanticFailed && !failedEmpty,
+        candidateWindowTruncated: page.candidateWindowTruncated,
       ),
     );
     add(SemanticHighlightsRequested(generation, 0, page.items.length));
@@ -340,6 +341,8 @@ class SemanticResultsBloc
         items: SearchResultPages.append(state.items, page.items),
         // עמוד ריק אומר שאין עוד, גם כשהמקור דיווח אחרת.
         morePages: page.items.isNotEmpty && page.hasMore,
+        candidateWindowTruncated:
+            state.candidateWindowTruncated || page.candidateWindowTruncated,
       ),
     );
     add(

@@ -316,6 +316,9 @@ class SemanticSearchRepository {
   Future<void>? _compaction;
   SemanticCancelHandle _compactCancel = SemanticCancelHandle();
 
+  /// הדור שהגיבוי שלו כבר פונה (או שהמנוע סירב לפנות), בסשן הפתוח.
+  int? _retiredGeneration;
+
   /// ה-base שהשרשרת אליו נכשלה; אליו מורידים base בלבד.
   String? _deltaChainFailedFor;
   SemanticAvailabilityPhase? _jobPhase;
@@ -339,8 +342,10 @@ class SemanticSearchRepository {
   bool _needsRepair = false;
   String? _libraryTagHint;
   Timer? _busyRetry;
+  Timer? _retirementRetry;
 
   Future<void>? _opening;
+  Future<void>? _warmingUp;
   Future<void>? _disablingSession;
   _PassageModelDownload? _passageModelDownload;
   String? _passageModelStagingDirectory;
@@ -1086,7 +1091,20 @@ class SemanticSearchRepository {
       throw const SemanticFailure(SemanticFailureKind.cancelled);
     }
     _openQuantization = quantization;
-    unawaited(_warmUp());
+    _retiredGeneration = null;
+    final warmUp = _warmingUp = _warmUp();
+    unawaited(
+      warmUp.whenComplete(() async {
+        // ההתקנה יכולה להיכשל לפני שמסלול העדכון מפעיל תחזוקה.
+        if (_jobPhase == SemanticAvailabilityPhase.installing) {
+          await _job;
+          await _compaction;
+        }
+        if (_warmingUp != warmUp) return;
+        _warmingUp = null;
+        _compactIfNeeded();
+      }),
+    );
   }
 
   Future<void> _warmUp() async {
@@ -1124,6 +1142,8 @@ class SemanticSearchRepository {
     }
     final wasOpen = _openQuantization != null;
     _openQuantization = null;
+    _warmingUp = null;
+    _cancelRetirementRetry();
     _passageModelVerification = null;
     await _stopPassageModelDownload();
     await _discardPassageModelStaging();
@@ -1765,6 +1785,8 @@ class SemanticSearchRepository {
         _windowsIdentityFile(paths),
       ).writeAsString(release.identityDigest, flush: true);
     }
+    // איחוד או פינוי שהתחילו בזמן ההורדה (אחרי חימום) תופסים את הסט.
+    await _stopCompaction();
     try {
       await _backend.installVectors(
         SemanticInstallRequest(
@@ -1802,11 +1824,13 @@ class SemanticSearchRepository {
     return true;
   }
 
-  /// מאחד ברקע סט שהמנוע מבקש לאחד (אחרי deltas); לעולם לא בעליית התוכנה.
+  /// מאחד ברקע סט שהמנוע מבקש לאחד (אחרי deltas), ומפנה את הגיבוי של דור
+  /// שהסשן הפתוח משרת; לעולם לא בעליית התוכנה.
   void _compactIfNeeded() {
-    if (_vectors?.needsCompaction != true ||
+    if ((_vectors?.needsCompaction != true && !_shouldRetirePrevious) ||
         _compaction != null ||
-        _moveInProgress) {
+        _moveInProgress ||
+        _removingData) {
       return;
     }
     final cancel = _compactCancel = SemanticCancelHandle();
@@ -1814,16 +1838,43 @@ class SemanticSearchRepository {
   }
 
   Future<void> _compact(SemanticCancelHandle cancel) async {
+    var retiring = false;
     try {
       final dir = (await _paths()).vectorsDirectory;
       // גרסת המסד אינה מוכיחה שהאינדקס מלא ועדכני; בלי גרסת אינדקס מאומתת
       // מאחדים בלי לנפות רשומות מול האינדקס, שעשוי להיות חלקי.
-      await _backend.compactVectors(dir, cancel: cancel);
-      _invalidateCoveredBooks();
-      if (!cancel.isCancelled) _vectors = await _backend.vectorsInfo(dir);
+      if (_vectors?.needsCompaction == true) {
+        await _backend.compactVectors(dir, cancel: cancel);
+        _invalidateCoveredBooks();
+        if (!cancel.isCancelled) _vectors = await _backend.vectorsInfo(dir);
+      }
+      if (!_shouldRetirePrevious || cancel.isCancelled) return;
+      _cancelRetirementRetry();
+      retiring = true;
+      _retiredGeneration = _vectors!.generation;
+      // המנוע מפנה רק אם הסשן שלו משרת את הדור החי השלם, תחת נעילת הסט.
+      final retired = await _backend.retirePreviousGeneration(
+        dir,
+        cancel: cancel,
+      );
+      retiring = false;
+      if (retired && !cancel.isCancelled) {
+        _vectors = await _backend.vectorsInfo(dir);
+      }
     } on SemanticFailure catch (failure) {
+      if (retiring &&
+          (failure.kind == SemanticFailureKind.vectorsBusy ||
+              failure.kind == SemanticFailureKind.cancelled)) {
+        _retiredGeneration = null;
+      }
       if (failure.kind == SemanticFailureKind.vectorsBusy) {
-        _scheduleBusyRetry();
+        if (retiring) {
+          if (!cancel.isCancelled && _shouldRetirePrevious) {
+            _scheduleRetirementRetry();
+          }
+        } else {
+          _scheduleBusyRetry();
+        }
       } else if (failure.kind != SemanticFailureKind.cancelled) {
         _log('compact', failure, StackTrace.current);
       }
@@ -1832,8 +1883,30 @@ class SemanticSearchRepository {
     }
   }
 
+  bool get _shouldRetirePrevious =>
+      _openQuantization != null &&
+      _warmingUp == null &&
+      _vectors?.present == true &&
+      _vectors?.generation != _retiredGeneration;
+
+  void _scheduleRetirementRetry() {
+    _retirementRetry ??= Timer(_busyRetryDelay, () {
+      _retirementRetry = null;
+      if (_shouldRetirePrevious &&
+          _jobPhase != SemanticAvailabilityPhase.installing) {
+        _compactIfNeeded();
+      }
+    });
+  }
+
+  void _cancelRetirementRetry() {
+    _retirementRetry?.cancel();
+    _retirementRetry = null;
+  }
+
   /// מבטל איחוד שרץ וממתין לו: התקנה, מחיקה והעברה צריכות את הסט פנוי.
   Future<void> _stopCompaction() async {
+    _cancelRetirementRetry();
     _compactCancel.cancel();
     await _compaction;
   }
@@ -2127,7 +2200,12 @@ class SemanticSearchRepository {
     }
     if (parts.length == 1) return parts.single;
 
-    // segment מפוצל: החלקים מחוברים לפי סדר המניפסט ונמחקים בדרך.
+    // segment מפוצל: החלקים מחוברים לפי סדר המניפסט ונמחקים בדרך. כל הבתים
+    // כבר נספרו, ולכן החיבור מוצג כהתקנה ולא כהורדה שעומדת על 100%.
+    _setJob(
+      SemanticAvailabilityPhase.installing,
+      _progressOf(SemanticDownloadItem.install, done),
+    );
     final segment = p.join(downloadDir, release.segmentFileName);
     final sink = File(segment).openWrite();
     try {

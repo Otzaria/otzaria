@@ -449,37 +449,14 @@ class _CalendarEventDialogState extends State<CalendarEventDialog> {
     required ValueChanged<DateTime> onPicked,
     DateTime? firstDate,
   }) async {
-    DateTime tempDate = initialDate;
-    bool showHebrew = calendarDefaultShowHebrew(widget.state.calendarType);
-    final confirmed = await showDialogUntilTornDown<bool>(
+    final picked = await showCalendarDatePickerDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setInnerState) => AppDialog.twoActions(
-          title: 'בחירת תאריך',
-          icon: FluentIcons.calendar_24_regular,
-          headerTrailing: CalendarTypeToggleButton(
-            showHebrew: showHebrew,
-            onPressed: () => setInnerState(() => showHebrew = !showHebrew),
-          ),
-          handleEnterKey: false,
-          cancelText: 'ביטול',
-          confirmText: 'אישור',
-          customContent: SizedBox(
-            width: 340,
-            child: CalendarDatePickerPanel(
-              selectedDate: tempDate,
-              currentDate: DateTime.now(),
-              firstDate: firstDate ?? kJumpToDateFirstDate,
-              lastDate: kJumpToDateLastDate,
-              showHebrew: showHebrew,
-              bodyHeight: 290,
-              onDateChanged: (d) => setInnerState(() => tempDate = d),
-            ),
-          ),
-        ),
-      ),
+      initialDate: initialDate,
+      firstDate: firstDate ?? kJumpToDateFirstDate,
+      lastDate: kJumpToDateLastDate,
+      calendarType: widget.state.calendarType,
     );
-    if (confirmed == true && mounted) onPicked(tempDate);
+    if (picked != null && mounted) onPicked(picked);
   }
 
   // ── שעה ──────────────────────────────────────────────────────────────────

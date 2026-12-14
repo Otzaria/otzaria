@@ -927,6 +927,60 @@ void main() {
       },
     );
 
+    test(
+      'איתור למקום אחר בספר פתוח פותח טאב חדש ומשאיר את הקיים במקומו (#6798)',
+      () async {
+        final bloc = _newBloc(_FakeTabsRepository());
+        final existingTab = _createTextTab('ספר א', index: 0, categoryId: 1)
+          ..currentTitle.value = 'דף ג.';
+        bloc.add(AddTab(existingTab));
+        await bloc.stream.firstWhere((s) => s.tabs.length == 1);
+
+        bloc.add(
+          OpenOrFocusTab(
+            _createTextTab('ספר א', index: 25, categoryId: 1),
+            targetTitle: 'דף כח.',
+            navigateToPositionIfReused: true,
+            reuseOnlyAtSameLocation: true,
+          ),
+        );
+        await bloc.stream.firstWhere((s) => s.tabs.length == 2);
+
+        expect(bloc.state.currentTabIndex, 1);
+        expect(existingTab.index, 0);
+        expect(existingTab.lines.hasPendingTarget, isFalse);
+
+        await _closeBlocAndAllowDeferredDispose(bloc);
+      },
+    );
+
+    test(
+      'איתור לאותה כותרת עובר לטאב הקיים וגולל ליעד (#2587, #6798)',
+      () async {
+        final bloc = _newBloc(_FakeTabsRepository());
+        final existingTab = _createTextTab('ספר א', index: 0, categoryId: 1)
+          ..currentTitle.value = 'סימן א';
+        bloc.add(AddTab(existingTab));
+        await bloc.stream.firstWhere((s) => s.tabs.length == 1);
+
+        bloc.add(
+          OpenOrFocusTab(
+            _createTextTab('ספר א', index: 12, categoryId: 1),
+            targetTitle: 'סימן א',
+            navigateToPositionIfReused: true,
+            reuseOnlyAtSameLocation: true,
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(bloc.state.tabs, hasLength(1));
+        expect(existingTab.index, 12);
+        expect(existingTab.lines.hasPendingTarget, isTrue);
+
+        await _closeBlocAndAllowDeferredDispose(bloc);
+      },
+    );
+
     // #5748: כמה סעיפים בשורה אחת — הטאב הקיים מגיע לסמן שבתוך השורה.
     test('טאב קיים מנווט למקום בתוך שורת היעד', () async {
       final bloc = _newBloc(_FakeTabsRepository());

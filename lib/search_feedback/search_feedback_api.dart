@@ -49,6 +49,7 @@ class SemanticSearchParamsSnapshot {
     required this.allLibrary,
     required this.pageSize,
     this.ranking,
+    this.order = 'relevance',
   });
 
   final String retrievalMode; // hybrid|semanticOnly|lexicalOnly
@@ -60,6 +61,7 @@ class SemanticSearchParamsSnapshot {
   final List<String> facets;
   final bool allLibrary;
   final int pageSize;
+  final String order; // relevance|catalogue|generation
 
   /// אפשרויות הדירוג שהופעלו בפועל (מפה שטוחה); null = ברירות המחדל של המנוע.
   final Map<String, Object?>? ranking;

@@ -185,6 +185,8 @@ class AppThemeData {
         height: AppDensity(
           isCompact: compactMenuMode,
         ).bottomNavigationBarHeight,
+        // ברירת המחדל של M3 היא גלולה; DD-04: פינות 8, כמו פריט עמודת הניווט.
+        indicatorShape: AppTokens.roundedShape,
       ),
       // כרטיס: מסגרת ולא צל (DD-12).
       cardTheme: CardThemeData(
@@ -274,6 +276,10 @@ class AppThemeData {
                 : cs.onSurfaceVariant,
           ),
         ),
+      ),
+      // ברירת המחדל של M3 לבורר השעה היא פינות 28.
+      timePickerTheme: const TimePickerThemeData(
+        shape: AppTokens.roundedShape,
       ),
       datePickerTheme: const DatePickerThemeData(
         shape: AppTokens.roundedShape,

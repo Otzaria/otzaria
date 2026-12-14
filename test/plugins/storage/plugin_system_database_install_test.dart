@@ -30,7 +30,8 @@ const _pluginTable = '''
     source_type TEXT NOT NULL DEFAULT 'packaged',
     dev_root_path TEXT,
     user_order INTEGER,
-    windows_storage_origin TEXT
+    windows_storage_origin TEXT,
+    linux_isolated_storage INTEGER NOT NULL DEFAULT 0
   )
 ''';
 

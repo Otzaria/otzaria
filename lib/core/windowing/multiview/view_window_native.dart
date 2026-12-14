@@ -5,8 +5,10 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/windowing/multiview/cocoa_view_window_native.dart';
 import 'package:otzaria/core/windowing/multiview/gtk_view_window_native.dart';
+import 'package:otzaria/core/windowing/multiview/multiview_flag.dart';
 import 'package:win32/win32.dart';
 import 'package:window_manager/window_manager.dart' show ResizeEdge;
 
@@ -227,16 +229,101 @@ class Win32ViewWindowNative implements ViewWindowNative {
   Future<void> makeFrameless(int hwnd) async {
     if (!Platform.isWindows) return;
     try {
-      final done = await _channel.invokeMethod<bool>('makeFrameless', {
+      final state = await _channel.invokeMethod<Object?>('makeFrameless', {
         'hwnd': hwnd,
       });
-      if (done != true) debugPrint('makeFrameless: not applied');
-    } catch (e) {
+      _reportFrame('makeFrameless', frameProblem(state, applying: true), state);
+    } catch (e, st) {
       // בלי זה החלון נשאר עם מסגרת מערכת וכפתורים כפולים, אבל עובד.
-      debugPrint('makeFrameless failed: $e');
+      _reportFrame('makeFrameless', 'channel error: $e', null, st);
     }
   }
 
+  /// פעם אחת לכל בעיה: כל חלון חדש היה מוסיף אותה רשומה.
+  static final Set<String> _reportedFrameProblems = {};
+
+  static void _reportFrame(
+    String stage,
+    String? problem,
+    Object? state, [
+    StackTrace? stackTrace,
+  ]) {
+    if (problem == null) return;
+    if (!_reportedFrameProblems.add('$stage $problem')) return;
+    debugPrint('$stage: $problem');
+    ErrorLogFile.appendInBackground(
+      title: 'View window frame ($stage)',
+      error: problem,
+      stackTrace: stackTrace,
+      details: {'State': state?.toString()},
+    );
+  }
+
+  /// מזהה כשל בהתקנה או מרווח שמתאים לכותרת מערכת (#6970).
+  @visibleForTesting
+  static String? frameProblem(
+    Object? state, {
+    bool applying = false,
+    bool requireHook = true,
+  }) {
+    if (state is! Map) return 'unexpected reply: $state';
+    // מפה ריקה: החלון כבר נהרס, ואין מה לבדוק.
+    if (state.isEmpty && !applying) return null;
+    if (applying && state['applied'] != true) {
+      return 'not applied: ${state['reason'] ?? 'unknown'}';
+    }
+    if (state['measurementError'] case final String error) {
+      return 'measurement failed: $error';
+    }
+    if (!state.containsKey('clientTop')) return null;
+    if (requireHook && state['subclassed'] != true) {
+      return 'frame hook missing';
+    }
+    final clientTop = state['clientTop'];
+    final caption = state['captionHeight'];
+    if (clientTop is int && caption is int && caption > 0) {
+      if (clientTop >= caption) return 'caption-sized top inset';
+    }
+    return null;
+  }
+
+  static Timer? _mainFrameCheck;
+
+  /// החלון הראשי (#7011): המסגרת שלו של window_manager, בלי ה-hook שלנו.
+  /// אחרי שינוי גודל או מצב נבדק פעם אחת, כשהחלון נרגע.
+  static void scheduleMainFrameCheck() {
+    // בלי בעלים אמיתי (בבדיקות) אין runner שיענה.
+    if (!Platform.isWindows || !MultiViewMode.ownerInstalled) return;
+    _mainFrameCheck?.cancel();
+    _mainFrameCheck = Timer(const Duration(seconds: 1), () async {
+      try {
+        final state = await _channel.invokeMethod<Object?>('frameState');
+        _reportFrame(
+          'main window',
+          frameProblem(state, requireHook: false),
+          state,
+        );
+      } catch (e, st) {
+        _reportFrame('main window', 'channel error: $e', null, st);
+      }
+    });
+  }
+
+  /// ב-Windows אין כאן מה לחשוף; רק בודקים שכותרת המערכת הוסרה בפועל.
   @override
-  Future<void> reveal(int hwnd) async {}
+  Future<void> reveal(int hwnd) async {
+    if (!Platform.isWindows) return;
+    unawaited(_checkViewFrame(hwnd));
+  }
+
+  Future<void> _checkViewFrame(int hwnd) async {
+    try {
+      final state = await _channel.invokeMethod<Object?>('frameState', {
+        'hwnd': hwnd,
+      });
+      _reportFrame('reveal', frameProblem(state), state);
+    } catch (e, st) {
+      _reportFrame('reveal', 'channel error: $e', null, st);
+    }
+  }
 }

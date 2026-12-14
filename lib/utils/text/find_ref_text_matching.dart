@@ -317,6 +317,26 @@ String? _ordinalNumeral(String previous, String token) {
       (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
 }
 
+const Set<String> _volumeUnitWords = {'חלק', 'כרך'};
+
+/// הציונים המפורשים של כרכים ב-[tokens] ("חלק א", "כרך שני").
+Iterable<({String unit, int number, int index})> findRefVolumes(
+  List<String> tokens,
+) sync* {
+  final numerals = findRefOrdinalsAsNumerals(tokens);
+  for (var i = 0; i + 1 < numerals.length; i++) {
+    final unit = numerals[i];
+    if (!_volumeUnitWords.contains(unit)) continue;
+    final token = numerals[i + 1];
+    final number =
+        int.tryParse(token, radix: 10) ??
+        (hebrewTokenAlternatives(token).any(readsAsHebrewNumber)
+            ? gematriaToNumber(token)
+            : 0);
+    if (number > 0) yield (unit: unit, number: number, index: i);
+  }
+}
+
 /// האם [token] כתוב ב-[tokens] במפורש, ולא רק נגזר ממספר סודר שאחריו ("פרק ראשון" ל-"א").
 bool findRefHasLiteralToken(List<String> tokens, String token) {
   for (var i = 0; i < tokens.length; i++) {
@@ -365,6 +385,14 @@ List<String> findRefOrdinalsAsNumerals(List<String> tokens) {
   }
   return numerals ?? tokens;
 }
+
+final RegExp _hebrewNumber = RegExp(
+  r'^ת*[קרש]?(?:טו|טז|[יכלמנסעפצ]?[א-ט]?)$',
+);
+
+/// האם [token] כתוב כמספר עברי בסדר יורד, בכל אורך ("קמח", "תקמח", "תתקה").
+bool readsAsHebrewNumber(String token) =>
+    token.isNotEmpty && _hebrewNumber.hasMatch(token);
 
 /// האם [token] הוא ראשי-תיבות של [words] — כל מילה תורמת תחילית רצופה
 /// והצירוף שווה בדיוק לטוקן ("יוד" ← "יורה דעה", "אהע" ← "אבן העזר").

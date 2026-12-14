@@ -397,6 +397,8 @@ void main() {
 
     testWidgets('מוצגת רק ליד הורדת הספרייה', (tester) async {
       await _openSetup(tester);
+      await tester.ensureVisible(find.text('בחירת תיקייה מהמחשב'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('בחירת תיקייה מהמחשב'));
       await tester.pumpAndSettle();
       expect(find.byType(CheckboxListTile), findsNothing);

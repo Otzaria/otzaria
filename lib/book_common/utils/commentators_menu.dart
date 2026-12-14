@@ -1,8 +1,11 @@
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
+import 'package:otzaria/book_common/view/commentator_links_preview.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
+import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 
 /// מציג פתיחת חלונית כשיש בחירה, בלי מפרשים inline או טאב מפרשים פעיל.
@@ -34,6 +37,9 @@ typedef CommentatorsSelectionChanged = void Function(
 /// [getActiveCommentators] נקרא גם בלחיצה, כדי לשמר בחירה שנטענה אחרי הפתיחה.
 /// [onCommentatorPicked] מקבל את המפרש הבודד שנבחר, כדי לגלול אליו בחלונית.
 /// [onSelectOnlyCommentator] מחליף את ברירת המחדל לבחירה בלעדית.
+/// [previewLinksByCommentator] — קטעי כל מפרש; ריחוף על שמו מציג אותם בלי
+/// לשנות את הבחירה, ולחיצה ממשיכה להוסיף אותו. [displayProfile] ו-
+/// [maxFontSize] מעצבים את ההצצה כמו חלונית המפרשים ולא גדולה מהטקסט.
 List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   required Iterable<String> Function() getActiveCommentators,
   required List<String> availableCommentators,
@@ -44,6 +50,9 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   ValueChanged<String>? onCommentatorPicked,
   BookSortOrder sortOrder = BookSortOrder.catalog,
   ValueChanged<String>? onSelectOnlyCommentator,
+  Map<String, List<Link>> previewLinksByCommentator = const {},
+  TextDisplayProfile? displayProfile,
+  double? maxFontSize,
   bool linksLoading = false,
   String selectOnlyLabel = 'הצג רק מפרש אחד (נשמר לספר)',
   String showAllLabel = 'הצג את כל המפרשים על פסקה זו',
@@ -56,15 +65,26 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
 
   AppContextMenuEntry buildItem(String title) {
     final isActive = activeSet.contains(title);
+    final previewLinks = previewLinksByCommentator[title];
+    void pick() {
+      // לחיצה על מפרש פעיל רק פותחת את החלונית; הסרה נעשית בחלונית הסינון.
+      final updated = getActiveCommentators().toSet()..add(title);
+      onCommentatorsChanged(updated.toList(), isAdding: true);
+      onCommentatorPicked?.call(title);
+    }
+
     return AppContextMenuEntry(
       label: title,
       isSelected: isActive,
-      onTap: () {
-        // לחיצה על מפרש פעיל רק פותחת את החלונית; הסרה נעשית בחלונית הסינון.
-        final updated = getActiveCommentators().toSet()..add(title);
-        onCommentatorsChanged(updated.toList(), isAdding: true);
-        onCommentatorPicked?.call(title);
-      },
+      onTap: pick,
+      hoverPreviewBuilder: previewLinks == null || previewLinks.isEmpty
+          ? null
+          : (context) => CommentatorLinksPreview(
+              links: previewLinks,
+              displayProfile: displayProfile,
+              maxFontSize: maxFontSize,
+              onOpen: pick,
+            ),
     );
   }
 

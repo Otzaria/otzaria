@@ -26,9 +26,11 @@ LEDGER = os.path.join(HERE, "data", "decisions.csv")
 SOURCES = os.path.join(HERE, "data", "sources.json")
 REMOVALS = os.path.join(HERE, "data", "baseline_removals.csv")
 REMOVAL_COLUMNS = ["key", "expansion", "reason"]
-# Only these reasons delete a baseline meaning: the "meaning" is the key itself (or another acronym) and decodes nothing.
+NUMBER_VARIANTS_ASSET = "acronym_number_variants.json"
+# Only these reasons delete a baseline meaning: the "meaning" is the key itself (or another acronym) and decodes nothing,
+# or it repeats a number the key already spells (ארבע עשרה after ארבעה עשר).
 # Gematria values (ט״ו = חמישה עשר) stay listed in the CSV as suggestions; they can be useful and are not deleted.
-REMOVAL_REASONS = {"same_as_key", "expansion_is_acronym", "structure_chars"}
+REMOVAL_REASONS = {"same_as_key", "expansion_is_acronym", "structure_chars", "number_variant"}
 COLUMNS = ["key", "expansion", "status", "source", "reference", "notes", "reviewer", "reviewed_at"]
 STATUSES = {"pending", "approved", "agent_approved", "rejected", "needs_review"}
 # Agent decisions stay in the review queue, except for sources flagged `merge_agent_checked` (see enters()).
@@ -77,12 +79,12 @@ def write_ledger(rows, path=LEDGER):
         w.writerows(rows)
 
 
-def read_removals(path=REMOVALS):
-    """(key, meaning) pairs of the baseline that are dropped: meanings that decode nothing (see clean_baseline.py)."""
+def read_removals(path=REMOVALS, reasons=REMOVAL_REASONS):
+    """(key, meaning) pairs marked with an applicable removal reason."""
     if not os.path.exists(path):
         return set()
     with open(path, encoding="utf-8", newline="") as f:
-        return {(r["key"], r["expansion"]) for r in csv.DictReader(f) if r["reason"] in REMOVAL_REASONS}
+        return {(r["key"], r["expansion"]) for r in csv.DictReader(f) if r["reason"] in reasons}
 
 
 def ledger_id(row):
@@ -214,10 +216,12 @@ def main():
     ap.add_argument("--import", dest="imports", action="append", default=[], help="review-page export CSV to fold into the ledger")
     ap.add_argument("--out", help="write the merged dictionary here")
     ap.add_argument("--search-out", help="write the unchanged baseline as a compact full-text search lexicon")
+    ap.add_argument("--number-variants-out", help="write alternate spellings for acronym dictionary search")
     ap.add_argument("--human-only", action="store_true", help="leave out agent_approved rows even from sources that are flagged merge_agent_checked")
     ap.add_argument("--check", action="store_true", help="verify that --target equals baseline + ledger")
     ap.add_argument("--target", default=os.path.join(HERE, "..", "..", "assets", "Acronyms.json"))
     ap.add_argument("--search-target", default=os.path.join(HERE, "..", "..", "assets", "search_acronyms.json"))
+    ap.add_argument("--number-variants-target", default=os.path.join(HERE, "..", "..", "assets", NUMBER_VARIANTS_ASSET))
     a = ap.parse_args()
 
     sys.stdout.reconfigure(encoding="utf-8")
@@ -238,22 +242,29 @@ def main():
     print(stats)
     data = dump(merged)
     search_data = json.dumps(baseline, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    number_variants = {}
+    for key, meaning in sorted(read_removals(reasons={"number_variant"})):
+        if meaning in baseline.get(key, ()):
+            number_variants.setdefault(key, []).append(meaning)
+    variants_data = json.dumps(number_variants, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    artifacts = [
+        (a.out, a.target, data),
+        (a.search_out, a.search_target, search_data),
+        (a.number_variants_out, a.number_variants_target, variants_data),
+    ]
     if a.check:
         ok = True
-        for path, expected in [(a.target, data), (a.search_target, search_data)]:
+        for _, path, expected in artifacts:
             with open(path, "rb") as f:
                 matches = f.read() == expected
             print(path, "matches generated asset:", matches)
             ok = ok and matches
         sys.exit(0 if ok else 1)
-    if a.out:
-        with open(a.out, "wb") as f:
-            f.write(data)
-        print("wrote", a.out)
-    if a.search_out:
-        with open(a.search_out, "wb") as f:
-            f.write(search_data)
-        print("wrote", a.search_out)
+    for path, _, contents in artifacts:
+        if path:
+            with open(path, "wb") as f:
+                f.write(contents)
+            print("wrote", path)
 
 
 if __name__ == "__main__":
