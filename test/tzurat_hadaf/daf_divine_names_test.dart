@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
+import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_divine_names.dart';
 import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
@@ -36,8 +37,19 @@ List<String> _texts(DafPage page) => [
 
 int _words(String s) => RegExp(r'\S+').allMatches(s).length;
 
-DafDivineWord _name(int word, int kind, {int letter = 0, int letters = 5}) =>
-    (word: word, letter: letter, letters: letters, kind: kind);
+DafDivineWord _name(
+  int word,
+  int kind, {
+  int letter = 0,
+  int letters = 5,
+  String skeleton = 'אלהים',
+}) => (
+  word: word,
+  letter: letter,
+  letters: letters,
+  kind: kind,
+  skeleton: skeleton,
+);
 
 DivineNameSpans _spans(Map<int, List<(int, int, int)>> byLine) {
   final builder = DivineNameSpansBuilder();
@@ -109,7 +121,7 @@ void main() {
         divineNames: {
           0: [
             _name(6, DivineNameKind.elohim),
-            _name(7, DivineNameKind.shaddai, letters: 3),
+            _name(7, DivineNameKind.shaddai, letters: 3, skeleton: 'שדי'),
           ],
         },
       );
@@ -131,7 +143,9 @@ void main() {
         page,
         _substitute,
         divineNames: {
-          1: [_name(2, DivineNameKind.elohim, letter: 1)],
+          1: [
+            _name(2, DivineNameKind.elohim, letter: 1, skeleton: 'ואלהים'),
+          ],
         },
       );
       expect(_texts(shown), ['וֵאלֹ', 'קִים רבא']);
@@ -182,8 +196,8 @@ void main() {
           (start: 16, end: 19, kind: DivineNameKind.shaddai),
         ]),
         [
-          (word: 2, letter: 2, letters: 5, kind: DivineNameKind.elohim),
-          (word: 3, letter: 0, letters: 3, kind: DivineNameKind.shaddai),
+          _name(2, DivineNameKind.elohim, letter: 2, skeleton: 'ולאלהים'),
+          _name(3, DivineNameKind.shaddai, letters: 3, skeleton: 'שדי'),
         ],
       );
     });
@@ -265,6 +279,53 @@ void main() {
       );
       expect(await pending, isEmpty);
       expect(lineLoads, 0);
+    });
+
+    test(
+      'ניקוי מאגר השמות של הספרייה מרוקן גם את המטמון של צורת הדף',
+      () async {
+        var lineLoads = 0;
+        final repository = DafDivineNamesRepository(
+          spans: (_) async => _spans({
+            4: [(4, 12, DivineNameKind.elohim)],
+          }),
+          lines: (_, _) async {
+            lineLoads++;
+            return {4: 'אמר אֱלֹהִים'};
+          },
+        );
+        await repository.forPage(page);
+        DivineNamesRepository.instance.clear();
+        await repository.forPage(page);
+        expect(lineLoads, 2);
+      },
+    );
+
+    test('ספר שאינו זמין נכשל ואינו נשמר כ"אין שמות"', () async {
+      final repository = DafDivineNamesRepository(
+        spans: (_) async => _spans({
+          4: [(4, 12, DivineNameKind.elohim)],
+        }),
+      );
+      await expectLater(repository.forPage(page), throwsStateError);
+      await expectLater(repository.forPage(page), throwsStateError);
+    });
+
+    test('אחרי כשל בטעינת השורות, ניסיון נוסף מצליח', () async {
+      var fail = true;
+      final repository = DafDivineNamesRepository(
+        spans: (_) async => _spans({
+          4: [(4, 12, DivineNameKind.elohim)],
+        }),
+        lines: (_, _) async {
+          if (fail) throw StateError('book unavailable');
+          return {4: 'אמר אֱלֹהִים'};
+        },
+      );
+      await expectLater(repository.forPage(page), throwsStateError);
+      fail = false;
+      final names = await repository.forPage(page);
+      expect(names[0]?.single.word, 1);
     });
 
     test('כשל בטעינה מציג את השמות ככתבם', () async {

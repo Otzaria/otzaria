@@ -11,6 +11,7 @@ import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_divine_names.dart';
 import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart' as text;
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 typedef _Line = ({
@@ -99,24 +100,25 @@ void main() {
     }
   });
 
-  test('אינדקס המילה של כל תו זהה לספירת החבילה', () {
+  test('המילים של הטקסט הגלוי של הקורא זהות לספירת החבילה', () {
     var checked = 0;
     for (final l in lines) {
       final package = _packageWords(l.visible);
-      final spans = [
-        for (var i = 0; i < l.visible.length; i++)
-          (start: i, end: i + 1, kind: DivineNameKind.elohim),
-      ];
-      final ours = divineNameWords(l.stored, spans);
-      final expected = [for (final w in package) ?w];
-      expect(
-        [for (final w in ours) w.word],
-        expected,
-        reason: '${l.title} ${l.line}',
-      );
+      final expected = <String>[];
+      for (var i = 0; i < package.length; i++) {
+        final w = package[i];
+        if (w == null) continue;
+        if (w == expected.length) expected.add('');
+        expected[w] += l.visible[i];
+      }
+      final ours = RegExp(r'\S+')
+          .allMatches(text.stripHtmlIfNeeded(l.stored))
+          .map((m) => m[0]!)
+          .toList();
+      expect(ours, expected, reason: '${l.title} ${l.line}');
       checked += expected.length;
     }
-    expect(checked, greaterThan(8000));
+    expect(checked, greaterThan(1000));
   });
 
   test('מופעי המסד נופלים על השם, במילה ובאות הנכונות', () {

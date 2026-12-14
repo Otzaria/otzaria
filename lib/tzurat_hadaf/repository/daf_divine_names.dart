@@ -1,9 +1,15 @@
+import 'dart:isolate';
+
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart'
+    show wrapDivineNameSpans;
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
+import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart' as text;
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import '../utils/daf_page_text_profile.dart';
@@ -32,75 +38,57 @@ Future<DafPage> prepareDafPageText(
       debugPrint('DafDivineNames: $error\n$stackTrace');
     }
   }
-  return applyDafTextProfile(page, profile, divineNames: divine);
+  if (page.elements.length < _isolateElements) {
+    return applyDafTextProfile(page, profile, divineNames: divine);
+  }
+  return Isolate.run(
+    () => applyDafTextProfile(page, profile, divineNames: divine),
+  );
 }
 
+/// עמוד גדול מעובד ב-isolate; בעמוד קטן המעבר יקר מהעבודה.
+const int _isolateElements = 64;
+
 /// מופעי השמות ב-[storedLine] (השורה כפי שנשמרה, HTML), לפי מילה ואות.
-/// האופסטים של [spans] הם תווים גלויים: תג אינו נספר, ישות נספרת כתו אחד.
+/// הסמנים והטקסט הגלוי הם של הקורא הרגיל, כמו ספירת המילים של DAF-FORMAT.
 List<DafDivineWord> divineNameWords(
   String storedLine,
   List<DivineNameSpan> spans,
 ) {
-  final word = <int>[], letterInWord = <int>[];
-  final isLetter = <bool>[];
-  var ordinal = -1, letters = 0;
-  var inWord = false;
-  void add(bool space, bool letter) {
-    if (space) {
-      inWord = false;
-    } else if (!inWord) {
-      inWord = true;
-      ordinal++;
-      letters = 0;
-    }
-    word.add(space ? -1 : ordinal);
-    letterInWord.add(letters);
-    isLetter.add(letter);
-    if (letter) letters++;
+  final marked = wrapDivineNameSpans(storedLine, spans);
+  final out = <DafDivineWord>[];
+  var open = marked.indexOf(kDivineNameMarkerPrefix);
+  while (open >= 0) {
+    final kindAt = open + kDivineNameMarkerPrefix.length;
+    final tagEnd = marked.indexOf('>', kindAt);
+    final close = marked.indexOf('</span>', tagEnd);
+    final kind = int.parse(
+      marked.substring(kindAt, marked.indexOf('"', kindAt)),
+    );
+    final before = text.stripHtmlIfNeeded(marked.substring(0, open));
+    final inner = marked.substring(tagEnd + 1, close);
+    final after = text.stripHtmlIfNeeded(marked.substring(close));
+    final words = _word.allMatches(before).toList();
+    final head = words.isNotEmpty && words.last.end == before.length
+        ? words.last[0]!
+        : '';
+    final tail = _word.matchAsPrefix(after)?[0] ?? '';
+    out.add((
+      word: words.length - (head.isEmpty ? 0 : 1),
+      letter: _letters(head).length,
+      letters: _letters(inner).length,
+      kind: kind,
+      skeleton: _letters('$head$inner$tail'),
+    ));
+    open = marked.indexOf(kDivineNameMarkerPrefix, close);
   }
-
-  for (var i = 0; i < storedLine.length;) {
-    final c = storedLine.codeUnitAt(i);
-    if (c == 0x3C) {
-      final gt = storedLine.indexOf('>', i);
-      if (gt < 0) break;
-      if (_breakTag.matchAsPrefix(storedLine, i) != null) inWord = false;
-      i = gt + 1;
-    } else if (c == 0x26) {
-      final semi = storedLine.indexOf(';', i + 1);
-      final entity = semi > 0 && semi < i + 10
-          ? storedLine.substring(i, semi + 1)
-          : null;
-      add(entity == '&nbsp;' || entity == '&#160;', false);
-      i = entity == null ? i + 1 : semi + 1;
-    } else {
-      add(_space.hasMatch(storedLine[i]), isHebrewLetter(c));
-      i++;
-    }
-  }
-  return [
-    for (final span in spans)
-      if (span.start >= 0 &&
-          span.start < span.end &&
-          span.end <= word.length &&
-          word[span.start] >= 0)
-        (
-          word: word[span.start],
-          letter: letterInWord[span.start],
-          letters: [
-            for (var i = span.start; i < span.end; i++)
-              if (isLetter[i]) i,
-          ].length,
-          kind: span.kind,
-        ),
-  ];
+  return out;
 }
 
-final RegExp _breakTag = RegExp(
-  r'<\/?(?:br|p|div|li|h[1-6])\b',
-  caseSensitive: false,
-);
-final RegExp _space = RegExp(r'\s');
+final RegExp _word = RegExp(r'\S+');
+
+String _letters(String value) =>
+    String.fromCharCodes(value.codeUnits.where(isHebrewLetter));
 
 typedef DafSpansLoader = Future<DivineNameSpans> Function(String title);
 typedef DafLinesLoader = Future<Map<int, String>> Function(
@@ -120,6 +108,7 @@ class DafDivineNamesRepository {
   final DafSpansLoader _spans;
   final DafLinesLoader _lines;
   final _cache = <(String, int), List<DafDivineWord>>{};
+  int _generation = DivineNamesRepository.instance.generation;
 
   /// המופעים בשורות המקור שהריצות של [page] מצביעות עליהן, לפי אינדקס המקור.
   /// אחרי [DafLoadToken.cancel] לא נטען דבר נוסף ומוחזר מיפוי ריק.
@@ -139,6 +128,11 @@ class DafDivineNamesRepository {
         if (!indices.contains(index)) indices.add(index);
       }
     }
+    final generation = DivineNamesRepository.instance.generation;
+    if (generation != _generation) {
+      _cache.clear();
+      _generation = generation;
+    }
     final result = <int, List<DafDivineWord>>{};
     for (final MapEntry(key: title, value: lines) in byTitle.entries) {
       if (token?.isCancelled ?? false) return const {};
@@ -157,6 +151,9 @@ class DafDivineNamesRepository {
             ? const <int, String>{}
             : await _lines(title, wanted);
         if (token?.isCancelled ?? false) return const {};
+        if (generation != DivineNamesRepository.instance.generation) {
+          return forPage(page, token: token);
+        }
         for (final line in missing) {
           final stored = texts[line];
           _remember(
@@ -188,9 +185,6 @@ class DafDivineNamesRepository {
     }
   }
 
-  /// מרוקן את המטמון — חובה כשמסד הספרייה מוחלף.
-  void clear() => _cache.clear();
-
   static Future<DivineNameSpans> _officialSpans(String title) =>
       DivineNamesRepository.instance.spansFor(title);
 
@@ -200,7 +194,10 @@ class DafDivineNamesRepository {
   ) async {
     final repository = SqliteDataProvider.instance.repository;
     final book = await repository?.getBookByTitle(title);
-    if (repository == null || book == null) return const {};
+    // ספר שאינו זמין עכשיו אינו נשמר כספר בלי שמות.
+    if (repository == null || book == null) {
+      throw StateError('Library book unavailable: $title');
+    }
     final sorted = [...lines]..sort();
     final first = sorted.first, last = sorted.last;
     // טווח רחוק נקרא שורה אחר שורה, כדי לא לקרוא שורות שאין בהן צורך.

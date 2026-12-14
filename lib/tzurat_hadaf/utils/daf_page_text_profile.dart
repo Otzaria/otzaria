@@ -7,9 +7,15 @@ import 'package:otzaria/text_display/models/text_display_slot.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text;
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
-/// מופע שם קודש בשורת מקור, לפי מילים: המילה [word] בשורה (כמו
-/// [DafRunSource.firstWord]), ובתוכה [letters] אותיות מהאות [letter].
-typedef DafDivineWord = ({int word, int letter, int letters, int kind});
+/// מופע שם בשורת מקור: המילה [word] (כמו [DafRunSource.firstWord]), אותיותיה
+/// [skeleton], ובתוכה [letters] אותיות מהאות [letter].
+typedef DafDivineWord = ({
+  int word,
+  int letter,
+  int letters,
+  int kind,
+  String skeleton,
+});
 
 /// מופעי השמות של עמוד, לפי אינדקס המקור ([DafRunSource.sourceIndex]).
 typedef DafPageDivineNames = Map<int, List<DafDivineWord>>;
@@ -23,6 +29,21 @@ bool dafTextProfileChangesText(TextDisplayProfile profile) =>
     profile.replaceHolyNames ||
     profile.substituteDivineNames;
 
+/// האם [a] ו-[b] מציגים עמוד קבוע באותו טקסט (שאר השדות אינם נוגעים לו).
+bool sameDafText(TextDisplayProfile? a, TextDisplayProfile? b) =>
+    _dafTextKey(a) == _dafTextKey(b);
+
+Object? _dafTextKey(TextDisplayProfile? p) =>
+    p == null || !dafTextProfileChangesText(p)
+    ? null
+    : (
+        p.removeNikud,
+        p.removeTeamim,
+        p.removePunctuation,
+        p.replaceHolyNames ? p.holyNameStyle : null,
+        p.substituteDivineNames,
+      );
+
 /// פרופיל ההדפסה של עמוד קבוע: ערוץ הייצוא של הגוף, כמו בהדפסת הספר הרגילה.
 TextDisplayProfile fixedPagePrintProfile(TextBookLoaded state) =>
     state.displayProfile(target: TextTarget.body, channel: TextChannel.export);
@@ -32,58 +53,52 @@ bool dafPageHasNikud(DafPage page) => page.elements.any(
   (e) => e.runs.any((r) => !_isMark(r) && text.hasNikud(r.text)),
 );
 
-/// [page] עם טקסט הריצות לפי [profile]: ניקוד, טעמים, פיסוק, שם הוי"ה ושאר
-/// שמות הקודש ([divineNames]).
-///
-/// השמות מוחלפים על הרצף המחובר של ריצות סמוכות, ולכן גם שם שנחצה בין שתי
-/// ריצות. מספר המילים בכל ריצה והרווחים שבקצותיה נשמרים, כדי ש-
-/// [DafRunSource.firstWord] והבחירה יצביעו על אותן מילים. ריצות `mk`, הדגלים
-/// והמבנה אינם משתנים. עמוד שאין בו שינוי מוחזר כמות שהוא.
+/// [page] לפי [profile], בסדר של הקורא הרגיל: ניקוד וטעמים, פיסוק, ואז השמות.
+/// מספר המילים בכל ריצה נשמר, כדי ש-[DafRunSource.firstWord] יצביע על אותן מילים.
 DafPage applyDafTextProfile(
   DafPage page,
   TextDisplayProfile profile, {
   DafPageDivineNames divineNames = const {},
 }) {
   if (!dafTextProfileChangesText(profile)) return page;
-  final placed = _placeDivineNames(page, divineNames);
-  List<DafElement>? elements;
-  for (var e = 0; e < page.elements.length; e++) {
-    final element = page.elements[e];
-    final texts = _elementTexts(element.runs, profile, placed[e] ?? const []);
-    List<DafRun>? runs;
-    for (var r = 0; r < element.runs.length; r++) {
-      final run = element.runs[r];
-      if (texts[r] == run.text) continue;
-      (runs ??= List.of(element.runs))[r] = DafRun(
-        texts[r],
-        run.flags,
-        run.source,
-      );
-    }
-    if (runs == null) continue;
-    (elements ??= List.of(page.elements))[e] = _withRuns(element, runs);
-  }
-  if (elements == null) return page;
-  return DafPage(
-    tract: page.tract,
-    page: page.page,
-    width: page.width,
-    height: page.height,
-    boldEm: page.boldEm,
-    leadEm: page.leadEm,
-    elements: List.unmodifiable(elements),
-    stretch: page.stretch,
-    rashiEm: page.rashiEm,
-    track: page.track,
-    fonts: page.fonts,
-    sources: page.sources,
-    sourceDetails: page.sourceDetails,
+  final shaped = _mapRuns(
+    page,
+    (_, runs) => [
+      for (final r in runs) _isMark(r) ? r.text : _shapeRun(r.text, profile),
+    ],
+  );
+  final placed = _placeDivineNames(shaped, divineNames, profile);
+  if (!profile.replaceHolyNames && placed.isEmpty) return shaped;
+  return _mapRuns(
+    shaped,
+    (e, runs) => _nameTexts(runs, profile, placed[e] ?? const []),
   );
 }
 
-/// טקסט ריצה בודדת לפי [profile], באותו סדר כמו `applyTextDisplayProfile`.
-String dafRunDisplayText(String value, TextDisplayProfile profile) =>
-    _elementTexts([DafRun(value, const [])], profile, const []).single;
+DafPage _mapRuns(
+  DafPage page,
+  List<String> Function(int element, List<DafRun> runs) texts,
+) {
+  List<DafElement>? elements;
+  for (var e = 0; e < page.elements.length; e++) {
+    final element = page.elements[e];
+    final shown = texts(e, element.runs);
+    List<DafRun>? runs;
+    for (var r = 0; r < element.runs.length; r++) {
+      if (shown[r] == element.runs[r].text) continue;
+      (runs ??= List.of(element.runs))[r] = element.runs[r].copyWith(
+        text: shown[r],
+      );
+    }
+    if (runs == null) continue;
+    (elements ??= List.of(page.elements))[e] = element.copyWith(
+      runs: List.unmodifiable(runs),
+    );
+  }
+  return elements == null
+      ? page
+      : page.copyWith(elements: List.unmodifiable(elements));
+}
 
 /// מופע שם בטקסט רכיב: טווח המילה שלו, כפי שהחבילה סופרת מ-firstWord.
 typedef _PlacedName = ({int start, int end, DafDivineWord name});
@@ -91,12 +106,16 @@ typedef _PlacedName = ({int start, int end, DafDivineWord name});
 Map<int, List<_PlacedName>> _placeDivineNames(
   DafPage page,
   DafPageDivineNames names,
+  TextDisplayProfile profile,
 ) {
-  if (names.isEmpty) return const {};
+  bool enabled(DafDivineWord name) => name.kind == DivineNameKind.hvyh
+      ? profile.replaceHolyNames
+      : profile.substituteDivineNames;
+  if (!names.values.any((list) => list.any(enabled))) return const {};
   final index = DafTextIndex(page);
   final out = <int, List<_PlacedName>>{};
   for (final MapEntry(key: sourceIndex, value: list) in names.entries) {
-    for (final name in list) {
+    for (final name in list.where(enabled)) {
       for (final range in index.rangesForSource(
         sourceIndex: sourceIndex,
         wordStart: name.word,
@@ -113,7 +132,7 @@ Map<int, List<_PlacedName>> _placeDivineNames(
   return out;
 }
 
-List<String> _elementTexts(
+List<String> _nameTexts(
   List<DafRun> runs,
   TextDisplayProfile profile,
   List<_PlacedName> names,
@@ -135,9 +154,6 @@ List<String> _elementTexts(
       offset += runs[r].text.length;
     }
     if (edits.isNotEmpty) _distribute(texts, i, j, edits);
-    for (var r = i; r < j; r++) {
-      texts[r] = _shapeRun(texts[r], profile);
-    }
     i = j;
   }
   return texts;
@@ -180,8 +196,7 @@ List<_Edit> _nameEdits(
   return kept;
 }
 
-/// מופעי המסד ממוקמים לפי מילה ואות, ונבדקים מול השלד ומול גבולות המילה.
-/// [offset] — מקום הרצף [joined] בטקסט הרכיב.
+/// מופע מהמסד מוחלף רק כשאותיות המילה בעמוד זהות לאותיות המילה השמורה.
 Iterable<_Edit> _divineEdits(
   String joined,
   int offset,
@@ -189,22 +204,16 @@ Iterable<_Edit> _divineEdits(
   List<_PlacedName> names,
 ) sync* {
   for (final (:start, :end, :name) in names) {
-    final enabled = name.kind == DivineNameKind.hvyh
-        ? profile.replaceHolyNames
-        : profile.substituteDivineNames;
     final from = start - offset, to = end - offset;
-    if (!enabled || from < 0 || to > joined.length) continue;
+    if (from < 0 || to > joined.length) continue;
     final letters = <int>[
       for (var i = from; i < to; i++)
         if (isHebrewLetter(joined.codeUnitAt(i))) i,
     ];
     final last = name.letter + name.letters;
     if (name.letters < 1 ||
-        name.letter > 3 ||
-        letters.length != last ||
-        letters
-            .take(name.letter)
-            .any((i) => !_prefixLetters.contains(joined[i]))) {
+        last > letters.length ||
+        String.fromCharCodes(letters.map(joined.codeUnitAt)) != name.skeleton) {
       continue;
     }
     final nameStart = letters[name.letter];
@@ -229,10 +238,7 @@ Iterable<_Edit> _divineEdits(
   }
 }
 
-const String _prefixLetters = 'והבכלמש';
-
-/// מחזיר כל עריכה לריצות שמהן נלקחו תוויה. עריכה באורך שונה שנחצית בין ריצות
-/// נותנת לכל ריצה לפחות אשכול אחד, כדי שהמילה הראשונה של ריצה לא תיעלם.
+/// מחזיר כל עריכה לריצות שמהן נלקחו תוויה; עריכה שאין לה חלוקה טובה נשארת ככתבה.
 void _distribute(List<String> texts, int from, int to, List<_Edit> edits) {
   final owner = <int>[
     for (var r = from; r < to; r++) ...List.filled(texts[r].length, r),
@@ -248,28 +254,13 @@ void _distribute(List<String> texts, int from, int to, List<_Edit> edits) {
 
   for (final edit in edits) {
     copy(edit.start);
-    final length = edit.end - edit.start;
-    if (length == 0) {
-      out[owner[edit.start > 0 ? edit.start - 1 : 0]]!.write(edit.text);
-    } else if (edit.text.length == length) {
-      for (var k = 0; k < length; k++) {
-        out[owner[edit.start + k]]!.writeCharCode(edit.text.codeUnitAt(k));
-      }
-    } else {
-      final spanned = <int>[];
-      for (var i = edit.start; i < edit.end; i++) {
-        if (spanned.isEmpty || spanned.last != owner[i]) spanned.add(owner[i]);
-      }
-      final clusters = _clusters(edit.text);
-      final firstCount = (clusters.length - spanned.length + 1).clamp(
-        0,
-        clusters.length,
-      );
-      out[spanned.first]!.writeAll(clusters.take(firstCount));
-      for (var s = 1; s < spanned.length; s++) {
-        final c = firstCount + s - 1;
-        if (c < clusters.length) out[spanned[s]]!.write(clusters[c]);
-      }
+    final parts = _editParts(edit, joined, owner);
+    if (parts == null) {
+      copy(edit.end);
+      continue;
+    }
+    for (final (value, run) in parts) {
+      out[run]!.write(value);
     }
     pos = edit.end;
   }
@@ -277,6 +268,52 @@ void _distribute(List<String> texts, int from, int to, List<_Edit> edits) {
   for (var r = from; r < to; r++) {
     texts[r] = out[r].toString();
   }
+}
+
+/// חלקי [edit] והריצה של כל חלק: כל אות בריצה של האות שהחליפה, ותו שנוסף
+/// נצמד לאות שלפניו. null — כשאין לכל ריצה לפחות חלק אחד.
+List<(String, int)>? _editParts(_Edit edit, String joined, List<int> owner) {
+  final length = edit.end - edit.start;
+  if (edit.text.length == length) {
+    return [
+      for (var k = 0; k < length; k++) (edit.text[k], owner[edit.start + k]),
+    ];
+  }
+  final spanned = <int>[];
+  for (var i = edit.start; i < edit.end; i++) {
+    if (spanned.isEmpty || spanned.last != owner[i]) spanned.add(owner[i]);
+  }
+  final clusters = _clusters(edit.text);
+  if (spanned.length == 1) return [for (final c in clusters) (c, spanned[0])];
+  final letters = <(int, int)>[
+    for (var i = edit.start; i < edit.end; i++)
+      if (isHebrewLetter(joined.codeUnitAt(i)))
+        (joined.codeUnitAt(i), owner[i]),
+  ];
+  final aligned = <(String, int)>[];
+  var next = 0;
+  int? previous;
+  for (final c in clusters) {
+    final base = c.codeUnitAt(0);
+    var run = previous;
+    if (isHebrewLetter(base)) {
+      final k = letters.indexWhere((l) => l.$1 == base, next);
+      if (k >= 0) {
+        run = letters[k].$2;
+        next = k + 1;
+      }
+    }
+    run ??= spanned.first;
+    aligned.add((c, run));
+    previous = run;
+  }
+  if (spanned.every((r) => aligned.any((a) => a.$2 == r))) return aligned;
+  if (clusters.length < spanned.length) return null;
+  final first = clusters.length - spanned.length + 1;
+  return [
+    for (var k = 0; k < clusters.length; k++)
+      (clusters[k], spanned[k < first ? 0 : k - first + 1]),
+  ];
 }
 
 final int _wordJoiner = kDivineNameWordJoiner.codeUnitAt(0);
@@ -303,31 +340,6 @@ String _shapeRun(String value, TextDisplayProfile profile) {
   if (profile.removePunctuation) result = _removePunctuation(result);
   return result;
 }
-
-DafElement _withRuns(DafElement e, List<DafRun> runs) => DafElement(
-  classes: e.classes,
-  right: e.right,
-  left: e.left,
-  top: e.top,
-  width: e.width,
-  height: e.height,
-  fontSize: e.fontSize,
-  borderWidth: e.borderWidth,
-  textAlign: e.textAlign,
-  justifyContent: e.justifyContent,
-  dataW: e.dataW,
-  dataF: e.dataF,
-  track: e.track,
-  ink: e.ink,
-  short: e.short,
-  commentaryKind: e.commentaryKind,
-  marginBlock: e.marginBlock,
-  streamId: e.streamId,
-  streamOrder: e.streamOrder,
-  fonts: e.fonts,
-  diagram: e.diagram,
-  runs: List.unmodifiable(runs),
-);
 
 final RegExp _space = RegExp(r'\s');
 final RegExp _teamimOnly = RegExp(r'[֑-ֽ֯]');

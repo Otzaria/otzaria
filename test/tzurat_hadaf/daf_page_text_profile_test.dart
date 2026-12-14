@@ -20,6 +20,13 @@ const _noMarks = TextDisplayProfile(
   holyName: HolyNameDisplay.asIs,
 );
 
+/// טקסט ריצה בודדת אחרי הפרופיל.
+String dafRunDisplayText(String value, TextDisplayProfile profile) =>
+    applyDafTextProfile(
+      _page([DafRun(value, const [])]),
+      profile,
+    ).elements.first.runs.single.text;
+
 DafPage _page(List<DafRun> runs, {List<DafRun> commentary = const []}) =>
     DafPage(
       tract: 'ברכות',
