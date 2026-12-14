@@ -37,6 +37,10 @@ class PluginManifest {
   final List<String> permissions;
   final bool networkEnabled;
   final List<String> networkAllowlist;
+
+  /// network.required — האם התוסף חסר תועלת בלי רשת (ברירת מחדל true). תוסף
+  /// שמסמן false נשאר גלוי ונפתח גם במצב 'מנותק', בלי גישה לרשת (#7283).
+  final bool networkRequired;
   final String toolTabTitle;
   final int toolTabOrder;
   final bool defaultPinned;
@@ -85,6 +89,7 @@ class PluginManifest {
     required this.permissions,
     required this.networkEnabled,
     required this.networkAllowlist,
+    this.networkRequired = true,
     required this.toolTabTitle,
     required this.toolTabOrder,
     required this.defaultPinned,
@@ -134,6 +139,8 @@ class PluginManifest {
               ?.map((e) => e as String)
               .toList() ??
           [],
+      // ערך שאינו בוליאני מדווח ב-PluginExtendedValidator, לא זורק בהתקנה.
+      networkRequired: network['required'] != false,
       toolTabTitle: toolTab['title'] as String? ?? json['name'] as String,
       toolTabOrder: toolTab['order'] as int? ?? 900,
       defaultPinned: toolTab['defaultPinned'] as bool? ?? true,
@@ -177,6 +184,7 @@ class PluginManifest {
       'network': {
         'enabled': networkEnabled,
         'allowlist': networkAllowlist,
+        'required': networkRequired,
       },
       'contributes': {
         'toolTab': {

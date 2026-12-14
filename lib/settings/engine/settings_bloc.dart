@@ -16,6 +16,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
+import 'package:otzaria/plugins/services/plugin_network_policy.dart';
 
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final SettingsRepository _repository;
@@ -316,6 +317,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateOfflineMode(event.isOfflineMode);
     emit(state.copyWith(isOfflineMode: event.isOfflineMode));
+    // תוסף שאינו זקוק לרשת נשאר פתוח במצב מנותק; מדיניות הרשת שלו
+    // מחושבת מחדש כדי שהחסימה תחול מיד (#7283).
+    PluginNetworkPolicy.notifyChanged();
   }
 
   Future<void> _onUpdateSoftwareAndBookUpdatesEnabled(

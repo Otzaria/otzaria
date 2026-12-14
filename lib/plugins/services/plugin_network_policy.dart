@@ -5,6 +5,7 @@ import 'package:otzaria/plugins/models/plugin_network_allowlist.dart';
 import 'package:otzaria/plugins/models/plugin_network_permission_mode.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_network_access_resolver.dart';
+import 'package:otzaria/plugins/services/plugin_network_gate.dart';
 
 /// היעדים שתוסף רשאי לפנות אליהם, כרשימה מחושבת מראש.
 ///
@@ -44,7 +45,9 @@ Future<PluginNetworkPolicy> resolvePluginNetworkPolicy({
   required PluginRegistryRepository registry,
   PluginNetworkAccessResolver? resolver,
 }) async {
-  if (!manifest.networkEnabled) return PluginNetworkPolicy.none;
+  if (!manifest.networkEnabled || isPluginOfflineMode()) {
+    return PluginNetworkPolicy.none;
+  }
   final remoteGranted =
       await registry.getPermission(pluginId, 'network.access') == true;
   // אותה הכרעה כמו ב-evaluatePluginNetworkAccess: בתקופת המעבר גם

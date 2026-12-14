@@ -9643,6 +9643,11 @@ class PluginBridgeAdapter {
           'לתוסף אין הרשאת $what. $separation '
           'ניתן להפעיל את ההרשאה בהגדרות, תחת ניהול תוספים.',
         );
+      case PluginNetworkDecision.offlineMode:
+        throw Exception(
+          'error.permission_denied: '
+          'מצב מנותק פעיל — תוספים אינם ניגשים לרשת.',
+        );
       case PluginNetworkDecision.notAllowlisted:
         throw Exception(
           isLoopbackHost(uri.host)
