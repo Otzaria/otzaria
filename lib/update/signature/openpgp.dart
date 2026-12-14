@@ -11,10 +11,8 @@
 // PRIMARY key fingerprint. The verifier accepts SHA-256/384/512 and RSA keys
 // of 2048–8192 bits, and rejects unsupported critical subpackets.
 //
-// Security audit (docs/security/openpgp-audit.md): revocations are honoured wherever they sit
-// in the key block, in any armor block and whatever their digest; a verified revocation is
-// never dropped. Everything that cannot be fully understood about a signature is an error,
-// never a silent pass. Every failure is an [OpenPgpException].
+// Verified revocations are honoured across all key and armor blocks.
+// Unsupported signature details fail with an [OpenPgpException].
 import 'dart:convert';
 import 'dart:typed_data';
 

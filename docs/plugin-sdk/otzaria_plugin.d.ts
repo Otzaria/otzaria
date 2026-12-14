@@ -1955,7 +1955,7 @@ export interface ContextMenuColor {
   /** Safe CSS color: #RRGGBB or #RRGGBBAA. */
   color: string;
   label: string;
-  /** Optional icon rendered instead of the color swatch. See ICONS.md. */
+  /** Optional icon rendered instead of the color swatch. See the plugin icons section in README.md. */
   icon?: string;
   selected?: boolean;
 }
@@ -1971,7 +1971,7 @@ export interface ContextMenuItem {
   /** `label` is accepted as a legacy alias. */
   title?: string;
   label?: string;
-  /** Icon name (see ICONS.md). */
+  /** Icon name (see the plugin icons section in README.md). */
   icon?: string;
   /** One or more reader contexts. Children inherit this when omitted; an
    * explicit child value must be a subset of its parent's contexts. */
@@ -2091,7 +2091,7 @@ export interface ToolbarItem {
   type?: 'button' | 'menu' | 'split';
   /** Tooltip on the visible button and label in the overflow menu. */
   title: string;
-  /** Icon name (see ICONS.md). Required on top-level items, optional on children. */
+  /** Icon name (see the plugin icons section in README.md). Required on top-level items, optional on children. */
   icon?: string;
   /** One or more reader contexts. Children inherit this when omitted; an
    * explicit child value must be a subset of its parent's contexts. */

@@ -71,6 +71,40 @@ class _DigestSink implements Sink<Digest> {
   void close() {}
 }
 
+/// שם קובץ הנעילה לצד תיקיית הגיבוי. מחזיקים אותו בנעילת מערכת ההפעלה, שמשתחררת גם כשהתהליך
+/// נהרג — שחזור או החלפה שנקטעו לא משאירים נעילה תקועה.
+const String kSwapLockFileName = 'swap.lock';
+
+/// נועל את תיקיית העבודה של [plan] לתהליך אחד. `null` כשתהליך אחר (החלפה או שחזור) כבר מחזיק
+/// בה: אסור ששניים יכתבו לאותו גיבוי. הקורא משחרר ב-[SwapLock.release].
+SwapLock? tryLockSwapWorkRoot(SwapPlan plan) {
+  final lockFile = File(p.join(p.dirname(plan.backupRoot), kSwapLockFileName));
+  RandomAccessFile? handle;
+  try {
+    lockFile.parent.createSync(recursive: true);
+    handle = lockFile.openSync(mode: FileMode.append);
+    handle.lockSync(FileLock.exclusive);
+    return SwapLock._(handle);
+  } on FileSystemException {
+    handle?.closeSync();
+    return null;
+  }
+}
+
+class SwapLock {
+  SwapLock._(this._handle);
+  final RandomAccessFile _handle;
+
+  void release() {
+    try {
+      _handle.unlockSync();
+    } on FileSystemException {
+      // סגירת הידית משחררת את הנעילה בכל מקרה.
+    }
+    _handle.closeSync();
+  }
+}
+
 enum SwapOutcome { succeeded, abortedBeforeAnyChange, rolledBack, corrupted }
 
 /// תוצאת ההחלפה. [SwapOutcome.corrupted] הוא המצב היחיד שבו ההתקנה אינה
@@ -195,7 +229,34 @@ SwapResult applySwapPlan(
 }) {
   final at = _Paths(plan);
 
+  final lock = tryLockSwapWorkRoot(plan);
+  if (lock == null) {
+    return SwapResult(
+      outcome: SwapOutcome.abortedBeforeAnyChange,
+      error:
+          'another swap or recovery is already running on this work directory',
+    );
+  }
   try {
+    return _applyLocked(plan, fs, at, beforeFirstChange);
+  } finally {
+    lock.release();
+  }
+}
+
+SwapResult _applyLocked(
+  SwapPlan plan,
+  SwapFileSystem fs,
+  _Paths at,
+  void Function()? beforeFirstChange,
+) {
+  try {
+    // גיבוי שנשאר מהחלפה קודמת הוא ההתקנה היחידה שאפשר לשחזר — לא כותבים לצדו ולא דורסים אותו.
+    if (Directory(plan.backupRoot).existsSync()) {
+      throw StateError(
+        'an earlier swap left a backup in ${plan.backupRoot}; recover it first',
+      );
+    }
     _preflight(plan, fs, at);
     beforeFirstChange?.call();
     Directory(plan.backupRoot).createSync(recursive: true);
@@ -266,6 +327,17 @@ SwapRecoveryResult recoverInterruptedSwap(
   if (!Directory(plan.backupRoot).existsSync()) {
     return SwapRecoveryResult(SwapRecovery.nothingToDo);
   }
+  // שחזור שני במקביל (אתחול אוצריא וכניסה למערכת) לא רץ: מי שנחסם חוזר מאוחר יותר.
+  final lock = tryLockSwapWorkRoot(plan);
+  if (lock == null) return SwapRecoveryResult(SwapRecovery.busy);
+  try {
+    return _recoverLocked(plan, fs, at);
+  } finally {
+    lock.release();
+  }
+}
+
+SwapRecoveryResult _recoverLocked(SwapPlan plan, SwapFileSystem fs, _Paths at) {
   // שחזור מהכניסה למערכת עשוי לרוץ כשאוצריא כבר עלתה; היא תשגר שחזור משלה.
   if (_heldTarget(at, fs) != null) {
     return SwapRecoveryResult(SwapRecovery.busy);

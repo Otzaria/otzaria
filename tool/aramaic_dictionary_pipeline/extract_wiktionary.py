@@ -7,7 +7,8 @@
 נשמרים: מזהה דף, מזהה גרסה (revid), חותמת זמן של הגרסה, קישור קבוע לגרסה, ומועד החילוץ
 (בקובץ meta נפרד, כדי שפלט הערכים יישאר דטרמיניסטי).
 
-רישיון התוכן: Creative Commons Attribution-ShareAlike 4.0 (ראו README).
+רישיון התוכן: Creative Commons Attribution-ShareAlike 4.0.
+תנאי הרישיון: https://creativecommons.org/licenses/by-sa/4.0/
 
 פלט (work/extract/): wiktionary_pages.jsonl, wiktionary_entries.jsonl, wiktionary_meta.json
 """

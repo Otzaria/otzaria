@@ -8,7 +8,6 @@ otzaria-release-assets.json) and the build attestation for authenticity.
 
 It exists so that the choice between a self-signed identity and ad-hoc is configuration, with no
 change to the packaging steps: the same sign_app.sh / verify_app.sh run, with the identity "-".
-The measured reasons for the choice are in docs/security/signing-coverage.md.
 """
 from __future__ import annotations
 

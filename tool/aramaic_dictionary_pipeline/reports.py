@@ -8,7 +8,7 @@
  6 conflicting_sources   סתירות בין מקורות
  7 rejected              ערכים שנפסלו וסיבות
  8 pending_manual        ממתינים לאישור ידני (כולל הצעות המערכת והסוכן)
- 9 extraction_corrections תיקוני חילוץ/OCR (לא הופעל OCR: ראו README)
+ 9 extraction_corrections תיקוני חילוץ/OCR (לא הופעל OCR)
 10 changes_vs_original   כל שינוי ביחס למילון המקורי
 11 stats_by_source
 12 stats_by_pdf_page
