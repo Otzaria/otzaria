@@ -250,6 +250,45 @@ void main() {
       expect((link?.index2, link?.index2End), (3, 9));
     });
 
+    test('סמן סעיף תחת כותרת סימן מקשר רק לסעיף שלו, והכותרת לכל הסימן', () {
+      // כמו בט"ז: <h2>סימן א</h2> ומתחתיו סעיפים (א), (ב) עם סמנים מוזרקים.
+      const heading = '<h2>סימן א</h2>';
+      final lines = [heading, '(א) דיבור', '(ב) דיבור'];
+      final sources = {
+        1: _source(sourceLine: 2, targetLine: 5),
+        2: _source(sourceLine: 3, targetLine: 9),
+      };
+      final seif = decorateSectionSource(
+        html: '(ב) דיבור',
+        lines: lines,
+        lineIndex: 2,
+        marker: 'ב',
+        sourceBookKey: _bookKey,
+        sourceAt: (line) => sources[line],
+      );
+      expect(
+        sectionSourceLinkFromUrl(
+          _url(seif),
+          (line) => sources[line],
+          sourceBookKey: _bookKey,
+        ),
+        same(sources[2]),
+      );
+      final siman = decorateSectionSource(
+        html: heading,
+        lines: lines,
+        lineIndex: 0,
+        sourceBookKey: _bookKey,
+        sourceAt: (line) => sources[line],
+      );
+      final link = sectionSourceLinkFromUrl(
+        _url(siman),
+        (line) => sources[line],
+        sourceBookKey: _bookKey,
+      );
+      expect((link?.index2, link?.index2End), (5, 9));
+    });
+
     test('דיבור המקושר לספר אחר אינו מרחיב את טווח הכותרת', () {
       const heading = '<h3>דף ב עמוד א</h3>';
       final first = _source(targetLine: 3);
