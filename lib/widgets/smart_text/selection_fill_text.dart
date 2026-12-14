@@ -295,6 +295,10 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
   ({InlineSpan text, _MarkColors colors, Color selection})? _selectionMaskInput;
   double _selectionMaskOpacity = 0;
   void Function(List<ui.TextBox>)? _paintAdjustedSelection;
+  String? _cachedPlainText;
+
+  String get _plainText =>
+      _cachedPlainText ??= text.toPlainText(includeSemanticsLabels: false);
 
   @override
   set text(InlineSpan value) {
@@ -323,7 +327,9 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
           _markBackgroundOnly(value, mark!);
       markNeedsPaint();
     }
+    final previousText = text;
     super.text = foreground;
+    if (!identical(text, previousText)) _cachedPlainText = null;
   }
 
   @override
@@ -515,31 +521,44 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     );
   }
 
-  /// המנוע מחזיר עמדות גם בין אות לסימן שמצורף לה (ניקוד, דגש, טעם), ואז גרירה
-  /// שמסתיימת בחצי השני של האות בוחרת אותה בלי הסימן (#6828). עמדה כזו עוברת
-  /// לגבול הצירוף שבצד הנקודה ממרכזו, כמו עמדה שבין שתי אותיות.
+  /// עמדה בין אות לניקוד שלה מוצמדת לקצה הקרוב של הצירוף (#6828).
   TextPosition _snapToGrapheme(TextPosition position, Offset offset) {
-    final plain = text.toPlainText(includeSemanticsLabels: false);
     final i = position.offset;
-    if (i <= 0 || i >= plain.length) return position;
+    if (i <= 0) return position;
+    final plain = _plainText;
+    // העמדה בין \r ל-\n היא סוף השורה.
+    if (i >= plain.length || plain.codeUnitAt(i) == 0x0a) return position;
     final graphemes = CharacterBoundary(plain);
     final start = graphemes.getLeadingTextBoundaryAt(i);
-    final end = graphemes.getTrailingTextBoundaryAt(i);
-    // \r\n הוא צירוף אחד, אבל העמדה שלפני \n היא סוף השורה.
     if (start == null ||
-        end == null ||
         start == i ||
-        plain.substring(start, end).contains('\n')) {
+        plain.codeUnitAt(start) == PlaceholderSpan.placeholderCodeUnit) {
       return position;
     }
-    final box = _glyphBoxesForSelection(
-      TextSelection(baseOffset: start, extentOffset: end),
-    ).firstOrNull;
-    if (box == null) return position;
-    final center = (box.left + box.right) / 2;
-    final pastCenter = box.direction == TextDirection.rtl
-        ? offset.dx < center
-        : offset.dx > center;
+    final end = graphemes.getTrailingTextBoundaryAt(i);
+    if (end == null) return position;
+    final boxes = _unshiftBoxes(
+      super.getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: end),
+        boxHeightStyle: ui.BoxHeightStyle.max,
+      ),
+    );
+    final first = boxes.firstOrNull;
+    if (first == null) return position;
+    final last = boxes.last;
+    // משווים מרחק אופקי באותה שורה, ומרחק לשני קצות הצירוף אם הוא נשבר.
+    final sameLineY = first.top == last.top ? offset.dy : null;
+    final leading = Offset(
+      first.start,
+      sameLineY ?? (first.top + first.bottom) / 2,
+    );
+    final trailing = Offset(
+      last.end,
+      sameLineY ?? (last.top + last.bottom) / 2,
+    );
+    final pastCenter =
+        (offset - trailing).distanceSquared <
+        (offset - leading).distanceSquared;
     return pastCenter
         ? TextPosition(offset: end, affinity: TextAffinity.upstream)
         : TextPosition(offset: start);
@@ -552,7 +571,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     final offset = super.getOffsetForCaret(position, caretPrototype);
     final shift = _shifts.isEmpty ? null : _shiftAt(offset.dy + 1);
     if (shift == null) return offset;
-    final plain = text.toPlainText(includeSemanticsLabels: false);
+    final plain = _plainText;
     final graphemes = CharacterBoundary(plain);
     // לחלק מאות מנוקדת אין תיבה, ולכן נמדדת האות כולה.
     ui.TextBox? boxOnLine(int i) {
@@ -589,7 +608,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
   ({double top, double bottom, int length})? _selectionBounds;
 
   ({double top, double bottom, int length}) _measureSelectionBounds() {
-    final length = text.toPlainText(includeSemanticsLabels: false).length;
+    final length = _plainText.length;
     final boxes = getBoxesForSelection(
       TextSelection(baseOffset: 0, extentOffset: length),
       boxHeightStyle: ui.BoxHeightStyle.max,
