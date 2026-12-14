@@ -245,7 +245,12 @@ void main() {
     final row = find.text('פעולה ראשונה');
     final position = tester.getRect(row);
 
-    first.complete(const AppContextMenuEntry(label: 'פעולה מתפריט קודם'));
+    first.complete(
+      AppContextMenuEntry(
+        label: 'פעולה מתפריט קודם',
+        childrenBuilder: () => throw StateError('The former menu was closed'),
+      ),
+    );
     second.complete(null);
     await tester.pumpAndSettle();
 
@@ -254,6 +259,60 @@ void main() {
     expect(find.byType(MenuItemButton), findsOneWidget);
     expect(escapes.handlers, hasLength(1));
   });
+
+  for (final keyboard in [false, true]) {
+    testWidgets('deferred submenu opens with ${keyboard ? 'keys' : 'hover'}', (
+      tester,
+    ) async {
+      final pending = Completer<AppContextMenuEntry?>();
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      final key = await _mount(
+        tester,
+        escapes: escapes,
+        focus: focus,
+        entries: () => [
+          AppContextMenuEntry(label: 'ראשון', onTap: () {}),
+          AppContextMenuEntry(label: null, deferredEntry: pending.future),
+        ],
+      );
+      await key.currentState!.openMenuAt(const Offset(360, 100));
+      await tester.pumpAndSettle();
+      expect(find.text('אפשרויות'), findsNothing);
+
+      pending.complete(
+        AppContextMenuEntry(
+          label: 'אפשרויות',
+          childrenBuilder: () => [
+            AppContextMenuEntry(label: 'ילד', onTap: () {}),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (keyboard) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      } else {
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(find.text('אפשרויות')));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('ילד'), findsOneWidget);
+      expect(focus.hasPrimaryFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('ילד'), findsNothing);
+      expect(find.text('אפשרויות'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('אפשרויות'), findsNothing);
+      expect(escapes.handlers, isEmpty);
+    });
+  }
 
   testWidgets(
     'opening hook runs before the overlay and receives its position',

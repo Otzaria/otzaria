@@ -1498,8 +1498,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         newTab is TextBookTab &&
         (!sameSourceIdentity(oldTab.book, newTab.book) ||
             oldTab.book.versionTitle != newTab.book.versionTitle)) {
-      // ה-State עלול להישמר במעבר ספר — מטמון ה"מפרשים הנוספים" ממופה לפי
-      // שורה בלבד, ולכן חייב להתאפס כדי לא להחזיר מפרשים של הספר הקודם.
+      // רשימת המפרשים הנוספים מחריגה את הספר הנוכחי, גם אם יעד המקור זהה.
       _siblingController?.clear();
       _paragraphCommentatorsCache.dispose();
       _paragraphCommentatorsCache = ParagraphCommentatorsCache();
@@ -2221,7 +2220,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         : null;
     if (widget.isMainText) {
       _prefetchParagraphCommentators(state, index, endIndex: section?.end);
-      if (section != null) _prefetchParagraphCommentators(state, index);
     }
     List<AppContextMenuEntry> commentatorItems = [];
     if (!widget.isMainText && widget.bookTitle != null) {
@@ -2229,27 +2227,30 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     final sourceController = widget.isMainText ? _siblingController : null;
-    final sourceLink = sourceController?.sourceLinkForLine(
-      state.linksByLine,
-      index + 1,
+    Link? displayedSourceLink;
+    final sourceEntries = sourceController?.buildSourceEntries(
+      linksByLine: state.linksByLine,
+      lineIndex: index + 1,
+      lastLineIndex: section == null ? null : section.end + 1,
       queriedLinks: _paragraphCommentatorsCache.referenceLinks(
         state.book,
         index,
+        endIndex: section?.end,
       ),
-    );
-    Link? displayedSourceLink;
-    final sourceEntry = sourceController?.buildSourceEntry(
-      sourceLink: sourceLink,
-      pendingLinks: sourceLink == null
-          ? _paragraphCommentatorsCache.pendingReferenceLinks(
-              state.book,
-              index,
-            )
-          : null,
+      pendingLinks: _paragraphCommentatorsCache.pendingReferenceLinks(
+        state.book,
+        index,
+        endIndex: section?.end,
+      ),
       displayProfile: state.commentaryDisplayProfile,
       maxFontSize: widget.fontSize,
       onNavigate: (link) =>
           openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
+      onOpenAll: (link, commentators) => openLinkTarget(
+        link,
+        (tab) => widget.openBookCallback(tab),
+        commentators: [state.book.title, ...commentators],
+      ),
       onSourceResolved: (link) => displayedSourceLink = link,
     );
 
@@ -2426,23 +2427,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               canOpenLinksPane: canOpenLinksPane,
             ),
           ),
-          sourceEntries: [
-            ?sourceEntry,
-            ?sourceController?.buildEntry(
-              lineIndex: index,
-              sourceLink: sourceLink,
-              removeNikud: state.commentaryRemoveNikud,
-              removePunctuation: state.commentaryRemovePunctuation,
-              maxFontSize: widget.fontSize,
-              onNavigate: (link) =>
-                  openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
-              onOpenAll: (link, commentators) => openLinkTarget(
-                link,
-                (tab) => widget.openBookCallback(tab),
-                commentators: [state.book.title, ...commentators],
-              ),
-            ),
-          ],
+          sourceEntries: sourceEntries ?? const [],
           dictionaryEntries: buildReaderDictionaryEntries(
             context: context,
             selectedText: sourceText,
