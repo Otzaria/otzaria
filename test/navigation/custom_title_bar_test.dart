@@ -358,39 +358,51 @@ void main() {
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-    testWidgets('a gray separator stands between the name and the tabs, '
-        'only while the name is shown (PR #7041)', (tester) async {
-      final workspaceBloc = blocOf([study, lesson]);
-      await pump(tester, workspaceBloc: workspaceBloc);
-      final separator = find.byType(VerticalDivider);
-      expect(separator, findsOneWidget);
+    testWidgets('the pill has a permanent tonal surface at rest, and no '
+        'gray line separates it from the tabs (PR #7041)', (tester) async {
+      await pump(tester, workspaceBloc: blocOf([study, lesson]));
+      final button = tester.widget<TextButton>(
+        find.descendant(
+          of: find.byKey(nameKey),
+          matching: find.byType(TextButton),
+        ),
+      );
       final cs = Theme.of(tester.element(find.byKey(nameKey))).colorScheme;
+      final style = button.style ?? const ButtonStyle();
+      final themed = Theme.of(
+        tester.element(find.byType(TextButton).first),
+      ).textButtonTheme.style;
+      Color? backgroundAt(Set<WidgetState> states) =>
+          style.backgroundColor?.resolve(states) ??
+          themed?.backgroundColor?.resolve(states);
+      expect(backgroundAt(const {}), cs.surfaceContainerHighest);
       expect(
-        tester.widget<VerticalDivider>(separator).color,
-        cs.outlineVariant,
+        backgroundAt(const {WidgetState.hovered}),
+        cs.surfaceContainerHighest,
+        reason: 'hover draws on the same surface',
       );
-      // השם, המפריד ואז הכרטיסיות — בכל כיוון כתיבה.
-      final nameX = tester
-          .getCenter(
-            find.descendant(
-              of: find.byKey(nameKey),
-              matching: find.byType(Text),
-            ),
-          )
-          .dx;
-      final separatorX = tester.getCenter(separator).dx;
-      final tabX = tester.getCenter(find.text('ספר 1')).dx;
-      expect(
-        (separatorX - nameX).sign,
-        (tabX - separatorX).sign,
-        reason: 'the separator lies between the name and the first tab',
-      );
-
-      workspaceBloc.push(
-        WorkspaceState(workspaces: [study], activeWorkspaceId: 'a'),
-      );
-      await tester.pumpAndSettle();
+      // המשטח הקבוע של הגלולה הוא ההפרדה מהכרטיסיות — בלי קו אפור.
       expect(find.byType(VerticalDivider), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a truncated name shows the full name in the tooltip', (
+      tester,
+    ) async {
+      const longName =
+          'שולחן עבודה עם שם ארוך מאוד כדי לבדוק איך הוא נחתך בסרגל העליון';
+      final long = study.copyWith(name: longName);
+      await pump(tester, workspaceBloc: blocOf([long, lesson]));
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byKey(nameKey),
+            matching: find.byType(Text),
+          ),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(paragraph.didExceedMaxLines, isTrue);
+      expect(find.byTooltip(RegExp(RegExp.escape(longName))), findsOneWidget);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('the name is not read twice by a screen reader', (
