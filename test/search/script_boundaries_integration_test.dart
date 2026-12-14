@@ -45,18 +45,19 @@ void main() {
       selectedText: displayed,
     );
     expect(selected, isNotNull);
+    expect(selected!.text, 'ראש גוף1המשך סוף');
+    expect(selected.offset, 0);
     final anchor = computeAnchorForSelection(
       rawLine: raw,
-      selectedText: selected!.text,
+      selectedText: selected.text,
       sourceSelectionOffset: selected.offset,
       sourceSelectionText: text.stripHtmlIfNeeded(raw),
       selectionColumnHint: 0,
     );
-    expect(anchor, isNotNull);
-    expect(
-      locateAnchor(rawLine: raw, anchorText: 'ראש גוף1המשך סוף'),
-      isNotNull,
-    );
+    // כל השורה הגולמית, כולל תג ה-sup, מכוסה על ידי העוגן.
+    expect([anchor?.start, anchor?.end], [0, raw.length]);
+    final located = locateAnchor(rawLine: raw, anchorText: 'ראש גוף1המשך סוף');
+    expect([located?.start, located?.end], [0, raw.length]);
   });
 
   test('היסט מקור מדויק בוחר במופע השני ליד sup', () {
