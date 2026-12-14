@@ -2232,9 +2232,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final sourceLink = sourceController?.sourceLinkForLine(
       state.linksByLine,
       index + 1,
+      lastLineIndex: section == null ? null : section.end + 1,
       queriedLinks: _paragraphCommentatorsCache.referenceLinks(
         state.book,
         index,
+        endIndex: section?.end,
       ),
     );
     Link? displayedSourceLink;
@@ -2244,8 +2246,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           ? _paragraphCommentatorsCache.pendingReferenceLinks(
               state.book,
               index,
+              endIndex: section?.end,
             )
           : null,
+      pendingLines: section == null
+          ? null
+          : (first: index + 1, last: section.end + 1),
       displayProfile: state.commentaryDisplayProfile,
       maxFontSize: widget.fontSize,
       onNavigate: (link) =>

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -43,14 +44,25 @@ class SiblingCommentariesController {
   /// כשהשורה אינה בספר מפרש — ואז אין להציג את הפריט כלל.
   /// נבחר קישור ה-SOURCE בעל ה-[Link.baseProvenance] הגבוה. מקור מחוץ לבסיס
   /// המוצהר נשאר זמין כשאין מועמד אחר, כי הצהרות הבסיס חלקיות.
+  /// [lastLineIndex] (כולל) — טווח של כותרת: לשורת הכותרת עצמה אין מקור, ולכן
+  /// נבחר המקור של השורה הראשונה בטווח שיש לה מקור (issue #7280).
   Link? sourceLinkForLine(
     Map<int, List<Link>> linksByLine,
     int lineIndex, {
     List<Link>? queriedLinks,
-  }) =>
-      _preferredSource(queriedLinks, _preferredSource(linksByLine[lineIndex]));
+    int? lastLineIndex,
+  }) {
+    for (var line = lineIndex; line <= (lastLineIndex ?? lineIndex); line++) {
+      final source = _preferredSource(
+        queriedLinks?.where((link) => math.max(link.index1, lineIndex) == line),
+        _preferredSource(linksByLine[line]),
+      );
+      if (source != null) return source;
+    }
+    return null;
+  }
 
-  Link? _preferredSource(List<Link>? links, [Link? best]) {
+  Link? _preferredSource(Iterable<Link>? links, [Link? best]) {
     if (links == null) return best;
     for (final link in links) {
       if (!LinkTypes.isVirtualSource(link.connectionType)) continue;
@@ -67,10 +79,12 @@ class SiblingCommentariesController {
   /// מעבר ישיר למקור, עם ריחוף. כשהשורה בטעינה הפריט מופיע עם קבלת המקור.
   /// [onSourceResolved] משתף עם יתר התפריט את זהות המקור של הפריט שנוצר,
   /// גם כשהמקור הגיע אחרי פתיחת התפריט. בקשה שהתיישנה אינה מפעילה אותו.
+  /// [pendingLines] — שורות הטווח (1-based, כולל) שהבקשה הממתינה מכסה.
   AppContextMenuEntry? buildSourceEntry({
     required Link? sourceLink,
     required void Function(Link link) onNavigate,
     Future<List<Link>?>? pendingLinks,
+    ({int first, int last})? pendingLines,
     TextDisplayProfile? displayProfile,
     double? maxFontSize,
     void Function(Link link)? onSourceResolved,
@@ -95,7 +109,14 @@ class SiblingCommentariesController {
       enabled: false,
       deferredEntry: pendingLinks.then((links) {
         if (generation != _generation || _refresh.isClosed) return null;
-        final link = _preferredSource(links);
+        final link = pendingLines == null
+            ? _preferredSource(links)
+            : sourceLinkForLine(
+                const {},
+                pendingLines.first,
+                queriedLinks: links,
+                lastLineIndex: pendingLines.last,
+              );
         return link == null ? null : entryFor(link);
       }),
     );

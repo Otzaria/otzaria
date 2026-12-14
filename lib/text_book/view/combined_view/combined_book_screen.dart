@@ -1584,9 +1584,11 @@ class _CombinedViewState extends State<CombinedView> {
     final sourceLink = _siblingController.sourceLinkForLine(
       state.linksByLine,
       paragraphIndex + 1,
+      lastLineIndex: section == null ? null : section.end + 1,
       queriedLinks: _paragraphCommentatorsCache.referenceLinks(
         state.book,
         paragraphIndex,
+        endIndex: section?.end,
       ),
     );
     Link? displayedSourceLink;
@@ -1596,8 +1598,12 @@ class _CombinedViewState extends State<CombinedView> {
           ? _paragraphCommentatorsCache.pendingReferenceLinks(
               state.book,
               paragraphIndex,
+              endIndex: section?.end,
             )
           : null,
+      pendingLines: section == null
+          ? null
+          : (first: paragraphIndex + 1, last: section.end + 1),
       displayProfile: state.commentaryDisplayProfile,
       maxFontSize: widget.textSize,
       onNavigate: (link) => openLinkTarget(link, _openTab),
