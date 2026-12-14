@@ -13,10 +13,19 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths:
       - 'installer/**'
+      - 'lib/update/signature/**'
+      - 'lib/update/library_metadata_store.dart'
       - 'test/installer/**'
+      - 'test/update/signature/fixtures/**'
       - 'tool/verify/**'
+      - 'tool/signing/**'
       - 'tool/release/generate_release_manifest.dart'
+      - 'tool/release/library_metadata.py'
+      - 'tool/release/library_metadata_floor.txt'
+      - 'tool/release/set_library_metadata_floor.py'
+      - 'tool/release/fetch_assistant_art.ps1'
       - '.github/workflows/build-and-announce.yml'
+      - '.github/workflows/ci_gate.yml'
       - '.github/workflows/signing_assistant_windows.yml'
   push:
     branches:
@@ -275,9 +284,12 @@ jobs:
           Copy-Item "$x64\otzaria_verify.exe" tool\verify\otzaria_verify.exe -Force
           & $env:ISCC "/O$out" '/Fstrict-dev-x64verifier' /DDevVerifyDump=1 installer\download_assistant.iss | Select-Object -Last 3
           if ($LASTEXITCODE -ne 0) { throw 'ISCC failed for the x64-verifier build' }
+          & $env:ISCC "/O$out" '/Fstrict-dev-ledger-x64verifier' /DDevVerifyDump=1 /DLedgerMetadata=1 /DLedgerMinimumSequence=5 installer\download_assistant.iss | Select-Object -Last 3
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed for the x64-verifier ledger build' }
           Remove-Item tool\verify\otzaria_verify.exe -Force
           ./tool/verify/windows_assistant/run_dev_verify.ps1 `
             -StrictExe (Join-Path $out 'strict-dev-x64verifier.exe') -EmptyExe (Join-Path $out 'empty-dev.exe') `
+            -LedgerExe (Join-Path $out 'strict-dev-ledger-x64verifier.exe') `
             -Fixtures (Join-Path $env:RUNNER_TEMP 'fx') -Work (Join-Path $env:RUNNER_TEMP 'assistant-work-x64')
           if ($LASTEXITCODE -ne 0) { throw 'scenarios failed with the x64 verifier' }
 
