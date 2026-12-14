@@ -21,6 +21,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 
@@ -61,6 +62,18 @@ class _NotesBloc extends _Recorder<PersonalNotesEvent, PersonalNotesState>
   _NotesBloc() : super(const PersonalNotesState.initial());
 }
 
+class _PreviewVisibilityObserver extends BlocObserver {
+  final visible = <bool>[];
+
+  @override
+  void onEvent(Bloc bloc, Object? event) {
+    super.onEvent(bloc, event);
+    if (bloc is TextBookBloc && event is SetTabVisibility) {
+      visible.add(event.visible);
+    }
+  }
+}
+
 Future<void> main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final engineReady = await tryInitSearchEngine();
@@ -76,7 +89,19 @@ Future<void> main() async {
     String query = '',
     bool continuesToNextLine = false,
     ValueNotifier<int>? resultIndex,
+    ValueNotifier<bool>? foreground,
   }) async {
+    final preview = resultIndex == null
+        ? BookPreviewPanel(book: book)
+        : ValueListenableBuilder<int>(
+            valueListenable: resultIndex,
+            builder: (_, index, _) => BookPreviewPanel(
+              book: book,
+              initialTextIndex: index,
+              initialTextContinuesToNextLine: continuesToNextLine && index == 1,
+              searchText: query,
+            ),
+          );
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
@@ -88,17 +113,13 @@ Future<void> main() async {
         ],
         child: MaterialApp(
           home: Scaffold(
-            body: resultIndex == null
-                ? BookPreviewPanel(book: book)
-                : ValueListenableBuilder<int>(
-                    valueListenable: resultIndex,
-                    builder: (_, index, _) => BookPreviewPanel(
-                      book: book,
-                      initialTextIndex: index,
-                      initialTextContinuesToNextLine:
-                          continuesToNextLine && index == 1,
-                      searchText: query,
-                    ),
+            body: foreground == null
+                ? preview
+                : ValueListenableBuilder<bool>(
+                    valueListenable: foreground,
+                    child: preview,
+                    builder: (_, visible, child) =>
+                        TickerMode(enabled: visible, child: child!),
                   ),
           ),
         ),
@@ -163,6 +184,33 @@ Future<void> main() async {
     await tester.pump();
     await tester.pump();
   }
+
+  testWidgets('טאב חיפוש מוסתר משהה הדגשה בתצוגת טקסט קיימת', (tester) async {
+    final previousObserver = Bloc.observer;
+    final observer = _PreviewVisibilityObserver();
+    Bloc.observer = observer;
+    addTearDown(() => Bloc.observer = previousObserver);
+    final foreground = ValueNotifier(false);
+    final resultIndex = ValueNotifier(0);
+    addTearDown(foreground.dispose);
+    addTearDown(resultIndex.dispose);
+    final bloc = await pumpLoadedPreview(
+      tester,
+      TextBook(title: 'ספר בדיקה'),
+      resultIndex: resultIndex,
+      query: 'unique needle',
+      foreground: foreground,
+    );
+    expect(observer.visible, [false]);
+
+    for (final visible in [true, false, true]) {
+      foreground.value = visible;
+      await tester.pump();
+      expect(bloc.isClosed, isFalse);
+    }
+    expect(observer.visible, [false, true, false, true]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, skip: !engineReady);
 
   testWidgets('מעבר לתוצאה באותו ספר מציג את ההתאמה בתוך פסקה ארוכה', (
     tester,

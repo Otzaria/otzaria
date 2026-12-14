@@ -98,6 +98,59 @@ Future<void> main() async {
           contains('<span style="color: otzaria-search-hit">תחינה</span>'),
         );
       });
+
+      test('הבאה שנכשלה מדווחת כשל, והבאה חוזרת שמצליחה נשמרת', () async {
+        const query = 'ברכה';
+        Future<bool> prime(Future<HighlightPattern?> Function() fetch) =>
+            primeHighlightPattern(
+              searchQuery: query,
+              searchOptions: const {},
+              alternativeWords: const {},
+              spacingValues: const {},
+              searchDistance: 0,
+              isFuzzy: false,
+              fetch: fetch,
+            );
+
+        expect(
+          await prime(() async => throw StateError('engine closed')),
+          false,
+        );
+        expect(
+          highLight('נתן ברכה שלום', query),
+          contains('<span style="color: otzaria-search-hit">ברכה</span>'),
+          reason: 'כשל בהבאה משאיר את ה-fallback המקומי',
+        );
+        // fetch שהחזיר null ו-fetch שנשמר אינם כשל — אין מה לנסות שוב.
+        expect(await prime(() async => null), true);
+        expect(
+          await prime(
+            () async => const HighlightPattern(
+              combinedPattern: '[',
+              wordPatterns: [],
+              wordBoundaryEligible: [],
+            ),
+          ),
+          true,
+          reason: 'כשל בקימפול אינו כשל בהבאה',
+        );
+        expect(
+          await prime(
+            () async => const HighlightPattern(
+              combinedPattern: 'שלום',
+              wordPatterns: ['שלום'],
+              wordBoundaryEligible: [true],
+            ),
+          ),
+          true,
+        );
+        expect(
+          highLight('נתן ברכה שלום', query),
+          contains('<span style="color: otzaria-search-hit">שלום</span>'),
+        );
+        // תבנית שכבר נשמרה: קריאה נוספת אינה מביאה שוב.
+        expect(await prime(() async => throw StateError('unused')), true);
+      });
     },
     skip: engineReady ? false : searchEngineSkipReason,
   );

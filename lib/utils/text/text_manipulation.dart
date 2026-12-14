@@ -1108,7 +1108,10 @@ _CompiledHighlightPattern? _compileHighlightPattern(HighlightPattern? pattern) {
 ///
 /// `fetch` מביא את התבנית מהמנוע (סריקת FST של מילון האינדקס עם אוטומטי
 /// החיפוש עצמם). שגיאה בהבאה נבלעת בכוונה — מסלול ה-fallback ממשיך לשרת.
-Future<void> primeHighlightPattern({
+///
+/// מחזיר `false` רק כשההבאה עצמה נכשלה; אחרת אין מה לנסות שוב (התבנית נשמרה,
+/// המנוע לא החזיר תבנית, או שאין עוד קורא גלוי שממתין לה).
+Future<bool> primeHighlightPattern({
   required String searchQuery,
   required Map<String, Map<String, bool>> searchOptions,
   required Map<int, List<String>> alternativeWords,
@@ -1135,18 +1138,22 @@ Future<void> primeHighlightPattern({
     anyOrder,
     querySemantics,
   );
-  if (_primedHighlightCache.containsKey(key)) return;
+  if (_primedHighlightCache.containsKey(key)) return true;
   var pending = _primedHighlightInFlight[key];
   while (pending != null) {
-    if (retryIfWaiting == null) return;
+    if (retryIfWaiting == null) return true;
     await pending;
-    if (_primedHighlightCache.containsKey(key) || !retryIfWaiting()) return;
+    if (_primedHighlightCache.containsKey(key) || !retryIfWaiting()) {
+      return true;
+    }
     pending = _primedHighlightInFlight[key];
   }
   final done = Completer<void>();
   _primedHighlightInFlight[key] = done.future;
+  var fetched = false;
   try {
     final pattern = await fetch();
+    fetched = true;
     final compiled = _compileHighlightPattern(pattern);
     // null אינו נשמר: רשומת null הייתה גוברת על ה-fallback (containsKey)
     // וחוסמת גם ניסיון הזנה חוזר — לשאילתה לא הייתה נשארת שום הדגשה.
@@ -1162,6 +1169,7 @@ Future<void> primeHighlightPattern({
     _primedHighlightInFlight.remove(key);
     done.complete();
   }
+  return fetched;
 }
 
 String _highlightRequestKey(
