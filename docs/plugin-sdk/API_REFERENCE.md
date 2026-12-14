@@ -150,7 +150,8 @@
   [`app.getDivineNamesDisplay`](#appgetdivinenamesdisplay).
 - **פריסת צורת הדף** — `text` ו-`altText` של
   [`reader.getFixedPageLayout`](#readergetfixedpagelayout) הם הטקסט שצויר, כי
-  `start`/`end`, התיבות והעוגנים נספרים בו.
+  `start`/`end`, התיבות והעוגנים נספרים בו. כשמציגים אותם למשתמש — סננו לפי
+  [`app.getDivineNamesDisplay`](#appgetdivinenamesdisplay).
 
 > 💡 **נווטו לפי `index`, לא לפי טקסט הכותרת.** כותרת מסוננת מתוכן העניינים
 > (למשל `ה'` במקום השם) עשויה שלא להתאים לשום `ref`. העבירו את ה-`index` של
@@ -3064,7 +3065,7 @@ if (data.highlights) { /* ... */ }
 
 ```javascript
 const { data } = await Otzaria.call('reader.getFixedPageInfo');
-// { available: true, active: true, ready: true,
+// { available: true, active: true, ready: true, tabId: '…',
 //   bookId: 'ברכות', bookUid: '…', id: 12, type: 'text', source: 'library',
 //   edition: { id: 'vilna', name: 'ש"ס וילנא', volume: 'ברכות',
 //              rendererVersion: '0.10.0', maxPageFormatVersion: 2 },
@@ -3141,7 +3142,7 @@ const { data } = await Otzaria.call('reader.getFixedPageLayout', {
 
 **עוגן מקור** (`run.source`): `{ sourceIndex, ref, title, lineIndex, wordStart, wordEnd, bookId, bookTitle }`.
 `lineIndex` מבוסס-0 בספר המקור, והמילים `[wordStart, wordEnd)` נספרות לפי חוזה
-הספירה של DAF-FORMAT (כפי ש-`DafTextIndex.sourcesForRange` של החבילה סופר): השורה
+הספירה של DAF-FORMAT (כפי ש-`wordRanges` של החבילה סופר): השורה
 השמורה בלי תגיות (תגית בלוק נחשבת רווח), אחרי פענוח ישויות HTML, וכל רצף בלי
 רווח (`\s` של RegExp) הוא מילה. `bookId`
 ו-`bookTitle` הם הספר הרשמי שהמיפוי המאושר של העמוד מצביע עליו. סימני הפניה
@@ -3157,7 +3158,12 @@ const { data } = await Otzaria.call('reader.getFixedPageLayout', {
 
 ריצה שנשמרה (`textWithheld: true`) כוללת רק `run`, `rect`, `isMark`, `text: null`
 ו-`source` בלי `wordStart`/`wordEnd`: אין בה טווח, גופן, מילים או אשכולות,
-שמהם אפשר לשחזר את הטקסט. לאלמנט שיש בו ריצה כזאת אין `scaleX`.
+שמהם אפשר לשחזר את הטקסט. באלמנט שיש בו ריצה כזאת אין `scaleX`, ואין `start`/`end`
+לאף ריצה, כי ההיסט של ריצה גלויה מסגיר את אורך המוגנת. מה-`rect` עדיין אפשר
+להעריך את אורך הריצה המוגנת בקירוב.
+
+`text` ו-`altText` הם הטקסט שצויר, בלי סינון שמות הקודש. כשמציגים אותם למשתמש —
+סננו לפי [`app.getDivineNamesDisplay`](#appgetdivinenamesdisplay).
 
 ### `reader.findTextOccurrences`
 **הרשאה:** `reader.open`

@@ -1219,6 +1219,7 @@ export type FixedPageWithheldReason = 'protected' | 'uncovered' | 'unsupported';
 /** ריצה שהטקסט שלה נשמר: בלי טווח, גופן ותיבות, שמהם אפשר לשחזר אותו. */
 export interface FixedPageWithheldRun {
   run: number;
+  /** מלבן הריצה; ממנו אפשר להעריך את אורכה בקירוב. */
   rect: FixedPageRect | null;
   isMark: boolean;
   text: null;
@@ -1231,9 +1232,10 @@ export interface FixedPageTextRun {
   run: number;
   /** המלבן של הריצה בשורה. */
   rect: FixedPageRect | null;
-  /** טווח UTF-16 [start, end) בטקסט של האלמנט. */
-  start: number;
-  end: number;
+  /** טווח UTF-16 [start, end) בטקסט של האלמנט; חסר כשיש באלמנט ריצה שנשמרה. */
+  start?: number;
+  end?: number;
+  /** הטקסט שצויר, בלי סינון שמות הקודש; להצגה — לפי `app.getDivineNamesDisplay`. */
   text: string;
   textWithheld: false;
   withheldReason: null;
@@ -1278,6 +1280,7 @@ export interface FixedPageLayout {
   sources: Array<{ index: number; ref: string; title: string | null; lineIndex: number | null }>;
   elements: FixedPageElement[];
   frames: Array<{ element: number; rect: FixedPageRect }>;
+  /** `altText` בלי סינון שמות הקודש; להצגה — לפי `app.getDivineNamesDisplay`. */
   diagrams: Array<{ element: number; rect: FixedPageRect; altText: string | null; textWithheld: boolean }>;
   text: { available: boolean; withheldReason: FixedPageWithheldReason | null; partial: boolean };
 }

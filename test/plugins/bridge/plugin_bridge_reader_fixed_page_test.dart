@@ -58,6 +58,7 @@ class _StubTabsBloc extends Mock implements TabsBloc {
 
 const _tract = 'ברכות';
 const _protectedBookId = 2;
+const _protectedText = ' את שמע';
 
 DafPage _page(String stem, {List<DafElement> extra = const []}) => DafPage(
   tract: _tract,
@@ -80,7 +81,7 @@ DafPage _page(String stem, {List<DafElement> extra = const []}) => DafPage(
       fontSize: 3,
       runs: const [
         DafRun('מאימתי קורין', [], DafRunSource(0, 0)),
-        DafRun(' את שמע', [], DafRunSource(0, 2)),
+        DafRun(_protectedText, [], DafRunSource(0, 2)),
       ],
     ),
     ...extra,
@@ -122,8 +123,8 @@ DafSourceCoverage _coverage([DafPage Function(String) build = _page]) =>
                 i,
                 DafSourceCoverage.textHash(run.text),
                 source: DafCoveredSource(
-                  e == 0 && i == 1 ? _protectedBookId : 1,
-                  e == 0 && i == 1 ? 'ספר מוגן' : 'ברכות',
+                  run.text == _protectedText ? _protectedBookId : 1,
+                  run.text == _protectedText ? 'ספר מוגן' : 'ברכות',
                   4,
                   4,
                   'content',
@@ -496,7 +497,7 @@ void main() {
       expect(runs[0]['font']['role'], 'square');
 
       expect(runs[0]['rect'], hasLength(4));
-      expect(runs[0]['start'], 0);
+      expect(runs[0].containsKey('start'), isFalse);
 
       // ריצה מוגנת: רק מלבן ושורת מקור, בלי אורך, מילים וגופן.
       expect(runs[1].keys.toSet(), {
@@ -565,6 +566,30 @@ void main() {
       final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
       expect(layout['text']['withheldReason'], 'protected');
       expect(jsonEncode(layout), isNot(contains('מאימתי')));
+    });
+
+    test('ריצה מוגנת ראשונה: ההיסט של הגלויה אחריה אינו נמסר', () async {
+      open(
+        _tab(),
+        build: (stem) {
+          final page = _page(stem);
+          final el = page.elements.single;
+          return page.copyWith(
+            elements: [
+              el.copyWith(runs: el.runs.reversed.toList()),
+            ],
+          );
+        },
+      );
+      final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
+      final runs = (layout['elements'] as List).single['runs'] as List;
+      expect(runs.first['textWithheld'], isTrue);
+      expect(runs.last['text'], 'מאימתי קורין');
+      for (final run in runs.cast<Map>()) {
+        expect(run.containsKey('start'), isFalse);
+        expect(run.containsKey('end'), isFalse);
+      }
+      expect(jsonEncode(layout), isNot(contains('את שמע')));
     });
 
     test('עוגן מקור בכותרת ובתופסת שאין להן זרם בחירה', () async {

@@ -122,7 +122,7 @@ class PluginFixedPageApi {
     final offset = args.containsKey('offset')
         ? pluginNonNegativeIntArg(args['offset'])
         : 0;
-    if (offset == null || offset < 0) {
+    if (offset == null) {
       _invalid('offset must be a non-negative integer');
     }
     final limit = args.containsKey('limit')
@@ -163,7 +163,7 @@ class PluginFixedPageApi {
         found = session.indexOfStem(stem);
       case 'index':
         final index = pluginNonNegativeIntArg(args['index']);
-        if (index == null || index < 0) {
+        if (index == null) {
           _invalid('index must be a non-negative integer');
         }
         found = index < count ? index : -1;

@@ -101,18 +101,10 @@ Future<FixedPageTextRelease> fixedPageTextRelease(
     }
     final withheld = <(int, int), FixedPageTextWithheld>{};
     final books = <(int, int), DafCoveredSource>{};
-    final verified = <(int, String, int, int, String), BookProtection>{};
     for (final entry in coverage.verify(page)) {
       final source = entry.source;
       if (source == null) continue;
-      final key = (
-        source.bookId,
-        source.title,
-        source.firstLine,
-        source.lastLine,
-        source.contentSha256,
-      );
-      final protection = verified[key] ??= await policy.verifySource(source);
+      final protection = await policy.protectionOf(source);
       books[(entry.element, entry.run)] = source;
       if (protection.isProtected) {
         withheld[(entry.element, entry.run)] = FixedPageTextWithheld.protected;
@@ -152,7 +144,7 @@ class FixedPageLayoutGeometry {
   final Map<String, dynamic> _json;
 
   static Map<String, dynamic> _geometry(DafPage page, DafLayoutExport export) {
-    // המילים לפי DAF-FORMAT: firstWord ועוד מילה לכל מילה שמתחילה בריצה.
+    // המילים לפי DAF-FORMAT: firstWord ועוד מילה לכל מילה נוספת בריצה.
     Map<String, dynamic>? source(int element, DafExportRun run) {
       final runs = page.elements[element].runs;
       final src = runs[run.run].source;
@@ -162,17 +154,13 @@ class FixedPageLayoutGeometry {
         return null;
       }
       final detail = page.sourceDetails[src.sourceIndex];
-      final offset = runs.take(run.run).fold(0, (n, r) => n + r.text.length);
-      final (a, b) = (run.start - offset, run.end - offset);
-      final words = wordRanges(runs[run.run].text);
-      final first = src.firstWord + words.where((w) => w.$2 <= a).length;
       return {
         'sourceIndex': src.sourceIndex,
         'ref': detail.ref,
         'title': detail.title,
         'lineIndex': detail.lineIndex,
-        'wordStart': first,
-        'wordEnd': first + words.where((w) => w.$1 < b && w.$2 > a).length,
+        'wordStart': src.firstWord,
+        'wordEnd': src.firstWord + wordRanges(runs[run.run].text).length,
       };
     }
 
@@ -301,12 +289,19 @@ class FixedPageLayoutGeometry {
             for (final r in el['runs'] as List)
               run(index, r as Map<String, dynamic>),
           ];
+          // הדחיסה של השורה וההיסטים של ריצות אחרות מסגירים את אורך המוגנת.
+          final hidden = withheldRuns.contains(index);
           return {
             for (final e in el.entries)
-              // הדחיסה של השורה מסגירה את רוחב הטקסט הטבעי שלה.
-              if (e.key != 'scaleX' || !withheldRuns.contains(index))
-                e.key: e.value,
-            'runs': runs,
+              if (!hidden || e.key != 'scaleX') e.key: e.value,
+            'runs': [
+              for (final r in runs)
+                {
+                  for (final e in r.entries)
+                    if (!hidden || (e.key != 'start' && e.key != 'end'))
+                      e.key: e.value,
+                },
+            ],
           };
         }(),
     ];

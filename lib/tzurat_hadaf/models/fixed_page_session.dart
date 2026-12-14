@@ -106,18 +106,16 @@ class FixedPageReaderSession {
   int indexOfStem(String stem) =>
       _volume?.pages.indexWhere((p) => p.page == stem) ?? -1;
 
-  /// כרך חדש או ספרייה שהתעדכנה: מנקה את הפריסות השמורות ומדווח על המהדורה.
+  /// כרך חדש: מנקה את הפריסות השמורות ומדווח על המהדורה.
   void attachVolume(
     FixedPageVolume volume, {
     required ValueChanged<String> goTo,
   }) {
-    final previous = _volume;
+    final changed = _volume?.tract != volume.tract;
     _volume = volume;
     _goTo = goTo;
-    final sameTract = previous?.tract == volume.tract;
-    if (sameTract && identical(previous?.source, volume.source)) return;
+    if (!changed) return;
     _layouts.clear();
-    if (sameTract) return;
     _current = -1;
     _visible = const [];
     final parsed = fixedPageEditionOf(volume.tract);
@@ -142,7 +140,7 @@ class FixedPageReaderSession {
     if (index == _current && listEquals(visible, _visible)) return;
     _current = index;
     _visible = List.unmodifiable(visible);
-    if (!_disposed) onChanged?.call(this, first ? 'edition' : 'pages');
+    onChanged?.call(this, first ? 'edition' : 'pages');
   }
 
   void goTo(String stem) => _goTo?.call(stem);
