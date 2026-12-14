@@ -174,6 +174,32 @@ void main() {
       await bloc.close();
     });
 
+    test(
+      'המיקום הסופי תמיד מגיע גם כשהשידור המיידי דולג (מצב רציף)',
+      () async {
+        final positionsListener = ValueNotifier<ReadingPosition?>(null);
+        final bloc = await _loadedBloc(positionsListener, continuous: true);
+
+        // שני אירועים צמודים: השני נופל בתוך חלון החסימה של המצב הרציף
+        // ולכן ידולג מיידית — רק הטיימר הנגרר יכול לשדר אותו.
+        _pushSingleVisibleSegment(positionsListener, index: 12);
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        _pushSingleVisibleSegment(positionsListener, index: 20);
+
+        await _waitFor(
+          () {
+            final state = bloc.state;
+            return state is TextBookLoaded &&
+                state.visibleIndices.isNotEmpty &&
+                state.visibleIndices.first == 20;
+          },
+          description: 'visibleIndices מתעדכנות למיקום הסופי (20)',
+        );
+
+        await bloc.close();
+      },
+    );
+
     test('אירוע הגלילה הראשון משודר מיד, בלי השהיה', () async {
       final positionsListener = ValueNotifier<ReadingPosition?>(null);
       final bloc = await _loadedBloc(positionsListener);
@@ -217,6 +243,30 @@ void main() {
         timeout: const Duration(milliseconds: 120),
         description: 'המיקום השני (20) משודר מיידית במצב רגיל',
       );
+
+      await bloc.close();
+    });
+
+    test('גלילה איטית מהחלון לא נחסמת כלל (מצב רציף)', () async {
+      final positionsListener = ValueNotifier<ReadingPosition?>(null);
+      final bloc = await _loadedBloc(positionsListener, continuous: true);
+
+      for (final index in [11, 17, 23]) {
+        _pushSingleVisibleSegment(positionsListener, index: index);
+        // מתחת לזמן הטיימר הנגרר (160ms): רק שידור מיידי עומד בזה.
+        await _waitFor(
+          () {
+            final state = bloc.state;
+            return state is TextBookLoaded &&
+                state.visibleIndices.isNotEmpty &&
+                state.visibleIndices.first == index;
+          },
+          timeout: const Duration(milliseconds: 120),
+          description: 'visibleIndices = $index משודר מיידית',
+        );
+        // מעבר לחלון ההגבלה בין הצעדים.
+        await Future<void>.delayed(const Duration(milliseconds: 130));
+      }
 
       await bloc.close();
     });
@@ -381,10 +431,11 @@ void _pushSingleVisibleSegment(
 }
 
 Future<TextBookBloc> _loadedBloc(
-  ValueNotifier<ReadingPosition?> positionsListener,
-) async {
+  ValueNotifier<ReadingPosition?> positionsListener, {
+  bool continuous = false,
+}) async {
   final bloc = TextBookBloc(
-    repository: _TwoSectionRepository(),
+    repository: _TwoSectionRepository(supportsContinuous: continuous),
     initialState: TextBookInitial.named(
       TextBook(title: 'ספר בדיקה'),
       10,
@@ -409,6 +460,13 @@ Future<TextBookBloc> _loadedBloc(
     () => bloc.state is TextBookLoaded,
     description: 'מצב טעון',
   );
+  if (continuous) {
+    bloc.add(const ToggleContinuousReadingMode(true));
+    await _waitFor(
+      () => (bloc.state as TextBookLoaded).continuousReadingMode,
+      description: 'מצב רציף פעיל',
+    );
+  }
   return bloc;
 }
 
@@ -428,7 +486,14 @@ Future<void> _waitFor(
 
 /// Repository עם TOC של שני סעיפים: "סעיף א" משורה 5, "סעיף ב" משורה 10.
 class _TwoSectionRepository extends TextBookRepository {
-  _TwoSectionRepository() : super(fileSystem: FileSystemData.instance);
+  _TwoSectionRepository({this.supportsContinuous = false})
+    : super(fileSystem: FileSystemData.instance);
+
+  final bool supportsContinuous;
+
+  @override
+  Future<bool> supportsContinuousReadingMode(TextBook book) async =>
+      supportsContinuous;
 
   @override
   Future<String> getBookContent(TextBook book) async {
