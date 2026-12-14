@@ -181,17 +181,19 @@ typedef DafSegmentTap = void Function(
 /// מקור הגמרא של סימן ההפניה [hit]. לסימן אין `src` (DAF-FORMAT), ולכן נלקח
 /// המקור של הקטע הסמוך באותו אלמנט, קודם שאחריו (הסימן קודם למילה שהוא מסמן).
 DafTextSource? dafMarkSegmentSource(DafPage page, DafHit hit) {
-  final runs = page.elements[hit.element].runs;
-  for (var d = 1; d < runs.length; d++) {
-    for (final i in [hit.run + d, hit.run - d]) {
-      if (i < 0 || i >= runs.length || runs[i].flags.contains('mk')) continue;
-      final index = runs[i].source?.sourceIndex ?? -1;
-      if (index >= 0 && index < page.sourceDetails.length) {
-        return page.sourceDetails[index];
-      }
+  final start = hit.offset - hit.runOffset, end = start + hit.runText.length;
+  DafSourceSpan? best;
+  var distance = 1 << 30;
+  for (final span
+      in DafTextIndex(page).fragments[hit.element]?.sources ??
+          const <DafSourceSpan>[]) {
+    final d = span.start >= end ? span.start - end : start - span.end;
+    if (d >= 0 && (d < distance || (d == distance && span.start >= end))) {
+      best = span;
+      distance = d;
     }
   }
-  return null;
+  return best?.source;
 }
 
 /// בקשה מבחוץ לעבור לעמוד במסכת. בקשה שמגיעה לפני שהמסכת נפתחה ממתינה עד

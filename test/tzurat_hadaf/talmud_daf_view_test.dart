@@ -879,7 +879,9 @@ void main() {
       DafHit(
         element: element,
         run: run,
-        offset: 0,
+        offset: page.elements[element].runs
+            .take(run)
+            .fold(0, (sum, r) => sum + r.text.length),
         runOffset: 0,
         isMark: true,
         runText: page.elements[element].runs[run].text,
