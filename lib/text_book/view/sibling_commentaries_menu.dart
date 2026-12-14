@@ -52,9 +52,13 @@ class SiblingCommentariesController {
     List<Link>? queriedLinks,
     int? lastLineIndex,
   }) {
+    // רק קישורי המקור, פעם אחת: בקטע ארוך בלי מקור הסריקה נשארת לינארית.
+    final sources = queriedLinks
+        ?.where((link) => LinkTypes.isVirtualSource(link.connectionType))
+        .toList();
     for (var line = lineIndex; line <= (lastLineIndex ?? lineIndex); line++) {
       final source = _preferredSource(
-        queriedLinks?.where((link) => math.max(link.index1, lineIndex) == line),
+        sources?.where((link) => math.max(link.index1, lineIndex) == line),
         _preferredSource(linksByLine[line]),
       );
       if (source != null) return source;
