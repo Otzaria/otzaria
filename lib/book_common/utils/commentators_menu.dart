@@ -66,7 +66,6 @@ class CommentatorsMenuSelection {
 /// בונה תפריט למפרשי הפסקה או העמוד; הקבוצות מסוננות למפרשים הזמינים.
 /// [getActiveCommentators] נקרא גם בלחיצה, כדי לשמר בחירה שנטענה אחרי הפתיחה.
 /// [onCommentatorPicked] מקבל את המפרש הבודד שנבחר, כדי לגלול אליו בחלונית.
-/// [onSelectOnlyCommentator] מחליף את ברירת המחדל לבחירה בלעדית.
 /// [previewLinksByCommentator] — קטעי כל מפרש; ריחוף על שמו מציג אותם בלי
 /// לשנות את הבחירה, ולחיצה ממשיכה להוסיף אותו. [displayProfile] ו-
 /// [maxFontSize] מעצבים את ההצצה כמו חלונית המפרשים ולא גדולה מהטקסט.
@@ -79,12 +78,10 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   VoidCallback? onSelectMultiple,
   ValueChanged<String>? onCommentatorPicked,
   BookSortOrder sortOrder = BookSortOrder.catalog,
-  ValueChanged<String>? onSelectOnlyCommentator,
   Map<String, List<Link>> previewLinksByCommentator = const {},
   TextDisplayProfile? displayProfile,
   double? maxFontSize,
   bool linksLoading = false,
-  String selectOnlyLabel = 'הצג רק מפרש אחד (נשמר לספר)',
   String showAllLabel = 'הצג את כל המפרשים על פסקה זו',
   bool keepPaneEntriesWithoutCommentators = false,
 }) {
@@ -192,36 +189,6 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
     ),
   ];
 
-  final grouped = {
-    for (final group in orderedGroups) ...group.commentators,
-  };
-  final ungrouped = availableCommentators.where((c) => !grouped.contains(c));
-  final exclusiveChoices = {
-    ...grouped.where(availableSet.contains),
-    ...ungrouped,
-  };
-  entries.add(
-    AppContextMenuEntry(
-      label: selectOnlyLabel,
-      children: [
-        for (final title in exclusiveChoices)
-          AppContextMenuEntry(
-            key: ValueKey('select-only-commentator:$title'),
-            label: title,
-            isSelected: activeSet.length == 1 && activeSet.contains(title),
-            onTap: () {
-              if (onSelectOnlyCommentator != null) {
-                onSelectOnlyCommentator(title);
-                return;
-              }
-              onCommentatorsChanged([title], isAdding: true);
-              onCommentatorPicked?.call(title);
-            },
-          ),
-      ],
-    ),
-  );
-
   // הקבוצות מגיעות מה-BLoC כשהן כבר ממוינות לפי דורות; מפריד מתווסף רק לפני
   // קבוצה שיש בה מפרשים, כדי שקבוצה ריקה באמצע לא תדביק שתי קבוצות זו לזו.
   for (final group in orderedGroups) {
@@ -232,6 +199,10 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   }
 
   // מפרשים ללא קבוצה מוצגים גם בזמן שהקבוצות עדיין נטענות.
+  final grouped = {
+    for (final group in orderedGroups) ...group.commentators,
+  };
+  final ungrouped = availableCommentators.where((c) => !grouped.contains(c));
   if (ungrouped.isNotEmpty) {
     entries.add(const AppContextMenuEntry.divider());
     entries.addAll(ungrouped.map(buildItem));
