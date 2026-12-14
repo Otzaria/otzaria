@@ -16,6 +16,9 @@ import 'package:seforim_library_updater/seforim_library_updater.dart';
 class StartupRecoveryCheck {
   static const String prefKey = 'library-update-marker-check-result';
 
+  // תוצאות corrupt ישנות כללו גם נעילות זמניות ולכן נבדקות מחדש.
+  static const String _confirmedCorruptPrefix = 'confirmed-corrupt|';
+
   final LibraryDbRecoveryService recovery;
 
   /// קורא בלבד: סימון `<db>.unverified` שייך לעדכון הבא, שמאמת את מצב ההתחלה.
@@ -97,7 +100,8 @@ class StartupRecoveryCheck {
     final stamp = _markerStamp(marker);
     if (stamp != null) {
       final previous = readPref(prefKey);
-      if (previous == 'ok|$stamp' || previous == 'corrupt|$stamp') {
+      if (previous == 'ok|$stamp' ||
+          previous == '$_confirmedCorruptPrefix$stamp') {
         return;
       }
     }
@@ -115,7 +119,9 @@ class StartupRecoveryCheck {
       }
     } else {
       debugPrint('   ⚠️ ה-DB פגום/לא קריא — נדרשת הורדה מלאה; משאיר סימון');
-      if (stamp != null) await writePref(prefKey, 'corrupt|$stamp');
+      if (stamp != null) {
+        await writePref(prefKey, '$_confirmedCorruptPrefix$stamp');
+      }
       logError(
         'Library DB failed quick_check after interrupted update',
         'עדכון ספרייה שנקטע הותיר DB שנכשל ב-quick_check — נדרשת הורדה מלאה. '

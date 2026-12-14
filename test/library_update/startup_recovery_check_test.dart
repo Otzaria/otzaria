@@ -121,7 +121,10 @@ void main() {
     await runAndVerify(buildCheck(quickCheckResult: false));
     expect(quickCheckRuns, 1);
     expect(File('$dbPath.applying').existsSync(), isTrue);
-    expect(prefs[StartupRecoveryCheck.prefKey], startsWith('corrupt|'));
+    expect(
+      prefs[StartupRecoveryCheck.prefKey],
+      startsWith('confirmed-corrupt|'),
+    );
     expect(loggedTitles, [
       'Library DB failed quick_check after interrupted update',
     ]);
@@ -129,6 +132,19 @@ void main() {
     await runAndVerify(buildCheck(quickCheckResult: false));
     expect(quickCheckRuns, 1);
     expect(loggedTitles, hasLength(1));
+  });
+
+  test('תוצאת פגימות ישנה נבדקת מחדש עם אותו סימון', () async {
+    writeMarker();
+    final marker = File('$dbPath.applying');
+    prefs[StartupRecoveryCheck.prefKey] =
+        'corrupt|${marker.readAsStringSync()}';
+
+    await runAndVerify(buildCheck(quickCheckResult: true));
+
+    expect(quickCheckRuns, 1);
+    expect(marker.existsSync(), isFalse);
+    expect(loggedTitles, isEmpty);
   });
 
   // גלגול journal חם בשלב "sqlite" מחזיק נעילה בלעדית. quick_check שרץ באותו
