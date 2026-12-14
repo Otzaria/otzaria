@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/services/commentary_service.dart';
-import 'package:otzaria/text_book/view/commentary_list_base.dart';
 
 void main() {
   group('Commentary Grouping Tests', () {
@@ -31,7 +30,7 @@ void main() {
         ),
       ];
 
-      final groups = groupConsecutiveLinksForTesting(links);
+      final groups = CommentaryService.groupConsecutiveLinks(links);
 
       // צריך להיות רק קבוצה אחת
       expect(groups.length, 1);
@@ -64,7 +63,7 @@ void main() {
         ),
       ];
 
-      final groups = groupConsecutiveLinksForTesting(links);
+      final groups = CommentaryService.groupConsecutiveLinks(links);
 
       // צריך להיות 3 קבוצות - כל קישור מספר אחר או לא רצוף
       expect(groups.length, 3);
@@ -113,7 +112,7 @@ void main() {
         ),
       ];
 
-      final groups = groupConsecutiveLinksForTesting(links);
+      final groups = CommentaryService.groupConsecutiveLinks(links);
 
       // צריך להיות 3 קבוצות:
       // 1. commentary1: פריטים 1-2
@@ -127,7 +126,7 @@ void main() {
 
     test('Handles empty list', () {
       final links = <Link>[];
-      final groups = groupConsecutiveLinksForTesting(links);
+      final groups = CommentaryService.groupConsecutiveLinks(links);
       expect(groups.length, 0);
     });
 
@@ -142,7 +141,7 @@ void main() {
         ),
       ];
 
-      final groups = groupConsecutiveLinksForTesting(links);
+      final groups = CommentaryService.groupConsecutiveLinks(links);
       expect(groups.length, 1);
       expect(groups[0].links.length, 1);
     });
@@ -402,46 +401,4 @@ void main() {
       expect(groups[1].links.length, 1);
     });
   });
-}
-
-// פונקציה עוזרת לבדיקות - חושפת את הפונקציה הפרטית
-List<CommentaryGroup> groupConsecutiveLinksForTesting(List<Link> links) {
-  // מכיוון שהפונקציה היא פרטית, נשתמש בה דרך wrapper
-  // או נעתיק את הלוגיקה לצורך הבדיקה
-  if (links.isEmpty) return [];
-
-  final groups = <CommentaryGroup>[];
-  String? currentTitle;
-  List<Link> currentGroup = [];
-
-  for (final link in links) {
-    // מחלץ את שם הספר מה-path
-    final title = link.path2.split('/').last.replaceAll('.txt', '');
-
-    if (currentTitle == null || currentTitle != title) {
-      if (currentGroup.isNotEmpty) {
-        groups.add(
-          CommentaryGroup(
-            bookTitle: currentTitle!,
-            links: List.from(currentGroup),
-          ),
-        );
-      }
-      currentTitle = title;
-      currentGroup = [link];
-    } else {
-      currentGroup.add(link);
-    }
-  }
-
-  if (currentGroup.isNotEmpty) {
-    groups.add(
-      CommentaryGroup(
-        bookTitle: currentTitle!,
-        links: List.from(currentGroup),
-      ),
-    );
-  }
-
-  return groups;
 }
