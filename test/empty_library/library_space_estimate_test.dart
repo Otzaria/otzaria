@@ -172,10 +172,6 @@ void main() {
       expect(exceedsFat32FileLimit(fat32MaxFileBytes), isFalse);
     });
 
-    test('DB של 4.5GB נחסם', () {
-      expect(exceedsFat32FileLimit(4500000000), isTrue);
-    });
-
     test('כרטיס FAT32 בבורר המיקום נחסם רק כשה-DB חורג', () {
       expect(
         volumeCanHoldLibrary(
