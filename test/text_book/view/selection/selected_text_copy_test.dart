@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/selection/commentary_selection.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
+import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -921,6 +922,120 @@ void main() {
       expect(copied!.plainText, 'ראשית\nדף פח.\nהמשך');
     });
 
+    for (final prose in ['כתוב על דף פח. לעיל', 'דף פח.']) {
+      test('כותרת דף אינה מוחקת התאמה קודמת בגוף ($prose)', () async {
+        final lines = [
+          'לפני <b>ראשית</b>',
+          prose,
+          'המשך הפסקה',
+          '<h3>דף פח.</h3>',
+          '<i>המשך הטקסט</i> אחרי',
+        ];
+        final restored = restoreSelectedTextLineBreaksDetailed(
+          selectedText: 'ראשית$proseהמשך הפסקהדף פח.המשך הטקסט',
+          visibleLines: [
+            for (final line in lines)
+              renderSelectionLine(
+                rawText: line,
+                settings: const RenderSettings(),
+              ),
+          ],
+        );
+        expect((restored.startLine, restored.endLine), (0, 4));
+        final copied = await copy(
+          plain: restored.text,
+          start: restored.startLine!,
+          end: restored.endLine!,
+          lines: lines,
+        );
+        expect(copied!.plainText, 'ראשית\n$prose\nהמשך הפסקה\nהמשך הטקסט');
+        expect(copied.htmlText, contains('<b>ראשית</b>'));
+        expect(copied.htmlText, contains('<i>המשך הטקסט</i>'));
+        expect(copied.htmlText, isNot(contains('<h3>')));
+      });
+    }
+
+    test('מהדורה חלופית עם כותרת מנוקדת, ישויות ושם מותמר בגוף', () async {
+      const lines = [
+        'לפני <b>אלהים</b>',
+        '<H3 dir="rtl">דַּף&nbsp;קִי&#x05f4;ב.</H3>',
+        '<i>המשך הטקסט</i> אחרי',
+      ];
+      final state =
+          _state(
+            lines.first,
+            Link(
+              heRef: 'מפרש א',
+              index1: 1,
+              path2: 'מפרש',
+              index2: 1,
+              connectionType: 'commentary',
+            ),
+            const TextDisplayPatch(),
+          ).copyWith(
+            book: TextBook(title: 'ספר בדיקה', versionTitle: 'מהדורה חלופית'),
+            content: lines,
+            divineNames:
+                (DivineNameSpansBuilder()..add(0, 5, 10, DivineNameKind.elohim))
+                    .build(),
+            displayOverrides: TextDisplayLayer({
+              TextDisplaySlot.root: const TextDisplayPatch(
+                nikud: MarkVisibility.hide,
+                divineNames: DivineNamesDisplay.substitute,
+              ),
+            }),
+          );
+      final copied = await buildSelectedTextCopy(
+        plainText: 'אלקים\nדף קי״ב.\nהמשך הטקסט',
+        selectedIndex: 0,
+        selectionLineStart: 0,
+        selectionLineEnd: 2,
+        sourceContent: state.content,
+        textBookState: state,
+        settingsState: SettingsState.initial().copyWith(
+          copyWithHeaders: 'none',
+        ),
+        copyTarget: TextTarget.body,
+      );
+      expect(copied!.plainText, 'אלקים\nהמשך הטקסט');
+      expect(copied.htmlText, '<b>אלקים</b>\n<i>המשך הטקסט</i>');
+    });
+
+    test('השמטת כותרת דף שומרת על עיצוב בהסתרת ציון הערה', () async {
+      const lines = [
+        '<b>ראשית</b> <sup class="footnote-marker">(1)</sup>',
+        '<h2>דף פח:</h2>',
+        '<i>סוף</i>',
+      ];
+      final rendered = [
+        for (final line in lines)
+          renderSelectionLineWithMarkers(
+            rawText: line,
+            settings: const RenderSettings(),
+          ),
+      ];
+      final shown = rendered.map((line) => line.text).join('\n');
+      final copied = await buildSelectedTextCopy(
+        plainText: shown,
+        selectedIndex: 0,
+        selectionLineStart: 0,
+        selectionLineEnd: 2,
+        sourceContent: lines,
+        textBookState: null,
+        settingsState: SettingsState.initial(),
+        copyProfile: const TextDisplayProfile(
+          anchorMarkers: MarkVisibility.hide,
+        ),
+        source: SourceSelection.strip(
+          shownText: shown,
+          lines: rendered,
+          startColumn: 0,
+        ),
+      );
+      expect(copied!.plainText, 'ראשית\nסוף');
+      expect(copied.htmlText, '<b>ראשית</b>\n<i>סוף</i>');
+    });
+
     for (final title in [
       'דף כב ע"א',
       'דף כב עמוד ב',
@@ -963,6 +1078,32 @@ void main() {
         end: 2,
       );
       expect(copied!.plainText, 'ראשית הטקסט\nהמשך הטקסט כאן');
+    });
+
+    test('מיפוי לא תואם משאיר אזכור דף בגוף הטקסט', () async {
+      const plain = 'ראשית הטקסט\nדף פח.\nהמשך הטקסט כאן';
+      for (final (start, end) in [(0, 3), (3, 0)]) {
+        final copied = await copy(
+          plain: plain,
+          start: start,
+          end: end,
+          lines: [rows[0], 'דף פח.', rows[1], rows[2]],
+        );
+        expect(copied!.plainText, plain);
+        expect(copied.htmlText, plain);
+      }
+    });
+
+    test('בחירה חוזרת שחוצה את שני הקצוות מועתקת במלואה', () async {
+      const plain = 'דף פח.\nדף פח.\nדף פח. דף פח.';
+      final copied = await copy(
+        plain: plain,
+        start: 0,
+        end: 2,
+        lines: ['דף פח. דף פח.', '<h2>דף פח.</h2>', 'דף פח. דף פח.'],
+      );
+      expect(copied!.plainText, plain);
+      expect(copied.htmlText, plain);
     });
   });
 }
