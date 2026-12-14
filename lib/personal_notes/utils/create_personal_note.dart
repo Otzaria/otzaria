@@ -29,14 +29,6 @@ Future<void> createPersonalNote(
   PersonalNotesRepository? repository,
 }) async {
   final bloc = context.read<PersonalNotesBloc?>();
-  final draft = await PersonalNoteDraftService().loadDraft(
-    bookId: bookId,
-    categoryId: categoryId,
-    lineNumber: lineNumber,
-    pdfAnchor: pdfAnchor,
-  );
-  if (!context.mounted) return;
-
   if (isNotesPanelOpen) {
     final notesBloc = bloc ?? context.read<PersonalNotesBloc>();
     if (openNotesPanel != null) {
@@ -61,14 +53,18 @@ Future<void> createPersonalNote(
         sourceSelectionOffset: sourceSelectionOffset,
         punctuationHidden: punctuationHidden,
         pdfAnchor: pdfAnchor,
-        initialContent: draft?.content ?? '',
-        initialFormat: draft?.contentFormat ?? PersonalNoteContentFormat.plain,
-        initialTags: draft?.tags ?? const [],
       ),
     );
     return;
   }
 
+  final draft = await PersonalNoteDraftService().loadDraft(
+    bookId: bookId,
+    categoryId: categoryId,
+    lineNumber: lineNumber,
+    pdfAnchor: pdfAnchor,
+  );
+  if (!context.mounted) return;
   final notesRepository = repository ?? PersonalNotesRepository();
   await showDialogUntilTornDown<PersonalNoteEditorResult>(
     context: context,

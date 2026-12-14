@@ -7,8 +7,9 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 void main() {
   Future<PersonalNoteLinkTarget?> submitLineTab(
     WidgetTester tester,
-    String input,
-  ) async {
+    String input, {
+    bool lineTab = true,
+  }) async {
     PersonalNoteLinkTarget? result;
     await tester.pumpWidget(
       MaterialApp(
@@ -30,9 +31,14 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('קישור לספר'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'מספר שורה'), input);
+    if (lineTab) {
+      await tester.tap(find.text('קישור לספר'));
+      await tester.pumpAndSettle();
+    }
+    await tester.enterText(
+      find.widgetWithText(TextField, lineTab ? 'מספר שורה' : 'כתובת הקישור'),
+      input,
+    );
     await tester.tap(find.widgetWithText(ActionButton, 'הוסף'));
     await tester.pumpAndSettle();
     return result;
@@ -59,4 +65,32 @@ void main() {
     expect(result, isNull);
     expect(find.text('יש להזין מספר שורה או קישור'), findsOneWidget);
   });
+
+  for (final lineTab in [true, false]) {
+    for (final invalidUrl in ['https:example.com', 'otzaria://open/book/%FF']) {
+      testWidgets(
+        'קישור שגוי בשדה ${lineTab ? 'שורה' : 'קישור'} ($invalidUrl)',
+        (
+          tester,
+        ) async {
+          final result = await submitLineTab(
+            tester,
+            invalidUrl,
+            lineTab: lineTab,
+          );
+
+          expect(result, isNull);
+          expect(
+            find.text(
+              lineTab
+                  ? 'יש להזין מספר שורה או קישור'
+                  : 'קישור לא תקין או לא נתמך',
+            ),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
 }

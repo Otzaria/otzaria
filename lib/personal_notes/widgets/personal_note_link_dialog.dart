@@ -54,12 +54,20 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
     super.dispose();
   }
 
-  /// קישור מודבק תקין: כתובת אינטרנט, או קישור עמוק של האפליקציה שניתן לפענוח.
-  static bool _isValidPastedLink(Uri uri) {
-    final scheme = uri.scheme.toLowerCase();
-    if (scheme == 'http' || scheme == 'https') return true;
-    return (scheme == 'otzaria' || scheme == 'zayit') &&
-        ExternalUriRouter.parseUri(uri) != null;
+  static Uri? _parsePastedLink(String input) {
+    final uri = Uri.tryParse(input);
+    if (uri == null) return null;
+    final scheme = uri.scheme;
+    if (scheme == 'http' || scheme == 'https') {
+      return uri.host.isNotEmpty ? uri : null;
+    }
+    if (scheme != 'otzaria' && scheme != 'zayit') return null;
+    try {
+      return ExternalUriRouter.parseUri(uri) != null ? uri : null;
+    } on FormatException {
+      // פענוח מקטעי הנתיב עדיין יכול להיכשל אחרי Uri.tryParse.
+      return null;
+    }
   }
 
   /// טקסט הקישור שהוקלד, או [fallback] כשהשדה ריק.
@@ -82,11 +90,13 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
       final lineNumber = int.tryParse(input);
       if (lineNumber == null || lineNumber <= 0) {
         // קישור שהודבק כאן במקום בלשונית "הדבקת קישור" (#7254).
-        final uri = Uri.tryParse(input);
-        if (uri != null && _isValidPastedLink(uri)) {
+        final uri = _parsePastedLink(input);
+        if (uri != null) {
           Navigator.of(
             context,
-          ).pop(PersonalNoteLinkTarget(label: _labelOr(input), url: input));
+          ).pop(
+            PersonalNoteLinkTarget(label: _labelOr(input), url: uri.toString()),
+          );
         } else {
           setState(() => _lineError = 'יש להזין מספר שורה או קישור');
         }
@@ -107,13 +117,15 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
 
     if (_selectedTab == 2) {
       final url = _urlController.text.trim();
-      final uri = Uri.tryParse(url);
-      if (url.isEmpty || uri == null || !_isValidPastedLink(uri)) {
+      final uri = _parsePastedLink(url);
+      if (uri == null) {
         setState(() => _urlError = 'קישור לא תקין או לא נתמך');
         return;
       }
       final label = _labelOr(url);
-      Navigator.of(context).pop(PersonalNoteLinkTarget(label: label, url: url));
+      Navigator.of(context).pop(
+        PersonalNoteLinkTarget(label: label, url: uri.toString()),
+      );
       return;
     }
 

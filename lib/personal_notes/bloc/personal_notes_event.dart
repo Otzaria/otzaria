@@ -153,9 +153,6 @@ class StartCreatingPersonalNote extends PersonalNotesEvent {
   final int? sourceSelectionOffset;
   final bool punctuationHidden;
   final PdfNoteAnchor? pdfAnchor;
-  final String? initialContent;
-  final PersonalNoteContentFormat? initialFormat;
-  final List<String> initialTags;
 
   const StartCreatingPersonalNote({
     required this.bookId,
@@ -167,9 +164,6 @@ class StartCreatingPersonalNote extends PersonalNotesEvent {
     this.sourceSelectionOffset,
     this.punctuationHidden = false,
     this.pdfAnchor,
-    this.initialContent,
-    this.initialFormat,
-    this.initialTags = const [],
   });
 
   @override
@@ -183,9 +177,6 @@ class StartCreatingPersonalNote extends PersonalNotesEvent {
     sourceSelectionOffset,
     punctuationHidden,
     pdfAnchor,
-    initialContent,
-    initialFormat,
-    initialTags,
   ];
 }
 

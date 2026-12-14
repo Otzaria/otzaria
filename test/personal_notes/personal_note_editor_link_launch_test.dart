@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 // ignore: depend_on_referenced_packages
 import 'package:url_launcher_platform_interface/link.dart';
 // ignore: depend_on_referenced_packages
@@ -21,25 +22,28 @@ class _UrlLauncher extends UrlLauncherPlatform {
   }
 }
 
-// #7254: Ctrl+לחיצה על קישור אוצריא בעורך ההערה פתחה בדפדפן https://otzaria://...
 void main() {
-  testWidgets('Ctrl+לחיצה על קישור otzaria:// בעורך אינה מוסיפה https://', (
-    tester,
-  ) async {
+  Future<void> verifyLaunch(
+    WidgetTester tester,
+    String url, {
+    String? pastedUrl,
+    bool lineTab = false,
+  }) async {
     final launcher = _UrlLauncher();
     final original = UrlLauncherPlatform.instance;
     UrlLauncherPlatform.instance = launcher;
     addTearDown(() => UrlLauncherPlatform.instance = original);
 
-    const url = 'otzaria://open/book/1961?index=3&mark';
     final controller = buildPersonalNoteEditorController(
-      initialContent: jsonEncode([
-        {
-          'insert': 'בנדרים',
-          'attributes': {'link': url},
-        },
-        {'insert': '\n'},
-      ]),
+      initialContent: pastedUrl != null
+          ? ''
+          : jsonEncode([
+              {
+                'insert': 'בנדרים',
+                'attributes': {'link': url},
+              },
+              {'insert': '\n'},
+            ]),
       initialFormat: PersonalNoteContentFormat.quillDelta,
     );
     final focusNode = FocusNode();
@@ -57,11 +61,31 @@ void main() {
             focusNode: focusNode,
             scrollController: scrollController,
             autofocus: false,
+            bookId: 'מסכת נדרים',
             linkableNotes: const [],
           ),
         ),
       ),
     );
+
+    if (pastedUrl != null) {
+      await tester.tap(find.byTooltip('הוסף קישור'));
+      await tester.pumpAndSettle();
+      if (lineTab) {
+        await tester.tap(find.text('קישור לספר'));
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(
+        find.widgetWithText(TextField, lineTab ? 'מספר שורה' : 'כתובת הקישור'),
+        pastedUrl,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'טקסט לקישור (אופציונלי)'),
+        'בנדרים',
+      );
+      await tester.tap(find.widgetWithText(ActionButton, 'הוסף'));
+      await tester.pumpAndSettle();
+    }
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
@@ -70,5 +94,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(launcher.opened, [url]);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
+
+  final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+  const otzariaUrl = 'otzaria://open/book/1961?index=3&mark';
+  testWidgets(
+    'Ctrl+לחיצה על קישור otzaria:// בעורך אינה מוסיפה https://',
+    (
+      tester,
+    ) => verifyLaunch(tester, otzariaUrl),
+    variant: windows,
+  );
+
+  testWidgets(
+    'הדבקת סכמת OTZARIA באותיות גדולות בשדה השורה נפתחת ב־Ctrl+לחיצה',
+    (
+      tester,
+    ) => verifyLaunch(
+      tester,
+      otzariaUrl,
+      pastedUrl: 'OTZARIA://open/book/1961?index=3&mark',
+      lineTab: true,
+    ),
+    variant: windows,
+  );
+
+  testWidgets(
+    'הדבקת סכמת ZAYIT באותיות גדולות נפתחת ב־Ctrl+לחיצה',
+    (
+      tester,
+    ) => verifyLaunch(
+      tester,
+      'zayit://book/1961/line/3',
+      pastedUrl: 'ZAYIT://book/1961/line/3',
+    ),
+    variant: windows,
+  );
 }

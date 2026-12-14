@@ -86,9 +86,6 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
     super.initState();
     // שומרים את נקודת ההשוואה של העורך גם אם הכרטיס מתרענן בזמן עריכה.
     _saveExistingNote = widget.onSave;
-    _draftVersion = _currentDraftVersion();
-    // הערה חדשה נמסרת עם התוכן מרגע פתיחתה. עורך שנבנה מחדש (מעבר לצורת
-    // הדף, חלונית נוספת) ממשיך מהטיוטה השמורה, כמו NoteTile בעריכת הערה.
     final savedDraft = widget.note == null && widget.draftLineNumber != null
         ? _draftService.readDraft(
             bookId: widget.bookId,
@@ -97,6 +94,7 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
             pdfAnchor: widget.pdfAnchor,
           )
         : null;
+    _draftVersion = _currentDraftVersion();
     final openingContent = savedDraft?.content ?? widget.initialContent;
     final initialContent = openingContent.isNotEmpty
         ? openingContent
@@ -181,6 +179,13 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
   }
 
   @override
+  void deactivate() {
+    // העורך המחליף עשוי לקרוא את הטיוטה באותו פריים, לפני dispose.
+    _persistDraftInBackground();
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
     _draftSaveTimer?.cancel();
     _draftMaxWaitTimer?.cancel();
@@ -189,8 +194,6 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
     _controller.tags.removeListener(_scheduleDraftSave);
     _controller.tagInputController.removeListener(_handleTagInputChanged);
     widget.cancelRequest?.removeListener(_handleCancelRequest);
-    // _persistDraft אוסף את התוכן לפני ה-await הראשון, גם לפני ה-debounce.
-    _persistDraftInBackground();
     _controller.dispose();
     _focusNode.dispose();
     _scrollController.dispose();

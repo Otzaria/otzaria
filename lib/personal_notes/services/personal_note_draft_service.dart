@@ -164,16 +164,18 @@ class PersonalNoteDraftService {
       noteId: noteId,
       pdfAnchor: pdfAnchor,
     );
-    final draft = _readDraft(key);
-    if (noteId != null) return draft;
-    if (draft != null && draft.pdfAnchor == pdfAnchor) return draft;
-    if (pdfAnchor == null) return null;
-
-    // טיוטה שנשמרה במפתח הישן של מספר השורה שייכת רק לנקודה שלה.
-    final legacyDraft = _readDraft(
-      _key(bookId, categoryId: categoryId, lineNumber: lineNumber),
-    );
-    return legacyDraft?.pdfAnchor == pdfAnchor ? legacyDraft : null;
+    var draft = _readDraft(key);
+    if (noteId == null && draft?.pdfAnchor != pdfAnchor) {
+      if (pdfAnchor == null) return null;
+      // טיוטה שנשמרה במפתח הישן של מספר השורה שייכת רק לנקודה שלה.
+      draft = _readDraft(
+        _key(bookId, categoryId: categoryId, lineNumber: lineNumber),
+      );
+      if (draft?.pdfAnchor != pdfAnchor) return null;
+    }
+    // גם טיוטה מהפעלה קודמת צריכה אסימון שעורך אחר יוכל לבטל.
+    if (draft != null) _versions.putIfAbsent(key, Object.new);
+    return draft;
   }
 
   Future<void> saveDraft({
