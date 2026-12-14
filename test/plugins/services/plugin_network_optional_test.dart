@@ -44,8 +44,14 @@ InstalledPlugin _plugin(
 );
 
 class _FakeRegistry implements PluginRegistryRepository {
+  _FakeRegistry([this.granted]);
+
+  /// null = כל ההרשאות ניתנו.
+  final Set<String>? granted;
+
   @override
-  Future<bool?> getPermission(String pluginId, String permission) async => true;
+  Future<bool?> getPermission(String pluginId, String permission) async =>
+      granted?.contains(permission) ?? true;
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
@@ -119,35 +125,52 @@ void main() {
     expect(offline, contains('p.none'));
   });
 
-  group('issue #7283 במצב מנותק אף תוסף אינו ניגש לרשת', () {
+  group('issue #7283 במצב מנותק תוסף אינו ניגש לאינטרנט', () {
     final manifest = PluginManifest.fromJson(
       _json('p.opt', network: _optional),
     );
 
-    Future<PluginNetworkDecision> decide() => evaluatePluginNetworkAccess(
-      uri: Uri.parse('http://$_local:8080/api'),
+    Future<PluginNetworkDecision> decide(
+      String url, {
+      Set<String>? granted,
+    }) => evaluatePluginNetworkAccess(
+      uri: Uri.parse(url),
       pluginId: 'p.opt',
       manifest: manifest,
-      registry: _FakeRegistry(),
+      registry: _FakeRegistry(granted),
     );
 
-    Future<PluginNetworkPolicy> policy() => resolvePluginNetworkPolicy(
-      pluginId: 'p.opt',
-      manifest: manifest,
-      registry: _FakeRegistry(),
-    );
+    Future<PluginNetworkPolicy> policy({Set<String>? granted}) =>
+        resolvePluginNetworkPolicy(
+          pluginId: 'p.opt',
+          manifest: manifest,
+          registry: _FakeRegistry(granted),
+        );
 
     test('מחובר: הרשת מותרת כרגיל', () async {
-      expect(await decide(), PluginNetworkDecision.allowed);
+      expect(
+        await decide('http://$_local:8080/api'),
+        PluginNetworkDecision.allowed,
+      );
       expect((await policy()).loopbackHosts, contains(_local));
     });
 
-    test('מנותק: השער והמדיניות במנוע חוסמים', () async {
+    test('מנותק: השער והמדיניות במנוע חוסמים את האינטרנט', () async {
       await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
-      expect((await decide()).name, 'offlineMode');
-      final blocked = await policy();
-      expect(blocked.prefixes, isEmpty);
-      expect(blocked.loopbackHosts, isEmpty);
+      expect((await decide('$_remote/items')).name, 'offlineMode');
+      expect((await policy()).prefixes, isEmpty);
+    });
+
+    // כמו ב-dev: מצב מנותק מסתיר רק תוסף עם network.access, ותוסף שיש לו
+    // רק network.localhost ממשיך לפנות לשירות המקומי שלו.
+    test('מנותק: שירות מקומי (network.localhost) נשאר זמין', () async {
+      await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+      const localOnly = {'network.localhost'};
+      expect(
+        await decide('http://$_local:8080/api', granted: localOnly),
+        PluginNetworkDecision.allowed,
+      );
+      expect((await policy(granted: localOnly)).loopbackHosts, [_local]);
     });
   });
 }
