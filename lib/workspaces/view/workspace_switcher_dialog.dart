@@ -577,6 +577,8 @@ class _WorkspaceNameFieldState extends State<_WorkspaceNameField> {
     Focus.maybeOf(context, createDependency: false)?.requestFocus();
   }
 
+  static const _nameStyle = TextStyle(fontWeight: FontWeight.bold);
+
   @override
   Widget build(BuildContext context) {
     if (_isEditing) {
@@ -586,6 +588,8 @@ class _WorkspaceNameFieldState extends State<_WorkspaceNameField> {
             child: RtlTextField(
               controller: _controller,
               autofocus: true,
+              // כמו השם המוצג, כדי שהטקסט לא ישתנה בעריכה ואחריה (#7245).
+              style: DefaultTextStyle.of(context).style.merge(_nameStyle),
               decoration: const InputDecoration(
                 isDense: true,
               ),
@@ -606,7 +610,7 @@ class _WorkspaceNameFieldState extends State<_WorkspaceNameField> {
         Expanded(
           child: Text(
             widget.workspace.name,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: _nameStyle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
