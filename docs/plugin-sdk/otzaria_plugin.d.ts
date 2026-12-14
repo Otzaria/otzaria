@@ -1179,6 +1179,8 @@ export interface BookmarkEntry extends BookIdentity {
   ref: string;
   /** בטקסט — אינדקס שורה; ב-PDF — מספר עמוד. */
   index: number;
+  /** שולחן העבודה של הסימנייה; null = משותפת. חסר בגרסאות ישנות. */
+  workspaceId?: string | null;
   label: string | null;
   targetKind: 'book' | 'commentators';
   /** ISO 8601; null בסימניות מגרסאות קודמות. */
@@ -1265,6 +1267,13 @@ export interface BookmarkAddArgs extends BookIdentity {
 export interface BookmarkRemoveArgs extends BookIdentity {
   /** ללא index — הסימנייה הראשונה של הספר. */
   index?: number;
+}
+
+/** ארגומנטים ל-`history.remove`. החיפושים משותפים לכל השולחנות. */
+export interface HistoryRemoveArgs extends BookIdentity {
+  index?: number;
+  /** true מחפש התאמה בכל השולחנות. ברירת המחדל זהה לנראות של `history.list`. */
+  allWorkspaces?: boolean;
 }
 
 export type GematriaMethod = 'regular' | 'small' | 'finalLetters';
@@ -3425,6 +3434,14 @@ export interface OtzariaGlobal {
     method: 'feedback.getBookCorrectionStatus',
     payload: GetBookCorrectionStatusParams
   ): Promise<OtzariaResponse<GetBookCorrectionStatusResult>>;
+
+  call(
+    method: 'history.remove',
+    payload: HistoryRemoveArgs
+  ): Promise<OtzariaResponse<boolean>>;
+
+  /** מנקה את היסטוריית הקריאה בכל השולחנות ואת היסטוריית החיפושים המשותפת. */
+  call(method: 'history.clear'): Promise<OtzariaResponse<boolean>>;
 
   /**
    * Call a Host API method.
