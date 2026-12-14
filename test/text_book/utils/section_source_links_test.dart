@@ -218,6 +218,77 @@ void main() {
       );
     });
 
+    test('כותרת דף מעל כמה דיבורים מקשרת לכל הדף (issue #6967)', () {
+      const heading = '<h3>דף ב עמוד א</h3>';
+      final lines = [
+        heading,
+        'דיבור א',
+        'דיבור ב',
+        'דיבור ג',
+        '<h3>דף ב עמוד ב</h3>',
+        'דיבור ד',
+      ];
+      final sources = {
+        1: _source(sourceLine: 2, targetLine: 3),
+        2: _source(sourceLine: 3, targetLine: 5, targetEnd: 6),
+        3: _source(sourceLine: 4, targetLine: 9),
+        5: _source(sourceLine: 6, targetLine: 12),
+      };
+      final rendered = decorateSectionSource(
+        html: heading,
+        lines: lines,
+        lineIndex: 0,
+        sourceBookKey: _bookKey,
+        sourceAt: (line) => sources[line],
+      );
+      final link = sectionSourceLinkFromUrl(
+        _url(rendered),
+        (line) => sources[line],
+        sourceBookKey: _bookKey,
+      );
+      expect(link?.path2, sources[1]!.path2);
+      expect((link?.index2, link?.index2End), (3, 9));
+    });
+
+    test('דיבור המקושר לספר אחר אינו מרחיב את טווח הכותרת', () {
+      const heading = '<h3>דף ב עמוד א</h3>';
+      final first = _source(targetLine: 3);
+      final sources = {
+        1: first,
+        2: _source(targetLine: 40, source: BookSource.user),
+      };
+      final rendered = decorateSectionSource(
+        html: heading,
+        lines: [heading, 'דיבור א', 'דיבור ב'],
+        lineIndex: 0,
+        sourceBookKey: _bookKey,
+        sourceAt: (line) => sources[line],
+      );
+      expect(
+        sectionSourceLinkFromUrl(
+          _url(rendered),
+          (line) => sources[line],
+          sourceBookKey: _bookKey,
+        ),
+        same(first),
+      );
+    });
+
+    test('כותרת שסוף הסעיף שלה טרם נטען אינה מקבלת קישור חלקי', () {
+      const heading = '<h3>דף ב עמוד א</h3>';
+      expect(
+        decorateSectionSource(
+          html: heading,
+          lines: [heading, 'דיבור א', 'דיבור ב'],
+          lineIndex: 0,
+          sourceBookKey: _bookKey,
+          sourceAt: (_) => _source(),
+          isLineLoaded: (line) => line != 2,
+        ),
+        heading,
+      );
+    });
+
     test('לא נוצר קישור מקונן ולא עוטפים כותרות משולבות', () {
       for (final heading in [
         '<h3><a href="https://example.com">סעיף ג</a></h3>',
