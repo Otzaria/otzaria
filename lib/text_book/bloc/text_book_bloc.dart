@@ -1804,14 +1804,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       }
 
       int? index = currentState.selectedIndex;
-      if (index != null &&
-          !event.visibleIndecies.contains(index) &&
-          event.visibleIndecies.isNotEmpty) {
-        // כמה שורות הקטע הנבחר יצא מעבר לקצה הקרוב של החלון הנראה. נמדד מול
-        // הקטע עצמו (עוגן יציב) ולא מהשורה הקודמת, אחרת בגלילה רציפה כל אירוע
-        // זז מעט והבחירה לא משתחררת. מול הקצה הקרוב כדי שיהיה סימטרי בשני הכיוונים.
+      final headingEnd = currentState.selectedHeadingSectionEnd;
+      if (index != null && event.visibleIndecies.isNotEmpty) {
+        // מודדים מהקצה הקרוב של הבחירה. גלילה בתוך קטע כותרת אינה מתרחקת ממנו.
         final distance = index < event.visibleIndecies.first
-            ? event.visibleIndecies.first - index
+            ? event.visibleIndecies.first - (headingEnd ?? index)
             : index - event.visibleIndecies.last;
         if (distance > 3) {
           index = null;
@@ -1823,12 +1820,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           ? const <int>{}
           : currentState.selectedIndices;
 
-      final visibleLinks = computeVisibleLinks(
-        links: currentState.links,
-        visibleIndices: event.visibleIndecies,
-        selectedIndices: newIndices,
-        linksByLine: currentState.linksByLine,
-      );
+      // כשבחירת הכותרת נשמרת, הקישורים שלה אינם תלויים בשורות הגלויות.
+      final visibleLinks = index != null && headingEnd != null
+          ? currentState.visibleLinks
+          : computeVisibleLinks(
+              links: currentState.links,
+              visibleIndices: event.visibleIndecies,
+              selectedIndices: newIndices,
+              linksByLine: currentState.linksByLine,
+            );
 
       emit(
         currentState.copyWith(
