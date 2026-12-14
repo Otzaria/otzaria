@@ -41,22 +41,24 @@ const _readyEdition = r'''
       OR CAST(b.contentHash AS TEXT)<>d.contentHash))
 ''';
 
-/// המהדורות המוכנות שהמצייר הזה תומך בגרסה שהן דורשות; ערך חסר או פגום פוסל.
-Set<String> _supportedEditions(Database db) => {
-  for (final row in db.select(
-    '''
-    SELECT e.id,
-      json_extract(e.recipeJson,'\$.reviewedArtifact.requiredRenderer') AS renderer
-    FROM fixed_page_edition e WHERE $_readyEdition
-  ''',
-  ))
-    if (row['renderer'] case final String required
-        when dafRendererSupports(required))
-      row['id'] as String,
+const _requiredRenderer =
+    r"json_extract(e.recipeJson,'$.reviewedArtifact.requiredRenderer') AS renderer";
+
+/// השורה נקראה עם [_requiredRenderer]; ערך חסר, פגום או חדש מהמצייר הזה פוסל.
+bool _rendererSupported(Row row) => switch (row['renderer']) {
+  final String required => dafRendererSupports(required),
+  _ => false,
 };
 
-void _requireSupported(Database db, String editionId) {
-  if (!_supportedEditions(db).contains(editionId)) {
+Set<String> _supportedEditions(Database db) => {
+  for (final row in db.select(
+    'SELECT e.id,$_requiredRenderer FROM fixed_page_edition e WHERE $_readyEdition',
+  ))
+    if (_rendererSupported(row)) row['id'] as String,
+};
+
+void _requireSupported(Row row) {
+  if (!_rendererSupported(row)) {
     throw StateError('Fixed-page edition needs a newer renderer');
   }
 }
@@ -190,7 +192,7 @@ Uint8List loadIntegratedFont(
   try {
     final rows = db.select(
       '''
-      SELECT f.data FROM fixed_page_font f
+      SELECT f.data,$_requiredRenderer FROM fixed_page_font f
       JOIN fixed_page_edition e ON e.id=f.editionId
       WHERE f.editionId=? AND f.name=? AND f.sha256=? AND $_readyEdition
         AND ${_pinnedFont('f')}
@@ -200,7 +202,7 @@ Uint8List loadIntegratedFont(
     if (rows.length != 1) {
       throw StateError('Fixed-page font changed during reading');
     }
-    _requireSupported(db, editionId);
+    _requireSupported(rows.single);
     final data = rows.single['data'] as Uint8List;
     if (sha256.convert(data).toString() != expectedSha256) {
       throw StateError('Fixed-page font hash mismatch');
@@ -236,7 +238,8 @@ DafPage loadIntegratedPage(String path, DafPageRef ref, String expectedHash) {
   try {
     final rows = db.select(
       '''
-      SELECT p.payload,p.payloadSha256,p.coverageJson FROM fixed_page_page p
+      SELECT p.payload,p.payloadSha256,p.coverageJson,$_requiredRenderer
+      FROM fixed_page_page p
       JOIN fixed_page_edition e ON e.id=p.editionId
       WHERE p.editionId=? AND p.volume=? AND p.page=?
         AND $_readyEdition
@@ -246,7 +249,7 @@ DafPage loadIntegratedPage(String path, DafPageRef ref, String expectedHash) {
     if (rows.length != 1 || rows.single['payloadSha256'] != expectedHash) {
       throw StateError('Fixed-page edition changed during reading');
     }
-    _requireSupported(db, identity[0] as String);
+    _requireSupported(rows.single);
     final payload = rows.single['payload'] as String;
     if (DafSourceCoverage.textHash(payload) != expectedHash) {
       throw StateError('Fixed-page payload hash mismatch');
