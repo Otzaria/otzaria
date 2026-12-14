@@ -96,6 +96,11 @@ void main() {
     expect(restored.fixedPage, isNull);
     expect(restored.toJson().containsKey('fixedPage'), isFalse);
     expect(restored.readingAnchor.line, 20);
+    // העמוד האחרון נשמר בעוגן; צורת הדף משתמשת בו רק אם הוא מכיל את השורה.
+    final reopened = TextBookTab.fromJson(restored.toJson());
+    addTearDown(reopened.dispose);
+    expect(TalmudDafRef.fromViewHint(reopened.readingAnchor.viewHint), page);
+    expect(reopened.readingAnchor.line, 20);
     final malformed = TextBookTab.fromJson({
       ...saved,
       'fixedPage': {'tract': 2, 'stem': 'עמוד 12'},
@@ -124,6 +129,23 @@ void main() {
         addTearDown(tab.dispose);
         expect(_initial(tab).showFixedPageView, isFalse);
       }
+    },
+  );
+
+  test(
+    'a book opened without its category keeps its fixed-page choice',
+    () async {
+      await FixedPagePreferences.save(_book(), true);
+      final tab = TextBookTab(
+        book: TextBook(
+          title: 'ברכות',
+          categoryPath: 'תלמוד בבלי/סדר זרעים',
+          source: BookSource.official,
+        ),
+        index: 4,
+      );
+      addTearDown(tab.dispose);
+      expect(_initial(tab).showFixedPageView, isTrue);
     },
   );
 }

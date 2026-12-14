@@ -128,6 +128,9 @@ class TextBookTab extends OpenedTab {
   TalmudDafRef? get fixedPage =>
       _fixedPageEpoch == lines.navigationEpoch.value ? _fixedPage : null;
 
+  /// העמוד האחרון שהוצג, גם אחרי ניווט; צורת הדף חוזרת אליו כל עוד הוא מכיל את השורה.
+  TalmudDafRef? get lastFixedPage => _fixedPage;
+
   void reportFixedPage(TalmudDafRef? page) {
     _fixedPage = page;
     _fixedPageEpoch = lines.navigationEpoch.value;
@@ -552,7 +555,17 @@ class TextReadingSnapshot {
     _book = tab.book;
     _persistedBook = state is TextBookLoaded ? state.book : tab.book;
     _title = tab.title;
-    _readingAnchor = tab.lines.captureAnchor();
+    final anchor = tab.lines.captureAnchor();
+    final page = tab.lastFixedPage;
+    // גם בתצוגת טקסט נשמר העמוד האחרון; צורת הדף בודקת שהוא עדיין מכיל את השורה.
+    _readingAnchor = anchor == null || anchor.viewHint != null || page == null
+        ? anchor
+        : ReadingAnchor(
+            line: anchor.line,
+            intraLineFraction: anchor.intraLineFraction,
+            alignment: anchor.alignment,
+            viewHint: page.viewHint,
+          );
     _fixedPage = tab.fixedPage;
     _navigationHistory = tab.lines.historyToJson();
     _index = _readingAnchor?.line ?? tab.index;

@@ -360,6 +360,16 @@ void main() {
     );
     expect(restored?.ref, saved);
     expect(restored?.sourceLine, 10);
+    for (final (fraction, stem) in [(0.2, 'page-one'), (0.8, 'page-two')]) {
+      final within = await locateTalmudDaf(
+        book(11, rashi),
+        10,
+        source,
+        intraLineFraction: fraction,
+        verifySource: verified,
+      );
+      expect(within?.ref.stem, stem, reason: 'fraction $fraction of line 10');
+    }
     for (final invalid in [
       const TalmudDafRef('missing', 'page-two'),
       const TalmudDafRef('volume-a', 'missing'),

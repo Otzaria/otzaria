@@ -186,6 +186,9 @@ class HostTab extends Fake implements TextBookTab {
   TalmudDafRef? get fixedPage => _fixedPage;
 
   @override
+  TalmudDafRef? get lastFixedPage => _fixedPage;
+
+  @override
   void reportFixedPage(TalmudDafRef? page) {
     _fixedPage = page;
   }

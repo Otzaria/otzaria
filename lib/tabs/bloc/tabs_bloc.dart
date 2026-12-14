@@ -1114,6 +1114,9 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
             : null,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOut,
+        viewHint:
+            incomingTab.lines.captureAnchor()?.viewHint ??
+            incomingTab.fixedPage?.viewHint,
       );
       targetText.updateLinkSelection(incomingTab.linkSelectedLine);
       if (incomingTab.highlightWhenVisibleLine case final line?) {

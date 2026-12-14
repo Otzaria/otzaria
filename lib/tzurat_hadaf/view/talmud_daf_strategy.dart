@@ -80,7 +80,8 @@ class TalmudDafStrategyImpl extends TextBookViewStrategy {
     return TalmudDafBookView(
       key: ValueKey((dbPath, config.tab.book)),
       dbPath: dbPath,
-      book: config.tab.book,
+      // הספר שבמצב כולל את המזהה שנמצא בטעינה; של הלשונית נשאר כפי שנפתח.
+      book: state is TextBookLoaded ? state.book : config.tab.book,
       tableOfContents: state is TextBookLoaded ? state.tableOfContents : null,
       textIndex: config.tab.index,
       lineCount: config.content.length,
@@ -352,6 +353,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       widget.lines?.reportExternalLine(
         currentLine ?? ordered.first,
         visibleLines: ordered,
+        viewHint: currentLine == null ? null : current.viewHint,
       );
     }
     final unchanged = listEquals(_pageLines, ordered) && _visibleTitle == title;
@@ -835,7 +837,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     final held = _held;
     if (held == null) return;
     final epoch = widget.lines?.navigationEpoch.value;
-    final savedPage = widget.tab?.fixedPage;
+    final target = widget.lines?.position.value;
+    final page = TalmudDafRef.fromViewHint(target?.viewHint);
+    final savedPage = page ?? widget.tab?.fixedPage;
     // חיבור הנווט מוסר גם את עוגן השורה שכבר שימש לפתיחת העמוד.
     if (savedPage != null && savedPage == _found?.ref) return;
     final location = await locateTalmudDaf(
@@ -843,6 +847,8 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       line,
       held,
       toc: widget.tableOfContents,
+      preferredPage: page,
+      intraLineFraction: target?.intraLineFraction ?? 0,
     );
     if (_disposed ||
         !mounted ||
@@ -895,12 +901,17 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       do {
         epoch = lines?.navigationEpoch.value;
         final position = lines?.position.value;
+        final target = position?.isTarget == true ? position : null;
         location = await locateTalmudDaf(
           widget.book,
-          position?.isTarget == true ? position!.topLine : widget.textIndex,
+          target?.topLine ?? widget.textIndex,
           repository,
           toc: widget.tableOfContents,
-          preferredPage: widget.tab?.fixedPage,
+          preferredPage:
+              TalmudDafRef.fromViewHint(target?.viewHint) ??
+              widget.tab?.fixedPage ??
+              widget.tab?.lastFixedPage,
+          intraLineFraction: target?.intraLineFraction ?? 0,
         );
       } while (!_disposed && mounted && epoch != lines?.navigationEpoch.value);
     }

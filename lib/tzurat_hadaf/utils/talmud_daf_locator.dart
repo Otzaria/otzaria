@@ -35,6 +35,7 @@ Future<TalmudDafLocation?> locateTalmudDaf(
   List<TocEntry>? toc,
   DafSourceProtectionResolver? verifySource,
   TalmudDafRef? preferredPage,
+  double intraLineFraction = 0,
 }) async {
   if (source is DafSourceIndexedPages) {
     final indexed = source as DafSourceIndexedPages;
@@ -44,19 +45,27 @@ Future<TalmudDafLocation?> locateTalmudDaf(
       final entries = index?.forBook(book) ?? const <FixedPageSourceEntry>[];
       final nearest = nearestFixedPageSource(entries, textIndex);
       if (nearest != null) {
-        final preferred = preferredPage == null
-            ? null
-            : index
-                  ?.onPage(
-                    book,
-                    DafPageRef(preferredPage.tract, preferredPage.stem),
-                  )
+        // שורה שנמשכת על כמה עמודים: העמוד שנבחר, או לפי המקום בתוך השורה.
+        final covering = [
+          for (final entry in entries)
+            if (entry.source.firstLine <= textIndex &&
+                textIndex <= entry.source.lastLine)
+              entry,
+        ];
+        final preferred = preferredPage != null
+            ? covering
                   .where(
                     (entry) =>
-                        entry.source.firstLine <= textIndex &&
-                        textIndex <= entry.source.lastLine,
+                        entry.page.tract == preferredPage.tract &&
+                        entry.page.page == preferredPage.stem,
                   )
-                  .firstOrNull;
+                  .firstOrNull
+            : covering.length > 1
+            ? covering[(intraLineFraction * covering.length).floor().clamp(
+                0,
+                covering.length - 1,
+              )]
+            : null;
         var target = nearest;
         if (preferred != null &&
             preferred != nearest.entry &&
