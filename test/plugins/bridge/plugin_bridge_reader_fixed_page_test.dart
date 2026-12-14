@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -135,20 +136,25 @@ DafSourceCoverage _coverage([DafPage Function(String) build = _page]) =>
     });
 
 class _PageSource implements TalmudDafPageSource {
-  _PageSource([this.build = _page]);
+  _PageSource([this.build = _page, this.loadPage, this.stems = _stems]);
 
   final DafPage Function(String) build;
+  final Future<DafPage> Function(String)? loadPage;
+  final List<String> stems;
 
   @override
-  List<DafTract> get tracts => [DafTract(_tract, 0, _stems.length)];
+  List<DafTract> get tracts => [DafTract(_tract, 0, stems.length)];
 
   @override
   List<DafPageRef> pages(String tract) => [
-    for (final (i, stem) in _stems.indexed) DafPageRef(_tract, stem, i),
+    for (final (i, stem) in stems.indexed) DafPageRef(_tract, stem, i),
   ];
 
   @override
-  Future<DafPage> load(DafPageRef ref) async => build(ref.page);
+  Future<DafPage> load(DafPageRef ref) async {
+    final loader = loadPage;
+    return loader == null ? build(ref.page) : await loader(ref.page);
+  }
 }
 
 InstalledPlugin _plugin() => InstalledPlugin(
@@ -238,8 +244,10 @@ void main() {
     TextBook? selectedBook,
     DafPage Function(String) build = _page,
     TextDisplayProfile? Function()? displayProfile,
+    Future<DafPage> Function(String)? loadPage,
+    List<String> stems = _stems,
   }) {
-    final source = _PageSource(build);
+    final source = _PageSource(build, loadPage, stems);
     return FixedPageVolume(
       tract: _tract,
       pages: source.pages(_tract),
@@ -470,6 +478,79 @@ void main() {
   });
 
   group('reader.getFixedPageLayout', () {
+    const queueStems = ['ב-א', 'ב-ב', 'ג-א'];
+
+    Future<dynamic> layoutFor(String stem) =>
+        call('getFixedPageLayout', {'stem': stem});
+
+    test('שתי הכנות ממתינות מגבילות טעינה ובקשה שלישית נדחית', () async {
+      final firstStarted = Completer<void>();
+      final firstPage = Completer<DafPage>();
+      final loaded = <String>[];
+      open(_tab()).attachVolume(
+        volume(
+          stems: queueStems,
+          covered: false,
+          loadPage: (stem) async {
+            loaded.add(stem);
+            if (stem != queueStems.first) return _page(stem);
+            firstStarted.complete();
+            return firstPage.future;
+          },
+        ),
+        goTo: navigation.add,
+      );
+
+      final first = layoutFor(queueStems[0]);
+      await firstStarted.future;
+      final second = layoutFor(queueStems[1]);
+      try {
+        await expectLater(
+          layoutFor(queueStems[2]),
+          _codedError('error.unavailable'),
+        );
+        expect(loaded, [queueStems[0]]);
+      } finally {
+        firstPage.complete(_page(queueStems[0]));
+        await Future.wait([first, second]);
+      }
+      expect(loaded, queueStems.take(2));
+      final retried = await layoutFor(queueStems[2]);
+      expect(retried['page']['stem'], queueStems[2]);
+    });
+
+    test('כשל בטעינה משחרר את התור ואת העמוד לניסיון חוזר', () async {
+      final firstStarted = Completer<void>();
+      final failFirst = Completer<DafPage>();
+      final loaded = <String>[];
+      open(_tab()).attachVolume(
+        volume(
+          stems: queueStems,
+          covered: false,
+          loadPage: (stem) async {
+            loaded.add(stem);
+            if (loaded.length != 1) return _page(stem);
+            firstStarted.complete();
+            return failFirst.future;
+          },
+        ),
+        goTo: navigation.add,
+      );
+
+      final failed = expectLater(
+        layoutFor(queueStems[0]),
+        _codedError('error.unavailable'),
+      );
+      await firstStarted.future;
+      final second = layoutFor(queueStems[1]);
+      failFirst.completeError(StateError('Test page load failed'));
+      await failed;
+      expect((await second)['page']['stem'], queueStems[1]);
+      final retried = await layoutFor(queueStems[0]);
+      expect(retried['page']['stem'], queueStems[0]);
+      expect(loaded, [queueStems[0], queueStems[1], queueStems[0]]);
+    });
+
     test('פרופיל התצוגה מחליף את הפריסה ושומר אימות מול המקור', () async {
       var profile = const TextDisplayProfile(holyName: HolyNameDisplay.asIs);
       open(
