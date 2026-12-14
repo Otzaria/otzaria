@@ -117,7 +117,11 @@ void main() {
         // שורה עם אות הפניה מוגבהת (Ts): pdftotext משאיר את האות במקומה; pdfium
         // מוציא אובייקט מוגבה לקצה השורה, אבל השורה נשארת אחת ובסדר.
         String flat(String text) => text.replaceAll(RegExp(r'\s'), '');
-        const inline = ['למהאמרוחכמיםאעדחצותכדילהרחיק', 'דכתיבאבשכבךובקומך'];
+        const inline = [
+          'למהאמרוחכמיםאעדחצותכדילהרחיק',
+          'דכתיבאבשכבךובקומך',
+          'כדתניאזגובא',
+        ];
         final line = text
             .split(RegExp(r'[\r\n]+'))
             .singleWhere((l) => l.contains('עד חצות כדי להרחיק'));
@@ -126,6 +130,9 @@ void main() {
           line.replaceAll('למה אמרו חכמים עד חצות כדי להרחיק', ''),
           contains('א'),
         );
+        // סימן בן כמה אותיות נשאר רצוף, ורווח מפריד אותו מהמילה שאחריו.
+        expect(text, contains(RegExp(r'(^|\s)זג\s')));
+        expect(text, contains('דה עד שיעלה'));
         final which = await Process.run('which', ['pdftotext']);
         if (which.exitCode == 0) {
           final file = File('${temp.path}/marks.pdf')..writeAsBytesSync(pdf);
@@ -135,23 +142,10 @@ void main() {
             file.path,
             '-',
           ], stdoutEncoding: utf8);
-          // בסדר הזרם הסימנים אחרונים, ורווח לפני כל אחד מפריד אותו מהמילה הקודמת.
-          final raw = await Process.run('pdftotext', [
-            '-raw',
-            '-enc',
-            'UTF-8',
-            file.path,
-            '-',
-          ], stdoutEncoding: utf8);
           file.deleteSync();
           for (final line in inline) {
             expect(flat(out.stdout as String), contains(line));
           }
-          final words = (raw.stdout as String)
-              .replaceAll(RegExp('[\u202A-\u202E]'), '')
-              .split(RegExp(r'\s+'));
-          expect(words, contains('עד'));
-          expect(words, isNot(contains('עדדה')));
         }
         expect(text, contains('עמוד 1 מתוך 1'));
       });
@@ -199,6 +193,7 @@ void main() {
           layout: DafBookLayout.single,
           format: PdfPageFormat.a4,
           isCancelled: () => loads >= 2,
+          onRasterFallback: (_, _) => fail('a cancel is not a raster fallback'),
         ),
         throwsA(isA<PdfExportCancelledException>()),
       );

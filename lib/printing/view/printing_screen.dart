@@ -933,7 +933,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
   }
 
-  Future<Uint8List> _createOutputPdf(PdfPageFormat format) async {
+  Future<Uint8List> _createOutputPdf(
+    PdfPageFormat format, {
+    bool Function()? isCancelled,
+  }) async {
     final pagesPerSheet = _pagesPerSheet;
     final sheetFormat = _effectivePageFormat(format);
     final isPdfMode = _isPdfSource;
@@ -951,7 +954,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
 
     final captureValidity = widget.capturePdfOutputValidity;
     final validate = captureValidity == null ? null : await captureValidity();
-    final base = await _createBasePdf(format);
+    final base = await _createBasePdf(format, isCancelled: isCancelled);
     final bytes = await withPdfFileCleanup(() async {
       if (pagesPerSheet <= 1 && !hasPageRange) {
         return base.source.readBytes();
@@ -1029,7 +1032,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
     String stagingPath,
   ) async {
     _checkFileExport(plan, cancellation);
-    final base = await _createBasePdf(plan.format);
+    final base = await _createBasePdf(
+      plan.format,
+      isCancelled: () => _fileExportCancelled(plan, cancellation),
+    );
     await withPdfFileCleanup(() async {
       _checkFileExport(plan, cancellation);
       if (plan.pagesPerSheet <= 1 && !plan.hasPageRange) {
@@ -2251,7 +2257,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
         );
         successMessage = PdfMessages.wordFileSaved;
       } else {
-        bytes = await _createOutputPdf(format);
+        bytes = await _createOutputPdf(
+          format,
+          isCancelled: () => !mounted || cancellation.isCancelled,
+        );
         successMessage = PdfMessages.pdfFileSaved;
       }
       if (!mounted || cancellation.isCancelled) return false;

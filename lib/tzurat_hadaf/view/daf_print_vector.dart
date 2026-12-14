@@ -92,6 +92,8 @@ class DafVectorFonts {
 
   Future<List<_Face>?> _family(String name) => _families[name] ??= _load(name);
 
+  static var _unreadableFontLogged = false;
+
   Future<List<_Face>?> _load(String name) async {
     final files = await _resolve(name);
     if (files == null || files.isEmpty) return null;
@@ -101,8 +103,17 @@ class DafVectorFonts {
       final ShaperFont shaper;
       try {
         shaper = ShaperFont.register(bytes);
-      } catch (_) {
+      } catch (error, stackTrace) {
         // קובץ פגום: המשפחה בלעדיו, ובלי אף קובץ העמוד מודפס כתמונה.
+        if (!_unreadableFontLogged) {
+          _unreadableFontLogged = true;
+          ErrorLogFile.appendInBackground(
+            title: '[TalmudDaf] font file unreadable for printing',
+            error: error,
+            stackTrace: stackTrace,
+            details: {'Family': name},
+          );
+        }
         continue;
       }
       _shapers.add(shaper);
@@ -240,6 +251,7 @@ Future<DafVectorPagePlan> planDafVectorPage(
       }
       final face = _pickWeight(faces, run.fontWeight.value);
       final rise = run.rise;
+      (_Face, double, double, bool)? last;
       for (final segment in _segments(run)) {
         final rtl = ShapedTextLayout.strongDirection(segment.text) ?? true;
         final shaped = face.shaper.shape(segment.text, rtl: rtl);
@@ -272,15 +284,19 @@ Future<DafVectorPagePlan> planDafVectorPage(
             (font, glyphs) = fallback;
           }
           final x = (rect.left - line.anchorRight) / line.scaleX;
-          // הסימנים המוגבהים נכתבים בסוף השורה; רווח שקוף לפני כל אחד מונע
-          // ממחלצי טקסט להדביק אותו למילה שלפניו בזרם.
-          final space = rise == 0 ? null : font.space;
-          if (space != null) {
-            final width = space.xAdvance(0) * run.fontSize / space.unitsPerEm;
-            placed.add(_Placed(font, run.fontSize, rise, x - width, space));
-          }
           placed.add(_Placed(font, run.fontSize, rise, x, glyphs));
+          last = (font, x, (rect.right - line.anchorRight) / line.scaleX, rtl);
         }
+      }
+      // רווח שקוף אחרי סימן מוגבה בסדר הקריאה: pdfium מוציא את הסימן מהשורה,
+      // ובלעדיו מדביק אותו למילה שאחריו.
+      final space = rise == 0 ? null : last?.$1.space;
+      if (last != null && space != null) {
+        final width = space.xAdvance(0) * run.fontSize / space.unitsPerEm;
+        final (font, left, right, rtl) = last;
+        placed.add(
+          _Placed(font, run.fontSize, rise, rtl ? left - width : right, space),
+        );
       }
     }
     placed.sort((a, b) => a.x.compareTo(b.x));

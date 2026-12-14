@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -6,8 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
-import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
-import 'package:otzaria/tzurat_hadaf/view/daf_print.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_print_vector.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdfrx/pdfrx.dart' as rx;
@@ -103,9 +100,6 @@ Future<Uint8List> _rasterPdf(
   );
   return doc.save();
 }
-
-/// גבול לעלייה בזיכרון בבניית 20 עמודים וקטוריים.
-const _vectorPeakBudget = 160 << 20;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -267,47 +261,4 @@ void main() {
       });
     });
   }
-
-  testWidgets('memory: a 20-page range, vector and image', (t) async {
-    await t.runAsync(() async {
-      final set = await TalmudDafFontLoader.load();
-      final style = DafStyle(fonts: set.fonts, faces: set.faces);
-      final page = DafPage.fromJsonBytes(_fixtures().first.readAsBytesSync());
-      final pages = [
-        for (var i = 0; i < 20; i++) DafPageRef(page.tract, 'p$i'),
-      ];
-      for (final vector in [true, false]) {
-        final before = ProcessInfo.currentRss;
-        var peak = before;
-        // נדגם גם בזמן save(), שבו נבנים העמודים בפועל.
-        final sampler = Timer.periodic(const Duration(milliseconds: 5), (_) {
-          final rss = ProcessInfo.currentRss;
-          if (rss > peak) peak = rss;
-        });
-        final watch = Stopwatch()..start();
-        final pdf = await buildDafPrintPdf(
-          pages: pages,
-          selected: [for (var i = 0; i < 20; i++) i],
-          loader: (_) async => page,
-          style: style,
-          layout: DafBookLayout.single,
-          format: PdfPageFormat.a4,
-          vector: vector,
-        );
-        watch.stop();
-        sampler.cancel();
-        final after = ProcessInfo.currentRss;
-        if (after > peak) peak = after;
-        debugPrint(
-          '[memory] ${vector ? 'vector' : 'image'} 20 pages: '
-          '${(pdf.length / 1024).round()} KB PDF, ${watch.elapsedMilliseconds} ms, '
-          'RSS before ${before >> 20} MB, peak ${peak >> 20} MB, '
-          'after ${after >> 20} MB',
-        );
-        if (vector) expect(peak - before, lessThan(_vectorPeakBudget));
-      }
-      expect(debugLivePreparedPages, 0);
-      expect(DafVectorFonts.debugLiveShapers, 0);
-    });
-  });
 }

@@ -55,6 +55,7 @@ void main() {
     String tract = 'ברכות',
     void Function(bool zoomIn)? onHostZoom,
     DafReaderCommands? commands,
+    Future<bool> Function(DafPrintJob)? onPrint,
     bool reducedMotion = false,
     TextDisplayProfile? textProfile,
     DafDivineNamesRepository? divineNames,
@@ -80,6 +81,7 @@ void main() {
             commands: commands,
             textProfile: textProfile,
             divineNames: divineNames,
+            onPrint: onPrint,
             onPageChanged: changes.add,
           ),
         ),
@@ -585,6 +587,28 @@ void main() {
       await settle(tester);
     });
   }
+
+  testWidgets('a print request for lines passes its failure to the caller', (
+    tester,
+  ) async {
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    final jobs = <DafPrintJob>[];
+    await tester.pumpWidget(
+      app(
+        commands: commands,
+        onPrint: (job) async {
+          jobs.add(job);
+          throw RangeError.range(job.lines!.$1, 0, 9);
+        },
+      ),
+    );
+    await settle(tester);
+    await expectLater(commands.printLines(40, null), throwsRangeError);
+    expect(jobs.single.lines, (40, null));
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
 
   testWidgets('layout switch during burst keeps latest target', (tester) async {
     source = FakeDafSource({

@@ -655,6 +655,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         ),
       );
     } catch (_) {
+      // בקשת שורות מגיעה מהגשר, שממפה את השגיאה לתוסף.
+      if (lines != null) rethrow;
       if (mounted) UiSnack.showError(CommonMessages.loadFailed);
       return false;
     }

@@ -202,10 +202,14 @@ Future<Uint8List> buildDafPrintPdf({
   String? sourceAttribution,
   bool Function()? isCancelled,
 }) async {
+  void checkCancelled() {
+    if (isCancelled?.call() ?? false) throw const PdfExportCancelledException();
+  }
+
   // מסירה ללולאת האירועים בין עמודים: ה-await-ים כאן על עתידים שכבר הושלמו.
   Future<void> yieldOrCancel() async {
     await Future<void>.delayed(Duration.zero);
-    if (isCancelled?.call() ?? false) throw const PdfExportCancelledException();
+    checkCancelled();
   }
 
   final credit = stripHtmlPreservingBreaks(sourceAttribution ?? '').trim();
@@ -254,7 +258,11 @@ Future<Uint8List> buildDafPrintPdf({
           DafVectorPagePlan? plan;
           if (vector) {
             try {
-              plan = await planDafVectorPage(prepared.exportLayout(), fonts);
+              final export = prepared.exportLayout();
+              checkCancelled();
+              plan = await planDafVectorPage(export, fonts);
+            } on PdfExportCancelledException {
+              rethrow;
             } catch (error, stackTrace) {
               onRasterFallback?.call(pages[i], error);
               debugPrint('[TalmudDaf] page ${pages[i].page} printed as image');
