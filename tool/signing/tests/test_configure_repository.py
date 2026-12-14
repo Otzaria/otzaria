@@ -226,12 +226,12 @@ class ConfigureRepositoryTest(unittest.TestCase):
         run(gh, "apply")
         self.assertTrue(gh.immutable)
 
-    def test_without_the_flag_immutable_is_reported_as_deliberately_off_and_verify_passes(self):
+    def test_without_the_flag_immutable_is_reported_as_disabled_and_verify_passes(self):
         gh = FakeGh(secrets=C.REQUIRED_SECRETS, codeowners=GOOD_CODEOWNERS, protection=PROTECTED)
         for command in ("plan", "apply", "verify"):
             code, lines = run(gh, command)
             line = next(l for l in lines if "immutable releases" in l)
-            self.assertTrue(line.startswith("ok") and "NOT enabled" in line and "library-sync-immutable.md" in line, line)
+            self.assertTrue(line.startswith("ok") and "disabled" in line and "published independently" in line, line)
         self.assertEqual(code, 0)
         self.assertFalse([m for m in gh.mutations if "immutable" in m])
 
@@ -245,11 +245,11 @@ class ConfigureRepositoryTest(unittest.TestCase):
         self.assertFalse([m for m in gh.mutations if "immutable" in m])
 
     def test_no_other_post_publish_asset_mutation(self):
-        """Only the library sync replaces assets of a published release; a new such place conflicts with Immutable
-        releases and must be added here and to docs/security/library-sync-immutable.md."""
+        """Post-publication asset mutations require explicit review before immutable releases can be enabled."""
         root = Path(__file__).resolve().parents[3]
         pattern = re.compile(r"gh release upload|--clobber|delete-asset|gh release edit")
-        allowed = {"tool/release/refresh_release_metadata.py", "tool/release/upload_release_assets.sh",
+        allowed = {"tool/release/refresh_release_metadata.py", "tool/release/publish_deferred_library_index.py",
+                   "tool/release/upload_release_assets.sh",
                    "tool/signing/scripts/configure_repository.py"}
         found = set()
         for folder in (".github", "tool"):
@@ -259,6 +259,7 @@ class ConfigureRepositoryTest(unittest.TestCase):
                         found.add(path.relative_to(root).as_posix())
         self.assertEqual(found - allowed, set())
         self.assertIn("tool/release/refresh_release_metadata.py", found)
+        self.assertIn("tool/release/publish_deferred_library_index.py", found)
 
     def test_explicit_unattended_mode_clears_a_review_requirement(self):
         gh = FakeGh()
