@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -272,6 +273,36 @@ void main() {
       editable.controller.selection,
       const TextSelection(baseOffset: 0, extentOffset: 'שולחן לימוד'.length),
     );
+  });
+
+  // issue #7245 — טקסט שדה העריכה היה בגודל ובמשקל אחרים משם השולחן שמוצג
+  // אחרי השמירה, כך שהשם "קפץ" בכניסה לעריכה וביציאה ממנה.
+  testWidgets('שינוי שם: טקסט השדה זהה לשם השולחן המוצג (#7245)', (
+    tester,
+  ) async {
+    await _pumpSwitcherAt(tester, const Size(1200, 1600), ['שולחן לימוד']);
+    TextStyle shownStyle() => tester
+        .renderObject<RenderParagraph>(find.text('שולחן לימוד'))
+        .text
+        .style!;
+    final shown = shownStyle();
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is Icon && w.icon == FluentIcons.edit_24_regular,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: _renameField, matching: find.byType(EditableText)),
+    );
+    expect(editable.style.fontSize, shown.fontSize);
+    expect(editable.style.fontWeight, shown.fontWeight);
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(shownStyle().fontSize, shown.fontSize);
+    expect(shownStyle().fontWeight, shown.fontWeight);
   });
 
   // issue #2728 — אחרי שמירת השם הפוקוס נזרק, ו-Enter נוסף לא פתח את השולחן.
