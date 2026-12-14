@@ -154,7 +154,7 @@ void main() {
 
     final pane = tester.getRect(find.byKey(paneKey));
     await gesture.moveTo(pane.center);
-    await tester.pump();
+    await tester.pump(kTabTearOutDelay);
 
     expect(
       find.text('0'),
@@ -171,5 +171,97 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(movedTab, isNull);
+  });
+
+  group('סף משיכה מהרצועה כמו בכרום (#7121)', () {
+    Future<TestGesture> dragFirstTabTo(WidgetTester tester) async {
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('0')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      await gesture.moveTo(tester.getCenter(find.text('1')));
+      await tester.pump();
+      return gesture;
+    }
+
+    testWidgets('נדנוד קטן מחוץ לקו נשאר סידור מחדש בתוך הרצועה', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(TextDirection.rtl));
+      final strip = tester.getRect(find.byKey(stripKey));
+      final before = {for (final t in tabs) t.title: centerX(tester, t.title)};
+      final gesture = await dragFirstTabTo(tester);
+
+      // מעט מתחת לרצועה, מעל אזור הקריאה, ומחזיקים שם הרבה זמן.
+      final wobble = Offset(
+        before['2']! + (before['3']! - before['2']!) * 0.1,
+        strip.bottom + kTabTearOutDistance - 6,
+      );
+      await gesture.moveTo(wobble);
+      await tester.pump();
+      await tester.pump(kTabTearOutDelay * 3);
+
+      expect(
+        find.text('0'),
+        findsOneWidget,
+        reason: 'אין תצוגה צפה: הגרירה לא יצאה מהרצועה',
+      );
+      expect(
+        centerX(tester, '0'),
+        moreOrLessEquals(wobble.dx),
+        reason: 'ראש הכרטיסיה ממשיך לעקוב אחרי הסמן לאורך הרצועה',
+      );
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(movedTab, same(tabs[0]));
+      expect(newIndex, 2);
+    });
+
+    testWidgets('משיכה רחוקה קצרה מ-X מילישניות אינה יוצאת מהרצועה', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(TextDirection.rtl));
+      final before = {for (final t in tabs) t.title: centerX(tester, t.title)};
+      final gesture = await dragFirstTabTo(tester);
+
+      final pane = tester.getRect(find.byKey(paneKey));
+      await gesture.moveTo(pane.center);
+      await tester.pump(kTabTearOutDelay - const Duration(milliseconds: 50));
+      expect(find.text('0'), findsOneWidget, reason: 'עדיין לפני הסף');
+
+      // חזרה לרצועה לפני הסף מבטלת את המשיכה, בלי הבהוב מאוחר.
+      await gesture.moveTo(Offset(before['2']!, pane.top - 20));
+      await tester.pump();
+      await tester.pump(kTabTearOutDelay * 2);
+      expect(find.text('0'), findsOneWidget);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(movedTab, same(tabs[0]));
+      expect(newIndex, 2);
+    });
+
+    testWidgets('משיכה רחוקה שנמשכת X מילישניות יוצאת מהרצועה', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(TextDirection.rtl));
+      final gesture = await dragFirstTabTo(tester);
+
+      final pane = tester.getRect(find.byKey(paneKey));
+      await gesture.moveTo(pane.center);
+      await tester.pump(kTabTearOutDelay);
+
+      expect(
+        find.text('0'),
+        findsNWidgets(2),
+        reason: 'אחרי הסף מופיעה התצוגה הצפה, גם בלי תזוזה נוספת',
+      );
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(movedTab, isNull);
+    });
   });
 }
