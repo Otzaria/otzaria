@@ -115,6 +115,9 @@ ReadingTabStrip buildTabsReadingTabStrip(
         !HardwareKeyboard.instance.isShiftPressed &&
         !hitTestTabAction(event),
     onShortDropInPlace: activateTab,
+    // בעמודה הצדדית החלונית מכסה את הכרטיסיות שמתחת, ולכן שם היא נשארת
+    // שקופה לעכבר כדי לא לחסום את המעבר אליהן.
+    onPreviewActivate: axis == Axis.horizontal ? activateTab : null,
     // חלונית של טאב מפוצל שנגררת לרצועה חוזרת לכרטיסייה עצמאית.
     acceptsExternal: (tab) => context.read<TabsBloc>().state.tabs.any(
       (t) => t is CombinedTab && t.sibling(tab) != null,
