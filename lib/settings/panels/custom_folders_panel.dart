@@ -398,14 +398,26 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
                         '{count} תיקיות',
                         args: {'count': folders.length},
                       ),
-                // סריקה מחדש בשורה עצמה ולא בתוך הענף הסגור (#7053).
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
+                // מידע וסריקה מחדש בשורה עצמה ולא בתוך הענף הסגור (#7053).
+                // ברוחב צר "הוסף תיקייה" יורד לשורה הבאה ולא גולש.
+                trailing: Wrap(
+                  spacing: AppTokens.spaceSM,
+                  runSpacing: AppTokens.spaceSM,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (folders.isNotEmpty) ...[
-                      _buildRescanButton(context, isSyncing),
-                      const SizedBox(width: AppTokens.spaceSM),
-                    ],
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppIconButton(
+                          icon: const Icon(FluentIcons.info_24_regular),
+                          size: AppIconButtonSize.small,
+                          onPressed: _showStorageInfoDialog,
+                          tooltip: context.settingsText('מידע נוסף'),
+                        ),
+                        if (folders.isNotEmpty)
+                          _buildRescanButton(context, isSyncing),
+                      ],
+                    ),
                     ActionButton.recommended(
                       text: context.settingsText('הוסף תיקייה'),
                       icon: FluentIcons.folder_add_24_regular,
@@ -420,7 +432,6 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
                     : null,
               ),
               children: [
-                ..._buildStorageLegendTiles(context),
                 ...folders.map(
                   (folder) => _buildFolderItem(
                     folder,
@@ -550,28 +561,6 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
         tooltip: context.settingsText('סרוק מחדש תיקיות אישיות'),
       );
 
-  /// מסביר בקצרה את ההבדל בין "הצגה" ל"הוספה", עם כפתור מידע נוסף.
-  List<Widget> _buildStorageLegendTiles(BuildContext context) {
-    return [
-      SettingsActionTile.text(
-        icon: FluentIcons.info_24_regular,
-        title: context.settingsText('הצגה או הוספה של הקבצים למערכת'),
-        subtitle: context.settingsText(
-          'הצגה: בודק את הקבצים בכל פתיחה של התוכנה ובכל פתיחת ספר, שינוי הספר מוצג מיידית בתוכנה.\n'
-          'הוספה: מוסיף את התוכן הקיים לתוכנה, תוכן הקבצים ישתנה רק בסריקה מחדש, (קבצים שאינם טקסט רק יוצגו בתוכנה)',
-        ),
-        actions: [
-          AppIconButton(
-            icon: const Icon(FluentIcons.info_24_regular),
-            size: AppIconButtonSize.small,
-            onPressed: _showStorageInfoDialog,
-            tooltip: context.settingsText('מידע נוסף'),
-          ),
-        ],
-      ),
-    ];
-  }
-
   /// דיאלוג מידע נוסף — מפרט את מצבי האחסון וסוגי הקבצים, בשני מקטעים:
   /// הספרים שבתיקייה, והנתונים שנוספים להם.
   Future<void> _showStorageInfoDialog() async {
@@ -596,8 +585,9 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
                 icon: FluentIcons.document_24_regular,
                 title: context.settingsText('הצגה', context: 'storage'),
                 description: context.settingsText(
-                  'הספרים נקראים ישירות מהקבצים שבדיסק. אל תזיז אותם — אחרת '
-                  'הם לא ייפתחו. למחיקה: מחק את הקובץ מהדיסק וסרוק מחדש.',
+                  'הספרים נקראים ישירות מהקבצים שבדיסק, ושינוי בקובץ מוצג '
+                  'מיידית בתוכנה. אל תזיז אותם — אחרת הם לא ייפתחו. למחיקה: '
+                  'מחק את הקובץ מהדיסק וסרוק מחדש.',
                 ),
               ),
               _StorageInfoItem(
