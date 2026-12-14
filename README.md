@@ -165,7 +165,7 @@
 
 ### חתימה ואימות של גרסאות רשמיות
 
-גרסאות רשמיות נבנות מ־`dev` ב־GitHub Actions ומתפרסמות לאחר אימות חתימות מערכת ההפעלה, חתימות OpenPGP על רשימת הגיבובים והמניפסטים, ו־GitHub Artifact Attestations. עקבו אחר `VERIFY.md` המצורף לגרסה והשוו את טביעת מפתח ההפצה ל[מאגר המפתחות הציבוריים](tool/signing/keys/keyring.json) ול[אתר אוצריא](https://otzaria.org/security). חתימות עצמאיות של Windows ו־macOS עשויות עדיין להציג אזהרות SmartScreen ו־Gatekeeper.
+גרסאות רשמיות נבנות מ־`dev` ב־GitHub Actions. בגרסאות חתומות, עקבו אחר `VERIFY.md` המצורף לגרסה לאימות חתימות מערכת ההפעלה, חתימות OpenPGP על רשימת הגיבובים והמניפסטים ו־GitHub Artifact Attestations. השוו את טביעת מפתח ההפצה ל[מאגר המפתחות הציבוריים](tool/signing/keys/keyring.json) ול[אתר אוצריא](https://otzaria.org/security). חתימות עצמאיות של Windows ו־macOS עשויות עדיין להציג אזהרות SmartScreen ו־Gatekeeper.
 
 מפתחות פרטיים נשמרים מחוץ למאגר, ליומנים ולתוצרי הבנייה. סביבת החתימה המוגנת משמשת להפצה הרשמית בלבד. גרסאות חדשות של Android ממשיכות להשתמש במפתח החתימה הקיים.
 
