@@ -164,8 +164,8 @@ void main() {
         registry.registerPayload('marker', actionItem());
 
         final item = registry.getAll().single.$2;
-        expect(item.action, isNotNull);
-        expect(item.toJson()['action'], item.action);
+        expect(item.action, actionItem()['action']);
+        expect(item.toJson()['action'], actionItem()['action']);
       });
 
       test('action מותר גם על ילד של submenu', () {
@@ -176,7 +176,10 @@ void main() {
           'children': [actionItem()],
         });
 
-        expect(registry.getAll().single.$2.children.single.action, isNotNull);
+        expect(
+          registry.getAll().single.$2.children.single.action,
+          actionItem()['action'],
+        );
       });
 
       test('action על submenu עצמו נדחה', () {
@@ -240,7 +243,10 @@ void main() {
             },
           },
         });
-        expect(registry.findItem('marker', 'search')?.action, isNotNull);
+        expect(
+          registry.findItem('marker', 'search')?.action,
+          containsPair('type', 'localService.post'),
+        );
 
         expect(
           () => registry.registerPayload('marker', {
