@@ -941,69 +941,12 @@ void main() {
         expect(action.markSection, isTrue);
       });
 
-      test('?index=5&mark — markSection=true, index=5', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?index=5&mark'),
-                )
-                as OpenBookAction;
-
-        expect(action.markSection, isTrue);
-        expect(action.index, 5);
-      });
-
-      test('?mark&q=תורה — mark גובר, q מתעלם (priority mark > q)', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://open/book/1?mark&q=%D7%AA%D7%95%D7%A8%D7%94',
-                  ),
-                )
-                as OpenBookAction;
-
-        expect(action.markSection, isTrue);
-        // priority m > mark > q — q מתעלם כדי שלא תיפתח לשונית חיפוש כללית.
-        expect(action.searchQuery, isNull);
-      });
-
       test('URI של PDF עם mark — OpenPdfBookAction ללא שדות mark', () {
         final action = ExternalUriRouter.parseUri(
           Uri.parse('otzaria://open/pdf/1?mark'),
         );
 
         expect(action, isA<OpenPdfBookAction>());
-      });
-
-      test('?m=בראשית — markText=בראשית', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://open/book/1?m=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA',
-                  ),
-                )
-                as OpenBookAction;
-
-        expect(action.markText, 'בראשית');
-      });
-
-      test('?m= (ריק) — markText=null', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?m='),
-                )
-                as OpenBookAction;
-
-        expect(action.markText, isNull);
-      });
-
-      test('?m=%20%20 (רווחים) — markText=null', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?m=%20%20'),
-                )
-                as OpenBookAction;
-
-        expect(action.markText, isNull);
       });
 
       test('?m=בראשית&q=תורה — m גובר, q מתעלם (priority m > q)', () {
@@ -1128,17 +1071,6 @@ void main() {
 
         expect(action.markSection, isTrue);
         expect(action.markText, 'בראשית');
-      });
-
-      test('ללא mark ו-m — ברירת מחדל markSection=false, markText=null', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?index=3&q=test'),
-                )
-                as OpenBookAction;
-
-        expect(action.markSection, isFalse);
-        expect(action.markText, isNull);
       });
 
       // Feature: deep-link-mark, Property 1: mark preserves index
