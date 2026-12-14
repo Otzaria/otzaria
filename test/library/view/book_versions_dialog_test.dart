@@ -247,7 +247,7 @@ void main() {
     tester,
   ) async {
     Book? selected;
-    int? startLine;
+    BookVersionInfo? selectedVersion;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -267,9 +267,9 @@ void main() {
                       startLine: 2432,
                     ),
                     isOnlyVersion: false,
-                    onSelected: (target, line) {
+                    onSelected: (target, version) {
                       selected = target;
-                      startLine = line;
+                      selectedVersion = version;
                     },
                   ),
                 ),
@@ -288,7 +288,7 @@ void main() {
 
     expect(selected?.title, 'כתובות');
     expect((selected as TextBook?)?.versionTitle, davidson.versionTitle);
-    expect(startLine, 2432);
+    expect(selectedVersion?.startLine, 2432);
   });
 
   testWidgets('הערות גרסה עם HTML מוצגות כטקסט מרונדר ולא כתגיות גולמיות', (
