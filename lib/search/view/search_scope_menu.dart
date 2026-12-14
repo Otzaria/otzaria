@@ -398,7 +398,7 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
             isDense: true,
             filled: true,
             fillColor: colorScheme.surfaceContainerHigh,
-            hintText: context.settingsText('סינון לפי ספר או מחבר'),
+            hintText: context.settingsText('חפש ספר או מחבר...'),
             hintStyle: TextStyle(
               fontSize: 14,
               color: colorScheme.onSurfaceVariant,
