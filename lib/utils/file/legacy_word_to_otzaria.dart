@@ -33,8 +33,6 @@ const int kLegacyWordConverterVersion = 9;
 /// וה-piece table הוא היחיד שיודע לשחזר את הסדר. לכן זהו parser מלא ולא
 /// גרידה של מחרוזות מהבינארי: גרידה מייצרת טקסט בסדר שגוי עם זבל ביניים,
 /// ובעברית היא הורסת את המסמך לגמרי.
-///
-/// ראו `docs/legacy_word_doc_research.md` לרקע, למגבלות ולתכנית ההמשך.
 String legacyWordToText(
   Uint8List bytes,
   String title, {

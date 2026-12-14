@@ -6,7 +6,7 @@ name: Signing Install macOS
 #   - signing with tool/signing/macos/sign_app.sh, verification on both architectures;
 #   - Gatekeeper under a simulated download (quarantine) for THREE signatures of the same app:
 #     ad-hoc as released, self-signed, unsigned. The decision between ad-hoc and self-signed is taken
-#     from these measurements (docs/security/signing-coverage.md);
+#     from these measurements;
 #   - the designated requirement across two versions (what Keychain items and privacy permissions
 #     are matched against after an update), for ad-hoc and for a self-signed identity;
 #   - DMG, update zip, FULL tar.zst and the Download Assistant keep valid signatures after the very

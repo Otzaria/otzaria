@@ -7,8 +7,7 @@
 
 Every workflow file must be classified in ROLES. A workflow that is not (a new one), or one that turns out to
 publish, sign or deploy while classified as a plain test, fails the check: a new way to ship something to users
-cannot appear without somebody deciding what protects it. The classification is the map behind
-docs/security/signing-coverage.md.
+cannot appear without somebody deciding what protects it.
 """
 from __future__ import annotations
 

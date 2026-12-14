@@ -3,9 +3,7 @@
 Each check is a pure function that returns a list of Findings, so the policy is testable
 without GitHub. Severity:
 
-  block  stops the release in `enforce` mode; in `report` mode it is printed as a warning (the
-         staged roll-out: run the gate in report mode on the first official release, read its
-         output, then switch policy.json to `enforce` -- docs/security/release-verification.md);
+  block  stops the release in `enforce` mode; in `report` mode it is printed as a warning;
   hard   stops the release in EVERY mode (use of production signing from an unauthorised ref,
          a test key in an official run): `report` never loosens who may sign;
   warn   never stops.
@@ -225,7 +223,7 @@ def check_source_commit(
 
     bump_version pushes a commit before the build, so GITHUB_SHA (what attestations name)
     differs from what was built; this proves, by reproducing the bump, that the difference is
-    only the version and nothing else (docs/security/release-verification.md)."""
+    only the version and nothing else."""
     if trigger_commit == source_commit:
         return []
     reproduce = reproduce or (lambda t, s: reproduce_version_bump(repo or Path("."), t, s))
