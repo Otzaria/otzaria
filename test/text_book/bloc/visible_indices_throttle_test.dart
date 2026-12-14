@@ -27,54 +27,41 @@ void main() {
   group('shouldDispatchVisibleIndicesNow — הכרעה טהורה', () {
     const interval = Duration(milliseconds: 100);
 
-    test('שידור ראשון (אין מועד קודם) — תמיד עובר', () {
-      expect(
-        TextBookBloc.shouldDispatchVisibleIndicesNow(
-          sinceLastDispatch: null,
-          throttleInterval: interval,
+    test('הכרעה לפי הזמן שחלף מהשידור הקודם והחלון', () {
+      const second = Duration(seconds: 1);
+      final cases = <(String, Duration?, Duration, bool)>[
+        ('שידור ראשון (אין מועד קודם) — תמיד עובר', null, interval, true),
+        ('מיד אחרי שידור קודם — נחסם', Duration.zero, interval, false),
+        (
+          'מעט לפני תום החלון — נחסם',
+          const Duration(milliseconds: 99),
+          interval,
+          false,
         ),
-        isTrue,
-      );
-    });
-
-    test('מיד אחרי שידור קודם — נחסם', () {
-      expect(
-        TextBookBloc.shouldDispatchVisibleIndicesNow(
-          sinceLastDispatch: Duration.zero,
-          throttleInterval: interval,
+        ('בדיוק בתום החלון — עובר', interval, interval, true),
+        (
+          'אחרי תום החלון — עובר',
+          const Duration(milliseconds: 250),
+          interval,
+          true,
         ),
-        isFalse,
-      );
-    });
-
-    test('מעט לפני תום החלון — נחסם', () {
-      expect(
-        TextBookBloc.shouldDispatchVisibleIndicesNow(
-          sinceLastDispatch: const Duration(milliseconds: 99),
-          throttleInterval: interval,
+        (
+          'חלון ארוך חוסם גם השהיה בינונית',
+          const Duration(milliseconds: 500),
+          second,
+          false,
         ),
-        isFalse,
-      );
-    });
-
-    test('בדיוק בתום החלון — עובר', () {
-      expect(
-        TextBookBloc.shouldDispatchVisibleIndicesNow(
-          sinceLastDispatch: interval,
-          throttleInterval: interval,
-        ),
-        isTrue,
-      );
-    });
-
-    test('אחרי תום החלון — עובר', () {
-      expect(
-        TextBookBloc.shouldDispatchVisibleIndicesNow(
-          sinceLastDispatch: const Duration(milliseconds: 250),
-          throttleInterval: interval,
-        ),
-        isTrue,
-      );
+      ];
+      for (final (name, since, window, expected) in cases) {
+        expect(
+          TextBookBloc.shouldDispatchVisibleIndicesNow(
+            sinceLastDispatch: since,
+            throttleInterval: window,
+          ),
+          expected,
+          reason: name,
+        );
+      }
     });
 
     test('חלון אפס — לעולם לא חוסם', () {
@@ -92,16 +79,6 @@ void main() {
           reason: 'elapsed=$elapsed',
         );
       }
-    });
-
-    test('חלון ארוך חוסם גם השהיה בינונית', () {
-      expect(
-        TextBookBloc.shouldDispatchVisibleIndicesNow(
-          sinceLastDispatch: const Duration(milliseconds: 500),
-          throttleInterval: const Duration(seconds: 1),
-        ),
-        isFalse,
-      );
     });
 
     test('משך שלילי (שעון שהוזז אחורה) — עובר ולא נתקע', () {
