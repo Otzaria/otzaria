@@ -106,15 +106,18 @@ void main() {
     );
 
     test('Times differ between New York and Jerusalem', () async {
-      final jerusalem = await openCubit();
-      final jerusalemTimes = jerusalem.state.dailyTimes;
-
-      final newYork = await openCubit();
-      await newYork.changeCity('ניו יורק');
+      final cubit = await openCubit();
+      await cubit.changeCity('ניו יורק');
       await Future.delayed(const Duration(milliseconds: 100));
 
-      expect(newYork.state.dailyTimes, isNot(equals(jerusalemTimes)));
-      expect(newYork.state.dailyTimes['sunrise'], matches(clockFormat));
+      // משווים לזמני ירושלים של אותו תאריך בדיוק: זמני הפתיחה של קוביט
+      // ירושלים מחושבים לרגע אחר, ולכן נבדלים גם כשהעיר לא הוחלפה.
+      final jerusalemTimes = calculateDailyTimes(
+        cubit.state.selectedGregorianDate,
+        'ירושלים',
+      );
+      expect(cubit.state.dailyTimes, isNot(equals(jerusalemTimes)));
+      expect(cubit.state.dailyTimes['sunrise'], matches(clockFormat));
       expect(jerusalemTimes['sunrise'], matches(clockFormat));
     });
   });
