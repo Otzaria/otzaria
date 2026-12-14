@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/search_navigation_tree.dart';
+import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/navigation/nav_tree_collapse_all_button.dart';
 
@@ -46,8 +49,12 @@ void main() {
       '(issue #6818)', (tester) async {
     final toggled = <(String, bool)>[];
     final folderFacet = FacetHelper.categoryFacet(folder);
+    // פס הגלילה של האפליקציה (עם הרצועה) בונה רק בפלטפורמות שולחן עבודה.
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await tester.pumpWidget(
       MaterialApp(
+        scrollBehavior: const EdgeScrollbarBehavior.right(),
         home: Scaffold(
           body: SizedBox(
             height: 600,
@@ -86,9 +93,15 @@ void main() {
     final button = find.byType(NavTreeCollapseAllButton);
     expect(button, findsOneWidget);
     expect(tester.getTopLeft(find.byType(NavTreeHeader)).dy, lessThan(20));
+    // הכותרת שומרת את רצועת פס הגלילה כמו השורות, כך שהיא מיושרת איתן.
+    expect(
+      tester.getTopRight(find.byType(NavTreeHeader)).dx,
+      tester.getTopRight(find.byType(Scrollable)).dx,
+    );
 
     await tester.tap(button);
     await tester.pump();
     expect(toggled, [(folderFacet, true)]);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

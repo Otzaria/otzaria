@@ -14,6 +14,7 @@ import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/navigation/nav_tree_collapse_all_button.dart';
+import 'package:otzaria/widgets/feedback/app_scrollbar.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 
@@ -146,22 +147,11 @@ class SearchNavigationTree extends StatelessWidget {
     // כותרת השורש (עם "הרחב הכל"/"כווץ הכל") קבועה מעל השורות הנגללות —
     // אחרת הכפתור נעלם אחרי גלילה קצרה (#6818).
     return NavTreeFocusGroup(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsets.only(top: kNavTreeListPadding.top),
-            child: _buildFlatRow(context, rows.first, rows),
-          ),
-          Expanded(
-            child: SuperListView.builder(
-              padding: kNavTreeListPadding.copyWith(top: 0),
-              itemCount: rows.length - 1,
-              itemBuilder: (context, index) =>
-                  _buildFlatRow(context, rows[index + 1], rows),
-            ),
-          ),
-        ],
+      child: _PinnedHeaderList(
+        header: _buildFlatRow(context, rows.first, rows),
+        itemCount: rows.length - 1,
+        itemBuilder: (context, index) =>
+            _buildFlatRow(context, rows[index + 1], rows),
       ),
     );
   }
@@ -650,6 +640,57 @@ class SearchNavigationTree extends StatelessWidget {
           final match = matches[index];
           return _buildBook(context, match.book, match.facet, match.count, 0);
         },
+      ),
+    );
+  }
+}
+
+/// כותרת קבועה מעל רשימה נגללת (#6818). פס הגלילה עוטף את שתיהן, כך
+/// שהכותרת שומרת את רצועת הפס כמו השורות ונשארת מיושרת איתן.
+class _PinnedHeaderList extends StatefulWidget {
+  final Widget header;
+  final int itemCount;
+  final NullableIndexedWidgetBuilder itemBuilder;
+
+  const _PinnedHeaderList({
+    required this.header,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+
+  @override
+  State<_PinnedHeaderList> createState() => _PinnedHeaderListState();
+}
+
+class _PinnedHeaderListState extends State<_PinnedHeaderList> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppScrollbar(
+      controller: _controller,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(top: kNavTreeListPadding.top),
+            child: widget.header,
+          ),
+          Expanded(
+            child: SuperListView.builder(
+              controller: _controller,
+              padding: kNavTreeListPadding.copyWith(top: 0),
+              itemCount: widget.itemCount,
+              itemBuilder: widget.itemBuilder,
+            ),
+          ),
+        ],
       ),
     );
   }
