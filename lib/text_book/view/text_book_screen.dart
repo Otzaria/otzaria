@@ -2306,9 +2306,17 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   /// הספר כשהוא השורש היחיד, ואחרת השורשים עצמם (ספר בלי שורש שם).
   static List<int> _topLevelTocIndices(TextBookLoaded state) {
     final roots = state.tableOfContents;
-    final top = roots.length == 1 && isBookTitleRoot(roots.single)
-        ? roots.single.children
-        : roots;
+    final root = roots.singleOrNull;
+    final book = state.book;
+    // במסדים ישנים גם שורש ברמה 1 עשוי לשאת שם שונה משם הספר.
+    final hasTitleRoot =
+        root != null &&
+        isBookTitleRoot(root) &&
+        (root.level == 0 ||
+            (root.index == 0 &&
+                (root.text == book.title ||
+                    (book.id != null && (book.filePath?.isEmpty ?? true)))));
+    final top = hasTitleRoot ? root.children : roots;
     return [for (final entry in top) entry.index]..sort();
   }
 

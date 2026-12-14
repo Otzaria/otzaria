@@ -3285,13 +3285,18 @@ void main() {
       return [root];
     }
 
-    Future<void> pumpAtLine(WidgetTester tester, int line) async {
+    Future<void> pumpAtLine(
+      WidgetTester tester,
+      int line, {
+      List<TocEntry>? toc,
+      TextBook? textBook,
+    }) async {
       navigations = [];
-      final book = _NoTocBook();
+      final book = textBook ?? _NoTocBook();
       final state = _loadedState(
         book,
         content: [for (var i = 0; i < 10; i++) 'שורה $i'],
-      ).copyWith(visibleIndices: [line], tableOfContents: deepToc());
+      ).copyWith(visibleIndices: [line], tableOfContents: toc ?? deepToc());
       final bloc = _ExportTextBookBloc(
         state,
         content: [for (var i = 0; i < 10; i++) 'שורה $i'].join('\n'),
@@ -3384,6 +3389,34 @@ void main() {
       // הניווט מעדכן את המיקום, ולכן PageUp חוזר מ-4 לכותרת שלפניה (3).
       await sendAlt(tester, LogicalKeyboardKey.pageUp);
       expect(navigations, [4, 3]);
+    });
+
+    testWidgets('כותרת H1 יחידה בקובץ נשארת כותרת תוכן', (tester) async {
+      final root = TocEntry(text: 'פרק א', index: 2);
+      root.children.add(
+        TocEntry(text: 'סעיף א', index: 4, level: 2, parent: root),
+      );
+      await pumpAtLine(
+        tester,
+        1,
+        toc: [root],
+        textBook: _NoTocBook()..filePath = '/books/test.md',
+      );
+      await sendAlt(tester, LogicalKeyboardKey.digit1);
+      expect(navigations, [2]);
+      await sendAlt(tester, LogicalKeyboardKey.digit1);
+      expect(navigations, [2]);
+    });
+
+    testWidgets('שורש מסד ישן בשורה אפס יכול לשאת שם מקוצר', (tester) async {
+      final root = TocEntry(text: 'שם מקוצר', index: 0);
+      root.children.add(
+        TocEntry(text: 'חלק א', index: 1, level: 2, parent: root),
+      );
+      await pumpAtLine(tester, 2, toc: [root]);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      expect(navigations, [1]);
     });
 
     testWidgets('Alt+1 בשדה קלט אינו גולל את הספר', (tester) async {
