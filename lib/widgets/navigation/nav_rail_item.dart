@@ -122,8 +122,6 @@ class NavRailItem extends StatelessWidget {
     // טולטיפ שחוזר על התווית שמתחת לאייקון מיותר.
     if (!tooltipRepeatsLabel(tooltip, label)) {
       final confineToRail = theme.platform == TargetPlatform.windows;
-      final verticalOffset =
-          TooltipTheme.of(context).verticalOffset ?? AppTokens.spaceLG;
       iconWidget = Tooltip(
         message: tooltip!,
         preferBelow: false,
@@ -132,11 +130,7 @@ class NavRailItem extends StatelessWidget {
             ? BoxConstraints(maxWidth: railWidth - AppTokens.spaceXS)
             : null,
         positionDelegate: confineToRail
-            ? (position) => _railTooltipPosition(
-                position,
-                railWidth: railWidth,
-                verticalOffset: verticalOffset,
-              )
+            ? (position) => _railTooltipPosition(position, railWidth: railWidth)
             : null,
         child: iconWidget,
       );
@@ -238,10 +232,11 @@ class NavRailItem extends StatelessWidget {
 }
 
 /// ממקם את הטולטיפ בתוך רוחב סרגל הניווט כדי שלא יגלוש לשטח התוסף (WebView HWND).
+/// ברוחב הסרגל הקיצור נשבר לכמה שורות, ולכן הבלון ממורכז על הכפתור עצמו —
+/// מעליו או מתחתיו הוא הסתיר את הפריט השכן (#7333).
 Offset _railTooltipPosition(
   TooltipPositionContext position, {
   required double railWidth,
-  required double verticalOffset,
 }) {
   final railLeft = (position.target.dx - railWidth / 2).clamp(
     0.0,
@@ -259,11 +254,7 @@ Offset _railTooltipPosition(
     railLeft,
     maxX,
   );
-  final aboveY =
-      position.target.dy - verticalOffset - position.tooltipSize.height;
-  final belowY = position.target.dy + verticalOffset;
-  final fitsAbove = aboveY >= 0;
-  final y = (fitsAbove ? aboveY : belowY).clamp(
+  final y = (position.target.dy - position.tooltipSize.height / 2).clamp(
     0.0,
     (position.overlaySize.height - position.tooltipSize.height).clamp(
       0.0,
