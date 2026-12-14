@@ -52,18 +52,18 @@ List<DeltaManifest> _chain() => [
 
 void main() {
   group('stepVerification', () {
-    test('everyStep: כל צעד מאמת תוצאה; from רק בצעד הראשון ורק עם סימון', () {
+    test('perTransaction: כל מקטע מאמת; from רק בראשון ורק עם סימון', () {
       final chain = _chain();
       for (var i = 0; i < chain.length; i++) {
         final plain = stepVerification(
-          mode: LibraryChainVerification.everyStep,
+          mode: LibraryChainVerification.perTransaction,
           manifest: chain[i],
           isFirst: i == 0,
           isLast: i == chain.length - 1,
           startsUnverified: false,
         );
         final marked = stepVerification(
-          mode: LibraryChainVerification.everyStep,
+          mode: LibraryChainVerification.perTransaction,
           manifest: chain[i],
           isFirst: i == 0,
           isLast: i == chain.length - 1,
@@ -116,10 +116,10 @@ void main() {
       expect(last.fromHash, isFalse);
     });
 
-    test('המסלול קובע את מדיניות האימות: רשת כל צעד, כונן פעם אחת', () {
+    test('המסלול קובע את מדיניות האימות: רשת לכל מקטע, כונן פעם אחת', () {
       expect(
         LibraryUpdatePipeline.sequential.chainVerification,
-        LibraryChainVerification.everyStep,
+        LibraryChainVerification.perTransaction,
       );
       expect(
         LibraryUpdatePipeline.overlapped.chainVerification,
