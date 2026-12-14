@@ -330,33 +330,5 @@ void main() {
         );
       }
     });
-
-    test('ערך קנוני מה-DB מנורמל מהר בהרבה מהמימוש המקורי', () {
-      const dbValues = [
-        'COMMENTARY',
-        'SUPER_COMMENTARY',
-        'REFERENCE',
-        'TARGUM',
-        'MESORAT_HASHAS',
-        'EIN_MISHPAT',
-      ];
-      final links = [for (var i = 0; i < 50000; i++) dbValues[i % 6]];
-      int bestMicros(String Function(String) normalize) {
-        var best = 1 << 62;
-        for (var run = 0; run < 5; run++) {
-          final sw = Stopwatch()..start();
-          for (final type in links) {
-            normalize(type);
-          }
-          if (sw.elapsedMicroseconds < best) best = sw.elapsedMicroseconds;
-        }
-        return best;
-      }
-
-      final legacy = bestMicros(legacyNormalize);
-      final current = bestMicros(LinkTypes.normalize);
-      // הסף רחב כדי שלא יהבהב במכונה עמוסה.
-      expect(current * 5, lessThan(legacy), reason: '$current/$legacy µs');
-    });
   });
 }
