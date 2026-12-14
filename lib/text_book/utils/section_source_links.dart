@@ -62,6 +62,47 @@ int? sectionSourceLine(
   return null;
 }
 
+/// השורה האחרונה של הסעיף שמתחיל ב-[first]: עד הכותרת הבאה או סוף הספר.
+/// טווח שטרם נטען אינו מאפשר לדעת היכן הסעיף נגמר.
+int? _sectionEndLine(
+  List<String> lines,
+  int first,
+  bool Function(int)? isLineLoaded,
+) {
+  var last = first;
+  for (var line = first + 1; line < lines.length; line++) {
+    if (isLineLoaded?.call(line) == false) return null;
+    if (_nestedHeading.hasMatch(lines[line])) break;
+    last = line;
+  }
+  return last;
+}
+
+/// כותרת מעל כמה פסקאות (למשל דף גמרא מעל דיבורי רש"י) מקשרת לכל הטווח
+/// שהפסקאות מצביעות אליו באותו ספר בסיס, ולא רק ליעד של הפסקה הראשונה.
+Link? _sectionSourceRange(
+  int first,
+  int last,
+  Link? Function(int lineIndex) sourceAt,
+) {
+  final source = _declaredSectionSource(sourceAt(first));
+  if (source == null) return null;
+  var start = source.index2;
+  var end = source.index2End ?? source.index2;
+  for (var line = first + 1; line <= last; line++) {
+    final link = _declaredSectionSource(sourceAt(line));
+    if (link == null || link.targetIdentityKey != source.targetIdentityKey) {
+      continue;
+    }
+    if (link.index2 < start) start = link.index2;
+    final linkEnd = link.index2End ?? link.index2;
+    if (linkEnd > end) end = linkEnd;
+  }
+  return start == source.index2 && end == (source.index2End ?? source.index2)
+      ? source
+      : source.withTargetRange(start, end);
+}
+
 /// מוסיף קישור רק לתווית החלוקה, אחרי הזרקת העוגנים שמודדים את המקור.
 String decorateSectionSource({
   required String html,
@@ -78,9 +119,12 @@ String decorateSectionSource({
     marker: marker,
     isLineLoaded: isLineLoaded,
   );
-  final source = sourceLine == null
+  final sourceEnd = sourceLine == null || marker?.isNotEmpty == true
+      ? sourceLine
+      : _sectionEndLine(lines, sourceLine, isLineLoaded);
+  final source = sourceLine == null || sourceEnd == null
       ? null
-      : _declaredSectionSource(sourceAt(sourceLine));
+      : _sectionSourceRange(sourceLine, sourceEnd, sourceAt);
   final url = source == null
       ? null
       : Uri(
@@ -89,6 +133,7 @@ String decorateSectionSource({
           queryParameters: {
             'sourceBook': sourceBookKey,
             'sourceLine': '$sourceLine',
+            if (sourceEnd != sourceLine) 'sourceEnd': '$sourceEnd',
             'sourceTarget': source.contentIdentityKey,
           },
         ).toString();
@@ -122,7 +167,10 @@ Link? sectionSourceLinkFromUrl(
   }
   final line = int.tryParse(uri.queryParameters['sourceLine'] ?? '');
   if (line == null || line < 0) return null;
-  final link = _declaredSectionSource(sourceAt(line));
+  final endText = uri.queryParameters['sourceEnd'];
+  final end = endText == null ? line : int.tryParse(endText);
+  if (end == null || end < line) return null;
+  final link = _sectionSourceRange(line, end, sourceAt);
   return link?.contentIdentityKey == uri.queryParameters['sourceTarget']
       ? link
       : null;
