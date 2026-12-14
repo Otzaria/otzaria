@@ -1,8 +1,9 @@
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
-    show SuperListView;
+    show SuperSliverList;
 import 'package:flutter/services.dart';
 import 'package:otzaria/library/models/catalog_order.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -10,6 +11,8 @@ import 'package:otzaria/library/view/grid_items.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/search_catalogue_order_helper.dart';
+import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
@@ -18,7 +21,7 @@ import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 
 /// עץ ניווט תוצאות החיפוש בעיצוב מסך הספרייה ([library_browser.dart]),
-/// בנוי מ-[NavTreeTile]. העץ משוטח לרשימת שורות ומרונדר ב-SuperListView.builder
+/// בנוי מ-[NavTreeTile]. העץ משוטח לרשימת שורות ומרונדר ב-[SuperSliverList]
 /// (בנייה עצלה) — כמו במסך הספרייה, למניעת קיפאון בגלילה ובסינון.
 ///
 /// נשלט (controlled): כל הנתונים והפעולות מוזרקים; הרכיב חסר-state.
@@ -140,18 +143,63 @@ class SearchNavigationTree extends StatelessWidget {
     if (filterQuery.length >= 2) {
       return _buildFilteredBookList(context);
     }
-    // שיטוח לשורות + SuperListView.builder: בנייה מוקדמת של כל העץ מקפיאה את
+    // שיטוח לשורות + SuperSliverList: בנייה מוקדמת של כל העץ מקפיאה את
     // הגלילה, ו-ListView בונה בקפיצה בפס הגלילה כל שורה שבדרך (#4766).
     final rows = _flattenRows();
-    return NavTreeFocusGroup(
-      child: SuperListView.builder(
-        padding: kNavTreeListPadding,
-        itemCount: rows.length,
-        itemBuilder: (context, index) =>
-            _buildFlatRow(context, rows[index], rows),
+    return _buildList(
+      header: ColoredBox(
+        color: AppSurfaces.navPanelBackground(context),
+        child: Padding(
+          padding: EdgeInsets.only(top: kNavTreeListPadding.top),
+          child: _buildFlatRow(context, rows.first, rows),
+        ),
       ),
+      itemCount: rows.length - 1,
+      itemBuilder: (context, index) =>
+          _buildFlatRow(context, rows[index + 1], rows),
     );
   }
+
+  // אותו אזור גלילה בשני המצבים שומר את המיקום כשמקלידים באיתור ספר.
+  Widget _buildList({
+    Widget? header,
+    required int itemCount,
+    required NullableIndexedWidgetBuilder itemBuilder,
+  }) => NavTreeFocusGroup(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        // שומרים מקום לכותרת שעשויה להישבר לשתי שורות ולשורת תוצאה.
+        // בחלונית נמוכה גוללים גם את הכותרת כדי שכל הפעולות יישארו נגישות.
+        final textScale =
+            MediaQuery.textScalerOf(context).scale(AppTokens.fontMD) /
+            AppTokens.fontMD;
+        final minPinnedHeight =
+            3 * AppDensity.minTapTarget(context) * math.max(1.0, textScale);
+        final pinHeader = constraints.maxHeight >= minPinnedHeight;
+        return CustomScrollView(
+          semanticChildCount: itemCount,
+          slivers: [
+            if (header != null)
+              if (pinHeader)
+                PinnedHeaderSliver(child: header)
+              else
+                SliverToBoxAdapter(child: header),
+            SliverPadding(
+              padding: header == null
+                  ? kNavTreeListPadding
+                  : kNavTreeListPadding.copyWith(top: 0),
+              sliver: SuperSliverList(
+                delegate: SliverChildBuilderDelegate(
+                  itemBuilder,
+                  childCount: itemCount,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 
   // ── שיטוח העץ ───────────────────────────────────────────────────────────────
 
@@ -629,15 +677,12 @@ class SearchNavigationTree extends StatelessWidget {
       );
     }
 
-    return NavTreeFocusGroup(
-      child: SuperListView.builder(
-        padding: kNavTreeListPadding,
-        itemCount: matches.length,
-        itemBuilder: (context, index) {
-          final match = matches[index];
-          return _buildBook(context, match.book, match.facet, match.count, 0);
-        },
-      ),
+    return _buildList(
+      itemCount: matches.length,
+      itemBuilder: (context, index) {
+        final match = matches[index];
+        return _buildBook(context, match.book, match.facet, match.count, 0);
+      },
     );
   }
 }
@@ -789,7 +834,7 @@ class SearchTreeExtraBook {
 
 enum _FlatRowKind { rootHeader, category, book, extraCategory, extraBook }
 
-/// שורה משוטחת אחת ברשימת הניווט (לבנייה עצלה ב-SuperListView.builder).
+/// שורה משוטחת אחת ברשימת הניווט (לבנייה עצלה ב-[SuperSliverList]).
 /// [isGroupStart]/[isGroupEnd] מסמנים גבולות קבוצה עליונה — לעיצוב הכרטיס
 /// המקובץ (פינות מעוגלות בקצוות ומפריד בין שורות), כמו במסך הספרייה.
 class _FlatRow {
