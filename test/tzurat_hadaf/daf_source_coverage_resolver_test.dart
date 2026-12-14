@@ -105,6 +105,33 @@ void main() {
       DafElement(classes: ['line'], runs: [DafRun(stem, const [])]),
     ],
   );
+  test(
+    'another tractate in the range brings its own book protection',
+    () async {
+      final library = await fixture(level: 2);
+      final policy = DafOutputPolicy(
+        const DafSourceCoverage({}),
+        currentLibrary: () => library,
+      );
+      final tract = await policy.includeTractBook('Covered source');
+      expect(tract.maxPrintSegments, isNotNull);
+      expect(policy.protection.allowsPdfExport, isFalse);
+      expect(policy.protection.bannerText, 'original credit');
+      await expectLater(policy.includeTractBook('missing'), throwsStateError);
+
+      final free = await fixture(level: 0);
+      final unrestricted = DafOutputPolicy(
+        const DafSourceCoverage({}),
+        currentLibrary: () => free,
+      );
+      expect(
+        (await unrestricted.includeTractBook('Covered source'))
+            .maxPrintSegments,
+        isNull,
+      );
+    },
+  );
+
   test('an output operation cannot mix library snapshots across sources or release after replacement', () async {
     final first = await fixture(level: 0);
     final replacement = await fixture(level: 2);

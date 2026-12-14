@@ -237,6 +237,28 @@ class DafOutputPolicy {
     protection = combineDafOutputProtection(protection, selectedProtection);
   }
 
+  /// הגנת ספר המסכת [title] שבטווח ההדפסה, כמו [includeSelectedBook] לספר הנבחר.
+  /// כמה ספרים באותה כותרת — ההגנה המחמירה, וכל הקרדיטים.
+  Future<BookProtection> includeTractBook(String title) async {
+    assertCurrentLibrary();
+    final repository = _repository;
+    if (repository == null) throw StateError('Tract book unavailable');
+    final tables = await (_tables ??= _readTables(repository));
+    final db = await repository.database.database;
+    final books = db.select('SELECT id FROM book WHERE title=?', [title]);
+    if (books.isEmpty) throw StateError('Tract book unavailable');
+    var result = BookProtection.none;
+    for (final row in books) {
+      result = combineDafOutputProtection(
+        result,
+        _bookProtection(row['id'] as int, tables),
+      );
+    }
+    assertCurrentLibrary();
+    protection = combineDafOutputProtection(protection, result);
+    return result;
+  }
+
   final _lines = <int, Set<int>>{};
   final _policies = <int, BookProtection>{};
   final _resolved = <(int, String, int, int, String), BookProtection>{};
