@@ -281,16 +281,28 @@ void main() {
     });
 
     test('בלוק עם רווחים בלבד → מטופל כריק', () {
-      expect(
-        () => _buildArchive(const [
+      final emptyXml = _readArchiveFile(
+        _buildArchive(const [PrintBlock(kind: PrintBlockKind.text, text: '')]),
+        'word/document.xml',
+      );
+      final xml = _readArchiveFile(
+        _buildArchive(const [
           PrintBlock(kind: PrintBlockKind.text, text: '   \t  '),
         ]),
-        returnsNormally,
+        'word/document.xml',
       );
+      // בדיוק כמו בלוק ריק: פסקת BodyRtl ריקה, בלי הרווחים עצמם.
+      expect(xml, emptyXml);
+      expect(xml, isNot(contains('\t')));
     });
 
-    test('רשימת בלוקים ריקה לא קורסת', () {
-      expect(() => _buildArchive(const []), returnsNormally);
+    test('רשימת בלוקים ריקה מייצרת מסמך עם כותרת ופסקת רווח בלבד', () {
+      final xml = _readArchiveFile(
+        _buildArchive(const []),
+        'word/document.xml',
+      );
+      expect('<w:pStyle w:val="Title"/>'.allMatches(xml), hasLength(1));
+      expect('<w:pStyle w:val="BodyRtl"/>'.allMatches(xml), hasLength(1));
     });
   });
 
