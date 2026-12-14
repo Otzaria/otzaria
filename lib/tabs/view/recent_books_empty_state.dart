@@ -20,10 +20,11 @@ import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/text/app_section_label.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
 /// הספרים האחרונים לפי זהות הספר ולא לפי מספר המקומות ששמורים בהיסטוריה.
-List<Bookmark> recentReadingBooks(List<Bookmark> history, {int limit = 4}) {
+List<Bookmark> recentReadingBooks(Iterable<Bookmark> history, {int limit = 4}) {
   final result = <Bookmark>[];
   final seen = <String>{};
   if (limit <= 0) return result;
@@ -71,8 +72,17 @@ class RecentBooksEmptyState extends StatelessWidget {
 
     return BlocBuilder<HistoryBloc, HistoryState>(
       builder: (context, state) {
+        final scope = WorkspaceScope.of(context, listen: true);
         final recent = state is HistoryLoaded
-            ? recentReadingBooks(state.history, limit: maxBooks)
+            ? recentReadingBooks(
+                state.history.where(
+                  (b) => scope.isVisible(
+                    b.workspaceId,
+                    legacyName: b.workspaceName,
+                  ),
+                ),
+                limit: maxBooks,
+              )
             : <Bookmark>[];
 
         return OtzariaEmptyState(

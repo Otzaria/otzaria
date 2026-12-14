@@ -36,6 +36,7 @@ import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/lists/items_list_view.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 /// משחזר אפשרויות חיפוש שההיסטוריה שומרת תמיד פר-מילה. אפשרויות אחידות
 /// מוחזרות למצב הגלובלי — אחרת הצ'יפים בדיאלוג העריכה מוצגים כבויים למרות
@@ -103,7 +104,6 @@ class _HistoryViewState extends State<HistoryView> {
   final _searchDisplays = <Object, ({String? subtitle, String? tooltip})>{};
   Library? _library;
   Library? _scopeTreeRequestedFor;
-  String? _selectedWorkspace;
   final FocusNode _searchFocusNode = FocusNode();
   late final HistoryLocationResolver _locations;
 
@@ -119,53 +119,11 @@ class _HistoryViewState extends State<HistoryView> {
     if (mounted) setState(() {});
   }
 
-  /// קאש למפתחות הקיבוץ — נמנע מחישוב run-length encoding בכל קריאה ל-build
-  /// כשרשימת ההיסטוריה לא משתנה.
-  List<dynamic>? _cachedHistoryForRunKeys;
-  Map<dynamic, String>? _cachedRunKeys;
-
   @override
   void dispose() {
     _locations.dispose();
     _searchFocusNode.dispose();
     super.dispose();
-  }
-
-  Map<dynamic, String> _getRunKeys(List<dynamic> history) {
-    if (identical(_cachedHistoryForRunKeys, history)) return _cachedRunKeys!;
-    final runKeys = _computeRunKeys(history);
-    _cachedHistoryForRunKeys = history;
-    _cachedRunKeys = runKeys;
-    return runKeys;
-  }
-
-  List<String> _workspaceNames(List<dynamic> history) {
-    return history
-        .map((item) => item.workspaceName)
-        .whereType<String>()
-        .toSet()
-        .toList()
-      ..sort();
-  }
-
-  String? _effectiveSelectedWorkspace(List<String> workspaceNames) {
-    final selectedWorkspace = _selectedWorkspace;
-    if (selectedWorkspace == null) {
-      return null;
-    }
-    if (workspaceNames.contains(selectedWorkspace)) {
-      return selectedWorkspace;
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _selectedWorkspace == null) {
-        return;
-      }
-      setState(() {
-        _selectedWorkspace = null;
-      });
-    });
-    return null;
   }
 
   void _openBook(
@@ -197,15 +155,19 @@ class _HistoryViewState extends State<HistoryView> {
   /// מחיקת כל ההיסטוריה. פעולה בלתי הפיכה ולכן מאושרת בדיאלוג אזהרה.
   Future<void> _clearAllHistory(BuildContext context) async {
     final bloc = context.read<HistoryBloc>();
+    final scope = WorkspaceScope.of(context);
     final confirmed = await showWarningDialog(
       context: context,
       title: 'למחוק את כל ההיסטוריה?',
-      content: 'כל רשומות ההיסטוריה יימחקו.',
+      content: scope.activeId == null
+          ? 'כל רשומות ההיסטוריה יימחקו.'
+          : 'יימחקו רשומות הקריאה של שולחן העבודה הנבחר, '
+                'רשומות הקריאה המשותפות והיסטוריית החיפוש.',
       subtitle: 'לא ניתן לשחזר היסטוריה שנמחקה.',
       confirmText: 'מחק',
     );
     if (confirmed != true) return;
-    bloc.add(ClearHistory());
+    bloc.add(ClearHistory(scope: scope));
     UiSnack.show(NotesMessages.allHistoryDeleted);
   }
 
@@ -245,53 +207,22 @@ class _HistoryViewState extends State<HistoryView> {
           );
         }
 
-        _locations.prepare(state.history);
-        final workspaceNames = _workspaceNames(state.history);
-        final effectiveSelectedWorkspace = _effectiveSelectedWorkspace(
-          workspaceNames,
-        );
-        final runKeys = _getRunKeys(state.history);
+        final scope = WorkspaceScope.of(context, listen: true);
+        bool isVisible(Bookmark bookmark) =>
+            bookmark.isSearch ||
+            scope.isVisible(
+              bookmark.workspaceId,
+              legacyName: bookmark.workspaceName,
+            );
+        _locations.prepare(state.history.where(isVisible));
 
         return Column(
           children: [
-            if (workspaceNames.length > 1)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8.0,
-                  vertical: 4.0,
-                ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: Wrap(
-                    spacing: AppTokens.spaceSM,
-                    children: workspaceNames.map((name) {
-                      final selected = effectiveSelectedWorkspace == name;
-                      return FilterChip(
-                        label: Text(name),
-                        selected: selected,
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (_) {
-                          setState(() {
-                            _selectedWorkspace = selected ? null : name;
-                          });
-                          _searchFocusNode.requestFocus();
-                        },
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ),
             Expanded(
               child: ItemsListView(
                 searchFocusNode: _searchFocusNode,
                 items: state.history,
-                additionalFilter: effectiveSelectedWorkspace == null
-                    ? null
-                    : (item) =>
-                          item.workspaceName == effectiveSelectedWorkspace,
-                groupKeyBuilder: (item) => runKeys[item] ?? '',
-                groupTitleBuilder: (item) => item.workspaceName as String?,
-                groupWhileSearching: false,
+                additionalFilter: (item) => isVisible(item as Bookmark),
                 searchAliasesBuilder: bookmarkSearchAliases,
                 searchTitleBuilder: bookmarkSearchTitle,
                 searchKeyBuilder: (item) {
@@ -418,7 +349,12 @@ class _HistoryViewState extends State<HistoryView> {
                   );
                 },
                 onDelete: (ctx, originalIndex) {
-                  ctx.read<HistoryBloc>().add(RemoveHistory(originalIndex));
+                  ctx.read<HistoryBloc>().add(
+                    RemoveHistory(
+                      originalIndex,
+                      bookmark: state.history[originalIndex],
+                    ),
+                  );
                   UiSnack.show(NotesMessages.historyEntryDeleted);
                 },
                 onClearAll: _clearAllHistory,
@@ -531,24 +467,5 @@ class _HistoryViewState extends State<HistoryView> {
     ScopeTree.fromLibraryAsync(library).then((_) {
       if (mounted && identical(library, _library)) setState(() {});
     });
-  }
-
-  /// קיבוץ לפי ריצות רציפות של אותו שולחן עבודה (run-length encoding).
-  /// שולחן A שמופיע פעמיים לא-רציפות יקבל שתי קבוצות נפרדות.
-  static Map<dynamic, String> _computeRunKeys(List<dynamic> history) {
-    final runKeys = Map<dynamic, String>.identity();
-    bool isFirst = true;
-    String? lastWorkspace;
-    int runIndex = 0;
-    for (final item in history) {
-      final ws = item.workspaceName as String?;
-      if (isFirst || ws != lastWorkspace) {
-        runIndex++;
-        lastWorkspace = ws;
-        isFirst = false;
-      }
-      runKeys[item] = '${ws ?? ''}_$runIndex';
-    }
-    return runKeys;
   }
 }

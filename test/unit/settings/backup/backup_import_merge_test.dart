@@ -15,11 +15,15 @@ void main() {
     String title = 'ספר א',
     String? label,
     bool isSearch = false,
+    String? workspaceId,
+    String? workspaceName,
   }) => Bookmark.fromJson({
     'ref': ref,
     'index': index,
     'isSearch': isSearch,
     'label': label,
+    'workspaceId': ?workspaceId,
+    'workspaceName': ?workspaceName,
     'book': {'title': title, 'type': 'TextBook'},
   });
 
@@ -89,6 +93,49 @@ void main() {
       expect(result.merged.first.ref, 'מקומי 0');
       expect(result.merged.last.ref, 'מיובא');
       expect(result.merged.any((item) => item.ref == 'מקומי 199'), isFalse);
+    });
+
+    test('התקרה נספרת לכל שולחן בנפרד', () {
+      final local = [
+        for (var i = 0; i < BackupImportMerge.maxHistory; i++)
+          bookmark(ref: 'א$i', title: 'א$i', workspaceId: 'a'),
+        bookmark(ref: 'ב', title: 'ב', workspaceId: 'b'),
+      ];
+      final incoming = [
+        bookmark(ref: 'מיובא', title: 'מיובא', workspaceId: 'a'),
+        bookmark(ref: 'מיובא ב', title: 'מיובא ב', workspaceId: 'b'),
+      ];
+
+      final result = BackupImportMerge.mergeHistory(local, incoming);
+
+      expect(result.added, 2);
+      expect(result.merged.where((b) => b.workspaceId == 'a'), hasLength(200));
+      expect(result.merged.where((b) => b.workspaceId == 'b'), hasLength(2));
+      expect(result.merged.any((b) => b.ref == 'א199'), isFalse);
+      expect(result.merged.any((b) => b.ref == 'ב'), isTrue);
+    });
+
+    test('ייבוא לפי שם שולחן ישן משמר רשומות בשם אחר ובמזהה זהה לשם', () {
+      final local = [
+        for (var i = 0; i < BackupImportMerge.maxHistory; i++)
+          bookmark(title: 'א$i', workspaceName: 'א'),
+        bookmark(title: 'ב', workspaceName: 'ב'),
+        bookmark(title: 'מזהה א', workspaceId: 'א'),
+      ];
+      final result = BackupImportMerge.mergeHistory(local, [
+        bookmark(title: 'מיובא', workspaceName: 'א'),
+      ]);
+
+      expect(
+        result.merged.where((b) => b.workspaceName == 'א'),
+        hasLength(200),
+      );
+      expect(
+        result.merged.map((b) => b.book.title),
+        containsAll(['ב', 'מזהה א']),
+      );
+      expect(result.merged.any((b) => b.book.title == 'א199'), isFalse);
+      expect(result.added, 1);
     });
 
     test('סימניית חיפוש מזוהה לפי טקסט החיפוש', () {
