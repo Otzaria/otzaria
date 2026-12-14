@@ -32,6 +32,7 @@ import 'package:otzaria/text_book/view/reader_export_actions.dart'
 import 'package:otzaria/text_book/view/reader_print_actions.dart'
     show showPrintingScreen;
 import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 
 import '../models/daf_reader_actions.dart';
 import '../models/fixed_page_session.dart';
@@ -432,6 +433,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               margin,
               identityHashCode(job.style),
               printProfile,
+              DivineNamesRepository.instance.generation.value,
             ),
             build: (checked) => buildDafPrintPdf(
               pages: pages,
