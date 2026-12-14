@@ -90,6 +90,29 @@ bool isDuplicateChapterChild(
       normalizedPreview.startsWith(normalizedChapter);
 }
 
+/// הטקסט המלא של הקטע (שורות [start] עד [end]) לריחוף בעץ הקטעים (#7094).
+/// בלי תגיות, שורה לכל שורת מקור, ונחתך רק אחרי [maxChars] תווים.
+@visibleForTesting
+String sectionFullText(
+  List<String> content,
+  int start,
+  int end, {
+  int maxChars = 2000,
+}) {
+  final lines = <String>[];
+  for (var i = start; i <= end && i < content.length; i++) {
+    final plain = utils
+        .stripHtmlIfNeeded(content[i])
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (plain.isNotEmpty) lines.add(plain);
+  }
+  final text = lines.join('\n');
+  if (text.length <= maxChars) return text;
+  final lastSpace = text.lastIndexOf(' ', maxChars);
+  return '${text.substring(0, lastSpace > 0 ? lastSpace : maxChars)}…';
+}
+
 String _previewForChild(TocEntry child, List<String> content) {
   final textFromContent = child.index < content.length
       ? content[child.index]
@@ -1385,6 +1408,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                   child: _buildSubItem(
                     context,
                     text: item.text!,
+                    fullText: item.fullText,
                     isSelected: item.isSelected,
                     onTap: item.onTap!,
                     isAllChapter: item.isAllChapter,
@@ -1474,9 +1498,13 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
           final child = chapter.children[i];
           final preview = _previewForChild(child, content);
           if (preview.isEmpty) continue;
+          final end = i + 1 < chapter.children.length
+              ? chapter.children[i + 1].index - 1
+              : chapterEndLineIndex(allChapters, chapter, content.length);
           items.add(
             _TocListItem.subItem(
               text: preview,
+              fullText: sectionFullText(content, child.index, end),
               isSelected:
                   (isSelectionContext && _selectedVerseIdx == i) ||
                   _isSubItemInMulti(i, chapter, allChapters),
@@ -1509,6 +1537,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
         items.add(
           _TocListItem.subItem(
             text: preview,
+            fullText: sectionFullText(content, lineIndex, lineIndex),
             isSelected:
                 (isSelectionContext && _selectedVerseIdx == i) ||
                 _isSubItemInMulti(i, chapter, allChapters),
@@ -1571,10 +1600,15 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     required String text,
     required bool isSelected,
     required VoidCallback onTap,
+    String? fullText,
     bool isAllChapter = false,
   }) {
     return NavTreeTile.book(
       title: text,
+      // ריחוף מציג את כל הקטע, כשהשורה מציגה רק את תחילתו (#7094).
+      titleTooltip: fullText == null || fullText.isEmpty || fullText == text
+          ? null
+          : fullText,
       level: 1,
       isSelected: isSelected,
       icon: isAllChapter
@@ -1589,6 +1623,9 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
 class _TocListItem {
   final TocEntry? chapter;
   final String? text;
+
+  /// הטקסט המלא של תת-פריט, לריחוף (#7094).
+  final String? fullText;
   final bool isSelected;
   final bool isAllChapter;
   final VoidCallback? onTap;
@@ -1599,6 +1636,7 @@ class _TocListItem {
 
   const _TocListItem.header(this.text)
     : chapter = null,
+      fullText = null,
       isSelected = false,
       isAllChapter = false,
       onTap = null,
@@ -1606,6 +1644,7 @@ class _TocListItem {
 
   const _TocListItem.chapter(this.chapter)
     : text = null,
+      fullText = null,
       isSelected = false,
       isAllChapter = false,
       onTap = null,
@@ -1615,6 +1654,7 @@ class _TocListItem {
     required this.text,
     required this.isSelected,
     required this.onTap,
+    this.fullText,
     this.isAllChapter = false,
   }) : chapter = null,
        isHeader = false;

@@ -51,6 +51,10 @@ class NavTreeTile extends StatelessWidget {
   /// מאפשר להציג רמז בריחוף כשהשורה עצמה מטפלת בלחיצה ארוכה.
   final TooltipTriggerMode? titleTooltipTriggerMode;
 
+  /// טקסט מלא שמוצג בריחוף על הכותרת גם כשהיא לא נחתכת — למשל כשהכותרת
+  /// היא רק תחילת הקטע.
+  final String? titleTooltip;
+
   final String? subtitle;
 
   /// רמת ההזחה (0 = שורש).
@@ -102,6 +106,7 @@ class NavTreeTile extends StatelessWidget {
     required this.title,
     required this.level,
     this.titleTooltipTriggerMode,
+    this.titleTooltip,
     this.subtitle,
     this.isSelected = false,
     this.isExpanded = false,
@@ -159,6 +164,7 @@ class NavTreeTile extends StatelessWidget {
     Key? key,
     required String title,
     required int level,
+    String? titleTooltip,
     String? subtitle,
     bool isSelected = false,
     int? count,
@@ -172,6 +178,7 @@ class NavTreeTile extends StatelessWidget {
     return NavTreeTile(
       key: key,
       title: title,
+      titleTooltip: titleTooltip,
       level: level,
       indentPerLevel: indentPerLevel,
       subtitle: subtitle,
@@ -234,6 +241,32 @@ class NavTreeTile extends StatelessWidget {
 
   static const double iconBoxSize = 26;
   static const double iconContentSize = 14;
+
+  /// הכותרת בשורה אחת. עם [titleTooltip] הריחוף מציג אותו תמיד (#7094);
+  /// בלעדיו — את הכותרת המלאה רק כשהיא נחתכת.
+  Widget _titleText(TextStyle style) {
+    final tooltip = titleTooltip;
+    if (tooltip == null) {
+      return OverflowTooltipText(
+        text: title,
+        maxLines: 1,
+        triggerMode: titleTooltipTriggerMode,
+        style: style,
+      );
+    }
+    return Tooltip(
+      message: tooltip,
+      triggerMode: titleTooltipTriggerMode,
+      waitDuration: const Duration(milliseconds: 300),
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      ),
+    );
+  }
 
   /// קופסת האייקון התקנית של שורת העץ — ל-[leading] מותאם שתוכנו אינו
   /// [IconData] (למשל לוגו או תמונה).
@@ -315,11 +348,8 @@ class NavTreeTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      OverflowTooltipText(
-                        text: title,
-                        maxLines: 1,
-                        triggerMode: titleTooltipTriggerMode,
-                        style: AppTextStyles.settingTitle.copyWith(
+                      _titleText(
+                        AppTextStyles.settingTitle.copyWith(
                           fontWeight: isSelected ? FontWeight.w700 : fontWeight,
                           color: cs.onSurface,
                           fontSize: AppTokens.fontMD,
