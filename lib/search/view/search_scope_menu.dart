@@ -226,6 +226,18 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
 
   void _onTextChanged() => setState(() {});
 
+  /// לחיצה על השדה או על ▾ כשהתפריט פתוח סוגרת אותו, כמו תפריט נפתח רגיל;
+  /// כשיש טקסט סינון הלחיצה רק ממקמת את הסמן. השדה שומר על הפוקוס, ולכן
+  /// לחיצה נוספת פותחת שוב כאן ולא דרך _onFocusChanged. בלחיצה הראשונה
+  /// הפוקוס עוד לא הגיע (הוא מתעדכן אחרי onTap), והפתיחה נשארת ל-_onFocusChanged.
+  void _onFieldTap() {
+    if (_portal.isShowing) {
+      if (_searchController.text.isEmpty) _portal.hide();
+    } else if (_fieldFocus.hasFocus && _library != null) {
+      _portal.show();
+    }
+  }
+
   Future<void> _saveCurrentScope() async {
     // התפריט נסגר לפני הדיאלוג — לחיצה בדיאלוג נחשבת "מחוץ לתפריט".
     _close();
@@ -392,6 +404,7 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
         child: RtlTextField(
           controller: _searchController,
           focusNode: _fieldFocus,
+          onTap: _onFieldTap,
           enabled: enabled,
           style: const TextStyle(fontSize: 14),
           decoration: InputDecoration(
