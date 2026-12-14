@@ -789,7 +789,6 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'הצג עוד הערות': 'Show more notes',
     'הצג פריטים במרווחים נוחים ללחיצה': 'Show items with comfortable spacing',
     'הצג רק מוסתרים': 'Show hidden only',
-    'הצג רק מפרש אחד (נשמר לספר)': 'Show only one commentator (saved for this book)',
     'הצג רשימה': 'Show List',
     'הצג תמיד': 'Always Show',
     'הצג תצוגה מקדימה': 'Show Preview',

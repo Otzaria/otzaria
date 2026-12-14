@@ -55,7 +55,6 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/book_common/view/book_source_dialog.dart';
 import 'package:otzaria/book_common/utils/default_commentators.dart';
 import 'package:otzaria/utils/ui/commentary_pane_policy.dart';
-import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
 import 'package:otzaria/models/links.dart' as otz_links;
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/services/commentary_service.dart';
@@ -432,8 +431,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   // Local UI state that syncs with Bloc
   int _rightPaneInitialTabIndex = 0;
   int _currentRightPaneTabIndex = 0;
-  int _commentarySelectionRequestId = 0;
-  CommentaryScrollRequest? _expandCommentatorRequest;
 
   final ValueNotifier<int> _openFilterRequest = ValueNotifier<int>(0);
 
@@ -1111,13 +1108,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     );
   }
 
-  void _setActiveCommentators(List<String> updated, {String? expand}) {
-    _expandCommentatorRequest = expand == null
-        ? null
-        : CommentaryScrollRequest(
-            title: expand,
-            requestId: ++_commentarySelectionRequestId,
-          );
+  void _setActiveCommentators(List<String> updated) {
     applyPdfCommentatorSelection(
       activeCommentators: widget.tab.activeCommentators,
       updated: updated.toSet(),
@@ -1165,15 +1156,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     List<AppContextMenuEntry> buildCommentatorChildren() =>
         buildCommentatorsContextMenuChildren(
           sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
-          selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
           getActiveCommentators: () => widget.tab.activeCommentators,
           availableCommentators: relevantCommentators,
           commentatorGroups: _commentatorGroups,
           // Every change opens the pane, as the PDF has no inline commentaries.
           onCommentatorsChanged: (updated, {required isAdding}) =>
               _setActiveCommentators(updated),
-          onSelectOnlyCommentator: (title) =>
-              _setActiveCommentators([title], expand: title),
           onOpenPane: shouldShowOpenPaneEntry ? _openCommentaryPane : null,
           onSelectMultiple: shouldShowSelectEntry
               ? _openCommentatorsFilter
@@ -5235,7 +5223,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       onReanchorNote: _beginPersonalNoteReanchor,
       visiblePdfPages: _visiblePersonalNotePages(),
       openFilterRequest: _openFilterRequest,
-      expandCommentatorRequest: _expandCommentatorRequest,
       tab: widget.tab,
       linksCount: widget.tab.links.length,
       linksLoading: _linksLoading,
