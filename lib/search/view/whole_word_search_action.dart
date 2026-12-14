@@ -17,11 +17,11 @@ Widget wholeWordSearchAction({
         : OtzariaIcons.alef_mix_24_regular,
     onPressed: onToggle,
     tooltip: wholeWord
-        ? context.settingsText('מחפש מילים שלמות בלבד')
+        ? context.settingsText('מחפש מילים שלמות בלבד.')
         : [
-            context.settingsText('מחפש גם חלק ממילה — לחץ למילים שלמות'),
+            context.settingsText('מחפש גם חלק ממילה — לחץ למילים שלמות.'),
             context.settingsText(
-              'רווח בסוף מחפש סוף מילה, רווח בהתחלה מחפש תחילת מילה',
+              'רווח בסוף מחפש סוף מילה, רווח בהתחלה מחפש תחילת מילה.',
             ),
           ].join('\n'),
     color: wholeWord ? Theme.of(context).colorScheme.primary : null,

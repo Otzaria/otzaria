@@ -101,7 +101,7 @@ Future<void> _pumpPane(WidgetTester tester) async {
   await tester.pump();
 }
 
-const _wholeWordTooltip = 'מחפש מילים שלמות בלבד';
+const _wholeWordTooltip = 'מחפש מילים שלמות בלבד.';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

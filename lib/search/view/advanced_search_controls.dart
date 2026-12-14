@@ -375,8 +375,8 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
     return AppTogglePill(
       label: 'חלופות שמורות',
       tooltip: enabled
-          ? 'החיפוש יורחב במילים החילופיות שנשמרו עבור מילות השאילתה'
-          : 'הפעל כדי להרחיב את החיפוש במילים החילופיות שנשמרו',
+          ? 'החיפוש יורחב במילים החילופיות שנשמרו עבור מילות השאילתה.'
+          : 'הפעל כדי להרחיב את החיפוש במילים החילופיות שנשמרו.',
       value: enabled,
       onChanged: (value) {
         setState(() {
@@ -393,8 +393,8 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
     return AppTogglePill(
       label: 'זהה לכל המילים',
       tooltip: useGlobal
-          ? 'ההגדרות חלות על כל המילים בשאילתה ולא משתנות בעת שינוי המילים'
-          : 'ההגדרות נשמרות לכל מילה בנפרד',
+          ? 'ההגדרות חלות על כל המילים בשאילתה ולא משתנות בעת שינוי המילים.'
+          : 'ההגדרות נשמרות לכל מילה בנפרד.',
       value: useGlobal,
       onChanged: (value) {
         _useGlobalSearchOptions.value = value;
