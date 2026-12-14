@@ -482,7 +482,7 @@ void main() {
       WidgetTester tester,
       Workspace active,
       Workspace other, {
-      WorkspaceDeleteCleanup? cleanup,
+      WorkspaceDeleteSummary summary = const WorkspaceDeleteSummary(),
     }) async {
       final workspaceBloc = _TestWorkspaceBloc(
         WorkspaceState(
@@ -490,6 +490,7 @@ void main() {
           isLoading: false,
           activeWorkspaceId: active.id,
         ),
+        deletionSummary: summary,
       );
       final tabsBloc = _TestTabsBloc(TabsState.initial());
       final navigationBloc = _TestNavigationBloc(
@@ -512,11 +513,9 @@ void main() {
             BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<NavigationBloc>.value(value: navigationBloc),
           ],
-          child: MaterialApp(
-            locale: const Locale('he', 'IL'),
-            home: Scaffold(
-              body: WorkspaceSwitcherDialog(cleanup: cleanup ?? _FakeCleanup()),
-            ),
+          child: const MaterialApp(
+            locale: Locale('he', 'IL'),
+            home: Scaffold(body: WorkspaceSwitcherDialog()),
           ),
         ),
       );
@@ -571,15 +570,21 @@ void main() {
       expect(find.text('למחוק את שולחן העבודה?'), findsOneWidget);
     });
 
-    testWidgets('אישור המחיקה מציג מה יועבר ומה יימחק, ומריץ את הניקוי', (
+    testWidgets('אישור המחיקה מציג מה יועבר ומה יימחק ושולח את בקשת המחיקה', (
       tester,
     ) async {
       final active = Workspace(name: 'פעיל', tabs: const []);
       final other = Workspace(name: 'אחר', tabs: const []);
-      final cleanup = _FakeCleanup(
-        const WorkspaceDeleteSummary(bookmarks: 3, groups: 1, history: 5),
+      final bloc = await pumpDialog(
+        tester,
+        active,
+        other,
+        summary: const WorkspaceDeleteSummary(
+          bookmarks: 3,
+          groups: 1,
+          history: 5,
+        ),
       );
-      final bloc = await pumpDialog(tester, active, other, cleanup: cleanup);
       await tester.tap(
         find.descendant(
           of: card('אחר'),
@@ -599,20 +604,22 @@ void main() {
 
       await tester.tap(find.text('מחק'));
       await tester.pumpAndSettle();
-      expect(cleanup.runs, [(other.id, active.id)]);
+      final removal = bloc.addedEvents.whereType<RemoveWorkspace>().single;
       expect(
-        bloc.addedEvents.whereType<RemoveWorkspace>().single.workspaceId,
-        other.id,
+        (removal.workspaceId, removal.targetWorkspaceId),
+        (other.id, active.id),
       );
     });
 
     testWidgets('ביטול המחיקה לא נוגע בנתונים', (tester) async {
       final active = Workspace(name: 'פעיל', tabs: const []);
       final other = Workspace(name: 'אחר', tabs: const []);
-      final cleanup = _FakeCleanup(
-        const WorkspaceDeleteSummary(bookmarks: 1),
+      final bloc = await pumpDialog(
+        tester,
+        active,
+        other,
+        summary: const WorkspaceDeleteSummary(bookmarks: 1),
       );
-      final bloc = await pumpDialog(tester, active, other, cleanup: cleanup);
       await tester.tap(
         find.descendant(
           of: card('אחר'),
@@ -626,7 +633,6 @@ void main() {
       );
       await tester.tap(find.text('ביטול'));
       await tester.pumpAndSettle();
-      expect(cleanup.runs, isEmpty);
       expect(bloc.addedEvents.whereType<RemoveWorkspace>(), isEmpty);
     });
 
@@ -759,12 +765,20 @@ class _PreviewTab extends OpenedTab {
 
 class _TestWorkspaceBloc extends Cubit<WorkspaceState>
     implements WorkspaceBloc {
-  _TestWorkspaceBloc(super.initialState);
+  _TestWorkspaceBloc(
+    super.initialState, {
+    this.deletionSummary = const WorkspaceDeleteSummary(),
+  });
 
   final List<WorkspaceEvent> addedEvents = [];
+  final WorkspaceDeleteSummary deletionSummary;
 
   @override
   void add(WorkspaceEvent event) => addedEvents.add(event);
+
+  @override
+  Future<WorkspaceDeleteSummary> summarizeDeletion(Workspace workspace) async =>
+      deletionSummary;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -797,19 +811,3 @@ Finder get _renameField => find.descendant(
   of: find.byType(GridView),
   matching: find.byType(RtlTextField),
 );
-
-class _FakeCleanup implements WorkspaceDeleteCleanup {
-  _FakeCleanup([this.summary = const WorkspaceDeleteSummary()]);
-
-  final WorkspaceDeleteSummary summary;
-  final runs = <(String, String)>[];
-
-  @override
-  Future<WorkspaceDeleteSummary> summarize(String workspaceId) async => summary;
-
-  @override
-  Future<void> run({
-    required String deletedId,
-    required String targetId,
-  }) async => runs.add((deletedId, targetId));
-}

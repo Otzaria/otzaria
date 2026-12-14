@@ -27,10 +27,7 @@ import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
 class WorkspaceSwitcherDialog extends StatefulWidget {
-  const WorkspaceSwitcherDialog({super.key, this.cleanup});
-
-  /// ניקוי נתוני שולחן שנמחק; ברירת המחדל פועלת על מאגרי האפליקציה.
-  final WorkspaceDeleteCleanup? cleanup;
+  const WorkspaceSwitcherDialog({super.key});
 
   @override
   State<WorkspaceSwitcherDialog> createState() =>
@@ -360,9 +357,9 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
   ) async {
     final workspaceBloc = context.read<WorkspaceBloc>();
     final targetId = workspaceBloc.state.activeWorkspaceId;
-    final cleanup = widget.cleanup ?? WorkspaceDeleteCleanup();
-    final summary = await cleanup.summarize(workspace.id);
-    if (!context.mounted) return;
+    final route = ModalRoute.of(context);
+    final summary = await workspaceBloc.summarizeDeletion(workspace);
+    if (!context.mounted || route?.isCurrent != true || summary == null) return;
     final moved = targetId == null
         ? null
         : workspaceDeleteMoveText(summary.bookmarks, summary.groups);
@@ -377,12 +374,10 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
       ].join('\n'),
       confirmText: 'מחק',
     );
-    if (confirmed != true) return;
-    if (targetId != null) {
-      await cleanup.run(deletedId: workspace.id, targetId: targetId);
-    }
-    workspaceBloc.add(RemoveWorkspace(workspace.id));
-    UiSnack.show(NotesMessages.workspaceDeleted);
+    if (confirmed != true || workspaceBloc.isClosed) return;
+    workspaceBloc.add(
+      RemoveWorkspace(workspace.id, targetWorkspaceId: targetId),
+    );
   }
 
   void _togglePinned(BuildContext context, Workspace workspace) {

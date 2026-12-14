@@ -15,8 +15,6 @@ class WorkspaceDeleteSummary {
     this.groups = 0,
     this.history = 0,
   });
-
-  bool get isEmpty => bookmarks == 0 && groups == 0 && history == 0;
 }
 
 /// שורת האישור על מה שיועבר לשולחן הפעיל, או null כשאין מה להעביר.
@@ -45,35 +43,57 @@ class WorkspaceDeleteCleanup {
   final BookmarkRepository _bookmarks;
   final HistoryRepository _history;
 
-  Future<WorkspaceDeleteSummary> summarize(String workspaceId) async {
+  Future<WorkspaceDeleteSummary> summarize(
+    String workspaceId, {
+    String? legacyName,
+  }) async {
     final bookmarks = await _bookmarks.loadBookmarks();
     final groups = await _bookmarks.loadGroups();
     final history = await _history.loadHistory();
     return WorkspaceDeleteSummary(
       bookmarks: bookmarks.where((b) => b.workspaceId == workspaceId).length,
       groups: groups.where((g) => g.workspaceId == workspaceId).length,
-      history: history.where((b) => b.workspaceId == workspaceId).length,
+      history: history
+          .where((b) => _ownsReadingHistory(b, workspaceId, legacyName))
+          .length,
     );
   }
 
   Future<void> run({
     required String deletedId,
-    required String targetId,
+    required String? targetId,
+    String? legacyName,
   }) async {
-    await _bookmarks.mutateBookmarks(
-      (current) => moveBookmarks(current, deletedId, targetId),
-    );
-    await _bookmarks.mutateGroups(
-      (current) => moveGroups(current, deletedId, targetId),
-    );
+    if (targetId != null) {
+      await _bookmarks.mutateBookmarks(
+        (current) => _moveBookmarks(current, deletedId, targetId),
+      );
+      await _bookmarks.mutateGroups(
+        (current) => _moveGroups(current, deletedId, targetId),
+      );
+    }
     await _history.mutateHistory(
-      (current) => current.where((b) => b.workspaceId != deletedId).toList(),
+      (current) => current
+          .where((b) => !_ownsReadingHistory(b, deletedId, legacyName))
+          .toList(),
     );
     await PageShapeSettingsManager.resetWorkspaceDisplaySettings(deletedId);
   }
 
+  static bool _ownsReadingHistory(
+    Bookmark bookmark,
+    String workspaceId,
+    String? legacyName,
+  ) {
+    if (bookmark.isSearch) return false;
+    if (bookmark.workspaceId?.isNotEmpty == true) {
+      return bookmark.workspaceId == workspaceId;
+    }
+    return legacyName != null && bookmark.workspaceName == legacyName;
+  }
+
   /// סימניית [from] עוברת ל-[to]; זהה שכבר קיימת ב-[to] גוברת, והכפולה נשמטת.
-  static List<Bookmark> moveBookmarks(
+  static List<Bookmark> _moveBookmarks(
     List<Bookmark> current,
     String from,
     String to,
@@ -94,7 +114,7 @@ class WorkspaceDeleteCleanup {
     return result;
   }
 
-  static List<BookmarkGroup> moveGroups(
+  static List<BookmarkGroup> _moveGroups(
     List<BookmarkGroup> current,
     String from,
     String to,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:collection/collection.dart';
@@ -11,12 +12,16 @@ import 'package:otzaria/core/messages/window_messages.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 import 'package:otzaria/workspaces/workspace_repository.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 
 /// מנהל שולחנות עבודה; ה-UI מוסר את הכרטיסיות החיות ומחליף אותן בעת מעבר.
 class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
+  static Future<void> _deletionTail = Future.value();
+
   final WorkspaceRepository _repository;
+  final WorkspaceDeleteCleanup _deleteCleanup;
   final AppWindowKeys _windowKeys;
   int _pendingTabChanges = 0;
 
@@ -76,8 +81,10 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
     required this._repository,
     this.onWorkspaceTabsChanged,
     this.isOpenInOtherWindow,
+    WorkspaceDeleteCleanup? deleteCleanup,
     AppWindowKeys? windowKeys,
-  }) : _windowKeys = windowKeys ?? AppWindowKeys.current,
+  }) : _deleteCleanup = deleteCleanup ?? WorkspaceDeleteCleanup(),
+       _windowKeys = windowKeys ?? AppWindowKeys.current,
        super(WorkspaceState.initial()) {
     _remoteChanges = _repository.remoteChanges.listen((_) {
       if (!isClosed) add(LoadWorkspaces());
@@ -90,7 +97,12 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
       } else if (event is AddWorkspace) {
         await _onAddWorkspace(event, emit);
       } else if (event is RemoveWorkspace) {
-        await _onRemoveWorkspace(event, emit);
+        // שתי מחיקות מחלונות שונים לא יכולות להשתמש זו בשולחן של זו כיעד.
+        final deletion = _deletionTail.then(
+          (_) => _onRemoveWorkspace(event, emit),
+        );
+        _deletionTail = deletion.then<void>((_) {}, onError: (_, _) {});
+        await deletion;
       } else if (event is SwitchToWorkspace) {
         await _onSwitchToWorkspace(event, emit);
       } else if (event is RenameWorkspace) {
@@ -210,14 +222,24 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
     Emitter<WorkspaceState> emit,
   ) async {
     try {
-      // Can't remove the active workspace
-      if (state.activeWorkspaceId == event.workspaceId) {
+      final (current, activeId) = await _repository.loadWorkspaces();
+      if (state.activeWorkspaceId == event.workspaceId ||
+          activeId == event.workspaceId) {
         UiSnack.showError(
           NotesMessages.cannotDeleteActiveWorkspace,
           window: _windowKeys,
         );
-        emit(
-          state.copyWith(error: NotesMessages.cannotDeleteActiveWorkspace),
+        return;
+      }
+      final deleted = current.firstWhereOrNull(
+        (w) => w.id == event.workspaceId,
+      );
+      if (deleted == null ||
+          activeId != event.targetWorkspaceId ||
+          state.activeWorkspaceId != event.targetWorkspaceId) {
+        UiSnack.showError(
+          NotesMessages.workspaceSaveFailed,
+          window: _windowKeys,
         );
         return;
       }
@@ -225,12 +247,66 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
       final saved = await _repository.mutateWorkspaces(
         (current) => current.where((w) => w.id != event.workspaceId).toList(),
       );
-
       emit(state.copyWith(workspaces: saved, clearError: true));
-    } catch (e) {
+
+      // מחיקת ההיסטוריה בלתי הפיכה, ולכן מתחילה רק אחרי שמירת המחיקה.
+      try {
+        await _deleteCleanup.run(
+          deletedId: deleted.id,
+          targetId: activeId,
+          legacyName: _uniqueLegacyName(deleted, current),
+        );
+      } catch (error, stackTrace) {
+        developer.log(
+          'Failed to clean up deleted workspace data',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        UiSnack.showError(
+          NotesMessages.workspaceCleanupFailed,
+          window: _windowKeys,
+        );
+        return;
+      }
+      UiSnack.show(NotesMessages.workspaceDeleted, window: _windowKeys);
+    } catch (error, stackTrace) {
+      developer.log(
+        'Failed to remove workspace',
+        error: error,
+        stackTrace: stackTrace,
+      );
       UiSnack.showError(NotesMessages.workspaceSaveFailed, window: _windowKeys);
-      emit(state.copyWith(error: 'Failed to remove workspace: $e'));
     }
+  }
+
+  Future<WorkspaceDeleteSummary?> summarizeDeletion(Workspace workspace) async {
+    try {
+      return await _deleteCleanup.summarize(
+        workspace.id,
+        legacyName: _uniqueLegacyName(workspace, state.workspaces),
+      );
+    } catch (error, stackTrace) {
+      developer.log(
+        'Failed to read workspace data',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      UiSnack.showError(
+        NotesMessages.workspacesLoadFailed,
+        window: _windowKeys,
+      );
+      return null;
+    }
+  }
+
+  static String? _uniqueLegacyName(
+    Workspace workspace,
+    List<Workspace> current,
+  ) {
+    final name = workspace.name;
+    return name.isNotEmpty && current.where((w) => w.name == name).length == 1
+        ? name
+        : null;
   }
 
   Future<void> _onSwitchToWorkspace(
