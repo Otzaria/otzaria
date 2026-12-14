@@ -374,23 +374,31 @@ class LiveTabTitleBuilder extends StatelessWidget {
         // טאב שטרם נבנה (שוחזר בעלייה) עוד לא קיבל מיקום מה-BLoC.
         if (value.isEmpty && tab is TextBookTab) tab.ensureLocationTitle();
         // המיקום מתוכן העניינים מתחיל לרוב בכותרת הספר עצמו.
-        final withLocation = value.isEmpty
-            ? tab.title
-            : addBookTitleToRef(value, tab.title);
-        final bookPrefix = '${tab.title}, ';
-        final location = withLocation.startsWith(bookPrefix)
-            ? withLocation.substring(bookPrefix.length)
-            : value;
-        final inTitle = showLocationInTitle && value.isNotEmpty;
+        final withLocation = addBookTitleToRef(value, tab.title);
+        final inTitle = showLocationInTitle && withLocation != tab.title;
         return builder(
           context,
           inTitle ? withLocation : tab.title,
           withLocation,
-          inTitle ? location : null,
+          inTitle ? _locationAfterBookHeading(tab.title, withLocation) : null,
         );
       },
     );
   }
+}
+
+String? _locationAfterBookHeading(String bookTitle, String reference) {
+  final prefix = '$bookTitle, ';
+  if (reference.startsWith(prefix)) return reference.substring(prefix.length);
+  for (final separator in ', '.allMatches(reference)) {
+    final heading = reference.substring(0, separator.start);
+    // הפסיק יכול להיות חלק משם הספר, גם כשהשם מופיע בכתיב חלופי.
+    if (addBookTitleToRef(heading, bookTitle) == heading &&
+        addBookTitleToRef(bookTitle, heading) == bookTitle) {
+      return reference.substring(separator.end);
+    }
+  }
+  return null;
 }
 
 /// ברצועת הכרטיסיות מציג תצוגה מקדימה; מחוץ לה מציג [Tooltip] רק לכותרת

@@ -292,27 +292,31 @@ void main() {
     });
 
     const commentary = "רבינו חננאל בן שמואל על עירובין - פי' על הריף";
-    final db = (await UserBooksDatabaseHolder.instance.repository).database;
+    final books = await UserBooksDatabaseHolder.instance.repository;
+    final db = books.database;
+    final linksRepository = UserContentRepository(db);
     await _registerUserBooks(db, [commentary]);
     // כך שורת links.csv מסוג "פירוש" נשמרת: הבסיס הרשמי הוא המקור.
-    await UserContentRepository(db).replaceUserLinks(const [
+    await linksRepository.replaceUserLinks(const [
       UserLinkRecord(
         sourceTitle: 'עירובין',
         sourceIsUserBook: false,
         sourceLineIndex: 4,
         targetTitle: commentary,
         targetIsUserBook: true,
+        targetCategoryId: 1,
         targetLineIndex: 2,
         connectionType: LinkTypes.commentary,
       ),
       UserLinkRecord(
         sourceTitle: commentary,
         sourceIsUserBook: true,
+        sourceCategoryId: 1,
         sourceLineIndex: 3,
         targetTitle: 'עירובין',
         targetIsUserBook: false,
         targetLineIndex: 5,
-        connectionType: LinkTypes.reference,
+        connectionType: LinkTypes.source,
       ),
     ]);
 
@@ -334,12 +338,19 @@ void main() {
     ]);
     expect(await commentators(), [commentary]);
 
-    (await db.database).execute('DELETE FROM book WHERE title = ?', [
-      commentary,
-    ]);
+    await books.deleteBookCompletely(
+      (await linksRepository.bookIdByTitle(commentary))!,
+    );
 
     expect(await baseLinks(), isEmpty);
     expect(await commentators(), isEmpty);
+
+    await _registerUserBooks(db, [commentary], categoryId: 2);
+    expect((await baseLinks()).map((link) => link.path2), [
+      commentary,
+      commentary,
+    ]);
+    expect(await commentators(), [commentary]);
   });
 
   test('מפרשי-משתמש נקראים בחיבור נפרד, לא בחיבור הראשי', () async {
@@ -880,13 +891,17 @@ void main() {
 }
 
 /// קישור לספר אישי מוצג רק כשהספר רשום בספרייה האישית, כמו אחרי ייבוא.
-Future<void> _registerUserBooks(MyDatabase db, List<String> titles) async {
+Future<void> _registerUserBooks(
+  MyDatabase db,
+  List<String> titles, {
+  int categoryId = 1,
+}) async {
   final raw = await db.database;
   raw.execute('PRAGMA foreign_keys = OFF');
   for (final title in titles) {
     raw.execute(
-      'INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, ?)',
-      [title],
+      'INSERT INTO book (categoryId, sourceId, title) VALUES (?, 1, ?)',
+      [categoryId, title],
     );
   }
 }

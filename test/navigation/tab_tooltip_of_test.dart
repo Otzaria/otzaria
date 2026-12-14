@@ -111,7 +111,24 @@ void main() {
             showLocationInTitle: true,
             builder: (context, displayTitle, tooltipMessage, titleLocation) {
               shown = (displayTitle, tooltipMessage, titleLocation);
-              return const SizedBox();
+              return Directionality(
+                textDirection: TextDirection.rtl,
+                child: Center(
+                  child: SizedBox(
+                    width: 180,
+                    child: DefaultTextStyle(
+                      style: const TextStyle(fontSize: 10),
+                      child: Builder(
+                        builder: (context) => buildFadedTabTitle(
+                          context,
+                          displayTitle,
+                          location: titleLocation,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
             },
           ),
         ),
@@ -137,5 +154,22 @@ void main() {
       expect(shown.$2, 'עירובין, דף כו:');
       expect(shown.$3, 'דף כו:');
     });
+
+    for (final (bookTitle, tocHeading) in const [
+      ('שו״ת הרשב״א חלק א', 'שו"ת הרשב"א חלק א'),
+      ('שו״ת הרשב״א, חלק א', 'שו"ת הרשב"א, חלק א'),
+    ]) {
+      testWidgets(
+        'גרשיים שונים אינם מסתירים את המיקום בכרטיסייה צרה ($bookTitle)',
+        (tester) async {
+          final reference = '$tocHeading, סימן תקמח';
+          final shown = await build(tester, bookTitle, reference);
+          expect(shown.$1, reference);
+          expect(shown.$2, reference);
+          expect(shown.$3, 'סימן תקמח');
+          expect(find.text(', סימן תקמח'), findsOneWidget);
+        },
+      );
+    }
   });
 }
