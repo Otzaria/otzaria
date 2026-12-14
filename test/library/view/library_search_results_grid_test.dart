@@ -682,6 +682,35 @@ void main() {
     expect(find.text('אין תוצאות עבור "אבגד"'), findsOneWidget);
   });
 
+  for (final inSubCategory in [true, false]) {
+    testWidgets(
+      'הרמז "לחפש בתיקייה אחרת" מוצג רק כשהחיפוש נשמר (בתת-תיקייה: $inSubCategory)',
+      (tester) async {
+        final controller = FocusRepository().librarySearchController
+          ..text = 'אבג';
+        addTearDown(controller.clear);
+        final library = Library(categories: []);
+        final sub = _category('תנ"ך', library);
+        await _pumpLibraryBrowser(
+          tester,
+          LibraryState(
+            library: library,
+            currentCategory: inSubCategory ? sub : library,
+            searchResults: const [],
+            searchQuery: 'אבג',
+          ),
+          size: const Size(1200, 800),
+        );
+
+        expect(find.text('אין תוצאות עבור "אבג"'), findsOneWidget);
+        expect(
+          find.text('ניתן לנסות לחפש בתיקייה אחרת'),
+          inSubCategory ? findsOneWidget : findsNothing,
+        );
+      },
+    );
+  }
+
   testWidgets(
     '"פתח חיפוש טקסט" מהמצב הריק מכבד את ברירות המחדל (issue #2360)',
     (
