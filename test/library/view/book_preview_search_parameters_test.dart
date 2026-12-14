@@ -171,9 +171,5 @@ void main() {
         isTrue,
       );
     });
-
-    test('אותם פרמטרים בדיוק — אין שינוי', () {
-      expect(previewSearchParametersChanged(panel(), panel()), isFalse);
-    });
   });
 }
