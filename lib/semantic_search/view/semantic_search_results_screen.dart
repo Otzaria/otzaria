@@ -1039,11 +1039,13 @@ class _SemanticSearchResultsScreenState
                 (_previewPaneWidthOverride ??
                         available * spec.defaultPaneFraction!)
                     .clamp(minWidth, maxWidth);
+            final isOpen = settings.searchShowPreview && target != null;
             return AdaptiveSidePane(
-              isOpen: settings.searchShowPreview && target != null,
+              isOpen: isOpen,
               alignment: AlignmentDirectional.centerStart,
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
+                isOpen: isOpen,
                 book: target?.book,
                 onClose: _closePreview,
                 initialTextIndex: target != null && !target.isPdf
