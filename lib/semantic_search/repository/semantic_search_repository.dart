@@ -32,6 +32,7 @@ import 'package:otzaria/semantic_search/onnx_runtime_locator.dart';
 import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
 import 'package:otzaria/semantic_search/repository/semantic_download_client.dart';
 import 'package:otzaria/semantic_search/repository/semantic_catalog_store.dart';
+import 'package:otzaria/semantic_search/repository/semantic_library_metadata.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
 import 'package:otzaria/semantic_search/repository/semantic_platform_support.dart';
 import 'package:otzaria/semantic_search/repository/semantic_release_locator.dart';
@@ -96,12 +97,14 @@ class SemanticSearchRepository {
     Map<SemanticQuantization, SemanticModelRelease?>? modelReleases,
     Future<String> Function()? indexStamp,
     SemanticCatalogClient? catalogClient,
+    SemanticLibraryMetadataClient? libraryMetadata,
     this._busyRetryDelay = const Duration(minutes: 2),
   }) : _catalogClient =
            catalogClient ??
            (backend == null && modelReleases == null && identityLoader == null
                ? SemanticCatalogClient()
                : null),
+       _libraryMetadata = libraryMetadata ?? SemanticLibraryMetadataClient(),
        _indexStamp = indexStamp ?? _defaultIndexStamp,
        _backend = backend ?? createSemanticEngineBackend(),
        _consentFactory = consent ?? (() => SearchFeedbackService.instance),
@@ -142,6 +145,9 @@ class SemanticSearchRepository {
   final Future<SemanticPaths> Function() _basePaths;
   final Future<String> Function(SemanticVectorsFamily family) _identityLoader;
   final SemanticVectorsReleaseLocator _locator;
+  final SemanticLibraryMetadataClient _libraryMetadata;
+  SemanticLibraryMetadata? _jobMetadata;
+  int? _jobLibraryVersion;
   final SemanticFileDownloader _download;
   final Future<int?> Function() _libraryVersion;
   final String? Function() _onnxRuntimePath;
@@ -1308,8 +1314,24 @@ class SemanticSearchRepository {
         if (_settings.isOfflineMode) {
           throw const SemanticFailure(SemanticFailureKind.offline);
         }
+        final metadata = _libraryMetadata.enabled
+            ? await _libraryMetadata.load(
+                await _libraryVersion() ??
+                    (throw const SemanticFailure(
+                      SemanticFailureKind.libraryVersionUnknown,
+                    )),
+                libraryTag: _libraryTagHint,
+                modelFamilyId: (await _loadIdentity(
+                  release.family ?? await _installedFamily(_vectors),
+                )).familyId,
+              )
+            : null;
+        check();
+        if (_settings.isOfflineMode) {
+          throw const SemanticFailure(SemanticFailureKind.offline);
+        }
         await _download(
-          url: release.urlOf(file),
+          url: metadata?.modelUrl(file) ?? release.urlOf(file),
           destPath: partial,
           resumeIdentity: file.sha256,
           expectedSize: file.size,
@@ -1467,6 +1489,8 @@ class SemanticSearchRepository {
           _isConsentGranted());
     } finally {
       _staged.clearVerification();
+      _jobMetadata = null;
+      _jobLibraryVersion = null;
       _jobPhase = null;
       _jobProgress = null;
       _jobSteps = const [];
@@ -1489,7 +1513,32 @@ class SemanticSearchRepository {
     if (_reportJobFailures) throw SemanticFailure(kind);
   }
 
+  Future<SemanticLibraryMetadata> _metadataForJob(String modelFamilyId) async {
+    final cached = _jobMetadata;
+    if (cached != null && cached.modelFamilyId == modelFamilyId) return cached;
+    final version = _jobLibraryVersion;
+    if (version == null) {
+      throw const SemanticFailure(SemanticFailureKind.libraryVersionUnknown);
+    }
+    final metadata = await _libraryMetadata.load(
+      version,
+      libraryTag: _libraryTagHint,
+      modelFamilyId: modelFamilyId,
+    );
+    if (_jobCancel.isCancelled) throw const PatchDownloadCancelled();
+    if (_settings.isOfflineMode) {
+      throw const SemanticFailure(SemanticFailureKind.offline);
+    }
+    if (await _libraryVersion() != version) {
+      _updateRequested = true;
+      throw const PatchDownloadCancelled();
+    }
+    return _jobMetadata = metadata;
+  }
+
   Future<void> _performJob() async {
+    _jobMetadata = null;
+    _jobLibraryVersion = null;
     if (!_isPlatformSupported()) return;
     if (!_isConsentGranted()) {
       return _skipOrThrow(SemanticFailureKind.consentRequired);
@@ -1507,6 +1556,7 @@ class SemanticSearchRepository {
     if (version == null) {
       throw const SemanticFailure(SemanticFailureKind.libraryVersionUnknown);
     }
+    _jobLibraryVersion = version;
     SemanticVectorsSummary installed;
     try {
       installed = await _backend.vectorsInfo(paths.vectorsDirectory);
@@ -1600,17 +1650,26 @@ class SemanticSearchRepository {
       final candidates = await _vectorsCandidates(
         installedModelMatches ? installedFamily : null,
       );
-      release ??= await _staged.locate(
-        version,
-        offline: offline,
-        candidates: candidates,
-        online: () async =>
-            onlineRelease = await _locator.findForLibraryVersion(
-              version,
-              libraryTag: _libraryTagHint,
-              candidates: candidates,
-            ),
-      );
+      if (_libraryMetadata.enabled && !offline && release == null) {
+        final metadata = await _metadataForJob(modelIdentity.familyId);
+        onlineRelease = release = await metadata.vectors(candidates);
+      } else {
+        release ??= await _staged.locate(
+          version,
+          offline: offline,
+          candidates: candidates,
+          online: () async =>
+              onlineRelease = await _locator.findForLibraryVersion(
+                version,
+                libraryTag: _libraryTagHint,
+                candidates: candidates,
+              ),
+        );
+      }
+      if (_jobCancel.isCancelled) return;
+      if (!offline && _settings.isOfflineMode) {
+        return _skipOrThrow(SemanticFailureKind.offline);
+      }
       if (release == null) {
         _unpublishedVersion = version;
       } else {
@@ -1633,6 +1692,7 @@ class SemanticSearchRepository {
     // deltas רק מהרשת: נתונים מוכנים של מסייע ההורדה הם base, והוא גובר.
     final chain =
         release != null &&
+            !_libraryMetadata.enabled &&
             identical(release, onlineRelease) &&
             !_jobFromStaged &&
             _deltaChainFailedFor != release.releaseTag &&
@@ -1660,6 +1720,10 @@ class SemanticSearchRepository {
     await _removeLegacyModels(paths, selected, model.release, modelIdentity);
     if (_jobCancel.isCancelled) return;
     if (release != null) {
+      if (_libraryMetadata.enabled && await _libraryVersion() != version) {
+        _updateRequested = true;
+        throw const PatchDownloadCancelled();
+      }
       await _installRelease(
         paths,
         release,
@@ -1787,6 +1851,11 @@ class SemanticSearchRepository {
     }
     // איחוד או פינוי שהתחילו בזמן ההורדה (אחרי חימום) תופסים את הסט.
     await _stopCompaction();
+    if (_libraryMetadata.enabled &&
+        await _libraryVersion() != release.toLibraryVersion) {
+      _updateRequested = true;
+      throw const PatchDownloadCancelled();
+    }
     try {
       await _backend.installVectors(
         SemanticInstallRequest(
@@ -1995,6 +2064,14 @@ class SemanticSearchRepository {
   ) async {
     final release = model.release;
     final missing = model.missing;
+    final metadata =
+        _libraryMetadata.enabled &&
+            !_settings.isOfflineMode &&
+            missing.isNotEmpty
+        ? await _metadataForJob(identity.familyId)
+        : null;
+    metadata?.validateModel(release);
+    if (_jobCancel.isCancelled) throw const PatchDownloadCancelled();
     await _ensureOwnedOrAbsent(
       paths.modelDirectory,
       allowEmpty: true,
@@ -2008,7 +2085,7 @@ class SemanticSearchRepository {
       final partial = '${target.dest}.part';
       final before = done;
       _reportProgress(SemanticDownloadItem.model, before, force: true);
-      await _fetchModelFile(release, target.file, partial, before);
+      await _fetchModelFile(release, target.file, partial, before, metadata);
       done += target.file.size;
       if (target.file == release.identity) {
         await _checkPublishedIdentity(partial, identity);
@@ -2114,13 +2191,14 @@ class SemanticSearchRepository {
     SemanticModelFile file,
     String partial,
     int before,
+    SemanticLibraryMetadata? metadata,
   ) async {
     void progress(int received, int? _) =>
         _reportProgress(SemanticDownloadItem.model, before + received);
     bool cancelled() => _jobCancel.isCancelled;
     try {
       await _fetch(
-        url: release.urlOf(file),
+        url: metadata?.modelUrl(file) ?? release.urlOf(file),
         destPath: partial,
         resumeIdentity: file.sha256,
         expectedSize: file.size,
@@ -2138,7 +2216,7 @@ class SemanticSearchRepository {
     await CompanionAssetsService.discardDownload(partial);
     final archive = '${p.withoutExtension(partial)}.zip.part';
     await _fetch(
-      url: release.urlOf(zipped),
+      url: metadata?.modelUrl(zipped) ?? release.urlOf(zipped),
       destPath: archive,
       resumeIdentity: zipped.sha256,
       expectedSize: zipped.size,

@@ -1,7 +1,7 @@
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/plugins/services/windows_arch_info.dart';
 import 'package:otzaria/update/differential/differential_update_service.dart';
 import 'package:otzaria/update/differential/installed_release.dart';
@@ -15,7 +15,7 @@ import 'package:path/path.dart' as p;
 
 typedef ReleaseAssetFetch = Future<Uint8List> Function(Uri url, int maxBytes);
 
-/// בדיקה מפורשת של ה-ledger. כשל משאיר את המניפסט הקבוע בתוקף.
+/// מאמת נתונים עבור גרסת האפליקציה והספרייה שהצרכן עומד להשתמש בהן.
 class LibraryMetadataCheck {
   LibraryMetadataCheck({
     required this.createService,
@@ -37,52 +37,73 @@ class LibraryMetadataCheck {
   final ReleaseAssetFetch _fetch;
   final bool enabled;
   final int minimumSequence;
-  Future<LibraryMetadataOutcome>? _running;
+  final _running = <String, Future<LibraryMetadataOutcome>>{};
   Future<LibraryMetadataService>? _service;
   PermanentReleaseFiles? _release;
 
-  Future<LibraryMetadataOutcome> run({bool forceRefresh = false}) async {
+  Future<LibraryMetadataOutcome> run({
+    required String libraryTag,
+    bool forceRefresh = false,
+  }) async {
     if (!enabled) {
       return const LibraryMetadataOutcome.permanentOnly('disabled');
     }
     if (minimumSequence < 1 || minimumSequence > kMaxLibraryMetadataSequence) {
       return const LibraryMetadataOutcome.permanentOnly('not-configured');
     }
-    final running = _running;
+    if (!_releaseTag.hasMatch(libraryTag)) {
+      return const LibraryMetadataOutcome.permanentOnly(
+        'wrong-library-release',
+      );
+    }
+    final running = _running[libraryTag];
     if (running != null) return running;
-    final next = _run(forceRefresh: forceRefresh);
-    _running = next;
+    final next = _run(libraryTag: libraryTag, forceRefresh: forceRefresh);
+    _running[libraryTag] = next;
     try {
       return await next;
     } finally {
-      _running = null;
+      _running.remove(libraryTag);
     }
   }
 
-  Future<LibraryMetadataOutcome> _run({required bool forceRefresh}) async {
+  Future<LibraryMetadataOutcome> _run({
+    required String libraryTag,
+    required bool forceRefresh,
+  }) async {
     try {
       final tag = await installedAppTag();
-      if (tag == null) {
+      if (tag == null || !_releaseTag.hasMatch(tag)) {
         return const LibraryMetadataOutcome.permanentOnly('no-installed-tag');
       }
       final service = await (_service ??= createService());
       if (service.minimumSequence < minimumSequence) {
         return const LibraryMetadataOutcome.permanentOnly('not-configured');
       }
-      final bundle = await service.fetchLatest(forceRefresh: forceRefresh);
+      final bundle = await service.fetchLatest(
+        appTag: tag,
+        libraryTag: libraryTag,
+        forceRefresh: forceRefresh,
+      );
       if (bundle == null) {
         return const LibraryMetadataOutcome.permanentOnly('no-document');
       }
       // דחייה מוקדמת בלבד: המסמך יאומת לפני שימוש, אחרי הורדת קובצי הגרסה.
-      if (LibraryMetadataDocument.parse(bundle.document).appReleaseTag != tag) {
+      final document = LibraryMetadataDocument.parse(bundle.document);
+      if (document.appReleaseTag != tag) {
         return const LibraryMetadataOutcome.permanentOnly('wrong-app-release');
+      }
+      if (document.libraryReleaseTag != libraryTag) {
+        return const LibraryMetadataOutcome.permanentOnly(
+          'wrong-library-release',
+        );
       }
       Future<Uint8List> get(String name, int max) => _fetch(
         Uri.parse('$releaseBase${Uri.encodeComponent(tag)}/$name'),
         max,
       );
       var release = _release;
-      if (release == null || release.appTag != tag) {
+      if (forceRefresh || release == null || release.appTag != tag) {
         final files = await Future.wait([
           get(kReleaseSumsAsset, kMaxSignedListBytes),
           get(kReleaseSumsSignatureAsset, kMaxSignatureBytes),
@@ -97,7 +118,11 @@ class LibraryMetadataCheck {
           manifest: files[3],
         );
       }
-      final outcome = await service.resolve(release, bundle: bundle);
+      final outcome = await service.resolve(
+        release,
+        libraryTag: libraryTag,
+        bundle: bundle,
+      );
       if (!outcome.usesPermanentManifestOnly) _release = release;
       return outcome;
     } on Object {
@@ -107,38 +132,51 @@ class LibraryMetadataCheck {
   }
 }
 
-/// The installed release tag from the stamp beside the executable; Windows only for now (null elsewhere).
-Future<String?> installedAppTagFromStamp() async {
-  if (!Platform.isWindows) return null;
-  return readInstalledReleaseTag(
-    Directory(p.dirname(Platform.resolvedExecutable)),
-    platform: 'windows',
-    architecture: installedWindowsArchitecture(
-      isWindowsOnArm: WindowsArchInfo.isWindowsOnArm,
-      isEmulatedOnArm: WindowsArchInfo.isEmulatedOnArm,
-    ),
+final _releaseTag = RegExp(r'^[A-Za-z0-9._+-]{1,128}$');
+
+/// תג הבנייה המדויק קודם לחותם המקומי, כדי שחבילה ניידת תשמור על זהותה.
+Future<String?> installedAppTagFromStamp({
+  String compiledTag = const String.fromEnvironment('OTZARIA_RELEASE_TAG'),
+  String? operatingSystem,
+  String? executable,
+  String? architecture,
+}) async {
+  if (compiledTag.isNotEmpty) {
+    return _releaseTag.hasMatch(compiledTag) ? compiledTag : null;
+  }
+  final platform = operatingSystem ?? Platform.operatingSystem;
+  if (!const {'windows', 'linux', 'macos'}.contains(platform)) return null;
+  final executableDirectory = p.dirname(
+    executable ?? Platform.resolvedExecutable,
   );
+  final directory = platform == 'macos'
+      ? p.join(p.dirname(executableDirectory), 'Resources')
+      : executableDirectory;
+  final arch =
+      architecture ??
+      switch (platform) {
+        'macos' => 'universal',
+        'linux' => Abi.current() == Abi.linuxArm64 ? 'arm64' : 'x64',
+        _ => installedWindowsArchitecture(
+          isWindowsOnArm: WindowsArchInfo.isWindowsOnArm,
+          isEmulatedOnArm: WindowsArchInfo.isEmulatedOnArm,
+        ),
+      };
+  final tag = readInstalledReleaseTag(
+    Directory(directory),
+    platform: platform,
+    architecture: arch,
+  );
+  return tag != null && _releaseTag.hasMatch(tag) ? tag : null;
 }
 
-/// The production check: state under the data root, downloads from the official repositories.
+/// המצב נשמר בפרופיל המשתמש, משותף למסייעים וגם להתקנות ניידות.
 LibraryMetadataCheck productionLibraryMetadataCheck({
   bool enabled = const bool.fromEnvironment('OTZARIA_LIBRARY_METADATA'),
 }) => LibraryMetadataCheck(
   enabled: enabled,
   createService: () async => LibraryMetadataService(
-    store: LibraryMetadataStateStore(
-      File(
-        p.join(await AppPaths.getDataRootPath(), 'library_metadata_state.json'),
-      ),
-    ),
-    latestTag: resolveLatestLedgerTag,
-    fetch: (url) async {
-      try {
-        return await fetchSmallFile(url, maxBytes: kMaxLibraryMetadataBytes);
-      } on Object {
-        return null;
-      }
-    },
+    store: LibraryMetadataStateStore(libraryMetadataStateFile()),
   ),
   installedAppTag: installedAppTagFromStamp,
 );

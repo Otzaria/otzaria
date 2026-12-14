@@ -13,6 +13,7 @@ import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/models/semantic_update_frequency.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
+import 'package:otzaria/semantic_search/repository/semantic_library_metadata.dart';
 import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
 import 'package:otzaria/semantic_search/repository/semantic_settings_store.dart';
 import 'package:otzaria/semantic_search/repository/semantic_release_locator.dart';
@@ -560,6 +561,7 @@ SemanticSearchRepository buildRepository({
   SemanticVectorsReleaseLocator? locator,
   SemanticFileDownloader? download,
   int? libraryVersion = 30,
+  Future<int?> Function()? readLibraryVersion,
   bool platformSupported = true,
   int freeBytes = -1,
   Future<DiskSpaceInfo> Function(String path)? diskSpace,
@@ -568,6 +570,7 @@ SemanticSearchRepository buildRepository({
   Future<String> Function(SemanticVectorsFamily family)? identityLoader,
   String? Function()? onnxRuntimePath,
   Future<String> Function()? indexStamp,
+  SemanticLibraryMetadataClient? libraryMetadata,
 }) {
   return SemanticSearchRepository(
     backend: backend ?? FakeBackend(),
@@ -578,7 +581,7 @@ SemanticSearchRepository buildRepository({
         identityLoader ?? ((family) async => bundledModelJson(family)),
     locator: locator ?? FakeLocator(),
     download: download ?? FakeDownloads().call,
-    libraryVersion: () async => libraryVersion,
+    libraryVersion: readLibraryVersion ?? () async => libraryVersion,
     onnxRuntimePath:
         onnxRuntimePath ?? () => '/app/onnxruntime/onnxruntime.dll',
     isPlatformSupported: () => platformSupported,
@@ -588,6 +591,7 @@ SemanticSearchRepository buildRepository({
     modelReleases: modelReleases ?? testModelReleases,
     busyRetryDelay: busyRetryDelay,
     indexStamp: indexStamp ?? () async => 'index',
+    libraryMetadata: libraryMetadata,
   );
 }
 

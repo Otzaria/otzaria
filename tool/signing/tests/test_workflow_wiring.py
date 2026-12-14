@@ -294,8 +294,9 @@ class WorkflowWiringTest(unittest.TestCase):
 
     def test_the_signing_policy_runs_first_so_a_failure_stops_every_downstream_job(self):
         order = [n for n, _ in steps(self.jobs["signing_preflight"])]
-        # nothing that can fail the run comes after the policy check; the last step only publishes the signing decision
-        self.assertEqual(order[-2:], ["Check the signing policy for this run", "Decide whether this release is signed"])
+        # The rollout guard also runs before version bumps and builds; it cannot be deferred until publication.
+        self.assertEqual(order[-3:], ["Check the signing policy for this run", "Decide whether this release is signed",
+                                     "Validate library metadata rollout"])
         body = dict(steps(self.jobs["signing_preflight"]))["Check the signing policy for this run"]
         self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
         self.assertNotIn("${{", body.split("run:", 1)[1])  # values reach the script through env only
@@ -304,6 +305,21 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertIn("needs: [signing_preflight]", self.jobs["bump_version"])
         for name in ("build_windows", "build_linux", "build_android", "build_macos", "prepare_release"):
             self.assertIn("bump_version", self.jobs[name].split("steps:", 1)[0], name)
+
+    def test_library_metadata_rollout_is_gated_before_builds_and_identifies_the_exact_release(self):
+        guard = dict(steps(self.jobs["signing_preflight"]))["Validate library metadata rollout"]
+        self.assertIn("if: vars.OTZARIA_LIBRARY_METADATA == 'true' && env.OFFICIAL_PRODUCTION == 'true' && steps.route.outputs.sign_release == 'true'", guard)
+        self.assertIn("run: python3 tool/release/library_release_routing.py --activation", guard)
+        self.assertNotIn("continue-on-error", guard)
+        enabled = "--dart-define=OTZARIA_LIBRARY_METADATA=${{ vars.OTZARIA_LIBRARY_METADATA == 'true' && env.OFFICIAL_PRODUCTION == 'true' && needs.prepare_release.outputs.sign_release == 'true' }}"
+        tag = "--dart-define=OTZARIA_RELEASE_TAG=${{ needs.prepare_release.outputs.tag }}"
+        for name in ("build_windows", "build_windows_arm64", "build_linux", "build_android", "build_macos"):
+            block = self.jobs[name]
+            self.assertEqual(block.count(enabled), 1, name)
+            self.assertEqual(block.count(tag), 1, name)
+            self.assertIn("prepare_release", block.split("steps:", 1)[0], name)
+        self.assertEqual(self.text.count(enabled), 5)
+        self.assertEqual(self.text.count(tag), 5)
 
     def test_the_gate_runs_after_attestation_and_before_publishing(self):
         order = [n for n, _ in steps(self.jobs["create_release"])]

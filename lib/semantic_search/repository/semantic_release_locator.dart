@@ -38,6 +38,19 @@ class SemanticVectorsReleaseLocator {
     this._apiBase = defaultApiBase,
   }) : _clientFactory = clientFactory ?? http.Client.new;
 
+  /// תג מדויק של הספרייה המותקנת, גם לאחר עדכון מחוץ לחבילת האפליקציה.
+  Future<String?> resolveLibraryTag(int version, {String? libraryTag}) async {
+    if (libraryTag != null && versionOfTag(libraryTag) == version) {
+      return libraryTag;
+    }
+    final client = GithubRateLimitAwareClient(_clientFactory());
+    try {
+      return await _findLibraryTag(client, version);
+    } finally {
+      client.close();
+    }
+  }
+
   /// ה-release של גרסת הספרייה [libraryVersion] מהמועמד הראשון ב-[candidates]
   /// שנמצא תקין, או `null` כשאף אחד לא פורסם. [libraryTag] חוסך את סריקת
   /// ה-releases כשהתג ידוע.

@@ -39,7 +39,16 @@ SECRET_PRESENCE = re.compile(
     rf"(?:secrets\.{SECRET_NAME} != ''|\(inputs\.signing_validation == true \|\| secrets\.{SECRET_NAME} != ''\)) \}}\}}"
 )
 LIBRARY_SYNC = "library-release-sync.yml"
-SECRET_FILES = {"build-and-announce.yml", LIBRARY_SYNC}
+LIBRARY_LEDGER = "library-ledger.yml"
+SECRET_FILES = {"build-and-announce.yml", LIBRARY_SYNC, LIBRARY_LEDGER}
+LEDGER_PLAN_CONDITION = (
+    "github.repository == 'Otzaria/otzaria' && github.ref == 'refs/heads/dev' && "
+    "vars.OTZARIA_LIBRARY_METADATA == 'true'"
+)
+LEDGER_PUBLISH_CONDITION = (
+    "needs.plan.outputs.issue == 'true' && " + LEDGER_PLAN_CONDITION +
+    " && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'"
+)
 LIBRARY_SYNC_EVENTS = {"schedule", "workflow_dispatch", "release"}
 LIBRARY_PLAN_CONDITION = "needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'"
 LIBRARY_REFRESH_CONDITION = (
@@ -76,7 +85,8 @@ CHECKOUT_ACTIONS = {
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
 }
 SIGNING_SCRIPTS = ("tool/signing/", "tool/release/refresh_release_metadata.py",
-                   "tool/release/publish_deferred_library_index.py")
+                   "tool/release/publish_deferred_library_index.py",
+                   "tool/release/ledger/ledger_sync.py")
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.
 PR_TARGET_ALLOWLIST = {"automerge.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
 KEY_PATH = re.compile(r"(\.pfx|\.p12|\.jks|\.keystore|\.gnupg|gnupg|keychain|secret\.asc|signing-key|/keys/)", re.I)
@@ -255,6 +265,77 @@ def _lint_library_sync(text: str) -> list[Finding]:
     return findings
 
 
+def _lint_library_ledger(text: str) -> list[Finding]:
+    """The planner has no credentials; only the reviewed dev publisher gets keys."""
+    try:
+        workflow = yaml.load(text, Loader=_WorkflowLoader)
+        events = workflow["on"]
+        jobs = workflow["jobs"]
+        plan, dispatch, publish = (jobs[name] for name in ("plan", "dispatch", "publish"))
+        if (not isinstance(events, dict) or set(jobs) != {"plan", "dispatch", "publish"}
+                or not all(isinstance(job.get("steps"), list) for job in (plan, dispatch, publish))
+                or not all(isinstance(step, dict) for job in (plan, dispatch, publish)
+                           for step in job["steps"])):
+            raise ValueError("unexpected workflow structure")
+    except (yaml.YAMLError, KeyError, TypeError, ValueError):
+        return [Finding("secret-scope", LIBRARY_LEDGER, "cannot verify scoped metadata workflow structure")]
+
+    findings = []
+    if (set(events) != {"workflow_call", "workflow_dispatch", "schedule"}
+            or any(events[name] not in ("", None) for name in ("workflow_call", "workflow_dispatch"))
+            or workflow.get("permissions") != {"contents": "read"}
+            or plan.get("if") != LEDGER_PLAN_CONDITION
+            or publish.get("if") != LEDGER_PUBLISH_CONDITION
+            or dispatch.get("if") != "needs.plan.outputs.requests == 'true'"
+            or publish.get("needs") != "plan" or dispatch.get("needs") != "plan"
+            or publish.get("environment") != "production-signing"
+            or any("environment" in job for job in (plan, dispatch))
+            or publish.get("concurrency") != {"group": "publish-release", "cancel-in-progress": "false", "queue": "max"}
+            or dispatch.get("concurrency") != {"group": "reconcile-released-library-data-dispatch", "cancel-in-progress": "false"}
+            or any("defaults" in scope for scope in (workflow, plan, dispatch, publish))
+            or "env" in workflow or "env" in dispatch or "env" in publish
+            or plan.get("env") != {"GH_TOKEN": "${{ github.token }}", "SIGNING_ENVIRONMENT": "production"}
+            or any("continue-on-error" in job for job in (plan, dispatch, publish))
+            or any("permissions" in job for job in (plan, dispatch, publish))):
+        findings.append(Finding("secret-scope", LIBRARY_LEDGER, "unreviewed trigger, signing route, permissions or writer serialization"))
+
+    for name, job in (("plan", plan), ("dispatch", dispatch), ("publish", publish)):
+        steps = job["steps"]
+        checkouts = _checkout_steps(steps)
+        if (not steps or len(checkouts) != 1 or checkouts[0] != steps[0]
+                or not _trusted_checkout(steps[0], ref="dev")):
+            findings.append(Finding("secret-scope", LIBRARY_LEDGER, f"{name} must execute only the reviewed dev checkout"))
+        if name != "plan":
+            downloads = [step for step in steps if str(step.get("uses", "")).startswith("actions/download-artifact@")]
+            if (len(downloads) != 1 or downloads[0].get("with") != {
+                    "name": "library-ledger-plan", "digest-mismatch": "error"}):
+                findings.append(Finding("secret-scope", LIBRARY_LEDGER, f"{name} must use its own digest-checked plan artifact"))
+
+    expected_env = {
+        "GH_TOKEN": "${{ secrets.LIBRARY_LEDGER_PUBLISH_TOKEN }}",
+        "RELEASE_GPG_PRIVATE_SUBKEY": "${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY }}",
+        "RELEASE_GPG_PASSPHRASE": "${{ secrets.RELEASE_GPG_PASSPHRASE }}",
+        "LEDGER_PUBLIC_KEY_FILE": "${{ github.workspace }}/tool/signing/keys/otzaria-release-signing-key.asc",
+        "SIGNING_ENVIRONMENT": "production",
+    }
+    signer = [step for step in publish["steps"]
+              if step.get("run") == "python3 tool/release/ledger/ledger_sync.py publish --file ledger-plan.json"
+              and step.keys() <= {"name", "env", "run"} and step.get("env") == expected_env]
+    dispatch_secret = "${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}"
+    dispatcher = [step for step in dispatch["steps"]
+                  if step.get("run") == "python3 tool/release/ledger/ledger_sync.py dispatch --file ledger-plan.json"
+                  and step.keys() <= {"name", "env", "run"}
+                  and step.get("env") == {"GH_TOKEN": "${{ github.token }}",
+                                          "SEFORIM_LIBRARY_DISPATCH_TOKEN": dispatch_secret}]
+    expected = Counter(value for value in expected_env.values() if "secrets." in value)
+    expected[dispatch_secret] = 1
+    if (len(signer) != 1 or len(dispatcher) != 1
+            or Counter(_secret_references(workflow)) != expected
+            or list(_secret_references(plan))):
+        findings.append(Finding("secret-use", LIBRARY_LEDGER, "credentials must appear once in their reviewed publisher or dispatcher step"))
+    return findings
+
+
 def _is_signing_step(body: str) -> bool:
     return any(s.rstrip("/") in body for s in SIGNING_SCRIPTS) or SIGNING_SECRET.search(body) is not None or "SIGN_" in body
 
@@ -265,7 +346,8 @@ def _run_section(body: str) -> str:
 
 
 def lint_text(name: str, text: str) -> list[Finding]:
-    findings = _lint_library_sync(text) if name == LIBRARY_SYNC else []
+    findings = (_lint_library_sync(text) if name == LIBRARY_SYNC else
+                _lint_library_ledger(text) if name == LIBRARY_LEDGER else [])
     uses_secret = SIGNING_SECRET.search(text) is not None
     on_pr = re.search(r"^  pull_request:", text, re.M) or re.search(r"^  pull_request_target:", text, re.M)
     on_run = re.search(r"^  workflow_run:", text, re.M)
@@ -292,7 +374,7 @@ def lint_text(name: str, text: str) -> list[Finding]:
     for step_name, body in split_steps(text):
         label = f"step '{step_name}'"
         run = _run_section(body)
-        if name != LIBRARY_SYNC and any(s in run for s in SIGNING_SCRIPTS):
+        if name not in {LIBRARY_SYNC, LIBRARY_LEDGER} and any(s in run for s in SIGNING_SCRIPTS):
             env = re.search(r"^        env:\s*\n((?: {10}[^\n]*\n)*)", body, re.M)
             if env:
                 allowed_secrets.update(line for line in env[1].splitlines() if SIGNING_SECRET.search(line))
@@ -313,7 +395,7 @@ def lint_text(name: str, text: str) -> list[Finding]:
             for line in re.findall(r"^\s+path:.*(?:\n\s{12,}.*)*", body, re.M):
                 if (uses_secret or "tool/signing" in text) and KEY_PATH.search(line) and "tool/signing" not in line:
                     findings.append(Finding("key-artifact", name, f"{label} uploads/caches a path that can hold key material: {line.strip()[:70]}"))
-    if name == LIBRARY_SYNC:
+    if name in {LIBRARY_SYNC, LIBRARY_LEDGER}:
         return findings
     for line in text.splitlines():
         if SIGNING_SECRET.search(line):

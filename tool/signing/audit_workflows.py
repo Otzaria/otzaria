@@ -31,6 +31,7 @@ EXTERNAL = "external-effect"
 ROLES = {
     "build-and-announce.yml": (OFFICIAL, "builds, signs, attests and publishes the GitHub Release; announces it"),
     "library-release-sync.yml": (OFFICIAL, "appends a signed index and re-signs/re-attests assistant metadata for an already published release (release key; production-signing environment; no signer choice by variable)"),
+    "library-ledger.yml": (OFFICIAL, "plans without secrets, then signs immutable app/library issuances from protected dev under production-signing and the shared publication lock; requires explicit enrollment and opt-in"),
     "deploy-google-play.yml": (STORE, "uploads the AAB to Google Play (Play re-signs with the app signing key)"),
     "deploy-app-store.yml": (STORE, "uploads the macOS/iOS build to App Store Connect (Apple signs)"),
     "deploy-microsoft-store.yml": (STORE, "submits the MSIX to Microsoft Store (Microsoft signs)"),

@@ -6,9 +6,9 @@ import '../../lib/update/signature/library_metadata.dart';
 import '../release/generate_release_manifest.dart' show validateReleaseManifest;
 
 Never _reject(String detail) => throw LibraryMetadataException(
-      LibraryMetadataRejection.malformed,
-      detail,
-    );
+  LibraryMetadataRejection.malformed,
+  detail,
+);
 
 List<Map<String, Object?>> _installerSelection(
   List<Map<String, Object?>> components,
@@ -43,19 +43,25 @@ List<Map<String, Object?>> _installerSelection(
   for (final rows in byPlatform.values) {
     final candidates = profiled
         ? rows
-            .where((row) =>
-                (row['compatibility'] as Map)['preferredForInstaller'] == true)
-            .toList()
+              .where(
+                (row) =>
+                    (row['compatibility'] as Map)['preferredForInstaller'] ==
+                    true,
+              )
+              .toList()
         : rows;
-    final models =
-        candidates.where((row) => row['type'] == 'semantic-model').toList();
-    final vectors =
-        candidates.where((row) => row['type'] == 'semantic-vectors').toList();
+    final models = candidates
+        .where((row) => row['type'] == 'semantic-model')
+        .toList();
+    final vectors = candidates
+        .where((row) => row['type'] == 'semantic-vectors')
+        .toList();
     if (models.length != 1 ||
         vectors.length > 1 ||
         (profiled && vectors.length != 1)) {
       _reject(
-          'each platform needs one unambiguous installer model and vectors pair');
+        'each platform needs one unambiguous installer model and vectors pair',
+      );
     }
     final model = models.single;
     final modelDepends = model['dependsOn'];
@@ -63,8 +69,9 @@ List<Map<String, Object?>> _installerSelection(
       _reject('an installer model cannot depend on an alternative component');
     }
     if (vectors.isEmpty) {
-      if (model['partOf'] != null)
+      if (model['partOf'] != null) {
         _reject('a standalone model cannot be a missing component part');
+      }
     } else {
       final vector = vectors.single;
       final vectorDepends = vector['dependsOn'];
@@ -74,7 +81,8 @@ List<Map<String, Object?>> _installerSelection(
           model['partOf'] != vector['id'] ||
           vector['partOf'] != null) {
         _reject(
-            'installer model and vectors must refer to each other within their pair');
+          'installer model and vectors must refer to each other within their pair',
+        );
       }
       final modelCompatibility = model['compatibility'] as Map;
       final vectorCompatibility = vector['compatibility'] as Map;
@@ -86,7 +94,8 @@ List<Map<String, Object?>> _installerSelection(
               modelCompatibility['modelFamilyId'] !=
                   vectorCompatibility['modelFamilyId'])) {
         _reject(
-            'the preferred model and vectors belong to different profiles or model families');
+          'the preferred model and vectors belong to different profiles or model families',
+        );
       }
     }
     selected.addAll(candidates);
@@ -107,9 +116,9 @@ Uint8List libraryMetadataManifest(
     );
   }
   Never reject(String detail) => throw LibraryMetadataException(
-        LibraryMetadataRejection.malformed,
-        detail,
-      );
+    LibraryMetadataRejection.malformed,
+    detail,
+  );
   final decoded = jsonDecode(utf8.decode(permanent));
   if (decoded is! Map<String, dynamic> ||
       decoded['releaseTag'] != document.appReleaseTag ||
