@@ -107,7 +107,16 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.brackets,
   ),
-  'משנה ברורה': LinkAnchorVariant(LinkAnchorTier.primary),
+  // משנה ברורה וקצות החושן — {מסולסלים}: בעגולים ובמרובעים כבר מג"א וט"ז
+  // באו"ח, וש"ך וסמ"ע בחו"מ.
+  'משנה ברורה': LinkAnchorVariant(
+    LinkAnchorTier.primary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
+  'קצות החושן': LinkAnchorVariant(
+    LinkAnchorTier.primary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
   'שפתי כהן': LinkAnchorVariant(LinkAnchorTier.primary),
   'מאירת עיניים': LinkAnchorVariant(
     LinkAnchorTier.primary,
@@ -139,6 +148,16 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     delimiter: LinkAnchorDelimiter.braces,
   ),
   'חק יעקב': LinkAnchorVariant(LinkAnchorTier.secondary, bold: true),
+  // בחו"מ: גר"א במסולסלים, ואורים במרובעים מודגשים.
+  'נתיבות המשפט, חידושים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+    bold: true,
+  ),
+  'נתיבות המשפט, ביאורים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
   'שער הציון': LinkAnchorVariant(LinkAnchorTier.secondary),
   // שלישיים: הערות על הערות — כתב עילי.
   'באר הגולה': LinkAnchorVariant(
@@ -162,12 +181,10 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
 };
 
 /// מפרשים שאינם מסומנים בתוך ספר בסיס מסוים, לפי שם הבסיס ותחילת שם המפרש
-/// (#4394, Bshlomecha): הם מוצגים לפי בחירת המשתמש בחלון משלהם, וציוניהם
-/// בתוך השולחן ערוך יחד עם שאר נושאי הכלים הם עומס מיותר. פמ"ג מקושר על
-/// מגן אברהם וט"ז, ולא על השולחן ערוך עצמו.
+/// (#4394, Bshlomecha): פמ"ג מקושר על מגן אברהם וט"ז, ולא על השולחן ערוך
+/// עצמו.
 const Map<String, List<String>> kLinkAnchorHiddenOnBase = {
-  'שולחן ערוך, אורח חיים': ['משנה ברורה', 'פרי מגדים'],
-  'שולחן ערוך, חושן משפט': ['קצות החושן', 'נתיבות המשפט'],
+  'שולחן ערוך, אורח חיים': ['פרי מגדים'],
 };
 
 /// האם ציוני [commentator] אינם מוצגים בתוך [baseTitle].
