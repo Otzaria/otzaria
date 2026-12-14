@@ -22,6 +22,8 @@ def main():
     original = permanent.read_bytes()
     manifest = json.loads(original)
     app = manifest["releaseTag"]
+    library = manifest["libraryReleaseTag"]
+    prefix = f"meta-{hashlib.sha256(app.encode()).hexdigest()}-{hashlib.sha256(library.encode()).hexdigest()}-"
     with tempfile.TemporaryDirectory(prefix="ledger-selection-") as directory:
         work = Path(directory)
         state = work / "state.json"
@@ -34,8 +36,9 @@ def main():
                        "--document", str(issuance / "otzaria-library-metadata.json"),
                        "--document-key", str(issuance / "otzaria-release-signing-key.asc"),
                        "--sums", str(fixtures / "SHA256SUMS"), "--sums-key", str(fixtures / "otzaria-release-signing-key.asc"),
-                       "--manifest", str(permanent), "--app-tag", app, "--state", str(state_path or state),
-                       "--ledger-tag", ledger_tag or f"meta-{sequence}", "--minimum-sequence", str(floor),
+                       "--manifest", str(permanent), "--app-tag", app, "--library-tag", library,
+                       "--state", str(state_path or state),
+                       "--ledger-tag", ledger_tag or f"{prefix}{sequence}", "--minimum-sequence", str(floor),
                        "--output-manifest", str(output)]
             result = subprocess.run(command, text=True, capture_output=True, timeout=30)
             assert result.returncode == expected, (command, result.returncode, result.stdout, result.stderr)
@@ -58,7 +61,7 @@ def main():
         verify(4, 20)
         assert not state.exists()
         verify(5, 0)
-        verify(6, 20, ledger_tag="meta-5")
+        verify(6, 20, ledger_tag=f"{prefix}5")
 
         python = Path(__file__).resolve().parents[1] / "release" / "library_metadata.py"
         issuance = fixtures / "ledger" / "meta-6"
@@ -66,7 +69,8 @@ def main():
                    "--document", str(issuance / "otzaria-library-metadata.json"),
                    "--key-file", str(issuance / "otzaria-release-signing-key.asc"),
                    "--sums", str(fixtures / "SHA256SUMS"), "--sums-key-file", str(fixtures / "otzaria-release-signing-key.asc"),
-                   "--manifest", str(permanent), "--app-tag", app, "--state", str(state)]
+                   "--manifest", str(permanent), "--app-tag", app, "--library-tag", library,
+                   "--state", str(state)]
         result = subprocess.run(command, text=True, capture_output=True, timeout=30)
         assert result.returncode == 0, (result.stdout, result.stderr)
         verify(5, 20)
@@ -81,7 +85,7 @@ def main():
             assert linked.is_symlink() and state.read_bytes() == before
         verify(7, 21)
         verify(8, 20)
-        assert json.loads(state.read_text())["releases"][app]["sequence"] == 6
+        assert json.loads(state.read_text())["releases"][f"{app}/{library}"]["sequence"] == 6
         assert permanent.read_bytes() == original
     print("library metadata selection: signatures, hashes, state sharing, floor, rollback, expiry and compatibility passed")
 

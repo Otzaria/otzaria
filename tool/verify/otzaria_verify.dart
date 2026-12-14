@@ -1,9 +1,9 @@
-/// Standalone, offline release verifier for the Otzaria download assistants.
+/// Standalone release verifier for the Otzaria download assistants.
 ///
 /// The assistants (Windows Inno Setup, Linux C, macOS Swift) download `SHA256SUMS`,
 /// `SHA256SUMS.asc`, the public key block and the manifests, then run this program, which
 /// reuses the very same pure-Dart code as the in-app updater (`lib/update/signature`). It
-/// needs no gpg, no GitHub CLI and no network.
+/// needs no gpg or GitHub CLI; network discovery is explicit.
 ///
 ///     dart compile exe tool/verify/otzaria_verify.dart -o otzaria_verify
 ///
@@ -23,15 +23,15 @@
 ///
 ///     otzaria_verify library-metadata
 ///         --fingerprint <40 hex>   (repeat; or env OTZARIA_PINNED_FINGERPRINTS)
-///         --document otzaria-library-metadata.json [--document-sig <f>] --document-key <key block>
+///         --discover | --document otzaria-library-metadata.json [--document-sig <f>] --document-key <key block>
 ///         --sums SHA256SUMS [--sums-sig <f>] --sums-key <key block> --manifest otzaria-release-manifest.json
-///         --app-tag <release tag> [--state <file>] [--offline] [--minimum-sequence <n>]
-///         [--ledger-tag meta-N] [--output-manifest <new file>]
+///         --app-tag <release tag> --library-tag <library tag> [--state <file>] [--offline] [--minimum-sequence <n>]
+///         [--ledger-tag <scoped issuance tag>] [--output-manifest <new file>]
 ///
 /// Checks the signed library metadata document of the ledger against the PERMANENT release it is bound to.
 /// Exit 0 accepted (read `freshness` and `allowAutomaticUpdate`), 20 rejected, 21 ignored (expired while
-/// online); on any non-zero code the assistant keeps using the permanent manifest, as before.
-/// `--state` is the client state file (highest accepted sequence per release); rewritten only on accept.
+/// online); on failure an opted-in assistant omits optional remote semantic components.
+/// `--state` keeps the highest sequence per application/library pair; rewritten only on accept.
 ///
 /// Output: exactly one JSON object on stdout; diagnostics on stderr never contain secrets.
 /// Exit codes: 0 verified; 2 usage; 3 an input file cannot be read; 10 unsigned (a signature
@@ -45,6 +45,7 @@ library;
 // pure-Dart signature code (no Flutter, no dart:ui).
 // ignore_for_file: avoid_relative_lib_imports
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -53,6 +54,7 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import '../../lib/update/library_metadata_store.dart';
 import '../../lib/update/signature/library_metadata.dart';
+import '../../lib/update/signature/library_metadata_discovery.dart';
 import '../../lib/update/signature/openpgp.dart' show OpenPgpException;
 import '../../lib/update/signature/release_data.dart';
 import '../../lib/update/signature/trusted_release_keys.dart';
@@ -171,6 +173,7 @@ Future<int> run(
   Map<String, String>? environment,
   Iterable<String> revokedSubkeys = kRevokedReleaseSigningSubkeys,
   int minimumKeyUpdateSeconds = kMinimumReleaseKeyBundleUpdatedSeconds,
+  LibraryMetadataRequest? libraryMetadataRequest,
 }) async {
   int finish(Map<String, Object?> json, int code) {
     out.writeln(jsonEncode(json));
@@ -185,6 +188,7 @@ Future<int> run(
       environment: environment ?? Platform.environment,
       revokedSubkeys: revokedSubkeys,
       minimumKeyUpdateSeconds: minimumKeyUpdateSeconds,
+      request: libraryMetadataRequest,
     );
   }
   if (args.isEmpty || args.first != 'verify') {
@@ -412,6 +416,7 @@ Future<int> _runLibraryMetadata(
   required Map<String, String> environment,
   required Iterable<String> revokedSubkeys,
   required int minimumKeyUpdateSeconds,
+  LibraryMetadataRequest? request,
 }) async {
   int finish(Map<String, Object?> json, int code) {
     out.writeln(jsonEncode(json));
@@ -420,32 +425,45 @@ Future<int> _runLibraryMetadata(
 
   if (args.length == 1 && args.single == '--help') {
     out.writeln(
-      '''usage: otzaria_verify library-metadata
+      r'''usage: otzaria_verify library-metadata
   --fingerprint HEX (repeatable; alternatively OTZARIA_PINNED_FINGERPRINTS)
-  --document FILE [--document-sig FILE.asc] --document-key FILE
+  --discover | --document FILE [--document-sig FILE.asc] --document-key FILE
   --sums FILE [--sums-sig FILE.asc] --sums-key FILE
-  --manifest otzaria-release-manifest.json --app-tag TAG
-  [--state FILE] [--minimum-sequence N] [--ledger-tag meta-N]
+  --manifest otzaria-release-manifest.json --app-tag TAG --library-tag TAG
+  [--state FILE] [--minimum-sequence N] [--ledger-tag SCOPED_TAG]
   [--output-manifest NEW_FILE] [--offline] [--now UTC_TIMESTAMP]
 
-The command is offline: callers download each issuance from one fixed meta-N tag.
+--discover opts into bounded online discovery for the explicit application/library
+pair. All three files come from one immutable meta-<app SHA256>-<library SHA256>-N
+tag; the highest published issuance is verified without falling back to older data.
+The total network deadline is 60 seconds, with bounded responses and requests.
+Without --discover only the supplied local files are read.
 Signature pins, the permanent release binding and the compiled sequence floor apply.
 --minimum-sequence may raise the compiled floor, never lower it.
 --state is persistent client state outside the download folder; share this path
-between callers. Verification and persistence use the same cross-process lock.
+between callers, including portable installations:
+Windows: %APPDATA%/otzaria/library_metadata_state.json
+macOS: $HOME/Library/Application Support/otzaria/library_metadata_state.json
+Linux: $XDG_DATA_HOME/otzaria/library_metadata_state.json, or
+       $HOME/.local/share/otzaria/library_metadata_state.json.
+Verification and persistence use the same cross-process lock. State is per pair;
+legacy application-only state is preserved as a migration floor.
 Without --state the result is authenticity only: allowAutomaticUpdate is false.
 --offline never permits automatic selection, including for an unexpired document.
 
---output-manifest opts into download selection. It requires online mode, --state,
---ledger-tag and a positive sequence floor. It writes a new manifest only after
+--discover requires online mode, --state and a positive sequence floor.
+--output-manifest opts into download selection. It also requires --discover or an
+explicit --ledger-tag. It writes a new manifest only after
 verification and durable state storage; only compatible semantic components change.
-Keep the original manifest for subsequent verification of application binaries.
+The library tag must match the packaged database. Keep the original manifest for
+subsequent verification of application binaries. On failure, omit optional semantic
+components; continue only with the verified fixed application/database components.
 No output file is written on rejection. Exit 0 = accepted, 20 = rejected,
 21 = expired online, 2 = usage, 3 = input/output failure.
 
 Windows assistant builds opt in with /DLedgerMetadata=1 and a positive
 /DLedgerMinimumSequence=N. Prepare N using
-python tool/release/set_library_metadata_floor.py --from-ledger.
+python tool/release/set_library_metadata_floor.py --help.
 The ledger must already exist and publish signed immutable issuances. These options
 do not create a repository, enable a workflow, or change production settings.''',
     );
@@ -459,6 +477,7 @@ do not create a repository, enable a workflow, or change production settings.'''
   }
   final values = <String, String>{};
   var offline = false;
+  var discover = false;
   const valued = {
     '--document',
     '--document-sig',
@@ -468,6 +487,7 @@ do not create a repository, enable a workflow, or change production settings.'''
     '--sums-key',
     '--manifest',
     '--app-tag',
+    '--library-tag',
     '--state',
     '--minimum-sequence',
     '--ledger-tag',
@@ -479,6 +499,8 @@ do not create a repository, enable a workflow, or change production settings.'''
       final a = args[i];
       if (a == '--offline') {
         offline = true;
+      } else if (a == '--discover') {
+        discover = true;
       } else if (a == '--fingerprint' || valued.contains(a)) {
         if (i + 1 >= args.length) throw _Usage('$a needs a value');
         if (a == '--fingerprint') {
@@ -491,14 +513,32 @@ do not create a repository, enable a workflow, or change production settings.'''
       }
     }
     for (final name in const [
-      '--document',
-      '--document-key',
       '--sums',
       '--sums-key',
       '--manifest',
       '--app-tag',
+      '--library-tag',
     ]) {
       if (values[name] == null) throw _Usage('$name is required');
+    }
+    if (discover) {
+      if (offline ||
+          const [
+            '--document',
+            '--document-sig',
+            '--document-key',
+            '--ledger-tag',
+          ].any(values.containsKey)) {
+        throw _Usage(
+          '--discover cannot be combined with local document options or --offline',
+        );
+      }
+    } else {
+      for (final name in const ['--document', '--document-key']) {
+        if (values[name] == null) {
+          throw _Usage('$name is required without --discover');
+        }
+      }
     }
   } on _Usage catch (e) {
     err.writeln(e.message);
@@ -509,6 +549,7 @@ do not create a repository, enable a workflow, or change production settings.'''
     }, exitUsage);
   }
   final appTag = values['--app-tag']!;
+  final libraryTag = values['--library-tag']!;
   final statePath = values['--state'];
   try {
     final requestedFloor = values['--minimum-sequence'] == null
@@ -522,14 +563,18 @@ do not create a repository, enable a workflow, or change production settings.'''
     final minimumSequence = requestedFloor < kMinimumLibraryMetadataSequence
         ? kMinimumLibraryMetadataSequence
         : requestedFloor;
+    libraryMetadataScopeKey(appTag, libraryTag);
+    if (discover && (statePath == null || minimumSequence == 0)) {
+      throw _Usage('--discover requires --state and a positive sequence floor');
+    }
     final outputPath = values['--output-manifest'];
     if (outputPath != null) {
       if (offline ||
           statePath == null ||
           minimumSequence == 0 ||
-          values['--ledger-tag'] == null) {
+          (!discover && values['--ledger-tag'] == null)) {
         throw _Usage(
-          '--output-manifest requires online mode, --state, --ledger-tag and a positive sequence floor',
+          '--output-manifest requires online mode, --state, --discover or --ledger-tag and a positive sequence floor',
         );
       }
       final output = File(outputPath).absolute.uri.normalizePath();
@@ -538,6 +583,7 @@ do not create a repository, enable a workflow, or change production settings.'''
             (entry) =>
                 entry.key != '--output-manifest' &&
                 entry.key != '--app-tag' &&
+                entry.key != '--library-tag' &&
                 entry.key != '--ledger-tag' &&
                 entry.key != '--now' &&
                 entry.key != '--minimum-sequence' &&
@@ -549,14 +595,7 @@ do not create a repository, enable a workflow, or change production settings.'''
     final now = values['--now'] == null
         ? DateTime.now().toUtc()
         : DateTime.parse(values['--now']!).toUtc();
-    final documentPath = values['--document']!;
     final sumsPath = values['--sums']!;
-    final documentBytes = _read(documentPath, kMaxLibraryMetadataBytes);
-    final documentSignature = _read(
-      values['--document-sig'] ?? '$documentPath.asc',
-      kMaxSignatureBytes,
-    );
-    final documentKey = _read(values['--document-key']!, kMaxKeyBlockBytes);
     final sums = _read(sumsPath, kMaxSignedListBytes);
     final sumsSignature = _read(
       values['--sums-sig'] ?? '$sumsPath.asc',
@@ -564,23 +603,49 @@ do not create a repository, enable a workflow, or change production settings.'''
     );
     final sumsKey = _read(values['--sums-key']!, kMaxKeyBlockBytes);
     final manifest = _read(values['--manifest']!, kMaxSignedListBytes);
+    final LibraryMetadataBundle bundle;
+    if (discover) {
+      final found = await fetchLibraryMetadataBundle(
+        appTag: appTag,
+        libraryTag: libraryTag,
+        request: request,
+      );
+      if (found == null) {
+        throw const LibraryMetadataDiscoveryException(
+          'no published issuance for this scope',
+        );
+      }
+      bundle = found;
+    } else {
+      final documentPath = values['--document']!;
+      bundle = LibraryMetadataBundle(
+        document: _read(documentPath, kMaxLibraryMetadataBytes),
+        signature: _read(
+          values['--document-sig'] ?? '$documentPath.asc',
+          kMaxSignatureBytes,
+        ),
+        key: _read(values['--document-key']!, kMaxKeyBlockBytes),
+        releaseTag: values['--ledger-tag'],
+      );
+    }
     Uint8List? selectedManifest;
     LibraryMetadataVerdict verify(LibraryMetadataState? state) {
       final verdict = verifyLibraryMetadata(
-        document: documentBytes,
-        documentSignature: documentSignature,
-        documentKey: documentKey,
+        document: bundle.document,
+        documentSignature: bundle.signature,
+        documentKey: bundle.key,
         sums: sums,
         sumsSignature: sumsSignature,
         sumsKey: sumsKey,
         manifest: manifest,
         appTag: appTag,
+        libraryTag: libraryTag,
         pinnedFingerprints: pins,
         now: now,
         state: state,
         offline: offline,
         minimumSequence: minimumSequence,
-        ledgerTag: values['--ledger-tag'],
+        ledgerTag: bundle.releaseTag,
         revokedSubkeys: revokedSubkeys,
         minimumKeyUpdate: minimumKeyUpdateSeconds <= 0
             ? null
@@ -598,7 +663,7 @@ do not create a repository, enable a workflow, or change production settings.'''
     final verdict = statePath == null
         ? verify(null)
         : await LibraryMetadataStateStore(File(statePath))
-              .accept(appTag, verify);
+              .accept(appTag, verify, libraryTag: libraryTag);
     if (verdict.expired) {
       return finish({
         'ok': true,
@@ -663,6 +728,38 @@ do not create a repository, enable a workflow, or change production settings.'''
       'code': 'usage',
       'detail': e.message,
     }, exitUsage);
+  } on ArgumentError catch (e) {
+    return finish({'ok': false, 'code': 'usage', 'detail': '$e'}, exitUsage);
+  } on LibraryMetadataDiscoveryException catch (e) {
+    return finish({
+      'ok': false,
+      'code': 'network',
+      'detail': e.detail,
+    }, exitUnreadable);
+  } on TimeoutException {
+    return finish({
+      'ok': false,
+      'code': 'network',
+      'detail': 'metadata network deadline exceeded',
+    }, exitUnreadable);
+  } on SocketException {
+    return finish({
+      'ok': false,
+      'code': 'network',
+      'detail': 'metadata network request failed',
+    }, exitUnreadable);
+  } on HttpException {
+    return finish({
+      'ok': false,
+      'code': 'network',
+      'detail': 'metadata HTTP request failed',
+    }, exitUnreadable);
+  } on StateError catch (e) {
+    return finish({
+      'ok': false,
+      'code': 'invalid-state',
+      'detail': '$e',
+    }, exitUnreadable);
   } on FileSystemException catch (e) {
     final detail = '${e.message}: ${e.path}';
     err.writeln(detail);
@@ -670,6 +767,12 @@ do not create a repository, enable a workflow, or change production settings.'''
       'ok': false,
       'code': 'unreadable',
       'detail': detail,
+    }, exitUnreadable);
+  } on IOException {
+    return finish({
+      'ok': false,
+      'code': 'network',
+      'detail': 'metadata network connection failed',
     }, exitUnreadable);
   }
 }

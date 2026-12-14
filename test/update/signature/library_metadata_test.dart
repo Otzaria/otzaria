@@ -93,6 +93,10 @@ void main() {
           sumsKey: _bytes(c['sumsKey'] as String),
           manifest: _bytes(c['manifest'] as String),
           appTag: c['appTag'] as String,
+          libraryTag:
+              c['libraryTag'] as String? ??
+              (jsonDecode(utf8.decode(_bytes(doc))) as Map)['libraryReleaseTag']
+                  as String,
           pinnedFingerprints: [vectors['fingerprint'] as String],
           now: DateTime.parse(c['now'] as String),
           state: _state(c['state']),
@@ -160,6 +164,20 @@ void main() {
         isNull,
       );
       expect(LibraryMetadataState.tryFromJson('nope'), isNull);
+      expect(
+        LibraryMetadataState.tryFromJson({
+          ...s.toJson(),
+          'sequence': kMaxLibraryMetadataSequence + 1,
+        }),
+        isNull,
+      );
+      expect(
+        LibraryMetadataState.tryFromJson({
+          ...s.toJson(),
+          'highWaterIssuedAt': '2026-02-30T12:00:00Z',
+        }),
+        isNull,
+      );
     });
   });
 }

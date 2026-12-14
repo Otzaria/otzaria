@@ -3,7 +3,54 @@ import 'dart:io';
 
 import 'signature/library_metadata.dart';
 
-/// מצב אימות מקומי לכל גרסת תוכנה, משותף לאפליקציה ולמאמת העצמאי.
+/// נתיב משתמש קבוע, משותף למסייעים ולאפליקציה גם בהתקנה ניידת.
+File libraryMetadataStateFile({
+  String? platform,
+  Map<String, String>? environment,
+}) {
+  final os = platform ?? Platform.operatingSystem;
+  final env = environment ?? Platform.environment;
+  String absoluteHome() {
+    final home = env['HOME'];
+    if (home == null || !home.startsWith('/')) {
+      throw StateError(
+        'an absolute HOME is required for library metadata state',
+      );
+    }
+    return home.replaceFirst(RegExp(r'/+$'), '');
+  }
+
+  switch (os) {
+    case 'windows':
+      final appData = env['APPDATA'];
+      if (appData == null ||
+          !(RegExp(r'^[A-Za-z]:[\\/]').hasMatch(appData) ||
+              RegExp(r'^\\\\[^\\/]+[\\/][^\\/]+').hasMatch(appData))) {
+        throw StateError(
+          'an absolute APPDATA is required for library metadata state',
+        );
+      }
+      return File(
+        '${appData.replaceFirst(RegExp(r'[\\/]+$'), '')}\\otzaria\\library_metadata_state.json',
+      );
+    case 'macos':
+      return File(
+        '${absoluteHome()}/Library/Application Support/otzaria/library_metadata_state.json',
+      );
+    case 'linux':
+      final xdg = env['XDG_DATA_HOME'];
+      final data = xdg != null && xdg.startsWith('/')
+          ? xdg.replaceFirst(RegExp(r'/+$'), '')
+          : '${absoluteHome()}/.local/share';
+      return File('$data/otzaria/library_metadata_state.json');
+    default:
+      throw UnsupportedError(
+        'library metadata state has no desktop path for $os',
+      );
+  }
+}
+
+/// מצב אימות מקומי לכל זוג תוכנה וספרייה, משותף לאפליקציה ולמאמת העצמאי.
 class LibraryMetadataStateStore {
   LibraryMetadataStateStore(this.file);
 
@@ -22,14 +69,13 @@ class LibraryMetadataStateStore {
           decoded['releases'] is Map) {
         return Map<String, Object?>.from(decoded['releases'] as Map);
       }
-    } on FormatException {
-      // קובץ פגום אינו מבטל את רצפת הרצף המובנית.
     } on FileSystemException catch (error) {
-      if (error.osError?.errorCode != 2 && error.osError?.errorCode != 3) {
-        rethrow;
+      if (error.osError?.errorCode == 2 || error.osError?.errorCode == 3) {
+        return <String, Object?>{};
       }
+      rethrow;
     }
-    return <String, Object?>{};
+    throw const FormatException('invalid library metadata state');
   }
 
   static Future<void> _rejectLink(File target) async {
@@ -42,30 +88,62 @@ class LibraryMetadataStateStore {
     }
   }
 
-  Future<LibraryMetadataState?> read(String appTag) async =>
-      LibraryMetadataState.tryFromJson((await _readAll(file))[appTag]);
+  static LibraryMetadataState? _record(Map<String, Object?> all, String key) {
+    if (!all.containsKey(key)) return null;
+    final state = LibraryMetadataState.tryFromJson(all[key]);
+    if (state == null) {
+      throw FormatException('invalid library metadata state for $key');
+    }
+    return state;
+  }
 
-  Future<void> write(String appTag, LibraryMetadataState state) =>
-      _locked((target) async {
-        final all = await _readAll(target);
-        final stored = LibraryMetadataState.tryFromJson(all[appTag]);
-        final next = _advance(appTag, stored, state);
-        if (next == stored) return;
-        all[appTag] = next.toJson();
-        await _replace(target, all);
-      });
+  static LibraryMetadataState? _forScope(
+    Map<String, Object?> all,
+    String appTag,
+    String libraryTag,
+  ) {
+    final key = libraryMetadataScopeKey(appTag, libraryTag);
+    final scoped = _record(all, key);
+    final legacy = _record(all, appTag);
+    if (scoped == null) return legacy;
+    if (legacy == null) return scoped;
+    return scoped.sequence >= legacy.sequence
+        ? _advance(key, legacy, scoped)
+        : _advance(key, scoped, legacy);
+  }
+
+  Future<LibraryMetadataState?> read(
+    String appTag, {
+    required String libraryTag,
+  }) async => _forScope(await _readAll(file), appTag, libraryTag);
+
+  Future<void> write(
+    String appTag,
+    LibraryMetadataState state, {
+    required String libraryTag,
+  }) => _locked((target) async {
+    final key = libraryMetadataScopeKey(appTag, libraryTag);
+    final all = await _readAll(target);
+    final stored = _forScope(all, appTag, libraryTag);
+    final next = _advance(key, stored, state);
+    if (next == _record(all, key)) return;
+    all[key] = next.toJson();
+    await _replace(target, all);
+  });
 
   /// האימות מול הרצף האחרון והשמירה נעשים באותה עסקה.
   Future<LibraryMetadataVerdict> accept(
     String appTag,
-    LibraryMetadataVerdict Function(LibraryMetadataState? stored) verify,
-  ) => _locked((target) async {
+    LibraryMetadataVerdict Function(LibraryMetadataState? stored) verify, {
+    required String libraryTag,
+  }) => _locked((target) async {
+    final key = libraryMetadataScopeKey(appTag, libraryTag);
     final all = await _readAll(target);
-    final stored = LibraryMetadataState.tryFromJson(all[appTag]);
+    final stored = _forScope(all, appTag, libraryTag);
     final verdict = verify(stored);
     final state = verdict.state;
-    if (state != null && state != stored) {
-      all[appTag] = _advance(appTag, stored, state).toJson();
+    if (state != null && state != _record(all, key)) {
+      all[key] = _advance(key, stored, state).toJson();
       await _replace(target, all);
     }
     return verdict;

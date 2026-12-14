@@ -28,5 +28,6 @@ Future<void> main(List<String> args) async {
       notAfter: '2026-12-22T12:00:00Z',
       highWaterIssuedAt: '2026-12-08T12:00:00Z',
     ),
+    libraryTag: args.length > 4 ? args[4] : 'L',
   );
 }

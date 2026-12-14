@@ -21,7 +21,7 @@ import 'release_data.dart';
 
 export 'library_metadata_floor.g.dart' show kMinimumLibraryMetadataSequence;
 
-/// Ledger repository and asset names; the latest ledger release is the current issuance.
+/// מאגר ההנפקות ושמות הנכסים בכל הנפקה קבועה.
 const String kLibraryMetadataRepository = 'Otzaria/otzaria-library-metadata';
 const String kLibraryMetadataAsset = 'otzaria-library-metadata.json';
 const String kLibraryMetadataSignatureAsset =
@@ -42,6 +42,7 @@ enum LibraryMetadataRejection {
   malformed('malformed'),
   badSignature('bad-signature'),
   wrongAppRelease('wrong-app-release'),
+  wrongLibraryRelease('wrong-library-release'),
   wrongSums('wrong-sums'),
   wrongManifest('wrong-manifest'),
   wrongLedgerTag('tag-mismatch'),
@@ -153,6 +154,49 @@ String libraryContentDigest(
 final RegExp _timestamp = RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$');
 final RegExp _tag = RegExp(r'^[A-Za-z0-9._+-]{1,128}$');
 final RegExp _hex64 = RegExp(r'^[0-9a-f]{64}$');
+
+/// מפתח מצב לזוג גרסאות; התגים אינם יכולים להכיל מפריד נתיב.
+String libraryMetadataScopeKey(String appTag, String libraryTag) {
+  if (!_tag.hasMatch(appTag) || !_tag.hasMatch(libraryTag)) {
+    throw ArgumentError('invalid application or library release tag');
+  }
+  return '$appTag/$libraryTag';
+}
+
+String libraryMetadataScopePrefix(String appTag, String libraryTag) {
+  libraryMetadataScopeKey(appTag, libraryTag);
+  return 'meta-${sha256Hex(utf8.encode(appTag))}-${sha256Hex(utf8.encode(libraryTag))}-';
+}
+
+String libraryMetadataIssuanceTag(
+  String appTag,
+  String libraryTag,
+  int sequence,
+) {
+  if (sequence < 1 || sequence > kMaxLibraryMetadataSequence) {
+    throw ArgumentError.value(
+      sequence,
+      'sequence',
+      'not a positive safe integer',
+    );
+  }
+  return '${libraryMetadataScopePrefix(appTag, libraryTag)}$sequence';
+}
+
+int? libraryMetadataSequenceForTag(
+  String tag,
+  String appTag,
+  String libraryTag,
+) {
+  final prefix = libraryMetadataScopePrefix(appTag, libraryTag);
+  if (!tag.startsWith(prefix)) return null;
+  final value = tag.substring(prefix.length);
+  if (!RegExp(r'^[1-9][0-9]*$').hasMatch(value)) return null;
+  final sequence = int.tryParse(value);
+  return sequence != null && sequence <= kMaxLibraryMetadataSequence
+      ? sequence
+      : null;
+}
 
 String formatLibraryMetadataTime(DateTime value) {
   final t = value.toUtc();
@@ -289,7 +333,7 @@ bool _sameBytes(List<int> a, List<int> b) {
 
 // --- client state ---------------------------------------------------------------------------
 
-/// What the client remembers per application release (3.4). Kept locally, never in a download.
+/// מצב מקומי לכל זוג תוכנה וספרייה; אינו חלק מההורדה.
 class LibraryMetadataState {
   const LibraryMetadataState({
     required this.sequence,
@@ -329,11 +373,18 @@ class LibraryMetadataState {
     ];
     if (sequence is! int ||
         sequence < 1 ||
+        sequence > kMaxLibraryMetadataSequence ||
         texts.any((t) => t is! String) ||
         !_hex64.hasMatch(texts[0] as String) ||
         !_hex64.hasMatch(texts[1] as String) ||
         !_timestamp.hasMatch(texts[2] as String) ||
         !_timestamp.hasMatch(texts[3] as String)) {
+      return null;
+    }
+    try {
+      _parseTime(texts[2] as String);
+      _parseTime(texts[3] as String);
+    } on LibraryMetadataException {
       return null;
     }
     return LibraryMetadataState(
@@ -514,6 +565,7 @@ LibraryMetadataVerdict verifyLibraryMetadata({
   required Uint8List sumsKey,
   required Uint8List manifest,
   required String appTag,
+  required String libraryTag,
   required Iterable<String> pinnedFingerprints,
   required DateTime now,
   LibraryMetadataState? state,
@@ -549,10 +601,12 @@ LibraryMetadataVerdict verifyLibraryMetadata({
     _reject(LibraryMetadataRejection.badSignature, e.detail);
   }
   final parsed = LibraryMetadataDocument.parse(document);
-  if (ledgerTag != null && ledgerTag != 'meta-${parsed.sequence}') {
+  if (ledgerTag != null &&
+      ledgerTag !=
+          libraryMetadataIssuanceTag(appTag, libraryTag, parsed.sequence)) {
     _reject(
       LibraryMetadataRejection.wrongLedgerTag,
-      'the ledger tag does not match the signed sequence',
+      'the ledger tag does not match the requested scope and signed sequence',
     );
   }
   if (parsed.project != kReleaseProject ||
@@ -561,6 +615,12 @@ LibraryMetadataVerdict verifyLibraryMetadata({
     _reject(
       LibraryMetadataRejection.wrongAppRelease,
       'the document belongs to another project, repository or release',
+    );
+  }
+  if (parsed.libraryReleaseTag != libraryTag) {
+    _reject(
+      LibraryMetadataRejection.wrongLibraryRelease,
+      'the document belongs to another library release',
     );
   }
   if (parsed.appSha256sumsDigest != sha256Hex(sums)) {
