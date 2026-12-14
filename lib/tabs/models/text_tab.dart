@@ -309,7 +309,16 @@ class TextBookTab extends OpenedTab {
        commentaryPaneRequest = ValueNotifier(openCommentaryPane),
        super('') {
     title = _tabTitle(this.book);
-    lines = LineScrollController(initialAnchor: initialReadingAnchor);
+    lines = LineScrollController(
+      initialAnchor: initialReadingAnchor,
+      historyEntryOf: (line) => switch (blocState) {
+        TextBookLoaded(:final tableOfContents) => headingEntryFromTocList(
+          line,
+          tableOfContents,
+        ),
+        _ => null,
+      },
+    );
     // קביעת ברירת המחדל של splitedView מההגדרות אם לא סופק
     final bool effectiveSplitedView =
         splitedView ?? (Settings.getValue<bool>('key-splited-view') ?? true);
