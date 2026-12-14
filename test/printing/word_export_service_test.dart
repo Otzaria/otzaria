@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/printing/print_content_models.dart';
 import 'package:otzaria/printing/word_export_service.dart';
 import 'package:pdf/pdf.dart';
+import 'package:xml/xml.dart';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -293,7 +294,21 @@ void main() {
       );
       // בדיוק כמו בלוק ריק: פסקת BodyRtl ריקה, בלי הרווחים עצמם.
       expect(xml, emptyXml);
-      expect(xml, isNot(contains('\t')));
+      final paragraph = XmlDocument.parse(xml)
+          .findAllElements(
+            'p',
+            namespace:
+                'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+          )
+          .last;
+      expect(
+        paragraph.findAllElements(
+          't',
+          namespace:
+              'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+        ),
+        isEmpty,
+      );
     });
 
     test('רשימת בלוקים ריקה מייצרת מסמך עם כותרת ופסקת רווח בלבד', () {
@@ -303,6 +318,22 @@ void main() {
       );
       expect('<w:pStyle w:val="Title"/>'.allMatches(xml), hasLength(1));
       expect('<w:pStyle w:val="BodyRtl"/>'.allMatches(xml), hasLength(1));
+      final paragraphs = XmlDocument.parse(xml)
+          .findAllElements(
+            'p',
+            namespace:
+                'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+          )
+          .toList();
+      expect(paragraphs, hasLength(2));
+      expect(
+        paragraphs.last.findAllElements(
+          't',
+          namespace:
+              'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+        ),
+        isEmpty,
+      );
     });
   });
 
