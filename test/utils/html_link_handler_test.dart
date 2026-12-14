@@ -57,7 +57,7 @@ void main() {
       final result = HtmlLinkHandler.resolveHeaderPath(toc, ['יורה דעה']);
       expect(result.missingSegment, isNull);
       expect(result.reachedHeader, 'יורה דעה');
-      expect(result.index, isNotNull);
+      expect(result.index, 6);
     });
 
     test('נתיב בן שלוש רמות - מגיע לרמה העמוקה', () {
@@ -81,7 +81,8 @@ void main() {
         'סימן א',
         'סעיף קטן יד',
       ]);
-      expect(first.index, isNot(second.index));
+      expect(first.index, 3);
+      expect(second.index, 4);
     });
 
     test('רמה חסרה באמצע - מדלג עליה ומוצא בתת-העץ', () {
@@ -101,7 +102,7 @@ void main() {
       ]);
       expect(result.missingSegment, 'סעיף קטן צט');
       expect(result.reachedHeader, 'סימן א');
-      expect(result.index, isNotNull);
+      expect(result.index, 2);
     });
 
     test('הרמה הראשונה אינה קיימת - אין אינדקס בכלל', () {
