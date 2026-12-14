@@ -147,8 +147,11 @@ void main() {
     expect(tab.pdfViewerController.isReady, isTrue);
     await settle(tester, 10);
 
+    const mouseDevice = 1;
     MouseCursor? activeCursor() =>
-        RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
+        RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(
+          mouseDevice,
+        );
     final center = tester.getCenter(find.byType(PdfViewer));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
@@ -172,8 +175,79 @@ void main() {
     await settle(tester, 2);
     expect(activeCursor(), SystemMouseCursors.grab);
 
-    expect(tester.takeException(), isNull);
+    final touchOverlap = await tester.startGesture(
+      center,
+      kind: PointerDeviceKind.mouse,
+    );
+    final touch = await tester.startGesture(center);
+    await touch.cancel();
+    await settle(tester, 2);
+    final cursorAfterTouchCancel = activeCursor();
+    await touchOverlap.up();
+
+    // ב-Windows שחרור ראשי כשהלחצן המשני נשאר לחוץ מגיע כאירוע תזוזה.
+    const multiButtonPointer = 4;
+    final multiButton = await tester.startGesture(
+      center,
+      pointer: multiButtonPointer,
+      kind: PointerDeviceKind.mouse,
+      buttons: kPrimaryButton | kSecondaryButton,
+    );
+    await tester.sendEventToBinding(
+      PointerMoveEvent(
+        pointer: multiButtonPointer,
+        device: mouseDevice,
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryButton,
+        position: center,
+      ),
+    );
+    await settle(tester, 2);
+    final cursorAfterPrimaryUp = activeCursor();
+    await multiButton.up();
+
+    final canceled = await tester.startGesture(
+      center,
+      pointer: 5,
+      kind: PointerDeviceKind.mouse,
+    );
+    await settle(tester, 2);
+    await canceled.cancel();
+    await settle(tester, 2);
+    expect(activeCursor(), SystemMouseCursors.grab);
+
+    final modeChange = await tester.startGesture(
+      center,
+      pointer: 6,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.tap(
+      find.byTooltip('מצב יד פעיל — לחץ לחזרה לסימון טקסט'),
+      pointer: 7,
+    );
+    await settle(tester, 2);
+    expect(activeCursor(), isNot(SystemMouseCursors.grabbing));
+    await tester.tap(
+      find.byTooltip('מצב יד — גלילה בגרירת העכבר'),
+      pointer: 8,
+    );
+    await settle(tester, 2);
+    expect(activeCursor(), SystemMouseCursors.grab);
+    await modeChange.up();
+
+    final closed = await tester.startGesture(
+      center,
+      pointer: 9,
+      kind: PointerDeviceKind.mouse,
+    );
+    await settle(tester, 2);
     await tester.pumpWidget(const SizedBox.shrink());
+    await closed.up();
+    final errorAfterClose = tester.takeException();
     await settle(tester, 10);
+    expect(
+      [cursorAfterTouchCancel, cursorAfterPrimaryUp, errorAfterClose],
+      [SystemMouseCursors.grabbing, SystemMouseCursors.grab, null],
+    );
   });
 }
