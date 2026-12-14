@@ -163,6 +163,29 @@ class PublishTest(SignedAppendCase):
         self.assertEqual(gh.files[append.RECEIPT], self.receipt)
         self.assert_core_unchanged(gh)
 
+    def test_final_attempt_accepted_then_timed_out_is_recorded_for_attestation(self):
+        gh = self.github()
+        target = append.UPLOAD_ORDER[-1]
+        upload = gh.upload
+        attempts = []
+
+        def uncertain(release, path, *, replace=False):
+            if path.name != target:
+                return upload(release, path, replace=replace)
+            attempts.append(path.name)
+            if len(attempts) == 3:
+                upload(release, path, replace=replace)
+            raise subprocess.TimeoutExpired("gh release upload", 120)
+
+        with patch.object(gh, "upload", side_effect=uncertain):
+            uploaded = self.run_publish(gh)
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual([name for name, _ in gh.uploads].count(target), 1)
+        self.assertEqual((self.work / publish.UPLOADED).read_text().splitlines().count(target), 1)
+        self.assertIn(target, [asset.name for asset in uploaded])
+        self.assertEqual((self.work / "attestation" / target).read_bytes(), gh.files[target])
+        self.assert_core_unchanged(gh)
+
     def test_a_different_completed_receipt_is_never_replaced(self):
         gh = self.github(receipt=True)
         self.place(gh.current, gh.files, append.RECEIPT, b"a different completed receipt")

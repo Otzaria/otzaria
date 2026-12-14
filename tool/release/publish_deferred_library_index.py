@@ -339,6 +339,15 @@ def publish(work, gh, provider):
                     raise ValueError(f"{path.name} did not reach GitHub with its planned bytes")
                 break
             except (OSError, subprocess.SubprocessError, ValueError):
+                try:
+                    fresh = gh.refresh(release)
+                    row = next((r for r in fresh["assets"] if r["name"] == path.name), None)
+                except (OSError, subprocess.SubprocessError, ValueError):
+                    pass
+                else:
+                    if same_descriptor(row, path):
+                        append.validate_snapshot(plan, data, fresh)
+                        break
                 if attempt == 2:
                     raise
                 time.sleep(5 * (attempt + 1))
