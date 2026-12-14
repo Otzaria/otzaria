@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
@@ -113,11 +114,39 @@ void main() {
         const DafSourceCoverage({}),
         currentLibrary: () => library,
       );
-      final tract = await policy.includeTractBook('Covered source');
+      const bavli = 'תלמוד בבלי/סדר מועד';
+      final books = [
+        TextBook(id: 1, title: 'Covered source', categoryPath: bavli),
+      ];
+      final tract = await policy.includeTractBook(books, 'Covered source');
       expect(tract.maxPrintSegments, isNotNull);
       expect(policy.protection.allowsPdfExport, isFalse);
       expect(policy.protection.bannerText, 'original credit');
-      await expectLater(policy.includeTractBook('missing'), throwsStateError);
+      await expectLater(
+        policy.includeTractBook(books, 'missing'),
+        throwsStateError,
+      );
+      // ספר אישי, ספר מצורף או ספר שאינו בבבלי באותה כותרת אינם ספר המסכת.
+      for (final other in [
+        TextBook(
+          id: 1,
+          title: 'Covered source',
+          categoryPath: bavli,
+          source: BookSource.user,
+        ),
+        TextBook(
+          id: 1,
+          title: 'Covered source',
+          categoryPath: bavli,
+          source: BookSource.attached('a'),
+        ),
+        TextBook(id: 1, title: 'Covered source', categoryPath: 'Commentary'),
+      ]) {
+        await expectLater(
+          policy.includeTractBook([other], 'Covered source'),
+          throwsStateError,
+        );
+      }
 
       final free = await fixture(level: 0);
       final unrestricted = DafOutputPolicy(
@@ -125,8 +154,10 @@ void main() {
         currentLibrary: () => free,
       );
       expect(
-        (await unrestricted.includeTractBook('Covered source'))
-            .maxPrintSegments,
+        (await unrestricted.includeTractBook(
+          books,
+          'Covered source',
+        )).maxPrintSegments,
         isNull,
       );
     },

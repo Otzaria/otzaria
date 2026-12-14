@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 /// מניפסטים מאושרים בביקורת קוד בלבד; אין נכס מאושר בשלב הכנת התשתית.
@@ -218,6 +219,35 @@ class DafOutputPolicy {
   BookProtection selectedProtection = BookProtection.none;
 
   Future<void> includeSelectedBook(TextBook book) async {
+    selectedProtection = await _officialBookProtection(book);
+    protection = combineDafOutputProtection(protection, selectedProtection);
+  }
+
+  /// הגנת ספר המסכת [tract] שבטווח ההדפסה, כמו [includeSelectedBook], מתוך
+  /// [library] באותו זיהוי כמו `talmudDafTractFor`; כמה ספרים — ההגנה המחמירה.
+  Future<BookProtection> includeTractBook(
+    Iterable<Book> library,
+    String tract,
+  ) async {
+    final books = [
+      for (final book in library.whereType<TextBook>())
+        if (book.versionTitle == null &&
+            talmudDafTractFor(book, [tract]) != null)
+          book,
+    ];
+    if (books.isEmpty) throw StateError('Tract book unavailable');
+    var result = BookProtection.none;
+    for (final book in books) {
+      result = combineDafOutputProtection(
+        result,
+        await _officialBookProtection(book),
+      );
+    }
+    protection = combineDafOutputProtection(protection, result);
+    return result;
+  }
+
+  Future<BookProtection> _officialBookProtection(TextBook book) async {
     assertCurrentLibrary();
     final repository = _repository;
     if (repository == null ||
@@ -233,30 +263,7 @@ class DafOutputPolicy {
       throw StateError('Selected book identity changed');
     }
     assertCurrentLibrary();
-    selectedProtection = _bookProtection(book.id!, tables);
-    protection = combineDafOutputProtection(protection, selectedProtection);
-  }
-
-  /// הגנת ספר המסכת [title] שבטווח ההדפסה, כמו [includeSelectedBook] לספר הנבחר.
-  /// כמה ספרים באותה כותרת — ההגנה המחמירה, וכל הקרדיטים.
-  Future<BookProtection> includeTractBook(String title) async {
-    assertCurrentLibrary();
-    final repository = _repository;
-    if (repository == null) throw StateError('Tract book unavailable');
-    final tables = await (_tables ??= _readTables(repository));
-    final db = await repository.database.database;
-    final books = db.select('SELECT id FROM book WHERE title=?', [title]);
-    if (books.isEmpty) throw StateError('Tract book unavailable');
-    var result = BookProtection.none;
-    for (final row in books) {
-      result = combineDafOutputProtection(
-        result,
-        _bookProtection(row['id'] as int, tables),
-      );
-    }
-    assertCurrentLibrary();
-    protection = combineDafOutputProtection(protection, result);
-    return result;
+    return _bookProtection(book.id!, tables);
   }
 
   final _lines = <int, Set<int>>{};

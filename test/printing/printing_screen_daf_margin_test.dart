@@ -73,8 +73,14 @@ void main() {
       initialState: SettingsState.initial(),
     );
     final margins = <double>[];
-    Future<Uint8List> build(PdfPageFormat format, double margin) async {
+    final cancelled = <bool Function()>[];
+    Future<Uint8List> build(
+      PdfPageFormat format,
+      double margin,
+      bool Function() isCancelled,
+    ) async {
       margins.add(margin);
+      cancelled.add(isCancelled);
       final doc = pw.Document()
         ..addPage(pw.Page(pageFormat: format, build: (_) => pw.SizedBox()));
       return doc.save();
@@ -97,6 +103,7 @@ void main() {
                 data: Future.value(''),
                 bookId: 'test',
                 createPdfOverrideWithMargin: build,
+                pdfOverrideCache: PrintPdfOverrideCache.perRequest,
               ),
             ),
           ),
@@ -124,8 +131,12 @@ void main() {
     await tester.pump();
     await settle(() => margins.length > 1);
     expect(margins.last, isNot(initial));
+    // התצוגה שהוחלפה מבטלת את בנייתה; סגירת המסך מבטלת גם את האחרונה.
+    expect(cancelled.first(), isTrue);
+    expect(cancelled.last(), isFalse);
 
     await tester.pumpWidget(const SizedBox.shrink());
+    expect(cancelled.last(), isTrue);
     await drainPrintingRasterQueue(tester);
   });
 }

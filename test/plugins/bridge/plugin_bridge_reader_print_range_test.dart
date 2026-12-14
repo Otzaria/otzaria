@@ -550,6 +550,7 @@ void main() {
       addTearDown(commands.dispose);
       final printed = <(DafPrintKind, (int, int?)?)>[];
       Future<bool> print(DafPrintKind kind, [(int, int?)? lines]) async {
+        if (lines!.$1 >= 100) throw RangeError.range(lines.$1, 0, 99);
         printed.add((kind, lines));
         return true;
       }
@@ -572,8 +573,33 @@ void main() {
         }),
         {'printed': true},
       );
-      expect(printed, [(DafPrintKind.range, (3, 9))]);
+      expect(
+        await adapter.execute('reader', 'printRange', {
+          'bookId': 'תהילים',
+          'startIndex': 3,
+          'view': 'fixed',
+        }),
+        {'printed': true},
+      );
+      expect(printed, [
+        (DafPrintKind.range, (3, 9)),
+        (DafPrintKind.range, (3, null)),
+      ]);
       expect(shown, isEmpty);
+      for (final args in [
+        {'startIndex': 100},
+        {'startIndex': 3, 'commentators': <String>[]},
+      ]) {
+        await expectLater(
+          adapter.execute('reader', 'printRange', {
+            'bookId': 'תהילים',
+            'view': 'fixed',
+            ...args,
+          }),
+          _codedError('error.invalid_params'),
+        );
+      }
+      expect(printed, hasLength(2));
       await expectLater(
         adapter.execute('reader', 'printRange', {
           'bookId': 'תהילים',

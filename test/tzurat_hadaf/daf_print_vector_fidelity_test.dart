@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -102,6 +103,9 @@ Future<Uint8List> _rasterPdf(
   );
   return doc.save();
 }
+
+/// גבול לעלייה בזיכרון בבניית 20 עמודים וקטוריים.
+const _vectorPeakBudget = 160 << 20;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -275,22 +279,23 @@ void main() {
       for (final vector in [true, false]) {
         final before = ProcessInfo.currentRss;
         var peak = before;
+        // נדגם גם בזמן save(), שבו נבנים העמודים בפועל.
+        final sampler = Timer.periodic(const Duration(milliseconds: 5), (_) {
+          final rss = ProcessInfo.currentRss;
+          if (rss > peak) peak = rss;
+        });
         final watch = Stopwatch()..start();
         final pdf = await buildDafPrintPdf(
           pages: pages,
           selected: [for (var i = 0; i < 20; i++) i],
-          loader: (_) async {
-            peak = ProcessInfo.currentRss > peak
-                ? ProcessInfo.currentRss
-                : peak;
-            return page;
-          },
+          loader: (_) async => page,
           style: style,
           layout: DafBookLayout.single,
           format: PdfPageFormat.a4,
           vector: vector,
         );
         watch.stop();
+        sampler.cancel();
         final after = ProcessInfo.currentRss;
         if (after > peak) peak = after;
         debugPrint(
@@ -299,6 +304,7 @@ void main() {
           'RSS before ${before >> 20} MB, peak ${peak >> 20} MB, '
           'after ${after >> 20} MB',
         );
+        if (vector) expect(peak - before, lessThan(_vectorPeakBudget));
       }
       expect(debugLivePreparedPages, 0);
       expect(DafVectorFonts.debugLiveShapers, 0);

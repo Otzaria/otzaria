@@ -1,4 +1,5 @@
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/printing/pdf_export_cancellation.dart';
 import 'package:otzaria/printing/printing_footer.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
@@ -199,7 +200,14 @@ Future<Uint8List> buildDafPrintPdf({
   DafFontFacesResolver? resolveFaces,
   void Function(DafPageRef page, Object reason)? onRasterFallback,
   String? sourceAttribution,
+  bool Function()? isCancelled,
 }) async {
+  // מסירה ללולאת האירועים בין עמודים: ה-await-ים כאן על עתידים שכבר הושלמו.
+  Future<void> yieldOrCancel() async {
+    await Future<void>.delayed(Duration.zero);
+    if (isCancelled?.call() ?? false) throw const PdfExportCancelledException();
+  }
+
   final credit = stripHtmlPreservingBreaks(sourceAttribution ?? '').trim();
   final doc = pw.Document(subject: credit.isEmpty ? null : credit);
   final footerFont = await loadOtzariaPrintFooterFont();
@@ -211,6 +219,7 @@ Future<Uint8List> buildDafPrintPdf({
     await rootBundle.load(AppFonts.fontPaths['NotoSerifHebrew']!),
   );
   final fonts = DafVectorFonts(doc.document, resolve: resolveFaces);
+  var fallbackLogged = false;
   try {
     final sheets = dafPrintSheets(
       selected,
@@ -236,6 +245,7 @@ Future<Uint8List> buildDafPrintPdf({
           slots.add(null);
           continue;
         }
+        await yieldOrCancel();
         var data = await loader(i);
         if (transformPage != null) data = await transformPage(data);
         final prepared = DafPreparedPage.prepare(data, style: paperStyle);
@@ -248,12 +258,15 @@ Future<Uint8List> buildDafPrintPdf({
             } catch (error, stackTrace) {
               onRasterFallback?.call(pages[i], error);
               debugPrint('[TalmudDaf] page ${pages[i].page} printed as image');
-              ErrorLogFile.appendInBackground(
-                title: '[TalmudDaf] fixed page printed as image',
-                error: error,
-                stackTrace: stackTrace,
-                details: {'Page': '${pages[i].tract} ${pages[i].page}'},
-              );
+              if (!fallbackLogged) {
+                fallbackLogged = true;
+                ErrorLogFile.appendInBackground(
+                  title: '[TalmudDaf] fixed page printed as image',
+                  error: error,
+                  stackTrace: stackTrace,
+                  details: {'Page': '${pages[i].tract} ${pages[i].page}'},
+                );
+              }
             }
           }
           slots.add(
@@ -331,7 +344,8 @@ Future<Uint8List> buildDafPrintPdf({
         ),
       );
     }
-    return await doc.save();
+    await yieldOrCancel();
+    return await doc.save(enableEventLoopBalancing: true);
   } finally {
     fonts.dispose();
   }

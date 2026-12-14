@@ -114,6 +114,7 @@ import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
+import 'package:otzaria/text_book/view/reader_print_actions.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
 import 'package:otzaria/plugins/bridge/plugin_fixed_page_api.dart';
@@ -211,7 +212,6 @@ import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/plugins/bridge/plugin_jewish_date_payload_builder.dart';
-import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// גופן הממשק שאוצריא מוסרת לתוספים: sans מובנה שנשאר חד ב-11-12px.
 /// גופן הקריאה (`fontFamily`) אינו תחליף לו — הוא מצויר ל-25px,
@@ -3844,6 +3844,11 @@ class PluginBridgeAdapter {
               'error.invalid_params: view must be "text" or "fixed"',
             );
           }
+          if (view == 'fixed' && args.containsKey('commentators')) {
+            throw Exception(
+              'error.invalid_params: commentators do not apply to view "fixed"',
+            );
+          }
           final rawCommentators = args['commentators'];
           if (args.containsKey('commentators') &&
               (rawCommentators is! List ||
@@ -3888,9 +3893,15 @@ class PluginBridgeAdapter {
                   'error.unsupported: the book is not open in the fixed page view',
                 );
               }
-              return {
-                'printed': await commands.printLines(startIndex, endIndex),
-              };
+              try {
+                return {
+                  'printed': await commands.printLines(startIndex, endIndex),
+                };
+              } on RangeError {
+                throw Exception(
+                  'error.invalid_params: startIndex is outside the book',
+                );
+              }
             }
             final available =
                 await (_dependencies.textBookRepository ??
@@ -6161,12 +6172,10 @@ class PluginBridgeAdapter {
     if (context == null || !context.mounted) {
       throw Exception('error.unavailable: No window to show the print screen');
     }
-    final data = _loadBookRawText(book);
-    final printed = await showDialogUntilTornDown<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => PrintingScreen(
-        data: data,
+    return showPrintingScreen(
+      context,
+      PrintingScreen(
+        data: _loadBookRawText(book),
         bookId: book.title,
         book: book,
         startLine: startLine,
@@ -6176,7 +6185,6 @@ class PluginBridgeAdapter {
         availableCommentators: availableCommentators,
       ),
     );
-    return printed ?? false;
   }
 
   /// קורא את קובץ ה-PDF לפני פתיחת מסך ההדפסה בחלון הבקשה.
@@ -6201,17 +6209,15 @@ class PluginBridgeAdapter {
     if (!context.mounted) {
       throw Exception('error.unavailable: No window to show the print screen');
     }
-    final printed = await showDialogUntilTornDown<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => PrintingScreen(
+    return showPrintingScreen(
+      context,
+      PrintingScreen(
         data: Future.value(''),
         // במסלול ה-PDF בלבד: תווית להצגה, לשם עבודת ההדפסה ולשם הקובץ בייצוא.
         bookId: jobName,
         createPdfOverride: (_) async => bytes,
       ),
     );
-    return printed ?? false;
   }
 
   Future<bool> _defaultPrintPage(

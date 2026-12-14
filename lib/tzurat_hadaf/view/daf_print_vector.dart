@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:opentype_shaper/opentype_shaper.dart';
 import 'package:otzaria/printing/shaped_text/pdf_shaped_font.dart';
 import 'package:otzaria/printing/shaped_text/shaped_text_layout.dart';
@@ -18,23 +19,35 @@ typedef DafFontFacesResolver = Future<List<Uint8List>?> Function(String family);
 Future<List<Uint8List>?> resolveDafPrintFaces(String family) async {
   final registered = TalmudDafFontLoader.registeredFaces(family);
   if (registered != null) return registered;
+  final fonts = (await _fontManifest)[family];
+  if (fonts == null) return null;
+  return [
+    for (final asset in fonts)
+      (await rootBundle.load(asset)).buffer.asUint8List(),
+  ];
+}
+
+/// נכסי הגופן לפי משפחה, נקרא פעם אחת לתהליך; כשל נרשם פעם אחת והמפה ריקה.
+final Future<Map<String, List<String>>> _fontManifest = () async {
   try {
     final manifest =
         jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
-    final entry = manifest.cast<Map<String, dynamic>>().firstWhere(
-      (e) => e['family'] == family,
-      orElse: () => const {},
+    return {
+      for (final entry in manifest.cast<Map<String, dynamic>>())
+        entry['family'] as String: [
+          for (final font in (entry['fonts'] as List).cast<Map>())
+            font['asset'] as String,
+        ],
+    };
+  } catch (error, stackTrace) {
+    ErrorLogFile.appendInBackground(
+      title: '[TalmudDaf] FontManifest unreadable for printing',
+      error: error,
+      stackTrace: stackTrace,
     );
-    final fonts = entry['fonts'] as List?;
-    if (fonts == null) return null;
-    return [
-      for (final font in fonts.cast<Map<String, dynamic>>())
-        (await rootBundle.load(font['asset'] as String)).buffer.asUint8List(),
-    ];
-  } catch (_) {
-    return null;
+    return const <String, List<String>>{};
   }
-}
+}();
 
 /// עמוד שאין לשרטט וקטורית (גופן או גליף חסר); מודפס כתמונה.
 class DafVectorUnavailable implements Exception {
@@ -53,6 +66,11 @@ class _Face {
   final Uint8List bytes;
   final PdfDocument _document;
   final int weight;
+
+  late final ShapedRun? space = () {
+    final run = shaper.shape(' ', rtl: true);
+    return run.glyphCount == 1 && run.glyphId(0) != 0 ? run : null;
+  }();
 
   // נוצר רק כשגליף משורטט: גופן ריק היה מוטמע במלואו.
   late final PdfShapedFont pdf = PdfShapedFont(
@@ -128,6 +146,8 @@ _Face _pickWeight(List<_Face> faces, int wanted) {
   return order.first;
 }
 
+// תווים חסרי צורה (Default_Ignorable) שגופן רשאי לא למפות. לא isSearchInvisibleUnit:
+// הוא כולל את U+FB1E הנראה, וחסרים בו מקף רך ובוררי וריאציה.
 bool _isIgnorable(int c) =>
     c == 0xAD ||
     c == 0x34F ||
@@ -177,20 +197,24 @@ class _Placed {
 }
 
 class _LinePlan {
-  _LinePlan(this.line, this.glyphs);
-  final DafExportLine line;
+  _LinePlan(DafExportLine line, this.glyphs)
+    : anchorRight = line.anchorRight,
+      baseline = line.baseline,
+      scaleX = line.scaleX;
+  final double anchorRight, baseline, scaleX;
   final List<_Placed> glyphs;
 }
 
-/// עמוד מוכן לשרטוט וקטורי: הגופנים נפתרו והטקסט עוצב מראש.
+/// עמוד מוכן לשרטוט וקטורי: הגופנים נפתרו והטקסט עוצב מראש. אינו מחזיק את
+/// הייצוא עצמו, כי עמודי הגיליון נשמרים עד שמירת המסמך.
 class DafVectorPagePlan {
-  DafVectorPagePlan._(this.export, this._lines, this._diagrams);
-  final DafLayoutExport export;
+  DafVectorPagePlan._(DafLayoutExport export, this._lines, this._diagrams)
+    : size = export.size,
+      _tiles = [for (final frame in export.frames) ...frame.tiles];
+  final Size size;
+  final List<DafFrameTile> _tiles;
   final List<_LinePlan> _lines;
   final List<(Rect, PdfImage)> _diagrams;
-
-  /// מספר קטעי הגליפים בעמוד (לבדיקות).
-  int get glyphRunCount => _lines.fold(0, (n, line) => n + line.glyphs.length);
 }
 
 class _Unit {
@@ -247,15 +271,15 @@ Future<DafVectorPagePlan> planDafVectorPage(
             }
             (font, glyphs) = fallback;
           }
-          placed.add(
-            _Placed(
-              font,
-              run.fontSize,
-              rise,
-              (rect.left - line.anchorRight) / line.scaleX,
-              glyphs,
-            ),
-          );
+          final x = (rect.left - line.anchorRight) / line.scaleX;
+          // הסימנים המוגבהים נכתבים בסוף השורה; רווח שקוף לפני כל אחד מונע
+          // ממחלצי טקסט להדביק אותו למילה שלפניו בזרם.
+          final space = rise == 0 ? null : font.space;
+          if (space != null) {
+            final width = space.xAdvance(0) * run.fontSize / space.unitsPerEm;
+            placed.add(_Placed(font, run.fontSize, rise, x - width, space));
+          }
+          placed.add(_Placed(font, run.fontSize, rise, x, glyphs));
         }
       }
     }
@@ -354,8 +378,7 @@ void paintDafVectorPage(
   DafVectorPagePlan plan,
   PdfRect target,
 ) {
-  final export = plan.export;
-  final k = target.width / export.size.width;
+  final k = target.width / plan.size.width;
   final top = target.y + target.height;
   Matrix4 pageToPdf() =>
       Matrix4.translationValues(target.x, top, 0)..scaleByDouble(k, -k, 1, 1);
@@ -364,10 +387,8 @@ void paintDafVectorPage(
     ..saveContext()
     ..setFillColor(PdfColors.black)
     ..setStrokeColor(PdfColors.black);
-  for (final frame in export.frames) {
-    for (final tile in frame.tiles) {
-      _paintTile(canvas, pageToPdf(), tile);
-    }
+  for (final tile in plan._tiles) {
+    _paintTile(canvas, pageToPdf(), tile);
   }
   for (final (rect, image) in plan._diagrams) {
     canvas.drawImage(
@@ -380,15 +401,14 @@ void paintDafVectorPage(
   }
   for (final line in plan._lines) {
     if (line.glyphs.isEmpty) continue;
-    final l = line.line;
     canvas
       ..saveContext()
       ..setTransform(
         Matrix4.translationValues(
-          target.x + l.anchorRight * k,
-          top - l.baseline * k,
+          target.x + line.anchorRight * k,
+          top - line.baseline * k,
           0,
-        )..scaleByDouble(k * l.scaleX, k, 1, 1),
+        )..scaleByDouble(k * line.scaleX, k, 1, 1),
       );
     final groups = <List<_Placed>>[];
     var start = 0;
@@ -404,8 +424,8 @@ void paintDafVectorPage(
       groups.add(line.glyphs.sublist(start, end));
       start = end;
     }
-    // אובייקט טקסט אחד לשורה; סימן מוגבה בין חלקיה שובר אותה ב-pdfium, ולכן
-    // הסימנים אחרונים בזרם (pdftotext ממקם אותם לפי מיקומם).
+    // סימן מוגבה באמצע השורה שובר אותה ב-pdfium (גם בהזזת Td/Tm במקום Ts),
+    // ולכן הסימנים אחרונים בזרם; pdftotext ממקם אותם לפי מיקומם.
     PdfShapedFont.drawShapedSpans(canvas, [
       for (final group in [
         ...groups.where((g) => g.first.rise == 0),

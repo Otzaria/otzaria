@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/printing/pdf_export_cancellation.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_print.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_print_vector.dart';
@@ -133,15 +135,76 @@ void main() {
             file.path,
             '-',
           ], stdoutEncoding: utf8);
+          // בסדר הזרם הסימנים אחרונים, ורווח לפני כל אחד מפריד אותו מהמילה הקודמת.
+          final raw = await Process.run('pdftotext', [
+            '-raw',
+            '-enc',
+            'UTF-8',
+            file.path,
+            '-',
+          ], stdoutEncoding: utf8);
           file.deleteSync();
           for (final line in inline) {
             expect(flat(out.stdout as String), contains(line));
           }
+          final words = (raw.stdout as String)
+              .replaceAll(RegExp('[\u202A-\u202E]'), '')
+              .split(RegExp(r'\s+'));
+          expect(words, contains('עד'));
+          expect(words, isNot(contains('עדדה')));
         }
         expect(text, contains('עמוד 1 מתוך 1'));
       });
     },
   );
+
+  testWidgets('a long build lets timers run and stops once cancelled', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      final page = DafPage.fromJsonBytes(_fixture.readAsBytesSync());
+      final style = await _style();
+      final pages = [for (var i = 0; i < 8; i++) DafPageRef(page.tract, 'p$i')];
+      var ticks = 0;
+      final timer = Timer.periodic(
+        const Duration(milliseconds: 1),
+        (_) => ticks++,
+      );
+      var ticksAtSave = 0;
+      await buildDafPrintPdf(
+        pages: pages,
+        selected: [for (var i = 0; i < pages.length; i++) i],
+        loader: (i) async {
+          if (i == pages.length - 1) ticksAtSave = ticks;
+          return page;
+        },
+        style: style,
+        layout: DafBookLayout.single,
+        format: PdfPageFormat.a4,
+      );
+      timer.cancel();
+      expect(ticksAtSave, greaterThanOrEqualTo(pages.length - 1));
+      expect(ticks, greaterThan(ticksAtSave));
+
+      var loads = 0;
+      await expectLater(
+        buildDafPrintPdf(
+          pages: pages,
+          selected: [for (var i = 0; i < pages.length; i++) i],
+          loader: (_) async {
+            loads++;
+            return page;
+          },
+          style: style,
+          layout: DafBookLayout.single,
+          format: PdfPageFormat.a4,
+          isCancelled: () => loads >= 2,
+        ),
+        throwsA(isA<PdfExportCancelledException>()),
+      );
+      expect(loads, 2);
+    });
+  });
 
   testWidgets('margins leave the page edges blank', (t) async {
     await t.runAsync(() async {

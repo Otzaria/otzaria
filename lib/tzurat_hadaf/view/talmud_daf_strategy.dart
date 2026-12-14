@@ -42,6 +42,7 @@ import 'daf_print.dart';
 import 'daf_print_range.dart';
 
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/view/strategies/text_book_view_strategy.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
@@ -331,11 +332,12 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       DafPrintKind.range => <int>[],
     };
     if (job.lines case (final start, final end)?) {
+      RangeError.checkValidIndex(start, null, 'start', widget.lineCount);
       selected = [
         for (final i in talmudDafPagesForLines(
           map,
           start,
-          end ?? widget.lineCount,
+          end ?? start + 1,
           lineCount: widget.lineCount,
         ))
           offset + i,
@@ -401,7 +403,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         protection: combinedProtection,
         pdfOverrideCache: PrintPdfOverrideCache.perRequest,
         capturePdfOutputValidity: captureDafLibraryVersion,
-        createPdfOverrideWithMargin: (format, margin) {
+        createPdfOverrideWithMargin: (format, margin, isCancelled) {
           final loaded = <int, DafPage>{};
           return dafPrintPdfChecked<TalmudDafRepository>(
             acquire: () => TalmudDafRepository.acquire(dbPath),
@@ -449,6 +451,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
                   ? map.labelForPage(map.stems.indexOf(ref.page))
                   : null,
               sourceAttribution: checked.protection.bannerText,
+              isCancelled: isCancelled,
             ),
           );
         },
@@ -511,11 +514,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       throw StateError('Print across tractates exceeds base book limit');
     }
     // טקסט לא מכוסה במסכת אחרת שייך לספר שלה, כמו במסכת הנבחרת.
-    for (final other in {
+    final others = {
       for (final i in selected)
         if (pages[i].tract != tract) pages[i].tract,
-    }) {
-      final book = await policy.includeTractBook(other);
+    };
+    final library = others.isEmpty
+        ? const <Book>[]
+        : (await DataRepository.instance.library).getAllBooks();
+    for (final other in others) {
+      final book = await policy.includeTractBook(library, other);
       if (book.maxPrintSegments != null) {
         throw StateError('Print across tractates exceeds tract book limit');
       }
@@ -939,7 +946,6 @@ Future<Uint8List> dafPrintPdfChecked<R extends Object>({
   return bytes;
 }
 
-/// טווח מוגן דורש מיפוי של כל עמוד לשורות מקור בתוך המכסה.
 /// העמודים במסכת שיש בהם שורה מ-[start, end) של הספר.
 List<int> talmudDafPagesForLines(
   TalmudDafIndexMap map,
@@ -957,6 +963,7 @@ List<int> talmudDafPagesForLines(
       page,
 ];
 
+/// טווח מוגן דורש מיפוי של כל עמוד לשורות מקור בתוך המכסה.
 @visibleForTesting
 bool talmudDafPrintRangeFitsLimit(
   TalmudDafIndexMap map,

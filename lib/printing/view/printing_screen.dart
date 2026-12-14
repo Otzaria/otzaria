@@ -178,7 +178,12 @@ class PrintingScreen extends StatefulWidget {
   final Future<Uint8List> Function(PdfPageFormat format)? createPdfOverride;
 
   /// כמו [createPdfOverride], ומציג במסך את השוליים ומעביר אותם ליצירה.
-  final Future<Uint8List> Function(PdfPageFormat format, double pageMargin)?
+  /// [isCancelled] נעשה true כשהתצוגה המקדימה הוחלפה או שהמסך נסגר.
+  final Future<Uint8List> Function(
+    PdfPageFormat format,
+    double pageMargin,
+    bool Function() isCancelled,
+  )?
   createPdfOverrideWithMargin;
   final PrintPdfOverrideCache pdfOverrideCache;
 
@@ -289,11 +294,13 @@ class _PrintingScreenState extends State<PrintingScreen> {
       widget.createPdfOverride != null ||
       widget.createPdfOverrideWithMargin != null;
 
-  Future<Uint8List> Function(PdfPageFormat format)? get _pdfOverride {
+  Future<Uint8List> Function(PdfPageFormat format)? _pdfOverride(
+    bool Function() isCancelled,
+  ) {
     final withMargin = widget.createPdfOverrideWithMargin;
     if (withMargin == null) return widget.createPdfOverride;
     final margin = pageMargin;
-    return (format) => withMargin(format, margin);
+    return (format) => withMargin(format, margin, isCancelled);
   }
 
   /// מתחת לרוחב הזה פאנל ההגדרות עובר מתחת לתצוגה המקדימה.
@@ -881,7 +888,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         !mounted || _preview.isStopped || generation != _renderGeneration;
     if (stale()) return false;
     try {
-      final base = await _createBasePdf(format);
+      final base = await _createBasePdf(format, isCancelled: stale);
       if (stale()) {
         await base.dispose();
         return false;
@@ -1130,14 +1137,17 @@ class _PrintingScreenState extends State<PrintingScreen> {
     ].join('|');
   }
 
-  Future<_PrintBaseLease> _createBasePdf(PdfPageFormat format) async {
+  Future<_PrintBaseLease> _createBasePdf(
+    PdfPageFormat format, {
+    bool Function()? isCancelled,
+  }) async {
     final path = widget.pdfFilePath;
     if (path != null) return _PrintBaseLease(PrintPdfSource.file(path));
     // כיוון עמוד המקור חייב להתאים למשימה גם כשההגדרות משתנות בזמן הטעינה.
     final sourceFormat = _sourcePageFormat(format);
     await _divineNamesReady;
     final key = _baseCacheKey(format, sourceFormat: sourceFormat);
-    final override = _pdfOverride;
+    final override = _pdfOverride(isCancelled ?? _isLayoutCancelled);
     if (override == null) {
       final lease = await _basePdfFiles.acquire(key, (path) async {
         await _createTextPdf(
@@ -1157,8 +1167,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
     if (cached != null && _cachedBaseKey == key) {
       return _PrintBaseLease(PrintPdfSource.data(cached));
     }
+    // משותף לכמה מבקשים: רק סגירת המסך מבטלת אותו.
     final pending = _pendingBasePdfs.putIfAbsent(key, () async {
-      return override(effectiveFormat);
+      return _pdfOverride(_isLayoutCancelled)!(effectiveFormat);
     });
     try {
       final bytes = await pending;

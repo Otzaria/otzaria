@@ -192,7 +192,8 @@ class DafReaderCommands extends ChangeNotifier {
     await action(kind);
   }
 
-  /// מדפיס את עמודי שורות הספר [start, end) (end חסר: עד סוף הספר).
+  /// מדפיס את עמודי שורות הספר [start, end) (end חסר: עמוד השורה start).
+  /// זורק [RangeError] כש-start מחוץ לספר.
   Future<bool> printLines(int start, int? end) async {
     final action = _print;
     if (action == null) throw StateError('Reader is not ready');
