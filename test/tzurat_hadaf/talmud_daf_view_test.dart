@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
@@ -409,6 +410,43 @@ void main() {
     await settle(tester);
     final page = pager(tester).cache.peek(pager(tester).cache.current)!;
     expect(page.page.elements.first.runs.single.text, 'יְקוָק אֱלֹקִים');
+  });
+
+  testWidgets('clearing the divine-name store refreshes the shown pages', (
+    tester,
+  ) async {
+    source = _VocalizedSource(withSource: true);
+    var failing = true;
+    final names = DafDivineNamesRepository(
+      spans: (_) async {
+        if (failing) throw StateError('db closed');
+        return _elohimSpans();
+      },
+      lines: (_, lines) async => {for (final l in lines) l: _vocalizedLine},
+    );
+    await tester.pumpWidget(
+      app(
+        textProfile: const TextDisplayProfile(
+          divineNames: DivineNamesDisplay.substitute,
+        ),
+        divineNames: names,
+      ),
+    );
+    await settle(tester);
+    String shown() =>
+        pager(tester).cache
+            .peek(pager(tester).cache.current)!
+            .page
+            .elements
+            .first
+            .runs
+            .single
+            .text;
+    expect(shown(), 'יְקוָק אֱלֹהִים');
+    failing = false;
+    DivineNamesRepository.instance.clear();
+    await settle(tester);
+    expect(shown(), 'יְקוָק אֱלֹקִים');
   });
 
   testWidgets('closing the reader cancels divine-name loading', (

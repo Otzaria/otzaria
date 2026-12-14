@@ -30,6 +30,7 @@ import '../repository/daf_divine_names.dart';
 import '../utils/daf_page_text_profile.dart';
 
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
+import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import 'package:otzaria/core/ui_snack.dart';
@@ -350,6 +351,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     super.initState();
     _ready = context.read<TalmudDafBloc>().state as TalmudDafReady;
     selection = _createSelection(() => _cache);
+    DivineNamesRepository.instance.generation.addListener(_namesCleared);
     if (Settings.isInitialized) {
       final saved = _preferenceKey == null
           ? null
@@ -450,6 +452,14 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     super.didUpdateWidget(oldWidget);
     if ((!sameDafText(oldWidget.textProfile, widget.textProfile) ||
             oldWidget.divineNames != widget.divineNames) &&
+        _cacheOrNull != null) {
+      _replaceForTextProfile();
+    }
+  }
+
+  void _namesCleared() {
+    if (widget.divineNames != null &&
+        (widget.textProfile?.substituteDivineNames ?? false) &&
         _cacheOrNull != null) {
       _replaceForTextProfile();
     }
@@ -598,6 +608,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
 
   @override
   void dispose() {
+    DivineNamesRepository.instance.generation.removeListener(_namesCleared);
     if (widget.focusKey != null) {
       _focusRepository?.unregisterTabContentFocusRequester(widget.focusKey!);
     }

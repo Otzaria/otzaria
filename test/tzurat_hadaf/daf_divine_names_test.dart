@@ -35,7 +35,7 @@ List<String> _texts(DafPage page) => [
   for (final r in page.elements.single.runs) r.text,
 ];
 
-int _words(String s) => RegExp(r'\S+').allMatches(s).length;
+int _words(String s) => wordRanges(s).length;
 
 DafDivineWord _name(
   int word,
@@ -339,6 +339,77 @@ void main() {
         names: repository,
       );
       expect(identical(shown, page), isTrue);
+    });
+
+    test('טעינה שבוטלה נכשלת ואינה מחזירה שמות ככתבם', () async {
+      final token = DafLoadToken()..cancel();
+      final repository = DafDivineNamesRepository(
+        spans: (_) async => _spans({}),
+        lines: (_, _) async => const {},
+      );
+      await expectLater(
+        prepareDafPageText(page, _substitute, names: repository, token: token),
+        throwsStateError,
+      );
+    });
+
+    test('עמוד בגודל אמיתי מעובד ב-isolate כמו בעיבוד הישיר', () async {
+      const run = 'אָמַר אֱלֹהִים, יְהוָה: ';
+      const count = 200;
+      final stored = List.filled(count, run).join();
+      final real = DafPage(
+        tract: page.tract,
+        page: page.page,
+        width: page.width,
+        height: page.height,
+        boldEm: 1,
+        leadEm: 1,
+        sources: page.sources,
+        sourceDetails: page.sourceDetails,
+        elements: [
+          for (var e = 0; e < count; e++)
+            DafElement(
+              classes: const ['line', 'g'],
+              runs: [DafRun(run, const [], DafRunSource(0, 3 * e))],
+            ),
+        ],
+      );
+      final elohim = run.indexOf('אֱ');
+      final repository = DafDivineNamesRepository(
+        spans: (_) async => _spans({
+          4: [
+            for (var e = 0; e < count; e++)
+              (
+                e * run.length + elohim,
+                e * run.length + elohim + 'אֱלֹהִים'.length,
+                DivineNameKind.elohim,
+              ),
+          ],
+        }),
+        lines: (_, _) async => {4: stored},
+      );
+      const profile = TextDisplayProfile(
+        nikud: MarkVisibility.hide,
+        punctuation: MarkVisibility.hide,
+        holyName: HolyNameDisplay.kufKuf,
+        divineNames: DivineNamesDisplay.substitute,
+      );
+      final inline = applyDafTextProfile(
+        real,
+        profile,
+        divineNames: await repository.forPage(real),
+      );
+      final isolated = await prepareDafPageText(
+        real,
+        profile,
+        names: repository,
+      );
+      List<String> texts(DafPage p) => [
+        for (final e in p.elements) e.runs.single.text,
+      ];
+      expect(texts(isolated), texts(inline));
+      expect(texts(isolated).first, 'אמר אלקים יקוק ');
+      expect(texts(isolated).last, 'אמר אלקים יקוק: ');
     });
   });
 }

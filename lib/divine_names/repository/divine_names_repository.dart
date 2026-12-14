@@ -104,9 +104,10 @@ class DivineNamesRepository {
   /// מרוקן את המטמון — חובה כשמסד הספרייה מוחלף.
   void clear() {
     _cache.clear();
-    generation++;
+    _generation.value++;
   }
 
-  /// עולה בכל [clear], כדי שמטמונים שנגזרים מהמופעים יתרוקנו איתו.
-  int generation = 0;
+  /// עולה בכל [clear], כדי שמטמונים ותצוגות שנגזרים מהמופעים יתרעננו איתו.
+  ValueListenable<int> get generation => _generation;
+  final _generation = ValueNotifier<int>(0);
 }

@@ -37,6 +37,8 @@ Future<DafPage> prepareDafPageText(
     } catch (error, stackTrace) {
       debugPrint('DafDivineNames: $error\n$stackTrace');
     }
+    // טעינה שבוטלה (העתקה באמצע החלפת פרופיל) נכשלת, ולא מציגה שמות ככתבם.
+    if (token?.isCancelled ?? false) throw StateError('Page load cancelled');
   }
   if (page.elements.length < _isolateElements) {
     return applyDafTextProfile(page, profile, divineNames: divine);
@@ -68,11 +70,13 @@ List<DafDivineWord> divineNameWords(
     final before = text.stripHtmlIfNeeded(marked.substring(0, open));
     final inner = marked.substring(tagEnd + 1, close);
     final after = text.stripHtmlIfNeeded(marked.substring(close));
-    final words = _word.allMatches(before).toList();
-    final head = words.isNotEmpty && words.last.end == before.length
-        ? words.last[0]!
+    final words = wordRanges(before);
+    final head = words.isNotEmpty && words.last.$2 == before.length
+        ? before.substring(words.last.$1)
         : '';
-    final tail = _word.matchAsPrefix(after)?[0] ?? '';
+    final tail = after.isEmpty || isSpaceUnit(after.codeUnitAt(0))
+        ? ''
+        : after.substring(0, wordRanges(after).first.$2);
     out.add((
       word: words.length - (head.isEmpty ? 0 : 1),
       letter: _letters(head).length,
@@ -84,8 +88,6 @@ List<DafDivineWord> divineNameWords(
   }
   return out;
 }
-
-final RegExp _word = RegExp(r'\S+');
 
 String _letters(String value) =>
     String.fromCharCodes(value.codeUnits.where(isHebrewLetter));
@@ -108,7 +110,7 @@ class DafDivineNamesRepository {
   final DafSpansLoader _spans;
   final DafLinesLoader _lines;
   final _cache = <(String, int), List<DafDivineWord>>{};
-  int _generation = DivineNamesRepository.instance.generation;
+  int _generation = DivineNamesRepository.instance.generation.value;
 
   /// המופעים בשורות המקור שהריצות של [page] מצביעות עליהן, לפי אינדקס המקור.
   /// אחרי [DafLoadToken.cancel] לא נטען דבר נוסף ומוחזר מיפוי ריק.
@@ -128,7 +130,7 @@ class DafDivineNamesRepository {
         if (!indices.contains(index)) indices.add(index);
       }
     }
-    final generation = DivineNamesRepository.instance.generation;
+    final generation = DivineNamesRepository.instance.generation.value;
     if (generation != _generation) {
       _cache.clear();
       _generation = generation;
@@ -151,7 +153,7 @@ class DafDivineNamesRepository {
             ? const <int, String>{}
             : await _lines(title, wanted);
         if (token?.isCancelled ?? false) return const {};
-        if (generation != DivineNamesRepository.instance.generation) {
+        if (generation != DivineNamesRepository.instance.generation.value) {
           return forPage(page, token: token);
         }
         for (final line in missing) {
