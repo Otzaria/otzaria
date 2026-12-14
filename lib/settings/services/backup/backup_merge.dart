@@ -230,6 +230,9 @@ class BackupMerge {
         workspaceId: item['workspaceId'] is String
             ? item['workspaceId'] as String
             : null,
+        workspaceName: item['workspaceName'] is String
+            ? item['workspaceName'] as String
+            : null,
       ),
     );
   }

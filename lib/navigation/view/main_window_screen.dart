@@ -3285,11 +3285,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 (previous.isLoading && !current.isLoading),
             listener: (context, state) {
               final workspace = state.activeWorkspace;
-              if (workspace == null) return;
               context.read<HistoryBloc>().add(
                 SetCurrentWorkspaceName(
-                  workspace.name,
-                  workspaceId: workspace.id,
+                  workspace?.name,
+                  workspaceId: workspace?.id,
                 ),
               );
             },

@@ -7,6 +7,8 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/workspaces/bloc/workspace_state.dart';
+import 'package:otzaria/workspaces/workspace.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 
 class _BlockingHistoryRepository extends HistoryRepository {
@@ -251,12 +253,14 @@ void main() {
     Bookmark entry(
       String title, {
       String? workspaceId,
+      String? workspaceName,
       bool isSearch = false,
     }) => Bookmark(
       ref: title,
       book: TextBook(title: title),
       index: 0,
       workspaceId: workspaceId,
+      workspaceName: workspaceName,
       isSearch: isSearch,
     );
 
@@ -288,6 +292,25 @@ void main() {
       expect(stored.any((b) => b.ref == 'a199'), isFalse);
     });
 
+    test('תקרת רשומות ישנות אינה גוזמת קריאה של שולחן בשם אחר', () async {
+      final other = entry('של אחר', workspaceName: 'ב');
+      final (bloc, repository) = await loadedBloc([
+        for (var i = 0; i < 200; i++) entry('א$i', workspaceName: 'א'),
+        other,
+      ]);
+      final written = bloc.stream.firstWhere(
+        (s) => s.history.first.ref == 'חדש',
+      );
+      bloc.add(BulkAddHistory([entry('חדש', workspaceName: 'א')]));
+      await written;
+
+      expect(
+        repository.stored.where((b) => b.workspaceName == 'א'),
+        hasLength(200),
+      );
+      expect(repository.stored, contains(other));
+    });
+
     test('ניקוי עם שולחן פעיל מוחק רק את שלו ואת המשותף', () async {
       final scope = WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'});
       final (bloc, repository) = await loadedBloc([
@@ -303,24 +326,83 @@ void main() {
       expect(repository.stored.map((b) => b.ref), ['של אחר', 'יתום']);
     });
 
-    test('ניקוי לא מוחק רשומה ישנה ששמה של שולחן אחר', () async {
-      final scope = WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'});
+    for (final legacy in [false, true]) {
+      test(
+        'מחיקת שורה מוצגת שומרת על הרשומה אחרי רענון (legacy: $legacy)',
+        () async {
+          final mine = entry(
+            'אותו ספר',
+            workspaceId: legacy ? '' : 'a',
+            workspaceName: 'גמרא',
+          );
+          final hidden = entry(
+            'אותו ספר',
+            workspaceId: legacy ? '' : 'b',
+            workspaceName: 'הלכה',
+          );
+          final arrived = entry('ספר חדש', workspaceId: 'b');
+          final (bloc, repository) = await loadedBloc([hidden, mine]);
+          final originalIndex = bloc.state.history.indexOf(mine);
+
+          final refreshed = bloc.stream.firstWhere(
+            (s) => s.history.length == 3,
+          );
+          bloc.add(BulkAddHistory([arrived]));
+          await refreshed;
+          final removed = bloc.stream.firstWhere((s) => s is HistoryLoaded);
+          bloc.add(RemoveHistory(originalIndex, bookmark: mine));
+          await removed;
+
+          expect(repository.stored, [arrived, hidden]);
+        },
+      );
+    }
+
+    test('ניקוי רשומות ישנות שומר על היעד אחרי החלפת שולחן', () async {
+      final scope = WorkspaceScope.fromState(
+        WorkspaceState(
+          activeWorkspaceId: 'a',
+          workspaces: [
+            Workspace(id: 'a', name: 'גמרא', tabs: []),
+            Workspace(id: 'b', name: 'הלכה', tabs: []),
+            Workspace(id: 'c', name: 'כפול', tabs: []),
+            Workspace(id: 'd', name: 'כפול', tabs: []),
+          ],
+        ),
+      );
       Bookmark legacy(String title, String name) => Bookmark(
         ref: title,
         book: TextBook(title: title),
         index: 0,
         workspaceName: name,
       );
-      final (bloc, repository) = await loadedBloc([
-        legacy('ישן שלי', 'גמרא'),
-        legacy('ישן אחר', 'הלכה'),
-      ]);
+      final repository = _BlockingHistoryRepository()
+        ..stored = [
+          legacy('ישן שלי', 'גמרא'),
+          legacy('ישן אחר', 'הלכה'),
+          legacy('ישן בלי בעלים', 'שם שהשתנה'),
+          legacy('ישן בשם כפול', 'כפול'),
+        ];
+      final bloc = HistoryBloc(repository);
+      addTearDown(bloc.close);
+      final loaded = bloc.stream.firstWhere((s) => s is HistoryLoaded);
+      repository.releaseLoad.complete(repository.stored);
+      await loaded;
       bloc.add(SetCurrentWorkspaceName('גמרא', workspaceId: 'a'));
 
+      final cleared = bloc.stream.firstWhere((s) => s.history.length == 3);
       bloc.add(ClearHistory(scope: scope));
-      await bloc.stream.firstWhere((s) => s.history.length == 1);
+      await repository.firstSaveStarted.future;
+      bloc.add(SetCurrentWorkspaceName('הלכה', workspaceId: 'b'));
+      await Future<void>.delayed(Duration.zero);
+      repository.releaseFirstSave.complete();
+      await cleared;
 
-      expect(repository.stored.map((b) => b.ref), ['ישן אחר']);
+      expect(repository.stored.map((b) => b.ref), [
+        'ישן אחר',
+        'ישן בלי בעלים',
+        'ישן בשם כפול',
+      ]);
     });
 
     test('ניקוי בלי שולחן פעיל מוחק הכול', () async {

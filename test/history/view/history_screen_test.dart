@@ -50,6 +50,8 @@ class _StubWorkspaceBloc extends Cubit<WorkspaceState>
     implements WorkspaceBloc {
   _StubWorkspaceBloc(super.state);
 
+  void update(WorkspaceState state) => emit(state);
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -465,6 +467,7 @@ Future<void> main() async {
   group('HistoryView - תצוגה לפי שולחן עבודה', () {
     late _RecordingHistoryBloc historyBloc;
     late StreamController<HistoryState> stateController;
+    late _StubWorkspaceBloc workspaceBloc;
 
     setUp(() {
       historyBloc = _RecordingHistoryBloc();
@@ -481,7 +484,7 @@ Future<void> main() async {
     });
 
     Widget buildWidget({String? activeId}) {
-      final workspaceBloc = _StubWorkspaceBloc(
+      workspaceBloc = _StubWorkspaceBloc(
         WorkspaceState(
           workspaces: [
             Workspace(id: 'a', name: 'גמרא', tabs: []),
@@ -546,6 +549,30 @@ Future<void> main() async {
 
       expect(find.text('ישן גמרא'), findsOneWidget);
       expect(find.text('ישן הלכה'), findsNothing);
+
+      final initial = workspaceBloc.state;
+      workspaceBloc.update(
+        initial.copyWith(
+          workspaces: [
+            initial.workspaces.first.copyWith(name: 'שם חדש'),
+            initial.workspaces.last,
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('ישן גמרא'), findsOneWidget);
+      expect(find.text('ישן הלכה'), findsNothing);
+
+      workspaceBloc.update(
+        initial.copyWith(
+          workspaces: [
+            initial.workspaces.first.copyWith(name: 'הלכה'),
+            initial.workspaces.last,
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('ישן הלכה'), findsOneWidget);
     });
 
     testWidgets('בלי שולחן פעיל הכול מוצג', (tester) async {
@@ -575,6 +602,7 @@ Future<void> main() async {
 
       final removed = historyBloc.sent.whereType<RemoveHistory>().single;
       expect(entries[removed.index].ref, 'הלכות שבת');
+      expect(removed.bookmark, same(entries[removed.index]));
     });
 
     testWidgets('מחיקת הכול שולחת ניקוי מוגבל לשולחן הפעיל', (tester) async {
@@ -587,6 +615,10 @@ Future<void> main() async {
 
       await tester.tap(find.text('מחק את כל ההיסטוריה'));
       await tester.pumpAndSettle();
+      workspaceBloc.update(
+        workspaceBloc.state.copyWith(activeWorkspaceId: 'b'),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'מחק'));
       await tester.pumpAndSettle();
 
@@ -594,6 +626,8 @@ Future<void> main() async {
       expect(clear.scope.activeId, 'a');
       expect(clear.scope.ownsOrShares('gone'), isFalse);
       expect(clear.scope.ownsOrShares('b'), isFalse);
+      expect(clear.scope.ownsOrShares(null, legacyName: 'גמרא'), isTrue);
+      expect(clear.scope.ownsOrShares(null, legacyName: 'הלכה'), isFalse);
     });
 
     testWidgets('חיפוש טקסט מוצא פריטים לפי שם הספר בתוך השולחן', (

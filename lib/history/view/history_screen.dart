@@ -36,7 +36,6 @@ import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/lists/items_list_view.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
-import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 
 /// משחזר אפשרויות חיפוש שההיסטוריה שומרת תמיד פר-מילה. אפשרויות אחידות
@@ -162,7 +161,8 @@ class _HistoryViewState extends State<HistoryView> {
       title: 'למחוק את כל ההיסטוריה?',
       content: scope.activeId == null
           ? 'כל רשומות ההיסטוריה יימחקו.'
-          : 'רשומות ההיסטוריה של שולחן העבודה הנוכחי יימחקו.',
+          : 'יימחקו רשומות הקריאה של שולחן העבודה הנבחר, '
+                'רשומות הקריאה המשותפות והיסטוריית החיפוש.',
       subtitle: 'לא ניתן לשחזר היסטוריה שנמחקה.',
       confirmText: 'מחק',
     );
@@ -207,11 +207,14 @@ class _HistoryViewState extends State<HistoryView> {
           );
         }
 
-        _locations.prepare(state.history);
         final scope = WorkspaceScope.of(context, listen: true);
-        final activeName = scope.activeId == null
-            ? null
-            : context.watch<WorkspaceBloc>().state.activeWorkspace?.name;
+        bool isVisible(Bookmark bookmark) =>
+            bookmark.isSearch ||
+            scope.isVisible(
+              bookmark.workspaceId,
+              legacyName: bookmark.workspaceName,
+            );
+        _locations.prepare(state.history.where(isVisible));
 
         return Column(
           children: [
@@ -219,19 +222,7 @@ class _HistoryViewState extends State<HistoryView> {
               child: ItemsListView(
                 searchFocusNode: _searchFocusNode,
                 items: state.history,
-                additionalFilter: (item) {
-                  final bookmark = item as Bookmark;
-                  if (bookmark.isSearch) return true;
-                  // רשומה ישנה בלי מזהה משויכת לפי שם השולחן.
-                  final legacyName = bookmark.workspaceName;
-                  if (scope.activeId != null &&
-                      WorkspaceScope.isShared(bookmark.workspaceId) &&
-                      legacyName != null &&
-                      legacyName.isNotEmpty) {
-                    return legacyName == activeName;
-                  }
-                  return scope.isVisible(bookmark.workspaceId);
-                },
+                additionalFilter: (item) => isVisible(item as Bookmark),
                 searchAliasesBuilder: bookmarkSearchAliases,
                 searchTitleBuilder: bookmarkSearchTitle,
                 searchKeyBuilder: (item) {
@@ -358,7 +349,12 @@ class _HistoryViewState extends State<HistoryView> {
                   );
                 },
                 onDelete: (ctx, originalIndex) {
-                  ctx.read<HistoryBloc>().add(RemoveHistory(originalIndex));
+                  ctx.read<HistoryBloc>().add(
+                    RemoveHistory(
+                      originalIndex,
+                      bookmark: state.history[originalIndex],
+                    ),
+                  );
                   UiSnack.show(NotesMessages.historyEntryDeleted);
                 },
                 onClearAll: _clearAllHistory,

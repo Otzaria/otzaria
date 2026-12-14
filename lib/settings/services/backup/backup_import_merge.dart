@@ -71,8 +71,11 @@ class BackupImportMerge {
     List<Bookmark> incoming,
   ) {
     final result = _mergeByKey(local, incoming, (b) => b.historyKey);
-    Object groupOf(Bookmark b) =>
-        historyCapGroup(isSearch: b.isSearch, workspaceId: b.workspaceId);
+    Object groupOf(Bookmark b) => historyCapGroup(
+      isSearch: b.isSearch,
+      workspaceId: b.workspaceId,
+      workspaceName: b.workspaceName,
+    );
     final importedAll = result.merged.skip(local.length).toList();
     final imported = capPerGroup(importedAll, maxHistory, groupOf);
     final importedPerGroup = <Object, int>{};

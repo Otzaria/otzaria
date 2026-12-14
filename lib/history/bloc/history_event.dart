@@ -65,11 +65,15 @@ class BulkAddHistory extends HistoryEvent {
 
 class RemoveHistory extends HistoryEvent {
   final int index;
-  RemoveHistory(this.index);
+
+  /// הרשומה שנבחרה לפני שרענון אסינכרוני עשוי לשנות את האינדקס שלה.
+  final Bookmark? bookmark;
+
+  RemoveHistory(this.index, {this.bookmark});
 }
 
 class ClearHistory extends HistoryEvent {
-  /// בלי שולחן פעיל נמחקת כל ההיסטוריה; אחרת רק של השולחן הפעיל והמשותפת.
+  /// היקף המחיקה ברגע פתיחת האישור, כולל שיוך של רשומות ישנות לפי שם.
   final WorkspaceScope scope;
 
   ClearHistory({this.scope = WorkspaceScope.all});

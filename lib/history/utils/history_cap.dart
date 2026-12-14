@@ -10,9 +10,13 @@ List<T> capPerGroup<T>(List<T> items, int max, Object Function(T) groupOf) {
   ];
 }
 
-/// קבוצת התקרה של רשומה: חיפוש וקריאה משותפת חולקים קבוצה ('' ), וקריאה של
-/// שולחן נספרת בקבוצת השולחן. בלי שולחנות ההתנהגות זהה לתקרה אחת כוללת.
-String historyCapGroup({
+/// חיפוש וקריאה משותפת חולקים מכסה. מזהים ושמות היסטוריים נספרים בנפרד.
+(String?, String?) historyCapGroup({
   required bool isSearch,
   required String? workspaceId,
-}) => isSearch ? '' : (workspaceId ?? '');
+  required String? workspaceName,
+}) {
+  if (isSearch) return (null, null);
+  if (workspaceId?.isNotEmpty == true) return (workspaceId, null);
+  return (null, workspaceName?.isNotEmpty == true ? workspaceName : null);
+}
