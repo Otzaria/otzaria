@@ -13,6 +13,7 @@ import 'package:otzaria/migration/sync/file_sync_service.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/settings/panels/custom_folders_panel.dart';
+import 'package:otzaria/settings/widgets/expandable_settings_tile.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
@@ -278,6 +279,54 @@ void main() {
   });
 
   group('כפתורי הכרטיס', () {
+    for (final width in [360.0, 900.0]) {
+      testWidgets(
+        'issue #7053 סריקה מחדש גלויה בשורת "הוסף תיקייה" בלי לפתוח אותה, רוחב $width',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = Size(width, 850);
+          addTearDown(tester.view.reset);
+          var syncs = 0;
+          final bloc = CustomFoldersBloc(
+            addLibraryEvent: (_) {},
+            loadFolders: () => [
+              CustomFolder(path: folderPath, addedAt: DateTime(2026, 5, 7)),
+            ],
+            saveFolders: (_) async {},
+            syncFolders: (_, {String? onlyFolderPath}) async {
+              syncs++;
+              return const FileSyncResult();
+            },
+            deleteFolderFromDb: (_) async {},
+          )..add(const LoadCustomFolders());
+          addTearDown(bloc.close);
+          await pumpTile(tester, bloc, expand: false);
+
+          final rescan = find.byTooltip('סרוק מחדש תיקיות אישיות');
+          expect(rescan, findsOneWidget);
+          expect(
+            find.ancestor(
+              of: rescan,
+              matching: find.byType(ExpandableSettingsTile),
+            ),
+            findsOneWidget,
+          );
+          expect(find.text(folderPath), findsNothing);
+
+          await tester.tap(rescan);
+          await tester.pumpAndSettle();
+          expect(syncs, 1);
+        },
+      );
+    }
+
+    testWidgets('issue #7053 בלי תיקיות אין כפתור סריקה מחדש', (tester) async {
+      final bloc = buildBloc(empty: true);
+      addTearDown(bloc.close);
+      await pumpTile(tester, bloc, expand: false);
+      expect(find.byTooltip('סרוק מחדש תיקיות אישיות'), findsNothing);
+    });
+
     testWidgets('מידע נוסף וסריקה מחדש הם AppIconButton עם tooltip', (
       tester,
     ) async {
