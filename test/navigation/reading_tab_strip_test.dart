@@ -127,7 +127,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 20));
     await gesture.moveTo(target);
-    await tester.pump();
+    // יעד מחוץ לרצועה מקבל את הגרירה רק אחרי סף המשיכה (#7121).
+    await tester.pump(kTabTearOutDelay);
     await gesture.up();
     await tester.pumpAndSettle();
   }
@@ -943,8 +944,11 @@ void main() {
         await gesture.moveBy(const Offset(30, 0));
         await tester.pump();
         final pane = tester.getRect(find.byKey(paneKey));
-        await gesture.moveTo(Offset(pane.right - 20, pane.center.dy));
-        await tester.pump();
+        // מעבר לסף המשיכה: 20 פיקסלים מהרצועה עדיין נשארים בה (#7121).
+        await gesture.moveTo(
+          Offset(pane.right - 20 - kTabTearOutDistance, pane.center.dy),
+        );
+        await tester.pump(kTabTearOutDelay);
         await gesture.up();
         await tester.pumpAndSettle();
         expect(log.dragStarts, 1);

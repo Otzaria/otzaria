@@ -40,6 +40,18 @@ const double _kAutoScrollStep = 8;
 
 const Duration _kAutoScrollTick = Duration(milliseconds: 16);
 
+/// כמה רחוק מהרצועה הסמן צריך להתרחק כדי שהגרירה תצא ממנה (#7121).
+///
+/// כמו בכרום (שם כ-15 פיקסלים מתחת לשורת הכרטיסיות): נדנוד קטן של היד
+/// מחוץ לקו נשאר סידור מחדש. מעט יותר מכרום, כי הרצועה כאן צרה יותר.
+const double kTabTearOutDistance = 24;
+
+/// כמה זמן הסמן צריך להישאר רחוק מהרצועה עד שהגרירה יוצאת ממנה (#7121).
+///
+/// מעבר מהיר החוצה וחזרה פנימה אינו מקפיץ את התצוגה הצפה; זמן ארוך יותר
+/// היה מורגש כהשהיה במשיכה מכוונת לפיצול או לחלון חדש.
+const Duration kTabTearOutDelay = Duration(milliseconds: 200);
+
 /// רצועת כרטיסיות העיון.
 ///
 /// כל כרטיסיה היא [Draggable] של הטאב עצמו, ולכן אותה מחווה משרתת שני
@@ -389,6 +401,13 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
 
   /// ב-RTL הכרטיסיה הראשונה יושבת בימין, ולכן המרחק נמדד מהקצה הימני. בציר
   /// אנכי אין היפוך: הכרטיסיה הראשונה למעלה בשתי הכיווניות.
+  /// גבולות הרצועה במסך, שהגרירה נשארת בתוכם עד שהיא נמשכת החוצה.
+  Rect? _tearOutBounds() {
+    final box = _viewportKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
   bool get _flipsForRtl =>
       !widget.isVertical && Directionality.of(context) == TextDirection.rtl;
 
@@ -646,6 +665,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                         : null,
                     stripColor: widget.stripColor,
                     inStrip: _inStrip,
+                    tearOutBounds: _tearOutBounds,
                     onPointerDown: widget.onShortDropInPlace == null
                         ? null
                         : _noteTabPress,
@@ -793,6 +813,9 @@ class _DraggableTab extends StatefulWidget {
   /// גרירה בתוך הרצועה — ראו `_ReadingTabStripState._inStrip`.
   final ValueListenable<_InStripDrag?> inStrip;
 
+  /// גבולות הרצועה — ראו [_TearOutGate].
+  final Rect? Function() tearOutBounds;
+
   final void Function(OpenedTab tab, PointerDownEvent event)? onPointerDown;
 
   /// נקרא כשמתחילה גרירה מהכרטיסיה הזו, עם דרך לבטל אותה.
@@ -821,6 +844,7 @@ class _DraggableTab extends StatefulWidget {
     required this.touchDragAffinity,
     required this.stripColor,
     required this.inStrip,
+    required this.tearOutBounds,
     required this.onPointerDown,
     required this.onDragStarted,
     required this.onTabSnapshot,
@@ -1070,6 +1094,7 @@ class _DraggableTabState extends State<_DraggableTab> {
     if (widget.requireLongPress) {
       draggable = _TouchTabDraggable(
         session: widget.touchDrag,
+        tearOutBounds: widget.tearOutBounds,
         data: widget.tab,
         dragAnchorStrategy: pointerDragAnchorStrategy,
         feedback: feedback,
@@ -1089,6 +1114,7 @@ class _DraggableTabState extends State<_DraggableTab> {
     } else {
       draggable = _ScrollAwareDraggable(
         affinity: widget.touchDragAffinity,
+        tearOutBounds: widget.tearOutBounds,
         data: widget.tab,
         dragAnchorStrategy: pointerDragAnchorStrategy,
         feedback: feedback,
@@ -1121,6 +1147,7 @@ class _TouchTabDragSession {
 class _TouchTabDraggable extends LongPressDraggable<OpenedTab> {
   const _TouchTabDraggable({
     required this.session,
+    required this.tearOutBounds,
     required this.onMenu,
     required super.child,
     required super.feedback,
@@ -1133,6 +1160,7 @@ class _TouchTabDraggable extends LongPressDraggable<OpenedTab> {
   });
 
   final _TouchTabDragSession session;
+  final Rect? Function() tearOutBounds;
   final ValueChanged<Offset> onMenu;
 
   @override
@@ -1142,8 +1170,9 @@ class _TouchTabDraggable extends LongPressDraggable<OpenedTab> {
     final recognizer = _TouchTabRecognizer(session);
     Drag? startDrag(Offset position) {
       final drag = onStart(position);
-      if (drag != null) unawaited(HapticFeedback.selectionClick());
-      return drag;
+      if (drag == null) return null;
+      unawaited(HapticFeedback.selectionClick());
+      return _TearOutGate(drag, position, tearOutBounds);
     }
 
     recognizer.onStart = (position) {
@@ -1265,6 +1294,7 @@ class _HeldTabPress extends Drag {
 class _ScrollAwareDraggable extends Draggable<OpenedTab> {
   const _ScrollAwareDraggable({
     super.affinity,
+    required this.tearOutBounds,
     required super.child,
     required super.feedback,
     super.data,
@@ -1275,12 +1305,106 @@ class _ScrollAwareDraggable extends Draggable<OpenedTab> {
     super.onDraggableCanceled,
   });
 
+  final Rect? Function() tearOutBounds;
+
   @override
   MultiDragGestureRecognizer createRecognizer(
     GestureMultiDragStartCallback onStart,
-  ) => affinity == null
-      ? super.createRecognizer(onStart)
-      : (_TouchAxisDragRecognizer(affinity!)..onStart = onStart);
+  ) {
+    Drag? gated(Offset position) {
+      final drag = onStart(position);
+      return drag == null ? null : _TearOutGate(drag, position, tearOutBounds);
+    }
+
+    return affinity == null
+        ? super.createRecognizer(gated)
+        : (_TouchAxisDragRecognizer(affinity!)..onStart = gated);
+  }
+}
+
+/// מחזיק גרירה של כרטיסיה ברצועה עד שהיא נמשכת ממנה באמת (#7121).
+///
+/// כמו בכרום: רק סמן שהתרחק מהרצועה יותר מ-[kTabTearOutDistance] ונשאר
+/// רחוק [kTabTearOutDelay] מוציא את הגרירה מהרצועה — לתצוגה הצפה, לפיצול
+/// או לחלון חדש. עד אז הגרירה מקבלת מיקום שהוצמד לגבולות הרצועה, ולכן
+/// הרצועה נשארת יעד ההפלה והכרטיסיה ממשיכה לעקוב אחרי הסמן לאורכה.
+class _TearOutGate extends Drag {
+  _TearOutGate(this._drag, Offset origin, this._bounds)
+    : _pointer = origin,
+      _fed = origin;
+
+  final Drag _drag;
+  final Rect? Function() _bounds;
+
+  /// מיקום הסמן האמיתי, ומה שהועבר לגרירה עצמה.
+  Offset _pointer;
+  Offset _fed;
+  bool _tornOut = false;
+  Timer? _timer;
+
+  @override
+  void update(DragUpdateDetails details) {
+    // כמו בגרירה עצמה: לפי התזוזה, כי בעדכון הראשון אחרי סף התנועה
+    // globalPosition הוא עדיין נקודת ההתחלה.
+    _pointer += details.delta;
+    final bounds = _bounds();
+    if (bounds == null) return _feed(_pointer, details.sourceTimeStamp);
+
+    final dx = math.max(bounds.left - _pointer.dx, _pointer.dx - bounds.right);
+    final dy = math.max(bounds.top - _pointer.dy, _pointer.dy - bounds.bottom);
+    final distance = Offset(math.max(dx, 0), math.max(dy, 0)).distance;
+    // חזרה לרצועה עצמה מחייבת משיכה חדשה כדי לצאת שוב.
+    if (distance == 0 || (!_tornOut && distance <= kTabTearOutDistance)) {
+      _tornOut = false;
+      _timer?.cancel();
+      _timer = null;
+    } else if (!_tornOut) {
+      _timer ??= Timer(kTabTearOutDelay, _tearOut);
+    }
+
+    if (_tornOut) return _feed(_pointer, details.sourceTimeStamp);
+    // הקצה הימני והתחתון אינם חלק מהמלבן בבדיקת הפגיעה.
+    final inner = bounds.deflate(0.5);
+    _feed(
+      Offset(
+        _pointer.dx.clamp(inner.left, inner.right),
+        _pointer.dy.clamp(inner.top, inner.bottom),
+      ),
+      details.sourceTimeStamp,
+    );
+  }
+
+  /// הסמן נשאר רחוק מספיק זמן — גם בלי תזוזה נוספת.
+  void _tearOut() {
+    _timer = null;
+    _tornOut = true;
+    _feed(_pointer, null);
+  }
+
+  void _feed(Offset position, Duration? timeStamp) {
+    if (position == _fed) return;
+    final delta = position - _fed;
+    _fed = position;
+    _drag.update(
+      DragUpdateDetails(
+        sourceTimeStamp: timeStamp,
+        globalPosition: position,
+        delta: delta,
+      ),
+    );
+  }
+
+  @override
+  void end(DragEndDetails details) {
+    _timer?.cancel();
+    _drag.end(details);
+  }
+
+  @override
+  void cancel() {
+    _timer?.cancel();
+    _drag.cancel();
+  }
 }
 
 class _TouchAxisDragRecognizer extends ImmediateMultiDragGestureRecognizer {
