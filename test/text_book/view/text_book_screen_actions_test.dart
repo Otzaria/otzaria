@@ -3255,6 +3255,152 @@ void main() {
       expect(navigations, [0]);
     });
   });
+
+  group('Alt+1 / Alt+Shift+1 — כותרת ברמה העליונה (issue #5990)', () {
+    late TextBookTab tab;
+    late List<int> navigations;
+
+    // שם הספר (0) ← חלק א (1) ← פרק א (2), פרק ב (3) ← סעיף (4);
+    // חלק ב (5) ← פרק (6), פרק (7); חלק ג (8) ← פרק (9).
+    List<TocEntry> deepToc() {
+      final root = TocEntry(text: 'ספר בדיקה', index: 0);
+      TocEntry add(TocEntry parent, String text, int index) {
+        final entry = TocEntry(
+          text: text,
+          index: index,
+          level: parent.level + 1,
+          parent: parent,
+        );
+        parent.children.add(entry);
+        return entry;
+      }
+
+      final partA = add(root, 'חלק א', 1);
+      add(partA, 'פרק א', 2);
+      add(add(partA, 'פרק ב', 3), 'סעיף', 4);
+      final partB = add(root, 'חלק ב', 5);
+      add(partB, 'פרק ג', 6);
+      add(partB, 'פרק ד', 7);
+      add(add(root, 'חלק ג', 8), 'פרק ה', 9);
+      return [root];
+    }
+
+    Future<void> pumpAtLine(WidgetTester tester, int line) async {
+      navigations = [];
+      final book = _NoTocBook();
+      final state = _loadedState(
+        book,
+        content: [for (var i = 0; i < 10; i++) 'שורה $i'],
+      ).copyWith(visibleIndices: [line], tableOfContents: deepToc());
+      final bloc = _ExportTextBookBloc(
+        state,
+        content: [for (var i = 0; i < 10; i++) 'שורה $i'].join('\n'),
+      );
+      tab = TextBookTab(book: book, index: line, blocOverride: bloc);
+      final tabsBloc = _TestTabsBloc(
+        TabsState(tabs: [tab], currentTabIndex: 0),
+      );
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await bloc.close();
+        await tabsBloc.close();
+        await settingsBloc.close();
+        tab.dispose();
+      });
+      await _setSurfaceSize(tester, const Size(1600, 900));
+      await _pumpTextBookScreen(
+        tester,
+        tab: tab,
+        textBookBloc: bloc,
+        tabsBloc: tabsBloc,
+        settingsBloc: settingsBloc,
+        focusRepository: focusRepository,
+        shamorZachorDataProvider: shamorZachorDataProvider,
+        shamorZachorProgressProvider: shamorZachorProgressProvider,
+        bookmarkBloc: bookmarkBloc,
+        personalNotesBloc: personalNotesBloc,
+        tourCubit: tourCubit,
+        isInCombinedView: false,
+        withGlobalShortcuts: true,
+      );
+      tab.lines.externalNavigator = (line) async => navigations.add(line);
+      tab.lines.reportExternalLine(line);
+    }
+
+    Future<void> sendAlt(
+      WidgetTester tester,
+      LogicalKeyboardKey key, {
+      bool shift = false,
+    }) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pump();
+    }
+
+    testWidgets('Alt+1 מתוך תת-כותרת עמוקה קופץ לכותרת העליונה הבאה', (
+      tester,
+    ) async {
+      await pumpAtLine(tester, 4);
+      await sendAlt(tester, LogicalKeyboardKey.digit1);
+      expect(navigations, [5]);
+    });
+
+    testWidgets('Alt+Shift+1 מתוך תת-כותרת עמוקה חוזר לכותרת העליונה', (
+      tester,
+    ) async {
+      await pumpAtLine(tester, 7);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      expect(navigations, [5]);
+    });
+
+    testWidgets('Alt+Shift+1 על כותרת עליונה עובר לזו שלפניה', (tester) async {
+      await pumpAtLine(tester, 5);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      expect(navigations, [1]);
+    });
+
+    testWidgets('בקצוות: אין קפיצה לשם הספר ואין קפיצה אחרי האחרונה', (
+      tester,
+    ) async {
+      await pumpAtLine(tester, 1);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      expect(navigations, isEmpty, reason: 'שם הספר אינו כותרת עליונה');
+      tab.lines.reportExternalLine(9);
+      await sendAlt(tester, LogicalKeyboardKey.digit1);
+      expect(navigations, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Alt+PageUp/PageDown עדיין עוברים בין כל הכותרות', (
+      tester,
+    ) async {
+      await pumpAtLine(tester, 3);
+      await sendAlt(tester, LogicalKeyboardKey.pageDown);
+      // הניווט מעדכן את המיקום, ולכן PageUp חוזר מ-4 לכותרת שלפניה (3).
+      await sendAlt(tester, LogicalKeyboardKey.pageUp);
+      expect(navigations, [4, 3]);
+    });
+
+    testWidgets('Alt+1 בשדה קלט אינו גולל את הספר', (tester) async {
+      await pumpAtLine(tester, 4);
+      final bloc = tab.bloc as _TestTextBookBloc;
+      bloc.emitStateForTest(
+        (bloc.state as TextBookLoaded).copyWith(showLeftPane: true),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('חיפוש'));
+      await tester.pumpAndSettle();
+      expect(isTextInputFocusNode(FocusManager.instance.primaryFocus), isTrue);
+      await sendAlt(tester, LogicalKeyboardKey.digit1);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      expect(navigations, isEmpty);
+    });
+  });
 }
 
 /// ה-Focus של מסך הספר שמטפל בקיצורי הספר.

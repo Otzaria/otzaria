@@ -80,6 +80,8 @@ void main() {
       'הכרטיסייה הקודמת': 'CTRL + SHIFT + TAB',
       'מעבר לכרטיסייה לפי מיקומה': 'CTRL + 1–8',
       'הכרטיסייה האחרונה': 'CTRL + 9',
+      'הכותרת העליונה הבאה': 'ALT + 1',
+      'הכותרת העליונה הקודמת': 'ALT + SHIFT + 1',
       'מסך מלא': 'F11',
       'יציאה ממסך מלא': 'ESC',
     };
@@ -119,7 +121,7 @@ void main() {
   });
 
   test('קיצורים קבועים (issue #5819): חיפוש בהגדרות מוצא את הכרטיס', () {
-    for (final query in ['ctrl+tab', 'מעבר בין כרטיסיות']) {
+    for (final query in ['ctrl+tab', 'מעבר בין כרטיסיות', 'alt+1']) {
       final results = SettingsSearchIndex.search(query);
       expect(
         results.map((entry) => entry.cardId),
