@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
@@ -183,8 +184,11 @@ void main() {
       themePayloadBuilder: () => <String, dynamic>{},
       hasUserActivation: (_, _) async => userGesture,
       showConfirmDialog: ({required title, required content}) async => true,
-      showWarningDialog:
-          ({required title, required content, required subtitle}) async => true,
+      showWarningDialog: ({
+        required title,
+        required content,
+        required subtitle,
+      }) async => true,
     ),
     pluginRepository: _ReaderGrants(permissions),
   );
@@ -331,8 +335,8 @@ void main() {
         permission.gate.complete();
         expect((await request as Map)['success'], isTrue);
         await tester.pump();
-        expect(find.text('בקשה בב'), findsOneWidget);
-        await tester.tap(find.text('בקשה בב'));
+        expect(find.text('בקשה בב.'), findsOneWidget);
+        await tester.tap(find.text('בקשה בב.'));
         await tester.pump();
         expect(opened, ['b']);
         UiSnack.hide(window: b);
@@ -355,14 +359,12 @@ void main() {
         adapter: adapter,
         registry: permission,
       );
-      final result =
-          await handler.handleRpcForTesting([
-                {
-                  'method': 'reader.getCurrentState',
-                  'payload': <String, dynamic>{},
-                },
-              ])
-              as Map;
+      final result = await handler.handleRpcForTesting([
+        {
+          'method': 'reader.getCurrentState',
+          'payload': <String, dynamic>{},
+        },
+      ]) as Map;
       expect(result['success'], isFalse);
       expect((result['error'] as Map)['code'], 'error.internal');
       expect(permission.entered.isCompleted, isFalse);
@@ -435,14 +437,12 @@ void main() {
         ((resultB['data'] as Map)['openTabs'] as List).single['toolId'],
         'calendar',
       );
-      final resultA =
-          await handler.handleRpcForTesting([
-                {
-                  'method': 'reader.getCurrentState',
-                  'payload': <String, dynamic>{},
-                },
-              ])
-              as Map;
+      final resultA = await handler.handleRpcForTesting([
+        {
+          'method': 'reader.getCurrentState',
+          'payload': <String, dynamic>{},
+        },
+      ]) as Map;
       expect(
         ((resultA['data'] as Map)['openTabs'] as List).single['toolId'],
         'gematria',
@@ -708,9 +708,11 @@ void main() {
       await openTabs([textTab('ברכות'), toolTab(), textTab('שבת')]);
 
       final adapter = buildAdapter();
-      final state =
-          await adapter.execute('reader', 'getCurrentState', {})
-              as Map<String, dynamic>;
+      final state = await adapter.execute(
+        'reader',
+        'getCurrentState',
+        {},
+      ) as Map<String, dynamic>;
       final tabs = state['openTabs'] as List;
       expect(tabs.map((tab) => tab['bookId']), ['ברכות', 'גימטריה', 'שבת']);
       expect(tabs.map((tab) => tab['toolId']), [null, 'gematria', null]);
@@ -730,9 +732,11 @@ void main() {
       ]);
 
       final adapter = buildAdapter(instanceId: self.instanceId);
-      final state =
-          await adapter.execute('reader', 'getCurrentState', {})
-              as Map<String, dynamic>;
+      final state = await adapter.execute(
+        'reader',
+        'getCurrentState',
+        {},
+      ) as Map<String, dynamic>;
       final index = (state['openTabs'] as List).indexWhere(
         (tab) => tab['isSelf'] == true,
       );

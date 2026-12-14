@@ -585,7 +585,7 @@ void main() {
         MockClient((_) async => http.Response('', 404)),
       );
 
-      expect(shown, 'שגיאה בהורדת הספר: השרת החזיר 404');
+      expect(shown, 'שגיאה בהורדת הספר: השרת החזיר 404.');
     });
   });
 

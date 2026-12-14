@@ -200,14 +200,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     final error = tester.takeAnnouncements();
     expect(error, hasLength(1));
-    expect(error.single.message, 'הקובץ לא נמצא');
+    expect(error.single.message, 'הקובץ לא נמצא.');
     expect(error.single.assertiveness, Assertiveness.assertive);
 
     UiSnack.show('נשמר');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final info = tester.takeAnnouncements();
-    expect(info.single.message, 'נשמר');
+    expect(info.single.message, 'נשמר.');
     expect(info.single.assertiveness, Assertiveness.polite);
     UiSnack.hide();
     await tester.pumpAndSettle();

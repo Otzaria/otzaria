@@ -71,7 +71,7 @@ void main() {
   }
 
   Future<void> expectTooLongMessageShown(WidgetTester tester) async {
-    expect(find.text(tooLongMessage), findsOneWidget);
+    expect(find.text('$tooLongMessage.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   }
@@ -105,7 +105,7 @@ void main() {
     await pasteFromKeyboard(tester);
 
     expect(plainText(controller), 'הערה ארוכה יותר\n');
-    expect(find.text(tooLongMessage), findsNothing);
+    expect(find.text('$tooLongMessage.'), findsNothing);
   });
 
   testWidgets('החלפת בחירה נבדקת לפי האורך שנוצר אחריה', (tester) async {
@@ -120,7 +120,7 @@ void main() {
     await pasteFromKeyboard(tester);
 
     expect(controller.document.length - 1, personalNoteMaxLength);
-    expect(find.text(tooLongMessage), findsNothing);
+    expect(find.text('$tooLongMessage.'), findsNothing);
   });
 
   testWidgets('הקלדה בהערה מלאה נחסמת ושדה הקלט חוזר לטקסט המסמך', (
@@ -304,7 +304,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.document.toDelta(), before);
-    expect(find.text(tooLongMessage), findsOneWidget);
+    expect(find.text('$tooLongMessage.'), findsOneWidget);
     await expectTooLongMessageShown(tester);
   });
 }

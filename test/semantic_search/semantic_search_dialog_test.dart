@@ -1705,9 +1705,7 @@ void main() {
         expect(find.byType(SearchDialog), findsOneWidget);
         expect(
           find.text(
-            raw.startsWith('@')
-                ? LibraryMessages.emptySearchQuery
-                : LibraryMessages.categoryOrBookNotFound(['שם חסר לגמרי']),
+            '${raw.startsWith('@') ? LibraryMessages.emptySearchQuery : LibraryMessages.categoryOrBookNotFound(['שם חסר לגמרי'])}.',
           ),
           findsOneWidget,
         );

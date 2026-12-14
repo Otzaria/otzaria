@@ -218,7 +218,7 @@ void main() {
       contains('Failed to update workspace tabs'),
     );
     expect(workspaceBloc.state.isChangingTabs, isFalse);
-    expect(find.text('הכרטיסייה הועברה לשולחן העבודה "יעד"'), findsOneWidget);
+    expect(find.text('הכרטיסייה הועברה לשולחן העבודה "יעד".'), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
   });
@@ -289,7 +289,7 @@ void main() {
       'ספר ג',
     ]);
     expect(env.targetTitles(), ['ספר ביעד']);
-    expect(find.text('הכרטיסייה הועברה לשולחן העבודה "יעד"'), findsNothing);
+    expect(find.text('הכרטיסייה הועברה לשולחן העבודה "יעד".'), findsNothing);
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
   });
@@ -504,7 +504,7 @@ class _Env {
     required String snack,
   }) async {
     await chooseTarget(tester, rightClickOn: rightClickOn);
-    expect(find.text(snack), findsOneWidget);
+    expect(find.text('$snack.'), findsOneWidget);
     // הודעת ההעברה נעלמת בטיימר.
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();

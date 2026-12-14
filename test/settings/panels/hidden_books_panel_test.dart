@@ -264,7 +264,7 @@ void main() {
       hasLength(1),
     );
     expect(
-      find.text(SettingsMessages.hiddenBooksSelectionSaveFailed),
+      find.text('${SettingsMessages.hiddenBooksSelectionSaveFailed}.'),
       findsOneWidget,
     );
     expect(find.text(SettingsMessages.hiddenBooksImported(1, 0)), findsNothing);
@@ -284,7 +284,7 @@ void main() {
     expect(const HiddenLibraryStore().load().isEmpty, isTrue);
     expect(droppedFromIndex, isEmpty);
     expect(
-      find.text(SettingsMessages.hiddenBooksSelectionSaveFailed),
+      find.text('${SettingsMessages.hiddenBooksSelectionSaveFailed}.'),
       findsOneWidget,
     );
     UiSnack.hide();

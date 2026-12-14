@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -32,12 +33,12 @@ void main() {
     await tester.pump();
     UiSnack.showSuccess('הודעה חדשה');
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('הודעה חדשה'), findsOneWidget);
+    expect(find.text('הודעה חדשה.'), findsOneWidget);
     release.complete();
     await tester.pump();
     await running;
     await tester.pump();
-    expect(find.text('הודעה חדשה'), findsOneWidget);
+    expect(find.text('הודעה חדשה.'), findsOneWidget);
     UiSnack.hide();
     await tester.pump();
   });

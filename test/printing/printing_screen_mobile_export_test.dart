@@ -377,7 +377,7 @@ void main() {
       expect(saved, isTrue);
       expect(staging.existsSync(), isFalse);
       expect(
-        find.text(PdfMessages.pdfFileSavedAs('עותק חדש.pdf')),
+        find.text('${PdfMessages.pdfFileSavedAs('עותק חדש.pdf')}.'),
         findsOneWidget,
       );
       await dispose(tester);
@@ -466,7 +466,7 @@ void main() {
       backend.complete(0, MobilePdfExportStatus.cancelled);
       await _waitFor(tester, () => !File(request.sourcePath).existsSync());
       expect(saved, isNull);
-      expect(find.text(PdfMessages.pdfFileSaved), findsNothing);
+      expect(find.text('${PdfMessages.pdfFileSaved}.'), findsNothing);
       expect(input.readAsBytesSync(), inputBytes);
     },
   );
@@ -521,7 +521,7 @@ void main() {
       () => !settingsBlocked(tester),
     );
     expect(closed, isFalse);
-    expect(find.text(PdfMessages.pdfFileSaved), findsOneWidget);
+    expect(find.text('${PdfMessages.pdfFileSaved}.'), findsOneWidget);
     final next = await start(tester);
     expect(next.operationId, isNot(request.operationId));
     backend.complete(1, MobilePdfExportStatus.saved);

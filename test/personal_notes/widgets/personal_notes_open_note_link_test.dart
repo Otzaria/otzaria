@@ -247,7 +247,7 @@ void main() {
 
     await tapLink(tester, 'deleted-note');
 
-    expect(find.text(NotesMessages.linkedNoteDeleted), findsOneWidget);
+    expect(find.text('${NotesMessages.linkedNoteDeleted}.'), findsOneWidget);
     expect(find.byType(PersonalNoteViewDialog), findsNothing);
 
     UiSnack.hide();

@@ -23,13 +23,13 @@ void main() {
     UiSnack.show('הודעה לחיצה', onTap: () => tapped++);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('הודעה לחיצה'), findsOneWidget);
+    expect(find.text('הודעה לחיצה.'), findsOneWidget);
 
-    await tester.tap(find.text('הודעה לחיצה'));
+    await tester.tap(find.text('הודעה לחיצה.'));
     await tester.pumpAndSettle();
 
     expect(tapped, 1);
-    expect(find.text('הודעה לחיצה'), findsNothing);
+    expect(find.text('הודעה לחיצה.'), findsNothing);
   });
 
   testWidgets('onTap נתמך גם ב-showError, showSuccess ו-showWarning', (
@@ -46,7 +46,7 @@ void main() {
       show(label, onTap: () => tappedLabels.add(label));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text(label));
+      await tester.tap(find.text('$label.'));
       await tester.pumpAndSettle();
     }
     expect(tappedLabels, ['שגיאה', 'הצלחה', 'אזהרה']);
@@ -58,10 +58,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('הודעה רגילה'));
+    await tester.tap(find.text('הודעה רגילה.'));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('הודעה רגילה'), findsOneWidget);
+    expect(find.text('הודעה רגילה.'), findsOneWidget);
 
     // סגירה בתוך גוף הבדיקה — אחרת טיימר ההסתרה האוטומטית נשאר תלוי.
     UiSnack.hide();

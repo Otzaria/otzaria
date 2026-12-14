@@ -442,7 +442,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('הגדרת קיצור מקשים מותאם אישית'), findsOneWidget);
-      expect(find.text('יש לבחור קיצור'), findsOneWidget);
+      expect(find.text('יש לבחור קיצור.'), findsOneWidget);
       verifyNever(() => settingsBloc.add(any(that: isA<UpdateShortcut>())));
       await _drainUiSnack(tester);
     });

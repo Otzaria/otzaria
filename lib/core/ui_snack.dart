@@ -182,6 +182,7 @@ class UiSnack {
     bool showCloseButton = false,
     VoidCallback? onTap,
   }) {
+    message = withFinalPeriod(message);
     // החלון נקבע פעם אחת, כדי שכל ההמשך (גם אחרי פריים) יוצג באותו חלון.
     final keys = window ?? AppWindowKeys.current;
     final navigator = keys.navigator;
@@ -301,6 +302,22 @@ class UiSnack {
     slot.owner = null;
     _liveSlots.remove(slot);
   }
+
+  /// כל הודעה קופצת מסתיימת בסימן פיסוק (#7148): בלעדיו נוספת נקודה.
+  /// מירכאה או סוגר אחרי סימן פיסוק נחשבים כסיום.
+  @visibleForTesting
+  static String withFinalPeriod(String message) {
+    final text = message.trimRight();
+    var end = text.length;
+    while (end > 0 && _closers.contains(text[end - 1])) {
+      end--;
+    }
+    if (end == 0 || _terminals.contains(text[end - 1])) return message;
+    return '$text.';
+  }
+
+  static const _terminals = '.!?…:;؟。！？．：';
+  static const _closers = '"\')]}»”’״׳';
 
   // ── קבועי טקסט — הערכים מרוכזים ב-CommonMessages ────────────────────────────
   static const String textCopied = CommonMessages.textCopied;
