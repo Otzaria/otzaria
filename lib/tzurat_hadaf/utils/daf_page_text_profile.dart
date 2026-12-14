@@ -331,7 +331,9 @@ List<String> _clusters(String value) {
   return out;
 }
 
-// מקף ופסק עומד נשארים (בקורא הרגיל הם נעשים רווח), כדי לשמור על מספר המילים.
+// מקף, | ופסק עומד נשארים (בקורא הרגיל הם נעשים רווח), כדי לשמור על מספר המילים.
+final RegExp _markPart = RegExp('[^־|]+');
+
 String _removeMarks(String value, TextDisplayProfile profile) {
   String part(String p) {
     final r = text.removeMarks(
@@ -347,14 +349,18 @@ String _removeMarks(String value, TextDisplayProfile profile) {
   for (final (start, end) in wordRanges(value)) {
     out
       ..write(value.substring(at, start))
-      ..write(value.substring(start, end).split('־').map(part).join('־'));
+      ..write(
+        value
+            .substring(start, end)
+            .replaceAllMapped(_markPart, (m) => part(m[0]!)),
+      );
     at = end;
   }
   return (out..write(value.substring(at))).toString();
 }
 
-/// הפיסוק מוסר פעם אחת לכל מקור, על טקסט ריצותיו ברצף — `.`/`:` נשמרים רק בסופו.
-/// מילה שנמחקה או נחצתה נשארת ככתבה; חלק מילה שנמחק בריצה אחת נעשה מצמד בלתי נראה.
+/// הפיסוק מוסר פעם אחת לכל מקור, על ריצותיו ברצף; `.`/`:` נשמרים בסוף המקור שבעמוד.
+/// פיסוק שהקורא הופך לרווח נשאר, וחלק ריצה שנמחק כולו נעשה מצמד, כדי לשמור על מספר המילים.
 DafPage _hidePunctuation(DafPage page) {
   final groups = <Object, List<(int, int)>>{};
   for (var e = 0; e < page.elements.length; e++) {
@@ -402,16 +408,12 @@ DafPage _hidePunctuation(DafPage page) {
           if (s > a && s < b) s,
         b,
       ];
-      final word = kept.sublist(a, b).join();
-      if (word.isEmpty || word.codeUnits.any(isSpaceUnit)) {
-        for (var i = a; i < b; i++) {
-          kept[i] = joined[i];
-        }
-      } else {
-        for (var c = 1; c < cuts.length; c++) {
-          if (kept.sublist(cuts[c - 1], cuts[c]).join().isEmpty) {
-            kept[cuts[c - 1]] = kDivineNameWordJoiner;
-          }
+      for (var i = a; i < b; i++) {
+        if (kept[i].codeUnits.any(isSpaceUnit)) kept[i] = joined[i];
+      }
+      for (var c = 1; c < cuts.length; c++) {
+        if (kept.sublist(cuts[c - 1], cuts[c]).join().isEmpty) {
+          kept[cuts[c - 1]] = kDivineNameWordJoiner;
         }
       }
       next = b;

@@ -98,25 +98,18 @@ DafPage _page(List<DafRun> runs) => DafPage(
 
 String _norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-final _punctuationOnly = RegExp(r'^[!:;.,?\-—–"״]+$');
+final _innerPunctuation = RegExp(r'(?<=\S)[,;!?\-—–](?=\S)');
 
-/// ההבדלים המכוונים, לשמירת מספר המילים: פיסוק עומד, מקף ופסק עומד נשארים.
-/// מצמד בלתי נראה מוסר משני הצדדים, כמו בהעתקה.
+/// ההבדלים המכוונים, לשמירת מספר המילים: מקף, פסק עומד ופיסוק בין אותיות נשארים
+/// (הקורא הופך אותם לרווח). מצמד בלתי נראה מוסר משני הצדדים, כמו בהעתקה.
 String _withoutIntended(String fixed, TextDisplayProfile p) {
-  final words = _norm(
-    withoutDivineNameJoiners(
-      p.removeTeamim ? fixed.replaceAll('־', ' ') : fixed,
-    ),
-  ).split(' ');
-  return [
-    for (var i = 0; i < words.length; i++)
-      if (!(p.removePunctuation &&
-              _punctuationOnly.hasMatch(words[i]) &&
-              !(i == words.length - 1 &&
-                  (words[i] == '.' || words[i] == ':'))) &&
-          !(p.removeTeamim && (words[i] == '׀' || words[i] == '|')))
-        words[i],
-  ].join(' ');
+  var s = withoutDivineNameJoiners(fixed);
+  if (p.removeTeamim) s = s.replaceAll('־', ' ');
+  if (p.removePunctuation) s = s.replaceAll(_innerPunctuation, ' ');
+  return _norm(s)
+      .split(' ')
+      .where((w) => !(p.removeTeamim && (w == '׀' || w == '|')))
+      .join(' ');
 }
 
 String _reader(_Line l, TextDisplayProfile p) {
