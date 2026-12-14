@@ -338,6 +338,12 @@ void main() {
           fileType: 'txt',
         );
         final repository = await userBooks.repository;
+        final raw = await repository.database.database;
+        raw.execute('PRAGMA foreign_keys = OFF');
+        raw.execute(
+          'INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, ?)',
+          [commentator.title],
+        );
         await UserContentRepository(repository.database).upsertUserLink(
           UserLinkRecord(
             sourceTitle: SeforimFixtureIds.bereshitTitle,

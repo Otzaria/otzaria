@@ -381,6 +381,9 @@ void main() {
     });
 
     test('סיכום מפרשי משתמש כולל רק יעדים פתירים לפי מקור וקטגוריה', () async {
+      (await db.database).execute(
+        "INSERT INTO book (categoryId, sourceId, title) VALUES (10, 1, 'ביאור')",
+      );
       for (final link in const [
         UserLinkRecord(
           sourceTitle: 'ברכות',
@@ -570,6 +573,14 @@ void main() {
         ),
         _ => null,
       };
+
+      // הספר האישי שהמאתר מחזיר קיים גם בספרייה האישית.
+      setUp(() async {
+        (await db.database).execute(
+          'INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, ?)',
+          ['הכי גרסינן מגילה'],
+        );
+      });
 
       test('נקלט: בסיס רשמי משם הקובץ, יעד אישי מ-path_2', () async {
         final f = writeCsv(
