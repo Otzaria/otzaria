@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,7 @@ def main():
         work = Path(directory)
         state = work / "state.json"
 
-        def verify(sequence, expected, *, ledger_tag=None, floor=5):
+        def verify(sequence, expected, *, ledger_tag=None, floor=5, state_path=None):
             issuance = fixtures / "ledger" / f"meta-{sequence}"
             output = work / f"selected-{sequence}.json"
             output.unlink(missing_ok=True)
@@ -33,13 +34,15 @@ def main():
                        "--document", str(issuance / "otzaria-library-metadata.json"),
                        "--document-key", str(issuance / "otzaria-release-signing-key.asc"),
                        "--sums", str(fixtures / "SHA256SUMS"), "--sums-key", str(fixtures / "otzaria-release-signing-key.asc"),
-                       "--manifest", str(permanent), "--app-tag", app, "--state", str(state),
+                       "--manifest", str(permanent), "--app-tag", app, "--state", str(state_path or state),
                        "--ledger-tag", ledger_tag or f"meta-{sequence}", "--minimum-sequence", str(floor),
                        "--output-manifest", str(output)]
             result = subprocess.run(command, text=True, capture_output=True, timeout=30)
             assert result.returncode == expected, (command, result.returncode, result.stdout, result.stderr)
             if expected:
                 assert not output.exists(), "rejected metadata produced download selection"
+                if expected == 3:
+                    assert "must not be a symbolic link" in json.loads(result.stdout)["detail"]
                 return
             report = json.loads(result.stdout)
             assert report["allowAutomaticUpdate"] is True
@@ -68,6 +71,14 @@ def main():
         assert result.returncode == 0, (result.stdout, result.stderr)
         verify(5, 20)
         verify(6, 0)
+        if os.name != "nt":
+            before = state.read_bytes()
+            linked = work / "state-link.json"
+            linked.symlink_to(state)
+            verify(6, 3, state_path=linked)
+            result = subprocess.run([*command[:-1], str(linked)], text=True, capture_output=True, timeout=30)
+            assert result.returncode == 1 and "must not be a symbolic link" in result.stderr
+            assert linked.is_symlink() and state.read_bytes() == before
         verify(7, 21)
         verify(8, 20)
         assert json.loads(state.read_text())["releases"][app]["sequence"] == 6

@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -53,6 +54,19 @@ class StateTransactions(unittest.TestCase):
                 lm.save_state(self.path, snapshot("app", 6))
         self.assertEqual(self.path.read_bytes(), before)
         self.assertEqual(list(self.path.parent.glob("*.tmp")), [])
+
+    @unittest.skipIf(os.name == "nt", "creating symlinks requires Windows developer mode or elevation")
+    def test_a_state_file_symlink_is_rejected_without_changing_the_link_or_target(self):
+        lm.save_state(self.path, snapshot("app", 5))
+        before = self.path.read_bytes()
+        link = self.path.parent / "state-link.json"
+        link.symlink_to(self.path)
+        with self.assertRaisesRegex(ValueError, "must not be a symbolic link"):
+            lm.load_state(link)
+        with self.assertRaisesRegex(ValueError, "must not be a symbolic link"):
+            lm.save_state(link, snapshot("app", 6))
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(self.path.read_bytes(), before)
 
     def test_a_separate_process_holds_the_same_record_lock(self):
         holder = subprocess.Popen(

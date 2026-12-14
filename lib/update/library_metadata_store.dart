@@ -15,6 +15,7 @@ class LibraryMetadataStateStore {
 
   Future<Map<String, Object?>> _readAll(File source) async {
     try {
+      await _rejectLink(source);
       final decoded = jsonDecode(await source.readAsString());
       if (decoded is Map &&
           decoded['schemaVersion'] == 1 &&
@@ -29,6 +30,16 @@ class LibraryMetadataStateStore {
       }
     }
     return <String, Object?>{};
+  }
+
+  static Future<void> _rejectLink(File target) async {
+    if (await FileSystemEntity.type(target.path, followLinks: false) ==
+        FileSystemEntityType.link) {
+      throw FileSystemException(
+        'library metadata state must not be a symbolic link',
+        target.path,
+      );
+    }
   }
 
   Future<LibraryMetadataState?> read(String appTag) async =>
@@ -94,6 +105,7 @@ class LibraryMetadataStateStore {
     final parent = await file.parent.resolveSymbolicLinks();
     final name = file.absolute.uri.normalizePath().pathSegments.last;
     final target = File('$parent${Platform.pathSeparator}$name');
+    await _rejectLink(target);
     final key = target.path;
     // נעילות POSIX משותפות לתהליך; התור משותף לכל המופעים באותו isolate.
     final previous = _queues[key] ?? Future<void>.value();
@@ -127,6 +139,7 @@ class LibraryMetadataStateStore {
         flush: true,
       );
       await beforeRename?.call();
+      await _rejectLink(target);
       await temporary.rename(target.path);
     } finally {
       await temporaryDir.delete(recursive: true);

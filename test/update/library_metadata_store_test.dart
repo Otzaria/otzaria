@@ -178,4 +178,29 @@ void main() {
     expect(stored.sequence, 6);
     expect(stored.highWaterIssuedAt, '2026-12-20T12:00:00Z');
   });
+
+  test(
+    'a state-file symlink is rejected without replacing it or its target',
+    () async {
+      await store.write('A', _state(5));
+      final before = await store.file.readAsString();
+      final link = Link('${temp.path}/state-link.json');
+      await link.create(store.file.path);
+      final linkedStore = LibraryMetadataStateStore(File(link.path));
+      await expectLater(
+        linkedStore.read('A'),
+        throwsA(isA<FileSystemException>()),
+      );
+      await expectLater(
+        linkedStore.write('A', _state(6)),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(
+        await FileSystemEntity.type(link.path, followLinks: false),
+        FileSystemEntityType.link,
+      );
+      expect(await store.file.readAsString(), before);
+    },
+    skip: Platform.isWindows,
+  );
 }

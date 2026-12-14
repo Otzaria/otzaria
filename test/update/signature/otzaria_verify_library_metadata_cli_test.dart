@@ -177,6 +177,28 @@ void main() {
     );
   });
 
+  test(
+    'a linked state path fails clearly and preserves the existing target',
+    () async {
+      expect((await _run(state: state)).code, 0);
+      final before = await File(state).readAsString();
+      final link = Link('${temp.path}/state-link.json');
+      await link.create(state);
+      final result = await _run(
+        document: 'docs/d7-update.json',
+        state: link.path,
+      );
+      expect(result.code, cli.exitUnreadable);
+      expect(result.json['detail'], contains('must not be a symbolic link'));
+      expect(
+        await FileSystemEntity.type(link.path, followLinks: false),
+        FileSystemEntityType.link,
+      );
+      expect(await File(state).readAsString(), before);
+    },
+    skip: Platform.isWindows,
+  );
+
   test('a ledger tag must match the authenticated sequence', () async {
     final result = await _run(state: state, extra: ['--ledger-tag', 'meta-7']);
     expect((result.code, result.json['code']), (20, 'tag-mismatch'));

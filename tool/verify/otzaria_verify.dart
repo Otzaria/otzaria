@@ -664,11 +664,12 @@ do not create a repository, enable a workflow, or change production settings.'''
       'detail': e.message,
     }, exitUsage);
   } on FileSystemException catch (e) {
-    err.writeln('cannot read ${e.path}');
+    final detail = '${e.message}: ${e.path}';
+    err.writeln(detail);
     return finish({
       'ok': false,
       'code': 'unreadable',
-      'detail': 'cannot read ${e.path}',
+      'detail': detail,
     }, exitUnreadable);
   }
 }

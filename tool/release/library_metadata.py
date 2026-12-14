@@ -371,6 +371,7 @@ def next_sequence(latest_sequence: int | None, existing_tag_numbers) -> int:
 def load_state(path: Path | None) -> dict:
     if path is None:
         return {"schemaVersion": 1, "releases": {}}
+    _reject_state_link(path)
     try:
         state = json.loads(Path(path).read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
@@ -383,6 +384,11 @@ def load_state(path: Path | None) -> dict:
 _state_mutexes: dict[str, threading.RLock] = {}
 
 
+def _reject_state_link(path: Path) -> None:
+    if Path(path).is_symlink():
+        raise ValueError(f"library metadata state must not be a symbolic link: {path}")
+
+
 def _replace_state(path: Path, state: dict) -> None:
     temporary = None
     try:
@@ -392,6 +398,7 @@ def _replace_state(path: Path, state: dict) -> None:
             output.write(json.dumps(state, sort_keys=True, indent=1) + "\n")
             output.flush()
             os.fsync(output.fileno())
+        _reject_state_link(path)
         os.replace(temporary, path)
     finally:
         if temporary is not None:
@@ -403,7 +410,9 @@ def state_transaction(path: Path | None):
     if path is None:
         yield load_state(None)
         return
-    path = Path(path).resolve()
+    path = Path(path)
+    path = path.parent.resolve() / path.name
+    _reject_state_link(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     mutex = _state_mutexes.setdefault(str(path), threading.RLock())
     with mutex, path.with_name(path.name + ".lock").open("a+b") as lock:
