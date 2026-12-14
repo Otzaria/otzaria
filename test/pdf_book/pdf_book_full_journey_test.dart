@@ -26,6 +26,7 @@ import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart'
     show PdfLayoutMode;
 import 'package:pdfrx/pdfrx.dart';
+
 import '../helpers/memory_settings_cache.dart';
 
 // ─── fakes ───────────────────────────────────────────────────────────────────
@@ -290,27 +291,23 @@ void main() {
       },
     );
 
-    blocTest<PdfBookBloc, PdfBookState>(
-      'מחזור searchMode: exact → fuzzy → advanced',
-      build: () {
-        final tab = _tab();
-        final bloc = _makeBloc(tab);
-        bloc.seed(PdfBookLoading(book: tab.book));
-        bloc.add(
-          DocumentReady(documentRef: _FakeDocumentRef(), totalPages: 10),
-        );
-        return bloc;
-      },
-      act: (b) async {
-        await Future.delayed(Duration.zero);
-        b.add(const UpdateSearchOptions(searchMode: SearchMode.fuzzy));
-        b.add(const UpdateSearchOptions(searchMode: SearchMode.advanced));
-        b.add(const UpdateSearchOptions(searchMode: SearchMode.exact));
-      },
-      verify: (b) {
-        expect((b.state as PdfBookLoaded).searchMode, SearchMode.exact);
-      },
-    );
+    test('מחזור searchMode: exact → fuzzy → advanced → exact', () async {
+      final bloc = _makeBloc(_tab());
+      addTearDown(bloc.close);
+      await _readyDoc(bloc, totalPages: 10);
+
+      final modes = <SearchMode>[];
+      final sub = bloc.stream.listen((s) {
+        if (s is PdfBookLoaded) modes.add(s.searchMode);
+      });
+      bloc.add(const UpdateSearchOptions(searchMode: SearchMode.fuzzy));
+      bloc.add(const UpdateSearchOptions(searchMode: SearchMode.advanced));
+      bloc.add(const UpdateSearchOptions(searchMode: SearchMode.exact));
+      await Future.delayed(Duration.zero);
+      await sub.cancel();
+
+      expect(modes, [SearchMode.fuzzy, SearchMode.advanced, SearchMode.exact]);
+    });
   });
 
   // ══════════════════════════════════════════════════════════════════════════
