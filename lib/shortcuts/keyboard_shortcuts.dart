@@ -705,7 +705,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
 
     if (!includeFixedShortcuts) return KeyEventResult.ignored;
 
-    // Ctrl+Tab, Ctrl+1..9, F11 ו-Esc מוצגים בהגדרות בכרטיס "קיצורים קבועים"
+    // Ctrl+Tab, Ctrl+1..9, Alt+1, F11 ו-Esc מוצגים בהגדרות בכרטיס "קיצורים קבועים"
     // (shortcuts_settings_tab.dart) — שינוי כאן מחייב עדכון גם שם.
     // Ctrl+Tab / Ctrl+Shift+Tab - מעבר בין טאבים.
     // לא משתמשים ב-matchesShortcut כדי לא להפוך ל-Cmd ב-Mac: Cmd+Tab
@@ -741,6 +741,23 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
           if (targetIndex < tabCount) {
             tabsBloc.add(SetCurrentTab(targetIndex));
           }
+          return KeyEventResult.handled;
+        }
+      }
+    }
+
+    // Alt+1 / Alt+Shift+1 - הכותרת הבאה/הקודמת ברמה העליונה של תוכן העניינים
+    // בספר טקסט (issue #5990). לא בעת הקלדה בשדה.
+    if (isReadingScreen && !ShortcutHelper.isEditingText) {
+      final tab = context.read<TabsBloc>().state.currentTab;
+      if (tab is TextBookTab) {
+        final notifier = ShortcutHelper.matchesShortcut(event, 'alt+1')
+            ? tab.navNextTopTocNotifier
+            : ShortcutHelper.matchesShortcut(event, 'alt+shift+1')
+            ? tab.navPreviousTopTocNotifier
+            : null;
+        if (notifier != null) {
+          notifier.value++;
           return KeyEventResult.handled;
         }
       }

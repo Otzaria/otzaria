@@ -172,7 +172,16 @@ class ShortcutsSettingsTab extends StatefulWidget {
       subtitle: 'מעבר בין כרטיסיות ומסך מלא',
       tab: SettingsTab.shortcuts,
       cardId: 'shortcuts.fixed',
-      keywords: ['ctrl+tab', 'ctrl+1', 'ctrl+9', 'f11', 'כרטיסייה', 'מקלדת'],
+      keywords: [
+        'ctrl+tab',
+        'ctrl+1',
+        'ctrl+9',
+        'alt+1',
+        'f11',
+        'כרטיסייה',
+        'כותרת',
+        'מקלדת',
+      ],
     ),
     // ── תצוגת ספר ──
     SettingsSearchEntry(
@@ -966,6 +975,16 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
                 FluentIcons.tabs_24_regular,
                 context.settingsText('הכרטיסייה האחרונה'),
                 'CTRL + 9',
+              ),
+              (
+                FluentIcons.text_header_1_24_regular,
+                context.settingsText('הכותרת העליונה הבאה'),
+                'ALT + 1',
+              ),
+              (
+                FluentIcons.text_header_1_24_regular,
+                context.settingsText('הכותרת העליונה הקודמת'),
+                'ALT + SHIFT + 1',
               ),
               (
                 FluentIcons.full_screen_maximize_24_regular,

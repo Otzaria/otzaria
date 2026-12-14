@@ -592,6 +592,8 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'היעד המדויק המוצע (חובה)': 'Proposed precise target (required)',
     'היעד הנוכחי': 'Current target',
     'היקפים שמורים': 'Saved scopes',
+    'הכותרת העליונה הבאה': 'Next top-level heading',
+    'הכותרת העליונה הקודמת': 'Previous top-level heading',
     'הכותרת תופיע באותה שורה אחרי הטקסט (בלי סוגריים)': 'The mareh makom comes after the text on the same line, without parentheses',
     'הכותרת תופיע באותה שורה אחרי הטקסט (עם סוגריים)': 'The mareh makom comes after the text on the same line, in parentheses',
     'הכותרת תופיע באותה שורה לפני הטקסט (בלי סוגריים)': 'The mareh makom comes before the text on the same line, without parentheses',

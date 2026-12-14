@@ -212,6 +212,8 @@ class TextBookTab extends OpenedTab {
   final ValueNotifier<int> navNextSegmentNotifier = ValueNotifier<int>(0);
   final ValueNotifier<int> navPreviousTocNotifier = ValueNotifier<int>(0);
   final ValueNotifier<int> navNextTocNotifier = ValueNotifier<int>(0);
+  final ValueNotifier<int> navPreviousTopTocNotifier = ValueNotifier<int>(0);
+  final ValueNotifier<int> navNextTopTocNotifier = ValueNotifier<int>(0);
 
   /// בקשת העתקה מקיצור דינמי; המסך שמחזיק את הבחירה מבצע ומאפס ל-null.
   final ValueNotifier<DynamicCopyRequest?> dynamicCopyRequestNotifier =
@@ -422,6 +424,8 @@ class TextBookTab extends OpenedTab {
     navNextSegmentNotifier.dispose();
     navPreviousTocNotifier.dispose();
     navNextTocNotifier.dispose();
+    navPreviousTopTocNotifier.dispose();
+    navNextTopTocNotifier.dispose();
     dynamicCopyRequestNotifier.dispose();
     pageShapePluginController.detach();
     pageShapeLayout.dispose();

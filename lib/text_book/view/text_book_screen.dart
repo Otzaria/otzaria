@@ -322,6 +322,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     widget.tab.navNextSegmentNotifier.addListener(_onNavNextSegment);
     widget.tab.navPreviousTocNotifier.addListener(_onNavPreviousToc);
     widget.tab.navNextTocNotifier.addListener(_onNavNextToc);
+    widget.tab.navPreviousTopTocNotifier.addListener(_onNavPreviousTopToc);
+    widget.tab.navNextTopTocNotifier.addListener(_onNavNextTopToc);
 
     // רישום ה-FocusNode ב-FocusRepository
     _focusRepository = context.read<FocusRepository>();
@@ -720,6 +722,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     widget.tab.navNextSegmentNotifier.removeListener(_onNavNextSegment);
     widget.tab.navPreviousTocNotifier.removeListener(_onNavPreviousToc);
     widget.tab.navNextTocNotifier.removeListener(_onNavNextToc);
+    widget.tab.navPreviousTopTocNotifier.removeListener(_onNavPreviousTopToc);
+    widget.tab.navNextTopTocNotifier.removeListener(_onNavNextTopToc);
     widget.tab.personalNotesPaneRequest.removeListener(
       _schedulePersonalNotesPane,
     );
@@ -2223,6 +2227,16 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   );
   void _onNavPreviousToc() => _runNavigation(_navigateToPreviousToc);
   void _onNavNextToc() => _runNavigation(_navigateToNextToc);
+  void _onNavPreviousTopToc() => _runNavigation(
+    (state) => _scrollToTocLine(
+      _findPreviousTocIndex(_topLevelTocIndices(state), widget.tab.index),
+    ),
+  );
+  void _onNavNextTopToc() => _runNavigation(
+    (state) => _scrollToTocLine(
+      _findNextTocIndex(_topLevelTocIndices(state), widget.tab.index),
+    ),
+  );
 
   void _scrollToPreviousLine(TextBookLoaded state) => _scrollByLines(state, -1);
 
@@ -2288,15 +2302,18 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     return allIndices;
   }
 
-  /// מוצא את הכותרת הבאה (דף/פרק) מתוך תוכן העניינים
-  /// מחזיר את האינדקס של הכותרת הבאה, או null אם אין
-  int? _findNextTocIndex(
-    List<TocEntry> entries,
-    int currentIndex,
-    String bookTitle,
-  ) {
-    final allIndices = _getSortedTocIndices(entries, bookTitle);
+  /// אינדקסי הכותרות ברמה העליונה, ממוינים (issue #5990): ילדי שורש שם
+  /// הספר כשהוא השורש היחיד, ואחרת השורשים עצמם (ספר בלי שורש שם).
+  static List<int> _topLevelTocIndices(TextBookLoaded state) {
+    final roots = state.tableOfContents;
+    final top = roots.length == 1 && isBookTitleRoot(roots.single)
+        ? roots.single.children
+        : roots;
+    return [for (final entry in top) entry.index]..sort();
+  }
 
+  /// הכותרת הראשונה ב-[allIndices] (ממוינים) שאחרי [currentIndex], או null
+  static int? _findNextTocIndex(List<int> allIndices, int currentIndex) {
     // חיפוש בינארי יעיל יותר
     int low = 0;
     int high = allIndices.length - 1;
@@ -2313,15 +2330,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     return low < allIndices.length ? allIndices[low] : null;
   }
 
-  /// מוצא את הכותרת הקודמת (דף/פרק) מתוך תוכן העניינים
-  /// מחזיר את האינדקס של הכותרת הקודמת, או null אם אין
-  int? _findPreviousTocIndex(
-    List<TocEntry> entries,
-    int currentIndex,
-    String bookTitle,
-  ) {
-    final allIndices = _getSortedTocIndices(entries, bookTitle);
-
+  /// הכותרת האחרונה ב-[allIndices] (ממוינים) שלפני [currentIndex], או null
+  static int? _findPreviousTocIndex(List<int> allIndices, int currentIndex) {
     // חיפוש בינארי יעיל יותר
     int low = 0;
     int high = allIndices.length - 1;
@@ -2343,9 +2353,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     final currentIndex = widget.tab.index;
     _scrollToTocLine(
       _findPreviousTocIndex(
-        state.tableOfContents,
+        _getSortedTocIndices(state.tableOfContents, state.book.title),
         currentIndex,
-        state.book.title,
       ),
     );
   }
@@ -2354,7 +2363,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   void _navigateToNextToc(TextBookLoaded state) {
     final currentIndex = widget.tab.index;
     _scrollToTocLine(
-      _findNextTocIndex(state.tableOfContents, currentIndex, state.book.title),
+      _findNextTocIndex(
+        _getSortedTocIndices(state.tableOfContents, state.book.title),
+        currentIndex,
+      ),
     );
   }
 
