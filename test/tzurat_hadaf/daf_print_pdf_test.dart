@@ -109,8 +109,17 @@ void main() {
         expect(raw, contains('/ToUnicode'));
         expect(raw, isNot(matches(r'/Subtype\s*/Image')));
         final text = (await _texts(pdf)).single;
-        expect(text, contains('ברכות דף ב.'));
+        expect(text, contains('ברכות · דף ב.'));
         expect(text, contains('קורין את שמע בערבין'));
+        // שורה עם אות הפניה מוגבהת (Ts): הטקסט רציף ובסדר, והאות באותה שורה.
+        final line = text
+            .split(RegExp(r'[\r\n]+'))
+            .singleWhere((l) => l.contains('עד חצות כדי להרחיק'));
+        expect(line, contains('למה אמרו חכמים עד חצות כדי להרחיק'));
+        expect(
+          line.replaceAll('למה אמרו חכמים עד חצות כדי להרחיק', ''),
+          contains('א'),
+        );
         expect(text, contains('עמוד 1 מתוך 1'));
       });
     },
@@ -188,7 +197,7 @@ void main() {
         final texts = await _texts(vector);
         expect(texts, hasLength(3));
         expect(texts[0], contains('שורה א'));
-        expect(texts[2], contains('ב דף ב.'));
+        expect(texts[2], contains('ב · דף ב.'));
 
         final failed = <String>[];
         final raster = await buildDafPrintPdf(
@@ -247,8 +256,8 @@ void main() {
       [2],
       [3],
     ]);
-    expect(dafPrintSheetHeader([pages[0], pages[1]]), 'א דף ב. - דף ב:');
-    expect(dafPrintSheetHeader([pages[2], pages[3]]), 'א דף ג. - ב דף ב.');
+    expect(dafPrintSheetHeader([pages[0], pages[1]]), 'א · דף ב. – דף ב:');
+    expect(dafPrintSheetHeader([pages[2], pages[3]]), 'א דף ג. – ב דף ב.');
   });
 
   test('the PDF cache reuses bytes only while key, source, '

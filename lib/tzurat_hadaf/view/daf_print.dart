@@ -1,5 +1,6 @@
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/printing/printing_footer.dart';
+import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show stripHtmlPreservingBreaks;
 
@@ -7,10 +8,10 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
@@ -67,9 +68,9 @@ String dafPrintSheetHeader(
       TalmudDafPosition.fromStem(ref.page)?.tocLabel ??
       ref.page;
   if (refs.every((r) => r.tract == refs.first.tract)) {
-    return '${refs.first.tract} ${refs.map(label).join(' - ')}';
+    return '${refs.first.tract} · ${refs.map(label).join(' – ')}';
   }
-  return refs.map((r) => '${r.tract} ${label(r)}').join(' - ');
+  return refs.map((r) => '${r.tract} ${label(r)}').join(' – ');
 }
 
 /// ציור מלא בגופני הקורא, עם צבעי נייר ודיו המיועדים להדפסה.
@@ -264,6 +265,13 @@ Future<Uint8List> buildDafPrintPdf({
   final credit = stripHtmlPreservingBreaks(sourceAttribution ?? '').trim();
   final doc = pw.Document(subject: credit.isEmpty ? null : credit);
   final footerFont = await loadOtzariaPrintFooterFont();
+  // כמו כותרת ההדפסה הרגילה: הגופן המובנה הראשון, ו-Noto לסימנים החסרים בו.
+  final headerFont = pw.Font.ttf(
+    await rootBundle.load(AppFonts.fontPaths.values.first),
+  );
+  final headerFallback = pw.Font.ttf(
+    await rootBundle.load('fonts/NotoSerifHebrew-VariableFont_wdth,wght.ttf'),
+  );
   final fonts = DafVectorFonts(doc.document, resolve: resolveFaces);
   try {
     final sheets = dafPrintSheets(
@@ -345,7 +353,12 @@ Future<Uint8List> buildDafPrintPdf({
                     title,
                     textDirection: pw.TextDirection.rtl,
                     textAlign: pw.TextAlign.center,
-                    style: const pw.TextStyle(fontSize: 10),
+                    style: pw.TextStyle(
+                      font: headerFont,
+                      fontFallback: [headerFallback],
+                      fontSize: 10,
+                      color: PdfColors.grey,
+                    ),
                   ),
                 ),
               pw.Expanded(

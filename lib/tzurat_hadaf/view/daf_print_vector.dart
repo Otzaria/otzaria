@@ -227,7 +227,7 @@ Future<DafVectorPagePlan> planDafVectorPage(
         throw DafVectorUnavailable('font family ${run.fontFamily}');
       }
       final face = _pickWeight(faces, run.fontWeight.value);
-      final rise = line.baseline - run.baseline;
+      final rise = run.rise;
       for (final segment in _segments(run)) {
         final rtl = _isRtlText(segment.text);
         final shaped = face.shaper.shape(segment.text, rtl: rtl);
@@ -402,6 +402,7 @@ void paintDafVectorPage(
           0,
         )..scaleByDouble(k * l.scaleX, k, 1, 1),
       );
+    final groups = <List<_Placed>>[];
     var start = 0;
     while (start < line.glyphs.length) {
       final first = line.glyphs[start];
@@ -412,16 +413,23 @@ void paintDafVectorPage(
           line.glyphs[end].rise == first.rise) {
         end++;
       }
-      first.face.pdf.drawShapedRuns(
-        canvas,
-        [
-          for (final placed in line.glyphs.sublist(start, end))
-            PlacedShapedRun(placed.run, placed.x),
-        ],
-        y: first.rise,
-        fontSize: first.fontSize,
-      );
+      groups.add(line.glyphs.sublist(start, end));
       start = end;
+    }
+    // pdfium מוציא אובייקט מוגבה לקצה השורה ושובר אותה אם הוא בין חלקיה;
+    // כשהסימנים אחרונים, טקסט השורה נשאר רציף ובסדר.
+    final ordered = [
+      ...groups.where((g) => g.first.rise == 0),
+      ...groups.where((g) => g.first.rise != 0),
+    ];
+    for (final group in ordered) {
+      group.first.face.pdf.drawShapedRuns(
+        canvas,
+        [for (final placed in group) PlacedShapedRun(placed.run, placed.x)],
+        y: 0,
+        fontSize: group.first.fontSize,
+        rise: group.first.rise,
+      );
     }
     canvas.restoreContext();
   }

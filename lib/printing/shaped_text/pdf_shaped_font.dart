@@ -196,6 +196,7 @@ class PdfShapedFont extends PdfFont {
     required double y,
     required double fontSize,
     PdfTextRenderingMode mode = PdfTextRenderingMode.fill,
+    double rise = 0,
   }) {
     final first = runs.indexWhere((placed) => placed.run.isNotEmpty);
     if (first < 0) {
@@ -213,6 +214,7 @@ class PdfShapedFont extends PdfFont {
           (placed.run, (placed.x - originX) * glyphScale),
       ],
       fontSize: fontSize,
+      rise: rise,
     );
     _pending = line;
     try {
@@ -267,7 +269,8 @@ class PdfShapedFont extends PdfFont {
       var penUnits = 0;
       for (var index = 0; index < run.glyphCount; index++) {
         if (fontSize != null) {
-          final glyphRise = run.yOffset(index) * fontSize / unitsPerEm;
+          final glyphRise =
+              line.rise + run.yOffset(index) * fontSize / unitsPerEm;
           if (glyphRise != rise) {
             // Ts is text state: it can change between TJ arrays inside one
             // text object, and it stays in force until written again.
@@ -550,14 +553,17 @@ class PlacedShapedRun {
 }
 
 class _PendingLine {
-  _PendingLine(this.runs, {this.fontSize})
-    : initialRise = fontSize == null ? 0 : _firstRise(runs, fontSize);
+  _PendingLine(this.runs, {this.fontSize, this.rise = 0})
+    : initialRise = rise + (fontSize == null ? 0 : _firstRise(runs, fontSize));
 
   /// Each run with its start in glyph space, relative to the line's origin.
   final List<(ShapedRun, double)> runs;
 
   /// Null when the size is unknown, which drops vertical offsets.
   final double? fontSize;
+
+  /// A raise of the whole line (`Ts`), e.g. a mark kept on its text line.
+  final double rise;
 
   final double initialRise;
 

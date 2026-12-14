@@ -69,6 +69,40 @@ Uint8List _inkOfRgba(Uint8List rgba) {
   return (union == 0 ? 1 : inter / union, inkA, inkB);
 }
 
+/// ציור הקורא ב-[pw]×[ph] פיקסלים, כתמונה שממלאת עמוד PDF בגודל [size].
+Future<Uint8List> _rasterPdf(
+  DafPreparedPage page,
+  Size size,
+  int pw,
+  int ph,
+) async {
+  final recorder = ui.PictureRecorder();
+  page.paintPage(
+    Canvas(recorder),
+    Rect.fromLTWH(0, 0, pw.toDouble(), ph.toDouble()),
+  );
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(pw, ph);
+  final rgba = (await image.toByteData(
+    format: ui.ImageByteFormat.rawRgba,
+  ))!.buffer.asUint8List();
+  image.dispose();
+  picture.dispose();
+  final doc = PdfDocument();
+  final pdfPage = PdfPage(
+    doc,
+    pageFormat: PdfPageFormat(size.width, size.height),
+  );
+  pdfPage.getGraphics().drawImage(
+    PdfImage(doc, image: rgba, width: pw, height: ph),
+    0,
+    0,
+    size.width,
+    size.height,
+  );
+  return doc.save();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final originalModule = rx.Pdfrx.pdfiumModulePath;
@@ -141,18 +175,30 @@ void main() {
         } finally {
           fonts.dispose();
         }
-        final pdf = await rx.PdfDocument.openData(bytes);
-        final rendered = await pdf.pages.first.render(
-          width: w,
-          height: h,
-          fullWidth: w.toDouble(),
-          fullHeight: h.toDouble(),
-          backgroundColor: 0xffffffff,
-        );
-        final vector = _inkOfRgba(rendered!.pixels);
-        rendered.dispose();
-        await pdf.dispose();
+        Future<Uint8List> render(Uint8List bytes) async {
+          final pdf = await rx.PdfDocument.openData(bytes);
+          try {
+            final rendered = (await pdf.pages.first.render(
+              width: w,
+              height: h,
+              fullWidth: w.toDouble(),
+              fullHeight: h.toDouble(),
+              backgroundColor: 0xffffffff,
+            ))!;
+            final ink = _inkOfRgba(rendered.pixels);
+            rendered.dispose();
+            return ink;
+          } finally {
+            await pdf.dispose();
+          }
+        }
+
+        final vector = await render(bytes);
         final raster = _inkOfRgba(rgba);
+        // אותו ציור של הקורא, כתמונה ב-PDF שגם היא עוברת דרך pdfium.
+        final rasterPdf = await render(
+          await _rasterPdf(page, export.size, w * 2, h * 2),
+        );
 
         final whole = _iou(
           raster,
@@ -161,6 +207,7 @@ void main() {
           Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
         );
         final ious = <double>[];
+        final roleInk = <String, List<int>>{};
         final scored = <(double, String)>[];
         var worst = (1.0, -1);
         for (final line in export.lines) {
@@ -174,6 +221,11 @@ void main() {
           if (inkA + inkB < 20) continue;
           ious.add(iou);
           final run = line.runs.first;
+          final (_, _, inkPdf) = _iou(raster, rasterPdf, w, r);
+          final sums = roleInk[run.role.name] ??= [0, 0, 0];
+          sums[0] += inkA;
+          sums[1] += inkPdf;
+          sums[2] += inkB;
           scored.add((
             iou,
             '${line.element} iou ${iou.toStringAsFixed(3)} ink $inkA/$inkB '
@@ -194,6 +246,13 @@ void main() {
           'min ${worst.$1.toStringAsFixed(4)} (element ${worst.$2}), '
           'pdf ${bytes.length} bytes',
         );
+        for (final MapEntry(key: role, value: ink) in roleInk.entries) {
+          debugPrint(
+            '[fidelity]   ink $role: reader ${ink[0]}, reader via pdfium '
+            '${ink[1]}, vector ${ink[2]} (vector/reader-via-pdfium '
+            '${(ink[2] / ink[1]).toStringAsFixed(3)})',
+          );
+        }
         scored.sort((a, b) => a.$1.compareTo(b.$1));
         for (final (_, info) in scored.take(6)) {
           debugPrint('[fidelity]   worst: $info');
