@@ -115,6 +115,9 @@ const double _kTabMaxWidth = 140.0;
 /// רוחב מרבי לגלולת שולחן העבודה: עד 160 לשם, ועוד האייקון והריפוד.
 const double _kWorkspaceNameMaxWidth = 200.0;
 
+/// הרווח בין האייקון לטקסט ב-TextButton.icon (בגודל טקסט רגיל).
+const double _kIconLabelGap = 8.0;
+
 /// מתחת לרוחב הזה כפתור ה-X מוצג בשורת הכרטיסיה רק בטאב הנבחר (כמו כרום).
 /// בטאב אחר הוא מופיע בריחוף מעל התוכן ([_CustomTitleBarState._hoverCloseSlots]),
 /// כדי שלחיצה למעבר לא תיפול עליו ותסגור (issue #3797).
@@ -2001,8 +2004,8 @@ class _HoverSelectorState extends State<_HoverSelector> {
 }
 
 /// כפתור החלפת שולחן העבודה. כשיש כמה שולחנות ובחלון רחב הוא גלולה אחת עם
-/// האייקון ושם השולחן הפעיל — משטח ריחוף ולחיצה אחד — ואחריה פס אפור שמבדיל
-/// אותה מהכרטיסיות. בחלון בינוני הכרטיסיות והגלולות שבשורה צריכות את המקום,
+/// האייקון ושם השולחן הפעיל — משטח קבוע אחד לריחוף וללחיצה, שהוא גם ההפרדה
+/// מהכרטיסיות. בחלון בינוני הכרטיסיות והגלולות שבשורה צריכות את המקום,
 /// ולכן נשאר כפתור האייקון לבדו, והשם מופיע ב-tooltip שלו.
 class _WorkspaceSwitchButton extends StatelessWidget {
   const _WorkspaceSwitchButton({
@@ -2048,48 +2051,57 @@ class _WorkspaceSwitchButton extends StatelessWidget {
     final height = AppIconButtonSize.small.extent(
       compact: AppDensity.of(context).isCompact,
     );
+    const padding = AppTokens.spaceSM;
+    final iconSize = AppIconButtonSize.small.iconSize;
     // גובה, פינות וגודל אייקון של כפתורי האייקון שלידה; טקסט במשקל רגיל,
-    // פחות בולט מכותרת כרטיסיה. הצבע המושתק מ-BarButton.text.
+    // פחות בולט מכותרת כרטיסיה. הצבע המושתק מ-BarButton.text. המשטח הקבוע
+    // (`surfaceContainerHighest`, הנייטרלי של AppIconButton) עושה את ה-+ ואת
+    // השם לחתיכה אחת גם בלי ריחוף, והוא שמבדיל את הגלולה מהכרטיסיות.
     final style = TextButton.styleFrom(
+      backgroundColor: theme.colorScheme.surfaceContainerHighest,
       minimumSize: Size(height, height),
       fixedSize: Size.fromHeight(height),
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
-      iconSize: AppIconButtonSize.small.iconSize,
+      padding: const EdgeInsets.symmetric(horizontal: padding),
+      iconSize: iconSize,
       textStyle: theme.textTheme.bodyMedium,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       visualDensity: VisualDensity.standard,
     ).merge(theme.textButtonTheme.style);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _kWorkspaceNameMaxWidth),
-          child: Theme(
-            data: theme.copyWith(
-              textButtonTheme: TextButtonThemeData(style: style),
-            ),
-            // השם הוא התווית הנגישה, ולכן ה-tooltip אינו חוזר עליו.
-            child: BarButton.text(
-              key: const ValueKey('title-bar-workspace-name'),
-              text: name,
-              icon: FluentIcons.add_square_24_regular,
-              tooltip: plainTooltip,
+    return Padding(
+      // רווח קטן לפני הכרטיסיות, שהמשטח לא ייגע בכרטיסיה הראשונה.
+      padding: const EdgeInsetsDirectional.only(end: AppTokens.spaceXS),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _kWorkspaceNameMaxWidth),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // שם שנחתך בשלוש נקודות מוצג במלואו ב-tooltip. שם שנכנס אינו
+            // חוזר ב-tooltip — הוא כבר התווית הנגישה של הכפתור.
+            final painter = TextPainter(
+              text: TextSpan(text: name, style: theme.textTheme.bodyMedium),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
               maxLines: 1,
-              onPressed: onPressed,
-            ),
-          ),
+            )..layout();
+            final textRoom =
+                constraints.maxWidth - padding * 2 - iconSize - _kIconLabelGap;
+            final truncated = painter.width > textRoom;
+            painter.dispose();
+            return Theme(
+              data: theme.copyWith(
+                textButtonTheme: TextButtonThemeData(style: style),
+              ),
+              child: BarButton.text(
+                key: const ValueKey('title-bar-workspace-name'),
+                text: name,
+                icon: FluentIcons.add_square_24_regular,
+                tooltip: truncated ? '$name\n$plainTooltip' : plainTooltip,
+                maxLines: 1,
+                onPressed: onPressed,
+              ),
+            );
+          },
         ),
-        // פס אפור שמבדיל את הגלולה מהכרטיסיות, כמו המפרידים שבין
-        // הכרטיסיות עצמן.
-        SizedBox(
-          height: 24,
-          child: VerticalDivider(
-            width: 17,
-            thickness: 1,
-            color: theme.colorScheme.outlineVariant,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
