@@ -52,6 +52,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
   final _search = TextEditingController();
   late final _searchFocus = FocusNode(onKeyEvent: _handleSearchKey);
   final _firstTileFocus = FocusNode(debugLabel: 'firstWorkspaceTile');
+  final _gridScroll = ScrollController();
   String _query = '';
 
   @override
@@ -65,6 +66,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
     _search.dispose();
     _searchFocus.dispose();
     _firstTileFocus.dispose();
+    _gridScroll.dispose();
     super.dispose();
   }
 
@@ -84,12 +86,25 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
     if (event.logicalKey != LogicalKeyboardKey.arrowDown) {
       return KeyEventResult.ignored;
     }
-    if (_firstTileFocus.context != null) _firstTileFocus.requestFocus();
+    if (_gridScroll.hasClients && _gridScroll.offset > 0) {
+      _gridScroll.jumpTo(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _searchFocus.hasPrimaryFocus) _focusFirstTile();
+      });
+    } else {
+      _focusFirstTile();
+    }
     return KeyEventResult.handled;
+  }
+
+  void _focusFirstTile() {
+    if (_firstTileFocus.context != null) _firstTileFocus.requestFocus();
   }
 
   /// Enter בשדה החיפוש פותח את השולחן הראשון שנמצא.
   void _openFirstMatch() {
+    // פעולת השליחה של שדה הטקסט משחררת את הפוקוס כברירת מחדל.
+    if (!_isTouchPlatform) _searchFocus.requestFocus();
     if (_normalize(_query).isEmpty) return;
     final state = context.read<WorkspaceBloc>().state;
     final matches = _matching(state.workspaces);
@@ -132,6 +147,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
                   .floor()
                   .clamp(1, 3);
               return GridView.builder(
+                controller: _gridScroll,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: crossAxisCount,
                   crossAxisSpacing: AppTokens.spaceMD,

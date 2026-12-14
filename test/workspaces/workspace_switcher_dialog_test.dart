@@ -441,7 +441,7 @@ void main() {
       );
     });
 
-    desktopTest('Enter בשדה חיפוש ריק לא פותח שולחן', (tester) async {
+    desktopTest('Enter בלי התאמות משאיר את הפוקוס בחיפוש', (tester) async {
       final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
         'שולחן א',
         'שולחן ב',
@@ -449,6 +449,36 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(bloc.addedEvents.whereType<SwitchToWorkspace>(), isEmpty);
+      expect(searchFocus(tester).hasPrimaryFocus, isTrue);
+
+      await tester.enterText(find.byType(OtzariaSearchField), 'לא קיים');
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(bloc.addedEvents.whereType<SwitchToWorkspace>(), isEmpty);
+      expect(searchFocus(tester).hasPrimaryFocus, isTrue);
+    });
+
+    desktopTest('חץ למטה חוזר לאריח הראשון גם אחרי גלילה', (tester) async {
+      final bloc = await _pumpSwitcherAt(tester, const Size(1366, 768), [
+        for (var i = 0; i < 30; i++) 'שולחן $i',
+      ]);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(GridView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.text('שולחן 0'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      final switches = bloc.addedEvents.whereType<SwitchToWorkspace>();
+      expect(switches.single.targetWorkspaceId, bloc.state.workspaces.first.id);
     });
 
     desktopTest(
