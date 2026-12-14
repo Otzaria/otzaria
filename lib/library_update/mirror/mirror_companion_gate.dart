@@ -119,7 +119,12 @@ String? normalizeMarker(String? raw) {
 /// חיובי כש-[tag] חדש מכל release ש-[marker] מזהה; `null` כשאי אפשר להכריע.
 /// נכס חלופי מזהה רק כשאין release שהוא נכסו (נכס קפוא חוזר בכמה releases).
 @visibleForTesting
-int? compareOnDrive(List<CompanionMarker> releases, String tag, String marker) {
+int? compareOnDrive(
+  List<CompanionMarker> releases,
+  String tag,
+  String marker, {
+  bool againstOldestMatch = false,
+}) {
   final newer = releases.indexWhere((r) => r.tag == tag);
   if (newer < 0) return null;
   final direction = _newestFirst(releases);
@@ -131,7 +136,9 @@ int? compareOnDrive(List<CompanionMarker> releases, String tag, String marker) {
   for (final older in holders) {
     final order = _order(releases, newer, older, direction);
     if (order == null) return null;
-    result = result == null ? order : math.min(result, order);
+    result = result == null
+        ? order
+        : (againstOldestMatch ? math.max : math.min)(result, order);
   }
   return result;
 }
@@ -323,9 +330,14 @@ class MirrorCompanionGate implements CompanionItemGate {
     final staged = probe.staged;
     if (staged == null) return true;
     try {
+      final pending = await staged();
+      // אותו digest מאפשר להשלים החלפה שנכשלה בלי להוריד מחדש.
+      if (pending is MarkedCompanion && pending.marker == mirror.digest) {
+        return true;
+      }
       return await shouldOffer(
         mirror: mirror,
-        installed: await staged(),
+        installed: pending,
         releases: releases,
       );
     } on Exception catch (e, st) {
@@ -384,13 +396,19 @@ class MirrorCompanionGate implements CompanionItemGate {
   ) async {
     try {
       final biographies = switch (await followed.installed()) {
+        MarkedCompanion(:final contentDigest?) => await contentDigest(),
         MarkedCompanion(:final marker) => marker,
         UnmarkedCompanion(:final contentDigest) => await contentDigest(),
         AbsentCompanion() => null,
       };
       final order = biographies == null
           ? null
-          : compareOnDrive(releases, tag, biographies);
+          : compareOnDrive(
+              releases,
+              tag,
+              biographies,
+              againstOldestMatch: true,
+            );
       return order != null && order <= 0;
     } on Exception {
       return false;

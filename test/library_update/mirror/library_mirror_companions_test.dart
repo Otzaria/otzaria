@@ -758,12 +758,12 @@ void main() {
 
     test('ביוגרפיות מעודכנות: קישורים שונים שכבר קיימים אינם נדרסים', () async {
       addBiographies();
-      installBiographies('v1', content: 'current');
+      installBiographies('v1', content: 'biographies bundle');
       linksFile().writeAsBytesSync(_linksBytes('b2'));
 
       await service().verifyAndUpdate();
 
-      expect(readFile(biographiesPath()), 'current');
+      expect(readFile(biographiesPath()), 'biographies bundle');
       expect(linksFile().readAsBytesSync(), _linksBytes('b2'));
     });
 
@@ -771,11 +771,11 @@ void main() {
       'ביוגרפיות מעודכנות וקישורי מחברים חסרים: רק הקישורים מותקנים',
       () async {
         addBiographies();
-        installBiographies('v1', content: 'current');
+        installBiographies('v1', content: 'biographies bundle');
 
         await service().verifyAndUpdate();
 
-        expect(readFile(biographiesPath()), 'current');
+        expect(readFile(biographiesPath()), 'biographies bundle');
         expect(linksFile().existsSync(), isTrue);
       },
     );
@@ -907,7 +907,7 @@ void main() {
       final links = linksFile()..writeAsBytesSync(_linksBytes('b1'));
       links.setLastModifiedSync(DateTime(2001));
       final before = links.statSync().modified;
-      installBiographies('v1', content: 'current');
+      installBiographies('v1', content: 'biographies bundle');
 
       await service().verifyAndUpdate();
 
@@ -956,7 +956,7 @@ void main() {
 
     test('כשל בקריאת הכונן לקישורי מחברים מדווח ואינו פריט חסר', () async {
       addBiographies();
-      installBiographies('v1', content: 'current');
+      installBiographies('v1', content: 'biographies bundle');
       drive.removeBacking(AuthorBiographyLinks.downloadUrl);
       var unreadable = 0;
 
@@ -1208,9 +1208,38 @@ void main() {
       expect(linksFile().existsSync(), isFalse);
     });
 
+    test(
+      'mirror repairs stale biography tag before installing links',
+      () async {
+        addBiographiesReleases(['v0.6.0', 'v0.3.1']);
+        installBiographies('v0.6.0', content: 'bio v0.3.1');
+
+        await service().verifyAndUpdate();
+
+        expect(readFile(biographiesPath()), 'bio v0.6.0');
+        expect(linksFile().existsSync(), isTrue);
+      },
+    );
+
+    test('stale biography tag cannot authorize newer author links', () async {
+      addBiographiesReleases(['v0.6.0', 'v0.3.1']);
+      installBiographies('v0.6.0', content: 'bio v0.3.1');
+
+      await service(
+        biographies: (c, _) => _FailingBiographies(
+          client: c,
+          destinationProvider: () async => biographiesPath(),
+          loadAsset: loadAsset,
+        ),
+      ).verifyAndUpdate();
+
+      expect(readFile(biographiesPath()), 'bio v0.3.1');
+      expect(linksFile().existsSync(), isFalse);
+    });
+
     test('קישורים חסרים לגמרי: מותקנים גם כשהביוגרפיות מעודכנות', () async {
       addBiographies();
-      installBiographies('v1', content: 'current');
+      installBiographies('v1', content: 'biographies bundle');
 
       await service().verifyAndUpdate();
 
@@ -1229,6 +1258,19 @@ void main() {
 
       expect(downloadedDictionary(), isFalse);
       expect(readFile('${dictionaryPath()}.next'), 'staged');
+    });
+
+    test('retry installs the verified dictionary already staged', () async {
+      final digests = addDictionaryReleases(['v0.4.1', 'v0.3.1']);
+      installDictionary(digests['v0.3.1'], content: 'lexical v0.3.1');
+      File('${dictionaryPath()}.next').writeAsStringSync('lexical v0.4.1');
+      File('${dictionaryPath()}.next.version')
+          .writeAsStringSync(digests['v0.4.1']!);
+
+      await service().verifyAndUpdate();
+
+      expect(readFile(dictionaryPath()), 'lexical v0.4.1');
+      expect(downloadedDictionary(), isFalse);
     });
 
     test('עותק ממתין ישן מהכונן: הכונן מוצע', () async {
@@ -1451,7 +1493,7 @@ void main() {
       'קישורי המחברים נתקעים אחרי הבדיקה: מדווח אחרי שהקריאה נחתכה',
       () async {
         addBiographies();
-        installBiographies('v1', content: 'current');
+        installBiographies('v1', content: 'biographies bundle');
         const readTimeout = Duration(milliseconds: 400);
         var linkReads = 0;
         var unreadable = 0;

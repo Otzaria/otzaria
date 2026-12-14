@@ -148,7 +148,7 @@ class MagicDictionaryDownloader {
       }
       // עותק מאומת שהחלפתו נכשלה קודם (קובץ נעול) מותקן בלי הורדה חוזרת.
       final version = release.sha256 ?? release.tag;
-      if (force || !await _hasStagedVersion(dest, version, release.sizeBytes)) {
+      if (force || !await _hasStagedVersion(dest, version, release)) {
         await runDownload(
           _client,
           () => _download(release, dest, onProgress),
@@ -356,15 +356,19 @@ class MagicDictionaryDownloader {
   Future<bool> _hasStagedVersion(
     String dest,
     String version,
-    int? sizeBytes,
+    MagicDictionaryRelease release,
   ) async {
     try {
+      final sizeBytes = release.sizeBytes;
+      final expectedSha256 = release.sha256;
       final staged = File(_stagedPath(dest));
       final marker = File(_versionPath(staged.path));
       return await staged.exists() &&
           await marker.exists() &&
           (await marker.readAsString()).trim() == version &&
-          (sizeBytes == null || await staged.length() == sizeBytes);
+          (sizeBytes == null || await staged.length() == sizeBytes) &&
+          (expectedSha256 == null ||
+              await _fileSha256(staged.path) == expectedSha256);
     } catch (_) {
       return false;
     }

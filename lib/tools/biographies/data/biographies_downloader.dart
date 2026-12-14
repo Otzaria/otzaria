@@ -132,7 +132,13 @@ class BiographiesDownloader {
       final release = await fetchLatestRelease();
       final installed = await installedTag();
       final hasFile = await File(dest).exists();
-      if (!force && hasFile && installed == release.tag) return true;
+      if (!force && hasFile && installed == release.tag) {
+        if (!isLocalSourceClient(_client)) return true;
+        final expected = release.sha256;
+        if (expected != null && await installedContentSha256() == expected) {
+          return true;
+        }
+      }
       await runDownload(
         _client,
         () => _download(release, dest),
