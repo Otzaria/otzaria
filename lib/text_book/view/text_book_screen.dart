@@ -2608,14 +2608,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       state.book,
       title: 'נוסחאות נוספות — ${state.book.title}',
       hint: 'הנוסח שייבחר ייפתח בכרטיסייה חדשה, באותו מיקום.',
-      onVersionSelected: (target, startLine) =>
-          target.source != state.book.source
+      onVersionSelected: (target, version) => target.source != state.book.source
           ? openBook(context, target, 0, '', insertAdjacent: true)
           : openBook(
               context,
               target,
-              // לפני תחילת נוסח המהדורה אין בה טקסט — נפתחים בתחילתו.
-              lineIndex < startLine ? startLine : lineIndex,
+              // מחוץ לטווח נוסח המהדורה אין בה טקסט — נפתחים בתחילתו.
+              version.lineToOpenAt(lineIndex),
               '',
               // המיקום נלקח מהשורה הנראית ולא מהיסטוריית הקריאה של אותו נוסח, וכרטיסייה
               // פתוחה שלו נגללת אליו במקום רק לקבל מיקוד.

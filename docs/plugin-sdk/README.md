@@ -168,11 +168,12 @@ my-plugin/
 | `headless` | `false` | תוסף ללא ממשק: `entrypoint` הוא קובץ JS שרץ רק ברקע. מגרסה 0.9.98. ראו §תוסף ללא ממשק. |
 | `network.enabled` | `false` | האם להצהיר על שימוש ברשת (חובה כדי להפעיל את מנגנון הרשת בתוסף) |
 | `network.allowlist` | `[]` | רשימת ה-URLs שהתוסף מצהיר שהוא צריך. ה-URL חייב להופיע כאן **וגם** להיות מאושר ע"י אוצריא בקובץ `plugin_network_allowlist.txt` שבשורש ריפו אוצריא ב-GitHub (ענף `dev`). הצהרה ב-manifest לבדה **אינה** מספיקה. |
+| `network.required` | `true` | האם התוסף חסר תועלת בלי רשת. `true`: במצב 'מנותק' התוסף מוסתר ואינו נפתח (כשהרשאת הרשת שלו פעילה). `false`: התוסף נשאר גלוי ונפתח גם במצב 'מנותק', וכל פנייה שלו לאינטרנט נחסמת שם (`error.permission_denied`; שירות מקומי לפי `network.localhost` נשאר זמין). מתאים לתוסף שרוב התוכן שלו מקומי. גרסאות אוצריא שלפני השדה מתעלמות ממנו ומתייחסות לתוסף כ-`true`. דוגמה: `"network": { "enabled": true, "required": false, "allowlist": ["https://api.example.com/v1"] }` |
 | `contributes.toolTab.title` | שם התוסף | כותרת הטאב. אם מגדירים אותה במפורש — חייבת להיות זהה ל-`name` (עד 14 תווים), אחרת התוסף יידחה |
 | `contributes.toolTab.order` | `900` | סדר הופעה בין התוספים (מספר נמוך = קודם). תוספים מוצגים תמיד אחרי הכלים המובנים |
 | `contributes.toolTab.defaultPinned` | `true` | האם להצמיד אוטומטית בהתקנה |
 | `contributes.toolTab.allowMultipleInstances` | `false` | מאפשר לתוסף לפתוח מופע נוסף של עצמו בכרטיסייה חדשה (`plugin.openSelf` עם `newTab: true`, עד 10 כרטיסיות פתוחות של התוסף בכל חלון). המופעים חולקים אחסון, ולכן יש להצהיר רק אם התוסף יודע לחיות לצד עצמו. |
-| `contributes.toolTab.iconName` | `null` | שם אייקון 24px שיוצג בטאב, מספריית אוצריא או מ-FluentUI, למשל `"book_24_regular"`. ראה [ICONS.md](ICONS.md) |
+| `contributes.toolTab.iconName` | `null` | שם אייקון 24px שיוצג בטאב, מספריית אוצריא או מ-FluentUI, למשל `"book_24_regular"`. ראו [אייקונים לתוספים](#אייקונים-לתוספים) |
 | `contributes.publishedDataTypes` | `[]` | סוגי נתונים שהתוסף מפרסם |
 | `contributes.background.entrypoint` | `null` | נתיב יחסי לקובץ HTML קליל (ללא UI) שייטען ברקע במקום ה-`entrypoint` המלא. רלוונטי רק לתוסף עם `app.run_on_startup`. ראה §ריצת רקע. |
 | `contributes.startup` | `null` | פקדים, פריטי תפריט ונתונים שאוצריא טוענת ישירות מהמניפסט בלי להפעיל WebView. |
@@ -191,9 +192,11 @@ my-plugin/
 `payload.app.platform` לפני השימוש בו. בהיעדר השדה אין הצהרת מגבלת פלטפורמות;
 הסריקה הסטטית אינה מבטיחה תאימות ואינה מפעילה סינון אוטומטי בחנות.
 
+### אייקונים לתוספים
+
 `iconName` חייב להיות שם תקני של אייקון בגודל 24px, המסתיים ב-`_24_regular` או `_24_filled`, משתי הספריות שאוצריא מציגה: [ספריית אוצריא](https://github.com/Otzaria/otzaria_icons) (אייקונים לעולם התוכן היהודי) ו-[FluentUI System Icons](https://github.com/microsoft/fluentui-system-icons). השם נפתר ל-`IconData` קבוע באמצעות מפות סטטיות — כך ש-Flutter רואה כל אייקון אפשרי כקבוע בזמן בנייה ואינו זקוק ל-codepoint דינמי. שמות שאינם נמצאים באף אחת מהספריות יוצגו כאייקון פאזל ברירת מחדל.
 
-שם שקיים בשתי הספריות נפתר לגרסת אוצריא; תחילית `fluent:` או `otzaria:` כופה ספרייה אחת. הרשימה המלאה וכלל ההכרעה: **[ICONS.md](ICONS.md)**.
+שם שקיים בשתי הספריות נפתר לגרסת אוצריא; תחילית `fluent:` או `otzaria:` כופה ספרייה אחת, בלי מעבר לספרייה האחרת אם השם חסר. קטלוגי המקור מקושרים למעלה.
 
 דוגמאות תקפות: `"calendar_24_regular"`, `"calendar_24_filled"`, `"book_open_tzurat_hadaf_24_regular"`, `"settings_24_filled"`, `"fluent:book_24_regular"`.
 
@@ -989,6 +992,8 @@ Otzaria.on('plugin.boot', async (payload) => {
 - ❌ קבצי ספרים/נתונים של אוצריא
 
 ### רשת
+- במצב 'מנותק' פניות תוספים לאינטרנט נחסמות. פניות לשירות מקומי באמצעות `network.localhost` ממשיכות לפעול. תוסף עם `network.required: true` (ברירת המחדל) מוסתר כאשר הרשאת `network.access` פעילה. תוסף עם `network.required: false` נשאר גלוי, וקריאות `network.*` שלו לאינטרנט נכשלות ב-`error.permission_denied`. השתמשו ב-`isOfflineMode` כדי להסתיר את החלקים המקוונים.
+- בחזרה למצב מחובר שערי הרשת מתעדכנים. דף תוסף שנפתח במצב 'מנותק' עשוי עדיין לחסום בקשות ישירות מה-WebView לפי מדיניות האבטחה של המסמך (CSP). אפשר לסגור ולפתוח מחדש את כרטיסיית התוסף כדי לטעון את הדף עם המדיניות העדכנית.
 - חסומה כברירת מחדל. כל פנייה דורשת `network.enabled: true` במניפסט, הצהרת היעד ב-`network.allowlist`, והרשאה **אחת מתוך שתיים** — לפי **סוג היעד**:
 
 > ## ⚠️ `network.access` ו-`network.localhost` הן שתי הרשאות שונות
@@ -1587,7 +1592,6 @@ otzaria://open/plugin/<plugin-id>
 | [`API_REFERENCE.md`](API_REFERENCE.md) | תיעוד מלא של כל ה-API — כל method עם פרמטרים, ערכי החזרה ודוגמאות |
 | [`DESIGN_GUIDE.md`](DESIGN_GUIDE.md) | מדריך עיצוב מלא: טבלת טוקנים, רכיבים, מצבים, מגע, מסך מלא ותאימות גרסאות, עם תוסף הדוגמה [`design-gallery`](examples/design-gallery) |
 | [`COOKBOOK.md`](COOKBOOK.md) | מתכוני קוד מעשיים — גופן מותאם אישית, אייקונים מאוצריא, וחלונית הגדרות בסגנון "לוח שנה" |
-| [`ICONS.md`](ICONS.md) | ספריות האייקונים הזמינות לתוסף — רשימת אייקוני אוצריא (מגונררת מהספרייה), כלל ההכרעה מול פלואנט, והתחיליות `otzaria:` / `fluent:` |
 | [`otzaria_plugin.d.ts`](otzaria_plugin.d.ts) | הגדרות TypeScript עבור האובייקט הגלובלי `Otzaria`. ניתן לכלול בפרויקטי TypeScript של תוספים לקבלת השלמה אוטומטית (autocomplete) ב-IDE. אינו נטען בריצה — האובייקט עצמו מוזרק על-ידי ה-host. |
 
 ---

@@ -1,5 +1,5 @@
 // What the APPLICATION itself knows about the release key, independent of the key file that comes
-// with a release (docs/security/update-verification.md, "ביטול והחלפת מפתחות"):
+// with a release:
 //   * a signing subkey on its revocation list never signs, even when the key file shows no
 //     revocation (a stale copy from before the revocation);
 //   * a key file older than the minimum the application knows is refused;

@@ -1005,7 +1005,7 @@ class _SearchDialogState extends State<SearchDialog> {
         return SearchHistoryMenu(
           entries: recentSearches,
           onRemove: (bookmark) => context.read<HistoryBloc>().add(
-            RemoveHistory(state.history.indexOf(bookmark)),
+            RemoveHistory(state.history.indexOf(bookmark), bookmark: bookmark),
           ),
           onSelect: (bookmark) {
             final semantic = bookmark.semanticSearch;

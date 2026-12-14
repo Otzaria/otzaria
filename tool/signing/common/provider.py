@@ -1,7 +1,7 @@
 """The one interface every signing back end implements.
 
 Release manifest signing uses this interface. The native signing steps call
-platform scripts directly. See docs/security/certificate-migration.md.
+platform scripts directly.
 """
 from __future__ import annotations
 

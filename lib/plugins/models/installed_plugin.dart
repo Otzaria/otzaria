@@ -102,7 +102,10 @@ class InstalledPlugin {
 
   /// האם להסתיר/לחסום את התוסף במצב 'מנותק'. אם המשתמש כיבה את הרשאת הרשת
   /// התוסף אינו ניגש לרשת, ולכן חייב להישאר זמין ולהיפתח גם במצב מנותק.
-  bool get blockedInOfflineMode => requiresNetwork && networkAccessGranted;
+  /// כך גם תוסף שהצהיר שהרשת אינה הכרחית לו (`network.required: false`):
+  /// במצב מנותק שערי הרשת חוסמים אותו (`evaluatePluginNetworkAccess`).
+  bool get blockedInOfflineMode =>
+      requiresNetwork && networkAccessGranted && manifest.networkRequired;
 
   InstalledPlugin({
     required this.pluginId,

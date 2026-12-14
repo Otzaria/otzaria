@@ -79,9 +79,9 @@ jobs:
   # לענף שממנו הופעל ה-workflow, וכל שאר ה-jobs נבנים מה-sha החדש.
   # בדיקה מקדימה לפני כל שינוי: מדיניות הריצה (מי רשאי לחתום ולפרסם) וקיום סודות החתימה. רצה ב-Environment
   # production-signing רק בשחרור רשמי (שם נשמרים הסודות), בלי סודות בכל ריצה אחרת. כשל כאן עוצר את bump_version
-  # (שדוחף commit) ואת כל מה שאחריו. docs/security/release-verification.md
+  # (שדוחף commit) ואת כל מה שאחריו.
   signing_preflight:
-    # סביבת הסודות של החתימה (docs/security/OWNER-ACTIONS.md): רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
+    # סביבת הסודות של החתימה: רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
     # את SIGNING_USE_PRODUCTION_ENVIRONMENT. ריצת signing_validation אינה נוגעת בה לעולם. ביטוי זהה בכל ה-jobs (נבדק ב-test_workflow_wiring).
     environment: >-
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
@@ -507,7 +507,7 @@ jobs:
           if-no-files-found: error
 
   build_windows:
-    # סביבת הסודות של החתימה (docs/security/OWNER-ACTIONS.md): רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
+    # סביבת הסודות של החתימה: רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
     # את SIGNING_USE_PRODUCTION_ENVIRONMENT. ריצת signing_validation אינה נוגעת בה לעולם. ביטוי זהה בכל ה-jobs (נבדק ב-test_workflow_wiring).
     environment: >-
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
@@ -798,7 +798,7 @@ jobs:
         shell: pwsh
         run: ./tool/signing/windows/stage_third_party.ps1 -Destination "build\windows\x64\runner\Release" -Tool zstd.exe
 
-      # חתימת קוד (docs/security/code-signing.md): רצה רק כשהסוד קיים (הרצה ידנית
+      # חתימת קוד: רצה רק כשהסוד קיים (הרצה ידנית
       # עם מפתחות החתימה). בלעדיו הבנייה זהה לקודמת. התעודה נטענת לחנות זמנית
       # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
       # ריצת signing_validation: מפתח test זמני שנוצר כאן ומת עם הריצה (לא סוד, לא נשמר)
@@ -1130,7 +1130,7 @@ jobs:
   # הקומפוזיציה תחת אמולציה. חייבת לרוץ על רץ ARM — ל-Flutter אין
   # קרוס-קומפילציה של Windows. מתקין רגיל, ZIP נייד ומתקין FULL.
   build_windows_arm64:
-    # סביבת הסודות של החתימה (docs/security/OWNER-ACTIONS.md): רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
+    # סביבת הסודות של החתימה: רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
     # את SIGNING_USE_PRODUCTION_ENVIRONMENT. ריצת signing_validation אינה נוגעת בה לעולם. ביטוי זהה בכל ה-jobs (נבדק ב-test_workflow_wiring).
     environment: >-
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
@@ -1322,7 +1322,7 @@ jobs:
         shell: pwsh
         run: ./tool/signing/windows/stage_third_party.ps1 -Destination "build\windows\arm64\runner\Release" -Tool zstd.exe
 
-      # חתימת קוד (docs/security/code-signing.md): רצה רק כשהסוד קיים (הרצה ידנית
+      # חתימת קוד: רצה רק כשהסוד קיים (הרצה ידנית
       # עם מפתחות החתימה). בלעדיו הבנייה זהה לקודמת. התעודה נטענת לחנות זמנית
       # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
       # ריצת signing_validation: מפתח test זמני שנוצר כאן ומת עם הריצה (לא סוד, לא נשמר)
@@ -1534,7 +1534,7 @@ jobs:
           if-no-files-found: error
 
   build_linux:
-    # סביבת הסודות של החתימה (docs/security/OWNER-ACTIONS.md): רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
+    # סביבת הסודות של החתימה: רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
     # את SIGNING_USE_PRODUCTION_ENVIRONMENT. ריצת signing_validation אינה נוגעת בה לעולם. ביטוי זהה בכל ה-jobs (נבדק ב-test_workflow_wiring).
     environment: >-
       ${{ matrix.target == 'rpm' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
@@ -2986,7 +2986,7 @@ jobs:
           if-no-files-found: error
 
   build_macos:
-    # סביבת הסודות של החתימה (docs/security/OWNER-ACTIONS.md): רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
+    # סביבת הסודות של החתימה: רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
     # את SIGNING_USE_PRODUCTION_ENVIRONMENT. ריצת signing_validation אינה נוגעת בה לעולם. ביטוי זהה בכל ה-jobs (נבדק ב-test_workflow_wiring).
     environment: >-
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
@@ -3218,7 +3218,7 @@ jobs:
           echo "MACOS_PROVIDER=$provider" >>"$GITHUB_ENV"
           echo "SIGN_MACOS_ACTIVE=$active" >>"$GITHUB_ENV"
 
-      # חתימת קוד (docs/security/code-signing.md): הזהות נטענת ל-Keychain זמני רק כשהסוד
+      # חתימת קוד: הזהות נטענת ל-Keychain זמני רק כשהסוד
       # קיים. בלעדיו נשארים בחתימת ה-ad-hoc הקיימת, בדיוק כמו קודם.
       # ריצת signing_validation: מפתח test זמני שנוצר כאן ומת עם הריצה (לא סוד, לא נשמר)
       - name: Throw-away test signing key (macos)
@@ -3592,7 +3592,7 @@ jobs:
   # המתקינים הרגילים (x64 ו-ARM64; ISCC רק אורז) מטמיעים את מניפסטי חלקי הספרייה
   # והאינדקס מ-build_library_assets. כשהוא לא הצליח, הם נבנים בלי התמיכה בהם.
   build_windows_installer:
-    # סביבת הסודות של החתימה (docs/security/OWNER-ACTIONS.md): רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
+    # סביבת הסודות של החתימה: רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
     # את SIGNING_USE_PRODUCTION_ENVIRONMENT. ריצת signing_validation אינה נוגעת בה לעולם. ביטוי זהה בכל ה-jobs (נבדק ב-test_workflow_wiring).
     environment: >-
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
@@ -3716,7 +3716,7 @@ jobs:
         shell: pwsh
         run: .\installer\download_bundled_plugins.ps1 -Platform windows
 
-      # חתימת קוד (docs/security/code-signing.md): רצה רק כשהסוד קיים (הרצה ידנית
+      # חתימת קוד: רצה רק כשהסוד קיים (הרצה ידנית
       # עם מפתחות החתימה). בלעדיו הבנייה זהה לקודמת. התעודה נטענת לחנות זמנית
       # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
       # ריצת signing_validation: מפתח test זמני שנוצר כאן ומת עם הריצה (לא סוד, לא נשמר)
@@ -4108,7 +4108,7 @@ jobs:
   # מפרסם את הטיוטה שה-jobs מילאו, בלי להוריד את הנכסים עצמם: מאמת אותה מול
   # הרשומות הקטנות שלהם, ובונה מהן את מניפסט ה-release ואת הערות השחרור.
   create_release:
-    # סביבת הסודות של החתימה (docs/security/OWNER-ACTIONS.md): רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
+    # סביבת הסודות של החתימה: רק בשחרור רשמי מהמאגר הרשמי, מענף מורשה, ורק אחרי שהבעלים הפעיל
     # את SIGNING_USE_PRODUCTION_ENVIRONMENT. ריצת signing_validation אינה נוגעת בה לעולם. ביטוי זהה בכל ה-jobs (נבדק ב-test_workflow_wiring).
     environment: >-
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
@@ -4255,7 +4255,7 @@ jobs:
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" "$RUNNER_TEMP/manifest-record" \
             release-files/otzaria-release-manifest.json
 
-      # חתימת ההפצה העצמאית של otzaria.org (docs/security/release-verification.md):
+      # חתימת ההפצה העצמאית של otzaria.org:
       # מניפסט נכסים מפורט, חתימות OpenPGP למניפסטים, SHA256SUMS חתום, מפתח ציבורי ו-VERIFY.md.
       # הכול מרשומות ה-jobs (שם, גודל, sha256) — בלי להוריד את הנכסים. המניפסט הקיים
       # otzaria-release-manifest.json נשאר כמות שהוא (צרכן: מסייע ההורדה) ומקבל רק .asc.

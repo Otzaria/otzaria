@@ -1471,6 +1471,11 @@ class PluginExtendedValidator {
   ) {
     final network = manifestJson['network'];
     final networkEnabled = network is Map && network['enabled'] == true;
+    if (network is Map &&
+        network['required'] != null &&
+        network['required'] is! bool) {
+      errors.add('network.required חייב להיות true או false');
+    }
     final networkRequested =
         networkEnabled ||
         declaredPermissions.contains('network.access') ||

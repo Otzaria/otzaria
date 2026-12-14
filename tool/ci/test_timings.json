@@ -638,7 +638,6 @@
   "test/plugins/utils/plugin_contribution_instance_routing_test.dart": 4.4,
   "test/plugins/utils/plugin_dev_tools_mode_test.dart": 2.6,
   "test/plugins/utils/plugin_icon_compatibility_test.dart": 3.9,
-  "test/plugins/utils/plugin_icon_resolver_docs_test.dart": 2.4,
   "test/plugins/utils/plugin_icon_resolver_test.dart": 2.3,
   "test/plugins/utils/plugin_icon_resolver_usage_test.dart": 4.1,
   "test/plugins/utils/plugin_safe_mode_test.dart": 2.7,

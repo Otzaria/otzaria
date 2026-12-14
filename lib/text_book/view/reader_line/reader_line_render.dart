@@ -329,10 +329,16 @@ class ReaderLineGutter extends SingleChildRenderObjectWidget {
     required this.color,
     required this.selectedLines,
     required this.gutter,
+    this.joinTop = false,
+    this.joinBottom = false,
     required super.child,
   });
 
   final Color color;
+
+  /// הסמן ממשיך אל הפריט הנבחר שמעל / שמתחת (ר' [selectionBarJoins]).
+  final bool joinTop;
+  final bool joinBottom;
 
   /// משמש לזיהוי שינוי בבחירה; הציור עצמו נקרא מהשורות שבתת-העץ.
   final Set<int> selectedLines;
@@ -346,6 +352,8 @@ class ReaderLineGutter extends SingleChildRenderObjectWidget {
         color: color,
         selectedLines: selectedLines,
         gutter: gutter,
+        joinTop: joinTop,
+        joinBottom: joinBottom,
       );
 
   @override
@@ -356,7 +364,9 @@ class ReaderLineGutter extends SingleChildRenderObjectWidget {
     renderObject
       ..color = color
       ..selectedLines = selectedLines
-      ..gutter = gutter;
+      ..gutter = gutter
+      ..joinTop = joinTop
+      ..joinBottom = joinBottom;
   }
 }
 
@@ -365,6 +375,8 @@ class RenderReaderLineGutter extends RenderProxyBox {
     required this._color,
     required this._selectedLines,
     required this._gutter,
+    required this._joinTop,
+    required this._joinBottom,
   });
 
   Color _color;
@@ -385,6 +397,20 @@ class RenderReaderLineGutter extends RenderProxyBox {
   set gutter(double value) {
     if (value == _gutter) return;
     _gutter = value;
+    markNeedsPaint();
+  }
+
+  bool _joinTop;
+  set joinTop(bool value) {
+    if (value == _joinTop) return;
+    _joinTop = value;
+    markNeedsPaint();
+  }
+
+  bool _joinBottom;
+  set joinBottom(bool value) {
+    if (value == _joinBottom) return;
+    _joinBottom = value;
     markNeedsPaint();
   }
 
@@ -430,8 +456,24 @@ class RenderReaderLineGutter extends RenderProxyBox {
 
   void _paintBars(PaintingContext context, Offset offset) {
     final paint = Paint()..color = _color;
-    for (final rect in mergeSelectionBars(barRects())) {
-      context.canvas.drawRRect(selectionBarShape(rect.shift(offset)), paint);
+    final bars = mergeSelectionBars(barRects());
+    for (var i = 0; i < bars.length; i++) {
+      final top = _joinTop && i == 0;
+      final bottom = _joinBottom && i == bars.length - 1;
+      final rect = joinSelectionBar(
+        bars[i],
+        size.height,
+        top: top,
+        bottom: bottom,
+      );
+      context.canvas.drawRRect(
+        selectionBarShape(
+          rect.shift(offset),
+          roundTop: !top,
+          roundBottom: !bottom,
+        ),
+        paint,
+      );
     }
   }
 

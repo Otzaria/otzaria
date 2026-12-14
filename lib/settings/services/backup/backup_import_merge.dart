@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
+import 'package:otzaria/history/utils/history_cap.dart';
 import 'package:otzaria/settings/services/backup/shamor_zachor_backup_merge.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 
@@ -43,7 +44,7 @@ class BackupImportCounts {
 ///
 /// כולן פונקציות טהורות על נתונים טעונים — הכתיבה עצמה נשארת ב-`BackupService`.
 class BackupImportMerge {
-  /// תקרת ההיסטוריה, כמו ב-`HistoryBloc` — ייבוא לא יגדיל אותה מעבר לכך.
+  /// תקרת ההיסטוריה לכל שולחן, כמו ב-`HistoryBloc` — ייבוא לא יגדיל אותה מעבר לכך.
   static const int maxHistory = 200;
 
   /// שם שולחן עבודה שיובא ושמו כבר תפוס.
@@ -70,14 +71,25 @@ class BackupImportMerge {
     List<Bookmark> incoming,
   ) {
     final result = _mergeByKey(local, incoming, (b) => b.historyKey);
-    if (result.merged.length <= maxHistory) return result;
-
-    final imported = result.merged.skip(local.length).take(maxHistory).toList();
-    final localCapacity = maxHistory - imported.length;
-    return (
-      merged: [...local.take(localCapacity), ...imported],
-      added: imported.length,
+    Object groupOf(Bookmark b) => historyCapGroup(
+      isSearch: b.isSearch,
+      workspaceId: b.workspaceId,
+      workspaceName: b.workspaceName,
     );
+    final importedAll = result.merged.skip(local.length).toList();
+    final imported = capPerGroup(importedAll, maxHistory, groupOf);
+    final importedPerGroup = <Object, int>{};
+    for (final b in imported) {
+      importedPerGroup.update(groupOf(b), (n) => n + 1, ifAbsent: () => 1);
+    }
+    final keptLocal = <Bookmark>[];
+    final localPerGroup = <Object, int>{};
+    for (final b in local) {
+      final group = groupOf(b);
+      final used = localPerGroup.update(group, (n) => n + 1, ifAbsent: () => 1);
+      if (used <= maxHistory - (importedPerGroup[group] ?? 0)) keptLocal.add(b);
+    }
+    return (merged: [...keptLocal, ...imported], added: imported.length);
   }
 
   static ({List<T> merged, int added}) _mergeByKey<T>(

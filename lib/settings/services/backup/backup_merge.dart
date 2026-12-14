@@ -4,6 +4,7 @@ import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
 
 import 'package:otzaria/bookmarks/utils/search_history_key.dart';
 import 'package:otzaria/bookmarks/utils/reading_history_key.dart';
+import 'package:otzaria/history/utils/history_cap.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/settings/services/backup/backup_report_format.dart';
 import 'package:otzaria/settings/services/backup/shamor_zachor_backup_merge.dart';
@@ -171,6 +172,7 @@ class BackupMerge {
     return result;
   }
 
+  /// לכל שולחן בנפרד, והחיפושים הגלובליים כקבוצה אחת.
   static const int _maxHistoryEntries = 500;
 
   static Map<String, dynamic> _mergeIncludes(
@@ -219,10 +221,20 @@ class BackupMerge {
       return seen == null || seen.isAfter(cutoff);
     }).toList();
 
-    if (maxItems != null && pruned.length > maxItems) {
-      return pruned.sublist(0, maxItems);
-    }
-    return pruned;
+    if (maxItems == null) return pruned;
+    return capPerGroup(
+      pruned,
+      maxItems,
+      (item) => historyCapGroup(
+        isSearch: item['isSearch'] == true,
+        workspaceId: item['workspaceId'] is String
+            ? item['workspaceId'] as String
+            : null,
+        workspaceName: item['workspaceName'] is String
+            ? item['workspaceName'] as String
+            : null,
+      ),
+    );
   }
 
   static List<Map<String, dynamic>>? _asItemList(Object? raw) {

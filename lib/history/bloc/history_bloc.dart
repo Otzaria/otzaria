@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/history/utils/history_cap.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
@@ -283,10 +284,15 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
       );
       updated.insert(0, bookmark);
     }
-    if (updated.length > _maxHistorySize) {
-      updated.removeRange(_maxHistorySize, updated.length);
-    }
-    return updated;
+    return capPerGroup(
+      updated,
+      _maxHistorySize,
+      (b) => historyCapGroup(
+        isSearch: b.isSearch,
+        workspaceId: b.workspaceId,
+        workspaceName: b.workspaceName,
+      ),
+    );
   }
 
   Future<List<Bookmark>> _updateAndSaveHistory(List<Bookmark> snapshots) =>
@@ -547,11 +553,12 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
     Emitter<HistoryState> emit,
   ) async {
     try {
-      if (event.index < 0 || event.index >= state.history.length) return;
-      // מתרגמים אינדקס לזהות מול רשימת ה-UI: חלון אחר עשוי להזיז את
-      // הרשומות בבסיס בינתיים, ומחיקה לפי האינדקס החדש תמחק רשומה אחרת.
-      final bookmark = state.history[event.index];
-      final matches = _historyMatcher(bookmark);
+      final selected = event.bookmark;
+      if (selected == null &&
+          (event.index < 0 || event.index >= state.history.length)) {
+        return;
+      }
+      final matches = _historyMatcher(selected ?? state.history[event.index]);
       final updatedHistory = await _repository.mutateHistory(
         (current) => current.where((b) => !matches(b)).toList(),
       );
@@ -566,8 +573,22 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
     Emitter<HistoryState> emit,
   ) async {
     try {
-      await _repository.clearHistory();
-      _emitWritten(emit, []);
+      if (event.scope.activeId == null) {
+        await _repository.clearHistory();
+        _emitWritten(emit, []);
+        return;
+      }
+      final updated = await _repository.mutateHistory(
+        (current) => [
+          for (final b in current)
+            if (!event.scope.ownsOrShares(
+              b.isSearch ? null : b.workspaceId,
+              legacyName: b.isSearch ? null : b.workspaceName,
+            ))
+              b,
+        ],
+      );
+      _emitWritten(emit, updated);
     } catch (e) {
       emit(HistoryError(state.history, e.toString()));
     }

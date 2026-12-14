@@ -2296,12 +2296,18 @@ List<Map<String, dynamic>> _loadBookVersionsRowsInIsolate({
                                    JOIN line l ON l.id = vl.lineId
                                    WHERE vl.versionId = bv.id))'''
         : '0';
+    // endLine: השורה האחרונה שיש בה נוסח — מהדורה שמכילה רק את ההקדמה לא תיפתח
+    // באמצע הספר על שורות ריקות (#7281).
+    final endLine = capabilities.hasLines
+        ? '''(SELECT MAX(l.lineIndex) FROM version_line vl
+              JOIN line l ON l.id = vl.lineId WHERE vl.versionId = bv.id)'''
+        : 'NULL';
     return db
         .select(
           '''
       SELECT bv.versionTitle, bv.heVersionTitle, bv.versionSource, bv.priority,
              bv.license, bv.versionNotes, bv.heVersionNotes, bv.hasContent,
-             $startLine AS startLine
+             $startLine AS startLine, $endLine AS endLine
       FROM book_version bv
       WHERE bv.bookId = ?
       ORDER BY bv.hasContent DESC, bv.priority DESC, bv.versionTitle

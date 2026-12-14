@@ -6,7 +6,9 @@ import 'package:otzaria/app_scope/app_scope_providers.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
 import 'package:otzaria/data/data_providers/shared_preferences_cache.dart';
+import 'package:otzaria/plugins/services/plugin_network_policy.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -111,5 +113,25 @@ void main() {
     await pumpEventQueue();
 
     expect(bloc.state.libraryPath, '/restored/books');
+  });
+
+  test('מדיניות רשת התוספים מתעדכנת פעם אחת בכל שינוי מצב מנותק', () async {
+    final bloc = AppScopeProviders.createSettingsBloc(SettingsRepository());
+    addTearDown(bloc.close);
+    await pumpEventQueue();
+
+    final notifications = <String?>[];
+    final subscription = PluginNetworkPolicy.changes.listen(notifications.add);
+    addTearDown(subscription.cancel);
+
+    await Settings.setValue(SettingsRepository.keyOfflineMode, true);
+    await pumpEventQueue();
+    expect(bloc.state.isOfflineMode, isTrue);
+    expect(notifications, [null]);
+
+    bloc.add(const UpdateOfflineMode(false));
+    await pumpEventQueue();
+    expect(bloc.state.isOfflineMode, isFalse);
+    expect(notifications, [null, null]);
   });
 }

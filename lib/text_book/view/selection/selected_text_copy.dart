@@ -12,14 +12,67 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
+import 'package:otzaria/utils/file/page_map_builder.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/book_link_builder.dart';
 import 'package:otzaria/utils/text/html_slice.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show stripHtmlIfNeeded;
+import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
 final _bidiIsolates = RegExp(r'[\u2066-\u2069]');
+
+String _selectionSourceLine(
+  String rawLine,
+  int index, {
+  DivineNameSpans? divineNames,
+  required BookNotes bookNotes,
+  TextBook? sourceBook,
+  List<Link>? links,
+  required bool hideNoteMarkers,
+  required bool keepNoteMarkers,
+}) {
+  var line = rawLine;
+  if (divineNames != null && !divineNames.isEmpty) {
+    line = resolveDivineNameMarkers(
+      injectDivineNameMarkers(line, divineNames, index),
+      substituteOtherNames: true,
+    );
+  }
+  final anchored = links?.where((link) => link.anchorStart != null).toList();
+  if (anchored != null && anchored.isNotEmpty) {
+    line = injectLinkAnchorMarkers(
+      rawLine: line,
+      sourceRawLine: rawLine,
+      anchorLinks: anchored,
+      styleIndexByCommentator: const {},
+      rangesOnly: true,
+      notes: bookNotes.notesAt(index),
+      rangeHref: (link) => switch (link.targetBookId) {
+        final id? => buildSectionLink(
+          id,
+          link.index2 - 1,
+          source: link.targetSource,
+        ),
+        null => null,
+      },
+    );
+  }
+  if (!hideNoteMarkers) return line;
+  final withoutNoteBodies = stripInlineNotes(
+    decorateNoteMarkers(
+      line,
+      lineIndex: index,
+      dbNotes: bookNotes,
+      chavrutaBerakhot: hasChavrutaPlainNoteMarkers(sourceBook),
+      sourceLine: rawLine,
+    ),
+  );
+  return keepNoteMarkers
+      ? withoutNoteBodies
+      : removeFootnoteMarkers(withoutNoteBodies);
+}
 
 /// בוחר את תוכן ה-HTML המתאים ביותר לטקסט שנבחר: השורה המקורית כשהיא
 /// נבחרה במלואה, אחרת חיתוך שלה לטווח הבחירה — כדי שגם בחירה חלקית
@@ -42,6 +95,7 @@ String resolveHtmlTextForSelection({
   bool hideNoteMarkers = false,
   String? textWithNoteMarkers,
   Map<int, List<Link>>? linksByLine,
+  Set<int> omittedLines = const {},
 }) {
   String normalize(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
 
@@ -50,50 +104,16 @@ String resolveHtmlTextForSelection({
     bool keepNoteMarkers = false,
     bool preferLiteral = false,
   }) {
-    String sourceLine(int index) {
-      final rawLine = sourceContent[index];
-      var line = rawLine;
-      if (divineNames != null && !divineNames.isEmpty) {
-        line = resolveDivineNameMarkers(
-          injectDivineNameMarkers(line, divineNames, index),
-          substituteOtherNames: true,
-        );
-      }
-      final anchored = linksByLine?[index + 1]
-          ?.where((link) => link.anchorStart != null)
-          .toList();
-      if (anchored != null && anchored.isNotEmpty) {
-        line = injectLinkAnchorMarkers(
-          rawLine: line,
-          sourceRawLine: rawLine,
-          anchorLinks: anchored,
-          styleIndexByCommentator: const {},
-          rangesOnly: true,
-          notes: bookNotes.notesAt(index),
-          rangeHref: (link) => switch (link.targetBookId) {
-            final id? => buildSectionLink(
-              id,
-              link.index2 - 1,
-              source: link.targetSource,
-            ),
-            null => null,
-          },
-        );
-      }
-      if (!hideNoteMarkers) return line;
-      final withoutNoteBodies = stripInlineNotes(
-        decorateNoteMarkers(
-          line,
-          lineIndex: index,
-          dbNotes: bookNotes,
-          chavrutaBerakhot: hasChavrutaPlainNoteMarkers(sourceBook),
-          sourceLine: rawLine,
-        ),
-      );
-      return keepNoteMarkers
-          ? withoutNoteBodies
-          : removeFootnoteMarkers(withoutNoteBodies);
-    }
+    String sourceLine(int index) => _selectionSourceLine(
+      sourceContent[index],
+      index,
+      divineNames: divineNames,
+      bookNotes: bookNotes,
+      sourceBook: sourceBook,
+      links: linksByLine?[index + 1],
+      hideNoteMarkers: hideNoteMarkers,
+      keepNoteMarkers: keepNoteMarkers,
+    );
 
     var index = selectedIndex;
     if (selectionLineStart != null || selectionLineEnd != null) {
@@ -108,7 +128,7 @@ String resolveHtmlTextForSelection({
         return sliceHtmlLinesBySelection(
               lines: [
                 for (var i = selectionLineStart; i <= selectionLineEnd; i++)
-                  sourceLine(i),
+                  if (!omittedLines.contains(i)) sourceLine(i),
               ],
               selectedText: text,
             ) ??
@@ -227,6 +247,88 @@ Future<void> copySelectedTextForBook({
   );
 }
 
+final _headingLine = RegExp(
+  r'^\s*<h([1-6])(?:\s[^>]*)?>.*?</h\1\s*>',
+  caseSensitive: false,
+  dotAll: true,
+);
+final _whitespace = RegExp(r'\s+');
+final _nonWhitespace = RegExp(r'\S');
+
+/// שורות כותרת דף ("דף פח.") שבין שורות הקצה של הבחירה. הבחירה רק עברה
+/// דרכן, ולכן אינן מועתקות; כותרת בשורת קצה נבחרה בכוונה ונשארת.
+Set<int> _middleDafHeadingLines(List<String> lines, int? start, int? end) {
+  final omitted = <int>{};
+  if (start == null || end == null || start < 0 || end >= lines.length) {
+    return omitted;
+  }
+  for (var i = start + 1; i < end; i++) {
+    final line = lines[i];
+    final heading = _headingLine.firstMatch(line);
+    if (heading != null &&
+        line.substring(heading.end).trim().isEmpty &&
+        canonicalDafKey(normalizeRef(stripHtmlIfNeeded(line))) != null) {
+      omitted.add(i);
+    }
+  }
+  return omitted;
+}
+
+/// ממפה את הבחירה לשורות לפני הסרתן, כי טקסט הכותרת עשוי להופיע גם בגוף.
+String? _withoutHeadingLines(
+  String text,
+  List<String> visibleLines,
+  int firstLine,
+  Set<int> omittedLines,
+) {
+  final ranges = locateSelectionRangesPerLine(
+    selectedText: text,
+    visibleLines: visibleLines,
+  );
+  if (ranges == null ||
+      ranges.first.line != 0 ||
+      ranges.last.line != visibleLines.length - 1) {
+    return null;
+  }
+  // התאמה נוספת יכולה להתחיל בשורה הראשונה רק אם נשאר טקסט בשורת הסיום.
+  if (ranges.last.end < visibleLines.last.length) {
+    final first = visibleLines.first;
+    final start = first
+        .substring(0, ranges.first.start)
+        .replaceAll(_whitespace, '')
+        .length;
+    final nextMatch = visibleLines
+        .join()
+        .replaceAll(_whitespace, '')
+        .indexOf(text.replaceAll(_whitespace, ''), start + 1);
+    if (nextMatch >= 0 &&
+        nextMatch < first.replaceAll(_whitespace, '').length) {
+      return null;
+    }
+  }
+
+  final characters = _nonWhitespace.allMatches(text).toList();
+  final result = StringBuffer();
+  var character = 0;
+  var copiedThrough = 0;
+  var omittedCount = 0;
+  for (final range in ranges) {
+    final row = visibleLines[range.line].substring(range.start, range.end);
+    final next = character + row.replaceAll(_whitespace, '').length;
+    if (omittedLines.contains(firstLine + range.line)) {
+      result.write(
+        text.substring(copiedThrough, characters[character - 1].end),
+      );
+      copiedThrough = characters[next - 1].end;
+      omittedCount++;
+    }
+    character = next;
+  }
+  return omittedCount == omittedLines.length
+      ? (result..write(text.substring(copiedThrough))).toString()
+      : null;
+}
+
 /// בבדיקות: מקבל את מה ש-[copySelectedTextForBook] היה כותב ללוח.
 @visibleForTesting
 void Function(({String plainText, String htmlText}) content)?
@@ -265,7 +367,7 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     }
   }
   final hideNoteMarkers = profile?.showAnchorMarkers == false;
-  final textWithNoteMarkers = hideNoteMarkers
+  var textWithNoteMarkers = hideNoteMarkers
       ? SourceSelection.withNotesForCopy(source, plainText)
       : null;
   if (hideNoteMarkers) {
@@ -283,24 +385,81 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   final isBookContent =
       copyTarget == TextTarget.body ||
       identical(sourceContent, textBookState?.content);
+  final divineNames = showsSubstitutedNames ? textBookState.divineNames : null;
+  final bookNotes =
+      sourceBookNotes ??
+      (isBookContent ? textBookState?.bookNotes : null) ??
+      BookNotes.empty;
+  final sourceBook = isBookContent ? textBookState?.book : headerBookOverride;
+  final hideSourceNotes =
+      hideNoteMarkers || displayProfile?.showAnchorMarkers == false;
+  final omittedLines = _middleDafHeadingLines(
+    sourceContent,
+    selectionLineStart,
+    selectionLineEnd,
+  );
+  if (omittedLines.isNotEmpty) {
+    final firstLine = selectionLineStart!;
+    final selectionProfile =
+        displayProfile ??
+        textBookState?.displayProfile(target: copyTarget ?? TextTarget.body);
+    final renderSettings = selectionProfile == null
+        ? const RenderSettings()
+        : RenderSettings.fromProfile(selectionProfile);
+    String? withoutHeadings(String text, {bool keepNoteMarkers = false}) {
+      final settings = renderSettings.copyWith(
+        hideNoteMarkers: hideSourceNotes && !keepNoteMarkers,
+      );
+      return _withoutHeadingLines(
+        text,
+        [
+          for (var i = firstLine; i <= selectionLineEnd!; i++)
+            renderSelectionLine(
+              rawText: _selectionSourceLine(
+                sourceContent[i],
+                i,
+                divineNames: divineNames,
+                bookNotes: bookNotes,
+                sourceBook: sourceBook,
+                hideNoteMarkers: hideSourceNotes,
+                keepNoteMarkers: keepNoteMarkers,
+              ),
+              settings: settings,
+            ),
+        ],
+        firstLine,
+        omittedLines,
+      );
+    }
+
+    final filtered = withoutHeadings(plainText);
+    if (filtered == null) {
+      omittedLines.clear();
+    } else {
+      plainText = filtered;
+      if (textWithNoteMarkers != null) {
+        textWithNoteMarkers = withoutHeadings(
+          textWithNoteMarkers.replaceAll(_bidiIsolates, ''),
+          keepNoteMarkers: true,
+        );
+      }
+    }
+  }
   var htmlContentToUse = resolveHtmlTextForSelection(
     plainText: plainText,
     selectedIndex: selectedIndex,
     sourceContent: sourceContent,
     selectionLineStart: selectionLineStart,
     selectionLineEnd: selectionLineEnd,
-    divineNames: showsSubstitutedNames ? textBookState.divineNames : null,
-    bookNotes:
-        sourceBookNotes ??
-        (isBookContent ? textBookState?.bookNotes : null) ??
-        BookNotes.empty,
-    sourceBook: isBookContent ? textBookState?.book : headerBookOverride,
-    hideNoteMarkers:
-        hideNoteMarkers || displayProfile?.showAnchorMarkers == false,
+    divineNames: divineNames,
+    bookNotes: bookNotes,
+    sourceBook: sourceBook,
+    hideNoteMarkers: hideSourceNotes,
     textWithNoteMarkers: textWithNoteMarkers,
     linksByLine: isBookContent && textBookState?.book.versionTitle == null
         ? textBookState?.linksByLine
         : null,
+    omittedLines: omittedLines,
   );
   ({String plainText, String htmlText}) applyPreferences(
     String plain,

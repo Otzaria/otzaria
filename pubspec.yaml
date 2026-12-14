@@ -65,8 +65,6 @@ dependencies:
   positioned_sliver_list: ^0.2.5
   flutter_svg: ^2.5.1
   fluentui_system_icons: ^1.1.273
-  # בעדכון ה-ref יש לרענן את רשימת האייקונים לתוספים
-  # לפי הפקודה שב-docs/plugin-sdk/ICONS.md.
   otzaria_icons:
     git:
       url: https://github.com/Otzaria/otzaria_icons

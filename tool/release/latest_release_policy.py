@@ -81,8 +81,8 @@ def require_enforced_gate(policy_path=None):
 
 
 def publish(github, release_id, title, body, *, policy_path=None):
-    # A signing-validation run (docs/security/release-verification.md) signs with throw-away test keys and must
-    # never publish: refused here as well as by the workflow conditions, so no wiring mistake can publish it.
+    # Block signing-validation runs here as well as in the workflow so a wiring
+    # mistake cannot publish a release signed with throw-away keys.
     if os.environ.get("SIGNING_VALIDATION") == "true":
         raise ValueError("A signing-validation run never publishes a release")
     release = github.request(f"releases/{release_id}")
