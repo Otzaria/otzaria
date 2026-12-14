@@ -24,6 +24,7 @@ class MirrorReadMonitor {
   TimeoutException? _stalled;
   final _active = <_DriveRead>{};
   Completer<void>? _idle;
+  final _pendingSends = <Future<void>>{};
   bool Function()? _isCancelled;
   Timer? _cancelPoll;
 
@@ -37,10 +38,17 @@ class MirrorReadMonitor {
     _syncCancelPoll();
   }
 
-  /// מסתיים כשאין קריאה פתוחה מהכונן: כל אחת הסתיימה, נחתכה או בוטלה.
+  /// הקריאות מבחינת הקוראים הסתיימו או בוטלו. לשחרור הכונן,
+  /// [pendingSourceReads] ממתין גם לפעולות מערכת קבצים שלא ניתנות לביטול.
   Future<void> settled() {
     if (_active.isEmpty) return Future.value();
     return (_idle ??= Completer<void>()).future;
+  }
+
+  /// מסתיים כשהקריאות הפתוחות נסגרות, כולל פעולות שממשיכות אחרי ביטול.
+  Future<void>? pendingSourceReads() {
+    if (_active.isEmpty && _pendingSends.isEmpty) return null;
+    return Future.wait<void>([settled(), ..._pendingSends]);
   }
 
   /// קוטע כל קריאה פתוחה ב-[http.RequestAbortedException], שאינו כשל כונן.
@@ -143,6 +151,7 @@ class _DriveRead {
   Future<http.StreamedResponse> send(Future<http.StreamedResponse> pending) {
     final result = Completer<http.StreamedResponse>();
     late final Timer stall;
+    late final Future<void> drain;
     void end(Object error, [StackTrace? stackTrace]) {
       if (result.isCompleted) return;
       stall.cancel();
@@ -158,19 +167,26 @@ class _DriveRead {
     );
     _abort = () => end(http.RequestAbortedException(url));
     _monitor._activate(this);
-    pending.then(
-      (response) {
-        if (result.isCompleted) {
-          unawaited(response.stream.listen(null).cancel());
-          return;
-        }
-        stall.cancel();
-        result.complete(response);
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        if (!result.isCompleted) end(error, stackTrace);
-      },
-    );
+    drain = pending
+        .then<void>(
+          (response) async {
+            if (result.isCompleted) {
+              try {
+                await response.stream.listen(null).cancel();
+              } catch (_) {
+                // הקורא כבר קיבל את סיבת העצירה.
+              }
+              return;
+            }
+            stall.cancel();
+            result.complete(response);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!result.isCompleted) end(error, stackTrace);
+          },
+        )
+        .whenComplete(() => _monitor._pendingSends.remove(drain));
+    _monitor._pendingSends.add(drain);
     return result.future;
   }
 

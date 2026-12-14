@@ -2719,9 +2719,13 @@ void main() {
 
       cancelled = true;
       await expectLater(pending, throwsA(isA<http.RequestAbortedException>()));
-      headers.completeError(const FileSystemException('late'));
       await monitor.settled();
+      final physicalRead = monitor.pendingSourceReads();
+      expect(physicalRead, isNotNull);
 
+      headers.completeError(const FileSystemException('late'));
+      await physicalRead;
+      expect(monitor.pendingSourceReads(), isNull);
       expect(monitor.take(), isNull);
       await expectLater(
         subject.send(http.Request('GET', url)),

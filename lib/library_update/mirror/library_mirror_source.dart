@@ -56,6 +56,7 @@ LibraryUpdateSource libraryMirrorUpdateSource(
       final failure = monitor.take();
       if (failure != null) throw CompanionSourceUnreadable(failure);
     },
+    pendingSourceReads: monitor.pendingSourceReads,
     fromNetwork: false,
   );
 }

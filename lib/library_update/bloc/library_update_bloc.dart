@@ -305,6 +305,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     if (busy) return;
     _mirror = event.mirror;
     _source = mirrorSource(event.mirror);
+    event.observeSourceReads?.call(_source.pendingSourceReads);
     await _check(emit, automatic: false);
   }
 
@@ -908,7 +909,12 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   ) async {
     if (!_releasesSourceAfterCompanions || isClosed || _isStale(opId)) return;
     await _fetchChangesNotes(emit, opId);
-    if (isClosed || _isStale(opId) || state.sourceReleased) return;
+    if (isClosed ||
+        _isStale(opId) ||
+        state.sourceReleased ||
+        _source.pendingSourceReads?.call() != null) {
+      return;
+    }
     _pendingCompleted = _pendingCompleted?.copyWith(sourceReleased: true);
     emit(state.copyWith(sourceReleased: true));
   }

@@ -77,6 +77,7 @@ void main() {
   LibraryMirrorUpdateCoordinator build({
     required LibraryUpdateService mirrorService,
     CompanionAssetsService? companions,
+    Future<void>? Function()? pendingSourceReads,
     LibraryUpdateService? network,
     Future<LibraryMirror> Function(String)? openMirror,
     Future<bool> Function(String)? confirm,
@@ -92,6 +93,7 @@ void main() {
       mirrorSource: (_) => LibraryUpdateSource(
         library: mirrorService,
         companions: companions,
+        pendingSourceReads: pendingSourceReads,
         fromNetwork: false,
       ),
     );
@@ -129,6 +131,24 @@ void main() {
   ];
 
   const action = UpdateLibraryFromMirrorAction(r'E:\u', requestId: 'req1');
+
+  test('completion in the app does not release a pending drive read', () async {
+    final read = Completer<void>();
+    final c = build(
+      mirrorService: FakeLibraryUpdateService(nonePlan),
+      companions: _UnreadableCompanions(),
+      pendingSourceReads: () => read.isCompleted ? null : read.future,
+    );
+    final completed = bloc.stream.firstWhere(
+      (state) => state.status == LibraryUpdateStatus.completed,
+    );
+    expect(await c.handle(action), isTrue);
+    expect((await completed).sourceReleased, isFalse);
+    expect(outcomes(await lines(1)), ['started']);
+
+    read.complete();
+    expect(outcomes(await lines(2)), ['started', 'up_to_date']);
+  });
 
   test('פתיחת מראה נכשלה: failed והודעה למשתמש', () async {
     final c = build(

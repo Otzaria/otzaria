@@ -9,6 +9,7 @@ class LibraryUpdateSource {
     required this.library,
     this.companions,
     this.fetchChangesNotes,
+    this.pendingSourceReads,
     required this.fromNetwork,
   });
 
@@ -24,6 +25,9 @@ class LibraryUpdateSource {
     bool Function()? isCancelled,
   })?
   fetchChangesNotes;
+
+  /// ממתין לסיום הקריאות הפתוחות בכונן. מחזיר `null` כשהכונן פנוי.
+  final Future<void>? Function()? pendingSourceReads;
 
   /// `false` למראה שבכונן: הגדרות הרשת אינן חלות עליו, וכשל בו אינו ניתוק.
   final bool fromNetwork;
