@@ -1504,12 +1504,17 @@ class _CombinedViewState extends State<CombinedView> {
     final currentSelectedIndex = state.selectedIndex;
 
     if (currentSelectedIndex != null) {
-      // אם האינדקס הנבחר כבר לא נראה (האינדקסים הנראים שונו עקב גלילה).
+      // אם הבחירה כבר לא נראית (האינדקסים הנראים שונו עקב גלילה).
       // visibleIndices מתעדכן באיחור (debounce), ולכן קטע שהניווט הרגע נחת
-      // עליו נבדק גם מול המיקום הנמדד עצמו.
+      // עליו נבדק גם מול המיקום הנמדד עצמו. קטע שנבחר בלחיצה על כותרת
+      // נשאר בחור כל עוד שורה כלשהי שלו נראית, לא רק שורת הכותרת.
       final position = widget.tab.lines.position.value;
-      if (!state.visibleIndices.contains(currentSelectedIndex) &&
-          !(position?.visibleLines.contains(currentSelectedIndex) ?? false)) {
+      final lastSelected =
+          state.selectedHeadingSectionEnd ?? currentSelectedIndex;
+      bool isVisible(int line) =>
+          line >= currentSelectedIndex && line <= lastSelected;
+      if (!state.visibleIndices.any(isVisible) &&
+          !(position?.visibleLines.any(isVisible) ?? false)) {
         _addTextBookEventIfOpen(const UpdateSelectedIndex(null));
       }
     }
