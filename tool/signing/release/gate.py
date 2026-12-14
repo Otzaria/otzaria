@@ -823,7 +823,12 @@ def recheck_release(
         elif expected[name] != actual[name]:
             findings.append(Finding("asset-replaced", f"{name} was replaced after verification ({expected[name]} -> {actual[name]})", "hard"))
     if not expect_draft and release.get("immutable") is not True:
-        findings.append(Finding("immutable-release", "the published release is not immutable: enable Immutable releases in the repository settings so its assets and tag can no longer change", "warn"))
+        findings.append(Finding(
+            "immutable-release",
+            "the published release is not immutable: keep Immutable releases disabled while library metadata synchronization "
+            "updates release assets; enable it only after mutable library metadata is published separately",
+            "warn",
+        ))
     return findings
 
 

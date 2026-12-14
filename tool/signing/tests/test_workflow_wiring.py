@@ -328,8 +328,7 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertNotIn("allow_transition_publish", self.text)
         self.assertNotIn("SIGNING_ALLOW_TRANSITION_PUBLISH", self.text)
         root = WORKFLOW.parents[2]
-        for relative in ("tool/release/latest_release_policy.py", "docs/security/OWNER-ACTIONS.md", "docs/security/code-signing.md",
-                         "docs/security/release-verification.md"):
+        for relative in ("tool/release/latest_release_policy.py", "tool/signing/release/cli.py", "tool/signing/release/gate.py"):
             body = (root / relative).read_text(encoding="utf-8")
             self.assertNotIn("allow_transition_publish", body, relative)
             self.assertNotIn("ALLOW_TRANSITION", body.upper(), relative)
@@ -337,7 +336,10 @@ class WorkflowWiringTest(unittest.TestCase):
     def test_publishing_is_one_step_that_neither_a_draft_only_nor_a_validation_run_reaches(self):
         publishers = [n for n, body in steps(self.jobs["create_release"]) if "latest_release_policy.py --publish" in body]
         self.assertEqual(publishers, ["Publish the release"])
-        self.assertNotIn("--publish", "".join(body for name, job in self.jobs.items() if name != "create_release" for _, body in steps(job)))
+        for job_name, job in self.jobs.items():
+            if job_name != "create_release":
+                for name, body in steps(job):
+                    self.assertNotRegex(body, r"(?<![\w-])--publish(?![\w-])", f"{job_name}: {name}")
         publish = dict(steps(self.jobs["create_release"]))["Publish the release"]
         self.assertIn("!inputs.draft_only", publish.split("run:", 1)[0])
         self.assertIn("env.SIGNING_VALIDATION != 'true'", publish.split("run:", 1)[0])

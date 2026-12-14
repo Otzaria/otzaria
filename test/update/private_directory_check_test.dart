@@ -14,16 +14,26 @@ const _me = 'S-1-5-21-111-222-333-1001';
 const _other = 'S-1-5-21-111-222-333-1002';
 
 class _FakeAcl implements WindowsAclSource {
-  _FakeAcl({this.sddl, this.sid = _me, this.restrictOk = true});
+  _FakeAcl({
+    this.sddl,
+    this.sid = _me,
+    this.owner = _me,
+    this.restrictOk = true,
+  });
   String? sddl;
   String? sid;
+  String? owner;
   bool restrictOk;
   final restricted = <String>[];
 
   @override
   Future<String?> currentUserSid() async => sid;
   @override
-  Future<String?> readSddl(String path) async => sddl;
+  Future<String?> readSddl(String path) async {
+    final value = sddl;
+    return value == null || owner == null ? value : 'O:$owner$value';
+  }
+
   @override
   Future<bool> restrictToOwner(String path, String userSid) async {
     restricted.add(path);
@@ -140,6 +150,67 @@ void main() {
     test('an unparsable rights field fails closed', () {
       expect(windowsSddlIsPrivate('D:(A;;ZZ;;;$_other)', _me), isFalse);
     });
+
+    test('an explicitly empty DACL grants no access', () {
+      for (final sddl in ['D:', 'D:P', 'D:PARAI']) {
+        expect(windowsSddlIsPrivate(sddl, _me), isTrue, reason: sddl);
+      }
+    });
+
+    test('only complete descriptors with supported ACL structures pass', () {
+      const private = 'D:PAI(A;OICI;FA;;;$_me)';
+      for (final sddl in [
+        'prefix$private',
+        '$private suffix',
+        '$private(A;;FR;;;WD',
+        '$private()',
+        '$private(S:)',
+        '$private$private',
+        '$private S:',
+        'O:$private',
+        'G:unknown$private',
+        'D:ZZ(A;;FA;;;$_me)',
+        'D:NO_ACCESS_CONTROL',
+        'D:PP(A;;FA;;;$_me)',
+        'D:(Q;;FA;;;$_me)',
+        'D:(OA;;FA;;;$_me)',
+        'D:(A;ZZ;FA;;;$_me)',
+        'D:(A;OIOI;FA;;;$_me)',
+        'D:(A;;FA;unexpected;;$_me)',
+        'D:(A;;FA;;unexpected;$_me)',
+        'D:(A;;FA;;;$_me;extra)',
+        'D:(A;;FA;;;)',
+        'D:(A;;FA;;;unknown)',
+        'D:(A;;FA;;;$_me',
+        'D:((A;;FA;;;$_me))',
+      ]) {
+        expect(windowsSddlIsPrivate(sddl, _me), isFalse, reason: sddl);
+      }
+    });
+
+    test('rights are fully parsed for trusted users and deny entries', () {
+      for (final type in ['A', 'D']) {
+        for (final rights in [
+          'ZZ',
+          '0x',
+          '0x+1',
+          '0x100000000',
+          '0x02000000',
+        ]) {
+          expect(
+            windowsSddlIsPrivate('D:($type;;$rights;;;$_me)', _me),
+            isFalse,
+            reason: '$type / $rights',
+          );
+        }
+      }
+    });
+
+    test('an unrecognized current user SID fails closed', () {
+      for (final sid in ['', 'SY', 'S-1-', 'S-1-5-21-invalid']) {
+        expect(windowsSddlIsPrivate('D:(A;;FA;;;SY)', sid), isFalse);
+      }
+    });
   });
 
   group('isPrivateDirectory with an injected Windows ACL', () {
@@ -167,6 +238,20 @@ void main() {
         ),
         isFalse,
       );
+    });
+
+    test('a restrictive DACL cannot replace proof of ownership', () async {
+      for (final owner in [null, _other, 'CO']) {
+        expect(
+          await isPrivateDirectory(
+            tmp,
+            isWindows: true,
+            acl: _FakeAcl(sddl: 'D:(A;;FA;;;$_me)', owner: owner),
+          ),
+          isFalse,
+          reason: 'owner: $owner',
+        );
+      }
     });
 
     test('a private DACL passes, a missing directory does not', () async {
@@ -284,6 +369,17 @@ void main() {
 
   group('real Windows DACL', () {
     final windows = Platform.isWindows;
+
+    test(
+      'the descriptor includes owner and DACL for a literal directory path',
+      () async {
+        final dir = Directory(p.join(tmp.path, 'owned [1]'))..createSync();
+        final sddl = await const IcaclsAclSource().readSddl(dir.path);
+        expect(sddl, startsWith('O:'));
+        expect(sddl, contains('D:'));
+      },
+      skip: windows ? false : 'Windows only',
+    );
 
     test(
       'a directory created by createPrivateDirectory passes the real check',

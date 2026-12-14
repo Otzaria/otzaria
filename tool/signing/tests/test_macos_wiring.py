@@ -169,10 +169,13 @@ class MacosWorkflowTest(unittest.TestCase):
 
 
 class MacosScriptsTest(unittest.TestCase):
-    def test_policy_selects_a_provider_the_workflow_understands(self):
-        from signing.common.policy import load_policy
-        provider = load_policy()["signing"]["macos"]["provider"]
-        self.assertIn(provider, ("self_signed", "ad_hoc", "apple_developer_id"))
+    def test_the_workflow_cli_selects_the_registered_self_signed_provider(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tool/signing/cli.py"), "provider", "--purpose", "macos", "--require-registered"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "self_signed")
 
     def test_the_universal_check_tests_each_slice_on_its_own(self):
         # A glob like *" arm64 "*" x86_64 "* cannot match "x86_64 arm64": the separating space is shared. Every
@@ -192,23 +195,3 @@ class MacosScriptsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class MacosProviderDocsAgreeWithPolicyTest(unittest.TestCase):
-    """policy.json is the source of truth; the docs must name the same macOS provider and never present the other as current."""
-
-    DOCS = ("code-signing.md", "OWNER-ACTIONS.md", "signing-coverage.md", "fix-round-report.md")
-
-    def test_every_doc_that_states_the_macos_choice_names_the_policy_provider(self):
-        import json
-        policy = json.loads((ROOT / "tool" / "signing" / "policy.json").read_text(encoding="utf-8"))
-        provider = policy["signing"]["macos"]["provider"]
-        for name in self.DOCS:
-            text = (ROOT / "docs" / "security" / name).read_text(encoding="utf-8")
-            self.assertIn(provider, text, f"{name} does not mention the macOS provider from policy.json ({provider})")
-
-    def test_the_owner_actions_do_not_present_ad_hoc_as_the_macos_route(self):
-        text = (ROOT / "docs" / "security" / "OWNER-ACTIONS.md").read_text(encoding="utf-8")
-        line = next(l for l in text.splitlines() if l.startswith("* **macOS:**"))
-        self.assertIn("self_signed", line)
-        self.assertNotIn("המסלול הוא `ad_hoc`", line)

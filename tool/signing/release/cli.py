@@ -258,11 +258,6 @@ def run_gate(
             findings += G.check_windows_arm64("skipped", full_distribution=True)
         windows_arm64 = True
     contents = assets_mod.record_contents(record_dirs)
-    findings += G.check_required_records(
-        contents,
-        assets_mod.required_records(windows_arm64=windows_arm64) if required_records is None else required_records,
-        lambda record: assets_mod.required_artifacts(record, windows_arm64=windows_arm64),
-    )
     if not validation and update_target_tag and update_target_tag != tag:
         # Only a validation draft (temporary tag) may target another tag; a real release targets its own.
         findings.append(G.Finding(
@@ -320,6 +315,13 @@ def run_gate(
                 )
             except (ValueError, OSError, SigningError) as error:
                 findings.append(G.Finding("manifest-mismatch", f"unreadable signed manifest: {error}"))
+    deferred_index = assets_mod.allows_deferred_library_index(legacy_manifest)
+    findings += G.check_required_records(
+        contents,
+        assets_mod.required_records(windows_arm64=windows_arm64) if required_records is None else required_records,
+        lambda record: assets_mod.required_artifacts(
+            record, windows_arm64=windows_arm64, deferred_library_index=deferred_index),
+    )
     findings += G.check_source_commit(trigger_commit, source_commit, reproduce=reproduce, repo=repo_dir)
     findings += G.check_split_archives(
         assets_mod.record_assets(record_dirs), G.load_manifest_copies(record_dirs), legacy_manifest=legacy_manifest)

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -40,6 +39,15 @@ class _Tour extends Cubit<TourState> implements TourCubit {
 }
 
 class _Window extends Fake implements AppWindowController, AppWindowGeometry {}
+
+Future<String> Function(String) _reportHashIsolate(SendPort report) =>
+    (path) async {
+      report.send((path, Isolate.current.controlPort));
+      return sha256OfFileFast(path);
+    };
+
+Future<String> _failingHash(String path) async =>
+    throw FileSystemException('fixture hash failure', path);
 
 /// A release server whose manifest changes after the first time it was read.
 class _MovingRelease {
@@ -93,61 +101,43 @@ void main() {
     setUp(() => tmp = Directory.systemTemp.createTempSync('hash_isolate_'));
     tearDown(() => tmp.deleteSync(recursive: true));
 
-    test(
-      'assertUnchanged keeps the event loop responsive on a large file',
-      () async {
-        final file = File(p.join(tmp.path, 'big.bin'));
-        final chunk = Uint8List(1 << 20)..fillRange(0, 1 << 20, 7);
-        // Grow the file until hashing takes long enough for a blocked isolate to be obvious.
-        var digest = '';
-        var hashMs = 0;
-        for (var mb = 0; mb < 1024 && hashMs < 250; mb += 64) {
-          final sink = file.openWrite(mode: FileMode.append);
-          for (var i = 0; i < 64; i++) {
-            sink.add(chunk);
-          }
-          await sink.close();
-          final path = file.path;
-          final timer = Stopwatch()..start();
-          digest = await Isolate.run(() => sha256OfFileFast(path));
-          hashMs = timer.elapsedMilliseconds;
-        }
-        final artifact = VerifiedArtifact(
-          file,
-          VerifiedFile(
-            name: 'big.bin',
-            sha256: digest,
-            size: file.lengthSync(),
-          ),
-        );
+    Future<VerifiedArtifact> artifact() async {
+      final file = File(p.join(tmp.path, 'verified.bin'));
+      await file.writeAsString('small verified fixture');
+      return VerifiedArtifact(
+        file,
+        VerifiedFile(
+          name: 'verified.bin',
+          sha256: await sha256Hex(file),
+          size: await file.length(),
+        ),
+      );
+    }
 
-        var maxGapMs = 0;
-        final clock = Stopwatch()..start();
-        var last = 0;
-        final ticker = Timer.periodic(const Duration(milliseconds: 5), (_) {
-          final now = clock.elapsedMilliseconds;
-          if (now - last > maxGapMs) maxGapMs = now - last;
-          last = now;
-        });
-        await artifact.assertUnchanged();
-        final total = clock.elapsedMilliseconds;
-        // A blocked loop only gets to run the overdue tick now.
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        ticker.cancel();
+    test('assertUnchanged runs the file hasher on another isolate', () async {
+      final verified = await artifact();
+      final report = ReceivePort();
+      addTearDown(report.close);
+      final reported = report.first;
+      await verified.assertUnchanged(
+        hashFile: _reportHashIsolate(report.sendPort),
+      );
+      final (path, worker) = await reported as (String, SendPort);
+      expect(path, verified.file.path);
+      expect(worker, isNot(Isolate.current.controlPort));
+    });
 
-        // Hashing on this isolate would stall the timer for about [total] ms.
-        expect(
-          total,
-          greaterThan(100),
-          reason: 'file too small to prove anything',
-        );
-        expect(
-          maxGapMs,
-          lessThan(total ~/ 2),
-          reason: 'event loop stalled for $maxGapMs of $total ms',
-        );
-      },
-    );
+    test('a worker hash failure propagates to the caller', () async {
+      final verified = await artifact();
+      await expectLater(
+        verified.assertUnchanged(hashFile: _failingHash),
+        throwsA(
+          isA<FileSystemException>()
+              .having((e) => e.message, 'message', 'fixture hash failure')
+              .having((e) => e.path, 'path', verified.file.path),
+        ),
+      );
+    });
   });
 
   group('crash recovery keeps the fixed Windows work directory', () {

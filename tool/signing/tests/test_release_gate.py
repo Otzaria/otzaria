@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from copy import deepcopy
 from unittest.mock import patch
 from datetime import date
 from pathlib import Path
@@ -395,6 +396,44 @@ class PureChecksTest(unittest.TestCase):
         contents = {job: ["otzaria-1.0-windows.exe"]}
         self.assertEqual(G.check_required_records(contents, [job], lambda r: A.required_artifacts(r, windows_arm64=False)), [])
         self.assertEqual(G.check_required_records(contents, [job], lambda r: A.required_artifacts(r, windows_arm64=True))[0].check, "missing-artifact")
+
+    def test_deferred_index_requires_supported_complete_metadata(self):
+        manifest = {"schemaVersion": 1, "installerCapabilities": {
+            "deferredLibraryIndex": {"schemaVersion": 1, "installers": ["otzaria-windows-x64"]},
+        }, "components": [
+            {"id": "otzaria-windows-x64", "type": "application", "assets": []},
+            {"id": "library-full", "type": "library", "installedBy": ["otzaria-windows-x64"], "assets": []},
+        ]}
+        self.assertTrue(A.allows_deferred_library_index(manifest))
+        changes = [
+            ("missing capability", lambda m: m.pop("installerCapabilities")),
+            ("unsupported manifest", lambda m: m.update(schemaVersion=2)),
+            ("boolean manifest version", lambda m: m.update(schemaVersion=True)),
+            ("malformed capabilities", lambda m: m.update(installerCapabilities=[])),
+            ("malformed declaration", lambda m: m["installerCapabilities"].update(deferredLibraryIndex=True)),
+            ("unsupported declaration", lambda m: m["installerCapabilities"]["deferredLibraryIndex"].update(schemaVersion=2)),
+            ("boolean declaration version", lambda m: m["installerCapabilities"]["deferredLibraryIndex"].update(schemaVersion=True)),
+            ("no installer", lambda m: m["installerCapabilities"]["deferredLibraryIndex"].update(installers=[])),
+            ("unknown installer", lambda m: m["installerCapabilities"]["deferredLibraryIndex"].update(installers=["other"])),
+            ("duplicate installer", lambda m: m["installerCapabilities"]["deferredLibraryIndex"].update(installers=["otzaria-windows-x64"] * 2)),
+            ("malformed installer", lambda m: m["installerCapabilities"]["deferredLibraryIndex"].update(installers=[{}])),
+            ("missing installer component", lambda m: m["components"].pop(0)),
+            ("missing library component", lambda m: m["components"].pop(1)),
+            ("ineligible library installer", lambda m: m["components"][1].update(installedBy=[])),
+            ("duplicate component", lambda m: m["components"].append(m["components"][0])),
+            ("malformed component", lambda m: m["components"].append(None)),
+            ("malformed assets", lambda m: m["components"][1].update(assets=[None])),
+            ("declared index", lambda m: m["components"].append({"id": "library-index", "assets": []})),
+            ("index type", lambda m: m["components"].append({"id": "another-index", "type": "library-index", "assets": []})),
+            ("index asset", lambda m: m["components"][1]["assets"].append({"name": "otzaria-1.0-library-index.tar.zst"})),
+        ]
+        for label, change in changes:
+            with self.subTest(label=label):
+                altered = deepcopy(manifest)
+                change(altered)
+                self.assertFalse(A.allows_deferred_library_index(altered))
+        for absent in (None, [], {}, True):
+            self.assertFalse(A.allows_deferred_library_index(absent))
 
     def test_windows_arm64_is_only_waived_when_it_was_not_requested(self):
         for result in ("failure", "cancelled", "", "weird"):
@@ -1267,6 +1306,58 @@ class GateScenarioTest(unittest.TestCase):
         self.assertEqual(code, 0, "\n".join(lines))
         for validation in (False, True):
             self.assertEqual(self._contract_gate({self.LIBRARY: self._library()}, validation=validation)[0], 0)
+
+    @staticmethod
+    def _declare_deferred_index(legacy):
+        assets = [asset for component in legacy.get("components", []) for asset in component.get("assets", [])]
+        index = [a for a in assets if "-library-index.tar.zst" in a["name"]]
+        legacy.update(schemaVersion=1, installerCapabilities={
+            "deferredLibraryIndex": {"schemaVersion": 1, "installers": ["otzaria-windows-x64"]},
+        }, components=[
+            {"id": "otzaria-windows-x64", "type": "application", "assets": []},
+            {"id": "library-full", "type": "library", "installedBy": ["otzaria-windows-x64"],
+             "assets": [a for a in assets if a not in index]},
+            *([{"id": "library-index", "type": "library-index", "assets": index}] if index else []),
+        ])
+
+    def _library_without_index(self):
+        return {name: content for name, content in self._library().items() if "-library-index.tar.zst" not in name}
+
+    def test_a_signed_deferred_library_index_allows_publication_without_the_index(self):
+        result = self._contract_gate({self.LIBRARY: self._library_without_index()}, self._declare_deferred_index)
+        self.assertEqual(result[0], 0, "\n".join(result[1]))
+
+    def test_a_missing_index_without_an_explicit_declaration_blocks(self):
+        self.assertBlocked(self._contract_gate({self.LIBRARY: self._library_without_index()}), "the library index archive")
+
+    def test_a_deferred_declaration_does_not_waive_a_published_index(self):
+        def declared_index(legacy):
+            self._declare_deferred_index(legacy)
+            legacy["components"].append({"id": "library-index", "type": "library-index", "assets": []})
+
+        self.assertBlocked(self._contract_gate({self.LIBRARY: self._library_without_index()}, declared_index),
+                           "the library index archive")
+
+    def test_a_deferred_declaration_requires_a_verified_signature(self):
+        self._populate({self.LIBRARY: self._library_without_index()}, self._declare_deferred_index)
+        with patch.object(release_cli, "verify_release_folder", return_value=["fixture signature rejected"]):
+            result = self.gate(required_records=[self.LIBRARY])
+        self.assertBlocked(result, "[signature]")
+        self.assertBlocked(result, "the library index archive")
+
+    def test_deferred_index_still_checks_every_published_part(self):
+        files = self._library(lambda f: f.pop("otzaria-1.0-library-index.tar.zst.part-001"))
+        self.assertBlocked(self._contract_gate({self.LIBRARY: files}, self._declare_deferred_index),
+                           "otzaria-1.0-library-index.tar.zst.part-001 is listed")
+
+    def test_deferred_index_does_not_waive_the_library_or_assembly_scripts(self):
+        files = self._library_without_index()
+        files.pop("assemble_split_asset.sh")
+        result = self._contract_gate({self.LIBRARY: files}, self._declare_deferred_index)
+        self.assertBlocked(result, "assemble_split_asset.sh")
+        files = {name: content for name, content in self._library_without_index().items() if name.startswith("assemble_")}
+        result = self._contract_gate({self.LIBRARY: files}, self._declare_deferred_index)
+        self.assertBlocked(result, "the library archive")
 
     def test_a_library_record_with_only_the_two_scripts_blocks(self):
         files = {"assemble_split_asset.sh": b"#!/bin/sh\n", "assemble_split_asset.ps1": b"# ps\n"}

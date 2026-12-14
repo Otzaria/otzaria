@@ -107,7 +107,9 @@ class VerifiedArtifact {
 
   /// Re-hashes the file; throws [ReleaseVerificationException] (mismatch) if it is not
   /// byte-identical to what was verified.
-  Future<void> assertUnchanged() async {
+  Future<void> assertUnchanged({
+    @visibleForTesting Future<String> Function(String path)? hashFile,
+  }) async {
     final FileStat stat;
     try {
       stat = await file.stat();
@@ -123,15 +125,14 @@ class VerifiedArtifact {
       );
     }
     final path = file.path;
-    final digest = await Isolate.run(() => sha256OfFileFast(path));
+    final hasher = hashFile ?? sha256OfFileFast;
+    final digest = await Isolate.run(() => hasher(path));
     if (digest != identity.sha256) {
       throw _changed('${identity.name} was modified after it was verified');
     }
   }
 
-  /// Runs [action] on the file right after re-verifying it. [beforeUse] is a test seam that
-  /// runs between the re-verification and nothing else: it can only help a test that wants
-  /// to prove that a change BEFORE the check is caught.
+  /// Runs [action] after re-verifying the file. [beforeCheck] lets tests change it before verification.
   Future<T> runVerified<T>(
     Future<T> Function(File file) action, {
     @visibleForTesting Future<void> Function(File file)? beforeCheck,

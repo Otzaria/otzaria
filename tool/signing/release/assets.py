@@ -171,13 +171,44 @@ class Expected:
         return self.pattern
 
 
-def contract(record: str, *, windows_arm64: bool = True) -> list[Expected]:
+def allows_deferred_library_index(manifest: object) -> bool:
+    """Only a verified manifest with a supported installer capability can omit an unlisted index."""
+    if not isinstance(manifest, dict) or type(manifest.get("schemaVersion")) is not int or manifest["schemaVersion"] != 1:
+        return False
+    components = manifest.get("components")
+    if not isinstance(components, list) or not all(isinstance(c, dict) and isinstance(c.get("id"), str) for c in components):
+        return False
+    by_id = {c["id"]: c for c in components}
+    if len(by_id) != len(components) or any(c.get("id") == "library-index" or c.get("type") == "library-index" for c in components):
+        return False
+    for component in components:
+        entries = component.get("assets")
+        if not isinstance(entries, list) or not all(isinstance(a, dict) and isinstance(a.get("name"), str) for a in entries):
+            return False
+        if any("-library-index.tar.zst" in a["name"] for a in entries):
+            return False
+    capabilities = manifest.get("installerCapabilities")
+    deferred = capabilities.get("deferredLibraryIndex") if isinstance(capabilities, dict) else None
+    if not isinstance(deferred, dict) or type(deferred.get("schemaVersion")) is not int or deferred["schemaVersion"] != 1:
+        return False
+    installers = deferred.get("installers")
+    if (not isinstance(installers, list) or not installers
+            or any(not isinstance(i, str) or i not in {"otzaria-windows-x64", "otzaria-windows-arm64"} for i in installers)
+            or len(set(installers)) != len(installers)):
+        return False
+    library = by_id.get("library-full", {})
+    installed_by = library.get("installedBy")
+    return (library.get("type") == "library" and isinstance(installed_by, list)
+            and all(i in installed_by and by_id.get(i, {}).get("type") == "application" for i in installers))
+
+
+def contract(record: str, *, windows_arm64: bool = True, deferred_library_index: bool = False) -> list[Expected]:
     """The artifacts a build job's record must (or may) hold; [] for a name that is no official build job."""
     job = record[len(RECORD_PREFIX):] if record.startswith(RECORD_PREFIX) else record
     E = Expected
     if job == "library":
         return [E("the library archive", rf"otzaria-{VERSION}-library\.tar\.zst", REQUIRED, ALWAYS),
-                E("the library index archive", rf"otzaria-{VERSION}-library-index\.tar\.zst", REQUIRED, ALWAYS),
+                E("the library index archive", rf"otzaria-{VERSION}-library-index\.tar\.zst", OPTIONAL if deferred_library_index else REQUIRED, ALWAYS),
                 E("assemble_split_asset.sh", r"assemble_split_asset\.sh"), E("assemble_split_asset.ps1", r"assemble_split_asset\.ps1")]
     if job == "windows":
         return [E("the portable ZIP", r"otzaria-windows\.zip"),
@@ -231,12 +262,13 @@ def contract(record: str, *, windows_arm64: bool = True) -> list[Expected]:
     return []
 
 
-def required_artifacts(record: str, *, windows_arm64: bool = True) -> list[tuple[str, str]]:
+def required_artifacts(record: str, *, windows_arm64: bool = True, deferred_library_index: bool = False) -> list[tuple[str, str]]:
     """(description, full-match regex) for what a build job's record must contain; one entry per REQUIRED artifact.
     Optional uploads (symbols, app-file manifests, helper download assistants of the other jobs) are not listed.
     A split package is matched by its `.part-NNN` names, and only where the workflow really splits it.
     The same sets apply to an official release and to a signing-validation run: both are complete releases."""
-    return [(e.what, e.required_pattern()) for e in contract(record, windows_arm64=windows_arm64) if e.level == REQUIRED]
+    return [(e.what, e.required_pattern()) for e in contract(
+        record, windows_arm64=windows_arm64, deferred_library_index=deferred_library_index) if e.level == REQUIRED]
 
 
 def required_records(*, windows_arm64: bool) -> list[str]:

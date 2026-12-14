@@ -1,19 +1,11 @@
-/// Real "is this directory private to the current user" checks for the update download
-/// directory: a DACL check on Windows (`icacls /save` gives locale-independent SDDL) and an
-/// owner check on POSIX. Both read the system through small interfaces so unit tests can
-/// feed any ACL or owner without touching the machine.
-///
-/// No Flutter imports, so it is unit-testable on every platform.
+/// בדיקת בעלות והרשאות של תיקיית העדכון, עם מקורות ניתנים להחלפה לבדיקות יחידה.
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-
-/// Windows: reads the DACL of a directory as SDDL, and the current user's SID.
+/// קורא בעלות ו־DACL מאותו מתאר אבטחה ב־Windows, ואת מזהה המשתמש הנוכחי.
 abstract interface class WindowsAclSource {
-  /// SDDL of [path] (e.g. `D:AI(A;OICIID;FA;;;SY)`), or `null` when it cannot be read.
+  /// מחזיר SDDL הכולל owner ו־DACL של [path], או null אם הקריאה נכשלה.
   Future<String?> readSddl(String path);
 
   /// SID of the user running the process, or `null` when it cannot be determined.
@@ -24,33 +16,33 @@ abstract interface class WindowsAclSource {
   Future<bool> restrictToOwner(String path, String userSid);
 }
 
-/// The real implementation, on top of `icacls` and `whoami`.
+/// קורא מתאר אבטחה דרך PowerShell ומגביל הרשאות באמצעות icacls.
 class IcaclsAclSource implements WindowsAclSource {
   const IcaclsAclSource();
 
   @override
   Future<String?> readSddl(String path) async {
-    final scratch = await Directory.systemTemp.createTemp('otzaria_acl_');
     try {
-      final out = File(p.join(scratch.path, 'acl.txt'));
-      final result = await Process.run('icacls', [path, '/save', out.path]);
-      if (result.exitCode != 0 || !await out.exists()) return null;
-      final bytes = await out.readAsBytes();
-      final text = _decodeUtf16le(bytes);
-      for (final line in const LineSplitter().convert(text)) {
-        if (line.startsWith('D:') || line.startsWith('O:')) return line;
-      }
-      return null;
+      final result = await Process.run(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          r'''
+$ErrorActionPreference = 'Stop'
+$acl = Get-Acl -LiteralPath $env:OTZARIA_UPDATE_ACL_PATH
+$sections = [System.Security.AccessControl.AccessControlSections]::Owner -bor [System.Security.AccessControl.AccessControlSections]::Access
+$acl.GetSecurityDescriptorSddlForm($sections)
+''',
+        ],
+        environment: {'OTZARIA_UPDATE_ACL_PATH': path},
+      );
+      if (result.exitCode != 0) return null;
+      final sddl = result.stdout.toString().trim();
+      return sddl.isEmpty ? null : sddl;
     } on ProcessException {
       return null;
-    } on FileSystemException {
-      return null;
-    } finally {
-      try {
-        await scratch.delete(recursive: true);
-      } on FileSystemException {
-        // A leftover scratch directory is not a reason to fail.
-      }
     }
   }
 
@@ -87,16 +79,6 @@ class IcaclsAclSource implements WindowsAclSource {
       return false;
     }
   }
-}
-
-String _decodeUtf16le(List<int> bytes) {
-  var start = 0;
-  if (bytes.length >= 2 && bytes[0] == 0xff && bytes[1] == 0xfe) start = 2;
-  final units = <int>[
-    for (var i = start; i + 1 < bytes.length; i += 2)
-      bytes[i] | (bytes[i + 1] << 8),
-  ];
-  return String.fromCharCodes(units);
 }
 
 // Access-mask bits that let a principal change the directory or what is in it.
@@ -136,7 +118,9 @@ const Map<String, int> _rightTokens = {
 int? _sddlRights(String field) {
   if (field.isEmpty) return 0;
   if (field.startsWith('0x') || field.startsWith('0X')) {
-    return int.tryParse(field.substring(2), radix: 16);
+    if (!RegExp(r'^0[xX][0-9a-fA-F]{1,8}$').hasMatch(field)) return null;
+    final mask = int.parse(field.substring(2), radix: 16);
+    return mask & ~0xf01f01ff == 0 ? mask : null;
   }
   if (field.length.isOdd) return null;
   var mask = 0;
@@ -157,42 +141,70 @@ const Set<String> _alwaysTrusted = {
   'S-1-5-32-544',
 };
 
-/// Whether the DACL in [sddl] lets only [currentUserSid], SYSTEM and Administrators write
-/// (and, when the SDDL carries an owner, whether that owner is one of them). Deny entries
-/// are ignored: they can only narrow access, so ignoring them is the strict reading.
+final _sid = RegExp(r'^S-1-[0-9]+(?:-[0-9]+){1,15}$');
+final _sidAlias = RegExp(r'^[A-Z]{2}$');
+final _descriptorPrefix = RegExp(r'^(?:O:([^:()]*))?(?:G:([^:()]*))?D:');
+final _ace = RegExp(r'\(([^()]*)\)');
+final _daclFlags = RegExp(r'P|AR|AI');
+final _aceFlags = RegExp(r'OI|CI|NP|IO|ID');
+
+bool _isSddlTrustee(String value) =>
+    _sid.hasMatch(value) || _sidAlias.hasMatch(value);
+
+bool _onlySddlFlags(String value, RegExp pattern) {
+  final flags = pattern.allMatches(value).map((m) => m.group(0)!).toList();
+  return flags.join() == value && flags.toSet().length == flags.length;
+}
+
+/// בודק הרשאות כתיבה ב־DACL רגיל; מבנה שאינו נתמך או אינו מפוענח במלואו נדחה.
+/// רשומות deny נבדקות תחבירית בלבד, משום שהן אינן מרחיבות גישה.
 bool windowsSddlIsPrivate(String sddl, String currentUserSid) {
+  final user = currentUserSid.toUpperCase();
+  if (!_sid.hasMatch(user)) return false;
   // SDDL writes the built-in Administrator account (RID 500) as the alias LA, not as a SID.
-  final trusted = {
-    ..._alwaysTrusted,
-    currentUserSid.toUpperCase(),
-    if (currentUserSid.endsWith('-500')) 'LA',
-  };
+  final trusted = {..._alwaysTrusted, user, if (user.endsWith('-500')) 'LA'};
 
-  final owner = RegExp(r'O:([^:()]+?)(?=[GDS]:|$)').firstMatch(sddl)?.group(1);
-  if (owner != null && !trusted.contains(owner.toUpperCase())) return false;
+  final descriptor = _descriptorPrefix.matchAsPrefix(sddl);
+  if (descriptor == null) return false;
+  final owner = descriptor.group(1);
+  final group = descriptor.group(2);
+  if (owner != null &&
+      (owner.toUpperCase() == 'CO' || !trusted.contains(owner.toUpperCase()))) {
+    return false;
+  }
+  if (group != null && !_isSddlTrustee(group.toUpperCase())) return false;
 
-  final daclStart = sddl.indexOf('D:');
-  if (daclStart < 0) return false; // no DACL = everybody has full access
-  var dacl = sddl.substring(daclStart + 2);
-  final saclStart = dacl.indexOf('S:');
-  if (saclStart >= 0) dacl = dacl.substring(0, saclStart);
-
-  final aces = RegExp(r'\(([^()]*)\)').allMatches(dacl);
-  for (final match in aces) {
+  final firstAce = sddl.indexOf('(', descriptor.end);
+  var offset = firstAce < 0 ? sddl.length : firstAce;
+  if (!_onlySddlFlags(sddl.substring(descriptor.end, offset), _daclFlags)) {
+    return false;
+  }
+  while (offset < sddl.length) {
+    final match = _ace.matchAsPrefix(sddl, offset);
+    if (match == null) return false;
     final parts = match.group(1)!.split(';');
-    if (parts.length < 6) return false;
-    // Only allow entries grant access.
-    if (parts[0] != 'A' && parts[0] != 'OA') continue;
+    if (parts.length != 6 ||
+        (parts[0] != 'A' && parts[0] != 'D') ||
+        !_onlySddlFlags(parts[1], _aceFlags) ||
+        parts[3].isNotEmpty ||
+        parts[4].isNotEmpty ||
+        !_isSddlTrustee(parts[5].toUpperCase())) {
+      return false;
+    }
     final rights = _sddlRights(parts[2]);
     if (rights == null) return false;
-    if (rights & _writeBits == 0) continue;
-    if (!trusted.contains(parts[5].toUpperCase())) return false;
+    if (parts[0] == 'A' &&
+        rights & _writeBits != 0 &&
+        !trusted.contains(parts[5].toUpperCase())) {
+      return false;
+    }
+    offset = match.end;
   }
   return true;
 }
 
-/// Whether [dir] is closed for writing to everybody but the current user, SYSTEM and
-/// Administrators. Fails closed: an unreadable ACL is not private.
+/// מאשר בעלות והרשאות כתיבה רק למשתמש הנוכחי, SYSTEM ו־Administrators.
+/// בעלות חסרה או הרשאות שאינן ניתנות לקריאה נדחות.
 Future<bool> isWindowsDirectoryPrivate(
   Directory dir, {
   WindowsAclSource acl = const IcaclsAclSource(),
@@ -200,7 +212,7 @@ Future<bool> isWindowsDirectoryPrivate(
   final sid = await acl.currentUserSid();
   if (sid == null) return false;
   final sddl = await acl.readSddl(dir.path);
-  if (sddl == null) return false;
+  if (sddl == null || !sddl.startsWith('O:')) return false;
   return windowsSddlIsPrivate(sddl, sid);
 }
 
