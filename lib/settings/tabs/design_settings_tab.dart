@@ -6,7 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/dialogs/settings_dialogs_exports.dart';
 import 'package:otzaria/settings/engine/settings_engine_exports.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
-import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/settings/search/settings_search_models.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
@@ -23,14 +22,6 @@ class DesignSettingsTab extends StatelessWidget {
   /// פריטים בעלי הגדרות לחיפוש בהגדרות. נסרק על-ידי
   /// tool/generate_search_index.dart בעת בנייה ומשולב באינדקס המאוחד.
   static const List<SettingsSearchEntry> searchEntries = [
-    SettingsSearchEntry(
-      id: 'design.language.settings_language',
-      title: 'שפת ההגדרות',
-      subtitle: 'שורת הכותרת, סרגל הניווט, ההגדרות, הדיאלוגים וטופסי הדיווח',
-      tab: SettingsTab.design,
-      cardId: 'design.language',
-      keywords: ['שפה', 'אנגלית', 'עברית', 'language', 'english', 'hebrew'],
-    ),
     SettingsSearchEntry(
       id: 'design.theme.follow_system',
       title: 'מעקב אחר צבע המערכת',
@@ -161,43 +152,6 @@ class DesignSettingsTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SettingsCard(
-                  cardId: 'design.language',
-                  title: context.settingsText('שפת ההגדרות'),
-                  children: [
-                    SettingsDropdownTile<String>(
-                      icon: OtzariaIcons.alef_latin_a_24_filled,
-                      title: context.settingsText('שפת ההגדרות'),
-                      subtitle: context.settingsText(
-                        'שורת הכותרת, סרגל הניווט, ההגדרות, הדיאלוגים וטופסי הדיווח; '
-                        'תוכן הספרים והדיווחים אינו מתורגם',
-                      ),
-                      value: state.settingsLanguageCode,
-                      entries: [
-                        AppMenuEntry(
-                          value: kSettingsLanguageSystemCode,
-                          label: context.settingsText('אוטומטי'),
-                          subtitle: context.settingsText(
-                            'לפי שפת מערכת ההפעלה',
-                          ),
-                        ),
-                        // נבנה מהרשימה עצמה, כך ששפה חדשה מופיעה מאליה.
-                        for (final language in SettingsLanguage.values)
-                          AppMenuEntry(
-                            value: language.code,
-                            label: language.label,
-                          ),
-                      ],
-                      onSelected: (code) {
-                        if (code == null) return;
-                        context.read<SettingsBloc>().add(
-                          UpdateSettingsLanguageCode(code),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-
                 // מצב כהה וצבע בסיס
                 SettingsCard(
                   cardId: 'design.theme',

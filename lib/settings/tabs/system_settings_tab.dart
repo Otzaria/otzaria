@@ -74,6 +74,14 @@ class SystemSettingsTab extends StatefulWidget {
   /// פריטי חיפוש בהגדרות. נסרק על-ידי tool/generate_search_index.dart.
   static const List<SettingsSearchEntry> searchEntries = [
     SettingsSearchEntry(
+      id: 'system.language.settings_language',
+      title: 'שפת ההגדרות',
+      subtitle: 'שורת הכותרת, סרגל הניווט, ההגדרות, הדיאלוגים וטופסי הדיווח',
+      tab: SettingsTab.system,
+      cardId: 'system.language',
+      keywords: ['שפה', 'אנגלית', 'עברית', 'language', 'english', 'hebrew'],
+    ),
+    SettingsSearchEntry(
       id: 'system.versions.app',
       title: 'גרסת תוכנה',
       subtitle: 'גרסת אוצריא המותקנת',
@@ -629,6 +637,44 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // שפת ממשק התוכנה (#7049: הועבר מלשונית "מראה").
+                  SettingsCard(
+                    cardId: 'system.language',
+                    title: context.settingsText('שפת ההגדרות'),
+                    children: [
+                      SettingsDropdownTile<String>(
+                        icon: OtzariaIcons.alef_latin_a_24_filled,
+                        title: context.settingsText('שפת ההגדרות'),
+                        subtitle: context.settingsText(
+                          'שורת הכותרת, סרגל הניווט, ההגדרות, הדיאלוגים וטופסי הדיווח; '
+                          'תוכן הספרים והדיווחים אינו מתורגם',
+                        ),
+                        value: state.settingsLanguageCode,
+                        entries: [
+                          AppMenuEntry(
+                            value: kSettingsLanguageSystemCode,
+                            label: context.settingsText('אוטומטי'),
+                            subtitle: context.settingsText(
+                              'לפי שפת מערכת ההפעלה',
+                            ),
+                          ),
+                          // נבנה מהרשימה עצמה, כך ששפה חדשה מופיעה מאליה.
+                          for (final language in SettingsLanguage.values)
+                            AppMenuEntry(
+                              value: language.code,
+                              label: language.label,
+                            ),
+                        ],
+                        onSelected: (code) {
+                          if (code == null) return;
+                          context.read<SettingsBloc>().add(
+                            UpdateSettingsLanguageCode(code),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+
                   // 1. גרסאות + נתיב ספרייה
                   _buildVersionAndPathSection(context, state),
 
