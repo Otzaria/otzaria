@@ -93,12 +93,7 @@ void main() {
         expect(descriptions, contains('  ראשון'));
         expect(descriptions, contains('  אחרון'));
         expect(descriptions, isNot(contains('  בחוץ')));
-        expect(fixture.repository.calls, contains((start: 0, end: 3)));
-        expect(
-          fixture.repository.calls,
-          contains((start: 0, end: 0)),
-          reason: 'פעולות מקור ואח מקביל ממשיכות לקבל רק את שורת הכותרת',
-        );
+        expect(fixture.repository.calls, [(start: 0, end: 3)]);
 
         _entry(entries, 'הצג את כל המפרשים על קטע זה').onTap!();
         await tester.pump();

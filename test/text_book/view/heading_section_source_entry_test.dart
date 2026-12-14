@@ -1,7 +1,12 @@
+import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
@@ -38,33 +43,40 @@ void main() {
       testWidgets('תפריט כותרת בספר מפרש מציג מעבר למקור של הקטע', (
         tester,
       ) async {
-        await _pump(tester, pageShape: pageShape);
-        final descriptions = describeContextMenu(await _menu(tester, 0));
+        final fixture = await _pump(tester, pageShape: pageShape);
+        await _openHeadingMenu(tester);
 
-        expect(descriptions, contains('מעבר למקור: ברכות ב.'));
-        expect(
-          descriptions.where((line) => line.startsWith('מפרשים נוספים על')),
-          hasLength(1),
-        );
-        expect(descriptions, isNot(contains('מעבר למקור: ברכות ג.')));
+        expect(find.text('מעבר למקור: ברכות ב.'), findsOneWidget);
+        expect(find.textContaining('מפרשים נוספים על ברכות'), findsOneWidget);
+        expect(find.text('מעבר למקור: ברכות ג.'), findsNothing);
+        expect(fixture.repository.calls, [(start: 0, end: 2)]);
       });
 
       testWidgets('תפריט כותרת: מקור מהשאילתה כשאינו בחלון הטעינה', (
         tester,
       ) async {
-        await _pump(tester, pageShape: pageShape, windowLinks: false);
-        final finder = find.byType(AppContextMenuRegion).first;
-        final region = tester.widget<AppContextMenuRegion>(finder);
-        final entries = region.menuBuilder(
-          tester.element(finder),
-          tester.getCenter(finder),
+        final linksReady = Completer<void>();
+        final fixture = await _pump(
+          tester,
+          pageShape: pageShape,
+          windowLinks: false,
+          linksReady: linksReady.future,
         );
-        final deferred = entries.singleWhere(
-          (entry) => entry.deferredEntry != null,
-        );
-        final resolved = await tester.runAsync(() => deferred.deferredEntry!);
+        await _openHeadingMenu(tester);
 
-        expect(resolved?.label, 'מעבר למקור: ברכות ב.');
+        final source = find.textContaining('מעבר למקור: ברכות');
+        final siblings = find.textContaining('מפרשים נוספים על ברכות');
+        expect(source, findsNothing);
+        expect(siblings, findsNothing);
+        linksReady.complete();
+        await tester.pumpAndSettle();
+
+        expect(source, findsOneWidget);
+        expect(siblings, findsOneWidget);
+        await tester.tap(siblings);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('ריטב״א'), findsOneWidget);
+        expect(fixture.repository.siblingSources, [(title: 'ברכות', index: 9)]);
       });
 
       testWidgets('תפריט פסקה רגילה ממשיך להציג את המקור של אותה פסקה', (
@@ -78,6 +90,19 @@ void main() {
       });
     });
   }
+}
+
+Future<void> _openHeadingMenu(WidgetTester tester) async {
+  final center = tester.getCenter(find.byType(AppContextMenuRegion).first);
+  final gesture = await tester.createGesture(
+    kind: PointerDeviceKind.mouse,
+    buttons: kSecondaryButton,
+  );
+  await gesture.addPointer(location: center);
+  addTearDown(gesture.removePointer);
+  await gesture.down(center);
+  await gesture.up();
+  await tester.pumpAndSettle();
 }
 
 const _content = [
@@ -109,10 +134,11 @@ Future<_Fixture> _pump(
   double textScale = 1,
   bool processSelections = false,
   bool windowLinks = true,
+  Future<void>? linksReady,
 }) async {
   await tester.binding.setSurfaceSize(Size(width, 700));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final repository = _Repository();
+  final repository = _Repository(linksReady);
   final book = TextBook(title: 'רשב"א על ברכות');
   final bloc = _RecordingBloc(
     TextBookLoaded(
@@ -253,7 +279,11 @@ class _RecordingBloc extends TextBookBloc {
 }
 
 class _Repository implements TextBookRepository {
+  _Repository(this.linksReady);
+
+  final Future<void>? linksReady;
   final calls = <({int start, int end})>[];
+  final siblingSources = <({String title, int index})>[];
 
   @override
   Future<List<Link>> getBookLinksInRange(
@@ -263,9 +293,33 @@ class _Repository implements TextBookRepository {
     Iterable<String>? targetBookTitles,
   }) async {
     calls.add((start: startIndex, end: endIndex));
+    if (linksReady case final ready?) await ready;
     return [
       for (final MapEntry(key: line, value: links) in _sources().entries)
         if (line >= startIndex + 1 && line <= endIndex + 1) ...links,
+    ];
+  }
+
+  @override
+  Future<List<Link>> getSiblingCommentaries({
+    required String sourceBookTitle,
+    required int? sourceCategoryId,
+    required int sourceLineIndex,
+    required String currentBookTitle,
+    required int? currentCategoryId,
+    BookSource sourceBookSource = BookSource.official,
+    BookSource currentBookSource = BookSource.official,
+    bool requireExactLine = false,
+  }) async {
+    siblingSources.add((title: sourceBookTitle, index: sourceLineIndex));
+    return [
+      Link(
+        heRef: 'ריטב״א',
+        index1: sourceLineIndex + 1,
+        path2: 'ריטב״א',
+        index2: 10,
+        connectionType: LinkTypes.commentary,
+      ),
     ];
   }
 

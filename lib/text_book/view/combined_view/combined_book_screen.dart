@@ -1577,36 +1577,29 @@ class _CombinedViewState extends State<CombinedView> {
       paragraphIndex,
       endIndex: section?.end,
     );
-    if (section != null) {
-      _prefetchParagraphCommentators(state, paragraphIndex);
-    }
-
-    final sourceLink = _siblingController.sourceLinkForLine(
-      state.linksByLine,
-      paragraphIndex + 1,
+    Link? displayedSourceLink;
+    final sourceEntries = _siblingController.buildSourceEntries(
+      linksByLine: state.linksByLine,
+      lineIndex: paragraphIndex + 1,
       lastLineIndex: section == null ? null : section.end + 1,
       queriedLinks: _paragraphCommentatorsCache.referenceLinks(
         state.book,
         paragraphIndex,
         endIndex: section?.end,
       ),
-    );
-    Link? displayedSourceLink;
-    final sourceEntry = _siblingController.buildSourceEntry(
-      sourceLink: sourceLink,
-      pendingLinks: sourceLink == null
-          ? _paragraphCommentatorsCache.pendingReferenceLinks(
-              state.book,
-              paragraphIndex,
-              endIndex: section?.end,
-            )
-          : null,
-      pendingLines: section == null
-          ? null
-          : (first: paragraphIndex + 1, last: section.end + 1),
+      pendingLinks: _paragraphCommentatorsCache.pendingReferenceLinks(
+        state.book,
+        paragraphIndex,
+        endIndex: section?.end,
+      ),
       displayProfile: state.commentaryDisplayProfile,
       maxFontSize: widget.textSize,
       onNavigate: (link) => openLinkTarget(link, _openTab),
+      onOpenAll: (link, commentators) => openLinkTarget(
+        link,
+        _openTab,
+        commentators: [state.book.title, ...commentators],
+      ),
       onSourceResolved: (link) => displayedSourceLink = link,
     );
 
@@ -1889,22 +1882,7 @@ class _CombinedViewState extends State<CombinedView> {
           canOpenLinksPane: canOpenLinksPane,
         ),
       ),
-      sourceEntries: [
-        ?sourceEntry,
-        ?_siblingController.buildEntry(
-          lineIndex: paragraphIndex,
-          sourceLink: sourceLink,
-          removeNikud: state.commentaryRemoveNikud,
-          removePunctuation: state.commentaryRemovePunctuation,
-          maxFontSize: widget.textSize,
-          onNavigate: (link) => openLinkTarget(link, _openTab),
-          onOpenAll: (link, commentators) => openLinkTarget(
-            link,
-            _openTab,
-            commentators: [state.book.title, ...commentators],
-          ),
-        ),
-      ],
+      sourceEntries: sourceEntries,
       dictionaryEntries: buildReaderDictionaryEntries(
         context: context,
         selectedText: sourceText,
