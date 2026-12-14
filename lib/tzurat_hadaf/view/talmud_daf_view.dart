@@ -29,6 +29,7 @@ import '../models/daf_reader_actions.dart';
 import '../repository/daf_divine_names.dart';
 import '../utils/daf_page_text_profile.dart';
 
+import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import 'package:otzaria/core/ui_snack.dart';
@@ -348,7 +349,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   void initState() {
     super.initState();
     _ready = context.read<TalmudDafBloc>().state as TalmudDafReady;
-    selection = _createSelection();
+    selection = _createSelection(() => _cache);
     if (Settings.isInitialized) {
       final saved = _preferenceKey == null
           ? null
@@ -407,11 +408,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     widget.commands?.reportVisibleNikud(found);
   }
 
-  DafSelectionController _createSelection() {
+  // העתקה ובחירה קוראות את העמוד המוצג במטמון, לא חישוב חדש שעלול להיות שונה.
+  DafSelectionController _createSelection(DafPageCache Function() cache) {
     final token = DafLoadToken();
+    final load = _pageLoader(token);
     final selection = DafSelectionController(
       length: _ready.pages.length,
-      loader: _pageLoader(token),
+      loader: (i) async => cache().peek(i)?.page ?? await load(i),
     )..addListener(_selectionChanged);
     _loadTokens[selection] = token;
     return selection;
@@ -445,7 +448,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   @override
   void didUpdateWidget(TalmudDafPager oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if ((oldWidget.textProfile != widget.textProfile ||
+    if ((!sameDafText(oldWidget.textProfile, widget.textProfile) ||
             oldWidget.divineNames != widget.divineNames) &&
         _cacheOrNull != null) {
       _replaceForTextProfile();
@@ -456,42 +459,75 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   void _replaceForTextProfile() {
     final pending = _pendingCache;
     if (pending != null) _discard(pending);
-    final next = _pendingCache = _createCache(_cache.style);
-    unawaited(_swapWhenReady(next));
+    _pendingCache = _createCache(_cache.style)..addListener(_pendingProgress);
+    _focusVisibleCache();
   }
 
-  Future<void> _swapWhenReady(DafPageCache next) async {
-    // ניווט בזמן ההמתנה משנה את העמודים הגלויים; ממתינים גם להם.
-    while (mounted && identical(_pendingCache, next)) {
-      final visible = _visiblePages;
-      next.focusRange(visible.first, visible.last, current: _ready.index);
-      if (visible.every((i) => next.peek(i) != null)) break;
-      try {
-        await Future.wait([for (final i in visible) next.get(i)]);
-      } catch (_) {
-        // שגיאת טעינה מוצגת מהמטמון החדש אחרי ההחלפה, כמו בכל עמוד.
-        break;
-      }
+  /// מחליף כשכל עמוד גלוי מוכן במטמון החדש או נכשל בו בטעינה.
+  void _pendingProgress() {
+    final next = _pendingCache;
+    if (next == null || !mounted) return;
+    if (_visiblePages.every(
+      (i) => next.peek(i) != null || next.errors.containsKey(i),
+    )) {
+      _swapCache(next);
     }
-    _swapCache(next);
   }
 
   void _swapCache(DafPageCache next) {
     if (!mounted || !identical(_pendingCache, next)) return;
     _pendingCache = null;
     final oldCache = _cache, oldSelection = selection;
+    next.removeListener(_pendingProgress);
     oldCache.removeListener(_prepared);
     oldSelection.removeListener(_selectionChanged);
     _retired.addAll([oldCache, oldSelection]);
+    final kept = _keptSelection(oldCache, oldSelection, next);
     setState(() {
       _cacheOrNull = next..addListener(_prepared);
-      selection = _createSelection();
+      selection = _createSelection(() => next);
     });
+    if (kept != null) {
+      for (final (page, data) in kept.pages) {
+        selection.register(page, data);
+      }
+      selection
+        ..begin(kept.anchor.page, kept.anchor.element, kept.anchor.offset)
+        ..extend(kept.extent.page, kept.extent.element, kept.extent.offset);
+    }
     // הדף הישן עדיין מצויר בפריים הזה; משחררים אחריו.
     WidgetsBinding.instance.addPostFrameCallback((_) => _discardRetired());
     _focusVisibleCache();
     _selectionChanged();
     _prepared();
+  }
+
+  /// הבחירה נשמרת רק כשאורכי הריצות בעמודי קצותיה לא השתנו; אחרת מתבטלת.
+  ({
+    DafTextPosition anchor,
+    DafTextPosition extent,
+    List<(int, DafPage)> pages,
+  })?
+  _keptSelection(
+    DafPageCache from,
+    DafSelectionController old,
+    DafPageCache to,
+  ) {
+    final anchor = old.anchor, extent = old.extent;
+    if (!old.hasSelection || anchor == null || extent == null) return null;
+    final pages = <(int, DafPage)>[];
+    for (final page in {anchor.page, extent.page}) {
+      final before = from.peek(page)?.page, after = to.peek(page)?.page;
+      if (before == null || after == null) return null;
+      for (var e = 0; e < before.elements.length; e++) {
+        final a = before.elements[e].runs, b = after.elements[e].runs;
+        for (var r = 0; r < a.length; r++) {
+          if (a[r].text.length != b[r].text.length) return null;
+        }
+      }
+      pages.add((page, after));
+    }
+    return (anchor: anchor, extent: extent, pages: pages);
   }
 
   /// ממתין לעמודים הגלויים; מטמון שהוחלף בזמן ההמתנה אינו נחשב כשל.
@@ -678,6 +714,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       indices.last,
       current: _ready.index,
     );
+    _pendingProgress();
   }
 
   void _onState(BuildContext context, TalmudDafState state) {
@@ -847,7 +884,11 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     try {
       final text =
           await (widget.copyText?.call(selection) ?? selection.selectedText());
-      if (text.isNotEmpty) await Clipboard.setData(ClipboardData(text: text));
+      if (text.isNotEmpty) {
+        await Clipboard.setData(
+          ClipboardData(text: withoutDivineNameJoiners(text)),
+        );
+      }
     } catch (_) {
       if (mounted) UiSnack.showError(CommonMessages.loadFailed);
     }
@@ -861,8 +902,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     return () async {
       if (revision != _sourceRevision) return null;
       try {
-        final text =
-            await (copyText?.call(selection) ?? selection.selectedText());
+        final text = withoutDivineNameJoiners(
+          await (copyText?.call(selection) ?? selection.selectedText()),
+        );
         if (text.trim().isEmpty) return null;
         return (
           plainText: text,

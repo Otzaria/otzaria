@@ -83,12 +83,12 @@ class DafReaderCommands extends ChangeNotifier {
 
   bool _visibleNikud = false;
 
-  /// האם יש ניקוד או טעמים בעמודים הגלויים.
+  /// האם היה ניקוד או טעמים בעמוד גלוי; נשאר כך, כדי שהסרגל לא יקפוץ בדפדוף.
   bool get visibleNikud => _visibleNikud;
 
   void reportVisibleNikud(bool found) {
-    if (_visibleNikud == found) return;
-    _visibleNikud = found;
+    if (!found || _visibleNikud) return;
+    _visibleNikud = true;
     _scheduleReport();
   }
 

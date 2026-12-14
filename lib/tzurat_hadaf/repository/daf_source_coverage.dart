@@ -337,7 +337,6 @@ Future<String> coveredDafSelectionText(
   DafSourceProtectionResolver? resolve,
   BookProtection baseProtection = BookProtection.none,
   TextBook? selectedBook,
-  Future<DafPage> Function(DafPage stored)? display,
 }) async {
   final ends = selection.ordered;
   if (ends == null || !selection.hasSelection) return '';
@@ -346,8 +345,9 @@ Future<String> coveredDafSelectionText(
   if (selectedBook != null) await policy.includeSelectedBook(selectedBook);
   final loaded = <int, DafPage>{}, shown = <int, DafPage>{};
   for (var p = a.page; p <= b.page; p++) {
-    final stored = loaded[p] = await loader(p);
-    shown[p] = await display?.call(stored) ?? stored;
+    loaded[p] = await loader(p);
+    // הטקסט נלקח מהעמודים שהבחירה רואה; העמוד השמור לבדיקת המקורות.
+    shown[p] = await selection.loader(p);
   }
   final snapshot = DafSelectionController(
     length: selection.length,

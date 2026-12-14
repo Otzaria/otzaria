@@ -221,10 +221,6 @@ void main() {
       selection,
       (_) async => stored,
       c,
-      display: (page) async => applyDafTextProfile(
-        page,
-        const TextDisplayProfile(nikud: MarkVisibility.hide),
-      ),
       resolve: (s) async {
         calls.add(s.bookId);
         return BookProtection.none;

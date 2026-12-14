@@ -147,7 +147,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   List<DafTextSource> _sources = const [];
   Set<String> _linkTypes = const {};
   Future<List<Link>>? _commentaryLinks;
-  TextDisplayProfile? _bodyProfile;
 
   @override
   void initState() {
@@ -482,7 +481,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       source,
       source.pages(location.tract),
     );
-    final shownProfile = _bodyProfile;
     final text = await coveredDafSelectionText(
       selection,
       loader,
@@ -491,13 +489,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       baseProtection: state is TextBookLoaded
           ? state.protection
           : BookProtection.none,
-      display: shownProfile == null
-          ? null
-          : (page) => prepareDafPageText(
-              page,
-              shownProfile,
-              names: DafDivineNamesRepository.instance,
-            ),
     );
     if (state is! TextBookLoaded) return text;
     // מה שהתצוגה הסירה אינו חוזר; פרופיל ההעתקה מסיר רק מה שנותר.
@@ -769,14 +760,17 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         );
         final tab = widget.tab;
         if (tab == null) return readerWith(null);
-        final reader =
-            BlocSelector<TextBookBloc, TextBookState, TextDisplayProfile?>(
-              bloc: tab.bloc,
-              selector: (state) => _bodyProfile = state is TextBookLoaded
-                  ? state.bodyDisplayProfile
-                  : _bodyProfile,
-              builder: (_, profile) => readerWith(profile),
-            );
+        // מצב שאינו טעון אינו מחליף פרופיל: הבונה מקבל את המצב הטעון האחרון.
+        final reader = BlocBuilder<TextBookBloc, TextBookState>(
+          bloc: tab.bloc,
+          buildWhen: (previous, current) =>
+              current is TextBookLoaded &&
+              (previous is! TextBookLoaded ||
+                  previous.bodyDisplayProfile != current.bodyDisplayProfile),
+          builder: (_, state) => readerWith(
+            state is TextBookLoaded ? state.bodyDisplayProfile : null,
+          ),
+        );
         final settings = context.read<SettingsBloc>().state;
         return AdaptiveSidePane(
           isOpen: _paneOpen,

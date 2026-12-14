@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_divine_names.dart';
@@ -225,6 +226,167 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(app(commands: commands));
     await settle(tester);
+    expect(commands.visibleNikud, isTrue);
+  });
+
+  testWidgets('copy and drag leave no word joiner of a substituted name', (
+    tester,
+  ) async {
+    const line = 'אָמַר שַׁדַּי אָמַר';
+    source = _VocalizedSource(withSource: true, line: line);
+    final names = DafDivineNamesRepository(
+      spans: (_) async =>
+          (DivineNameSpansBuilder()..add(0, 6, 13, DivineNameKind.shaddai))
+              .build(),
+      lines: (_, lines) async => {for (final l in lines) l: line},
+    );
+    await tester.pumpWidget(
+      app(
+        textProfile: const TextDisplayProfile(
+          divineNames: DivineNamesDisplay.substitute,
+        ),
+        divineNames: names,
+      ),
+    );
+    await settle(tester);
+    final page = tester.widget<DafPageView>(currentDafPageView(tester)).page;
+    final shown = page.page.elements.first.text;
+    expect(shown, contains(kDivineNameWordJoiner));
+    final box = tester.renderObject<RenderDafPage>(currentDafPageView(tester));
+    Offset point(int offset) {
+      final end = DafTextIndex.boundary(shown, offset + 1, after: true);
+      final r = page.boxesForRange(0, offset, end).first;
+      return box.localToGlobal(page.fromPage(r.center, box.size));
+    }
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.down(point(0));
+    await tester.pump();
+    await gesture.moveTo(point(shown.lastIndexOf('מ')));
+    await tester.pump();
+    await gesture.up();
+    await settle(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester);
+    expect(copied, 'אָמַר שַׁ-דַּי אָמַ');
+  });
+
+  testWidgets('a profile change the page does not use keeps the cache', (
+    tester,
+  ) async {
+    source = _VocalizedSource();
+    await tester.pumpWidget(
+      app(textProfile: const TextDisplayProfile(nikud: MarkVisibility.hide)),
+    );
+    await settle(tester);
+    final cache = pager(tester).cache;
+    await tester.pumpWidget(
+      app(
+        textProfile: const TextDisplayProfile(
+          nikud: MarkVisibility.hide,
+          anchorMarkers: MarkVisibility.hide,
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(pager(tester).cache, same(cache));
+  });
+
+  testWidgets('a far jump during a profile swap keeps the old pages shown', (
+    tester,
+  ) async {
+    source = _VocalizedSource(withSource: true);
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    final spans = Completer<DivineNameSpans>();
+    final names = DafDivineNamesRepository(
+      spans: (_) => spans.future,
+      lines: (_, lines) async => {for (final l in lines) l: _vocalizedLine},
+    );
+    await tester.pumpWidget(
+      app(
+        commands: commands,
+        textProfile: const TextDisplayProfile(nikud: MarkVisibility.hide),
+        divineNames: names,
+      ),
+    );
+    await settle(tester);
+    final old = pager(tester).cache;
+
+    await tester.pumpWidget(
+      app(
+        commands: commands,
+        textProfile: const TextDisplayProfile(
+          nikud: MarkVisibility.hide,
+          divineNames: DivineNamesDisplay.substitute,
+        ),
+        divineNames: names,
+      ),
+    );
+    await settle(tester);
+    commands.lastPage();
+    await settle(tester);
+    expect(pager(tester).cache, same(old));
+    expect(find.byType(LoadingIndicator), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    spans.complete(_elohimSpans());
+    await settle(tester);
+    final cache = pager(tester).cache;
+    expect(cache, isNot(same(old)));
+    expect(
+      cache.peek(cache.current)?.page.elements.first.runs.single.text,
+      'יקוק אלקים',
+    );
+  });
+
+  testWidgets('a swap keeps the selection only where offsets are kept', (
+    tester,
+  ) async {
+    source = _VocalizedSource();
+    Future<void> show(TextDisplayProfile profile) async {
+      await tester.pumpWidget(app(textProfile: profile));
+      await settle(tester);
+    }
+
+    await show(const TextDisplayProfile(holyName: HolyNameDisplay.asIs));
+    final current = pager(tester).cache.current;
+    pager(tester).selection
+      ..begin(current, 0, 0)
+      ..extend(current, 0, 6);
+    expect(await pager(tester).selection.selectedText(), 'יְהוָה');
+
+    await show(const TextDisplayProfile());
+    expect(pager(tester).selection.hasSelection, isTrue);
+    expect(await pager(tester).selection.selectedText(), 'יְקוָק');
+
+    await show(const TextDisplayProfile(nikud: MarkVisibility.hide));
+    expect(pager(tester).selection.hasSelection, isFalse);
+  });
+
+  test('the toolbar keeps the nikud button once a visible page had nikud', () {
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    commands.reportVisibleNikud(true);
+    commands.reportVisibleNikud(false);
     expect(commands.visibleNikud, isTrue);
   });
 
@@ -792,18 +954,19 @@ DivineNameSpans _elohimSpans() =>
     (DivineNameSpansBuilder()..add(0, 7, 15, DivineNameKind.elohim)).build();
 
 class _VocalizedSource extends FakeDafSource {
-  _VocalizedSource({this.withSource = false})
+  _VocalizedSource({this.withSource = false, this.line = _vocalizedLine})
     : super({
         'ברכות': ['ב-א', 'ב-ב', 'ג-א', 'ג-ב'],
       });
   final bool withSource;
+  final String line;
   @override
   Future<DafPage> load(DafPageRef ref) async {
     loads.add(ref);
     final data = pageJson(ref.tract, ref.page);
     ((data['els'] as List).first as Map)['runs'] = [
       [
-        _vocalizedLine,
+        line,
         <String>[],
         if (withSource) [0, 0],
       ],
