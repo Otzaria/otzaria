@@ -331,8 +331,8 @@ List<String> _clusters(String value) {
   return out;
 }
 
-// מקף, | ופסק עומד נשארים (בקורא הרגיל הם נעשים רווח), כדי לשמור על מספר המילים.
-final RegExp _markPart = RegExp('[^־|]+');
+// מקף, | ופסק נשארים (בקורא הרגיל הם נעשים רווח), כדי לשמור על מספר המילים.
+final RegExp _markPart = RegExp('[^־|׀]+');
 
 String _removeMarks(String value, TextDisplayProfile profile) {
   String part(String p) {

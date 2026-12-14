@@ -891,13 +891,18 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     return KeyEventResult.ignored;
   }
 
+  // מילה שכולה מצמד (פיסוק שהוסתר במקומו) יוצאת בלי הרווח הנוסף שלפניה.
+  static final _hiddenWord = RegExp(' $kDivineNameWordJoiner+(?= )');
+  String _copiedText(String text) =>
+      withoutDivineNameJoiners(text.replaceAll(_hiddenWord, ''));
+
   Future<void> _copy() async {
     try {
       final text =
           await (widget.copyText?.call(selection) ?? selection.selectedText());
       if (text.isNotEmpty) {
         await Clipboard.setData(
-          ClipboardData(text: withoutDivineNameJoiners(text)),
+          ClipboardData(text: _copiedText(text)),
         );
       }
     } catch (_) {
@@ -913,7 +918,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     return () async {
       if (revision != _sourceRevision) return null;
       try {
-        final text = withoutDivineNameJoiners(
+        final text = _copiedText(
           await (copyText?.call(selection) ?? selection.selectedText()),
         );
         if (text.trim().isEmpty) return null;

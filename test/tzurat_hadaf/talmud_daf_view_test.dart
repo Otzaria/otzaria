@@ -290,6 +290,59 @@ void main() {
     expect(copied, 'אָמַר שַׁ-דַּי אָמַ');
   });
 
+  testWidgets('copy of a hidden standalone dash has one space', (
+    tester,
+  ) async {
+    const line = 'אָמַר – רָבָא אָמַר';
+    source = _VocalizedSource(withSource: true, line: line);
+    await tester.pumpWidget(
+      app(
+        textProfile: const TextDisplayProfile(
+          punctuation: MarkVisibility.hide,
+        ),
+      ),
+    );
+    await settle(tester);
+    final page = tester.widget<DafPageView>(currentDafPageView(tester)).page;
+    final shown = page.page.elements.first.text;
+    expect(shown, contains(kDivineNameWordJoiner));
+    final box = tester.renderObject<RenderDafPage>(currentDafPageView(tester));
+    Offset point(int offset) {
+      final end = DafTextIndex.boundary(shown, offset + 1, after: true);
+      final r = page.boxesForRange(0, offset, end).first;
+      return box.localToGlobal(page.fromPage(r.center, box.size));
+    }
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.down(point(0));
+    await tester.pump();
+    await gesture.moveTo(point(shown.lastIndexOf('מ')));
+    await tester.pump();
+    await gesture.up();
+    await settle(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester);
+    expect(copied, 'אָמַר רָבָא אָמַ');
+  });
+
   testWidgets('a profile change the page does not use keeps the cache', (
     tester,
   ) async {

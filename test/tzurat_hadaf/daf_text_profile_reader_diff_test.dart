@@ -11,6 +11,7 @@ import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_divine_names.dart';
 import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart' as text;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
@@ -98,14 +99,34 @@ DafPage _page(List<DafRun> runs) => DafPage(
 
 String _norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-final _innerPunctuation = RegExp(r'(?<=\S)[,;!?\-—–](?=\S)');
+/// פיסוק שהקורא הופך לרווח (punctuationSeparatesWords; `.`/`:` בסוגריים נשארים).
+String _separated(String s) {
+  final out = StringBuffer();
+  var depth = 0;
+  for (var i = 0; i < s.length; i++) {
+    final c = s.codeUnitAt(i);
+    if (c == 0x28) depth++;
+    if (c == 0x29 && depth > 0) depth--;
+    final separates =
+        i > 0 &&
+        i + 1 < s.length &&
+        text.isRemovablePunctuationUnit(c) &&
+        !(depth > 0 && (c == 0x2E || c == 0x3A)) &&
+        text.punctuationSeparatesWords(
+          s.codeUnitAt(i - 1),
+          s.codeUnitAt(i + 1),
+        );
+    out.write(separates ? ' ' : s[i]);
+  }
+  return out.toString();
+}
 
 /// ההבדלים המכוונים, לשמירת מספר המילים: מקף, פסק עומד ופיסוק בין אותיות נשארים
 /// (הקורא הופך אותם לרווח). מצמד בלתי נראה מוסר משני הצדדים, כמו בהעתקה.
 String _withoutIntended(String fixed, TextDisplayProfile p) {
   var s = withoutDivineNameJoiners(fixed);
   if (p.removeTeamim) s = s.replaceAll('־', ' ');
-  if (p.removePunctuation) s = s.replaceAll(_innerPunctuation, ' ');
+  if (p.removePunctuation) s = _separated(s);
   return _norm(s)
       .split(' ')
       .where((w) => !(p.removeTeamim && (w == '׀' || w == '|')))

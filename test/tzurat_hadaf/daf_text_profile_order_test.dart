@@ -167,7 +167,11 @@ void main() {
 
   test('מקף נשאר ושאר הסימנים נמחקים מכל חלק', () {
     final page = _page(const [
-      DafRun('עַל־הָאָֽרֶץ׃ וְהָאָ֗רֶץ ׀ הָיְתָ֥ה', [], DafRunSource(0, 0)),
+      DafRun(
+        'עַל־הָאָֽרֶץ׃ וְהָאָ֗רֶץ ׀ הָיְתָ֥ה כִּֽי|הוּא אֱלֹהִ֤ים׀',
+        [],
+        DafRunSource(0, 0),
+      ),
     ]);
     const marks = TextDisplayProfile(
       nikud: MarkVisibility.hide,
@@ -175,7 +179,7 @@ void main() {
       holyName: HolyNameDisplay.asIs,
     );
     expect(_texts(applyDafTextProfile(page, marks)), [
-      'על־הארץ והארץ ׀ היתה',
+      'על־הארץ והארץ ׀ היתה כי|הוא אלהים׀',
     ]);
   });
 
