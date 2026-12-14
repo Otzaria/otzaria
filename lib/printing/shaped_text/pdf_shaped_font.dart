@@ -78,10 +78,9 @@ class PdfShapedFont extends PdfFont {
   /// Only what a document actually used goes into the text layer.
   final Map<int, String> _glyphText = {};
 
-  /// Set immediately before a `drawString` call and read back by [putText].
-  /// `drawString` calls `putText` synchronously on the same isolate, so no
-  /// other emission can interleave.
-  _PendingLine? _pending;
+  /// Filled immediately before a `drawTextSpans` call and read back in order
+  /// by [putText], which it calls synchronously.
+  final List<_PendingLine> _pending = [];
 
   /// Runs already attributed in [_glyphText]. The shaper caches runs, so the
   /// same word arrives as the same object every time it is drawn.
@@ -196,39 +195,66 @@ class PdfShapedFont extends PdfFont {
     required double y,
     required double fontSize,
     PdfTextRenderingMode mode = PdfTextRenderingMode.fill,
-    double rise = 0,
+  }) => drawShapedSpans(
+    canvas,
+    [
+      ShapedSpan(this, fontSize, runs),
+    ],
+    y: y,
+    mode: mode,
+  );
+
+  /// Draws [spans] (runs of possibly different fonts, sizes and rises, such as
+  /// a line with its reference marks) as one text object, in the order given.
+  static void drawShapedSpans(
+    PdfGraphics canvas,
+    List<ShapedSpan> spans, {
+    required double y,
+    PdfTextRenderingMode mode = PdfTextRenderingMode.fill,
   }) {
-    final first = runs.indexWhere((placed) => placed.run.isNotEmpty);
-    if (first < 0) {
+    final drawn = [
+      for (final span in spans)
+        if (span.runs.any((placed) => placed.run.isNotEmpty)) span,
+    ];
+    if (drawn.isEmpty) {
       return;
     }
-    for (final placed in runs) {
-      _recordGlyphText(placed.run);
-    }
-
-    final originX = runs[first].x;
-    final glyphScale = _pdfGlyphSpace / fontSize;
-    final line = _PendingLine(
-      [
-        for (final placed in runs.skip(first))
-          (placed.run, (placed.x - originX) * glyphScale),
-      ],
-      fontSize: fontSize,
-      rise: rise,
-    );
-    _pending = line;
+    final textSpans = <PdfTextSpan>[];
+    double? originX;
     try {
-      canvas.drawString(
-        this,
-        fontSize,
-        '',
-        originX,
-        y,
-        mode: mode,
-        rise: line.initialRise,
-      );
+      for (final span in drawn) {
+        final font = span.font;
+        final runs = span.runs.where((placed) => placed.run.isNotEmpty);
+        for (final placed in runs) {
+          font._recordGlyphText(placed.run);
+        }
+        final spanX = runs.first.x;
+        originX ??= spanX;
+        final glyphScale = _pdfGlyphSpace / span.fontSize;
+        final line = _PendingLine(
+          [
+            for (final placed in runs)
+              (placed.run, (placed.x - spanX) * glyphScale),
+          ],
+          fontSize: span.fontSize,
+          rise: span.rise,
+        );
+        font._pending.add(line);
+        textSpans.add(
+          PdfTextSpan(
+            font,
+            span.fontSize,
+            '',
+            x: spanX - originX,
+            rise: line.initialRise,
+          ),
+        );
+      }
+      canvas.drawTextSpans(textSpans, originX!, y, mode: mode);
     } finally {
-      _pending = null;
+      for (final span in drawn) {
+        span.font._pending.clear();
+      }
     }
   }
 
@@ -236,9 +262,8 @@ class PdfShapedFont extends PdfFont {
   /// strings itself) the text is shaped here, correct only if not reordered.
   @override
   void putText(PdfStream stream, String text) {
-    final pending = _pending;
-    if (pending != null) {
-      _writeLine(stream, pending);
+    if (_pending.isNotEmpty) {
+      _writeLine(stream, _pending.removeAt(0));
       return;
     }
     final run = _shapeForMetrics(text);
@@ -299,9 +324,9 @@ class PdfShapedFont extends PdfFont {
       }
     }
     closeHex();
-    // Whatever is drawn next may not set its own rise.
-    if (rise != 0) {
-      stream.putString(']TJ 0 Ts [');
+    // Back to the rise the caller set: the next span or text compares with it.
+    if (rise != line.initialRise) {
+      stream.putString(']TJ ${_formatRise(line.initialRise)} Ts [');
     }
   }
 
@@ -550,6 +575,18 @@ class PlacedShapedRun {
 
   final ShapedRun run;
   final double x;
+}
+
+/// Runs of one font, size and rise for [PdfShapedFont.drawShapedSpans].
+class ShapedSpan {
+  const ShapedSpan(this.font, this.fontSize, this.runs, {this.rise = 0});
+
+  final PdfShapedFont font;
+  final double fontSize;
+  final List<PlacedShapedRun> runs;
+
+  /// The raise of the whole span above the baseline, in user space units.
+  final double rise;
 }
 
 class _PendingLine {

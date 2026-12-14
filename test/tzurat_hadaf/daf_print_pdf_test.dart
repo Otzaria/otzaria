@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
@@ -111,7 +112,10 @@ void main() {
         final text = (await _texts(pdf)).single;
         expect(text, contains('ברכות · דף ב.'));
         expect(text, contains('קורין את שמע בערבין'));
-        // שורה עם אות הפניה מוגבהת (Ts): הטקסט רציף ובסדר, והאות באותה שורה.
+        // שורה עם אות הפניה מוגבהת (Ts): pdftotext משאיר את האות במקומה; pdfium
+        // מוציא אובייקט מוגבה לקצה השורה, אבל השורה נשארת אחת ובסדר.
+        String flat(String text) => text.replaceAll(RegExp(r'\s'), '');
+        const inline = ['למהאמרוחכמיםאעדחצותכדילהרחיק', 'דכתיבאבשכבךובקומך'];
         final line = text
             .split(RegExp(r'[\r\n]+'))
             .singleWhere((l) => l.contains('עד חצות כדי להרחיק'));
@@ -120,6 +124,20 @@ void main() {
           line.replaceAll('למה אמרו חכמים עד חצות כדי להרחיק', ''),
           contains('א'),
         );
+        final which = await Process.run('which', ['pdftotext']);
+        if (which.exitCode == 0) {
+          final file = File('${temp.path}/marks.pdf')..writeAsBytesSync(pdf);
+          final out = await Process.run('pdftotext', [
+            '-enc',
+            'UTF-8',
+            file.path,
+            '-',
+          ], stdoutEncoding: utf8);
+          file.deleteSync();
+          for (final line in inline) {
+            expect(flat(out.stdout as String), contains(line));
+          }
+        }
         expect(text, contains('עמוד 1 מתוך 1'));
       });
     },
@@ -204,7 +222,11 @@ void main() {
           pages: pages,
           selected: [0],
           loader: (i) async => load(i),
-          style: style,
+          // קורא כהה: התמונה מודפסת בכל זאת בנייר לבן ודיו שחור.
+          style: style.copyWith(
+            paper: const Color(0xff000000),
+            ink: const Color(0xffffffff),
+          ),
           layout: DafBookLayout.single,
           format: PdfPageFormat.a5,
           dpi: 36,
@@ -215,6 +237,22 @@ void main() {
         final rasterRaw = latin1.decode(raster);
         expect(rasterRaw, matches(r'/Subtype\s*/Image'));
         expect(rasterRaw, isNot(contains('/FontFile3')));
+        final doc = await rx.PdfDocument.openData(raster);
+        final image = (await doc.pages.first.render(
+          width: 420,
+          height: 595,
+          backgroundColor: 0xff808080,
+        ))!;
+        final px = image.pixels;
+        var white = 0, black = 0;
+        for (var i = 0; i < px.length; i += 4) {
+          if (px[i] > 225 && px[i + 1] > 225 && px[i + 2] > 225) white++;
+          if (px[i] < 80 && px[i + 1] < 80 && px[i + 2] < 80) black++;
+        }
+        image.dispose();
+        await doc.dispose();
+        expect(white, greaterThan(black));
+        expect(black, greaterThan(0));
       });
     },
   );

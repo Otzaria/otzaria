@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:opentype_shaper/opentype_shaper.dart';
 import 'package:otzaria/printing/shaped_text/pdf_shaped_font.dart';
+import 'package:otzaria/printing/shaped_text/shaped_text_layout.dart';
 import 'package:otzaria/printing/shaped_text/shaper_font_scope.dart';
 import 'package:pdf/pdf.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
@@ -11,27 +14,22 @@ import '../repository/talmud_daf_fonts.dart';
 /// קובצי הגופן של משפחה כפי שהקורא רשם אותה; null כשאינה ידועה.
 typedef DafFontFacesResolver = Future<List<Uint8List>?> Function(String family);
 
-/// גופני האפליקציה מ-pubspec, שהקורא נופל אליהם כשנכס של צורת הדף לא נטען.
-const _appFamilies = <String, List<String>>{
-  TalmudDafFontLoader.appSquareFamily: [
-    'fonts/FrankRuehlCLM-Medium.ttf',
-    'fonts/FrankRuehlCLM-Bold.ttf',
-  ],
-  TalmudDafFontLoader.appRashiFamily: [
-    'packages/otzaria_mekorot/Mekorot-Light.ttf',
-    'packages/otzaria_mekorot/Mekorot-Bold.ttf',
-  ],
-};
-
+/// קובצי המשפחה [family]: שנרשמו לקורא, או משפחת האפליקציה לפי FontManifest.
 Future<List<Uint8List>?> resolveDafPrintFaces(String family) async {
   final registered = TalmudDafFontLoader.registeredFaces(family);
   if (registered != null) return registered;
-  final assets = _appFamilies[family];
-  if (assets == null) return null;
   try {
+    final manifest =
+        jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+    final entry = manifest.cast<Map<String, dynamic>>().firstWhere(
+      (e) => e['family'] == family,
+      orElse: () => const {},
+    );
+    final fonts = entry['fonts'] as List?;
+    if (fonts == null) return null;
     return [
-      for (final asset in assets)
-        (await rootBundle.load(asset)).buffer.asUint8List(),
+      for (final font in fonts.cast<Map<String, dynamic>>())
+        (await rootBundle.load(font['asset'] as String)).buffer.asUint8List(),
     ];
   } catch (_) {
     return null;
@@ -140,18 +138,8 @@ bool _isIgnorable(int c) =>
     (c >= 0xFE00 && c <= 0xFE0F) ||
     c == 0xFEFF;
 
-bool _isRtlText(String text) {
-  for (final c in text.runes) {
-    if ((c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF)) {
-      return true;
-    }
-    if ((c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A)) return false;
-  }
-  return true;
-}
-
-bool _covers(ShapedRun run, int first, int last) {
-  for (var i = first; i <= last; i++) {
+bool _covers(ShapedRun run) {
+  for (var i = 0; i < run.glyphCount; i++) {
     if (run.glyphId(i) == 0) return false;
   }
   return true;
@@ -229,7 +217,7 @@ Future<DafVectorPagePlan> planDafVectorPage(
       final face = _pickWeight(faces, run.fontWeight.value);
       final rise = run.rise;
       for (final segment in _segments(run)) {
-        final rtl = _isRtlText(segment.text);
+        final rtl = ShapedTextLayout.strongDirection(segment.text) ?? true;
         final shaped = face.shaper.shape(segment.text, rtl: rtl);
         for (final unit in _units(run, segment, shaped)) {
           final text = segment.text.substring(
@@ -249,7 +237,7 @@ Future<DafVectorPagePlan> planDafVectorPage(
             unit.start - segment.start,
             text,
           );
-          if (!_covers(glyphs, 0, glyphs.glyphCount - 1)) {
+          if (!_covers(glyphs)) {
             if (text.trim().isEmpty) continue;
             final fallback = await _fallback(fonts, run, text, rtl);
             if (fallback == null) {
@@ -292,7 +280,7 @@ Future<(_Face, ShapedRun)?> _fallback(
     if (faces == null) continue;
     final face = _pickWeight(faces, run.fontWeight.value);
     final shaped = face.shaper.shape(text, rtl: rtl);
-    if (shaped.isNotEmpty && _covers(shaped, 0, shaped.glyphCount - 1)) {
+    if (shaped.isNotEmpty && _covers(shaped)) {
       return (face, shaped);
     }
   }
@@ -416,21 +404,20 @@ void paintDafVectorPage(
       groups.add(line.glyphs.sublist(start, end));
       start = end;
     }
-    // pdfium מוציא אובייקט מוגבה לקצה השורה ושובר אותה אם הוא בין חלקיה;
-    // כשהסימנים אחרונים, טקסט השורה נשאר רציף ובסדר.
-    final ordered = [
-      ...groups.where((g) => g.first.rise == 0),
-      ...groups.where((g) => g.first.rise != 0),
-    ];
-    for (final group in ordered) {
-      group.first.face.pdf.drawShapedRuns(
-        canvas,
-        [for (final placed in group) PlacedShapedRun(placed.run, placed.x)],
-        y: 0,
-        fontSize: group.first.fontSize,
-        rise: group.first.rise,
-      );
-    }
+    // אובייקט טקסט אחד לשורה; סימן מוגבה בין חלקיה שובר אותה ב-pdfium, ולכן
+    // הסימנים אחרונים בזרם (pdftotext ממקם אותם לפי מיקומם).
+    PdfShapedFont.drawShapedSpans(canvas, [
+      for (final group in [
+        ...groups.where((g) => g.first.rise == 0),
+        ...groups.where((g) => g.first.rise != 0),
+      ])
+        ShapedSpan(
+          group.first.face.pdf,
+          group.first.fontSize,
+          [for (final placed in group) PlacedShapedRun(placed.run, placed.x)],
+          rise: group.first.rise,
+        ),
+    ], y: 0);
     canvas.restoreContext();
   }
   canvas.restoreContext();
