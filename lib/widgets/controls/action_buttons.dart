@@ -301,7 +301,11 @@ class ActionButton extends StatelessWidget {
       if (textAlign == TextAlign.center) {
         return _plain(
           onPressed: onPressed,
-          child: _CenteredButtonContent(text: text, leading: leading),
+          child: _CenteredButtonContent(
+            text: text,
+            leading: leading,
+            maxLines: maxLines,
+          ),
           style: style,
         );
       }
@@ -327,10 +331,12 @@ class ActionButton extends StatelessWidget {
 class _CenteredButtonContent extends StatelessWidget {
   final String text;
   final Widget leading;
+  final int? maxLines;
 
   const _CenteredButtonContent({
     required this.text,
     required this.leading,
+    required this.maxLines,
   });
 
   @override
@@ -340,7 +346,14 @@ class _CenteredButtonContent extends StatelessWidget {
         Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: _BalancedText(text, textAlign: TextAlign.center),
+            child: maxLines == null
+                ? _BalancedText(text, textAlign: TextAlign.center)
+                : Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    maxLines: maxLines,
+                    overflow: TextOverflow.ellipsis,
+                  ),
           ),
         ),
         Positioned.fill(
@@ -363,16 +376,12 @@ class _BalancedText extends StatelessWidget {
   final String text;
   final TextAlign textAlign;
 
-  const _BalancedText(
-    this.text, {
-    this.textAlign = TextAlign.start,
-  });
+  const _BalancedText(this.text, {this.textAlign = TextAlign.start});
 
   @override
   Widget build(BuildContext context) {
-    final effectiveStyle = DefaultTextStyle.of(
-      context,
-    ).style.copyWith(inherit: true);
+    final effectiveStyle = DefaultTextStyle.of(context).style
+        .copyWith(inherit: true);
     final textDir = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
