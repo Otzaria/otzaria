@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:otzaria/work_status/work_status_cubit.dart';
-import 'package:otzaria/core/windowing/app_drag_to_move_area.dart';
 import 'package:otzaria/work_status/work_status_title_chips.dart';
 import 'package:otzaria/work_status/work_status_item.dart';
 import 'package:otzaria/navigation/view/tab_background_painter.dart';
@@ -355,10 +354,7 @@ void main() {
         'only while the name is shown (PR #7041)', (tester) async {
       final workspaceBloc = blocOf([study, lesson]);
       await pump(tester, workspaceBloc: workspaceBloc);
-      final separator = find.descendant(
-        of: find.byKey(nameKey),
-        matching: find.byType(VerticalDivider),
-      );
+      final separator = find.byType(VerticalDivider);
       expect(separator, findsOneWidget);
       final cs = Theme.of(tester.element(find.byKey(nameKey))).colorScheme;
       expect(
@@ -426,16 +422,38 @@ void main() {
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-    testWidgets('the whole bar height around the name drags the window', (
-      tester,
-    ) async {
+    testWidgets('the "+" icon and the name are one button: one hover and '
+        'press surface that opens the switcher (PR #7041)', (tester) async {
       await pump(tester, workspaceBloc: blocOf([study, lesson]));
-      final drag = find.descendant(
-        of: find.byKey(nameKey),
-        matching: find.byType(AppDragToMoveArea),
+      final pill = find.byKey(const ValueKey('title-bar-workspace-switch'));
+      expect(pill, findsOneWidget);
+      final icon = find.byIcon(FluentIcons.add_square_24_regular);
+      expect(icon, findsOneWidget, reason: 'no separate "+" button remains');
+      expect(find.descendant(of: pill, matching: icon), findsOneWidget);
+      expect(
+        find.descendant(of: pill, matching: find.byKey(nameKey)),
+        findsOneWidget,
       );
-      final bar = tester.getSize(find.byType(CustomTitleBar));
-      expect(tester.getSize(drag).height, bar.height);
+      expect(tester.widget<TextButton>(pill).onPressed, isNotNull);
+      // באותו גובה ובאותה צורה של כפתורי הסרגל שלידו.
+      final history = find.ancestor(
+        of: find.byIcon(FluentIcons.history_24_regular),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.getSize(pill).height, tester.getSize(history).height);
+      expect(
+        tester.widget<TextButton>(pill).style!.shape!.resolve({}),
+        AppTokens.roundedShape,
+      );
+      expect(
+        find
+            .ancestor(of: pill, matching: find.byType(Tooltip))
+            .evaluate()
+            .map(
+              (e) => (e.widget as Tooltip).message,
+            ),
+        contains(contains('נוכחי: עיון')),
+      );
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('a secondary window shows its own workspace name', (
@@ -453,6 +471,7 @@ void main() {
         'show no name', (tester) async {
       await pump(tester, workspaceBloc: blocOf([study]));
       expect(find.byKey(nameKey), findsNothing);
+      expect(find.byIcon(FluentIcons.add_square_24_regular), findsOneWidget);
 
       await pump(tester);
       expect(tester.takeException(), isNull);
@@ -464,6 +483,7 @@ void main() {
         size: const Size(500, 800),
       );
       expect(find.byKey(nameKey), findsNothing);
+      expect(find.byIcon(FluentIcons.add_square_24_regular), findsOneWidget);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('a medium window with many tabs and a status pill shows no '
