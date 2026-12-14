@@ -257,6 +257,9 @@ class TalmudDafRepository
   DafSquareFace squareFace(String tract) =>
       integrated?.squareFaces[tract] ?? DafSquareFace.vilna;
 
+  /// שם המהדורה של [tract]; null במסד עמודים עצמאי.
+  String? editionTitle(String tract) => integrated?.editionTitles[tract];
+
   /// הגופנים שהמהדורה של [tract] נושאת במסד, לפי השם שעמודיה מבקשים.
   Map<String, IntegratedFontFace> editionFonts(String tract) =>
       integrated?.fonts[tract] ?? const {};

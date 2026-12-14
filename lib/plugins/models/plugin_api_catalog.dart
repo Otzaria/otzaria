@@ -295,6 +295,31 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     '0.9.97',
     hasPermissionHint: true,
   ),
+  'reader.getFixedPageInfo': PluginApiMethod(
+    'reader.fixed_page',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
+  'reader.getFixedPagePages': PluginApiMethod(
+    'reader.fixed_page',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
+  'reader.goToFixedPage': PluginApiMethod(
+    'reader.fixed_page',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
+  'reader.setFixedPageView': PluginApiMethod(
+    'reader.fixed_page',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
+  'reader.getFixedPageLayout': PluginApiMethod(
+    'reader.fixed_page',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
   'reader.findTextOccurrences': PluginApiMethod(
     'reader.open',
     '0.9.95',

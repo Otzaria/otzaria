@@ -1,0 +1,258 @@
+import 'dart:math' as math;
+
+import 'package:otzaria/plugins/models/plugin_book_identity.dart';
+import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
+import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/tzurat_hadaf/models/fixed_page_session.dart';
+import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_layout_export.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+
+/// `reader.*FixedPage*`: מידע, ניווט ופריסה של צורת הדף בחלונית הקריאה.
+/// טקסט הריצות עובר את הגנת המקורות של העתקה (fixedPageTextRelease).
+class PluginFixedPageApi {
+  PluginFixedPageApi(this._readingPane);
+
+  final OpenedTab? Function() _readingPane;
+
+  static const eventTopic = 'reader.fixedPageChanged';
+  static const maxPagesPerCall = 500;
+  static const defaultPagesPerCall = 100;
+
+  static Never _invalid(String detail) =>
+      throw Exception('error.invalid_params: $detail');
+
+  Future<dynamic> handle(String action, Map<String, dynamic> args) async {
+    final pane = _readingPane();
+    final tab = pane is TextBookTab ? pane : null;
+    switch (action) {
+      case 'getFixedPageInfo':
+        return infoJson(tab);
+      case 'getFixedPagePages':
+        return _pages(_ready(tab), args);
+      case 'goToFixedPage':
+        return _goTo(_ready(tab), args);
+      case 'setFixedPageView':
+        return _setView(tab, args);
+      case 'getFixedPageLayout':
+        return _layout(_ready(tab), args);
+    }
+    throw Exception('error.unknown_method: Unknown method: reader.$action');
+  }
+
+  static FixedPageReaderSession _ready(TextBookTab? tab) {
+    final state = tab?.bloc.state;
+    if (state is! TextBookLoaded || !state.showFixedPageView) {
+      throw Exception('error.unsupported: The fixed page view is not active');
+    }
+    final session = FixedPageReaderSession.forTab(tab);
+    if (session == null || !session.isReady) {
+      throw Exception('error.unavailable: The fixed page is still loading');
+    }
+    return session;
+  }
+
+  static Map<String, dynamic> pageJson(FixedPageReaderSession session, int i) {
+    final entry = session.entry(i);
+    final position = TalmudDafPosition.fromStem(entry.stem);
+    return {
+      'index': entry.index,
+      'stem': entry.stem,
+      'label': entry.label,
+      'daf': position?.daf,
+      'amud': position == null ? null : (position.isAmudBet ? 'b' : 'a'),
+    };
+  }
+
+  static Map<String, dynamic>? editionJson(FixedPageReaderSession session) {
+    final edition = session.edition;
+    if (edition == null) return null;
+    return {
+      'id': edition.id,
+      'name': edition.name,
+      'volume': edition.volume,
+      'rendererVersion': kDafRendererVersion,
+      'maxPageFormatVersion': kDafMaxPageFormatVersion,
+    };
+  }
+
+  /// מצב צורת הדף בלשונית [tab]; גם תוכן האירוע `reader.fixedPageChanged`.
+  static Map<String, dynamic> infoJson(TextBookTab? tab) {
+    final state = tab?.bloc.state;
+    final loaded = state is TextBookLoaded ? state : null;
+    final active = loaded?.showFixedPageView ?? false;
+    final session = active ? FixedPageReaderSession.forTab(tab) : null;
+    final ready = session != null && session.isReady;
+    final book = tab?.book;
+    return {
+      'available':
+          active ||
+          (loaded != null && TalmudDafAvailability.supports(loaded.book)),
+      'active': active,
+      'ready': ready,
+      'bookId': book?.title,
+      'bookUid': book == null ? null : PluginBookIdentity.uidOf(book),
+      'id': book?.id,
+      'type': book == null ? null : PluginBookIdentity.typeOf(book),
+      'source': book == null ? null : PluginBookIdentity.sourceOf(book),
+      'edition': ready ? editionJson(session) : null,
+      'pageCount': ready ? session.volume!.pages.length : 0,
+      'currentPage': ready ? pageJson(session, session.currentIndex) : null,
+      'visiblePages': ready
+          ? [for (final i in session.visibleIndices) pageJson(session, i)]
+          : const [],
+    };
+  }
+
+  static int? _int(Object? value) =>
+      value is num && value.isFinite && value == value.truncateToDouble()
+      ? value.toInt()
+      : null;
+
+  Map<String, dynamic> _pages(
+    FixedPageReaderSession session,
+    Map<String, dynamic> args,
+  ) {
+    final offset = args.containsKey('offset') ? _int(args['offset']) : 0;
+    if (offset == null || offset < 0) {
+      _invalid('offset must be a non-negative integer');
+    }
+    final limit = args.containsKey('limit')
+        ? _int(args['limit'])
+        : defaultPagesPerCall;
+    if (limit == null || limit < 1 || limit > maxPagesPerCall) {
+      _invalid('limit must be an integer from 1 to $maxPagesPerCall');
+    }
+    final total = session.volume!.pages.length;
+    final end = (offset + limit).clamp(0, total);
+    return {
+      'total': total,
+      'offset': offset,
+      'pages': [for (var i = offset; i < end; i++) pageJson(session, i)],
+      'hasMore': end < total,
+    };
+  }
+
+  /// העמוד שהתוסף ביקש: לפי `stem`, `index` או `daf` (+`amud`); null אם לא נמסר.
+  static int? _target(
+    FixedPageReaderSession session,
+    Map<String, dynamic> args,
+  ) {
+    final keys = const ['stem', 'index', 'daf'].where(args.containsKey);
+    if (keys.length > 1) _invalid('pass only one of stem, index or daf');
+    if (args.containsKey('amud') && !args.containsKey('daf')) {
+      _invalid('amud requires daf');
+    }
+    if (keys.isEmpty) return null;
+    final count = session.volume!.pages.length;
+    int found;
+    switch (keys.single) {
+      case 'stem':
+        final stem = args['stem'];
+        if (stem is! String || stem.isEmpty) {
+          _invalid('stem must be a non-empty string');
+        }
+        found = session.indexOfStem(stem);
+      case 'index':
+        final index = _int(args['index']);
+        if (index == null || index < 0) {
+          _invalid('index must be a non-negative integer');
+        }
+        found = index < count ? index : -1;
+      default:
+        final daf = _int(args['daf']);
+        if (daf == null || daf < 1 || daf > TalmudDafPosition.maxDaf) {
+          _invalid(
+            'daf must be an integer from 1 to ${TalmudDafPosition.maxDaf}',
+          );
+        }
+        final amud = args['amud'] ?? 'a';
+        if (!const {'a', 'b', 'א', 'ב'}.contains(amud)) {
+          _invalid("amud must be 'a' or 'b'");
+        }
+        final position = TalmudDafPosition(
+          daf,
+          isAmudBet: amud == 'b' || amud == 'ב',
+        );
+        found = session.indexOfStem(position.stem);
+    }
+    if (found < 0) {
+      throw Exception('error.not_found: No such page in the open volume');
+    }
+    return found;
+  }
+
+  bool _goTo(FixedPageReaderSession session, Map<String, dynamic> args) {
+    if (args.containsKey('step')) {
+      if (const ['stem', 'index', 'daf', 'amud'].any(args.containsKey)) {
+        _invalid('step cannot be combined with a page');
+      }
+      final step = args['step'];
+      if (step != 1 && step != -1) _invalid('step must be 1 or -1');
+      final last = session.volume!.pages.length - 1;
+      final shown = [session.currentIndex, ...session.visibleIndices];
+      final edge = step == 1
+          ? shown.reduce(math.max) >= last
+          : shown.reduce(math.min) <= 0;
+      if (edge) return false;
+      step == 1 ? session.next() : session.previous();
+      return true;
+    }
+    final target = _target(session, args);
+    if (target == null) _invalid('stem, index, daf or step is required');
+    session.goTo(session.entry(target).stem);
+    return true;
+  }
+
+  bool _setView(TextBookTab? tab, Map<String, dynamic> args) {
+    final show = args['show'];
+    if (show is! bool) _invalid('show must be a boolean');
+    final state = tab?.bloc.state;
+    if (tab == null || state is! TextBookLoaded) {
+      throw Exception('error.unsupported: No text book in the reading pane');
+    }
+    if (show == state.showFixedPageView) return true;
+    if (show && !TalmudDafAvailability.supports(state.book)) {
+      throw Exception('error.unsupported: This book has no fixed page');
+    }
+    // כמו בבורר התצוגה: הקורא החדש נפתח בשורה שהייתה על המסך.
+    final anchor = state.visibleIndices.firstOrNull ?? state.selectedIndex;
+    if (anchor != null) tab.lines.scrollToLineOnNextAttach(anchor);
+    tab.bloc.add(ToggleFixedPageView(show));
+    return true;
+  }
+
+  Future<Map<String, dynamic>> _layout(
+    FixedPageReaderSession session,
+    Map<String, dynamic> args,
+  ) async {
+    final boxes = switch (args['boxes'] ?? 'words') {
+      'none' => FixedPageLayoutBoxes.none,
+      'words' => FixedPageLayoutBoxes.words,
+      'clusters' => FixedPageLayoutBoxes.clusters,
+      _ => _invalid("boxes must be 'none', 'words' or 'clusters'"),
+    };
+    final index = _target(session, args) ?? session.currentIndex;
+    final Map<String, dynamic> layout;
+    try {
+      layout = await session.layout(index, boxes: boxes);
+    } on StateError {
+      throw Exception('error.unavailable: The fixed page changed or closed');
+    }
+    return {
+      'page': pageJson(session, index),
+      'edition': editionJson(session),
+      'coordinateSystem': const {
+        'units': 'px',
+        'origin': 'top-left',
+        'x': 'right',
+        'y': 'down',
+        'rect': '[x, y, width, height]',
+      },
+      ...layout,
+    };
+  }
+}

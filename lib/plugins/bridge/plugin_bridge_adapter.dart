@@ -115,6 +115,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
+import 'package:otzaria/plugins/bridge/plugin_fixed_page_api.dart';
 import 'package:otzaria/plugins/bridge/plugin_reader_copy_api.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
@@ -3395,6 +3396,14 @@ class PluginBridgeAdapter {
     Map<String, dynamic> args,
   ) async {
     switch (action) {
+      case 'getFixedPageInfo':
+      case 'getFixedPagePages':
+      case 'goToFixedPage':
+      case 'setFixedPageView':
+      case 'getFixedPageLayout':
+        return PluginFixedPageApi(
+          () => _windowDependencies.tabsBloc.state.readingPane,
+        ).handle(action, args);
       case 'getDefaultTextReader':
         final registry = PluginTextReaderRegistry.instance;
         return {

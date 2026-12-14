@@ -12,6 +12,9 @@ const pluginSemanticReadPermission = 'search.semantic.read';
 /// שכבת תיקונים זמנית בקורא ללא כתיבה למקור הספר.
 const pluginReaderLocalEditPermission = 'reader.local_edit';
 
+/// צורת הדף: מידע, ניווט ופריסה, כולל טקסט שאינו מוגן.
+const pluginReaderFixedPagePermission = 'reader.fixed_page';
+
 /// קריאת רשימת שולחנות העבודה ושמותיהם. נפרדת מהניהול, כי השם עצמו הוא
 /// תוכן אישי: הוא מסגיר מה המשתמש לומד. מטעם זה `key-workspaces` ו-
 /// `key-current-workspace-id` חסומים ל-`settings.get`.
@@ -199,6 +202,9 @@ const pluginValidPermissions = <String>[
   'reader.highlight',
   pluginReaderLocalEditPermission,
 
+  /// מידע על צורת הדף, ניווט בה ופריסת העמוד עם הטקסט שאינו מוגן
+  pluginReaderFixedPagePermission,
+
   // ===== ניווט =====
   /// מעבר בין מסכים באפליקציה
   'navigation.write',
@@ -345,6 +351,9 @@ const pluginValidPermissions = <String>[
   /// הרשמה לאירועי סימון טקסט בקורא
   'events.subscribe:reader.selection_changed',
   'events.subscribe:reader.sectionContentChanged',
+
+  /// הרשמה לאירועי מעבר עמוד או מהדורה בצורת הדף
+  'events.subscribe:reader.fixedPageChanged',
 
   /// הרשמה לאירוע סיום חיפוש טקסט מלא, עם המונה הסופי
   'events.subscribe:search.completed',

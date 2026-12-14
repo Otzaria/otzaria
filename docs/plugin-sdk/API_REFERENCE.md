@@ -329,6 +329,11 @@ if (response.success) {
 | `reader.setPageShapeCommentatorVisibility` | 0.9.97 |
 | `reader.scrollToSection` | 0.9.97 |
 | `reader.getHighlightCapabilities` | 0.9.97 |
+| `reader.getFixedPageInfo` | 0.9.99 |
+| `reader.getFixedPagePages` | 0.9.99 |
+| `reader.goToFixedPage` | 0.9.99 |
+| `reader.setFixedPageView` | 0.9.99 |
+| `reader.getFixedPageLayout` | 0.9.99 |
 | `reader.findTextOccurrences` | 0.9.95 |
 | `reader.getSectionTextMap` | 0.9.95 |
 | `reader.beginCorrectionSession` | 0.9.98.1 |
@@ -3033,6 +3038,117 @@ if (data.highlights) { /* ... */ }
 // { surface: 'combined', highlights: true, selection: true,
 //   contextMenu: ['mainText', 'commentary'] }
 ```
+
+### צורת הדף (תצוגת העמוד הקבוע)
+
+חמש מתודות לצורת הדף (תצוגת העמוד הקבוע) של הספר שבחלונית הקריאה: מצב
+ומהדורה, רשימת העמודים, ניווט, מעבר בין תצוגת הטקסט לצורת הדף, ופריסת עמוד
+מלאה. כולן דורשות את ההרשאה `reader.fixed_page`, שהמשתמש רואה ומאשר בנפרד
+מ-`reader.open`: היא מוסרת את טקסט העמוד כולו, בלי מחוות משתמש.
+
+שגיאות משותפות: `error.unsupported` כשצורת הדף אינה מוצגת בחלונית הקריאה (או
+ב-`setFixedPageView` לספר שאין לו צורת דף), `error.unavailable` כשהיא מוצגת
+אבל הכרך עדיין נטען או נסגר באמצע הבקשה, `error.invalid_params` לפרמטר שגוי,
+ו-`error.not_found` לעמוד שאינו בכרך הפתוח.
+
+**עמוד** (`FixedPageEntry`): `{ index, stem, label, daf, amud }`. `stem` הוא
+גזע העמוד במהדורה (`ב-א`), `label` הכותרת שהקורא מציג (`דף ב.`), ו-`daf`/
+`amud` (`'a'`/`'b'`) הם `null` בכרך שעמודיו אינם דף ועמוד.
+
+### `reader.getFixedPageInfo`
+**הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
+
+```javascript
+const { data } = await Otzaria.call('reader.getFixedPageInfo');
+// { available: true, active: true, ready: true,
+//   bookId: 'ברכות', bookUid: '…', id: 12, type: 'text', source: 'library',
+//   edition: { id: 'vilna', name: 'ש"ס וילנא', volume: 'ברכות',
+//              rendererVersion: '0.10.0', maxPageFormatVersion: 2 },
+//   pageCount: 125,
+//   currentPage: { index: 0, stem: 'ב-א', label: 'דף ב.', daf: 2, amud: 'a' },
+//   visiblePages: [ /* בתצוגת ספר פתוח: שני עמודים */ ] }
+```
+
+אינו נכשל כשאין צורת דף: `available` אומר שיש לספר צורת דף, `active` שהיא
+מוצגת, ו-`ready` שהכרך נפתח ושאר המתודות זמינות. `edition.id` ו-`edition.name` הם
+`null` במסד עמודים עצמאי.
+
+### `reader.getFixedPagePages`
+**הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
+
+```javascript
+const { data } = await Otzaria.call('reader.getFixedPagePages', { offset: 0, limit: 100 });
+// { total: 125, offset: 0, pages: [FixedPageEntry, …], hasMore: true }
+```
+
+`limit` בין 1 ל-500 (ברירת מחדל 100).
+
+### `reader.goToFixedPage`
+**הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
+
+```javascript
+await Otzaria.call('reader.goToFixedPage', { daf: 5, amud: 'b' });
+await Otzaria.call('reader.goToFixedPage', { stem: 'ה-ב' });
+await Otzaria.call('reader.goToFixedPage', { index: 7 });
+await Otzaria.call('reader.goToFixedPage', { step: 1 });   // הבא, כמו כפתור הקורא
+```
+
+מקבל בדיוק אחד מ-`stem`, `index`, `daf` (עם `amud`, ברירת מחדל `'a'`) או
+`step` (`1` או `-1`). מחזיר `true` כשהמעבר התבקש, ו-`false` ב-`step` בקצה
+הכרך. העמוד החדש מגיע באירוע [`reader.fixedPageChanged`](#event-readerfixedpagechanged).
+
+### `reader.setFixedPageView`
+**הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
+
+```javascript
+await Otzaria.call('reader.setFixedPageView', { show: true });
+```
+
+מעביר את הספר שבחלונית הקריאה לצורת הדף (`show: true`) או לתצוגת הטקסט
+(`false`), באותה שורה שעל המסך. מחזיר `true` גם כשהתצוגה כבר במצב המבוקש.
+
+### `reader.getFixedPageLayout`
+**הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
+
+```javascript
+const { data } = await Otzaria.call('reader.getFixedPageLayout', {
+  stem: 'ב-א',        // או index / daf+amud; ברירת מחדל: העמוד הנוכחי
+  boxes: 'words'      // 'none' | 'words' (ברירת מחדל) | 'clusters'
+});
+```
+
+עמוד אחד בכל קריאה. הפריסה מחושבת מחוץ לפריים ונשמרת לשני העמודים האחרונים
+שהתבקשו; הטקסט נבדק מחדש בכל קריאה.
+
+**מערכת הקואורדינטות:** פיקסלים לוגיים של רוחב הפריסה (`size.width`, כ-1000),
+ראשית בפינה **השמאלית** העליונה, x ימינה ו-y למטה. כל מלבן הוא
+`[x, y, width, height]`. העמוד בתצוגה הוא אותה פריסה בקנה מידה אחר.
+
+| שדה | משמעות |
+|-----|--------|
+| `page`, `edition` | העמוד והמהדורה, כמו ב-`getFixedPageInfo` |
+| `size` | `{ width, height }` של העמוד |
+| `sources` | מקורות העמוד: `{ index, ref, title, lineIndex }` |
+| `elements[]` | שורה, כותרת או כותרת עליונה שצוירה: `element` (מיקום בעמוד), `kind` (`g`/`r`/`t`/`mg`), `stream` (הזרם הלוגי, שלפיו הטקסט נמשך משורה לשורה), `streamOrder`, `commentaryKind`, `header`, `classes`, `bounds`, `baseline`, `scaleX`, `runs` |
+| `runs[]` | `run`, `start`/`end` (טווח UTF-16 בטקסט האלמנט), `text`, `textWithheld`, `withheldReason`, `font` (`role`, `family`, `size`, `bold`), `isMark` (סימן הפניה מוגבה), `baseline`, `rise`, `source`, `words` ו-`clusters` |
+| `frames[]`, `diagrams[]` | מסגרות פתיחת המסכת ותרשימים: `{ element, rect }`; לתרשים גם `altText` ו-`textWithheld` |
+| `text` | `{ available, withheldReason, partial }` לעמוד כולו |
+
+**עוגן מקור** (`run.source`): `{ sourceIndex, ref, title, lineIndex, wordStart, wordEnd, bookId, bookTitle }`.
+`lineIndex` מבוסס-0 בספר המקור, והמילים `[wordStart, wordEnd)` נספרות לפי חוזה
+הספירה של DAF-FORMAT (כפי ש-`DafTextIndex.sourcesForRange` של החבילה סופר): השורה
+השמורה בלי תגיות (תגית בלוק נחשבת רווח), אחרי פענוח ישויות HTML, וכל רצף בלי
+רווח (`\s` של RegExp) הוא מילה. `bookId`
+ו-`bookTitle` הם הספר הרשמי שהמיפוי המאושר של העמוד מצביע עליו. סימני הפניה
+(`isMark`) אין להם עוגן.
+
+**הגנת המו"ל:** הטקסט עובר את אותה בדיקה של העתקה מצורת הדף, בתוספת כלל
+התוספים לטקסט שאינו נבחר בידי המשתמש: כשאין לעמוד מיפוי מקורות מאושר, או
+שהטקסט אינו תואם אותו, כל הטקסט נשמר (`withheldReason: 'uncovered'`). כשלספר
+הפתוח יש הגבלת מו"ל, כל הטקסט נשמר (`'protected'`). כשלספר המקור של ריצה יש
+הגבלה, הטקסט של הריצה הזאת נשמר (`'protected'`) והשאר נמסר (`text.partial`).
+בריצה שנשמרה `text` הוא `null`; הגאומטריה והעוגן נמסרים, ותיבות המילים אינן
+נושאות טקסט.
 
 ### `reader.findTextOccurrences`
 **הרשאה:** `reader.open`
@@ -7554,6 +7670,7 @@ Otzaria.on('plugin.boot', async (payload) => {
     "search.field_actions",
     "search.semantic.read",
     "reader.open",
+    "reader.fixed_page",
     "navigation.write",
     "notes.read",
     "notes.write",
@@ -8221,6 +8338,25 @@ Otzaria.on('reader.selection_changed', (data) => {
 לנושא כולו — `Otzaria.on('reader.selection_changed', handler, { rawDivineNames: true })`
 או [`events.setOptions`](#eventssetoptions) (⚠️ [האזהרה](#rawdivinenames--טקסט-כפי-שנשמר)).
 בחירה שלא ניתן לעגן נמסרת כפי שהוצגה על המסך גם במקרה הזה.
+
+---
+
+### Event: `reader.fixedPageChanged`
+**הרשאה:** `events.subscribe:reader.fixedPageChanged`
+
+**זמין מגרסה:** `0.9.99`
+
+נשלח מכל קורא צורת דף כשנפתח כרך (`reason: 'edition'`),
+כשהעמודים שעל המסך משתנים (`'pages'`), וכשהקורא נסגר (`'closed'`, עם
+`ready: false`). התוכן הוא [`reader.getFixedPageInfo`](#readergetfixedpageinfo) של
+אותה לשונית עם `reason`; זהו את הספר לפי `bookUid`. אירוע מצב: מופע מושהה מקבל
+רק את האחרון.
+
+```javascript
+Otzaria.on('reader.fixedPageChanged', (info) => {
+  if (info.ready) console.log(info.currentPage.label);
+});
+```
 
 ---
 

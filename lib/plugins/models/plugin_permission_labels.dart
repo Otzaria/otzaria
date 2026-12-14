@@ -324,6 +324,14 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'התוסף יכול להוסיף, לשנות ולמחוק הדגשות צבעוניות בטקסט של הספר. '
         'הטקסט עצמו אינו משתנה',
   ),
+  pluginReaderFixedPagePermission: PluginPermissionInfo(
+    label: 'צורת הדף',
+    icon: OtzariaIcons.book_open_tzurat_hadaf_24_regular,
+    description:
+        'התוסף יכול לדעת איזה עמוד פתוח בצורת הדף, לדפדף בה, לעבור בינה לבין '
+        'תצוגת הטקסט, ולקרוא את פריסת העמוד: מיקום כל שורה וכל מילה, המקור '
+        'שלהן והטקסט שלהן. טקסט של ספר שהמו"ל הגביל אינו נמסר לתוסף',
+  ),
 
   // ===== ניווט =====
   pluginNewTabPagePermission: PluginPermissionInfo(
@@ -616,6 +624,11 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
     icon: OtzariaIcons.text_continuous_rtl_24_regular,
     description:
         'התוסף יקבל עדכון כשהנוסח של סעיף או צורת ההצגה שלו משתנים בקורא',
+  ),
+  'events.subscribe:reader.fixedPageChanged': PluginPermissionInfo(
+    label: 'אירועי דפדוף בצורת הדף',
+    icon: OtzariaIcons.book_open_tzurat_hadaf_24_regular,
+    description: 'התוסף יקבל עדכון בכל פעם שהעמוד או המהדורה בצורת הדף משתנים',
   ),
   'events.subscribe:reader.selection_changed': PluginPermissionInfo(
     label: 'אירועי סימון טקסט',

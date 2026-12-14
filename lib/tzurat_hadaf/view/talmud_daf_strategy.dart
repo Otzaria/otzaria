@@ -34,6 +34,7 @@ import 'package:otzaria/text_book/view/reader_print_actions.dart'
 import 'package:otzaria/text_display/text_display_exports.dart';
 
 import '../models/daf_reader_actions.dart';
+import '../models/fixed_page_session.dart';
 import '../models/daf_reader_geometry.dart';
 import '../repository/daf_commentary_repository.dart';
 import '../repository/daf_divine_names.dart';
@@ -139,6 +140,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   int? _locatedEpoch;
   final _navigator = TalmudDafNavigator();
   final _commands = DafReaderCommands();
+  FixedPageReaderSession? _session;
   DafCommentaryRepository? _commentaries;
   bool _paneOpen = false, _segmentScope = false;
   int _paneIndex = 0;
@@ -156,6 +158,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     final tab = widget.tab;
     if (tab != null) {
       _commands.register(tab);
+      _session = FixedPageReaderSession(tab)..register();
       _commentaries = DafCommentaryRepository(tab.bloc.repository, widget.book);
       _paneOpen = widget.initialSidebarTabIndex != null;
     }
@@ -203,6 +206,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     TalmudDafRef current,
     List<TalmudDafRef> refs,
   ) async {
+    _session?.reportVisible(current, refs);
     final request = ++_visibleRequest;
     final location = _found;
     final epoch = widget.lines?.navigationEpoch.value;
@@ -259,12 +263,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     }
     final ordered = lines.toList()..sort();
     final title = refs
-        .map(
-          (ref) =>
-              location.map.labelForPage(location.map.stems.indexOf(ref.stem)) ??
-              TalmudDafPosition.fromStem(ref.stem)?.tocLabel ??
-              ref.stem,
-        )
+        .map((ref) => location.map.labelForStem(ref.stem))
         .join('–');
     widget.tab?.reportFixedPage(currentLine == null ? null : current);
     if (ordered.isNotEmpty) {
@@ -624,6 +623,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         _found = location;
         _location = Future.value(location);
       });
+      _attachSession(location);
     } else {
       _found = location;
       _navigator.goTo(location.ref.stem);
@@ -681,10 +681,31 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         _paneIndex = widget.initialSidebarTabIndex ?? _paneIndex;
         _commands.reportSidebar(_paneOpen ? _paneIndex : null);
       }
+      _attachSession(location);
       // ניווט שממתין (למשל מקום הקריאה של הלשונית) מגיע כאן מיד.
       widget.lines?.externalNavigator = _navigate;
     }
     return location;
+  }
+
+  void _attachSession(TalmudDafLocation location) {
+    final held = _held, tab = widget.tab;
+    if (held == null || tab == null) return;
+    _session?.attachVolume(
+      FixedPageVolume.ofRepository(
+        held,
+        location,
+        book: widget.book,
+        // בלי מצב טעון אין הגנה ידועה, ולכן ההגבלה המחמירה.
+        baseProtection: () => switch (tab.bloc.state) {
+          TextBookLoaded(:final protection) => protection,
+          _ => const BookProtection(level: BookProtection.maxKnownLevel),
+        },
+      ),
+      goTo: _navigator.goTo,
+      next: _commands.nextPage,
+      previous: _commands.previousPage,
+    );
   }
 
   @override
@@ -699,6 +720,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       tab.toggleCommentatorsPaneNotifier.removeListener(_toggleCommentary);
       ReaderPrintDelegate.unregister(tab, _printCurrent);
     }
+    _session?.dispose();
     _commands.dispose();
     _navigator.dispose();
     _disposed = true;

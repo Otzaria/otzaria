@@ -69,6 +69,7 @@ const Set<String> _knownEvents = {
   'reader.current_ref_changed',
   'reader.selection_changed',
   'reader.sectionContentChanged',
+  'reader.fixedPageChanged',
   'reader.correctionSessionChanged',
   'reader.correctionSessionEnded',
   'reader.context_menu_item_clicked',

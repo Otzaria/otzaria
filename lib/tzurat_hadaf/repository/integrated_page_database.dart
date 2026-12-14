@@ -14,6 +14,7 @@ typedef IntegratedPageIndex = ({
   DafSourceCoverage coverage,
   Map<String, String> hashes,
   Map<String, DafSquareFace> squareFaces,
+  Map<String, String> editionTitles,
   Map<String, Map<String, IntegratedFontFace>> fonts,
 });
 
@@ -66,20 +67,22 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
     // בדיקת התלויות והגופן פעם אחת לכל מהדורה, באותה תמונת מצב של העמודים.
     final rows = db.select('''
       WITH ready AS MATERIALIZED (
-        SELECT e.id, EXISTS(
+        SELECT e.id, e.title, EXISTS(
           SELECT 1 FROM json_each(e.recipeJson,'\$.recipe.fonts') f
           WHERE f.key LIKE 'FrankRuehlCLM%'
         ) AS frankRuehl
         FROM fixed_page_edition e WHERE $_readyEdition
       )
       SELECT p.editionId,p.volume,p.page,p.ordinal,p.payloadSha256,p.coverageJson,
-        e.frankRuehl
+        e.frankRuehl, e.title
       FROM fixed_page_page p JOIN ready e ON e.id=p.editionId
       ORDER BY p.editionId,p.volume,p.ordinal
     ''');
     final squareFaces = <String, DafSquareFace>{};
+    final editionTitles = <String, String>{};
     for (final row in rows) {
       final tract = jsonEncode([row['editionId'], row['volume']]);
+      editionTitles[tract] = row['title'] as String;
       if (row['frankRuehl'] == 1) {
         squareFaces[tract] = DafSquareFace.frankRuehl;
       }
@@ -106,6 +109,7 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
       coverage: DafSourceCoverage(records),
       hashes: hashes,
       squareFaces: squareFaces,
+      editionTitles: editionTitles,
       fonts: {
         for (final tract in pages.keys)
           tract: ?editionFonts[(jsonDecode(tract) as List).first],

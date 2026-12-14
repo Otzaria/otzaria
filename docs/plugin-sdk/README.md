@@ -523,6 +523,11 @@ Otzaria.on('plugin.boot', (payload) => {
 | `reader.printRange` | `reader.open` | `{ bookUid \| id \| bookId, startIndex, endIndex?, commentators? }` | `{ printed }` |
 | `reader.getCurrentState` | `reader.open` | — | `ReaderState` |
 | `reader.copySelection` | `reader.open` | `{ profile?, headers?, plainTextOnly? }` | `{ copied }` |
+| `reader.getFixedPageInfo` | `reader.fixed_page` | — | `FixedPageInfo` |
+| `reader.getFixedPagePages` | `reader.fixed_page` | `{ offset?, limit? }` | `{ total, offset, pages, hasMore }` |
+| `reader.goToFixedPage` | `reader.fixed_page` | `{ stem \| index \| daf, amud? \| step }` | `boolean` |
+| `reader.setFixedPageView` | `reader.fixed_page` | `{ show }` | `boolean` |
+| `reader.getFixedPageLayout` | `reader.fixed_page` | `{ stem? \| index? \| daf?, amud?, boxes? }` | `FixedPageLayout` |
 | `reader.beginCorrectionSession` | `reader.local_edit` | `{ tabId }` | `CorrectionSessionSnapshot & { recovery }` |
 | `reader.getCorrectionSession` | `reader.local_edit` | `{ sessionId }` | `CorrectionSessionSnapshot` |
 | `reader.restoreCorrectionDraft` | `reader.local_edit` | `{ sessionId, bookUid, libraryVersion, expectedRevision, changes }` | `CorrectionSessionSnapshot` |
@@ -764,6 +769,7 @@ const { data: keys } = await Otzaria.call('storage.list');
 | `search.semantic.read` | חיפוש לפי משמעות במודל ובווקטורים של החיפוש החכם (`semantic.*`); מ־0.9.99 |
 | `reader.open` | פתיחת ספרים + קריאת מצב הקורא |
 | `reader.local_edit` | שכבת תיקונים זמנית בקורא הטקסט הרשמי, ללא כתיבה למקור; מ־0.9.98.1 |
+| `reader.fixed_page` | מידע על צורת הדף, ניווט בה ופריסת העמוד עם הטקסט שאינו מוגן; מ־0.9.99 |
 | `navigation.write` | ניווט בין מסכים |
 | `plugin.open_other` | פתיחת דף של תוסף אחר המותקן אצל המשתמש (`plugin.openOther`), כולל הפעלת הקוד שלו |
 | `notes.read` | קריאת הערות אישיות |
