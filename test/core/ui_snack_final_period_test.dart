@@ -74,6 +74,16 @@ void main() {
       expect(UiSnack.withFinalPeriod('   '), '   ');
     });
 
+    test('קישור או נתיב בסוף ההודעה — בלי נקודה שתיראה כחלק ממנו', () {
+      for (final message in [
+        'קישור חיצוני: https://example.com/page',
+        'הקובץ יוצא אל /home/user/export.json',
+        r'הקובץ יוצא אל C:\Users\a\export.json',
+      ]) {
+        expect(UiSnack.withFinalPeriod(message), message, reason: message);
+      }
+    });
+
     test('הודעה מרובת שורות — הנקודה בסוף השורה האחרונה', () {
       expect(
         UiSnack.withFinalPeriod('שורה ראשונה.\nשורה שנייה'),

@@ -304,7 +304,7 @@ class UiSnack {
   }
 
   /// כל הודעה קופצת מסתיימת בסימן פיסוק (#7148): בלעדיו נוספת נקודה.
-  /// מירכאה או סוגר אחרי סימן פיסוק נחשבים כסיום.
+  /// מירכאה או סוגר אחרי סימן פיסוק נחשבים כסיום; קישור או נתיב בסוף נשארים בלי נקודה.
   @visibleForTesting
   static String withFinalPeriod(String message) {
     final text = message.trimRight();
@@ -313,6 +313,9 @@ class UiSnack {
       end--;
     }
     if (end == 0 || _terminals.contains(text[end - 1])) return message;
+    // קישור או נתיב בסוף ההודעה: נקודה אחריו נראית כחלק ממנו.
+    final lastWord = text.substring(text.lastIndexOf(RegExp(r'\s')) + 1);
+    if (lastWord.contains('/') || lastWord.contains('\\')) return message;
     return '$text.';
   }
 
