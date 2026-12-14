@@ -19,6 +19,9 @@ class BookVersionInfo {
   /// המבנה שלפני השורה הראשונה שיש בה, כדי שלא תיפתח על שורות ריקות.
   final int startLine;
 
+  /// השורה האחרונה שיש בה נוסח המהדורה. null כשאינה ידועה (מאגר ישן).
+  final int? endLine;
+
   /// גרסה שהיא ספר נפרד בקטלוג (ספר אישי, או הראשי הרשמי של גרסה אישית),
   /// שנפתח כמות שהוא ולא דרך version_line.
   final Book? separateBook;
@@ -33,6 +36,7 @@ class BookVersionInfo {
     this.heVersionNotes,
     required this.hasContent,
     this.startLine = 0,
+    this.endLine,
     this.separateBook,
   });
 
@@ -40,6 +44,13 @@ class BookVersionInfo {
   String get displayTitle => heVersionTitle?.trim().isNotEmpty == true
       ? heVersionTitle!
       : versionTitle;
+
+  /// השורה שבה המהדורה נפתחת במקום [lineIndex] של הספר: מחוץ לטווח הנוסח שלה
+  /// (לפני תחילתו או אחרי סופו) אין בה טקסט, ולכן נפתחים בתחילתו.
+  int lineToOpenAt(int lineIndex) =>
+      lineIndex < startLine || lineIndex > (endLine ?? lineIndex)
+      ? startLine
+      : lineIndex;
 
   factory BookVersionInfo.fromDbRow(Map<String, dynamic> row) {
     return BookVersionInfo(
@@ -52,6 +63,7 @@ class BookVersionInfo {
       heVersionNotes: row['heVersionNotes'] as String?,
       hasContent: (row['hasContent'] as int? ?? 0) != 0,
       startLine: row['startLine'] as int? ?? 0,
+      endLine: row['endLine'] as int?,
     );
   }
 }
