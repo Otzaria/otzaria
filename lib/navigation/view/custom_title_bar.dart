@@ -115,9 +115,6 @@ const double _kTabMaxWidth = 140.0;
 /// רוחב מרבי לגלולת שולחן העבודה: עד 160 לשם, ועוד האייקון והריפוד.
 const double _kWorkspaceNameMaxWidth = 200.0;
 
-/// הרווח בין האייקון לטקסט ב-TextButton.icon (בגודל טקסט רגיל).
-const double _kIconLabelGap = 8.0;
-
 /// מתחת לרוחב הזה כפתור ה-X מוצג בשורת הכרטיסיה רק בטאב הנבחר (כמו כרום).
 /// בטאב אחר הוא מופיע בריחוף מעל התוכן ([_CustomTitleBarState._hoverCloseSlots]),
 /// כדי שלחיצה למעבר לא תיפול עליו ותסגור (issue #3797).
@@ -2076,19 +2073,28 @@ class _WorkspaceSwitchButton extends StatelessWidget {
           builder: (context, constraints) {
             // שם שנחתך בשלוש נקודות מוצג במלואו ב-tooltip. שם שנכנס אינו
             // חוזר ב-tooltip — הוא כבר התווית הנגישה של הכפתור.
+            final textScaler = MediaQuery.textScalerOf(context);
+            // TextButton.icon מצמצם את הרווח מ-8 ל-4 בהגדלת טקסט.
+            final iconLabelGap =
+                8.0 -
+                4.0 * (textScaler.scale(14.0) / 14.0 - 1.0).clamp(0.0, 1.0);
+            final textRoom =
+                constraints.maxWidth - padding * 2 - iconSize - iconLabelGap;
             final painter = TextPainter(
               text: TextSpan(text: name, style: theme.textTheme.bodyMedium),
               textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
+              textScaler: textScaler,
               maxLines: 1,
-            )..layout();
-            final textRoom =
-                constraints.maxWidth - padding * 2 - iconSize - _kIconLabelGap;
-            final truncated = painter.width > textRoom;
+              ellipsis: '…',
+            )..layout(maxWidth: math.max(0.0, textRoom));
+            final truncated = painter.didExceedMaxLines;
             painter.dispose();
-            return Theme(
+            final button = Theme(
               data: theme.copyWith(
                 textButtonTheme: TextButtonThemeData(style: style),
+                tooltipTheme: truncated
+                    ? theme.tooltipTheme.copyWith(excludeFromSemantics: true)
+                    : null,
               ),
               child: BarButton.text(
                 key: const ValueKey('title-bar-workspace-name'),
@@ -2098,6 +2104,10 @@ class _WorkspaceSwitchButton extends StatelessWidget {
                 maxLines: 1,
                 onPressed: onPressed,
               ),
+            );
+            return Semantics(
+              tooltip: truncated ? plainTooltip : null,
+              child: button,
             );
           },
         ),

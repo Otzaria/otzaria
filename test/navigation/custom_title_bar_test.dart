@@ -388,6 +388,7 @@ void main() {
     testWidgets('a truncated name shows the full name in the tooltip', (
       tester,
     ) async {
+      final semantics = tester.ensureSemantics();
       const longName =
           'שולחן עבודה עם שם ארוך מאוד כדי לבדוק איך הוא נחתך בסרגל העליון';
       final long = study.copyWith(name: longName);
@@ -402,8 +403,50 @@ void main() {
         ),
       );
       expect(paragraph.didExceedMaxLines, isTrue);
-      expect(find.byTooltip(RegExp(RegExp.escape(longName))), findsOneWidget);
+      final tooltip = find.byWidgetPredicate(
+        (widget) =>
+            widget is Tooltip && (widget.message?.contains(longName) ?? false),
+      );
+      expect(tooltip, findsOneWidget);
+      expect(
+        TooltipTheme.of(tester.element(tooltip)).excludeFromSemantics,
+        isTrue,
+      );
+      expect(find.bySemanticsLabel(longName), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: tooltip,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                (widget.properties.tooltip?.isNotEmpty ?? false) &&
+                !widget.properties.tooltip!.contains(longName),
+          ),
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets(
+      'a name fitting at enlarged text scale stays out of its tooltip',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.93;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const name = 'לימודא';
+        await pump(
+          tester,
+          workspaceBloc: blocOf([study.copyWith(name: name), lesson]),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(name), matching: find.byType(RichText)),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(paragraph.size.width, greaterThan(160));
+        expect(find.byTooltip(RegExp(name)), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
 
     testWidgets('the name is not read twice by a screen reader', (
       tester,
