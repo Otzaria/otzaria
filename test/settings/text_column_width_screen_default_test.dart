@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_wrapper.dart';
 
-/// issue #7101: בהתקנה חדשה רוחב הטקסט הוא חצי מהרוחב הלוגי של המסך שהחלון
+/// issue #7101: בהתקנה חדשה רוחב הטקסט הוא 90% מהרוחב הלוגי של המסך שהחלון
 /// נפתח בו, מחושב פעם אחת ונשמר כרוחב קבוע (בתחום הסליידר, 10–40 ס"מ).
 void main() {
   const pxPerCm = 96 / 2.54;
@@ -21,10 +21,11 @@ void main() {
     addTearDown(tester.view.display.reset);
   }
 
+  // 1920 × 0.9 = 1728 עובר את 40 ס"מ (1512) ונחתך לקצה הסליידר.
   for (final (screen, expected) in [
-    (1920.0, 960.0),
-    (1536.0, 768.0),
-    (1366.0, 683.0),
+    (1920.0, 40 * pxPerCm),
+    (1536.0, 1382.4),
+    (1366.0, 1229.4),
   ]) {
     testWidgets('fresh install on a $screen px wide screen stores $expected', (
       tester,
@@ -33,9 +34,10 @@ void main() {
       final settings = _MemorySettingsWrapper();
       final repository = SettingsRepository(settings: settings);
 
-      expect(repository.readSettings()['textMaxWidth'], expected);
-      expect((await repository.loadSettings())['textMaxWidth'], expected);
-      expect(settings.values[SettingsRepository.keyTextColumnWidth], expected);
+      final matcher = closeTo(expected, 1e-9);
+      expect(repository.readSettings()['textMaxWidth'], matcher);
+      expect((await repository.loadSettings())['textMaxWidth'], matcher);
+      expect(settings.values[SettingsRepository.keyTextColumnWidth], matcher);
     });
   }
 
@@ -47,7 +49,7 @@ void main() {
     await SettingsRepository(settings: wide).loadSettings();
     expect(wide.values[SettingsRepository.keyTextColumnWidth], 40 * pxPerCm);
 
-    await useDisplay(tester, logicalWidth: 640, devicePixelRatio: 1);
+    await useDisplay(tester, logicalWidth: 400, devicePixelRatio: 1);
     final narrow = _MemorySettingsWrapper();
     await SettingsRepository(settings: narrow).loadSettings();
     expect(narrow.values[SettingsRepository.keyTextColumnWidth], 10 * pxPerCm);
@@ -64,7 +66,7 @@ void main() {
     expect(
       (await SettingsRepository(settings: settings)
           .loadSettings())['textMaxWidth'],
-      960.0,
+      40 * pxPerCm,
     );
   });
 

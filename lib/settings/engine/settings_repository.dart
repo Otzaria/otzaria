@@ -24,7 +24,7 @@ class SettingsRepository {
   /// רוחב הטקסט בהתקנה חדשה: חלק זה מהרוחב הלוגי של המסך שהחלון נפתח בו,
   /// מחושב פעם אחת ונשמר כרוחב קבוע כמו ערך שהמשתמש בחר, כי שורה לרוחב כל
   /// המסך לא נוחה לקריאה (issue #7101). משתמש קיים שומר את הערך שלו.
-  static const double defaultTextColumnScreenFraction = 0.5;
+  static const double defaultTextColumnScreenFraction = 0.9;
 
   /// רוחב הטקסט בהתקנה חדשה כשאין מידע על המסך: 30 ס"מ (96 DPI).
   static const double defaultTextColumnWidth = 30 * 96 / 2.54;
