@@ -2,7 +2,7 @@
   LoadReleaseManifest. הבדיקה עצמה נעשית בתוכנית העצמאית tool/verify/otzaria_verify.dart
   (אותו קוד Dart של העדכון בתוך האפליקציה), שנארזת בתוך המסייע ורצה כתהליך נפרד.
 
-  PinnedFingerprints ריק (המצב בייצור היום): הקובץ הזה מגדיר רק שגרות ריקות. המסייע אינו מוריד
+  PinnedFingerprints ריק: הקובץ הזה מגדיר רק שגרות ריקות. המסייע אינו מוריד
   את SHA256SUMS, אינו מריץ מאמת ואינו מציג מחרוזת חדשה, כלומר מתנהג בדיוק כמו קודם: מניפסט
   ה-release הלא-חתום וה-sha256 שבו הם האמון היחיד.
 
@@ -18,7 +18,8 @@
   #ifndef LedgerMinimumSequence
     #error LedgerMetadata requires LedgerMinimumSequence from a verified ledger issuance
   #endif
-  #if LedgerMinimumSequence <= 0
+  #define private LedgerMinimumSequenceValue Int(LedgerMinimumSequence)
+  #if LedgerMinimumSequenceValue <= 0
     #error LedgerMinimumSequence must be positive
   #endif
   #if PinnedFingerprints == ""
@@ -258,7 +259,7 @@ begin
     ' --app-tag "' + VerifiedTag + '"' +
     ' --ledger-tag "' + Tag + '"' +
     ' --state "' + StatePath + '"' +
-    ' --minimum-sequence {#LedgerMinimumSequence}' +
+    ' --minimum-sequence {#LedgerMinimumSequenceValue}' +
     ' --output-manifest "' + SelectedPath + '"';
   try
     LedgerCode := RunVerifier(Args);

@@ -179,7 +179,7 @@ jobs:
             -PinnedFingerprints ((Get-Content "$env:RUNNER_TEMP\fx\key.fingerprint" -Raw).Trim()) `
             -ReleaseTag '0.9.98+1'
 
-      - name: Compile the assistant - empty pin (production today), strict pin, and the dev builds
+      - name: Compile the assistant - empty pin, strict pin, and the dev builds
         env:
           OTZARIA_ASSISTANT_RELEASE_TAG: '0.9.98+1'   # the release workflow sets this before ISCC
         run: |
@@ -206,7 +206,7 @@ jobs:
             Write-Host ("{0}: {1:N0} bytes" -f $BaseName, (Get-Item $exe).Length)
           }
 
-          # 1. empty pin = production today: compiles WITHOUT the verifier exe (it must not exist yet)
+          # 1. empty pin: compiles WITHOUT the verifier exe (it must not exist yet)
           if (Test-Path $defaultVerifier) { Remove-Item $defaultVerifier -Force }
           $env:OTZARIA_PINNED_FINGERPRINTS = ''
           Invoke-Iscc 'empty-prod' @()
@@ -232,6 +232,21 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP\verifier\otzaria_verify.exe" $defaultVerifier -Force
           Invoke-Iscc 'strict-dev' @('/DDevVerifyDump=1')
           # 5. the optional library-metadata step (LedgerMetadata) must compile; it is off in production builds
+          $invalidFloors = @(
+            @{ Name = 'missing'; Extra = @(); Error = 'requires LedgerMinimumSequence' }
+            @{ Name = 'empty'; Extra = @('/DLedgerMinimumSequence'); Error = 'LedgerMinimumSequence must be positive' }
+            @{ Name = 'zero'; Extra = @('/DLedgerMinimumSequence=0'); Error = 'LedgerMinimumSequence must be positive' }
+            @{ Name = 'negative'; Extra = @('/DLedgerMinimumSequence=-1'); Error = 'LedgerMinimumSequence must be positive' }
+            @{ Name = 'text'; Extra = @('/DLedgerMinimumSequence=not-a-number'); Error = 'Cannot convert "not-a-number" to integer' }
+          )
+          foreach ($case in $invalidFloors) {
+            $defines = @('/DDevVerifyDump=1', '/DLedgerMetadata=1') + $case.Extra
+            $negative = Invoke-Iscc "ledger-floor-$($case.Name)" $defines -ExpectFailure
+            if ($negative.Code -ne 2 -or $negative.Text -notmatch $case.Error) {
+              throw "ledger floor $($case.Name) was not refused with the expected diagnostic: $($negative.Text)"
+            }
+            Write-Host "ok: ledger floor $($case.Name) is refused"
+          }
           Invoke-Iscc 'strict-dev-ledger' @('/DDevVerifyDump=1', '/DLedgerMetadata=1', '/DLedgerMinimumSequence=5')
           Remove-Item $defaultVerifier -Force
 
