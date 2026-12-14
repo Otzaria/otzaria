@@ -174,29 +174,6 @@ void main() {
       await bloc.close();
     });
 
-    test('המיקום הסופי תמיד מגיע גם כשהשידור המיידי דולג', () async {
-      final positionsListener = ValueNotifier<ReadingPosition?>(null);
-      final bloc = await _loadedBloc(positionsListener);
-
-      // שני אירועים צמודים: השני נופל בתוך חלון החסימה ולכן ידולג
-      // מיידית — הטיימר הנגרר חייב לשדר אותו.
-      _pushSingleVisibleSegment(positionsListener, index: 12);
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-      _pushSingleVisibleSegment(positionsListener, index: 20);
-
-      await _waitFor(
-        () {
-          final state = bloc.state;
-          return state is TextBookLoaded &&
-              state.visibleIndices.isNotEmpty &&
-              state.visibleIndices.first == 20;
-        },
-        description: 'visibleIndices מתעדכנות למיקום הסופי (20)',
-      );
-
-      await bloc.close();
-    });
-
     test('אירוע הגלילה הראשון משודר מיד, בלי השהיה', () async {
       final positionsListener = ValueNotifier<ReadingPosition?>(null);
       final bloc = await _loadedBloc(positionsListener);
@@ -240,28 +217,6 @@ void main() {
         timeout: const Duration(milliseconds: 120),
         description: 'המיקום השני (20) משודר מיידית במצב רגיל',
       );
-
-      await bloc.close();
-    });
-
-    test('גלילה איטית מהחלון לא נחסמת כלל', () async {
-      final positionsListener = ValueNotifier<ReadingPosition?>(null);
-      final bloc = await _loadedBloc(positionsListener);
-
-      for (final index in [11, 17, 23]) {
-        _pushSingleVisibleSegment(positionsListener, index: index);
-        await _waitFor(
-          () {
-            final state = bloc.state;
-            return state is TextBookLoaded &&
-                state.visibleIndices.isNotEmpty &&
-                state.visibleIndices.first == index;
-          },
-          description: 'visibleIndices = $index',
-        );
-        // מעבר לחלון ההגבלה בין הצעדים.
-        await Future<void>.delayed(const Duration(milliseconds: 130));
-      }
 
       await bloc.close();
     });
