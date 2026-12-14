@@ -14,7 +14,6 @@ import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
 import 'package:otzaria/plugins/services/plugin_discard_policy.dart';
 import 'package:otzaria/plugins/services/plugin_divine_names_filter.dart';
 import 'package:otzaria/plugins/services/plugin_external_search_service.dart';
-import 'package:otzaria/plugins/services/plugin_fixed_page_events.dart';
 import 'package:otzaria/plugins/services/plugin_in_book_search_service.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/plugins/services/plugin_restore_state_store.dart';
@@ -93,7 +92,6 @@ class PluginRuntimeDispatcher {
     'reader.current_book_changed',
     'reader.current_ref_changed',
     'reader.selection_changed',
-    'reader.fixedPageChanged',
     'plugin.permissions_changed',
   };
 
@@ -117,6 +115,8 @@ class PluginRuntimeDispatcher {
       return 'settings.changed:${payload['key']}';
     }
     if (_stateTopics.contains(topic)) return topic;
+    // מצב לכל לשונית: `closed` של לשונית אחת לא נדרס בדפדוף בשנייה.
+    if (topic == 'reader.fixedPageChanged') return '$topic:${payload['tabId']}';
     if (topic == 'reader.textReaderNavigate') return topic;
     if (topic == 'reader.textReaderCommand' && payload['action'] == 'display') {
       return 'reader.textReaderCommand:display';
@@ -280,7 +280,6 @@ class PluginRuntimeDispatcher {
       return;
     }
     _shutdownMode = _PluginRuntimeShutdownMode.idle;
-    PluginFixedPageEvents.install();
     _eventTimedOutRuntimes.remove(runtime);
     final instance = _instanceFor(pluginId, instanceId);
     instance.graceTimer?.cancel();

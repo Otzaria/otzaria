@@ -45,6 +45,9 @@ enum FixedPageTextWithheld {
 
   /// לספר המקור או לספר הפתוח יש הגבלת מו"ל.
   protected,
+
+  /// הספר הפתוח אינו ספר רשמי של הספרייה (או שהוא גרסה), ולכן גם העתקה חסומה.
+  unsupported,
 }
 
 /// ההחלטה לכל ריצה בעמוד: [withheld] של ריצה שהטקסט שלה נשמר, וזהות ספר המקור.
@@ -82,7 +85,15 @@ Future<FixedPageTextRelease> fixedPageTextRelease(
   }
   try {
     final policy = DafOutputPolicy(coverage, resolve: resolve);
-    if (selectedBook != null) await policy.includeSelectedBook(selectedBook);
+    if (selectedBook != null) {
+      try {
+        await policy.includeSelectedBook(selectedBook);
+      } on StateError {
+        return const FixedPageTextRelease.withheldAll(
+          FixedPageTextWithheld.unsupported,
+        );
+      }
+    }
     if (baseProtection.strictest(policy.selectedProtection).isProtected) {
       return const FixedPageTextRelease.withheldAll(
         FixedPageTextWithheld.protected,
@@ -128,40 +139,40 @@ List<double> _rect(Rect r) => [
   _r(r.height),
 ];
 
+List<double>? _union(List<DafExportBox> boxes) => boxes.isEmpty
+    ? null
+    : _rect(boxes.map((b) => b.rect).reduce((a, b) => a.expandToInclude(b)));
+
 /// הגאומטריה של עמוד, בלי טקסט; [withText] מוסיף את הטקסט שמותר למסור.
 class FixedPageLayoutGeometry {
-  FixedPageLayoutGeometry(this.page, DafLayoutExport export, this.boxes)
-    : _json = _geometry(page, export, boxes);
+  FixedPageLayoutGeometry(this.page, DafLayoutExport export)
+    : _json = _geometry(page, export);
 
   final DafPage page;
-  final FixedPageLayoutBoxes boxes;
   final Map<String, dynamic> _json;
 
-  static Map<String, dynamic> _geometry(
-    DafPage page,
-    DafLayoutExport export,
-    FixedPageLayoutBoxes boxes,
-  ) {
-    final index = DafTextIndex(page);
+  static Map<String, dynamic> _geometry(DafPage page, DafLayoutExport export) {
+    // המילים לפי DAF-FORMAT: firstWord ועוד מילה לכל מילה שמתחילה בריצה.
     Map<String, dynamic>? source(int element, DafExportRun run) {
-      final src = page.elements[element].runs[run.run].source;
+      final runs = page.elements[element].runs;
+      final src = runs[run.run].source;
       if (src == null ||
           src.sourceIndex < 0 ||
           src.sourceIndex >= page.sourceDetails.length) {
         return null;
       }
       final detail = page.sourceDetails[src.sourceIndex];
-      final words = index
-          .sourcesForRange(DafTextRange(element, run.start, run.end))
-          .where((r) => r.sourceIndex == src.sourceIndex)
-          .firstOrNull;
+      final offset = runs.take(run.run).fold(0, (n, r) => n + r.text.length);
+      final (a, b) = (run.start - offset, run.end - offset);
+      final words = wordRanges(runs[run.run].text);
+      final first = src.firstWord + words.where((w) => w.$2 <= a).length;
       return {
         'sourceIndex': src.sourceIndex,
         'ref': detail.ref,
         'title': detail.title,
         'lineIndex': detail.lineIndex,
-        'wordStart': words?.wordStart ?? src.firstWord,
-        'wordEnd': words?.wordEnd ?? src.firstWord,
+        'wordStart': first,
+        'wordEnd': first + words.where((w) => w.$1 < b && w.$2 > a).length,
       };
     }
 
@@ -182,7 +193,7 @@ class FixedPageLayoutGeometry {
       'elements': [
         for (final line in export.lines)
           if (line.element >= 0 && line.element < page.elements.length)
-            _element(page.elements[line.element], line, boxes, source),
+            _element(page.elements[line.element], line, source),
       ],
       'frames': [
         for (final f in export.frames)
@@ -198,7 +209,6 @@ class FixedPageLayoutGeometry {
   static Map<String, dynamic> _element(
     DafElement el,
     DafExportLine line,
-    FixedPageLayoutBoxes boxes,
     Map<String, dynamic>? Function(int, DafExportRun) source,
   ) => {
     'element': line.element,
@@ -216,6 +226,7 @@ class FixedPageLayoutGeometry {
         if (run.run >= 0 && run.run < el.runs.length)
           {
             'run': run.run,
+            'rect': _union(run.words.isEmpty ? run.clusters : run.words),
             'start': run.start,
             'end': run.end,
             'font': {
@@ -228,52 +239,74 @@ class FixedPageLayoutGeometry {
             'baseline': _r(run.baseline),
             'rise': _r(run.rise),
             'source': source(line.element, run),
-            if (boxes != FixedPageLayoutBoxes.none)
-              'words': [for (final b in run.words) _rect(b.rect)],
-            if (boxes == FixedPageLayoutBoxes.clusters)
-              'clusters': [for (final b in run.clusters) _rect(b.rect)],
+            'words': [for (final b in run.words) _rect(b.rect)],
+            'clusters': [for (final b in run.clusters) _rect(b.rect)],
           },
     ],
   };
 
-  /// עותק של הפריסה עם הטקסט שמותר; טקסט שנשמר מוחלף ב-null ומסומן.
-  Map<String, dynamic> withText(FixedPageTextRelease release) {
+  /// מה שנשאר מריצה שהטקסט שלה נשמר: מלבן ושורת מקור, בלי אורך, מילים וגופן
+  /// שמהם אפשר לשחזר את הטקסט.
+  static const _withheldRunKeys = {'run', 'rect', 'isMark'};
+  static const _withheldSourceKeys = {
+    'sourceIndex',
+    'ref',
+    'title',
+    'lineIndex',
+  };
+
+  /// עותק של הפריסה עם הטקסט שמותר ועם התיבות של [boxes].
+  Map<String, dynamic> withText(
+    FixedPageTextRelease release, {
+    FixedPageLayoutBoxes boxes = FixedPageLayoutBoxes.words,
+  }) {
     final withheldRuns = <int>{};
+    Map<String, dynamic> run(int element, Map<String, dynamic> run) {
+      final i = run['run'] as int;
+      final text = page.elements[element].runs[i].text;
+      final reason = text.isEmpty ? null : release.withheld(element, i);
+      final book = release.sourceBook(element, i);
+      final anchor = run['source'] as Map<String, dynamic>?;
+      if (reason != null) withheldRuns.add(element);
+      return {
+        for (final e in run.entries)
+          if (reason == null
+              ? e.key != 'source' &&
+                    (e.key != 'words' || boxes != FixedPageLayoutBoxes.none) &&
+                    (e.key != 'clusters' ||
+                        boxes == FixedPageLayoutBoxes.clusters)
+              : _withheldRunKeys.contains(e.key))
+            e.key: e.value,
+        'text': reason == null ? text : null,
+        'textWithheld': reason != null,
+        'withheldReason': reason?.name,
+        'source': anchor == null
+            ? null
+            : {
+                for (final e in anchor.entries)
+                  if (reason == null || _withheldSourceKeys.contains(e.key))
+                    e.key: e.value,
+                'bookId': book?.bookId,
+                'bookTitle': book?.title,
+              },
+      };
+    }
+
     final elements = [
       for (final raw in _json['elements'] as List)
         () {
           final el = raw as Map<String, dynamic>;
           final index = el['element'] as int;
-          final runs = page.elements[index].runs;
+          final runs = [
+            for (final r in el['runs'] as List)
+              run(index, r as Map<String, dynamic>),
+          ];
           return {
-            ...el,
-            'runs': [
-              for (final r in el['runs'] as List)
-                () {
-                  final run = r as Map<String, dynamic>;
-                  final i = run['run'] as int;
-                  final text = runs[i].text;
-                  final reason = text.isEmpty
-                      ? null
-                      : release.withheld(index, i);
-                  if (reason != null) withheldRuns.add(index);
-                  final book = release.sourceBook(index, i);
-                  final anchor = run['source'] as Map<String, dynamic>?;
-                  return {
-                    ...run,
-                    'text': reason == null ? text : null,
-                    'textWithheld': reason != null,
-                    'withheldReason': reason?.name,
-                    'source': anchor == null
-                        ? null
-                        : {
-                            ...anchor,
-                            'bookId': book?.bookId,
-                            'bookTitle': book?.title,
-                          },
-                  };
-                }(),
-            ],
+            for (final e in el.entries)
+              // הדחיסה של השורה מסגירה את רוחב הטקסט הטבעי שלה.
+              if (e.key != 'scaleX' || !withheldRuns.contains(index))
+                e.key: e.value,
+            'runs': runs,
           };
         }(),
     ];

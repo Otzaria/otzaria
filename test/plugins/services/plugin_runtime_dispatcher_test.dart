@@ -928,7 +928,10 @@ void main() {
 
     test('reader.fixedPageChanged הוא אירוע מצב ונעצר אחרי פריקה', () async {
       const topic = 'reader.fixedPageChanged';
-      expect(PluginRuntimeDispatcher.queueKeyFor(topic, const {}), topic);
+      expect(
+        PluginRuntimeDispatcher.queueKeyFor(topic, const {'tabId': 't'}),
+        '$topic:t',
+      );
       final foreground = _LifecycleFakeController();
       _d.registerController(pluginId, foreground);
 

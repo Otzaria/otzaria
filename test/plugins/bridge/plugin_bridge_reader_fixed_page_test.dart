@@ -15,12 +15,15 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_fixed_page_events.dart';
+import 'package:otzaria/plugins/services/plugin_lazy_activation_service.dart';
+import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/models/fixed_page_session.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
@@ -56,7 +59,7 @@ class _StubTabsBloc extends Mock implements TabsBloc {
 const _tract = 'ברכות';
 const _protectedBookId = 2;
 
-DafPage _page(String stem) => DafPage(
+DafPage _page(String stem, {List<DafElement> extra = const []}) => DafPage(
   tract: _tract,
   page: stem,
   width: 600,
@@ -80,31 +83,60 @@ DafPage _page(String stem) => DafPage(
         DafRun(' את שמע', [], DafRunSource(0, 2)),
       ],
     ),
+    ...extra,
   ],
 );
 
+/// כותרת בלי זרם ושורת "תופסת": אין להן זרם בחירה, ובכל זאת עוגן מקור.
+final _unstreamed = [
+  DafElement(
+    classes: const ['head'],
+    right: 10,
+    top: 20,
+    width: 80,
+    height: 5,
+    fontSize: 3,
+    runs: const [DafRun('פרק ראשון', [], DafRunSource(0, 5))],
+  ),
+  DafElement(
+    classes: const ['line', 'catch'],
+    right: 10,
+    top: 30,
+    width: 20,
+    height: 5,
+    fontSize: 3,
+    runs: const [DafRun('מאימתי', [], DafRunSource(0, 0))],
+  ),
+];
+
 const _stems = ['ב-א', 'ב-ב'];
 
-DafSourceCoverage _coverage() => DafSourceCoverage({
-  for (final stem in _stems)
-    DafSourceCoverage.pageKey(_tract, stem): [
-      for (final (i, run) in _page(stem).elements.single.runs.indexed)
-        DafCoveredRun(
-          0,
-          i,
-          DafSourceCoverage.textHash(run.text),
-          source: DafCoveredSource(
-            i == 0 ? 1 : _protectedBookId,
-            i == 0 ? 'ברכות' : 'ספר מוגן',
-            4,
-            4,
-            'content',
-          ),
-        ),
-    ],
-});
+DafSourceCoverage _coverage([DafPage Function(String) build = _page]) =>
+    DafSourceCoverage({
+      for (final stem in _stems)
+        DafSourceCoverage.pageKey(_tract, stem): [
+          for (final (e, el) in build(stem).elements.indexed)
+            for (final (i, run) in el.runs.indexed)
+              DafCoveredRun(
+                e,
+                i,
+                DafSourceCoverage.textHash(run.text),
+                source: DafCoveredSource(
+                  e == 0 && i == 1 ? _protectedBookId : 1,
+                  e == 0 && i == 1 ? 'ספר מוגן' : 'ברכות',
+                  4,
+                  4,
+                  'content',
+                ),
+              ),
+        ],
+    });
 
 class _PageSource implements TalmudDafPageSource {
+  _PageSource([this.build = _page]);
+
+  final DafPage Function(String) build;
+
   @override
   List<DafTract> get tracts => [DafTract(_tract, 0, _stems.length)];
 
@@ -114,7 +146,7 @@ class _PageSource implements TalmudDafPageSource {
   ];
 
   @override
-  Future<DafPage> load(DafPageRef ref) async => _page(ref.page);
+  Future<DafPage> load(DafPageRef ref) async => build(ref.page);
 }
 
 InstalledPlugin _plugin() => InstalledPlugin(
@@ -168,7 +200,7 @@ TextBookTab _tab({bool fixedPage = true}) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _StubTabsBloc tabsBloc;
-  final sessions = <FixedPageReaderSession>[];
+  final readers = <DafReaderCommands>[];
   final navigation = <String>[];
 
   PluginBridgeAdapter adapter() => PluginBridgeAdapter(
@@ -197,32 +229,56 @@ void main() {
   Future<dynamic> call(String action, [Map<String, dynamic>? args]) =>
       adapter().execute('reader', action, args ?? {});
 
+  FixedPageVolume volume({
+    DafSourceCoverage? coverage,
+    bool covered = true,
+    BookProtection base = BookProtection.none,
+    TextBook? selectedBook,
+    DafPage Function(String) build = _page,
+  }) {
+    final source = _PageSource(build);
+    return FixedPageVolume(
+      tract: _tract,
+      pages: source.pages(_tract),
+      source: source,
+      coverage: covered ? coverage ?? _coverage(build) : null,
+      labelOf: (stem) => TalmudDafPosition.fromStem(stem)!.tocLabel,
+      style: () async => const DafStyle(),
+      baseProtection: () => base,
+      selectedBook: selectedBook,
+      resolveSource: (s) async => s.bookId == _protectedBookId
+          ? const BookProtection(level: 1)
+          : BookProtection.none,
+    );
+  }
+
   FixedPageReaderSession open(
     TextBookTab tab, {
     DafSourceCoverage? coverage,
     bool covered = true,
     BookProtection base = BookProtection.none,
+    TextBook? selectedBook,
+    DafPage Function(String) build = _page,
     String stem = 'ב-א',
   }) {
-    final session = FixedPageReaderSession(tab)..register();
-    sessions.add(session);
-    final source = _PageSource();
+    final reader = DafReaderCommands()..register(tab);
+    readers.add(reader);
+    reader.attachNavigation(
+      first: () => navigation.add('first'),
+      previous: () => navigation.add('previous'),
+      next: () => navigation.add('next'),
+      last: () => navigation.add('last'),
+    );
+    final session = reader.fixedPage;
     session.attachVolume(
-      FixedPageVolume(
-        tract: _tract,
-        pages: source.pages(_tract),
-        source: source,
-        coverage: covered ? coverage ?? _coverage() : null,
-        labelOf: (stem) => TalmudDafPosition.fromStem(stem)!.tocLabel,
-        style: () async => const DafStyle(),
-        baseProtection: () => base,
-        resolveSource: (s) async => s.bookId == _protectedBookId
-            ? const BookProtection(level: 1)
-            : BookProtection.none,
+      volume(
+        coverage: coverage,
+        covered: covered,
+        base: base,
+        selectedBook: selectedBook,
+        build: build,
       ),
       goTo: navigation.add,
-      next: () => navigation.add('next'),
-      previous: () => navigation.add('previous'),
     );
     final ref = TalmudDafRef(_tract, stem);
     session.reportVisible(ref, [ref]);
@@ -240,10 +296,10 @@ void main() {
   });
 
   tearDown(() {
-    for (final s in sessions) {
-      s.dispose();
+    for (final r in readers) {
+      r.dispose();
     }
-    sessions.clear();
+    readers.clear();
     FixedPageReaderSession.onChanged = null;
   });
 
@@ -439,12 +495,31 @@ void main() {
       expect(runs[0].containsKey('clusters'), isFalse);
       expect(runs[0]['font']['role'], 'square');
 
+      expect(runs[0]['rect'], hasLength(4));
+      expect(runs[0]['start'], 0);
+
+      // ריצה מוגנת: רק מלבן ושורת מקור, בלי אורך, מילים וגופן.
+      expect(runs[1].keys.toSet(), {
+        'run',
+        'rect',
+        'isMark',
+        'text',
+        'textWithheld',
+        'withheldReason',
+        'source',
+      });
       expect(runs[1]['text'], isNull);
-      expect(runs[1]['textWithheld'], isTrue);
+      expect(runs[1]['rect'], hasLength(4));
       expect(runs[1]['withheldReason'], 'protected');
-      expect(runs[1]['source']['wordStart'], 2);
-      expect(runs[1]['source']['wordEnd'], 4);
-      expect(runs[1]['source']['bookId'], _protectedBookId);
+      expect(runs[1]['source'], {
+        'sourceIndex': 0,
+        'ref': 'ברכות ב.',
+        'title': 'ברכות',
+        'lineIndex': 4,
+        'bookId': _protectedBookId,
+        'bookTitle': 'ספר מוגן',
+      });
+      expect(element.containsKey('scaleX'), isFalse);
       expect(jsonEncode(layout), isNot(contains('את שמע')));
       expect(layout['text'], {
         'available': true,
@@ -465,9 +540,11 @@ void main() {
         'boxes': 'clusters',
       }) as Map<String, dynamic>;
       expect(clusters['page']['stem'], 'ב-ב');
-      final first =
-          ((clusters['elements'] as List).single['runs'] as List).first as Map;
-      expect(first['clusters'], isNotEmpty);
+      final runs = (clusters['elements'] as List).single['runs'] as List;
+      expect((runs.first as Map)['clusters'], isNotEmpty);
+      final hidden = runs.last as Map;
+      expect(hidden.containsKey('clusters'), isFalse);
+      expect(hidden.containsKey('words'), isFalse);
       expect(
         call('getFixedPageLayout', {'boxes': 'all'}),
         _codedError('error.invalid_params'),
@@ -488,6 +565,35 @@ void main() {
       final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
       expect(layout['text']['withheldReason'], 'protected');
       expect(jsonEncode(layout), isNot(contains('מאימתי')));
+    });
+
+    test('עוגן מקור בכותרת ובתופסת שאין להן זרם בחירה', () async {
+      open(_tab(), build: (stem) => _page(stem, extra: _unstreamed));
+      final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
+      final elements = (layout['elements'] as List).cast<Map>();
+      Map source(int element) =>
+          (elements.singleWhere((e) => e['element'] == element)['runs'] as List)
+                  .single['source']
+              as Map;
+      expect(elements.singleWhere((e) => e['element'] == 1)['stream'], isNull);
+      expect(source(1)['wordStart'], 5);
+      expect(source(1)['wordEnd'], 7);
+      expect(source(2)['wordStart'], 0);
+      expect(source(2)['wordEnd'], 1);
+    });
+
+    test('ספר פתוח שאינו רשמי — כל הטקסט נשמר כלא נתמך', () async {
+      open(_tab(), selectedBook: TextBook(title: 'ברכות'));
+      final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
+      expect(layout['text']['withheldReason'], 'unsupported');
+      expect(jsonEncode(layout), isNot(contains('מאימתי')));
+    });
+
+    test('כרך שהוחלף בזמן החישוב — unavailable', () async {
+      final session = open(_tab());
+      final pending = call('getFixedPageLayout');
+      session.attachVolume(volume(), goTo: navigation.add);
+      await expectLater(pending, _codedError('error.unavailable'));
     });
 
     test('טקסט שהשתנה מול המיפוי — נשמר כלא מכוסה', () async {
@@ -517,6 +623,7 @@ void main() {
       final tab = _tab();
       final session = open(tab);
       expect(events.single['reason'], 'edition');
+      expect(events.single['tabId'], isNotEmpty);
       expect(events.single['currentPage']['stem'], 'ב-א');
 
       final next = TalmudDafRef(_tract, 'ב-ב');
@@ -525,14 +632,46 @@ void main() {
       expect(events.map((e) => e['reason']), ['edition', 'pages']);
       expect(events.last['currentPage']['stem'], 'ב-ב');
 
-      sessions.remove(session);
-      session.dispose();
+      readers.removeLast().dispose();
       expect(events.last['reason'], 'closed');
       expect(events.last['ready'], isFalse);
-      expect(FixedPageReaderSession.forTab(tab), isNull);
+      expect(events.last['tabId'], events.first['tabId']);
+      expect(DafReaderCommands.forTab(tab), isNull);
 
       session.reportVisible(next, [TalmudDafRef(_tract, 'ב-א')]);
       expect(events, hasLength(3));
+    });
+
+    test('activationEvents מעיר תוסף רקע עצל', () async {
+      const pluginId = 'lazy.fixed.page';
+      final lazy = PluginLazyActivationService.instance;
+      final activated = <String>[];
+      lazy.syncPlugin(
+        pluginId,
+        broadcastTopics: {'reader.fixedPageChanged'},
+        scheduleStartup: false,
+      );
+      lazy.backgroundActivator = (id) async => activated.add(id);
+      addTearDown(() {
+        lazy.removePlugin(pluginId);
+        lazy.backgroundActivator = null;
+      });
+      PluginFixedPageEvents.sink =
+          PluginRuntimeDispatcher.instance.dispatchEvent;
+      PluginFixedPageEvents.install();
+      open(_tab());
+      await pumpEventQueue();
+      expect(activated, [pluginId]);
+    });
+
+    test('מופע מושהה שומר את האחרון של כל לשונית', () {
+      String? key(String tabId, String reason) =>
+          PluginRuntimeDispatcher.queueKeyFor('reader.fixedPageChanged', {
+            'tabId': tabId,
+            'reason': reason,
+          });
+      expect(key('a', 'closed'), isNot(key('b', 'pages')));
+      expect(key('a', 'closed'), key('a', 'pages'));
     });
   });
 }

@@ -10,6 +10,7 @@ import '../repository/daf_source_coverage.dart';
 import '../repository/fixed_page_layout_export.dart';
 import '../repository/talmud_daf_repository.dart';
 import '../utils/talmud_daf_locator.dart';
+import 'daf_reader_actions.dart';
 import 'talmud_daf_ref.dart';
 
 /// עמוד ברשימת העמודים של הכרך הפתוח.
@@ -72,18 +73,12 @@ class FixedPageVolume {
   }
 }
 
-/// מה שתוסף רואה מקורא צורת הדף בלשונית אחת: הכרך, העמודים הגלויים והניווט.
-/// נרשם לפי הלשונית כל עוד התצוגה פתוחה, ומשוחרר בסגירתה.
-class FixedPageReaderSession extends ChangeNotifier {
-  FixedPageReaderSession(this.tab);
+/// מה שתוסף רואה מקורא צורת הדף: הכרך, העמודים הגלויים והפריסות.
+/// שייך ל-[DafReaderCommands], וממנה הלשונית והניווט.
+class FixedPageReaderSession {
+  FixedPageReaderSession(this._commands);
 
-  final Object tab;
-
-  static final Map<Object, FixedPageReaderSession> _sessions = Map.identity();
-
-  /// הקורא הפעיל של [tab], אם התצוגה פתוחה בו.
-  static FixedPageReaderSession? forTab(Object? tab) =>
-      tab == null ? null : _sessions[tab];
+  final DafReaderCommands _commands;
 
   /// מאזין יחיד לכל הלשוניות; שכבת התוספים מפיצה ממנו אירוע.
   static void Function(FixedPageReaderSession session, String reason)?
@@ -94,9 +89,9 @@ class FixedPageReaderSession extends ChangeNotifier {
   int _current = -1;
   List<int> _visible = const [];
   ValueChanged<String>? _goTo;
-  VoidCallback? _next, _previous;
   bool _disposed = false;
 
+  Object? get tab => _commands.tab;
   bool get isReady => _volume != null && _current >= 0;
   FixedPageVolume? get volume => _volume;
   FixedPageEdition? get edition => _edition;
@@ -111,24 +106,18 @@ class FixedPageReaderSession extends ChangeNotifier {
   int indexOfStem(String stem) =>
       _volume?.pages.indexWhere((p) => p.page == stem) ?? -1;
 
-  void register() {
-    _sessions[tab] = this;
-  }
-
-  /// כרך חדש: מנקה את הפריסות השמורות ומדווח על המהדורה.
+  /// כרך חדש או ספרייה שהתעדכנה: מנקה את הפריסות השמורות ומדווח על המהדורה.
   void attachVolume(
     FixedPageVolume volume, {
     required ValueChanged<String> goTo,
-    required VoidCallback next,
-    required VoidCallback previous,
   }) {
-    final changed = _volume?.tract != volume.tract;
+    final previous = _volume;
     _volume = volume;
     _goTo = goTo;
-    _next = next;
-    _previous = previous;
-    if (!changed) return;
-    _clearLayouts();
+    final sameTract = previous?.tract == volume.tract;
+    if (sameTract && identical(previous?.source, volume.source)) return;
+    _layouts.clear();
+    if (sameTract) return;
     _current = -1;
     _visible = const [];
     final parsed = fixedPageEditionOf(volume.tract);
@@ -153,29 +142,18 @@ class FixedPageReaderSession extends ChangeNotifier {
     if (index == _current && listEquals(visible, _visible)) return;
     _current = index;
     _visible = List.unmodifiable(visible);
-    _changed(first ? 'edition' : 'pages');
+    if (!_disposed) onChanged?.call(this, first ? 'edition' : 'pages');
   }
 
   void goTo(String stem) => _goTo?.call(stem);
-  void next() => _next?.call();
-  void previous() => _previous?.call();
-
-  void _changed(String reason) {
-    if (_disposed || !isReady) return;
-    notifyListeners();
-    onChanged?.call(this, reason);
-  }
+  void next() => _commands.nextPage();
+  void previous() => _commands.previousPage();
 
   // ---- פריסה ----
 
   static const _maxLayouts = 2;
-  final _layouts =
-      <
-        (String, String, FixedPageLayoutBoxes),
-        Future<FixedPageLayoutGeometry>
-      >{};
-
-  void _clearLayouts() => _layouts.clear();
+  final _layouts = <String, Future<FixedPageLayoutGeometry>>{};
+  Future<void> _building = Future.value();
 
   /// פריסת עמוד [index], עם הטקסט שמותר למסור לפי הגנת המקורות.
   Future<Map<String, dynamic>> layout(
@@ -185,9 +163,8 @@ class FixedPageReaderSession extends ChangeNotifier {
     final volume = _volume;
     if (volume == null) throw StateError('Fixed page is not ready');
     final ref = volume.pages[index];
-    final key = (volume.tract, ref.page, boxes);
-    final pending = _layouts.remove(key) ?? _buildGeometry(volume, ref, boxes);
-    _layouts[key] = pending;
+    final pending = _layouts.remove(ref.page) ?? _buildGeometry(volume, ref);
+    _layouts[ref.page] = pending;
     while (_layouts.length > _maxLayouts) {
       _layouts.remove(_layouts.keys.first);
     }
@@ -195,7 +172,7 @@ class FixedPageReaderSession extends ChangeNotifier {
     try {
       geometry = await pending;
     } catch (_) {
-      if (identical(_layouts[key], pending)) _layouts.remove(key);
+      if (identical(_layouts[ref.page], pending)) _layouts.remove(ref.page);
       rethrow;
     }
     final release = await fixedPageTextRelease(
@@ -205,38 +182,59 @@ class FixedPageReaderSession extends ChangeNotifier {
       selectedBook: volume.selectedBook,
       resolve: volume.resolveSource,
     );
+    _assertCurrent(volume);
+    return geometry.withText(release, boxes: boxes);
+  }
+
+  void _assertCurrent(FixedPageVolume volume) {
     if (_disposed || !identical(_volume, volume)) {
       throw StateError('Fixed page changed');
     }
-    return geometry.withText(release);
   }
 
-  static Future<FixedPageLayoutGeometry> _buildGeometry(
+  /// עמוד אחד בכל פעם, מחוץ לפריים; העמוד המוכן משוחרר מיד אחרי הייצוא.
+  Future<FixedPageLayoutGeometry> _buildGeometry(
     FixedPageVolume volume,
     DafPageRef ref,
-    FixedPageLayoutBoxes boxes,
   ) async {
     final page = await volume.source.load(ref);
     final style = await volume.style();
-    // מחוץ לפריים: משימה בעדיפות סרק, והעמוד המוכן משוחרר מיד אחרי הייצוא.
-    return SchedulerBinding.instance.scheduleTask(() {
-      final prepared = DafPreparedPage.prepare(page, style: style);
-      try {
-        return FixedPageLayoutGeometry(page, prepared.exportLayout(), boxes);
-      } finally {
-        prepared.dispose();
-      }
-    }, Priority.idle);
+    final previous = _building;
+    final done = Completer<void>();
+    _building = done.future;
+    try {
+      await previous;
+      // עדיפות idle מורעבת כל עוד יש אנימציה. חריגה בתוך המשימה לא מגיעה
+      // ל-Future שלה, ולכן התוצאה עוברת ב-Completer.
+      final out = Completer<FixedPageLayoutGeometry>();
+      unawaited(
+        SchedulerBinding.instance.scheduleTask(() {
+          try {
+            _assertCurrent(volume);
+            final prepared = DafPreparedPage.prepare(page, style: style);
+            try {
+              out.complete(
+                FixedPageLayoutGeometry(page, prepared.exportLayout()),
+              );
+            } finally {
+              prepared.dispose();
+            }
+          } catch (error, stack) {
+            out.completeError(error, stack);
+          }
+        }, Priority.animation),
+      );
+      return await out.future;
+    } finally {
+      done.complete();
+    }
   }
 
-  @override
   void dispose() {
-    final wasReady = isReady;
-    if (wasReady) onChanged?.call(this, 'closed');
+    if (_disposed) return;
+    if (isReady) onChanged?.call(this, 'closed');
     _disposed = true;
-    if (identical(_sessions[tab], this)) _sessions.remove(tab);
-    _clearLayouts();
-    _goTo = _next = _previous = null;
-    super.dispose();
+    _layouts.clear();
+    _goTo = null;
   }
 }

@@ -107,6 +107,7 @@ import 'package:otzaria/library_update/library_update_work_status.dart';
 import 'package:otzaria/library_update/changes_notes/library_changes_notes.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_update_coordinator.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_update_results_log.dart';
+import 'package:otzaria/plugins/services/plugin_fixed_page_events.dart';
 import 'package:otzaria/plugins/services/plugin_install_results_log.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 import 'package:otzaria/theme/app_motion.dart';
@@ -764,6 +765,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
           tabsBloc: context.read<TabsBloc>(),
         );
       }
+      PluginFixedPageEvents.install();
 
       // ⚠️ המארח בלבד: הניקוז הוא rename אטומי, וכשכל החלונות מנטרים
       // הזוכה שרירותי — לפעמים חלון שהמשתמש סגר קפץ בחזרה למסך.

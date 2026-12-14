@@ -140,7 +140,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   int? _locatedEpoch;
   final _navigator = TalmudDafNavigator();
   final _commands = DafReaderCommands();
-  FixedPageReaderSession? _session;
   DafCommentaryRepository? _commentaries;
   bool _paneOpen = false, _segmentScope = false;
   int _paneIndex = 0;
@@ -158,7 +157,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     final tab = widget.tab;
     if (tab != null) {
       _commands.register(tab);
-      _session = FixedPageReaderSession(tab)..register();
       _commentaries = DafCommentaryRepository(tab.bloc.repository, widget.book);
       _paneOpen = widget.initialSidebarTabIndex != null;
     }
@@ -206,7 +204,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     TalmudDafRef current,
     List<TalmudDafRef> refs,
   ) async {
-    _session?.reportVisible(current, refs);
+    _commands.fixedPage.reportVisible(current, refs);
     final request = ++_visibleRequest;
     final location = _found;
     final epoch = widget.lines?.navigationEpoch.value;
@@ -691,7 +689,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   void _attachSession(TalmudDafLocation location) {
     final held = _held, tab = widget.tab;
     if (held == null || tab == null) return;
-    _session?.attachVolume(
+    _commands.fixedPage.attachVolume(
       FixedPageVolume.ofRepository(
         held,
         location,
@@ -703,8 +701,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         },
       ),
       goTo: _navigator.goTo,
-      next: _commands.nextPage,
-      previous: _commands.previousPage,
     );
   }
 
@@ -720,7 +716,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       tab.toggleCommentatorsPaneNotifier.removeListener(_toggleCommentary);
       ReaderPrintDelegate.unregister(tab, _printCurrent);
     }
-    _session?.dispose();
     _commands.dispose();
     _navigator.dispose();
     _disposed = true;

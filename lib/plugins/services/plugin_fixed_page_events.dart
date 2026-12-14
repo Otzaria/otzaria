@@ -11,7 +11,7 @@ typedef PluginFixedPageEventSink = Future<void> Function(
   Map<String, dynamic> payload,
 );
 
-/// מפיץ `reader.fixedPageChanged` מכל קורא צורת דף, מרגע שתוסף כלשהו רץ.
+/// מפיץ `reader.fixedPageChanged` מכל קורא צורת דף; גם מעיר תוסף עצל שהצהיר עליו.
 class PluginFixedPageEvents {
   PluginFixedPageEvents._();
 

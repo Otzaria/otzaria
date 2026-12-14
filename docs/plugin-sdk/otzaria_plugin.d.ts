@@ -1169,6 +1169,8 @@ export interface FixedPageInfo {
   active: boolean;
   /** הכרך נפתח, ושאר המתודות זמינות. */
   ready: boolean;
+  /** מזהה הלשונית, כמו `openTabs[].tabId` של `reader.getCurrentState`. */
+  tabId: string | null;
   bookId: string | null;
   bookUid: string | null;
   id: number | null;
@@ -1204,23 +1206,37 @@ export interface FixedPageRunSource {
   title: string | null;
   /** שורה בספר המקור, מבוססת-0. */
   lineIndex: number | null;
-  /** מילים [wordStart, wordEnd) בשורה השמורה. */
-  wordStart: number;
-  wordEnd: number;
+  /** מילים [wordStart, wordEnd) בשורה השמורה; חסרים בריצה שנשמרה. */
+  wordStart?: number;
+  wordEnd?: number;
   /** הספר הרשמי שהמיפוי המאושר מצביע עליו. */
   bookId: number | null;
   bookTitle: string | null;
 }
 
-export interface FixedPageRun {
+export type FixedPageWithheldReason = 'protected' | 'uncovered' | 'unsupported';
+
+/** ריצה שהטקסט שלה נשמר: בלי טווח, גופן ותיבות, שמהם אפשר לשחזר אותו. */
+export interface FixedPageWithheldRun {
   run: number;
+  rect: FixedPageRect | null;
+  isMark: boolean;
+  text: null;
+  textWithheld: true;
+  withheldReason: FixedPageWithheldReason;
+  source: FixedPageRunSource | null;
+}
+
+export interface FixedPageTextRun {
+  run: number;
+  /** המלבן של הריצה בשורה. */
+  rect: FixedPageRect | null;
   /** טווח UTF-16 [start, end) בטקסט של האלמנט. */
   start: number;
   end: number;
-  /** null כשהטקסט נשמר (`textWithheld`). */
-  text: string | null;
-  textWithheld: boolean;
-  withheldReason: 'protected' | 'uncovered' | null;
+  text: string;
+  textWithheld: false;
+  withheldReason: null;
   font: { role: 'square' | 'rashi' | 'title'; family: string; size: number; bold: boolean };
   /** סימן הפניה מוגבה (`mk`). */
   isMark: boolean;
@@ -1234,6 +1250,8 @@ export interface FixedPageRun {
   clusters?: FixedPageRect[];
 }
 
+export type FixedPageRun = FixedPageTextRun | FixedPageWithheldRun;
+
 export interface FixedPageElement {
   element: number;
   /** `g`, `r`, `t`, `mg` או null. */
@@ -1246,7 +1264,8 @@ export interface FixedPageElement {
   classes: string[];
   bounds: FixedPageRect;
   baseline: number;
-  scaleX: number;
+  /** חסר כשיש באלמנט ריצה שנשמרה. */
+  scaleX?: number;
   runs: FixedPageRun[];
 }
 
@@ -1260,7 +1279,7 @@ export interface FixedPageLayout {
   elements: FixedPageElement[];
   frames: Array<{ element: number; rect: FixedPageRect }>;
   diagrams: Array<{ element: number; rect: FixedPageRect; altText: string | null; textWithheld: boolean }>;
-  text: { available: boolean; withheldReason: 'protected' | 'uncovered' | null; partial: boolean };
+  text: { available: boolean; withheldReason: FixedPageWithheldReason | null; partial: boolean };
 }
 
 /**

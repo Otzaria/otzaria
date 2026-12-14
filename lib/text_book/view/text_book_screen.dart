@@ -1960,19 +1960,14 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         page.showHiddenColumns();
       }
     }
-    if (isFixed != state.showFixedPageView) {
-      final anchor = state.visibleIndices.firstOrNull ?? state.selectedIndex;
-      if (anchor != null) widget.tab.lines.scrollToLineOnNextAttach(anchor);
-      bloc.add(ToggleFixedPageView(isFixed));
-    } else if (!isFixed && !isPage && state.showPageShapeView) {
+    if (isFixed == state.showFixedPageView &&
+        !isFixed &&
+        !isPage &&
+        state.showPageShapeView) {
       final selected = state.selectedIndex;
       if (selected != null) widget.tab.lines.scrollToLineOnNextAttach(selected);
     }
-    // On leaving the fixed layout, save the selected legacy mode as fallback.
-    if (!isFixed &&
-        (state.showFixedPageView || isPage != state.showPageShapeView)) {
-      bloc.add(TogglePageShapeView(isPage));
-    }
+    widget.tab.switchFixedPageView(state, fixed: isFixed, pageShape: isPage);
     if (!isFixed && !isPage && isSplit != state.showSplitView) {
       bloc.add(ToggleSplitView(isSplit));
       await savePerBookDisplaySettings(

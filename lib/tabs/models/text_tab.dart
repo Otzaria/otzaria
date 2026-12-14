@@ -133,6 +133,25 @@ class TextBookTab extends OpenedTab {
     _fixedPageEpoch = lines.navigationEpoch.value;
   }
 
+  /// מעבר לצורת הדף וממנה: הקורא החדש נפתח בשורה שהייתה על המסך, וביציאה
+  /// נשמר [pageShape] (ברירת מחדל: הנוכחי) כמצב החלופי.
+  void switchFixedPageView(
+    TextBookLoaded state, {
+    required bool fixed,
+    bool? pageShape,
+  }) {
+    if (fixed != state.showFixedPageView) {
+      final anchor = state.visibleIndices.firstOrNull ?? state.selectedIndex;
+      if (anchor != null) lines.scrollToLineOnNextAttach(anchor);
+      bloc.add(ToggleFixedPageView(fixed));
+    }
+    final page = pageShape ?? state.showPageShapeView;
+    if (!fixed &&
+        (state.showFixedPageView || page != state.showPageShapeView)) {
+      bloc.add(TogglePageShapeView(page));
+    }
+  }
+
   /// הטורים נרשמים בעת יצירתם; מצבם נקרא רק בהכנת דוח.
   late final pageShapeSyncDiagnostics = PageShapeSyncDiagnostics();
 

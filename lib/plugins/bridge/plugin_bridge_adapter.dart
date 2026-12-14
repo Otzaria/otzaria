@@ -116,6 +116,7 @@ import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
 import 'package:otzaria/plugins/bridge/plugin_fixed_page_api.dart';
+import 'package:otzaria/plugins/utils/plugin_args.dart';
 import 'package:otzaria/plugins/bridge/plugin_reader_copy_api.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
@@ -3819,14 +3820,16 @@ class PluginBridgeAdapter {
         // spec: printRange({ id?, bookUid?, bookId?, type?, startIndex, endIndex?, commentators? })
         // התוסף אינו מקבל טקסט; המסך נפתח רק מתוך מחוות משתמש.
         {
-          final startIndex = _nonNegativeIntArg(args['startIndex']);
+          final startIndex = pluginNonNegativeIntArg(args['startIndex']);
           if (startIndex == null) {
             throw Exception(
               'error.invalid_params: startIndex must be a non-negative integer',
             );
           }
           final rawEnd = args['endIndex'];
-          final endIndex = rawEnd == null ? null : _nonNegativeIntArg(rawEnd);
+          final endIndex = rawEnd == null
+              ? null
+              : pluginNonNegativeIntArg(rawEnd);
           if (rawEnd != null && (endIndex == null || endIndex <= startIndex)) {
             throw Exception(
               'error.invalid_params: endIndex must be an integer greater than '
@@ -6185,12 +6188,6 @@ class PluginBridgeAdapter {
       ),
     );
     return printed ?? false;
-  }
-
-  /// מספר שלם אי-שלילי מפרמטר JSON (גם 3.0), או null.
-  static int? _nonNegativeIntArg(Object? value) {
-    if (value is! num || value < 0 || value != value.truncate()) return null;
-    return value.toInt();
   }
 
   Future<bool> _defaultPrintPage(

@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
+import 'package:otzaria/plugins/utils/plugin_args.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/models/fixed_page_session.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_layout_export.dart';
@@ -48,12 +50,15 @@ class PluginFixedPageApi {
     if (state is! TextBookLoaded || !state.showFixedPageView) {
       throw Exception('error.unsupported: The fixed page view is not active');
     }
-    final session = FixedPageReaderSession.forTab(tab);
+    final session = _sessionOf(tab);
     if (session == null || !session.isReady) {
       throw Exception('error.unavailable: The fixed page is still loading');
     }
     return session;
   }
+
+  static FixedPageReaderSession? _sessionOf(TextBookTab? tab) =>
+      tab == null ? null : DafReaderCommands.forTab(tab)?.fixedPage;
 
   static Map<String, dynamic> pageJson(FixedPageReaderSession session, int i) {
     final entry = session.entry(i);
@@ -84,7 +89,7 @@ class PluginFixedPageApi {
     final state = tab?.bloc.state;
     final loaded = state is TextBookLoaded ? state : null;
     final active = loaded?.showFixedPageView ?? false;
-    final session = active ? FixedPageReaderSession.forTab(tab) : null;
+    final session = active ? _sessionOf(tab) : null;
     final ready = session != null && session.isReady;
     final book = tab?.book;
     return {
@@ -93,6 +98,9 @@ class PluginFixedPageApi {
           (loaded != null && TalmudDafAvailability.supports(loaded.book)),
       'active': active,
       'ready': ready,
+      'tabId': tab == null
+          ? null
+          : PluginCorrectionSessionService.tabIdFor(tab),
       'bookId': book?.title,
       'bookUid': book == null ? null : PluginBookIdentity.uidOf(book),
       'id': book?.id,
@@ -107,21 +115,18 @@ class PluginFixedPageApi {
     };
   }
 
-  static int? _int(Object? value) =>
-      value is num && value.isFinite && value == value.truncateToDouble()
-      ? value.toInt()
-      : null;
-
   Map<String, dynamic> _pages(
     FixedPageReaderSession session,
     Map<String, dynamic> args,
   ) {
-    final offset = args.containsKey('offset') ? _int(args['offset']) : 0;
+    final offset = args.containsKey('offset')
+        ? pluginNonNegativeIntArg(args['offset'])
+        : 0;
     if (offset == null || offset < 0) {
       _invalid('offset must be a non-negative integer');
     }
     final limit = args.containsKey('limit')
-        ? _int(args['limit'])
+        ? pluginNonNegativeIntArg(args['limit'])
         : defaultPagesPerCall;
     if (limit == null || limit < 1 || limit > maxPagesPerCall) {
       _invalid('limit must be an integer from 1 to $maxPagesPerCall');
@@ -157,13 +162,13 @@ class PluginFixedPageApi {
         }
         found = session.indexOfStem(stem);
       case 'index':
-        final index = _int(args['index']);
+        final index = pluginNonNegativeIntArg(args['index']);
         if (index == null || index < 0) {
           _invalid('index must be a non-negative integer');
         }
         found = index < count ? index : -1;
       default:
-        final daf = _int(args['daf']);
+        final daf = pluginNonNegativeIntArg(args['daf']);
         if (daf == null || daf < 1 || daf > TalmudDafPosition.maxDaf) {
           _invalid(
             'daf must be an integer from 1 to ${TalmudDafPosition.maxDaf}',
@@ -218,10 +223,7 @@ class PluginFixedPageApi {
     if (show && !TalmudDafAvailability.supports(state.book)) {
       throw Exception('error.unsupported: This book has no fixed page');
     }
-    // כמו בבורר התצוגה: הקורא החדש נפתח בשורה שהייתה על המסך.
-    final anchor = state.visibleIndices.firstOrNull ?? state.selectedIndex;
-    if (anchor != null) tab.lines.scrollToLineOnNextAttach(anchor);
-    tab.bloc.add(ToggleFixedPageView(show));
+    tab.switchFixedPageView(state, fixed: show);
     return true;
   }
 

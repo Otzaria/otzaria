@@ -148,6 +148,9 @@
   הקובץ עצמו (PDF, DOCX, EPUB וכו'). אוצריא אינה משנה את תוכנו: טקסט שהתוסף
   מחלץ מהקובץ ומציג למשתמש — **סננו בעצמכם** לפי
   [`app.getDivineNamesDisplay`](#appgetdivinenamesdisplay).
+- **פריסת צורת הדף** — `text` ו-`altText` של
+  [`reader.getFixedPageLayout`](#readergetfixedpagelayout) הם הטקסט שצויר, כי
+  `start`/`end`, התיבות והעוגנים נספרים בו.
 
 > 💡 **נווטו לפי `index`, לא לפי טקסט הכותרת.** כותרת מסוננת מתוכן העניינים
 > (למשל `ה'` במקום השם) עשויה שלא להתאים לשום `ref`. העבירו את ה-`index` של
@@ -229,6 +232,7 @@ if (response.success) {
 | `error.rate_limited` | `too_large` | דלי אסימונים בקיבולת 50 שמתמלא אסימון כל 10ms — 100 קריאות/שנייה בקצב מתמשך, אך פרץ גדול מ-50 נכשל מיד (`retryable: true`) |
 | `error.payload_too_large` / `error.section_too_large` | `too_large` | הקלט או הקטע גדולים מדי |
 | `error.unknown_method` | `unsupported` | ה-method אינו קיים במארח הזה — איות שגוי, או API חדש מ-`minAppVersion` שהוצהר |
+| `error.unsupported` | `unsupported` | הפעולה אינה נתמכת לפריט או לתצוגה הזו (למשל ספר PDF, או צורת דף שאינה מוצגת) |
 | `error.unavailable` | `unsupported` | ה-API קיים אך אינו זמין בהקשר הנוכחי (אין טאב קריאה פעיל, שירות כבוי) |
 | `error.preempted` | `conflict` | המשתמש הריץ חיפוש באוצריא, והוא קדם לפעולה של התוסף; אפשר לנסות שוב (`retryable: true`) |
 | `error.unsupported_context` / `error.unsupported_layer` | `unsupported` | ההקשר או השכבה אינם נתמכים לפעולה הזו |
@@ -3095,7 +3099,8 @@ await Otzaria.call('reader.goToFixedPage', { step: 1 });   // הבא, כמו כ�
 
 מקבל בדיוק אחד מ-`stem`, `index`, `daf` (עם `amud`, ברירת מחדל `'a'`) או
 `step` (`1` או `-1`). מחזיר `true` כשהמעבר התבקש, ו-`false` ב-`step` בקצה
-הכרך. העמוד החדש מגיע באירוע [`reader.fixedPageChanged`](#event-readerfixedpagechanged).
+הכרך. העמוד החדש מגיע באירוע [`reader.fixedPageChanged`](#event-readerfixedpagechanged);
+מעבר לעמוד שכבר על המסך מחזיר `true` בלי אירוע.
 
 ### `reader.setFixedPageView`
 **הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
@@ -3130,7 +3135,7 @@ const { data } = await Otzaria.call('reader.getFixedPageLayout', {
 | `size` | `{ width, height }` של העמוד |
 | `sources` | מקורות העמוד: `{ index, ref, title, lineIndex }` |
 | `elements[]` | שורה, כותרת או כותרת עליונה שצוירה: `element` (מיקום בעמוד), `kind` (`g`/`r`/`t`/`mg`), `stream` (הזרם הלוגי, שלפיו הטקסט נמשך משורה לשורה), `streamOrder`, `commentaryKind`, `header`, `classes`, `bounds`, `baseline`, `scaleX`, `runs` |
-| `runs[]` | `run`, `start`/`end` (טווח UTF-16 בטקסט האלמנט), `text`, `textWithheld`, `withheldReason`, `font` (`role`, `family`, `size`, `bold`), `isMark` (סימן הפניה מוגבה), `baseline`, `rise`, `source`, `words` ו-`clusters` |
+| `runs[]` | `run`, `rect` (המלבן של הריצה בשורה), `start`/`end` (טווח UTF-16 בטקסט האלמנט), `text`, `textWithheld`, `withheldReason`, `font` (`role`, `family`, `size`, `bold`), `isMark` (סימן הפניה מוגבה), `baseline`, `rise`, `source`, `words` ו-`clusters` |
 | `frames[]`, `diagrams[]` | מסגרות פתיחת המסכת ותרשימים: `{ element, rect }`; לתרשים גם `altText` ו-`textWithheld` |
 | `text` | `{ available, withheldReason, partial }` לעמוד כולו |
 
@@ -3147,8 +3152,12 @@ const { data } = await Otzaria.call('reader.getFixedPageLayout', {
 שהטקסט אינו תואם אותו, כל הטקסט נשמר (`withheldReason: 'uncovered'`). כשלספר
 הפתוח יש הגבלת מו"ל, כל הטקסט נשמר (`'protected'`). כשלספר המקור של ריצה יש
 הגבלה, הטקסט של הריצה הזאת נשמר (`'protected'`) והשאר נמסר (`text.partial`).
-בריצה שנשמרה `text` הוא `null`; הגאומטריה והעוגן נמסרים, ותיבות המילים אינן
-נושאות טקסט.
+כשהספר הפתוח אינו ספר רשמי של הספרייה, או שהוא גרסה, כל הטקסט נשמר
+(`'unsupported'`), כמו בהעתקה. תיבות המילים אינן נושאות טקסט לעולם.
+
+ריצה שנשמרה (`textWithheld: true`) כוללת רק `run`, `rect`, `isMark`, `text: null`
+ו-`source` בלי `wordStart`/`wordEnd`: אין בה טווח, גופן, מילים או אשכולות,
+שמהם אפשר לשחזר את הטקסט. לאלמנט שיש בו ריצה כזאת אין `scaleX`.
 
 ### `reader.findTextOccurrences`
 **הרשאה:** `reader.open`
@@ -6425,6 +6434,8 @@ Otzaria.on('reader.selection_changed', (data) => {
 - `navigation.changed` - מעבר בין מסכים ראשיים בלבד (library ↔ reading ↔ more ↔ settings) (הרשאה: `events.subscribe:navigation.changed`)
 - `reader.current_book_changed` - שינוי הספר/טאב הפעיל בלבד (הרשאה: `events.subscribe:reader.current_book_changed`)
 - `reader.current_ref_changed` - שינוי מיקום הקריאה הנוכחי (דף, פרק, סעיף) - **זה האירוע למעקב אחרי מיקום!** (הרשאה: `events.subscribe:reader.current_ref_changed`)
+- `reader.sectionContentChanged` - התוכן של סעיף שכבר נצפה השתנה (הרשאה: `events.subscribe:reader.sectionContentChanged`; ראו [`reader.sectionContentChanged`](#event-readersectioncontentchanged))
+- `reader.fixedPageChanged` - צורת הדף: כרך שנפתח, העמודים שעל המסך או סגירה (הרשאה: `events.subscribe:reader.fixedPageChanged`, מגרסה 0.9.99; ראו [`reader.fixedPageChanged`](#event-readerfixedpagechanged))
 - `calendar.date_changed` - שינוי התאריך בלוח השנה (הרשאה: `events.subscribe:calendar.date_changed`)
 - `calendar.city_changed` - שינוי העיר הנבחרת בלוח השנה; payload: `{ city: string }` (הרשאה: `events.subscribe:calendar.city_changed`, מגרסה 0.9.97)
 - `workspace.changed` - שינוי סביבת העבודה (הרשאה: `events.subscribe:workspace.changed`)
@@ -8349,8 +8360,9 @@ Otzaria.on('reader.selection_changed', (data) => {
 נשלח מכל קורא צורת דף כשנפתח כרך (`reason: 'edition'`),
 כשהעמודים שעל המסך משתנים (`'pages'`), וכשהקורא נסגר (`'closed'`, עם
 `ready: false`). התוכן הוא [`reader.getFixedPageInfo`](#readergetfixedpageinfo) של
-אותה לשונית עם `reason`; זהו את הספר לפי `bookUid`. אירוע מצב: מופע מושהה מקבל
-רק את האחרון.
+אותה לשונית עם `reason`; זהו את הספר לפי `bookUid` ואת הלשונית לפי `tabId`.
+אירוע מצב: מופע מושהה מקבל רק את האחרון של כל לשונית. אפשר להצהיר עליו
+ב-`activationEvents` כדי להעיר תוסף רקע.
 
 ```javascript
 Otzaria.on('reader.fixedPageChanged', (info) => {
