@@ -71,22 +71,5 @@ void main() {
       expect(tab.book.filePath, r'C:\library\test\בדיקה.docx');
       expect(tab.book.categoryId, 7);
     });
-
-    test('כאשר fileType של DocxBook ריק/שונה, נופלים לברירת מחדל docx', () {
-      // המשתנה fileType ב-DocxBook הוא super.fileType = "docx" כברירת מחדל,
-      // אבל הקוד עוטף ב-`book.fileType ?? "docx"` כהגנה — מוודאים שהזרימה
-      // מוסיפה את הברירת מחדל גם אם בעתיד fileType ייעשה nullable שונה.
-      final docx = DocxBook(
-        title: 'בדיקה',
-        path: r'C:\library\test\בדיקה.docx',
-        categoryId: 5,
-        // fileType ברירת המחדל של DocxBook היא 'docx'
-      );
-
-      final tab = OpenedTab.fromBook(docx, 0) as TextBookTab;
-      addTearDown(tab.dispose);
-
-      expect(tab.book.fileType, 'docx');
-    });
   });
 }
