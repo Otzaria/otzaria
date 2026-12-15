@@ -482,6 +482,71 @@ void main() {
       expect(releases, isEmpty);
     });
 
+    // #7339: דיסק נתונים שמתנתק באמצע (Win32 1006) אסור שישאיר תוסף רשום
+    // עם release חלקי.
+    for (final isUpdate in [true, false]) {
+      test('כשל כתיבה באמצע ההעתקה אינו רושם release חלקי '
+          '(${isUpdate ? 'עדכון' : 'התקנה'}, #7339)', () async {
+        const pluginId = 'test.partial.write';
+        final oldInstallPath = await AppPaths.getPluginInstallPath(pluginId);
+        final oldEntrypoint = File(p.join(oldInstallPath, 'index.html'));
+        if (isUpdate) {
+          await oldEntrypoint.create(recursive: true);
+          await oldEntrypoint.writeAsString('old-version');
+          repository.plugin = InstalledPlugin(
+            pluginId: pluginId,
+            name: 'Partial Write',
+            version: '1.0.0',
+            installPath: oldInstallPath,
+            entrypointPath: 'index.html',
+            enabled: true,
+            pinned: false,
+            manifest: _buildInstalledManifest(
+              id: pluginId,
+              version: '1.0.0',
+              name: 'Partial Write',
+            ),
+            installedAt: DateTime(2024),
+            updatedAt: DateTime(2024),
+          );
+        }
+        final sourceDir = Directory(p.join(tempDir.path, 'partial-source'))
+          ..createSync();
+        File(p.join(sourceDir.path, 'index.html')).writeAsStringSync('new');
+        File(p.join(sourceDir.path, 'assets', 'app.js'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('js');
+
+        await expectLater(
+          IOOverrides.runZoned(
+            () => installer.finalizeInstall(
+              sourceDir.path,
+              _buildInstalledManifest(
+                id: pluginId,
+                version: '2.0.0',
+                name: 'Partial Write',
+              ),
+              grantedPermissions: const {},
+            ),
+            createDirectory: (path) =>
+                p.basename(path) == 'assets' && path.contains('.release-')
+                ? _FailingCreateDirectory(path)
+                : _realDirectory(path),
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+
+        expect(repository.savedPlugins, isEmpty);
+        if (isUpdate) {
+          expect(await oldEntrypoint.readAsString(), 'old-version');
+        }
+        final releases = Directory(p.dirname(oldInstallPath))
+            .listSync()
+            .where((e) => p.basename(e.path).startsWith('.release-'));
+        expect(releases, isEmpty);
+      });
+    }
+
     test('commit מוצלח מצביע ל-release חדש ורק אז מוחק את הישן', () async {
       const pluginId = 'test.release.swap';
       final oldInstallPath = await AppPaths.getPluginInstallPath(pluginId);
@@ -787,4 +852,29 @@ PluginManifest _buildInstalledManifest({
     defaultPinned: false,
     publishedDataTypes: const [],
   );
+}
+
+/// [Directory] אמיתי, שנבנה מחוץ ל-IOOverrides של הבדיקה.
+Directory _realDirectory(String path) =>
+    IOOverrides.runWithIOOverrides(() => Directory(path), _NoOverrides());
+
+final class _NoOverrides extends IOOverrides {}
+
+/// תיקייה שיצירתה נכשלת כמו בדיסק שהתנתק באמצע הכתיבה.
+class _FailingCreateDirectory implements Directory {
+  _FailingCreateDirectory(this.path);
+
+  @override
+  final String path;
+
+  @override
+  Future<Directory> create({bool recursive = false}) async =>
+      throw FileSystemException(
+        'The volume for a file has been externally altered',
+        path,
+        const OSError('externally altered', 1006),
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
