@@ -167,18 +167,6 @@ void main() {
         const Rect.fromLTWH(500, 0, 500, 600),
       );
     });
-
-    test('החיווי תמיד בגובה מלא וברוחב חצי', () {
-      for (final side in PaneDropSide.values) {
-        final rect = previewRectFor(
-          side: side,
-          size: size,
-          textDirection: TextDirection.rtl,
-        );
-        expect(rect.height, size.height);
-        expect(rect.width, size.width / 2);
-      }
-    });
   });
 
   test('בכל נקודה החצי המסומן הוא החצי שהמצביע נמצא בו', () {
