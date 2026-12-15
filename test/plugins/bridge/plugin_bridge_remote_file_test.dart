@@ -288,10 +288,16 @@ void main() {
 
     test('url חסר או לא תקין', () async {
       final adapter = buildAdapter();
-      await expectLater(
-        adapter.execute('network', 'fetchFile', {}),
-        _failsWith('error.invalid_params'),
-      );
+      for (final args in <Map<String, dynamic>>[
+        {},
+        {'url': 'http://['},
+      ]) {
+        await expectLater(
+          adapter.execute('network', 'fetchFile', args),
+          _failsWith('error.invalid_params'),
+          reason: '$args',
+        );
+      }
     });
 
     test('maxBytes ו-timeoutMs לא חוקיים נדחים לפני הורדה', () async {
