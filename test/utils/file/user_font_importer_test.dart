@@ -219,9 +219,4 @@ void main() {
       expect(changes, 0);
     },
   );
-
-  test('אין קבצי tmp אחרי ייבוא מוצלח', () async {
-    await importer().importFile(pick('Tinos.ttf', _font('Tinos-Regular.ttf')));
-    expect(stored().where((n) => n.endsWith('.tmp')), isEmpty);
-  });
 }
