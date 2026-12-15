@@ -44,6 +44,8 @@ import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/library/view/library_breadcrumb_bar.dart';
 import 'package:otzaria/library/view/library_daf_yomi.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
@@ -1785,6 +1787,19 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   ) {
     if (event is KeyUpEvent || _settingsPanelOpen.value) {
       return KeyEventResult.ignored;
+    }
+    // קיצור רענון הספר האישי (F5) טוען כאן מחדש את כל הספרייה, כמו "סרוק
+    // מחדש תיקיות אישיות" בהגדרות. קיצור שהוקצה גם לפעולה אחרת נשאר שלה.
+    if (ShortcutHelper.matchesShortcut(
+          event,
+          ShortcutValidator.getShortcutValue(
+                ShortcutValidator.refreshBookKey,
+              ) ??
+              '',
+        ) &&
+        !ShortcutValidator.hasConflict(ShortcutValidator.refreshBookKey)) {
+      if (!_reloadScanPending.value) _refreshWithPersonalFolders();
+      return KeyEventResult.handled;
     }
     final keyboard = HardwareKeyboard.instance;
     if (keyboard.isControlPressed ||

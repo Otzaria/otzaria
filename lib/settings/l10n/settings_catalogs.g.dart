@@ -1002,7 +1002,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'טווח קרבה: {scope} · התאמת מילים: {mode}': 'Proximity: {scope} · Word matching: {mode}',
     'טוען את הספר': 'Loading the book',
     'טוען את הספרייה': 'Loading the library',
-    'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו': 'Reloads an open personal book after its file was changed',
+    'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו, ובמסך הספרייה את כל הספרייה': 'Reloads an open personal book after its file was changed, and the whole library in the library screen',
     'טוען...': 'Loading...',
     'טורקיז': 'Teal',
     'טיוטה זו נשמרה בלי הצעת תיקון, ולכן אי אפשר לשלוח אותה. אפשר להעתיק ממנה את הפירוט ולהשליך אותה.': 'This draft was saved without a proposed correction, so it cannot be sent. You can copy its details and discard it.',
