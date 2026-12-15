@@ -553,9 +553,9 @@ void main() {
         final bodies = <Map<String, dynamic>>[];
         final service = build(
           MockClient((request) async {
-            final body =
-                jsonDecode(utf8.decode(request.bodyBytes))
-                    as Map<String, dynamic>;
+            final body = jsonDecode(
+              utf8.decode(request.bodyBytes),
+            ) as Map<String, dynamic>;
             bodies.add(body);
             if ((body['attachments'] as Map).containsKey('minidump')) {
               return _json(status, {'error': 'x', 'field': ?field});
@@ -596,9 +596,9 @@ void main() {
         final bodies = <Map<String, dynamic>>[];
         final service = build(
           MockClient((request) async {
-            final body =
-                jsonDecode(utf8.decode(request.bodyBytes))
-                    as Map<String, dynamic>;
+            final body = jsonDecode(
+              utf8.decode(request.bodyBytes),
+            ) as Map<String, dynamic>;
             bodies.add(body);
             return (body['attachments'] as Map).containsKey('minidump')
                 ? _json(422, {'field': 'attachments.minidump'})
