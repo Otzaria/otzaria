@@ -4149,11 +4149,12 @@ void main() {
     test('outline entries מקבלים tocLevel=2', () async {
       final repo = buildPdfRepo(outlineBuilder: (_) => outline);
 
-      final results = await repo.findRefs('ספר אטלס');
+      final results = await repo.findRefs('ספר אטלס פרק');
       final chapterResults = results
           .where((r) => r.reference != 'ספר אטלס')
           .toList();
 
+      expect(chapterResults, hasLength(3), reason: 'שלושת פרקי ה-outline');
       expect(
         chapterResults.every((r) => r.tocLevel == 2),
         isTrue,
