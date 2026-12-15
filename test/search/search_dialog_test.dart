@@ -2068,7 +2068,7 @@ Future<void> main() async {
         expect(SearchDefaults.loadModeDefault(), SearchMode.advanced);
         expect(SearchDefaults.loadDefaults(), isEmpty);
         expect(SearchDefaults.loadDistanceDefault(SearchMode.advanced), 0);
-        expect(SearchDefaults.loadAnyOrderDefault(), isFalse);
+        expect(Settings.containsKey('key-search-default-any-order'), isFalse);
       });
 
       testWidgets('ביטול אינו שומר דבר', (tester) async {
@@ -2777,6 +2777,8 @@ Future<void> main() async {
     testWidgets('בחיפוש רגיל הסדר הוא צ\'יפ תחת "אפשרויות נוספות"', (
       WidgetTester tester,
     ) async {
+      // הסדר שווה לברירת המחדל השמורה — המקטע נשאר מקופל.
+      Settings.setValue<bool>('key-search-default-any-order', false);
       SearchDefaults.rememberSessionAnyOrder(false);
       await openDialog(tester, mode: SearchMode.exact);
       final chip = find.byKey(const ValueKey('search-word-order-chip'));
@@ -2808,12 +2810,26 @@ Future<void> main() async {
     testWidgets('צ\'יפ "בכל סדר" פעיל פותח את "אפשרויות נוספות" מעצמו', (
       WidgetTester tester,
     ) async {
+      Settings.setValue<bool>('key-search-default-any-order', false);
       SearchDefaults.rememberSessionAnyOrder(true);
       await openDialog(tester, mode: SearchMode.exact);
       final chip = find.byKey(const ValueKey('search-word-order-chip'));
       expect(chip, findsOneWidget);
       expect(tester.widget<FilterChip>(chip).selected, isFalse);
     }, skip: !engineReady);
+
+    // issue #7284: בלי שמירה החיפוש נפתח "בכל סדר", ולכן רק "שמור על הסדר"
+    // הוא שינוי שפותח את המקטע מעצמו.
+    for (final anyOrder in [true, false]) {
+      testWidgets('בלי ברירת מחדל שמורה: anyOrder=$anyOrder', (
+        WidgetTester tester,
+      ) async {
+        SearchDefaults.rememberSessionAnyOrder(anyOrder);
+        await openDialog(tester, mode: SearchMode.exact);
+        final chip = find.byKey(const ValueKey('search-word-order-chip'));
+        expect(chip, anyOrder ? findsNothing : findsOneWidget);
+      }, skip: !engineReady);
+    }
 
     testWidgets(
       'ברירות המחדל נפתחות בתת־תפריט ו־Escape משאיר את הדיאלוג פתוח',
@@ -2850,6 +2866,8 @@ Future<void> main() async {
         const SearchMatchPolicy(proximityScope: SearchScope.sameParagraph),
       );
       SearchDefaults.rememberSessionAnyOrder(false);
+      // המשתמש שמר "שמור על סדר המילים" כברירת מחדל (בלי שמירה — בכל סדר).
+      Settings.setValue<bool>('key-search-default-any-order', false);
       await openDialog(tester);
       expect(dialogKeepsOrder(tester), isTrue);
 
