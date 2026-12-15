@@ -46,6 +46,7 @@ void main() {
       expect(kinds.keys, ['BROWSER', 'RENDERER', 'GPU']);
       expect(kinds['BROWSER']['privMb'], 61);
       expect(kinds['GPU']['privMb'], 50);
+      expect(kinds['GPU'], containsPair('observedCount', 1));
       expect(kinds['RENDERER'], {
         'count': 2,
         'observedCount': 3,
@@ -149,6 +150,9 @@ void main() {
       expect(json['hostMemoryStatus'], 'unavailable');
       expect(sample.renderers!.privMb, isNull);
       expect((json['webview'] as Map)['RENDERER'], isNot(contains('privMb')));
+      expect(json['observedProcessCount'], 1);
+      expect(json['measuredProcessCount'], 0);
+      expect(json['memoryCoverage'], 'unavailable');
     });
 
     test('a measured zero is distinct from a missing measurement', () {
