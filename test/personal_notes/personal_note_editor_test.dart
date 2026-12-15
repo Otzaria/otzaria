@@ -634,11 +634,9 @@ void main() {
 }
 
 double? _deltaSizeValue(PersonalNoteEditorController controller) {
-  final operations =
-      jsonDecode(
-            jsonEncode(controller.quillController.document.toDelta().toJson()),
-          )
-          as List<dynamic>;
+  final operations = jsonDecode(
+    jsonEncode(controller.quillController.document.toDelta().toJson()),
+  ) as List<dynamic>;
 
   for (final operation in operations) {
     final attributes = (operation as Map<String, dynamic>)['attributes'];
@@ -655,11 +653,9 @@ bool _deltaHasAttribute(
   PersonalNoteEditorController controller,
   quill.Attribute attribute,
 ) {
-  final operations =
-      jsonDecode(
-            jsonEncode(controller.quillController.document.toDelta().toJson()),
-          )
-          as List<dynamic>;
+  final operations = jsonDecode(
+    jsonEncode(controller.quillController.document.toDelta().toJson()),
+  ) as List<dynamic>;
 
   for (final operation in operations) {
     final attributes = (operation as Map<String, dynamic>)['attributes'];
