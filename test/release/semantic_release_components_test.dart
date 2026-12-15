@@ -23,6 +23,17 @@ const _manifestName = 'otzaria-vectors-0c3f95be-v30-base.manifest.json';
 
 String _sha(String text) => sha256.convert(utf8.encode(text)).toString();
 
+String _dartExecutable() {
+  final name = Platform.isWindows ? 'dart.exe' : 'dart';
+  var directory = File(Platform.resolvedExecutable).parent;
+  while (directory.parent.path != directory.path) {
+    final candidate = File('${directory.path}/dart-sdk/bin/$name');
+    if (candidate.existsSync()) return candidate.path;
+    directory = directory.parent;
+  }
+  return name;
+}
+
 String _identityJson() =>
     File('assets/semantic/meivin-qa491-onnx/model.json').readAsStringSync();
 
@@ -125,6 +136,29 @@ class _GitHub {
 }
 
 void main() {
+  test('ה-CLI פועל ב-Dart עצמאי ללא מנוע Flutter', () async {
+    final process = await Process.start(_dartExecutable(), [
+      '--packages=${Directory.current.path}/.dart_tool/package_config.json',
+      'tool/release/semantic_release_components.dart',
+    ]);
+    addTearDown(() {
+      process.kill();
+    });
+    final stdout = process.stdout.transform(utf8.decoder).join();
+    final stderr = process.stderr.transform(utf8.decoder).join();
+    final code = await process.exitCode.timeout(const Duration(seconds: 30));
+    final diagnostic = await stderr;
+    expect(code, 2, reason: diagnostic);
+    expect(await stdout, isEmpty);
+    expect(
+      diagnostic,
+      startsWith(
+        'usage: dart run tool/release/semantic_release_components.dart ',
+      ),
+    );
+    expect(diagnostic, contains('--library-tag <tag> --out <file>'));
+  });
+
   group('רכיבי החיפוש הסמנטי ב-CI', () {
     test('מודל ווקטורים לכל פלטפורמה נתמכת, עם כתובות חיצוניות', () async {
       final components = await _GitHub().resolve();

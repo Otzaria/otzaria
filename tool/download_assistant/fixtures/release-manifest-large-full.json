@@ -545,7 +545,8 @@
       "outputNote": "במחשב היעד העתק את התיקייה semantic-import אל התיקייה שמכילה את תיקיית הספרייה של אוצריא. כשתפעיל שם את מצב \"חיפוש חכם\" (אחרי ההסכמה), הנתונים יותקנו ממנה בלי הורדה.",
       "outputNoteEn": "On the target computer, copy the semantic-import folder into the folder that contains the Otzaria library folder. When you turn on Smart Search there (after giving consent), the data will be installed from it without downloading.",
       "compatibility": {
-        "modelFamilyId": "ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68"
+        "modelFamilyId": "ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68",
+        "libraryReleaseTag": "v30-20260930165019"
       },
       "assets": [
         {
@@ -600,7 +601,8 @@
       "outputNote": "במחשב היעד העתק את התיקייה semantic-import אל התיקייה שמכילה את תיקיית הספרייה של אוצריא. כשתפעיל שם את מצב \"חיפוש חכם\" (אחרי ההסכמה), הנתונים יותקנו ממנה בלי הורדה.",
       "outputNoteEn": "On the target computer, copy the semantic-import folder into the folder that contains the Otzaria library folder. When you turn on Smart Search there (after giving consent), the data will be installed from it without downloading.",
       "compatibility": {
-        "modelFamilyId": "ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68"
+        "modelFamilyId": "ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68",
+        "libraryReleaseTag": "v30-20260930165019"
       },
       "assets": [
         {
@@ -655,7 +657,8 @@
       "outputNote": "מתקין אוצריא שבתיקייה הזאת (הרגיל או המלא) מעתיק בעצמו את התיקייה semantic-import אל ליד תיקיית הספרייה. כשתפעיל את מצב \"חיפוש חכם\" (אחרי ההסכמה), הנתונים יותקנו ממנה בלי הורדה. בהתקנה מקובץ ה-ZIP הנייד — העתק אותה ידנית אל התיקייה שמכילה את תיקיית הספרייה של אוצריא.",
       "outputNoteEn": "The regular or full Otzaria installer in this folder copies the semantic-import folder next to the library folder by itself. When you turn on Smart Search (after giving consent), the data will be installed from it without downloading. If you install using a portable ZIP, copy the folder yourself into the folder that contains the Otzaria library folder.",
       "compatibility": {
-        "modelFamilyId": "ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68"
+        "modelFamilyId": "ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68",
+        "libraryReleaseTag": "v30-20260930165019"
       },
       "assets": [
         {
