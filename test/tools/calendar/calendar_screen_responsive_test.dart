@@ -181,19 +181,6 @@ void main() {
         reason: 'במסך רחב הפאנלים צריכים לתפוס אזורים אופקיים נפרדים.',
       );
     });
-
-    testWidgets('מסך רחב: הפאנלים מופרדים אופקית', (tester) async {
-      await pumpCalendar(tester, const Size(1200, 800));
-
-      final mainLeft = tester.getTopLeft(find.byType(CalendarMainPanel)).dx;
-      final sideLeft = tester.getTopLeft(find.byType(CalendarSidePanel)).dx;
-
-      expect(
-        (mainLeft - sideLeft).abs(),
-        greaterThan(100),
-        reason: 'במסך רחב הפאנלים אמורים להיות מופרדים אופקית.',
-      );
-    });
   });
 
   // בחלון בינוני (600–840) חלונית הזמנים/האירועים צפה מעל הלוח, וכפתור הסגירה
