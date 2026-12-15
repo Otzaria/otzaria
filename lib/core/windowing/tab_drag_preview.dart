@@ -9,6 +9,14 @@ class TabContentBoundaries {
   /// זהות מונעת מערך שוויון עתידי לאחד שתי כרטיסיות של אותו ספר.
   final Map<Object, GlobalKey> _keys = Map.identity();
 
+  /// החלון שהכרטיסיות צולמו בו; לפי גודלו הנוכחי [windowSize].
+  ui.FlutterView? _view;
+
+  /// גודל החלון עכשיו, או null לפני הצילום הראשון. כרטיסיית רקע אינה
+  /// מצטיירת מחדש כשהחלון משנה גודל (issue #7443), ולכן תמונה שצולמה בגודל
+  /// אחר כבר אינה מראה את מה שיוצג בה.
+  Size? get windowSize => _view?.physicalSize;
+
   /// המפתח של [tab], ונוצר בפעם הראשונה שמבקשים אותו.
   GlobalKey keyFor(Object tab) => _keys.putIfAbsent(tab, GlobalKey.new);
 
@@ -34,6 +42,7 @@ class TabContentBoundaries {
         boundary.size.isEmpty) {
       return null;
     }
+    _view = View.of(context);
     final ratio =
         math.min(
           kMiniPreviewWidth / boundary.size.width,
