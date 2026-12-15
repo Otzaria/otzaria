@@ -44,6 +44,14 @@ const List<String> _networkPermissions = [
   _networkLocalhostPermission,
 ];
 
+/// התוספים המותקנים; ריק עד שמערכת התוספים נטענת.
+List<InstalledPlugin> _installedPlugins(PluginSystemState? state) =>
+    state is PluginSystemLoaded ? state.plugins : const [];
+
+/// כרטיס "תוספים מותקנים" מוצג רק כשיש תוספים.
+bool _pluginsCardShown(BuildContext context) =>
+    _installedPlugins(context.read<PluginSystemBloc?>()?.state).isNotEmpty;
+
 /// פאנל ניהול כלים (מובנים + תוספים) במסך "הגדרות › כלים".
 ///
 /// מבנה:
@@ -79,6 +87,7 @@ class ToolsManagementPanel extends StatefulWidget {
       subtitle: 'השבתה, הפעלה, מחיקה והרשאות לתוספים',
       tab: SettingsTab.tools,
       cardId: 'tools.plugins',
+      isShown: _pluginsCardShown,
       keywords: [
         'תוסף',
         'תוספים',
@@ -275,9 +284,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
       builder: (context, pluginState) {
         return BlocBuilder<SettingsBloc, SettingsState>(
           builder: (context, settingsState) {
-            final plugins = pluginState is PluginSystemLoaded
-                ? pluginState.plugins
-                : const <InstalledPlugin>[];
+            final plugins = _installedPlugins(pluginState);
             _pruneStaleSelection(plugins);
             _requestHeadlessUpdateCheck(plugins);
             final visiblePlugins = _visiblePlugins(plugins);

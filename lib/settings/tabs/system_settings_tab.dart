@@ -182,6 +182,7 @@ class SystemSettingsTab extends StatefulWidget {
       tab: SettingsTab.system,
       cardId: 'system.semanticData',
       keywords: ['סמנטי', 'הורדה', 'רישיון'],
+      isShown: semanticDataCardShown,
     ),
     SettingsSearchEntry(
       id: 'system.advanced.backup',

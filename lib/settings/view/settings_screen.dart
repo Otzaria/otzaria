@@ -180,7 +180,11 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
   ];
 
   List<SettingsSearchEntry> get _availableSearchResults => _searchResults
-      .where((entry) => _isTabAvailable(_tabToIndex(entry.tab)))
+      .where(
+        (entry) =>
+            _isTabAvailable(_tabToIndex(entry.tab)) &&
+            (entry.isShown?.call(context) ?? true),
+      )
       .toList();
 
   static int _tabToIndex(SettingsTab tab) => switch (tab) {
@@ -694,7 +698,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                               ? null
                               : SettingsSearchResultsView(
                                   query: _searchQuery,
-                                  results: _searchResults,
+                                  results: _availableSearchResults,
                                   onResultTap: _onSearchResultTap,
                                 ),
                           child: _tabsData[_selectedIndex].pageBuilder(),
