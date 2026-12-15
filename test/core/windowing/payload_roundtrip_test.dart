@@ -42,6 +42,7 @@ void main() {
       ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה'),
     );
     expect(restored, isA<ToolTab>());
+    expect((restored! as ToolTab).toolId, 'builtin.calendar');
   });
 
   test('ספר טקסט', () {
@@ -79,6 +80,9 @@ void main() {
   test('מפרשים על ספר PDF', () {
     final restored = throughPayload(PdfCommentatorsTab(sourceTab: pdfTab()));
     expect(restored, isA<PdfCommentatorsTab>());
+    final source = (restored! as PdfCommentatorsTab).sourceTab;
+    expect(source.book.title, 'ספר PDF');
+    expect(source.pageNumber, 7);
   });
 
   test('טאב מפוצל', () {
@@ -86,6 +90,9 @@ void main() {
       CombinedTab(rightTab: textTab(), leftTab: pdfTab()),
     );
     expect(restored, isA<CombinedTab>());
+    final split = restored! as CombinedTab;
+    expect((split.rightTab as TextBookTab).index, 12);
+    expect((split.leftTab as PdfBookTab).pageNumber, 7);
   });
 
   test('ספר טקסט עם תצורת חיפוש מלאה', () {
@@ -103,5 +110,11 @@ void main() {
     );
     final restored = throughPayload(tab);
     expect(restored, isA<TextBookTab>());
+    final text = restored! as TextBookTab;
+    expect(text.searchText, 'אור');
+    expect(text.alternativeWords, {
+      0: ['אורה', 'מאור'],
+    });
+    expect(text.spacingValues, {'0-1': '2'});
   });
 }
