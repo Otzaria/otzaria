@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/plugins/declarative/services/declarative_host_action_executor.dart';
 
-/// כל הודעה קופצת מסתיימת בנקודה (#7148, החלטת Bshlomecha 14.12).
+/// נקודה בסוף הודעה קופצת רק כשיש בה פסיק או נקודה בין משפטים (#7148,
+/// החלטת Nathaniel-260 15.12; DESIGN_SYSTEM.md §3.5).
 void main() {
   tearDown(UiSnack.hide);
 
@@ -22,134 +23,120 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  group('UiSnack.withFinalPeriod', () {
-    test('מוסיף נקודה למשפט עברי ואנגלי בלי סימן סיום', () {
-      expect(
-        UiSnack.withFinalPeriod('הטקסט המעוצב הועתק'),
-        'הטקסט המעוצב הועתק.',
-      );
-      expect(UiSnack.withFinalPeriod('Text copied'), 'Text copied.');
+  String normalize(String message) => UiSnack.normalizeFinalPeriod(message);
+
+  group('UiSnack.normalizeFinalPeriod', () {
+    test('הודעה פשוטה, עברית ואנגלית — בלי נקודה', () {
+      for (final message in [
+        'הטקסט המעוצב הועתק',
+        'Text copied',
+        'שורה ראשונה\nשורה שנייה',
+        'הפעולה הושלמה · מאת תוסף',
+      ]) {
+        expect(normalize(message), message, reason: message);
+      }
     });
 
-    test('אינו משנה הודעה שכבר מסתיימת בסימן פיסוק', () {
+    test('נקודה בסוף הודעה פשוטה מוסרת', () {
+      expect(normalize('הטיוטה נשמרה.'), 'הטיוטה נשמרה');
+      expect(normalize('Done.'), 'Done');
+      expect(normalize('הועתק.  \n'), 'הועתק');
+    });
+
+    test('פסיק בהודעה — נקודה בסוף', () {
+      expect(
+        normalize('הקובץ נשמר, אפשר לסגור את החלון'),
+        'הקובץ נשמר, אפשר לסגור את החלון.',
+      );
+      expect(normalize('Saved, you can close'), 'Saved, you can close.');
+      expect(
+        normalize('הקובץ נשמר, אפשר לסגור את החלון.'),
+        'הקובץ נשמר, אפשר לסגור את החלון.',
+      );
+    });
+
+    test('נקודה בין משפטים — נקודה גם בסוף', () {
+      expect(normalize('הספר נמחק. אפשר לשחזר'), 'הספר נמחק. אפשר לשחזר.');
+      expect(
+        normalize('שורה ראשונה.\nשורה שנייה'),
+        'שורה ראשונה.\nשורה שנייה.',
+      );
+      expect(normalize('לא ניתן לעדכן. נסו שוב.'), 'לא ניתן לעדכן. נסו שוב.');
+    });
+
+    test('מספר, גרסה, שם קובץ, קישור ושלוש נקודות אינם נחשבים', () {
       for (final message in [
-        'הטיוטה נשמרה.',
+        'הגופן הוגדל ל-3.5',
+        'עודכן לגרסה 0.9.99',
+        'נמצאו 1,000 תוצאות',
+        'הקובץ book.txt נשמר',
+        'הקישור https://example.com/a.b נפתח',
+        'טוען... אנא המתן',
+      ]) {
+        expect(normalize(message), message, reason: message);
+        expect(normalize('$message.'), message, reason: '$message.');
+      }
+    });
+
+    test('סימן שאלה, קריאה, שלוש נקודות ונקודתיים אינם משתנים', () {
+      for (final message in [
         'האם להמשיך?',
         'שים לב!',
         'בודק עדכונים...',
         'בודק עדכונים…',
         'הקבצים הבאים:',
-        'Done.',
+        'לא נשמר, האם להמשיך?',
+        'נכשל, שים לב!',
       ]) {
-        expect(UiSnack.withFinalPeriod(message), message, reason: message);
+        expect(normalize(message), message, reason: message);
       }
     });
 
-    test('מירכאה או סוגר אחרי נקודה נחשבים כסיום', () {
+    test('מירכאה או סוגר בסוף נשארים במקומם', () {
+      expect(normalize('נאמר "שלום."'), 'נאמר "שלום"');
+      expect(normalize('(הסבר מלא.)'), '(הסבר מלא)');
+      expect(normalize('הספר "בראשית" נפתח'), 'הספר "בראשית" נפתח');
       expect(
-        UiSnack.withFinalPeriod('נאמר "שלום."'),
-        'נאמר "שלום."',
+        normalize('הספר "בראשית" נפתח, בחר פרק'),
+        'הספר "בראשית" נפתח, בחר פרק.',
       );
-      expect(UiSnack.withFinalPeriod('(הסבר מלא.)'), '(הסבר מלא.)');
+      expect(normalize('נוסף, לספר "בראשית"'), 'נוסף, לספר "בראשית".');
+      expect(normalize('נוסף, לספר "בראשית."'), 'נוסף, לספר "בראשית."');
+      expect(normalize('חיפוש, חכם (ניסיוני)'), 'חיפוש, חכם (ניסיוני).');
     });
 
-    test('מירכאה או סוגר בלי סימן סיום לפניהם — הנקודה נוספת אחריהם', () {
-      expect(
-        UiSnack.withFinalPeriod('הספר "בראשית" נפתח'),
-        'הספר "בראשית" נפתח.',
-      );
-      expect(
-        UiSnack.withFinalPeriod('נוסף לספר "בראשית"'),
-        'נוסף לספר "בראשית".',
-      );
-      expect(
-        UiSnack.withFinalPeriod('חיפוש חכם (ניסיוני)'),
-        'חיפוש חכם (ניסיוני).',
-      );
+    test('הודעה ריקה או רווחים בלבד אינה משתנה', () {
+      for (final message in ['', '   ', '\t \r\n', '.']) {
+        expect(normalize(message), message == '.' ? '' : message);
+      }
     });
 
-    test('רווח בסוף אינו נשאר לפני הנקודה; הודעה ריקה אינה משתנה', () {
-      expect(UiSnack.withFinalPeriod('הועתק  \n'), 'הועתק.');
-      expect(UiSnack.withFinalPeriod(''), '');
-      expect(UiSnack.withFinalPeriod('   '), '   ');
-      expect(UiSnack.withFinalPeriod('\t \r\n'), '\t \r\n');
-    });
-
-    test('קישור או נתיב בסוף ההודעה — בלי נקודה שתיראה כחלק ממנו', () {
+    test('קישור או נתיב בסוף הודעה עם פסיק — בלי נקודה שתיראה כחלק ממנו', () {
       for (final message in [
-        'קישור חיצוני: https://example.com/page',
-        'קישור חיצוני: https://example.com/a.b?q=1/2!',
-        'קישור חיצוני: https://example.com/a.b?q=1/2',
-        'קישור חיצוני: (https://example.com/page)',
-        'קישור חיצוני: "https://example.com/page"',
-        'קישור חיצוני: https://example.com/wiki/Page_(name)',
-        'קישור חיצוני: otzaria://book/123',
-        'קישור חיצוני: www.example.com/page',
-        'קישור חיצוני: example.com/page',
-        'קישור חיצוני: example.com',
-        'קישור חיצוני: example.com:8443',
-        'קישור חיצוני: mailto:user@example.com',
-        'קישור חיצוני: mailto:user+tag@example.com?subject=hello',
-        'הקובץ יוצא אל /home/user/export.json',
-        'הקובץ יוצא אל /home/user/Documents',
-        'הקובץ יוצא אל my folder/export file.json',
-        'הקובץ יוצא אל (/home/user/export.json)',
-        'הקובץ יוצא אל /home/user/my file.json',
-        'הקובץ יוצא אל ./export.json',
-        'הקובץ יוצא אל ../output/export.json',
-        'הקובץ יוצא אל ~/Documents',
-        'הקובץ יוצא אל output/export.json',
-        r'הקובץ יוצא אל C:\Users\a\export.json',
-        r'הקובץ יוצא אל "C:\Users\a\export.json"',
-        r'הקובץ יוצא אל C:\Program Files\export.json',
-        r'הקובץ יוצא אל C:\Users\a\my file.json',
-        r'הקובץ יוצא אל \\server\share\export.json',
+        'נפתח, קישור חיצוני: https://example.com/page',
+        'נפתח, קישור חיצוני: example.com',
+        'נפתח, קישור חיצוני: mailto:user@example.com',
+        'יוצא, אל /home/user/export.json',
+        'יוצא, אל output/export.json',
+        r'יוצא, אל C:\Users\a\export.json',
+        r'יוצא, אל "C:\Users\a\export.json"',
       ]) {
-        expect(UiSnack.withFinalPeriod(message), message, reason: message);
+        expect(normalize(message), message, reason: message);
       }
     });
 
-    test('לוכסן בשבר, בתאריך או בקיצור אינו מונע נקודה', () {
+    test('לוכסן בשבר או בתאריך אינו מונע נקודה כשיש פסיק', () {
       for (final message in [
-        'בוצעו 3/4',
-        'מועד 14/12/2026',
-        'מועד ב/ג',
-        'מועד (ב/ג)',
-        'מועד "ב/ג"',
-        r'אפשרות א\ב',
-        'Choose yes/no',
-        'Version 1.2/3.4',
-        'גרסה 1.2.3',
+        'בוצעו, 3/4',
+        'מועד, 14/12/2026',
+        'Choose, yes/no',
       ]) {
-        expect(UiSnack.withFinalPeriod(message), '$message.', reason: message);
+        expect(normalize(message), '$message.', reason: message);
       }
-    });
-
-    test('קישור או נתיב באמצע ההודעה אינם מונעים נקודה בסופה', () {
-      for (final message in [
-        'הקישור https://example.com/a?x=1/2! נפתח',
-        'הקישור (https://example.com/page) נפתח',
-        'הקובץ /home/user/export.json נשמר',
-        r'הקובץ C:\Users\a\export.json נשמר',
-        'קישור: https://example.com/page\nהפעולה הושלמה',
-      ]) {
-        expect(UiSnack.withFinalPeriod(message), '$message.', reason: message);
-      }
-    });
-
-    test('הודעה מרובת שורות — הנקודה בסוף השורה האחרונה', () {
-      expect(
-        UiSnack.withFinalPeriod('שורה ראשונה.\nשורה שנייה'),
-        'שורה ראשונה.\nשורה שנייה.',
-      );
-      expect(
-        UiSnack.withFinalPeriod('שורה ראשונה.\nקישור: https://example.com/a'),
-        'שורה ראשונה.\nקישור: https://example.com/a',
-      );
     });
   });
 
-  testWidgets('כל נתיבי UiSnack מציגים את ההודעה עם נקודה', (tester) async {
+  testWidgets('כל נתיבי UiSnack מחילים את הכלל', (tester) async {
     await pumpHost(tester);
     final paths = <String, void Function(String)>{
       'show': UiSnack.show,
@@ -165,9 +152,12 @@ void main() {
       ),
     };
     for (final MapEntry(key: name, value: show) in paths.entries) {
-      await showAndSettle(tester, () => show('הודעת $name'));
-      expect(find.text('הודעת $name.'), findsOneWidget, reason: name);
-      expect(find.text('הודעת $name'), findsNothing, reason: name);
+      await showAndSettle(tester, () => show('הודעת $name.'));
+      expect(find.text('הודעת $name'), findsOneWidget, reason: name);
+      UiSnack.hide();
+      await tester.pumpAndSettle();
+      await showAndSettle(tester, () => show('הודעת $name, עם פסיק'));
+      expect(find.text('הודעת $name, עם פסיק.'), findsOneWidget, reason: name);
       UiSnack.hide();
       await tester.pumpAndSettle();
     }
@@ -178,12 +168,12 @@ void main() {
     await showAndSettle(
       tester,
       () => const UiSnackPresenter().show(
-        'הפעולה הושלמה',
+        'הפעולה הושלמה, אפשר לסגור',
         'success',
         pluginName: 'תוסף',
       ),
     );
-    expect(find.text('הפעולה הושלמה · מאת תוסף.'), findsOneWidget);
+    expect(find.text('הפעולה הושלמה, אפשר לסגור · מאת תוסף.'), findsOneWidget);
     UiSnack.hide();
     await tester.pumpAndSettle();
   });
