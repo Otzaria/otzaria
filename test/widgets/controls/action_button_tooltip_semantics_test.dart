@@ -40,6 +40,35 @@ void main() {
     expect(find.text('פריט'), findsOneWidget, reason: 'התפריט נפתח');
   }
 
+  testWidgets('כפתור ghost ממורכז עם אייקון מכבד את מגבלת השורות', (
+    tester,
+  ) async {
+    const label = 'פעולה עם שם ארוך במיוחד';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 150,
+              child: ActionButton.ghost(
+                text: label,
+                icon: Icons.add,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                onPressed: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final text = tester.widget<Text>(find.text(label));
+    expect(text.textAlign, TextAlign.center);
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+  });
+
   testWidgets(
     'ActionButton עם tooltip בתוך MenuAnchor: הבלון והתפריט נשלחים עם אב '
     '(issue #1399)',
