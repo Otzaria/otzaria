@@ -336,6 +336,7 @@ void main() {
       final second = await readFileBackedBookText(file, 'docx', 'חוזר');
 
       expect(second, first);
+      expect(first, contains('תוכן יציב'));
     });
 
     test('קריאות מקבילות לאותו קובץ מחזירות תוכן זהה', () async {
