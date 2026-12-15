@@ -14,6 +14,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
+import 'package:otzaria/plugins/services/plugin_webview_failure_log.dart';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_download_handler.dart';
 import 'package:otzaria/plugins/services/plugin_webview_permission_gate.dart';
@@ -370,6 +371,9 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
         ? p.join(widget.plugin.resolvedRootPath, widget.plugin.entrypointPath)
         : _localHtmlPath;
     final exists = await File(entryFile).exists();
+    if (!exists && !widget.plugin.isDevelopment) {
+      unawaited(logPluginEntrypointMissing(widget.plugin, entryFile));
+    }
     if (mounted) setState(() => _entryExists = _entryExists == true || exists);
   }
 
