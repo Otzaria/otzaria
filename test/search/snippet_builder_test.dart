@@ -225,9 +225,8 @@ Future<void> main() async {
           highlightStyle: _highlightStyle,
         );
 
-        final highlighted = _highlighted(spans);
-        expect(highlighted, contains('אבג'));
-        expect(highlighted, contains('דהו'));
+        expect(_highlighted(spans), 'אבג דהו');
+        expect(_allText(spans), 'פתיח אבג דהו סוף');
       });
 
       test('ללא התאמה מחזיר את הטקסט כמות שהוא ללא הדגשה', () {
