@@ -1036,6 +1036,21 @@ void main() {
       return path;
     }
 
+    test('a signed package marks the database as published, offline', () async {
+      fetcher.offline = true;
+      final svc = service();
+      expect(svc.publishedOfficial(), isEmpty);
+      final other = AttachedUpdateSignature.generatePrivateKey();
+      await svc.importOfflinePackage(package(database(), signWith: other));
+      expect(svc.publishedOfficial(), isEmpty);
+      expect(
+        await svc.importOfflinePackage(package(database())),
+        OfficialPackageResult.installed,
+      );
+      expect(svc.publishedOfficial(), {_id});
+      expect(fetcher.urls, isEmpty);
+    });
+
     test(
       'a valid single-file package installs a verified managed copy',
       () async {

@@ -824,9 +824,8 @@ class AttachedLibraryUpdateService {
     String path,
     AttachedUpdateOffer offer,
   ) async {
-    final source = OfficialAttachedLibraries.byId(
-      offer.manifest.libraryId,
-    )?.source;
+    final source = OfficialAttachedLibraries.byId(offer.manifest.libraryId)
+        ?.source;
     if (source == null) return null;
     try {
       final manifest = (await _verify(
@@ -835,6 +834,7 @@ class AttachedLibraryUpdateService {
         source,
       )).manifest;
       if (manifest.libraryId != source.libraryId) return null;
+      await _store.markOfficialPublished(manifest.libraryId);
       bool accept(AttachedLibraryProbeResult result) => acceptsOfficial(
         result,
         libraryId: manifest.libraryId,
@@ -1080,9 +1080,7 @@ class AttachedLibraryUpdateService {
     String? selectedName,
     void Function(List<PackageFileEntry>)? onExtracted,
   }) async {
-    final officialDirectory = p.dirname(
-      await _repository.officialPathFor('_'),
-    );
+    final officialDirectory = p.dirname(await _repository.officialPathFor('_'));
     await _deleteLeftoverUnpacked(officialDirectory);
     final unpacked = p.join(
       officialDirectory,
@@ -1245,6 +1243,7 @@ class AttachedLibraryUpdateService {
       try {
         final offer = await _verify(manifest, signature, source);
         if (offer.manifest.libraryId == entry.libraryId) {
+          await _store.markOfficialPublished(entry.libraryId);
           return (entry, offer.manifest);
         }
       } catch (_) {
