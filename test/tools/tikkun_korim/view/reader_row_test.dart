@@ -118,20 +118,26 @@ void main() {
       const TikkunSettings(),
       lineWidthEm: kTestLineWidthEm,
     );
-    final columnWidth =
-        (_surface.width - metrics.markersWidth - metrics.columnGap * 2) / 2;
-    final contentWidth = columnWidth - metrics.em(0.5) * 2;
     final widths = tester
         .widgetList<SizedBox>(find.byType(SizedBox))
         .map((b) => b.width)
         .whereType<double>();
-    expect(
-      widths.any(
-        (w) => (w - contentWidth * kTikkunBigGapFraction).abs() < 0.01,
-      ),
-      isTrue,
-      reason: 'רווח הפתיחה הוא $kTikkunBigGapFraction מרוחב תוכן הטור',
-    );
+    for (final isStam in [true, false]) {
+      final contentWidth = tikkunColumnContentWidth(
+        rowWidth: _surface.width,
+        metrics: metrics,
+        settings: const TikkunSettings(),
+        isStam: isStam,
+        hideNikud: false,
+      );
+      expect(
+        widths.any(
+          (w) => (w - contentWidth * kTikkunBigGapFraction).abs() < 0.01,
+        ),
+        isTrue,
+        reason: 'isStam=$isStam: הרווח הוא $kTikkunBigGapFraction מרוחב התוכן',
+      );
+    }
   });
 
   testWidgets('הסתרת קווי ההפרדה מבטלת את הגבול התחתון', (tester) async {
