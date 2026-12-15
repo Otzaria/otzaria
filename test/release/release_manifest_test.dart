@@ -211,13 +211,6 @@ void main() {
       expect(full['downloadSize'], 25);
     });
 
-    test('the download assistant is a tool, never a component', () {
-      writeRealisticRelease();
-      writeFile('Otzaria-Download-Assistant-windows.exe', 'assistant');
-      final manifest = build();
-      expect(jsonEncode(manifest), isNot(contains('Download-Assistant')));
-    });
-
     test('the assistants of every platform are tools, never components', () {
       writeRealisticRelease();
       for (final name in const [
