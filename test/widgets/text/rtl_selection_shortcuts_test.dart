@@ -295,8 +295,8 @@ void main() {
       expect(controller.selection.isCollapsed, isTrue);
       expect(
         controller.selection.baseOffset,
-        greaterThan(0),
-        reason: 'קיצור מילה+שמאל חייב להתקדם במחרוזת, לא להישאר בהתחלה',
+        3,
+        reason: 'קיצור מילה+שמאל מתקדם מילה שלמה (סוף "אבג"), לא תו אחד',
       );
     });
 
@@ -313,8 +313,8 @@ void main() {
       expect(controller.selection.isCollapsed, isTrue);
       expect(
         controller.selection.baseOffset,
-        lessThan(text.length),
-        reason: 'קיצור מילה+ימין חייב לחזור אחורה במחרוזת, לא להישאר בסוף',
+        8,
+        reason: 'קיצור מילה+ימין חוזר מילה שלמה (תחילת "זחט"), לא תו אחד',
       );
     });
 
