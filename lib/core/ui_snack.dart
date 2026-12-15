@@ -313,14 +313,23 @@ class UiSnack {
       end--;
     }
     if (end == 0 || _terminals.contains(text[end - 1])) return message;
-    // קישור או נתיב בסוף ההודעה: נקודה אחריו נראית כחלק ממנו.
-    final lastWord = text.substring(text.lastIndexOf(RegExp(r'\s')) + 1);
-    if (lastWord.contains('/') || lastWord.contains('\\')) return message;
+    if (_terminalReference.hasMatch(text.substring(0, end))) return message;
     return '$text.';
   }
 
   static const _terminals = '.!?…:;؟。！？．：';
   static const _closers = '"\')]}»”’״׳';
+  // דרוש סימן היכר של כתובת או נתיב; לוכסן לבדו יכול להיות שבר או קיצור.
+  static final _terminalReference = RegExp(
+    r'''(?:^|[\s"'(\[{«“‘])(?:'''
+    r'[A-Za-z][A-Za-z0-9+.-]*://\S+'
+    r'|www\.[^\s/]+\.\S+'
+    r'|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?/\S*'
+    r'|(?:[A-Za-z]:|~|\.{1,2})?[\\/]\S*'
+    r'|[^\s\\/]+(?:[\\/][^\s\\/]+)*[\\/][^\s\\/]+\.[A-Za-z][A-Za-z0-9_-]*'
+    r'|(?:[A-Za-z]:|~|\.{1,2})?[\\/]\S[^\r\n]*\.[A-Za-z][A-Za-z0-9_-]*'
+    r')$',
+  );
 
   // ── קבועי טקסט — הערכים מרוכזים ב-CommonMessages ────────────────────────────
   static const String textCopied = CommonMessages.textCopied;

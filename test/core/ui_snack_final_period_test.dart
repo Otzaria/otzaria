@@ -72,15 +72,62 @@ void main() {
       expect(UiSnack.withFinalPeriod('הועתק  \n'), 'הועתק.');
       expect(UiSnack.withFinalPeriod(''), '');
       expect(UiSnack.withFinalPeriod('   '), '   ');
+      expect(UiSnack.withFinalPeriod('\t \r\n'), '\t \r\n');
     });
 
     test('קישור או נתיב בסוף ההודעה — בלי נקודה שתיראה כחלק ממנו', () {
       for (final message in [
         'קישור חיצוני: https://example.com/page',
+        'קישור חיצוני: https://example.com/a.b?q=1/2!',
+        'קישור חיצוני: https://example.com/a.b?q=1/2',
+        'קישור חיצוני: (https://example.com/page)',
+        'קישור חיצוני: "https://example.com/page"',
+        'קישור חיצוני: https://example.com/wiki/Page_(name)',
+        'קישור חיצוני: otzaria://book/123',
+        'קישור חיצוני: www.example.com/page',
+        'קישור חיצוני: example.com/page',
         'הקובץ יוצא אל /home/user/export.json',
+        'הקובץ יוצא אל (/home/user/export.json)',
+        'הקובץ יוצא אל /home/user/my file.json',
+        'הקובץ יוצא אל ./export.json',
+        'הקובץ יוצא אל ../output/export.json',
+        'הקובץ יוצא אל ~/Documents',
+        'הקובץ יוצא אל output/export.json',
         r'הקובץ יוצא אל C:\Users\a\export.json',
+        r'הקובץ יוצא אל "C:\Users\a\export.json"',
+        r'הקובץ יוצא אל C:\Program Files\export.json',
+        r'הקובץ יוצא אל C:\Users\a\my file.json',
+        r'הקובץ יוצא אל \\server\share\export.json',
       ]) {
         expect(UiSnack.withFinalPeriod(message), message, reason: message);
+      }
+    });
+
+    test('לוכסן בשבר, בתאריך או בקיצור אינו מונע נקודה', () {
+      for (final message in [
+        'בוצעו 3/4',
+        'מועד 14/12/2026',
+        'מועד ב/ג',
+        'מועד (ב/ג)',
+        'מועד "ב/ג"',
+        r'אפשרות א\ב',
+        'Choose yes/no',
+        'Version 1.2/3.4',
+        'גרסה 1.2.3',
+      ]) {
+        expect(UiSnack.withFinalPeriod(message), '$message.', reason: message);
+      }
+    });
+
+    test('קישור או נתיב באמצע ההודעה אינם מונעים נקודה בסופה', () {
+      for (final message in [
+        'הקישור https://example.com/a?x=1/2! נפתח',
+        'הקישור (https://example.com/page) נפתח',
+        'הקובץ /home/user/export.json נשמר',
+        r'הקובץ C:\Users\a\export.json נשמר',
+        'קישור: https://example.com/page\nהפעולה הושלמה',
+      ]) {
+        expect(UiSnack.withFinalPeriod(message), '$message.', reason: message);
       }
     });
 
@@ -88,6 +135,10 @@ void main() {
       expect(
         UiSnack.withFinalPeriod('שורה ראשונה.\nשורה שנייה'),
         'שורה ראשונה.\nשורה שנייה.',
+      );
+      expect(
+        UiSnack.withFinalPeriod('שורה ראשונה.\nקישור: https://example.com/a'),
+        'שורה ראשונה.\nקישור: https://example.com/a',
       );
     });
   });
