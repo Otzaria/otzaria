@@ -1698,13 +1698,13 @@ void main() {
                 bookId: 2,
                 title: 'מגילת רות',
                 matchRank: 1,
-                orderIndex: 2.0,
+                orderIndex: 1.0,
               ),
               _hit(
                 bookId: 1,
                 title: 'מגילה',
                 matchRank: 0,
-                orderIndex: 1.0,
+                orderIndex: 2.0,
               ),
             ];
           }
@@ -1718,7 +1718,7 @@ void main() {
       expect(
         results.first.title,
         equals('מגילה'),
-        reason: 'התאמת כותרת מדויקת ניצחה',
+        reason: 'התאמת כותרת מדויקת ניצחה, גם כשסדר הספרייה מקדים את הספר האחר',
       );
     });
 
