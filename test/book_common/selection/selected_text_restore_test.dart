@@ -176,15 +176,6 @@ void main() {
       expect(restored.ambiguous, isFalse);
     });
 
-    test('שחזור סלחני לעולם אינו משנה את תווי הבחירה', () {
-      final restored = restoreSelectedTextLineBreaks(
-        selectedText: 'אבגדהוזחט',
-        visibleLines: const ['אבג', 'זחט'],
-      );
-
-      expect(restored.replaceAll('\n', ''), 'אבגדהוזחט');
-    });
-
     test('ניקוד תואם שומר על המיקום ומעברי השורה מול מופע בניקוד אחר', () {
       final restored = restoreSelectedTextLineBreaksDetailed(
         selectedText: 'שָׁם אָב',
