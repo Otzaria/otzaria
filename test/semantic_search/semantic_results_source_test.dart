@@ -150,6 +150,31 @@ Future<void> main() async {
     );
   });
 
+  test('צמצום לכותרת נשלח למנוע כטווח שורות בכל עמוד (#2445)', () async {
+    const range = BookLineRange(filePath: 'id:7', start: 5, end: 40);
+    const options = SemanticQueryOptions(
+      query: 'הלכות שבת',
+      facets: ['/הלכה/id:7'],
+      lineRange: range,
+    );
+    await source.fetch(options, offset: 0, limit: 30);
+    await source.fetch(options, offset: 30, limit: 30);
+    final requests = backend.searchRequests
+        .where((request) => request.query == options.query)
+        .toList();
+    expect(requests.map((request) => request.lineRanges), [
+      [range],
+      [range],
+    ]);
+
+    await source.fetch(
+      const SemanticQueryOptions(query: 'הלכות שבת'),
+      offset: 0,
+      limit: 30,
+    );
+    expect(backend.searchRequests.last.lineRanges, isNull);
+  });
+
   test('כשל החלק הסמנטי נרשם ליומן פעם אחת לכל סוג, ומגיע לעמוד', () async {
     final written = <(SemanticFailure, Map<String, String?>)>[];
     source = EngineSemanticResultsSource(
