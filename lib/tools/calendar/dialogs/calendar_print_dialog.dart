@@ -58,17 +58,18 @@ class _CalendarPrintDialogState extends State<CalendarPrintDialog> {
   });
 
   Future<void> _confirm() async {
+    final route = ModalRoute.of(context);
+    if (route?.isCurrent != true) return;
+
     final zmanim = _supportsZmanim ? _zmanim : null;
-    if (zmanim != null) await CalendarPrintZmanimStore.save(zmanim);
-    if (!mounted) return;
-    Navigator.of(context).pop(
-      CalendarPrintRequest(
-        view: _view,
-        count: _count,
-        includeEvents: _includeEvents,
-        zmanim: zmanim ?? const {},
-      ),
+    final request = CalendarPrintRequest(
+      view: _view,
+      count: _count,
+      includeEvents: _includeEvents,
+      zmanim: zmanim ?? const {},
     );
+    if (zmanim != null) await CalendarPrintZmanimStore.save(zmanim);
+    if (mounted && route!.isCurrent) Navigator.of(context).pop(request);
   }
 
   @override
