@@ -252,26 +252,6 @@ void main() {
       expect(root.splitRatio, reportedRatio);
     });
 
-    testWidgets('לחיצה כפולה מאפסת את היחס לחצי', (tester) async {
-      final root = CombinedTab(
-        rightTab: _LeafTab('ימין'),
-        leftTab: _LeafTab('שמאל'),
-        splitRatio: 0.8,
-      );
-      double? reportedRatio;
-
-      await tester.pumpWidget(
-        _host(root, onRatioChanged: (ratio) => reportedRatio = ratio),
-      );
-
-      await tester.tap(find.byType(MouseRegion).last, warnIfMissed: false);
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(find.byType(MouseRegion).last, warnIfMissed: false);
-      await tester.pumpAndSettle();
-
-      expect(reportedRatio, 0.5);
-    });
-
     // המפריד מצויר בין החלוניות: שכבת ציור חדשה בהצבעה מפצלת את הרסטר,
     // ומסגרת הפיקסל של החלונית שמצוירת אחריו נעלמת עד שהעכבר מתרחק.
     testWidgets('הצבעה על המפריד אינה מוסיפה שכבות ציור', (tester) async {
@@ -445,23 +425,27 @@ void main() {
       }
     });
 
-    testWidgets('איפוס בלחיצה כפולה מחזיר לחצי גם מיחס קיצוני', (tester) async {
-      useScreenWidth(tester, 2400);
-      final root = twoPanes(ratio: 0.03);
-      double? reported;
-      await tester.pumpWidget(_host(root, onRatioChanged: (r) => reported = r));
+    for (final ratio in [0.03, 0.8]) {
+      testWidgets('איפוס בלחיצה כפולה מחזיר לחצי מיחס $ratio', (tester) async {
+        useScreenWidth(tester, 2400);
+        final root = twoPanes(ratio: ratio);
+        double? reported;
+        await tester.pumpWidget(
+          _host(root, onRatioChanged: (r) => reported = r),
+        );
 
-      await tester.tap(find.byType(MouseRegion).last, warnIfMissed: false);
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(find.byType(MouseRegion).last, warnIfMissed: false);
-      await tester.pumpAndSettle();
+        await tester.tap(find.byType(MouseRegion).last, warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(find.byType(MouseRegion).last, warnIfMissed: false);
+        await tester.pumpAndSettle();
 
-      expect(reported, 0.5);
-      expect(
-        paneWidth(tester, 'ימין'),
-        closeTo(paneWidth(tester, 'שמאל'), 2.0),
-      );
-    });
+        expect(reported, 0.5);
+        expect(
+          paneWidth(tester, 'ימין'),
+          closeTo(paneWidth(tester, 'שמאל'), 2.0),
+        );
+      });
+    }
 
     testWidgets('מסך צר מדי לשתי חלוניות אינו מפיל ואינו משנה יחס', (
       tester,
