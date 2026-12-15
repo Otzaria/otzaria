@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/migration/database/line_content_codec.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/repository/integrated_page_database.dart';
@@ -17,6 +18,7 @@ import 'package:otzaria/tzurat_hadaf/utils/fixed_page_source_index.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
+import '../support/zstd_test_lib.dart';
 import 'integrated_page_test_support.dart';
 
 // אם קריאת גופן שולחת את אינדקס העמודים ל־isolate, השליחה תיכשל.
@@ -182,7 +184,7 @@ void main() {
   });
 
   test('unsupported edition format is excluded', () {
-    fixture.db.execute('UPDATE fixed_page_edition SET formatVersion=2');
+    fixture.db.execute('UPDATE fixed_page_edition SET formatVersion=3');
     expect(fixture.index.pages, isEmpty);
   });
 
@@ -466,6 +468,157 @@ void main() {
     ]);
     expect(() => fixture.load(fixture.ref), throwsStateError);
   });
+
+  group('format 2: compressed page with anchored runs', () {
+    final zstd = openZstdForTests();
+    setUpAll(() {
+      if (zstd != null) LineContentCodec.openLibrary = () => zstd;
+    });
+    setUp(() {
+      fixture.db.execute('DELETE FROM fixed_page_edition');
+      fixture.edition('anchored', format: 2);
+    });
+
+    /// מחליף את העמוד בפורמט 2: [edit] משנה את ה-JSON, והחתימה מחושבת מחדש.
+    void storePayload(
+      void Function(Map<String, dynamic> payload) edit, {
+      Uint8List? dictionary,
+    }) {
+      final payload = jsonDecode(jsonEncode(fixture.payload(format: 2)));
+      edit(payload as Map<String, dynamic>);
+      final data = utf8.encode(jsonEncode(payload));
+      fixture.db.execute(
+        'UPDATE fixed_page_page SET payload=?,payloadSha256=?',
+        [
+          fixture.frame(data, dictionary: dictionary),
+          sha256.convert(data).toString(),
+        ],
+      );
+    }
+
+    List<dynamic> runs(Map<String, dynamic> payload) =>
+        ((payload['els'] as List).single as Map)['runs'] as List;
+
+    void storeCoverage(List<Map<String, Object?>> coverage) =>
+        fixture.db.execute('UPDATE fixed_page_page SET coverageJson=?', [
+          jsonEncode(coverage),
+        ]);
+
+    test('is listed, and its page loads with anchors and sources', () {
+      final index = fixture.index;
+      final ref = index.pages.values.single.single;
+      final sourceIndex = FixedPageSourceIndex(index.coverage, [ref]);
+      for (final source in integratedTestSources) {
+        final book = TextBook(
+          id: source.$1,
+          title: source.$2,
+          categoryPath: 'מקור כללי',
+        );
+        expect(sourceIndex.forBook(book).single.page, ref);
+      }
+      final page = fixture.load(ref);
+      expect(page.sourceDetails.map((s) => s.title), [
+        for (final source in integratedTestSources) source.$2,
+      ]);
+      final element = page.elements.single;
+      expect(element.runs[1].source?.sourceIndex, 1);
+      final records = index.coverage.verify(page);
+      expect(records.map((r) => r.source?.bookId), [101, 102, 103, null, null]);
+      expect(records.last.reviewedUnrestricted, isTrue);
+    });
+
+    test('format 1 and format 2 editions are listed together', () {
+      fixture.edition('rambam');
+      final index = fixture.index;
+      expect(index.pages, hasLength(2));
+      for (final refs in index.pages.values) {
+        final page = fixture.load(refs.single);
+        expect(index.coverage.verify(page), isNotEmpty);
+      }
+    });
+
+    test('a changed frame fails its captured hash', () {
+      final hash = fixture.index.hashes.values.single;
+      final ref = fixture.ref;
+      storePayload((payload) => payload['w'] = 601);
+      fixture.db.execute('UPDATE fixed_page_page SET payloadSha256=?', [hash]);
+      expect(() => fixture.load(ref, expectedHash: hash), throwsStateError);
+    });
+
+    test('a frame of a dictionary missing from zstd_dict is rejected', () {
+      final dictionary = Uint8List.fromList(
+        IntegratedPageFixture.lineDictionary,
+      );
+      // מזהה המילון בבתים 4-7, אחרי ה-magic.
+      dictionary[4] ^= 1;
+      storePayload((_) {}, dictionary: dictionary);
+      expect(() => fixture.load(fixture.ref), throwsFormatException);
+    });
+
+    test('a payload whose type does not match its format is rejected', () {
+      final data = jsonEncode(fixture.payload(format: 2));
+      fixture.db.execute('UPDATE fixed_page_page SET payload=?', [data]);
+      expect(() => fixture.load(fixture.ref), throwsStateError);
+    });
+
+    test('an anchor outside the page sources is rejected', () {
+      storePayload(
+        (payload) => ((payload['srcs'] as List)[0] as Map)['lineIndex'] = 1,
+      );
+      expect(() => fixture.load(fixture.ref), throwsStateError);
+    });
+
+    test('an unused source range is rejected', () {
+      final coverage = fixture.coverage(format: 2);
+      coverage.add({...coverage.first, 'firstLine': 2, 'lastLine': 2});
+      storeCoverage(coverage);
+      expect(() => fixture.load(fixture.ref), throwsStateError);
+    });
+
+    test('overlapping ranges of one book are rejected', () {
+      final coverage = fixture.coverage(format: 2);
+      coverage.add({...coverage.first});
+      storeCoverage(coverage);
+      expect(
+        () => fixture.load(fixture.ref),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            'Ambiguous covered sources',
+          ),
+        ),
+      );
+    });
+
+    test('two books with one title on a page are rejected', () {
+      final coverage = fixture.coverage(format: 2);
+      coverage[1]['title'] = coverage[0]['title'];
+      storeCoverage(coverage);
+      expect(() => fixture.load(fixture.ref), throwsStateError);
+    });
+
+    test('a malformed run classification is rejected', () {
+      for (final edit in <void Function(List<dynamic>)>[
+        (runs) => (runs[0] as List).removeLast(),
+        (runs) => (runs[3] as List).add(null),
+        (runs) => (runs[0] as List)[2] = [0, 0, 2],
+        (runs) => (runs[0] as List)[2] = [0, 0],
+        (runs) => (runs[0] as List)[2] = [0, -1, 3],
+        (runs) => (runs[0] as List)[2] = [7, 0, 3],
+      ]) {
+        storePayload((payload) => edit(runs(payload)));
+        expect(() => fixture.load(fixture.ref), throwsStateError);
+      }
+    });
+
+    test('an anchored source without a line is rejected', () {
+      storePayload(
+        (payload) => ((payload['srcs'] as List)[0] as Map).remove('lineIndex'),
+      );
+      expect(() => fixture.load(fixture.ref), throwsStateError);
+    });
+  }, skip: openZstdForTests() == null ? 'libzstd אינו זמין' : null);
 
   group('edition fonts in the database', () {
     TestWidgetsFlutterBinding.ensureInitialized();
