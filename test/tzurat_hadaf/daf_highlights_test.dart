@@ -213,6 +213,65 @@ Future<void> main() async {
       );
     }, skip: noEngine);
 
+    test('התאמות חלקיות באותה מילה מופרדות ונבחרות לפי ההיסט', () {
+      const raw = 'בית <b>אבגאב</b>';
+      final state = _state(searchText: 'אב', content: [raw]).copyWith(
+        searchWholeWord: false,
+      );
+      final settings = dafReaderSearchSettings(state, 0)!;
+      final hits = dafReaderSearchHits(raw, settings);
+      expect(hits.map((hit) => (hit.trim.start, hit.trim.end)), [
+        (0, 2),
+        (3, 5),
+      ]);
+      final clean = cleanLineForSearch(raw);
+      for (final (index, offset) in [
+        clean.indexOf('אב'),
+        clean.lastIndexOf('אב'),
+      ].indexed) {
+        expect(dafLandingFor(state, 0, offset / clean.length)?.match, index);
+      }
+    }, skip: noEngine);
+
+    test('חיפוש חלקי מדגיש רק את האותיות גם בעמוד בלי כתובות', () {
+      const text = 'בית אבגאב';
+      final state = _state(searchText: 'אב', content: [text]).copyWith(
+        searchWholeWord: false,
+      );
+      final page = DafPage.fromJson({
+        ..._pageJson(),
+        'srcs': [],
+        'els': [
+          _line('g', [
+            [text, <String>[]],
+          ]),
+        ],
+      });
+      final index = DafTextIndex(page);
+      final fallback = DafCoverageFallback(page, index, [
+        DafCoveredRun(
+          0,
+          0,
+          DafSourceCoverage.textHash(text),
+          source: const DafCoveredSource(1, _book, 0, 0, 'test'),
+        ),
+      ], stored: (_, _) => text);
+      final spec = dafHighlightSpecFor(
+        state: state,
+        palette: _palette,
+        pageLines: const [0],
+        searchHitsAt: _hits(state),
+      );
+      expect(
+        buildDafDecorations(
+          index,
+          spec,
+          fallback: fallback,
+        ).map((d) => d.range),
+        [const DafTextRange(0, 4, 6), const DafTextRange(0, 7, 9)],
+      );
+    }, skip: noEngine);
+
     test('חלק ממילה אינו מודגש בלי אפשרות מתאימה', () {
       final state = _state(searchText: 'כהנים');
       final spec = dafHighlightSpecFor(

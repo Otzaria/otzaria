@@ -110,7 +110,7 @@ class DafSourceMark extends Equatable {
     );
     if (direct.isNotEmpty) return _trimmed(index, direct, title);
     if (fallback == null || line == null) return direct;
-    return fallback.ranges(title, line, wordStart, wordEnd);
+    return fallback.ranges(title, line, wordStart, wordEnd, trim: trim);
   }
 
   List<DafTextRange> _trimmed(
@@ -245,8 +245,9 @@ class DafCoverageFallback {
     String title,
     int line,
     int? wordStart,
-    int? wordEnd,
-  ) {
+    int? wordEnd, {
+    DafWordTrim? trim,
+  }) {
     if (!unaddressed(title)) return const [];
     final out = <DafTextRange>[];
     for (final run in runs) {
@@ -278,11 +279,19 @@ class DafCoverageFallback {
             (wordEnd != null && w >= wordEnd)) {
           continue;
         }
-        a ??= words[k].$1;
-        b = words[k].$2;
+        final (start, end) = words[k];
+        final word = trim == null ? '' : text.substring(start, end);
+        final head = trim != null && w == wordStart
+            ? _inWordOffset(trim.firstWord, trim.start, word)
+            : null;
+        final tail = trim != null && w + 1 == wordEnd
+            ? _inWordOffset(trim.lastWord, trim.end, word)
+            : null;
+        a ??= start + (head ?? 0);
+        b = tail == null ? end : start + tail;
       }
-      if (a != null) {
-        out.add(DafTextRange(run.element, offset + a, offset + b!));
+      if (a != null && b != null && a < b) {
+        out.add(DafTextRange(run.element, offset + a, offset + b));
       }
     }
     return out;
@@ -439,6 +448,7 @@ typedef DafSearchHit = ({
   DafWordTrim trim,
   String style,
   int start,
+  int matchIndex,
 });
 
 /// הגדרות החיפוש של הקורא הרגיל לשורה [line], כמו בתצוגת הטקסט; null בלי חיפוש.
@@ -475,7 +485,11 @@ List<DafSearchHit> dafReaderSearchHits(String raw, RenderSettings settings) {
   if (raw.isEmpty || settings.searchText.isEmpty) return const [];
   final words = DafLineWords.of(raw);
   final out = <DafSearchHit>[];
-  TextRendererService.visitSearchHighlights(raw, settings, (offsets, style) {
+  TextRendererService.visitSearchHighlightMatches(raw, settings, (
+    offsets,
+    style,
+    matchIndex,
+  ) {
     int? first, last;
     for (final o in offsets) {
       if (o < 0 || o >= raw.length || words.wordAt[o] < 0) continue;
@@ -488,7 +502,9 @@ List<DafSearchHit> dafReaderSearchHits(String raw, RenderSettings settings) {
     final w1 = words.wordAt[last!];
     // מילה שתג מפצל מגיעה בשני חלקים צמודים: הדגשה אחת.
     final prev = out.lastOrNull;
-    if (prev != null && prev.style == style && prev.wordEnd - 1 == w0) {
+    if (prev != null &&
+        prev.matchIndex == matchIndex &&
+        prev.wordEnd - 1 == w0) {
       out.removeLast();
       (w0, from, start) = (prev.wordStart, prev.trim.start, prev.start);
     }
@@ -503,6 +519,7 @@ List<DafSearchHit> dafReaderSearchHits(String raw, RenderSettings settings) {
       ),
       style: style,
       start: start,
+      matchIndex: matchIndex,
     ));
   });
   return out;
@@ -513,18 +530,16 @@ List<List<DafSearchHit>> dafReaderSearchMatches(
   String raw,
   RenderSettings settings,
 ) {
-  final out = <List<DafSearchHit>>[];
-  while (true) {
-    final current = [
-      for (final hit in dafReaderSearchHits(
-        raw,
-        settings.copyWith(currentSearchIndex: out.length),
-      ))
-        if (hit.style.contains(SearchHighlightCss.current)) hit,
-    ];
-    if (current.isEmpty) return out;
-    out.add(current);
+  // כמו בחירת התאמה בקורא, לא כוללים כאן התאמות שגולשות לשורה שכנה.
+  final hits = dafReaderSearchHits(
+    raw,
+    settings.copyWith(currentSearchIndex: 0),
+  );
+  final matches = <int, List<DafSearchHit>>{};
+  for (final hit in hits) {
+    matches.putIfAbsent(hit.matchIndex, () => []).add(hit);
   }
+  return matches.values.toList();
 }
 
 /// יעד הנחיתה בשורה [line]: ההתאמה שמתחילה במיקום [fraction] (ניווט מתוצאת חיפוש,
@@ -543,26 +558,49 @@ List<List<DafSearchHit>> dafReaderSearchMatches(
       !settings.highlightYellowBackground &&
       (fraction > 0 || firstMatch)) {
     final matches = dafReaderSearchMatches(raw, settings);
-    final length = math.max(1, cleanLineForSearch(raw).length);
-    int? best;
-    var gap = 3 / length;
-    for (var k = 0; k < matches.length && !(firstMatch && k > 0); k++) {
-      final at =
-          cleanLineForSearch(raw.substring(0, matches[k].first.start)).length /
-          length;
-      final d = firstMatch ? 0.0 : (at - fraction).abs();
-      if (d <= gap) (best, gap) = (k, d);
-    }
-    if (best != null) {
+    final match = firstMatch
+        ? matches.firstOrNull
+        : _nearestSearchMatch(raw, matches, fraction);
+    if (match != null) {
       return (
-        words: [for (final hit in matches[best]) (hit.wordStart, hit.wordEnd)],
-        match: best,
+        words: [for (final hit in match) (hit.wordStart, hit.wordEnd)],
+        match: match.first.matchIndex,
       );
     }
   }
   if (fraction <= 0) return null;
   final word = dafWordAtFraction(raw, fraction);
   return word == null ? null : (words: [(word, word + 1)], match: null);
+}
+
+List<DafSearchHit>? _nearestSearchMatch(
+  String raw,
+  List<List<DafSearchHit>> matches,
+  double fraction,
+) {
+  if (matches.isEmpty) return null;
+  final target = fraction * cleanLineForSearch(raw).length;
+  int offset(int index) {
+    final start = matches[index].first.start;
+    // תו בסוף הקידומת משמר את הרווח שלפני ההתאמה בזמן הניקוי.
+    return cleanLineForSearch('${raw.substring(0, start)}א').length - 1;
+  }
+
+  var low = 0, high = matches.length;
+  while (low < high) {
+    final middle = (low + high) ~/ 2;
+    if (offset(middle) < target) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  final before = low == 0 ? double.infinity : (target - offset(low - 1)).abs();
+  final after = low == matches.length
+      ? double.infinity
+      : (offset(low) - target).abs();
+  if (math.min(before, after) > 3) return null;
+  return matches[before < after ? low - 1 : low];
 }
 
 /// מילת החוזה של [raw] במיקום היחסי [fraction] בשורה הנקייה (הערה, כותרת חלופית).

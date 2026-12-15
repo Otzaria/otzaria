@@ -146,7 +146,7 @@ class TextRendererService {
   static String _highlight(
     String processed,
     RenderSettings settings, {
-    void Function(int start, int end, String style)? visit,
+    void Function(int start, int end, String style, int matchIndex)? visit,
   }) {
     String? neighbour(String? text) =>
         text == null ? null : _beforeHighlight(text, settings);
@@ -166,7 +166,7 @@ class TextRendererService {
       punctuationHidden: settings.removePunctuation,
       previousLine: neighbour(settings.previousLineText),
       nextLine: neighbour(settings.nextLineText),
-      visit: visit,
+      visitMatch: visit,
     );
   }
 
@@ -175,6 +175,17 @@ class TextRendererService {
     String rawText,
     RenderSettings settings,
     void Function(Iterable<int> offsets, String style) visit,
+  ) => visitSearchHighlightMatches(
+    rawText,
+    settings,
+    (offsets, style, _) => visit(offsets, style),
+  );
+
+  /// מוסר גם את מספר ההתאמה, המשותף למקטעים של התאמה אחת.
+  static void visitSearchHighlightMatches(
+    String rawText,
+    RenderSettings settings,
+    void Function(Iterable<int> offsets, String style, int matchIndex) visit,
   ) {
     if (settings.searchText.isEmpty || rawText.isEmpty) return;
     final offsets = List<int>.generate(rawText.length, (index) => index);
@@ -186,8 +197,8 @@ class TextRendererService {
     _highlight(
       processed,
       settings,
-      visit: (start, end, style) {
-        visit(offsets.getRange(start, end), style);
+      visit: (start, end, style, matchIndex) {
+        visit(offsets.getRange(start, end), style, matchIndex);
       },
     );
   }
