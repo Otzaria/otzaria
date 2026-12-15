@@ -5,12 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
-import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_main_panel.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
+import '../support/calendar_cubit_fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -97,8 +96,8 @@ class _RecordingCalendarCubit extends CalendarCubit {
 
   _RecordingCalendarCubit()
     : super(
-        notificationService: _FakeNotificationService(),
-        googleCalendarService: _FakeGoogleCalendarService(),
+        notificationService: FakeNotificationService(),
+        googleCalendarService: FakeGoogleCalendarService(),
       );
 
   @override
@@ -106,59 +105,4 @@ class _RecordingCalendarCubit extends CalendarCubit {
 
   @override
   void previous() => previousCount++;
-}
-
-class _FakeNotificationService implements NotificationService {
-  bool _initialized = false;
-
-  @override
-  bool get isInitialized => _initialized;
-
-  @override
-  bool get hasPermissions => true;
-
-  @override
-  Future<void> init() async {
-    _initialized = true;
-  }
-
-  @override
-  Future<bool> checkPermissions() async => true;
-
-  @override
-  Future<bool> requestPermissions() async => true;
-
-  @override
-  Future<bool> forceRequestPermissions() async => true;
-
-  @override
-  Future<void> scheduleNotification({
-    required int id,
-    required String title,
-    required String body,
-    required DateTime eventDate,
-    required int reminderMinutes,
-    bool soundEnabled = true,
-  }) async {}
-
-  @override
-  Future<void> cancelNotifications(Iterable<int> ids) async {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    return super.noSuchMethod(invocation);
-  }
-}
-
-class _FakeGoogleCalendarService extends GoogleCalendarService {
-  @override
-  Future<bool> isSignedIn() async => false;
-
-  @override
-  Future<void> signOut() async {}
-
-  @override
-  Future<GoogleCalendarApiClient?> getApiClient({
-    bool interactive = false,
-  }) async => null;
 }
