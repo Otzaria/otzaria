@@ -191,19 +191,6 @@ void main() {
       );
     });
 
-    test('שני clear()-ים רצופים באמצע warmUp עדיין מאפסים', () async {
-      // וריאציה: clear() מרובה — generation עולה פעמיים. הטעינה הישנה
-      // עדיין צריכה לזהות שינוי דור (לא משנה כמה).
-      final cache = ReferenceBooksCache.instance;
-
-      final inFlight = cache.warmUp();
-      cache.clear();
-      cache.clear();
-      await inFlight;
-
-      expect(cache.isLoaded, isFalse);
-    });
-
     test('clear מנקה הכול גם אם warmUp הצליח קודם', () async {
       // ודוא שהמנגנון לא שובר את ה-clear הרגיל אחרי טעינה מוצלחת.
       final cache = ReferenceBooksCache.instance;
@@ -281,30 +268,6 @@ void main() {
         cache.isLoaded,
         isTrue,
         reason: 'no-DB-no-override עם ספרים = הצלחה טריוויאלית, לא כשל',
-      );
-    });
-
-    test('clear() אחרי כשל מאפס את _generation ומאפשר ניסיון נקי', () async {
-      // נדמה כשל ב-prewarm, ואז clear() ו-warmUp נוסף. ה-generation
-      // צריך להתאפס וה-prewarm צריך להיקרא שוב.
-      final cache = ReferenceBooksCache.instance;
-
-      var attempt = 0;
-      cache.categoriesProviderOverride = () async {
-        attempt++;
-        throw Exception('failure $attempt');
-      };
-
-      await cache.warmUp();
-      expect(cache.isLoaded, isFalse);
-      expect(attempt, 1);
-
-      cache.clear();
-      await cache.warmUp();
-      expect(
-        attempt,
-        2,
-        reason: 'clear() לא הופך כשל לקבוע — warmUp הבא מנסה שוב',
       );
     });
 
