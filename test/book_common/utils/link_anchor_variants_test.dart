@@ -103,14 +103,21 @@ void main() {
       }
     });
 
-    test('כל הווריאנטים נבדלים זה מזה: קומה × סוגריים × הדגשה (#4394)', () {
+    test('כל הווריאנטים נבדלים זה מזה: קומה × סוגריים × הדגשה × גופן', () {
       final signatures = kLinkAnchorVariants
-          .map((variant) => (variant.tier, variant.delimiter, variant.bold))
+          .map(
+            (variant) => (
+              variant.tier,
+              variant.delimiter,
+              variant.bold,
+              variant.square,
+            ),
+          )
           .toSet();
       expect(signatures.length, kLinkAnchorVariants.length);
       expect(
         signatures.length,
-        LinkAnchorTier.values.length * LinkAnchorDelimiter.values.length * 2,
+        LinkAnchorTier.values.length * LinkAnchorDelimiter.values.length * 4,
       );
     });
 

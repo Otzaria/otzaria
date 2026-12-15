@@ -36,8 +36,9 @@ void main() {
     final first = _link('א', 0);
     final second = _link('ב', 5, title: 'מפרש אחר');
     final result = _prepare('ראשון שני', [first, second]);
-    expect(result, contains('${anchorMarkerText(first)}\u2009</span>ראשון'));
-    expect(result, contains('${anchorMarkerText(second)}\u2009</span> שני'));
+    // הרווח הרגיל שהסמן מוסיף — מהצד שאין בו רווח בטקסט (#4394, סבב 4).
+    expect(result, contains('${anchorMarkerText(first)} </span>ראשון'));
+    expect(result, contains(' ${anchorMarkerText(second)}</span> שני'));
     expect(result, isNot(contains('href=')));
   });
 
@@ -60,7 +61,7 @@ void main() {
         .build();
     final link = _link('א', 5);
     final result = _prepare('יהוה שני', [link], names: names);
-    expect(result, contains('${anchorMarkerText(link)}\u2009</span>שני'));
+    expect(result, contains('${anchorMarkerText(link)} </span>שני'));
     expect(result, contains('class="divine-name"'));
   });
 
@@ -74,8 +75,8 @@ void main() {
       [inside, after],
       notes: notes,
     );
-    expect(result, contains('גוף${_marker(inside)} הערה'));
-    expect(result, contains('${_marker(after)}שני'));
+    expect(result, contains('גוף${_marker(inside, spaceAfter: true)} הערה'));
+    expect(result, contains('${_marker(after, spaceBefore: true)}שני'));
   });
 
   test('עוגן HTML גולמי מותאם לגופי הערות שנוספו לפניו', () {
@@ -84,7 +85,7 @@ void main() {
         .build();
     final link = _link('א', raw.indexOf('שני'), raw: true);
     final result = _prepare(raw, [link], notes: notes);
-    expect(result, contains('${_marker(link)}שני'));
+    expect(result, contains('${_marker(link, spaceBefore: true)}שני'));
   });
 
   test('ללא עוגן או מיקום הערה ידוע אין ציונים במיקום משוער', () {
@@ -95,8 +96,13 @@ void main() {
   });
 }
 
-String _marker(Link link) {
+String _marker(Link link, {bool spaceBefore = false, bool spaceAfter = false}) {
   final index = anchorStyleIndexByCommentator([link])[link.path2]!;
-  return '<span class="link-anchor link-anchor-$index">'
-      '${linkAnchorMarkerText(anchorMarkerLetter(link)!, index)}</span>';
+  final text = linkAnchorMarkerText(
+    anchorMarkerLetter(link)!,
+    index,
+    spaceBefore: spaceBefore,
+    spaceAfter: spaceAfter,
+  );
+  return '<span class="link-anchor link-anchor-$index">$text</span>';
 }

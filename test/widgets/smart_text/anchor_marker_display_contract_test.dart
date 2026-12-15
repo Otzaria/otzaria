@@ -155,7 +155,7 @@ TextStyle _continuousStyle(String raw, String needle) {
     final style = span.style == null ? inherited : inherited.merge(span.style);
     // ציון עילי בלי סוגריים (#4394) הוא אות בודדת — מזוהה רק כספאן שלם.
     if (needle.length == 1
-        ? span.text == needle
+        ? span.text?.trim() == needle
         : span.text?.contains(needle) ?? false) {
       found = style;
       return;
@@ -178,7 +178,7 @@ TextStyle _widgetStyle(WidgetTester tester, String needle) {
     final style = span.style == null ? inherited : inherited.merge(span.style);
     // ציון עילי בלי סוגריים (#4394) הוא אות בודדת — מזוהה רק כספאן שלם.
     if (needle.length == 1
-        ? span.text == needle
+        ? span.text?.trim() == needle
         : span.text?.contains(needle) ?? false) {
       found = style;
       return;
@@ -194,6 +194,11 @@ TextStyle _widgetStyle(WidgetTester tester, String needle) {
   }
   return found!;
 }
+
+String _plainText(WidgetTester tester) => tester
+    .widgetList<RichText>(find.byType(RichText))
+    .map((richText) => richText.text.toPlainText())
+    .join('\n');
 
 RenderParagraph _firstParagraph(WidgetTester tester) {
   RenderParagraph? paragraph;
@@ -305,7 +310,14 @@ void main() {
             styles: {'מפרש': index},
           );
           await _pumpSmart(tester, raw);
-          final letter = linkAnchorMarkerText('א', index);
+          // העוגן (7) אחרי "בראשית ": רווח רגיל אחרי הציון (#4394, סבב 4),
+          // ושני המסלולים שומרים אותו.
+          final letter = linkAnchorMarkerText('א', index).trim();
+          expect(
+            _plainText(tester),
+            contains('בראשית ${letter.trim()} ברא'),
+            reason: 'וריאנט $index',
+          );
           final html = _widgetStyle(tester, letter);
           final continuous = _continuousStyle(raw, letter);
           final reason = 'וריאנט $index';

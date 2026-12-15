@@ -243,8 +243,9 @@ class RaisedMarkers {
         clickable = true;
       } else {
         // אות מפרש — צבע קישור, וריאנט טיפוגרפי קבוע למפרש, רקע כשפעילה.
-        // הרווח הדק שסביב ציון בשורה נשאר שקוף בשורה ואינו חלק מהציור.
-        rawContent = (match[7] ?? '').replaceAll(kLinkAnchorInlineGap, '');
+        // הרווח שסביב הציון (LinkAnchorVariant.markerText) נשאר שקוף בשורה
+        // ואינו חלק מהציור.
+        rawContent = (match[7] ?? '').trim();
         clickable = true;
         useLinkColor = true;
         final extraClasses = match[6] ?? '';

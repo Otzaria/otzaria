@@ -228,7 +228,8 @@ void main() {
       expect(
         result,
         contains(
-          '<span class="link-anchor link-anchor-0">\u2009(א)\u2009</span>',
+          // העוגן אחרי רווח: הסמן מוסיף רווח רגיל אחריו (#4394, סבב 4).
+          '<span class="link-anchor link-anchor-0">(א) </span>',
         ),
       );
       // הסמן נכנס צמוד לפני "יתגבר" — בלי אף תו גלוי בין הסמן למילה
@@ -238,8 +239,7 @@ void main() {
       expect(markerIndex, lessThan(wordIndex));
       final between = result.substring(
         markerIndex +
-            '<span class="link-anchor link-anchor-0">\u2009(א)\u2009</span>'
-                .length,
+            '<span class="link-anchor link-anchor-0">(א) </span>'.length,
         wordIndex,
       );
       expect(between.replaceAll(RegExp(r'<[^>]*>'), ''), isEmpty);
@@ -269,7 +269,7 @@ void main() {
       expect(
         fromRaw,
         endsWith(
-          '<span class="link-anchor link-anchor-0">\u2009(ג)\u2009</span>עולם',
+          '<span class="link-anchor link-anchor-0">(ג) </span>עולם',
         ),
       );
     });
@@ -300,7 +300,7 @@ void main() {
         result,
         contains(
           '<a class="link-anchor link-anchor-0" href="otzaria://anchor?ref=7_0">'
-          '\u2009(א)\u2009</a>',
+          '(א) </a>',
         ),
       );
       expect(result, contains('href="otzaria://anchor?ref=7_1"'));
@@ -326,7 +326,8 @@ void main() {
           markerFor(index),
           contains(
             '<span class="link-anchor link-anchor-$index">'
-            '${kLinkAnchorVariants[index].markerText('א')}</span>',
+            '${kLinkAnchorVariants[index].markerText('א', spaceBefore: true)}'
+            '</span>',
           ),
           reason: 'אינדקס $index',
         );
@@ -416,7 +417,7 @@ void main() {
       String markerOf(String path2) {
         final index = styles[path2]!;
         return '<span class="link-anchor link-anchor-$index">'
-            '${linkAnchorMarkerText('א', index)}</span>';
+            '${linkAnchorMarkerText('א', index, spaceBefore: true)}</span>';
       }
 
       expect(result, contains(markerOf(bhg.path2)));
@@ -458,7 +459,7 @@ void main() {
       );
       expect(
         result,
-        'אב&nbsp;<span class="link-anchor link-anchor-1">\u2009[ב]\u2009</span>גד',
+        'אב&nbsp;<span class="link-anchor link-anchor-1">[ב] </span>גד',
       );
     });
 
@@ -476,7 +477,8 @@ void main() {
       );
       expect(
         result,
-        'אבג<span class="link-anchor link-anchor-0">\u2009(ג)\u2009</span>',
+        // קצה השורה כמו רווח: הרווח הרגיל רק מצד המילה.
+        'אבג<span class="link-anchor link-anchor-0"> (ג)</span>',
       );
     });
 
@@ -629,9 +631,8 @@ void main() {
         },
       );
       expect(
-        RegExp('link-anchor-1">\u2009\\[א\\]\u2009</span>')
-            .allMatches(result)
-            .length,
+        // שני העוגנים בסוף מילה, לפני רווח.
+        RegExp(r'link-anchor-1"> \[א\]</span>').allMatches(result).length,
         2,
       );
     });
@@ -855,7 +856,11 @@ void main() {
         }
 
         for (var a = 0; a <= count + 1; a++) {
-          expect(inject(html, point(a)), naiveInsert(a), reason: '$html @$a');
+          expect(
+            _trimMarkers(inject(html, point(a))),
+            _trimMarkers(naiveInsert(a)),
+            reason: '$html @$a',
+          );
           for (var b = a - 1; b <= count + 1; b++) {
             final rawStart = a < count ? visible[a].start : html.length;
             final rawEnd = b <= 0
@@ -887,8 +892,8 @@ void main() {
         for (var r = 0; r <= html.length + 1; r++) {
           final before = visible.where((t) => t.start < r).length;
           expect(
-            inject(html, point(r, raw: true)),
-            naiveInsert(before),
+            _trimMarkers(inject(html, point(r, raw: true))),
+            _trimMarkers(naiveInsert(before)),
             reason: '$html raw@$r',
           );
         }
@@ -1145,3 +1150,10 @@ void main() {
     });
   }
 }
+
+/// תוכן הסמנים בלי הרווחים שסביבם — הם תלויים בשכנים בטקסט
+/// ([LinkAnchorVariant.markerText]), והבדיקה היא על מקום ההזרקה.
+String _trimMarkers(String html) => html.replaceAllMapped(
+  RegExp('(<span class="link-anchor [^"]*">)([^<]*)(</span>)'),
+  (m) => '${m[1]}${m[2]!.trim()}${m[3]}',
+);

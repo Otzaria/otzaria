@@ -93,13 +93,14 @@ Map<String, int> anchorStyleIndexByCommentator(Iterable<Link> links) {
   return {for (final title in titles) title: linkAnchorStyleIndexFor(title)};
 }
 
-/// הקומה, הסוגריים וההדגשה של ציוני המפרשים, לפי תחילת שם הספר (#4394,
-/// העקרונות של Bshlomecha). שם שמתחיל במפתח ואחריו רווח מתאים, למשל "באר
-/// היטב אורח חיים" ו"טורי זהב על שולחן ערוך יורה דעה".
+/// הקומה, הסוגריים, הגופן וההדגשה של ציוני המפרשים, לפי תחילת שם הספר
+/// (#4394, העקרונות של Bshlomecha). שם שמתחיל במפתח ואחריו רווח מתאים, למשל
+/// "באר היטב אורח חיים" ו"טורי זהב על שולחן ערוך יורה דעה".
 ///
 /// ההבחנה העיקרית בתוך קומה היא (עגולים) מול [מרובעים], כמו בשולחן ערוך
-/// הנדפס; {מסולסלים} והדגשה — כשמפרש נוסף צריך הבחנה משלו על אותו דף. כתב
-/// עילי בלי סוגריים — רק למפרש אחד מאלה שנפגשים על אותו דף.
+/// הנדפס; {מסולסלים} וכתב מרובע — כשמפרש נוסף צריך הבחנה משלו על אותו דף
+/// (כתב מרובע עדיף על הדגשה). כתב עילי בלי סוגריים — רק למפרש אחד מאלה
+/// שנפגשים על אותו דף.
 const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
   // נושאי כלים ראשיים.
   'מגן אברהם': LinkAnchorVariant(LinkAnchorTier.primary),
@@ -107,15 +108,17 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.brackets,
   ),
-  // משנה ברורה וקצות החושן — {מסולסלים}: בעגולים ובמרובעים כבר מג"א וט"ז
-  // באו"ח, וש"ך וסמ"ע בחו"מ.
+  // משנה ברורה — {מסולסלים}: בעגולים ובמרובעים כבר מג"א וט"ז באו"ח.
   'משנה ברורה': LinkAnchorVariant(
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.braces,
   ),
+  // קצות החושן בחו"מ: נתיבות המשפט מובל ממנו, ולכן בולט יותר — כתב מרובע
+  // (Bshlomecha: עדיף על הדגשה).
   'קצות החושן': LinkAnchorVariant(
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.braces,
+    square: true,
   ),
   'שפתי כהן': LinkAnchorVariant(LinkAnchorTier.primary),
   'מאירת עיניים': LinkAnchorVariant(
@@ -127,7 +130,7 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
   'בית שמואל': LinkAnchorVariant(
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.brackets,
-    bold: true,
+    square: true,
   ),
   // נושאי כלים שניים.
   'באר היטב': LinkAnchorVariant(LinkAnchorTier.secondary),
@@ -147,16 +150,22 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.braces,
   ),
-  'חק יעקב': LinkAnchorVariant(LinkAnchorTier.secondary, bold: true),
-  // בחו"מ: גר"א במסולסלים, ואורים במרובעים מודגשים.
-  'נתיבות המשפט, חידושים': LinkAnchorVariant(
-    LinkAnchorTier.secondary,
-    delimiter: LinkAnchorDelimiter.braces,
-    bold: true,
-  ),
-  'נתיבות המשפט, ביאורים': LinkAnchorVariant(
+  'חק יעקב': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
+  // בחו"מ: חידושים וביאורים של נתיבות המשפט — סגנון אחד (Bshlomecha).
+  'נתיבות המשפט': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  // אורים ותומים בחו"מ — כתב מרובע: עגולים ומסולסלים בכתב מקורות כבר לבאר
+  // היטב ולגר"א.
+  'אורים ותומים, אורים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    square: true,
+  ),
+  'אורים ותומים, תומים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+    square: true,
   ),
   'שער הציון': LinkAnchorVariant(LinkAnchorTier.secondary),
   // שלישיים: הערות על הערות — כתב עילי.
@@ -205,6 +214,7 @@ int linkAnchorStyleIndexFor(String title) {
         variant.tier,
         delimiter: variant.delimiter,
         bold: variant.bold,
+        square: variant.square,
       );
     }
   }
@@ -269,7 +279,7 @@ String injectLinkAnchorMarkers({
   int? note,
   String? Function(Link link)? rangeHref,
 }) {
-  final points = <({int at, int order, String html})>[];
+  final points = <_PointMarker>[];
   final ranges = <HtmlWrapRange>[];
   // כותרת היא כלי ניווט: ציטוט לינקר בתוכה הופך אותה לקישור לספר אחר.
   final skipLinker = isHeadingLine(rawLine);
@@ -375,9 +385,10 @@ String injectLinkAnchorMarkers({
         points.add((
           at: visibleStart,
           order: 1,
-          html:
+          html: (spaceBefore, spaceAfter) =>
               '<$tag class="link-anchor link-anchor-$styleIndex$activeClass"$href>'
-              '${linkAnchorMarkerText(letter, styleIndex)}</$tag>',
+              '${linkAnchorMarkerText(letter, styleIndex, spaceBefore: spaceBefore, spaceAfter: spaceAfter)}'
+              '</$tag>',
         ));
       }
     }
@@ -397,7 +408,7 @@ String injectLinkAnchorMarkers({
 List<HtmlWrapRange> _splitRangesAtPointMarkers(
   String rawLine,
   List<HtmlWrapRange> ranges,
-  List<({int at, int order, String html})> points,
+  List<_PointMarker> points,
 ) {
   if (ranges.isEmpty || points.isEmpty) return ranges;
   final offsets = points.map((point) => point.at).toSet();
@@ -872,7 +883,7 @@ int _visibleOffsetAtRaw(String html, int rawOffset) {
 
 String _injectAtVisibleOffsets(
   String rawLine,
-  List<({int at, int order, String html})> markers,
+  List<_PointMarker> markers,
 ) {
   if (markers.isEmpty) return rawLine;
   markers.sort((a, b) {
@@ -886,9 +897,14 @@ String _injectAtVisibleOffsets(
   var i = 0;
   final len = rawLine.length;
 
-  void flushMarkersAt(int visibleCount) {
+  // האם התו הגלוי האחרון שנכתב הוא רווח; בתחילת השורה — כמו רווח.
+  var lastVisibleIsSpace = true;
+
+  void flushMarkersAt(int visibleCount, int rawIndex) {
+    if (next >= markers.length || markers[next].at > visibleCount) return;
+    final spaceAfter = _nextVisibleIsSpace(rawLine, rawIndex);
     while (next < markers.length && markers[next].at <= visibleCount) {
-      out.write(markers[next].html);
+      out.write(markers[next].html(lastVisibleIsSpace, spaceAfter));
       next++;
     }
   }
@@ -900,7 +916,7 @@ String _injectAtVisibleOffsets(
       // סגירה נכתב קודם — אחרת הסמן נבלע בתוך האלמנט הנסגר ויורש את עיצובו.
       final isClosingTag = i + 1 < len && rawLine.codeUnitAt(i + 1) == 0x2F;
       if (!isClosingTag) {
-        flushMarkersAt(visible);
+        flushMarkersAt(visible, i);
       }
       final close = rawLine.indexOf('>', i);
       if (close < 0) {
@@ -912,7 +928,8 @@ String _injectAtVisibleOffsets(
       i = close + 1;
     } else {
       // תו גלוי (או entity שנספר כתו אחד) — סמנים שמקומם כאן נכנסים לפניו.
-      flushMarkersAt(visible);
+      flushMarkersAt(visible, i);
+      final start = i;
       if (c == _amp) {
         final end = (i + 10 < len) ? i + 10 : len;
         var j = i + 1;
@@ -931,13 +948,54 @@ String _injectAtVisibleOffsets(
         out.writeCharCode(c);
         i++;
       }
+      lastVisibleIsSpace = _isSpaceAt(rawLine, start);
       visible++;
     }
   }
-  // סמנים שנותרו (בסוף השורה או מעבר לאורכה) מוזרקים בסוף.
+  // סמנים שנותרו (בסוף השורה או מעבר לאורכה) מוזרקים בסוף; קצה השורה — כמו
+  // רווח.
   while (next < markers.length) {
-    out.write(markers[next].html);
+    out.write(markers[next].html(lastVisibleIsSpace, true));
     next++;
   }
   return out.toString();
 }
+
+/// סמן-נקודה להזרקה: [html] מקבל האם יש רווח בטקסט לפני נקודת ההזרקה ואחריה
+/// ([LinkAnchorVariant.markerText]).
+typedef _PointMarker = ({
+  int at,
+  int order,
+  String Function(bool spaceBefore, bool spaceAfter) html,
+});
+
+/// האם התו הגלוי הבא אחרי [rawIndex] (מדלגים על תגים) הוא רווח; סוף השורה
+/// נחשב רווח.
+bool _nextVisibleIsSpace(String rawLine, int rawIndex) {
+  var i = rawIndex;
+  while (i < rawLine.length && rawLine.codeUnitAt(i) == _lt) {
+    final close = rawLine.indexOf('>', i);
+    if (close < 0) return true;
+    i = close + 1;
+  }
+  return i >= rawLine.length || _isSpaceAt(rawLine, i);
+}
+
+/// האם התו הגלוי שמתחיל ב-[rawIndex] הוא רווח (גם `&nbsp;` וכדומה).
+bool _isSpaceAt(String rawLine, int rawIndex) {
+  final c = rawLine.codeUnitAt(rawIndex);
+  if (c == _amp) {
+    return _spaceEntity.matchAsPrefix(rawLine, rawIndex) != null;
+  }
+  return c == 0x20 ||
+      c == 0x09 ||
+      c == 0x0A ||
+      c == 0x0D ||
+      c == 0xA0 ||
+      (c >= 0x2000 && c <= 0x200A) ||
+      c == 0x202F;
+}
+
+final _spaceEntity = RegExp(
+  r'&(?:nbsp|ensp|emsp|thinsp|#160|#x[aA]0|#32|#x20);',
+);

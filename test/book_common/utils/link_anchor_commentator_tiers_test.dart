@@ -112,7 +112,12 @@ void main() {
       final variants = {
         for (final title in titles) linkAnchorStyleIndexFor(title): title,
       };
-      expect(variants, hasLength(titles.length), reason: base);
+      // חידושים וביאורים של נתיבות המשפט — מפרש אחד, בסגנון אחד (סבב 4).
+      final commentators = {
+        for (final title in titles)
+          title.startsWith('נתיבות המשפט,') ? 'נתיבות המשפט' : title,
+      };
+      expect(variants, hasLength(commentators.length), reason: base);
       // כתב עילי בלי סוגריים — רק למפרש אחד בדף.
       expect(
         titles.where((title) {
@@ -164,24 +169,25 @@ void main() {
     const s = LinkAnchorTier.secondary;
     const braces = LinkAnchorDelimiter.braces;
     const brackets = LinkAnchorDelimiter.brackets;
+    // השלישי: כתב מרובע (סבב 4).
     const expected = {
       'משנה ברורה': (p, braces, false),
-      'קצות החושן על שולחן ערוך חושן משפט': (p, braces, false),
-      'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט': (s, braces, true),
+      'קצות החושן על שולחן ערוך חושן משפט': (p, braces, true),
+      'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט': (s, brackets, false),
       'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט': (s, brackets, false),
     };
-    for (final MapEntry(key: title, value: (tier, delimiter, bold))
+    for (final MapEntry(key: title, value: (tier, delimiter, square))
         in expected.entries) {
       final variant = _variantOf(title);
       expect(
-        (variant.tier, variant.delimiter, variant.bold),
-        (tier, delimiter, bold),
+        (variant.tier, variant.delimiter, variant.square),
+        (tier, delimiter, square),
         reason: title,
       );
     }
   });
 
-  test('ציון בשורה בסוגריים ומוקף רווח דק; ציון עילי בלי רווח', () {
+  test('ציון בסוגריים, ורווח רגיל מהצד שאין בו רווח בטקסט', () {
     // סעיף ג באורח חיים א: ציונים צמודים יצרו "מילה חדשה" (היא).
     final links = [
       _link('טורי זהב על שולחן ערוך אורח חיים', 4, 'ה'),
@@ -193,15 +199,16 @@ void main() {
       anchorLinks: links,
       styleIndexByCommentator: anchorStyleIndexByCommentator(links),
     );
-    expect(html, contains('>$_thin[ה]$_thin</span>'));
-    expect(html, contains('>$_thin(י)$_thin</span>'));
-    expect(html, contains('>א</span>'));
+    // העוגן אחרי רווח: רווח רגיל אחרי כל ציון, גם העילי (סבב 4).
+    expect(html, contains('>[ה] </span>'));
+    expect(html, contains('>(י) </span>'));
+    expect(html, contains('>א </span>'));
     // בחלוניות הציון מוצג בסוגריים שלו, בלי הרווחים.
     expect(anchorMarkerText(links[0]), '[ה]');
     expect(anchorMarkerText(links[2]), 'א');
   });
 
-  test('גופן הציון דק וקבוע — לא כתב רש"י ולא גופן הקריאה', () {
+  test('גופן הציון קבוע — מקורות או פרנק, לא כתב רש"י ולא גופן הקריאה', () {
     const reading = TextStyle(
       fontSize: 20,
       fontFamily: 'FrankRuhlCLM',
@@ -209,18 +216,21 @@ void main() {
       fontStyle: FontStyle.italic,
     );
     for (final variant in kLinkAnchorVariants) {
-      final style = applyLinkAnchorVariant(variant, reading);
-      expect(style.fontFamily, kLinkAnchorMarkerFont);
+      final style = applyLinkAnchorVariant(
+        variant,
+        reading.copyWith(fontFamily: 'TaameyDavidCLM'),
+      );
+      expect(
+        style.fontFamily,
+        variant.square ? kLinkAnchorSquareFont : kLinkAnchorMarkerFont,
+      );
       expect(style.fontFamily, isNot('NotoRashiHebrew'));
       expect(
         style.fontWeight,
         variant.bold ? FontWeight.bold : FontWeight.normal,
       );
       expect(style.fontStyle, FontStyle.normal);
-      expect(
-        linkAnchorVariantCss(variant)['font-family'],
-        kLinkAnchorMarkerFont,
-      );
+      expect(linkAnchorVariantCss(variant)['font-family'], style.fontFamily);
     }
   });
 

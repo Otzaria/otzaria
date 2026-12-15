@@ -109,8 +109,8 @@ void main() {
           .singleWhere(
             (text) => text.contains(content[selectLine].split(' ').first),
           );
-      // הציון בסוגריים ומוקף רווח דק (#4394).
-      expect(renderedText, contains('\u2009(ז)\u2009'));
+      // הציון בסוגריים, ברווח רגיל משני צדיו (#4394).
+      expect(renderedText, contains('בראשית (ז) ברא'));
       tester
           .widget<SelectableRegion>(find.bySubtype<SelectableRegion>())
           .onSelectionChanged!(SelectedContent(plainText: renderedText));
