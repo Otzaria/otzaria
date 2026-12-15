@@ -256,6 +256,97 @@ void main() {
     );
   });
 
+  group('source books', () {
+    Set<(int, String)> fromIndex() => {
+      for (final runs in fixture.index.coverage.pages.values)
+        for (final run in runs)
+          if (run.source != null) (run.source!.bookId, run.source!.title),
+    };
+
+    test('match the sources the page index covers', () {
+      expect(readIntegratedSourceBooks(fixture.path), {
+        for (final source in integratedTestSources) (source.$1, source.$2),
+      });
+      expect(readIntegratedSourceBooks(fixture.path), fromIndex());
+    });
+
+    test('a recipe book on no page is not a source book', () {
+      fixture.db.execute("INSERT INTO book VALUES(104,'ספר בלי עמוד',1040)");
+      fixture.db.execute(
+        "INSERT INTO fixed_page_dependency VALUES('rambam',104,'1040')",
+      );
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET recipeJson=json_set(recipeJson,'\$.books',json('[101,102,103,104]'))",
+      );
+      expect(fixture.index.pages, isNotEmpty);
+      final books = readIntegratedSourceBooks(fixture.path);
+      expect(books.map((book) => book.$1), isNot(contains(104)));
+      expect(books, fromIndex());
+    });
+
+    test('a run without a source and a stale edition add nothing', () {
+      final coverage = fixture.coverage()
+        ..add({
+          'element': 0,
+          'run': 99,
+          'textSha256': 'unrestricted',
+          'reviewedUnrestricted': true,
+          'source': null,
+        });
+      fixture.db.execute('UPDATE fixed_page_page SET coverageJson=?', [
+        jsonEncode(coverage),
+      ]);
+      fixture.db.execute(
+        "INSERT INTO book VALUES(104,'ספר במהדורה מיושנת',1040)",
+      );
+      fixture.db.execute(
+        "INSERT INTO fixed_page_edition VALUES('stale','stale',1,'{}','new','old')",
+      );
+      fixture.db.execute(
+        "INSERT INTO fixed_page_page VALUES('stale','כרך','א',0,'{}','x',?)",
+        [
+          jsonEncode([
+            {
+              'source': {'bookId': 104, 'title': 'ספר במהדורה מיושנת'},
+            },
+          ]),
+        ],
+      );
+      expect(readIntegratedSourceBooks(fixture.path), {
+        for (final source in integratedTestSources) (source.$1, source.$2),
+      });
+    });
+
+    test('a gap or duplicate in page order rejects availability', () {
+      fixture.page(page: 'ב', ordinal: 2);
+      expect(() => fixture.index, throwsStateError);
+      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
+      fixture.db.execute('UPDATE fixed_page_page SET ordinal=0');
+      expect(() => fixture.index, throwsStateError);
+      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
+    });
+
+    test('a malformed covered run rejects availability', () {
+      final coverage = fixture.coverage();
+      coverage.first.remove('run');
+      fixture.db.execute('UPDATE fixed_page_page SET coverageJson=?', [
+        jsonEncode(coverage),
+      ]);
+      expect(() => fixture.index, throwsA(isA<TypeError>()));
+      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
+    });
+
+    test('a stale edition or a library without editions has none', () {
+      fixture.db.execute('UPDATE fixed_page_edition SET builtInputHash=NULL');
+      expect(readIntegratedSourceBooks(fixture.path), isEmpty);
+      fixture.db.execute('DROP TABLE fixed_page_font');
+      fixture.db.execute('DROP TABLE fixed_page_page');
+      fixture.db.execute('DROP TABLE fixed_page_dependency');
+      fixture.db.execute('DROP TABLE fixed_page_edition');
+      expect(readIntegratedSourceBooks(fixture.path), isEmpty);
+    });
+  });
+
   test('stale or unbuilt edition is excluded', () {
     fixture.db.execute('UPDATE fixed_page_edition SET builtInputHash=NULL');
     expect(fixture.index.pages, isEmpty);

@@ -50,6 +50,7 @@ void main() {
       ('0.1.0', true),
     ]) {
       fixture.setRequiredRenderer(version);
+      expect(fixture.index.pages.isNotEmpty, offered, reason: '$version');
       TalmudDafAvailability.invalidate();
       await TalmudDafAvailability.ensureLoaded();
       expect(
@@ -86,6 +87,10 @@ void main() {
         isTrue,
       );
       expect(TalmudDafAvailability.supports(book(999, source.$2)), isFalse);
+      expect(
+        TalmudDafAvailability.supports(book(source.$1, 'שם אחר')),
+        isFalse,
+      );
       expect(
         TalmudDafAvailability.supports(
           book(source.$1, source.$2, source: BookSource.user),

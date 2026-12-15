@@ -9,7 +9,6 @@ import 'package:flutter/widgets.dart';
 import 'package:otzaria/models/books.dart';
 
 import 'talmud_daf_repository.dart';
-import 'daf_source_coverage.dart';
 
 import '../utils/talmud_daf_locator.dart';
 
@@ -55,33 +54,20 @@ class TalmudDafAvailability {
     if (_loaded) return;
     if (_loading != null) return _loading!;
     final generation = _generation;
-    final job =
-        Isolate.run(() {
-          final index = readIntegratedPageIndex(path);
-          return (
-            titles: <String>{},
-            books: <(int, String)>{
-              for (final runs
-                  in index?.coverage.pages.values ?? <List<DafCoveredRun>>[])
-                for (final run in runs)
-                  if (run.source != null)
-                    (run.source!.bookId, run.source!.title),
-            },
-          );
-        }).then<void>(
-          (titles) {
-            if (generation != _generation || _path != path) return;
-            _sourceBooks = Set.unmodifiable(titles.books);
-            _loaded = true;
-            _signal();
-          },
-          onError: (Object error, StackTrace stack) {
-            if (generation != _generation || _path != path) return;
-            _sourceBooks = const {};
-            _loaded = true;
-            _signal();
-          },
-        );
+    final job = Isolate.run(() => readIntegratedSourceBooks(path)).then<void>(
+      (books) {
+        if (generation != _generation || _path != path) return;
+        _sourceBooks = Set.unmodifiable(books);
+        _loaded = true;
+        _signal();
+      },
+      onError: (Object error, StackTrace stack) {
+        if (generation != _generation || _path != path) return;
+        _sourceBooks = const {};
+        _loaded = true;
+        _signal();
+      },
+    );
     _pendingReads.add(job);
     _loading = job;
     try {
