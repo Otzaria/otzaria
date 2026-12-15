@@ -43,6 +43,8 @@ void main() {
     expect(text.endsWith('…'), isTrue);
     expect(text.length, lessThanOrEqualTo(51));
     expect(text.substring(0, text.length - 1).endsWith('מילה'), isTrue);
+    // בדיוק maxChars ואחריו עוד שורה — עדיין נחתך.
+    expect(sectionFullText(['אבגדה', 'ו'], 0, 1, maxChars: 5), 'אבגדה…');
   });
 
   test('קטע של אלפי שורות לא קורא שורות אחרי החיתוך (#7094)', () {

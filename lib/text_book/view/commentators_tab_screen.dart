@@ -100,12 +100,20 @@ String sectionFullText(
   int maxChars = 2000,
 }) {
   final lines = <String>[];
-  for (var i = start; i <= end && i < content.length; i++) {
+  var length = 0;
+  // העץ נבנה מחדש בכל ריענון: מפסיקים אחרי החיתוך ולא מנקים קטע של אלפי שורות.
+  for (
+    var i = start;
+    i <= end && i < content.length && length <= maxChars;
+    i++
+  ) {
     final plain = utils
         .stripHtmlIfNeeded(content[i])
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    if (plain.isNotEmpty) lines.add(plain);
+    if (plain.isEmpty) continue;
+    length += plain.length + (lines.isEmpty ? 0 : 1);
+    lines.add(plain);
   }
   final text = lines.join('\n');
   if (text.length <= maxChars) return text;
