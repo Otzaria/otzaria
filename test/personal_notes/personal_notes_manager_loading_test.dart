@@ -963,7 +963,7 @@ void main() {
             ? NotesMessages.noteMovedToLine(3)
             : NotesMessages.noteDeleted;
         expect(database.writes, 1);
-        expect(find.text('$success.'), findsOneWidget);
+        expect(find.text(success), findsOneWidget);
         expect(database.listReads, 0);
         expect(find.textContaining('list refresh failed'), findsNothing);
         expect(reader.state.bookId, isNull);
@@ -1007,7 +1007,7 @@ void main() {
           final success = reposition
               ? NotesMessages.noteMovedToLine(3)
               : NotesMessages.noteDeleted;
-          expect(find.text('$success.'), findsNothing);
+          expect(find.text(success), findsNothing);
           expect(repository.notes[note.bookId], [note]);
           reader.add(const LoadPersonalNotes('ספר קורא אחר', categoryId: 91));
           await _pump(tester);
@@ -1020,10 +1020,10 @@ void main() {
           expect(reader.state.bookId, 'ספר קורא אחר');
           if (fail) {
             expect(repository.notes[note.bookId], [note]);
-            expect(find.text('$success.'), findsNothing);
+            expect(find.text(success), findsNothing);
             expect(find.textContaining('כתיבה נדחתה'), findsOneWidget);
           } else {
-            expect(find.text('$success.'), findsOneWidget);
+            expect(find.text(success), findsOneWidget);
             if (reposition) {
               expect(repository.notes[note.bookId]!.single.lineNumber, 3);
             } else {

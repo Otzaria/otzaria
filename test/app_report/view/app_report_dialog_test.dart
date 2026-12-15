@@ -319,7 +319,12 @@ void main() {
     await send(tester);
 
     expect(service.sent, isEmpty);
-    expect(find.text(ReportMessages.appReportEmailRequired), findsOneWidget);
+    expect(
+      find.text(
+        UiSnack.normalizeFinalPeriod(ReportMessages.appReportEmailRequired),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(AppReportDialog), findsOneWidget);
   });
 

@@ -200,7 +200,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('${NotesMessages.linkedNoteDeleted}.'), findsOneWidget);
+    expect(find.text(NotesMessages.linkedNoteDeleted), findsOneWidget);
     expect(find.byType(PersonalNoteViewDialog), findsOneWidget);
     expect(find.text('כותרת a'), findsOneWidget);
     await _dismissSnack(tester);
@@ -237,7 +237,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('${NotesMessages.linkedNoteDeleted}.'), findsOneWidget);
+    expect(find.text(NotesMessages.linkedNoteDeleted), findsOneWidget);
     expect(find.byType(PersonalNoteViewDialog), findsNothing);
     await _dismissSnack(tester);
   });

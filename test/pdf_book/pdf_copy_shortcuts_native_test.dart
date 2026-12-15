@@ -170,7 +170,7 @@ void main() {
     expect(clipboard, hasLength(1));
     expect(clipboard.single, contains('Page text 0'));
     expect(clipboard.single, contains('Page text 3'));
-    expect(find.text('${CommonMessages.textCopied}.'), findsOneWidget);
+    expect(find.text(CommonMessages.textCopied), findsOneWidget);
     expect(selection.hasSelectedText, isTrue);
     UiSnack.hide();
     await settle();
@@ -186,7 +186,7 @@ void main() {
     );
     await chord([command], LogicalKeyboardKey.keyC);
     expect(clipboard, hasLength(2));
-    expect(find.text('${CommonMessages.textCopied}.'), findsOneWidget);
+    expect(find.text(CommonMessages.textCopied), findsOneWidget);
     UiSnack.hide();
     await settle();
 
@@ -203,12 +203,12 @@ void main() {
         .onTap!();
     await settle();
     expect(clipboard, hasLength(3));
-    expect(find.text('${CommonMessages.textCopied}.'), findsNothing);
+    expect(find.text(CommonMessages.textCopied), findsNothing);
     expect(selection.hasSelectedText, isTrue);
     clipboardWrite.complete();
     clipboardWrite = null;
     await settle();
-    expect(find.text('${CommonMessages.textCopied}.'), findsOneWidget);
+    expect(find.text(CommonMessages.textCopied), findsOneWidget);
     expect(selection.hasSelectedText, isFalse);
     UiSnack.hide();
     await settle();

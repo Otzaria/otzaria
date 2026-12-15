@@ -18,10 +18,10 @@ void main() {
     await tester.pump();
     UiSnack.hide(owner: owner);
     await tester.pump();
-    expect(find.text('שגיאה חדשה.'), findsOneWidget);
+    expect(find.text('שגיאה חדשה'), findsOneWidget);
     UiSnack.hide();
     await tester.pump();
-    expect(find.text('שגיאה חדשה.'), findsNothing);
+    expect(find.text('שגיאה חדשה'), findsNothing);
   });
 
   testWidgets('הבעלים יכול לסגור את ההודעה שלו', (tester) async {
@@ -29,10 +29,10 @@ void main() {
     final owner = Object();
     UiSnack.showChecking('ממתין', owner: owner);
     await tester.pump();
-    expect(find.text('ממתין.'), findsOneWidget);
+    expect(find.text('ממתין'), findsOneWidget);
     UiSnack.hide(owner: owner);
     await tester.pump();
-    expect(find.text('ממתין.'), findsNothing);
+    expect(find.text('ממתין'), findsNothing);
   });
 
   testWidgets('הודעה שבוטלה לפני הצגתה אינה מופיעה בפריים הבא', (tester) async {
@@ -47,7 +47,7 @@ void main() {
     tester.binding.scheduleFrame();
     await tester.pump();
     await tester.pump();
-    expect(find.text('בוטלה.'), findsNothing);
+    expect(find.text('בוטלה'), findsNothing);
   });
 
   testWidgets('שתי הודעות שנדחו לפריים הבא מציגות רק את האחרונה', (
@@ -63,8 +63,8 @@ void main() {
     tester.binding.scheduleFrame();
     await tester.pump();
     await tester.pump();
-    expect(find.text('ראשונה.'), findsNothing);
-    expect(find.text('אחרונה.'), findsOneWidget);
+    expect(find.text('ראשונה'), findsNothing);
+    expect(find.text('אחרונה'), findsOneWidget);
     UiSnack.hide();
     await tester.pump();
   });

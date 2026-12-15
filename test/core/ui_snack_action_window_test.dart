@@ -49,7 +49,7 @@ void main() {
         matching: find.text('פעולה בא'),
       );
       expect(inB, findsNothing);
-      expect(find.text('הודעה בב.'), findsOneWidget);
+      expect(find.text('הודעה בב'), findsOneWidget);
       if (closed) {
         expect(find.text('פעולה בא'), findsNothing);
       } else {
@@ -60,7 +60,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        final messageRect = tester.getRect(find.text('הודעה בא.'));
+        final messageRect = tester.getRect(find.text('הודעה בא'));
         final actionRect = tester.getRect(
           find.ancestor(
             of: find.text('פעולה בא'),
@@ -71,7 +71,7 @@ void main() {
         await tester.tap(find.text('פעולה בא'));
         await tester.pump(const Duration(milliseconds: 300));
         expect(calls, 1);
-        expect(find.text('הודעה בב.'), findsOneWidget);
+        expect(find.text('הודעה בב'), findsOneWidget);
       }
       UiSnack.hide(window: a);
       UiSnack.hide(window: b);

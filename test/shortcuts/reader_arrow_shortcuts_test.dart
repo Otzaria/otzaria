@@ -194,7 +194,7 @@ void main() {
     );
     verifyNever(() => settingsBloc.add(any(that: isA<UpdateShortcut>())));
     expect(
-      find.text('קיצור זה כבר בשימוש עבור: הקטע הבא (באזור הקריאה).'),
+      find.text('קיצור זה כבר בשימוש עבור: הקטע הבא (באזור הקריאה)'),
       findsOneWidget,
     );
     await dismissSnack(tester);
@@ -238,7 +238,7 @@ void main() {
     );
     verifyNever(() => settingsBloc.add(any(that: isA<UpdateShortcut>())));
     expect(
-      find.text('קיצור זה כבר בשימוש עבור: הקטע הקודם (באזור הקריאה).'),
+      find.text('קיצור זה כבר בשימוש עבור: הקטע הקודם (באזור הקריאה)'),
       findsOneWidget,
     );
     await dismissSnack(tester);

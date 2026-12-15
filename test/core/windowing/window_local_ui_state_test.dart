@@ -3,9 +3,7 @@ import 'package:otzaria/app_scope/window_scope_providers.dart';
 import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-
 import '../../helpers/memory_settings_cache.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -72,19 +70,19 @@ void main() {
       UiSnack.showChecking('בדיקה בב');
       await tester.pump();
 
-      expect(inWindow(a, 'בדיקה בא.'), findsOneWidget);
-      expect(inWindow(b, 'בדיקה בב.'), findsOneWidget);
+      expect(inWindow(a, 'בדיקה בא'), findsOneWidget);
+      expect(inWindow(b, 'בדיקה בב'), findsOneWidget);
 
       // hide() בלי בעלים — רק החלון הנוכחי.
       UiSnack.hide();
       await tester.pump();
-      expect(inWindow(b, 'בדיקה בב.'), findsNothing);
-      expect(inWindow(a, 'בדיקה בא.'), findsOneWidget);
+      expect(inWindow(b, 'בדיקה בב'), findsNothing);
+      expect(inWindow(a, 'בדיקה בא'), findsOneWidget);
 
       AppWindowKeys.activate(a);
       UiSnack.hide();
       await tester.pump();
-      expect(inWindow(a, 'בדיקה בא.'), findsNothing);
+      expect(inWindow(a, 'בדיקה בא'), findsNothing);
     });
 
     testWidgets('hide(owner:) מוצא את ההודעה גם כשחלון אחר נוכחי', (
@@ -98,12 +96,12 @@ void main() {
       AppWindowKeys.activate(a);
       UiSnack.showChecking('של בעלים', owner: owner);
       await tester.pump();
-      expect(inWindow(a, 'של בעלים.'), findsOneWidget);
+      expect(inWindow(a, 'של בעלים'), findsOneWidget);
 
       AppWindowKeys.activate(b);
       UiSnack.hide(owner: owner);
       await tester.pump();
-      expect(find.text('של בעלים.'), findsNothing);
+      expect(find.text('של בעלים'), findsNothing);
     });
   });
 
@@ -212,8 +210,8 @@ void main() {
     UiSnack.hide(owner: owner);
     UiSnack.showSuccess('הועבר בא', window: a);
     await tester.pump();
-    expect(inWindow(a, 'הועבר בא.'), findsOneWidget);
-    expect(inWindow(b, 'בדיקה בב.'), findsOneWidget);
+    expect(inWindow(a, 'הועבר בא'), findsOneWidget);
+    expect(inWindow(b, 'בדיקה בב'), findsOneWidget);
     UiSnack.hide(window: a);
     UiSnack.hide(window: b);
     await tester.pump();
@@ -276,7 +274,7 @@ void main() {
     await tester.pumpWidget(tree(false));
     expect(dismissedB, 1);
     expect(inWindow(a, 'חלונית א'), findsOneWidget);
-    expect(inWindow(a, 'ממתין בא.'), findsOneWidget);
+    expect(inWindow(a, 'ממתין בא'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
   });

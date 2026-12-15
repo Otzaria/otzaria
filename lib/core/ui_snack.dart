@@ -182,7 +182,7 @@ class UiSnack {
     bool showCloseButton = false,
     VoidCallback? onTap,
   }) {
-    message = withFinalPeriod(message);
+    message = normalizeFinalPeriod(message);
     // החלון נקבע פעם אחת, כדי שכל ההמשך (גם אחרי פריים) יוצג באותו חלון.
     final keys = window ?? AppWindowKeys.current;
     final navigator = keys.navigator;
@@ -303,19 +303,35 @@ class UiSnack {
     _liveSlots.remove(slot);
   }
 
-  /// כל הודעה קופצת מסתיימת בסימן פיסוק (#7148): בלעדיו נוספת נקודה.
-  /// מירכאה או סוגר אחרי סימן פיסוק נחשבים כסיום; קישור או נתיב בסוף נשארים בלי נקודה.
+  /// נקודה בסוף הודעה קופצת רק כשיש בה פסיק או נקודה בין משפטים (#7148,
+  /// החלטת Nathaniel-260 15.12; DESIGN_SYSTEM.md §3.5). בהודעה פשוטה הנקודה
+  /// מוסרת. מספרים (3.5, 1,000) אינם נחשבים; מירכאה או סוגר בסוף נשארים
+  /// במקומם, וקישור או נתיב בסוף אינם מקבלים נקודה שתיראה כחלק מהם.
   @visibleForTesting
-  static String withFinalPeriod(String message) {
+  static String normalizeFinalPeriod(String message) {
     final text = message.trimRight();
     var end = text.length;
     while (end > 0 && _closers.contains(text[end - 1])) {
       end--;
     }
-    if (end == 0 || _terminals.contains(text[end - 1])) return message;
-    if (_terminalReference.hasMatch(text.substring(0, end))) return message;
+    if (end == 0) return message;
+    final last = text[end - 1];
+    final hasPeriod = last == '.' && (end < 2 || text[end - 2] != '.');
+    if (!hasPeriod && _terminals.contains(last)) return message;
+    final body = hasPeriod
+        ? text.substring(0, end - 1) + text.substring(end)
+        : text;
+    if (!_innerPunctuation.hasMatch(body)) return hasPeriod ? body : message;
+    if (hasPeriod || _terminalReference.hasMatch(text.substring(0, end))) {
+      return message;
+    }
     return '$text.';
   }
+
+  // פסיק שאינו בתוך מספר, או נקודה (לא "...") שאחריה רווח או שורה חדשה.
+  static final _innerPunctuation = RegExp(
+    r'''(?<!\d),|,(?!\d)|(?<!\.)\.["')\]}»”’״׳]*\s''',
+  );
 
   static const _terminals = '.!?…:;؟。！？．：';
   static const _closers = '"\')]}»”’״׳';

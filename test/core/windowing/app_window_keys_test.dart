@@ -71,16 +71,16 @@ void main() {
     AppWindowKeys.activate(b);
     UiSnack.show('הודעה לב');
     await tester.pump();
-    expect(inWindow(b, 'הודעה לב.'), findsOneWidget);
-    expect(inWindow(a, 'הודעה לב.'), findsNothing);
+    expect(inWindow(b, 'הודעה לב'), findsOneWidget);
+    expect(inWindow(a, 'הודעה לב'), findsNothing);
 
     UiSnack.hide();
     await tester.pump();
     AppWindowKeys.activate(a);
     UiSnack.show('הודעה לא');
     await tester.pump();
-    expect(inWindow(a, 'הודעה לא.'), findsOneWidget);
-    expect(inWindow(b, 'הודעה לא.'), findsNothing);
+    expect(inWindow(a, 'הודעה לא'), findsOneWidget);
+    expect(inWindow(b, 'הודעה לא'), findsNothing);
 
     UiSnack.hide();
     await tester.pump();

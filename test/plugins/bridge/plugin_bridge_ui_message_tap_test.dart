@@ -100,11 +100,9 @@ void main() {
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog: ({
-          required title,
-          required content,
-          required subtitle,
-        }) async => true,
+        showWarningDialog:
+            ({required title, required content, required subtitle}) async =>
+                true,
         dispatchEventToPlugin: (pluginId, topic, payload, {instanceId}) async {
           dispatchedPluginIds.add(pluginId);
           dispatchedTopics.add(topic);
@@ -138,7 +136,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('הסנכרון הסתיים.'));
+    await tester.tap(find.text('הסנכרון הסתיים'));
     await tester.pumpAndSettle();
 
     expect(dispatchedPluginIds, ['test.plugin']);
@@ -150,7 +148,7 @@ void main() {
     ]);
     // הלחיצה חוזרת למופע שהציג את ההודעה — לא לבחירת הדיספצ'ר.
     expect(dispatchedInstanceIds, ['tab-7']);
-    expect(find.text('הסנכרון הסתיים.'), findsNothing);
+    expect(find.text('הסנכרון הסתיים'), findsNothing);
   });
 
   testWidgets('tapEvent מותאם מחליף את שם האירוע (גם ב-showSuccess)', (
@@ -164,7 +162,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('נשמר.'));
+    await tester.tap(find.text('נשמר'));
     await tester.pumpAndSettle();
 
     expect(dispatchedTopics, ['my.customEvent']);
@@ -179,11 +177,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('שגיאה.'));
+    await tester.tap(find.text('שגיאה'));
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(dispatchedTopics, isEmpty);
-    expect(find.text('שגיאה.'), findsOneWidget);
+    expect(find.text('שגיאה'), findsOneWidget);
 
     // סגירה בתוך גוף הבדיקה — אחרת טיימר ההסתרה האוטומטית נשאר תלוי.
     UiSnack.hide();
@@ -202,7 +200,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('יש עדכונים.'));
+    await tester.tap(find.text('יש עדכונים'));
     await tester.pumpAndSettle();
 
     expect(dispatchedTopics, ['ui.messageClicked']);
@@ -231,7 +229,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('יש עדכונים — לחצו לפתיחה.'));
+    await tester.tap(find.text('יש עדכונים — לחצו לפתיחה'));
     await tester.pumpAndSettle();
 
     expect(openedPluginIds, ['test.plugin']);

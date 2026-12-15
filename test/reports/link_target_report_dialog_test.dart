@@ -619,7 +619,12 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(TabbedReportDialog), findsNothing);
-      expect(find.text(ReportMessages.linkContextUnavailable), findsOneWidget);
+      expect(
+        find.text(
+          UiSnack.normalizeFinalPeriod(ReportMessages.linkContextUnavailable),
+        ),
+        findsOneWidget,
+      );
       expect(
         await reportIo(
           tester,
@@ -1286,7 +1291,12 @@ void main() {
       await reportIo(tester, action);
       await tester.pump();
       expect(find.byType(TabbedReportDialog), findsNothing);
-      expect(find.text(ReportMessages.linkContextUnavailable), findsOneWidget);
+      expect(
+        find.text(
+          UiSnack.normalizeFinalPeriod(ReportMessages.linkContextUnavailable),
+        ),
+        findsOneWidget,
+      );
       expect(
         await reportIo(
           tester,

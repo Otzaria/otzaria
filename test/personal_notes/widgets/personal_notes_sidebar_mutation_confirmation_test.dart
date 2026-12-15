@@ -129,7 +129,7 @@ void main() {
       ),
     ]);
     expect(announcedBeforeWrite, isFalse);
-    expect(find.text('${NotesMessages.noteAnchorSaveFailed}.'), findsOneWidget);
+    expect(find.text(NotesMessages.noteAnchorSaveFailed), findsOneWidget);
     expect(find.text(success), findsNothing);
     await tester.pump(const Duration(seconds: 4));
   });

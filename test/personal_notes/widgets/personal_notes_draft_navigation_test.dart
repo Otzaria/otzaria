@@ -595,7 +595,7 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
 
-    expect(find.text('${NotesMessages.noteSaved}.'), findsOneWidget);
+    expect(find.text(NotesMessages.noteSaved), findsOneWidget);
     expect(host.bloc.state.isCreatingNewNote, isFalse);
     expect(find.byType(InlineNoteEditor), findsNothing);
     UiSnack.hide();

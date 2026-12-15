@@ -343,7 +343,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.text('${SettingsMessages.customFolderSyncFailed}.'),
+        find.text(SettingsMessages.customFolderSyncFailed),
         findsOneWidget,
       );
       await hideSnack(tester);

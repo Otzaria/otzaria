@@ -17,9 +17,9 @@ Widget wholeWordSearchAction({
         : OtzariaIcons.alef_mix_24_regular,
     onPressed: onToggle,
     tooltip: wholeWord
-        ? context.settingsText('מחפש מילים שלמות בלבד.')
+        ? context.settingsText('מחפש מילים שלמות בלבד')
         : [
-            context.settingsText('מחפש גם חלק ממילה — לחץ למילים שלמות.'),
+            context.settingsText('מחפש גם חלק ממילה — לחץ למילים שלמות'),
             context.settingsText(
               'רווח בסוף מחפש סוף מילה, רווח בהתחלה מחפש תחילת מילה.',
             ),
