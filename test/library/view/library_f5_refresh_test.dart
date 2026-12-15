@@ -23,6 +23,8 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
+import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
+import 'package:otzaria/migration/sync/file_sync_service.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:provider/provider.dart';
@@ -57,7 +59,12 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
-  Future<List<LibraryEvent>> pumpLibrary(WidgetTester tester) async {
+  Future<List<LibraryEvent>> pumpLibrary(
+    WidgetTester tester, {
+    List<CustomFolder> folders = const [],
+    Future<FileSyncResult> Function()? sync,
+    void Function(CustomFoldersBloc bloc)? onFoldersBloc,
+  }) async {
     final library = Library(categories: []);
     final libraryBloc = _LibraryBloc();
     final settingsBloc = _SettingsBloc();
@@ -68,10 +75,12 @@ void main() {
     final refreshEvents = <LibraryEvent>[];
     final foldersBloc = CustomFoldersBloc(
       addLibraryEvent: refreshEvents.add,
-      loadFolders: () => [],
-      syncFolders: (_, {String? onlyFolderPath}) async =>
-          throw StateError('No personal folders should be synchronized'),
+      loadFolders: () => folders,
+      syncFolders: (_, {String? onlyFolderPath}) async => sync != null
+          ? await sync()
+          : throw StateError('No personal folders should be synchronized'),
     );
+    onFoldersBloc?.call(foldersBloc);
     whenListen(
       libraryBloc,
       const Stream<LibraryState>.empty(),
@@ -171,6 +180,87 @@ void main() {
   testWidgets('F5 שהוקצה לפעולה אחרת לא מרענן את הספרייה', (tester) async {
     await Settings.setValue<String>('key-shortcut-open-tool-notes', 'f5');
     final refreshEvents = await pumpLibrary(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    await tester.pump();
+    await tester.pump();
+    expect(refreshEvents, isEmpty);
+  });
+
+  group('סריקה שכבר רצה', () {
+    late Completer<FileSyncResult> scan;
+    late int scans;
+    late CustomFoldersBloc foldersBloc;
+    late List<LibraryEvent> refreshEvents;
+
+    Future<void> pumpScanning(WidgetTester tester) async {
+      scan = Completer<FileSyncResult>();
+      scans = 0;
+      refreshEvents = await pumpLibrary(
+        tester,
+        folders: [CustomFolder(path: '/personal', addedAt: DateTime(2026))],
+        sync: () {
+          scans++;
+          return scan.future;
+        },
+        onFoldersBloc: (bloc) => foldersBloc = bloc,
+      );
+      // נרשם אחרי הניקוי של pumpLibrary ולכן רץ לפניו: סריקה פתוחה הייתה
+      // מעכבת את סגירת ה-bloc.
+      addTearDown(() {
+        if (!scan.isCompleted) scan.complete(const FileSyncResult());
+      });
+    }
+
+    Future<void> finishScan(WidgetTester tester) async {
+      scan.complete(const FileSyncResult());
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('F5 נוסף בזמן הסריקה של F5 לא מתחיל סריקה נוספת', (
+      tester,
+    ) async {
+      await pumpScanning(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pump();
+      expect(scans, 1);
+
+      await finishScan(tester);
+      expect(refreshEvents.whereType<RefreshLibrary>(), hasLength(1));
+    });
+
+    testWidgets('F5 בזמן סריקה שהתחילה בהגדרות לא מתחיל סריקה נוספת', (
+      tester,
+    ) async {
+      await pumpScanning(tester);
+      foldersBloc.add(const RescanCustomFolders());
+      await tester.pump();
+      expect(scans, 1);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pump();
+      expect(scans, 1);
+
+      await finishScan(tester);
+      expect(refreshEvents.whereType<RefreshLibrary>(), hasLength(1));
+    });
+  });
+
+  testWidgets('F5 בתוך דיאלוג שנפתח מעל הספרייה לא מרענן אותה', (
+    tester,
+  ) async {
+    final refreshEvents = await pumpLibrary(tester);
+    unawaited(
+      showDialog<void>(
+        context: navigatorKey.currentContext!,
+        builder: (_) => const AlertDialog(content: TextField(autofocus: true)),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     await tester.sendKeyEvent(LogicalKeyboardKey.f5);
     await tester.pump();
