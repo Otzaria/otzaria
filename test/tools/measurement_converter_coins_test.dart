@@ -131,6 +131,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('ברירת המחדל במשקל נשארת דינרים (כמו לפני המטבעות)', (
+      tester,
+    ) async {
+      await openWeight(tester);
+      final chips = find.widgetWithText(ChoiceChip, 'דינרים');
+      expect(chips, findsNWidgets(2));
+      expect(tester.widget<ChoiceChip>(chips.at(0)).selected, isTrue);
+      expect(tester.widget<ChoiceChip>(chips.at(1)).selected, isTrue);
+    });
+
     testWidgets('דינר אחד = 192 פרוטות', (tester) async {
       await openWeight(tester);
       await pick(tester, 'דינרים', 0);
