@@ -630,11 +630,8 @@ void main() {
     test('serializes to json and back', () {
       final record = _buildRecord('json-1');
       final restored = PluginReportRecord.fromJson(record.toJson());
-      expect(restored.reportId, record.reportId);
-      expect(restored.pluginUid, record.pluginUid);
-      expect(restored.reportType, record.reportType);
-      expect(restored.details, record.details);
-      expect(restored.reporterEmail, record.reporterEmail);
+      // כל השדות, כולל pluginName / pluginVersion / appVersion / platform.
+      expect(restored.toJson(), record.toJson());
       expect(restored.createdAt, record.createdAt);
     });
   });
