@@ -255,10 +255,17 @@ Uint8List loadIntegratedFont(
 ) {
   final db = sqlite3.open(path, mode: OpenMode.readOnly);
   try {
+    db.execute('BEGIN');
+    final shared = db
+        .select(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixed_page_font_data'",
+        )
+        .isNotEmpty;
     final rows = db.select(
       '''
-      SELECT f.data,$_requiredRenderer FROM fixed_page_font f
+      SELECT ${shared ? 'd' : 'f'}.data,$_requiredRenderer FROM fixed_page_font f
       JOIN fixed_page_edition e ON e.id=f.editionId
+      ${shared ? 'JOIN fixed_page_font_data d ON d.sha256=f.sha256' : ''}
       WHERE f.editionId=? AND f.name=? AND f.sha256=? AND $_readyEdition
         AND ${_pinnedFont('f')}
     ''',
