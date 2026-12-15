@@ -348,7 +348,10 @@ void main() {
       _d.setVisiblePluginInstances({key});
       await pumpEventQueue();
 
-      await _d.restoreKeyboardFocusAfterWindowRestore(_pid);
+      await _d.restoreKeyboardFocusAfterWindowRestore(
+        _pid,
+        instanceId: PluginInstanceIds.background,
+      );
 
       expect(background.focusCalls, 0);
     });
