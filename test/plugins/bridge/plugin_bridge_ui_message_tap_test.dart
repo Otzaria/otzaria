@@ -243,7 +243,8 @@ void main() {
         'message': 'הודעה',
         'tapEvent': "bad'); alert(1); ('",
       }),
-      throwsException,
+      throwsA(predicate((e) => e.toString().contains('error.invalid_params'))),
     );
+    expect(dispatchedTopics, isEmpty);
   });
 }
