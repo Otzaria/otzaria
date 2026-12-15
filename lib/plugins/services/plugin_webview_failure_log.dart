@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview_windows/flutter_inappwebview_windows.dart'
     show WindowsWebViewHwndFallback;
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/services/webview2_creation_diagnostics.dart';
 import 'package:otzaria/plugins/services/windows_arch_info.dart';
+import 'package:path/path.dart' as p;
 
 /// override לבדיקות בלבד: כתיבה לקובץ גם ב-debug (ברירת המחדל שם היא הדפסה).
 @visibleForTesting
@@ -34,6 +38,29 @@ void logPluginWebViewFailure(
     );
   } catch (_) {}
   if (creationFailure) WebView2CreationDiagnostics.recordCreationFailure(error);
+}
+
+/// קובץ הכניסה של תוסף מותקן חסר: בלי הרשומה הטאב נשאר ריק בלי עקבות (#7339).
+Future<void> logPluginEntrypointMissing(
+  InstalledPlugin plugin,
+  String entrypointFile,
+) async {
+  final installDir = Directory(plugin.resolvedRootPath);
+  final installDirExists = await installDir.exists();
+  logPluginWebViewFailure(
+    'Plugin entrypoint missing',
+    'Entrypoint file not found: $entrypointFile',
+    details: {
+      'Plugin': plugin.pluginId,
+      'Version': plugin.version,
+      'Source': plugin.sourceType,
+      'StorageOrigin': plugin.resolvedWindowsStorageOrigin.name,
+      'InstallPath': plugin.installPath,
+      'ReleaseDir': p.basename(plugin.installPath),
+      'InstallDirExists': '$installDirExists',
+      'UpdatedAt': plugin.updatedAt.toIso8601String(),
+    },
+  );
 }
 
 bool _hwndFallbackLogged = false;

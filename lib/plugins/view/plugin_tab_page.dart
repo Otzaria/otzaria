@@ -347,6 +347,9 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
 
   Future<void> _resolveEntrypointMissing() async {
     final exists = await File(localHtmlPath).exists();
+    if (!exists && !widget.plugin.isDevelopment) {
+      unawaited(logPluginEntrypointMissing(widget.plugin, localHtmlPath));
+    }
     // ריענון פיתוח שהסתיים בינתיים כבר קבע ערך עדכני — לא לדרוס בתשובה ישנה.
     if (mounted) setState(() => _entrypointMissing ??= !exists);
   }
@@ -679,8 +682,15 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       );
     }
 
-    if (_entrypointMissing != false) {
-      return const SizedBox.shrink(); // התוסף כבר הוסר — הטאב ייסגר בקרוב
+    if (_entrypointMissing == null) return const SizedBox.shrink();
+    if (_entrypointMissing!) {
+      return OtzariaErrorState(
+        title: 'קובץ הפתיחה של התוסף חסר',
+        details: widget.plugin.isDevelopment
+            ? '\u2066$localHtmlPath\u2069'
+            : '\u2066$localHtmlPath\u2069\n'
+                  'אפשר להסיר את התוסף ולהתקין אותו מחדש.',
+      );
     }
 
     // אם בהפעלה הקודמת התוסף הזה הקריס את התוכנה (נשאר ב-PluginCrashGuard),
