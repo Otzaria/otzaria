@@ -371,6 +371,19 @@ void main() {
 
         expect(order(), ['alpha/a', 'beta/b']);
       });
+
+      test('פקד דקלרטיבי שהוסר והוחזר חוזר למקומו', () {
+        registry.replaceManagedItems('alpha', managedIds: {'a'}, items: [a]);
+        registry.replaceManagedItems('beta', managedIds: {'b'}, items: [b]);
+        registry.replaceManagedItems(
+          'alpha',
+          managedIds: {'a'},
+          items: const [],
+        );
+        registry.replaceManagedItems('alpha', managedIds: {'a'}, items: [a]);
+
+        expect(order(), ['alpha/a', 'beta/b']);
+      });
     });
 
     test('מחליף ומסתיר קבוצת פקדים בהתראה אטומית אחת', () {
