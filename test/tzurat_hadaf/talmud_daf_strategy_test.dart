@@ -43,7 +43,7 @@ void main() {
       hide,
     ).elements.single.text;
     expect(shown, contains(kDivineNameWordJoiner));
-    expect(dafTabCopyText(shown, hide), 'אָמַר רָבָא');
+    expect(dafCopiedText(shown), 'אָמַר רָבָא');
   });
   late Directory dir;
   late String path;

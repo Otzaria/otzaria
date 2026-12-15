@@ -443,6 +443,12 @@ abstract final class _KeyboardMenuOpener {
 
   static void _onPointer(PointerEvent event) {
     if (event is PointerSignalEvent) return;
+    final pending = ContextMenuRegionState._pendingMenu;
+    if (pending != null &&
+        event is PointerDownEvent &&
+        !identical(pending.trigger, event.original ?? event)) {
+      pending.region._cancelPendingMenu();
+    }
     _pointer = event.position;
     _pointerView = event.viewId;
   }
@@ -458,9 +464,15 @@ abstract final class _KeyboardMenuOpener {
   }
 
   static KeyEventResult _onKey(KeyEvent event) {
-    if (event is! KeyDownEvent || !_isMenuKey(event)) {
-      return KeyEventResult.ignored;
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final pending = ContextMenuRegionState._pendingMenu?.region;
+    final menuKey = _isMenuKey(event);
+    if (pending?._isActiveWindow == true &&
+        (menuKey || event.logicalKey == LogicalKeyboardKey.escape)) {
+      pending!._cancelPendingMenu();
+      return KeyEventResult.handled;
     }
+    if (!menuKey) return KeyEventResult.ignored;
     // FocusManager משותף לכל החלונות: רק אזורים בחלון הפעיל נכללים.
     final active = [
       for (final region in _regions)

@@ -161,7 +161,7 @@ class DafReaderCommands extends ChangeNotifier {
   }
 
   /// מעדכן מיד את הלשונית בבחירה שעוד ממתינה לדיווח, לפני קיצור גלובלי.
-  VoidCallback? flushSelection;
+  Future<bool> Function()? flushSelection;
 
   /// המקורות המאומתים של הבחירה, או של הנקודה שנלחצה כשאין בחירה.
   Future<List<DafTextSource>> Function()? verifiedSources;

@@ -925,6 +925,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         }
       });
       if (!moved) return;
+      _lastStream = null;
       _focusVisibleCache();
       if (_mode != DafBookLayout.single) {
         await _visibleReady();
@@ -1158,7 +1159,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   void _selectAll() {
     _contextMenu.remove();
     final last = _lastStream;
-    if (last != null && selection.indexOf(last.page) != null) {
+    if (last != null &&
+        _visiblePages.contains(last.page) &&
+        selection.indexOf(last.page) != null) {
       selection.selectAll(last.page, stream: last.stream);
     } else if (selection.indexOf(_ready.index) != null) {
       selection.selectPage(_ready.index);
@@ -1538,6 +1541,11 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     return AppContextMenuRegion(
       key: _menuRegion,
       openOnLongPress: false,
+      prepareMenu: () async {
+        final target = selection;
+        return await host.prepareContextMenu(target) &&
+            identical(selection, target);
+      },
       menuBuilder: (context, position) =>
           host.contextMenu(context, position, _menuTarget(position)),
       child: area,

@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
+import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_event.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_selection_actions.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
@@ -29,6 +31,10 @@ class _Host implements DafSelectionHost {
   Future<SelectedTextDragContent?> dragContent(
     DafSelectionController selection,
   ) async => null;
+
+  @override
+  Future<bool> prepareContextMenu(DafSelectionController selection) async =>
+      true;
 
   @override
   List<AppContextMenuEntry> contextMenu(
@@ -276,6 +282,18 @@ void main() {
     expect(await selection.selectedText(), _text);
     expect(selection.stream, isNotNull);
     expect(selection.selectedPage, isNull);
+  });
+
+  testWidgets('Ctrl+A after turning the page selects the current page', (
+    t,
+  ) async {
+    final (pager, point) = await open(t, _Host());
+    await t.tapAt(point(3), kind: PointerDeviceKind.mouse);
+    await t.pump();
+    pager.context.read<TalmudDafBloc>().add(const TalmudDafPageRequested(2));
+    await settle(t);
+    await keys(t, [LogicalKeyboardKey.controlLeft], LogicalKeyboardKey.keyA);
+    expect(pager.selection.selectedPage, 2);
   });
 
   testWidgets('Ctrl+A without a click selects the whole page', (t) async {

@@ -11,6 +11,7 @@ import 'package:otzaria/core/ui_snack.dart' as ui_snack;
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -74,10 +75,12 @@ void main() {
   Completer<String>? pendingCover;
   String? coverText;
   var coverProtection = BookProtection.none;
+  Set<int>? exclusiveBookLines;
   var coverCalls = 0;
 
   DafSelectionActions actions({
     void Function(List<DafTextSource>)? onSegment,
+    DafSelectionController? Function()? currentSelection,
   }) => DafSelectionActions(
     tab: tab,
     settings: SettingsState.initial,
@@ -89,11 +92,23 @@ void main() {
       final text = pending != null
           ? await pending.future
           : coverText ?? await selection.selectedText();
-      return (text: text, protection: coverProtection);
+      return (
+        text: text,
+        protection: coverProtection,
+        exclusiveBookLines:
+            exclusiveBookLines ??
+            {
+              for (final source
+                  in selection.selectedSourcesNow() ?? const <DafTextSource>[])
+                if (source.title == _book && source.lineIndex != null)
+                  source.lineIndex!,
+            },
+      );
     },
     fallbackLine: () => 0,
     showSegmentCommentary: onSegment ?? (_) {},
     openSidebarTab: (_) {},
+    currentSelection: currentSelection,
     onSelectedTextChanged: (text, line, column) =>
         reported.add((text, line, column)),
   );
@@ -103,6 +118,7 @@ void main() {
     pendingCover = null;
     coverText = null;
     coverProtection = BookProtection.none;
+    exclusiveBookLines = null;
     coverCalls = 0;
     reported = [];
     tab = TextBookTab(book: TextBook(title: _book), index: 0);
@@ -237,6 +253,25 @@ void main() {
           .copyWith(nikud: MarkVisibility.hide),
     );
     expect(copied.single.plainText, 'ברוך אתה ועוד');
+  });
+
+  test('copy snapshots text before waiting for its sources', () async {
+    final copied = <({String plainText, String htmlText})>[];
+    debugSelectedTextCopyHandler = copied.add;
+    final page = _page();
+    final pending = Completer<void>();
+    final snapshot = _DeferredSourcesSelection(page, pending.future)
+      ..register(0, page)
+      ..begin(0, 0, 0)
+      ..extend(0, 0, _text.length);
+    addTearDown(snapshot.dispose);
+    final copying = actions().copy(snapshot);
+    snapshot
+      ..begin(0, 0, _rashiAt)
+      ..extend(0, 0, _rashiAt + _rashi.length);
+    pending.complete();
+    await copying;
+    expect(copied.single.plainText, _text);
   });
 
   testWidgets('publisher limit shows the copy-limit message', (t) async {
@@ -488,15 +523,24 @@ void main() {
     selection
       ..begin(0, 0, 9)
       ..extend(0, 0, 15);
-    subject.contextMenu(context, Offset.zero, (
+    pendingCover = Completer<String>();
+    final prepared = subject.prepareContextMenu(selection);
+    expect(subject.selectedText, isNull);
+    final delayedReport = subject.selectionChanged(selection, const []);
+    pendingCover!.complete('אַתָּה');
+    expect(await prepared, isTrue);
+    await delayedReport;
+    final entries = subject.contextMenu(context, Offset.zero, (
       selection: selection,
       sources: const [],
       word: null,
       sourceWord: null,
     ));
+    expect(coverCalls, 1);
+    expect(entries.firstWhere((e) => e.label == 'העתק כ...').enabled, isTrue);
     expect(subject.selectedText, 'אַתָּה');
-    expect(reported.single.$1, 'אַתָּה');
-    expect(reported.single.$3, 9);
+    expect(reported.last.$1, 'אַתָּה');
+    expect(reported.last.$3, 9);
   });
 
   test('a key press without a selection keeps the clicked line', () async {
@@ -505,8 +549,11 @@ void main() {
       copied,
       tab: tab,
       settings: SettingsState.initial,
-      coveredText: (selection, {forPrint = false}) async =>
-          (text: '', protection: BookProtection.none),
+      coveredText: (selection, {forPrint = false}) async => (
+        text: '',
+        protection: BookProtection.none,
+        exclusiveBookLines: const <int>{},
+      ),
       fallbackLine: () => 0,
       showSegmentCommentary: (_) {},
       openSidebarTab: (_) {},
@@ -517,7 +564,7 @@ void main() {
       await selection.selectedSources(),
     );
     // ה-KeyDown של Ctrl בקיצור "העתק פסקה עם..." מריץ flush לפני הקיצור.
-    subject.flush(selection);
+    await subject.flush(selection);
     final state = tab.bloc.state as TextBookLoaded;
     subject.handleDynamicCopy(
       DynamicCopyRequest(
@@ -538,15 +585,35 @@ void main() {
     selection
       ..begin(0, 0, 0)
       ..extend(0, 0, 6);
-    subject.flush(selection);
+    await subject.flush(selection);
     final page = _page();
     final swapped = DafSelectionController(length: 1, loader: (_) async => page)
       ..register(0, page)
       ..begin(0, 0, 0)
       ..extend(0, 0, 6);
     addTearDown(swapped.dispose);
-    subject.flush(swapped);
-    expect(reported, hasLength(2));
+    await subject.flush(swapped);
+    expect(reported.where((r) => r.$1 != null), hasLength(2));
+  });
+
+  test('a retired controller cannot publish after its replacement', () async {
+    final page = _page();
+    final replacement = DafSelectionController(
+      length: 1,
+      loader: (_) async => page,
+    );
+    addTearDown(replacement.dispose);
+    var active = selection;
+    final subject = actions(currentSelection: () => active);
+    selection
+      ..begin(0, 0, 0)
+      ..extend(0, 0, 6);
+    pendingCover = Completer<String>();
+    final ready = subject.flush(selection);
+    active = replacement;
+    pendingCover!.complete(_text.substring(0, 6));
+    expect(await ready, isFalse);
+    expect(reported.map((entry) => entry.$1), everyElement(isNull));
   });
 
   test('flush then the same report is not sent twice', () async {
@@ -554,13 +621,40 @@ void main() {
     selection
       ..begin(0, 0, 0)
       ..extend(0, 0, 6);
-    subject.flush(selection);
+    await subject.flush(selection);
     await subject.selectionChanged(
       selection,
       await selection.selectedSources(),
     );
-    expect(reported, hasLength(1));
+    expect(reported.where((r) => r.$1 != null), hasLength(1));
   });
+
+  test('a source match does not publish before publisher approval', () async {
+    final subject = actions();
+    selection
+      ..begin(0, 0, 0)
+      ..extend(0, 0, 6);
+    coverError = DafCopyLimitError(40);
+    await subject.flush(selection);
+    expect(subject.selectedText, isNull);
+    expect(reported.map((report) => report.$1), everyElement(isNull));
+    expect(coverCalls, 1);
+  });
+
+  test(
+    'the same title from a different book cannot anchor selection',
+    () async {
+      final subject = actions();
+      selection
+        ..begin(0, 0, 0)
+        ..extend(0, 0, 6);
+      exclusiveBookLines = {};
+      await subject.flush(selection);
+      expect(subject.selectedText, isNotEmpty);
+      expect(subject.bookSelection, isNull);
+      expect(reported.last.$3, isNull);
+    },
+  );
 
   test(
     'a shortcut right after a click on Rashi copies no stale line',
@@ -570,8 +664,11 @@ void main() {
         copied,
         tab: tab,
         settings: SettingsState.initial,
-        coveredText: (selection, {forPrint = false}) async =>
-            (text: '', protection: BookProtection.none),
+        coveredText: (selection, {forPrint = false}) async => (
+          text: '',
+          protection: BookProtection.none,
+          exclusiveBookLines: const <int>{},
+        ),
         fallbackLine: () => 0,
         showSegmentCommentary: (_) {},
         openSidebarTab: (_) {},
@@ -662,6 +759,59 @@ void main() {
       },
     );
 
+    testWidgets(
+      'commentary text matching the base line is sent without an anchor',
+      (t) async {
+        const title = 'בדיקת טווח תוסף';
+        dispatcher.registerController(
+          pluginId,
+          controller,
+          viewId: t.view.viewId,
+        );
+        ContextMenuRegistry.instance.registerPayload(pluginId, {
+          'id': 'check-anchor',
+          'title': title,
+          'contexts': ['reader-selection'],
+        });
+        addTearDown(() => ContextMenuRegistry.instance.removeAll(pluginId));
+        late BuildContext context;
+        await t.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (c) {
+                context = c;
+                return const SizedBox();
+              },
+            ),
+          ),
+        );
+        tab.bloc.emit(
+          (tab.bloc.state as TextBookLoaded).copyWith(content: [_rashi]),
+        );
+        selection
+          ..begin(0, 0, _rashiAt)
+          ..extend(0, 0, _rashiAt + _rashi.length);
+        exclusiveBookLines = {};
+        final subject = actions();
+        expect(await subject.prepareContextMenu(selection), isTrue);
+        final entries = subject.contextMenu(context, Offset.zero, (
+          selection: selection,
+          sources: const [],
+          word: null,
+          sourceWord: null,
+        ));
+        entries.firstWhere((entry) => entry.label == title).onTap!();
+        await t.runAsync(() => pumpEventQueue());
+        final event = controller.events.singleWhere(
+          (e) => e.contains('contextMenu.itemClicked'),
+        );
+        expect(event, contains(_rashi));
+        expect(event, isNot(contains('sourceRange')));
+        expect(event, isNot(contains('renderedRange')));
+        await t.pump(const Duration(milliseconds: 150));
+      },
+    );
+
     test('a selection whose sources failed the check is not sent', () async {
       coverError = StateError('sources');
       selection
@@ -721,14 +871,18 @@ void main() {
       final subject = actions();
       selectRashi();
       coverError = DafCopyLimitError(40);
-      subject.contextMenu(context, Offset.zero, (
+      expect(await subject.prepareContextMenu(selection), isTrue);
+      final entries = subject.contextMenu(context, Offset.zero, (
         selection: selection,
         sources: const [],
         word: null,
         sourceWord: null,
       ));
+      expect(
+        entries.firstWhere((e) => e.label == 'העתק כ...').enabled,
+        isFalse,
+      );
       expect(subject.selectedText, isNull);
-      await t.runAsync(() => Future<void>.delayed(Duration.zero));
       expect(reported.map((r) => r.$1), everyElement(isNull));
     });
 
@@ -774,8 +928,11 @@ void main() {
         tab: tab,
         settings: () =>
             SettingsState.initial().copyWith(copyWithHeaders: 'book_name'),
-        coveredText: (selection, {forPrint = false}) async =>
-            (text: _rashi, protection: BookProtection.none),
+        coveredText: (selection, {forPrint = false}) async => (
+          text: _rashi,
+          protection: BookProtection.none,
+          exclusiveBookLines: const <int>{},
+        ),
         fallbackLine: () => 0,
         showSegmentCommentary: (_) {},
         openSidebarTab: (_) {},
@@ -789,6 +946,20 @@ void main() {
 
 extension on AppContextMenuEntry {
   List<AppContextMenuIconAction> get iconActions => iconRowActions ?? const [];
+}
+
+class _DeferredSourcesSelection extends DafSelectionController {
+  _DeferredSourcesSelection(DafPage page, this.pending)
+    : super(length: 1, loader: (_) async => page);
+
+  final Future<void> pending;
+
+  @override
+  Future<List<DafTextSource>> selectedSources() async {
+    final sources = await super.selectedSources();
+    await pending;
+    return sources;
+  }
 }
 
 class _ParagraphSpy extends DafSelectionActions {

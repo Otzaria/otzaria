@@ -107,12 +107,6 @@ class TalmudDafStrategyImpl extends TextBookViewStrategy {
   }
 }
 
-/// טקסט שנבחר בעמוד המוצג, בפרופיל ההעתקה של הלשונית. מה שהתצוגה הסירה
-/// אינו חוזר; פרופיל ההעתקה מסיר רק מה שנותר.
-@visibleForTesting
-String dafTabCopyText(String shown, TextDisplayProfile copyProfile) =>
-    applyTextDisplayProfile(dafCopiedText(shown), copyProfile);
-
 /// ספר טקסט של מסכת בצורת הדף: ממפה את השורה לעמוד ופותח אותו.
 /// [onVisibleLinesChanged] מקבל בכל דפדוף את שורות הטקסט של העמוד.
 class TalmudDafBookView extends StatefulWidget {
@@ -209,11 +203,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         openSidebarTab: _openSidebarTab,
         onSelectedTextChanged: widget.onSelectedTextChanged,
         openLeftPaneTab: widget.openLeftPaneTab,
+        currentSelection: () => _commands.selection,
       );
       _commands.attachSelectionPrint(_printSelection);
-      _commands.flushSelection = () {
+      _commands.flushSelection = () async {
         final selection = _commands.selection;
-        if (selection != null) _actions?.flush(selection);
+        final actions = _actions;
+        return selection != null &&
+            actions != null &&
+            await actions.flush(selection);
       };
       tab.dynamicCopyRequestNotifier.addListener(_onDynamicCopy);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -251,7 +249,11 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     final request = notifier?.value;
     if (request == null || _actions == null) return;
     notifier!.value = null;
-    _actions!.handleDynamicCopy(request, _commands.selection);
+    final selection = _commands.selection;
+    if (selection != null && !selection.hasSelection) {
+      unawaited(_actions!.flush(selection));
+    }
+    _actions!.handleDynamicCopy(request, selection);
   }
 
   void _openRequestedSidebarTab() {
@@ -815,16 +817,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           : BookProtection.none,
       forPrint: forPrint,
     );
-    if (state is! TextBookLoaded) return covered;
     return (
-      text: dafTabCopyText(
-        covered.text,
-        state.displayProfile(
-          target: TextTarget.body,
-          channel: TextChannel.copy,
-        ),
-      ),
+      text: dafCopiedText(covered.text),
       protection: covered.protection,
+      exclusiveBookLines: covered.exclusiveBookLines,
     );
   }
 

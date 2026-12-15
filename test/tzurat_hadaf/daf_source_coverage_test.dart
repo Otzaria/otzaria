@@ -207,7 +207,11 @@ void main() {
     selection.register(0, p);
     selection.begin(0, 0, 0);
     selection.extend(0, 0, 7);
-    final (:text, protection: _) = await coveredDafSelection(
+    final (
+      :text,
+      protection: _,
+      exclusiveBookLines: _,
+    ) = await coveredDafSelection(
       selection,
       (_) async => p,
       c,
@@ -241,7 +245,11 @@ void main() {
     // "אלהים" במוצג: בהיסטים שלו בשמור נמצאת הריצה השנייה, והאישור חייב להיות לשלישית.
     selection.begin(0, 0, 8);
     selection.extend(0, 0, 13);
-    final (:text, protection: _) = await coveredDafSelection(
+    final (
+      :text,
+      protection: _,
+      exclusiveBookLines: _,
+    ) = await coveredDafSelection(
       selection,
       (_) async => stored,
       c,
@@ -339,7 +347,11 @@ void main() {
     final selection = DafSelectionController(length: 1, loader: (_) async => p)
       ..register(0, p)
       ..selectPage(0);
-    final (:text, protection: _) = await coveredDafSelection(
+    final (
+      :text,
+      protection: _,
+      exclusiveBookLines: _,
+    ) = await coveredDafSelection(
       selection,
       (_) async => p,
       c,
@@ -362,7 +374,11 @@ void main() {
     selection.begin(0, 0, 0);
     selection.extend(0, 0, 7);
     var loads = 0;
-    final (:text, protection: _) = await coveredDafSelection(
+    final (
+      :text,
+      protection: _,
+      exclusiveBookLines: _,
+    ) = await coveredDafSelection(
       selection,
       (_) async {
         loads++;
@@ -394,7 +410,11 @@ void main() {
       selection.register(14, pages.last);
       selection.begin(0, 0, 0);
       selection.extend(14, 0, pages.last.elements[0].text.length);
-      final (:text, protection: _) = await coveredDafSelection(
+      final (
+        :text,
+        protection: _,
+        exclusiveBookLines: _,
+      ) = await coveredDafSelection(
         selection,
         (i) async {
           calls[i] = (calls[i] ?? 0) + 1;

@@ -59,6 +59,7 @@ Future<GlobalKey<ContextMenuRegionState>> _mount(
   WidgetTester tester, {
   required _EscapeStack escapes,
   required List<AppContextMenuEntry> Function() entries,
+  Future<bool> Function()? prepareMenu,
   FocusNode? focus,
   TextDirection direction = TextDirection.rtl,
   void Function(BuildContext, Offset)? onMenuOpening,
@@ -77,6 +78,7 @@ Future<GlobalKey<ContextMenuRegionState>> _mount(
               presentation: _presentation(),
               registerEscape: escapes.register,
               menuBuilder: (_, _) => entries(),
+              prepareMenu: prepareMenu,
               onMenuOpening: onMenuOpening,
               child: const SizedBox.expand(),
             ),
@@ -125,6 +127,85 @@ void main() {
       expect(escapes.handlers, isEmpty);
     },
   );
+
+  testWidgets('a newer asynchronous menu supersedes an earlier request', (
+    tester,
+  ) async {
+    final first = Completer<bool>();
+    final second = Completer<bool>();
+    var count = 0;
+    var built = 0;
+    final key = await _mount(
+      tester,
+      escapes: escapes,
+      prepareMenu: () => (count++ == 0 ? first : second).future,
+      entries: () {
+        built++;
+        return const [AppContextMenuEntry(label: 'פעולה')];
+      },
+    );
+    final earlier = key.currentState!.openMenuAt(const Offset(100, 100));
+    final latest = key.currentState!.openMenuAt(const Offset(120, 120));
+    second.complete(true);
+    await latest;
+    await tester.pumpAndSettle();
+    first.complete(true);
+    await earlier;
+    await tester.pumpAndSettle();
+    expect(find.text('פעולה'), findsOneWidget);
+    expect(built, 1);
+  });
+
+  testWidgets('right-click opens when asynchronous actions become available', (
+    tester,
+  ) async {
+    final pending = Completer<bool>();
+    await _mount(
+      tester,
+      escapes: escapes,
+      prepareMenu: () => pending.future,
+      entries: () => const [AppContextMenuEntry(label: 'פעולה מאומתת')],
+    );
+    final mouse = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryButton,
+    );
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.down(const Offset(100, 100));
+    await mouse.up();
+    pending.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text('פעולה מאומתת'), findsOneWidget);
+  });
+
+  for (final (name, cancel) in <(String, Future<void> Function(WidgetTester))>[
+    ('another click', (t) => t.tapAt(const Offset(520, 400))),
+    (
+      'escape',
+      (t) async {
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      },
+    ),
+    ('disposing the region', (t) => t.pumpWidget(const SizedBox())),
+  ]) {
+    testWidgets('an asynchronous menu is canceled by $name', (tester) async {
+      final pending = Completer<bool>();
+      final key = await _mount(
+        tester,
+        escapes: escapes,
+        prepareMenu: () => pending.future,
+        entries: () => const [AppContextMenuEntry(label: 'תפריט שבוטל')],
+      );
+      final opening = key.currentState!.openMenuAt(const Offset(100, 100));
+      await cancel(tester);
+      pending.complete(true);
+      await opening;
+      await tester.pumpAndSettle();
+      expect(find.text('תפריט שבוטל'), findsNothing);
+      expect(escapes.handlers, isEmpty);
+    });
+  }
 
   testWidgets('an empty lazy submenu can resolve into its fallback action', (
     tester,

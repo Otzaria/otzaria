@@ -4105,6 +4105,16 @@ class PluginBridgeAdapter {
           );
         }
         final rawNames = _rawDivineNamesArg(args);
+        if (paneState is TextBookLoaded && paneState.showFixedPageView) {
+          final flush = DafReaderCommands.forTab(currentPane!)?.flushSelection;
+          if (flush != null && !await flush()) return null;
+          if (!identical(
+            currentPane,
+            _windowDependencies.tabsBloc.state.readingPane,
+          )) {
+            return null;
+          }
+        }
         final ref = currentPane is TextBookTab
             ? await resolveTextReaderRef(currentPane)
             : null;

@@ -69,6 +69,7 @@ abstract interface class DafSelectionHost {
   Future<SelectedTextDragContent?> dragContent(
     DafSelectionController selection,
   );
+  Future<bool> prepareContextMenu(DafSelectionController selection);
   List<AppContextMenuEntry> contextMenu(
     BuildContext context,
     Offset position,
@@ -267,6 +268,7 @@ class DafSelectionActions implements DafSelectionHost {
     required this.openSidebarTab,
     this.onSelectedTextChanged,
     this.openLeftPaneTab,
+    this.currentSelection,
   });
 
   final TextBookTab tab;
@@ -286,11 +288,14 @@ class DafSelectionActions implements DafSelectionHost {
   final void Function(String? text, int? lineIndex, int? column)?
   onSelectedTextChanged;
   final void Function(int, {String? searchText})? openLeftPaneTab;
+  final DafSelectionController? Function()? currentSelection;
 
   String? _text;
   DafBookSelection? _exact;
   List<DafTextSource> _sources = const [];
   Object? _checkedSelection;
+  Object? _pendingSelection;
+  Future<void>? _pendingCheck;
   int _revision = 0;
   bool _reported = false;
   bool _disposed = false;
@@ -361,6 +366,11 @@ class DafSelectionActions implements DafSelectionHost {
     );
   }
 
+  bool _isCurrent(DafSelectionController selection, Object? key) =>
+      !_disposed &&
+      _keyOf(selection) == key &&
+      (currentSelection == null || identical(currentSelection!(), selection));
+
   /// מעדכן את הלשונית בבחירה החדשה; קליק בלי בחירה מנקה אותה. תוספים,
   /// קישור ישיר ו-getSelection מקבלים רק טקסט שעבר את מדיניות כל מקור.
   Future<void> selectionChanged(
@@ -368,34 +378,63 @@ class DafSelectionActions implements DafSelectionHost {
     List<DafTextSource> sources,
   ) async {
     if (_disposed) return;
-    final revision = ++_revision;
     _sources = sources;
     if (!selection.hasSelection) {
+      _revision++;
       _checkedSelection = null;
+      _pendingSelection = null;
       _report(null, null);
       return;
     }
     final key = _keyOf(selection);
-    // flush כבר דיווח על הבחירה הזו; דיווח חוזר ישלח לתוספים אירוע כפול.
     if (key == _checkedSelection) return;
-    final exact = _exactOf(selection);
-    if (exact != null) {
-      _checkedSelection = key;
-      _report(exact.text, exact.line, exact);
+    if (key == _pendingSelection) {
+      await _pendingCheck;
       return;
     }
-    final String text;
+    final pending = _checkSelection(selection, sources, key, ++_revision);
+    _pendingSelection = key;
+    _pendingCheck = pending;
     try {
-      text = (await coveredText(selection)).text;
+      await pending;
+    } finally {
+      if (identical(_pendingCheck, pending)) {
+        _pendingSelection = null;
+        _pendingCheck = null;
+      }
+    }
+  }
+
+  Future<void> _checkSelection(
+    DafSelectionController selection,
+    List<DafTextSource> sources,
+    Object? key,
+    int revision,
+  ) async {
+    final exact = _exactOf(selection);
+    final DafCoveredText covered;
+    try {
+      covered = await coveredText(selection);
     } catch (_) {
-      if (revision == _revision) {
+      if (revision == _revision && _isCurrent(selection, key)) {
         _checkedSelection = key;
         _report(null, null);
       }
       return;
     }
-    if (revision != _revision) return;
+    if (revision != _revision || !_isCurrent(selection, key)) return;
     _checkedSelection = key;
+    final text = covered.text;
+    final verifiedLines = covered.exclusiveBookLines;
+    if (exact != null &&
+        verifiedLines.length == exact.lineEnd - exact.line + 1 &&
+        Iterable<int>.generate(
+          verifiedLines.length,
+          (offset) => exact.line + offset,
+        ).every(verifiedLines.contains)) {
+      _report(exact.text, exact.line, exact);
+      return;
+    }
     final state = _state;
     final line = state == null
         ? null
@@ -417,27 +456,17 @@ class DafSelectionActions implements DafSelectionHost {
     );
   }
 
-  /// לפני פתיחת התפריט: בחירה שעוד לא נבדקה אינה פועלת על הטקסט הקודם.
-  /// מיפוי מדויק לספר מדווח מיד; אחרת הטקסט מוסתר עד שהבדיקה מסתיימת.
-  void flush(DafSelectionController selection) {
-    if (_disposed) return;
-    _sources = selection.selectedSourcesNow() ?? const [];
-    if (!selection.hasSelection) {
-      _revision++;
-      _checkedSelection = null;
-      _report(null, null);
-      return;
-    }
-    if (_checkedSelection == _keyOf(selection)) return;
-    _revision++;
-    final exact = _exactOf(selection);
-    if (exact != null) {
-      _checkedSelection = _keyOf(selection);
-      _report(exact.text, exact.line, exact);
-      return;
-    }
+  /// מונע מהתפריט ומקיצורים לפעול על טקסט של בחירה קודמת.
+  Future<bool> flush(DafSelectionController selection) async {
+    final key = _keyOf(selection);
+    if (!_isCurrent(selection, key)) return false;
+    if (selection.hasSelection && _checkedSelection == key) return true;
     _report(null, null);
-    unawaited(selectionChanged(selection, _sources));
+    await selectionChanged(
+      selection,
+      selection.selectedSourcesNow() ?? const [],
+    );
+    return _isCurrent(selection, key);
   }
 
   void _report(String? text, int? line, [DafBookSelection? exact]) {
@@ -467,36 +496,46 @@ class DafSelectionActions implements DafSelectionHost {
     unawaited(
       PluginRuntimeDispatcher.instance.dispatchEvent(
         'reader.selection_changed',
-        withSelectionEventDivineNames(
-          buildPageShapePluginSelectionPayload(
-            selectedText: limited,
-            bookTitle: state.book.title,
-            sectionIndex: index,
-            currentRef: state.currentTitle,
-            bookDbId: state.book.id,
-            bookType: PluginBookIdentity.typeOf(state.book),
-            bookSource: PluginBookIdentity.sourceOf(state.book),
-          ),
-          state: state,
-          lines: state.content,
-          paragraphIndex: index,
-          anchor: (
-            lineStart: exact?.line,
-            lineEnd: exact?.lineEnd,
-            startColumn: exact?.column,
-            pointerColumn: null,
-          ),
-          settings: _renderSettings(state),
-        ),
+        _pluginSelectionPayload(state, limited, index, exact: exact),
       ),
     );
   }
+
+  Map<String, dynamic> _pluginSelectionPayload(
+    TextBookLoaded state,
+    String text,
+    int line, {
+    DafBookSelection? exact,
+  }) => withSelectionEventDivineNames(
+    buildPageShapePluginSelectionPayload(
+      selectedText: limitTextToCopySegments(state.protection, text),
+      bookTitle: state.book.title,
+      sectionIndex: line,
+      currentRef: state.currentTitle,
+      bookDbId: state.book.id,
+      bookType: PluginBookIdentity.typeOf(state.book),
+      bookSource: PluginBookIdentity.sourceOf(state.book),
+    ),
+    state: state,
+    lines: state.content,
+    paragraphIndex: line,
+    anchor: exact == null
+        ? null
+        : (
+            lineStart: exact.line,
+            lineEnd: exact.lineEnd,
+            startColumn: exact.column,
+            pointerColumn: null,
+          ),
+    settings: _renderSettings(state),
+  );
 
   /// נקרא כשהקורא נפתח: בחירה מתצוגה קודמת אינה שייכת לעמוד.
   void reset() {
     _revision++;
     _sources = const [];
     _checkedSelection = null;
+    _pendingSelection = null;
     _reported = false;
     _report(null, null);
   }
@@ -515,8 +554,12 @@ class DafSelectionActions implements DafSelectionHost {
     TextBookLoaded state, {
     bool forPrint = false,
   }) async {
-    final sources = await selection.selectedSources();
-    final covered = await coveredText(selection, forPrint: forPrint);
+    final result = await Future.wait<Object>([
+      selection.selectedSources(),
+      coveredText(selection, forPrint: forPrint),
+    ]);
+    final sources = result[0] as List<DafTextSource>;
+    final covered = result[1] as DafCoveredText;
     if (covered.text.trim().isEmpty) return null;
     final mapped = dafBookLines(sources, state.book, state.content.length);
     return (
@@ -793,13 +836,16 @@ class DafSelectionActions implements DafSelectionHost {
   }
 
   @override
+  Future<bool> prepareContextMenu(DafSelectionController selection) =>
+      flush(selection);
+
+  @override
   List<AppContextMenuEntry> contextMenu(
     BuildContext context,
     Offset position,
     DafMenuTarget target,
   ) {
     final selection = target.selection;
-    flush(selection);
     final state = _state;
     if (state == null) return const [];
     final hasSelection = selection.hasSelection;
@@ -830,7 +876,7 @@ class DafSelectionActions implements DafSelectionHost {
         book: state.book,
         paragraphIndex: line,
         selectedText: text,
-        sourceSelectedText: exact?.text ?? (mapped.complete ? text : null),
+        sourceSelectedText: exact?.text,
         markSelection: exact == null
             ? null
             : buildReaderTextMarkSelection(
@@ -907,6 +953,9 @@ class DafSelectionActions implements DafSelectionHost {
         paragraphIndex: line,
         hasSelection: hasText,
         selectedText: text,
+        selectionPayload: exact == null && text != null
+            ? _pluginSelectionPayload(state, text, line)
+            : null,
         anchor: (
           lineStart:
               exact?.line ?? (mapped.complete ? mapped.lines.first : null),

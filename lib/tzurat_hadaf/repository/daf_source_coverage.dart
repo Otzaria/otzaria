@@ -330,6 +330,10 @@ class DafOutputPolicy {
   /// שורות [bookId] שנכללו, למגבלות ספר הבסיס.
   int linesOf(int bookId) => _lines[bookId]?.length ?? 0;
 
+  Set<int> _exclusiveLinesOf(int? bookId) => _lines.length == 1
+      ? Set.unmodifiable(_lines[bookId] ?? const <int>{})
+      : const {};
+
   // A conservative combined-book bound: distinct source lines plus synthetic elements.
   int get baseCopySegments =>
       _lines.values.fold(0, (n, lines) => n + lines.length) +
@@ -390,7 +394,11 @@ class DafPrintLimitError extends StateError {
 }
 
 /// טקסט בחירה שעבר את מגבלות כל מקורותיו, וההגנה המשולבת שלהם ושל ספר הבסיס.
-typedef DafCoveredText = ({String text, BookProtection protection});
+typedef DafCoveredText = ({
+  String text,
+  BookProtection protection,
+  Set<int> exclusiveBookLines,
+});
 
 /// ההגנה של כל הספרים שעל [page], לכיתוב המקור של הקורא.
 Future<BookProtection> dafPageProtection(
@@ -416,9 +424,14 @@ Future<DafCoveredText> coveredDafSelection(
 }) async {
   final ends = selection.ordered;
   if (ends == null || !selection.hasSelection) {
-    return (text: '', protection: baseProtection);
+    return (
+      text: '',
+      protection: baseProtection,
+      exclusiveBookLines: const <int>{},
+    );
   }
   final (a, b) = ends;
+  final wholePage = selection.selectedPage;
   final policy = DafOutputPolicy(coverage, resolve: resolve);
   if (selectedBook != null) await policy.includeSelectedBook(selectedBook);
   final loaded = <int, DafPage>{}, shown = <int, DafPage>{};
@@ -436,7 +449,7 @@ Future<DafCoveredText> coveredDafSelection(
     snapshot.register(a.page, shown[a.page]!);
     if (b.page != a.page) snapshot.register(b.page, shown[b.page]!);
     // בחירת עמוד שלם (Ctrl+A) כוללת את כל הזרמים; begin/extend נשארים בזרם אחד.
-    if (selection.selectedPage case final page?) {
+    if (wholePage case final page?) {
       snapshot.selectPage(page);
     } else {
       snapshot.begin(a.page, a.element, a.offset);
@@ -470,6 +483,7 @@ Future<DafCoveredText> coveredDafSelection(
     return (
       text: text,
       protection: combineDafOutputProtection(baseProtection, policy.protection),
+      exclusiveBookLines: policy._exclusiveLinesOf(baseId),
     );
   } finally {
     snapshot.dispose();
