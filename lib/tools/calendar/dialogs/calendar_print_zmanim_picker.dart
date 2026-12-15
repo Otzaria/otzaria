@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/app_tokens.dart';
-import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_print_options.dart';
 import 'package:otzaria/tools/calendar/helpers/zmanim_helpers.dart';
 import 'package:otzaria/tools/calendar/models/zman_definition.dart';
@@ -13,15 +12,11 @@ import 'package:otzaria/widgets/layout/app_card.dart';
 
 /// בחירת זמני היום שיודפסו בדפי לוח השנה, בדיאלוג ההדפסה.
 ///
-/// [selection] `null` = ברירת המחדל של התצוגה (ראו [CalendarPrintZmanimStore]).
-/// אחרת זה הסט שנבחר: הזמנים האלה מודפסים במקום ברירת המחדל, כמו שחגים
-/// ואירועים אישיים מודפסים בתאים.
-///
-/// הרשימה מוצגת רק כשהמתג דלוק, ומסומנים בה בהתחלה [defaultSelection], כלומר
-/// מה שיודפס בלי בחירה אישית. כשהמתג כבוי אין טקסט הסבר: ברירת המחדל של כל
-/// תצוגה מתוארת ב-[defaultPrintedZmanim].
+/// [selection] `null` = המתג כבוי: לא מודפסים זמני יום. אחרת זה הסט שנבחר
+/// והוא מודפס בתאי הימים. הרשימה מוצגת רק כשהמתג דלוק, ומסומנים בה בהתחלה
+/// [defaultSelection] (הבחירה השמורה, ובלעדיה ברירת המחדל של התצוגה).
 class CalendarPrintZmanimPicker extends StatefulWidget {
-  final CalendarView view;
+  final CalendarPrintView view;
   final Set<String> defaultSelection;
   final Set<String>? selection;
   final ValueChanged<Set<String>?> onChanged;
@@ -117,7 +112,7 @@ class _CalendarPrintZmanimPickerState extends State<CalendarPrintZmanimPicker> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final selected = _shown;
-    final max = maxPrintedZmanim(widget.view);
+    final max = widget.view.maxZmanim;
     final full = max != null && selected.length >= max;
 
     return Column(
@@ -127,7 +122,7 @@ class _CalendarPrintZmanimPickerState extends State<CalendarPrintZmanimPicker> {
         // מתג: כבוי = ברירת המחדל של התצוגה (בלי רשימה); דלוק = בחירה אישית.
         SettingsSwitchTile(
           icon: FluentIcons.clock_24_regular,
-          title: 'בחירת זמני יום להדפסה',
+          title: _custom ? 'מדפיס זמני היום שנבחרו' : 'לא מדפיס זמני היום',
           value: _custom,
           onChanged: (on) =>
               widget.onChanged(on ? {...widget.defaultSelection} : null),
@@ -203,7 +198,7 @@ class _CalendarPrintZmanimPickerState extends State<CalendarPrintZmanimPicker> {
               ),
             ),
           ),
-          if (widget.view == CalendarView.month)
+          if (widget.view == CalendarPrintView.month)
             Padding(
               padding: const EdgeInsets.only(top: AppTokens.spaceSM),
               child: Text(

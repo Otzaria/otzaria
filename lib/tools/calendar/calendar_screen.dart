@@ -858,17 +858,23 @@ class CalendarWidgetState extends State<CalendarWidget> {
         'key-shortcut-print',
         'ctrl+p',
       ),
-    ).then((count) {
+    ).then((request) {
       _isPrintDialogOpen = false;
-      if (count == null || !context.mounted) return;
+      if (request == null || !context.mounted) return;
       showDialogUntilTornDown(
         context: context,
         barrierDismissible: false,
         builder: (_) => PrintingScreen(
           data: Future.value(''),
           bookId: 'calendar',
-          createPdfOverride: (format) =>
-              print_helper.createCalendarPdf(state, format, count: count),
+          createPdfOverride: (format) => print_helper.createCalendarPdf(
+            state,
+            format,
+            count: request.count,
+            view: request.view,
+            includeEvents: request.includeEvents,
+            printedZmanim: request.zmanim,
+          ),
         ),
       );
     });
