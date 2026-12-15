@@ -1003,7 +1003,7 @@ jobs:
             $version = (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
             $env:OTZARIA_ASSISTANT_RELEASE_TAG = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER
           }
-          # ריק = המסייע נבנה בלי מאמת ובלי אימות חתימות (כמו היום); לא ריק = מצב מחמיר, והמאמת נארז
+          # ריק = המסייע נבנה בלי מאמת ובלי אימות חתימות; לא ריק = מצב מחמיר, והמאמת נארז
           # מ-tool\verify\otzaria_verify.exe (ברירת המחדל של #define VerifierExe).
           $env:OTZARIA_PINNED_FINGERPRINTS = $env:ASSISTANT_PINS
           & ./tool/release/fetch_assistant_art.ps1
