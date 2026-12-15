@@ -4149,11 +4149,12 @@ void main() {
     test('outline entries מקבלים tocLevel=2', () async {
       final repo = buildPdfRepo(outlineBuilder: (_) => outline);
 
-      final results = await repo.findRefs('ספר אטלס');
+      final results = await repo.findRefs('ספר אטלס פרק');
       final chapterResults = results
           .where((r) => r.reference != 'ספר אטלס')
           .toList();
 
+      expect(chapterResults, hasLength(3), reason: 'שלושת פרקי ה-outline');
       expect(
         chapterResults.every((r) => r.tocLevel == 2),
         isTrue,
@@ -4227,11 +4228,14 @@ void main() {
           }
           return const <ReferenceBookHit>[];
         },
-        getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+        getTocEntriesForReference: (_, _, {queryTokens}) async => [
+          {'reference': 'בראשית פרק א', 'segment': 10, 'level': 2},
+        ],
         getCategoryPath: (_) async => '',
       );
 
-      final results = await repo.findRefs('בראשית א');
+      final results = await repo.findRefs('בראשית פרק');
+      expect(results, isNotEmpty, reason: 'חייבת להיות תוצאה כדי לבדוק אותה');
       expect(
         results.every((r) => r.bookId == 7),
         isTrue,
@@ -4333,12 +4337,17 @@ void main() {
         getCategoryPath: (_) async => 'לא אמור להיקרא',
       );
 
-      final results = await repo.findRefs('אטלס מפה');
+      final results = await repo.findRefs('אטלס');
+      expect(results, hasLength(1), reason: 'חייבת להיות תוצאה כדי לבדוק אותה');
       expect(
         results.every((r) => r.bookPath.isEmpty),
         isTrue,
         reason: 'FS PDF עם bookId=-1 לא יכול לקבל bookPath',
       );
+
+      // עם מיקום אחרי השם נפתח ה-outline של הקובץ; קובץ שאינו קיים בדיסק אינו
+      // מניב ערכים ואינו שובר את האיתור.
+      expect(await repo.findRefs('אטלס מפה'), isEmpty);
     });
 
     test('bookPath ריק כשספר לא נמצא (getCategoryPath מחזיר ריק)', () async {
