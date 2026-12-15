@@ -70,18 +70,39 @@ void main() {
       SearchDefaults.saveAnyOrderDefault(false);
     });
 
-    test('בלי שמירה: מרווח בין מילים, כל המילים ולפי הסדר', () {
+    // ברירת המחדל של התוכנה: "שמור על סדר המילים המקורי" כבוי (issue #7284).
+    test('בלי שמירה: מרווח בין מילים, כל המילים ובכל סדר', () {
       expect(
         SearchDefaults.loadMatchPolicyDefault(),
         SearchMatchPolicy.standard,
       );
+      expect(SearchDefaults.loadAnyOrderDefault(), isTrue);
+      for (final mode in [SearchMode.exact, SearchMode.advanced]) {
+        final config = newSearch(mode: mode).searchBloc.state.configuration;
+        expect(config.proximityScope, SearchScope.wordDistance);
+        expect(config.wordMatchMode, WordMatchMode.all);
+        expect(config.anyOrder, isTrue, reason: mode.name);
+      }
+      // בחיפוש בספר נשאר "לפי הסדר": הקלדה בספר נשארת חיפוש מקומי.
+      expect(
+        InBookSearchSettings.savedDefaults().matchPolicy.anyOrder,
+        isFalse,
+      );
+    });
+
+    test('מי ששמר "לפי הסדר" כברירת מחדל ממשיך לקבל אותו (issue #7284)', () {
+      Settings.setValue<bool>('key-search-default-any-order', false);
+      Settings.setValue<bool>('key-in-book-search-default-any-order', false);
+
       expect(SearchDefaults.loadAnyOrderDefault(), isFalse);
-      final config = newSearch(
-        mode: SearchMode.advanced,
-      ).searchBloc.state.configuration;
-      expect(config.proximityScope, SearchScope.wordDistance);
-      expect(config.wordMatchMode, WordMatchMode.all);
-      expect(config.anyOrder, isFalse);
+      expect(
+        newSearch(mode: SearchMode.exact).searchBloc.state.anyOrder,
+        isFalse,
+      );
+      expect(
+        InBookSearchSettings.savedDefaults().matchPolicy.anyOrder,
+        isFalse,
+      );
     });
 
     test('חיפוש חדש נפתח בטווח ובסדר השמורים', () {
