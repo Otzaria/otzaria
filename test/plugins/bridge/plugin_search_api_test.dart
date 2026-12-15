@@ -975,6 +975,10 @@ Future<void> main() async {
       expect(json['bookId'], 'בראשית');
       expect(json['book'], 'בראשית');
       expect(json.containsKey('categoryPath'), isFalse);
+      // שדות התוצאה עצמם נשמרים גם כשהזהות נדחתה.
+      expect(json['reference'], 'בראשית, פרק א');
+      expect(json['text'], 'בראשית ברא');
+      expect(json['index'], 12);
     });
 
     test('רגרסיה: ספר אח שהוסב לספר אחר אינו נושא זהות', () {
@@ -1038,19 +1042,6 @@ Future<void> main() async {
         'stale',
         'unavailable',
       ]);
-    });
-
-    test('שדות התוצאה עצמם נשמרים גם כשהזהות נדחתה', () {
-      final json = PluginSearchApi.resultToJson(
-        buildResult(),
-        TextBook(id: 7, title: 'ספר זר'),
-      );
-
-      expect(json['id'], isNull, reason: 'הזהות נדחתה');
-      expect(json['bookId'], 'בראשית');
-      expect(json['reference'], 'בראשית, פרק א');
-      expect(json['text'], 'בראשית ברא');
-      expect(json['index'], 12);
     });
   });
 
