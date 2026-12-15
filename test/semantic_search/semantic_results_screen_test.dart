@@ -1590,7 +1590,7 @@ void main() {
     );
     expect(harness.tab.resultsBloc.state.items, hasLength(30));
     final rendered = find.byType(SemanticResultCard).evaluate().length;
-    expect(rendered, lessThan(30));
+    expect(rendered, inInclusiveRange(1, 29));
     expect(harness.source.fetches, hasLength(1));
   });
 
@@ -1605,6 +1605,7 @@ void main() {
       ..addFont(rootBundle.load('fonts/Rubik-VariableFont_wght.ttf'));
     await loader.load();
     await pumpScreen(tester, paneWidth: 300);
+    expect(find.byType(SemanticResultCard), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
