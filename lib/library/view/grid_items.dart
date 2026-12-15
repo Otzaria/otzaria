@@ -1779,6 +1779,11 @@ class LibraryRowLinks extends StatelessWidget {
     }
 
     final widths = [for (final (text, _) in links) measure(text)];
+    // הרוחב שהטקסט שנקטע צריך לפחות: האות הראשונה ושלוש הנקודות.
+    final minWidths = [
+      for (final (text, _) in links)
+        min(measure(text), measure('${text.characters.take(1)}…')),
+    ];
     final mayWrap = maxLines > 1 && links.length > 1;
     final separatorWidth = measure(', ');
     painter.dispose();
@@ -1791,7 +1796,7 @@ class LibraryRowLinks extends StatelessWidget {
       var used = 0.0;
       for (var i = start; i < end - 1; i++) {
         used += widths[i] + separatorWidth;
-        if (used > maxWidth) {
+        if (used + minWidths[i + 1] > maxWidth) {
           cut = i;
           break;
         }
