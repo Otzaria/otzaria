@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:otzaria/models/books.dart';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
@@ -172,12 +173,16 @@ class DafOutputPolicy {
     this.coverage, {
     DafSourceProtectionResolver? resolve,
     SeforimRepository? Function()? currentLibrary,
-  }) : _resolve = resolve,
-       _currentLibrary = resolve == null
+  }) : _resolve = resolve ?? debugResolve,
+       _currentLibrary = (resolve ?? debugResolve) == null
            ? (currentLibrary ?? (() => SqliteDataProvider.instance.repository))
            : null {
     _repository = _currentLibrary?.call();
   }
+
+  /// בבדיקות: אישור מקורות בלי מסד הספרייה.
+  @visibleForTesting
+  static DafSourceProtectionResolver? debugResolve;
   final DafSourceCoverage coverage;
   final DafSourceProtectionResolver? _resolve;
   final SeforimRepository? Function()? _currentLibrary;

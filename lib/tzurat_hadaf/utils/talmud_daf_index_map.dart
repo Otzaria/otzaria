@@ -192,3 +192,17 @@ class TalmudDafIndexMap {
     return null;
   }
 }
+
+/// הפרק הבא אחרי [last] או הקודם ל-[first] (שורות העמוד הנוכחי) מתוך [chapterLines].
+/// פרק שמתחיל באמצע העמוד כבר גלוי ולכן מדולג.
+int? talmudChapterLine(
+  List<int> chapterLines, {
+  required int first,
+  required int last,
+  required bool forward,
+}) {
+  final lines = chapterLines.toList()..sort();
+  return forward
+      ? lines.where((i) => i > last).firstOrNull
+      : lines.where((i) => i < first).lastOrNull;
+}

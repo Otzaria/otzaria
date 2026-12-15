@@ -5,8 +5,12 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart';
+import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import 'integrated_page_test_support.dart';
@@ -36,6 +40,42 @@ void main() {
     await TalmudDafRepository.debugCloseAll();
     fixture.close();
   });
+  test('an edition that needs a newer renderer is not offered', () async {
+    final source = integratedTestSources.first;
+    final candidate = book(source.$1, source.$2);
+    for (final (version, offered) in [
+      ('99.0.0', false),
+      (null, false),
+      (kDafRendererVersion, true),
+      ('0.1.0', true),
+    ]) {
+      fixture.setRequiredRenderer(version);
+      TalmudDafAvailability.invalidate();
+      await TalmudDafAvailability.ensureLoaded();
+      expect(
+        TalmudDafAvailability.supports(candidate),
+        offered,
+        reason: '$version',
+      );
+    }
+  });
+  test('daf yomi opens the text when the fixed page can show it', () async {
+    final source = integratedTestSources.first;
+    final text = book(source.$1, source.$2);
+    final pdf = PdfBook(title: source.$2, path: '/pdf/${source.$2}.pdf');
+    expect(await pickDafYomiBook([pdf, text], source.$2), same(text));
+    final partial = TextBook(title: 'פירוש ${source.$2}', id: 999);
+    expect(await pickDafYomiBook([partial, pdf, text], source.$2), same(text));
+    await PageShapeSettingsManager.saveViewModePreference(source.$2, true);
+    expect(await pickDafYomiBook([pdf, text], source.$2), same(pdf));
+    await FixedPagePreferences.save(text, true);
+    expect(await pickDafYomiBook([pdf, text], source.$2), same(text));
+    await FixedPagePreferences.save(text, false);
+    expect(await pickDafYomiBook([pdf, text], source.$2), same(pdf));
+    final unsupported = book(999, source.$2);
+    expect(await pickDafYomiBook([pdf, unsupported], source.$2), same(pdf));
+  });
+
   test('availability comes from main library source identity for every kind of book', () async {
     await Future.wait(
       List.generate(20, (_) => TalmudDafAvailability.ensureLoaded()),

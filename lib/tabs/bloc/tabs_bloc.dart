@@ -1106,14 +1106,17 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       }
 
       // יעד שנקבע לפני שהקורא מחובר נשמר ומבוצע בחיבור; tab.index מתעדכן מיד.
+      final anchor = incomingTab.lines.captureAnchor();
       final navigation = targetText.lines.scrollToLine(
         targetIndex,
-        alignment: 0,
-        resolveFraction: marker != null || anchorToSearch
+        alignment: anchor?.alignment ?? 0,
+        intraLineFraction: anchor?.intraLineFraction ?? 0,
+        resolveFraction: anchor == null && (marker != null || anchorToSearch)
             ? resolveFraction
             : null,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOut,
+        viewHint: anchor?.viewHint,
       );
       targetText.updateLinkSelection(incomingTab.linkSelectedLine);
       if (incomingTab.highlightWhenVisibleLine case final line?) {

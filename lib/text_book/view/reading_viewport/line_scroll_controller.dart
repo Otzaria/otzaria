@@ -19,6 +19,7 @@ import 'package:otzaria/widgets/lists/scroll_position_reanchor.dart';
 export 'package:otzaria/text_book/utils/reading_position.dart';
 
 /// ניווט של קורא חיצוני (תוסף שמחליף את תצוגת הטקסט) — שורת מקור בלבד.
+/// היעד המלא (שבר בשורה, [ReadingAnchor.viewHint]) כבר פורסם ב-[LineScrollController.position].
 typedef ExternalLineNavigator = Future<void> Function(int line);
 
 /// היעדים הקרובים בהיסטוריית הניווט של הקורא.
@@ -59,6 +60,7 @@ class _Target {
     this.duration = Duration.zero,
     this.curve = Curves.ease,
     this.waitForAttach = false,
+    this.viewHint,
   }) : _fraction = intraLineFraction;
 
   _Target.anchor(ReadingAnchor anchor)
@@ -66,10 +68,12 @@ class _Target {
         line: anchor.line,
         alignment: anchor.alignment,
         intraLineFraction: anchor.intraLineFraction,
+        viewHint: anchor.viewHint,
       );
 
   final int line;
   final double alignment;
+  final String? viewHint;
   double _fraction;
   double? Function(int line)? _resolveFraction;
 
@@ -91,6 +95,14 @@ class _Target {
     alignment: alignment,
     intraLineFraction: intraLineFraction,
     resolveFraction: _resolveFraction,
+    viewHint: viewHint,
+  );
+
+  ReadingAnchor get anchor => ReadingAnchor(
+    line: line,
+    intraLineFraction: intraLineFraction,
+    alignment: alignment,
+    viewHint: viewHint,
   );
 }
 
@@ -101,6 +113,7 @@ class LineScrollController {
       _position.value = ReadingPosition.target(
         initialAnchor.line,
         intraLineFraction: initialAnchor.intraLineFraction,
+        viewHint: initialAnchor.viewHint,
       );
     }
     positionsListener.itemPositions.addListener(_onItemPositions);
@@ -122,9 +135,10 @@ class LineScrollController {
 
   final ValueNotifier<ReadingPosition?> _position = ValueNotifier(null);
   final ValueNotifier<int> _navigationEpoch = ValueNotifier(0);
-  final ValueNotifier<ReadingHistoryEnds> _history = ValueNotifier(
-    (back: null, forward: null),
-  );
+  final ValueNotifier<ReadingHistoryEnds> _history = ValueNotifier((
+    back: null,
+    forward: null,
+  ));
   final List<ReadingAnchor> _backAnchors = [];
   final List<ReadingAnchor> _forwardAnchors = [];
   final Object _historyOwner = Object();
@@ -330,6 +344,7 @@ class LineScrollController {
     Duration duration = const Duration(milliseconds: 250),
     Curve curve = Curves.ease,
     bool rememberPosition = true,
+    String? viewHint,
   }) {
     final segments = _segments;
     final target = _Target(
@@ -341,16 +356,9 @@ class LineScrollController {
       resolveFraction: resolveFraction,
       duration: duration,
       curve: curve,
+      viewHint: viewHint,
     );
-    if (rememberPosition) {
-      _rememberPosition(
-        destination: ReadingAnchor(
-          line: target.line,
-          intraLineFraction: target.intraLineFraction,
-          alignment: target.alignment,
-        ),
-      );
-    }
+    if (rememberPosition) _rememberPosition(destination: target.anchor);
     return _navigate(target);
   }
 
@@ -362,6 +370,7 @@ class LineScrollController {
       ReadingPosition.target(
         target.line,
         intraLineFraction: target.intraLineFraction,
+        viewHint: target.viewHint,
       ),
     );
     final external = _external;
@@ -395,22 +404,46 @@ class LineScrollController {
   );
 
   /// היעד יבוצע רק בתצוגה הבאה שתתחבר — למשל ביציאה מצורת הדף.
-  void scrollToLineOnNextAttach(int line) {
-    _rememberPosition(destination: ReadingAnchor(line: line));
+  void scrollToLineOnNextAttach(
+    int line, {
+    double intraLineFraction = 0,
+    String? viewHint,
+  }) {
+    final target = _Target(
+      line: line,
+      intraLineFraction: intraLineFraction,
+      viewHint: viewHint,
+      waitForAttach: true,
+    );
+    _rememberPosition(destination: target.anchor);
     _navigationEpoch.value++;
     _awaitingLoad = null;
     _token++;
-    _publish(ReadingPosition.target(line));
-    _pending = _Target(line: line, waitForAttach: true);
+    _publish(
+      ReadingPosition.target(
+        line,
+        intraLineFraction: intraLineFraction,
+        viewHint: viewHint,
+      ),
+    );
+    _pending = target;
   }
 
-  /// מיקום שדווח מקורא חיצוני.
-  void reportExternalLine(int line, {List<int>? visibleLines}) {
+  /// מיקום שדווח מקורא חיצוני; [viewHint] נשמר בעוגן (ראו [ReadingAnchor.viewHint]).
+  void reportExternalLine(
+    int line, {
+    List<int>? visibleLines,
+    String? viewHint,
+  }) {
     if (line < 0) return;
     _activeTarget = null;
     _forgetMeasured();
     _publish(
-      ReadingPosition(topLine: line, visibleLines: visibleLines ?? [line]),
+      ReadingPosition(
+        topLine: line,
+        visibleLines: visibleLines ?? [line],
+        viewHint: viewHint,
+      ),
     );
   }
 
@@ -465,13 +498,7 @@ class LineScrollController {
   /// הנקודה שעל קו העוגן עכשיו.
   ReadingAnchor? captureAnchor() {
     final target = _pending ?? _activeTarget ?? _awaitingLoad;
-    if (target != null) {
-      return ReadingAnchor(
-        line: target.line,
-        intraLineFraction: target.intraLineFraction,
-        alignment: target.alignment,
-      );
-    }
+    if (target != null) return target.anchor;
     final segments = _segments;
     if (segments == null || _external != null) {
       if (_external == null && _measuredAnchor != null) return _measuredAnchor;
@@ -481,6 +508,7 @@ class LineScrollController {
           : ReadingAnchor(
               line: current.topLine,
               intraLineFraction: current.intraLineFraction,
+              viewHint: current.viewHint,
             );
     }
     final measuredSegments = _measuredSegments;

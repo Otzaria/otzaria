@@ -880,7 +880,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
       }
       book ??= TextBook(
         title: ref.title,
-        id: ref.bookId > 0 && !ref.source.isOfficial ? ref.bookId : null,
+        id: ref.bookId > 0 ? ref.bookId : null,
         source: ref.source,
       );
     }

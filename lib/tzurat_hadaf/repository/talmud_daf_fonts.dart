@@ -313,6 +313,24 @@ class TalmudDafFontLoader {
     );
   }
 
+  static var _reportedMissing = <String>{};
+
+  /// גופן שעמוד מבקש ואינו בסט מצויר בגופן חלופי, והשורות עלולות לא לשמור על רוחבן.
+  /// נרשם ביומן פעם אחת לכל מהדורה ושם גופן; מחזיר אם נרשם עכשיו.
+  static bool reportMissingFaces(String edition, Set<String> missing) {
+    final fresh = [
+      for (final name in missing)
+        if (_reportedMissing.add('$edition|$name')) name,
+    ];
+    if (fresh.isEmpty) return false;
+    ErrorLogFile.appendInBackground(
+      title: '[TalmudDaf] page fonts missing',
+      error: StateError('Missing faces: ${fresh.join(', ')}'),
+      details: {'Edition': edition},
+    );
+    return true;
+  }
+
   static final _sha256 = RegExp(r'^[0-9a-f]{64}$');
 
   /// המשפחה נגזרת מה-SHA של הקבצים, כך ששתי מהדורות עם אותו שם וקבצים
@@ -409,5 +427,6 @@ class TalmudDafFontLoader {
     _families = Expando();
     _editionFamilies = {};
     _familyFaces = {};
+    _reportedMissing = {};
   }
 }

@@ -261,10 +261,7 @@ void main() {
     () async {
       final fixture = IndexedFixture({
         'volume': {
-          'page': [
-            span(11, rashi, 1, 1),
-            span(12, tosafot, 1, 1),
-          ],
+          'page': [span(11, rashi, 1, 1), span(12, tosafot, 1, 1)],
         },
       });
       final policy = DafOutputPolicy(
@@ -336,7 +333,11 @@ void main() {
   test('one source line split over pages selects first stable page and navigates between volumes', () async {
     final source = IndexedFixture({
       'volume-a': {
-        'page-one': [span(11, rashi, 5, 10)],
+        'page-one': [
+          span(11, rashi, 5, 10),
+          span(11, rashi, 8, 10),
+          span(11, rashi, 9, 11),
+        ],
         'page-two': [span(11, rashi, 10, 20)],
       },
       'volume-b': {
@@ -360,6 +361,25 @@ void main() {
     );
     expect(restored?.ref, saved);
     expect(restored?.sourceLine, 10);
+    for (final (fraction, stem) in [(0.2, 'page-one'), (0.6, 'page-two')]) {
+      final within = await locateTalmudDaf(
+        book(11, rashi),
+        10,
+        source,
+        intraLineFraction: fraction,
+        verifySource: verified,
+      );
+      expect(within?.ref.stem, stem, reason: 'fraction $fraction of line 10');
+    }
+    final staleHint = await locateTalmudDaf(
+      book(11, rashi),
+      10,
+      source,
+      preferredPage: const TalmudDafRef('missing', 'page'),
+      intraLineFraction: 0.8,
+      verifySource: verified,
+    );
+    expect(staleHint?.ref, saved);
     for (final invalid in [
       const TalmudDafRef('missing', 'page-two'),
       const TalmudDafRef('volume-a', 'missing'),
@@ -395,6 +415,30 @@ void main() {
     expect(gap?.tract, 'volume-b');
     expect(gap?.sourceLine, 50);
   });
+  test(
+    'fractional navigation does not switch editions sharing a source line',
+    () async {
+      final source = IndexedFixture({
+        '["edition-a","volume-1"]': {
+          'first': [span(11, rashi, 5, 10)],
+        },
+        '["edition-a","volume-2"]': {
+          'second': [span(11, rashi, 10, 20)],
+        },
+        '["edition-b","volume-1"]': {
+          'other': [span(11, rashi, 5, 20)],
+        },
+      });
+      final location = await locateTalmudDaf(
+        book(11, rashi),
+        10,
+        source,
+        intraLineFraction: 0.9,
+        verifySource: verified,
+      );
+      expect(location?.ref.stem, 'second');
+    },
+  );
   test('exact source identity and alternate editions cannot fall back to matching tract title', () async {
     final source = IndexedFixture({
       'ברכות': {

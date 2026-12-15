@@ -15,19 +15,24 @@ class ReadingPosition {
     this.intraLineFraction = 0,
     required this.visibleLines,
     this.isTarget = false,
+    this.viewHint,
     int? windowFirstLine,
     int? windowLastLine,
   }) : windowFirstLine = windowFirstLine ?? topLine,
        windowLastLine = windowLastLine ?? topLine;
 
   /// מיקום שנקבע בניווט ועוד לא נמדד מהמסך.
-  ReadingPosition.target(int line, {double intraLineFraction = 0})
-    : this(
-        topLine: line,
-        intraLineFraction: intraLineFraction,
-        visibleLines: [line],
-        isTarget: true,
-      );
+  ReadingPosition.target(
+    int line, {
+    double intraLineFraction = 0,
+    String? viewHint,
+  }) : this(
+         topLine: line,
+         intraLineFraction: intraLineFraction,
+         visibleLines: [line],
+         isTarget: true,
+         viewHint: viewHint,
+       );
 
   /// השורה הראשונה שאינה שייר של הקטע הקודם מעל קו העוגן.
   final int topLine;
@@ -41,6 +46,9 @@ class ReadingPosition {
   /// יעד ניווט שפורסם לפני שהקורא הגיע אליו.
   final bool isTarget;
 
+  /// [ReadingAnchor.viewHint] של המיקום.
+  final String? viewHint;
+
   /// טווח השורות של כל הפריטים שנוגעים בתצוגה, בלי סינון — לטעינת תוכן.
   final int windowFirstLine;
   final int windowLastLine;
@@ -50,6 +58,7 @@ class ReadingPosition {
       other is ReadingPosition &&
       other.topLine == topLine &&
       other.isTarget == isTarget &&
+      other.viewHint == viewHint &&
       other.intraLineFraction == intraLineFraction &&
       other.windowFirstLine == windowFirstLine &&
       other.windowLastLine == windowLastLine &&
@@ -59,6 +68,7 @@ class ReadingPosition {
   int get hashCode => Object.hash(
     topLine,
     isTarget,
+    viewHint,
     intraLineFraction,
     windowFirstLine,
     windowLastLine,
@@ -77,16 +87,22 @@ class ReadingAnchor {
     required this.line,
     this.intraLineFraction = 0,
     this.alignment = kReadingAnchorAlignment,
+    this.viewHint,
   });
 
   final int line;
   final double intraLineFraction;
   final double alignment;
 
+  /// מיקום מדויק יותר מהשורה, כפי שקורא חיצוני מפענח אותו (למשל עמוד בצורת
+  /// הדף כששורה נמשכת על פני שני עמודים). התצוגה הרגילה מתעלמת ממנו.
+  final String? viewHint;
+
   Map<String, Object> toJson() => {
     'line': line,
     'intraLineFraction': intraLineFraction,
     'alignment': alignment,
+    'viewHint': ?viewHint,
   };
 
   static ReadingAnchor? tryFromJson(Object? value) {
@@ -94,6 +110,7 @@ class ReadingAnchor {
     final line = value['line'];
     final fraction = value['intraLineFraction'];
     final alignment = value['alignment'];
+    final hint = value['viewHint'];
     if (line is! int || line < 0 || fraction is! num || alignment is! num) {
       return null;
     }
@@ -102,6 +119,7 @@ class ReadingAnchor {
       line: line,
       intraLineFraction: fraction.toDouble().clamp(0, 1),
       alignment: alignment.toDouble(),
+      viewHint: hint is String && hint.isNotEmpty ? hint : null,
     );
   }
 
@@ -110,10 +128,11 @@ class ReadingAnchor {
       other is ReadingAnchor &&
       other.line == line &&
       other.intraLineFraction == intraLineFraction &&
-      other.alignment == alignment;
+      other.alignment == alignment &&
+      other.viewHint == viewHint;
 
   @override
-  int get hashCode => Object.hash(line, intraLineFraction, alignment);
+  int get hashCode => Object.hash(line, intraLineFraction, alignment, viewHint);
 
   @override
   String toString() => 'ReadingAnchor($line+$intraLineFraction @ $alignment)';

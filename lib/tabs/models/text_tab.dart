@@ -121,17 +121,8 @@ class TextBookTab extends OpenedTab {
   /// גלילת הקורא ומיקומו, בשורות מקור.
   late final LineScrollController lines;
 
-  TalmudDafRef? _fixedPage;
-  int _fixedPageEpoch = 0;
-
-  /// העמוד המדווח שייך לעוגן הקריאה שממנו נשמר.
-  TalmudDafRef? get fixedPage =>
-      _fixedPageEpoch == lines.navigationEpoch.value ? _fixedPage : null;
-
-  void reportFixedPage(TalmudDafRef? page) {
-    _fixedPage = page;
-    _fixedPageEpoch = lines.navigationEpoch.value;
-  }
+  /// העמוד האחרון שצורת הדף הציגה; היא חוזרת אליו כל עוד הוא מכיל את שורת היעד.
+  TalmudDafRef? lastFixedPage;
 
   /// מעבר לצורת הדף וממנה: הקורא החדש נפתח בשורה שהייתה על המסך, וביציאה
   /// נשמר [pageShape] (ברירת מחדל: הנוכחי) כמצב החלופי.
@@ -139,10 +130,20 @@ class TextBookTab extends OpenedTab {
     TextBookLoaded state, {
     required bool fixed,
     bool? pageShape,
+    int? anchorLine,
+    double intraLineFraction = 0,
+    String? viewHint,
   }) {
     if (fixed != state.showFixedPageView) {
-      final anchor = state.visibleIndices.firstOrNull ?? state.selectedIndex;
-      if (anchor != null) lines.scrollToLineOnNextAttach(anchor);
+      final anchor =
+          anchorLine ?? state.visibleIndices.firstOrNull ?? state.selectedIndex;
+      if (anchor != null) {
+        lines.scrollToLineOnNextAttach(
+          anchor,
+          intraLineFraction: intraLineFraction,
+          viewHint: viewHint,
+        );
+      }
       bloc.add(ToggleFixedPageView(fixed));
     }
     final page = pageShape ?? state.showPageShapeView;
@@ -275,7 +276,6 @@ class TextBookTab extends OpenedTab {
     required TextBook book,
     required int index,
     ReadingAnchor? initialReadingAnchor,
-    TalmudDafRef? initialFixedPage,
     this.searchText = '',
     this.searchOrigin = InBookSearchOrigin.inBook,
     this.searchTemplate,
@@ -327,7 +327,6 @@ class TextBookTab extends OpenedTab {
     final effectiveShowFixedPageView =
         TalmudDafAvailability.isCandidate(this.book) &&
         (savedFixedView ?? false);
-    if (effectiveShowFixedPageView) _fixedPage = initialFixedPage;
     final resolveFixedPageDefault =
         showFixedPageView == null &&
         savedFixedView == null &&
@@ -491,8 +490,11 @@ class TextBookTab extends OpenedTab {
 
     final tab = TextBookTab(
       index: json['initalIndex'],
-      initialReadingAnchor: ReadingAnchor.tryFromJson(json['readingAnchor']),
-      initialFixedPage: TalmudDafRef.tryFromJson(json['fixedPage']),
+      // `fixedPage` נשמר בגרסאות קודמות לצד העוגן.
+      initialReadingAnchor: _anchorWithPage(
+        ReadingAnchor.tryFromJson(json['readingAnchor']),
+        TalmudDafRef.tryFromJson(json['fixedPage']),
+      ),
       book: restoredBook,
       highlightText: json['highlightText'] is String
           ? json['highlightText'] as String
@@ -549,8 +551,11 @@ class TextReadingSnapshot {
     _book = tab.book;
     _persistedBook = state is TextBookLoaded ? state.book : tab.book;
     _title = tab.title;
-    _readingAnchor = tab.lines.captureAnchor();
-    _fixedPage = tab.fixedPage;
+    // גם בתצוגת טקסט נשמר העמוד האחרון; צורת הדף בודקת שהוא עדיין מכיל את השורה.
+    _readingAnchor = _anchorWithPage(
+      tab.lines.captureAnchor(),
+      tab.lines.position.value?.isTarget == true ? null : tab.lastFixedPage,
+    );
     _navigationHistory = tab.lines.historyToJson();
     _index = _readingAnchor?.line ?? tab.index;
     // טאב שטרם הוצג (למשל תוצאה נוספת מאיתור) עדיין לא חישב עוגן מהסמן.
@@ -666,7 +671,6 @@ class TextReadingSnapshot {
   late final String _title;
   late final int _index;
   late final ReadingAnchor? _readingAnchor;
-  late final TalmudDafRef? _fixedPage;
   late final String? _markerReference;
   late final Map<String, Object>? _navigationHistory;
   late final bool _isPinned;
@@ -699,7 +703,6 @@ class TextReadingSnapshot {
       book: _book,
       index: _index,
       initialReadingAnchor: _readingAnchor,
-      initialFixedPage: _fixedPage,
       searchText: search.searchText,
       searchOrigin: search.searchOrigin,
       searchTemplate: search.searchTemplate,
@@ -750,7 +753,6 @@ class TextReadingSnapshot {
     'splitedView': _persistedSplitView,
     'showPageShapeView': _persistedPageShapeView,
     'showFixedPageView': _persistedFixedPageView,
-    if (_persistedFixedPageView) 'fixedPage': ?_fixedPage?.toJson(),
     'showLeftPane': _showLeftPane,
     'isPinned': _isPinned,
     'type': 'TextBookTab',
@@ -769,3 +771,14 @@ class TextReadingSnapshot {
     ..._search.toJson(),
   };
 }
+
+/// [anchor] עם [page] כ-viewHint, כשאין לו כבר עמוד.
+ReadingAnchor? _anchorWithPage(ReadingAnchor? anchor, TalmudDafRef? page) =>
+    anchor == null || anchor.viewHint != null || page == null
+    ? anchor
+    : ReadingAnchor(
+        line: anchor.line,
+        intraLineFraction: anchor.intraLineFraction,
+        alignment: anchor.alignment,
+        viewHint: page.viewHint,
+      );

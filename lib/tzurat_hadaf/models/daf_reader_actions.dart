@@ -5,6 +5,7 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'daf_reader_geometry.dart';
 import 'fixed_page_session.dart';
+import 'talmud_daf_ref.dart';
 
 enum DafPrintKind { page, spread, range }
 
@@ -57,20 +58,29 @@ class DafReaderCommands extends ChangeNotifier {
   ValueChanged<DafBookLayout>? _setLayout;
   DafBookLayout _layout = DafBookLayout.single;
   double _scale = 1;
-  bool _nextFitIsPage = false;
+  bool _nextFitIsPage = false, _spreadsAllowed = true;
   VoidCallback? _first, _previous, _next, _last;
+  ValueChanged<int>? _step;
+  bool Function(TalmudDafRef)? _reportCurrentPage;
   int? _sidebarTab;
   int? get sidebarTab => _sidebarTab;
+
+  /// שורות הספר של העמוד הנוכחי, ממוינות.
+  List<int> pageLines = const [];
   void attachNavigation({
     required VoidCallback first,
     required VoidCallback previous,
     required VoidCallback next,
     required VoidCallback last,
+    ValueChanged<int>? step,
+    bool Function(TalmudDafRef)? reportCurrentPage,
   }) {
     _first = first;
     _previous = previous;
     _next = next;
     _last = last;
+    _step = step;
+    _reportCurrentPage = reportCurrentPage;
   }
 
   void detachNavigation() {
@@ -78,12 +88,21 @@ class DafReaderCommands extends ChangeNotifier {
     _previous = null;
     _next = null;
     _last = null;
+    _step = null;
+    _reportCurrentPage = null;
   }
 
   void firstPage() => _first?.call();
   void previousPage() => _previous?.call();
   void nextPage() => _next?.call();
   void lastPage() => _last?.call();
+
+  bool reportCurrentPage(TalmudDafRef page) =>
+      _reportCurrentPage?.call(page) ?? false;
+
+  /// דף שלם: שני עמודים.
+  void previousDaf() => _step?.call(-2);
+  void nextDaf() => _step?.call(2);
   void reportSidebar(int? tab) {
     if (_sidebarTab == tab) return;
     _sidebarTab = tab;
@@ -105,6 +124,9 @@ class DafReaderCommands extends ChangeNotifier {
   DafBookLayout get layout => _layout;
   double get scale => _scale;
   bool get nextFitIsPage => _nextFitIsPage;
+
+  /// בחלון צר הכפולות אינן זמינות, והקורא מציג גלילה רציפה.
+  bool get spreadsAllowed => _spreadsAllowed;
 
   void register(Object tab) {
     unregister();
@@ -154,12 +176,18 @@ class DafReaderCommands extends ChangeNotifier {
     required DafBookLayout layout,
     required double scale,
     bool? nextFitIsPage,
+    bool? spreadsAllowed,
   }) {
     final nextFit = nextFitIsPage ?? _nextFitIsPage;
-    if (_layout == layout && _scale == scale && _nextFitIsPage == nextFit) {
+    final spreads = spreadsAllowed ?? _spreadsAllowed;
+    if (_layout == layout &&
+        _scale == scale &&
+        _nextFitIsPage == nextFit &&
+        _spreadsAllowed == spreads) {
       return;
     }
     _nextFitIsPage = nextFit;
+    _spreadsAllowed = spreads;
     _layout = layout;
     _scale = scale;
     _scheduleReport();

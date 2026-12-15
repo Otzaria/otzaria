@@ -186,6 +186,63 @@ void main() {
     expect(fixture.index.pages, isEmpty);
   });
 
+  test('an edition is shown only when this renderer is new enough', () {
+    final fontData = Uint8List.fromList([1, 2, 3]);
+    fixture.font('Face', fontData);
+    final fontSha = sha256.convert(fontData).toString();
+    final ref = fixture.ref;
+    final hash = fixture.index.hashes.values.single;
+    for (final version in ['0.9.0', kDafRendererVersion, '0.10.0-beta']) {
+      fixture.setRequiredRenderer(version);
+      expect(fixture.index.pages, isNotEmpty, reason: version);
+      expect(fixture.index.fonts, isNotEmpty, reason: version);
+      expect(
+        loadIntegratedFont(fixture.path, 'rambam', 'Face', fontSha),
+        fontData,
+      );
+    }
+    for (final Object? version in [
+      '0.10.1',
+      '1.0.0',
+      'abc',
+      '0.10',
+      3,
+      null,
+    ]) {
+      fixture.setRequiredRenderer(version);
+      expect(fixture.index.pages, isEmpty, reason: '$version');
+      expect(fixture.index.fonts, isEmpty, reason: '$version');
+      expect(
+        () => fixture.load(ref, expectedHash: hash),
+        throwsStateError,
+        reason: '$version',
+      );
+      expect(
+        () => loadIntegratedFont(fixture.path, 'rambam', 'Face', fontSha),
+        throwsStateError,
+      );
+    }
+  });
+
+  test('loading a page or font checks only its own edition', () {
+    final fontData = Uint8List.fromList([1, 2, 3]);
+    fixture.font('Face', fontData);
+    final fontSha = sha256.convert(fontData).toString();
+    final ref = fixture.ref;
+    final hash = fixture.index.hashes.values.single;
+    fixture.db.execute(
+      "INSERT INTO fixed_page_edition VALUES('broken','broken',1,'{not json','input-1','input-1')",
+    );
+    fixture.db.execute(
+      "INSERT INTO fixed_page_dependency VALUES('broken',101,'1010')",
+    );
+    expect(fixture.load(ref, expectedHash: hash).page, ref.page);
+    expect(
+      loadIntegratedFont(fixture.path, 'rambam', 'Face', fontSha),
+      fontData,
+    );
+  });
+
   test('unsupported payload format fails when page is loaded', () {
     final payload = fixture.payload()..['v'] = 3;
     final data = jsonEncode(payload);

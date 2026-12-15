@@ -1,3 +1,4 @@
+import 'package:otzaria/migration/models/alt_toc_structure.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/widgets/layout/chrome_auto_hide.dart';
 import 'package:otzaria/book_common/utils/reading_font_size.dart';
@@ -73,6 +74,7 @@ import 'package:otzaria/text_book/view/text_book_scaffold.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
+import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
 import 'package:otzaria/text_book/view/toc_navigator_screen.dart';
 import 'package:otzaria/text_book/view/widgets/nav_panel_tour_target.dart';
@@ -540,6 +542,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           .getAlternativeStructuresForBook(widget.tab.book);
       final dibburim = await loadDibburimForBook(widget.tab.book);
       if (!mounted) return;
+      final chapters = structures.where((s) => s.key == 'Chapters').firstOrNull;
+      if (chapters != null) setState(() => _chapters = chapters);
 
       final usableDibburim = hasDibburimEntries(state.tableOfContents, dibburim)
           ? dibburim
@@ -710,6 +714,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   }
 
   bool _hasAltTitles = true; // נניח שיש בהתחלה, נעדכן אחרי בדיקה
+
+  /// מבנה הפרקים של המסכת (alt-TOC); בלעדיו אין ניווט בין פרקים.
+  AltTocStructure? _chapters;
+  Future<List<int>>? _chapterLines;
   Map<int, String> _dibburim = const {};
 
   @override
@@ -1187,29 +1195,19 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               placement: _navPlacement,
               title: _buildTitle(state, textAlign: TextAlign.center),
               prevMajorTooltip: state.showFixedPageView
-                  ? 'תחילת הספר'
+                  ? 'הדף הקודם'
                   : 'הדף/פרק הקודם',
-              prevMajorIcon: state.showFixedPageView
-                  ? FluentIcons.arrow_previous_24_filled
-                  : FluentIcons.chevron_double_left_20_regular,
               prevMinorTooltip: state.showFixedPageView
                   ? 'הקודם'
                   : 'הקטע הקודם',
               nextMinorTooltip: state.showFixedPageView ? 'הבא' : 'הקטע הבא',
               nextMajorTooltip: state.showFixedPageView
-                  ? 'סוף הספר'
+                  ? 'הדף הבא'
                   : 'הדף/פרק הבא',
-              nextMajorIcon: state.showFixedPageView
-                  ? FluentIcons.arrow_next_24_filled
-                  : FluentIcons.chevron_double_right_20_regular,
-              onPrevMajor: state.showFixedPageView
-                  ? () => DafReaderCommands.forTab(widget.tab)?.firstPage()
-                  : () => _navigateToPreviousToc(state),
+              onPrevMajor: _onNavPreviousToc,
               onPrevMinor: _onNavPreviousSegment,
               onNextMinor: _onNavNextSegment,
-              onNextMajor: state.showFixedPageView
-                  ? () => DafReaderCommands.forTab(widget.tab)?.lastPage()
-                  : () => _navigateToNextToc(state),
+              onNextMajor: _onNavNextToc,
             ),
       trailingItems: [
         AppTopBarItem(flexible: true, widget: _buildActions(context, state)),
@@ -1276,9 +1274,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         // line-height מרוסן כדי ששתי השורות ייכנסו בגובה הסרגל הקומפקטי
         // (פונטים עבריים בעלי מטריקות גבוהות גרמו לחריגת RenderFlex).
         final titleStyle = AppTopBar.titleStyle(context).copyWith(height: 1.1);
-        final authorStyle = AppTopBar.subtitleStyle(
-          context,
-        ).copyWith(height: 1.1);
+        final authorStyle = AppTopBar.subtitleStyle(context)
+            .copyWith(height: 1.1);
         final painter = TextPainter(
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
@@ -1669,6 +1666,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           ),
         ),
       ],
+      if (state.showFixedPageView) (9, _buildFixedPageBookNavigation()),
       // הצגת סימניות הספר הנוכחי (הוספת סימניה עברה לתפריט ההקשר בטקסט)
       (
         10,
@@ -1863,54 +1861,66 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   }
 
   /// פעולות הניווט קוראות מצב עדכני כי התפריט נשאר פתוח בין לחיצות.
+  /// אלה החיצים של הסרגל, כשאינם נכנסים בו.
   List<ActionButtonData> _buildNavigationActions() {
     final state = context.read<TextBookBloc>().state;
-    if (state is TextBookLoaded && state.showFixedPageView) {
-      final commands = DafReaderCommands.forTab(widget.tab);
-      return buildBookViewNavigationActions(
-        firstAction: buildBookViewFirstNavigationAction(
-          widget: const SizedBox.shrink(),
-          tooltip: 'תחילת הספר',
-          onPressed: () => commands?.firstPage(),
-        ),
-        previousAction: buildBookViewPreviousNavigationAction(
-          widget: const SizedBox.shrink(),
-          tooltip: 'הקודם',
-          onPressed: () => commands?.previousPage(),
-        ),
-        nextAction: buildBookViewNextNavigationAction(
-          widget: const SizedBox.shrink(),
-          tooltip: 'הבא',
-          onPressed: () => commands?.nextPage(),
-        ),
-        lastAction: buildBookViewLastNavigationAction(
-          widget: const SizedBox.shrink(),
-          tooltip: 'סוף הספר',
-          onPressed: () => commands?.lastPage(),
-        ),
-      );
-    }
+    final fixed = state is TextBookLoaded && state.showFixedPageView;
     return buildBookViewNavigationActions(
       firstAction: buildBookViewPreviousTocNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: 'הדף/פרק הקודם',
+        tooltip: fixed ? 'הדף הקודם' : 'הדף/פרק הקודם',
         onPressed: _onNavPreviousToc,
       ),
       previousAction: buildBookViewPreviousNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: 'הקטע הקודם',
+        tooltip: fixed ? 'הקודם' : 'הקטע הקודם',
         onPressed: _onNavPreviousSegment,
       ),
       nextAction: buildBookViewNextNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: 'הקטע הבא',
+        tooltip: fixed ? 'הבא' : 'הקטע הבא',
         onPressed: _onNavNextSegment,
       ),
       lastAction: buildBookViewNextTocNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: 'הדף/פרק הבא',
+        tooltip: fixed ? 'הדף הבא' : 'הדף/פרק הבא',
         onPressed: _onNavNextToc,
       ),
+    );
+  }
+
+  /// בצורת הדף: מעבר לתחילת הספר, לפרק הקודם או הבא ולסוף הספר.
+  ActionButtonData _buildFixedPageBookNavigation() {
+    return ActionButtonData(
+      widget: const SizedBox.shrink(),
+      icon: FluentIcons.text_bullet_list_tree_24_regular,
+      tooltip: 'ניווט בספר',
+      submenuItems: [
+        buildBookViewFirstNavigationAction(
+          widget: const SizedBox.shrink(),
+          tooltip: 'תחילת הספר',
+          onPressed: () => DafReaderCommands.forTab(widget.tab)?.firstPage(),
+        ),
+        if (_chapters != null) ...[
+          ActionButtonData(
+            widget: const SizedBox.shrink(),
+            icon: FluentIcons.arrow_up_24_regular,
+            tooltip: 'הפרק הקודם',
+            onPressed: () => _onNavChapter(forward: false),
+          ),
+          ActionButtonData(
+            widget: const SizedBox.shrink(),
+            icon: FluentIcons.arrow_down_24_regular,
+            tooltip: 'הפרק הבא',
+            onPressed: () => _onNavChapter(forward: true),
+          ),
+        ],
+        buildBookViewLastNavigationAction(
+          widget: const SizedBox.shrink(),
+          tooltip: 'סוף הספר',
+          onPressed: () => DafReaderCommands.forTab(widget.tab)?.lastPage(),
+        ),
+      ],
     );
   }
 
@@ -1967,14 +1977,27 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       final selected = state.selectedIndex;
       if (selected != null) widget.tab.lines.scrollToLineOnNextAttach(selected);
     }
-    widget.tab.switchFixedPageView(state, fixed: isFixed, pageShape: isPage);
+    final lines = widget.tab.lines;
+    final anchor = lines.captureAnchor();
+    final fallbackLine =
+        state.visibleIndices.firstOrNull ??
+        state.selectedIndex ??
+        widget.tab.index;
+    widget.tab.switchFixedPageView(
+      state,
+      fixed: isFixed,
+      pageShape: isPage,
+      anchorLine: anchor?.line ?? fallbackLine,
+      intraLineFraction: anchor?.intraLineFraction ?? 0,
+      viewHint:
+          anchor?.viewHint ??
+          (isFixed && lines.position.value?.isTarget != true
+              ? widget.tab.lastFixedPage?.viewHint
+              : null),
+    );
     if (!isFixed && !isPage && isSplit != state.showSplitView) {
       bloc.add(ToggleSplitView(isSplit));
-      await savePerBookDisplaySettings(
-        context,
-        state,
-        showSplitView: isSplit,
-      );
+      await savePerBookDisplaySettings(context, state, showSplitView: isSplit);
     }
     if (isFixed || isPage || isSplit) {
       tourCubit.recordInteraction(
@@ -2063,7 +2086,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       ActionButtonData.split(
         icon: FluentIcons.book_open_24_regular,
         tooltip: context.settingsText('תצוגת ספר'),
-        onPressed: ready ? commands!.toggleBook : null,
+        onPressed: ready && commands!.spreadsAllowed
+            ? commands.toggleBook
+            : null,
         compact: compact,
         actionId: ToolbarActionId.bookLayout,
         menuItems: [
@@ -2077,7 +2102,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   ? FluentIcons.checkmark_24_regular
                   : FluentIcons.book_open_24_regular,
               tooltip: context.settingsText(label),
-              onPressed: ready ? () => commands!.setLayout(layout) : null,
+              onPressed:
+                  ready &&
+                      (layout == DafBookLayout.single ||
+                          commands!.spreadsAllowed)
+                  ? () => commands!.setLayout(layout)
+                  : null,
               compact: compact,
             ),
         ],
@@ -2220,8 +2250,53 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         ? DafReaderCommands.forTab(widget.tab)?.nextPage()
         : _scrollToNextLine(state),
   );
-  void _onNavPreviousToc() => _runNavigation(_navigateToPreviousToc);
-  void _onNavNextToc() => _runNavigation(_navigateToNextToc);
+  Future<void> _onNavChapter({required bool forward}) async {
+    final chapters = _chapters;
+    if (chapters == null) return;
+    final commands = DafReaderCommands.forTab(widget.tab);
+    if (commands == null) return;
+    final page = commands.pageLines;
+    final epoch = widget.tab.lines.navigationEpoch.value;
+    final pending = _chapterLines ??= DatabaseLibraryProvider.instance
+        .getAltTocEntriesWithLineIndex(chapters.id, source: chapters.source)
+        .then((rows) => [for (final row in rows) ?row.lineIndex]);
+    final List<int> lines;
+    try {
+      lines = await pending;
+    } catch (error) {
+      if (identical(_chapterLines, pending)) _chapterLines = null;
+      debugPrint('Failed to load chapter navigation: $error');
+      return;
+    }
+    if (!mounted ||
+        !identical(commands, DafReaderCommands.forTab(widget.tab)) ||
+        !listEquals(page, commands.pageLines) ||
+        epoch != widget.tab.lines.navigationEpoch.value) {
+      return;
+    }
+    _runNavigation((state) {
+      if (!state.showFixedPageView) return;
+      _scrollToTocLine(
+        talmudChapterLine(
+          lines,
+          first: page.firstOrNull ?? widget.tab.index,
+          last: page.lastOrNull ?? widget.tab.index,
+          forward: forward,
+        ),
+      );
+    });
+  }
+
+  void _onNavPreviousToc() => _runNavigation(
+    (state) => state.showFixedPageView
+        ? DafReaderCommands.forTab(widget.tab)?.previousDaf()
+        : _navigateToPreviousToc(state),
+  );
+  void _onNavNextToc() => _runNavigation(
+    (state) => state.showFixedPageView
+        ? DafReaderCommands.forTab(widget.tab)?.nextDaf()
+        : _navigateToNextToc(state),
+  );
   void _onNavPreviousTopToc() => _runNavigation(
     (state) => _scrollToTocLine(
       _findPreviousTocIndex(_topLevelTocIndices(state), widget.tab.index),
@@ -2825,10 +2900,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           child: TabBarView(
             controller: tabController,
             children: [
-              NavPanelSearchSlot(
-                index: 0,
-                child: _buildTocViewer(),
-              ),
+              NavPanelSearchSlot(index: 0, child: _buildTocViewer()),
               if (_hasAltTitles)
                 NavPanelSearchSlot(
                   index: 1,
@@ -3145,7 +3217,7 @@ bool _handleGlobalKeyEvent(
 
   // הוספת סימניה
   if (ShortcutHelper.matchesShortcut(event, addBookmarkShortcut)) {
-    _addBookmarkFromKeyboard(context, state, tab.index);
+    _addBookmarkFromKeyboard(context, state, tab);
     return true;
   }
 
@@ -3582,9 +3654,15 @@ Future<void> _dispatchContextMenuShortcut({
 void _addBookmarkFromKeyboard(
   BuildContext context,
   TextBookLoaded state,
-  int index,
+  TextBookTab tab,
 ) async {
-  await addTextSectionBookmark(context, state, index);
+  final anchor = tab.lines.captureAnchor();
+  await addTextSectionBookmark(
+    context,
+    state,
+    anchor?.line ?? tab.index,
+    readingAnchor: anchor,
+  );
 }
 
 /// Helper function to add note from keyboard shortcut

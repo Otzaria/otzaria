@@ -49,13 +49,19 @@ class IntegratedPageFixture {
   late final String path;
   late final Database db;
 
-  void edition(String id, {Map<String, String>? fonts}) {
+  /// [requiredRenderer] נכתב ל-`reviewedArtifact.requiredRenderer`; null משמיט אותו.
+  void edition(
+    String id, {
+    Map<String, String>? fonts,
+    String? requiredRenderer = '0.9.0',
+  }) {
     db.execute('INSERT INTO fixed_page_edition VALUES(?,?,1,?,?,?)', [
       id,
       id,
       jsonEncode({
         'recipe': {'generator': 'v1', 'fonts': ?fonts},
         'books': [101, 102, 103],
+        'reviewedArtifact': {'requiredRenderer': ?requiredRenderer},
       }),
       'input-1',
       'input-1',
@@ -174,6 +180,15 @@ class IntegratedPageFixture {
     expectedHash ??
         index.hashes[DafSourceCoverage.pageKey(ref.tract, ref.page)]!,
   );
+
+  /// מחליף את גרסת המצייר שהמהדורות דורשות; null מוחק את הערך.
+  void setRequiredRenderer(Object? version) => db.execute(
+    version == null
+        ? "UPDATE fixed_page_edition SET recipeJson=json_remove(recipeJson,'\$.reviewedArtifact.requiredRenderer')"
+        : "UPDATE fixed_page_edition SET recipeJson=json_set(recipeJson,'\$.reviewedArtifact.requiredRenderer',?)",
+    [?version],
+  );
+
   void close() {
     db.dispose();
     directory.deleteSync(recursive: true);

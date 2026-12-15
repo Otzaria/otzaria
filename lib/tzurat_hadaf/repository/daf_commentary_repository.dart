@@ -9,6 +9,9 @@ import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/widgets/commentary/links_list_view.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
+import 'daf_selection_sources.dart';
+import 'daf_source_coverage.dart';
+
 typedef DafResolvedSource = ({TextBook book, int line});
 typedef DafExactLinkLoader = Future<List<Link>> Function(
   TextBook book,
@@ -28,11 +31,13 @@ class DafCommentaryRepository {
     DafSourceResolver? resolve,
     DafExactLinkLoader? loadExact,
   }) : _resolve = resolve ?? resolveOfficialSource,
-       _loadExact = loadExact ?? loadOfficialExact;
+       _loadExact = loadExact ?? loadOfficialExact,
+       _usesOfficialLibrary = resolve == null && loadExact == null;
   final TextBookRepository repository;
   final TextBook mainBook;
   final DafSourceResolver _resolve;
   final DafExactLinkLoader _loadExact;
+  final bool _usesOfficialLibrary;
 
   static Future<DafResolvedSource?> resolveOfficialSource(
     DafTextSource source, {
@@ -40,30 +45,56 @@ class DafCommentaryRepository {
   }) async {
     final repo = officialRepository ?? SqliteDataProvider.instance.repository;
     final title = source.title;
-    if (repo == null || title == null || title.isEmpty || source.ref.isEmpty) {
+    if (repo == null || title == null || title.isEmpty) {
       return null;
     }
-    final db = await repo.database.database;
-    final books = db.select(
-      'SELECT DISTINCT b.id AS id FROM book b JOIN line l ON l.bookId=b.id WHERE b.title=? AND l.heRef=? LIMIT 2',
-      [title, source.ref],
-    );
-    if (books.length != 1) return null;
-    final bookId = books.single['id'] as int;
+    final assertVersion = await repo.captureDataVersion();
+    int bookId;
     int? line;
-    if (source.lineIndex != null &&
-        await repo.getLineHeRef(bookId, source.lineIndex!) == source.ref) {
+    if (source is DafCoveredTextSource) {
+      // זהות מפורשת מהמניפסט: לעולם לא לחפש שוב לפי שם או ref.
+      bookId = source.bookId;
       line = source.lineIndex;
-    } else {
-      final rows = db.select(
-        'SELECT lineIndex FROM line WHERE bookId = ? AND heRef = ? LIMIT 2',
-        [bookId, source.ref],
+      if (line == null ||
+          line < source.covered.firstLine ||
+          line > source.covered.lastLine) {
+        return null;
+      }
+      await resolveDafSourceProtection(
+        source.covered,
+        officialRepository: repo,
       );
-      if (rows.length == 1) line = rows.single['lineIndex'] as int;
+      if ((await repo.getLineHeRef(bookId, line) ?? '') != source.ref) {
+        return null;
+      }
+    } else {
+      if (source.ref.isEmpty) return null;
+      final db = await repo.database.database;
+      final books = db.select(
+        'SELECT DISTINCT b.id AS id FROM book b JOIN line l ON l.bookId=b.id WHERE b.title=? AND l.heRef=? LIMIT 2',
+        [title, source.ref],
+      );
+      if (books.length != 1) return null;
+      bookId = books.single['id'] as int;
+      if (source.lineIndex != null &&
+          await repo.getLineHeRef(bookId, source.lineIndex!) == source.ref) {
+        line = source.lineIndex;
+      } else {
+        final rows = db.select(
+          'SELECT lineIndex FROM line WHERE bookId = ? AND heRef = ? LIMIT 2',
+          [bookId, source.ref],
+        );
+        if (rows.length == 1) line = rows.single['lineIndex'] as int;
+      }
     }
     if (line == null) return null;
     final record = await repo.getBook(bookId);
     if (record == null || record.title != title) return null;
+    assertVersion();
+    if (officialRepository == null &&
+        !identical(SqliteDataProvider.instance.repository, repo)) {
+      return null;
+    }
     return (
       book: TextBook(
         id: record.id,
@@ -100,6 +131,9 @@ class DafCommentaryRepository {
 
   Future<List<Link>> segment(List<DafTextSource> sources) async {
     if (sources.isEmpty) throw StateError('No exact source address');
+    final assertVersion = _usesOfficialLibrary
+        ? await captureDafLibraryVersion()
+        : null;
     final grouped =
         <
           (String, int?, int?, String?, String),
@@ -107,22 +141,21 @@ class DafCommentaryRepository {
         >{};
     for (final source in sources) {
       final resolved = await _resolve(source);
+      assertVersion?.call();
       if (resolved == null) throw StateError('Source address unavailable');
-      final group = grouped.putIfAbsent(
-        (
-          resolved.book.source.wireKey,
-          resolved.book.id,
-          resolved.book.categoryId,
-          resolved.book.fileType,
-          resolved.book.title,
-        ),
-        () => (book: resolved.book, lines: <int>{}),
-      );
+      final group = grouped.putIfAbsent((
+        resolved.book.source.wireKey,
+        resolved.book.id,
+        resolved.book.categoryId,
+        resolved.book.fileType,
+        resolved.book.title,
+      ), () => (book: resolved.book, lines: <int>{}));
       group.lines.add(resolved.line);
     }
     final result = <Link>[];
     for (final group in grouped.values) {
       result.addAll(await _load(group.book, group.lines.toList(), exact: true));
+      assertVersion?.call();
     }
     return dedupeLinksByTarget(result);
   }
