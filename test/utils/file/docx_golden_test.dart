@@ -97,6 +97,16 @@ void main() {
   });
 
   group('אינווריאנטים של הפלט', () {
+    test('המרה חוזרת דטרמיניסטית', () {
+      for (final entry in scenarios.entries) {
+        expect(
+          docxToText(entry.value, title),
+          docxToText(entry.value, title),
+          reason: entry.key,
+        );
+      }
+    });
+
     test('הכותרת עוברת escape ואינה שוברת את ה-HTML', () {
       final out = docxToText(scenarios['plain text']!, 'א<b>&');
       expect(out.split('\n').first, '<h1>א&lt;b&gt;&amp;</h1>');
