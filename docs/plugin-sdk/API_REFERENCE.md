@@ -48,6 +48,7 @@
 | `library.getBookDetails` | ✓ | ✓ | ✓ | ✓ |
 | `library.listRecentBooks` | ✓ | ✓ | ✓ | ✓ |
 | `library.getTree` | ✓ | ✓ | ✓ | ✓ |
+| `library.getBooksPage` | ✓ | ✓ | ✓ | ✓ |
 | `library.openBookFile` | קלט | קלט | קלט | קלט |
 | `reader.openBook` | קלט | קלט | קלט | קלט |
 | `reader.openBookAtRef` | קלט | קלט | קלט | קלט |
@@ -289,6 +290,7 @@ if (response.success) {
 | `library.listBookAltStructures` | 0.9.96 |
 | `library.getBookAltToc` | 0.9.96 |
 | `library.getTree` | 0.9.93 |
+| `library.getBooksPage` | 0.9.99 |
 | `library.openBookFile` | 0.9.98 |
 | `library.getCommentators` | 0.9.97 |
 | `library.getLinks` | 0.9.97 |
@@ -1072,6 +1074,40 @@ const { data } = await Otzaria.call('library.listAttachedDatabases');
 
 הערכים הם מהבדיקה האחרונה. כשאין מצב עדכון שמור התואם למסד ולגרסה הרשומים, מוחזר `null` (המצב אינו ידוע).
 כל קריאה מקבלת צילום חדש של המצב באותו רגע; אין כאן פעולה לצירוף, עדכון או הסרת מסד.
+
+### `library.getBooksPage`
+**הרשאה:** `library.books.read` · **מגרסה:** 0.9.99
+
+קריאת ספרי העץ במנות, גם כשאלפי ספרים מאותו סוג נמצאים באותה תיקייה.
+כל רשומה מכילה את שדות הספר של `library.getTree` ואת `categoryPath`,
+נתיב הקטגוריה בעץ. הסינון לפי `source` מתייחס למקור של הספר עצמו,
+כך שגם ספרים אישיים שמשולבים במדפים רשמיים נכללים בתוצאה.
+
+```javascript
+let cursor = null;
+do {
+  const args = { source: 'user', limit: 200, cursor };
+  let result = await Otzaria.call('library.getBooksPage', args);
+  for (let i = 0; i < 3 && result.error?.code === 'error.rate_limited'; i++) {
+    await new Promise(resolve => setTimeout(resolve, 50 * (i + 1)));
+    result = await Otzaria.call('library.getBooksPage', args);
+  }
+  const { success, data, error } = result;
+  if (!success) throw new Error(error.message);
+  for (const book of data.books) console.log(book.title, book.categoryPath);
+  cursor = data.nextCursor;
+} while (cursor !== null);
+```
+
+- השמטת `source` מחזירה את כל מקורות העץ. אפשר לבחור `user` (אישי),
+  `library` (רשמי), `attached` (מסד מצורף) או `external` (חיצוני).
+- `limit` הוא מספר שלם בין 1 ל־500. ברירת המחדל היא 200. מגבלת הגודל
+  של 256 KiB לתשובת JSON עשויה לקצר מנה. רק `nextCursor: null` מציין סיום.
+  רשומה בודדת שחורגת מהתקציב מחזירה `error.payload_too_large`.
+- שולחים את הסמן כפי שהתקבל, עם אותו `source`. סמן שגוי, שינוי מקור או
+  החלפת הספרייה מחזירים `error.invalid_params`. אם הספרייה התחלפה, מתחילים
+  מחדש ומשליכים את המנות החלקיות. תוסף ששומר מטמון יחליף אותו רק בסיום.
+- גרסאות קודמות מחזירות `error.unknown_method`. אין שינוי ב־`library.getTree`.
 
 ### `library.getTree`
 **הרשאה:** `library.books.read`

@@ -137,6 +137,11 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     '0.9.93',
     hasPermissionHint: true,
   ),
+  'library.getBooksPage': PluginApiMethod(
+    'library.books.read',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
   'library.getBookContent': PluginApiMethod(
     'library.content.read',
     '0.9.89',

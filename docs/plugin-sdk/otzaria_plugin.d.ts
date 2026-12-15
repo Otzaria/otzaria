@@ -2770,6 +2770,27 @@ export type PickUserFileResult =
       access?: 'read' | 'readwrite';
     } & UserFileHandle);
 
+/** קריאה מדורגת של ספרי העץ, כולל ספרים אישיים (מ-0.9.99). */
+export interface LibraryBooksPageArgs {
+  /** כל המקורות כברירת מחדל. לספרים אישיים בלבד יש לבחור user. */
+  source?: NonNullable<BookMeta['source']>;
+  /** מספר שלם בין 1 ל-500. ברירת מחדל 200. */
+  limit?: number;
+  /** מהמנה הקודמת של אותו קטלוג ומקור. */
+  cursor?: string | null;
+}
+
+export interface LibraryBooksPage {
+  books: (Omit<BookMeta, 'topics'> & {
+    bookUid: string;
+    categoryPath: string;
+    author?: string;
+    topics?: string;
+  })[];
+  /** null מציין את סוף הרשימה גם אם המנה האחרונה מלאה. */
+  nextCursor: string | null;
+}
+
 /** ארגומנטים ל-`library.getTree`. */
 export interface LibraryTreeArgs {
   /** צמצום לתת-קטגוריה, למשל `'/תנך/ראשונים'`. ברירת מחדל: כל הספרייה. */
@@ -3131,6 +3152,7 @@ export type OtzariaMethod =
   | 'library.getBookProtections'
   | 'library.resolveBooks'
   | 'library.resolveCategoryPaths'
+  | 'library.getBooksPage'
   | 'library.getTree'
   | 'library.listRecentBooks'
   | 'library.listAttachedDatabases'
@@ -3447,6 +3469,12 @@ export interface OtzariaGlobal {
   call(
     method: 'library.listAttachedDatabases'
   ): Promise<OtzariaResponse<AttachedDatabaseMetadata[]>>;
+
+  /** מנה של רשומות ספרים עם נתיבי הקטגוריות שלהן. */
+  call(
+    method: 'library.getBooksPage',
+    payload?: LibraryBooksPageArgs
+  ): Promise<OtzariaResponse<LibraryBooksPage>>;
 
   /** עץ הספרייה; עם `types` — תת-עץ גזום. `null` כש-`path` לא נמצא. */
   call(
