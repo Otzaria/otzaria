@@ -48,7 +48,7 @@ void main() {
     bloc.add(UpdateDistanceWithoutSearch(7));
     bloc.add(SetSearchModeWithoutSearch(SearchMode.fuzzy));
 
-    expect((await fuzzyState).configuration.distance, lessThanOrEqualTo(2));
+    expect((await fuzzyState).configuration.distance, kMaxFuzzyDistance);
   });
 
   test('תצורה מקורבת משוחזרת מצטמצמת לטווח שהמנוע מכבד', () {
