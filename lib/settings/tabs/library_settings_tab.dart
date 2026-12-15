@@ -46,7 +46,6 @@ import 'package:path/path.dart' as p;
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/utils/file/open_in_file_manager.dart';
 
-/// טאב הגדרות ספרייה
 /// כרטיס מיקום האחסון (כרטיס SD) קיים רק ב-Android.
 bool _androidStorageShown(BuildContext _) => Platform.isAndroid;
 
@@ -54,6 +53,7 @@ bool _androidStorageShown(BuildContext _) => Platform.isAndroid;
 bool _customFoldersShown(BuildContext _) =>
     !(Platform.isAndroid || Platform.isIOS);
 
+/// טאב הגדרות ספרייה
 class LibrarySettingsTab extends StatefulWidget {
   const LibrarySettingsTab({super.key});
 
