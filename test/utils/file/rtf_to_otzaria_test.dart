@@ -171,6 +171,8 @@ void main() {
 
     test('פרמטר 0 מכבה, היעדר פרמטר מדליק', () {
       expect(_convert(_doc(r'\b0 רגיל\par')), isNot(contains('<b>')));
+      // \b0 באמצע מכבה רק את המשך הרצף, ו-\b בלי פרמטר מדליק.
+      expect(_convert(_doc(r'\b א\b0 ב\par')), contains('<b>א</b>ב'));
     });
   });
 
