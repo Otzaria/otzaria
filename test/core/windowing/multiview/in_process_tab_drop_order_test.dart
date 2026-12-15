@@ -261,7 +261,7 @@ void main() {
     received!.dispose();
     state.drag.dispose();
     state.dropIndex.dispose();
-    expect(json['pluginRestoreState'], isNotNull);
+    expect(json['pluginRestoreState'], contains('content'));
   });
 
   test('יעד שדוחה העברה משאיר את מצב התוסף במקור', () async {
