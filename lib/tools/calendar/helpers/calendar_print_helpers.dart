@@ -257,7 +257,7 @@ pw.Widget _eventLine(
           height: font.lineHeight(size),
           color: CalendarPrintPalette.eventColor(event.displayColorIndex),
         ),
-        pw.SizedBox(width: 3),
+        pw.SizedBox(width: 4),
         pw.Expanded(child: text),
       ],
     ),
@@ -730,7 +730,7 @@ pw.Widget _yearLegend(_CalendarText font, bool includeEvents) {
     child: pw.Row(
       children: [
         pw.Container(width: 6, height: 6, color: color),
-        pw.SizedBox(width: 3),
+        pw.SizedBox(width: 4),
         pw.Expanded(
           child: font(text, 7.5, color: CalendarPrintPalette.muted),
         ),
