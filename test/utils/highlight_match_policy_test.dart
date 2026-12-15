@@ -108,14 +108,18 @@ Future<void> main() async {
           ),
           isEmpty,
         );
+        final ranges = computeHighlightRanges(
+          onlyOneWord,
+          'תדע תדע זרעך',
+          matchPolicy: policy,
+          isSearchResultLine: true,
+        );
         expect(
-          computeHighlightRanges(
-            onlyOneWord,
-            'תדע תדע זרעך',
-            matchPolicy: policy,
-            isSearchResultLine: true,
-          ),
-          isNotEmpty,
+          [
+            for (final range in ranges)
+              onlyOneWord.substring(range[0], range[1]),
+          ],
+          ['תדע'],
         );
       });
 
