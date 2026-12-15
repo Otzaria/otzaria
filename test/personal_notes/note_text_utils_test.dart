@@ -137,7 +137,7 @@ void main() {
     test('קוצץ תוצאה ארוכה מ-100 תווים', () {
       final longLine = List.filled(5, 'א' * 30).join(' ');
       final text = extractDisplayTextFromLine(longLine, maxWords: 5);
-      expect(text.length, lessThanOrEqualTo(100));
+      expect(text, longLine.substring(0, 100).trim());
     });
 
     test('שורה ריקה מחזירה מחרוזת ריקה', () {
