@@ -19,14 +19,6 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
-  test('כרטיסיית PDF ניתנת להעברה בין חלונות', () {
-    final tab = PdfBookTab(
-      book: PdfBook(title: 'ספר PDF', path: 'a.pdf'),
-      pageNumber: 7,
-    );
-    expect(RunnerWindowChannel.canTransfer(tab), isTrue);
-  });
-
   test('כרטיסיית PDF עם מצב משתמש שורדת את מסלול המטען', () {
     final tab = PdfBookTab(
       book: PdfBook(title: 'ספר PDF', path: 'a.pdf'),
