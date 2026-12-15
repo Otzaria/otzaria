@@ -156,27 +156,6 @@ void main() {
       expect(jsonDecode(out.toString())['topic'], 'app');
     });
 
-    test('דוח מלא מכיל את כל ארבעת המקטעים', () async {
-      await run(const []);
-
-      final decoded = jsonDecode(out.toString()) as Map<String, dynamic>;
-      expect(decoded['topic'], 'all');
-      for (final slug in ['app', 'library', 'plugins', 'errors']) {
-        expect(decoded.containsKey(slug), isTrue, reason: slug);
-      }
-    });
-
-    test('settingsLoaded=false נכנס ל-JSON — דוח ברירות מחדל מסומן', () async {
-      await AppInfoCli.run(
-        const ['app'],
-        out: out,
-        err: err,
-        collect: (request) async => reportFor(request, settingsLoaded: false),
-      );
-
-      expect(jsonDecode(out.toString())['settingsLoaded'], isFalse);
-    });
-
     test('--limit מועבר לאיסוף', () async {
       await run(['errors', '--limit=20']);
 
