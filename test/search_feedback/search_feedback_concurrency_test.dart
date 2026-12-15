@@ -103,7 +103,7 @@ void main() {
       segmentEvents: 2,
     );
     await reader.load();
-    expect(reader.eventCount, lessThanOrEqualTo(4));
+    expect(reader.eventCount, inInclusiveRange(1, 4));
   });
   for (final platform in ['android', 'ios']) {
     test(
