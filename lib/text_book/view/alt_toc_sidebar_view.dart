@@ -878,6 +878,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     bool toggle = false,
   }) async {
     if (structureId == kDibburimStructureId) {
+      if (toggle) _toggleEntryExpanded(entry.id);
       await _scrollToLine(dibburimLineIndex(entry.id));
       return;
     }

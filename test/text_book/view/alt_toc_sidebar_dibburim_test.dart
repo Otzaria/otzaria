@@ -54,6 +54,7 @@ Future<_TestTextBookBloc> _pumpSidebar(
   required List<TocEntry> toc,
   required Map<int, String> dibburim,
   required List<int> visibleIndices,
+  LineScrollController? lines,
 }) async {
   final bloc = _TestTextBookBloc(
     _loadedState(toc: toc, visibleIndices: visibleIndices),
@@ -73,7 +74,7 @@ Future<_TestTextBookBloc> _pumpSidebar(
               child: AltTocSidebarView(
                 book: TextBook(title: 'ספר בדיקה'),
                 closeLeftPaneCallback: () {},
-                lines: LineScrollController(),
+                lines: lines ?? LineScrollController(),
                 dibburim: dibburim,
                 tableOfContents: toc,
               ),
@@ -210,6 +211,34 @@ void main() {
     expect(find.text('ואם יש לו צורת…'), findsOneWidget);
     expect(find.textContaining('רחב'), findsNothing);
   });
+
+  // "לחיצה פותחת ועוברת; לחיצה על פתוח סוגרת ועוברת" (Nathaniel-260, #7282).
+  testWidgets(
+    'לחיצה על דף עם דיבורים פותחת וסוגרת אותו ומנווטת (issue #7282)',
+    (
+      tester,
+    ) async {
+      final lines = LineScrollController();
+      await _pumpSidebar(
+        tester,
+        toc: _toc(),
+        dibburim: {2: 'אמר רבא', 8: 'תנן'},
+        visibleIndices: const [10],
+        lines: lines,
+      );
+      final epoch = lines.navigationEpoch.value;
+
+      await tester.tap(find.text('דף ב.'));
+      await tester.pumpAndSettle();
+      expect(find.text('אמר רבא'), findsOneWidget);
+      expect(lines.navigationEpoch.value, epoch + 1);
+
+      await tester.tap(find.text('דף ב.'));
+      await tester.pumpAndSettle();
+      expect(find.text('אמר רבא'), findsNothing);
+      expect(lines.navigationEpoch.value, epoch + 2);
+    },
+  );
 
   testWidgets('בלי דיבורים — הלשונית ריקה כמו קודם', (tester) async {
     await _pumpSidebar(
