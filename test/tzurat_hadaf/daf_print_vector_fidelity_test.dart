@@ -21,7 +21,8 @@ List<File> _fixtures() => [
   ])
     if (Directory(dir).existsSync())
       ...Directory(dir).listSync().whereType<File>().where(
-        (f) => f.path.endsWith('.json'),
+        (f) =>
+            f.path.endsWith('.json') && !f.path.endsWith('_source_lines.json'),
       ),
 ];
 
