@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/tools/tikkun_korim/engine/stam_width_model.dart';
 import 'package:otzaria/tools/tikkun_korim/models/tikkun_models.dart';
 import 'package:otzaria/tools/tikkun_korim/settings/tikkun_settings.dart';
 import 'package:otzaria/tools/tikkun_korim/view/tikkun_render_metrics.dart';
@@ -112,10 +113,25 @@ void main() {
     );
     await _pump(tester, line);
 
-    final wide = tester
+    final metrics = TikkunRenderMetrics.forWidth(
+      _surface.width,
+      const TikkunSettings(),
+      lineWidthEm: kTestLineWidthEm,
+    );
+    final columnWidth =
+        (_surface.width - metrics.markersWidth - metrics.columnGap * 2) / 2;
+    final contentWidth = columnWidth - metrics.em(0.5) * 2;
+    final widths = tester
         .widgetList<SizedBox>(find.byType(SizedBox))
-        .where((b) => b.width != null && b.width! > 200);
-    expect(wide, isNotEmpty);
+        .map((b) => b.width)
+        .whereType<double>();
+    expect(
+      widths.any(
+        (w) => (w - contentWidth * kTikkunBigGapFraction).abs() < 0.01,
+      ),
+      isTrue,
+      reason: 'רווח הפתיחה הוא $kTikkunBigGapFraction מרוחב תוכן הטור',
+    );
   });
 
   testWidgets('הסתרת קווי ההפרדה מבטלת את הגבול התחתון', (tester) async {
