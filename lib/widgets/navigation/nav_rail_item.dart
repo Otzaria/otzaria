@@ -136,9 +136,7 @@ class NavRailItem extends StatelessWidget {
         message: tooltip!,
         preferBelow: false,
         textAlign: confineToRail ? TextAlign.center : null,
-        constraints: confineToRail
-            ? BoxConstraints(maxWidth: railWidth - AppTokens.spaceXS)
-            : null,
+        constraints: confineToRail ? BoxConstraints(maxWidth: railWidth) : null,
         // השוליים והריפוד הרגילים השאירו לטקסט 16px בסרגל המצומצם, והקיצור
         // נשבר תו אחר תו (#7333). גודל bodySmall (12, ברירת המחדל של Flutter
         // בדסקטופ), כדי שהקיצור יישבר לכל היותר לשלוש שורות ולא יגיע לשכנים.
