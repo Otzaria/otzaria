@@ -341,6 +341,38 @@ void main() {
       expect(registry.getAll().single.$1, 'second');
     });
 
+    group('סדר יציב בסגירה ופתיחה של מופע (issue #4720)', () {
+      const a = PluginToolbarItem(id: 'a', title: 'A', icon: 'apps_24_regular');
+      const b = PluginToolbarItem(id: 'b', title: 'B', icon: 'apps_24_regular');
+      List<String> order() => [
+        for (final record in registry.getAll()) '${record.$1}/${record.$2.id}',
+      ];
+
+      test('פקד של מופע שנסגר ונפתח חוזר למקומו', () {
+        registry.register('alpha', a, instanceId: 'tab-1');
+        registry.register('beta', b, instanceId: 'tab-2');
+        expect(order(), ['alpha/a', 'beta/b']);
+
+        registry.removeInstance((pluginId: 'alpha', instanceId: 'tab-1'));
+        expect(order(), ['beta/b']);
+        registry.register('alpha', a, instanceId: 'tab-3');
+        expect(order(), ['alpha/a', 'beta/b']);
+
+        // פקד חדש נוסף בסוף בלי להזיז את הקיימים.
+        registry.register('gamma', a, instanceId: 'tab-4');
+        expect(order(), ['alpha/a', 'beta/b', 'gamma/a']);
+      });
+
+      test('המקום נשמר גם כשלא נבנה סרגל בין הסגירה לפתיחה', () {
+        registry.register('alpha', a, instanceId: 'tab-1');
+        registry.register('beta', b, instanceId: 'tab-2');
+        registry.removeInstance((pluginId: 'alpha', instanceId: 'tab-1'));
+        registry.register('alpha', a, instanceId: 'tab-3');
+
+        expect(order(), ['alpha/a', 'beta/b']);
+      });
+    });
+
     test('מחליף ומסתיר קבוצת פקדים בהתראה אטומית אחת', () {
       const managedIds = {'default', 'editions'};
       registry.replaceManagedItems(
