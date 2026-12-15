@@ -357,92 +357,78 @@ Future<void> main() async {
   });
 
   group('SearchEngineGateway', () {
-    test('search מפנה לפונקציה המתאימה לפי מצב החיפוש', () async {
-      final engine = _RecordingSearchEngineOperations();
-      const gateway = SearchEngineGateway();
+    const gateway = SearchEngineGateway();
 
-      await gateway.search(engine, _request(SearchMode.exact));
-      await gateway.search(engine, _request(SearchMode.advanced));
-      await gateway.search(engine, _request(SearchMode.fuzzy));
+    final routes =
+        <
+          (
+            String,
+            Future<Object?> Function(
+              SearchEngineOperations engine,
+              SearchEngineRequest request,
+            ),
+            List<_EngineCall>,
+          )
+        >[
+          (
+            'search',
+            gateway.search,
+            [
+              _EngineCall.searchExact,
+              _EngineCall.searchAdvanced,
+              _EngineCall.searchFuzzy,
+            ],
+          ),
+          (
+            'searchAndCount',
+            gateway.searchAndCount,
+            [
+              _EngineCall.searchAndCountExact,
+              _EngineCall.searchAndCountAdvanced,
+              _EngineCall.searchAndCountFuzzy,
+            ],
+          ),
+          (
+            'count',
+            gateway.count,
+            [
+              _EngineCall.countExact,
+              _EngineCall.countAdvanced,
+              _EngineCall.countFuzzy,
+            ],
+          ),
+          (
+            'countByBook',
+            gateway.countByBook,
+            [
+              _EngineCall.countByBookExact,
+              _EngineCall.countByBookAdvanced,
+              _EngineCall.countByBookFuzzy,
+            ],
+          ),
+          (
+            'getFacetCounts',
+            (engine, request) =>
+                gateway.getFacetCounts(engine, request, facetPrefix: '/'),
+            [
+              _EngineCall.getFacetCountsExact,
+              _EngineCall.getFacetCountsAdvanced,
+              _EngineCall.getFacetCountsFuzzy,
+            ],
+          ),
+        ];
 
-      expect(engine.calls, [
-        _EngineCall.searchExact,
-        _EngineCall.searchAdvanced,
-        _EngineCall.searchFuzzy,
-      ]);
-    });
+    for (final (name, invoke, expectedCalls) in routes) {
+      test('$name מפנה לפי מצב החיפוש', () async {
+        final engine = _RecordingSearchEngineOperations();
 
-    test('searchAndCount מפנה לפי מצב החיפוש', () async {
-      final engine = _RecordingSearchEngineOperations();
-      const gateway = SearchEngineGateway();
+        await invoke(engine, _request(SearchMode.exact));
+        await invoke(engine, _request(SearchMode.advanced));
+        await invoke(engine, _request(SearchMode.fuzzy));
 
-      await gateway.searchAndCount(engine, _request(SearchMode.exact));
-      await gateway.searchAndCount(engine, _request(SearchMode.advanced));
-      await gateway.searchAndCount(engine, _request(SearchMode.fuzzy));
-
-      expect(engine.calls, [
-        _EngineCall.searchAndCountExact,
-        _EngineCall.searchAndCountAdvanced,
-        _EngineCall.searchAndCountFuzzy,
-      ]);
-    });
-
-    test('count מפנה לפי מצב החיפוש', () async {
-      final engine = _RecordingSearchEngineOperations();
-      const gateway = SearchEngineGateway();
-
-      await gateway.count(engine, _request(SearchMode.exact));
-      await gateway.count(engine, _request(SearchMode.advanced));
-      await gateway.count(engine, _request(SearchMode.fuzzy));
-
-      expect(engine.calls, [
-        _EngineCall.countExact,
-        _EngineCall.countAdvanced,
-        _EngineCall.countFuzzy,
-      ]);
-    });
-
-    test('countByBook מפנה לפי מצב החיפוש', () async {
-      final engine = _RecordingSearchEngineOperations();
-      const gateway = SearchEngineGateway();
-
-      await gateway.countByBook(engine, _request(SearchMode.exact));
-      await gateway.countByBook(engine, _request(SearchMode.advanced));
-      await gateway.countByBook(engine, _request(SearchMode.fuzzy));
-
-      expect(engine.calls, [
-        _EngineCall.countByBookExact,
-        _EngineCall.countByBookAdvanced,
-        _EngineCall.countByBookFuzzy,
-      ]);
-    });
-
-    test('getFacetCounts מפנה לפי מצב החיפוש', () async {
-      final engine = _RecordingSearchEngineOperations();
-      const gateway = SearchEngineGateway();
-
-      await gateway.getFacetCounts(
-        engine,
-        _request(SearchMode.exact),
-        facetPrefix: '/',
-      );
-      await gateway.getFacetCounts(
-        engine,
-        _request(SearchMode.advanced),
-        facetPrefix: '/',
-      );
-      await gateway.getFacetCounts(
-        engine,
-        _request(SearchMode.fuzzy),
-        facetPrefix: '/',
-      );
-
-      expect(engine.calls, [
-        _EngineCall.getFacetCountsExact,
-        _EngineCall.getFacetCountsAdvanced,
-        _EngineCall.getFacetCountsFuzzy,
-      ]);
-    });
+        expect(engine.calls, expectedCalls);
+      });
+    }
   });
 }
 
