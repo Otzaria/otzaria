@@ -19,15 +19,25 @@ import '../app_report_test_fakes.dart';
 
 /// שירות שהשליחה בו נתקעת עד שהבדיקה משחררת אותה — כמו שרת איטי.
 class _SlowAppReportService extends FakeAppReportService {
-  _SlowAppReportService({this.fail = false});
+  _SlowAppReportService({this.fail = false, this.queue = false});
 
   final bool fail;
+
+  /// כשל זמני (429/timeout): השירות האמיתי שומר את הדיווח בתור
+  /// (app_report_service_test: '429 נשמר בתור', 'timeout נשמר בתור').
+  final bool queue;
   final release = Completer<void>();
 
   @override
   Future<AppReportDeliveryResult> send(AppReport report) async {
     sent.add(report);
     await release.future;
+    if (queue) {
+      return AppReportDeliveryResult(
+        status: AppReportDeliveryStatus.queued,
+        report: report,
+      );
+    }
     return fail
         ? AppReportDeliveryResult(
             status: AppReportDeliveryStatus.failed,
@@ -149,6 +159,7 @@ void main() {
       () =>
           find.byType(SnackBar).evaluate().isNotEmpty ||
           find.textContaining('תודה').evaluate().isNotEmpty ||
+          find.textContaining('נשמר בתור').evaluate().isNotEmpty ||
           find
               .text(ReportMessages.reportRejectedPreserved)
               .evaluate()
@@ -221,4 +232,22 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     },
   );
+
+  testWidgets('כשל זמני בשליחה ברקע: הדיווח בתור, והודעה אחת על כך', (
+    tester,
+  ) async {
+    final service = _SlowAppReportService(queue: true);
+    await openAndSend(tester, service);
+
+    await closeWhileSending(tester);
+    expect(find.byType(AppReportDialog), findsNothing);
+
+    await finish(tester, service);
+    expect(service.sent, hasLength(1));
+    expect(find.textContaining('נשמר בתור'), findsOneWidget);
+    expect(find.text('open'), findsOneWidget);
+
+    UiSnack.hide();
+    await tester.pump(const Duration(seconds: 5));
+  });
 }
