@@ -39,7 +39,7 @@ void main() {
   late _Tour tour;
   late ManagedUpdateScope update;
   var checks = 0;
-  var now = DateTime(2026, 12, 14, 9);
+  var now = DateTime.now();
 
   // הגרסה המותקנת היא גם האחרונה — "מעודכן", ובלי בקשות מעבר להפניה.
   final client = MockClient((request) async {
@@ -56,7 +56,9 @@ void main() {
 
   setUp(() async {
     checks = 0;
-    now = DateTime(2026, 12, 14, 9);
+    // שעון אמיתי: הבדיקה בעלייה נמדדת מול DateTime.now(), ותאריך קבוע היה
+    // מכשיל את בדיקת התדירות השבועית שבוע אחרי שנכתבה.
+    now = DateTime.now();
     updateCheckNow = () => now;
     isolatedTemp = Directory.systemTemp.createTempSync('otzaria-resume-test-');
     await Settings.init(cacheProvider: MemoryCacheProvider());
