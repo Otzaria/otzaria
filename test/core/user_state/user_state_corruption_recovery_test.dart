@@ -207,6 +207,24 @@ void main() {
     expect(asideFiles(), isNotEmpty);
   });
 
+  test('מחיקה ועדכון בתור על אינדקס פגום רצים שוב על המסד המשוחזר', () async {
+    final seed = PendingReportStore(database: UserStateDatabase.openAt(path));
+    final deleted = await seed.add('test', {'n': 1});
+    final updated = await seed.add('test', {'n': 2});
+    await seed.add('test', {'n': 3});
+    seed.database.close();
+    _corruptRootPage(path, 'pending_reports_kind');
+
+    db = UserStateDatabase.openAt(path);
+    final store = PendingReportStore(database: db);
+    await store.deleteIds([deleted]);
+    await store.updatePayload(updated, {'n': 20});
+
+    final rows = await store.listByKind('test');
+    expect(rows.map((r) => r.payload['n']), [20, 3]);
+    expect(asideFiles(), isNotEmpty);
+  });
+
   test('שחזור שומר את מזהי הדיווחים שכבר הוקצו', () async {
     final seed = UserStateDatabase.openAt(path);
     final reports = PendingReportStore(database: seed);

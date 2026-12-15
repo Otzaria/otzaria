@@ -321,15 +321,22 @@ class PendingReportStore {
     Map<String, dynamic> payload, {
     String? kind,
     String? expectedPayloadId,
-  }) async {
-    final db = await _database.database;
-    db.execute(
-      'UPDATE pending_reports SET payload_json = ?'
-      '${kind == null ? '' : ', kind = ?'} WHERE id = ?'
-      '${expectedPayloadId == null ? '' : _payloadIdPredicate}',
-      [jsonEncode(payload), ?kind, id, ?expectedPayloadId],
-    );
-  }
+  }) => _execute(
+    'UPDATE pending_reports SET payload_json = ?'
+    '${kind == null ? '' : ', kind = ?'} WHERE id = ?'
+    '${expectedPayloadId == null ? '' : _payloadIdPredicate}',
+    [jsonEncode(payload), ?kind, id, ?expectedPayloadId],
+  );
+
+  /// כתיבה בתור הכתיבות ב-isolate, כמו [add]: על החיבור הראשי היא תקעה את
+  /// ה-UI כשהדיסק איטי (#7517).
+  Future<void> _execute(String sql, List<Object?> args) =>
+      _database.runInWriteQueue(
+        (_) => _database.runOnWriteConnection(_executor(sql, args)),
+      );
+
+  static void Function(Database) _executor(String sql, List<Object?> args) =>
+      (db) => db.execute(sql, args);
 
   Future<int> countByKind(String kind, {String? additionalKind}) => _select(
     'SELECT COUNT(*) FROM pending_reports WHERE ${_kindPredicate(additionalKind)}',
@@ -392,34 +399,28 @@ class PendingReportStore {
   }) async {
     final list = ids.toList();
     if (list.isEmpty) return;
-    final db = await _database.database;
     final placeholders = List.filled(list.length, '?').join(',');
-    db.execute(
+    await _execute(
       'DELETE FROM pending_reports WHERE id IN ($placeholders)'
       '${expectedPayloadId == null ? '' : _payloadIdPredicate}',
       [...list, ?expectedPayloadId],
     );
   }
 
-  Future<void> deleteAllOfKind(String kind, {String? additionalKind}) async {
-    final db = await _database.database;
-    db.execute(
-      'DELETE FROM pending_reports WHERE ${_kindPredicate(additionalKind)}',
-      [kind, ?additionalKind],
-    );
-  }
+  Future<void> deleteAllOfKind(String kind, {String? additionalKind}) =>
+      _execute(
+        'DELETE FROM pending_reports WHERE ${_kindPredicate(additionalKind)}',
+        [kind, ?additionalKind],
+      );
 
   /// משאיר רק את [keep] הרשומות האחרונות מסוג [kind].
-  Future<void> trimKind(String kind, int keep) async {
-    final db = await _database.database;
-    db.execute(
-      '''
+  Future<void> trimKind(String kind, int keep) => _execute(
+    '''
       DELETE FROM pending_reports WHERE kind = ? AND id NOT IN (
         SELECT id FROM pending_reports WHERE kind = ?
         ORDER BY id DESC LIMIT ?
       )
       ''',
-      [kind, kind, keep],
-    );
-  }
+    [kind, kind, keep],
+  );
 }
