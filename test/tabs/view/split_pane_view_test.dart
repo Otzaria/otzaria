@@ -356,10 +356,10 @@ void main() {
 
         await dragDivider(tester, dx);
 
-        expect(reported, inInclusiveRange(kMinPaneRatio, 1 - kMinPaneRatio));
+        // ב-LTR הגרירה ימינה מגדילה את החלונית הראשונה (השמאלית).
         expect(
-          paneWidth(tester, 'ימין') + paneWidth(tester, 'שמאל'),
-          greaterThan(0),
+          reported,
+          closeTo(dx > 0 ? 1 - kMinPaneRatio : kMinPaneRatio, 1e-6),
         );
       }
     });
