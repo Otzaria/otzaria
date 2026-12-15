@@ -737,6 +737,33 @@ void main() {
     });
   });
 
+  testWidgets('קובץ כניסה חסר בתוסף מותקן מציג הודעה ונרשם ללוג (#7339)', (
+    tester,
+  ) async {
+    final printed = <String>[];
+    final previousPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+    try {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(false));
+      await _run(tester, io, (_) async {
+        expect(find.byType(InAppWebView), findsNothing);
+        expect(find.text('קובץ הפתיחה של התוסף חסר'), findsOneWidget);
+        // הרישום בודק את תיקיית ההתקנה בדיסק האמיתי.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+      });
+    } finally {
+      debugPrint = previousPrint;
+    }
+    expect(
+      printed.where((m) => m.contains('Plugin entrypoint missing')),
+      hasLength(1),
+    );
+  });
+
   for (final scoped in [true, false]) {
     testWidgets('קישור מסדים דורש חלון מקור וניסיון WebView תקף ($scoped)', (
       tester,
