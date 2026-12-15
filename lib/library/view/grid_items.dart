@@ -1765,16 +1765,13 @@ class LibraryRowLinks extends StatelessWidget {
   Widget build(BuildContext context) {
     if (links.isEmpty) return const SizedBox.shrink();
     final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
-    final painter = links.length > 1
-        ? TextPainter(
-            textDirection: Directionality.of(context),
-            textScaler: MediaQuery.textScalerOf(context),
-            maxLines: 1,
-          )
-        : null;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
 
     double measure(String text) {
-      if (painter == null) return 0;
       painter
         ..text = TextSpan(text: text, style: effectiveStyle)
         ..layout();
@@ -1783,29 +1780,47 @@ class LibraryRowLinks extends StatelessWidget {
 
     final widths = [for (final (text, _) in links) measure(text)];
     final mayWrap = maxLines > 1 && links.length > 1;
-    final separatorWidth = mayWrap ? measure(', ') : 0.0;
-    painter?.dispose();
+    final separatorWidth = measure(', ');
+    painter.dispose();
 
-    Widget buildRow(int start, int end, int lines) => Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: mayWrap
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
-      children: [
-        for (var i = start; i < end; i++) ...[
-          Flexible(
-            flex: max(1, widths[i].ceil()),
-            child: _buildLink(links[i], lines, effectiveStyle),
-          ),
-          if (i + 1 < links.length) Text(', ', style: style),
+    // קישורים שנכנסים בשורה נשארים שלמים. מהקישור שבו נגמר המקום והלאה
+    // מוצג טקסט אחד שנקטע בסופו, כך שהנתיב נראה כמו טקסט רגיל שנקטע, ולא
+    // כל מקטע נקטע לחלקו. הלחיצה עליו פותחת את המקטע הראשון שבו.
+    Widget buildRow(int start, int end, int lines, double maxWidth) {
+      var cut = end - 1;
+      var used = 0.0;
+      for (var i = start; i < end - 1; i++) {
+        used += widths[i] + separatorWidth;
+        if (used > maxWidth) {
+          cut = i;
+          break;
+        }
+      }
+      final rest = (
+        [for (var i = cut; i < end; i++) links[i].$1].join(', '),
+        links[cut].$2,
+      );
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: mayWrap
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [
+          for (var i = start; i < cut; i++) ...[
+            _buildLink(links[i], lines, effectiveStyle),
+            Text(', ', style: style),
+          ],
+          Flexible(child: _buildLink(rest, lines, effectiveStyle)),
+          if (end < links.length) Text(', ', style: style),
         ],
-      ],
-    );
-
-    if (!mayWrap) return buildRow(0, links.length, maxLines);
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        if (!mayWrap) {
+          return buildRow(0, links.length, maxLines, constraints.maxWidth);
+        }
         final rows = <Widget>[];
         final availableWidth = constraints.maxWidth;
         var remainingLines = maxLines;
@@ -1830,7 +1845,7 @@ class LibraryRowLinks extends StatelessWidget {
                     widths[start] + separatorWidth > availableWidth
               ? remainingLines - 1
               : 1;
-          rows.add(buildRow(start, end, lines));
+          rows.add(buildRow(start, end, lines, availableWidth));
           remainingLines -= lines;
           start = end;
         }
