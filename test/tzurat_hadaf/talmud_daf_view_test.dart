@@ -62,6 +62,7 @@ void main() {
     DafDivineNamesRepository? divineNames,
     DafSegmentTap? onSegmentTap,
     ValueChanged<List<DafTextSource>>? onTextSources,
+    bool requireCoveredSources = false,
     int prefetchRadius = 1,
     String? settingsKey,
     String initialStem = 'ב-ב',
@@ -90,6 +91,7 @@ void main() {
             onPrint: onPrint,
             onSegmentTap: onSegmentTap,
             onTextSources: onTextSources,
+            requireCoveredSources: requireCoveredSources,
             settingsKey: settingsKey,
             onPageChanged: changes.add,
           ),
@@ -820,6 +822,56 @@ void main() {
         'ברכות ב: mark=true',
         'sources',
       ], reason: 'a drag is a selection, not a tap');
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    },
+  );
+
+  testWidgets(
+    'library reader never returns a raw source when coverage is missing',
+    (tester) async {
+      source = _MarkedSource();
+      final taps = <(List<DafTextSource>, bool)>[];
+      final scopes = <List<DafTextSource>>[];
+      await tester.pumpWidget(
+        app(
+          requireCoveredSources: true,
+          onSegmentTap: (sources, {required isMark}) =>
+              taps.add((sources, isMark)),
+          onTextSources: scopes.add,
+        ),
+      );
+      await settle(tester);
+      final view = currentDafPageView(tester);
+      final page = tester.widget<DafPageView>(view).page;
+      final box = tester.renderObject<RenderBox>(view);
+      Offset point(int offset) => box.localToGlobal(
+        page.fromPage(
+          page.boxesForRange(0, offset, offset + 1).first.center,
+          box.size,
+        ),
+      );
+      final mark = page.page.elements[0].text.indexOf('*');
+      for (final offset in [1, mark]) {
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.down(point(offset));
+        await tester.pump();
+        await gesture.up();
+        await settle(tester);
+      }
+      expect(taps, hasLength(2));
+      expect(taps.every((t) => t.$1.isEmpty), isTrue);
+      expect(taps.map((t) => t.$2), [false, true]);
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.down(point(0));
+      await tester.pump();
+      await gesture.moveTo(point(mark - 1));
+      await tester.pump();
+      await gesture.up();
+      await settle(tester);
+      expect(scopes.single, isEmpty);
       await tester.pumpWidget(const SizedBox());
       await settle(tester);
     },

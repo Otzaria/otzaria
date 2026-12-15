@@ -14,6 +14,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../repository/daf_source_coverage.dart';
+import '../repository/daf_selection_sources.dart';
+import '../utils/fixed_page_source_index.dart';
 
 import 'package:otzaria/book_protection/models/book_protection.dart';
 
@@ -227,7 +229,8 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
 
   /// שורה של הספר הפתוח שייכת לו גם כשעמודה כבר לא גלוי.
   bool _isOwnLine(DafTextSource source) =>
-      source.title == widget.book.title && source.lineIndex != null;
+      source is DafCoveredTextSource &&
+      matchesFixedPageSource(widget.book, source.covered);
 
   List<int> get _segmentLines => [
     for (final source in _sources)
@@ -257,7 +260,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
 
   /// לחיצה על קטע בוחרת אותו ופותחת את החלונית; סימן הפניה פותח את לשונית המפרשים.
   void _segmentTapped(List<DafTextSource> sources, {required bool isMark}) {
-    if (sources.isEmpty || widget.tab == null) return;
+    if (widget.tab == null) return;
+    if (sources.isEmpty || sources.any((s) => s is! DafCoveredTextSource)) {
+      _sources = const [];
+      _selectSegment(false);
+      _refreshCommentary();
+      return;
+    }
     _sources = sources;
     if (isMark) _paneIndex = kCommentaryTabIndex;
     if (!_paneOpen) {
@@ -356,7 +365,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   }
 
   void _textSources(List<DafTextSource> sources) {
-    _sources = sources;
+    _sources = sources.every((s) => s is DafCoveredTextSource)
+        ? sources
+        : const [];
+    if (_sources.isEmpty) _selectSegment(false);
     if (_paneOpen && _segmentScope) _setSegmentScope(true);
   }
 
@@ -712,7 +724,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             Padding(
               padding: const EdgeInsets.all(AppTokens.spaceSM),
               child: Text(
-                _sources.map((s) => s.ref).join(' · '),
+                _sources
+                    .map((s) => s.ref.isEmpty ? s.title! : s.ref)
+                    .join(' · '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -773,7 +787,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               target: TextTarget.commentary,
               channel: TextChannel.copy,
             ),
-            contentScopeKey: _foreignSources.map((s) => s.ref).join('|'),
+            contentScopeKey: _foreignSources
+                .whereType<DafCoveredTextSource>()
+                .map((s) => '${s.bookId}:${s.lineIndex}')
+                .join('|'),
             emptyMessage: 'אין מפרשים לקטע זה',
           ),
         );
@@ -1048,6 +1065,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onSegmentTap: widget.tab == null ? null : _segmentTapped,
+          requireCoveredSources: true,
           onVisiblePagesChanged: _visiblePages,
           textProfile: profile,
           divineNames: DafDivineNamesRepository.instance,

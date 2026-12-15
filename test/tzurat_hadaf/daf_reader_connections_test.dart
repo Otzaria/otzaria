@@ -51,6 +51,7 @@ import 'package:otzaria/tzurat_hadaf/view/daf_print.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_selection_sources.dart';
 
 import 'talmud_daf_test_support.dart';
 
@@ -567,9 +568,7 @@ void main() {
   for (final fromSearch in [false, true]) {
     testWidgets(
       'explicit navigation in a split line ignores the last shown page (search: $fromSearch)',
-      (
-        t,
-      ) async {
+      (t) async {
         final dir = tempDir();
         final path = '${dir.path}/split.db';
         writeTestDb(path, {
@@ -801,6 +800,7 @@ void main() {
         );
       });
       final book = TextBook(
+        id: 7,
         title: 'ברכות',
         categoryPath: 'תלמוד בבלי/סדר זרעים',
       );
@@ -868,10 +868,15 @@ void main() {
       }
 
       final reader = t.widget<TalmudDafView>(find.byType(TalmudDafView));
-      const ownLine = DafTextSource(
-        ref: 'ברכות ב., ד',
-        title: 'ברכות',
-        lineIndex: 3,
+      final ownLine = DafCoveredTextSource(
+        const DafCoveredSource(7, 'ברכות', 3, 3, 'x'),
+        3,
+        'ברכות ב., ד',
+      );
+      final otherSameName = DafCoveredTextSource(
+        const DafCoveredSource(8, 'ברכות', 3, 3, 'y'),
+        3,
+        ownLine.ref,
       );
       reader.onSegmentTap!([ownLine], isMark: false);
       await settle(t);
@@ -906,10 +911,9 @@ void main() {
       await wait();
       expect(tab.lastFixedPage, TalmudDafRef(tract, 'ב-א'));
 
-      reader.onSegmentTap!([
-        const DafTextSource(ref: 'רש״י, ב., א', title: 'רש״י', lineIndex: 7),
-      ], isMark: false);
+      reader.onSegmentTap!([otherSameName], isMark: false);
       await wait();
+      expect(bloc.events.whereType<UpdateSelectedIndex>().last.index, isNull);
       expect(find.byType(CommentaryListBase), findsNothing);
       expect(
         find.widgetWithText(OtzariaEmptyState, 'לא ניתן לטעון מפרשים לקטע זה'),
@@ -917,10 +921,7 @@ void main() {
       );
 
       // קטע מעורב: שורת הספר ברשימה הרגילה, והמקור הזר בנפרד מתחתיה.
-      reader.onSegmentTap!([
-        ownLine,
-        const DafTextSource(ref: 'רש״י, ב., א', title: 'רש״י', lineIndex: 7),
-      ], isMark: false);
+      reader.onSegmentTap!([ownLine, otherSameName], isMark: false);
       await wait();
       expect(
         t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
@@ -932,6 +933,21 @@ void main() {
         findsOneWidget,
       );
 
+      // שינוי קטע בעוד החלונית פתוחה מרענן את ה-Future ואת שורות הבחירה.
+      reader.onTextSources!([
+        DafCoveredTextSource(
+          const DafCoveredSource(7, 'ברכות', 1, 1, 'z'),
+          1,
+          'ברכות ב., ב',
+        ),
+      ]);
+      await wait();
+      expect(find.text('מקורות מספרים אחרים'), findsNothing);
+      expect(
+        t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
+        [1],
+      );
+
       // בחירה מפורשת "לפי עמוד" נשמרת גם כשלוחצים על קטע.
       await t.tap(find.byTooltip('מפרשים לפי עמוד'));
       await settle(t);
@@ -941,7 +957,11 @@ void main() {
         [0, 1, 2, 3, 4],
       );
       reader.onSegmentTap!([
-        const DafTextSource(ref: 'ברכות ב., ב', title: 'ברכות', lineIndex: 1),
+        DafCoveredTextSource(
+          const DafCoveredSource(7, 'ברכות', 1, 1, 'z'),
+          1,
+          'ברכות ב., ב',
+        ),
       ], isMark: false);
       await settle(t);
       expect(bloc.events.whereType<UpdateSelectedIndex>().last.index, 1);

@@ -27,6 +27,8 @@ import 'package:otzaria/core/focus_repository.dart';
 
 import '../models/daf_reader_actions.dart';
 import '../repository/daf_divine_names.dart';
+import '../repository/daf_selection_sources.dart';
+import '../repository/talmud_daf_repository.dart';
 import '../utils/daf_page_text_profile.dart';
 
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
@@ -60,6 +62,7 @@ class TalmudDafView extends StatelessWidget {
     this.settingsKey,
     this.onTextSources,
     this.onSegmentTap,
+    this.requireCoveredSources = false,
     this.onVisiblePagesChanged,
     this.onToggleCommentary,
     this.onPrint,
@@ -80,6 +83,7 @@ class TalmudDafView extends StatelessWidget {
     this.settingsKey,
     this.onTextSources,
     this.onSegmentTap,
+    this.requireCoveredSources = false,
     this.onVisiblePagesChanged,
     this.onToggleCommentary,
     this.onPrint,
@@ -106,6 +110,9 @@ class TalmudDafView extends StatelessWidget {
   final String? settingsKey;
   final ValueChanged<List<DafTextSource>>? onTextSources;
   final DafSegmentTap? onSegmentTap;
+
+  /// פעולות הספרייה דורשות זהות ספר מאומתת, לרבות כשכתובות ref זהות.
+  final bool requireCoveredSources;
   final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
   final VoidCallback? onToggleCommentary;
   final Future<bool> Function(DafPrintJob)? onPrint;
@@ -145,6 +152,7 @@ class TalmudDafView extends StatelessWidget {
           settingsKey: settingsKey,
           onTextSources: onTextSources,
           onSegmentTap: onSegmentTap,
+          requireCoveredSources: requireCoveredSources,
           onVisiblePagesChanged: onVisiblePagesChanged,
           onToggleCommentary: onToggleCommentary,
           onPrint: onPrint,
@@ -279,6 +287,7 @@ class TalmudDafPager extends StatefulWidget {
     this.settingsKey,
     this.onTextSources,
     this.onSegmentTap,
+    this.requireCoveredSources = false,
     this.onVisiblePagesChanged,
     this.onToggleCommentary,
     this.onPrint,
@@ -294,6 +303,7 @@ class TalmudDafPager extends StatefulWidget {
   final String? settingsKey;
   final ValueChanged<List<DafTextSource>>? onTextSources;
   final DafSegmentTap? onSegmentTap;
+  final bool requireCoveredSources;
   final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
   final VoidCallback? onToggleCommentary;
   final Future<bool> Function(DafPrintJob)? onPrint;
@@ -360,6 +370,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   Timer? _styleTimer, _edgeTimer, _sourceTimer, _zoomSaveTimer;
   double? _restoreScale;
   DafTextSource? _tapMarkSource;
+  (int, DafHit)? _tapMarkHit;
   int _sourceRevision = 0;
   String? _reportedPages;
   Size _viewport = Size.zero;
@@ -651,7 +662,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (widget.onTextSources == null) return;
     _sourceTimer = Timer(const Duration(milliseconds: 150), () async {
       try {
-        final sources = await selection.selectedSources();
+        final sources = await _selectedSources();
         if (mounted && revision == _sourceRevision) {
           widget.onTextSources?.call(sources);
         }
@@ -661,6 +672,23 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         }
       }
     });
+  }
+
+  Future<List<DafTextSource>> _selectedSources({(int, DafHit)? mark}) {
+    if (!widget.requireCoveredSources) return selection.selectedSources();
+    final source = _ready.source;
+    final coverage = source is DafSourceIndexedPages
+        ? (source as DafSourceIndexedPages).coverage
+        : null;
+    if (coverage == null) {
+      return Future.error(StateError('Reviewed source mapping unavailable'));
+    }
+    return coveredDafSelectionSources(
+      selection,
+      fixedPageSnapshotLoader(source, _ready.pages),
+      coverage,
+      mark: mark,
+    );
   }
 
   void _requestFocus() {
@@ -1036,9 +1064,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       final text =
           await (widget.copyText?.call(selection) ?? selection.selectedText());
       if (text.isNotEmpty) {
-        await Clipboard.setData(
-          ClipboardData(text: _copiedText(text)),
-        );
+        await Clipboard.setData(ClipboardData(text: _copiedText(text)));
       }
     } catch (_) {
       if (mounted) UiSnack.showError(CommonMessages.loadFailed);
@@ -1228,7 +1254,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
     selection.begin(h.$1, h.$2.element, h.$2.offset, word: word);
     final page = _cache.peek(h.$1)?.page;
-    _tapMarkSource = h.$2.isMark && page != null
+    _tapMarkHit = h.$2.isMark ? h : null;
+    _tapMarkSource =
+        !widget.requireCoveredSources && h.$2.isMark && page != null
         ? dafMarkSegmentSource(page, h.$2)
         : null;
     _dragging = true;
@@ -1273,22 +1301,27 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final tap = widget.onSegmentTap;
     if (tap == null) return;
     _sourceTimer?.cancel();
+    final revision = ++_sourceRevision;
     final mark = _tapMarkSource;
-    if (mark != null) {
+    if (!widget.requireCoveredSources && mark != null) {
       tap([mark], isMark: true);
       return;
     }
-    final revision = _sourceRevision;
+    final markHit = widget.requireCoveredSources ? _tapMarkHit : null;
     unawaited(
-      selection.selectedSources().then(
+      _selectedSources(mark: markHit).then(
         (sources) {
           if (mounted && revision == _sourceRevision) {
-            tap(sources, isMark: false);
+            tap(sources, isMark: markHit != null);
           }
         },
         onError: (Object _) {
           if (mounted && revision == _sourceRevision) {
-            widget.onTextSources?.call(const []);
+            if (widget.requireCoveredSources) {
+              tap(const [], isMark: markHit != null);
+            } else {
+              widget.onTextSources?.call(const []);
+            }
           }
         },
       ),
