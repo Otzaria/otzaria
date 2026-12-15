@@ -23,11 +23,12 @@ String _sortKey(String key) {
   return k.split('').map((c) => finals[c] ?? c).join();
 }
 
-String _normalizeKey(String key) => removeVolwels(key)
-    .replaceAll(RegExp('[״“”„]'), '"')
-    .replaceAll("''", '"')
-    .replaceAll(RegExp(r'\s+'), ' ')
-    .trim();
+String _normalizeKey(String key) =>
+    removeVolwels(key)
+        .replaceAll(RegExp('[״“”„]'), '"')
+        .replaceAll("''", '"')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
 
 void main() {
   late String rawJson;
