@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
@@ -117,6 +118,47 @@ void main() {
     addTearDown(legacy.dispose);
     expect(_initial(legacy).showPageShapeView, isTrue);
   });
+
+  test(
+    'switching to fixed mode preserves the exact line, fraction and page hint',
+    () {
+      final tab = TextBookTab(book: _book(), index: 4);
+      addTearDown(tab.dispose);
+      final loaded = TextBookLoaded(
+        book: tab.book,
+        showLeftPane: false,
+        content: const ['שורה א', 'שורה ב'],
+        fontSize: 18,
+        showSplitView: false,
+        activeCommentators: const [],
+        commentatorGroups: const [],
+        availableCommentators: const [],
+        links: const [],
+        linksByLine: const {},
+        tableOfContents: const [],
+        visibleIndices: const [2],
+        selectedIndex: 1,
+        searchText: '',
+        currentTitle: 'סימן א',
+        searchMode: SearchMode.exact,
+      );
+      const page = TalmudDafRef('כרך ב', 'עמוד 12');
+
+      tab.switchFixedPageView(
+        loaded,
+        fixed: true,
+        anchorLine: 9,
+        intraLineFraction: 0.37,
+        viewHint: page.viewHint,
+      );
+
+      final position = tab.lines.position.value;
+      expect(position?.topLine, 9);
+      expect(position?.intraLineFraction, 0.37);
+      expect(position?.viewHint, page.viewHint);
+      expect(position?.isTarget, isTrue);
+    },
+  );
 
   test(
     'a pending explicit navigation is persisted without the previous page',

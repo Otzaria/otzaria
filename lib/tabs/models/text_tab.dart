@@ -135,9 +135,8 @@ class TextBookTab extends OpenedTab {
     String? viewHint,
   }) {
     if (fixed != state.showFixedPageView) {
-      final anchor = anchorLine ??
-          state.visibleIndices.firstOrNull ??
-          state.selectedIndex;
+      final anchor =
+          anchorLine ?? state.visibleIndices.firstOrNull ?? state.selectedIndex;
       if (anchor != null) {
         lines.scrollToLineOnNextAttach(
           anchor,

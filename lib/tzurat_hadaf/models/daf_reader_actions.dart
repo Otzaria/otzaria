@@ -41,10 +41,6 @@ class DafReaderCommands extends ChangeNotifier {
   /// מה שתוסף רואה מהקורא הזה.
   late final fixedPage = FixedPageReaderSession(this);
 
-  /// שורת הקריאה של צורת הדף הפתוחה ב-[tab], או [fallback] בתצוגה אחרת.
-  static int readingLineFor(Object tab, int fallback) =>
-      _readers[tab]?.anchorLine ?? fallback;
-
   static void _registryChanged() {
     if (_registryPending) return;
     _registryPending = true;

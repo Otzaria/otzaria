@@ -1980,12 +1980,14 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     final lines = widget.tab.lines;
     final anchor = lines.captureAnchor();
     final fallbackLine =
-        state.visibleIndices.firstOrNull ?? state.selectedIndex ?? widget.tab.index;
+        state.visibleIndices.firstOrNull ??
+        state.selectedIndex ??
+        widget.tab.index;
     widget.tab.switchFixedPageView(
       state,
       fixed: isFixed,
       pageShape: isPage,
-      anchorLine: anchor?.line ?? DafReaderCommands.readingLineFor(widget.tab, fallbackLine),
+      anchorLine: anchor?.line ?? fallbackLine,
       intraLineFraction: anchor?.intraLineFraction ?? 0,
       viewHint:
           anchor?.viewHint ??
