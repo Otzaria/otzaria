@@ -42,6 +42,9 @@ abstract class CalendarPluginSource {
     String? currentBookId,
     String? currentBookUid,
   });
+
+  /// מוחק את אירוע התוסף [eventId] ממקורו.
+  Future<void> removePluginEvent(String eventId);
 }
 
 /// מימוש ברירת מחדל שמעביר ל-PluginCalendarAdapter האמיתי.
@@ -60,6 +63,10 @@ class _DefaultPluginSource implements CalendarPluginSource {
     currentBookId: currentBookId,
     currentBookUid: currentBookUid,
   );
+
+  @override
+  Future<void> removePluginEvent(String eventId) =>
+      PluginCalendarAdapter().removePluginEvent(eventId);
 }
 
 // Calendar Cubit
@@ -1537,6 +1544,16 @@ class CalendarCubit extends Cubit<CalendarState> {
     final events = List<CustomEvent>.from(state.events)
       ..removeWhere((e) => e.id == eventId);
     emit(state.copyWith(events: events));
+    if (eventId.contains(':')) {
+      // אירוע תוסף שמור במסד התוספים; בלי מחיקה שם הוא חוזר ברענון הבא.
+      _pluginEvents = [
+        for (final e in _pluginEvents)
+          if (e.id != eventId) e,
+      ];
+      await _pluginCalendarAdapter.removePluginEvent(eventId);
+      await _send('pluginEventsChanged');
+      return;
+    }
     final ack = await _send('deleteEvent', {'id': eventId});
     if (!ack.ok) return;
 

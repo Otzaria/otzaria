@@ -41,6 +41,20 @@ class PluginCalendarAdapter {
     return events;
   }
 
+  /// מוחק מהמסד את האירוע [eventId] (`pluginId:key`) בכל scope שבו פורסם.
+  Future<void> removePluginEvent(String eventId) async {
+    final db = PluginSystemDatabase.instance;
+    final separator = eventId.indexOf(':');
+    final pluginId = eventId.substring(0, separator);
+    final key = eventId.substring(separator + 1);
+    for (final record in await db.getPublishedRecordsFull('calendar.event')) {
+      if (record['plugin_id'] == pluginId && record['key'] == key) {
+        final scope = record['scope'] as String;
+        await db.unpublishRecord(pluginId, 'calendar.event', scope, key);
+      }
+    }
+  }
+
   /// null = הטעינה נכשלה.
   Future<List<CustomEvent>?> _load(bool Function(String scope) visible) async {
     try {

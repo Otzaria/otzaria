@@ -72,6 +72,9 @@ class _SequencedPluginAdapter implements CalendarPluginSource {
     final pluginEvents = await _responses[idx];
     return [...existingEvents, ...pluginEvents];
   }
+
+  @override
+  Future<void> removePluginEvent(String eventId) async {}
 }
 
 /// מתעד את הארגומנטים שהגיעו למתאם — זו החוליה שנבדקת כאן.
@@ -92,6 +95,9 @@ class _RecordingPluginAdapter implements CalendarPluginSource {
     lastBookUid = currentBookUid;
     return existingEvents;
   }
+
+  @override
+  Future<void> removePluginEvent(String eventId) async {}
 }
 
 /// GoogleCalendarService שלא נוגע ברשת — ניתוק בטסט רק מסמן שהתבצע.
