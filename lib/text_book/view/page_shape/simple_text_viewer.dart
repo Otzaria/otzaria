@@ -17,7 +17,11 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/cupertino.dart'
     show cupertinoTextSelectionHandleControls;
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform, visibleForTesting;
+    show
+        AsyncCallback,
+        defaultTargetPlatform,
+        TargetPlatform,
+        visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
 
@@ -39,7 +43,9 @@ import 'package:otzaria/tools/dictionary/widgets/laaz_commentary_subblock.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/services/target_line_links_service.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
@@ -2530,6 +2536,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     entries.add(const AppContextMenuEntry.divider());
     final reportTargetBook = widget.reportBook ?? state.book;
+    final reportLinkTarget = _linkTargetReportAction(state, index);
     entries.addAll([
       // לעמודת ההערות אין שורת אייקונים, ולכן "העתק" שלה נשאר ברשימה.
       if (reportTargetBook.isOfficialLibraryBook)
@@ -2537,6 +2544,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           label: 'דווח על טעות בספר',
           icon: FluentIcons.error_circle_24_regular,
           onTap: () => _openErrorReportDialog(capturedText ?? ''),
+        ),
+      if (reportLinkTarget != null)
+        AppContextMenuEntry(
+          label: 'דווח על יעד הקישור',
+          icon: FluentIcons.error_circle_24_regular,
+          onTap: reportLinkTarget,
         ),
       const AppContextMenuEntry.divider(),
       if (widget.isBookNotesColumn) ...[
@@ -2642,6 +2655,31 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     return widget.isMainText
         ? prependSectionMarker(decorated, _sectionMarkersByLine[index])
         : decorated;
+  }
+
+  /// "דווח על יעד הקישור" בטור מפרש, כמו במפרשים של התצוגה הרגילה: הקישור
+  /// מהספר לשורה [index] בטור — אותו סינון שהטור מסתנכרן לפיו.
+  AsyncCallback? _linkTargetReportAction(TextBookLoaded state, int index) {
+    final title = widget.bookTitle;
+    if (widget.isMainText || widget.isBookNotesColumn || title == null) {
+      return null;
+    }
+    final line = index + 1;
+    final link = state.links
+        .where(
+          (link) =>
+              line >= link.index2 &&
+              line <= (link.index2End ?? link.index2) &&
+              LinkTypes.isDependentTextLink(link.connectionType) &&
+              utils.getTitleFromPath(link.path2) == title,
+        )
+        .firstOrNull;
+    if (link == null) return null;
+    return ContextMenuUtils.linkTargetReportAction(
+      context: context,
+      linkContext: linkTargetReportContextForText(state, link),
+      fontSize: widget.fontSize,
+    );
   }
 
   /// תתי-התפריטים "מפרשים" ו"קישורים" של שורת המפרש שנלחצה — כמו בלחיצה ימנית
