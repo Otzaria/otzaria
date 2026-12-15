@@ -718,19 +718,35 @@ void main() {
   });
 
   group('malformed input is rejected', () {
-    test('a split manifest of an unknown schema version', () {
-      writeRealisticRelease();
-      writeJson('otzaria-0.9.97-library.tar.zst.manifest.json', {
-        'schemaVersion': 2,
-        'archive': 'otzaria-0.9.97-library.tar.zst',
-        'size': 42,
-        'sha256': hex(0xab),
-        'parts': [
-          {'name': 'a.part-000', 'size': 42, 'sha256': hex(0x1a)},
-        ],
+    for (final (name, schemaVersion, sha256, partName) in [
+      (
+        'a split manifest of an unknown schema version',
+        2,
+        hex(0xab),
+        'a.part-000',
+      ),
+      ('a malformed hash in the split manifest', 1, 'not-a-hash', 'x.part-000'),
+      (
+        'an unsafe part name never becomes a path',
+        1,
+        hex(0xab),
+        '../evil.part-000',
+      ),
+    ]) {
+      test(name, () {
+        writeRealisticRelease();
+        writeJson('otzaria-0.9.97-library.tar.zst.manifest.json', {
+          'schemaVersion': schemaVersion,
+          'archive': 'otzaria-0.9.97-library.tar.zst',
+          'size': 42,
+          'sha256': sha256,
+          'parts': [
+            {'name': partName, 'size': 42, 'sha256': hex(0x1a)},
+          ],
+        });
+        expect(build, throwsA(isA<ReleaseManifestException>()));
       });
-      expect(build, throwsA(isA<ReleaseManifestException>()));
-    });
+    }
 
     test('a part listed in the split manifest but missing from the dir', () {
       writeRealisticRelease();
@@ -746,34 +762,6 @@ void main() {
         'otzaria-0.9.97-library.tar.zst.part-001',
         'short',
       );
-      expect(build, throwsA(isA<ReleaseManifestException>()));
-    });
-
-    test('a malformed hash in the split manifest', () {
-      writeRealisticRelease();
-      writeJson('otzaria-0.9.97-library.tar.zst.manifest.json', {
-        'schemaVersion': 1,
-        'archive': 'otzaria-0.9.97-library.tar.zst',
-        'size': 42,
-        'sha256': 'not-a-hash',
-        'parts': [
-          {'name': 'x.part-000', 'size': 42, 'sha256': hex(0x1a)},
-        ],
-      });
-      expect(build, throwsA(isA<ReleaseManifestException>()));
-    });
-
-    test('an unsafe part name never becomes a path', () {
-      writeRealisticRelease();
-      writeJson('otzaria-0.9.97-library.tar.zst.manifest.json', {
-        'schemaVersion': 1,
-        'archive': 'otzaria-0.9.97-library.tar.zst',
-        'size': 42,
-        'sha256': hex(0xab),
-        'parts': [
-          {'name': '../evil.part-000', 'size': 42, 'sha256': hex(0x1a)},
-        ],
-      });
       expect(build, throwsA(isA<ReleaseManifestException>()));
     });
 
