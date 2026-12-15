@@ -9,6 +9,7 @@ import 'package:kosher_dart/kosher_dart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/printing/pdf_export_cancellation.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
@@ -854,6 +855,7 @@ class CalendarWidgetState extends State<CalendarWidget> {
     ).then((request) {
       _isPrintDialogOpen = false;
       if (request == null || !context.mounted) return;
+      final cancellation = PdfExportCancellationToken();
       showDialogUntilTornDown(
         context: context,
         barrierDismissible: false,
@@ -867,9 +869,10 @@ class CalendarWidgetState extends State<CalendarWidget> {
             view: request.view,
             includeEvents: request.includeEvents,
             printedZmanim: request.zmanim,
+            cancellation: cancellation,
           ),
         ),
-      );
+      ).whenComplete(cancellation.dispose);
     });
   }
 

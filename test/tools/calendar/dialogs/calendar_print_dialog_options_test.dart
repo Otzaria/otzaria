@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -10,10 +12,19 @@ import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
 
+class _DelayedPrintSettings extends MemoryCacheProvider {
+  Completer<void>? pendingSave;
+
+  @override
+  Future<void> setObject<T>(String key, T? value) async {
+    await pendingSave?.future;
+    await super.setObject(key, value);
+  }
+}
+
 void main() {
-  setUpAll(() async {
-    await Settings.init(cacheProvider: MemoryCacheProvider());
-  });
+  final settings = _DelayedPrintSettings();
+  setUpAll(() => Settings.init(cacheProvider: settings));
   setUp(() => CalendarPrintZmanimStore.save(null));
 
   /// פותח את הדיאלוג דרך [showCalendarPrintDialog] ומחזיר מה שנבחר.
@@ -158,6 +169,26 @@ void main() {
     );
     await print(tester);
     expect(result?.zmanim, isEmpty);
+  });
+
+  testWidgets('אישור שומר את הבחירה מרגע הלחיצה גם בכתיבה מושהית', (
+    tester,
+  ) async {
+    CalendarPrintRequest? result;
+    await open(tester, CalendarView.week, (r) => result = r);
+    await tester.tap(find.text('לא מדפיס זמני היום'));
+    await tester.pumpAndSettle();
+    final pending = settings.pendingSave = Completer<void>();
+    addTearDown(() => settings.pendingSave = null);
+
+    await tester.tap(find.text('הדפס'));
+    await tester.pumpAndSettle();
+    await tapSegment(tester, 'שנה');
+    pending.complete();
+    await tester.pumpAndSettle();
+
+    expect(result?.view, CalendarPrintView.week);
+    expect(result?.zmanim, {'sunrise', 'sunset'});
   });
 
   testWidgets('הדיאלוג ברוחב הבינוני המקובל', (tester) async {
