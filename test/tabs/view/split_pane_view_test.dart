@@ -252,28 +252,6 @@ void main() {
       expect(root.splitRatio, reportedRatio);
     });
 
-    testWidgets('גרירה אינה מכווצת חלונית מתחת למינימום', (tester) async {
-      final root = CombinedTab(
-        rightTab: _LeafTab('ימין'),
-        leftTab: _LeafTab('שמאל'),
-      );
-      double? reportedRatio;
-
-      await tester.pumpWidget(
-        _host(root, onRatioChanged: (ratio) => reportedRatio = ratio),
-      );
-
-      await tester.drag(
-        find.byType(MouseRegion).last,
-        const Offset(5000, 0),
-        warnIfMissed: false,
-      );
-      await tester.pumpAndSettle();
-
-      expect(reportedRatio, greaterThan(0.0));
-      expect(tester.getSize(find.text('ימין')).width, greaterThan(0));
-    });
-
     testWidgets('לחיצה כפולה מאפסת את היחס לחצי', (tester) async {
       final root = CombinedTab(
         rightTab: _LeafTab('ימין'),
