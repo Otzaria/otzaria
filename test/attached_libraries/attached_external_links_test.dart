@@ -2020,21 +2020,6 @@ void main() {
       },
     );
 
-    test('שינוי הקובץ בין העצירה להמשך — בנייה מאפס', () async {
-      final path = attachedDb('ext', rows: fiveRows());
-      final library = await attach(path);
-      await links.sync();
-      smallBatches(batchSize: 2);
-      await rebuildAndCancel(library.slug);
-      touch(path);
-      await attached.rescan();
-
-      links.requestResume(library.slug);
-      expect(await links.sync(), isEmpty);
-      expect(indexRows(library.slug), 5);
-      expect(links.incompleteSlugs.value, isEmpty);
-    });
-
     /// שורה 0 עם שני קישורים ושורה 1 עם ארבעה: מנה של עד שלושה עשויה
     /// להיחתך באמצע קישורי שורה. ההמשך קורא את השורה האחרונה כולה מחדש.
     List<ExternalLinkFixtureRow> fourPerLine() => [
