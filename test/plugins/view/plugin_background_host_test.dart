@@ -949,8 +949,7 @@ void main() {
                 expect(
                   records.where((r) => r['type'] == 'webview_backend'),
                   hasLength(1),
-                  reason:
-                      'A disposed Offstage host cannot replay its old observation.',
+                  reason: 'A disposed Offstage host cannot replay its old observation.',
                 );
               });
             }, io);
@@ -1013,12 +1012,10 @@ void main() {
             await tester.runAsync(() async {
               final started = Completer<void>();
               native.nextBootStarted = started;
-              final done =
-                  Function.apply(params.onLoadStop!, [
-                        controller,
-                        WebUri('file:///install/path/index.html'),
-                      ])
-                      as Future<void>;
+              final done = Function.apply(params.onLoadStop!, [
+                controller,
+                WebUri('file:///install/path/index.html'),
+              ]) as Future<void>;
               loads.add(done);
               await started.future.timeout(const Duration(seconds: 5));
             });
