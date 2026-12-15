@@ -51,7 +51,10 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
-  Future<void> pumpDialog(WidgetTester tester) async {
+  Future<void> pumpDialog(WidgetTester tester, {String? bookTitle}) async {
+    final scope = bookTitle == null
+        ? SearchDefaultsScope.library
+        : SearchDefaultsScope.inBook;
     final historyBloc = _MockHistoryBloc();
     final indexingBloc = _MockIndexingBloc();
     final navigationBloc = _MockNavigationBloc();
@@ -82,11 +85,14 @@ void main() {
       '',
       initialConfiguration: SearchConfiguration(
         searchMode: SearchMode.advanced,
-        distance: SearchDefaults.loadDistanceDefault(SearchMode.advanced),
-        anyOrder: SearchDefaults.loadAnyOrderDefault(),
+        distance: SearchDefaults.loadDistanceDefault(
+          SearchMode.advanced,
+          scope: scope,
+        ),
+        anyOrder: SearchDefaults.loadAnyOrderDefault(scope: scope),
       ),
     );
-    tab.globalSearchOptions.addAll(SearchDefaults.loadDefaults());
+    tab.globalSearchOptions.addAll(SearchDefaults.loadDefaults(scope: scope));
     tab.useGlobalSearchOptions.value = true;
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
@@ -107,7 +113,13 @@ void main() {
             BlocProvider<NavigationBloc>.value(value: navigationBloc),
             BlocProvider<LibraryBloc>.value(value: libraryBloc),
           ],
-          child: Scaffold(body: SearchDialog(existingTab: tab)),
+          child: Scaffold(
+            body: SearchDialog(
+              existingTab: tab,
+              bookTitle: bookTitle,
+              returnResultOnSubmit: bookTitle != null,
+            ),
+          ),
         ),
       ),
     );
@@ -157,4 +169,18 @@ void main() {
     expect(tab.globalSearchOptions['ראשי תיבות'] ?? false, isFalse);
     expect(tab.queryController.text, 'בראשית ברא');
   });
+
+  testWidgets(
+    'בחיפוש בתוך ספר הסינון השמור של הספרייה אינו מציג את "איפוס סינון"',
+    (
+      tester,
+    ) async {
+      // בחיפוש בתוך ספר אין בורר סינון, ולכן אין מה לאפס — והסינון השמור של
+      // חיפוש הספרייה לא אמור להימחק מכאן.
+      SearchScopePreferences.saveDimensionFacets(const {'/base'});
+      await pumpDialog(tester, bookTitle: 'בראשית');
+      expect(_resetChip, findsNothing);
+      expect(SearchScopePreferences.loadDimensionFacets(), {'/base'});
+    },
+  );
 }
