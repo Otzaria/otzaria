@@ -67,7 +67,10 @@ class TabThumbnailCache {
 
   Future<void> _capture(Object tab, Object request) async {
     try {
-      final image = await Future<ui.Image?>.sync(() => capture(tab));
+      final captured = Future<ui.Image?>.sync(() => capture(tab));
+      // הגודל שבו התחיל הצילום; שינוי גודל בזמן ההמתנה יזרוק את התמונה.
+      final window = windowSize?.call();
+      final image = await captured;
       if (image == null) return;
       if (_disposed ||
           !_live.contains(tab) ||
@@ -82,7 +85,7 @@ class TabThumbnailCache {
       }
       _remove(tab);
       _images[tab] = image;
-      _sizes[tab] = windowSize?.call();
+      _sizes[tab] = window;
       _bytes += size;
       while (_images.length > maxEntries || _bytes > maxBytes) {
         _remove(_images.keys.first);
