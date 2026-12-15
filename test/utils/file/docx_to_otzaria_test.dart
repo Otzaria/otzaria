@@ -95,10 +95,10 @@ void main() {
   group('docxToText - קידוד', () {
     test('ממיר DOCX עם עברית UTF-8 תקינה', () {
       final docx = _buildDocx(_utf8Xml(_simpleDocXml('בדיקה')));
-      final result = docxToText(docx, 'ספר בדיקה');
+      final result = docxToText(docx, 'ספר');
 
-      expect(result, contains('<h1>ספר בדיקה</h1>'));
-      expect(result, contains('בדיקה'));
+      expect(result, contains('<h1>ספר</h1>'));
+      expect(result.split('\n'), contains('בדיקה'));
     });
 
     test(
@@ -113,10 +113,10 @@ void main() {
           '</w:t></w:r></w:p></w:body></w:document>',
         );
         final docx = _buildDocx(xmlBytes);
-        final result = docxToText(docx, 'ספר בדיקה');
+        final result = docxToText(docx, 'ספר');
 
-        expect(result, contains('<h1>ספר בדיקה</h1>'));
-        expect(result, contains('בדיקה'));
+        expect(result, contains('<h1>ספר</h1>'));
+        expect(result.split('\n'), contains('בדיקה'));
       },
     );
 
