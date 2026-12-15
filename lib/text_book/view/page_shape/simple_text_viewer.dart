@@ -142,7 +142,7 @@ bool shouldHandlePageShapeNavigationKeyEvent(
   return event is KeyDownEvent || event is KeyRepeatEvent;
 }
 
-@visibleForTesting
+/// [payload] של `reader.selection_changed` בצורת הדף ובצורת הדף הקבועה.
 Map<String, dynamic> buildPageShapePluginSelectionPayload({
   required String selectedText,
   required String bookTitle,

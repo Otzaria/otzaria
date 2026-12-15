@@ -449,6 +449,21 @@ void main() {
     expect(pager(tester).selection.hasSelection, isFalse);
   });
 
+  testWidgets('a swap keeps a whole-page selection whole', (tester) async {
+    source = _VocalizedSource();
+    await tester.pumpWidget(
+      app(
+        textProfile: const TextDisplayProfile(holyName: HolyNameDisplay.asIs),
+      ),
+    );
+    await settle(tester);
+    final current = pager(tester).cache.current;
+    pager(tester).selection.selectPage(current);
+    await tester.pumpWidget(app(textProfile: const TextDisplayProfile()));
+    await settle(tester);
+    expect(pager(tester).selection.selectedPage, current);
+  });
+
   test('the toolbar keeps the nikud button once a visible page had nikud', () {
     final commands = DafReaderCommands();
     addTearDown(commands.dispose);

@@ -316,6 +316,13 @@ List<(String, int)>? _editParts(_Edit edit, String joined, List<int> owner) {
   ];
 }
 
+// מילה שכולה מצמד (פיסוק שהוסתר במקומו) יוצאת בלי הרווח הנוסף שלפניה.
+final _hiddenWord = RegExp(' $kDivineNameWordJoiner+(?= )');
+
+/// טקסט שהועתק מעמוד מוצג, בלי הצמדים שהפרופיל הוסיף.
+String dafCopiedText(String text) =>
+    withoutDivineNameJoiners(text.replaceAll(_hiddenWord, ''));
+
 final int _wordJoiner = kDivineNameWordJoiner.codeUnitAt(0);
 
 List<String> _clusters(String value) {

@@ -9143,9 +9143,9 @@ class PluginBridgeAdapter {
             ? 'pageShape'
             : 'combined',
         'highlights': !fixedPage,
-        'selection': !fixedPage,
+        'selection': true,
         'contextMenu': fixedPage
-            ? const <String>[]
+            ? const ['mainText']
             : const ['mainText', 'commentary'],
       };
     }
@@ -9247,14 +9247,25 @@ class PluginBridgeAdapter {
         : PluginDivineNamesDisplay.of(
             PluginDivineNamesFilter.readerProfile(state),
           );
-    if (sectionIndex < 0 || sectionIndex >= state.content.length) {
-      return {
-        ...legacySelection,
-        'text': filterPluginDivineNamesText(
-          legacySelection['text'] as String,
-          names,
-        ),
-      };
+    Map<String, dynamic> legacy() => {
+      ...legacySelection,
+      'text': filterPluginDivineNamesText(
+        legacySelection['text'] as String,
+        names,
+      ),
+    };
+    // צורת הדף מדווחת טווח (שורה אחת) או מעברי שורה (כמה שורות) רק לבחירה
+    // שנמצאה במדויק בשורות הספר; אחרת אין לה עוגן בספר.
+    final fixedExactLines =
+        state.showFixedPageView && selectedText.contains('\n');
+    final fixedWithoutRange =
+        state.showFixedPageView &&
+        (start == null || end == null) &&
+        !fixedExactLines;
+    if (fixedWithoutRange ||
+        sectionIndex < 0 ||
+        sectionIndex >= state.content.length) {
+      return legacy();
     }
 
     final settings = RenderSettings.fromProfile(state.bodyDisplayProfile);
@@ -9285,6 +9296,9 @@ class PluginBridgeAdapter {
           rawTextOf: (_) => rawLine,
         );
       }
+    }
+    if (state.showFixedPageView && !fixedExactLines) {
+      return legacy();
     }
 
     // בחירה רב-פסקתית, מוגבלת-העתקה או בלי טווח תקף: מעוגנת לפי הטקסט, כמו

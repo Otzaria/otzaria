@@ -44,6 +44,7 @@ class SelectedTextPrintRequest {
     int? lineEnd,
     SourceSelection? source,
     int maxMatchingLineCount = 0,
+    BookProtection? verifiedProtection,
   }) async {
     if (selectedText == null || selectedText.trim().isEmpty) return null;
     final profile = state.displayProfile(
@@ -72,8 +73,11 @@ class SelectedTextPrintRequest {
     }
 
     final book = state.book.copyWith();
-    final protection = state.protection;
-    final limit = protection.maxPrintSegments;
+    // [verifiedProtection]: מגבלות כל מקורות הבחירה כבר נבדקו, וזו הגנתם המשולבת.
+    final protection = verifiedProtection ?? state.protection;
+    final limit = verifiedProtection == null
+        ? protection.maxPrintSegments
+        : null;
     final sourceSegments = first == null ? null : last! - first + 1;
     final denialMessage = switch ((limit, sourceSegments)) {
       (final int max, final int count)

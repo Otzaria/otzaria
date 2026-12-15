@@ -1094,6 +1094,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               return Focus(
                 focusNode: _bookContentFocusNode,
                 onKeyEvent: (_, event) {
+                  if (state.showFixedPageView && event is KeyDownEvent) {
+                    DafReaderCommands.forTab(
+                      widget.tab,
+                    )?.flushSelection?.call();
+                  }
                   final handled = _handleGlobalKeyEvent(
                     event,
                     context,
@@ -2128,25 +2133,15 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           tooltip: context.settingsText(label),
           compact: AppDensity.of(context).isCompact,
           onPressed: commands?.ready == true
-              ? () => _printFixedPage(kind)
+              ? () => commands!.print(kind)
               : null,
         ),
     ];
   }
 
-  Future<void> _printForView(TextBookLoaded state) {
-    if (state.showFixedPageView) return _printFixedPage(DafPrintKind.page);
-    return handlePrintPress(state);
-  }
-
-  Future<void> _printFixedPage(DafPrintKind kind) async {
-    final commands = DafReaderCommands.forTab(widget.tab);
-    if (commands?.ready != true) return;
-    try {
-      await commands!.print(kind);
-    } catch (_) {
-      if (mounted) UiSnack.showError(CommonMessages.loadFailed);
-    }
+  Future<void> _printForView(TextBookLoaded state) async {
+    if (!state.showFixedPageView) return handlePrintPress(state);
+    await DafReaderCommands.forTab(widget.tab)?.printCurrent();
   }
 
   Future<void> _toggleAndSaveContinuousReading(
@@ -3543,7 +3538,8 @@ Future<void> _dispatchContextMenuShortcut({
   final settingsState = context.read<SettingsBloc>().state;
   final selectionActionDispatcher = pluginSelectionActionDispatcherOf(context);
 
-  final text = selectedText ?? '';
+  // כמו בתפריט: תוסף מקבל מספר מוגן רק את מה שמותר להעתיק.
+  final text = limitTextToCopySegments(state.protection, selectedText ?? '');
   final sectionIndex = selectedLineIndex;
   if (text.trim().isEmpty || sectionIndex == null || sectionIndex < 0) {
     UiSnack.showError(PluginMessages.selectTextForContextMenuAction);

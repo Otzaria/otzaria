@@ -152,7 +152,7 @@ void main() {
     selection.begin(0, 0, 0);
     selection.extend(0, 0, page.elements[0].text.length);
     final verifying = Completer<void>(), release = Completer<void>();
-    final copied = coveredDafSelectionText(
+    final copied = coveredDafSelection(
       selection,
       loader,
       coverage,
@@ -165,7 +165,7 @@ void main() {
     await verifying.future;
     refs[0] = source.pages('volume-b').first;
     release.complete();
-    expect(await copied, page.elements[0].text);
+    expect((await copied).text, page.elements[0].text);
     expect(source.loads.every((ref) => ref.tract == 'volume-a'), isTrue);
   });
 

@@ -53,8 +53,10 @@ import '../models/fixed_page_session.dart';
 import '../models/daf_reader_geometry.dart';
 import '../repository/daf_commentary_repository.dart';
 import '../repository/daf_divine_names.dart';
+import '../utils/daf_page_text_profile.dart';
 import 'daf_print.dart';
 import 'daf_print_range.dart';
+import 'daf_selection_actions.dart';
 
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -62,7 +64,10 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/view/strategies/text_book_view_strategy.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
+import 'package:otzaria/text_book/view/widgets/book_source_banner.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
+import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
@@ -96,9 +101,17 @@ class TalmudDafStrategyImpl extends TextBookViewStrategy {
       sidebarTabNotifier: config.pageShapeSidebarTabNotifier,
       focusKey: config.tab,
       settingsKey: PerBookSettings.bookKey(config.tab.book),
+      onSelectedTextChanged: config.onSelectedTextChanged,
+      openLeftPaneTab: config.openLeftPaneTab,
     );
   }
 }
+
+/// טקסט שנבחר בעמוד המוצג, בפרופיל ההעתקה של הלשונית. מה שהתצוגה הסירה
+/// אינו חוזר; פרופיל ההעתקה מסיר רק מה שנותר.
+@visibleForTesting
+String dafTabCopyText(String shown, TextDisplayProfile copyProfile) =>
+    applyTextDisplayProfile(dafCopiedText(shown), copyProfile);
 
 /// ספר טקסט של מסכת בצורת הדף: ממפה את השורה לעמוד ופותח אותו.
 /// [onVisibleLinesChanged] מקבל בכל דפדוף את שורות הטקסט של העמוד.
@@ -118,6 +131,8 @@ class TalmudDafBookView extends StatefulWidget {
     this.settingsKey,
     this.onVisibleLinesChanged,
     this.tableOfContents,
+    this.onSelectedTextChanged,
+    this.openLeftPaneTab,
   });
 
   /// תוכן העניינים שכבר נטען בלשונית.
@@ -138,6 +153,11 @@ class TalmudDafBookView extends StatefulWidget {
   final Object? focusKey;
   final String? settingsKey;
   final ValueChanged<List<int>>? onVisibleLinesChanged;
+
+  /// הבחירה בעמוד, כמו בקורא הרגיל: טקסט ושורת הספר הנוכחי שבה היא מתחילה.
+  final void Function(String? text, int? lineIndex, int? column)?
+  onSelectedTextChanged;
+  final void Function(int, {String? searchText})? openLeftPaneTab;
 
   @override
   State<TalmudDafBookView> createState() => _TalmudDafBookViewState();
@@ -165,6 +185,11 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   int _visibleRequest = 0, _navigationRequest = 0;
   List<DafTextSource> _sources = const [];
   Future<List<Link>>? _commentaryLinks;
+  DafSelectionActions? _actions;
+  BookProtection _pagesProtection = BookProtection.none;
+  final _pageProtection =
+      <(SeforimRepository?, String, String), Future<BookProtection>>{};
+  int _protectionRequest = 0;
 
   @override
   void initState() {
@@ -175,6 +200,25 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       _commands.register(tab);
       _commentaries = DafCommentaryRepository(tab.bloc.repository, widget.book);
       _paneOpen = widget.initialSidebarTabIndex != null;
+      _actions = DafSelectionActions(
+        tab: tab,
+        settings: () => context.read<SettingsBloc>().state,
+        coveredText: _coveredText,
+        fallbackLine: () => _pageLines.firstOrNull ?? widget.textIndex,
+        showSegmentCommentary: _showSegmentCommentary,
+        openSidebarTab: _openSidebarTab,
+        onSelectedTextChanged: widget.onSelectedTextChanged,
+        openLeftPaneTab: widget.openLeftPaneTab,
+      );
+      _commands.attachSelectionPrint(_printSelection);
+      _commands.flushSelection = () {
+        final selection = _commands.selection;
+        if (selection != null) _actions?.flush(selection);
+      };
+      tab.dynamicCopyRequestNotifier.addListener(_onDynamicCopy);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _actions?.reset();
+      });
     }
   }
 
@@ -189,21 +233,58 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
 
   Future<void> _printCurrent() async {
     try {
-      await _commands.print();
+      await _commands.printCurrent();
     } catch (_) {
       if (mounted) UiSnack.showError(CommonMessages.loadFailed);
     }
   }
 
+  Future<bool> _printSelection() async {
+    final selection = _commands.selection;
+    final actions = _actions;
+    if (selection == null || actions == null || !mounted) return false;
+    return actions.printSelection(context, selection);
+  }
+
+  void _onDynamicCopy() {
+    final notifier = widget.tab?.dynamicCopyRequestNotifier;
+    final request = notifier?.value;
+    if (request == null || _actions == null) return;
+    notifier!.value = null;
+    _actions!.handleDynamicCopy(request, _commands.selection);
+  }
+
   void _openRequestedSidebarTab() {
     final index = widget.sidebarTabNotifier?.value;
     if (index == null) return;
+    _openSidebarTab(index);
+  }
+
+  void _openSidebarTab(int index) {
     setState(() {
       _paneIndex = index.clamp(0, kSidebarTabCount - 1);
       _paneOpen = true;
     });
     _commands.reportSidebar(_paneIndex);
     _refreshCommentary();
+  }
+
+  Future<void> _showSegmentCommentary(List<DafTextSource> sources) async {
+    if (sources.any((s) => s is! DafCoveredTextSource)) {
+      final verify = _commands.verifiedSources;
+      try {
+        sources = verify == null ? const [] : await verify();
+      } catch (_) {
+        sources = const [];
+      }
+      if (!mounted) return;
+    }
+    if (sources.isEmpty || sources.any((s) => s is! DafCoveredTextSource)) {
+      return;
+    }
+    _sources = sources;
+    _openSidebarTab(kCommentaryTabIndex);
+    _setSegmentScope(true);
   }
 
   void _toggleCommentary() {
@@ -295,6 +376,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         refs.any((r) => r.tract != location.tract)) {
       return;
     }
+    unawaited(_refreshPagesProtection(refs));
     final lines = <int>{};
     var currentLines = const <int>[];
     if (location.map.hasSourceRanges) {
@@ -368,8 +450,43 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     _sources = sources.every((s) => s is DafCoveredTextSource)
         ? sources
         : const [];
+    final selection = _commands.selection;
+    if (selection != null) {
+      unawaited(_actions?.selectionChanged(selection, _sources));
+    }
     if (_sources.isEmpty) _selectSegment(false);
     if (_paneOpen && _segmentScope) _setSegmentScope(true);
+  }
+
+  /// כיתוב המקור כולל את הספרים המוגנים שעל העמודים המוצגים, כמו בהדפסת עמוד.
+  /// האימות כבד, ולכן נשמר לכל עמוד במסד הפתוח.
+  Future<void> _refreshPagesProtection(List<TalmudDafRef> refs) async {
+    final request = ++_protectionRequest;
+    final held = _held;
+    final coverage = held?.coverage;
+    if (held == null || coverage == null) return;
+    var protection = BookProtection.none;
+    final library = SqliteDataProvider.instance.repository;
+    if (!identical(_pageProtection.keys.firstOrNull?.$1, library)) {
+      _pageProtection.clear();
+    }
+    try {
+      for (final ref in refs) {
+        final key = (library, ref.tract, ref.stem);
+        final page = await (_pageProtection[key] ??= held
+            .load(
+              held.pages(ref.tract).firstWhere((p) => p.page == ref.stem),
+            )
+            .then((page) => dafPageProtection(page, coverage)));
+        protection = combineDafOutputProtection(protection, page);
+      }
+    } catch (_) {
+      // בלי אימות המקורות נשאר כיתוב ספר הבסיס בלבד.
+      _pageProtection.clear();
+      protection = BookProtection.none;
+    }
+    if (!mounted || request != _protectionRequest) return;
+    setState(() => _pagesProtection = protection);
   }
 
   Future<bool> _print(DafPrintJob job, TalmudDafLocation location) async {
@@ -661,10 +778,20 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     return policy;
   }
 
-  Future<String> _copyText(
+  Future<DafCoveredText> _coveredText(
+    DafSelectionController selection, {
+    bool forPrint = false,
+  }) {
+    final location = _found;
+    if (location == null) throw StateError('Fixed page location unavailable');
+    return _copyText(selection, location, forPrint: forPrint);
+  }
+
+  Future<DafCoveredText> _copyText(
     DafSelectionController selection,
-    TalmudDafLocation location,
-  ) async {
+    TalmudDafLocation location, {
+    bool forPrint = false,
+  }) async {
     final source = _held!;
     final coverage = source.coverage;
     if (coverage == null) {
@@ -678,7 +805,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       source,
       source.pages(location.tract),
     );
-    final text = await coveredDafSelectionText(
+    final covered = await coveredDafSelection(
       selection,
       loader,
       coverage,
@@ -686,12 +813,18 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       baseProtection: state is TextBookLoaded
           ? state.protection
           : BookProtection.none,
+      forPrint: forPrint,
     );
-    if (state is! TextBookLoaded) return text;
-    // מה שהתצוגה הסירה אינו חוזר; פרופיל ההעתקה מסיר רק מה שנותר.
-    return applyTextDisplayProfile(
-      text,
-      state.displayProfile(target: TextTarget.body, channel: TextChannel.copy),
+    if (state is! TextBookLoaded) return covered;
+    return (
+      text: dafTabCopyText(
+        covered.text,
+        state.displayProfile(
+          target: TextTarget.body,
+          channel: TextChannel.copy,
+        ),
+      ),
+      protection: covered.protection,
     );
   }
 
@@ -867,6 +1000,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       _pageLines = const [];
       _visibleTitle = null;
       _sources = const [];
+      _actions?.reset();
       setState(() {
         _found = location;
         _location = Future.value(location);
@@ -1008,8 +1142,11 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     final tab = widget.tab;
     if (tab != null) {
       tab.toggleCommentatorsPaneNotifier.removeListener(_toggleCommentary);
+      tab.dynamicCopyRequestNotifier.removeListener(_onDynamicCopy);
       ReaderPrintDelegate.unregister(tab, _printCurrent);
     }
+    _commands.detachSelectionPrint(_printSelection);
+    _actions?.dispose();
     _commands.dispose();
     _navigator.dispose();
     _disposed = true;
@@ -1061,7 +1198,8 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           settingsKey: widget.settingsKey,
           commands: _commands,
           onPrint: widget.tab == null ? null : (job) => _print(job, location),
-          copyText: (selection) => _copyText(selection, location),
+          copyText: (selection) async =>
+              (await _copyText(selection, location)).text,
           onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onSegmentTap: widget.tab == null ? null : _segmentTapped,
@@ -1069,6 +1207,11 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           onVisiblePagesChanged: _visiblePages,
           textProfile: profile,
           divineNames: DafDivineNamesRepository.instance,
+          selectionHost: _actions,
+          pageLabel: (ref) {
+            final page = location.map.stems.indexOf(ref.page);
+            return page < 0 ? null : location.map.labelForPage(page);
+          },
         );
         final tab = widget.tab;
         if (tab == null) return readerWith(null);
@@ -1086,7 +1229,29 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         final settings = context.read<SettingsBloc>().state;
         return AdaptiveSidePane(
           isOpen: _paneOpen,
-          mainContent: reader,
+          mainContent:
+              BlocSelector<TextBookBloc, TextBookState, BookProtection>(
+                bloc: widget.tab!.bloc,
+                selector: (state) => state is TextBookLoaded
+                    ? state.protection
+                    : BookProtection.none,
+                builder: (context, protection) {
+                  final banner = combineDafOutputProtection(
+                    protection,
+                    _pagesProtection,
+                  ).bannerText;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (banner != null) BookSourceBanner(text: banner),
+                      Expanded(
+                        key: const ValueKey('daf-reader'),
+                        child: reader,
+                      ),
+                    ],
+                  );
+                },
+              ),
           paneContent: TabbedCommentaryPanel(
             openBookCallback: widget.openBookCallback!,
             fontSize: commentatorsFontSizeOf(context, settings),
