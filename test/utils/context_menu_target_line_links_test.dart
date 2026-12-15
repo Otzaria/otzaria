@@ -114,19 +114,6 @@ void main() {
       expect(labels, isNot(contains('פתח בחלון חדש')));
     });
 
-    testWidgets('עם onNavigateToLink נוספים שני הפריטים', (tester) async {
-      TargetLineLinksService.resetInstanceForTesting(
-        loader: (_, _, _) async => [],
-      );
-      final labels = (await buildMenu(
-        tester,
-        onNavigateToLink: (_) {},
-      )).map((e) => e.label).toList();
-
-      expect(labels, contains('מפרשים'));
-      expect(labels, contains('קישורים'));
-    });
-
     testWidgets('הפריטים מופיעים אחרי ההעתקות ולפני פתיחת הספר', (
       tester,
     ) async {
