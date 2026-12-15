@@ -213,6 +213,10 @@ class SettingsRepository {
   static const String keyDeclinedOfficialLibraries =
       'key-declined-official-libraries';
 
+  /// מסדים רשמיים שנצפה להם מניפסט חתום ותקין; רק אלה מוצעים להורדה (JSON).
+  static const String keyPublishedOfficialLibraries =
+      'key-published-official-libraries';
+
   /// ניסיונות זיהוי של עותק ידני כרשמי (JSON: נתיב ⇒ טביעת הקובץ ומועד).
   static const String keyOfficialAdoptionAttempts =
       'key-official-adoption-attempts';
@@ -420,6 +424,7 @@ class SettingsRepository {
     keyAttachedLibraryPendingUpdates,
     keyLastAttachedLibraryUpdateCheck,
     keyDeclinedOfficialLibraries,
+    keyPublishedOfficialLibraries,
     keyOfficialAdoptionAttempts,
     keyRejectedOfficialPackages,
     keyPersonalNotesCollapsedByDefault,

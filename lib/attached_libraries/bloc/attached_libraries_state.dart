@@ -37,6 +37,9 @@ class AttachedLibrariesState extends Equatable {
   /// מזהי מסדים רשמיים שהמשתמש סירב להם או הסיר.
   final Set<String> declinedOfficial;
 
+  /// מזהי מסדים רשמיים שנצפה להם מניפסט חתום; מסד שטרם פורסם אינו מוצע.
+  final Set<String> publishedOfficial;
+
   const AttachedLibrariesState({
     this.libraries = const [],
     this.folders = const [],
@@ -45,6 +48,7 @@ class AttachedLibrariesState extends Equatable {
     this.updates = const {},
     this.officialOffers = const [],
     this.declinedOfficial = const {},
+    this.publishedOfficial = const {},
   });
 
   AttachedUpdateStatus updateOf(AttachedLibrary library) =>
@@ -54,10 +58,12 @@ class AttachedLibrariesState extends Equatable {
       updates[AttachedLibraryUpdateService.officialKey(libraryId)] ??
       const AttachedUpdateIdle();
 
-  /// הצעות שמוצגות במלואן — בלי אלה שנדחו.
+  /// הצעות שמוצגות במלואן — רק מסדים שפורסמו, ובלי אלה שנדחו.
   List<OfficialAttachedLibrary> get shownOfficialOffers => [
     for (final entry in officialOffers)
-      if (!declinedOfficial.contains(entry.libraryId)) entry,
+      if (publishedOfficial.contains(entry.libraryId) &&
+          !declinedOfficial.contains(entry.libraryId))
+        entry,
   ];
 
   AttachedLibrariesState copyWith({
@@ -68,6 +74,7 @@ class AttachedLibrariesState extends Equatable {
     Map<String, AttachedUpdateStatus>? updates,
     List<OfficialAttachedLibrary>? officialOffers,
     Set<String>? declinedOfficial,
+    Set<String>? publishedOfficial,
   }) {
     return AttachedLibrariesState(
       libraries: libraries ?? this.libraries,
@@ -77,6 +84,7 @@ class AttachedLibrariesState extends Equatable {
       updates: updates ?? this.updates,
       officialOffers: officialOffers ?? this.officialOffers,
       declinedOfficial: declinedOfficial ?? this.declinedOfficial,
+      publishedOfficial: publishedOfficial ?? this.publishedOfficial,
     );
   }
 
@@ -89,5 +97,6 @@ class AttachedLibrariesState extends Equatable {
     updates,
     [for (final entry in officialOffers) entry.libraryId],
     declinedOfficial,
+    publishedOfficial,
   ];
 }

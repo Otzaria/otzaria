@@ -670,6 +670,7 @@ class AttachedLibraryUpdateService {
         if (offer.manifest.libraryId != entry.libraryId) {
           throw const _UpdateFailure(AttachedUpdateError.notApplicable);
         }
+        await _store.markOfficialPublished(entry.libraryId);
         _set(key, AttachedUpdateAvailable(offer));
       } catch (e, st) {
         _log('official offer ${entry.libraryId}', e, st);
@@ -1268,6 +1269,8 @@ class AttachedLibraryUpdateService {
       _cancelTokens[officialKey(libraryId)]?.cancel();
 
   Set<String> declinedOfficial() => _store.loadDeclinedOfficial();
+
+  Set<String> publishedOfficial() => _store.loadPublishedOfficial();
 
   /// סירוב או הסרה: ההצעה אינה מוצגת עוד מעצמה, ונשארת זמינה בהגדרות.
   Future<void> setOfficialDeclined(

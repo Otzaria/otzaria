@@ -82,6 +82,7 @@ class _FakeUpdates extends AttachedLibraryUpdateService {
   void cancel(AttachedLibrary library) => cancelled.add(library.slug);
 
   final declined = <String>{};
+  final published = <String>{};
   final installedOfficial = <String>[];
 
   @override
@@ -93,6 +94,9 @@ class _FakeUpdates extends AttachedLibraryUpdateService {
 
   @override
   Set<String> declinedOfficial() => {...declined};
+
+  @override
+  Set<String> publishedOfficial() => {...published};
 
   @override
   Future<void> setOfficialDeclined(
@@ -178,8 +182,11 @@ void main() {
     WidgetTester tester,
     List<AttachedLibrary> libraries, {
     Map<String, AttachedUpdateStatus> statuses = const {},
+    Set<String> published = const {},
   }) async {
-    final updates = _FakeUpdates()..notifier.value = statuses;
+    final updates = _FakeUpdates()
+      ..notifier.value = statuses
+      ..published.addAll(published);
     final bloc = AttachedLibrariesBloc(
       addLibraryEvent: (_) {},
       repository: _FakeRepository(libraries),
@@ -267,6 +274,7 @@ void main() {
         tester,
         [],
         statuses: {offerKey: AttachedUpdateAvailable(_offer())},
+        published: {'lib-a'},
       );
       expect(find.text('מחברי זמננו'), findsOneWidget);
       expect(find.text('2.0 MB'), findsOneWidget);
@@ -280,6 +288,35 @@ void main() {
       expect(updates.declined, {'lib-a'});
       expect(find.widgetWithText(ActionButton, 'הורד'), findsNothing);
       expect(find.text('מסדים רשמיים'), findsOneWidget);
+    });
+
+    testWidgets('not published yet: no offer, whatever the status', (
+      tester,
+    ) async {
+      for (final status in <AttachedUpdateStatus>[
+        const AttachedUpdateIdle(),
+        const AttachedUpdateChecking(),
+        const AttachedUpdateFailed(AttachedUpdateError.unknown),
+      ]) {
+        await pumpPanel(tester, [], statuses: {offerKey: status});
+        expect(find.text('מחברי זמננו'), findsNothing);
+        expect(find.widgetWithText(ActionButton, 'הורד'), findsNothing);
+        expect(find.widgetWithText(ActionButton, 'נסה שוב'), findsNothing);
+      }
+    });
+
+    testWidgets('published once: stays offered after a failed check', (
+      tester,
+    ) async {
+      await pumpPanel(
+        tester,
+        [],
+        statuses: {
+          offerKey: const AttachedUpdateFailed(AttachedUpdateError.unknown),
+        },
+        published: {'lib-a'},
+      );
+      expect(find.text('מחברי זמננו'), findsOneWidget);
     });
   });
 

@@ -787,6 +787,44 @@ void main() {
       expect(fetcher.urls, [_url]);
     });
 
+    test('is not shown until a signed manifest was seen, then stays', () async {
+      final svc = service();
+      AttachedLibrariesState state() => AttachedLibrariesState(
+        officialOffers: AttachedLibraryUpdateService.notInstalledOfficial(
+          repository.libraries,
+        ),
+        declinedOfficial: svc.declinedOfficial(),
+        publishedOfficial: svc.publishedOfficial(),
+      );
+
+      // No release yet: the manifest is missing, nothing is offered.
+      await svc.checkOfficialOffers();
+      expect(svc.officialStatusOf(_id), isA<AttachedUpdateFailed>());
+      expect(svc.publishedOfficial(), isEmpty);
+      expect(state().shownOfficialOffers, isEmpty);
+
+      // The release is published: it appears without any code change.
+      publish(database());
+      await svc.checkOfficialOffers();
+      expect(svc.officialStatusOf(_id), isA<AttachedUpdateAvailable>());
+      expect(svc.publishedOfficial(), {_id});
+      expect(state().shownOfficialOffers.map((e) => e.libraryId), [_id]);
+
+      // The mark is stored, so it survives a restart (and being offline).
+      expect(service().publishedOfficial(), {_id});
+    });
+
+    test('a manifest with a bad signature is not a publication', () async {
+      publish(
+        database(),
+        signWith: AttachedUpdateSignature.generatePrivateKey(),
+      );
+      final svc = service();
+      await svc.checkOfficialOffers();
+      expect(svc.officialStatusOf(_id), isA<AttachedUpdateFailed>());
+      expect(svc.publishedOfficial(), isEmpty);
+    });
+
     test('an inactive entry (no key) offers nothing', () async {
       OfficialAttachedLibraries.catalogForTesting = [
         const OfficialAttachedLibrary(
