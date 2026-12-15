@@ -2,10 +2,14 @@
 
 The real behavior is proven by CI (signing_install_linux.yml, signing_android_verify.yml); these tests keep
 the files syntactically sound, bounded, pinned and free of weakening switches."""
+import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -90,6 +94,108 @@ class WorkflowsTest(unittest.TestCase):
         text = WORKFLOWS[1].read_text(encoding="utf-8")
         self.assertRegex(text, r"BUNDLETOOL_SHA256: [0-9a-f]{64}")
         self.assertIn("sha256sum -c -", text)
+
+
+@unittest.skipUnless(shutil.which("bash") and shutil.which("jq") and sys.platform != "win32",
+                     "runs the workflow's Bash/jq step on Linux and macOS")
+class ArtifactVisibilityTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        text = WORKFLOWS[0].read_text(encoding="utf-8")
+        cls.job = text.split("\n  raw-artifact:\n", 1)[1].split("\n  dart-update-tests:\n", 1)[0]
+        step = cls.job.split("      - name: Wait for the uploaded artifact in the run list\n", 1)[1]
+        cls.step = step.split("      - uses:", 1)[0]
+        run = re.search(r"^        run: \|\n((?:          .*\n|\n)+)", cls.step, re.M)
+        cls.script = textwrap.dedent(run.group(1))
+
+    @staticmethod
+    def listing(*pages):
+        return [{"total_count": sum(map(len, pages)), "artifacts": page} for page in pages]
+
+    def run_wait(self, responses, artifact_id="42", api_exit=0):
+        with tempfile.TemporaryDirectory(prefix="artifact-visibility-") as directory:
+            root = Path(directory)
+            (root / "responses.json").write_text(json.dumps(responses), encoding="utf-8")
+            fake_gh = "#!" + sys.executable + "\n" + textwrap.dedent("""\
+                import json, os, sys
+                from pathlib import Path
+                root = Path(os.environ["ARTIFACT_TEST_ROOT"])
+                requests = root / "requests.jsonl"
+                index = len(requests.read_text().splitlines()) if requests.exists() else 0
+                with requests.open("a") as log:
+                    log.write(json.dumps(sys.argv[1:]) + "\\n")
+                if os.environ["ARTIFACT_TEST_API_EXIT"] != "0":
+                    print("HTTP 403: forbidden", file=sys.stderr)
+                    sys.exit(int(os.environ["ARTIFACT_TEST_API_EXIT"]))
+                responses = json.loads((root / "responses.json").read_text())
+                print(json.dumps(responses[min(index, len(responses) - 1)]))
+                """)
+            (root / "gh").write_text(fake_gh, encoding="utf-8")
+            (root / "sleep").write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$ARTIFACT_TEST_ROOT/sleeps"\n', encoding="utf-8")
+            for command in ("gh", "sleep"):
+                (root / command).chmod(0o700)
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
+                       GH_TOKEN="artifact-test-token", GITHUB_REPOSITORY="Otzaria/otzaria", GITHUB_RUN_ID="1234",
+                       ARTIFACT_ID=artifact_id, ARTIFACT_TEST_ROOT=str(root), ARTIFACT_TEST_API_EXIT=str(api_exit))
+            result = subprocess.run([shutil.which("bash"), "-c", self.script], env=env,
+                                    capture_output=True, text=True, timeout=10)
+            requests = root / "requests.jsonl"
+            calls = [json.loads(line) for line in requests.read_text().splitlines()] if requests.exists() else []
+            sleeps = (root / "sleeps").read_text().splitlines() if (root / "sleeps").exists() else []
+            for call in calls:
+                self.assertEqual(call, ["api", "--paginate", "--slurp",
+                                       "repos/Otzaria/otzaria/actions/runs/1234/artifacts?per_page=100&page=1"])
+            return result, calls, sleeps
+
+    def test_waits_for_exact_upload_id_after_old_same_name_and_later_page(self):
+        old = {"id": 41, "name": "raw-probe"}
+        wanted = {"id": 42, "name": "raw-probe"}
+        other = {"id": 999, "name": "another-job"}
+        result, calls, sleeps = self.run_wait([
+            self.listing([old]), self.listing([other, old]), self.listing([other, old], [wanted])])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(sleeps, ["5", "5"])
+        self.assertIn("Artifact 42 is visible in run 1234 (attempt 3)", result.stdout)
+
+    def test_missing_id_times_out_without_accepting_another_artifact(self):
+        result, calls, sleeps = self.run_wait([self.listing([{"id": 41, "name": "raw-probe"}])])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(calls), 12)
+        self.assertEqual(sleeps, ["5"] * 11)
+        self.assertIn("::error::Artifact 42 did not become visible in run 1234", result.stdout)
+
+    def test_exact_id_must_survive_the_download_actions_latest_name_filter(self):
+        result, calls, _ = self.run_wait([self.listing([
+            {"id": 42, "name": "raw-probe"}, {"id": 43, "name": "raw-probe"}])])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(calls), 12)
+        self.assertNotIn("is visible", result.stdout)
+
+    def test_api_failure_is_not_treated_as_visibility_or_silenced(self):
+        result, calls, sleeps = self.run_wait([self.listing([])], api_exit=1)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(sleeps, [])
+        self.assertIn("HTTP 403", result.stderr)
+
+    def test_missing_or_invalid_upload_id_fails_before_the_api(self):
+        for artifact_id in ("", "0", "not-a-number"):
+            with self.subTest(artifact_id=artifact_id):
+                result, calls, sleeps = self.run_wait([self.listing([])], artifact_id=artifact_id)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual((calls, sleeps), ([], []))
+
+    def test_wait_is_bounded_and_download_keeps_the_original_id_and_strict_digest(self):
+        self.assertIn("timeout-minutes: 2", self.step)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", self.step)
+        self.assertIn("ARTIFACT_ID: ${{ steps.raw_probe.outputs.artifact-id }}", self.step)
+        self.assertIn("      contents: read\n      actions: read", self.job)
+        self.assertIn("artifact-ids: ${{ steps.raw_probe.outputs.artifact-id }}", self.job)
+        self.assertIn("github-token: ${{ github.token }}", self.job)
+        self.assertIn("digest-mismatch: error", self.job)
+        self.assertLess(self.job.index("id: raw_probe"), self.job.index("Wait for the uploaded artifact"))
+        self.assertLess(self.job.index("Wait for the uploaded artifact"), self.job.index("uses: actions/download-artifact@"))
 
 
 if __name__ == "__main__":
