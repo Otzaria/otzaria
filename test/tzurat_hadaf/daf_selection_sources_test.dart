@@ -150,6 +150,83 @@ void main() {
     expect((await selected(selection, [p], coverage)).single.bookId, 2);
   });
 
+  test(
+    'word, line and unloaded cross-page selections use page-local source slots',
+    () async {
+      final otherAddress = DafTextSource(
+        ref: address.ref,
+        title: address.title,
+        lineIndex: address.lineIndex,
+      );
+      final pages = [
+        page(
+          [
+            const DafRun('alpha ', [], DafRunSource(1, 0)),
+            const DafRun('beta', [], DafRunSource(0, 0)),
+          ],
+          addresses: [address, otherAddress],
+        ),
+        page(
+          [
+            const DafRun('gamma ', [], DafRunSource(0, 0)),
+            const DafRun('delta', [], DafRunSource(1, 0)),
+          ],
+          stem: 'b',
+          addresses: [otherAddress, address],
+        ),
+        page(
+          [
+            const DafRun('epsilon ', [], DafRunSource(1, 0)),
+            const DafRun('zeta', [], DafRunSource(0, 0)),
+          ],
+          stem: 'c',
+          addresses: [otherAddress, address],
+        ),
+      ];
+      final coverage = cover(pages, [
+        [source(1), source(2)],
+        [source(3), source(4)],
+        [source(5), source(6)],
+      ]);
+      final selection = DafSelectionController(
+        length: pages.length,
+        loader: (i) async => pages[i],
+      );
+      addTearDown(selection.dispose);
+      selection.register(0, pages[0]);
+      selection.register(2, pages[2]);
+      selection.selectWordAt(0, 0, 1);
+      final (lo, hi) = selection.ranges(0)[0]!;
+      final word = selection
+          .indexOf(0)!
+          .sourcesForRange(DafTextRange(0, lo, hi))
+          .single;
+      expect(word.sourceIndex, 1);
+      expect(word.source, same(pages[0].sourceDetails[1]));
+      expect((await selected(selection, pages, coverage)).single.bookId, 1);
+      selection.selectLineAt(0, 0);
+      final (lineStart, lineEnd) = selection.ranges(0)[0]!;
+      final line = selection
+          .indexOf(0)!
+          .sourcesForRange(DafTextRange(0, lineStart, lineEnd));
+      expect(line.map((r) => r.sourceIndex), [1, 0]);
+      for (final range in line) {
+        expect(range.source, same(pages[0].sourceDetails[range.sourceIndex]));
+      }
+      expect(
+        (await selected(selection, pages, coverage)).map((s) => s.bookId),
+        [1, 2],
+      );
+      selection.begin(0, 0, 6);
+      selection.extend(2, 0, 7);
+      expect(selection.indexOf(1), isNull);
+      expect(
+        (await selected(selection, pages, coverage)).map((s) => s.bookId),
+        [2, 3, 4, 5],
+      );
+    },
+  );
+
   test('cross-page selection is a snapshot; equal addresses in different books do not merge', () async {
     final a = page([const DafRun('alpha', [], DafRunSource(0, 0))]);
     final b = page([const DafRun('beta', [], DafRunSource(0, 0))], stem: 'b');

@@ -12,9 +12,12 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/category.dart' as db_model;
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/user_content_import/models/user_import_models.dart';
+import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
 import 'package:path/path.dart' as path;
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -47,6 +50,10 @@ void main() {
     provider.clearCache();
     await UserBooksDatabaseHolder.instance.close();
     AppPaths.debugOverrideDataRootPath(path.join(root.path, 'data'));
+    await Settings.setValue(
+      SettingsRepository.keyDatabasesPath,
+      path.join(root.path, 'databases'),
+    );
     await Settings.setValue(SettingsRepository.keyLibraryPath, root.path);
     await Settings.setValue(SettingsRepository.keyLibraryFolderName, '');
     await Settings.setValue(
@@ -134,5 +141,47 @@ void main() {
     manager.resetForTesting();
     expect(await outgoing(book(2)), {4});
     expect(await outgoing(book(2, withCategory: false)), {4});
+
+    // User links identify the official side by title/category, not book ID.
+    // Preserve such links after loading the exact official base links.
+    final userDb = (await UserBooksDatabaseHolder.instance.repository).database;
+    final userRaw = await userDb.database;
+    userRaw.execute('PRAGMA foreign_keys = OFF');
+    userRaw.execute(
+      'INSERT INTO book(categoryId,sourceId,title) VALUES(1,1,?)',
+      ['מפרש אישי'],
+    );
+    await UserContentRepository(userDb).upsertUserLink(
+      UserLinkRecord(
+        sourceTitle: 'ספר זהה',
+        sourceCategoryId: category,
+        sourceIsUserBook: false,
+        sourceLineIndex: 0,
+        targetTitle: 'מפרש אישי',
+        targetIsUserBook: true,
+        targetLineIndex: 0,
+        connectionType: 'COMMENTARY',
+      ),
+    );
+    manager.seedMappingsForTesting(
+      mapping: {BookCompositeKey.fromBook(book(1))!: provider},
+      providers: [provider],
+    );
+    for (final (id, target) in [(1, 3), (2, 4)]) {
+      final links = await repository.getBookLinksInRange(
+        book(id),
+        startIndex: 0,
+        endIndex: 0,
+      );
+      expect(
+        links.where((link) => link.targetSource.isOfficial).single.targetBookId,
+        target,
+      );
+      final user = links
+          .where((link) => link.targetSource == BookSource.user)
+          .single;
+      expect(user.path2, 'מפרש אישי');
+      expect(user.targetBookId, isNull);
+    }
   });
 }
