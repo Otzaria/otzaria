@@ -657,6 +657,51 @@ void main() {
       });
     });
 
+    group('הרשאת פעולה שכבויה בברירת המחדל (issue #6988)', () {
+      const clipboard = 'clipboard.read';
+
+      test('כבויה בלי שהוחלט עליה — אין רשומה, כלומר "טרם הוחלט"', () {
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(
+            version: '1.0.0',
+            permissions: const [clipboard, 'reader.open'],
+          ),
+          const {clipboard: false, 'reader.open': true},
+        );
+        expect(_grants(db), {'reader.open': true});
+      });
+
+      test('אושרה בהתקנה — נשמרת', () {
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '1.0.0', permissions: const [clipboard]),
+          const {clipboard: true},
+        );
+        expect(_grants(db), {clipboard: true});
+      });
+
+      test('המשתמש כיבה בידיים — הסירוב נשמר גם אחרי עדכון', () {
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '1.0.0', permissions: const [clipboard]),
+          const {clipboard: true},
+        );
+        PluginSystemDatabase.applyPermission(
+          db,
+          'test.atomic.install',
+          clipboard,
+          false,
+        );
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '2.0.0', permissions: const [clipboard]),
+          const {clipboard: false},
+        );
+        expect(_grants(db), {clipboard: false});
+      });
+    });
+
     test('כשל בכתיבת הרשאה מחזיר גם את התוסף וגם את ההרשאות', () {
       PluginSystemDatabase.applyPluginInstall(
         db,

@@ -96,6 +96,42 @@ void main() {
       expect(decision.requiresUserDecision, isTrue);
     });
 
+    test(
+      'הרשאת פעולה שטרם הוחלטה נשאלת בזמן השימוש, לא בעדכון (issue #6988)',
+      () {
+        final decision = _decide(
+          permissions: [pluginClipboardReadPermission, 'search.fulltext.read'],
+          previousGranted: const {'search.fulltext.read': true},
+        );
+
+        expect(decision.newPermissions, isEmpty);
+        expect(decision.revokedPermissions, isEmpty);
+        expect(decision.requiresUserDecision, isFalse);
+      },
+    );
+
+    test('הרשאת פעולה שהמשתמש כיבה בידיים — שואלים בעדכון כרגיל', () {
+      final decision = _decide(
+        permissions: [pluginClipboardReadPermission],
+        previousGranted: {pluginClipboardReadPermission: false},
+      );
+
+      expect(decision.revokedPermissions, [pluginClipboardReadPermission]);
+    });
+
+    test('בהתקנה ראשונה הרשאת פעולה מוצגת, כבויה', () {
+      final decision = _decide(
+        permissions: [pluginClipboardReadPermission],
+        previousVersion: null,
+      );
+
+      expect(decision.orderedPermissions, [pluginClipboardReadPermission]);
+      expect(
+        decision.permissionToggles[pluginClipboardReadPermission],
+        isFalse,
+      );
+    });
+
     test('התקנה ראשונה תמיד שואלת', () {
       expect(_decide(previousVersion: null).requiresUserDecision, isTrue);
     });
