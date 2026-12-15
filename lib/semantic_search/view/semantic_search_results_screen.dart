@@ -59,7 +59,7 @@ import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show MergedSibling, SemanticLexicalMode, TextStatus;
+    show BookLineRange, MergedSibling, SemanticLexicalMode, TextStatus;
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// האם לבנות מחדש את מסגרת המסך (סרגל, מסננים, תצוגה מקדימה). סימון קטע
@@ -240,9 +240,19 @@ class _SemanticSearchResultsScreenState
       }
     }
     final facets = semanticScopeFacets(selection);
-    if (listEquals(_currentFacets, facets)) return;
+    if (listEquals(_currentFacets, facets) && _currentLineRange == null) return;
     _clearPreview();
     tab.narrow(facets);
+  }
+
+  BookLineRange? get _currentLineRange => _bloc.state.options?.lineRange;
+
+  /// מצמצם את התוצאות לכותרת שנבחרה בספר שבסינון, או מבטל את הצמצום.
+  void _selectHeading(String facet, BookLineRange? range) {
+    if (range == _currentLineRange) return;
+    _narrowRequestId++;
+    _clearPreview();
+    widget.tab.narrow(_currentFacets, lineRange: range);
   }
 
   void _setFacet(String facet) {
@@ -682,6 +692,8 @@ class _SemanticSearchResultsScreenState
                 hasResults: state.items.isNotEmpty,
                 onSetFacet: _setFacet,
                 onToggleFacet: _toggleFacet,
+                selectedLineRange: _currentLineRange,
+                onSelectHeading: _selectHeading,
                 onClearAll: () => unawaited(_narrow(const ['/'], const [])),
                 onToggleDimension: _toggleDimension,
               ),

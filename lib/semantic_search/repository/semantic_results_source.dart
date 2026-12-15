@@ -121,6 +121,10 @@ class EngineSemanticResultsSource implements SemanticResultsSource {
       SemanticSearchRequest(
         query: options.query,
         facets: options.facets,
+        lineRanges: switch (options.lineRange) {
+          final range? => [range],
+          null => null,
+        },
         limit: limit,
         offset: offset,
         votes: votes,

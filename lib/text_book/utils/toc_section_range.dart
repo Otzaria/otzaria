@@ -43,3 +43,17 @@ final RegExp _headingStart = RegExp(r'^\s*<h[2-6]\b', caseSensitive: false);
   }
   return (start: index, end: end);
 }
+
+/// טווח השורות של [heading] כולל תתי הכותרות שלו, עד הכותרת הבאה ברמה שלו או
+/// גבוהה ממנה; [end] אינו כלול, ו-`null` = עד סוף הספר.
+({int start, int? end}) tocHeadingLineRange(
+  List<TocEntry> tableOfContents,
+  TocEntry heading,
+) {
+  for (final entry in flattenToc(tableOfContents)) {
+    if (entry.index > heading.index && entry.level <= heading.level) {
+      return (start: heading.index, end: entry.index);
+    }
+  }
+  return (start: heading.index, end: null);
+}

@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:otzaria/search/utils/result_text_status.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show
+        BookLineRange,
         MergedSibling,
         ResultsOrder,
         SearchResult,
@@ -185,12 +186,16 @@ class SemanticQueryOptions extends Equatable {
   final bool groupIdenticalText;
   final ResultsOrder order;
 
+  /// צמצום זמני לכותרת בספר שנבחר בעץ הסינון; אינו נשמר עם הכרטיסייה.
+  final BookLineRange? lineRange;
+
   const SemanticQueryOptions({
     required this.query,
     this.facets = const ['/'],
     this.includeLexical = true,
     this.groupIdenticalText = true,
     this.order = ResultsOrder.relevance,
+    this.lineRange,
   });
 
   bool get allLibrary => facets.isEmpty || facets.contains('/');
@@ -201,12 +206,14 @@ class SemanticQueryOptions extends Equatable {
     bool? includeLexical,
     bool? groupIdenticalText,
     ResultsOrder? order,
+    BookLineRange? lineRange,
   }) => SemanticQueryOptions(
     query: query ?? this.query,
     facets: facets ?? this.facets,
     includeLexical: includeLexical ?? this.includeLexical,
     groupIdenticalText: groupIdenticalText ?? this.groupIdenticalText,
     order: order ?? this.order,
+    lineRange: lineRange ?? this.lineRange,
   );
 
   Map<String, dynamic> toJson() => {
@@ -238,5 +245,6 @@ class SemanticQueryOptions extends Equatable {
     includeLexical,
     groupIdenticalText,
     order,
+    lineRange,
   ];
 }

@@ -6,6 +6,8 @@ import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/bloc/semantic_results_bloc.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+    show BookLineRange;
 
 /// כרטיסיית תוצאות של החיפוש הסמנטי.
 ///
@@ -80,10 +82,14 @@ class SemanticSearchTab extends SearchingTab {
     resultsBloc.add(SemanticSearchSubmitted(_options));
   }
 
-  /// מצמצם את התוצאות ל-[facets] בתוך ההיקף, בלי לשנות את ההיקף השמור.
-  void narrow(List<String> facets) => resultsBloc.add(
-    SemanticSearchSubmitted(_withinBook(_options.copyWith(facets: facets))),
-  );
+  /// מצמצם את התוצאות ל-[facets] בתוך ההיקף, ואם ניתן [lineRange] — לכותרת
+  /// בספר, בלי לשנות את ההיקף השמור.
+  void narrow(List<String> facets, {BookLineRange? lineRange}) =>
+      resultsBloc.add(
+        SemanticSearchSubmitted(
+          _withinBook(_options.copyWith(facets: facets, lineRange: lineRange)),
+        ),
+      );
 
   SemanticQueryOptions _withinBook(SemanticQueryOptions options) {
     final bookFacet = lockedBookFacet;

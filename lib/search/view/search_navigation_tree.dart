@@ -68,6 +68,17 @@ class SearchNavigationTree extends StatelessWidget {
   /// היקף החיפוש (למשל מ-@ או מההיסטוריה).
   final Iterable<String> scopeFacets;
 
+  /// כותרות תוכן העניינים של ספר, כשהוא הסינון היחיד (#2445); `null` — אין
+  /// (עדיין) כותרות. בלי [bookHeadings] העץ אינו מציג כותרות כלל.
+  final List<TocEntry>? Function(Book book)? bookHeadings;
+
+  /// שורת ההתחלה של הכותרת שהתוצאות מצומצמות אליה כעת.
+  final int? selectedHeadingLine;
+
+  /// בחירת כותרת בספר [facet]; `null` — ביטול הצמצום לכותרת.
+  final void Function(Book book, String facet, TocEntry? heading)?
+  onSelectHeading;
+
   const SearchNavigationTree({
     super.key,
     required this.library,
@@ -85,6 +96,9 @@ class SearchNavigationTree extends StatelessWidget {
     this.extraCategoriesFirst = false,
     this.rootHeaderAction,
     this.scopeFacets = const [],
+    this.bookHeadings,
+    this.selectedHeadingLine,
+    this.onSelectHeading,
   });
 
   static const double _iconBoxSize = 26;
@@ -307,6 +321,52 @@ class SearchNavigationTree extends StatelessWidget {
       final count = facetCounts[facet] ?? 0;
       if (count == 0 && !pinnedPaths.contains(facet)) continue;
       rows.add(_FlatRow.book(book, facet, count, level + 1));
+      if (selectedPaths.paths.length == 1 && selectedPaths.contains(facet)) {
+        final toc = bookHeadings?.call(book);
+        if (toc != null) {
+          _appendHeadingRows(book, facet, _headingRoots(toc), level + 2, rows);
+        }
+      }
+    }
+  }
+
+  /// שם הספר שבשורש תוכן העניינים אינו כותרת לסינון — מתחילים בילדיו.
+  static List<TocEntry> _headingRoots(List<TocEntry> toc) => [
+    for (final entry in toc)
+      if (isBookTitleRoot(entry)) ...entry.children else entry,
+  ];
+
+  static String _headingExpansionKey(String facet, TocEntry heading) =>
+      '$facet#${heading.index}';
+
+  /// האם [heading] מכיל (בעומק כלשהו) את הכותרת שנבחרה.
+  bool _containsSelectedHeading(TocEntry heading) {
+    final line = selectedHeadingLine;
+    if (line == null) return false;
+    return heading.children.any(
+      (child) => child.index == line || _containsSelectedHeading(child),
+    );
+  }
+
+  void _appendHeadingRows(
+    Book book,
+    String facet,
+    List<TocEntry> headings,
+    int level,
+    List<_FlatRow> rows,
+  ) {
+    for (final heading in headings) {
+      final hasChildren = heading.children.isNotEmpty;
+      final isExpanded =
+          hasChildren &&
+          (expansion[_headingExpansionKey(facet, heading)] ??
+              _containsSelectedHeading(heading));
+      rows.add(
+        _FlatRow.heading(book, facet, heading, level, isExpanded, hasChildren),
+      );
+      if (isExpanded) {
+        _appendHeadingRows(book, facet, heading.children, level + 1, rows);
+      }
     }
   }
 
@@ -388,6 +448,32 @@ class SearchNavigationTree extends StatelessWidget {
               row.count,
               row.level - 1,
               card: false,
+            ),
+          ),
+        );
+      case _FlatRowKind.heading:
+        final heading = row.heading!;
+        final isSelected = heading.index == selectedHeadingLine;
+        return _wrapInGroupCard(
+          context,
+          row,
+          KeyedSubtree(
+            key: ValueKey(_headingExpansionKey(row.facet!, heading)),
+            child: NavTreeTile.heading(
+              title: heading.text,
+              level: row.level - 1,
+              isSelected: isSelected,
+              isExpanded: row.isExpanded,
+              hasChildren: row.hasChildren,
+              onTap: () => onSelectHeading?.call(
+                row.book!,
+                row.facet!,
+                isSelected ? null : heading,
+              ),
+              onToggleExpand: () => onToggleExpand(
+                _headingExpansionKey(row.facet!, heading),
+                row.isExpanded,
+              ),
             ),
           ),
         );
@@ -477,9 +563,10 @@ class SearchNavigationTree extends StatelessWidget {
     final paths = <String>{
       for (final row in rows)
         if (row.isExpanded)
-          switch (row.category) {
-            final category? => _catalogue.of(category).facet,
-            null => row.facet!,
+          switch ((row.category, row.heading)) {
+            (final category?, _) => _catalogue.of(category).facet,
+            (_, final heading?) => _headingExpansionKey(row.facet!, heading),
+            _ => row.facet!,
           },
       for (final entry in expansion.entries)
         if (entry.value) entry.key,
@@ -832,7 +919,14 @@ class SearchTreeExtraBook {
   });
 }
 
-enum _FlatRowKind { rootHeader, category, book, extraCategory, extraBook }
+enum _FlatRowKind {
+  rootHeader,
+  category,
+  book,
+  heading,
+  extraCategory,
+  extraBook,
+}
 
 /// שורה משוטחת אחת ברשימת הניווט (לבנייה עצלה ב-[SuperSliverList]).
 /// [isGroupStart]/[isGroupEnd] מסמנים גבולות קבוצה עליונה — לעיצוב הכרטיס
@@ -842,6 +936,7 @@ class _FlatRow {
   final Category? category;
   final Book? book;
   final String? facet;
+  final TocEntry? heading;
   final String? extraTitle;
   final int level;
   final int count;
@@ -855,6 +950,7 @@ class _FlatRow {
     this.category,
     this.book,
     this.facet,
+    this.heading,
     this.extraTitle,
     this.level = 0,
     this.count = 0,
@@ -887,6 +983,23 @@ class _FlatRow {
         facet: facet,
         count: count,
         level: level,
+      );
+
+  _FlatRow.heading(
+    Book book,
+    String facet,
+    TocEntry heading,
+    int level,
+    bool isExpanded,
+    bool hasChildren,
+  ) : this._(
+        kind: _FlatRowKind.heading,
+        book: book,
+        facet: facet,
+        heading: heading,
+        level: level,
+        isExpanded: isExpanded,
+        hasChildren: hasChildren,
       );
 
   _FlatRow.extraCategory(

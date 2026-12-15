@@ -182,6 +182,9 @@ class SearchEngineRequest {
 class SemanticSearchRequest {
   final String query;
   final List<String> facets;
+
+  /// צמצום לטווחי שורות בספר (למשל כותרת שנבחרה בעץ הסינון).
+  final List<BookLineRange>? lineRanges;
   final int limit;
   final int offset;
   final SemanticLexicalMode lexicalMode;
@@ -202,6 +205,7 @@ class SemanticSearchRequest {
   const SemanticSearchRequest({
     required this.query,
     required this.facets,
+    this.lineRanges,
     this.limit = 0,
     this.offset = 0,
     this.lexicalMode = SemanticLexicalMode.exact,
@@ -652,6 +656,7 @@ class RustSearchEngineOperations
           paginationSessionId: request.paginationSessionId,
           order: request.order,
           cancellation: token,
+          lineRanges: request.lineRanges,
         )
         .whenComplete(token.dispose);
   }
