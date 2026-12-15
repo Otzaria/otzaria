@@ -894,186 +894,121 @@ Future<void> main() async {
     skip: !engineReady,
   );
 
-  testWidgets('onSearch לא מעביר פרמטרים מתקדמים במצב exact', (
-    WidgetTester tester,
-  ) async {
-    final historyBloc = MockHistoryBloc();
-    final indexingBloc = MockIndexingBloc();
-    final navigationBloc = MockNavigationBloc();
-    final theme = ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB85C38)),
+  for (final scenario in [
+    (
+      mode: SearchMode.exact,
+      // "קידומות דקדוקיות" נתמכת ברגיל ועוברת; "קידומות" הכללית בלעדית
+      // למתקדם ומסוננת.
+      options: <String, Map<String, bool>>{
+        'חכמה_0': {'קידומות דקדוקיות': true, 'קידומות': true},
+      },
+      // אפשרויות פר-מילה נלקחות בחשבון רק כשמצב האפשרויות אינו גלובלי
+      perWord: true,
+      // רק אפשרויות המילה של המצב הרגיל (exactWordOptionKeys) עוברות;
+      // "קידומות" הכללית, מילים חלופיות ומרווחים ידניים נשארים בלעדיים
+      // למצב המתקדם.
+      expectedOptions: <String, Map<String, bool>>{
+        'חכמה_0': {'קידומות דקדוקיות': true},
+      },
+    ),
+    (
+      mode: SearchMode.fuzzy,
+      options: <String, Map<String, bool>>{
+        'חכמה_0': {'קידומות': true},
+      },
+      perWord: false,
+      expectedOptions: <String, Map<String, bool>>{},
+    ),
+  ]) {
+    testWidgets(
+      'onSearch לא מעביר פרמטרים מתקדמים במצב ${scenario.mode.name}',
+      (
+        WidgetTester tester,
+      ) async {
+        final historyBloc = MockHistoryBloc();
+        final indexingBloc = MockIndexingBloc();
+        final navigationBloc = MockNavigationBloc();
+        final theme = ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB85C38)),
+        );
+        final tab = SearchingTab('חיפוש', 'חכמה בינה');
+        tab.searchOptions.addAll(scenario.options);
+        if (scenario.perWord) tab.useGlobalSearchOptions.value = false;
+        tab.alternativeWords.addAll({
+          0: ['דעת'],
+        });
+        tab.spacingValues.addAll({'0-1': '5'});
+        tab.searchBloc.add(SetSearchMode(scenario.mode));
+
+        Map<String, Map<String, bool>>? capturedSearchOptions;
+        Map<int, List<String>>? capturedAlternativeWords;
+        Map<String, String>? capturedSpacingValues;
+        SearchMode? capturedSearchMode;
+
+        whenListen(
+          historyBloc,
+          const Stream<HistoryState>.empty(),
+          initialState: HistoryLoaded([]),
+        );
+        whenListen(
+          indexingBloc,
+          const Stream<IndexingState>.empty(),
+          initialState: IndexingInitial(),
+        );
+        whenListen(
+          navigationBloc,
+          const Stream<NavigationState>.empty(),
+          initialState: const NavigationState(currentScreen: Screen.search),
+        );
+
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+          tab.dispose();
+          await historyBloc.close();
+          await indexingBloc.close();
+          await navigationBloc.close();
+        });
+
+        await tester.binding.setSurfaceSize(const Size(1400, 900));
+        await tester.pumpWidget(
+          _buildDialogHarness(
+            theme: theme,
+            historyBloc: historyBloc,
+            indexingBloc: indexingBloc,
+            navigationBloc: navigationBloc,
+            dialog: SearchDialog(
+              existingTab: tab,
+              onSearch:
+                  (
+                    query,
+                    searchOptions,
+                    alternativeWords,
+                    spacingValues,
+                    searchMode,
+                    distance,
+                  ) {
+                    capturedSearchOptions = searchOptions;
+                    capturedAlternativeWords = alternativeWords;
+                    capturedSpacingValues = spacingValues;
+                    capturedSearchMode = searchMode;
+                  },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('חפש'));
+        await tester.pumpAndSettle();
+
+        expect(capturedSearchMode, scenario.mode);
+        expect(capturedSearchOptions, scenario.expectedOptions);
+        expect(capturedAlternativeWords, isEmpty);
+        expect(capturedSpacingValues, isEmpty);
+      },
+      skip: !engineReady,
     );
-    final tab = SearchingTab('חיפוש', 'חכמה בינה');
-    // "קידומות דקדוקיות" נתמכת ברגיל ועוברת; "קידומות" הכללית בלעדית
-    // למתקדם ומסוננת.
-    tab.searchOptions.addAll({
-      'חכמה_0': {'קידומות דקדוקיות': true, 'קידומות': true},
-    });
-    // אפשרויות פר-מילה נלקחות בחשבון רק כשמצב האפשרויות אינו גלובלי
-    tab.useGlobalSearchOptions.value = false;
-    tab.alternativeWords.addAll({
-      0: ['דעת'],
-    });
-    tab.spacingValues.addAll({'0-1': '5'});
-    tab.searchBloc.add(SetSearchMode(SearchMode.exact));
-
-    Map<String, Map<String, bool>>? capturedSearchOptions;
-    Map<int, List<String>>? capturedAlternativeWords;
-    Map<String, String>? capturedSpacingValues;
-    SearchMode? capturedSearchMode;
-
-    whenListen(
-      historyBloc,
-      const Stream<HistoryState>.empty(),
-      initialState: HistoryLoaded([]),
-    );
-    whenListen(
-      indexingBloc,
-      const Stream<IndexingState>.empty(),
-      initialState: IndexingInitial(),
-    );
-    whenListen(
-      navigationBloc,
-      const Stream<NavigationState>.empty(),
-      initialState: const NavigationState(currentScreen: Screen.search),
-    );
-
-    addTearDown(() async {
-      await tester.binding.setSurfaceSize(null);
-      tab.dispose();
-      await historyBloc.close();
-      await indexingBloc.close();
-      await navigationBloc.close();
-    });
-
-    await tester.binding.setSurfaceSize(const Size(1400, 900));
-    await tester.pumpWidget(
-      _buildDialogHarness(
-        theme: theme,
-        historyBloc: historyBloc,
-        indexingBloc: indexingBloc,
-        navigationBloc: navigationBloc,
-        dialog: SearchDialog(
-          existingTab: tab,
-          onSearch:
-              (
-                query,
-                searchOptions,
-                alternativeWords,
-                spacingValues,
-                searchMode,
-                distance,
-              ) {
-                capturedSearchOptions = searchOptions;
-                capturedAlternativeWords = alternativeWords;
-                capturedSpacingValues = spacingValues;
-                capturedSearchMode = searchMode;
-              },
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('חפש'));
-    await tester.pumpAndSettle();
-
-    expect(capturedSearchMode, SearchMode.exact);
-    // רק אפשרויות המילה של המצב הרגיל (exactWordOptionKeys) עוברות;
-    // "קידומות" הכללית, מילים חלופיות ומרווחים ידניים נשארים בלעדיים
-    // למצב המתקדם.
-    expect(capturedSearchOptions, {
-      'חכמה_0': {'קידומות דקדוקיות': true},
-    });
-    expect(capturedAlternativeWords, isEmpty);
-    expect(capturedSpacingValues, isEmpty);
-  }, skip: !engineReady);
-
-  testWidgets('onSearch לא מעביר פרמטרים מתקדמים במצב fuzzy', (
-    WidgetTester tester,
-  ) async {
-    final historyBloc = MockHistoryBloc();
-    final indexingBloc = MockIndexingBloc();
-    final navigationBloc = MockNavigationBloc();
-    final theme = ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB85C38)),
-    );
-    final tab = SearchingTab('חיפוש', 'חכמה בינה');
-    tab.searchOptions.addAll({
-      'חכמה_0': {'קידומות': true},
-    });
-    tab.alternativeWords.addAll({
-      0: ['דעת'],
-    });
-    tab.spacingValues.addAll({'0-1': '5'});
-    tab.searchBloc.add(SetSearchMode(SearchMode.fuzzy));
-
-    Map<String, Map<String, bool>>? capturedSearchOptions;
-    Map<int, List<String>>? capturedAlternativeWords;
-    Map<String, String>? capturedSpacingValues;
-    SearchMode? capturedSearchMode;
-
-    whenListen(
-      historyBloc,
-      const Stream<HistoryState>.empty(),
-      initialState: HistoryLoaded([]),
-    );
-    whenListen(
-      indexingBloc,
-      const Stream<IndexingState>.empty(),
-      initialState: IndexingInitial(),
-    );
-    whenListen(
-      navigationBloc,
-      const Stream<NavigationState>.empty(),
-      initialState: const NavigationState(currentScreen: Screen.search),
-    );
-
-    addTearDown(() async {
-      await tester.binding.setSurfaceSize(null);
-      tab.dispose();
-      await historyBloc.close();
-      await indexingBloc.close();
-      await navigationBloc.close();
-    });
-
-    await tester.binding.setSurfaceSize(const Size(1400, 900));
-    await tester.pumpWidget(
-      _buildDialogHarness(
-        theme: theme,
-        historyBloc: historyBloc,
-        indexingBloc: indexingBloc,
-        navigationBloc: navigationBloc,
-        dialog: SearchDialog(
-          existingTab: tab,
-          onSearch:
-              (
-                query,
-                searchOptions,
-                alternativeWords,
-                spacingValues,
-                searchMode,
-                distance,
-              ) {
-                capturedSearchOptions = searchOptions;
-                capturedAlternativeWords = alternativeWords;
-                capturedSpacingValues = spacingValues;
-                capturedSearchMode = searchMode;
-              },
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('חפש'));
-    await tester.pumpAndSettle();
-
-    expect(capturedSearchMode, SearchMode.fuzzy);
-    expect(capturedSearchOptions, isEmpty);
-    expect(capturedAlternativeWords, isEmpty);
-    expect(capturedSpacingValues, isEmpty);
-  }, skip: !engineReady);
+  }
 
   testWidgets('בדיאלוג צר בתוך ספר אין overflow כששדה המרחק מוצג', (
     WidgetTester tester,
