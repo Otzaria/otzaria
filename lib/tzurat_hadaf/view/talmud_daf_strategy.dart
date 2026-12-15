@@ -3,6 +3,8 @@ import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/widgets/text/app_section_label.dart';
 import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
 import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
+import 'package:otzaria/text_book/utils/section_search_utils.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -92,9 +94,6 @@ class TalmudDafStrategyImpl extends TextBookViewStrategy {
       sidebarTabNotifier: config.pageShapeSidebarTabNotifier,
       focusKey: config.tab,
       settingsKey: PerBookSettings.bookKey(config.tab.book),
-      // השורות שבעמוד קובעות את כותרת הלשונית ואת הקישורים הגלויים.
-      onVisibleLinesChanged: (lines) =>
-          config.tab.bloc.add(UpdateVisibleIndecies(lines)),
     );
   }
 }
@@ -858,8 +857,42 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       _attachSession(location);
     } else {
       _found = location;
-      _navigator.goTo(location.ref.stem);
+      if (!_commands.reportCurrentPage(location.ref)) {
+        _navigator.goTo(location.ref.stem);
+      }
     }
+  }
+
+  double _openingFraction(int line) {
+    final tab = widget.tab;
+    final state = tab?.bloc.state;
+    if (state is! TextBookLoaded ||
+        line < 0 ||
+        line >= state.content.length ||
+        !state.isContentLineLoaded(line)) {
+      return 0;
+    }
+    final marker = tab?.markerReference;
+    if (marker != null) {
+      return bracketMarkerFractionForReference(state.content[line], marker);
+    }
+    final query = state.searchText.isNotEmpty
+        ? state.searchText
+        : state.isHighlightYellowBackground(line)
+        ? state.highlightText
+        : '';
+    if (query.isEmpty) return 0;
+    return matchFractionInLine(
+      state.content[line],
+      query,
+      wholeWord: state.searchWholeWord,
+      searchOptions: state.searchOptions,
+      alternativeWords: state.alternativeWords,
+      spacingValues: state.spacingValues,
+      isFuzzy: state.searchMode == SearchMode.fuzzy,
+      searchDistance: state.searchDistance,
+      matchPolicy: state.matchPolicy,
+    );
   }
 
   Future<TalmudDafLocation?> _locate() async {
@@ -887,16 +920,18 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         epoch = lines?.navigationEpoch.value;
         final position = lines?.position.value;
         final target = position?.isTarget == true ? position : null;
+        final line = position?.topLine ?? widget.textIndex;
         location = await locateTalmudDaf(
           widget.book,
-          target?.topLine ?? widget.textIndex,
+          line,
           repository,
           toc: widget.tableOfContents,
           // העמוד האחרון שהוצג, כל עוד הוא מכיל את השורה.
           preferredPage:
-              TalmudDafRef.fromViewHint(target?.viewHint) ??
-              widget.tab?.lastFixedPage,
-          intraLineFraction: target?.intraLineFraction ?? 0,
+              TalmudDafRef.fromViewHint(position?.viewHint) ??
+              (target == null ? widget.tab?.lastFixedPage : null),
+          intraLineFraction:
+              position?.intraLineFraction ?? _openingFraction(line),
         );
       } while (!_disposed && mounted && epoch != lines?.navigationEpoch.value);
     }

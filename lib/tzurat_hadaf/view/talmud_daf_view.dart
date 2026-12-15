@@ -460,6 +460,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       next: _next,
       last: () => _go(_ready.pages.length - 1),
       step: _stepBy,
+      reportCurrentPage: _reportCurrentPage,
     );
     _transform.addListener(_syncViewports);
     _continuous.addListener(_syncViewports);
@@ -753,6 +754,19 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
   }
 
+  bool _reportCurrentPage(TalmudDafRef page) {
+    final state = context.read<TalmudDafBloc>().state;
+    if (_ready.current != page ||
+        state is! TalmudDafReady ||
+        state.current != page) {
+      return false;
+    }
+    _reportedPages = null;
+    _reportVisiblePages();
+    WidgetsBinding.instance.ensureVisualUpdate();
+    return true;
+  }
+
   void _reportVisiblePages() {
     final indices = _visiblePages;
     final signature = '${_ready.index}:${indices.join(',')}';
@@ -789,7 +803,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     for (final i in _visiblePages) {
       final page = _cache.peek(i);
       if (page == null) continue;
-      selection.register(i, page.page);
+      if (selection.indexOf(i) == null) {
+        selection.register(i, page.page);
+      }
       if (_fontsChecked.add(i) &&
           TalmudDafFontLoader.reportMissingFaces(
             page.page.tract,

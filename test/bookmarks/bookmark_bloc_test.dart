@@ -5,6 +5,8 @@ import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
+import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 
 // ─── Fake repository ─────────────────────────────────────────────────────────
@@ -535,6 +537,30 @@ void main() {
   });
 
   group('הפרדה לפי שולחן עבודה', () {
+    test(
+      'split-line pages have distinct bookmarks, including shared ones',
+      () async {
+        final bloc = await _makeBloc();
+        addTearDown(bloc.close);
+        bool add(String page, {String? workspace}) => bloc.addBookmark(
+          ref: 'ברכות ב',
+          book: _book(),
+          index: 10,
+          workspaceId: workspace,
+          readingAnchor: ReadingAnchor(
+            line: 10,
+            viewHint: TalmudDafRef('volume', page).viewHint,
+          ),
+        );
+        expect(add('page-one'), isTrue);
+        expect(add('page-two'), isTrue);
+        expect(add('page-one', workspace: 'a'), isFalse);
+        expect(add('page-two'), isFalse);
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.bookmarks, hasLength(2));
+      },
+    );
+
     test('addBookmark שומר את workspaceId של השולחן', () async {
       final bloc = await _makeBloc();
 

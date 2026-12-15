@@ -135,9 +135,10 @@ class LineScrollController {
 
   final ValueNotifier<ReadingPosition?> _position = ValueNotifier(null);
   final ValueNotifier<int> _navigationEpoch = ValueNotifier(0);
-  final ValueNotifier<ReadingHistoryEnds> _history = ValueNotifier(
-    (back: null, forward: null),
-  );
+  final ValueNotifier<ReadingHistoryEnds> _history = ValueNotifier((
+    back: null,
+    forward: null,
+  ));
   final List<ReadingAnchor> _backAnchors = [];
   final List<ReadingAnchor> _forwardAnchors = [];
   final Object _historyOwner = Object();
@@ -403,13 +404,29 @@ class LineScrollController {
   );
 
   /// היעד יבוצע רק בתצוגה הבאה שתתחבר — למשל ביציאה מצורת הדף.
-  void scrollToLineOnNextAttach(int line) {
-    _rememberPosition(destination: ReadingAnchor(line: line));
+  void scrollToLineOnNextAttach(
+    int line, {
+    double intraLineFraction = 0,
+    String? viewHint,
+  }) {
+    final target = _Target(
+      line: line,
+      intraLineFraction: intraLineFraction,
+      viewHint: viewHint,
+      waitForAttach: true,
+    );
+    _rememberPosition(destination: target.anchor);
     _navigationEpoch.value++;
     _awaitingLoad = null;
     _token++;
-    _publish(ReadingPosition.target(line));
-    _pending = _Target(line: line, waitForAttach: true);
+    _publish(
+      ReadingPosition.target(
+        line,
+        intraLineFraction: intraLineFraction,
+        viewHint: viewHint,
+      ),
+    );
+    _pending = target;
   }
 
   /// מיקום שדווח מקורא חיצוני; [viewHint] נשמר בעוגן (ראו [ReadingAnchor.viewHint]).

@@ -1110,6 +1110,8 @@ void main() {
               index: 12,
               initialReadingAnchor: const ReadingAnchor(
                 line: 12,
+                intraLineFraction: 0.7,
+                alignment: 0.3,
                 viewHint: 'page-3',
               ),
             ),
@@ -1119,6 +1121,8 @@ void main() {
         await pumpEventQueue();
 
         expect(existingTab.lines.captureAnchor()?.viewHint, 'page-3');
+        expect(existingTab.lines.captureAnchor()?.intraLineFraction, 0.7);
+        expect(existingTab.lines.captureAnchor()?.alignment, 0.3);
         await _closeBlocAndAllowDeferredDispose(bloc);
       });
 

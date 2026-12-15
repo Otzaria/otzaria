@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
+import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -119,9 +120,14 @@ Future<Book?> pickDafYomiBook(Iterable<Book> books, String tractate) async {
         book.title.contains(tractate) ||
         tractate.contains(book.title)) {
       if (book is PdfBook) {
-        pdf ??= book;
+        if (pdf == null || (pdf.title != tractate && book.title == tractate)) {
+          pdf = book;
+        }
       } else {
-        text ??= book;
+        if (text == null ||
+            (text.title != tractate && book.title == tractate)) {
+          text = book;
+        }
       }
     }
   }
@@ -131,7 +137,12 @@ Future<Book?> pickDafYomiBook(Iterable<Book> books, String tractate) async {
 
 Future<bool> _opensAsFixedPage(Book book) async {
   if (!TalmudDafAvailability.isCandidate(book)) return false;
-  if (FixedPagePreferences.get(book) == false) return false;
+  final fixed = FixedPagePreferences.get(book);
+  if (fixed == false ||
+      (fixed == null &&
+          PageShapeSettingsManager.getViewModePreference(book.title) != null)) {
+    return false;
+  }
   await TalmudDafAvailability.ensureLoaded();
   return TalmudDafAvailability.supports(book);
 }

@@ -13,12 +13,36 @@ class FixedPagePreferences {
     '__*__',
   );
 
-  static bool? get(Book book) =>
-      Settings.getValue<bool>(_key(book)) ??
-      Settings.getValue<bool>(_titleKey(book));
+  static String? _idKey(Book book) => book is TextBook && book.id != null
+      ? '${_titleKey(book)}:id:${book.id}'
+      : null;
+
+  static bool? get(Book book) {
+    final key = _key(book);
+    final idKey = _idKey(book);
+    if (idKey != null) {
+      final byId = Settings.getValue<bool>(idKey);
+      if (byId != null) return byId;
+      final owner = Settings.getValue<int>('$key:id');
+      if (owner != null && owner != book.id) return null;
+    }
+    final exact = Settings.getValue<bool>(key);
+    if (exact != null || idKey != null) return exact;
+    if (book.categoryId == null) {
+      return Settings.getValue<bool>(_titleKey(book));
+    }
+    // רק בחירה שנשמרה ללא קטגוריה יכולה לשמש גיבוי לספר מזוהה בקטגוריה.
+    final uncategorized = _titleKey(book).replaceFirst('__*__', '__x__');
+    if (Settings.getValue<int>('$uncategorized:id') != null) return null;
+    return Settings.getValue<bool>(uncategorized);
+  }
 
   static Future<void> save(Book book, bool enabled) async {
-    await Settings.setValue<bool>(_key(book), enabled);
+    final key = _key(book);
+    final idKey = _idKey(book);
+    if (idKey != null) await Settings.setValue<bool>(idKey, enabled);
+    await Settings.setValue<int?>('$key:id', book.id);
+    await Settings.setValue<bool>(key, enabled);
     await Settings.setValue<bool>(_titleKey(book), enabled);
   }
 }

@@ -119,6 +119,23 @@ void main() {
   });
 
   test(
+    'a pending explicit navigation is persisted without the previous page',
+    () {
+      final tab = TextBookTab(book: _book(), index: 4, showFixedPageView: true);
+      addTearDown(tab.dispose);
+      const page = TalmudDafRef('volume', 'page-two');
+      tab.lastFixedPage = page;
+      tab.lines.reportExternalLine(10, viewHint: page.viewHint);
+      tab.lines.scrollToLineOnNextAttach(10, intraLineFraction: 0.2);
+      final restored = TextBookTab.fromJson(tab.toJson());
+      addTearDown(restored.dispose);
+      expect(restored.readingAnchor.line, 10);
+      expect(restored.readingAnchor.intraLineFraction, 0.2);
+      expect(restored.readingAnchor.viewHint, isNull);
+    },
+  );
+
+  test(
     'personal and attached books cannot inherit the official fixed reader',
     () async {
       await FixedPagePreferences.save(_book(), true);
@@ -154,6 +171,28 @@ void main() {
       await Settings.init(cacheProvider: MemorySettingsCache());
       await FixedPagePreferences.save(tab.book, true);
       expect(FixedPagePreferences.get(_book()), isTrue);
+    },
+  );
+
+  test(
+    'preferences distinguish same-title books even without a category',
+    () async {
+      final first = TextBook(title: 'ברכות', id: 10, categoryId: 12);
+      final second = TextBook(title: 'ברכות', id: 11, categoryId: 12);
+      final differentCategory = TextBook(title: 'ברכות', categoryId: 13);
+      await FixedPagePreferences.save(first, true);
+      expect(FixedPagePreferences.get(second), isNull);
+      expect(FixedPagePreferences.get(differentCategory), isNull);
+      await FixedPagePreferences.save(second, false);
+      expect(
+        FixedPagePreferences.get(TextBook(title: 'ברכות', id: 10)),
+        isTrue,
+      );
+      expect(
+        FixedPagePreferences.get(TextBook(title: 'ברכות', id: 11)),
+        isFalse,
+      );
+      expect(FixedPagePreferences.get(first), isTrue);
     },
   );
 }

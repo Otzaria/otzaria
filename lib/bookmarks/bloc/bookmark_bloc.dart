@@ -224,6 +224,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
       book: book,
       index: index,
       targetKind: targetKind,
+      readingAnchor: readingAnchor,
     ).bookmarkIdentity;
     bool exists(Bookmark b) =>
         b.bookmarkIdentity == identity ||

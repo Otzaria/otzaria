@@ -5,6 +5,7 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'daf_reader_geometry.dart';
 import 'fixed_page_session.dart';
+import 'talmud_daf_ref.dart';
 
 enum DafPrintKind { page, spread, range }
 
@@ -37,7 +38,6 @@ class DafReaderCommands extends ChangeNotifier {
 
   static DafReaderCommands? forTab(Object tab) => _readers[tab];
 
-<<<<<<< HEAD
   /// מה שתוסף רואה מהקורא הזה.
   late final fixedPage = FixedPageReaderSession(this);
 
@@ -45,8 +45,6 @@ class DafReaderCommands extends ChangeNotifier {
   static int readingLineFor(Object tab, int fallback) =>
       _readers[tab]?.anchorLine ?? fallback;
 
-=======
->>>>>>> ea83975bd6 (צורת הדף: עמוד הקריאה כ-viewHint בעוגן בלבד, פרקים מה-alt-TOC ותיקוני QA)
   static void _registryChanged() {
     if (_registryPending) return;
     _registryPending = true;
@@ -67,6 +65,7 @@ class DafReaderCommands extends ChangeNotifier {
   bool _nextFitIsPage = false, _spreadsAllowed = true;
   VoidCallback? _first, _previous, _next, _last;
   ValueChanged<int>? _step;
+  bool Function(TalmudDafRef)? _reportCurrentPage;
   int? _sidebarTab;
   int? get sidebarTab => _sidebarTab;
 
@@ -78,12 +77,14 @@ class DafReaderCommands extends ChangeNotifier {
     required VoidCallback next,
     required VoidCallback last,
     ValueChanged<int>? step,
+    bool Function(TalmudDafRef)? reportCurrentPage,
   }) {
     _first = first;
     _previous = previous;
     _next = next;
     _last = last;
     _step = step;
+    _reportCurrentPage = reportCurrentPage;
   }
 
   void detachNavigation() {
@@ -92,12 +93,16 @@ class DafReaderCommands extends ChangeNotifier {
     _next = null;
     _last = null;
     _step = null;
+    _reportCurrentPage = null;
   }
 
   void firstPage() => _first?.call();
   void previousPage() => _previous?.call();
   void nextPage() => _next?.call();
   void lastPage() => _last?.call();
+
+  bool reportCurrentPage(TalmudDafRef page) =>
+      _reportCurrentPage?.call(page) ?? false;
 
   /// דף שלם: שני עמודים.
   void previousDaf() => _step?.call(-2);

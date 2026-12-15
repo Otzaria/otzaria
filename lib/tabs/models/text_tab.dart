@@ -131,12 +131,20 @@ class TextBookTab extends OpenedTab {
     required bool fixed,
     bool? pageShape,
     int? anchorLine,
+    double intraLineFraction = 0,
+    String? viewHint,
   }) {
     if (fixed != state.showFixedPageView) {
       final anchor = anchorLine ??
           state.visibleIndices.firstOrNull ??
           state.selectedIndex;
-      if (anchor != null) lines.scrollToLineOnNextAttach(anchor);
+      if (anchor != null) {
+        lines.scrollToLineOnNextAttach(
+          anchor,
+          intraLineFraction: intraLineFraction,
+          viewHint: viewHint,
+        );
+      }
       bloc.add(ToggleFixedPageView(fixed));
     }
     final page = pageShape ?? state.showPageShapeView;
@@ -547,7 +555,7 @@ class TextReadingSnapshot {
     // גם בתצוגת טקסט נשמר העמוד האחרון; צורת הדף בודקת שהוא עדיין מכיל את השורה.
     _readingAnchor = _anchorWithPage(
       tab.lines.captureAnchor(),
-      tab.lastFixedPage,
+      tab.lines.position.value?.isTarget == true ? null : tab.lastFixedPage,
     );
     _navigationHistory = tab.lines.historyToJson();
     _index = _readingAnchor?.line ?? tab.index;

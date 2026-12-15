@@ -1274,9 +1274,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         // line-height מרוסן כדי ששתי השורות ייכנסו בגובה הסרגל הקומפקטי
         // (פונטים עבריים בעלי מטריקות גבוהות גרמו לחריגת RenderFlex).
         final titleStyle = AppTopBar.titleStyle(context).copyWith(height: 1.1);
-        final authorStyle = AppTopBar.subtitleStyle(
-          context,
-        ).copyWith(height: 1.1);
+        final authorStyle = AppTopBar.subtitleStyle(context)
+            .copyWith(height: 1.1);
         final painter = TextPainter(
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
@@ -1971,34 +1970,32 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         page.showHiddenColumns();
       }
     }
-<<<<<<< HEAD
     if (isFixed == state.showFixedPageView &&
         !isFixed &&
         !isPage &&
         state.showPageShapeView) {
-=======
-    if (isFixed != state.showFixedPageView) {
-      final anchor = state.visibleIndices.firstOrNull ?? state.selectedIndex;
-      if (anchor != null) widget.tab.lines.scrollToLineOnNextAttach(anchor);
-      bloc.add(ToggleFixedPageView(isFixed));
-    } else if (!isFixed && !isPage && state.showPageShapeView) {
->>>>>>> ea83975bd6 (צורת הדף: עמוד הקריאה כ-viewHint בעוגן בלבד, פרקים מה-alt-TOC ותיקוני QA)
       final selected = state.selectedIndex;
       if (selected != null) widget.tab.lines.scrollToLineOnNextAttach(selected);
     }
+    final lines = widget.tab.lines;
+    final anchor = lines.captureAnchor();
+    final fallbackLine =
+        state.visibleIndices.firstOrNull ?? state.selectedIndex ?? widget.tab.index;
     widget.tab.switchFixedPageView(
       state,
       fixed: isFixed,
       pageShape: isPage,
-      anchorLine: DafReaderCommands.forTab(widget.tab)?.anchorLine,
+      anchorLine: anchor?.line ?? DafReaderCommands.readingLineFor(widget.tab, fallbackLine),
+      intraLineFraction: anchor?.intraLineFraction ?? 0,
+      viewHint:
+          anchor?.viewHint ??
+          (isFixed && lines.position.value?.isTarget != true
+              ? widget.tab.lastFixedPage?.viewHint
+              : null),
     );
     if (!isFixed && !isPage && isSplit != state.showSplitView) {
       bloc.add(ToggleSplitView(isSplit));
-      await savePerBookDisplaySettings(
-        context,
-        state,
-        showSplitView: isSplit,
-      );
+      await savePerBookDisplaySettings(context, state, showSplitView: isSplit);
     }
     if (isFixed || isPage || isSplit) {
       tourCubit.recordInteraction(
@@ -2254,20 +2251,38 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   Future<void> _onNavChapter({required bool forward}) async {
     final chapters = _chapters;
     if (chapters == null) return;
-    final lines = await (_chapterLines ??= DatabaseLibraryProvider.instance
+    final commands = DafReaderCommands.forTab(widget.tab);
+    if (commands == null) return;
+    final page = commands.pageLines;
+    final epoch = widget.tab.lines.navigationEpoch.value;
+    final pending = _chapterLines ??= DatabaseLibraryProvider.instance
         .getAltTocEntriesWithLineIndex(chapters.id, source: chapters.source)
-        .then((rows) => [for (final row in rows) ?row.lineIndex]));
-    final page = DafReaderCommands.forTab(widget.tab)?.pageLines ?? const [];
-    _runNavigation(
-      (_) => _scrollToTocLine(
+        .then((rows) => [for (final row in rows) ?row.lineIndex]);
+    final List<int> lines;
+    try {
+      lines = await pending;
+    } catch (error) {
+      if (identical(_chapterLines, pending)) _chapterLines = null;
+      debugPrint('Failed to load chapter navigation: $error');
+      return;
+    }
+    if (!mounted ||
+        !identical(commands, DafReaderCommands.forTab(widget.tab)) ||
+        !listEquals(page, commands.pageLines) ||
+        epoch != widget.tab.lines.navigationEpoch.value) {
+      return;
+    }
+    _runNavigation((state) {
+      if (!state.showFixedPageView) return;
+      _scrollToTocLine(
         talmudChapterLine(
           lines,
           first: page.firstOrNull ?? widget.tab.index,
           last: page.lastOrNull ?? widget.tab.index,
           forward: forward,
         ),
-      ),
-    );
+      );
+    });
   }
 
   void _onNavPreviousToc() => _runNavigation(
@@ -2883,10 +2898,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           child: TabBarView(
             controller: tabController,
             children: [
-              NavPanelSearchSlot(
-                index: 0,
-                child: _buildTocViewer(),
-              ),
+              NavPanelSearchSlot(index: 0, child: _buildTocViewer()),
               if (_hasAltTitles)
                 NavPanelSearchSlot(
                   index: 1,

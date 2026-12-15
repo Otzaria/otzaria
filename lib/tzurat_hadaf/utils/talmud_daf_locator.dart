@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:otzaria/models/books.dart';
 
 import '../repository/daf_source_coverage.dart';
@@ -46,26 +48,31 @@ Future<TalmudDafLocation?> locateTalmudDaf(
       final nearest = nearestFixedPageSource(entries, textIndex);
       if (nearest != null) {
         // שורה שנמשכת על כמה עמודים: העמוד שנבחר, או לפי המקום בתוך השורה.
-        final covering = [
-          for (final entry in entries)
-            if (entry.source.firstLine <= textIndex &&
-                textIndex <= entry.source.lastLine)
-              entry,
-        ];
-        final preferred = preferredPage != null
-            ? covering
-                  .where(
-                    (entry) =>
-                        entry.page.tract == preferredPage.tract &&
-                        entry.page.page == preferredPage.stem,
-                  )
-                  .firstOrNull
-            : covering.length > 1
-            ? covering[(intraLineFraction * covering.length).floor().clamp(
-                0,
-                covering.length - 1,
-              )]
-            : null;
+        final byPage = <(String, String), FixedPageSourceEntry>{};
+        for (final entry in entries) {
+          if (entry.source.firstLine <= textIndex &&
+              textIndex <= entry.source.lastLine) {
+            byPage.putIfAbsent((
+              entry.page.tract,
+              entry.page.page,
+            ), () => entry);
+          }
+        }
+        final hinted = preferredPage == null
+            ? null
+            : byPage[(preferredPage.tract, preferredPage.stem)];
+        final edition = _editionOf(nearest.entry.page.tract);
+        final covering = byPage.values
+            .where((entry) => _editionOf(entry.page.tract) == edition)
+            .toList();
+        final preferred =
+            hinted ??
+            (covering.length > 1
+                ? covering[(intraLineFraction * covering.length).floor().clamp(
+                    0,
+                    covering.length - 1,
+                  )]
+                : null);
         var target = nearest;
         if (preferred != null &&
             preferred != nearest.entry &&
@@ -81,10 +88,13 @@ Future<TalmudDafLocation?> locateTalmudDaf(
         }
         final tract = target.entry.page.tract;
         final pages = source.pages(tract);
+        final pageIndices = {
+          for (var i = 0; i < pages.length; i++) pages[i].page: i,
+        };
         final ranges = <int, List<(int, int)>>{};
         for (final entry in entries.where((e) => e.page.tract == tract)) {
-          final page = pages.indexWhere((p) => p.page == entry.page.page);
-          if (page >= 0) {
+          final page = pageIndices[entry.page.page];
+          if (page != null) {
             (ranges[page] ??= []).add((
               entry.source.firstLine,
               entry.source.lastLine,
@@ -92,9 +102,7 @@ Future<TalmudDafLocation?> locateTalmudDaf(
           }
         }
         final map = TalmudDafIndexMap.fromSourceRanges(
-          [
-            for (final p in pages) p.page,
-          ],
+          [for (final p in pages) p.page],
           ranges,
           toc: toc ?? const [],
         );
@@ -119,6 +127,18 @@ Future<TalmudDafLocation?> locateTalmudDaf(
   final page = map.pageAt(textIndex);
   if (page == null) return null;
   return TalmudDafLocation(tract, map, page);
+}
+
+// במסד המשולב זהות המסכת היא [מהדורה, כרך].
+String? _editionOf(String tract) {
+  try {
+    return switch (jsonDecode(tract)) {
+      [final String edition, String _] => edition,
+      _ => null,
+    };
+  } on FormatException {
+    return null;
+  }
 }
 
 Future<bool> _verifyLocation(
