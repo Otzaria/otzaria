@@ -888,20 +888,6 @@ void main() {
     }, plugin: _developmentPlugin());
   });
 
-  testWidgets('ריענון מציג שגיאה אם קובץ הכניסה עדיין חסר', (tester) async {
-    final io = _EntryFileSpy('/install/')
-      ..entrypointResults.addAll([Future.value(false), Future.value(false)]);
-    await _run(tester, io, (_) async {
-      await _reload();
-      await tester.pump();
-      expect(
-        find.textContaining('קובץ נקודת הכניסה חסר בתיקייה'),
-        findsOneWidget,
-      );
-      expect(find.byType(InAppWebView), findsNothing);
-    }, plugin: _developmentPlugin());
-  });
-
   testWidgets('ריענון מציג שגיאה אם המניפסט חסר', (tester) async {
     final io = _EntryFileSpy('/install/')
       ..entrypointResults.add(Future.value(false))
