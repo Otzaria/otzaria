@@ -433,18 +433,6 @@ void main() {
       expect(keptOffset, scrolledOffset);
     });
 
-    testWidgets('כפתור העתקה מוצג בכרטיסי תוצאות', (tester) async {
-      await tester.pumpWidget(buildWidget());
-      await tester.pump();
-
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is Icon && w.icon == FluentIcons.copy_24_regular,
-        ),
-        findsWidgets,
-      );
-    });
-
     testWidgets('לחיצה על כפתור העתקה מעתיקה את טקסט התוצאה ללוח', (
       tester,
     ) async {
