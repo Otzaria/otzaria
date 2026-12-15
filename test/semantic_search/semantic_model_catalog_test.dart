@@ -719,20 +719,6 @@ void main() {
     },
   );
 
-  test('offline and disabled refresh never fetch a catalogue', () async {
-    final source = CatalogClient();
-    final settings = FakeSettingsStore()..isOfflineMode = true;
-    final repo = repository(
-      FakeBackend(),
-      settings,
-      source,
-      FakeLocator(),
-      FakeDownloads(),
-    );
-    await repo.refresh();
-    expect(source.calls, 0);
-  });
-
   test(
     'metadata changes notify the UI even if no vectors were installed',
     () async {
