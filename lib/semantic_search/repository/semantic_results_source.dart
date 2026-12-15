@@ -121,10 +121,7 @@ class EngineSemanticResultsSource implements SemanticResultsSource {
       SemanticSearchRequest(
         query: options.query,
         facets: options.facets,
-        lineRanges: switch (options.lineRange) {
-          final range? => [range],
-          null => null,
-        },
+        lineRanges: options.lineRanges,
         limit: limit,
         offset: offset,
         votes: votes,
@@ -250,6 +247,7 @@ class DebugLexicalPreviewSource implements SemanticResultsSource {
       SearchEngineRequest(
         query: SearchQueryBuilder.sanitizeQuery(options.query),
         facets: options.facets,
+        lineRanges: options.lineRanges,
         limit: limit,
         offset: offset,
         grouping: options.groupIdenticalText

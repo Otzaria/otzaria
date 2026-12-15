@@ -456,5 +456,19 @@ Future<void> main() async {
       ]);
       expect(engine.requests.map((request) => request.offset), [0, 3, 6]);
     }, skip: engineReady ? false : searchEngineSkipReason);
+
+    test('תצוגת הפיתוח מצמצמת גם היא לכותרת שנבחרה (#2445)', () async {
+      final engine = _LexicalEngine(2);
+      const range = BookLineRange(filePath: 'id:7', start: 5, end: 40);
+      await DebugLexicalPreviewSource(
+        engineSnapshot: () async => const SemanticEngineSnapshot(),
+        searchRepository: SearchRepository(engineProvider: () async => engine),
+      ).fetch(
+        const SemanticQueryOptions(query: 'שלום', lineRange: range),
+        offset: 0,
+        limit: 3,
+      );
+      expect(engine.requests.single.lineRanges, [range]);
+    }, skip: engineReady ? false : searchEngineSkipReason);
   });
 }

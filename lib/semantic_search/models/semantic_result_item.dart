@@ -200,6 +200,12 @@ class SemanticQueryOptions extends Equatable {
 
   bool get allLibrary => facets.isEmpty || facets.contains('/');
 
+  /// [lineRange] בצורה שהמנוע מקבל.
+  List<BookLineRange>? get lineRanges => switch (lineRange) {
+    final range? => [range],
+    null => null,
+  };
+
   SemanticQueryOptions copyWith({
     String? query,
     List<String>? facets,
