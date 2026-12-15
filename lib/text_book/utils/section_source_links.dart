@@ -90,6 +90,7 @@ String decorateSectionSource({
             'sourceBook': sourceBookKey,
             'sourceLine': '$sourceLine',
             'sourceTarget': source.contentIdentityKey,
+            if (marker == null || marker.isEmpty) 'heading': '$lineIndex',
           },
         ).toString();
   if (marker != null && marker.isNotEmpty) {
@@ -126,4 +127,12 @@ Link? sectionSourceLinkFromUrl(
   return link?.contentIdentityKey == uri.queryParameters['sourceTarget']
       ? link
       : null;
+}
+
+/// שורת הכותרת שעליה הקישור; null לסמן סעיף.
+String? sectionHeadingFromUrl(String url, List<String> lines) {
+  final line = int.tryParse(
+    Uri.tryParse(url)?.queryParameters['heading'] ?? '',
+  );
+  return line == null || line < 0 || line >= lines.length ? null : lines[line];
 }

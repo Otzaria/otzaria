@@ -116,6 +116,7 @@ import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
 import 'package:otzaria/text_book/utils/inline_section_marks_loader.dart';
 import 'package:otzaria/text_book/utils/inline_section_markers.dart';
+import 'package:otzaria/text_book/utils/daf_heading_range.dart';
 import 'package:otzaria/text_book/utils/section_source_links.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart'
@@ -601,7 +602,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   void _cancelPendingPreview() {
     _previewHoverTimer?.cancel();
     _previewHoverGeneration++;
+    _dafHeadingPreview.cancel();
   }
+
+  /// כותרת דף נפתרת לכל העמוד באופן אסינכרוני; רק התשובה האחרונה מוצגת/נפתחת.
+  final _dafHeadingPreview = LatestDafHeadingSource();
+  final _dafHeadingOpen = LatestDafHeadingSource();
 
   /// סמן-האות שחלונית התצוגה שלו פתוחה כעת (שורה + אינדקס בשורה) — מודגש בטקסט
   /// כדי לקשר ויזואלית בין הסמן לחלונית.
@@ -861,11 +867,23 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   bool _handlePreviewTap(String url) {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return false;
-    final anchor = _anchorLinkFromUrl(url, state);
-    final link = _sectionSourceFromUrl(url, state) ?? anchor?.link;
+    final source = _sectionSourceFromUrl(url, state);
+    final link = source ?? _anchorLinkFromUrl(url, state)?.link;
     if (link == null) return false;
     _cancelPendingPreview();
-    _openAnchorTarget(link);
+    if (source == null) {
+      _openAnchorTarget(link);
+      return true;
+    }
+    _dafHeadingOpen.resolve(
+      source,
+      sectionHeadingFromUrl(url, widget.content),
+      (
+        link,
+      ) {
+        if (mounted) _openAnchorTarget(link);
+      },
+    );
     return true;
   }
 
@@ -991,23 +1009,34 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     final anchor = _anchorLinkFromUrl(url, state);
-    final link =
-        _sectionSourceFromUrl(url, state) ??
-        anchor?.link ??
-        inlineLinkFromPreviewUrl(url);
-    if (link == null) return;
-    LinkPreviewOverlay.show(
-      context,
-      link: link,
-      globalPosition: globalPosition,
-      hoverMode: hoverMode,
-      removeNikud: state.commentaryRemoveNikud,
-      removePunctuation: state.commentaryRemovePunctuation,
-      maxFontSize: widget.fontSize,
-      onOpen: () => _openAnchorTarget(link),
-      onDismissed: anchor == null ? null : () => _setActiveAnchor(null, null),
-    );
-    if (anchor != null) _setActiveAnchor(anchor.line, anchor.index);
+    void show(Link link) {
+      LinkPreviewOverlay.show(
+        context,
+        link: link,
+        globalPosition: globalPosition,
+        hoverMode: hoverMode,
+        removeNikud: state.commentaryRemoveNikud,
+        removePunctuation: state.commentaryRemovePunctuation,
+        maxFontSize: widget.fontSize,
+        onOpen: () => _openAnchorTarget(link),
+        onDismissed: anchor == null ? null : () => _setActiveAnchor(null, null),
+      );
+      if (anchor != null) _setActiveAnchor(anchor.line, anchor.index);
+    }
+
+    final source = _sectionSourceFromUrl(url, state);
+    if (source != null) {
+      _dafHeadingPreview.resolve(
+        source,
+        sectionHeadingFromUrl(url, widget.content),
+        (link) {
+          if (mounted) show(link);
+        },
+      );
+      return;
+    }
+    final link = anchor?.link ?? inlineLinkFromPreviewUrl(url);
+    if (link != null) show(link);
   }
 
   void _handlePreviewHoverExit(String url) {

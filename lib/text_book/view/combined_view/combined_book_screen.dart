@@ -114,6 +114,7 @@ import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/utils/inline_section_marks_loader.dart';
 import 'package:otzaria/text_book/utils/inline_section_markers.dart';
+import 'package:otzaria/text_book/utils/daf_heading_range.dart';
 import 'package:otzaria/text_book/utils/section_source_links.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_item.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
@@ -456,7 +457,12 @@ class _CombinedViewState extends State<CombinedView> {
   void _cancelPendingAnchorHover() {
     _anchorHoverTimer?.cancel();
     _anchorHoverGeneration++;
+    _dafHeadingPreview.cancel();
   }
+
+  /// כותרת דף נפתרת לכל העמוד באופן אסינכרוני; רק התשובה האחרונה מוצגת/נפתחת.
+  final _dafHeadingPreview = LatestDafHeadingSource();
+  final _dafHeadingOpen = LatestDafHeadingSource();
 
   /// סמן-האות שחלונית התצוגה שלו פתוחה כעת (שורה + אינדקס בשורה) — מודגש בטקסט
   /// כדי לקשר ויזואלית בין הסמן לחלונית.
@@ -682,7 +688,11 @@ class _CombinedViewState extends State<CombinedView> {
     });
     _cancelPendingAnchorHover();
     if (source != null) {
-      _openLinkTarget(source);
+      _dafHeadingOpen.resolve(source, sectionHeadingFromUrl(url, widget.data), (
+        link,
+      ) {
+        if (!_disposed && mounted) _openLinkTarget(link);
+      });
     } else {
       _openPreviewDestination(anchor!.link, sourceLine: anchor.line);
     }
@@ -810,11 +820,21 @@ class _CombinedViewState extends State<CombinedView> {
       return;
     }
 
+    final source = _sectionSourceFromUrl(url);
+    if (source != null) {
+      _dafHeadingPreview.resolve(
+        source,
+        sectionHeadingFromUrl(url, widget.data),
+        (link) {
+          if (!_disposed && mounted) {
+            _showLinkPreview(link, globalPosition, hoverMode: hoverMode);
+          }
+        },
+      );
+      return;
+    }
     final anchor = _anchorLinkFromUrl(url);
-    final link =
-        _sectionSourceFromUrl(url) ??
-        anchor?.link ??
-        inlineLinkFromPreviewUrl(url);
+    final link = anchor?.link ?? inlineLinkFromPreviewUrl(url);
     if (link == null) return;
     _showLinkPreview(
       link,
