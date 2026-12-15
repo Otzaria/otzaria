@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor_io.dart';
@@ -31,26 +30,6 @@ void main() {
     File(path).writeAsBytesSync(bytes.takeBytes());
     return path;
   }
-
-  // characterization: מחלץ patch אמיתי ומשווה ל-uncompressedSha256 מה-manifest.
-  test(
-    'decompress מחלץ patch-v1-v2.db.zst לפלט תקין (sha256)',
-    () async {
-      const src = '/Users/david/Downloads/releases/v2/patch-v1-v2.db.zst';
-      const expectedSha =
-          'c02ccccd132e2b331e24ee60ca7886c4ee35b122d2b602d3690176e633c8ea05';
-      if (!File(src).existsSync()) {
-        markTestSkipped('קובץ ה-patch אינו זמין');
-        return;
-      }
-      final out = '${tmp.path}/extracted.db';
-      await decompressForTest(src, out, lib!);
-      final hash = sha256.convert(File(out).readAsBytesSync()).toString();
-      expect(hash, expectedSha);
-    },
-    skip: skip,
-    timeout: const Timeout(Duration(minutes: 2)),
-  );
 
   test('מחלץ קובץ גדול מנתח קריאה אחד במדויק', () async {
     final data = payload(3 * 1024 * 1024 + 123);
