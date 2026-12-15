@@ -94,8 +94,10 @@ Future<void> main() async {
       test('single word - highlights the word', () {
         const text = 'כל יום טוב';
         final result = highLight(text, 'יום');
-        expect(result, contains('<span style="color: otzaria-search-hit">'));
-        expect(result, contains('יום'));
+        expect(
+          result,
+          'כל <span style="color: otzaria-search-hit">יום</span> טוב',
+        );
       });
 
       test('multi-word query - highlights only the complete sequence', () {
@@ -272,7 +274,10 @@ Future<void> main() async {
       test('single word with nikud in text - highlights correctly', () {
         const text = 'הָיָה כָּל הַיּוֹם';
         final result = highLight(text, 'כל');
-        expect(result, contains('<span style="color: otzaria-search-hit">'));
+        expect(
+          result,
+          'הָיָה <span style="color: otzaria-search-hit">כָּל</span> הַיּוֹם',
+        );
       });
 
       test('multi-word with nikud and spacing - highlights both words', () {
@@ -356,11 +361,9 @@ Future<void> main() async {
 
         expect(
           result,
-          contains(
-            '<span style="background-color: otzaria-mark; color: otzaria-on-mark">',
-          ),
+          'אִם כְּמָה <span style="background-color: otzaria-mark; '
+          'color: otzaria-on-mark">שֶׁנָּדַרְתָּ עָשִׂיתָ – יְהֵ</span>א נֶדֶר',
         );
-        expect(result, contains('שֶׁנָּדַרְתָּ'));
       });
 
       test('yellowBackground - תגי HTML בתוך הקטע נשארים מחוץ ל-span', () {
