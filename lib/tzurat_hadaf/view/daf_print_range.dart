@@ -16,6 +16,7 @@ Future<(int, int)?> showDafPrintRange(
   List<DafPageRef> pages,
   int current, {
   String? Function(int)? labelForPage,
+  String Function(String)? tractLabel,
 }) {
   final tracts = <String, (int, int)>{};
   for (var i = 0; i < pages.length; i++) {
@@ -52,7 +53,10 @@ Future<(int, int)?> showDafPrintRange(
                 enableSearch: true,
                 entries: [
                   for (final tract in tracts.keys)
-                    AppMenuEntry(value: tract, label: tract),
+                    AppMenuEntry(
+                      value: tract,
+                      label: tractLabel?.call(tract) ?? tract,
+                    ),
                 ],
                 onSelected: (tract) {
                   if (tract == null) return;

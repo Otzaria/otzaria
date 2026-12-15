@@ -66,9 +66,7 @@ Future<DafStyle> _style() async {
 Future<List<String>> _texts(Uint8List pdf) async {
   final doc = await rx.PdfDocument.openData(pdf);
   try {
-    return [
-      for (final page in doc.pages) (await page.loadText())!.fullText,
-    ];
+    return [for (final page in doc.pages) (await page.loadText())!.fullText];
   } finally {
     await doc.dispose();
   }
@@ -230,6 +228,28 @@ void main() {
       expect(kept.size.width, greaterThan(0));
       fonts.dispose();
     });
+  });
+
+  test('the checked-page cache does not keep all raw pages alive', () async {
+    final cache = DafPrintPageCache();
+    var loads = 0;
+    Future<DafPage> load() async {
+      loads++;
+      return DafPage.fromJson(_diagramPage('א', 'ב-א'));
+    }
+
+    Future<WeakReference<DafPage>> read() async {
+      final page = await cache.load(0, load);
+      expect(await cache.load(0, load), same(page));
+      return WeakReference(page);
+    }
+
+    final page = await read();
+    expect(loads, 1);
+    await forceGc();
+    expect(page.target, isNull);
+    await cache.load(0, load);
+    expect(loads, 2);
   });
 
   testWidgets('margins leave the page edges blank', (t) async {
@@ -434,14 +454,11 @@ void main() {
       DafPageRef('ב', 'ב-א'),
       DafPageRef('ב', 'ב-ב'),
     ];
-    expect(
-      dafPrintSheets([1, 2, 3, 4], 5, DafBookLayout.cover, pages: pages),
-      [
-        [1, 2],
-        [null, 3],
-        [4, null],
-      ],
-    );
+    expect(dafPrintSheets([1, 2, 3, 4], 5, DafBookLayout.cover, pages: pages), [
+      [1, 2],
+      [null, 3],
+      [4, null],
+    ]);
     expect(dafPrintSheets([2, 3], 5, DafBookLayout.single, pages: pages), [
       [2],
       [3],

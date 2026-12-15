@@ -84,7 +84,7 @@ class PdfShapedFont extends PdfFont {
 
   /// Runs already attributed in [_glyphText]. The shaper caches runs, so the
   /// same word arrives as the same object every time it is drawn.
-  final Set<ShapedRun> _recordedRuns = Set.identity();
+  final _recordedRuns = Expando<bool>();
 
   @override
   String get fontName {
@@ -344,7 +344,11 @@ class PdfShapedFont extends PdfFont {
   /// Maps cluster characters to glyphs in RTL storage order; a merged cluster
   /// is attributed once, to its advancing glyph, for text extraction.
   void _recordGlyphText(ShapedRun run) {
-    if (!_recordedRuns.add(run) || _allGlyphsRecorded(run)) {
+    if (_recordedRuns[run] == true) {
+      return;
+    }
+    _recordedRuns[run] = true;
+    if (_allGlyphsRecorded(run)) {
       return;
     }
     for (final cluster in run.clusters()) {

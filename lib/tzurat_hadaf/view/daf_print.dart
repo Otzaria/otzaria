@@ -62,16 +62,18 @@ List<List<int?>> dafPrintSheets(
 String dafPrintSheetHeader(
   List<DafPageRef?> slots, {
   String? Function(DafPageRef)? pageLabel,
+  String Function(String)? tractLabel,
 }) {
   final refs = slots.whereType<DafPageRef>().toList();
+  String tract(DafPageRef ref) => tractLabel?.call(ref.tract) ?? ref.tract;
   String label(DafPageRef ref) =>
       pageLabel?.call(ref) ??
       TalmudDafPosition.fromStem(ref.page)?.tocLabel ??
       ref.page;
   if (refs.every((r) => r.tract == refs.first.tract)) {
-    return '${refs.first.tract} · ${refs.map(label).join(' – ')}';
+    return '${tract(refs.first)} · ${refs.map(label).join(' – ')}';
   }
-  return refs.map((r) => '${r.tract} ${label(r)}').join(' – ');
+  return refs.map((r) => '${tract(r)} ${label(r)}').join(' – ');
 }
 
 DafStyle _paperStyle(DafStyle style) => style.copyWith(
@@ -196,6 +198,7 @@ Future<Uint8List> buildDafPrintPdf({
   bool header = true,
   bool vector = true,
   String? Function(DafPageRef)? pageLabel,
+  String Function(String)? tractLabel,
   DafPageTransform? transformPage,
   DafFontFacesResolver? resolveFaces,
   void Function(DafPageRef page, Object reason)? onRasterFallback,
@@ -225,12 +228,7 @@ Future<Uint8List> buildDafPrintPdf({
   final fonts = DafVectorFonts(doc.document, resolve: resolveFaces);
   var fallbackLogged = false;
   try {
-    final sheets = dafPrintSheets(
-      selected,
-      pages.length,
-      layout,
-      pages: pages,
-    );
+    final sheets = dafPrintSheets(selected, pages.length, layout, pages: pages);
     final paperStyle = _paperStyle(style);
     for (var sheetIndex = 0; sheetIndex < sheets.length; sheetIndex++) {
       final sheet = sheets[sheetIndex];
@@ -251,7 +249,9 @@ Future<Uint8List> buildDafPrintPdf({
         }
         await yieldOrCancel();
         var data = await loader(i);
+        checkCancelled();
         if (transformPage != null) data = await transformPage(data);
+        checkCancelled();
         final prepared = DafPreparedPage.prepare(data, style: paperStyle);
         debugLivePreparedPages++;
         try {
@@ -293,69 +293,93 @@ Future<Uint8List> buildDafPrintPdf({
       }
       if (slots.every((s) => s == null)) throw ArgumentError('Empty sheet');
       final title = header
-          ? dafPrintSheetHeader([
-              for (final i in sheet) i == null ? null : pages[i],
-            ], pageLabel: pageLabel)
+          ? dafPrintSheetHeader(
+              [for (final i in sheet) i == null ? null : pages[i]],
+              pageLabel: pageLabel,
+              tractLabel: tractLabel,
+            )
           : null;
-      doc.addPage(
-        pw.Page(
-          pageFormat: format,
-          margin: pw.EdgeInsets.all(pageMargin),
-          theme: pw.ThemeData.withFont(base: footerFont),
-          build: (context) => pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: [
-              if (title != null)
-                pw.Padding(
-                  padding: const pw.EdgeInsets.fromLTRB(12, 6, 12, 4),
-                  child: pw.Text(
-                    title,
-                    textDirection: pw.TextDirection.rtl,
-                    textAlign: pw.TextAlign.center,
-                    style: pw.TextStyle(
-                      font: headerFont,
-                      fontFallback: [headerFallback],
-                      fontSize: 10,
-                      color: PdfColors.grey,
-                    ),
+      // Page.generate רק רושם עמוד; addPage שומר את תכנית השרטוט עד save.
+      // מציירים עכשיו ומשחררים את התכניות לפני טעינת הגיליון הבא.
+      final page = pw.Page(
+        pageFormat: format,
+        margin: pw.EdgeInsets.all(pageMargin),
+        theme: pw.ThemeData.withFont(base: footerFont),
+        build: (context) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            if (title != null)
+              pw.Padding(
+                padding: const pw.EdgeInsets.fromLTRB(12, 6, 12, 4),
+                child: pw.Text(
+                  title,
+                  textDirection: pw.TextDirection.rtl,
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(
+                    font: headerFont,
+                    fontFallback: [headerFallback],
+                    fontSize: 10,
+                    color: PdfColors.grey,
                   ),
                 ),
-              pw.Expanded(
-                child: pw.CustomPaint(
-                  size: const PdfPoint(double.infinity, double.infinity),
-                  painter: (canvas, size) => _paintSheet(canvas, size, slots),
-                ),
               ),
-              pw.Padding(
-                padding: const pw.EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: pw.Column(
-                  children: [
-                    if (credit.isNotEmpty)
-                      pw.Text(
-                        credit,
-                        textDirection: pw.TextDirection.rtl,
-                        textAlign: pw.TextAlign.center,
-                        style: const pw.TextStyle(fontSize: 8),
-                      ),
-                    buildOtzariaPrintFooter(
-                      context,
-                      topMargin: 4,
-                      fontSize: 8,
-                      pageNumber: sheetIndex + 1,
-                      pagesCount: sheets.length,
+            pw.Expanded(
+              child: pw.CustomPaint(
+                size: const PdfPoint(double.infinity, double.infinity),
+                painter: (canvas, size) => _paintSheet(canvas, size, slots),
+              ),
+            ),
+            pw.Padding(
+              padding: const pw.EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: pw.Column(
+                children: [
+                  if (credit.isNotEmpty)
+                    pw.Text(
+                      credit,
+                      textDirection: pw.TextDirection.rtl,
+                      textAlign: pw.TextAlign.center,
+                      style: const pw.TextStyle(fontSize: 8),
                     ),
-                  ],
-                ),
+                  buildOtzariaPrintFooter(
+                    context,
+                    topMargin: 4,
+                    fontSize: 8,
+                    pageNumber: sheetIndex + 1,
+                    pagesCount: sheets.length,
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
+      page.generate(doc);
+      page.postProcess(doc);
+      slots.clear();
     }
     await yieldOrCancel();
-    return await doc.save(enableEventLoopBalancing: true);
+    final bytes = await doc.document.save(enableEventLoopBalancing: true);
+    checkCancelled();
+    return bytes;
   } finally {
     fonts.dispose();
+  }
+}
+
+/// עמודים שכבר נבדקו בבקשת הדפסה, בלי למנוע את איסופם מהזיכרון.
+class DafPrintPageCache {
+  final _loaded = <int, WeakReference<DafPage>>{};
+
+  Future<DafPage> load(
+    int i,
+    Future<DafPage> Function() loader, {
+    bool Function()? isCancelled,
+  }) async {
+    if (isCancelled?.call() ?? false) throw const PdfExportCancelledException();
+    final page = _loaded[i]?.target ?? await loader();
+    if (isCancelled?.call() ?? false) throw const PdfExportCancelledException();
+    _loaded[i] = WeakReference(page);
+    return page;
   }
 }
 
@@ -393,6 +417,7 @@ class DafPrintPdfCache {
     }
     final validity = await captureValidity();
     final bytes = await build();
+    validity();
     _entry = (
       key: key,
       owner: owner,

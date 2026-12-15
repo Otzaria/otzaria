@@ -6,6 +6,8 @@ import 'package:opentype_shaper/opentype_shaper.dart';
 import 'package:otzaria/printing/shaped_text/pdf_shaped_font.dart';
 import 'package:pdf/pdf.dart';
 
+import '../../support/force_gc.dart';
+
 /// A pointed Hebrew word: three letters carrying nikud, one of them a ta'am.
 const String pointedWord = 'שָׁ֖לֹם';
 
@@ -108,6 +110,36 @@ void main() {
           reason: 'U+$hex is missing from the ToUnicode map',
         );
       }
+    });
+
+    test('recording glyphs does not retain transient shaped runs', () async {
+      WeakReference<ShapedRun> drawTransientRun() {
+        final original = shaper.shape(pointedWord, rtl: true, script: 'hebr');
+        final run = ShapedRun(
+          text: original.text,
+          glyphCount: original.glyphCount,
+          records: Int32List.fromList(original.records),
+          fieldsPerGlyph: original.fieldsPerGlyph,
+          unitsPerEm: original.unitsPerEm,
+        );
+        final page = PdfPage(document, pageFormat: PdfPageFormat.a5);
+        pdfFont.drawShapedRun(
+          page.getGraphics(),
+          run,
+          x: 60,
+          y: 300,
+          fontSize: 48,
+        );
+        return WeakReference(run);
+      }
+
+      final run = drawTransientRun();
+      await forceGc();
+      expect(run.target, isNull);
+      expect(
+        String.fromCharCodes(await document.save()),
+        contains('/ToUnicode'),
+      );
     });
 
     test('positions marks away from the pen', () async {

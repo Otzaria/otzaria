@@ -1,8 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_print_range.dart';
+import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
+
+import 'integrated_page_test_support.dart';
 
 void main() {
   const pages = [
@@ -12,6 +18,33 @@ void main() {
     DafPageRef('שבת', '2b'),
     DafPageRef('שבת', '3a'),
   ];
+
+  test(
+    'integrated volumes with the same font do not join other editions',
+    () async {
+      final fixture = IntegratedPageFixture();
+      fixture.page(volume: 'כרך שני');
+      fixture.edition('another-edition');
+      final source = await TalmudDafRepository.open(fixture.path);
+      try {
+        final tract = jsonEncode(['rambam', 'הלכות תשובה']);
+        final second = jsonEncode(['rambam', 'כרך שני']);
+        expect(dafPrintEditionPages(source, tract), [
+          ...source.pages(tract),
+          ...source.pages(second),
+        ]);
+        expect(dafPrintEditionPages(source, second), [
+          ...source.pages(tract),
+          ...source.pages(second),
+        ]);
+        final other = jsonEncode(['another-edition', 'הלכות תשובה']);
+        expect(dafPrintEditionPages(source, other), source.pages(other));
+      } finally {
+        source.close();
+        fixture.close();
+      }
+    },
+  );
 
   Future<(int, int)?> pick(
     WidgetTester tester,

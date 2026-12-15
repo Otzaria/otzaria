@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/printing/pdf_export_cancellation.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_print.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
@@ -25,30 +26,33 @@ void main() {
     protectionAt = (_) => BookProtection.none;
   });
 
-  Future<Uint8List> request({Object key = 'a4'}) =>
-      dafPrintPdfChecked<_FakeRepository>(
-        acquire: () async {
-          repository.users++;
-          return repository;
-        },
-        release: (r) async => r.users--,
-        check: (_) async {
-          final policy = DafOutputPolicy(
-            const DafSourceCoverage({}),
-            resolve: (_) async => BookProtection.none,
-          );
-          policy.protection = protectionAt(checks++);
-          return policy;
-        },
-        shown: BookProtection.none,
-        cache: cache,
-        key: key,
-        captureValidity: () async => () {},
-        build: (checked) async {
-          builds++;
-          return Uint8List.fromList([builds]);
-        },
+  Future<Uint8List> request({
+    Object key = 'a4',
+    bool Function()? isCancelled,
+  }) => dafPrintPdfChecked<_FakeRepository>(
+    acquire: () async {
+      repository.users++;
+      return repository;
+    },
+    release: (r) async => r.users--,
+    check: (_) async {
+      final policy = DafOutputPolicy(
+        const DafSourceCoverage({}),
+        resolve: (_) async => BookProtection.none,
       );
+      policy.protection = protectionAt(checks++);
+      return policy;
+    },
+    shown: BookProtection.none,
+    cache: cache,
+    key: key,
+    captureValidity: () async => () {},
+    isCancelled: isCancelled,
+    build: (_, checked) async {
+      builds++;
+      return Uint8List.fromList([builds]);
+    },
+  );
 
   test(
     'a second request with the same settings reuses the PDF and rechecks',
@@ -85,4 +89,17 @@ void main() {
     await request();
     expect(builds, 2);
   });
+
+  test(
+    'cancellation during preflight releases the source without building',
+    () async {
+      await expectLater(
+        request(isCancelled: () => checks > 0),
+        throwsA(isA<PdfExportCancelledException>()),
+      );
+      expect(repository.users, 0);
+      expect(builds, 0);
+      expect(checks, 1);
+    },
+  );
 }
