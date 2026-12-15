@@ -505,7 +505,7 @@ Future<void> main() async {
   group('ספירת מילים מול עמוד אמיתי', () {
     final fixture = jsonDecode(
       File(
-        'test/tzurat_hadaf/fixtures/berakhot_2a_anchored.json',
+        'test/tzurat_hadaf/fixtures/highlights/berakhot_2a_anchored.json',
       ).readAsStringSync(),
     ) as Map<String, dynamic>;
     final page = DafPage.fromJson(fixture['page'] as Map<String, dynamic>);
@@ -606,7 +606,7 @@ Future<void> main() async {
   group('חיפוש כמו בקורא הרגיל', () {
     final fixture = jsonDecode(
       File(
-        'test/tzurat_hadaf/fixtures/berakhot_2a_anchored.json',
+        'test/tzurat_hadaf/fixtures/highlights/berakhot_2a_anchored.json',
       ).readAsStringSync(),
     ) as Map<String, dynamic>;
     final real = DafPage.fromJson(fixture['page'] as Map<String, dynamic>);
@@ -922,7 +922,7 @@ Future<void> main() async {
     test('תוצאת חיפוש נוחתת על ההתאמה שלה בשורות אמיתיות', () {
       final sample = jsonDecode(
         File(
-          'test/tzurat_hadaf/fixtures/real_lines_sample.json',
+          'test/tzurat_hadaf/fixtures/highlights/real_lines_sample.json',
         ).readAsStringSync(),
       ) as Map<String, dynamic>;
       var checked = 0;
