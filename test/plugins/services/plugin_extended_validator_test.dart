@@ -824,7 +824,7 @@ void main() {
           files: {
             'index.html': '<html lang="he" dir="rtl"></html>',
             'app.js': r'''
-            const matcher = /Otzaria\.call\('inside.regex'\)/g;
+            const matcher = /(Otzaria.call('inside.regex'))/g;
           ''',
           },
         );
