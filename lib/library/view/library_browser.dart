@@ -1798,7 +1798,11 @@ class _LibraryBrowserState extends State<LibraryBrowser>
               '',
         ) &&
         !ShortcutValidator.hasConflict(ShortcutValidator.refreshBookKey)) {
-      if (!_reloadScanPending.value) _refreshWithPersonalFolders();
+      // סריקה שכבר רצה (גם כזו שהתחילה בהגדרות) לא מתחילה פעם שנייה.
+      if (!_reloadScanPending.value &&
+          !context.read<CustomFoldersBloc>().state.isSyncing) {
+        _refreshWithPersonalFolders();
+      }
       return KeyEventResult.handled;
     }
     final keyboard = HardwareKeyboard.instance;
