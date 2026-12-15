@@ -134,6 +134,41 @@ void main() {
     expect(position.windowFirstLine, 0);
     expect(position.windowLastLine, 11);
   });
+  group('pointCrossingViewportFraction (#7015)', () {
+    test('החלק של פסקה ארוכה שכבר עבר את הקו', () {
+      final point = pointCrossingViewportFraction(normal, [
+        _pos(5, -0.6, 0.4),
+      ], 0.2)!;
+      expect(point.line, 5);
+      expect(point.intraLineFraction, closeTo(0.8, 1e-9));
+    });
+
+    test('פריט שמתחיל על הקו — אפס', () {
+      final point = pointCrossingViewportFraction(normal, [
+        _pos(8, 1 / 3, 0.9),
+      ], 1 / 3)!;
+      expect(point.line, 8);
+      expect(point.intraLineFraction, 0);
+    });
+
+    test('בקריאה רציפה — השורה שבתוך הפסקה והחלק שלה', () {
+      // פריט 1 מכסה את שורות 1..10 בשווה; 0.35 נופל ב-50% מהשורה הרביעית.
+      final point = pointCrossingViewportFraction(paragraph, [
+        _pos(1, 0, 1),
+      ], 0.35)!;
+      expect(point.line, 4);
+      // הקו נמדד לפי הגובה המשוער של כל שורה, ולכן קרוב ל-50% ולא בדיוק.
+      expect(point.intraLineFraction, closeTo(0.5, 0.05));
+    });
+
+    test('אין פריט שחוצה את הקו', () {
+      expect(
+        pointCrossingViewportFraction(normal, [_pos(0, 0, 0.2)], 0.5),
+        isNull,
+      );
+    });
+  });
+
   group('lineCrossingViewportFraction (#4798)', () {
     const line = 1 / 3;
 
