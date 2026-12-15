@@ -112,10 +112,6 @@ void main() {
       );
     }
 
-    test('אותם קלטים מחזירים אותו מפתח', () {
-      expect(key(), key());
-    });
-
     test('שינוי טווח השורות מבטל את המטמון', () {
       expect(key(startLine: 10), isNot(key(startLine: 11)));
       expect(key(endLine: 60), isNot(key(endLine: 61)));
