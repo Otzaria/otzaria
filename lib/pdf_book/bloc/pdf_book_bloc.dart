@@ -470,7 +470,10 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
   ) {
     final current = state;
     if (current is! PdfBookLoaded) return;
-    tab.navigationHistory.remember(event.location);
+    tab.navigationHistory.remember(
+      event.location,
+      keepForward: event.keepForward,
+    );
   }
 
   Future<void> _travelToPdfLocation(
