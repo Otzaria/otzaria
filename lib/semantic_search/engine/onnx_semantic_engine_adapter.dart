@@ -194,6 +194,7 @@ class OnnxSemanticEngineAdapter implements SemanticEngineBackend {
           paginationSessionId: request.paginationSessionId,
           order: request.order,
           cancellation: token,
+          lineRanges: request.lineRanges,
         );
     final fallback = response.fallbackKind;
     return SemanticSearchOutcome(
