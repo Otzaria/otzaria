@@ -409,6 +409,9 @@ void main() {
         addTearDown(controller.dispose);
         await pumpActions(tester, controller, conditions: conditions);
         expect(find.byKey(_buttonKey), findsOneWidget);
+        // בלי כפתור עם when אין האזנה למעריך התנאים.
+        // ignore: invalid_use_of_protected_member
+        expect(conditions.hasListeners, isFalse);
 
         conditions.notifySettingsChanged();
         await tester.pump();
