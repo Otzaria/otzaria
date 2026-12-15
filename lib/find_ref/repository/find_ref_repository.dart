@@ -2382,6 +2382,7 @@ class FindRefRepository {
   static const _tocVolumesPerWork = 10;
 
   /// חיבור שתופס מעל עשר משבצות מפנה אחת לחיבור שטרם נבדק באיכות התאמה דומה.
+  /// רק כשהשאילתה מציינת את החיבור עצמו — לא מילה שמופיעה רק בשם הכרך ("שבת").
   static Set<int> _giveOtherWorksTocSlots(
     List<ReferenceBookHit> hits,
     Map<ReferenceBookHit, int> coverage,
@@ -2409,8 +2410,9 @@ class FindRefRepository {
           when volumes[work]!.length > _tocVolumesPerWork &&
               (coverage[hit]! >= 2 ||
                   hit.namesBookExactly ||
-                  bookNameMatchForm(normalizeForFindRefMatch(title)) ==
-                      normalizedFirst)) {
+                  bookNameMatchForm(
+                    normalizeForFindRefMatch(title),
+                  ).split(' ').contains(normalizedFirst))) {
         donors.add(slot);
       }
     }
