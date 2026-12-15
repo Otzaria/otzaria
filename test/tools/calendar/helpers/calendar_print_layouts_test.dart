@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kosher_dart/kosher_dart.dart';
+import 'package:otzaria/printing/pdf_export_cancellation.dart';
+import 'package:otzaria/printing/print_layout_queue.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_print_helpers.dart';
@@ -126,12 +129,76 @@ void main() {
     });
 
     test('בלי תצוגה מפורשת מודפסת התצוגה של הלוח', () async {
-      final result = await render(
-        stateFor(CalendarView.day),
-        count: 2,
-      );
+      final result = await render(stateFor(CalendarView.day), count: 2);
       expect(result.pages, 2);
     });
+  });
+
+  group('עוגן תקופת ההדפסה', () {
+    final selected = DateTime(2030, 2, 15);
+
+    test('הדפסת חודש מתוך לוח יומי משתמשת בחודש של היום המוצג', () async {
+      final state = stateFor(CalendarView.day, type: CalendarType.gregorian)
+          .copyWith(
+            selectedGregorianDate: selected,
+            selectedJewishDate: JewishDate.fromDateTime(selected),
+          );
+      final result = await render(state, view: CalendarPrintView.month);
+
+      expect(result.text, contains('פברואר 2030'));
+      expect(result.text, isNot(contains('ספטמבר 2026')));
+    });
+
+    test('הדפסת שנה מתוך לוח שבועי חוצה את גבול השנה', () async {
+      final state = stateFor(CalendarView.week, type: CalendarType.gregorian)
+          .copyWith(
+            selectedGregorianDate: selected,
+            selectedJewishDate: JewishDate.fromDateTime(selected),
+          );
+      final result = await render(state, view: CalendarPrintView.year);
+
+      expect(result.text, contains('2030'));
+      expect(result.text, isNot(contains('2026')));
+    });
+
+    test('שנה עברית מתוך לוח יומי כוללת את שני האדרים בשנה מעוברת', () async {
+      final selected = JewishDate()..setJewishDate(5790, 13, 12);
+      final state = stateFor(CalendarView.day).copyWith(
+        selectedGregorianDate: selected.getGregorianCalendar(),
+        selectedJewishDate: selected,
+      );
+      final result = await render(state, view: CalendarPrintView.year);
+
+      expect(result.text, contains('2029–2030'));
+      expect(result.text, contains('אדר א׳'));
+      expect(result.text, contains('אדר ב׳'));
+    });
+  });
+
+  test('סגירת מסך ההדפסה מבטלת יצירה שממתינה בתור', () async {
+    final unblock = Completer<void>();
+    final blockingJob = PrintLayoutQueue.run(
+      () => unblock.future,
+      isCancelled: () => false,
+    );
+
+    final cancellation = PdfExportCancellationToken();
+    final result = createCalendarPdf(
+      stateFor(CalendarView.month),
+      PdfPageFormat.a4,
+      view: CalendarPrintView.year,
+      cancellation: cancellation,
+    );
+    final cancelled = expectLater(
+      result,
+      throwsA(isA<PdfExportCancelledException>()),
+    );
+    cancellation.dispose();
+    unblock.complete();
+
+    await blockingJob;
+    await cancelled;
+    expect(PrintLayoutQueue.idle, isNull);
   });
 
   group('הדפסת שנה', () {
@@ -198,12 +265,23 @@ void main() {
         DateTime(2026, 9, 12),
         inIsrael: true,
       );
-      expect(
-        roshHashana.map((m) => m.kind),
-        contains(PrintMarkKind.yomTov),
-      );
+      expect(roshHashana.map((m) => m.kind), contains(PrintMarkKind.yomTov));
       final gedaliah = printMarksForDate(DateTime(2026, 9, 14), inIsrael: true);
       expect(strongestMarkKind(gedaliah), PrintMarkKind.fast);
+    });
+
+    test('יום טוב שני נבדל מחול המועד לפי העיר', () {
+      final date = (JewishDate()..setJewishDate(5787, JewishDate.NISSAN, 16))
+          .getGregorianCalendar();
+
+      expect(
+        strongestMarkKind(printMarksForDate(date, inIsrael: true)),
+        PrintMarkKind.cholHamoed,
+      );
+      expect(
+        strongestMarkKind(printMarksForDate(date, inIsrael: false)),
+        PrintMarkKind.yomTov,
+      );
     });
 
     test('בשבת יש פרשה שאינה צובעת את היום', () {
