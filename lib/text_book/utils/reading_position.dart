@@ -247,6 +247,20 @@ int? lineCrossingViewportFraction(
   Iterable<ItemPosition> itemPositions,
   double fraction, {
   MeasuredLineExtent? measure,
+}) => pointCrossingViewportFraction(
+  segments,
+  itemPositions,
+  fraction,
+  measure: measure,
+)?.line;
+
+/// כמו [lineCrossingViewportFraction], ועם החלק של השורה (0..1, לפי הגובה)
+/// שכבר עבר את הקו — כדי לדעת היכן בתוך פסקה ארוכה הקו עובר (#7015).
+({int line, double intraLineFraction})? pointCrossingViewportFraction(
+  ReadingSegments segments,
+  Iterable<ItemPosition> itemPositions,
+  double fraction, {
+  MeasuredLineExtent? measure,
 }) {
   final layout = segments.layout;
   for (final p in itemPositions) {
@@ -255,11 +269,16 @@ int? lineCrossingViewportFraction(
       continue;
     }
     final last = layout.lastLineOf(p.index);
-    for (var line = layout.firstLineOf(p.index); line < last; line++) {
+    for (var line = layout.firstLineOf(p.index); line <= last; line++) {
       final edges = lineEdgesInViewport(segments, line, p, measure: measure);
-      if (edges.trailing > fraction) return line;
+      if (edges.trailing > fraction || line == last) {
+        final extent = edges.trailing - edges.leading;
+        final past = extent.isFinite && extent > 0
+            ? ((fraction - edges.leading) / extent).clamp(0.0, 1.0)
+            : 0.0;
+        return (line: line, intraLineFraction: past);
+      }
     }
-    return last;
   }
   return null;
 }

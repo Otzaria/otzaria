@@ -1,3 +1,6 @@
+import 'package:collection/collection.dart';
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart'
+    show linkAnchorSpans;
 import 'package:otzaria/models/links.dart';
 
 /// עוזר לסנכרון מפרשים - מוצא את הקישור הטוב ביותר
@@ -74,26 +77,55 @@ class CommentarySyncHelper {
 
 /// אינדקס יעדי הסנכרון של טור מפרש אחד, לפי מספר שורת המקור.
 class CommentarySyncIndex {
-  const CommentarySyncIndex.empty() : _targets = const [];
+  const CommentarySyncIndex.empty()
+    : _targets = const [],
+      _markersBySource = const {};
 
   factory CommentarySyncIndex(Iterable<Link> links) {
     final targetBySource = <int, int>{};
+    final markersBySource = <int, List<({int offset, int targetLine})>>{};
     for (final link in links) {
       final current = targetBySource[link.index1];
       if (current == null || link.index2 < current) {
         targetBySource[link.index1] = link.index2;
+      }
+      if (link.anchorOffsetsAreRaw) continue;
+      for (final span in linkAnchorSpans(link)) {
+        if (span.end != null) continue;
+        (markersBySource[link.index1] ??= []).add((
+          offset: span.start,
+          targetLine: link.index2,
+        ));
       }
     }
     final targets = [
       for (final entry in targetBySource.entries)
         (sourceLine: entry.key, targetLine: entry.value),
     ]..sort((a, b) => a.sourceLine.compareTo(b.sourceLine));
-    return CommentarySyncIndex._(targets);
+    // באותו מיקום — הקטע הראשון במפרש אחרון, כי הבחירה לוקחת את האחרון.
+    for (final markers in markersBySource.values) {
+      markers.sort(
+        (a, b) => a.offset != b.offset
+            ? a.offset.compareTo(b.offset)
+            : b.targetLine.compareTo(a.targetLine),
+      );
+    }
+    return CommentarySyncIndex._(targets, markersBySource);
   }
 
-  const CommentarySyncIndex._(this._targets);
+  const CommentarySyncIndex._(
+    this._targets, [
+    this._markersBySource = const {},
+  ]);
 
   final List<({int sourceLine, int targetLine})> _targets;
+
+  /// סמני העוגן (עוגן-נקודה) של כל שורת מקור, לפי מיקומם בתווים גלויים.
+  final Map<int, List<({int offset, int targetLine})>> _markersBySource;
+
+  /// האם בשורת המקור (מבוססת אפס) יש סמני עוגן שהסנכרון יכול ללכת לפיהם.
+  bool hasMarkersOn(int mainIndex) =>
+      _markersBySource.containsKey(mainIndex + 1);
 
   /// האם יש קישור ששורת המקור שלו (מבוססת אפס) בין [first] ל-[last].
   bool hasSourceBetween(int first, int last) {
@@ -103,9 +135,14 @@ class CommentarySyncIndex {
 
   /// מחזיר יעד מבוסס אפס לפי הקישור הקודם הקרוב או לפי הראשון כשאין קודם.
   /// אם הוגדר [sourceRange], רק קישורים בטווח המקור הזה הם יעדים אפשריים.
+  ///
+  /// [markerOffset] — היכן בתוך השורה הנוכחית הקורא נמצא, בתווים גלויים. בשורה
+  /// ארוכה שיש בה סמני עוגן (למשל סימן שלם בטור) היעד הוא הקטע של הסמן האחרון
+  /// שלפני המיקום, ולא תחילת השורה (#7015). לפני הסמן הראשון — כמו היום.
   int? targetIndexFor(
     int logicalMainIndex, {
     ({int start, int end})? sourceRange,
+    int? markerOffset,
   }) {
     final first = sourceRange == null ? 0 : _lowerBound(sourceRange.start + 1);
     if (first == _targets.length) return null;
@@ -117,6 +154,13 @@ class CommentarySyncIndex {
     final next = _lowerBound(mainLine + 2, start: first);
     final target = _targets[next == first ? first : next - 1];
     if (end != null && target.sourceLine > end + 1) return null;
+    final markers = markerOffset == null || mainLine != logicalMainIndex
+        ? null
+        : _markersBySource[target.sourceLine];
+    if (markers != null && target.sourceLine == mainLine + 1) {
+      final passed = markers.lastWhereOrNull((m) => m.offset <= markerOffset!);
+      if (passed != null) return passed.targetLine - 1;
+    }
     return target.targetLine - 1;
   }
 

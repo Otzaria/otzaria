@@ -24,6 +24,8 @@ import 'package:otzaria/text_book/view/page_shape/utils/commentary_anchor_links.
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/commentary_sync_helper.dart';
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart'
+    show visibleCharCount;
 import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_pane_sizes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_notes_column.dart';
@@ -2352,7 +2354,15 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded || state.selectedIndex != null) return;
     final line = _referenceMainLine(state);
-    if (line == null || line == _lastReferenceMainLine) return;
+    if (line == null) return;
+    // בתוך שורה עם סמני עוגן היעד תלוי גם במיקום שבתוכה (#7015); מניעת
+    // התזוזה כשהיעד לא השתנה נעשית ב-shouldMoveCommentary.
+    if (line == _lastReferenceMainLine &&
+        !_syncIndex.hasMarkersOn(
+          CommentarySyncHelper.getLogicalIndex(line, state.content),
+        )) {
+      return;
+    }
     _lastReferenceMainLine = line;
     _syncWithMainText(state);
   }
@@ -2663,6 +2673,31 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   int _resolveCurrentMainIndex(TextBookLoaded state) =>
       state.selectedIndex ?? _referenceMainLine(state) ?? 0;
 
+  String? _measuredLine;
+  int _measuredLineLength = 0;
+
+  /// היכן בתוך [logicalIndex] עובר קו הסנכרון, בתווים גלויים — כדי שבפסקה
+  /// ארוכה עם סמני עוגן המפרש ילך לפי הסמן שכבר נקרא (#7015). null כשנבחרה
+  /// שורה, כשאין בשורה סמנים, או כשהקו אינו עובר בה (למשל עובר בכותרת).
+  int? _markerOffset(TextBookLoaded state, int logicalIndex) {
+    // בטור מפרש-על העוגנים נמדדים בטקסט המפרש, לא בשורת הראשי.
+    if (state.selectedIndex != null ||
+        _isNotesColumn ||
+        _superLinks != null ||
+        !_syncIndex.hasMarkersOn(logicalIndex) ||
+        logicalIndex >= state.content.length) {
+      return null;
+    }
+    final point = widget.mainLines?.pointCrossingViewport(_syncAlignment);
+    if (point == null || point.line != logicalIndex) return null;
+    final line = state.content[logicalIndex];
+    if (!identical(line, _measuredLine)) {
+      _measuredLine = line;
+      _measuredLineLength = visibleCharCount(line);
+    }
+    return (point.intraLineFraction * _measuredLineLength).floor();
+  }
+
   int? _resolveInitialCommentaryTargetIndex(TextBookLoaded state) {
     if (_relevantLinks.isEmpty) {
       return null;
@@ -2679,6 +2714,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     return _syncIndex.targetIndexFor(
       logicalIndex,
       sourceRange: _commentarySourceRange(state),
+      markerOffset: _markerOffset(state, logicalIndex),
     );
   }
 
@@ -3061,6 +3097,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     final targetIndex = _syncIndex.targetIndexFor(
       logicalIndex,
       sourceRange: sourceRange,
+      markerOffset: _markerOffset(state, logicalIndex),
     );
 
     // אם אין קישור - לא מזיזים את המפרש
