@@ -23,6 +23,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/info/personal_folders_info.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -568,20 +569,23 @@ class IndexingRepository {
     final diagnostics = IndexingRunDiagnosticsCollector();
     _runStarted();
     try {
-      final result = await _runIndexing(
-        library,
-        diagnostics: diagnostics,
-        cancellationGeneration: cancellationGeneration,
-        books: books,
-        changedBooks: changedBooks,
-        check: check,
-        includePdfBooks: includePdfBooks,
-        onScanProgress: onScanProgress,
-        onWorkListReady: onWorkListReady,
-        onPdfProgress: onPdfProgress,
-        onActualIndexingStarted: onActualIndexingStarted,
-        onProgress: onProgress,
-        onFinalizing: onFinalizing,
+      final result = await NativeIncidentContext.track(
+        IncidentActivity.indexing,
+        () => _runIndexing(
+          library,
+          diagnostics: diagnostics,
+          cancellationGeneration: cancellationGeneration,
+          books: books,
+          changedBooks: changedBooks,
+          check: check,
+          includePdfBooks: includePdfBooks,
+          onScanProgress: onScanProgress,
+          onWorkListReady: onWorkListReady,
+          onPdfProgress: onPdfProgress,
+          onActualIndexingStarted: onActualIndexingStarted,
+          onProgress: onProgress,
+          onFinalizing: onFinalizing,
+        ),
       );
       return result.cancelled
           ? IndexingRunResult.cancelled(

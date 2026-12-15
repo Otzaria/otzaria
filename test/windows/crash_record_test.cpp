@@ -142,6 +142,18 @@ void TestIncidentContextTool() {
   AppendIncidentContext(base | (11u << 25), &line);
   Require(line.find("tool=") == std::string::npos,
           "An unassigned tool code must be omitted");
+  line.clear();
+  AppendIncidentContext(base | (1u << 29) | (1u << 30), &line);
+  Require(line == "Context: screen=reading; tabs=5; tab=tool; semantics=off; "
+                  "busy=libraryUpdate,indexing\n",
+          "Background activities must follow the screen context");
+  line.clear();
+  AppendIncidentContext(1u << 31, &line);
+  Require(line == "Context: busy=pluginInstall\n",
+          "Background activities must be written without a screen context");
+  line.clear();
+  AppendIncidentContext(0, &line);
+  Require(line.empty(), "An empty word must not write a context line");
 }
 
 void TestNativePeerCapture() {
@@ -213,6 +225,7 @@ int wmain(int argc, wchar_t** argv) {
   crash_record::g_wer.magic = CrashWerContext::kMagic;
   crash_record::g_wer.size = sizeof(CrashWerContext);
   wcscpy_s(crash_record::g_wer.log_path, log.c_str());
+  strcpy_s(crash_record::g_wer.build_source, "ci-42");
   // Equivalent to the Dart encoder for the reading screen, 4 tabs, PDF, Semantics on.
   OtzariaSetIncidentContext(3u | (2u << 4) | (1u << 8) | (4u << 9));
   crash_record::g_main_thread_id = GetCurrentThreadId();
@@ -263,6 +276,9 @@ int wmain(int argc, wchar_t** argv) {
     const std::string record = ReadLog(log);
     Require(record.find(kContextLine, complete ? 0 : before) != std::string::npos,
             "The process writer and the WER fallback must both include context");
+    Require(complete ||
+                record.find("Build source: ci-42\n", before) != std::string::npos,
+            "The WER fallback must include the build source");
     std::cout << "scenario=" << scenario << " recorded=" << complete
               << " bytes=" << before << "->" << after << std::endl;
   }
@@ -279,6 +295,18 @@ int wmain(int argc, wchar_t** argv) {
   Require(!legacy_record.empty() &&
               legacy_record.find(kContextLine) == std::string::npos,
           "A legacy runner must produce a report without the optional word");
+  CrashWerContext incident_only = {};
+  memcpy(&incident_only, &crash_record::g_wer, kIncidentCrashWerContextSize);
+  incident_only.size = static_cast<DWORD>(kIncidentCrashWerContextSize);
+  incident_only.recorded = 0;
+  const auto incident_start = std::filesystem::file_size(log);
+  Require(callback(&incident_only, &info, &claimed, nullptr, nullptr,
+                   nullptr) == S_OK,
+          "The new WER DLL must accept the layout without a build source");
+  const std::string incident_record = ReadLog(log).substr(incident_start);
+  Require(incident_record.find(kContextLine) != std::string::npos &&
+              incident_record.find("Build source:") == std::string::npos,
+          "A runner without a build source must still report its context");
   TestLoaderPriority();
   TestNativePeerCapture();
   TestIncidentContextTool();

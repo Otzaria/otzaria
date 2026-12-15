@@ -127,7 +127,7 @@ class StartupTimeline {
   String format({DateTime? now, String? version}) {
     final buffer = StringBuffer()
       ..writeln(
-        '=== Slow startup ${(now ?? DateTime.now()).toIso8601String()} ===',
+        '=== Slow startup ${(now ?? DateTime.now()).toUtc().toIso8601String()} ===',
       )
       ..writeln('Version: ${version ?? ErrorLogFile.appVersion}')
       ..writeln('Window shown after: ${_clock.elapsedMilliseconds}ms')

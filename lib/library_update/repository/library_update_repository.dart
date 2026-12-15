@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/directory_writability.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
@@ -1176,7 +1177,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         p.join(cacheDir.path, 'update-pipeline'),
         () async {
           _throwIfCancelled(isCancelled);
-          return action(dbPath, cacheDir);
+          return NativeIncidentContext.track(
+            IncidentActivity.libraryUpdate,
+            () => action(dbPath, cacheDir),
+          );
         },
       ),
     );

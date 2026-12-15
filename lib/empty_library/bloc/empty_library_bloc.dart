@@ -14,6 +14,7 @@ import 'dart:math' as math;
 import 'package:bloc/bloc.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/foreground_work.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:file_picker/file_picker.dart';
@@ -770,7 +771,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     Future<T> Function() action, {
     String? previousPath,
     bool createDirectories = true,
-  }) async {
+  }) => NativeIncidentContext.track(IncidentActivity.libraryUpdate, () async {
     final previous = previousPath == null
         ? null
         : path.normalize(path.absolute(previousPath));
@@ -800,7 +801,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
             () => lockAt(index + 1),
           );
     return lockAt(0);
-  }
+  });
 
   /// שם הקובץ הזמני שאליו נכתב ה-DB לפני ההעברה לשם הסופי.
   static String _dbTempPathFor(String finalPath) => '$finalPath.new';

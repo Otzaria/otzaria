@@ -258,7 +258,14 @@ called from `BeginFrame` or a platform message). The cause is in the `app.so+0xâ
 Name those frames with the release asset `otzaria-dart-symbols-windows-<arch>.debug`:
 `dart run tool/symbolize_hang_report.dart --symbols <file> errors.txt`. The tool skips any record
 whose `Dart build-id` does not match the file. `Build commit` identifies a dev build, and those have no
-published symbols. Windows builds published by `build-and-announce.yml` ship a patched `flutter_windows.dll`
+published symbols. `Build source` is `ci-<GITHUB_RUN_ID>` for a CI build (always `-dirty`, since the
+workflow edits files before building) or `local`. A `Context:` line ends with `busy=` naming any
+background activity (`libraryUpdate`, `indexing`, `pluginInstall`) that was running; wrap such an
+activity once, at its entry point, in `NativeIncidentContext.track`. Covered: library update locks and
+companion assets, the first library download (`EmptyLibraryBloc`), `IndexingRepository.runIndexing`,
+and plugin `prepareInstall`/`_finalizeInstall` (not attached libraries). Record headers in `errors.txt`
+are UTC with `Z`; older Dart records used local time without a zone.
+Windows builds published by `build-and-announce.yml` ship a patched `flutter_windows.dll`
 (`.github/actions/patched-flutter-engine`): find the engine release selected by
 `.github/otzaria-engine/releases.json` and the checked-in patches at the app's build commit.
 Name its frames with that archive's `.pdb`, matching the GUID in the record's `Module PDB:` line.

@@ -246,7 +246,7 @@ class ErrorLogFile {
   }) {
     final logBuffer = StringBuffer()
       ..writeln(
-        '=== $title ${timestamp?.toIso8601String() ?? DateTime.now().toIso8601String()} ===',
+        '=== $title ${(timestamp ?? DateTime.now()).toUtc().toIso8601String()} ===',
       )
       ..writeln('Version: ${_resolveVersion(version)}')
       ..writeln('Exception: $error');
