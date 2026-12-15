@@ -9,6 +9,15 @@ import 'package:otzaria/utils/file/mapped_file.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+/// האם [path] ממופה כרגע בתהליך. נקרא מ-/proc/self/maps ולכן קיים רק ב-Linux;
+/// במערכות אחרות מוחזר null וההטענה על שחרור המיפוי מדולגת.
+bool? _isMappedInProcess(String path) {
+  final maps = File('/proc/self/maps');
+  if (!maps.existsSync()) return null;
+  final real = File(path).resolveSymbolicLinksSync();
+  return maps.readAsLinesSync().any((line) => line.endsWith(real));
+}
+
 void main() {
   late Directory dir;
 
@@ -38,6 +47,7 @@ void main() {
     final path = p.join(dir.path, 'swap.bin');
     File(path).writeAsBytesSync([1, 2, 3, 4]);
     MappedFile.use(path, (file) => file.data.asTypedList(file.length).first);
+    expect(_isMappedInProcess(path) ?? false, isFalse);
     File(p.join(dir.path, 'new.bin'))
       ..writeAsBytesSync([9])
       ..renameSync(path);
@@ -47,8 +57,11 @@ void main() {
   test('unmap is idempotent', () {
     final path = p.join(dir.path, 'once.bin');
     File(path).writeAsBytesSync([1, 2, 3]);
-    final mapped = MappedFile.open(path)..unmap();
+    final mapped = MappedFile.open(path);
+    expect(_isMappedInProcess(path) ?? true, isTrue);
     mapped.unmap();
+    mapped.unmap();
+    expect(_isMappedInProcess(path) ?? false, isFalse);
   });
 
   test('rejects a missing or empty file', () {
@@ -67,10 +80,17 @@ void main() {
   test('unmaps even when the body throws', () {
     final path = p.join(dir.path, 'throw.bin');
     File(path).writeAsBytesSync([1, 2, 3]);
+    var mappedInBody = false;
     expect(
-      () => MappedFile.use<void>(path, (_) => throw StateError('boom')),
+      () => MappedFile.use<void>(path, (_) {
+        mappedInBody = _isMappedInProcess(path) ?? true;
+        throw StateError('boom');
+      }),
       throwsStateError,
     );
+    expect(mappedInBody, isTrue);
+    // על POSIX מחיקה מצליחה גם כשהמיפוי חי, ולכן נבדק המיפוי עצמו.
+    expect(_isMappedInProcess(path) ?? false, isFalse);
     File(path).deleteSync();
   });
 
