@@ -227,6 +227,29 @@ class RtlSelectionShortcuts extends StatelessWidget {
     ..._altWordShortcuts,
   };
 
+  /// מקש הבחירה שמתאים ל-[event] במיפוי הזה, לתצוגה שמנהלת בחירה בעצמה.
+  /// [control]: Ctrl+Home/End (קצה המסמך); [collapse]: חץ בלי Shift.
+  static ({LogicalKeyboardKey key, bool word, bool collapse, bool control})?
+  match(KeyEvent event) {
+    final shortcuts = usesAltForWordNavigation()
+        ? _altPlatformShortcuts
+        : _ctrlPlatformShortcuts;
+    for (final MapEntry(:key, :value) in shortcuts.entries) {
+      if (key is! SingleActivator ||
+          !key.accepts(event, HardwareKeyboard.instance)) {
+        continue;
+      }
+      final horizontal = value is _PhysicalExtendSelectionIntent ? value : null;
+      return (
+        key: key.trigger,
+        word: horizontal?.word ?? false,
+        collapse: horizontal?.collapse ?? false,
+        control: key.control,
+      );
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     // קיצור-דרך: בתת-עץ LTR לחלוטין אין צורך להתקין Shortcuts. ההכרעה

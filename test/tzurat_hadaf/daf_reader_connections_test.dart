@@ -29,6 +29,7 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_dispatcher.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/view/reader_print_actions.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -186,6 +187,8 @@ class HostTab extends Fake implements TextBookTab {
   final TextBookBloc bloc;
   @override
   final toggleCommentatorsPaneNotifier = ValueNotifier<int>(0);
+  @override
+  final dynamicCopyRequestNotifier = ValueNotifier<DynamicCopyRequest?>(null);
 
   @override
   TalmudDafRef? lastFixedPage;

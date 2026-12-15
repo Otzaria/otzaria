@@ -235,12 +235,26 @@ Future<void> copySelectedTextForBook({
     sourceBookNotes: sourceBookNotes,
   );
   if (copyContent == null) return;
-  final handler = debugSelectedTextCopyHandler;
-  if (handler != null) return handler(copyContent);
+  await writeSelectedTextCopy(
+    copyContent,
+    fontFamily: fontFamily,
+    fontSize: fontSize,
+    plainTextOnly: plainTextOnly,
+  );
+}
 
+/// כותב ללוח תוכן מ-[buildSelectedTextCopy].
+Future<void> writeSelectedTextCopy(
+  ({String plainText, String htmlText}) content, {
+  required String fontFamily,
+  required double fontSize,
+  bool plainTextOnly = false,
+}) async {
+  final handler = debugSelectedTextCopyHandler;
+  if (handler != null) return handler(content);
   await CopyUtils.copyStyledToClipboard(
-    plainText: copyContent.plainText,
-    htmlText: copyContent.htmlText,
+    plainText: content.plainText,
+    htmlText: content.htmlText,
     fontFamily: fontFamily,
     fontSize: fontSize,
     plainTextOnly: plainTextOnly,

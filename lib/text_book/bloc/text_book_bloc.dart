@@ -1538,6 +1538,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       showPageShapeView: legacyColumns,
       showLeftPane: legacyColumns == true ? false : null,
       selectedIndex: current.selectedIndex,
+      // בחירה מהתצוגה הקודמת אינה קיימת בתצוגה החדשה.
+      clearSelectedText: current.showFixedPageView != event.show,
     );
     emit(updated);
     _loadLinksInBackground(updated.book, updated.visibleIndices, force: true);

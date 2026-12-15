@@ -106,6 +106,8 @@ import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
+import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart'
+    show withSelectionEventDivineNames;
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
@@ -1106,9 +1108,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     openNotesForCurrentView: () =>
                         _openPersonalNotesForCurrentView(state),
                     isNotesPanelOpen: _isPersonalNotesPanelOpen(state),
-                    selectedTextForNote: _selectedTextForSearch,
-                    selectedLineForNote: _selectedLineForNote,
-                    selectedColumnForNote: _selectedColumnForNote,
+                    selectedText: () => (
+                      _selectedTextForSearch,
+                      _selectedLineForNote,
+                      _selectedColumnForNote,
+                    ),
                   );
                   // מקש שהספר טיפל בו לא ממשיך לקיצורים הקבועים.
                   return handled
@@ -2128,25 +2132,15 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           tooltip: context.settingsText(label),
           compact: AppDensity.of(context).isCompact,
           onPressed: commands?.ready == true
-              ? () => _printFixedPage(kind)
+              ? () => commands!.print(kind)
               : null,
         ),
     ];
   }
 
-  Future<void> _printForView(TextBookLoaded state) {
-    if (state.showFixedPageView) return _printFixedPage(DafPrintKind.page);
-    return handlePrintPress(state);
-  }
-
-  Future<void> _printFixedPage(DafPrintKind kind) async {
-    final commands = DafReaderCommands.forTab(widget.tab);
-    if (commands?.ready != true) return;
-    try {
-      await commands!.print(kind);
-    } catch (_) {
-      if (mounted) UiSnack.showError(CommonMessages.loadFailed);
-    }
+  Future<void> _printForView(TextBookLoaded state) async {
+    if (!state.showFixedPageView) return handlePrintPress(state);
+    await DafReaderCommands.forTab(widget.tab)?.printCurrent();
   }
 
   Future<void> _toggleAndSaveContinuousReading(
@@ -3130,11 +3124,39 @@ bool _handleGlobalKeyEvent(
   required VoidCallback onPrint,
   required VoidCallback openNotesForCurrentView,
   required bool isNotesPanelOpen,
-  String? selectedTextForNote,
-  int? selectedLineForNote,
-  int? selectedColumnForNote,
+  required (String?, int?, int?) Function() selectedText,
 }) {
   if (event is! KeyDownEvent) return false;
+  void withSelection(void Function(String?, int?, int?) action) {
+    void run() {
+      if (!context.mounted) return;
+      final (text, line, column) = selectedText();
+      action(text, line, column);
+    }
+
+    final flush = state.showFixedPageView
+        ? DafReaderCommands.forTab(tab)?.flushSelection
+        : null;
+    if (flush == null) {
+      run();
+    } else {
+      final tabs = context.read<TabsBloc>();
+      final pane = tabs.state.activePane;
+      unawaited(
+        flush().then((valid) {
+          final current = tab.blocState;
+          if (valid &&
+              identical(pane, tabs.state.activePane) &&
+              current is TextBookLoaded &&
+              current.showFixedPageView &&
+              identical(current.content, state.content)) {
+            run();
+          }
+        }),
+      );
+    }
+  }
+
   final keyboard = HardwareKeyboard.instance;
   if (ShortcutHelper.shouldIgnoreWhileEditing(
     event,
@@ -3191,7 +3213,7 @@ bool _handleGlobalKeyEvent(
 
   // חיפוש בספר
   if (ShortcutHelper.matchesShortcut(event, searchInBookShortcut)) {
-    openSearchFromToolbar();
+    withSelection((_, _, _) => openSearchFromToolbar());
     return true;
   }
 
@@ -3228,15 +3250,17 @@ bool _handleGlobalKeyEvent(
     if (SimpleTextViewer.commentaryNoteHandledRecently) {
       return true;
     }
-    _addNoteFromKeyboard(
-      context,
-      state,
-      currentLine: tab.index,
-      openNotesForCurrentView: openNotesForCurrentView,
-      isNotesPanelOpen: isNotesPanelOpen,
-      selectedText: selectedTextForNote,
-      selectedLineIndex: selectedLineForNote,
-      selectionColumn: selectedColumnForNote,
+    withSelection(
+      (text, line, column) => _addNoteFromKeyboard(
+        context,
+        state,
+        currentLine: tab.index,
+        openNotesForCurrentView: openNotesForCurrentView,
+        isNotesPanelOpen: isNotesPanelOpen,
+        selectedText: text,
+        selectedLineIndex: line,
+        selectionColumn: column,
+      ),
     );
     return true;
   }
@@ -3250,20 +3274,22 @@ bool _handleGlobalKeyEvent(
     if (SimpleTextViewer.commentaryReportHandledRecently) {
       return true;
     }
-    final reportLineIndex = selectedLineForNote ?? state.selectedIndex;
-    final reportText = selectedTextForNote ?? '';
-    if (reportText.trim().isEmpty && reportLineIndex == null) {
-      UiSnack.show(ReportMessages.selectTextToReport);
-      return true;
-    }
-    ErrorReportHelper.showErrorReportDialog(
-      context: context,
-      selectedText: reportText,
-      state: state,
-      fontSize: state.fontSize,
-      bookTitle: state.book.title,
-      savedSelectedIndex: reportLineIndex,
-    );
+    withSelection((text, line, _) {
+      final reportLineIndex = line ?? state.selectedIndex;
+      final reportText = text ?? '';
+      if (reportText.trim().isEmpty && reportLineIndex == null) {
+        UiSnack.show(ReportMessages.selectTextToReport);
+        return;
+      }
+      ErrorReportHelper.showErrorReportDialog(
+        context: context,
+        selectedText: reportText,
+        state: state,
+        fontSize: state.fontSize,
+        bookTitle: state.book.title,
+        savedSelectedIndex: reportLineIndex,
+      );
+    });
     return true;
   }
 
@@ -3296,7 +3322,7 @@ bool _handleGlobalKeyEvent(
       copySectionMarkLinkShortcut.isNotEmpty ||
       copyTextMarkLinkShortcut.isNotEmpty) {
     final bookId = state.book.id;
-    final index = selectedLineForNote ?? state.selectedIndex ?? tab.index;
+    int linkIndex(int? line) => line ?? state.selectedIndex ?? tab.index;
 
     if (ShortcutHelper.matchesShortcut(event, copyBookLinkShortcut)) {
       if (bookId == null) {
@@ -3307,51 +3333,66 @@ bool _handleGlobalKeyEvent(
       return true;
     }
     if (ShortcutHelper.matchesShortcut(event, copySectionLinkShortcut)) {
-      if (bookId == null) {
-        UiSnack.showError(TextBookMessages.directLinkUnavailable);
-      } else {
-        copyLinkToClipboard(
-          buildSectionLink(bookId, index, source: state.book.source),
-        );
-      }
+      withSelection((_, line, _) {
+        if (bookId == null) {
+          UiSnack.showError(TextBookMessages.directLinkUnavailable);
+        } else {
+          copyLinkToClipboard(
+            buildSectionLink(
+              bookId,
+              linkIndex(line),
+              source: state.book.source,
+            ),
+          );
+        }
+      });
       return true;
     }
     if (ShortcutHelper.matchesShortcut(event, copySectionMarkLinkShortcut)) {
-      if (bookId == null) {
-        UiSnack.showError(TextBookMessages.directLinkUnavailable);
-      } else {
-        copyLinkToClipboard(
-          buildSectionMarkLink(bookId, index, source: state.book.source),
-        );
-      }
+      withSelection((_, line, _) {
+        if (bookId == null) {
+          UiSnack.showError(TextBookMessages.directLinkUnavailable);
+        } else {
+          copyLinkToClipboard(
+            buildSectionMarkLink(
+              bookId,
+              linkIndex(line),
+              source: state.book.source,
+            ),
+          );
+        }
+      });
       return true;
     }
     if (ShortcutHelper.matchesShortcut(event, copyTextMarkLinkShortcut)) {
-      final link = bookId == null
-          ? null
-          : buildTextMarkLink(
+      withSelection((text, line, column) {
+        if (bookId == null) {
+          UiSnack.showError(TextBookMessages.directLinkUnavailable);
+          return;
+        }
+        final index = linkIndex(line);
+        final link = buildTextMarkLink(
+          bookId,
+          index,
+          limitTextToCopySegments(
+            state.protection,
+            state.showFixedPageView && column == null ? '' : text ?? '',
+          ),
+          source: state.book.source,
+        );
+        if (link == null) {
+          UiSnack.showError(TextBookMessages.selectTextForMarkLink);
+        } else {
+          copyLinkToClipboard(
+            link,
+            sectionMarkAlternative: buildSectionMarkLink(
               bookId,
               index,
-              limitTextToCopySegments(
-                state.protection,
-                selectedTextForNote ?? '',
-              ),
               source: state.book.source,
-            );
-      if (bookId == null) {
-        UiSnack.showError(TextBookMessages.directLinkUnavailable);
-      } else if (link == null) {
-        UiSnack.showError(TextBookMessages.selectTextForMarkLink);
-      } else {
-        copyLinkToClipboard(
-          link,
-          sectionMarkAlternative: buildSectionMarkLink(
-            bookId,
-            index,
-            source: state.book.source,
-          ),
-        );
-      }
+            ),
+          );
+        }
+      });
       return true;
     }
   }
@@ -3363,16 +3404,21 @@ bool _handleGlobalKeyEvent(
       final shortcut = ShortcutValidator.getShortcutValue(entry.key) ?? '';
       if (shortcut.isNotEmpty &&
           ShortcutHelper.matchesShortcut(event, shortcut)) {
-        unawaited(
+        void dispatch(String? text, int? line, int? column) => unawaited(
           _dispatchPluginShortcut(
             context: context,
             state: state,
             target: entry.value,
-            selectedText: selectedTextForNote,
-            selectedLineIndex: selectedLineForNote,
-            selectedColumn: selectedColumnForNote,
+            selectedText: text,
+            selectedLineIndex: line,
+            selectedColumn: column,
           ),
         );
+        if (entry.value.contextMenuItemId == null) {
+          dispatch(null, null, null);
+        } else {
+          withSelection(dispatch);
+        }
         return true;
       }
     }
@@ -3543,8 +3589,11 @@ Future<void> _dispatchContextMenuShortcut({
   final settingsState = context.read<SettingsBloc>().state;
   final selectionActionDispatcher = pluginSelectionActionDispatcherOf(context);
 
-  final text = selectedText ?? '';
-  final sectionIndex = selectedLineIndex;
+  // כמו בתפריט: תוסף מקבל מספר מוגן רק את מה שמותר להעתיק.
+  final text = limitTextToCopySegments(state.protection, selectedText ?? '');
+  final sectionIndex =
+      selectedLineIndex ??
+      (state.showFixedPageView ? state.visibleIndices.firstOrNull : null);
   if (text.trim().isEmpty || sectionIndex == null || sectionIndex < 0) {
     UiSnack.showError(PluginMessages.selectTextForContextMenuAction);
     return;
@@ -3563,6 +3612,50 @@ Future<void> _dispatchContextMenuShortcut({
     return;
   }
   final item = resolved.item;
+
+  Future<void> dispatch(Map<String, dynamic> selection) async {
+    final renderedSelectedText =
+        (selection['renderedSelectedText'] ?? selection['text'] ?? '')
+            .toString();
+    if (!item.isVisibleForSelection(renderedSelectedText)) {
+      UiSnack.showError(
+        PluginMessages.contextMenuActionUnavailableForSelection,
+      );
+      return;
+    }
+
+    await dispatchPluginContextMenuItemClick(
+      dispatcher: PluginRuntimeDispatcher.instance,
+      viewId: viewId,
+      windowKeys: window,
+      pluginId: target.pluginId,
+      item: item,
+      selection: selection,
+      selectionActionDispatcher: selectionActionDispatcher,
+    );
+  }
+
+  if (state.showFixedPageView && selectedColumn == null) {
+    await dispatch(
+      withSelectionEventDivineNames(
+        buildPageShapePluginSelectionPayload(
+          selectedText: text,
+          bookTitle: state.book.title,
+          sectionIndex: sectionIndex,
+          currentRef: state.currentTitle,
+          bookDbId: state.book.id,
+          bookType: PluginBookIdentity.typeOf(state.book),
+          bookSource: PluginBookIdentity.sourceOf(state.book),
+        ),
+        state: state,
+        lines: state.content,
+        paragraphIndex: sectionIndex,
+        anchor: null,
+        settings: RenderSettings.fromProfile(state.bodyDisplayProfile),
+      ),
+    );
+    return;
+  }
 
   final selectedLineCount = text.split('\n').length;
   List<String>? fullContentLines;
@@ -3632,22 +3725,7 @@ Future<void> _dispatchContextMenuShortcut({
     );
   }
 
-  final renderedSelectedText =
-      (selection['renderedSelectedText'] ?? selection['text'] ?? '').toString();
-  if (!item.isVisibleForSelection(renderedSelectedText)) {
-    UiSnack.showError(PluginMessages.contextMenuActionUnavailableForSelection);
-    return;
-  }
-
-  await dispatchPluginContextMenuItemClick(
-    dispatcher: PluginRuntimeDispatcher.instance,
-    viewId: viewId,
-    windowKeys: window,
-    pluginId: target.pluginId,
-    item: item,
-    selection: selection,
-    selectionActionDispatcher: selectionActionDispatcher,
-  );
+  await dispatch(selection);
 }
 
 /// Helper function to add bookmark from keyboard shortcut

@@ -8,8 +8,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
+import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
@@ -18,15 +20,31 @@ import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 import 'package:path/path.dart' as p;
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'talmud_daf_test_support.dart';
 
 void main() {
   setUpAll(() async => Settings.init(cacheProvider: MemoryCacheProvider()));
+
+  test('tab copy of a hidden standalone dash has one space', () {
+    final json = pageJson('ברכות', 'ב-א');
+    (json['els'] as List<Map<String, Object?>>).single['runs'] = [
+      ['אָמַר – רָבָא', <String>[]],
+    ];
+    const hide = TextDisplayProfile(punctuation: MarkVisibility.hide);
+    final shown = applyDafTextProfile(
+      DafPage.fromJson(json),
+      hide,
+    ).elements.single.text;
+    expect(shown, contains(kDivineNameWordJoiner));
+    expect(dafCopiedText(shown), 'אָמַר רָבָא');
+  });
   late Directory dir;
   late String path;
 

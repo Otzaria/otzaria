@@ -575,6 +575,113 @@ void main() {
     }
   });
 
+  testWidgets('קיצור תפריט הקשר מגביל בחירה בספר מוגן כמו התפריט', (
+    tester,
+  ) async {
+    const pluginId = 'text.shortcut.protected';
+    final registry = ContextMenuRegistry.instance;
+    final dispatcher = PluginRuntimeDispatcher.instance;
+    final controller = _PluginController();
+    final keys = AppWindowKeys(id: const AppWindowId('shortcut-protected'));
+    AppWindowKeys.register(keys);
+    AppWindowKeys.activateWindow(keys.id);
+    dispatcher.repositoryForTesting = _PluginRepository();
+    dispatcher.registerController(
+      pluginId,
+      controller,
+      instanceId: 'live',
+      viewId: tester.view.viewId,
+    );
+    dispatcher.setVisiblePluginInstances({
+      (pluginId: pluginId, instanceId: 'live'),
+    }, viewId: tester.view.viewId);
+    ShortcutValidator.registerPluginShortcuts({
+      'key-shortcut-plugin-protected': (
+        pluginId: pluginId,
+        shortcutId: 'protected',
+        label: 'פעולה',
+        defaultKey: 'ctrl+shift+f12',
+        command: null,
+        contextMenuItemId: 'act',
+      ),
+    });
+    registry.registerPayload(pluginId, {
+      'id': 'act',
+      'title': 'פעולה',
+    }, instanceId: 'live');
+    final lines = List.generate(60, (i) => 'שורה ${i + 100}');
+    final book = TextBook(title: 'ספר מוגן');
+    final bloc = _ExportTextBookBloc(
+      _loadedState(
+        book,
+        content: lines,
+        protection: const BookProtection(level: 1),
+      ),
+      content: lines.join('\n'),
+    );
+    final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+    final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    addTearDown(() async {
+      UiSnack.hide(window: keys);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await bloc.close();
+      await tabsBloc.close();
+      await settingsBloc.close();
+      tab.dispose();
+      ShortcutValidator.registerPluginShortcuts({});
+      registry.removeAll(pluginId);
+      dispatcher.unregisterController(pluginId, instanceId: 'live');
+      dispatcher.resetVisibilityForTesting();
+      dispatcher.repositoryForTesting = PluginRegistryRepository();
+      dispatcher.invalidatePlugin(pluginId);
+      AppWindowKeys.resetForTest();
+    });
+    await _setSurfaceSize(tester, const Size(1600, 900));
+    await _pumpTextBookScreen(
+      tester,
+      tab: tab,
+      textBookBloc: bloc,
+      tabsBloc: tabsBloc,
+      settingsBloc: settingsBloc,
+      focusRepository: focusRepository,
+      shamorZachorDataProvider: shamorZachorDataProvider,
+      shamorZachorProgressProvider: shamorZachorProgressProvider,
+      bookmarkBloc: bookmarkBloc,
+      personalNotesBloc: personalNotesBloc,
+      tourCubit: tourCubit,
+      isInCombinedView: false,
+      windowKeys: keys,
+    );
+    tester
+        .widget<SplitedViewScreen>(find.byType(SplitedViewScreen))
+        .onSelectedTextChanged!(lines.join('\n'), 0, 0);
+    final modifier = Platform.isMacOS
+        ? LogicalKeyboardKey.metaLeft
+        : LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(modifier);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(modifier);
+    // פיצול התוכן לשורות ומסירת האירוע רצים מחוץ לשעון הבדיקה.
+    // שני אירועי הלחיצה נושאים את אותה בחירה.
+    bool isClick(String e) =>
+        e.contains('contextMenu.itemClicked') ||
+        e.contains('reader.context_menu_item_clicked');
+    bool clicked() => controller.events.any(isClick);
+    for (var i = 0; i < 50 && !clicked(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    final click = controller.events.firstWhere(isClick);
+    expect(click, contains('שורה 139'));
+    expect(click, isNot(contains('שורה 140')));
+    expect(click, isNot(contains('שורה 159')));
+  });
+
   group('TextBookViewerBloc actions', () {
     testWidgets(
       'שמור וזכור מסמן רק את ההלכה הפתוחה ומציג את הנתיב המלא',

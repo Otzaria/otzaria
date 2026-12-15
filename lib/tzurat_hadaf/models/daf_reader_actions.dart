@@ -147,6 +147,37 @@ class DafReaderCommands extends ChangeNotifier {
   void attach(Future<bool> Function(DafPrintKind, [(int, int?)?]) action) =>
       _print = action;
 
+  DafSelectionController? _selection;
+  Future<bool> Function()? _printSelection;
+
+  /// הבחירה בקורא הפעיל, לפעולות הלשונית (הדפסה, קיצורי העתקה).
+  DafSelectionController? get selection => _selection;
+
+  void attachSelection(DafSelectionController selection) =>
+      _selection = selection;
+
+  void detachSelection(DafSelectionController selection) {
+    if (identical(_selection, selection)) _selection = null;
+  }
+
+  /// מעדכן מיד את הלשונית בבחירה שעוד ממתינה לדיווח, לפני קיצור גלובלי.
+  Future<bool> Function()? flushSelection;
+
+  /// המקורות המאומתים של הבחירה, או של הנקודה שנלחצה כשאין בחירה.
+  Future<List<DafTextSource>> Function()? verifiedSources;
+
+  void attachSelectionPrint(Future<bool> Function() action) =>
+      _printSelection = action;
+
+  void detachSelectionPrint(Future<bool> Function() action) {
+    if (_printSelection == action) _printSelection = null;
+  }
+
+  /// מדפיס את הטקסט המסומן; false כשאין בחירה להדפסה.
+  Future<bool> printSelection() async =>
+      _selection?.hasSelection == true &&
+      await (_printSelection?.call() ?? Future.value(false));
+
   void detach(Future<bool> Function(DafPrintKind, [(int, int?)?]) action) {
     if (_print == action) _print = null;
   }
@@ -213,6 +244,11 @@ class DafReaderCommands extends ChangeNotifier {
         ? DafBookLayout.cover
         : DafBookLayout.single,
   );
+
+  /// הדפסת הבחירה, ובהיעדרה העמוד הנוכחי.
+  Future<void> printCurrent() async {
+    if (!await printSelection() && _print != null) await print();
+  }
 
   Future<void> print([DafPrintKind kind = DafPrintKind.page]) async {
     final action = _print;
