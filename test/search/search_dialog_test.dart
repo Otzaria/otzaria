@@ -2378,7 +2378,7 @@ Future<void> main() async {
     expect(tab.searchBloc.state.resultGrouping, ResultGroupingMode.sameSection);
     expect(tab.searchBloc.state.sortBy, ResultsOrder.relevance);
     // העטיפה מוסיפה להעדפות ואינה מחליפה את מה שנבחר בדיאלוג.
-    expect(tab.searchBloc.state.currentFacets, isNotEmpty);
+    expect(tab.searchBloc.state.currentFacets, ['/']);
   }, skip: !engineReady);
 
   group('Enter על פקד בתוך שדה החיפוש של עריכת החיפוש (issue #1910)', () {
