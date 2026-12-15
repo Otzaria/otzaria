@@ -111,13 +111,11 @@ List<TocEntry> _toc() => [
 
 void main() {
   testWidgets('שורשי דיבורים מהמסד נשארים מכווצים עד לחיצה', (tester) async {
-    final fixture =
-        jsonDecode(
-              File(
-                'test/fixtures/toc/maadanei_yom_tov_berakhot_dibburim.json',
-              ).readAsStringSync(),
-            )
-            as Map<String, dynamic>;
+    final fixture = jsonDecode(
+      File(
+        'test/fixtures/toc/maadanei_yom_tov_berakhot_dibburim.json',
+      ).readAsStringSync(),
+    ) as Map<String, dynamic>;
     final toc = (fixture['toc'] as List)
         .map(
           (row) => TocEntry(
@@ -249,13 +247,11 @@ void main() {
   testWidgets('מעבר דיבור בגלילה בונה מחדש רק את השורות שהסימון שלהן השתנה', (
     tester,
   ) async {
-    final fixture =
-        jsonDecode(
-              File(
-                'test/fixtures/toc/maadanei_yom_tov_berakhot_dibburim.json',
-              ).readAsStringSync(),
-            )
-            as Map<String, dynamic>;
+    final fixture = jsonDecode(
+      File(
+        'test/fixtures/toc/maadanei_yom_tov_berakhot_dibburim.json',
+      ).readAsStringSync(),
+    ) as Map<String, dynamic>;
     final toc = (fixture['toc'] as List)
         .map(
           (row) => TocEntry(
