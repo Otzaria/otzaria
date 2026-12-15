@@ -3209,7 +3209,14 @@ void main() {
             if (queryTokens == null || queryTokens.isEmpty) return all;
             return _filterTocHierarchically(all, queryTokens, title);
           }
-          return const [];
+          // לכתובת במדרש יש "דף": אילו "א ב" זוהה כציון גמרא, היא הייתה עוקפת
+          // את התנ"ך שאין בו "דף" בכתובת.
+          final all = <Map<String, dynamic>>[
+            {'reference': '$title פרשה א', 'segment': 0, 'level': 1},
+            {'reference': '$title פרשה א דף ב', 'segment': 1, 'level': 2},
+          ];
+          if (queryTokens == null || queryTokens.isEmpty) return all;
+          return _filterTocHierarchically(all, queryTokens, title);
         },
       );
 
@@ -3219,13 +3226,13 @@ void main() {
       // ספר בראשית (100) לפני בראשית רבה (5000)
       final tanachIdx = results.indexWhere((r) => r.title == 'ספר בראשית');
       final midrashIdx = results.indexWhere((r) => r.title == 'בראשית רבה');
-      if (tanachIdx != -1 && midrashIdx != -1) {
-        expect(
-          tanachIdx,
-          lessThan(midrashIdx),
-          reason: '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
-        );
-      }
+      expect(tanachIdx, isNonNegative, reason: 'תוצאת התנ"ך חייבת להופיע');
+      expect(midrashIdx, isNonNegative, reason: 'תוצאת המדרש חייבת להופיע');
+      expect(
+        tanachIdx,
+        lessThan(midrashIdx),
+        reason: '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
+      );
     });
 
     test('orderIndex מבטיח סדר דורות כש-citationMatch שווה', () async {
