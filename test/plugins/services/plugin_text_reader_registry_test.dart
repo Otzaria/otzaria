@@ -6,6 +6,7 @@ import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
@@ -102,7 +103,7 @@ void main() {
       expect(payload['embedded'], true);
       expect(payload['currentIndex'], 50);
       expect(payload['source'], 'library');
-      expect(payload['bookUid'], isNotEmpty);
+      expect(payload['bookUid'], PluginBookIdentity.uidOf(book));
       await registry.select(plugin(), true);
       expect(registry.usesPlugin(a), true);
     },
