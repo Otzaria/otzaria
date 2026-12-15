@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'daf_reader_geometry.dart';
+import 'fixed_page_session.dart';
 
 enum DafPrintKind { page, spread, range }
 
@@ -32,6 +33,9 @@ class DafReaderCommands extends ChangeNotifier {
 
   static DafReaderCommands? forTab(Object tab) => _readers[tab];
 
+  /// מה שתוסף רואה מהקורא הזה.
+  late final fixedPage = FixedPageReaderSession(this);
+
   static void _registryChanged() {
     if (_registryPending) return;
     _registryPending = true;
@@ -42,6 +46,7 @@ class DafReaderCommands extends ChangeNotifier {
   }
 
   Object? _tab;
+  Object? get tab => _tab;
   bool _disposed = false, _reportPending = false;
   Future<void> Function(DafPrintKind)? _print;
   VoidCallback? _zoomIn, _zoomOut, _fitWidth, _fitHeight;
@@ -185,6 +190,7 @@ class DafReaderCommands extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    fixedPage.dispose();
     unregister();
     super.dispose();
   }

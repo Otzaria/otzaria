@@ -926,6 +926,23 @@ void main() {
       },
     );
 
+    test('reader.fixedPageChanged הוא אירוע מצב ונעצר אחרי פריקה', () async {
+      const topic = 'reader.fixedPageChanged';
+      expect(
+        PluginRuntimeDispatcher.queueKeyFor(topic, const {'tabId': 't'}),
+        '$topic:t',
+      );
+      final foreground = _LifecycleFakeController();
+      _d.registerController(pluginId, foreground);
+
+      await _d.dispatchEvent(topic, {'reason': 'pages'});
+      expect(foreground.jsEvents.single, contains(topic));
+
+      _d.unregisterController(pluginId);
+      await _d.dispatchEvent(topic, {'reason': 'pages'});
+      expect(foreground.jsEvents, hasLength(1));
+    });
+
     test('dedicated work broadcast is delivered to background', () async {
       final foreground = _LifecycleFakeController();
       final background = _LifecycleFakeController();

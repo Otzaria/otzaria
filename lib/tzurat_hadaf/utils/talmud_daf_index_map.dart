@@ -69,6 +69,14 @@ class TalmudDafIndexMap {
     return '$label · ${stems[page]}';
   }
 
+  /// הכותרת שהקורא מציג לעמוד [stem].
+  String labelForStem(String stem) {
+    final i = stems.indexOf(stem);
+    return (i < 0 ? null : labelForPage(i)) ??
+        TalmudDafPosition.fromStem(stem)?.tocLabel ??
+        stem;
+  }
+
   bool get hasSourceRanges => _sourceRanges != null;
 
   /// null במסלול תוכן העניינים; רשימה ריקה לעמוד ללא מקור הספר הנבחר.

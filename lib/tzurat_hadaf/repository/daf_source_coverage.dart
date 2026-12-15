@@ -268,16 +268,7 @@ class DafOutputPolicy {
         ));
         continue;
       }
-      final key = (
-        source.bookId,
-        source.title,
-        source.firstLine,
-        source.lastLine,
-        source.contentSha256,
-      );
-      assertCurrentLibrary();
-      final policy = _resolved[key] ??= await verifySource(source);
-      assertCurrentLibrary();
+      final policy = await protectionOf(source);
       _policies[source.bookId] =
           (_policies[source.bookId] ?? BookProtection.none).strictest(policy);
       protection = combineDafOutputProtection(protection, policy);
@@ -285,6 +276,21 @@ class DafOutputPolicy {
         for (var i = source.firstLine; i <= source.lastLine; i++) i,
       ]);
     }
+  }
+
+  /// The verified protection of [source], resolved once per policy.
+  Future<BookProtection> protectionOf(DafCoveredSource source) async {
+    final key = (
+      source.bookId,
+      source.title,
+      source.firstLine,
+      source.lastLine,
+      source.contentSha256,
+    );
+    assertCurrentLibrary();
+    final policy = _resolved[key] ??= await verifySource(source);
+    assertCurrentLibrary();
+    return policy;
   }
 
   // A conservative combined-book bound: distinct source lines plus synthetic elements.
