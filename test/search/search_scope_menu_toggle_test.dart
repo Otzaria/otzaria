@@ -130,6 +130,12 @@ Future<void> main() async {
       await tester.pumpAndSettle();
       expect(panel, findsNothing);
     },
+    // ב-Windows/Linux השדה מקבל פוקוס כבר בלחיצת הכפתור, לפני onTap.
+    variant: TargetPlatformVariant(const {
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+      TargetPlatform.android,
+    }),
     skip: !engineReady,
   );
 
