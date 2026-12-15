@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
+import 'package:otzaria/tools/calendar/helpers/zmanim_helpers.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -53,130 +54,71 @@ class MockNotificationService implements NotificationService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('CalendarCubit Daily Times Timezone Tests', () {
-    late CalendarCubit calendarCubit;
-    late MockSettingsRepository mockSettingsRepository;
-    late MockNotificationService mockNotificationService;
+  const clockFormat = r'^\u2066?\d{2}:\d{2}[.:]\u2069?$';
 
+  group('CalendarCubit Daily Times Timezone Tests', () {
     setUp(() {
       tz.initializeTimeZones();
-      mockSettingsRepository = MockSettingsRepository();
-      mockNotificationService = MockNotificationService();
     });
+
+    Future<CalendarCubit> openCubit() async {
+      final cubit = CalendarCubit(
+        settingsRepository: MockSettingsRepository(),
+        notificationService: MockNotificationService(),
+      );
+      addTearDown(cubit.close);
+      await Future.delayed(const Duration(milliseconds: 100));
+      return cubit;
+    }
 
     test(
       'Daily times are displayed in correct timezone for New York',
       () async {
-        // Initialize Cubit
-        calendarCubit = CalendarCubit(
-          settingsRepository: mockSettingsRepository,
-          notificationService: mockNotificationService,
-        );
+        final cubit = await openCubit();
 
+        await cubit.changeCity('ניו יורק');
         await Future.delayed(const Duration(milliseconds: 100));
 
-        // Change city to New York
-        await calendarCubit.changeCity('ניו יורק');
-        await Future.delayed(const Duration(milliseconds: 100));
-
-        // Get current state
-        final state = calendarCubit.state;
-
-        // Verify that times are present
+        final state = cubit.state;
+        expect(state.selectedCity, 'ניו יורק');
+        // הזמנים מחושבים לעיר החדשה (ולא נשארים של העיר הקודמת).
         expect(
           state.dailyTimes,
-          isNotEmpty,
-          reason: 'Daily times should not be empty',
+          calculateDailyTimes(state.selectedGregorianDate, 'ניו יורק'),
         );
-
-        // Check that sunrise time exists and is in reasonable format (HH:MM)
-        final sunrise = state.dailyTimes['sunrise'];
-        expect(sunrise, isNotNull, reason: 'Sunrise time should exist');
-        expect(
-          sunrise,
-          matches(r'^\u2066?\d{2}:\d{2}[.:]\u2069?$'),
-          reason: 'Time should be in HH:MM format',
-        );
-
-        // Debug output (only in tests)
-        // ignore: avoid_print
-        print('New York sunrise: $sunrise');
-        // ignore: avoid_print
-        print('All times: ${state.dailyTimes}');
+        expect(state.dailyTimes['sunrise'], matches(clockFormat));
       },
     );
 
     test(
       'Daily times are displayed in correct timezone for Jerusalem',
       () async {
-        // Initialize Cubit with Jerusalem (default)
-        calendarCubit = CalendarCubit(
-          settingsRepository: mockSettingsRepository,
-          notificationService: mockNotificationService,
-        );
+        final cubit = await openCubit();
 
-        await Future.delayed(const Duration(milliseconds: 100));
-
-        // Get current state
-        final state = calendarCubit.state;
-
-        // Verify that times are present
+        final state = cubit.state;
+        expect(state.selectedCity, 'ירושלים');
         expect(
           state.dailyTimes,
-          isNotEmpty,
-          reason: 'Daily times should not be empty',
+          calculateDailyTimes(state.selectedGregorianDate, 'ירושלים'),
         );
-
-        // Check that sunrise time exists
-        final sunrise = state.dailyTimes['sunrise'];
-        expect(sunrise, isNotNull, reason: 'Sunrise time should exist');
-        expect(
-          sunrise,
-          matches(r'^\u2066?\d{2}:\d{2}[.:]\u2069?$'),
-          reason: 'Time should be in HH:MM format',
-        );
-
-        // Debug output (only in tests)
-        // ignore: avoid_print
-        print('Jerusalem sunrise: $sunrise');
-        // ignore: avoid_print
-        print('All times: ${state.dailyTimes}');
+        expect(state.dailyTimes['sunrise'], matches(clockFormat));
       },
     );
 
     test('Times differ between New York and Jerusalem', () async {
-      // Test Jerusalem
-      final jerusalemCubit = CalendarCubit(
-        settingsRepository: MockSettingsRepository(),
-        notificationService: MockNotificationService(),
-      );
+      final cubit = await openCubit();
+      await cubit.changeCity('ניו יורק');
       await Future.delayed(const Duration(milliseconds: 100));
-      final jerusalemSunrise = jerusalemCubit.state.dailyTimes['sunrise'];
 
-      // Test New York
-      final nySettings = MockSettingsRepository();
-      await nySettings.updateSelectedCity('ניו יורק');
-      final nyCubit = CalendarCubit(
-        settingsRepository: nySettings,
-        notificationService: MockNotificationService(),
+      // משווים לזמני ירושלים של אותו תאריך בדיוק: זמני הפתיחה של קוביט
+      // ירושלים מחושבים לרגע אחר, ולכן נבדלים גם כשהעיר לא הוחלפה.
+      final jerusalemTimes = calculateDailyTimes(
+        cubit.state.selectedGregorianDate,
+        'ירושלים',
       );
-      await nyCubit.changeCity('ניו יורק');
-      await Future.delayed(const Duration(milliseconds: 100));
-      final nySunrise = nyCubit.state.dailyTimes['sunrise'];
-
-      // Debug output (only in tests)
-      // ignore: avoid_print
-      print('Jerusalem sunrise: $jerusalemSunrise');
-      // ignore: avoid_print
-      print('New York sunrise: $nySunrise');
-
-      // Times should be different (unless by extreme coincidence)
-      // We can't assert they're different because on some dates they might be the same
-      // But we can verify both are valid
-      expect(jerusalemSunrise, isNotNull);
-      expect(nySunrise, isNotNull);
-      expect(jerusalemSunrise, matches(r'^\u2066?\d{2}:\d{2}[.:]\u2069?$'));
-      expect(nySunrise, matches(r'^\u2066?\d{2}:\d{2}[.:]\u2069?$'));
+      expect(cubit.state.dailyTimes, isNot(equals(jerusalemTimes)));
+      expect(cubit.state.dailyTimes['sunrise'], matches(clockFormat));
+      expect(jerusalemTimes['sunrise'], matches(clockFormat));
     });
   });
 }
