@@ -70,6 +70,36 @@ String _pinnedFont(String row) =>
     WHERE p.value=$row.sha256 AND p.key IN ($row.name||'.ttf',$row.name||'.otf'))
 ''';
 
+/// ספרי המקור שמופיעים בעמודי המהדורות המוכנות, כ-(bookId, כותרת), בשאילתה אחת.
+/// הכיסוי נקרא ב-SQLite בלי פענוח העמודים ב-Dart; ספרייה בלי הטבלאות: קבוצה ריקה.
+Set<(int, String)> readIntegratedSourceBooks(String path) {
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    if (db
+        .select(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixed_page_edition'",
+        )
+        .isEmpty) {
+      return const {};
+    }
+    // ספר מהמתכון שאינו מופיע באף עמוד אינו נחשב, ולכן לא די ב-fixed_page_dependency.
+    return {
+      for (final row in db.select('''
+        SELECT DISTINCT json_extract(c.value,'\$.source.bookId') AS bookId,
+          json_extract(c.value,'\$.source.title') AS title
+        FROM fixed_page_edition e
+        JOIN fixed_page_page p ON p.editionId=e.id, json_each(p.coverageJson) c
+        WHERE $_readyEdition
+          AND json_type(c.value,'\$.source.bookId')='integer'
+          AND json_type(c.value,'\$.source.title')='text'
+      '''))
+        (row['bookId'] as int, row['title'] as String),
+    };
+  } finally {
+    db.dispose();
+  }
+}
+
 /// קובץ הספרייה נפתח לזמן השאילתה בלבד, כדי לא לחסום החלפת ספרייה ב-Windows.
 IntegratedPageIndex? readIntegratedPageIndex(String path) {
   final db = sqlite3.open(path, mode: OpenMode.readOnly);
