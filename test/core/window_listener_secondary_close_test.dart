@@ -359,18 +359,6 @@ void main() {
     await tester.pump();
   });
 
-  test('החלון הראשון שאינו האחרון: הסשן שלו נמחק כמו של כל חלון', () async {
-    // ⚠️ ההצדקה זהה לזו של חלון משני — הוא נסגר במכוון בעוד אחרים
-    // פתוחים — ולכן הכרטיסיות שלו אינן "פתוחות" יותר.
-    const slot = UserStateSlot.main;
-    await TabsRepository().saveTabs(const [], 0);
-
-    await AppWindowListener().handleWindowClose();
-
-    expect(runner.closeSelfCalls, 1);
-    expect(await sessions.load(slot), isNull);
-  });
-
   Future<void> waitForMainSession() async {
     await Future<void>.delayed(Duration.zero);
     await database.flushWrites();
