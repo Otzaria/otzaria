@@ -117,6 +117,11 @@ class TalmudDafFontLoader {
   static var _loaded = Expando<Map<DafSquareFace, Future<TalmudDafFontSet>>>();
   static var _families = Expando<Map<String, Future<Uint8List?>>>();
   static var _editionFamilies = <String, Future<DafFontMetrics?>>{};
+  static var _familyFaces = <String, List<Uint8List>>{};
+
+  /// קובצי הגופן שנרשמו בשם [family], לשרטוט אותם גליפים בפלט וקטורי.
+  static List<Uint8List>? registeredFaces(String family) =>
+      _familyFaces[family];
 
   /// טוען סט לכל גופן מרובע. תפקיד עם גופן חלופי אינו נשמר במטמון הסטים.
   static Future<TalmudDafFontSet> load({
@@ -178,8 +183,12 @@ class TalmudDafFontLoader {
         loader.addFont(Future.value(data));
       }
       await loader.load();
-      final first = bytes.first;
-      return first.buffer.asUint8List(first.offsetInBytes, first.lengthInBytes);
+      final faces = [
+        for (final data in bytes)
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      ];
+      _familyFaces[family] = faces;
+      return faces.first;
     }, (data) => data != null);
   }
 
@@ -337,6 +346,7 @@ class TalmudDafFontLoader {
           loader.addFont(Future.value(ByteData.sublistView(data)));
         }
         await loader.load();
+        _familyFaces[family] = files;
         return metrics;
       } catch (error) {
         debugPrint('[TalmudDaf] edition font ${font.name} not loaded: $error');
@@ -398,5 +408,6 @@ class TalmudDafFontLoader {
     _loaded = Expando();
     _families = Expando();
     _editionFamilies = {};
+    _familyFaces = {};
   }
 }

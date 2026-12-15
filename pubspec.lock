@@ -1352,8 +1352,8 @@ packages:
     dependency: "direct main"
     description:
       path: pdf
-      ref: "86f6f53d4e599de86f42caf121ded70d68f0a21f"
-      resolved-ref: "86f6f53d4e599de86f42caf121ded70d68f0a21f"
+      ref: "9e813a5be3b063e90a7870299d91b990e998e06e"
+      resolved-ref: "9e813a5be3b063e90a7870299d91b990e998e06e"
       url: "https://github.com/Otzaria/dart_pdf"
     source: git
     version: "3.13.2"
@@ -1465,8 +1465,8 @@ packages:
     dependency: "direct main"
     description:
       path: printing
-      ref: "86f6f53d4e599de86f42caf121ded70d68f0a21f"
-      resolved-ref: "86f6f53d4e599de86f42caf121ded70d68f0a21f"
+      ref: "9e813a5be3b063e90a7870299d91b990e998e06e"
+      resolved-ref: "9e813a5be3b063e90a7870299d91b990e998e06e"
       url: "https://github.com/Otzaria/dart_pdf"
     source: git
     version: "5.15.2"

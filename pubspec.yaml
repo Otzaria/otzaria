@@ -215,16 +215,16 @@ dependency_overrides:
       ref: f69910644911445471d584fd8692326ea5c188b6
       path: flutter_local_notifications_windows
   # TODO: לחזור ל-pub.dev (printing, pdf) אחרי מיזוג ושחרור DavBfr/dart_pdf#1984-#1988,
-  # #1993-#1996, #2005, #2008-#2027. קומיט בענף otzaria/integration-upstream-tests.
+  # #1993-#1996, #2005, #2008-#2027, #2044. קומיט בענף otzaria/integration-upstream-tests.
   printing:
     git:
       url: https://github.com/Otzaria/dart_pdf
-      ref: 86f6f53d4e599de86f42caf121ded70d68f0a21f
+      ref: 9e813a5be3b063e90a7870299d91b990e998e06e
       path: printing
   pdf:
     git:
       url: https://github.com/Otzaria/dart_pdf
-      ref: 86f6f53d4e599de86f42caf121ded70d68f0a21f
+      ref: 9e813a5be3b063e90a7870299d91b990e998e06e
       path: pdf
   # TODO: להסיר כש-pdf יתיר bidi 3 (כרגע `^2.0.10`); 3.0.0 כולל את כל תיקוני הפורק.
   bidi: 3.0.0

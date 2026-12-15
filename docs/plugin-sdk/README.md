@@ -520,7 +520,7 @@ Otzaria.on('plugin.boot', (payload) => {
 |--------|-------|----------|-------|
 | `reader.openBook` | `reader.open` | `{ bookUid \| id \| bookId, index?, searchQuery?, reader?, tabId? }` | `boolean` |
 | `reader.openBookAtRef` | `reader.open` | `{ bookId, ref, index?, highlight? }` | `boolean` |
-| `reader.printRange` | `reader.open` | `{ bookUid \| id \| bookId, startIndex, endIndex?, commentators? }` | `{ printed }` |
+| `reader.printRange` | `reader.open` | `{ bookUid \| id \| bookId, startIndex, endIndex?, commentators?, view? }` | `{ printed }` |
 | `reader.getCurrentState` | `reader.open` | — | `ReaderState` |
 | `reader.copySelection` | `reader.open` | `{ profile?, headers?, plainTextOnly? }` | `{ copied }` |
 | `reader.getFixedPageInfo` | `reader.fixed_page` | — | `FixedPageInfo` |

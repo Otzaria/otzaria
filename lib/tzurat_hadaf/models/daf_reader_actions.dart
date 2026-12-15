@@ -16,6 +16,7 @@ class DafPrintJob {
     required this.style,
     required this.layout,
     required this.kind,
+    this.lines,
   });
   final List<DafPageRef> pages;
   final int current;
@@ -23,6 +24,9 @@ class DafPrintJob {
   final DafStyle style;
   final DafBookLayout layout;
   final DafPrintKind kind;
+
+  /// שורות הספר [start, end) שהעמודים שלהן יודפסו, בלי לשאול על הטווח.
+  final (int, int?)? lines;
 }
 
 /// פקודות הקורא הפעיל, לשימוש בסרגל ובקיצורי המקלדת של הלשונית.
@@ -48,7 +52,7 @@ class DafReaderCommands extends ChangeNotifier {
   Object? _tab;
   Object? get tab => _tab;
   bool _disposed = false, _reportPending = false;
-  Future<void> Function(DafPrintKind)? _print;
+  Future<bool> Function(DafPrintKind, [(int, int?)?])? _print;
   VoidCallback? _zoomIn, _zoomOut, _fitWidth, _fitHeight;
   ValueChanged<DafBookLayout>? _setLayout;
   DafBookLayout _layout = DafBookLayout.single;
@@ -118,9 +122,10 @@ class DafReaderCommands extends ChangeNotifier {
     _tab = null;
   }
 
-  void attach(Future<void> Function(DafPrintKind) action) => _print = action;
+  void attach(Future<bool> Function(DafPrintKind, [(int, int?)?]) action) =>
+      _print = action;
 
-  void detach(Future<void> Function(DafPrintKind) action) {
+  void detach(Future<bool> Function(DafPrintKind, [(int, int?)?]) action) {
     if (_print == action) _print = null;
   }
 
@@ -185,6 +190,14 @@ class DafReaderCommands extends ChangeNotifier {
     final action = _print;
     if (action == null) throw StateError('Reader is not ready');
     await action(kind);
+  }
+
+  /// מדפיס את עמודי שורות הספר [start, end) (end חסר: עמוד השורה start).
+  /// זורק [RangeError] כש-start מחוץ לספר.
+  Future<bool> printLines(int start, int? end) async {
+    final action = _print;
+    if (action == null) throw StateError('Reader is not ready');
+    return action(DafPrintKind.range, (start, end));
   }
 
   @override
