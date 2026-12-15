@@ -1027,6 +1027,13 @@ class PluginSystemDatabase {
       final grantedAt = DateTime.now().toIso8601String();
       for (final entry in permissions.entries) {
         if (entry.key == pluginNewTabPagePermission) continue;
+        // הרשאת פעולה שנשארה כבויה ולא הוחלט עליה קודם — אין רשומה, וכך היא
+        // נשאלת ברגע השימוש. סירוב שנשמר קודם נשאר סירוב.
+        if (!entry.value &&
+            pluginRuntimePromptPermissions.contains(entry.key) &&
+            !previousGrants.containsKey(entry.key)) {
+          continue;
+        }
         db.execute(
           'INSERT INTO plugin_permission_grant '
           '(plugin_id, permission, granted, granted_at) VALUES (?, ?, ?, ?)',
