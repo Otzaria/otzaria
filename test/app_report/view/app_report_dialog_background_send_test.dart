@@ -76,31 +76,36 @@ void main() {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: SettingsTextScope(
-          language: SettingsLanguage.hebrew,
-          child: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Builder(
-              builder: (context) => Center(
-                child: TextButton(
-                  onPressed: () => showAppReportDialog(
-                    context,
-                    createBloc: () => AppReportBloc(
-                      trigger: AppReportTrigger.manual,
-                      service: service,
-                      collector: FakeAppReportCollector(),
-                      redactor: AppReportRedactor(environment: const {}),
-                      appVersion: '0.9.98',
+        home: const Scaffold(body: Text('root')),
+        routes: {
+          '/page': (_) => SettingsTextScope(
+            language: SettingsLanguage.hebrew,
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Builder(
+                builder: (context) => Center(
+                  child: TextButton(
+                    onPressed: () => showAppReportDialog(
+                      context,
+                      createBloc: () => AppReportBloc(
+                        trigger: AppReportTrigger.manual,
+                        service: service,
+                        collector: FakeAppReportCollector(),
+                        redactor: AppReportRedactor(environment: const {}),
+                        appVersion: '0.9.98',
+                      ),
                     ),
+                    child: const Text('open'),
                   ),
-                  child: const Text('open'),
                 ),
               ),
             ),
           ),
-        ),
+        },
       ),
     );
+    navigatorKey.currentState!.pushNamed('/page');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('open'));
     await waitForAppReportForm(tester);
     await tester.enterText(
@@ -191,4 +196,29 @@ void main() {
     UiSnack.hide();
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets(
+    'השליחה מסתיימת בזמן אנימציית הסגירה: הודעה אחת, והמסך שמתחת לא נסגר',
+    (tester) async {
+      final service = _SlowAppReportService();
+      await openAndSend(tester, service);
+      final close = find.byKey(const ValueKey('app-report-save-draft'));
+      await tester.ensureVisible(close);
+      await tester.tap(close);
+      // הסגירה התחילה, והטופס עוד בעץ בזמן האנימציה.
+      await tester.pump();
+      expect(find.byType(AppReportDialog), findsOneWidget);
+      service.release.complete();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(AppReportDialog), findsNothing);
+      expect(find.text('open'), findsOneWidget, reason: 'רק הטופס נסגר');
+      expect(find.textContaining('תודה'), findsOneWidget);
+      UiSnack.hide();
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
 }
