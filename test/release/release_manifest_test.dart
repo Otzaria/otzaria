@@ -718,19 +718,29 @@ void main() {
   });
 
   group('malformed input is rejected', () {
-    for (final (name, schemaVersion, sha256, partName) in [
+    // כל קלט נכשל גם בהמשך (החלק חסר בתיקייה), ולכן ההודעה מוודאת שהבדיקה
+    // שבשם היא שדחתה אותו.
+    for (final (name, schemaVersion, sha256, partName, reason) in [
       (
         'a split manifest of an unknown schema version',
         2,
         hex(0xab),
         'a.part-000',
+        'has schemaVersion 2',
       ),
-      ('a malformed hash in the split manifest', 1, 'not-a-hash', 'x.part-000'),
+      (
+        'a malformed hash in the split manifest',
+        1,
+        'not-a-hash',
+        'x.part-000',
+        'has an invalid archive hash',
+      ),
       (
         'an unsafe part name never becomes a path',
         1,
         hex(0xab),
         '../evil.part-000',
+        'has an unsafe part name',
       ),
     ]) {
       test(name, () {
@@ -744,7 +754,16 @@ void main() {
             {'name': partName, 'size': 42, 'sha256': hex(0x1a)},
           ],
         });
-        expect(build, throwsA(isA<ReleaseManifestException>()));
+        expect(
+          build,
+          throwsA(
+            isA<ReleaseManifestException>().having(
+              (e) => e.message,
+              'message',
+              contains(reason),
+            ),
+          ),
+        );
       });
     }
 
