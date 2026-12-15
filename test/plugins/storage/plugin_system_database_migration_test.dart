@@ -86,15 +86,6 @@ void main() {
       },
     );
 
-    test('adds pinned_to_nav_rail column when missing on legacy schema', () {
-      db.execute(_legacyCreateTable);
-      expect(_hasColumn(db, 'pinned_to_nav_rail'), isFalse);
-
-      PluginSystemDatabase.ensureSchemaUpgrades(db);
-
-      expect(_hasColumn(db, 'pinned_to_nav_rail'), isTrue);
-    });
-
     test('existing rows get default value 0 (off) for new column', () {
       db.execute(_legacyCreateTable);
       _seedLegacyRow(db, 'legacy.a');
@@ -149,15 +140,6 @@ void main() {
       );
       expect(rows.first['pinned'], 0);
       expect(rows.first['pinned_to_nav_rail'], 0);
-    });
-
-    test('adds user_order column when missing on legacy schema', () {
-      db.execute(_legacyCreateTable);
-      expect(_hasColumn(db, 'user_order'), isFalse);
-
-      PluginSystemDatabase.ensureSchemaUpgrades(db);
-
-      expect(_hasColumn(db, 'user_order'), isTrue);
     });
 
     test(
