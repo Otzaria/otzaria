@@ -101,28 +101,6 @@ void main() {
       );
     });
 
-    test(
-      'is idempotent — running twice does not throw or duplicate column',
-      () {
-        db.execute(_legacyCreateTable);
-
-        PluginSystemDatabase.ensureSchemaUpgrades(db);
-        // קריאה שנייה לא צריכה לזרוק על ALTER כפול:
-        expect(
-          () => PluginSystemDatabase.ensureSchemaUpgrades(db),
-          returnsNormally,
-        );
-
-        final cols = db
-            .select('PRAGMA table_info(plugin_installation)')
-            .toMapList();
-        final navRailCols = cols
-            .where((c) => c['name'] == 'pinned_to_nav_rail')
-            .toList();
-        expect(navRailCols, hasLength(1));
-      },
-    );
-
     test('does not modify existing pinned values', () {
       db.execute(_legacyCreateTable);
       _seedLegacyRow(db, 'p');
@@ -164,24 +142,6 @@ void main() {
       },
     );
 
-    test('user_order migration is idempotent', () {
-      db.execute(_legacyCreateTable);
-
-      PluginSystemDatabase.ensureSchemaUpgrades(db);
-      expect(
-        () => PluginSystemDatabase.ensureSchemaUpgrades(db),
-        returnsNormally,
-      );
-
-      final cols = db
-          .select('PRAGMA table_info(plugin_installation)')
-          .toMapList();
-      final userOrderCols = cols
-          .where((c) => c['name'] == 'user_order')
-          .toList();
-      expect(userOrderCols, hasLength(1));
-    });
-
     test('both pinned_to_nav_rail and user_order added together when both '
         'are missing', () {
       db.execute(_legacyCreateTable);
@@ -214,22 +174,26 @@ void main() {
       );
     });
 
-    test('hidden_from_tools migration is idempotent', () {
-      db.execute(_legacyCreateTable);
+    // ריצה שנייה של המיגרציה אינה זורקת על ALTER כפול ואינה משכפלת עמודה.
+    for (final column in [
+      'pinned_to_nav_rail',
+      'user_order',
+      'hidden_from_tools',
+    ]) {
+      test('$column migration is idempotent', () {
+        db.execute(_legacyCreateTable);
 
-      PluginSystemDatabase.ensureSchemaUpgrades(db);
-      expect(
-        () => PluginSystemDatabase.ensureSchemaUpgrades(db),
-        returnsNormally,
-      );
+        PluginSystemDatabase.ensureSchemaUpgrades(db);
+        expect(
+          () => PluginSystemDatabase.ensureSchemaUpgrades(db),
+          returnsNormally,
+        );
 
-      final cols = db
-          .select('PRAGMA table_info(plugin_installation)')
-          .toMapList();
-      final hiddenCols = cols
-          .where((c) => c['name'] == 'hidden_from_tools')
-          .toList();
-      expect(hiddenCols, hasLength(1));
-    });
+        final cols = db
+            .select('PRAGMA table_info(plugin_installation)')
+            .toMapList();
+        expect(cols.where((c) => c['name'] == column), hasLength(1));
+      });
+    }
   });
 }
