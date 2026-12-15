@@ -903,8 +903,11 @@ String _injectAtVisibleOffsets(
   void flushMarkersAt(int visibleCount, int rawIndex) {
     if (next >= markers.length || markers[next].at > visibleCount) return;
     final spaceAfter = _nextVisibleIsSpace(rawLine, rawIndex);
+    var spaceBefore = lastVisibleIsSpace;
     while (next < markers.length && markers[next].at <= visibleCount) {
-      out.write(markers[next].html(lastVisibleIsSpace, spaceAfter));
+      out.write(markers[next].html(spaceBefore, spaceAfter));
+      // רווח משני הצדדים: הציון הבא מופרד מזה ברווח משלו ("(א) [ב]").
+      spaceBefore = spaceBefore && !spaceAfter;
       next++;
     }
   }
@@ -954,8 +957,10 @@ String _injectAtVisibleOffsets(
   }
   // סמנים שנותרו (בסוף השורה או מעבר לאורכה) מוזרקים בסוף; קצה השורה — כמו
   // רווח.
+  var spaceBefore = lastVisibleIsSpace;
   while (next < markers.length) {
-    out.write(markers[next].html(lastVisibleIsSpace, true));
+    out.write(markers[next].html(spaceBefore, true));
+    spaceBefore = false;
     next++;
   }
   return out.toString();
