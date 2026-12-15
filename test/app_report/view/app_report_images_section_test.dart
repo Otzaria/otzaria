@@ -612,6 +612,10 @@ void main() {
       await tester.pump();
 
       expect(images, hasLength(AppReportImage.maxCount));
+      expect(
+        find.text('ניתן לצרף עד ${AppReportImage.maxCount} תמונות לדיווח.'),
+        findsOneWidget,
+      );
       UiSnack.hide();
       await tester.pump(const Duration(seconds: 5));
     });
