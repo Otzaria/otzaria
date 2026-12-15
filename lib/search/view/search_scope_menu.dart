@@ -224,7 +224,16 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
     if (_fieldFocus.hasFocus) _fieldFocus.unfocus();
   }
 
-  void _onTextChanged() => setState(() {});
+  void _onTextChanged() {
+    // אחרי סגירה בלחיצה השדה נשאר בפוקוס; הקלדה מציגה שוב את תוצאות הסינון.
+    if (_searchController.text.isNotEmpty &&
+        _fieldFocus.hasFocus &&
+        _library != null &&
+        !_portal.isShowing) {
+      _portal.show();
+    }
+    setState(() {});
+  }
 
   /// לחיצה על השדה או על ▾ כשהתפריט פתוח סוגרת אותו, כמו תפריט נפתח רגיל;
   /// כשיש טקסט סינון הלחיצה רק ממקמת את הסמן. השדה שומר על הפוקוס, ולכן
