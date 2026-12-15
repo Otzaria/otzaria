@@ -776,11 +776,16 @@ class _SearchDialogState extends State<SearchDialog> {
     if (!_usesStagedSubmit) bloc.add(const RerunSearch());
   }
 
+  /// תפריט הסינון המאוחד רלוונטי רק לחיפוש בספרייה (לא בחיפוש בתוך ספר),
+  /// ולכן רק שם "איפוס סינון" נוגע בסינון הספרים השמור.
+  bool get _hasScopeFilter => widget.bookTitle == null;
+
   /// האם סינון הספרים או אפשרויות החיפוש שונים מברירת המחדל (issue #7145).
   bool _differsFromDefaults(SearchState state) {
     final categories = FacetHelper.categoryFacetsOf(_scopeSelection);
-    if (FacetHelper.dimensionFacetsOf(_scopeSelection).isNotEmpty ||
-        (categories.isNotEmpty && !categories.contains('/'))) {
+    if (_hasScopeFilter &&
+        (FacetHelper.dimensionFacetsOf(_scopeSelection).isNotEmpty ||
+            (categories.isNotEmpty && !categories.contains('/')))) {
       return true;
     }
     final mode = state.configuration.searchMode;
@@ -825,7 +830,7 @@ class _SearchDialogState extends State<SearchDialog> {
           ),
           visualDensity: VisualDensity.compact,
           onPressed: () {
-            _onScopeChanged({'/'});
+            if (_hasScopeFilter) _onScopeChanged({'/'});
             if (state.configuration.searchMode != SearchMode.fuzzy) {
               _resetOptionsToDefaults();
             }
@@ -2012,8 +2017,7 @@ class _SearchDialogState extends State<SearchDialog> {
       triggerSearch: !_usesStagedSubmit,
     );
 
-    // תפריט הסינון המאוחד רלוונטי רק לחיפוש בספרייה (לא בחיפוש בתוך ספר).
-    final scopeButton = widget.bookTitle == null
+    final scopeButton = _hasScopeFilter
         ? SearchScopeMenuButton(
             selected: _scopeSelection,
             onChanged: _onScopeChanged,
