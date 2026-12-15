@@ -203,11 +203,9 @@ void main() {
         registry: _GrantAllRegistry(),
       );
 
-      final response =
-          await handler.handleRpcForTesting([
-                {'method': 'fs.writeAnything', 'payload': const {}},
-              ])
-              as Map;
+      final response = await handler.handleRpcForTesting([
+        {'method': 'fs.writeAnything', 'payload': const {}},
+      ]) as Map;
 
       expect(response['success'], isFalse);
       expect(response['error']['code'], 'error.unknown_method');
@@ -224,11 +222,9 @@ void main() {
         registry: _GrantAllRegistry(),
       );
 
-      final response =
-          await handler.handleRpcForTesting([
-                {'method': 'app.getInfo', 'payload': const {}},
-              ], nonce: '')
-              as Map;
+      final response = await handler.handleRpcForTesting([
+        {'method': 'app.getInfo', 'payload': const {}},
+      ], nonce: '') as Map;
 
       expect(response['error']['code'], 'error.forbidden');
       expect(adapter.executeCalls, 0);
@@ -242,11 +238,9 @@ void main() {
         registry: _GrantAllRegistry(),
       );
 
-      final response =
-          await handler.handleRpcForTesting([
-                {'method': 'app.getInfo', 'payload': const {}},
-              ], nonce: 'deadbeef')
-              as Map;
+      final response = await handler.handleRpcForTesting([
+        {'method': 'app.getInfo', 'payload': const {}},
+      ], nonce: 'deadbeef') as Map;
 
       expect(response['error']['code'], 'error.forbidden');
       expect(adapter.executeCalls, 0);
@@ -260,11 +254,9 @@ void main() {
         registry: _GrantAllRegistry(),
       );
 
-      final response =
-          await handler.handleRpcForTesting([
-                {'method': 'app.getInfo', 'payload': const {}},
-              ])
-              as Map;
+      final response = await handler.handleRpcForTesting([
+        {'method': 'app.getInfo', 'payload': const {}},
+      ]) as Map;
 
       expect(response['success'], isTrue);
       expect(adapter.executeCalls, 1);
