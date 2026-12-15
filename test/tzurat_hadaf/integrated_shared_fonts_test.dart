@@ -2,12 +2,17 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tzurat_hadaf/repository/integrated_page_database.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'integrated_page_test_support.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late IntegratedPageFixture fixture;
   final regular = Uint8List.fromList([0, 1, 2, 3]);
   final updated = Uint8List.fromList([4, 5, 6, 7]);
@@ -52,6 +57,44 @@ void main() {
     expect(load('rambam'), regular);
     expect(load('other'), regular);
   });
+
+  test(
+    'concurrent editions reuse the same regular and bold registration',
+    () async {
+      final plain = await rootBundle.load(
+        TalmudDafFontLoader.squareAssets.first,
+      );
+      final bold = await rootBundle.load(TalmudDafFontLoader.squareAssets.last);
+      fixture.edition('other');
+      for (final edition in ['rambam', 'other']) {
+        fixture.font(
+          'Face',
+          Uint8List.sublistView(plain),
+          boldName: 'Bold',
+          edition: edition,
+        );
+        fixture.font('Bold', Uint8List.sublistView(bold), edition: edition);
+      }
+      shareFontData();
+
+      final reads = <String>[];
+      final fonts = await Future.wait([
+        for (final faces in fixture.index.fonts.values)
+          TalmudDafFontLoader.withEditionFaces(
+            const TalmudDafFontSet(DafFonts()),
+            faces,
+            (edition, name, sha) async {
+              reads.add(name);
+              return loadIntegratedFont(fixture.path, edition, name, sha);
+            },
+          ),
+      ]);
+      final face = fonts.first.faces['Face']!;
+      expect(fonts.last.faces['Face'], face);
+      expect(reads, ['Face', 'Bold']);
+      expect(TalmudDafFontLoader.registeredFaces(face.family), hasLength(2));
+    },
+  );
 
   test(
     'the same font name can select different shared versions by edition',
@@ -141,4 +184,44 @@ void main() {
       throwsStateError,
     );
   });
+
+  test(
+    'an in-flight shared font read finishes before the library is replaced',
+    () async {
+      fixture.font('Face', regular);
+      shareFontData();
+      final reader = await TalmudDafRepository.acquire(fixture.path);
+      addTearDown(reader.release);
+
+      var settled = false;
+      final reading = reader
+          .readEditionFont('rambam', 'Face', hash(regular))
+          .whenComplete(() => settled = true);
+      await TalmudDafRepository.withLibraryReadHold(() async {
+        expect(settled, isTrue);
+        expect(await reading, regular);
+        fixture.db.execute('UPDATE fixed_page_font_data SET sha256=?,data=?', [
+          hash(updated),
+          updated,
+        ]);
+        fixture.db.execute('UPDATE fixed_page_font SET sha256=?', [
+          hash(updated),
+        ]);
+        fixture.db.execute(
+          'UPDATE fixed_page_edition SET recipeJson=json_set(recipeJson,?,?)',
+          [r'$.recipe.fonts."Face.ttf"', hash(updated)],
+        );
+      });
+      final replacement = await TalmudDafRepository.acquire(fixture.path);
+      addTearDown(replacement.release);
+      await expectLater(
+        replacement.readEditionFont('rambam', 'Face', hash(regular)),
+        throwsStateError,
+      );
+      expect(
+        await replacement.readEditionFont('rambam', 'Face', hash(updated)),
+        updated,
+      );
+    },
+  );
 }
