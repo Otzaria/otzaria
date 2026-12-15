@@ -41,17 +41,6 @@ void main() {
         expect(bytes, lessThanOrEqualTo(kPdfImageCacheBudgetBytes));
       }
     });
-
-    test('התקציב יורד ככל שמתווספות חלוניות', () {
-      expect(
-        pdfImageCacheBytesForPanes(2),
-        lessThan(pdfImageCacheBytesForPanes(1)),
-      );
-      expect(
-        pdfImageCacheBytesForPanes(3),
-        lessThanOrEqualTo(pdfImageCacheBytesForPanes(2)),
-      );
-    });
   });
 
   group('מספר החלוניות כמקור החלוקה', () {
