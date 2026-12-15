@@ -91,46 +91,34 @@ void main() {
     expect(bloc.state.activePane, same(pluginPane));
   });
 
-  test('שחזור כרטיסיה סגורה אינו מכפיל תוסף שנפתח מחדש בינתיים', () async {
-    final first = tool('com.example.plugin');
-    bloc.add(AddTab(first));
-    await pumpEventQueue();
+  for (final (kind, toolId) in [
+    ('תוסף', 'com.example.plugin'),
+    ('כלי מובנה', 'builtin.gematria'),
+  ]) {
+    test(
+      'שחזור כרטיסיה סגורה ממקד $kind שנפתח מחדש בינתיים ואינו מכפיל',
+      () async {
+        final first = tool(toolId);
+        bloc.add(AddTab(first));
+        await pumpEventQueue();
 
-    bloc.add(RemoveTab(first));
-    await pumpEventQueue();
-    expect(bloc.state.tabs, isEmpty);
+        bloc.add(RemoveTab(first));
+        await pumpEventQueue();
+        expect(bloc.state.tabs, isEmpty);
 
-    // המשתמש פתח אותו שוב מהמשגר, ורק אז לחץ Ctrl+Shift+T.
-    bloc.add(OpenOrFocusTab(tool('com.example.plugin')));
-    await pumpEventQueue();
-    expect(bloc.state.tabs.length, 1);
+        // המשתמש פתח אותו שוב מהמשגר, ורק אז לחץ Ctrl+Shift+T.
+        bloc.add(OpenOrFocusTab(tool(toolId)));
+        await pumpEventQueue();
+        expect(bloc.state.tabs.length, 1);
 
-    bloc.add(RestoreLastClosedTab());
-    await pumpEventQueue();
+        bloc.add(RestoreLastClosedTab());
+        await pumpEventQueue();
 
-    expect(bloc.state.tabs.length, 1, reason: 'ממקד את הקיים במקום להכפיל');
-    expect((bloc.state.tabs.single as ToolTab).toolId, 'com.example.plugin');
-  });
-
-  test('שחזור כלי מובנה ממקד אותו כשהוא כבר פתוח', () async {
-    final t = tool('builtin.gematria');
-    bloc.add(AddTab(t));
-    await pumpEventQueue();
-
-    bloc.add(RemoveTab(t));
-    await pumpEventQueue();
-    expect(bloc.state.tabs, isEmpty);
-
-    bloc.add(OpenOrFocusTab(tool('builtin.gematria')));
-    await pumpEventQueue();
-    expect(bloc.state.tabs.length, 1);
-
-    bloc.add(RestoreLastClosedTab());
-    await pumpEventQueue();
-
-    expect(bloc.state.tabs.length, 1);
-    expect((bloc.state.tabs.single as ToolTab).toolId, 'builtin.gematria');
-  });
+        expect(bloc.state.tabs.length, 1, reason: 'ממקד את הקיים במקום להכפיל');
+        expect((bloc.state.tabs.single as ToolTab).toolId, toolId);
+      },
+    );
+  }
 
   test('CloneTab משכפל כלי מובנה', () async {
     final calendar = tool('builtin.calendar');
