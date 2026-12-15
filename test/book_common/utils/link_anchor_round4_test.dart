@@ -142,6 +142,34 @@ void main() {
         'שכים',
       );
     });
+
+    test('רווח כפול בטקסט — כמה ציונים באותו מקום אינם נצמדים זה לזה', () {
+      const line = 'המשכים  לבית';
+      final at = line.indexOf('  ') + 1;
+      final links = [
+        _link('מגן אברהם', at, 'א'),
+        _link('טורי זהב על שולחן ערוך אורח חיים', at, 'ב'),
+      ];
+      final html = injectLinkAnchorMarkers(
+        rawLine: line,
+        anchorLinks: links,
+        styleIndexByCommentator: anchorStyleIndexByCommentator(links),
+      );
+      // לפני התיקון: "המשכים (א)[ב] לבית".
+      expect(_visible(html), 'המשכים (א) [ב] לבית');
+
+      // וכך גם בסוף שורה שמסתיימת ברווח.
+      final atEnd = [
+        for (final link in links)
+          _link(link.path2, 'המשכים '.length, link.anchorLabel!),
+      ];
+      final endHtml = injectLinkAnchorMarkers(
+        rawLine: 'המשכים ',
+        anchorLinks: atEnd,
+        styleIndexByCommentator: anchorStyleIndexByCommentator(atEnd),
+      );
+      expect(_visible(endHtml), 'המשכים (א) [ב]');
+    });
   });
 
   group('סגנונות בחושן משפט', () {
