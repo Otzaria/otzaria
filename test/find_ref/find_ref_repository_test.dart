@@ -4,6 +4,7 @@ import 'package:mockito/mockito.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
+import 'package:otzaria/find_ref/repository/find_ref_ranking.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/search/utils/foundational_book_classifier.dart';
@@ -2195,8 +2196,7 @@ void main() {
         );
       });
 
-      test('AltToc מדורג: TOC L2 < AltToc < TOC L3+', () async {
-        // repo מותאם-אישית: getTocEntriesForReference מחזיר L2 + L3 ישירות
+      test('AltToc מדורג אחרי TOC L2 (ובאותו ספר)', () async {
         final repo = FindRefRepository(
           dataRepository: MockDataRepository(),
           isReferenceBooksCacheLoaded: () => true,
@@ -2209,7 +2209,6 @@ void main() {
           },
           getTocEntriesForReference: (id, title, {queryTokens}) async => [
             {'reference': 'בראשית פרק א', 'segment': 10, 'level': 2},
-            {'reference': 'בראשית פרק א פסוק א', 'segment': 11, 'level': 3},
           ],
           getAltTocEntriesForReference: (id, title, {queryTokens}) async => [
             {'reference': 'פרשת בראשית עליה א', 'segment': 12, 'level': 2},
@@ -2219,20 +2218,41 @@ void main() {
         final results = await repo.findRefs('בראשית א');
         final l2Idx = results.indexWhere((r) => !r.isAltToc && r.tocLevel == 2);
         final altIdx = results.indexWhere((r) => r.isAltToc);
-        final l3Idx = results.indexWhere((r) => !r.isAltToc && r.tocLevel == 3);
 
-        if (l2Idx != -1 && altIdx != -1) {
+        expect(l2Idx, isNonNegative, reason: 'תוצאת TOC L2 חייבת להופיע');
+        expect(altIdx, isNonNegative, reason: 'תוצאת AltToc חייבת להופיע');
+        expect(l2Idx, lessThan(altIdx), reason: 'TOC רמה 2 חייב להקדים AltToc');
+      });
+
+      test('סדר הספציפיות: מקור < TOC L1 < L2 < AltToc < L3+ < חלקי', () {
+        int rank({
+          bool source = false,
+          bool alt = false,
+          int level = 1,
+          bool partial = false,
+        }) => findRefSpecificityRank(
+          isSourceLine: source,
+          isAltToc: alt,
+          tocLevel: level,
+          isPartialTocMatch: partial,
+        );
+
+        final ordered = [
+          rank(source: true),
+          rank(level: 1),
+          rank(level: 2),
+          rank(alt: true, level: 2),
+          rank(level: 3),
+          rank(level: 4),
+          rank(partial: true, level: 1),
+          rank(partial: true, alt: true, level: 2),
+          rank(partial: true, level: 3),
+        ];
+        for (var i = 1; i < ordered.length; i++) {
           expect(
-            l2Idx,
-            lessThan(altIdx),
-            reason: 'TOC רמה 2 חייב להקדים AltToc',
-          );
-        }
-        if (altIdx != -1 && l3Idx != -1) {
-          expect(
-            altIdx,
-            lessThan(l3Idx),
-            reason: 'AltToc חייב להקדים TOC רמה 3+',
+            ordered[i - 1],
+            lessThan(ordered[i]),
+            reason: 'דרגה ${i - 1} חייבת להקדים דרגה $i',
           );
         }
       });
