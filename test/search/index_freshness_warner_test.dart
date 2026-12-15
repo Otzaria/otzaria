@@ -79,16 +79,6 @@ Future<void> main() async {
     expect(notifications, [LibraryMessages.searchResultContentDrifted]);
   });
 
-  test('ספר טרי אינו מזהיר', () async {
-    final notifications = <String>[];
-    warner.debugBookVerifier = (_, _) async => true;
-    warner.debugNotifier = notifications.add;
-
-    await warner.warnIfContentDrifted(TextBook(id: 2, title: 'טרי'));
-
-    expect(notifications, isEmpty);
-  });
-
   for (final scenario in ['drift', 'fresh', 'invalidated']) {
     test('חיווי ושימור החלפה אחרי אימות חיפוש: $scenario', () async {
       final dir = await Directory.systemTemp.createTemp('freshness_pending');
