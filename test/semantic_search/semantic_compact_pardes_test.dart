@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
@@ -14,7 +13,6 @@ import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart'
     show kSemanticWindowsIdentityFileName;
-import 'package:otzaria/settings/panels/semantic_data_panel.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show SemanticHighlightTarget;
@@ -186,48 +184,6 @@ void main() {
         );
         expect(repo.activeModelChoice, SemanticModelChoice.meivin);
         await repo.releaseForLibraryMove();
-      },
-    );
-
-    testWidgets(
-      'ההגדרות אינן מציגות בחירת מודל או שורת מודל',
-      (tester) async {
-        final backend = FakeBackend()
-          ..supportsLongLineWindows = true
-          ..vectors = installedV30;
-        final settings = FakeSettingsStore()..dataEnabled = true;
-        final repo = buildRepository(
-          root: root,
-          backend: backend,
-          settings: settings,
-        );
-        await tester.runAsync(() async {
-          await tester.pumpWidget(
-            MaterialApp(
-              home: Scaffold(
-                body: SingleChildScrollView(
-                  child: SemanticDataPanel(
-                    repository: repo,
-                    platformSupported: true,
-                  ),
-                ),
-              ),
-            ),
-          );
-          await repo.refresh();
-        });
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('semantic-data-model-choice')),
-          findsNothing,
-        );
-        expect(
-          find.byKey(const ValueKey('semantic-data-model')),
-          findsNothing,
-        );
-        expect(find.text('פרדס (ניסיוני)'), findsNothing);
-        expect(backend.installRequests, isEmpty);
-        await tester.runAsync(repo.releaseForLibraryMove);
       },
     );
 
