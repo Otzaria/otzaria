@@ -768,7 +768,13 @@ void main() {
             'reader.open': true,
           },
         ),
-        throwsA(anything),
+        throwsA(
+          isA<SqliteException>().having(
+            (e) => e.message,
+            'message',
+            contains('forced-fail'),
+          ),
+        ),
       );
 
       expect(_version(db), '1.0.0');
