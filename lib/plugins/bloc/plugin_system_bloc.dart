@@ -224,6 +224,13 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       final groupRead = _groupsRequested ? _refreshPluginGroups() : null;
       final plugins = await repository.getAllPlugins();
       if (groupRead != null) await groupRead;
+      if (PluginSystemDatabase.instance.takeCorruptionRecovery()
+          case final recovery?) {
+        UiSnack.showWarning(
+          PluginMessages.pluginListRebuilt(recovery.recovered.length),
+          duration: const Duration(seconds: 10),
+        );
+      }
       if (PluginSafeMode.isActive) {
         devWatchService.syncWatchers(const []);
         // Listing only. Contribution sync treats a disabled plugin as removed

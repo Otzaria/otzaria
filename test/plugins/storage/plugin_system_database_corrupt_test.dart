@@ -145,6 +145,38 @@ void main() {
     expect(errorsTxt(), contains('11'));
   });
 
+  test(
+    'רק טבלת ההרשאות פגומה — ההסתרה ומקור האחסון נשמרים, ההרשאות לא',
+    () async {
+      await install('alpha');
+      await install('beta', hiddenFromTools: true);
+      final dbPath = await closeDb();
+      final raw = sqlite3.open(dbPath);
+      final pageSize =
+          raw.select('PRAGMA page_size').single.values.single as int;
+      final root =
+          raw
+                  .select(
+                    "SELECT rootpage FROM sqlite_master "
+                    "WHERE name = 'plugin_permission_grant'",
+                  )
+                  .single['rootpage']
+              as int;
+      raw.close();
+      final bytes = File(dbPath).readAsBytesSync()
+        ..fillRange((root - 1) * pageSize, root * pageSize, 0xA5);
+      File(dbPath).writeAsBytesSync(bytes);
+
+      final plugins = await db.getAllInstalledPlugins();
+
+      final beta = plugins.singleWhere((p) => p.pluginId == 'beta');
+      expect(beta.showInTools, isFalse);
+      expect(beta.windowsStorageOrigin, PluginWindowsStorageOrigin.isolated);
+      expect(beta.installedAt, DateTime.utc(2026));
+      expect(beta.networkAccessGranted, isFalse);
+    },
+  );
+
   test('כותרת שאינה מסד (SQLITE_NOTADB) — נפתח מסד חדש עם התוספים', () async {
     await install('alpha');
     final dbPath = await closeDb();
@@ -201,5 +233,29 @@ void main() {
     expect(plugins.map((p) => p.pluginId), ['alpha']);
     expect(await corruptCopies(), hasLength(1));
     expect(db.takeCorruptionRecovery(), isNull);
+  });
+
+  test('קריאה פגומה כשהקובץ תקין (כרטיס שחזר) אינה נחשבת פגם בקובץ', () async {
+    await install('alpha');
+    final dbPath = await closeDb();
+    expect(PluginSystemDatabase.isCorruptOnDisk(dbPath), isFalse);
+
+    File(dbPath).writeAsStringSync('x' * 8192);
+    expect(PluginSystemDatabase.isCorruptOnDisk(dbPath), isTrue);
+  });
+
+  test('אף תוסף אינו קריא מהכונן — המסד לא מוחלף ברשימה ריקה', () async {
+    await install('alpha');
+    final dbPath = await closeDb();
+    final installed = await AppPaths.getInstalledPluginsPath();
+    await Directory(p.join(installed, 'alpha')).delete(recursive: true);
+    await release('alpha', withEntrypoint: false);
+    File(dbPath).writeAsStringSync('x' * 8192);
+
+    await expectLater(db.getAllInstalledPlugins(), throwsA(anything));
+
+    expect(File(dbPath).readAsStringSync(), 'x' * 8192);
+    expect(await corruptCopies(), isEmpty);
+    expect(errorsTxt(), contains('Rebuild failed'));
   });
 }

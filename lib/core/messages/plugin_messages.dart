@@ -100,6 +100,10 @@ abstract class PluginMessages {
   // ===== ניהול תוספים =====
   static String loadPluginsError(Object error) => 'שגיאה בטעינת תוספים: $error';
 
+  static String pluginListRebuilt(int count) =>
+      'מסד התוספים נפגם ונבנה מחדש מתיקיות ההתקנה ($count תוספים). '
+      'יש לאשר שוב את ההרשאות שלהם.';
+
   static String pinPluginToNavRailError(Object error) =>
       'שגיאה בהצמדת התוסף לסרגל הניווט: $error';
 

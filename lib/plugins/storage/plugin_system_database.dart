@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -7,6 +8,7 @@ import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/portable_path_rewrite.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
@@ -16,10 +18,30 @@ import 'package:otzaria/plugins/models/plugin_permission_grant.dart';
 import 'package:otzaria/plugins/models/plugin_published_record.dart';
 import 'package:otzaria/migration/database/sqlite3_utils.dart';
 import 'package:otzaria/plugins/storage/plugin_correction_draft_store.dart';
+import 'package:path/path.dart' as p;
 
 /// מזהה שכבר משויך להתקנה או לנתונים שמורים של תוסף.
 class PluginInstallIdentityInUse implements Exception {
   const PluginInstallIdentityInUse();
+}
+
+/// מה שנבנה מחדש אחרי שמסד התוספים נמצא פגום (#7338).
+class PluginDatabaseRecovery {
+  const PluginDatabaseRecovery({
+    required this.fileSize,
+    required this.movedTo,
+    required this.recovered,
+    required this.skipped,
+  });
+
+  final int fileSize;
+
+  /// הקובץ הפגום נשמר בצד בשם הזה ולא נמחק.
+  final String movedTo;
+  final List<String> recovered;
+
+  /// מזהה תוסף ← למה לא שוחזר.
+  final Map<String, String> skipped;
 }
 
 typedef _InstalledPluginSnapshot = (InstalledPlugin, Map<String, dynamic>);
@@ -109,8 +131,236 @@ class PluginSystemDatabase {
 
   Future<Database> _initDatabase() async {
     final dbPath = _dbPath = await AppPaths.resolvePluginsDbPath();
+    try {
+      return await _openInBackground(dbPath);
+    } catch (error) {
+      if (!_isCorruption(error)) rethrow;
+      return _recoverCorruptDatabase(dbPath, error as SqliteException);
+    }
+  }
+
+  PluginDatabaseRecovery? _corruptionRecovery;
+  bool _recoveredThisRun = false;
+
+  /// השחזור שעוד לא הוצג למשתמש, פעם אחת.
+  PluginDatabaseRecovery? takeCorruptionRecovery() {
+    final recovery = _corruptionRecovery;
+    _corruptionRecovery = null;
+    return recovery;
+  }
+
+  // כונן שנעלם מתחת לתוכנה השאיר את הקובץ פגום (SQLITE_CORRUPT/NOTADB), וכל
+  // קריאה נכשלה עד שהוחלף (#7338). פעם אחת בהרצה, כדי שכונן תקול לא יחזור על כך.
+  bool _isCorruption(Object error) =>
+      !_recoveredThisRun &&
+      error is SqliteException &&
+      (error.resultCode == 11 || error.resultCode == 26);
+
+  Future<Database> _recoverCorruptDatabase(
+    String dbPath,
+    SqliteException error,
+  ) async {
+    _recoveredThisRun = true;
+    final installedRoot = await AppPaths.getInstalledPluginsPath();
+    PluginDatabaseRecovery? recovery;
+    try {
+      // ב-#7338 הוצאה והחזרה של הכרטיס תיקנו: קריאה פגומה אינה הוכחה שהקובץ
+      // פגום. רק אם גם חיבור חדש מוצא אותו פגום בונים מחדש.
+      recovery = await Isolate.run(
+        () => isCorruptOnDisk(dbPath)
+            ? _rebuildFromInstalledPlugins(dbPath, installedRoot)
+            : null,
+        debugName: 'PluginDatabaseRecovery',
+      );
+    } catch (rebuildError) {
+      _logCorruption(error, {'Rebuild failed': '$rebuildError'});
+      throw error;
+    }
+    _corruptionRecovery = recovery;
+    _logCorruption(error, {
+      if (recovery == null)
+        'Recheck': 'the file is intact on a new connection; nothing changed'
+      else ...{
+        'File size': '${recovery.fileSize} bytes',
+        'Kept as': p.basename(recovery.movedTo),
+        'Recovered':
+            '${recovery.recovered.length}: ${recovery.recovered.join(', ')}',
+        'Skipped':
+            '${recovery.skipped.length}: '
+            '${[for (final e in recovery.skipped.entries) '${e.key} (${e.value})'].join(', ')}',
+        'Permissions': 'not carried over; the user approves them again',
+      },
+    });
     return _openInBackground(dbPath);
   }
+
+  static void _logCorruption(
+    SqliteException error,
+    Map<String, String?> details,
+  ) {
+    try {
+      ErrorLogFile.append(
+        title: 'מסד התוספים פגום (plugins_host.db)',
+        error: error,
+        details: {'SQLite code': '${error.extendedResultCode}', ...details},
+      );
+    } catch (logError) {
+      debugPrint('[PluginSystemDatabase] $logError');
+    }
+  }
+
+  /// בדיקה בחיבור חדש לקריאה בלבד: האם הקובץ עצמו פגום.
+  @visibleForTesting
+  static bool isCorruptOnDisk(String path) {
+    try {
+      final db = sqlite3.open(path, mode: OpenMode.readOnly);
+      try {
+        return db.select('PRAGMA quick_check(1)').single.values.single != 'ok';
+      } finally {
+        db.close();
+      }
+    } on SqliteException catch (e) {
+      return e.resultCode == 11 || e.resultCode == 26;
+    }
+  }
+
+  /// בונה מסד חדש מ-`installed/<id>/.release-*` ורק אז מעביר את הפגום הצידה.
+  /// הרשאות לא מועברות: המשתמש מאשר אותן מחדש.
+  static PluginDatabaseRecovery _rebuildFromInstalledPlugins(
+    String dbPath,
+    String installedRoot,
+  ) {
+    final previous = _readableInstallations(dbPath);
+    final recovered = <String>[];
+    final skipped = <String, String>{};
+    final root = Directory(installedRoot);
+    final pluginDirs = root.existsSync()
+        ? [
+            for (final dir in root.listSync().whereType<Directory>())
+              if (!p.basename(dir.path).startsWith('.')) dir,
+          ]
+        : const <Directory>[];
+    pluginDirs.sort((a, b) => a.path.compareTo(b.path));
+    final rebuildPath = '$dbPath.rebuild';
+    if (File(rebuildPath).existsSync()) File(rebuildPath).deleteSync();
+    final db = sqlite3.open(rebuildPath);
+    try {
+      _createSchema(db);
+      ensureSchemaUpgrades(db);
+      for (final dir in pluginDirs) {
+        final id = p.basename(dir.path);
+        final old = previous[id];
+        String? reason;
+        final releases = <String, PluginManifest>{};
+        for (final release in dir.listSync().whereType<Directory>()) {
+          final name = p.basename(release.path);
+          if (!name.startsWith('.release-') && name != 'current') continue;
+          final (manifest, problem) = _readRelease(release.path, id);
+          if (manifest == null) {
+            reason ??= problem;
+          } else {
+            releases[release.path] = manifest;
+          }
+        }
+        if (releases.isEmpty) {
+          skipped[id] = reason ?? 'אין תיקיית גרסה';
+          continue;
+        }
+        // הגרסה שהמסד הצביע עליה, ואם אינה קריאה — החדשה ביותר.
+        final installPath = releases.keys.firstWhere(
+          (path) => old != null && p.equals(path, old.installPath),
+          orElse: () => releases.keys.reduce(
+            (a, b) => _modified(a).isAfter(_modified(b)) ? a : b,
+          ),
+        );
+        final manifest = releases[installPath]!;
+        final now = DateTime.now();
+        _insertOrUpdatePlugin(
+          db,
+          InstalledPlugin(
+            pluginId: id,
+            name: manifest.name,
+            version: manifest.version,
+            installPath: installPath,
+            entrypointPath: manifest.entrypoint,
+            iconPath: manifest.icon,
+            enabled: old?.savedEnabled ?? true,
+            pinned: old?.pinned ?? manifest.defaultPinned,
+            pinnedToNavRail: old?.pinnedToNavRail ?? false,
+            showInTools: old?.showInTools ?? true,
+            manifest: manifest,
+            installedAt: old?.installedAt ?? now,
+            updatedAt: now,
+            windowsStorageOrigin: old?.windowsStorageOrigin,
+            linuxIsolatedStorage: old?.linuxIsolatedStorage ?? false,
+            userOrder: old?.userOrder,
+          ),
+        );
+        recovered.add(id);
+      }
+    } finally {
+      db.close();
+    }
+    // שום תוסף לא נקרא מהכונן: עדיף להשאיר את המסד מאשר להחליפו ברשימה ריקה.
+    if (recovered.isEmpty && pluginDirs.isNotEmpty) {
+      File(rebuildPath).deleteSync();
+      throw StateError('no plugin could be read from $installedRoot: $skipped');
+    }
+    final fileSize = File(dbPath).existsSync() ? File(dbPath).lengthSync() : 0;
+    final stamp = DateTime.now()
+        .toUtc()
+        .toIso8601String()
+        .replaceAll(RegExp(r'\D'), '')
+        .substring(0, 14);
+    final movedTo = '$dbPath.corrupt-$stamp';
+    for (final suffix in const ['', '-wal', '-shm']) {
+      final file = File('$dbPath$suffix');
+      if (file.existsSync()) file.renameSync('$movedTo$suffix');
+    }
+    File(rebuildPath).renameSync(dbPath);
+    return PluginDatabaseRecovery(
+      fileSize: fileSize,
+      movedTo: movedTo,
+      recovered: recovered,
+      skipped: skipped,
+    );
+  }
+
+  /// שורות ההתקנה שעוד קריאות בקובץ הפגום — לשמירת הסדר, ההסתרה ומקור האחסון.
+  static Map<String, InstalledPlugin> _readableInstallations(String path) {
+    try {
+      final old = sqlite3.open(path, mode: OpenMode.readOnly);
+      try {
+        return {
+          for (final row
+              in old.select('SELECT * FROM plugin_installation').toMapList())
+            row['plugin_id'] as String: InstalledPlugin.fromDbMap(row),
+        };
+      } finally {
+        old.close();
+      }
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  static (PluginManifest?, String) _readRelease(String path, String id) {
+    try {
+      final manifest = PluginManifest.fromJson(
+        jsonDecode(File(p.join(path, 'manifest.json')).readAsStringSync())
+            as Map<String, dynamic>,
+      );
+      if (manifest.id != id) return (null, 'מזהה אחר במניפסט');
+      if (!File(p.join(path, manifest.entrypoint)).existsSync()) {
+        return (null, 'חסר ${manifest.entrypoint}');
+      }
+      return (manifest, '');
+    } catch (_) {
+      return (null, 'אין manifest.json תקין');
+    }
+  }
+
+  static DateTime _modified(String path) => Directory(path).statSync().modified;
 
   // הפתיחה הראשונה יוצרת את קובץ ה-shm תחת נעילה גלובלית של SQLite, ובמחשב
   // עמוס זה נמשך שניות (#5763). סטטית כדי לא ללכוד את this.
@@ -805,7 +1055,9 @@ class PluginSystemDatabase {
             dataVersion == version['v']) {
       return _copyInstalledPlugins(plugins);
     }
-    final maps = db.select('''
+    final List<Map<String, dynamic>> maps;
+    try {
+      maps = db.select('''
       SELECT p.*,
         COALESCE((
           SELECT granted FROM plugin_permission_grant
@@ -817,6 +1069,15 @@ class PluginSystemDatabase {
         ), 0) AS run_on_startup_granted
       FROM plugin_installation p
     ''').toMapList();
+    } catch (error) {
+      if (!_isCorruption(error) || !identical(_database, db)) rethrow;
+      // הפתיחה הצליחה והקריאה נכשלה (כך בדוח של #7338): בונים מחדש ופותחים.
+      _database = null;
+      _installedPlugins = null;
+      db.close();
+      _opening = _recoverCorruptDatabase(_dbPath!, error as SqliteException);
+      return getAllInstalledPlugins();
+    }
     final plugins = maps.map(InstalledPlugin.fromDbMap).toList();
     if (version == null) return plugins;
 
@@ -1891,5 +2152,7 @@ class PluginSystemDatabase {
     _storageMoveRequestId = null;
     _storageMoveReleased = null;
     _storageMoveWritesReleased = null;
+    _corruptionRecovery = null;
+    _recoveredThisRun = false;
   }
 }
