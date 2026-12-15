@@ -727,6 +727,10 @@ void main() {
           scheduleStartup: false,
         );
         addTearDown(() => lazy.removePlugin(plugin.pluginId));
+        final printed = <String>[];
+        final previousPrint = debugPrint;
+        debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+        addTearDown(() => debugPrint = previousPrint);
 
         await IOOverrides.runWithIOOverrides(() async {
           bloc.testEmit(PluginSystemLoaded([plugin]));
@@ -752,6 +756,15 @@ void main() {
         expect(io.existsCalls.last, startsWith('/install/v2'));
         // קובץ כניסה חסר — עדיין לא נבנה WebView.
         expect(find.byType(InAppWebView, skipOffstage: false), findsNothing);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+        // כל קובץ חסר נרשם ל-errors.txt (#7339).
+        expect(
+          printed.where((m) => m.contains('Plugin entrypoint missing')),
+          hasLength(2),
+        );
       },
     );
 
