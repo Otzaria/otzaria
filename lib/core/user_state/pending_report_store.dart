@@ -116,8 +116,7 @@ class PendingReportStore {
     if (afterId != null && afterId < 0) {
       throw ArgumentError('Invalid queue cursor');
     }
-    final db = await _database.database;
-    final rows = db.select(
+    return _select(
       'SELECT id, kind, payload_json, created_at FROM pending_reports '
       'WHERE ${_kindPredicate(additionalKind)}'
       '${whereField == null ? '' : ' AND json_extract(payload_json, ?) = ?'}'
@@ -130,9 +129,37 @@ class PendingReportStore {
         ?afterId,
         limit ?? -1,
       ],
+      _decodeRows,
     );
-    return rows.map(_decodeRow).toList();
   }
+
+  /// SELECT בחיבור קריאה ב-isolate, אחרי הכתיבות שבתור: קובץ איטי תקע את
+  /// ה-UI (#7517). [map] רץ שם, ולכן חייב להיות סטטי.
+  Future<R> _select<R>(
+    String sql,
+    List<Object?> args,
+    R Function(ResultSet rows) map,
+  ) async {
+    await _database.database;
+    return _database.runOnReadConnection(_query(sql, args, map));
+  }
+
+  static R Function(Database) _query<R>(
+    String sql,
+    List<Object?> args,
+    R Function(ResultSet rows) map,
+  ) =>
+      (db) => map(db.select(sql, args));
+
+  static List<PendingReport> _decodeRows(ResultSet rows) =>
+      rows.map(_decodeRow).toList();
+
+  static PendingReport? _decodeFirst(ResultSet rows) =>
+      rows.isEmpty ? null : _decodeRow(rows.first);
+
+  static List<int> _ids(ResultSet rows) => [
+    for (final row in rows) row['id'] as int,
+  ];
 
   /// Selects only row IDs. A bounded sender can load one attachment payload at
   /// a time instead of decoding a whole page of large reports into memory.
@@ -143,15 +170,12 @@ class PendingReportStore {
     required int limit,
   }) async {
     if (afterId < 0 || limit < 1) throw ArgumentError('Invalid queue page');
-    final db = await _database.database;
-    return [
-      for (final row in db.select(
-        'SELECT id FROM pending_reports WHERE ${_kindPredicate(additionalKind)} AND id>? '
-        'ORDER BY id LIMIT ?',
-        [kind, ?additionalKind, afterId, limit],
-      ))
-        row['id'] as int,
-    ];
+    return _select(
+      'SELECT id FROM pending_reports WHERE ${_kindPredicate(additionalKind)} AND id>? '
+      'ORDER BY id LIMIT ?',
+      [kind, ?additionalKind, afterId, limit],
+      _ids,
+    );
   }
 
   /// Reads the report identity before acquiring its application-level lock,
@@ -162,12 +186,15 @@ class PendingReportStore {
     String field, {
     String? additionalKind,
   }) async {
-    final db = await _database.database;
-    final rows = db.select(
+    return _select(
       'SELECT json_extract(payload_json, ?) AS value FROM pending_reports '
       'WHERE ${_kindPredicate(additionalKind)} AND id=?',
       ['\$.$field', kind, ?additionalKind, rowId],
+      _stringValue,
     );
+  }
+
+  static String? _stringValue(ResultSet rows) {
     final value = rows.isEmpty ? null : rows.single['value'];
     return value is String ? value : null;
   }
@@ -177,24 +204,24 @@ class PendingReportStore {
     int rowId, {
     String? additionalKind,
   }) async {
-    final db = await _database.database;
-    final rows = db.select(
+    return _select(
       'SELECT id,kind,payload_json,created_at FROM pending_reports '
       'WHERE ${_kindPredicate(additionalKind)} AND id=?',
       [kind, ?additionalKind, rowId],
+      _decodeFirst,
     );
-    return rows.isEmpty ? null : _decodeRow(rows.single);
   }
 
   static const _flushCursorBox = 'report_queue_flush_progress';
 
   /// Local scheduling metadata, separate from every exported report payload.
-  Future<int> readFlushCursor(String kind) async {
-    final db = await _database.database;
-    final rows = db.select(
-      'SELECT payload_json FROM lists WHERE box=? AND key=?',
-      [_flushCursorBox, kind],
-    );
+  Future<int> readFlushCursor(String kind) => _select(
+    'SELECT payload_json FROM lists WHERE box=? AND key=?',
+    [_flushCursorBox, kind],
+    _flushCursor,
+  );
+
+  static int _flushCursor(ResultSet rows) {
     if (rows.isEmpty) return 0;
     try {
       final value = jsonDecode(rows.single['payload_json'] as String);
@@ -251,15 +278,12 @@ class PendingReportStore {
       _ => (null, const <Object?>[]),
     };
     if (predicate == null) return [];
-    final db = await _database.database;
-    return [
-      for (final row in db.select(
-        'SELECT id FROM pending_reports WHERE ${_kindPredicate(additionalKind)} AND ($predicate) '
-        'ORDER BY id',
-        [kind, ?additionalKind, ...arguments],
-      ))
-        row['id'] as int,
-    ];
+    return _select(
+      'SELECT id FROM pending_reports WHERE ${_kindPredicate(additionalKind)} AND ($predicate) '
+      'ORDER BY id',
+      [kind, ?additionalKind, ...arguments],
+      _ids,
+    );
   }
 
   /// מחפש את הרשומה הראשונה מסוג [kind] שמזהה התוכן שלה הוא [reportId].
@@ -269,15 +293,14 @@ class PendingReportStore {
     String idField = 'id',
     String? additionalKind,
   }) async {
-    final db = await _database.database;
     final path = '\$.$idField';
-    final rows = db.select(
+    return _select(
       'SELECT id, kind, payload_json, created_at FROM pending_reports '
       "WHERE ${_kindPredicate(additionalKind)} AND json_type(payload_json, ?) = 'text' "
       'AND json_extract(payload_json, ?) = ? ORDER BY id LIMIT 1',
       [kind, ?additionalKind, path, path, reportId],
+      _decodeFirst,
     );
-    return rows.isEmpty ? null : _decodeRow(rows.single);
   }
 
   static PendingReport _decodeRow(Map<String, Object?> row) {
@@ -308,14 +331,13 @@ class PendingReportStore {
     );
   }
 
-  Future<int> countByKind(String kind, {String? additionalKind}) async {
-    final db = await _database.database;
-    final rows = db.select(
-      'SELECT COUNT(*) FROM pending_reports WHERE ${_kindPredicate(additionalKind)}',
-      [kind, ?additionalKind],
-    );
-    return rows.first.values.first as int;
-  }
+  Future<int> countByKind(String kind, {String? additionalKind}) => _select(
+    'SELECT COUNT(*) FROM pending_reports WHERE ${_kindPredicate(additionalKind)}',
+    [kind, ?additionalKind],
+    _count,
+  );
+
+  static int _count(ResultSet rows) => rows.first.values.first as int;
 
   /// סופר את הדיווחים ומאתר רשומות להחלפה מאותה תמונת מצב, בלי להעביר תוכן.
   Future<({int keptCount, List<int> matchingIds})> readHistorySummary(
@@ -332,8 +354,7 @@ class PendingReportStore {
           WHERE json_type(payload_json, ?) = 'text'
             AND json_extract(payload_json, ?) = ?
         )''';
-    final db = await _database.database;
-    final row = db.select(
+    return _select(
       'SELECT $counted AS kept_count, $matching AS matching_ids '
       'FROM pending_reports WHERE kind = ?',
       [
@@ -345,7 +366,14 @@ class PendingReportStore {
         ],
         kind,
       ],
-    ).single;
+      _historySummary,
+    );
+  }
+
+  static ({int keptCount, List<int> matchingIds}) _historySummary(
+    ResultSet rows,
+  ) {
+    final row = rows.single;
     final ids = row['matching_ids'] as String?;
     return (
       keptCount: row['kept_count'] as int,

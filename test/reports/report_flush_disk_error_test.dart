@@ -245,6 +245,8 @@ void main() {
           await pumpEventQueue();
           // שליחה מוצלחת מפעילה גם היא שליחה מהתור ברקע.
           await queue.sendOnline('online-1');
+          // הקריאות מהתור רצות ב-isolate; ממתינים שהשליחה מהרקע תסתיים.
+          await queue.suspend();
           await pumpEventQueue();
         }, (error, _) => unhandled.add(error));
 

@@ -491,6 +491,10 @@ void main() {
   reportTest(
     'future queue records stay visible while a link proposal is edited',
     (tester, harness) async {
+      // הפאנל קורא את התור ב-isolate, ש-FakeAsync אינו מקבל את תשובתו.
+      final previousInline = UserStateDatabase.debugWriteInline;
+      UserStateDatabase.debugWriteInline = true;
+      addTearDown(() => UserStateDatabase.debugWriteInline = previousInline);
       final original = buildLinkTargetReport();
       final service = DirectErrorReportService();
       await reportIo(tester, () async {

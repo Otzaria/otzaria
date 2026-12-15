@@ -215,6 +215,18 @@ void main() {
       expect(await store.countByKind('app'), 2);
     });
 
+    test('קריאה מחיבור הקריאה רואה כתיבות שעוד ממתינות בתור', () async {
+      final store = PendingReportStore(database: db);
+      final added = store.add('app', {'n': 1});
+      final cursor = store.writeFlushCursor('app', 7);
+      final listed = await store.listByKind('app');
+      expect(listed.single.id, await added);
+      expect(listed.single.payload, {'n': 1});
+      await cursor;
+      expect(await store.readFlushCursor('app'), 7);
+      expect(await store.findByRowId('app', listed.single.id), isNotNull);
+    });
+
     test('הוספה פר-שורה, רשימה לפי סוג, מחיקה לפי מזהה, קיצוץ', () async {
       final store = PendingReportStore(database: db);
       final first = await store.add('errors/pending', {'m': 1});

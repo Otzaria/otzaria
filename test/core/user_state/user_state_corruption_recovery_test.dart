@@ -190,6 +190,23 @@ void main() {
     expect(asideFiles(), isEmpty);
   });
 
+  test('שחזור ממתין לקריאה שפתוחה ב-isolate לפני העברת הקובץ', () async {
+    final seed = UserStateDatabase.openAt(path);
+    await PendingReportStore(database: seed).add('test', {'n': 1});
+    seed.close();
+    _corruptRootPage(path, 'lists');
+
+    db = UserStateDatabase.openAt(path);
+    await db!.database;
+    final opened = ReceivePort();
+    final read = db!.runOnReadConnection(_slowRead(opened.sendPort));
+    await opened.first;
+    await UserStateListStore(database: db).write('bookmarks', 'items', ['x']);
+
+    expect(await read, 1);
+    expect(asideFiles(), isNotEmpty);
+  });
+
   test('שחזור שומר את מזהי הדיווחים שכבר הוקצו', () async {
     final seed = UserStateDatabase.openAt(path);
     final reports = PendingReportStore(database: seed);
@@ -295,3 +312,13 @@ void _corruptRootPage(String path, String table) {
     }
   }, throwsA(isA<SqliteException>()));
 }
+
+/// מחזיק את הקובץ פתוח בחיבור הקריאה עד אחרי שהשחזור כבר התחיל.
+int Function(Database) _slowRead(SendPort opened) => (db) {
+  final count = firstIntValue(
+    db.select('SELECT COUNT(*) FROM pending_reports'),
+  );
+  opened.send(null);
+  sleep(const Duration(milliseconds: 500));
+  return count!;
+};
