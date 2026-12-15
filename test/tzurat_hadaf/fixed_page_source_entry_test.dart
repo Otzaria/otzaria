@@ -11,6 +11,7 @@ import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
@@ -19,6 +20,7 @@ import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/fixed_page_source_index.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_highlights.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
@@ -330,6 +332,115 @@ void main() {
     expect(location?.map.pageAt(10), 0);
     expect(location?.map.labelForPage(0), 'ביאור הפרק הראשון · page-one');
   });
+  test('a search result line split over pages lands on the page of its first match', () async {
+    final source = IndexedFixture({
+      'volume-a': {
+        'page-one': [span(11, rashi, 5, 10)],
+        'page-two': [span(11, rashi, 10, 10)],
+        'page-three': [span(11, rashi, 10, 20)],
+      },
+    });
+    final checked = <String>[];
+    Future<TalmudDafLocation?> locate(
+      int line,
+      Set<String> hits, {
+      DafSourceProtectionResolver? verifySource,
+    }) => locateTalmudDaf(
+      book(11, rashi),
+      line,
+      source,
+      verifySource: verifySource ?? verified,
+      landsOn: (page) {
+        checked.add(page.page);
+        return hits.contains(page.page);
+      },
+    );
+    expect(
+      (await locate(10, {'page-two', 'page-three'}))?.ref.stem,
+      'page-two',
+    );
+    expect(checked, ['page-one', 'page-two']);
+    expect((await locate(10, {'page-three'}))?.sourceLine, 10);
+    expect((await locate(10, {'page-three'}))?.ref.stem, 'page-three');
+    expect((await locate(10, {}))?.ref.stem, 'page-one');
+    checked.clear();
+    expect((await locate(7, {'page-three'}))?.ref.stem, 'page-one');
+    expect(checked, isEmpty);
+    final unverified = await locate(
+      10,
+      {'page-three'},
+      verifySource: (entry) async {
+        if (entry.lastLine == 20) throw StateError('Source changed');
+        return verified(entry);
+      },
+    );
+    expect(unverified?.ref.stem, 'page-one');
+  });
+  test(
+    'prev/next between two matches of one line lands on the page of each match',
+    () async {
+      final source = IndexedFixture({
+        'volume': {
+          'page-one': [span(11, rashi, 5, 10)],
+          'page-two': [span(11, rashi, 10, 20)],
+        },
+      });
+      // כל עמוד מחזיק חצי משורה 10, מעוגן למילה הראשונה שלו.
+      for (final (stem, text, first) in [
+        ('page-one', 'אלף בית גימל', 0),
+        ('page-two', 'דלת הא ווו', 3),
+      ]) {
+        final json = pageJson('volume', stem);
+        json['srcs'] = [
+          {'ref': 'רש"י', 'title': rashi, 'lineIndex': 10},
+        ];
+        final line = (json['els']! as List).single as Map<String, Object?>;
+        line['runs'] = [
+          [
+            text,
+            <String>[],
+            [0, first],
+          ],
+        ];
+        final key = DafSourceCoverage.pageKey('volume', stem);
+        final covered = source.records[key]!.single;
+        source.records[key] = [
+          DafCoveredRun(
+            0,
+            0,
+            DafSourceCoverage.textHash(text),
+            source: covered.source,
+          ),
+        ];
+        source.data[('volume', stem)] = DafPage.fromJson(json);
+      }
+      const stored = 'אָלֶף בֵּית גִּימֶל דָּלֶת הֵא וָוו';
+      final controller = DafHighlightController();
+      addTearDown(controller.dispose);
+      Future<String?> land(String match) async {
+        final clean = cleanLineForSearch(stored);
+        final fraction = matchFractionInLine(
+          stored,
+          match,
+          matchOffset: clean.indexOf(match),
+        );
+        final word = dafWordAtFraction(stored, fraction)!;
+        final location = await locateTalmudDaf(
+          book(11, rashi),
+          10,
+          source,
+          verifySource: verified,
+          landsOn: (page) =>
+              controller.landsOn(page, rashi, 10, [(word, word + 1)]),
+        );
+        return location?.ref.stem;
+      }
+
+      expect(await land('הא'), 'page-two');
+      expect(await land('בית'), 'page-one');
+      expect(await land('הא'), 'page-two');
+    },
+  );
   test('one source line split over pages selects first stable page and navigates between volumes', () async {
     final source = IndexedFixture({
       'volume-a': {

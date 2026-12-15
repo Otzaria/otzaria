@@ -68,6 +68,7 @@ void writeTestDb(
   String path,
   Map<String, List<String>> byTract, {
   Map<String, String>? meta,
+  Map<String, Object?> Function(String tract, String stem) page = pageJson,
 }) {
   final db = sq.sqlite3.open(path);
   try {
@@ -100,7 +101,7 @@ void writeTestDb(
           e.key,
           s,
           i,
-          Uint8List.fromList(utf8.encode(jsonEncode(pageJson(e.key, s)))),
+          Uint8List.fromList(utf8.encode(jsonEncode(page(e.key, s)))),
         ]);
       }
     }

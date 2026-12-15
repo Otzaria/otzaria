@@ -35,6 +35,7 @@ import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import 'daf_selection_actions.dart';
+import 'daf_highlights.dart';
 
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
@@ -76,6 +77,7 @@ class TalmudDafView extends StatelessWidget {
     this.divineNames,
     this.selectionHost,
     this.pageLabel,
+    this.highlights,
   }) : createBloc = null;
 
   /// עם bloc חיצוני (בדיקות, רתמת מדידה).
@@ -99,6 +101,7 @@ class TalmudDafView extends StatelessWidget {
     this.divineNames,
     this.selectionHost,
     this.pageLabel,
+    this.highlights,
   }) : dbPath = '',
        tract = '',
        initialStem = null;
@@ -127,6 +130,7 @@ class TalmudDafView extends StatelessWidget {
   final Future<String> Function(DafSelectionController)? copyText;
   final DafReaderCommands? commands;
   final DafSelectionHost? selectionHost;
+  final DafHighlightController? highlights;
 
   /// פרופיל התצוגה של גוף הספר; null מצייר את העמודים כפי שנשמרו.
   final TextDisplayProfile? textProfile;
@@ -174,6 +178,7 @@ class TalmudDafView extends StatelessWidget {
           divineNames: divineNames,
           selectionHost: selectionHost,
           pageLabel: pageLabel,
+          highlights: highlights,
           onPageChanged: onPageChanged,
         ),
       },
@@ -311,6 +316,7 @@ class TalmudDafPager extends StatefulWidget {
     this.divineNames,
     this.selectionHost,
     this.pageLabel,
+    this.highlights,
     this.onPageChanged,
   });
 
@@ -331,6 +337,7 @@ class TalmudDafPager extends StatefulWidget {
 
   /// כותרת העמוד ממפת המסכת (לתווית הנגישות), או null לפענוח מהגזע.
   final String? Function(DafPageRef ref)? pageLabel;
+  final DafHighlightController? highlights;
 
   final ValueChanged<TalmudDafRef>? onPageChanged;
 
@@ -475,6 +482,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _ready = context.read<TalmudDafBloc>().state as TalmudDafReady;
     selection = _createSelection(() => _cache);
     DivineNamesRepository.instance.generation.addListener(_namesCleared);
+    widget.highlights?.addListener(_highlightsChanged);
     if (Settings.isInitialized) {
       final saved = _preferenceKey == null
           ? null
@@ -685,6 +693,10 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
   }
 
+  void _highlightsChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _selectionChanged() {
     if (mounted) setState(() {});
     _sourceTimer?.cancel();
@@ -772,6 +784,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     widget.commands?.detachSelection(selection);
     widget.commands?.verifiedSources = null;
     selection.removeListener(_selectionChanged);
+    widget.highlights?.removeListener(_highlightsChanged);
     _discard(selection);
     _textCursor.dispose();
     _cacheOrNull?.removeListener(_prepared);
@@ -1553,6 +1566,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   }
 
   void _onTapUp(TapUpDetails details) {
+    final hit = _hit(details.globalPosition);
+    final page = hit == null ? null : _cache.peek(hit.$1);
+    if (hit != null &&
+        page != null &&
+        (widget.highlights?.tapped(page.page, hit.$2) ?? false)) {
+      return;
+    }
     if (details.kind == PointerDeviceKind.touch) {
       _begin(details.globalPosition);
       _finish();
@@ -2142,6 +2162,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         index: i,
         semanticsLabel: _pageLabel(_ready.pages[i]),
         selection: selection,
+        decorations: widget.highlights?.decorationsFor(page.page) ?? const [],
         viewport: _viewports[i],
         screenScale: _mode == DafBookLayout.single ? 1 : _scale,
         onHandleDrag: (point, anchor) {

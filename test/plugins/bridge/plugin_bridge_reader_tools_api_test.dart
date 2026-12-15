@@ -273,7 +273,7 @@ void main() {
       expect(data['highlights'], isTrue);
     });
 
-    test('צורת הדף הקבועה: בחירה ותפריט בטקסט, בלי הדגשות', () async {
+    test('צורת הדף הקבועה: בחירה, תפריט בטקסט והדגשות', () async {
       tabsBloc.currentState = TabsState(
         tabs: [_loadedTextTab(fixedPage: true, selectedText: 'שורה')],
         currentTabIndex: 0,
@@ -285,7 +285,7 @@ void main() {
         {},
       ) as Map<String, dynamic>;
       expect(data['surface'], 'fixedPage');
-      expect(data['highlights'], isFalse);
+      expect(data['highlights'], isTrue);
       expect(data['selection'], isTrue);
       expect(data['contextMenu'], ['mainText']);
       final selection = await adapter.execute(

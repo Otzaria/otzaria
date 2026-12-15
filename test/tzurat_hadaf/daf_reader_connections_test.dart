@@ -7,6 +7,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import '../helpers/memory_settings_cache.dart';
 
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
@@ -33,7 +34,6 @@ import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_dispatcher.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/view/reader_print_actions.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
@@ -53,7 +53,13 @@ import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_selection_sources.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_highlights.dart';
 
+import 'package:otzaria/text_book/utils/section_search_utils.dart';
+import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
+import 'package:otzaria/utils/file/native_sha256.dart';
+
+import '../support/search_engine_test_init.dart';
 import 'talmud_daf_test_support.dart';
 
 class FakeRepository extends Fake implements TextBookRepository {
@@ -980,4 +986,169 @@ void main() {
       dir.deleteSync(recursive: true);
     },
   );
+
+  testWidgets(
+    'search navigation lands on the page of the selected match; a plain jump does not',
+    (t) async {
+      if (!await tryInitSearchEngine()) {
+        return markTestSkipped(searchEngineSkipReason);
+      }
+      final dir = tempDir();
+      final path = '${dir.path}/landing.db';
+      // שורה 4 מתחלקת בין שני העמודים; העמודים בלי כתובות, כמו במסד האמיתי.
+      const halves = {'ב-א': 'אלף בית גימל', 'ב-ב': 'דלת הא ווו'};
+      writeTestDb(
+        path,
+        {'ברכות': halves.keys.toList()},
+        page: (tract, stem) {
+          final json = pageJson(tract, stem);
+          ((json['els']! as List).single as Map<String, Object?>)['runs'] = [
+            [halves[stem], <String>[]],
+          ];
+          return json;
+        },
+      );
+      final hash = await t.runAsync(() => sha256OfFileFast(path));
+      TalmudDafRepository.debugApprovedCoverage = {
+        hash!: DafSourceCoverage({
+          for (final MapEntry(key: stem, value: text) in halves.entries)
+            DafSourceCoverage.pageKey('ברכות', stem): [
+              DafCoveredRun(
+                0,
+                0,
+                DafSourceCoverage.textHash(text),
+                source: const DafCoveredSource(103, 'ברכות', 4, 4, 'test'),
+              ),
+            ],
+        }),
+      };
+      DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
+      final held = await t.runAsync(
+        () => TalmudDafRepository.acquire(
+          path,
+          decompressor: identityDecompressor,
+        ),
+      );
+      addTearDown(() {
+        TalmudDafRepository.debugApprovedCoverage = null;
+        DafOutputPolicy.debugResolve = null;
+      });
+      const stored = 'אָלֶף בֵּית גִּימֶל דָּלֶת הֵא וָוו';
+      final book = TextBook(
+        id: 103,
+        title: 'ברכות',
+        categoryPath: 'תלמוד בבלי/סדר זרעים',
+      );
+      final bloc = HostTextBloc(
+        TextBookLoaded.initial(
+          book: book,
+          index: 4,
+          showLeftPane: false,
+          splitView: false,
+        ).copyWith(
+          content: List.filled(6, '')..[4] = stored,
+          searchText: 'בית',
+          alternativeWords: const {
+            0: ['הא'],
+          },
+        ),
+        EmptyRepository(),
+      );
+      final settings = HostSettingsBloc();
+      final lines = LineScrollController();
+      addTearDown(bloc.close);
+      addTearDown(settings.close);
+      addTearDown(lines.dispose);
+      TalmudDafFontLoader.debugReset();
+      await t.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsBloc>.value(value: settings),
+            BlocProvider<TextBookBloc>.value(value: bloc),
+          ],
+          child: MaterialApp(
+            theme: theme(Brightness.light),
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: TalmudDafBookView(
+                  dbPath: path,
+                  book: book,
+                  textIndex: 4,
+                  lineCount: 6,
+                  lines: lines,
+                  tab: _NavTab(bloc, lines),
+                  openBookCallback: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      String? shown() {
+        final pager = find.byType(TalmudDafPager);
+        if (pager.evaluate().isEmpty) return null;
+        final state = t.element(pager).read<TalmudDafBloc>().state;
+        return state is TalmudDafReady ? state.current.stem : null;
+      }
+
+      Future<void> waitFor(String stem) async {
+        for (var i = 0; i < 60 && shown() != stem; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await t.pump();
+        }
+      }
+
+      await waitFor('ב-א');
+      expect(shown(), 'ב-א');
+      final clean = cleanLineForSearch(stored);
+      double at(String word) =>
+          matchFractionInLine(stored, word, matchOffset: clean.indexOf(word));
+      // מילות ההתאמה בגוון "נוכחי": הא היא מילה 4, בית מילה 1.
+      List<int?> current() {
+        final view = find.byType(TalmudDafView);
+        final palette = DafHighlightPalette.of(
+          Theme.of(t.element(view)).colorScheme,
+        );
+        return [
+          for (final mark
+              in t.widget<TalmudDafView>(view).highlights!.spec!.search)
+            if (mark.color == palette.searchCurrent) mark.wordStart,
+        ];
+      }
+
+      for (final (fraction, stem, words) in [
+        (at('הא'), 'ב-ב', [4]),
+        (0.0, 'ב-א', <int>[]),
+        (at('הא'), 'ב-ב', [4]),
+        (at('בית'), 'ב-א', [1]),
+      ]) {
+        unawaited(lines.scrollToLine(4, intraLineFraction: fraction));
+        await waitFor(stem);
+        expect(shown(), stem, reason: 'fraction $fraction');
+        for (var i = 0; i < 60 && "${current()}" != "$words"; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await t.pump();
+        }
+        expect(current(), words, reason: 'fraction $fraction');
+      }
+      await t.pumpWidget(const SizedBox());
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      await t.runAsync(() => held!.release());
+      dir.deleteSync(recursive: true);
+    },
+  );
+}
+
+class _NavTab extends HostTab {
+  _NavTab(super.bloc, this._lines);
+  final LineScrollController _lines;
+  @override
+  LineScrollController get lines => _lines;
 }
