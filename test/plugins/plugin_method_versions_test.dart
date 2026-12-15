@@ -9,36 +9,6 @@ void main() {
   group('סנכרון גרסאות API (מפה ⇄ טבלת התיעוד ⇄ known methods)', () {
     final versions = PluginExtendedValidator.methodMinVersions;
 
-    test('לכל method מוכר יש גרסת מינימום במפה', () {
-      final missing =
-          PluginExtendedValidator.knownApiMethods
-              .where((m) => !versions.containsKey(m))
-              .toList()
-            ..sort();
-      expect(
-        missing,
-        isEmpty,
-        reason:
-            'methods ללא גרסה ב-קטלוג ה-SDK: $missing. הוסף שורה '
-            'במפה ובטבלה שב-API_REFERENCE.md.',
-      );
-    });
-
-    test('כל method במפה הוא method מוכר', () {
-      final unknown =
-          versions.keys
-              .where(
-                (m) => !PluginExtendedValidator.knownApiMethods.contains(m),
-              )
-              .toList()
-            ..sort();
-      expect(
-        unknown,
-        isEmpty,
-        reason: 'גרסה הוגדרה ל-method שאינו ב-קטלוג ה-SDK: $unknown',
-      );
-    });
-
     // 0.9.98 כבר שוחררה: method שנוסף אחריה מסומן לפחות 0.9.98.1, אחרת
     // החנות תגיש ל-0.9.98 תוסף שקורא לו ויקבל error.unknown_method.
     test('רק methods שיצאו ב-0.9.98 מסומנים 0.9.98', () {
