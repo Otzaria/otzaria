@@ -644,6 +644,12 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('לימוד'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Tooltip && (w.message ?? '').startsWith('הושלם'),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('marking the last item stamps the date shown in the header', (
