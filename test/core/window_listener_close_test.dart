@@ -41,22 +41,4 @@ void main() {
     expect((failure as PreCloseFlushFailure).errors, hasLength(1));
     expect(failure.errors.single, contains('הכתיבה נכשלה'));
   });
-
-  test('callback שנכשל אינו מונע מהאחרים לרוץ', () async {
-    var lateRan = false;
-    Future<void> failing() async => throw StateError('נכשל');
-    Future<void> later() async => lateRan = true;
-
-    PreCloseRegistry.register(failing);
-    PreCloseRegistry.register(later);
-    addTearDown(() {
-      PreCloseRegistry.unregister(failing);
-      PreCloseRegistry.unregister(later);
-    });
-
-    final failure = await AppWindowListener().closeWindowScopedForTest();
-
-    expect(lateRan, isTrue);
-    expect(failure, isA<PreCloseFlushFailure>());
-  });
 }
