@@ -122,9 +122,9 @@ void main() {
           await gesture.up();
           await tester.pump();
 
-          final binding =
-              tester.state(find.byType(PluginSearchFieldActions))
-                  as PluginSearchFieldBinding;
+          final binding = tester.state(
+            find.byType(PluginSearchFieldActions),
+          ) as PluginSearchFieldBinding;
           final session = sessions.sessionFor(binding, 'voice', 'dictate')!;
           sessions.setFieldText('voice', session.id, 'שבת דף ג');
           expect(controller.text, 'שבת דף ג', reason: field.name);
