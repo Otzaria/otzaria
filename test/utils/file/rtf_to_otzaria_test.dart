@@ -215,7 +215,7 @@ void main() {
       );
       final out = rtfToText(bytes, 'ס');
       expect(out.split('\n').length, 2);
-      expect(out.split('\n')[1], isNotEmpty);
+      expect(out.split('\n')[1], 'שלום');
     });
 
     test(r"\'hh בלי הכרזת דף-קוד אינו מייצר ג'יבריש עברי", () {
