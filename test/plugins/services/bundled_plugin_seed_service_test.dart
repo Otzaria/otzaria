@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -462,9 +464,18 @@ void main() {
 
     test('במצב "ללא גישה לאינטרנט" אינו מותקן, בלי בקשת רשת', () async {
       await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+      var requests = 0;
 
-      final registered = await buildGatedService().seedPending();
+      // לקוח שתמיד עונה 200: רק בדיקת מצב ללא האינטרנט מונעת את ההתקנה.
+      final registered = await http.runWithClient(
+        () => buildGatedService().seedPending(),
+        () => MockClient((request) async {
+          requests++;
+          return http.Response('', 200);
+        }),
+      );
 
+      expect(requests, 0);
       expect(registered, isFalse);
       expect(repository.savedIds, isEmpty);
     });
