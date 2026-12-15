@@ -55,6 +55,7 @@ class _FakeEngine implements SearchEngine {
   List<SemanticVote>? votes;
   String? paginationSessionId;
   ResultsOrder? order;
+  List<BookLineRange>? lineRanges;
   bool? requestedLexicalCount;
   String? endedSession;
 
@@ -169,6 +170,7 @@ class _FakeEngine implements SearchEngine {
     this.votes = votes;
     this.paginationSessionId = paginationSessionId;
     this.order = order;
+    this.lineRanges = lineRanges;
     requestedLexicalCount = lexicalCount;
     searchToken = cancellation;
     await searchPause?.future;
@@ -538,6 +540,19 @@ void main() {
     expect(engine.requestedLexicalCount, isFalse);
     await adapter.endResultSession('local-session');
     expect(engine.endedSession, 'local-session');
+  });
+
+  test('צמצום לטווח שורות (כותרת בעץ הסינון, #2445) מגיע למנוע', () async {
+    const range = BookLineRange(filePath: 'id:7', start: 12, end: 40);
+    await adapter.search(
+      const SemanticSearchRequest(
+        query: 'שבת',
+        facets: ['/'],
+        lineRanges: [range],
+      ),
+      cancel: SemanticCancelHandle(),
+    );
+    expect(engine.lineRanges, [range]);
   });
 
   test('mapRanking ממפה את כל השדות, כולל ספרי היסוד', () {
