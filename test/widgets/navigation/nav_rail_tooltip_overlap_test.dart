@@ -1,14 +1,18 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/navigation/nav_rail_item.dart';
 
+import '../../support/golden_fonts.dart';
+
 void main() {
   // issue #7333: ב-Windows הטולטיפ של "חיפוש" (CTRL + SHIFT + F, כמה שורות
-  // ברוחב הסרגל) הסתיר את "עיון" שמעליו. בגופן הבדיקות כל תו רחב, ולכן
-  // קיצור קצר — גם הוא ישב על "עיון".
+  // ברוחב הסרגל) הסתיר את "עיון" שמעליו; בסרגל המצומצם הוא נשבר תו אחר תו.
+  // גופן אמיתי (Rubik בשם Segoe UI), כדי שהשבירה לשורות תהיה כמו באפליקציה.
+  setUpAll(loadGoldenFonts);
   for (final compact in [false, true]) {
     testWidgets(
       'טולטיפ הקיצור בסרגל אינו מכסה את הפריטים הסמוכים${compact ? ' (סרגל מצומצם)' : ''}',
@@ -46,7 +50,7 @@ void main() {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         item('עיון', 'CTRL + R'),
-                        item('חיפוש', 'F3'),
+                        item('חיפוש', _shortcut),
                         item('כלים', 'CTRL + M'),
                       ],
                     ),
@@ -72,26 +76,41 @@ void main() {
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
-        final message = find.text('F3');
+        final message = find.text(_shortcut);
         expect(message, findsOneWidget);
         // הבלון כולו — המיכל המעוצב שעוטף את הטקסט.
         final bubble = tester.getRect(
           find.ancestor(of: message, matching: find.byType(Container)).first,
         );
 
-        Rect itemRect(String label) =>
-            tester.getRect(find.widgetWithText(NavRailItem, label));
+        // השבירה לשורות היא לפי מילים, לא תו אחר תו.
+        final paragraph = tester.renderObject<RenderParagraph>(message);
+        for (final word in ['CTRL', 'SHIFT']) {
+          final start = _shortcut.indexOf(word);
+          final boxes = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: start, extentOffset: start + word.length),
+          );
+          expect(
+            boxes.map((b) => b.top).toSet(),
+            hasLength(1),
+            reason: '"$word" נשבר בין שורות בבלון $bubble',
+          );
+        }
 
-        expect(
-          bubble.overlaps(itemRect('עיון')),
-          isFalse,
-          reason: 'bubble $bubble מכסה את עיון ${itemRect('עיון')}',
-        );
-        expect(
-          bubble.overlaps(itemRect('כלים')),
-          isFalse,
-          reason: 'bubble $bubble מכסה את כלים ${itemRect('כלים')}',
-        );
+        // לא נוגע באייקון ובתווית של השכנים.
+        for (final label in ['עיון', 'כלים']) {
+          final item = find.widgetWithText(NavRailItem, label);
+          for (final part in [
+            find.descendant(of: item, matching: find.byType(IconButton)),
+            find.descendant(of: item, matching: find.text(label)),
+          ]) {
+            expect(
+              bubble.overlaps(tester.getRect(part)),
+              isFalse,
+              reason: 'bubble $bubble מכסה את $label ${tester.getRect(part)}',
+            );
+          }
+        }
 
         // הבלון יושב על הכפתור עצמו — לחיצה עדיין מגיעה אליו.
         await gesture.down(searchIcon);
@@ -103,3 +122,5 @@ void main() {
     );
   }
 }
+
+const _shortcut = 'CTRL + SHIFT + F';
