@@ -341,6 +341,18 @@ List<LinkAnchorSpan> linkAnchorSpans(Link link) => link.anchorSpans.isNotEmpty
 /// מספר התווים הגלויים של [html] — מוסכמת `line.charCount`.
 int visibleCharCount(String html) => _visibleOffsetAtRaw(html, html.length);
 
+/// [storedOffset] (תווים גלויים בשורה השמורה, כפי שהיא מוצגת) בשורה המלאה שבה
+/// נמדדים עוגני שורה עם הערות — ההיפך של [projectAnchorSpans]. null כשמיקום
+/// הערה אינו ידוע (charPos -1): אז עוגני השורה אינם מוצבים.
+int? fullLineOffset(int storedOffset, List<BookNote> notes) {
+  var offset = storedOffset;
+  for (final note in notes) {
+    if (note.charPos < 0) return null;
+    if (note.charPos <= storedOffset) offset += visibleCharCount(note.body);
+  }
+  return offset;
+}
+
 /// מקרין עוגנים מהשורה המלאה — השורה השמורה ובה גוף כל הערה מ-[notes], בתווים
 /// הגלויים שלו, במקום ה-charPos שלה — לשורה השמורה ([note] null) או לגוף ההערה
 /// ה-[note] (מיקום ב-[notes]). עוגן-נקודה בתוך גוף שייך לגוף ובקצהו לשורה;

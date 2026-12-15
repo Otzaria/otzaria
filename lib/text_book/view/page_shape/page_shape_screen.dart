@@ -25,7 +25,7 @@ import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_se
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/commentary_sync_helper.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart'
-    show visibleCharCount;
+    show fullLineOffset, visibleCharCount;
 import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_pane_sizes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_notes_column.dart';
@@ -2680,10 +2680,12 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   /// ארוכה עם סמני עוגן המפרש ילך לפי הסמן שכבר נקרא (#7015). null כשנבחרה
   /// שורה, כשאין בשורה סמנים, או כשהקו אינו עובר בה (למשל עובר בכותרת).
   int? _markerOffset(TextBookLoaded state, int logicalIndex) {
-    // בטור מפרש-על העוגנים נמדדים בטקסט המפרש, לא בשורת הראשי.
+    // בטור מפרש-על העוגנים נמדדים בטקסט המפרש, לא בשורת הראשי; במהדורה
+    // חלופית הם ממופים לנוסח הראשי, ולכן אינם מוצגים בה.
     if (state.selectedIndex != null ||
         _isNotesColumn ||
         _superLinks != null ||
+        state.book.versionTitle != null ||
         !_syncIndex.hasMarkersOn(logicalIndex) ||
         logicalIndex >= state.content.length) {
       return null;
@@ -2695,7 +2697,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       _measuredLine = line;
       _measuredLineLength = visibleCharCount(line);
     }
-    return (point.intraLineFraction * _measuredLineLength).floor();
+    return fullLineOffset(
+      (point.intraLineFraction * _measuredLineLength).floor(),
+      state.bookNotes.notesAt(logicalIndex),
+    );
   }
 
   int? _resolveInitialCommentaryTargetIndex(TextBookLoaded state) {

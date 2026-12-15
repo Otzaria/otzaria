@@ -120,6 +120,29 @@ void main() {
   // השורה המלאה: "אב" + "1" + [גוף "גד" ב-3..5] + "הו" + [גוף "זחט" ב-7..10] + "יכ".
   final notes = [_note(0, 3, 'ג<b>ד</b>', marker: '1'), _note(1, 5, 'זחט')];
 
+  group('fullLineOffset (#7015)', () {
+    test('בלי הערות — האופסט כמות שהוא', () {
+      expect(fullLineOffset(4, const []), 4);
+    });
+
+    test('סמן שמוצג במקום X נחשב כנקרא כשהקורא ב-X, ולא לפני', () {
+      // עוגני השורה נמדדים בשורה המלאה; הקורא נמדד בשורה השמורה שמוצגת.
+      for (final full in [1, 3, 5, 11]) {
+        final shown = projectAnchorSpans([
+          LinkAnchorSpan(start: full),
+        ], notes).single.start;
+        expect(fullLineOffset(shown, notes), greaterThanOrEqualTo(full));
+        if (shown > 0) {
+          expect(fullLineOffset(shown - 1, notes), lessThan(full));
+        }
+      }
+    });
+
+    test('מיקום הערה לא ידוע — העוגנים אינם מוצבים, ואין אופסט', () {
+      expect(fullLineOffset(4, [_note(0, -1, 'אב')]), isNull);
+    });
+  });
+
   group('projectAnchorSpans', () {
     test('בלי הערות — העוגן כמות שהוא, ואין חלק בהערה', () {
       final spans = [_range(1, 4)];
