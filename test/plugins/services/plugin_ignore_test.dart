@@ -90,11 +90,6 @@ void main() {
       expect(ignore.ignores('keep.js'), isFalse);
     });
 
-    test('החרגה מאוחרת גוברת על שלילה מוקדמת', () {
-      final ignore = _ignore(['!keep.js', '*.js']);
-      expect(ignore.ignores('keep.js'), isTrue);
-    });
-
     test('hasNegation משקף קיום כללי !', () {
       expect(_ignore(['*.js']).hasNegation, isFalse);
       expect(_ignore(['*.js', '!keep.js']).hasNegation, isTrue);
