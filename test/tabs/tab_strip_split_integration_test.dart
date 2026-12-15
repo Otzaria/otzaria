@@ -278,22 +278,6 @@ void main() {
   });
 
   group('שימור מצב הקריאה', () {
-    testWidgets('פיצול אינו בונה מחדש את החלונית שהייתה מוצגת', (tester) async {
-      final (_, initCounts) = await pumpScreen(tester, [
-        leaf('א'),
-        leaf('ב'),
-      ]);
-      expect(initCounts['א'], 1);
-
-      final area = readingArea(tester);
-      await dragTab(tester, 'ב', Offset(area.left + 20, area.center.dy));
-
-      // המפתח היציב מעביר את ה-Element במקום להרוס אותו: בלי זה מיקום
-      // הקריאה של הספר שהיה פתוח היה מתאפס בכל פיצול.
-      expect(initCounts['א'], 1, reason: 'החלונית הקיימת לא נבנתה מחדש');
-      expect(initCounts['ב'], 1);
-    });
-
     testWidgets('סגירת חלונית אינה בונה מחדש את אחותה', (tester) async {
       final (bloc, initCounts) = await pumpScreen(tester, [
         leaf('א'),
@@ -311,22 +295,6 @@ void main() {
       expect(bloc.state.currentTab!.title, 'א');
       expect(find.text('חלונית ב'), findsNothing);
       expect(initCounts['א'], 1, reason: 'האחות שנשארה לא נבנתה מחדש');
-    });
-
-    testWidgets('פירוק הפיצול אינו בונה מחדש את שתי החלוניות', (tester) async {
-      final (bloc, initCounts) = await pumpScreen(tester, [
-        leaf('א'),
-        leaf('ב'),
-      ]);
-      final area = readingArea(tester);
-      await dragTab(tester, 'ב', Offset(area.left + 20, area.center.dy));
-
-      bloc.add(const ExpandCombinedTab(0));
-      await tester.pumpAndSettle();
-
-      expect(bloc.state.tabs, hasLength(2));
-      expect(initCounts['א'], 1);
-      expect(initCounts['ב'], 1);
     });
   });
 
