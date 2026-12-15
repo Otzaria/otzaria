@@ -399,8 +399,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
   /// בשונה מ-[_contentKey] שגדל עם הכרטיסיות וזז עם הגלילה.
   final GlobalKey _viewportKey = GlobalKey();
 
-  /// ב-RTL הכרטיסיה הראשונה יושבת בימין, ולכן המרחק נמדד מהקצה הימני. בציר
-  /// אנכי אין היפוך: הכרטיסיה הראשונה למעלה בשתי הכיווניות.
   /// גבולות הרצועה במסך, שהגרירה נשארת בתוכם עד שהיא נמשכת החוצה.
   Rect? _tearOutBounds() {
     final box = _viewportKey.currentContext?.findRenderObject() as RenderBox?;
@@ -408,6 +406,8 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
+  /// ב-RTL הכרטיסיה הראשונה יושבת בימין, ולכן המרחק נמדד מהקצה הימני. בציר
+  /// אנכי אין היפוך: הכרטיסיה הראשונה למעלה בשתי הכיווניות.
   bool get _flipsForRtl =>
       !widget.isVertical && Directionality.of(context) == TextDirection.rtl;
 
