@@ -85,12 +85,14 @@ Set<(int, String)> readIntegratedSourceBooks(String path) {
     // ספר מהמתכון שאינו מופיע באף עמוד אינו נחשב, ולכן לא די ב-fixed_page_dependency.
     return {
       for (final row in db.select('''
+        WITH ready AS MATERIALIZED (
+          SELECT e.id FROM fixed_page_edition e WHERE $_readyEdition
+        )
         SELECT DISTINCT json_extract(c.value,'\$.source.bookId') AS bookId,
           json_extract(c.value,'\$.source.title') AS title
-        FROM fixed_page_edition e
+        FROM ready e
         JOIN fixed_page_page p ON p.editionId=e.id, json_each(p.coverageJson) c
-        WHERE $_readyEdition
-          AND json_type(c.value,'\$.source.bookId')='integer'
+        WHERE json_type(c.value,'\$.source.bookId')='integer'
           AND json_type(c.value,'\$.source.title')='text'
       '''))
         (row['bookId'] as int, row['title'] as String),

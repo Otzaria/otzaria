@@ -284,6 +284,39 @@ void main() {
       expect(books, fromIndex());
     });
 
+    test('a run without a source and a stale edition add nothing', () {
+      final coverage = fixture.coverage()
+        ..add({
+          'element': 0,
+          'run': 99,
+          'textSha256': 'unrestricted',
+          'reviewedUnrestricted': true,
+          'source': null,
+        });
+      fixture.db.execute('UPDATE fixed_page_page SET coverageJson=?', [
+        jsonEncode(coverage),
+      ]);
+      fixture.db.execute(
+        "INSERT INTO book VALUES(104,'ספר במהדורה מיושנת',1040)",
+      );
+      fixture.db.execute(
+        "INSERT INTO fixed_page_edition VALUES('stale','stale',1,'{}','new','old')",
+      );
+      fixture.db.execute(
+        "INSERT INTO fixed_page_page VALUES('stale','כרך','א',0,'{}','x',?)",
+        [
+          jsonEncode([
+            {
+              'source': {'bookId': 104, 'title': 'ספר במהדורה מיושנת'},
+            },
+          ]),
+        ],
+      );
+      expect(readIntegratedSourceBooks(fixture.path), {
+        for (final source in integratedTestSources) (source.$1, source.$2),
+      });
+    });
+
     test('a stale edition or a library without editions has none', () {
       fixture.db.execute('UPDATE fixed_page_edition SET builtInputHash=NULL');
       expect(readIntegratedSourceBooks(fixture.path), isEmpty);
