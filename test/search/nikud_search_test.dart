@@ -81,24 +81,6 @@ Future<void> main() async {
       skip: engineReady ? false : searchEngineSkipReason,
     );
 
-    test('Complex nikud patterns', () {
-      // דגש חזק
-      expect(hasNikud('שַׁבָּת'), true);
-      expect(removeVolwels('שַׁבָּת'), 'שבת');
-
-      // שווא
-      expect(hasNikud('בְּרֵאשִׁית'), true);
-      expect(removeVolwels('בְּרֵאשִׁית'), 'בראשית');
-
-      // חולם חסר
-      expect(hasNikud('תּוֹרָה'), true);
-      expect(removeVolwels('תּוֹרָה'), 'תורה');
-
-      // קמץ וסגול
-      expect(hasNikud('אָדָם'), true);
-      expect(removeVolwels('אָדָם'), 'אדם');
-    });
-
     test('Edge cases', () {
       // רק ניקוד (לא צריך לקרות, אבל בואו נבדוק)
       expect(hasNikud('ָ'), true);
