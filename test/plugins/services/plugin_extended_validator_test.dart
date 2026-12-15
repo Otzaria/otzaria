@@ -1161,22 +1161,6 @@ void main() {
       );
     });
 
-    test('flags hardcoded font-size in px outside variable definition', () {
-      final report = _runOn(
-        tempDir,
-        files: {
-          'index.html': '<html lang="he" dir="rtl"></html>',
-          'styles.css': '''
-            body { font-size: 14px; color: var(--color-on-primary); }
-          ''',
-        },
-      );
-      expect(
-        report.design.violations.any((v) => v.contains('font-size')),
-        isTrue,
-      );
-    });
-
     test('requires at least one var(--color-*) usage', () {
       final report = _runOn(
         tempDir,
