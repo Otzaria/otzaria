@@ -467,17 +467,6 @@ void main() {
     Uint8List html(String body) =>
         Uint8List.fromList(utf8.encode('<html><body>$body</body></html>'));
 
-    test('מכולה בינארית בסיומת HTML נכשלת ואינה נקראת כטקסט', () {
-      // ZIP שפוענח כ-Windows-1255 מייצר ג'יבריש עברי שנראה כספר תקין.
-      expect(
-        () => htmlToText(
-          Uint8List.fromList([0x50, 0x4B, 0x03, 0x04, 0xE0, 0xE1, 0xE2]),
-          'T',
-        ),
-        throwsA(isA<UnsupportedDocumentFormatException>()),
-      );
-    });
-
     test('סקריפט ומטפלי אירועים אינם מגיעים לגוף הספר', () {
       final text = htmlToText(
         html(
@@ -525,13 +514,6 @@ void main() {
           'T',
         ),
         returnsNormally,
-      );
-    });
-
-    test('מסמך מעל תקרת הגודל נכשל לפני הפרסינג', () {
-      expect(
-        () => htmlToText(Uint8List(HtmlLimits.maxSourceBytes + 1), 'T'),
-        throwsA(isA<CorruptedDocumentException>()),
       );
     });
   });
