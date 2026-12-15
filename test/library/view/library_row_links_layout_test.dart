@@ -74,4 +74,33 @@ void main() {
     expect(cut, hasLength(1));
     expect(cut.single, endsWith('מסכת חולין'));
   });
+
+  // issue #7392: מקטע נשאר שלם רק כשאחריו נשאר מקום להתחלת ההמשך ולשלוש
+  // הנקודות. אחרת השורה מסתיימת בפסיק שאחריו כמעט כלום.
+  testWidgets('הטקסט שנקטע מציג לפחות את תחילתו ושלוש נקודות בכל רוחב', (
+    tester,
+  ) async {
+    const texts = ['תלמוד בבלי', 'אחרונים', 'סדר קדשים', 'מסכת חולין'];
+    for (var width = 130.0; width <= 300; width += 2) {
+      await pumpLinks(tester, texts, width: width);
+      expect(tester.takeException(), isNull);
+      for (final paragraph in tester.renderObjectList<RenderParagraph>(
+        find.byType(RichText),
+      )) {
+        if (!paragraph.didExceedMaxLines) continue;
+        final text = paragraph.text.toPlainText();
+        final painter = TextPainter(
+          text: TextSpan(text: '${text[0]}…', style: style),
+          textDirection: TextDirection.rtl,
+        )..layout();
+        final minimum = painter.width;
+        painter.dispose();
+        expect(
+          paragraph.size.width,
+          greaterThanOrEqualTo(minimum),
+          reason: 'רוחב $width: "$text"',
+        );
+      }
+    }
+  });
 }
