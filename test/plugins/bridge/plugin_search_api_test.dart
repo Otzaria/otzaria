@@ -7,6 +7,15 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 import '../../support/search_engine_test_init.dart';
 
+/// דחיית קלט: חריגה עם קוד `error.invalid_params` (ולא כל חריגה אחרת).
+final Matcher _invalidParams = throwsA(
+  isA<Exception>().having(
+    (e) => e.toString(),
+    'message',
+    contains('error.invalid_params'),
+  ),
+);
+
 Future<void> main() async {
   // validateAgainstQuery מפצל את השאילתה דרך מנוע ה-Rust; הבדיקות שלו
   // מדולגות כשאין build נייטיבי זמין.
@@ -103,7 +112,7 @@ Future<void> main() async {
         ]) {
           expect(
             () => PluginSearchRequest.fromArgs(args),
-            throwsA(isA<Exception>()),
+            _invalidParams,
           );
         }
       },
@@ -113,7 +122,7 @@ Future<void> main() async {
     test('regex חייב להיות בוליאני (issue #5516)', () {
       expect(
         () => PluginSearchRequest.fromArgs({'query': 'א', 'regex': 'true'}),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
 
@@ -152,7 +161,7 @@ Future<void> main() async {
 
       expect(
         () => PluginSearchRequest.fromArgs({'query': 'א', 'offset': -1}),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
 
@@ -221,7 +230,7 @@ Future<void> main() async {
 
       expect(
         () => PluginSearchRequest.fromArgs(withSpacing({'first': '2'})),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
       // זוג לא-סמוך: המנוע היה מחיל את הערך על מרווחים אחרים בשקט.
       expect(
@@ -236,7 +245,7 @@ Future<void> main() async {
       );
       expect(
         () => PluginSearchRequest.fromArgs(withSpacing({'0-1': '-1'})),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
       expect(
         PluginSearchRequest.fromArgs(withSpacing({'1-2': '3'})).customSpacing,
@@ -248,7 +257,7 @@ Future<void> main() async {
       for (final limit in [1.9, double.nan, double.infinity]) {
         expect(
           () => PluginSearchRequest.fromArgs({'query': 'א', 'limit': limit}),
-          throwsA(isA<Exception>()),
+          _invalidParams,
           reason: 'limit=$limit',
         );
       }
@@ -261,7 +270,7 @@ Future<void> main() async {
           'mode': 'advanced',
           'distance': -1,
         }),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
 
@@ -272,7 +281,7 @@ Future<void> main() async {
           'mode': 'fuzzy',
           'distance': PluginSearchApi.fuzzyMaxDistance + 1,
         }),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
 
@@ -282,7 +291,7 @@ Future<void> main() async {
           'query': 'א ב',
           'wordMatchCount': 1,
         }),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
 
       final request = PluginSearchRequest.fromArgs({
@@ -389,7 +398,7 @@ Future<void> main() async {
       ]) {
         expect(
           () => PluginSearchRequest.fromArgs(args),
-          throwsA(isA<Exception>()),
+          _invalidParams,
           reason: '$args',
         );
       }
@@ -431,7 +440,7 @@ Future<void> main() async {
           'mode': 'fuzzy',
           'options': {'חלק ממילה': true},
         }),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
 
       expect(
@@ -563,7 +572,7 @@ Future<void> main() async {
           },
         });
 
-        expect(request.validateAgainstQuery, throwsA(isA<Exception>()));
+        expect(request.validateAgainstQuery, _invalidParams);
       },
       skip: engineReady ? false : searchEngineSkipReason,
     );
@@ -655,7 +664,7 @@ Future<void> main() async {
               {'bookUid': uid},
             ],
           }, findBook: noBook),
-          throwsA(isA<Exception>()),
+          _invalidParams,
         );
         expect(
           PluginSearchApi.resolveFacets({
@@ -679,7 +688,7 @@ Future<void> main() async {
               {'bookUid': 'id:7', ...legacy},
             ],
           }, findBook: (_) => fail('invalid identity reached the resolver')),
-          throwsA(isA<Exception>()),
+          _invalidParams,
         );
       }
     });
@@ -706,7 +715,7 @@ Future<void> main() async {
         () => PluginSearchApi.resolveFacets({
           'eras': ['תקופה מומצאת'],
         }, findBook: noBook),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
 
       // היקף ממדי בלבד חייב לכלול גם את שורש הקטגוריות, אחרת קבוצת
@@ -729,7 +738,7 @@ Future<void> main() async {
         () => PluginSearchApi.resolveFacets({
           'facets': ['תנך'],
         }, findBook: noBook),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
   });
@@ -797,7 +806,7 @@ Future<void> main() async {
           'mode': 'exact',
           'negativeQuery': 'גוי',
         }, query: 'שבת'),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
 
