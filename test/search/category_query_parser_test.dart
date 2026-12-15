@@ -281,9 +281,10 @@ void main() {
     });
 
     test('@ספר — מוצא את ה-facet של הספר', () {
+      final book = TextBook(title: 'בראשית');
       final library = Library(
         categories: [
-          _category('תורה', [TextBook(title: 'בראשית')]),
+          _category('תורה', [book]),
         ],
       );
 
@@ -291,8 +292,8 @@ void main() {
 
       expect(parsed.query, 'שלום');
       expect(parsed.categoryFound, isTrue);
-      // ה-facet של ספר כולל את המפתח הייחודי של הספר בסוף הנתיב.
-      expect(parsed.facets!.single, contains('בראשית'));
+      // ה-facet של ספר כולל את נתיב הקטגוריה ואת המפתח הייחודי של הספר.
+      expect(parsed.facets, [facetOf(book)]);
     });
 
     test('@שם שלא קיים — token קיים אך אין התאמה', () {
@@ -310,9 +311,11 @@ void main() {
     });
 
     test('כמה @ — מאחד את ה-facets של כל הספרים', () {
+      final rashi = TextBook(title: 'רשי');
+      final ramban = TextBook(title: 'רמבן');
       final library = Library(
         categories: [
-          _category('תורה', [TextBook(title: 'רשי'), TextBook(title: 'רמבן')]),
+          _category('תורה', [rashi, ramban]),
         ],
       );
 
@@ -321,7 +324,7 @@ void main() {
       expect(parsed.query, 'ערבך ערבא');
       expect(parsed.hasCategoryToken, isTrue);
       expect(parsed.categoryFound, isTrue);
-      expect(parsed.facets!.length, 2);
+      expect(parsed.facets, [facetOf(ramban), facetOf(rashi)]);
     });
 
     test('כמה @ — שם אחד לא קיים מדווח ב-notFoundNames', () {
