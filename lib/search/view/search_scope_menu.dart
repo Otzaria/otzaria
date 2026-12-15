@@ -73,6 +73,9 @@ class SearchScopeMenuButton extends StatefulWidget {
 class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
   final GlobalKey _anchorKey = GlobalKey();
   final OverlayPortalController _portal = OverlayPortalController();
+
+  /// האם התפריט היה פתוח בלחיצת הכפתור האחרונה על השדה (ראו [_onFieldTap]).
+  bool _openAtPointerDown = false;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _fieldFocus = FocusNode();
   final GlobalKey<_ScopeMenuPanelState> _panelKey = GlobalKey();
@@ -235,13 +238,14 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
     setState(() {});
   }
 
-  /// לחיצה על השדה או על ▾ כשהתפריט פתוח סוגרת אותו, כמו תפריט נפתח רגיל;
-  /// כשיש טקסט סינון הלחיצה רק ממקמת את הסמן. השדה שומר על הפוקוס, ולכן
-  /// לחיצה נוספת פותחת שוב כאן ולא דרך _onFocusChanged. בלחיצה הראשונה
-  /// הפוקוס עוד לא הגיע (הוא מתעדכן אחרי onTap), והפתיחה נשארת ל-_onFocusChanged.
+  /// לחיצה על השדה או על ▾ כשהתפריט היה פתוח כבר בלחיצת הכפתור סוגרת אותו,
+  /// כמו תפריט נפתח רגיל; כשיש טקסט סינון הלחיצה רק ממקמת את הסמן. ב-Windows
+  /// וב-Linux השדה מקבל פוקוס כבר בלחיצת הכפתור (והתפריט נפתח ב-_onFocusChanged
+  /// לפני onTap), ולכן ההחלטה לפי מצב התפריט ב-[_openAtPointerDown]. השדה שומר
+  /// על הפוקוס, ולכן לחיצה נוספת פותחת שוב כאן ולא דרך _onFocusChanged.
   void _onFieldTap() {
     if (_portal.isShowing) {
-      if (_searchController.text.isEmpty) _portal.hide();
+      if (_openAtPointerDown && _searchController.text.isEmpty) _portal.hide();
     } else if (_fieldFocus.hasFocus && _library != null) {
       _portal.show();
     }
@@ -410,42 +414,45 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
       child: Focus(
         canRequestFocus: false,
         onKeyEvent: _handleFieldKey,
-        child: RtlTextField(
-          controller: _searchController,
-          focusNode: _fieldFocus,
-          onTap: _onFieldTap,
-          enabled: enabled,
-          style: const TextStyle(fontSize: 14),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: colorScheme.surfaceContainerHigh,
-            hintText: context.settingsText('חפש ספר או מחבר...'),
-            hintStyle: TextStyle(
-              fontSize: 14,
-              color: colorScheme.onSurfaceVariant,
+        child: Listener(
+          onPointerDown: (_) => _openAtPointerDown = _portal.isShowing,
+          child: RtlTextField(
+            controller: _searchController,
+            focusNode: _fieldFocus,
+            onTap: _onFieldTap,
+            enabled: enabled,
+            style: const TextStyle(fontSize: 14),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: colorScheme.surfaceContainerHigh,
+              hintText: context.settingsText('חפש ספר או מחבר...'),
+              hintStyle: TextStyle(
+                fontSize: 14,
+                color: colorScheme.onSurfaceVariant,
+              ),
+              prefixIcon: Icon(
+                FluentIcons.filter_24_regular,
+                size: 20,
+                color: colorScheme.onSurfaceVariant,
+              ),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? OtzariaSearchClearButton(controller: _searchController)
+                  : Icon(
+                      FluentIcons.chevron_down_16_regular,
+                      size: 16,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+              border: OutlineInputBorder(
+                borderRadius: AppTokens.borderRadiusAll,
+                borderSide: BorderSide(color: colorScheme.outlineVariant),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: AppTokens.borderRadiusAll,
+                borderSide: BorderSide(color: colorScheme.outlineVariant),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
-            prefixIcon: Icon(
-              FluentIcons.filter_24_regular,
-              size: 20,
-              color: colorScheme.onSurfaceVariant,
-            ),
-            suffixIcon: _searchController.text.isNotEmpty
-                ? OtzariaSearchClearButton(controller: _searchController)
-                : Icon(
-                    FluentIcons.chevron_down_16_regular,
-                    size: 16,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-            border: OutlineInputBorder(
-              borderRadius: AppTokens.borderRadiusAll,
-              borderSide: BorderSide(color: colorScheme.outlineVariant),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: AppTokens.borderRadiusAll,
-              borderSide: BorderSide(color: colorScheme.outlineVariant),
-            ),
-            contentPadding: const EdgeInsets.symmetric(vertical: 12),
           ),
         ),
       ),
