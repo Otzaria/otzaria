@@ -140,6 +140,38 @@ void main() {
     expect(book.author, book.authors.join(', '));
   });
 
+  test('מסד בלי book.leadsShelf: אף ספר אינו מוביל (#6232)', () async {
+    await openLibrary(SeforimFixtureVariant.full);
+    final books = (await provider.buildLibraryCatalog(
+      {},
+      libraryPath,
+    )).getAllBooks();
+    expect(books, isNotEmpty);
+    expect(books.where((book) => book.leadsShelf), isEmpty);
+  });
+
+  test('book.leadsShelf מהמסד מגיע לספר בקטלוג (#6232)', () async {
+    await openLibrary(
+      SeforimFixtureVariant.full,
+      populate: (db) {
+        db.execute(
+          'ALTER TABLE book ADD COLUMN leadsShelf INTEGER NOT NULL DEFAULT 0',
+        );
+        db.execute('UPDATE book SET leadsShelf = 1 WHERE id = ?', [
+          SeforimFixtureIds.bereshitId,
+        ]);
+      },
+    );
+    final books = (await provider.buildLibraryCatalog(
+      {},
+      libraryPath,
+    )).getAllBooks();
+    expect(
+      books.where((book) => book.leadsShelf).map((book) => book.id),
+      [SeforimFixtureIds.bereshitId],
+    );
+  });
+
   test('השהיית קריאות אינה מפעילה שאילתת קטלוג על החיבור הראשי', () async {
     await openLibrary(SeforimFixtureVariant.full);
     final db = await provider.sqliteProvider.repository!.database.database;

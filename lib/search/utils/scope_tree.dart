@@ -3,6 +3,7 @@ import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/library/models/catalog_order.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/models/shelf_order.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/find_match_utils.dart';
@@ -88,10 +89,12 @@ class ScopeTree {
     final nodesByFacet = <String, ScopeNode>{};
 
     ScopeNode buildCategoryNode(Category category) {
-      final (categories, books) = _sortedContents(category);
+      final shelf = _sortedContents(category);
       return _categoryNode(category, nodesByFacet, [
-        for (final subCategory in categories) buildCategoryNode(subCategory),
-        for (final book in books) _bookNode(book),
+        for (final book in shelf.leadingBooks) _bookNode(book),
+        for (final subCategory in shelf.subCategories)
+          buildCategoryNode(subCategory),
+        for (final book in shelf.trailingBooks) _bookNode(book),
       ]);
     }
 
@@ -108,14 +111,21 @@ class ScopeTree {
     bool batchDone() => ++processedNodes % batchSize == 0;
 
     Future<ScopeNode> buildCategoryNode(Category category) async {
-      final (categories, books) = _sortedContents(category);
+      final shelf = _sortedContents(category);
       final children = <ScopeNode>[];
-      for (final subCategory in categories) {
-        children.add(await buildCategoryNode(subCategory));
-      }
-      for (final book in books) {
+      Future<void> addBook(Book book) async {
         children.add(_bookNode(book));
         if (batchDone()) await Future<void>.delayed(Duration.zero);
+      }
+
+      for (final book in shelf.leadingBooks) {
+        await addBook(book);
+      }
+      for (final subCategory in shelf.subCategories) {
+        children.add(await buildCategoryNode(subCategory));
+      }
+      for (final book in shelf.trailingBooks) {
+        await addBook(book);
       }
       final node = _categoryNode(category, nodesByFacet, children);
       if (batchDone()) await Future<void>.delayed(Duration.zero);
@@ -140,8 +150,8 @@ class ScopeTree {
         a,
       ).compareTo(SearchCatalogueOrderHelper.normalizeOrder(b));
 
-  /// תת-הקטגוריות והספרים של [category], כל אחד בסדר הקטלוג.
-  static (List<Category>, List<Book>) _sortedContents(Category category) => (
+  /// תת-הקטגוריות והספרים של [category], כל אחד בסדר הקטלוג, בסדר המדף.
+  static ShelfOrder _sortedContents(Category category) => shelfOrder(
     category.subCategories.toList()..sort((a, b) {
       final byOrder = _byOrder(a.order, b.order);
       return byOrder != 0 ? byOrder : a.title.compareTo(b.title);

@@ -502,6 +502,43 @@ void main() {
     });
   });
 
+  group('ScopeTree — ספר מוביל לפני תתי-התיקיות (#6232)', () {
+    Library shelfLibrary({bool leads = true}) => _lib([
+      _mkCat(
+        'חובות הלבבות',
+        children: [
+          _mkCat('מפרשים', books: [TextBook(title: 'מרפא לנפש')]),
+        ],
+        books: [
+          TextBook(title: 'ספר אחר', order: 1),
+          TextBook(title: 'חובות הלבבות', order: 2, leadsShelf: leads),
+        ],
+      ),
+    ]);
+
+    List<String> childTitles(ScopeTree tree) =>
+        tree.rootNodes.single.children.map((n) => n.title).toList();
+
+    test('בנייה סינכרונית ואסינכרונית: המוביל, התיקיות, שאר הספרים', () async {
+      const expected = ['חובות הלבבות', 'מפרשים', 'ספר אחר'];
+      expect(childTitles(ScopeTree.fromLibrary(shelfLibrary())), expected);
+      expect(
+        childTitles(
+          await ScopeTree.fromLibraryAsync(shelfLibrary(), batchSize: 1),
+        ),
+        expected,
+      );
+    });
+
+    test('בלי ספר מוביל: תיקיות ואז ספרים, כמו קודם', () {
+      expect(childTitles(ScopeTree.fromLibrary(shelfLibrary(leads: false))), [
+        'מפרשים',
+        'ספר אחר',
+        'חובות הלבבות',
+      ]);
+    });
+  });
+
   group('ScopeTree — ניווט אקורדיון וקיפול ילד-יחיד', () {
     late ScopeTree t;
     late String bookAFacet;
