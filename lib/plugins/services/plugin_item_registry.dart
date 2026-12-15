@@ -28,6 +28,11 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
   /// סגירת המופע, כדי שפתיחה וסגירה של תוסף לא יערבבו את סדר הפקדים.
   final Map<(String, String), int> _positions = {};
 
+  /// קובע ל-(pluginId, itemId) מקום בסוף הסדר אם עוד אין לו.
+  @protected
+  void rememberPosition(String pluginId, String itemId) =>
+      _positions.putIfAbsent((pluginId, itemId), () => _positions.length);
+
   @protected
   Exception exception(String code, String message);
   @protected
@@ -70,7 +75,7 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
     T item, {
     String instanceId = PluginInstanceIds.pluginLevel,
   }) {
-    _positions.putIfAbsent((pluginId, item.id), () => _positions.length);
+    rememberPosition(pluginId, item.id);
     final list = items.putIfAbsent(_key(pluginId, instanceId), () => []);
     final index = list.indexWhere((existing) => existing.id == item.id);
     if (index >= 0) {
@@ -153,7 +158,7 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
       final pluginId = entry.key.pluginId;
       for (final item in entry.value) {
         final dedupeKey = (pluginId, item.id);
-        _positions.putIfAbsent(dedupeKey, () => _positions.length);
+        rememberPosition(pluginId, item.id);
         if (!(evaluator?.isVisible(pluginId, item.when) ?? true)) continue;
         if (!deduped.containsKey(dedupeKey) ||
             entry.key.instanceId != PluginInstanceIds.pluginLevel) {
