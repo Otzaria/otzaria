@@ -156,9 +156,10 @@ void main() {
     test('כל ערך בטבלה הוא הרשאה מוכרת או הסמן המפורש', () {
       for (final entry in table.entries) {
         expect(
-          entry.value.isNotEmpty,
+          entry.value == PluginBridgeHandler.noManifestPermission ||
+              pluginValidPermissions.contains(entry.value),
           isTrue,
-          reason: 'רישום ריק עבור ${entry.key}',
+          reason: 'רישום ${entry.key} -> "${entry.value}" אינו הרשאה תקפה',
         );
       }
       expect(
