@@ -37,6 +37,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/daf_heading_range.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
@@ -394,6 +395,81 @@ void main() {
       }
     });
   }
+
+  for (final pageShape in [false, true]) {
+    final reader = pageShape ? 'צורת הדף' : 'הקורא המשולב';
+
+    testWidgets('$reader: כותרת דף ברשב"א מקשרת לכל העמוד (issue #6967)', (
+      tester,
+    ) async {
+      var toc = Completer<List<TocEntry>>();
+      debugDafHeadingSources = DafHeadingSources(
+        tractateOf: (link) async =>
+            link.path2 == 'עירובין' ? TextBook(title: 'עירובין') : null,
+        tocOf: (_) => toc.future,
+        lineCountOf: (_) async => 3854,
+      );
+      addTearDown(() => debugDafHeadingSources = const DafHeadingSources());
+      List<TocEntry> eruvin() {
+        final root = TocEntry(text: 'עירובין', index: 0, level: 0);
+        root.children.addAll([
+          TocEntry(text: 'דף ב.', index: 1, parent: root),
+          TocEntry(text: 'דף ב:', index: 16, parent: root),
+        ]);
+        return [root];
+      }
+
+      // רשב"א על עירובין ב.: הדיבור הראשון מוצהר על עירובין שורה 25 (דף ב:).
+      final harness = await _mount(
+        tester,
+        pageShape: pageShape,
+        content: const ['<h2>דף ב.</h2>', 'דברי הרשב״א על המשנה'],
+        links: [_PreviewLink(title: 'עירובין', targetLine: 26)],
+      );
+      try {
+        final text = _linkedText(tester);
+        final url = _url(text);
+
+        // הסמן עזב לפני שתוכן העניינים נטען — אין חלונית מאוחרת.
+        text.onAnchorHover!(url, const Offset(200, 100));
+        await tester.pump(const Duration(milliseconds: 350));
+        text.onAnchorHoverExit!(url);
+        toc.complete(eruvin());
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(LinkHoverPreviewContent), findsNothing);
+
+        toc = Completer()..complete(eruvin());
+        for (final touch in [false, true]) {
+          if (touch) {
+            text.onTouchPreview!(url, const Offset(200, 100));
+          } else {
+            text.onAnchorHover!(url, const Offset(200, 100));
+          }
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pump();
+          final preview = tester.widget<LinkHoverPreviewContent>(
+            find.byType(LinkHoverPreviewContent),
+          );
+          expect(
+            (preview.link.index2, preview.link.index2End),
+            (3, 16),
+            reason: 'עירובין שורות 2–15 (מבוסס אפס), touch=$touch',
+          );
+          LinkPreviewOverlay.dismiss();
+          await tester.pump(const Duration(milliseconds: 350));
+        }
+
+        text.onAnchorTap!(url);
+        await tester.pump(const Duration(milliseconds: 450));
+        await tester.pumpAndSettle();
+        expect(harness.opened.single.book.title, 'עירובין');
+        expect(harness.opened.single.index, 2);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await harness.close(tester);
+      }
+    });
+  }
 }
 
 Future<void> _createDatabase(String root) async {
@@ -486,6 +562,7 @@ Future<_Harness> _mount(
   WidgetTester tester, {
   required bool pageShape,
   required List<Link> links,
+  List<String>? content,
   bool marker = false,
   String? versionTitle,
   double width = 720,
@@ -495,7 +572,7 @@ Future<_Harness> _mount(
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 700);
   addTearDown(tester.view.reset);
-  final content = marker ? _markerContent : _headingContent;
+  content ??= marker ? _markerContent : _headingContent;
   final book = TextBook(
     id: marker ? 3 : 2,
     title: marker ? _markerTitle : _headingTitle,
