@@ -159,7 +159,10 @@ class _AppReportDialogState extends State<AppReportDialog> {
                 previous.draftSaved != current.draftSaved ||
                 previous.draftDiscarded != current.draftDiscarded),
         listener: (context, state) {
-          if (state is! AppReportEditing) return;
+          // הטופס כבר נסגר באמצע השליחה: התוצאה מוצגת רק ברקע (issue #7022).
+          if (state is! AppReportEditing || _backgroundSendContext != null) {
+            return;
+          }
           if (state.draftDiscarded) {
             UiSnack.show(
               context.settingsText(ReportMessages.appReportDraftDiscarded),
