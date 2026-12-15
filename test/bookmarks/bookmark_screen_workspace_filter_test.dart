@@ -188,13 +188,21 @@ void main() {
   testWidgets('מחיקה מעבירה אינדקס ברשימה המלאה', (tester) async {
     final bloc = await pump(tester, activeWorkspaceId: 'a');
 
-    final deleteIcon = find.byIcon(FluentIcons.delete_24_regular);
-    await tester.tap(deleteIcon.first, warnIfMissed: false);
+    // 'יתומה' היא הסימנייה הרביעית ברשימה המלאה; 'של אחר' (2) מוסתרת, ולכן
+    // מקומה ברשימה המסוננת שונה מהאינדקס שהבלוק מצפה לו.
+    final row = find.ancestor(
+      of: find.text('יתומה'),
+      matching: find.byType(Row),
+    );
+    final deleteIcon = find.descendant(
+      of: row.first,
+      matching: find.byIcon(FluentIcons.delete_24_regular),
+    );
+    await tester.tap(deleteIcon, warnIfMissed: false);
     await tester.pump();
 
-    // האינדקס מצביע לרשימה המלאה; 'של אחר' (2) מוסתר ולכן אינו נמחק.
-    expect(bloc.removedIndexes, hasLength(1));
-    expect(bloc.removedIndexes.single, isIn([0, 1, 3]));
+    expect(bloc.removedIndexes, [3]);
+    expect(bloc.removedBookmarks, [bookmarks[3]]);
   });
 
   testWidgets('עריכת תיאור אחרי רענון עדיין פונה לסימנייה שנבחרה', (
