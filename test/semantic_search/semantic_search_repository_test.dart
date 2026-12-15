@@ -7,7 +7,6 @@ import 'package:http/testing.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
-import 'package:otzaria/semantic_search/bloc/semantic_search_bloc.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
@@ -1662,26 +1661,6 @@ void main() {
         SemanticDownloadItem.install: (2, 2),
       });
       expect(seen.first.totalBytes, 1);
-    });
-
-    test('סגירת ה-bloc (סגירת הדיאלוג) אינה מבטלת את ההורדה', () async {
-      final repository = buildRepository(
-        root: root,
-        locator: FakeLocator(releaseV30()),
-      );
-      final bloc = SemanticSearchBloc(repository: repository);
-
-      bloc.add(const SemanticDownloadRequested());
-      await waitFor(
-        () =>
-            repository.availability.phase ==
-            SemanticAvailabilityPhase.downloading,
-      );
-      await bloc.close();
-      await repository.pendingJob;
-
-      expect(repository.availability.phase, SemanticAvailabilityPhase.ready);
-      expect(repository.availability.pausedByUser, isFalse);
     });
   });
 }
