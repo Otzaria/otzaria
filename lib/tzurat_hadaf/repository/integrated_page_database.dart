@@ -70,11 +70,12 @@ String _pinnedFont(String row) =>
     WHERE p.value=$row.sha256 AND p.key IN ($row.name||'.ttf',$row.name||'.otf'))
 ''';
 
-/// ספרי המקור שמופיעים בעמודי המהדורות המוכנות, כ-(bookId, כותרת), בשאילתה אחת.
-/// הכיסוי נקרא ב-SQLite בלי פענוח העמודים ב-Dart; ספרייה בלי הטבלאות: קבוצה ריקה.
+/// ספרי המקור שמופיעים בעמודי המהדורות המוכנות, כ-(bookId, כותרת).
+/// הכיסוי נקרא ב-SQLite בלי לבנות את אינדקס העמודים.
 Set<(int, String)> readIntegratedSourceBooks(String path) {
   final db = sqlite3.open(path, mode: OpenMode.readOnly);
   try {
+    db.execute('BEGIN');
     if (db
         .select(
           "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixed_page_edition'",
@@ -82,21 +83,53 @@ Set<(int, String)> readIntegratedSourceBooks(String path) {
         .isEmpty) {
       return const {};
     }
-    // ספר מהמתכון שאינו מופיע באף עמוד אינו נחשב, ולכן לא די ב-fixed_page_dependency.
-    return {
-      for (final row in db.select('''
-        WITH ready AS MATERIALIZED (
-          SELECT e.id FROM fixed_page_edition e WHERE $_readyEdition
-        )
-        SELECT DISTINCT json_extract(c.value,'\$.source.bookId') AS bookId,
-          json_extract(c.value,'\$.source.title') AS title
-        FROM ready e
-        JOIN fixed_page_page p ON p.editionId=e.id, json_each(p.coverageJson) c
-        WHERE json_type(c.value,'\$.source.bookId')='integer'
-          AND json_type(c.value,'\$.source.title')='text'
-      '''))
-        (row['bookId'] as int, row['title'] as String),
-    };
+    final supported = _supportedEditions(db);
+    if (supported.isEmpty) return const {};
+
+    const supportedPages = r'''
+      FROM json_each(?) e CROSS JOIN fixed_page_page p ON p.editionId=e.value
+    ''';
+    final editions = [jsonEncode(supported.toList())];
+    if (db.select('''
+      SELECT 1 $supportedPages
+      GROUP BY p.editionId,p.volume
+      HAVING MIN(p.ordinal)<>0 OR MAX(p.ordinal)<>COUNT(*)-1
+        OR COUNT(DISTINCT p.ordinal)<>COUNT(*)
+        OR MAX(typeof(p.ordinal)<>'integer')
+      LIMIT 1
+    ''', editions).isNotEmpty) {
+      throw StateError('Fixed-page order is not contiguous and unique');
+    }
+
+    // ספר מהמתכון שאינו מופיע באף עמוד אינו נחשב.
+    // כיסוי פגום פוסל את הטעינה, כמו באינדקס העמודים.
+    final books = <(int, String)>{};
+    for (final row in db.select('''
+      SELECT DISTINCT json_extract(c.value,'\$.source.bookId') AS bookId,
+        json_extract(c.value,'\$.source.title') AS title,
+        CASE
+          WHEN c.type<>'object' OR json_type(c.value,'\$.element') IS NOT 'integer'
+            OR json_type(c.value,'\$.run') IS NOT 'integer'
+            OR json_type(c.value,'\$.textSha256') IS NOT 'text' THEN 1
+          WHEN COALESCE(json_type(c.value,'\$.source'),'null')='null' THEN 0
+          ELSE json_type(c.value,'\$.source.bookId') IS NOT 'integer'
+            OR json_type(c.value,'\$.source.title') IS NOT 'text'
+            OR json_type(c.value,'\$.source.firstLine') IS NOT 'integer'
+            OR json_type(c.value,'\$.source.lastLine') IS NOT 'integer'
+            OR json_type(c.value,'\$.source.contentSha256') IS NOT 'text'
+        END AS invalid
+      $supportedPages
+      CROSS JOIN jsonb_each(CASE WHEN json_valid(p.coverageJson)
+        AND json_type(p.coverageJson)='array' THEN p.coverageJson ELSE '[null]' END) c
+    ''', editions)) {
+      if (row['invalid'] == 1) {
+        throw StateError('Invalid fixed-page coverage');
+      }
+      if (row['bookId'] != null) {
+        books.add((row['bookId'] as int, row['title'] as String));
+      }
+    }
+    return books;
   } finally {
     db.dispose();
   }

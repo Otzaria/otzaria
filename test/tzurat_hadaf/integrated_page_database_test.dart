@@ -317,6 +317,25 @@ void main() {
       });
     });
 
+    test('a gap or duplicate in page order rejects availability', () {
+      fixture.page(page: 'ב', ordinal: 2);
+      expect(() => fixture.index, throwsStateError);
+      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
+      fixture.db.execute('UPDATE fixed_page_page SET ordinal=0');
+      expect(() => fixture.index, throwsStateError);
+      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
+    });
+
+    test('a malformed covered run rejects availability', () {
+      final coverage = fixture.coverage();
+      coverage.first.remove('run');
+      fixture.db.execute('UPDATE fixed_page_page SET coverageJson=?', [
+        jsonEncode(coverage),
+      ]);
+      expect(() => fixture.index, throwsA(isA<TypeError>()));
+      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
+    });
+
     test('a stale edition or a library without editions has none', () {
       fixture.db.execute('UPDATE fixed_page_edition SET builtInputHash=NULL');
       expect(readIntegratedSourceBooks(fixture.path), isEmpty);
