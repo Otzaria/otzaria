@@ -255,7 +255,10 @@ void main() {
     test('כפילות כותרת: רק הספר שהמפרשים מצהירים עליו מוקדם', () {
       final first = _book('ספר המצוות', 1);
       final second = _book('ספר המצוות', 2);
-      final commentaries = _category('מפרשים', books: [_book('מגילת אסתר', 31)]);
+      final commentaries = _category(
+        'מפרשים',
+        books: [_book('מגילת אסתר', 31)],
+      );
       final entries = shelfEntries(
         [commentaries],
         [first, second],
