@@ -447,16 +447,15 @@ Future<void> main() async {
       expect(h.session.matches.map((m) => m.pageNumber), [1, 1, 2]);
     });
 
-    testWidgets('no matches ahead wraps to the first match', (tester) async {
-      final h = await _pump(
+    for (final mode in [SearchMode.exact, SearchMode.advanced]) {
+      testWidgets('no matches ahead wraps to the first match ($mode)', (
         tester,
-        SearchMode.exact,
-        query: 'שלום שלום',
-        startPage: 2,
-      );
-      await _submit(tester);
-      expect(h.controller.centers.map((c) => c.dy), [_page1Dy]);
-    });
+      ) async {
+        final h = await _pump(tester, mode, query: 'שלום שלום', startPage: 2);
+        await _submit(tester);
+        expect(h.controller.centers.map((c) => c.dy), [_page1Dy]);
+      });
+    }
 
     testWidgets('no matches behind wraps to the last match', (tester) async {
       final h = await _pump(
@@ -467,19 +466,6 @@ Future<void> main() async {
       );
       await _navigate(tester, forward: false);
       expect(h.controller.centers.map((c) => c.dy), [_page2Dy]);
-    });
-
-    testWidgets('advanced: no matches ahead wraps to the first match', (
-      tester,
-    ) async {
-      final h = await _pump(
-        tester,
-        SearchMode.advanced,
-        query: 'שלום שלום',
-        startPage: 2,
-      );
-      await _submit(tester);
-      expect(h.controller.centers.map((c) => c.dy), [_page1Dy]);
     });
 
     testWidgets('Next waits for the displayed page before wrapping', (
