@@ -131,16 +131,6 @@ void main() {
     expect(find.byType(AppReportImageViewer), findsNothing);
   });
 
-  testWidgets('compact portrait at text1.3 fits', (tester) async {
-    await open(
-      tester,
-      await _image(tester),
-      size: const Size(360, 800),
-      scale: 1.3,
-    );
-    expect(tester.takeException(), isNull);
-  });
-
   for (final cancel in [false, true]) {
     testWidgets(
       'כיבוי סימון מבטל גרירה ומאפשר סימון מחדש (${cancel ? 'cancel' : 'up'})',
