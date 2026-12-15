@@ -422,10 +422,14 @@ $script
         creationFailure: true,
       );
       await ran.future;
-      // The record is queued in a later event, after the runner completes.
-      await Future<void>.delayed(Duration.zero);
-
-      final content = await errorsTxt();
+      // The record is queued in later events, after the runner completes: wait
+      // for it to be written instead of guessing how many turns that takes.
+      final holdersTitle = '=== ${WebView2CreationDiagnostics.logTitle}';
+      var content = await errorsTxt();
+      for (var i = 0; i < 200 && !content.contains(holdersTitle); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        content = await errorsTxt();
+      }
       final failureAt = content.indexOf('=== Plugin WebView creation failed');
       final holdersAt = content.indexOf(
         '=== ${WebView2CreationDiagnostics.logTitle}',
