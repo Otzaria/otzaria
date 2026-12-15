@@ -184,14 +184,33 @@ void main() {
           r'TAG=$(bash tool/version/release_tag.sh "$VERSION" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")',
         ),
       );
-      expect(
-        _pwshReleaseTag.allMatches(workflow).length +
-            _bashReleaseTag.allMatches(workflow).length,
-        11,
-        reason:
-            'חותם ומניפסט ב-Windows (שתי ארכיטקטורות), ב-macOS וב-Linux, '
-            'ומסייעי ההורדה',
-      );
+      for (final (name, resolveTag) in [
+        ('Stamp installed release (x64)', _pwshReleaseTag),
+        ('Generate application file manifest (x64)', _pwshReleaseTag),
+        ('Stamp installed release (ARM64)', _pwshReleaseTag),
+        ('Generate application file manifest (ARM64)', _pwshReleaseTag),
+        ('Stamp installed release (Linux FULL)', _bashReleaseTag),
+        ('Generate application file manifest (Linux)', _bashReleaseTag),
+        ('Stamp installed release (macOS)', _bashReleaseTag),
+        ('Generate application file manifest (macOS)', _bashReleaseTag),
+      ]) {
+        final body = workflowStep(name);
+        expect(body, contains(resolveTag), reason: name);
+        expect(body, contains(r'--tag "$tag"'), reason: name);
+      }
+      for (final name in [
+        'Build Download Assistant (non-fatal helper tool)',
+        'Build Linux Download Assistant (non-fatal helper tool)',
+        'Build macOS Download Assistant (non-fatal helper tool)',
+      ]) {
+        expect(
+          workflowStep(name),
+          contains(
+            r'ASSISTANT_RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}',
+          ),
+          reason: name,
+        );
+      }
     });
 
     test('שם החותם זהה לשם שהכלי כותב', () {

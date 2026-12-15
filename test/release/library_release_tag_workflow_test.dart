@@ -57,10 +57,17 @@ void main() {
   test(
     'חבילת Android המלאה לוקחת את הספרייה המוצמדת מ-build_library_assets',
     () {
-      expect(
-        job('build_android', 'build_android_full'),
-        isNot(contains('LIBRARY')),
-      );
+      final thin = job('build_android', 'build_android_full');
+      for (final databaseInput in [
+        'LIBRARY_DB_RELEASE_TAG',
+        'SEFORIM_LIBRARY_TAG',
+        'download_library_db.sh',
+        'download_full_installer_assets.ps1',
+        'otzaria-library-parts',
+        'SeforimLibrary/releases/',
+      ]) {
+        expect(thin, isNot(contains(databaseInput)), reason: databaseInput);
+      }
       final full = job('build_android_full', 'build_macos');
       expect(
         full,

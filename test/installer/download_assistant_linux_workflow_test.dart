@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 const _bashReleaseTag =
-    r'tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")';
+    r'OTZARIA_ASSISTANT_RELEASE_TAG=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")';
 const _pwshReleaseTag =
-    r'$tag = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER';
+    r'$env:OTZARIA_ASSISTANT_RELEASE_TAG = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER';
 
 /// מסייע ההורדה ל-Linux ב-workflow: נבנה בסוף `build_linux` רק במטריצה `raw`,
 /// אינו חוסם שחרור, ושמות הארטיפקט והנכס תואמים לטבלה ב-docs/download_assistant.md.
@@ -134,11 +134,29 @@ void main() {
 
   test('התג מוטבע דרך משתנה סביבה, באותו כלל של מסייע Windows', () {
     final build = step(buildName);
-    expect(build, contains(r'export OTZARIA_ASSISTANT_RELEASE_TAG="$tag"'));
+    expect(
+      build,
+      contains(
+        r'ASSISTANT_RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}',
+      ),
+    );
+    expect(
+      build,
+      contains(
+        r'export OTZARIA_ASSISTANT_RELEASE_TAG="$ASSISTANT_RELEASE_TAG"',
+      ),
+    );
+    expect(build, contains(r'elif [ -z "$ASSISTANT_RELEASE_TAG" ]; then'));
     expect(build, contains(_bashReleaseTag));
     expect(build, isNot(contains('make OTZARIA_ASSISTANT_RELEASE_TAG')));
 
     final windows = step('Build Download Assistant (non-fatal helper tool)');
+    expect(
+      windows,
+      contains(
+        r'ASSISTANT_RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}',
+      ),
+    );
     expect(windows, contains(_pwshReleaseTag));
   });
 

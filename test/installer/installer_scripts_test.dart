@@ -3153,8 +3153,6 @@ void main() {
         "SignedListAssetName = 'otzaria-release-assets.json';",
         "SignedListSigAssetName = 'otzaria-release-assets.json.asc';",
         "VerifierExeName = 'otzaria_verify.exe';",
-        "LedgerRepository = 'Otzaria/otzaria-library-metadata';",
-        "LedgerApiUrl = 'https://api.github.com/repos/Otzaria/otzaria-library-metadata/releases/latest';",
         "LedgerDocumentAsset = 'otzaria-library-metadata.json';",
         "LedgerDocumentSigAsset = 'otzaria-library-metadata.json.asc';",
       ];
@@ -3225,6 +3223,46 @@ void main() {
       );
     });
 
+    test('$_assistant: גילוי המטא-דאטה קשור לתגים המאומתים ולרצפה', () {
+      final script = _script(_assistant);
+      final metadata = _routine(script, 'procedure CheckLibraryMetadata(');
+      expect(
+        metadata,
+        contains("LibraryTag := JStr(Raw, 1, 'libraryReleaseTag')"),
+      );
+      expect(metadata, contains('if not IsSafeName(LibraryTag) then'));
+      for (final argument in [
+        "'library-metadata' + VerifierPins",
+        """' --manifest "' + VerifiedManifestCopy + '"'""",
+        """' --app-tag "' + VerifiedTag + '"'""",
+        """' --library-tag "' + LibraryTag + '"'""",
+        "' --minimum-sequence {#LedgerMinimumSequenceValue}'",
+        "Args := Args + ' --discover'",
+      ]) {
+        expect(metadata, contains(argument), reason: argument);
+      }
+      expect(metadata, isNot(contains('FetchToTemp(')));
+      expect(metadata, isNot(contains('FetchReleaseJson(')));
+      expect(script, isNot(contains('LatestLedgerTag')));
+      expect(
+        script,
+        isNot(contains('otzaria-library-metadata/releases/latest')),
+      );
+      expect(script, contains('#if LedgerMinimumSequenceValue <= 0'));
+      expect(script, contains('#if PinnedFingerprints == ""'));
+      expect(
+        metadata,
+        contains(
+          'Accepted := (LedgerCode = 0) and LoadStringFromFile(SelectedPath, Selected)',
+        ),
+      );
+      expect(metadata, contains('if Accepted then\n        Raw := Selected'));
+      expect(
+        metadata,
+        contains('if not Accepted then\n    OmitSemanticComponents(Raw)'),
+      );
+    });
+
     test('$_assistant: להורדה תמיד מועבר hash מהמניפסט', () {
       final script = _script(_assistant);
       final adds = RegExp(
@@ -3249,14 +3287,22 @@ void main() {
       final connectAdds = RegExp(r'ConnectPage\.Add\(').allMatches(script);
       expect(connectAdds, hasLength(1));
       expect(fetch, contains("ConnectPage.Add(Url, FileName, '')"));
-      // ושל מחברי זמננו: רשימת ה-release ומניפסט החלקים, שהם מקור ה-hash שלו.
+      final fetches = RegExp(r'FetchToTemp\(([^;]*)\);')
+          .allMatches(script)
+          .map((match) => match[1]!.replaceAll(RegExp(r'\s+'), ' ').trim())
+          .where((arguments) => arguments != 'const Url, FileName: String');
       expect(
-        RegExp(r'FetchToTemp\(').allMatches(script).length,
-        8,
-        reason:
-            'רק רשימות ה-release והמניפסטים יורדים בלי hash, וקובצי החתימה '
-            '(FetchSignatureAsset ו-FetchLedgerAsset, מסמך המטא-דאטה של הספרייה): '
-            'החתימה היא שמאמתת, ולא hash',
+        fetches,
+        unorderedEquals([
+          'Url, FileName',
+          "Url, 'manifest.json'",
+          'AssetUrl(SignedRepository, PinnedTag, Name), Name',
+          'AssetUrl(SignedRepository, VerifiedTag, ManifestName), ManifestName',
+          "'https://api.github.com/repos/Otzaria/zmanenu-library/releases/latest', "
+              "'zmanenu-release.json'",
+          'ZmanenuAssetUrl(ZmanenuTag, ZmanenuPartsManifest), ZmanenuPartsFile',
+        ]),
+        reason: 'רק מסמכי מקור ה-hash וחומר החתימה יורדים דרך FetchToTemp',
       );
       expect(
         _routine(script, 'procedure FetchSignatureAsset('),
@@ -3296,11 +3342,11 @@ void main() {
         contains('FetchToTemp(Url, FileName)'),
       );
       expect(
-        RegExp(r'FetchReleaseJson\(').allMatches(script).length,
-        3,
-        reason:
-            'FetchReleaseJson נקרא רק לרשימת ה-release, ולהנפקה האחרונה של '
-            'מאגר המטא-דאטה (LatestLedgerTag)',
+        RegExp(r'FetchReleaseJson\(([^;]*)\);')
+            .allMatches(script)
+            .map((match) => match[1]),
+        ["ReleaseApiUrl('latest'), 'release.json'"],
+        reason: 'גילוי המטא-דאטה מתבצע במאמת לפי זוג התגים, בלי latest גלובלי',
       );
       expect(
         _routine(script, 'function LoadReleaseManifest('),
@@ -4790,18 +4836,49 @@ void main() {
       final step = _workflowStep(
         'Build Download Assistant (non-fatal helper tool)',
       );
-      expect(step, contains(r'$env:OTZARIA_ASSISTANT_RELEASE_TAG = $tag'));
-      expect(
-        step,
-        contains(_signedInnoCommand(r'installer\download_assistant.iss')),
-      );
-      expect(step, isNot(contains('/DAssistantReleaseTag=')));
-      // אותו כלל תג שבו prepare_release משתמש.
       expect(
         step,
         contains(
-          r'$tag = & ./tool/version/release_tag.ps1 $version '
+          r'ASSISTANT_RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}',
+        ),
+      );
+      expect(
+        step,
+        contains(
+          r'$env:OTZARIA_ASSISTANT_RELEASE_TAG = $env:ASSISTANT_RELEASE_TAG',
+        ),
+      );
+      expect(
+        step,
+        contains(
+          r'& "$env:ISCC" @ledgerArgs '
+          '$_innoSigningArgs installer\\download_assistant.iss',
+        ),
+      );
+      expect(step, isNot(contains('/DAssistantReleaseTag=')));
+      expect(
+        step,
+        contains(
+          r'$env:OTZARIA_ASSISTANT_RELEASE_TAG = & ./tool/version/release_tag.ps1 $version '
           r'$env:GITHUB_REF $env:GITHUB_RUN_NUMBER',
+        ),
+      );
+      expect(
+        step,
+        contains(
+          r"elseif ([string]::IsNullOrEmpty($env:ASSISTANT_RELEASE_TAG))",
+        ),
+      );
+      expect(
+        step,
+        contains(
+          r'ASSISTANT_LEDGER_FLOOR: ${{ needs.prepare_release.outputs.library_metadata_floor }}',
+        ),
+      );
+      expect(
+        step,
+        contains(
+          r"""$ledgerArgs = @('/DLedgerMetadata=1', "/DLedgerMinimumSequence=$env:ASSISTANT_LEDGER_FLOOR")""",
         ),
       );
     });
