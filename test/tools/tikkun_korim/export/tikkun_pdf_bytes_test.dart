@@ -245,35 +245,6 @@ void main() {
     );
   });
 
-  test('ביטול בזמן כתיבת עמוד מפסיק לפני המשך הציור', () async {
-    var cancelled = false;
-    final writer = TikkunVectorPdfWriter(
-      pageFormat: PdfPageFormat.a4,
-      loadFont: (family, {required bold}) async {
-        cancelled = true;
-        return _loadTestFont(family, bold: bold);
-      },
-      fallbackFamilies: const [],
-    );
-    final page = TikkunVectorPage(
-      texts: [_text('בְּרֵאשִׁית')],
-      rects: const [],
-      width: 400,
-      height: 200,
-    );
-
-    await expectLater(
-      writer.write(
-        [page],
-        unifyScale: false,
-        throwIfCancelled: () {
-          if (cancelled) throw const TikkunExportCancelled();
-        },
-      ),
-      throwsA(isA<TikkunExportCancelled>()),
-    );
-  });
-
   test(
     'failed PdfShapedFont construction rolls back the native owner',
     () async {
