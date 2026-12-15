@@ -195,8 +195,11 @@ void main() {
         .widgetList<RichText>(find.byType(RichText))
         .map((widget) => widget.text.toPlainText())
         .join();
-    expect(rendered, contains('מילה'));
-    expect(rendered.length, lessThan(200), reason: 'התצוגה מקוצרת ל-120 תווים');
+    expect(
+      rendered,
+      '${'מילה ' * 24}…',
+      reason: '120 התווים הראשונים וסימן קיצור',
+    );
   });
 
   testWidgets('שינוי maxPreviewChars בונה מחדש ומסנן קישורים שמעבר לסף', (
