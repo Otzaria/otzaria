@@ -619,7 +619,7 @@ Future<void> main() async {
         ],
       }, findBook: (_) => book);
 
-      expect(facets.single, startsWith('/תנך/תורה/'));
+      expect(facets.single, FacetHelper.buildBookFacet('/תנך/תורה', book));
     });
 
     test('bookUid לבדו מזהה ספר, גם עם רווחים בקצוות', () {
@@ -770,7 +770,10 @@ Future<void> main() async {
 
       expect(settings.facets, hasLength(3));
       expect(settings.facets[0], '/הלכה');
-      expect(settings.facets[1], startsWith('/תנך/תורה/'));
+      expect(
+        settings.facets[1],
+        FacetHelper.buildBookFacet('/תנך/תורה', book),
+      );
       expect(settings.facets[2], FacetHelper.buildEraFacet('ראשונים'));
     });
 
