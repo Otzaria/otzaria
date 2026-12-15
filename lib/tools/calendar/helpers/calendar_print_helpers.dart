@@ -11,16 +11,12 @@ import 'package:otzaria/printing/shaped_text/shaped_text_layout.dart';
 import 'package:otzaria/printing/shaped_text/shaped_text_widget.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/tools/calendar/helpers/calendar_print_marks.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_print_options.dart';
 import 'package:otzaria/tools/calendar/helpers/zmanim_helpers.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 
-// Rendering a calendar PDF formats dozens of individual days.
-// No mutable formatter settings are changed while formatting events.
-final HebrewDateFormatter _printDateFormatter = HebrewDateFormatter()
-  ..hebrewFormat = true;
-
-enum CalendarPrintLayout { month, week, day }
+enum CalendarPrintLayout { month, week, day, year }
 
 CalendarPrintLayout resolveCalendarPrintLayout(CalendarView view) {
   return switch (view) {
@@ -30,29 +26,28 @@ CalendarPrintLayout resolveCalendarPrintLayout(CalendarView view) {
   };
 }
 
-List<String> _jewishEventsForDate(DateTime date, bool inIsrael) {
-  final jc = JewishCalendar.fromDateTime(date)..inIsrael = inIsrael;
-  final List<String> result = [];
+CalendarPrintLayout _layoutOf(CalendarPrintView view) => switch (view) {
+  CalendarPrintView.day => CalendarPrintLayout.day,
+  CalendarPrintView.week => CalendarPrintLayout.week,
+  CalendarPrintView.month => CalendarPrintLayout.month,
+  CalendarPrintView.year => CalendarPrintLayout.year,
+};
 
-  final yomTov = _printDateFormatter.formatYomTov(jc);
-  if (yomTov.isNotEmpty) result.addAll(yomTov.split(',').map((e) => e.trim()));
-
-  if (jc.isRoshChodesh() && !result.contains('ראש חודש')) result.add('ר"ח');
-
-  if (jc.getDayOfWeek() == 7) {
-    final parsha = _printDateFormatter.formatParsha(jc);
-    if (parsha.isNotEmpty) result.add(parsha);
-  }
-
-  return result;
-}
-
-List<CustomEvent> _eventsForDate(DateTime date, CalendarState state) {
+/// האירועים האישיים של [date] שמודפסים: ריק כשהמשתמש כיבה את הדפסת האירועים.
+List<CustomEvent> _eventsForDate(
+  DateTime date,
+  CalendarState state,
+  bool includeEvents,
+) {
+  if (!includeEvents) return const [];
   return state.events.where((event) => event.occursOn(date)).toList()
     ..sort(compareCalendarEventsByTime);
 }
 
 /// יוצר PDF של לוח השנה עם האירועים.
+///
+/// [view] התצוגה להדפסה; בלי ערך - התצוגה של [state]. [includeEvents] קובע אם
+/// האירועים האישיים מודפסים (חגים ופרשיות מודפסים תמיד).
 ///
 /// [printedZmanim] הם זמני היום שהמשתמש בחר להדפיס (מזהי `kZmanimRegistry`).
 /// בלי ערך נקראת הבחירה השמורה ([CalendarPrintZmanimStore]); בלי בחירה שמורה
@@ -62,7 +57,11 @@ Future<Uint8List> createCalendarPdf(
   PdfPageFormat format, {
   int count = 1,
   Set<String>? printedZmanim,
+  CalendarPrintView? view,
+  bool includeEvents = true,
 }) async {
+  final printView =
+      view ?? CalendarPrintView.fromCalendarView(state.calendarView);
   final zmanim = printedZmanim ?? CalendarPrintZmanimStore.load();
   final primaryBytes = await _loadFont(
     'fonts/NotoSerifHebrew-VariableFont_wdth,wght.ttf',
@@ -87,13 +86,39 @@ Future<Uint8List> createCalendarPdf(
         ),
       ]);
 
-      switch (resolveCalendarPrintLayout(state.calendarView)) {
+      switch (_layoutOf(printView)) {
         case CalendarPrintLayout.month:
-          await _addMonthPages(pdf, state, font, format, count, zmanim);
+          await _addMonthPages(
+            pdf,
+            state,
+            font,
+            format,
+            count,
+            zmanim,
+            includeEvents,
+          );
         case CalendarPrintLayout.week:
-          await _addWeekPages(pdf, state, font, format, count, zmanim);
+          await _addWeekPages(
+            pdf,
+            state,
+            font,
+            format,
+            count,
+            zmanim,
+            includeEvents,
+          );
         case CalendarPrintLayout.day:
-          await _addDayPages(pdf, state, font, format, count, zmanim);
+          await _addDayPages(
+            pdf,
+            state,
+            font,
+            format,
+            count,
+            zmanim,
+            includeEvents,
+          );
+        case CalendarPrintLayout.year:
+          await _addYearPages(pdf, state, font, format, count, includeEvents);
       }
 
       return await pdf.save();
@@ -144,12 +169,156 @@ class _CalendarText {
   }
 }
 
-pw.Page _rtlPage(PdfPageFormat format, pw.Widget Function(pw.Context) build) =>
-    pw.Page(
-      pageFormat: format,
-      textDirection: pw.TextDirection.rtl,
-      build: build,
-    );
+const double _pageMargin = 20;
+
+// ─── Page chrome ───────────────────────────────────────────────────────────
+
+/// כותרת הדף: שם התקופה, שורת משנה עדינה וקו שחור דק.
+pw.Widget _pageHeader(
+  _CalendarText font,
+  String title,
+  String? subtitle, {
+  double titleSize = 24,
+}) => pw.Column(
+  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+  children: [
+    font(title, titleSize, align: ShapedTextAlign.center),
+    if (subtitle != null && subtitle.isNotEmpty)
+      pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 2),
+        child: font(
+          subtitle,
+          10,
+          color: CalendarPrintPalette.muted,
+          align: ShapedTextAlign.center,
+        ),
+      ),
+    pw.SizedBox(height: 5),
+    pw.Container(height: 1, color: CalendarPrintPalette.ink),
+    pw.SizedBox(height: 5),
+  ],
+);
+
+pw.Widget _pageFooter(_CalendarText font) => pw.Padding(
+  padding: const pw.EdgeInsets.only(top: 3),
+  child: font(
+    'אוצריא • לוח שנה',
+    7,
+    color: CalendarPrintPalette.muted,
+    align: ShapedTextAlign.center,
+  ),
+);
+
+/// עמוד RTL: [header] מעל [body] (שנמתח לכל הגובה הפנוי) ופס תחתון.
+pw.Page _rtlPage(
+  PdfPageFormat format,
+  _CalendarText font, {
+  required pw.Widget header,
+  required pw.Widget body,
+}) => pw.Page(
+  pageFormat: format,
+  margin: const pw.EdgeInsets.all(_pageMargin),
+  textDirection: pw.TextDirection.rtl,
+  build: (context) => pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+    children: [
+      header,
+      pw.Expanded(child: body),
+      _pageFooter(font),
+    ],
+  ),
+);
+
+/// שורת אירוע אישי: פס בצבע האירוע מימין, ושעת האירוע לפני הכותרת.
+pw.Widget _eventLine(
+  _CalendarText font,
+  CustomEvent event,
+  double size, {
+  bool singleLine = true,
+  bool withTime = false,
+}) {
+  final time = withTime && event.eventTime != null
+      ? '${event.eventTime!.hour.toString().padLeft(2, '0')}:'
+            '${event.eventTime!.minute.toString().padLeft(2, '0')} '
+      : '';
+  final text = font(
+    '$time${event.title}',
+    size,
+    singleLine: singleLine,
+    maxLines: singleLine ? null : 2,
+  );
+  return pw.Padding(
+    padding: const pw.EdgeInsets.only(top: 1),
+    child: pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Container(
+          width: 1.6,
+          height: font.lineHeight(size),
+          color: CalendarPrintPalette.eventColor(event.displayColorIndex),
+        ),
+        pw.SizedBox(width: 3),
+        pw.Expanded(child: text),
+      ],
+    ),
+  );
+}
+
+/// שורת חג, ראש חודש או פרשה, בצבע הסוג שלהם.
+pw.Widget _markLine(_CalendarText font, PrintMark mark, double size) => font(
+  mark.text,
+  size,
+  color: CalendarPrintPalette.markColor(mark.kind),
+  singleLine: true,
+);
+
+/// קופסת יום: מסגרת דקה אחידה, גוון לשבת ולחג, ופס צבע עליון לחג או תענית.
+/// [expand] - הקופסה בתוך תא שגובהו נקבע מבחוץ ולא לפי התוכן.
+pw.Widget _dayBox({
+  required PrintMarkKind? kind,
+  required bool isShabbat,
+  required double padding,
+  required List<pw.Widget> children,
+  bool expand = true,
+  pw.EdgeInsets? margin,
+}) {
+  final accent = kind == null ? null : CalendarPrintPalette.markColor(kind);
+  final fill = kind == PrintMarkKind.yomTov
+      ? CalendarPrintPalette.yomTovTint
+      : isShabbat
+      ? CalendarPrintPalette.shabbatTint
+      : null;
+  // הגוון נצבע מעט פנימה מהמסגרת: כך מסגרת התא נשארת מלבן יחיד בגודל התא.
+  final content = pw.Container(
+    margin: const pw.EdgeInsets.all(0.3),
+    padding: pw.EdgeInsets.all(padding),
+    color: fill,
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+  return pw.Container(
+    margin: margin,
+    decoration: pw.BoxDecoration(
+      border: pw.Border.all(
+        color: CalendarPrintPalette.grid,
+        width: AppTokens.borderHairline,
+      ),
+    ),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        if (accent != null) pw.Container(height: _accentHeight, color: accent),
+        if (expand) pw.Expanded(child: content) else content,
+      ],
+    ),
+  );
+}
+
+const double _accentHeight = 1.6;
+
+// ─── Month ─────────────────────────────────────────────────────────────────
 
 Future<void> _addMonthPages(
   pw.Document pdf,
@@ -158,30 +327,26 @@ Future<void> _addMonthPages(
   PdfPageFormat format,
   int count,
   Set<String>? zmanim,
+  bool includeEvents,
 ) async {
   for (int i = 0; i < count; i++) {
     final monthState = _getStateForMonthOffset(state, i);
     pdf.addPage(
       _rtlPage(
         format,
-        (context) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-          children: [
-            pw.Container(
-              padding: const pw.EdgeInsets.only(bottom: 16),
-              child: font(
-                _getMonthYearText(monthState),
-                24,
-                align: ShapedTextAlign.center,
-              ),
-            ),
-            pw.Expanded(child: _buildCalendarGrid(monthState, font, zmanim)),
-          ],
+        font,
+        header: _pageHeader(
+          font,
+          _getMonthYearText(monthState),
+          _monthSubtitle(monthState),
         ),
+        body: _buildCalendarGrid(monthState, font, zmanim, includeEvents),
       ),
     );
   }
 }
+
+// ─── Week ──────────────────────────────────────────────────────────────────
 
 Future<void> _addWeekPages(
   pw.Document pdf,
@@ -190,32 +355,29 @@ Future<void> _addWeekPages(
   PdfPageFormat format,
   int count,
   Set<String>? zmanim,
+  bool includeEvents,
 ) async {
   for (int i = 0; i < count; i++) {
     final weekState = _getStateForWeekOffset(state, i);
     pdf.addPage(
       _rtlPage(
         format,
-        (context) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-          children: [
-            pw.Container(
-              padding: const pw.EdgeInsets.only(bottom: 16),
-              child: font(
-                _getWeekRangeText(weekState),
-                18,
-                align: ShapedTextAlign.center,
-              ),
-            ),
-            // גובה אחיד לכל ימי השבוע: העמודות נמתחות לכל גובה העמוד ולא לפי
-            // תוכנן.
-            pw.Expanded(child: _buildWeekGrid(weekState, font, zmanim)),
-          ],
+        font,
+        header: _pageHeader(
+          font,
+          _getWeekRangeText(weekState),
+          null,
+          titleSize: 17,
         ),
+        // גובה אחיד לכל ימי השבוע: העמודות נמתחות לכל גובה העמוד ולא לפי
+        // תוכנן.
+        body: _buildWeekGrid(weekState, font, zmanim, includeEvents),
       ),
     );
   }
 }
+
+// ─── Day ───────────────────────────────────────────────────────────────────
 
 Future<void> _addDayPages(
   pw.Document pdf,
@@ -224,78 +386,386 @@ Future<void> _addDayPages(
   PdfPageFormat format,
   int count,
   Set<String>? zmanim,
+  bool includeEvents,
 ) async {
   for (int i = 0; i < count; i++) {
     final dayState = _getStateForDayOffset(state, i);
     final date = dayState.selectedGregorianDate;
     final jewishDate = JewishDate.fromDateTime(date);
-    final events = _eventsForDate(date, dayState);
+    final events = _eventsForDate(date, dayState, includeEvents);
+    final marks = printMarksForDate(date, inIsrael: dayState.inIsrael);
+    final kind = strongestMarkKind(marks);
+    final isShabbat = date.weekday == DateTime.saturday;
+    final dayTimes = zmanim == null
+        ? calendarPrintedZmanim(dayState)
+        : calendarPrintedZmanimFor(dayState, date, zmanim);
 
     // MultiPage: רשימת זמנים ארוכה ממשיכה לעמוד הבא; ב-Page היא חרגה והעמוד יצא ריק.
     pdf.addPage(
       pw.MultiPage(
         pageFormat: format,
+        margin: const pw.EdgeInsets.all(_pageMargin),
         textDirection: pw.TextDirection.rtl,
+        footer: (context) => _pageFooter(font),
         build: (context) => [
-          pw.Container(
-            padding: const pw.EdgeInsets.only(bottom: 16),
-            child: font(
-              _getDayText(date, jewishDate),
-              20,
-              align: ShapedTextAlign.center,
-            ),
+          _pageHeader(
+            font,
+            kHebrewDays[date.weekday % 7],
+            _getDayText(date, jewishDate),
+            titleSize: 28,
           ),
-          pw.Container(
-            padding: const pw.EdgeInsets.only(bottom: 16),
-            child: font(
-              'עיר: ${dayState.selectedCity}',
-              12,
-              align: ShapedTextAlign.center,
-            ),
-          ),
-          pw.Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final (name, time)
-                  in zmanim == null
-                      ? calendarPrintedZmanim(dayState)
-                      : calendarPrintedZmanimFor(dayState, date, zmanim))
-                pw.Container(
-                  width: 150,
-                  padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
+          if (marks.isNotEmpty)
+            _dayBox(
+              kind: kind,
+              isShabbat: isShabbat,
+              padding: 6,
+              expand: false,
+              margin: const pw.EdgeInsets.only(bottom: 12),
+              children: [
+                for (final mark in marks)
+                  font(
+                    mark.text,
+                    13,
+                    color: CalendarPrintPalette.markColor(mark.kind),
+                    align: ShapedTextAlign.center,
                   ),
-                  decoration: pw.BoxDecoration(
-                    border: pw.Border.all(
-                      color: PdfColors.grey300,
-                      width: AppTokens.borderHairline,
+              ],
+            ),
+          if (dayTimes.isNotEmpty) ...[
+            _sectionTitle(font, 'זמני היום', 'עיר: ${dayState.selectedCity}'),
+            pw.Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final (name, time) in dayTimes)
+                  pw.Container(
+                    width: 150,
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
                     ),
-                    borderRadius: pw.BorderRadius.circular(6),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(
+                        color: CalendarPrintPalette.grid,
+                        width: AppTokens.borderHairline,
+                      ),
+                    ),
+                    child: pw.Column(
+                      children: [
+                        font(
+                          name,
+                          8.5,
+                          color: CalendarPrintPalette.muted,
+                          align: ShapedTextAlign.center,
+                        ),
+                        pw.SizedBox(height: 2),
+                        font(
+                          time,
+                          12,
+                          color: CalendarPrintPalette.zman,
+                          align: ShapedTextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
-                  child: pw.Column(
-                    children: [font(name, 9), font(time, 10)],
+              ],
+            ),
+            pw.SizedBox(height: 18),
+          ],
+          if (includeEvents) ...[
+            _sectionTitle(font, 'אירועים', null),
+            if (events.isEmpty)
+              font(
+                'אין אירועים ליום זה',
+                11,
+                color: CalendarPrintPalette.muted,
+              )
+            else
+              ...events.map(
+                (event) => pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 5),
+                  child: _eventLine(
+                    font,
+                    event,
+                    12,
+                    singleLine: false,
+                    withTime: true,
                   ),
                 ),
-            ],
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// כותרת קטע בדף יום: טקסט מימין, הערה אפורה משמאל וקו דק מתחת.
+pw.Widget _sectionTitle(_CalendarText font, String title, String? note) =>
+    pw.Container(
+      margin: const pw.EdgeInsets.only(bottom: 8),
+      padding: const pw.EdgeInsets.only(bottom: 3),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(
+          bottom: pw.BorderSide(
+            color: CalendarPrintPalette.grid,
+            width: AppTokens.borderHairline,
           ),
-          pw.SizedBox(height: 20),
-          font('אירועים', 14),
-          pw.SizedBox(height: 8),
-          if (events.isEmpty)
-            font('אין אירועים ליום זה', 11, color: PdfColors.grey700)
-          else
-            ...events.map(
-              (event) => pw.Padding(
-                padding: const pw.EdgeInsets.only(bottom: 6),
-                child: font('• ${event.title}', 11),
+        ),
+      ),
+      child: pw.Row(
+        children: [
+          pw.Expanded(child: font(title, 13)),
+          if (note != null)
+            pw.Expanded(
+              child: font(
+                note,
+                9,
+                color: CalendarPrintPalette.muted,
+                align: ShapedTextAlign.end,
               ),
             ),
         ],
       ),
     );
+
+// ─── Year ──────────────────────────────────────────────────────────────────
+
+Future<void> _addYearPages(
+  pw.Document pdf,
+  CalendarState state,
+  _CalendarText font,
+  PdfPageFormat format,
+  int count,
+  bool includeEvents,
+) async {
+  final gregorian = state.calendarType == CalendarType.gregorian;
+  for (int i = 0; i < count; i++) {
+    final List<_YearMonth> months;
+    final String title;
+    final String subtitle;
+    if (gregorian) {
+      final year = state.currentGregorianDate.year + i;
+      months = [
+        for (int m = 1; m <= 12; m++) _YearMonth.gregorian(year, m),
+      ];
+      title = '$year';
+      subtitle = _hebrewYearSpan(months);
+    } else {
+      final year = state.currentJewishDate.getJewishYear() + i;
+      final leap = (JewishDate()..setJewishDate(year, 1, 1)).isJewishLeapYear();
+      months = [
+        for (final m in [7, 8, 9, 10, 11, 12, if (leap) 13, 1, 2, 3, 4, 5, 6])
+          _YearMonth.hebrew(year, m),
+      ];
+      title = formatHebrewYear(year);
+      subtitle = _gregorianYearSpan(months);
+    }
+
+    final rows = (months.length / 3).ceil();
+    final blocks = [
+      for (final month in months)
+        _buildYearMonth(month, state, font, gregorian, includeEvents),
+    ];
+    pdf.addPage(
+      _rtlPage(
+        format,
+        font,
+        header: _pageHeader(font, title, subtitle, titleSize: 28),
+        body: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            for (int r = 0; r < rows; r++)
+              pw.Expanded(
+                child: pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 8),
+                  child: pw.Row(
+                    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                    children: [
+                      for (int c = 0; c < 3; c++) ...[
+                        if (c > 0) pw.SizedBox(width: 10),
+                        pw.Expanded(
+                          child: r * 3 + c < blocks.length
+                              ? blocks[r * 3 + c]
+                              : pw.Container(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            _yearLegend(font, includeEvents),
+          ],
+        ),
+      ),
+    );
   }
+}
+
+/// חודש אחד בדף השנה: חודש עברי ([hebrewMonth]) או לועזי.
+class _YearMonth {
+  _YearMonth.gregorian(int year, int month)
+    : first = DateTime(year, month, 1),
+      days = DateTime(year, month + 1, 0).day,
+      hebrew = false,
+      name = getGregorianMonthName(month);
+
+  _YearMonth.hebrew(int year, int month)
+    : first = (JewishDate()..setJewishDate(year, month, 1))
+          .getGregorianCalendar(),
+      days = (JewishDate()..setJewishDate(year, month, 1))
+          .getDaysInJewishMonth(),
+      hebrew = true,
+      name = getHebrewMonthNameFor(JewishDate()..setJewishDate(year, month, 1));
+
+  final DateTime first;
+  final int days;
+  final bool hebrew;
+  final String name;
+}
+
+pw.Widget _buildYearMonth(
+  _YearMonth month,
+  CalendarState state,
+  _CalendarText font,
+  bool gregorianPrimary,
+  bool includeEvents,
+) {
+  final startOffset = month.first.weekday % 7;
+  final cells = <pw.Widget>[
+    for (int i = 0; i < startOffset; i++) pw.Container(),
+    for (int day = 1; day <= month.days; day++)
+      _yearDayCell(
+        addCalendarDays(month.first, day - 1),
+        month.hebrew ? formatHebrewDay(day) : '$day',
+        state,
+        font,
+        includeEvents,
+      ),
+  ];
+  while (cells.length % 7 != 0) {
+    cells.add(pw.Container());
+  }
+  final rowCount = cells.length ~/ 7;
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+    children: [
+      font(month.name, 10, align: ShapedTextAlign.center),
+      pw.Container(
+        margin: const pw.EdgeInsets.symmetric(vertical: 2),
+        height: 0.6,
+        color: CalendarPrintPalette.ink,
+      ),
+      pw.Row(
+        children: [
+          for (final day in const ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'])
+            pw.Expanded(
+              child: font(
+                day,
+                6,
+                color: CalendarPrintPalette.muted,
+                align: ShapedTextAlign.center,
+              ),
+            ),
+        ],
+      ),
+      for (int r = 0; r < rowCount; r++)
+        pw.Expanded(
+          child: pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              for (int c = 0; c < 7; c++) pw.Expanded(child: cells[r * 7 + c]),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+/// יום בודד בדף השנה: מספר קטן, צבוע לפי סוג היום, ופס תחתון כשיש אירוע.
+pw.Widget _yearDayCell(
+  DateTime date,
+  String label,
+  CalendarState state,
+  _CalendarText font,
+  bool includeEvents,
+) {
+  final marks = printMarksForDate(date, inIsrael: state.inIsrael);
+  final kind = strongestMarkKind(marks);
+  final isShabbat = date.weekday == DateTime.saturday;
+  final events = _eventsForDate(date, state, includeEvents);
+  return pw.Container(
+    alignment: pw.Alignment.center,
+    margin: const pw.EdgeInsets.all(0.5),
+    decoration: pw.BoxDecoration(
+      color: kind == PrintMarkKind.yomTov
+          ? CalendarPrintPalette.yomTovTint
+          : isShabbat
+          ? CalendarPrintPalette.shabbatTint
+          : null,
+      border: events.isEmpty
+          ? null
+          : pw.Border(
+              bottom: pw.BorderSide(
+                color: CalendarPrintPalette.eventColor(
+                  events.first.displayColorIndex,
+                ),
+                width: 1.2,
+              ),
+            ),
+    ),
+    child: font(
+      label,
+      7,
+      color: kind == null
+          ? CalendarPrintPalette.ink
+          : CalendarPrintPalette.markColor(kind),
+      align: ShapedTextAlign.center,
+    ),
+  );
+}
+
+pw.Widget _yearLegend(_CalendarText font, bool includeEvents) {
+  pw.Widget item(String text, PdfColor color) => pw.Expanded(
+    child: pw.Row(
+      children: [
+        pw.Container(width: 6, height: 6, color: color),
+        pw.SizedBox(width: 3),
+        pw.Expanded(
+          child: font(text, 7.5, color: CalendarPrintPalette.muted),
+        ),
+      ],
+    ),
+  );
+  return pw.Padding(
+    padding: const pw.EdgeInsets.only(top: 2),
+    child: pw.Row(
+      children: [
+        item('חג', CalendarPrintPalette.yomTov),
+        item('תענית', CalendarPrintPalette.fast),
+        item('חול המועד ומועדים', CalendarPrintPalette.holiday),
+        item('ראש חודש', CalendarPrintPalette.roshChodesh),
+        item('שבת', CalendarPrintPalette.shabbatTint),
+        if (includeEvents) item('יום עם אירוע', CalendarPrintPalette.zman),
+      ],
+    ),
+  );
+}
+
+String _gregorianYearSpan(List<_YearMonth> months) {
+  final first = months.first.first.year;
+  final last = months.last.first.year;
+  return first == last ? '$first' : '$first–$last';
+}
+
+String _hebrewYearSpan(List<_YearMonth> months) {
+  final first = JewishDate.fromDateTime(months.first.first).getJewishYear();
+  final last = JewishDate.fromDateTime(
+    addCalendarDays(months.last.first, months.last.days - 1),
+  ).getJewishYear();
+  return first == last
+      ? formatHebrewYear(first)
+      : '${formatHebrewYear(first)}–${formatHebrewYear(last)}';
 }
 
 /// הזמנים שהמסך מציג ליום — שהמשתמש הפעיל ושרלוונטיים לו — בשמם העברי.
@@ -374,11 +844,10 @@ CalendarState _getStateForDayOffset(CalendarState state, int offset) {
 }
 
 String _getDayText(DateTime date, JewishDate jewishDate) {
-  return '${kHebrewDays[date.weekday % 7]} • '
-      '${formatHebrewDay(jewishDate.getJewishDayOfMonth())} '
+  return '${formatHebrewDay(jewishDate.getJewishDayOfMonth())} '
       '${getHebrewMonthNameFor(jewishDate)} '
-      '${formatHebrewYear(jewishDate.getJewishYear())}\n'
-      '${date.day}/${date.month}/${date.year}';
+      '${formatHebrewYear(jewishDate.getJewishYear())}'
+      ' • ${date.day}/${date.month}/${date.year}';
 }
 
 // ─── State helpers ─────────────────────────────────────────────────────────
@@ -445,6 +914,32 @@ String _getMonthYearText(CalendarState state) {
   return '$monthName $yearStr';
 }
 
+/// שורת המשנה של דף חודש: התקופה בלוח השני (לועזי מתחת לחודש עברי ולהפך).
+String _monthSubtitle(CalendarState state) {
+  if (state.calendarType == CalendarType.gregorian) {
+    final current = state.currentGregorianDate;
+    final first = JewishDate.fromDateTime(
+      DateTime(current.year, current.month, 1),
+    );
+    final last = JewishDate.fromDateTime(
+      DateTime(current.year, current.month + 1, 0),
+    );
+    final a =
+        '${getHebrewMonthNameFor(first)} ${formatHebrewYear(first.getJewishYear())}';
+    final b =
+        '${getHebrewMonthNameFor(last)} ${formatHebrewYear(last.getJewishYear())}';
+    return a == b ? a : '$a – $b';
+  }
+  final jd = state.currentJewishDate;
+  final first =
+      (JewishDate()..setJewishDate(jd.getJewishYear(), jd.getJewishMonth(), 1))
+          .getGregorianCalendar();
+  final last = addCalendarDays(first, jd.getDaysInJewishMonth() - 1);
+  final a = '${getGregorianMonthName(first.month)} ${first.year}';
+  final b = '${getGregorianMonthName(last.month)} ${last.year}';
+  return a == b ? a : '$a – $b';
+}
+
 String _getWeekRangeText(CalendarState state) {
   final startDate = addCalendarDays(
     state.selectedGregorianDate,
@@ -480,13 +975,20 @@ pw.Widget _buildCalendarGrid(
   CalendarState state,
   _CalendarText font,
   Set<String>? zmanim,
+  bool includeEvents,
 ) {
   final days = kHebrewDays;
 
   if (state.calendarType == CalendarType.gregorian) {
-    return _buildGregorianCalendarGrid(state, font, days, zmanim);
+    return _buildGregorianCalendarGrid(
+      state,
+      font,
+      days,
+      zmanim,
+      includeEvents,
+    );
   } else {
-    return _buildHebrewCalendarGrid(state, font, days, zmanim);
+    return _buildHebrewCalendarGrid(state, font, days, zmanim, includeEvents);
   }
 }
 
@@ -495,6 +997,7 @@ pw.Widget _buildGregorianCalendarGrid(
   _CalendarText font,
   List<String> days,
   Set<String>? zmanim,
+  bool includeEvents,
 ) {
   final current = state.currentGregorianDate;
   final firstDay = DateTime(current.year, current.month, 1);
@@ -508,16 +1011,15 @@ pw.Widget _buildGregorianCalendarGrid(
   for (int day = 1; day <= daysInMonth; day++) {
     final date = DateTime(current.year, current.month, day);
     final jd = JewishDate.fromDateTime(date);
-    final events = _eventsForDate(date, state);
-    final jewishEvents = _jewishEventsForDate(date, state.inIsrael);
     cells.add(
       _buildDayCellPdf(
+        date: date,
         hebrewLabel: formatHebrewDay(jd.getJewishDayOfMonth()),
         gregorianLabel: '$day',
         hebrewIsPrimary: false,
-        events: events,
+        events: _eventsForDate(date, state, includeEvents),
         font: font,
-        jewishEvents: jewishEvents,
+        marks: printMarksForDate(date, inIsrael: state.inIsrael),
         zmanim: _cellZmanim(state, date, zmanim),
       ),
     );
@@ -531,6 +1033,7 @@ pw.Widget _buildHebrewCalendarGrid(
   _CalendarText font,
   List<String> days,
   Set<String>? zmanim,
+  bool includeEvents,
 ) {
   final currentJd = state.currentJewishDate;
   final daysInMonth = currentJd.getDaysInJewishMonth();
@@ -550,16 +1053,15 @@ pw.Widget _buildHebrewCalendarGrid(
         day,
       );
     final date = jd.getGregorianCalendar();
-    final events = _eventsForDate(date, state);
-    final jewishEvents = _jewishEventsForDate(date, state.inIsrael);
     cells.add(
       _buildDayCellPdf(
+        date: date,
         hebrewLabel: formatHebrewDay(day),
         gregorianLabel: '${date.day}',
         hebrewIsPrimary: true,
-        events: events,
+        events: _eventsForDate(date, state, includeEvents),
         font: font,
-        jewishEvents: jewishEvents,
+        marks: printMarksForDate(date, inIsrael: state.inIsrael),
         zmanim: _cellZmanim(state, date, zmanim),
       ),
     );
@@ -594,13 +1096,19 @@ pw.Widget _buildGridFromCells(
                 child: pw.Container(
                   padding: const pw.EdgeInsets.symmetric(vertical: 4),
                   alignment: pw.Alignment.center,
-                  child: font(day, 10, align: ShapedTextAlign.center),
+                  child: font(
+                    day,
+                    10,
+                    color: CalendarPrintPalette.muted,
+                    align: ShapedTextAlign.center,
+                  ),
                 ),
               ),
             )
             .toList(),
       ),
-      pw.Divider(),
+      pw.Container(height: 1, color: CalendarPrintPalette.ink),
+      pw.SizedBox(height: 3),
       // שורות בגובה קבוע גלשו מהעמוד לרוחב, ו-Column של pdf מוחק ילד שגלש.
       for (int i = 0; i < cells.length; i += 7)
         pw.Expanded(
@@ -619,18 +1127,27 @@ pw.Widget _buildGridFromCells(
 /// התאריך העברי תמיד בימין התא והלועזי בשמאלו (העמוד RTL); ההגדרה קובעת
 /// רק איזה מהם גדול ([hebrewIsPrimary]).
 pw.Widget _buildDayCellPdf({
+  required DateTime date,
   required String hebrewLabel,
   required String gregorianLabel,
   required bool hebrewIsPrimary,
   required List<CustomEvent> events,
   required _CalendarText font,
-  List<String> jewishEvents = const [],
+  List<PrintMark> marks = const [],
   List<(String, String)> zmanim = const [],
 }) {
   const padding = 4.0;
+  const shownEvents = 2;
+  final kind = strongestMarkKind(marks);
+  final isShabbat = date.weekday == DateTime.saturday;
   pw.Widget label(String text, bool primary, ShapedTextAlign align) => primary
       ? font(text, 11, align: align)
-      : font(text, 8, color: PdfColors.grey600, align: align);
+      : font(
+          text,
+          8,
+          color: CalendarPrintPalette.muted,
+          align: align,
+        );
   pw.Widget header() => pw.Row(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
@@ -642,23 +1159,17 @@ pw.Widget _buildDayCellPdf({
       ),
     ],
   );
+  final hidden = events.length - shownEvents;
   List<pw.Widget> fixedLines() => [
-    for (final je in jewishEvents) font(je, 7, singleLine: true),
-    for (final event in events.take(2))
-      font('• ${event.title}', 7, singleLine: true),
+    for (final mark in marks) _markLine(font, mark, 7),
+    for (final event in events.take(shownEvents)) _eventLine(font, event, 7),
+    if (hidden > 0) font('+$hidden', 6.5, color: CalendarPrintPalette.muted),
   ];
-  pw.Widget frame(List<pw.Widget> children) => pw.Container(
-    padding: const pw.EdgeInsets.all(padding),
-    decoration: pw.BoxDecoration(
-      border: pw.Border.all(
-        color: PdfColors.grey300,
-        width: AppTokens.borderHairline,
-      ),
-    ),
-    child: pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.end,
-      children: children,
-    ),
+  pw.Widget frame(List<pw.Widget> children) => _dayBox(
+    kind: kind,
+    isShabbat: isShabbat,
+    padding: padding,
+    children: children,
   );
 
   if (zmanim.isEmpty) return frame([header(), ...fixedLines()]);
@@ -671,8 +1182,11 @@ pw.Widget _buildDayCellPdf({
       var left =
           height -
           2 * padding -
+          (kind == null ? 0 : _accentHeight) -
           font.lineHeight(11) -
-          font.lineHeight(7) * (jewishEvents.length + events.take(2).length);
+          font.lineHeight(7) *
+              (marks.length + events.take(shownEvents).length) -
+          (hidden > 0 ? font.lineHeight(6.5) : 0);
       final zmanHeight = font.lineHeight(6.5) * 2 + font.lineHeight(7.5);
       final lines = <pw.Widget>[];
       for (final (name, time) in zmanim) {
@@ -694,10 +1208,15 @@ pw.Widget _zmanCellLines(
 }) => pw.Padding(
   padding: const pw.EdgeInsets.only(top: 1),
   child: pw.Column(
-    crossAxisAlignment: pw.CrossAxisAlignment.end,
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
-      font(name, 6.5, color: PdfColors.grey700, maxLines: maxNameLines),
-      font(time, 7.5, color: PdfColors.blue800),
+      font(
+        name,
+        6.5,
+        color: CalendarPrintPalette.muted,
+        maxLines: maxNameLines,
+      ),
+      font(time, 7.5, color: CalendarPrintPalette.zman),
     ],
   ),
 );
@@ -706,6 +1225,7 @@ pw.Widget _buildWeekGrid(
   CalendarState state,
   _CalendarText font,
   Set<String>? zmanim,
+  bool includeEvents,
 ) {
   final startDate = addCalendarDays(
     state.selectedGregorianDate,
@@ -725,39 +1245,53 @@ pw.Widget _buildWeekGrid(
           : calendarPrintedZmanimFor(state, date, zmanim);
       String display(String time) =>
           zmanTimeForDisplay(time, twelveHourClock: state.twelveHourClock);
-      final events = _eventsForDate(date, state);
-      final jewishEvents = _jewishEventsForDate(date, state.inIsrael);
+      final events = _eventsForDate(date, state, includeEvents);
+      final marks = printMarksForDate(date, inIsrael: state.inIsrael);
+      final kind = strongestMarkKind(marks);
+      final isShabbat = date.weekday == DateTime.saturday;
       return pw.Expanded(
-        child: pw.Container(
-          padding: const pw.EdgeInsets.all(4),
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(
-              color: PdfColors.grey300,
-              width: AppTokens.borderHairline,
+        child: _dayBox(
+          kind: kind,
+          isShabbat: isShabbat,
+          padding: 4,
+          children: [
+            font(
+              kHebrewDays[date.weekday % 7],
+              9,
+              color: CalendarPrintPalette.muted,
             ),
-          ),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.end,
-            children: [
-              font(kHebrewDays[date.weekday % 7], 9),
-              font(formatHebrewDay(jd.getJewishDayOfMonth()), 11),
-              font('${date.day}/${date.month}', 8, color: PdfColors.grey600),
+            font(formatHebrewDay(jd.getJewishDayOfMonth()), 15),
+            font(
+              '${date.day}/${date.month}',
+              8,
+              color: CalendarPrintPalette.muted,
+            ),
+            pw.Container(
+              margin: const pw.EdgeInsets.symmetric(vertical: 4),
+              height: AppTokens.borderHairline,
+              color: CalendarPrintPalette.grid,
+            ),
+            for (final mark in marks) _markLine(font, mark, 7.5),
+            if (marks.isNotEmpty) pw.SizedBox(height: 3),
+            if (dailyTimes['sunrise'] case final sunrise?)
+              font(
+                'זריחה ${display(sunrise)}',
+                7,
+                color: CalendarPrintPalette.zman,
+              ),
+            if (dailyTimes['sunset'] case final sunset?)
+              font(
+                'שקיעה ${display(sunset)}',
+                7,
+                color: CalendarPrintPalette.zman,
+              ),
+            if (dailyTimes['sunrise'] != null || dailyTimes['sunset'] != null)
               pw.SizedBox(height: 4),
-              for (final je in jewishEvents) font(je, 7, singleLine: true),
-              if (jewishEvents.isNotEmpty) pw.SizedBox(height: 2),
-              if (dailyTimes['sunrise'] case final sunrise?)
-                font('זריחה ${display(sunrise)}', 7, color: PdfColors.blue800),
-              if (dailyTimes['sunset'] case final sunset?)
-                font('שקיעה ${display(sunset)}', 7, color: PdfColors.blue800),
-              if (dailyTimes['sunrise'] != null || dailyTimes['sunset'] != null)
-                pw.SizedBox(height: 4),
-              for (final (name, time) in chosen)
-                _zmanCellLines(font, name, time),
-              if (chosen.isNotEmpty) pw.SizedBox(height: 4),
-              for (final event in events.take(3))
-                font('• ${event.title}', 7, singleLine: true),
-            ],
-          ),
+            for (final (name, time) in chosen) _zmanCellLines(font, name, time),
+            if (chosen.isNotEmpty) pw.SizedBox(height: 4),
+            for (final event in events.take(4))
+              _eventLine(font, event, 7.5, singleLine: false),
+          ],
         ),
       );
     }).toList(),

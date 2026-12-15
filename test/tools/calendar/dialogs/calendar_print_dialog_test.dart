@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
@@ -57,7 +56,7 @@ void main() {
     testWidgets('גרירת המחוון למקסימום ואישור מחזירים את הכמות שנבחרה', (
       tester,
     ) async {
-      int? returned;
+      CalendarPrintRequest? returned;
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
@@ -86,7 +85,10 @@ void main() {
       await tester.tap(find.text('הדפס'));
       await tester.pumpAndSettle();
 
-      expect(returned, 24);
+      expect(returned?.count, 24);
+      expect(returned?.view, CalendarPrintView.month);
+      expect(returned?.includeEvents, isTrue);
+      expect(returned?.zmanim, isEmpty);
     });
   });
 
@@ -206,26 +208,30 @@ void main() {
       });
     });
 
-    testWidgets('הבחירה השמורה נטענת בפתיחה הבאה, והמתג דלוק', (tester) async {
+    testWidgets('הבחירה השמורה מסומנת כשמדליקים את המתג, והמתג כבוי בפתיחה', (
+      tester,
+    ) async {
       await CalendarPrintZmanimStore.save({kZmanimRegistry[0].id});
       await pumpTall(tester, CalendarView.week);
-      expect(tester.widget<Switch>(zmanimSwitch()).value, isTrue);
+      expect(tester.widget<Switch>(zmanimSwitch()).value, isFalse);
+      await turnOn(tester);
       expect(find.text('נבחרו 1 מתוך 14'), findsOneWidget);
       expect(tester.widget<Checkbox>(find.byType(Checkbox).first).value, true);
     });
 
-    testWidgets('כיבוי המתג מסתיר את הרשימה ומוחק את הבחירה השמורה', (
+    testWidgets('כיבוי המתג מסתיר את הרשימה ומשאיר את הבחירה השמורה', (
       tester,
     ) async {
       await CalendarPrintZmanimStore.save({kZmanimRegistry[0].id});
       await pumpTall(tester, CalendarView.day);
+      await turnOn(tester);
       await tester.tap(zmanimSwitch());
       await tester.pumpAndSettle();
       expect(find.byType(Checkbox), findsNothing);
       expect(find.text('נקה בחירה'), findsNothing);
       await tester.tap(find.text('הדפס'));
       await tester.pumpAndSettle();
-      expect(CalendarPrintZmanimStore.load(), isNull);
+      expect(CalendarPrintZmanimStore.load(), {kZmanimRegistry[0].id});
     });
 
     testWidgets('בחודש אי אפשר לסמן יותר מ-3 זמנים', (tester) async {
@@ -266,6 +272,7 @@ void main() {
           for (final def in kZmanimRegistry.take(selectedCount)) def.id,
         });
         await pumpTall(tester, view);
+        await turnOn(tester);
         final printButton = find.widgetWithText(ActionButton, 'הדפס');
         expect(tester.widget<ActionButton>(printButton).onPressed, isNull);
         expect(
@@ -279,8 +286,8 @@ void main() {
           findsOneWidget,
         );
         expect(checkedCount(tester), selectedCount);
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
+        // Enter מפעיל את onConfirm של המסגרת (שנבדק למעלה כ-null); הקשה על המתג
+        // מעבירה אליו את המיקוד, ולכן Enter היה מכבה אותו במקום לנסות לאשר.
         expect(find.byType(CalendarPrintDialog), findsOneWidget);
         if (view == CalendarView.month) {
           for (var i = 3; i < selectedCount; i++) {
@@ -311,6 +318,7 @@ void main() {
     ) async {
       await CalendarPrintZmanimStore.save({kZmanimRegistry[0].id});
       await pumpTall(tester, CalendarView.week);
+      await turnOn(tester);
       await tester.tap(find.text('נקה בחירה'));
       await tester.pumpAndSettle();
       expect(find.text('נבחרו 0 מתוך 14'), findsOneWidget);
