@@ -28,10 +28,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
+import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -123,6 +125,7 @@ class TalmudDafBookView extends StatefulWidget {
     this.lines,
     this.tab,
     this.openBookCallback,
+    this.resolveTarget = DafCommentaryRepository.resolveOfficialTarget,
     this.initialSidebarTabIndex,
     this.sidebarTabNotifier,
     this.focusKey,
@@ -146,6 +149,9 @@ class TalmudDafBookView extends StatefulWidget {
   final LineScrollController? lines;
   final TextBookTab? tab;
   final void Function(OpenedTab)? openBookCallback;
+
+  /// איתור הספר והשורה של יעד שנלחץ בעמוד.
+  final DafTargetResolver resolveTarget;
   final int? initialSidebarTabIndex;
   final ValueNotifier<int?>? sidebarTabNotifier;
   final Object? focusKey;
@@ -407,6 +413,32 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       _refreshCommentary();
     } else {
       _setSegmentScope(true);
+    }
+  }
+
+  /// לחיצה על ריצה עם יעד פותחת אותו כמו כל קישור. כשהכתובת אינה בספר נפתח הספר
+  /// מתחילתו, וכשהספר אינו בספרייה רק מוצגת הודעה.
+  Future<void> _openTarget(DafTextSource target) async {
+    DafResolvedTarget? found;
+    try {
+      found = await widget.resolveTarget(target);
+    } catch (error) {
+      debugPrint('[TalmudDaf] target not resolved: $error');
+    }
+    if (!mounted) return;
+    final title = target.title ?? target.ref;
+    if (found == null) {
+      UiSnack.show(CommonMessages.cannotOpenBook(title));
+      return;
+    }
+    await openLinkTarget(
+      dafTargetLink(target, found),
+      (tab) => widget.openBookCallback!(tab),
+    );
+    if (found.line == null && mounted) {
+      UiSnack.show(
+        CommonMessages.headerNotFoundOpeningStart(target.ref, title),
+      );
     }
   }
 
@@ -1290,6 +1322,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onSegmentTap: widget.tab == null ? null : _segmentTapped,
+          onTargetTap: widget.openBookCallback == null ? null : _openTarget,
           requireCoveredSources: true,
           onVisiblePagesChanged: _visiblePages,
           textProfile: profile,
@@ -1362,6 +1395,19 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     );
   }
 }
+
+/// הקישור שפותח את [found], ספר היעד של ריצה; בלי שורה — תחילת הספר.
+@visibleForTesting
+Link dafTargetLink(DafTextSource target, DafResolvedTarget found) => Link(
+  heRef: target.ref,
+  index1: 1,
+  path2: found.book.title,
+  index2: (found.line ?? 0) + 1,
+  connectionType: LinkTypes.reference,
+  targetBookId: found.book.id,
+  targetCategoryId: found.book.categoryId,
+  targetFileType: found.book.fileType,
+);
 
 /// עמודי המסכת ולצידה הכרכים הסמוכים באותה מהדורה.
 @visibleForTesting

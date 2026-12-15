@@ -92,6 +92,8 @@ class DafSourceCoverage {
     return records;
   }
 
+  /// רשומות הריצות של עמוד מעוגן: עוגן — המקור שבטווחו השורה שלו, בלי עוגן — ללא מקור.
+  /// יעד ([DafRun.target]) אינו תלות: הוא אינו נבדק מול [sources].
   // חתימת העמוד כוללת את הטקסט ואת העוגנים; חתימות הריצות נגזרות מהטקסט המאומת.
   static List<DafCoveredRun> _anchoredRuns(
     DafPage page,
@@ -154,30 +156,57 @@ class DafSourceCoverage {
     return records;
   }
 
-  /// עמוד מעוגן במסד: ריצה עם טקסט נושאת `[srcIndex, firstWord, nWords]` או null מפורש,
-  /// וריצה ריקה או של U+0020 בלבד — בלי סיווג. [DafPage.fromJson] מאבד את שני אלה.
+  /// עמוד מעוגן במסד: ריצה עם טקסט נושאת עוגן או null מפורש, ואחריו אפשר יעד;
+  /// ריצה ריקה או של U+0020 בלבד — בלי סיווג. [DafPage.fromJson] אינו דוחה צורות אחרות.
+  /// עוגן: `[srcIndex, firstWord, nWords]`, או `[srcIndex, firstWord, nSource, nText]`
+  /// כשהדפוס שונה מהמקור (`nSource` 0: תוספת). יעד: אינדקס ב-`srcs`.
   static void requireAnchoredRuns(Map<String, dynamic> json) {
-    final srcs = json['srcs'];
+    final srcs = switch (json['srcs']) {
+      final List<dynamic> list => list,
+      _ => const <dynamic>[],
+    };
+    Object? address(int index) =>
+        index >= 0 && index < srcs.length ? srcs[index] : null;
+    bool isLine(int index) => switch (address(index)) {
+      {'title': final String title, 'lineIndex': final int line} =>
+        title.isNotEmpty && line >= 0,
+      _ => false,
+    };
+    // היעד מזוהה לפי שם הספר והכתובת; מספר השורה הוא רמז, ולכן אינו נדרש.
+    bool isTarget(int index) => switch (address(index)) {
+      {'title': final String title, 'ref': final String ref} =>
+        title.isNotEmpty && ref.isNotEmpty,
+      _ => false,
+    };
+    bool isAnchor(Object? anchor, int words) => switch (anchor) {
+      null => true,
+      [final int index, final int first, final int n] =>
+        first >= 0 && n > 0 && n == words && isLine(index),
+      [
+        final int index,
+        final int first,
+        final int nSource,
+        final int nText,
+      ] =>
+        first >= 0 &&
+            nSource >= 0 &&
+            nText > 0 &&
+            nText == words &&
+            isLine(index),
+      _ => false,
+    };
     for (final element in json['els'] as List) {
       for (final run in (element as Map)['runs'] as List) {
         final text = (run as List).first as String;
         final blank = text.codeUnits.every((unit) => unit == 0x20);
         final valid = switch (run) {
           [_, _] => blank,
-          [_, _, null] => !blank,
-          [_, _, [final int index, final int first, final int words]] =>
+          [_, _, final Object? anchor] =>
+            !blank && isAnchor(anchor, wordRanges(text).length),
+          [_, _, final Object? anchor, final int target] =>
             !blank &&
-                first >= 0 &&
-                words > 0 &&
-                words == wordRanges(text).length &&
-                index >= 0 &&
-                srcs is List &&
-                index < srcs.length &&
-                switch (srcs[index]) {
-                  {'title': final String title, 'lineIndex': final int line} =>
-                    title.isNotEmpty && line >= 0,
-                  _ => false,
-                },
+                isAnchor(anchor, wordRanges(text).length) &&
+                isTarget(target),
           _ => false,
         };
         if (!valid) throw StateError('Invalid anchored run');

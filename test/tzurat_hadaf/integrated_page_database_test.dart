@@ -203,8 +203,10 @@ void main() {
         fontData,
       );
     }
+    final parts = kDafRendererVersion.split('.').map(int.parse).toList();
+    final next = [parts[0], parts[1], parts[2] + 1].join('.');
     for (final Object? version in [
-      '0.10.1',
+      next,
       '1.0.0',
       'abc',
       '0.10',
@@ -621,6 +623,77 @@ void main() {
         storePayload((payload) => edit(runs(payload)));
         expect(() => fixture.load(fixture.ref), throwsStateError);
       }
+    });
+
+    test('a page with differing anchors and targets loads (0.11.0)', () {
+      storePayload((payload) {
+        (payload['srcs'] as List).add({'ref': 'סימן א', 'title': 'ספר יעד'});
+        final list = runs(payload);
+        // הדפוס במילה אחת במקום שלוש של המקור, ותוספת לפני המילה הראשונה.
+        list[0] = [
+          'ראשי',
+          ['lead'],
+          [0, 0, 3, 1],
+          3,
+        ];
+        list.insert(1, [
+          ' נוסף',
+          <String>[],
+          [1, 0, 0, 1],
+        ]);
+        list.add([
+          'א',
+          ['mk'],
+          null,
+          3,
+        ]);
+      });
+      fixture.setRequiredRenderer('0.11.0');
+      final index = fixture.index;
+      final page = fixture.load(index.pages.values.single.single);
+      final list = page.elements.single.runs;
+      expect(list.first.source?.toJson(), [0, 0, 3, 1]);
+      expect(list[1].source?.sourceWords, 0);
+      expect(page.sourceDetails[list.last.target!].title, 'ספר יעד');
+      // ספר היעד אינו בכיסוי, ואינו נחשב חסר או מיותר.
+      final records = index.coverage.verify(page);
+      expect(records.map((r) => r.source?.bookId), [
+        101,
+        102,
+        102,
+        103,
+        null,
+        null,
+        null,
+      ]);
+      expect(
+        FixedPageSourceIndex(
+          index.coverage,
+          index.pages.values.single,
+        ).forBook(TextBook(id: 104, title: 'ספר יעד', categoryPath: 'מקור')),
+        isEmpty,
+      );
+    });
+
+    test('a target source that the coverage lists is extraneous', () {
+      storePayload((payload) {
+        (payload['srcs'] as List).add({
+          'ref': 'סימן א',
+          'title': 'ספר יעד',
+          'lineIndex': 0,
+        });
+        (runs(payload)[4] as List).add(3);
+      });
+      expect(fixture.load(fixture.ref).elements.single.runs[4].target, 3);
+      storeCoverage([
+        ...fixture.coverage(format: 2),
+        {
+          ...fixture.coverage(format: 2).first,
+          'bookId': 104,
+          'title': 'ספר יעד',
+        },
+      ]);
+      expect(() => fixture.load(fixture.ref), throwsStateError);
     });
 
     test('an anchored source without a line is rejected', () {

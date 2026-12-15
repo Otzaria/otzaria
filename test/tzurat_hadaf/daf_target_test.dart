@@ -1,0 +1,338 @@
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart';
+import 'package:otzaria/migration/database/daos/database.dart';
+import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/migration/models/book.dart' as db;
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_commentary_repository.dart';
+import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
+import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
+import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+
+import '../helpers/memory_settings_cache.dart';
+import 'talmud_daf_test_support.dart';
+
+/// שורה עם הפניה וציון, שורה בלי יעד, וכותרת בלי זרם בחירה שיש בה יעד.
+class _TargetSource extends FakeDafSource {
+  _TargetSource()
+    : super({
+        'ברכות': ['ב-א'],
+      });
+
+  @override
+  Future<DafPage> load(DafPageRef ref) async {
+    final json = pageJson(ref.tract, ref.page);
+    json['srcs'] = [
+      {'ref': 'ב.', 'title': 'ברכות', 'lineIndex': 1},
+      {'ref': 'ד.', 'title': 'פסחים'},
+      {'ref': 'סימן א', 'title': 'טור'},
+      {'ref': 'ז.', 'title': 'שבת'},
+    ];
+    final els = [...json['els'] as List<Map<String, Object?>>];
+    els.single['runs'] = [
+      [
+        'אבגדה ',
+        <String>[],
+        [0, 0, 1],
+      ],
+      [
+        'א',
+        ['mk'],
+        null,
+        2,
+      ],
+      [
+        'וזחטי',
+        <String>[],
+        [0, 1, 2, 1],
+        1,
+      ],
+      [
+        ' כלמנס',
+        <String>[],
+        [0, 3, 1],
+      ],
+    ];
+    els.add({
+      'c': ['head'],
+      'r': 30,
+      't': 5,
+      'w': 40,
+      'h': 3,
+      'fs': 2,
+      'runs': [
+        ['כותרת', <String>[], null, 3],
+      ],
+    });
+    return DafPage.fromJson({...json, 'els': els});
+  }
+}
+
+class _Repository extends SeforimRepository {
+  _Repository(super.database, this.titles);
+  final Map<int, String> titles;
+
+  // המטא-דאטה אינה נבדקת כאן; השורות והכתובות מגיעות מהמסד.
+  @override
+  Future<db.Book?> getBook(int id) async => db.Book(
+    id: id,
+    categoryId: id + 10,
+    sourceId: 1,
+    title: titles[id]!,
+    fileType: 'txt',
+  );
+}
+
+void main() {
+  setUp(() async => Settings.init(cacheProvider: MemorySettingsCache()));
+
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 15; i++) {
+      await t.pump(const Duration(milliseconds: 20));
+    }
+  }
+
+  group('לחיצה על יעד', () {
+    late List<String?> targets;
+    late List<bool> segments;
+
+    Future<Offset Function(int element, int offset)> open(
+      WidgetTester t, {
+      bool handler = true,
+    }) async {
+      targets = [];
+      segments = [];
+      t.view.physicalSize = const Size(800, 600);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppThemeData.light(
+            AppThemeData.createColorScheme(
+              AppSeedColors.defaultLight,
+              Brightness.light,
+            ),
+            compactMenuMode: false,
+          ),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: TalmudDafView.withBloc(
+                onSegmentTap: (_, {required isMark}) => segments.add(isMark),
+                onTargetTap: handler
+                    ? (target) => targets.add(target.title)
+                    : null,
+                createBloc: () => TalmudDafBloc(
+                  tract: 'ברכות',
+                  openSource: () async => _TargetSource(),
+                  loadFonts: () async => fakeFonts,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(t);
+      final view = find.byType(DafPageView);
+      final page = t.widget<DafPageView>(view).page;
+      final box = t.renderObject<RenderDafPage>(view);
+      return (element, offset) {
+        final r = page.boxesForRange(element, offset, offset + 1).first;
+        return box.localToGlobal(page.fromPage(r.center, box.size));
+      };
+    }
+
+    // חותמת זמן מתקדמת: בלעדיה לחיצות סמוכות נספרות כלחיצה כפולה.
+    var clock = Duration.zero;
+    Future<void> tapAt(
+      WidgetTester t,
+      Offset at, [
+      PointerDeviceKind kind = PointerDeviceKind.mouse,
+    ]) async {
+      clock += const Duration(seconds: 2);
+      final gesture = await t.createGesture(kind: kind);
+      await gesture.down(at, timeStamp: clock);
+      await gesture.up(timeStamp: clock + const Duration(milliseconds: 50));
+      await settle(t);
+      await t.pump(const Duration(milliseconds: 600));
+    }
+
+    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+      testWidgets('הפניה, ציון וכותרת נפתחים (${kind.name})', (t) async {
+        final point = await open(t);
+        Future<void> tap(int element, int offset) =>
+            tapAt(t, point(element, offset), kind);
+
+        await tap(0, 8);
+        expect(targets, ['פסחים']);
+        await tap(0, 6);
+        expect(targets, ['פסחים', 'טור']);
+        await tap(1, 1);
+        expect(targets, ['פסחים', 'טור', 'שבת']);
+        // היעד קודם למפרשים של הקטע.
+        expect(segments, isEmpty);
+        await tap(0, 2);
+        await tap(0, 14);
+        expect(targets, hasLength(3));
+        expect(segments, [false, false]);
+      });
+    }
+
+    testWidgets('גרירה, לחיצה כפולה ולחיצה ליד הטקסט אינן פותחות', (t) async {
+      final point = await open(t);
+      await t.dragFrom(
+        point(0, 7),
+        point(0, 11) - point(0, 7),
+        kind: PointerDeviceKind.mouse,
+      );
+      await settle(t);
+      await t.dragFrom(
+        point(1, 1),
+        const Offset(0, 200),
+        kind: PointerDeviceKind.mouse,
+      );
+      await settle(t);
+      expect(targets, isEmpty);
+      await t.pump(const Duration(milliseconds: 600));
+      for (var i = 0; i < 2; i++) {
+        await t.tapAt(point(0, 8), kind: PointerDeviceKind.mouse);
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await settle(t);
+      expect(targets, ['פסחים'], reason: 'only the first click');
+      await t.pump(const Duration(milliseconds: 600));
+      final edge = point(1, 4);
+      await tapAt(t, edge - const Offset(40, 0));
+      expect(targets, ['פסחים']);
+    });
+
+    testWidgets('בלי מטפל ביעד, הלחיצה בוחרת קטע כמו היום', (t) async {
+      final point = await open(t, handler: false);
+      await t.tapAt(point(0, 8), kind: PointerDeviceKind.mouse);
+      await settle(t);
+      expect(segments, [false]);
+    });
+
+    testWidgets('סמן של קישור מעל יעד, וסמן טקסט מעל שאר הטקסט', (t) async {
+      final point = await open(t);
+      Finder cursor(MouseCursor cursor) => find.byWidgetPredicate(
+        (w) => w is MouseRegion && w.cursor == cursor && w.onHover != null,
+      );
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      for (final (element, offset, expected) in [
+        (0, 2, SystemMouseCursors.text),
+        (0, 8, SystemMouseCursors.click),
+        (1, 1, SystemMouseCursors.click),
+      ]) {
+        await mouse.moveTo(point(element, offset));
+        await t.pump();
+        expect(cursor(expected), findsOneWidget);
+      }
+    });
+  });
+
+  group('איתור היעד בספרייה', () {
+    late Directory dir;
+    late MyDatabase database;
+    late _Repository repository;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('daf-target-');
+      final path = '${dir.path}/library.db';
+      final raw = sqlite3.open(path);
+      raw.execute(
+        'CREATE TABLE book(id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER)',
+      );
+      raw.execute(
+        'CREATE TABLE line(id INTEGER PRIMARY KEY, bookId INTEGER, lineIndex INTEGER, content TEXT, heRef TEXT)',
+      );
+      const titles = {1: 'טור', 2: 'כפול', 3: 'כפול'};
+      titles.forEach(
+        (id, title) =>
+            raw.execute('INSERT INTO book VALUES(?,?,?)', [id, title, id + 10]),
+      );
+      for (final (book, line, ref) in [
+        (1, 0, 'פתיחה'),
+        (1, 1, 'סימן א'),
+        (1, 2, 'סימן ב'),
+        (1, 3, 'חוזר'),
+        (1, 4, 'חוזר'),
+        (2, 0, 'סימן א'),
+        (3, 0, 'סימן א'),
+        (3, 1, 'סימן ב'),
+      ]) {
+        raw.execute(
+          'INSERT INTO line(bookId,lineIndex,content,heRef) VALUES(?,?,?,?)',
+          [book, line, 'תוכן', ref],
+        );
+      }
+      raw.close();
+      database = MyDatabase.withPath(path, readOnly: true, official: true);
+      repository = _Repository(database, titles);
+    });
+    tearDown(() {
+      database.close();
+      dir.deleteSync(recursive: true);
+    });
+
+    Future<(int?, int?)?> find(String? title, String ref, [int? line]) async {
+      final found = await DafCommentaryRepository.resolveOfficialTarget(
+        DafTextSource(ref: ref, title: title, lineIndex: line),
+        officialRepository: repository,
+      );
+      return found == null ? null : (found.book.id, found.line);
+    }
+
+    test('הכתובת קובעת, ומספר השורה הוא רמז בלבד', () async {
+      expect(await find('טור', 'סימן ב'), (1, 2));
+      expect(await find('טור', 'סימן ב', 2), (1, 2));
+      expect(await find('טור', 'סימן ב', 0), (1, 2));
+      expect(await find('טור', 'סימן ב', 999), (1, 2));
+    });
+
+    test('כתובת שנעלמה או כפולה מחזירה את הספר לבדו', () async {
+      expect(await find('טור', 'סימן ת', 1), (1, null));
+      expect(await find('טור', 'חוזר'), (1, null));
+      expect(await find('טור', ''), (1, null));
+    });
+
+    test('ספר חסר או שם שאינו חד-משמעי אינו נפתח', () async {
+      expect(await find('אין כזה', 'סימן א'), isNull);
+      expect(await find(null, 'סימן א'), isNull);
+      expect(await find('כפול', 'סימן א'), isNull);
+      expect(await find('כפול', 'סימן ת'), isNull);
+      expect(await find('כפול', 'סימן ב'), (3, 1));
+    });
+
+    testWidgets('הלשונית נפתחת בשורה, ובלי שורה בתחילת הספר', (t) async {
+      for (final (ref, index) in [('סימן ב', 2), ('סימן ת', 0)]) {
+        final target = DafTextSource(ref: ref, title: 'טור', lineIndex: 1);
+        final found = (await t.runAsync(
+          () => DafCommentaryRepository.resolveOfficialTarget(
+            target,
+            officialRepository: repository,
+          ),
+        ))!;
+        final tab = await t.runAsync(
+          () => buildLinkTargetTab(dafTargetLink(target, found)),
+        );
+        expect(tab, isA<TextBookTab>());
+        expect((tab as TextBookTab).book.id, 1);
+        expect(tab.book.title, 'טור');
+        expect(tab.index, index);
+        tab.dispose();
+      }
+    });
+  });
+}

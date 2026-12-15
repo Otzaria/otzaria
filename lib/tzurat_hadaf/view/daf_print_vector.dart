@@ -221,11 +221,13 @@ class _LinePlan {
 class DafVectorPagePlan {
   DafVectorPagePlan._(DafLayoutExport export, this._lines, this._diagrams)
     : size = export.size,
-      _tiles = [for (final frame in export.frames) ...frame.tiles];
+      _tiles = [for (final frame in export.frames) ...frame.tiles],
+      _rules = [for (final rule in export.rules) rule.rect];
   final Size size;
   final List<DafFrameTile> _tiles;
   final List<_LinePlan> _lines;
   final List<(Rect, PdfImage)> _diagrams;
+  final List<Rect> _rules;
 }
 
 class _Unit {
@@ -414,6 +416,16 @@ void paintDafVectorPage(
       rect.width * k,
       rect.height * k,
     );
+  }
+  for (final rect in plan._rules) {
+    canvas
+      ..drawRect(
+        target.x + rect.left * k,
+        top - rect.bottom * k,
+        rect.width * k,
+        rect.height * k,
+      )
+      ..fillPath();
   }
   for (final line in plan._lines) {
     if (line.glyphs.isEmpty) continue;

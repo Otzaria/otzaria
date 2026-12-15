@@ -1211,7 +1211,10 @@ export interface FixedPageRunSource {
   title: string | null;
   /** שורה בספר המקור, מבוססת-0. */
   lineIndex: number | null;
-  /** מילים [wordStart, wordEnd) בשורה השמורה; חסרים כשבעמוד יש ריצה מוגנת מאותו מקור. */
+  /**
+   * מילים [wordStart, wordEnd) בשורה השמורה; חסרים כשבעמוד יש ריצה מוגנת מאותו מקור.
+   * כשהדפוס שונה מהמקור מספרן שונה ממספר המילים המודפסות, וטווח ריק הוא תוספת.
+   */
   wordStart?: number;
   wordEnd?: number;
   /** הספר הרשמי שהמיפוי המאושר מצביע עליו. */
@@ -1261,6 +1264,8 @@ export type FixedPageRun = FixedPageTextRun | FixedPageWithheldRun;
 
 export interface FixedPageElement {
   element: number;
+  /** מספר השורה בכותרת שנשברת לכמה שורות (רשומה לכל שורה, אותו `element`); אחרת 0. */
+  row: number;
   /** `g`, `r`, `t`, `mg` או null. */
   kind: string | null;
   /** הזרם הלוגי של הטקסט (למשל `g`, או `mg:<kind>`). */
@@ -1287,6 +1292,8 @@ export interface FixedPageLayout {
   frames: Array<{ element: number; rect: FixedPageRect }>;
   /** טקסט התרשים לפי פרופיל התצוגה של הקורא. */
   diagrams: Array<{ element: number; rect: FixedPageRect; altText: string | null; textWithheld: boolean }>;
+  /** קווים מפרידים. */
+  rules: Array<{ element: number; rect: FixedPageRect }>;
   text: { available: boolean; withheldReason: FixedPageWithheldReason | null; partial: boolean };
 }
 

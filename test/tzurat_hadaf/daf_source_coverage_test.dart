@@ -97,6 +97,168 @@ void main() {
       throwsStateError,
     );
   });
+  group('anchored run forms', () {
+    const srcs = [
+      {'ref': 'א', 'title': 'ספר', 'lineIndex': 4},
+      {'ref': 'ב', 'title': 'יעד'},
+      {'ref': 'ג'},
+      {'title': 'בלי כתובת', 'lineIndex': 1},
+    ];
+    void check(List<Object?> run) => DafSourceCoverage.requireAnchoredRuns({
+      'srcs': srcs,
+      'els': [
+        {
+          'runs': [run],
+        },
+      ],
+    });
+
+    for (final run in <List<Object?>>[
+      [' ', []],
+      ['', []],
+      ['אב גד', [], null],
+      [
+        'אב גד',
+        [],
+        [0, 3, 2],
+      ],
+      [
+        'אב גד',
+        [],
+        [0, 3, 5, 2],
+      ],
+      [
+        'אב גד',
+        [],
+        [0, 0, 0, 2],
+      ],
+      [
+        'אב',
+        [],
+        [0, 3, 1],
+        0,
+      ],
+      [
+        'אב',
+        [],
+        [0, 3, 0, 1],
+        1,
+      ],
+      [
+        'א',
+        ['mk'],
+        null,
+        1,
+      ],
+    ]) {
+      test('accepted: ${run.skip(2)}', () => check(run));
+    }
+
+    for (final (reason, run) in <(String, List<Object?>)>[
+      ('text without a classification', ['אב', []]),
+      ('a blank run with an anchor', [' ', [], null]),
+      ('a blank run with a target', [' ', [], null, 1]),
+      (
+        'nText is not the printed words',
+        [
+          'אב גד',
+          [],
+          [0, 3, 2, 1],
+        ],
+      ),
+      (
+        'nText is zero',
+        [
+          'אב',
+          [],
+          [0, 3, 1, 0],
+        ],
+      ),
+      (
+        'an insertion without nText',
+        [
+          'אב',
+          [],
+          [0, 3, 0],
+        ],
+      ),
+      (
+        'negative nSource',
+        [
+          'אב',
+          [],
+          [0, 3, -1, 1],
+        ],
+      ),
+      (
+        'negative firstWord',
+        [
+          'אב',
+          [],
+          [0, -1, 1, 1],
+        ],
+      ),
+      (
+        'five numbers',
+        [
+          'אב',
+          [],
+          [0, 3, 1, 1, 1],
+        ],
+      ),
+      (
+        'a count that is not an integer',
+        [
+          'אב',
+          [],
+          [0, 3, 1.0, 1],
+        ],
+      ),
+      (
+        'an anchor to a source without a line',
+        [
+          'אב',
+          [],
+          [1, 3, 0, 1],
+        ],
+      ),
+      (
+        'an anchor outside srcs',
+        [
+          'אב',
+          [],
+          [4, 3, 1, 1],
+        ],
+      ),
+      ('a null target', ['אב', [], null, null]),
+      ('a target outside srcs', ['אב', [], null, 4]),
+      ('a negative target', ['אב', [], null, -1]),
+      ('a target without a title', ['אב', [], null, 2]),
+      ('a target without a ref', ['אב', [], null, 3]),
+      ('a target that is not an index', ['אב', [], null, 'יעד']),
+      ('a fifth item', ['אב', [], null, 1, 1]),
+    ]) {
+      test('rejected: $reason', () {
+        expect(() => check(run), throwsStateError);
+      });
+    }
+
+    test('no target is valid without srcs', () {
+      expect(
+        () => DafSourceCoverage.requireAnchoredRuns({
+          'els': [
+            {
+              'runs': [
+                ['אב', [], null, 0],
+              ],
+            },
+          ],
+        }),
+        throwsStateError,
+      );
+    });
+  });
+
   test('copy and print count unique lines per book across pages', () async {
     final pages = [
       page('a', ['one', 'two']),

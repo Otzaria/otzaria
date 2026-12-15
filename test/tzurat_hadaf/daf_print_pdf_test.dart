@@ -210,6 +210,63 @@ void main() {
     });
   });
 
+  testWidgets('a vector page draws the separator line', (t) async {
+    await t.runAsync(() async {
+      final json = _diagramPage('א', 'ב-א')
+        ..['v'] = 1
+        ..['els'] = [
+          {
+            'c': ['rule'],
+            'r': 20,
+            't': 40,
+            'w': 60,
+            'h': 2,
+            'runs': <Object>[],
+          },
+        ];
+      final pdf = await buildDafPrintPdf(
+        pages: [const DafPageRef('א', 'ב-א')],
+        selected: [0],
+        loader: (_) async => DafPage.fromJson(json),
+        style: await _style(),
+        layout: DafBookLayout.single,
+        format: const PdfPageFormat(200, 200),
+        pageMargin: 0,
+        header: false,
+        onRasterFallback: (_, _) => fail('drawn as an image'),
+      );
+      final doc = await rx.PdfDocument.openData(pdf);
+      try {
+        const size = 200;
+        final image = (await doc.pages.single.render(
+          width: size,
+          height: size,
+          fullWidth: size.toDouble(),
+          fullHeight: size.toDouble(),
+          backgroundColor: 0xffffffff,
+        ))!;
+        final xs = <int>[], ys = <int>[];
+        for (var y = 0; y < size; y++) {
+          for (var x = 0; x < size; x++) {
+            if (image.pixels[(y * size + x) * 4] < 128) {
+              xs.add(x);
+              ys.add(y);
+            }
+          }
+        }
+        image.dispose();
+        expect(xs, isNotEmpty);
+        xs.sort();
+        // 60 אחוזי רוחב וב-20 אחוז מימין, כמו בעמוד.
+        expect(xs.first, closeTo(40, 8));
+        expect(xs.last, closeTo(160, 8));
+        expect(ys.last - ys.first, lessThan(8));
+      } finally {
+        await doc.dispose();
+      }
+    });
+  });
+
   testWidgets('a page plan does not keep the full export', (t) async {
     await t.runAsync(() async {
       final page = DafPage.fromJsonBytes(_fixture.readAsBytesSync());
