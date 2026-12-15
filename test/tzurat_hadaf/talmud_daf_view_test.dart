@@ -1171,11 +1171,13 @@ void main() {
     source = _MissingFontSource();
     await tester.pumpWidget(app());
     await settle(tester);
-    expect(
-      TalmudDafFontLoader.reportMissingFaces('ברכות', {'NoSuchFace'}),
-      isFalse,
-      reason: 'the visible page already reported it',
-    );
+    for (final font in ['NoSuchFace', 'NoSuchLabelFont']) {
+      expect(
+        TalmudDafFontLoader.reportMissingFaces('ברכות', {font}),
+        isFalse,
+        reason: 'the visible page already reported it',
+      );
+    }
     expect(
       TalmudDafFontLoader.reportMissingFaces('שבת', {'NoSuchFace'}),
       isTrue,
@@ -1623,7 +1625,11 @@ class _MissingFontSource extends FakeDafSource {
   Future<DafPage> load(DafPageRef ref) async {
     loads.add(ref);
     return DafPage.fromJson(
-      pageJson(ref.tract, ref.page)..['fonts'] = {'square': 'NoSuchFace'},
+      pageJson(ref.tract, ref.page)
+        ..['faces'] = {
+          'label': {'font': 'NoSuchLabelFont', 'size': 0.9},
+        }
+        ..['fonts'] = {'square': 'NoSuchFace', 'title': 'label'},
     );
   }
 }

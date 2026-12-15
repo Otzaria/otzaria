@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:ui' show FontFeature;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -759,8 +760,12 @@ void main() {
       final style = DafStyle(fonts: set.fonts, faces: set.faces);
       expect(style.fontsFor(pageNaming('Mekorot-Medium')).rashi, face.family);
       expect(style.missingFaces(pageNaming('Mekorot-Medium')), isEmpty);
-      // A file that only bolds another face is not loaded as a face of its own.
-      expect(set.faces.containsKey('Mekorot-Bold'), isFalse);
+      // The bold file is also a font of its own name, from the edition's bytes.
+      final own = set.faces['Mekorot-Bold']!;
+      expect(own, isNot(base.faces['Mekorot-Bold']));
+      expect(own.family, isNot(face.family));
+      expect(TalmudDafFontLoader.registeredFaces(own.family), [bold]);
+      expect(TalmudDafFontLoader.registeredFaces(face.family), [regular, bold]);
 
       final again = await TalmudDafFontLoader.withEditionFaces(
         base,
@@ -769,6 +774,90 @@ void main() {
       );
       expect(again.faces['Mekorot-Medium'], face);
       expect(reads, unorderedEquals(['Mekorot-Medium', 'Mekorot-Bold']));
+    });
+
+    test('one file listed as a bold and under a second name loads under '
+        'both', () async {
+      final bold = await asset('Mekorot-Bold.ttf');
+      fixture.font(
+        'Text',
+        await asset('Mekorot-Regular.ttf'),
+        boldName: 'Text-Bold',
+      );
+      fixture.font('Text-Bold', bold);
+      fixture.font('Label', bold);
+      final reads = <String>[];
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        await TalmudDafFontLoader.load(),
+        fixture.index.fonts[tract]!,
+        (e, n, h) {
+          reads.add(h);
+          return read(e, n, h);
+        },
+      );
+      for (final name in ['Text', 'Text-Bold', 'Label']) {
+        expect(missing(set, name), isEmpty, reason: name);
+      }
+      final label = set.faces['Label']!.family;
+      expect(TalmudDafFontLoader.registeredFaces(label), [bold]);
+      expect(set.faces['Text-Bold']!.family, label);
+      expect(reads, hasLength(2));
+    });
+
+    test('page faces resolve to the fonts the edition carries', () async {
+      final title = (await rootBundle.load(
+        'fonts/tzurat_hadaf/RommVilna-Regular.ttf',
+      )).buffer.asUint8List();
+      final rashi = await asset('Mekorot-Light.ttf');
+      final vilna = (await rootBundle.load(
+        TalmudDafFontLoader.squareAssets.last,
+      )).buffer.asUint8List();
+      fixture.font('RommVilna-Title', title, extension: 'otf');
+      fixture.font('Mekorot-Rashi', rashi);
+      fixture.font('OTVilna-Bold', vilna, extension: 'otf');
+      final base = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fixture.index.fonts[tract]!,
+        read,
+      );
+      final page = DafPage.fromJson({
+        'v': 1,
+        'tract': tract,
+        'page': 'א',
+        'w': 600,
+        'h': 900,
+        'boldEm': 1.0,
+        'leadEm': 1.0,
+        'faces': {
+          'heading': {'font': 'RommVilna-Title', 'size': 0.9},
+          'notes': {
+            'font': 'Mekorot-Rashi',
+            'size': 1.1,
+            'features': {'salt': 1},
+          },
+        },
+        'fonts': {'title': 'heading', 'rashi': 'notes'},
+        'els': const [],
+      });
+      DafStyle style(TalmudDafFontSet set) =>
+          DafStyle(fonts: set.fonts, faces: set.faces);
+      expect(style(base).missingFaces(page), {
+        'RommVilna-Title',
+        'Mekorot-Rashi',
+      });
+      expect(style(set).missingFaces(page), isEmpty);
+      final fonts = style(set).fontsFor(page);
+      expect(TalmudDafFontLoader.registeredFaces(fonts.title), [title]);
+      expect(TalmudDafFontLoader.registeredFaces(fonts.rashi), [rashi]);
+      expect((fonts.titleSizeAdjust, fonts.rashiSizeAdjust), (0.9, 1.1));
+      expect(fonts.features(DafFontRole.rashi), const [FontFeature('salt', 1)]);
+      // An embedded built-in font keeps the built-in scale and baseline.
+      final embedded = set.faces['OTVilna-Bold']!;
+      final builtIn = base.faces['OTVilna-Bold']!;
+      expect(embedded.family, isNot(builtIn.family));
+      expect(embedded.sizeAdjust, builtIn.sizeAdjust);
+      expect(embedded.baseline, builtIn.baseline);
     });
 
     test('two editions with different files of one name stay apart', () async {
