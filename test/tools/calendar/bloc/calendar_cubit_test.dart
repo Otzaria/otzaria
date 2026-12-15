@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:googleapis/calendar/v3.dart' as cal;
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tools/calendar/repository/google_calendar_repository.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
@@ -18,6 +22,7 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 
 import '../support/calendar_alerts_fakes.dart';
+
 import 'package:timezone/timezone.dart' as tz;
 
 class _CountingEvent extends CustomEvent {
@@ -758,6 +763,54 @@ void main() {
       expect(adapter.lastWorkspaceId, 'ws-1');
 
       await cubit.close();
+    });
+  });
+
+  group('מחיקת אירוע של תוסף (#7429)', () {
+    late Directory tempDir;
+    final db = PluginSystemDatabase.instance;
+    const pluginId = 'org.example.vestot';
+    const eventId = '$pluginId:evidence-1';
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('calendar_plugin_del_');
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+      AppPaths.debugOverrideDataRootPath(tempDir.path);
+      db.resetForTests();
+    });
+
+    tearDown(() async {
+      db.resetForTests();
+      AppPaths.debugOverrideDataRootPath(null);
+      await tempDir.delete(recursive: true);
+    });
+
+    test('אירוע תוסף שנמחק בלוח אינו חוזר ברענון הבא', () async {
+      await db.publishRecord(
+        pluginId,
+        'calendar.event',
+        'global',
+        'evidence-1',
+        jsonEncode({'title': 'עונה בינונית', 'startsAt': '2026-12-20T08:00'}),
+        null,
+      );
+      final cubit = CalendarCubit(
+        settingsRepository: _InMemorySettingsRepository(),
+        notificationService: _FakeNotificationService(),
+      );
+      try {
+        await Future.delayed(const Duration(milliseconds: 100));
+        await cubit.refreshPluginEvents();
+        expect(cubit.state.events.map((e) => e.id), contains(eventId));
+
+        await cubit.deleteEvent(eventId);
+        await cubit.refreshPluginEvents();
+
+        expect(cubit.state.events.map((e) => e.id), isNot(contains(eventId)));
+        expect(await db.getPublishedRecordsFull('calendar.event'), isEmpty);
+      } finally {
+        await cubit.close();
+      }
     });
   });
 
