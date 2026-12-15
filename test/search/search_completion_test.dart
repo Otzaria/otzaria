@@ -219,7 +219,7 @@ Future<void> main() async {
       await pumpEventQueue();
 
       expect(completions, isEmpty);
-      expect(bloc.state.errorMessage, isNotNull);
+      expect(bloc.state.errorMessage, 'אירעה שגיאה בעת החיפוש');
     });
 
     test('סגירת ה-bloc באמצע חיפוש אינה פולטת', () async {
