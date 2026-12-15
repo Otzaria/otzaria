@@ -128,15 +128,23 @@ void main() {
   });
 
   group('checkBookExistence', () {
-    test('מחוץ ל-Windows ולמק אין סריקה — מחזיר false', () async {
-      if (Platform.isWindows || Platform.isMacOS) return;
-      expect(await OtzarUtils.checkBookExistence(1), isFalse);
-    });
+    test(
+      'מחוץ ל-Windows ולמק אין סריקה — מחזיר false',
+      () async {
+        expect(await OtzarUtils.checkBookExistence(1), isFalse);
+      },
+      skip: Platform.isWindows || Platform.isMacOS
+          ? 'הבדיקה רלוונטית רק מחוץ ל-Windows ולמק'
+          : false,
+    );
 
-    test('במק ספר שאינו על שום כונן מעוגן מחזיר false', () async {
-      if (!Platform.isMacOS) return;
-      // מזהה שלא סביר שקיים בכונן כלשהו.
-      expect(await OtzarUtils.checkBookExistence(999999999), isFalse);
-    });
+    test(
+      'במק ספר שאינו על שום כונן מעוגן מחזיר false',
+      () async {
+        // מזהה שלא סביר שקיים בכונן כלשהו.
+        expect(await OtzarUtils.checkBookExistence(999999999), isFalse);
+      },
+      skip: Platform.isMacOS ? false : 'הבדיקה רלוונטית רק במק',
+    );
   });
 }
