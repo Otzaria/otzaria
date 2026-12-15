@@ -1,0 +1,38 @@
+[
+  {
+    "tag_name": "v0.3.0",
+    "name": "v0.3.0",
+    "draft": false,
+    "prerelease": false,
+    "created_at": "2026-11-21T07:30:00.000Z",
+    "published_at": "2026-11-21T07:30:00.000Z",
+    "assets": [
+      {
+        "name": "biographies-app.json.gz",
+        "state": "uploaded",
+        "content_type": "application/octet-stream",
+        "size": 3,
+        "digest": "sha256:13a4f1d1012b11f30725dadd19555d0fc1b839f493f2d33a86439dcd9e1e6a1d",
+        "browser_download_url": "https://github.com/Otzaria/toldot-gedolei-yisrael/releases/download/v0.3.0/biographies-app.json.gz"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.2.0",
+    "name": "v0.2.0",
+    "draft": false,
+    "prerelease": false,
+    "created_at": "2026-09-01T07:30:00.000Z",
+    "published_at": "2026-09-01T07:30:00.000Z",
+    "assets": [
+      {
+        "name": "biographies-app.json.gz",
+        "state": "uploaded",
+        "content_type": "application/octet-stream",
+        "size": 7,
+        "digest": "sha256:853a8dbb28e8f6abed13fd368a77a7a817a9ab1f1c59aa975ec777d9c4c1fab2",
+        "browser_download_url": "https://github.com/Otzaria/toldot-gedolei-yisrael/releases/download/v0.2.0/biographies-app.json.gz"
+      }
+    ]
+  }
+]

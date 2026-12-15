@@ -1,5 +1,5 @@
 import 'package:otzaria/core/download_http_client.dart';
-import 'package:otzaria/core/download_network_policy.dart';
+import 'package:otzaria/core/local_source_client.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -67,7 +67,7 @@ class ExternalCatalogRepository {
     if (maxOutputBytes <= 0 || maxDownloadBytes <= 0) {
       throw ArgumentError('Catalog size limits must be positive');
     }
-    HttpClientRegistry.register(_httpClient.close);
+    if (httpClient == null) HttpClientRegistry.register(_httpClient.close);
   }
 
   /// מחזיר את נתיב קובץ ה-DB של הקטלוגים.
@@ -326,8 +326,15 @@ class ExternalCatalogRepository {
     }
 
     final currentVersion = await getCurrentDatabaseVersion();
-    final release = await _fetchLatestReleaseInfo();
-    final latestVersion = await _fetchReleaseVersion(release);
+    final ExternalCatalogReleaseInfo release;
+    final int latestVersion;
+    final watch = CancelWatch(isCancelled);
+    try {
+      release = await _fetchLatestReleaseInfo(watch.triggered);
+      latestVersion = await _fetchReleaseVersion(release, watch.triggered);
+    } finally {
+      watch.dispose();
+    }
 
     if (currentVersion != null && latestVersion <= currentVersion) {
       return false;
@@ -384,12 +391,20 @@ class ExternalCatalogRepository {
   }) async {
     _checkCancelled(isCancelled);
     await _recoverInterruptedInstall();
-    final release = await _fetchLatestReleaseInfo();
+    final watch = CancelWatch(isCancelled);
+    final ExternalCatalogReleaseInfo release;
     int? version;
     try {
-      version = await _fetchReleaseVersion(release);
-    } catch (e) {
-      debugPrint('Could not read external catalog version: $e');
+      release = await _fetchLatestReleaseInfo(watch.triggered);
+      try {
+        version = await _fetchReleaseVersion(release, watch.triggered);
+      } on http.RequestAbortedException {
+        rethrow;
+      } catch (e) {
+        debugPrint('Could not read external catalog version: $e');
+      }
+    } finally {
+      watch.dispose();
     }
     await _downloadReleaseDatabase(
       release.databaseAsset,
@@ -401,6 +416,17 @@ class ExternalCatalogRepository {
     );
   }
 
+  /// האם אפשר לקרוא את גרסת הקטלוג המותקן, אחרי שחזור התקנה שנקטעה. קטלוג
+  /// שאינו קיים או ריק קריא; קיים ופגום אינו קריא, ואין להחליף אותו.
+  Future<bool> isInstalledCatalogReadable() async {
+    await _recoverInterruptedInstall();
+    if (!await databaseExists()) return true;
+    final file = File(databasePath);
+    if (!await file.exists() || await file.length() == 0) return true;
+    return await getCurrentDatabaseVersion() != null;
+  }
+
+  /// משחזר התקנה שנקטעה, כדי שההחלטה אם להוריד תשווה מול הקטלוג ששוחזר.
   Future<void> _recoverInterruptedInstall() async {
     final destination = databasePath;
     if (!Directory(_catalogBackupPath(destination)).existsSync() &&
@@ -883,16 +909,18 @@ class ExternalCatalogRepository {
     }
   }
 
-  Future<ExternalCatalogReleaseInfo> _fetchLatestReleaseInfo() async {
-    final response = await _httpClient
-        .get(
-          Uri.parse(releaseApiUrl),
-          headers: const {
-            'Accept': 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-          },
-        )
-        .timeout(apiTimeout);
+  Future<ExternalCatalogReleaseInfo> _fetchLatestReleaseInfo(
+    Future<void> abortTrigger,
+  ) async {
+    final response = await getAbortable(
+      _httpClient,
+      Uri.parse(releaseApiUrl),
+      headers: const {
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      abortTrigger: abortTrigger,
+    ).timeout(callerTimeout(_httpClient, apiTimeout));
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -923,7 +951,8 @@ class ExternalCatalogRepository {
     bool Function()? isCancelled,
     void Function(int received, int? total)? onProgress,
     VoidCallback? onWaitingForWifi,
-  ) => DownloadNetworkPolicy.instance.runResumable(
+  ) => runDownload(
+    _httpClient,
     () =>
         PatchDownloader(
           decompress: (_) async => null,
@@ -931,8 +960,12 @@ class ExternalCatalogRepository {
             createDownloadClient(_httpClient),
             maxDownloadBytes,
           ),
-          connectTimeout: apiTimeout,
-          stallTimeout: downloadTimeout,
+          connectTimeout: callerTimeout(_httpClient, apiTimeout),
+          stallTimeout: callerTimeout(_httpClient, downloadTimeout),
+          networkRetryDelays: retryDelays(
+            _httpClient,
+            PatchDownloader.defaultNetworkRetryDelays,
+          ),
         ).downloadToFile(
           url: asset.downloadUrl,
           destPath: outputPath,
@@ -949,10 +982,15 @@ class ExternalCatalogRepository {
     onWaiting: onWaitingForWifi,
   );
 
-  Future<String> _downloadTextAsset(String downloadUrl) async {
-    final response = await _httpClient
-        .get(Uri.parse(downloadUrl))
-        .timeout(apiTimeout);
+  Future<String> _downloadTextAsset(
+    String downloadUrl,
+    Future<void> abortTrigger,
+  ) async {
+    final response = await getAbortable(
+      _httpClient,
+      Uri.parse(downloadUrl),
+      abortTrigger: abortTrigger,
+    ).timeout(callerTimeout(_httpClient, apiTimeout));
     if (response.statusCode != 200) {
       throw Exception(
         'שגיאה בהורדת קובץ הגרסה של הקטלוגים: ${response.statusCode}',
@@ -961,7 +999,10 @@ class ExternalCatalogRepository {
     return utf8.decode(response.bodyBytes);
   }
 
-  Future<int> _fetchReleaseVersion(ExternalCatalogReleaseInfo release) async {
+  Future<int> _fetchReleaseVersion(
+    ExternalCatalogReleaseInfo release,
+    Future<void> abortTrigger,
+  ) async {
     final versionAsset = release.versionAsset;
     if (versionAsset == null) {
       throw Exception(
@@ -969,7 +1010,10 @@ class ExternalCatalogRepository {
       );
     }
 
-    final versionText = await _downloadTextAsset(versionAsset.downloadUrl);
+    final versionText = await _downloadTextAsset(
+      versionAsset.downloadUrl,
+      abortTrigger,
+    );
     final version = parseVersionText(versionText);
     if (version == null) {
       throw Exception(

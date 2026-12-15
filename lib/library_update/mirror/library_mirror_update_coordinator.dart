@@ -99,7 +99,13 @@ class LibraryMirrorUpdateCoordinator {
     started.future.then((ok) {
       if (ok) follower.start();
     });
-    bloc.add(StartLibraryMirrorUpdate(mirror, started: started));
+    bloc.add(
+      StartLibraryMirrorUpdate(
+        mirror,
+        started: started,
+        observeSourceReads: (read) => follower.pendingSourceReads = read,
+      ),
+    );
     if (!await started.future) {
       await subscription.cancel();
       await fail(
@@ -124,6 +130,7 @@ class _RunFollower {
   bool _finished = false;
   bool _sourceReleasedLogged = false;
   Future<void> Function()? onFinished;
+  Future<void>? Function()? pendingSourceReads;
 
   void start() {
     _active = true;
@@ -133,7 +140,10 @@ class _RunFollower {
   void onState(LibraryUpdateState state) {
     if (!_active || _finished) return;
     // נכתב פעם אחת; waiting_for_user אחריו פירושו שהכונן נדרש שוב.
-    if (state.sourceReleased && !_sourceReleasedLogged) {
+    late final pendingReads = pendingSourceReads?.call();
+    if (state.sourceReleased &&
+        !_sourceReleasedLogged &&
+        pendingReads == null) {
       _sourceReleasedLogged = true;
       _append(LibraryMirrorUpdateOutcome.sourceReleased);
     }
@@ -171,12 +181,15 @@ class _RunFollower {
       unawaited(onFinished?.call());
     }
     // errorMessage עלול לשאת טקסט חריגה או נתיב מקומי; ה-message עברי וקבוע.
-    _append(
-      outcome,
-      message: outcome == LibraryMirrorUpdateOutcome.completedUnverified
-          ? LibraryMessages.mirrorUpdateCompletedUnverified
-          : state.message,
-    );
+    final message = outcome == LibraryMirrorUpdateOutcome.completedUnverified
+        ? LibraryMessages.mirrorUpdateCompletedUnverified
+        : state.message;
+    if (outcome.isFinal && pendingReads != null) {
+      // גם שורת סיום מתירה למשגר לשחרר את הכונן.
+      unawaited(pendingReads.then((_) => _append(outcome, message: message)));
+    } else {
+      _append(outcome, message: message);
+    }
   }
 
   // היומן מגיע לקורא חיצוני; כשל כתיבה אינו עוצר את העדכון עצמו.

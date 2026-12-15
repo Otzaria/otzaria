@@ -221,6 +221,22 @@ abstract class LibraryMessages {
 
   static const String libraryUpdateDownloading = 'מוריד עדכון ספרייה';
 
+  static const String libraryUpdated = 'הספרייה עודכנה';
+  static const String libraryUpToDate = 'הספרייה מעודכנת';
+
+  /// [message] הוא סיכום העדכון; חלק מהנלווים או מההערות לא נקראו מהכונן.
+  static String mirrorCompanionsUnreadable(String message) =>
+      '$message — הקריאה מהכונן נכשלה, ולכן חלק מהקבצים הנלווים או מפירוט '
+      'השינויים לא נבדקו';
+
+  /// [message] הוא סיכום העדכון; הנלווים לא נבדקו כי עדכון רשת קודם עוד רץ.
+  static String companionsSkippedNetworkBusy(String message) =>
+      '$message — הקבצים הנלווים לא עודכנו כי עדכון קודם מהרשת עוד רץ. '
+      'אפשר לנסות שוב בעוד רגע';
+
+  static const String mirrorReadingChangesNotes =
+      'קורא מהכונן את פירוט השינויים';
+
   static const String updateDownloadError = 'שגיאה בהורדת העדכון';
 
   static const String libraryDownloadFailed = 'הורדת הספרייה נכשלה. נסו שוב.';

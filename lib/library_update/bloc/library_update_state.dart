@@ -76,8 +76,8 @@ class LibraryUpdateState extends Equatable {
   /// בספרים".
   final List<String> appliedReleaseTags;
 
-  /// `true` מהרגע שהריצה מהכונן סיימה לקרוא ממנו ולא תקרא עוד — אפשר לנתק
-  /// את הכונן גם כשהעדכון עוד מוחל. תמיד `false` בעדכון מהרשת.
+  /// `true` כשהריצה מהכונן (כולל הנלווים) סיימה לקרוא ממנו — אפשר לנתק גם
+  /// כשהעדכון עוד מוחל. תמיד `false` בעדכון מהרשת.
   final bool sourceReleased;
 
   /// `true` כשצעדים שהוחלו בריצה לא אומתו ב-hash והאימות האחרון נכשל.

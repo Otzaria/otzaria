@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
@@ -59,6 +61,33 @@ void main() {
       final changed = await service(catalog: catalog).verifyAndUpdate();
       expect(catalog.downloadCalled, isTrue);
       expect(changed, isTrue);
+    });
+  });
+
+  group('רישום כשל ב-errors.txt', () {
+    Future<String> logAfterFailure(Object failure) async {
+      AppPaths.debugOverrideDataRootPath(tmp.path);
+      addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
+      await service(
+        dictionary: _FakeDictionaryDownloader(failure: failure),
+      ).verifyAndUpdate();
+      await ErrorLogFile.flushPending();
+      final file = ErrorLogFile.resolveFile();
+      return file.existsSync() ? file.readAsStringSync() : '';
+    }
+
+    test('כשל אמיתי נרשם', () async {
+      expect(
+        await logAfterFailure(StateError('boom')),
+        contains('dictionary update failed'),
+      );
+    });
+
+    test('ביטול אינו נרשם ככשל', () async {
+      expect(
+        await logAfterFailure(http.RequestAbortedException()),
+        isNot(contains('update failed')),
+      );
     });
   });
 
@@ -173,9 +202,10 @@ class _FakeBiographiesDownloader extends BiographiesDownloader {
 }
 
 class _FakeDictionaryDownloader extends MagicDictionaryDownloader {
-  _FakeDictionaryDownloader()
+  _FakeDictionaryDownloader({this.failure})
     : super(client: MockClient((_) async => http.Response('', 404)));
 
+  final Object? failure;
   bool ensureCalled = false;
   bool disposed = false;
 
@@ -187,6 +217,7 @@ class _FakeDictionaryDownloader extends MagicDictionaryDownloader {
     void Function()? onWaitingForWifi,
   }) async {
     ensureCalled = true;
+    if (failure != null) throw failure!;
     return true;
   }
 

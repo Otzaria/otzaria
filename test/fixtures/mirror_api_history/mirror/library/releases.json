@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "releases": [
+    {
+      "tag": "v40-20261201064231",
+      "isPrerelease": false,
+      "isDraft": false,
+      "publishedAt": "2026-12-01T06:42:31.000Z",
+      "assets": [
+        {
+          "name": "seforim.db.zst",
+          "downloadUrl": "assets/v40-20261201064231/seforim.db.zst",
+          "size": 2
+        }
+      ]
+    }
+  ]
+}

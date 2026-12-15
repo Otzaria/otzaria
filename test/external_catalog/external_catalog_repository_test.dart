@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:otzaria/core/local_source_client.dart';
+import 'package:otzaria/core/download_network_policy.dart';
+import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
@@ -23,6 +26,25 @@ import '../test_helpers/memory_cache_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('רישום הלקוח לסגירה', () {
+    setUp(HttpClientRegistry.clearForTest);
+    tearDown(HttpClientRegistry.clearForTest);
+
+    test('לקוח שהוזרק נשאר בבעלות מי שהזריק, ואינו נרשם', () {
+      ExternalCatalogRepository(
+        httpClient: MockClient((_) async => http.Response('', 200)),
+      );
+
+      expect(HttpClientRegistry.registeredCount, 0);
+    });
+
+    test('לקוח פנימי נרשם לסגירה', () {
+      ExternalCatalogRepository();
+
+      expect(HttpClientRegistry.registeredCount, 1);
+    });
+  });
 
   group('ExternalCatalogRepository', () {
     late Directory tempDir;
@@ -316,6 +338,113 @@ void main() {
           File('${repository.databasePath}.download').existsSync(),
           isFalse,
         );
+      });
+
+      group('מדיניות Wi-Fi בלבד בלי Wi-Fi', () {
+        late DownloadNetworkPolicy savedPolicy;
+        late DownloadNetworkPolicy wifiOnly;
+
+        setUp(() {
+          savedPolicy = DownloadNetworkPolicy.instance;
+          wifiOnly = DownloadNetworkPolicy(
+            isAndroid: true,
+            wifiOnlyReader: () => true,
+            wifiChanges: () => const Stream<bool>.empty(),
+          );
+          DownloadNetworkPolicy.instance = wifiOnly;
+        });
+
+        tearDown(() async {
+          DownloadNetworkPolicy.instance = savedPolicy;
+          await wifiOnly.dispose();
+        });
+
+        Future<void> copyExtract(
+          String archivePath,
+          String outputPath, {
+          required int maxOutputBytes,
+          bool Function()? isCancelled,
+          void Function(double)? onProgress,
+        }) async => File(archivePath).copy(outputPath);
+
+        test('מקור מקומי מתקין בלי להמתין', () async {
+          var waited = false;
+          repository = ExternalCatalogRepository(
+            httpClient: _LocalSourceClient(client()),
+            extractZst: copyExtract,
+          );
+
+          await repository
+              .downloadLatestDatabase(onWaitingForWifi: () => waited = true)
+              .timeout(const Duration(seconds: 20));
+
+          expect(waited, isFalse);
+          expect(await repository.getCurrentDatabaseVersion(), 5);
+        });
+
+        test('בקרה: אותו לקוח בלי סימון מקור מקומי ממתין', () async {
+          var waited = false;
+          repository = ExternalCatalogRepository(
+            httpClient: client(),
+            extractZst: copyExtract,
+          );
+
+          await expectLater(
+            repository.downloadLatestDatabase(
+              onWaitingForWifi: () => waited = true,
+              isCancelled: () => waited,
+            ),
+            throwsA(isA<PatchDownloadCancelled>()),
+          );
+
+          expect(waited, isTrue);
+        });
+      });
+
+      group('קריאה תקועה של הארכיון', () {
+        var attempts = 0;
+
+        setUp(() => attempts = 0);
+
+        http.Client stalling() {
+          final inner = client();
+          return MockClient.streaming((request, body) async {
+            if (request.url.toString() !=
+                'https://example.com/catalog.db.zst') {
+              return inner.send(http.Request(request.method, request.url));
+            }
+            attempts++;
+            return http.StreamedResponse(
+              Stream.error(TimeoutException('stalled')),
+              200,
+              contentLength: remoteDbBytes.length,
+            );
+          });
+        }
+
+        test('ממקור מקומי: בלי ניסיון חוזר', () async {
+          repository = ExternalCatalogRepository(
+            httpClient: _LocalSourceClient(stalling()),
+          );
+
+          await expectLater(
+            repository.downloadLatestDatabase().timeout(
+              const Duration(seconds: 1),
+            ),
+            throwsA(isNot(isA<TimeoutException>())),
+          );
+          expect(attempts, 1);
+        });
+
+        test('ברשת: הניסיון החוזר נשמר', () async {
+          repository = ExternalCatalogRepository(httpClient: stalling());
+
+          await expectLater(
+            repository.downloadLatestDatabase(isCancelled: () => attempts > 1),
+            throwsA(isA<PatchDownloadCancelled>()),
+          );
+          expect(attempts, 2);
+        });
       });
 
       test('כשל בפריסה משאיר את ה-DB הקיים', () async {
@@ -1908,6 +2037,19 @@ void _expectCatalogIntegrity(String target) {
   } finally {
     db.close();
   }
+}
+
+class _LocalSourceClient extends http.BaseClient implements LocalSourceClient {
+  _LocalSourceClient(this._inner);
+
+  final http.Client _inner;
+
+  @override
+  bool get isLocalSource => true;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      _inner.send(request);
 }
 
 class _CatalogDataRepository extends DataRepository {

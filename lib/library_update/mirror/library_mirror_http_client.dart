@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
+import 'package:otzaria/core/local_source_client.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:path/path.dart' as p;
 
@@ -12,11 +13,15 @@ import 'library_mirror.dart';
 /// והורדת נכסים, כולל Range ו-If-Range שמנגנון ההמשך של ההורדה נשען עליהם.
 ///
 /// כתובת שאינה במראה מקבלת 404 — הלקוח לעולם אינו פונה לרשת.
-class LibraryMirrorHttpClient extends http.BaseClient {
+class LibraryMirrorHttpClient extends http.BaseClient
+    implements LocalSourceClient {
   LibraryMirrorHttpClient(this.mirror);
 
   final LibraryMirror mirror;
   final _releases = <String, Future<List<Map<String, dynamic>>>>{};
+
+  @override
+  bool get isLocalSource => true;
 
   static const _githubApiHost = 'api.github.com';
   static const _defaultPerPage = 30;
@@ -119,12 +124,37 @@ class LibraryMirrorHttpClient extends http.BaseClient {
     try {
       final decoded = jsonDecode(text);
       if (decoded is List && decoded.every((r) => r is Map<String, dynamic>)) {
-        return decoded.cast<Map<String, dynamic>>();
+        return [
+          for (final release in decoded.cast<Map<String, dynamic>>())
+            _withFileDigests(release),
+        ];
       }
     } on FormatException {
       // נופל לחריגה המשותפת למטה.
     }
     throw const LibraryMirrorException(LibraryMessages.mirrorIndexInvalid);
+  }
+
+  /// נכס בלי `digest` מקבל את ה-sha256 של הקובץ שבאינדקס, כפי ש-GitHub מדווח.
+  Map<String, dynamic> _withFileDigests(Map<String, dynamic> release) {
+    final assets = release['assets'];
+    if (assets is! List) return release;
+    return {
+      ...release,
+      'assets': [for (final asset in assets) _withFileDigest(asset)],
+    };
+  }
+
+  Object? _withFileDigest(Object? asset) {
+    if (asset is! Map<String, dynamic> || asset['digest'] is String) {
+      return asset;
+    }
+    final url = switch (asset['browser_download_url']) {
+      final String url => Uri.tryParse(url),
+      _ => null,
+    };
+    final sha256 = url == null ? null : mirror.file(url)?.sha256;
+    return sha256 == null ? asset : {...asset, 'digest': 'sha256:$sha256'};
   }
 
   // ----- קבצים -----

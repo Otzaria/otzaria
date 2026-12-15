@@ -1,9 +1,9 @@
 import 'package:otzaria/core/download_http_client.dart';
-import 'package:otzaria/core/download_network_policy.dart';
+import 'package:otzaria/core/local_source_client.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:collection/collection.dart';
 import 'package:convert/convert.dart';
@@ -12,7 +12,9 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
+import 'package:otzaria/utils/file/atomic_text_write.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
+import 'package:otzaria/utils/github_release_api.dart';
 import 'package:otzaria/utils/http_redirect_download.dart';
 
 /// מידע על ה-release האחרון של מילון המורפולוגיה (`lexical.db`).
@@ -29,11 +31,19 @@ class MagicDictionaryRelease {
   /// ה-sha256 של הנכס כפי שדווח ב-API (`digest`), או `null` כשאינו זמין.
   final String? sha256;
 
+  /// ה-sha256 של כל נכסי המילון ב-release, כדי לשייך אליו גם מילון חלופי.
+  final Set<String> assetSha256s;
+
+  /// `published_at` של ה-release, או `null` כשחסר או פגום.
+  final DateTime? publishedAt;
+
   const MagicDictionaryRelease({
     required this.tag,
     required this.downloadUrl,
     this.sizeBytes,
     this.sha256,
+    this.assetSha256s = const {},
+    this.publishedAt,
   });
 }
 
@@ -52,10 +62,14 @@ class MagicDictionaryDownloader {
   static const String latestReleaseApi =
       'https://api.github.com/repos/Otzaria/SeforimMagicIndexer/releases/latest';
 
+  /// רשימת ה-releases, להשוואת גרסאות מול מקור שמחזיק גם ישנים.
+  static const String releasesApi =
+      'https://api.github.com/repos/Otzaria/SeforimMagicIndexer/releases'
+      '?per_page=$_releasesPerPage';
+  static const int _releasesPerPage = 100;
+  static const int _maxReleasePages = 10;
+
   static const int _maxRedirects = 5;
-  static final RegExp _sha256DigestPattern = RegExp(
-    r'^sha256:[0-9a-fA-F]{64}$',
-  );
 
   final http.Client _client;
   final bool _ownsClient;
@@ -64,6 +78,9 @@ class MagicDictionaryDownloader {
 
   /// עוטף את החלפת הקובץ: המנוע משחרר את המילון לפניה וטוען אותו אחריה.
   final Future<void> Function(Future<void> Function() replace)? _aroundReplace;
+
+  /// נבדק אחרי ההורדה ולפני ההחלפה; `false` זונח את העותק שהורד.
+  final Future<bool> Function()? _mayInstall;
 
   /// משך מרבי ללא התקדמות לפני קטיעה ([TimeoutException]). מתאפס עם כל בייט,
   /// כך שהורדה איטית של קובץ גדול (~57MB) נמשכת כל עוד יש זרימה.
@@ -74,10 +91,16 @@ class MagicDictionaryDownloader {
     Future<String> Function()? destinationProvider,
     this._stallTimeout = const Duration(seconds: 60),
     this._aroundReplace,
+    this._mayInstall,
   }) : _client = client ?? http.Client(),
        _ownsClient = client == null,
        _destinationProvider =
            destinationProvider ?? AppPaths.getMagicDictionaryPath;
+
+  Duration get _stall => callerTimeout(_client, _stallTimeout);
+
+  // קוטע בקשות פתוחות כש-ensureLatest מבוטל; מוגדר רק בזמן הריצה שלו.
+  Future<void>? _abortTrigger;
 
   void dispose() {
     _disposed = true;
@@ -97,6 +120,8 @@ class MagicDictionaryDownloader {
     void Function()? onWaitingForWifi,
   }) async {
     final dest = await _destinationProvider();
+    final watch = CancelWatch.fromCheck(checkCancelled);
+    _abortTrigger = watch.triggered;
     try {
       final release = await fetchLatestRelease();
       final installed = await installedVersion();
@@ -123,8 +148,9 @@ class MagicDictionaryDownloader {
       }
       // עותק מאומת שהחלפתו נכשלה קודם (קובץ נעול) מותקן בלי הורדה חוזרת.
       final version = release.sha256 ?? release.tag;
-      if (force || !await _hasStagedVersion(dest, version, release.sizeBytes)) {
-        await DownloadNetworkPolicy.instance.runResumable(
+      if (force || !await _hasStagedVersion(dest, version, release)) {
+        await runDownload(
+          _client,
           () => _download(release, dest, onProgress),
           checkCancelled: () {
             if (_disposed) throw http.RequestAbortedException();
@@ -132,6 +158,10 @@ class MagicDictionaryDownloader {
           },
           onWaiting: onWaitingForWifi,
         );
+      }
+      if (await _mayInstall?.call() == false) {
+        await _discardStaged(dest);
+        return await _fileIsUsable(dest);
       }
       final aroundReplace = _aroundReplace;
       Future<void> install() => _installStaged(dest);
@@ -141,6 +171,9 @@ class MagicDictionaryDownloader {
     } catch (_) {
       // אם נכשלנו אבל כבר יש קובץ שמיש מהורדה קודמת — עדיין שמיש.
       return _fileIsUsable(dest);
+    } finally {
+      watch.dispose();
+      _abortTrigger = null;
     }
   }
 
@@ -155,19 +188,44 @@ class MagicDictionaryDownloader {
       throw Exception('GitHub API החזיר ${response.statusCode}');
     }
     final body = await response.stream.bytesToString();
-    final json = jsonDecode(body) as Map<String, dynamic>;
+    return _parseRelease(jsonDecode(body) as Map<String, dynamic>);
+  }
 
+  /// ה-releases שבמקור, לשיוך digest מותקן לתג שלו. מדלג על release בלי נכס
+  /// מילון. זורק [Exception] בכשל.
+  Future<List<MagicDictionaryRelease>> fetchReleases() async {
+    return fetchGithubReleases(
+      fetchPage: (page) async {
+        final response = await _send(
+          Uri.parse('$releasesApi&page=$page'),
+          headers: {'Accept': 'application/vnd.github+json'},
+        );
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          await response.stream.drain<void>();
+          throw Exception('GitHub API החזיר ${response.statusCode}');
+        }
+        return jsonDecode(await response.stream.bytesToString()) as List;
+      },
+      parse: _parseRelease,
+      perPage: _releasesPerPage,
+      maxPages: _maxReleasePages,
+    );
+  }
+
+  static MagicDictionaryRelease _parseRelease(Map<String, dynamic> json) {
     final tag = (json['tag_name'] as String?)?.trim();
-    final assets = (json['assets'] as List?) ?? const [];
-    Map<String, dynamic>? asset;
+    final assets = ((json['assets'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>();
     // נכסי המילון לפי סדר העדפה, מזוהים לפי סיומת ה-URL.
-    for (final name in DatabaseConstants.lexicalReleaseAssetFileNames) {
-      asset = assets.cast<Map<String, dynamic>>().firstWhereOrNull(
-        (a) =>
-            (a['browser_download_url'] as String?)?.endsWith('/$name') ?? false,
-      );
-      if (asset != null) break;
-    }
+    final lexical = [
+      for (final name in DatabaseConstants.lexicalReleaseAssetFileNames)
+        ?assets.firstWhereOrNull(
+          (a) =>
+              (a['browser_download_url'] as String?)?.endsWith('/$name') ??
+              false,
+        ),
+    ];
+    final asset = lexical.firstOrNull;
     if (tag == null || tag.isEmpty || asset == null) {
       throw Exception('לא נמצא נכס lexical.db ב-release האחרון');
     }
@@ -175,13 +233,17 @@ class MagicDictionaryDownloader {
       tag: tag,
       downloadUrl: Uri.parse(asset['browser_download_url'] as String),
       sizeBytes: (asset['size'] as num?)?.toInt(),
-      sha256: switch (asset['digest']) {
-        final String digest when _sha256DigestPattern.hasMatch(digest) =>
-          digest.substring('sha256:'.length).toLowerCase(),
+      sha256: _digestOf(asset),
+      assetSha256s: {for (final a in lexical) ?_digestOf(a)},
+      publishedAt: switch (json['published_at']) {
+        final String date => DateTime.tryParse(date),
         _ => null,
       },
     );
   }
+
+  static String? _digestOf(Map<String, dynamic> asset) =>
+      githubAssetSha256(asset['digest']);
 
   /// הסימון המותקן כעת — digest של הנכס, או תג release בהתקנות ישנות.
   /// `null` אם אין מילון/סימון גרסה.
@@ -192,6 +254,23 @@ class MagicDictionaryDownloader {
     final tag = (await marker.readAsString()).trim();
     return tag.isEmpty ? null : tag;
   }
+
+  /// הסימון של העותק הממתין (`.next`), או `null` כשאין עותק כזה.
+  Future<String?> stagedVersion() async {
+    final staged = File(_stagedPath(await _destinationProvider()));
+    final marker = File(_versionPath(staged.path));
+    if (!await staged.exists() || !await marker.exists()) return null;
+    final version = (await marker.readAsString()).trim();
+    return version.isEmpty ? null : version;
+  }
+
+  /// האם קובץ המילון עצמו קיים ושמיש.
+  Future<bool> hasUsableFile() async =>
+      _fileIsUsable(await _destinationProvider());
+
+  /// ה-sha256 של תוכן המילון המותקן, כשאין לו סימון גרסה; `null` בכשל קריאה.
+  Future<String?> installedContentSha256() async =>
+      _fileSha256(await _destinationProvider());
 
   // ── פנימי ──────────────────────────────────────────────────────────────
 
@@ -206,7 +285,8 @@ class MagicDictionaryDownloader {
       createDownloadClient(_client),
       release.downloadUrl,
       maxRedirects: _maxRedirects,
-      stallTimeout: _stallTimeout,
+      stallTimeout: _stall,
+      abortTrigger: _abortTrigger,
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       await response.stream.drain<void>();
@@ -230,7 +310,7 @@ class MagicDictionaryDownloader {
 
     var received = 0;
     try {
-      await for (final chunk in response.stream.timeout(_stallTimeout)) {
+      await for (final chunk in response.stream.timeout(_stall)) {
         if (expectedSize != null && received + chunk.length > expectedSize) {
           throw Exception(
             'הורדת המילון חרגה מהגודל הצפוי ($expectedSize בייטים)',
@@ -260,7 +340,7 @@ class MagicDictionaryDownloader {
       final stagedMarker = File(_versionPath(_stagedPath(dest)));
       if (await stagedMarker.exists()) await stagedMarker.delete();
       await outFile.rename(_stagedPath(dest));
-      await stagedMarker.writeAsString(release.sha256 ?? release.tag);
+      await writeTextAtomically(stagedMarker, release.sha256 ?? release.tag);
     } catch (_) {
       closeDigest();
       try {
@@ -276,30 +356,44 @@ class MagicDictionaryDownloader {
   Future<bool> _hasStagedVersion(
     String dest,
     String version,
-    int? sizeBytes,
+    MagicDictionaryRelease release,
   ) async {
     try {
+      final sizeBytes = release.sizeBytes;
+      final expectedSha256 = release.sha256;
       final staged = File(_stagedPath(dest));
       final marker = File(_versionPath(staged.path));
       return await staged.exists() &&
           await marker.exists() &&
           (await marker.readAsString()).trim() == version &&
-          (sizeBytes == null || await staged.length() == sizeBytes);
+          (sizeBytes == null || await staged.length() == sizeBytes) &&
+          (expectedSha256 == null ||
+              await _fileSha256(staged.path) == expectedSha256);
     } catch (_) {
       return false;
     }
   }
 
   /// מחליף את המילון בעותק הממתין וכותב את סימון הגרסה שלו. זורק כשההחלפה
-  /// נכשלה — העותק נשאר במקומו לניסיון הבא.
+  /// או הסימון נכשלו; כשההחלפה נכשלה העותק נשאר במקומו לניסיון הבא.
   static Future<void> _installStaged(String dest) async {
     final staged = File(_stagedPath(dest));
     final stagedMarker = File(_versionPath(staged.path));
     if (!await staged.exists() || !await stagedMarker.exists()) return;
     final version = (await stagedMarker.readAsString()).trim();
     if (version.isEmpty) return;
-    await replaceDownloadedFile(staged, dest);
-    await writeVersionMarker(dest, version);
+    // בלי סימון, תוכן חדש אינו נראה כגרסה הישנה אם הכתיבה שאחרי ההחלפה נכשלת.
+    final marker = File(_versionPath(dest));
+    final previous = await marker.exists() ? await marker.readAsString() : null;
+    if (previous != null) await marker.delete();
+    try {
+      await replaceDownloadedFile(staged, dest);
+    } catch (_) {
+      if (previous != null) await writeTextAtomically(marker, previous);
+      rethrow;
+    }
+    await writeTextAtomically(marker, version);
+    await _discardStaged(dest);
   }
 
   /// מתקין עותק ממתין לפני שהמנוע פותח את המילון, כשהקובץ עוד אינו נעול.
@@ -315,7 +409,7 @@ class MagicDictionaryDownloader {
   /// ה-sha256 של [path] בזרימה — בלי לטעון 57MB לזיכרון. `null` בכשל קריאה.
   static Future<String?> _fileSha256(String path) async {
     try {
-      return await Isolate.run(() => sha256OfFileFast(path));
+      return await sha256OfFileInIsolate(path);
     } catch (_) {
       return null;
     }
@@ -378,7 +472,7 @@ class MagicDictionaryDownloader {
   /// best-effort: כשל בסימון אינו מכשיל את ההתקנה.
   static Future<void> writeVersionMarker(String dest, String tag) async {
     try {
-      await File(_versionPath(dest)).writeAsString(tag);
+      await writeTextAtomically(File(_versionPath(dest)), tag);
     } catch (_) {}
     await _discardStaged(dest);
   }
@@ -433,7 +527,8 @@ class MagicDictionaryDownloader {
       uri,
       headers: {'User-Agent': 'otzaria-search', ...?headers},
       maxRedirects: _maxRedirects,
-      stallTimeout: _stallTimeout,
+      stallTimeout: _stall,
+      abortTrigger: _abortTrigger,
     );
   }
 }
