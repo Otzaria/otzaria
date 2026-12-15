@@ -480,10 +480,7 @@ void main() {
       await tester.tap(copyButtons.at(_kHtmlTextIndex));
       await tester.pump();
 
-      expect(copiedText, isNotNull);
-      expect(copiedText, isNot(contains('<font')));
-      expect(copiedText, contains('טקסט'));
-      expect(copiedText, contains('HTML'));
+      expect(copiedText, 'טקסט עם HTML');
     });
 
     testWidgets('כרטיס כללי מציג ומעתיק הערה בנפרד מגוף הספר', (tester) async {
