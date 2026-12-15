@@ -1290,13 +1290,6 @@ Future<void> main() async {
           equals("לַֽה'"),
         );
       });
-
-      test('מילה חילונית אינה מוחלפת גם בסגנון ה\'', () {
-        expect(
-          replaceHolyNames('ויגביהוהו', style: HolyNameStyle.hehApostrophe),
-          equals('ויגביהוהו'),
-        );
-      });
     });
 
     group('סגנון יי', () {
@@ -1311,13 +1304,6 @@ Future<void> main() async {
         expect(
           replaceHolyNames('לַֽיהֹוָֽה', style: HolyNameStyle.doubleYod),
           equals('לַֽייָֽ'),
-        );
-      });
-
-      test('מילה חילונית אינה מוחלפת גם בסגנון יי', () {
-        expect(
-          replaceHolyNames('ויגביהוהו', style: HolyNameStyle.doubleYod),
-          equals('ויגביהוהו'),
         );
       });
     });
@@ -1350,13 +1336,16 @@ Future<void> main() async {
           equals('גוּבַיהוָה'),
         );
       });
+    });
 
-      test('מילה חילונית אינה מוחלפת גם בסגנון ידוד', () {
+    test('מילה חילונית אינה מוחלפת באף סגנון', () {
+      for (final style in HolyNameStyle.values) {
         expect(
-          replaceHolyNames('ויגביהוהו', style: HolyNameStyle.daletDalet),
+          replaceHolyNames('ויגביהוהו', style: style),
           equals('ויגביהוהו'),
+          reason: '$style',
         );
-      });
+      }
     });
 
     group('HolyNameStyle.fromStorage', () {
