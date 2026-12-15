@@ -12,6 +12,7 @@ import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_navigation_history.dart';
+import 'package:otzaria/library/models/shelf_order.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/library/view/grid_items.dart';
 import 'package:otzaria/library/view/library_browser.dart';
@@ -488,6 +489,140 @@ void main() {
     await tester.pumpAndSettle();
     expect(_focusedListRow(books), 'ספר 2');
   });
+
+  group('ספר יסוד לפני תיקיית המפרשים שלו לפי book_base_text (#6232)', () {
+    Category shelf() {
+      Category folder(String title, int order, List<Book> books) => Category(
+        title: title,
+        description: '',
+        shortDescription: '',
+        order: order,
+        subCategories: [],
+        books: books,
+        parent: null,
+      );
+      final category = Category(
+        title: 'מורה נבוכים',
+        description: '',
+        shortDescription: '',
+        order: 1,
+        subCategories: [
+          folder('קדומים', 1, [
+            TextBook(id: 20, title: 'ספר קדום', author: ''),
+          ]),
+          folder('מפרשים', 2, [
+            TextBook(id: 31, title: 'אפודי', author: ''),
+            TextBook(id: 32, title: 'שם טוב', author: ''),
+          ]),
+        ],
+        books: [
+          TextBook(id: 11, title: 'ספר אחר', author: '', order: 1),
+          TextBook(id: 10, title: 'מורה נבוכים', author: '', order: 2),
+        ],
+        parent: null,
+      );
+      for (final sub in category.subCategories) {
+        sub.parent = category;
+      }
+      return category;
+    }
+
+    Future<BookBaseTexts> relations() async => BookBaseTexts({
+      31: {10},
+      32: {10},
+    });
+
+    const expected = [
+      'category:קדומים',
+      'book:מורה נבוכים',
+      'category:מפרשים',
+      'book:ספר אחר',
+    ];
+
+    testWidgets('רשת: סדר הכרטיסים ו-Tab/Shift+Tab', (tester) async {
+      final library = Library(categories: []);
+      final category = shelf();
+      final focusRepository = FocusRepository()
+        ..librarySearchController.clear()
+        ..librarySearchFocusNode.unfocus();
+      await _pumpBrowser(
+        tester,
+        LibraryState(library: library, currentCategory: category),
+        focusRepository: focusRepository,
+        loadBookBaseTexts: relations,
+      );
+      await tester.pump();
+
+      focusRepository.librarySearchFocusNode.requestFocus();
+      await tester.pump();
+      final seen = <String?>[];
+      for (var i = 0; i < expected.length; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        seen.add(_focusedLibraryItem());
+      }
+      expect(seen, expected, reason: 'סדר הרשת ו-Tab לפי #6232');
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect(_focusedLibraryItem(), expected[2]);
+    });
+
+    testWidgets('רשימה: העץ המקונן באותו סדר', (tester) async {
+      final library = Library(categories: []);
+      final category = shelf();
+      await _pumpBrowser(
+        tester,
+        LibraryState(library: library, currentCategory: category),
+        settingsState: SettingsState.initial().copyWith(
+          libraryViewMode: 'list',
+        ),
+        loadBookBaseTexts: relations,
+      );
+      await tester.pump();
+
+      // .last: כותרת המדף "מורה נבוכים" מוצגת גם מעל הרשימה.
+      double top(String text) => tester.getTopLeft(find.text(text).last).dy;
+      final titles = [for (final e in expected) e.split(':').last];
+      final tops = [for (final t in titles) top(t)];
+      expect(
+        [...tops]..sort(),
+        tops,
+        reason: 'ברשימה: $titles מלמעלה למטה (#6232)',
+      );
+    });
+
+    testWidgets('בלי יחסים במסד הסדר הוא תיקיות ואז ספרים', (tester) async {
+      final library = Library(categories: []);
+      final focusRepository = FocusRepository()
+        ..librarySearchController.clear()
+        ..librarySearchFocusNode.unfocus();
+      await _pumpBrowser(
+        tester,
+        LibraryState(library: library, currentCategory: shelf()),
+        focusRepository: focusRepository,
+        loadBookBaseTexts: () async => BookBaseTexts.empty,
+      );
+      await tester.pump();
+
+      focusRepository.librarySearchFocusNode.requestFocus();
+      await tester.pump();
+      final seen = <String?>[];
+      for (var i = 0; i < 4; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        seen.add(_focusedLibraryItem());
+      }
+      expect(seen, [
+        'category:קדומים',
+        'category:מפרשים',
+        'book:ספר אחר',
+        'book:מורה נבוכים',
+      ]);
+    });
+  });
 }
 
 String? _focusedListRow(List<Book> books) {
@@ -523,6 +658,7 @@ Future<LibraryBloc> _pumpBrowser(
   LibraryState initialState, {
   FocusRepository? focusRepository,
   SettingsState? settingsState,
+  Future<BookBaseTexts> Function()? loadBookBaseTexts,
 }) async {
   final libraryBloc = _MockLibraryBloc();
   final settingsBloc = _MockSettingsBloc();
@@ -583,7 +719,7 @@ Future<LibraryBloc> _pumpBrowser(
             create: (_) => CustomFoldersBloc(addLibraryEvent: (_) {}),
           ),
         ],
-        child: const LibraryBrowser(),
+        child: LibraryBrowser(loadBookBaseTexts: loadBookBaseTexts),
       ),
     ),
   );

@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/models/shelf_order.dart';
 import 'package:otzaria/library/view/library_browser.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -241,6 +243,84 @@ void main() {
           .toList();
       expect(bookRows, hasLength(2));
       expect(bookRows[0].parentPath, isNot(bookRows[1].parentPath));
+    });
+  });
+
+  group('ספר יסוד לפני תיקיית המפרשים שלו (#6232)', () {
+    final relations = BookBaseTexts({
+      31: {10},
+      32: {10},
+    });
+    Category shelf({int extraBooks = 1}) => _category(
+      'מורה נבוכים',
+      subCategories: [
+        _category(
+          'קדומים',
+          order: 1,
+          books: [TextBook(id: 20, title: 'ספר קדום')],
+        ),
+        _category(
+          'מפרשים',
+          order: 2,
+          books: [
+            TextBook(id: 31, title: 'אפודי'),
+            TextBook(id: 32, title: 'שם טוב'),
+          ],
+        ),
+      ],
+      books: [
+        TextBook(id: 10, title: 'מורה נבוכים', order: 0),
+        for (var i = 0; i < extraBooks; i++)
+          TextBook(id: 100 + i, title: 'ספר $i', order: i + 1),
+      ],
+    );
+
+    List<FlatLibraryRow> rowsOf(Category root, {BookSortOrder? order}) =>
+        buildFlatLibraryRows(
+          category: root,
+          expandedPaths: const {},
+          bookSortOrder: order ?? BookSortOrder.catalog,
+          shelfBases: (_, subs, books) =>
+              commentaryFolderBases(subs, books, relations),
+        );
+
+    String label(FlatLibraryRow row) =>
+        row.category?.title ?? row.book?.title ?? 'הצג עוד';
+
+    for (final order in BookSortOrder.values) {
+      test(
+        'בכל סדר מיון (${order.name}): קדומים, היסוד, מפרשים, שאר הספרים',
+        () {
+          final root = shelf();
+          expect(
+            rowsOf(root, order: order).map(label),
+            ['קדומים', 'מורה נבוכים', 'מפרשים', 'ספר 0'],
+            reason:
+                '#6232: ספר היסוד לפני תיקיית המפרשים שלו, ותיקיית תקופה '
+                'שאין בה מפרשים שלו נשארת לפניו',
+          );
+        },
+      );
+    }
+
+    test('ממצא 4: ספר היסוד נספר במכסת 500, "הצג עוד" נשאר ב-501 ספרים', () {
+      final root = shelf(extraBooks: 500);
+      final rows = rowsOf(root);
+      final bookRows = rows.where((r) => r.book != null).toList();
+      expect(bookRows, hasLength(500));
+      expect(bookRows.first.book!.title, 'מורה נבוכים');
+      expect(bookRows.last.book!.title, 'ספר 498');
+      expect(rows.last.kind, FlatLibraryRowKind.showMore);
+      expect(rows.last.showMoreBooks, hasLength(501));
+      expect(rows.last.showMoreBooks!.first.title, 'מורה נבוכים');
+    });
+
+    test('בלי shelfBases (או בלי יחסים) הסדר הוא תיקיות ואז ספרים', () {
+      final rows = buildFlatLibraryRows(
+        category: shelf(),
+        expandedPaths: const {},
+      );
+      expect(rows.map(label), ['קדומים', 'מפרשים', 'מורה נבוכים', 'ספר 0']);
     });
   });
 }
