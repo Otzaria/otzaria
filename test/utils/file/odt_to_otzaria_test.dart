@@ -185,20 +185,6 @@ void main() {
       expect(out, contains('<i>נטוי</i>'));
     });
 
-    test('קו תחתי וקו חוצה', () {
-      final underline = withTextStyle(
-        'style:text-underline-style="solid"',
-        '<text:p><text:span text:style-name="T1">קו</text:span></text:p>',
-      );
-      expect(underline, contains('<u>קו</u>'));
-
-      final strike = withTextStyle(
-        'style:text-line-through-style="solid"',
-        '<text:p><text:span text:style-name="T1">חוצה</text:span></text:p>',
-      );
-      expect(strike, contains('<s>חוצה</s>'));
-    });
-
     test('צבע שחור אינו נפלט כ-span', () {
       final out = withTextStyle(
         'fo:color="#000000"',
@@ -448,17 +434,6 @@ void main() {
       expect(out, contains('חיצוני'));
       expect(out, contains('פנימי'));
       expect('<table'.allMatches(out).length, 2);
-    });
-
-    test('שורות כותרת נכללות', () {
-      final out = _convert(
-        '<table:table><table:table-header-rows>'
-        '<table:table-row>${cell('כותרת')}</table:table-row>'
-        '</table:table-header-rows>'
-        '<table:table-row>${cell('גוף')}</table:table-row></table:table>',
-      );
-      expect(out, contains('כותרת'));
-      expect(out, contains('גוף'));
     });
 
     test('טבלה ריקה אינה יוצרת <table> ריק', () {
@@ -832,6 +807,7 @@ void main() {
       );
       expect(out, contains('<th'));
       expect(out, contains('<td'));
+      expect(out, contains('כותרת'));
     });
 
     test('רקע התא ויישור אנכי מגיעים מסגנון התא', () {

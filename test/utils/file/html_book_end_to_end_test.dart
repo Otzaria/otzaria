@@ -173,12 +173,22 @@ void main() {
       expect(plain, contains('מילה מודגשת'));
     });
 
-    test('גוף הערת שוליים אינו מזהם את גוף הספר', () {
-      // ההערה מוצגת כמפרש בחלונית הצד; הופעתה בגוף הספר הייתה שוברת את
+    test('גוף הערת שוליים נפלט inline אחרי הסימן ולא כשורת גוף נפרדת', () {
+      // ההערה מוצגת כמפרש בחלונית הצד; הופעתה כשורת גוף משלה הייתה שוברת את
       // רצף הקריאה ומזהמת את תוצאות החיפוש.
-      final content = _bookLines().join('\n');
-      expect(content, contains('class="footnote"'));
-      expect(content, contains('גוף ההערה'));
+      final noteLines = _bookLines()
+          .where((line) => line.contains('גוף ההערה'))
+          .toList();
+      expect(noteLines, hasLength(1));
+      expect(
+        noteLines.single,
+        contains(
+          '<sup class="footnote-marker">1</sup>'
+          '<i class="footnote">גוף ההערה',
+        ),
+      );
+      // ולא מרונדר פעם נוספת במסלול ה-inline הרגיל.
+      expect('גוף ההערה'.allMatches(noteLines.single), hasLength(1));
     });
 
     test('טקסט מוסתר אינו נמצא בחיפוש', () {
