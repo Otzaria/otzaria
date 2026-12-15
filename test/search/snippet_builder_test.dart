@@ -114,8 +114,7 @@ Future<void> main() async {
 
     test('<br> של ביטוי שנמשך לשורה הבאה הופך למעבר שורה אמיתי', () {
       final spans = SnippetBuilder.fromHighlightedHtml(
-        html:
-            'ובין <font color=red>המים</font><br><font color=red>ויאמר</font> אלהים',
+        html: 'ובין <font color=red>המים</font><br><font color=red>ויאמר</font> אלהים',
         defaultStyle: _defaultStyle,
         highlightStyle: _highlightStyle,
       );
