@@ -660,7 +660,7 @@ Future<void> main() async {
     test('rejects incomplete location coordinates', () async {
       await expectLater(
         adapter.execute('calendar', 'getDailyTimes', {'lat': 31.7784}),
-        throwsA(isA<Exception>()),
+        throwsA(predicate((e) => e.toString().contains('error.invalid_params') && e.toString().contains('Both lat and lng'), 'message contains error.invalid_params + Both lat and lng')),
       );
     });
 
@@ -2496,9 +2496,9 @@ Future<void> main() async {
     );
 
     test('זורק כש-bookId חסר', () async {
-      expect(
-        () => adapter.execute('library', 'getBookContent', const {}),
-        throwsA(isA<Exception>()),
+      await expectLater(
+        adapter.execute('library', 'getBookContent', const {}),
+        throwsA(predicate((e) => e.toString().contains('error.not_found'), 'message contains error.not_found')),
       );
     });
 
@@ -3152,17 +3152,17 @@ Future<void> main() async {
     });
 
     test('קלט שאינו מערך או גדול מדי — נדחה', () async {
-      expect(
-        () => adapter.execute('library', 'resolveCategoryPaths', const {
+      await expectLater(
+        adapter.execute('library', 'resolveCategoryPaths', const {
           'ids': 'not-a-list',
         }),
-        throwsA(isA<Exception>()),
+        throwsA(predicate((e) => e.toString().contains('error.invalid_params') && e.toString().contains('ids must be an array'), 'message contains error.invalid_params + ids must be an array')),
       );
-      expect(
-        () => adapter.execute('library', 'resolveCategoryPaths', {
+      await expectLater(
+        adapter.execute('library', 'resolveCategoryPaths', {
           'ids': List<int>.filled(20001, 1),
         }),
-        throwsA(isA<Exception>()),
+        throwsA(predicate((e) => e.toString().contains('error.invalid_params') && e.toString().contains('ids must be an array'), 'message contains error.invalid_params + ids must be an array')),
       );
     });
   });
@@ -5842,7 +5842,7 @@ Future<void> main() async {
             'label': 'פתח',
             'newTab': true,
           }),
-          throwsA(isA<Exception>()),
+          throwsA(predicate((e) => e.toString().contains('error.invalid_params') && e.toString().contains('openPlugin'), 'message contains error.invalid_params + openPlugin')),
         );
         expect(ContextMenuRegistry.instance.getAll(), isEmpty);
       });
@@ -7578,7 +7578,7 @@ Future<void> main() async {
 
       await expectLater(
         adapter.execute('feedback', 'report', {'details': 'משהו'}),
-        throwsA(isA<Exception>()),
+        throwsA(predicate((e) => e.toString().contains('offline'), 'message contains offline')),
       );
       expect(posted, isFalse);
       expect(await queue.load(), isEmpty);
