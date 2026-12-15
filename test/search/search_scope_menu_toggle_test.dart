@@ -115,4 +115,45 @@ Future<void> main() async {
     },
     skip: !engineReady,
   );
+
+  testWidgets(
+    'בעכבר: לחיצה ראשונה פותחת ונשארת פתוחה, שנייה סוגרת (#7265)',
+    (tester) async {
+      await pumpDialog(tester);
+
+      await tester.tap(find.byType(TextField), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(panel, findsOneWidget, reason: 'הלחיצה הראשונה לא סוגרת מיד');
+
+      await tester.pump(kDoubleTapTimeout * 2);
+      await tester.tap(find.byType(TextField), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+    },
+    skip: !engineReady,
+  );
+
+  testWidgets(
+    'הקלדה אחרי סגירה בלחיצה פותחת שוב את התפריט (#7265)',
+    (tester) async {
+      await pumpDialog(tester);
+
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'רש');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_ScopeMenuPanel',
+        ),
+        findsOneWidget,
+        reason: 'תוצאות הסינון גלויות',
+      );
+    },
+    skip: !engineReady,
+  );
 }
