@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -117,9 +119,17 @@ class _AppReportDialogState extends State<AppReportDialog> {
           ..add(const AppReportAttachmentsRequested());
   }
 
+  /// ההקשר להודעת התוצאה כשהטופס נסגר באמצע השליחה (issue #7022).
+  BuildContext? _backgroundSendContext;
+
   @override
   void dispose() {
-    _bloc.close();
+    final feedbackContext = _backgroundSendContext;
+    if (feedbackContext != null) {
+      unawaited(_finishSendInBackground(_bloc, feedbackContext));
+    } else {
+      _bloc.close();
+    }
     _title.dispose();
     _description.dispose();
     _steps.dispose();
@@ -200,7 +210,6 @@ class _AppReportDialogState extends State<AppReportDialog> {
               subtitle: context.settingsText(
                 'ככל שהתיאור מדויק יותר, כך קל יותר לאתר את התקלה ולתקן אותה',
               ),
-              closeEnabled: !(state is AppReportEditing && state.isSending),
               // X, Escape ולחיצה בחוץ עוברים ב-_leave: טיוטה, או סגירה.
               onDismissRequest: _leave,
               actions: _buildActions(context, state),
@@ -488,9 +497,11 @@ class _AppReportDialogState extends State<AppReportDialog> {
       ActionButton.neutral(
         key: const ValueKey('app-report-save-draft'),
         text: context.settingsText(
-          _bloc.supportsDraft && !loadFailed ? 'שמור טיוטה וצא זמנית' : 'סגור',
+          _bloc.supportsDraft && !loadFailed && !busy
+              ? 'שמור טיוטה וצא זמנית'
+              : 'סגור',
         ),
-        onPressed: busy || finalizing ? null : _leave,
+        onPressed: finalizing ? null : _leave,
       ),
       if (!_offline && !finalizing && !loadFailed)
         ActionButton.neutral(
@@ -522,8 +533,13 @@ class _AppReportDialogState extends State<AppReportDialog> {
 
   void _leave() {
     final state = _bloc.state;
-    if (state is AppReportEditing &&
-        (state.isSending || state.invalidField == 'draftFinalize')) {
+    if (state is AppReportEditing && state.invalidField == 'draftFinalize') {
+      return;
+    }
+    // שליחה איטית לא נועלת את המשתמש: הטופס נסגר והשליחה ממשיכה ברקע.
+    if (state is AppReportEditing && state.isSending) {
+      _backgroundSendContext = Navigator.of(context).context;
+      Navigator.of(context).pop();
       return;
     }
     if (_bloc.supportsDraft &&
@@ -536,4 +552,42 @@ class _AppReportDialogState extends State<AppReportDialog> {
   }
 
   void _discardDraft() => _bloc.add(const AppReportDraftDiscarded());
+}
+
+/// השליחה אינה קשורה לחיי הטופס: ה-bloc ממשיך עד שהיא מסתיימת, מציג את
+/// התוצאה ורק אז נסגר. בכשל התוכן נשאר בטיוטה שנשמרה לפני השליחה.
+Future<void> _finishSendInBackground(
+  AppReportBloc bloc,
+  BuildContext feedbackContext,
+) async {
+  var state = bloc.state;
+  if (state is AppReportEditing && state.isSending) {
+    state = await bloc.stream.firstWhere(
+      (next) => next is AppReportEditing && !next.isSending,
+    );
+  }
+  if (state is AppReportEditing) {
+    if (feedbackContext.mounted) {
+      _showSendOutcome(state, feedbackContext);
+    } else {
+      _showSendOutcome(state, null);
+    }
+  }
+  await bloc.close();
+}
+
+void _showSendOutcome(AppReportEditing state, BuildContext? context) {
+  final result = state.result;
+  final invalid = state.invalidField;
+  if (result != null) {
+    showAppReportResultSnack(result, context: context);
+  } else if (invalid != null) {
+    UiSnack.showError(
+      appReportInvalidFieldMessage(
+        invalid,
+        emailEmpty: state.email.trim().isEmpty,
+        context: context,
+      ),
+    );
+  }
 }
