@@ -7,6 +7,7 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _FakeTextBookRepository extends TextBookRepository {
@@ -75,12 +76,18 @@ void main() {
       bloc.add(UpdateLinks(bigBatch));
       bloc.add(UpdateLinks(smallBatch));
 
-      await Future<void>.delayed(const Duration(seconds: 2));
+      await bloc.stream
+          .firstWhere((s) => s is TextBookLoaded && s.links.length == 301)
+          .timeout(const Duration(seconds: 10));
 
       final state = bloc.state as TextBookLoaded;
       expect(state.links, hasLength(301));
-      expect(state.linksByLine[smallTargetLine], isNotNull);
-      expect(state.linksByLine[1], isNotNull);
+      expect(state.linksByLine.keys, hasLength(301));
+      expect(
+        state.linksByLine[smallTargetLine]!.map((l) => l.path2),
+        ['רש"י'],
+      );
+      expect(state.linksByLine[1]!.map((l) => l.index1), [1]);
     },
   );
 }
