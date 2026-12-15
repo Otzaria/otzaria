@@ -848,19 +848,20 @@ Future<void> main() async {
   });
 
   group('PluginSearchApi.resultToJson', () {
-    engine.SearchResult buildResult() => engine.SearchResult(
-      title: 'בראשית',
-      reference: 'בראשית, פרק א',
-      text: 'בראשית ברא',
-      id: BigInt.one,
-      segment: BigInt.from(12),
-      isPdf: false,
-      filePath: 'id:7',
-      mergedCount: 1,
-      merged: const [],
-      textStatus: engine.TextStatus.ok,
-      continuesToNextLine: false,
-    );
+    engine.SearchResult buildResult({bool isPdf = false}) =>
+        engine.SearchResult(
+          title: 'בראשית',
+          reference: 'בראשית, פרק א',
+          text: 'בראשית ברא',
+          id: BigInt.one,
+          segment: BigInt.from(12),
+          isPdf: isPdf,
+          filePath: 'id:7',
+          mergedCount: 1,
+          merged: const [],
+          textStatus: engine.TextStatus.ok,
+          continuesToNextLine: false,
+        );
 
     test('תוצאה עם ספר מזוהה נושאת זהות מלאה', () {
       final json = PluginSearchApi.resultToJson(
@@ -907,11 +908,16 @@ Future<void> main() async {
     });
 
     test('ספר שלא זוהה נופל ל-type לפי isPdf ו-id ריק', () {
-      final json = PluginSearchApi.resultToJson(buildResult(), null);
+      for (final (isPdf, type) in [(false, 'text'), (true, 'pdf')]) {
+        final json = PluginSearchApi.resultToJson(
+          buildResult(isPdf: isPdf),
+          null,
+        );
 
-      expect(json['id'], isNull);
-      expect(json['type'], 'text');
-      expect(json['bookId'], 'בראשית');
+        expect(json['id'], isNull);
+        expect(json['type'], type, reason: 'isPdf=$isPdf');
+        expect(json['bookId'], 'בראשית');
+      }
     });
 
     test('תוצאה מאוחדת נושאת זהות מלאה של הספר האח', () {
