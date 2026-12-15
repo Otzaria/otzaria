@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -12,6 +13,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/plugins/utils/plugin_safe_mode.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 
 InstalledPlugin plugin({String id = 'test.columns', bool enabled = true}) =>
