@@ -265,11 +265,9 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
   /// הפעיל — אחרת אין דרך לבטל אותו מהעץ.
   List<SearchTreeExtraCategory>? _personalNotesCategory(
     BuildContext context,
-    SettingsState settings,
     SearchState search,
     PersonalNotesSearchCount? count,
   ) {
-    if (!settings.showPersonalNotesInSearch) return null;
     final selected = search.currentFacets.contains(
       FacetHelper.personalNotesFacet,
     );
@@ -363,16 +361,13 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
                 // הדלי החיצוני בעץ — בראשו או בסופו (ברירת המחדל).
                 return BlocBuilder<SettingsBloc, SettingsState>(
                   buildWhen: (p, c) =>
-                      p.externalResultsFirst != c.externalResultsFirst ||
-                      p.showPersonalNotesInSearch !=
-                          c.showPersonalNotesInSearch,
+                      p.externalResultsFirst != c.externalResultsFirst,
                   builder: (context, settingsState) {
                     return ValueListenableBuilder<PersonalNotesSearchCount?>(
                       valueListenable: widget.tab.personalNotesCount,
                       builder: (context, notesCount, _) {
                         final notes = _personalNotesCategory(
                           context,
-                          settingsState,
                           searchState,
                           notesCount,
                         );
