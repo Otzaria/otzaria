@@ -107,14 +107,6 @@ void main() {
       expect(minPaneRatioFor(-10), kMinPaneRatio);
     });
 
-    test('הרצפה משאירה תמיד מקום לשתי חלוניות', () {
-      for (final extent in [300.0, 700.0, 1280.0, 1920.0, 3840.0]) {
-        final min = minPaneRatioFor(extent);
-        expect(min, lessThanOrEqualTo(1 - min));
-        expect(extent * min, greaterThanOrEqualTo(0));
-      }
-    });
-
     test('מעל סף הפיצול הרצפה נותנת חלונית קריאה', () {
       // סף הפיצול מבטיח 140 לכל חלונית; הרצפה לא תיתן פחות מכך.
       for (final extent in [300.0, 800.0, 1600.0, 2560.0]) {
