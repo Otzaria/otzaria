@@ -599,6 +599,11 @@ void main() {
 
       expect(find.textContaining('הושלם'), findsOneWidget);
       expect(dateText('2025-06-13'), findsOneWidget);
+      expect(
+        tester.getCenter(find.textContaining('הושלם')).dy,
+        greaterThan(tester.getCenter(dateText('2025-06-13')).dy),
+        reason: 'השורה של כל הספר מתחת לתאריכי העמודות',
+      );
     });
 
     testWidgets('only complete columns show a date', (tester) async {
