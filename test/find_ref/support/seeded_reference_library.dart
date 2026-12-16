@@ -18,9 +18,11 @@ BookAliasRules seededAliasRules = BookAliasRules.empty;
 /// זורע את הספרים ל-[BooksCache], [AcronymsCache] ו-[ReferenceBooksCache].
 /// ה-`orderIndex` נקבע לפי מקום הספר ברשימה, כדי שסדר התוצאות יהיה צפוי.
 /// [categoryPaths] — נתיב קטגוריה אמיתי לספר, לבדיקות שתלויות בו.
+/// [orderIndexes] — `orderIndex` אמיתי לספר, במקום מקומו ברשימה.
 void seedLibrary(
   List<SeedBook> books, {
   Map<int, String> categoryPaths = const {},
+  Map<int, double> orderIndexes = const {},
 }) {
   BooksCache.instance.setBooksForTesting([
     for (var i = 0; i < books.length; i++)
@@ -30,7 +32,7 @@ void seedLibrary(
         filePath: '',
         fileType: 'txt',
         categoryId: 1,
-        orderIndex: i.toDouble(),
+        orderIndex: orderIndexes[books[i].id] ?? i.toDouble(),
       ),
   ]);
   AcronymsCache.instance.setAcronymsForTesting({

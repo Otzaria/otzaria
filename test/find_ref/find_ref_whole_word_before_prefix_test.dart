@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/seeded_reference_library.dart';
 
 /// מילה שלמה בשם הספר לפני מילה שהשאילתה היא רק תחילתה (issue #7584).
-/// הכותרות, ראשי-התיבות, הנתיבים ורמות ה-TOC הם נתוני אמת מ-seforim.db v43.
+/// הכותרות, ראשי-התיבות, הנתיבים, ה-orderIndex ורמות ה-TOC הם נתוני אמת
+/// מ-seforim.db v43.
 
 const _levushSerad = (
   id: 3822,
@@ -35,7 +36,12 @@ void main() {
   tearDown(resetSeededLibrary);
 
   Future<List<String>> titlesFor(String query) async {
-    seedLibrary(const [_levushSerad, _levushHachur], categoryPaths: _paths);
+    seedLibrary(
+      const [_levushSerad, _levushHachur],
+      categoryPaths: _paths,
+      // בספרייה שניהם ב-999: המדף אינו מכריע ביניהם.
+      orderIndexes: const {3822: 999, 8606: 999},
+    );
     final refs = await buildFindRefRepo(
       tocEntries: {
         // "סימן שח" ברמה 1 בלבושי שרד וברמה 2 בלבוש החור, כמו בספרייה.

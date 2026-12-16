@@ -282,22 +282,22 @@ int compareFindRefRelevance(
   final classCmp = compareFindRefMatchClass(a, b, query);
   if (classCmp != 0) return classCmp;
 
-  // מילה שלמה בשם הספר לפני מילה שהשאילתה היא רק תחילתה (#7584). מחוץ
-  // למחלקת ההתאמה, כך שהעדפות המשתמש עדיין גוברות עליו.
-  final prefixCmp = a.prefixOnlyTitleWords.compareTo(b.prefixOnlyTitleWords);
-  if (prefixCmp != 0) return prefixCmp;
-
   // 7. סדר ספר בספרייה
   final orderCmp = a.orderIndex.compareTo(b.orderIndex);
   if (orderCmp != 0) return orderCmp;
+
+  // בין ספרים באותו מקום במדף: מילה שלמה בשם הספר לפני מילה שהשאילתה היא
+  // רק תחילתה (#7584). אחרי המדף, כי מילה שאינה בשם כלל אינה נבחנת בו:
+  // לפניו היה ספר שנמצא רק לפי תוכנו עוקף ספר ששמו פותח במילה.
+  final prefixCmp = a.prefixOnlyTitleWords.compareTo(b.prefixOnlyTitleWords);
+  if (prefixCmp != 0) return prefixCmp;
 
   // 8. סדר: TOC L1 < TOC L2 < AltToc < TOC L3+
   return a.specificity.compareTo(b.specificity);
 }
 
-/// מחלקת ההתאמה: מפתחות הרלוונטיות שהעדפות המשתמש אינן עוקפות. שתי תוצאות
-/// ששוות בה מוכרעות לפי מילה שלמה מול תחילית ([compareFindRefRelevance])
-/// ומקום הספר בספרייה.
+/// מחלקת ההתאמה: כל מפתחות הרלוונטיות שלפני סדר המדף. שתי תוצאות ששוות
+/// בה מוכרעות היום רק לפי מקום הספר בספרייה.
 int compareFindRefMatchClass(
   FindRefRankKey<Object?> a,
   FindRefRankKey<Object?> b,
