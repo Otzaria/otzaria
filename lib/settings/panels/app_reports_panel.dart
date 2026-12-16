@@ -227,25 +227,33 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
 
   Widget _buildSentTile(BuildContext context, AppReport report) {
     final issueUrl = report.issueUrl;
+    final noIssue = issueUrl == null || issueUrl.isEmpty;
+    final summary = report.isCarriedByOfflineUpdate
+        ? [
+            ?carriedReportStatus(
+              context,
+              carried: true,
+              carriedAt: report.carriedAt,
+            ),
+            _summaryLine(context, report, withDate: false),
+          ].join(' · ')
+        : _summaryLine(context, report);
     return buildSentReportTile(
       context,
       icon: report.isCarriedByOfflineUpdate
           ? carriedReportIcon
           : FluentIcons.checkmark_24_regular,
       title: report.title,
-      subtitle: report.isCarriedByOfflineUpdate
-          ? [
-              ?carriedReportStatus(
-                context,
-                carried: true,
-                carriedAt: report.carriedAt,
-              ),
-              _summaryLine(context, report, withDate: false),
-            ].join(' · ')
-          : _summaryLine(context, report),
+      // השרת שומר דיווח ידני לבדיקה ופותח את ה-issue רק אחריה, ולכן אין עדיין
+      // קישור לכפתור.
+      subtitle: [
+        summary,
+        if (noIssue && report.issuePending)
+          context.settingsText('הדיווח בבדיקה. ה-issue ייפתח אחרי הבדיקה.'),
+      ].join('\n'),
       onView: () => _showDetails(report, sent: true),
       onDelete: () => _deleteSent(report),
-      extraAction: issueUrl == null || issueUrl.isEmpty
+      extraAction: noIssue
           ? null
           : ActionButton.neutral(
               key: ValueKey('app-report-open-issue-${report.reportId}'),
