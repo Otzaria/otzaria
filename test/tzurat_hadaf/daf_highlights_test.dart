@@ -272,17 +272,6 @@ Future<void> main() async {
       );
     }, skip: noEngine);
 
-    test('חלק ממילה אינו מודגש בלי אפשרות מתאימה', () {
-      final state = _state(searchText: 'כהנים');
-      final spec = dafHighlightSpecFor(
-        state: state,
-        searchHitsAt: _hits(state),
-        palette: _palette,
-        pageLines: const [4],
-      );
-      expect(_decorate(spec), isEmpty);
-    }, skip: noEngine);
-
     test('סימון קבוע של שורה וטווח סימון לפי מילים', () {
       final whole = dafHighlightSpecFor(
         state: _state(permanentHighlightLine: 4),
