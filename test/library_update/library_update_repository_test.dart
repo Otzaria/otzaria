@@ -988,6 +988,68 @@ void main() {
       );
     });
 
+    // issue #7057: ספרייה על כונן FAT32 נתקעה בעדכון שאינו יכול להסתיים —
+    // seforim.db נעצר על 4GiB-16KiB, וכל גרסה חדשה גדולה מ-4GiB.
+    group('כונן FAT32 (מגבלת 4GiB-1 לקובץ)', () {
+      const fat32 = DiskSpaceInfo(
+        volumeId: 'E:\\',
+        freeBytes: 100 * oneGb,
+        supportsLargeFiles: false,
+      );
+      const ntfs = DiskSpaceInfo(volumeId: 'E:\\', freeBytes: 100 * oneGb);
+
+      test('מסד יעד מעל 4GiB נחסם לפני ההורדה, עם הודעה ברורה', () async {
+        final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+        _writeDb(dbPath, version: 1, marker: 'old');
+        final repository = repo(
+          (_) async => fat32,
+          dbPath,
+          frameSize: 4878761984,
+        );
+
+        await expectLater(
+          repository.applyFullDownload(plan()),
+          throwsA(
+            isA<LibraryUpdateFileSizeLimitException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('FAT32'), contains('NTFS')),
+            ),
+          ),
+        );
+      });
+
+      test('אותו מסד בכונן שתומך בקבצים גדולים ממשיך להורדה', () async {
+        final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+        _writeDb(dbPath, version: 1, marker: 'old');
+        final repository = repo(
+          (_) async => ntfs,
+          dbPath,
+          frameSize: 4878761984,
+        );
+
+        await expectLater(
+          repository.applyFullDownload(plan()),
+          throwsA(isNot(isA<LibraryUpdateFileSizeLimitException>())),
+        );
+      });
+
+      test('מסד יעד קטן מ-4GiB ממשיך להורדה גם ב-FAT32', () async {
+        final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+        _writeDb(dbPath, version: 1, marker: 'old');
+        final repository = repo(
+          (_) async => fat32,
+          dbPath,
+          frameSize: 3 * oneGb,
+        );
+
+        await expectLater(
+          repository.applyFullDownload(plan()),
+          throwsA(isNot(isA<LibraryUpdateFileSizeLimitException>())),
+        );
+      });
+    });
+
     test(
       'volumes נפרדים: כונן החילוץ מלא נתפס גם כשכונן ההורדה פנוי',
       () async {
@@ -1257,6 +1319,43 @@ void main() {
             contains('אין מספיק מקום פנוי'),
           ),
         ),
+      );
+    });
+
+    // issue #7057: עדכון דלתא שעשוי להגדיל את המסד מעבר ל-4GiB-1 בכונן
+    // FAT32 נקטע באמצע הכתיבה ומשאיר journal; לא מתחילים אותו.
+    test('FAT32: דלתא שעלולה לחצות את 4GiB נחסמת לפני ההורדה', () async {
+      final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+      _writeDb(dbPath, version: 1, marker: 'old');
+      Future<void> apply(bool supportsLargeFiles, int uncompressedSize) =>
+          repo(
+            (_) async => DiskSpaceInfo(
+              volumeId: 'E:\\',
+              freeBytes: 100 * oneGb,
+              supportsLargeFiles: supportsLargeFiles,
+            ),
+            dbPath,
+          ).applyDeltaPlan(
+            _deltaPlan(size: oneGb, uncompressedSize: uncompressedSize),
+          );
+
+      await expectLater(
+        apply(false, 5 * oneGb),
+        throwsA(
+          isA<LibraryUpdateFileSizeLimitException>().having(
+            (e) => e.message,
+            'message',
+            contains('FAT32'),
+          ),
+        ),
+      );
+      await expectLater(
+        apply(true, 5 * oneGb),
+        throwsA(isNot(isA<LibraryUpdateFileSizeLimitException>())),
+      );
+      await expectLater(
+        apply(false, oneGb),
+        throwsA(isNot(isA<LibraryUpdateFileSizeLimitException>())),
       );
     });
 
