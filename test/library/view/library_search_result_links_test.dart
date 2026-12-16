@@ -417,6 +417,33 @@ void main() {
     },
   );
 
+  for (final viewMode in ['list', 'grid']) {
+    testWidgets(
+      'נתיב חתוך ב-$viewMode: הריחוף מציג את כל הנתיב (issue #7312)',
+      (
+        tester,
+      ) async {
+        final data = _library();
+        final long = 'ראשונים על הטור ' * 20;
+        final deep = Category(
+          title: long,
+          description: '',
+          shortDescription: '',
+          order: 1,
+          subCategories: [],
+          books: [],
+          parent: data.tur,
+        );
+        final book = TextBook(title: 'ספר עמוק', category: deep);
+        deep.books.add(book);
+        await pump(tester, viewMode: viewMode, searchResults: [book]);
+
+        expect(find.byTooltip('הלכה › טור › $long'), findsWidgets);
+        expect(find.byTooltip(long), findsNothing);
+      },
+    );
+  }
+
   group('multi-author books (issue #4231)', () {
     testWidgets('ספר של שני מחברים מציג קישור לכל מחבר', (tester) async {
       await pump(tester, multiAuthor: true);
