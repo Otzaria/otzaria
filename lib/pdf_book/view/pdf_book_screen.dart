@@ -216,7 +216,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     spreadRadius: 2,
     offset: Offset(2, 2),
   );
-  static const double _verticalScrollbarGutter = 16.0;
+  static const double _verticalScrollbarGutter = AppTokens.scrollbarGutter;
   static const double _horizontalScrollbarGutter = 10.0;
   static const double _scrollbarGutterGap = 4.0;
   static const int _kCommentaryTabIndex = 0;
