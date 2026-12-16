@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -426,6 +428,138 @@ void main() {
       ]) {
         expect(pluginRuntimePromptPermissions, isNot(contains(persistent)));
       }
+    });
+  });
+
+  // Windows/WebView2: ‏Chromium מחזיר "" ל-readText() שהמתין לדיאלוג יותר
+  // מ-5 שניות (WebContentsImpl::HasRecentInteraction, kMaxInterval = 5s),
+  // כי ההענקה החד-פעמית של PermissionRequested אינה נשמרת. הקריאה עוברת לכן
+  // דרך המארח: אותו שער הרשאות, ואת הטקסט קורא Flutter (בדיקה 16.12).
+  group('קריאת הלוח דרך המארח (issue #6988)', () {
+    setUp(PluginWebViewPermissionGate.resetSessionDecisionsForTesting);
+
+    Future<Map<String, Object?>> read({
+      required _Asker asker,
+      _FakeRegistry? registry,
+      List<String> manifest = const [pluginClipboardReadPermission],
+      List<String>? events,
+      Future<String?> Function()? readClipboard,
+    }) {
+      return PluginWebViewPermissionGate.readClipboardText(
+        plugin: _plugin(permissions: manifest),
+        registry: registry ?? _FakeRegistry(),
+        askUser: asker.call,
+        returnFocus: () async => events?.add('focus'),
+        readClipboard:
+            readClipboard ??
+            () async {
+              events?.add('read');
+              return 'טקסט בלוח';
+            },
+      );
+    }
+
+    test('אישור איטי — אותה קריאה מקבלת את הטקסט, אחרי החזרת הפוקוס', () async {
+      final events = <String>[];
+      final answer = Completer<bool>();
+      final result = PluginWebViewPermissionGate.readClipboardText(
+        plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
+        registry: _FakeRegistry(),
+        askUser: (plugin, permission) {
+          events.add('ask');
+          return answer.future;
+        },
+        returnFocus: () async => events.add('focus'),
+        readClipboard: () async {
+          events.add('read');
+          return 'טקסט בלוח';
+        },
+      );
+      // המשתמש עדיין קורא את הדיאלוג: עוד אין קריאה מהלוח.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(events, ['ask']);
+      answer.complete(true);
+      expect(await result, {'ok': true, 'text': 'טקסט בלוח'});
+      expect(events, ['ask', 'focus', 'read']);
+    });
+
+    test('הענקה שמורה — בלי שאלה ובלי הזזת פוקוס', () async {
+      final asker = _Asker(true);
+      final events = <String>[];
+      expect(
+        await read(
+          asker: asker,
+          events: events,
+          registry: _FakeRegistry(
+            grants: const {pluginClipboardReadPermission: true},
+          ),
+        ),
+        {'ok': true, 'text': 'טקסט בלוח'},
+      );
+      expect(asker.asked, isEmpty);
+      expect(events, ['read']);
+    });
+
+    test('"לא עכשיו" — נדחה בלי קריאה, ואין שאלה שנייה באותו סשן', () async {
+      final asker = _Asker(false);
+      final events = <String>[];
+      final registry = _FakeRegistry();
+      for (var i = 0; i < 2; i++) {
+        expect(
+          await read(asker: asker, events: events, registry: registry),
+          {'ok': false},
+        );
+      }
+      expect(asker.asked, hasLength(1));
+      expect(events, isEmpty);
+      expect(registry.written, isEmpty);
+    });
+
+    test('כבויה בידיים או לא הוצהרה — נדחה בלי שאלה ובלי קריאה', () async {
+      final asker = _Asker(true);
+      final events = <String>[];
+      expect(
+        await read(
+          asker: asker,
+          events: events,
+          registry: _FakeRegistry(
+            grants: const {pluginClipboardReadPermission: false},
+          ),
+        ),
+        {'ok': false},
+      );
+      expect(
+        await read(asker: asker, events: events, manifest: const []),
+        {'ok': false},
+      );
+      expect(asker.asked, isEmpty);
+      expect(events, isEmpty);
+    });
+
+    test('כשל בקריאת הלוח נדחה, ואינו זורק', () async {
+      expect(
+        await read(
+          asker: _Asker(true),
+          registry: _FakeRegistry(
+            grants: const {pluginClipboardReadPermission: true},
+          ),
+          readClipboard: () async => throw StateError('clipboard busy'),
+        ),
+        {'ok': false},
+      );
+    });
+
+    test('לוח בלי טקסט — מחרוזת ריקה, כמו readText() של הדפדפן', () async {
+      expect(
+        await read(
+          asker: _Asker(true),
+          registry: _FakeRegistry(
+            grants: const {pluginClipboardReadPermission: true},
+          ),
+          readClipboard: () async => null,
+        ),
+        {'ok': true, 'text': ''},
+      );
     });
   });
 
