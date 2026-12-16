@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -46,13 +47,18 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _UrlLauncher extends UrlLauncherPlatform {
+  _UrlLauncher({this.result = true, this.error});
+
+  final bool result;
+  final PlatformException? error;
   final opened = <String>[];
   @override
   LinkDelegate? get linkDelegate => null;
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
     opened.add(url);
-    return true;
+    if (error case final exception?) throw exception;
+    return result;
   }
 }
 
@@ -242,6 +248,32 @@ void main() {
     expect(navigated, isEmpty);
     expect(tabs.opened, isEmpty);
   });
+
+  for (final errorCode in [null, 'ACTIVITY_NOT_FOUND', 'Launch Error']) {
+    testWidgets('קישור זית ללא יישום מציג שגיאה ($errorCode)', (tester) async {
+      final launcher = _UrlLauncher(
+        result: false,
+        error: errorCode == null ? null : PlatformException(code: errorCode),
+      );
+      final original = UrlLauncherPlatform.instance;
+      UrlLauncherPlatform.instance = launcher;
+      addTearDown(() => UrlLauncherPlatform.instance = original);
+      await pumpReader(tester);
+
+      const url = 'zayit://book/12/line/3';
+      await openNoteLink(hostContext, url, 'ספר הקורא', (line, {note}) {
+        navigated.add(line);
+      });
+      await tester.pump();
+
+      expect(find.text(NotesMessages.cannotOpenLink(url)), findsOneWidget);
+      expect(launcher.opened, [url]);
+      expect(navigated, isEmpty);
+      expect(tabs.opened, isEmpty);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    });
+  }
 
   Future<void> tapLink(WidgetTester tester, String noteId) async {
     openNoteLink(

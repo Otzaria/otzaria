@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -978,7 +979,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
   }
 }
 
-/// פותח קישור מהערה אישית של [currentBookId]: פנימי באפליקציה, אינטרנט בדפדפן.
+/// פותח קישור מהערה אישית של [currentBookId], ומוסר קישור חיצוני למערכת.
 Future<void> openNoteLink(
   BuildContext context,
   String url,
@@ -990,11 +991,12 @@ Future<void> openNoteLink(
   if (uri == null) return;
   // zayit:// נמסר לאפליקציית זית: מזהי הספרים שלה אינם מזהי אוצריא (#7316).
   if (uri.scheme == 'http' || uri.scheme == 'https' || uri.scheme == 'zayit') {
-    final launched = await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-    );
-    if (!launched) UiSnack.showError(NotesMessages.cannotOpenLink(url));
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } on PlatformException {
+      // כשאין יישום מתאים, Android ו-Linux עשויות להחזיר חריגה במקום false.
+    }
+    UiSnack.showError(NotesMessages.cannotOpenLink(url));
     return;
   }
   if (uri.scheme != 'otzaria') {
