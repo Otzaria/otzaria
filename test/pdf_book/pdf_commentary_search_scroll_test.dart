@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -411,6 +412,31 @@ Future<void> main() async {
       key.currentState!.navigateSearchNext();
       await tester.pumpAndSettle();
       expect(find.text('1/1'), findsOneWidget);
+    }, skip: !engineReady);
+
+    testWidgets('F3 ו-Shift+F3 מנווטים בין התוצאות מתוך השדה (#7440)', (
+      tester,
+    ) async {
+      tab.links = [_SearchLink(2, 1, Future.value('אמר אמר אמר'))];
+      await tester.pumpWidget(panel(1, 9, externalSearch: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(FluentIcons.search_24_regular).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'אמר');
+      await finishSearch(tester);
+      expect(find.text('נמצאו 3 תוצאות'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.pumpAndSettle();
+      expect(find.text('2/3'), findsOneWidget);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('1/3'), findsOneWidget);
     }, skip: !engineReady);
 
     testWidgets('איפוס קטע אינו דורס שאילתה חדשה שנקבעת בסוף ה-frame', (
