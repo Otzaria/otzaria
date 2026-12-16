@@ -343,6 +343,25 @@ void main() {
     expect(utf8.encode(excerpt).length, lessThanOrEqualTo(450));
   });
 
+  test('רשומות UTC ורשומות ישנות בשעון מקומי נמיינות לפי הרגע עצמו', () {
+    final utcOld = now.subtract(const Duration(hours: 2)).toUtc();
+    final content = [
+      entry('Local', now.subtract(const Duration(hours: 1))),
+      entry('Utc', utcOld),
+      entry('Stale', now.subtract(const Duration(days: 9)).toUtc()),
+    ].join();
+    expect(content, contains('=== Utc ${utcOld.toIso8601String()} ==='));
+    final blocks = parseErrorLogBlocks(content);
+    expect(blocks[1].timestamp, utcOld);
+    final excerpt = recentErrorLogExcerpt(
+      content,
+      since: now.subtract(const Duration(days: 7)),
+      maxBytes: 4096,
+    );
+    expect(excerpt.indexOf('=== Utc'), lessThan(excerpt.indexOf('=== Local')));
+    expect(excerpt, isNot(contains('Stale')));
+  });
+
   test('detectArch: אמולציית x64 על ARM', () {
     expect(
       AppReportCollector.detectArch(

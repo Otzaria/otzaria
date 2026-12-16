@@ -6,6 +6,7 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/internet_connectivity.dart';
 import 'package:otzaria/core/foreground_work.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
@@ -817,7 +818,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     Emitter<LibraryUpdateState> emit,
     int opId, {
     String? libraryTag,
-  }) async {
+  }) => NativeIncidentContext.track(IncidentActivity.libraryUpdate, () async {
     _companionsUnreadable = false;
     _companionsSkipped = false;
     final service = _source.companions;
@@ -843,7 +844,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
       _warnPendingAboutCompanions();
       run.finish();
     }
-  }
+  });
 
   Future<bool> _verifyCompanions(
     CompanionAssetsService service,

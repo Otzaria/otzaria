@@ -19,10 +19,14 @@ struct CrashWerContext {
   char build_commit[64];
   // עדכון וקריאה בתוך התהליך באמצעות Interlocked.
   volatile LONG diagnostic_context;
+  char build_source[32];
 };
 
 inline constexpr size_t kLegacyCrashWerContextSize =
     offsetof(CrashWerContext, diagnostic_context);
+// runner שכותב את מילת ההקשר אך לא את מקור הבנייה.
+inline constexpr size_t kIncidentCrashWerContextSize =
+    offsetof(CrashWerContext, build_source);
 
 // שם ה-DLL ליד otzaria.exe.
 #define OTZARIA_CRASH_WER_DLL L"otzaria_crash_wer.dll"

@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/directory_writability.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
@@ -1160,7 +1161,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   Future<T> _withUpdateLocks<T>(
     Future<T> Function(String dbPath, Directory cacheDir) action, {
     bool Function()? isCancelled,
-  }) async {
+  }) => NativeIncidentContext.track(IncidentActivity.libraryUpdate, () async {
     _throwIfCancelled(isCancelled);
     final dbPath = dbPathProvider();
     await _ensureDbDirectoryWritable(dbPath);
@@ -1180,7 +1181,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         },
       ),
     );
-  }
+  });
 
   Future<void> _applyFullDownload(
     LibraryUpdatePlan plan, {

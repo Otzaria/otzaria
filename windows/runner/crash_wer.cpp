@@ -169,6 +169,9 @@ std::string BuildRecord(const CrashWerContext& context, uint32_t incident_contex
   if (context.build_commit[0] != '\0') {
     report += std::string("Build commit: ") + context.build_commit + "\n";
   }
+  if (context.build_source[0] != '\0') {
+    report += std::string("Build source: ") + context.build_source + "\n";
+  }
 
   const auto read = [process](ULONG_PTR address, void* out, size_t size) {
     return ReadRemote(process, address, out, size);
@@ -251,11 +254,17 @@ HRESULT OutOfProcessExceptionEventCallback(
   if (context.log_path[0] == L'\0') return S_OK;
   // ה-DLL יכול עדיין לדווח כשה-runner הישן שולח רק את התחילית.
   uint32_t incident_context = 0;
-  if (context.size >= sizeof(context) &&
+  if (context.size >= kIncidentCrashWerContextSize &&
       !ReadRemote(info->hProcess, address + kLegacyCrashWerContextSize,
                   &incident_context, sizeof(incident_context))) {
     incident_context = 0;
   }
+  if (context.size < sizeof(context) ||
+      !ReadRemote(info->hProcess, address + kIncidentCrashWerContextSize,
+                  context.build_source, sizeof(context.build_source))) {
+    context.build_source[0] = '\0';
+  }
+  context.build_source[sizeof(context.build_source) - 1] = '\0';
   Append(context.log_path, BuildRecord(context, incident_context, *info));
   return S_OK;
 }

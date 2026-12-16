@@ -680,12 +680,13 @@ class DeveloperDiagnostics {
     } catch (error) {
       debugPrint('Search engine diagnostics unavailable: $error');
     }
+    final now = DateTime.now();
     final record = {
       'type': 'snapshot',
       'searchEngine': ?searchEngine,
       'osVersion': osVersionForTesting(),
       't': _elapsedMs,
-      'time': DateTime.now().toIso8601String(),
+      'time': now.toIso8601String(),
       ...stats.value.toJson(includeProcesses: false),
       'dbReads': _dbReadStats(),
       'processes': ?_processes?.toJson(
@@ -699,7 +700,7 @@ class DeveloperDiagnostics {
     if (!_write(record) || !await _flushAll()) return null;
     try {
       errorLogWriter(
-        '=== Developer snapshot ${record['time']} ===\n'
+        '=== Developer snapshot ${now.toUtc().toIso8601String()} ===\n'
         'Version: ${ErrorLogFile.appVersion}\n'
         '${const JsonEncoder.withIndent('  ').convert(record)}\n\n',
       );
