@@ -53,6 +53,11 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     '0.9.98.1',
     hasPermissionHint: true,
   ),
+  'icons.resolve': PluginApiMethod(
+    'app.info.read',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
   'fonts.resolveFamilies': PluginApiMethod(
     'app.info.read',
     '0.9.97',

@@ -73,6 +73,7 @@ import 'package:otzaria/search/search_engine_gateway.dart'
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
+import 'package:otzaria/plugins/bridge/plugin_icon_api.dart';
 import 'package:otzaria/plugins/bridge/plugin_search_api.dart';
 import 'package:otzaria/plugins/bridge/plugin_semantic_bridge.dart';
 import 'package:otzaria/plugins/bridge/plugin_save_target.dart';
@@ -1392,6 +1393,8 @@ class PluginBridgeAdapter {
     switch (domain) {
       case 'app':
         return await _handleApp(action, args);
+      case 'icons':
+        return await _handleIcons(action, args);
       case 'fonts':
         return await _handleFonts(action, args);
       case 'library':
@@ -1454,8 +1457,28 @@ class PluginBridgeAdapter {
   }
 
   // ----------------------------------------------------------------
-  // fonts.*, app.*
+  // icons.*, fonts.*, app.*
   // ----------------------------------------------------------------
+  Future<dynamic> _handleIcons(
+    String action,
+    Map<String, dynamic> args,
+  ) async {
+    switch (action) {
+      case 'resolve':
+        final scheme = _dependencies.themePayloadBuilder()['colorScheme'] as Map;
+        final context = rpcWindowContext;
+        return resolvePluginIcons(
+          args,
+          primary: scheme['primary'] as String,
+          direction: context != null && context.mounted
+              ? Directionality.maybeOf(context) ?? TextDirection.rtl
+              : TextDirection.rtl,
+        );
+      default:
+        throw Exception('error.not_supported: icons.$action');
+    }
+  }
+
   Future<dynamic> _handleFonts(
     String action,
     Map<String, dynamic> args,
