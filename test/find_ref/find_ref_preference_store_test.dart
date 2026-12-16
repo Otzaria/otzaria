@@ -489,7 +489,10 @@ void main() {
       expect(identical(FindRefPreferenceStore.load(), first), isFalse);
     });
 
-    test('ברירת המחדל פעילה, ובלי פתיחות אין מה לדרג', () {
+    test('ברירת המחדל פעילה, ובלי פתיחות אין מה לדרג', () async {
+      // ה-setUp הדליק את המתג במפורש; מאתחלים הגדרות ריקות כדי לבדוק את ברירת
+      // המחדל עצמה.
+      await Settings.init(cacheProvider: MemorySettingsCache());
       expect(FindRefPreferenceStore.isEnabled, isTrue);
       expect(FindRefPreferenceStore.snapshot(), isNull);
       expect(FindRefPreferenceStore.load().isEmpty, isTrue);
