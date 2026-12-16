@@ -2141,7 +2141,9 @@ class FindRefRepository {
       remainingByHit[hit] = _getRemainingTokens(
         queryTokens,
         hit.titleTokens,
-        stripLeadingTokensCount: hit.matchRank >= 3 ? phraseTokenCount : 0,
+        stripLeadingTokensCount: hit.matchRank >= 3
+            ? _aliasPhraseLength(hit, queryTokens, phraseTokenCount)
+            : 0,
         prefixMatchTokensCount: hit.matchRank >= 3 ? 0 : phraseTokenCount,
       );
     }
@@ -2273,6 +2275,30 @@ class FindRefRepository {
     return await _awaitCurrent(_enrichWithPaths(ranked));
   }
 
+  /// כינוי שמכיל את המילה שזוהתה ("חידושי רבי עקיבא איגר על השס" ל"עקיבא"):
+  /// המילים שממשיכות אותה בכינוי ("איגר") הן שם הספר ולא מיקום בתוכו.
+  static int _aliasPhraseLength(
+    ReferenceBookHit hit,
+    List<String> queryTokens,
+    int phraseTokenCount,
+  ) {
+    final term = hit.matchedTerm;
+    if (hit.matchRank != 5 || term == null) return phraseTokenCount;
+    final alias = bookNameMatchForm(term);
+    final title = bookNameMatchForm(hit.normalizedTitle);
+    // בכינוי כמו "טור יורה דעה" הזנב מציין חלק פנימי.
+    if (alias.startsWith('$title ')) return phraseTokenCount;
+    final words = ' $alias ';
+    var length = phraseTokenCount;
+    while (length < queryTokens.length &&
+        words.contains(
+          ' ${bookNameMatchForm(queryTokens.take(length + 1).join(' '))} ',
+        )) {
+      length++;
+    }
+    return length;
+  }
+
   /// תקרה על חיפושי ה-TOC היקרים (שאילתת DB / outline לכל ספר). ה-limit הגבוה
   /// מאפשר לטוקן ראשון רחב ("ראש") להתאים מאות ספרים; ה-suppress מסנן את רובם
   /// בחינם, אך כשאין טוקן-ספר הבא (אין suppress) התקרה מונעת הצפת שאילתות.
@@ -2381,8 +2407,8 @@ class FindRefRepository {
 
   static const _tocVolumesPerWork = 10;
 
-  /// חיבור שתופס מעל עשר משבצות מפנה אחת לחיבור שטרם נבדק באיכות התאמה דומה.
-  /// רק כשהשאילתה מציינת את החיבור עצמו — לא מילה שמופיעה רק בשם הכרך ("שבת").
+  /// חיבור שתופס מעל עשר משבצות מפנה מקום לחיבור שטרם נבדק באיכות התאמה
+  /// דומה. כיסוי של שתי מילים ומעלה מאפשר לפנות עוד משבצות, עד שנשארות עשר.
   static Set<int> _giveOtherWorksTocSlots(
     List<ReferenceBookHit> hits,
     Map<ReferenceBookHit, int> coverage,
@@ -2419,32 +2445,39 @@ class FindRefRepository {
     if (donors.isEmpty) return const {};
 
     final promoted = <int>{};
-    final donatingWorks = {for (final slot in donors) works[slot]};
+    final donatedWorks = <Object>{};
     for (final i in waiting) {
       final hit = hits[i];
       if (hit.bookId <= 0 || hit.fileType == 'pdf') continue;
       final work = workOf(hit);
       if (volumes.containsKey(work)) continue;
 
+      final hitCoverage = coverage[hit]!;
       int? replacement;
       var largest = _tocVolumesPerWork;
       for (final slot in donors) {
         final donor = works[slot];
+        if (hitCoverage < 2 && donatedWorks.contains(donor)) continue;
         final current = hits[selected[slot]];
-        if (donatingWorks.contains(donor) &&
-            volumes[donor]!.length > largest &&
-            coverage[current] == coverage[hit] &&
-            current.rankOrder >= hit.rankOrder) {
+        final comparableAlias =
+            hitCoverage >= 2 &&
+            current.matchRank == 2 &&
+            !current.namesBookExactly &&
+            hit.matchRank == 5;
+        if (volumes[donor]!.length > largest &&
+            coverage[current] == hitCoverage &&
+            (current.rankOrder >= hit.rankOrder || comparableAlias)) {
           replacement = slot;
           largest = volumes[donor]!.length;
         }
       }
       if (replacement == null) continue;
-      donatingWorks.remove(works[replacement]);
+      donors.remove(replacement);
+      donatedWorks.add(works[replacement]);
+      volumes[works[replacement]]!.remove(hits[selected[replacement]].bookId);
       selected[replacement] = i;
       promoted.add(i);
       volumes[work] = {hit.bookId};
-      if (donatingWorks.isEmpty) break;
     }
     return promoted;
   }
