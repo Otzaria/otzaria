@@ -1,6 +1,7 @@
 // בורר "יום / קרובים / הכל" בפאנל האירועים ממורכז כשהוא יורד לשורה משלו
 // (issue #7558).
 
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -66,6 +67,9 @@ class _InMemorySettingsRepository implements SettingsRepository {
       'googleCalendarLastSync': 0,
     };
   }
+
+  @override
+  Future<void> updateGoogleCalendarEnabled(bool enabled) async {}
 
   @override
   String getCalendarEventNotificationIdsJson() => '[]';
@@ -161,5 +165,16 @@ void main() {
     expect(selector.top, lessThan(create.bottom));
     // RTL: "צור אירוע" צמוד לימין והבורר לשמאל, עם אותו ריפוד בשני הצדדים.
     expect(width - create.right, moreOrLessEquals(selector.left, epsilon: 1));
+  });
+
+  testWidgets('חלונית ברוחב המינימלי עם כפתור Google: בלי גלישה', (
+    tester,
+  ) async {
+    await cubit.setGoogleCalendarEnabled(true);
+    // רוחב החלונית המינימלי (280) פחות הריפוד של calendar_screen (4+16).
+    await pumpEventsPanel(tester, 260);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(FluentIcons.arrow_sync_24_regular), findsOneWidget);
   });
 }
