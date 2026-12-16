@@ -3,14 +3,18 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
+import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
+import 'package:otzaria/user_content_import/services/user_headings_builder.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -48,12 +52,17 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
-  setUp(() {
+  setUp(() async {
     tempDataRoot = Directory.systemTemp.createTempSync('empty-toc-pane-');
     AppPaths.debugOverrideDataRootPath(tempDataRoot.path);
+    await Settings.setValue(
+      SettingsRepository.keyDatabasesPath,
+      tempDataRoot.path,
+    );
   });
 
-  tearDown(() {
+  tearDown(() async {
+    await UserBooksDatabaseHolder.instance.close();
     AppPaths.debugOverrideDataRootPath(null);
     if (tempDataRoot.existsSync()) tempDataRoot.deleteSync(recursive: true);
   });
@@ -61,10 +70,7 @@ void main() {
   final book = TextBook(title: 'ספר בלי ניווט', source: BookSource.user);
 
   /// חלונית הניווט אחרי הטעינה, כשהטאב נוצר ב-[tab] והתוכן מ-[hasToc].
-  Future<bool> loadedLeftPane(
-    TextBookTab tab, {
-    required bool hasToc,
-  }) async {
+  Future<bool> loadedLeftPane(TextBookTab tab, {required bool hasToc}) async {
     addTearDown(tab.dispose);
     final bloc = TextBookBloc(
       repository: _Repository(hasToc: hasToc),
@@ -94,6 +100,35 @@ void main() {
   test('פתיחה חדשה של ספר עם תוכן עניינים פותחת את החלונית כרגיל', () async {
     final tab = TextBookTab(book: book, index: 0, openLeftPane: true);
     expect(await loadedLeftPane(tab, hasToc: true), isTrue);
+  });
+
+  test('כותרות מיובאות פותחות את החלונית גם בלי תוכן עניינים', () async {
+    final userDb = (await UserBooksDatabaseHolder.instance.repository).database;
+    final raw = await userDb.database;
+    raw.execute("INSERT INTO source (name) VALUES ('external')");
+    raw.execute(
+      'INSERT INTO book (categoryId, sourceId, title) VALUES (7, 1, ?)',
+      [book.title],
+    );
+    await UserContentRepository(userDb)
+        .replaceBookHeadings(raw.lastInsertRowId, const [
+          UserAltTocStructureData(
+            key: 'Chapters',
+            heTitle: 'פרקים',
+            entries: [
+              UserAltTocEntryData(
+                level: 0,
+                text: 'פרק א',
+                lineIndex: 1,
+                parentIndex: null,
+                hasChildren: false,
+                isLastChild: true,
+              ),
+            ],
+          ),
+        ], source: UserContentRepository.manualImportSource);
+    final tab = TextBookTab(book: book, index: 0, openLeftPane: true);
+    expect(await loadedLeftPane(tab, hasToc: false), isTrue);
   });
 
   test('פתיחה מחיפוש פותחת את החלונית גם בלי תוכן עניינים', () async {

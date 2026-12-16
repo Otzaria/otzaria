@@ -35,6 +35,7 @@ import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/search/in_book_search_preferences.dart';
 import 'package:otzaria/search/reader_highlight_pattern.dart';
@@ -1203,10 +1204,17 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         initialShowPageShapeView || initialShowFixedPageView,
       );
 
-      final initialShowLeftPane =
-          !event.forceCloseLeftPane &&
-          showLeftPane &&
-          !(leftPaneNeedsToc && tableOfContents.isEmpty);
+      var initialShowLeftPane = !event.forceCloseLeftPane && showLeftPane;
+      if (initialShowLeftPane && leftPaneNeedsToc && tableOfContents.isEmpty) {
+        try {
+          final structures = await DatabaseLibraryProvider.instance
+              .getAlternativeStructuresForBook(book);
+          initialShowLeftPane = structures.isNotEmpty;
+        } catch (error) {
+          // כשל בבדיקת כותרות חלופיות משאיר את ברירת המחדל של החלונית.
+          debugPrint('בדיקת כותרות חלופיות נכשלה: $error');
+        }
+      }
       _openAttempt?.phase('hiddenCommentators');
       _hiddenCommentatorTitlesCache = await currentHiddenBookTitles();
       _openAttempt?.phase('protection');
