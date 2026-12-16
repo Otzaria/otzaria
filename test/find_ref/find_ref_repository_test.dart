@@ -4075,6 +4075,7 @@ void main() {
 
       test('חיבור רב כרכים מפנה מקום לכל החיבורים שממתינים (#7495)', () async {
         const secondBook = 5801;
+        const aliasBook = 7808;
         final hits = [
           for (var i = 0; i < 60; i++)
             _hit(
@@ -4092,23 +4093,27 @@ void main() {
             title: 'תשובות רבי עקיבא איגר תניינא',
             matchRank: 2,
           ),
+          _hit(
+            bookId: aliasBook,
+            title: 'חדושי רעא על תלמוד בבלי',
+            matchRank: 5,
+            matchedTerm: 'חידושי רבי עקיבא איגר על השס',
+          ),
         ];
         seedWorks(
           hits,
           collective: 'תוספות רבי עקיבא איגר',
           requestedCollective: '',
         );
-        works.remove(secondBook);
+        works
+          ..remove(secondBook)
+          ..remove(aliasBook);
         final requests = <int>[];
-        final repo = repository(
-          hits,
-          titleQuery: 'עקיבא איגר',
-          requests: requests,
-        );
+        final repo = repository(hits, titleQuery: 'עקיבא', requests: requests);
 
         await repo.findRefs('עקיבא איגר קל');
         expect(requests, hasLength(50));
-        expect(requests, containsAll([requestedBook, secondBook]));
+        expect(requests, containsAll([requestedBook, secondBook, aliasBook]));
       });
 
       test('מילה שממשיכה את שם הספר בכינוי אינה נשלחת לתוכן העניינים '
