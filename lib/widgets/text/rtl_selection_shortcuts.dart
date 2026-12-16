@@ -41,7 +41,13 @@ List<TextSelectionPoint>? _selectionEndpoints(SelectableRegionState state) {
 ) {
   final point = points[index].point;
   final other = points[1 - index].point;
-  final height = index == 0 ? state.startGlyphHeight : state.endGlyphHeight;
+  final double height;
+  try {
+    height = index == 0 ? state.startGlyphHeight : state.endGlyphHeight;
+  } on TypeError {
+    // קצה שנגלל מחוץ לתצוגה אין לו נקודת בחירה: "לא נפגע", ו-Flutter מטפל.
+    return null;
+  }
   final inside = point + Offset((other.dx - point.dx).sign, -height / 2);
   final hit = BoxHitTestResult();
   root.hitTest(hit, position: inside);
