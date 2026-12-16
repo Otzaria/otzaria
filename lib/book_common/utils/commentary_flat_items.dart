@@ -98,3 +98,30 @@ String? nextCommentaryGroupTitle(
       ? null
       : first;
 }
+
+/// כותרת המפרש הקודם בסדר המוצג, לפני הקבוצה של [flatIndex]. מהמפרש הראשון
+/// עוברים לאחרון; null כשאין מפרש אחר.
+String? previousCommentaryGroupTitle(
+  Map<String, int> headerIndexes,
+  int flatIndex,
+) {
+  final current = groupTitleAtFlatIndex(headerIndexes, flatIndex);
+  final currentIndex = headerIndexes[current] ?? -1;
+  String? title;
+  int? previousIndex;
+  String? last;
+  int? lastIndex;
+  for (final entry in headerIndexes.entries) {
+    if (entry.value < currentIndex &&
+        (previousIndex == null || entry.value > previousIndex)) {
+      previousIndex = entry.value;
+      title = entry.key;
+    }
+    if (lastIndex == null || entry.value > lastIndex) {
+      lastIndex = entry.value;
+      last = entry.key;
+    }
+  }
+  if (title != null) return title;
+  return last == current ? null : last;
+}

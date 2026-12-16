@@ -498,7 +498,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   List<CommentaryFlatItem> _flatItems = const [];
   Map<String, int> _linkFlatIndex = const {};
   Map<String, int> _groupHeaderFlatIndex = const {};
-  final ValueNotifier<String?> _nextCommentator = ValueNotifier(null);
+  final ValueNotifier<({String? previous, String? next})>
+  _adjacentCommentators = ValueNotifier((previous: null, next: null));
   String? _navigatedCommentator;
   bool _nextCommentatorUpdateScheduled = false;
   bool _groupsReady = false;
@@ -872,7 +873,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     _itemPositionsListener.itemPositions.removeListener(
       _scheduleNextCommentatorUpdate,
     );
-    _nextCommentator.dispose();
+    _adjacentCommentators.dispose();
     _commentarySelectionDelegate.dispose();
     _hiddenSelectionSubscription?.cancel();
     _bookSortOrderSubscription?.cancel();
@@ -1466,9 +1467,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   }
 
   Widget _buildButtonsRow() {
-    return ValueListenableBuilder<String?>(
-      valueListenable: _nextCommentator,
-      builder: (context, next, _) => CommentaryPanelToolbar(
+    return ValueListenableBuilder(
+      valueListenable: _adjacentCommentators,
+      builder: (context, adjacent, _) => CommentaryPanelToolbar(
         onOpenFilter: () => setState(() => _showFilterTab = true),
         allExpanded: _allExpanded,
         onToggleAllExpanded: widget.tab.activeCommentators.isNotEmpty
@@ -1478,9 +1479,14 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
           AddTab(PdfCommentatorsTab.of(widget.tab), insertAdjacent: true),
         ),
         onOpenSearch: _openInlineSearch,
-        onNextCommentator: next == null
-            ? null
-            : () => _scrollToCommentator(next),
+        onNextCommentator: switch (adjacent.next) {
+          final next? => () => _scrollToCommentator(next),
+          null => null,
+        },
+        onPreviousCommentator: switch (adjacent.previous) {
+          final previous? => () => _scrollToCommentator(previous),
+          null => null,
+        },
       ),
     );
   }
@@ -2003,9 +2009,15 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       }
       final current =
           _groupHeaderFlatIndex[_navigatedCommentator] ?? firstVisible;
-      _nextCommentator.value = _groupsReady && current != null
-          ? nextCommentaryGroupTitle(_groupHeaderFlatIndex, current)
-          : null;
+      _adjacentCommentators.value = _groupsReady && current != null
+          ? (
+              previous: previousCommentaryGroupTitle(
+                _groupHeaderFlatIndex,
+                current,
+              ),
+              next: nextCommentaryGroupTitle(_groupHeaderFlatIndex, current),
+            )
+          : (previous: null, next: null);
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }

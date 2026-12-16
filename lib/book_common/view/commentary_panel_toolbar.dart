@@ -9,7 +9,7 @@ import 'package:otzaria/widgets/misc/commentators_filter_button.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field_button.dart';
 
 /// סרגל הכפתורים בראש חלונית המפרשים, בקורא הטקסט וב-PDF: בחירת מפרשים,
-/// הרחבה או כיווץ של כולם, פתיחה בכרטיסייה, מעבר למפרש הבא וחיפוש.
+/// הרחבה או כיווץ של כולם, פתיחה בכרטיסייה, מעבר למפרש הקודם או הבא וחיפוש.
 class CommentaryPanelToolbar extends StatelessWidget {
   const CommentaryPanelToolbar({
     super.key,
@@ -19,6 +19,7 @@ class CommentaryPanelToolbar extends StatelessWidget {
     this.onToggleAllExpanded,
     this.onOpenInNewTab,
     this.onNextCommentator,
+    this.onPreviousCommentator,
   });
 
   /// ה-tooltip של פתיחת המפרשים בכרטיסייה, גם בכותרת החלונית המפוצלת.
@@ -30,6 +31,9 @@ class CommentaryPanelToolbar extends StatelessWidget {
 
   /// null: אין מפרש נוסף ברשימה המוצגת, והכפתור מושבת.
   final VoidCallback? onNextCommentator;
+
+  /// null: אין מפרש נוסף ברשימה המוצגת, והכפתור מושבת.
+  final VoidCallback? onPreviousCommentator;
 
   /// null: אין מפרשים נבחרים, והכפתור מוסתר.
   final VoidCallback? onToggleAllExpanded;
@@ -65,10 +69,21 @@ class CommentaryPanelToolbar extends StatelessWidget {
           onPressed: onOpenInNewTab,
         ),
       ],
-      IconButton(
-        icon: const Icon(FluentIcons.arrow_down_24_regular),
-        tooltip: context.settingsText('המפרש הבא'),
-        onPressed: onNextCommentator,
+      // זוג צמוד: גם כשהסרגל נשבר לשתי שורות, הקודם והבא נשארים יחד.
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(FluentIcons.arrow_up_24_regular),
+            tooltip: context.settingsText('המפרש הקודם'),
+            onPressed: onPreviousCommentator,
+          ),
+          IconButton(
+            icon: const Icon(FluentIcons.arrow_down_24_regular),
+            tooltip: context.settingsText('המפרש הבא'),
+            onPressed: onNextCommentator,
+          ),
+        ],
       ),
       IconButton(
         icon: const Icon(FluentIcons.search_24_regular),
@@ -96,7 +111,9 @@ class CommentaryPanelToolbar extends StatelessWidget {
               : AppDensity.minTapTarget(context);
           // כשגם בלי רווחים אין מקום לכל הכפתורים, עוברים לשורה נוספת
           // במקום להקטין יעד לחיצה או להסתיר פעולה בקצה החלונית.
-          final needsWrap = constraints.maxWidth < buttons.length * targetWidth;
+          // זוג החצים תופס שני מקומות.
+          final needsWrap =
+              constraints.maxWidth < (buttons.length + 1) * targetWidth;
           return ConstrainedBox(
             constraints: BoxConstraints(
               minHeight: desktopCompact ? AppInputTokens.compactHeight : 0,

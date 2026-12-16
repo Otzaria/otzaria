@@ -347,7 +347,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   // הרשימה השטוחה: פריט נפרד לכל כותרת מפרש ולכל קטע — כך הרשימה נבנית
   // בעצלנות ולא כל מפרשי הקטע בבת אחת (מקור האיטיות ב-issue #844).
   Map<String, int> _groupHeaderFlatIndex = const {};
-  final ValueNotifier<String?> _nextCommentator = ValueNotifier(null);
+  final ValueNotifier<({String? previous, String? next})>
+  _adjacentCommentators = ValueNotifier((previous: null, next: null));
   String? _navigatedCommentator;
   bool _nextCommentatorUpdateScheduled = false;
   Map<String, int> _linkFlatIndex = const {};
@@ -913,9 +914,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   }
 
   Widget _buildButtonsRow(List<String> selectedCommentators) {
-    return ValueListenableBuilder<String?>(
-      valueListenable: _nextCommentator,
-      builder: (context, next, _) => CommentaryPanelToolbar(
+    return ValueListenableBuilder(
+      valueListenable: _adjacentCommentators,
+      builder: (context, adjacent, _) => CommentaryPanelToolbar(
         onOpenFilter: _openCommentatorsFilter,
         allExpanded: _allExpanded,
         onToggleAllExpanded: selectedCommentators.isNotEmpty
@@ -923,9 +924,14 @@ class CommentaryListBaseState extends State<CommentaryListBase>
             : null,
         onOpenInNewTab: widget.onOpenInNewTab,
         onOpenSearch: _openInlineSearch,
-        onNextCommentator: next == null
-            ? null
-            : () => scrollToCommentator(next),
+        onNextCommentator: switch (adjacent.next) {
+          final next? => () => scrollToCommentator(next),
+          null => null,
+        },
+        onPreviousCommentator: switch (adjacent.previous) {
+          final previous? => () => scrollToCommentator(previous),
+          null => null,
+        },
       ),
     );
   }
@@ -1428,12 +1434,18 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _nextCommentatorUpdateScheduled = false;
       if (!mounted) return;
-      _nextCommentator.value = _groupsReady && _itemScrollController.isAttached
-          ? nextCommentaryGroupTitle(
-              _groupHeaderFlatIndex,
-              _groupHeaderFlatIndex[_navigatedCommentator] ?? _lastScrollIndex,
+      final current =
+          _groupHeaderFlatIndex[_navigatedCommentator] ?? _lastScrollIndex;
+      _adjacentCommentators.value =
+          _groupsReady && _itemScrollController.isAttached
+          ? (
+              previous: previousCommentaryGroupTitle(
+                _groupHeaderFlatIndex,
+                current,
+              ),
+              next: nextCommentaryGroupTitle(_groupHeaderFlatIndex, current),
             )
-          : null;
+          : (previous: null, next: null);
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -1569,7 +1581,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     _totalSearchResultsNotifier.dispose();
     _searchStateNotifier.dispose();
     _allExpandedNotifier.dispose();
-    _nextCommentator.dispose();
+    _adjacentCommentators.dispose();
     _focusNode.dispose();
     _searchFocusNode.dispose();
     super.dispose();
