@@ -82,11 +82,11 @@ class RunnerWindowChannel {
   /// מביא את החלון הראשי לחזית, ומציג אותו אם הוסתר.
   Future<void> raiseSelf() => _send(_hasRunner, 'raiseSelf');
 
-  /// מתחיל להציג את הכרטיסיה הנגררת **מחוץ** לחלון.
+  /// מכין את התצוגה הנייטיבית של הכרטיסיה הנגררת.
   ///
   /// ⚠️ ה-`feedback` של `Draggable` מצויר ב-Overlay של החלון ולכן נחתך
   /// בגבולותיו: ברגע שהסמן יוצא, הכרטיסיה נעלמת. ה-runner מציג חלון layered
-  /// שעוקב אחרי הסמן ומופיע רק בחוץ. [colors] הם צבעי הערכה, כ-ARGB.
+  /// שעוקב אחרי הסמן מחוץ לחלון לאחר הניתוק מהרצועה. [colors] הם צבעי הערכה.
   /// [sourceHwnd] — חלון Dart שממנו גוררים; בלעדיו המקור הוא החלון הראשי.
   Future<void> beginTabDrag(
     String title, {
@@ -101,6 +101,14 @@ class RunnerWindowChannel {
       ...colors.toArgb(),
       'sourceHwnd': ?sourceHwnd,
     }),
+  );
+
+  /// מאפשר או מסתיר את תצוגת הגרירה בעקבות ניתוק מרצועת המקור או חזרה אליה.
+  Future<void> setTabDragOutsideStrip(bool outside) => _guarded(
+    canDragTabsOut,
+    'setTabDragOutsideStrip',
+    null,
+    () => channel.invokeMethod<void>('setTabDragOutsideStrip', outside),
   );
 
   /// שולח צילום RGBA מוקטן לתצוגת הגרירה; GDI מותח אותו לגודל חלון היעד.

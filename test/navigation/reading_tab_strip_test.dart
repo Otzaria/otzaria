@@ -78,9 +78,9 @@ void main() {
                   onReorder: log.reorder,
                   allowsShortDropSelection: (_) => true,
                   onShortDropInPlace: onShortDropInPlace,
-                  onDragStarted: (_, _) => log.dragStarts++,
+                  onDragStarted: (_, _, _) => log.dragStarts++,
                   onSpringOpen: log.springOpened.add,
-                  onDroppedOutside: (_) => log.droppedOutside++,
+                  onDroppedOutside: (_, _) => log.droppedOutside++,
                   tabBuilder: (tab, index, width) {
                     log.tabBuilds++;
                     final content = SizedBox(
@@ -127,7 +127,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 20));
     await gesture.moveTo(target);
-    await tester.pump();
+    // יעד מחוץ לרצועה מקבל את הגרירה רק אחרי סף המשיכה (#7121).
+    await tester.pump(kTabTearOutDelay);
     await gesture.up();
     await tester.pumpAndSettle();
   }
@@ -461,16 +462,14 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 20));
 
-      final offsets = <double>[];
+      // בגרירה בתוך הרצועה הכרטיסיה עצמה עוקבת אחרי הסמן (#7121), בלי קו.
       for (final index in [4, 8, 12, 20]) {
-        await gesture.moveTo(
-          Offset(strip.left + (index + 0.75) * width, strip.center.dy),
-        );
+        final x = strip.left + (index + 0.75) * width;
+        await gesture.moveTo(Offset(x, strip.center.dy));
         await tester.pump();
-        expect(lines, findsNWidgets(before + 1));
-        offsets.add(tester.getTopLeft(lines.last).dx);
+        expect(lines, findsNWidgets(before));
+        expect(tester.getCenter(find.text('0')).dx, moreOrLessEquals(x));
       }
-      expect(offsets.toSet(), hasLength(4));
       expect(log.tabBuilds, initialBuilds);
 
       await gesture.up();
@@ -481,7 +480,7 @@ void main() {
       expect(log.tabBuilds, initialBuilds);
     });
 
-    testWidgets('קו החיווי מופיע בגרירה מעל הרצועה ונעלם בשחרור', (
+    testWidgets('בגרירה בתוך הרצועה אין קו חיווי, והשכנה מפנה מקום', (
       tester,
     ) async {
       final log = _StripLog();
@@ -493,16 +492,19 @@ void main() {
         matching: find.byType(DecoratedBox),
       );
       final before = line().evaluate().length;
+      final first = tester.getCenter(find.text('א'));
+      final second = tester.getCenter(find.text('ב'));
 
       final gesture = await tester.startGesture(
-        tester.getCenter(find.text('א')),
+        first,
         kind: PointerDeviceKind.mouse,
       );
       await tester.pump(const Duration(milliseconds: 20));
-      await gesture.moveTo(tester.getCenter(find.text('ב')));
+      await gesture.moveTo(second);
       await tester.pump();
 
-      expect(line().evaluate().length, greaterThan(before));
+      expect(line().evaluate().length, before);
+      expect(tester.getCenter(find.text('ב')).dx, moreOrLessEquals(first.dx));
 
       await gesture.up();
       await tester.pumpAndSettle();
@@ -829,11 +831,13 @@ void main() {
                     tabs: tabs,
                     widths: [for (final _ in tabs) itemHeight],
                     onReorder: log.reorder,
-                    onDragStarted: (tab, cancel) {
+                    onDragStarted: (tab, cancel, _) {
                       log.dragStarts++;
                       onDragStarted?.call(tab, cancel);
                     },
-                    onDragFinishedAnywhere: onDragFinished,
+                    onDragFinishedAnywhere: onDragFinished == null
+                        ? null
+                        : (_) => onDragFinished(),
                     onSpringOpen: log.springOpened.add,
                     tabBuilder: (tab, index, extent) => SizedBox(
                       height: extent,
@@ -942,8 +946,11 @@ void main() {
         await gesture.moveBy(const Offset(30, 0));
         await tester.pump();
         final pane = tester.getRect(find.byKey(paneKey));
-        await gesture.moveTo(Offset(pane.right - 20, pane.center.dy));
-        await tester.pump();
+        // מעבר לסף המשיכה: 20 פיקסלים מהרצועה עדיין נשארים בה (#7121).
+        await gesture.moveTo(
+          Offset(pane.right - 20 - kTabTearOutDistance, pane.center.dy),
+        );
+        await tester.pump(kTabTearOutDelay);
         await gesture.up();
         await tester.pumpAndSettle();
         expect(log.dragStarts, 1);
@@ -989,6 +996,12 @@ void main() {
       List<OpenedTab> manyTabs() => [
         for (var i = 0; i < 12; i++) _StubTab('כרטיסיה $i'),
       ];
+
+      Future<void> pumpAutoScroll(WidgetTester tester) async {
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
 
       ScrollPosition stripPosition(WidgetTester tester) => tester
           .state<ScrollableState>(
@@ -1039,8 +1052,9 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 20));
         await gesture.moveTo(Offset(strip.center.dx, strip.bottom - 8));
-        // מספיק זמן כדי להגיע לקצה — משם הגלילה חייבת לעצור מעצמה.
-        await tester.pumpAndSettle();
+        // מספיק זמן כדי להגיע לקצה — משם הגלילה חייבת לעצור מעצמה. שעון
+        // הגלילה אינו מתזמן פריימים, ולכן הזמן מקודם במפורש.
+        await pumpAutoScroll(tester);
 
         final position = stripPosition(tester);
         expect(position.pixels, position.maxScrollExtent);
@@ -1092,7 +1106,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 20));
         await gesture.moveTo(Offset(strip.center.dx, strip.bottom - 8));
-        await tester.pumpAndSettle();
+        await pumpAutoScroll(tester);
         await gesture.up();
         await tester.pumpAndSettle();
 
