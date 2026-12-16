@@ -3,19 +3,18 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
 
 /// גבולות הציור של הכרטיסיות בחלון אחד.
 class TabContentBoundaries {
   /// זהות מונעת מערך שוויון עתידי לאחד שתי כרטיסיות של אותו ספר.
   final Map<Object, GlobalKey> _keys = Map.identity();
 
-  /// החלון שהכרטיסיות צולמו בו; לפי גודלו הנוכחי [windowSize].
   ui.FlutterView? _view;
 
-  /// גודל החלון עכשיו, או null לפני הצילום הראשון. כרטיסיית רקע אינה
-  /// מצטיירת מחדש כשהחלון משנה גודל (issue #7443), ולכן תמונה שצולמה בגודל
-  /// אחר כבר אינה מראה את מה שיוצג בה.
-  Size? get windowSize => _view?.physicalSize;
+  /// מדדי החלון שבו מצולמות הכרטיסיות, או null לפני הצילום הראשון.
+  TabThumbnailWindowMetrics? get windowMetrics =>
+      _view == null ? null : _metricsOf(_view!);
 
   /// המפתח של [tab], ונוצר בפעם הראשונה שמבקשים אותו.
   GlobalKey keyFor(Object tab) => _keys.putIfAbsent(tab, GlobalKey.new);
@@ -43,6 +42,7 @@ class TabContentBoundaries {
       return null;
     }
     _view = View.of(context);
+    if (boundary._paintedMetrics != windowMetrics) return null;
     final ratio =
         math.min(
           kMiniPreviewWidth / boundary.size.width,
@@ -68,10 +68,31 @@ class TabContentBoundary extends RepaintBoundary {
 
   @override
   RenderTabContentBoundary createRenderObject(BuildContext context) =>
-      RenderTabContentBoundary();
+      RenderTabContentBoundary(View.of(context));
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderTabContentBoundary renderObject,
+  ) => renderObject._view = View.of(context);
 }
 
+TabThumbnailWindowMetrics _metricsOf(ui.FlutterView view) =>
+    (view.physicalSize, view.devicePixelRatio);
+
 class RenderTabContentBoundary extends RenderRepaintBoundary {
+  RenderTabContentBoundary(this._view);
+
+  ui.FlutterView _view;
+  TabThumbnailWindowMetrics? _paintedMetrics;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    // מדדי החלון משתנים לפני שהשכבה מצוירת מחדש.
+    _paintedMetrics = _metricsOf(_view);
+  }
+
   /// שכבה שאינה מחוברת כבר אינה משתתפת בציור החלון.
   bool get canCapture =>
       attached && layer?.attached == true && !debugNeedsPaint;

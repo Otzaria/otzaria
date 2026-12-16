@@ -326,28 +326,28 @@ void main() {
   });
 
   test(
-    'a resize while capturing marks the image with the old window size '
+    'a resize while capturing disposes the image before publication '
     '(issue #7443)',
     () async {
       final tab = Object();
       final original = await _image();
       final pending = Completer<ui.Image?>();
-      var window = const ui.Size(1280, 800);
+      var metrics = (const ui.Size(1280, 800), 1.0);
       final cache = TabThumbnailCache(
         capture: (_) => pending.future,
-        windowSize: () => window,
+        windowMetrics: () => metrics,
       );
       _caches.add(cache);
       cache.retainOnly([tab]);
       final refresh = cache.refresh(tab);
       // הפריסה שצולמה היא של החלון הרחב; השינוי מגיע לפני שהתמונה מוכנה.
-      window = const ui.Size(820, 800);
+      metrics = (const ui.Size(820, 800), 1.0);
       pending.complete(original);
       await refresh;
 
-      expect(cache.cloneFor(tab), isNull);
       expect(original.debugDisposed, isTrue);
       expect(cache.bytes, 0);
+      expect(cache.cloneFor(tab), isNull);
     },
   );
 }
