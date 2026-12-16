@@ -723,69 +723,75 @@ void main() {
     });
   }
 
-  // קצה בחירה שנגלל אל מחוץ לתצוגה: Flutter מחזיר לו SelectionPoint ריק, ו-
+  // קצה בחירה שירד אל מחוץ לתצוגה: Flutter מחזיר לו SelectionPoint ריק, ו-
   // selectionEndpoints משכפל את הקצה השני. גובה הקצה הריק זורק Null check.
-  group('קצה בחירה מחוץ לתצוגה', () {
-    Future<void> pumpScrolledSelection(WidgetTester tester) async {
-      regionKey = GlobalKey<SelectableRegionState>();
-      final focusNode = FocusNode();
-      addTearDown(focusNode.dispose);
-      final scroll = ScrollController();
-      addTearDown(scroll.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Center(
-              child: SizedBox(
-                width: 400,
-                height: 300,
-                child: RtlSelectionShortcuts(
-                  child: SelectableRegion(
-                    key: regionKey,
-                    focusNode: focusNode,
-                    selectionControls: emptyTextSelectionControls,
-                    child: ListView(
-                      controller: scroll,
-                      children: [
-                        for (var i = 0; i < 40; i++)
-                          Text(
-                            'שורה מספר $i בספר',
-                            style: const TextStyle(fontSize: 24),
-                          ),
-                      ],
-                    ),
+  testWidgets('הרחבה במקלדת מעבר לתצוגה ממשיכה להרחיב ולא זורקת', (
+    tester,
+  ) async {
+    regionKey = GlobalKey<SelectableRegionState>();
+    sel = null;
+    final focusNode = FocusNode();
+    addTearDown(focusNode.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Center(
+            child: SizedBox(
+              width: 400,
+              height: 300,
+              child: RtlSelectionShortcuts(
+                child: SelectableRegion(
+                  key: regionKey,
+                  focusNode: focusNode,
+                  selectionControls: emptyTextSelectionControls,
+                  onSelectionChanged: (v) {
+                    if (!rtlSelectionPriming) sel = v?.plainText;
+                  },
+                  child: ListView(
+                    children: [
+                      for (var i = 0; i < 40; i++)
+                        Text(
+                          'שורה מספר $i בספר',
+                          style: const TextStyle(fontSize: 24),
+                        ),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
         ),
-      );
-      focusNode.requestFocus();
-      await tester.pump();
-      regionKey.currentState!.selectAll();
-      await tester.pump();
-      scroll.jumpTo(400);
-      await tester.pump();
-      final points = regionKey.currentState!.selectionEndpoints;
-      expect(points.first.point, points.last.point);
-    }
+      ),
+    );
+    focusNode.requestFocus();
+    await tester.pump();
 
-    for (final key in [
-      LogicalKeyboardKey.arrowDown,
-      LogicalKeyboardKey.arrowUp,
-      LogicalKeyboardKey.arrowLeft,
-      LogicalKeyboardKey.arrowRight,
-    ]) {
-      testWidgets('Shift+${key.keyLabel} לא זורק', (tester) async {
-        await pumpScrolledSelection(tester);
-        final before = regionKey.currentState!.selectionEndpoints.first.point;
-        await shiftPress(tester, key);
-        expect(tester.takeException(), isNull);
-        // אין לאן להרחיב: הבחירה נשארת כפי שהייתה.
-        expect(regionKey.currentState!.selectionEndpoints.first.point, before);
-      });
+    // גרירת עכבר בתוך השורה הראשונה.
+    final rect = tester.getRect(find.text('שורה מספר 0 בספר'));
+    final gesture = await tester.startGesture(
+      Offset(rect.right - 2, rect.center.dy),
+      kind: PointerDeviceKind.mouse,
+    );
+    addTearDown(gesture.removePointer);
+    await tester.pump();
+    await gesture.moveTo(Offset(rect.right - 60, rect.center.dy));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(sel, isNotEmpty);
+
+    // Shift+למטה עד שקצה הבחירה יורד מתחת לתצוגה, ועוד קצת.
+    var length = sel!.length;
+    for (var i = 0; i < 24; i++) {
+      await shiftPress(tester, LogicalKeyboardKey.arrowDown);
+      expect(tester.takeException(), isNull, reason: 'Shift+למטה מס׳ ${i + 1}');
+      expect(
+        sel!.length,
+        greaterThan(length),
+        reason: 'Shift+למטה מס׳ ${i + 1}',
+      );
+      length = sel!.length;
     }
   });
 
