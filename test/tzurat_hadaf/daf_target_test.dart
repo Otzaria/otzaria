@@ -509,7 +509,10 @@ void main() {
           );
         }
 
-        bool shown(String message) => find.text(message).evaluate().isNotEmpty;
+        bool shown(String message) => find
+            .text(ui_snack.UiSnack.normalizeFinalPeriod(message))
+            .evaluate()
+            .isNotEmpty;
         final missing = CommonMessages.headerNotFoundOpeningStart(
           'סימן ת',
           'טור',

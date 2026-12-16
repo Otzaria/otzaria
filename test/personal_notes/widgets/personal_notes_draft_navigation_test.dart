@@ -615,7 +615,7 @@ void main() {
 
       expect(host.repository.notes, hasLength(1));
       expect(
-        find.text(NotesMessages.noteSavedDraftCleanupFailed),
+        find.text('${NotesMessages.noteSavedDraftCleanupFailed}.'),
         findsOneWidget,
       );
       expect(host.bloc.state.isCreatingNewNote, isFalse);

@@ -1879,7 +1879,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'רגל קצרה והמשך נפרד': 'Short stem with a detached tail',
     'רוב המילים': 'Most words',
     'רוב מילות החיפוש מופיעות (יותר ממחצית).': 'Most of the search words appear (more than half).',
-    'רווח בסוף מחפש סוף מילה, רווח בהתחלה מחפש תחילת מילה': 'A trailing space matches word ends, a leading space matches word starts',
+    'רווח בסוף מחפש סוף מילה, רווח בהתחלה מחפש תחילת מילה.': 'A trailing space matches word ends, a leading space matches word starts.',
     'רוחב הטקסט': 'Text Width',
     'רוחב קבוע, מצטמצם רק כשאין מקום': 'Fixed width, narrows only when there is no room',
     'רישיון רכיב {name}': '{name} component license',
