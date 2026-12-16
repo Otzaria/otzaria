@@ -243,6 +243,7 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
         book: reportBook,
         target: () => reportTarget,
       ),
+      contentScrolls: true,
       contentBuilder: (_) => InlineBookNotePreviewContent(
         content: note!,
         displayProfile: displayProfile,

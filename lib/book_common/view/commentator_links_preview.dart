@@ -137,10 +137,14 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
           ],
           if (remaining > 0) ...[
             const SizedBox(height: AppTokens.spaceSM),
-            ActionButton.ghost(
-              text: 'הצג עוד ($remaining)',
-              onPressed: () => setState(
-                () => _visibleCount += kCommentatorPreviewStep,
+            // כל קטע מתיישר בעצמו לפי הריווח של החלונית (#7500); הכפתור כמוהם.
+            Padding(
+              padding: LinkPreviewOverlay.scrollPaddingOf(context),
+              child: ActionButton.ghost(
+                text: 'הצג עוד ($remaining)',
+                onPressed: () => setState(
+                  () => _visibleCount += kCommentatorPreviewStep,
+                ),
               ),
             ),
           ],
