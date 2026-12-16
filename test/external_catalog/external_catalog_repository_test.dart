@@ -1057,6 +1057,11 @@ void main() {
               tags TEXT
             )
           ''');
+      // שורה בטבלה: קבוצה ריקה אינה טוענת את כל הקטלוג.
+      db.execute(
+        'INSERT INTO hebrew_books (id_book, title, author, printing_place, printing_year, pub_date, pages, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [1, 'ספר 1', 'מחבר', 'מקום', 'שנה', 1900, 10, '[]'],
+      );
       db.close();
 
       expect(await repository.getHebrewBooksByIds(const []), isEmpty);
