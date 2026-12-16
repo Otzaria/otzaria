@@ -472,10 +472,8 @@ class _TocViewerState extends State<TocViewer>
           final selected = selectedIndex == entry.index;
           if (tile != null && tileSelected == selected) return tile!;
           tileSelected = selected;
-          // הלחיצה תמיד מנווטת; שורה סגורה גם נפתחת, ושורה פתוחה ופעילה גם
-          // מכווצת.
-          final toggleOnTap =
-              hasChildren && !showFullText && (!isExpanded || selected);
+          // הלחיצה תמיד מנווטת, ובשורה עם ילדים גם פותחת או סוגרת.
+          final toggleOnTap = hasChildren && !showFullText;
           return tile = AppContextMenuRegion(
             menuBuilder: (context, _) {
               final state = context.read<TextBookBloc>().state;

@@ -741,12 +741,12 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     }
   }
 
-  void _toggleEntryExpanded(int entryId) {
+  void _toggleEntryExpanded(int entryId, {bool updateActive = true}) {
     setState(() {
       _entryExpanded[entryId] = !(_entryExpanded[entryId] ?? false);
     });
     // בדיבורים הסימון עוקב אחרי הרמה הגלויה, ולכן מחושב מחדש אחרי פתיחה/כיווץ.
-    _updateActiveItemFromBloc();
+    if (updateActive) _updateActiveItemFromBloc();
   }
 
   /// גלילת הספר הפתוח לשורה [lineIndex], ולסמן `[markerTitle…]` כשהוא בתוכה.
@@ -865,19 +865,20 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   void _handleEntryTap(
     int structureId,
     AltTocEntry entry, {
-    bool toggleIfLinkless = false,
+    bool toggle = false,
   }) {
     _isManuallyScrolling = false;
     _lastScrolledEntryIds.remove(structureId);
-    _handleLeafClick(structureId, entry, toggleIfLinkless: toggleIfLinkless);
+    _handleLeafClick(structureId, entry, toggle: toggle);
   }
 
   void _handleLeafClick(
     int structureId,
     AltTocEntry entry, {
-    bool toggleIfLinkless = false,
+    bool toggle = false,
   }) async {
     if (structureId == kDibburimStructureId) {
+      if (toggle) _toggleEntryExpanded(entry.id);
       await _scrollToLine(dibburimLineIndex(entry.id));
       return;
     }
@@ -889,14 +890,16 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         source: widget.book.source,
       );
 
-      // צומת בלי קישור משלו: הלחיצה פותחת/סוגרת, ורק בפתיחה מנווטת לבן הראשון.
-      if (links.isEmpty &&
-          toggleIfLinkless &&
+      // צומת עם ילדים: הלחיצה פותחת/סוגרת ומנווטת. צומת בלי קישור משלו
+      // מנווט לבן הראשון, ולכן רק בפתיחה.
+      if (toggle &&
           (_trees[structureId]?.childrenOf(entry.id).isNotEmpty ?? false)) {
         if (!mounted) return;
         final wasExpanded = _entryExpanded[entry.id] ?? false;
-        _toggleEntryExpanded(entry.id);
-        if (wasExpanded) return;
+        final navigates = !wasExpanded || links.isNotEmpty;
+        // כשהלחיצה גם מנווטת, הניווט הוא שקובע את השורה המסומנת.
+        _toggleEntryExpanded(entry.id, updateActive: !navigates);
+        if (!navigates) return;
       }
 
       // 2. If no links, but has children, try to get link from first child (recursively)
@@ -1305,8 +1308,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         isSelected: entry.id == _activeEntryIds[structureId],
         isExpanded: isExpanded,
         hasChildren: hasChildren,
-        onTap: () =>
-            _handleEntryTap(structureId, entry, toggleIfLinkless: hasChildren),
+        onTap: () => _handleEntryTap(structureId, entry, toggle: hasChildren),
         focusOnTap: true,
         onToggleExpand: hasChildren
             ? () => _toggleEntryExpanded(entry.id)

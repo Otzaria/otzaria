@@ -1671,18 +1671,22 @@ Future<void> main() async {
       expect(closeRequests, 2);
     });
 
-    testWidgets('לחיצה על שורה פתוחה שאינה פעילה מנווטת בלי לכווץ', (
-      tester,
-    ) async {
-      await pumpToc(tester, active: 4);
-      final epoch = lines.navigationEpoch.value;
+    // "לחיצה פותחת ועוברת; לחיצה על פתוח סוגרת ועוברת" (Nathaniel-260, #7282).
+    testWidgets(
+      'לחיצה על שורה פתוחה שאינה פעילה מכווצת ומנווטת (issue #7282)',
+      (
+        tester,
+      ) async {
+        await pumpToc(tester, active: 4);
+        final epoch = lines.navigationEpoch.value;
 
-      await tester.tap(find.text('siman 2'));
-      await tester.pumpAndSettle();
-      expect(find.text('seif 0'), findsNWidgets(3));
-      expect(lines.navigationEpoch.value, epoch + 1);
-      expect(closeRequests, 1);
-    });
+        await tester.tap(find.text('siman 2'));
+        await tester.pumpAndSettle();
+        expect(find.text('seif 0'), findsNWidgets(2));
+        expect(lines.navigationEpoch.value, epoch + 1);
+        expect(closeRequests, 1);
+      },
+    );
 
     testWidgets('לחיצה על חץ הכיווץ מכווצת בלי לנווט', (tester) async {
       await pumpToc(tester, active: 4);
