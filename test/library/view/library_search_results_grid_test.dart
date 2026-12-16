@@ -590,16 +590,16 @@ void main() {
           .getSize(find.byType(CategoryGridItem))
           .height;
       final ratio = scale == 1 ? 1.8 : 1.45;
-      expect(browsingHeight, closeTo((800 - 60 - 28) / 3 / ratio, 0.001));
+      final regularHeight = (800 - 60 - 28) / 3 / ratio;
+      // בדפדוף התיקיות בפס נמוך משלהן (#7506); בחיפוש הן בגובה הרגיל.
+      expect(browsingHeight, lessThan(regularHeight));
       expect(
         tester.widget<MyGridView>(find.byType(MyGridView)).minItemHeight,
         0,
       );
       expect(
-        (tester.widget<GridView>(find.byType(GridView)).gridDelegate
-                as SliverGridDelegateWithFixedCrossAxisCount)
-            .mainAxisExtent,
-        isNull,
+        tester.widget<GridView>(find.byType(GridView)).gridDelegate,
+        isA<LibraryBandedGridDelegate>(),
       );
       await _pumpLibraryBrowser(
         tester,
@@ -616,7 +616,7 @@ void main() {
       );
       expect(
         tester.getSize(find.byType(CategoryGridItem)).height,
-        browsingHeight,
+        closeTo(regularHeight, 0.001),
       );
       expect(
         tester.widget<MyGridView>(find.byType(MyGridView)).minItemHeight,

@@ -149,7 +149,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ברשת רחבה (800 ומעלה) אין שינוי: תיקייה וספר באותו גובה', (
+  testWidgets('ברשת רחבה (800 ומעלה) התיקייה נמוכה מהספר (#7506)', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 800);
@@ -163,7 +163,7 @@ void main() {
     );
     expect(
       tester.getSize(find.byType(CategoryGridItem)).height,
-      closeTo(tester.getSize(find.byType(BookGridItem)).height, 0.5),
+      lessThan(tester.getSize(find.byType(BookGridItem)).height * 0.6),
     );
   });
 }

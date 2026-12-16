@@ -1386,7 +1386,7 @@ class MyGridView extends StatelessWidget {
   final VoidCallback? onExitTop;
   final double minItemHeight;
 
-  /// כמה מהפריטים הראשונים הם כרטיסי תיקייה. בתצוגה צרה הם
+  /// כמה מהפריטים הראשונים הם כרטיסי תיקייה. הם
   /// בשורות נמוכות משלהם ([kNarrowCategoryCardHeight]), והספרים שאחריהם
   /// מתחילים בשורה חדשה בגובה הרגיל.
   final int leadingCategoryCount;
@@ -1467,10 +1467,9 @@ class MyGridView extends StatelessWidget {
             ? max(minItemHeight, cellWidth / childAspectRatio)
             : cellWidth / childAspectRatio;
 
-        // בתצוגה צרה כרטיסי התיקייה נמוכים מכרטיסי הספר (ss4).
+        // כרטיסי התיקייה נמוכים מכרטיסי הספר בכל רוחב (ss4, #7506).
         final categoryCount =
-            (compactLeadingHeight != null ||
-                width < _kGridNarrowBelow && minItemHeight <= 0)
+            (compactLeadingHeight != null || minItemHeight <= 0)
             ? min(leadingCategoryCount, itemCount)
             : 0;
         final SliverGridDelegate gridDelegate = categoryCount > 0
