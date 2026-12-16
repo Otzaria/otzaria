@@ -294,6 +294,74 @@ void main() {
     });
 
     testWidgets(
+      'חוות דעת מול כרתי והגר"א — ציונים נבדלים, והלחיצה ליעד של כל אחד',
+      (tester) async {
+        // ספריה v42: יו"ד צא:א (אופסט 39) ויו"ד קכז:א (אופסט 28), כפי
+        // שמצא Y-PLONI ב-PR #7346.
+        final spots = [
+          [
+            _point('כרתי על שולחן ערוך יורה דעה', 5),
+            _point('חוות דעת ביאורים', 5),
+            _point('חוות דעת חדושים', 5),
+          ],
+          [
+            _point('ביאור הגר"א על שולחן ערוך יורה דעה', 5),
+            _point('חוות דעת ביאורים', 5),
+          ],
+        ];
+        for (final links in spots) {
+          final raw = _inject('לפני יעד', links);
+          for (final continuous in [false, true]) {
+            final tapped = <String>[];
+            if (continuous) {
+              await _pumpContinuous(
+                tester,
+                [raw],
+                onTapUrl: (url) async {
+                  tapped.add(url);
+                  return true;
+                },
+              );
+            } else {
+              await _pumpSmart(tester, raw, onAnchorTap: tapped.add);
+            }
+            final overlay = tester.renderObject<RenderRaisedMarkerOverlay>(
+              find.byType(RaisedMarkerOverlay),
+            );
+            final placements = overlay.debugPlacements();
+            expect(placements, hasLength(links.length));
+            // הסימון הגלוי: הסוגריים שבטקסט, ומהווריאנט — קומה, גופן והדגשה.
+            final looks = {
+              for (final placement in placements)
+                (
+                  placement.text,
+                  kLinkAnchorVariants[placement.marker.variantIndex!].tier,
+                  kLinkAnchorVariants[placement.marker.variantIndex!]
+                      .fontFamily,
+                  kLinkAnchorVariants[placement.marker.variantIndex!].bold,
+                ),
+            };
+            expect(
+              looks,
+              hasLength(links.length),
+              reason: 'continuous=$continuous',
+            );
+            for (final placement in placements) {
+              await tester.tapAt(
+                overlay.localToGlobal(placement.paintRect.center),
+              );
+              await tester.pumpAndSettle();
+            }
+            expect(tapped, [
+              for (var i = 0; i < links.length; i++)
+                'otzaria://anchor?ref=0_$i',
+            ], reason: 'continuous=$continuous');
+          }
+        }
+      },
+    );
+
+    testWidgets(
       '33dc380: ציטוט לינקר בגופן הטקסט הסובב ובלי וריאנט, בשני המסלולים (issue #2075)',
       (tester) async {
         final raw = _inject(line, [
