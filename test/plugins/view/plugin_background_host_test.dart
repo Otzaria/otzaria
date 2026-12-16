@@ -622,16 +622,19 @@ void main() {
       addTearDown(() => lazy.removePlugin(plugin.pluginId));
       // ה-sync כותב ל-DB אמיתי, ולכן רץ מחוץ לשעון המזויף.
       await tester.runAsync(
-        () => PluginStartupContributionsService.forTesting(
-          toolbarRegistry: PluginToolbarRegistry.forTesting(),
-          contextMenuRegistry: ContextMenuRegistry.forTesting(),
-          activationService: lazy,
-        ).sync(
-          [plugin],
-          PluginRegistryRepository(),
-          // התרומות מאושרות, אבל app.run_on_startup לא הוענקה.
-          loadPermissions: (_) async => [pluginStartupContributionsPermission],
-        ),
+        () =>
+            PluginStartupContributionsService.forTesting(
+              toolbarRegistry: PluginToolbarRegistry.forTesting(),
+              contextMenuRegistry: ContextMenuRegistry.forTesting(),
+              activationService: lazy,
+            ).sync(
+              [plugin],
+              PluginRegistryRepository(),
+              // התרומות מאושרות, אבל app.run_on_startup לא הוענקה.
+              loadPermissions: (_) async => [
+                pluginStartupContributionsPermission,
+              ],
+            ),
       );
 
       bloc.testEmit(PluginSystemLoaded([plugin]));
