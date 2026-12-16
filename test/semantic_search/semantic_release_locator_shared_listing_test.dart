@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otzaria/library_update/services/cached_library_release_client.dart';
+import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
 import 'package:otzaria/semantic_search/repository/semantic_release_locator.dart';
@@ -294,6 +295,55 @@ void main() {
       // ה-delta אל v31 לא פורסם (404 בדף שלו) — ה-base, בלי שום בקשת API.
       expect(chain, isNull);
       expect(github.apiRequests, 0);
+    },
+  );
+
+  test(
+    'הערות release עם digest אחר: גם מהרשימה השמורה — artifactNotPublished כמו ב-API',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('release_cache');
+      addTearDown(() => dir.delete(recursive: true));
+      final other = 'ef' * 32;
+      final withNotes = {..._vectorsRelease(), 'body': '$_manifestName $other'};
+      final github = MockClient((request) async {
+        final url = request.url.toString();
+        if (url.startsWith('https://api.github.com/') &&
+            url.contains('/releases?')) {
+          return http.Response(
+            jsonEncode([withNotes, _libraryRelease(_libraryTag)]),
+            200,
+          );
+        }
+        if (url == '$_api/releases/tags/$_vectorsTag') {
+          return http.Response(jsonEncode(withNotes), 200);
+        }
+        if (url == _manifestUrl) return http.Response(_manifest, 200);
+        return http.Response('', 404);
+      });
+      await CachedLibraryReleaseClient(
+        httpClient: github,
+        cacheDirectory: () async => dir.path,
+      ).fetchReleases();
+
+      final locator = SemanticVectorsReleaseLocator(
+        clientFactory: () => github,
+        apiBase: _api,
+        webBase: _web,
+        cachedReleases: () => CachedLibraryReleaseClient.readCachedReleases(
+          cacheDirectory: () async => dir.path,
+        ),
+      );
+
+      await expectLater(
+        locator.findForLibraryVersion(30, candidates: _candidates),
+        throwsA(
+          isA<SemanticFailure>().having(
+            (f) => f.kind,
+            'kind',
+            SemanticFailureKind.artifactNotPublished,
+          ),
+        ),
+      );
     },
   );
 
