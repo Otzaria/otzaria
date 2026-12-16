@@ -801,11 +801,29 @@ void main() {
           dbTitle,
           attachedSlug,
         }) async => null;
+        final previous = IndexingRepository.contentFingerprint;
+        addTearDown(() => IndexingRepository.contentFingerprint = previous);
+        final fingerprinted = <List<int>>[];
+        IndexingRepository.contentFingerprint = ({required text}) async {
+          fingerprinted.add(text);
+          return BigInt.from(77);
+        };
         final book = TextBook(id: 7, title: 'ז', categoryId: 1);
 
-        await repository.textBookContentMatchesIndex(book, BigInt.from(1));
-
-        expect(repository.loadedTitles, ['ז']);
+        expect(
+          await repository.textBookContentMatchesIndex(book, BigInt.from(77)),
+          isTrue,
+        );
+        expect(
+          await repository.textBookContentMatchesIndex(book, BigInt.from(1)),
+          isFalse,
+        );
+        // הטביעה מחושבת על הטקסט שנטען ב-Dart.
+        expect(fingerprinted, [
+          [0xD7, 0x90],
+          [0xD7, 0x90],
+        ]);
+        expect(repository.loadedTitles, ['ז', 'ז']);
       });
     });
   });
