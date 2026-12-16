@@ -863,6 +863,7 @@ bool FlutterWindow::OnCreate() {
         if (call.method_name() == "raiseSelf") {
           const HWND self = GetHandle();
           if (self && !RestoreClosedWindow()) {
+            if (::IsIconic(self)) ::ShowWindow(self, SW_RESTORE);
             ::BringWindowToTop(self);
             ::SetForegroundWindow(self);
           }
