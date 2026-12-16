@@ -3484,6 +3484,25 @@ Future<void> main() async {
       await expectLater(page({'cursor': cursor}), invalid);
     });
 
+    test('החלפת הקטלוג בזמן הטעינה פוסלת את המנה הישנה', () async {
+      final repository = DataRepository.instance;
+      final oldLibrary = await repository.library;
+      final oldLoad = Completer<Library>();
+      repository.library = oldLoad.future;
+      final pending = page({});
+
+      repository.library = Future.value(Library(categories: []));
+      oldLoad.complete(oldLibrary);
+
+      await expectLater(
+        pending,
+        throwsA(
+          predicate((e) => e.toString().contains('error.invalid_params')),
+        ),
+      );
+      expect(await page({}), {'books': [], 'nextCursor': null});
+    });
+
     test('ביטול הרשאה בזמן ההמתנה מונע מסירה של המנה', () async {
       final gate = Completer<void>();
       final registry = _StubPluginRegistryRepository()
@@ -3495,7 +3514,10 @@ Future<void> main() async {
         registry: registry,
       );
       final pending = handler.handleRpcForTesting([
-        {'method': 'library.getBooksPage', 'payload': {'source': 'user'}},
+        {
+          'method': 'library.getBooksPage',
+          'payload': {'source': 'user'},
+        },
       ]);
       PluginRegistryRepository.revokePendingFileAccess(adapter.plugin.pluginId);
       gate.complete();

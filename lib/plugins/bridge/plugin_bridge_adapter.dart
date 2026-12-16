@@ -1733,7 +1733,8 @@ class PluginBridgeAdapter {
     final bookContentClock = action == 'getBookContent'
         ? (Stopwatch()..start())
         : null;
-    final library = await DataRepository.instance.library;
+    final catalog = DataRepository.instance.library;
+    final library = await catalog;
     switch (action) {
       case 'refreshUserBooks':
         return await _refreshUserBooks();
@@ -2126,6 +2127,9 @@ class PluginBridgeAdapter {
           ];
         }
       case 'getBooksPage':
+        if (!identical(catalog, DataRepository.instance.libraryCacheIdentity)) {
+          throw Exception('error.invalid_params: library catalog changed');
+        }
         return _getBooksPage(library, args);
       case 'getTree':
         // spec: getTree({ path?, includeBooks? }) -> מבנה עץ הספרייה המלא
