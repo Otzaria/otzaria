@@ -31,6 +31,7 @@ void main() {
                       : AppThemeVariant.standard,
                 );
           var next = 0;
+          var previous = 0;
           await tester.pumpWidget(
             MaterialApp(
               theme: theme,
@@ -55,6 +56,7 @@ void main() {
                       onOpenInNewTab: () {},
                       onOpenSearch: () {},
                       onNextCommentator: () => next++,
+                      onPreviousCommentator: () => previous++,
                     ),
                   ),
                 ),
@@ -64,58 +66,80 @@ void main() {
           await tester.tap(find.byTooltip('המפרש הבא'));
           await tester.pumpAndSettle();
           expect(next, 1);
-          expect(find.byType(IconButton), findsNWidgets(5));
+          await tester.tap(find.byTooltip('המפרש הקודם'));
+          await tester.pumpAndSettle();
+          expect(previous, 1);
+          expect(find.byType(IconButton), findsNWidgets(6));
           final bounds = tester.getRect(find.byType(CommentaryPanelToolbar));
           final buttons = [
-            for (var i = 0; i < 5; i++)
+            for (var i = 0; i < 6; i++)
               tester.getRect(find.byType(IconButton).at(i)),
-          ]..sort((a, b) => a.left.compareTo(b.left));
+          ];
           for (final button in buttons) {
             expect(button.left, greaterThanOrEqualTo(bounds.left));
             expect(button.right, lessThanOrEqualTo(bounds.right));
           }
-          for (var i = 1; i < buttons.length; i++) {
-            expect(buttons[i].left, greaterThanOrEqualTo(buttons[i - 1].right));
+          for (var i = 0; i < buttons.length; i++) {
+            for (var j = i + 1; j < buttons.length; j++) {
+              expect(buttons[i].overlaps(buttons[j]), isFalse);
+            }
           }
+          // הקודם והבא זוג צמוד באותה שורה, גם כשהסרגל נשבר לשתי שורות.
+          final up = tester.getRect(find.byTooltip('המפרש הקודם'));
+          final down = tester.getRect(find.byTooltip('המפרש הבא'));
+          expect(up.top, down.top);
           expect(tester.takeException(), isNull);
         });
       }
     }
   }
 
-  testWidgets('המפרש הבא מתורגם, נגיש למקלדת וניתן להשבתה (#6183)', (
-    tester,
-  ) async {
-    var calls = 0;
-    Future<void> pump({required bool enabled}) => tester.pumpWidget(
-      MaterialApp(
-        home: SettingsTextScope(
-          language: SettingsLanguage.english,
-          child: Scaffold(
-            body: CommentaryPanelToolbar(
-              onOpenFilter: () {},
-              allExpanded: true,
-              onOpenSearch: () {},
-              onNextCommentator: enabled ? () => calls++ : null,
+  testWidgets(
+    'המפרש הבא והקודם מתורגמים, נגישים למקלדת וניתנים להשבתה (#6183, #7157)',
+    (
+      tester,
+    ) async {
+      var calls = 0;
+      Future<void> pump({required bool enabled}) => tester.pumpWidget(
+        MaterialApp(
+          home: SettingsTextScope(
+            language: SettingsLanguage.english,
+            child: Scaffold(
+              body: CommentaryPanelToolbar(
+                onOpenFilter: () {},
+                allExpanded: true,
+                onOpenSearch: () {},
+                onNextCommentator: enabled ? () => calls++ : null,
+                onPreviousCommentator: enabled ? () => calls++ : null,
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await pump(enabled: true);
-    expect(find.byTooltip('Next commentator'), findsOneWidget);
-    Focus.of(
-      tester.element(find.byIcon(FluentIcons.arrow_down_24_regular)),
-    ).requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pump();
-    expect(calls, 1);
-    await pump(enabled: false);
-    final button = find.ancestor(
-      of: find.byTooltip('Next commentator'),
-      matching: find.byType(IconButton),
-    );
-    expect(tester.widget<IconButton>(button).onPressed, isNull);
-  });
+      );
+      await pump(enabled: true);
+      expect(find.byTooltip('Next commentator'), findsOneWidget);
+      Focus.of(
+        tester.element(find.byIcon(FluentIcons.arrow_down_24_regular)),
+      ).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(calls, 1);
+      await pump(enabled: false);
+      final button = find.ancestor(
+        of: find.byTooltip('Next commentator'),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<IconButton>(button).onPressed, isNull);
+      final previousButton = find.ancestor(
+        of: find.byTooltip('Previous commentator'),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<IconButton>(previousButton).onPressed, isNull);
+      await pump(enabled: true);
+      await tester.tap(find.byTooltip('Previous commentator'));
+      await tester.pump();
+      expect(calls, 2);
+    },
+  );
 }

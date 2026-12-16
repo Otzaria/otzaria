@@ -154,6 +154,14 @@ Future<void> main() async {
         await tester.pumpAndSettle();
         expect(find.byKey(ValueKey('h:${_title(5)}')), findsOneWidget);
         expect(find.text(_title(1)), findsNothing);
+        // המפרש הקודם: מהראשון לאחרון, ומשם אחורה בסדר המוצג (#7157).
+        final previous = find.byTooltip('המפרש הקודם');
+        expect(previous, findsOneWidget);
+        for (final title in [_title(8), _title(2), _title(5)]) {
+          await tester.tap(previous);
+          await tester.pumpAndSettle();
+          expect(find.byKey(ValueKey('h:$title')), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       });
     }

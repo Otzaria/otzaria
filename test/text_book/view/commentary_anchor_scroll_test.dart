@@ -77,6 +77,21 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('המפרש הקודם עובר מהראשון לאחרון ואחורה בסדר המוצג', (
+      tester,
+    ) async {
+      await _pump(tester, surfaceSize: const Size(360, 600));
+      await _settleAnchorScroll(tester);
+      final previous = find.byTooltip('המפרש הקודם');
+      expect(previous, findsOneWidget);
+      for (var i = _commentatorCount - 1; i >= 0; i--) {
+        await tester.tap(previous);
+        await _settleAnchorScroll(tester);
+        expect(_isNearTop(tester, find.text('מפרש $i')), isTrue);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('פותח את הקבוצה הבאה אחרי כיווץ של כולן', (tester) async {
       final key = await _pump(tester);
       await _settleAnchorScroll(tester);

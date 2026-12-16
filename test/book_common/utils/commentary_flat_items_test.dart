@@ -39,6 +39,18 @@ void main() {
     expect(nextCommentaryGroupTitle({'יחיד': 0}, 5), isNull);
   });
 
+  test('המפרש הקודם בסדר המוצג, ומהראשון עוברים לאחרון (#7157)', () {
+    const indexes = {'תוספות': 4, 'רש"י': 0, 'רמב"ן': 9};
+    expect(previousCommentaryGroupTitle(indexes, 9), 'תוספות');
+    expect(previousCommentaryGroupTitle(indexes, 12), 'תוספות');
+    expect(previousCommentaryGroupTitle(indexes, 4), 'רש"י');
+    expect(previousCommentaryGroupTitle(indexes, 6), 'רש"י');
+    expect(previousCommentaryGroupTitle(indexes, 0), 'רמב"ן');
+    expect(previousCommentaryGroupTitle(indexes, 2), 'רמב"ן');
+    expect(previousCommentaryGroupTitle({}, 0), isNull);
+    expect(previousCommentaryGroupTitle({'יחיד': 0}, 5), isNull);
+  });
+
   group('buildCommentaryFlatItems', () {
     test('קבוצות מורחבות — כותרת + פריט לכל קטע, מפריד רק על האחרון', () {
       final headerIdx = <String, int>{};
