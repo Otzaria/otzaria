@@ -27,6 +27,7 @@ import 'package:otzaria/search/bloc/search_results_export_cubit.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/external_search_status.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_query_snapshot.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/view/full_text_settings_widgets.dart';
 import 'package:otzaria/search/view/search_navigation_tree.dart';
@@ -41,7 +42,9 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/tabs/view/split_pane_view.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
@@ -269,6 +272,54 @@ Future<void> main() async {
     await tester.pump();
     return searchBloc;
   }
+
+  testWidgets('פיצול ואיחוד שומרים על מסך החיפוש ועל ספירת ההערות', (
+    tester,
+  ) async {
+    final split = ValueNotifier(false);
+    final companion = SearchingTab('חלונית נוספת', null);
+    addTearDown(split.dispose);
+    addTearDown(companion.dispose);
+    var notifications = 0;
+    await pumpSearch(
+      tester,
+      width: 1400,
+      externalProvider: false,
+      bodyBuilder: (tab) {
+        tab.publishPersonalNotesCount((
+          snapshot: SearchQuerySnapshot(
+            query: 'בדיקה',
+            configuration: const SearchConfiguration(),
+          ),
+          total: 3,
+        ));
+        tab.personalNotesCount.addListener(() => notifications++);
+        final combined = CombinedTab(rightTab: tab, leftTab: companion);
+        return ValueListenableBuilder<bool>(
+          valueListenable: split,
+          builder: (_, isSplit, _) => SplitPaneView(
+            root: isSplit ? combined : tab,
+            paneBuilder: (pane) => identical(pane, tab)
+                ? TantivyFullTextSearch(tab: tab)
+                : const SizedBox.shrink(),
+            onRatioChanged: (_) {},
+          ),
+        );
+      },
+    );
+    final screen = find.byType(TantivyFullTextSearch);
+    expect(notifications, 0);
+    final original = tester.state(screen);
+
+    split.value = true;
+    await tester.pump();
+    expect(tester.state(screen), same(original));
+    split.value = false;
+    await tester.pump();
+    expect(tester.state(screen), same(original));
+    expect(notifications, 0);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final width in [360.0, 1400.0]) {
     testWidgets('פעולת ייצוא זמינה בסרגל גם ברוחב $width', (tester) async {

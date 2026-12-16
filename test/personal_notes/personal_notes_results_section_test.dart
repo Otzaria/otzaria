@@ -618,6 +618,31 @@ void main() {
     expect(repository.queryPreparations, readsBeforeFiltering + 1);
   });
 
+  testWidgets('a remounted section discards the previous waiting query', (
+    tester,
+  ) async {
+    await database.batchInsertNotes([
+      _note('old', 'תורה'),
+      _note('new', 'הלכה'),
+    ]);
+    final release = repository.blockFirstQuery = Completer<void>();
+    await mount(tester);
+    await _until(tester, () => repository.queryPreparations == 1);
+
+    input.value = null;
+    await tester.pump();
+    expect(find.byType(PersonalNotesResultsSection), findsNothing);
+    input.value = _input('הלכה');
+    await _until(tester, () => _card('new').evaluate().isNotEmpty);
+
+    release.complete();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_card('new'), findsOneWidget);
+    expect(_card('old'), findsNothing);
+    expect(notesCount.value?.snapshot.query, 'הלכה');
+    expect(repository.queryPreparations, 2);
+  });
+
   testWidgets('closing one waiting section does not cancel another section', (
     tester,
   ) async {

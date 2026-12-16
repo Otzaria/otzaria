@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import '../support/golden_fonts.dart';
 import '../support/personal_notes_search_host.dart';
@@ -29,9 +30,13 @@ void main() {
   });
 
   testWidgets(
-    'restored global query shows note results independently of an empty book engine',
+    'restored query shows notes despite a disabled legacy preference and an empty book engine',
     (tester) async {
       try {
+        await boundedPersonalNotesHostStep(
+          'legacy preference',
+          () => Settings.setValue('key-show-personal-notes-in-search', false),
+        );
         await boundedPersonalNotesHostStep(
           'seed',
           () => host.database.insertNote(searchFixtureNote('one', 'תורה')),
