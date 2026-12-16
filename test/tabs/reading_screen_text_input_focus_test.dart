@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/tabs/view/active_pane_marker.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -819,6 +820,12 @@ void main() {
 
           final primary = FocusManager.instance.primaryFocus;
           expect(primary, isNot(isA<FocusScopeNode>()), reason: '$primary');
+          final marker = primary?.context
+              ?.findAncestorWidgetOfExactType<ActivePaneMarker>();
+          expect(marker?.pane, same(tabs[1]), reason: '$primary');
+          if (pageShape) {
+            expect(primary?.debugLabel, 'PageShapeContentFocus');
+          }
         },
         variant: TargetPlatformVariant.only(TargetPlatform.windows),
       );
