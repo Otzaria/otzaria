@@ -33,6 +33,20 @@ List<TextSelectionPoint>? _selectionEndpoints(SelectableRegionState state) {
   }
 }
 
+/// האם לשני קצוות הבחירה יש נקודת בחירה. קצה שנגלל מחוץ לתצוגה מאבד אותה:
+/// [SelectableRegionState.selectionEndpoints] משכפל אז את הקצה השני, והרחבת
+/// הבחירה של Flutter עצמה זורקת Null check (`startSelectionPoint!`).
+bool _hasBothSelectionPoints(SelectableRegionState state) {
+  try {
+    state
+      ..startGlyphHeight
+      ..endGlyphHeight;
+    return true;
+  } on TypeError {
+    return false;
+  }
+}
+
 ({RenderParagraph paragraph, Offset local})? _hitSelectionEdge(
   SelectableRegionState state,
   RenderBox root,
@@ -323,6 +337,8 @@ class _PhysicalExtendSelectionAction
     _resetRtlTrackerIfRegionChanged(state);
 
     final points = _selectionEndpoints(state);
+    // קצה מחוץ לתצוגה: אין לאן להרחיב, וברירת המחדל של Flutter זורקת.
+    if (points != null && !_hasBothSelectionPoints(state)) return _handled;
     if (points != null && points.length >= 2) {
       final root = state.context.findRenderObject();
       if (root is RenderBox) {
@@ -434,6 +450,8 @@ class _LockSelectionEdgeIntent extends Intent {
 /// נועל קצה בחירה RTL באותה פסקה: Flutter מכריע בין קצוות באותה שורה לפי X כ-LTR.
 /// בשאר המקרים משאיר את הטיפול ל-Flutter.
 class _LockSelectionEdgeAction extends Action<_LockSelectionEdgeIntent> {
+  static const Object _swallowKey = Object();
+
   @override
   Object? invoke(_LockSelectionEdgeIntent intent) {
     final focusContext = FocusManager.instance.primaryFocus?.context;
@@ -444,6 +462,8 @@ class _LockSelectionEdgeAction extends Action<_LockSelectionEdgeIntent> {
     }
     final state = focusContext.findAncestorStateOfType<SelectableRegionState>();
     final points = state == null ? null : _selectionEndpoints(state);
+    // קצה מחוץ לתצוגה: אין לאן להרחיב, וברירת המחדל של Flutter זורקת.
+    if (points != null && !_hasBothSelectionPoints(state!)) return _swallowKey;
     if (points == null ||
         points.length < 2 ||
         (points.first.point.dy - points.last.point.dy).abs() > 1.0 ||
@@ -503,7 +523,9 @@ class _LockSelectionEdgeAction extends Action<_LockSelectionEdgeIntent> {
   KeyEventResult toKeyEventResult(
     _LockSelectionEdgeIntent intent,
     Object? invokeResult,
-  ) => KeyEventResult.ignored;
+  ) => identical(invokeResult, _swallowKey)
+      ? KeyEventResult.handled
+      : KeyEventResult.ignored;
 }
 
 /// האם ה-context הנתון נמצא בתוך שדה קלט טקסטואלי (כולל עורכי Quill,
