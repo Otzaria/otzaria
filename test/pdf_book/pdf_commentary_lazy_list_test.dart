@@ -885,7 +885,8 @@ class _ProtectedCommentaryRepository extends Fake implements SeforimRepository {
   );
 }
 
-/// One commentator with [count] commentaries on the shown range.
+/// One commentator with [count] commentaries on the shown range, each with
+/// its own reference (and so its own title).
 PdfBookTab _bigGroupTab(int count, {int group = 1}) {
   final tab = PdfBookTab(
     book: PdfBook(title: 'ספר בדיקה', path: '/books/ספר בדיקה.pdf'),
@@ -896,7 +897,8 @@ PdfBookTab _bigGroupTab(int count, {int group = 1}) {
   tab.links = [
     for (var i = 1; i <= count; i++)
       Link(
-        heRef: _title(group),
+        // כתובת שונה לכל קטע: כותרת זהה לקודמת מוסתרת (#7621).
+        heRef: '${_title(group)}, $i',
         index1: 12,
         path2: '${_title(group)}.txt',
         index2: i,
