@@ -4,11 +4,21 @@ import 'package:flutter/widgets.dart';
 
 enum DafBookLayout { single, cover, pairs }
 
-/// הכפולה נקראת מימין לשמאל; בכריכה העמוד הראשון לבדו משמאל.
-List<int?> dafSpread(int page, int length, DafBookLayout mode) {
+/// הצד של העמוד הראשון בספר. ספר שמתחיל בעמוד ב' של דף מתחיל מימין.
+enum DafFirstSide { left, right }
+
+/// הכפולה נקראת מימין לשמאל; בכריכה העמוד הראשון לבדו משמאל, אלא אם
+/// [firstSide] מימין ואז השני לצידו.
+List<int?> dafSpread(
+  int page,
+  int length,
+  DafBookLayout mode, {
+  DafFirstSide firstSide = DafFirstSide.left,
+}) {
   if (mode == DafBookLayout.single) return [page];
-  if (mode == DafBookLayout.cover && page == 0) return [null, 0];
-  final offset = mode == DafBookLayout.cover ? 1 : 0;
+  final cover = mode == DafBookLayout.cover && firstSide == DafFirstSide.left;
+  if (cover && page == 0) return [null, 0];
+  final offset = cover ? 1 : 0;
   final first = offset + ((page - offset) ~/ 2) * 2;
   return [first, first + 1 < length ? first + 1 : null];
 }

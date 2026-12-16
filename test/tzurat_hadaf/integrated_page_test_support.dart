@@ -17,8 +17,12 @@ const integratedTestSources = <(int, String, String)>[
   (103, 'ספר עתידי', 'מקור עתידי'),
 ];
 
+const integratedTestVolume = 'הלכות תשובה';
+
 class IntegratedPageFixture {
-  IntegratedPageFixture() {
+  /// [legacyFonts]: המבנה הישן, שבו בתי הגופן נשמרים ב-`fixed_page_font.data`
+  /// ואין טבלת בתים משותפת.
+  IntegratedPageFixture({this.legacyFonts = false}) {
     directory = Directory.systemTemp.createTempSync('integrated_pages_');
     path = '${directory.path}/seforim.db';
     db = sqlite3.open(path);
@@ -36,8 +40,13 @@ class IntegratedPageFixture {
       'CREATE TABLE fixed_page_page(editionId TEXT NOT NULL REFERENCES fixed_page_edition(id) ON DELETE CASCADE,volume TEXT NOT NULL,page TEXT NOT NULL,ordinal INTEGER NOT NULL,payload BLOB NOT NULL,payloadSha256 TEXT NOT NULL,coverageJson TEXT NOT NULL,PRIMARY KEY(editionId,volume,page))',
     );
     db.execute(
-      'CREATE TABLE fixed_page_font(editionId TEXT NOT NULL,name TEXT NOT NULL,sha256 TEXT NOT NULL CHECK(length(sha256)=64),boldName TEXT CHECK(boldName IS NULL OR boldName<>name),data BLOB NOT NULL,PRIMARY KEY(editionId,name))',
+      'CREATE TABLE fixed_page_font(editionId TEXT NOT NULL,name TEXT NOT NULL,sha256 TEXT NOT NULL CHECK(length(sha256)=64),boldName TEXT CHECK(boldName IS NULL OR boldName<>name),${legacyFonts ? 'data BLOB NOT NULL,' : ''}PRIMARY KEY(editionId,name))',
     );
+    if (!legacyFonts) {
+      db.execute(
+        'CREATE TABLE fixed_page_font_data(sha256 TEXT NOT NULL PRIMARY KEY CHECK(length(sha256)=64),data BLOB NOT NULL)',
+      );
+    }
     for (final source in integratedTestSources) {
       db.execute('INSERT INTO book VALUES(?,?,?)', [
         source.$1,
@@ -47,16 +56,20 @@ class IntegratedPageFixture {
     }
     edition('rambam');
   }
+  final bool legacyFonts;
   late final Directory directory;
   late final String path;
   late final Database db;
 
   /// [requiredRenderer] נכתב ל-`reviewedArtifact.requiredRenderer`; null משמיט אותו.
+  /// [presentation] נכתב כמות שהוא, גם כשהוא פגום; null משמיט אותו.
   void edition(
     String id, {
     Map<String, String>? fonts,
     String? requiredRenderer = '0.9.0',
     int format = 1,
+    String volume = integratedTestVolume,
+    Object? presentation,
   }) {
     db.execute('INSERT INTO fixed_page_edition VALUES(?,?,?,?,?,?)', [
       id,
@@ -66,6 +79,7 @@ class IntegratedPageFixture {
         'recipe': {'generator': 'v1', 'fonts': ?fonts},
         'books': [101, 102, 103],
         'reviewedArtifact': {'requiredRenderer': ?requiredRenderer},
+        'presentation': ?presentation,
       }),
       'input-1',
       'input-1',
@@ -77,7 +91,7 @@ class IntegratedPageFixture {
         '${source.$1 * 10}',
       ]);
     }
-    page(edition: id, format: format);
+    page(edition: id, volume: volume, format: format);
   }
 
   /// קובץ גופן של מהדורה, מוצמד ב-`recipe.fonts` כ-`<name>.<extension>`. [sha] מחליף
@@ -92,13 +106,16 @@ class IntegratedPageFixture {
     String extension = 'ttf',
   }) {
     final hash = sha ?? sha256.convert(data).toString();
-    db.execute('INSERT INTO fixed_page_font VALUES(?,?,?,?,?)', [
-      edition,
-      name,
-      hash,
-      boldName,
-      data,
-    ]);
+    db.execute(
+      'INSERT INTO fixed_page_font VALUES(?,?,?,?${legacyFonts ? ',?' : ''})',
+      [edition, name, hash, boldName, if (legacyFonts) data],
+    );
+    if (!legacyFonts) {
+      db.execute('INSERT OR IGNORE INTO fixed_page_font_data VALUES(?,?)', [
+        hash,
+        data,
+      ]);
+    }
     final row = db.select(
       'SELECT recipeJson FROM fixed_page_edition WHERE id=?',
       [edition],
@@ -114,7 +131,7 @@ class IntegratedPageFixture {
 
   /// בפורמט 2 כל ריצה מעוגנת לשורה 0 של מקורה, ונוספות ריצת רווח וריצה בלי מקור.
   Map<String, Object?> payload({
-    String volume = 'הלכות תשובה',
+    String volume = integratedTestVolume,
     String page = 'א',
     int format = 1,
   }) => {
@@ -170,6 +187,14 @@ class IntegratedPageFixture {
         },
   ];
 
+  static const sourceKeys = [
+    'bookId',
+    'title',
+    'firstLine',
+    'lastLine',
+    'contentSha256',
+  ];
+
   static Map<String, Object?> _coveredSource((int, String, String) source) => {
     'bookId': source.$1,
     'title': source.$2,
@@ -184,7 +209,7 @@ class IntegratedPageFixture {
 
   void page({
     String edition = 'rambam',
-    String volume = 'הלכות תשובה',
+    String volume = integratedTestVolume,
     String page = 'א',
     int ordinal = 0,
     int format = 1,
@@ -221,6 +246,7 @@ class IntegratedPageFixture {
   }
 
   IntegratedPageIndex get index => readIntegratedPageIndex(path)!;
+  Set<(int, String)> get sourceBooks => readIntegratedSourceBooks(path).books;
   DafPageRef get ref => index.pages.values.first.first;
   DafPage load(DafPageRef ref, {String? expectedHash}) => loadIntegratedPage(
     path,

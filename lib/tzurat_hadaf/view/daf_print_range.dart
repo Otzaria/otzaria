@@ -11,12 +11,14 @@ import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
 /// בוחר טווח ב-[pages]; כשהם חוצים מסכתות, כל קצה נבחר במסכת ובעמוד.
+/// [groupTitle] הוא השם המשותף של המסכתות שברשימה.
 Future<(int, int)?> showDafPrintRange(
   BuildContext context,
   List<DafPageRef> pages,
   int current, {
   String? Function(int)? labelForPage,
   String Function(String)? tractLabel,
+  String? groupTitle,
 }) {
   final tracts = <String, (int, int)>{};
   for (var i = 0; i < pages.length; i++) {
@@ -83,6 +85,7 @@ Future<(int, int)?> showDafPrintRange(
 
         return AppDialogFrame(
           title: 'טווח עמודים להדפסה',
+          subtitle: multiple ? groupTitle : null,
           icon: FluentIcons.print_24_regular,
           size: AppDialogSize.small,
           onConfirm: confirm,

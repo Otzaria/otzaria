@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
@@ -92,6 +93,8 @@ class DafSourceCoverage {
     return records;
   }
 
+  /// רשומות הריצות של עמוד מעוגן: עוגן — המקור שבטווחו השורה שלו, בלי עוגן — ללא מקור.
+  /// יעד ([DafRun.target]) אינו תלות: הוא אינו נבדק מול [sources].
   // חתימת העמוד כוללת את הטקסט ואת העוגנים; חתימות הריצות נגזרות מהטקסט המאומת.
   static List<DafCoveredRun> _anchoredRuns(
     DafPage page,
@@ -154,30 +157,57 @@ class DafSourceCoverage {
     return records;
   }
 
-  /// עמוד מעוגן במסד: ריצה עם טקסט נושאת `[srcIndex, firstWord, nWords]` או null מפורש,
-  /// וריצה ריקה או של U+0020 בלבד — בלי סיווג. [DafPage.fromJson] מאבד את שני אלה.
+  /// עמוד מעוגן במסד: ריצה עם טקסט נושאת עוגן או null מפורש, ואחריו אפשר יעד;
+  /// ריצה ריקה או של U+0020 בלבד — בלי סיווג. [DafPage.fromJson] אינו דוחה צורות אחרות.
+  /// עוגן: `[srcIndex, firstWord, nWords]`, או `[srcIndex, firstWord, nSource, nText]`
+  /// כשהדפוס שונה מהמקור (`nSource` 0: תוספת). יעד: אינדקס ב-`srcs`.
   static void requireAnchoredRuns(Map<String, dynamic> json) {
-    final srcs = json['srcs'];
+    final srcs = switch (json['srcs']) {
+      final List<dynamic> list => list,
+      _ => const <dynamic>[],
+    };
+    Object? address(int index) =>
+        index >= 0 && index < srcs.length ? srcs[index] : null;
+    bool isLine(int index) => switch (address(index)) {
+      {'title': final String title, 'lineIndex': final int line} =>
+        title.isNotEmpty && line >= 0,
+      _ => false,
+    };
+    // היעד מזוהה לפי שם הספר והכתובת; מספר השורה הוא רמז, ולכן אינו נדרש.
+    bool isTarget(int index) => switch (address(index)) {
+      {'title': final String title, 'ref': final String ref} =>
+        title.isNotEmpty && ref.isNotEmpty,
+      _ => false,
+    };
+    bool isAnchor(Object? anchor, int words) => switch (anchor) {
+      null => true,
+      [final int index, final int first, final int n] =>
+        first >= 0 && n > 0 && n == words && isLine(index),
+      [
+        final int index,
+        final int first,
+        final int nSource,
+        final int nText,
+      ] =>
+        first >= 0 &&
+            nSource >= 0 &&
+            nText > 0 &&
+            nText == words &&
+            isLine(index),
+      _ => false,
+    };
     for (final element in json['els'] as List) {
       for (final run in (element as Map)['runs'] as List) {
         final text = (run as List).first as String;
         final blank = text.codeUnits.every((unit) => unit == 0x20);
         final valid = switch (run) {
           [_, _] => blank,
-          [_, _, null] => !blank,
-          [_, _, [final int index, final int first, final int words]] =>
+          [_, _, final Object? anchor] =>
+            !blank && isAnchor(anchor, wordRanges(text).length),
+          [_, _, final Object? anchor, final int target] =>
             !blank &&
-                first >= 0 &&
-                words > 0 &&
-                words == wordRanges(text).length &&
-                index >= 0 &&
-                srcs is List &&
-                index < srcs.length &&
-                switch (srcs[index]) {
-                  {'title': final String title, 'lineIndex': final int line} =>
-                    title.isNotEmpty && line >= 0,
-                  _ => false,
-                },
+                isAnchor(anchor, wordRanges(text).length) &&
+                isTarget(target),
           _ => false,
         };
         if (!valid) throw StateError('Invalid anchored run');
@@ -517,6 +547,8 @@ Future<BookProtection> dafPageProtection(
 /// מצלם את הבחירה לפני await, כדי לאשר ולהעתיק בדיוק אותו טקסט.
 /// [loader] טוען את העמוד השמור: הבחירה נעשתה על המוצג, והאישור נעשה על השמור.
 /// [forPrint] בודק את מגבלת ההדפסה; לספר הבסיס נספרות רק שורותיו שלו.
+/// אותיות ציון (`mk`) אינן בטקסט המוחזר, אלא אם הבחירה כולה אותיות ציון. המגבלות
+/// והמקורות נבדקים על כל הבחירה.
 Future<DafCoveredText> coveredDafSelection(
   DafSelectionController selection,
   Future<DafPage> Function(int) loader,
@@ -544,21 +576,30 @@ Future<DafCoveredText> coveredDafSelection(
     // הטקסט נלקח מהעמודים שהבחירה רואה; העמוד השמור לבדיקת המקורות.
     shown[p] = await selection.loader(p);
   }
-  final snapshot = DafSelectionController(
-    length: selection.length,
-    loader: (i) async => shown[i]!,
-  );
-  try {
+  DafSelectionController select(Map<int, DafPage> pages) {
+    final copy = DafSelectionController(
+      length: selection.length,
+      loader: (i) async => pages[i]!,
+    );
     // Endpoints first: ranges uses logical ranks, not physical element indices.
-    snapshot.register(a.page, shown[a.page]!);
-    if (b.page != a.page) snapshot.register(b.page, shown[b.page]!);
+    copy.register(a.page, pages[a.page]!);
+    if (b.page != a.page) copy.register(b.page, pages[b.page]!);
     // בחירת עמוד שלם (Ctrl+A) כוללת את כל הזרמים; begin/extend נשארים בזרם אחד.
     if (wholePage case final page?) {
-      snapshot.selectPage(page);
+      copy.selectPage(page);
     } else {
-      snapshot.begin(a.page, a.element, a.offset);
-      snapshot.extend(b.page, b.element, b.offset);
+      copy.begin(a.page, a.element, a.offset);
+      copy.extend(b.page, b.element, b.offset);
     }
+    return copy;
+  }
+
+  final snapshot = select(shown);
+  final unmarked = select({
+    for (final MapEntry(:key, :value) in shown.entries)
+      key: maskDafMarks(value),
+  });
+  try {
     for (var p = a.page; p <= b.page; p++) {
       final page = shown[p]!;
       snapshot.register(p, page);
@@ -582,7 +623,8 @@ Future<DafCoveredText> coveredDafSelection(
         selectedBookSegments: baseLines,
       );
     }
-    final text = await snapshot.selectedText();
+    final plain = withoutMaskedMarks(await unmarked.selectedText());
+    final text = plain.isEmpty ? await snapshot.selectedText() : plain;
     policy.assertCurrentLibrary();
     return (
       text: text,
@@ -591,6 +633,7 @@ Future<DafCoveredText> coveredDafSelection(
     );
   } finally {
     snapshot.dispose();
+    unmarked.dispose();
   }
 }
 

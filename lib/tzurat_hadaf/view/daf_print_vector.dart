@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -169,6 +170,11 @@ bool _isIgnorable(int c) =>
     (c >= 0xFE00 && c <= 0xFE0F) ||
     c == 0xFEFF;
 
+/// תכונות ה-OpenType של הקטע בתחביר המעצב, כדי שהמודפס יבחר אותן צורות אות.
+String? _shaperFeatures(List<FontFeature> features) => features.isEmpty
+    ? null
+    : [for (final f in features) '${f.feature}=${f.value}'].join(',');
+
 bool _covers(ShapedRun run) {
   for (var i = 0; i < run.glyphCount; i++) {
     if (run.glyphId(i) == 0) return false;
@@ -221,11 +227,13 @@ class _LinePlan {
 class DafVectorPagePlan {
   DafVectorPagePlan._(DafLayoutExport export, this._lines, this._diagrams)
     : size = export.size,
-      _tiles = [for (final frame in export.frames) ...frame.tiles];
+      _tiles = [for (final frame in export.frames) ...frame.tiles],
+      _rules = [for (final rule in export.rules) rule.rect];
   final Size size;
   final List<DafFrameTile> _tiles;
   final List<_LinePlan> _lines;
   final List<(Rect, PdfImage)> _diagrams;
+  final List<Rect> _rules;
 }
 
 class _Unit {
@@ -250,11 +258,16 @@ Future<DafVectorPagePlan> planDafVectorPage(
         throw DafVectorUnavailable('font family ${run.fontFamily}');
       }
       final face = _pickWeight(faces, run.fontWeight.value);
+      final features = _shaperFeatures(run.fontFeatures);
       final rise = run.rise;
       (_Face, double, double, bool)? last;
       for (final segment in _segments(run)) {
         final rtl = ShapedTextLayout.strongDirection(segment.text) ?? true;
-        final shaped = face.shaper.shape(segment.text, rtl: rtl);
+        final shaped = face.shaper.shape(
+          segment.text,
+          rtl: rtl,
+          features: features,
+        );
         for (final unit in _units(run, segment, shaped)) {
           final text = segment.text.substring(
             unit.start - segment.start,
@@ -319,7 +332,11 @@ Future<(_Face, ShapedRun)?> _fallback(
     final faces = await fonts._family(family);
     if (faces == null) continue;
     final face = _pickWeight(faces, run.fontWeight.value);
-    final shaped = face.shaper.shape(text, rtl: rtl);
+    final shaped = face.shaper.shape(
+      text,
+      rtl: rtl,
+      features: _shaperFeatures(run.fontFeatures),
+    );
     if (shaped.isNotEmpty && _covers(shaped)) {
       return (face, shaped);
     }
@@ -414,6 +431,16 @@ void paintDafVectorPage(
       rect.width * k,
       rect.height * k,
     );
+  }
+  for (final rect in plan._rules) {
+    canvas
+      ..drawRect(
+        target.x + rect.left * k,
+        top - rect.bottom * k,
+        rect.width * k,
+        rect.height * k,
+      )
+      ..fillPath();
   }
   for (final line in plan._lines) {
     if (line.glyphs.isEmpty) continue;

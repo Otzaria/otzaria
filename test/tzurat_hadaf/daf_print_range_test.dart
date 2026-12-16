@@ -109,6 +109,35 @@ void main() {
     expect(result, (2, 4));
   });
 
+  testWidgets('a group title heads the tractate choice only', (tester) async {
+    for (final (shown, title) in [
+      (pages, true),
+      (pages.sublist(0, 2), false),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => showDafPrintRange(
+                  context,
+                  shown,
+                  0,
+                  groupTitle: 'תלמוד בבלי',
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('תלמוד בבלי'), title ? findsOneWidget : findsNothing);
+    }
+  });
+
   testWidgets('one tractate shows no tractate choice', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

@@ -26,6 +26,43 @@ List<File> _fixtures() => [
       ),
 ];
 
+/// עמוד שבו `faces` קובע גופן, מידה ותכונות: ss01 מחליף את צורת הלמ"ד.
+DafPage _facesPage() => DafPage.fromJson({
+  'v': 1,
+  'tract': 'T',
+  'page': 'faces',
+  'w': 600,
+  'h': 300,
+  'boldEm': 1.0,
+  'leadEm': 1.0,
+  'faces': {
+    'label': {'font': 'OTVilna-Bold', 'size': 0.96544},
+    'closing': {
+      'font': 'OTVilna-Bold',
+      'size': 0.862,
+      'features': {'ss01': 1},
+    },
+  },
+  'fonts': {'square': 'OTVilna-Regular', 'title': 'label'},
+  'els': [
+    for (final (i, face) in [null, 'label', 'closing'].indexed)
+      {
+        'c': ['line', 'g'],
+        'r': 10,
+        't': 10 + 30 * i,
+        'w': 80,
+        'h': 15,
+        'fs': 8,
+        'dw': 80,
+        'df': 1.0,
+        if (face != null) 'fonts': {'square': face},
+        'runs': [
+          ['ללל ללל ללל ללל', <String>[]],
+        ],
+      },
+  ],
+});
+
 Uint8List _inkOfRgba(Uint8List rgba) {
   final out = Uint8List(rgba.length ~/ 4);
   for (var i = 0; i < out.length; i++) {
@@ -124,8 +161,14 @@ void main() {
     await temp.delete(recursive: true);
   });
 
-  for (final file in _fixtures()) {
-    final name = file.uri.pathSegments.last;
+  for (final (name, load) in [
+    for (final file in _fixtures())
+      (
+        file.uri.pathSegments.last,
+        () => DafPage.fromJsonBytes(file.readAsBytesSync()),
+      ),
+    ('page faces', _facesPage),
+  ]) {
     testWidgets('$name: vector text matches the reader drawing', (t) async {
       await t.runAsync(() async {
         final set = await TalmudDafFontLoader.load();
@@ -136,7 +179,7 @@ void main() {
           ink: const Color(0xff000000),
         );
         final page = DafPreparedPage.prepare(
-          DafPage.fromJsonBytes(file.readAsBytesSync()),
+          load(),
           style: style,
         );
         final export = page.exportLayout();

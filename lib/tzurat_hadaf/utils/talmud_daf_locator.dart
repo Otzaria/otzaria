@@ -48,7 +48,11 @@ Future<TalmudDafLocation?> locateTalmudDaf(
     if (coverage != null) {
       final index = indexed.sourceIndex;
       final entries = index?.forBook(book) ?? const <FixedPageSourceEntry>[];
-      final nearest = nearestFixedPageSource(entries, textIndex);
+      // מקום שנשמר נשאר במהדורה שלו גם כשהספר אינו ראשי בה.
+      final nearest = nearestFixedPageSource(
+        index?.openingsOf(book) ?? const [],
+        textIndex,
+      );
       if (nearest != null) {
         // שורה שנמשכת על כמה עמודים: העמוד שנבחר, או לפי המקום בתוך השורה.
         final byPage = <(String, String), FixedPageSourceEntry>{};

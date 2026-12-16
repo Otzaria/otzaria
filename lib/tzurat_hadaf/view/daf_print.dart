@@ -24,20 +24,24 @@ import 'daf_print_vector.dart';
 /// משנה את העמוד לפני ההדפסה (למשל פרופיל תצוגת טקסט); ברירת המחדל: כמות שהוא.
 typedef DafPageTransform = FutureOr<DafPage> Function(DafPage page);
 
-/// הגיליונות של [selected]. עם [pages] כל מסכת נחלקת לכפולות משלה.
+/// הגיליונות של [selected]. עם [pages] כל מסכת נחלקת לכפולות משלה, והראשונה
+/// בה נפתחת בצד שלפי [firstSide].
 List<List<int?>> dafPrintSheets(
   List<int> selected,
   int length,
   DafBookLayout layout, {
   List<DafPageRef>? pages,
+  DafFirstSide Function(String tract)? firstSide,
 }) {
   final wanted = selected.toSet();
   final result = <List<int?>>[];
   final seen = <String>{};
   for (final i in selected) {
     var first = 0, count = length;
+    var side = DafFirstSide.left;
     if (pages != null) {
       final tract = pages[i].tract;
+      side = firstSide?.call(tract) ?? side;
       while (first < i && pages[first].tract != tract) {
         first++;
       }
@@ -50,7 +54,7 @@ List<List<int?>> dafPrintSheets(
         count++;
       }
     }
-    final spread = dafSpread(i - first, count, layout)
+    final spread = dafSpread(i - first, count, layout, firstSide: side)
         .map((p) => p == null || !wanted.contains(p + first) ? null : p + first)
         .toList();
     if (seen.add(spread.join(','))) result.add(spread);
@@ -186,12 +190,15 @@ int debugLivePreparedPages = 0;
 
 /// PDF של העמודים [selected]: טקסט וקטורי בגופני הקורא, וכל עמוד שאינו ניתן
 /// לשרטוט כזה — כתמונה. [transformPage] משנה עמוד שנטען לפני השרטוט.
+/// [styleFor] נותן את הסגנון של כל עמוד כשהטווח חוצה מהדורות; בלעדיו [style].
 Future<Uint8List> buildDafPrintPdf({
   required List<DafPageRef> pages,
   required List<int> selected,
   required DafPageLoader loader,
   required DafStyle style,
   required DafBookLayout layout,
+  DafFirstSide Function(String tract)? firstSide,
+  Future<DafStyle> Function(DafPageRef page)? styleFor,
   required PdfPageFormat format,
   double dpi = 300,
   double pageMargin = 0,
@@ -228,7 +235,13 @@ Future<Uint8List> buildDafPrintPdf({
   final fonts = DafVectorFonts(doc.document, resolve: resolveFaces);
   var fallbackLogged = false;
   try {
-    final sheets = dafPrintSheets(selected, pages.length, layout, pages: pages);
+    final sheets = dafPrintSheets(
+      selected,
+      pages.length,
+      layout,
+      pages: pages,
+      firstSide: firstSide,
+    );
     final paperStyle = _paperStyle(style);
     for (var sheetIndex = 0; sheetIndex < sheets.length; sheetIndex++) {
       final sheet = sheets[sheetIndex];
@@ -252,7 +265,11 @@ Future<Uint8List> buildDafPrintPdf({
         checkCancelled();
         if (transformPage != null) data = await transformPage(data);
         checkCancelled();
-        final prepared = DafPreparedPage.prepare(data, style: paperStyle);
+        final pageStyle = styleFor == null
+            ? paperStyle
+            : _paperStyle(await styleFor(pages[i]));
+        checkCancelled();
+        final prepared = DafPreparedPage.prepare(data, style: pageStyle);
         debugLivePreparedPages++;
         try {
           DafVectorPagePlan? plan;

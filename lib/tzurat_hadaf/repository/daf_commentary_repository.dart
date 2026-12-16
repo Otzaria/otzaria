@@ -1,6 +1,7 @@
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/migration/models/book.dart' as db show Book;
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
@@ -13,6 +14,9 @@ import 'daf_selection_sources.dart';
 import 'daf_source_coverage.dart';
 
 typedef DafResolvedSource = ({TextBook book, int line});
+
+/// ספר היעד של ריצה; [line] null כשהכתובת אינה בו, או שהיא בו יותר מפעם אחת.
+typedef DafResolvedTarget = ({TextBook book, int? line});
 typedef DafExactLinkLoader = Future<List<Link>> Function(
   TextBook book,
   int first,
@@ -21,6 +25,10 @@ typedef DafExactLinkLoader = Future<List<Link>> Function(
 
 typedef DafSourceResolver = Future<DafResolvedSource?> Function(
   DafTextSource source,
+);
+
+typedef DafTargetResolver = Future<DafResolvedTarget?> Function(
+  DafTextSource target,
 );
 
 /// טוען מפרשים דרך שירות הספרים הרגיל; מקור קטע מאומת לפי כתובתו המדויקת.
@@ -95,18 +103,49 @@ class DafCommentaryRepository {
         !identical(SqliteDataProvider.instance.repository, repo)) {
       return null;
     }
-    return (
-      book: TextBook(
-        id: record.id,
-        title: record.title,
-        categoryId: record.categoryId,
-        fileType: record.fileType,
-        filePath: record.filePath,
-        externalLibraryId: record.externalLibraryId,
-        source: BookSource.official,
-      ),
-      line: line,
+    return (book: _officialBook(record), line: line);
+  }
+
+  static TextBook _officialBook(db.Book record) => TextBook(
+    id: record.id,
+    title: record.title,
+    categoryId: record.categoryId,
+    fileType: record.fileType,
+    filePath: record.filePath,
+    externalLibraryId: record.externalLibraryId,
+    source: BookSource.official,
+  );
+
+  /// היעד של ריצה לפי שם הספר והכתובת; `lineIndex` הוא רמז בלבד. כתובת שאינה
+  /// נמצאת במדויק מחזירה את הספר לבדו; null כשאין ספר אחד בשם הזה.
+  static Future<DafResolvedTarget?> resolveOfficialTarget(
+    DafTextSource target, {
+    SeforimRepository? officialRepository,
+  }) async {
+    final repo = officialRepository ?? SqliteDataProvider.instance.repository;
+    final title = target.title;
+    if (repo == null || title == null || title.isEmpty) return null;
+    final assertVersion = await repo.captureDataVersion();
+    DafResolvedTarget? found = await resolveOfficialSource(
+      target,
+      officialRepository: repo,
     );
+    if (found == null) {
+      final books = (await repo.database.database).select(
+        'SELECT id FROM book WHERE title=? LIMIT 2',
+        [title],
+      );
+      if (books.length != 1) return null;
+      final record = await repo.getBook(books.single['id'] as int);
+      if (record == null || record.title != title) return null;
+      found = (book: _officialBook(record), line: null);
+    }
+    assertVersion();
+    if (officialRepository == null &&
+        !identical(SqliteDataProvider.instance.repository, repo)) {
+      return null;
+    }
+    return found;
   }
 
   static Future<List<Link>> loadOfficialExact(

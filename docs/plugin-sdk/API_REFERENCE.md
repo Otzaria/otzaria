@@ -3085,7 +3085,8 @@ const { data } = await Otzaria.call('reader.getFixedPageInfo');
 
 אינו נכשל כשאין צורת דף: `available` אומר שיש לספר צורת דף, `active` שהיא
 מוצגת, ו-`ready` שהכרך נפתח ושאר המתודות זמינות. `edition.id` ו-`edition.name` הם
-`null` במסד עמודים עצמאי.
+`null` במסד עמודים עצמאי. כשכמה מהדורות מוצגות כאחת, `name` הוא שם הקבוצה ו-`id`
+נשאר מזהה המהדורה שנפתחה.
 
 ### `reader.getFixedPagePages`
 **הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
@@ -3145,16 +3146,22 @@ const { data } = await Otzaria.call('reader.getFixedPageLayout', {
 | `page`, `edition` | העמוד והמהדורה, כמו ב-`getFixedPageInfo` |
 | `size` | `{ width, height }` של העמוד |
 | `sources` | מקורות העמוד: `{ index, ref, title, lineIndex }` |
-| `elements[]` | שורה, כותרת או כותרת עליונה שצוירה: `element` (מיקום בעמוד), `kind` (`g`/`r`/`t`/`mg`), `stream` (הזרם הלוגי, שלפיו הטקסט נמשך משורה לשורה), `streamOrder`, `commentaryKind`, `header`, `classes`, `bounds`, `baseline`, `scaleX`, `runs` |
+| `elements[]` | שורה, כותרת או כותרת עליונה שצוירה: `element` (מיקום בעמוד), `row` (מספר השורה בכותרת שנשברת לכמה שורות, אחרת 0), `kind` (`g`/`r`/`t`/`mg`), `stream` (הזרם הלוגי, שלפיו הטקסט נמשך משורה לשורה), `streamOrder`, `commentaryKind`, `header`, `classes`, `bounds`, `baseline`, `scaleX`, `runs` |
 | `runs[]` | `run`, `rect` (המלבן של הריצה בשורה), `start`/`end` (טווח UTF-16 בטקסט האלמנט), `text`, `textWithheld`, `withheldReason`, `font` (`role`, `family`, `size`, `bold`), `isMark` (סימן הפניה מוגבה), `baseline`, `rise`, `source`, `words` ו-`clusters` |
 | `frames[]`, `diagrams[]` | מסגרות פתיחת המסכת ותרשימים: `{ element, rect }`; לתרשים גם `altText` ו-`textWithheld` |
+| `rules[]` | קווים מפרידים: `{ element, rect }` |
 | `text` | `{ available, withheldReason, partial }` לעמוד כולו |
+
+כותרת בכמה שורות נמסרת כרשומה לכל שורה, עם אותו `element`. ריצה שנמשכת לשורה
+הבאה מופיעה בשתיהן, בכל אחת עם חלקה: `text`, `start`/`end`, התיבות והעוגן.
 
 **עוגן מקור** (`run.source`): `{ sourceIndex, ref, title, lineIndex, wordStart, wordEnd, bookId, bookTitle }`.
 `lineIndex` מבוסס-0 בספר המקור, והמילים `[wordStart, wordEnd)` נספרות לפי חוזה
 הספירה של DAF-FORMAT (כפי ש-`wordRanges` של החבילה סופר): השורה
 השמורה בלי תגיות (תגית בלוק נחשבת רווח), אחרי פענוח ישויות HTML, וכל רצף בלי
-רווח (`\s` של RegExp) הוא מילה. `bookId`
+רווח (`\s` של RegExp) הוא מילה. כשהדפוס שונה מהמקור הטווח הוא כל מילות המקור
+שהריצה מחליפה, ומספרן אינו בהכרח מספר המילים המודפסות; `wordStart` השווה
+ל-`wordEnd` הוא תוספת של הדפוס לפני המילה הזאת. `bookId`
 ו-`bookTitle` הם הספר הרשמי שהמיפוי המאושר של העמוד מצביע עליו. סימני הפניה
 (`isMark`) אין להם עוגן.
 

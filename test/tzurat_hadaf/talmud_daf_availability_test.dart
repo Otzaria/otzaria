@@ -1,12 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
@@ -59,6 +63,39 @@ void main() {
         offered,
         reason: '$version',
       );
+    }
+  });
+  test('a malformed edition is logged once and hides no other', () async {
+    AppPaths.debugOverrideDataRootPath(fixture.directory.path);
+    addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
+    DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
+    addTearDown(() => DafOutputPolicy.debugResolve = null);
+    fixture.edition('bad-recipe', volume: 'א');
+    fixture.edition('bad-order', volume: 'ב');
+    fixture.edition('bad-coverage', volume: 'ג');
+    fixture.db.execute(
+      "UPDATE fixed_page_edition SET recipeJson='{oops' WHERE id='bad-recipe'",
+    );
+    fixture.db.execute(
+      "UPDATE fixed_page_page SET ordinal=1 WHERE editionId='bad-order'",
+    );
+    fixture.db.execute(
+      "UPDATE fixed_page_page SET coverageJson='[{}]' WHERE editionId='bad-coverage'",
+    );
+    final source = integratedTestSources.first;
+    final candidate = book(source.$1, source.$2);
+    for (var i = 0; i < 2; i++) {
+      TalmudDafAvailability.invalidate();
+      await TalmudDafAvailability.ensureLoaded();
+      expect(TalmudDafAvailability.supports(candidate), isTrue);
+      expect(await TalmudDafAvailability.canOpen(candidate, const []), isTrue);
+    }
+    await ErrorLogFile.flushPending();
+    final log = ErrorLogFile.resolveFile().readAsStringSync();
+    int count(String text) => text.allMatches(log).length;
+    expect(count('invalid edition hidden'), 3);
+    for (final edition in ['bad-recipe', 'bad-order', 'bad-coverage']) {
+      expect(count(edition), 1, reason: edition);
     }
   });
   test('daf yomi opens the text when the fixed page can show it', () async {

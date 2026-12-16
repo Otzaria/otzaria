@@ -210,6 +210,63 @@ void main() {
     });
   });
 
+  testWidgets('a vector page draws the separator line', (t) async {
+    await t.runAsync(() async {
+      final json = _diagramPage('א', 'ב-א')
+        ..['v'] = 1
+        ..['els'] = [
+          {
+            'c': ['rule'],
+            'r': 20,
+            't': 40,
+            'w': 60,
+            'h': 2,
+            'runs': <Object>[],
+          },
+        ];
+      final pdf = await buildDafPrintPdf(
+        pages: [const DafPageRef('א', 'ב-א')],
+        selected: [0],
+        loader: (_) async => DafPage.fromJson(json),
+        style: await _style(),
+        layout: DafBookLayout.single,
+        format: const PdfPageFormat(200, 200),
+        pageMargin: 0,
+        header: false,
+        onRasterFallback: (_, _) => fail('drawn as an image'),
+      );
+      final doc = await rx.PdfDocument.openData(pdf);
+      try {
+        const size = 200;
+        final image = (await doc.pages.single.render(
+          width: size,
+          height: size,
+          fullWidth: size.toDouble(),
+          fullHeight: size.toDouble(),
+          backgroundColor: 0xffffffff,
+        ))!;
+        final xs = <int>[], ys = <int>[];
+        for (var y = 0; y < size; y++) {
+          for (var x = 0; x < size; x++) {
+            if (image.pixels[(y * size + x) * 4] < 128) {
+              xs.add(x);
+              ys.add(y);
+            }
+          }
+        }
+        image.dispose();
+        expect(xs, isNotEmpty);
+        xs.sort();
+        // 60 אחוזי רוחב וב-20 אחוז מימין, כמו בעמוד.
+        expect(xs.first, closeTo(40, 8));
+        expect(xs.last, closeTo(160, 8));
+        expect(ys.last - ys.first, lessThan(8));
+      } finally {
+        await doc.dispose();
+      }
+    });
+  });
+
   testWidgets('a page plan does not keep the full export', (t) async {
     await t.runAsync(() async {
       final page = DafPage.fromJsonBytes(_fixture.readAsBytesSync());
@@ -465,6 +522,58 @@ void main() {
     ]);
     expect(dafPrintSheetHeader([pages[0], pages[1]]), 'א · דף ב. – דף ב:');
     expect(dafPrintSheetHeader([pages[2], pages[3]]), 'א דף ג. – ב דף ב.');
+  });
+
+  test('each tractate opens its spreads on its own first side', () {
+    final pages = [
+      DafPageRef('א', 'ב-א'),
+      DafPageRef('א', 'ב-ב'),
+      DafPageRef('א', 'ג-א'),
+      DafPageRef('ב', 'כה-ב'),
+      DafPageRef('ב', 'כו-א'),
+      DafPageRef('ב', 'כו-ב'),
+    ];
+    List<List<int?>> sheets(DafBookLayout layout) => dafPrintSheets(
+      [0, 1, 2, 3, 4, 5],
+      6,
+      layout,
+      pages: pages,
+      firstSide: (tract) =>
+          tract == 'ב' ? DafFirstSide.right : DafFirstSide.left,
+    );
+    expect(sheets(DafBookLayout.cover), [
+      [null, 0],
+      [1, 2],
+      [3, 4],
+      [5, null],
+    ]);
+    expect(sheets(DafBookLayout.pairs), [
+      [0, 1],
+      [2, null],
+      [3, 4],
+      [5, null],
+    ]);
+  });
+
+  testWidgets('each page is printed in the style of its edition', (t) async {
+    await t.runAsync(() async {
+      final page = DafPage.fromJsonBytes(_fixture.readAsBytesSync());
+      final style = await _style();
+      final asked = <String>[];
+      await buildDafPrintPdf(
+        pages: [DafPageRef('א', page.page), DafPageRef('ב', page.page)],
+        selected: [0, 1],
+        loader: (_) async => page,
+        style: style,
+        styleFor: (ref) async {
+          asked.add(ref.tract);
+          return style;
+        },
+        layout: DafBookLayout.single,
+        format: PdfPageFormat.a4,
+      );
+      expect(asked, ['א', 'ב']);
+    });
   });
 
   test('the PDF cache reuses bytes only while key, source, '
