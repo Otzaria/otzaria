@@ -151,8 +151,7 @@
       ],
       "lib/pdf_book/view/pdf_scrollbar.dart": [
         {"scope":"_PdfHorizontalScrollbarState.build","fp":"bf6b9a9e","n":1},
-        {"scope":"_PdfScrollbarState.build","fp":"bf6b9a9e","n":1},
-        {"scope":"_PdfScrollbarState.build","fp":"d5191e04","n":1}
+        {"scope":"_PdfScrollbarState.build","fp":"bf6b9a9e","n":1}
       ],
       "lib/personal_notes/view/personal_notes_screen.dart": [
         {"scope":"_PersonalNotesManagerScreenState._buildMissingNotesTile","fp":"11d75f92","n":1}
