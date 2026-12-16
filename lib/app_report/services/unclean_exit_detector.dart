@@ -83,7 +83,7 @@ enum CrashIncidentKind { crash, hang }
 /// קריסה של ההפעלה הקודמת: הנעילה שנשארה, הראיות והחתימה.
 class CrashCandidate {
   const CrashCandidate({
-    required SessionLock this.previousSession,
+    required this.previousSession,
     required this.entries,
     required this.signature,
     required this.hasStartupStall,
@@ -93,6 +93,7 @@ class CrashCandidate {
     this.kind = CrashIncidentKind.crash,
     this.details,
     this.duringExit = false,
+    this.requiresManualConfirmation = false,
   }) : hangDuration = null,
        occurredInPreviousRun = true;
 
@@ -107,6 +108,7 @@ class CrashCandidate {
     this.occurredInPreviousRun = false,
   }) : kind = CrashIncidentKind.hang,
        duringExit = false,
+       requiresManualConfirmation = false,
        hasStartupStall = false,
        hasMinidump = false,
        minidump = null,
@@ -127,8 +129,11 @@ class CrashCandidate {
 
   final String? details;
 
-  /// null בתקיעה שזוהתה בהפעלה הנוכחית.
+  /// נעילת ההפעלה הקודמת, כשתהליך המקור מזוהה.
   final SessionLock? previousSession;
+
+  /// דורש אישור כשראיה יכולה להשתייך גם לבניית מפתח וגם להפעלה אחרת.
+  final bool requiresManualConfirmation;
 
   /// רשומות errors.txt מאז תחילת ההפעלה הקודמת, מהישנה לחדשה.
   final List<ErrorLogBlock> entries;
@@ -350,19 +355,32 @@ class UncleanExitDetector {
         ? null
         : await readMinidumpSignature(newestDump);
     final latestEvidence = evidence.lastOrNull;
-    var incidentSession = previous;
-    if (latestEvidence != null && latestEvidence.isNativeCrash) {
-      final crashPid = latestEvidence.nativeCrashPid;
-      for (final session in dead) {
-        if (session.pid == crashPid &&
-            !session.startedAt.isAfter(latestEvidence.timestamp!) &&
-            !session.startedAt.isBefore(incidentSession.startedAt)) {
-          incidentSession = session;
-        }
-      }
-    }
+    final evidenceTime = latestEvidence?.timestamp;
+    final possibleSessions = evidenceTime == null
+        ? dead
+        : dead.where((session) => !session.startedAt.isAfter(evidenceTime));
+    final crashPid = latestEvidence != null && latestEvidence.isNativeCrash
+        ? latestEvidence.nativeCrashPid
+        : null;
+    final incidentSession = possibleSessions
+        .where((session) => session.pid == crashPid)
+        .fold<SessionLock?>(
+          null,
+          (latest, session) =>
+              latest == null || session.startedAt.isAfter(latest.startedAt)
+              ? session
+              : latest,
+        );
+    // זמן הרשומה יכול לפסול נעילה מאוחרת יותר, אבל אינו מזהה את התהליך.
+    final requiresManualConfirmation =
+        incidentSession == null &&
+        possibleSessions.any((session) => session.developmentBuild == true) &&
+        possibleSessions.any((session) => session.developmentBuild != true);
     return CrashCandidate(
-      previousSession: incidentSession,
+      previousSession: requiresManualConfirmation
+          ? null
+          : incidentSession ?? previous,
+      requiresManualConfirmation: requiresManualConfirmation,
       entries: blocks,
       signature: latestEvidence?.signature ?? dumpSignature,
       hasStartupStall: hasStall,

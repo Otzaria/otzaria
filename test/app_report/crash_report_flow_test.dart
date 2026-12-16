@@ -146,6 +146,21 @@ void main() {
     expect(service.sent, hasLength(1));
   });
 
+  test('ראיה שיכולה להיות מבניית מפתח דורשת אישור גם בהפצה', () async {
+    final service = FakeAppReportService();
+    const ambiguous = CrashCandidate(
+      previousSession: null,
+      requiresManualConfirmation: true,
+      entries: [],
+      signature: signature,
+      hasStartupStall: false,
+      hasMinidump: false,
+    );
+    final handler = flow(mode: AppCrashReportMode.always, service: service);
+    expect(await handler.handle(ambiguous), CrashReportOutcome.prompted);
+    expect(service.sent, isEmpty);
+  });
+
   test('always: שולח auto_crash עם המייל השמור, ורושם במגבלה', () async {
     final service = FakeAppReportService();
     final outcome = await flow(

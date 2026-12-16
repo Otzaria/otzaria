@@ -30,7 +30,7 @@ abstract class CrashReportDecision {
     required CrashCandidate? candidate,
     required bool throttleAllows,
     bool isPortable = false,
-    bool isDevelopmentBuild = false,
+    bool requiresManualConfirmation = false,
   }) {
     if (candidate == null || mode == AppCrashReportMode.never) {
       return CrashReportAction.none;
@@ -38,8 +38,7 @@ abstract class CrashReportDecision {
     if (isPortable && isLikelySlowDrive(candidate)) {
       return CrashReportAction.suggestFasterDrive;
     }
-    // בנייה של מפתח לא נשלחת בלי אישור: החלון מבהיר שזו בנייה מקומית.
-    if (mode == AppCrashReportMode.always && !isDevelopmentBuild) {
+    if (mode == AppCrashReportMode.always && !requiresManualConfirmation) {
       return throttleAllows
           ? CrashReportAction.sendAutomatically
           : CrashReportAction.none;

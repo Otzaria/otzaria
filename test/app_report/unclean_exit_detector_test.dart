@@ -837,6 +837,31 @@ void main() {
           );
           expect(candidate.previousSession!.pid, 1500);
           expect(candidate.previousSession!.developmentBuild, developmentBuild);
+          expect(candidate.requiresManualConfirmation, isFalse);
+        },
+      );
+    }
+
+    for (final afterDevStarts in [true, false]) {
+      test(
+        'מקור קריסת Dart ללא PID (אחרי בניית מפתח: $afterDevStarts)',
+        () async {
+          final later = previousStart.add(const Duration(hours: 2));
+          writeLock(developmentBuild: false);
+          writeStartupLock(1500, later, developmentBuild: true);
+          writeErrors(
+            entry(
+              'Unhandled Error',
+              (afterDevStarts ? later : previousStart).add(
+                const Duration(seconds: 1),
+              ),
+              body: 'Exception: StateError: failure',
+            ),
+          );
+          final candidate = (await detector().detectPreviousCrash())!;
+          expect(candidate.signature!.exceptionType, 'StateError');
+          expect(candidate.previousSession?.pid, afterDevStarts ? null : 1000);
+          expect(candidate.requiresManualConfirmation, afterDevStarts);
         },
       );
     }

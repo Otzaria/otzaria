@@ -61,7 +61,7 @@ void main() {
           mode: AppCrashReportMode.always,
           candidate: _candidate(),
           throttleAllows: throttleAllows,
-          isDevelopmentBuild: true,
+          requiresManualConfirmation: true,
         ),
         CrashReportAction.prompt,
       );
@@ -71,7 +71,7 @@ void main() {
         mode: AppCrashReportMode.never,
         candidate: _candidate(),
         throttleAllows: true,
-        isDevelopmentBuild: true,
+        requiresManualConfirmation: true,
       ),
       CrashReportAction.none,
     );

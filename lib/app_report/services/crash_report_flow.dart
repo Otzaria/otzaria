@@ -92,15 +92,23 @@ class CrashReportFlow {
   static Future<void> _automaticReportTail = Future.value();
 
   Future<CrashReportOutcome> handle(CrashCandidate candidate) {
-    final isDevelopmentBuild =
+    final requiresManualConfirmation =
         _isDevelopmentBuild() ||
-        candidate.previousSession?.developmentBuild == true;
-    if (isDevelopmentBuild || _readMode() != AppCrashReportMode.always) {
-      return _handle(candidate, isDevelopmentBuild: isDevelopmentBuild);
+        candidate.previousSession?.developmentBuild == true ||
+        candidate.requiresManualConfirmation;
+    if (requiresManualConfirmation ||
+        _readMode() != AppCrashReportMode.always) {
+      return _handle(
+        candidate,
+        requiresManualConfirmation: requiresManualConfirmation,
+      );
     }
     // המכסה משותפת לכל המופעים; הבדיקה, השליחה והרישום חייבים לרוץ יחד.
     final next = _automaticReportTail.then(
-      (_) => _handle(candidate, isDevelopmentBuild: isDevelopmentBuild),
+      (_) => _handle(
+        candidate,
+        requiresManualConfirmation: requiresManualConfirmation,
+      ),
     );
     _automaticReportTail = next.then<void>(
       (_) {},
@@ -111,14 +119,14 @@ class CrashReportFlow {
 
   Future<CrashReportOutcome> _handle(
     CrashCandidate candidate, {
-    required bool isDevelopmentBuild,
+    required bool requiresManualConfirmation,
   }) async {
     final mode = _readMode();
     final version = appVersion ?? ErrorLogFile.appVersion;
     final throttleKey = CrashReportDecision.throttleKeyFor(candidate);
     final throttleAllows =
         mode != AppCrashReportMode.always ||
-        isDevelopmentBuild ||
+        requiresManualConfirmation ||
         await _throttle.canReport(
           signatureHash: throttleKey,
           appVersion: version,
@@ -129,7 +137,7 @@ class CrashReportFlow {
       candidate: candidate,
       throttleAllows: throttleAllows,
       isPortable: _isPortable(),
-      isDevelopmentBuild: isDevelopmentBuild,
+      requiresManualConfirmation: requiresManualConfirmation,
     )) {
       case CrashReportAction.none:
         return mode == AppCrashReportMode.always
