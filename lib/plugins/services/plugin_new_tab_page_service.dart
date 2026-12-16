@@ -54,18 +54,9 @@ class PluginNewTabPageService {
       repository,
       allowPreviouslyDenied: false,
       expectedOwner: owner,
+      newTab: newTab,
     );
-    if (granted) {
-      if (newTab != null) {
-        await repository.setKV(
-          pluginId,
-          PluginNewTabPageRegistry.namespace,
-          'newTab',
-          newTab.toString(),
-        );
-      }
-      return true;
-    }
+    if (granted) return true;
     final currentOwner = await ownerId(repository);
     if (currentOwner != null &&
         currentOwner != pluginId &&
@@ -123,12 +114,14 @@ class PluginNewTabPageService {
     PluginRegistryRepository repository, {
     bool allowPreviouslyDenied = true,
     required String? expectedOwner,
+    bool? newTab,
   }) async {
     if (!await _authorized(pluginId, repository)) return false;
     return repository.grantNewTabPage(
       pluginId,
       allowPreviouslyDenied: allowPreviouslyDenied,
       expectedOwner: expectedOwner,
+      newTab: newTab,
       onGranted: () {
         if (_registry.activePluginId == pluginId) return;
         _registry.selectOwner(pluginId);

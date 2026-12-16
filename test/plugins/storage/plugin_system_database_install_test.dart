@@ -454,6 +454,51 @@ void main() {
       );
     });
 
+    test('כשל בשמירת מצב הפלוס מחזיר גם את הבעלות', () async {
+      PluginSystemDatabase.applyPluginInstall(
+        db,
+        _plugin(
+          version: '1.0.0',
+          permissions: const ['navigation.write'],
+        ).copyWith(pluginId: 'a'),
+        const {'navigation.write': true},
+      );
+      db.execute('''
+        CREATE TABLE plugin_kv_store (
+          plugin_id TEXT, namespace TEXT, key TEXT, value_json TEXT,
+          updated_at TEXT, PRIMARY KEY (plugin_id, namespace, key)
+        )
+      ''');
+      db.execute('''
+        CREATE TRIGGER reject_new_tab_preference BEFORE INSERT ON plugin_kv_store
+        BEGIN SELECT RAISE(ABORT, 'תקלת כתיבה'); END
+      ''');
+      final repo = _SqlRepository(db);
+      final registry = PluginNewTabPageRegistry.forTesting(repo);
+      addTearDown(registry.dispose);
+      final service = PluginNewTabPageService(registry: registry);
+      await expectLater(
+        service.request('a', repo, newTab: true, onConflict: (_) {}),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(await repo.getNewTabPageOwner(), isNull);
+      expect(registry.activePluginId, isNull);
+
+      db.execute('DROP TRIGGER reject_new_tab_preference');
+      expect(
+        await service.request('a', repo, newTab: true, onConflict: (_) {}),
+        isTrue,
+      );
+      expect(await service.request('a', repo, onConflict: (_) {}), isTrue);
+      expect(registry.activePluginId, 'a');
+      expect(
+        db
+            .select('SELECT value_json FROM plugin_kv_store')
+            .single['value_json'],
+        'true',
+      );
+    });
+
     test('שחזור גיבוי אינו מחליף בעלים שנבחר מאז', () {
       for (final id in ['a', 'b']) {
         PluginSystemDatabase.applyPluginInstall(
@@ -723,12 +768,14 @@ class _SqlRepository extends Fake implements PluginRegistryRepository {
     required bool allowPreviouslyDenied,
     required String? expectedOwner,
     required void Function() onGranted,
+    bool? newTab,
   }) async {
     final granted = PluginSystemDatabase.applyNewTabPageGrant(
       db,
       id,
       allowPreviouslyDenied: allowPreviouslyDenied,
       expectedOwner: expectedOwner,
+      newTab: newTab,
     );
     if (granted) onGranted();
     return granted;

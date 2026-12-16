@@ -1270,6 +1270,7 @@ class PluginSystemDatabase {
     required bool allowPreviouslyDenied,
     required String? expectedOwner,
     required void Function() onGranted,
+    bool? newTab,
   }) async {
     final db = await database;
     final granted = applyNewTabPageGrant(
@@ -1277,6 +1278,7 @@ class PluginSystemDatabase {
       pluginId,
       allowPreviouslyDenied: allowPreviouslyDenied,
       expectedOwner: expectedOwner,
+      newTab: newTab,
     );
     // אין await בין החלטת ההרשאה לבעלות הפעילה: שלילה מקבילה תנקה את שתיהן.
     if (granted) onGranted();
@@ -1289,6 +1291,7 @@ class PluginSystemDatabase {
     String pluginId, {
     bool allowPreviouslyDenied = true,
     String? expectedOwner,
+    bool? newTab,
   }) {
     return _inSavepoint(db, 'sp_plugin_new_tab', () {
       final eligible = db.select(
@@ -1317,15 +1320,21 @@ class PluginSystemDatabase {
         'UPDATE plugin_permission_grant SET granted = 0 WHERE permission = ?',
         [pluginNewTabPagePermission],
       );
+      final updatedAt = DateTime.now().toIso8601String();
       db.execute(
         'INSERT OR REPLACE INTO plugin_permission_grant '
         '(plugin_id, permission, granted, granted_at) VALUES (?, ?, 1, ?)',
-        [
+        [pluginId, pluginNewTabPagePermission, updatedAt],
+      );
+      if (newTab != null) {
+        db.execute(_setPluginKVSql, [
           pluginId,
           pluginNewTabPagePermission,
-          DateTime.now().toIso8601String(),
-        ],
-      );
+          pluginNewTabPagePreferenceKey,
+          newTab.toString(),
+          updatedAt,
+        ]);
+      }
       return true;
     });
   }
@@ -1361,6 +1370,9 @@ class PluginSystemDatabase {
 
   // --- CRUD for KV Store ---
 
+  static const _setPluginKVSql =
+      'INSERT OR REPLACE INTO plugin_kv_store (plugin_id, namespace, key, value_json, updated_at) VALUES (?, ?, ?, ?, ?)';
+
   Future<void> setPluginKV(
     String pluginId,
     String namespace,
@@ -1368,7 +1380,7 @@ class PluginSystemDatabase {
     String valueJson,
   ) async {
     return _enqueueWrite(
-      'INSERT OR REPLACE INTO plugin_kv_store (plugin_id, namespace, key, value_json, updated_at) VALUES (?, ?, ?, ?, ?)',
+      _setPluginKVSql,
       [pluginId, namespace, key, valueJson, DateTime.now().toIso8601String()],
     );
   }

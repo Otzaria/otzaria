@@ -2169,8 +2169,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   bool _hasOpenPluginTab(String pluginId) =>
-      mounted &&
-      openToolInstanceCount(context.read<TabsBloc>().state.tabs, pluginId) > 0;
+      mounted && context.read<TabsBloc>().hasOpenOrPendingToolTab(pluginId);
 
   void _openToolsLauncher() {
     if (!mounted || _isToolsLauncherOpen) return;

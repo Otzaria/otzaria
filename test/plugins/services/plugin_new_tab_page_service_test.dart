@@ -1,9 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_event.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
@@ -11,7 +17,17 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_service.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
+import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
 import 'package:otzaria/plugins/view/plugin_new_tab_page_choice.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
+import 'package:otzaria/tabs/models/tool_tab.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/tools/open_tool_tab.dart';
 
 InstalledPlugin _plugin(String id, {bool multi = false}) => InstalledPlugin(
   pluginId: id,
@@ -51,14 +67,7 @@ class _Repository extends Fake implements PluginRegistryRepository {
       storage[(id, namespace, key)];
 
   @override
-  Future<void> setKV(
-    String id,
-    String namespace,
-    String key,
-    String valueJson,
-  ) async {
-    storage[(id, namespace, key)] = valueJson;
-  }
+  Future<bool> getIsEnabled(String id) async => plugins[id]?.enabled == true;
 
   @override
   Future<InstalledPlugin?> getPlugin(String id) async => plugins[id];
@@ -95,6 +104,7 @@ class _Repository extends Fake implements PluginRegistryRepository {
     required bool allowPreviouslyDenied,
     required String? expectedOwner,
     required void Function() onGranted,
+    bool? newTab,
   }) async {
     if (!grantStarted.isCompleted) grantStarted.complete();
     await beforeGrant;
@@ -111,8 +121,44 @@ class _Repository extends Fake implements PluginRegistryRepository {
       }
     }
     grants[id]![pluginNewTabPagePermission] = true;
+    if (newTab != null) {
+      storage[(id, pluginNewTabPagePermission, pluginNewTabPagePreferenceKey)] =
+          newTab.toString();
+    }
     onGranted();
     return true;
+  }
+}
+
+class _SettingsBloc extends Fake implements SettingsBloc {
+  @override
+  final state = SettingsState.initial();
+}
+
+class _NavigationBloc extends Fake implements NavigationBloc {
+  @override
+  void add(NavigationEvent event) {}
+}
+
+class _PluginSystemBloc extends Fake implements PluginSystemBloc {
+  _PluginSystemBloc(InstalledPlugin plugin)
+    : state = PluginSystemLoaded([plugin]);
+
+  @override
+  final PluginSystemState state;
+}
+
+class _RecordingController extends Fake implements InAppWebViewController {
+  final scripts = <String>[];
+  final firstCall = Completer<void>();
+
+  @override
+  Future<dynamic> evaluateJavascript({
+    required String source,
+    ContentWorld? contentWorld,
+  }) async {
+    scripts.add(source);
+    if (!firstCall.isCompleted) firstCall.complete();
   }
 }
 
@@ -203,6 +249,162 @@ void main() {
       await press();
       expect(opened, ['end:a']);
       expect(launcher.hasPendingFor('a'), isFalse);
+    });
+
+    testWidgets('לחיצות לפני פתיחת הראשית שומרות סדר, יעד ומכסת מופעים', (
+      tester,
+    ) async {
+      late final Completer<void> firstStarted;
+      late final Completer<void> cloneStarted;
+      late final Completer<void> allowFirst;
+      late final Completer<void> allowClone;
+      final clone = CombinedTab(
+        rightTab: ToolTab(toolId: 'builtin.notes', title: 'הערות'),
+        leftTab: ToolTab(
+          toolId: 'a',
+          title: 'תוסף מפוצל',
+          allowMultipleInstances: true,
+        ),
+      );
+      final session = WindowTabsSession(slot: () => null);
+      late TabsBloc tabs;
+      await tester.runAsync(() async {
+        firstStarted = Completer<void>();
+        cloneStarted = Completer<void>();
+        allowFirst = Completer<void>();
+        allowClone = Completer<void>();
+        tabs = TabsBloc(
+          repository: TabsRepository(window: session),
+          session: session,
+          disposeDelay: Duration.zero,
+          withCompanion: (tab) async {
+            if (tab is ToolTab &&
+                tab.toolId == 'a' &&
+                !tab.allowMultipleInstances) {
+              firstStarted.complete();
+              await allowFirst.future;
+            }
+            if (identical(tab, clone)) {
+              cloneStarted.complete();
+              await allowClone.future;
+            }
+            return tab;
+          },
+        );
+      });
+      addTearDown(tabs.close);
+      late BuildContext context;
+      await tester.pumpWidget(
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<TabsBloc>.value(value: tabs),
+            RepositoryProvider<SettingsBloc>.value(value: _SettingsBloc()),
+            RepositoryProvider<NavigationBloc>.value(value: _NavigationBloc()),
+            RepositoryProvider<PluginSystemBloc>.value(
+              value: _PluginSystemBloc(repo.plugins['a']!),
+            ),
+          ],
+          child: Builder(
+            builder: (ctx) {
+              context = ctx;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await register(true);
+        final right = ToolTab(toolId: 'builtin.calendar', title: 'יומן');
+        final left = ToolTab(toolId: 'builtin.gematria', title: 'גימטריה');
+        expect(tabs.receiveTransferredTab(right), isTrue);
+        expect(tabs.receiveTransferredTab(left), isTrue);
+        final focusedRight = tabs.stream.firstWhere(
+          (state) => identical(state.currentTab, right),
+        );
+        tabs.add(const SetCurrentTab(0));
+        await focusedRight.timeout(const Duration(seconds: 2));
+        final attempts = <String?>[];
+        void openPrimary(String id) => openToolTabById(context, id);
+        launcher.register(keys, openPrimary);
+        launcher.registerInstanceOpener(
+          keys,
+          adjacent,
+          hasOpenTab: tabs.hasOpenOrPendingToolTab,
+          endOpener: (id) {
+            final result = openPluginToolInstanceById(
+              context,
+              id,
+              insertAdjacent: false,
+            );
+            attempts.add(result);
+            return result;
+          },
+        );
+        try {
+          await press();
+          await firstStarted.future.timeout(const Duration(seconds: 2));
+          tabs.add(AddTab(clone));
+          await cloneStarted.future.timeout(const Duration(seconds: 2));
+          for (var i = 0; i < kMaxPluginToolInstances; i++) {
+            await press();
+          }
+        } finally {
+          allowFirst.complete();
+          allowClone.complete();
+          await tabs.close();
+          launcher.unregister(keys, openPrimary);
+        }
+
+        expect(attempts, hasLength(kMaxPluginToolInstances));
+        expect(attempts.skip(kMaxPluginToolInstances - 2), [null, null]);
+        expect(tabs.state.tabs.take(2), [right, left]);
+        expect(
+          openToolInstanceCount(tabs.state.tabs, 'a'),
+          kMaxPluginToolInstances,
+        );
+        expect(tabs.state.tabs, contains(same(clone)));
+        final created = tabs.state.tabs.skip(2).whereType<ToolTab>().toList();
+        expect(created, hasLength(kMaxPluginToolInstances - 1));
+        expect(created.first.allowMultipleInstances, isFalse);
+        expect(
+          created.skip(1).map((tab) => tab.instanceId),
+          attempts.nonNulls,
+        );
+        expect(tabs.state.currentTab, same(created.last));
+
+        final dispatcher = PluginRuntimeDispatcher.instance;
+        dispatcher.repositoryForTesting = repo;
+        final controllers = {
+          for (final tab in created) tab.instanceId: _RecordingController(),
+        };
+        try {
+          for (final tab in created) {
+            dispatcher.registerController(
+              'a',
+              controllers[tab.instanceId]!,
+              instanceId: tab.instanceId,
+            );
+            launcher.markPageReady(
+              'a',
+              instanceId: tab.instanceId,
+              viewId: 42,
+              isPrimary: !tab.allowMultipleInstances,
+            );
+          }
+          await Future.wait(controllers.values.map((c) => c.firstCall.future))
+              .timeout(const Duration(seconds: 2));
+          for (final controller in controllers.values) {
+            expect(controller.scripts.single, contains('plugin.page_opened'));
+            expect(controller.scripts.single, contains('"newTabCreated":true'));
+          }
+          expect(launcher.hasPendingFor('a'), isFalse);
+        } finally {
+          for (final id in controllers.keys) {
+            dispatcher.unregisterController('a', instanceId: id);
+          }
+          dispatcher.repositoryForTesting = PluginRegistryRepository();
+        }
+      });
     });
 
     test('ללא כרטיסייה נפתח מופע ראשי אחד וכיבוי משאיר אותו כיעד', () async {

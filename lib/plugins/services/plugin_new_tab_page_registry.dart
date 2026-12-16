@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 
 /// בעלות התוסף על '+' שורדת סגירת WebView; מתחרה אינו ממתין להשתלטות עתידית.
 class PluginNewTabPageRegistry extends ChangeNotifier {
-  static const namespace = 'plugin.new_tab_page';
   static final PluginNewTabPageRegistry instance = PluginNewTabPageRegistry._();
   PluginNewTabPageRegistry._() : _repository = PluginRegistryRepository();
   @visibleForTesting
@@ -58,7 +58,12 @@ class PluginNewTabPageRegistry extends ChangeNotifier {
     final plugin = await repository.getPlugin(pluginId);
     final newTab =
         plugin?.manifest.allowMultipleInstances == true &&
-        await repository.getKV(pluginId, namespace, 'newTab') == 'true';
+        await repository.getKV(
+              pluginId,
+              pluginNewTabPagePermission,
+              pluginNewTabPagePreferenceKey,
+            ) ==
+            'true';
     if (activePluginId != pluginId) return;
     if (newTab) {
       PluginPageLauncher.instance.openInNewTab(
