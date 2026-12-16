@@ -367,9 +367,13 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                                 settingsState.lineHeight *
                                 maxContentLines!
                           : 72.0;
-                      return SizedBox(
-                        height: placeholderHeight,
-                        child: const Center(child: LoadingIndicator.inline()),
+                      return padded(
+                        SizedBox(
+                          height: placeholderHeight,
+                          child: const Center(
+                            child: LoadingIndicator.inline(),
+                          ),
+                        ),
                       );
                     }
 
