@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import os
 import re
 import subprocess
 import sys
@@ -115,9 +116,12 @@ def scan(root: Path, names: list[str]) -> list[str]:
             elif not path.is_file():
                 continue
             else:
-                # read(n) allocates n bytes up front; 64 MiB per file costs ~35 ms on Windows.
                 with path.open("rb") as handle:
-                    data = handle.read(min(path.stat().st_size, MAX_SCAN_BYTES) + 1)
+                    # read(n) allocates n bytes up front, even for a small file.
+                    read_size = min(os.fstat(handle.fileno()).st_size, MAX_SCAN_BYTES) + 1
+                    data = handle.read(read_size)
+                    if len(data) == read_size and read_size <= MAX_SCAN_BYTES:
+                        data += handle.read(MAX_SCAN_BYTES + 1 - read_size)
         except OSError:
             continue
         if len(data) > MAX_SCAN_BYTES:
