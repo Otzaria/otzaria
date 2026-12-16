@@ -1002,7 +1002,11 @@ void main() {
       await settle(t);
       expect((opened.last as TextBookTab).index, 0);
       expect(
-        find.text(CommonMessages.headerNotFoundOpeningStart('סימן ב', 'טור')),
+        find.text(
+          UiSnack.normalizeFinalPeriod(
+            CommonMessages.headerNotFoundOpeningStart('סימן ב', 'טור'),
+          ),
+        ),
         findsOneWidget,
       );
       found = null;

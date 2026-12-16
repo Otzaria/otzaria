@@ -376,7 +376,14 @@ void main() {
       ..extend(0, 0, 4);
     await t.runAsync(() => actions().copy(selection));
     await t.pump();
-    expect(find.text(TextBookMessages.copyLimitedByPublisher(40)), findsOne);
+    expect(
+      find.text(
+        ui_snack.UiSnack.normalizeFinalPeriod(
+          TextBookMessages.copyLimitedByPublisher(40),
+        ),
+      ),
+      findsOne,
+    );
     ui_snack.UiSnack.hide();
     await t.pump(const Duration(seconds: 1));
   });
