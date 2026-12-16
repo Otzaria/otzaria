@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/foreground_work.dart';
 import 'package:otzaria/core/download_network_policy.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
@@ -29,6 +30,7 @@ import 'library_release_test_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  const libraryUpdateBit = 1 << 29;
 
   // ההורדות והגיבוי נכתבים לשמות קבועים ב-temp, והניקוי מוחק כל
   // otzaria_db_backup שם: בלי בידוד, ריצה מקבילה דורסת או מוחקת אותם.
@@ -102,6 +104,7 @@ void main() {
           CommonMessages.waitingForWifi,
         );
         expect(fileRequests, 0);
+        expect(NativeIncidentContext.word & libraryUpdateBit, libraryUpdateBit);
         final cancelled = bloc.stream.firstWhere(
           (state) => state is EmptyLibraryError,
         );
@@ -3236,8 +3239,14 @@ void main() {
           addTearDown(() => libDir.delete(recursive: true));
           await createOrphan('orphaned-db');
 
-          await EmptyLibraryBloc.recoverOrphanedDbBackup(libDir.path);
+          final recovery = EmptyLibraryBloc.recoverOrphanedDbBackup(
+            libDir.path,
+            onlyIfDbMissing: true,
+          );
+          final contextDuringRecovery = NativeIncidentContext.word;
+          await recovery;
 
+          expect(contextDuringRecovery & libraryUpdateBit, 0);
           expect(
             await File(path.join(libDir.path, dbName)).readAsString(),
             'orphaned-db',

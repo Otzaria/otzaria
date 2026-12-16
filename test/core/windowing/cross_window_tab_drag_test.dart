@@ -107,12 +107,15 @@ void main() {
   test('שחרור מעל החלון עצמו אינו עושה דבר', () async {
     // ⚠️ שחרור בתוך החלון שלא פגע ביעד הפלה. בלי התנאי הזה כל גרירה
     // שהתפספסה הייתה פותחת חלון.
+    final source = _FakePeer(1, accept: true)..register();
+    addTearDown(source.dispose);
     runner.cursorTarget = (slot: 1, isSelf: true, isShellTray: false);
 
     await drag.handleDroppedOutside(firstTab(), tabsBloc);
 
     expect(tabsBloc.events, isEmpty);
     expect(runner.openWindowCalls, 0);
+    expect(source.receivedTabs, 0);
   });
 
   test('שחרור מעל שורת המשימות מבוטל ואינו פותח חלון', () async {
@@ -443,6 +446,10 @@ void main() {
     });
 
     test('שחרור חזרה מעל חלון המקור מבוטל', () async {
+      // חלון המקור הוא עצמו חלון חי בתהליך: בלי הביטול הכרטיסיה הייתה
+      // נשלחת אליו ומוסרת.
+      final source = _FakePeer(1, accept: true)..register();
+      addTearDown(source.dispose);
       runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
       runner.systemDragTarget = (slot: 1, isSelf: true, isShellTray: false);
 
@@ -450,6 +457,7 @@ void main() {
       await settleUntil(() => runner.endCalls == 1);
 
       expect(runner.openWindowCalls, 0);
+      expect(source.receivedTabs, 0);
       expect(tabsBloc.events, isEmpty);
       expect(runner.endCalls, 1);
     });
@@ -502,6 +510,8 @@ void main() {
     });
 
     test('שחרור OLE מעל חלון המקור מבוטל', () async {
+      final source = _FakePeer(1, accept: true)..register();
+      addTearDown(source.dispose);
       runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
       runner.systemDragTarget = (slot: 1, isSelf: true, isShellTray: false);
       runner.systemDragExtra = const {'moveLoop': false};
@@ -510,6 +520,7 @@ void main() {
       await settleUntil(() => runner.endCalls == 1);
 
       expect(runner.openWindowCalls, 0);
+      expect(source.receivedTabs, 0);
       expect(tabsBloc.events, isEmpty);
     });
 
@@ -936,6 +947,8 @@ void main() {
       // ⚠️ זו רשת הביטחון של המסירה המוקדמת: מהרגע שהיא קורית גרירת
       // Flutter מבוטלת, ולכן חייבת להיות דרך לומר "התחרטתי". שחרור מעל
       // החלון עצמו הוא היא, וההתנהגות הזו קיימת ממילא בכל מסלול מסירה.
+      final source = _FakePeer(1, accept: true)..register();
+      addTearDown(source.dispose);
       runner.systemDragTarget = (slot: 1, isSelf: true, isShellTray: false);
       runner.systemDragResult = (
         ran: true,
@@ -952,6 +965,7 @@ void main() {
 
       expect(runner.systemDragCalls, 1, reason: 'המסירה כן קרתה');
       expect(runner.openWindowCalls, 0);
+      expect(source.receivedTabs, 0);
       expect(tabsBloc.events, isEmpty, reason: 'הכרטיסיה לא זזה');
     });
 

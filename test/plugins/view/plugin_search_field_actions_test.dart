@@ -122,9 +122,9 @@ void main() {
           await gesture.up();
           await tester.pump();
 
-          final binding =
-              tester.state(find.byType(PluginSearchFieldActions))
-                  as PluginSearchFieldBinding;
+          final binding = tester.state(
+            find.byType(PluginSearchFieldActions),
+          ) as PluginSearchFieldBinding;
           final session = sessions.sessionFor(binding, 'voice', 'dictate')!;
           sessions.setFieldText('voice', session.id, 'שבת דף ג');
           expect(controller.text, 'שבת דף ג', reason: field.name);
@@ -409,6 +409,9 @@ void main() {
         addTearDown(controller.dispose);
         await pumpActions(tester, controller, conditions: conditions);
         expect(find.byKey(_buttonKey), findsOneWidget);
+        // בלי כפתור עם when אין האזנה למעריך התנאים.
+        // ignore: invalid_use_of_protected_member
+        expect(conditions.hasListeners, isFalse);
 
         conditions.notifySettingsChanged();
         await tester.pump();

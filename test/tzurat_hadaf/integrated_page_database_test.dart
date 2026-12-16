@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:ui' show FontFeature;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -203,8 +204,10 @@ void main() {
         fontData,
       );
     }
+    final parts = kDafRendererVersion.split('.').map(int.parse).toList();
+    final next = [parts[0], parts[1], parts[2] + 1].join('.');
     for (final Object? version in [
-      '0.10.1',
+      next,
       '1.0.0',
       'abc',
       '0.10',
@@ -266,10 +269,10 @@ void main() {
     };
 
     test('match the sources the page index covers', () {
-      expect(readIntegratedSourceBooks(fixture.path), {
+      expect(fixture.sourceBooks, {
         for (final source in integratedTestSources) (source.$1, source.$2),
       });
-      expect(readIntegratedSourceBooks(fixture.path), fromIndex());
+      expect(fixture.sourceBooks, fromIndex());
     });
 
     test('a recipe book on no page is not a source book', () {
@@ -281,7 +284,7 @@ void main() {
         "UPDATE fixed_page_edition SET recipeJson=json_set(recipeJson,'\$.books',json('[101,102,103,104]'))",
       );
       expect(fixture.index.pages, isNotEmpty);
-      final books = readIntegratedSourceBooks(fixture.path);
+      final books = fixture.sourceBooks;
       expect(books.map((book) => book.$1), isNot(contains(104)));
       expect(books, fromIndex());
     });
@@ -314,38 +317,250 @@ void main() {
           ]),
         ],
       );
-      expect(readIntegratedSourceBooks(fixture.path), {
+      expect(fixture.sourceBooks, {
         for (final source in integratedTestSources) (source.$1, source.$2),
       });
     });
 
-    test('a gap or duplicate in page order rejects availability', () {
-      fixture.page(page: 'ב', ordinal: 2);
-      expect(() => fixture.index, throwsStateError);
-      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
-      fixture.db.execute('UPDATE fixed_page_page SET ordinal=0');
-      expect(() => fixture.index, throwsStateError);
-      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
-    });
-
-    test('a malformed covered run rejects availability', () {
-      final coverage = fixture.coverage();
-      coverage.first.remove('run');
-      fixture.db.execute('UPDATE fixed_page_page SET coverageJson=?', [
-        jsonEncode(coverage),
-      ]);
-      expect(() => fixture.index, throwsA(isA<TypeError>()));
-      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
-    });
-
     test('a stale edition or a library without editions has none', () {
       fixture.db.execute('UPDATE fixed_page_edition SET builtInputHash=NULL');
-      expect(readIntegratedSourceBooks(fixture.path), isEmpty);
+      expect(fixture.sourceBooks, isEmpty);
       fixture.db.execute('DROP TABLE fixed_page_font');
       fixture.db.execute('DROP TABLE fixed_page_page');
       fixture.db.execute('DROP TABLE fixed_page_dependency');
       fixture.db.execute('DROP TABLE fixed_page_edition');
-      expect(readIntegratedSourceBooks(fixture.path), isEmpty);
+      expect(fixture.sourceBooks, isEmpty);
+    });
+  });
+
+  group('a malformed edition hides only itself', () {
+    final zstd = openZstdForTests();
+    const good = {'rambam'};
+    final volume = integratedTestVolume;
+
+    /// מוסיף את המהדורה `broken`, שספר 104 מופיע רק בעמודיה, וקודמת בסדר לשאר.
+    void addBroken({int format = 1}) {
+      fixture.db.execute("INSERT INTO book VALUES(104,'ספר פגום',1040)");
+      fixture.edition('broken', format: format);
+      fixture.page(edition: 'broken', page: 'ב', ordinal: 1, format: format);
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET recipeJson=json_set(recipeJson,'\$.books',json('[101,102,103,104]')) WHERE id='broken'",
+      );
+      fixture.db.execute(
+        "INSERT INTO fixed_page_dependency VALUES('broken',104,'1040')",
+      );
+      final coverage = fixture.coverage(format: format);
+      final added = coverage.first;
+      ((added['source'] ?? added) as Map)
+        ..['bookId'] = 104
+        ..['title'] = 'ספר פגום';
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET coverageJson=? WHERE editionId='broken'",
+        [jsonEncode(coverage)],
+      );
+    }
+
+    Set<String> editions() => {
+      for (final tract in fixture.index.pages.keys)
+        (jsonDecode(tract) as List).first as String,
+    };
+
+    /// שתי הקריאות מסכימות: המהדורה הפגומה מוסתרת בשתיהן, והשאר נשארות.
+    void expectOnlyBrokenHidden(String reason) {
+      final index = fixture.index;
+      final books = readIntegratedSourceBooks(fixture.path);
+      expect(editions(), good, reason: reason);
+      expect(index.invalidEditions.keys, ['broken'], reason: reason);
+      expect(books.invalidEditions, index.invalidEditions, reason: reason);
+      expect(books.books, {
+        for (final source in integratedTestSources) (source.$1, source.$2),
+      }, reason: reason);
+      expect(
+        fixture.load(index.pages[jsonEncode(['rambam', volume])]!.single).page,
+        'א',
+      );
+    }
+
+    test('two valid editions are both offered', () {
+      addBroken();
+      expect(editions(), {...good, 'broken'});
+      expect(fixture.sourceBooks, contains((104, 'ספר פגום')));
+      expect(fixture.index.invalidEditions, isEmpty);
+      expect(readIntegratedSourceBooks(fixture.path).invalidEditions, isEmpty);
+    });
+
+    test('a recipe that is not JSON or has no book list', () {
+      addBroken();
+      final font = Uint8List.fromList([1, 2, 3]);
+      fixture.font('Face', font);
+      fixture.font('Face', font, edition: 'broken');
+      for (final recipe in ['{oops', '', '[]', '7', '{"books":7}']) {
+        fixture.db.execute(
+          "UPDATE fixed_page_edition SET recipeJson=? WHERE id='broken'",
+          [recipe],
+        );
+        expectOnlyBrokenHidden(recipe);
+        expect(fixture.index.fonts.keys, [
+          jsonEncode(['rambam', volume]),
+        ]);
+      }
+    });
+
+    test('invalid edition title or page volume hides only that edition', () {
+      addBroken();
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET title=x'41' WHERE id='broken'",
+      );
+      expectOnlyBrokenHidden('title is a blob');
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET title='כותרת' WHERE id='broken'",
+      );
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET volume=x'41' WHERE editionId='broken'",
+      );
+      expectOnlyBrokenHidden('volume is a blob');
+    });
+
+    test('a gap, a duplicate or a late start in page order', () {
+      addBroken();
+      for (final update in ['ordinal=2 WHERE ordinal=1', 'ordinal=0']) {
+        fixture.db.execute(
+          "UPDATE fixed_page_page SET $update${update.contains('WHERE') ? ' AND' : ' WHERE'} editionId='broken'",
+        );
+        expectOnlyBrokenHidden(update);
+      }
+      fixture.db.execute(
+        "DELETE FROM fixed_page_page WHERE editionId='broken' AND page='ב'",
+      );
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET ordinal=1 WHERE editionId='broken'",
+      );
+      expectOnlyBrokenHidden('starts at 1');
+    });
+
+    for (final format in [1, 2]) {
+      test('coverage both readers reject in format $format', () {
+        addBroken(format: format);
+        void store(Object? coverage) => fixture.db.execute(
+          "UPDATE fixed_page_page SET coverageJson=? WHERE editionId='broken' AND page='ב'",
+          [coverage],
+        );
+        for (final raw in [
+          'x',
+          '',
+          '7',
+          'null',
+          '{}',
+          '[7]',
+          '[null]',
+          '[[]]',
+          '[{}]',
+          // מחרוזת שאינה JSON אינה מפילה את השאילתה.
+          '["x"]',
+          '[""]',
+        ]) {
+          store(raw);
+          expectOnlyBrokenHidden(raw);
+        }
+        store(Uint8List.fromList(utf8.encode('[]')));
+        expectOnlyBrokenHidden('blob');
+
+        // כל שדה נדרש, בלעדיו ובכל סוג זר.
+        final template = fixture.coverage(format: format);
+        final sourceKeys = IntegratedPageFixture.sourceKeys;
+        for (final (key, inSource) in [
+          if (format == 1)
+            for (final key in ['element', 'run', 'textSha256']) (key, false),
+          for (final key in sourceKeys) (key, true),
+        ]) {
+          for (final bad in [
+            null,
+            true,
+            1.5,
+            <int>[],
+            <String, int>{},
+            'text',
+            5,
+          ]) {
+            final coverage = jsonDecode(jsonEncode(template)) as List;
+            final entry = coverage.last as Map;
+            final owner = inSource && format == 1
+                ? entry['source'] as Map
+                : entry;
+            if (bad.runtimeType == owner[key].runtimeType) continue;
+            owner[key] = bad;
+            store(jsonEncode(coverage));
+            expectOnlyBrokenHidden('$key=$bad');
+            owner.remove(key);
+            store(jsonEncode(coverage));
+            expectOnlyBrokenHidden('without $key');
+          }
+        }
+        for (final key in [
+          if (format == 1) ...['element', 'run'],
+          'bookId',
+          'firstLine',
+          'lastLine',
+        ]) {
+          store(
+            jsonEncode(template).replaceFirst(
+              RegExp('"$key":\\d+'),
+              '"$key":99999999999999999999',
+            ),
+          );
+          expectOnlyBrokenHidden('$key over 64 bits');
+        }
+        if (format == 1) {
+          store('[{"element":0,"run":0,"textSha256":"x","source":5}]');
+          expectOnlyBrokenHidden('source is not an object');
+        }
+      }, skip: format == 2 && zstd == null ? 'libzstd אינו זמין' : null);
+    }
+
+    test('an edition for a newer renderer is never parsed', () {
+      addBroken();
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET recipeJson=json_set(recipeJson,'\$.reviewedArtifact.requiredRenderer','99.0.0') WHERE id='broken'",
+      );
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET coverageJson='unknown',ordinal=ordinal+5 WHERE editionId='broken'",
+      );
+      expect(editions(), good);
+      expect(fixture.sourceBooks, hasLength(3));
+      // זו אינה תקלה, ולכן אינה נרשמת ביומן.
+      expect(fixture.index.invalidEditions, isEmpty);
+      expect(readIntegratedSourceBooks(fixture.path).invalidEditions, isEmpty);
+    });
+
+    test('a malformed edition that is not current is not reported', () {
+      addBroken();
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET recipeJson='{oops',builtInputHash='old' WHERE id='broken'",
+      );
+      expect(editions(), good);
+      expect(fixture.index.invalidEditions, isEmpty);
+    });
+
+    test('a real database error is still thrown', () {
+      fixture.db.execute('BEGIN EXCLUSIVE');
+      expect(() => fixture.index, throwsA(isA<SqliteException>()));
+      expect(() => fixture.sourceBooks, throwsA(isA<SqliteException>()));
+      fixture.db.execute('ROLLBACK');
+
+      final damaged = '${fixture.directory.path}/damaged.db';
+      fixture.db.execute('VACUUM INTO ?', [damaged]);
+      final bytes = File(damaged).readAsBytesSync();
+      File(damaged).writeAsBytesSync(
+        bytes..fillRange(4096, bytes.length, 0xff),
+      );
+      expect(
+        () => readIntegratedPageIndex(damaged),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(
+        () => readIntegratedSourceBooks(damaged),
+        throwsA(isA<SqliteException>()),
+      );
     });
   });
 
@@ -623,6 +838,77 @@ void main() {
       }
     });
 
+    test('a page with differing anchors and targets loads (0.11.0)', () {
+      storePayload((payload) {
+        (payload['srcs'] as List).add({'ref': 'סימן א', 'title': 'ספר יעד'});
+        final list = runs(payload);
+        // הדפוס במילה אחת במקום שלוש של המקור, ותוספת לפני המילה הראשונה.
+        list[0] = [
+          'ראשי',
+          ['lead'],
+          [0, 0, 3, 1],
+          3,
+        ];
+        list.insert(1, [
+          ' נוסף',
+          <String>[],
+          [1, 0, 0, 1],
+        ]);
+        list.add([
+          'א',
+          ['mk'],
+          null,
+          3,
+        ]);
+      });
+      fixture.setRequiredRenderer('0.11.0');
+      final index = fixture.index;
+      final page = fixture.load(index.pages.values.single.single);
+      final list = page.elements.single.runs;
+      expect(list.first.source?.toJson(), [0, 0, 3, 1]);
+      expect(list[1].source?.sourceWords, 0);
+      expect(page.sourceDetails[list.last.target!].title, 'ספר יעד');
+      // ספר היעד אינו בכיסוי, ואינו נחשב חסר או מיותר.
+      final records = index.coverage.verify(page);
+      expect(records.map((r) => r.source?.bookId), [
+        101,
+        102,
+        102,
+        103,
+        null,
+        null,
+        null,
+      ]);
+      expect(
+        FixedPageSourceIndex(
+          index.coverage,
+          index.pages.values.single,
+        ).forBook(TextBook(id: 104, title: 'ספר יעד', categoryPath: 'מקור')),
+        isEmpty,
+      );
+    });
+
+    test('a target source that the coverage lists is extraneous', () {
+      storePayload((payload) {
+        (payload['srcs'] as List).add({
+          'ref': 'סימן א',
+          'title': 'ספר יעד',
+          'lineIndex': 0,
+        });
+        (runs(payload)[4] as List).add(3);
+      });
+      expect(fixture.load(fixture.ref).elements.single.runs[4].target, 3);
+      storeCoverage([
+        ...fixture.coverage(format: 2),
+        {
+          ...fixture.coverage(format: 2).first,
+          'bookId': 104,
+          'title': 'ספר יעד',
+        },
+      ]);
+      expect(() => fixture.load(fixture.ref), throwsStateError);
+    });
+
     test('an anchored source without a line is rejected', () {
       storePayload(
         (payload) => ((payload['srcs'] as List)[0] as Map).remove('lineIndex'),
@@ -686,8 +972,12 @@ void main() {
       final style = DafStyle(fonts: set.fonts, faces: set.faces);
       expect(style.fontsFor(pageNaming('Mekorot-Medium')).rashi, face.family);
       expect(style.missingFaces(pageNaming('Mekorot-Medium')), isEmpty);
-      // A file that only bolds another face is not loaded as a face of its own.
-      expect(set.faces.containsKey('Mekorot-Bold'), isFalse);
+      // The bold file is also a font of its own name, from the edition's bytes.
+      final own = set.faces['Mekorot-Bold']!;
+      expect(own, isNot(base.faces['Mekorot-Bold']));
+      expect(own.family, isNot(face.family));
+      expect(TalmudDafFontLoader.registeredFaces(own.family), [bold]);
+      expect(TalmudDafFontLoader.registeredFaces(face.family), [regular, bold]);
 
       final again = await TalmudDafFontLoader.withEditionFaces(
         base,
@@ -696,6 +986,90 @@ void main() {
       );
       expect(again.faces['Mekorot-Medium'], face);
       expect(reads, unorderedEquals(['Mekorot-Medium', 'Mekorot-Bold']));
+    });
+
+    test('one file listed as a bold and under a second name loads under '
+        'both', () async {
+      final bold = await asset('Mekorot-Bold.ttf');
+      fixture.font(
+        'Text',
+        await asset('Mekorot-Regular.ttf'),
+        boldName: 'Text-Bold',
+      );
+      fixture.font('Text-Bold', bold);
+      fixture.font('Label', bold);
+      final reads = <String>[];
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        await TalmudDafFontLoader.load(),
+        fixture.index.fonts[tract]!,
+        (e, n, h) {
+          reads.add(h);
+          return read(e, n, h);
+        },
+      );
+      for (final name in ['Text', 'Text-Bold', 'Label']) {
+        expect(missing(set, name), isEmpty, reason: name);
+      }
+      final label = set.faces['Label']!.family;
+      expect(TalmudDafFontLoader.registeredFaces(label), [bold]);
+      expect(set.faces['Text-Bold']!.family, label);
+      expect(reads, hasLength(2));
+    });
+
+    test('page faces resolve to the fonts the edition carries', () async {
+      final title = (await rootBundle.load(
+        'fonts/tzurat_hadaf/RommVilna-Regular.ttf',
+      )).buffer.asUint8List();
+      final rashi = await asset('Mekorot-Light.ttf');
+      final vilna = (await rootBundle.load(
+        TalmudDafFontLoader.squareAssets.last,
+      )).buffer.asUint8List();
+      fixture.font('RommVilna-Title', title, extension: 'otf');
+      fixture.font('Mekorot-Rashi', rashi);
+      fixture.font('OTVilna-Bold', vilna, extension: 'otf');
+      final base = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.withEditionFaces(
+        base,
+        fixture.index.fonts[tract]!,
+        read,
+      );
+      final page = DafPage.fromJson({
+        'v': 1,
+        'tract': tract,
+        'page': 'א',
+        'w': 600,
+        'h': 900,
+        'boldEm': 1.0,
+        'leadEm': 1.0,
+        'faces': {
+          'heading': {'font': 'RommVilna-Title', 'size': 0.9},
+          'notes': {
+            'font': 'Mekorot-Rashi',
+            'size': 1.1,
+            'features': {'salt': 1},
+          },
+        },
+        'fonts': {'title': 'heading', 'rashi': 'notes'},
+        'els': const [],
+      });
+      DafStyle style(TalmudDafFontSet set) =>
+          DafStyle(fonts: set.fonts, faces: set.faces);
+      expect(style(base).missingFaces(page), {
+        'RommVilna-Title',
+        'Mekorot-Rashi',
+      });
+      expect(style(set).missingFaces(page), isEmpty);
+      final fonts = style(set).fontsFor(page);
+      expect(TalmudDafFontLoader.registeredFaces(fonts.title), [title]);
+      expect(TalmudDafFontLoader.registeredFaces(fonts.rashi), [rashi]);
+      expect((fonts.titleSizeAdjust, fonts.rashiSizeAdjust), (0.9, 1.1));
+      expect(fonts.features(DafFontRole.rashi), const [FontFeature('salt', 1)]);
+      // An embedded built-in font keeps the built-in scale and baseline.
+      final embedded = set.faces['OTVilna-Bold']!;
+      final builtIn = base.faces['OTVilna-Bold']!;
+      expect(embedded.family, isNot(builtIn.family));
+      expect(embedded.sizeAdjust, builtIn.sizeAdjust);
+      expect(embedded.baseline, builtIn.baseline);
     });
 
     test('two editions with different files of one name stay apart', () async {

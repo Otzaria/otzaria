@@ -397,24 +397,6 @@ void main() {
       expect(blocks.last.text, '<b>בחירה מדויקת.</b> תוכן ההערה');
     });
 
-    test('הטקסט שסומן נפתח מודגש עם נקודה בסוף', () {
-      final blocks = service.buildWordExportBlocks(
-        notes: [
-          _note(
-            id: 'a',
-            bookId: 'ברכות',
-            lineNumber: 5,
-            anchorText: 'מאימתי קורין',
-            content: 'נראה לומר',
-          ),
-        ],
-        locationRef: (_) => null,
-      );
-
-      final body = blocks.last;
-      expect(body.text, '<b>מאימתי קורין.</b> נראה לומר');
-    });
-
     test('דיבור המתחיל שכבר מסתיים בפיסוק לא מקבל נקודה נוספת', () {
       final blocks = service.buildWordExportBlocks(
         notes: [

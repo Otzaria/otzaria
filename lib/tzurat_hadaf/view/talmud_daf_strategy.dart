@@ -28,10 +28,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
+import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -72,6 +74,7 @@ import 'package:otzaria/text_book/view/widgets/book_source_banner.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_layout_export.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
@@ -123,6 +126,7 @@ class TalmudDafBookView extends StatefulWidget {
     this.lines,
     this.tab,
     this.openBookCallback,
+    this.resolveTarget = DafCommentaryRepository.resolveOfficialTarget,
     this.initialSidebarTabIndex,
     this.sidebarTabNotifier,
     this.focusKey,
@@ -146,6 +150,9 @@ class TalmudDafBookView extends StatefulWidget {
   final LineScrollController? lines;
   final TextBookTab? tab;
   final void Function(OpenedTab)? openBookCallback;
+
+  /// איתור הספר והשורה של יעד שנלחץ בעמוד.
+  final DafTargetResolver resolveTarget;
   final int? initialSidebarTabIndex;
   final ValueNotifier<int?>? sidebarTabNotifier;
   final Object? focusKey;
@@ -410,6 +417,32 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     }
   }
 
+  /// לחיצה על ריצה עם יעד פותחת אותו כמו כל קישור. כשהכתובת אינה בספר נפתח הספר
+  /// מתחילתו, וכשהספר אינו בספרייה רק מוצגת הודעה.
+  Future<void> _openTarget(DafTextSource target) async {
+    DafResolvedTarget? found;
+    try {
+      found = await widget.resolveTarget(target);
+    } catch (error) {
+      debugPrint('[TalmudDaf] target not resolved: $error');
+    }
+    if (!mounted) return;
+    final title = target.title ?? target.ref;
+    if (found == null) {
+      UiSnack.show(CommonMessages.cannotOpenBook(title));
+      return;
+    }
+    await openLinkTarget(
+      dafTargetLink(target, found),
+      (tab) => widget.openBookCallback!(tab),
+    );
+    if (found.line == null && mounted) {
+      UiSnack.show(
+        CommonMessages.headerNotFoundOpeningStart(target.ref, title),
+      );
+    }
+  }
+
   Future<void> _visiblePages(
     TalmudDafRef current,
     List<TalmudDafRef> refs,
@@ -550,8 +583,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     String tractLabel(String tract) => source.integrated == null
         ? tract
         : (jsonDecode(tract) as List)[1] as String;
+    // בקשה לפי שורות נשארת במהדורה הפתוחה; רק בחירת טווח מציעה את כל הקבוצה.
     final pages = job.kind == DafPrintKind.range
-        ? dafPrintEditionPages(source, location.tract)
+        ? dafPrintEditionPages(
+            source,
+            location.tract,
+            wholeGroup: job.lines == null,
+          )
         : job.pages;
     final offset = pages.indexWhere((p) => p.tract == location.tract);
     if (offset < 0 ||
@@ -599,6 +637,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         pages,
         offset + job.current,
         tractLabel: tractLabel,
+        groupTitle: source.presentation(location.tract).group?.title,
         labelForPage: (i) => pages[i].tract == location.tract
             ? map.labelForPage(i - offset)
             : null,
@@ -707,7 +746,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               },
               transformPage: dafPrintTransform(printProfile),
               style: job.style,
+              styleFor: dafPrintStyles(repository, location.tract, job.style),
               layout: layout,
+              firstSide: repository.firstSideOf,
               format: format,
               pageMargin: margin,
               tractLabel: tractLabel,
@@ -1290,6 +1331,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onSegmentTap: widget.tab == null ? null : _segmentTapped,
+          onTargetTap: widget.openBookCallback == null ? null : _openTarget,
           requireCoveredSources: true,
           onVisiblePagesChanged: _visiblePages,
           textProfile: profile,
@@ -1363,12 +1405,29 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   }
 }
 
-/// עמודי המסכת ולצידה הכרכים הסמוכים באותה מהדורה.
+/// הקישור שפותח את [found], ספר היעד של ריצה; בלי שורה — תחילת הספר.
+@visibleForTesting
+Link dafTargetLink(DafTextSource target, DafResolvedTarget found) => Link(
+  heRef: target.ref,
+  index1: 1,
+  path2: found.book.title,
+  index2: (found.line ?? 0) + 1,
+  connectionType: LinkTypes.reference,
+  targetBookId: found.book.id,
+  targetCategoryId: found.book.categoryId,
+  targetFileType: found.book.fileType,
+);
+
+/// עמודי המסכת ולצידה הכרכים הסמוכים באותה מהדורה, ועם [wholeGroup] כל הכרכים
+/// של הקבוצה שהמהדורה מוצגת בה.
 @visibleForTesting
 List<DafPageRef> dafPrintEditionPages(
   TalmudDafRepository source,
-  String tract,
-) {
+  String tract, {
+  bool wholeGroup = true,
+}) {
+  final group = wholeGroup ? source.groupTracts(tract) : null;
+  if (group != null) return [for (final name in group) ...source.pages(name)];
   final tracts = source.tracts.map((t) => t.name).toList();
   final edition = source.integrated == null
       ? null
@@ -1388,6 +1447,27 @@ List<DafPageRef> dafPrintEditionPages(
   return [
     for (final name in tracts.sublist(first, last + 1)) ...source.pages(name),
   ];
+}
+
+/// הסגנון של כל עמוד בהדפסה: [style] של הכרך הפתוח [tract], ולמהדורה אחרת
+/// בקבוצה אותו סגנון בגופנים שלה.
+@visibleForTesting
+Future<DafStyle> Function(DafPageRef page) dafPrintStyles(
+  TalmudDafRepository source,
+  String tract,
+  DafStyle style,
+) {
+  final edition = fixedPageEditionOf(tract).editionId;
+  final others = <String, Future<DafStyle>>{};
+  return (page) {
+    if (fixedPageEditionOf(page.tract).editionId == edition) {
+      return Future.value(style);
+    }
+    return others[page.tract] ??= () async {
+      final set = await loadTalmudDafFontsFor(source, page.tract);
+      return style.copyWith(fonts: set.fonts, faces: set.faces);
+    }();
+  };
 }
 
 /// ההדפסה עוברת את המרת הטקסט של הקורא (ניקוד, טעמים, פיסוק ושמות הקודש).

@@ -272,17 +272,6 @@ Future<void> main() async {
       );
     }, skip: noEngine);
 
-    test('חלק ממילה אינו מודגש בלי אפשרות מתאימה', () {
-      final state = _state(searchText: 'כהנים');
-      final spec = dafHighlightSpecFor(
-        state: state,
-        searchHitsAt: _hits(state),
-        palette: _palette,
-        pageLines: const [4],
-      );
-      expect(_decorate(spec), isEmpty);
-    }, skip: noEngine);
-
     test('סימון קבוע של שורה וטווח סימון לפי מילים', () {
       final whole = dafHighlightSpecFor(
         state: _state(permanentHighlightLine: 4),
@@ -1093,6 +1082,210 @@ Future<void> main() async {
         const DafTextRange(0, 0, 6),
       ]);
     }, skip: noEngine);
+  });
+
+  group('דפוס שונה מהמקור, תוספות ואותיות ציון', () {
+    /// [_gemara4] בדפוס: ציון באמצע "מאימתי", קיצור של "את שמע", ותוספת לפני
+    /// "בערבין". בלי [addressed] המקור ידוע רק ממפת הכיסוי.
+    DafPage differing({bool addressed = true}) {
+      final json = _pageJson();
+      if (!addressed) {
+        json['srcs'] = [
+          {'ref': 'ברכות ב.'},
+          {'ref': 'רש"י ברכות ב.'},
+        ];
+      }
+      json['els'] = [
+        _line('g', [
+          [
+            'מאי',
+            <String>[],
+            [0, 0, 1],
+          ],
+          [
+            'א',
+            ['mk'],
+            null,
+            1,
+          ],
+          [
+            'מתי קורין ',
+            <String>[],
+            [0, 0, 2],
+          ],
+          [
+            'ק"ש ',
+            <String>[],
+            [0, 2, 2, 1],
+            1,
+          ],
+          [
+            'נמי כן ',
+            <String>[],
+            [0, 4, 0, 2],
+          ],
+          [
+            'בערבין משעה',
+            <String>[],
+            [0, 4, 2],
+          ],
+        ]),
+      ];
+      return DafPage.fromJson(json);
+    }
+
+    List<DafCoveredRun> coverage(DafPage page) => [
+      for (final (r, run) in page.elements.single.runs.indexed)
+        DafCoveredRun(
+          0,
+          r,
+          'hash',
+          source: run.source == null
+              ? null
+              : const DafCoveredSource(1, _book, 4, 4, 'sha'),
+          reviewedUnrestricted: run.source == null,
+        ),
+    ];
+
+    /// המילים המסומנות בעמוד, לפי הסדר; מקטעים צמודים נקראים יחד.
+    String painted(DafPage page, Iterable<DafTextRange> ranges) {
+      final text = page.elements.single.text;
+      return [
+        for (var i = 0; i < text.length; i++)
+          if (ranges.any((r) => r.start <= i && i < r.end)) text[i] else ' ',
+      ].join().replaceAll(RegExp(' +'), ' ').trim();
+    }
+
+    const expected = {
+      (0, 1): 'מאי מתי',
+      (1, 2): 'קורין',
+      // כל חלק של הקטע השונה מסמן את כולו.
+      (2, 3): 'ק"ש',
+      (3, 4): 'ק"ש',
+      (4, 5): 'בערבין',
+      (5, 6): 'משעה',
+      // מילה שאינה בעמוד.
+      (6, 7): '',
+      // תוספת נכללת רק בטווח שמקיף אותה משני צדדיה.
+      (3, 5): 'ק"ש נמי כן בערבין',
+    };
+
+    for (final addressed in [true, false]) {
+      test('סימון מילות מקור (כתובות בעמוד: $addressed)', () {
+        final page = differing(addressed: addressed);
+        final index = DafTextIndex(page);
+        final fallback = DafCoverageFallback(page, index, coverage(page));
+        String marked(int? a, int? b) => painted(
+          page,
+          DafSourceMark(
+            line: 4,
+            wordStart: a,
+            wordEnd: b,
+            color: _palette.mark,
+          ).rangesIn(index, _book, fallback: fallback),
+        );
+        for (final MapEntry(key: (a, b), value: words) in expected.entries) {
+          expect(marked(a, b), words, reason: '$a-$b');
+        }
+        expect(marked(null, null), 'מאי מתי קורין ק"ש נמי כן בערבין משעה');
+      });
+
+      test('חיפוש: קטע שונה כולו, ואות ציון אינה שוברת מילה '
+          '(כתובות בעמוד: $addressed)', () {
+        final page = differing(addressed: addressed);
+        for (final (query, words) in [
+          ('מאימתי', 'מאי מתי'),
+          ('מאימתי קורין', 'מאי מתי קורין'),
+          ('שמע', 'ק"ש'),
+          ('בערבין', 'בערבין'),
+          ('נמי', ''),
+          ('שהכהנים', ''),
+        ]) {
+          final state = _state(searchText: query);
+          final controller = DafHighlightController()
+            ..coverageFor = ((_) => coverage(page))
+            ..spec = dafHighlightSpecFor(
+              state: state,
+              searchHitsAt: _hits(state),
+              palette: _palette,
+              pageLines: const [4],
+            );
+          addTearDown(controller.dispose);
+          expect(
+            painted(page, controller.decorationsFor(page).map((d) => d.range)),
+            words,
+            reason: query,
+          );
+        }
+      }, skip: noEngine);
+    }
+
+    test('הערה על חלק מקטע שונה נפתחת מכל הקטע, ולא מהתוספת', () {
+      final page = differing();
+      final opened = <int>[];
+      final controller = DafHighlightController()
+        ..onNoteTap = opened.add
+        ..spec = dafHighlightSpecFor(
+          state: _state(),
+          palette: _palette,
+          pageLines: const [4],
+          notesByLine: {
+            5: [_note('שמע', 16)],
+          },
+        );
+      addTearDown(controller.dispose);
+      bool tap(String word, int run) => controller.tapped(
+        page,
+        DafHit(
+          element: 0,
+          run: run,
+          offset: page.elements.single.text.indexOf(word),
+          runOffset: 0,
+          isMark: false,
+        ),
+      );
+      expect(tap('ק"ש', 3), isTrue);
+      expect(tap('נמי', 4), isFalse);
+      expect(tap('בערבין', 5), isFalse);
+      expect(opened, [4]);
+    });
+
+    test('בלי עוגן: חלק מילה שלפני ציון אינו נחשב למילה אחרת', () {
+      final json = _pageJson();
+      json['srcs'] = [
+        {'ref': 'ברכות ב.'},
+        {'ref': 'רש"י ברכות ב.'},
+      ];
+      json['els'] = [
+        _line('g', [
+          ['בי', <String>[]],
+          [
+            'א',
+            ['mk'],
+          ],
+          ['תו', <String>[]],
+        ]),
+      ];
+      final page = DafPage.fromJson(json);
+      final fallback = DafCoverageFallback(
+        page,
+        DafTextIndex(page),
+        [
+          for (final r in [0, 1, 2])
+            DafCoveredRun(
+              0,
+              r,
+              'hash',
+              source: const DafCoveredSource(1, _book, 4, 4, 'sha'),
+            ),
+        ],
+        stored: (_, _) => 'אמר רבי ביתו בא',
+      );
+      // "בי" הוא גם סוף "רבי", ו"א" גם סוף "בא".
+      expect(painted(page, fallback.ranges(_book, 4, 1, 2)), '');
+      expect(painted(page, fallback.ranges(_book, 4, 3, 4)), '');
+      expect(painted(page, fallback.ranges(_book, 4, 2, 3)), endsWith('תו'));
+    });
   });
 
   group('עמידות וניקוי', () {

@@ -166,8 +166,8 @@ void _requireCorrespondingRuns(DafPage shown, DafPage stored) {
     final a = shown.elements[e].runs, b = stored.elements[e].runs;
     if (a.length != b.length) throw StateError('Displayed runs changed');
     for (var r = 0; r < b.length; r++) {
-      if (a[r].source?.sourceIndex != b[r].source?.sourceIndex ||
-          a[r].source?.firstWord != b[r].source?.firstWord ||
+      if (a[r].source != b[r].source ||
+          a[r].target != b[r].target ||
           !listEquals(a[r].flags, b[r].flags)) {
         throw StateError('Displayed run identity changed');
       }

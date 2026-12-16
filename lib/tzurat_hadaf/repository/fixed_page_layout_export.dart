@@ -135,17 +135,22 @@ List<double>? _union(List<DafExportBox> boxes) => boxes.isEmpty
     ? null
     : _rect(boxes.map((b) => b.rect).reduce((a, b) => a.expandToInclude(b)));
 
-/// הגאומטריה של עמוד, בלי טקסט; [withText] מוסיף את הטקסט שמותר למסור.
+/// הגאומטריה של עמוד; רק [withText] מוסרת אותה, עם הטקסט שמותר למסור.
 class FixedPageLayoutGeometry {
   FixedPageLayoutGeometry(this.page, this._shown, DafLayoutExport export)
-    : _json = _geometry(page, export);
+    : _json = _geometry(page, _shown, export);
 
   final DafPage page;
   final DafPage _shown;
   final Map<String, dynamic> _json;
 
-  static Map<String, dynamic> _geometry(DafPage page, DafLayoutExport export) {
-    // המילים לפי DAF-FORMAT: firstWord ועוד מילה לכל מילה נוספת בריצה.
+  static Map<String, dynamic> _geometry(
+    DafPage page,
+    DafPage shown,
+    DafLayoutExport export,
+  ) {
+    // המילים לפי DAF-FORMAT: firstWord ועוד מילה לכל מילה נוספת בריצה; ריצה שהדפוס
+    // בה שונה מהמקור — כל טווח המקור שלה, ובתוספת טווח ריק במקומה.
     Map<String, dynamic>? source(int element, DafExportRun run) {
       final runs = page.elements[element].runs;
       final src = runs[run.run].source;
@@ -155,13 +160,31 @@ class FixedPageLayoutGeometry {
         return null;
       }
       final detail = page.sourceDetails[src.sourceIndex];
+      var first = src.firstWord;
+      final int words;
+      if (src.sourceWords case final whole? when src.differs) {
+        words = whole;
+      } else {
+        // בכותרת בכמה שורות ריצה נחלקת ביניהן; הפרופיל שומר על מספר המילים.
+        final shownRuns = shown.elements[element].runs;
+        final shownText = shownRuns[run.run].text;
+        final split = run.text.length != shownText.length;
+        if (split) {
+          var at = run.start;
+          for (var i = 0; i < run.run; i++) {
+            at -= shownRuns[i].text.length;
+          }
+          first += wordRanges(shownText.substring(0, at)).length;
+        }
+        words = wordRanges(split ? run.text : runs[run.run].text).length;
+      }
       return {
         'sourceIndex': src.sourceIndex,
         'ref': detail.ref,
         'title': detail.title,
         'lineIndex': detail.lineIndex,
-        'wordStart': src.firstWord,
-        'wordEnd': src.firstWord + wordRanges(runs[run.run].text).length,
+        'wordStart': first,
+        'wordEnd': first + words,
       };
     }
 
@@ -192,6 +215,10 @@ class FixedPageLayoutGeometry {
         for (final d in export.diagrams)
           {'element': d.element, 'rect': _rect(d.rect)},
       ],
+      'rules': [
+        for (final r in export.rules)
+          {'element': r.element, 'rect': _rect(r.rect)},
+      ],
     };
   }
 
@@ -201,6 +228,7 @@ class FixedPageLayoutGeometry {
     Map<String, dynamic>? Function(int, DafExportRun) source,
   ) => {
     'element': line.element,
+    'row': line.row,
     'kind': el.kind,
     'stream': el.selectionStream,
     'streamOrder': el.streamOrder,
@@ -218,6 +246,7 @@ class FixedPageLayoutGeometry {
             'rect': _union(run.words.isEmpty ? run.clusters : run.words),
             'start': run.start,
             'end': run.end,
+            'text': run.text,
             'font': {
               'role': run.role.name,
               'family': run.fontFamily,
@@ -249,7 +278,12 @@ class FixedPageLayoutGeometry {
     FixedPageTextRelease release, {
     FixedPageLayoutBoxes boxes = FixedPageLayoutBoxes.words,
   }) {
-    final withheldRuns = <int>{};
+    // מראש ולא תוך כדי הבנייה: שורות של כותרת אחת הן רשומות נפרדות באותו אלמנט.
+    final withheldRuns = {
+      for (final (e, el) in page.elements.indexed)
+        for (final (i, r) in el.runs.indexed)
+          if (r.text.isNotEmpty && release.withheld(e, i) != null) e,
+    };
     // ההפרש בין עוגנים גלויים של מקור שיש בו ריצה מוגנת מסגיר את מספר מילותיה.
     final hiddenSources = {
       for (final (e, el) in page.elements.indexed)
@@ -260,13 +294,11 @@ class FixedPageLayoutGeometry {
     Map<String, dynamic> run(int element, Map<String, dynamic> run) {
       final i = run['run'] as int;
       final stored = page.elements[element].runs[i].text;
-      final text = _shown.elements[element].runs[i].text;
       final reason = stored.isEmpty ? null : release.withheld(element, i);
       final book = release.sourceBook(element, i);
       final anchor = run['source'] as Map<String, dynamic>?;
       final words =
           reason == null && !hiddenSources.contains(anchor?['sourceIndex']);
-      if (reason != null) withheldRuns.add(element);
       return {
         for (final e in run.entries)
           if (reason == null
@@ -276,7 +308,7 @@ class FixedPageLayoutGeometry {
                         boxes == FixedPageLayoutBoxes.clusters)
               : _withheldRunKeys.contains(e.key))
             e.key: e.value,
-        'text': reason == null ? text : null,
+        'text': reason == null ? run['text'] : null,
         'textWithheld': reason != null,
         'withheldReason': reason?.name,
         'source': anchor == null

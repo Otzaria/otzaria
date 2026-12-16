@@ -3081,17 +3081,13 @@ Future<void> _setFontSize(
   return setBookFontSize(context, context.read<TextBookBloc>(), state, size);
 }
 
-int _nextRescanRequestId = 0;
-
 /// מחכה לסריקה של ההקשה הזו: סריקה אחרת שרצה במקביל מסתיימת בנפרד.
 Future<void> _rescanPersonalBook(
   CustomFoldersBloc bloc,
   TextBook book,
   AppWindowKeys window,
 ) async {
-  // שלילי: המזהים החיוביים של תוספים ושל בקשות האינדוקס מגיעים גם הם
-  // ל-RefreshLibrary.requestIds.
-  final requestId = --_nextRescanRequestId;
+  final requestId = CustomFoldersBloc.nextUiScanRequestId();
   final done = bloc.stream.cast<CustomFoldersState?>().firstWhere(
     (state) => state?.completedScan?.requestId == requestId,
     orElse: () => null,

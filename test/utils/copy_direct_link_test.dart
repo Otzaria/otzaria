@@ -217,31 +217,20 @@ void main() {
   group('copy-direct-link — buildDirectLinkSubmenuEntries', () {
     // Property 1: מספר אפשרויות בתת-תפריט — הקישור לספר עבר לתפריט "אפשרויות
     // נוספות" בסרגל העליון, ולכן כאן יש מקטע/הדגשת מקטע (+הדגשת טקסט אם סומן).
-    test('Property 1: 2 אפשרויות ללא טקסט מסומן', () {
-      final entries = buildDirectLinkSubmenuEntries(
-        bookId: 1,
-        index: 0,
-        selectedText: null,
-      );
-      expect(entries.length, equals(2));
-    });
-
-    test('Property 1: 2 אפשרויות עם טקסט ריק', () {
-      final entries = buildDirectLinkSubmenuEntries(
-        bookId: 1,
-        index: 0,
-        selectedText: '',
-      );
-      expect(entries.length, equals(2));
-    });
-
-    test('Property 1: 2 אפשרויות עם טקסט רווחים בלבד', () {
-      final entries = buildDirectLinkSubmenuEntries(
-        bookId: 1,
-        index: 0,
-        selectedText: '   ',
-      );
-      expect(entries.length, equals(2));
+    test('Property 1: 2 אפשרויות ללא טקסט מסומן (null, ריק, רווחים בלבד)', () {
+      for (final selectedText in [null, '', '   ']) {
+        final entries = buildDirectLinkSubmenuEntries(
+          bookId: 1,
+          index: 0,
+          selectedText: selectedText,
+        );
+        expect(
+          entries.length,
+          equals(2),
+          reason:
+              'selectedText=${selectedText == null ? 'null' : "'$selectedText'"}',
+        );
+      }
     });
 
     test('Property 1: 3 אפשרויות עם טקסט מסומן לא-ריק', () {

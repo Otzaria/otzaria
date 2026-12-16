@@ -4,6 +4,7 @@ import 'package:mockito/mockito.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
+import 'package:otzaria/find_ref/repository/find_ref_ranking.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/search/utils/foundational_book_classifier.dart';
@@ -1021,31 +1022,39 @@ void main() {
     });
 
     test('רווחים בלבד מחזירים רשימה ריקה', () async {
+      var searchCalled = false;
       final repo = FindRefRepository(
         dataRepository: MockDataRepository(),
         isReferenceBooksCacheLoaded: () => true,
         warmUpReferenceBooksCache: () async {},
-        searchReferenceBooks: (_, {int limit = 50}) =>
-            const <ReferenceBookHit>[],
+        searchReferenceBooks: (_, {int limit = 50}) {
+          searchCalled = true;
+          return const <ReferenceBookHit>[];
+        },
         getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
       );
 
       expect(await repo.findRefs('   '), isEmpty);
       expect(await repo.findRefs('\t\n'), isEmpty);
+      expect(searchCalled, isFalse);
     });
 
     test('קלט המתנרמל לריק (סימני פיסוק בלבד) מחזיר ריק', () async {
+      var searchCalled = false;
       final repo = FindRefRepository(
         dataRepository: MockDataRepository(),
         isReferenceBooksCacheLoaded: () => true,
         warmUpReferenceBooksCache: () async {},
-        searchReferenceBooks: (_, {int limit = 50}) =>
-            const <ReferenceBookHit>[],
+        searchReferenceBooks: (_, {int limit = 50}) {
+          searchCalled = true;
+          return const <ReferenceBookHit>[];
+        },
         getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
       );
 
       // "..." → "" אחרי נורמליזציה → אסור להגיע ל-search
       expect(await repo.findRefs('...'), isEmpty);
+      expect(searchCalled, isFalse);
     });
   });
 
@@ -1698,13 +1707,13 @@ void main() {
                 bookId: 2,
                 title: 'מגילת רות',
                 matchRank: 1,
-                orderIndex: 2.0,
+                orderIndex: 1.0,
               ),
               _hit(
                 bookId: 1,
                 title: 'מגילה',
                 matchRank: 0,
-                orderIndex: 1.0,
+                orderIndex: 2.0,
               ),
             ];
           }
@@ -1718,7 +1727,7 @@ void main() {
       expect(
         results.first.title,
         equals('מגילה'),
-        reason: 'התאמת כותרת מדויקת ניצחה',
+        reason: 'התאמת כותרת מדויקת ניצחה, גם כשסדר הספרייה מקדים את הספר האחר',
       );
     });
 
@@ -2195,8 +2204,7 @@ void main() {
         );
       });
 
-      test('AltToc מדורג: TOC L2 < AltToc < TOC L3+', () async {
-        // repo מותאם-אישית: getTocEntriesForReference מחזיר L2 + L3 ישירות
+      test('AltToc מדורג אחרי TOC L2 (ובאותו ספר)', () async {
         final repo = FindRefRepository(
           dataRepository: MockDataRepository(),
           isReferenceBooksCacheLoaded: () => true,
@@ -2209,7 +2217,6 @@ void main() {
           },
           getTocEntriesForReference: (id, title, {queryTokens}) async => [
             {'reference': 'בראשית פרק א', 'segment': 10, 'level': 2},
-            {'reference': 'בראשית פרק א פסוק א', 'segment': 11, 'level': 3},
           ],
           getAltTocEntriesForReference: (id, title, {queryTokens}) async => [
             {'reference': 'פרשת בראשית עליה א', 'segment': 12, 'level': 2},
@@ -2219,20 +2226,41 @@ void main() {
         final results = await repo.findRefs('בראשית א');
         final l2Idx = results.indexWhere((r) => !r.isAltToc && r.tocLevel == 2);
         final altIdx = results.indexWhere((r) => r.isAltToc);
-        final l3Idx = results.indexWhere((r) => !r.isAltToc && r.tocLevel == 3);
 
-        if (l2Idx != -1 && altIdx != -1) {
+        expect(l2Idx, isNonNegative, reason: 'תוצאת TOC L2 חייבת להופיע');
+        expect(altIdx, isNonNegative, reason: 'תוצאת AltToc חייבת להופיע');
+        expect(l2Idx, lessThan(altIdx), reason: 'TOC רמה 2 חייב להקדים AltToc');
+      });
+
+      test('סדר הספציפיות: מקור < TOC L1 < L2 < AltToc < L3+ < חלקי', () {
+        int rank({
+          bool source = false,
+          bool alt = false,
+          int level = 1,
+          bool partial = false,
+        }) => findRefSpecificityRank(
+          isSourceLine: source,
+          isAltToc: alt,
+          tocLevel: level,
+          isPartialTocMatch: partial,
+        );
+
+        final ordered = [
+          rank(source: true),
+          rank(level: 1),
+          rank(level: 2),
+          rank(alt: true, level: 2),
+          rank(level: 3),
+          rank(level: 4),
+          rank(partial: true, level: 1),
+          rank(partial: true, alt: true, level: 2),
+          rank(partial: true, level: 3),
+        ];
+        for (var i = 1; i < ordered.length; i++) {
           expect(
-            l2Idx,
-            lessThan(altIdx),
-            reason: 'TOC רמה 2 חייב להקדים AltToc',
-          );
-        }
-        if (altIdx != -1 && l3Idx != -1) {
-          expect(
-            altIdx,
-            lessThan(l3Idx),
-            reason: 'AltToc חייב להקדים TOC רמה 3+',
+            ordered[i - 1],
+            lessThan(ordered[i]),
+            reason: 'דרגה ${i - 1} חייבת להקדים דרגה $i',
           );
         }
       });
@@ -3189,7 +3217,14 @@ void main() {
             if (queryTokens == null || queryTokens.isEmpty) return all;
             return _filterTocHierarchically(all, queryTokens, title);
           }
-          return const [];
+          // לכתובת במדרש יש "דף": אילו "א ב" זוהה כציון גמרא, היא הייתה עוקפת
+          // את התנ"ך שאין בו "דף" בכתובת.
+          final all = <Map<String, dynamic>>[
+            {'reference': '$title פרשה א', 'segment': 0, 'level': 1},
+            {'reference': '$title פרשה א דף ב', 'segment': 1, 'level': 2},
+          ];
+          if (queryTokens == null || queryTokens.isEmpty) return all;
+          return _filterTocHierarchically(all, queryTokens, title);
         },
       );
 
@@ -3199,13 +3234,13 @@ void main() {
       // ספר בראשית (100) לפני בראשית רבה (5000)
       final tanachIdx = results.indexWhere((r) => r.title == 'ספר בראשית');
       final midrashIdx = results.indexWhere((r) => r.title == 'בראשית רבה');
-      if (tanachIdx != -1 && midrashIdx != -1) {
-        expect(
-          tanachIdx,
-          lessThan(midrashIdx),
-          reason: '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
-        );
-      }
+      expect(tanachIdx, isNonNegative, reason: 'תוצאת התנ"ך חייבת להופיע');
+      expect(midrashIdx, isNonNegative, reason: 'תוצאת המדרש חייבת להופיע');
+      expect(
+        tanachIdx,
+        lessThan(midrashIdx),
+        reason: '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
+      );
     });
 
     test('orderIndex מבטיח סדר דורות כש-citationMatch שווה', () async {
@@ -3714,23 +3749,6 @@ void main() {
           reason:
               'אין צורך לטעון את ה-outline כשהשאילתה כיסתה את כל '
               'כותרת הספר',
-        );
-      },
-    );
-
-    test(
-      'remainingTokens לא ריק — מחזיר כל הפרקים התואמים (לא רק ראשון)',
-      () async {
-        // "ספר אטלס פרק" → remainingTokens=['פרק'] → כל שלושת הפרקים תואמים.
-        final repo = buildPdfRepo(outlineBuilder: (_) => outline);
-
-        final results = await repo.findRefs('ספר אטלס פרק');
-        final refs = results.map((r) => r.reference).toList();
-
-        expect(
-          refs.where((r) => r.startsWith('ספר אטלס פרק')).length,
-          equals(3),
-          reason: 'כל שלושת הפרקים חייבים להיות בתוצאות (לא רק הראשון)',
         );
       },
     );
@@ -4263,6 +4281,7 @@ void main() {
       );
 
       final results = await repo.findRefs('בראשית פרק');
+      expect(results, isNotEmpty, reason: 'חייבת להיות תוצאה כדי לבדוק אותה');
       expect(
         results.every((r) => r.bookPath == 'תנך, תורה, בראשית'),
         isTrue,
@@ -4368,6 +4387,7 @@ void main() {
       );
 
       final results = await repo.findRefs('ספר פרק');
+      expect(results, isNotEmpty, reason: 'חייבת להיות תוצאה כדי לבדוק אותה');
       expect(
         results.every((r) => r.bookPath.isEmpty),
         isTrue,

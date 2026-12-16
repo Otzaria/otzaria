@@ -257,8 +257,16 @@ A device, network, or cloud-file status points to the affected I/O layer. 0xc000
 called from `BeginFrame` or a platform message). The cause is in the `app.so+0x…` frames above them.
 Name those frames with the release asset `otzaria-dart-symbols-windows-<arch>.debug`:
 `dart run tool/symbolize_hang_report.dart --symbols <file> errors.txt`. The tool skips any record
-whose `Dart build-id` does not match the file. `Build commit` identifies a dev build, and those have no
-published symbols. Windows builds published by `build-and-announce.yml` ship a patched `flutter_windows.dll`
+whose `Dart build-id` does not match the file. `Build commit` identifies the revision.
+`Build source` is `ci-<GITHUB_RUN_ID>` for a GitHub Actions build or `local`. Official release
+builds can carry `-dirty` because the workflow edits files before building.
+A `Context:` line includes `busy=` when background activity was running. Wrap each tracked
+activity once, at its entry point, in `NativeIncidentContext.track`. `libraryUpdate` covers official
+library updates and companion assets, initial downloads, reinstalls and imports.
+`indexing` covers `IndexingRepository.runIndexing` and `pluginInstall` covers plugin
+`prepareInstall`/`_finalizeInstall`. Record headers in `errors.txt` are UTC with `Z`.
+Older Dart records used local time without a zone.
+Windows builds published by `build-and-announce.yml` ship a patched `flutter_windows.dll`
 (`.github/actions/patched-flutter-engine`): find the engine release selected by
 `.github/otzaria-engine/releases.json` and the checked-in patches at the app's build commit.
 Name its frames with that archive's `.pdb`, matching the GUID in the record's `Module PDB:` line.

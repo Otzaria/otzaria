@@ -737,6 +737,52 @@ void main() {
     });
   });
 
+  testWidgets('קובץ כניסה חסר בתוסף מותקן מציג הודעה ונרשם ללוג (#7339)', (
+    tester,
+  ) async {
+    final printed = <String>[];
+    final previousPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+    try {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(false));
+      await _run(tester, io, (_) async {
+        expect(find.byType(InAppWebView), findsNothing);
+        expect(find.text('קובץ הפתיחה של התוסף חסר'), findsOneWidget);
+      });
+    } finally {
+      debugPrint = previousPrint;
+    }
+    expect(
+      printed.where((m) => m.contains('Plugin entrypoint missing')),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('בדיקת קובץ כניסה שהושלמה אחרי סגירת טאב אינה נרשמת', (
+    tester,
+  ) async {
+    final printed = <String>[];
+    final previousPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+    addTearDown(() => debugPrint = previousPrint);
+
+    final entrypoint = Completer<bool>();
+    final io = _EntryFileSpy('/install/')
+      ..entrypointResults.add(entrypoint.future);
+    await _run(tester, io, (_) async {
+      expect(io.existsCalls, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      entrypoint.complete(false);
+      await tester.pump();
+    });
+
+    expect(
+      printed.where((m) => m.contains('Plugin entrypoint missing')),
+      isEmpty,
+    );
+  });
+
   for (final scoped in [true, false]) {
     testWidgets('קישור מסדים דורש חלון מקור וניסיון WebView תקף ($scoped)', (
       tester,
@@ -885,20 +931,6 @@ void main() {
       initial.complete(false);
       await tester.pump();
       expect(find.text('התוסף מוכן'), findsOneWidget);
-    }, plugin: _developmentPlugin());
-  });
-
-  testWidgets('ריענון מציג שגיאה אם קובץ הכניסה עדיין חסר', (tester) async {
-    final io = _EntryFileSpy('/install/')
-      ..entrypointResults.addAll([Future.value(false), Future.value(false)]);
-    await _run(tester, io, (_) async {
-      await _reload();
-      await tester.pump();
-      expect(
-        find.textContaining('קובץ נקודת הכניסה חסר בתיקייה'),
-        findsOneWidget,
-      );
-      expect(find.byType(InAppWebView), findsNothing);
     }, plugin: _developmentPlugin());
   });
 

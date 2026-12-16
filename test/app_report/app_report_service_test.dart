@@ -17,6 +17,8 @@ import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
+import '../test_helpers/memory_cache_provider.dart';
+
 AppReport _report({String? id, String title = 'באג'}) => AppReport(
   reportId: id ?? AppReport.generateReportId(),
   type: AppReportType.bug,
@@ -41,7 +43,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await Settings.init(cacheProvider: _MemoryCacheProvider());
+    await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
   late Directory tmp;
@@ -553,9 +555,9 @@ void main() {
         final bodies = <Map<String, dynamic>>[];
         final service = build(
           MockClient((request) async {
-            final body =
-                jsonDecode(utf8.decode(request.bodyBytes))
-                    as Map<String, dynamic>;
+            final body = jsonDecode(
+              utf8.decode(request.bodyBytes),
+            ) as Map<String, dynamic>;
             bodies.add(body);
             if ((body['attachments'] as Map).containsKey('minidump')) {
               return _json(status, {'error': 'x', 'field': ?field});
@@ -596,9 +598,9 @@ void main() {
         final bodies = <Map<String, dynamic>>[];
         final service = build(
           MockClient((request) async {
-            final body =
-                jsonDecode(utf8.decode(request.bodyBytes))
-                    as Map<String, dynamic>;
+            final body = jsonDecode(
+              utf8.decode(request.bodyBytes),
+            ) as Map<String, dynamic>;
             bodies.add(body);
             return (body['attachments'] as Map).containsKey('minidump')
                 ? _json(422, {'field': 'attachments.minidump'})
@@ -1077,72 +1079,4 @@ class _EncodingIsolateProbe {
   const _EncodingIsolateProbe();
 
   String? toJson() => Isolate.current.debugName;
-}
-
-class _MemoryCacheProvider extends CacheProvider {
-  final Map<String, Object?> _values = {};
-
-  @override
-  Future<void> init() async {}
-
-  @override
-  bool containsKey(String key) => _values.containsKey(key);
-
-  @override
-  bool? getBool(String key, {bool? defaultValue}) =>
-      _values[key] as bool? ?? defaultValue;
-
-  @override
-  double? getDouble(String key, {double? defaultValue}) =>
-      _values[key] as double? ?? defaultValue;
-
-  @override
-  int? getInt(String key, {int? defaultValue}) =>
-      _values[key] as int? ?? defaultValue;
-
-  @override
-  String? getString(String key, {String? defaultValue}) =>
-      _values[key] as String? ?? defaultValue;
-
-  @override
-  T? getValue<T>(String key, {T? defaultValue}) =>
-      _values[key] as T? ?? defaultValue;
-
-  @override
-  Set getKeys() => _values.keys.toSet();
-
-  @override
-  Future<void> remove(String key) async {
-    _values.remove(key);
-  }
-
-  @override
-  Future<void> removeAll() async {
-    _values.clear();
-  }
-
-  @override
-  Future<void> setBool(String key, bool? value) async {
-    _values[key] = value;
-  }
-
-  @override
-  Future<void> setDouble(String key, double? value) async {
-    _values[key] = value;
-  }
-
-  @override
-  Future<void> setInt(String key, int? value) async {
-    _values[key] = value;
-  }
-
-  @override
-  Future<void> setString(String key, String? value) async {
-    _values[key] = value;
-  }
-
-  @override
-  Future<void> setObject<T>(String key, T? value) async {
-    _values[key] = value;
-  }
 }

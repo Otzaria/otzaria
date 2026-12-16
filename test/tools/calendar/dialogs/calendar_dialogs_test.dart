@@ -99,10 +99,13 @@ void main() {
       expect(parsedDate, isNull);
     });
 
-    testWidgets('jump to date defaults to the active date', (tester) async {
+    testWidgets('ביטול ו"פתח" קוראים כל אחד לקריאה שלו בלי לשנות תאריך', (
+      tester,
+    ) async {
       final initialDate = DateTime(2026, 4, 3);
-      DateTime? selectedDate;
-      bool confirmed = false;
+      var confirmed = 0;
+      var cancelled = 0;
+      final changed = <DateTime>[];
 
       await tester.pumpWidget(
         MaterialApp(
@@ -110,22 +113,22 @@ void main() {
             body: JumpToDatePanel(
               selectedDate: initialDate,
               currentDate: initialDate,
-              onDateChanged: (d) => selectedDate = d,
-              onCancel: () {},
-              onConfirm: () {
-                confirmed = true;
-                selectedDate ??= initialDate;
-              },
+              onDateChanged: changed.add,
+              onCancel: () => cancelled++,
+              onConfirm: () => confirmed++,
             ),
           ),
         ),
       );
 
+      await tester.tap(find.text('ביטול'));
+      await tester.pumpAndSettle();
+      expect((cancelled, confirmed), (1, 0));
+
       await tester.tap(find.text('פתח'));
       await tester.pumpAndSettle();
-
-      expect(confirmed, isTrue);
-      expect(selectedDate, initialDate);
+      expect((cancelled, confirmed), (1, 1));
+      expect(changed, isEmpty);
     });
 
     testWidgets('double tap on a date cell calls onConfirm', (tester) async {

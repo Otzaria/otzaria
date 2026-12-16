@@ -206,11 +206,13 @@ void main() {
   });
 
   test('שאילתה מאוגדת אחת לכל מפתח — לא פנייה לכל ספר', () async {
+    // "טור" מתאים לשני ספרים מועמדים ("טור", "טורי זהב") עם אותו מפתח.
     final repo = buildRepo();
-    await repo.findRefs('ישעיהו לב יא');
+    await repo.findRefs('טור שט ג');
 
     expect(lookups, hasLength(1));
-    expect(lookups.single.refKey, 'לב יא');
+    expect(lookups.single.bookIds, unorderedEquals([380, 4021]));
+    expect(lookups.single.refKey, 'שט ג');
   });
 
   test('רכיב יחיד ("ישעיהו לב") נשאר ברמת TOC', () async {

@@ -148,7 +148,13 @@ void main() {
           pluginVersion: '1.0.0',
           details: '   ',
         ),
-        throwsA(isA<Exception>()),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'message',
+            contains('details required'),
+          ),
+        ),
       );
 
       final record = await service.buildRecord(
@@ -261,7 +267,13 @@ void main() {
 
       await expectLater(
         service.submitReport(_buildRecord('r-6')),
-        throwsA(isA<Exception>()),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'message',
+            contains('offline and report queue is disabled'),
+          ),
+        ),
       );
       expect(await queue.load(), isEmpty);
     });

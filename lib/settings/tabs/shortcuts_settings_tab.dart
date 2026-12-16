@@ -1056,7 +1056,7 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               settingKey: ShortcutValidator.refreshBookKey,
               label: context.settingsText('רענון ספר אישי'),
               subtitle: context.settingsText(
-                'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו',
+                'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו, ובמסך הספרייה את כל הספרייה',
               ),
               icon: FluentIcons.arrow_sync_24_regular,
               allShortcuts: _shortcutsList,

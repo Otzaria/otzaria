@@ -6,6 +6,7 @@ import 'package:otzaria/migration/database/line_content_codec.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
+import '../models/fixed_page_presentation.dart';
 import 'daf_source_coverage.dart';
 import 'talmud_daf_fonts.dart';
 
@@ -16,7 +17,15 @@ typedef IntegratedPageIndex = ({
   Map<String, String> hashes,
   Map<String, DafSquareFace> squareFaces,
   Map<String, String> editionTitles,
+  Map<String, FixedPagePresentation> presentations,
   Map<String, Map<String, IntegratedFontFace>> fonts,
+  Map<String, String> invalidEditions,
+});
+
+/// הספרים שפתיחתם מציעה צורת דף, כ-(bookId, כותרת), והמהדורות הפגומות שהוסתרו.
+typedef IntegratedSourceBooks = ({
+  Set<(int, String)> books,
+  Map<String, String> invalidEditions,
 });
 
 /// גופן שהמהדורה נושאת במסד, בשם שעמודיה מבקשים ב-`fonts`, עם קובץ ההדגשה שלו.
@@ -29,12 +38,19 @@ typedef IntegratedFontFace = ({
   String? boldSha256,
 });
 
-const _readyEdition = r'''
-  e.formatVersion IN (1,2) AND e.builtInputHash=e.inputHash
+/// המתכון, או NULL כשאינו JSON: חילוץ ישיר ממנו היה מכשיל את השאילתה לכל המהדורות.
+const _recipe = 'CASE WHEN json_valid(e.recipeJson) THEN e.recipeJson END';
+
+const _currentEdition =
+    'e.formatVersion IN (1,2) AND e.builtInputHash=e.inputHash';
+
+const _readyEdition =
+    '''
+  $_currentEdition
   AND EXISTS(SELECT 1 FROM fixed_page_dependency d WHERE d.editionId=e.id)
   AND (SELECT COUNT(*) FROM fixed_page_dependency d WHERE d.editionId=e.id)
-    = json_array_length(e.recipeJson,'$.books')
-  AND NOT EXISTS(SELECT 1 FROM json_each(e.recipeJson,'$.books') j
+    = json_array_length($_recipe,'\$.books')
+  AND NOT EXISTS(SELECT 1 FROM json_each($_recipe,'\$.books') j
     WHERE NOT EXISTS(SELECT 1 FROM fixed_page_dependency d
       WHERE d.editionId=e.id AND d.bookId=j.value))
   AND NOT EXISTS(SELECT 1 FROM fixed_page_dependency d LEFT JOIN book b ON b.id=d.bookId
@@ -43,7 +59,7 @@ const _readyEdition = r'''
 ''';
 
 const _requiredRenderer =
-    r"json_extract(e.recipeJson,'$.reviewedArtifact.requiredRenderer') AS renderer";
+    "json_extract($_recipe,'\$.reviewedArtifact.requiredRenderer') AS renderer";
 
 /// השורה נקראה עם [_requiredRenderer]; ערך חסר, פגום או חדש מהמצייר הזה פוסל.
 bool _rendererSupported(Row row) => switch (row['renderer']) {
@@ -51,12 +67,71 @@ bool _rendererSupported(Row row) => switch (row['renderer']) {
   _ => false,
 };
 
-Set<String> _supportedEditions(Database db) => {
-  for (final row in db.select(
-    'SELECT e.id,$_requiredRenderer FROM fixed_page_edition e WHERE $_readyEdition',
-  ))
-    if (_rendererSupported(row)) row['id'] as String,
-};
+/// מהדורה מוכנה שהמצייר תומך בה, עם מה שהמתכון קובע לקורא.
+typedef _Edition = ({
+  String id,
+  String title,
+  int format,
+  bool frankRuehl,
+  FixedPagePresentation presentation,
+});
+
+/// המהדורות המוכנות שהמצייר תומך בהן וסדר עמודיהן תקין, לפי המזהה. כל השאר אינן
+/// נקראות יותר; הפגומות שבהן נוספות ל-[invalid] עם הסיבה.
+List<_Edition> _supportedEditions(Database db, Map<String, String> invalid) {
+  for (final row in db.select('''
+    SELECT e.id FROM fixed_page_edition e
+    WHERE $_currentEdition AND json_type($_recipe,'\$.books') IS NOT 'array'
+  ''')) {
+    invalid[row['id'] as String] = 'Invalid fixed-page recipe';
+  }
+  final editions = <_Edition>[];
+  for (final row in db.select('''
+    SELECT e.id,e.title,e.formatVersion,$_requiredRenderer,
+      ($_recipe)->'\$.presentation' AS presentation,
+      ($_recipe)->'\$.books' AS books,
+      EXISTS(SELECT 1 FROM json_each($_recipe,'\$.recipe.fonts') f
+        WHERE f.key LIKE 'FrankRuehlCLM%') AS frankRuehl
+    FROM fixed_page_edition e WHERE $_readyEdition ORDER BY e.id
+  ''')) {
+    if (!_rendererSupported(row)) continue;
+    final id = row['id'] as String;
+    final title = row['title'];
+    if (title is! String || !_hasValidPageRows(db, id)) {
+      invalid[id] = 'Invalid fixed-page order or column types';
+      continue;
+    }
+    editions.add((
+      id: id,
+      title: title,
+      format: row['formatVersion'] as int,
+      frankRuehl: row['frankRuehl'] == 1,
+      presentation: FixedPagePresentation.parse(
+        row['presentation'] as String?,
+        books: row['books'] as String?,
+      ),
+    ));
+  }
+  return editions;
+}
+
+/// בכל כרך של המהדורה המספרים הסידוריים הם 0 עד מספר העמודים פחות 1, ועמודות
+/// הטקסט שהאינדקס קורא הן טקסט.
+bool _hasValidPageRows(Database db, String editionId) => db
+    .select(
+      '''
+      SELECT 1 FROM fixed_page_page p WHERE p.editionId=?
+      GROUP BY p.volume
+      HAVING MIN(p.ordinal)<>0 OR MAX(p.ordinal)<>COUNT(*)-1
+        OR COUNT(DISTINCT p.ordinal)<>COUNT(*)
+        OR MAX(typeof(p.ordinal)<>'integer' OR typeof(p.volume)<>'text'
+          OR typeof(p.page)<>'text'
+          OR typeof(p.payloadSha256)<>'text' OR typeof(p.coverageJson)<>'text')
+      LIMIT 1
+    ''',
+      [editionId],
+    )
+    .isEmpty;
 
 void _requireSupported(Row row) {
   if (!_rendererSupported(row)) {
@@ -67,77 +142,83 @@ void _requireSupported(Row row) {
 /// קובץ גופן ש-`recipe.fonts` של המהדורה מצמיד, בשם הקובץ וב-SHA של השורה [row].
 String _pinnedFont(String row) =>
     '''
-  EXISTS(SELECT 1 FROM json_each(e.recipeJson,'\$.recipe.fonts') p
+  EXISTS(SELECT 1 FROM json_each($_recipe,'\$.recipe.fonts') p
     WHERE p.value=$row.sha256 AND p.key IN ($row.name||'.ttf',$row.name||'.otf'))
 ''';
 
-/// ספרי המקור שמופיעים בעמודי המהדורות המוכנות, כ-(bookId, כותרת).
-/// הכיסוי נקרא ב-SQLite בלי לבנות את אינדקס העמודים.
-Set<(int, String)> readIntegratedSourceBooks(String path) {
+/// הספרים שפתיחתם מציעה צורת דף: ספרי המקור שמופיעים בעמודי המהדורות המוכנות,
+/// ובמהדורה עם `primaryBooks` רק הספרים שבו.
+/// הכיסוי נקרא ב-SQLite בלי לבנות את אינדקס העמודים, ונבדק באותם כללים של
+/// [_readCoverage]: מהדורה שהאינדקס מסתיר אינה מוצעת גם כאן.
+IntegratedSourceBooks readIntegratedSourceBooks(String path) {
   final db = sqlite3.open(path, mode: OpenMode.readOnly);
   try {
     db.execute('BEGIN');
+    final books = <(int, String)>{};
+    final invalid = <String, String>{};
     if (db
         .select(
           "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixed_page_edition'",
         )
         .isEmpty) {
-      return const {};
+      return (books: books, invalidEditions: invalid);
     }
-    final supported = _supportedEditions(db);
-    if (supported.isEmpty) return const {};
-
-    const supportedPages = r'''
-      FROM json_each(?) s CROSS JOIN fixed_page_edition e ON e.id=s.value
-      CROSS JOIN fixed_page_page p ON p.editionId=e.id
-    ''';
-    final editions = [jsonEncode(supported.toList())];
-    if (db.select('''
-      SELECT 1 $supportedPages
-      GROUP BY p.editionId,p.volume
-      HAVING MIN(p.ordinal)<>0 OR MAX(p.ordinal)<>COUNT(*)-1
-        OR COUNT(DISTINCT p.ordinal)<>COUNT(*)
-        OR MAX(typeof(p.ordinal)<>'integer')
-      LIMIT 1
-    ''', editions).isNotEmpty) {
-      throw StateError('Fixed-page order is not contiguous and unique');
-    }
-
-    // ספר מהמתכון שאינו מופיע באף עמוד אינו נחשב; כיסוי פגום פוסל את הטעינה.
-    // בפורמט 2 כל רשומה היא המקור עצמו, ובפורמט 1 המקור הוא `source` של ריצה.
-    const src = r"(CASE e.formatVersion WHEN 2 THEN '$' ELSE '$.source' END)";
-    final books = <(int, String)>{};
-    for (final row in db.select('''
-      SELECT DISTINCT json_extract(c.value,$src||'.bookId') AS bookId,
-        json_extract(c.value,$src||'.title') AS title,
-        CASE
-          WHEN c.type<>'object' THEN 1
-          WHEN e.formatVersion=1 AND (json_type(c.value,'\$.element') IS NOT 'integer'
-            OR json_type(c.value,'\$.run') IS NOT 'integer'
-            OR json_type(c.value,'\$.textSha256') IS NOT 'text') THEN 1
-          WHEN e.formatVersion=1
-            AND COALESCE(json_type(c.value,'\$.source'),'null')='null' THEN 0
-          ELSE json_type(c.value,$src||'.bookId') IS NOT 'integer'
-            OR json_type(c.value,$src||'.title') IS NOT 'text'
-            OR json_type(c.value,$src||'.firstLine') IS NOT 'integer'
-            OR json_type(c.value,$src||'.lastLine') IS NOT 'integer'
-            OR json_type(c.value,$src||'.contentSha256') IS NOT 'text'
-        END AS invalid
-      $supportedPages
-      CROSS JOIN jsonb_each(CASE WHEN json_valid(p.coverageJson)
-        AND json_type(p.coverageJson)='array' THEN p.coverageJson ELSE '[null]' END) c
-    ''', editions)) {
-      if (row['invalid'] == 1) {
-        throw StateError('Invalid fixed-page coverage');
+    for (final edition in _supportedEditions(db, invalid)) {
+      // ספר מהמתכון שאינו מופיע באף עמוד אינו נחשב.
+      final rows = db.select(_sourceBooksQuery(edition.format), [edition.id]);
+      if (rows.any((row) => row['invalid'] == 1 || row['bookId'] is! int?)) {
+        invalid[edition.id] = _invalidCoverage;
+        continue;
       }
-      if (row['bookId'] != null) {
-        books.add((row['bookId'] as int, row['title'] as String));
+      for (final row in rows) {
+        final bookId = row['bookId'] as int?;
+        if (bookId != null && edition.presentation.isPrimary(bookId)) {
+          books.add((bookId, row['title'] as String));
+        }
       }
     }
-    return books;
+    return (books: books, invalidEditions: invalid);
   } finally {
     db.dispose();
   }
+}
+
+const _invalidCoverage = 'Invalid fixed-page coverage';
+
+/// ספרי הכיסוי של מהדורה אחת, וסימון של רשומה פגומה. `typeof` פוסל מספר שלם שחורג
+/// מ-64 ביט: `json_type` שלו `integer`, אבל ערכו, כמו ב-Dart, מספר עשרוני.
+/// בפורמט 2 כל רשומה היא המקור עצמו, ובפורמט 1 המקור הוא `source` של ריצה.
+/// שדות נקראים רק מאובייקט: חילוץ ממחרוזת שאינה JSON מכשיל את השאילתה.
+String _sourceBooksQuery(int format) {
+  final src = format == 2 ? r'$' : r'$.source';
+  final run = format == 2
+      ? ''
+      : r'''
+        WHEN json_type(c.value,'$.element') IS NOT 'integer'
+          OR json_type(c.value,'$.run') IS NOT 'integer'
+          OR typeof(json_extract(c.value,'$.element'))<>'integer'
+          OR typeof(json_extract(c.value,'$.run'))<>'integer'
+          OR json_type(c.value,'$.textSha256') IS NOT 'text' THEN 1
+        WHEN COALESCE(json_type(c.value,'$.source'),'null')='null' THEN 0''';
+  const record = "CASE WHEN c.type='object' THEN c.value END";
+  return '''
+    SELECT DISTINCT json_extract($record,'$src.bookId') AS bookId,
+      json_extract($record,'$src.title') AS title,
+      CASE
+        WHEN c.type<>'object' THEN 1$run
+        ELSE json_type(c.value,'$src.bookId') IS NOT 'integer'
+          OR json_type(c.value,'$src.title') IS NOT 'text'
+          OR json_type(c.value,'$src.firstLine') IS NOT 'integer'
+          OR json_type(c.value,'$src.lastLine') IS NOT 'integer'
+          OR json_type(c.value,'$src.contentSha256') IS NOT 'text'
+          OR typeof(json_extract(c.value,'$src.firstLine'))<>'integer'
+          OR typeof(json_extract(c.value,'$src.lastLine'))<>'integer'
+      END AS invalid
+    FROM fixed_page_page p
+    CROSS JOIN jsonb_each(CASE WHEN json_valid(p.coverageJson)
+      AND json_type(p.coverageJson)='array' THEN p.coverageJson ELSE '[null]' END) c
+    WHERE p.editionId=?
+  ''';
 }
 
 /// קובץ הספרייה נפתח לזמן השאילתה בלבד, כדי לא לחסום החלפת ספרייה ב-Windows.
@@ -157,40 +238,56 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
     final anchored = <String, List<DafCoveredSource>>{};
     final pages = <String, List<DafPageRef>>{};
     final hashes = <String, String>{};
-    // בדיקת התלויות והגופן פעם אחת לכל מהדורה, באותה תמונת מצב של העמודים.
-    final rows = db.select('''
-      WITH ready AS MATERIALIZED (
-        SELECT e.id, e.title, e.formatVersion, EXISTS(
-          SELECT 1 FROM json_each(e.recipeJson,'\$.recipe.fonts') f
-          WHERE f.key LIKE 'FrankRuehlCLM%'
-        ) AS frankRuehl
-        FROM fixed_page_edition e WHERE $_readyEdition
-      )
-      SELECT p.editionId,p.volume,p.page,p.ordinal,p.payloadSha256,p.coverageJson,
-        e.frankRuehl, e.title, e.formatVersion
-      FROM fixed_page_page p JOIN ready e ON e.id=p.editionId
-      ORDER BY p.editionId,p.volume,p.ordinal
-    ''');
     final squareFaces = <String, DafSquareFace>{};
-    final supported = _supportedEditions(db);
     final editionTitles = <String, String>{};
-    for (final row in rows) {
-      if (!supported.contains(row['editionId'])) continue;
-      final tract = jsonEncode([row['editionId'], row['volume']]);
-      editionTitles[tract] = row['title'] as String;
-      if (row['frankRuehl'] == 1) {
-        squareFaces[tract] = DafSquareFace.frankRuehl;
+    final presentations = <String, FixedPagePresentation>{};
+    final invalid = <String, String>{};
+    final valid = <String>{};
+    for (final edition in _supportedEditions(db, invalid)) {
+      final rows = db.select(
+        '''
+        SELECT volume,page,ordinal,payloadSha256,coverageJson
+        FROM fixed_page_page WHERE editionId=? ORDER BY volume,ordinal
+      ''',
+        [edition.id],
+      );
+      final editionRecords = <String, List<DafCoveredRun>>{};
+      final editionAnchored = <String, List<DafCoveredSource>>{};
+      final refs = <DafPageRef>[];
+      try {
+        for (final row in rows) {
+          final ref = DafPageRef(
+            jsonEncode([edition.id, row['volume']]),
+            row['page'] as String,
+            row['ordinal'] as int,
+          );
+          refs.add(ref);
+          _readCoverage(
+            edition.format,
+            row['coverageJson'] as String,
+            DafSourceCoverage.pageKey(ref.tract, ref.page),
+            editionRecords,
+            editionAnchored,
+          );
+        }
+      } on FormatException {
+        invalid[edition.id] = _invalidCoverage;
+        continue;
       }
-      final page = row['page'] as String;
-      if (row['ordinal'] != (pages[tract]?.length ?? 0)) {
-        throw StateError('Fixed-page order is not contiguous and unique');
+      valid.add(edition.id);
+      records.addAll(editionRecords);
+      anchored.addAll(editionAnchored);
+      for (final (i, ref) in refs.indexed) {
+        final tract = ref.tract;
+        (pages[tract] ??= []).add(ref);
+        hashes[DafSourceCoverage.pageKey(tract, ref.page)] =
+            rows[i]['payloadSha256'] as String;
+        editionTitles[tract] = edition.title;
+        presentations[tract] = edition.presentation;
+        if (edition.frankRuehl) squareFaces[tract] = DafSquareFace.frankRuehl;
       }
-      final key = DafSourceCoverage.pageKey(tract, page);
-      _readCoverage(row, key, records, anchored);
-      hashes[key] = row['payloadSha256'] as String;
-      (pages[tract] ??= []).add(DafPageRef(tract, page, row['ordinal'] as int));
     }
-    final editionFonts = _editionFonts(db, supported);
+    final editionFonts = _editionFonts(db, valid);
     return (
       tracts: [
         for (final entry in pages.entries.indexed)
@@ -201,10 +298,12 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
       hashes: hashes,
       squareFaces: squareFaces,
       editionTitles: editionTitles,
+      presentations: presentations,
       fonts: {
         for (final tract in pages.keys)
           tract: ?editionFonts[(jsonDecode(tract) as List).first],
       },
+      invalidEditions: invalid,
     );
   } finally {
     // הסגירה מבטלת את טרנזקציית הקריאה; אין מה לאשר.
@@ -212,11 +311,11 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
   }
 }
 
-/// הגופנים של המהדורות המוכנות, בלי הקבצים עצמם; ספרייה בלי הטבלה: אין גופנים.
+/// הגופנים של המהדורות [editions], בלי הקבצים עצמם; ספרייה בלי הטבלה: אין גופנים.
 /// שורה שה-SHA שלה אינו מוצמד במתכון אינה נמסרת, גם לא כקובץ הדגשה.
 Map<String, Map<String, IntegratedFontFace>> _editionFonts(
   Database db,
-  Set<String> supported,
+  Set<String> editions,
 ) {
   if (db
       .select(
@@ -232,10 +331,10 @@ Map<String, Map<String, IntegratedFontFace>> _editionFonts(
     JOIN fixed_page_edition e ON e.id=f.editionId
     LEFT JOIN fixed_page_font b
       ON b.editionId=f.editionId AND b.name=f.boldName AND ${_pinnedFont('b')}
-    WHERE $_readyEdition AND ${_pinnedFont('f')}
+    WHERE ${_pinnedFont('f')}
   ''')) {
     final edition = row['editionId'] as String;
-    if (!supported.contains(edition)) continue;
+    if (!editions.contains(edition)) continue;
     final name = row['name'] as String;
     (result[edition] ??= {})[name] = (
       editionId: edition,
@@ -288,41 +387,50 @@ Uint8List loadIntegratedFont(
 }
 
 /// פורמט 1: רשומה לכל ריצה; פורמט 2: רשימת המקורות של העמוד, והריצות מעוגנות בו.
+/// זורק [FormatException] על מבנה פגום; [_sourceBooksQuery] פוסל את אותם מבנים.
 void _readCoverage(
-  Row row,
+  int format,
+  String coverageJson,
   String key,
   Map<String, List<DafCoveredRun>> records,
   Map<String, List<DafCoveredSource>> anchored,
 ) {
-  final values = jsonDecode(row['coverageJson'] as String) as List;
-  if (row['formatVersion'] == 2) {
-    anchored[key] = [for (final raw in values) _coveredSource(raw as Map)];
+  final values = jsonDecode(coverageJson);
+  if (values is! List) throw const FormatException(_invalidCoverage);
+  if (format == 2) {
+    anchored[key] = [for (final raw in values) _coveredSource(raw)];
   } else {
-    records[key] = [
-      for (final raw in values)
-        _coveredRun((raw as Map).cast<String, dynamic>()),
-    ];
+    records[key] = [for (final raw in values) _coveredRun(raw)];
   }
 }
 
-DafCoveredRun _coveredRun(Map<String, dynamic> value) {
-  final raw = value['source'] as Map?;
-  return DafCoveredRun(
-    value['element'] as int,
-    value['run'] as int,
-    value['textSha256'] as String,
-    reviewedUnrestricted: value['reviewedUnrestricted'] == true,
-    source: raw == null ? null : _coveredSource(raw),
-  );
-}
+DafCoveredRun _coveredRun(Object? raw) => switch (raw) {
+  {
+    'element': final int element,
+    'run': final int run,
+    'textSha256': final String textSha256,
+  } =>
+    DafCoveredRun(
+      element,
+      run,
+      textSha256,
+      reviewedUnrestricted: raw['reviewedUnrestricted'] == true,
+      source: raw['source'] == null ? null : _coveredSource(raw['source']),
+    ),
+  _ => throw const FormatException(_invalidCoverage),
+};
 
-DafCoveredSource _coveredSource(Map raw) => DafCoveredSource(
-  raw['bookId'] as int,
-  raw['title'] as String,
-  raw['firstLine'] as int,
-  raw['lastLine'] as int,
-  raw['contentSha256'] as String,
-);
+DafCoveredSource _coveredSource(Object? raw) => switch (raw) {
+  {
+    'bookId': final int bookId,
+    'title': final String title,
+    'firstLine': final int firstLine,
+    'lastLine': final int lastLine,
+    'contentSha256': final String contentSha256,
+  } =>
+    DafCoveredSource(bookId, title, firstLine, lastLine, contentSha256),
+  _ => throw const FormatException(_invalidCoverage),
+};
 
 DafPage loadIntegratedPage(String path, DafPageRef ref, String expectedHash) {
   final identity = jsonDecode(ref.tract) as List;
@@ -372,7 +480,8 @@ DafPage loadIntegratedPage(String path, DafPageRef ref, String expectedHash) {
     final records = <String, List<DafCoveredRun>>{};
     final anchored = <String, List<DafCoveredSource>>{};
     _readCoverage(
-      row,
+      row['formatVersion'] as int,
+      row['coverageJson'] as String,
       DafSourceCoverage.pageKey(ref.tract, ref.page),
       records,
       anchored,

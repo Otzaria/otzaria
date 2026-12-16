@@ -207,7 +207,14 @@ void main() {
     );
 
     expect(fixture.toolbar.getAll(), isEmpty);
-    expect(fixture.errors, hasLength(1));
+    expect(
+      fixture.errors.single,
+      isA<DeclarativeProgramException>().having(
+        (e) => e.code,
+        'code',
+        'declarative.unknown_command',
+      ),
+    );
   });
 
   test('grant ישן אינו עוקף הרשאה שהוסרה מהמניפסט', () async {
@@ -223,7 +230,14 @@ void main() {
     );
 
     expect(fixture.toolbar.getAll(), isEmpty);
-    expect(fixture.errors, hasLength(1));
+    expect(
+      fixture.errors.single,
+      isA<DeclarativeProgramException>().having(
+        (e) => e.code,
+        'code',
+        'declarative.permission_not_declared',
+      ),
+    );
   });
 
   test('פקד Host דורש reader.toolbar גם בהצהרת המניפסט', () async {
@@ -242,7 +256,14 @@ void main() {
     );
 
     expect(fixture.toolbar.getAll(), isEmpty);
-    expect(fixture.errors, hasLength(1));
+    expect(
+      fixture.errors.single,
+      isA<DeclarativeProgramException>().having(
+        (e) => e.code,
+        'code',
+        'declarative.permission_not_declared',
+      ),
+    );
   });
 
   group('טריגרים שאינם תלויי-הקשר', () {
@@ -396,7 +417,14 @@ void main() {
       );
 
       expect(fixture.storage.sets, isEmpty);
-      expect(fixture.errors, hasLength(1));
+      expect(
+        fixture.errors.single,
+        isA<DeclarativeProgramException>().having(
+          (e) => e.code,
+          'code',
+          'declarative.permission_not_declared',
+        ),
+      );
     });
 
     test('הרשאה מוצהרת אך לא מוענקת נחסמת בזמן הביצוע', () async {
@@ -416,7 +444,14 @@ void main() {
       );
 
       expect(fixture.storage.sets, isEmpty);
-      expect(fixture.errors, hasLength(1));
+      expect(
+        fixture.errors.single,
+        isA<DeclarativeProgramException>().having(
+          (e) => e.code,
+          'code',
+          'declarative.permission_denied',
+        ),
+      );
     });
 
     test('reader.openBook נפתר מזהות הסימון ופותח את הספר', () async {

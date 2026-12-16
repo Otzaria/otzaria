@@ -27,7 +27,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:pdf/pdf.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/core/messages/common_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_dispatcher.dart';
@@ -831,6 +835,8 @@ void main() {
       addTearDown(bloc.close);
       addTearDown(settings.close);
       TalmudDafFontLoader.debugReset();
+      final opened = <OpenedTab>[];
+      DafResolvedTarget? found;
       await t.pumpWidget(
         MultiBlocProvider(
           providers: [
@@ -838,6 +844,7 @@ void main() {
             BlocProvider<TextBookBloc>.value(value: bloc),
           ],
           child: MaterialApp(
+            navigatorKey: AppWindowKeys.current.navigator,
             theme: theme(Brightness.light),
             home: Scaffold(
               body: TalmudDafBookView(
@@ -847,7 +854,9 @@ void main() {
                 lineCount: 10,
                 tab: tab,
                 tableOfContents: [toc],
-                openBookCallback: (_) {},
+                openBookCallback: opened.add,
+                resolveTarget: (target) async =>
+                    target.title == 'שגיאה' ? throw StateError('busy') : found,
               ),
             ),
           ),
@@ -978,6 +987,38 @@ void main() {
         t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
         [0, 1, 2, 3, 4],
       );
+
+      // יעד: נפתח בשורה שאותרה; כתובת חסרה פותחת את הספר, וספר חסר רק מודיע.
+      final events = bloc.events.length;
+      final foreign = TextBook(id: 9, title: 'טור');
+      const target = DafTextSource(ref: 'סימן ב', title: 'טור');
+      found = (book: foreign, line: 6);
+      reader.onTargetTap!(target);
+      await settle(t);
+      expect((opened.single as TextBookTab).book.id, 9);
+      expect((opened.single as TextBookTab).index, 6);
+      found = (book: foreign, line: null);
+      reader.onTargetTap!(target);
+      await settle(t);
+      expect((opened.last as TextBookTab).index, 0);
+      expect(
+        find.text(CommonMessages.headerNotFoundOpeningStart('סימן ב', 'טור')),
+        findsOneWidget,
+      );
+      found = null;
+      for (final title in ['טור', 'שגיאה']) {
+        reader.onTargetTap!(DafTextSource(ref: 'סימן ב', title: title));
+        await settle(t);
+        expect(find.text(CommonMessages.cannotOpenBook(title)), findsOneWidget);
+      }
+      expect(opened, hasLength(2));
+      expect(bloc.events, hasLength(events));
+      expect(t.takeException(), isNull);
+      for (final tab in opened) {
+        tab.dispose();
+      }
+      UiSnack.hide();
+      await settle(t);
 
       await t.pumpWidget(const SizedBox());
       await settle(t);

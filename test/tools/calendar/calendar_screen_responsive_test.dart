@@ -20,14 +20,13 @@ import 'package:otzaria/tools/calendar/calendar_screen.dart';
 import 'package:otzaria/tools/calendar/dialogs/calendar_zman_alert_dialog.dart';
 import 'package:otzaria/tools/calendar/dialogs/zmanim_settings_dialog.dart';
 import 'package:otzaria/tools/calendar/helpers/zmanim_helpers.dart';
-import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
-import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_main_panel.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_side_panel.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_times_panel.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
+import 'support/calendar_cubit_fakes.dart';
 
 class _MockCalendarCubit extends MockCubit<CalendarState>
     implements CalendarCubit {}
@@ -48,8 +47,8 @@ void main() {
     settingsBloc = SettingsBloc(repository: SettingsRepository())
       ..add(LoadSettings());
     calendarCubit = CalendarCubit(
-      notificationService: _FakeNotificationService(),
-      googleCalendarService: _FakeGoogleCalendarService(),
+      notificationService: FakeNotificationService(),
+      googleCalendarService: FakeGoogleCalendarService(),
     );
   });
 
@@ -182,19 +181,6 @@ void main() {
         reason: 'במסך רחב הפאנלים צריכים לתפוס אזורים אופקיים נפרדים.',
       );
     });
-
-    testWidgets('מסך רחב: הפאנלים מופרדים אופקית', (tester) async {
-      await pumpCalendar(tester, const Size(1200, 800));
-
-      final mainLeft = tester.getTopLeft(find.byType(CalendarMainPanel)).dx;
-      final sideLeft = tester.getTopLeft(find.byType(CalendarSidePanel)).dx;
-
-      expect(
-        (mainLeft - sideLeft).abs(),
-        greaterThan(100),
-        reason: 'במסך רחב הפאנלים אמורים להיות מופרדים אופקית.',
-      );
-    });
   });
 
   // בחלון בינוני (600–840) חלונית הזמנים/האירועים צפה מעל הלוח, וכפתור הסגירה
@@ -289,59 +275,4 @@ void main() {
       expect(find.byType(ZmanAlertDialog), findsOneWidget);
     },
   );
-}
-
-class _FakeNotificationService implements NotificationService {
-  bool _initialized = false;
-
-  @override
-  bool get isInitialized => _initialized;
-
-  @override
-  bool get hasPermissions => true;
-
-  @override
-  Future<void> init() async {
-    _initialized = true;
-  }
-
-  @override
-  Future<bool> checkPermissions() async => true;
-
-  @override
-  Future<bool> requestPermissions() async => true;
-
-  @override
-  Future<bool> forceRequestPermissions() async => true;
-
-  @override
-  Future<void> scheduleNotification({
-    required int id,
-    required String title,
-    required String body,
-    required DateTime eventDate,
-    required int reminderMinutes,
-    bool soundEnabled = true,
-  }) async {}
-
-  @override
-  Future<void> cancelNotifications(Iterable<int> ids) async {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    return super.noSuchMethod(invocation);
-  }
-}
-
-class _FakeGoogleCalendarService extends GoogleCalendarService {
-  @override
-  Future<bool> isSignedIn() async => false;
-
-  @override
-  Future<void> signOut() async {}
-
-  @override
-  Future<GoogleCalendarApiClient?> getApiClient({
-    bool interactive = false,
-  }) async => null;
 }

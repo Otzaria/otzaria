@@ -161,13 +161,6 @@ void main() {
       expect(bloc.removeBookmark(-1), isFalse);
       expect(bloc.state.bookmarks, hasLength(1));
     });
-
-    test('אינדקס תקף מחזיר true ומסיר', () async {
-      final bloc = await _makeBloc(initial: [_bookmark()]);
-
-      expect(bloc.removeBookmark(0), isTrue);
-      expect(bloc.state.bookmarks, isEmpty);
-    });
   });
 
   group('BookmarkBloc', () {
@@ -196,8 +189,12 @@ void main() {
 
       test('מגדיר createdAt בסימנייה חדשה', () async {
         final bloc = await _makeBloc();
+        final before = DateTime.now();
         bloc.addBookmark(ref: 'בראשית א', book: _book(), index: 0);
-        expect(bloc.state.bookmarks.first.createdAt, isNotNull);
+        final after = DateTime.now();
+        final createdAt = bloc.state.bookmarks.first.createdAt!;
+        expect(createdAt.isBefore(before), isFalse);
+        expect(createdAt.isAfter(after), isFalse);
       });
 
       test(
@@ -389,7 +386,7 @@ void main() {
             _bookmark(ref: 'שמות א'),
           ],
         );
-        bloc.removeBookmark(0);
+        expect(bloc.removeBookmark(0), isTrue);
         expect(bloc.state.bookmarks.length, 1);
         expect(bloc.state.bookmarks.first.ref, 'שמות א');
       });

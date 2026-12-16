@@ -6,12 +6,11 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tools/calendar/calendar_screen.dart';
-import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
-import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../test_helpers/memory_cache_provider.dart';
+import '../support/calendar_cubit_fakes.dart';
 
 /// issue #1353 — יום שנבחר בלוח נשאר "התאריך הנבחר" גם אחרי סגירת לשונית
 /// הלוח, ותוספים שמבקשים את התאריך מה-API קיבלו אותו במקום את היום.
@@ -32,8 +31,8 @@ void main() {
       settingsBloc = SettingsBloc(repository: SettingsRepository())
         ..add(LoadSettings());
       calendarCubit = CalendarCubit(
-        notificationService: _FakeNotificationService(),
-        googleCalendarService: _FakeGoogleCalendarService(),
+        notificationService: FakeNotificationService(),
+        googleCalendarService: FakeGoogleCalendarService(),
       );
     });
 
@@ -121,59 +120,4 @@ void main() {
       expect(calendarCubit.state.selectedGregorianDate, shifted);
     });
   });
-}
-
-class _FakeNotificationService implements NotificationService {
-  bool _initialized = false;
-
-  @override
-  bool get isInitialized => _initialized;
-
-  @override
-  bool get hasPermissions => true;
-
-  @override
-  Future<void> init() async {
-    _initialized = true;
-  }
-
-  @override
-  Future<bool> checkPermissions() async => true;
-
-  @override
-  Future<bool> requestPermissions() async => true;
-
-  @override
-  Future<bool> forceRequestPermissions() async => true;
-
-  @override
-  Future<void> scheduleNotification({
-    required int id,
-    required String title,
-    required String body,
-    required DateTime eventDate,
-    required int reminderMinutes,
-    bool soundEnabled = true,
-  }) async {}
-
-  @override
-  Future<void> cancelNotifications(Iterable<int> ids) async {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    return super.noSuchMethod(invocation);
-  }
-}
-
-class _FakeGoogleCalendarService extends GoogleCalendarService {
-  @override
-  Future<bool> isSignedIn() async => false;
-
-  @override
-  Future<void> signOut() async {}
-
-  @override
-  Future<GoogleCalendarApiClient?> getApiClient({
-    bool interactive = false,
-  }) async => null;
 }

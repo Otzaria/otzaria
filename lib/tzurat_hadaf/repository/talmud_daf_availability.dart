@@ -55,9 +55,10 @@ class TalmudDafAvailability {
     if (_loading != null) return _loading!;
     final generation = _generation;
     final job = Isolate.run(() => readIntegratedSourceBooks(path)).then<void>(
-      (books) {
+      (result) {
+        TalmudDafRepository.reportInvalidEditions(result.invalidEditions);
         if (generation != _generation || _path != path) return;
-        _sourceBooks = Set.unmodifiable(books);
+        _sourceBooks = Set.unmodifiable(result.books);
         _loaded = true;
         _signal();
       },

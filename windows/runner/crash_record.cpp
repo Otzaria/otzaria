@@ -269,7 +269,14 @@ void Install() {
   ::strcpy_s(g_wer.version, FLUTTER_VERSION);
 #endif
 #ifdef OTZARIA_BUILD_COMMIT
+  static_assert(sizeof(OTZARIA_BUILD_COMMIT) <= sizeof(g_wer.build_commit),
+                "OTZARIA_BUILD_COMMIT is longer than the WER context field");
   ::strcpy_s(g_wer.build_commit, OTZARIA_BUILD_COMMIT);
+#endif
+#ifdef OTZARIA_BUILD_SOURCE
+  static_assert(sizeof(OTZARIA_BUILD_SOURCE) <= sizeof(g_wer.build_source),
+                "OTZARIA_BUILD_SOURCE is longer than the WER context field");
+  ::strcpy_s(g_wer.build_source, OTZARIA_BUILD_SOURCE);
 #endif
   g_crash_event = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
   g_done_event = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);

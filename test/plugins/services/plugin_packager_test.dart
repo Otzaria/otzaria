@@ -332,7 +332,13 @@ void main() {
 
       await expectLater(
         () => PluginPackager.packDirectory(directoryPath: pluginDir),
-        throwsA(isA<PluginPackagerException>()),
+        throwsA(
+          isA<PluginPackagerException>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('node_modules'), contains('מוחרגת')),
+          ),
+        ),
       );
     });
 

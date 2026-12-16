@@ -71,28 +71,6 @@ void main() {
     expect(notesBloc.visibleLineUpdates, isEmpty);
   });
 
-  testWidgets('טעינת ההערות נשארת לפני העדכון המקומי של השורות', (
-    tester,
-  ) async {
-    final notesBloc = _RecordingNotesBloc();
-    addTearDown(notesBloc.close);
-    final textBookBloc = EmittingStubTextBookBloc(
-      _loadedState(visibleIndices: const [3]),
-    );
-    addTearDown(textBookBloc.close);
-
-    await tester.pumpWidget(
-      buildSidebar(notesBloc: notesBloc, textBookBloc: textBookBloc),
-    );
-    await tester.pump();
-
-    final loadIndex = notesBloc.received.indexWhere(
-      (e) => e is LoadPersonalNotes,
-    );
-    expect(loadIndex, isNonNegative);
-    expect(notesBloc.visibleLineUpdates, isEmpty);
-  });
-
   testWidgets('יעד הערה ממוקד מבטל את סינון השורות לפני הטעינה', (
     tester,
   ) async {

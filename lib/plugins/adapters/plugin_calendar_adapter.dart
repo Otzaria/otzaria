@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:kosher_dart/kosher_dart.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
@@ -40,6 +41,17 @@ class PluginCalendarAdapter {
     return events;
   }
 
+  /// מוחק את הרשומה של [eventId] (`pluginId:key`) בהיקף [scope].
+  Future<void> removePluginEvent(String eventId, String scope) {
+    final separator = eventId.indexOf(':');
+    return PluginSystemDatabase.instance.unpublishRecord(
+      eventId.substring(0, separator),
+      'calendar.event',
+      scope,
+      eventId.substring(separator + 1),
+    );
+  }
+
   /// null = הטעינה נכשלה.
   Future<List<CustomEvent>?> _load(bool Function(String scope) visible) async {
     try {
@@ -60,7 +72,7 @@ class PluginCalendarAdapter {
           if (rawPayload is! Map<String, dynamic>) continue;
           if (!visible(scope)) continue;
 
-          final event = _fromPluginPayload(pluginId, key, rawPayload);
+          final event = _fromPluginPayload(pluginId, key, scope, rawPayload);
           if (event != null) pluginEvents.add(event);
         } catch (e) {
           debugPrint('PluginCalendarAdapter: failed to parse record: $e');
@@ -102,6 +114,7 @@ class PluginCalendarAdapter {
   CustomEvent? _fromPluginPayload(
     String pluginId,
     String key,
+    String scope,
     Map<String, dynamic> payload,
   ) {
     final title = payload['title'] as String?;
@@ -123,6 +136,7 @@ class PluginCalendarAdapter {
 
     return CustomEvent(
       id: '$pluginId:$key',
+      pluginScope: scope,
       title: title,
       description: description,
       createdAt: DateTime.now(),

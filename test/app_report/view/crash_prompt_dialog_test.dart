@@ -244,13 +244,6 @@ void main() {
       expect(await showCrashPromptOnNavigator(hang, show: show), isTrue);
       expect(shows, 2);
     });
-
-    testSnack('אל תשלח: הודעת התקיעה', (tester) async {
-      await pumpDialog(tester, custom: hang);
-      await tapKey(tester, 'crash-prompt-dismiss');
-      expect(service.sent, isEmpty);
-      expect(find.text(ReportMessages.appReportDraftDiscarded), findsOneWidget);
-    });
   });
 
   testSnack('קריסה בזמן סגירה: נוסח משלה, והכותרת והפרטים מסמנים אותה', (

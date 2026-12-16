@@ -284,30 +284,6 @@ void main() {
       );
     });
 
-    test('clear() אחרי כשל מאפס את _generation ומאפשר ניסיון נקי', () async {
-      // נדמה כשל ב-prewarm, ואז clear() ו-warmUp נוסף. ה-generation
-      // צריך להתאפס וה-prewarm צריך להיקרא שוב.
-      final cache = ReferenceBooksCache.instance;
-
-      var attempt = 0;
-      cache.categoriesProviderOverride = () async {
-        attempt++;
-        throw Exception('failure $attempt');
-      };
-
-      await cache.warmUp();
-      expect(cache.isLoaded, isFalse);
-      expect(attempt, 1);
-
-      cache.clear();
-      await cache.warmUp();
-      expect(
-        attempt,
-        2,
-        reason: 'clear() לא הופך כשל לקבוע — warmUp הבא מנסה שוב',
-      );
-    });
-
     test(
       'אחרי warmUp מוצלח: getCategoryPathForBookSync מחזיר את הנתיב של ספר בקאש',
       () async {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter/gestures.dart';
@@ -17,6 +18,7 @@ import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
+import 'package:otzaria/tzurat_hadaf/models/fixed_page_presentation.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
@@ -777,14 +779,12 @@ void main() {
     final cache = state.cache;
     expect(cache.preparedCount, greaterThan(0));
     final perPage = cache.estimatedBytes ~/ cache.preparedCount;
-    final budget = state.continuousBudget;
-    expect(budget, inInclusiveRange(5, 32));
+    // עמודי הבדיקה קטנים: 32 מהם נכנסים בתקציב, ולכן התקציב מגיע לתקרה.
     expect(
-      budget == 5 ||
-          budget == 32 ||
-          budget * perPage <= TalmudDafPagerState.continuousBytesBudget,
-      isTrue,
+      32 * perPage,
+      lessThanOrEqualTo(TalmudDafPagerState.continuousBytesBudget),
     );
+    expect(state.continuousBudget, 32);
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
   });
@@ -1055,6 +1055,54 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('a volume starting on the right opens and turns by spreads', (
+    tester,
+  ) async {
+    final tract = jsonEncode(['edition', 'תמיד']);
+    for (final (side, first, second) in [
+      (DafFirstSide.right, ['כה-ב', 'כו-א'], ['כו-ב', 'כז-א']),
+      (DafFirstSide.left, ['כה-ב'], ['כו-א', 'כו-ב']),
+    ]) {
+      source = _SidedSource({
+        tract: ['כה-ב', 'כו-א', 'כו-ב', 'כז-א'],
+      }, side);
+      final commands = DafReaderCommands();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1200, 800);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        app(
+          tract: tract,
+          initialStem: 'כה-ב',
+          commands: commands,
+          reducedMotion: true,
+        ),
+      );
+      await settle(tester);
+      commands.setLayout(DafBookLayout.cover);
+      await settle(tester);
+      List<String> shown() => [
+        for (final view in tester.widgetList<DafPageView>(
+          find.byType(DafPageView),
+        ))
+          view.page.page.page,
+      ];
+      expect(shown(), first, reason: side.name);
+      expect(
+        tester
+            .widget<DafSelectablePage>(find.byType(DafSelectablePage).first)
+            .semanticsLabel,
+        'תמיד, דף כה עמוד ב',
+      );
+      commands.nextPage();
+      await settle(tester);
+      expect(shown(), second, reason: side.name);
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+      commands.dispose();
+    }
+  });
+
   testWidgets('a narrow window keeps the saved manual zoom', (tester) async {
     await Settings.setValue<String>('key-daf-layout-narrow-zoom', 'cover');
     await Settings.setValue<String>('key-daf-zoom-narrow-zoom', '1.500');
@@ -1173,11 +1221,13 @@ void main() {
     source = _MissingFontSource();
     await tester.pumpWidget(app());
     await settle(tester);
-    expect(
-      TalmudDafFontLoader.reportMissingFaces('ברכות', {'NoSuchFace'}),
-      isFalse,
-      reason: 'the visible page already reported it',
-    );
+    for (final font in ['NoSuchFace', 'NoSuchLabelFont']) {
+      expect(
+        TalmudDafFontLoader.reportMissingFaces('ברכות', {font}),
+        isFalse,
+        reason: 'the visible page already reported it',
+      );
+    }
     expect(
       TalmudDafFontLoader.reportMissingFaces('שבת', {'NoSuchFace'}),
       isTrue,
@@ -1616,6 +1666,15 @@ class _MarkedSource extends FakeDafSource {
   }
 }
 
+class _SidedSource extends FakeDafSource implements DafPresentedPages {
+  _SidedSource(super.byTract, this.side);
+  final DafFirstSide side;
+
+  @override
+  FixedPagePresentation presentation(String tract) =>
+      FixedPagePresentation(firstSide: side);
+}
+
 class _MissingFontSource extends FakeDafSource {
   _MissingFontSource()
     : super({
@@ -1625,7 +1684,11 @@ class _MissingFontSource extends FakeDafSource {
   Future<DafPage> load(DafPageRef ref) async {
     loads.add(ref);
     return DafPage.fromJson(
-      pageJson(ref.tract, ref.page)..['fonts'] = {'square': 'NoSuchFace'},
+      pageJson(ref.tract, ref.page)
+        ..['faces'] = {
+          'label': {'font': 'NoSuchLabelFont', 'size': 0.9},
+        }
+        ..['fonts'] = {'square': 'NoSuchFace', 'title': 'label'},
     );
   }
 }

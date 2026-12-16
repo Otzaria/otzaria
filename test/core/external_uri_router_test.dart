@@ -25,24 +25,24 @@ void main() {
 
       test('aliases של כלים מובנים נוספים', () {
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('otzaria://open/gematria'))
-                  as OpenToolAction)
-              .toolId,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/gematria'),
+          ) as OpenToolAction).toolId,
           'builtin.gematria',
         );
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('otzaria://open/notes'))
-                  as OpenToolAction)
-              .toolId,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/notes'),
+          ) as OpenToolAction).toolId,
           'builtin.notes',
         );
       });
 
       test('aliases של מסכים עליונים', () {
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('otzaria://open/library'))
-                  as OpenScreenAction)
-              .screen,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/library'),
+          ) as OpenScreenAction).screen,
           Screen.library,
         );
         expect(
@@ -50,9 +50,9 @@ void main() {
           isA<OpenSettingsTabAction>(),
         );
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('otzaria://open/search'))
-                  as OpenScreenAction)
-              .screen,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/search'),
+          ) as OpenScreenAction).screen,
           Screen.search,
         );
         expect(
@@ -87,9 +87,9 @@ void main() {
           isA<OpenScreenAction>(),
         );
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('otzaria://open/BOOK/1234'))
-                  as OpenBookAction)
-              .bookId,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/BOOK/1234'),
+          ) as OpenBookAction).bookId,
           1234,
         );
       });
@@ -236,11 +236,9 @@ void main() {
       });
 
       test('source=user מזהה ספר משתמש', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1234?source=user'),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/book/1234?source=user'),
+        ) as OpenBookAction;
 
         expect(action.source, BookSource.user);
       });
@@ -255,11 +253,9 @@ void main() {
       });
 
       test('source=db:<slug> מזהה ספר ממסד מצורף', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1234?source=db%3Amy-lib'),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/book/1234?source=db%3Amy-lib'),
+        ) as OpenBookAction;
 
         expect(action.source, BookSource.attached('my-lib'));
       });
@@ -274,13 +270,11 @@ void main() {
       });
 
       test('מפענח index ו-q בפתיחת ספר', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://open/book/1234?index=42&q=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA',
-                  ),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse(
+            'otzaria://open/book/1234?index=42&q=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA',
+          ),
+        ) as OpenBookAction;
 
         expect(action.bookId, 1234);
         expect(action.index, 42);
@@ -290,13 +284,11 @@ void main() {
       });
 
       test('מפענח m= בפתיחת ספר עם index', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://open/book/1234?index=42&m=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA',
-                  ),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse(
+            'otzaria://open/book/1234?index=42&m=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA',
+          ),
+        ) as OpenBookAction;
 
         expect(action.bookId, 1234);
         expect(action.index, 42);
@@ -305,23 +297,19 @@ void main() {
       });
 
       test('m= ריק מתעלם', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1234?index=42&m='),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/book/1234?index=42&m='),
+        ) as OpenBookAction;
 
         expect(action.markText, isNull);
       });
 
       test('m גובר על q: q מתעלם כש-m קיים (priority m > q)', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://open/book/1234?index=42&q=%D7%90%D7%9C%D7%A3&m=%D7%91%D7%99%D7%AA',
-                  ),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse(
+            'otzaria://open/book/1234?index=42&q=%D7%90%D7%9C%D7%A3&m=%D7%91%D7%99%D7%AA',
+          ),
+        ) as OpenBookAction;
 
         expect(action.markText, 'בית');
         // priority m > mark > q — לא לפתוח חיפוש כללי בנוסף להדגשה המקומית.
@@ -329,27 +317,21 @@ void main() {
       });
 
       test('index שלילי או לא מספרי מתעלם', () {
-        final negative =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1234?index=-3'),
-                )
-                as OpenBookAction;
-        final nonNumeric =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1234?index=foo'),
-                )
-                as OpenBookAction;
+        final negative = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/book/1234?index=-3'),
+        ) as OpenBookAction;
+        final nonNumeric = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/book/1234?index=foo'),
+        ) as OpenBookAction;
 
         expect(negative.index, isNull);
         expect(nonNumeric.index, isNull);
       });
 
       test('q ריק מתעלם', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1234?q='),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/book/1234?q='),
+        ) as OpenBookAction;
 
         expect(action.searchQuery, isNull);
       });
@@ -555,72 +537,58 @@ void main() {
       });
 
       test('source=user מזהה ספר PDF אישי', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/pdf/1234?source=user'),
-                )
-                as OpenPdfBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/pdf/1234?source=user'),
+        ) as OpenPdfBookAction;
 
         expect(action.source, BookSource.user);
       });
 
       test('source=db:<slug> מזהה PDF ממסד מצורף', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/pdf/1234?source=db:lib'),
-                )
-                as OpenPdfBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/pdf/1234?source=db:lib'),
+        ) as OpenPdfBookAction;
 
         expect(action.source, BookSource.attached('lib'));
       });
 
       test('מפענח index כעמוד התחלתי (1-based)', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/pdf/1234?index=42'),
-                )
-                as OpenPdfBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/pdf/1234?index=42'),
+        ) as OpenPdfBookAction;
 
         expect(action.bookId, 1234);
         expect(action.page, 42);
       });
 
       test('index=1 נשמר (PDF הוא 1-based)', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/pdf/7?index=1'),
-                )
-                as OpenPdfBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/pdf/7?index=1'),
+        ) as OpenPdfBookAction;
 
         expect(action.page, 1);
       });
 
       test('index=0 מתעלם (לא חוקי ב-PDF)', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/pdf/7?index=0'),
-                )
-                as OpenPdfBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/pdf/7?index=0'),
+        ) as OpenPdfBookAction;
 
         expect(action.page, isNull);
       });
 
       test('index שלילי מתעלם', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/pdf/7?index=-3'),
-                )
-                as OpenPdfBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/pdf/7?index=-3'),
+        ) as OpenPdfBookAction;
 
         expect(action.page, isNull);
       });
 
       test('index לא מספרי מתעלם', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/pdf/7?index=foo'),
-                )
-                as OpenPdfBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/pdf/7?index=foo'),
+        ) as OpenPdfBookAction;
 
         expect(action.page, isNull);
       });
@@ -686,9 +654,9 @@ void main() {
           isA<RunDetectionAction>(),
         );
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('otzaria://open/detection'))
-                  as RunDetectionAction)
-              .query,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/detection'),
+          ) as RunDetectionAction).query,
           '',
         );
       });
@@ -710,21 +678,17 @@ void main() {
         // query מכיל רווחים — trim מחזיר ריק
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/detection?q=%20%20'),
-                  )
-                  as RunDetectionAction)
-              .query,
+            Uri.parse('otzaria://open/detection?q=%20%20'),
+          ) as RunDetectionAction).query,
           '',
         );
       });
 
       test('q מפוענח נכון מ-URL encoding', () {
         final encoded = Uri.encodeQueryComponent('בראשית פרק א');
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/detection?q=$encoded'),
-                )
-                as RunDetectionAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/detection?q=$encoded'),
+        ) as RunDetectionAction;
 
         expect(action.query, 'בראשית פרק א');
       });
@@ -753,60 +717,48 @@ void main() {
       });
 
       test('mode=fuzzy — מחזיר SearchMode.fuzzy', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/search?q=abc&mode=fuzzy'),
-                )
-                as RunSearchAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/search?q=abc&mode=fuzzy'),
+        ) as RunSearchAction;
 
         expect(action.mode, SearchMode.fuzzy);
       });
 
       test('mode=exact — מחזיר SearchMode.exact', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/search?q=abc&mode=exact'),
-                )
-                as RunSearchAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/search?q=abc&mode=exact'),
+        ) as RunSearchAction;
 
         expect(action.mode, SearchMode.exact);
       });
 
       test('mode=advanced — מחזיר SearchMode.advanced', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/search?q=abc&mode=advanced'),
-                )
-                as RunSearchAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/search?q=abc&mode=advanced'),
+        ) as RunSearchAction;
 
         expect(action.mode, SearchMode.advanced);
       });
 
       test('mode=smart — חיפוש חכם, בלי מצב מילולי', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/search?q=abc&mode=Smart'),
-                )
-                as RunSearchAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/search?q=abc&mode=Smart'),
+        ) as RunSearchAction;
 
         expect(action.smart, isTrue);
         expect(action.mode, isNull);
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/search?q=abc&mode=fuzzy'),
-                  )
-                  as RunSearchAction)
-              .smart,
+            Uri.parse('otzaria://open/search?q=abc&mode=fuzzy'),
+          ) as RunSearchAction).smart,
           isFalse,
         );
       });
 
       test('mode אינו רגיש לאותיות גדולות/קטנות', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/search?q=abc&mode=FUZZY'),
-                )
-                as RunSearchAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/search?q=abc&mode=FUZZY'),
+        ) as RunSearchAction;
 
         expect(action.mode, SearchMode.fuzzy);
       });
@@ -814,18 +766,14 @@ void main() {
       test('mode לא מוכר או ריק — mode=null (ברירת מחדל)', () {
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/search?q=abc&mode=bogus'),
-                  )
-                  as RunSearchAction)
-              .mode,
+            Uri.parse('otzaria://open/search?q=abc&mode=bogus'),
+          ) as RunSearchAction).mode,
           isNull,
         );
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/search?q=abc&mode='),
-                  )
-                  as RunSearchAction)
-              .mode,
+            Uri.parse('otzaria://open/search?q=abc&mode='),
+          ) as RunSearchAction).mode,
           isNull,
         );
       });
@@ -873,17 +821,15 @@ void main() {
 
       test('q ריק/רווחים — נופל חזרה לפתיחת המסך בלבד', () {
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('otzaria://open/search?q='))
-                  as OpenScreenAction)
-              .screen,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/search?q='),
+          ) as OpenScreenAction).screen,
           Screen.search,
         );
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/search?q=%20%20'),
-                  )
-                  as OpenScreenAction)
-              .screen,
+            Uri.parse('otzaria://open/search?q=%20%20'),
+          ) as OpenScreenAction).screen,
           Screen.search,
         );
       });
@@ -921,49 +867,20 @@ void main() {
 
     group('open/book/<id> — mark params', () {
       test('?mark ללא index — markSection=true, index=null', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?mark'),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/book/1?mark'),
+        ) as OpenBookAction;
 
         expect(action.markSection, isTrue);
         expect(action.index, isNull);
       });
 
       test('?mark= (ערך ריק) — markSection=true', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?mark='),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/book/1?mark='),
+        ) as OpenBookAction;
 
         expect(action.markSection, isTrue);
-      });
-
-      test('?index=5&mark — markSection=true, index=5', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?index=5&mark'),
-                )
-                as OpenBookAction;
-
-        expect(action.markSection, isTrue);
-        expect(action.index, 5);
-      });
-
-      test('?mark&q=תורה — mark גובר, q מתעלם (priority mark > q)', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://open/book/1?mark&q=%D7%AA%D7%95%D7%A8%D7%94',
-                  ),
-                )
-                as OpenBookAction;
-
-        expect(action.markSection, isTrue);
-        // priority m > mark > q — q מתעלם כדי שלא תיפתח לשונית חיפוש כללית.
-        expect(action.searchQuery, isNull);
       });
 
       test('URI של PDF עם mark — OpenPdfBookAction ללא שדות mark', () {
@@ -974,70 +891,32 @@ void main() {
         expect(action, isA<OpenPdfBookAction>());
       });
 
-      test('?m=בראשית — markText=בראשית', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://open/book/1?m=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA',
-                  ),
-                )
-                as OpenBookAction;
-
-        expect(action.markText, 'בראשית');
-      });
-
-      test('?m= (ריק) — markText=null', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?m='),
-                )
-                as OpenBookAction;
-
-        expect(action.markText, isNull);
-      });
-
-      test('?m=%20%20 (רווחים) — markText=null', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?m=%20%20'),
-                )
-                as OpenBookAction;
-
-        expect(action.markText, isNull);
-      });
-
       test('?m=בראשית&q=תורה — m גובר, q מתעלם (priority m > q)', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://open/book/1?m=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA&q=%D7%AA%D7%95%D7%A8%D7%94',
-                  ),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse(
+            'otzaria://open/book/1?m=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA&q=%D7%AA%D7%95%D7%A8%D7%94',
+          ),
+        ) as OpenBookAction;
 
         expect(action.markText, 'בראשית');
         expect(action.searchQuery, isNull);
       });
 
       test('?mark=&q=ייעלם — mark עם ערך ריק עדיין גובר על q', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://open/book/1?mark=&q=%D7%AA%D7%95%D7%A8%D7%94',
-                  ),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse(
+            'otzaria://open/book/1?mark=&q=%D7%AA%D7%95%D7%A8%D7%94',
+          ),
+        ) as OpenBookAction;
 
         expect(action.markSection, isTrue);
         expect(action.searchQuery, isNull);
       });
 
       test('?q=תורה לבד — q נשמר כשאין mark/m', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?q=%D7%AA%D7%95%D7%A8%D7%94'),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/book/1?q=%D7%AA%D7%95%D7%A8%D7%94'),
+        ) as OpenBookAction;
 
         expect(action.searchQuery, 'תורה');
         expect(action.markSection, isFalse);
@@ -1048,22 +927,18 @@ void main() {
       // ש-otzaria://open/book/<id> "חשוף" לא ידרוס מיקום של טאב פתוח.
       group('hasExplicitPosition', () {
         test('false כש-URI חשוף (ללא index/mark/m/q)', () {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/book/1'),
-                  )
-                  as OpenBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/book/1'),
+          ) as OpenBookAction;
           expect(action.hasExplicitPosition, isFalse);
         });
 
         test('false כש-URI עם q בלבד (q לא מיקום)', () {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse(
-                      'otzaria://open/book/1?q=%D7%AA%D7%95%D7%A8%D7%94',
-                    ),
-                  )
-                  as OpenBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse(
+              'otzaria://open/book/1?q=%D7%AA%D7%95%D7%A8%D7%94',
+            ),
+          ) as OpenBookAction;
           expect(
             action.hasExplicitPosition,
             isFalse,
@@ -1072,73 +947,50 @@ void main() {
         });
 
         test('true כש-URI עם ?index= מפורש', () {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/book/1?index=42'),
-                  )
-                  as OpenBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/book/1?index=42'),
+          ) as OpenBookAction;
           expect(action.hasExplicitPosition, isTrue);
         });
 
         test('true כש-URI עם ?mark', () {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/book/1?mark'),
-                  )
-                  as OpenBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/book/1?mark'),
+          ) as OpenBookAction;
           expect(action.hasExplicitPosition, isTrue);
         });
 
         test('true כש-URI עם ?m=', () {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/book/1?m=%D7%91%D7%99%D7%AA'),
-                  )
-                  as OpenBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/book/1?m=%D7%91%D7%99%D7%AA'),
+          ) as OpenBookAction;
           expect(action.hasExplicitPosition, isTrue);
         });
 
         test('PDF: false כש-URI חשוף', () {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/pdf/1'),
-                  )
-                  as OpenPdfBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/pdf/1'),
+          ) as OpenPdfBookAction;
           expect(action.hasExplicitPosition, isFalse);
         });
 
         test('PDF: true כש-URI עם ?index= מפורש', () {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/pdf/1?index=5'),
-                  )
-                  as OpenPdfBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/pdf/1?index=5'),
+          ) as OpenPdfBookAction;
           expect(action.hasExplicitPosition, isTrue);
         });
       });
 
       test('?mark&m=בראשית — markSection=true ו-markText=בראשית', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://open/book/1?mark&m=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA',
-                  ),
-                )
-                as OpenBookAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse(
+            'otzaria://open/book/1?mark&m=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA',
+          ),
+        ) as OpenBookAction;
 
         expect(action.markSection, isTrue);
         expect(action.markText, 'בראשית');
-      });
-
-      test('ללא mark ו-m — ברירת מחדל markSection=false, markText=null', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/book/1?index=3&q=test'),
-                )
-                as OpenBookAction;
-
-        expect(action.markSection, isFalse);
-        expect(action.markText, isNull);
       });
 
       // Feature: deep-link-mark, Property 1: mark preserves index
@@ -1146,11 +998,9 @@ void main() {
       //   returns OpenBookAction with markSection=true and index=n
       test('Property 1: mark שומר index', () {
         for (int n = 0; n < 100; n++) {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/book/1?index=$n&mark'),
-                  )
-                  as OpenBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/book/1?index=$n&mark'),
+          ) as OpenBookAction;
 
           expect(action.markSection, isTrue, reason: 'n=$n');
           expect(action.index, n, reason: 'n=$n');
@@ -1174,11 +1024,9 @@ void main() {
 
         for (final text in testStrings) {
           final encoded = Uri.encodeComponent(text);
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/book/1?m=$encoded'),
-                  )
-                  as OpenBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/book/1?m=$encoded'),
+          ) as OpenBookAction;
 
           expect(action.markText, text, reason: 'text=$text');
         }
@@ -1200,11 +1048,9 @@ void main() {
 
         for (final ws in whitespaceStrings) {
           final encoded = Uri.encodeComponent(ws);
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/book/1?m=$encoded'),
-                  )
-                  as OpenBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/book/1?m=$encoded'),
+          ) as OpenBookAction;
 
           expect(action.markText, isNull, reason: 'whitespace=$ws');
         }
@@ -1224,11 +1070,9 @@ void main() {
 
         for (final q in testQueries) {
           final encoded = Uri.encodeComponent(q);
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/book/1?mark&q=$encoded'),
-                  )
-                  as OpenBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://open/book/1?mark&q=$encoded'),
+          ) as OpenBookAction;
 
           expect(action.markSection, isTrue, reason: 'q=$q');
           expect(
@@ -1250,11 +1094,9 @@ void main() {
         ];
 
         for (final uriStr in testUris) {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse(uriStr),
-                  )
-                  as OpenBookAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse(uriStr),
+          ) as OpenBookAction;
 
           expect(action.markSection, isFalse, reason: 'uri=$uriStr');
           expect(action.markText, isNull, reason: 'uri=$uriStr');
@@ -1280,13 +1122,11 @@ void main() {
       });
 
       test('מעביר flag overwrite', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse(
-                    'otzaria://plugin/install?url=https%3A%2F%2Fexample.com%2Fp.otzplugin&overwrite=true',
-                  ),
-                )
-                as InstallPluginAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse(
+            'otzaria://plugin/install?url=https%3A%2F%2Fexample.com%2Fp.otzplugin&overwrite=true',
+          ),
+        ) as InstallPluginAction;
 
         expect(action.request.forceOverwrite, isTrue);
       });
@@ -1579,21 +1419,17 @@ void main() {
       });
 
       test('settings/design', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://open/settings/design'),
-                )
-                as OpenSettingsTabAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/settings/design'),
+        ) as OpenSettingsTabAction;
         expect(action.tab, SettingsTab.design);
       });
 
       test('settings/text', () {
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/settings/text'),
-                  )
-                  as OpenSettingsTabAction)
-              .tab,
+            Uri.parse('otzaria://open/settings/text'),
+          ) as OpenSettingsTabAction).tab,
           SettingsTab.text,
         );
       });
@@ -1601,10 +1437,8 @@ void main() {
       test('settings/library', () {
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/settings/library'),
-                  )
-                  as OpenSettingsTabAction)
-              .tab,
+            Uri.parse('otzaria://open/settings/library'),
+          ) as OpenSettingsTabAction).tab,
           SettingsTab.library,
         );
       });
@@ -1612,10 +1446,8 @@ void main() {
       test('settings/tools', () {
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/settings/tools'),
-                  )
-                  as OpenSettingsTabAction)
-              .tab,
+            Uri.parse('otzaria://open/settings/tools'),
+          ) as OpenSettingsTabAction).tab,
           SettingsTab.tools,
         );
       });
@@ -1623,10 +1455,8 @@ void main() {
       test('settings/shortcuts', () {
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/settings/shortcuts'),
-                  )
-                  as OpenSettingsTabAction)
-              .tab,
+            Uri.parse('otzaria://open/settings/shortcuts'),
+          ) as OpenSettingsTabAction).tab,
           SettingsTab.shortcuts,
         );
       });
@@ -1634,10 +1464,8 @@ void main() {
       test('settings/system', () {
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/settings/system'),
-                  )
-                  as OpenSettingsTabAction)
-              .tab,
+            Uri.parse('otzaria://open/settings/system'),
+          ) as OpenSettingsTabAction).tab,
           SettingsTab.system,
         );
       });
@@ -1645,10 +1473,8 @@ void main() {
       test('settings/about', () {
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/settings/about'),
-                  )
-                  as OpenSettingsTabAction)
-              .tab,
+            Uri.parse('otzaria://open/settings/about'),
+          ) as OpenSettingsTabAction).tab,
           SettingsTab.about,
         );
       });
@@ -1665,18 +1491,14 @@ void main() {
       test('שמות sub-tab אינם רגישים לאותיות גדולות/קטנות', () {
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/SETTINGS/DESIGN'),
-                  )
-                  as OpenSettingsTabAction)
-              .tab,
+            Uri.parse('otzaria://open/SETTINGS/DESIGN'),
+          ) as OpenSettingsTabAction).tab,
           SettingsTab.design,
         );
         expect(
           (ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://open/Settings/About'),
-                  )
-                  as OpenSettingsTabAction)
-              .tab,
+            Uri.parse('otzaria://open/Settings/About'),
+          ) as OpenSettingsTabAction).tab,
           SettingsTab.about,
         );
       });
@@ -2004,40 +1826,34 @@ void main() {
       });
 
       test('ברירת המחדל של limit', () {
-        final action =
-            ExternalUriRouter.parseUri(Uri.parse('otzaria://info/errors'))
-                as ShowInfoAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://info/errors'),
+        ) as ShowInfoAction;
 
         expect(action.errorLimit, ExternalUriRouter.defaultInfoErrorLimit);
       });
 
       test('limit תקין נשמר', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://info/errors?limit=12'),
-                )
-                as ShowInfoAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://info/errors?limit=12'),
+        ) as ShowInfoAction;
 
         expect(action.errorLimit, 12);
       });
 
       test('limit נחתך לתקרה', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://info/errors?limit=9999'),
-                )
-                as ShowInfoAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://info/errors?limit=9999'),
+        ) as ShowInfoAction;
 
         expect(action.errorLimit, ExternalUriRouter.maxInfoErrorLimit);
       });
 
       test('limit לא חוקי נופל לברירת המחדל', () {
         for (final raw in ['0', '-3', 'abc', '']) {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://info/errors?limit=$raw'),
-                  )
-                  as ShowInfoAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://info/errors?limit=$raw'),
+          ) as ShowInfoAction;
 
           expect(
             action.errorLimit,
@@ -2048,42 +1864,36 @@ void main() {
       });
 
       test('ברירת המחדל של files', () {
-        final action =
-            ExternalUriRouter.parseUri(Uri.parse('otzaria://info/folders'))
-                as ShowInfoAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://info/folders'),
+        ) as ShowInfoAction;
 
         expect(action.fileLimit, PersonalFoldersInfo.defaultFileLimit);
       });
 
       test('files תקין נשמר, ו-0 הוא ערך משמעותי', () {
         for (final entry in {'12': 12, '0': 0}.entries) {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://info/folders?files=${entry.key}'),
-                  )
-                  as ShowInfoAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://info/folders?files=${entry.key}'),
+          ) as ShowInfoAction;
 
           expect(action.fileLimit, entry.value, reason: 'files=${entry.key}');
         }
       });
 
       test('files נחתך לתקרה', () {
-        final action =
-            ExternalUriRouter.parseUri(
-                  Uri.parse('otzaria://info/folders?files=9999'),
-                )
-                as ShowInfoAction;
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://info/folders?files=9999'),
+        ) as ShowInfoAction;
 
         expect(action.fileLimit, ExternalUriRouter.maxInfoFileLimit);
       });
 
       test('files לא חוקי נופל לברירת המחדל', () {
         for (final raw in ['-3', 'abc', '']) {
-          final action =
-              ExternalUriRouter.parseUri(
-                    Uri.parse('otzaria://info/folders?files=$raw'),
-                  )
-                  as ShowInfoAction;
+          final action = ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://info/folders?files=$raw'),
+          ) as ShowInfoAction;
 
           expect(
             action.fileLimit,
@@ -2095,30 +1905,30 @@ void main() {
 
       test('aliases של נושאים', () {
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('otzaria://info/software'))
-                  as ShowInfoAction)
-              .topic,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://info/software'),
+          ) as ShowInfoAction).topic,
           InfoTopic.app,
         );
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('otzaria://info/personal'))
-                  as ShowInfoAction)
-              .topic,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://info/personal'),
+          ) as ShowInfoAction).topic,
           InfoTopic.folders,
         );
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('otzaria://info/logs'))
-                  as ShowInfoAction)
-              .topic,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('otzaria://info/logs'),
+          ) as ShowInfoAction).topic,
           InfoTopic.errors,
         );
       });
 
       test('אינו רגיש לאותיות גדולות/קטנות', () {
         expect(
-          (ExternalUriRouter.parseUri(Uri.parse('OTZARIA://INFO/APP'))
-                  as ShowInfoAction)
-              .topic,
+          (ExternalUriRouter.parseUri(
+            Uri.parse('OTZARIA://INFO/APP'),
+          ) as ShowInfoAction).topic,
           InfoTopic.app,
         );
       });

@@ -268,10 +268,31 @@ class DafCoverageFallback {
       }
       final text = pageRuns[run.run].text;
       final words = wordRanges(text);
+      final byWord = wordStart != null || wordEnd != null;
+      final anchor = pageRuns[run.run].source;
+      // אות ציון אינה מילה של השורה.
+      if (byWord && _isMark(pageRuns[run.run])) continue;
+      if (anchor != null && anchor.differs) {
+        if (words.isNotEmpty && _coversDiffering(anchor, wordStart, wordEnd)) {
+          out.add(
+            DafTextRange(
+              run.element,
+              offset + words.first.$1,
+              offset + words.last.$2,
+            ),
+          );
+        }
+        continue;
+      }
       final first =
-          pageRuns[run.run].source?.firstWord ??
-          _firstWordIn(text, words, stored?.call(title, line));
-      if (first == null && (wordStart != null || wordEnd != null)) continue;
+          anchor?.firstWord ??
+          _firstWordIn(
+            text,
+            words,
+            stored?.call(title, line),
+            continues: _continuesWord(pageRuns, run.run),
+          );
+      if (first == null && byWord) continue;
       int? a, b;
       for (var k = 0; k < words.length; k++) {
         final w = (first ?? 0) + k;
@@ -298,6 +319,30 @@ class DafCoverageFallback {
   }
 }
 
+bool _isMark(DafRun run) => run.flags.contains('mk');
+
+/// האם מילות המקור [wordStart, wordEnd) נוגעות בריצה שהדפוס בה שונה, כמו
+/// ב-[DafTextIndex.rangesForSource]: כל חלק ממנה מסמן את כולה, ותוספת רק בטווח
+/// שמקיף אותה משני צדדיה.
+bool _coversDiffering(DafRunSource source, int? wordStart, int? wordEnd) {
+  final first = source.firstWord;
+  return (wordStart == null || wordStart < first + source.sourceWords!) &&
+      (wordEnd == null || first < wordEnd);
+}
+
+/// האם המילה האחרונה של ריצה [r] נמשכת בריצה שאחריה, גם מעבר לאות ציון.
+bool _continuesWord(List<DafRun> runs, int r) {
+  final text = runs[r].text;
+  if (text.isEmpty || isSpaceUnit(text.codeUnitAt(text.length - 1))) {
+    return false;
+  }
+  final next = runs
+      .skip(r + 1)
+      .where((run) => run.text.isNotEmpty && !_isMark(run))
+      .firstOrNull;
+  return next != null && !isSpaceUnit(next.text.codeUnitAt(0));
+}
+
 String _unmarked(String text) =>
     String.fromCharCodes(text.codeUnits.where((c) => !isDivineNameMark(c)));
 
@@ -307,8 +352,14 @@ final RegExp _nonLetter = RegExp(r'\P{L}', unicode: true);
 String _bare(String word) => word.replaceAll(_nonLetter, '');
 
 /// מילת השורה [stored] שבה מתחילה ריצה ([words] של [text]), לפי האותיות בלבד;
-/// מילה ראשונה ואחרונה של הריצה יכולות להיות חלק ממילה. null כשאין מיקום יחיד.
-int? _firstWordIn(String text, List<(int, int)> words, String? stored) {
+/// מילה ראשונה ואחרונה של הריצה יכולות להיות חלק ממילה; [continues] — האחרונה
+/// נמשכת בריצה הבאה. null כשאין מיקום יחיד.
+int? _firstWordIn(
+  String text,
+  List<(int, int)> words,
+  String? stored, {
+  bool continues = false,
+}) {
   if (stored == null || words.isEmpty) return null;
   final run = [for (final w in words) _bare(text.substring(w.$1, w.$2))];
   final line = DafLineWords.of(stored).words.map(_bare).toList();
@@ -317,7 +368,9 @@ int? _firstWordIn(String text, List<(int, int)> words, String? stored) {
     var k = 0;
     while (k < run.length &&
         (k == 0
-            ? line[i].endsWith(run[k])
+            ? (continues && run.length == 1
+                  ? line[i].contains(run[k])
+                  : line[i].endsWith(run[k]))
             : k == run.length - 1
             ? line[i + k].startsWith(run[k])
             : line[i + k] == run[k])) {

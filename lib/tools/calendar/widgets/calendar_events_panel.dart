@@ -233,7 +233,10 @@ class _CalendarEventsPanelState extends State<CalendarEventsPanel> {
                       isDangerous: true,
                     );
                     if (confirmed == true && context.mounted) {
-                      context.read<CalendarCubit>().deleteEvent(event.id);
+                      await context.read<CalendarCubit>().deleteEvent(
+                        event.id,
+                        pluginScope: event.pluginScope,
+                      );
                     }
                   },
                 );

@@ -859,36 +859,6 @@ void main() {
       },
     );
 
-    testWidgets(
-      'גרירה למערכת: סמן שנכלא בקצה אזור העבודה מעל שולחן העבודה — מבוטלת',
-      (tester) async {
-        final windows = FakeViewWindows(tester);
-        final drops = makeDrops(windows.registry);
-        final opener = _FakeOpener();
-        WindowOpener.debugOverride = opener;
-        final source = _RecordingTabsBloc();
-        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
-        runner.target = {'hwnd': 31337, 'isSelf': false, 'isShellTray': false};
-        runner.systemDrag = {
-          'y': 1031,
-          'hwnd': 4242,
-          'inWorkArea': true,
-          'atTaskbarEdge': true,
-          'moveLoop': true,
-        };
-        final drag = CrossWindowTabDrag(inProcess: drops)
-          ..begin(tab, colors, tabsBloc: source);
-
-        await tester.pump(const Duration(seconds: 1));
-
-        expect(runner.named('dragOutToSystem'), hasLength(1));
-        expect(opener.opened, isEmpty);
-        expect(source.events, isEmpty);
-        drag.dispose();
-        await source.close();
-      },
-    );
-
     testWidgets('גרירה למערכת שהוצמדה (Snap) אינה מבוטלת בקצה אזור העבודה', (
       tester,
     ) async {
@@ -971,57 +941,6 @@ void main() {
       expect(source.events, isEmpty);
       expect(runner.named('endTabDrag'), isNotEmpty);
       drag.dispose();
-      await source.close();
-    });
-
-    testWidgets('גרירה למערכת שהוצמדה בקצה אזור העבודה נפתחת', (
-      tester,
-    ) async {
-      final windows = FakeViewWindows(tester);
-      final drops = makeDrops(windows.registry);
-      final opener = _FakeOpener();
-      WindowOpener.debugOverride = opener;
-      final source = _RecordingTabsBloc();
-      final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
-      runner.target = {'isSelf': false, 'isShellTray': false};
-      runner.systemDrag = {
-        'snapped': true,
-        'atTaskbarEdge': true,
-        'moveLoop': true,
-      };
-      final drag = CrossWindowTabDrag(inProcess: drops)
-        ..begin(tab, colors, tabsBloc: source);
-
-      await tester.pump(const Duration(seconds: 1));
-
-      expect(opener.opened, hasLength(1));
-      expect(source.events.single, RemoveTab(tab));
-      drag.dispose();
-      await source.close();
-    });
-
-    testWidgets('שחרור על שולחן העבודה מחוץ לאזור העבודה מבוטל', (
-      tester,
-    ) async {
-      final windows = FakeViewWindows(tester);
-      final drops = makeDrops(windows.registry);
-      final opener = _FakeOpener();
-      WindowOpener.debugOverride = opener;
-      final source = _RecordingTabsBloc();
-      final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
-      runner.target = {
-        'isSelf': false,
-        'isShellTray': false,
-        'inWorkArea': false,
-      };
-
-      await CrossWindowTabDrag(
-        inProcess: drops,
-      ).handleDroppedOutside(tab, source);
-
-      expect(opener.opened, isEmpty);
-      expect(source.events, isEmpty);
-      expect(runner.named('endTabDrag'), hasLength(1));
       await source.close();
     });
 

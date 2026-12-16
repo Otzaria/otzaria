@@ -26,6 +26,8 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
+import 'package:otzaria/tzurat_hadaf/models/fixed_page_presentation.dart';
 import 'package:otzaria/tzurat_hadaf/models/fixed_page_session.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
@@ -135,8 +137,19 @@ DafSourceCoverage _coverage([DafPage Function(String) build = _page]) =>
         ],
     });
 
-class _PageSource implements TalmudDafPageSource {
-  _PageSource([this.build = _page, this.loadPage, this.stems = _stems]);
+class _PageSource implements TalmudDafPageSource, DafPresentedPages {
+  _PageSource([
+    this.build = _page,
+    this.loadPage,
+    this.stems = _stems,
+    this.side = DafFirstSide.left,
+  ]);
+
+  final DafFirstSide side;
+
+  @override
+  FixedPagePresentation presentation(String tract) =>
+      FixedPagePresentation(firstSide: side);
 
   final DafPage Function(String) build;
   final Future<DafPage> Function(String)? loadPage;
@@ -246,8 +259,9 @@ void main() {
     TextDisplayProfile? Function()? displayProfile,
     Future<DafPage> Function(String)? loadPage,
     List<String> stems = _stems,
+    DafFirstSide side = DafFirstSide.left,
   }) {
-    final source = _PageSource(build, loadPage, stems);
+    final source = _PageSource(build, loadPage, stems, side);
     return FixedPageVolume(
       tract: _tract,
       pages: source.pages(_tract),
@@ -418,6 +432,30 @@ void main() {
       session.reportVisible(first, [first, last]);
       expect(await call('goToFixedPage', {'step': -1}), isFalse);
       expect(await call('goToFixedPage', {'step': 1}), isTrue);
+      expect(navigation, ['next']);
+    });
+
+    test('הצד הראשון של הכרך קובע אם יש כפולה נוספת', () {
+      final reader = DafReaderCommands();
+      readers.add(reader);
+      reader.attachNavigation(
+        first: () {},
+        previous: () {},
+        next: () => navigation.add('next'),
+        last: () {},
+      );
+      reader.report(layout: DafBookLayout.cover, scale: 1);
+      const first = TalmudDafRef(_tract, 'ב-א');
+      for (final (side, moves) in [
+        (DafFirstSide.right, false),
+        (DafFirstSide.left, true),
+      ]) {
+        final session = FixedPageReaderSession(reader)
+          ..attachVolume(volume(side: side), goTo: navigation.add)
+          ..reportVisible(first, [first]);
+        addTearDown(session.dispose);
+        expect(session.step(1), moves, reason: side.name);
+      }
       expect(navigation, ['next']);
     });
 
@@ -772,6 +810,131 @@ void main() {
       expect(source(1)['wordEnd'], 7);
       expect(source(2)['wordStart'], 0);
       expect(source(2)['wordEnd'], 1);
+    });
+
+    test('עוגן של ריצה שהדפוס בה שונה מהמקור הוא כל טווח המקור', () async {
+      open(
+        _tab(),
+        build: (stem) {
+          final page = _page(stem);
+          return page.copyWith(
+            elements: [
+              page.elements.single.copyWith(
+                runs: const [
+                  DafRun(
+                    'ת"ש',
+                    [],
+                    DafRunSource(0, 3, sourceWords: 2, textWords: 1),
+                  ),
+                  DafRun(
+                    ' נמי',
+                    [],
+                    DafRunSource(0, 5, sourceWords: 0, textWords: 1),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      );
+      final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
+      final runs = (layout['elements'] as List).single['runs'] as List;
+      expect(
+        [
+          for (final run in runs.cast<Map>())
+            (run['source']['wordStart'], run['source']['wordEnd']),
+        ],
+        [(3, 5), (5, 5)],
+      );
+    });
+
+    group('כותרת בכמה שורות', () {
+      const text = 'פרק ראשון מאימתי קורין';
+      DafPage build(String stem, {List<DafRun> more = const []}) {
+        final page = _page(stem);
+        return page.copyWith(
+          elements: [
+            DafElement(
+              classes: const ['head'],
+              right: 10,
+              top: 20,
+              width: 80,
+              height: 12,
+              fontSize: 3,
+              rows: [text.indexOf(' מאימתי')],
+              runs: [
+                const DafRun(text, [], DafRunSource(0, 5)),
+                ...more,
+              ],
+            ),
+          ],
+        );
+      }
+
+      test('כל שורה היא רשומה, עם הטקסט ומילות המקור שלה בלבד', () async {
+        open(_tab(), build: build);
+        final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
+        final rows = (layout['elements'] as List).cast<Map>();
+        expect(
+          [for (final e in rows) (e['element'], e['row'])],
+          [
+            (0, 0),
+            (0, 1),
+          ],
+        );
+        final runs = [for (final e in rows) (e['runs'] as List).single as Map];
+        expect([for (final r in runs) r['text']].join(), text);
+        expect(
+          [
+            for (final r in runs)
+              (r['source']['wordStart'], r['source']['wordEnd']),
+          ],
+          [(5, 7), (7, 9)],
+        );
+      });
+
+      test('ריצה מוגנת בשורה השנייה מסתירה היסטים גם בראשונה', () async {
+        open(
+          _tab(),
+          build: (stem) => build(
+            stem,
+            more: const [DafRun(_protectedText, [], DafRunSource(0, 9))],
+          ),
+        );
+        final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
+        final rows = (layout['elements'] as List).cast<Map>();
+        expect(rows, hasLength(2));
+        for (final row in rows) {
+          expect(row.containsKey('scaleX'), isFalse);
+          for (final run in (row['runs'] as List).cast<Map>()) {
+            expect(run.containsKey('start'), isFalse);
+          }
+        }
+        expect(jsonEncode(layout), isNot(contains('את שמע')));
+      });
+    });
+
+    test('קו מפריד נמסר ב-rules', () async {
+      open(
+        _tab(),
+        build: (stem) => _page(
+          stem,
+          extra: [
+            DafElement(
+              classes: const ['rule'],
+              right: 10,
+              top: 50,
+              width: 30,
+              height: 1,
+              runs: const [],
+            ),
+          ],
+        ),
+      );
+      final layout = await call('getFixedPageLayout') as Map<String, dynamic>;
+      expect((layout['rules'] as List).single['element'], 1);
+      expect(((layout['rules'] as List).single['rect'] as List)[3], isPositive);
+      expect(layout['elements'], hasLength(1));
     });
 
     test('ספר פתוח שאינו רשמי — כל הטקסט נשמר כלא נתמך', () async {

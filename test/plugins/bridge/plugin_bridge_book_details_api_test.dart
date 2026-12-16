@@ -11,6 +11,7 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
+import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -174,7 +175,7 @@ void main() {
       }) as Map<String, dynamic>;
 
       expect(result['title'], 'שולחן ערוך אורח חיים');
-      expect(result['bookUid'], isNotNull);
+      expect(result['bookUid'], PluginBookIdentity.uidOf(book));
       expect(result['authors'], ['רבי יוסף קארו']);
       expect(result['era'], 'אחרונים');
       expect(result['categories'], 'הלכה');

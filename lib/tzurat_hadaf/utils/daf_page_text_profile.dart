@@ -49,7 +49,8 @@ bool dafPageHasNikud(DafPage page) => page.elements.any(
 );
 
 /// [page] לפי [profile], בסדר של הקורא הרגיל: ניקוד וטעמים, פיסוק, ואז השמות.
-/// מספר המילים בכל ריצה נשמר, כדי ש-[DafRunSource.firstWord] יצביע על אותן מילים.
+/// מספר המילים והרווחים בכל ריצה נשמר, כדי ש-[DafRunSource.firstWord] יצביע על אותן
+/// מילים, ו-[DafElement.gaps] ו-[DafElement.rows] ימופו לאותם רווחים.
 DafPage applyDafTextProfile(
   DafPage page,
   TextDisplayProfile profile, {
@@ -92,12 +93,42 @@ DafPage _mapRuns(
     if (runs == null) continue;
     (elements ??= List.of(page.elements))[e] = element.copyWith(
       runs: List.unmodifiable(runs),
+      gaps: _movedSpaces(element.gaps, element.runs, runs),
+      rows: _movedSpaces(element.rows, element.runs, runs),
     );
   }
   return elements == null
       ? page
       : page.copyWith(elements: List.unmodifiable(elements));
 }
+
+/// היסטי הרווחים [offsets] בטקסט של [from], אחרי שטקסט הריצות הוחלף ב-[to]: אותו
+/// רווח, לפי מספרו בריצה. רווח שנעלם (ההחלפות כאן אינן מוחקות רווח) מושמט.
+List<int> _movedSpaces(List<int> offsets, List<DafRun> from, List<DafRun> to) {
+  if (offsets.isEmpty) return offsets;
+  final moved = <int>[];
+  var next = 0, oldStart = 0, newStart = 0;
+  for (var r = 0; r < from.length; r++) {
+    final before = from[r].text, after = to[r].text;
+    if (next < offsets.length && offsets[next] < oldStart + before.length) {
+      final old = _spaceOffsets(before), now = _spaceOffsets(after);
+      assert(old.length == now.length, 'a text profile keeps the spaces');
+      while (next < offsets.length &&
+          offsets[next] < oldStart + before.length) {
+        final k = old.indexOf(offsets[next++] - oldStart);
+        if (k >= 0 && k < now.length) moved.add(newStart + now[k]);
+      }
+    }
+    oldStart += before.length;
+    newStart += after.length;
+  }
+  return List.unmodifiable(moved);
+}
+
+List<int> _spaceOffsets(String text) => [
+  for (var i = 0; i < text.length; i++)
+    if (isSpaceUnit(text.codeUnitAt(i))) i,
+];
 
 /// מופע שם בטקסט רכיב: טווח המילה שלו, כפי שהחבילה סופרת מ-firstWord.
 typedef _PlacedName = ({int start, int end, DafDivineWord name});
@@ -120,11 +151,18 @@ Map<int, List<_PlacedName>> _placeDivineNames(
         wordStart: name.word,
         wordEnd: name.word + 1,
       )) {
-        (out[range.element] ??= []).add((
-          start: range.start,
-          end: range.end,
-          name: name,
-        ));
+        // ריצה שהדפוס בה שונה מהמקור מוחזרת כולה; השם הוא אחת ממילותיה.
+        final text = page.elements[range.element].text.substring(
+          range.start,
+          range.end,
+        );
+        for (final (start, end) in wordRanges(text)) {
+          (out[range.element] ??= []).add((
+            start: range.start + start,
+            end: range.start + end,
+            name: name,
+          ));
+        }
       }
     }
   }
@@ -323,6 +361,60 @@ final _hiddenWord = RegExp(' $kDivineNameWordJoiner+(?= )');
 String dafCopiedText(String text) =>
     withoutDivineNameJoiners(text.replaceAll(_hiddenWord, ''));
 
+/// תו שאינו תו (noncharacter), ולכן אינו מופיע בטקסט של עמוד.
+const _maskedMark = '\uFDD0';
+
+/// העמוד כשבמקום כל אות ציון (`mk`) עומד תו סימון באותו אורך: היסטי הבחירה אינם
+/// זזים, ו-[withoutMaskedMarks] מסיר את הסימון מהטקסט שנבחר.
+DafPage maskDafMarks(DafPage page) {
+  if (!page.elements.any((element) => element.runs.any(_isMark))) return page;
+  return page.copyWith(
+    elements: [
+      for (final element in page.elements)
+        if (element.runs.any(_isMark))
+          element.copyWith(
+            runs: [
+              for (final run in element.runs)
+                if (_isMark(run))
+                  run.copyWith(text: _maskedMark * run.text.length)
+                else
+                  run,
+            ],
+          )
+        else
+          element,
+    ],
+  );
+}
+
+/// [text] שנבחר בעמודים של [maskDafMarks], בלי אותיות הציון.
+String withoutMaskedMarks(String text) => text
+    .replaceAll(_maskedMark, '')
+    .split('\n')
+    .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
+    .where((line) => line.isNotEmpty)
+    .join('\n');
+
+/// הטקסט של [element] מ-[start] עד [end] בלי אותיות הציון שבו; טווח שכולו אותיות
+/// ציון נשאר כמו שהוא.
+String dafTextWithoutMarks(DafElement element, int start, int end) {
+  final out = StringBuffer();
+  var offset = 0;
+  for (final run in element.runs) {
+    final length = run.text.length;
+    if (!_isMark(run)) {
+      out.write(
+        run.text.substring(
+          (start - offset).clamp(0, length),
+          (end - offset).clamp(0, length),
+        ),
+      );
+    }
+    offset += length;
+  }
+  return out.isEmpty ? element.text.substring(start, end) : '$out';
+}
+
 final int _wordJoiner = kDivineNameWordJoiner.codeUnitAt(0);
 
 List<String> _clusters(String value) {
@@ -366,6 +458,16 @@ String _removeMarks(String value, TextDisplayProfile profile) {
   return (out..write(value.substring(at))).toString();
 }
 
+/// האם [b] ממשיכה את [a] באותו אלמנט, ורק ציוני `mk` ביניהן.
+bool _adjacentRuns(DafPage page, (int, int)? a, (int, int) b) {
+  if (a == null || a.$1 != b.$1) return false;
+  final runs = page.elements[b.$1].runs;
+  for (var r = a.$2 + 1; r < b.$2; r++) {
+    if (runs[r].text.isNotEmpty && !_isMark(runs[r])) return false;
+  }
+  return true;
+}
+
 /// הפיסוק מוסר פעם אחת לכל מקור, על ריצותיו ברצף; `.`/`:` נשמרים בסוף המקור שבעמוד.
 /// פיסוק שהקורא הופך לרווח נשאר, וחלק ריצה שנמחק כולו נעשה מצמד, כדי לשמור על מספר המילים.
 DafPage _hidePunctuation(DafPage page) {
@@ -382,11 +484,23 @@ DafPage _hidePunctuation(DafPage page) {
     var joined = '';
     final starts = <int>[];
     var lastWord = -1;
+    (int, int)? previous;
     for (final (e, r) in group) {
       final run = page.elements[e].runs[r];
-      final first = run.source?.firstWord ?? lastWord + 1;
-      // ריצה שפותחת מילה חדשה בשורה אחרת לא תידבק למילה שלפניה.
-      if (first > lastWord &&
+      final source = run.source;
+      final first = source?.firstWord ?? lastWord + 1;
+      // ריצה שפותחת מילה חדשה בשורה אחרת לא תידבק למילה שלפניה. כשהדפוס שונה
+      // מהמקור אין מספור מילים בריצה, ולכן הצמידות בעמוד קובעת.
+      final differs =
+          (source?.differs ?? false) ||
+          (previous != null &&
+              (page.elements[previous.$1].runs[previous.$2].source?.differs ??
+                  false));
+      final newWord = differs
+          ? !_adjacentRuns(page, previous, (e, r))
+          : first > lastWord;
+      previous = (e, r);
+      if (newWord &&
           joined.isNotEmpty &&
           run.text.isNotEmpty &&
           !isSpaceUnit(joined.codeUnitAt(joined.length - 1)) &&

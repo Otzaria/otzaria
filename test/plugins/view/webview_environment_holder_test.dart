@@ -21,10 +21,10 @@ void main() {
       // ללא override, על פלטפורמה שאינה Windows התוצאה היא true; ב-Windows
       // ללא platform channel הקריאה נכשלת ומוחזר false. בשני המקרים אסור
       // שהקריאה תזרוק חריגה.
-      await expectLater(
-        WebViewEnvironmentHolder.isRuntimeAvailable(),
-        completes,
-      );
+      final available = await WebViewEnvironmentHolder.isRuntimeAvailable();
+      if (!Platform.isWindows) {
+        expect(available, isTrue);
+      }
     });
   });
 

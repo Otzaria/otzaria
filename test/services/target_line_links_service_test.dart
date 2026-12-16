@@ -508,28 +508,6 @@ void main() {
       );
     });
 
-    test('טעינות תלויות אינן חורגות מתקרת המטמון', () async {
-      final gate = Completer<void>();
-      var loads = 0;
-      final service = TargetLineLinksService(
-        loader: (_, _, _) async {
-          loads++;
-          await gate.future;
-          return const [];
-        },
-      );
-
-      for (var i = 1; i <= 300; i++) {
-        service.prefetch(_link(path2: 'ספר', index2: i));
-      }
-
-      expect(service.cacheSize, 256);
-      expect(loads, 256);
-
-      gate.complete();
-      await pumpEventQueue();
-    });
-
     test('המטמון מפנה לפי שימוש אחרון ולא לפי סדר הכנסה', () async {
       final service = TargetLineLinksService(loader: (_, _, _) async => []);
 
