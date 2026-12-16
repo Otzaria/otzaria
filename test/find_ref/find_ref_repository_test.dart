@@ -4254,6 +4254,7 @@ void main() {
       );
 
       final results = await repo.findRefs('בראשית פרק');
+      expect(results, isNotEmpty, reason: 'חייבת להיות תוצאה כדי לבדוק אותה');
       expect(
         results.every((r) => r.bookPath == 'תנך, תורה, בראשית'),
         isTrue,
@@ -4359,6 +4360,7 @@ void main() {
       );
 
       final results = await repo.findRefs('ספר פרק');
+      expect(results, isNotEmpty, reason: 'חייבת להיות תוצאה כדי לבדוק אותה');
       expect(
         results.every((r) => r.bookPath.isEmpty),
         isTrue,
