@@ -168,26 +168,14 @@ void main() {
     );
 
     test('prepareInstall accepts app.user_email.read permission', () async {
-      final archivePath = p.join(tempDir.path, 'plugin.zip');
-      final archive = Archive()
-        ..addFile(
-          ArchiveFile.string(
-            'manifest.json',
-            jsonEncode({
-              'schemaVersion': 1,
-              'id': 'test.user.email.plugin',
-              'version': '1.0.0',
-              'name': 'User Email',
-              'entrypoint': 'index.html',
-              'permissions': ['app.user_email.read'],
-            }),
-          ),
-        )
-        ..addFile(ArchiveFile.string('index.html', '<html></html>'));
-
-      final zipData = ZipEncoder().encode(archive);
-      expect(zipData, isNotNull);
-      File(archivePath).writeAsBytesSync(zipData);
+      final archivePath = _writeArchive(tempDir, 'plugin.zip', {
+        'schemaVersion': 1,
+        'id': 'test.user.email.plugin',
+        'version': '1.0.0',
+        'name': 'User Email',
+        'entrypoint': 'index.html',
+        'permissions': ['app.user_email.read'],
+      });
 
       final preparedInstall = await installer.prepareInstall(archivePath);
 
@@ -196,31 +184,19 @@ void main() {
     });
 
     test('prepareInstall rejects invalid toolTab icon name', () async {
-      final archivePath = p.join(tempDir.path, 'plugin_invalid_icon.zip');
-      final archive = Archive()
-        ..addFile(
-          ArchiveFile.string(
-            'manifest.json',
-            jsonEncode({
-              'schemaVersion': 1,
-              'id': 'test.invalid.icon.name',
-              'version': '1.0.0',
-              'name': 'Invalid Icon',
-              'entrypoint': 'index.html',
-              'contributes': {
-                'toolTab': {
-                  'title': 'Invalid Icon',
-                  'iconName': 'calendar_24_light',
-                },
-              },
-            }),
-          ),
-        )
-        ..addFile(ArchiveFile.string('index.html', '<html></html>'));
-
-      final zipData = ZipEncoder().encode(archive);
-      expect(zipData, isNotNull);
-      File(archivePath).writeAsBytesSync(zipData);
+      final archivePath = _writeArchive(tempDir, 'plugin_invalid_icon.zip', {
+        'schemaVersion': 1,
+        'id': 'test.invalid.icon.name',
+        'version': '1.0.0',
+        'name': 'Invalid Icon',
+        'entrypoint': 'index.html',
+        'contributes': {
+          'toolTab': {
+            'title': 'Invalid Icon',
+            'iconName': 'calendar_24_light',
+          },
+        },
+      });
 
       expect(
         () => installer.prepareInstall(archivePath),
@@ -237,39 +213,31 @@ void main() {
     test(
       'prepareInstall rejects malformed declarative startup fields',
       () async {
-        final archivePath = p.join(tempDir.path, 'plugin_invalid_startup.zip');
-        final archive = Archive()
-          ..addFile(
-            ArchiveFile.string(
-              'manifest.json',
-              jsonEncode({
-                'schemaVersion': 1,
-                'id': 'test.invalid.startup',
-                'version': '1.0.0',
-                'name': 'Bad Startup',
-                'entrypoint': 'index.html',
-                'minAppVersion': '0.9.97',
-                'permissions': ['app.startup_contributions'],
-                'contributes': {
-                  'startup': {
-                    'toolbarItems': [
-                      {
-                        'id': 'button',
-                        'title': 'Button',
-                        'icon': 'apps_24_regular',
-                      },
-                    ],
-                    'keepAlive': 'yes',
+        final archivePath = _writeArchive(
+          tempDir,
+          'plugin_invalid_startup.zip',
+          {
+            'schemaVersion': 1,
+            'id': 'test.invalid.startup',
+            'version': '1.0.0',
+            'name': 'Bad Startup',
+            'entrypoint': 'index.html',
+            'minAppVersion': '0.9.97',
+            'permissions': ['app.startup_contributions'],
+            'contributes': {
+              'startup': {
+                'toolbarItems': [
+                  {
+                    'id': 'button',
+                    'title': 'Button',
+                    'icon': 'apps_24_regular',
                   },
-                },
-              }),
-            ),
-          )
-          ..addFile(ArchiveFile.string('index.html', '<html></html>'));
-
-        final zipData = ZipEncoder().encode(archive);
-        expect(zipData, isNotNull);
-        File(archivePath).writeAsBytesSync(zipData);
+                ],
+                'keepAlive': 'yes',
+              },
+            },
+          },
+        );
 
         expect(
           () => installer.prepareInstall(archivePath),
@@ -304,25 +272,13 @@ void main() {
           updatedAt: DateTime(2024),
         );
 
-        final archivePath = p.join(tempDir.path, 'plugin_prerelease.zip');
-        final archive = Archive()
-          ..addFile(
-            ArchiveFile.string(
-              'manifest.json',
-              jsonEncode({
-                'schemaVersion': 1,
-                'id': 'test.prerelease.plugin',
-                'version': '1.0.1',
-                'name': 'Prerelease',
-                'entrypoint': 'index.html',
-              }),
-            ),
-          )
-          ..addFile(ArchiveFile.string('index.html', '<html></html>'));
-
-        final zipData = ZipEncoder().encode(archive);
-        expect(zipData, isNotNull);
-        File(archivePath).writeAsBytesSync(zipData);
+        final archivePath = _writeArchive(tempDir, 'plugin_prerelease.zip', {
+          'schemaVersion': 1,
+          'id': 'test.prerelease.plugin',
+          'version': '1.0.1',
+          'name': 'Prerelease',
+          'entrypoint': 'index.html',
+        });
 
         final preparedInstall = await installer.prepareInstall(archivePath);
         expect(preparedInstall.manifest.version, '1.0.1');

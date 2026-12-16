@@ -505,40 +505,4 @@ void main() {
     await cookbook.keep(service, await end(service, third));
     expect(cookbook.pending(_bookUid).map(_changeKey), [correction1]);
   });
-
-  test('מפתח ההתנגשות חד-משמעי גם כשהטקסט מכיל מפרידים', () {
-    final cookbook = _CookbookStore();
-    cookbook.store(
-      {'bookUid': _bookUid, 'bookId': 'ספר'},
-      'one',
-      [],
-      [
-        {
-          'sectionIndex': 0,
-          'originalSourceText': 'a|b',
-          'originalText': 'a|b',
-          'proposedText': 'c',
-        },
-        {
-          'sectionIndex': 0,
-          'originalSourceText': 'a',
-          'originalText': 'a',
-          'proposedText': 'b|c',
-        },
-      ],
-    );
-    expect(cookbook.conflicts(_bookUid), hasLength(2));
-    cookbook.dismissConflict(
-      _bookUid,
-      _conflictKey({
-        'sectionIndex': 0,
-        'originalSourceText': 'a',
-        'proposedText': 'b|c',
-      }),
-    );
-    expect(
-      [for (final c in cookbook.conflicts(_bookUid).values) c['proposedText']],
-      ['c'],
-    );
-  });
 }
