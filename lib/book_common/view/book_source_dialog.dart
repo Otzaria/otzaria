@@ -174,7 +174,9 @@ Future<bool> Function(int? bookId, String link) openOtzarBook = (
 
 /// רוחב החלון שממנו תרשים המחבר מוצג בטור לצד הפרטים, ולא מתחת להם.
 const double _kLineageSideBreakpoint = 900;
-const double _kLineageSideWidth = 230;
+
+/// רוחב טור התרשים, כולל הרווח שבינו לבין הפרטים.
+const double _kLineageSideWidth = 246;
 
 /// מציג את כל פרטי הספר הזמינים, גם מחוץ לקורא הטקסט.
 Future<void> showBookDetailsDialog(
@@ -312,7 +314,7 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
     // שנבנה רק אחרי שהמידע הגיע לא צויר בכלל. פס קבוע, כי תיאור מורחב ארוך
     // חותך את הכרטיסים שמתחתיו ובלי פס אין סימן לכך שיש המשך.
     return SizedBox(
-      width: beside ? 500 + AppTokens.spaceMD + _kLineageSideWidth : 500,
+      width: beside ? 500 + _kLineageSideWidth : 500,
       child: AppScrollbar(
         controller: _scroll,
         thumbVisibility: true,
@@ -453,8 +455,15 @@ Widget _buildBookDetailsContent(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(child: details),
-            const SizedBox(width: AppTokens.spaceMD),
-            SizedBox(width: _kLineageSideWidth, child: lineagePanel),
+            SizedBox(
+              width: _kLineageSideWidth,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppTokens.spaceMD,
+                ),
+                child: lineagePanel,
+              ),
+            ),
           ],
         );
   return AppSelectionArea(

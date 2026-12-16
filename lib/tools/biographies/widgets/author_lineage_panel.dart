@@ -100,6 +100,7 @@ class _LineageDiagram extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceSMD),
       child: Column(
@@ -116,16 +117,12 @@ class _LineageDiagram extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: cs.primaryContainer,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: AppTokens.borderRadiusAll,
               ),
               child: Text(
                 lineage.author.name,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: AppTokens.fontMD,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onPrimaryContainer,
-                ),
+                style: text.titleSmall?.copyWith(color: cs.onPrimaryContainer),
               ),
             ),
           ),
@@ -146,6 +143,7 @@ class _LineageDiagram extends StatelessWidget {
 
   List<Widget> _side(BuildContext context, List<LineagePerson> people) {
     final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     final shown = people.take(_maxPerSide);
     return [
       for (final person in shown)
@@ -165,18 +163,12 @@ class _LineageDiagram extends StatelessWidget {
             children: [
               Text(
                 person.role,
-                style: TextStyle(
-                  fontSize: AppTokens.fontSM,
-                  color: cs.onSurfaceVariant,
-                ),
+                style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
               ),
               AppInlineLink(
                 text: person.biography.name,
                 onTap: () => openBiography(person.biography.id),
-                style: TextStyle(
-                  fontSize: AppTokens.fontMD,
-                  color: cs.onSurface,
-                ),
+                style: text.bodyMedium?.copyWith(color: cs.onSurface),
               ),
             ],
           ),
@@ -187,10 +179,7 @@ class _LineageDiagram extends StatelessWidget {
           child: Text(
             'ועוד ${people.length - _maxPerSide}',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: AppTokens.fontSM,
-              color: cs.onSurfaceVariant,
-            ),
+            style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
         ),
     ];
@@ -221,6 +210,7 @@ class AuthorTimelineStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final small = Theme.of(context).textTheme.bodySmall!;
     final start = born ?? died!;
     final end = died ?? born!;
     final from = ((start - _reach) ~/ 100) * 100;
@@ -279,11 +269,9 @@ class AuthorTimelineStrip extends StatelessWidget {
                               for (final label in labels)
                                 if (!label.self) label.y,
                             ],
-                            textStyle: DefaultTextStyle.of(context).style
-                                .copyWith(
-                                  fontSize: AppTokens.fontSM,
-                                  color: cs.onSurfaceVariant,
-                                ),
+                            textStyle: small.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
@@ -297,8 +285,7 @@ class AuthorTimelineStrip extends StatelessWidget {
                             label.text,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: AppTokens.fontSM,
+                            style: small.copyWith(
                               fontWeight: label.self
                                   ? FontWeight.w600
                                   : FontWeight.normal,
@@ -317,10 +304,7 @@ class AuthorTimelineStrip extends StatelessWidget {
             Text(
               span,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: AppTokens.fontSM,
-                color: cs.onSurfaceVariant,
-              ),
+              style: small.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
         ),
