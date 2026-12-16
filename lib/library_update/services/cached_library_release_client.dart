@@ -62,6 +62,18 @@ class CachedLibraryReleaseClient extends GithubLibraryReleaseClient {
   static Future<String> _defaultCacheDirectory() async =>
       p.join(await AppPaths.getDataRootPath(), 'library_release_cache');
 
+  /// רשימת ה-releases השמורה (שדות ה-API שנשמרו), למי שקורא את אותו מאגר —
+  /// למשל איתור הווקטורים הסמנטיים — בלי בקשה נוספת ל-api.github.com; `null`
+  /// כשאין. כל release בה נקרא כמו שנשלף; התאמתו נבדקת אצל הקורא.
+  static Future<List<dynamic>?> readCachedReleases({
+    Future<String> Function()? cacheDirectory,
+  }) async {
+    final directory = await (cacheDirectory ?? _defaultCacheDirectory)();
+    final cached = await _readJsonMap(File(p.join(directory, 'releases.json')));
+    final releases = cached?['releases'];
+    return releases is List ? releases : null;
+  }
+
   @override
   Future<List<LibraryRelease>> fetchReleases() async {
     final file = File(p.join(await _cacheDirectory(), 'releases.json'));
