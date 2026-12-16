@@ -1021,31 +1021,39 @@ void main() {
     });
 
     test('רווחים בלבד מחזירים רשימה ריקה', () async {
+      var searchCalled = false;
       final repo = FindRefRepository(
         dataRepository: MockDataRepository(),
         isReferenceBooksCacheLoaded: () => true,
         warmUpReferenceBooksCache: () async {},
-        searchReferenceBooks: (_, {int limit = 50}) =>
-            const <ReferenceBookHit>[],
+        searchReferenceBooks: (_, {int limit = 50}) {
+          searchCalled = true;
+          return const <ReferenceBookHit>[];
+        },
         getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
       );
 
       expect(await repo.findRefs('   '), isEmpty);
       expect(await repo.findRefs('\t\n'), isEmpty);
+      expect(searchCalled, isFalse);
     });
 
     test('קלט המתנרמל לריק (סימני פיסוק בלבד) מחזיר ריק', () async {
+      var searchCalled = false;
       final repo = FindRefRepository(
         dataRepository: MockDataRepository(),
         isReferenceBooksCacheLoaded: () => true,
         warmUpReferenceBooksCache: () async {},
-        searchReferenceBooks: (_, {int limit = 50}) =>
-            const <ReferenceBookHit>[],
+        searchReferenceBooks: (_, {int limit = 50}) {
+          searchCalled = true;
+          return const <ReferenceBookHit>[];
+        },
         getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
       );
 
       // "..." → "" אחרי נורמליזציה → אסור להגיע ל-search
       expect(await repo.findRefs('...'), isEmpty);
+      expect(searchCalled, isFalse);
     });
   });
 
