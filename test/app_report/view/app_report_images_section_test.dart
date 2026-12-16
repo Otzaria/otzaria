@@ -613,7 +613,7 @@ void main() {
 
       expect(images, hasLength(AppReportImage.maxCount));
       expect(
-        find.text('ניתן לצרף עד ${AppReportImage.maxCount} תמונות לדיווח.'),
+        find.text('ניתן לצרף עד ${AppReportImage.maxCount} תמונות לדיווח'),
         findsOneWidget,
       );
       UiSnack.hide();
