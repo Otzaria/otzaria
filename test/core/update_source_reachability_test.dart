@@ -71,5 +71,38 @@ void main() {
         isFalse,
       );
     });
+
+    // api.github.com מוגבל ל-60 בקשות לשעה לכל IP (ומאחורי NetFree רבים חולקים
+    // IP); github.com עונה על אותה שאלה בלי להיספר במכסה.
+    test('github.com חתום — נגיש, בלי בקשה ל-api.github.com', () async {
+      final requested = <String>[];
+      final client = MockClient((request) async {
+        requested.add('${request.method} ${request.url.host}');
+        return http.Response(
+          '',
+          302,
+          headers: {'x-github-request-id': 'ABC'},
+        );
+      });
+      expect(await isUpdateSourceReachable(client: client), isTrue);
+      expect(requested, ['HEAD github.com']);
+    });
+
+    test('github.com חסום ו-api.github.com חתום — נגיש', () async {
+      final requested = <String>[];
+      final client = MockClient((request) async {
+        requested.add('${request.method} ${request.url.host}');
+        if (request.url.host == 'github.com') {
+          return http.Response('<html>חסום</html>', 200);
+        }
+        return http.Response(
+          '{}',
+          200,
+          headers: {'x-github-request-id': 'ABC'},
+        );
+      });
+      expect(await isUpdateSourceReachable(client: client), isTrue);
+      expect(requested, ['HEAD github.com', 'GET api.github.com']);
+    });
   });
 }
