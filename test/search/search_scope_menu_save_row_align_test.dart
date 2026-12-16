@@ -233,5 +233,32 @@ Future<void> main() async {
         moreOrLessEquals(listTextStart(tester, 'בראשית'), epsilon: 0.5),
       );
     });
+
+    testDesktopWidgets('כשהרצועה נסגרת השורה חוזרת לקצה התפריט', (
+      tester,
+    ) async {
+      const label = 'שמור את הבחירה הנוכחית…';
+      const dir = TextDirection.rtl;
+      await pumpMenu(
+        tester,
+        {'/תנ״ך/תורה'},
+        scale: 1.0,
+        size: const Size(360, 900),
+      );
+      final edgeStart = textStart(tester, label, dir);
+      await pumpMenu(
+        tester,
+        {'/תנ״ך/תורה'},
+        scale: 1.0,
+        size: const Size(360, 420),
+      );
+      expect(textStart(tester, label, dir), lessThan(edgeStart - 1));
+      await tester.enterText(find.byType(TextField), 'אין כזה ספר');
+      await tester.pumpAndSettle();
+      expect(
+        textStart(tester, label, dir),
+        moreOrLessEquals(edgeStart, epsilon: 0.5),
+      );
+    });
   });
 }
