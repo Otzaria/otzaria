@@ -471,6 +471,9 @@ void main() {
       // וודא שה-state עצמו נכון
       expect(cubit.state.isDismissed, isFalse);
       expect(cubit.state.hasActiveItems, isTrue);
+      // והכרטיס עצמו חזר למסך
+      expect(find.text('א'), findsOneWidget);
+      expect(find.byTooltip('סגור'), findsOneWidget);
       cubit.close();
     });
 
