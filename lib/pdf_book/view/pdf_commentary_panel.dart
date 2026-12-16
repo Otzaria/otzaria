@@ -90,6 +90,7 @@ import 'package:positioned_sliver_list/positioned_list.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
+import 'package:otzaria/shortcuts/find_result_shortcuts.dart';
 
 /// Type alias לתאימות - משתמש ב-LinkGroup מה-Service
 typedef CommentaryGroup = LinkGroup;
@@ -1461,7 +1462,13 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       padding: EdgeInsets.all(
         AppDensity.of(context).spacing(AppTokens.spaceSM),
       ),
-      child: _showSearchField ? _buildSearchFieldRow() : _buildButtonsRow(),
+      child: _showSearchField
+          ? FindResultShortcuts(
+              onNext: navigateSearchNext,
+              onPrevious: navigateSearchPrev,
+              child: _buildSearchFieldRow(),
+            )
+          : _buildButtonsRow(),
     );
   }
 
