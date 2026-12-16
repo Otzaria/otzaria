@@ -259,13 +259,20 @@ void main() {
   testWidgets('Escape בכותרת עם מקלדת פתוחה סוגר בלי לשנות הערה', (
     tester,
   ) async {
-    await _open(tester, size: const Size(360, 640), inset: 360);
+    PersonalNoteEditorResult? saved;
+    await _open(
+      tester,
+      size: const Size(360, 640),
+      inset: 360,
+      onSave: (result) async => saved = result,
+    );
     final save = tester.widget<ActionButton>(_save);
     save.focusNode!.requestFocus();
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    expect(saved, isNull);
   });
   for (final closeFromHeader in [false, true]) {
     testWidgets(
