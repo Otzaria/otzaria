@@ -1046,6 +1046,8 @@ Future<void> _runDeferredNotificationService() async {
 }
 
 Future<void> _runDeferredErrorReportFlush() async {
+  // נעילת ה-VFS של SQLite משותפת גם ל-isolates ב-Windows.
+  await _mainWindowRevealedCompleter.future;
   try {
     // המופע הארוך-טווח: רץ עם Timer.periodic של 5 דקות, מחזיק http.Client
     // עם connection pool שעלול לתקוע את היציאה ב-Windows admin install.
