@@ -309,24 +309,26 @@ void main() {
     // מוחק רק id=1
     tracker.forgetBook('ספר', bookDbId: 1, bookType: 'text');
 
-    // id=1 — snapshot נמחק, אין אירוע על snapshot זהה
+    // id=1 — ה-snapshot נמחק, ולכן טקסט שונה הוא baseline חדש ולא שינוי
     await tracker.recordSnapshot(
       bookId: 'ספר',
       bookDbId: 1,
       bookType: 'text',
       sectionIndex: 0,
-      sourceText: 'old text',
+      sourceText: 'new text',
     );
     expect(events, isEmpty);
 
-    // id=2 — snapshot קיים, text זהה — אין אירוע
+    // id=2 — ה-snapshot נשאר, ולכן טקסט שונה הוא שינוי
     await tracker.recordSnapshot(
       bookId: 'ספר',
       bookDbId: 2,
       bookType: 'pdf',
       sectionIndex: 0,
-      sourceText: 'old pdf',
+      sourceText: 'new pdf',
     );
-    expect(events, isEmpty);
+    expect(events, hasLength(1));
+    expect(events.single['id'], 2);
+    expect(events.single['type'], 'pdf');
   });
 }
