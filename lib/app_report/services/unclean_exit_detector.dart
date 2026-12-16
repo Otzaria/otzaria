@@ -349,15 +349,27 @@ class UncleanExitDetector {
     final dumpSignature = newestDump == null
         ? null
         : await readMinidumpSignature(newestDump);
+    final latestEvidence = evidence.lastOrNull;
+    var incidentSession = previous;
+    if (latestEvidence != null && latestEvidence.isNativeCrash) {
+      final crashPid = latestEvidence.nativeCrashPid;
+      for (final session in dead) {
+        if (session.pid == crashPid &&
+            !session.startedAt.isAfter(latestEvidence.timestamp!) &&
+            !session.startedAt.isBefore(incidentSession.startedAt)) {
+          incidentSession = session;
+        }
+      }
+    }
     return CrashCandidate(
-      previousSession: previous,
+      previousSession: incidentSession,
       entries: blocks,
-      signature: evidence.isNotEmpty ? evidence.last.signature : dumpSignature,
+      signature: latestEvidence?.signature ?? dumpSignature,
       hasStartupStall: hasStall,
       hasMinidump: dump.found,
       minidump: newestDump,
       minidumpSignature: dumpSignature,
-      kind: evidence.isNotEmpty && evidence.last.isAppHang
+      kind: latestEvidence?.isAppHang == true
           ? CrashIncidentKind.hang
           : CrashIncidentKind.crash,
     );

@@ -5,7 +5,6 @@ permissions:
   contents: read
 
 env:
-  OTZARIA_DISTRIBUTION_BUILD: ${{ github.repository == 'Otzaria/otzaria' && inputs.create_release && inputs.signing_validation != true && 'true' || 'false' }}
   # מצב החתימה של הריצה. ריצת signing_validation חותמת רק במפתחות test שנוצרים בתוכה ואינה יכולה לפרסם;
   # כל ריצה אחרת משתמשת ב-keyring של production. הערך נגזר מהקלט בלבד, לעולם לא ממשתנה מאגר.
   SIGNING_VALIDATION: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && 'true' || 'false' }}
@@ -748,6 +747,7 @@ jobs:
           UseMultiToolTask: 'true'
           EnforceProcessCountAcrossBuilds: 'true'
           CMAKE_BUILD_PARALLEL_LEVEL: '4'
+          OTZARIA_DISTRIBUTION_BUILD: ${{ env.OFFICIAL_PRODUCTION }}
         run: |
           # קובץ הסמלים מפענח את פריימי ה-Dart (app.so+0x…) בדוחות התקיעה.
           New-Item -ItemType Directory -Force -Path build\dart-symbols | Out-Null
@@ -1273,6 +1273,7 @@ jobs:
           UseMultiToolTask: 'true'
           EnforceProcessCountAcrossBuilds: 'true'
           CMAKE_BUILD_PARALLEL_LEVEL: '4'
+          OTZARIA_DISTRIBUTION_BUILD: ${{ env.OFFICIAL_PRODUCTION }}
         run: |
           New-Item -ItemType Directory -Force -Path build\dart-symbols | Out-Null
           $symbols = Join-Path $PWD 'build\dart-symbols\otzaria-dart-symbols-windows-arm64.debug'
@@ -1936,7 +1937,7 @@ jobs:
           : > "$GITHUB_WORKSPACE/build_linux.log"
           until [ $tries -ge 3 ]
           do
-            if flutter build linux --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OTZARIA_DISTRIBUTION_BUILD" 2>&1 | tee -a "$GITHUB_WORKSPACE/build_linux.log"; then
+            if flutter build linux --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OFFICIAL_PRODUCTION" 2>&1 | tee -a "$GITHUB_WORKSPACE/build_linux.log"; then
               break
             fi
             tries=$((tries+1))
@@ -2005,7 +2006,9 @@ jobs:
           echo "Attempting to build with flutter_distributor, it might fail..."
           # --skip-clean: בלעדיו ה-distributor מריץ flutter clean ובונה מאפס
           # (Rust + CMake) את מה שכבר נבנה בשלב הקודם — ~9 דקות לפח.
-          flutter_distributor release --name=production --jobs=release-linux-deb --skip-clean || true
+          flutter_distributor package --platform linux --targets deb --skip-clean \
+            --build-dart-define "OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" \
+            --build-dart-define "OTZARIA_DISTRIBUTION_BUILD=$OFFICIAL_PRODUCTION" || true
 
           # 2. שני מסלולים: אם ה-distributor הצליח (Depends תקין) — נפרק את ה-deb
           # שיצר כדי להזריק את ה-WPE runtime; אם נכשל — נשאר עץ מפורק עם control.
@@ -2105,7 +2108,9 @@ jobs:
           RPM_MAKE_CONFIG_ORIGINAL="$RUNNER_TEMP/rpm_make_config.original.yaml"
           cp linux/packaging/rpm/make_config.yaml "$RPM_MAKE_CONFIG_ORIGINAL"
           bash tool/signing/linux/strip_rpm_requires.sh "$RPM_MAKE_CONFIG_ORIGINAL" > linux/packaging/rpm/make_config.yaml
-          flutter_distributor release --name=production --jobs=release-linux-rpm --skip-clean || true
+          flutter_distributor package --platform linux --targets rpm --skip-clean \
+            --build-dart-define "OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" \
+            --build-dart-define "OTZARIA_DISTRIBUTION_BUILD=$OFFICIAL_PRODUCTION" || true
           cp "$RPM_MAKE_CONFIG_ORIGINAL" linux/packaging/rpm/make_config.yaml
 
           # 2. מצא את קובץ ה-spec הפגום שהכלי יצר
@@ -2732,7 +2737,7 @@ jobs:
           # Generate the settings .g.dart files: search index + translation catalog.
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
-          flutter build apk --release --flavor direct --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OTZARIA_DISTRIBUTION_BUILD"
+          flutter build apk --release --flavor direct --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OFFICIAL_PRODUCTION"
           bash tool/release/collect_android_dart_symbols.sh build/app/intermediates/flutter/directRelease \
             build/app/outputs/flutter-apk/app-direct-release.apk build/dart-symbols otzaria-dart-symbols-android \
             || echo "::warning::Android Dart symbols are incomplete; the release goes out without them"
@@ -3088,7 +3093,7 @@ jobs:
           tries=0
           until [ $tries -ge 3 ]
           do
-            if flutter build macos --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OTZARIA_DISTRIBUTION_BUILD"; then
+            if flutter build macos --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OFFICIAL_PRODUCTION"; then
               break
             fi
             tries=$((tries+1))

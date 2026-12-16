@@ -42,12 +42,17 @@ void main() {
     processStartedAt: thisStart,
   );
 
-  void writeLock({int pid = 1000, DateTime? startedAt}) {
+  void writeLock({
+    int pid = 1000,
+    DateTime? startedAt,
+    bool? developmentBuild,
+  }) {
     File(p.join(logs.path, UncleanExitDetector.lockFileName)).writeAsStringSync(
       jsonEncode({
         'pid': pid,
         'version': '0.9.97',
         'startedAt': (startedAt ?? previousStart).toIso8601String(),
+        'developmentBuild': ?developmentBuild,
       }),
     );
   }
@@ -693,12 +698,13 @@ void main() {
       ),
     );
 
-    void writeStartupLock(int pid, DateTime at) =>
+    void writeStartupLock(int pid, DateTime at, {bool? developmentBuild}) =>
         startupLock(pid).writeAsStringSync(
           jsonEncode({
             'pid': pid,
             'version': '0.9.99',
             'startedAt': at.toIso8601String(),
+            'developmentBuild': ?developmentBuild,
           }),
         );
 
@@ -803,6 +809,37 @@ void main() {
       expect(candidate.signature!.frames, ['flutter_windows.dll+0x10']);
       expect(startupLock(1500).existsSync(), isFalse);
     });
+
+    for (final developmentBuild in [true, false]) {
+      test(
+        'מקור הקריסה הנייטיבית נקבע לפי PID (מפתח: $developmentBuild)',
+        () async {
+          final later = previousStart.add(const Duration(hours: 2));
+          writeLock(developmentBuild: !developmentBuild);
+          writeStartupLock(1500, later, developmentBuild: developmentBuild);
+          writeErrors(
+            nativeCrashAt(
+                  previousStart.add(const Duration(milliseconds: 100)),
+                ) +
+                entry(
+                  'Native crash',
+                  later.add(const Duration(milliseconds: 100)),
+                  body:
+                      'Pid: 1500\nException code: 0xc0000409\n'
+                      'Fault: flutter_windows.dll+0x10\n',
+                ),
+          );
+          final candidate = (await detector().detectPreviousCrash())!;
+          expect(candidate.entries, hasLength(2));
+          expect(
+            candidate.signature!.exceptionType,
+            '0xc0000409 flutter_windows.dll+0x10',
+          );
+          expect(candidate.previousSession!.pid, 1500);
+          expect(candidate.previousSession!.developmentBuild, developmentBuild);
+        },
+      );
+    }
 
     test('startSession מוחק את נעילת העלייה של התהליך', () async {
       writeStartupLock(2000, thisStart);

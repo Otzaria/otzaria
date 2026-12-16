@@ -9,6 +9,7 @@ import 'package:otzaria/app_report/bloc/app_report_state.dart';
 import 'package:otzaria/app_report/repository/app_report_collector.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/app_report/services/crash_report_decision.dart';
+import 'package:otzaria/app_report/services/crash_report_flow.dart';
 import 'package:otzaria/app_report/services/session_context_snapshot.dart';
 import 'package:otzaria/app_report/services/unclean_exit_detector.dart';
 import 'package:otzaria/app_report/view/app_report_result_snack.dart';
@@ -125,11 +126,14 @@ class _CrashPromptDialogState extends State<CrashPromptDialog> {
   late final AppReportBloc _bloc;
   final _description = TextEditingController();
   final _email = TextEditingController();
-  AppCrashReportMode _nextTime = AppCrashReportMode.ask;
+  late final AppCrashReportMode _initialMode;
+  late AppCrashReportMode _nextTime;
 
   @override
   void initState() {
     super.initState();
+    _initialMode = CrashReportFlow.currentMode();
+    _nextTime = _initialMode;
     _bloc =
         (widget.createBloc?.call() ??
               AppReportBloc(
@@ -155,7 +159,7 @@ class _CrashPromptDialogState extends State<CrashPromptDialog> {
   }
 
   Future<void> _saveMode() async {
-    if (_nextTime == AppCrashReportMode.ask) return;
+    if (_nextTime == _initialMode) return;
     final save = widget.saveMode;
     if (save != null) return save(_nextTime);
     if (!Settings.isInitialized) return;

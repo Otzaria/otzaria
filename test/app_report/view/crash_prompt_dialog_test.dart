@@ -294,6 +294,21 @@ void main() {
     expect(service.sent, hasLength(1));
   });
 
+  testSnack('בנייה של מפתח: תמיד לשלוח ניתן לשינוי לשאל אותי', (tester) async {
+    await Settings.setValue(
+      SettingsRepository.keyAppCrashReportMode,
+      AppCrashReportMode.always.wireName,
+    );
+    await pumpDialog(tester, isDevelopmentBuild: true);
+    final ask = find.text('שאל אותי');
+    await tester.ensureVisible(ask);
+    await tester.tap(ask);
+    await tester.pump();
+    await tapKey(tester, 'crash-prompt-send');
+    expect(service.sent.single.trigger, AppReportTrigger.crashPrompt);
+    expect(savedModes, [AppCrashReportMode.ask]);
+  });
+
   testSnack('בלי חתימה — הכותרת הכללית', (tester) async {
     await pumpDialog(tester, sig: null);
     await tapKey(tester, 'crash-prompt-send');
