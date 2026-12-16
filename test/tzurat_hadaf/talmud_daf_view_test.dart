@@ -777,14 +777,12 @@ void main() {
     final cache = state.cache;
     expect(cache.preparedCount, greaterThan(0));
     final perPage = cache.estimatedBytes ~/ cache.preparedCount;
-    final budget = state.continuousBudget;
-    expect(budget, inInclusiveRange(5, 32));
+    // עמודי הבדיקה קטנים: 32 מהם נכנסים בתקציב, ולכן התקציב מגיע לתקרה.
     expect(
-      budget == 5 ||
-          budget == 32 ||
-          budget * perPage <= TalmudDafPagerState.continuousBytesBudget,
-      isTrue,
+      32 * perPage,
+      lessThanOrEqualTo(TalmudDafPagerState.continuousBytesBudget),
     );
+    expect(state.continuousBudget, 32);
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
   });
