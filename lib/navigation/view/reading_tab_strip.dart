@@ -90,6 +90,10 @@ class ReadingTabStrip extends StatefulWidget {
   /// בוחר את הכרטיסיה כשגרירה קצרה הסתיימה במקומה.
   final ValueChanged<OpenedTab>? onShortDropInPlace;
 
+  /// עובר לכרטיסיה בלחיצה על החלונית הממוזערת שלה (issue #7246). בלעדיו
+  /// החלונית שקופה לעכבר ונסגרת כשהעכבר יוצא מהכרטיסיה.
+  final ValueChanged<OpenedTab>? onPreviewActivate;
+
   /// האם לקבל כרטיסיה נגררת שאינה ברצועה — חלונית של טאב מפוצל שנגררת
   /// חזרה לשורת הכרטיסיות.
   final bool Function(OpenedTab tab)? acceptsExternal;
@@ -142,6 +146,7 @@ class ReadingTabStrip extends StatefulWidget {
     required this.stripColor,
     this.allowsShortDropSelection,
     this.onShortDropInPlace,
+    this.onPreviewActivate,
     this.acceptsExternal,
     this.onExternalDrop,
     this.onDragStarted,
@@ -628,6 +633,9 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                       tab: widget.tabs[i],
                       cache: _thumbnails,
                       selected: i == widget.selectedIndex,
+                      onActivate: widget.onPreviewActivate == null
+                          ? null
+                          : () => widget.onPreviewActivate!(widget.tabs[i]),
                       child: widget.tabBuilder(
                         widget.tabs[i],
                         i,

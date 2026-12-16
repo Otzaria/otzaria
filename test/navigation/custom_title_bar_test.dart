@@ -4187,6 +4187,47 @@ void main() {
           (c) => c.constraints == BoxConstraints.tightFor(width: 1, height: 24),
         );
 
+    // issue #7246: החלונית הממוזערת נעלמה כשהעכבר עבר מהכרטיסייה אליה. כמו
+    // בשורת המשימות, היא נשארת כשהעכבר עליה, ולחיצה עליה עוברת לכרטיסייה.
+    testWidgets('the hover preview stays under the mouse and a click on it '
+        'switches to its tab (issue #7246)', (tester) async {
+      final tabs = await pumpTabs(tester, 3);
+      final tab = find.byType(Tab).at(2);
+      final gesture = await hoverAt(tester, tester.getCenter(tab));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      final preview = find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == '_TabThumbnailBody',
+      );
+      expect(preview, findsOneWidget);
+      final previewRect = tester.getRect(preview);
+      expect(previewRect.top, greaterThan(tester.getRect(tab).center.dy));
+
+      // מעבר אל מרכז החלונית, דרך הקצה התחתון של הכרטיסייה.
+      await gesture.moveTo(Offset(tester.getCenter(tab).dx, previewRect.top));
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.moveTo(previewRect.center);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(preview, findsOneWidget, reason: 'נשארת כשהעכבר עליה');
+
+      await gesture.down(previewRect.center);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(
+        tabsBloc.addedEvents.whereType<SetCurrentTab>().map((e) => e.index),
+        [2],
+        reason: 'לחיצה על החלונית עוברת לכרטיסייה ${tabs[2].title}',
+      );
+
+      await gesture.moveTo(const Offset(450, 700));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(preview, findsNothing, reason: 'יציאה מהחלונית סוגרת אותה');
+    });
+
     // issue #3797: בכרטיסיות צפופות ה-X הופיע בריחוף בתוך הכרטיסיה, ולחיצה
     // כדי לעבור אליה סגרה אותה. בכרטיסיה צרה שאינה נבחרת הוא מופיע בצד, בקצה
     // הכרטיסיה, ואינו מגיע למרכזה.
