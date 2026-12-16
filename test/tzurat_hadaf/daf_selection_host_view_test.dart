@@ -48,13 +48,16 @@ class _Host implements DafSelectionHost {
 }
 
 class _SourceDafSource extends FakeDafSource {
-  _SourceDafSource({this.marked = false})
+  _SourceDafSource({this.marked = false, this.runs})
     : super({
         'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
       });
 
   /// אות ציון צמודה לפני המילה הראשונה.
   final bool marked;
+
+  /// ריצות במקום [_text].
+  final List<Object?>? runs;
 
   @override
   Future<DafPage> load(DafPageRef ref) async {
@@ -63,19 +66,21 @@ class _SourceDafSource extends FakeDafSource {
       {'ref': 'ברכות ${ref.page}', 'title': 'ברכות', 'lineIndex': 1},
     ];
     final element = (json['els'] as List<Map<String, Object?>>).single;
-    element['runs'] = [
-      if (marked)
+    element['runs'] =
+        runs ??
         [
-          'ק',
-          ['mk'],
-          null,
-        ],
-      [
-        _text,
-        <String>[],
-        [0, 0],
-      ],
-    ];
+          if (marked)
+            [
+              'ק',
+              ['mk'],
+              null,
+            ],
+          [
+            _text,
+            <String>[],
+            [0, 0],
+          ],
+        ];
     return DafPage.fromJson(json);
   }
 }
@@ -94,6 +99,7 @@ void main() {
     _Host host, {
     String? Function(DafPageRef)? pageLabel,
     bool marked = false,
+    List<Object?>? runs,
   }) async {
     t.view.physicalSize = const Size(800, 600);
     t.view.devicePixelRatio = 1;
@@ -119,7 +125,8 @@ void main() {
               createBloc: () => TalmudDafBloc(
                 tract: 'ברכות',
                 initialStem: 'ב-ב',
-                openSource: () async => _SourceDafSource(marked: marked),
+                openSource: () async =>
+                    _SourceDafSource(marked: marked, runs: runs),
                 loadFonts: () async => fakeFonts,
               ),
             ),
@@ -179,6 +186,69 @@ void main() {
     await settle(t);
     expect(host.targets.single.word, _text.split(' ').first);
     expect(host.targets.single.sourceWord, 0);
+  });
+
+  testWidgets('the menu has a source word only where the print follows it', (
+    t,
+  ) async {
+    final host = _Host();
+    final (_, point) = await open(
+      t,
+      host,
+      runs: [
+        [
+          'אב',
+          <String>[],
+          [0, 0, 1],
+        ],
+        [
+          'ק',
+          ['mk'],
+          null,
+        ],
+        [
+          'גדה ',
+          <String>[],
+          [0, 0, 1],
+        ],
+        [
+          'וזח ',
+          <String>[],
+          [0, 1, 2, 1],
+        ],
+        [
+          'טיכ ',
+          <String>[],
+          [0, 3, 0, 1],
+        ],
+        [
+          'למנס',
+          <String>[],
+          [0, 3, 1],
+        ],
+      ],
+    );
+    for (final (offset, word, sourceWord) in [
+      (1, 'אבגדה', 0),
+      (4, 'אבגדה', 0),
+      (8, 'וזח', null),
+      (12, 'טיכ', null),
+      (16, 'למנס', 3),
+    ]) {
+      host.targets.clear();
+      await t.tapAt(
+        point(offset),
+        buttons: kSecondaryMouseButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await settle(t);
+      final target = host.targets.single;
+      expect(target.word, word);
+      expect(target.sourceWord, sourceWord, reason: word);
+      expect(target.sources.single.lineIndex, 1);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(t);
+    }
   });
 
   testWidgets('closing the tab with the menu open releases the reader', (

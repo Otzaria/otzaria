@@ -25,6 +25,7 @@ import 'package:otzaria/tzurat_hadaf/repository/daf_commentary_repository.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_highlights.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
@@ -135,6 +136,7 @@ void main() {
     Future<Offset Function(int element, int offset)> open(
       WidgetTester t, {
       bool handler = true,
+      DafHighlightController? highlights,
     }) async {
       targets = [];
       segments = [];
@@ -154,6 +156,7 @@ void main() {
             textDirection: TextDirection.rtl,
             child: Scaffold(
               body: TalmudDafView.withBloc(
+                highlights: highlights,
                 onSegmentTap: (_, {required isMark}) => segments.add(isMark),
                 onTargetTap: handler
                     ? (target) => targets.add(target.title)
@@ -196,6 +199,32 @@ void main() {
         await tap(0, 14);
         expect(targets, hasLength(3));
         expect(segments, [false, false]);
+      });
+    }
+
+    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+      testWidgets('יעד שיש עליו הערה: נפתח היעד לבדו (${kind.name})', (
+        t,
+      ) async {
+        final notes = <int>[];
+        final highlights = DafHighlightController()
+          ..onNoteTap = notes.add
+          ..spec = DafHighlightSpec(
+            bookTitle: 'ברכות',
+            palette: DafHighlightPalette.of(const ColorScheme.light()),
+            overlays: const [
+              DafSourceMark(line: 1, color: Colors.red, isNote: true),
+            ],
+          );
+        addTearDown(highlights.dispose);
+        final point = await open(t, highlights: highlights);
+        await tapAt(t, point(0, 8), kind);
+        expect(targets, ['פסחים']);
+        expect(notes, isEmpty);
+        // שאר ההערה נפתחת כרגיל.
+        await tapAt(t, point(0, 2), kind);
+        expect(targets, ['פסחים']);
+        expect(notes, [1]);
       });
     }
 

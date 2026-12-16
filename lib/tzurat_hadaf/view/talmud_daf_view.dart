@@ -1662,6 +1662,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         hit != null &&
         hit.$2.isOverText &&
         !hit.$2.isMark &&
+        // יעד קודם להערה, כמו שהוא קודם למפרשי הקטע.
+        _targetOf(hit.$2) == null &&
         page != null &&
         (widget.highlights?.tapped(page.page, hit.$2) ?? false)) {
       _sourceTimer?.cancel();
