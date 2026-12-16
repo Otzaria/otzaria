@@ -42,6 +42,9 @@ abstract class CalendarPluginSource {
     String? currentBookId,
     String? currentBookUid,
   });
+
+  /// מוחק את אירוע התוסף [eventId] ממקורו.
+  Future<void> removePluginEvent(String eventId, String scope);
 }
 
 /// מימוש ברירת מחדל שמעביר ל-PluginCalendarAdapter האמיתי.
@@ -60,6 +63,10 @@ class _DefaultPluginSource implements CalendarPluginSource {
     currentBookId: currentBookId,
     currentBookUid: currentBookUid,
   );
+
+  @override
+  Future<void> removePluginEvent(String eventId, String scope) =>
+      const PluginCalendarAdapter().removePluginEvent(eventId, scope);
 }
 
 // Calendar Cubit
@@ -236,9 +243,13 @@ class CalendarCubit extends Cubit<CalendarState> {
 
     if (isClosed) return;
 
-    _pluginEvents = await _pluginCalendarAdapter.loadAndMergePluginEvents(
-      const [],
-    );
+    if (_pluginRefreshGeneration == 0) {
+      final pluginEvents = await _pluginCalendarAdapter
+          .loadAndMergePluginEvents(
+            const [],
+          );
+      if (_pluginRefreshGeneration == 0) _pluginEvents = pluginEvents;
+    }
 
     if (isClosed) return;
 
@@ -360,16 +371,14 @@ class CalendarCubit extends Cubit<CalendarState> {
     if (isClosed) return;
     _confirmedValues = update.values;
     emit(_withValues(state, update.values));
-    if (update.pluginEventsChanged) {
-      unawaited(
-        refreshPluginEvents(
-          currentWorkspaceId: _pluginScope.workspaceId,
-          currentBookId: _pluginScope.bookId,
-          currentBookUid: _pluginScope.bookUid,
-        ),
-      );
-    }
+    if (update.pluginEventsChanged) unawaited(_refreshCurrentPluginEvents());
   }
+
+  Future<void> _refreshCurrentPluginEvents() => refreshPluginEvents(
+    currentWorkspaceId: _pluginScope.workspaceId,
+    currentBookId: _pluginScope.bookId,
+    currentBookUid: _pluginScope.bookUid,
+  );
 
   void _onScheduleStatus(CalendarScheduleStatus status) {
     final awaited = _awaitedScheduleRevision;
@@ -1526,7 +1535,32 @@ class CalendarCubit extends Cubit<CalendarState> {
     }
   }
 
-  Future<void> deleteEvent(String eventId) async {
+  Future<void> deleteEvent(String eventId, {String? pluginScope}) async {
+    if (eventId.contains(':')) {
+      if (pluginScope == null) return;
+      try {
+        await _pluginCalendarAdapter.removePluginEvent(eventId, pluginScope);
+      } catch (error, stackTrace) {
+        NotificationService.logFailure(
+          'מחיקת אירוע תוסף נכשלה',
+          error,
+          stackTrace,
+        );
+        if (!isClosed) UiSnack.showError(ToolsMessages.calendarChangeNotSaved);
+        return;
+      }
+      if (!isClosed) {
+        _pluginEvents = _pluginEvents
+            .where((e) => e.id != eventId || e.pluginScope != pluginScope)
+            .toList();
+        emit(state.copyWith(events: [..._userEvents, ..._pluginEvents]));
+      }
+      await Future.wait([
+        if (!isClosed) _refreshCurrentPluginEvents(),
+        _send('pluginEventsChanged'),
+      ]);
+      return;
+    }
     CustomEvent? existing;
     for (final e in state.events) {
       if (e.id == eventId) {

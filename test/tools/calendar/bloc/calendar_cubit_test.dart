@@ -1,9 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:googleapis/calendar/v3.dart' as cal;
+import 'package:hive_ce/hive.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/data_providers/hive_data_provider.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tools/calendar/repository/google_calendar_repository.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
@@ -17,8 +23,9 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_client.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 
-import '../support/calendar_alerts_fakes.dart';
 import 'package:timezone/timezone.dart' as tz;
+
+import '../support/calendar_alerts_fakes.dart';
 
 class _CountingEvent extends CustomEvent {
   final _checkedDates = <DateTime>[];
@@ -67,6 +74,9 @@ class _SequencedPluginAdapter implements CalendarPluginSource {
     final pluginEvents = await _responses[idx];
     return [...existingEvents, ...pluginEvents];
   }
+
+  @override
+  Future<void> removePluginEvent(String eventId, String scope) async {}
 }
 
 /// מתעד את הארגומנטים שהגיעו למתאם — זו החוליה שנבדקת כאן.
@@ -87,6 +97,9 @@ class _RecordingPluginAdapter implements CalendarPluginSource {
     lastBookUid = currentBookUid;
     return existingEvents;
   }
+
+  @override
+  Future<void> removePluginEvent(String eventId, String scope) async {}
 }
 
 /// GoogleCalendarService שלא נוגע ברשת — ניתוק בטסט רק מסמן שהתבצע.
@@ -651,6 +664,54 @@ void main() {
   });
 
   group('refreshPluginEvents — race condition', () {
+    test('טעינה ורענון שהתחילו לפני מחיקה לא מחזירים את האירוע', () async {
+      final event = CustomEvent(
+        id: 'org.example.plugin:event',
+        pluginScope: 'global',
+        title: 'אירוע למחיקה',
+        description: '',
+        createdAt: DateTime(2026),
+        baseGregorianDate: DateTime(2026, 12, 20),
+        baseJewishYear: 5787,
+        baseJewishMonth: 10,
+        baseJewishDay: 10,
+        recurrenceType: RecurrenceType.none,
+      );
+      final initializing = Completer<List<CustomEvent>>();
+      final refreshing = Completer<List<CustomEvent>>();
+      final adapter = _SequencedPluginAdapter([
+        initializing.future,
+        Future.value([event]),
+        refreshing.future,
+        Future.value([]),
+      ]);
+      final alerts = _RemoteAlertsClient();
+      final cubit = CalendarCubit(
+        settingsRepository: _InMemorySettingsRepository(),
+        alertsClient: alerts,
+        googleCalendarService: _FakeGoogleCalendarService(),
+        pluginCalendarAdapter: adapter,
+      );
+      addTearDown(() async {
+        await cubit.close();
+        await alerts.controller.close();
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(adapter._call, 1);
+      await cubit.refreshPluginEvents();
+      expect(cubit.state.events.single, event);
+      final staleRefresh = cubit.refreshPluginEvents();
+
+      await cubit.deleteEvent(event.id, pluginScope: event.pluginScope);
+      expect(cubit.state.events, isEmpty);
+      initializing.complete([event]);
+      refreshing.complete([event]);
+      await cubit.initialized;
+      await staleRefresh;
+
+      expect(cubit.state.events, isEmpty);
+    });
+
     // רגרסיה לבאג שנוצר ב-31af97e60: refreshPluginEvents קרא את state.events
     // לפני ה-await, כך שאם _initializeCalendar הסתיים ו-emit בזמן ה-await,
     // הוא היה דורס את האירועים בחזרה לרשימה ריקה.
@@ -758,6 +819,120 @@ void main() {
       expect(adapter.lastWorkspaceId, 'ws-1');
 
       await cubit.close();
+    });
+  });
+
+  group('מחיקת אירוע של תוסף (#7429)', () {
+    late Directory tempDir;
+    late CalendarAlertsOwner owner;
+    final db = PluginSystemDatabase.instance;
+    const pluginId = 'org.example.vestot';
+    const recordKey = 'evidence:1';
+    const eventId = '$pluginId:$recordKey';
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('calendar_plugin_del_');
+      AppPaths.debugOverrideDataRootPath(tempDir.path);
+      db.resetForTests();
+      await Settings.init(cacheProvider: HiveCache());
+      await SettingsRepository().loadSettings();
+      await Settings.setValue(CalendarAlertsKeys.enabled, false);
+      owner = CalendarAlertsOwner(notifications: _FakeNotificationService());
+    });
+
+    tearDown(() async {
+      await owner.idle;
+      owner.dispose();
+      db.resetForTests();
+      await Hive.box<dynamic>(HiveCache.keyName).close();
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+      AppPaths.debugOverrideDataRootPath(null);
+      await tempDir.delete(recursive: true);
+    });
+
+    Future<void> publish(String owner, String scope, String title) =>
+        db.publishRecord(
+          owner,
+          'calendar.event',
+          scope,
+          recordKey,
+          jsonEncode({'title': title, 'startsAt': '2026-12-20T08:00'}),
+          null,
+        );
+
+    CalendarCubit buildCubit() => CalendarCubit(
+      alertsClient: LocalCalendarAlertsClient(owner),
+      googleCalendarService: _FakeGoogleCalendarService(),
+    );
+
+    test('מחיקת אירוע תוסף משמרת רשומות של היקף או תוסף אחר', () async {
+      final userEvent = _buildUserEvent();
+      await Settings.setValue(
+        CalendarAlertsKeys.events,
+        jsonEncode([userEvent.toJson()]),
+      );
+      await publish(pluginId, 'global', 'אירוע למחיקה');
+      await publish(pluginId, 'workspace:other', 'אירוע בסביבה אחרת');
+      await publish('org.example.other', 'global', 'אירוע של תוסף אחר');
+      await db.setPermission(pluginId, 'published_data.write', false);
+      final cubit = buildCubit();
+      addTearDown(cubit.close);
+      await cubit.initialized;
+      await cubit.refreshPluginEvents(currentWorkspaceId: 'other');
+      expect(cubit.state.events.where((e) => e.id == eventId), hasLength(2));
+
+      await cubit.deleteEvent(eventId, pluginScope: 'global');
+      await owner.idle;
+      await cubit.refreshPluginEvents(currentWorkspaceId: 'other');
+
+      expect(
+        cubit.state.events.map((e) => e.title),
+        unorderedEquals([
+          userEvent.title,
+          'אירוע בסביבה אחרת',
+          'אירוע של תוסף אחר',
+        ]),
+      );
+      final records = await db.getPublishedRecordsFull('calendar.event');
+      expect(
+        records.map((r) => (r['plugin_id'], r['scope'])),
+        unorderedEquals([
+          (pluginId, 'workspace:other'),
+          ('org.example.other', 'global'),
+        ]),
+      );
+
+      final eventStore = Hive.box<dynamic>(HiveCache.keyName);
+      expect(
+        eventStore.get(CalendarAlertsKeys.events),
+        jsonEncode([userEvent.toJson()]),
+      );
+      await cubit.deleteEvent(userEvent.id);
+      expect(eventStore.get(CalendarAlertsKeys.events), '[]');
+      expect(await db.getPublishedRecordsFull('calendar.event'), records);
+    });
+
+    test('כשל במחיקה משמר את האירוע ומאפשר ניסיון חוזר', () async {
+      await publish(pluginId, 'global', 'אירוע למחיקה');
+      final sqlite = await db.database;
+      sqlite.execute("""
+        CREATE TRIGGER reject_calendar_delete
+        BEFORE DELETE ON plugin_published_record
+        BEGIN SELECT RAISE(ABORT, 'test write failure'); END
+      """);
+      final cubit = buildCubit();
+      addTearDown(cubit.close);
+      await cubit.initialized;
+      await cubit.refreshPluginEvents();
+
+      await cubit.deleteEvent(eventId, pluginScope: 'global');
+      expect(cubit.state.events.single.id, eventId);
+      expect(await db.getPublishedRecordsFull('calendar.event'), hasLength(1));
+
+      sqlite.execute('DROP TRIGGER reject_calendar_delete');
+      await cubit.deleteEvent(eventId, pluginScope: 'global');
+      expect(cubit.state.events, isEmpty);
+      expect(await db.getPublishedRecordsFull('calendar.event'), isEmpty);
     });
   });
 
