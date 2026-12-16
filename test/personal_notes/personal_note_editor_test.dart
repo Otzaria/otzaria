@@ -175,95 +175,57 @@ void main() {
     expect(saved, 1);
   });
 
-  testWidgets('כפתור bold פועל גם כ-toggle ומסיר עיצוב קיים', (tester) async {
-    final controller = buildPersonalNoteEditorController(
-      initialContent: 'שלום',
-      initialFormat: PersonalNoteContentFormat.plain,
-    );
+  for (final (name, icon, attribute) in [
+    ('bold', FluentIcons.text_bold_24_regular, quill.Attribute.bold),
+    (
+      'קו חוצה',
+      FluentIcons.text_strikethrough_24_regular,
+      quill.Attribute.strikeThrough,
+    ),
+  ]) {
+    testWidgets('כפתור $name פועל גם כ-toggle ומסיר עיצוב קיים', (
+      tester,
+    ) async {
+      final controller = buildPersonalNoteEditorController(
+        initialContent: 'שלום',
+        initialFormat: PersonalNoteContentFormat.plain,
+      );
 
-    controller.quillController.updateSelection(
-      const TextSelection(baseOffset: 0, extentOffset: 4),
-      quill.ChangeSource.local,
-    );
+      controller.quillController.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 4),
+        quill.ChangeSource.local,
+      );
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: PersonalNoteEditorBody(
-            controller: controller,
-            focusNode: FocusNode(),
-            scrollController: ScrollController(),
-            autofocus: false,
-            linkableNotes: const [],
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PersonalNoteEditorBody(
+              controller: controller,
+              focusNode: FocusNode(),
+              scrollController: ScrollController(),
+              autofocus: false,
+              linkableNotes: const [],
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.byIcon(FluentIcons.text_bold_24_regular));
-    await tester.pump();
+      await tester.tap(find.byIcon(icon));
+      await tester.pump();
 
-    expect(_deltaHasAttribute(controller, quill.Attribute.bold), isTrue);
+      expect(_deltaHasAttribute(controller, attribute), isTrue);
 
-    controller.quillController.updateSelection(
-      const TextSelection(baseOffset: 0, extentOffset: 4),
-      quill.ChangeSource.local,
-    );
+      controller.quillController.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 4),
+        quill.ChangeSource.local,
+      );
 
-    await tester.tap(find.byIcon(FluentIcons.text_bold_24_regular));
-    await tester.pump();
+      await tester.tap(find.byIcon(icon));
+      await tester.pump();
 
-    expect(_deltaHasAttribute(controller, quill.Attribute.bold), isFalse);
-  });
-
-  testWidgets('כפתור קו חוצה פועל גם כ-toggle ומסיר עיצוב קיים', (
-    tester,
-  ) async {
-    final controller = buildPersonalNoteEditorController(
-      initialContent: 'שלום',
-      initialFormat: PersonalNoteContentFormat.plain,
-    );
-
-    controller.quillController.updateSelection(
-      const TextSelection(baseOffset: 0, extentOffset: 4),
-      quill.ChangeSource.local,
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: PersonalNoteEditorBody(
-            controller: controller,
-            focusNode: FocusNode(),
-            scrollController: ScrollController(),
-            autofocus: false,
-            linkableNotes: const [],
-          ),
-        ),
-      ),
-    );
-
-    await tester.tap(find.byIcon(FluentIcons.text_strikethrough_24_regular));
-    await tester.pump();
-
-    expect(
-      _deltaHasAttribute(controller, quill.Attribute.strikeThrough),
-      isTrue,
-    );
-
-    controller.quillController.updateSelection(
-      const TextSelection(baseOffset: 0, extentOffset: 4),
-      quill.ChangeSource.local,
-    );
-
-    await tester.tap(find.byIcon(FluentIcons.text_strikethrough_24_regular));
-    await tester.pump();
-
-    expect(
-      _deltaHasAttribute(controller, quill.Attribute.strikeThrough),
-      isFalse,
-    );
-  });
+      expect(_deltaHasAttribute(controller, attribute), isFalse);
+    });
+  }
 
   testWidgets('הקטנת כתב לא יורדת מתחת לרצפה (12)', (tester) async {
     final controller = buildPersonalNoteEditorController(
