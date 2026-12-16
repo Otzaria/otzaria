@@ -765,6 +765,7 @@ class _BookGridTextColumn extends StatelessWidget {
                     onPointerDown: onLinkPointerDown,
                     tooltipTriggerMode: TooltipTriggerMode.manual,
                     showFullTextOnOverflow: true,
+                    fullText: pathLinks.map((link) => link.$1).join(' › '),
                   ),
                 )
               else
@@ -1743,6 +1744,7 @@ class LibraryRowLinks extends StatelessWidget {
     this.onPointerDown,
     this.tooltipTriggerMode,
     this.showFullTextOnOverflow = false,
+    this.fullText,
   });
 
   final List<(String, VoidCallback)> links;
@@ -1754,6 +1756,10 @@ class LibraryRowLinks extends StatelessWidget {
   final PointerDownEventListener? onPointerDown;
   final TooltipTriggerMode? tooltipTriggerMode;
   final bool showFullTextOnOverflow;
+
+  /// הטקסט המלא של השורה (למשל כל נתיב הקטגוריות), שמוצג בריחוף על קישור
+  /// שנחתך במקום הקישור בלבד.
+  final String? fullText;
 
   @override
   Widget build(BuildContext context) {
@@ -1855,7 +1861,7 @@ class LibraryRowLinks extends StatelessWidget {
       ),
     );
     Widget withTooltip(bool truncated) => Tooltip(
-      message: truncated ? text : tooltip,
+      message: truncated ? fullText ?? text : tooltip,
       excludeFromSemantics: truncated,
       triggerMode: tooltipTriggerMode,
       child: button,
@@ -1868,7 +1874,7 @@ class LibraryRowLinks extends StatelessWidget {
       },
       child: Semantics(
         link: true,
-        child: showFullTextOnOverflow
+        child: showFullTextOnOverflow || fullText != null
             ? LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;

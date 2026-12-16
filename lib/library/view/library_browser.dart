@@ -2943,6 +2943,9 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                         ],
                         tooltip: context.settingsText('עבור לקטגוריה'),
                         style: subtitleStyle?.copyWith(color: cs.secondary),
+                        fullText: pathCategories
+                            .map((category) => category.title)
+                            .join(' › '),
                       )
                     else if (pathLine != null && pathLine.isNotEmpty)
                       LibraryOverflowTooltipText(
