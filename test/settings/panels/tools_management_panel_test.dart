@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
+import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
@@ -57,8 +58,10 @@ class _FakeSettingsBloc extends Bloc<SettingsEvent, SettingsState>
 class _FakePluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState>
     implements PluginSystemBloc {
   final List<PluginSystemEvent> dispatched = [];
-  _FakePluginSystemBloc(List<InstalledPlugin> plugins)
-    : super(PluginSystemLoaded(plugins)) {
+  _FakePluginSystemBloc(
+    List<InstalledPlugin> plugins, {
+    PluginSystemState? initialState,
+  }) : super(initialState ?? PluginSystemLoaded(plugins)) {
     on<PluginSystemEvent>((event, emit) {
       dispatched.add(event);
     });
@@ -237,6 +240,50 @@ void main() {
       expect(find.text('תוספים מותקנים'), findsNothing);
     },
   );
+
+  testWidgets(
+    'unreadable plugin database shows a message with retry, not an empty list (#7338)',
+    (tester) async {
+      final pluginBloc = _FakePluginSystemBloc(
+        const [],
+        initialState: const PluginSystemError(
+          PluginMessages.pluginDatabaseUnreadable,
+        ),
+      );
+      await tester.pumpWidget(
+        _wrap(settingsBloc: _FakeSettingsBloc(), pluginBloc: pluginBloc),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('תוספים מותקנים'), findsOneWidget);
+      expect(
+        find.text(PluginMessages.pluginDatabaseUnreadable),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text(PluginMessages.retry));
+      await tester.pumpAndSettle();
+
+      expect(pluginBloc.dispatched.whereType<LoadPlugins>(), hasLength(1));
+    },
+  );
+
+  testWidgets('other plugin load failures do not show the database card', (
+    tester,
+  ) async {
+    const error = 'Internal plugin load error';
+    final pluginBloc = _FakePluginSystemBloc(
+      const [],
+      initialState: const PluginSystemError(error),
+    );
+    await tester.pumpWidget(
+      _wrap(settingsBloc: _FakeSettingsBloc(), pluginBloc: pluginBloc),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(error), findsNothing);
+    expect(find.text(PluginMessages.retry), findsNothing);
+  });
 
   testWidgets(
     'plugins section shows header and plugin rows when plugins are installed',

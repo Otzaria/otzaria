@@ -100,6 +100,12 @@ abstract class PluginMessages {
   // ===== ניהול תוספים =====
   static String loadPluginsError(Object error) => 'שגיאה בטעינת תוספים: $error';
 
+  static const String retry = 'נסה שוב';
+
+  static const String pluginDatabaseUnreadable =
+      'לא ניתן לקרוא את רשימת התוספים. ייתכן שהכונן שבו שמורים הנתונים נותק. '
+      'נסה שוב או הפעל מחדש את התוכנה.';
+
   static String pinPluginToNavRailError(Object error) =>
       'שגיאה בהצמדת התוסף לסרגל הניווט: $error';
 
