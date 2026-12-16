@@ -243,9 +243,7 @@ class RaisedMarkers {
         clickable = true;
       } else {
         // אות מפרש — צבע קישור, וריאנט טיפוגרפי קבוע למפרש, רקע כשפעילה.
-        // הרווח שסביב הציון (LinkAnchorVariant.markerText) נשאר שקוף בשורה
-        // ואינו חלק מהציור.
-        rawContent = (match[7] ?? '').trim();
+        rawContent = match[7] ?? '';
         clickable = true;
         useLinkColor = true;
         final extraClasses = match[6] ?? '';
@@ -272,9 +270,13 @@ class RaisedMarkers {
 
       // תווי הבידוד (LRI/RLI/PDI) הם חלק מהטקסט הגלוי — נשארים בתבנית, וגם
       // הופכים אותה לייחודית יותר מול טקסט הגוף.
-      final markerText = _visibleText(rawContent);
-      final visibleBeforeLength = visibleSoFar.length;
-      visibleSoFar.write(markerText);
+      final visibleContent = _visibleText(rawContent);
+      // רווחי ציון נספרים כמו בפסקה, גם כשהגליף מצויר בלעדיהם.
+      final isPointMarker = match[5] != null;
+      final markerText = isPointMarker ? visibleContent.trim() : visibleContent;
+      final visibleBeforeLength =
+          visibleSoFar.length + visibleContent.indexOf(markerText);
+      visibleSoFar.write(visibleContent);
 
       if (markerText.trim().isEmpty) continue;
 
@@ -291,7 +293,10 @@ class RaisedMarkers {
           variantIndex: variantIndex,
           active: active,
           inlineHtml: rawContent.contains('<span style="')
-              ? rawContent.replaceAll(_sizeTagRegex, '')
+              ? (isPointMarker ? rawContent.trim() : rawContent).replaceAll(
+                  _sizeTagRegex,
+                  '',
+                )
               : null,
         ),
       ));

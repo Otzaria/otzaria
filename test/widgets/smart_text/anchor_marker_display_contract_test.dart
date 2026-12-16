@@ -258,6 +258,36 @@ void main() {
       },
     );
 
+    testWidgets('רווח של ציון עילי נשמר באיתור הציון הבא', (tester) async {
+      final raw = _inject('לפני בית יעד', [
+        _point('באר הגולה', 5),
+        _point('באר הגולה', 9, label: 'אב'),
+      ]);
+      for (final continuous in [false, true]) {
+        final tapped = <String>[];
+        if (continuous) {
+          await _pumpContinuous(
+            tester,
+            [raw],
+            onTapUrl: (url) async {
+              tapped.add(url);
+              return true;
+            },
+          );
+        } else {
+          await _pumpSmart(tester, raw, onAnchorTap: tapped.add);
+        }
+        final overlay = tester.renderObject<RenderRaisedMarkerOverlay>(
+          find.byType(RaisedMarkerOverlay),
+        );
+        final placement = overlay.debugPlacements().last;
+        expect(placement.text, 'אב', reason: 'continuous=$continuous');
+        await tester.tapAt(overlay.localToGlobal(placement.paintRect.center));
+        await tester.pumpAndSettle();
+        expect(tapped, ['otzaria://anchor?ref=0_1']);
+      }
+    });
+
     testWidgets('ציונים זהים באותו עוגן מפנים ליעדים נפרדים', (tester) async {
       final raw = _inject('לפני יעד', [
         _point('חוות דעת חדושים', 5),
