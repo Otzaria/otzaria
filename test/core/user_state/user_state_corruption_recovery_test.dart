@@ -201,8 +201,26 @@ void main() {
     final opened = ReceivePort();
     final read = db!.runOnReadConnection(_slowRead(opened.sendPort));
     await opened.first;
-    await UserStateListStore(database: db).write('bookmarks', 'items', ['x']);
+    final write = UserStateListStore(database: db).write('bookmarks', 'items', [
+      'x',
+    ]);
+    final waiting = Stopwatch()..start();
+    while (db!.openDatabase != null &&
+        waiting.elapsed < const Duration(seconds: 10)) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    expect(db!.openDatabase, isNull);
 
+    // פתיחת קריאה בזמן שחזור מחזירה רק אחרי החלפת הקובץ.
+    final previousInline = UserStateDatabase.debugWriteInline;
+    UserStateDatabase.debugWriteInline = true;
+    try {
+      final duringRecovery = db!.runOnReadConnection((_) => asideFiles());
+      await write;
+      expect(await duringRecovery, isNotEmpty);
+    } finally {
+      UserStateDatabase.debugWriteInline = previousInline;
+    }
     expect(await read, 1);
     expect(asideFiles(), isNotEmpty);
   });

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -225,6 +226,14 @@ void main() {
       await cursor;
       expect(await store.readFlushCursor('app'), 7);
       expect(await store.findByRowId('app', listed.single.id), isNotNull);
+    });
+
+    test('מטען שאינו ניתן לקידוד נכשל ב-Future של העדכון', () async {
+      final store = PendingReportStore(database: db);
+      final id = await store.add('app', {'n': 1});
+      final updated = store.updatePayload(id, {'n': Object()});
+      await expectLater(updated, throwsA(isA<JsonUnsupportedObjectError>()));
+      expect((await store.findByRowId('app', id))?.payload, {'n': 1});
     });
 
     test('הוספה פר-שורה, רשימה לפי סוג, מחיקה לפי מזהה, קיצוץ', () async {

@@ -321,7 +321,7 @@ class PendingReportStore {
     Map<String, dynamic> payload, {
     String? kind,
     String? expectedPayloadId,
-  }) => _execute(
+  }) async => _execute(
     'UPDATE pending_reports SET payload_json = ?'
     '${kind == null ? '' : ', kind = ?'} WHERE id = ?'
     '${expectedPayloadId == null ? '' : _payloadIdPredicate}',

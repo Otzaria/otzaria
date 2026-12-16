@@ -213,8 +213,11 @@ class UserStateDatabase {
   Future<R> runOnWriteConnection<R>(FutureOr<R> Function(Database db) body) =>
       _onWriteConnection(_path!, body, inline: debugWriteInline);
 
-  /// קריאה מקבילית בחיבור שאינו יוצר קובץ אם שחזור מתבצע בזמן הפתיחה שלו.
-  Future<R> runOnReadConnection<R>(R Function(Database db) read) {
+  /// קריאה בחיבור לקריאה בלבד, אחרי החלפה פעילה של קובץ המסד.
+  Future<R> runOnReadConnection<R>(R Function(Database db) read) async {
+    while (_recovery != null) {
+      await _recovery;
+    }
     final job = _readJob(_path!, read);
     final result = debugWriteInline
         ? Future.sync(job)
@@ -328,11 +331,11 @@ class UserStateDatabase {
     final db = _database;
     _database = null;
     try {
-      db?.close();
       // קריאה פתוחה ב-isolate מונעת ב-Windows את העברת הקובץ הצידה.
-      while (_activeReads.isNotEmpty) {
-        await Future.wait([..._activeReads]);
+      if (_activeReads.isNotEmpty) {
+        await Future.wait(_activeReads);
       }
+      db?.close();
       final (aside, salvaged) = await _runRecoveryJob(path, _recoverOnDisk);
       _database = _open(path);
       ErrorLogFile.appendInBackground(
