@@ -261,9 +261,17 @@ class ReadingScreenState extends State<ReadingScreen>
   int? _viewId;
   bool _viewResolved = false;
 
+  /// ההצצה מהחלונית הממוזערת של כרטיסייה ([AppWindowKeys.tabPeek]).
+  ValueNotifier<Object?>? _tabPeek;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final tabPeek = AppWindowKeys.of(context).tabPeek;
+    if (!identical(tabPeek, _tabPeek)) {
+      _tabPeek?.removeListener(_syncPageController);
+      _tabPeek = tabPeek..addListener(_syncPageController);
+    }
     final routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
     final state = context.read<TabsBloc>().state;
     final activePane = state.activePane;
@@ -403,6 +411,7 @@ class ReadingScreenState extends State<ReadingScreen>
   void dispose() {
     PluginTextReaderRegistry.instance.removeListener(_onTextReaderChanged);
     FocusManager.instance.removeListener(_onPrimaryFocusChanged);
+    _tabPeek?.removeListener(_syncPageController);
     // Check if widget is still mounted before accessing context
     if (mounted) {
       try {
@@ -464,7 +473,9 @@ class ReadingScreenState extends State<ReadingScreen>
       if (controller == null || !controller.hasClients) return;
       final state = context.read<TabsBloc>().state;
       if (!state.hasOpenTabs) return;
-      final targetIndex = state.currentTabIndex.clamp(0, state.tabs.length - 1);
+      final targetIndex =
+          _peekIndex(state) ??
+          state.currentTabIndex.clamp(0, state.tabs.length - 1);
       final currentPage = controller.page?.round();
       if (currentPage != null && currentPage != targetIndex) {
         // במסך מנותק (keepAlive מחוץ למסך) הקפיצה מדווחת ל-onPageChanged ערך
@@ -477,6 +488,26 @@ class ReadingScreenState extends State<ReadingScreen>
         }
       }
     });
+  }
+
+  /// הכרטיסייה שמציצים בה מוצגת רק בתצוגה: הכרטיסייה הנוכחית, ההיסטוריה
+  /// והשמירה לא משתנים, והיא נשארת "ברקע" (TickerMode כבוי). מציצים רק
+  /// בתוכן שכבר צויר — הצצה לא בונה כרטיסייה רדומה — ולא בתוסף, שה-WebView
+  /// שלו מושהה ברקע (PluginRuntimeDispatcher).
+  int? _peekIndex(TabsState state) {
+    final tab = _tabPeek?.value;
+    if (tab == null ||
+        AppWindowKeys.of(
+              context,
+            ).tabContentBoundaries.maybeKeyFor(tab)?.currentContext ==
+            null) {
+      return null;
+    }
+    final index = state.tabs.indexWhere((t) => identical(t, tab));
+    if (index < 0 || leafPanes(state.tabs[index]).any(paneShowsPlugin)) {
+      return null;
+    }
+    return index;
   }
 
   Widget _wrapWithDesktopTabSwipe(Widget child) {
