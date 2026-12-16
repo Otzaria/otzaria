@@ -147,17 +147,21 @@ class FindRefRankQuery {
     );
   }
 
-  /// כמה ממילות השאילתה הן מילה שלמה בכותרת, ולא רק תחילתה, במקום שבו
-  /// [titleMatch] מתאים אותן: "לבוש" ב"לבוש החור" ולא ב"לבושי שרד" (#7584).
+  /// כמה ממילות השאילתה הן מילה שלמה בכותרת, ולא רק תחילתה: "לבוש" ב"לבוש
+  /// החור" ולא ב"לבושי שרד" (#7584). המילה הראשונה נספרת רק בראש הכותרת,
+  /// והשאר במקום שבו [titleMatch] מתאים אותן. כך שם שמכיל את המילה באמצעו
+  /// אינו עוקף ספר שאינו מכיל אותה: זו התאמת תת-מחרוזת, שמקומה בזנב (#839).
   /// אות בודדת אינה נספרת: היא מספר מיקום.
   int wholeTitleWords(String normTitle) {
     final title = bookNameMatchForm(
       normTitle,
     ).split(' ').where((t) => t.isNotEmpty).toList();
+    if (title.isEmpty) return 0;
     final matches = _titleWordMatches(title, whole: true);
     var count = 0;
     for (var i = 0; i < matches.length; i++) {
-      if (matches[i] && matchTokens[i].length > 1) count++;
+      if (matchTokens[i].length < 2) continue;
+      if (i == 0 ? title.first == matchTokens.first : matches[i]) count++;
     }
     return count;
   }
