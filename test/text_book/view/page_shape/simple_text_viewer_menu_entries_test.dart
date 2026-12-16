@@ -109,7 +109,8 @@ void main() {
           .singleWhere(
             (text) => text.contains(content[selectLine].split(' ').first),
           );
-      expect(renderedText, contains('(ז)'));
+      // הציון בסוגריים, ברווח רגיל משני צדיו (#4394).
+      expect(renderedText, contains('בראשית (ז) ברא'));
       tester
           .widget<SelectableRegion>(find.bySubtype<SelectableRegion>())
           .onSelectionChanged!(SelectedContent(plainText: renderedText));

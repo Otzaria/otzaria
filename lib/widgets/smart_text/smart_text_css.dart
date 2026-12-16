@@ -60,6 +60,8 @@ Map<String, String>? smartTextElementCss(
   if ((tag == 'span' || tag == 'a') && classes.contains('link-anchor')) {
     return {
       'font-size': '${kLinkAnchorMarkerScale}em',
+      'font-weight': 'normal',
+      'font-style': 'normal',
       'white-space': 'nowrap',
       'color': 'transparent',
       'text-decoration': 'none',
