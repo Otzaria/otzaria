@@ -988,6 +988,75 @@ void main() {
       );
     });
 
+    group('כונן FAT32 (מגבלת 4GiB-1 לקובץ)', () {
+      const fat32 = DiskSpaceInfo(
+        volumeId: 'E:',
+        freeBytes: 100 * oneGb,
+        supportsLargeFiles: false,
+      );
+      const ntfs = DiskSpaceInfo(volumeId: 'E:', freeBytes: 100 * oneGb);
+      final reachesDownload = throwsA(
+        isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('download-started'),
+        ),
+      );
+
+      test('מסד יעד מעל 4GiB נחסם לפני ההורדה, עם הודעה ברורה', () async {
+        final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+        _writeDb(dbPath, version: 1, marker: 'old');
+        final repository = repo(
+          (_) async => fat32,
+          dbPath,
+          frameSize: 4878761984,
+        );
+
+        await expectLater(
+          repository.applyFullDownload(plan()),
+          throwsA(
+            isA<LibraryUpdateFileSizeLimitException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('FAT32'), contains('NTFS')),
+            ),
+          ),
+        );
+      });
+
+      test('אותו מסד בכונן שתומך בקבצים גדולים ממשיך להורדה', () async {
+        final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+        _writeDb(dbPath, version: 1, marker: 'old');
+        final repository = repo(
+          (_) async => ntfs,
+          dbPath,
+          frameSize: 4878761984,
+        );
+
+        await expectLater(
+          repository.applyFullDownload(plan()),
+          reachesDownload,
+        );
+      });
+
+      for (final frameSize in [4 * oneGb - 1, null]) {
+        test('גודל frame של $frameSize מאפשר הורדה ב-FAT32', () async {
+          final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+          _writeDb(dbPath, version: 1, marker: 'old');
+          final repository = repo(
+            (_) async => fat32,
+            dbPath,
+            frameSize: frameSize,
+          );
+
+          await expectLater(
+            repository.applyFullDownload(plan()),
+            reachesDownload,
+          );
+        });
+      }
+    });
+
     test(
       'volumes נפרדים: כונן החילוץ מלא נתפס גם כשכונן ההורדה פנוי',
       () async {
@@ -1257,6 +1326,35 @@ void main() {
             contains('אין מספיק מקום פנוי'),
           ),
         ),
+      );
+    });
+
+    test('FAT32: נפח ה-patch לבדו אינו חוסם עדכון דלתא', () async {
+      final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+      _writeDb(dbPath, version: 1, marker: 'old');
+      final downloadStarted = StateError('download-started');
+      final repository = repo(
+        (path) async => path.contains('library_update_cache')
+            ? const DiskSpaceInfo(volumeId: 'D:', freeBytes: 100 * oneGb)
+            : const DiskSpaceInfo(
+                volumeId: 'E:',
+                freeBytes: 100 * oneGb,
+                supportsLargeFiles: false,
+              ),
+        dbPath,
+        downloader: _StagingDownloader(
+          {},
+          onFetch: (_, _) async => throw downloadStarted,
+        ),
+      );
+      // קובץ ה-patch עצמו קטן מהמגבלה, אך סכומו עם גודל המסד חורג ממנה.
+      const patchBytes = 4 * oneGb - 4096;
+      expect(await File(dbPath).length() + patchBytes, greaterThan(4 * oneGb));
+      await expectLater(
+        repository.applyDeltaPlan(
+          _deltaPlan(size: oneGb, uncompressedSize: patchBytes),
+        ),
+        throwsA(same(downloadStarted)),
       );
     });
 
