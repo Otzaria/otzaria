@@ -404,6 +404,13 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertEqual({k["environment"] for k in keyring["keys"]}, {"production"})
         self.assertEqual(self.text.count("SIGNING_TEST_FINGERPRINTS_MACOS"), 1, "only the gate step takes the macOS test signer from outside the job")
 
+    def test_a_run_without_a_release_tag_builds_the_regular_installer_without_library_support(self):
+        # otzaria.iss stops on library manifests with an empty ReleaseTag; a partial run creates no release.
+        body = dict(steps(self.jobs["build_windows_installer"]))["Prepare regular installer inputs"]
+        self.assertIn("RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}", body.split("run:", 1)[0])
+        script = body.split("run:", 1)[1]
+        self.assertLess(script.index("-not $env:RELEASE_TAG"), script.index("Copy-Item $library[0].FullName installer\\library.manifest.json"))
+
     ENVIRONMENT_JOBS = ("signing_preflight", "build_windows", "build_windows_arm64", "build_windows_installer",
                         "build_macos", "build_linux", "create_release")
 

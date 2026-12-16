@@ -3673,6 +3673,7 @@ jobs:
         env:
           LIBRARY_RESULT: ${{ needs.build_library_assets.result }}
           ARM64_RESULT: ${{ needs.build_windows_arm64.result }}
+          RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
         run: |
           $ErrorActionPreference = 'Stop'
           $bundles = @(@{ Dir = 'installer-inputs\windows'; Arch = 'x64' })
@@ -3692,6 +3693,9 @@ jobs:
           $index = @(Get-ChildItem installer-inputs\library\*-library-index.tar.zst.manifest.json -ErrorAction SilentlyContinue)
           if ($env:LIBRARY_RESULT -ne 'success') {
             Write-Host "::warning::build_library_assets did not succeed - the regular installers are built without library support"
+          } elseif (-not $env:RELEASE_TAG) {
+            # ריצה חלקית אינה יוצרת שחרור: אין תג שממנו המתקין יוריד את חלקי הספרייה.
+            Write-Host "::warning::no release tag in this run - the regular installers are built without library support"
           } elseif ($library.Count -ne 1 -or $index.Count -gt 1) {
             throw "Expected one library and at most one index manifest, found $($library.Count) and $($index.Count)"
           } else {
