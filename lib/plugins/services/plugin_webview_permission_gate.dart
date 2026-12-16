@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
@@ -70,7 +71,12 @@ class PluginWebViewPermissionGate {
           action: PermissionResponseAction.GRANT,
         );
       }
-      _logDenial(plugin, request, decision.missingPermission);
+      _logDenial(
+        plugin,
+        request.resources.map((r) => r.toValue()).join(', '),
+        request.origin,
+        decision.missingPermission,
+      );
     } catch (e) {
       debugPrint(
         'PluginWebViewPermissionGate: החלטה נכשלה לתוסף '
@@ -81,6 +87,58 @@ class PluginWebViewPermissionGate {
       resources: request.resources,
       action: PermissionResponseAction.DENY,
     );
+  }
+
+  /// קריאת טקסט מהלוח בשביל `navigator.clipboard.readText()` של דף התוסף,
+  /// אחרי אותה החלטה שמקבלת בקשת `CLIPBOARD_READ` של ה-WebView (issue #6988).
+  ///
+  /// ב-WebView2 הקריאה של הדפדפן מקבלת "" כשהאישור בדיאלוג לקח יותר מ-5
+  /// שניות: Chromium מתיר קריאה רק בתוך 5 שניות מהלחיצה
+  /// (`WebContentsImpl::HasRecentInteraction`) או עם הרשאה שמורה בפרופיל
+  /// (`ChromeContentBrowserClient::IsClipboardPasteAllowed`), וההענקה של
+  /// `PermissionRequested` היא חד-פעמית. כאן הטקסט נקרא ב-Flutter, כך שהקריאה
+  /// שפתחה את הדיאלוג מקבלת אותו בכל זמן אישור.
+  ///
+  /// מחזיר `{'ok': true, 'text': …}`, או `{'ok': false}` כשהקריאה לא הותרה או
+  /// נכשלה. אינה זורקת.
+  static Future<Map<String, Object?>> readClipboardText({
+    required InstalledPlugin plugin,
+    required PluginRegistryRepository registry,
+    PluginPermissionAsker? askUser,
+    Future<void> Function()? returnFocus,
+    Future<String?> Function()? readClipboard,
+  }) async {
+    try {
+      final decision = await _decide(
+        resources: [PermissionResourceType.CLIPBOARD_READ],
+        plugin: plugin,
+        registry: registry,
+        askUser: askUser,
+      );
+      if (!decision.granted) {
+        _logDenial(
+          plugin,
+          'CLIPBOARD_READ',
+          'navigator.clipboard.readText',
+          decision.missingPermission,
+        );
+        return const {'ok': false};
+      }
+      if (decision.askedUser) await returnFocus?.call().catchError((_) {});
+      final text = await (readClipboard ?? _readSystemClipboardText)();
+      return {'ok': true, 'text': text ?? ''};
+    } catch (e) {
+      debugPrint(
+        'PluginWebViewPermissionGate: קריאת הלוח נכשלה לתוסף '
+        '${plugin.pluginId}. $e',
+      );
+      return const {'ok': false};
+    }
+  }
+
+  static Future<String?> _readSystemClipboardText() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    return data?.text;
   }
 
   static Future<_Decision> _decide({
@@ -181,15 +239,14 @@ class PluginWebViewPermissionGate {
 
   static void _logDenial(
     InstalledPlugin plugin,
-    PermissionRequest request,
+    String resources,
+    Object source,
     String? missing,
   ) {
-    final resources = request.resources.map((r) => r.toValue()).join(', ');
     final reason = missing == null
         ? 'היכולת אינה נפתחת לתוספים'
         : 'חסרה ההרשאה $missing';
-    final message =
-        'בקשת הרשאת WebView נדחתה [$resources] מ-${request.origin}: $reason';
+    final message = 'בקשת הרשאת WebView נדחתה [$resources] מ-$source: $reason';
     debugPrint('PluginWebViewPermissionGate [${plugin.pluginId}]: $message');
     // fire-and-forget, כמו כל כתיבה ללוג הריצה.
     unawaited(
