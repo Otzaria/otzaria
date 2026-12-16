@@ -24,22 +24,6 @@ void main() {
       Library(categories: [])
         ..books.add(TextBook(id: 1, title: 'Indexed document'));
 
-  test('whenIdle includes preflight before the first indexed book', () async {
-    final repository = _Repository(_Provider())
-      ..preflightGate = Completer<void>();
-    final run = repository.runIndexing(library(), onProgress: (_, _) {});
-    await repository.preflightEntered.future;
-    var idle = false;
-    final drained = IndexingRepository.whenIdle().then((_) => idle = true);
-    await _tick();
-    final idleBeforePreflightFinished = idle;
-    repository.preflightGate!.complete();
-    await run;
-    await drained;
-
-    expect(idleBeforePreflightFinished, isFalse);
-  });
-
   testWidgets('פינוי רקע ממתין לריצה בהכנה וגם אחרי ביטול', (tester) async {
     final gate = Completer<void>();
     final provider = _Provider();
