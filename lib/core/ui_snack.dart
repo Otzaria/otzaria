@@ -353,7 +353,7 @@ class UiSnack {
   static final _innerPunctuation = RegExp(
     r'(?<![A-Za-z0-9+.-])(?:'
     '$_urlStart'
-    r'''[^\s<>"'\u2066-\u2069]*[^\s<>"',،.\u2066-\u2069]'''
+    r'''[^\s<>"\u2066-\u2069]*[^\s<>",،.\u2066-\u2069]'''
     r'|(?:(?:[A-Za-z]\.){2,}|(?:Mr|Mrs|Ms|Dr|Prof)\.)(?![A-Za-z]))'
     r'''|((?<!\p{Nd})[,،]|[,،](?!\p{Nd})|(?<!\.)\.["')\]}»”’״׳\u200e\u200f\u202c\u2069]*\s)''',
     unicode: true,

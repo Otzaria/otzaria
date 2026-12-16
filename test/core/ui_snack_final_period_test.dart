@@ -129,6 +129,8 @@ void main() {
       for (final message in [
         'נפתח https://example.com/?tags=א,ב בדפדפן',
         'נפתח example.com/?tags=א,ב בדפדפן',
+        "פתח https://example.com/a'b?x=a,b שוב",
+        "פתח 'https://example.com/a'b?x=a,b' שוב",
         'נפתח https://example.com/folder.',
         'הקובץ יוצא אל /tmp/output.',
         'הקובץ יוצא אל output/book.txt.',
@@ -136,6 +138,16 @@ void main() {
         'יוצא, אל \u2066/tmp/output.json\u2069',
       ]) {
         expect(normalize(message), message, reason: message);
+      }
+    });
+
+    test('פסיק אחרי כתובת במירכאות או בסוגריים שייך להודעה', () {
+      for (final message in [
+        "פתח 'https://example.com/a', שוב",
+        'פתח "https://example.com/a", שוב',
+        "פתח (https://example.com/a'b?x=a,b), שוב",
+      ]) {
+        expect(normalize(message), '$message.', reason: message);
       }
     });
 
