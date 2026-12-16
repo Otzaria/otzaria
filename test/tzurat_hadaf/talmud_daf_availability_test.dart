@@ -13,6 +13,7 @@ import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../support/zstd_test_lib.dart';
 import 'integrated_page_test_support.dart';
 import 'talmud_daf_test_support.dart';
 
@@ -129,6 +130,21 @@ void main() {
       other.close();
     }
   });
+  test(
+    'a format 2 edition offers its sources without decoding pages',
+    () async {
+      fixture.db.execute('DELETE FROM fixed_page_edition');
+      fixture.edition('anchored', format: 2);
+      await TalmudDafAvailability.ensureLoaded();
+      for (final source in integratedTestSources) {
+        expect(
+          TalmudDafAvailability.supports(book(source.$1, source.$2)),
+          isTrue,
+        );
+      }
+    },
+    skip: openZstdForTests() == null ? 'libzstd אינו זמין' : null,
+  );
   test('stale edition is removed on refresh', () async {
     await TalmudDafAvailability.ensureLoaded();
     fixture.db.execute("UPDATE fixed_page_edition SET inputHash='new'");

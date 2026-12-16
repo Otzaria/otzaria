@@ -24,6 +24,9 @@ class DafCoveredSource {
   );
   final int bookId, firstLine, lastLine;
   final String title, contentSha256;
+
+  bool get _isValid =>
+      bookId > 0 && title.isNotEmpty && firstLine >= 0 && lastLine >= firstLine;
 }
 
 class DafCoveredRun {
@@ -41,16 +44,28 @@ class DafCoveredRun {
 }
 
 /// המפתח הוא JSON של [tract,page]; כל ריצה שאינה ריקה חייבת רשומה.
+/// [anchored]: עמודים שריצותיהם מעוגנות בעמוד עצמו, עם טווחי המקורות של כל עמוד.
 class DafSourceCoverage {
-  const DafSourceCoverage(this.pages);
+  const DafSourceCoverage(this.pages, {this.anchored = const {}});
   final Map<String, List<DafCoveredRun>> pages;
+  final Map<String, List<DafCoveredSource>> anchored;
   static String pageKey(String tract, String page) => jsonEncode([tract, page]);
   static String textHash(String text) =>
       sha256.convert(utf8.encode(text)).toString();
 
+  /// המקורות של עמוד [key] בלי לטעון אותו; אינם מאומתים עד [verify].
+  Iterable<DafCoveredSource> sourcesOf(String key) =>
+      anchored[key] ??
+      [for (final run in pages[key] ?? const <DafCoveredRun>[]) ?run.source];
+
   List<DafCoveredRun> verify(DafPage page) {
-    final records = pages[pageKey(page.tract, page.page)];
-    if (records == null) throw StateError('Missing reviewed page coverage');
+    final key = pageKey(page.tract, page.page);
+    final records = pages[key];
+    if (records == null) {
+      final sources = anchored[key];
+      if (sources == null) throw StateError('Missing reviewed page coverage');
+      return _anchoredRuns(page, sources);
+    }
     final expected = <(int, int), DafCoveredRun>{};
     for (final entry in records) {
       if (expected.containsKey((entry.element, entry.run)) ||
@@ -58,11 +73,7 @@ class DafSourceCoverage {
         throw StateError('Ambiguous reviewed run coverage');
       }
       final source = entry.source;
-      if (source != null &&
-          (source.bookId <= 0 ||
-              source.title.isEmpty ||
-              source.firstLine < 0 ||
-              source.lastLine < source.firstLine)) {
+      if (source != null && !source._isValid) {
         throw StateError('Invalid covered source');
       }
       expected[(entry.element, entry.run)] = entry;
@@ -79,6 +90,99 @@ class DafSourceCoverage {
     }
     if (expected.isNotEmpty) throw StateError('Extraneous reviewed coverage');
     return records;
+  }
+
+  // חתימת העמוד כוללת את הטקסט ואת העוגנים; חתימות הריצות נגזרות מהטקסט המאומת.
+  static List<DafCoveredRun> _anchoredRuns(
+    DafPage page,
+    List<DafCoveredSource> sources,
+  ) {
+    final books = <String, int>{};
+    for (final (i, source) in sources.indexed) {
+      if (!source._isValid) throw StateError('Invalid covered source');
+      if (books.putIfAbsent(source.title, () => source.bookId) !=
+              source.bookId ||
+          sources
+              .take(i)
+              .any(
+                (other) =>
+                    other.bookId == source.bookId &&
+                    other.firstLine <= source.lastLine &&
+                    source.firstLine <= other.lastLine,
+              )) {
+        throw StateError('Ambiguous covered sources');
+      }
+    }
+    final used = <int>{};
+    final records = <DafCoveredRun>[];
+    for (final (e, element) in page.elements.indexed) {
+      for (final (r, run) in element.runs.indexed) {
+        if (run.text.isEmpty) continue;
+        DafCoveredSource? covered;
+        if (run.source case final anchor?) {
+          final address =
+              anchor.sourceIndex >= 0 &&
+                  anchor.sourceIndex < page.sourceDetails.length
+              ? page.sourceDetails[anchor.sourceIndex]
+              : null;
+          final line = address?.lineIndex;
+          final match = sources.indexWhere(
+            (source) =>
+                line != null &&
+                source.title == address!.title &&
+                source.firstLine <= line &&
+                line <= source.lastLine,
+          );
+          if (match < 0) throw StateError('Anchored run outside coverage');
+          used.add(match);
+          covered = sources[match];
+        }
+        records.add(
+          DafCoveredRun(
+            e,
+            r,
+            textHash(run.text),
+            source: covered,
+            reviewedUnrestricted: covered == null,
+          ),
+        );
+      }
+    }
+    if (used.length != sources.length) {
+      throw StateError('Extraneous reviewed coverage');
+    }
+    return records;
+  }
+
+  /// עמוד מעוגן במסד: ריצה עם טקסט נושאת `[srcIndex, firstWord, nWords]` או null מפורש,
+  /// וריצה ריקה או של U+0020 בלבד — בלי סיווג. [DafPage.fromJson] מאבד את שני אלה.
+  static void requireAnchoredRuns(Map<String, dynamic> json) {
+    final srcs = json['srcs'];
+    for (final element in json['els'] as List) {
+      for (final run in (element as Map)['runs'] as List) {
+        final text = (run as List).first as String;
+        final blank = text.codeUnits.every((unit) => unit == 0x20);
+        final valid = switch (run) {
+          [_, _] => blank,
+          [_, _, null] => !blank,
+          [_, _, [final int index, final int first, final int words]] =>
+            !blank &&
+                first >= 0 &&
+                words > 0 &&
+                words == wordRanges(text).length &&
+                index >= 0 &&
+                srcs is List &&
+                index < srcs.length &&
+                switch (srcs[index]) {
+                  {'title': final String title, 'lineIndex': final int line} =>
+                    title.isNotEmpty && line >= 0,
+                  _ => false,
+                },
+          _ => false,
+        };
+        if (!valid) throw StateError('Invalid anchored run');
+      }
+    }
   }
 }
 

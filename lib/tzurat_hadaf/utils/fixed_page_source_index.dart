@@ -18,18 +18,16 @@ class FixedPageSourceIndex {
   FixedPageSourceIndex(DafSourceCoverage coverage, Iterable<DafPageRef> pages) {
     for (final page in pages) {
       final seen = <(int, String, int, int, String)>{};
-      for (final run
-          in coverage.pages[DafSourceCoverage.pageKey(page.tract, page.page)] ??
-              <DafCoveredRun>[]) {
-        final source = run.source;
-        if (source == null ||
-            !seen.add((
-              source.bookId,
-              source.title,
-              source.firstLine,
-              source.lastLine,
-              source.contentSha256,
-            ))) {
+      for (final source in coverage.sourcesOf(
+        DafSourceCoverage.pageKey(page.tract, page.page),
+      )) {
+        if (!seen.add((
+          source.bookId,
+          source.title,
+          source.firstLine,
+          source.lastLine,
+          source.contentSha256,
+        ))) {
           continue;
         }
         final entry = (page: page, source: source);
