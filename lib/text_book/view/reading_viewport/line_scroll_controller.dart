@@ -107,7 +107,12 @@ class _Target {
 }
 
 class LineScrollController {
-  LineScrollController({ReadingAnchor? initialAnchor}) {
+  /// [historyEntryOf] — הכותרת של שורה; מקום חדש באותה כותרת כמו המקום
+  /// האחרון בהיסטוריה מחליף אותו במקום להוסיף שורה.
+  LineScrollController({
+    ReadingAnchor? initialAnchor,
+    this._historyEntryOf,
+  }) {
     if (initialAnchor != null) {
       _pending = _Target.anchor(initialAnchor);
       _position.value = ReadingPosition.target(
@@ -139,6 +144,7 @@ class LineScrollController {
     back: null,
     forward: null,
   ));
+  final Object? Function(int line)? _historyEntryOf;
   final List<ReadingAnchor> _backAnchors = [];
   final List<ReadingAnchor> _forwardAnchors = [];
   final Object _historyOwner = Object();
@@ -178,7 +184,13 @@ class LineScrollController {
     if (_historyPaused) return;
     final anchor = captureAnchor();
     if (anchor == null || anchor == destination) return;
-    _push(_backAnchors, anchor);
+    final last = _backAnchors.lastOrNull;
+    final entry = last == null ? null : _historyEntryOf?.call(anchor.line);
+    if (entry != null && identical(entry, _historyEntryOf!(last!.line))) {
+      _backAnchors.last = anchor;
+    } else {
+      _push(_backAnchors, anchor);
+    }
     _forwardAnchors.clear();
     _publishHistory();
   }
