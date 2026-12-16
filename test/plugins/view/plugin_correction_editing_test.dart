@@ -356,7 +356,8 @@ void main() {
     final italic = readerStyle('ד');
     expect(redStruck.color, const Color(0xffff0000));
     expect(redStruck.decoration?.contains(TextDecoration.lineThrough), isTrue);
-    expect(italic.fontStyle, FontStyle.italic);
+    // בתצוגת הקריאה הנטוי מבוטל בכוונה (#6601); בעורך הוא נשמר, ונבדק בהמשך.
+    expect(italic.fontStyle, FontStyle.normal);
     final restored = (await tester.runAsync(
       () => service.restore(
         owner: 'owner',
