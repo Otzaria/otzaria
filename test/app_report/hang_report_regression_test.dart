@@ -73,6 +73,7 @@ void main() {
 
   CrashReportFlow flow(FakeAppReportService service) => CrashReportFlow(
     showPrompt: (_) async => true,
+    isDevelopmentBuild: () => false,
     service: service,
     collector: FakeAppReportCollector(),
     redactor: AppReportRedactor(environment: const {}),
@@ -182,6 +183,7 @@ void main() {
     final second =
         CrashReportFlow(
           showPrompt: (_) async => true,
+          isDevelopmentBuild: () => false,
           service: service,
           collector: FakeAppReportCollector(),
           redactor: AppReportRedactor(environment: const {}),
@@ -212,6 +214,7 @@ void main() {
     );
     CrashReportFlow recordFlow() => CrashReportFlow(
       showPrompt: (_) async => true,
+      isDevelopmentBuild: () => false,
       service: service,
       collector: FakeAppReportCollector(),
       redactor: AppReportRedactor(environment: const {}),
@@ -236,6 +239,7 @@ void main() {
         final service = FakeAppReportService();
         await CrashReportFlow(
           showPrompt: (_) async => true,
+          isDevelopmentBuild: () => false,
           service: service,
           collector: FakeAppReportCollector(fail: collectorFails),
           redactor: AppReportRedactor(

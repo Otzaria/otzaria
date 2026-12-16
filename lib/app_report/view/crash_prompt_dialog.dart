@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/info/app_info_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
 import 'package:otzaria/app_report/bloc/app_report_event.dart';
@@ -33,6 +34,7 @@ Future<AppReportDeliveryResult?> showCrashPromptDialog(
   required CrashCandidate candidate,
   AppReportBloc Function()? createBloc,
   Future<void> Function(AppCrashReportMode mode)? saveMode,
+  bool isDevelopmentBuild = false,
 }) {
   return showDialogUntilTornDown<AppReportDeliveryResult>(
     context: context,
@@ -43,6 +45,7 @@ Future<AppReportDeliveryResult?> showCrashPromptDialog(
         candidate: candidate,
         createBloc: createBloc,
         saveMode: saveMode,
+        isDevelopmentBuild: isDevelopmentBuild,
       ),
     ),
   );
@@ -70,7 +73,11 @@ Future<bool> showCrashPromptOnNavigator(
 }
 
 Future<void> _showDefault(BuildContext context, CrashCandidate candidate) =>
-    showCrashPromptDialog(context, candidate: candidate);
+    showCrashPromptDialog(
+      context,
+      candidate: candidate,
+      isDevelopmentBuild: AppInfoService.isDevelopmentBuild,
+    );
 
 /// "אוצריא נסגרה באופן לא צפוי": תיאור ומייל רשות, תצוגה מקדימה, ובחירה
 /// מה לעשות בקריסות הבאות.
@@ -80,11 +87,19 @@ class CrashPromptDialog extends StatefulWidget {
     required this.candidate,
     this.createBloc,
     this.saveMode,
+    this.isDevelopmentBuild = false,
   });
 
   final CrashCandidate candidate;
   final AppReportBloc Function()? createBloc;
   final Future<void> Function(AppCrashReportMode mode)? saveMode;
+
+  /// בנייה של מפתח: גם במצב "תמיד לשלוח" הדיווח מגיע לכאן, עם הבהרה.
+  final bool isDevelopmentBuild;
+
+  static const String developmentBuildNotice =
+      'זו בנייה של מפתח ולא גרסה רשמית, ולכן הדיווח לא נשלח אוטומטית. '
+      'שלחו אותו רק אם התקלה אינה קשורה לשינויים המקומיים.';
 
   /// בקריסה מהפעלה קודמת החלון הנוכחי אינו מה שהיה פתוח בה.
   @visibleForTesting
@@ -265,6 +280,16 @@ class _CrashPromptDialogState extends State<CrashPromptDialog> {
           ),
           style: theme.textTheme.bodyMedium,
         ),
+        if (widget.isDevelopmentBuild) ...[
+          const SizedBox(height: AppTokens.spaceSM),
+          Text(
+            context.settingsText(CrashPromptDialog.developmentBuildNotice),
+            key: const ValueKey('crash-prompt-development-build'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ],
         const SizedBox(height: AppTokens.spaceMD),
         RtlTextField(
           key: const ValueKey('crash-prompt-description'),

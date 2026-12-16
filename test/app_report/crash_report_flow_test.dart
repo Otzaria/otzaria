@@ -47,9 +47,11 @@ void main() {
     Future<bool> Function(CrashCandidate)? showPrompt,
     String savedEmail = '',
     bool? isPortable = false,
+    bool isDevelopmentBuild = false,
     void Function()? showFasterDriveHint,
   }) => CrashReportFlow(
     showPrompt: showPrompt ?? (_) async => true,
+    isDevelopmentBuild: () => isDevelopmentBuild,
     service: service ?? FakeAppReportService(),
     collector: FakeAppReportCollector(),
     redactor: AppReportRedactor(environment: const {}),
@@ -97,6 +99,26 @@ void main() {
       showPrompt: (_) async => false,
     ).handle(candidate());
     expect(outcome, CrashReportOutcome.ignored);
+  });
+
+  test('always בבנייה של מפתח: מציג את ההצעה ולא שולח ולא רושם', () async {
+    final service = FakeAppReportService();
+    var prompted = false;
+    final outcome = await flow(
+      mode: AppCrashReportMode.always,
+      service: service,
+      isDevelopmentBuild: true,
+      showPrompt: (_) async => prompted = true,
+    ).handle(candidate());
+    expect(outcome, CrashReportOutcome.prompted);
+    expect(prompted, isTrue);
+    expect(service.sent, isEmpty);
+    // המגבלה לא נצרכה: באותה בנייה רשמית הדיווח עוד יישלח.
+    final again = await flow(
+      mode: AppCrashReportMode.always,
+      service: service,
+    ).handle(candidate());
+    expect(again, CrashReportOutcome.sentAutomatically);
   });
 
   test('always: שולח auto_crash עם המייל השמור, ורושם במגבלה', () async {

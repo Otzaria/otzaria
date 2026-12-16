@@ -9,6 +9,7 @@ import 'package:otzaria/app_report/services/crash_report_decision.dart';
 import 'package:otzaria/app_report/services/unclean_exit_detector.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/core/info/app_info_service.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -37,6 +38,7 @@ class CrashReportFlow {
     this.appVersion,
     DateTime Function()? clock,
     bool Function()? isPortable,
+    bool Function()? isDevelopmentBuild,
     void Function()? showFasterDriveHint,
   }) : _service = service ?? AppReportService(),
        _collector = collector ?? AppReportCollector(),
@@ -46,6 +48,8 @@ class CrashReportFlow {
        _savedEmail = savedEmail ?? AppReportBloc.savedSenderEmail,
        _clock = clock ?? DateTime.now,
        _isPortable = isPortable ?? (() => AppPaths.isPortable),
+       _isDevelopmentBuild =
+           isDevelopmentBuild ?? (() => AppInfoService.isDevelopmentBuild),
        _showFasterDriveHint = showFasterDriveHint ?? _showFasterDriveHintOnce;
 
   /// מציג את ההצעה למשתמש; מחזיר false כשאין עדיין Navigator להציג בו.
@@ -62,6 +66,7 @@ class CrashReportFlow {
   final String Function() _savedEmail;
   final DateTime Function() _clock;
   final bool Function() _isPortable;
+  final bool Function() _isDevelopmentBuild;
   final void Function() _showFasterDriveHint;
 
   static bool _fasterDriveHintShown = false;
@@ -99,10 +104,12 @@ class CrashReportFlow {
 
   Future<CrashReportOutcome> _handle(CrashCandidate candidate) async {
     final mode = _readMode();
+    final isDevelopmentBuild = _isDevelopmentBuild();
     final version = appVersion ?? ErrorLogFile.appVersion;
     final throttleKey = CrashReportDecision.throttleKeyFor(candidate);
     final throttleAllows =
         mode != AppCrashReportMode.always ||
+        isDevelopmentBuild ||
         await _throttle.canReport(
           signatureHash: throttleKey,
           appVersion: version,
@@ -113,6 +120,7 @@ class CrashReportFlow {
       candidate: candidate,
       throttleAllows: throttleAllows,
       isPortable: _isPortable(),
+      isDevelopmentBuild: isDevelopmentBuild,
     )) {
       case CrashReportAction.none:
         return mode == AppCrashReportMode.always

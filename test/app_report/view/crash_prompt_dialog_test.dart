@@ -73,6 +73,7 @@ void main() {
     WidgetTester tester, {
     CrashSignature? sig = signature,
     CrashCandidate? custom,
+    bool isDevelopmentBuild = false,
   }) async {
     service = FakeAppReportService();
     savedModes.clear();
@@ -89,6 +90,7 @@ void main() {
                   context,
                   candidate: c,
                   saveMode: (mode) async => savedModes.add(mode),
+                  isDevelopmentBuild: isDevelopmentBuild,
                   createBloc: () => AppReportBloc(
                     trigger: AppReportTrigger.crashPrompt,
                     initialType: CrashReportDecision.reportTypeFor(c),
@@ -275,6 +277,21 @@ void main() {
     final report = service.sent.single;
     expect(report.title, 'StateError (${CrashReportDecision.exitTitleSuffix})');
     expect(report.diagnostics?['hangDetails'], contains('Crashed during exit'));
+  });
+
+  const developmentNotice = ValueKey('crash-prompt-development-build');
+
+  testSnack('גרסה רשמית: בלי הבהרת בנייה של מפתח', (tester) async {
+    await pumpDialog(tester);
+    expect(find.byKey(developmentNotice), findsNothing);
+    await tapKey(tester, 'crash-prompt-send');
+  });
+
+  testSnack('בנייה של מפתח: ההבהרה מוצגת והשליחה עובדת', (tester) async {
+    await pumpDialog(tester, isDevelopmentBuild: true);
+    expect(find.byKey(developmentNotice), findsOneWidget);
+    await tapKey(tester, 'crash-prompt-send');
+    expect(service.sent, hasLength(1));
   });
 
   testSnack('בלי חתימה — הכותרת הכללית', (tester) async {

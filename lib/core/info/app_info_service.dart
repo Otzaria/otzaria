@@ -61,6 +61,9 @@ class AppInfoService {
     'OTZARIA_BUILD_COMMIT',
   );
 
+  /// בנייה של מפתח: debug/profile, או release שלא נבנתה ב-CI (שמעביר את ה-commit).
+  static const bool isDevelopmentBuild = !kReleaseMode || buildCommit == '';
+
   /// אוסף את הדוח עבור [topic].
   ///
   /// [pluginsLoader] — מקור רשימת התוספים. במסלול הגרפי מגיע מ-`PluginSystemBloc`
@@ -132,6 +135,7 @@ class AppInfoService {
       // באותו פורמט של previousVersion, כדי שהשוואה מכונתית תהיה אפשרית.
       'fullVersion': _fullVersion(packageInfo),
       if (buildCommit.isNotEmpty) 'buildCommit': buildCommit,
+      if (isDevelopmentBuild) 'developmentBuild': true,
       'installedAt': _utc(timeline.installedAt),
       'installedAtSource': timeline.installedAtSource.name,
       'updatedAt': _utc(timeline.updatedAt),

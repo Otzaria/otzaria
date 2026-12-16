@@ -333,6 +333,7 @@ void main() {
       Future<bool> Function(CrashCandidate)? showPrompt,
     }) => CrashReportFlow(
       showPrompt: showPrompt ?? (_) async => true,
+      isDevelopmentBuild: () => false,
       service: service,
       collector: FakeAppReportCollector(),
       redactor: AppReportRedactor(environment: const {}),
