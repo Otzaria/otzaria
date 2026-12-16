@@ -31,6 +31,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
+import 'package:otzaria/text_display/text_display_exports.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_navigation_bloc.dart';
@@ -98,7 +99,7 @@ void main() {
         await root.delete(recursive: true);
       });
       LibraryProviderManager.instance.resetForTesting();
-      final (_, tab) = await _pumpPageShape(tester);
+      final (bloc, tab) = await _pumpPageShape(tester);
       await _pumpUntil(
         tester,
         () => _commentaryViewer().evaluate().length == 2,
@@ -127,31 +128,55 @@ void main() {
         reason: 'passed=$passed',
       );
 
-      for (final name in [_left, _right]) {
-        final positions = tester
-            .widgetList<SimpleTextViewer>(_commentaryViewer())
-            .firstWhere((w) => w.bookTitle == name)
-            .positionsListener!
-            .itemPositions
-            .value;
-        // הקטע של הסמן שכבר נקרא (או השכן שלו, לפי עיגול) — ולא תחילת הסימן.
-        final atLine = positions
-            .where(
-              (p) => p.itemLeadingEdge <= 1 / 3 && p.itemTrailingEdge > 1 / 3,
-            )
-            .map((p) => p.index)
-            .firstOrNull;
-        expect(
-          atLine,
-          isNotNull,
-          reason: '$name positions=$positions',
-        );
-        expect(
-          atLine! + 1,
-          inInclusiveRange(_markerTarget(k - 1), _markerTarget(k + 1)),
-          reason: '$name offset=$offset k=$k positions=$positions',
-        );
+      void expectCommentaryTarget(Matcher target) {
+        for (final name in [_left, _right]) {
+          final positions = tester
+              .widgetList<SimpleTextViewer>(_commentaryViewer())
+              .firstWhere((w) => w.bookTitle == name)
+              .positionsListener!
+              .itemPositions
+              .value;
+          final atLine = positions
+              .where(
+                (p) => p.itemLeadingEdge <= 1 / 3 && p.itemTrailingEdge > 1 / 3,
+              )
+              .map((p) => p.index + 1)
+              .firstOrNull;
+          expect(
+            atLine,
+            target,
+            reason: '$name offset=$offset positions=$positions',
+          );
+        }
       }
+
+      final markerTarget = inInclusiveRange(
+        _markerTarget(k - 1),
+        _markerTarget(k + 1),
+      );
+      expectCommentaryTarget(markerTarget);
+
+      bloc.add(
+        const ApplyDisplayPatch(
+          target: TextTarget.body,
+          patch: TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        (bloc.state as TextBookLoaded).bodyDisplayProfile.showAnchorMarkers,
+        isFalse,
+      );
+      expectCommentaryTarget(equals(_markerTarget(0)));
+
+      bloc.add(
+        const ApplyDisplayPatch(
+          target: TextTarget.body,
+          patch: TextDisplayPatch(anchorMarkers: MarkVisibility.show),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expectCommentaryTarget(markerTarget);
     },
   );
 }

@@ -8,6 +8,7 @@ Link _link({
   int? anchorStart,
   int? anchorEnd,
   bool raw = false,
+  String? anchorLabel = 'א',
 }) => Link(
   heRef: 'ref',
   index1: index1,
@@ -16,6 +17,7 @@ Link _link({
   connectionType: 'commentary',
   anchorStart: anchorStart,
   anchorEnd: anchorEnd,
+  anchorLabel: anchorLabel,
   anchorOffsetsAreRaw: raw,
 );
 
@@ -180,7 +182,7 @@ void main() {
         expect(index.hasSourceBetween(101, 3000), isFalse);
         expect(index.hasSourceBetween(-150, 200), isTrue);
         expect(
-          const CommentarySyncIndex.empty().hasSourceBetween(0, 99),
+          CommentarySyncIndex.empty().hasSourceBetween(0, 99),
           isFalse,
         );
       },
@@ -433,6 +435,30 @@ void main() {
       expect(other.targetIndexFor(4, markerOffset: 500), 39);
     });
 
+    test('עוגן מתוך גוף הערה אינו משנה את קטע המפרש', () {
+      final index = CommentarySyncIndex([
+        _link(index1: 5, index2: 40, anchorStart: 0),
+        _link(index1: 5, index2: 50, anchorStart: 2),
+        _link(index1: 5, index2: 60, anchorStart: 6),
+      ]);
+      const notes = [(noteIndex: 0, charPos: 1, marker: null, body: 'אבגד')];
+
+      expect(index.targetIndexFor(4, markerOffset: 1, notes: notes), 39);
+      expect(index.targetIndexFor(4, markerOffset: 2, notes: notes), 59);
+      expect(index.targetIndexFor(4, markerOffset: 2), 49);
+      expect(index.targetIndexFor(4, markerOffset: 1, notes: notes), 39);
+    });
+
+    test('עוגן בלי אות תצוגה נשאר קישור רגיל', () {
+      final index = CommentarySyncIndex([
+        _link(index1: 5, index2: 40),
+        _link(index1: 5, index2: 80, anchorStart: 20, anchorLabel: null),
+      ]);
+
+      expect(index.hasMarkersOn(4), isFalse);
+      expect(index.targetIndexFor(4, markerOffset: 20), 39);
+    });
+
     test('שני סמנים באותו מיקום — הקטע הראשון במפרש', () {
       final same = CommentarySyncIndex([
         _link(index1: 5, index2: 40, anchorStart: 0),
@@ -445,7 +471,7 @@ void main() {
     test('hasMarkersOn', () {
       expect(index.hasMarkersOn(4), isTrue);
       expect(index.hasMarkersOn(0), isFalse);
-      expect(const CommentarySyncIndex.empty().hasMarkersOn(4), isFalse);
+      expect(CommentarySyncIndex.empty().hasMarkersOn(4), isFalse);
     });
   });
 }

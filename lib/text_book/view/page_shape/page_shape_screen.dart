@@ -25,7 +25,7 @@ import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_se
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/commentary_sync_helper.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart'
-    show fullLineOffset, visibleCharCount;
+    show visibleCharCount;
 import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_pane_sizes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_notes_column.dart';
@@ -2074,7 +2074,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   final ScrollOffsetController _scrollOffsetController =
       ScrollOffsetController();
   List<Link> _relevantLinks = const [];
-  CommentarySyncIndex _syncIndex = const CommentarySyncIndex.empty();
+  CommentarySyncIndex _syncIndex = CommentarySyncIndex.empty();
   SuperCommentaryLinkLoader? _superLinks;
 
   // עוגני מפרשי-המפרש (שער הציון וכד') והלינקר בתוך טקסט המפרש — נטענים
@@ -2357,10 +2357,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     if (line == null) return;
     // בתוך שורה עם סמני עוגן היעד תלוי גם במיקום שבתוכה (#7015); מניעת
     // התזוזה כשהיעד לא השתנה נעשית ב-shouldMoveCommentary.
-    if (line == _lastReferenceMainLine &&
-        !_syncIndex.hasMarkersOn(
-          CommentarySyncHelper.getLogicalIndex(line, state.content),
-        )) {
+    if (line == _lastReferenceMainLine && !_canFollowMarkers(state, line)) {
       return;
     }
     _lastReferenceMainLine = line;
@@ -2676,18 +2673,19 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   String? _measuredLine;
   int _measuredLineLength = 0;
 
-  /// היכן בתוך [logicalIndex] עובר קו הסנכרון, בתווים גלויים — כדי שבפסקה
-  /// ארוכה עם סמני עוגן המפרש ילך לפי הסמן שכבר נקרא (#7015). null כשנבחרה
-  /// שורה, כשאין בשורה סמנים, או כשהקו אינו עובר בה (למשל עובר בכותרת).
+  bool _canFollowMarkers(TextBookLoaded state, int line) =>
+      _syncIndex.hasMarkersOn(line) &&
+      !_isNotesColumn &&
+      _superLinks == null &&
+      state.book.versionTitle == null &&
+      (state.shownCommentators?.contains(widget.commentatorName) ?? true) &&
+      state.bodyDisplayProfile.showAnchorMarkers;
+
+  /// אומדן היסט התווים הגלויים לפי החלק האנכי של הפסקה מעל קו הסנכרון.
   int? _markerOffset(TextBookLoaded state, int logicalIndex) {
-    // בטור מפרש-על העוגנים נמדדים בטקסט המפרש, לא בשורת הראשי; במהדורה
-    // חלופית הם ממופים לנוסח הראשי, ולכן אינם מוצגים בה.
     if (state.selectedIndex != null ||
-        _isNotesColumn ||
-        _superLinks != null ||
-        state.book.versionTitle != null ||
-        !_syncIndex.hasMarkersOn(logicalIndex) ||
-        logicalIndex >= state.content.length) {
+        logicalIndex >= state.content.length ||
+        !_canFollowMarkers(state, logicalIndex)) {
       return null;
     }
     final point = widget.mainLines?.pointCrossingViewport(_syncAlignment);
@@ -2697,10 +2695,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       _measuredLine = line;
       _measuredLineLength = visibleCharCount(line);
     }
-    return fullLineOffset(
-      (point.intraLineFraction * _measuredLineLength).floor(),
-      state.bookNotes.notesAt(logicalIndex),
-    );
+    return (point.intraLineFraction * _measuredLineLength).floor();
   }
 
   int? _resolveInitialCommentaryTargetIndex(TextBookLoaded state) {
@@ -2720,6 +2715,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       logicalIndex,
       sourceRange: _commentarySourceRange(state),
       markerOffset: _markerOffset(state, logicalIndex),
+      notes: state.bookNotes.notesAt(logicalIndex),
     );
   }
 
@@ -3103,6 +3099,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       logicalIndex,
       sourceRange: sourceRange,
       markerOffset: _markerOffset(state, logicalIndex),
+      notes: state.bookNotes.notesAt(logicalIndex),
     );
 
     // אם אין קישור - לא מזיזים את המפרש

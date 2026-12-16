@@ -1,7 +1,7 @@
-import 'package:collection/collection.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart'
-    show linkAnchorSpans;
+    show anchorMarkerLetter, linkAnchorSpans, projectAnchorPoints;
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
 
 /// עוזר לסנכרון מפרשים - מוצא את הקישור הטוב ביותר
 class CommentarySyncHelper {
@@ -75,23 +75,29 @@ class CommentarySyncHelper {
   }
 }
 
+typedef _MarkerTarget = ({int offset, int targetLine});
+
 /// אינדקס יעדי הסנכרון של טור מפרש אחד, לפי מספר שורת המקור.
 class CommentarySyncIndex {
-  const CommentarySyncIndex.empty()
+  CommentarySyncIndex.empty()
     : _targets = const [],
       _markersBySource = const {};
 
   factory CommentarySyncIndex(Iterable<Link> links) {
     final targetBySource = <int, int>{};
-    final markersBySource = <int, List<({int offset, int targetLine})>>{};
+    final markersBySource = <int, List<_MarkerTarget>>{};
     for (final link in links) {
       final current = targetBySource[link.index1];
       if (current == null || link.index2 < current) {
         targetBySource[link.index1] = link.index2;
       }
-      if (link.anchorOffsetsAreRaw) continue;
+      if (link.anchorStart == null || link.anchorOffsetsAreRaw) continue;
       for (final span in linkAnchorSpans(link)) {
-        if (span.end != null) continue;
+        if (span.start < 0 ||
+            span.end != null ||
+            anchorMarkerLetter(link, span: span) == null) {
+          continue;
+        }
         (markersBySource[link.index1] ??= []).add((
           offset: span.start,
           targetLine: link.index2,
@@ -102,26 +108,42 @@ class CommentarySyncIndex {
       for (final entry in targetBySource.entries)
         (sourceLine: entry.key, targetLine: entry.value),
     ]..sort((a, b) => a.sourceLine.compareTo(b.sourceLine));
-    // באותו מיקום — הקטע הראשון במפרש אחרון, כי הבחירה לוקחת את האחרון.
     for (final markers in markersBySource.values) {
-      markers.sort(
-        (a, b) => a.offset != b.offset
-            ? a.offset.compareTo(b.offset)
-            : b.targetLine.compareTo(a.targetLine),
-      );
+      markers.sort(_compareMarkers);
     }
     return CommentarySyncIndex._(targets, markersBySource);
   }
 
-  const CommentarySyncIndex._(
-    this._targets, [
-    this._markersBySource = const {},
-  ]);
+  CommentarySyncIndex._(this._targets, this._markersBySource);
 
   final List<({int sourceLine, int targetLine})> _targets;
+  final Map<int, List<_MarkerTarget>> _markersBySource;
+  ({int line, List<BookNote> notes, List<_MarkerTarget> values})? _projection;
 
-  /// סמני העוגן (עוגן-נקודה) של כל שורת מקור, לפי מיקומם בתווים גלויים.
-  final Map<int, List<({int offset, int targetLine})>> _markersBySource;
+  static int _compareMarkers(_MarkerTarget a, _MarkerTarget b) =>
+      a.offset != b.offset
+      ? a.offset.compareTo(b.offset)
+      : b.targetLine.compareTo(a.targetLine);
+
+  List<_MarkerTarget> _visibleMarkers(int line, List<BookNote> notes) {
+    final markers = _markersBySource[line];
+    if (markers == null) return const [];
+    if (notes.isEmpty) return markers;
+    final cached = _projection;
+    if (cached != null &&
+        cached.line == line &&
+        identical(cached.notes, notes)) {
+      return cached.values;
+    }
+    final offsets = projectAnchorPoints(markers.map((m) => m.offset), notes);
+    final projected = [
+      for (var i = 0; i < markers.length; i++)
+        if (offsets[i] case final offset?)
+          (offset: offset, targetLine: markers[i].targetLine),
+    ]..sort(_compareMarkers);
+    _projection = (line: line, notes: notes, values: projected);
+    return projected;
+  }
 
   /// האם בשורת המקור (מבוססת אפס) יש סמני עוגן שהסנכרון יכול ללכת לפיהם.
   bool hasMarkersOn(int mainIndex) =>
@@ -136,13 +158,13 @@ class CommentarySyncIndex {
   /// מחזיר יעד מבוסס אפס לפי הקישור הקודם הקרוב או לפי הראשון כשאין קודם.
   /// אם הוגדר [sourceRange], רק קישורים בטווח המקור הזה הם יעדים אפשריים.
   ///
-  /// [markerOffset] — היכן בתוך השורה הנוכחית הקורא נמצא, בתווים גלויים. בשורה
-  /// ארוכה שיש בה סמני עוגן (למשל סימן שלם בטור) היעד הוא הקטע של הסמן האחרון
-  /// שלפני המיקום, ולא תחילת השורה (#7015). לפני הסמן הראשון — כמו היום.
+  /// [markerOffset] הוא ההיסט הגלוי בשורה המוצגת. [notes] ממפות את סמני
+  /// העוגן לשורה הזאת; לפני הסמן הראשון מוחזר יעד תחילת השורה.
   int? targetIndexFor(
     int logicalMainIndex, {
     ({int start, int end})? sourceRange,
     int? markerOffset,
+    List<BookNote> notes = const [],
   }) {
     final first = sourceRange == null ? 0 : _lowerBound(sourceRange.start + 1);
     if (first == _targets.length) return null;
@@ -154,12 +176,19 @@ class CommentarySyncIndex {
     final next = _lowerBound(mainLine + 2, start: first);
     final target = _targets[next == first ? first : next - 1];
     if (end != null && target.sourceLine > end + 1) return null;
-    final markers = markerOffset == null || mainLine != logicalMainIndex
-        ? null
-        : _markersBySource[target.sourceLine];
-    if (markers != null && target.sourceLine == mainLine + 1) {
-      final passed = markers.lastWhereOrNull((m) => m.offset <= markerOffset!);
-      if (passed != null) return passed.targetLine - 1;
+    if (markerOffset != null && target.sourceLine == logicalMainIndex + 1) {
+      final markers = _visibleMarkers(target.sourceLine, notes);
+      var low = 0;
+      var high = markers.length;
+      while (low < high) {
+        final mid = (low + high) >> 1;
+        if (markers[mid].offset <= markerOffset) {
+          low = mid + 1;
+        } else {
+          high = mid;
+        }
+      }
+      if (low > 0) return markers[low - 1].targetLine - 1;
     }
     return target.targetLine - 1;
   }
