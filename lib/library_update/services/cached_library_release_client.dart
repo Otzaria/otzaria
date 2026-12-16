@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,7 +15,7 @@ import 'github_rate_limit.dart';
 ///
 /// - רשימת ה-releases (api.github.com, 60 בקשות לשעה לכל IP, ומאחורי NetFree
 ///   משתמשים רבים חולקים IP) נקראת מהעותק השמור כשההפניה של
-///   `github.com/<repo>/releases/latest` מצביעה על release שכבר בעותק. ההפניה
+///   `github.com/<repo>/releases/latest` מצביעה על אותו תג שנצפה בשליפה. ההפניה
 ///   אינה נספרת במכסה; בקשה מותנית (ETag) כן נספרת, ולכן לא נבחרה (#3913).
 /// - מניפסט דלתא נקרא מהמטמון כשהמזהה, מועד העדכון, הגודל וה-digest של הנכס
 ///   ברשימה זהים לשמורים; נכס שהוחלף יורד מחדש.
@@ -65,13 +66,22 @@ class CachedLibraryReleaseClient extends GithubLibraryReleaseClient {
   Future<List<LibraryRelease>> fetchReleases() async {
     final file = File(p.join(await _cacheDirectory(), 'releases.json'));
     final cached = await _readJsonMap(file);
-    var releases = await _reusableListing(cached);
+    String? observedLatestTag;
+    final latestTag = fetchLatestStableTagViaRedirect(
+      owner: owner,
+      repository: repository,
+      client: _http,
+      timeout: timeout,
+    ).onError<Object>((_, _) => null).then((tag) => observedLatestTag = tag);
+    var releases = await _reusableListing(cached, latestTag);
     if (releases == null) {
       final fetchedAt = _now().toUtc();
       final json = await _fetchListingJson();
       releases = json.map(LibraryRelease.fromJson).toList();
       await _writeJson(file, {
         'fetchedAt': fetchedAt.toIso8601String(),
+        // הרשימה מה-API מוכנה גם אם ההפניה עדיין לא הגיעה.
+        'latestTag': observedLatestTag,
         'releases': json,
       });
     }
@@ -87,22 +97,20 @@ class CachedLibraryReleaseClient extends GithubLibraryReleaseClient {
   /// הרשימה השמורה, כשההפניה מראה שאין release חדש ממנה; אחרת null.
   Future<List<LibraryRelease>?> _reusableListing(
     Map<String, dynamic>? cached,
+    Future<String?> latestTag,
   ) async {
     try {
       final fetchedAt = DateTime.parse(cached!['fetchedAt'] as String);
-      if (_now().toUtc().difference(fetchedAt) > maxListingAge) return null;
+      final age = _now().toUtc().difference(fetchedAt);
+      if (age.isNegative || age >= maxListingAge) return null;
+      final cachedTag = cached['latestTag'];
+      if (cachedTag is! String || cachedTag != await latestTag) return null;
       final releases = (cached['releases'] as List)
           .cast<Map<String, dynamic>>()
           .map(LibraryRelease.fromJson)
           .toList();
-      final tag = await fetchLatestStableTagViaRedirect(
-        owner: owner,
-        repository: repository,
-        client: _http,
-        timeout: timeout,
-      );
       final latest = releases
-          .where((r) => r.tag == tag && !r.isDraft && !r.isPrerelease)
+          .where((r) => r.tag == cachedTag && !r.isDraft && !r.isPrerelease)
           .firstOrNull;
       final publishedAt = latest?.publishedAt;
       if (publishedAt == null ||

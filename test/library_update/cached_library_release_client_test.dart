@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -87,7 +88,9 @@ class _FakeGithub {
     ],
   };
 
-  http.Client client() => MockClient((request) async {
+  http.Client client({Future<void>? redirectGate}) => MockClient((
+    request,
+  ) async {
     requests.add(request);
     final url = request.url;
     if (url.host == 'api.github.com') {
@@ -101,6 +104,7 @@ class _FakeGithub {
     if (url.path == '/Otzaria/SeforimLibrary/releases/latest') {
       expect(request.method, 'HEAD');
       expect(request.followRedirects, isFalse);
+      if (redirectGate != null) await redirectGate;
       if (!redirectWorks) return http.Response('blocked', 200);
       return http.Response(
         '',
@@ -171,6 +175,27 @@ void main() {
     expect(github.redirectCalls, 1);
   });
 
+  test('מטמון ריק אינו ממתין להפניה תקועה', () async {
+    final github = _FakeGithub(releaseCount: 3);
+    final redirect = Completer<void>();
+    final client = CachedLibraryReleaseClient(
+      httpClient: github.client(redirectGate: redirect.future),
+      cacheDirectory: () async => temp.path,
+      now: () => now,
+    );
+
+    final fetching = client.fetchReleases();
+    addTearDown(() async {
+      redirect.complete();
+      await fetching;
+    });
+
+    final releases = await fetching.timeout(const Duration(seconds: 3));
+    expect(releases, hasLength(3));
+    expect(github.apiCalls, 1);
+    expect(github.redirectCalls, 1);
+  });
+
   test('יותר מעמוד אחד: כל העמודים נשמרים יחד', () async {
     final github = _FakeGithub(releaseCount: 150);
     await check(github);
@@ -196,6 +221,18 @@ void main() {
       github.requests.last.url.path,
       endsWith('patch-v41-v42.db.zst.manifest.json'),
     );
+  });
+
+  test('ביטול release אחרון מרענן את הרשימה למרות שהתג הקודם שמור', () async {
+    final github = _FakeGithub(releaseCount: 4);
+    expect((await check(github)).latestVersion, 5);
+
+    github.releaseCount = 3;
+    final result = await check(github);
+    expect(result.latestVersion, 4);
+    expect(result.edges, hasLength(3));
+    expect(github.apiCalls, 1);
+    expect(github.manifestCalls, 0);
   });
 
   test('נכס מניפסט שהוחלף (updated_at אחר) יורד מחדש', () async {
