@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
 import 'package:otzaria/navigation/view/tab_thumbnail_tooltip.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
@@ -344,6 +345,17 @@ void main() {
         find.byType(RawImage),
         activatable ? findsOneWidget : findsNothing,
       );
+      // PR #7417: ריחוף על החלונית מציץ בכרטיסייה באזור הקריאה.
+      final peek = AppWindowKeys.current.tabPeek;
+      expect(peek.value, activatable ? same(tab) : isNull);
+      if (activatable) {
+        await mouse.moveTo(Offset(preview.center.dx, preview.bottom + 40));
+        await tester.pump();
+        expect(peek.value, isNull, reason: 'יציאה מהחלונית מסיימת את ההצצה');
+        await mouse.moveTo(preview.center);
+        await tester.pump();
+        expect(peek.value, same(tab));
+      }
       if (activatable) {
         await mouse.down(preview.center);
         await tester.pump();
@@ -352,6 +364,7 @@ void main() {
         expect(activations, 1);
       }
       await tester.pumpWidget(const SizedBox.shrink());
+      expect(peek.value, isNull, reason: 'סגירת החלונית מסיימת את ההצצה');
     });
   }
 
