@@ -46,7 +46,9 @@ import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
+import '../repository/daf_selection_sources.dart';
 import '../repository/daf_source_coverage.dart';
+import '../utils/fixed_page_source_index.dart';
 
 /// מה שתחת המצביע בפתיחת תפריט ההקשר: הבחירה, מקור הקטע, המילה ומספרה במקור.
 typedef DafMenuTarget = ({
@@ -87,7 +89,7 @@ abstract interface class DafSelectionHost {
   final lines = <int>{};
   for (final source in sources) {
     final line = source.lineIndex;
-    if (source.title == book.title &&
+    if (_isBookSource(source, book) &&
         line != null &&
         line >= 0 &&
         line < lineCount) {
@@ -156,6 +158,11 @@ List<DafSourceSelection>? dafSelectionSourceTexts(
 // רווח לפי כלל המילים של DAF-FORMAT ([isSpaceUnit]); ה-\s של Dart מחמיץ את U+0085.
 final _space = RegExp(r'[\s\u0085]+');
 
+bool _isBookSource(DafTextSource source, TextBook book) =>
+    source is DafCoveredTextSource
+    ? matchesFixedPageSource(book, source.covered)
+    : source.title == book.title;
+
 /// שורת המקור של [source] ב-[book] כפי שהיא מוצגת, או null.
 (int, String)? _bookLine(
   DafTextSource source,
@@ -163,7 +170,7 @@ final _space = RegExp(r'[\s\u0085]+');
   String? Function(int line) renderedLine,
 ) {
   final line = source.lineIndex;
-  if (source.title != book.title || line == null || line < 0) return null;
+  if (!_isBookSource(source, book) || line == null || line < 0) return null;
   final text = renderedLine(line);
   return text == null ? null : (line, text);
 }
@@ -269,6 +276,7 @@ class DafSelectionActions implements DafSelectionHost {
     this.onSelectedTextChanged,
     this.openLeftPaneTab,
     this.currentSelection,
+    this.verifiedSources,
   });
 
   final TextBookTab tab;
@@ -289,6 +297,7 @@ class DafSelectionActions implements DafSelectionHost {
   onSelectedTextChanged;
   final void Function(int, {String? searchText})? openLeftPaneTab;
   final DafSelectionController? Function()? currentSelection;
+  final Future<List<DafTextSource>> Function()? verifiedSources;
 
   String? _text;
   DafBookSelection? _exact;
@@ -457,15 +466,27 @@ class DafSelectionActions implements DafSelectionHost {
   }
 
   /// מונע מהתפריט ומקיצורים לפעול על טקסט של בחירה קודמת.
-  Future<bool> flush(DafSelectionController selection) async {
+  Future<bool> flush(
+    DafSelectionController selection, {
+    bool verifyCaret = false,
+  }) async {
     final key = _keyOf(selection);
     if (!_isCurrent(selection, key)) return false;
     if (selection.hasSelection && _checkedSelection == key) return true;
     _report(null, null);
-    await selectionChanged(
-      selection,
-      selection.selectedSourcesNow() ?? const [],
-    );
+    final verify = verifiedSources;
+    List<DafTextSource> sources = const [];
+    if (verify == null) {
+      sources = selection.selectedSourcesNow() ?? const [];
+    } else if (selection.hasSelection || verifyCaret) {
+      try {
+        sources = await verify();
+      } catch (_) {
+        // בלי זהות מאומתת אין פסקת מקור לפעולה.
+      }
+      if (!_isCurrent(selection, key)) return false;
+    }
+    await selectionChanged(selection, sources);
     return _isCurrent(selection, key);
   }
 
@@ -703,10 +724,10 @@ class DafSelectionActions implements DafSelectionHost {
   }
 
   /// קיצורי "העתק עם..." של הלשונית (DynamicShortcutDispatcher).
-  void handleDynamicCopy(
+  Future<void> handleDynamicCopy(
     DynamicCopyRequest request,
     DafSelectionController? selection,
-  ) {
+  ) async {
     switch (request.kind) {
       case DynamicShortcutKind.copySelectionWith:
         if (selection != null) {
@@ -719,6 +740,9 @@ class DafSelectionActions implements DafSelectionHost {
           );
         }
       case DynamicShortcutKind.copyParagraphWith:
+        if (selection == null || !await flush(selection, verifyCaret: true)) {
+          return;
+        }
         final state = _state;
         if (state == null) return;
         final line = dafBookLines(

@@ -49,7 +49,7 @@ void openContextMenuWithin(BuildContext context, Offset globalPosition) {
 class AppContextMenuRegion extends StatefulWidget {
   final Widget child;
   final List<AppContextMenuEntry> Function(BuildContext, Offset) menuBuilder;
-  final Future<bool> Function()? prepareMenu;
+  final Future<bool> Function(Offset)? prepareMenu;
   final Map<String, GlobalKey>? menuItemKeysByLabel;
   final GestureTapDownCallback? onSecondaryTapDown;
   final VoidCallback? onHoverEnter;

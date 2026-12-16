@@ -33,7 +33,7 @@ class ContextMenuRegion extends StatefulWidget {
   final VoidCallback? onMenuClosed;
   final Widget child;
   final List<AppContextMenuEntry> Function(BuildContext, Offset) menuBuilder;
-  final Future<bool> Function()? prepareMenu;
+  final Future<bool> Function(Offset)? prepareMenu;
   final Map<String, GlobalKey>? menuItemKeysByLabel;
 
   final GestureTapDownCallback? onSecondaryTapDown;
@@ -452,7 +452,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
       _pendingMenu = (region: this, trigger: trigger);
       final bool ready;
       try {
-        ready = await prepare();
+        ready = await prepare(globalPosition);
       } finally {
         if (request == _openRequest) _pendingMenu = null;
       }

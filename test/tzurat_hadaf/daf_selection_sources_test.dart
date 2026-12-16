@@ -85,7 +85,7 @@ void main() {
     selection,
     (i) async => pages[i],
     coverage,
-    mark: mark,
+    pointer: mark,
     resolve: (_) async => BookProtection.none,
     getRef: (_, _) async => 'same ref',
   );
@@ -115,6 +115,25 @@ void main() {
     );
     selection.begin(0, 0, 7);
     expect((await selected(selection, [p], coverage)).single.bookId, 2);
+    final underPointer = await coveredDafSelectionSources(
+      selection,
+      (_) async => p,
+      coverage,
+      pointer: (
+        0,
+        const DafHit(
+          element: 0,
+          run: 0,
+          offset: 6,
+          runOffset: 6,
+          isMark: false,
+          isOverText: true,
+        ),
+      ),
+      resolve: (_) async => BookProtection.none,
+      getRef: (_, _) async => 'same ref',
+    );
+    expect(underPointer.single.bookId, 1);
     selection.begin(0, 0, 1);
     expect((await selected(selection, [p], coverage)).single.bookId, 1);
     selection.extend(0, 0, 10);

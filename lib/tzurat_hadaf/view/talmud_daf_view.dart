@@ -402,7 +402,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   double? _restoreScale;
   DafTextSource? _tapMarkSource;
   (int, DafHit)? _tapMarkHit, _menuMark;
-  int _sourceRevision = 0;
+  int _sourceRevision = 0, _menuRequest = 0;
+  DafMenuTarget? _preparedMenuTarget;
   String? _reportedPages;
   Size _viewport = Size.zero;
   double? _lastAspect, _continuousBaseAspect;
@@ -553,7 +554,11 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       loader: (i) async => cache().peek(i)?.page ?? await load(i),
     )..addListener(_selectionChanged);
     widget.commands?.attachSelection(selection);
-    widget.commands?.verifiedSources = () => _selectedSources(mark: _menuMark);
+    widget.commands?.verifiedSources = () => _selectedSources(
+      pointer: selection.hasSelection || selection.anchor == null
+          ? null
+          : _menuMark,
+    );
     _loadTokens[selection] = token;
     return selection;
   }
@@ -716,7 +721,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     });
   }
 
-  Future<List<DafTextSource>> _selectedSources({(int, DafHit)? mark}) {
+  Future<List<DafTextSource>> _selectedSources({(int, DafHit)? pointer}) {
     if (!widget.requireCoveredSources) return selection.selectedSources();
     final source = _ready.source;
     final coverage = source is DafSourceIndexedPages
@@ -729,7 +734,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       selection,
       fixedPageSnapshotLoader(source, _ready.pages),
       coverage,
-      mark: mark,
+      pointer: pointer,
     );
   }
 
@@ -1417,7 +1422,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final loaded = _cache.peek(page)?.page;
     final stream = loaded?.elements[hit.element].selectionStream;
     if (stream != null) _lastStream = (page: page, stream: stream);
-    _tapMarkHit = hit.isMark ? h : null;
+    _menuMark = _tapMarkHit = hit.isMark ? h : null;
     _tapMarkSource =
         !widget.requireCoveredSources && hit.isMark && loaded != null
         ? dafMarkSegmentSource(loaded, hit)
@@ -1483,7 +1488,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
     final markHit = widget.requireCoveredSources ? _tapMarkHit : null;
     unawaited(
-      _selectedSources(mark: markHit).then(
+      _selectedSources(pointer: markHit).then(
         (sources) {
           if (mounted && revision == _sourceRevision) {
             tap(sources, isMark: markHit != null);
@@ -1502,8 +1507,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     );
   }
 
-  DafMenuTarget _menuTarget(Offset global) {
-    final found = _hit(global);
+  DafMenuTarget _menuTarget((int, DafHit)? found) {
     final page = found == null ? null : _cache.peek(found.$1);
     if (found == null || page == null) {
       return (
@@ -1537,6 +1541,45 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     );
   }
 
+  Future<bool> _prepareMenu(DafSelectionHost host, Offset position) async {
+    final request = ++_menuRequest;
+    final pointer = _hit(position);
+    final target = _menuTarget(pointer);
+    final revision = _sourceRevision;
+    final ready = await host.prepareContextMenu(target.selection);
+    if (!ready ||
+        !mounted ||
+        request != _menuRequest ||
+        revision != _sourceRevision ||
+        !identical(selection, target.selection)) {
+      return false;
+    }
+    var sources = target.sources;
+    if (widget.requireCoveredSources) {
+      sources = const [];
+      if (pointer != null && (pointer.$2.isOverText || pointer.$2.isMark)) {
+        try {
+          sources = await _selectedSources(pointer: pointer);
+        } catch (_) {
+          // תפריט כללי נשאר זמין גם כשאין מקור מאומת לנקודה.
+        }
+      }
+    }
+    if (!mounted ||
+        request != _menuRequest ||
+        revision != _sourceRevision ||
+        !identical(selection, target.selection)) {
+      return false;
+    }
+    _preparedMenuTarget = (
+      selection: target.selection,
+      sources: sources,
+      word: target.word,
+      sourceWord: sources.isEmpty ? null : target.sourceWord,
+    );
+    return true;
+  }
+
   Widget _menuArea(Widget scene) {
     final host = widget.selectionHost;
     final area = ValueListenableBuilder<bool>(
@@ -1554,13 +1597,14 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     return AppContextMenuRegion(
       key: _menuRegion,
       openOnLongPress: false,
-      prepareMenu: () async {
-        final target = selection;
-        return await host.prepareContextMenu(target) &&
-            identical(selection, target);
+      prepareMenu: (position) => _prepareMenu(host, position),
+      menuBuilder: (context, position) {
+        final target = _preparedMenuTarget;
+        _preparedMenuTarget = null;
+        return target == null
+            ? const []
+            : host.contextMenu(context, position, target);
       },
-      menuBuilder: (context, position) =>
-          host.contextMenu(context, position, _menuTarget(position)),
       child: area,
     );
   }
@@ -1568,9 +1612,14 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   void _onTapUp(TapUpDetails details) {
     final hit = _hit(details.globalPosition);
     final page = hit == null ? null : _cache.peek(hit.$1);
-    if (hit != null &&
+    if (!selection.hasSelection &&
+        hit != null &&
+        hit.$2.isOverText &&
+        !hit.$2.isMark &&
         page != null &&
         (widget.highlights?.tapped(page.page, hit.$2) ?? false)) {
+      _sourceTimer?.cancel();
+      ++_sourceRevision;
       return;
     }
     if (details.kind == PointerDeviceKind.touch) {

@@ -209,6 +209,8 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         onSelectedTextChanged: widget.onSelectedTextChanged,
         openLeftPaneTab: widget.openLeftPaneTab,
         currentSelection: () => _commands.selection,
+        verifiedSources: () async =>
+            await _commands.verifiedSources?.call() ?? const [],
       );
       _commands.attachSelectionPrint(_printSelection);
       _commands.flushSelection = () async {
@@ -294,11 +296,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     final request = notifier?.value;
     if (request == null || _actions == null) return;
     notifier!.value = null;
-    final selection = _commands.selection;
-    if (selection != null && !selection.hasSelection) {
-      unawaited(_actions!.flush(selection));
-    }
-    _actions!.handleDynamicCopy(request, selection);
+    unawaited(_actions!.handleDynamicCopy(request, _commands.selection));
   }
 
   void _openRequestedSidebarTab() {
