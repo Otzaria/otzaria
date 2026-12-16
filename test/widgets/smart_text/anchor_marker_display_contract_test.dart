@@ -69,6 +69,7 @@ Future<void> _pumpSmart(
   RenderSettings settings = _settings,
   double width = 600,
   RenderMode renderMode = RenderMode.column,
+  void Function(String)? onAnchorTap,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -83,7 +84,7 @@ Future<void> _pumpSmart(
               child: SmartTextWidget(
                 text: html,
                 settings: settings,
-                onAnchorTap: (_) {},
+                onAnchorTap: onAnchorTap ?? (_) {},
                 renderMode: renderMode,
               ),
             ),
@@ -100,6 +101,7 @@ Future<void> _pumpContinuous(
   List<String> rawLines, {
   ThemeData? theme,
   double width = 600,
+  ContinuousReadingUrlTap? onTapUrl,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -125,7 +127,7 @@ Future<void> _pumpContinuous(
                     ),
                 ],
                 baseStyle: _base,
-                onTapUrl: (_) async => true,
+                onTapUrl: onTapUrl ?? (_) async => true,
                 linkStyle: _linkStyle,
                 anchorActiveBackground: const Color(0xFFFFE082),
               ),
@@ -255,6 +257,41 @@ void main() {
         );
       },
     );
+
+    testWidgets('ציונים זהים באותו עוגן מפנים ליעדים נפרדים', (tester) async {
+      final raw = _inject('לפני יעד', [
+        _point('חוות דעת חדושים', 5),
+        _point('כרתי על שולחן ערוך יורה דעה', 5),
+      ]);
+      for (final continuous in [false, true]) {
+        final tapped = <String>[];
+        if (continuous) {
+          await _pumpContinuous(
+            tester,
+            [raw],
+            onTapUrl: (url) async {
+              tapped.add(url);
+              return true;
+            },
+          );
+        } else {
+          await _pumpSmart(tester, raw, onAnchorTap: tapped.add);
+        }
+        final overlay = tester.renderObject<RenderRaisedMarkerOverlay>(
+          find.byType(RaisedMarkerOverlay),
+        );
+        final placements = overlay.debugPlacements();
+        expect(placements.map((p) => p.text), ['[א]', '[א]']);
+        for (final placement in placements) {
+          await tester.tapAt(overlay.localToGlobal(placement.paintRect.center));
+          await tester.pumpAndSettle();
+        }
+        expect(tapped, [
+          'otzaria://anchor?ref=0_0',
+          'otzaria://anchor?ref=0_1',
+        ]);
+      }
+    });
 
     testWidgets(
       '33dc380: ציטוט לינקר בגופן הטקסט הסובב ובלי וריאנט, בשני המסלולים (issue #2075)',
