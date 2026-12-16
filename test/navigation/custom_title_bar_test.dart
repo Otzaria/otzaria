@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_tab_info.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
@@ -80,6 +81,9 @@ class _ControlledSearchBloc extends SearchBloc {
 }
 
 class _NewTabRegistryRepo extends Fake implements PluginRegistryRepository {
+  @override
+  Future<InstalledPlugin?> getPlugin(String id) async => null;
+
   @override
   Future<String?> getNewTabPageOwner() async =>
       PluginNewTabPageRegistry.instance.activePluginId;

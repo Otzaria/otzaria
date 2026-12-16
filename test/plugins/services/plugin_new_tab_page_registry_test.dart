@@ -1,11 +1,16 @@
 import 'dart:async';
+
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 
 class _OwnerRepository extends Fake implements PluginRegistryRepository {
+  @override
+  Future<InstalledPlugin?> getPlugin(String id) async => null;
+
   final owner = Completer<String?>();
   @override
   Future<String?> getNewTabPageOwner() => owner.future;

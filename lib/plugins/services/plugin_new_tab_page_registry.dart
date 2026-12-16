@@ -5,6 +5,7 @@ import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 
 /// בעלות התוסף על '+' שורדת סגירת WebView; מתחרה אינו ממתין להשתלטות עתידית.
 class PluginNewTabPageRegistry extends ChangeNotifier {
+  static const namespace = 'plugin.new_tab_page';
   static final PluginNewTabPageRegistry instance = PluginNewTabPageRegistry._();
   PluginNewTabPageRegistry._() : _repository = PluginRegistryRepository();
   @visibleForTesting
@@ -46,14 +47,34 @@ class PluginNewTabPageRegistry extends ChangeNotifier {
   Future<void> open({AppWindowKeys? windowKeys, int? viewId}) async {
     final owner = windowKeys ?? AppWindowKeys.current;
     if (activePluginId == null) return;
-    final pluginId = await (repositoryForTesting ?? _repository)
-        .getNewTabPageOwner();
+    final repository = repositoryForTesting ?? _repository;
+    final pluginId = await repository.getNewTabPageOwner();
     if (pluginId == null) {
       final current = activePluginId;
       if (current != null) remove(current);
       return;
     }
     selectOwner(pluginId);
+    final plugin = await repository.getPlugin(pluginId);
+    final newTab =
+        plugin?.manifest.allowMultipleInstances == true &&
+        await repository.getKV(pluginId, namespace, 'newTab') == 'true';
+    if (activePluginId != pluginId) return;
+    if (newTab) {
+      PluginPageLauncher.instance.openInNewTab(
+        pluginId,
+        atEnd: true,
+        events: const [
+          (
+            topic: 'plugin.page_opened',
+            payload: {'source': 'newTabButton', 'newTabCreated': true},
+          ),
+        ],
+        windowKeys: owner,
+        viewId: viewId,
+      );
+      return;
+    }
     PluginPageLauncher.instance.open(
       pluginId,
       topic: 'plugin.page_opened',

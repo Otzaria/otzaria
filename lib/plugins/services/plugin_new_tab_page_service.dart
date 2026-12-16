@@ -36,6 +36,7 @@ class PluginNewTabPageService {
   Future<bool> request(
     String pluginId,
     PluginRegistryRepository repository, {
+    bool? newTab,
     required void Function(String ownerId) onConflict,
   }) => _serialize(() async {
     if (!await _authorized(pluginId, repository)) return false;
@@ -54,7 +55,17 @@ class PluginNewTabPageService {
       allowPreviouslyDenied: false,
       expectedOwner: owner,
     );
-    if (granted) return true;
+    if (granted) {
+      if (newTab != null) {
+        await repository.setKV(
+          pluginId,
+          PluginNewTabPageRegistry.namespace,
+          'newTab',
+          newTab.toString(),
+        );
+      }
+      return true;
+    }
     final currentOwner = await ownerId(repository);
     if (currentOwner != null &&
         currentOwner != pluginId &&

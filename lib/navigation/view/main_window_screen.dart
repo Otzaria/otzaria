@@ -748,6 +748,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _windowKeys,
       _openPluginInstance,
       titledOpener: _openPluginInstance,
+      endOpener: (id) => mounted
+          ? openPluginToolInstanceById(context, id, insertAdjacent: false)
+          : null,
       hasOpenTab: _hasOpenPluginTab,
       hasOpenInstance: (key) =>
           mounted &&

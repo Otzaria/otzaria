@@ -3,15 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_service.dart';
+import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/view/plugin_new_tab_page_choice.dart';
 
-InstalledPlugin _plugin(String id) => InstalledPlugin(
+InstalledPlugin _plugin(String id, {bool multi = false}) => InstalledPlugin(
   pluginId: id,
   name: id == 'a' ? 'ראשון' : 'שני',
   version: '1.0.0',
@@ -28,6 +30,9 @@ InstalledPlugin _plugin(String id) => InstalledPlugin(
     'version': '1.0.0',
     'entrypoint': 'index.html',
     'permissions': ['navigation.write'],
+    'contributes': {
+      'toolTab': {'allowMultipleInstances': multi},
+    },
   }),
 );
 
@@ -39,6 +44,21 @@ class _Repository extends Fake implements PluginRegistryRepository {
   };
   Future<void>? beforeGrant;
   var grantStarted = Completer<void>();
+  final storage = <(String, String, String), String>{};
+
+  @override
+  Future<String?> getKV(String id, String namespace, String key) async =>
+      storage[(id, namespace, key)];
+
+  @override
+  Future<void> setKV(
+    String id,
+    String namespace,
+    String key,
+    String valueJson,
+  ) async {
+    storage[(id, namespace, key)] = valueJson;
+  }
 
   @override
   Future<InstalledPlugin?> getPlugin(String id) async => plugins[id];
@@ -115,6 +135,97 @@ void main() {
   });
   Future<bool> request(String id) =>
       service.request(id, repo, onConflict: conflicts.add);
+
+  group('פתיחה מהפלוס', () {
+    final launcher = PluginPageLauncher.instance;
+    late AppWindowKeys keys;
+    late PluginNewTabPageRegistry local;
+    final opened = <String>[];
+    var hasTab = true;
+    var refuse = false;
+
+    String? adjacent(String id) => fail('unexpected adjacent tab');
+
+    setUp(() {
+      repo.plugins['a'] = _plugin('a', multi: true);
+      local = PluginNewTabPageRegistry.forTesting(repo);
+      keys = AppWindowKeys();
+      opened.clear();
+      hasTab = true;
+      refuse = false;
+      launcher.register(keys, opened.add);
+      launcher.registerInstanceOpener(
+        keys,
+        adjacent,
+        hasOpenTab: (_) => hasTab,
+        endOpener: (id) {
+          opened.add('end:$id');
+          return refuse ? null : 'new-${opened.length}';
+        },
+      );
+    });
+
+    tearDown(() {
+      launcher.unregisterInstanceOpener(keys, adjacent);
+      launcher.unregister(keys, opened.add);
+      launcher.forgetWindow(42);
+      local.dispose();
+    });
+
+    Future<void> press() => local.open(windowKeys: keys, viewId: 42);
+
+    Future<void> register(bool newTab) async {
+      expect(
+        await service.request(
+          'a',
+          repo,
+          newTab: newTab,
+          onConflict: conflicts.add,
+        ),
+        isTrue,
+      );
+      await PluginNewTabPageService(registry: local).syncOwner(repo);
+    }
+
+    test('כל לחיצה פותחת ישירות בסוף החלון גם אחרי שחזור הבעלות', () async {
+      await register(true);
+      await press();
+      await press();
+      expect(opened, ['end:a', 'end:a']);
+      expect(launcher.hasPendingFor('a', instanceId: 'new-1'), isTrue);
+      expect(launcher.hasPendingFor('a', instanceId: 'new-2'), isTrue);
+      expect(launcher.hasPendingFor('a', instanceId: 'old'), isFalse);
+    });
+
+    test('בדחייה לא חוזרים למופע הקיים ולא משאירים אירוע ממתין', () async {
+      await register(true);
+      refuse = true;
+      await press();
+      expect(opened, ['end:a']);
+      expect(launcher.hasPendingFor('a'), isFalse);
+    });
+
+    test('ללא כרטיסייה נפתח מופע ראשי אחד וכיבוי משאיר אותו כיעד', () async {
+      await register(true);
+      hasTab = false;
+      await press();
+      expect(opened, ['a']);
+      hasTab = true;
+      await register(false);
+      await press();
+      expect(opened, ['a', 'a']);
+    });
+
+    test('רישום ישן ומניפסט של מופע יחיד שומרים על פתיחה רגילה', () async {
+      await request('a');
+      await PluginNewTabPageService(registry: local).syncOwner(repo);
+      await press();
+      await register(true);
+      repo.plugins['a'] = _plugin('a');
+      await press();
+      expect(opened, ['a', 'a']);
+    });
+  });
 
   test('הבעלים הראשון נשמר ורישום חוזר אינו משנה את הממשק', () async {
     var notifications = 0;
