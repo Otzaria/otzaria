@@ -2141,7 +2141,9 @@ class FindRefRepository {
       remainingByHit[hit] = _getRemainingTokens(
         queryTokens,
         hit.titleTokens,
-        stripLeadingTokensCount: hit.matchRank >= 3 ? phraseTokenCount : 0,
+        stripLeadingTokensCount: hit.matchRank >= 3
+            ? _aliasPhraseLength(hit, queryTokens, phraseTokenCount)
+            : 0,
         prefixMatchTokensCount: hit.matchRank >= 3 ? 0 : phraseTokenCount,
       );
     }
@@ -2273,6 +2275,26 @@ class FindRefRepository {
     return await _awaitCurrent(_enrichWithPaths(ranked));
   }
 
+  /// כינוי שמכיל את המילה שזוהתה ("חידושי רבי עקיבא איגר על השס" ל"עקיבא"):
+  /// המילים שממשיכות אותה בכינוי ("איגר") הן שם הספר ולא מיקום בתוכו.
+  static int _aliasPhraseLength(
+    ReferenceBookHit hit,
+    List<String> queryTokens,
+    int phraseTokenCount,
+  ) {
+    final term = hit.matchedTerm;
+    if (hit.matchRank != 5 || term == null) return phraseTokenCount;
+    final words = ' ${bookNameMatchForm(term)} ';
+    var length = phraseTokenCount;
+    while (length < queryTokens.length &&
+        words.contains(
+          ' ${bookNameMatchForm(queryTokens.take(length + 1).join(' '))} ',
+        )) {
+      length++;
+    }
+    return length;
+  }
+
   /// תקרה על חיפושי ה-TOC היקרים (שאילתת DB / outline לכל ספר). ה-limit הגבוה
   /// מאפשר לטוקן ראשון רחב ("ראש") להתאים מאות ספרים; ה-suppress מסנן את רובם
   /// בחינם, אך כשאין טוקן-ספר הבא (אין suppress) התקרה מונעת הצפת שאילתות.
@@ -2381,8 +2403,9 @@ class FindRefRepository {
 
   static const _tocVolumesPerWork = 10;
 
-  /// חיבור שתופס מעל עשר משבצות מפנה אחת לחיבור שטרם נבדק באיכות התאמה דומה.
-  /// רק כשהשאילתה מציינת את החיבור עצמו — לא מילה שמופיעה רק בשם הכרך ("שבת").
+  /// חיבור שתופס מעל עשר משבצות מפנה משבצת לכל חיבור שטרם נבדק באיכות התאמה
+  /// דומה, עד שנשארות לו עשר. רק כשהשאילתה מציינת את החיבור עצמו — לא מילה
+  /// שמופיעה רק בשם הכרך ("שבת").
   static Set<int> _giveOtherWorksTocSlots(
     List<ReferenceBookHit> hits,
     Map<ReferenceBookHit, int> coverage,
@@ -2419,7 +2442,6 @@ class FindRefRepository {
     if (donors.isEmpty) return const {};
 
     final promoted = <int>{};
-    final donatingWorks = {for (final slot in donors) works[slot]};
     for (final i in waiting) {
       final hit = hits[i];
       if (hit.bookId <= 0 || hit.fileType == 'pdf') continue;
@@ -2431,20 +2453,19 @@ class FindRefRepository {
       for (final slot in donors) {
         final donor = works[slot];
         final current = hits[selected[slot]];
-        if (donatingWorks.contains(donor) &&
-            volumes[donor]!.length > largest &&
+        if (volumes[donor]!.length > largest &&
             coverage[current] == coverage[hit] &&
-            current.rankOrder >= hit.rankOrder) {
+            (coverage[hit]! >= 2 || current.rankOrder >= hit.rankOrder)) {
           replacement = slot;
           largest = volumes[donor]!.length;
         }
       }
       if (replacement == null) continue;
-      donatingWorks.remove(works[replacement]);
+      donors.remove(replacement);
+      volumes[works[replacement]]!.remove(hits[selected[replacement]].bookId);
       selected[replacement] = i;
       promoted.add(i);
       volumes[work] = {hit.bookId};
-      if (donatingWorks.isEmpty) break;
     }
     return promoted;
   }
