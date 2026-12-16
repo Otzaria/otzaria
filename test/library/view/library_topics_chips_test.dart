@@ -72,6 +72,7 @@ Future<StreamController<LibraryState>> _pump(
   WidgetTester tester,
   LibraryState state, {
   double width = 1200,
+  double textScale = 1,
 }) async {
   final states = StreamController<LibraryState>.broadcast();
   final libraryBloc = _MockLibraryBloc();
@@ -117,8 +118,12 @@ Future<StreamController<LibraryState>> _pump(
         compactMenuMode: false,
       ),
       locale: const Locale('he', 'IL'),
-      builder: (context, child) =>
-          Directionality(textDirection: TextDirection.rtl, child: child!),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(textScale),
+        ),
+        child: Directionality(textDirection: TextDirection.rtl, child: child!),
+      ),
       home: MultiProvider(
         providers: [
           Provider<FocusRepository>.value(value: FocusRepository()),
@@ -443,6 +448,46 @@ void main() {
     }
     tester.takeException();
   });
+
+  testWidgets(
+    'ברוחב 360 וטקסט מוגדל שתי קבוצות הסינון נשארות גלויות ונגישות (#6893)',
+    (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, _turResults(), width: 360, textScale: 1.3);
+
+      final match = find.byType(FilterChipsSelector<LibraryMatchFilter>);
+      final topics = find.byType(FilterChipsSelector<String>);
+      final matchRect = tester.getRect(match);
+      final topicsRect = tester.getRect(topics);
+      expect(matchRect.left, greaterThanOrEqualTo(0));
+      expect(matchRect.right, lessThanOrEqualTo(360));
+      expect(topicsRect.left, greaterThanOrEqualTo(0));
+      expect(topicsRect.right, lessThanOrEqualTo(360));
+      expect(topicsRect.top, greaterThanOrEqualTo(matchRect.bottom));
+      expect(tester.getSize(find.byType(VerticalDivider)), Size.zero);
+
+      for (final label in ['שם הספר (1)', 'מחבר (2)', 'ראשונים', 'אחרונים']) {
+        final text = find.text(label);
+        expect(text, findsOneWidget, reason: label);
+        expect(
+          tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+          isFalse,
+          reason: label,
+        );
+        final node = tester.getSemantics(text);
+        expect(node.hasFlag(SemanticsFlag.isButton), isTrue, reason: label);
+        expect(
+          node.getSemanticsData().hasAction(SemanticsAction.tap),
+          isTrue,
+          reason: label,
+        );
+      }
+      semantics.dispose();
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('בשורה אחת אף קבוצה לא נשברת לשתי שורות, בכל רוחב (#6893)', (
     tester,

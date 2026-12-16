@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 
 /// שני סינוני האיתור (סוג ההתאמה והנושאים) בשורה אחת עם קו מפריד ביניהם
 /// (#6893). כשהשורה לא נכנסת ברוחב, הקבוצה השנייה יורדת לשורה משלה, בלי קו
@@ -17,8 +18,8 @@ class LibraryFilterGroupsRow extends MultiChildRenderObjectWidget {
            const VerticalDivider(
              width: 1,
              thickness: 1,
-             indent: 8,
-             endIndent: 8,
+             indent: AppTokens.spaceSM,
+             endIndent: AppTokens.spaceSM,
            ),
            second,
          ],
