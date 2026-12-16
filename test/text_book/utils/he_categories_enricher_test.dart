@@ -117,11 +117,15 @@ void main() {
     });
 
     test('heCategories קיים אך author חסר: המחבר מושלם מה-DB', () async {
+      // קטגוריה נוספת, כדי שמזהה הקטגוריה לא יהיה שווה למזהה הספר.
+      await seforimRepo.insertCategory(
+        const migration_models.Category(title: 'ראשונים'),
+      );
       final rootId = await seforimRepo.insertCategory(
         const migration_models.Category(title: 'אחרונים'),
       );
       final sourceId = await seforimRepo.insertSource('test-src', -1);
-      await seforimRepo.insertBook(
+      final bookId = await seforimRepo.insertBook(
         migration_models.Book(
           categoryId: rootId,
           sourceId: sourceId,
@@ -143,7 +147,7 @@ void main() {
       // heCategories לא נדרס — מושלמים רק המחבר וה-id.
       expect(result.heCategories, isNull);
       expect(result.author, 'יוסף בן מאיר תאומים');
-      expect(result.resolvedId, isNotNull);
+      expect(result.resolvedId, bookId);
     });
 
     test('מחזיר heCategories מהיררכיית קטגוריות ב-seforim.db', () async {
