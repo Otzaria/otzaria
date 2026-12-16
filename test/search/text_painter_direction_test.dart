@@ -24,10 +24,6 @@ Future<void> main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('TextPainter.textDirection - רגרסיה', () {
-    // רגרסיה: TextPainter בלי textDirection זורק StateError בסביבת RTL
-    // תוקן: הוספת textDirection: TextDirection.rtl לכל TextPainter שמשמש
-    // למדידת רוחב/שורות בתוך full_text_settings_widgets.dart ו-full_text_facet_filtering.dart
-
     group('SearchTermsDisplay', () {
       late _StubSearchBloc searchBloc;
       late SearchingTab tab;
