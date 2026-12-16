@@ -9,9 +9,11 @@
 ///   - [kItalicQuoteClass] — כל השאר (מובאה, מילה מובלטת): צבע מעומעם.
 /// - ירוק בוהק (למשל שמות בניינים ב'מכלול') — חום־בהיר שקט.
 ///
-/// הסימון נעשה בסוף העיבוד, אחרי הדגשת החיפוש, כדי שמיפוי המקומות של ההדגשה
-/// לא ישתנה.
+/// הסימון נעשה בווידג'ט התצוגה ולא ב-`processText`: הפלט של `processText`
+/// משמש גם העתקה, הערות אישיות ותוספים, ושם ה-HTML צריך להישאר כמו שהוא.
 library;
+
+import 'dart:collection';
 
 const String kItalicBoldClass = 'it-b';
 const String kItalicParClass = 'it-par';
@@ -43,7 +45,23 @@ final RegExp _greenAttr = RegExp(
 );
 
 /// כל ההתאמות של גוף הספר לתצוגה, בשורה אחת.
-String applyBodyDisplay(String html) => softenGreen(markItalicRoles(html));
+///
+/// נקרא בכל build של שורה נראית, ולכן התוצאה נשמרת במטמון חסום.
+String applyBodyDisplay(String html) {
+  final cached = _displayCache.remove(html);
+  if (cached != null) return _displayCache[html] = cached;
+  final result = softenGreen(markItalicRoles(html));
+  if (identical(result, html)) return html;
+  _displayCache[html] = result;
+  if (_displayCache.length > _displayCacheMaxLines) {
+    _displayCache.remove(_displayCache.keys.first);
+  }
+  return result;
+}
+
+final LinkedHashMap<String, String> _displayCache =
+    LinkedHashMap<String, String>();
+const int _displayCacheMaxLines = 256;
 
 /// מחליף ירוק בוהק (`color: green`, `color="green"`) בחום־בהיר.
 String softenGreen(String html) {

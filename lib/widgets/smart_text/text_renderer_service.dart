@@ -7,7 +7,6 @@ import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/utils/text/numeral_formats.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria/widgets/smart_text/book_body_display.dart';
 import 'package:otzaria/widgets/smart_text/line_direction.dart';
 import 'package:otzaria/widgets/smart_text/raised_markers.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
@@ -141,11 +140,7 @@ class TextRendererService {
       processed = utils.formatTextWithParentheses(processed);
     }
 
-    // עיצוב גוף הספר (נטוי לפי תפקיד, ירוק בוהק): אחרי ההדגשה, כדי שמיפוי
-    // המקומות שלה לא ישתנה.
-    return applyBodyDisplay(
-      settings.sourceHighlight?.apply(processed) ?? processed,
-    );
+    return settings.sourceHighlight?.apply(processed) ?? processed;
   }
 
   static String _highlight(

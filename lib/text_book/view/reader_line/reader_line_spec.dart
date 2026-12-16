@@ -22,6 +22,7 @@ import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/utils/file/markdown_to_otzaria.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
+import 'package:otzaria/widgets/smart_text/book_body_display.dart';
 import 'package:otzaria/widgets/smart_text/long_line_chunks.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 
@@ -363,7 +364,7 @@ ContinuousReadingParagraphLine readerParagraphLine(
         ),
     ];
   }
-  html = html.trim();
+  html = applyBodyDisplay(html.trim());
   return ContinuousReadingParagraphLine(
     lineIndex: spec.lineIndex,
     htmlText: html,

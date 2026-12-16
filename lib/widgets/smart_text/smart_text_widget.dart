@@ -15,6 +15,7 @@ import 'package:otzaria/theme/search_highlight_css.dart';
 import 'package:otzaria/utils/file/markdown_to_otzaria.dart';
 import 'package:otzaria/utils/text/html_link_handler.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
+import 'package:otzaria/widgets/smart_text/book_body_display.dart';
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_text.dart';
@@ -211,6 +212,9 @@ class SmartTextWidget extends StatelessWidget {
       processedHtml = rendering.html;
       frameRanges = rendering.ranges;
     }
+    // עיצוב גוף הספר — בתצוגה בלבד, אחרי סנכרון התוכן לתוספים: העתקה, הערות
+    // ועורך התיקונים מקבלים את ה-HTML בלי הסימון.
+    processedHtml = applyBodyDisplay(processedHtml);
     // צבעי ההדגשה נפתרים לפני חילוץ הסימונים המורמים, כדי שהדגשה בתוך
     // sup תצויר גם בשכבה המורמת.
     late final colorScheme = Theme.of(context).colorScheme;
