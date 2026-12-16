@@ -446,6 +446,7 @@ void main() {
       Future<String?> Function()? readClipboard,
     }) {
       return PluginWebViewPermissionGate.readClipboardText(
+        isMainFrame: true,
         plugin: _plugin(permissions: manifest),
         registry: registry ?? _FakeRegistry(),
         askUser: asker.call,
@@ -463,6 +464,7 @@ void main() {
       final events = <String>[];
       final answer = Completer<bool>();
       final result = PluginWebViewPermissionGate.readClipboardText(
+        isMainFrame: true,
         plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
         registry: _FakeRegistry(),
         askUser: (plugin, permission) {
@@ -547,6 +549,33 @@ void main() {
         ),
         {'ok': false},
       );
+    });
+
+    // ב-Windows ה-bridge מוזרק גם ל-iframe (pluginScriptsForMainFrameOnly
+    // כבוי), ותוכן צד ג' בתוך התוסף יכול לקרוא ל-handler ישירות.
+    test('iframe — נדחה בלי שאלה ובלי קריאה, גם כשההרשאה ניתנה', () async {
+      for (final grants in [
+        const <String, bool>{},
+        const {pluginClipboardReadPermission: true},
+      ]) {
+        final asker = _Asker(true);
+        var read = false;
+        expect(
+          await PluginWebViewPermissionGate.readClipboardText(
+            isMainFrame: false,
+            plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
+            registry: _FakeRegistry(grants: grants),
+            askUser: asker.call,
+            readClipboard: () async {
+              read = true;
+              return 'סיסמה';
+            },
+          ),
+          {'ok': false},
+        );
+        expect(asker.asked, isEmpty);
+        expect(read, isFalse);
+      }
     });
 
     test('לוח בלי טקסט — מחרוזת ריקה, כמו readText() של הדפדפן', () async {

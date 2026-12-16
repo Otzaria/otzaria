@@ -48,7 +48,8 @@ const String _clipboardReadJs = r'''
 /// הסקריפטים שמעבירים את `readText()` של דף התוסף דרך המארח.
 ///
 /// Windows בלבד: שם נמדד שהקריאה שפתחה את הדיאלוג מקבלת "" (בדיקה 16.12).
-/// למסגרת הראשית בלבד, כי ה-bridge של flutter_inappwebview קיים רק בה.
+/// למסגרת הראשית בלבד: ב-iframe נשאר המסלול של הדפדפן, ו-iframe שקורא
+/// ל-handler ישירות נדחה במארח ([PluginWebViewPermissionGate.readClipboardText]).
 List<UserScript> buildPluginClipboardReadScripts(TargetPlatform platform) {
   if (platform != TargetPlatform.windows) return const [];
   return [

@@ -878,12 +878,14 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
           );
           controller.addJavaScriptHandler(
             handlerName: pluginClipboardReadTextHandler,
-            callback: (_) => PluginWebViewPermissionGate.readClipboardText(
-              plugin: widget.plugin,
-              registry: pluginRegistryRepository,
-              askUser: _askRuntimePermission,
-              returnFocus: _returnKeyboardFocus,
-            ),
+            callback: (JavaScriptHandlerFunctionData data) =>
+                PluginWebViewPermissionGate.readClipboardText(
+                  isMainFrame: data.isMainFrame,
+                  plugin: widget.plugin,
+                  registry: pluginRegistryRepository,
+                  askUser: _askRuntimePermission,
+                  returnFocus: _returnKeyboardFocus,
+                ),
           );
           controller.addJavaScriptHandler(
             handlerName: 'otzaria_host_shortcut',

@@ -99,15 +99,25 @@ class PluginWebViewPermissionGate {
   /// `PermissionRequested` היא חד-פעמית. כאן הטקסט נקרא ב-Flutter, כך שהקריאה
   /// שפתחה את הדיאלוג מקבלת אותו בכל זמן אישור.
   ///
+  /// ב-Windows ה-bridge של flutter_inappwebview מוזרק גם ל-iframe, כך שתוכן
+  /// צד ג' שהתוסף מטמיע יכול לקרוא ל-handler. הוא לא יקרא את הלוח בשם התוסף:
+  /// קריאה שלא מהמסגרת הראשית ([isMainFrame] כפי שה-WebView מדווח) נדחית
+  /// בלי שאלה.
+  ///
   /// מחזיר `{'ok': true, 'text': …}`, או `{'ok': false}` כשהקריאה לא הותרה או
   /// נכשלה. אינה זורקת.
   static Future<Map<String, Object?>> readClipboardText({
+    required bool isMainFrame,
     required InstalledPlugin plugin,
     required PluginRegistryRepository registry,
     PluginPermissionAsker? askUser,
     Future<void> Function()? returnFocus,
     Future<String?> Function()? readClipboard,
   }) async {
+    if (!isMainFrame) {
+      _logDenial(plugin, 'CLIPBOARD_READ', 'iframe', null);
+      return const {'ok': false};
+    }
     try {
       final decision = await _decide(
         resources: [PermissionResourceType.CLIPBOARD_READ],

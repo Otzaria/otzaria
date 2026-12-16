@@ -10,8 +10,7 @@ void main() {
       expect(scripts, hasLength(1));
       final script = scripts.single;
       expect(script.injectionTime, UserScriptInjectionTime.AT_DOCUMENT_START);
-      // ה-bridge של flutter_inappwebview קיים רק במסגרת הראשית; ב-iframe
-      // נשאר המסלול של הדפדפן עם אותו שער הרשאות.
+      // ב-iframe נשאר המסלול של הדפדפן עם אותו שער הרשאות.
       expect(script.forMainFrameOnly, isTrue);
       expect(script.source, contains("'$pluginClipboardReadTextHandler'"));
       expect(script.source, contains('readText'));
