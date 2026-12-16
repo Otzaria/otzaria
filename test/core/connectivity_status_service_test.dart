@@ -240,38 +240,25 @@ void main() {
   });
 
   group('ConnectivityStatusService — קאש ויציבות', () {
-    test('התוצאה נשמרת בתוך חלון הקאש', () async {
+    test('התוצאה נשמרת בתוך חלון הקאש ואינה מתהפכת', () async {
       var probes = 0;
+      var reachable = true;
       final service = ConnectivityStatusService(
         offlineModeReader: () => false,
         networkProbe: () async {
           probes++;
-          return true;
+          return reachable;
         },
       );
 
+      expect((await service.snapshot()).isOnline, isTrue);
+      // הרשת נופלת בתוך החלון — קריאות סמוכות לא אמורות להבהב בין רינדורים.
+      reachable = false;
       for (var i = 0; i < 25; i++) {
         expect((await service.snapshot()).isOnline, isTrue);
       }
 
       expect(probes, 1, reason: 'קריאה מרינדור לא תפתח חיבור בכל פעם');
-    });
-
-    test('התשובה אינה מתהפכת בתוך חלון הקאש', () async {
-      var reachable = true;
-      final service = ConnectivityStatusService(
-        offlineModeReader: () => false,
-        networkProbe: () async => reachable,
-      );
-
-      expect((await service.snapshot()).isOnline, isTrue);
-      reachable = false;
-
-      expect(
-        (await service.snapshot()).isOnline,
-        isTrue,
-        reason: 'קריאות סמוכות לא אמורות להבהב בין רינדורים',
-      );
     });
 
     test('גם תוצאת "אין רשת" נשמרת ואינה נבדקת שוב', () async {
