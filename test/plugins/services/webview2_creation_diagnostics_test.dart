@@ -122,6 +122,8 @@ void main() {
           ],
         ),
       );
+      // שני המחזיקים מדווחים: גם זה שאביו לא קיים וגם זה שה-pid של אביו מוחזר.
+      expect(scan.holders, hasLength(2));
       expect(scan.holders, everyElement(contains('parent=exited')));
     });
 
