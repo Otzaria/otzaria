@@ -5,6 +5,7 @@ permissions:
   contents: read
 
 env:
+  OTZARIA_DISTRIBUTION_BUILD: ${{ github.repository == 'Otzaria/otzaria' && inputs.create_release && inputs.signing_validation != true && 'true' || 'false' }}
   # מצב החתימה של הריצה. ריצת signing_validation חותמת רק במפתחות test שנוצרים בתוכה ואינה יכולה לפרסם;
   # כל ריצה אחרת משתמשת ב-keyring של production. הערך נגזר מהקלט בלבד, לעולם לא ממשתנה מאגר.
   SIGNING_VALIDATION: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && 'true' || 'false' }}
@@ -751,7 +752,7 @@ jobs:
           # קובץ הסמלים מפענח את פריימי ה-Dart (app.so+0x…) בדוחות התקיעה.
           New-Item -ItemType Directory -Force -Path build\dart-symbols | Out-Null
           $symbols = Join-Path $PWD 'build\dart-symbols\otzaria-dart-symbols-windows-x64.debug'
-          flutter build windows --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_ENGINE_SHA256=$env:PATCHED_FLUTTER_DLL_SHA256" "--extra-gen-snapshot-options=--save-debugging-info=$symbols"
+          flutter build windows --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$env:OTZARIA_DISTRIBUTION_BUILD" "--dart-define=OTZARIA_ENGINE_SHA256=$env:PATCHED_FLUTTER_DLL_SHA256" "--extra-gen-snapshot-options=--save-debugging-info=$symbols"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $bundledSha = (Get-FileHash -Algorithm SHA256 -LiteralPath 'build\windows\x64\runner\Release\flutter_windows.dll').Hash.ToLowerInvariant()
           if ($bundledSha -ne $env:PATCHED_FLUTTER_DLL_SHA256) {
@@ -1275,7 +1276,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path build\dart-symbols | Out-Null
           $symbols = Join-Path $PWD 'build\dart-symbols\otzaria-dart-symbols-windows-arm64.debug'
-          flutter build windows --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_ENGINE_SHA256=$env:PATCHED_FLUTTER_DLL_SHA256" "--extra-gen-snapshot-options=--save-debugging-info=$symbols"
+          flutter build windows --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$env:OTZARIA_DISTRIBUTION_BUILD" "--dart-define=OTZARIA_ENGINE_SHA256=$env:PATCHED_FLUTTER_DLL_SHA256" "--extra-gen-snapshot-options=--save-debugging-info=$symbols"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $bundledSha = (Get-FileHash -Algorithm SHA256 -LiteralPath 'build\windows\arm64\runner\Release\flutter_windows.dll').Hash.ToLowerInvariant()
           if ($bundledSha -ne $env:PATCHED_FLUTTER_DLL_SHA256) {
@@ -1935,7 +1936,7 @@ jobs:
           : > "$GITHUB_WORKSPACE/build_linux.log"
           until [ $tries -ge 3 ]
           do
-            if flutter build linux --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" 2>&1 | tee -a "$GITHUB_WORKSPACE/build_linux.log"; then
+            if flutter build linux --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OTZARIA_DISTRIBUTION_BUILD" 2>&1 | tee -a "$GITHUB_WORKSPACE/build_linux.log"; then
               break
             fi
             tries=$((tries+1))
@@ -2731,7 +2732,7 @@ jobs:
           # Generate the settings .g.dart files: search index + translation catalog.
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
-          flutter build apk --release --flavor direct --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)"
+          flutter build apk --release --flavor direct --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OTZARIA_DISTRIBUTION_BUILD"
           bash tool/release/collect_android_dart_symbols.sh build/app/intermediates/flutter/directRelease \
             build/app/outputs/flutter-apk/app-direct-release.apk build/dart-symbols otzaria-dart-symbols-android \
             || echo "::warning::Android Dart symbols are incomplete; the release goes out without them"
@@ -3087,7 +3088,7 @@ jobs:
           tries=0
           until [ $tries -ge 3 ]
           do
-            if flutter build macos --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)"; then
+            if flutter build macos --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OTZARIA_DISTRIBUTION_BUILD"; then
               break
             fi
             tries=$((tries+1))

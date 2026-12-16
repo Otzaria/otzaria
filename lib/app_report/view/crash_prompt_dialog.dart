@@ -76,7 +76,9 @@ Future<void> _showDefault(BuildContext context, CrashCandidate candidate) =>
     showCrashPromptDialog(
       context,
       candidate: candidate,
-      isDevelopmentBuild: AppInfoService.isDevelopmentBuild,
+      isDevelopmentBuild:
+          AppInfoService.isDevelopmentBuild ||
+          candidate.previousSession?.developmentBuild == true,
     );
 
 /// "אוצריא נסגרה באופן לא צפוי": תיאור ומייל רשות, תצוגה מקדימה, ובחירה

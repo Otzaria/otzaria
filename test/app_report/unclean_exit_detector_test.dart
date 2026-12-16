@@ -75,6 +75,7 @@ void main() {
     expect(lock.version, '0.9.98');
     expect(lock.startedAt, thisStart);
     expect(lock.exitingAt, isNull);
+    expect(lock.developmentBuild, isTrue);
 
     writeErrors(entry('FlutterError', thisStart));
     final errorsLength = File(p.join(logs.path, 'errors.txt')).lengthSync();
@@ -84,6 +85,7 @@ void main() {
     expect(exiting.startedAt, thisStart);
     expect(exiting.exitingAt, exitAt);
     expect(exiting.errorLogOffset, errorsLength);
+    expect(exiting.developmentBuild, isTrue);
 
     // סימון חוזר (כמה חלונות, או כיבוי מערכת) שומר את תחילת היציאה הראשונה.
     now = exitAt.add(const Duration(seconds: 5));
@@ -335,6 +337,7 @@ void main() {
         final restored = SessionLock.tryParse(lockFile.readAsStringSync())!;
         expect(restored.pid, pid);
         expect(restored.exitingAt, isNull);
+        expect(restored.developmentBuild, isTrue);
       },
     );
   });

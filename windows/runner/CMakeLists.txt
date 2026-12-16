@@ -64,7 +64,7 @@ if(OTZARIA_BUILD_COMMIT)
   set_property(SOURCE "startup_watchdog.cpp" "crash_record.cpp" APPEND PROPERTY
     COMPILE_DEFINITIONS "OTZARIA_BUILD_COMMIT=\"${OTZARIA_BUILD_COMMIT}\"")
 endif()
-# בניית CI תמיד dirty (ה-workflow משנה קבצים), ולכן המקור נכתב בנפרד.
+# מקור ה-build מזהה את ריצת ה-CI שהפיקה אותו.
 if(DEFINED ENV{GITHUB_RUN_ID} AND NOT "$ENV{GITHUB_RUN_ID}" STREQUAL "")
   set(OTZARIA_BUILD_SOURCE "ci-$ENV{GITHUB_RUN_ID}")
 else()
@@ -72,6 +72,11 @@ else()
 endif()
 set_property(SOURCE "startup_watchdog.cpp" "crash_record.cpp" APPEND PROPERTY
   COMPILE_DEFINITIONS "OTZARIA_BUILD_SOURCE=\"${OTZARIA_BUILD_SOURCE}\"")
+
+if("$ENV{OTZARIA_DISTRIBUTION_BUILD}" STREQUAL "true")
+  set_property(SOURCE "crash_record.cpp" APPEND PROPERTY
+    COMPILE_DEFINITIONS "$<$<CONFIG:Release>:OTZARIA_DISTRIBUTION_BUILD>")
+endif()
 
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")

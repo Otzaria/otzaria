@@ -92,9 +92,16 @@ class CrashReportFlow {
   static Future<void> _automaticReportTail = Future.value();
 
   Future<CrashReportOutcome> handle(CrashCandidate candidate) {
-    if (_readMode() != AppCrashReportMode.always) return _handle(candidate);
+    final isDevelopmentBuild =
+        _isDevelopmentBuild() ||
+        candidate.previousSession?.developmentBuild == true;
+    if (isDevelopmentBuild || _readMode() != AppCrashReportMode.always) {
+      return _handle(candidate, isDevelopmentBuild: isDevelopmentBuild);
+    }
     // המכסה משותפת לכל המופעים; הבדיקה, השליחה והרישום חייבים לרוץ יחד.
-    final next = _automaticReportTail.then((_) => _handle(candidate));
+    final next = _automaticReportTail.then(
+      (_) => _handle(candidate, isDevelopmentBuild: isDevelopmentBuild),
+    );
     _automaticReportTail = next.then<void>(
       (_) {},
       onError: (Object _, StackTrace _) {},
@@ -102,9 +109,11 @@ class CrashReportFlow {
     return next;
   }
 
-  Future<CrashReportOutcome> _handle(CrashCandidate candidate) async {
+  Future<CrashReportOutcome> _handle(
+    CrashCandidate candidate, {
+    required bool isDevelopmentBuild,
+  }) async {
     final mode = _readMode();
-    final isDevelopmentBuild = _isDevelopmentBuild();
     final version = appVersion ?? ErrorLogFile.appVersion;
     final throttleKey = CrashReportDecision.throttleKeyFor(candidate);
     final throttleAllows =

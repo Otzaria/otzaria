@@ -61,8 +61,9 @@ class AppInfoService {
     'OTZARIA_BUILD_COMMIT',
   );
 
-  /// בנייה של מפתח: debug/profile, או release שלא נבנתה ב-CI (שמעביר את ה-commit).
-  static const bool isDevelopmentBuild = !kReleaseMode || buildCommit == '';
+  /// רק מצב release במסלולי ההפצה של אוצריא מאפשר דיווח אוטומטי.
+  static const bool isDevelopmentBuild =
+      !kReleaseMode || !bool.fromEnvironment('OTZARIA_DISTRIBUTION_BUILD');
 
   /// אוסף את הדוח עבור [topic].
   ///

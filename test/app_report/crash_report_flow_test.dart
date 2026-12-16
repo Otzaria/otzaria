@@ -29,11 +29,15 @@ void main() {
     frames: ['main.dart'],
   );
 
-  CrashCandidate candidate({CrashSignature? sig = signature}) => CrashCandidate(
+  CrashCandidate candidate({
+    CrashSignature? sig = signature,
+    bool? previousDevelopmentBuild,
+  }) => CrashCandidate(
     previousSession: SessionLock(
       pid: 1,
       version: '0.9.97',
       startedAt: DateTime.utc(2026, 9, 16),
+      developmentBuild: previousDevelopmentBuild,
     ),
     entries: const [],
     signature: sig,
@@ -109,7 +113,7 @@ void main() {
       service: service,
       isDevelopmentBuild: true,
       showPrompt: (_) async => prompted = true,
-    ).handle(candidate());
+    ).handle(candidate(previousDevelopmentBuild: false));
     expect(outcome, CrashReportOutcome.prompted);
     expect(prompted, isTrue);
     expect(service.sent, isEmpty);
@@ -119,6 +123,27 @@ void main() {
       service: service,
     ).handle(candidate());
     expect(again, CrashReportOutcome.sentAutomatically);
+  });
+
+  test('הפצה אחרי בניית מפתח: הקריסה הקודמת דורשת אישור', () async {
+    final service = FakeAppReportService();
+    final previousCrash = candidate(previousDevelopmentBuild: true);
+    final handler = flow(
+      mode: AppCrashReportMode.always,
+      service: service,
+      showPrompt: (shown) async {
+        expect(shown, same(previousCrash));
+        return true;
+      },
+    );
+    expect(await handler.handle(previousCrash), CrashReportOutcome.prompted);
+    expect(service.sent, isEmpty);
+
+    expect(
+      await handler.handle(candidate(previousDevelopmentBuild: false)),
+      CrashReportOutcome.sentAutomatically,
+    );
+    expect(service.sent, hasLength(1));
   });
 
   test('always: שולח auto_crash עם המייל השמור, ורושם במגבלה', () async {
