@@ -865,6 +865,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     Set<int>? searchResultLines;
     ({int line, int requestId, bool isInitial})? searchResultNavigation;
     bool showLeftPane;
+    // פתיחה חדשה בלי חיפוש: ספר בלי תוכן עניינים אינו פותח את חלונית הניווט.
+    var leftPaneNeedsToc = false;
     List<String> commentators;
     bool hasExplicitCommentators;
     late final List<int> visibleIndices;
@@ -931,6 +933,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       searchTemplate = initial.searchTemplate;
       searchResultLines = initial.initialSearchResultLines;
       showLeftPane = initial.showLeftPane;
+      leftPaneNeedsToc = !initial.restoredLeftPane && searchText.trim().isEmpty;
       commentators = initial.commentators;
       final startIndex = event.startIndex ?? initial.index;
       visibleIndices = [startIndex < 0 ? 0 : startIndex];
@@ -1200,7 +1203,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         initialShowPageShapeView || initialShowFixedPageView,
       );
 
-      final initialShowLeftPane = !event.forceCloseLeftPane && showLeftPane;
+      final initialShowLeftPane =
+          !event.forceCloseLeftPane &&
+          showLeftPane &&
+          !(leftPaneNeedsToc && tableOfContents.isEmpty);
       _openAttempt?.phase('hiddenCommentators');
       _hiddenCommentatorTitlesCache = await currentHiddenBookTitles();
       _openAttempt?.phase('protection');

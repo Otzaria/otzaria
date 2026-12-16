@@ -165,6 +165,9 @@ class TextBookInitial extends TextBookState {
   final bool showPageShapeView;
   final bool showFixedPageView;
 
+  /// [showLeftPane] משוחזר ממצב שמור של הטאב ולא מברירת המחדל של פתיחה חדשה.
+  final bool restoredLeftPane;
+
   /// בפתיחה חדשה בלבד: בדיקת ברירת המחדל אחרי זיהוי הנתונים המותקנים.
   final bool resolveFixedPageDefault;
 
@@ -209,6 +212,7 @@ class TextBookInitial extends TextBookState {
     this.highlightRange,
     this.showFixedPageView = false,
     this.resolveFixedPageDefault = false,
+    this.restoredLeftPane = false,
   ]);
 
   // קונסטרקטור עם פרמטרים בשם
@@ -232,6 +236,7 @@ class TextBookInitial extends TextBookState {
     this.showPageShapeView = false,
     this.showFixedPageView = false,
     this.resolveFixedPageDefault = false,
+    this.restoredLeftPane = false,
     this.highlightText = '',
     this.highlightRange,
     this.permanentHighlightLine,
@@ -259,6 +264,7 @@ class TextBookInitial extends TextBookState {
     showPageShapeView,
     showFixedPageView,
     resolveFixedPageDefault,
+    restoredLeftPane,
     hasExplicitCommentators,
     pinpointHighlightIndex,
     pinpointHighlightText,
