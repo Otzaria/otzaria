@@ -126,34 +126,43 @@ class _CalendarEventsPanelState extends State<CalendarEventsPanel> {
             ],
           ),
           const SizedBox(height: 12),
-          Wrap(
+          // שורה אחת כשהכול נכנס; אחרת כל חלק בשורה משלו, ממורכז.
+          OverflowBar(
             spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
+            overflowSpacing: 8,
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.center,
             children: [
-              ActionButton.recommended(
-                text: 'צור אירוע',
-                icon: FluentIcons.add_24_regular,
-                onPressed: () => widget.onCreateEvent(),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  ActionButton.recommended(
+                    text: 'צור אירוע',
+                    icon: FluentIcons.add_24_regular,
+                    onPressed: () => widget.onCreateEvent(),
+                  ),
+                  if (widget.state.googleCalendarEnabled &&
+                      !widget.isOfflineMode)
+                    BarButton.icon(
+                      tooltip: widget.state.googleCalendarConnected
+                          ? 'סנכרן Google'
+                          : 'חבר ל-Google',
+                      icon: FluentIcons.arrow_sync_24_regular,
+                      selected: widget.state.googleCalendarSyncInProgress,
+                      onPressed: widget.state.googleCalendarSyncInProgress
+                          ? () {}
+                          : () {
+                              final cubit = context.read<CalendarCubit>();
+                              if (widget.state.googleCalendarConnected) {
+                                cubit.syncGoogleCalendar(interactive: true);
+                              } else {
+                                cubit.connectGoogleCalendar();
+                              }
+                            },
+                    ),
+                ],
               ),
-              if (widget.state.googleCalendarEnabled && !widget.isOfflineMode)
-                BarButton.icon(
-                  tooltip: widget.state.googleCalendarConnected
-                      ? 'סנכרן Google'
-                      : 'חבר ל-Google',
-                  icon: FluentIcons.arrow_sync_24_regular,
-                  selected: widget.state.googleCalendarSyncInProgress,
-                  onPressed: widget.state.googleCalendarSyncInProgress
-                      ? () {}
-                      : () {
-                          final cubit = context.read<CalendarCubit>();
-                          if (widget.state.googleCalendarConnected) {
-                            cubit.syncGoogleCalendar(interactive: true);
-                          } else {
-                            cubit.connectGoogleCalendar();
-                          }
-                        },
-                ),
               AppSegmentedControl<CalendarEventsView>(
                 currentValue: widget.state.eventsView,
                 onChanged: context.read<CalendarCubit>().setEventsView,
