@@ -60,6 +60,15 @@ export interface OtzariaResponse<T = unknown> {
   error: ApiError | null;
 }
 
+export interface ResolveIconsResult {
+  /** Transparent PNG data URLs keyed by the requested names, or null for a missing icon. */
+  icons: Record<string, string | null>;
+  /** Tools panel primary color when the request was handled, as #RRGGBB. */
+  color: string;
+  /** Width and height of each image in pixels. */
+  size: number;
+}
+
 export interface ColorScheme {
   // ── שדות יסוד (SDK 1.0.0) — תמיד מוחזרים ──────────────────────────────
   primary: string;
@@ -3140,6 +3149,7 @@ export type OtzariaMethod =
   | 'app.getConnectivity'
   | 'app.getDivineNamesDisplay'
   | 'app.openUrl'
+  | 'icons.resolve'
   | 'fonts.resolveFamilies'
   | 'fonts.listInstalled'
   | 'app.registerShortcut'
@@ -3342,6 +3352,12 @@ export type OtzariaMethod =
 // ---------------------------------------------------------------------------
 
 export interface OtzariaGlobal {
+  /** Resolve up to 64 icon names to local PNG images (from 0.9.99). */
+  call(
+    method: 'icons.resolve',
+    payload: { names: string | readonly string[] }
+  ): Promise<OtzariaResponse<ResolveIconsResult>>;
+
   /** חיפוש מלא שמזרים chunks ככל שהם מתקבלים מהמנוע. */
   call(
     method: 'search.query',

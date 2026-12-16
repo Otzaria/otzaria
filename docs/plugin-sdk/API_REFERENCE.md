@@ -792,7 +792,7 @@ await Otzaria.call('app.unregisterShortcut', { id: 'toggle-night-mode' });
 const { data } = await Otzaria.call('icons.resolve', {
   names: ['book_24_regular', 'fluent:book_24_regular']
 });
-const url = data.icons.book_24_regular;
+const url = data?.icons.book_24_regular;
 if (url) {
   // הצגה בצבע המקורי
   document.querySelector('#book').src = url;
@@ -807,8 +807,9 @@ if (url) {
   `data:image/png;base64,...` עם רקע שקוף, או `null` אם הסמל לא נמצא או לא צויר.
   כפילויות מאוחדות. מערך ריק מחזיר מפה ריקה. מבנה קלט שגוי מחזיר `error.invalid_params`.
 - `data.color` — צבע הסמלים בחלונית כלים בעת הבקשה (`colorScheme.primary`, בפורמט
-  `#RRGGBB`). הצבע כבר כלול בתמונות. אחרי `theme.changed` בקשו אותן שוב או עדכנו
-  רק את צבע המסכה באמצעות `colorScheme.primary` מהאירוע.
+  `#RRGGBB`). הצבע כבר כלול בתמונות. בעת `theme.changed` אפשר להשתמש ב־PNG שכבר
+  התקבל כמסכת CSS, ולעדכן את צבע המסכה באמצעות `colorScheme.primary` מהאירוע.
+  קריאה בזמן המעבר בין ערכות עשויה להחזיר את הצבע הקודם או צבע ביניים.
 - `data.size` — אורך צלע התמונה בפיקסלים (96). אפשר להציג ב־CSS בגודל 24–48 פיקסלים.
 
 ## fonts.* - גופנים למסמכים

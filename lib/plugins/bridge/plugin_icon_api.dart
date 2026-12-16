@@ -38,7 +38,9 @@ Future<Map<String, dynamic>> resolvePluginIcons(
       continue;
     }
     try {
-      final color = Color(0xff000000 | int.parse(primary.substring(1), radix: 16));
+      final color = Color(
+        0xff000000 | int.parse(primary.substring(1), radix: 16),
+      );
       final url = await _render(icon, color, direction);
       if (_cache.length >= 128) _cache.remove(_cache.keys.first);
       _cache[key] = url;
@@ -51,7 +53,11 @@ Future<Map<String, dynamic>> resolvePluginIcons(
   return {'icons': icons, 'color': primary, 'size': _pixels};
 }
 
-Future<String> _render(IconData icon, Color color, TextDirection direction) async {
+Future<String> _render(
+  IconData icon,
+  Color color,
+  TextDirection direction,
+) async {
   final side = _pixels.toDouble();
   final painter = TextPainter(
     textDirection: direction,
@@ -60,7 +66,10 @@ Future<String> _render(IconData icon, Color color, TextDirection direction) asyn
       style: TextStyle(
         inherit: false,
         fontFamily: icon.fontFamily,
-        package: icon.fontPackage,
+        // The app declares Fluent Light directly in its pubspec.
+        package: icon.fontFamily == 'FluentSystemIcons-Light'
+            ? null
+            : icon.fontPackage,
         fontFamilyFallback: icon.fontFamilyFallback,
         fontSize: side,
         height: 1,
