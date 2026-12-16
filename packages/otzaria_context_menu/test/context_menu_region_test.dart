@@ -78,7 +78,7 @@ Future<GlobalKey<ContextMenuRegionState>> _mount(
               presentation: _presentation(),
               registerEscape: escapes.register,
               menuBuilder: (_, _) => entries(),
-              prepareMenu: prepareMenu,
+              prepareMenu: prepareMenu == null ? null : (_) => prepareMenu(),
               onMenuOpening: onMenuOpening,
               child: const SizedBox.expand(),
             ),

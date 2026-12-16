@@ -23,12 +23,12 @@ Future<List<DafCoveredTextSource>> coveredDafSelectionSources(
   DafSelectionController selection,
   DafPageLoader storedLoader,
   DafSourceCoverage coverage, {
-  (int, DafHit)? mark,
+  (int, DafHit)? pointer,
   DafSourceProtectionResolver? resolve,
   DafSelectionRefLoader? getRef,
 }) async {
   final ends = selection.ordered;
-  if (mark == null && ends == null) return const [];
+  if (pointer == null && ends == null) return const [];
   final whole = selection.selectedPage;
   final hasSelection = selection.hasSelection;
   final loadShown = selection.loader;
@@ -36,8 +36,8 @@ Future<List<DafCoveredTextSource>> coveredDafSelectionSources(
   final readRef = getRef ?? repository?.getLineHeRef;
   if (readRef == null) throw StateError('Official source unavailable');
   final policy = DafOutputPolicy(coverage, resolve: resolve);
-  final first = mark?.$1 ?? whole ?? ends!.$1.page;
-  final last = mark?.$1 ?? whole ?? ends!.$2.page;
+  final first = pointer?.$1 ?? whole ?? ends!.$1.page;
+  final last = pointer?.$1 ?? whole ?? ends!.$2.page;
   // רק דפי הקצוות נדרשים לשחזור הבחירה. עמודי הביניים מעובדים בזה אחר זה,
   // כך שבחירה ארוכה אינה מחזיקה בזיכרון שני עותקים של כל עמוד.
   final endpoints = <int, DafPage>{};
@@ -48,7 +48,7 @@ Future<List<DafCoveredTextSource>> coveredDafSelectionSources(
   final result = <(int, int), DafCoveredTextSource>{};
   final verified = <(int, String, int, int, String)>{};
   try {
-    if (mark == null) {
+    if (pointer == null) {
       final (a, b) = ends!;
       endpoints[a.page] = await loadShown(a.page);
       snapshot.register(a.page, endpoints[a.page]!);
@@ -72,9 +72,9 @@ Future<List<DafCoveredTextSource>> coveredDafSelectionSources(
       };
       _requireCorrespondingRuns(display, page);
       final selected = <(int, int)>[];
-      if (mark != null) {
-        final hit = mark.$2;
-        final run = _coveredMarkRun(display, hit, byRun);
+      if (pointer != null) {
+        final hit = pointer.$2;
+        final run = hit.isMark ? _coveredMarkRun(display, hit, byRun) : hit.run;
         if (run != null) selected.add((hit.element, run));
       } else if (!hasSelection && whole == null) {
         final a = ends!.$1;

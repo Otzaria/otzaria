@@ -23,6 +23,7 @@ import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_selection_sources.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_selection_actions.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
@@ -331,6 +332,28 @@ void main() {
     );
     final paragraph = entries.firstWhere((e) => e.label == 'העתק את כל הפסקה');
     expect(paragraph.enabled, isTrue);
+    final state = tab.bloc.state as TextBookLoaded;
+    tab.bloc.emit(state.copyWith(book: state.book.copyWith(id: 103)));
+    AppContextMenuEntry paragraphFor(int bookId) => subject
+        .contextMenu(
+          context,
+          Offset.zero,
+          (
+            selection: selection,
+            sources: [
+              DafCoveredTextSource(
+                DafCoveredSource(bookId, _book, 1, 1, 'hash'),
+                1,
+                'ברכות ב.',
+              ),
+            ],
+            word: 'אתה',
+            sourceWord: 1,
+          ),
+        )
+        .firstWhere((e) => e.label == 'העתק את כל הפסקה');
+    expect(paragraphFor(103).enabled, isTrue);
+    expect(paragraphFor(104).enabled, isFalse);
     final copyAs = entries.firstWhere((e) => e.label == 'העתק כ...');
     expect(copyAs.enabled, isFalse);
     final commentators = entries.firstWhere(
@@ -563,10 +586,8 @@ void main() {
       selection,
       await selection.selectedSources(),
     );
-    // ה-KeyDown של Ctrl בקיצור "העתק פסקה עם..." מריץ flush לפני הקיצור.
-    await subject.flush(selection);
     final state = tab.bloc.state as TextBookLoaded;
-    subject.handleDynamicCopy(
+    await subject.handleDynamicCopy(
       DynamicCopyRequest(
         kind: DynamicShortcutKind.copyParagraphWith,
         target: TextTarget.body,
@@ -578,6 +599,49 @@ void main() {
       selection,
     );
     expect(copied, [1]);
+  });
+
+  test('paragraph shortcut waits for the current covered book ID', () async {
+    final cover = Completer<List<DafTextSource>>();
+    final copied = <int>[];
+    final state = tab.bloc.state as TextBookLoaded;
+    tab.bloc.emit(state.copyWith(book: state.book.copyWith(id: 103)));
+    final subject = _ParagraphSpy(
+      copied,
+      tab: tab,
+      settings: SettingsState.initial,
+      coveredText: (_, {forPrint = false}) async => (
+        text: '',
+        protection: BookProtection.none,
+        exclusiveBookLines: const <int>{},
+      ),
+      fallbackLine: () => 0,
+      showSegmentCommentary: (_) {},
+      openSidebarTab: (_) {},
+      verifiedSources: () => cover.future,
+    );
+    selection.begin(0, 0, 1);
+    final running = subject.handleDynamicCopy(
+      DynamicCopyRequest(
+        kind: DynamicShortcutKind.copyParagraphWith,
+        target: TextTarget.body,
+        profile: state.displayProfile(
+          target: TextTarget.body,
+          channel: TextChannel.copy,
+        ),
+      ),
+      selection,
+    );
+    expect(copied, isEmpty);
+    cover.complete([
+      DafCoveredTextSource(
+        const DafCoveredSource(104, _book, 1, 1, 'hash'),
+        1,
+        'ברכות ב.',
+      ),
+    ]);
+    await running;
+    expect(copied, isEmpty);
   });
 
   test('a new controller with the same ends is checked again', () async {
@@ -680,9 +744,8 @@ void main() {
       );
       // קליק על רש"י; הטיימר של 150ms עוד לא דיווח מקורות.
       selection.begin(0, 0, _rashiAt + 2);
-      subject.flush(selection);
       final state = tab.bloc.state as TextBookLoaded;
-      subject.handleDynamicCopy(
+      await subject.handleDynamicCopy(
         DynamicCopyRequest(
           kind: DynamicShortcutKind.copyParagraphWith,
           target: TextTarget.body,
@@ -971,6 +1034,7 @@ class _ParagraphSpy extends DafSelectionActions {
     required super.fallbackLine,
     required super.showSegmentCommentary,
     required super.openSidebarTab,
+    super.verifiedSources,
   });
 
   final List<int> copied;

@@ -1727,11 +1727,12 @@ String highLight(
   String? previousLine,
   String? nextLine,
   void Function(int start, int end, String style)? visit,
+  void Function(int start, int end, String style, int matchIndex)? visitMatch,
 }) {
   if (searchQuery.isEmpty) return data;
   StringBuffer? buffer;
   var position = 0;
-  void write(int start, int end, String style) {
+  void write(int start, int end, String style, int _) {
     (buffer ??= StringBuffer())
       ..write(data.substring(position, start))
       ..write('<span style="$style">')
@@ -1743,7 +1744,10 @@ String highLight(
   _visitSearchHighlights(
     data,
     searchQuery,
-    visit ?? write,
+    visitMatch ??
+        (visit == null
+            ? write
+            : (start, end, style, _) => visit(start, end, style)),
     currentIndex: currentIndex,
     searchOptions: searchOptions,
     alternativeWords: alternativeWords,
@@ -1763,11 +1767,11 @@ String highLight(
       : (buffer!..write(data.substring(position))).toString();
 }
 
-/// מוסר את טווחי ה-HTML שאותם [highLight] עוטף, עם סגנון ה-CSS של הקורא.
+/// מוסר את טווחי ה-HTML, סגנון ה-CSS ומספר ההתאמה של כל טווח.
 void _visitSearchHighlights(
   String data,
   String searchQuery,
-  void Function(int start, int end, String style) visit, {
+  void Function(int start, int end, String style, int matchIndex) visit, {
   int currentIndex = -1,
   Map<String, Map<String, bool>> searchOptions = const {},
   Map<int, List<String>> alternativeWords = const {},
@@ -1861,7 +1865,7 @@ void _visitSearchHighlights(
         : i == currentIndex
         ? _searchCurrentStyle
         : _searchHitStyle;
-    void emit(int start, int end) => visit(start, end, style);
+    void emit(int start, int end) => visit(start, end, style, i);
     if (continuous) {
       _visitHighlightText(
         data,

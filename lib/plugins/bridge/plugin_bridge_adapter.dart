@@ -9152,7 +9152,7 @@ class PluginBridgeAdapter {
             : pageShape
             ? 'pageShape'
             : 'combined',
-        'highlights': !fixedPage,
+        'highlights': true,
         'selection': true,
         'contextMenu': fixedPage
             ? const ['mainText']

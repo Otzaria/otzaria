@@ -130,6 +130,22 @@ class PluginHighlightRenderer {
         .toList(growable: false);
   }
 
+  /// הדגשה פעילה בשכבת המקור, שהטקסט שלה עדיין נמצא ב-[graphemes] בטווח שלה.
+  static bool anchorsInSource(
+    PluginHighlight highlight,
+    List<String> graphemes,
+  ) {
+    final range = highlight.range;
+    final start = range.start.grapheme, end = range.end.grapheme;
+    return highlight.status == 'active' &&
+        range.layer == 'source' &&
+        range.exactText.isNotEmpty &&
+        start >= 0 &&
+        start <= end &&
+        end <= graphemes.length &&
+        graphemes.sublist(start, end).join() == range.exactText;
+  }
+
   List<PluginHighlightRenderedRange> _resolveIntervals(
     PluginTextSourceMap map,
     List<PluginHighlight> highlights,
@@ -137,19 +153,9 @@ class PluginHighlightRenderer {
     final ranges = <PluginHighlightRenderedRange>[];
     final sourceGraphemes = map.sourceText.characters.toList(growable: false);
     for (final highlight in highlights) {
-      if (highlight.status != 'active' ||
-          highlight.range.layer != 'source' ||
-          highlight.range.exactText.isEmpty) {
-        continue;
-      }
+      if (!anchorsInSource(highlight, sourceGraphemes)) continue;
       final sourceStart = highlight.range.start.grapheme;
       final sourceEnd = highlight.range.end.grapheme;
-      if (sourceStart < 0 ||
-          sourceEnd > sourceGraphemes.length ||
-          sourceGraphemes.sublist(sourceStart, sourceEnd).join() !=
-              highlight.range.exactText) {
-        continue;
-      }
       final start = _sourceMapService.sourceBoundaryToRendered(
         map,
         sourceStart,
