@@ -133,9 +133,10 @@ class _CalendarEventsPanelState extends State<CalendarEventsPanel> {
             alignment: MainAxisAlignment.spaceBetween,
             overflowAlignment: OverflowBarAlignment.center,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
                 spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
                 children: [
                   ActionButton.recommended(
                     text: 'צור אירוע',
