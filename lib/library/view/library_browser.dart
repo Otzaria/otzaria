@@ -2067,11 +2067,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
             ? KeyedSubtree(key: _tourBookCardKey, child: item)
             : item;
       },
-      // בחלון קטן (AppDensity.isSmallWindow: טלפון, או מחשב צר או נמוך)
-      // כרטיסי התיקייה נמוכים מכרטיסי הספר (q12 Q8, ss4).
-      leadingCategoryCount: AppDensity.isSmallWindow(MediaQuery.sizeOf(context))
-          ? categoryCount
-          : 0,
+      // כרטיסי התיקייה נמוכים מכרטיסי הספר בכל רוחב (q12 Q8, ss4, #7506).
+      leadingCategoryCount: categoryCount,
       onExitTop: () => _refocusSearchBar(selectAll: true),
       scrollable: true,
       controller: _categoryGridController,
@@ -2518,6 +2515,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         : 0.0;
     return MyGridView(
       minItemHeight: minItemHeight,
+      leadingCategoryCount: categories.length,
       items: [
         for (final (i, category) in categories.indexed)
           _buildCategoryGridItem(
