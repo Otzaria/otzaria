@@ -303,10 +303,7 @@ class UiSnack {
     _liveSlots.remove(slot);
   }
 
-  /// נקודה בסוף הודעה קופצת רק כשיש בה פסיק או נקודה בין משפטים (#7148,
-  /// החלטת Nathaniel-260 15.12; DESIGN_SYSTEM.md §3.5). בהודעה פשוטה הנקודה
-  /// מוסרת. מספרים (3.5, 1,000) אינם נחשבים; מירכאה או סוגר בסוף נשארים
-  /// במקומם, וקישור או נתיב בסוף אינם מקבלים נקודה שתיראה כחלק מהם.
+  /// מחיל את כלל הפיסוק להודעות קופצות (מערכת העיצוב §3.5).
   @visibleForTesting
   static String normalizeFinalPeriod(String message) {
     final text = message.trimRight();
@@ -321,33 +318,73 @@ class UiSnack {
     final body = hasPeriod
         ? text.substring(0, end - 1) + text.substring(end)
         : text;
-    if (!_innerPunctuation.hasMatch(body)) return hasPeriod ? body : message;
-    if (hasPeriod || _terminalReference.hasMatch(text.substring(0, end))) {
+    final hasInnerPunctuation = _innerPunctuation
+        .allMatches(body)
+        .any((match) => match[1] != null);
+    if (hasPeriod == hasInnerPunctuation ||
+        _endsWithReference(text.substring(0, end))) {
       return message;
     }
-    return '$text.';
+    if (hasPeriod) return message.replaceRange(end - 1, end, '');
+    final insertion = _messageIsolateEnd(text);
+    return message.replaceRange(insertion, insertion, '.');
   }
 
-  // פסיק שאינו בתוך מספר, או נקודה (לא "...") שאחריה רווח או שורה חדשה.
+  // בהודעה מבודדת כולה, גם הנקודה שייכת לכיווניות של ההודעה.
+  static int _messageIsolateEnd(String text) {
+    if (text.endsWith('\u2069') && _isolateOpeners.contains(text[0])) {
+      var depth = 0;
+      for (var i = 0; i < text.length; i++) {
+        if (_isolateOpeners.contains(text[i])) depth++;
+        if (text[i] == '\u2069' && --depth == 0) {
+          return i == text.length - 1 ? i : text.length;
+        }
+      }
+    }
+    return text.length;
+  }
+
+  static const _isolateOpeners = '\u2066\u2067\u2068';
+  static const _urlStart =
+      r'(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:|www\.|'
+      r'(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?[/#?])';
+
+  // פסיק פנימי בכתובת או במספר ונקודה בקיצור אינם סימני פיסוק של ההודעה.
   static final _innerPunctuation = RegExp(
-    r'''(?<!\d),|,(?!\d)|(?<!\.)\.["')\]}»”’״׳]*\s''',
+    r'(?<![A-Za-z0-9+.-])(?:'
+    '$_urlStart'
+    r'''[^\s<>"'\u2066-\u2069]*[^\s<>"',،.\u2066-\u2069]'''
+    r'|(?:(?:[A-Za-z]\.){2,}|(?:Mr|Mrs|Ms|Dr|Prof)\.)(?![A-Za-z]))'
+    r'''|((?<!\p{Nd})[,،]|[,،](?!\p{Nd})|(?<!\.)\.["')\]}»”’״׳\u200e\u200f\u202c\u2069]*\s)''',
+    unicode: true,
   );
 
   static const _terminals = '.!?…:;؟。！？．：';
-  static const _closers = '"\')]}»”’״׳';
-  // דרוש סימן היכר של כתובת או נתיב; לוכסן לבדו יכול להיות שבר או קיצור.
+  static const _closers = '"\')]}»”’״׳\u061c\u200e\u200f\u202c\u2069';
+  static final _referenceBoundary = RegExp(
+    r'[\s\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]',
+  );
+  static final _openingQuotes = RegExp(r'''^["'(\[{«“‘]+''');
   static final _terminalReference = RegExp(
-    r'''(?:^|[\s"'(\[{«“‘])(?:'''
-    r'[A-Za-z][A-Za-z0-9+.-]*://\S+'
-    r'|mailto:\S+'
-    r'|www\.[^\s/]+\.\S+'
-    r'|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?(?:/\S*)?(?:[?#]\S*)?'
+    r'^(?:'
+    '$_urlStart'
+    r'\S*'
+    r'|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?'
     r'|(?:[A-Za-z]:|~|\.{1,2})?[\\/]\S*'
-    r'|[^\s\\/]+(?:[\\/][^\s\\/]+)*[\\/][^\s\\/]+\.[A-Za-z][A-Za-z0-9_-]*'
-    r'|(?:[A-Za-z]:|~|\.{1,2})?[\\/]\S[^\r\n]*\.[A-Za-z][A-Za-z0-9_-]*'
-    r'|[^\r\n]*[\\/][^\r\n]*\.[A-Za-z][A-Za-z0-9_-]*'
+    r'|[^\\/]+[\\/]\S*\.[A-Za-z][A-Za-z0-9_-]*\.?'
     r')$',
   );
+  static final _fileExtension = RegExp(r'\.[A-Za-z][A-Za-z0-9_-]*$');
+  static final _pathSeparator = RegExp(r'[\\/]');
+
+  static bool _endsWithReference(String text) {
+    final start = text.lastIndexOf(_referenceBoundary) + 1;
+    final token = text.substring(start).replaceFirst(_openingQuotes, '');
+    // נתיב יכול לכלול רווחים. את ההרחבה בודקים פעם אחת לפני חיפוש הלוכסן.
+    return _terminalReference.hasMatch(token) ||
+        (_fileExtension.hasMatch(token) &&
+            text.indexOf(_pathSeparator, text.lastIndexOf('\n') + 1) >= 0);
+  }
 
   // ── קבועי טקסט — הערכים מרוכזים ב-CommonMessages ────────────────────────────
   static const String textCopied = CommonMessages.textCopied;

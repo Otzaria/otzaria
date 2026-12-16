@@ -100,9 +100,11 @@ void main() {
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
         dispatchEventToPlugin: (pluginId, topic, payload, {instanceId}) async {
           dispatchedPluginIds.add(pluginId);
           dispatchedTopics.add(topic);

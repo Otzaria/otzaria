@@ -40,7 +40,7 @@ void main() {
     test('נקודה בסוף הודעה פשוטה מוסרת', () {
       expect(normalize('הטיוטה נשמרה.'), 'הטיוטה נשמרה');
       expect(normalize('Done.'), 'Done');
-      expect(normalize('הועתק.  \n'), 'הועתק');
+      expect(normalize('הועתק.  \n'), 'הועתק  \n');
     });
 
     test('פסיק בהודעה — נקודה בסוף', () {
@@ -123,6 +123,39 @@ void main() {
       ]) {
         expect(normalize(message), message, reason: message);
       }
+    });
+
+    test('תווים בכתובת או בנתיב נשמרים בשלמותם', () {
+      for (final message in [
+        'נפתח https://example.com/?tags=א,ב בדפדפן',
+        'נפתח example.com/?tags=א,ב בדפדפן',
+        'נפתח https://example.com/folder.',
+        'הקובץ יוצא אל /tmp/output.',
+        'הקובץ יוצא אל output/book.txt.',
+        'יוצא, אל my folder/export file.json',
+        'יוצא, אל \u2066/tmp/output.json\u2069',
+      ]) {
+        expect(normalize(message), message, reason: message);
+      }
+    });
+
+    test('קיצורים, ספרות וכיווניות אינם משנים את זיהוי הפיסוק', () {
+      expect(normalize('Search e.g. for a book.'), 'Search e.g. for a book');
+      expect(normalize('נמצאו ١,٠٠٠ תוצאות.'), 'נמצאו ١,٠٠٠ תוצאות');
+      expect(normalize('قال نعم، ثم خرج'), 'قال نعم، ثم خرج.');
+      expect(normalize('נאמר \u2066Done.\u2069'), 'נאמר \u2066Done\u2069');
+      expect(
+        normalize('\u2068נבחר \u2066F9\u2069, אפשר לסגור\u2069'),
+        '\u2068נבחר \u2066F9\u2069, אפשר לסגור.\u2069',
+      );
+      expect(
+        normalize('נבחר \u2066F9\u2069, אפשר לסגור  \n'),
+        'נבחר \u2066F9\u2069, אפשר לסגור.  \n',
+      );
+      expect(
+        normalize('נבחר \u2066F9\u2069, אפשר לסגור'),
+        'נבחר \u2066F9\u2069, אפשר לסגור.',
+      );
     });
 
     test('לוכסן בשבר או בתאריך אינו מונע נקודה כשיש פסיק', () {
