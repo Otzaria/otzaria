@@ -78,20 +78,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets(
-    'toggling decoration null<->BoxDecoration closes details (regression)',
-    (tester) async {
-      await tester.pumpWidget(const _Harness(stableDecoration: false));
-      await tester.pumpAndSettle();
-      await openThenSelect(tester);
-      expect(
-        payload,
-        findsNothing,
-        reason: 'old behavior: rebuild destroyed the details Element',
-      );
-    },
-  );
-
   testWidgets('stable decoration keeps details open after selection', (
     tester,
   ) async {
