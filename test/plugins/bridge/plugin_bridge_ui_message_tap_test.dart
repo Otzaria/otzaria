@@ -100,9 +100,11 @@ void main() {
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
         dispatchEventToPlugin: (pluginId, topic, payload, {instanceId}) async {
           dispatchedPluginIds.add(pluginId);
           dispatchedTopics.add(topic);
@@ -243,7 +245,8 @@ void main() {
         'message': 'הודעה',
         'tapEvent': "bad'); alert(1); ('",
       }),
-      throwsException,
+      throwsA(predicate((e) => e.toString().contains('error.invalid_params'))),
     );
+    expect(dispatchedTopics, isEmpty);
   });
 }
