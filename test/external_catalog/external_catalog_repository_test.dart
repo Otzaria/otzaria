@@ -1917,6 +1917,8 @@ http.Client _catalogClient(
     );
   }
   if (request.url.path == '/version.txt') return http.Response('4', 200);
+  // הפניית releases/latest — בלי הפניה, והבדיקה חוזרת ל-API.
+  if (request.method == 'HEAD') return http.Response('', 404);
   onDownload?.call();
   if (downloadGate != null) {
     await downloadGate;

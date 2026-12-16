@@ -13,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
 import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
+import 'package:otzaria/update/latest_release_redirect.dart';
 import 'package:otzaria/utils/github_release_api.dart';
 import 'package:otzaria/utils/http_redirect_download.dart';
 import 'package:path/path.dart' as p;
@@ -129,9 +130,16 @@ class BiographiesDownloader {
     final watch = CancelWatch.fromCheck(checkCancelled);
     _abortTrigger = watch.triggered;
     try {
-      final release = await fetchLatestRelease();
       final installed = await installedTag();
       final hasFile = await File(dest).exists();
+      // התג המותקן הוא עדיין האחרון — לפי ההפניה, שאינה נספרת במכסת ה-API.
+      if (!force &&
+          hasFile &&
+          installed != null &&
+          installed == await _latestTagViaRedirect()) {
+        return true;
+      }
+      final release = await fetchLatestRelease();
       if (!force && hasFile && installed == release.tag) {
         if (!isLocalSourceClient(_client)) return true;
         final expected = release.sha256;
@@ -296,6 +304,14 @@ class BiographiesDownloader {
     AuthorBiographyLinks.decode(utf8.decode(body));
     return body;
   }());
+
+  Future<String?> _latestTagViaRedirect() => tryLatestStableTagViaRedirect(
+    owner: 'Otzaria',
+    repository: 'toldot-gedolei-yisrael',
+    client: _client,
+    timeout: callerTimeout(_client, _apiTimeout),
+    abortTrigger: _abortTrigger,
+  );
 
   /// שולף את פרטי ה-release האחרון. זורק [Exception] בכשל.
   Future<BiographiesRelease> fetchLatestRelease() async {

@@ -15,7 +15,9 @@ import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/utils/file/atomic_text_write.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/github_release_api.dart';
+import 'package:otzaria/update/latest_release_redirect.dart';
 import 'package:otzaria/utils/http_redirect_download.dart';
+import 'package:path/path.dart' as p;
 
 /// מידע על ה-release האחרון של מילון המורפולוגיה (`lexical.db`).
 class MagicDictionaryRelease {
@@ -86,6 +88,10 @@ class MagicDictionaryDownloader {
   /// כך שהורדה איטית של קובץ גדול (~57MB) נמשכת כל עוד יש זרימה.
   final Duration _stallTimeout;
 
+  /// אחרי זמן זה נשאלת ה-API שוב גם כשהתג לא השתנה — למקרה שנכס המילון
+  /// הוחלף בתוך אותו release.
+  static const Duration maxConfirmationAge = Duration(hours: 24);
+
   MagicDictionaryDownloader({
     http.Client? client,
     Future<String> Function()? destinationProvider,
@@ -96,6 +102,13 @@ class MagicDictionaryDownloader {
        _ownsClient = client == null,
        _destinationProvider =
            destinationProvider ?? AppPaths.getMagicDictionaryPath;
+
+  /// התג והסימון של המילון שנמצא עדכני בבדיקה האחרונה מול ה-API.
+  static Future<String> _confirmationPath() async => p.join(
+    await AppPaths.getDataRootPath(),
+    'library_release_cache',
+    'lexical_release.json',
+  );
 
   Duration get _stall => callerTimeout(_client, _stallTimeout);
 
@@ -123,6 +136,11 @@ class MagicDictionaryDownloader {
     final watch = CancelWatch.fromCheck(checkCancelled);
     _abortTrigger = watch.triggered;
     try {
+      if (!force && await _confirmedUpToDate(dest)) {
+        await _discardStaged(dest);
+        onProgress?.call(1.0);
+        return true;
+      }
       final release = await fetchLatestRelease();
       final installed = await installedVersion();
       // הסימון עשוי להיות תג (התקנות ישנות) או digest (מתקיני FULL) — שניהם
@@ -143,6 +161,7 @@ class MagicDictionaryDownloader {
       }
       if (upToDate) {
         await _discardStaged(dest);
+        await _confirm(release);
         onProgress?.call(1.0);
         return true;
       }
@@ -166,6 +185,7 @@ class MagicDictionaryDownloader {
       final aroundReplace = _aroundReplace;
       Future<void> install() => _installStaged(dest);
       await (aroundReplace == null ? install() : aroundReplace(install));
+      await _confirm(release);
       onProgress?.call(1.0);
       return true;
     } catch (_) {
@@ -174,6 +194,57 @@ class MagicDictionaryDownloader {
     } finally {
       watch.dispose();
       _abortTrigger = null;
+    }
+  }
+
+  /// המילון המותקן הוא זה שנמצא עדכני בבדיקה האחרונה (לפני פחות מ-
+  /// [maxConfirmationAge]), וההפניה של github.com — שאינה נספרת במכסת ה-API —
+  /// עדיין מצביעה על אותו release.
+  Future<bool> _confirmedUpToDate(String dest) async {
+    try {
+      final confirmed = jsonDecode(
+        await File(await _confirmationPath()).readAsString(),
+      ) as Map<String, dynamic>;
+      final age = DateTime.now().difference(
+        DateTime.parse(confirmed['checkedAt'] as String),
+      );
+      if (age.isNegative || age > maxConfirmationAge) return false;
+      if (confirmed['version'] != await installedVersion() ||
+          !await _fileIsUsable(dest)) {
+        return false;
+      }
+      final tag = await tryLatestStableTagViaRedirect(
+        owner: 'Otzaria',
+        repository: 'SeforimMagicIndexer',
+        client: _client,
+        timeout: callerTimeout(_client, const Duration(seconds: 15)),
+        abortTrigger: _abortTrigger,
+      );
+      return tag != null && tag == confirmed['tag'];
+    } on http.RequestAbortedException {
+      rethrow;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// רושם ש-[release] הוא המותקן, לבדיקה הבאה ([_confirmedUpToDate]). ממקור
+  /// מקומי (כונן) אין הפניה, ואין מה לרשום.
+  Future<void> _confirm(MagicDictionaryRelease release) async {
+    if (isLocalSourceClient(_client)) return;
+    try {
+      final file = File(await _confirmationPath());
+      await file.parent.create(recursive: true);
+      await writeTextAtomically(
+        file,
+        jsonEncode({
+          'tag': release.tag,
+          'version': await installedVersion(),
+          'checkedAt': DateTime.now().toUtc().toIso8601String(),
+        }),
+      );
+    } catch (_) {
+      // בלי רישום הבדיקה הבאה פשוט שואלת את ה-API.
     }
   }
 
