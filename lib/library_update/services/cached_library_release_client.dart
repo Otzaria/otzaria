@@ -63,13 +63,13 @@ class CachedLibraryReleaseClient extends GithubLibraryReleaseClient {
       p.join(await AppPaths.getDataRootPath(), 'library_release_cache');
 
   /// רשימת ה-releases השמורה (שדות ה-API שנשמרו), למי שקורא את אותו מאגר —
-  /// למשל איתור הווקטורים הסמנטיים — בלי בקשה נוספת ל-api.github.com; `null`
-  /// כשאין. כל release בה נקרא כמו שנשלף; התאמתו נבדקת אצל הקורא.
+  /// למשל איתור הווקטורים הסמנטיים — עד [maxListingAge] אחרי השליפה.
   static Future<List<dynamic>?> readCachedReleases({
     Future<String> Function()? cacheDirectory,
   }) async {
     final directory = await (cacheDirectory ?? _defaultCacheDirectory)();
     final cached = await _readJsonMap(File(p.join(directory, 'releases.json')));
+    if (_freshListingTimestamp(cached, DateTime.now()) == null) return null;
     final releases = cached?['releases'];
     return releases is List ? releases : null;
   }
@@ -112,10 +112,9 @@ class CachedLibraryReleaseClient extends GithubLibraryReleaseClient {
     Future<String?> latestTag,
   ) async {
     try {
-      final fetchedAt = DateTime.parse(cached!['fetchedAt'] as String);
-      final age = _now().toUtc().difference(fetchedAt);
-      if (age.isNegative || age >= maxListingAge) return null;
-      final cachedTag = cached['latestTag'];
+      final fetchedAt = _freshListingTimestamp(cached, _now());
+      if (fetchedAt == null) return null;
+      final cachedTag = cached!['latestTag'];
       if (cachedTag is! String || cachedTag != await latestTag) return null;
       final releases = (cached['releases'] as List)
           .cast<Map<String, dynamic>>()
@@ -133,6 +132,17 @@ class CachedLibraryReleaseClient extends GithubLibraryReleaseClient {
     } catch (_) {
       return null;
     }
+  }
+
+  static DateTime? _freshListingTimestamp(
+    Map<String, dynamic>? cached,
+    DateTime now,
+  ) {
+    final timestamp = cached?['fetchedAt'];
+    final fetchedAt = timestamp is String ? DateTime.tryParse(timestamp) : null;
+    if (fetchedAt == null) return null;
+    final age = now.difference(fetchedAt);
+    return age.isNegative || age >= maxListingAge ? null : fetchedAt;
   }
 
   /// כל עמודי `/releases`, מצומצמים לשדות ש-[LibraryRelease.fromJson] קורא

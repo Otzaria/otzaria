@@ -194,27 +194,21 @@ class SemanticVectorsReleaseLocator {
     String tag,
     int to,
     SemanticVectorsRelease target,
-  ) async {
-    final delta = await _locateRelease(
+  ) => _locateRelease(client, cached, releaseTag, (release) async {
+    final delta = await _parseRelease(
       client,
-      cached,
+      release,
+      tag,
       releaseTag,
-      (release) => _parseRelease(
-        client,
-        release,
-        tag,
-        releaseTag,
-        to,
-        target.family,
-        kind: 'delta',
-      ),
+      to,
+      target.family,
+      kind: 'delta',
     );
-    if (delta == null) return null;
     return delta.identityDigest == target.identityDigest &&
             delta.chunkingIdentity == target.chunkingIdentity
         ? delta
         : null;
-  }
+  });
 
   /// ה-release של [candidate]; `null` כשלא פורסם.
   Future<SemanticVectorsRelease?> _findCandidate(
@@ -223,40 +217,36 @@ class SemanticVectorsReleaseLocator {
     SemanticVectorsCandidate candidate,
     String tag,
     int libraryVersion,
-  ) async {
+  ) {
     final releaseTag = '${candidate.family.releaseTagPrefix}$tag';
-    final parsed = await _locateRelease(
-      client,
-      cached,
-      releaseTag,
-      (release) => _parseRelease(
+    return _locateRelease(client, cached, releaseTag, (release) async {
+      final parsed = await _parseRelease(
         client,
         release,
         tag,
         releaseTag,
         libraryVersion,
         candidate.family,
-      ),
-    );
-    if (parsed == null) return null;
-    // מתכונת חלוקה זהה אינה מבטיחה שהווקטורים הופקו באותו מודל.
-    if (parsed.modelFamilyId != candidate.modelFamilyId) {
-      throw SemanticFailure(
-        SemanticFailureKind.artifactIncompatible,
-        '$releaseTag is model ${parsed.modelFamilyId}, '
-            'expected ${candidate.modelFamilyId}',
-        'model.family_id',
       );
-    }
-    if (parsed.chunkingIdentity != candidate.chunkingIdentity) {
-      throw SemanticFailure(
-        SemanticFailureKind.artifactIncompatible,
-        '$releaseTag is chunking ${parsed.chunkingIdentity}, '
-            'expected ${candidate.chunkingIdentity}',
-        'model.chunking_identity',
-      );
-    }
-    return parsed;
+      // מתכונת חלוקה זהה אינה מבטיחה שהווקטורים הופקו באותו מודל.
+      if (parsed.modelFamilyId != candidate.modelFamilyId) {
+        throw SemanticFailure(
+          SemanticFailureKind.artifactIncompatible,
+          '$releaseTag is model ${parsed.modelFamilyId}, '
+              'expected ${candidate.modelFamilyId}',
+          'model.family_id',
+        );
+      }
+      if (parsed.chunkingIdentity != candidate.chunkingIdentity) {
+        throw SemanticFailure(
+          SemanticFailureKind.artifactIncompatible,
+          '$releaseTag is chunking ${parsed.chunkingIdentity}, '
+              'expected ${candidate.chunkingIdentity}',
+          'model.chunking_identity',
+        );
+      }
+      return parsed;
+    });
   }
 
   /// ה-release [releaseTag] מפוענח ב-[parse]; `null` כשלא פורסם.
@@ -268,7 +258,8 @@ class SemanticVectorsReleaseLocator {
     http.Client client,
     List<dynamic>? cached,
     String releaseTag,
-    Future<SemanticVectorsRelease> Function(Map<String, dynamic> release) parse,
+    Future<SemanticVectorsRelease?> Function(Map<String, dynamic> release)
+    parse,
   ) async {
     final hit = cached
         ?.whereType<Map<String, dynamic>>()
@@ -276,7 +267,8 @@ class SemanticVectorsReleaseLocator {
         .firstOrNull;
     if (hit != null) {
       try {
-        return await parse(hit);
+        final parsed = await parse(hit);
+        if (parsed != null) return parsed;
       } catch (error) {
         if (error is Error) rethrow;
         debugPrint('[SemanticSearch] cached $releaseTag unusable: $error');

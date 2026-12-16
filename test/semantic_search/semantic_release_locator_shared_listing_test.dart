@@ -90,6 +90,7 @@ Map<String, dynamic> _libraryRelease(String tag) => {
 
 class _GitHub {
   final List<String> requested = [];
+  String? cachedManifest;
 
   /// האם release הווקטורים קיים ב-GitHub (ב-API ובדף שלו).
   bool vectorsPublished = true;
@@ -136,6 +137,9 @@ class _GitHub {
       );
     }
     if (url == _manifestUrl) return http.Response(_manifest, 200);
+    if (url == '$_manifestUrl?cached' && cachedManifest != null) {
+      return http.Response(cachedManifest!, 200);
+    }
     return http.Response('not found', 404);
   });
 
@@ -298,6 +302,23 @@ void main() {
     },
   );
 
+  test('משפחת מודל שאינה מתאימה במטמון נבדקת שוב מול ה-API', () async {
+    final github = _GitHub()
+      ..cachedManifest = _manifest.replaceFirst(_modelFamilyId, 'old-model');
+    final cached = _vectorsRelease();
+    final asset = (cached['assets'] as List).first as Map<String, dynamic>;
+    asset['browser_download_url'] = '$_manifestUrl?cached';
+    asset['digest'] =
+        'sha256:${sha256.convert(utf8.encode(github.cachedManifest!))}';
+
+    final release = await github
+        .locator([cached, _libraryRelease(_libraryTag)])
+        .findForLibraryVersion(30, candidates: _candidates);
+
+    expect(release?.modelFamilyId, _modelFamilyId);
+    expect(github.requested, contains('GET $_api/releases/tags/$_vectorsTag'));
+  });
+
   test(
     'הערות release עם digest אחר: גם מהרשימה השמורה — artifactNotPublished כמו ב-API',
     () async {
@@ -347,6 +368,50 @@ void main() {
     },
   );
 
+  test('תיקון SHA בהערות הפרסום מכריע אחרי תפוגת המטמון', () async {
+    final dir = await Directory.systemTemp.createTemp('release_cache');
+    addTearDown(() => dir.delete(recursive: true));
+    final github = _GitHub();
+    final client = MockClient((request) async {
+      if (request.url.toString() == '$_api/releases/tags/$_vectorsTag') {
+        return http.Response(
+          jsonEncode({
+            ..._vectorsRelease(),
+            'body': '$_manifestName ${'ef' * 32}',
+          }),
+          200,
+        );
+      }
+      return github.client().get(request.url);
+    });
+    await File('${dir.path}/releases.json').writeAsString(
+      jsonEncode({
+        'fetchedAt': DateTime.now()
+            .subtract(const Duration(hours: 25))
+            .toIso8601String(),
+        'releases': [_vectorsRelease(), _libraryRelease(_libraryTag)],
+      }),
+    );
+    final locator = SemanticVectorsReleaseLocator(
+      clientFactory: () => client,
+      apiBase: _api,
+      cachedReleases: () => CachedLibraryReleaseClient.readCachedReleases(
+        cacheDirectory: () async => dir.path,
+      ),
+    );
+
+    await expectLater(
+      locator.findForLibraryVersion(30, candidates: _candidates),
+      throwsA(
+        isA<SemanticFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          SemanticFailureKind.artifactNotPublished,
+        ),
+      ),
+    );
+  });
+
   test('readCachedReleases קורא את הרשימה שעדכון הספרייה שמר', () async {
     final dir = await Directory.systemTemp.createTemp('release_cache');
     addTearDown(() => dir.delete(recursive: true));
@@ -358,7 +423,7 @@ void main() {
     );
     await File('${dir.path}/releases.json').writeAsString(
       jsonEncode({
-        'fetchedAt': '2026-10-01T00:00:00.000Z',
+        'fetchedAt': DateTime.now().toIso8601String(),
         'releases': [_vectorsRelease(), _libraryRelease(_libraryTag)],
       }),
     );
@@ -372,5 +437,25 @@ void main() {
       _libraryTag,
     );
     expect((cached.first as Map)['tag_name'], _vectorsTag);
+  });
+
+  test('readCachedReleases מתעלם ממטמון שתאריך השליפה שלו בעתיד', () async {
+    final dir = await Directory.systemTemp.createTemp('release_cache');
+    addTearDown(() => dir.delete(recursive: true));
+    await File('${dir.path}/releases.json').writeAsString(
+      jsonEncode({
+        'fetchedAt': DateTime.now()
+            .add(const Duration(hours: 1))
+            .toIso8601String(),
+        'releases': [_vectorsRelease(), _libraryRelease(_libraryTag)],
+      }),
+    );
+
+    expect(
+      await CachedLibraryReleaseClient.readCachedReleases(
+        cacheDirectory: () async => dir.path,
+      ),
+      isNull,
+    );
   });
 }
