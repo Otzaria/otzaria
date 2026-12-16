@@ -103,13 +103,30 @@ void main() {
           ),
         )
         ..addFile(
-          entry('content.xml', ZipLimits.maxEntryBytes + 1, const [0x41]),
+          // content.xml תקין: בלי בדיקת המגבלות הממיר היה פותח אותו בהצלחה.
+          entry(
+            'content.xml',
+            ZipLimits.maxEntryBytes + 1,
+            utf8.encode(
+              '<office:document-content '
+              'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+              'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+              '<office:body><office:text><text:p>א</text:p></office:text>'
+              '</office:body></office:document-content>',
+            ),
+          ),
         );
       final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
 
       expect(
         () => odtToText(bytes, 'זדוני'),
-        throwsA(isA<CorruptedDocumentException>()),
+        throwsA(
+          isA<CorruptedDocumentException>().having(
+            (e) => '${e.cause}',
+            'cause',
+            contains('הרשומה "content.xml" פרוסה ל-'),
+          ),
+        ),
       );
     });
   });
