@@ -40,6 +40,7 @@ void main() {
   late ManagedUpdateScope update;
   var checks = 0;
   var networkAvailable = true;
+  var latestAvailable = true;
   var now = DateTime.now();
 
   // הגרסה המותקנת היא גם האחרונה — "מעודכן", ובלי בקשות מעבר להפניה.
@@ -47,6 +48,7 @@ void main() {
     if (request.method == 'HEAD') {
       checks++;
       if (!networkAvailable) throw const SocketException('offline');
+      if (!latestAvailable) return http.Response('', 503);
       return http.Response(
         '',
         302,
@@ -56,12 +58,23 @@ void main() {
     if (!networkAvailable && request.url.host == 'api.github.com') {
       throw const SocketException('offline');
     }
+    if (!latestAvailable && request.url.host == 'api.github.com') {
+      if (request.url.path == '/repos/Otzaria/SeforimLibrary/releases/latest') {
+        return http.Response(
+          '',
+          200,
+          headers: {'x-github-request-id': 'probe'},
+        );
+      }
+      return http.Response('', 503);
+    }
     throw StateError('Unexpected request: ${request.url}');
   });
 
   setUp(() async {
     checks = 0;
     networkAvailable = true;
+    latestAvailable = true;
     // שעון אמיתי: הבדיקה בעלייה נמדדת מול DateTime.now(), ותאריך קבוע היה
     // מכשיל את בדיקת התדירות השבועית שבוע אחרי שנכתבה.
     now = DateTime.now();
@@ -201,6 +214,30 @@ void main() {
       await tester.pump(const Duration(minutes: 2));
       await tester.pumpAndSettle();
       expect(checks, 2, reason: 'the successful check supersedes the timer');
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  testWidgets('a temporary Latest failure allows a later resume check', (
+    tester,
+  ) async {
+    await withNetwork(() async {
+      await mount(tester);
+      expect(checks, 1);
+
+      now = now.add(const Duration(hours: 7));
+      latestAvailable = false;
+      await minimizeAndRestore(tester);
+      expect(checks, 2);
+
+      latestAvailable = true;
+      await minimizeAndRestore(tester);
+      expect(checks, 2, reason: 'the failed check still counts for throttling');
+
+      now = now.add(const Duration(hours: 7));
+      await minimizeAndRestore(tester);
+      expect(checks, 3, reason: 'the previous failure must not block recovery');
+      expect(update.status, UpdatStatus.upToDate);
       await tester.pumpWidget(const SizedBox());
     });
   });

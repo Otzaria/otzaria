@@ -689,9 +689,7 @@ const resumeUpdateCheckInterval = Duration(hours: 6);
 @visibleForTesting
 DateTime Function() updateCheckNow = DateTime.now;
 
-/// האם לבדוק עדכון כשהחלון חוזר לפעילות: רק כשאין בדיקה/עדכון בעיצומם
-/// (upToDate), כשהתדירות שנבחרה מאפשרת, ואחרי [resumeUpdateCheckInterval]
-/// מהבדיקה האחרונה בריצה הזו (null = לא נבדק בריצה הזו).
+/// האם הגיעה בדיקה אוטומטית כשהחלון חוזר לפעילות, בלי להפריע לעדכון קיים.
 @visibleForTesting
 bool shouldCheckForUpdateOnResume({
   required UpdatStatus status,
@@ -699,7 +697,10 @@ bool shouldCheckForUpdateOnResume({
   required DateTime? lastCheckAttempt,
   required DateTime now,
 }) {
-  if (status != UpdatStatus.upToDate || !autoCheckDue) return false;
+  if (!autoCheckDue ||
+      (status != UpdatStatus.upToDate && status != UpdatStatus.error)) {
+    return false;
+  }
   if (lastCheckAttempt == null) return true;
   final elapsed = now.difference(lastCheckAttempt);
   // שעון שהוזז אחורה אסור שיחסום בדיקות לתמיד.
@@ -903,10 +904,13 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     super.dispose();
   }
 
-  void _showUpdateError(String message) {
+  void _showUpdateError(
+    String message, {
+    UpdatStatus status = UpdatStatus.dismissed,
+  }) {
     if (!mounted) return;
     setState(() {
-      _status = UpdatStatus.dismissed;
+      _status = status;
     });
     UiSnack.showError(message);
   }
@@ -1012,6 +1016,9 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       return null;
     }
 
+    final failureStatus = _status == UpdatStatus.dismissed
+        ? UpdatStatus.dismissed
+        : UpdatStatus.error;
     _lastCheckAttempt = updateCheckNow();
     setState(() {
       _status = UpdatStatus.checking;
@@ -1083,7 +1090,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
         _scheduleOfflineRecheck();
         return null;
       }
-      _showUpdateError(message);
+      _showUpdateError(message, status: failureStatus);
       return null;
     }
   }
