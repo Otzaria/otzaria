@@ -3,6 +3,8 @@
 // בתפריט) — פס הגלילה יושב בשולי החלונית ולא בתוך הריווח שלה, צמוד לטקסט.
 // הכותרת והקו שמתחתיה נשארים מיושרים עם הטקסט.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,6 +22,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
+import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
@@ -230,15 +233,46 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets(
+    'תצוגת קישור בטעינה: מחוון הטעינה במרכז החלונית',
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    (tester) async {
+      final context = await mountHost(tester);
+      LibraryProviderManager.instance.seedMappingsForTesting(
+        mapping: const {},
+        providers: [_FakeContentProvider(null)],
+      );
+      LinkPreviewOverlay.show(
+        context,
+        link: Link(
+          heRef: 'מפרש בטעינה, 1',
+          index1: 1,
+          path2: 'מפרש בטעינה',
+          index2: 1,
+          connectionType: 'commentary',
+        ),
+        globalPosition: const Offset(700, 100),
+        displayProfile: TextDisplayProfile.defaults,
+      );
+      await settle(tester);
+      final panel = panelRect(tester);
+      final indicator = tester.getRect(find.byType(LoadingIndicator));
+      expect(indicator.center.dx, closeTo(panel.center.dx, 0.5));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }
 
 class _FakeContentProvider implements LibraryProvider {
   _FakeContentProvider(this.content);
 
-  final String content;
+  /// `null` — התוכן לא נטען לעולם (מצב טעינה).
+  final String? content;
 
   @override
-  Future<String> getLinkContent(Link link) async => content;
+  Future<String> getLinkContent(Link link) =>
+      content == null ? Completer<String>().future : Future.value(content);
 
   @override
   String get displayName => 'Fake';
