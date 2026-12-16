@@ -35,6 +35,8 @@ class LinkPreviewOverlay {
   /// [hoverMode] — חלונית שנפתחה מריחוף: בלי מחסום-הקשות מאחוריה (שלא תחסום
   /// את הלחיצה הבאה), והסגירה מתוזמנת דרך [scheduleHide] כשהסמן עוזב את העוגן.
   /// [removeNikud]/[removePunctuation] — מסלול תאימות; העדיפו [displayProfile].
+  /// גוף התצוגה גולל, ולכן הפס יושב בשולי החלונית, כמו ב-[showContent] עם
+  /// contentScrolls (#7500).
   static void show(
     BuildContext context, {
     required Link link,
@@ -60,6 +62,7 @@ class LinkPreviewOverlay {
         maxFontSize: maxFontSize,
       ),
       anchorPosition: globalPosition,
+      style: const _PanelStyle.floating(contentScrolls: true),
       onDismissed: onDismissed,
       hoverMode: hoverMode,
     );
@@ -103,6 +106,8 @@ class LinkPreviewOverlay {
   /// נקטעת. [touchTriggered] — נפתחה בלחיצה ארוכה במגע: מחסום סוגר מאחוריה,
   /// שגם חוסם את התפריט שמתחת כדי שיישאר פתוח. [scrollAnchor] — עוגן בדף
   /// שהחלונית המקובעת תזוז איתו בגלילה. מחזירה מזהה חלונית ל[dismiss] ממוקד.
+  /// גוף התצוגה גולל, ולכן החלונית לא מרווחת אותו בצד הפס, כמו ב-[show];
+  /// [contentBuilder] מחיל את הריווח הזה לפי [scrollPaddingOf] (#7500).
   static Object? showBesideMenuItem(
     BuildContext context, {
     required WidgetBuilder contentBuilder,
@@ -252,7 +257,7 @@ class _PanelStyle {
       maxHeight = 360,
       anchorGap = 0,
       padding = const EdgeInsets.all(AppTokens.spaceSMD),
-      contentScrolls = false,
+      contentScrolls = true,
       _inMenu = true;
 
   final double maxWidth;
