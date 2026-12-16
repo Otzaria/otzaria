@@ -2280,7 +2280,7 @@ void main() {
 
     test('פסקה בסגנון קטן (כולל ירושת basedOn) עטופה ב-<small>', () {
       final out = convert(
-        '<w:p><w:r><w:t>עיקר הדברים</w:t></w:r></w:p>'
+        '<w:p><w:r><w:t>עיקר הדברים שהמחבר כתב בגופן הרגיל</w:t></w:r></w:p>'
         '<w:p><w:pPr><w:pStyle w:val="Note"/></w:pPr>'
         '<w:r><w:t>הערה צדדית</w:t></w:r></w:p>'
         '<w:p><w:pPr><w:pStyle w:val="SmallNote"/></w:pPr>'
@@ -2316,6 +2316,21 @@ void main() {
         '<w:r><w:t>פרק ראשון</w:t></w:r></w:p>',
       );
       expect(out, contains('<h1>פרק ראשון</h1>'));
+    });
+
+    // מסמך שכל גופו בגודל ישיר (14pt על Normal של 12pt) — נפוץ בעברית: הגוף
+    // הוא הגופן הרגיל ואינו נעטף כולו ב-<big>; הערה קטנה ממנו עדיין <small>.
+    test('גוף שכולו בגודל ישיר הוא הגופן הרגיל', () {
+      final out = convert(
+        '<w:p><w:r><w:rPr><w:szCs w:val="28"/></w:rPr>'
+        '<w:t>עיקר הדברים כתובים כאן</w:t></w:r></w:p>'
+        '<w:p><w:r><w:rPr><w:szCs w:val="28"/></w:rPr>'
+        '<w:t xml:space="preserve">ועוד עיקר </w:t></w:r>'
+        '<w:r><w:rPr><w:szCs w:val="20"/></w:rPr><w:t>הערה</w:t></w:r></w:p>',
+      );
+      expect(out, isNot(contains('<big>')));
+      expect(out, contains('\nעיקר הדברים כתובים כאן'));
+      expect(out, contains('ועוד עיקר <small>הערה</small>'));
     });
 
     test('מסמך בלי גדלים — אין <small>/<big>', () {

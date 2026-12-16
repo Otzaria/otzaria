@@ -304,7 +304,7 @@ _Size _over(_Size top, _Size base) =>
 /// גדול בבירור נעטף ב-`<small>`/`<big>`, כך שהערות בגופן מוקטן נשארות
 /// מובחנות. הגודל המוחלט וסוג הגופן אינם נשמרים — גופן הקריאה של המשתמש קובע.
 class _FontSizes {
-  _FontSizes(xml.XmlElement? root) {
+  _FontSizes(xml.XmlElement? root, this._body) {
     if (root == null) return;
     for (final style in root.findAllElements('w:style')) {
       final id = style.getAttribute('w:styleId');
@@ -333,6 +333,8 @@ class _FontSizes {
   final _resolved = <String, _Size>{};
   String? _defaultParagraph;
   _Size _docDefault = _noSize;
+  final xml.XmlElement _body;
+  late final _Size _normal = _bodyNormal();
 
   /// הגודל שסגנון מגדיר, כולל ירושת `w:basedOn` (הערך הקרוב ביותר גובר).
   _Size _style(Map<String, xml.XmlElement> defs, String? id) {
@@ -356,6 +358,56 @@ class _FontSizes {
     _docDefault,
   );
 
+  /// הגודל שבו Word מציג את ה-run, ב-half-points.
+  int _runSize(xml.XmlElement? rPr, String? pStyle, {required bool complex}) {
+    final run = _over(
+      _sizeIn(rPr),
+      _over(
+        _style(
+          _character,
+          rPr?.getElement('w:rStyle')?.getAttribute('w:val'),
+        ),
+        _paragraphSize(pStyle),
+      ),
+    );
+    // בלי גודל מוגדר בשום רמה Word מציג 10pt.
+    return (complex ? run.complex : run.latin) ?? 20;
+  }
+
+  /// הגופן הרגיל של המסמך: הגודל שבו כתוב רוב טקסט הגוף. מסמך שכולו בגודל
+  /// ישיר (למשל 14pt על Normal של 11pt) לא נעטף כולו ב-`<big>`; בלי רוב
+  /// ברור — גודל סגנון הפסקה ברירת המחדל.
+  _Size _bodyNormal() {
+    final chars = {false: <int, int>{}, true: <int, int>{}};
+    for (final run in _body.findAllElements('w:r')) {
+      final text = run.findElements('w:t').map((t) => t.innerText).join();
+      if (text.isEmpty) continue;
+      final paragraph = run.ancestorElements
+          .where((e) => e.name.qualified == 'w:p')
+          .firstOrNull;
+      final rPr = run.getElement('w:rPr');
+      final complex = _isComplexRun(rPr, text);
+      final size = _runSize(
+        rPr,
+        paragraph == null ? null : _pStyleOf(paragraph),
+        complex: complex,
+      );
+      chars[complex]![size] = (chars[complex]![size] ?? 0) + text.length;
+    }
+    int? majority(Map<int, int> counts) {
+      final total = counts.values.fold(0, (a, b) => a + b);
+      for (final MapEntry(:key, :value) in counts.entries) {
+        if (value * 2 > total) return key;
+      }
+      return null;
+    }
+
+    return _over((
+      latin: majority(chars[false]!),
+      complex: majority(chars[true]!),
+    ), _paragraphSize(null));
+  }
+
   /// תגית הגודל ל-run, או `null` כשהגודל קרוב לגופן הרגיל. בכותרת ההשוואה
   /// היא לסגנון הכותרת עצמו, שכבר מוצג גדול.
   ({String open, String close})? tagFor(
@@ -364,26 +416,25 @@ class _FontSizes {
     required bool complex,
     required bool heading,
   }) {
-    final paragraph = _paragraphSize(pStyle);
-    final run = _over(
-      _sizeIn(rPr),
-      _over(
-        _style(
-          _character,
-          rPr?.getElement('w:rStyle')?.getAttribute('w:val'),
-        ),
-        paragraph,
-      ),
-    );
-    final normal = heading ? paragraph : _paragraphSize(null);
-    // בלי גודל מוגדר בשום רמה Word מציג 10pt.
-    final size = (complex ? run.complex : run.latin) ?? 20;
+    final normal = heading ? _paragraphSize(pStyle) : _normal;
+    final size = _runSize(rPr, pStyle, complex: complex);
     final base = (complex ? normal.complex : normal.latin) ?? 20;
     if (size <= base * 0.85) return (open: '<small>', close: '</small>');
     if (size >= base * 1.15) return (open: '<big>', close: '</big>');
     return null;
   }
 }
+
+String? _pStyleOf(xml.XmlElement paragraph) => paragraph
+    .getElement('w:pPr')
+    ?.getElement('w:pStyle')
+    ?.getAttribute('w:val');
+
+/// run בכתב מורכב (עברית) — Word מציג אותו בגודל `w:szCs`.
+bool _isComplexRun(xml.XmlElement? rPr, String text) =>
+    _complexText.hasMatch(text) ||
+    _isOnOff(rPr?.getElement('w:cs')) ||
+    _isOnOff(rPr?.getElement('w:rtl'));
 
 typedef _Bold = ({bool latin, bool complex});
 typedef _StyleBold = ({bool? latin, bool? complex});
@@ -870,10 +921,7 @@ _Seg? _processRunSeg(
   final size = ctx.fontSizes.tagFor(
     rPr,
     pStyle,
-    complex:
-        _complexText.hasMatch(text) ||
-        _isOnOff(rPr?.getElement('w:cs')) ||
-        _isOnOff(rPr?.getElement('w:rtl')),
+    complex: _isComplexRun(rPr, text),
     heading: heading,
   );
   if (rPr == null) {
@@ -1021,10 +1069,7 @@ String _renderParagraphInline(
   _DocxContext ctx, {
   bool heading = false,
 }) {
-  final pStyle = paragraph
-      .getElement('w:pPr')
-      ?.getElement('w:pStyle')
-      ?.getAttribute('w:val');
+  final pStyle = _pStyleOf(paragraph);
   // runs של תיבת-טקסט ושל הערה inline מעובדים בתוך היחידה שלהם; בלי דילוג
   // כאן `findAllElements` תופס אותם שוב והתוכן נפלט פעמיים.
   final nestedRuns = <xml.XmlElement>{};
@@ -1592,7 +1637,7 @@ String ooxmlWordArchiveToText(
     _extractNumbering(archive),
     _headingStylesFrom(styles),
     boldStyles,
-    _FontSizes(styles),
+    _FontSizes(styles, body),
     // ברירת המחדל יושבת ב-settings.xml, וסקציה יכולה לעקוף אותה; הספר
     // מוצג כרצף אחד, ולכן העקיפה הראשונה קובעת לכולו.
     footnoteNumFmt:
@@ -1642,7 +1687,7 @@ String wordMl2003ToText(
     _extractWordMlNumbering(root),
     _headingStylesFrom(root),
     _CharacterBoldStyles(root),
-    _FontSizes(root),
+    _FontSizes(root, body),
     // ב-WordML 2003 הגדרות המסמך יושבות ב-`w:docPr`, ולא בקובץ נפרד.
     footnoteNumFmt: _footnoteNumFmtIn(root.getElement('w:docPr')) ?? 'decimal',
     referencedAnchors: _collectReferencedAnchors(body),
