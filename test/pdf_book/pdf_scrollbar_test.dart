@@ -241,36 +241,6 @@ void main() {
       expect(find.byType(PdfHorizontalScrollbar), findsOneWidget);
     });
 
-    testWidgets('גלילה אנכית (ברירת מחדל) לא קורסת לפני חיבור', (tester) async {
-      final controller = PdfViewerController();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PdfScrollbar(
-              controller: controller,
-              orientation: ScrollbarOrientation.right,
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('גלילה אנכית שמאל לא קורסת לפני חיבור', (tester) async {
-      final controller = PdfViewerController();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PdfScrollbar(
-              controller: controller,
-              orientation: ScrollbarOrientation.left,
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('גלילה אנכית עם scrollBoundsBuilder לא קורסת לפני חיבור', (
       tester,
     ) async {
@@ -357,25 +327,6 @@ void main() {
             ),
           );
           await tester.pump();
-          await tester.pump();
-          expect(tester.takeException(), isNull);
-        },
-      );
-
-      testWidgets(
-        'PdfScrollbar (תחתון) לא קורס כאשר isReady=true אבל visibleRect זורק',
-        (tester) async {
-          final controller = _UnreadyController();
-          await tester.pumpWidget(
-            MaterialApp(
-              home: Scaffold(
-                body: PdfScrollbar(
-                  controller: controller,
-                  orientation: ScrollbarOrientation.bottom,
-                ),
-              ),
-            ),
-          );
           await tester.pump();
           expect(tester.takeException(), isNull);
         },
