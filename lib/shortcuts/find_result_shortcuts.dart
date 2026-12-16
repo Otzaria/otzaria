@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
@@ -23,18 +24,31 @@ class FindResultShortcuts extends StatelessWidget {
     skipTraversal: true,
     // הקיצור נקרא בלחיצה, כך ששינוי בהגדרות חל מיד.
     onKeyEvent: (_, event) {
-      for (final (key, action) in [
-        (ShortcutValidator.findNextKey, onNext),
-        (ShortcutValidator.findPreviousKey, onPrevious),
+      if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+        return KeyEventResult.ignored;
+      }
+      for (final key in const [
+        ShortcutValidator.findNextKey,
+        ShortcutValidator.findPreviousKey,
       ]) {
-        if (ShortcutHelper.matchesShortcut(
+        if (!ShortcutHelper.matchesShortcut(
           event,
           ShortcutValidator.getShortcutValue(key) ?? '',
           includeRepeats: true,
         )) {
-          action();
-          return KeyEventResult.handled;
+          continue;
         }
+        if (ShortcutHelper.shouldIgnoreWhileEditing(
+          event,
+          preserveModifiedText: true,
+        )) {
+          return KeyEventResult.skipRemainingHandlers;
+        }
+        final action = key == ShortcutValidator.findNextKey
+            ? onNext
+            : onPrevious;
+        action();
+        return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
     },
