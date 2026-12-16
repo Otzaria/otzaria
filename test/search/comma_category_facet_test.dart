@@ -279,7 +279,11 @@ Future<void> main() async {
       },
       onToggleExpand: (path, isExpanded) => toggles.add((path, isExpanded)),
     );
-    expect(find.text('סימנים'), findsOneWidget);
+    // כל התוצאות בשרשרת אחת — היא מוצגת כשורה אחת (#6818).
+    expect(
+      find.text('הלכה › שולחן ערוך › מפרשים › נתיבות המשפט, ביאורים › סימנים'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byTooltip('כווץ הכל'));
     await tester.pump();

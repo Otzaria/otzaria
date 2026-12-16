@@ -286,20 +286,35 @@ class SearchNavigationTree extends StatelessWidget {
     for (final sub in projection.orderedSubCategories) {
       final subPath = _catalogue.of(sub).facet;
       final count = facetCounts[subPath] ?? 0;
-      final leadsToSelection = _leadsToSelection(subPath, selectedPaths);
       if (count == 0 && !_isPinned(subPath, pinnedPaths)) continue;
+      // תיקייה שכל תוצאותיה בתת-תיקייה יחידה מוצגת יחד איתה בשורה אחת
+      // ("תנ"ך › ראשונים"), כדי ש"הרחב הכל" לא יציג גם את התיקייה וגם את
+      // תוכנה (#6818). השורה מייצגת את התיקייה העמוקה בשרשרת.
+      final chain = [sub];
+      for (
+        var only = _singleVisibleSubCategory(sub, pinnedPaths);
+        only != null &&
+            facetCounts[_catalogue.of(only).facet] == facetCounts[subPath];
+        only = _singleVisibleSubCategory(only, pinnedPaths)
+      ) {
+        chain.add(only);
+      }
+      final folder = chain.last;
       // ספירה שמקורה רק בספק חיצוני (היברובוקס) יכולה לשבת על קטגוריה שאין
       // תחתיה שום שורה נראית — הענף העמוק אינו בקטלוג המקומי, או שהספר אינו
       // ספר ספרייה. בלי ילדים נראים אין חץ הרחבה; הלחיצה על השורה עצמה
       // מסננת ומציגה את התוצאות.
-      final hasChildren = _hasVisibleChildren(sub, pinnedPaths);
+      final hasChildren = _hasVisibleChildren(folder, pinnedPaths);
+      // תוכן השורה גלוי רק כשכל התיקיות בשרשרת פתוחות, כמו כשכל אחת הייתה
+      // שורה משלה.
       final isExpanded =
-          hasChildren && (expansion[subPath] ?? leadsToSelection);
+          hasChildren &&
+          chain.every((c) => _isOpen(_catalogue.of(c).facet, selectedPaths));
       rows.add(
-        _FlatRow.category(sub, level + 1, count, isExpanded, hasChildren),
+        _FlatRow.category(chain, level + 1, count, isExpanded, hasChildren),
       );
       if (isExpanded) {
-        _flattenChildren(sub, level + 1, rows, selectedPaths, pinnedPaths);
+        _flattenChildren(folder, level + 1, rows, selectedPaths, pinnedPaths);
       }
     }
     for (final book in projection.orderedBooks) {
@@ -367,7 +382,7 @@ class SearchNavigationTree extends StatelessWidget {
             // level-1: תיקיות עליונות מתחילות ב-0 (השורש הוא כותרת, לא רמה).
             child: _buildCategoryHeader(
               context,
-              row.category!,
+              row.chain,
               row.level - 1,
               row.count,
               isExpanded: row.isExpanded,
@@ -483,6 +498,10 @@ class SearchNavigationTree extends StatelessWidget {
           },
       for (final entry in expansion.entries)
         if (entry.value) entry.key,
+      // שורה מאוחדת פתוחה כשכל התיקיות בשרשרת שלה פתוחות (#6818).
+      for (final row in rows)
+        if (row.isExpanded)
+          for (final folder in row.chain) _catalogue.of(folder).facet,
     };
     for (final path in paths) {
       onToggleExpand(path, true);
@@ -495,11 +514,14 @@ class SearchNavigationTree extends StatelessWidget {
   void _expandAll() {
     final selectedPaths = _selectedPaths();
     for (final path in _expandablePaths(selectedPaths)) {
-      final isExpanded =
-          expansion[path] ?? _leadsToSelection(path, selectedPaths);
-      if (!isExpanded) onToggleExpand(path, false);
+      if (!_isOpen(path, selectedPaths)) onToggleExpand(path, false);
     }
   }
+
+  /// מצב הפתיחה האפקטיבי של ענף: הבחירה הידנית, ובלעדיה פתיחה אוטומטית של
+  /// ענף הבחירה.
+  bool _isOpen(String path, _FacetPathIndex selectedPaths) =>
+      expansion[path] ?? _leadsToSelection(path, selectedPaths);
 
   /// כל הענפים שיש להם חץ הרחבה, באותם תנאים שבהם [_flattenChildren]
   /// ו־[_appendExtraRows] מרנדרים שורה עם ילדים, בלי תלות במצב הפתיחה.
@@ -531,9 +553,11 @@ class SearchNavigationTree extends StatelessWidget {
 
   // ── קטגוריות ──────────────────────────────────────────────────────────────
 
+  /// [chain] — התיקיות שמוצגות בשורה אחת, מהעליונה לעמוקה. השורה מסננת
+  /// לפי העמוקה, ומסומנת כנבחרת אם אחת מהן נבחרה.
   Widget _buildCategoryHeader(
     BuildContext context,
-    Category category,
+    List<Category> chain,
     int level,
     int count, {
     required bool isExpanded,
@@ -547,28 +571,43 @@ class SearchNavigationTree extends StatelessWidget {
           )
         : null;
 
+    final category = chain.last;
     final facet = _catalogue.of(category).facet;
+    final selectedFacet = chain
+        .map((c) => _catalogue.of(c).facet)
+        .where(_isSelected)
+        .firstOrNull;
     return NavTreeTile.category(
-      title: category.title,
+      title: chain.map((c) => c.title).join(' › '),
       level: level,
       indentPerLevel: _indentPerLevel,
-      isSelected: _isSelected(facet),
+      isSelected: selectedFacet != null,
       isExpanded: isExpanded,
       hasChildren: hasChildren,
       count: count == -1 ? null : count,
       trailing: loadingTrailing,
-      onTap: () =>
-          _isMultiSelectPressed() ? onToggleFacet(facet) : onSetFacet(facet),
-      onToggleExpand: () => _toggleExpand(category, isExpanded),
+      onTap: () => _isMultiSelectPressed()
+          ? onToggleFacet(selectedFacet ?? facet)
+          : onSetFacet(facet),
+      onToggleExpand: () => _toggleExpand(chain, isExpanded),
     );
   }
 
-  /// פתיחה ממשיכה לרדת דרך ענף שיש לו ילד גלוי יחיד (תת-קטגוריה), עד
-  /// הרמה שבה התוצאות מתפצלות — חוסך לחיצה לכל רמת ביניים.
-  void _toggleExpand(Category category, bool isExpanded) {
-    onToggleExpand(_catalogue.of(category).facet, isExpanded);
-    if (isExpanded) return;
-    final pinnedPaths = _pinnedPaths(_selectedPaths());
+  /// פתיחה פותחת כל תיקייה סגורה בשרשרת של השורה, וממשיכה לרדת דרך ענף
+  /// שיש לו ילד גלוי יחיד (תת-קטגוריה), עד הרמה שבה התוצאות מתפצלות — חוסך
+  /// לחיצה לכל רמת ביניים. סגירה סוגרת את התיקייה העמוקה.
+  void _toggleExpand(List<Category> chain, bool isExpanded) {
+    final category = chain.last;
+    if (isExpanded) {
+      onToggleExpand(_catalogue.of(category).facet, true);
+      return;
+    }
+    final selectedPaths = _selectedPaths();
+    for (final folder in chain) {
+      final path = _catalogue.of(folder).facet;
+      if (!_isOpen(path, selectedPaths)) onToggleExpand(path, false);
+    }
+    final pinnedPaths = _pinnedPaths(selectedPaths);
     var only = _singleVisibleSubCategory(category, pinnedPaths);
     while (only != null && _hasVisibleChildren(only, pinnedPaths)) {
       onToggleExpand(_catalogue.of(only).facet, false);
@@ -840,6 +879,9 @@ enum _FlatRowKind { rootHeader, category, book, extraCategory, extraBook }
 class _FlatRow {
   final _FlatRowKind kind;
   final Category? category;
+
+  /// שורת קטגוריה: שרשרת התיקיות שהיא מציגה; [category] היא האחרונה בה.
+  final List<Category> chain;
   final Book? book;
   final String? facet;
   final String? extraTitle;
@@ -853,6 +895,7 @@ class _FlatRow {
   _FlatRow._({
     required this.kind,
     this.category,
+    this.chain = const [],
     this.book,
     this.facet,
     this.extraTitle,
@@ -866,14 +909,15 @@ class _FlatRow {
     : this._(kind: _FlatRowKind.rootHeader, count: count);
 
   _FlatRow.category(
-    Category category,
+    List<Category> chain,
     int level,
     int count,
     bool isExpanded,
     bool hasChildren,
   ) : this._(
         kind: _FlatRowKind.category,
-        category: category,
+        category: chain.last,
+        chain: chain,
         level: level,
         count: count,
         isExpanded: isExpanded,

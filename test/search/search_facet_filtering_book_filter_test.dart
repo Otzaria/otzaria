@@ -208,9 +208,9 @@ void main() {
     await tester.pump();
 
     // העץ חזר — והבחירה הפעילה נראית בו במקום להיעלם בענף מכווץ.
+    // לתנ"ך תת-תיקייה יחידה עם כל התוצאות — שורה אחת לשתיהן (#6818).
     expect(find.text('ספריית אוצריא'), findsOneWidget);
-    expect(find.text('תנ"ך'), findsOneWidget);
-    expect(find.text('כתובים'), findsOneWidget);
+    expect(find.text('תנ"ך › כתובים'), findsOneWidget);
     expect(find.text('תהילים'), findsOneWidget);
     expect(find.text('נקה סינון'), findsOneWidget);
   });
@@ -221,11 +221,11 @@ void main() {
     setUpBlocs(stateWith(currentFacets: const ['/תנ"ך/כתובים/id:7']));
     await pumpPanel(tester);
 
-    expect(find.text('כתובים'), findsOneWidget);
+    expect(find.text('תהילים'), findsOneWidget);
 
     final chevron = find.descendant(
       of: find.ancestor(
-        of: find.text('תנ"ך'),
+        of: find.text('תנ"ך › כתובים'),
         matching: find.byType(NavTreeTile),
       ),
       matching: find.byType(IconButton),
@@ -234,7 +234,6 @@ void main() {
     await tester.pump();
 
     // רגרסיה: כשה-toggle התעלם מהפתיחה האוטומטית, הלחיצה הראשונה לא עשתה כלום.
-    expect(find.text('כתובים'), findsNothing);
     expect(find.text('תהילים'), findsNothing);
   });
 
@@ -242,8 +241,8 @@ void main() {
     setUpBlocs(stateWith());
     await pumpPanel(tester);
 
-    expect(find.text('תנ"ך'), findsOneWidget);
-    expect(find.text('כתובים'), findsNothing);
+    expect(find.text('תנ"ך › כתובים'), findsOneWidget);
+    expect(find.text('תהילים'), findsNothing);
   });
 
   testWidgets('שדה "איתור ספר" מוצג תמיד, ו-X מנקה בלי להסתיר אותו', (

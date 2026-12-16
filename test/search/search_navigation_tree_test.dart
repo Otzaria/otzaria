@@ -769,8 +769,8 @@ void main() {
         facetCounts: nestedCounts,
       );
 
-      expect(find.text('תנ"ך'), findsOneWidget);
-      expect(find.text('כתובים'), findsNothing);
+      // לתנ"ך תת-תיקייה יחידה עם כל התוצאות — שורה אחת לשתיהן (#6818).
+      expect(find.text('תנ"ך › כתובים'), findsOneWidget);
       expect(find.text('תהילים'), findsNothing);
     });
 
@@ -784,8 +784,7 @@ void main() {
         selectedFacets: {'/תנ"ך/כתובים/id:7'},
       );
 
-      expect(find.text('תנ"ך'), findsOneWidget);
-      expect(find.text('כתובים'), findsOneWidget);
+      expect(find.text('תנ"ך › כתובים'), findsOneWidget);
       expect(find.text('תהילים'), findsOneWidget);
       // ענף שאינו בדרך אל הבחירה נשאר סגור.
       expect(find.text('משנה'), findsOneWidget);
@@ -870,7 +869,7 @@ void main() {
 
         final chevron = find.descendant(
           of: find.ancestor(
-            of: find.text('תנ"ך'),
+            of: find.text('תנ"ך › כתובים'),
             matching: find.byType(NavTreeTile),
           ),
           matching: find.byType(IconButton),
@@ -878,7 +877,8 @@ void main() {
         await tester.tap(chevron);
         await tester.pump();
 
-        expect(toggles, [('/תנ"ך', true)]);
+        // השורה המאוחדת מייצגת את כתובים — הסגירה סוגרת אותה.
+        expect(toggles, [('/תנ"ך/כתובים', true)]);
       },
     );
 
@@ -893,7 +893,7 @@ void main() {
 
       final chevron = find.descendant(
         of: find.ancestor(
-          of: find.text('תנ"ך'),
+          of: find.text('תנ"ך › כתובים'),
           matching: find.byType(NavTreeTile),
         ),
         matching: find.byType(IconButton),
@@ -901,7 +901,7 @@ void main() {
       await tester.tap(chevron);
       await tester.pump();
 
-      // לתנ"ך ילד גלוי יחיד (כתובים) — הפתיחה ממשיכה אליו.
+      // תנ"ך וכתובים מוצגות בשורה אחת — הפתיחה פותחת את שתיהן.
       expect(toggles, [('/תנ"ך', false), ('/תנ"ך/כתובים', false)]);
     });
 
@@ -939,7 +939,7 @@ void main() {
 
       final chevron = find.descendant(
         of: find.ancestor(
-          of: find.text('תנ"ך'),
+          of: find.text('תנ"ך › כתובים'),
           matching: find.byType(NavTreeTile),
         ),
         matching: find.byType(IconButton),
@@ -962,8 +962,7 @@ void main() {
         selectedFacets: {'/תנ"ך/כתובים/id:7'},
       );
 
-      expect(find.text('תנ"ך'), findsOneWidget);
-      expect(find.text('כתובים'), findsOneWidget);
+      expect(find.text('תנ"ך › כתובים'), findsOneWidget);
       expect(find.text('תהילים'), findsOneWidget);
     });
 
@@ -1144,7 +1143,7 @@ void main() {
             tester,
             library: nestedLibrary(),
             facetCounts: nestedCounts,
-            expansion: {'/תנ"ך': expanded},
+            expansion: {'/תנ"ך': expanded, '/תנ"ך/כתובים': expanded},
             language: language,
           );
 
@@ -1267,12 +1266,12 @@ void main() {
       await pumpLiveTree(tester);
       expectButton('הרחב הכל');
 
-      await tapChevron(tester, 'תנ"ך');
+      await tapChevron(tester, 'תנ"ך › כתובים');
       expect(find.text('תהילים'), findsOneWidget);
       expectButton('כווץ הכל');
 
-      await tapChevron(tester, 'תנ"ך');
-      expect(find.text('כתובים'), findsNothing);
+      await tapChevron(tester, 'תנ"ך › כתובים');
+      expect(find.text('תהילים'), findsNothing);
       expectButton('הרחב הכל');
     });
 
@@ -1283,8 +1282,8 @@ void main() {
       expect(find.text('תהילים'), findsOneWidget);
       expectButton('כווץ הכל');
 
-      await tapChevron(tester, 'תנ"ך');
-      expect(find.text('כתובים'), findsNothing);
+      await tapChevron(tester, 'תנ"ך › כתובים');
+      expect(find.text('תהילים'), findsNothing);
       expectButton('הרחב הכל');
 
       await tester.tap(find.byTooltip('הרחב הכל'));
@@ -1294,7 +1293,7 @@ void main() {
 
       await tester.tap(find.byTooltip('כווץ הכל'));
       await tester.pumpAndSettle();
-      expect(find.text('כתובים'), findsNothing);
+      expect(find.text('תהילים'), findsNothing);
       expectButton('הרחב הכל');
     });
   });
@@ -1310,7 +1309,7 @@ void main() {
       ),
       makeCategory(
         'תנ"ך',
-        subCategories: [makeCategory('כתובים')],
+        subCategories: [makeCategory('כתובים'), makeCategory('נביאים')],
       ),
     ]);
 
@@ -1332,9 +1331,10 @@ void main() {
           '/': 3,
           // רק האב קיבל ספירה (הזרקת ספק חיצוני) — תת-הקטגוריה בספירה 0.
           '/תלמוד ירושלמי': 1,
-          // ענף רגיל: גם הילד נספר.
+          // ענף רגיל: גם הילדים נספרים.
           '/תנ"ך': 2,
-          '/תנ"ך/כתובים': 2,
+          '/תנ"ך/כתובים': 1,
+          '/תנ"ך/נביאים': 1,
         },
       );
 
@@ -1368,6 +1368,12 @@ void main() {
             'ראשונים',
             books: [makeBook(5, 'אברבנאל', '/תנ"ך/ראשונים')],
           ),
+          // תת-תיקייה שנייה עם תוצאות, כדי שתנ"ך וראשונים לא יאוחדו לשורה
+          // אחת (#6818).
+          makeCategory(
+            'אחרונים',
+            books: [makeBook(6, 'מלבי"ם', '/תנ"ך/אחרונים')],
+          ),
         ],
       ),
     ]);
@@ -1376,10 +1382,12 @@ void main() {
       tester,
       library: library,
       facetCounts: const {
-        '/': 3,
-        '/תנ"ך': 3,
+        '/': 4,
+        '/תנ"ך': 4,
         '/תנ"ך/ראשונים': 3,
         '/תנ"ך/ראשונים/id:5': 3,
+        '/תנ"ך/אחרונים': 1,
+        '/תנ"ך/אחרונים/id:6': 1,
       },
       expansion: const {'/תנ"ך': true, '/תנ"ך/ראשונים': true},
     );
