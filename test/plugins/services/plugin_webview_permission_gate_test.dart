@@ -374,6 +374,48 @@ void main() {
       expect(asker.asked, isEmpty);
     });
 
+    // Windows/WebView2: הדיאלוג לקח את הפוקוס מה-WebView, ו-Chromium דוחה את
+    // readText() שהמתין לתשובה ב-"Document is not focused" (בדיקה 16.12).
+    test('אחרי "אשר" הפוקוס חוזר ל-WebView לפני שההרשאה מוחזרת', () async {
+      final events = <String>[];
+      final response = await PluginWebViewPermissionGate.respond(
+        plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
+        request: _request(clipboard),
+        registry: _FakeRegistry(),
+        askUser: (plugin, permission) async {
+          events.add('ask');
+          return true;
+        },
+        returnFocus: () async {
+          await Future<void>.delayed(Duration.zero);
+          events.add('focus');
+        },
+      );
+      events.add('respond ${response.action}');
+      expect(events, [
+        'ask',
+        'focus',
+        'respond ${PermissionResponseAction.GRANT}',
+      ]);
+    });
+
+    test('בלי שאלה או אחרי "לא עכשיו" — הפוקוס לא מוזז', () async {
+      var focusCalls = 0;
+      Future<void> returnFocus() async => focusCalls++;
+      for (final (stored, answer) in [(true, true), (null, false)]) {
+        await PluginWebViewPermissionGate.respond(
+          plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
+          request: _request(clipboard),
+          registry: _FakeRegistry(
+            grants: {pluginClipboardReadPermission: ?stored},
+          ),
+          askUser: (plugin, permission) async => answer,
+          returnFocus: returnFocus,
+        );
+      }
+      expect(focusCalls, 0);
+    });
+
     test('רק הרשאות פעולה כבויות בברירת המחדל נשאלות, לא הרשאות קבועות', () {
       expect(pluginRuntimePromptPermissions, {pluginClipboardReadPermission});
       for (final persistent in [
