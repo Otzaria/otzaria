@@ -7,6 +7,8 @@ import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
+import 'package:path/path.dart' as p;
 import 'package:otzaria/core/portable_path_rewrite.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
@@ -787,7 +789,52 @@ class PluginSystemDatabase {
   (Database, int, int, List<_InstalledPluginSnapshot>)? _installedPlugins;
 
   Future<List<InstalledPlugin>> getAllInstalledPlugins() async {
-    final db = await database;
+    Database? db;
+    try {
+      db = await database;
+      return _selectInstalledPlugins(db);
+    } on SqliteException catch (error) {
+      _readFailed(error, db);
+      rethrow;
+    }
+  }
+
+  final Set<int> _loggedReadFailures = {};
+
+  /// כשל קריאה (כונן נשלף שנותק, קובץ שלא נקרא) אינו נוגע בקובץ: נרשם
+  /// ל-errors.txt פעם אחת לכל קוד, והחיבור הראשי נזרק כדי שהניסיון הבא ייפתח
+  /// מחדש — ב-Windows ידית לקובץ בכונן שנותק נשארת פסולה גם אחרי שהוא חוזר.
+  void _readFailed(SqliteException error, Database? db) {
+    if (db != null && identical(_database, db)) {
+      _database = null;
+      _installedPlugins = null;
+      final closing = _closingInBackground = db.closeInIsolate();
+      unawaited(
+        closing.catchError((_) {}).whenComplete(() {
+          if (identical(_closingInBackground, closing)) {
+            _closingInBackground = null;
+          }
+        }),
+      );
+    }
+    if (!_loggedReadFailures.add(error.resultCode)) return;
+    final root = AppPaths.cachedDataRootPath;
+    final path = _dbPath;
+    try {
+      ErrorLogFile.appendInBackground(
+        title: 'Plugin database read failed',
+        error: error,
+        details: {
+          'Code': '${error.extendedResultCode}',
+          'Database': path == null || root == null
+              ? path
+              : p.relative(path, from: root),
+        },
+      );
+    } catch (_) {}
+  }
+
+  List<InstalledPlugin> _selectInstalledPlugins(Database db) {
     // total_changes כולל גם כתיבות שבסוף בוטלו.
     final version = db.autocommit
         ? db
@@ -1886,6 +1933,7 @@ class PluginSystemDatabase {
     _database?.close();
     _database = null;
     _installedPlugins = null;
+    _loggedReadFailures.clear();
     _opening = null;
     _closingInBackground = null;
     _storageMoveRequestId = null;
