@@ -904,6 +904,7 @@ Future<void> main() async {
       },
       // אפשרויות פר-מילה נלקחות בחשבון רק כשמצב האפשרויות אינו גלובלי
       perWord: true,
+      globalOptions: <String, bool>{},
       // רק אפשרויות המילה של המצב הרגיל (exactWordOptionKeys) עוברות;
       // "קידומות" הכללית, מילים חלופיות ומרווחים ידניים נשארים בלעדיים
       // למצב המתקדם.
@@ -917,6 +918,10 @@ Future<void> main() async {
         'חכמה_0': {'קידומות': true},
       },
       perWord: false,
+      globalOptions: <String, bool>{
+        'קידומות דקדוקיות': true,
+        'קידומות': true,
+      },
       expectedOptions: <String, Map<String, bool>>{},
     ),
   ]) {
@@ -934,6 +939,7 @@ Future<void> main() async {
         );
         final tab = SearchingTab('חיפוש', 'חכמה בינה');
         tab.searchOptions.addAll(scenario.options);
+        tab.globalSearchOptions.addAll(scenario.globalOptions);
         if (scenario.perWord) tab.useGlobalSearchOptions.value = false;
         tab.alternativeWords.addAll({
           0: ['דעת'],
@@ -997,6 +1003,9 @@ Future<void> main() async {
           ),
         );
         await tester.pumpAndSettle();
+
+        expect(tab.useGlobalSearchOptions.value, !scenario.perWord);
+        expect(tab.globalSearchOptions, scenario.globalOptions);
 
         await tester.tap(find.byTooltip('חפש'));
         await tester.pumpAndSettle();
@@ -2296,6 +2305,15 @@ Future<void> main() async {
     final indexingBloc = MockIndexingBloc();
     final navigationBloc = MockNavigationBloc();
     final tabsBloc = MockTabsBloc();
+    final category = Category(
+      title: 'תורה',
+      description: '',
+      shortDescription: '',
+      order: 0,
+      subCategories: const [],
+      books: const [],
+      parent: null,
+    );
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB85C38)),
@@ -2340,7 +2358,9 @@ Future<void> main() async {
           BlocProvider<HistoryBloc>.value(value: historyBloc),
           BlocProvider<IndexingBloc>.value(value: indexingBloc),
           BlocProvider<NavigationBloc>.value(value: navigationBloc),
-          BlocProvider<LibraryBloc>.value(value: _stubLibraryBloc()),
+          BlocProvider<LibraryBloc>.value(
+            value: _stubLibraryBloc(library: Library(categories: [category])),
+          ),
           BlocProvider<TabsBloc>.value(value: tabsBloc),
         ],
         child: MaterialApp(
@@ -2364,7 +2384,7 @@ Future<void> main() async {
 
     await tester.tap(find.text('פתח'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'חכמה בינה');
+    await tester.enterText(find.byType(TextField).first, 'חכמה בינה@תורה');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('חפש'));
     await tester.pumpAndSettle();
@@ -2378,7 +2398,8 @@ Future<void> main() async {
     expect(tab.searchBloc.state.resultGrouping, ResultGroupingMode.sameSection);
     expect(tab.searchBloc.state.sortBy, ResultsOrder.relevance);
     // העטיפה מוסיפה להעדפות ואינה מחליפה את מה שנבחר בדיאלוג.
-    expect(tab.searchBloc.state.currentFacets, ['/']);
+    expect(tab.searchBloc.state.currentFacets, ['/תורה']);
+    expect(tab.searchBloc.state.searchScopeFacets, ['/תורה']);
   }, skip: !engineReady);
 
   group('Enter על פקד בתוך שדה החיפוש של עריכת החיפוש (issue #1910)', () {
