@@ -185,7 +185,7 @@ void main() {
       const adjacent = [
         ('בחירת מפרשים', 'כווץ את כל המפרשים'),
         ('כווץ את כל המפרשים', 'פתח כרטיסיית מפרשים'),
-        ('פתח כרטיסיית מפרשים', 'המפרש הבא'),
+        ('פתח כרטיסיית מפרשים', 'המפרש הקודם'),
         ('המפרש הבא', 'חיפוש'),
       ];
       await pumpPanel(tester, compact: false, pdf: pdf);
@@ -198,6 +198,9 @@ void main() {
       ];
       expect(regular, everyElement(16));
       expect(compact, everyElement(8));
+      // הקודם והבא זוג צמוד, בלי רווח הכלים ביניהם (#7157).
+      await pumpPanel(tester, compact: false, pdf: pdf);
+      expect(toolGap(tester, 'המפרש הקודם', 'המפרש הבא'), 0);
     }, variant: platforms);
 
     testWidgets('כפתורי הסרגל מוקטנים בדסקטופ ובמגע ללא שינוי — $name', (
