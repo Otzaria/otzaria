@@ -24,6 +24,9 @@ class DafCoveredSource {
   );
   final int bookId, firstLine, lastLine;
   final String title, contentSha256;
+
+  bool get _isValid =>
+      bookId > 0 && title.isNotEmpty && firstLine >= 0 && lastLine >= firstLine;
 }
 
 class DafCoveredRun {
@@ -57,8 +60,12 @@ class DafSourceCoverage {
 
   List<DafCoveredRun> verify(DafPage page) {
     final key = pageKey(page.tract, page.page);
-    final records = pages[key] ?? _anchoredRuns(page, anchored[key]);
-    if (records == null) throw StateError('Missing reviewed page coverage');
+    final records = pages[key];
+    if (records == null) {
+      final sources = anchored[key];
+      if (sources == null) throw StateError('Missing reviewed page coverage');
+      return _anchoredRuns(page, sources);
+    }
     final expected = <(int, int), DafCoveredRun>{};
     for (final entry in records) {
       if (expected.containsKey((entry.element, entry.run)) ||
@@ -66,11 +73,7 @@ class DafSourceCoverage {
         throw StateError('Ambiguous reviewed run coverage');
       }
       final source = entry.source;
-      if (source != null &&
-          (source.bookId <= 0 ||
-              source.title.isEmpty ||
-              source.firstLine < 0 ||
-              source.lastLine < source.firstLine)) {
+      if (source != null && !source._isValid) {
         throw StateError('Invalid covered source');
       }
       expected[(entry.element, entry.run)] = entry;
@@ -89,14 +92,14 @@ class DafSourceCoverage {
     return records;
   }
 
-  /// רשומות הריצות של עמוד מעוגן: עוגן — המקור שבטווחו השורה שלו, בלי עוגן — ללא מקור.
-  static List<DafCoveredRun>? _anchoredRuns(
+  // חתימת העמוד כוללת את הטקסט ואת העוגנים; חתימות הריצות נגזרות מהטקסט המאומת.
+  static List<DafCoveredRun> _anchoredRuns(
     DafPage page,
-    List<DafCoveredSource>? sources,
+    List<DafCoveredSource> sources,
   ) {
-    if (sources == null) return null;
     final books = <String, int>{};
     for (final (i, source) in sources.indexed) {
+      if (!source._isValid) throw StateError('Invalid covered source');
       if (books.putIfAbsent(source.title, () => source.bookId) !=
               source.bookId ||
           sources

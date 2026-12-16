@@ -328,6 +328,7 @@ DafPage loadIntegratedPage(String path, DafPageRef ref, String expectedHash) {
   final identity = jsonDecode(ref.tract) as List;
   final db = sqlite3.open(path, mode: OpenMode.readOnly);
   try {
+    db.execute('BEGIN');
     final rows = db.select(
       '''
       SELECT p.payload,p.payloadSha256,p.coverageJson,e.formatVersion,
@@ -345,15 +346,23 @@ DafPage loadIntegratedPage(String path, DafPageRef ref, String expectedHash) {
     _requireSupported(rows.single);
     final row = rows.single;
     // בפורמט 2 החתימה היא של הבתים המפוענחים, ומילון חסר ב-zstd_dict נדחה.
-    final payload = switch ((row['formatVersion'], row['payload'])) {
-      (1, final String text) => utf8.encode(text),
-      (2, final Uint8List frame) => LineContentCodec.of(db).bytes(frame),
-      _ => throw StateError('Fixed-page payload does not match its format'),
-    };
-    if (sha256.convert(payload).toString() != expectedHash) {
-      throw StateError('Fixed-page payload hash mismatch');
+    final String json;
+    switch ((row['formatVersion'], row['payload'])) {
+      case (1, final String text):
+        if (DafSourceCoverage.textHash(text) != expectedHash) {
+          throw StateError('Fixed-page payload hash mismatch');
+        }
+        json = text;
+      case (2, final Uint8List frame):
+        final bytes = LineContentCodec.of(db).bytes(frame);
+        if (sha256.convert(bytes).toString() != expectedHash) {
+          throw StateError('Fixed-page payload hash mismatch');
+        }
+        json = utf8.decode(bytes);
+      default:
+        throw StateError('Fixed-page payload does not match its format');
     }
-    final value = jsonDecode(utf8.decode(payload)) as Map<String, dynamic>;
+    final value = jsonDecode(json) as Map<String, dynamic>;
     if (value['tract'] != identity[1] || value['page'] != ref.page) {
       throw StateError('Fixed-page payload identity mismatch');
     }

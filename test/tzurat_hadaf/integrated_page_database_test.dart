@@ -524,6 +524,10 @@ void main() {
       expect(element.runs[1].source?.sourceIndex, 1);
       final records = index.coverage.verify(page);
       expect(records.map((r) => r.source?.bookId), [101, 102, 103, null, null]);
+      expect(
+        records.map((r) => r.textSha256),
+        element.runs.map((run) => DafSourceCoverage.textHash(run.text)),
+      );
       expect(records.last.reviewedUnrestricted, isTrue);
     });
 
@@ -571,6 +575,13 @@ void main() {
     test('an unused source range is rejected', () {
       final coverage = fixture.coverage(format: 2);
       coverage.add({...coverage.first, 'firstLine': 2, 'lastLine': 2});
+      storeCoverage(coverage);
+      expect(() => fixture.load(fixture.ref), throwsStateError);
+    });
+
+    test('a matched source with an invalid book ID is rejected', () {
+      final coverage = fixture.coverage(format: 2);
+      coverage.first['bookId'] = 0;
       storeCoverage(coverage);
       expect(() => fixture.load(fixture.ref), throwsStateError);
     });
