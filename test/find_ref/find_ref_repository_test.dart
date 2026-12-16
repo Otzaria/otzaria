@@ -131,6 +131,7 @@ ReferenceBookHit _hit({
   String? normalizedTitle,
   int matchRank = 0,
   String? matchedTerm,
+  bool isExactAlias = false,
   double orderIndex = 0.0,
   String fileType = 'txt',
   String filePath = '',
@@ -142,6 +143,7 @@ ReferenceBookHit _hit({
   fileType: fileType,
   matchRank: matchRank,
   matchedTerm: matchedTerm,
+  isExactAlias: isExactAlias,
   orderIndex: orderIndex,
 );
 
@@ -4157,6 +4159,79 @@ void main() {
           contains('חדושי רעא על תלמוד בבלי חולין דף קל.'),
         );
       });
+
+      test('מילת שם אחת מקבלת משבצת אחת מכל חיבור רב כרכים (#7495)', () async {
+        const secondBook = 5801;
+        final hits = [
+          for (var i = 0; i < 50; i++)
+            _hit(
+              bookId: 3000 + i,
+              title: 'תוספות רבי עקיבא איגר על משנה $i',
+              matchRank: 2,
+            ),
+          _hit(
+            bookId: requestedBook,
+            title: 'תשובות רבי עקיבא איגר',
+            matchRank: 2,
+          ),
+          _hit(
+            bookId: secondBook,
+            title: 'תשובות רבי עקיבא איגר תניינא',
+            matchRank: 2,
+          ),
+        ];
+        seedWorks(
+          hits,
+          collective: 'תוספות רבי עקיבא איגר',
+          requestedCollective: '',
+        );
+        works.remove(secondBook);
+        final requests = <int>[];
+        final repo = repository(hits, titleQuery: 'רבי', requests: requests);
+
+        await repo.findRefs('רבי קל');
+
+        expect(requests, hasLength(50));
+        expect(requests, containsAll([3048, requestedBook]));
+        expect(requests, isNot(contains(secondBook)));
+      });
+
+      test(
+        'כינוי מדויק קודם להכלה בכינוי גם בכיסוי של שתי מילים (#7495)',
+        () async {
+          final hits = [
+            for (var i = 0; i < 50; i++)
+              _hit(
+                bookId: 3000 + i,
+                title: 'תוספות רבי עקיבא איגר על משנה $i',
+                matchRank: 2,
+                isExactAlias: true,
+              ),
+            _hit(
+              bookId: requestedBook,
+              title: 'חדושי רעא על תלמוד בבלי',
+              matchRank: 5,
+              matchedTerm: 'חידושי רבי עקיבא איגר על השס',
+            ),
+          ];
+          seedWorks(
+            hits,
+            collective: 'תוספות רבי עקיבא איגר',
+            requestedCollective: '',
+          );
+          final requests = <int>[];
+          final repo = repository(
+            hits,
+            titleQuery: 'עקיבא',
+            requests: requests,
+          );
+
+          await repo.findRefs('עקיבא איגר קל');
+
+          expect(requests, hasLength(50));
+          expect(requests, isNot(contains(requestedBook)));
+        },
+      );
 
       test('מילה מחלקו של הכרך בלבד אינה מפנה מקום מכרכי החיבור', () async {
         final hits = [
