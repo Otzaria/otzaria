@@ -353,7 +353,10 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       tab.commentatorsFontSize = settings.commentatorsFontSize;
       return;
     }
-    final saved = await PdfBookPerBookSettings.load(tab.sourceTab.book);
+    final saved = await PdfBookPerBookSettings.load(
+      tab.sourceTab.book,
+      workspaceId: activeWorkspaceIdOf(context),
+    );
     if (!mounted ||
         revision != _fontSizeRevision ||
         !identical(tab, widget.tab) ||
@@ -383,6 +386,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     await PdfBookPerBookSettings(commentatorsFontSize: next).save(
       tab.sourceTab.book,
       clearCommentatorsFontSize: next == settings.commentatorsFontSize,
+      workspaceId: activeWorkspaceIdOf(context),
     );
   }
 
@@ -672,7 +676,10 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     final tab = widget.tab;
     if (!tab.applyBookSelection || available.isEmpty) return;
     final source = tab.sourceTab;
-    final saved = await PdfBookPerBookSettings.load(source.book);
+    final saved = await PdfBookPerBookSettings.load(
+      source.book,
+      workspaceId: activeWorkspaceIdOf(context),
+    );
     final selection =
         saved?.commentatorsTabSelection ??
         (source.activeCommentators.isEmpty
@@ -1170,13 +1177,17 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
             final settings = PdfBookPerBookSettings(
               commentatorsTabSelection: List.of(list),
             );
-            await settings.save(source.book);
+            await settings.save(
+              source.book,
+              workspaceId: activeWorkspaceIdOf(context),
+            );
           },
           heCategories: bookCategoriesSource(source.book),
           onCategoryDefaultsSaved: () =>
               PdfBookPerBookSettings.clearCommentatorsTabSelection(
                 source.book,
                 openingSelection,
+                workspaceId: activeWorkspaceIdOf(context),
               ),
         );
       },

@@ -688,6 +688,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         layoutMode: initialLayoutMode,
       ),
       zoomAnimator: _scrollPhysicsProvider,
+      workspaceId: activeWorkspaceIdOf(context),
     );
 
     _loadInitialLayoutMode();
@@ -3808,7 +3809,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final settings = PdfBookPerBookSettings(
       activeCommentators: List.from(widget.tab.activeCommentators),
     );
-    await settings.save(widget.tab.book);
+    await settings.save(
+      widget.tab.book,
+      workspaceId: activeWorkspaceIdOf(context),
+    );
   }
 
   /// קאש של הגדרות לפי-ספר לאורך חיי המסך. נטען פעם אחת ומשותף לכל
@@ -3819,6 +3823,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   Future<PdfBookPerBookSettings?> _loadPerBookSettings() {
     return _perBookSettingsFuture ??= PdfBookPerBookSettings.load(
       widget.tab.book,
+      workspaceId: activeWorkspaceIdOf(context),
     );
   }
 
