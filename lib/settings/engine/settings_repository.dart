@@ -79,8 +79,6 @@ class SettingsRepository {
   static const String keySidebarWidth = 'key-sidebar-width';
   static const String keyFacetFilteringWidth = 'key-facet-filtering-width';
   static const String keyExternalResultsFirst = 'key-external-results-first';
-  static const String keyShowPersonalNotesInSearch =
-      'key-show-personal-notes-in-search';
   static const String keyCommentaryPaneWidth = 'key-commentary-pane-width';
   static const String keyCalendarType = 'key-calendar-type';
   static const String keyCalendarDayTransition = 'key-calendar-day-transition';
@@ -361,7 +359,6 @@ class SettingsRepository {
     keySidebarWidth,
     keyFacetFilteringWidth,
     keyExternalResultsFirst,
-    keyShowPersonalNotesInSearch,
     keyCommentaryPaneWidth,
     keyCalendarType,
     keyCalendarDayTransition,
@@ -596,10 +593,6 @@ class SettingsRepository {
       'externalResultsFirst': _settings.getValue<bool>(
         keyExternalResultsFirst,
         defaultValue: false,
-      ),
-      'showPersonalNotesInSearch': _settings.getValue<bool>(
-        keyShowPersonalNotesInSearch,
-        defaultValue: true,
       ),
       'commentaryPaneWidth': _settings.getValue<double>(
         keyCommentaryPaneWidth,
@@ -984,10 +977,6 @@ class SettingsRepository {
 
   Future<void> updateExternalResultsFirst(bool value) async {
     await _settings.setValue(keyExternalResultsFirst, value);
-  }
-
-  Future<void> updateShowPersonalNotesInSearch(bool value) async {
-    await _settings.setValue(keyShowPersonalNotesInSearch, value);
   }
 
   Future<void> updateCommentaryPaneWidth(double value) async {
@@ -1524,7 +1513,6 @@ class SettingsRepository {
     await _settings.setValue(keySidebarWidth, 300.0);
     await _settings.setValue(keyFacetFilteringWidth, 235.0);
     await _settings.setValue(keyExternalResultsFirst, false);
-    await _settings.setValue(keyShowPersonalNotesInSearch, true);
     await _settings.setValue(
       keyCommentaryPaneWidth,
       LayoutConstraints.commentaryPaneDefaultWidth,

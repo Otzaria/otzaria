@@ -1168,9 +1168,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
       valueListenable: widget.tab.externalSearchStatus,
       builder: (context, externalStatus, _) {
         return BlocBuilder<SettingsBloc, SettingsState>(
-          buildWhen: (p, c) =>
-              p.externalResultsFirst != c.externalResultsFirst ||
-              p.showPersonalNotesInSearch != c.showPersonalNotesInSearch,
+          buildWhen: (p, c) => p.externalResultsFirst != c.externalResultsFirst,
           builder: (context, settings) {
             // ה-key שומר את ה-State כשהמדור נודד בין ראש הרשימה לסופה
             // ("קודמות/מאוחרות"): בלעדיו המדור נבנה מחדש ויורה חיפוש חיצוני.
@@ -1182,8 +1180,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
               onClosePreview: closePreview,
             );
             final showNotes =
-                settings.showPersonalNotesInSearch &&
-                (state.executedQuery?.query.trim().isNotEmpty ?? false);
+                state.executedQuery?.query.trim().isNotEmpty ?? false;
             final engineSlivers = _buildEngineSlivers(
               state,
               hasExternal: externalStatus != null || showNotes,
