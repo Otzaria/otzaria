@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 from signing.common import key_expiry, secret_guard
 
@@ -50,6 +51,37 @@ class SecretGuardTest(unittest.TestCase):
 
     def test_missing_file_is_ignored(self):
         self.assertEqual(secret_guard.scan(self.root, ["gone.txt"]), [])
+
+    def test_a_small_file_is_read_without_a_scan_limit_sized_buffer(self):
+        # A 64 MiB read buffer per file made the repository scan take minutes on Windows.
+        name = self.write("small.txt", b"hello")
+        sizes = []
+        real_open = Path.open
+
+        class Recording:
+            def __init__(self, handle):
+                self.handle = handle
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                self.handle.close()
+
+            def read(self, size=-1):
+                sizes.append(size)
+                return self.handle.read(size)
+
+        with patch.object(Path, "open", lambda path, *a, **k: Recording(real_open(path, *a, **k))):
+            self.assertEqual(secret_guard.scan(self.root, [name]), [])
+        self.assertEqual(sizes, [6])
+
+    def test_a_file_over_the_limit_is_still_reported(self):
+        name = self.write("large.bin", b"\0" * 101)
+        with patch.object(secret_guard, "MAX_SCAN_BYTES", 100):
+            findings = secret_guard.scan(self.root, [name])
+        self.assertEqual(len(findings), 1)
+        self.assertIn("scan limit", findings[0])
 
     def test_repository_has_no_tracked_private_keys(self):
         repo = Path(__file__).resolve().parents[3]
