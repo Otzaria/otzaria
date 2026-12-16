@@ -58,10 +58,11 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
     final uri = Uri.tryParse(input);
     if (uri == null) return null;
     final scheme = uri.scheme;
-    if (scheme == 'http' || scheme == 'https') {
+    // zayit:// נפתח באפליקציית זית ולא באוצריא (#7316).
+    if (scheme == 'http' || scheme == 'https' || scheme == 'zayit') {
       return uri.host.isNotEmpty ? uri : null;
     }
-    if (scheme != 'otzaria' && scheme != 'zayit') return null;
+    if (scheme != 'otzaria') return null;
     try {
       return ExternalUriRouter.parseUri(uri) != null ? uri : null;
     } on FormatException {

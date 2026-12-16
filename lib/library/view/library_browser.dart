@@ -1037,7 +1037,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
 
   // ── Deep link from search bar ─────────────────────────────────────────────
 
-  /// בודק אם מחרוזת היא קישור נתמך וניתן לפענוח (otzaria://, zayit://,
+  /// בודק אם מחרוזת היא קישור נתמך וניתן לפענוח (otzaria://,
   /// kitveihakodeshapp://).
   static bool _isDeepLinkText(String text) =>
       ExternalUriRouter.isDeepLinkText(text);

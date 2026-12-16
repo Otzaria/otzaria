@@ -988,7 +988,8 @@ Future<void> openNoteLink(
 }) async {
   final uri = Uri.tryParse(url);
   if (uri == null) return;
-  if (uri.scheme == 'http' || uri.scheme == 'https') {
+  // zayit:// נמסר לאפליקציית זית: מזהי הספרים שלה אינם מזהי אוצריא (#7316).
+  if (uri.scheme == 'http' || uri.scheme == 'https' || uri.scheme == 'zayit') {
     final launched = await launchUrl(
       uri,
       mode: LaunchMode.externalApplication,
@@ -996,12 +997,12 @@ Future<void> openNoteLink(
     if (!launched) UiSnack.showError(NotesMessages.cannotOpenLink(url));
     return;
   }
-  if (uri.scheme != 'otzaria' && uri.scheme != 'zayit') {
+  if (uri.scheme != 'otzaria') {
     UiSnack.show(NotesMessages.externalLink(url));
     return;
   }
 
-  switch (uri.scheme == 'otzaria' ? uri.host : '') {
+  switch (uri.host) {
     case 'book':
       final explicitBookId = uri.queryParameters['bookId'];
       final bookId = (explicitBookId?.isNotEmpty ?? false)
@@ -1051,7 +1052,7 @@ Future<void> openNoteLink(
       );
       return;
     default:
-      // קישור עמוק (otzaria://open/... או zayit://) — מנותב למסך הראשי.
+      // קישור עמוק (otzaria://open/...) — מנותב למסך הראשי.
       final handled =
           await AppWindowKeys.of(
             context,

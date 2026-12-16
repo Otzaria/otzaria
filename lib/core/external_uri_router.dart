@@ -354,22 +354,16 @@ class ExternalUriRouter {
     'about': SettingsTab.about,
   };
 
-  static const String _zayitScheme = 'zayit';
   static const String _kitveiHaKodeshScheme = 'kitveihakodeshapp';
-
-  /// סכמות של אפליקציות אחרות שמומרות לקישור ספר של אוצריא.
-  static const List<String> _foreignBookSchemes = [
-    _zayitScheme,
-    _kitveiHaKodeshScheme,
-  ];
 
   /// האם [text] (כפי שהודבק בשדה חיפוש) הוא קישור נתמך וניתן לפענוח:
   /// `otzaria://`, או קישור ספר של אפליקציה אחרת שמומר בעזרת [normalizeUri].
+  /// קישורי `zayit://` אינם נתמכים: מזהי הספרים של זית שונים ממזהי אוצריא (#7316).
   static bool isDeepLinkText(String text) {
     final trimmed = text.trim();
     final lower = trimmed.toLowerCase();
     if (!lower.startsWith('otzaria://') &&
-        !_foreignBookSchemes.any((scheme) => lower.startsWith('$scheme://'))) {
+        !lower.startsWith('$_kitveiHaKodeshScheme://')) {
       return false;
     }
     final uri = Uri.tryParse(trimmed);
@@ -380,8 +374,6 @@ class ExternalUriRouter {
   /// מחזיר את ה-Uri המקורי אם הוא כבר `otzaria://`, ו-null אם הסכמה לא מוכרת.
   ///
   /// נתמך:
-  ///   `zayit://book/{id}`                    → `otzaria://open/book/{id}`
-  ///   `zayit://book/{id}/line/{index}`       → `otzaria://open/book/{id}?index={index}`
   ///   `kitveihakodeshapp://book/{id}`        → `otzaria://open/book/{id}`
   ///   `kitveihakodeshapp://book/{id}?index=` → `otzaria://open/book/{id}?index={index}`
   ///
@@ -390,7 +382,7 @@ class ExternalUriRouter {
   static Uri? normalizeUri(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
     if (scheme == 'otzaria') return uri;
-    if (scheme != _zayitScheme && scheme != _kitveiHaKodeshScheme) return null;
+    if (scheme != _kitveiHaKodeshScheme) return null;
     if (uri.host.toLowerCase() != 'book') return null;
 
     final List<String> segments;
@@ -403,14 +395,7 @@ class ExternalUriRouter {
     final bookId = int.tryParse(segments[0]);
     if (bookId == null || bookId <= 0) return null;
 
-    final int? index;
-    if (scheme == _kitveiHaKodeshScheme) {
-      index = int.tryParse(_queryParametersOf(uri)['index'] ?? '');
-    } else if (segments.length >= 3 && segments[1].toLowerCase() == 'line') {
-      index = int.tryParse(segments[2]);
-    } else {
-      index = null;
-    }
+    final index = int.tryParse(_queryParametersOf(uri)['index'] ?? '');
 
     return Uri(
       scheme: 'otzaria',
