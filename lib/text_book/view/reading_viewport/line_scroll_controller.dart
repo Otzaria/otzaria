@@ -544,8 +544,16 @@ class LineScrollController {
   }
 
   /// שורת המקור שחוצה את הקו שבגובה [fraction] מהתצוגה; null בלי תצוגה מדודה.
-  int? lineCrossingViewport(double fraction) =>
-      pointCrossingViewport(fraction)?.line;
+  int? lineCrossingViewport(double fraction) {
+    final segments = _segments;
+    if (segments == null || segments.isEmpty || _external != null) return null;
+    return lineCrossingViewportFraction(
+      segments,
+      positionsListener.itemPositions.value,
+      fraction,
+      measure: itemBoxes.lineExtent,
+    );
+  }
 
   /// השורה שחוצה את הקו שבגובה [fraction] והחלק שלה שכבר עבר אותו; null
   /// בלי תצוגה מדודה.

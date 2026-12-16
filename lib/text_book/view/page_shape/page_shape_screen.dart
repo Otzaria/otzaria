@@ -2361,7 +2361,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       return;
     }
     _lastReferenceMainLine = line;
-    _syncWithMainText(state);
+    _syncWithMainText(state, referenceMainLine: line);
   }
 
   @override
@@ -3068,7 +3068,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   }
 
   /// סנכרון המפרש עם הטקסט הראשי
-  void _syncWithMainText(TextBookLoaded state) {
+  void _syncWithMainText(TextBookLoaded state, {int? referenceMainLine}) {
     // אם אין תוכן - אין מה לסנכרן
     if (_content == null || _content!.isEmpty) return;
 
@@ -3086,7 +3086,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     }
 
     // שורה שנבחרה גוברת; אחרת השורה שחוצה את שליש המסך, לא השורה העליונה.
-    final currentMainIndex = state.selectedIndex ?? _referenceMainLine(state);
+    final currentMainIndex =
+        state.selectedIndex ?? referenceMainLine ?? _referenceMainLine(state);
     if (currentMainIndex == null) return;
 
     // חישוב האינדקס הלוגי (עם טיפול בכותרות)

@@ -172,6 +172,30 @@ void main() {
   group('lineCrossingViewportFraction (#4798)', () {
     const line = 1 / 3;
 
+    test('זיהוי שורה בודדת אינו מודד את הפריסה הפנימית שלה', () {
+      final positions = [_pos(5, 0, 1)];
+      var measurements = 0;
+      ({double top, double bottom}) measure(int item, int line) {
+        measurements++;
+        return (top: 0.2, bottom: 0.8);
+      }
+
+      expect(
+        lineCrossingViewportFraction(normal, positions, line, measure: measure),
+        5,
+      );
+      expect(measurements, 0);
+      final point = pointCrossingViewportFraction(
+        normal,
+        positions,
+        line,
+        measure: measure,
+      )!;
+      expect(point.line, 5);
+      expect(point.intraLineFraction, closeTo((line - 0.2) / 0.6, 1e-9));
+      expect(measurements, isPositive);
+    });
+
     test('שתי פסקאות ארוכות: נבחרת השנייה כשהיא חוצה את שליש המסך', () {
       final position = lineCrossingViewportFraction(normal, [
         _pos(5, -0.6, 0.3),
