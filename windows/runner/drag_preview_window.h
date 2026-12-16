@@ -71,6 +71,9 @@ struct Colors {
 // רק קו ההכנסה הדק. זה בדיוק הרגע שבו המשתמש צריך לראות מה הוא מזיז.
 void Begin(const std::wstring& title, HWND source, const Colors& colors);
 
+// מציג את התצוגה מחוץ לחלון רק לאחר אישור הניתוק מרצועת הכרטיסיות.
+void SetOutsideStrip(bool outside);
+
 // מחליף את השרטוט בצילום, ומתאים את גודל החלון ל-[target_width] ×
 // [target_height].
 //

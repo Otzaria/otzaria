@@ -66,7 +66,7 @@ class _Host extends StatefulWidget {
   final Map<OpenedTab, int> builds;
   final bool vertical;
   final bool collapsed;
-  final void Function(OpenedTab, TabWindowPreview, int)? onSnapshot;
+  final void Function(OpenedTab, TabWindowPreview, Object)? onSnapshot;
 
   @override
   State<_Host> createState() => _HostState();
@@ -244,7 +244,7 @@ void main() {
     Map<OpenedTab, int> builds, {
     bool vertical = false,
     bool collapsed = false,
-    void Function(OpenedTab, TabWindowPreview, int)? onSnapshot,
+    void Function(OpenedTab, TabWindowPreview, Object)? onSnapshot,
   }) async {
     tester.view.physicalSize = const Size(800, 800);
     tester.view.devicePixelRatio = 1;

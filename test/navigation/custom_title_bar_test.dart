@@ -2731,6 +2731,7 @@ void main() {
       strip.onDragStarted!(
         strip.tabs.firstWhere((tab) => tab.title == 'ספר ב'),
         () {},
+        Object(),
       );
       await gesture.up();
       await tester.pumpAndSettle();

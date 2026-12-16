@@ -139,6 +139,52 @@ void main() {
     });
   }
 
+  testWidgets('סגירת כרטיסיה סמוכה בזמן גרירה משמרת את יעד ההפלה', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host(TextDirection.ltr));
+    final source = tabs.last;
+    final start = tester.getCenter(find.text(source.title));
+    final gesture = await tester.startGesture(
+      start,
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveTo(Offset(start.dx - 275, start.dy));
+    await tester.pump();
+
+    tabs = tabs.skip(1).toList();
+    await tester.pumpWidget(host(TextDirection.ltr));
+    expect(tester.takeException(), isNull);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(movedTab, same(source));
+    expect(newIndex, 0);
+  });
+
+  testWidgets('רשימה זהה שנבנתה מחדש משאירה את ראש הכרטיסיה תחת הסמן', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host(TextDirection.ltr));
+    final start = tester.getCenter(find.text('0'));
+    final gesture = await tester.startGesture(
+      start,
+      kind: PointerDeviceKind.mouse,
+    );
+    final target = start + const Offset(215, 0);
+    await gesture.moveTo(target);
+    await tester.pump();
+
+    tabs = tabs.toList();
+    await tester.pumpWidget(host(TextDirection.ltr));
+    expect(centerX(tester, '0'), moreOrLessEquals(target.dx));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(movedTab, same(tabs.first));
+    expect(newIndex, 2);
+  });
+
   testWidgets('יציאה מהרצועה מחזירה את התצוגה הצפה ואת מקום הכרטיסיות', (
     tester,
   ) async {

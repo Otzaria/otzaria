@@ -78,9 +78,9 @@ void main() {
                   onReorder: log.reorder,
                   allowsShortDropSelection: (_) => true,
                   onShortDropInPlace: onShortDropInPlace,
-                  onDragStarted: (_, _) => log.dragStarts++,
+                  onDragStarted: (_, _, _) => log.dragStarts++,
                   onSpringOpen: log.springOpened.add,
-                  onDroppedOutside: (_) => log.droppedOutside++,
+                  onDroppedOutside: (_, _) => log.droppedOutside++,
                   tabBuilder: (tab, index, width) {
                     log.tabBuilds++;
                     final content = SizedBox(
@@ -831,11 +831,13 @@ void main() {
                     tabs: tabs,
                     widths: [for (final _ in tabs) itemHeight],
                     onReorder: log.reorder,
-                    onDragStarted: (tab, cancel) {
+                    onDragStarted: (tab, cancel, _) {
                       log.dragStarts++;
                       onDragStarted?.call(tab, cancel);
                     },
-                    onDragFinishedAnywhere: onDragFinished,
+                    onDragFinishedAnywhere: onDragFinished == null
+                        ? null
+                        : (_) => onDragFinished(),
                     onSpringOpen: log.springOpened.add,
                     tabBuilder: (tab, index, extent) => SizedBox(
                       height: extent,
