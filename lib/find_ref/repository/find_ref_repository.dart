@@ -4821,7 +4821,7 @@ class _BookSearch {
     this.index,
     this.source = BookSource.official,
     this.extraHits,
-  }) : maxPhraseTokens = queryTokens.length >= 4 ? 4 : queryTokens.length,
+  }) : maxPhraseTokens = _phraseTokenCap(queryTokens),
        // גבוה בכוונה: ה-hits מסוננים אחרי החיפוש לפי שאר הטוקנים, וחיתוך מוקדם
        // זרק ספרים רלוונטיים. מילה אחת: 200, אחרת "מא" לא מחזיר את יומא (#839).
        bookSearchLimit = queryTokens.length >= 2 ? 1000 : 200;
@@ -4839,9 +4839,23 @@ class _BookSearch {
   )?
   extraHits;
 
-  /// הצירוף הארוך ביותר (עד 4 טוקנים) שנבדק כשם ספר — כך "שוע אוח" מזוהה,
+  /// הצירוף הארוך ביותר (עד 4 מילים) שנבדק כשם ספר — כך "שוע אוח" מזוהה,
   /// וגם כינוי בן ארבע מילים ("חידושי רמב"ן על ב"מ").
   final int maxPhraseTokens;
+
+  /// "על" ו"מסכת" שבין מילים מושמטות בהתאמת הכינוי ([bookNameAcronymForm],
+  /// [bookNameTractateAcronymForm]), ולכן אינן נספרות במכסה: "תלמוד בבלי מסכת
+  /// בבא קמא" הוא הכינוי "תלמוד בבלי בבא קמא" (#7561).
+  static int _phraseTokenCap(List<String> tokens) {
+    var words = 0;
+    for (var i = 0; i < tokens.length; i++) {
+      final connector =
+          i > 0 && (tokens[i] == 'על' || isTractateWord(tokens[i]));
+      if (!connector && ++words > 4) return i;
+    }
+    return tokens.length;
+  }
+
   final int bookSearchLimit;
 
   ReferenceBookSearchBatch? _batch;
