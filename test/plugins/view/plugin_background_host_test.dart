@@ -622,16 +622,19 @@ void main() {
       addTearDown(() => lazy.removePlugin(plugin.pluginId));
       // ה-sync כותב ל-DB אמיתי, ולכן רץ מחוץ לשעון המזויף.
       await tester.runAsync(
-        () => PluginStartupContributionsService.forTesting(
-          toolbarRegistry: PluginToolbarRegistry.forTesting(),
-          contextMenuRegistry: ContextMenuRegistry.forTesting(),
-          activationService: lazy,
-        ).sync(
-          [plugin],
-          PluginRegistryRepository(),
-          // התרומות מאושרות, אבל app.run_on_startup לא הוענקה.
-          loadPermissions: (_) async => [pluginStartupContributionsPermission],
-        ),
+        () =>
+            PluginStartupContributionsService.forTesting(
+              toolbarRegistry: PluginToolbarRegistry.forTesting(),
+              contextMenuRegistry: ContextMenuRegistry.forTesting(),
+              activationService: lazy,
+            ).sync(
+              [plugin],
+              PluginRegistryRepository(),
+              // התרומות מאושרות, אבל app.run_on_startup לא הוענקה.
+              loadPermissions: (_) async => [
+                pluginStartupContributionsPermission,
+              ],
+            ),
       );
 
       bloc.testEmit(PluginSystemLoaded([plugin]));
@@ -979,8 +982,7 @@ void main() {
                 expect(
                   records.where((r) => r['type'] == 'webview_backend'),
                   hasLength(1),
-                  reason:
-                      'A disposed Offstage host cannot replay its old observation.',
+                  reason: 'A disposed Offstage host cannot replay its old observation.',
                 );
               });
             }, io);
@@ -1043,12 +1045,10 @@ void main() {
             await tester.runAsync(() async {
               final started = Completer<void>();
               native.nextBootStarted = started;
-              final done =
-                  Function.apply(params.onLoadStop!, [
-                        controller,
-                        WebUri('file:///install/path/index.html'),
-                      ])
-                      as Future<void>;
+              final done = Function.apply(params.onLoadStop!, [
+                controller,
+                WebUri('file:///install/path/index.html'),
+              ]) as Future<void>;
               loads.add(done);
               await started.future.timeout(const Duration(seconds: 5));
             });
