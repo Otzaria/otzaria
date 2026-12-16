@@ -417,6 +417,12 @@ void main() {
         expect(find.text('א-ראשון'), findsOneWidget);
         expect(find.text('ב-שני'), findsOneWidget);
         expect(find.text('ג-שלישי'), findsOneWidget);
+        // הסדר על המסך הוא סדר המיון, ולא סדר הקלט (ג, א, ב).
+        final first = tester.getTopLeft(find.text('א-ראשון')).dy;
+        final second = tester.getTopLeft(find.text('ב-שני')).dy;
+        final third = tester.getTopLeft(find.text('ג-שלישי')).dy;
+        expect(first, lessThan(second));
+        expect(second, lessThan(third));
       });
 
       testWidgets('שומר את originalIndex אחרי מיון', (tester) async {
