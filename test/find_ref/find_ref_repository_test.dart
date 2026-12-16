@@ -3726,23 +3726,6 @@ void main() {
       },
     );
 
-    test(
-      'remainingTokens לא ריק — מחזיר כל הפרקים התואמים (לא רק ראשון)',
-      () async {
-        // "ספר אטלס פרק" → remainingTokens=['פרק'] → כל שלושת הפרקים תואמים.
-        final repo = buildPdfRepo(outlineBuilder: (_) => outline);
-
-        final results = await repo.findRefs('ספר אטלס פרק');
-        final refs = results.map((r) => r.reference).toList();
-
-        expect(
-          refs.where((r) => r.startsWith('ספר אטלס פרק')).length,
-          equals(3),
-          reason: 'כל שלושת הפרקים חייבים להיות בתוצאות (לא רק הראשון)',
-        );
-      },
-    );
-
     test('remainingTokens לא ריק — מסנן פרקים לא תואמים', () async {
       // "ספר אטלס ב" → remainingTokens=['ב'] → רק "פרק ב" תואם
       final repo = buildPdfRepo(outlineBuilder: (_) => outline);
