@@ -75,6 +75,7 @@ class PluginSettingsAccessPolicy {
     SettingsRepository.keyAttachedLibraryPortableMigration,
     SettingsRepository.keyAttachedLibraryPendingUpdates,
     SettingsRepository.keyOfficialAdoptionAttempts,
+    SettingsRepository.keyPublishedOfficialLibraries,
     SettingsRepository.keyRejectedOfficialPackages,
     SettingsRepository.keyErrorReportSenderEmail,
   };

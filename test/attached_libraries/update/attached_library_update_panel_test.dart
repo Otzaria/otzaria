@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
+import 'package:file_picker_darwin/file_picker_darwin.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +18,7 @@ import 'package:otzaria/attached_libraries/models/official_attached_library.dart
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
 import 'package:otzaria/attached_libraries/view/attached_libraries_panel.dart';
+import 'package:otzaria/empty_library/services/library_package/package_folder.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 
 import '../../helpers/memory_settings_cache.dart';
@@ -84,6 +89,17 @@ class _FakeUpdates extends AttachedLibraryUpdateService {
   final declined = <String>{};
   final published = <String>{};
   final installedOfficial = <String>[];
+  final packageImports = <(String, String?)>[];
+
+  @override
+  Future<OfficialPackageResult> importOfflinePackageFromFolder(
+    PackageFolder folder,
+    String archiveName, {
+    String? selectedName,
+  }) async {
+    packageImports.add((archiveName, selectedName));
+    return OfficialPackageResult.installed;
+  }
 
   @override
   Future<void> checkOfficialOffers() async {}
@@ -183,10 +199,12 @@ void main() {
     List<AttachedLibrary> libraries, {
     Map<String, AttachedUpdateStatus> statuses = const {},
     Set<String> published = const {},
+    Set<String> declined = const {},
   }) async {
     final updates = _FakeUpdates()
       ..notifier.value = statuses
-      ..published.addAll(published);
+      ..published.addAll(published)
+      ..declined.addAll(declined);
     final bloc = AttachedLibrariesBloc(
       addLibraryEvent: (_) {},
       repository: _FakeRepository(libraries),
@@ -216,6 +234,7 @@ void main() {
       displayName: 'מחברי זמננו',
       manifestUrl: 'https://updates.example.org/a/manifest.json',
       publicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+      offlineName: 'zmanenu',
     );
     final offerKey = AttachedLibraryUpdateService.officialKey('lib-a');
     setUp(() => OfficialAttachedLibraries.catalogForTesting = [entry]);
@@ -304,6 +323,52 @@ void main() {
         expect(find.widgetWithText(ActionButton, 'נסה שוב'), findsNothing);
       }
     });
+
+    testWidgets('an old refusal stays hidden until publication', (
+      tester,
+    ) async {
+      await pumpPanel(tester, [], declined: {'lib-a'});
+      expect(find.text('מסדים רשמיים'), findsNothing);
+    });
+
+    for (final selection in [
+      'personal.db',
+      'zmanenu-offline.tar.zst',
+      'zmanenu-offline.tar.zst.part-000',
+      'zmanenu-offline.tar.zst.manifest.json',
+    ]) {
+      testWidgets('the add action routes $selection before publication', (
+        tester,
+      ) async {
+        await Settings.init(cacheProvider: MemorySettingsCache());
+        final originalPicker = FilePickerPlatform.instance;
+        FilePickerPlatform.instance = FilePickerDarwin();
+        addTearDown(() => FilePickerPlatform.instance = originalPicker);
+        const channel = MethodChannel('miguelruivo.flutter.plugins.filepicker');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          expect(call.arguments['allowMultipleSelection'], isFalse);
+          return [
+            {'path': '/packages/$selection', 'name': selection},
+          ];
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+        final (bloc, updates) = await pumpPanel(tester, []);
+        await tester.tap(find.text('הוסף קובץ מסד'));
+        await tester.pumpAndSettle();
+
+        if (selection.endsWith('.db')) {
+          expect(bloc.state.libraries.single.displayName, 'new');
+          expect(updates.packageImports, isEmpty);
+        } else {
+          expect(updates.packageImports, [
+            ('zmanenu-offline.tar.zst', selection),
+          ]);
+          expect(bloc.state.libraries, isEmpty);
+        }
+      }, skip: Platform.isWindows || Platform.isAndroid);
+    }
 
     testWidgets('published once: stays offered after a failed check', (
       tester,
