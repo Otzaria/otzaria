@@ -135,7 +135,8 @@ class CachedLibraryReleaseClient extends GithubLibraryReleaseClient {
     }
   }
 
-  /// כל עמודי `/releases`, מצומצמים לשדות ש-[LibraryRelease.fromJson] קורא.
+  /// כל עמודי `/releases`, מצומצמים לשדות ש-[LibraryRelease.fromJson] קורא
+  /// ולהערות ה-release.
   Future<List<Map<String, dynamic>>> _fetchListingJson() async {
     final messages = LibraryUpdaterMessages.current;
     final all = <Map<String, dynamic>>[];
@@ -174,8 +175,16 @@ class CachedLibraryReleaseClient extends GithubLibraryReleaseClient {
   static const int _perPage = 100;
   static const int _maxPages = 20;
 
+  /// `body` (הערות ה-release) נשמר כי איתור הווקטורים קורא ממנו את ה-SHA-256
+  /// שפורסם למניפסט (`SemanticVectorsReleaseLocator`).
   static Map<String, dynamic> _trimRelease(Map<String, dynamic> release) => {
-    for (final key in const ['tag_name', 'prerelease', 'draft', 'published_at'])
+    for (final key in const [
+      'tag_name',
+      'prerelease',
+      'draft',
+      'published_at',
+      'body',
+    ])
       key: release[key],
     'assets': [
       for (final asset in (release['assets'] as List?) ?? const [])
