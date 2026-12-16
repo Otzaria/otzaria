@@ -396,7 +396,8 @@ void main() {
       LogicalKeyboardKey.controlLeft,
     ], LogicalKeyboardKey.arrowLeft);
     expect(selection.hasSelection, isFalse);
-    expect(selection.end?.offset, greaterThan(5));
+    // מסוף "אבגדה" לסוף המילה הבאה "וזחטי", לא תו אחד.
+    expect(selection.end?.offset, 11);
     expect(seen.where((k) => k == LogicalKeyboardKey.arrowLeft), hasLength(1));
   });
 
