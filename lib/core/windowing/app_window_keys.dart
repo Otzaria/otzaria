@@ -32,6 +32,10 @@ class AppWindowKeys {
     capture: tabContentBoundaries.captureThumbnail,
   );
 
+  /// הכרטיסייה שהעכבר מרחף על החלונית הממוזערת שלה: אזור הקריאה מציג את
+  /// תוכנה בלי להחליף את הכרטיסייה הנוכחית (issue #7246).
+  final ValueNotifier<Object?> tabPeek = ValueNotifier<Object?>(null);
+
   /// יעדי הסיור המודרך.
   final TourTargetKeys tour = TourTargetKeys();
 
