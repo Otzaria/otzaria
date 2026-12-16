@@ -13,6 +13,7 @@ import itertools
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -327,6 +328,33 @@ class PolicyCheckRunsWhereItMustTest(unittest.TestCase):
             ctx = context(validation=False, create_release=False)
             ctx["env"]["OFFICIAL_RELEASE"] = self.as_env(X.render(JOBS["signing_preflight"]["env"]["OFFICIAL_RELEASE"], ctx))
             self.assertFalse(X.condition(condition, ctx), f"{name}: an ordinary build checks nothing")
+
+    def test_full_distribution_validation_cannot_skip_the_x64_full_installer(self):
+        bash = usable_bash()
+        if not bash:
+            self.skipTest("bash is not available")
+        job = JOBS["signing_preflight"]
+        step = next(s for s in job["steps"] if s.get("name") == "Check the signing policy for this run")
+        script = 'python3() { "$OTZARIA_TEST_PYTHON" "$@"; }\n' + step["run"]
+        for full_distribution, build_windows_full in ((True, False), (True, True), (False, False)):
+            with self.subTest(full_distribution=full_distribution, build_windows_full=build_windows_full):
+                ctx = context(validation=True, create_release=False, announce=False)
+                ctx["inputs"].update(validation_full_distribution=full_distribution, build_windows_full=build_windows_full)
+                ctx["env"] = {k: self.as_env(X.render(v, ctx)) for k, v in DOC["env"].items()}
+                ctx["env"].update({k: self.as_env(X.render(v, ctx)) for k, v in job["env"].items()})
+                self.assertTrue(X.condition(step["if"], ctx))
+                step_env = {k: self.as_env(X.render(v, ctx)) for k, v in step["env"].items()}
+                result = subprocess.run(
+                    [bash, "-ec", script], cwd=ROOT,
+                    env={**os.environ, **ctx["env"], **step_env, "GITHUB_REPOSITORY": OFFICIAL,
+                         "OTZARIA_TEST_PYTHON": Path(sys.executable).as_posix()},
+                    capture_output=True, text=True,
+                )
+                if full_distribution and not build_windows_full:
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn("enable build_windows_full", result.stdout)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_the_signing_decision_is_published_as_a_job_output_for_the_jobs_without_secrets(self):
         self.assertEqual(JOBS["signing_preflight"]["outputs"], {"sign_release": "${{ steps.route.outputs.sign_release }}"})

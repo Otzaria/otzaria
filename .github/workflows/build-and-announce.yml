@@ -23,7 +23,7 @@ on:
         type: boolean
         default: true
       build_windows_full:
-        description: "בניית מתקין FULL ל-Windows x64 (כולל הספרייה). כבוי = רק מתקין רגיל וגרסה ניידת: ריצה מהירה יותר, שאינה יוצרת שחרור"
+        description: "בניית מתקין FULL ל-Windows x64 (כולל הספרייה). כיבוי האפשרות חוסך את בניית המתקין הזה והופך את הריצה לחלקית, בלי שחרור"
         type: boolean
         default: true
       build_windows_arm64:
@@ -71,7 +71,7 @@ on:
         type: boolean
         default: false
       validation_full_distribution:
-        description: "signing_validation בלבד: מכריז שהריצה היא בדיקת הפצה מלאה. אז Windows ARM64 חייב להיבנות ולהצליח, ו-job שדולג אינו הצלחה. בכל ריצה אחרת אין לו השפעה"
+        description: "signing_validation בלבד: מכריז שהריצה היא בדיקת הפצה מלאה ודורש להפעיל את build_windows_full ואת build_windows_arm64. בכל ריצה אחרת אין לו השפעה"
         type: boolean
         default: false
 
@@ -126,8 +126,13 @@ jobs:
           HAVE_MACOS: ${{ env.SIGNING_VALIDATION != 'true' && secrets.MACOS_SIGNING_P12_BASE64 != '' }}
           HAVE_LINUX: ${{ env.SIGNING_VALIDATION != 'true' && secrets.LINUX_RPM_SIGNING_KEY != '' }}
           HAVE_RELEASE: ${{ env.SIGNING_VALIDATION != 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
+          WINDOWS_FULL_REQUESTED: ${{ inputs.build_windows_full }}
           ARM64_REQUESTED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64 }}
         run: |
+          if [ "$SIGNING_VALIDATION" = true ] && [ "$FULL_DISTRIBUTION" = true ] && [ "$WINDOWS_FULL_REQUESTED" != true ]; then
+            echo "::error::A full distribution validation must build the Windows x64 FULL installer: enable build_windows_full."
+            exit 1
+          fi
           create="$OFFICIAL_RELEASE"
           [ "$SIGNING_VALIDATION" != true ] || create="$REQUESTED_RELEASE"
           set --
