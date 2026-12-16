@@ -365,6 +365,46 @@ void main() {
     expect(await _centerColor(tester, await _shownImage(tester)), _colors[1]);
   });
 
+  testWidgets('a capture before the resize frame must not use the old layer', (
+    tester,
+  ) async {
+    final tabs = [_Tab('א')];
+    await mount(tester, tabs, {});
+    final boundaries = AppWindowKeys.current.tabContentBoundaries;
+    tester.view.physicalSize = const Size(900, 800);
+
+    final stale = await tester.runAsync(
+      () => boundaries.captureThumbnail(tabs.single),
+    );
+    addTearDown(() => stale?.dispose());
+    expect(stale, isNull);
+
+    await tester.pumpAndSettle();
+    final current = await tester.runAsync(
+      () => boundaries.captureThumbnail(tabs.single),
+    );
+    addTearDown(() => current?.dispose());
+    expect(current, isNotNull);
+  });
+
+  testWidgets('the same physical size at a new DPR invalidates the image', (
+    tester,
+  ) async {
+    final tabs = [_Tab('א')];
+    await mount(tester, tabs, {});
+    final cache = AppWindowKeys.current.tabThumbnails;
+    await tester.runAsync(() => cache.refresh(tabs.single));
+    final original = cache.cloneFor(tabs.single);
+    addTearDown(() => original?.dispose());
+    expect(original, isNotNull);
+
+    tester.view.devicePixelRatio = 2;
+    await tester.pumpAndSettle();
+    final stale = cache.cloneFor(tabs.single);
+    addTearDown(() => stale?.dispose());
+    expect(stale, isNull);
+  });
+
   testWidgets('hovering the selected tab shows its title without a thumbnail', (
     tester,
   ) async {
