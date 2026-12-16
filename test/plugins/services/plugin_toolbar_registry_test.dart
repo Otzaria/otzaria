@@ -384,6 +384,38 @@ void main() {
 
         expect(order(), ['alpha/a', 'beta/b']);
       });
+
+      test('רישום שנדחה לא קובע מקום לפריט', () {
+        registry.register('alpha', a, instanceId: 'one');
+        registry.register('alpha', b, instanceId: 'one');
+        expect(
+          () => registry.register(
+            'alpha',
+            const PluginToolbarItem(
+              id: 'rejected',
+              title: 'Rejected',
+              icon: 'apps_24_regular',
+            ),
+            instanceId: 'one',
+          ),
+          throwsA(isA<PluginToolbarException>()),
+        );
+
+        registry.register('beta', b, instanceId: 'two');
+        registry.remove('alpha', 'a', instanceId: 'one');
+        registry.remove('alpha', 'b', instanceId: 'one');
+        registry.register(
+          'alpha',
+          const PluginToolbarItem(
+            id: 'rejected',
+            title: 'Accepted later',
+            icon: 'apps_24_regular',
+          ),
+          instanceId: 'one',
+        );
+
+        expect(order(), ['beta/b', 'alpha/rejected']);
+      });
     });
 
     test('מחליף ומסתיר קבוצת פקדים בהתראה אטומית אחת', () {

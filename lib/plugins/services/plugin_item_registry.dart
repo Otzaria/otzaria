@@ -75,7 +75,6 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
     T item, {
     String instanceId = PluginInstanceIds.pluginLevel,
   }) {
-    rememberPosition(pluginId, item.id);
     final list = items.putIfAbsent(_key(pluginId, instanceId), () => []);
     final index = list.indexWhere((existing) => existing.id == item.id);
     if (index >= 0) {
@@ -86,6 +85,7 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
       }
       list.add(item);
     }
+    rememberPosition(pluginId, item.id);
     notifyListeners();
   }
 
