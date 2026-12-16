@@ -39,23 +39,29 @@ void main() {
   late _Tour tour;
   late ManagedUpdateScope update;
   var checks = 0;
+  var networkAvailable = true;
   var now = DateTime.now();
 
   // הגרסה המותקנת היא גם האחרונה — "מעודכן", ובלי בקשות מעבר להפניה.
   final client = MockClient((request) async {
     if (request.method == 'HEAD') {
       checks++;
+      if (!networkAvailable) throw const SocketException('offline');
       return http.Response(
         '',
         302,
         headers: {'location': '/Otzaria/otzaria/releases/tag/1.0.0'},
       );
     }
+    if (!networkAvailable && request.url.host == 'api.github.com') {
+      throw const SocketException('offline');
+    }
     throw StateError('Unexpected request: ${request.url}');
   });
 
   setUp(() async {
     checks = 0;
+    networkAvailable = true;
     // שעון אמיתי: הבדיקה בעלייה נמדדת מול DateTime.now(), ותאריך קבוע היה
     // מכשיל את בדיקת התדירות השבועית שבוע אחרי שנכתבה.
     now = DateTime.now();
@@ -157,6 +163,44 @@ void main() {
       expect(checks, 2);
       await minimizeAndRestore(tester);
       expect(checks, 2, reason: 'the resume check itself restarts the wait');
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  testWidgets('successful resume check cancels a pending offline retry', (
+    tester,
+  ) async {
+    await Settings.setValue(
+      SettingsRepository.keyUpdateCheckFrequency,
+      'weekly',
+    );
+    await withNetwork(() async {
+      networkAvailable = false;
+      await mount(tester);
+      expect(checks, 1);
+      expect(update.status, UpdatStatus.upToDate);
+      expect(
+        Settings.getValue<String>(
+          SettingsRepository.keyLastSoftwareUpdateCheck,
+        ),
+        isNull,
+      );
+
+      // שעון הקיר מתקדם בזמן השינה גם כשהטיימר הקודם עדיין ממתין.
+      now = now.add(const Duration(hours: 7));
+      networkAvailable = true;
+      await minimizeAndRestore(tester);
+      expect(checks, 2);
+      expect(
+        Settings.getValue<String>(
+          SettingsRepository.keyLastSoftwareUpdateCheck,
+        ),
+        isNotNull,
+      );
+
+      await tester.pump(const Duration(minutes: 2));
+      await tester.pumpAndSettle();
+      expect(checks, 2, reason: 'the successful check supersedes the timer');
       await tester.pumpWidget(const SizedBox());
     });
   });

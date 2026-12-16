@@ -1023,7 +1023,8 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       final latestVersion = await _getLatestVersion(currentVersion);
 
       if (!mounted) return null;
-      // הבדיקה עברה — ניתוק עתידי יקבל שוב מכסת ניסיונות מלאה.
+      // הבדיקה עברה — מבטלים ניסיון ממתין ומאפסים את המכסה.
+      _offlineRecheckTimer?.cancel();
       _offlineRecheckAttempt = 0;
       unawaited(
         recordSuccessfulUpdateCheck(
