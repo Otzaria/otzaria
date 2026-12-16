@@ -1840,7 +1840,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       },
       builder: (context, state) {
         if (!pdfViewerStaysMountedFor(state) || _resolvedPdfPath == null) {
-          return const SizedBox.shrink();
+          // גם בלי צפיין (למשל קובץ חסר) הצומת מחובר, כדי שמעבר לכרטיסייה
+          // ימקד אותה והקיצורים (Ctrl+W) לא יאבדו.
+          return Focus(
+            focusNode: _pdfViewFocusNode,
+            child: const SizedBox.shrink(),
+          );
         }
 
         final layoutMode = switch (state) {
