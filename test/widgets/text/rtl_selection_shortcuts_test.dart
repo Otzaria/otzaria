@@ -723,6 +723,72 @@ void main() {
     });
   }
 
+  // קצה בחירה שנגלל אל מחוץ לתצוגה: Flutter מחזיר לו SelectionPoint ריק, ו-
+  // selectionEndpoints משכפל את הקצה השני. גובה הקצה הריק זורק Null check.
+  group('קצה בחירה מחוץ לתצוגה', () {
+    Future<void> pumpScrolledSelection(WidgetTester tester) async {
+      regionKey = GlobalKey<SelectableRegionState>();
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: SizedBox(
+                width: 400,
+                height: 300,
+                child: RtlSelectionShortcuts(
+                  child: SelectableRegion(
+                    key: regionKey,
+                    focusNode: focusNode,
+                    selectionControls: emptyTextSelectionControls,
+                    child: ListView(
+                      controller: scroll,
+                      children: [
+                        for (var i = 0; i < 40; i++)
+                          Text(
+                            'שורה מספר $i בספר',
+                            style: const TextStyle(fontSize: 24),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      focusNode.requestFocus();
+      await tester.pump();
+      regionKey.currentState!.selectAll();
+      await tester.pump();
+      scroll.jumpTo(400);
+      await tester.pump();
+      final points = regionKey.currentState!.selectionEndpoints;
+      expect(points.first.point, points.last.point);
+    }
+
+    for (final key in [
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowRight,
+    ]) {
+      testWidgets('Shift+${key.keyLabel} לא זורק', (tester) async {
+        await pumpScrolledSelection(tester);
+        final before = regionKey.currentState!.selectionEndpoints.first.point;
+        await shiftPress(tester, key);
+        expect(tester.takeException(), isNull);
+        // אין לאן להרחיב: הבחירה נשארת כפי שהייתה.
+        expect(regionKey.currentState!.selectionEndpoints.first.point, before);
+      });
+    }
+  });
+
   testWidgets('LTR: ה-widget שקוף ואינו מוסיף Shortcuts', (tester) async {
     await tester.pumpWidget(
       const Directionality(
