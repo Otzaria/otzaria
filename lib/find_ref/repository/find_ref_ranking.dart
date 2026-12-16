@@ -147,21 +147,20 @@ class FindRefRankQuery {
     );
   }
 
-  /// כמה ממילות השאילתה הן מילה שלמה בכותרת, ולא רק תחילתה: "לבוש" ב"לבוש
-  /// החור" ולא ב"לבושי שרד" (#7584). המילה הראשונה נספרת רק בראש הכותרת,
-  /// והשאר במקום שבו [titleMatch] מתאים אותן. כך שם שמכיל את המילה באמצעו
-  /// אינו עוקף ספר שאינו מכיל אותה: זו התאמת תת-מחרוזת, שמקומה בזנב (#839).
-  /// אות בודדת אינה נספרת: היא מספר מיקום.
-  int wholeTitleWords(String normTitle) {
+  /// כמה ממילות השאילתה הן בכותרת רק תחילתה של מילה, במקום שבו [titleMatch]
+  /// מתאים אותן: "לבוש" ב"לבושי שרד" ולא ב"לבוש החור" (#7584). מילה שאינה
+  /// בכותרת כלל אינה נספרת, וגם לא מקומה בכותרת: את אלה מכריעים מפתחות אחרים
+  /// (#5741, #839). אות בודדת אינה נספרת: היא מספר מיקום.
+  int prefixOnlyTitleWords(String normTitle) {
     final title = bookNameMatchForm(
       normTitle,
     ).split(' ').where((t) => t.isNotEmpty).toList();
     if (title.isEmpty) return 0;
-    final matches = _titleWordMatches(title, whole: true);
+    final prefix = _titleWordMatches(title);
+    final whole = _titleWordMatches(title, whole: true);
     var count = 0;
-    for (var i = 0; i < matches.length; i++) {
-      if (matchTokens[i].length < 2) continue;
-      if (i == 0 ? title.first == matchTokens.first : matches[i]) count++;
+    for (var i = 0; i < matchTokens.length; i++) {
+      if (matchTokens[i].length > 1 && prefix[i] && !whole[i]) count++;
     }
     return count;
   }
@@ -216,7 +215,7 @@ class FindRefRankKey<T> {
     this.directNameMatch = false,
     this.exactAliasMatch = false,
     this.namesBook = false,
-    this.wholeTitleWords = 0,
+    this.prefixOnlyTitleWords = 0,
     this.deathYear,
   });
 
@@ -238,8 +237,8 @@ class FindRefRankKey<T> {
   /// מ-[FindRefRankQuery.titleMatch]: נקבע פעם אחת לכותרת ולא בכל השוואה.
   final List<bool> titleWordMatches;
 
-  /// [FindRefRankQuery.wholeTitleWords] של הכותרת.
-  final int wholeTitleWords;
+  /// [FindRefRankQuery.prefixOnlyTitleWords] של הכותרת.
+  final int prefixOnlyTitleWords;
 
   /// true = ה-reference מתאים לסגנון הציון שהוזן (ראו [findRefCitationMatch]).
   final bool citationMatch;
@@ -283,6 +282,11 @@ int compareFindRefRelevance(
   final classCmp = compareFindRefMatchClass(a, b, query);
   if (classCmp != 0) return classCmp;
 
+  // מילה שלמה בשם הספר לפני מילה שהשאילתה היא רק תחילתה (#7584). מחוץ
+  // למחלקת ההתאמה, כך שהעדפות המשתמש עדיין גוברות עליו.
+  final prefixCmp = a.prefixOnlyTitleWords.compareTo(b.prefixOnlyTitleWords);
+  if (prefixCmp != 0) return prefixCmp;
+
   // 7. סדר ספר בספרייה
   final orderCmp = a.orderIndex.compareTo(b.orderIndex);
   if (orderCmp != 0) return orderCmp;
@@ -291,8 +295,9 @@ int compareFindRefRelevance(
   return a.specificity.compareTo(b.specificity);
 }
 
-/// מחלקת ההתאמה: כל מפתחות הרלוונטיות שלפני סדר המדף. שתי תוצאות ששוות
-/// בה מוכרעות היום רק לפי מקום הספר בספרייה.
+/// מחלקת ההתאמה: מפתחות הרלוונטיות שהעדפות המשתמש אינן עוקפות. שתי תוצאות
+/// ששוות בה מוכרעות לפי מילה שלמה מול תחילית ([compareFindRefRelevance])
+/// ומקום הספר בספרייה.
 int compareFindRefMatchClass(
   FindRefRankKey<Object?> a,
   FindRefRankKey<Object?> b,
@@ -389,9 +394,7 @@ int compareFindRefMatchClass(
   if (aPartial != (b.specificity >= _partialTocRankOffset)) {
     return aPartial ? 1 : -1;
   }
-
-  // מילה שלמה בשם הספר לפני מילה שהשאילתה היא רק תחילתה (#7584).
-  return b.wholeTitleWords.compareTo(a.wholeTitleWords);
+  return 0;
 }
 
 /// מקום המילה הראשונה של השאילתה בכותרת; 0 כשאינה בה (כינוי, ראשי-תיבות)
