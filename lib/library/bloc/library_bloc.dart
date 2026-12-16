@@ -385,7 +385,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
       _refreshInFlight = false;
     }
 
-    if (_refreshPending) {
+    if (_refreshPending && !isClosed) {
       final mergedEvent = RefreshLibrary(
         changedBookKeys: Set<String>.from(_pendingChangedKeys),
         source: _pendingSource,

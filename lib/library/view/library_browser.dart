@@ -44,6 +44,8 @@ import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/library/view/library_breadcrumb_bar.dart';
 import 'package:otzaria/library/view/library_daf_yomi.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
@@ -442,8 +444,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   LibraryNavigationHistory get _history =>
       context.read<LibraryBloc>().navigationHistory;
 
-  /// סריקת תיקיות אישיות שהתחילה מ"טעינה מחדש" ועוד לא הסתיימה.
-  final _reloadScanPending = ValueNotifier<bool>(false);
+  final _reloadRequestId = ValueNotifier<int?>(null);
   bool _reportHebrewBooksAfterReload = false;
   double? _previewPaneWidthOverride;
   late final ValueNotifier<double> _topBarTotalHeight;
@@ -541,7 +542,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     _secondaryRowVisible.dispose();
     _topBarTotalHeight.dispose();
     _settingsPanelOpen.dispose();
-    _reloadScanPending.dispose();
+    _reloadRequestId.dispose();
     _selection.dispose();
     if (_escapeHandlerRegistered) {
       HardwareKeyboard.instance.removeHandler(_handleSelectionEscape);
@@ -662,23 +663,40 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                 ),
               );
             }
-            if (_reportHebrewBooksAfterReload) {
-              _reportHebrewBooksAfterReload = false;
+          },
+        ),
+        BlocListener<LibraryBloc, LibraryState>(
+          listenWhen: (_, state) {
+            final requestId = _reloadRequestId.value;
+            return requestId != null &&
+                LibraryState.refreshRequestSettled(state, requestId);
+          },
+          listener: (_, state) {
+            final requestId = _reloadRequestId.value;
+            final didRefresh =
+                state.completedRefreshRequestIds?.contains(requestId) == true;
+            if (_reportHebrewBooksAfterReload && didRefresh) {
               unawaited(_reportUnrecognizedHebrewBooks());
             }
+            _reloadRequestId.value = null;
           },
         ),
         BlocListener<CustomFoldersBloc, CustomFoldersState>(
-          listenWhen: (p, c) => p.isSyncing && !c.isSyncing,
+          listenWhen: (_, state) =>
+              state.completedScan != null &&
+              state.completedScan?.requestId == _reloadRequestId.value,
           listener: (_, state) {
-            final isManualReload = _reloadScanPending.value;
-            if (isManualReload && state.error != null) {
-              UiSnack.showError(state.error!);
-            }
-            // רק סריקה מוצלחת מדווחת אחר כך על קובצי היברובוקס לא מזוהים.
+            final scan = state.completedScan!;
             _reportHebrewBooksAfterReload =
-                isManualReload && state.error == null;
-            _reloadScanPending.value = false;
+                scan.isSuccess && scan.errors.isEmpty;
+            if (!scan.isSuccess) {
+              UiSnack.showError(SettingsMessages.customFolderSyncFailed);
+              _reloadRequestId.value = null;
+            } else if (scan.errors.isNotEmpty) {
+              UiSnack.showError(
+                SettingsMessages.customFolderScanErrors(scan.errors),
+              );
+            }
           },
         ),
         BlocListener<SettingsBloc, SettingsState>(
@@ -817,10 +835,11 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                       );
                     },
                   ),
-                  // גם בזמן סריקת התיקיות שקודמת לרענון מהכפתור.
-                  ValueListenableBuilder<bool>(
-                    valueListenable: _reloadScanPending,
-                    builder: (context, pending, _) => state.isLoading || pending
+                  // גם בזמן סריקת התיקיות שקודמת לרענון ידני.
+                  ValueListenableBuilder<int?>(
+                    valueListenable: _reloadRequestId,
+                    builder: (context, requestId, _) =>
+                        state.isLoading || requestId != null
                         ? _buildLoadingOverlay(context)
                         : const SizedBox.shrink(),
                   ),
@@ -1632,9 +1651,13 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   }
 
   void _refreshWithPersonalFolders() {
-    _reloadScanPending.value = true;
-    context.read<CustomFoldersBloc>().add(
-      const RescanCustomFolders(showNoChangesMessage: false),
+    final folders = context.read<CustomFoldersBloc>();
+    if (_reloadRequestId.value != null || folders.isScanningAllFolders) return;
+    final requestId = CustomFoldersBloc.nextUiScanRequestId();
+    _reportHebrewBooksAfterReload = false;
+    _reloadRequestId.value = requestId;
+    folders.add(
+      RescanCustomFolders(showNoChangesMessage: false, requestId: requestId),
     );
   }
 
@@ -1785,6 +1808,17 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   ) {
     if (event is KeyUpEvent || _settingsPanelOpen.value) {
       return KeyEventResult.ignored;
+    }
+    if (ShortcutHelper.matchesShortcut(
+          event,
+          ShortcutValidator.getShortcutValue(
+                ShortcutValidator.refreshBookKey,
+              ) ??
+              '',
+        ) &&
+        !ShortcutValidator.hasConflict(ShortcutValidator.refreshBookKey)) {
+      _refreshWithPersonalFolders();
+      return KeyEventResult.handled;
     }
     final keyboard = HardwareKeyboard.instance;
     if (keyboard.isControlPressed ||
