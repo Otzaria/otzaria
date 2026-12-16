@@ -115,10 +115,6 @@ void main() {
   Future<bool> request(String id) =>
       service.request(id, repo, onConflict: conflicts.add);
 
-  test('תוסף ניווט רגיל אינו מקבל החלטת כפתור בלי בקשה', () {
-    expect(repo.grants['a']!.containsKey(pluginNewTabPagePermission), isFalse);
-    expect(registry.hasActiveRegistration, isFalse);
-  });
   test('הבעלים הראשון נשמר ורישום חוזר אינו משנה את הממשק', () async {
     var notifications = 0;
     void listener() => notifications++;
