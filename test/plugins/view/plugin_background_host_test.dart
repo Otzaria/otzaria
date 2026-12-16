@@ -24,6 +24,9 @@ import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_content_blockers.dart';
 import 'package:otzaria/plugins/services/plugin_file_server.dart';
 import 'package:otzaria/plugins/services/plugin_lazy_activation_service.dart';
+import 'package:otzaria/plugins/services/plugin_startup_contributions_service.dart';
+import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
+import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/view/plugin_background_host.dart';
 import 'package:otzaria/plugins/view/plugin_webview_host.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
@@ -606,12 +609,39 @@ void main() {
     testWidgets('הצהרה על run_on_startup בלי הרשאה מוענקת — לא מאותחלת', (
       tester,
     ) async {
-      bloc.testEmit(
-        PluginSystemLoaded([
-          _plugin(permissions: const [pluginRunOnStartupPermission]),
-        ]),
+      // ⚠️ השער הוא ב-PluginStartupContributionsService, ולכן הוא מחווט כאן
+      // מול שירות ההערה האמיתי, עם אירוע הערה מוצהר שאכן נשלח. בלי זה
+      // initializeCalls היה 0 בכל מקרה — שום דבר לא היה מנסה להעיר את התוסף.
+      final plugin = _plugin(
+        permissions: const [pluginRunOnStartupPermission],
+        startup: const PluginStartupContributions(
+          activationEvents: ['notes.changed'],
+        ),
       );
+      final lazy = PluginLazyActivationService.instance;
+      addTearDown(() => lazy.removePlugin(plugin.pluginId));
+      // ה-sync כותב ל-DB אמיתי, ולכן רץ מחוץ לשעון המזויף.
+      await tester.runAsync(
+        () => PluginStartupContributionsService.forTesting(
+          toolbarRegistry: PluginToolbarRegistry.forTesting(),
+          contextMenuRegistry: ContextMenuRegistry.forTesting(),
+          activationService: lazy,
+        ).sync(
+          [plugin],
+          PluginRegistryRepository(),
+          // התרומות מאושרות, אבל app.run_on_startup לא הוענקה.
+          loadPermissions: (_) async => [pluginStartupContributionsPermission],
+        ),
+      );
+
+      bloc.testEmit(PluginSystemLoaded([plugin]));
       await pumpHost(tester);
+      lazy.onBroadcast(
+        'notes.changed',
+        const {},
+        hasUsableInstance: (_) => false,
+      );
+      await tester.pumpAndSettle();
 
       expect(initializeCalls, 0);
     });
