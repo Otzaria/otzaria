@@ -58,7 +58,10 @@ void main() {
     await expectLater(
       NativeIncidentContext.track(
         IncidentActivity.pluginInstall,
-        () async => throw StateError('x'),
+        () async {
+          expect(NativeIncidentContext.word, indexing | (1 << 31));
+          throw StateError('x');
+        },
       ),
       throwsStateError,
     );

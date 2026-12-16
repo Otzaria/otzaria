@@ -1161,7 +1161,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   Future<T> _withUpdateLocks<T>(
     Future<T> Function(String dbPath, Directory cacheDir) action, {
     bool Function()? isCancelled,
-  }) async {
+  }) => NativeIncidentContext.track(IncidentActivity.libraryUpdate, () async {
     _throwIfCancelled(isCancelled);
     final dbPath = dbPathProvider();
     await _ensureDbDirectoryWritable(dbPath);
@@ -1177,14 +1177,11 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         p.join(cacheDir.path, 'update-pipeline'),
         () async {
           _throwIfCancelled(isCancelled);
-          return NativeIncidentContext.track(
-            IncidentActivity.libraryUpdate,
-            () => action(dbPath, cacheDir),
-          );
+          return action(dbPath, cacheDir);
         },
       ),
     );
-  }
+  });
 
   Future<void> _applyFullDownload(
     LibraryUpdatePlan plan, {

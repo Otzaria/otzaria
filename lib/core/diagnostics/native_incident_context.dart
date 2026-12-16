@@ -18,7 +18,7 @@ abstract final class NativeIncidentContext {
   static void enable() {
     _enabled = !kIsWeb && Platform.isWindows;
     // פעולה שהתחילה לפני החשיפה.
-    if (word != 0) _publishWord();
+    if (_enabled && word != 0) _publishWord();
   }
 
   static void update(Map<String, Object?> context, bool semanticsEnabled) {

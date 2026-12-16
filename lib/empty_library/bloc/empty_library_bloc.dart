@@ -13,8 +13,8 @@ import 'dart:math' as math;
 
 import 'package:bloc/bloc.dart';
 import 'package:otzaria/core/app_paths.dart';
-import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/diagnostics/native_incident_context.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/foreground_work.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:file_picker/file_picker.dart';
@@ -262,7 +262,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     required Future<void> Function() body,
     required EmptyLibraryState Function(Object error) onError,
     Future<void> Function()? afterReplacement,
-  }) async {
+  }) => NativeIncidentContext.track(IncidentActivity.libraryUpdate, () async {
     try {
       // Includes the files opened as locks, so validation precedes acquisition.
       await validateSources();
@@ -279,7 +279,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     } catch (error) {
       emit(onError(error));
     }
-  }
+  });
 
   static Future<void> _validateReplacementSources(
     String target,
@@ -698,7 +698,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   Future<void> _onUpdateLibraryRequested(
     UpdateLibraryRequested event,
     Emitter<EmptyLibraryState> emit,
-  ) async {
+  ) => NativeIncidentContext.track(IncidentActivity.libraryUpdate, () async {
     try {
       await _withLibraryOperationLocks(
         event.targetPath,
@@ -708,7 +708,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     } catch (error) {
       emit(_error(errorMessage: 'שגיאה בעדכון הספרייה: $error'));
     }
-  }
+  });
 
   Future<void> _updateLibraryLocked(
     UpdateLibraryRequested event,
@@ -771,7 +771,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     Future<T> Function() action, {
     String? previousPath,
     bool createDirectories = true,
-  }) => NativeIncidentContext.track(IncidentActivity.libraryUpdate, () async {
+  }) async {
     final previous = previousPath == null
         ? null
         : path.normalize(path.absolute(previousPath));
@@ -801,7 +801,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
             () => lockAt(index + 1),
           );
     return lockAt(0);
-  });
+  }
 
   /// שם הקובץ הזמני שאליו נכתב ה-DB לפני ההעברה לשם הסופי.
   static String _dbTempPathFor(String finalPath) => '$finalPath.new';
@@ -1534,7 +1534,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   Future<void> _onDownloadLibraryRequested(
     DownloadLibraryRequested event,
     Emitter<EmptyLibraryState> emit,
-  ) async {
+  ) => NativeIncidentContext.track(IncidentActivity.libraryUpdate, () async {
     _httpClient.forget();
     emit(EmptyLibraryLoading(selectedPath: event.targetPath));
     try {
@@ -1569,7 +1569,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         ),
       );
     }
-  }
+  });
 
   /// תעודת השרת נדחתה, גם כשמנגנון ה-retry של ההורדה עטף את השגיאה.
   @visibleForTesting

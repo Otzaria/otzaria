@@ -226,8 +226,8 @@ int wmain(int argc, wchar_t** argv) {
   crash_record::g_wer.size = sizeof(CrashWerContext);
   wcscpy_s(crash_record::g_wer.log_path, log.c_str());
   strcpy_s(crash_record::g_wer.build_source, "ci-42");
-  // Equivalent to the Dart encoder for the reading screen, 4 tabs, PDF, Semantics on.
-  OtzariaSetIncidentContext(3u | (2u << 4) | (1u << 8) | (4u << 9));
+  // Reading screen, four tabs, PDF, Semantics on and a plugin install.
+  OtzariaSetIncidentContext(3u | (2u << 4) | (1u << 8) | (4u << 9) | (1u << 31));
   crash_record::g_main_thread_id = GetCurrentThreadId();
   crash_record::g_crash_thread_id = GetCurrentThreadId();
   crash_record::g_record.ExceptionCode = EXCEPTION_ACCESS_VIOLATION;
@@ -246,7 +246,7 @@ int wmain(int argc, wchar_t** argv) {
   RtlCaptureContext(&info.context);
 
   constexpr char kContextLine[] =
-      "Context: screen=reading; tabs=4; tab=pdf; semantics=on";
+      "Context: screen=reading; tabs=4; tab=pdf; semantics=on; busy=pluginInstall\n";
   for (int scenario = 0; scenario < 4; ++scenario) {
     const bool locked = scenario == 0;
     write_mode = scenario == 1 ? WriteMode::failed
@@ -282,8 +282,8 @@ int wmain(int argc, wchar_t** argv) {
     std::cout << "scenario=" << scenario << " recorded=" << complete
               << " bytes=" << before << "->" << after << std::endl;
   }
-  CrashWerContext legacy = {};
-  memcpy(&legacy, &crash_record::g_wer, kLegacyCrashWerContextSize);
+  // Leave valid data beyond the advertised size to catch out-of-layout reads.
+  CrashWerContext legacy = crash_record::g_wer;
   legacy.size = static_cast<DWORD>(kLegacyCrashWerContextSize);
   legacy.recorded = 0;
   const auto legacy_start = std::filesystem::file_size(log);
@@ -293,10 +293,10 @@ int wmain(int argc, wchar_t** argv) {
           "The new WER DLL must accept the previous context layout");
   const std::string legacy_record = ReadLog(log).substr(legacy_start);
   Require(!legacy_record.empty() &&
-              legacy_record.find(kContextLine) == std::string::npos,
-          "A legacy runner must produce a report without the optional word");
-  CrashWerContext incident_only = {};
-  memcpy(&incident_only, &crash_record::g_wer, kIncidentCrashWerContextSize);
+              legacy_record.find("Context:") == std::string::npos &&
+              legacy_record.find("Build source:") == std::string::npos,
+          "A legacy runner must report without reading either optional field");
+  CrashWerContext incident_only = crash_record::g_wer;
   incident_only.size = static_cast<DWORD>(kIncidentCrashWerContextSize);
   incident_only.recorded = 0;
   const auto incident_start = std::filesystem::file_size(log);
