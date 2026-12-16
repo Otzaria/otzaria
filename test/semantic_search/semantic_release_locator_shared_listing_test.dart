@@ -321,6 +321,37 @@ void main() {
     expect(github.requested, contains('GET $_api/releases/tags/$_vectorsTag'));
   });
 
+  test('נכס שהעלאתו טרם הסתיימה נבדק מחדש מול ה-API', () async {
+    final dir = await Directory.systemTemp.createTemp('release_cache');
+    addTearDown(() => dir.delete(recursive: true));
+    final uploading = _vectorsRelease();
+    ((uploading['assets'] as List).last as Map)['state'] = 'starting';
+    final listing = MockClient(
+      (request) async => request.method == 'HEAD'
+          ? http.Response('', 404)
+          : http.Response(
+              jsonEncode([uploading, _libraryRelease(_libraryTag)]),
+              200,
+            ),
+    );
+    await CachedLibraryReleaseClient(
+      httpClient: listing,
+      cacheDirectory: () async => dir.path,
+    ).fetchReleases();
+    final cached = await CachedLibraryReleaseClient.readCachedReleases(
+      cacheDirectory: () async => dir.path,
+    );
+    final github = _GitHub();
+    final release = await github
+        .locator(cached)
+        .findForLibraryVersion(
+          30,
+          candidates: _candidates,
+        );
+    expect(release?.modelFamilyId, _modelFamilyId);
+    expect(github.requested, contains('GET $_api/releases/tags/$_vectorsTag'));
+  });
+
   test('גוף תשובה תקוע בדף ה-release מפנה ל-API', () {
     fakeAsync((time) {
       final body = StreamController<List<int>>();

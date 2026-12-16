@@ -198,7 +198,9 @@ class CachedLibraryReleaseClient extends GithubLibraryReleaseClient {
       key: release[key],
     'assets': [
       for (final asset in (release['assets'] as List?) ?? const [])
-        if (asset is Map<String, dynamic>)
+        if (asset is Map<String, dynamic> &&
+            (asset['state'] == null ||
+                asset['state'] == LibraryRelease.uploadedAssetState))
           {
             for (final key in const [
               'id',
