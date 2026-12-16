@@ -48,10 +48,13 @@ class _Host implements DafSelectionHost {
 }
 
 class _SourceDafSource extends FakeDafSource {
-  _SourceDafSource()
+  _SourceDafSource({this.marked = false})
     : super({
         'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
       });
+
+  /// אות ציון צמודה לפני המילה הראשונה.
+  final bool marked;
 
   @override
   Future<DafPage> load(DafPageRef ref) async {
@@ -61,6 +64,12 @@ class _SourceDafSource extends FakeDafSource {
     ];
     final element = (json['els'] as List<Map<String, Object?>>).single;
     element['runs'] = [
+      if (marked)
+        [
+          'ק',
+          ['mk'],
+          null,
+        ],
       [
         _text,
         <String>[],
@@ -84,6 +93,7 @@ void main() {
     WidgetTester t,
     _Host host, {
     String? Function(DafPageRef)? pageLabel,
+    bool marked = false,
   }) async {
     t.view.physicalSize = const Size(800, 600);
     t.view.devicePixelRatio = 1;
@@ -109,7 +119,7 @@ void main() {
               createBloc: () => TalmudDafBloc(
                 tract: 'ברכות',
                 initialStem: 'ב-ב',
-                openSource: () async => _SourceDafSource(),
+                openSource: () async => _SourceDafSource(marked: marked),
                 loadFonts: () async => fakeFonts,
               ),
             ),
@@ -154,6 +164,21 @@ void main() {
     // סמן בנקודה, כדי שהמפרשים לקטע יאומתו לפי המקום שנלחץ.
     expect(pager.selection.hasSelection, isFalse);
     expect(pager.selection.ordered?.$1.offset, 8);
+  });
+
+  testWidgets('the menu word leaves out a reference mark next to it', (
+    t,
+  ) async {
+    final host = _Host();
+    final (_, point) = await open(t, host, marked: true);
+    await t.tapAt(
+      point(3),
+      buttons: kSecondaryMouseButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await settle(t);
+    expect(host.targets.single.word, _text.split(' ').first);
+    expect(host.targets.single.sourceWord, 0);
   });
 
   testWidgets('closing the tab with the menu open releases the reader', (

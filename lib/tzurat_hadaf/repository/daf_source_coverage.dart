@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
@@ -546,6 +547,8 @@ Future<BookProtection> dafPageProtection(
 /// מצלם את הבחירה לפני await, כדי לאשר ולהעתיק בדיוק אותו טקסט.
 /// [loader] טוען את העמוד השמור: הבחירה נעשתה על המוצג, והאישור נעשה על השמור.
 /// [forPrint] בודק את מגבלת ההדפסה; לספר הבסיס נספרות רק שורותיו שלו.
+/// אותיות ציון (`mk`) אינן בטקסט המוחזר, אלא אם הבחירה כולה אותיות ציון. המגבלות
+/// והמקורות נבדקים על כל הבחירה.
 Future<DafCoveredText> coveredDafSelection(
   DafSelectionController selection,
   Future<DafPage> Function(int) loader,
@@ -573,21 +576,30 @@ Future<DafCoveredText> coveredDafSelection(
     // הטקסט נלקח מהעמודים שהבחירה רואה; העמוד השמור לבדיקת המקורות.
     shown[p] = await selection.loader(p);
   }
-  final snapshot = DafSelectionController(
-    length: selection.length,
-    loader: (i) async => shown[i]!,
-  );
-  try {
+  DafSelectionController select(Map<int, DafPage> pages) {
+    final copy = DafSelectionController(
+      length: selection.length,
+      loader: (i) async => pages[i]!,
+    );
     // Endpoints first: ranges uses logical ranks, not physical element indices.
-    snapshot.register(a.page, shown[a.page]!);
-    if (b.page != a.page) snapshot.register(b.page, shown[b.page]!);
+    copy.register(a.page, pages[a.page]!);
+    if (b.page != a.page) copy.register(b.page, pages[b.page]!);
     // בחירת עמוד שלם (Ctrl+A) כוללת את כל הזרמים; begin/extend נשארים בזרם אחד.
     if (wholePage case final page?) {
-      snapshot.selectPage(page);
+      copy.selectPage(page);
     } else {
-      snapshot.begin(a.page, a.element, a.offset);
-      snapshot.extend(b.page, b.element, b.offset);
+      copy.begin(a.page, a.element, a.offset);
+      copy.extend(b.page, b.element, b.offset);
     }
+    return copy;
+  }
+
+  final snapshot = select(shown);
+  final unmarked = select({
+    for (final MapEntry(:key, :value) in shown.entries)
+      key: maskDafMarks(value),
+  });
+  try {
     for (var p = a.page; p <= b.page; p++) {
       final page = shown[p]!;
       snapshot.register(p, page);
@@ -611,7 +623,8 @@ Future<DafCoveredText> coveredDafSelection(
         selectedBookSegments: baseLines,
       );
     }
-    final text = await snapshot.selectedText();
+    final plain = withoutMaskedMarks(await unmarked.selectedText());
+    final text = plain.isEmpty ? await snapshot.selectedText() : plain;
     policy.assertCurrentLibrary();
     return (
       text: text,
@@ -620,6 +633,7 @@ Future<DafCoveredText> coveredDafSelection(
     );
   } finally {
     snapshot.dispose();
+    unmarked.dispose();
   }
 }
 

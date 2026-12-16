@@ -361,6 +361,60 @@ final _hiddenWord = RegExp(' $kDivineNameWordJoiner+(?= )');
 String dafCopiedText(String text) =>
     withoutDivineNameJoiners(text.replaceAll(_hiddenWord, ''));
 
+/// תו שאינו תו (noncharacter), ולכן אינו מופיע בטקסט של עמוד.
+const _maskedMark = '\uFDD0';
+
+/// העמוד כשבמקום כל אות ציון (`mk`) עומד תו סימון באותו אורך: היסטי הבחירה אינם
+/// זזים, ו-[withoutMaskedMarks] מסיר את הסימון מהטקסט שנבחר.
+DafPage maskDafMarks(DafPage page) {
+  if (!page.elements.any((element) => element.runs.any(_isMark))) return page;
+  return page.copyWith(
+    elements: [
+      for (final element in page.elements)
+        if (element.runs.any(_isMark))
+          element.copyWith(
+            runs: [
+              for (final run in element.runs)
+                if (_isMark(run))
+                  run.copyWith(text: _maskedMark * run.text.length)
+                else
+                  run,
+            ],
+          )
+        else
+          element,
+    ],
+  );
+}
+
+/// [text] שנבחר בעמודים של [maskDafMarks], בלי אותיות הציון.
+String withoutMaskedMarks(String text) => text
+    .replaceAll(_maskedMark, '')
+    .split('\n')
+    .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
+    .where((line) => line.isNotEmpty)
+    .join('\n');
+
+/// הטקסט של [element] מ-[start] עד [end] בלי אותיות הציון שבו; טווח שכולו אותיות
+/// ציון נשאר כמו שהוא.
+String dafTextWithoutMarks(DafElement element, int start, int end) {
+  final out = StringBuffer();
+  var offset = 0;
+  for (final run in element.runs) {
+    final length = run.text.length;
+    if (!_isMark(run)) {
+      out.write(
+        run.text.substring(
+          (start - offset).clamp(0, length),
+          (end - offset).clamp(0, length),
+        ),
+      );
+    }
+    offset += length;
+  }
+  return out.isEmpty ? element.text.substring(start, end) : '$out';
+}
+
 final int _wordJoiner = kDivineNameWordJoiner.codeUnitAt(0);
 
 List<String> _clusters(String value) {

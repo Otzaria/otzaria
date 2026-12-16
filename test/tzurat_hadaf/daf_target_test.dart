@@ -1,18 +1,30 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
+import 'package:otzaria/core/messages/common_messages.dart';
+import 'package:otzaria/core/ui_snack.dart' as ui_snack;
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/book.dart' as db;
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_commentary_repository.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
@@ -101,6 +113,21 @@ void main() {
     }
   }
 
+  // חותמת זמן מתקדמת: בלעדיה לחיצות סמוכות נספרות כלחיצה כפולה.
+  var clock = Duration.zero;
+  Future<void> tapAt(
+    WidgetTester t,
+    Offset at, [
+    PointerDeviceKind kind = PointerDeviceKind.mouse,
+  ]) async {
+    clock += const Duration(seconds: 2);
+    final gesture = await t.createGesture(kind: kind);
+    await gesture.down(at, timeStamp: clock);
+    await gesture.up(timeStamp: clock + const Duration(milliseconds: 50));
+    await settle(t);
+    await t.pump(const Duration(milliseconds: 600));
+  }
+
   group('לחיצה על יעד', () {
     late List<String?> targets;
     late List<bool> segments;
@@ -149,21 +176,6 @@ void main() {
         final r = page.boxesForRange(element, offset, offset + 1).first;
         return box.localToGlobal(page.fromPage(r.center, box.size));
       };
-    }
-
-    // חותמת זמן מתקדמת: בלעדיה לחיצות סמוכות נספרות כלחיצה כפולה.
-    var clock = Duration.zero;
-    Future<void> tapAt(
-      WidgetTester t,
-      Offset at, [
-      PointerDeviceKind kind = PointerDeviceKind.mouse,
-    ]) async {
-      clock += const Duration(seconds: 2);
-      final gesture = await t.createGesture(kind: kind);
-      await gesture.down(at, timeStamp: clock);
-      await gesture.up(timeStamp: clock + const Duration(milliseconds: 50));
-      await settle(t);
-      await t.pump(const Duration(milliseconds: 600));
     }
 
     for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
@@ -257,6 +269,10 @@ void main() {
       raw.execute(
         'CREATE TABLE line(id INTEGER PRIMARY KEY, bookId INTEGER, lineIndex INTEGER, content TEXT, heRef TEXT)',
       );
+      raw.execute(
+        'CREATE TABLE book_protection(bookId INTEGER, level INTEGER)',
+      );
+      raw.execute('INSERT INTO book_protection VALUES(1,2)');
       const titles = {1: 'טור', 2: 'כפול', 3: 'כפול'};
       titles.forEach(
         (id, title) =>
@@ -286,7 +302,7 @@ void main() {
       dir.deleteSync(recursive: true);
     });
 
-    Future<(int?, int?)?> find(String? title, String ref, [int? line]) async {
+    Future<(int?, int?)?> locate(String? title, String ref, [int? line]) async {
       final found = await DafCommentaryRepository.resolveOfficialTarget(
         DafTextSource(ref: ref, title: title, lineIndex: line),
         officialRepository: repository,
@@ -295,24 +311,24 @@ void main() {
     }
 
     test('הכתובת קובעת, ומספר השורה הוא רמז בלבד', () async {
-      expect(await find('טור', 'סימן ב'), (1, 2));
-      expect(await find('טור', 'סימן ב', 2), (1, 2));
-      expect(await find('טור', 'סימן ב', 0), (1, 2));
-      expect(await find('טור', 'סימן ב', 999), (1, 2));
+      expect(await locate('טור', 'סימן ב'), (1, 2));
+      expect(await locate('טור', 'סימן ב', 2), (1, 2));
+      expect(await locate('טור', 'סימן ב', 0), (1, 2));
+      expect(await locate('טור', 'סימן ב', 999), (1, 2));
     });
 
     test('כתובת שנעלמה או כפולה מחזירה את הספר לבדו', () async {
-      expect(await find('טור', 'סימן ת', 1), (1, null));
-      expect(await find('טור', 'חוזר'), (1, null));
-      expect(await find('טור', ''), (1, null));
+      expect(await locate('טור', 'סימן ת', 1), (1, null));
+      expect(await locate('טור', 'חוזר'), (1, null));
+      expect(await locate('טור', ''), (1, null));
     });
 
     test('ספר חסר או שם שאינו חד-משמעי אינו נפתח', () async {
-      expect(await find('אין כזה', 'סימן א'), isNull);
-      expect(await find(null, 'סימן א'), isNull);
-      expect(await find('כפול', 'סימן א'), isNull);
-      expect(await find('כפול', 'סימן ת'), isNull);
-      expect(await find('כפול', 'סימן ב'), (3, 1));
+      expect(await locate('אין כזה', 'סימן א'), isNull);
+      expect(await locate(null, 'סימן א'), isNull);
+      expect(await locate('כפול', 'סימן א'), isNull);
+      expect(await locate('כפול', 'סימן ת'), isNull);
+      expect(await locate('כפול', 'סימן ב'), (3, 1));
     });
 
     testWidgets('הלשונית נפתחת בשורה, ובלי שורה בתחילת הספר', (t) async {
@@ -334,5 +350,166 @@ void main() {
         tab.dispose();
       }
     });
+
+    testWidgets(
+      'לחיצה בקורא פותחת את הספר במקומו, ומודיעה על כתובת או ספר חסרים',
+      (
+        t,
+      ) async {
+        final pages = '${dir.path}/pages.db';
+        writeTestDb(pages, {
+          'ברכות': ['ב-א'],
+        });
+        final json = pageJson('ברכות', 'ב-א')
+          ..['srcs'] = [
+            {'ref': 'סימן ב', 'title': 'טור'},
+            {'ref': 'סימן ת', 'title': 'טור', 'lineIndex': 1},
+            {'ref': 'סימן א', 'title': 'אין כזה'},
+          ];
+        (json['els'] as List<Map<String, Object?>>).single['runs'] = [
+          ['אבגדה ', <String>[]],
+          for (var i = 0; i < 3; i++) ['וזחטי ', <String>[], null, i],
+        ];
+        final raw = sqlite3.open(pages)
+          ..execute('UPDATE page SET data=?', [utf8.encode(jsonEncode(json))]);
+        raw.close();
+        const covered = DafCoveredSource(7, 'ברכות', 0, 9, 'x');
+        DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
+        BookProtectionRepository.instance.debugRepositoryFor = (_) async =>
+            repository;
+        addTearDown(() {
+          DafOutputPolicy.debugResolve = null;
+          TalmudDafRepository.debugApprovedCoverage = null;
+          BookProtectionRepository.instance.debugReset();
+        });
+        late final TalmudDafRepository held;
+        await t.runAsync(() async {
+          await trustTestDb(pages, source: (_) => covered);
+          held = await TalmudDafRepository.acquire(
+            pages,
+            decompressor: identityDecompressor,
+          );
+        });
+        addTearDown(() => held.release());
+
+        final opened = <OpenedTab>[];
+        addTearDown(() {
+          for (final tab in opened) {
+            tab.dispose();
+          }
+        });
+        t.view.physicalSize = const Size(800, 600);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        TalmudDafFontLoader.debugReset();
+        await t.pumpWidget(
+          MaterialApp(
+            navigatorKey: ui_snack.navigatorKey,
+            theme: AppThemeData.light(
+              AppThemeData.createColorScheme(
+                AppSeedColors.defaultLight,
+                Brightness.light,
+              ),
+              compactMenuMode: false,
+            ),
+            home: Scaffold(
+              body: TalmudDafBookView(
+                dbPath: pages,
+                book: TextBook(id: 7, title: 'ברכות'),
+                textIndex: 0,
+                lineCount: 10,
+                openBookCallback: opened.add,
+                resolveTarget: (target) =>
+                    DafCommentaryRepository.resolveOfficialTarget(
+                      target,
+                      officialRepository: repository,
+                    ),
+              ),
+            ),
+          ),
+        );
+        Future<void> until(bool Function() done) async {
+          for (var i = 0; i < 60 && !done(); i++) {
+            await t.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 25)),
+            );
+            await t.pump(const Duration(milliseconds: 25));
+          }
+          expect(done(), isTrue);
+        }
+
+        final view = find.byType(DafPageView);
+        await until(() => view.evaluate().isNotEmpty);
+        Future<void> tapRun(int run) async {
+          final page = t.widget<DafPageView>(view).page;
+          final box = t.renderObject<RenderDafPage>(view);
+          final rect = page.boxesForRange(0, 8 + run * 6, 9 + run * 6).first;
+          await tapAt(
+            t,
+            box.localToGlobal(page.fromPage(rect.center, box.size)),
+          );
+        }
+
+        bool shown(String message) => find.text(message).evaluate().isNotEmpty;
+        final missing = CommonMessages.headerNotFoundOpeningStart(
+          'סימן ת',
+          'טור',
+        );
+
+        await tapRun(0);
+        await until(() => opened.isNotEmpty);
+        final tab = opened.single as TextBookTab;
+        expect((tab.book.id, tab.index), (1, 2));
+        expect(shown(missing), isFalse);
+
+        // ספר מוגן: הזהות שהלשונית נפתחת בה היא זו של כל קישור, ולפיה נטענת ההגנה.
+        final link = Link(
+          heRef: 'סימן ב',
+          index1: 1,
+          path2: 'טור',
+          index2: 3,
+          connectionType: LinkTypes.reference,
+          targetBookId: 1,
+          targetCategoryId: 11,
+          targetFileType: 'txt',
+        );
+        final regular = (await t.runAsync(() => buildLinkTargetTab(link)))!;
+        opened.add(regular);
+        Object identity(OpenedTab tab) {
+          final book = (tab as TextBookTab).book;
+          return (
+            book.id,
+            book.title,
+            book.source.wireKey,
+            book.categoryId,
+            book.fileType,
+            tab.index,
+          );
+        }
+
+        expect(identity(tab), identity(regular));
+        final protection = await t.runAsync(
+          () => BookProtectionRepository.instance.forBook(tab.book),
+        );
+        expect(protection!.level, 2);
+        opened.remove(regular);
+        regular.dispose();
+
+        await tapRun(1);
+        await until(() => opened.length == 2 && shown(missing));
+        final start = opened.last as TextBookTab;
+        expect((start.book.id, start.index), (1, 0));
+        ui_snack.UiSnack.hide();
+        await t.pump(const Duration(seconds: 1));
+
+        await tapRun(2);
+        await until(() => shown(CommonMessages.cannotOpenBook('אין כזה')));
+        expect(opened, hasLength(2));
+        ui_snack.UiSnack.hide();
+        await t.pump(const Duration(seconds: 1));
+        await t.pumpWidget(const SizedBox());
+        await settle(t);
+      },
+    );
   });
 }

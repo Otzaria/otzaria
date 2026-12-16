@@ -1017,9 +1017,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
 
   List<int?> get _navigationSpread {
     final state = context.read<TalmudDafBloc>().state;
-    return state is TalmudDafReady
-        ? _spreadOf(state, state.index)
-        : _spread;
+    return state is TalmudDafReady ? _spreadOf(state, state.index) : _spread;
   }
 
   void _next() {
@@ -1561,14 +1559,15 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       selection.begin(found.$1, hit.element, hit.offset);
       _menuMark = hit.isMark ? found : null;
     }
-    final text = page.page.elements[hit.element].text;
+    final element = page.page.elements[hit.element];
+    final text = element.text;
     final at = hit.offset.clamp(0, text.length);
     final range = wordRanges(
       text,
     ).where((w) => w.$1 <= at && at <= w.$2).firstOrNull;
     final word = range == null
         ? ''
-        : dafCopiedText(text.substring(range.$1, range.$2));
+        : dafCopiedText(dafTextWithoutMarks(element, range.$1, range.$2));
     final source = hit.source;
     final hasSource = source != null && source.ref.isNotEmpty;
     return (

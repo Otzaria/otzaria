@@ -18,16 +18,6 @@ void main() {
   final updated = Uint8List.fromList([4, 5, 6, 7]);
   String hash(Uint8List data) => sha256.convert(data).toString();
 
-  void shareFontData() {
-    fixture.db.execute(
-      'CREATE TABLE fixed_page_font_data(sha256 TEXT NOT NULL PRIMARY KEY,data BLOB NOT NULL)',
-    );
-    fixture.db.execute(
-      'INSERT INTO fixed_page_font_data SELECT sha256,data FROM fixed_page_font GROUP BY sha256',
-    );
-    fixture.db.execute('ALTER TABLE fixed_page_font DROP COLUMN data');
-  }
-
   Uint8List load(String edition, {String name = 'Face'}) {
     final face =
         fixture.index.fonts[jsonEncode([edition, 'הלכות תשובה'])]![name]!;
@@ -46,7 +36,6 @@ void main() {
     fixture.edition('other');
     fixture.font('Face', regular);
     fixture.font('Face', regular, edition: 'other');
-    shareFontData();
 
     expect(
       fixture.db
@@ -75,7 +64,6 @@ void main() {
         );
         fixture.font('Bold', Uint8List.sublistView(bold), edition: edition);
       }
-      shareFontData();
 
       final reads = <String>[];
       final fonts = await Future.wait([
@@ -102,7 +90,6 @@ void main() {
       fixture.edition('other');
       fixture.font('Face', regular);
       fixture.font('Face', updated, edition: 'other');
-      shareFontData();
 
       expect(load('rambam'), regular);
       expect(load('other'), updated);
@@ -118,7 +105,6 @@ void main() {
     fixture.font('Face', regular, boldName: 'Bold');
     fixture.font('Bold', updated);
     fixture.font('Face', regular, edition: 'other');
-    shareFontData();
 
     final fonts = fixture.index.fonts;
     expect(
@@ -136,7 +122,6 @@ void main() {
     fixture.edition('other');
     fixture.font('Face', regular);
     fixture.font('Face', regular, edition: 'other');
-    shareFontData();
     fixture.db.execute('UPDATE fixed_page_font_data SET data=?', [updated]);
 
     for (final edition in ['rambam', 'other']) {
@@ -146,14 +131,19 @@ void main() {
 
   test('a missing shared blob is rejected without hiding the binding', () {
     fixture.font('Face', regular);
-    shareFontData();
     fixture.db.execute('DELETE FROM fixed_page_font_data');
 
     expect(fixture.index.fonts.values.single.keys, ['Face']);
     expect(() => load('rambam'), throwsStateError);
   });
 
+  void useLegacyFonts() {
+    fixture.close();
+    fixture = IntegratedPageFixture(legacyFonts: true);
+  }
+
   test('legacy per-edition bytes remain readable without the shared table', () {
+    useLegacyFonts();
     fixture.font('Face', regular);
     expect(load('rambam'), regular);
   });
@@ -161,6 +151,7 @@ void main() {
   test(
     'a shared table never falls back to valid legacy bytes on corruption',
     () {
+      useLegacyFonts();
       fixture.font('Face', regular);
       fixture.db.execute(
         'CREATE TABLE fixed_page_font_data(sha256 TEXT NOT NULL PRIMARY KEY,data BLOB NOT NULL)',
@@ -176,7 +167,6 @@ void main() {
 
   test('shared font bytes must still be pinned in the edition recipe', () {
     fixture.font('Face', regular, pin: hash(updated));
-    shareFontData();
 
     expect(fixture.index.fonts, isEmpty);
     expect(
@@ -189,7 +179,6 @@ void main() {
     'an in-flight shared font read finishes before the library is replaced',
     () async {
       fixture.font('Face', regular);
-      shareFontData();
       final reader = await TalmudDafRepository.acquire(fixture.path);
       addTearDown(reader.release);
 

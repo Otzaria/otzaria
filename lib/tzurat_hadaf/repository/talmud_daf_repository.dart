@@ -196,6 +196,7 @@ class TalmudDafRepository
     if (integrated != null) {
       final presentations = integrated.presentations;
       presentations.forEach(_reportIgnoredPresentation);
+      reportInvalidEditions(integrated.invalidEditions);
       return TalmudDafRepository._(path, null, (
         tracts: integrated.tracts,
         pages: integrated.pages,
@@ -243,6 +244,21 @@ class TalmudDafRepository
       error: StateError('Invalid or unknown presentation keys: $keys'),
       details: {'Edition': edition},
     );
+  }
+
+  static final _reportedInvalid = <String>{};
+
+  /// מהדורה שהוסתרה בגלל נתונים פגומים נרשמת ביומן פעם אחת, גם כשהזמינות והפתיחה
+  /// מצאו אותה בנפרד.
+  static void reportInvalidEditions(Map<String, String> editions) {
+    for (final MapEntry(key: edition, value: reason) in editions.entries) {
+      if (!_reportedInvalid.add(edition)) continue;
+      ErrorLogFile.appendInBackground(
+        title: '[TalmudDaf] invalid edition hidden',
+        error: StateError(reason),
+        details: {'Edition': edition},
+      );
+    }
   }
 
   static Future<_DafIndex> _readIndex(

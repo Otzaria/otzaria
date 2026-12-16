@@ -269,10 +269,10 @@ void main() {
     };
 
     test('match the sources the page index covers', () {
-      expect(readIntegratedSourceBooks(fixture.path), {
+      expect(fixture.sourceBooks, {
         for (final source in integratedTestSources) (source.$1, source.$2),
       });
-      expect(readIntegratedSourceBooks(fixture.path), fromIndex());
+      expect(fixture.sourceBooks, fromIndex());
     });
 
     test('a recipe book on no page is not a source book', () {
@@ -284,7 +284,7 @@ void main() {
         "UPDATE fixed_page_edition SET recipeJson=json_set(recipeJson,'\$.books',json('[101,102,103,104]'))",
       );
       expect(fixture.index.pages, isNotEmpty);
-      final books = readIntegratedSourceBooks(fixture.path);
+      final books = fixture.sourceBooks;
       expect(books.map((book) => book.$1), isNot(contains(104)));
       expect(books, fromIndex());
     });
@@ -317,38 +317,227 @@ void main() {
           ]),
         ],
       );
-      expect(readIntegratedSourceBooks(fixture.path), {
+      expect(fixture.sourceBooks, {
         for (final source in integratedTestSources) (source.$1, source.$2),
       });
     });
 
-    test('a gap or duplicate in page order rejects availability', () {
-      fixture.page(page: 'ב', ordinal: 2);
-      expect(() => fixture.index, throwsStateError);
-      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
-      fixture.db.execute('UPDATE fixed_page_page SET ordinal=0');
-      expect(() => fixture.index, throwsStateError);
-      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
-    });
-
-    test('a malformed covered run rejects availability', () {
-      final coverage = fixture.coverage();
-      coverage.first.remove('run');
-      fixture.db.execute('UPDATE fixed_page_page SET coverageJson=?', [
-        jsonEncode(coverage),
-      ]);
-      expect(() => fixture.index, throwsA(isA<TypeError>()));
-      expect(() => readIntegratedSourceBooks(fixture.path), throwsStateError);
-    });
-
     test('a stale edition or a library without editions has none', () {
       fixture.db.execute('UPDATE fixed_page_edition SET builtInputHash=NULL');
-      expect(readIntegratedSourceBooks(fixture.path), isEmpty);
+      expect(fixture.sourceBooks, isEmpty);
       fixture.db.execute('DROP TABLE fixed_page_font');
       fixture.db.execute('DROP TABLE fixed_page_page');
       fixture.db.execute('DROP TABLE fixed_page_dependency');
       fixture.db.execute('DROP TABLE fixed_page_edition');
-      expect(readIntegratedSourceBooks(fixture.path), isEmpty);
+      expect(fixture.sourceBooks, isEmpty);
+    });
+  });
+
+  group('a malformed edition hides only itself', () {
+    final zstd = openZstdForTests();
+    const good = {'rambam'};
+    final volume = integratedTestVolume;
+
+    /// מוסיף את המהדורה `broken`, שספר 104 מופיע רק בעמודיה, וקודמת בסדר לשאר.
+    void addBroken({int format = 1}) {
+      fixture.db.execute("INSERT INTO book VALUES(104,'ספר פגום',1040)");
+      fixture.edition('broken', format: format);
+      fixture.page(edition: 'broken', page: 'ב', ordinal: 1, format: format);
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET recipeJson=json_set(recipeJson,'\$.books',json('[101,102,103,104]')) WHERE id='broken'",
+      );
+      fixture.db.execute(
+        "INSERT INTO fixed_page_dependency VALUES('broken',104,'1040')",
+      );
+      final coverage = fixture.coverage(format: format);
+      final added = coverage.first;
+      ((added['source'] ?? added) as Map)
+        ..['bookId'] = 104
+        ..['title'] = 'ספר פגום';
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET coverageJson=? WHERE editionId='broken'",
+        [jsonEncode(coverage)],
+      );
+    }
+
+    Set<String> editions() => {
+      for (final tract in fixture.index.pages.keys)
+        (jsonDecode(tract) as List).first as String,
+    };
+
+    /// שתי הקריאות מסכימות: המהדורה הפגומה מוסתרת בשתיהן, והשאר נשארות.
+    void expectOnlyBrokenHidden(String reason) {
+      final index = fixture.index;
+      final books = readIntegratedSourceBooks(fixture.path);
+      expect(editions(), good, reason: reason);
+      expect(index.invalidEditions.keys, ['broken'], reason: reason);
+      expect(books.invalidEditions, index.invalidEditions, reason: reason);
+      expect(books.books, {
+        for (final source in integratedTestSources) (source.$1, source.$2),
+      }, reason: reason);
+      expect(
+        fixture.load(index.pages[jsonEncode(['rambam', volume])]!.single).page,
+        'א',
+      );
+    }
+
+    test('two valid editions are both offered', () {
+      addBroken();
+      expect(editions(), {...good, 'broken'});
+      expect(fixture.sourceBooks, contains((104, 'ספר פגום')));
+      expect(fixture.index.invalidEditions, isEmpty);
+      expect(readIntegratedSourceBooks(fixture.path).invalidEditions, isEmpty);
+    });
+
+    test('a recipe that is not JSON or has no book list', () {
+      addBroken();
+      final font = Uint8List.fromList([1, 2, 3]);
+      fixture.font('Face', font);
+      fixture.font('Face', font, edition: 'broken');
+      for (final recipe in ['{oops', '', '[]', '7', '{"books":7}']) {
+        fixture.db.execute(
+          "UPDATE fixed_page_edition SET recipeJson=? WHERE id='broken'",
+          [recipe],
+        );
+        expectOnlyBrokenHidden(recipe);
+        expect(fixture.index.fonts.keys, [
+          jsonEncode(['rambam', volume]),
+        ]);
+      }
+    });
+
+    test('a gap, a duplicate or a late start in page order', () {
+      addBroken();
+      for (final update in ['ordinal=2 WHERE ordinal=1', 'ordinal=0']) {
+        fixture.db.execute(
+          "UPDATE fixed_page_page SET $update${update.contains('WHERE') ? ' AND' : ' WHERE'} editionId='broken'",
+        );
+        expectOnlyBrokenHidden(update);
+      }
+      fixture.db.execute(
+        "DELETE FROM fixed_page_page WHERE editionId='broken' AND page='ב'",
+      );
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET ordinal=1 WHERE editionId='broken'",
+      );
+      expectOnlyBrokenHidden('starts at 1');
+    });
+
+    for (final format in [1, 2]) {
+      test('coverage both readers reject in format $format', () {
+        addBroken(format: format);
+        void store(Object? coverage) => fixture.db.execute(
+          "UPDATE fixed_page_page SET coverageJson=? WHERE editionId='broken' AND page='ב'",
+          [coverage],
+        );
+        for (final raw in [
+          'x',
+          '',
+          '7',
+          'null',
+          '{}',
+          '[7]',
+          '[null]',
+          '[[]]',
+          '[{}]',
+        ]) {
+          store(raw);
+          expectOnlyBrokenHidden(raw);
+        }
+        store(Uint8List.fromList(utf8.encode('[]')));
+        expectOnlyBrokenHidden('blob');
+
+        // כל שדה נדרש, בלעדיו ובכל סוג זר.
+        final template = fixture.coverage(format: format);
+        final sourceKeys = IntegratedPageFixture.sourceKeys;
+        for (final (key, inSource) in [
+          if (format == 1)
+            for (final key in ['element', 'run', 'textSha256']) (key, false),
+          for (final key in sourceKeys) (key, true),
+        ]) {
+          for (final bad in [
+            null,
+            true,
+            1.5,
+            <int>[],
+            <String, int>{},
+            'text',
+            5,
+          ]) {
+            final coverage = jsonDecode(jsonEncode(template)) as List;
+            final entry = coverage.last as Map;
+            final owner = inSource && format == 1
+                ? entry['source'] as Map
+                : entry;
+            if (bad.runtimeType == owner[key].runtimeType) continue;
+            owner[key] = bad;
+            store(jsonEncode(coverage));
+            expectOnlyBrokenHidden('$key=$bad');
+            owner.remove(key);
+            store(jsonEncode(coverage));
+            expectOnlyBrokenHidden('without $key');
+          }
+        }
+        for (final key in ['bookId', 'firstLine', 'lastLine']) {
+          store(
+            jsonEncode(template).replaceFirst(
+              RegExp('"$key":\\d+'),
+              '"$key":99999999999999999999',
+            ),
+          );
+          expectOnlyBrokenHidden('$key over 64 bits');
+        }
+        if (format == 1) {
+          store('[{"element":0,"run":0,"textSha256":"x","source":5}]');
+          expectOnlyBrokenHidden('source is not an object');
+        }
+      }, skip: format == 2 && zstd == null ? 'libzstd אינו זמין' : null);
+    }
+
+    test('an edition for a newer renderer is never parsed', () {
+      addBroken();
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET recipeJson=json_set(recipeJson,'\$.reviewedArtifact.requiredRenderer','99.0.0') WHERE id='broken'",
+      );
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET coverageJson='unknown',ordinal=ordinal+5 WHERE editionId='broken'",
+      );
+      expect(editions(), good);
+      expect(fixture.sourceBooks, hasLength(3));
+      // זו אינה תקלה, ולכן אינה נרשמת ביומן.
+      expect(fixture.index.invalidEditions, isEmpty);
+      expect(readIntegratedSourceBooks(fixture.path).invalidEditions, isEmpty);
+    });
+
+    test('a malformed edition that is not current is not reported', () {
+      addBroken();
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET recipeJson='{oops',builtInputHash='old' WHERE id='broken'",
+      );
+      expect(editions(), good);
+      expect(fixture.index.invalidEditions, isEmpty);
+    });
+
+    test('a real database error is still thrown', () {
+      fixture.db.execute('BEGIN EXCLUSIVE');
+      expect(() => fixture.index, throwsA(isA<SqliteException>()));
+      expect(() => fixture.sourceBooks, throwsA(isA<SqliteException>()));
+      fixture.db.execute('ROLLBACK');
+
+      final damaged = '${fixture.directory.path}/damaged.db';
+      fixture.db.execute('VACUUM INTO ?', [damaged]);
+      final bytes = File(damaged).readAsBytesSync();
+      File(damaged).writeAsBytesSync(
+        bytes..fillRange(4096, bytes.length, 0xff),
+      );
+      expect(
+        () => readIntegratedPageIndex(damaged),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(
+        () => readIntegratedSourceBooks(damaged),
+        throwsA(isA<SqliteException>()),
+      );
     });
   });
 

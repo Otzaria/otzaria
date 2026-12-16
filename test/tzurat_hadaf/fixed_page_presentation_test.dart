@@ -13,7 +13,6 @@ import 'package:otzaria/tzurat_hadaf/models/fixed_page_presentation.dart';
 import 'package:otzaria/tzurat_hadaf/models/fixed_page_session.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
-import 'package:otzaria/tzurat_hadaf/repository/integrated_page_database.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
@@ -331,7 +330,7 @@ void main() {
 
     test('only they offer the fixed page', () async {
       primaries('rambam', [101]);
-      expect(readIntegratedSourceBooks(fixture.path), {
+      expect(fixture.sourceBooks, {
         (101, integratedTestSources.first.$2),
       });
       await TalmudDafAvailability.ensureLoaded();
@@ -378,7 +377,7 @@ void main() {
         },
       );
       expect(
-        readIntegratedSourceBooks(fixture.path).map((book) => book.$1).toSet(),
+        fixture.sourceBooks.map((book) => book.$1).toSet(),
         {101, 102, 103},
       );
     });
@@ -396,7 +395,7 @@ void main() {
       );
       fixture.edition('scalar', volume: 'ערך', presentation: 'shas');
       fixture.edition('valid', volume: 'תקין', presentation: _group(2));
-      expect(readIntegratedSourceBooks(fixture.path), hasLength(3));
+      expect(fixture.sourceBooks, hasLength(3));
       final source = await open();
       expect(source.tracts, hasLength(4));
       expect(source.groupTracts(_tract('valid', 'תקין')), [

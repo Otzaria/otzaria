@@ -423,6 +423,109 @@ void main() {
     expect(text, 'אלהים');
     expect(calls, [3]);
   });
+  group('reference marks in the copied text', () {
+    const mark = ['mk'];
+    DafPage marked(String stem, List<List<DafRun>> lines) => DafPage(
+      tract: 'test',
+      page: stem,
+      width: 100,
+      height: 150,
+      boldEm: 1,
+      leadEm: 1,
+      elements: [
+        for (final (i, runs) in lines.indexed)
+          DafElement(classes: ['line', i == 2 ? 'r' : 'g'], runs: runs),
+      ],
+    );
+    // ציון צמוד למילה, שני ציונים צמודים בין רווחים, ושורה וזרם שכולם ציון.
+    final pages = [
+      marked('a', const [
+        [
+          DafRun('א', mark),
+          DafRun('מאימתי ', []),
+          DafRun('ב', mark),
+          DafRun('ג', mark),
+          DafRun(' קורין', []),
+        ],
+        [DafRun('ד', mark)],
+        [DafRun('ה', mark)],
+      ]),
+      marked('b', const [
+        [DafRun('את ש', []), DafRun('ו', mark), DafRun('מע', [])],
+      ]),
+    ];
+    final coverage = DafSourceCoverage({
+      for (final p in pages)
+        DafSourceCoverage.pageKey('test', p.page): [
+          for (final (e, element) in p.elements.indexed)
+            for (final (r, run) in element.runs.indexed)
+              DafCoveredRun(
+                e,
+                r,
+                DafSourceCoverage.textHash(run.text),
+                source: run.flags.isEmpty ? source(r + 1, 0, 0) : null,
+                reviewedUnrestricted: run.flags.isNotEmpty,
+              ),
+        ],
+    });
+    late DafSelectionController selection;
+    late List<int> checked;
+    setUp(() {
+      checked = [];
+      selection = DafSelectionController(
+        length: 2,
+        loader: (i) async => pages[i],
+      );
+      for (final (i, p) in pages.indexed) {
+        selection.register(i, p);
+      }
+    });
+    tearDown(() => selection.dispose());
+    Future<String> copied() async => (await coveredDafSelection(
+      selection,
+      (i) async => pages[i],
+      coverage,
+      resolve: (s) async {
+        checked.add(s.bookId);
+        return BookProtection.none;
+      },
+    )).text;
+
+    test(
+      'are left out next to a word, between words and across pages',
+      () async {
+        selection
+          ..begin(0, 0, 0)
+          ..extend(0, 0, 7);
+        expect(await selection.selectedText(), 'אמאימתי');
+        expect(await copied(), 'מאימתי');
+        selection.extend(1, 0, pages[1].elements.single.text.length);
+        expect(await copied(), 'מאימתי קורין את שמע');
+        // המקורות נבדקים כמו קודם, לכל ריצה שנבחרה.
+        expect(checked.toSet(), {1, 2, 3, 5});
+        // חלק ממילה, מאמצע הטקסט: ההיסטים אינם זזים.
+        selection
+          ..begin(0, 0, 3)
+          ..extend(0, 0, 13);
+        expect(await copied(), 'ימתי קו');
+      },
+    );
+
+    test(
+      'are left out of a whole page, with streams made only of them',
+      () async {
+        selection.selectPage(0);
+        expect(await copied(), 'מאימתי קורין');
+      },
+    );
+
+    test('are copied when nothing else is selected', () async {
+      selection
+        ..begin(0, 0, 8)
+        ..extend(0, 0, 10);
+      expect(await copied(), 'בג');
+    });
+  });
   test('base book limits count only its own lines', () async {
     final p = page('a', ['base ', 'other']);
     final c = cover(

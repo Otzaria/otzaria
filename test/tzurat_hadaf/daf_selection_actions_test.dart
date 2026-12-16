@@ -256,6 +256,94 @@ void main() {
     expect(copied.single.plainText, 'ברוך אתה ועוד');
   });
 
+  testWidgets('reference marks reach neither the clipboard nor the search', (
+    t,
+  ) async {
+    late BuildContext context;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final copied = <({String plainText, String htmlText})>[];
+    debugSelectedTextCopyHandler = copied.add;
+    final json = pageJson(_book, 'ב-א');
+    json['srcs'] = [
+      {'ref': 'ברכות ב.', 'title': _book, 'lineIndex': 1},
+    ];
+    (json['els'] as List<Map<String, Object?>>).single['runs'] = [
+      [
+        'א',
+        ['mk'],
+        null,
+      ],
+      [
+        _text,
+        <String>[],
+        [0, 0],
+      ],
+    ];
+    final page = DafPage.fromJson(json);
+    final coverage = DafSourceCoverage(
+      const {},
+      anchored: {
+        DafSourceCoverage.pageKey(page.tract, page.page): const [
+          DafCoveredSource(1, _book, 1, 1, 'x'),
+        ],
+      },
+    );
+    final marked = DafSelectionController(length: 1, loader: (_) async => page)
+      ..register(0, page)
+      ..begin(0, 0, 0)
+      ..extend(0, 0, 1 + _text.length);
+    addTearDown(marked.dispose);
+    final subject = DafSelectionActions(
+      tab: tab,
+      settings: SettingsState.initial,
+      coveredText: (selection, {forPrint = false}) => coveredDafSelection(
+        selection,
+        (_) async => page,
+        coverage,
+        forPrint: forPrint,
+        resolve: (_) async => BookProtection.none,
+      ),
+      fallbackLine: () => 0,
+      showSegmentCommentary: (_) {},
+      openSidebarTab: (_) {},
+      onSelectedTextChanged: (text, line, column) =>
+          reported.add((text, line, column)),
+      openLeftPaneTab: (_, {searchText}) =>
+          reported.add((searchText, null, null)),
+    );
+    await t.runAsync(() async {
+      await subject.copy(marked);
+      await subject.selectionChanged(marked, await marked.selectedSources());
+    });
+    expect(await marked.selectedText(), 'א$_text');
+    expect(copied.single.plainText, _text);
+    expect(copied.single.htmlText, isNot(contains('א$_text')));
+    // המיפוי לשורת הספר לא השתנה: השורה ידועה, ובלי עמודה מדויקת.
+    expect(reported, [(_text, 1, null)]);
+
+    reported.clear();
+    final search = subject
+        .contextMenu(context, Offset.zero, (
+          selection: marked,
+          sources: const [],
+          word: null,
+          sourceWord: null,
+        ))
+        .firstWhere((entry) => entry.label?.startsWith('חפש "') ?? false);
+    search.onTap!();
+    expect(reported.single.$1, isNotNull);
+    expect(reported.single.$1, isNot(startsWith('א')));
+  });
+
   test('copy snapshots text before waiting for its sources', () async {
     final copied = <({String plainText, String htmlText})>[];
     debugSelectedTextCopyHandler = copied.add;
