@@ -4839,21 +4839,21 @@ class _BookSearch {
   )?
   extraHits;
 
-  /// הצירוף הארוך ביותר (עד 4 מילים) שנבדק כשם ספר — כך "שוע אוח" מזוהה,
-  /// וגם כינוי בן ארבע מילים ("חידושי רמב"ן על ב"מ").
+  /// הצירוף הארוך ביותר שנבדק כשם ספר: עד 4 מילים בשם ועד 6 כולל מילות קישור.
   final int maxPhraseTokens;
 
   /// "על" ו"מסכת" שבין מילים מושמטות בהתאמת הכינוי ([bookNameAcronymForm],
   /// [bookNameTractateAcronymForm]), ולכן אינן נספרות במכסה: "תלמוד בבלי מסכת
   /// בבא קמא" הוא הכינוי "תלמוד בבלי בבא קמא" (#7561).
   static int _phraseTokenCap(List<String> tokens) {
+    final limit = min(tokens.length, 6);
     var words = 0;
-    for (var i = 0; i < tokens.length; i++) {
+    for (var i = 0; i < limit; i++) {
       final connector =
           i > 0 && (tokens[i] == 'על' || isTractateWord(tokens[i]));
       if (!connector && ++words > 4) return i;
     }
-    return tokens.length;
+    return limit;
   }
 
   final int bookSearchLimit;

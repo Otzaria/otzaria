@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/find_ref/repository/find_ref_ranking.dart';
+import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 
 import 'support/seeded_reference_library.dart';
@@ -101,6 +102,66 @@ void main() {
   ]) {
     test('"$query" מחזיר את הגמרא', () async {
       final titles = await titlesFor(query, const [_bavaKamma, _yevamot]);
+
+      expect(titles.first, title);
+    });
+  }
+
+  test('מילות קישור חוזרות אינן מגדילות את מספר צירופי שם הספר', () async {
+    final phrases = <String>{};
+    final repo = FindRefRepository(
+      isReferenceBooksCacheLoaded: () => true,
+      searchReferenceBooks: (query, {limit = 50}) {
+        phrases.add(query);
+        return const [];
+      },
+      getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+      getAllAltTocFlatEntries: () async => const [],
+    );
+    addTearDown(repo.dispose);
+
+    final tokens = [
+      'כותרת',
+      ...List.generate(40, (i) => i.isEven ? 'על' : 'מסכת'),
+    ];
+    await repo.findRefs(tokens.join(' '));
+
+    expect(phrases, {
+      for (var n = 1; n <= 6; n++) tokens.take(n).join(' '),
+      'על', // גם המילה השנייה נבדקת ככותרת בפני עצמה.
+    });
+  });
+
+  test('שם בן שש מילים עם "על מסכת" משאיר את הדף לחיפוש הפנימי', () async {
+    const book = (
+      id: 8635,
+      title: 'מרומי שדה על מסכת בבא קמא',
+      acronyms: <String>[],
+    );
+    seedLibrary(const [book]);
+    final seen = <List<String>?>[];
+    final results = await buildFindRefRepo(
+      tocQueryTokensSeen: seen,
+      tocEntries: {
+        book.id: [
+          {'reference': '${book.title} דף ב', 'segment': 3, 'level': 1},
+        ],
+      },
+    ).findRefs('${book.title} ב');
+
+    expect(seen.single, ['ב']);
+    expect(results.first.reference, '${book.title} דף ב');
+  });
+
+  for (final title in [
+    'על פירוש חכמי מסכת שבת',
+    'מדריך מעשי ללומדי המשנה על מסכת',
+    'מדריך ללומדי המשנה בירור על',
+  ]) {
+    test('מילות הקישור נשמרות בכותרת "$title"', () async {
+      final titles = await titlesFor(title, [
+        (id: 1, title: title, acronyms: const []),
+      ]);
 
       expect(titles.first, title);
     });
