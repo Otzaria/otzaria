@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -197,6 +198,50 @@ Future<void> main() async {
           );
           expect(tester.takeException(), isNull);
         });
+      }
+    }
+
+    // בשורת השמירה אין תיבת סימון. הסמל שלה עומד בעמודת התיבות של שאר
+    // השורות, ולא אחרי משבצת ריקה שדוחפת את השורה פנימה.
+    for (final language in [
+      SettingsLanguage.hebrew,
+      SettingsLanguage.english,
+    ]) {
+      final dir = language.textDirection;
+      for (final height in [420.0, 900.0]) {
+        testDesktopWidgets(
+          'סמל השמירה בעמודת התיבות, ${dir.name}, גובה $height',
+          (
+            tester,
+          ) async {
+            await pumpMenu(
+              tester,
+              {'/תנ״ך/תורה'},
+              language: language,
+              scale: 1.0,
+              size: Size(360, height),
+            );
+            final checkbox = tester.getRect(
+              find
+                  .descendant(
+                    of: find.byType(SuperListView),
+                    matching: find.byType(Checkbox),
+                  )
+                  .first,
+            );
+            final saveIcon = tester.getRect(
+              find.descendant(
+                of: find.byType(Overlay),
+                matching: find.byIcon(FluentIcons.save_24_regular),
+              ),
+            );
+            expect(
+              saveIcon.center.dx,
+              moreOrLessEquals(checkbox.center.dx, epsilon: 0.5),
+            );
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     }
 
