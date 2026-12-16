@@ -316,7 +316,11 @@ void main() {
         act: (b) => b.add(
           DocumentReady(documentRef: _FakeDocumentRef(), totalPages: 50),
         ),
-        verify: (b) => expect((b.state as PdfBookLoaded).isLoading, isFalse),
+        verify: (b) {
+          final loaded = b.state as PdfBookLoaded;
+          expect(loaded.isLoading, isFalse);
+          expect(loaded.currentPageNumber, page);
+        },
       );
     }
 
