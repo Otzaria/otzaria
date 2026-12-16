@@ -5,6 +5,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
+import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
@@ -318,6 +319,26 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                         ),
                       ],
                     ),
+                    // מסד תוספים שלא נקרא אינו "אין תוספים" (#7338).
+                    if (pluginState case PluginSystemError(:final message))
+                      SettingsCard(
+                        cardId: _pluginsCardId,
+                        title: context.settingsText('תוספים מותקנים'),
+                        children: [
+                          OtzariaEmptyState(
+                            isCompact: true,
+                            icon: FluentIcons.warning_24_regular,
+                            title: message,
+                            action: ActionButton.neutral(
+                              text: PluginMessages.retry,
+                              icon: FluentIcons.arrow_sync_24_regular,
+                              onPressed: () => context
+                                  .read<PluginSystemBloc>()
+                                  .add(LoadPlugins()),
+                            ),
+                          ),
+                        ],
+                      ),
                     if (plugins.isNotEmpty) ...[
                       SettingsCard(
                         cardId: _pluginsCardId,
