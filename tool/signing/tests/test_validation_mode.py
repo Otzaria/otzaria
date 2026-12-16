@@ -35,7 +35,7 @@ OFFICIAL = "Otzaria/otzaria"
 def context(*, validation=False, create_release=True, announce=True, builds=True, new_version="", hotfix="0",
             event="workflow_dispatch", ref="refs/heads/dev", target="rpm", repository=OFFICIAL, use_environment="true", actor_id="216508796"):
     inputs = {
-        "build_windows": builds, "build_windows_arm64": builds, "build_linux": builds, "build_android": builds,
+        "build_windows": builds, "build_windows_full": builds, "build_windows_arm64": builds, "build_linux": builds, "build_android": builds,
         "build_macos": builds, "create_release": create_release, "announce_release": announce,
         "new_version": new_version, "hotfix": hotfix, "signing_validation": validation,
         "validation_full_distribution": False,
@@ -204,6 +204,19 @@ class ValidationModeCannotPublishTest(unittest.TestCase):
         value = X.render(JOBS["prepare_release"]["env"]["CREATE_RELEASE"], ctx)
         self.assertIs(X.truthy(value), True)
         self.assertFalse(X.truthy(X.render(JOBS["prepare_release"]["env"]["CREATE_RELEASE"], context(validation=False, create_release=False))))
+
+    def test_a_run_without_the_windows_full_installer_is_partial(self):
+        # A release must carry the FULL installer, so turning it off creates no draft and no production run.
+        for validation in (False, True):
+            ctx = context(validation=validation)
+            self.assertTrue(X.truthy(X.render(JOBS["prepare_release"]["env"]["CREATE_RELEASE"], ctx)))
+            self.assertTrue(X.truthy(X.render(JOBS["build_windows"]["env"]["BUILD_WINDOWS_FULL"], ctx)))
+            ctx["inputs"]["build_windows_full"] = False
+            ctx["env"] = {k: X.render(v, ctx) for k, v in DOC["env"].items()}
+            self.assertFalse(X.truthy(X.render(JOBS["prepare_release"]["env"]["CREATE_RELEASE"], ctx)))
+            self.assertFalse(X.truthy(X.render(JOBS["build_windows"]["env"]["BUILD_WINDOWS_FULL"], ctx)))
+            self.assertEqual(ctx["env"]["OFFICIAL_PRODUCTION"], "false")
+        self.assertTrue(X.truthy(X.render(JOBS["build_windows"]["env"]["BUILD_WINDOWS_FULL"], context(event="push"))))
 
 
     def test_the_draft_is_deleted_even_when_create_release_does_not_run(self):
