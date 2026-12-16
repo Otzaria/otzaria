@@ -1261,9 +1261,7 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     ScopeTree tree,
     List<ScopeSearchResultItem> matches,
   ) {
-    // אב לפני צאצא: סימון אב מכסה את צאצאיו.
-    final facets = [for (final item in matches) item.facet]
-      ..sort((a, b) => a.length.compareTo(b.length));
+    final facets = [for (final item in matches) item.facet];
     final categoryPart = _categoryPart;
     if (facets.every((facet) => tree.isFacetCovered(facet, categoryPart))) {
       return null;
@@ -1272,15 +1270,9 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
       label: 'בחר הכל',
       icon: FluentIcons.checkbox_checked_24_regular,
       check: null,
-      onTap: () {
-        var next = Set<String>.of(_categoryPart);
-        for (final facet in facets) {
-          if (!tree.isFacetCovered(facet, next)) {
-            next = tree.selectFacet(facet, next);
-          }
-        }
-        _setCategorySelection(next);
-      },
+      onTap: () => _setCategorySelection(
+        tree.selectFacets(facets, Set<String>.of(_categoryPart)),
+      ),
     );
   }
 
