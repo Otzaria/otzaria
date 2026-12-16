@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -317,6 +319,36 @@ void main() {
 
     expect(release?.modelFamilyId, _modelFamilyId);
     expect(github.requested, contains('GET $_api/releases/tags/$_vectorsTag'));
+  });
+
+  test('גוף תשובה תקוע בדף ה-release מפנה ל-API', () {
+    fakeAsync((time) {
+      final body = StreamController<List<int>>();
+      final requested = <String>[];
+      final client = MockClient.streaming((request, _) async {
+        requested.add(request.method);
+        return request.method == 'HEAD'
+            ? http.StreamedResponse(body.stream, 502)
+            : http.StreamedResponse(const Stream.empty(), 404);
+      });
+      final locator = SemanticVectorsReleaseLocator(
+        clientFactory: () => client,
+        apiBase: _api,
+        webBase: _web,
+      );
+      unawaited(
+        locator.findForLibraryVersion(
+          30,
+          libraryTag: _libraryTag,
+          candidates: _candidates,
+        ),
+      );
+
+      time.elapse(const Duration(seconds: 15));
+      expect(requested, ['HEAD', 'GET']);
+      unawaited(body.close());
+      time.flushMicrotasks();
+    });
   });
 
   test(

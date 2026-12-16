@@ -15,9 +15,10 @@ Future<String?> fetchLatestStableTagViaRedirect({
     Uri.https('github.com', '/$owner/$repository/releases/latest'),
     abortTrigger: abortTrigger,
   )..followRedirects = false;
-  final response = await http.Response.fromStream(
-    await client.send(request).timeout(timeout),
-  );
+  final response = await client
+      .send(request)
+      .then(http.Response.fromStream)
+      .timeout(timeout);
   if (response.statusCode != 301 && response.statusCode != 302) return null;
   final location = response.headers['location'];
   if (location == null) return null;

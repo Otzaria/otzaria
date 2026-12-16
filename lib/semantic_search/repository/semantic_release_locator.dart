@@ -301,9 +301,10 @@ class SemanticVectorsReleaseLocator {
         Uri.parse('$webBase/releases/tag/${Uri.encodeComponent(releaseTag)}'),
       )..followRedirects = false;
       request.headers['User-Agent'] = 'otzaria';
-      final response = await http.Response.fromStream(
-        await client.send(request).timeout(_timeout),
-      );
+      final response = await client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(_timeout);
       return response.statusCode != 404 ||
           !response.headers.containsKey('x-github-request-id');
     } catch (_) {
