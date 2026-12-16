@@ -42,7 +42,8 @@ import 'package:xml/xml.dart' as xml;
 /// וסימניות יעד הופכות לעוגנים באותה שורת פלט — גם כשאינן כותרות.
 /// v16: גוף הערת שוליים שומר הדגשה, ומעבר פסקה/שורה בו הוא `<br>`.
 /// v19: נרמול רווחי XML מילוליים במאפיינים, כולל יעדי קישורים.
-const int kOoxmlWordConverterVersion = 19;
+/// v20: גודל גופן יחסי לגופן הרגיל של המסמך — `<small>`/`<big>` (issue #7520).
+const int kOoxmlWordConverterVersion = 20;
 
 // Windows-1255 Hebrew range: 0xC0–0xD8 and 0xE0–0xFA map to Unicode with offset 1264.
 // 0xE0 (224) + 1264 = 1488 = U+05D0 = א, ... 0xFA (250) + 1264 = 1514 = U+05EA = ת
@@ -113,6 +114,7 @@ class _DocxContext {
   /// `styleId` → רמת כותרת 1–6, מקובץ styles.xml.
   final Map<String, int> headingStyles;
   final _CharacterBoldStyles boldStyles;
+  final _FontSizes fontSizes;
 
   /// `rId` → כתובת יעד, מיחסי `hyperlink` ב-document.xml.rels.
   final Map<String, String> hyperlinkRels;
@@ -134,7 +136,8 @@ class _DocxContext {
     this.images,
     this.numbering,
     this.headingStyles,
-    this.boldStyles, {
+    this.boldStyles,
+    this.fontSizes, {
     String footnoteNumFmt = 'decimal',
     this.hyperlinkRels = const {},
     this.referencedAnchors = const {},
@@ -277,6 +280,109 @@ Map<String, int> _headingStylesFrom(xml.XmlElement? root) {
     if (level != null) result[id] = level;
   }
   return result;
+}
+
+/// גודל גופן ב-half-points (`w:sz`) לכתב לטיני ולכתב מורכב (`w:szCs`, עברית).
+typedef _Size = ({int? latin, int? complex});
+const _Size _noSize = (latin: null, complex: null);
+
+_Size _sizeIn(xml.XmlElement? rPr) {
+  int? halfPoints(String name) {
+    final value = int.tryParse(
+      rPr?.getElement(name)?.getAttribute('w:val') ?? '',
+    );
+    return value != null && value > 0 ? value : null;
+  }
+
+  return (latin: halfPoints('w:sz'), complex: halfPoints('w:szCs'));
+}
+
+_Size _over(_Size top, _Size base) =>
+    (latin: top.latin ?? base.latin, complex: top.complex ?? base.complex);
+
+/// גודל הגופן של run יחסית לגופן הרגיל של המסמך (issue #7520): קטע קטן או
+/// גדול בבירור נעטף ב-`<small>`/`<big>`, כך שהערות בגופן מוקטן נשארות
+/// מובחנות. הגודל המוחלט וסוג הגופן אינם נשמרים — גופן הקריאה של המשתמש קובע.
+class _FontSizes {
+  _FontSizes(xml.XmlElement? root) {
+    if (root == null) return;
+    for (final style in root.findAllElements('w:style')) {
+      final id = style.getAttribute('w:styleId');
+      if (id == null) continue;
+      if (style.getAttribute('w:type') == 'character') {
+        _character[id] = style;
+      } else if ((style.getAttribute('w:type') ?? 'paragraph') == 'paragraph') {
+        _paragraph[id] = style;
+        if (const {
+          '1',
+          'true',
+          'on',
+        }.contains(style.getAttribute('w:default'))) {
+          _defaultParagraph ??= id;
+        }
+      }
+    }
+    _defaultParagraph ??= _paragraph.containsKey('Normal') ? 'Normal' : null;
+    for (final defaults in root.findAllElements('w:rPrDefault')) {
+      _docDefault = _sizeIn(defaults.getElement('w:rPr'));
+    }
+  }
+
+  final _paragraph = <String, xml.XmlElement>{};
+  final _character = <String, xml.XmlElement>{};
+  final _resolved = <String, _Size>{};
+  String? _defaultParagraph;
+  _Size _docDefault = _noSize;
+
+  /// הגודל שסגנון מגדיר, כולל ירושת `w:basedOn` (הערך הקרוב ביותר גובר).
+  _Size _style(Map<String, xml.XmlElement> defs, String? id) {
+    if (id == null || !defs.containsKey(id)) return _noSize;
+    final key = '${identical(defs, _character) ? 'c' : 'p'}:$id';
+    final cached = _resolved[key];
+    if (cached != null) return cached;
+    _resolved[key] = _noSize; // basedOn מעגלי בקובץ פגום
+    final style = defs[id]!;
+    return _resolved[key] = _over(
+      _sizeIn(style.getElement('w:rPr')),
+      _style(defs, style.getElement('w:basedOn')?.getAttribute('w:val')),
+    );
+  }
+
+  _Size _paragraphSize(String? pStyle) => _over(
+    _style(
+      _paragraph,
+      _paragraph.containsKey(pStyle) ? pStyle : _defaultParagraph,
+    ),
+    _docDefault,
+  );
+
+  /// תגית הגודל ל-run, או `null` כשהגודל קרוב לגופן הרגיל. בכותרת ההשוואה
+  /// היא לסגנון הכותרת עצמו, שכבר מוצג גדול.
+  ({String open, String close})? tagFor(
+    xml.XmlElement? rPr,
+    String? pStyle, {
+    required bool complex,
+    required bool heading,
+  }) {
+    final paragraph = _paragraphSize(pStyle);
+    final run = _over(
+      _sizeIn(rPr),
+      _over(
+        _style(
+          _character,
+          rPr?.getElement('w:rStyle')?.getAttribute('w:val'),
+        ),
+        paragraph,
+      ),
+    );
+    final normal = heading ? paragraph : _paragraphSize(null);
+    // בלי גודל מוגדר בשום רמה Word מציג 10pt.
+    final size = (complex ? run.complex : run.latin) ?? 20;
+    final base = (complex ? normal.complex : normal.latin) ?? 20;
+    if (size <= base * 0.85) return (open: '<small>', close: '</small>');
+    if (size >= base * 1.15) return (open: '<big>', close: '</big>');
+    return null;
+  }
 }
 
 typedef _Bold = ({bool latin, bool complex});
@@ -730,11 +836,17 @@ int? _headingLevelFromOutline(String? val) {
 ///
 /// תומך ב-`w:br`/`w:tab` בתוך ה-run, ומזהה הדגשה/נטייה גם בווריאנט
 /// complex-script (`w:bCs`/`w:iCs`) — קריטי לעברית. גופן (`w:rFonts`)
-/// וצבע שחור/ברירת-מחדל מנוקים כדי לא לשבור את גופן הקריאה ואת מצב כהה.
+/// וצבע שחור/ברירת-מחדל מנוקים כדי לא לשבור את גופן הקריאה ואת מצב כהה;
+/// מהגודל נשמר רק היחס לגופן הרגיל (`<small>`/`<big>`, ראו [_FontSizes]).
 ///
 /// תגיות העטיפה נבנות מבפנים החוצה (עילי/תחתי הכי פנימי, מודגש הכי חיצוני),
 /// כך שכל run בעל אותו עיצוב מקבל [open] זהה וניתן למיזוג.
-_Seg? _processRunSeg(xml.XmlElement node, _CharacterBoldStyles boldStyles) {
+_Seg? _processRunSeg(
+  xml.XmlElement node,
+  _DocxContext ctx,
+  String? pStyle, {
+  required bool heading,
+}) {
   final rPr = node.getElement('w:rPr');
 
   // טקסט מוסתר (`w:vanish`) — לא מוצג (משמש לאינדקסים/הערות נסתרות).
@@ -755,7 +867,20 @@ _Seg? _processRunSeg(xml.XmlElement node, _CharacterBoldStyles boldStyles) {
   }
   final text = buf.toString();
   if (text.isEmpty) return null;
-  if (rPr == null) return _Seg('', '', text);
+  final size = ctx.fontSizes.tagFor(
+    rPr,
+    pStyle,
+    complex:
+        _complexText.hasMatch(text) ||
+        _isOnOff(rPr?.getElement('w:cs')) ||
+        _isOnOff(rPr?.getElement('w:rtl')),
+    heading: heading,
+  );
+  if (rPr == null) {
+    return size == null
+        ? _Seg('', '', text)
+        : _Seg(size.open, size.close, text);
+  }
 
   // נצבר מבפנים החוצה; ה-open נבנה הפוך (חיצוני קודם), ה-close כסדר הצבירה.
   final opens = <String>[];
@@ -814,8 +939,9 @@ _Seg? _processRunSeg(xml.XmlElement node, _CharacterBoldStyles boldStyles) {
   }
 
   // מודגש — כולל וריאנט complex-script של עברית (הכי חיצוני)
-  final segment = _boldSegment(text, boldStyles.forRun(rPr));
+  final segment = _boldSegment(text, ctx.boldStyles.forRun(rPr));
   if (segment.open.isNotEmpty) wrap(segment.open, segment.close);
+  if (size != null) wrap(size.open, size.close);
   return _Seg(opens.reversed.join(), closes.join(), segment.text);
 }
 
@@ -890,7 +1016,15 @@ String _renderSegs(List<_Seg> segs) {
 /// מרנדר את תוכן הפסקה (כל ה-runs לפי הסדר) כולל הערות שוליים inline
 /// בפורמט שהקורא של אוצריא מציג כמפרש בצד:
 ///   `<sup class="footnote-marker">N</sup><i class="footnote">גוף</i>`
-String _renderParagraphInline(xml.XmlElement paragraph, _DocxContext ctx) {
+String _renderParagraphInline(
+  xml.XmlElement paragraph,
+  _DocxContext ctx, {
+  bool heading = false,
+}) {
+  final pStyle = paragraph
+      .getElement('w:pPr')
+      ?.getElement('w:pStyle')
+      ?.getAttribute('w:val');
   // runs של תיבת-טקסט ושל הערה inline מעובדים בתוך היחידה שלהם; בלי דילוג
   // כאן `findAllElements` תופס אותם שוב והתוכן נפלט פעמיים.
   final nestedRuns = <xml.XmlElement>{};
@@ -959,7 +1093,7 @@ String _renderParagraphInline(xml.XmlElement paragraph, _DocxContext ctx) {
       continue;
     }
 
-    final seg = _processRunSeg(run, ctx.boldStyles);
+    final seg = _processRunSeg(run, ctx, pStyle, heading: heading);
     if (seg != null) target.add(seg);
   }
   flushLink();
@@ -1004,9 +1138,6 @@ void _processParagraph(
   _DocxContext ctx,
   List<String> output,
 ) {
-  var text = _renderParagraphInline(paragraph, ctx);
-  if (text.trim().isEmpty) return;
-
   final pPr = paragraph.getElement('w:pPr');
 
   // כותרת: `outlineLvl` על הפסקה עצמה הוא עיצוב ישיר וגובר על הסגנון (כולל
@@ -1018,6 +1149,8 @@ void _processParagraph(
       ? _headingLevelFromOutline(outlineVal)
       : _headingLevelFromStyleName(styleVal) ??
             (styleVal != null ? ctx.headingStyles[styleVal] : null);
+  var text = _renderParagraphInline(paragraph, ctx, heading: level != null);
+  if (text.trim().isEmpty) return;
   final bookmarks = _referencedBookmarksIn(paragraph, ctx);
 
   if (level != null) {
@@ -1459,6 +1592,7 @@ String ooxmlWordArchiveToText(
     _extractNumbering(archive),
     _headingStylesFrom(styles),
     boldStyles,
+    _FontSizes(styles),
     // ברירת המחדל יושבת ב-settings.xml, וסקציה יכולה לעקוף אותה; הספר
     // מוצג כרצף אחד, ולכן העקיפה הראשונה קובעת לכולו.
     footnoteNumFmt:
@@ -1508,6 +1642,7 @@ String wordMl2003ToText(
     _extractWordMlNumbering(root),
     _headingStylesFrom(root),
     _CharacterBoldStyles(root),
+    _FontSizes(root),
     // ב-WordML 2003 הגדרות המסמך יושבות ב-`w:docPr`, ולא בקובץ נפרד.
     footnoteNumFmt: _footnoteNumFmtIn(root.getElement('w:docPr')) ?? 'decimal',
     referencedAnchors: _collectReferencedAnchors(body),
