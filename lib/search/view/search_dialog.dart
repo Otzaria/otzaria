@@ -777,7 +777,7 @@ class _SearchDialogState extends State<SearchDialog> {
   }
 
   /// תפריט הסינון המאוחד רלוונטי רק לחיפוש בספרייה (לא בחיפוש בתוך ספר),
-  /// ולכן רק שם "איפוס סינון" נוגע בסינון הספרים השמור.
+  /// ולכן רק שם "איפוס חיפוש" נוגע בסינון הספרים השמור.
   bool get _hasScopeFilter => widget.bookTitle == null;
 
   /// האם סינון הספרים או אפשרויות החיפוש שונים מברירת המחדל (issue #7145).
@@ -811,24 +811,18 @@ class _SearchDialogState extends State<SearchDialog> {
                     state.wordMatchCount != policy.wordMatchCount)));
   }
 
-  /// "איפוס סינון": סינון הספרים והאפשרויות חוזרים לברירת המחדל, ומילות
-  /// החיפוש נשארות — חיפוש זהה עם סינון אחר הוא השימוש הנפוץ (issue #7145).
-  Widget _buildResetFilterChip(SearchState state) {
+  /// "איפוס חיפוש": כפתור אייקון בשדה החיפוש. סינון הספרים והאפשרויות
+  /// חוזרים לברירת המחדל, ומילות החיפוש נשארות — חיפוש זהה עם סינון אחר הוא
+  /// השימוש הנפוץ (issue #7145).
+  Widget _buildResetFilterButton(SearchState state) {
     return ListenableBuilder(
       listenable: _searchTab.searchOptionsChanged,
       builder: (context, _) {
         if (!_differsFromDefaults(state)) return const SizedBox.shrink();
-        return ActionChip(
+        return OtzariaSearchFieldButton(
           key: const ValueKey('search-dialog-reset-filter'),
-          avatar: const Icon(
-            FluentIcons.arrow_reset_24_regular,
-            size: AppTokens.iconSM,
-          ),
-          label: Text(context.settingsText('איפוס סינון')),
-          tooltip: context.settingsText(
-            'החזרת סינון הספרים ואפשרויות החיפוש לברירת המחדל. מילות החיפוש נשמרות.',
-          ),
-          visualDensity: VisualDensity.compact,
+          icon: FluentIcons.arrow_reset_24_regular,
+          tooltip: context.settingsText('איפוס חיפוש'),
           onPressed: () {
             if (_hasScopeFilter) _onScopeChanged({'/'});
             if (state.configuration.searchMode != SearchMode.fuzzy) {
@@ -2003,7 +1997,10 @@ class _SearchDialogState extends State<SearchDialog> {
       key: AppWindowKeys.of(context).enhancedSearchField,
       tab: _searchTab,
       onSubmit: _performSearch,
-      trailingAction: _buildHistoryButton(),
+      trailingAction: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [_buildResetFilterButton(state), _buildHistoryButton()],
+      ),
       pluginInvocationContext: () => _query.pluginInvocationContext(
         library: _library,
         scopeSelection: _scopeSelection,
@@ -2037,11 +2034,7 @@ class _SearchDialogState extends State<SearchDialog> {
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ?scopeButton,
-              distanceWidget,
-              _buildResetFilterChip(state),
-            ],
+            children: [?scopeButton, distanceWidget],
           ),
         ),
       ],
