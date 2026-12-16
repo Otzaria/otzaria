@@ -129,6 +129,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'איפוס הגדרות לפי ספר': 'Reset per-sefer settings',
     'איפוס הגדרות?': 'Reset settings?',
     'איפוס הסדר האישי באיתור': 'Reset personal order in Find',
+    'איפוס חיפוש': 'Reset search',
     'איפוס כל ההתאמות הנוספות': 'Reset all additional adjustments',
     'איפוס נתוני התוסף': 'Reset Plugin Data',
     'איפוס קיצורי מקשים': 'Reset Keyboard Shortcuts',

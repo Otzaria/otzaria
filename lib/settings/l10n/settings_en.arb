@@ -1330,6 +1330,7 @@
   "קביעת ברירת מחדל לחיפוש מתקדם": "Set defaults for advanced search",
   "ברירות מחדל לחיפוש": "Search defaults",
   "חזרה לברירת מחדל": "Restore default",
+  "איפוס חיפוש": "Reset search",
   "מדויק": "Exact",
   "מקורב": "Fuzzy",
   "חיפוש מדויק מחפש את המילים כפי שהוקלדו, בלי התאמות מקורבות.": "Exact search matches the words as typed, with no fuzzy matching.",

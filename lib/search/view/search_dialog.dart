@@ -733,6 +733,107 @@ class _SearchDialogState extends State<SearchDialog> {
     );
   }
 
+  Map<String, bool> _wordOptionDefaults(bool isExact) => isExact
+      ? SearchDefaults.loadExactDefaults(scope: _defaultsScope)
+      : SearchDefaults.loadDefaults(scope: _defaultsScope);
+
+  /// מחזיר את אפשרויות המילה, המרווח, סדר המילים ומדיניות ההתאמה לברירות
+  /// המחדל השמורות של המצב הנוכחי.
+  void _resetOptionsToDefaults() {
+    final bloc = _searchTab.searchBloc;
+    final mode = bloc.state.configuration.searchMode;
+    final isExact = mode == SearchMode.exact;
+    setState(() {
+      _searchTab.globalSearchOptions
+        ..clear()
+        ..addAll(_wordOptionDefaults(isExact));
+      if (!isExact) _searchTab.searchOptions.clear();
+    });
+    _searchTab.searchOptionsChanged.value++;
+    final savedDistance = SearchDefaults.loadDistanceDefault(
+      mode,
+      scope: _defaultsScope,
+    );
+    final savedPolicy = SearchDefaults.loadMatchPolicyDefault(
+      scope: _defaultsScope,
+    );
+    // הכל בשקט, וחיפוש אחד בסוף — כמו בבורר הטווח.
+    bloc.add(UpdateDistanceWithoutSearch(savedDistance));
+    bloc.add(
+      UpdateWordOrderWithoutSearch(
+        SearchDefaults.loadAnyOrderDefault(scope: _defaultsScope),
+      ),
+    );
+    if (!isExact) {
+      bloc.add(UpdateProximityScopeWithoutSearch(savedPolicy.proximityScope));
+      bloc.add(
+        UpdateWordMatchModeWithoutSearch(
+          savedPolicy.wordMatchMode,
+          count: savedPolicy.wordMatchCount,
+        ),
+      );
+    }
+    if (!_usesStagedSubmit) bloc.add(const RerunSearch());
+  }
+
+  /// תפריט הסינון המאוחד רלוונטי רק לחיפוש בספרייה (לא בחיפוש בתוך ספר),
+  /// ולכן רק שם "איפוס חיפוש" נוגע בסינון הספרים השמור.
+  bool get _hasScopeFilter => widget.bookTitle == null;
+
+  /// האם סינון הספרים או אפשרויות החיפוש שונים מברירת המחדל (issue #7145).
+  bool _differsFromDefaults(SearchState state) {
+    final categories = FacetHelper.categoryFacetsOf(_scopeSelection);
+    if (_hasScopeFilter &&
+        (FacetHelper.dimensionFacetsOf(_scopeSelection).isNotEmpty ||
+            (categories.isNotEmpty && !categories.contains('/')))) {
+      return true;
+    }
+    final mode = state.configuration.searchMode;
+    if (mode == SearchMode.fuzzy) return false;
+    final isExact = mode == SearchMode.exact;
+    final defaults = _wordOptionDefaults(isExact);
+    final options = _searchTab.globalSearchOptions;
+    final policy = SearchDefaults.loadMatchPolicyDefault(scope: _defaultsScope);
+    return {...defaults.keys, ...options.keys}.any(
+          (key) => (options[key] ?? false) != (defaults[key] ?? false),
+        ) ||
+        state.distance !=
+            SearchDefaults.loadDistanceDefault(mode, scope: _defaultsScope) ||
+        state.anyOrder !=
+            SearchDefaults.loadAnyOrderDefault(scope: _defaultsScope) ||
+        (!isExact &&
+            (_searchTab.searchOptions.values.any(
+                  (wordOptions) => wordOptions.containsValue(true),
+                ) ||
+                state.proximityScope != policy.proximityScope ||
+                state.wordMatchMode != policy.wordMatchMode ||
+                (state.wordMatchMode == WordMatchMode.atLeast &&
+                    state.wordMatchCount != policy.wordMatchCount)));
+  }
+
+  /// "איפוס חיפוש": כפתור אייקון בשדה החיפוש. סינון הספרים והאפשרויות
+  /// חוזרים לברירת המחדל, ומילות החיפוש נשארות — חיפוש זהה עם סינון אחר הוא
+  /// השימוש הנפוץ (issue #7145).
+  Widget _buildResetFilterButton(SearchState state) {
+    return ListenableBuilder(
+      listenable: _searchTab.searchOptionsChanged,
+      builder: (context, _) {
+        if (!_differsFromDefaults(state)) return const SizedBox.shrink();
+        return OtzariaSearchFieldButton(
+          key: const ValueKey('search-dialog-reset-filter'),
+          icon: FluentIcons.arrow_reset_24_regular,
+          tooltip: context.settingsText('איפוס חיפוש'),
+          onPressed: () {
+            if (_hasScopeFilter) _onScopeChanged({'/'});
+            if (state.configuration.searchMode != SearchMode.fuzzy) {
+              _resetOptionsToDefaults();
+            }
+          },
+        );
+      },
+    );
+  }
+
   /// תפריט ברירות המחדל של המצב הנוכחי — פעולה נדירה, ולכן בתפריט
   /// בשורה התחתונה ולא בגוף החלונית.
   Widget _buildDefaultsMenu(
@@ -744,9 +845,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final hasWordOptions = !semanticActive && mode != SearchMode.fuzzy;
     final isExact = mode == SearchMode.exact;
     final disabledOptionIds = _disabledSearchOptionIds(state);
-    final defaults = isExact
-        ? SearchDefaults.loadExactDefaults(scope: _defaultsScope)
-        : SearchDefaults.loadDefaults(scope: _defaultsScope);
+    final defaults = _wordOptionDefaults(isExact);
     // "ניקוד"/"טעמים" מוצעות רק במסלולים שתומכים בחיפוש מנוקד — כברירת
     // מחדל הן מגבילות כל חיפוש חדש לטקסטים מנוקדים בלבד.
     final keys = isExact
@@ -771,41 +870,6 @@ class _SearchDialogState extends State<SearchDialog> {
         _searchTab.globalSearchOptions[key] = checked;
       });
       _searchTab.searchOptionsChanged.value++;
-    }
-
-    void resetToDefaults() {
-      setState(() {
-        _searchTab.globalSearchOptions
-          ..clear()
-          ..addAll(defaults);
-        if (!isExact) _searchTab.searchOptions.clear();
-      });
-      _searchTab.searchOptionsChanged.value++;
-      final bloc = _searchTab.searchBloc;
-      final savedDistance = SearchDefaults.loadDistanceDefault(
-        mode,
-        scope: _defaultsScope,
-      );
-      final savedPolicy = SearchDefaults.loadMatchPolicyDefault(
-        scope: _defaultsScope,
-      );
-      // הכל בשקט, וחיפוש אחד בסוף — כמו בבורר הטווח.
-      bloc.add(UpdateDistanceWithoutSearch(savedDistance));
-      bloc.add(
-        UpdateWordOrderWithoutSearch(
-          SearchDefaults.loadAnyOrderDefault(scope: _defaultsScope),
-        ),
-      );
-      if (!isExact) {
-        bloc.add(UpdateProximityScopeWithoutSearch(savedPolicy.proximityScope));
-        bloc.add(
-          UpdateWordMatchModeWithoutSearch(
-            savedPolicy.wordMatchMode,
-            count: savedPolicy.wordMatchCount,
-          ),
-        );
-      }
-      if (!_usesStagedSubmit) bloc.add(const RerunSearch());
     }
 
     void saveAnyOrderDefault(bool keepOrder) {
@@ -928,7 +992,7 @@ class _SearchDialogState extends State<SearchDialog> {
         if (hasWordOptions)
           MenuItemButton(
             leadingIcon: const Icon(FluentIcons.arrow_reset_24_regular),
-            onPressed: resetToDefaults,
+            onPressed: _resetOptionsToDefaults,
             child: Text(context.settingsText('חזרה לברירת מחדל')),
           ),
       ],
@@ -1928,12 +1992,15 @@ class _SearchDialogState extends State<SearchDialog> {
 
   /// שדה החיפוש עם כפתור ההיסטוריה, ומתחתיו שורה אחת של "איפה ואיך":
   /// היקף החיפוש ופקד המרווח/המרחק.
-  Widget _buildQueryRow() {
+  Widget _buildQueryRow(SearchState state) {
     final searchField = EnhancedSearchField(
       key: AppWindowKeys.of(context).enhancedSearchField,
       tab: _searchTab,
       onSubmit: _performSearch,
-      trailingAction: _buildHistoryButton(),
+      trailingAction: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [_buildResetFilterButton(state), _buildHistoryButton()],
+      ),
       pluginInvocationContext: () => _query.pluginInvocationContext(
         library: _library,
         scopeSelection: _scopeSelection,
@@ -1947,8 +2014,7 @@ class _SearchDialogState extends State<SearchDialog> {
       triggerSearch: !_usesStagedSubmit,
     );
 
-    // תפריט הסינון המאוחד רלוונטי רק לחיפוש בספרייה (לא בחיפוש בתוך ספר).
-    final scopeButton = widget.bookTitle == null
+    final scopeButton = _hasScopeFilter
         ? SearchScopeMenuButton(
             selected: _scopeSelection,
             onChanged: _onScopeChanged,
@@ -2435,7 +2501,7 @@ class _SearchDialogState extends State<SearchDialog> {
                                             semanticAvailability!,
                                           )
                                         else
-                                          _buildQueryRow(),
+                                          _buildQueryRow(state),
                                         if (modeContent != null) ...[
                                           const SizedBox(height: 12),
                                           modeContent,
