@@ -589,17 +589,23 @@ void main() {
       final browsingHeight = tester
           .getSize(find.byType(CategoryGridItem))
           .height;
-      final ratio = scale == 1 ? 1.8 : 1.45;
-      expect(browsingHeight, closeTo((800 - 60 - 28) / 3 / ratio, 0.001));
+      // כרטיס תיקייה נמוך מכרטיס ספר גם ברשת רחבה (#7506).
+      expect(
+        browsingHeight,
+        closeTo(
+          narrowCategoryCardHeight(
+            tester.element(find.byType(CategoryGridItem)),
+          ),
+          0.001,
+        ),
+      );
       expect(
         tester.widget<MyGridView>(find.byType(MyGridView)).minItemHeight,
         0,
       );
       expect(
-        (tester.widget<GridView>(find.byType(GridView)).gridDelegate
-                as SliverGridDelegateWithFixedCrossAxisCount)
-            .mainAxisExtent,
-        isNull,
+        tester.widget<GridView>(find.byType(GridView)).gridDelegate,
+        isA<LibraryBandedGridDelegate>(),
       );
       await _pumpLibraryBrowser(
         tester,

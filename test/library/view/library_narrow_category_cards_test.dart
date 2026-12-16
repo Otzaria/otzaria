@@ -149,7 +149,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ברשת רחבה (800 ומעלה) אין שינוי: תיקייה וספר באותו גובה', (
+  testWidgets('ברשת רחבה (800 ומעלה) התיקייה נמוכה גם כן (#7506)', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 800);
@@ -161,9 +161,14 @@ void main() {
       categories: [_category('הלכה')],
       books: [TextBook(title: 'ספר', author: 'מחבר')],
     );
+    final category = find.byType(CategoryGridItem);
     expect(
-      tester.getSize(find.byType(CategoryGridItem)).height,
-      closeTo(tester.getSize(find.byType(BookGridItem)).height, 0.5),
+      tester.getSize(category).height,
+      closeTo(narrowCategoryCardHeight(tester.element(category)), 0.5),
+    );
+    expect(
+      tester.getSize(category).height,
+      lessThan(tester.getSize(find.byType(BookGridItem)).height * 0.6),
     );
   });
 }
