@@ -191,6 +191,19 @@ void main() {
       );
     });
 
+    test('שני clear()-ים רצופים באמצע warmUp עדיין מאפסים', () async {
+      // וריאציה: clear() מרובה — generation עולה פעמיים. הטעינה הישנה
+      // עדיין צריכה לזהות שינוי דור (לא משנה כמה).
+      final cache = ReferenceBooksCache.instance;
+
+      final inFlight = cache.warmUp();
+      cache.clear();
+      cache.clear();
+      await inFlight;
+
+      expect(cache.isLoaded, isFalse);
+    });
+
     test('clear מנקה הכול גם אם warmUp הצליח קודם', () async {
       // ודוא שהמנגנון לא שובר את ה-clear הרגיל אחרי טעינה מוצלחת.
       final cache = ReferenceBooksCache.instance;
