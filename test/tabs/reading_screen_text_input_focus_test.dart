@@ -786,6 +786,44 @@ void main() {
       );
     });
   });
+
+  // issue #7323: ב-Windows, טאב תוסף שמוסתר משאיר את הפוקוס הנייטיבי על חלון
+  // ה-WebView המוסתר; התצוגה מדווחת על איבוד פוקוס והפוקוס של Flutter חונה
+  // בשורש. רק בקשת פוקוס מתוך תוכן הטאב מחזירה את הפוקוס לחלון Flutter (דרך
+  // requestViewFocusChange). בתצוגה רגילה זה קורה, בצורת הדף לא — והמקשים
+  // (Ctrl+Shift+Tab) הולכים לאיבוד עד לחיצה.
+  group('טאב שמופעל אחרי שהתצוגה איבדה פוקוס (issue #7323)', () {
+    for (final pageShape in [false, true]) {
+      testWidgets(
+        '${pageShape ? 'צורת הדף' : 'תצוגה רגילה'}: '
+        'התוכן ממוקד בלי לחיצה',
+        (tester) async {
+          await pumpReadingScreen(
+            tester,
+            tabCount: 2,
+            openSearch: false,
+            pageShapeTabs: {if (pageShape) 1},
+          );
+          tester.binding.handleViewFocusChanged(
+            ViewFocusEvent(
+              viewId: tester.view.viewId,
+              state: ViewFocusState.unfocused,
+              direction: ViewFocusDirection.undefined,
+            ),
+          );
+          await tester.pump();
+          expect(FocusManager.instance.primaryFocus, isA<FocusScopeNode>());
+
+          await showTab(tester, 1);
+          await tester.pump();
+
+          final primary = FocusManager.instance.primaryFocus;
+          expect(primary, isNot(isA<FocusScopeNode>()), reason: '$primary');
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
+  });
 }
 
 Future<void> showTab(WidgetTester tester, int index, {OpenedTab? pane}) async {
