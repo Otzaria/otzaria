@@ -727,6 +727,10 @@ void main() {
           scheduleStartup: false,
         );
         addTearDown(() => lazy.removePlugin(plugin.pluginId));
+        final printed = <String>[];
+        final previousPrint = debugPrint;
+        debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+        addTearDown(() => debugPrint = previousPrint);
 
         await IOOverrides.runWithIOOverrides(() async {
           bloc.testEmit(PluginSystemLoaded([plugin]));
@@ -752,6 +756,13 @@ void main() {
         expect(io.existsCalls.last, startsWith('/install/v2'));
         // קובץ כניסה חסר — עדיין לא נבנה WebView.
         expect(find.byType(InAppWebView, skipOffstage: false), findsNothing);
+        expect(
+          printed.where((m) => m.contains('Plugin entrypoint missing')),
+          [
+            contains(io.existsCalls.first),
+            contains(io.existsCalls.last),
+          ],
+        );
       },
     );
 
@@ -949,8 +960,7 @@ void main() {
                 expect(
                   records.where((r) => r['type'] == 'webview_backend'),
                   hasLength(1),
-                  reason:
-                      'A disposed Offstage host cannot replay its old observation.',
+                  reason: 'A disposed Offstage host cannot replay its old observation.',
                 );
               });
             }, io);
@@ -1013,12 +1023,10 @@ void main() {
             await tester.runAsync(() async {
               final started = Completer<void>();
               native.nextBootStarted = started;
-              final done =
-                  Function.apply(params.onLoadStop!, [
-                        controller,
-                        WebUri('file:///install/path/index.html'),
-                      ])
-                      as Future<void>;
+              final done = Function.apply(params.onLoadStop!, [
+                controller,
+                WebUri('file:///install/path/index.html'),
+              ]) as Future<void>;
               loads.add(done);
               await started.future.timeout(const Duration(seconds: 5));
             });

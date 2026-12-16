@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview_windows/flutter_inappwebview_windows.dart'
     show WindowsWebViewHwndFallback;
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/webview2_creation_diagnostics.dart';
 import 'package:otzaria/plugins/services/windows_arch_info.dart';
+import 'package:path/path.dart' as p;
 
 /// override לבדיקות בלבד: כתיבה לקובץ גם ב-debug (ברירת המחדל שם היא הדפסה).
 @visibleForTesting
@@ -34,6 +39,38 @@ void logPluginWebViewFailure(
     );
   } catch (_) {}
   if (creationFailure) WebView2CreationDiagnostics.recordCreationFailure(error);
+}
+
+/// רושם קובץ כניסה חסר ואת פרטי ההתקנה שנבדקה.
+Future<void> logPluginEntrypointMissing(
+  InstalledPlugin plugin,
+  String entrypointFile,
+) async {
+  var installDirExists = 'unknown';
+  if (!kDebugMode || debugForcePluginWebViewFailureFileLog) {
+    try {
+      installDirExists = await Directory(plugin.installPath)
+          .exists()
+          .then((exists) => '$exists')
+          .timeout(const Duration(seconds: 1), onTimeout: () => 'unknown');
+    } on FileSystemException {
+      // כונן שאינו זמין לא צריך למנוע את הרישום עצמו.
+    }
+  }
+  logPluginWebViewFailure(
+    'Plugin entrypoint missing',
+    'Entrypoint file not found: $entrypointFile',
+    details: {
+      'Plugin': plugin.pluginId,
+      'PluginVersion': plugin.version,
+      'Source': plugin.sourceType,
+      'StorageOrigin': pluginAssetOriginFor(plugin) ?? 'file://',
+      'InstallPath': plugin.installPath,
+      'ReleaseDir': p.basename(plugin.installPath),
+      'InstallDirExists': installDirExists,
+      'UpdatedAt': plugin.updatedAt.toIso8601String(),
+    },
+  );
 }
 
 bool _hwndFallbackLogged = false;

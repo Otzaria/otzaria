@@ -346,9 +346,15 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   }
 
   Future<void> _resolveEntrypointMissing() async {
-    final exists = await File(localHtmlPath).exists();
-    // ריענון פיתוח שהסתיים בינתיים כבר קבע ערך עדכני — לא לדרוס בתשובה ישנה.
-    if (mounted) setState(() => _entrypointMissing ??= !exists);
+    final plugin = widget.plugin;
+    final entryFile = localHtmlPath;
+    final exists = await File(entryFile).exists();
+    // ריענון פיתוח שהסתיים בינתיים כבר קבע ערך עדכני.
+    if (!mounted || _entrypointMissing != null) return;
+    if (!exists && !plugin.isDevelopment) {
+      unawaited(logPluginEntrypointMissing(plugin, entryFile));
+    }
+    setState(() => _entrypointMissing = !exists);
   }
 
   /// מוריד את ה-WebView מהעץ. המופע נשאר רשום, והבא ייווצר במפתח חדש.
@@ -679,8 +685,15 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       );
     }
 
-    if (_entrypointMissing != false) {
-      return const SizedBox.shrink(); // התוסף כבר הוסר — הטאב ייסגר בקרוב
+    if (_entrypointMissing == null) return const SizedBox.shrink();
+    if (_entrypointMissing!) {
+      return OtzariaErrorState(
+        title: 'קובץ הפתיחה של התוסף חסר',
+        details: widget.plugin.isDevelopment
+            ? '\u2066$localHtmlPath\u2069'
+            : '\u2066$localHtmlPath\u2069\n'
+                  'אפשר להסיר את התוסף ולהתקין אותו מחדש.',
+      );
     }
 
     // אם בהפעלה הקודמת התוסף הזה הקריס את התוכנה (נשאר ב-PluginCrashGuard),
