@@ -12,6 +12,7 @@ import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_events_panel.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
+import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -103,11 +104,15 @@ void main() {
 
   tearDown(() => cubit.close());
 
-  Future<void> pumpEventsPanel(WidgetTester tester, double width) async {
+  Future<void> pumpEventsPanel(
+    WidgetTester tester,
+    double width, {
+    TextDirection textDirection = TextDirection.rtl,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: textDirection,
           child: BlocProvider.value(
             value: cubit,
             child: Scaffold(
@@ -137,6 +142,63 @@ void main() {
 
   Rect createRect(WidgetTester tester) =>
       tester.getRect(find.widgetWithText(ActionButton, 'צור אירוע'));
+
+  Rect searchRowRect(WidgetTester tester) =>
+      tester.getRect(find.byType(OtzariaSearchField));
+
+  // "צור אירוע" נשאר בדיוק במקומו ב-dev: צמוד לקצה ההתחלה (כמו שורת החיפוש)
+  // ובראש השורה; רק הבורר זז למרכז.
+  for (final width in [260.0, 340.0, 500.0]) {
+    testWidgets('פאנל צר ($width): "צור אירוע" נשאר בקצה ההתחלה כמו ב-dev', (
+      tester,
+    ) async {
+      await cubit.setGoogleCalendarEnabled(true);
+      await pumpEventsPanel(tester, width);
+
+      final create = createRect(tester);
+      final search = searchRowRect(tester);
+      expect(create.right, moreOrLessEquals(search.right, epsilon: 0.5));
+      expect(create.top, moreOrLessEquals(search.bottom + 12, epsilon: 0.5));
+      // Google צמוד ל"צור אירוע" (באותה שורה) או מתחתיו בקצה ההתחלה.
+      final google = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(FluentIcons.arrow_sync_24_regular),
+          matching: find.byType(BarButton),
+        ),
+      );
+      if (google.top < create.bottom) {
+        expect(google.right, lessThanOrEqualTo(create.left));
+        expect(create.left - google.right, lessThanOrEqualTo(8.5));
+      } else {
+        expect(google.right, moreOrLessEquals(search.right, epsilon: 0.5));
+      }
+      final selector = selectorRect(tester);
+      expect(selector.top, greaterThan(create.bottom));
+      expect(
+        (selector.left - (width - selector.right)).abs(),
+        lessThanOrEqualTo(1),
+      );
+    });
+  }
+
+  testWidgets('LTR: "צור אירוע" בקצה ההתחלה (שמאל) והבורר ממורכז', (
+    tester,
+  ) async {
+    const width = 500.0;
+    await pumpEventsPanel(tester, width, textDirection: TextDirection.ltr);
+
+    final create = createRect(tester);
+    expect(
+      create.left,
+      moreOrLessEquals(searchRowRect(tester).left, epsilon: 0.5),
+    );
+    final selector = selectorRect(tester);
+    expect(selector.top, greaterThan(create.bottom));
+    expect(
+      (selector.left - (width - selector.right)).abs(),
+      lessThanOrEqualTo(1),
+    );
+  });
 
   testWidgets('פאנל צר: הבורר בשורה משלו וממורכז', (tester) async {
     // בגופן הבדיקות הבורר רחב (כ-410px); ב-500 הוא יורד לשורה משלו.
