@@ -1451,6 +1451,11 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
         : isFolder
         ? colorScheme.primary
         : colorScheme.onSurfaceVariant;
+    final icon = item.icon == null
+        ? null
+        : item.useRtlIcon
+        ? RtlIcon(item.icon!, size: AppTokens.iconSM, color: iconColor)
+        : Icon(item.icon, size: AppTokens.iconSM, color: iconColor);
 
     void onRowTap() {
       if (item.isDrill) {
@@ -1505,16 +1510,15 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
                 ),
               )
             else
-              const SizedBox(width: 28),
+              // לשורת השמירה אין תיבה: הסמל שלה עומד בעמודת התיבות, כדי שהשורה
+              // לא תיראה שקועה פנימה משאר השורות (issue #7633).
+              SizedBox(
+                width: 28,
+                child: isFooter ? Center(child: icon) : null,
+              ),
             const SizedBox(width: 2),
-            if (item.icon != null) ...[
-              item.useRtlIcon
-                  ? RtlIcon(
-                      item.icon!,
-                      size: AppTokens.iconSM,
-                      color: iconColor,
-                    )
-                  : Icon(item.icon, size: AppTokens.iconSM, color: iconColor),
+            if (icon != null) ...[
+              isFooter ? const SizedBox(width: AppTokens.iconSM) : icon,
               const SizedBox(width: 8),
             ],
             Expanded(
