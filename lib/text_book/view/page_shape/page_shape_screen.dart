@@ -24,6 +24,8 @@ import 'package:otzaria/text_book/view/page_shape/utils/commentary_anchor_links.
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/commentary_sync_helper.dart';
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart'
+    show visibleCharCount;
 import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_pane_sizes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_notes_column.dart';
@@ -2072,7 +2074,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   final ScrollOffsetController _scrollOffsetController =
       ScrollOffsetController();
   List<Link> _relevantLinks = const [];
-  CommentarySyncIndex _syncIndex = const CommentarySyncIndex.empty();
+  CommentarySyncIndex _syncIndex = CommentarySyncIndex.empty();
   SuperCommentaryLinkLoader? _superLinks;
 
   // עוגני מפרשי-המפרש (שער הציון וכד') והלינקר בתוך טקסט המפרש — נטענים
@@ -2352,9 +2354,14 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded || state.selectedIndex != null) return;
     final line = _referenceMainLine(state);
-    if (line == null || line == _lastReferenceMainLine) return;
+    if (line == null) return;
+    // בתוך שורה עם סמני עוגן היעד תלוי גם במיקום שבתוכה (#7015); מניעת
+    // התזוזה כשהיעד לא השתנה נעשית ב-shouldMoveCommentary.
+    if (line == _lastReferenceMainLine && !_canFollowMarkers(state, line)) {
+      return;
+    }
     _lastReferenceMainLine = line;
-    _syncWithMainText(state);
+    _syncWithMainText(state, referenceMainLine: line);
   }
 
   @override
@@ -2663,6 +2670,34 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   int _resolveCurrentMainIndex(TextBookLoaded state) =>
       state.selectedIndex ?? _referenceMainLine(state) ?? 0;
 
+  String? _measuredLine;
+  int _measuredLineLength = 0;
+
+  bool _canFollowMarkers(TextBookLoaded state, int line) =>
+      _syncIndex.hasMarkersOn(line) &&
+      !_isNotesColumn &&
+      _superLinks == null &&
+      state.book.versionTitle == null &&
+      (state.shownCommentators?.contains(widget.commentatorName) ?? true) &&
+      state.bodyDisplayProfile.showAnchorMarkers;
+
+  /// אומדן היסט התווים הגלויים לפי החלק האנכי של הפסקה מעל קו הסנכרון.
+  int? _markerOffset(TextBookLoaded state, int logicalIndex) {
+    if (state.selectedIndex != null ||
+        logicalIndex >= state.content.length ||
+        !_canFollowMarkers(state, logicalIndex)) {
+      return null;
+    }
+    final point = widget.mainLines?.pointCrossingViewport(_syncAlignment);
+    if (point == null || point.line != logicalIndex) return null;
+    final line = state.content[logicalIndex];
+    if (!identical(line, _measuredLine)) {
+      _measuredLine = line;
+      _measuredLineLength = visibleCharCount(line);
+    }
+    return (point.intraLineFraction * _measuredLineLength).floor();
+  }
+
   int? _resolveInitialCommentaryTargetIndex(TextBookLoaded state) {
     if (_relevantLinks.isEmpty) {
       return null;
@@ -2679,6 +2714,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     return _syncIndex.targetIndexFor(
       logicalIndex,
       sourceRange: _commentarySourceRange(state),
+      markerOffset: _markerOffset(state, logicalIndex),
+      notes: state.bookNotes.notesAt(logicalIndex),
     );
   }
 
@@ -3031,7 +3068,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   }
 
   /// סנכרון המפרש עם הטקסט הראשי
-  void _syncWithMainText(TextBookLoaded state) {
+  void _syncWithMainText(TextBookLoaded state, {int? referenceMainLine}) {
     // אם אין תוכן - אין מה לסנכרן
     if (_content == null || _content!.isEmpty) return;
 
@@ -3049,7 +3086,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     }
 
     // שורה שנבחרה גוברת; אחרת השורה שחוצה את שליש המסך, לא השורה העליונה.
-    final currentMainIndex = state.selectedIndex ?? _referenceMainLine(state);
+    final currentMainIndex =
+        state.selectedIndex ?? referenceMainLine ?? _referenceMainLine(state);
     if (currentMainIndex == null) return;
 
     // חישוב האינדקס הלוגי (עם טיפול בכותרות)
@@ -3061,6 +3099,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     final targetIndex = _syncIndex.targetIndexFor(
       logicalIndex,
       sourceRange: sourceRange,
+      markerOffset: _markerOffset(state, logicalIndex),
+      notes: state.bookNotes.notesAt(logicalIndex),
     );
 
     // אם אין קישור - לא מזיזים את המפרש

@@ -247,6 +247,35 @@ int? lineCrossingViewportFraction(
   Iterable<ItemPosition> itemPositions,
   double fraction, {
   MeasuredLineExtent? measure,
+}) => _crossingViewportFraction(
+  segments,
+  itemPositions,
+  fraction,
+  measure: measure,
+  includeIntraLineFraction: false,
+)?.line;
+
+/// כמו [lineCrossingViewportFraction], ועם החלק של השורה (0..1, לפי הגובה)
+/// שכבר עבר את הקו — כדי לדעת היכן בתוך פסקה ארוכה הקו עובר (#7015).
+({int line, double intraLineFraction})? pointCrossingViewportFraction(
+  ReadingSegments segments,
+  Iterable<ItemPosition> itemPositions,
+  double fraction, {
+  MeasuredLineExtent? measure,
+}) => _crossingViewportFraction(
+  segments,
+  itemPositions,
+  fraction,
+  measure: measure,
+  includeIntraLineFraction: true,
+);
+
+({int line, double intraLineFraction})? _crossingViewportFraction(
+  ReadingSegments segments,
+  Iterable<ItemPosition> itemPositions,
+  double fraction, {
+  required MeasuredLineExtent? measure,
+  required bool includeIntraLineFraction,
 }) {
   final layout = segments.layout;
   for (final p in itemPositions) {
@@ -255,11 +284,19 @@ int? lineCrossingViewportFraction(
       continue;
     }
     final last = layout.lastLineOf(p.index);
-    for (var line = layout.firstLineOf(p.index); line < last; line++) {
+    for (var line = layout.firstLineOf(p.index); line <= last; line++) {
+      if (line == last && !includeIntraLineFraction) {
+        return (line: line, intraLineFraction: 0.0);
+      }
       final edges = lineEdgesInViewport(segments, line, p, measure: measure);
-      if (edges.trailing > fraction) return line;
+      if (edges.trailing > fraction || line == last) {
+        final extent = edges.trailing - edges.leading;
+        final past = includeIntraLineFraction && extent.isFinite && extent > 0
+            ? ((fraction - edges.leading) / extent).clamp(0.0, 1.0)
+            : 0.0;
+        return (line: line, intraLineFraction: past);
+      }
     }
-    return last;
   }
   return null;
 }

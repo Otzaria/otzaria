@@ -555,6 +555,21 @@ class LineScrollController {
     );
   }
 
+  /// השורה שחוצה את הקו שבגובה [fraction] והחלק שלה שכבר עבר אותו; null
+  /// בלי תצוגה מדודה.
+  ({int line, double intraLineFraction})? pointCrossingViewport(
+    double fraction,
+  ) {
+    final segments = _segments;
+    if (segments == null || segments.isEmpty || _external != null) return null;
+    return pointCrossingViewportFraction(
+      segments,
+      positionsListener.itemPositions.value,
+      fraction,
+      measure: itemBoxes.lineExtent,
+    );
+  }
+
   /// לפני שינוי רוחב: אחרי הפריסה מחזיר את השורה המדויקת לקו העוגן.
   void keepViewAcrossRelayout() {
     if (!_nativeReady ||

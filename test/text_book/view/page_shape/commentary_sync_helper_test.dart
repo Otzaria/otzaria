@@ -2,12 +2,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/commentary_sync_helper.dart';
 
-Link _link({required int index1, required int index2}) => Link(
+Link _link({
+  required int index1,
+  required int index2,
+  int? anchorStart,
+  int? anchorEnd,
+  bool raw = false,
+  String? anchorLabel = 'א',
+}) => Link(
   heRef: 'ref',
   index1: index1,
   path2: 'commentary.txt',
   index2: index2,
   connectionType: 'commentary',
+  anchorStart: anchorStart,
+  anchorEnd: anchorEnd,
+  anchorLabel: anchorLabel,
+  anchorOffsetsAreRaw: raw,
 );
 
 void main() {
@@ -171,7 +182,7 @@ void main() {
         expect(index.hasSourceBetween(101, 3000), isFalse);
         expect(index.hasSourceBetween(-150, 200), isTrue);
         expect(
-          const CommentarySyncIndex.empty().hasSourceBetween(0, 99),
+          CommentarySyncIndex.empty().hasSourceBetween(0, 99),
           isFalse,
         );
       },
@@ -374,6 +385,93 @@ void main() {
       expect(CommentarySyncHelper.isHeaderLine('שורת תוכן'), isFalse);
       expect(CommentarySyncHelper.isHeaderLine('<p>פסקה'), isFalse);
       expect(CommentarySyncHelper.isHeaderLine(''), isFalse);
+    });
+  });
+
+  group('CommentarySyncIndex — סמני עוגן בתוך שורה ארוכה (#7015)', () {
+    // שורה 5 (מבוססת אפס 4) היא סימן שלם; הסמנים בה ב-0, 100 ו-200.
+    final links = [
+      _link(index1: 1, index2: 1),
+      _link(index1: 5, index2: 40, anchorStart: 0),
+      _link(index1: 5, index2: 50, anchorStart: 100),
+      _link(index1: 5, index2: 60, anchorStart: 200),
+      _link(index1: 9, index2: 90),
+    ];
+    final index = CommentarySyncIndex(links);
+
+    test('בלי מיקום — תחילת השורה, כמו קודם', () {
+      expect(index.targetIndexFor(4), 39);
+    });
+
+    test('הקטע של הסמן האחרון שכבר נקרא', () {
+      expect(index.targetIndexFor(4, markerOffset: 0), 39);
+      expect(index.targetIndexFor(4, markerOffset: 99), 39);
+      expect(index.targetIndexFor(4, markerOffset: 100), 49);
+      expect(index.targetIndexFor(4, markerOffset: 150), 49);
+      expect(index.targetIndexFor(4, markerOffset: 5000), 59);
+    });
+
+    test('לפני הסמן הראשון — תחילת השורה', () {
+      final late = CommentarySyncIndex([
+        _link(index1: 5, index2: 40),
+        _link(index1: 5, index2: 70, anchorStart: 300),
+      ]);
+      expect(late.targetIndexFor(4, markerOffset: 10), 39);
+      expect(late.targetIndexFor(4, markerOffset: 300), 69);
+    });
+
+    test('שורה שאין בה קישור משלה נצמדת לקודמת בלי סמנים', () {
+      // שורה 6 (אינדקס 5) — אין לה קישור; היצמדות לשורה 5 נשארת בתחילתה.
+      expect(index.targetIndexFor(5, markerOffset: 150), 39);
+    });
+
+    test('עוגן-טווח (לינקר) ועוגן גולמי אינם סמנים', () {
+      final other = CommentarySyncIndex([
+        _link(index1: 5, index2: 40),
+        _link(index1: 5, index2: 80, anchorStart: 10, anchorEnd: 20),
+        _link(index1: 5, index2: 90, anchorStart: 10, raw: true),
+      ]);
+      expect(other.hasMarkersOn(4), isFalse);
+      expect(other.targetIndexFor(4, markerOffset: 500), 39);
+    });
+
+    test('עוגן מתוך גוף הערה אינו משנה את קטע המפרש', () {
+      final index = CommentarySyncIndex([
+        _link(index1: 5, index2: 40, anchorStart: 0),
+        _link(index1: 5, index2: 50, anchorStart: 2),
+        _link(index1: 5, index2: 60, anchorStart: 6),
+      ]);
+      const notes = [(noteIndex: 0, charPos: 1, marker: null, body: 'אבגד')];
+
+      expect(index.targetIndexFor(4, markerOffset: 1, notes: notes), 39);
+      expect(index.targetIndexFor(4, markerOffset: 2, notes: notes), 59);
+      expect(index.targetIndexFor(4, markerOffset: 2), 49);
+      expect(index.targetIndexFor(4, markerOffset: 1, notes: notes), 39);
+    });
+
+    test('עוגן בלי אות תצוגה נשאר קישור רגיל', () {
+      final index = CommentarySyncIndex([
+        _link(index1: 5, index2: 40),
+        _link(index1: 5, index2: 80, anchorStart: 20, anchorLabel: null),
+      ]);
+
+      expect(index.hasMarkersOn(4), isFalse);
+      expect(index.targetIndexFor(4, markerOffset: 20), 39);
+    });
+
+    test('שני סמנים באותו מיקום — הקטע הראשון במפרש', () {
+      final same = CommentarySyncIndex([
+        _link(index1: 5, index2: 40, anchorStart: 0),
+        _link(index1: 5, index2: 66, anchorStart: 100),
+        _link(index1: 5, index2: 55, anchorStart: 100),
+      ]);
+      expect(same.targetIndexFor(4, markerOffset: 120), 54);
+    });
+
+    test('hasMarkersOn', () {
+      expect(index.hasMarkersOn(4), isTrue);
+      expect(index.hasMarkersOn(0), isFalse);
+      expect(CommentarySyncIndex.empty().hasMarkersOn(4), isFalse);
     });
   });
 }

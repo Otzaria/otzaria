@@ -25,7 +25,8 @@ import 'package:otzaria/utils/text/text_manipulation.dart' show isHeadingLine;
 /// אות הסימון של קישור מעוגן: התווית ששמורה במסד, ואם אין — הרכיב האחרון של
 /// ה-heRef של ההערה (מספר ההערה בגימטריה, כפי שמודפס). מחזיר null כשאין אות
 /// לתצוגה — קישור כזה לא מקבל סמן.
-String? anchorMarkerLetter(Link link) => _letterFor(link, link.anchorLabel);
+String? anchorMarkerLetter(Link link, {LinkAnchorSpan? span}) =>
+    _letterFor(link, span == null ? link.anchorLabel : span.label);
 
 /// סמן העוגן כפי שהוא מודפס בטקסט, בסוגרי הווריאנט של המפרש ([kLinkAnchorVariants]).
 /// ⚠️ פאנלים חייבים לעבור דרך כאן — סוגריים קבועים לא יתאימו לטקסט.
@@ -524,6 +525,12 @@ List<LinkAnchorSpan> linkAnchorSpans(Link link) => link.anchorSpans.isNotEmpty
 /// מספר התווים הגלויים של [html] — מוסכמת `line.charCount`.
 int visibleCharCount(String html) => _visibleOffsetAtRaw(html, html.length);
 
+/// ממפה סמני נקודה לשורה השמורה. סמן בגוף הערה מוחזר כ-null.
+List<int?> projectAnchorPoints(Iterable<int> offsets, List<BookNote> notes) {
+  final projection = _AnchorProjection(notes);
+  return offsets.map(projection.storedPoint).toList();
+}
+
 /// מקרין עוגנים מהשורה המלאה — השורה השמורה ובה גוף כל הערה מ-[notes], בתווים
 /// הגלויים שלו, במקום ה-charPos שלה — לשורה השמורה ([note] null) או לגוף ההערה
 /// ה-[note] (מיקום ב-[notes]). עוגן-נקודה בתוך גוף שייך לגוף ובקצהו לשורה;
@@ -612,6 +619,8 @@ class _AnchorProjection {
     return at - _prefix[count];
   }
 
+  int? storedPoint(int at) => !_valid || _isInBody(at) ? null : _stored(at);
+
   List<LinkAnchorSpan> project(List<LinkAnchorSpan> spans, {int? note}) {
     if (_starts.isEmpty) return note == null ? spans : const [];
     if (!_valid || (note != null && (note < 0 || note >= _starts.length))) {
@@ -638,11 +647,9 @@ class _AnchorProjection {
           }
         }
       } else if (end == null) {
-        final inBody = _isInBody(span.start);
-        if (!inBody) {
-          result.add(
-            LinkAnchorSpan(start: _stored(span.start), label: span.label),
-          );
+        final at = storedPoint(span.start);
+        if (at != null) {
+          result.add(LinkAnchorSpan(start: at, label: span.label));
         }
       } else {
         final a = _stored(span.start);
