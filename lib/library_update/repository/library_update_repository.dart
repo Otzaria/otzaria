@@ -116,8 +116,7 @@ typedef FullDbExtractor = Future<void> Function(
   void Function(double progress)? onProgress,
 });
 
-/// כונן הספרייה מפורמט ב-FAT32 ואינו יכול להחזיק את קובץ הספרייה המעודכן
-/// (#7057) — נבדק לפני תחילת ההורדה. אין זה חוסר מקום: פינוי מקום לא יעזור.
+/// כונן הספרייה אינו יכול להחזיק את המסד המחולץ בהורדה מלאה.
 class LibraryUpdateFileSizeLimitException implements Exception {
   final String message;
   const LibraryUpdateFileSizeLimitException(this.message);
@@ -498,11 +497,6 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     if (_hasWindowsReadOnlyAttribute(dbPath)) {
       throw LibraryUpdateReadOnlyException(p.dirname(dbPath));
     }
-    // ה-patch משנה או מוסיף לכל היותר את דפיו, ולכן זה חסם עליון לגודל המסד.
-    await _ensureVolumeHoldsDatabase(
-      p.dirname(dbPath),
-      (await _fileSizeOrNull(dbPath) ?? 0) + plan.deltaUncompressedBytes,
-    );
     // סך-הבתים של ה-hash מהריצה הקודמת — total מדויק למד ההתקדמות (גודל
     // הקובץ הוא הערכת-יתר של ~25%). בריצה הראשונה נופלים לגודל הקובץ.
     final hintFile = File(p.join(cacheDir.path, 'verify_total_bytes.txt'));
@@ -1231,11 +1225,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     final extractedDbSize = withSafetyMargin(
       estimatedDatabaseExtractedSize(asset.size, firstFrameSize: frameSize),
     );
-    // גודל ה-frame הוא גודל המסד המחולץ; בלעדיו אין הוכחה לחריגה.
-    await _ensureVolumeHoldsDatabase(p.dirname(dbPath), frameSize);
     await ensureDiskSpaceForFullDownload(
       archivePath: archivePath,
       extractedDbSize: extractedDbSize,
+      firstFrameSize: frameSize,
       archiveSpace: await additionalDownloadSpace(
         destPath: archivePath,
         identity: resumeToken,
@@ -1389,20 +1382,6 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     _deleteQuietly('$dbPath-shm');
   }
 
-  /// זורק [LibraryUpdateFileSizeLimitException] כשכונן הספרייה מפורמט ב-FAT32
-  /// ו-[dbBytes] חורג מגודל הקובץ המרבי שלו: העדכון היה נקטע באמצע הכתיבה
-  /// ומשאיר journal שמתגלגל בכל הפעלה (#7057).
-  Future<void> _ensureVolumeHoldsDatabase(String dbDir, int? dbBytes) async {
-    if (!exceedsFat32FileLimit(dbBytes)) return;
-    if ((await diskSpaceProvider(dbDir)).supportsLargeFiles) return;
-    throw LibraryUpdateFileSizeLimitException(
-      'כונן הספרייה מפורמט ב-FAT32, שאינו תומך בקבצים מעל 4GB, '
-      'וקובץ הספרייה המעודכן (~${(dbBytes! / (1 << 30)).toStringAsFixed(1)}GB) '
-      'גדול מכך.\n'
-      'יש להעביר את הספרייה לכונן NTFS או exFAT.',
-    );
-  }
-
   /// זורק [LibraryUpdateDiskSpaceException] אם אין מקום להורדה ולחילוץ.
   /// מקום פנוי לא-ידוע (freeBytes==-1) אינו חוסם — עדיף לנסות מלחסום בטעות.
   @visibleForTesting
@@ -1411,9 +1390,18 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     required DownloadSpace archiveSpace,
     required String dbDir,
     required int extractedDbSize,
+    int? firstFrameSize,
   }) async {
-    final archiveInfo = await diskSpaceProvider(p.dirname(archivePath));
     final extractInfo = await diskSpaceProvider(dbDir);
+    // חריגה כבר ב-frame הראשון מוכיחה שהמסד לא ייכנס בכונן.
+    if (!extractInfo.supportsLargeFiles &&
+        exceedsFat32FileLimit(firstFrameSize)) {
+      throw const LibraryUpdateFileSizeLimitException(
+        'כונן הספרייה מפורמט ב-FAT32. גודל קובץ הספרייה המעודכן חורג ממגבלת '
+        '4GiB לקובץ. יש להעביר את הספרייה לכונן NTFS או exFAT.',
+      );
+    }
+    final archiveInfo = await diskSpaceProvider(p.dirname(archivePath));
     String gb(int bytes) => (bytes / (1 << 30)).toStringAsFixed(1);
 
     final sameVolume = isSameVolume(

@@ -988,15 +988,20 @@ void main() {
       );
     });
 
-    // issue #7057: ספרייה על כונן FAT32 נתקעה בעדכון שאינו יכול להסתיים —
-    // seforim.db נעצר על 4GiB-16KiB, וכל גרסה חדשה גדולה מ-4GiB.
     group('כונן FAT32 (מגבלת 4GiB-1 לקובץ)', () {
       const fat32 = DiskSpaceInfo(
-        volumeId: 'E:\\',
+        volumeId: 'E:',
         freeBytes: 100 * oneGb,
         supportsLargeFiles: false,
       );
-      const ntfs = DiskSpaceInfo(volumeId: 'E:\\', freeBytes: 100 * oneGb);
+      const ntfs = DiskSpaceInfo(volumeId: 'E:', freeBytes: 100 * oneGb);
+      final reachesDownload = throwsA(
+        isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('download-started'),
+        ),
+      );
 
       test('מסד יעד מעל 4GiB נחסם לפני ההורדה, עם הודעה ברורה', () async {
         final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
@@ -1030,24 +1035,26 @@ void main() {
 
         await expectLater(
           repository.applyFullDownload(plan()),
-          throwsA(isNot(isA<LibraryUpdateFileSizeLimitException>())),
+          reachesDownload,
         );
       });
 
-      test('מסד יעד קטן מ-4GiB ממשיך להורדה גם ב-FAT32', () async {
-        final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
-        _writeDb(dbPath, version: 1, marker: 'old');
-        final repository = repo(
-          (_) async => fat32,
-          dbPath,
-          frameSize: 3 * oneGb,
-        );
+      for (final frameSize in [4 * oneGb - 1, null]) {
+        test('גודל frame של $frameSize מאפשר הורדה ב-FAT32', () async {
+          final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+          _writeDb(dbPath, version: 1, marker: 'old');
+          final repository = repo(
+            (_) async => fat32,
+            dbPath,
+            frameSize: frameSize,
+          );
 
-        await expectLater(
-          repository.applyFullDownload(plan()),
-          throwsA(isNot(isA<LibraryUpdateFileSizeLimitException>())),
-        );
-      });
+          await expectLater(
+            repository.applyFullDownload(plan()),
+            reachesDownload,
+          );
+        });
+      }
     });
 
     test(
@@ -1322,40 +1329,32 @@ void main() {
       );
     });
 
-    // issue #7057: עדכון דלתא שעשוי להגדיל את המסד מעבר ל-4GiB-1 בכונן
-    // FAT32 נקטע באמצע הכתיבה ומשאיר journal; לא מתחילים אותו.
-    test('FAT32: דלתא שעלולה לחצות את 4GiB נחסמת לפני ההורדה', () async {
+    test('FAT32: נפח ה-patch לבדו אינו חוסם עדכון דלתא', () async {
       final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
       _writeDb(dbPath, version: 1, marker: 'old');
-      Future<void> apply(bool supportsLargeFiles, int uncompressedSize) =>
-          repo(
-            (_) async => DiskSpaceInfo(
-              volumeId: 'E:\\',
-              freeBytes: 100 * oneGb,
-              supportsLargeFiles: supportsLargeFiles,
-            ),
-            dbPath,
-          ).applyDeltaPlan(
-            _deltaPlan(size: oneGb, uncompressedSize: uncompressedSize),
-          );
-
-      await expectLater(
-        apply(false, 5 * oneGb),
-        throwsA(
-          isA<LibraryUpdateFileSizeLimitException>().having(
-            (e) => e.message,
-            'message',
-            contains('FAT32'),
-          ),
+      final downloadStarted = StateError('download-started');
+      final repository = repo(
+        (path) async => path.contains('library_update_cache')
+            ? const DiskSpaceInfo(volumeId: 'D:', freeBytes: 100 * oneGb)
+            : const DiskSpaceInfo(
+                volumeId: 'E:',
+                freeBytes: 100 * oneGb,
+                supportsLargeFiles: false,
+              ),
+        dbPath,
+        downloader: _StagingDownloader(
+          {},
+          onFetch: (_, _) async => throw downloadStarted,
         ),
       );
+      // קובץ ה-patch עצמו קטן מהמגבלה, אך סכומו עם גודל המסד חורג ממנה.
+      const patchBytes = 4 * oneGb - 4096;
+      expect(await File(dbPath).length() + patchBytes, greaterThan(4 * oneGb));
       await expectLater(
-        apply(true, 5 * oneGb),
-        throwsA(isNot(isA<LibraryUpdateFileSizeLimitException>())),
-      );
-      await expectLater(
-        apply(false, oneGb),
-        throwsA(isNot(isA<LibraryUpdateFileSizeLimitException>())),
+        repository.applyDeltaPlan(
+          _deltaPlan(size: oneGb, uncompressedSize: patchBytes),
+        ),
+        throwsA(same(downloadStarted)),
       );
     });
 

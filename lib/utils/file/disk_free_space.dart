@@ -92,13 +92,13 @@ DiskSpaceInfo _windowsDiskSpace(String dirPath) => using((arena) {
     fileSystem,
     MAX_PATH + 1,
   ).value;
+  final fileSystemName = hasFileSystem
+      ? fileSystem.toDartString().toUpperCase()
+      : null;
   return DiskSpaceInfo(
     volumeId: id.toUpperCase(),
     freeBytes: freeBytes.value,
-    // "FAT" ו-"FAT32"; ל-exFAT ול-NTFS אין מגבלת 4GiB לקובץ.
-    supportsLargeFiles:
-        !hasFileSystem ||
-        !fileSystem.toDartString().toUpperCase().startsWith('FAT'),
+    supportsLargeFiles: fileSystemName != 'FAT' && fileSystemName != 'FAT32',
   );
 });
 
