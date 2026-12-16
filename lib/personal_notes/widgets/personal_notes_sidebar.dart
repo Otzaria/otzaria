@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -978,7 +979,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
   }
 }
 
-/// פותח קישור מהערה אישית של [currentBookId]: פנימי באפליקציה, אינטרנט בדפדפן.
+/// פותח קישור מהערה אישית של [currentBookId], ומוסר קישור חיצוני למערכת.
 Future<void> openNoteLink(
   BuildContext context,
   String url,
@@ -988,20 +989,22 @@ Future<void> openNoteLink(
 }) async {
   final uri = Uri.tryParse(url);
   if (uri == null) return;
-  if (uri.scheme == 'http' || uri.scheme == 'https') {
-    final launched = await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-    );
-    if (!launched) UiSnack.showError(NotesMessages.cannotOpenLink(url));
+  // zayit:// נמסר לאפליקציית זית: מזהי הספרים שלה אינם מזהי אוצריא (#7316).
+  if (uri.scheme == 'http' || uri.scheme == 'https' || uri.scheme == 'zayit') {
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } on PlatformException {
+      // כשאין יישום מתאים, Android ו-Linux עשויות להחזיר חריגה במקום false.
+    }
+    UiSnack.showError(NotesMessages.cannotOpenLink(url));
     return;
   }
-  if (uri.scheme != 'otzaria' && uri.scheme != 'zayit') {
+  if (uri.scheme != 'otzaria') {
     UiSnack.show(NotesMessages.externalLink(url));
     return;
   }
 
-  switch (uri.scheme == 'otzaria' ? uri.host : '') {
+  switch (uri.host) {
     case 'book':
       final explicitBookId = uri.queryParameters['bookId'];
       final bookId = (explicitBookId?.isNotEmpty ?? false)
@@ -1051,7 +1054,7 @@ Future<void> openNoteLink(
       );
       return;
     default:
-      // קישור עמוק (otzaria://open/... או zayit://) — מנותב למסך הראשי.
+      // קישור עמוק (otzaria://open/...) — מנותב למסך הראשי.
       final handled =
           await AppWindowKeys.of(
             context,

@@ -362,6 +362,26 @@ void main() {
       });
     });
 
+    // #7316: מזהי הספרים במסד של זית שונים ממזהי אוצריא, ולכן קישור זית
+    // אסור שיפתח את ספר אוצריא שבמקרה נושא אותו מספר.
+    group('zayit:// אינו מומר לספר של אוצריא (#7316)', () {
+      const links = ['zayit://book/12', 'zayit://book/12/line/3'];
+
+      test('normalizeUri ו-parseUri אינם מחזירים פעולת פתיחת ספר', () {
+        for (final raw in links) {
+          final uri = Uri.parse(raw);
+          expect(ExternalUriRouter.normalizeUri(uri), isNull, reason: raw);
+          expect(ExternalUriRouter.parseUri(uri), isNull, reason: raw);
+        }
+      });
+
+      test('טקסט מודבק בשדה חיפוש אינו מזוהה כקישור ספר', () {
+        for (final raw in [...links, '  ZAYIT://book/12 ']) {
+          expect(ExternalUriRouter.isDeepLinkText(raw), isFalse, reason: raw);
+        }
+      });
+    });
+
     group('kitveihakodeshapp://book/<id>', () {
       Uri? normalize(String raw) =>
           ExternalUriRouter.normalizeUri(Uri.parse(raw));
@@ -503,7 +523,6 @@ void main() {
           ),
           isTrue,
         );
-        expect(ExternalUriRouter.isDeepLinkText('zayit://book/1'), isTrue);
         expect(ExternalUriRouter.isDeepLinkText('otzaria://open/sdk'), isTrue);
       });
 
