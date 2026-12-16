@@ -25,6 +25,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/migration/sync/file_sync_service.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:provider/provider.dart';
@@ -62,8 +63,9 @@ void main() {
   Future<List<LibraryEvent>> pumpLibrary(
     WidgetTester tester, {
     List<CustomFolder> folders = const [],
-    Future<FileSyncResult> Function()? sync,
+    Future<FileSyncResult> Function(String? onlyFolderPath)? sync,
     void Function(CustomFoldersBloc bloc)? onFoldersBloc,
+    StreamController<LibraryState>? libraryStates,
   }) async {
     final library = Library(categories: []);
     final libraryBloc = _LibraryBloc();
@@ -77,13 +79,13 @@ void main() {
       addLibraryEvent: refreshEvents.add,
       loadFolders: () => folders,
       syncFolders: (_, {String? onlyFolderPath}) async => sync != null
-          ? await sync()
+          ? await sync(onlyFolderPath)
           : throw StateError('No personal folders should be synchronized'),
     );
     onFoldersBloc?.call(foldersBloc);
     whenListen(
       libraryBloc,
-      const Stream<LibraryState>.empty(),
+      libraryStates?.stream ?? const Stream<LibraryState>.empty(),
       initialState: LibraryState(library: library, currentCategory: library),
     );
     whenListen(
@@ -110,6 +112,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       tester.view.reset();
       await foldersBloc.close();
+      await libraryStates?.close();
       await libraryBloc.close();
       await settingsBloc.close();
       await navigationBloc.close();
@@ -169,9 +172,12 @@ void main() {
     await tester.pump();
     expect(refreshEvents, isEmpty);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    final modifier = ShortcutHelper.usesMacModifiers
+        ? LogicalKeyboardKey.metaLeft
+        : LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(modifier);
     await tester.sendKeyEvent(LogicalKeyboardKey.f5);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyUpEvent(modifier);
     await tester.pump();
     await tester.pump();
     expect(refreshEvents.whereType<RefreshLibrary>(), hasLength(1));
@@ -199,7 +205,7 @@ void main() {
       refreshEvents = await pumpLibrary(
         tester,
         folders: [CustomFolder(path: '/personal', addedAt: DateTime(2026))],
-        sync: () {
+        sync: (_) {
           scans++;
           return scan.future;
         },
@@ -248,6 +254,73 @@ void main() {
       await finishScan(tester);
       expect(refreshEvents.whereType<RefreshLibrary>(), hasLength(1));
     });
+  });
+
+  testWidgets('F5 בספרייה מרענן את כל התיקיות בזמן רענון ספר אישי', (
+    tester,
+  ) async {
+    final targetedScan = Completer<FileSyncResult>();
+    final fullScan = Completer<FileSyncResult>();
+    final scanPaths = <String?>[];
+    final libraryStates = StreamController<LibraryState>();
+    final library = Library(categories: []);
+    final refreshEvents = await pumpLibrary(
+      tester,
+      libraryStates: libraryStates,
+      folders: [
+        CustomFolder(path: '/personal', addedAt: DateTime(2026)),
+        CustomFolder(path: '/other', addedAt: DateTime(2026)),
+      ],
+      onFoldersBloc: (bloc) => bloc.add(
+        const RescanCustomFolders(folderOfFile: '/personal/book.txt'),
+      ),
+      sync: (onlyFolderPath) {
+        scanPaths.add(onlyFolderPath);
+        return onlyFolderPath == null ? fullScan.future : targetedScan.future;
+      },
+    );
+    addTearDown(() {
+      if (!targetedScan.isCompleted) {
+        targetedScan.complete(const FileSyncResult());
+      }
+      if (!fullScan.isCompleted) fullScan.complete(const FileSyncResult());
+    });
+
+    expect(scanPaths, ['/personal']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    await tester.pump();
+    expect(scanPaths, ['/personal', null]);
+    final loadingOverlay = find.text('טוען את הספרייה');
+    expect(loadingOverlay, findsOneWidget);
+
+    targetedScan.complete(const FileSyncResult());
+    await tester.pump();
+    expect(loadingOverlay, findsOneWidget);
+    expect(refreshEvents.whereType<RefreshLibrary>(), hasLength(1));
+    libraryStates
+      ..add(LibraryState(library: library, isLoading: true))
+      ..add(LibraryState(library: library, currentCategory: library));
+    await tester.pump();
+    expect(loadingOverlay, findsOneWidget);
+
+    fullScan.complete(const FileSyncResult());
+    await tester.pump();
+    final refreshes = refreshEvents.whereType<RefreshLibrary>().toList();
+    expect(refreshes, hasLength(2));
+    expect(loadingOverlay, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    await tester.pump();
+    expect(scanPaths, ['/personal', null]);
+
+    libraryStates.add(
+      LibraryState(
+        library: library,
+        currentCategory: library,
+        completedRefreshRequestIds: refreshes.last.requestIds,
+      ),
+    );
+    await tester.pump();
+    expect(loadingOverlay, findsNothing);
   });
 
   testWidgets('F5 בתוך דיאלוג שנפתח מעל הספרייה לא מרענן אותה', (
