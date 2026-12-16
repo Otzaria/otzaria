@@ -4,9 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/tools/biographies/models/author_lineage.dart';
-import 'package:otzaria/tools/biographies/models/biography.dart';
-import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart'
-    show formatHebrewYear;
+import 'package:otzaria/tools/biographies/models/hebrew_years.dart';
 import 'package:otzaria/widgets/dialogs/details_info_section.dart';
 import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -22,12 +20,6 @@ class TimelineLandmark {
 /// The sages marked on every author's timeline. The list is an editorial
 /// choice and is left empty until it is decided.
 const List<TimelineLandmark> kTimelineLandmarks = [];
-
-int? _hebrewYearOf(LifeEvent? event) => switch (event?.gregorianYear) {
-  final int year when year > 0 => year + 3760,
-  final int year => year + 3761,
-  null => null,
-};
 
 /// The author's place: the generation before and after, and the years.
 class AuthorLineagePanel extends StatelessWidget {
@@ -45,13 +37,13 @@ class AuthorLineagePanel extends StatelessWidget {
   /// Whether there is anything to draw for [lineage].
   static bool hasContent(AuthorLineage lineage) =>
       lineage.hasRelations ||
-      _hebrewYearOf(lineage.author.born) != null ||
-      _hebrewYearOf(lineage.author.died) != null;
+      HebrewYears.of(lineage.author.born) != null ||
+      HebrewYears.of(lineage.author.died) != null;
 
   @override
   Widget build(BuildContext context) {
-    final born = _hebrewYearOf(lineage.author.born);
-    final died = _hebrewYearOf(lineage.author.died);
+    final born = HebrewYears.of(lineage.author.born);
+    final died = HebrewYears.of(lineage.author.died);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -198,8 +190,8 @@ class AuthorTimelineStrip extends StatelessWidget {
   }) : assert(born != null || died != null);
 
   final String name;
-  final int? born;
-  final int? died;
+  final HebrewYears? born;
+  final HebrewYears? died;
   final List<TimelineLandmark> landmarks;
 
   /// Years shown on each side of the author's lifetime.
@@ -211,8 +203,8 @@ class AuthorTimelineStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final small = Theme.of(context).textTheme.bodySmall!;
-    final start = born ?? died!;
-    final end = died ?? born!;
+    final start = (born ?? died!).first;
+    final end = (died ?? born!).last;
     final from = ((start - _reach) ~/ 100) * 100;
     final to = (((end + _reach) ~/ 100) + 1) * 100;
     double yOf(num year) => (year - from) / (to - from) * _height;
@@ -228,10 +220,7 @@ class AuthorTimelineStrip extends StatelessWidget {
       labels.add((y: y, text: mark.name, self: false));
     }
 
-    final span = [
-      if (born != null) formatHebrewYear(born!),
-      if (died != null) formatHebrewYear(died!),
-    ].join(' – ');
+    final span = [?born?.text, ?died?.text].join(' – ');
 
     return Semantics(
       label: '$name, $span',
@@ -362,7 +351,7 @@ class _AxisPainter extends CustomPainter {
     final step = (to - from) > 900 ? 500 : 200;
     for (var year = (from ~/ step + 1) * step; year < to; year += step) {
       final text = TextPainter(
-        text: TextSpan(text: formatHebrewYear(year), style: textStyle),
+        text: TextSpan(text: formatFullHebrewYear(year), style: textStyle),
         textDirection: direction,
       )..layout(maxWidth: axis - 6);
       final left = rtl ? x + 6 : x - 6 - text.width;

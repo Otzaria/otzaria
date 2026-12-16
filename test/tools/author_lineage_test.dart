@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tools/biographies/models/author_lineage.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
+import 'package:otzaria/tools/biographies/models/hebrew_years.dart';
 import 'package:otzaria/tools/biographies/widgets/author_lineage_panel.dart';
 
 Biography _person(
@@ -137,6 +138,67 @@ void main() {
     });
   });
 
+  group('HebrewYears', () {
+    (int, int, String)? years({String? hebrew, String? gregorian}) {
+      final found = HebrewYears.of(
+        LifeEvent(hebrew: hebrew, gregorian: gregorian),
+      );
+      return found == null ? null : (found.first, found.last, found.text);
+    }
+
+    test('takes the year of the Hebrew date and not of the Gregorian', () {
+      // After Rosh Hashanah: 1837 + 3760 is a year short.
+      expect(years(hebrew: 'י"ג בתשרי ה\'תקצ"ח', gregorian: '1837'), (
+        5598,
+        5598,
+        'ה\'תקצ"ח',
+      ));
+      expect(years(hebrew: 'ז\' בניסן ה\'תק"כ', gregorian: '1760'), (
+        5520,
+        5520,
+        'ה\'תק"כ',
+      ));
+    });
+
+    test('reads a year in every form of the data', () {
+      for (final (date, year, text) in [
+        ('כ"ח באייר ב\'תתפ"ד', 2884, 'ב\'תתפ"ד'),
+        ('א\' באדר א\' ד\'תתקכ"ד', 4924, 'ד\'תתקכ"ד'),
+        ('ט\' באב ה\'נ\'', 5050, 'ה\'נ\''),
+        ('א\' באדר תק"ג', 5503, 'תק"ג'),
+        ('ז\' באדר ב\' תרצ"ה', 5695, 'תרצ"ה'),
+        ('י"א בתמוז ש"ע', 5370, 'ש"ע'),
+        ('תתק"ל', 4930, 'תתק"ל'),
+        ('ר"ח אב ה׳ת״ש', 5700, 'ה׳ת״ש'),
+        ('י\' בתשרי (יום הכיפורים) תש"ע', 5770, 'תש"ע'),
+      ]) {
+        expect(years(hebrew: date), (year, year, text), reason: date);
+      }
+    });
+
+    test('keeps what the date says of an uncertain year', () {
+      expect(years(hebrew: 'בין ת"ע לת"ף'), (5470, 5480, 'בין ת"ע לת"ף'));
+      expect(years(hebrew: 'בין ה\'שנ"ה לה\'שס"א')?.$2, 5361);
+      expect(years(hebrew: 'ה\'י\' בערך'), (5010, 5010, 'ה\'י\' בערך'));
+      expect(years(hebrew: 'אחרי ש"ן')?.$3, 'אחרי ש"ן');
+      expect(years(hebrew: 'בסביבות ה\' אלפים')?.$1, 5000);
+    });
+
+    test('gives both years of a Gregorian one, without choosing', () {
+      expect(years(gregorian: '1761'), (5521, 5522, 'ה׳תקכ״א או ה׳תקכ״ב'));
+      expect(years(gregorian: '1239'), (4999, 5000, 'ד׳תתקצ״ט או ה׳ אלפים'));
+      expect(years(gregorian: '-30'), (3731, 3732, 'ג׳תשל״א או ג׳תשל״ב'));
+      // A date without a year leaves the Gregorian one.
+      expect(years(hebrew: 'כ"ט בתשרי', gregorian: '1761')?.$1, 5521);
+    });
+
+    test('has none without a year', () {
+      expect(HebrewYears.of(null), isNull);
+      expect(years(hebrew: 'ט\' בטבת'), isNull);
+      expect(years(gregorian: '1010 בקירוב'), isNull);
+    });
+  });
+
   group('AuthorLineagePanel', () {
     Future<void> pump(WidgetTester tester, AuthorLineage lineage) =>
         tester.pumpWidget(
@@ -181,6 +243,20 @@ void main() {
       await pump(tester, AuthorLineage.of(author, [author]));
       expect(find.text('מקומו'), findsNothing);
       expect(find.text('ציר השנים'), findsOneWidget);
+    });
+
+    testWidgets('shows the years as the Hebrew dates have them', (
+      tester,
+    ) async {
+      const author = Biography(
+        id: 'author',
+        name: 'המחבר',
+        era: 'acharonim',
+        born: LifeEvent(hebrew: 'א\' בחשוון ה\'תקכ"ב', gregorian: '1761'),
+        died: LifeEvent(hebrew: 'י"ג בתשרי ה\'תקצ"ח', gregorian: '1837'),
+      );
+      await pump(tester, AuthorLineage.of(author, [author]));
+      expect(find.text('ה\'תקכ"ב – ה\'תקצ"ח'), findsOneWidget);
     });
 
     test('has nothing to show without relations and years', () {
