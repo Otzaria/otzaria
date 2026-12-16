@@ -41,18 +41,15 @@ class PluginCalendarAdapter {
     return events;
   }
 
-  /// מוחק מהמסד את האירוע [eventId] (`pluginId:key`) בכל scope שבו פורסם.
-  Future<void> removePluginEvent(String eventId) async {
-    final db = PluginSystemDatabase.instance;
+  /// מוחק את הרשומה של [eventId] (`pluginId:key`) בהיקף [scope].
+  Future<void> removePluginEvent(String eventId, String scope) {
     final separator = eventId.indexOf(':');
-    final pluginId = eventId.substring(0, separator);
-    final key = eventId.substring(separator + 1);
-    for (final record in await db.getPublishedRecordsFull('calendar.event')) {
-      if (record['plugin_id'] == pluginId && record['key'] == key) {
-        final scope = record['scope'] as String;
-        await db.unpublishRecord(pluginId, 'calendar.event', scope, key);
-      }
-    }
+    return PluginSystemDatabase.instance.unpublishRecord(
+      eventId.substring(0, separator),
+      'calendar.event',
+      scope,
+      eventId.substring(separator + 1),
+    );
   }
 
   /// null = הטעינה נכשלה.
@@ -75,7 +72,7 @@ class PluginCalendarAdapter {
           if (rawPayload is! Map<String, dynamic>) continue;
           if (!visible(scope)) continue;
 
-          final event = _fromPluginPayload(pluginId, key, rawPayload);
+          final event = _fromPluginPayload(pluginId, key, scope, rawPayload);
           if (event != null) pluginEvents.add(event);
         } catch (e) {
           debugPrint('PluginCalendarAdapter: failed to parse record: $e');
@@ -117,6 +114,7 @@ class PluginCalendarAdapter {
   CustomEvent? _fromPluginPayload(
     String pluginId,
     String key,
+    String scope,
     Map<String, dynamic> payload,
   ) {
     final title = payload['title'] as String?;
@@ -138,6 +136,7 @@ class PluginCalendarAdapter {
 
     return CustomEvent(
       id: '$pluginId:$key',
+      pluginScope: scope,
       title: title,
       description: description,
       createdAt: DateTime.now(),

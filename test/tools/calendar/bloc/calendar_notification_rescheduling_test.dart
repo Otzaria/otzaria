@@ -80,7 +80,7 @@ class _Plugins implements CalendarPluginSource {
   }) async => events;
 
   @override
-  Future<void> removePluginEvent(String eventId) async {}
+  Future<void> removePluginEvent(String eventId, String scope) async {}
 }
 
 void main() {
