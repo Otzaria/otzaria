@@ -183,6 +183,62 @@ void main() {
     expect(_focusedLibraryItem(), isNull, reason: 'Shift+Tab יוצא מהרשת');
   });
 
+  testWidgets('ברשת רחבה כרטיסי התיקייה נמוכים, כחצי מכרטיס ספר, והספרים '
+      'מתחילים בשורה חדשה (issue #7506)', (tester) async {
+    final library = Library(categories: []);
+    final category = Category(
+      title: 'קטגוריה',
+      description: '',
+      shortDescription: '',
+      order: 1,
+      subCategories: [
+        for (var i = 0; i < 3; i++)
+          Category(
+            title: 'תת-קטגוריה $i',
+            description: '',
+            shortDescription: '',
+            order: i,
+            subCategories: [],
+            books: [TextBook(title: 'ספר בתיקייה $i', author: 'מחבר')],
+            parent: null,
+          ),
+      ],
+      books: [
+        for (var i = 0; i < 3; i++)
+          TextBook(title: 'ספר $i', author: 'מחבר', order: i),
+      ],
+      parent: library,
+    );
+    for (final subCategory in category.subCategories) {
+      subCategory.parent = category;
+    }
+    await _pumpBrowser(
+      tester,
+      LibraryState(library: library, currentCategory: category),
+    );
+
+    final categories = find.byType(CategoryGridItem);
+    final books = find.byType(BookGridItem);
+    expect(categories, findsNWidgets(3));
+    final categoryHeight = tester.getSize(categories.first).height;
+    final bookHeight = tester.getSize(books.first).height;
+    expect(
+      categoryHeight,
+      closeTo(narrowCategoryCardHeight(tester.element(categories.first)), 0.5),
+    );
+    expect(categoryHeight, lessThanOrEqualTo(bookHeight * 0.6));
+    // הספר הראשון מתחת לתיקיות, בעמודה הראשונה (מימין) ולא לידן.
+    expect(
+      tester.getTopRight(books.first).dx,
+      closeTo(tester.getTopRight(categories.first).dx, 0.5),
+    );
+    expect(
+      tester.getTopLeft(books.first).dy,
+      greaterThan(tester.getBottomLeft(categories.last).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   for (final scrollable in [false, true]) {
     for (final focusedIndex in [0, 150, 299]) {
       for (final interaction in [
