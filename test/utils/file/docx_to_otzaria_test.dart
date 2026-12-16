@@ -2232,4 +2232,96 @@ void main() {
       expect(out, contains('<sup class="footnote-marker">1</sup>'));
     });
   });
+
+  // issue #7520: הערות בגופן מוקטן במסמך ה-Word נשארות קטנות באוצריא, וקטע
+  // בגופן גדול נשאר גדול — יחסית לגופן הרגיל של המסמך. סוג הגופן לא נשמר.
+  group('docxToText - גודל גופן יחסי (issue #7520)', () {
+    const styles =
+        '''
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles $_xmlNs>
+  <w:docDefaults>
+    <w:rPrDefault><w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:rPrDefault>
+  </w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+    <w:rPr><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
+  </w:style>
+  <w:style w:type="paragraph" w:styleId="Note">
+    <w:name w:val="הערה"/>
+    <w:basedOn w:val="Normal"/>
+    <w:rPr><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>
+  </w:style>
+  <w:style w:type="paragraph" w:styleId="SmallNote">
+    <w:name w:val="הערה קטנה"/>
+    <w:basedOn w:val="Note"/>
+  </w:style>
+  <w:style w:type="paragraph" w:styleId="Heading1">
+    <w:name w:val="heading 1"/>
+    <w:basedOn w:val="Normal"/>
+    <w:rPr><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>
+  </w:style>
+  <w:style w:type="character" w:styleId="BigChar">
+    <w:name w:val="גדול"/>
+    <w:rPr><w:szCs w:val="32"/></w:rPr>
+  </w:style>
+</w:styles>''';
+
+    String convert(String paragraphs) => docxToText(
+      _buildDocx(
+        _utf8Xml(
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          '<w:document $_xmlNs><w:body>$paragraphs</w:body></w:document>',
+        ),
+        stylesXmlBytes: _utf8Xml(styles),
+      ),
+      'ב',
+    );
+
+    test('פסקה בסגנון קטן (כולל ירושת basedOn) עטופה ב-<small>', () {
+      final out = convert(
+        '<w:p><w:r><w:t>עיקר הדברים</w:t></w:r></w:p>'
+        '<w:p><w:pPr><w:pStyle w:val="Note"/></w:pPr>'
+        '<w:r><w:t>הערה צדדית</w:t></w:r></w:p>'
+        '<w:p><w:pPr><w:pStyle w:val="SmallNote"/></w:pPr>'
+        '<w:r><w:t>עוד הערה</w:t></w:r></w:p>',
+      );
+      expect(out, contains('\nעיקר הדברים'));
+      expect(out, contains('<small>הערה צדדית</small>'));
+      expect(out, contains('<small>עוד הערה</small>'));
+    });
+
+    test('run בגודל ישיר קטן או גדול נעטף; קרוב לרגיל — לא', () {
+      final out = convert(
+        '<w:p>'
+        '<w:r><w:t xml:space="preserve">רגיל </w:t></w:r>'
+        '<w:r><w:rPr><w:szCs w:val="16"/></w:rPr><w:t>קטן</w:t></w:r>'
+        '<w:r><w:rPr><w:szCs w:val="23"/></w:rPr><w:t>כמעט רגיל</w:t></w:r>'
+        '<w:r><w:rPr><w:szCs w:val="32"/></w:rPr><w:t>גדול</w:t></w:r>'
+        '<w:r><w:t xml:space="preserve"> ו</w:t></w:r>'
+        '<w:r><w:rPr><w:rStyle w:val="BigChar"/></w:rPr><w:t>סגנון</w:t></w:r>'
+        '</w:p>',
+      );
+      expect(out, contains('<small>קטן</small>'));
+      expect(out, contains('כמעט רגיל'));
+      expect(out, isNot(contains('<small>כמעט')));
+      expect(out, isNot(contains('<big>כמעט')));
+      expect(out, contains('<big>גדול</big>'));
+      expect(out, contains('<big>סגנון</big>'));
+    });
+
+    test('כותרת בגודל הסגנון שלה אינה מקבלת <big>', () {
+      final out = convert(
+        '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
+        '<w:r><w:t>פרק ראשון</w:t></w:r></w:p>',
+      );
+      expect(out, contains('<h1>פרק ראשון</h1>'));
+    });
+
+    test('מסמך בלי גדלים — אין <small>/<big>', () {
+      final out = docxToText(_buildDocx(_utf8Xml(_simpleDocXml('טקסט'))), 'ב');
+      expect(out, isNot(contains('<small>')));
+      expect(out, isNot(contains('<big>')));
+    });
+  });
 }
