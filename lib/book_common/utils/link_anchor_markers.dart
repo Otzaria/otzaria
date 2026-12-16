@@ -168,6 +168,34 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     square: true,
   ),
   'שער הציון': LinkAnchorVariant(LinkAnchorTier.secondary),
+  // ביורה דעה: חוות דעת נפגש באותו מקום עם כרתי (בסוגריים מרובעים, מודגש)
+  // ועם הגר"א (במסולסלים) — כתב מרובע מבדיל אותו משניהם (PR #7346).
+  'חוות דעת חדושים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+    square: true,
+  ),
+  'חוות דעת ביאורים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+    square: true,
+  ),
+  // בטור: בית יוסף במרובעים ומודגש, דרישה בעגולים — פרישה ודרכי משה בכתב
+  // מרובע, כדי שלא יקבלו את הסימון של בית יוסף.
+  'פרישה': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
+  'דרכי משה': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+    square: true,
+  ),
+  // ברי"ף בבא קמא: רבינו אפרים נפגש עם שלטי הגיבורים, והשגות הראב"ד עם
+  // חידושי אנשי שם — ובלי שורה כאן כל זוג היה מקבל אותו ציון.
+  'רבינו אפרים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+    square: true,
+  ),
+  'השגות הראב"ד': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
   // שלישיים: הערות על הערות — כתב עילי.
   'באר הגולה': LinkAnchorVariant(
     LinkAnchorTier.tertiary,
@@ -183,6 +211,20 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     delimiter: LinkAnchorDelimiter.none,
   ),
   'בועז': LinkAnchorVariant(
+    LinkAnchorTier.tertiary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  // הגהות שנפגשות על אותו דף ברי"ף ובסמ"ק — כל אחת בסוגריים משלה; לפני
+  // המפתח הכללי "הגהות", שאחרת היה נותן לכולן אותו ציון.
+  'הגהות מאלפס ישן': LinkAnchorVariant(
+    LinkAnchorTier.tertiary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'הגהות חוות יאיר': LinkAnchorVariant(
+    LinkAnchorTier.tertiary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
+  'הגהות חדשות': LinkAnchorVariant(
     LinkAnchorTier.tertiary,
     delimiter: LinkAnchorDelimiter.brackets,
   ),
