@@ -19,6 +19,7 @@ import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
+import 'package:otzaria/search/view/enhanced_search_field.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
@@ -37,10 +38,11 @@ class _MockNavigationBloc extends MockBloc<NavigationEvent, NavigationState>
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
 
-final _resetChip = find.byKey(const ValueKey('search-dialog-reset-filter'));
+final _resetButton = find.byKey(const ValueKey('search-dialog-reset-filter'));
 
-/// "איפוס סינון" בדיאלוג החיפוש (issue #7145): מוצג רק כשהסינון או
-/// האפשרויות שונים מברירת המחדל, מחזיר את שניהם ושומר את מילות החיפוש.
+/// "איפוס חיפוש" בדיאלוג החיפוש (issue #7145): כפתור אייקון בתוך שדה
+/// החיפוש, שמוצג רק כשהסינון או האפשרויות שונים מברירת המחדל, מחזיר את
+/// שניהם ושומר את מילות החיפוש.
 void main() {
   late SearchingTab tab;
 
@@ -128,27 +130,50 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('בברירת המחדל אין "איפוס סינון"', (tester) async {
+  testWidgets('בברירת המחדל אין "איפוס חיפוש"', (tester) async {
     await pumpDialog(tester);
-    expect(_resetChip, findsNothing);
+    expect(_resetButton, findsNothing);
   });
 
-  testWidgets('סינון ספרים מציג "איפוס סינון", ולחיצה מנקה אותו ושומרת מילים', (
-    tester,
-  ) async {
-    SearchScopePreferences.saveDimensionFacets(const {'/base'});
-    await pumpDialog(tester);
-    expect(_resetChip, findsOneWidget);
+  testWidgets(
+    'סינון ספרים מציג "איפוס חיפוש" בשדה, ולחיצה מנקה אותו ושומרת מילים',
+    (
+      tester,
+    ) async {
+      SearchScopePreferences.saveDimensionFacets(const {'/base'});
+      await pumpDialog(tester);
+      expect(_resetButton, findsOneWidget);
+      // כפתור אייקון בלבד בתוך שדה החיפוש, כמו כפתור ההיסטוריה שלידו, עם
+      // tooltip קצר (Nathaniel-260 ב-#7436).
+      expect(
+        find.descendant(
+          of: find.byType(EnhancedSearchField),
+          matching: _resetButton,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _resetButton, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: _resetButton,
+          matching: find.byTooltip('איפוס חיפוש'),
+        ),
+        findsOneWidget,
+      );
 
-    await tester.tap(_resetChip);
-    await tester.pumpAndSettle();
+      await tester.tap(_resetButton);
+      await tester.pumpAndSettle();
 
-    expect(_resetChip, findsNothing);
-    expect(SearchScopePreferences.loadDimensionFacets(), isEmpty);
-    expect(tab.queryController.text, 'בראשית ברא');
-  });
+      expect(_resetButton, findsNothing);
+      expect(SearchScopePreferences.loadDimensionFacets(), isEmpty);
+      expect(tab.queryController.text, 'בראשית ברא');
+    },
+  );
 
-  testWidgets('אפשרות חיפוש מציגה "איפוס סינון", ולחיצה מחזירה אותה', (
+  testWidgets('אפשרות חיפוש מציגה "איפוס חיפוש", ולחיצה מחזירה אותה', (
     tester,
   ) async {
     await pumpDialog(tester);
@@ -158,12 +183,12 @@ void main() {
     tab.globalSearchOptions['ראשי תיבות'] = true;
     tab.searchOptionsChanged.value++;
     await tester.pumpAndSettle();
-    expect(_resetChip, findsOneWidget);
+    expect(_resetButton, findsOneWidget);
 
-    await tester.tap(_resetChip);
+    await tester.tap(_resetButton);
     await tester.pumpAndSettle();
 
-    expect(_resetChip, findsNothing);
+    expect(_resetButton, findsNothing);
     expect(tab.searchBloc.state.distance, defaultDistance);
     expect(tab.searchBloc.state.anyOrder, SearchDefaults.loadAnyOrderDefault());
     expect(tab.globalSearchOptions['ראשי תיבות'] ?? false, isFalse);
@@ -171,7 +196,7 @@ void main() {
   });
 
   testWidgets(
-    'בחיפוש בתוך ספר הסינון השמור של הספרייה אינו מציג את "איפוס סינון"',
+    'בחיפוש בתוך ספר הסינון השמור של הספרייה אינו מציג את "איפוס חיפוש"',
     (
       tester,
     ) async {
@@ -179,7 +204,7 @@ void main() {
       // חיפוש הספרייה לא אמור להימחק מכאן.
       SearchScopePreferences.saveDimensionFacets(const {'/base'});
       await pumpDialog(tester, bookTitle: 'בראשית');
-      expect(_resetChip, findsNothing);
+      expect(_resetButton, findsNothing);
       expect(SearchScopePreferences.loadDimensionFacets(), {'/base'});
     },
   );
