@@ -96,13 +96,14 @@ List<_Edition> _supportedEditions(Database db, Map<String, String> invalid) {
   ''')) {
     if (!_rendererSupported(row)) continue;
     final id = row['id'] as String;
-    if (!_hasValidPageRows(db, id)) {
+    final title = row['title'];
+    if (title is! String || !_hasValidPageRows(db, id)) {
       invalid[id] = 'Invalid fixed-page order or column types';
       continue;
     }
     editions.add((
       id: id,
-      title: row['title'] as String,
+      title: title,
       format: row['formatVersion'] as int,
       frankRuehl: row['frankRuehl'] == 1,
       presentation: FixedPagePresentation.parse(
@@ -123,7 +124,8 @@ bool _hasValidPageRows(Database db, String editionId) => db
       GROUP BY p.volume
       HAVING MIN(p.ordinal)<>0 OR MAX(p.ordinal)<>COUNT(*)-1
         OR COUNT(DISTINCT p.ordinal)<>COUNT(*)
-        OR MAX(typeof(p.ordinal)<>'integer' OR typeof(p.page)<>'text'
+        OR MAX(typeof(p.ordinal)<>'integer' OR typeof(p.volume)<>'text'
+          OR typeof(p.page)<>'text'
           OR typeof(p.payloadSha256)<>'text' OR typeof(p.coverageJson)<>'text')
       LIMIT 1
     ''',
@@ -194,6 +196,8 @@ String _sourceBooksQuery(int format) {
       : r'''
         WHEN json_type(c.value,'$.element') IS NOT 'integer'
           OR json_type(c.value,'$.run') IS NOT 'integer'
+          OR typeof(json_extract(c.value,'$.element'))<>'integer'
+          OR typeof(json_extract(c.value,'$.run'))<>'integer'
           OR json_type(c.value,'$.textSha256') IS NOT 'text' THEN 1
         WHEN COALESCE(json_type(c.value,'$.source'),'null')='null' THEN 0''';
   const record = "CASE WHEN c.type='object' THEN c.value END";

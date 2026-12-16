@@ -93,16 +93,20 @@ class _TargetSource extends FakeDafSource {
 class _Repository extends SeforimRepository {
   _Repository(super.database, this.titles);
   final Map<int, String> titles;
+  void Function()? beforeGetBook;
 
   // המטא-דאטה אינה נבדקת כאן; השורות והכתובות מגיעות מהמסד.
   @override
-  Future<db.Book?> getBook(int id) async => db.Book(
-    id: id,
-    categoryId: id + 10,
-    sourceId: 1,
-    title: titles[id]!,
-    fileType: 'txt',
-  );
+  Future<db.Book?> getBook(int id) async {
+    beforeGetBook?.call();
+    return db.Book(
+      id: id,
+      categoryId: id + 10,
+      sourceId: 1,
+      title: titles[id]!,
+      fileType: 'txt',
+    );
+  }
 }
 
 void main() {
@@ -364,6 +368,18 @@ void main() {
       expect(await locate('טור', 'סימן ת', 1), (1, null));
       expect(await locate('טור', 'חוזר'), (1, null));
       expect(await locate('טור', ''), (1, null));
+    });
+
+    test('שינוי בספרייה בזמן חיפוש ספר ללא כתובת מבטל את הפתיחה', () async {
+      repository.beforeGetBook = () {
+        final writer = sqlite3.open('${dir.path}/library.db');
+        try {
+          writer.execute("UPDATE book SET title='שם אחר' WHERE id=1");
+        } finally {
+          writer.close();
+        }
+      };
+      await expectLater(locate('טור', 'סימן ת'), throwsStateError);
     });
 
     test('ספר חסר או שם שאינו חד-משמעי אינו נפתח', () async {

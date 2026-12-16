@@ -125,18 +125,27 @@ class DafCommentaryRepository {
     final repo = officialRepository ?? SqliteDataProvider.instance.repository;
     final title = target.title;
     if (repo == null || title == null || title.isEmpty) return null;
-    final exact = await resolveOfficialSource(
+    final assertVersion = await repo.captureDataVersion();
+    DafResolvedTarget? found = await resolveOfficialSource(
       target,
-      officialRepository: officialRepository,
+      officialRepository: repo,
     );
-    if (exact != null) return exact;
-    final books = (await repo.database.database).select(
-      'SELECT id FROM book WHERE title=? LIMIT 2',
-      [title],
-    );
-    if (books.length != 1) return null;
-    final record = await repo.getBook(books.single['id'] as int);
-    return record == null ? null : (book: _officialBook(record), line: null);
+    if (found == null) {
+      final books = (await repo.database.database).select(
+        'SELECT id FROM book WHERE title=? LIMIT 2',
+        [title],
+      );
+      if (books.length != 1) return null;
+      final record = await repo.getBook(books.single['id'] as int);
+      if (record == null || record.title != title) return null;
+      found = (book: _officialBook(record), line: null);
+    }
+    assertVersion();
+    if (officialRepository == null &&
+        !identical(SqliteDataProvider.instance.repository, repo)) {
+      return null;
+    }
+    return found;
   }
 
   static Future<List<Link>> loadOfficialExact(

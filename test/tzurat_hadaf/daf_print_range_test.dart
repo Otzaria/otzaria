@@ -110,7 +110,10 @@ void main() {
   });
 
   testWidgets('a group title heads the tractate choice only', (tester) async {
-    for (final (shown, title) in [(pages, true), (pages.sublist(0, 2), false)]) {
+    for (final (shown, title) in [
+      (pages, true),
+      (pages.sublist(0, 2), false),
+    ]) {
       await tester.pumpWidget(
         MaterialApp(
           key: UniqueKey(),

@@ -406,6 +406,21 @@ void main() {
       }
     });
 
+    test('invalid edition title or page volume hides only that edition', () {
+      addBroken();
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET title=x'41' WHERE id='broken'",
+      );
+      expectOnlyBrokenHidden('title is a blob');
+      fixture.db.execute(
+        "UPDATE fixed_page_edition SET title='כותרת' WHERE id='broken'",
+      );
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET volume=x'41' WHERE editionId='broken'",
+      );
+      expectOnlyBrokenHidden('volume is a blob');
+    });
+
     test('a gap, a duplicate or a late start in page order', () {
       addBroken();
       for (final update in ['ordinal=2 WHERE ordinal=1', 'ordinal=0']) {
@@ -481,7 +496,12 @@ void main() {
             expectOnlyBrokenHidden('without $key');
           }
         }
-        for (final key in ['bookId', 'firstLine', 'lastLine']) {
+        for (final key in [
+          if (format == 1) ...['element', 'run'],
+          'bookId',
+          'firstLine',
+          'lastLine',
+        ]) {
           store(
             jsonEncode(template).replaceFirst(
               RegExp('"$key":\\d+'),
