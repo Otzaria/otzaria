@@ -756,14 +756,12 @@ void main() {
         expect(io.existsCalls.last, startsWith('/install/v2'));
         // קובץ כניסה חסר — עדיין לא נבנה WebView.
         expect(find.byType(InAppWebView, skipOffstage: false), findsNothing);
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pump();
-        // כל קובץ חסר נרשם ל-errors.txt (#7339).
         expect(
           printed.where((m) => m.contains('Plugin entrypoint missing')),
-          hasLength(2),
+          [
+            contains(io.existsCalls.first),
+            contains(io.existsCalls.last),
+          ],
         );
       },
     );

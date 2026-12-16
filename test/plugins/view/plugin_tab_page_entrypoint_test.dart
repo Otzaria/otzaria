@@ -749,11 +749,6 @@ void main() {
       await _run(tester, io, (_) async {
         expect(find.byType(InAppWebView), findsNothing);
         expect(find.text('קובץ הפתיחה של התוסף חסר'), findsOneWidget);
-        // הרישום בודק את תיקיית ההתקנה בדיסק האמיתי.
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pump();
       });
     } finally {
       debugPrint = previousPrint;
@@ -761,6 +756,30 @@ void main() {
     expect(
       printed.where((m) => m.contains('Plugin entrypoint missing')),
       hasLength(1),
+    );
+  });
+
+  testWidgets('בדיקת קובץ כניסה שהושלמה אחרי סגירת טאב אינה נרשמת', (
+    tester,
+  ) async {
+    final printed = <String>[];
+    final previousPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+    addTearDown(() => debugPrint = previousPrint);
+
+    final entrypoint = Completer<bool>();
+    final io = _EntryFileSpy('/install/')
+      ..entrypointResults.add(entrypoint.future);
+    await _run(tester, io, (_) async {
+      expect(io.existsCalls, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      entrypoint.complete(false);
+      await tester.pump();
+    });
+
+    expect(
+      printed.where((m) => m.contains('Plugin entrypoint missing')),
+      isEmpty,
     );
   });
 

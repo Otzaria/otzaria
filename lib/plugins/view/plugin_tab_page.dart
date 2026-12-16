@@ -346,12 +346,15 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   }
 
   Future<void> _resolveEntrypointMissing() async {
-    final exists = await File(localHtmlPath).exists();
-    if (!exists && !widget.plugin.isDevelopment) {
-      unawaited(logPluginEntrypointMissing(widget.plugin, localHtmlPath));
+    final plugin = widget.plugin;
+    final entryFile = localHtmlPath;
+    final exists = await File(entryFile).exists();
+    // ריענון פיתוח שהסתיים בינתיים כבר קבע ערך עדכני.
+    if (!mounted || _entrypointMissing != null) return;
+    if (!exists && !plugin.isDevelopment) {
+      unawaited(logPluginEntrypointMissing(plugin, entryFile));
     }
-    // ריענון פיתוח שהסתיים בינתיים כבר קבע ערך עדכני — לא לדרוס בתשובה ישנה.
-    if (mounted) setState(() => _entrypointMissing ??= !exists);
+    setState(() => _entrypointMissing = !exists);
   }
 
   /// מוריד את ה-WebView מהעץ. המופע נשאר רשום, והבא ייווצר במפתח חדש.
