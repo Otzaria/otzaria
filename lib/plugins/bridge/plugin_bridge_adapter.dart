@@ -726,7 +726,9 @@ class PluginBridgeAdapter {
           'semantic',
           'shortcut',
         }.contains(domain) ||
-        (domain == 'library' && rpcAction == 'listAttachedDatabases') ||
+        (domain == 'library' &&
+            (rpcAction == 'listAttachedDatabases' ||
+                rpcAction == 'getBooksPage')) ||
         (domain == 'notifications' && rpcAction != 'showInApp')) {
       return action();
     }
@@ -1731,7 +1733,8 @@ class PluginBridgeAdapter {
     final bookContentClock = action == 'getBookContent'
         ? (Stopwatch()..start())
         : null;
-    final library = await DataRepository.instance.library;
+    final catalog = DataRepository.instance.library;
+    final library = await catalog;
     switch (action) {
       case 'refreshUserBooks':
         return await _refreshUserBooks();
@@ -2123,6 +2126,11 @@ class PluginBridgeAdapter {
               },
           ];
         }
+      case 'getBooksPage':
+        if (!identical(catalog, DataRepository.instance.libraryCacheIdentity)) {
+          throw Exception('error.invalid_params: library catalog changed');
+        }
+        return _getBooksPage(library, args);
       case 'getTree':
         // spec: getTree({ path?, includeBooks? }) -> מבנה עץ הספרייה המלא
         // path אופציונלי: מצמצם את העץ לתת-קטגוריה לפי הנתיב שלה (כמו '/תנך/ראשונים').
@@ -2841,6 +2849,87 @@ class PluginBridgeAdapter {
       visit(root);
     }
     return result;
+  }
+
+  // שומרים רק הפניות למדפים, פעם אחת לכל קטלוג. סמן מצביע ישירות
+  // לספר הבא, בלי לשטח את כל הספרים או לסרוק שוב את המנות הקודמות.
+  static final _bookPageIndexes =
+      Expando<({String revision, List<Category> categories})>();
+
+  Map<String, dynamic> _getBooksPage(
+    Library library,
+    Map<String, dynamic> args,
+  ) {
+    final limit = args['limit'] ?? 200;
+    if (limit is! int || limit < 1 || limit > 500) {
+      throw Exception(
+        'error.invalid_params: limit must be an integer in 1..500',
+      );
+    }
+    final source = args['source'];
+    if (source != null && !PluginBookIdentity.knownSources.contains(source)) {
+      throw Exception('error.invalid_params: unknown book source');
+    }
+    final index = _bookPageIndexes[library] ??= (
+      revision: _randomSuffix(),
+      categories: [library, ...library.getAllCategories()],
+    );
+    final prefix = '${index.revision}:${source ?? '*'}:';
+    var categoryIndex = 0;
+    var bookIndex = 0;
+    final cursor = args['cursor'];
+    if (cursor != null) {
+      if (cursor is! String ||
+          cursor.length > 80 ||
+          !cursor.startsWith(prefix)) {
+        throw Exception('error.invalid_params: invalid or stale cursor');
+      }
+      final parts = cursor.substring(prefix.length).split(':');
+      categoryIndex = int.tryParse(parts.first) ?? -1;
+      bookIndex = int.tryParse(parts.last) ?? -1;
+      if (parts.length != 2 ||
+          cursor != '$prefix$categoryIndex:$bookIndex' ||
+          categoryIndex < 0 ||
+          categoryIndex >= index.categories.length ||
+          bookIndex < 0 ||
+          bookIndex >= index.categories[categoryIndex].books.length) {
+        throw Exception('error.invalid_params: invalid book position');
+      }
+    }
+
+    // גם מנה של מעט ספרים עלולה לכלול שדות ארוכים. משאירים מקום
+    // למעטפת התשובה ולסמן ומודדים את רשומות ה-JSON בבתים.
+    var remaining = 256 * 1024 - 256;
+    final encoder = JsonUtf8Encoder();
+    final books = <Map<String, dynamic>>[];
+    Map<String, dynamic> more() => {
+      'books': books,
+      'nextCursor': '$prefix$categoryIndex:$bookIndex',
+    };
+    for (; categoryIndex < index.categories.length; categoryIndex++) {
+      final category = index.categories[categoryIndex];
+      String? path;
+      for (; bookIndex < category.books.length; bookIndex++) {
+        final book = category.books[bookIndex];
+        if (source != null && PluginBookIdentity.sourceOf(book) != source) {
+          continue;
+        }
+        if (books.length == limit) return more();
+        final entry = _bookToTreeEntry(book);
+        entry['categoryPath'] = path ??= category.path;
+        final bytes = encoder.convert(entry).length + 1;
+        if (bytes > remaining) {
+          if (books.isNotEmpty) return more();
+          throw Exception(
+            'error.payload_too_large: book metadata exceeds page budget',
+          );
+        }
+        remaining -= bytes;
+        books.add(entry);
+      }
+      bookIndex = 0;
+    }
+    return {'books': books, 'nextCursor': null};
   }
 
   /// בונה ייצוג JSON רקורסיבי של קטגוריה כולל תתי-קטגוריות וספרים.
