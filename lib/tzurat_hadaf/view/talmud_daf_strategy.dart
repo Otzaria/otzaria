@@ -74,6 +74,7 @@ import 'package:otzaria/text_book/view/widgets/book_source_banner.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_layout_export.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
@@ -582,8 +583,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     String tractLabel(String tract) => source.integrated == null
         ? tract
         : (jsonDecode(tract) as List)[1] as String;
+    // בקשה לפי שורות נשארת במהדורה הפתוחה; רק בחירת טווח מציעה את כל הקבוצה.
     final pages = job.kind == DafPrintKind.range
-        ? dafPrintEditionPages(source, location.tract)
+        ? dafPrintEditionPages(
+            source,
+            location.tract,
+            wholeGroup: job.lines == null,
+          )
         : job.pages;
     final offset = pages.indexWhere((p) => p.tract == location.tract);
     if (offset < 0 ||
@@ -631,6 +637,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         pages,
         offset + job.current,
         tractLabel: tractLabel,
+        groupTitle: source.presentation(location.tract).group?.title,
         labelForPage: (i) => pages[i].tract == location.tract
             ? map.labelForPage(i - offset)
             : null,
@@ -739,7 +746,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               },
               transformPage: dafPrintTransform(printProfile),
               style: job.style,
+              styleFor: dafPrintStyles(repository, location.tract, job.style),
               layout: layout,
+              firstSide: repository.firstSideOf,
               format: format,
               pageMargin: margin,
               tractLabel: tractLabel,
@@ -1409,12 +1418,16 @@ Link dafTargetLink(DafTextSource target, DafResolvedTarget found) => Link(
   targetFileType: found.book.fileType,
 );
 
-/// עמודי המסכת ולצידה הכרכים הסמוכים באותה מהדורה.
+/// עמודי המסכת ולצידה הכרכים הסמוכים באותה מהדורה, ועם [wholeGroup] כל הכרכים
+/// של הקבוצה שהמהדורה מוצגת בה.
 @visibleForTesting
 List<DafPageRef> dafPrintEditionPages(
   TalmudDafRepository source,
-  String tract,
-) {
+  String tract, {
+  bool wholeGroup = true,
+}) {
+  final group = wholeGroup ? source.groupTracts(tract) : null;
+  if (group != null) return [for (final name in group) ...source.pages(name)];
   final tracts = source.tracts.map((t) => t.name).toList();
   final edition = source.integrated == null
       ? null
@@ -1434,6 +1447,27 @@ List<DafPageRef> dafPrintEditionPages(
   return [
     for (final name in tracts.sublist(first, last + 1)) ...source.pages(name),
   ];
+}
+
+/// הסגנון של כל עמוד בהדפסה: [style] של הכרך הפתוח [tract], ולמהדורה אחרת
+/// בקבוצה אותו סגנון בגופנים שלה.
+@visibleForTesting
+Future<DafStyle> Function(DafPageRef page) dafPrintStyles(
+  TalmudDafRepository source,
+  String tract,
+  DafStyle style,
+) {
+  final edition = fixedPageEditionOf(tract).editionId;
+  final others = <String, Future<DafStyle>>{};
+  return (page) {
+    if (fixedPageEditionOf(page.tract).editionId == edition) {
+      return Future.value(style);
+    }
+    return others[page.tract] ??= () async {
+      final set = await loadTalmudDafFontsFor(source, page.tract);
+      return style.copyWith(fonts: set.fonts, faces: set.faces);
+    }();
+  };
 }
 
 /// ההדפסה עוברת את המרת הטקסט של הקורא (ניקוד, טעמים, פיסוק ושמות הקודש).

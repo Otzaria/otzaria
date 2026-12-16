@@ -52,11 +52,14 @@ class IntegratedPageFixture {
   late final Database db;
 
   /// [requiredRenderer] נכתב ל-`reviewedArtifact.requiredRenderer`; null משמיט אותו.
+  /// [presentation] נכתב כמות שהוא, גם כשהוא פגום; null משמיט אותו.
   void edition(
     String id, {
     Map<String, String>? fonts,
     String? requiredRenderer = '0.9.0',
     int format = 1,
+    String volume = 'הלכות תשובה',
+    Object? presentation,
   }) {
     db.execute('INSERT INTO fixed_page_edition VALUES(?,?,?,?,?,?)', [
       id,
@@ -66,6 +69,7 @@ class IntegratedPageFixture {
         'recipe': {'generator': 'v1', 'fonts': ?fonts},
         'books': [101, 102, 103],
         'reviewedArtifact': {'requiredRenderer': ?requiredRenderer},
+        'presentation': ?presentation,
       }),
       'input-1',
       'input-1',
@@ -77,7 +81,7 @@ class IntegratedPageFixture {
         '${source.$1 * 10}',
       ]);
     }
-    page(edition: id, format: format);
+    page(edition: id, volume: volume, format: format);
   }
 
   /// קובץ גופן של מהדורה, מוצמד ב-`recipe.fonts` כ-`<name>.<extension>`. [sha] מחליף

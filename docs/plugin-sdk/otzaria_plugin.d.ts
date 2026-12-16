@@ -1158,7 +1158,7 @@ export interface FixedPageEntry {
 export interface FixedPageEdition {
   /** מזהה המהדורה במסד; null במסד עמודים עצמאי. */
   id: string | null;
-  /** שם המהדורה; null במסד עמודים עצמאי. */
+  /** שם המהדורה, או שם הקבוצה שהיא מוצגת בה; null במסד עמודים עצמאי. */
   name: string | null;
   volume: string;
   /** גרסת מנוע התצוגה של צורת הדף באוצריא. */

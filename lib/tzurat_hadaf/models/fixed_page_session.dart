@@ -155,11 +155,13 @@ class FixedPageReaderSession {
 
   void goTo(String stem) => _goTo?.call(stem);
   bool step(int direction) {
-    final count = _volume!.pages.length;
+    final volume = _volume!;
+    final count = volume.pages.length;
     final spread = dafSpread(
       _current,
       count,
       _commands.layout,
+      firstSide: volume.source.firstSideOf(volume.tract),
     ).whereType<int>();
     if (direction == 1) {
       if (spread.last == count - 1) return false;

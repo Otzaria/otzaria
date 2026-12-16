@@ -524,6 +524,58 @@ void main() {
     expect(dafPrintSheetHeader([pages[2], pages[3]]), 'א דף ג. – ב דף ב.');
   });
 
+  test('each tractate opens its spreads on its own first side', () {
+    final pages = [
+      DafPageRef('א', 'ב-א'),
+      DafPageRef('א', 'ב-ב'),
+      DafPageRef('א', 'ג-א'),
+      DafPageRef('ב', 'כה-ב'),
+      DafPageRef('ב', 'כו-א'),
+      DafPageRef('ב', 'כו-ב'),
+    ];
+    List<List<int?>> sheets(DafBookLayout layout) => dafPrintSheets(
+      [0, 1, 2, 3, 4, 5],
+      6,
+      layout,
+      pages: pages,
+      firstSide: (tract) =>
+          tract == 'ב' ? DafFirstSide.right : DafFirstSide.left,
+    );
+    expect(sheets(DafBookLayout.cover), [
+      [null, 0],
+      [1, 2],
+      [3, 4],
+      [5, null],
+    ]);
+    expect(sheets(DafBookLayout.pairs), [
+      [0, 1],
+      [2, null],
+      [3, 4],
+      [5, null],
+    ]);
+  });
+
+  testWidgets('each page is printed in the style of its edition', (t) async {
+    await t.runAsync(() async {
+      final page = DafPage.fromJsonBytes(_fixture.readAsBytesSync());
+      final style = await _style();
+      final asked = <String>[];
+      await buildDafPrintPdf(
+        pages: [DafPageRef('א', page.page), DafPageRef('ב', page.page)],
+        selected: [0, 1],
+        loader: (_) async => page,
+        style: style,
+        styleFor: (ref) async {
+          asked.add(ref.tract);
+          return style;
+        },
+        layout: DafBookLayout.single,
+        format: PdfPageFormat.a4,
+      );
+      expect(asked, ['א', 'ב']);
+    });
+  });
+
   test('the PDF cache reuses bytes only while key, source, '
       'protection and library version hold', () async {
     final cache = DafPrintPdfCache();

@@ -28,6 +28,7 @@ import 'package:otzaria/core/focus_repository.dart';
 import '../models/daf_reader_actions.dart';
 import '../repository/daf_divine_names.dart';
 import '../repository/daf_selection_sources.dart';
+import '../repository/fixed_page_layout_export.dart';
 import '../repository/talmud_daf_repository.dart';
 import '../utils/daf_page_text_profile.dart';
 
@@ -430,7 +431,15 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   int? _pendingEdge, _pendingEdgeTarget;
   _Edge? _hoveredEdge;
 
-  List<int?> get _spread => dafSpread(_ready.index, _ready.pages.length, _mode);
+  List<int?> get _spread => _spreadOf(_ready, _ready.index);
+
+  List<int?> _spreadOf(TalmudDafReady state, int page) => dafSpread(
+    page,
+    state.pages.length,
+    _mode,
+    firstSide: state.source.firstSideOf(state.pages[page].tract),
+  );
+
   DafReaderGeometry? get _geometry {
     if (_viewport.isEmpty) return null;
     final pages = _spread
@@ -969,8 +978,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       });
     }
 
-    final previousSpread = dafSpread(previous, state.pages.length, _mode);
-    final targetSpread = dafSpread(state.index, state.pages.length, _mode);
+    final previousSpread = _spreadOf(state, previous);
+    final targetSpread = _spreadOf(state, state.index);
     if (moved &&
         _mode != DafBookLayout.single &&
         !listEquals(previousSpread, targetSpread)) {
@@ -1009,7 +1018,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   List<int?> get _navigationSpread {
     final state = context.read<TalmudDafBloc>().state;
     return state is TalmudDafReady
-        ? dafSpread(state.index, state.pages.length, _mode)
+        ? _spreadOf(state, state.index)
         : _spread;
   }
 
@@ -2270,12 +2279,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   }
 
   String _pageLabel(DafPageRef ref) {
+    final volume = fixedPageEditionOf(ref.tract).volume;
     final mapped = widget.pageLabel?.call(ref);
-    if (mapped != null) return '${ref.tract}, $mapped';
+    if (mapped != null) return '$volume, $mapped';
     final position = TalmudDafPosition.fromStem(ref.page);
-    if (position == null) return '${ref.tract} ${ref.page}';
+    if (position == null) return '$volume ${ref.page}';
     final amud = position.isAmudBet ? 'ב' : 'א';
-    return '${ref.tract}, דף ${toHebrewNumeral(position.daf)} עמוד $amud';
+    return '$volume, דף ${toHebrewNumeral(position.daf)} עמוד $amud';
   }
 
   List<Widget> _buildTurnButtons(BuildContext context) {

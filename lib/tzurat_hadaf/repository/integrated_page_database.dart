@@ -6,6 +6,7 @@ import 'package:otzaria/migration/database/line_content_codec.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
+import '../models/fixed_page_presentation.dart';
 import 'daf_source_coverage.dart';
 import 'talmud_daf_fonts.dart';
 
@@ -16,6 +17,7 @@ typedef IntegratedPageIndex = ({
   Map<String, String> hashes,
   Map<String, DafSquareFace> squareFaces,
   Map<String, String> editionTitles,
+  Map<String, FixedPagePresentation> presentations,
   Map<String, Map<String, IntegratedFontFace>> fonts,
 });
 
@@ -51,11 +53,19 @@ bool _rendererSupported(Row row) => switch (row['renderer']) {
   _ => false,
 };
 
-Set<String> _supportedEditions(Database db) => {
-  for (final row in db.select(
-    'SELECT e.id,$_requiredRenderer FROM fixed_page_edition e WHERE $_readyEdition',
-  ))
-    if (_rendererSupported(row)) row['id'] as String,
+/// המהדורות המוכנות שהמצייר תומך בהן, עם נתוני התצוגה של כל אחת.
+Map<String, FixedPagePresentation> _supportedEditions(Database db) => {
+  for (final row in db.select('''
+    SELECT e.id,$_requiredRenderer,
+      e.recipeJson->'\$.presentation' AS presentation,
+      e.recipeJson->'\$.books' AS books
+    FROM fixed_page_edition e WHERE $_readyEdition
+  '''))
+    if (_rendererSupported(row))
+      row['id'] as String: FixedPagePresentation.parse(
+        row['presentation'] as String?,
+        books: row['books'] as String?,
+      ),
 };
 
 void _requireSupported(Row row) {
@@ -71,7 +81,8 @@ String _pinnedFont(String row) =>
     WHERE p.value=$row.sha256 AND p.key IN ($row.name||'.ttf',$row.name||'.otf'))
 ''';
 
-/// ספרי המקור שמופיעים בעמודי המהדורות המוכנות, כ-(bookId, כותרת).
+/// הספרים שפתיחתם מציעה צורת דף, כ-(bookId, כותרת): ספרי המקור שמופיעים בעמודי
+/// המהדורות המוכנות, ובמהדורה עם `primaryBooks` רק הספרים שבו.
 /// הכיסוי נקרא ב-SQLite בלי לבנות את אינדקס העמודים.
 Set<(int, String)> readIntegratedSourceBooks(String path) {
   final db = sqlite3.open(path, mode: OpenMode.readOnly);
@@ -91,7 +102,7 @@ Set<(int, String)> readIntegratedSourceBooks(String path) {
       FROM json_each(?) s CROSS JOIN fixed_page_edition e ON e.id=s.value
       CROSS JOIN fixed_page_page p ON p.editionId=e.id
     ''';
-    final editions = [jsonEncode(supported.toList())];
+    final editions = [jsonEncode(supported.keys.toList())];
     if (db.select('''
       SELECT 1 $supportedPages
       GROUP BY p.editionId,p.volume
@@ -108,7 +119,8 @@ Set<(int, String)> readIntegratedSourceBooks(String path) {
     const src = r"(CASE e.formatVersion WHEN 2 THEN '$' ELSE '$.source' END)";
     final books = <(int, String)>{};
     for (final row in db.select('''
-      SELECT DISTINCT json_extract(c.value,$src||'.bookId') AS bookId,
+      SELECT DISTINCT e.id AS editionId,
+        json_extract(c.value,$src||'.bookId') AS bookId,
         json_extract(c.value,$src||'.title') AS title,
         CASE
           WHEN c.type<>'object' THEN 1
@@ -130,8 +142,9 @@ Set<(int, String)> readIntegratedSourceBooks(String path) {
       if (row['invalid'] == 1) {
         throw StateError('Invalid fixed-page coverage');
       }
-      if (row['bookId'] != null) {
-        books.add((row['bookId'] as int, row['title'] as String));
+      final bookId = row['bookId'] as int?;
+      if (bookId != null && supported[row['editionId']]!.isPrimary(bookId)) {
+        books.add((bookId, row['title'] as String));
       }
     }
     return books;
@@ -174,10 +187,13 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
     final squareFaces = <String, DafSquareFace>{};
     final supported = _supportedEditions(db);
     final editionTitles = <String, String>{};
+    final presentations = <String, FixedPagePresentation>{};
     for (final row in rows) {
-      if (!supported.contains(row['editionId'])) continue;
+      final presentation = supported[row['editionId']];
+      if (presentation == null) continue;
       final tract = jsonEncode([row['editionId'], row['volume']]);
       editionTitles[tract] = row['title'] as String;
+      presentations[tract] = presentation;
       if (row['frankRuehl'] == 1) {
         squareFaces[tract] = DafSquareFace.frankRuehl;
       }
@@ -190,7 +206,7 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
       hashes[key] = row['payloadSha256'] as String;
       (pages[tract] ??= []).add(DafPageRef(tract, page, row['ordinal'] as int));
     }
-    final editionFonts = _editionFonts(db, supported);
+    final editionFonts = _editionFonts(db, supported.keys.toSet());
     return (
       tracts: [
         for (final entry in pages.entries.indexed)
@@ -201,6 +217,7 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
       hashes: hashes,
       squareFaces: squareFaces,
       editionTitles: editionTitles,
+      presentations: presentations,
       fonts: {
         for (final tract in pages.keys)
           tract: ?editionFonts[(jsonDecode(tract) as List).first],

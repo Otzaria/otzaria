@@ -3085,7 +3085,8 @@ const { data } = await Otzaria.call('reader.getFixedPageInfo');
 
 אינו נכשל כשאין צורת דף: `available` אומר שיש לספר צורת דף, `active` שהיא
 מוצגת, ו-`ready` שהכרך נפתח ושאר המתודות זמינות. `edition.id` ו-`edition.name` הם
-`null` במסד עמודים עצמאי.
+`null` במסד עמודים עצמאי. כשכמה מהדורות מוצגות כאחת, `name` הוא שם הקבוצה ו-`id`
+נשאר מזהה המהדורה שנפתחה.
 
 ### `reader.getFixedPagePages`
 **הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99

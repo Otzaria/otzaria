@@ -26,6 +26,8 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
+import 'package:otzaria/tzurat_hadaf/models/fixed_page_presentation.dart';
 import 'package:otzaria/tzurat_hadaf/models/fixed_page_session.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
@@ -135,8 +137,19 @@ DafSourceCoverage _coverage([DafPage Function(String) build = _page]) =>
         ],
     });
 
-class _PageSource implements TalmudDafPageSource {
-  _PageSource([this.build = _page, this.loadPage, this.stems = _stems]);
+class _PageSource implements TalmudDafPageSource, DafPresentedPages {
+  _PageSource([
+    this.build = _page,
+    this.loadPage,
+    this.stems = _stems,
+    this.side = DafFirstSide.left,
+  ]);
+
+  final DafFirstSide side;
+
+  @override
+  FixedPagePresentation presentation(String tract) =>
+      FixedPagePresentation(firstSide: side);
 
   final DafPage Function(String) build;
   final Future<DafPage> Function(String)? loadPage;
@@ -246,8 +259,9 @@ void main() {
     TextDisplayProfile? Function()? displayProfile,
     Future<DafPage> Function(String)? loadPage,
     List<String> stems = _stems,
+    DafFirstSide side = DafFirstSide.left,
   }) {
-    final source = _PageSource(build, loadPage, stems);
+    final source = _PageSource(build, loadPage, stems, side);
     return FixedPageVolume(
       tract: _tract,
       pages: source.pages(_tract),
@@ -418,6 +432,30 @@ void main() {
       session.reportVisible(first, [first, last]);
       expect(await call('goToFixedPage', {'step': -1}), isFalse);
       expect(await call('goToFixedPage', {'step': 1}), isTrue);
+      expect(navigation, ['next']);
+    });
+
+    test('הצד הראשון של הכרך קובע אם יש כפולה נוספת', () {
+      final reader = DafReaderCommands();
+      readers.add(reader);
+      reader.attachNavigation(
+        first: () {},
+        previous: () {},
+        next: () => navigation.add('next'),
+        last: () {},
+      );
+      reader.report(layout: DafBookLayout.cover, scale: 1);
+      const first = TalmudDafRef(_tract, 'ב-א');
+      for (final (side, moves) in [
+        (DafFirstSide.right, false),
+        (DafFirstSide.left, true),
+      ]) {
+        final session = FixedPageReaderSession(reader)
+          ..attachVolume(volume(side: side), goTo: navigation.add)
+          ..reportVisible(first, [first]);
+        addTearDown(session.dispose);
+        expect(session.step(1), moves, reason: side.name);
+      }
       expect(navigation, ['next']);
     });
 
