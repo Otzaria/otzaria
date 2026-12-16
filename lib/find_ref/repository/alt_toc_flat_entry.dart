@@ -605,7 +605,7 @@ class _GlobalAltTocBook<T> {
     required this.rank,
   }) : normTitle = normalizeForFindRefMatch(title) {
     titleMatch = query.titleMatch(normTitle);
-    prefixOnlyTitleWords = query.prefixOnlyTitleWords(normTitle);
+    wholeTitleWords = query.wholeTitleWords(normTitle);
     hostTitleWords = altTocHostTitleWords(
       query.tokens,
       normTitle.split(' '),
@@ -625,7 +625,7 @@ class _GlobalAltTocBook<T> {
     List<bool> titleWordMatches,
   })
   titleMatch;
-  late final int prefixOnlyTitleWords;
+  late final int wholeTitleWords;
 
   /// [altTocHostTitleWords] של הספר; בדירוג רק מה שהגיע מהן בפועל, כמו ב-`_rankResults`.
   late final Set<String> hostTitleWords;
@@ -646,7 +646,7 @@ class _GlobalAltTocBook<T> {
     exactMatch: titleMatch.exactMatch,
     startsWithMatch: titleMatch.startsWithMatch,
     titleWordMatches: titleMatch.titleWordMatches,
-    prefixOnlyTitleWords: prefixOnlyTitleWords,
+    wholeTitleWords: wholeTitleWords,
     citationMatch: citationMatch,
     bookRank: rank ?? _unrankedBook,
     isOfficial: true,
