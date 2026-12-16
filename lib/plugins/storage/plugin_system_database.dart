@@ -67,6 +67,7 @@ class PluginSystemDatabase {
   Completer<void>? _storageMoveWritesReleased;
 
   String? _dbPath;
+  String? _reopenPath;
   List<(String, List<Object?>)>? _openWriteBatch;
   Future<void>? _writeTail;
   final Set<Future<void>> _pendingReads = {};
@@ -110,24 +111,39 @@ class PluginSystemDatabase {
   Database? get openDatabase => _database;
 
   Future<Database> _initDatabase() async {
-    final dbPath = _dbPath = await AppPaths.resolvePluginsDbPath();
-    return _openInBackground(dbPath);
+    final reopenPath = _reopenPath;
+    final dbPath = _dbPath =
+        reopenPath ?? await AppPaths.resolvePluginsDbPath();
+    return _openInBackground(dbPath, reopening: reopenPath != null);
   }
 
   // הפתיחה הראשונה יוצרת את קובץ ה-shm תחת נעילה גלובלית של SQLite, ובמחשב
   // עמוס זה נמשך שניות (#5763). סטטית כדי לא ללכוד את this.
-  static Future<Database> _openInBackground(String dbPath) =>
-      openSqliteInBackground(() {
-        final db = openWritableDatabase(dbPath, 'PluginSystemDatabase');
-        try {
-          _createSchema(db);
-          ensureSchemaUpgrades(db);
-          return db;
-        } catch (_) {
-          db.close();
-          rethrow;
-        }
-      });
+  static Future<Database> _openInBackground(
+    String dbPath, {
+    required bool reopening,
+  }) => openSqliteInBackground(() {
+    const label = 'PluginSystemDatabase';
+    final db = reopening
+        ? openSecondaryWritableConnection(
+            dbPath,
+            label,
+            mode: OpenMode.readWrite,
+          )
+        : openWritableDatabase(dbPath, label);
+    try {
+      if (reopening) {
+        // SQLite פותח גם קובץ באורך אפס. אמת שהמסד קיים לפני יצירת סכמה.
+        db.select('SELECT 1 FROM plugin_installation LIMIT 0');
+      }
+      _createSchema(db);
+      ensureSchemaUpgrades(db);
+      return db;
+    } catch (_) {
+      db.close();
+      rethrow;
+    }
+  });
 
   /// מופעל במיגרציית השורש לפני טעינת רשימת התוספים. רק נתיבי ההתקנה
   /// והפיתוח משוכתבים; הרשאות, נתוני משתמש ושאר מטא־הנתונים נשמרים.
@@ -801,16 +817,19 @@ class PluginSystemDatabase {
 
   final Set<int> _loggedReadFailures = {};
 
-  /// כשל קריאה (כונן נשלף שנותק, קובץ שלא נקרא) אינו נוגע בקובץ: נרשם
-  /// ל-errors.txt פעם אחת לכל קוד, והחיבור הראשי נזרק כדי שהניסיון הבא ייפתח
-  /// מחדש — ב-Windows ידית לקובץ בכונן שנותק נשארת פסולה גם אחרי שהוא חוזר.
   void _readFailed(SqliteException error, Database? db) {
+    // הכונן עלול עדיין להיות מנותק. נסה את אותו מסד לפני בחירת נתיב מחדש.
+    _reopenPath = _dbPath;
     if (db != null && identical(_database, db)) {
       _database = null;
       _installedPlugins = null;
-      final closing = _closingInBackground = db.closeInIsolate();
+      final closing = _closingInBackground = db.closeInIsolate().catchError(
+        (Object error, StackTrace stack) => debugPrint(
+          'Plugin database close after read failure: $error\n$stack',
+        ),
+      );
       unawaited(
-        closing.catchError((_) {}).whenComplete(() {
+        closing.whenComplete(() {
           if (identical(_closingInBackground, closing)) {
             _closingInBackground = null;
           }
@@ -1858,7 +1877,10 @@ class PluginSystemDatabase {
 
   /// סוגר ומאפס את חיבור ה-DB כדי לאפשר החלפת תיקיית נתונים בזמן ריצה.
   Future<void> close() async {
-    if (_closingInBackground case final closing?) return closing;
+    if (_closingInBackground case final closing?) {
+      _reopenPath = null;
+      return closing;
+    }
     // נעילת החיבור מוקמת רק אחרי שהכתיבות שקדמו לבקשת ההעברה נוקזו.
     while (_storageMoveReleased == null) {
       await _drainWrites();
@@ -1885,6 +1907,7 @@ class PluginSystemDatabase {
     final db = _database;
     _database = null;
     _installedPlugins = null;
+    _reopenPath = null;
     if (db == null) {
       // קריאה שנייה מחכה לסגירה שכבר רצה, כדי שהקובץ ישוחרר כשהיא חוזרת.
       if (_closingInBackground case final closing?) await closing;
@@ -1933,6 +1956,7 @@ class PluginSystemDatabase {
     _database?.close();
     _database = null;
     _installedPlugins = null;
+    _reopenPath = null;
     _loggedReadFailures.clear();
     _opening = null;
     _closingInBackground = null;

@@ -8,6 +8,7 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as p;
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -47,6 +48,8 @@ void main() {
   });
 
   tearDown(() async {
+    await db.close();
+    await ErrorLogFile.flushPending();
     db.resetForTests();
     AppPaths.debugOverrideDataRootPath(null);
     await tempDir.delete(recursive: true);
@@ -152,4 +155,60 @@ void main() {
       expect(db.openDatabase, isNotNull);
     },
   );
+
+  test('ניסיון חוזר מחכה למסד המקורי גם כשהכונן נעלם', () async {
+    final seed = await dbFile();
+    await db.close();
+    final volume = await Directory(p.join(tempDir.path, 'volume')).create();
+    final path = p.join(volume.path, 'plugins_host.db');
+    final database = await seed.rename(path);
+    final contents = await database.readAsBytes();
+    await Settings.setValue(SettingsRepository.keyDatabasesPath, volume.path);
+    await database.writeAsString('not a database', flush: true);
+
+    await expectLater(
+      db.getAllInstalledPlugins(),
+      throwsA(isA<SqliteException>()),
+    );
+    await database.delete();
+
+    // תיקייה לא זמינה, ואחר כך תיקייה זמינה שהמסד טרם חזר אליה.
+    await volume.delete();
+    final obstruction = await File(volume.path).writeAsString('disconnected');
+    await expectLater(
+      db.getAllInstalledPlugins(),
+      throwsA(isA<SqliteException>()),
+    );
+    expect(await seed.exists(), isFalse);
+    await obstruction.delete();
+    await volume.create();
+    await expectLater(
+      db.getAllInstalledPlugins(),
+      throwsA(isA<SqliteException>()),
+    );
+    expect(await database.exists(), isFalse);
+
+    await database.create();
+    await expectLater(
+      db.getAllInstalledPlugins(),
+      throwsA(isA<SqliteException>()),
+    );
+    expect(await database.length(), 0);
+
+    await database.writeAsBytes(contents, flush: true);
+    expect(
+      (await db.getAllInstalledPlugins()).map((plugin) => plugin.pluginId),
+      unorderedEquals(['a', 'b']),
+    );
+
+    await db.lockForStorageMove('move');
+    try {
+      final moved = await volume.rename(p.join(tempDir.path, 'moved'));
+      await Settings.setValue(SettingsRepository.keyDatabasesPath, moved.path);
+    } finally {
+      db.releaseStorageMove('move');
+    }
+    expect(await db.getAllInstalledPlugins(), hasLength(2));
+    expect(await volume.exists(), isFalse);
+  });
 }

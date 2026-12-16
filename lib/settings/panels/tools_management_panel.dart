@@ -319,8 +319,9 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                         ),
                       ],
                     ),
-                    // מסד תוספים שלא נקרא אינו "אין תוספים" (#7338).
-                    if (pluginState case PluginSystemError(:final message))
+                    if (pluginState case PluginSystemError(
+                      message: PluginMessages.pluginDatabaseUnreadable,
+                    ))
                       SettingsCard(
                         cardId: _pluginsCardId,
                         title: context.settingsText('תוספים מותקנים'),
@@ -328,7 +329,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                           OtzariaEmptyState(
                             isCompact: true,
                             icon: FluentIcons.warning_24_regular,
-                            title: message,
+                            title: PluginMessages.pluginDatabaseUnreadable,
                             action: ActionButton.neutral(
                               text: PluginMessages.retry,
                               icon: FluentIcons.arrow_sync_24_regular,

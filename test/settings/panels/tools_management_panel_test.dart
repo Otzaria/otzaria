@@ -268,6 +268,23 @@ void main() {
     },
   );
 
+  testWidgets('other plugin load failures do not show the database card', (
+    tester,
+  ) async {
+    const error = 'Internal plugin load error';
+    final pluginBloc = _FakePluginSystemBloc(
+      const [],
+      initialState: const PluginSystemError(error),
+    );
+    await tester.pumpWidget(
+      _wrap(settingsBloc: _FakeSettingsBloc(), pluginBloc: pluginBloc),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(error), findsNothing);
+    expect(find.text(PluginMessages.retry), findsNothing);
+  });
+
   testWidgets(
     'plugins section shows header and plugin rows when plugins are installed',
     (tester) async {
