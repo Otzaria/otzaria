@@ -291,9 +291,9 @@ void main() {
         );
         addTearDown(bloc.close);
         bloc.add(const AppReportAttachmentsRequested());
-        final form =
-            await bloc.stream.firstWhere((s) => s is AppReportEditing)
-                as AppReportEditing;
+        final form = await bloc.stream.firstWhere(
+          (s) => s is AppReportEditing,
+        ) as AppReportEditing;
         expect(form.diagnostics?['hangDetails'], contains('Android ANR'));
         expect(
           form.diagnostics?['hangDetails'],
