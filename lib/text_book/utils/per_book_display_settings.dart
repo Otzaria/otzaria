@@ -8,6 +8,7 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 /// גודל גופן המפרשים בספר שב-[context]: מה שנשמר לספר, או הכללי (#2306).
 double commentatorsFontSizeOf(BuildContext context, SettingsState settings) =>
@@ -79,6 +80,7 @@ Future<void> savePerBookDisplaySettings(
   if (!settings.enablePerBookSettings) {
     return;
   }
+  final workspaceId = activeWorkspaceIdOf(context);
 
   if (removeNikud != null || removePunctuation != null) {
     await savePerBookDisplayPatch(
@@ -109,7 +111,9 @@ Future<void> savePerBookDisplaySettings(
 
   // עדכון אטומי: ה-load וה-merge מבוצעים בתוך תור הכתיבה כדי למנוע דריסה
   // הדדית עם שמירות מקבילות על אותו קובץ (רוחבי טורים, מפרשים).
-  await TextBookPerBookSettings.mutate(state.book, (existingSettings) {
+  await TextBookPerBookSettings.mutate(state.book, workspaceId: workspaceId, (
+    existingSettings,
+  ) {
     double? newFontSize = existingSettings?.fontSize;
     double? newCommentatorsFontSize = existingSettings?.commentatorsFontSize;
     double? newLineHeight = existingSettings?.lineHeight;
@@ -170,6 +174,7 @@ Future<void> savePerBookDisplayPatch(
     slot: slot,
     patch: patch,
     checkEnabled: false,
+    workspaceId: activeWorkspaceIdOf(context),
   );
 }
 
@@ -183,6 +188,7 @@ Future<void> persistPerBookDisplayPatch({
   required TextDisplaySlot slot,
   required TextDisplayPatch patch,
   bool checkEnabled = true,
+  String? workspaceId,
 }) async {
   final anchorMarkersOnly =
       checkEnabled &&
@@ -193,7 +199,9 @@ Future<void> persistPerBookDisplayPatch({
     if (patch.isEmpty) return;
   }
 
-  await TextBookPerBookSettings.mutate(book, (existingSettings) {
+  await TextBookPerBookSettings.mutate(book, workspaceId: workspaceId, (
+    existingSettings,
+  ) {
     final existingLayer =
         existingSettings?.effectiveDisplayLayer ?? TextDisplayLayer.empty;
     final merged = existingLayer.merged(slot, patch);
@@ -283,12 +291,14 @@ Future<void> clearPerBookCommentaryPosition(Book book) async {
 }
 
 /// מוחק את שכבת התצוגה של הספר (כל החריצים). שאר ההגדרות הפר-ספריות נשמרות.
-Future<void> clearPerBookDisplayLayer(Book book) async {
+Future<void> clearPerBookDisplayLayer(Book book, {String? workspaceId}) async {
   final enabled =
       Settings.getValue<bool>(SettingsRepository.keyEnablePerBookSettings) ??
       false;
   if (!enabled) return;
-  await TextBookPerBookSettings.mutate(book, (existing) {
+  await TextBookPerBookSettings.mutate(book, workspaceId: workspaceId, (
+    existing,
+  ) {
     if (existing == null) return null;
     return _withDisplayFields(
       existing,

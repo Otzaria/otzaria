@@ -70,6 +70,9 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
   /// ה-worker מאחורי הפתיחה שעדיין רצה, ולכן איטיות אינה סיבה לנסות שוב.
   bool _documentOpened = false;
 
+  /// שולחן העבודה הפעיל של החלון; null מפעיל את ההגדרות הגלובליות.
+  final String? workspaceId;
+
   BookOpenAttempt? _openAttempt;
   Object? _loadError;
 
@@ -79,6 +82,7 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     Duration? loadTimeout,
     PdfrxInitializer? pdfrxInit,
     this.zoomAnimator,
+    this.workspaceId,
   }) : pdfController = tab.pdfViewerController,
        _autoRetryDelay = loadTimeout ?? const Duration(seconds: 3),
        _showButtonDelay = loadTimeout ?? const Duration(seconds: 6),
@@ -759,7 +763,10 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     PdfLayoutMode? layoutModeToApply;
 
     if (enablePerBookSettings) {
-      final settings = await PdfBookPerBookSettings.load(current.book);
+      final settings = await PdfBookPerBookSettings.load(
+        current.book,
+        workspaceId: workspaceId,
+      );
       if (settings?.zoom != null) {
         zoomToApply = settings!.zoom;
       }
@@ -857,7 +864,7 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
       layoutMode: current.layoutMode,
     );
 
-    await settings.save(current.book);
+    await settings.save(current.book, workspaceId: workspaceId);
   }
 
   Future<void> _onResetPerBookSettings(
@@ -867,7 +874,7 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     final current = state;
     if (current is! PdfBookLoaded) return;
 
-    await PdfBookPerBookSettings.delete(current.book);
+    await PdfBookPerBookSettings.delete(current.book, workspaceId: workspaceId);
 
     if (pdfController.isReady) {
       pdfController.setZoom(
