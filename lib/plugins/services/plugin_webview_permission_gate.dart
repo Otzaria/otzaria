@@ -42,6 +42,10 @@ class PluginWebViewPermissionGate {
 
   /// התשובה לבקשה של [request], אחרי בדיקת המניפסט וההענקה שנשמרה.
   ///
+  /// [returnFocus] נקרא כשהמשתמש אישר עכשיו בדיאלוג, לפני שההענקה מוחזרת:
+  /// הדיאלוג לקח את הפוקוס מה-WebView, ו-Chromium דוחה בקשה שהמתינה לתשובה
+  /// כשהמסמך אינו ממוקד ("Document is not focused", Windows/WebView2).
+  ///
   /// אינה זורקת: חריגה כאן משאירה את ה-deferral של WebView2 פתוח, כלומר דף
   /// שממתין לתשובה שלא תבוא.
   static Future<PermissionResponse> respond({
@@ -49,6 +53,7 @@ class PluginWebViewPermissionGate {
     required PermissionRequest request,
     required PluginRegistryRepository registry,
     PluginPermissionAsker? askUser,
+    Future<void> Function()? returnFocus,
   }) async {
     try {
       final decision = await _decide(
@@ -58,6 +63,8 @@ class PluginWebViewPermissionGate {
         askUser: askUser,
       );
       if (decision.granted) {
+        // פוקוס הוא נוחות: כשל בו לא יהפוך את האישור לדחייה.
+        if (decision.askedUser) await returnFocus?.call().catchError((_) {});
         return PermissionResponse(
           resources: request.resources,
           action: PermissionResponseAction.GRANT,
@@ -85,6 +92,7 @@ class PluginWebViewPermissionGate {
     // בקשה בלי משאבים אינה "הכול מותר" אלא בקשה שאין מה לאשר בה.
     if (resources.isEmpty) return const _Decision.denied(null);
 
+    var askedUser = false;
     for (final resource in resources) {
       final permission = requiredPermissionFor(resource);
       if (permission == null) return _Decision.denied(resource.toValue());
@@ -96,11 +104,12 @@ class PluginWebViewPermissionGate {
       if (stored == null &&
           askUser != null &&
           await _askOnce(plugin, permission, registry, askUser)) {
+        askedUser = true;
         continue;
       }
       return _Decision.denied(permission);
     }
-    return const _Decision.granted();
+    return _Decision.granted(askedUser: askedUser);
   }
 
   /// שואל פעם אחת בסשן על הרשאת פעולה שטרם הוחלט עליה; אישור נשמר כהענקה.
@@ -195,7 +204,14 @@ class _Decision {
   /// ההרשאה שחסרה, או `null` כשהיכולת עצמה אינה ממופה.
   final String? missingPermission;
 
-  const _Decision.granted() : granted = true, missingPermission = null;
+  /// ההענקה ניתנה עכשיו בדיאלוג, ולא מהחלטה שמורה.
+  final bool askedUser;
 
-  const _Decision.denied(this.missingPermission) : granted = false;
+  const _Decision.granted({required this.askedUser})
+    : granted = true,
+      missingPermission = null;
+
+  const _Decision.denied(this.missingPermission)
+    : granted = false,
+      askedUser = false;
 }

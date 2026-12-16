@@ -890,6 +890,11 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
             registry: pluginRegistryRepository,
             askUser: (plugin, permission) =>
                 askPluginRuntimePermission(dialogContext, plugin, permission),
+            returnFocus: () =>
+                PluginRuntimeDispatcher.instance.requestKeyboardFocus(
+                  widget.plugin.pluginId,
+                  instanceId: widget.instanceId,
+                ),
           ),
       // WebView2 מריץ otzaria:// דרך מטפל הפרוטוקול של המערכת אם האירוע אינו
       // מבוטל — עקיפה של המדיניות כאן. הביטול הוא רשת ביטחון בלבד: ההחלטה
