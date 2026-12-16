@@ -23,7 +23,11 @@ import 'package:path/path.dart' as p;
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/empty_library/services/archive_size_probe.dart';
 import 'package:otzaria/empty_library/services/library_space_estimate.dart'
-    show estimatedDatabaseExtractedSize, isSameVolume, withSafetyMargin;
+    show
+        estimatedDatabaseExtractedSize,
+        exceedsFat32FileLimit,
+        isSameVolume,
+        withSafetyMargin;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     hide StreamingPatchDownloader;
 
@@ -111,6 +115,16 @@ typedef FullDbExtractor = Future<void> Function(
   bool Function()? isCancelled,
   void Function(double progress)? onProgress,
 });
+
+/// כונן הספרייה מפורמט ב-FAT32 ואינו יכול להחזיק את קובץ הספרייה המעודכן
+/// (#7057) — נבדק לפני תחילת ההורדה. אין זה חוסר מקום: פינוי מקום לא יעזור.
+class LibraryUpdateFileSizeLimitException implements Exception {
+  final String message;
+  const LibraryUpdateFileSizeLimitException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 /// אין מספיק מקום פנוי בדיסק לעדכון (הורדה מלאה או צעד דלתא) — נבדק לפני
 /// תחילת ההורדה.
@@ -484,6 +498,11 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     if (_hasWindowsReadOnlyAttribute(dbPath)) {
       throw LibraryUpdateReadOnlyException(p.dirname(dbPath));
     }
+    // ה-patch משנה או מוסיף לכל היותר את דפיו, ולכן זה חסם עליון לגודל המסד.
+    await _ensureVolumeHoldsDatabase(
+      p.dirname(dbPath),
+      (await _fileSizeOrNull(dbPath) ?? 0) + plan.deltaUncompressedBytes,
+    );
     // סך-הבתים של ה-hash מהריצה הקודמת — total מדויק למד ההתקדמות (גודל
     // הקובץ הוא הערכת-יתר של ~25%). בריצה הראשונה נופלים לגודל הקובץ.
     final hintFile = File(p.join(cacheDir.path, 'verify_total_bytes.txt'));
@@ -1212,6 +1231,8 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     final extractedDbSize = withSafetyMargin(
       estimatedDatabaseExtractedSize(asset.size, firstFrameSize: frameSize),
     );
+    // גודל ה-frame הוא גודל המסד המחולץ; בלעדיו אין הוכחה לחריגה.
+    await _ensureVolumeHoldsDatabase(p.dirname(dbPath), frameSize);
     await ensureDiskSpaceForFullDownload(
       archivePath: archivePath,
       extractedDbSize: extractedDbSize,
@@ -1366,6 +1387,20 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     _deleteQuietly(dbPath);
     _deleteQuietly('$dbPath-wal');
     _deleteQuietly('$dbPath-shm');
+  }
+
+  /// זורק [LibraryUpdateFileSizeLimitException] כשכונן הספרייה מפורמט ב-FAT32
+  /// ו-[dbBytes] חורג מגודל הקובץ המרבי שלו: העדכון היה נקטע באמצע הכתיבה
+  /// ומשאיר journal שמתגלגל בכל הפעלה (#7057).
+  Future<void> _ensureVolumeHoldsDatabase(String dbDir, int? dbBytes) async {
+    if (!exceedsFat32FileLimit(dbBytes)) return;
+    if ((await diskSpaceProvider(dbDir)).supportsLargeFiles) return;
+    throw LibraryUpdateFileSizeLimitException(
+      'כונן הספרייה מפורמט ב-FAT32, שאינו תומך בקבצים מעל 4GB, '
+      'וקובץ הספרייה המעודכן (~${(dbBytes! / (1 << 30)).toStringAsFixed(1)}GB) '
+      'גדול מכך.\n'
+      'יש להעביר את הספרייה לכונן NTFS או exFAT.',
+    );
   }
 
   /// זורק [LibraryUpdateDiskSpaceException] אם אין מקום להורדה ולחילוץ.
