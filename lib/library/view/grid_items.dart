@@ -1765,13 +1765,16 @@ class LibraryRowLinks extends StatelessWidget {
   Widget build(BuildContext context) {
     if (links.isEmpty) return const SizedBox.shrink();
     final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
-    final painter = TextPainter(
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    );
+    final painter = links.length > 1
+        ? TextPainter(
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )
+        : null;
 
     double measure(String text) {
+      if (painter == null) return 0;
       painter
         ..text = TextSpan(text: text, style: effectiveStyle)
         ..layout();
@@ -1780,13 +1783,15 @@ class LibraryRowLinks extends StatelessWidget {
 
     final widths = [for (final (text, _) in links) measure(text)];
     // הרוחב שהטקסט שנקטע צריך לפחות: האות הראשונה ושלוש הנקודות.
-    final minWidths = [
-      for (final (text, _) in links)
-        min(measure(text), measure('${text.characters.take(1)}…')),
-    ];
+    final minWidths = links.length > 1
+        ? [
+            for (var i = 0; i < links.length; i++)
+              min(widths[i], measure('${links[i].$1.characters.take(1)}…')),
+          ]
+        : const <double>[];
     final mayWrap = maxLines > 1 && links.length > 1;
     final separatorWidth = measure(', ');
-    painter.dispose();
+    painter?.dispose();
 
     // קישורים שנכנסים בשורה נשארים שלמים. מהקישור שבו נגמר המקום והלאה
     // מוצג טקסט אחד שנקטע בסופו, כך שהנתיב נראה כמו טקסט רגיל שנקטע, ולא
