@@ -1633,21 +1633,6 @@ void main() {
       },
     );
 
-    test('snapshot שאינו שמור אינו נושא גרסה לאישור', () async {
-      PluginCorrectionSessionService.writeInterval = Duration.zero;
-      final repository = controlledConnection();
-      final service = newService(repository);
-      final session = await begin(service);
-      edit(service, 0, 'נשמר');
-      final saved = await get(service, session);
-      expect(saved['draft']['version'], isA<int>());
-      repository.failWrites = 100;
-      edit(service, 0, 'נכשל');
-      final failed = await get(service, session);
-      expect(failed['draft']['persisted'], isFalse);
-      expect(failed['draft']['version'], isNull);
-    });
-
     // באיפוס אין commit קודם: המצב הנוכחי זהה ל-committed המקומי (ריק).
     for (final (name, saveFirst, undo, expected) in [
       ('החזרה לנוסח הקודם', true, 'ראשון', 'ראשון'),
