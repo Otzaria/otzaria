@@ -1338,7 +1338,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         _finish(mouse: true);
       }
     }
-    if (_mousePointer == e.pointer) _finish(mouse: true);
+    if (_mousePointer == e.pointer) {
+      _finish(mouse: true, tap: e is! PointerCancelEvent);
+    }
   }
 
   /// אחרי גרירה בעכבר לא נפתח תפריט, כמו בקורא הרגיל; לחיצה ימנית פותחת.
@@ -1492,7 +1494,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
   }
 
-  void _finish({bool mouse = false}) {
+  /// [tap] — false כשהמחווה בוטלה: היא אינה לחיצה.
+  void _finish({bool mouse = false, bool tap = true}) {
     _edgeTimer?.cancel();
     _cancelPendingEdge();
     _dragging = false;
@@ -1500,7 +1503,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (mounted) setState(() {});
     final point = _dragGlobal;
     if (point != null) _showCopyMenu(point, mouse: mouse);
-    if (selection.hasSelection) return;
+    if (!tap) _tapTarget = null;
+    if (!tap || selection.hasSelection) return;
     if (selection.anchor != null || _tapTarget != null) _reportTap();
   }
 

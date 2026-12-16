@@ -256,6 +256,20 @@ void main() {
       expect(targets, ['פסחים']);
     });
 
+    testWidgets('לחיצת עכבר שבוטלה אינה פותחת', (t) async {
+      final point = await open(t);
+      final press = await t.startGesture(
+        point(0, 8),
+        kind: PointerDeviceKind.mouse,
+      );
+      await press.cancel();
+      await settle(t);
+      expect(targets, isEmpty);
+      expect(segments, isEmpty);
+      await tapAt(t, point(0, 8));
+      expect(targets, ['פסחים']);
+    });
+
     testWidgets('בלי מטפל ביעד, הלחיצה בוחרת קטע כמו היום', (t) async {
       final point = await open(t, handler: false);
       await t.tapAt(point(0, 8), kind: PointerDeviceKind.mouse);

@@ -186,6 +186,7 @@ const _invalidCoverage = 'Invalid fixed-page coverage';
 /// ספרי הכיסוי של מהדורה אחת, וסימון של רשומה פגומה. `typeof` פוסל מספר שלם שחורג
 /// מ-64 ביט: `json_type` שלו `integer`, אבל ערכו, כמו ב-Dart, מספר עשרוני.
 /// בפורמט 2 כל רשומה היא המקור עצמו, ובפורמט 1 המקור הוא `source` של ריצה.
+/// שדות נקראים רק מאובייקט: חילוץ ממחרוזת שאינה JSON מכשיל את השאילתה.
 String _sourceBooksQuery(int format) {
   final src = format == 2 ? r'$' : r'$.source';
   final run = format == 2
@@ -195,9 +196,10 @@ String _sourceBooksQuery(int format) {
           OR json_type(c.value,'$.run') IS NOT 'integer'
           OR json_type(c.value,'$.textSha256') IS NOT 'text' THEN 1
         WHEN COALESCE(json_type(c.value,'$.source'),'null')='null' THEN 0''';
+  const record = "CASE WHEN c.type='object' THEN c.value END";
   return '''
-    SELECT DISTINCT json_extract(c.value,'$src.bookId') AS bookId,
-      json_extract(c.value,'$src.title') AS title,
+    SELECT DISTINCT json_extract($record,'$src.bookId') AS bookId,
+      json_extract($record,'$src.title') AS title,
       CASE
         WHEN c.type<>'object' THEN 1$run
         ELSE json_type(c.value,'$src.bookId') IS NOT 'integer'

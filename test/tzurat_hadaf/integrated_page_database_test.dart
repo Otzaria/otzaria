@@ -440,6 +440,9 @@ void main() {
           '[null]',
           '[[]]',
           '[{}]',
+          // מחרוזת שאינה JSON אינה מפילה את השאילתה.
+          '["x"]',
+          '[""]',
         ]) {
           store(raw);
           expectOnlyBrokenHidden(raw);
