@@ -440,12 +440,32 @@ String injectLinkAnchorMarkers({
   // אחר-כך לפי אופסטים גלויים, שהתגים שנוספו לא משנים. טווחים חופפים:
   // wrapHtmlRanges שומר את הראשון ומדלג על החופף לו — ויתור מכוון על
   // הדגשה כפולה כדי לא לייצר HTML מוצלב.
+  _movePointsOntoNextWord(rawLine, points);
   final wrappedRanges = splitRangesAtPointMarkers && lineIndex != null
       ? _splitRangesAtPointMarkers(rawLine, ranges, points)
       : ranges;
   final wrapped = wrapHtmlRanges(rawLine, wrappedRanges);
   final decorated = decorateBeforePointMarkers?.call(wrapped) ?? wrapped;
   return _injectAtVisibleOffsets(decorated, points);
+}
+
+/// ציון שהעוגן שלו נופל על הרווח שבין שתי מילים עובר לתחילת המילה שאחריו:
+/// הציון מתייחס למילה שאחריו (#4394, Bshlomecha), ורווח הטקסט נשאר לפני
+/// הציון — כמו בעוגן הרגיל, שבמסד הוא לרוב תחילת המילה.
+void _movePointsOntoNextWord(String rawLine, List<_PointMarker> points) {
+  if (points.isEmpty) return;
+  final chars = _VisibleChars.forOffsets(rawLine, {
+    for (final point in points) ...[point.at, point.at + 1],
+  });
+  bool isSpace(int offset) => _isSpaceAt(rawLine, chars.rawStart(offset));
+  bool exists(int offset) => chars.rawStart(offset) < rawLine.length;
+  for (var i = 0; i < points.length; i++) {
+    final point = points[i];
+    if (!exists(point.at + 1) || !isSpace(point.at) || isSpace(point.at + 1)) {
+      continue;
+    }
+    points[i] = (at: point.at + 1, order: point.order, html: point.html);
+  }
 }
 
 List<HtmlWrapRange> _splitRangesAtPointMarkers(

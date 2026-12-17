@@ -445,12 +445,15 @@ void main() {
             styles: {'מפרש': index},
           );
           await _pumpSmart(tester, raw);
-          // העוגן (7) אחרי "בראשית ": רווח רגיל אחרי הציון (#4394, סבב 4),
-          // ושני המסלולים שומרים אותו.
+          // העוגן (7) אחרי "בראשית ": רווח שאינו נשבר אחרי הציון (#4394,
+          // הערה א של Bshlomecha), ושני המסלולים שומרים אותו.
           final letter = linkAnchorMarkerText('א', index).trim();
           expect(
             _plainText(tester),
-            contains('בראשית ${letter.trim()} ברא'),
+            contains(
+              'בראשית $letter$kLinkAnchorTrailingGap'
+              'ברא',
+            ),
             reason: 'וריאנט $index',
           );
           final html = _widgetStyle(tester, letter);

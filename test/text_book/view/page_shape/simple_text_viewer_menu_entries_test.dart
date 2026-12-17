@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
@@ -109,8 +110,14 @@ void main() {
           .singleWhere(
             (text) => text.contains(content[selectLine].split(' ').first),
           );
-      // הציון בסוגריים, ברווח רגיל משני צדיו (#4394).
-      expect(renderedText, contains('בראשית (ז) ברא'));
+      // הציון בסוגריים; לפניו רווח רגיל ואחריו רווח שאינו נשבר (#4394).
+      expect(
+        renderedText,
+        contains(
+          'בראשית (ז)$kLinkAnchorTrailingGap'
+          'ברא',
+        ),
+      );
       tester
           .widget<SelectableRegion>(find.bySubtype<SelectableRegion>())
           .onSelectionChanged!(SelectedContent(plainText: renderedText));
