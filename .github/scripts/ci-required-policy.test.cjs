@@ -50,7 +50,7 @@ const flutterOpen = (overrides = {}) => run('flutter_tests.yml', [
 const SECRET_SCAN = 'no private keys in the tree or in the pull request history';
 const signingGuard = (overrides = {}) => run('signing_guard.yml', [['gate / run-ci label', 'success'],
   [SECRET_SCAN, overrides.secrets ?? 'success'], ['policy, keyring and key expiry', overrides.policy ?? 'skipped'],
-  ['unit tests (${{ matrix.os }})', overrides.unit ?? 'skipped']]);
+  ['unit tests (ubuntu-latest)', overrides.unit ?? 'skipped'], ['unit tests (${{ matrix.os }})', overrides.unit ?? 'skipped']]);
 const guards = (overrides = {}) => [
   run('lockfile_guard.yml', [['hosted package metadata is coherent', 'success'], ['pubspec.lock changes', overrides.lockfile ?? 'success']]),
   run('goldens_guard.yml', [['Golden image changes', overrides.goldens ?? 'success']]),
@@ -476,8 +476,12 @@ test('the jobs of the real workflows: Analyze and the private-key scan do not wa
   assert.deepEqual([tests.gated, tests.matrixSize, tests.name], [true, 5, 'Test (shard ${{ matrix.shard }}/5)']);
   const signing = byFile('signing_guard.yml').jobs;
   assert.equal(signing.find(job => job.id === 'secrets').gated, false);
-  assert.equal(signing.find(job => job.id === 'policy').gated, true);
-  assert.equal(signing.find(job => job.id === 'tests').matrixSize, 3);
+  // The policy job and the Ubuntu unit tests run for every signing change, without run-ci; only the
+  // Windows and macOS legs wait for the gate.
+  assert.equal(signing.find(job => job.id === 'policy').gated, false);
+  assert.equal(signing.find(job => job.id === 'tests').gated, false);
+  const otherOs = signing.find(job => job.id === 'tests_other_os');
+  assert.deepEqual([otherOs.gated, otherOs.matrixSize], [true, 2]);
 });
 
 // Before: Signing Guard counted as a gated workflow, so a PR passed without its secret scan.
@@ -522,6 +526,47 @@ test('a signing change passes with run-ci once Signing Guard, its smoke workflow
   const skippedPolicy = decide({ files: changed, labels: ['run-ci'], runs: [flutterOpen(), ...guards(), ...smokeRuns()] });
   assert.equal(skippedPolicy.state, 'pending');
   assert.match(skippedPolicy.description, /policy, keyring and key expiry did not run/);
+});
+
+// Since dev moved, Signing Guard's policy job and its Ubuntu unit tests run for every signing change without run-ci
+// (they need only the scan); the Windows and macOS legs still wait for the gate.
+const signingRows = result => result.rows.filter(row => row.workflow === 'Signing Guard');
+const signingRun = (overrides = {}) => run('signing_guard.yml', [['gate / run-ci label', 'success'], [SECRET_SCAN, 'success'],
+  ['policy, keyring and key expiry', overrides.policy ?? 'success'], ['unit tests (ubuntu-latest)', overrides.ubuntu ?? 'success'],
+  ['unit tests (windows-latest)', overrides.windows ?? 'skipped'], ['unit tests (macos-latest)', overrides.macos ?? 'skipped']]);
+
+test('the policy job and the Ubuntu unit tests of Signing Guard are required for a signing change without run-ci', () => {
+  const changed = files('tool/signing/common/secret_guard.py');
+  const common = [flutterTestsOnly(), ...guards().slice(0, 3), ...smokeRuns()];
+  const skipped = decide({ files: changed, runs: [...common, signingRun({ policy: 'skipped', ubuntu: 'skipped' })] });
+  assert.equal(skipped.state, 'pending');
+  assert.match(skipped.description, /policy, keyring and key expiry did not run/);
+  assert.doesNotMatch(skipped.description, /add run-ci/);
+  const noLabel = decide({ files: changed, runs: [...common, signingRun()] });
+  assert.equal(noLabel.state, 'pending');
+  assert.match(noLabel.description, /add run-ci/);
+  assert.deepEqual(signingRows(noLabel).map(row => [row.label, row.state]),
+    [[SECRET_SCAN, 'success'], ['policy, keyring and key expiry', 'success'], ['unit tests (ubuntu-latest)', 'success'], ['Signing Guard', 'pending']]);
+  const red = decide({ files: changed, runs: [...common, signingRun({ policy: 'failure' })] });
+  assert.equal(red.state, 'failure');
+  assert.match(red.description, /policy, keyring and key expiry/);
+});
+
+test('a cancelled macOS leg is not made up for by the Ubuntu leg of Signing Guard', () => {
+  const changed = files('tool/signing/common/secret_guard.py');
+  const result = decide({ files: changed, labels: ['run-ci'], runs: [flutterOpen(), ...guards().slice(0, 3),
+    signingRun({ windows: 'success', macos: 'cancelled' }), ...smokeRuns()] });
+  assert.equal(result.state, 'pending');
+  const complete = decide({ files: changed, labels: ['run-ci'], runs: [flutterOpen(), ...guards().slice(0, 3),
+    signingRun({ windows: 'success', macos: 'success' }), ...smokeRuns()] });
+  assert.equal(complete.state, 'success', complete.description);
+});
+
+test('release and version tooling is a signing change, like in Signing Guard', () => {
+  for (const filename of ['tool/release/merge_version_bump.py', 'tool/version/version.json', '.github/workflows/deploy-google-play.yml',
+    '.github/workflows/library-release-sync.yml', '.github/workflows/signing_update_e2e.yml', '.github/actions/setup-flutter/action.yml']) {
+    assert.equal(classifyChange({ files: files(filename), filesComplete: true }).signing, true, filename);
+  }
 });
 
 test('signing documentation is not "documentation only"', () => {

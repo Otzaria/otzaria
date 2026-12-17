@@ -34,10 +34,12 @@ const PASSED = new Set(['success']);
 const TEST_JOB_ID = 'test';
 const SIGNING_GUARD = '.github/workflows/signing_guard.yml';
 // Signing Guard runs its policy and unit-test jobs only for these changes (the "Detect
-// signing changes" step of signing_guard.yml); then they are required, all of them.
-const SIGNING_PATHS = ['tool/signing/**', 'docs/security/**', 'CODE_SIGNING_POLICY.md',
-  '.github/workflows/build-and-announce.yml', '.github/actions/attest-release-record/**', 'lib/update/signature/**',
-  '.github/workflows/signing_guard.yml', '.github/workflows/signing_key_expiry.yml', '.github/workflows/ci_gate.yml'];
+// signing changes" step of signing_guard.yml, which a test compares with this list); then
+// they are required, all of them.
+const SIGNING_PATHS = ['tool/signing/**', 'tool/release/**', 'tool/version/**', 'docs/security/**', 'CODE_SIGNING_POLICY.md',
+  'lib/update/signature/**', '.github/workflows/build-and-announce.yml', '.github/workflows/deploy-*.yml',
+  '.github/workflows/library-release-sync.yml', '.github/workflows/signing_*.yml', '.github/workflows/ci_gate.yml',
+  '.github/actions/**'];
 // Changes the unit tests cannot affect, either because they are not code or because a
 // workflow with its own paths filter (or CI Automation Tests) checks them.
 const INERT_PATHS = ['**/*.arb', 'assets/icon/**', 'assets/logos/**', 'assets/logo_books/**', '.github/**', 'installer/**',
@@ -195,7 +197,12 @@ function parseJobs(lines) {
       calls: prop('uses') ? unquote(prop('uses')[1]) : null,
       matrixSize: size,
     };
-  });
+  }).map((job, _, all) => ({
+    ...job,
+    // The name of a matrix job ("unit tests (${{ matrix.os }})") also matches the fixed name of a sibling
+    // ("unit tests (ubuntu-latest)"); that job's result must not count as one of the matrix legs.
+    exclude: job.name.includes('${{') ? all.map(other => other.name).filter(name => name !== job.name && !name.includes('${{')) : [],
+  }));
   const gate = new Set(jobs.filter(job => /(^|\/)ci_gate\.yml$/.test(job.calls ?? '')).map(job => job.id));
   let grew = true;
   while (grew) {
@@ -271,7 +278,7 @@ function extendedReason(change) {
 
 // The jobs of a gated workflow that wait for the gate, as groups of check runs.
 const gatedJobs = workflow => workflow.jobs.filter(job => job.gated).map(job =>
-  ({ name: displayName(job.name), pattern: jobNamePattern(job.name), expected: job.matrixSize }));
+  ({ name: displayName(job.name), pattern: jobNamePattern(job.name), exclude: job.exclude, expected: job.matrixSize }));
 
 // The checks this PR must pass. kind:
 //   job      - this job of the workflow must pass (Analyze, CI result, the unit tests);
@@ -292,7 +299,7 @@ function requiredChecks({ workflows, baseRef, files = [], filesComplete = false,
     const everyPr = workflow.gated && workflow.file !== FLUTTER_TESTS
       ? workflow.jobs.filter(job => !job.gated && !job.isGate && !job.needs.length) : [];
     for (const job of everyPr) {
-      required.push({ ...base, kind: 'job', job: displayName(job.name), pattern: jobNamePattern(job.name), expected: job.matrixSize, reason: 'runs on every PR' });
+      required.push({ ...base, kind: 'job', job: displayName(job.name), pattern: jobNamePattern(job.name), exclude: job.exclude, expected: job.matrixSize, reason: 'runs on every PR' });
     }
     if (workflow.file === FLUTTER_TESTS) {
       if (!change.docsOnly) required.push({ ...base, kind: 'job', job: ANALYZE, reason: 'runs on every PR' });
@@ -300,7 +307,7 @@ function requiredChecks({ workflows, baseRef, files = [], filesComplete = false,
       if (change.extended) {
         required.push({ ...base, kind: 'job', job: RESULT_JOB, extended: true, needsLabel: true, explain: !change.runCi, reason: extendedReason(change) });
       } else if (change.functional && tests) {
-        required.push({ ...base, kind: 'job', job: displayName(tests.name), pattern: jobNamePattern(tests.name), expected: tests.matrixSize,
+        required.push({ ...base, kind: 'job', job: displayName(tests.name), pattern: jobNamePattern(tests.name), exclude: tests.exclude, expected: tests.matrixSize,
           needsLabel: true, explain: true, reason: 'the change can affect the unit tests' });
       } else if (change.functional) {
         // The workflow no longer has the job this policy knows: fall back to the whole suite.
@@ -309,8 +316,14 @@ function requiredChecks({ workflows, baseRef, files = [], filesComplete = false,
     } else if (!workflow.gated) {
       required.push({ ...base, kind: 'workflow', reason: workflow.pullRequest.paths ? 'its paths changed' : 'runs on every PR' });
     } else if (workflow.file === SIGNING_GUARD) {
-      // Its policy and unit-test jobs run only for signing changes; then all of them must pass.
+      // Its policy and unit-test jobs run only for signing changes; then all of them must pass. The jobs that wait
+      // only for the private-key scan (policy, Ubuntu unit tests) run without run-ci; the Windows and macOS legs
+      // wait for the gate.
       if (change.signing) {
+        for (const job of workflow.jobs.filter(job => !job.gated && !job.isGate && job.needs.length)) {
+          required.push({ ...base, kind: 'job', job: displayName(job.name), pattern: jobNamePattern(job.name), exclude: job.exclude,
+            expected: job.matrixSize, reason: 'changes signing files' });
+        }
         required.push({ ...base, kind: 'extended', strict: true, jobs: gatedJobs(workflow), extended: true, needsLabel: true,
           explain: !change.runCi, reason: 'changes signing files' });
       }
@@ -373,8 +386,8 @@ function workflowHistory(runs, checks) {
 // A group of check runs (one job, or the legs of a matrix) against what it takes to pass:
 // no leg failed or still runs, and `expected` legs succeeded. A leg that was skipped
 // (a closed gate leaves the unresolved matrix name behind) neither passes nor fails.
-function groupState(entry, { pattern, expected = 1 }) {
-  const legs = [...entry.outcomes.values()].filter(outcome => pattern.test(outcome.name));
+function groupState(entry, { pattern, exclude = [], expected = 1 }) {
+  const legs = [...entry.outcomes.values()].filter(outcome => pattern.test(outcome.name) && !exclude.includes(outcome.name));
   if (legs.some(leg => leg.state === 'failure')) return { state: 'failure' };
   if (legs.some(leg => leg.state === 'running')) return { state: 'running' };
   if (legs.filter(leg => leg.state === 'success').length >= expected) return { state: 'success' };
