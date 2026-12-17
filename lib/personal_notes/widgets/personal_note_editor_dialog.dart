@@ -117,6 +117,8 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
     if ((current.content == _initialResult.content &&
             listEquals(current.tags, _initialResult.tags)) ||
         current.contentPlain.trim().isEmpty) {
+      // עריכה שהועברה מהכרטיס שמרה טיוטה; כמו בכרטיס, אין מה לשמור ממנה.
+      if (widget.savedResult != null) await _clearDraftIfPossible();
       return true;
     }
 
