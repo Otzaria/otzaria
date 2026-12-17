@@ -73,6 +73,7 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
   bool _draftOperation = false;
   bool _draftLoadFailed = false;
   String _reportId = AppReport.generateReportId();
+  String? _libraryVersion;
   AppReportDeliveryResult? _delivered;
   AppReportDraft? _restoredDraft;
   Future<void> _draftWrite = Future.value();
@@ -116,6 +117,10 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
         : await AppReportMinidump.fromFile(dumpFile);
     final draft = await _loadDraft();
     _restoredDraft = draft;
+    // מהאיסוף הטרי: טיוטה משוחזרת שומרת אבחון מזמן שמירתה, או בלי אבחון.
+    _libraryVersion =
+        AppReportCollector.libraryVersionOf(attachments?.diagnostics) ??
+        AppReportCollector.libraryVersionOf(draft?.diagnostics);
     _reportId = draft?.reportId ?? _reportId;
     final errorLog = draft != null ? draft.errorLog : attachments?.errorLog;
     final prepared = await _prepareAttachments(
@@ -593,6 +598,7 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
       platform: AppReport.currentPlatform(),
       osVersion: AppReportCollector.osVersion(),
       arch: AppReportCollector.detectArch(),
+      libraryVersion: _libraryVersion,
       signature: _restoredDraft?.signature ?? signature,
       createdAt: _clock(),
       diagnostics: form.includeDiagnostics ? form.diagnostics : null,
