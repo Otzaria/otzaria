@@ -14,8 +14,6 @@
 // )
 // ```
 
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -125,14 +123,15 @@ class NavRailItem extends StatelessWidget {
 
     // טולטיפ שחוזר על התווית שמתחת לאייקון מיותר.
     if (!tooltipRepeatsLabel(tooltip, label)) {
-      final rtl = Directionality.of(context) == TextDirection.rtl;
       iconWidget = Tooltip(
         message: tooltip!,
-        // ליד הסרגל, בצד התוכן ובגובה הכפתור: מעליו או מתחתיו הבלון הסתיר את
-        // הפריט השכן (#7333), ועליו — הסמן הסתיר את הקיצור (#7727). מעל תוסף
-        // במצב HWND חלון התוסף נחתך סביב הבלון (Otzaria/flutter_inappwebview#81).
-        positionDelegate: (position) =>
-            _besideRailPosition(position, railWidth: railWidth, rtl: rtl),
+        // מעל הכפתור, כמקובל (ובראש החלון — מתחתיו): לא עליו, שם הסמן מסתיר
+        // את הקיצור (#7727). בשורה אחת, צמוד לכפתור (חצי האייקון + 8), הוא
+        // מכסה רק את התווית של הפריט שמעל ולא את האייקון שלו (#7333). מעל
+        // תוסף במצב HWND חלון התוסף נחתך סביב הבלון
+        // (Otzaria/flutter_inappwebview#81).
+        preferBelow: false,
+        verticalOffset: AppTokens.spaceSMD + AppTokens.spaceSM,
         child: iconWidget,
       );
     }
@@ -230,23 +229,4 @@ class NavRailItem extends StatelessWidget {
       color: color,
     );
   }
-}
-
-/// ממקם את הטולטיפ מחוץ לסרגל, בצד התוכן ([rtl]: משמאל לו), ממורכז אנכית
-/// על הכפתור.
-Offset _besideRailPosition(
-  TooltipPositionContext position, {
-  required double railWidth,
-  required bool rtl,
-}) {
-  final size = position.tooltipSize;
-  final halfRail = railWidth / 2 + AppTokens.spaceXS;
-  final x = rtl
-      ? position.target.dx - halfRail - size.width
-      : position.target.dx + halfRail;
-  final y = position.target.dy - size.height / 2;
-  return Offset(
-    x.clamp(0.0, max(0.0, position.overlaySize.width - size.width)),
-    y.clamp(0.0, max(0.0, position.overlaySize.height - size.height)),
-  );
 }
