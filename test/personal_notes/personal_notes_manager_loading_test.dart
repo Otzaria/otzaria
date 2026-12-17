@@ -51,6 +51,7 @@ class _SourceBook extends TextBook {
 
 class _ExportPicker extends FilePickerPlatform with MockPlatformInterfaceMixin {
   Uint8List? bytes;
+  final names = <String>[];
 
   @override
   Future<Uri?> saveFile({
@@ -67,6 +68,7 @@ class _ExportPicker extends FilePickerPlatform with MockPlatformInterfaceMixin {
     WebOptions webOptions = const WebOptions(),
   }) async {
     this.bytes = bytes;
+    names.add(fileName);
     return null;
   }
 }
@@ -802,6 +804,47 @@ void main() {
       expect(exported, [noteA, noteB]);
     },
   );
+
+  // #7667: ייצוא לטקסט ולוורד מציע שם עברי עם התאריך העברי, כמו הגיבוי (#7253).
+  for (final (tooltip, extension) in [
+    ('ייצוא לטקסט', 'txt'),
+    ('ייצוא לוורד', 'docx'),
+  ]) {
+    testWidgets('$tooltip suggests a Hebrew dated file name', (tester) async {
+      final repository = _Repository({
+        'ספר א': [_note('ספר א', 'תוכן א')],
+      });
+      final picker = _ExportPicker();
+      final previousOwner = DialogOwner.hwnd();
+      captureFileSaves(picker, (bytes) => picker.bytes = bytes);
+      DialogOwner.mainWindowHwnd = 7;
+      addTearDown(() => DialogOwner.mainWindowHwnd = previousOwner);
+      await _mount(tester, repository);
+      tester
+          .widget<BarButton>(
+            find.byWidgetPredicate(
+              (widget) => widget is BarButton && widget.tooltip == tooltip,
+            ),
+          )
+          .onPressed!();
+      await _pump(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('ייצא'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await _pump(tester);
+      expect(picker.names, hasLength(1));
+      expect(
+        picker.names.single,
+        matches(
+          RegExp(
+            '^ייצוא הערות אוצריא [\u05D0-\u05EA\u05F3\u05F4 ]+\\.$extension\$',
+          ),
+        ),
+      );
+    });
+  }
 
   testWidgets(
     'manager edit waits for persistence and clears only that note draft',
