@@ -171,6 +171,10 @@ class PauseIndexing extends IndexingEvent {}
 
 class ResumeIndexing extends IndexingEvent {}
 
+/// המשתמש בחר משאבי אינדוקס (מהלחצן בחלונית או מההגדרות); הלחצן מסומן לפי
+/// הבחירה מיד, והמנוע מוחלף בגבול הספר הבא (issue #7735).
+class IndexingResourceModeChanged extends IndexingEvent {}
+
 /// הפעלה/כיבוי של מצב אינדוקס חסכוני — הכנת ספרים ו-writer בתקציבים חסכוניים.
 class SetEconomyIndexing extends IndexingEvent {
   final bool enabled;
