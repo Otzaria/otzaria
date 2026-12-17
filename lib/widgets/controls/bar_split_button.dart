@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/contained_tooltip.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
+import 'package:otzaria/widgets/misc/menu_badge_icons.dart';
 
 /// לחצן סרגל מפוצל בסגנון [BarButton]: החלק עם האייקון מפעיל את [onPressed],
 /// והחלק עם החץ פותח את [entries]. שני החלקים חולקים רקע ומופרדים בקו דק.
@@ -208,7 +209,10 @@ class _BarSplitButtonState<T> extends State<BarSplitButton<T>> {
                 borderRadius: BorderRadiusDirectional.horizontal(start: radius),
                 child: Icon(
                   widget.icon,
-                  size: 20,
+                  // אייקוני האותיות (אל"ף) מציירים את הסימן שלהם מלא בתוך תא
+                  // ה-24, ולכן ב-20 הם גבוהים בכ-13% משאר אייקוני הסרגל. 18 מיישר
+                  // את גובה הציור לאייקון רגיל.
+                  size: isLetterOrLinkIcon(widget.icon) ? 18 : 20,
                   color: foreground(actionEnabled),
                 ),
               ),
