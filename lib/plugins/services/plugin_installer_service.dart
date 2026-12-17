@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/plugins/services/plugin_archive_extractor.dart';
@@ -118,11 +117,9 @@ class PluginInstallerService {
     final tempDir = await Directory.systemTemp.createTemp('otz_plugin_');
     try {
       // 1. Extract zip to temp on a worker isolate to avoid blocking the UI.
-      final archiveSha256 = await Isolate.run(() async {
-        await extractPluginArchive(archivePath, tempDir.path);
-        return (await sha256.bind(File(archivePath).openRead()).first)
-            .toString();
-      });
+      final archiveSha256 = await Isolate.run(
+        () => extractPluginArchiveSnapshot(archivePath, tempDir.path),
+      );
 
       // 2. Read manifest
       final manifestFile = File(p.join(tempDir.path, 'manifest.json'));
@@ -328,9 +325,9 @@ class PluginInstallerService {
       }
       installCommitted = true;
       if (pending == null) {
-        _trustStore.forget(manifest.id);
+        await _trustStore.forget(manifest.id);
       } else {
-        _trustStore.recordInstall(
+        await _trustStore.recordInstall(
           manifest.id,
           PluginArtifact(version: manifest.version, sha256: pending.sha256),
           sidecarToken: pending.sidecarToken,
@@ -405,7 +402,7 @@ class PluginInstallerService {
     final plugin = await _repository.getPlugin(pluginId);
     if (plugin != null) {
       await _repository.deletePlugin(pluginId);
-      _trustStore.forget(pluginId);
+      await _trustStore.forget(pluginId);
       await _deletePluginDataDirs(pluginId);
       await _deleteDirIfExists(plugin.installPath);
     }

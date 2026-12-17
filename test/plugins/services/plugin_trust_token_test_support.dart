@@ -50,19 +50,26 @@ String signTestTrustToken({
   key: key,
 );
 
+/// אימות בלי isolate, כדי שיתאים ל-fake async של testWidgets.
+Future<List<PluginTrustClaim?>> inlineTrustVerifier(
+  List<(String, String)> tokens,
+  String publicKey,
+) async => PluginTrustStore.verifyInline(tokens, publicKey);
+
 /// מאגר אמון שבו כל תוסף ב-[marks] מותקן בגרסה [version] מארכיון חתום.
-PluginTrustStore trustStoreWithMarks(
+Future<PluginTrustStore> trustStoreWithMarks(
   Map<String, PluginStoreTrust> marks, {
   String version = '1.0.0',
-}) {
+}) async {
   final store = PluginTrustStore(
     reader: () => null,
     writer: (_) async {},
     publicKey: testTrustPublicKey,
+    verifier: inlineTrustVerifier,
   );
   for (final MapEntry(key: id, value: trust) in marks.entries) {
     final sha = testSha(id);
-    store.recordInstall(
+    await store.recordInstall(
       id,
       PluginArtifact(version: version, sha256: sha),
       sidecarToken: signTestTrustToken(

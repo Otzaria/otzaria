@@ -212,7 +212,7 @@ void main() {
 
   testWidgets('שורת תוסף מציגה את נקודת האמון מהחנות', (tester) async {
     final updates = PluginUpdatesCubit(
-      trustStore: trustStoreWithMarks(const {
+      trustStore: await trustStoreWithMarks(const {
         'verified': PluginStoreTrust(isVerified: true),
         'ai': PluginStoreTrust(aiTorahContent: true),
       }),

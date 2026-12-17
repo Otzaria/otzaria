@@ -74,6 +74,7 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
       if (!isClosed) _emitFiltered();
     });
     if (_trustStore.marks.isNotEmpty) _emitFiltered();
+    unawaited(_trustStore.load());
   }
 
   static Future<String> _loadAppVersion() async =>
@@ -85,10 +86,11 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
     if (_checkInFlight) return;
     final now = _clock();
     final nextCheckAt = _nextCheckAt;
-    final eligibleIds = {
+    final eligible = {
       for (final plugin in PluginUpdateCheckService.eligiblePlugins(plugins))
-        plugin.pluginId,
+        plugin.pluginId: plugin.version,
     };
+    final eligibleIds = eligible.keys.toSet();
     final hasUncheckedPlugin =
         _checkedIds != null && !_checkedIds!.containsAll(eligibleIds);
     if (nextCheckAt != null &&
@@ -113,10 +115,11 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
       _nextCheckAt = _clock().add(checkTtl);
       _checkedIds = eligibleIds;
       _fetched = result.updates;
-      _trustStore.applyOnlineCheck(
-        checked: eligibleIds,
+      await _trustStore.applyOnlineCheck(
+        checked: eligible,
         present: result.present,
       );
+      if (isClosed) return;
       _emitFiltered();
     } finally {
       _checkInFlight = false;

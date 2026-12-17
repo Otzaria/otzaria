@@ -3085,9 +3085,11 @@ void main() {
       const verifiedLabel = 'אומת ואושר על ידי אוצריא';
       const aiLabel = 'תוכן תורני שנכתב בבינה מלאכותית ולא אומת';
 
-      PluginUpdatesCubit trusted(Map<String, PluginStoreTrust> trust) {
+      Future<PluginUpdatesCubit> trusted(
+        Map<String, PluginStoreTrust> trust,
+      ) async {
         final cubit = PluginUpdatesCubit(
-          trustStore: trustStoreWithMarks(trust),
+          trustStore: await trustStoreWithMarks(trust),
         );
         addTearDown(cubit.close);
         return cubit;
@@ -3100,7 +3102,7 @@ void main() {
         await pumpPanel(
           tester,
           settings: pluginsOnlySettings(),
-          pluginUpdates: trusted({
+          pluginUpdates: await trusted({
             'com.example.a': const PluginStoreTrust(isVerified: true),
           }),
         );
@@ -3137,7 +3139,7 @@ void main() {
       ) async {
         await pumpPanel(
           tester,
-          pluginUpdates: trusted({
+          pluginUpdates: await trusted({
             'com.example.a': const PluginStoreTrust(isVerified: true),
             'com.example.b': const PluginStoreTrust(
               isVerified: true,
@@ -3157,7 +3159,7 @@ void main() {
         await pumpPanel(
           tester,
           settings: pluginsOnlySettings(),
-          pluginUpdates: trusted({
+          pluginUpdates: await trusted({
             'com.example.b': const PluginStoreTrust(aiTorahContent: true),
           }),
         );
@@ -3179,7 +3181,7 @@ void main() {
       testWidgets('בחיפוש תוסף מאומת נשאר תחת הכלים', (tester) async {
         await pumpPanel(
           tester,
-          pluginUpdates: trusted({
+          pluginUpdates: await trusted({
             'com.example.a': const PluginStoreTrust(isVerified: true),
           }),
         );
