@@ -17,8 +17,70 @@ import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 
 import '../../../test_helpers/fake_commentary_library_provider.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
+import '../../../test_helpers/selected_text_drag_keeps_selection.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 import '../../../test_helpers/stub_text_book_bloc.dart';
+
+Future<void> _pumpCommentaryList(WidgetTester tester) async {
+  final link = Link(
+    heRef: 'בראשית א',
+    index1: 1,
+    path2: 'מפרש בדיקה.txt',
+    index2: 1,
+    connectionType: 'COMMENTARY',
+    targetCategoryId: 1,
+    targetFileType: 'txt',
+  );
+  final textBookBloc = StubTextBookBloc(
+    TextBookLoaded(
+      book: TextBook(title: 'ספר בדיקה'),
+      showLeftPane: false,
+      content: const ['שורה א'],
+      fontSize: 18,
+      showSplitView: false,
+      activeCommentators: const ['מפרש בדיקה'],
+      commentatorGroups: const [],
+      availableCommentators: const ['מפרש בדיקה'],
+      links: [link],
+      visibleLinks: const [],
+      linksByLine: {
+        1: [link],
+      },
+      tableOfContents: const [],
+      removeNikud: false,
+      visibleIndices: const [0],
+      selectedIndex: 0,
+      searchText: '',
+    ),
+  );
+  final settingsBloc = StubSettingsBloc(SettingsState.initial());
+  addTearDown(textBookBloc.close);
+  addTearDown(settingsBloc.close);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 20));
+  });
+
+  await tester.pumpWidget(
+    MaterialApp(
+      home: MultiBlocProvider(
+        providers: [
+          BlocProvider<TextBookBloc>.value(value: textBookBloc),
+          BlocProvider<SettingsBloc>.value(value: settingsBloc),
+        ],
+        child: Scaffold(
+          body: CommentaryListBase(
+            openBookCallback: (_) {},
+            fontSize: 18,
+            showSearch: true,
+            shrinkWrap: false,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
 
 /// גרירת טקסט נבחר החוצה (#3921) עובדת בקורא, וחסרה ברשימת המפרשים —
 /// חלונית המפרשים, הטור הימני של צורת הדף וטאב המפרשים המלא (issue #6780).
@@ -53,64 +115,7 @@ void main() {
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final link = Link(
-      heRef: 'בראשית א',
-      index1: 1,
-      path2: 'מפרש בדיקה.txt',
-      index2: 1,
-      connectionType: 'COMMENTARY',
-      targetCategoryId: 1,
-      targetFileType: 'txt',
-    );
-    final textBookBloc = StubTextBookBloc(
-      TextBookLoaded(
-        book: TextBook(title: 'ספר בדיקה'),
-        showLeftPane: false,
-        content: const ['שורה א'],
-        fontSize: 18,
-        showSplitView: false,
-        activeCommentators: const ['מפרש בדיקה'],
-        commentatorGroups: const [],
-        availableCommentators: const ['מפרש בדיקה'],
-        links: [link],
-        visibleLinks: const [],
-        linksByLine: {
-          1: [link],
-        },
-        tableOfContents: const [],
-        removeNikud: false,
-        visibleIndices: const [0],
-        selectedIndex: 0,
-        searchText: '',
-      ),
-    );
-    final settingsBloc = StubSettingsBloc(SettingsState.initial());
-    addTearDown(textBookBloc.close);
-    addTearDown(settingsBloc.close);
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 20));
-    });
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MultiBlocProvider(
-          providers: [
-            BlocProvider<TextBookBloc>.value(value: textBookBloc),
-            BlocProvider<SettingsBloc>.value(value: settingsBloc),
-          ],
-          child: Scaffold(
-            body: CommentaryListBase(
-              openBookCallback: (_) {},
-              fontSize: 18,
-              showSearch: true,
-              shrinkWrap: false,
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _pumpCommentaryList(tester);
     expect(find.textContaining('זהו פירוש לבדיקה'), findsWidgets);
 
     final regionFinder = find.byType(SelectedTextDragRegion);
@@ -123,7 +128,7 @@ void main() {
         .state<SelectableRegionState>(
           find.descendant(
             of: regionFinder,
-            matching: find.byType(SelectableRegion),
+            matching: find.bySubtype<SelectableRegion>(),
           ),
         )
         .selectAll();
@@ -138,5 +143,15 @@ void main() {
     expect(content, isNotNull);
     expect(content!.plainText, contains('זהו פירוש לבדיקה'));
     expect(content.htmlText, contains('זהו פירוש לבדיקה'));
+  });
+
+  testWidgets('גרירת הטקסט הנבחר החוצה לא מוחקת את הבחירה ברשימת המפרשים', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await _pumpCommentaryList(tester);
+    await expectSelectedTextDragKeepsSelection(tester);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

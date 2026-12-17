@@ -34,6 +34,7 @@ import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../test_helpers/selected_text_drag_keeps_selection.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
 // כותרות ייחודיות: מטמון התוכן של Link סטטי ומשותף לכל הבדיקות.
@@ -101,7 +102,7 @@ void main() {
         .widget<Focus>(
           find
               .descendant(
-                of: find.byType(SelectableRegion).first,
+                of: find.bySubtype<SelectableRegion>().first,
                 matching: find.byWidgetPredicate(
                   (widget) =>
                       widget is Focus &&
@@ -162,7 +163,7 @@ void main() {
         final region = tester.state<SelectableRegionState>(
           find.descendant(
             of: dragFinder,
-            matching: find.byType(SelectableRegion),
+            matching: find.bySubtype<SelectableRegion>(),
           ),
         );
         region.selectAll();
@@ -179,6 +180,26 @@ void main() {
         await tester.pump();
         final content = await drag.captureContent(drag.selectedText()!)!();
         expect('טָהוֹר'.allMatches(content!.plainText), hasLength(100));
+      },
+    );
+  }
+
+  for (final fullScreen in [false, true]) {
+    testWidgets(
+      'גרירת הטקסט הנבחר החוצה לא מוחקת את הבחירה במפרשי PDF (טאב: $fullScreen)',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final protection = BookProtectionRepository.instance;
+        protection.debugRepositoryFor = (_) async => null;
+        addTearDown(protection.debugReset);
+        final tab = _bigGroupTab(3, group: 13);
+        addTearDown(tab.dispose);
+        await tester.pumpWidget(_wrap(_panel(tab, isFullScreen: fullScreen)));
+        await tester.pumpAndSettle();
+        await expectSelectedTextDragKeepsSelection(tester);
+        await tester.pumpWidget(const SizedBox.shrink());
+        debugDefaultTargetPlatformOverride = null;
       },
     );
   }
@@ -205,7 +226,7 @@ void main() {
     await tester.pumpWidget(_wrap(_panel(tab)));
     await tester.pumpAndSettle();
     final region = tester.state<SelectableRegionState>(
-      find.byType(SelectableRegion).first,
+      find.bySubtype<SelectableRegion>().first,
     );
     region.selectAll();
     region.contextMenuButtonItems
@@ -411,7 +432,7 @@ void main() {
         .widget<Focus>(
           find
               .descendant(
-                of: find.byType(SelectableRegion).first,
+                of: find.bySubtype<SelectableRegion>().first,
                 matching: find.byWidgetPredicate(
                   (widget) =>
                       widget is Focus &&
@@ -1032,8 +1053,9 @@ class _ClipboardCapture {
   }
   final WidgetTester tester;
   String? text;
-  SelectableRegionState get region =>
-      tester.state<SelectableRegionState>(find.byType(SelectableRegion).first);
+  SelectableRegionState get region => tester.state<SelectableRegionState>(
+    find.bySubtype<SelectableRegion>().first,
+  );
   void selectAll() => region.selectAll();
   Future<void> copy() async {
     text = null;
