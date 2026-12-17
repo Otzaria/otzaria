@@ -277,6 +277,16 @@ class AppReportCollector {
     return info;
   }
 
+  /// גרסת הספרייה מתוך האבחון שכבר נאסף (`appInfo.library.version`), כדי
+  /// שתישלח גם כשהמשתמש לא צירף את האבחון. null כשאינה ידועה.
+  static String? libraryVersionOf(Map<String, dynamic>? diagnostics) {
+    if (diagnostics?['appInfo'] case {'library': {'version': final String v}}) {
+      final version = v.trim();
+      return version.isEmpty ? null : version;
+    }
+    return null;
+  }
+
   /// [raw] ו-[isWindows] נועדו לבדיקות.
   static String osVersion({String? raw, bool? isWindows}) {
     try {

@@ -380,6 +380,31 @@ void main() {
     expect(AppReportCollector.detectArch(abi: Abi.windowsArm64), 'arm64');
   });
 
+  test('libraryVersionOf: מהאבחון שנאסף, ו-null כשהגרסה חסרה', () {
+    Map<String, dynamic> withLibrary(Object? library) => {
+      'appInfo': {'library': library},
+    };
+    expect(
+      AppReportCollector.libraryVersionOf(withLibrary({'version': ' 43 '})),
+      '43',
+    );
+    expect(AppReportCollector.libraryVersionOf(null), isNull);
+    expect(AppReportCollector.libraryVersionOf(const {}), isNull);
+    expect(
+      AppReportCollector.libraryVersionOf(withLibrary({'version': null})),
+      isNull,
+    );
+    expect(
+      AppReportCollector.libraryVersionOf(withLibrary({'version': ''})),
+      isNull,
+    );
+    expect(
+      AppReportCollector.libraryVersionOf(withLibrary({'error': 'boom'})),
+      isNull,
+    );
+    expect(AppReportCollector.libraryVersionOf({'appInfo': 'x'}), isNull);
+  });
+
   test('osVersion: הדיווח והאבחון מתקנים Windows 11 שמדווח כ-Windows 10', () {
     expect(
       AppReportCollector.osVersion(

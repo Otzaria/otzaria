@@ -181,6 +181,9 @@ class CrashReportFlow {
       platform: AppReport.currentPlatform(),
       osVersion: AppReportCollector.osVersion(),
       arch: AppReportCollector.detectArch(),
+      libraryVersion: AppReportCollector.libraryVersionOf(
+        attachments?.diagnostics,
+      ),
       signature: candidate.signature,
       createdAt: _clock(),
       diagnostics: candidate.details == null

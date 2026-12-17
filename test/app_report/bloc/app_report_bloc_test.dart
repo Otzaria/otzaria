@@ -387,6 +387,71 @@ void main() {
       images: [image],
     );
 
+    group('גרסת הספרייה', () {
+      Map<String, dynamic> diagnosticsAt(String version) => {
+        'appInfo': {
+          'library': {'version': version},
+        },
+      };
+
+      Future<AppReport> reportFrom(AppReportBloc bloc) async {
+        bloc.add(const AppReportAttachmentsRequested());
+        final form = await bloc.stream.firstWhere(
+          (s) => s is AppReportEditing,
+        ) as AppReportEditing;
+        final report = bloc.buildReport(
+          form.copyWith(includeDiagnostics: false),
+        );
+        await bloc.close();
+        return report;
+      }
+
+      test('מהאיסוף הטרי ולא מהטיוטה, גם בלי לצרף אבחון', () async {
+        final report = await reportFrom(
+          build(
+            service: FakeAppReportService(
+              draft: AppReportDraft(
+                type: AppReportType.bug,
+                title: 'ישנה',
+                description: 'תיאור',
+                steps: '',
+                email: '',
+                diagnostics: diagnosticsAt('40'),
+              ),
+            ),
+            collector: FakeAppReportCollector(diagnostics: diagnosticsAt('43')),
+          ),
+        );
+        expect(report.diagnostics, isNull);
+        expect(report.libraryVersion, '43');
+      });
+
+      test('כשהאיסוף נכשל — מהטיוטה', () async {
+        final report = await reportFrom(
+          build(
+            service: FakeAppReportService(
+              draft: AppReportDraft(
+                type: AppReportType.bug,
+                title: 'ישנה',
+                description: 'תיאור',
+                steps: '',
+                email: '',
+                diagnostics: diagnosticsAt('40'),
+              ),
+            ),
+            collector: FakeAppReportCollector(fail: true),
+          ),
+        );
+        expect(report.libraryVersion, '40');
+      });
+
+      test('בלי גרסה באבחון — השדה לא נשלח', () async {
+        final report = await reportFrom(build());
+        expect(report.libraryVersion, isNull);
+        expect(report.toApiPayload().containsKey('libraryVersion'), isFalse);
+      });
+    });
+
     blocTest<AppReportBloc, AppReportState>(
       'טיוטה שמורה ממלאת את הטופס הידני',
       setUp: () => service = FakeAppReportService(draft: draft),
