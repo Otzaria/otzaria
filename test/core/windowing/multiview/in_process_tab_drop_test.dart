@@ -32,7 +32,19 @@ class _RecordingTabsBloc extends Cubit<TabsState> implements TabsBloc {
   final List<TabsEvent> events = [];
 
   @override
-  void add(TabsEvent event) => events.add(event);
+  void add(TabsEvent event) {
+    events.add(event);
+    if (event is RemoveTab && state.tabs.contains(event.tab)) {
+      scheduleMicrotask(
+        () => emit(
+          TabsState(
+            tabs: [...state.tabs]..remove(event.tab),
+            currentTabIndex: 0,
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   bool receiveTransferredTab(OpenedTab tab, {int? index}) {
@@ -518,6 +530,94 @@ void main() {
       );
       drag.dispose();
       await source.close();
+    });
+
+    group('הכרטיסיה האחרונה של חלון Dart (#7715)', () {
+      testWidgets('נגררת לחלון אחר, והחלון שהתרוקן נסגר', (tester) async {
+        final windows = FakeViewWindows(tester);
+        final view = windows.registry.open(size: const Size(800, 600))!;
+        final drops = makeDrops(windows.registry);
+        final main = _target(0);
+        drops.register(AppWindowId.primary, main.target);
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+        final source = _RecordingTabsBloc([tab]);
+        final drag = CrossWindowTabDrag(inProcess: drops);
+        final session = startDragOutsideStrip(
+          drag,
+          tab,
+          source,
+          sourceWindow: view.id,
+        );
+        runner.target = {'slot': 1, 'isSelf': false, 'isShellTray': false};
+        drag.end(session);
+
+        await drag.handleDroppedOutside(tab, source, session);
+        await tester.pump();
+
+        expect(main.received, hasLength(1));
+        expect(source.events.single, RemoveTab(tab));
+        expect(source.state.tabs, isEmpty);
+        expect(view.handle.isDestroyed, isTrue);
+        drag.dispose();
+        await source.close();
+      });
+
+      testWidgets('שחרור על שולחן העבודה אינו פותח חלון ואינו מוסר', (
+        tester,
+      ) async {
+        final windows = FakeViewWindows(tester);
+        final view = windows.registry.open(size: const Size(800, 600))!;
+        final drops = makeDrops(windows.registry);
+        final opener = _FakeOpener();
+        WindowOpener.debugOverride = opener;
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+        final source = _RecordingTabsBloc([tab]);
+        final drag = CrossWindowTabDrag(inProcess: drops);
+        final session = startDragOutsideStrip(
+          drag,
+          tab,
+          source,
+          sourceWindow: view.id,
+        );
+        runner.target = {'hwnd': 31337, 'isSelf': false, 'isShellTray': false};
+        drag.end(session);
+
+        await drag.handleDroppedOutside(tab, source, session);
+        await tester.pump();
+
+        expect(opener.opened, isEmpty);
+        expect(source.events, isEmpty);
+        expect(view.handle.isDestroyed, isFalse);
+        expect(runner.named('endTabDrag'), isNotEmpty);
+        drag.dispose();
+        await source.close();
+      });
+
+      testWidgets('מסירה למערכת והצמדה (Snap) אינן פותחות חלון', (
+        tester,
+      ) async {
+        final windows = FakeViewWindows(tester);
+        final view = windows.registry.open(size: const Size(800, 600))!;
+        final drops = makeDrops(windows.registry);
+        final opener = _FakeOpener();
+        WindowOpener.debugOverride = opener;
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+        final source = _RecordingTabsBloc([tab]);
+        runner.target = {'hwnd': 31337, 'isSelf': false, 'isShellTray': false};
+        runner.systemDrag = {'snapped': true, 'hwnd': 4242};
+        final drag = CrossWindowTabDrag(inProcess: drops);
+        startDragOutsideStrip(drag, tab, source, sourceWindow: view.id);
+
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(runner.named('dragOutToSystem'), hasLength(1));
+        expect(opener.opened, isEmpty);
+        expect(source.events, isEmpty);
+        expect(view.handle.isDestroyed, isFalse);
+        expect(runner.named('endTabDrag'), isNotEmpty);
+        drag.dispose();
+        await source.close();
+      });
     });
 
     testWidgets('שחרור מעל חלון המקור (Dart) מבוטל גם בלי משבצת מה-runner', (
