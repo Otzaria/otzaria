@@ -8,6 +8,9 @@ import 'package:flutter/rendering.dart';
 /// אותה שורה: בפסקה עברית גרירה שעוברת מעט שמאלה מהשורה קופצת לתחילת הפסקה
 /// והבחירה מתכווצת (#7666). לכן נקודה כזו מוצמדת לקצה השורה שבגובהה, בפסקה
 /// הקרובה ביותר.
+///
+/// TODO: להסיר כש-flutter#139890 יתוקן (ולוודא שהתיקון מטפל גם בפסקה RTL:
+/// משמאל לשורה עברית = סוף השורה, לא תחילת הפסקה).
 SelectionEvent clampEdgeToTextRow(SelectionEvent event, RenderObject? root) {
   if (event is! SelectionEdgeUpdateEvent || root == null) return event;
   final global = event.globalPosition;
