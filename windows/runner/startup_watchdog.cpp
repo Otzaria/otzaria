@@ -159,7 +159,14 @@ void AppendModulePdbLines(const std::vector<ULONG_PTR>& frames,
     const DWORD length = ::GetMappedFileNameW(
         ::GetCurrentProcess(), reinterpret_cast<LPVOID>(frame), path, MAX_PATH);
     if (length == 0 || length >= MAX_PATH) continue;
-    *report += "Module PDB: " + NarrowPathTail(path) + " " + key + "\n";
+    const std::string name = NarrowPathTail(path);
+    *report += "Module PDB: " + name + " " + key + "\n";
+    // ל-WebView2 אין PDB ציבורי; הגרסה מקשרת את הפריימים לבאגים ידועים
+    // בסביבת הריצה.
+    if (_stricmp(name.c_str(), "EmbeddedBrowserWebView.dll") != 0) continue;
+    const std::string version =
+        image_identity::ModuleFileVersion(ReadBytes, base);
+    if (!version.empty()) *report += "WebView2 runtime: " + version + "\n";
   }
 }
 
