@@ -107,7 +107,8 @@ void main() {
       );
       // הקבוצה צמודה, כמו בשו"ע הנדפס, ואינה נשברת בסוף שורה.
       const gap = kLinkAnchorTrailingGap;
-      expect(_visible(html), 'המשכים (א)$gap[ב]$gap{ג}$gapלבית הכנסת');
+      // מג"א וט"ז מקבילים — אותם סוגריים, ט"ז בכתב מרובע (הערה ב).
+      expect(_visible(html), 'המשכים (א)$gap(ב)$gap{ג}$gapלבית הכנסת');
     });
 
     test('ציון עילי ואחריו ציון בשורה באותו מקום — "וכו\'. ב [א]"', () {
@@ -127,7 +128,7 @@ void main() {
       expect(
         text,
         contains(
-          "וכו'. ב$kLinkAnchorTrailingGap[א]$kLinkAnchorTrailingGap"
+          "וכו'. ב$kLinkAnchorTrailingGap(א)$kLinkAnchorTrailingGap"
           'כתב',
         ),
       );
@@ -162,7 +163,7 @@ void main() {
       // לפני סבב 4: "המשכים (א)[ב] לבית". הקבוצה צמודה למילה שאחריה.
       expect(
         _visible(html),
-        'המשכים  (א)$kLinkAnchorTrailingGap[ב]$kLinkAnchorTrailingGap'
+        'המשכים  (א)$kLinkAnchorTrailingGap(ב)$kLinkAnchorTrailingGap'
         'לבית',
       );
 
@@ -176,7 +177,7 @@ void main() {
         anchorLinks: atEnd,
         styleIndexByCommentator: anchorStyleIndexByCommentator(atEnd),
       );
-      expect(_visible(endHtml), 'המשכים (א) [ב]');
+      expect(_visible(endHtml), 'המשכים (א) (ב)');
     });
   });
 
