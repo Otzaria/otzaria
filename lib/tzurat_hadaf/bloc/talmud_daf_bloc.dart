@@ -55,7 +55,12 @@ class TalmudDafBloc extends Bloc<TalmudDafEvent, TalmudDafState> {
         }
         await repository.release();
       },
-      loadFonts: () async => loadTalmudDafFontsFor(await opening, tract),
+      // סגירה בין הפתיחה לגופנים מאפסת את הפתיחה: אין לטעון גופני ברירת מחדל.
+      loadFonts: () async {
+        final o = opening;
+        if (o == null) throw StateError('Fixed-page source was released');
+        return loadTalmudDafFontsFor(await o, tract);
+      },
     );
   }
 
