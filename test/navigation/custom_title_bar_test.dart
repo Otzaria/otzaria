@@ -534,7 +534,10 @@ void main() {
         'show no name', (tester) async {
       await pump(tester, workspaceBloc: blocOf([study]));
       expect(find.byKey(nameKey), findsNothing);
-      expect(find.byIcon(OtzariaIcons.window_overlap_24_regular), findsOneWidget);
+      expect(
+        find.byIcon(OtzariaIcons.window_overlap_24_regular),
+        findsOneWidget,
+      );
 
       await pump(tester);
       expect(tester.takeException(), isNull);
@@ -546,7 +549,10 @@ void main() {
         size: const Size(500, 800),
       );
       expect(find.byKey(nameKey), findsNothing);
-      expect(find.byIcon(OtzariaIcons.window_overlap_24_regular), findsOneWidget);
+      expect(
+        find.byIcon(OtzariaIcons.window_overlap_24_regular),
+        findsOneWidget,
+      );
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('a medium window with many tabs and a status pill shows no '
