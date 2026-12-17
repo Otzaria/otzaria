@@ -13,6 +13,9 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 const kReaderLinksMenuLabel = 'קישורים';
 const kReaderLinksMenuIcon = OtzariaIcons.links_24_regular;
 
+/// התווית של שורת הדיווח המאוחדת ([buildReportMenuEntry]).
+const kReportMenuLabel = 'דווח';
+
 /// תפריט ההקשר של קורא ספר, טקסט או PDF. מה ששונה בין סוגי הספרים מועבר
 /// במפורש, ופריט אופציונלי שלא ניתן לו ערך אינו מוצג.
 List<AppContextMenuEntry> buildReaderContextMenu({
@@ -78,6 +81,34 @@ List<AppContextMenuEntry> buildReaderContextMenu({
     ],
     ...pluginEntries,
   ];
+}
+
+/// שורת "דווח" אחת עם תת-תפריט — "על טעות בספר" ו"על יעד הקישור" — לכל
+/// תפריט שיש בו קישור שאפשר לדווח על יעדו (#7384). פעולה שאינה זמינה מוצגת
+/// מושבתת, כדי שמקום הפריטים לא ישתנה; null כששתיהן אינן זמינות.
+AppContextMenuEntry? buildReportMenuEntry({
+  VoidCallback? onReportBookError,
+  VoidCallback? onReportLinkTarget,
+}) {
+  if (onReportBookError == null && onReportLinkTarget == null) return null;
+  return AppContextMenuEntry(
+    label: kReportMenuLabel,
+    icon: FluentIcons.error_circle_24_regular,
+    children: [
+      AppContextMenuEntry(
+        label: 'על טעות בספר',
+        icon: OtzariaIcons.book_24_regular,
+        enabled: onReportBookError != null,
+        onTap: onReportBookError,
+      ),
+      AppContextMenuEntry(
+        label: 'על יעד הקישור',
+        icon: kReaderLinksMenuIcon,
+        enabled: onReportLinkTarget != null,
+        onTap: onReportLinkTarget,
+      ),
+    ],
+  );
 }
 
 /// שורת האייקונים בראש תפריט ההקשר של טקסט, מפרש ו-PDF. שיתוף וקישור מוצגים

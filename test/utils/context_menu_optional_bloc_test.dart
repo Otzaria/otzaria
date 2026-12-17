@@ -107,11 +107,12 @@ void main() {
       expect(entries, isNotEmpty);
     });
 
-    testWidgets('"דווח על טעות בספר" קיים בתפריט', (tester) async {
+    testWidgets('"דווח" ← "על טעות בספר" קיים בתפריט', (tester) async {
       final entries = await buildMenu(tester, withTextBookBloc: false);
+      final report = entries.singleWhere((e) => e.label == 'דווח');
       expect(
-        entries.map((e) => e.label),
-        contains('דווח על טעות בספר'),
+        report.children!.singleWhere((e) => e.label == 'על טעות בספר').enabled,
+        isTrue,
       );
     });
 
@@ -131,7 +132,7 @@ void main() {
       );
       expect(
         entries.map((e) => e.label),
-        isNot(contains('דווח על טעות בספר')),
+        isNot(contains('דווח')),
       );
     });
 
@@ -145,7 +146,7 @@ void main() {
       );
       expect(
         entries.map((e) => e.label),
-        isNot(contains('דווח על טעות בספר')),
+        isNot(contains('דווח')),
       );
     });
   });

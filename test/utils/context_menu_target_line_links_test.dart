@@ -168,7 +168,7 @@ void main() {
       );
       expect(labels, contains('העתק את כל הפסקה'));
       expect(labels, contains('פתח ועבור לכרטיסייה'));
-      expect(labels, contains('דווח על טעות בספר'));
+      expect(labels, contains('דווח'));
     });
   });
 

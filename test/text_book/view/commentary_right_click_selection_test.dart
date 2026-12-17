@@ -23,6 +23,7 @@ import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
+
 import '../../test_helpers/fake_commentary_library_provider.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -265,7 +266,8 @@ void main() {
         entries.first.iconRowActions!.map((action) => action.label),
         ['חיפוש', 'העתקה', 'הערה', 'קישור'],
       );
-      expect(entries.last.label, 'דווח על טעות בספר');
+      expect(entries.last.label, 'דווח');
+      expect(entries.last.children!.first.label, 'על טעות בספר');
       final children = iconAction(entries, 'קישור').submenuBuilder!();
       expect(
         children.map((entry) => entry.label),
@@ -406,7 +408,11 @@ void main() {
     testWidgets('מוצג עבור מפרש רשמי', (tester) async {
       final entries = await pumpMenu(tester, officialLink());
       expect(
-        entries.any((e) => e.label == 'דווח על טעות בספר'),
+        entries.any(
+          (e) =>
+              e.label == 'דווח' &&
+              e.children!.any((c) => c.label == 'על טעות בספר' && c.enabled),
+        ),
         isTrue,
         reason: 'מפרש רשמי — חייב להיות ניתן לדווח עליו',
       );
@@ -415,7 +421,7 @@ void main() {
     testWidgets('מוסתר עבור ספר משתמש', (tester) async {
       final entries = await pumpMenu(tester, userLink());
       expect(
-        entries.any((e) => e.label == 'דווח על טעות בספר'),
+        entries.any((e) => e.label == 'דווח'),
         isFalse,
         reason: 'ספר משתמש — אין למי לדווח, הפריט מוסתר',
       );
