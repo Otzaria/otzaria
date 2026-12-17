@@ -274,6 +274,33 @@ void main() {
     expect(card(31), findsOneWidget);
   });
 
+  testWidgets('עמוד המשך שנכשל עוצר את ההמתנה ולא מבקש שוב בלי סוף', (
+    tester,
+  ) async {
+    final bloc = await pumpSearch(
+      tester,
+      SearchState(
+        searchQuery: 'תדע',
+        totalResults: 35,
+        facetCounts: _counts,
+        results: _genesis,
+      ),
+    );
+
+    await tester.tap(treeRow('משנה'));
+    await _settle(tester);
+    expect(bloc.events.whereType<LoadMoreResults>(), hasLength(1));
+
+    // כישלון או ביטול: isLoading חוזר ל-false והתוצאות לא השתנו.
+    bloc.publish(bloc.state.copyWith(isLoading: true));
+    await _settle(tester);
+    bloc.publish(bloc.state.copyWith(isLoading: false));
+    await _settle(tester);
+
+    expect(bloc.events.whereType<LoadMoreResults>(), hasLength(1));
+    expect(bloc.events.whereType<SetFacet>(), isEmpty);
+  });
+
   testWidgets('קטגוריה מחוץ לסינון הפעיל עדיין מסננת אליה כמו קודם', (
     tester,
   ) async {
