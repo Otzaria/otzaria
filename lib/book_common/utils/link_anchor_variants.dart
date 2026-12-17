@@ -50,6 +50,11 @@ const String kLinkAnchorInlineGap = '\u2009';
 /// הוא קטן מעט מרווח בין מילים.
 const String kLinkAnchorTrailingGap = '\u00A0';
 
+/// מחלקת אות הציון שבראש קטע מפרש, שמצוירת כציון אותו קישור בגוף הספר
+/// (`markCommentaryHeadLetter`, #4394). אינה `link-anchor`: התווים שלה הם טקסט
+/// המפרש, ולא ציון מוזרק שהעתקה וחיפוש מדלגים עליו.
+const String kLinkAnchorHeadClass = 'link-anchor-head';
+
 /// יחס ההקטנה של סמן-האות ביחס לטקסט הסובב, כשאין וריאנט.
 const double kLinkAnchorMarkerScale = 0.7;
 
