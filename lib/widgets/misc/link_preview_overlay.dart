@@ -32,6 +32,7 @@ class LinkPreviewOverlay {
   /// מקפיצה תצוגה מקדימה של [link] ליד [globalPosition]. סוגרת חלונית קודמת.
   /// [onDismissed] נקרא כשהחלונית נסגרת (גם בהחלפה בחלונית אחרת).
   /// [onOpen] — לחיצה על כותרת החלונית (פתיחת היעד); הסגירה באחריות הקורא.
+  /// [onReportTarget] — כפתור "דווח על יעד הקישור" בכותרת (#7631).
   /// [hoverMode] — חלונית שנפתחה מריחוף: בלי מחסום-הקשות מאחוריה (שלא תחסום
   /// את הלחיצה הבאה), והסגירה מתוזמנת דרך [scheduleHide] כשהסמן עוזב את העוגן.
   /// [removeNikud]/[removePunctuation] — מסלול תאימות; העדיפו [displayProfile].
@@ -43,6 +44,7 @@ class LinkPreviewOverlay {
     required Offset globalPosition,
     VoidCallback? onDismissed,
     VoidCallback? onOpen,
+    VoidCallback? onReportTarget,
     bool hoverMode = false,
     TextDisplayProfile? displayProfile,
     bool? removeNikud,
@@ -56,6 +58,7 @@ class LinkPreviewOverlay {
         maxContentLines: 4,
         compact: true,
         onOpen: onOpen,
+        onReportTarget: onReportTarget,
         displayProfile: displayProfile,
         removeNikud: removeNikud,
         removePunctuation: removePunctuation,

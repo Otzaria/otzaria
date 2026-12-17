@@ -1,3 +1,4 @@
+import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
@@ -848,9 +849,19 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         removePunctuation: state.commentaryRemovePunctuation,
         maxFontSize: widget.fontSize,
         onOpen: () => _openAnchorTarget(link),
+        onReportTarget: _reportTargetAction(state, link),
       );
     });
   }
+
+  /// "דווח על יעד הקישור" בחלונית; קישור מוטמע בטקסט (בלי שורת מקור) אינו
+  /// קישור של מאגר הקישורים, ולכן אין לו דיווח כזה.
+  VoidCallback? _reportTargetAction(TextBookLoaded state, Link link) =>
+      ContextMenuUtils.linkTargetReportAction(
+        context: context,
+        linkContext: linkTargetReportContextForText(state, link),
+        fontSize: widget.fontSize,
+      );
 
   bool _handlePreviewTap(String url) {
     final state = context.read<TextBookBloc>().state;
@@ -999,6 +1010,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       removePunctuation: state.commentaryRemovePunctuation,
       maxFontSize: widget.fontSize,
       onOpen: () => _openAnchorTarget(link),
+      onReportTarget: _reportTargetAction(state, link),
       onDismissed: anchor == null ? null : () => _setActiveAnchor(null, null),
     );
     if (anchor != null) _setActiveAnchor(anchor.line, anchor.index);
