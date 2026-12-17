@@ -4454,6 +4454,7 @@ class FindRefRepository {
           ({bool exactMatch, bool startsWithMatch, List<bool> titleWordMatches})
         >{};
     final hostTitleWords = <String, Set<String>>{};
+    final wholeTitleWords = <String, int>{};
     final decorated = List<FindRefRankKey<DbReferenceResult>>.generate(
       results.length,
       (i) {
@@ -4531,6 +4532,10 @@ class FindRefRepository {
                 () => _spellsQuotedWords(r, quotedWords),
               ),
           titleWordMatches: title.match.titleWordMatches,
+          wholeTitleWords: wholeTitleWords.putIfAbsent(
+            r.title,
+            () => query.wholeTitleWords(title.normTitle),
+          ),
           citationMatch:
               isMishnahSourceLine ||
               findRefCitationMatch(query.isDafCitation, r.reference),
