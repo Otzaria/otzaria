@@ -2260,6 +2260,54 @@ void main() {
       });
     });
 
+    // ── issue #7635: חץ למטה מהכלים יורד לתוסף שמתחתיו ─────────────────────
+
+    testWidgets(
+      'חצים למעלה ולמטה עוברים בין הכלים לתוספים באותה עמודה (#7635)',
+      (
+        tester,
+      ) async {
+        await _asDesktop(() async {
+          final keptTool = kBuiltInToolsCatalog.first.toolId;
+          await pumpPanel(
+            tester,
+            settings: SettingsState.initial().copyWith(
+              hiddenBuiltInToolIds: kBuiltInToolsCatalog
+                  .map((tool) => tool.toolId)
+                  .where((id) => id != keptTool)
+                  .toSet(),
+            ),
+            pluginState: PluginSystemLoaded([
+              for (var i = 0; i < 6; i++)
+                _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+            ]),
+          );
+          final highlighted = find.byWidgetPredicate(
+            (widget) => widget is ToolTile && widget.isHighlighted,
+          );
+          String highlightedId() =>
+              tester.widget<ToolTile>(highlighted).entry.toolId;
+          Future<void> press(LogicalKeyboardKey key) async {
+            await tester.sendKeyEvent(key);
+            await tester.pumpAndSettle();
+          }
+
+          await press(LogicalKeyboardKey.arrowDown);
+          expect(highlightedId(), keptTool);
+          final toolRect = tester.getRect(highlighted);
+
+          await press(LogicalKeyboardKey.arrowDown);
+          expect(highlightedId(), 'com.example.p0');
+          final pluginRect = tester.getRect(highlighted);
+          expect(pluginRect.center.dx, moreOrLessEquals(toolRect.center.dx));
+          expect(pluginRect.top, greaterThan(toolRect.bottom));
+
+          await press(LogicalKeyboardKey.arrowUp);
+          expect(highlightedId(), keptTool);
+        });
+      },
+    );
+
     testWidgets('גלילה בעכבר אל קובייה מסומנת אינה מקפיצה את הרשת (#6939)', (
       tester,
     ) async {
