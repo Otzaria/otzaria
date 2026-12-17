@@ -32,23 +32,78 @@ import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// פותח את טופס הדיווח על התוכנה. מחזיר את תוצאת השליחה, או null בביטול.
+///
+/// השליחה שייכת לפעולה הזאת ולא לטופס (issue #7022): אפשר לסגור את הטופס
+/// בזמן השליחה, והפעולה מסתיימת רק כשהשליחה נגמרת. כך מי שפתח את הטופס
+/// מרענן תור והיסטוריה אחרי שעודכנו, התוצאה מוצגת בחלון שפתח את הטופס,
+/// ומסירה שהסרת הטיוטה אחריה נכשלה פותחת שוב את הטופס לסיום השמירה המקומית.
 Future<AppReportDeliveryResult?> showAppReportDialog(
   BuildContext context, {
   AppReportBloc Function()? createBloc,
   WidgetBuilder Function(BuildContext, WidgetBuilder)? dialogBuilder,
-}) {
+}) async {
   // שומרים את מצב החלון הפותח לפני שהמסלול נבנה והפוקוס עשוי לעבור.
   final readingSync = createBloc == null ? _captureReadingSync(context) : null;
-  WidgetBuilder builder = (_) =>
-      AppReportDialog(createBloc: createBloc, readingSync: readingSync);
+  final window = AppWindowKeys.of(context);
+  final bloc =
+      (createBloc?.call() ??
+            AppReportBloc(
+              trigger: AppReportTrigger.manual,
+              collector: AppReportCollector(readingSync: readingSync),
+            ))
+        ..add(const AppReportAttachmentsRequested());
+  WidgetBuilder builder = (_) => AppReportDialog(bloc: bloc);
   if (dialogBuilder != null) builder = dialogBuilder(context, builder);
   builder = reportDialogBuilder(context, builder);
-  return showDialogUntilTornDown<AppReportDeliveryResult>(
-    context: context,
-    barrierDismissible: false,
-    builder: builder,
-  );
+  try {
+    var host = context;
+    while (true) {
+      if (!host.mounted) return null;
+      await showDialogUntilTornDown<void>(
+        context: host,
+        barrierDismissible: false,
+        builder: builder,
+      );
+      final delivery = bloc.delivery;
+      await delivery;
+      final state = bloc.state;
+      final finished = state is AppReportEditing && state.isFinished;
+      final result = finished ? state.result : null;
+      final feedback = window.navigator.currentContext;
+      if (feedback == null || !feedback.mounted) return result;
+      if (result != null) {
+        showAppReportResultSnack(result, context: feedback, window: window);
+        return result;
+      }
+      // רק שליחה שהטופס נסגר באמצעה מדווחת כאן; את השאר הטופס כבר הציג.
+      if (delivery == null ||
+          state is! AppReportEditing ||
+          state.invalidField == null) {
+        return null;
+      }
+      // הטופס נסגר באמצע השליחה והיא לא הושלמה; התוכן נשאר בטיוטה.
+      _showInvalidField(state, feedback, window);
+      if (state.invalidField != 'draftFinalize') return null;
+      // נמסר, אבל הטיוטה לא הוסרה: רק הטופס מאפשר לסיים בלי לשלוח שוב.
+      host = feedback;
+    }
+  } finally {
+    await bloc.close();
+  }
 }
+
+void _showInvalidField(
+  AppReportEditing state,
+  BuildContext context,
+  AppWindowKeys window,
+) => UiSnack.showError(
+  appReportInvalidFieldMessage(
+    state.invalidField!,
+    emailEmpty: state.email.trim().isEmpty,
+    context: context,
+  ),
+  window: window,
+);
 
 Map<String, Object?>? _captureReadingSync(BuildContext context) {
   try {
@@ -89,37 +144,24 @@ const String _sendShortcut = 'ctrl+enter';
 /// טופס דיווח ידני על התוכנה: סוג, כותרת, תיאור, שלבי שחזור, מייל (חובה)
 /// ותצוגה מקדימה של הצרופות.
 class AppReportDialog extends StatefulWidget {
-  const AppReportDialog({super.key, this.createBloc, this.readingSync});
+  const AppReportDialog({super.key, required this.bloc});
 
-  final AppReportBloc Function()? createBloc;
-  final Map<String, Object?>? readingSync;
+  /// שייך ל-[showAppReportDialog], שסוגר אותו אחרי שהשליחה הסתיימה.
+  final AppReportBloc bloc;
 
   @override
   State<AppReportDialog> createState() => _AppReportDialogState();
 }
 
 class _AppReportDialogState extends State<AppReportDialog> {
-  late final AppReportBloc _bloc;
+  AppReportBloc get _bloc => widget.bloc;
   final _title = TextEditingController();
   final _description = TextEditingController();
   final _steps = TextEditingController();
   final _email = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    _bloc =
-        (widget.createBloc?.call() ??
-              AppReportBloc(
-                trigger: AppReportTrigger.manual,
-                collector: AppReportCollector(readingSync: widget.readingSync),
-              ))
-          ..add(const AppReportAttachmentsRequested());
-  }
-
-  @override
   void dispose() {
-    _bloc.close();
     _title.dispose();
     _description.dispose();
     _steps.dispose();
@@ -166,20 +208,14 @@ class _AppReportDialogState extends State<AppReportDialog> {
             Navigator.of(context).pop();
             return;
           }
+          // הטופס כבר נסגר באמצע השליחה: התוצאה מוצגת ב-showAppReportDialog.
+          if (ModalRoute.of(context)?.isActive == false) return;
           if (state.isFinished && state.result != null) {
-            showAppReportResultSnack(state.result!, context: context);
-            Navigator.of(context).pop(state.result);
+            Navigator.of(context).pop();
             return;
           }
-          final invalid = state.invalidField;
-          if (invalid != null) {
-            UiSnack.showError(
-              appReportInvalidFieldMessage(
-                invalid,
-                emailEmpty: state.email.trim().isEmpty,
-                context: context,
-              ),
-            );
+          if (state.invalidField != null) {
+            _showInvalidField(state, context, AppWindowKeys.of(context));
           }
         },
         builder: (context, state) {
@@ -200,7 +236,7 @@ class _AppReportDialogState extends State<AppReportDialog> {
               subtitle: context.settingsText(
                 'ככל שהתיאור מדויק יותר, כך קל יותר לאתר את התקלה ולתקן אותה',
               ),
-              closeEnabled: !(state is AppReportEditing && state.isSending),
+              closeEnabled: !(_isLocallyBusy(state)),
               // X, Escape ולחיצה בחוץ עוברים ב-_leave: טיוטה, או סגירה.
               onDismissRequest: _leave,
               actions: _buildActions(context, state),
@@ -463,9 +499,14 @@ class _AppReportDialogState extends State<AppReportDialog> {
     return () => _bloc.add(AppReportSubmitted(queueOnly: _offline));
   }
 
+  /// שמירת טיוטה או השלכתה: הטופס נשאר עד שהן מסתיימות. שליחה אינה נועלת.
+  bool _isLocallyBusy(AppReportState state) =>
+      state is AppReportEditing && state.isSending && _bloc.delivery == null;
+
   List<Widget> _buildActions(BuildContext context, AppReportState state) {
     final editing = state is AppReportEditing ? state : null;
     final busy = editing?.isSending ?? false;
+    final delivering = busy && _bloc.delivery != null;
     final finalizing = editing?.invalidField == 'draftFinalize';
     final loadFailed = editing?.invalidField == 'draftLoad';
     return [
@@ -488,9 +529,11 @@ class _AppReportDialogState extends State<AppReportDialog> {
       ActionButton.neutral(
         key: const ValueKey('app-report-save-draft'),
         text: context.settingsText(
-          _bloc.supportsDraft && !loadFailed ? 'שמור טיוטה וצא זמנית' : 'סגור',
+          _bloc.supportsDraft && !loadFailed && !delivering
+              ? 'שמור טיוטה וצא זמנית'
+              : 'סגור',
         ),
-        onPressed: busy || finalizing ? null : _leave,
+        onPressed: _isLocallyBusy(state) || finalizing ? null : _leave,
       ),
       if (!_offline && !finalizing && !loadFailed)
         ActionButton.neutral(
@@ -522,8 +565,13 @@ class _AppReportDialogState extends State<AppReportDialog> {
 
   void _leave() {
     final state = _bloc.state;
-    if (state is AppReportEditing &&
-        (state.isSending || state.invalidField == 'draftFinalize')) {
+    if (_isLocallyBusy(state) ||
+        (state is AppReportEditing && state.invalidField == 'draftFinalize')) {
+      return;
+    }
+    // השליחה ממשיכה ברקע, ו-showAppReportDialog ממתין לה.
+    if (_bloc.delivery != null) {
+      Navigator.of(context).pop();
       return;
     }
     if (_bloc.supportsDraft &&

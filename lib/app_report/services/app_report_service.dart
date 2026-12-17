@@ -291,11 +291,34 @@ class AppReportService {
     }
   }
 
+  /// טיוטות שהתוכן שלהן נשלח עכשיו, לפי מזהה. השליחה מוחקת אותן בסופה, ולכן
+  /// טופס אחר לא מאמץ אותן בינתיים (issue #7022).
+  static final Map<String, Future<void>> _draftsInDelivery = {};
+
+  /// הטיוטה של הטופס הזה נשלחת עד ש-[delivery] מסתיים.
+  void holdDraftDuring(Future<void> delivery) {
+    final id = (_draftSession ??= ReportDraftSession(
+      store: draftStore,
+      id: AppReport.generateReportId(),
+    )).id;
+    _draftsInDelivery[id] = delivery;
+    delivery.whenComplete(() {
+      if (identical(_draftsInDelivery[id], delivery)) {
+        _draftsInDelivery.remove(id);
+      }
+    }).ignore();
+  }
+
   Future<AppReportDraft?> loadDraft({String? draftId}) async {
     await migrateLegacyDraft();
+    // טיוטה שנבחרה במפורש נטענת אחרי השליחה: אם נמסרה, היא כבר איננה.
+    if (draftId != null) await _draftsInDelivery[draftId];
     final id =
         draftId ??
-        (await draftStore.list(kind: ReportDraftStore.appKind)).firstOrNull?.id;
+        (await draftStore.list(kind: ReportDraftStore.appKind))
+            .where((row) => !_draftsInDelivery.containsKey(row.id))
+            .firstOrNull
+            ?.id;
     final row = id == null ? null : await draftStore.read(id);
     if (draftId != null && row == null) throw const ReportDraftConflict();
     _draftSession = ReportDraftSession(

@@ -186,7 +186,7 @@ void main() {
                       context,
                       dialogBuilder: (_, build) => (context) {
                         final dialog = build(context) as AppReportDialog;
-                        snapshot = dialog.readingSync;
+                        snapshot = dialog.bloc.collector.readingSync;
                         return const SizedBox();
                       },
                     );

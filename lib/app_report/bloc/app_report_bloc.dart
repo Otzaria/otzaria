@@ -78,15 +78,23 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
   AppReportDraft? _restoredDraft;
   Future<void> _draftWrite = Future.value();
   Future<void> _lastDraftOperation = Future.value();
+  Completer<void>? _delivery;
   late final Future<void> Function() _preCloseCallback = _flushDraftBeforeExit;
 
   final AppReportService _service;
   final AppReportCollector _collector;
+
+  @visibleForTesting
+  AppReportCollector get collector => _collector;
   final AppReportRedactor _redactor;
   final DateTime Function() _clock;
   final AppReportType initialType;
   final String initialTitle;
   final String _initialEmail;
+
+  /// השליחה שבתהליך, או null. רק היא ממשיכה כשהטופס נסגר; שמירת טיוטה
+  /// והשלכתה מסתיימות בטופס (issue #7022).
+  Future<void>? get delivery => _delivery?.future;
 
   /// גם דיווח קריסה ניתן להשהות: החתימה והצרופות נשמרות באותה טיוטה.
   bool get supportsDraft => true;
@@ -410,6 +418,22 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
         (_draftTerminated && _delivered == null)) {
       return;
     }
+    final delivery = _delivery = Completer<void>();
+    // טופס שנפתח בזמן השליחה לא יאמץ את הטיוטה שהיא תמחק בסופה.
+    _service.holdDraftDuring(delivery.future);
+    try {
+      await _deliver(event, current, emit);
+    } finally {
+      _delivery = null;
+      delivery.complete();
+    }
+  }
+
+  Future<void> _deliver(
+    AppReportSubmitted event,
+    AppReportEditing current,
+    Emitter<AppReportState> emit,
+  ) async {
     if (_delivered != null) {
       await _finishDelivery(current, _delivered!, emit);
       return;
