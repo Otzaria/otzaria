@@ -31,6 +31,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
+import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -982,6 +983,35 @@ void main() {
       language: language,
     );
   }
+
+  testWidgets('link proposal dialog is tall enough for its email field', (
+    tester,
+  ) async {
+    // חלון רגיל (1354x761): בגובה 600 שדה האימייל החובה נשאר מתחת לקפל.
+    tester.view.physicalSize = const Size(1354, 761);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final harness = _Harness(tester);
+    try {
+      await harness.mount();
+      await harness.open(_capture());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AppDialogFrame),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is SizedBox && widget.height == 720,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await harness.saveAndClose();
+    } finally {
+      await harness.close();
+    }
+  });
 
   reportTest('closing an unedited seed saves it as an ordinary local draft', (
     tester,

@@ -1487,6 +1487,10 @@ const double _comfortableReportDialogHeight = 660;
 /// הגובה קבוע כדי שלא ישתנה בזמן הקלדה.
 const double _compactReportDialogHeight = 600;
 
+/// הצעת יעד לקישור כוללת גם שדה הסבר ושדה אימייל חובה; בגובה הקומפקטי שדה
+/// האימייל נשאר מתחת לקפל ונראה כאילו חסר בטופס.
+const double _linkTargetReportDialogHeight = 720;
+
 class _TabbedReportDialogState extends State<TabbedReportDialog> {
   bool _leaving = false;
   final ValueNotifier<bool> _regularTabDirty = ValueNotifier(false);
@@ -1507,7 +1511,9 @@ class _TabbedReportDialogState extends State<TabbedReportDialog> {
         mediaQuery.padding.bottom;
 
     // בחלון צר הדיאלוג במסך מלא (DD-16), והגובה כאן חל רק בחלון רחב.
-    final height = widget.correctionTemplate == null
+    final height = widget.linkContext != null
+        ? math.min(availableHeight, _linkTargetReportDialogHeight)
+        : widget.correctionTemplate == null
         ? math.min(availableHeight, _compactReportDialogHeight)
         // במסך נמוך 70% חותך את הטופס; המסגרת מגבילה לגובה החלון.
         : math.max(

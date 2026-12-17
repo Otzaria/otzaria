@@ -651,6 +651,65 @@ void main() {
   });
 
   group('תת-תפריט בתפריט ה-"..."', () {
+    testWidgets('שורת תת-תפריט ב-"..." (למשל "העתק קישור ישיר") לא מעומעמת', (
+      tester,
+    ) async {
+      final actions = [
+        ActionButtonData(
+          actionId: ToolbarActionId.viewMode,
+          widget: const SizedBox.shrink(),
+          icon: OtzariaIcons.link_24_regular,
+          tooltip: 'העתק קישור ישיר',
+          onPressed: null,
+          submenuItems: [
+            ActionButtonData(
+              widget: const SizedBox.shrink(),
+              icon: OtzariaIcons.link_book_24_regular,
+              tooltip: 'העתק קישור ישיר לספר זה',
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ];
+
+      await tester.pumpWidget(
+        withSettings(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                appBar: AppBar(
+                  actions: [
+                    ResponsiveActionBar(
+                      actions: actions,
+                      alwaysInMenu: const [],
+                      maxVisibleButtons: 0,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byIcon(FluentIcons.more_vertical_24_regular));
+      await tester.pumpAndSettle();
+
+      final outer = tester.widget<PopupMenuItem<ActionButtonData>>(
+        find.ancestor(
+          of: find.text('העתק קישור ישיר'),
+          matching: find.byWidgetPredicate(
+            (w) => w is PopupMenuItem<ActionButtonData>,
+          ),
+        ),
+      );
+      expect(outer.enabled, isFalse);
+      for (final element
+          in find.byIcon(OtzariaIcons.link_24_regular).evaluate()) {
+        expect(IconTheme.of(element).opacity ?? 1.0, 1.0);
+      }
+    });
+
     testWidgets('בחלון צר התת-תפריט נשאר בגבולות המסך', (tester) async {
       tester.view.physicalSize = const Size(420, 800);
       tester.view.devicePixelRatio = 1.0;
