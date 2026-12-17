@@ -610,7 +610,7 @@ void main() {
 
       bookKeys.clear();
       tester
-          .state<SelectableRegionState>(find.byType(SelectableRegion))
+          .state<SelectableRegionState>(find.bySubtype<SelectableRegion>())
           .selectAll();
       await pressReport();
       expect(
