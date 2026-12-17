@@ -5,6 +5,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 
 /// עדכון זמין לתוסף מותקן, כפי שהוחזר מבדיקת ה-batch מול החנות.
@@ -20,6 +21,20 @@ class PluginUpdateInfo {
     required this.pluginId,
     required this.version,
     required this.downloadUrl,
+  });
+}
+
+/// תוצאת בדיקת ה-batch: עדכונים זמינים, ואמון החנות בתוספים שנבדקו.
+@immutable
+class PluginStoreCheckResult {
+  final Map<String, PluginUpdateInfo> updates;
+
+  /// רק תוספים שהחנות סימנה; תוסף שנבדק ואינו כאן אינו מאומת.
+  final Map<String, PluginStoreTrust> trust;
+
+  const PluginStoreCheckResult({
+    this.updates = const {},
+    this.trust = const {},
   });
 }
 
@@ -65,33 +80,45 @@ class PluginUpdateCheckService {
 
   /// בודקת עדכונים לכל התוספים הנתונים בקריאה אחת.
   ///
-  /// מחזירה מפה `pluginId -> עדכון` רק עבור תוספים שיש להם גרסה תואמת חדשה
-  /// מהמותקנת; `null` = הבדיקה לא רצה או נכשלה (והכשל שקוף למשתמש).
-  Future<Map<String, PluginUpdateInfo>?> fetchUpdates(
+  /// העדכונים הם רק של תוספים שיש להם גרסה תואמת חדשה מהמותקנת; `null` =
+  /// הבדיקה לא רצה או נכשלה (והכשל שקוף למשתמש).
+  Future<PluginStoreCheckResult?> fetchUpdates(
     List<InstalledPlugin> plugins, {
     required String appVersion,
   }) async {
     if (!_updatesAllowedReader()) return null;
 
     final eligible = eligiblePlugins(plugins);
-    if (eligible.isEmpty) return const {};
+    if (eligible.isEmpty) return const PluginStoreCheckResult();
 
     try {
       final response = await _client
           .get(buildUpdatesUri(eligible, appVersion: appVersion))
           .timeout(requestTimeout);
       if (response.statusCode != 200) return null;
-      return parseUpdatesResponse(response.body);
+      final result = parseUpdatesResponse(response.body);
+      if (result == null) return null;
+      final requested = {for (final p in eligible) p.pluginId};
+      return PluginStoreCheckResult(
+        updates: result.updates,
+        trust: {
+          for (final entry in result.trust.entries)
+            if (requested.contains(entry.key)) entry.key: entry.value,
+        },
+      );
     } catch (_) {
       return null;
     }
   }
 
+  /// האם התוסף נבדק מול החנות; רק לו יכול להיות אמון מהחנות.
+  static bool isStoreChecked(InstalledPlugin plugin) =>
+      plugin.sourceType == 'packaged';
+
   /// התוספים שנבדקים מול החנות: הותקנו מארכיון (לא תוספי פיתוח). ההתאמה
   /// לחנות נעשית לפי מזהה המניפסט — גם תוסף חנות שהותקן ידנית מקובץ מכוסה.
-  @visibleForTesting
   static List<InstalledPlugin> eligiblePlugins(List<InstalledPlugin> plugins) =>
-      plugins.where((p) => p.sourceType == 'packaged').toList();
+      plugins.where(isStoreChecked).toList();
 
   @visibleForTesting
   static Uri buildUpdatesUri(
@@ -104,10 +131,10 @@ class PluginUpdateCheckService {
     );
   }
 
-  /// מפרסרת את תשובת ה-batch ומחזירה רק תוספים עם עדכון בפועל.
+  /// מפרסרת את תשובת ה-batch: עדכונים בפועל, ואמון לכל רשומה (גם בלי עדכון).
   /// תשובה שאינה במבנה הצפוי → `null` (כשל שקט), רשומה בודדת פגומה מדולגת.
   @visibleForTesting
-  static Map<String, PluginUpdateInfo>? parseUpdatesResponse(String body) {
+  static PluginStoreCheckResult? parseUpdatesResponse(String body) {
     final Object? decoded;
     try {
       decoded = jsonDecode(body);
@@ -119,13 +146,16 @@ class PluginUpdateCheckService {
     if (updates is! List) return null;
 
     final result = <String, PluginUpdateInfo>{};
+    final trust = <String, PluginStoreTrust>{};
     for (final entry in updates) {
       if (entry is! Map) continue;
-      if (entry['hasUpdate'] != true) continue;
       final uid = entry['uid'];
+      if (uid is! String || uid.isEmpty) continue;
+      final entryTrust = PluginStoreTrust.fromJson(entry);
+      if (!entryTrust.isDefault) trust[uid] = entryTrust;
+      if (entry['hasUpdate'] != true) continue;
       final version = entry['version'];
       final downloadUrl = entry['downloadUrl'];
-      if (uid is! String || uid.isEmpty) continue;
       if (version is! String || version.isEmpty) continue;
       if (downloadUrl is! String || !downloadUrl.startsWith('/')) continue;
       result[uid] = PluginUpdateInfo(
@@ -134,6 +164,6 @@ class PluginUpdateCheckService {
         downloadUrl: '$storeBaseUrl$downloadUrl',
       );
     }
-    return result;
+    return PluginStoreCheckResult(updates: result, trust: trust);
   }
 }

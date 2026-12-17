@@ -12,9 +12,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_trust_dot.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
@@ -80,11 +83,13 @@ ToolCatalogEntry _pluginEntry(
   String description = 'test',
   String sourceType = 'packaged',
   bool networkEnabled = false,
+  PluginTrustMark trustMark = PluginTrustMark.none,
 }) => ToolCatalogEntry(
   toolId: pluginId,
   label: label,
   order: 900,
   icon: FluentIcons.puzzle_piece_24_regular,
+  trustMark: trustMark,
   plugin: InstalledPlugin(
     pluginId: pluginId,
     name: name ?? label,
@@ -122,6 +127,9 @@ ToolCatalogEntry _pluginEntry(
   ),
 );
 
+const _independentPluginsNotice =
+    'תוספים אלה אינם חלק מאוצריא: הם פותחו בידי מפתחים עצמאיים, והאחריות עליהם מוטלת על מפתחיהם. התקנת תוספים רבים עלולה לפגוע בנוחות השימוש — התקינו רק את מה שאתם צריכים.';
+
 /// עוטף קובייה בודדת בקופסה מרובעת, כדי שהבדיקות ימדדו את אותן אילוצים
 /// שהרשת נותנת (childAspectRatio: 1.0).
 Widget _tileHost(ToolTile tile, {double size = 100, ThemeData? theme}) =>
@@ -149,6 +157,7 @@ Widget _launcherHost({
   double width = 520,
   double height = 600,
   bool showDevTools = false,
+  PluginUpdatesCubit? pluginUpdates,
 }) => MaterialApp(
   theme: ThemeData(colorSchemeSeed: Colors.blue),
   home: Directionality(
@@ -162,6 +171,12 @@ Widget _launcherHost({
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<PluginSystemBloc>.value(value: pluginSystemBloc),
             BlocProvider<TabsBloc>.value(value: tabsBloc),
+            if (pluginUpdates != null)
+              BlocProvider<PluginUpdatesCubit>.value(value: pluginUpdates)
+            else
+              BlocProvider<PluginUpdatesCubit>(
+                create: (_) => PluginUpdatesCubit(),
+              ),
           ],
           child: ToolsLauncherPanel(
             onToolSelected: onToolSelected,
@@ -234,6 +249,7 @@ void main() {
           BlocProvider<SettingsBloc>.value(value: settingsBloc),
           BlocProvider<PluginSystemBloc>.value(value: pluginSystemBloc),
           BlocProvider<TabsBloc>.value(value: tabsBloc),
+          BlocProvider<PluginUpdatesCubit>(create: (_) => PluginUpdatesCubit()),
         ],
         child: MaterialApp(
           home: Scaffold(body: _ToolsLauncherOverlayHarness(key: key)),
@@ -271,6 +287,9 @@ void main() {
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<PluginSystemBloc>.value(value: pluginSystemBloc),
             BlocProvider<TabsBloc>.value(value: tabsBloc),
+            BlocProvider<PluginUpdatesCubit>(
+              create: (_) => PluginUpdatesCubit(),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -326,6 +345,9 @@ void main() {
               BlocProvider<SettingsBloc>.value(value: settingsBloc),
               BlocProvider<PluginSystemBloc>.value(value: pluginSystemBloc),
               BlocProvider<TabsBloc>.value(value: tabsBloc),
+              BlocProvider<PluginUpdatesCubit>(
+                create: (_) => PluginUpdatesCubit(),
+              ),
             ],
             child: MaterialApp(
               home: Scaffold(
@@ -535,6 +557,74 @@ void main() {
 
     test('רשימה ריקה — אין קבוצות', () {
       expect(groupToolEntries(const []), isEmpty);
+    });
+
+    test('תוסף מאומת מקובץ עם הכלים, ושאר התוספים בתוספים', () {
+      final groups = groupToolEntries([
+        _entry('builtin.calendar', 'לוח שנה'),
+        _pluginEntry(
+          'p.verified',
+          'מאומת',
+          trustMark: PluginTrustMark.verified,
+        ),
+        _pluginEntry('p.ai', 'בינה', trustMark: PluginTrustMark.aiUnverified),
+        _pluginEntry('p.plain', 'רגיל'),
+      ]);
+      expect(groups.map((g) => g.label), [
+        kBuiltInToolsGroupLabel,
+        kPluginsGroupLabel,
+      ]);
+      expect(groups.first.entries.map((e) => e.toolId), [
+        'builtin.calendar',
+        'p.verified',
+      ]);
+      expect(groups.last.entries.map((e) => e.toolId), ['p.ai', 'p.plain']);
+    });
+  });
+
+  group('תוספים מאומתים במקטע הכלים', () {
+    final builtIn = _entry('builtin.calendar', 'לוח שנה');
+    final verifiedA = _pluginEntry(
+      'p.a',
+      'א',
+      trustMark: PluginTrustMark.verified,
+    );
+    final verifiedB = _pluginEntry(
+      'p.b',
+      'ב',
+      trustMark: PluginTrustMark.verified,
+    );
+    final plain = _pluginEntry('p.c', 'ג');
+
+    test('סידור רק בין תוספים מאומתים, לא מול כלי מובנה או תוסף אחר', () {
+      expect(canReorderBetween(verifiedA, verifiedB), isTrue);
+      expect(canReorderBetween(verifiedA, builtIn), isFalse);
+      expect(canReorderBetween(builtIn, verifiedA), isFalse);
+      expect(canReorderBetween(verifiedA, plain), isFalse);
+    });
+
+    test('המיון שם את המאומתים אחרי הכלים ולפני שאר התוספים', () {
+      final entries = [plain, verifiedA, builtIn];
+      sortToolEntriesStably(entries);
+      expect(entries.map((e) => e.toolId), ['builtin.calendar', 'p.a', 'p.c']);
+      expect(
+        sortToolEntriesForDisplay([
+          plain,
+          verifiedA,
+          builtIn,
+        ], ToolSortMode.alphabetical).map((e) => e.toolId),
+        ['builtin.calendar', 'p.a', 'p.c'],
+      );
+    });
+
+    test('ההבהרה רק בקבוצת התוספים, וכשיש בה תוסף', () {
+      final groups = groupToolEntries([builtIn, verifiedA, plain]);
+      expect(groups.map(showsIndependentPluginsNotice), [false, true]);
+      expect(
+        groupToolEntries([builtIn, verifiedA])
+            .map(showsIndependentPluginsNotice),
+        [false],
+      );
     });
   });
 
@@ -1349,10 +1439,16 @@ void main() {
       SettingsState? settings,
       PluginSystemState? pluginState,
       double width = 520,
-      double height = 600,
+      // ההבהרה בראש התוספים דוחקת אותם; בגובה הזה קוביות התוספים נבנות.
+      double height = 900,
       bool showDevTools = false,
       SettingsLanguage language = SettingsLanguage.hebrew,
+      PluginUpdatesCubit? pluginUpdates,
     }) async {
+      if (height > 600) {
+        await tester.binding.setSurfaceSize(Size(800, height));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+      }
       settingsBloc = _RecordingSettingsBloc(
         settings ?? SettingsState.initial(),
       );
@@ -1378,6 +1474,7 @@ void main() {
             width: width,
             height: height,
             showDevTools: showDevTools,
+            pluginUpdates: pluginUpdates,
           ),
         ),
       );
@@ -2850,9 +2947,137 @@ void main() {
       });
     });
 
+    group('הפרדת תוספים מאומתים', () {
+      const verifiedLabel = 'אומת ואושר על ידי אוצריא';
+      const aiLabel = 'תוכן תורני שנכתב בבינה מלאכותית ולא אומת';
+
+      PluginUpdatesCubit trusted(Map<String, PluginStoreTrust> trust) {
+        final cubit = PluginUpdatesCubit(
+          trustReader: () => encodePluginTrustMap(trust),
+          trustWriter: (_) async {},
+        );
+        addTearDown(cubit.close);
+        return cubit;
+      }
+
+      double topOf(WidgetTester tester, Finder finder) =>
+          tester.getTopLeft(finder).dy;
+
+      testWidgets('תוסף מאומת מוצג בכלים, עם נקודה ירוקה', (tester) async {
+        await pumpPanel(
+          tester,
+          settings: pluginsOnlySettings(),
+          pluginUpdates: trusted({
+            'com.example.a': const PluginStoreTrust(isVerified: true),
+          }),
+        );
+        final tools = find.text(kBuiltInToolsGroupLabel);
+        final plugins = find.text(kPluginsGroupLabel);
+        final notice = find.text(_independentPluginsNotice);
+        expect(notice, findsOneWidget);
+        expect(
+          topOf(tester, tools),
+          lessThan(topOf(tester, find.text('תוסף א'))),
+        );
+        expect(
+          topOf(tester, find.text('תוסף א')),
+          lessThan(topOf(tester, plugins)),
+        );
+        expect(topOf(tester, plugins), lessThan(topOf(tester, notice)));
+        expect(
+          topOf(tester, notice),
+          lessThan(topOf(tester, find.text('תוסף ב'))),
+        );
+        final dot = find.descendant(
+          of: find.ancestor(
+            of: find.text('תוסף א'),
+            matching: find.byType(ToolTile),
+          ),
+          matching: find.byTooltip(verifiedLabel),
+        );
+        expect(dot, findsOneWidget);
+        expect(find.byType(PluginTrustDot), findsOneWidget);
+      });
+
+      testWidgets('כל התוספים מאומתים — אין מקטע תוספים ואין הבהרה', (
+        tester,
+      ) async {
+        await pumpPanel(
+          tester,
+          pluginUpdates: trusted({
+            'com.example.a': const PluginStoreTrust(isVerified: true),
+            'com.example.b': const PluginStoreTrust(
+              isVerified: true,
+              aiTorahContent: true,
+            ),
+          }),
+        );
+        expect(find.text(kPluginsGroupLabel), findsNothing);
+        expect(find.text(_independentPluginsNotice), findsNothing);
+        expect(find.byTooltip(verifiedLabel), findsNWidgets(2));
+        expect(find.byTooltip(aiLabel), findsNothing);
+      });
+
+      testWidgets('תוכן מבינה מלאכותית שלא אומת — נקודה אדומה בתוספים', (
+        tester,
+      ) async {
+        await pumpPanel(
+          tester,
+          settings: pluginsOnlySettings(),
+          pluginUpdates: trusted({
+            'com.example.b': const PluginStoreTrust(aiTorahContent: true),
+          }),
+        );
+        expect(find.text(kBuiltInToolsGroupLabel), findsNothing);
+        expect(find.text(_independentPluginsNotice), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text('תוסף ב'),
+              matching: find.byType(ToolTile),
+            ),
+            matching: find.byTooltip(aiLabel),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byTooltip(verifiedLabel), findsNothing);
+      });
+
+      testWidgets('בחיפוש תוסף מאומת נשאר תחת הכלים', (tester) async {
+        await pumpPanel(
+          tester,
+          pluginUpdates: trusted({
+            'com.example.a': const PluginStoreTrust(isVerified: true),
+          }),
+        );
+        await tester.enterText(find.byType(TextField).first, 'תוסף');
+        await tester.pumpAndSettle();
+        final plugins = find.text(kPluginsGroupLabel);
+        expect(find.text(kBuiltInToolsGroupLabel), findsOneWidget);
+        expect(plugins, findsOneWidget);
+        expect(find.text(_independentPluginsNotice), findsOneWidget);
+        expect(
+          topOf(tester, find.text('תוסף א')),
+          lessThan(topOf(tester, plugins)),
+        );
+        expect(
+          topOf(tester, plugins),
+          lessThan(topOf(tester, find.text('תוסף ב'))),
+        );
+      });
+
+      testWidgets('בלי נתוני אמון (האתר טרם עודכן) — כל התוספים בתוספים', (
+        tester,
+      ) async {
+        await pumpPanel(tester, settings: pluginsOnlySettings());
+        expect(find.text(kBuiltInToolsGroupLabel), findsNothing);
+        expect(find.text(_independentPluginsNotice), findsOneWidget);
+        expect(find.byType(PluginTrustDot), findsNothing);
+      });
+    });
+
     group('שולי התוספים', () {
-      const disclaimer =
-          'התוספים אינם מפותחים ע"י אוצריא, ואין לפנות אליהם בנושא';
+      const disclaimer = _independentPluginsNotice;
       const storeLink = 'לחנות התוספים';
 
       Future<void> scrollToEnd(WidgetTester tester) async {
@@ -2884,7 +3109,7 @@ void main() {
         expect(find.text(storeLink), findsOneWidget);
       });
 
-      testWidgets('עם תוספים — הבהרה וקישור לחנות בתחתית הרשימה', (
+      testWidgets('עם תוספים — הבהרה בראש התוספים וקישור לחנות בתחתית', (
         tester,
       ) async {
         await pumpPanel(tester);
@@ -2897,16 +3122,23 @@ void main() {
           ),
         );
         expect(banner.tone, AppInfoBannerTone.warning);
-        // הטקסט ממורכז בתוך הבאנר, גם כשהאייקון צמוד לימין.
         expect(
-          tester.widget<Text>(find.text(disclaimer)).textAlign,
-          TextAlign.center,
+          tester.getTopLeft(find.text(kPluginsGroupLabel)).dy,
+          lessThan(tester.getTopLeft(find.text(disclaimer)).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text(disclaimer)).dy,
+          lessThan(tester.getTopLeft(find.text('תוסף א')).dy),
         );
         expect(find.text(storeLink), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('תוסף ב')).dy,
+          lessThan(tester.getTopLeft(find.text(storeLink)).dy),
+        );
         expect(find.textContaining('מוסתרים במצב מנותק'), findsNothing);
       });
 
-      testWidgets('מצב מנותק — שורת ספירת התוספים המוסתרים מעל ההבהרה', (
+      testWidgets('מצב מנותק — שורת ספירת התוספים המוסתרים מתחת לתוספים', (
         tester,
       ) async {
         await pumpPanel(
@@ -2931,8 +3163,8 @@ void main() {
         final counter = find.text('2 תוספים הדורשים רשת מוסתרים במצב מנותק');
         expect(counter, findsOneWidget);
         expect(
-          tester.getTopLeft(counter).dy,
-          lessThan(tester.getTopLeft(find.text(disclaimer)).dy),
+          tester.getTopLeft(find.text('תוסף א')).dy,
+          lessThan(tester.getTopLeft(counter).dy),
         );
       });
 
