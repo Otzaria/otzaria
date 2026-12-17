@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
 
 import '../services/plugin_update_check_service_test.dart' show buildPlugin;
@@ -153,5 +154,143 @@ void main() {
     expect(h.requests.length, 2);
     expect(h.cubit.state.updates, isEmpty);
     await h.cubit.close();
+  });
+
+  group('אמון החנות', () {
+    String trustBody(List<Map<String, Object>> entries) =>
+        jsonEncode({'updates': entries});
+
+    ({
+      PluginUpdatesCubit cubit,
+      List<String> writes,
+      List<http.Request> requests,
+      void Function(Duration) advance,
+    })
+    buildTrust({
+      required Future<http.Response> Function(http.Request) handler,
+      String? stored,
+    }) {
+      final writes = <String>[];
+      final requests = <http.Request>[];
+      var now = DateTime(2026, 8, 23, 10);
+      final cubit = PluginUpdatesCubit(
+        service: PluginUpdateCheckService(
+          client: MockClient((request) {
+            requests.add(request);
+            return handler(request);
+          }),
+          updatesAllowedReader: () => true,
+        ),
+        appVersionLoader: () async => '0.9.97',
+        clock: () => now,
+        trustReader: () => stored,
+        trustWriter: (json) async => writes.add(json),
+      );
+      return (
+        cubit: cubit,
+        writes: writes,
+        requests: requests,
+        advance: (d) => now = now.add(d),
+      );
+    }
+
+    test('בדיקה מוצלחת ממלאת את הסימון ושומרת אותו', () async {
+      final h = buildTrust(
+        handler: (_) async => http.Response(
+          trustBody([
+            {'uid': 'org.a', 'hasUpdate': false, 'isVerified': true},
+          ]),
+          200,
+        ),
+      );
+      addTearDown(h.cubit.close);
+      await h.cubit.ensureChecked(plugins);
+      expect(
+        h.cubit.state.trustMarkFor(plugins.single),
+        PluginTrustMark.verified,
+      );
+      expect(decodePluginTrustMap(h.writes.single).keys, ['org.a']);
+    });
+
+    test('הסימון השמור זמין מיד, גם בלי רשת', () async {
+      final h = buildTrust(
+        handler: (_) async => http.Response('busy', 503),
+        stored: encodePluginTrustMap({
+          'org.a': const PluginStoreTrust(aiTorahContent: true),
+        }),
+      );
+      addTearDown(h.cubit.close);
+      expect(
+        h.cubit.state.trustMarkFor(plugins.single),
+        PluginTrustMark.aiUnverified,
+      );
+      await h.cubit.ensureChecked(plugins);
+      // כשל אינו מוחק את הידוע.
+      expect(
+        h.cubit.state.trustMarkFor(plugins.single),
+        PluginTrustMark.aiUnverified,
+      );
+      expect(h.writes, isEmpty);
+    });
+
+    test('תוסף שנבדק ונעדר מהתשובה הופך ללא מאומת', () async {
+      final h = buildTrust(
+        handler: (_) async => http.Response(trustBody(const []), 200),
+        stored: encodePluginTrustMap({
+          'org.a': const PluginStoreTrust(isVerified: true),
+        }),
+      );
+      addTearDown(h.cubit.close);
+      expect(
+        h.cubit.state.trustMarkFor(plugins.single),
+        PluginTrustMark.verified,
+      );
+      await h.cubit.ensureChecked(plugins);
+      expect(h.cubit.state.trustMarkFor(plugins.single), PluginTrustMark.none);
+      expect(decodePluginTrustMap(h.writes.single), isEmpty);
+    });
+
+    test('תוסף פיתוח אינו מאומת גם כשמזההו מאומת בחנות', () {
+      final h = buildTrust(
+        handler: (_) async => http.Response('{}', 200),
+        stored: encodePluginTrustMap({
+          'org.a': const PluginStoreTrust(isVerified: true),
+        }),
+      );
+      addTearDown(h.cubit.close);
+      expect(
+        h.cubit.state.trustMarkFor(
+          buildPlugin(pluginId: 'org.a', sourceType: 'development'),
+        ),
+        PluginTrustMark.none,
+      );
+    });
+
+    test('תוסף חדש שטרם נבדק מקדים את הבדיקה הבאה', () async {
+      final h = buildTrust(
+        handler: (_) async => http.Response(trustBody(const []), 200),
+      );
+      addTearDown(h.cubit.close);
+      await h.cubit.ensureChecked(plugins);
+      await h.cubit.ensureChecked(plugins);
+      expect(h.requests.length, 1);
+
+      final withNew = [...plugins, buildPlugin(pluginId: 'org.new')];
+      await h.cubit.ensureChecked(withNew);
+      expect(h.requests.length, 2);
+      await h.cubit.ensureChecked(withNew);
+      expect(h.requests.length, 2);
+    });
+
+    test('אחרי כשל, תוסף חדש אינו עוקף את המתנת הניסיון החוזר', () async {
+      final h = buildTrust(handler: (_) async => http.Response('busy', 503));
+      addTearDown(h.cubit.close);
+      await h.cubit.ensureChecked(plugins);
+      await h.cubit.ensureChecked([
+        ...plugins,
+        buildPlugin(pluginId: 'org.new'),
+      ]);
+      expect(h.requests.length, 1);
+    });
   });
 }

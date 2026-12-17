@@ -50,6 +50,7 @@ import '../../semantic_search/semantic_ui_test_support.dart';
 import '../../support/search_engine_test_init.dart';
 
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -197,6 +198,7 @@ Widget Function(Widget) _launcherApp(List<InstalledPlugin> plugins) =>
         BlocProvider<PluginSystemBloc>(
           create: (_) => _PluginsBloc(PluginSystemLoaded(plugins)),
         ),
+        BlocProvider<PluginUpdatesCubit>(create: (_) => PluginUpdatesCubit()),
         BlocProvider<TabsBloc>(
           create: (_) => _StubTabs(TabsState.initial()),
         ),

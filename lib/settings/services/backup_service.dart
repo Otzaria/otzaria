@@ -393,6 +393,8 @@ class BackupService {
     SettingsRepository.keyCalendarEventNotificationIds,
     SettingsRepository.keyCalendarEventDuplicatesCleaned,
     SettingsRepository.keyGoogleCalendarLastSync,
+    // מטמון מהחנות; גיבוי אינו רשאי לסמן תוסף כמאומת.
+    SettingsRepository.keyPluginStoreTrust,
     // אסימון גישה חי ליומן Google — אין להטמיע אותו בקובץ גיבוי נייד.
     // ההתחברות נדרשת מחדש ביעד, ושאר הגדרות היומן משוחזרות.
     SettingsRepository.keyGoogleCalendarCredentialsJson,

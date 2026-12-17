@@ -41,6 +41,7 @@ import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/personal_notes/personal_notes_system.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
@@ -557,6 +558,7 @@ Widget Function(Widget app) smallScreenProviders(
         BlocProvider<TabsBloc>.value(value: tabsBloc),
         BlocProvider<WorkspaceBloc>.value(value: workspace),
         BlocProvider<PluginSystemBloc>.value(value: plugins),
+        BlocProvider<PluginUpdatesCubit>(create: (_) => PluginUpdatesCubit()),
         BlocProvider<LibraryUpdateBloc>.value(value: libraryUpdate),
         BlocProvider<BookmarkBloc>.value(value: bookmarks),
         BlocProvider<PersonalNotesBloc>.value(value: notes),

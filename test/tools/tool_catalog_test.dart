@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 
@@ -58,6 +59,31 @@ InstalledPlugin _plugin(
 
 void main() {
   group('buildToolCatalog', () {
+    test('תוסף מאומת נמיין אחרי הכלים ולפני שאר התוספים, עם הסימון', () {
+      final entries = buildToolCatalog(
+        hiddenBuiltInToolIds: const {},
+        isOfflineMode: false,
+        pluginState: PluginSystemLoaded([
+          _plugin('p.plain', order: 1),
+          _plugin('p.ai', order: 2),
+          _plugin('p.verified', order: 3),
+        ]),
+        trustMarkOf: (plugin) => switch (plugin.pluginId) {
+          'p.verified' => PluginTrustMark.verified,
+          'p.ai' => PluginTrustMark.aiUnverified,
+          _ => PluginTrustMark.none,
+        },
+      );
+      final lastBuiltIn = entries.lastIndexWhere((e) => !e.isPlugin);
+      expect(entries[lastBuiltIn + 1].toolId, 'p.verified');
+      expect(entries[lastBuiltIn + 1].isInPluginsSection, isFalse);
+      expect(entries.skip(lastBuiltIn + 2).map((e) => e.toolId), [
+        'p.plain',
+        'p.ai',
+      ]);
+      expect(entries.last.trustMark, PluginTrustMark.aiUnverified);
+    });
+
     test('כולל את כל הכלים המובנים כשאין הסתרות', () {
       final entries = buildToolCatalog(
         hiddenBuiltInToolIds: const {},
@@ -328,8 +354,11 @@ void main() {
         ToolUnavailableReason.pluginDisabled,
       );
       expect(
-        (lookup('p.net', state: state, offline: true) as ToolUnavailable)
-            .reason,
+        (lookup(
+          'p.net',
+          state: state,
+          offline: true,
+        ) as ToolUnavailable).reason,
         ToolUnavailableReason.pluginRequiresInternet,
       );
       expect(lookup('p.net', state: state), isA<ToolAvailable>());

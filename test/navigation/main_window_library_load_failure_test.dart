@@ -41,6 +41,7 @@ import 'package:otzaria/navigation/view/custom_title_bar.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
 import 'package:otzaria/navigation/view/vertical_reading_tab_strip.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
@@ -731,6 +732,9 @@ Future<_Harness> _pumpMainWindow(
             BlocProvider<TabsBloc>.value(value: tabs),
             BlocProvider<WorkspaceBloc>.value(value: workspace),
             BlocProvider<PluginSystemBloc>.value(value: pluginSystem),
+            BlocProvider<PluginUpdatesCubit>(
+              create: (_) => PluginUpdatesCubit(),
+            ),
             BlocProvider<LibraryUpdateBloc>.value(value: libraryUpdate),
             BlocProvider<CustomFoldersBloc>(
               create: (_) => CustomFoldersBloc(addLibraryEvent: (_) {}),
