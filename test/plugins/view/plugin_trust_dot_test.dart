@@ -34,7 +34,11 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await pumpDot(tester, PluginTrustMark.verified);
-    expect(dotColor(tester), AppSurfaces.pluginVerifiedMark(theme.colorScheme));
+    // ירוק גם בזרע כחול, ולא tertiary של הזרע (DD-33).
+    final verified = AppSurfaceColors.fromScheme(theme.colorScheme)
+        .verifiedMark;
+    expect(dotColor(tester), verified);
+    expect(verified, isNot(theme.colorScheme.tertiary));
     expect(find.byTooltip('אומת ואושר על ידי אוצריא'), findsOneWidget);
     expect(find.bySemanticsLabel('אומת ואושר על ידי אוצריא'), findsOneWidget);
     semantics.dispose();
