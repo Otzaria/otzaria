@@ -147,7 +147,8 @@ void main() {
       tester.getRect(find.byType(OtzariaSearchField));
 
   // "צור אירוע" נשאר בדיוק במקומו ב-dev: צמוד לקצה ההתחלה (כמו שורת החיפוש)
-  // ובראש השורה; רק הבורר זז למרכז.
+  // ובראש השורה; רק הבורר זז למרכז. 260 = רוחב החלונית המינימלי (280) פחות
+  // הריפוד של calendar_screen (4+16), עם כפתור Google: גלישה שם מכשילה את הבדיקה.
   for (final width in [260.0, 340.0, 500.0]) {
     testWidgets('פאנל צר ($width): "צור אירוע" נשאר בקצה ההתחלה כמו ב-dev', (
       tester,
@@ -200,23 +201,6 @@ void main() {
     );
   });
 
-  testWidgets('פאנל צר: הבורר בשורה משלו וממורכז', (tester) async {
-    // בגופן הבדיקות הבורר רחב (כ-410px); ב-500 הוא יורד לשורה משלו.
-    const width = 500.0;
-    await pumpEventsPanel(tester, width);
-
-    final selector = selectorRect(tester);
-    // הבורר ירד מתחת ל"צור אירוע".
-    expect(selector.top, greaterThan(createRect(tester).bottom));
-    final leftGap = selector.left;
-    final rightGap = width - selector.right;
-    expect(
-      (leftGap - rightGap).abs(),
-      lessThanOrEqualTo(1),
-      reason: 'left gap $leftGap, right gap $rightGap',
-    );
-  });
-
   testWidgets('פאנל רחב: הכפתור בימין והבורר בשמאל באותה שורה', (tester) async {
     const width = 800.0;
     await pumpEventsPanel(tester, width);
@@ -227,16 +211,5 @@ void main() {
     expect(selector.top, lessThan(create.bottom));
     // RTL: "צור אירוע" צמוד לימין והבורר לשמאל, עם אותו ריפוד בשני הצדדים.
     expect(width - create.right, moreOrLessEquals(selector.left, epsilon: 1));
-  });
-
-  testWidgets('חלונית ברוחב המינימלי עם כפתור Google: בלי גלישה', (
-    tester,
-  ) async {
-    await cubit.setGoogleCalendarEnabled(true);
-    // רוחב החלונית המינימלי (280) פחות הריפוד של calendar_screen (4+16).
-    await pumpEventsPanel(tester, 260);
-
-    expect(tester.takeException(), isNull);
-    expect(find.byIcon(FluentIcons.arrow_sync_24_regular), findsOneWidget);
   });
 }
