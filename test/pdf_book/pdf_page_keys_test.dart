@@ -646,6 +646,19 @@ void main() {
       final forward = find.byKey(const ValueKey('pdf-forward-location'));
       String tooltip() => tester.widget<BarButton>(forward).tooltip;
       expect(tooltip(), 'מעבר קדימה אל עמוד 6');
+      // #7665: "קדימה" צמוד ל"חזרה", ולא בין פעולות הסיום.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('pdf_actions')),
+          matching: forward,
+        ),
+        findsNothing,
+      );
+      final backRect = tester.getRect(
+        find.byKey(const ValueKey('pdf-back-location')),
+      );
+      final forwardRect = tester.getRect(forward);
+      expect(forwardRect.left - backRect.right, inInclusiveRange(0, 12));
 
       tab.outline.value = [
         PdfOutlineNode(

@@ -288,16 +288,22 @@ void main() {
       final toolbarForward = find.byKey(
         const ValueKey('reader-forward-location'),
       );
-      if (size.width <= 360) {
-        expect(toolbarForward, findsNothing);
-        await tester.tap(find.byTooltip('עוד פעולות'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('מעבר קדימה'));
-        await tester.pumpAndSettle();
-      } else {
-        await tester.tap(toolbarForward);
-        await tester.pumpAndSettle();
-      }
+      // #7665: "קדימה" צמוד ל"חזרה" בצד ההתחלה, ולא בין פעולות הסיום — גם
+      // בחלונית צרה, שבה פעולות הסיום עוברות ל"עוד".
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('responsive_actions')),
+          matching: toolbarForward,
+        ),
+        findsNothing,
+      );
+      final back = tester.getRect(
+        find.byKey(const ValueKey('reader-back-location')),
+      );
+      final forward = tester.getRect(toolbarForward);
+      expect(back.left - forward.right, inInclusiveRange(0, 12));
+      await tester.tap(toolbarForward.hitTestable());
+      await tester.pumpAndSettle();
       expect(tab.lines.captureAnchor()?.line, 60);
       expect(tab.lines.history.value.forward, isNull);
       expect(tester.takeException(), isNull);
