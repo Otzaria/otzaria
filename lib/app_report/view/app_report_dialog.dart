@@ -162,6 +162,7 @@ class _AppReportDialogState extends State<AppReportDialog> {
   final _description = TextEditingController();
   final _steps = TextEditingController();
   final _email = TextEditingController();
+  final _deliveryFocus = FocusNode(skipTraversal: true);
 
   @override
   void dispose() {
@@ -169,6 +170,7 @@ class _AppReportDialogState extends State<AppReportDialog> {
     _description.dispose();
     _steps.dispose();
     _email.dispose();
+    _deliveryFocus.dispose();
     super.dispose();
   }
 
@@ -189,6 +191,8 @@ class _AppReportDialogState extends State<AppReportDialog> {
         listenWhen: (previous, current) =>
             current is AppReportEditing &&
             (previous is! AppReportEditing ||
+                (previous.submission != current.submission &&
+                    current.submission == AppReportSubmission.sending) ||
                 previous.invalidField != current.invalidField ||
                 previous.isFinished != current.isFinished ||
                 previous.draftSaved != current.draftSaved ||
@@ -212,7 +216,20 @@ class _AppReportDialogState extends State<AppReportDialog> {
             return;
           }
           // הטופס כבר נסגר באמצע השליחה: התוצאה מוצגת ב-showAppReportDialog.
-          if (ModalRoute.of(context)?.isActive == false) return;
+          final route = ModalRoute.of(context);
+          if (route?.isActive == false) return;
+          if (state.submission == AppReportSubmission.sending) {
+            // השדות כבויים בזמן שליחה. הפוקוס נשאר בתוך פעולות המקלדת של הטופס.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted &&
+                  route?.isCurrent == true &&
+                  AppWindowKeys.isActiveWindow(context) &&
+                  identical(_bloc.state, state)) {
+                _deliveryFocus.requestFocus();
+              }
+            });
+            return;
+          }
           if (state.isFinished && state.result != null) {
             Navigator.of(context).pop();
             return;
@@ -259,7 +276,10 @@ class _AppReportDialogState extends State<AppReportDialog> {
                     AppTokens.spaceLG,
                     0,
                   ),
-                  child: _buildForm(context, state),
+                  child: Focus(
+                    focusNode: _deliveryFocus,
+                    child: _buildForm(context, state),
+                  ),
                 ),
               },
             ),
@@ -504,12 +524,13 @@ class _AppReportDialogState extends State<AppReportDialog> {
 
   /// שמירת טיוטה או השלכתה: הטופס נשאר עד שהן מסתיימות. שליחה אינה נועלת.
   bool _isLocallyBusy(AppReportState state) =>
-      state is AppReportEditing && state.isSending && _bloc.delivery == null;
+      state is AppReportEditing &&
+      state.submission == AppReportSubmission.saving;
 
   List<Widget> _buildActions(BuildContext context, AppReportState state) {
     final editing = state is AppReportEditing ? state : null;
     final busy = editing?.isSending ?? false;
-    final delivering = busy && _bloc.delivery != null;
+    final delivering = editing?.submission == AppReportSubmission.sending;
     final finalizing = editing?.invalidField == 'draftFinalize';
     final loadFailed = editing?.invalidField == 'draftLoad';
     return [

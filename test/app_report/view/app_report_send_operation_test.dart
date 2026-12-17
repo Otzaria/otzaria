@@ -32,6 +32,7 @@ class _SlowService extends FakeAppReportService {
   final bool failFirstCleanup;
   final release = Completer<void>();
   Completer<void>? slowSave;
+  int saves = 0;
   int cleanups = 0;
 
   @override
@@ -46,6 +47,7 @@ class _SlowService extends FakeAppReportService {
 
   @override
   Future<void> saveDraft(AppReportDraft value) async {
+    saves++;
     await slowSave?.future;
     await super.saveDraft(value);
   }
@@ -314,6 +316,70 @@ void main() {
     expect(service.draft?.title, 'כותרת');
     expect(service.sent, isEmpty);
     await clearSnack(tester);
+  });
+
+  testWidgets('כשל בשמירה לפני שליחה משאיר את התוכן בטופס', (
+    tester,
+  ) async {
+    final service = _SlowService()..slowSave = Completer<void>();
+    await openAndFill(tester, service);
+    await tapKey(tester, 'app-report-send');
+    await pumpUntilReport(
+      tester,
+      () => service.saves > 0,
+      reason: 'The draft write must start before the report is sent.',
+    );
+
+    await tapKey(tester, 'app-report-save-draft');
+    service.slowSave!.completeError(StateError('disk is full'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(AppReportDialog), findsOneWidget);
+    final title = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byKey(const ValueKey('app-report-title')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(title.controller.text, 'כותרת');
+    expect(service.draft, isNull);
+    expect(service.sent, isEmpty);
+    expect(completed, isFalse);
+
+    service.slowSave = null;
+    await clearSnack(tester);
+    await tapKey(tester, 'app-report-save-draft');
+    await pumpUntilReport(
+      tester,
+      () => completed,
+      reason: 'The user must be able to save the remaining edits.',
+    );
+    expect(service.draft?.title, 'כותרת');
+    await clearSnack(tester);
+  });
+
+  testWidgets('Escape סוגר את הטופס בזמן שליחה', (tester) async {
+    final service = _SlowService();
+    await openAndFill(tester, service);
+    await tapKey(tester, 'app-report-send');
+    await pumpUntilReport(
+      tester,
+      () => service.sent.isNotEmpty,
+      reason: 'The slow send must be in progress.',
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final closed = find.byType(AppReportDialog).evaluate().isEmpty;
+    service.release.complete();
+    await pumpUntilReport(
+      tester,
+      () => completed,
+      reason: 'The report must finish.',
+    );
+    await clearSnack(tester);
+    expect(closed, isTrue);
   });
 
   testWidgets('השליחה מסתיימת בזמן אנימציית הסגירה: רק הטופס נסגר', (

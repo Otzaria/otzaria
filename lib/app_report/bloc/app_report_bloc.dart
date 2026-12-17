@@ -79,6 +79,7 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
   Future<void> _draftWrite = Future.value();
   Future<void> _lastDraftOperation = Future.value();
   Completer<void>? _delivery;
+  VoidCallback? _releaseDraft;
   late final Future<void> Function() _preCloseCallback = _flushDraftBeforeExit;
 
   final AppReportService _service;
@@ -283,7 +284,7 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
     }
     _autosaveTimer?.cancel();
     _draftOperation = true;
-    emit(current.copyWith(submission: AppReportSubmission.sending));
+    emit(current.copyWith(submission: AppReportSubmission.saving));
     try {
       await _saveCurrentDraft(current);
       _draftTerminated = true;
@@ -316,7 +317,7 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
     _draftTerminated = true;
     _draftEpoch++;
     _autosaveTimer?.cancel();
-    emit(current.copyWith(submission: AppReportSubmission.sending));
+    emit(current.copyWith(submission: AppReportSubmission.saving));
     try {
       await _deleteCurrentDraft();
       emit(
@@ -419,11 +420,15 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
       return;
     }
     final delivery = _delivery = Completer<void>();
-    // טופס שנפתח בזמן השליחה לא יאמץ את הטיוטה שהיא תמחק בסופה.
-    _service.holdDraftDuring(delivery.future);
     try {
-      await _deliver(event, current, emit);
+      await _deliver(event, current, emit, delivery.future);
     } finally {
+      final latest = state;
+      if (_delivered == null ||
+          (latest is AppReportEditing && latest.isFinished)) {
+        _releaseDraft?.call();
+        _releaseDraft = null;
+      }
       _delivery = null;
       delivery.complete();
     }
@@ -433,15 +438,17 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
     AppReportSubmitted event,
     AppReportEditing current,
     Emitter<AppReportState> emit,
+    Future<void> delivery,
   ) async {
     if (_delivered != null) {
+      emit(current.copyWith(submission: AppReportSubmission.saving));
       await _finishDelivery(current, _delivered!, emit);
       return;
     }
 
     final autosavePending = _autosaveTimer?.isActive ?? false;
     _autosaveTimer?.cancel();
-    emit(current.copyWith(submission: AppReportSubmission.sending));
+    emit(current.copyWith(submission: AppReportSubmission.saving));
     try {
       final report = await _buildReport(current)
           .redactedInBackground(_redactor);
@@ -453,7 +460,10 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
       }
 
       await _saveCurrentDraft(current);
+      // רק החלון ששמר את גרסת הטיוטה מחזיק בה עד למסירה ולניקוי.
+      _releaseDraft = _service.holdDraftDuring(delivery);
       await _saveSenderEmail(report.reporterEmail);
+      emit(current.copyWith(submission: AppReportSubmission.sending));
       final result = event.queueOnly
           ? await (() async {
               final queued = await _service.queueReport(report);
@@ -494,7 +504,6 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
   ) async {
     _draftTerminated = true;
     _draftEpoch++;
-    emit(current.copyWith(submission: AppReportSubmission.sending));
     try {
       if (supportsDraft) await _deleteCurrentDraft();
       emit(
@@ -533,7 +542,8 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
       }
     }
     await _draftWrite;
-    return super.close();
+    await super.close();
+    _releaseDraft?.call();
   }
 
   // Compute attachment sizes once, without scanning the log on form rebuilds.

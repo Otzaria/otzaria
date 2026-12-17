@@ -22,7 +22,7 @@ class FakeAppReportService implements AppReportService {
   Future<void> deleteDraft() async => draft = null;
 
   @override
-  void holdDraftDuring(Future<void> delivery) {}
+  void Function() holdDraftDuring(Future<void> delivery) => () {};
 
   @override
   Future<AppReportDeliveryResult> send(AppReport report) async {

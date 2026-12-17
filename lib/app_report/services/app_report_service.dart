@@ -295,31 +295,44 @@ class AppReportService {
   /// טופס אחר לא מאמץ אותן בינתיים (issue #7022).
   static final Map<String, Future<void>> _draftsInDelivery = {};
 
-  /// הטיוטה של הטופס הזה נשלחת עד ש-[delivery] מסתיים.
-  void holdDraftDuring(Future<void> delivery) {
-    final id = (_draftSession ??= ReportDraftSession(
-      store: draftStore,
-      id: AppReport.generateReportId(),
-    )).id;
+  /// הטיוטה תפוסה עד קריאה לפונקציית השחרור, גם אם [delivery] כבר הסתיים.
+  VoidCallback holdDraftDuring(Future<void> delivery) {
+    final id = _draftSession!.id;
     _draftsInDelivery[id] = delivery;
-    delivery.whenComplete(() {
+    return () {
       if (identical(_draftsInDelivery[id], delivery)) {
         _draftsInDelivery.remove(id);
       }
-    }).ignore();
+    };
   }
 
   Future<AppReportDraft?> loadDraft({String? draftId}) async {
     await migrateLegacyDraft();
-    // טיוטה שנבחרה במפורש נטענת אחרי השליחה: אם נמסרה, היא כבר איננה.
-    if (draftId != null) await _draftsInDelivery[draftId];
     final id =
         draftId ??
         (await draftStore.list(kind: ReportDraftStore.appKind))
             .where((row) => !_draftsInDelivery.containsKey(row.id))
             .firstOrNull
             ?.id;
-    final row = id == null ? null : await draftStore.read(id);
+    ReportDraftRecord? row;
+    if (id != null) {
+      while (true) {
+        final delivery = _draftsInDelivery[id];
+        if (delivery != null) {
+          if (draftId == null) break;
+          await delivery;
+          // עדיין תפוסה אם נדרשת השלמה מקומית בטופס השולח.
+          if (identical(_draftsInDelivery[id], delivery)) {
+            throw const ReportDraftConflict();
+          }
+          continue;
+        }
+        final fetched = await draftStore.read(id);
+        if (_draftsInDelivery.containsKey(id)) continue;
+        row = fetched;
+        break;
+      }
+    }
     if (draftId != null && row == null) throw const ReportDraftConflict();
     _draftSession = ReportDraftSession(
       store: draftStore,

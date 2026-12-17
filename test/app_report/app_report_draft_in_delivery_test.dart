@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
 import 'package:otzaria/app_report/bloc/app_report_event.dart';
 import 'package:otzaria/app_report/bloc/app_report_state.dart';
+import 'package:otzaria/app_report/models/app_report_draft.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/core/user_state/pending_report_store.dart';
 import 'package:otzaria/core/user_state/user_state_database.dart';
@@ -19,6 +20,27 @@ import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 import 'app_report_test_fakes.dart';
+
+class _PausedDraftStore extends ReportDraftStore {
+  _PausedDraftStore({required super.database});
+
+  final reading = Completer<void>();
+  final resume = Completer<void>();
+
+  @override
+  Future<ReportDraftRecord?> read(String id) async {
+    reading.complete();
+    await resume.future;
+    return super.read(id);
+  }
+}
+
+class _DraftReadService extends AppReportService {
+  _DraftReadService({required super.reportStore, required this.draftStore});
+
+  @override
+  final ReportDraftStore draftStore;
+}
 
 /// issue #7022, ממצא 2 בסקירה של #7439: טופס שנפתח בזמן שליחה ברקע לא
 /// מאמץ את הטיוטה שהשליחה עומדת למחוק, ולכן השמירה שלו לא נכשלת.
@@ -93,15 +115,30 @@ void main() {
         sentCounter: SentReportsCounter.inMemory(),
       );
 
+      await service().saveDraft(
+        const AppReportDraft(
+          type: AppReportType.bug,
+          title: 'הדיווח שנשלח',
+          description: 'תיאור',
+          steps: '',
+          email: 'me@x.com',
+        ),
+      );
       final first = form(service());
+      final stale = form(service());
       await editing(first);
-      first
-        ..add(const AppReportTitleChanged('הדיווח שנשלח'))
-        ..add(const AppReportDescriptionChanged('תיאור'))
-        ..add(const AppReportEmailChanged('me@x.com'))
-        ..add(const AppReportSubmitted());
+      await editing(stale);
+      first.add(const AppReportSubmitted());
       await requested.future.timeout(const Duration(seconds: 10));
       expect(await draftTitles(), ['הדיווח שנשלח']);
+
+      // חלון נוסף שכבר טען את הטיוטה מנסה לשלוח אותה מאותה גרסה ישנה.
+      final staleFailed = stale.stream.firstWhere(
+        (s) => s is AppReportEditing && s.invalidField == 'draftSave',
+      );
+      stale.add(const AppReportSubmitted());
+      await staleFailed.timeout(const Duration(seconds: 10));
+      await stale.delivery;
 
       // הטופס הראשון נסגר והשליחה ממשיכה; המשתמש פותח טופס חדש.
       final second = form(service());
@@ -129,8 +166,77 @@ void main() {
       expect(await draftTitles(), ['דיווח חדש']);
 
       await first.close();
+      await stale.close();
       await second.close();
       expect(await draftTitles(), ['דיווח חדש']);
     },
   );
+
+  test('טיוטה שנמסרה אינה נטענת בחלון אחר בזמן תיקון הניקוי', () async {
+    final sqlite = await db.database;
+    sqlite.execute('''
+      CREATE TRIGGER fail_draft_delete BEFORE DELETE ON report_drafts
+      BEGIN
+        SELECT RAISE(ABORT, 'draft delete failed');
+      END
+    ''');
+    final service = AppReportService(reportStore: store);
+    final first = form(service);
+    addTearDown(first.close);
+    await editing(first);
+    final cleanupFailed = first.stream.firstWhere(
+      (s) => s is AppReportEditing && s.invalidField == 'draftFinalize',
+    );
+    first
+      ..add(const AppReportTitleChanged('דיווח שנשמר בתור'))
+      ..add(const AppReportDescriptionChanged('תיאור'))
+      ..add(const AppReportEmailChanged('me@x.com'))
+      ..add(const AppReportSubmitted(queueOnly: true));
+    await cleanupFailed.timeout(const Duration(seconds: 10));
+    await first.delivery;
+
+    final draft = (await service.draftStore.list()).single;
+    final other = AppReportService(reportStore: store);
+    expect(await other.loadDraft(), isNull);
+    await expectLater(
+      other.loadDraft(draftId: draft.id),
+      throwsA(isA<ReportDraftConflict>()),
+    );
+
+    sqlite.execute('DROP TRIGGER fail_draft_delete');
+    final finished = first.stream.firstWhere(
+      (s) => s is AppReportEditing && s.isFinished,
+    );
+    first.add(const AppReportSubmitted(queueOnly: true));
+    await finished.timeout(const Duration(seconds: 10));
+    expect(await service.getPendingReportsCount(), 1);
+    expect(await draftTitles(), isEmpty);
+  });
+
+  test('טעינת טיוטה בודקת מחדש אם השליחה התחילה בזמן הקריאה', () async {
+    final sender = AppReportService(reportStore: store);
+    const draft = AppReportDraft(
+      type: AppReportType.bug,
+      title: 'דיווח קיים',
+      description: 'תיאור',
+      steps: '',
+      email: 'me@x.com',
+    );
+    await sender.saveDraft(draft);
+    final paused = _PausedDraftStore(database: db);
+    final opener = _DraftReadService(reportStore: store, draftStore: paused);
+    final opening = opener.loadDraft();
+    await paused.reading.future.timeout(const Duration(seconds: 10));
+
+    await sender.saveDraft(draft);
+    final delivery = Completer<void>();
+    final release = sender.holdDraftDuring(delivery.future);
+    addTearDown(() {
+      release();
+      delivery.complete();
+    });
+    paused.resume.complete();
+
+    expect(await opening, isNull);
+  });
 }
