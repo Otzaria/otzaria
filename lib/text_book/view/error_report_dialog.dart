@@ -243,6 +243,7 @@ class _LinkDetailsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final bodyStyle = Theme.of(context).textTheme.bodyMedium;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppSurfaces.card(context),
@@ -268,8 +269,7 @@ class _LinkDetailsCard extends StatelessWidget {
                       width: _labelWidth,
                       child: Text(
                         context.settingsText(label),
-                        style: TextStyle(
-                          fontSize: AppTokens.fontMD,
+                        style: bodyStyle?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
                       ),
@@ -279,8 +279,7 @@ class _LinkDetailsCard extends StatelessWidget {
                         value.trim().isEmpty
                             ? context.settingsText('לא נשלח ערך')
                             : value.trim(),
-                        style: TextStyle(
-                          fontSize: AppTokens.fontMD,
+                        style: bodyStyle?.copyWith(
                           fontWeight: FontWeight.w600,
                           color: cs.onSurface,
                         ),
