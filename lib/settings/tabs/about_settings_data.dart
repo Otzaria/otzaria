@@ -45,7 +45,8 @@ const aboutRegularEditorsLabel = 'מהדירים שההדירו בין 5 ל-10 �
 const aboutTopEditors = <Map<String, String>>[
   {
     'name': "איש שלו'",
-    'url': 'https://otzaria.org/forum/user/%D7%90%D7%99%D7%A9-%D7%A9%D7%9C%D7%95',
+    'url':
+        'https://otzaria.org/forum/user/%D7%90%D7%99%D7%A9-%D7%A9%D7%9C%D7%95',
   },
   {
     'name': 'חנניה',
