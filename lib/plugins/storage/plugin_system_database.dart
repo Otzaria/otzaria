@@ -1027,6 +1027,13 @@ class PluginSystemDatabase {
       final grantedAt = DateTime.now().toIso8601String();
       for (final entry in permissions.entries) {
         if (entry.key == pluginNewTabPagePermission) continue;
+        // הרשאת פעולה שנשארה כבויה ולא הוחלט עליה קודם — אין רשומה, וכך היא
+        // נשאלת ברגע השימוש. סירוב שנשמר קודם נשאר סירוב.
+        if (!entry.value &&
+            pluginRuntimePromptPermissions.contains(entry.key) &&
+            !previousGrants.containsKey(entry.key)) {
+          continue;
+        }
         db.execute(
           'INSERT INTO plugin_permission_grant '
           '(plugin_id, permission, granted, granted_at) VALUES (?, ?, ?, ?)',
@@ -1205,6 +1212,43 @@ class PluginSystemDatabase {
   ) async {
     final db = await database;
     applyPermission(db, pluginId, permission, granted);
+  }
+
+  Future<bool> grantPromptedPermission(
+    InstalledPlugin plugin,
+    String permission, {
+    bool Function()? isCurrent,
+  }) async {
+    final db = await database;
+    return isCurrent?.call() != false &&
+        applyPromptedPermissionGrant(db, plugin, permission);
+  }
+
+  /// תשובה מדיאלוג שחלף לא תחליף החלטה או הרשאה של התקנה אחרת.
+  @visibleForTesting
+  static bool applyPromptedPermissionGrant(
+    Database db,
+    InstalledPlugin plugin,
+    String permission,
+  ) {
+    db.execute(
+      '''
+      INSERT INTO plugin_permission_grant (plugin_id, permission, granted, granted_at)
+      SELECT plugin_id, ?, 1, ? FROM plugin_installation
+      WHERE plugin_id = ? AND enabled = 1 AND install_path = ?
+        AND installed_at = ? AND updated_at = ?
+      ON CONFLICT (plugin_id, permission) DO NOTHING
+      ''',
+      [
+        permission,
+        DateTime.now().toIso8601String(),
+        plugin.pluginId,
+        plugin.installPath,
+        plugin.installedAt.toIso8601String(),
+        plugin.updatedAt.toIso8601String(),
+      ],
+    );
+    return db.updatedRows == 1;
   }
 
   @visibleForTesting

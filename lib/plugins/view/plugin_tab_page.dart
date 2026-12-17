@@ -54,6 +54,7 @@ import 'package:otzaria/plugins/view/plugin_load_generation.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_webview_focus_restorer.dart';
 import 'package:otzaria/plugins/services/plugin_download_handler.dart';
 import 'package:otzaria/plugins/services/plugin_webview_permission_gate.dart';
+import 'package:otzaria/plugins/view/plugin_runtime_permission_prompt.dart';
 import 'package:otzaria/plugins/services/plugin_webview_settings_updater.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
@@ -882,12 +883,31 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         }
       },
       onDownloadStarting: PluginDownloadHandler.onDownloadStarting,
-      onPermissionRequest: (controller, request) =>
-          PluginWebViewPermissionGate.respond(
-            plugin: widget.plugin,
-            request: request,
-            registry: pluginRegistryRepository,
+      onPermissionRequest: (controller, request) {
+        final page = adapter.pageToken;
+        final dispatcher = PluginRuntimeDispatcher.instance;
+        final source = (
+          pluginId: widget.plugin.pluginId,
+          instanceId: instanceId,
+        );
+        return PluginWebViewPermissionGate.respond(
+          plugin: widget.plugin,
+          request: request,
+          registry: pluginRegistryRepository,
+          askUser: (plugin, permission) =>
+              askPluginRuntimePermission(dialogContext, plugin, permission),
+          isCurrent: () =>
+              currentAttempt() &&
+              isCurrentWebView(controller) &&
+              adapter.isCurrentPage(page) &&
+              dispatcher.isInstanceShown(source) &&
+              canAskPluginRuntimePermission(context),
+          returnFocus: () => dispatcher.requestKeyboardFocus(
+            source.pluginId,
+            instanceId: source.instanceId,
           ),
+        );
+      },
       // WebView2 מריץ otzaria:// דרך מטפל הפרוטוקול של המערכת אם האירוע אינו
       // מבוטל — עקיפה של המדיניות כאן. הביטול הוא רשת ביטחון בלבד: ההחלטה
       // מתקבלת ב-shouldOverrideUrlLoading, שנורה לפניו.
