@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/attached_libraries/bloc/attached_libraries_bloc.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
+import 'package:otzaria/attached_libraries/models/official_attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/attached_libraries/repository/external_link_repository.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
@@ -70,52 +71,60 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _importFile() async {
+  Future<void> _importFile({bool packageOnly = false}) async {
     final bloc = context.read<AttachedLibrariesBloc>();
-    // Only one attached library can be imported by this action. A multi-file
-    // dialog previously allowed several selections but silently discarded
-    // everything except the first, unnecessarily creating platform handles.
-    final file = await withFilePickerOwner(
-      context,
-      (picker) => picker.pickFile(
-        // בורר המערכת במובייל אינו מכיר את הסיומת db; הקובץ נבדק לפי תוכנו.
-        type: widget.supportsLinking ? FileType.custom : FileType.any,
-        allowedExtensions: widget.supportsLinking ? const ['db'] : null,
-        dialogTitle: context.settingsText('בחר קובץ מסד ספרים'),
-        windowsOptions: modalWindowsOptions(context),
-        linuxOptions: kModalLinuxOptions,
-      ),
-      directoryPurpose: 'attached-library.import-database',
+    final dialogTitle = context.settingsText(
+      packageOnly ? 'בחר חבילת מסד רשמי' : 'בחר קובץ מסד ספרים',
     );
-    if (file?.path case final String path) {
-      bloc.add(ImportAttachedLibraryFile(path));
+    final isAndroid = Platform.isAndroid;
+    final filterExtensions = widget.supportsLinking && !packageOnly;
+    final selected = await withFilePickerOwner(
+      context,
+      (picker) async {
+        if (isAndroid) {
+          // חלקי חבילה שנבחרים ב-SAF עשויים להישמר בתיקיות נפרדות.
+          return picker.pickFiles(type: FileType.any, dialogTitle: dialogTitle);
+        }
+        final file = await picker.pickFile(
+          type: filterExtensions ? FileType.custom : FileType.any,
+          allowedExtensions: filterExtensions
+              ? const ['db', 'zst', 'part-000', 'json']
+              : null,
+          dialogTitle: dialogTitle,
+          windowsOptions: modalWindowsOptions(context),
+          linuxOptions: kModalLinuxOptions,
+        );
+        return [?file];
+      },
+      directoryPurpose: packageOnly
+          ? 'attached-library.import-package'
+          : 'attached-library.import-database',
+    );
+    if (!mounted || selected == null || selected.isEmpty) return;
+    final first = selected.first;
+    final name = offlineArchiveNameOf(first.name);
+    if (!packageOnly &&
+        !OfficialAttachedLibraries.catalog.any(
+          (entry) => entry.isActive && entry.offlinePackageName == name,
+        )) {
+      if (selected.length != 1) {
+        UiSnack.showError(SettingsMessages.officialPackageNotPackage);
+      } else if (first.path case final String path) {
+        bloc.add(ImportAttachedLibraryFile(path));
+      }
+      return;
     }
-  }
 
-  /// חבילה לא-מקוונת של מסד רשמי: התקנה ראשונה או עדכון ידני.
-  Future<void> _importOfficialPackage() async {
-    final bloc = context.read<AttachedLibrariesBloc>();
-    final dialogTitle = context.settingsText('בחר חבילת מסד רשמי');
-    if (Platform.isAndroid) {
-      final selected = await withFilePickerOwner(
-        context,
-        (picker) =>
-            picker.pickFiles(type: FileType.any, dialogTitle: dialogTitle),
-        directoryPurpose: 'attached-library.import-package',
-      );
-      if (!mounted || selected == null || selected.isEmpty) return;
-      final names = selected
-          .map((file) => offlineArchiveNameOf(file.name))
-          .toSet();
+    if (isAndroid) {
       final paths = {
         for (final file in selected)
           if (file.path case final String path) file.name: path,
       };
-      if (names.length != 1 || paths.length != selected.length) {
+      if (paths.length != selected.length ||
+          selected.any((file) => offlineArchiveNameOf(file.name) != name)) {
         UiSnack.showError(SettingsMessages.officialPackageNotPackage);
         return;
       }
-      final name = names.single;
       bloc.add(
         ImportOfficialLibraryPackage(
           SelectedPackageFolder(paths, displayName: name),
@@ -124,27 +133,18 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
       );
       return;
     }
-    final file = await withFilePickerOwner(
-      context,
-      (picker) => picker.pickFile(
-        // החלק הראשון (`.part-000`), מניפסט החלקים או הארכיון השלם.
-        type: FileType.any,
-        dialogTitle: dialogTitle,
-        windowsOptions: modalWindowsOptions(context),
-        linuxOptions: kModalLinuxOptions,
-      ),
-      directoryPurpose: 'attached-library.import-package',
-    );
-    if (file?.path case final String path when mounted) {
+    if (first.path case final String path) {
       bloc.add(
         ImportOfficialLibraryPackage(
           DirectoryPackageFolder(p.dirname(path)),
-          offlineArchiveNameOf(path),
-          selectedName: p.basename(path),
+          name,
+          selectedName: first.name,
         ),
       );
     }
   }
+
+  Future<void> _importOfficialPackage() => _importFile(packageOnly: true);
 
   Future<void> _addFolder() async {
     final bloc = context.read<AttachedLibrariesBloc>();
@@ -486,7 +486,9 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
     final bloc = context.read<AttachedLibrariesBloc>();
     final declined = [
       for (final entry in state.officialOffers)
-        if (state.declinedOfficial.contains(entry.libraryId)) entry,
+        if (state.publishedOfficial.contains(entry.libraryId) &&
+            state.declinedOfficial.contains(entry.libraryId))
+          entry,
     ];
     return [
       for (final entry in state.shownOfficialOffers)

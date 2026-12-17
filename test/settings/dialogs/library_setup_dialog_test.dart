@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show LogicalKeyboardKey, MethodChannel, MissingPluginException;
@@ -12,7 +13,8 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/library_update/services/library_access_gate.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/attached_libraries/repository/update/official_offline_package.dart';
+import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
+import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/dialog_owner.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
@@ -48,10 +50,8 @@ Widget _host(void Function(BuildContext) onOpen) => MaterialApp(
   navigatorKey: navigatorKey,
   home: Scaffold(
     body: Builder(
-      builder: (ctx) => TextButton(
-        onPressed: () => onOpen(ctx),
-        child: const Text('פתח'),
-      ),
+      builder: (ctx) =>
+          TextButton(onPressed: () => onOpen(ctx), child: const Text('פתח')),
     ),
   ),
 );
@@ -75,10 +75,7 @@ Future<void> _openSetup(
   await tester.pumpAndSettle();
 }
 
-Future<void> _openUpdate(
-  WidgetTester tester, {
-  String root = '/lib',
-}) async {
+Future<void> _openUpdate(WidgetTester tester, {String root = '/lib'}) async {
   await tester.binding.setSurfaceSize(const Size(1200, 900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
@@ -174,6 +171,27 @@ class _CountingFilePickerPlatform extends FilePickerPlatform
 }
 
 /// מקליט בקשות הורדה ומדווח הצלחה מיד, בלי רשת.
+/// בלי רשת: בדיקת ההצעות הרשמיות רק נרשמת, ובמידת הצורך מפרסמת את המסד.
+class _FakeOfficialUpdates extends AttachedLibraryUpdateService {
+  final notifier = ValueNotifier<Map<String, AttachedUpdateStatus>>({});
+  int checks = 0;
+  bool publishOnCheck = false;
+
+  @override
+  ValueListenable<Map<String, AttachedUpdateStatus>> get statuses => notifier;
+
+  @override
+  Future<void> checkOfficialOffers() async {
+    checks++;
+    if (!publishOnCheck) return;
+    await Settings.setValue<String>(
+      SettingsRepository.keyPublishedOfficialLibraries,
+      jsonEncode(['otzaria.zmanenu']),
+    );
+    notifier.value = {'official:otzaria.zmanenu': const AttachedUpdateIdle()};
+  }
+}
+
 class _RecordingDownloadBloc extends EmptyLibraryBloc {
   _RecordingDownloadBloc() : super(downloadSpaceChecker: (_) async => null);
   final targets = <String?>[];
@@ -254,6 +272,14 @@ class _PreparingGate extends LibraryAccessGate {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    AttachedLibraryUpdateService.instance = _FakeOfficialUpdates();
+  });
+  tearDown(() {
+    AttachedLibraryUpdateService.instance = AttachedLibraryUpdateService();
+  });
 
   test('generic books package does not promise legacy Bavli PDFs', () async {
     final folder = _MemoryFolder('Downloads', {
@@ -353,10 +379,16 @@ void main() {
 
   group('"הורד גם את מחברי זמננו"', () {
     late _RecordingDownloadBloc bloc;
+    late _FakeOfficialUpdates updates;
     final requested = <String>[];
 
     setUp(() async {
       await Settings.init(cacheProvider: MemoryCacheProvider());
+      await Settings.setValue<String>(
+        SettingsRepository.keyPublishedOfficialLibraries,
+        jsonEncode(['otzaria.zmanenu']),
+      );
+      AttachedLibraryUpdateService.instance = updates = _FakeOfficialUpdates();
       requested.clear();
       debugCreateLibrarySetupBloc = () => bloc = _RecordingDownloadBloc();
       debugDownloadOfficial = (entry) async => requested.add(entry.libraryId);
@@ -364,6 +396,7 @@ void main() {
     tearDown(() {
       debugCreateLibrarySetupBloc = null;
       debugDownloadOfficial = null;
+      AttachedLibraryUpdateService.instance = AttachedLibraryUpdateService();
     });
 
     Future<void> confirm(WidgetTester tester) async {
@@ -393,6 +426,29 @@ void main() {
       await confirm(tester);
       expect(bloc.targets, hasLength(1));
       expect(requested, ['otzaria.zmanenu']);
+    });
+
+    testWidgets('מסד שטרם פורסם: אין תיבה, אבל נבדק מול המניפסט', (
+      tester,
+    ) async {
+      await Settings.setValue<String>(
+        SettingsRepository.keyPublishedOfficialLibraries,
+        '[]',
+      );
+      await _openSetup(tester);
+      expect(updates.checks, 1);
+      expect(find.byType(CheckboxListTile), findsNothing);
+    });
+
+    testWidgets('התיבה מופיעה מעצמה כשנצפה מניפסט חתום', (tester) async {
+      await Settings.setValue<String>(
+        SettingsRepository.keyPublishedOfficialLibraries,
+        '[]',
+      );
+      updates.publishOnCheck = true;
+      await _openSetup(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('הורד גם את מחברי זמננו'), findsOneWidget);
     });
 
     testWidgets('מוצגת רק ליד הורדת הספרייה', (tester) async {
@@ -457,9 +513,7 @@ void main() {
       expect(picker.calls, 0);
     });
 
-    testWidgets('בחירת כרטיס SD מעדכנת את היעד בלי לפתוח בורר', (
-      tester,
-    ) async {
+    testWidgets('בחירת כרטיס SD מעדכנת את היעד בלי לפתוח בורר', (tester) async {
       await _openSetup(tester, defaultTargetPath: internalRoot);
       await tapUse(tester, 'כרטיס SD');
       expect(inTile('כרטיס SD', find.text('נבחר')), findsOneWidget);
@@ -481,9 +535,7 @@ void main() {
       );
     });
 
-    testWidgets('אישור עם אחסון פנימי מנקה שורש SD שנשמר קודם', (
-      tester,
-    ) async {
+    testWidgets('אישור עם אחסון פנימי מנקה שורש SD שנשמר קודם', (tester) async {
       await Settings.setValue<String>(
         SettingsRepository.keyAndroidLibraryRoot,
         sdRoot,
@@ -801,16 +853,13 @@ void main() {
       await temp.delete(recursive: true);
     });
 
-    test(
-      'scanLibraryFolder: קובץ קיים אך חסום לקריאה → לא נגיש',
-      () async {
-        debugLibraryFolderReadProbe = (file) async =>
-            throw PathAccessException(file.path, const OSError('EACCES', 13));
-        final scan = await scanLibraryFolder(DirectoryPackageFolder(temp.path));
-        expect(scan.readable, isFalse);
-        expect(scan.found, isEmpty);
-      },
-    );
+    test('scanLibraryFolder: קובץ קיים אך חסום לקריאה → לא נגיש', () async {
+      debugLibraryFolderReadProbe = (file) async =>
+          throw PathAccessException(file.path, const OSError('EACCES', 13));
+      final scan = await scanLibraryFolder(DirectoryPackageFolder(temp.path));
+      expect(scan.readable, isFalse);
+      expect(scan.found, isEmpty);
+    });
 
     test('scanLibraryFolder: קובץ קריא → זוהה', () async {
       final scan = await scanLibraryFolder(DirectoryPackageFolder(temp.path));
@@ -974,9 +1023,7 @@ void main() {
         _MemoryFolder(
           'otzaria-android-full-part1',
           const {},
-          children: {
-            'otzaria-android-full': _MemoryFolder('inner', files),
-          },
+          children: {'otzaria-android-full': _MemoryFolder('inner', files)},
         ),
       );
       expect(

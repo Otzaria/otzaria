@@ -517,6 +517,7 @@ class BackupService {
   @visibleForTesting
   static bool isNonSettingKey(String key) =>
       key == SettingsRepository.keyAttachedLibraryPortableMigration ||
+      key == SettingsRepository.keyPublishedOfficialLibraries ||
       key == FindRefPreferenceStore.scoresKey ||
       key == FindRefPreferenceStore.queriesKey ||
       _nonSettingKeyPrefixes.any(key.startsWith);
