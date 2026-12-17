@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/text_book/view/selection/drag_preserving_selection.dart';
+import 'package:otzaria/widgets/selection/item_selection_container.dart';
 
 /// #7666: גרירה שעוברת לצד שורה (בגובה השורה, מחוץ לטקסט) נשארת בשורה.
 void main() {
@@ -27,12 +27,14 @@ void main() {
               body: Center(
                 child: SizedBox(
                   width: 220,
-                  child: DragPreservingSelectableRegion(
+                  child: SelectableRegion(
                     selectionControls: emptyTextSelectionControls,
                     onSelectionChanged: (content) => selected = content,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(rtl ? paragraph : english),
+                      child: ItemSelectionContainer(
+                        child: Text(rtl ? paragraph : english),
+                      ),
                     ),
                   ),
                 ),

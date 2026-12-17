@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:otzaria/widgets/selection/selection_edge_row_clamp.dart';
 
 /// שומר את טווח הבחירה החי עד שהלחיצה מזוהה כקליק או כגרירה למערכת ההפעלה.
 class NativeDragSelectionController {
@@ -153,11 +152,7 @@ class _DragPreservingSelectableRegionState extends SelectableRegionState {
 
   @override
   void add(Selectable selectable) {
-    final registered = _DeferredSelectable(
-      selectable,
-      _controller,
-      () => context.findRenderObject(),
-    );
+    final registered = _DeferredSelectable(selectable, _controller);
     _registered = registered;
     _controller?._attach(registered);
     super.add(registered);
@@ -214,11 +209,10 @@ class _DragPreservingSelectionAreaState extends SelectionAreaState {
 }
 
 class _DeferredSelectable with Selectable {
-  _DeferredSelectable(this.delegate, this.controller, this._root);
+  _DeferredSelectable(this.delegate, this.controller);
 
   final Selectable delegate;
   NativeDragSelectionController? controller;
-  final RenderObject? Function() _root;
 
   @override
   SelectionGeometry get value => delegate.value;
@@ -231,11 +225,9 @@ class _DeferredSelectable with Selectable {
       delegate.removeListener(listener);
 
   @override
-  SelectionResult dispatchSelectionEvent(SelectionEvent event) {
-    event = clampEdgeToTextRow(event, _root());
-    return controller?._dispatch(this, event) ??
-        delegate.dispatchSelectionEvent(event);
-  }
+  SelectionResult dispatchSelectionEvent(SelectionEvent event) =>
+      controller?._dispatch(this, event) ??
+      delegate.dispatchSelectionEvent(event);
 
   @override
   SelectedContent? getSelectedContent() => delegate.getSelectedContent();

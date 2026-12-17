@@ -56,6 +56,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/widgets/selection/item_selection_container.dart';
 import 'package:otzaria/widgets/selection/pen_selection_gestures.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
@@ -3675,13 +3676,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     ReadingSegments? segments,
     bool continuous,
   ) {
-    final line = _buildLine(
-      index,
-      state,
-      context,
-      noteMap,
-      segments != null && index < segments.length ? segments[index] : null,
-      continuous,
+    final line = ItemSelectionContainer(
+      child: _buildLine(
+        index,
+        state,
+        context,
+        noteMap,
+        segments != null && index < segments.length ? segments[index] : null,
+        continuous,
+      ),
     );
     final bannerText = state.protection.bannerText;
     if (index == 0 && widget.isMainText && state.protection.hasBanner) {

@@ -3378,7 +3378,7 @@ void main() {
         'ראש השנה הוא יום הדין לכל באי עולם ובו נחתמים הדברים',
         'ובמוצאי היום הזה מתחילים ימי התשובה עד יום הכיפורים',
       ];
-      final textBookBloc = _SelectionEmittingTextBookBloc(
+      final textBookBloc = _TestTextBookBloc(
         _loadedState().copyWith(content: lines, visibleIndices: const [0, 1]),
       );
       await tester.pumpWidget(
@@ -3414,7 +3414,7 @@ void main() {
                       content: lines,
                       fontSize: 18,
                       openBookCallback: (_) {},
-                      isMainText: true,
+                      isMainText: false,
                     ),
                   ),
                 ],
@@ -3443,7 +3443,12 @@ void main() {
         }
         await gesture.up();
         await tester.pumpAndSettle();
-        return textBookBloc.selectionEvents.lastOrNull;
+        final registrar =
+            SelectionContainer.maybeOf(
+                  tester.element(find.byType(SuperSliverList).first),
+                )!
+                as SelectionHandler;
+        return registrar.getSelectedContent()?.plainText;
       }
 
       final inside = <Offset>[
