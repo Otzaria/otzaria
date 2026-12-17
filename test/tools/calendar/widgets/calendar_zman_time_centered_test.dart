@@ -110,4 +110,22 @@ void main() {
       }
     });
   }
+  // סימן השניות מאוזן רק כשכל הטקסט הוא שעה. בתווית לילה עברית
+  // (קידוש לבנה) השעה בסוף טקסט עברי, ועותק שקוף היה מזיז את כל התווית
+  // מהמרכז.
+  testWidgets('תווית לילה עברית נשארת בלי עותק שקוף של סימן השניות', (
+    tester,
+  ) async {
+    const label = 'ליל שני ה\' לחודש ${_lri}20:15.$_pdi';
+    await _pumpPanel(
+      tester,
+      width: 420,
+      times: const {'tchilasKidushLevana3': label},
+    );
+
+    final paragraph = tester
+        .renderObjectList<RenderParagraph>(find.byType(RichText))
+        .singleWhere((p) => p.text.toPlainText().contains('20:15'));
+    expect(paragraph.text.toPlainText(), label);
+  });
 }
