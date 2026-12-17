@@ -3799,7 +3799,9 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     return MyGridView(
       onExitTop: () => _refocusSearchBar(selectAll: true),
       leadingCategoryCount: shelves,
-      compactLeadingCategories: true,
+      compactLeadingTitles: [
+        for (final category in officialCategories) category.title,
+      ],
       items: [
         for (final (i, category) in officialCategories.indexed)
           _buildCategoryGridItem(

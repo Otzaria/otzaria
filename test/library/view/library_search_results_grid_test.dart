@@ -346,10 +346,12 @@ void main() {
         expect(tester.widget<CategoryGridItem>(officialCard).compact, isTrue);
         expect(tester.widget<CategoryGridItem>(personalCard).compact, isFalse);
         if (scale == 1.0) {
+          // לפחות שליש מכרטיס ספר; בטלפון רצפת שתי השורות (שם ונתיב,
+          // #6893) מגביהה אותה, אבל היא עדיין נמוכה בהרבה מכרטיס ספר.
           expect(
             officialRect.height,
-            closeTo(bookRect.height / 3, 4),
-            reason: 'גובה משבצת המדף הוא כשליש מכרטיס ספר',
+            inInclusiveRange(bookRect.height / 3 - 4, bookRect.height / 2),
+            reason: 'משבצת המדף נמוכה מכרטיס ספר',
           );
         }
         // שום טקסט אינו חורג מהמשבצת.
