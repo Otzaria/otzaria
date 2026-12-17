@@ -115,7 +115,8 @@ class _SettingTitle extends StatelessWidget {
 
   final String text;
 
-  /// השורה צרה גם בחלון רחב (למשל בחלונית צדדית), ולכן מותרות שתי שורות.
+  /// השורה צרה גם בחלון רחב (למשל בחלונית צדדית), ולכן מותרות עד שלוש
+  /// שורות — ברוחב המינימלי של חלונית צפה שתיים לא מספיקות.
   final bool narrowHost;
 
   /// מתחת לרוחב הזה (חלון צר) מותר לכותרת לעבור לשתי שורות.
@@ -125,11 +126,11 @@ class _SettingTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final scaled = media.textScaler.scale(14) / 14 > 1.05;
-    final twoLines = narrowHost || media.size.width < _narrowWidth || scaled;
+    final twoLines = media.size.width < _narrowWidth || scaled;
     return Text(
       text,
       style: AppTextStyles.settingTitle,
-      maxLines: twoLines ? 2 : 1,
+      maxLines: narrowHost ? 3 : (twoLines ? 2 : 1),
       overflow: TextOverflow.ellipsis,
     );
   }

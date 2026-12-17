@@ -223,7 +223,7 @@ void main() {
         width < 276 ? findsNothing : findsOneWidget,
       );
       final title = tester.widget<Text>(find.text('הדגש פרשנים קשורים'));
-      expect(title.maxLines, width < 276 ? 2 : isNotNull);
+      expect(title.maxLines, width < 276 ? 3 : isNotNull);
       expect(tester.takeException(), isNull);
     });
   }
