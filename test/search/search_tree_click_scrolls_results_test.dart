@@ -123,6 +123,12 @@ Library _library() {
   return library;
 }
 
+/// הודעת הכישלון: ההתנהגות כאן היא החלטת צוות, לא פרט מימוש.
+const _decision =
+    'החלטת צוות (#7625, PR #7737): לחיצה על קטגוריה בעץ תוצאות החיפוש '
+    'גוללת אליה ולא מסננת (סינון = Ctrl+לחיצה). אם זה נכשל, זה שינוי של '
+    'ההחלטה ולא תיקון באג: לדון בצוות לפני שמשנים את הבדיקה.';
+
 /// issue #7625: לחיצה על קטגוריה בעץ הניווט של תוצאות החיפוש גוללת אליה
 /// את התוצאות, בלי לשנות את הסינון.
 void main() {
@@ -243,10 +249,10 @@ void main() {
     await tester.tap(treeRow('משנה'));
     await _settle(tester);
 
-    expect(bloc.events.whereType<SetFacet>(), isEmpty);
-    expect(bloc.state.currentFacets, ['/']);
+    expect(bloc.events.whereType<SetFacet>(), isEmpty, reason: _decision);
+    expect(bloc.state.currentFacets, ['/'], reason: _decision);
     expect(bloc.state.results, hasLength(35));
-    expect(card(31), findsOneWidget);
+    expect(card(31), findsOneWidget, reason: _decision);
   });
 
   testWidgets('קטגוריה שתוצאותיה עוד לא נטענו: נטען המשך ואז נגלל אליה', (
@@ -264,7 +270,7 @@ void main() {
 
     await tester.tap(treeRow('משנה'));
     await _settle(tester);
-    expect(bloc.events.whereType<SetFacet>(), isEmpty);
+    expect(bloc.events.whereType<SetFacet>(), isEmpty, reason: _decision);
     expect(bloc.events.whereType<LoadMoreResults>(), isNotEmpty);
 
     bloc.publish(bloc.state.copyWith(results: [..._genesis, ..._berakhot]));
