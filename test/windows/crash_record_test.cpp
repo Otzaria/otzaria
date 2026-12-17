@@ -254,10 +254,25 @@ void TestModuleFileVersion() {
   snprintf(expected, sizeof(expected), "%lu.%lu.%lu.%lu",
            fixed->dwFileVersionMS >> 16, fixed->dwFileVersionMS & 0xffff,
            fixed->dwFileVersionLS >> 16, fixed->dwFileVersionLS & 0xffff);
+  const auto base = reinterpret_cast<ULONG_PTR>(kernel);
   Require(image_identity::ModuleFileVersion(
-              startup_watchdog::ReadBytes,
-              reinterpret_cast<ULONG_PTR>(kernel)) == expected,
+              startup_watchdog::ReadBytes, base) == expected,
           "The in-memory version must match the module's version resource");
+  IMAGE_DOS_HEADER dos = {};
+  Require(startup_watchdog::ReadBytes(base, &dos, sizeof(dos)),
+          "Cannot read kernel32's DOS header");
+  const auto truncated_resources = [&](ULONG_PTR address, void* out,
+                                       size_t length) {
+    if (!startup_watchdog::ReadBytes(address, out, length)) return false;
+    if (address == base + dos.e_lfanew && length == sizeof(IMAGE_NT_HEADERS)) {
+      auto& dir = static_cast<IMAGE_NT_HEADERS*>(out)->OptionalHeader
+                      .DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE];
+      dir.Size = sizeof(IMAGE_RESOURCE_DIRECTORY);
+    }
+    return true;
+  };
+  Require(image_identity::ModuleFileVersion(truncated_resources, base).empty(),
+          "Resource entries beyond the directory size must not be read");
   Require(image_identity::ModuleFileVersion(startup_watchdog::ReadBytes, 0)
               .empty(),
           "An unreadable image has no version");

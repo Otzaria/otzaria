@@ -137,16 +137,19 @@ std::string ModuleFileVersion(const MemoryReader& read, ULONG_PTR base) {
   const DWORD image_size = nt.OptionalHeader.SizeOfImage;
   const IMAGE_DATA_DIRECTORY dir =
       nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE];
-  if (dir.VirtualAddress == 0 || dir.VirtualAddress >= image_size) return "";
+  if (dir.VirtualAddress == 0 || dir.VirtualAddress >= image_size ||
+      dir.Size > image_size - dir.VirtualAddress) {
+    return "";
+  }
+  const auto read_resource = [&](size_t offset, void* out, size_t size) {
+    return offset <= dir.Size && size <= dir.Size - offset &&
+           read(base + dir.VirtualAddress + offset, out, size);
+  };
   // סוג (RT_VERSION), שם, שפה: ברמה הראשונה לפי מזהה, באחרות הרשומה הראשונה.
   DWORD offset = 0;
   for (int level = 0; level < 3; ++level) {
     IMAGE_RESOURCE_DIRECTORY directory = {};
-    if (dir.VirtualAddress + offset >= image_size ||
-        !read(base + dir.VirtualAddress + offset, &directory,
-              sizeof(directory))) {
-      return "";
-    }
+    if (!read_resource(offset, &directory, sizeof(directory))) return "";
     const DWORD count = (std::min)(
         static_cast<DWORD>(directory.NumberOfNamedEntries) +
             directory.NumberOfIdEntries,
@@ -154,9 +157,8 @@ std::string ModuleFileVersion(const MemoryReader& read, ULONG_PTR base) {
     bool found = false;
     for (DWORD i = 0; i < count && !found; ++i) {
       IMAGE_RESOURCE_DIRECTORY_ENTRY entry = {};
-      if (!read(base + dir.VirtualAddress + offset + sizeof(directory) +
-                    i * sizeof(entry),
-                &entry, sizeof(entry))) {
+      if (!read_resource(offset + sizeof(directory) + i * sizeof(entry),
+                         &entry, sizeof(entry))) {
         return "";
       }
       if (level == 0 &&
@@ -170,8 +172,7 @@ std::string ModuleFileVersion(const MemoryReader& read, ULONG_PTR base) {
     if (!found) return "";
   }
   IMAGE_RESOURCE_DATA_ENTRY data = {};
-  if (dir.VirtualAddress + offset >= image_size ||
-      !read(base + dir.VirtualAddress + offset, &data, sizeof(data)) ||
+  if (!read_resource(offset, &data, sizeof(data)) ||
       data.OffsetToData >= image_size ||
       data.Size > image_size - data.OffsetToData) {
     return "";
