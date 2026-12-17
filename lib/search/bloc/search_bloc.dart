@@ -1186,8 +1186,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     add(searchEvent);
   }
 
-  /// אינדקס התוצאה הטעונה הראשונה שספרה בתוך [facet], או -1 (#7625).
-  Future<int> firstLoadedResultIndexIn(String facet) async {
+  /// אינדקס התוצאה הטעונה הראשונה מ-[start] שספרה בתוך [facet], או -1 (#7625).
+  Future<int> firstLoadedResultIndexIn(String facet, {int start = 0}) async {
     final books = _booksByIndexedFilePathFor(
       await DataRepository.instance.library,
     );
@@ -1201,7 +1201,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
               book,
             ),
           );
-    });
+    }, start);
   }
 
   /// האם [child] נמצא בתוך היקף ה-facet של [parent] (או שווה לו).
