@@ -185,40 +185,6 @@ void main() {
     expect(newIndex, 2);
   });
 
-  testWidgets('יציאה מהרצועה מחזירה את התצוגה הצפה ואת מקום הכרטיסיות', (
-    tester,
-  ) async {
-    await tester.pumpWidget(host(TextDirection.rtl));
-    final before = {for (final t in tabs) t.title: centerX(tester, t.title)};
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.text('0')),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump(const Duration(milliseconds: 20));
-    await gesture.moveTo(tester.getCenter(find.text('2')));
-    await tester.pump();
-
-    final pane = tester.getRect(find.byKey(paneKey));
-    await gesture.moveTo(pane.center);
-    await tester.pump(kTabTearOutDelay);
-
-    expect(
-      find.text('0'),
-      findsNWidgets(2),
-      reason: 'מחוץ לרצועה התצוגה הצפה משמשת לפיצול ולחלון חדש',
-    );
-    for (final t in tabs) {
-      expect(
-        centerX(tester, t.title == '0' ? '1' : t.title),
-        moreOrLessEquals(before[t.title == '0' ? '1' : t.title]!),
-      );
-    }
-
-    await gesture.up();
-    await tester.pumpAndSettle();
-    expect(movedTab, isNull);
-  });
-
   group('סף משיכה מהרצועה כמו בכרום (#7121)', () {
     Future<TestGesture> dragFirstTabTo(WidgetTester tester) async {
       final gesture = await tester.startGesture(
@@ -293,6 +259,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(host(TextDirection.rtl));
+      final before = {for (final t in tabs) t.title: centerX(tester, t.title)};
       final gesture = await dragFirstTabTo(tester);
 
       final pane = tester.getRect(find.byKey(paneKey));
@@ -304,6 +271,10 @@ void main() {
         findsNWidgets(2),
         reason: 'אחרי הסף מופיעה התצוגה הצפה, גם בלי תזוזה נוספת',
       );
+      // מחוץ לרצועה הכרטיסיות שפינו מקום חוזרות למקומן.
+      for (final title in ['1', '2', '3']) {
+        expect(centerX(tester, title), moreOrLessEquals(before[title]!));
+      }
 
       await gesture.up();
       await tester.pumpAndSettle();
