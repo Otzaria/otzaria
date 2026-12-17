@@ -113,19 +113,14 @@ class ScopeTree {
     Future<ScopeNode> buildCategoryNode(Category category) async {
       final shelf = _sortedContents(category);
       final children = <ScopeNode>[];
-      Future<void> addBook(Book book) async {
-        children.add(_bookNode(book));
-        if (batchDone()) await Future<void>.delayed(Duration.zero);
-      }
-
-      for (final book in shelf.leadingBooks) {
-        await addBook(book);
-      }
-      for (final subCategory in shelf.subCategories) {
-        children.add(await buildCategoryNode(subCategory));
-      }
-      for (final book in shelf.trailingBooks) {
-        await addBook(book);
+      for (var index = 0; index < shelf.length; index++) {
+        final entry = shelf.entryAt(index);
+        if (entry is Category) {
+          children.add(await buildCategoryNode(entry));
+        } else {
+          children.add(_bookNode(entry as Book));
+          if (batchDone()) await Future<void>.delayed(Duration.zero);
+        }
       }
       final node = _categoryNode(category, nodesByFacet, children);
       if (batchDone()) await Future<void>.delayed(Duration.zero);
@@ -392,18 +387,28 @@ class ScopeTree {
   bool _consolidateNode(ScopeNode node, Set<String> selection) {
     if (isFacetCovered(node.facet, selection)) return true;
 
-    if (node.children.isEmpty) {
+    final children = node.children;
+    if (children.isEmpty) {
       return false;
     }
 
-    final allChildrenCovered = node.children.every(
+    // מאחדים תתי-תיקיות לפני שבודקים ספר מוביל שלא נבחר.
+    final afterLeadingBooks = children.indexWhere(
+      (child) => child is! BookScopeNode || !child.book.leadsShelf,
+    );
+    final candidates = afterLeadingBooks > 0
+        ? children
+              .skip(afterLeadingBooks)
+              .followedBy(children.take(afterLeadingBooks))
+        : children;
+    final allChildrenCovered = candidates.every(
       (child) => _consolidateNode(child, selection),
     );
     if (!allChildrenCovered) {
       return false;
     }
 
-    for (final child in node.children) {
+    for (final child in children) {
       selection.remove(child.facet);
       _removeNodeDescendants(child, selection);
     }

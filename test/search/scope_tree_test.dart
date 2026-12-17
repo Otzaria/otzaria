@@ -503,11 +503,18 @@ void main() {
   });
 
   group('ScopeTree — ספר מוביל לפני תתי-התיקיות (#6232)', () {
+    const commentaryPath = '/חובות הלבבות/מפרשים';
     Library shelfLibrary({bool leads = true}) => _lib([
       _mkCat(
         'חובות הלבבות',
         children: [
-          _mkCat('מפרשים', books: [TextBook(title: 'מרפא לנפש')]),
+          _mkCat(
+            'מפרשים',
+            books: [
+              TextBook(id: 1, title: 'מרפא לנפש', categoryPath: commentaryPath),
+              TextBook(id: 2, title: 'פתח השער', categoryPath: commentaryPath),
+            ],
+          ),
         ],
         books: [
           TextBook(title: 'ספר אחר', order: 1),
@@ -537,6 +544,18 @@ void main() {
         'חובות הלבבות',
       ]);
     });
+
+    for (final leads in [false, true]) {
+      test('בחירת כל המפרשים מתאחדת לתיקייה (מוביל: $leads)', () {
+        final tree = ScopeTree.fromLibrary(shelfLibrary(leads: leads));
+        final commentary = tree.nodesByFacet[commentaryPath]!;
+        var selection = <String>{};
+        for (final book in commentary.children) {
+          selection = tree.selectFacet(book.facet, selection);
+        }
+        expect(selection, {commentaryPath});
+      });
+    }
   });
 
   group('ScopeTree — ניווט אקורדיון וקיפול ילד-יחיד', () {
