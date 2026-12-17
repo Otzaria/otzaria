@@ -186,4 +186,55 @@ void main() {
     expect(AppFocusRing.isKeyboardFocusVisible, isFalse);
     expect(ring, findsNothing);
   });
+
+  // מתחת ל-276 השורה נערמת (issue #7664); מושבתת היא חייבת להיראות מושבתת
+  // כמו ListTile, ולא כטקסט פעיל לצד מתג אפור.
+  for (final width in [250.0, 400.0]) {
+    testWidgets('שורה מושבתת אפורה גם כשהיא נערמת (רוחב $width)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: width,
+                child: SettingsSwitchTile(
+                  icon: Icons.sync,
+                  title: 'אפשרות',
+                  subtitle: 'תיאור',
+                  value: true,
+                  enabled: false,
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final disabled = Theme.of(tester.element(find.byType(Switch)))
+          .disabledColor;
+      Color? textColor(String text) => tester
+          .widget<RichText>(
+            find.descendant(
+              of: find.text(text),
+              matching: find.byType(RichText),
+            ),
+          )
+          .text
+          .style
+          ?.color;
+
+      expect(
+        find.byType(ListTile),
+        width < 276 ? findsNothing : findsOneWidget,
+      );
+      expect(textColor('אפשרות'), disabled);
+      expect(textColor('תיאור'), disabled);
+      expect(
+        IconTheme.of(tester.element(find.byIcon(Icons.sync))).color,
+        disabled,
+      );
+    });
+  }
 }
