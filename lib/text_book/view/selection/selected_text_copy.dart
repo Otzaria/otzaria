@@ -189,6 +189,9 @@ String resolveHtmlTextForSelection({
 /// [plainTextOnly] — טקסט פשוט בלבד, בלי HTML מעוצב.
 /// [protection] — הגבלת המו"ל של מקור הטקסט; ברירת המחדל היא של
 /// [textBookState]. [segmentCount] — מספר שורות המקור שבבחירה, כשידוע.
+/// [plainTextFilter] — עיבוד אחרון של הטקסט הנבחר (במקרא: הסרת {פ} ו-{ס}).
+/// [sourceCitation] — ב«שם וכותרת»: ציון מקור לשורה שמחליף את «ספר, נתיב»
+/// (בתורה: פרשה ועלייה); null לשורה — הנתיב הרגיל.
 Future<void> copySelectedTextForBook({
   required String plainText,
   required int? selectedIndex,
@@ -210,6 +213,8 @@ Future<void> copySelectedTextForBook({
   bool plainTextOnly = false,
   BookProtection? protection,
   int? segmentCount,
+  String Function(String text)? plainTextFilter,
+  String? Function(int index)? sourceCitation,
 }) async {
   if (!ensureCopyAllowed(
     protection ?? textBookState?.protection ?? BookProtection.none,
@@ -233,6 +238,8 @@ Future<void> copySelectedTextForBook({
     copyTarget: copyTarget,
     source: source,
     sourceBookNotes: sourceBookNotes,
+    plainTextFilter: plainTextFilter,
+    sourceCitation: sourceCitation,
   );
   if (copyContent == null) return;
   await writeSelectedTextCopy(
@@ -366,6 +373,8 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   TextTarget? copyTarget,
   SourceSelection? source,
   BookNotes? sourceBookNotes,
+  String Function(String text)? plainTextFilter,
+  String? Function(int index)? sourceCitation,
 }) async {
   var profile = copyProfile;
   if (profile == null && copyTarget != null && textBookState != null) {
@@ -389,6 +398,10 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     if (plainText.trim().isEmpty) return null;
   } else {
     plainText = SourceSelection.forCopyKeepingMarkers(source, plainText);
+  }
+  if (plainTextFilter != null) {
+    plainText = plainTextFilter(plainText);
+    if (plainText.trim().isEmpty) return null;
   }
 
   final showsSubstitutedNames =
@@ -492,7 +505,22 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   var finalPlainText = plainText;
   final headerBook = headerBookOverride ?? textBookState?.book;
   var processedSeparately = false;
-  if (settingsState.copyWithHeaders != 'none' && headerBook != null) {
+  final citation =
+      settingsState.copyWithHeaders == 'book_and_path' && headerBook != null
+      ? sourceCitation?.call(headerIndexOverride ?? selectedIndex ?? 0)
+      : null;
+  if (citation != null) {
+    // ציון מקור אמיתי מחליף את «ספר, נתיב»; עיצוב הכותרת נשאר כבהגדרות.
+    String withCitation(String text) => CopyUtils.formatTextWithHeaders(
+      originalText: text,
+      copyWithHeaders: 'book_name',
+      copyHeaderFormat: settingsState.copyHeaderFormat,
+      bookName: citation,
+      currentPath: '',
+    );
+    finalPlainText = withCitation(plainText);
+    htmlContentToUse = withCitation(htmlContentToUse);
+  } else if (settingsState.copyWithHeaders != 'none' && headerBook != null) {
     var bookName = CopyUtils.extractBookName(headerBook);
     final currentIndex = headerIndexOverride ?? selectedIndex ?? 0;
     final headerContent = headerContentOverride ?? sourceContent;

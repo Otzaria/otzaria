@@ -24,6 +24,7 @@ enum ToolbarActionId {
   bookLayout,
   commentaryPane,
   continuousReading,
+  mikraLayout,
   textDisplay,
   // מסך מלא בקורא, בטלפון בלבד (q12 Q8)
   fullscreen,
@@ -78,6 +79,7 @@ const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.bookLayout,
   ToolbarActionId.commentaryPane,
   ToolbarActionId.continuousReading,
+  ToolbarActionId.mikraLayout,
   ToolbarActionId.textDisplay,
   // בטלפון זה החיסכון הגדול בגובה, ולכן נשאר בסרגל אחרי החיפוש והזום.
   ToolbarActionId.fullscreen,
