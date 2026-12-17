@@ -1003,11 +1003,20 @@ class _HardBreakController extends TextEditingController {
   set value(TextEditingValue value) {
     restoredClean = value is HardBreakValue ? value.clean : null;
     var raw = value is HardBreakValue ? value.plain : value;
-    // לחיצה בסוף שורה נוחתת בין \r ל-\n, ושם הסמן מצויר ומקליד בשורה הבאה.
-    final selection = raw.selection;
+    // לחיצה בסוף שורה נוחתת בין \r ל-\n, או אחרי השבר עם affinity upstream;
+    // בשני המקרים הסמן מצויר ומקליד בשורה הבאה.
+    var selection = raw.selection;
+    if (selection.isCollapsed && selection.affinity == TextAffinity.upstream) {
+      final offset = snapUpstreamOutOfHardBreak(raw.text, selection.baseOffset);
+      if (offset != selection.baseOffset) {
+        selection = TextSelection.collapsed(offset: offset);
+      }
+    }
     final base = snapOffsetOutOfCrlf(raw.text, selection.baseOffset);
     final extent = snapOffsetOutOfCrlf(raw.text, selection.extentOffset);
-    if (base != selection.baseOffset || extent != selection.extentOffset) {
+    if (selection != raw.selection ||
+        base != selection.baseOffset ||
+        extent != selection.extentOffset) {
       raw = raw.copyWith(
         selection: selection.copyWith(baseOffset: base, extentOffset: extent),
       );

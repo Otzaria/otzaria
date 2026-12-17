@@ -21,6 +21,20 @@ int snapOffsetOutOfCrlf(String text, int offset) {
   return offset;
 }
 
+/// לחיצה אחרי סוף שורה מחזירה מהמנוע את המיקום שאחרי השבר עם affinity
+/// upstream — כלומר סוף השורה הקודמת — אבל הסמן מצויר ומקליד בתחילת השורה
+/// הבאה. מיקום כזה זז לפני השבר (\r\n או \n).
+int snapUpstreamOutOfHardBreak(String text, int offset) {
+  if (offset <= 0 ||
+      offset > text.length ||
+      text.codeUnitAt(offset - 1) != 10) {
+    return offset;
+  }
+  return offset > 1 && text.codeUnitAt(offset - 2) == 13
+      ? offset - 2
+      : offset - 1;
+}
+
 /// מיפוי שבירות שורה שנבנה רק כאשר הטקסט משתנה; בחירה ממופה בחיפוש בינארי.
 class HardBreakValueMapper {
   HardBreakValueMapper({required this.expand});
