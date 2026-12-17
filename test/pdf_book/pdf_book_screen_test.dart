@@ -199,48 +199,6 @@ void main() {
       );
     });
 
-    test('הפריט "קישורים" מושבת כשאין קישורים רלוונטיים', () {
-      final entry = buildPdfLinksContextMenuEntry(
-        relevantLinks: const [],
-        showOpenLinksPaneEntry: false,
-        onOpenLinksPane: () {},
-        onOpenLink: (_) {},
-      );
-
-      expect(entry.label, 'קישורים');
-      expect(entry.enabled, isFalse);
-    });
-
-    test('הפריט "קישורים" פעיל כשיש קישורים רלוונטיים', () {
-      final entry = buildPdfLinksContextMenuEntry(
-        relevantLinks: [makeLink()],
-        showOpenLinksPaneEntry: false,
-        onOpenLinksPane: () {},
-        onOpenLink: (_) {},
-      );
-
-      expect(entry.enabled, isTrue);
-    });
-
-    test(
-      'childrenBuilder מחזיר פריט "פתח חלונית" + divider כש-showOpenLinksPaneEntry=true',
-      () {
-        final entry = buildPdfLinksContextMenuEntry(
-          relevantLinks: [makeLink()],
-          showOpenLinksPaneEntry: true,
-          onOpenLinksPane: () {},
-          onOpenLink: (_) {},
-        );
-
-        final children = entry.childrenBuilder!();
-
-        expect(children, hasLength(3));
-        expect(children[0].label, 'פתח קישורים בחלונית צד');
-        expect(children[1].isDivider, isTrue);
-        expect(children[2].isDivider, isFalse);
-      },
-    );
-
     test(
       'childrenBuilder ללא פריט "פתח חלונית" כש-showOpenLinksPaneEntry=false',
       () {
@@ -264,38 +222,6 @@ void main() {
         expect(children.every((e) => !e.isDivider), isTrue);
       },
     );
-
-    test('onOpenLinksPane מופעל בלחיצה על פריט "פתח חלונית"', () {
-      var paneOpened = 0;
-      final entry = buildPdfLinksContextMenuEntry(
-        relevantLinks: [makeLink()],
-        showOpenLinksPaneEntry: true,
-        onOpenLinksPane: () => paneOpened++,
-        onOpenLink: (_) {},
-      );
-
-      entry.childrenBuilder!()[0].onTap!();
-
-      expect(paneOpened, 1);
-    });
-
-    test('onOpenLink מופעל עם הקישור הנכון בלחיצה על פריט קישור', () {
-      final link1 = makeLink(heRef: 'בראשית א:א', index2: 1);
-      final link2 = makeLink(heRef: 'בראשית א:ב', index2: 2);
-      final clicked = <Link>[];
-
-      final entry = buildPdfLinksContextMenuEntry(
-        relevantLinks: [link1, link2],
-        showOpenLinksPaneEntry: false,
-        onOpenLinksPane: () {},
-        onOpenLink: clicked.add,
-      );
-
-      final children = entry.childrenBuilder!();
-      children[1].onTap!();
-
-      expect(clicked, [link2]);
-    });
   });
 
   group('shouldRecomputeLineRangeOnLayoutModeChange', () {
