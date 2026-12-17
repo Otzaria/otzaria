@@ -295,7 +295,7 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
         child: SelectedTextDragRegion(
           selectedText: () => _selectedText,
           captureContent: _captureDrag,
-          child: DragPreservingSelectionArea(
+          child: SelectionArea(
             contextMenuBuilder: useNativeTouchMenu
                 ? _buildTouchToolbar
                 : (context, _) => const SizedBox.shrink(),
