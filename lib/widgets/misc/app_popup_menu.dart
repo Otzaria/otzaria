@@ -1432,12 +1432,17 @@ PopupMenuEntry<T> buildAppSubmenuPopupMenuItem<T>({
     // הכפתור הפנימי הוא שצובע ריחוף ופוקוס ופותח את תת-התפריט. PopupMenuItem
     // מופעל היה צובע שכבת ריחוף נוספת, והשורה נראית כהה משורה רגילה.
     enabled: false,
-    child: _SubmenuItemWidget<T>(
-      metrics: metrics,
-      label: label,
-      icon: icon,
-      menuChildren: menuChildren,
-      onSelected: onSelected,
+    // PopupMenuItem מושבת מעמעם כל אייקון שבתוכו ל־0.38; הכפתור הפנימי פעיל,
+    // ולכן האייקון והחץ חוזרים לאטימות מלאה.
+    child: IconTheme.merge(
+      data: const IconThemeData(opacity: 1),
+      child: _SubmenuItemWidget<T>(
+        metrics: metrics,
+        label: label,
+        icon: icon,
+        menuChildren: menuChildren,
+        onSelected: onSelected,
+      ),
     ),
   );
 }

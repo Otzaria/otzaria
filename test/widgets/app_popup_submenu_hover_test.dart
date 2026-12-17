@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -24,6 +25,7 @@ void main() {
                   context: context,
                   metrics: metrics,
                   label: 'שורת תת-תפריט',
+                  icon: FluentIcons.folder_24_regular,
                   menuChildren: [
                     buildAppPopupMenuItem<String>(
                       context,
@@ -52,5 +54,22 @@ void main() {
       ),
     );
     expect(outer.enabled, isFalse);
+
+    // PopupMenuItem מושבת מעמעם כל Icon שבתוכו (IconTheme.opacity 0.38); האייקון
+    // והחץ של שורת האב חייבים להישאר בגוון של שורה רגילה.
+    for (final icon in [
+      FluentIcons.folder_24_regular,
+      FluentIcons.chevron_left_16_regular,
+      FluentIcons.chevron_right_16_regular,
+    ]) {
+      for (final element in find.byIcon(icon).evaluate()) {
+        expect(
+          IconTheme.of(element).opacity ?? 1.0,
+          1.0,
+          reason: 'אייקון בשורת תת-תפריט לא יעומעם',
+        );
+      }
+    }
+    expect(find.byIcon(FluentIcons.folder_24_regular), findsOneWidget);
   });
 }
