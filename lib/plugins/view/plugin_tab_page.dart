@@ -885,6 +885,11 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       onDownloadStarting: PluginDownloadHandler.onDownloadStarting,
       onPermissionRequest: (controller, request) {
         final page = adapter.pageToken;
+        final dispatcher = PluginRuntimeDispatcher.instance;
+        final source = (
+          pluginId: widget.plugin.pluginId,
+          instanceId: instanceId,
+        );
         return PluginWebViewPermissionGate.respond(
           plugin: widget.plugin,
           request: request,
@@ -893,14 +898,14 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
               askPluginRuntimePermission(dialogContext, plugin, permission),
           isCurrent: () =>
               currentAttempt() &&
-              identical(controller, webViewController) &&
+              isCurrentWebView(controller) &&
               adapter.isCurrentPage(page) &&
+              dispatcher.isInstanceShown(source) &&
               canAskPluginRuntimePermission(context),
-          returnFocus: () =>
-              PluginRuntimeDispatcher.instance.requestKeyboardFocus(
-                widget.plugin.pluginId,
-                instanceId: widget.instanceId,
-              ),
+          returnFocus: () => dispatcher.requestKeyboardFocus(
+            source.pluginId,
+            instanceId: source.instanceId,
+          ),
         );
       },
       // WebView2 מריץ otzaria:// דרך מטפל הפרוטוקול של המערכת אם האירוע אינו
