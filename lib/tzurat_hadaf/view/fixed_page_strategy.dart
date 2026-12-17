@@ -8,6 +8,7 @@ import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 
 import '../repository/talmud_daf_availability.dart';
 import '../repository/talmud_daf_repository.dart';
+import 'fixed_page_unavailable.dart';
 import 'talmud_daf_strategy.dart';
 
 class FixedPageStrategyImpl extends TextBookViewStrategy {
@@ -48,7 +49,7 @@ class _FixedPageHostState extends State<_FixedPageHost> {
           if (snapshot.hasError) {
             return const OtzariaErrorState(title: CommonMessages.loadFailed);
           }
-          if (!snapshot.hasData) return const LoadingIndicator();
+          if (!snapshot.hasData) return fixedPageLoading;
           return KeyedSubtree(
             key: ValueKey((serial, snapshot.data)),
             child: TalmudDafStrategyImpl(dbPath: snapshot.data!)

@@ -404,7 +404,7 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.keyP);
       await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await settle(t);
-      await t.tap(find.byTooltip('הדפס').first);
+      await t.tap(find.byTooltip('הדפסה').first);
       await settle(t);
       expect(jobs.length, 2);
       expect(

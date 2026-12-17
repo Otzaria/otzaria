@@ -126,8 +126,8 @@ void main() {
         );
         expect(actions.menuHeaderActions!.map((a) => a.tooltip), [
           'הדף הקודם',
-          'הקודם',
-          'הבא',
+          'העמוד הקודם',
+          'העמוד הבא',
           'הדף הבא',
         ]);
         final book = actions.alwaysInMenu!.singleWhere(

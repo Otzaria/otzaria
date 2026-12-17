@@ -75,6 +75,7 @@ import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_toolbar_labels.dart';
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
 import 'package:otzaria/text_book/view/toc_navigator_screen.dart';
 import 'package:otzaria/text_book/view/widgets/nav_panel_tour_target.dart';
@@ -1206,9 +1207,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   ? 'הדף הקודם'
                   : 'הדף/פרק הקודם',
               prevMinorTooltip: state.showFixedPageView
-                  ? 'הקודם'
+                  ? 'העמוד הקודם'
                   : 'הקטע הקודם',
-              nextMinorTooltip: state.showFixedPageView ? 'הבא' : 'הקטע הבא',
+              nextMinorTooltip: state.showFixedPageView
+                  ? 'העמוד הבא'
+                  : 'הקטע הבא',
               nextMajorTooltip: state.showFixedPageView
                   ? 'הדף הבא'
                   : 'הדף/פרק הבא',
@@ -1881,12 +1884,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       ),
       previousAction: buildBookViewPreviousNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: fixed ? 'הקודם' : 'הקטע הקודם',
+        tooltip: fixed ? 'העמוד הקודם' : 'הקטע הקודם',
         onPressed: _onNavPreviousSegment,
       ),
       nextAction: buildBookViewNextNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: fixed ? 'הבא' : 'הקטע הבא',
+        tooltip: fixed ? 'העמוד הבא' : 'הקטע הבא',
         onPressed: _onNavNextSegment,
       ),
       lastAction: buildBookViewNextTocNavigationAction(
@@ -2076,11 +2079,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   List<ActionButtonData> _buildFixedPageActions(BuildContext context) {
     final commands = DafReaderCommands.forTab(widget.tab);
     final ready = commands?.ready == true;
+    final spreads = commands?.spreadsAllowed ?? true;
     final compact = AppDensity.of(context).isCompact;
+    String t(String hebrew) => context.settingsText(hebrew);
     return [
       ActionButtonData.simple(
         icon: FluentIcons.panel_right_24_regular,
-        tooltip: 'מפרשים, קישורים והערות',
+        tooltip: t(DafToolbarLabels.commentaryPane),
         compact: compact,
         actionId: ToolbarActionId.commentaryPane,
         onPressed: () => widget.tab.toggleCommentatorsPaneNotifier.value++,
@@ -2093,27 +2098,25 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       ),
       ActionButtonData.split(
         icon: FluentIcons.book_open_24_regular,
-        tooltip: context.settingsText('תצוגת ספר'),
-        onPressed: ready && commands!.spreadsAllowed
-            ? commands.toggleBook
-            : null,
+        // בחלון צר הכפולות מבוטלות; התיאור מסביר למה במקום שינוי שקט.
+        tooltip: spreads
+            ? t(DafToolbarLabels.bookView)
+            : t(DafToolbarLabels.spreadsNeedWiderWindow),
+        onPressed: ready && spreads ? commands!.toggleBook : null,
         compact: compact,
+        selected: commands != null && commands.layout != DafBookLayout.single,
         actionId: ToolbarActionId.bookLayout,
         menuItems: [
-          for (final (layout, label) in [
-            (DafBookLayout.single, 'גלילה רציפה'),
-            (DafBookLayout.cover, 'כפולות עם שער נפרד'),
-            (DafBookLayout.pairs, 'כפולות מהעמוד הראשון'),
-          ])
+          for (final layout in DafBookLayout.values)
             ActionButtonData.simple(
               icon: commands?.layout == layout
                   ? FluentIcons.checkmark_24_regular
-                  : FluentIcons.book_open_24_regular,
-              tooltip: context.settingsText(label),
-              onPressed:
-                  ready &&
-                      (layout == DafBookLayout.single ||
-                          commands!.spreadsAllowed)
+                  : DafToolbarLabels.layoutIcon(layout),
+              tooltip: layout == DafBookLayout.single || spreads
+                  ? t(DafToolbarLabels.layout(layout))
+                  : '${t(DafToolbarLabels.layout(layout))} — '
+                        '${t(DafToolbarLabels.spreadsNeedWiderWindow)}',
+              onPressed: ready && (layout == DafBookLayout.single || spreads)
                   ? () => commands!.setLayout(layout)
                   : null,
               compact: compact,
@@ -2126,14 +2129,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   List<ActionButtonData> _fixedPagePrintActions(BuildContext context) {
     final commands = DafReaderCommands.forTab(widget.tab);
     return [
-      for (final (kind, label) in [
-        (DafPrintKind.page, 'הדפס עמוד נוכחי'),
-        (DafPrintKind.spread, 'הדפס כפולה נוכחית'),
-        (DafPrintKind.range, 'הדפס טווח עמודים'),
-      ])
+      for (final kind in DafPrintKind.values)
         ActionButtonData.simple(
-          icon: FluentIcons.print_24_regular,
-          tooltip: context.settingsText(label),
+          icon: DafToolbarLabels.printIcon(kind),
+          tooltip: context.settingsText(DafToolbarLabels.printKind(kind)),
           compact: AppDensity.of(context).isCompact,
           onPressed: commands?.ready == true
               ? () => commands!.print(kind)

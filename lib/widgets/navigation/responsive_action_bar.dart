@@ -15,6 +15,8 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 /// עוברת לתפריט "...".
 enum ToolbarActionId {
   plugin,
+  // העתקת הבחירה בצורת הדף; זמינה גם ב-Ctrl+C ובתפריט ההקשר
+  copy,
   search,
   forwardLocation,
   handMode,
@@ -23,6 +25,9 @@ enum ToolbarActionId {
   fitMode,
   bookLayout,
   commentaryPane,
+  // היקף המפרשים בחלונית צורת הדף: לפי עמוד או לפי קטע
+  commentaryScopePage,
+  commentaryScopeSegment,
   continuousReading,
   textDisplay,
   // מסך מלא בקורא, בטלפון בלבד (q12 Q8)
@@ -69,6 +74,7 @@ enum ToolbarActionId {
 /// 2. להוסיף אותו בדיוק פעם אחת לרשימה הזאת.
 const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.plugin,
+  ToolbarActionId.copy,
   ToolbarActionId.search,
   ToolbarActionId.forwardLocation,
   ToolbarActionId.handMode,
@@ -77,6 +83,8 @@ const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.fitMode,
   ToolbarActionId.bookLayout,
   ToolbarActionId.commentaryPane,
+  ToolbarActionId.commentaryScopePage,
+  ToolbarActionId.commentaryScopeSegment,
   ToolbarActionId.continuousReading,
   ToolbarActionId.textDisplay,
   // בטלפון זה החיסכון הגדול בגובה, ולכן נשאר בסרגל אחרי החיפוש והזום.
@@ -135,6 +143,7 @@ int toolbarOverflowRankOf(ToolbarActionId id) {
 /// אין צורך לשנות ActionButtonData.
 const List<Set<ToolbarActionId>> toolbarAtomicOverflowGroups = [
   {ToolbarActionId.zoomOut, ToolbarActionId.zoomIn},
+  {ToolbarActionId.commentaryScopePage, ToolbarActionId.commentaryScopeSegment},
   {ToolbarActionId.noteFontIncrease, ToolbarActionId.noteFontDecrease},
 ];
 
