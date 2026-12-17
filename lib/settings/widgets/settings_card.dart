@@ -371,8 +371,8 @@ class SettingsActionTile extends StatelessWidget {
     this.enabled = true,
     this.responsiveActions = true,
     this.leading,
-    this.columnBelowWidth,
     this.stacked = false,
+    bool narrowHost = false,
   }) : assert(
          icon == null || rtlIcon == null,
          'העבר icon או rtlIcon — לא שניהם יחד',
@@ -381,9 +381,10 @@ class SettingsActionTile extends StatelessWidget {
          subtitleEmphasis == null ||
              (subtitle != null && subtitle.contains(subtitleEmphasis)),
        ),
+       columnBelowWidth = null,
        _rawTitle = title,
        _rawSubtitle = subtitle,
-       title = _settingTitle(title),
+       title = _settingTitle(title, narrowHost: narrowHost),
        subtitle = subtitle != null
            ? _settingSubtitle(
                subtitle,
@@ -553,9 +554,9 @@ class SettingsActionTile extends StatelessWidget {
     return false;
   }
 
-  Widget _buildColumnLayout(BuildContext context) {
+  Widget _buildColumnLayout() {
     final iconWidget = _buildIcon();
-    Widget content = Padding(
+    final content = Padding(
       padding: AppTokens.listRowPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -599,17 +600,6 @@ class SettingsActionTile extends StatelessWidget {
         ],
       ),
     );
-    if (!enabled) {
-      // כמו ListTile מושבת: טקסט ואייקונים באפור גם כשהשורה נערמת.
-      final disabled = Theme.of(context).disabledColor;
-      content = IconTheme.merge(
-        data: IconThemeData(color: disabled),
-        child: DefaultTextStyle.merge(
-          style: TextStyle(color: disabled),
-          child: content,
-        ),
-      );
-    }
     if (onTap == null) return content;
     // _buildListTile מעביר onTap ל-ListTile; ב-layout האנכי אין ListTile,
     // אז ה-InkWell הוא מה שמאפשר ללחוץ על השורה (למשל לפתוח ExpandableSection).
@@ -626,21 +616,18 @@ class SettingsActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!responsiveActions && columnBelowWidth == null) {
-      return _buildListTile();
-    }
-    if (stacked) return _buildColumnLayout(context);
+    if (!responsiveActions) return _buildListTile();
+    if (stacked) return _buildColumnLayout();
     return LayoutBuilder(
       builder: (context, constraints) =>
           (columnBelowWidth != null &&
                   constraints.maxWidth < columnBelowWidth!) ||
-              (responsiveActions &&
-                  _wouldTextOverflow(
-                    constraints.maxWidth,
-                    Directionality.of(context),
-                    MediaQuery.textScalerOf(context),
-                  ))
-          ? _buildColumnLayout(context)
+              _wouldTextOverflow(
+                constraints.maxWidth,
+                Directionality.of(context),
+                MediaQuery.textScalerOf(context),
+              )
+          ? _buildColumnLayout()
           : _buildListTile(),
     );
   }
@@ -738,8 +725,8 @@ class SettingsSwitchTile extends StatefulWidget {
 }
 
 class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
-  /// אייקון (56) וריפוד (32) של השורה, מתג (68) ולפחות 120 לטקסט.
-  static const double _columnBelowWidth = 276;
+  /// ריפוד השורה (32), אייקון (56), מתג (68) ולפחות 120 לטקסט.
+  static const double _iconlessBelowWidth = 276;
 
   late final FocusNode _focusNode;
 
@@ -780,42 +767,48 @@ class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
         }
         return KeyEventResult.ignored;
       },
-      child: _mergeRowSemantics(
-        SettingsActionTile.text(
-          icon: widget.icon,
-          rtlIcon: widget.rtlIcon,
-          iconColor: widget.iconColor,
-          title: widget.title,
-          subtitle: widget.subtitle,
-          subtitleLtr: widget.subtitleLtr,
-          subtitleColor: widget.subtitleColor,
-          enabled: widget.enabled,
-          focusNode: _focusNode,
-          // עם פעולות נוספות הכותרת עלולה להיקטע במסך צר; אז הן יורדות מתחתיה.
-          responsiveActions: widget.extraActions.isNotEmpty,
-          // מתג לבדו צר, אבל בחלונית צרה (כמו הגדרות צורת הדף) לא נשאר לטקסט
-          // מקום לצדו והוא נשבר אות-אות; אז המתג יורד מתחתיו (issue #7664).
-          columnBelowWidth: widget.extraActions.isEmpty
-              ? _columnBelowWidth
-              : null,
-          onTap: widget.enabled && widget.onChanged != null
-              ? () => _toggle()
-              : null,
-          actions: [
-            ...widget.extraActions,
-            ExcludeFocus(
-              child: Switch(
-                value: widget.value,
-                onChanged: widget.enabled && widget.onChanged != null
-                    ? (_) => _toggle()
-                    : null,
-              ),
-            ),
-          ],
-        ),
+      // בחלונית צרה (כמו הגדרות צורת הדף) לא נשאר לטקסט מקום בין האייקון
+      // למתג והוא נשבר אות-אות. אז השורה מוותרת על האייקון, והכותרת עד שתי
+      // שורות — המתג נשאר לצד הטקסט, שורה אחת להגדרה אחת (issue #7664).
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < _iconlessBelowWidth;
+          return _buildTile(narrow: narrow);
+        },
       ),
     );
   }
+
+  Widget _buildTile({required bool narrow}) => _mergeRowSemantics(
+    SettingsActionTile.text(
+      icon: narrow ? null : widget.icon,
+      rtlIcon: narrow ? null : widget.rtlIcon,
+      iconColor: widget.iconColor,
+      narrowHost: narrow,
+      title: widget.title,
+      subtitle: widget.subtitle,
+      subtitleLtr: widget.subtitleLtr,
+      subtitleColor: widget.subtitleColor,
+      enabled: widget.enabled,
+      focusNode: _focusNode,
+      // עם פעולות נוספות הכותרת עלולה להיקטע במסך צר; אז הן יורדות מתחתיה.
+      responsiveActions: widget.extraActions.isNotEmpty,
+      onTap: widget.enabled && widget.onChanged != null
+          ? () => _toggle()
+          : null,
+      actions: [
+        ...widget.extraActions,
+        ExcludeFocus(
+          child: Switch(
+            value: widget.value,
+            onChanged: widget.enabled && widget.onChanged != null
+                ? (_) => _toggle()
+                : null,
+          ),
+        ),
+      ],
+    ),
+  );
 
   // צומת סמנטי אחד לשורה: שם, תיאור ומצב. בלי המיזוג הקורא מקריא את הטקסט
   // כ"כפתור" ואת המתג בנפרד; עם extraActions המיזוג היה בולע את כפתוריהן.
