@@ -3370,6 +3370,108 @@ void main() {
     );
   });
 
+  // #7666: בחלונית צרה, גרירה שיוצאת מעט שמאלה מהטקסט קפצה לתחילת הפסקה.
+  for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
+    testWidgets('גרירת בחירה שיוצאת שמאלה מחלונית צרה נשארת בשורה '
+        '(issue #7666, ${kind.name})', (tester) async {
+      const lines = [
+        'ראש השנה הוא יום הדין לכל באי עולם ובו נחתמים הדברים',
+        'ובמוצאי היום הזה מתחילים ימי התשובה עד יום הכיפורים',
+      ];
+      final textBookBloc = _SelectionEmittingTextBookBloc(
+        _loadedState().copyWith(content: lines, visibleIndices: const [0, 1]),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: textBookBloc),
+              BlocProvider<PersonalNotesBloc>.value(
+                value: _TestPersonalNotesBloc(
+                  PersonalNotesState(
+                    isLoading: false,
+                    bookId: 'ספר בדיקה',
+                    locatedNotes: const [],
+                    missingNotes: const [],
+                    errorMessage: null,
+                    filteredLocatedNotes: const [],
+                    filteredMissingNotes: const [],
+                  ),
+                ),
+              ),
+              BlocProvider<SettingsBloc>.value(
+                value: StubSettingsBloc(SettingsState.initial()),
+              ),
+            ],
+            child: Scaffold(
+              // חלונית צדדית צרה בקצה הימני, ומשמאלה שאר הדף.
+              body: Row(
+                children: [
+                  const Expanded(child: SizedBox.expand()),
+                  SizedBox(
+                    width: 220,
+                    child: SimpleTextViewer(
+                      content: lines,
+                      fontSize: 18,
+                      openBookCallback: (_) {},
+                      isMainText: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final paragraph = tester.getRect(
+        find.textContaining('ראש השנה', findRichText: true).first,
+      );
+      final panel = tester.getRect(find.byType(SimpleTextViewer));
+      final start = Offset(paragraph.center.dx, paragraph.top + 10);
+      // השורה השנייה של הפסקה (שורות של כ-27 פיקסלים).
+      final rowY = start.dy + 40;
+
+      // מסמן מאמצע השורה הראשונה לאורך [path], ומשחרר בנקודה האחרונה.
+      Future<String?> dragTo(List<Offset> path) async {
+        final gesture = await tester.startGesture(start, kind: kind);
+        await tester.pump(const Duration(milliseconds: 50));
+        for (final point in path) {
+          await gesture.moveTo(point);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+        return textBookBloc.selectionEvents.lastOrNull;
+      }
+
+      final inside = <Offset>[
+        Offset(start.dx - 20, start.dy + 20),
+        Offset(start.dx - 20, rowY),
+        Offset(paragraph.left + 2, rowY),
+      ];
+      final expected = await dragTo(inside);
+      expect(
+        expected?.trim(),
+        contains('השנה הוא יום'),
+        reason: 'הגרירה בתוך הטקסט לא הגיעה לסוף השורה השנייה',
+      );
+
+      // אותה גרירה, אבל ממשיכה מעט מעבר לקצה השמאלי של החלונית.
+      final selected = await dragTo([
+        ...inside,
+        Offset(paragraph.left - 6, rowY),
+        Offset(panel.left - 6, rowY),
+      ]);
+      expect(
+        selected,
+        expected,
+        reason: 'יציאה שמאלה מהחלונית כיווצה את הבחירה',
+      );
+    });
+  }
+
   // #1859: ציון המפרש מוזרק לתצוגה ולכן נבחר עם הטקסט, אך אינו בשורת המקור.
   testWidgets('בחירה שחוצה ציון מפרש מאותרת בשורת המקור', (tester) async {
     final bloc = await _pumpMarkedViewer(tester);
