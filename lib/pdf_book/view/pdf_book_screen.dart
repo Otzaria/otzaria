@@ -5013,7 +5013,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                       thumbMinSize: 50.0,
                       scrollBoundsBuilder: _currentVerticalScrollbarBounds,
                       freezeThumb: _pageTurnTransition != null,
-                      onNavigationStarted: _rememberPdfLocation,
+                      onNavigationStarted: _rememberPdfScrollbarLocation,
                       outline: outline,
                       bookTitle: widget.tab.book.title,
                     ),
@@ -5027,7 +5027,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                 child: RepaintBoundary(
                   child: PdfHorizontalScrollbar(
                     controller: widget.tab.pdfViewerController,
-                    onNavigationStarted: _rememberPdfLocation,
+                    onNavigationStarted: _rememberPdfScrollbarLocation,
                     trackThickness: _horizontalScrollbarGutter,
                   ),
                 ),
@@ -5268,10 +5268,17 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         previousMatch: () => _navigateSearchMatch(forward: false),
       );
 
-  void _rememberPdfLocation() {
+  void _rememberPdfLocation({bool keepForward = false}) {
     final location = PdfReadingLocation.capture(widget.tab.pdfViewerController);
-    if (location != null) _bloc.add(pdf_events.RememberPdfLocation(location));
+    if (location == null) return;
+    _bloc.add(
+      pdf_events.RememberPdfLocation(location, keepForward: keepForward),
+    );
   }
+
+  /// פס הגלילה הוא גלילה ולא קפיצה: מסלול הקדימה נשמר (issue #7279).
+  void _rememberPdfScrollbarLocation() =>
+      _rememberPdfLocation(keepForward: true);
 
   void _preparePdfJump(int pageNumber) {
     _rememberPdfLocation();

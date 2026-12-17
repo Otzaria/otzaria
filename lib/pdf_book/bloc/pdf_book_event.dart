@@ -86,11 +86,14 @@ class LoadWatchdogPaused extends PdfBookEvent {
 
 /// שומר את העוגן שנלכד לפני תחילת קפיצה מפורשת.
 class RememberPdfLocation extends PdfBookEvent {
-  const RememberPdfLocation(this.location);
+  const RememberPdfLocation(this.location, {this.keepForward = false});
   final PdfReadingLocation location;
 
+  /// ראו [PdfLocationHistory.remember].
+  final bool keepForward;
+
   @override
-  List<Object> get props => [location];
+  List<Object> get props => [location, keepForward];
 }
 
 /// חוזר לעוגן הקודם; [current] נשמר כיעד של [GoForwardPdfLocation].

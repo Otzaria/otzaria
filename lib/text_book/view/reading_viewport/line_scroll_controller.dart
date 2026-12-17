@@ -180,7 +180,10 @@ class LineScrollController {
     if (stack.length > 50) stack.removeAt(0);
   }
 
-  void _rememberPosition({ReadingAnchor? destination}) {
+  void _rememberPosition({
+    ReadingAnchor? destination,
+    bool keepForward = false,
+  }) {
     if (_historyPaused) return;
     final anchor = captureAnchor();
     if (anchor == null || anchor == destination) return;
@@ -191,13 +194,14 @@ class LineScrollController {
     } else {
       _push(_backAnchors, anchor);
     }
-    _forwardAnchors.clear();
+    if (!keepForward) _forwardAnchors.clear();
     _publishHistory();
   }
 
-  /// נקודת חזרה אחת בתחילת גרירת פס גלילה או לחיצה על המסילה.
+  /// נקודת חזרה אחת בתחילת גרירת פס גלילה, לחיצה על המסילה או גלילה במקלדת.
+  /// זו גלילה ולא קפיצה, ולכן מסלול הקדימה נשמר כמו בגלגלת (issue #7279).
   void beginUserNavigation() {
-    _rememberPosition();
+    _rememberPosition(keepForward: true);
     _navigationEpoch.value++;
     _cancelRun();
   }
