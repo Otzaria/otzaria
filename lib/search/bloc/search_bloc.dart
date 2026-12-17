@@ -1186,6 +1186,24 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     add(searchEvent);
   }
 
+  /// אינדקס התוצאה הטעונה הראשונה שספרה בתוך [facet], או -1 (#7625).
+  Future<int> firstLoadedResultIndexIn(String facet) async {
+    final books = _booksByIndexedFilePathFor(
+      await DataRepository.instance.library,
+    );
+    return state.results.indexWhere((result) {
+      final book = books[result.filePath];
+      return book != null &&
+          facetContains(
+            facet,
+            FacetHelper.buildBookFacet(
+              FacetHelper.resolveCategoryPath(book),
+              book,
+            ),
+          );
+    });
+  }
+
   /// האם [child] נמצא בתוך היקף ה-facet של [parent] (או שווה לו).
   static bool facetContains(String parent, String child) =>
       parent == '/' || child == parent || child.startsWith('$parent/');
