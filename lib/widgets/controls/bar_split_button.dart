@@ -8,6 +8,10 @@ import 'package:otzaria/widgets/controls/contained_tooltip.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/misc/menu_badge_icons.dart';
 
+/// אייקוני אותיות מציירים את הסימן מלא בתא ה-24, ולכן הם גבוהים בכ-13%
+/// מאייקון רגיל באותו גודל; 0.9 מיישר את גובה הציור (נמדד בצילום האפליקציה).
+const double _letterIconScale = 0.9;
+
 /// לחצן סרגל מפוצל בסגנון [BarButton]: החלק עם האייקון מפעיל את [onPressed],
 /// והחלק עם החץ פותח את [entries]. שני החלקים חולקים רקע ומופרדים בקו דק.
 class BarSplitButton<T> extends StatefulWidget {
@@ -209,10 +213,9 @@ class _BarSplitButtonState<T> extends State<BarSplitButton<T>> {
                 borderRadius: BorderRadiusDirectional.horizontal(start: radius),
                 child: Icon(
                   widget.icon,
-                  // אייקוני האותיות (אל"ף) מציירים את הסימן שלהם מלא בתוך תא
-                  // ה-24, ולכן ב-20 הם גבוהים בכ-13% משאר אייקוני הסרגל. 18 מיישר
-                  // את גובה הציור לאייקון רגיל.
-                  size: isLetterOrLinkIcon(widget.icon) ? 18 : 20,
+                  size: isLetterOrLinkIcon(widget.icon)
+                      ? AppTokens.iconMD * _letterIconScale
+                      : AppTokens.iconMD,
                   color: foreground(actionEnabled),
                 ),
               ),

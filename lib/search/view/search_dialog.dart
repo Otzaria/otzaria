@@ -188,10 +188,7 @@ class SearchDialog extends StatefulWidget {
 enum _ModeChoice {
   exact(SearchMode.exact, OtzariaIcons.search_in_quote_24_regular),
   advanced(SearchMode.advanced, FluentIcons.search_info_24_regular),
-  fuzzy(
-    SearchMode.fuzzy,
-    FluentIcons.arrow_bidirectional_left_right_24_regular,
-  ),
+  fuzzy(SearchMode.fuzzy, OtzariaIcons.search_synonyms_24_regular),
   semantic(null, OtzariaIcons.search_in_star_24_regular);
 
   const _ModeChoice(this.mode, this.icon);
