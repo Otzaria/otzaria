@@ -122,6 +122,9 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   final Map<String, SearchResultBookDisplay> _bookDisplays = {};
   final Set<String> _bookDisplayLoads = {};
   bool _isAutoLoadInFlight = false;
+
+  /// קטגוריה שנלחצה בעץ ועוד לא נמצאה בתוצאות הטעונות (#7625).
+  String? _pendingFacetScroll;
   late SearchResultParashaResolver _parashaResolver;
   StreamSubscription<LibraryState>? _parashaCatalogSubscription;
   List<SearchResult>? _pendingParashaResults;
@@ -337,6 +340,39 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     final config = state.configuration;
     return '${state.searchQuery} ${config.sortBy} ${config.searchMode} '
         '${config.distance} ${config.resultGrouping}';
+  }
+
+  /// גלילה לתוצאה הראשונה שבתוך [facet] בלי לשנות את הסינון (#7625).
+  /// כשהיא עוד לא נטענה נטענים עמודי המשך עד שהיא מגיעה.
+  void scrollToFacet(String facet) {
+    _pendingFacetScroll = facet;
+    unawaited(_scrollToPendingFacet());
+  }
+
+  Future<void> _scrollToPendingFacet() async {
+    final facet = _pendingFacetScroll;
+    if (facet == null) return;
+    final bloc = context.read<SearchBloc>();
+    final index = await bloc.firstLoadedResultIndexIn(facet);
+    if (!mounted || _pendingFacetScroll != facet) return;
+    if (index < 0) {
+      if (bloc.state.hasMoreEngineResults) {
+        _maybeLoadMore();
+      } else if (!bloc.state.isLoading) {
+        _pendingFacetScroll = null;
+      }
+      return;
+    }
+    _pendingFacetScroll = null;
+    // הכרטיס נוסף לרשימה רק בבנייה הבאה.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _engineListController.jumpToItem(
+        index: index,
+        scrollController: _scrollController,
+        alignment: 0,
+      );
+    });
   }
 
   void _handleScroll() {
@@ -1111,6 +1147,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
             if (signature != _lastSearchSignature || facets != _lastFacets) {
               _anchor.clear();
+              _pendingFacetScroll = null;
               _lastSearchSignature = signature;
               _lastFacets = facets;
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1121,6 +1158,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
 
             _syncFilteredOutPreview(state);
+            if (!state.isLoading) unawaited(_scrollToPendingFacet());
 
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
