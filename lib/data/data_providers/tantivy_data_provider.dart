@@ -388,12 +388,20 @@ class TantivyDataProvider {
     }
   }
 
+  /// קריאת רשימת הספרים מהמנוע; מוחלפת בטסטים.
+  @visibleForTesting
+  static Future<List<String>> Function(SearchEngine engine)
+  readIndexedFilePaths = _readIndexedFilePaths;
+
+  static Future<List<String>> _readIndexedFilePaths(SearchEngine engine) =>
+      engine.getIndexedFilePaths();
+
   /// טוען מהאינדקס עצמו את רשימת הספרים שיש להם מסמכים חיים.
   /// מחזיר האם הקריאה הצליחה — קבוצה ריקה אחרי כשל אינה "אינדקס ריק".
   Future<bool> _loadIndexedFilePaths(SearchEngine engine) async {
     indexedFilePaths.clear();
     try {
-      indexedFilePaths.addAll(await engine.getIndexedFilePaths());
+      indexedFilePaths.addAll(await readIndexedFilePaths(engine));
       debugPrint(
         '📚 נקראו ${indexedFilePaths.length} ספרים מאונדקסים מהאינדקס',
       );
