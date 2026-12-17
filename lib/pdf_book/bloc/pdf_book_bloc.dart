@@ -59,6 +59,11 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
   /// זמן המתנה עד להצגת כפתור "נסה שוב" אחרי ה-retry האוטומטי (ברירת מחדל: 6 שניות).
   final Duration _showButtonDelay;
 
+  /// כמה מחכים להודעת האיטיות לפני ש-pdfium פתח את הקובץ (ברירת מחדל: דקה).
+  /// עד אז הפתיחה עדיין רצה ב-worker, וגם "נסה שוב" רק היה נעמד מאחוריה;
+  /// מאז #6568 נכללת בה גם הכנת הגופנים, כך שקובץ גדול עובר בקלות 9 שניות.
+  final Duration _stuckOpenDelay;
+
   Timer? _zoomBarTimer;
   Timer? _loadWatchdog;
 
@@ -82,6 +87,7 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
   }) : pdfController = tab.pdfViewerController,
        _autoRetryDelay = loadTimeout ?? const Duration(seconds: 3),
        _showButtonDelay = loadTimeout ?? const Duration(seconds: 6),
+       _stuckOpenDelay = loadTimeout ?? const Duration(minutes: 1),
        _pdfrxInit = pdfrxInit ?? pdfrxFlutterInitialize,
        super(initialState) {
     // Document events
@@ -178,10 +184,14 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
 
   void _startLoadWatchdog() {
     _loadWatchdog?.cancel();
-    // הירייה הראשונה (count==0): מפעיל retry שקט אחרי _autoRetryDelay.
-    // הירייה השנייה ואילך: מציג כפתור "נסה שוב" אחרי _showButtonDelay.
+    // הירייה הראשונה (count==0): הודעת איטיות, או retry שקט אם הקובץ נפתח.
+    // הירייה השנייה ואילך: כפתור "נסה שוב" — לפני שהקובץ נפתח רק כשנתקע.
     final isFirstFire = _watchdogFiredCount == 0;
-    final timeout = isFirstFire ? _autoRetryDelay : _showButtonDelay;
+    final timeout = isFirstFire
+        ? _autoRetryDelay
+        : _documentOpened
+        ? _showButtonDelay
+        : _stuckOpenDelay;
     _loadWatchdog = Timer(timeout, () {
       if (isClosed) return;
       if (state is! PdfBookLoading) return;
