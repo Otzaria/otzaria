@@ -350,6 +350,14 @@ class TantivyDataProvider {
       succeeded: (result) => result,
     );
 
+    if (!indexedBooksLoaded) {
+      // קבוצה ריקה אחרי כשל אינה "אינדקס ריק": עם isInitialized החיפוש היה
+      // נחסם והאינדוקס הבא היה בונה הכול מחדש. הגישה הבאה תפתח ותקרא שוב.
+      _indexedBooksLoaded = false;
+      await _closeEngine(engine);
+      throw StateError('Reading the indexed books from the index failed');
+    }
+
     // indexedFilePaths כעת משקפת את מצב האינדקס בפועל. צרכנים שמסיקים
     // "אין אינדקס" מתוך הקבוצה צריכים לחכות לסימן הזה כדי לא להציג שגוי בהפעלה.
     await _restoreEconomyIndexing(engine);
@@ -398,18 +406,44 @@ class TantivyDataProvider {
 
   /// טוען מהאינדקס עצמו את רשימת הספרים שיש להם מסמכים חיים.
   /// מחזיר האם הקריאה הצליחה — קבוצה ריקה אחרי כשל אינה "אינדקס ריק".
+  /// כשל חולף מקבל ניסיון נוסף אחד; כשל חוזר נרשם ב-errors.txt.
   Future<bool> _loadIndexedFilePaths(SearchEngine engine) async {
     indexedFilePaths.clear();
-    try {
-      indexedFilePaths.addAll(await readIndexedFilePaths(engine));
-      debugPrint(
-        '📚 נקראו ${indexedFilePaths.length} ספרים מאונדקסים מהאינדקס',
-      );
-      return true;
-    } catch (e) {
-      debugPrint('⚠️ קריאת הספרים המאונדקסים מהאינדקס נכשלה: $e');
-      return false;
+    for (var attempt = 1; ; attempt++) {
+      try {
+        indexedFilePaths.addAll(await readIndexedFilePaths(engine));
+        debugPrint(
+          '📚 נקראו ${indexedFilePaths.length} ספרים מאונדקסים מהאינדקס',
+        );
+        return true;
+      } catch (e, stackTrace) {
+        debugPrint('⚠️ קריאת הספרים המאונדקסים מהאינדקס נכשלה: $e');
+        if (attempt == 2) {
+          indexedBooksReadFailureLog(activeIndexPath, e, stackTrace);
+          return false;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
     }
+  }
+
+  /// כותב ל-errors.txt כשל בקריאת הספרים המאונדקסים; מוחלף בטסטים.
+  @visibleForTesting
+  static void Function(String? indexPath, Object error, StackTrace stackTrace)
+  indexedBooksReadFailureLog = _appendIndexedBooksReadFailureToErrorLog;
+
+  static void _appendIndexedBooksReadFailureToErrorLog(
+    String? indexPath,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    if (kDebugMode) return;
+    ErrorLogFile.appendInBackground(
+      title: 'Search Index Books Read Failure',
+      error: error,
+      stackTrace: stackTrace,
+      details: {'Phase': 'read indexed books', 'Index path': indexPath},
+    );
   }
 
   /// טוען את מילון `lexical.db` (חיפוש מקורב) אל המנוע, אם הוא קיים.

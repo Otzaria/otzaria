@@ -22,6 +22,7 @@ Future<void> main() async {
     late Directory root;
     late Directory indexDir;
     late int reads;
+    late List<String?> loggedPaths;
 
     setUp(() async {
       if (!engineReady) return;
@@ -31,6 +32,9 @@ Future<void> main() async {
       await Settings.setValue(SettingsRepository.keyIndexPath, indexDir.path);
       AppPaths.debugOverrideDataRootPath(p.join(root.path, 'data'));
       reads = 0;
+      loggedPaths = [];
+      TantivyDataProvider.indexedBooksReadFailureLog = (path, error, stack) =>
+          loggedPaths.add(path);
       // הסינגלטון פותח מנוע כבר ביצירתו — ממתינים לו לפני החלפת הקריאה.
       try {
         await TantivyDataProvider.instance.engine;
@@ -43,6 +47,7 @@ Future<void> main() async {
       if (!engineReady) return;
       TantivyDataProvider.readIndexedFilePaths = (engine) =>
           engine.getIndexedFilePaths();
+      TantivyDataProvider.indexedBooksReadFailureLog = (_, _, _) {};
       await TantivyDataProvider.instance.dispose();
       AppPaths.debugOverrideDataRootPath(null);
       await Settings.clearCache();
@@ -71,6 +76,7 @@ Future<void> main() async {
         isSearchBlockedByMissingIndex(providerInitialized: true),
         isFalse,
       );
+      expect(loggedPaths, isEmpty, reason: 'כשל שהתאושש אינו שגיאה');
     }, skip: engineReady ? false : searchEngineSkipReason);
 
     test(
@@ -95,7 +101,9 @@ Future<void> main() async {
           ),
           isFalse,
         );
-        expect(reads, greaterThan(1));
+        expect(reads, 2, reason: 'ניסיון חוזר אחד בלבד');
+        expect(provider.collectDiagnostics()['indexedBooksStatus'], 'failed');
+        expect(loggedPaths, [indexDir.path], reason: 'נרשם ב-errors.txt');
 
         failing = false;
         await provider.engine;
