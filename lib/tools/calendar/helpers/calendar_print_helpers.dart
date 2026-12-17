@@ -641,17 +641,64 @@ void _addYearPages(
       subtitle = _gregorianYearSpan(months);
     }
 
+    final sizes = _YearSizes.forPage(format, font, monthCount: months.length);
     pdf.addPage(
       _rtlPage(
         format,
         font,
         checkActive: checkActive,
         build: () => (
-          header: _pageHeader(font, title, subtitle, titleSize: 28),
-          body: _buildYearGrid(months, state, font, includeEvents),
+          header: _pageHeader(font, title, subtitle, titleSize: sizes.title),
+          body: _buildYearGrid(months, state, font, includeEvents, sizes),
         ),
       ),
     );
+  }
+}
+
+/// מידות דף השנה, לפי גודל הדף וכמות החודשים. הגופן של מספר היום מחושב כך
+/// שתא היום (שגובהו נקבע מהדף) יכיל שורה שלמה, כדי שלא ייחתך בדפים קטנים.
+class _YearSizes {
+  const _YearSizes({
+    required this.columns,
+    required this.title,
+    required this.day,
+  });
+
+  /// גובה גופן מקסימלי למספר יום.
+  static const double _maxDay = 7;
+
+  /// מרווח אנכי בין שורות חודשים ב[_buildYearGrid].
+  static const double _rowGap = 8;
+  static const double _monthName = 10;
+  static const double _weekdayHeader = 6;
+
+  final int columns;
+  final double title;
+  final double day;
+
+  factory _YearSizes.forPage(
+    PdfPageFormat format,
+    _CalendarText font, {
+    required int monthCount,
+  }) {
+    final usableHeight = format.height - 2 * _pageMargin;
+    final landscape = format.width > format.height;
+    // בעמוד לרוחב יש מקום לארבע עמודות, וכך 12 או 13 החודשים נכנסים בשלוש
+    // או ארבע שורות במקום בארבע או חמש.
+    final columns = landscape ? 4 : 3;
+    final rows = (monthCount / columns).ceil();
+    final title = usableHeight < 450 ? 20.0 : 28.0;
+    final header = font.lineHeight(title) + 2 + font.lineHeight(10) + 12;
+    final footer = 3 + font.lineHeight(7);
+    final legend = 2 + font.lineHeight(7.5);
+    final block = (usableHeight - header - footer - legend) / rows - _rowGap;
+    final chrome =
+        font.lineHeight(_monthName) + 4.6 + font.lineHeight(_weekdayHeader);
+    // כל חודש מכיל עד שש שורות שבועות, ולכל תא שוליים של 0.5 מכל צד.
+    final cell = (block - chrome) / 6 - 1;
+    final day = (cell / font.lineHeight(1)).clamp(3.0, _maxDay).toDouble();
+    return _YearSizes(columns: columns, title: title, day: day);
   }
 }
 
@@ -660,11 +707,13 @@ pw.Widget _buildYearGrid(
   CalendarState state,
   _CalendarText font,
   bool includeEvents,
+  _YearSizes sizes,
 ) {
-  final rows = (months.length / 3).ceil();
+  final columns = sizes.columns;
+  final rows = (months.length / columns).ceil();
   final blocks = [
     for (final month in months)
-      _buildYearMonth(month, state, font, includeEvents),
+      _buildYearMonth(month, state, font, includeEvents, sizes),
   ];
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -676,11 +725,11 @@ pw.Widget _buildYearGrid(
             child: pw.Row(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
-                for (int c = 0; c < 3; c++) ...[
+                for (int c = 0; c < columns; c++) ...[
                   if (c > 0) pw.SizedBox(width: 10),
                   pw.Expanded(
-                    child: r * 3 + c < blocks.length
-                        ? blocks[r * 3 + c]
+                    child: r * columns + c < blocks.length
+                        ? blocks[r * columns + c]
                         : pw.Container(),
                   ),
                 ],
@@ -718,6 +767,7 @@ pw.Widget _buildYearMonth(
   CalendarState state,
   _CalendarText font,
   bool includeEvents,
+  _YearSizes sizes,
 ) {
   final startOffset = month.first.weekday % 7;
   final cells = <pw.Widget>[
@@ -729,6 +779,7 @@ pw.Widget _buildYearMonth(
         state,
         font,
         includeEvents,
+        sizes.day,
       ),
   ];
   while (cells.length % 7 != 0) {
@@ -738,7 +789,7 @@ pw.Widget _buildYearMonth(
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
-      font(month.name, 10, align: ShapedTextAlign.center),
+      font(month.name, _YearSizes._monthName, align: ShapedTextAlign.center),
       pw.Container(
         margin: const pw.EdgeInsets.symmetric(vertical: 2),
         height: 0.6,
@@ -750,7 +801,7 @@ pw.Widget _buildYearMonth(
             pw.Expanded(
               child: font(
                 day,
-                6,
+                _YearSizes._weekdayHeader,
                 color: CalendarPrintPalette.muted,
                 align: ShapedTextAlign.center,
               ),
@@ -777,6 +828,7 @@ pw.Widget _yearDayCell(
   CalendarState state,
   _CalendarText font,
   bool includeEvents,
+  double size,
 ) {
   final marks = printMarksForDate(date, inIsrael: state.inIsrael);
   final kind = strongestMarkKind(marks);
@@ -804,7 +856,7 @@ pw.Widget _yearDayCell(
     ),
     child: font(
       label,
-      7,
+      size,
       color: kind == null
           ? CalendarPrintPalette.ink
           : CalendarPrintPalette.markColor(kind),
