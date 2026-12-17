@@ -447,15 +447,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       );
     } else {
       // אין הגדרה שמורה בכלל - השתמש בברירות מחדל
-      final defaultsFuture =
-          widget.defaultsLoader?.call(
-            state.book,
-            state.availableCommentators,
-          ) ??
-          PageShapeDefaultCommentators.getPageShapeDefaults(
-            state.book,
-            availableCommentators: state.availableCommentators,
-          );
+      final defaultsFuture = _loadDefaults(state);
       final hiddenTitles = await hiddenTitlesFuture;
       final defaults = await defaultsFuture;
       if (!mounted || generation != _loadConfigurationGeneration) return;
@@ -487,6 +479,56 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       _refreshLinksForCurrentConfiguration('page-shape configuration loaded');
       unawaited(_discoverSuperCommentators());
     }
+  }
+
+  Future<({Map<String, String?> commentators, Map<String, bool> visibility})>
+  _loadDefaults(TextBookLoaded state) =>
+      widget.defaultsLoader?.call(state.book, state.availableCommentators) ??
+      PageShapeDefaultCommentators.getPageShapeDefaults(
+        state.book,
+        availableCommentators: state.availableCommentators,
+      );
+
+  /// טור שנשמר בו מפרש בלי קישורים לספר הזה (למשל בחירה לקטגוריה מספר אחר,
+  /// #7699) מקבל את ברירת המחדל של הספר. ההגדרה השמורה אינה משתנה.
+  Future<void> _replaceUnavailableCommentators(TextBookLoaded state) async {
+    final current = {
+      'left': _leftCommentator,
+      'right': _rightCommentator,
+      'bottom': _bottomCommentator,
+      'bottomRight': _bottomRightCommentator,
+    };
+    final columns = [
+      for (final MapEntry(key: column, value: title) in current.entries)
+        if (title != null &&
+            title != kNotesCommentatorTitle &&
+            !isPageShapeRemainingCommentatorsValue(title) &&
+            !isPageShapeMultipleCommentatorsMode(title) &&
+            !state.availableCommentators.contains(title) &&
+            !_superCommentatorParents.containsKey(title))
+          column,
+    ];
+    if (columns.isEmpty) return;
+    final generation = _loadConfigurationGeneration;
+    final defaults = await _loadDefaults(state);
+    final hiddenTitles = await currentHiddenBookTitles();
+    if (!mounted || generation != _loadConfigurationGeneration) return;
+    final replacements = _resolveCommentatorNames(
+      defaults.commentators,
+      state.availableCommentators,
+      state.book.title,
+      hiddenTitles,
+    );
+    for (final column in columns) {
+      current[column] = replacements[column];
+    }
+    setState(() {
+      _leftCommentator = current['left'];
+      _rightCommentator = current['right'];
+      _bottomCommentator = current['bottom'];
+      _bottomRightCommentator = current['bottomRight'];
+    });
+    _refreshLinksForCurrentConfiguration('page-shape unavailable replaced');
   }
 
   /// התאמת שמות מפרשים בסיסיים לשמות מלאים מתוך הקישורים הזמינים
@@ -596,14 +638,14 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           .firstOrNull;
       if (parent != null) parentsBySuper.putIfAbsent(title, () => parent);
     }
-    if (_superDiscoveryDone &&
-        mapEquals(parentsBySuper, _superCommentatorParents)) {
-      return;
+    if (!_superDiscoveryDone ||
+        !mapEquals(parentsBySuper, _superCommentatorParents)) {
+      setState(() {
+        _superCommentatorParents = parentsBySuper;
+        _superDiscoveryDone = true;
+      });
     }
-    setState(() {
-      _superCommentatorParents = parentsBySuper;
-      _superDiscoveryDone = true;
-    });
+    await _replaceUnavailableCommentators(state);
   }
 
   /// מפרש "נדיר" הוא בדרך כלל קישור בודד שסווג בטעות — אינו מוצע בטורים.
