@@ -1,13 +1,11 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 
 /// הסימון שמוצג ליד תוסף: ירוק למאומת, אדום לתוכן תורני שנכתב בבינה
 /// מלאכותית ולא אומת.
 enum PluginTrustMark { none, verified, aiUnverified }
 
-/// מה שאתר החנות מוסר על תוסף מותקן. מקורו בתשובת החנות בלבד, ולעולם לא
-/// במניפסט של התוסף.
+/// מה שאתר החנות מוסר על תוסף מותקן. מקורו באסימון חתום בלבד, ולעולם לא
+/// במניפסט של התוסף או בבוליאנים גלויים בתשובת השרת.
 @immutable
 class PluginStoreTrust {
   final bool isVerified;
@@ -18,28 +16,12 @@ class PluginStoreTrust {
     this.aiTorahContent = false,
   });
 
-  /// רק `true` מפורש נחשב; כל ערך אחר (חסר, מחרוזת, מספר) הוא `false`.
-  factory PluginStoreTrust.fromJson(Object? json) => json is Map
-      ? PluginStoreTrust(
-          isVerified: json['isVerified'] == true,
-          aiTorahContent: json['aiTorahContent'] == true,
-        )
-      : const PluginStoreTrust();
-
-  Map<String, bool> toJson() => {
-    'isVerified': isVerified,
-    'aiTorahContent': aiTorahContent,
-  };
-
   /// מאומת גובר: תוסף מאומת מסומן בירוק בלבד.
   PluginTrustMark get mark => isVerified
       ? PluginTrustMark.verified
       : aiTorahContent
       ? PluginTrustMark.aiUnverified
       : PluginTrustMark.none;
-
-  /// ערך ברירת המחדל אינו נשמר: תוסף שאינו במפה נחשב לא מאומת.
-  bool get isDefault => !isVerified && !aiTorahContent;
 
   @override
   bool operator ==(Object other) =>
@@ -51,55 +33,83 @@ class PluginStoreTrust {
   int get hashCode => Object.hash(isVerified, aiTorahContent);
 }
 
-/// אמון החנות בתוסף, ומתי הסימנים שלו השתנו לאחרונה ([iat], שניות unix).
-/// בין שתי רשומות לאותו תוסף גוברת זו שה-[iat] שלה גבוה יותר.
+/// ארכיון תוסף אחד כפי שהותקן: גרסה ו-SHA-256 (hex קטן) של בתי הקובץ.
 @immutable
-class PluginTrustRecord {
-  final PluginStoreTrust trust;
-  final int iat;
+class PluginArtifact {
+  final String version;
+  final String sha256;
 
-  const PluginTrustRecord(this.trust, {required this.iat});
+  const PluginArtifact({required this.version, required this.sha256});
 
-  Map<String, Object> toJson() => {...trust.toJson(), 'iat': iat};
+  static final RegExp _sha256 = RegExp(r'^[0-9a-f]{64}$');
 
-  /// `null` כשהקלט אינו רשומה. רשומה ישנה בלי `iat` נחשבת ישנה מכולן (0).
-  static PluginTrustRecord? fromJson(Object? json) {
+  static bool isSha256(Object? value) =>
+      value is String && _sha256.hasMatch(value);
+
+  Map<String, String> toJson() => {'version': version, 'sha256': sha256};
+
+  static PluginArtifact? fromJson(Object? json) {
     if (json is! Map) return null;
-    final iat = json['iat'];
-    return PluginTrustRecord(
-      PluginStoreTrust.fromJson(json),
-      iat: iat is int && iat >= 0 ? iat : 0,
-    );
+    final version = json['version'];
+    final sha256 = json['sha256'];
+    if (version is! String || version.isEmpty || !isSha256(sha256)) {
+      return null;
+    }
+    return PluginArtifact(version: version, sha256: sha256 as String);
   }
 
   @override
   bool operator ==(Object other) =>
-      other is PluginTrustRecord && other.trust == trust && other.iat == iat;
+      other is PluginArtifact &&
+      other.version == version &&
+      other.sha256 == sha256;
 
   @override
-  int get hashCode => Object.hash(trust, iat);
+  int get hashCode => Object.hash(version, sha256);
 }
 
-/// רשומות האמון השמורות (`pluginId -> רשומה`); קלט פגום נקרא כמפה ריקה.
-Map<String, PluginTrustRecord> decodePluginTrustRecords(String? raw) {
-  if (raw == null || raw.isEmpty) return const {};
-  final Object? decoded;
-  try {
-    decoded = jsonDecode(raw);
-  } on FormatException {
-    return const {};
-  }
-  if (decoded is! Map) return const {};
-  return Map.unmodifiable({
-    for (final entry in decoded.entries)
-      if (entry.key is String && (entry.key as String).isNotEmpty)
-        entry.key as String: ?PluginTrustRecord.fromJson(entry.value),
+/// תוכן אסימון אמון שחתימתו אומתה: על איזה ארכיון החנות מעידה, מה הסימון,
+/// ומתי סימני התוסף השתנו לאחרונה ([iat], שניות unix, עולה לכל תוסף).
+@immutable
+class PluginTrustClaim {
+  final String uid;
+  final PluginArtifact artifact;
+  final PluginStoreTrust trust;
+  final int iat;
+
+  const PluginTrustClaim({
+    required this.uid,
+    required this.artifact,
+    required this.trust,
+    required this.iat,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      other is PluginTrustClaim &&
+      other.uid == uid &&
+      other.artifact == artifact &&
+      other.trust == trust &&
+      other.iat == iat;
+
+  @override
+  int get hashCode => Object.hash(uid, artifact, trust, iat);
 }
 
-/// גם רשומה "לא מאומת" נשמרת: ה-[PluginTrustRecord.iat] שלה מונע מאסימון ישן
-/// להחזיר סימון שהחנות ביטלה.
-String encodePluginTrustRecords(Map<String, PluginTrustRecord> records) =>
-    jsonEncode({
-      for (final entry in records.entries) entry.key: entry.value.toJson(),
-    });
+/// סימון שמוצג לתוסף מותקן, ותקף רק לגרסה המותקנת ([version]).
+@immutable
+class PluginInstalledMark {
+  final String version;
+  final PluginStoreTrust trust;
+
+  const PluginInstalledMark(this.version, this.trust);
+
+  @override
+  bool operator ==(Object other) =>
+      other is PluginInstalledMark &&
+      other.version == version &&
+      other.trust == trust;
+
+  @override
+  int get hashCode => Object.hash(version, trust);
+}

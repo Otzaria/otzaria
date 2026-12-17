@@ -265,8 +265,8 @@ class SettingsRepository {
   static const String keyBundledPluginsUpgradeCheckedVersion =
       'key-bundled-plugins-upgrade-checked-version';
 
-  /// JSON של אמון החנות בתוספים (מאומת / תוכן תורני מבינה מלאכותית, ומועד
-  /// השינוי), מבדיקת העדכונים ומאסימונים חתומים שליד ארכיונים (PluginTrustStore).
+  /// JSON של אמון החנות בתוספים המותקנים: הארכיון שהותקן (גרסה ו-SHA-256),
+  /// האסימון החתום שמעיד עליו וה-iat האחרון לכל תוסף (PluginTrustStore).
   static const String keyPluginStoreTrust = 'key-plugin-store-trust';
 
   /// CSV של מזהי כלים מובנים שהמשתמש הצמיד לסרגל הניווט הראשי.

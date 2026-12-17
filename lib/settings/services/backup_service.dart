@@ -35,6 +35,7 @@ import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/sent_reports_counter.dart';
@@ -1699,6 +1700,8 @@ class BackupService {
           skipFileValidation: true,
         );
 
+        // קבצים מגיבוי אינם ארכיון שהחנות חתמה עליו: אין סימון אמון.
+        PluginTrustStore.instance.forget(pluginId);
         // כתיבת קבצי התוסף (דריסת התקנה קיימת אם יש).
         await _restoreDirFromBackup(
           installPath,

@@ -76,6 +76,7 @@ class _PluginUpdateChipState extends State<PluginUpdateChip> {
                         InstallRemotePluginRequested(
                           update!.downloadUrl,
                           isUserInitiated: true,
+                          trustToken: update.targetTrustToken,
                         ),
                       );
                     },

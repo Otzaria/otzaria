@@ -161,27 +161,46 @@ void main() {
   });
 
   group('אמון החנות', () {
+    final sha = testSha('org.a 1.0.0');
+    final artifact = PluginArtifact(version: '1.0.0', sha256: sha);
+
+    String token({
+      String version = '1.0.0',
+      String? archiveSha,
+      bool isVerified = true,
+      bool aiTorahContent = false,
+      required int iat,
+    }) => signTestTrustToken(
+      uid: 'org.a',
+      version: version,
+      sha256: archiveSha ?? sha,
+      isVerified: isVerified,
+      aiTorahContent: aiTorahContent,
+      iat: iat,
+    );
+
     String trustBody(List<Map<String, Object?>> entries) =>
         jsonEncode({'updates': entries});
 
     ({
       PluginUpdatesCubit cubit,
       PluginTrustStore store,
-      List<String> writes,
       List<http.Request> requests,
-      void Function(Duration) advance,
     })
     buildTrust({
       required Future<http.Response> Function(http.Request) handler,
-      Map<String, PluginTrustRecord>? stored,
+      String? installedToken,
+      bool recordArtifact = true,
     }) {
-      final writes = <String>[];
       final requests = <http.Request>[];
-      var now = DateTime.utc(2026, 8, 23, 10);
       final store = PluginTrustStore(
-        reader: () => stored == null ? null : encodePluginTrustRecords(stored),
-        writer: (json) async => writes.add(json),
+        reader: () => null,
+        writer: (_) async {},
+        publicKey: testTrustPublicKey,
       );
+      if (recordArtifact) {
+        store.recordInstall('org.a', artifact, sidecarToken: installedToken);
+      }
       final cubit = PluginUpdatesCubit(
         service: PluginUpdateCheckService(
           client: MockClient((request) {
@@ -189,25 +208,40 @@ void main() {
             return handler(request);
           }),
           updatesAllowedReader: () => true,
-          trustPublicKey: testTrustPublicKey,
         ),
         appVersionLoader: () async => '0.9.97',
-        clock: () => now,
+        clock: () => DateTime.utc(2026, 8, 23, 10),
         trustStore: store,
       );
-      return (
-        cubit: cubit,
-        store: store,
-        writes: writes,
-        requests: requests,
-        advance: (d) => now = now.add(d),
-      );
+      return (cubit: cubit, store: store, requests: requests);
     }
 
-    int seconds(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
-    final checkTime = seconds(DateTime.utc(2026, 8, 23, 10));
+    PluginTrustMark markOf(
+      ({PluginUpdatesCubit cubit, PluginTrustStore store, List requests}) h,
+    ) => h.cubit.state.trustMarkFor(plugins.single);
 
-    test('בדיקה מוצלחת ממלאת את הסימון ושומרת אותו', () async {
+    test('אסימון תקף ותואם לארכיון המותקן → סימון', () async {
+      final h = buildTrust(
+        handler: (_) async => http.Response(
+          trustBody([
+            {
+              'uid': 'org.a',
+              'hasUpdate': false,
+              'trustToken': token(aiTorahContent: true, iat: 500),
+              'isVerified': true,
+            },
+          ]),
+          200,
+        ),
+      );
+      addTearDown(h.cubit.close);
+      await h.cubit.ensureChecked(plugins);
+      // ה-payload קובע; הבוליאנים הגלויים בתשובה אינם משמשים.
+      expect(markOf(h), PluginTrustMark.verified);
+      expect(h.store.latestIatOf('org.a'), 500);
+    });
+
+    test('בוליאנים בלי אסימון (שרת ישן) → אין סימון', () async {
       final h = buildTrust(
         handler: (_) async => http.Response(
           trustBody([
@@ -218,32 +252,16 @@ void main() {
       );
       addTearDown(h.cubit.close);
       await h.cubit.ensureChecked(plugins);
-      expect(
-        h.cubit.state.trustMarkFor(plugins.single),
-        PluginTrustMark.verified,
-      );
-      // בוליאנים בלי אסימון (שרת ישן): ה-iat הוא שעת הבדיקה.
-      expect(decodePluginTrustRecords(h.writes.single), {
-        'org.a': PluginTrustRecord(
-          const PluginStoreTrust(isVerified: true),
-          iat: checkTime,
-        ),
-      });
+      expect(markOf(h), PluginTrustMark.none);
     });
 
-    test('אסימון תקף גובר על הבוליאנים שלצידו', () async {
+    test('ZIP ידני אחר באותו מזהה → אין ירוק גם בבדיקה מקוונת', () async {
       final h = buildTrust(
         handler: (_) async => http.Response(
           trustBody([
             {
               'uid': 'org.a',
-              'hasUpdate': false,
-              'isVerified': true,
-              'trustToken': signTestTrustToken(
-                uid: 'org.a',
-                aiTorahContent: true,
-                iat: 500,
-              ),
+              'trustToken': token(archiveSha: testSha('official'), iat: 5),
             },
           ]),
           200,
@@ -251,152 +269,104 @@ void main() {
       );
       addTearDown(h.cubit.close);
       await h.cubit.ensureChecked(plugins);
-      expect(
-        h.cubit.state.trustMarkFor(plugins.single),
-        PluginTrustMark.aiUnverified,
-      );
-      expect(h.store.records['org.a']!.iat, 500);
+      expect(markOf(h), PluginTrustMark.none);
     });
 
-    test('אסימון פגום נבלע, והבוליאנים משמשים', () async {
-      final h = buildTrust(
-        handler: (_) async => http.Response(
-          trustBody([
-            {
-              'uid': 'org.a',
-              'isVerified': true,
-              'trustToken': signTestTrustToken(uid: 'org.other', iat: 500),
-            },
-          ]),
-          200,
-        ),
-      );
-      addTearDown(h.cubit.close);
-      await h.cubit.ensureChecked(plugins);
-      expect(
-        h.cubit.state.trustMarkFor(plugins.single),
-        PluginTrustMark.verified,
-      );
-      expect(h.store.records['org.a']!.iat, checkTime);
-    });
-
-    test('הסימון השמור זמין מיד, גם בלי רשת', () async {
+    test('הסימון השמור זמין מיד וכשל רשת אינו משנה אותו', () async {
       final h = buildTrust(
         handler: (_) async => http.Response('busy', 503),
-        stored: {
-          'org.a': const PluginTrustRecord(
-            PluginStoreTrust(aiTorahContent: true),
-            iat: 1,
-          ),
-        },
+        installedToken: token(
+          isVerified: false,
+          aiTorahContent: true,
+          iat: 1,
+        ),
       );
       addTearDown(h.cubit.close);
-      expect(
-        h.cubit.state.trustMarkFor(plugins.single),
-        PluginTrustMark.aiUnverified,
-      );
+      expect(markOf(h), PluginTrustMark.aiUnverified);
       await h.cubit.ensureChecked(plugins);
-      // כשל אינו מוחק את הידוע.
-      expect(
-        h.cubit.state.trustMarkFor(plugins.single),
-        PluginTrustMark.aiUnverified,
-      );
-      expect(h.writes, isEmpty);
+      expect(markOf(h), PluginTrustMark.aiUnverified);
     });
 
-    test('תוסף שנבדק ונעדר מהתשובה הופך ללא מאומת בשעת הבדיקה', () async {
+    test('תוסף שנבדק ונעדר מהתשובה מאבד את הסימון', () async {
       final h = buildTrust(
         handler: (_) async => http.Response(trustBody(const []), 200),
-        stored: {
-          'org.a': const PluginTrustRecord(
-            PluginStoreTrust(isVerified: true),
-            iat: 1,
-          ),
-        },
+        installedToken: token(iat: 10),
       );
       addTearDown(h.cubit.close);
-      expect(
-        h.cubit.state.trustMarkFor(plugins.single),
-        PluginTrustMark.verified,
-      );
+      expect(markOf(h), PluginTrustMark.verified);
       await h.cubit.ensureChecked(plugins);
-      expect(h.cubit.state.trustMarkFor(plugins.single), PluginTrustMark.none);
-      expect(decodePluginTrustRecords(h.writes.single), {
-        'org.a': PluginTrustRecord(const PluginStoreTrust(), iat: checkTime),
-      });
+      expect(markOf(h), PluginTrustMark.none);
+      expect(h.store.isAbsentFromStore('org.a'), isTrue);
 
-      // אסימון ישן מקובץ לוואי אינו מחזיר את הסימון.
-      expect(
-        h.store.offer(
-          'org.a',
-          PluginTrustRecord(
-            const PluginStoreTrust(isVerified: true),
-            iat: checkTime - 60,
-          ),
-        ),
-        isFalse,
-      );
-      expect(h.cubit.state.trustMarkFor(plugins.single), PluginTrustMark.none);
+      // אסימון לוואי ישן אינו מחזיר את הסימון; רק חדש מה-iat האחרון.
+      h.store.recordInstall('org.a', artifact, sidecarToken: token(iat: 10));
+      await pumpEventQueue();
+      expect(markOf(h), PluginTrustMark.none);
     });
 
-    test('בדיקה מקוונת קובעת גם מול אסימון מקומי חדש יותר', () async {
+    test('אסימון ישן מתשובה שמורה אינו מחזיר ירוק אחרי ביטול', () async {
       final h = buildTrust(
         handler: (_) async => http.Response(
           trustBody([
-            {
-              'uid': 'org.a',
-              'trustToken': signTestTrustToken(uid: 'org.a', iat: 100),
-            },
+            {'uid': 'org.a', 'trustToken': token(iat: 100)},
           ]),
           200,
         ),
-        stored: {
-          'org.a': const PluginTrustRecord(
-            PluginStoreTrust(isVerified: true),
-            iat: 900,
-          ),
-        },
+        installedToken: token(isVerified: false, iat: 900),
       );
       addTearDown(h.cubit.close);
       await h.cubit.ensureChecked(plugins);
-      expect(h.cubit.state.trustMarkFor(plugins.single), PluginTrustMark.none);
-      expect(h.store.records['org.a']!.iat, 100);
+      expect(markOf(h), PluginTrustMark.none);
+      expect(h.store.latestIatOf('org.a'), 900);
     });
 
-    test('אסימון חדש מקובץ לוואי מעדכן את הסימון בלי בדיקה', () async {
+    test('התקנה עם אסימון לוואי מעדכנת את הסימון בלי בדיקה', () async {
       final h = buildTrust(
         handler: (_) async => http.Response('busy', 503),
-        stored: {
-          'org.a': const PluginTrustRecord(PluginStoreTrust(), iat: 100),
-        },
+        recordArtifact: false,
       );
       addTearDown(h.cubit.close);
-      expect(h.cubit.state.trustMarkFor(plugins.single), PluginTrustMark.none);
+      expect(markOf(h), PluginTrustMark.none);
 
-      expect(
-        h.store.offer(
-          'org.a',
-          const PluginTrustRecord(PluginStoreTrust(isVerified: true), iat: 200),
-        ),
-        isTrue,
-      );
+      h.store.recordInstall('org.a', artifact, sidecarToken: token(iat: 200));
       await pumpEventQueue();
-      expect(
-        h.cubit.state.trustMarkFor(plugins.single),
-        PluginTrustMark.verified,
-      );
+      expect(markOf(h), PluginTrustMark.verified);
       expect(h.requests, isEmpty);
+    });
+
+    test('התקנה ישנה או משוחזרת (בלי ארכיון רשום) → אין סימון', () async {
+      final h = buildTrust(
+        handler: (_) async => http.Response(
+          trustBody([
+            {'uid': 'org.a', 'trustToken': token(iat: 5)},
+          ]),
+          200,
+        ),
+        recordArtifact: false,
+      );
+      addTearDown(h.cubit.close);
+      await h.cubit.ensureChecked(plugins);
+      expect(markOf(h), PluginTrustMark.none);
+    });
+
+    test('הסימון תקף רק לגרסה שהותקנה', () {
+      final h = buildTrust(
+        handler: (_) async => http.Response('{}', 200),
+        installedToken: token(iat: 1),
+      );
+      addTearDown(h.cubit.close);
+      expect(
+        h.cubit.state.trustMarkFor(
+          buildPlugin(pluginId: 'org.a', version: '1.0.1'),
+        ),
+        PluginTrustMark.none,
+      );
     });
 
     test('תוסף פיתוח אינו מאומת גם כשמזההו מאומת בחנות', () {
       final h = buildTrust(
         handler: (_) async => http.Response('{}', 200),
-        stored: {
-          'org.a': const PluginTrustRecord(
-            PluginStoreTrust(isVerified: true),
-            iat: 1,
-          ),
-        },
+        installedToken: token(iat: 1),
       );
       addTearDown(h.cubit.close);
       expect(
@@ -405,6 +375,29 @@ void main() {
         ),
         PluginTrustMark.none,
       );
+    });
+
+    test('אסימון היעד נמסר עם העדכון', () async {
+      final target = token(version: '2.0.0', archiveSha: testSha('2'), iat: 7);
+      final h = buildTrust(
+        handler: (_) async => http.Response(
+          trustBody([
+            {
+              'uid': 'org.a',
+              'hasUpdate': true,
+              'version': '2.0.0',
+              'downloadUrl': '/api/plugins/abc@2.0.0/download',
+              'trustToken': token(iat: 7),
+              'targetTrustToken': target,
+            },
+          ]),
+          200,
+        ),
+      );
+      addTearDown(h.cubit.close);
+      await h.cubit.ensureChecked(plugins);
+      expect(h.cubit.state.updateFor('org.a')!.targetTrustToken, target);
+      expect(markOf(h), PluginTrustMark.verified);
     });
 
     test('תוסף חדש שטרם נבדק מקדים את הבדיקה הבאה', () async {

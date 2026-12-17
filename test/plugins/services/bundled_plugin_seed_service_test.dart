@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -545,9 +546,17 @@ void main() {
   });
 
   group('אסימון אמון ליד הארכיון המצורף', () {
+    const verified = PluginInstalledMark(
+      '1.0.0',
+      PluginStoreTrust(isVerified: true),
+    );
     late PluginTrustStore store;
     setUp(
-      () => store = PluginTrustStore(reader: () => null, writer: (_) async {}),
+      () => store = PluginTrustStore(
+        reader: () => null,
+        writer: (_) async {},
+        publicKey: testTrustPublicKey,
+      ),
     );
 
     BundledPluginSeedService buildTrustService({
@@ -558,71 +567,72 @@ void main() {
       installerService: PluginInstallerService(
         repository: repository,
         trustStore: store,
-        trustPublicKey: testTrustPublicKey,
       ),
       allowedIds: {'test.bundled'},
       bundleDirPath: bundleDirPath,
       assetBundle: assetBundle,
     );
 
-    String verifiedToken({int iat = 50}) =>
-        signTestTrustToken(uid: 'test.bundled', isVerified: true, iat: iat);
+    String shaOf(List<int> bytes) => sha256.convert(bytes).toString();
 
-    test('עם קובץ לוואי: התוסף מותקן ומסומן מאומת', () async {
+    String verifiedToken(String sha, {String uid = 'test.bundled'}) =>
+        signTestTrustToken(uid: uid, sha256: sha, isVerified: true, iat: 50);
+
+    String writeArchive() {
       final archive = p.join(bundleDir.path, 'test.bundled.otzplugin');
       writePluginArchive(archive, 'test.bundled');
-      File('$archive.otztrust').writeAsStringSync(verifiedToken());
+      return archive;
+    }
+
+    test('עם קובץ לוואי תואם: התוסף מותקן ומסומן מאומת', () async {
+      final archive = writeArchive();
+      File('$archive.otztrust').writeAsStringSync(
+        verifiedToken(shaOf(File(archive).readAsBytesSync())),
+      );
 
       final registered = await buildTrustService(
         bundleDirPath: bundleDir.path,
       ).seedPending();
 
       expect(registered, isTrue);
-      expect(store.records, {
-        'test.bundled': const PluginTrustRecord(
-          PluginStoreTrust(isVerified: true),
-          iat: 50,
-        ),
-      });
+      expect(store.marks, {'test.bundled': verified});
     });
 
     test('בלי קובץ לוואי: מותקן כרגיל, בלי סימון', () async {
-      writePluginArchive(
-        p.join(bundleDir.path, 'test.bundled.otzplugin'),
-        'test.bundled',
-      );
+      writeArchive();
 
       final registered = await buildTrustService(
         bundleDirPath: bundleDir.path,
       ).seedPending();
 
       expect(registered, isTrue);
-      expect(store.records, isEmpty);
+      expect(store.marks, isEmpty);
+      expect(store.artifactOf('test.bundled'), isNotNull);
     });
 
-    test('אסימון פגום אינו עוצר את ההתקנה', () async {
-      final archive = p.join(bundleDir.path, 'test.bundled.otzplugin');
-      writePluginArchive(archive, 'test.bundled');
-      File('$archive.otztrust').writeAsStringSync(
-        signTestTrustToken(uid: 'other.plugin', isVerified: true, iat: 50),
-      );
+    test('אסימון של ארכיון אחר אינו עוצר את ההתקנה', () async {
+      final archive = writeArchive();
+      File(
+        '$archive.otztrust',
+      ).writeAsStringSync(verifiedToken(testSha('other build')));
 
       final registered = await buildTrustService(
         bundleDirPath: bundleDir.path,
       ).seedPending();
 
       expect(registered, isTrue);
-      expect(store.records, isEmpty);
+      expect(store.marks, isEmpty);
     });
 
-    test('גרסה זהה שכבר מותקנת: האסימון נקלט בבדיקת השדרוג', () async {
+    test('גרסה זהה שכבר מותקנת: אין התקנה ואין סימון', () async {
       repository.plugins['test.bundled'] = installedPlugin(
         'test.bundled',
         p.join(tempDir.path, 'existing'),
       );
-      final archive = p.join(bundleDir.path, 'test.bundled.otzplugin');
-      writePluginArchive(archive, 'test.bundled');
-      File('$archive.otztrust').writeAsStringSync(verifiedToken());
+      final archive = writeArchive();
+      File('$archive.otztrust').writeAsStringSync(
+        verifiedToken(shaOf(File(archive).readAsBytesSync())),
+      );
 
       final registered = await buildTrustService(
         bundleDirPath: bundleDir.path,
@@ -630,19 +640,18 @@ void main() {
 
       expect(registered, isFalse);
       expect(repository.savedIds, isEmpty);
-      expect(store.marks, {
-        'test.bundled': const PluginStoreTrust(isVerified: true),
-      });
+      expect(store.marks, isEmpty);
+      expect(store.artifactOf('test.bundled'), isNull);
+      expect(store.latestIatOf('test.bundled'), isNull);
     });
 
     test('מובייל: קובץ הלוואי נטען מה-assets לצד הארכיון', () async {
       const dir = BundledPluginSeedService.bundledPluginsAssetDir;
       final bundle = FakeAssetBundle();
-      bundle.files['$dir/test.bundled.otzplugin'] = pluginArchiveBytes(
-        'test.bundled',
-      );
+      final bytes = pluginArchiveBytes('test.bundled');
+      bundle.files['$dir/test.bundled.otzplugin'] = bytes;
       bundle.files['$dir/test.bundled.otzplugin.otztrust'] = utf8.encode(
-        verifiedToken(iat: 77),
+        verifiedToken(shaOf(bytes)),
       );
 
       final registered = await buildTrustService(
@@ -650,7 +659,7 @@ void main() {
       ).seedPending();
 
       expect(registered, isTrue);
-      expect(store.records['test.bundled']!.iat, 77);
+      expect(store.marks, {'test.bundled': verified});
     });
   });
 }

@@ -2115,6 +2115,17 @@ void main() {
               'האפליקציה קוראת את האסימון מ-<archive>.otztrust '
               '(PluginTrustToken.sidecarExtension)',
         );
+        expect(
+          script,
+          allOf(
+            anyOf(contains('.v == 2'), contains('.v -eq 2')),
+            contains('.sha256'),
+            contains('.version'),
+          ),
+          reason:
+              'קובץ הלוואי נכתב רק כשהאסימון מעיד על הארכיון שהורד '
+              '(גרסה ו-SHA-256), כי החנות מחזירה אסימון לגרסה הנוכחית בלבד',
+        );
       });
     }
 

@@ -1234,6 +1234,7 @@ class _PluginRowState extends State<_PluginRow> {
             InstallRemotePluginRequested(
               update!.downloadUrl,
               isUserInitiated: true,
+              trustToken: update.targetTrustToken,
             ),
           ),
         ),
