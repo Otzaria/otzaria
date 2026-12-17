@@ -706,7 +706,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
       upsert: workStatus.upsert,
       remove: workStatus.remove,
     );
-    _calendarCubit = CalendarCubit();
+    _calendarCubit = CalendarCubit(
+      uploadsUnsyncedGoogleEvents: () => _duties.isProcessOwner,
+    );
     _settingsScreenController = SettingsScreenController();
     _tourCubit = TourCubit();
     // ה-singletons האלה שייכים לחלון הראשי; חלון Dart אינו דורס אותם.
