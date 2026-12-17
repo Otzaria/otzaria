@@ -1866,6 +1866,7 @@
   "התוכנה הפסיקה להגיב למשך {seconds} שניות.": "The program stopped responding for {seconds} seconds.",
   "התוכנה הפסיקה להגיב.": "The program stopped responding.",
   "שליחת דיווח תעזור לנו למצוא את הסיבה ולתקן אותה.": "Sending a report helps us find the cause and fix it.",
+  "זו בנייה של מפתח ולא גרסה רשמית, ולכן הדיווח לא נשלח אוטומטית. שלחו אותו רק אם התקלה אינה קשורה לשינויים המקומיים.": "This is a development build, not an official release, so the report was not sent automatically. Send it only if the problem is unrelated to your local changes.",
   "מה עשית לפני שהתוכנה נתקעה? (לא חובה)": "What were you doing before the program stopped responding? (optional)",
   "מה עשית לפני הסגירה? (לא חובה)": "What were you doing before it closed? (optional)",
   "הכתובת אינה תקינה": "The address is invalid",

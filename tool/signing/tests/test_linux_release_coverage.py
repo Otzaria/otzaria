@@ -11,6 +11,8 @@ Skipped while tool/signing/release is absent (it arrives with the manifests PR).
 import hashlib
 import json
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,6 +24,7 @@ except ImportError:  # the manifests PR is not in this checkout
     A = S = None
 
 WORKFLOW = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "build-and-announce.yml"
+BASH = shutil.which("bash")
 VERSION = "0.9.98"
 BUILD = "0.9.98+99803"
 
@@ -146,6 +149,28 @@ class BuildMatrixTest(unittest.TestCase):
             "- name: Build and Patch Linux RPM package", "- name: Sign the RPM package",
             "- name: Upload Linux RPM package", "- name: Upload release assets")]
         self.assertEqual(order, sorted(order))
+
+    @unittest.skipUnless(BASH, "needs bash")
+    def test_packaged_linux_builds_keep_the_commit_and_distribution_defines(self):
+        for target in ("deb", "rpm"):
+            step = self.block.split(f"- name: Build and Patch Linux {target.upper()} package", 1)[1]
+            step = step.split("\n      - name:", 1)[0].replace("\\\n", "")
+            command = re.search(r"^ +flutter_distributor .+$", step, re.MULTILINE).group()
+            for distribution in ("true", "false"):
+                with self.subTest(target=target, distribution=distribution):
+                    args = subprocess.check_output(
+                        [BASH, "-ec",
+                         'OFFICIAL_PRODUCTION="$1"\n'
+                         'git() { printf "%s" abcdef012345; }\n'
+                         'flutter_distributor() { printf "%s\\n" "$@"; }\n' + command,
+                         "packaging-test", distribution],
+                        text=True,
+                    ).splitlines()
+                    self.assertEqual(args[args.index("--targets") + 1], target)
+                    self.assertEqual(
+                        {value for flag, value in zip(args, args[1:]) if flag == "--build-dart-define"},
+                        {"OTZARIA_BUILD_COMMIT=abcdef012345", f"OTZARIA_DISTRIBUTION_BUILD={distribution}"},
+                    )
 
     def test_rpm_spec_gets_the_dependency_filters_after_the_bundling_and_before_rpmbuild(self):
         # found by installing the published RPM in clean Fedora: dnf refused it (nothing provides
