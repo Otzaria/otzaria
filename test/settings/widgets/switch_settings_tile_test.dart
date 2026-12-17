@@ -187,12 +187,11 @@ void main() {
     expect(ring, findsNothing);
   });
 
-  // מתחת ל-276 השורה נערמת (issue #7664); מושבתת היא חייבת להיראות מושבתת
-  // כמו ListTile, ולא כטקסט פעיל לצד מתג אפור.
-  for (final width in [250.0, 400.0]) {
-    testWidgets('שורה מושבתת אפורה גם כשהיא נערמת (רוחב $width)', (
-      tester,
-    ) async {
+  // בחלונית צרה (issue #7664) המתג נשאר לצד הטקסט — שורה אחת להגדרה אחת —
+  // והשורה מוותרת על האייקון כדי שהטקסט יישבר לפי מילים; מושבתת נשארת
+  // אפורה כמו ListTile.
+  for (final width in [220.0, 250.0, 400.0]) {
+    testWidgets('שורת מתג ברוחב $width: מתג לצד הטקסט', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -201,8 +200,8 @@ void main() {
                 width: width,
                 child: SettingsSwitchTile(
                   icon: Icons.sync,
-                  title: 'אפשרות',
-                  subtitle: 'תיאור',
+                  title: 'הדגש פרשנים קשורים',
+                  subtitle: 'הדגשת קטעים בפרשנים הקשורים לשורה שנבחרה',
                   value: true,
                   enabled: false,
                   onChanged: (_) {},
@@ -212,29 +211,20 @@ void main() {
           ),
         ),
       );
-      final disabled = Theme.of(tester.element(find.byType(Switch)))
-          .disabledColor;
-      Color? textColor(String text) => tester
-          .widget<RichText>(
-            find.descendant(
-              of: find.text(text),
-              matching: find.byType(RichText),
-            ),
-          )
-          .text
-          .style
-          ?.color;
-
+      final row = find.byType(ListTile);
+      expect(row, findsOneWidget);
       expect(
-        find.byType(ListTile),
+        find.descendant(of: row, matching: find.byType(Switch)),
+        findsOneWidget,
+      );
+      expect(tester.widget<ListTile>(row).enabled, isFalse);
+      expect(
+        find.byIcon(Icons.sync),
         width < 276 ? findsNothing : findsOneWidget,
       );
-      expect(textColor('אפשרות'), disabled);
-      expect(textColor('תיאור'), disabled);
-      expect(
-        IconTheme.of(tester.element(find.byIcon(Icons.sync))).color,
-        disabled,
-      );
+      final title = tester.widget<Text>(find.text('הדגש פרשנים קשורים'));
+      expect(title.maxLines, width < 276 ? 2 : isNotNull);
+      expect(tester.takeException(), isNull);
     });
   }
 }
