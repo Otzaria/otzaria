@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ import 'package:otzaria/personal_notes/utils/personal_note_source_link.dart';
 import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
+import 'package:otzaria/personal_notes/utils/create_personal_note.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
@@ -822,7 +824,50 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
           }
         },
         onCancel: _cancelNewNote,
+        onMoveToDialog: (_) => unawaited(_moveNewNoteToDialog(state)),
       ),
+    );
+  }
+
+  /// הערה חדשה מהחלונית לדיאלוג צף, וחזרה (#7662). העורך בחלונית כבר שמר
+  /// את הטיוטה, והדיאלוג פותח אותה; החזרה פותחת שוב את אותה בקשה בחלונית.
+  Future<void> _moveNewNoteToDialog(PersonalNotesState request) async {
+    final lineNumber = request.newNoteLineNumber;
+    final bookId = request.newNoteBookId;
+    if (lineNumber == null || bookId == null) return;
+    final bloc = context.read<PersonalNotesBloc>();
+    bloc.add(
+      CancelCreatingPersonalNote(
+        sessionToken: request.newNoteSessionToken,
+        bookId: bookId,
+        lineNumber: lineNumber,
+      ),
+    );
+    await showNewPersonalNoteDialog(
+      context,
+      bookId: bookId,
+      categoryId: widget.categoryId,
+      lineNumber: lineNumber,
+      referenceText: request.newNoteReferenceText,
+      pdfAnchor: request.newNotePdfAnchor,
+      linkableNotes: [...request.locatedNotes, ...request.missingNotes],
+      onSave: (result) => _saveNewNote(result, request),
+      onMoveToSidePanel: (_) {
+        if (bloc.isClosed) return;
+        bloc.add(
+          StartCreatingPersonalNote(
+            bookId: bookId,
+            lineNumber: lineNumber,
+            referenceText: request.newNoteReferenceText,
+            selectedText: request.newNoteSelectedText,
+            selectionColumn: request.newNoteSelectionColumn,
+            sourceSelectedText: request.newNoteSourceSelectedText,
+            sourceSelectionOffset: request.newNoteSourceSelectionOffset,
+            punctuationHidden: request.newNotePunctuationHidden,
+            pdfAnchor: request.newNotePdfAnchor,
+          ),
+        );
+      },
     );
   }
 

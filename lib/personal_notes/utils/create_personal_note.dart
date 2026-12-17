@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -58,6 +60,74 @@ Future<void> createPersonalNote(
     return;
   }
 
+  final notesRepository = repository ?? PersonalNotesRepository();
+  await showNewPersonalNoteDialog(
+    context,
+    bookId: bookId,
+    categoryId: categoryId,
+    lineNumber: lineNumber,
+    title: title,
+    referenceText: referenceText,
+    pdfAnchor: pdfAnchor,
+    linkableNotes: bloc?.state.bookId == bookId
+        ? [...bloc!.state.locatedNotes, ...bloc.state.missingNotes]
+        : const [],
+    onSave: (result) => notesRepository.createNote(
+      bookId: bookId,
+      lineNumber: lineNumber,
+      content: result.content,
+      contentPlain: result.contentPlain,
+      contentFormat: result.contentFormat,
+      tags: result.tags,
+      selectedText: selectedText,
+      selectionColumn: selectionColumn,
+      sourceSelectedText: sourceSelectedText,
+      sourceSelectionOffset: sourceSelectionOffset,
+      punctuationHidden: punctuationHidden,
+      categoryId: categoryId,
+      pdfAnchor: pdfAnchor,
+    ),
+    // הטיוטה כבר נשמרה בדיאלוג; העורך בחלונית קורא אותה (#7662).
+    onMoveToSidePanel: openNotesPanel == null || bloc == null
+        ? null
+        : (_) {
+            if (!context.mounted) return;
+            unawaited(
+              createPersonalNote(
+                context,
+                isNotesPanelOpen: true,
+                bookId: bookId,
+                lineNumber: lineNumber,
+                title: title,
+                categoryId: categoryId,
+                referenceText: referenceText,
+                selectedText: selectedText,
+                selectionColumn: selectionColumn,
+                sourceSelectedText: sourceSelectedText,
+                sourceSelectionOffset: sourceSelectionOffset,
+                punctuationHidden: punctuationHidden,
+                pdfAnchor: pdfAnchor,
+                openNotesPanel: openNotesPanel,
+                repository: repository,
+              ),
+            );
+          },
+  );
+}
+
+/// דיאלוג הערה חדשה בשורה [lineNumber], עם הטיוטה השמורה שלה אם יש.
+Future<void> showNewPersonalNoteDialog(
+  BuildContext context, {
+  required String bookId,
+  int? categoryId,
+  required int lineNumber,
+  String title = 'הערה חדשה',
+  String? referenceText,
+  PdfNoteAnchor? pdfAnchor,
+  List<PersonalNote> linkableNotes = const [],
+  required Future<void> Function(PersonalNoteEditorResult) onSave,
+  ValueChanged<PersonalNoteEditorResult>? onMoveToSidePanel,
+}) async {
   final draft = await PersonalNoteDraftService().loadDraft(
     bookId: bookId,
     categoryId: categoryId,
@@ -65,7 +135,6 @@ Future<void> createPersonalNote(
     pdfAnchor: pdfAnchor,
   );
   if (!context.mounted) return;
-  final notesRepository = repository ?? PersonalNotesRepository();
   await showDialogUntilTornDown<PersonalNoteEditorResult>(
     context: context,
     builder: (_) => PersonalNoteEditorDialog(
@@ -80,24 +149,9 @@ Future<void> createPersonalNote(
       initialContentFormat:
           draft?.contentFormat ?? PersonalNoteContentFormat.plain,
       initialTags: draft?.tags ?? const [],
-      linkableNotes: bloc?.state.bookId == bookId
-          ? [...bloc!.state.locatedNotes, ...bloc.state.missingNotes]
-          : const [],
-      onSave: (result) => notesRepository.createNote(
-        bookId: bookId,
-        lineNumber: lineNumber,
-        content: result.content,
-        contentPlain: result.contentPlain,
-        contentFormat: result.contentFormat,
-        tags: result.tags,
-        selectedText: selectedText,
-        selectionColumn: selectionColumn,
-        sourceSelectedText: sourceSelectedText,
-        sourceSelectionOffset: sourceSelectionOffset,
-        punctuationHidden: punctuationHidden,
-        categoryId: categoryId,
-        pdfAnchor: pdfAnchor,
-      ),
+      linkableNotes: linkableNotes,
+      onSave: onSave,
+      onMoveToSidePanel: onMoveToSidePanel,
     ),
   );
 }
