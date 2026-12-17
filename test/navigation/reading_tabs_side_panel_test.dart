@@ -1032,30 +1032,34 @@ void main() {
     expect(moves, isEmpty);
   });
 
-  testWidgets('השהיית גרירה מעל כרטיסיה אחרת פותחת אותה', (tester) async {
+  testWidgets('גרירה בעמודה אינה מציגה את הכרטיסיות שהיא עוברת (issue #7690)', (
+    tester,
+  ) async {
     // בדסקטופ גרירת עכבר מתחילה ללא השהיה.
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     await pumpPanel(tester);
 
-    final target = tester.getCenter(find.text('ספר ג'));
+    final centers = [
+      tester.getCenter(find.text('ספר ב')),
+      tester.getCenter(find.text('ספר ג')),
+    ];
     final gesture = await tester.startGesture(
       tester.getCenter(find.text('ספר א')),
       kind: PointerDeviceKind.mouse,
     );
     await tester.pump(const Duration(milliseconds: 20));
-    await gesture.moveTo(target);
-    await tester.pump(kTabSpringOpenDelay + const Duration(milliseconds: 20));
+    for (final center in centers) {
+      await gesture.moveTo(center);
+      await tester.pump(const Duration(seconds: 1));
+    }
 
-    final springOpened = tabsBloc.addedEvents
-        .whereType<SetCurrentTab>()
-        .map((e) => e.index)
-        .toList();
+    final selected = tabsBloc.addedEvents.whereType<SetCurrentTab>().toList();
 
     await gesture.up();
     await tester.pumpAndSettle();
     // האיפוס לפני ה-expect: בדיקת ה-invariants רצה לפני ה-tearDown.
     debugDefaultTargetPlatformOverride = null;
-    expect(springOpened, contains(2));
+    expect(selected, isEmpty);
   });
 
   for (final collapsed in [false, true]) {
