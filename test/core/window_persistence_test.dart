@@ -149,7 +149,7 @@ void main() {
     group('הפעלה ראשונה במסך קטן (#7688)', () {
       const channel = MethodChannel('dev.leanflutter.plugins/screen_retriever');
 
-      // מחשב נייד 1366x768 ב-125%: שטח עבודה לוגי 1093x582 (שורת משימות
+      // מחשב נייד 1366x768 ב-125%: שטח עבודה לוגי 1092x582 (שורת משימות
       // למטה), ומשמאלו מסך חיצוני 1920x1080 ב-100% שהוא הראשי.
       Map<String, Object> display(String id, Rect screen, Rect work) => {
         'id': id,
