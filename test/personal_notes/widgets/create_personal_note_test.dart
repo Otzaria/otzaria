@@ -167,6 +167,78 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // #7662: מעבר העריכה הנוכחית בין החלון הצף לחלונית ההערות, בשני הכיוונים.
+  testWidgets('הערה חדשה עוברת מהחלון הצף לחלונית וחזרה בלי לאבד תוכן', (
+    tester,
+  ) async {
+    await open(tester, anchor: _anchor, retargetSidebar: true);
+    expect(find.byType(PersonalNoteEditorDialog), findsOneWidget);
+    await type(tester, 'תוכן שעובר');
+
+    await tester.tap(find.byTooltip('העבר לחלונית ההערות'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    expect(panelOpenCalls, 1);
+    expect(find.byType(InlineNoteEditor), findsOneWidget);
+    expect(
+      editor(tester).controller.document.toPlainText().trim(),
+      'תוכן שעובר',
+    );
+    final start = bloc.received.whereType<StartCreatingPersonalNote>().single;
+    expect(start.pdfAnchor, _anchor);
+    expect(start.sourceSelectionOffset, 12);
+
+    await type(tester, 'עוד ');
+    await tester.tap(find.byTooltip('העבר לחלון צף'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InlineNoteEditor), findsNothing);
+    expect(find.byType(PersonalNoteEditorDialog), findsOneWidget);
+    expect(bloc.state.isCreatingNewNote, isFalse);
+    expect(
+      editor(tester).controller.document.toPlainText().trim(),
+      'עוד תוכן שעובר',
+    );
+    expect(repository.writes, isEmpty);
+
+    await pressAction(tester, 'שמור');
+    final saved = repository.writes.single;
+    expect(saved.contentPlain, 'עוד תוכן שעובר');
+    expect(saved.lineNumber, _lineNumber);
+    expect(saved.categoryId, _categoryId);
+    expect(saved.selectedText, 'בחירה');
+    expect(saved.sourceSelectionOffset, 12);
+    expect(saved.pdfAnchor, _anchor);
+    expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    expect(
+      await drafts.loadDraft(
+        bookId: _bookId,
+        categoryId: _categoryId,
+        lineNumber: _lineNumber,
+        pdfAnchor: _anchor,
+      ),
+      isNull,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('הערה שהועברה לחלונית נשמרת מהעורך שבחלונית', (tester) async {
+    await open(tester, retargetSidebar: true);
+    await type(tester, 'נשמר מהחלונית');
+    await tester.tap(find.byTooltip('העבר לחלונית ההערות'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(ActionButton, 'שמור').last);
+    await tester.pumpAndSettle();
+    await pressAction(tester, 'שמור');
+    expect(repository.writes.single.contentPlain, 'נשמר מהחלונית');
+    expect(repository.writes.single.selectedText, 'בחירה');
+    expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('פאנל סגור פותח דיאלוג בלי לשנות יעד או מצב חלונית', (
     tester,
   ) async {
