@@ -1,3 +1,4 @@
+import 'package:otzaria/theme/heading_levels.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/plugins/view/plugin_correction_session_banner.dart';
@@ -79,9 +80,12 @@ class TextBookScaffold extends StatelessWidget {
           onSidebarPaneClosed: onSidebarPaneClosed,
         );
 
-        return _withCorrectionBanner(
-          strategy.buildView(context, config),
-          pageShape: state.isPagedView,
+        return HeadingBookScope(
+          topSectionCount: headingTopSectionCount(state.tableOfContents),
+          child: _withCorrectionBanner(
+            strategy.buildView(context, config),
+            pageShape: state.isPagedView,
+          ),
         );
       },
     );
