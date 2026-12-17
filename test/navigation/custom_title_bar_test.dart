@@ -502,7 +502,7 @@ void main() {
         matching: find.byType(TextButton),
       );
       expect(button, findsOneWidget);
-      final icon = find.byIcon(FluentIcons.add_square_24_regular);
+      final icon = find.byIcon(OtzariaIcons.window_overlap_24_regular);
       expect(icon, findsOneWidget, reason: 'no separate "+" button remains');
       expect(find.descendant(of: button, matching: icon), findsOneWidget);
       expect(
@@ -534,7 +534,7 @@ void main() {
         'show no name', (tester) async {
       await pump(tester, workspaceBloc: blocOf([study]));
       expect(find.byKey(nameKey), findsNothing);
-      expect(find.byIcon(FluentIcons.add_square_24_regular), findsOneWidget);
+      expect(find.byIcon(OtzariaIcons.window_overlap_24_regular), findsOneWidget);
 
       await pump(tester);
       expect(tester.takeException(), isNull);
@@ -546,7 +546,7 @@ void main() {
         size: const Size(500, 800),
       );
       expect(find.byKey(nameKey), findsNothing);
-      expect(find.byIcon(FluentIcons.add_square_24_regular), findsOneWidget);
+      expect(find.byIcon(OtzariaIcons.window_overlap_24_regular), findsOneWidget);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('a medium window with many tabs and a status pill shows no '
@@ -5108,7 +5108,7 @@ void main() {
     );
 
     final bookmarkX = tester
-        .getCenter(find.byIcon(FluentIcons.bookmark_24_regular))
+        .getCenter(find.byIcon(FluentIcons.bookmark_multiple_24_regular))
         .dx;
     final searchX = tester.getCenter(find.byType(TabSearchButton)).dx;
     final tabX = tester.getCenter(find.text('ספר א')).dx;
