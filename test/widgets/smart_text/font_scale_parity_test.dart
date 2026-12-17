@@ -115,6 +115,38 @@ void main() {
     });
   });
 
+  group('סוגריים מרובעים', () {
+    // מרובעים מוקטנים בחצי הפער של העגולים; עגולים שבתוכם — כשאר העגולים.
+    const html = 'בסיס [מרובע (עגול) עוד] ו(בחוץ) ו(פנים [בתוך] עגולים)';
+    final expectations = {
+      'מרובע': fontSize * 11 / 12,
+      '(עגול)': fontSize * kHtmlSmallerFontScale,
+      '(בחוץ)': fontSize * kHtmlSmallerFontScale,
+      '[בתוך]': fontSize * kHtmlSmallerFontScale,
+    };
+
+    testWidgets('אותם גדלים בשלושת המסלולים', (tester) async {
+      for (final MapEntry(key: needle, value: expected)
+          in expectations.entries) {
+        expect(
+          await sizeInWidget(tester, html, needle),
+          closeTo(expected, 0.01),
+          reason: 'מסלול מהיר: $needle',
+        );
+        expect(
+          await sizeInWidget(tester, html + forceHtmlWidget, needle),
+          closeTo(expected, 0.01),
+          reason: 'HtmlWidget: $needle',
+        );
+        expect(
+          sizeInContinuous(html, needle),
+          closeTo(expected, 0.01),
+          reason: 'קריאה רציפה: $needle',
+        );
+      }
+    });
+  });
+
   group('נטייה', () {
     testWidgets('sup חשוף אינו נוטה באף מסלול', (tester) async {
       const html = 'בסיס <sup>עילי</sup>';

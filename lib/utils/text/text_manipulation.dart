@@ -2361,6 +2361,90 @@ String formatTextWithParentheses(String text) {
   return result.toString();
 }
 
+/// גודל הטקסט שבסוגריים מרובעים ביחס לסובב: חצי הפער של העגולים (5/6).
+/// עגולים הם לרוב מראה מקום, ומרובעים הערה תוכנית, ולכן בידולם עדין.
+const double kSquareBracketFontScale = 11 / 12;
+
+final String _squareOpen =
+    '<span style="font-size: ${kSquareBracketFontScale.toStringAsFixed(4)}em">';
+const String _squareClose = '</span>';
+
+/// תוכן `<small>` שבתוך מרובעים מוגדל בחזרה ביחס המרובעים, כדי שעגולים שבתוכם
+/// יהיו כשאר העגולים (5/6 מן הסובב). span ולא style על ה-small: בקריאה הרציפה
+/// ה-style של small נמדד מן הגודל המוקטן.
+final String _inSquareSmallInner =
+    '<span style="font-size: ${(1 / kSquareBracketFontScale).toStringAsFixed(4)}em">';
+
+final RegExp _smallOpenOrClose = RegExp(
+  r'<small\b[^>]*>|</small\s*>',
+  caseSensitive: false,
+);
+final RegExp _smallTag = RegExp(r'<(/?)small(?=[\s/>])', caseSensitive: false);
+
+/// מקטין מעט טקסט בסוגריים מרובעים, עם הסוגריים. רץ אחרי
+/// [formatTextWithParentheses]:
+/// 1. ההקטנה עד הסוגר הנגדי; מרובעים שבתוך מרובעים הם חלק מן החיצוניים.
+/// 2. סוגר פותח בלי סוגר: עד סוף השורה, שהיא הפסקה, ולא אחריה.
+/// 3. עגולים שבתוך מרובעים מוקטנים כמו כל עגולים, ולא יותר.
+/// 4. מרובעים שבתוך `<small>` (עגולים) אינם גדלים ואינם קטנים מהם.
+String formatTextWithSquareBrackets(String text) {
+  if (!text.contains('[')) return text;
+
+  final ranges = <(int, int)>[];
+  var open = -1;
+  var depth = 0;
+  var small = 0;
+  // עומק ה-small בפתיחת המרובעים: סוגר בעומק אחר הוא בתוך עגולים, ואינו סוגר.
+  var openSmall = 0;
+  var i = 0;
+  while (i < text.length) {
+    final char = text.codeUnitAt(i);
+    if (char == 0x3C) {
+      final tagEnd = _htmlTagEnd(text, i);
+      if (tagEnd != -1) {
+        final anchorEnd = _linkAnchorElementEnd(text, i, tagEnd);
+        final tag = _smallTag.matchAsPrefix(text, i);
+        if (tag != null && text.codeUnitAt(tagEnd - 1) != 0x2F) {
+          small = tag.group(1)!.isEmpty ? small + 1 : max(0, small - 1);
+        }
+        i = anchorEnd == -1 ? tagEnd + 1 : anchorEnd;
+        continue;
+      }
+    } else if (char == 0x5B && (small == 0 || depth > 0)) {
+      if (depth++ == 0) {
+        open = i;
+        openSmall = small;
+      }
+    } else if (char == 0x5D && depth > 0 && small == openSmall) {
+      if (--depth == 0) ranges.add((open, i + 1));
+    }
+    i++;
+  }
+  if (depth > 0) ranges.add((open, text.length));
+  if (ranges.isEmpty) return text;
+
+  final result = StringBuffer();
+  var written = 0;
+  for (final (start, end) in ranges) {
+    final inner = text
+        .substring(start, end)
+        .replaceAllMapped(
+          _smallOpenOrClose,
+          (match) => match[0]!.startsWith('</')
+              ? '$_squareClose${match[0]}'
+              : '${match[0]}$_inSquareSmallInner',
+        );
+    result
+      ..write(text.substring(written, start))
+      ..write(_squareOpen)
+      ..write(inner)
+      ..write(_squareClose);
+    written = end;
+  }
+  result.write(text.substring(written));
+  return result.toString();
+}
+
 final RegExp _whitespaceRun = RegExp(r'\s+');
 final RegExp _linkAnchorTag = RegExp(
   r'<(/?)(a|span)(?=[\s/>])',
