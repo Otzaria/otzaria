@@ -1868,8 +1868,9 @@ Source: "..\build\windows\{#AppArch}\runner\Release\*"; \
     DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; ארכיוני התוספים שנארזו במתקין (ראה docs/bundled_plugins.md). התיקייה נוצרת
 ; ע"י ה-workflow ואינה קיימת בבנייה מקומית — skipifsourcedoesntexist.
-Source: "bundled_plugins\*"; Excludes: "{#NetworkGatedPlugin}"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist
-Source: "bundled_plugins\{#NetworkGatedPlugin}"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist; Check: OtzariaSiteReachable
+; ה-* אחרי חנות התוספים לוקח גם את אסימון האמון שלה (<archive>.otztrust).
+Source: "bundled_plugins\*"; Excludes: "{#NetworkGatedPlugin}*"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "bundled_plugins\{#NetworkGatedPlugin}*"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist; Check: OtzariaSiteReachable
 
 ; הארכיונים מועתקים לכונן הספרייה כדי למנוע מילוי של כונן המערכת.
 Source: "library_db\seforim.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary

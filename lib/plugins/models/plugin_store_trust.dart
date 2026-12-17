@@ -51,8 +51,37 @@ class PluginStoreTrust {
   int get hashCode => Object.hash(isVerified, aiTorahContent);
 }
 
-/// מפת האמון השמורה (`pluginId -> אמון`); קלט פגום נקרא כמפה ריקה.
-Map<String, PluginStoreTrust> decodePluginTrustMap(String? raw) {
+/// אמון החנות בתוסף, ומתי הסימנים שלו השתנו לאחרונה ([iat], שניות unix).
+/// בין שתי רשומות לאותו תוסף גוברת זו שה-[iat] שלה גבוה יותר.
+@immutable
+class PluginTrustRecord {
+  final PluginStoreTrust trust;
+  final int iat;
+
+  const PluginTrustRecord(this.trust, {required this.iat});
+
+  Map<String, Object> toJson() => {...trust.toJson(), 'iat': iat};
+
+  /// `null` כשהקלט אינו רשומה. רשומה ישנה בלי `iat` נחשבת ישנה מכולן (0).
+  static PluginTrustRecord? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final iat = json['iat'];
+    return PluginTrustRecord(
+      PluginStoreTrust.fromJson(json),
+      iat: iat is int && iat >= 0 ? iat : 0,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is PluginTrustRecord && other.trust == trust && other.iat == iat;
+
+  @override
+  int get hashCode => Object.hash(trust, iat);
+}
+
+/// רשומות האמון השמורות (`pluginId -> רשומה`); קלט פגום נקרא כמפה ריקה.
+Map<String, PluginTrustRecord> decodePluginTrustRecords(String? raw) {
   if (raw == null || raw.isEmpty) return const {};
   final Object? decoded;
   try {
@@ -64,13 +93,13 @@ Map<String, PluginStoreTrust> decodePluginTrustMap(String? raw) {
   return Map.unmodifiable({
     for (final entry in decoded.entries)
       if (entry.key is String && (entry.key as String).isNotEmpty)
-        if (PluginStoreTrust.fromJson(entry.value) case final trust
-            when !trust.isDefault)
-          entry.key as String: trust,
+        entry.key as String: ?PluginTrustRecord.fromJson(entry.value),
   });
 }
 
-String encodePluginTrustMap(Map<String, PluginStoreTrust> trust) => jsonEncode({
-  for (final entry in trust.entries)
-    if (!entry.value.isDefault) entry.key: entry.value.toJson(),
-});
+/// גם רשומה "לא מאומת" נשמרת: ה-[PluginTrustRecord.iat] שלה מונע מאסימון ישן
+/// להחזיר סימון שהחנות ביטלה.
+String encodePluginTrustRecords(Map<String, PluginTrustRecord> records) =>
+    jsonEncode({
+      for (final entry in records.entries) entry.key: entry.value.toJson(),
+    });

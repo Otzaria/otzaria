@@ -12,6 +12,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_ids.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
+import 'package:otzaria/plugins/services/plugin_trust_token.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -172,10 +173,23 @@ class BundledPluginSeedService {
       await file.writeAsBytes(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
       );
+      await _stageAssetTrustSidecar(pluginId, file.path);
       return file.path;
     } catch (_) {
       return null;
     }
+  }
+
+  /// אסימון האמון שנארז ליד הארכיון, אם יש; בלעדיו ההתקנה ממשיכה כרגיל.
+  Future<void> _stageAssetTrustSidecar(String pluginId, String archive) async {
+    const ext = PluginTrustToken.sidecarExtension;
+    try {
+      final token = await _assetBundle.loadString(
+        '$bundledPluginsAssetDir/$pluginId.otzplugin$ext',
+        cache: false,
+      );
+      await File('$archive$ext').writeAsString(token);
+    } catch (_) {}
   }
 
   Future<bool> _install(

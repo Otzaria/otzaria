@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/services/plugin_trust_token.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 
 /// עדכון זמין לתוסף מותקן, כפי שהוחזר מבדיקת ה-batch מול החנות.
@@ -32,9 +33,13 @@ class PluginStoreCheckResult {
   /// רק תוספים שהחנות סימנה; תוסף שנבדק ואינו כאן אינו מאומת.
   final Map<String, PluginStoreTrust> trust;
 
+  /// תוספים שהרשומה שלהם נשאה אסימון חתום תקף, עם ה-`iat` שבו.
+  final Map<String, PluginTrustRecord> signedTrust;
+
   const PluginStoreCheckResult({
     this.updates = const {},
     this.trust = const {},
+    this.signedTrust = const {},
   });
 }
 
@@ -50,10 +55,12 @@ class PluginUpdateCheckService {
 
   final http.Client _client;
   final bool Function() _updatesAllowedReader;
+  final String _trustPublicKey;
 
   PluginUpdateCheckService({
     http.Client? client,
     bool Function()? updatesAllowedReader,
+    this._trustPublicKey = PluginTrustToken.pinnedPublicKey,
   }) : _client = client ?? http.Client(),
        _updatesAllowedReader = updatesAllowedReader ?? updatesAllowed {
     if (client == null) {
@@ -96,13 +103,20 @@ class PluginUpdateCheckService {
           .get(buildUpdatesUri(eligible, appVersion: appVersion))
           .timeout(requestTimeout);
       if (response.statusCode != 200) return null;
-      final result = parseUpdatesResponse(response.body);
+      final result = parseUpdatesResponse(
+        response.body,
+        trustPublicKey: _trustPublicKey,
+      );
       if (result == null) return null;
       final requested = {for (final p in eligible) p.pluginId};
       return PluginStoreCheckResult(
         updates: result.updates,
         trust: {
           for (final entry in result.trust.entries)
+            if (requested.contains(entry.key)) entry.key: entry.value,
+        },
+        signedTrust: {
+          for (final entry in result.signedTrust.entries)
             if (requested.contains(entry.key)) entry.key: entry.value,
         },
       );
@@ -132,9 +146,13 @@ class PluginUpdateCheckService {
   }
 
   /// מפרסרת את תשובת ה-batch: עדכונים בפועל, ואמון לכל רשומה (גם בלי עדכון).
+  /// אסימון חתום תקף גובר על הבוליאנים שלצידו (שרת ישן שולח בוליאנים בלבד).
   /// תשובה שאינה במבנה הצפוי → `null` (כשל שקט), רשומה בודדת פגומה מדולגת.
   @visibleForTesting
-  static PluginStoreCheckResult? parseUpdatesResponse(String body) {
+  static PluginStoreCheckResult? parseUpdatesResponse(
+    String body, {
+    String trustPublicKey = PluginTrustToken.pinnedPublicKey,
+  }) {
     final Object? decoded;
     try {
       decoded = jsonDecode(body);
@@ -147,11 +165,21 @@ class PluginUpdateCheckService {
 
     final result = <String, PluginUpdateInfo>{};
     final trust = <String, PluginStoreTrust>{};
+    final signedTrust = <String, PluginTrustRecord>{};
     for (final entry in updates) {
       if (entry is! Map) continue;
       final uid = entry['uid'];
       if (uid is! String || uid.isEmpty) continue;
-      final entryTrust = PluginStoreTrust.fromJson(entry);
+      final token = entry['trustToken'];
+      final signed = token is String
+          ? PluginTrustToken.verify(
+              token,
+              pluginId: uid,
+              publicKey: trustPublicKey,
+            )
+          : null;
+      if (signed != null) signedTrust[uid] = signed;
+      final entryTrust = signed?.trust ?? PluginStoreTrust.fromJson(entry);
       if (!entryTrust.isDefault) trust[uid] = entryTrust;
       if (entry['hasUpdate'] != true) continue;
       final version = entry['version'];
@@ -164,6 +192,10 @@ class PluginUpdateCheckService {
         downloadUrl: '$storeBaseUrl$downloadUrl',
       );
     }
-    return PluginStoreCheckResult(updates: result, trust: trust);
+    return PluginStoreCheckResult(
+      updates: result,
+      trust: trust,
+      signedTrust: signedTrust,
+    );
   }
 }

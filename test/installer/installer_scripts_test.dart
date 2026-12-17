@@ -2103,8 +2103,36 @@ void main() {
               'שני הסקריפטים חייבים לפרק את סיומת @פלטפורמות מהערך — '
               'אחרת הסיומת תיכנס לשם הקובץ וה-seeder ידחה את הארכיון',
         );
+        expect(
+          script,
+          allOf(contains('/api/plugins/'), contains('trustToken')),
+          reason: 'אסימון האמון נלקח מעמוד התוסף בחנות',
+        );
+        expect(
+          script,
+          contains('.otztrust'),
+          reason:
+              'האפליקציה קוראת את האסימון מ-<archive>.otztrust '
+              '(PluginTrustToken.sidecarExtension)',
+        );
       });
     }
+
+    test('מתקיני Windows מעתיקים את אסימון חנות התוספים רק יחד איתה', () {
+      for (final name in ['otzaria.iss', 'otzaria_full.iss']) {
+        final iss = File('installer/$name').readAsStringSync();
+        expect(
+          iss,
+          contains(r'Excludes: "{#NetworkGatedPlugin}*"'),
+          reason: '$name: אסימון חנות התוספים בלי הארכיון שלה',
+        );
+        expect(
+          iss,
+          contains(r'Source: "bundled_plugins\{#NetworkGatedPlugin}*"'),
+          reason: '$name: חנות התוספים מותקנת בלי אסימון האמון שלה',
+        );
+      }
+    });
 
     test('כל קריאות ה-workflow מעבירות את פלטפורמת הבנייה לסינון', () {
       final workflow = File(
@@ -2138,7 +2166,7 @@ void main() {
 
       expect(
         _workflowStep('Download bundled plugins into Android assets'),
-        contains('$assetDir/'),
+        allOf(contains('$assetDir/'), contains('*.otztrust')),
       );
       expect(
         File('pubspec.yaml').readAsStringSync(),

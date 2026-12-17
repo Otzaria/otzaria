@@ -8,6 +8,8 @@ import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
 
+import 'plugin_trust_token_test_support.dart';
+
 InstalledPlugin buildPlugin({
   required String pluginId,
   String version = '1.0.0',
@@ -159,6 +161,68 @@ void main() {
       // מאומת גובר על תוכן מבינה מלאכותית.
       expect(result.trust['org.both']!.mark, PluginTrustMark.verified);
       expect(result.updates.keys, ['org.ai']);
+    });
+  });
+
+  group('אסימון האמון בתשובה', () {
+    PluginStoreCheckResult parse(List<Map<String, Object?>> entries) =>
+        PluginUpdateCheckService.parseUpdatesResponse(
+          jsonEncode({'updates': entries}),
+          trustPublicKey: testTrustPublicKey,
+        )!;
+
+    test('אסימון תקף גובר על הבוליאנים ונושא את ה-iat שלו', () {
+      final result = parse([
+        {
+          'uid': 'org.a',
+          'isVerified': false,
+          'trustToken': signTestTrustToken(
+            uid: 'org.a',
+            isVerified: true,
+            iat: 42,
+          ),
+        },
+      ]);
+      expect(result.trust['org.a']!.mark, PluginTrustMark.verified);
+      expect(
+        result.signedTrust['org.a'],
+        const PluginTrustRecord(PluginStoreTrust(isVerified: true), iat: 42),
+      );
+    });
+
+    test('אסימון null, פגום או של תוסף אחר → הבוליאנים', () {
+      final result = parse([
+        {'uid': 'org.null', 'isVerified': true, 'trustToken': null},
+        {'uid': 'org.bad', 'aiTorahContent': true, 'trustToken': 'x.y'},
+        {
+          'uid': 'org.foreign',
+          'isVerified': true,
+          'trustToken': signTestTrustToken(uid: 'org.null', iat: 1),
+        },
+      ]);
+      expect(result.signedTrust, isEmpty);
+      expect(result.trust['org.null']!.mark, PluginTrustMark.verified);
+      expect(result.trust['org.bad']!.mark, PluginTrustMark.aiUnverified);
+      expect(result.trust['org.foreign']!.mark, PluginTrustMark.verified);
+    });
+
+    test('במפתח המוצמד, אסימון במפתח הבדיקה אינו מתקבל', () {
+      final result = PluginUpdateCheckService.parseUpdatesResponse(
+        jsonEncode({
+          'updates': [
+            {
+              'uid': 'org.a',
+              'trustToken': signTestTrustToken(
+                uid: 'org.a',
+                isVerified: true,
+                iat: 1,
+              ),
+            },
+          ],
+        }),
+      )!;
+      expect(result.signedTrust, isEmpty);
+      expect(result.trust, isEmpty);
     });
   });
 

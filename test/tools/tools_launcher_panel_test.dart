@@ -17,6 +17,7 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_trust_dot.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -3086,8 +3087,13 @@ void main() {
 
       PluginUpdatesCubit trusted(Map<String, PluginStoreTrust> trust) {
         final cubit = PluginUpdatesCubit(
-          trustReader: () => encodePluginTrustMap(trust),
-          trustWriter: (_) async {},
+          trustStore: PluginTrustStore(
+            reader: () => encodePluginTrustRecords({
+              for (final entry in trust.entries)
+                entry.key: PluginTrustRecord(entry.value, iat: 1),
+            }),
+            writer: (_) async {},
+          ),
         );
         addTearDown(cubit.close);
         return cubit;

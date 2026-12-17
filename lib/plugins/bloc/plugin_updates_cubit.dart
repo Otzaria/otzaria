@@ -1,13 +1,11 @@
 import 'dart:async';
 
-import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -45,11 +43,11 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
   final PluginUpdateCheckService _service;
   final Future<String> Function() _appVersionLoader;
   final DateTime Function() _clock;
-  final Future<void> Function(String json) _trustWriter;
+  final PluginTrustStore _trustStore;
+  late final StreamSubscription<void> _trustChanges;
 
   final Set<String> _dismissed = {};
   Map<String, PluginUpdateInfo> _fetched = const {};
-  Map<String, PluginStoreTrust> _trust;
   DateTime? _nextCheckAt;
   bool _checkInFlight = false;
 
@@ -60,31 +58,21 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
     PluginUpdateCheckService? service,
     Future<String> Function()? appVersionLoader,
     DateTime Function()? clock,
-    String? Function()? trustReader,
-    Future<void> Function(String json)? trustWriter,
+    PluginTrustStore? trustStore,
   }) : _service = service ?? PluginUpdateCheckService(),
        _appVersionLoader = appVersionLoader ?? _loadAppVersion,
        _clock = clock ?? DateTime.now,
-       _trustWriter = trustWriter ?? _writeStoredTrust,
-       _trust = decodePluginTrustMap((trustReader ?? _readStoredTrust)()),
+       _trustStore = trustStore ?? PluginTrustStore.instance,
        super(const PluginUpdatesState({})) {
-    if (_trust.isNotEmpty) _emitFiltered();
+    // אסימון שליד ארכיון מותקן מעדכן את הסימון גם בלי בדיקה מקוונת.
+    _trustChanges = _trustStore.changes.listen((_) {
+      if (!isClosed) _emitFiltered();
+    });
+    if (_trustStore.marks.isNotEmpty) _emitFiltered();
   }
 
   static Future<String> _loadAppVersion() async =>
       appReleaseVersion(await PackageInfo.fromPlatform());
-
-  static String? _readStoredTrust() => Settings.isInitialized
-      ? Settings.getValue<String>(SettingsRepository.keyPluginStoreTrust)
-      : null;
-
-  static Future<void> _writeStoredTrust(String json) async {
-    if (!Settings.isInitialized) return;
-    await Settings.setValue<String>(
-      SettingsRepository.keyPluginStoreTrust,
-      json,
-    );
-  }
 
   /// מפעילה בדיקת עדכונים אם עבר ה-TTL, או אם הותקן תוסף שטרם נבדק (כדי
   /// שסימון האמון שלו לא ימתין שעות). בטוחה לקריאה בכל פתיחת טאב תוסף.
@@ -120,14 +108,18 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
       _nextCheckAt = _clock().add(checkTtl);
       _checkedIds = eligibleIds;
       _fetched = result.updates;
-      // תוסף שנבדק ואינו בתשובה (למשל, אינו בחנות) אינו מאומת עוד.
-      if (!const MapEquality<String, PluginStoreTrust>().equals(
-        _trust,
-        result.trust,
-      )) {
-        _trust = Map.unmodifiable(result.trust);
-        unawaited(_trustWriter(encodePluginTrustMap(_trust)));
-      }
+      // תוסף שנבדק ואינו בתשובה (למשל, אינו בחנות) אינו מאומת עוד, ושעת
+      // הבדיקה מונעת מאסימון ישן שליד ארכיון להחזיר את הסימון.
+      final checkedAt = _clock().millisecondsSinceEpoch ~/ 1000;
+      _trustStore.applyOnlineCheck({
+        for (final id in eligibleIds)
+          id:
+              result.signedTrust[id] ??
+              PluginTrustRecord(
+                result.trust[id] ?? const PluginStoreTrust(),
+                iat: checkedAt,
+              ),
+      });
       _emitFiltered();
     } finally {
       _checkInFlight = false;
@@ -147,8 +139,15 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
           for (final entry in _fetched.entries)
             if (!_dismissed.contains(entry.key)) entry.key: entry.value,
         }),
-        trust: _trust,
+        trust: _trustStore.marks,
       ),
     );
+  }
+
+  @override
+  Future<void> close() {
+    // בלי await: המתנה לביטול תוקעת את close() תחת fake async (testWidgets).
+    unawaited(_trustChanges.cancel());
+    return super.close();
   }
 }
