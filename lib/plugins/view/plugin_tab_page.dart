@@ -55,7 +55,6 @@ import 'package:otzaria/plugins/view/widgets/plugin_webview_focus_restorer.dart'
 import 'package:otzaria/plugins/services/plugin_download_handler.dart';
 import 'package:otzaria/plugins/services/plugin_webview_permission_gate.dart';
 import 'package:otzaria/plugins/view/plugin_runtime_permission_prompt.dart';
-import 'package:otzaria/plugins/view/plugin_clipboard_read_script.dart';
 import 'package:otzaria/plugins/services/plugin_webview_settings_updater.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
@@ -239,17 +238,6 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   String get logTag => 'Plugin';
   @override
   BuildContext? get dialogContext => mounted ? context : null;
-
-  Future<bool> _askRuntimePermission(
-    InstalledPlugin plugin,
-    String permission,
-  ) => askPluginRuntimePermission(dialogContext, plugin, permission);
-
-  Future<void> _returnKeyboardFocus() =>
-      PluginRuntimeDispatcher.instance.requestKeyboardFocus(
-        widget.plugin.pluginId,
-        instanceId: widget.instanceId,
-      );
 
   int? _viewId;
 
@@ -857,7 +845,6 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         buildPluginDropGuardScript(),
         buildPluginWebRtcBlockScript(),
         buildPluginLinkifyScript(auto: widget.plugin.manifest.autoLinkify),
-        ...buildPluginClipboardReadScripts(defaultTargetPlatform),
       ]),
       onShowFileChooser: verifyPluginFileChooser,
       onWebViewCreated: (controller) {
@@ -875,17 +862,6 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
                 FullscreenHelper.toggleFullscreen(context, false);
               }
             },
-          );
-          controller.addJavaScriptHandler(
-            handlerName: pluginClipboardReadTextHandler,
-            callback: (JavaScriptHandlerFunctionData data) =>
-                PluginWebViewPermissionGate.readClipboardText(
-                  isMainFrame: data.isMainFrame,
-                  plugin: widget.plugin,
-                  registry: pluginRegistryRepository,
-                  askUser: _askRuntimePermission,
-                  returnFocus: _returnKeyboardFocus,
-                ),
           );
           controller.addJavaScriptHandler(
             handlerName: 'otzaria_host_shortcut',
@@ -907,14 +883,26 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         }
       },
       onDownloadStarting: PluginDownloadHandler.onDownloadStarting,
-      onPermissionRequest: (controller, request) =>
-          PluginWebViewPermissionGate.respond(
-            plugin: widget.plugin,
-            request: request,
-            registry: pluginRegistryRepository,
-            askUser: _askRuntimePermission,
-            returnFocus: _returnKeyboardFocus,
-          ),
+      onPermissionRequest: (controller, request) {
+        final page = adapter.pageToken;
+        return PluginWebViewPermissionGate.respond(
+          plugin: widget.plugin,
+          request: request,
+          registry: pluginRegistryRepository,
+          askUser: (plugin, permission) =>
+              askPluginRuntimePermission(dialogContext, plugin, permission),
+          isCurrent: () =>
+              currentAttempt() &&
+              identical(controller, webViewController) &&
+              adapter.isCurrentPage(page) &&
+              canAskPluginRuntimePermission(context),
+          returnFocus: () =>
+              PluginRuntimeDispatcher.instance.requestKeyboardFocus(
+                widget.plugin.pluginId,
+                instanceId: widget.instanceId,
+              ),
+        );
+      },
       // WebView2 מריץ otzaria:// דרך מטפל הפרוטוקול של המערכת אם האירוע אינו
       // מבוטל — עקיפה של המדיניות כאן. הביטול הוא רשת ביטחון בלבד: ההחלטה
       // מתקבלת ב-shouldOverrideUrlLoading, שנורה לפניו.

@@ -342,6 +342,12 @@ class PluginRegistryRepository {
     }
   }
 
+  Future<bool> grantPromptedPermission(
+    InstalledPlugin plugin,
+    String permission, {
+    bool Function()? isCurrent,
+  }) => _db.grantPromptedPermission(plugin, permission, isCurrent: isCurrent);
+
   Future<void> clearNewTabPageRegistration(String pluginId) =>
       _db.clearNewTabPageRegistration(pluginId);
 

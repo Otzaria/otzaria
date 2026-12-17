@@ -36,12 +36,13 @@ PermissionRequest _request(List<PermissionResourceType> resources) =>
     );
 
 class _FakeRegistry implements PluginRegistryRepository {
-  _FakeRegistry({this.grants = const {}, this.throwOnRead = false});
+  _FakeRegistry({Map<String, bool> grants = const {}, this.throwOnRead = false})
+    : grants = {...grants};
 
   final Map<String, bool> grants;
   final bool throwOnRead;
 
-  /// ההענקות שהשער כתב — `setPermission` של המאגר האמיתי.
+  /// ההענקות שהשער כתב במאגר.
   final List<String> written = [];
 
   @override
@@ -51,12 +52,17 @@ class _FakeRegistry implements PluginRegistryRepository {
   }
 
   @override
-  Future<void> setPermission(
-    String pluginId,
-    String permission,
-    bool granted,
-  ) async {
-    written.add('$permission=$granted');
+  Future<bool> grantPromptedPermission(
+    InstalledPlugin plugin,
+    String permission, {
+    bool Function()? isCurrent,
+  }) async {
+    if (isCurrent?.call() == false || grants.containsKey(permission)) {
+      return false;
+    }
+    grants[permission] = true;
+    written.add('$permission=true');
+    return true;
   }
 
   @override
@@ -348,6 +354,34 @@ void main() {
       expect(asker.asked, hasLength(1));
     });
 
+    test('בקשה שממתינה לדיאלוג של מופע אחר אינה מחזירה פוקוס', () async {
+      final displayed = Completer<void>();
+      final answer = Completer<bool>();
+      final registry = _FakeRegistry();
+      final focused = <String>[];
+
+      Future<PermissionResponse> request(String opener) =>
+          PluginWebViewPermissionGate.respond(
+            plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
+            request: _request(clipboard),
+            registry: registry,
+            askUser: (_, _) {
+              displayed.complete();
+              return answer.future;
+            },
+            returnFocus: () async => focused.add(opener),
+          );
+
+      final first = request('first');
+      await displayed.future;
+      final second = request('second');
+      await Future<void>.delayed(Duration.zero);
+      answer.complete(true);
+      expect((await first).action, PermissionResponseAction.GRANT);
+      expect((await second).action, PermissionResponseAction.GRANT);
+      expect(focused, ['first']);
+    });
+
     test('הרשאה שאינה כבויה בברירת המחדל אינה נשאלת', () async {
       // מניית גופנים מוענקת בהתקנה; `null` כאן הוא תוסף בלי החלטה שמורה,
       // לא החלטה שנדחתה בגלל ברירת מחדל.
@@ -428,167 +462,6 @@ void main() {
       ]) {
         expect(pluginRuntimePromptPermissions, isNot(contains(persistent)));
       }
-    });
-  });
-
-  // Windows/WebView2: ‏Chromium מחזיר "" ל-readText() שהמתין לדיאלוג יותר
-  // מ-5 שניות (WebContentsImpl::HasRecentInteraction, kMaxInterval = 5s),
-  // כי ההענקה החד-פעמית של PermissionRequested אינה נשמרת. הקריאה עוברת לכן
-  // דרך המארח: אותו שער הרשאות, ואת הטקסט קורא Flutter (בדיקה 16.12).
-  group('קריאת הלוח דרך המארח (issue #6988)', () {
-    setUp(PluginWebViewPermissionGate.resetSessionDecisionsForTesting);
-
-    Future<Map<String, Object?>> read({
-      required _Asker asker,
-      _FakeRegistry? registry,
-      List<String> manifest = const [pluginClipboardReadPermission],
-      List<String>? events,
-      Future<String?> Function()? readClipboard,
-    }) {
-      return PluginWebViewPermissionGate.readClipboardText(
-        isMainFrame: true,
-        plugin: _plugin(permissions: manifest),
-        registry: registry ?? _FakeRegistry(),
-        askUser: asker.call,
-        returnFocus: () async => events?.add('focus'),
-        readClipboard:
-            readClipboard ??
-            () async {
-              events?.add('read');
-              return 'טקסט בלוח';
-            },
-      );
-    }
-
-    test('אישור איטי — אותה קריאה מקבלת את הטקסט, אחרי החזרת הפוקוס', () async {
-      final events = <String>[];
-      final answer = Completer<bool>();
-      final result = PluginWebViewPermissionGate.readClipboardText(
-        isMainFrame: true,
-        plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
-        registry: _FakeRegistry(),
-        askUser: (plugin, permission) {
-          events.add('ask');
-          return answer.future;
-        },
-        returnFocus: () async => events.add('focus'),
-        readClipboard: () async {
-          events.add('read');
-          return 'טקסט בלוח';
-        },
-      );
-      // המשתמש עדיין קורא את הדיאלוג: עוד אין קריאה מהלוח.
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(events, ['ask']);
-      answer.complete(true);
-      expect(await result, {'ok': true, 'text': 'טקסט בלוח'});
-      expect(events, ['ask', 'focus', 'read']);
-    });
-
-    test('הענקה שמורה — בלי שאלה ובלי הזזת פוקוס', () async {
-      final asker = _Asker(true);
-      final events = <String>[];
-      expect(
-        await read(
-          asker: asker,
-          events: events,
-          registry: _FakeRegistry(
-            grants: const {pluginClipboardReadPermission: true},
-          ),
-        ),
-        {'ok': true, 'text': 'טקסט בלוח'},
-      );
-      expect(asker.asked, isEmpty);
-      expect(events, ['read']);
-    });
-
-    test('"לא עכשיו" — נדחה בלי קריאה, ואין שאלה שנייה באותו סשן', () async {
-      final asker = _Asker(false);
-      final events = <String>[];
-      final registry = _FakeRegistry();
-      for (var i = 0; i < 2; i++) {
-        expect(
-          await read(asker: asker, events: events, registry: registry),
-          {'ok': false},
-        );
-      }
-      expect(asker.asked, hasLength(1));
-      expect(events, isEmpty);
-      expect(registry.written, isEmpty);
-    });
-
-    test('כבויה בידיים או לא הוצהרה — נדחה בלי שאלה ובלי קריאה', () async {
-      final asker = _Asker(true);
-      final events = <String>[];
-      expect(
-        await read(
-          asker: asker,
-          events: events,
-          registry: _FakeRegistry(
-            grants: const {pluginClipboardReadPermission: false},
-          ),
-        ),
-        {'ok': false},
-      );
-      expect(
-        await read(asker: asker, events: events, manifest: const []),
-        {'ok': false},
-      );
-      expect(asker.asked, isEmpty);
-      expect(events, isEmpty);
-    });
-
-    test('כשל בקריאת הלוח נדחה, ואינו זורק', () async {
-      expect(
-        await read(
-          asker: _Asker(true),
-          registry: _FakeRegistry(
-            grants: const {pluginClipboardReadPermission: true},
-          ),
-          readClipboard: () async => throw StateError('clipboard busy'),
-        ),
-        {'ok': false},
-      );
-    });
-
-    // ב-Windows ה-bridge מוזרק גם ל-iframe (pluginScriptsForMainFrameOnly
-    // כבוי), ותוכן צד ג' בתוך התוסף יכול לקרוא ל-handler ישירות.
-    test('iframe — נדחה בלי שאלה ובלי קריאה, גם כשההרשאה ניתנה', () async {
-      for (final grants in [
-        const <String, bool>{},
-        const {pluginClipboardReadPermission: true},
-      ]) {
-        final asker = _Asker(true);
-        var read = false;
-        expect(
-          await PluginWebViewPermissionGate.readClipboardText(
-            isMainFrame: false,
-            plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
-            registry: _FakeRegistry(grants: grants),
-            askUser: asker.call,
-            readClipboard: () async {
-              read = true;
-              return 'סיסמה';
-            },
-          ),
-          {'ok': false},
-        );
-        expect(asker.asked, isEmpty);
-        expect(read, isFalse);
-      }
-    });
-
-    test('לוח בלי טקסט — מחרוזת ריקה, כמו readText() של הדפדפן', () async {
-      expect(
-        await read(
-          asker: _Asker(true),
-          registry: _FakeRegistry(
-            grants: const {pluginClipboardReadPermission: true},
-          ),
-          readClipboard: () async => null,
-        ),
-        {'ok': true, 'text': ''},
-      );
     });
   });
 

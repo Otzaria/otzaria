@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
@@ -54,6 +53,7 @@ class PluginWebViewPermissionGate {
     required PermissionRequest request,
     required PluginRegistryRepository registry,
     PluginPermissionAsker? askUser,
+    bool Function()? isCurrent,
     Future<void> Function()? returnFocus,
   }) async {
     try {
@@ -62,21 +62,16 @@ class PluginWebViewPermissionGate {
         plugin: plugin,
         registry: registry,
         askUser: askUser,
+        isCurrent: isCurrent,
+        returnFocus: returnFocus,
       );
       if (decision.granted) {
-        // פוקוס הוא נוחות: כשל בו לא יהפוך את האישור לדחייה.
-        if (decision.askedUser) await returnFocus?.call().catchError((_) {});
         return PermissionResponse(
           resources: request.resources,
           action: PermissionResponseAction.GRANT,
         );
       }
-      _logDenial(
-        plugin,
-        request.resources.map((r) => r.toValue()).join(', '),
-        request.origin,
-        decision.missingPermission,
-      );
+      _logDenial(plugin, request, decision.missingPermission);
     } catch (e) {
       debugPrint(
         'PluginWebViewPermissionGate: החלטה נכשלה לתוסף '
@@ -89,78 +84,17 @@ class PluginWebViewPermissionGate {
     );
   }
 
-  /// קריאת טקסט מהלוח בשביל `navigator.clipboard.readText()` של דף התוסף,
-  /// אחרי אותה החלטה שמקבלת בקשת `CLIPBOARD_READ` של ה-WebView (issue #6988).
-  ///
-  /// ב-WebView2 הקריאה של הדפדפן מקבלת "" כשהאישור בדיאלוג לקח יותר מ-5
-  /// שניות: Chromium מתיר קריאה רק בתוך 5 שניות מהלחיצה
-  /// (`WebContentsImpl::HasRecentInteraction`) או עם הרשאה שמורה בפרופיל
-  /// (`ChromeContentBrowserClient::IsClipboardPasteAllowed`), וההענקה של
-  /// `PermissionRequested` היא חד-פעמית. כאן הטקסט נקרא ב-Flutter, כך שהקריאה
-  /// שפתחה את הדיאלוג מקבלת אותו בכל זמן אישור.
-  ///
-  /// ב-Windows ה-bridge של flutter_inappwebview מוזרק גם ל-iframe, כך שתוכן
-  /// צד ג' שהתוסף מטמיע יכול לקרוא ל-handler. הוא לא יקרא את הלוח בשם התוסף:
-  /// קריאה שלא מהמסגרת הראשית ([isMainFrame] כפי שה-WebView מדווח) נדחית
-  /// בלי שאלה.
-  ///
-  /// מחזיר `{'ok': true, 'text': …}`, או `{'ok': false}` כשהקריאה לא הותרה או
-  /// נכשלה. אינה זורקת.
-  static Future<Map<String, Object?>> readClipboardText({
-    required bool isMainFrame,
-    required InstalledPlugin plugin,
-    required PluginRegistryRepository registry,
-    PluginPermissionAsker? askUser,
-    Future<void> Function()? returnFocus,
-    Future<String?> Function()? readClipboard,
-  }) async {
-    if (!isMainFrame) {
-      _logDenial(plugin, 'CLIPBOARD_READ', 'iframe', null);
-      return const {'ok': false};
-    }
-    try {
-      final decision = await _decide(
-        resources: [PermissionResourceType.CLIPBOARD_READ],
-        plugin: plugin,
-        registry: registry,
-        askUser: askUser,
-      );
-      if (!decision.granted) {
-        _logDenial(
-          plugin,
-          'CLIPBOARD_READ',
-          'navigator.clipboard.readText',
-          decision.missingPermission,
-        );
-        return const {'ok': false};
-      }
-      if (decision.askedUser) await returnFocus?.call().catchError((_) {});
-      final text = await (readClipboard ?? _readSystemClipboardText)();
-      return {'ok': true, 'text': text ?? ''};
-    } catch (e) {
-      debugPrint(
-        'PluginWebViewPermissionGate: קריאת הלוח נכשלה לתוסף '
-        '${plugin.pluginId}. $e',
-      );
-      return const {'ok': false};
-    }
-  }
-
-  static Future<String?> _readSystemClipboardText() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    return data?.text;
-  }
-
   static Future<_Decision> _decide({
     required List<PermissionResourceType> resources,
     required InstalledPlugin plugin,
     required PluginRegistryRepository registry,
     PluginPermissionAsker? askUser,
+    bool Function()? isCurrent,
+    Future<void> Function()? returnFocus,
   }) async {
     // בקשה בלי משאבים אינה "הכול מותר" אלא בקשה שאין מה לאשר בה.
     if (resources.isEmpty) return const _Decision.denied(null);
 
-    var askedUser = false;
     for (final resource in resources) {
       final permission = requiredPermissionFor(resource);
       if (permission == null) return _Decision.denied(resource.toValue());
@@ -171,13 +105,22 @@ class PluginWebViewPermissionGate {
       if (stored == true) continue;
       if (stored == null &&
           askUser != null &&
-          await _askOnce(plugin, permission, registry, askUser)) {
-        askedUser = true;
+          isCurrent?.call() != false &&
+          await _askOnce(
+            plugin,
+            permission,
+            registry,
+            askUser,
+            isCurrent,
+            returnFocus,
+          ) &&
+          await registry.getPermission(plugin.pluginId, permission) == true &&
+          isCurrent?.call() != false) {
         continue;
       }
       return _Decision.denied(permission);
     }
-    return _Decision.granted(askedUser: askedUser);
+    return const _Decision.granted();
   }
 
   /// שואל פעם אחת בסשן על הרשאת פעולה שטרם הוחלט עליה; אישור נשמר כהענקה.
@@ -186,6 +129,8 @@ class PluginWebViewPermissionGate {
     String permission,
     PluginRegistryRepository registry,
     PluginPermissionAsker askUser,
+    bool Function()? isCurrent,
+    Future<void> Function()? returnFocus,
   ) {
     if (!pluginRuntimePromptPermissions.contains(permission)) {
       return Future.value(false);
@@ -194,7 +139,15 @@ class PluginWebViewPermissionGate {
     if (_declinedThisSession.contains(key)) return Future.value(false);
     final pending = _pendingAsks[key];
     if (pending != null) return pending;
-    final asked = _ask(plugin, permission, key, registry, askUser);
+    final asked = _ask(
+      plugin,
+      permission,
+      key,
+      registry,
+      askUser,
+      isCurrent,
+      returnFocus,
+    );
     _pendingAsks[key] = asked;
     asked.whenComplete(() => _pendingAsks.remove(key)).ignore();
     return asked;
@@ -206,12 +159,22 @@ class PluginWebViewPermissionGate {
     String key,
     PluginRegistryRepository registry,
     PluginPermissionAsker askUser,
+    bool Function()? isCurrent,
+    Future<void> Function()? returnFocus,
   ) async {
-    if (!await askUser(plugin, permission)) {
+    final approved = await askUser(plugin, permission);
+    if (isCurrent?.call() == false) return false;
+    if (!approved) {
       _declinedThisSession.add(key);
       return false;
     }
-    await registry.setPermission(plugin.pluginId, permission, true);
+    if (!await registry.grantPromptedPermission(
+      plugin,
+      permission,
+      isCurrent: isCurrent,
+    )) {
+      return false;
+    }
     // כמו הענקה ממסך ההרשאות: מטמון ההרשאות מתרענן והתוסף מקבל את הרשימה.
     final dispatcher = PluginRuntimeDispatcher.instance
       ..invalidatePlugin(plugin.pluginId);
@@ -226,6 +189,10 @@ class PluginWebViewPermissionGate {
           )
           .catchError((Object _) {}),
     );
+    // רק המופע שהציג את הדיאלוג מחזיר אליו את הפוקוס.
+    if (isCurrent?.call() != false) {
+      await returnFocus?.call().catchError((_) {});
+    }
     return true;
   }
 
@@ -249,14 +216,15 @@ class PluginWebViewPermissionGate {
 
   static void _logDenial(
     InstalledPlugin plugin,
-    String resources,
-    Object source,
+    PermissionRequest request,
     String? missing,
   ) {
+    final resources = request.resources.map((r) => r.toValue()).join(', ');
     final reason = missing == null
         ? 'היכולת אינה נפתחת לתוספים'
         : 'חסרה ההרשאה $missing';
-    final message = 'בקשת הרשאת WebView נדחתה [$resources] מ-$source: $reason';
+    final message =
+        'בקשת הרשאת WebView נדחתה [$resources] מ-${request.origin}: $reason';
     debugPrint('PluginWebViewPermissionGate [${plugin.pluginId}]: $message');
     // fire-and-forget, כמו כל כתיבה ללוג הריצה.
     unawaited(
@@ -271,14 +239,7 @@ class _Decision {
   /// ההרשאה שחסרה, או `null` כשהיכולת עצמה אינה ממופה.
   final String? missingPermission;
 
-  /// ההענקה ניתנה עכשיו בדיאלוג, ולא מהחלטה שמורה.
-  final bool askedUser;
+  const _Decision.granted() : granted = true, missingPermission = null;
 
-  const _Decision.granted({required this.askedUser})
-    : granted = true,
-      missingPermission = null;
-
-  const _Decision.denied(this.missingPermission)
-    : granted = false,
-      askedUser = false;
+  const _Decision.denied(this.missingPermission) : granted = false;
 }
