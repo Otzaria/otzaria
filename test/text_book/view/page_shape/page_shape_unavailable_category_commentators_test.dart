@@ -124,6 +124,8 @@ void main() {
     final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
     final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
     final tabs = StubTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final openSettings = ValueNotifier<int>(0);
+    addTearDown(openSettings.dispose);
     final navigation = StubNavigationBloc(
       const NavigationState(currentScreen: Screen.reading),
     );
@@ -152,6 +154,7 @@ void main() {
             body: PageShapeScreen(
               openBookCallback: (_) {},
               tab: tab,
+              openSettingsNotifier: openSettings,
               defaultsLoader: (book, available) async => (
                 commentators: Map<String, String?>.of(_evenHaezerDefaults),
                 visibility: const <String, bool>{},
@@ -193,6 +196,68 @@ void main() {
         reason: column,
       );
     }
+
+    // ההחלפה היא לתצוגה בלבד: כל שמירה מאבן העזר כותבת לקטגוריה את המפרשים
+    // של או"ח בטורים שהמשתמש לא החליף.
+    void expectSavedChoice(
+      String step, {
+      Map<String, String> changed = const {},
+    }) {
+      final saved = PageShapeSettingsManager.loadConfiguration(
+        _orachChaim,
+        heCategories: _category,
+      );
+      for (final column in ['left', 'bottom', 'bottomRight']) {
+        expect(
+          decodePageShapeCommentatorsSelection(saved?[column]),
+          [changed[column] ?? _orachChaimChoice[column]],
+          reason: '$step: $column',
+        );
+      }
+    }
+
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    // הבחירה של או"ח נכתבת שוב לקטגוריה, כדי שכל שלב ייבדק בנפרד.
+    Future<void> chooseInOrachChaimAgain() async {
+      await tester.runAsync(
+        () => PageShapeSettingsManager.saveConfiguration(
+          _orachChaim,
+          _orachChaimChoice,
+          saveToCategory: _category,
+        ),
+      );
+      await settle();
+    }
+
+    // חלונית ההגדרות: הסתרת טור אינה משנה את המפרשים השמורים.
+    openSettings.value++;
+    await settle();
+    await tester.tap(find.byTooltip('הסתר טור').first);
+    await settle();
+    expectSavedChoice('settings panel');
+
+    // בחירה חוזרת ב"צורת הדף" מחזירה את הטור שהוסתר (#3262).
+    await chooseInOrachChaimAgain();
+    (tester.state(find.byType(PageShapeScreen)) as PageShapeColumnsControl)
+        .showHiddenColumns();
+    await settle();
+    expectSavedChoice('showHiddenColumns');
+
+    // החלפת מפרש בטור אחד משנה רק אותו.
+    await chooseInOrachChaimAgain();
+    tester
+        .widget<SimpleTextViewer>(viewerFor('חלקת מחוקק'))
+        .onSwitchCommentator!('בית שמואל');
+    await settle();
+    expectSavedChoice('switch left', changed: {'left': 'בית שמואל'});
   });
 }
 
