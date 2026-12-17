@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
+import 'package:otzaria/models/links.dart';
 
 // #4394, הערה ב של Bshlomecha על PR #7346 (16.12): כתב מרובע לצד כתב
 // המקורות — "העיקרון המנחה צריך להיות בזוגות מקבילים":
@@ -42,8 +43,9 @@ const _parallel = [
     'שפתי כהן על שולחן ערוך חושן משפט',
     'מאירת עיניים על שולחן ערוך חושן משפט',
   ),
-  // טור: בית יוסף ודרכי משה — שניהם על הטור, של המחבר ושל הרמ"א.
-  ('בית יוסף', 'דרכי משה'),
+  // טור: בית יוסף וב"ח — "זוג מקביל, כמו מג"א וט"ז" (Bshlomecha על PR
+  // #7669, 17.12).
+  ('בית יוסף', 'ב"ח'),
 ];
 
 /// כל המפרשים שיש להם ציונים בשו"ע ובטור (ספריה v42).
@@ -135,5 +137,57 @@ void main() {
     for (final title in sources) {
       expect(_variantOf(title).square, isFalse, reason: _describe(title));
     }
+  });
+
+  // Bshlomecha על PR #7669 (17.12): "ב"י וב"ח אמורים להיות זוג מקביל, כמו
+  // מג"א וט"ז. לא יתכן שהב"ח יקבל סוגריים מסולסלים. ואדרבה - דרכי משה אמור
+  // להיות בהדרגה למטה מב"י [אמנם לא קומה אחריו, אבל חצי..], ומתאים לו
+  // מקורות."
+  group('טור: ב"י וב"ח זוג מקביל, ודרכי משה חצי קומה מתחת לב"י', () {
+    test('ב"י בכתב מרובע וב"ח במקורות, כמו מג"א וט"ז', () {
+      expect(
+        _variantOf('בית יוסף').square,
+        isTrue,
+        reason: _describe('בית יוסף'),
+      );
+      expect(_variantOf('ב"ח').square, isFalse, reason: _describe('ב"ח'));
+      expect(
+        _variantOf('ב"ח').tier,
+        _variantOf('בית יוסף').tier,
+        reason: '${_describe('בית יוסף')} / ${_describe('ב"ח')}',
+      );
+    });
+
+    test('ב"ח לעולם אינו בסוגריים מסולסלים — גם לא בראש הקטע במפרש', () {
+      expect(
+        _variantOf('ב"ח').delimiter,
+        isNot(LinkAnchorDelimiter.braces),
+        reason: _describe('ב"ח'),
+      );
+      final bach = Link(
+        heRef: 'ב"ח, אורח חיים, א, א',
+        index1: 1,
+        path2: 'ב"ח',
+        index2: 1,
+        connectionType: 'commentary',
+        anchorStart: 4,
+        anchorLabel: 'א',
+      );
+      expect(anchorMarkerText(bach), isNot(contains('{')));
+      final head = markCommentaryHeadLetter('{א} <b>ומ"ש</b>. כתב', bach);
+      expect(head, contains('data-marker="[א]"'));
+    });
+
+    test('דרכי משה במקורות, באותה קומה של ב"י — והב"י בולט ממנו בכתב '
+        'המרובע', () {
+      final by = _variantOf('בית יוסף');
+      final dm = _variantOf('דרכי משה');
+      final reason = '${_describe('בית יוסף')} / ${_describe('דרכי משה')}';
+      expect(dm.square, isFalse, reason: reason);
+      expect(dm.tier, by.tier, reason: reason);
+      expect(by.square, isTrue, reason: reason);
+      // ודרכי משה אינו נראה כב"ח, שנפגש איתו באותה שורה.
+      expect(dm.delimiter, isNot(_variantOf('ב"ח').delimiter), reason: reason);
+    });
   });
 }
