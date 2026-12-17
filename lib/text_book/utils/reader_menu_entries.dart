@@ -163,6 +163,7 @@ class ReaderMenuSelection {
 
 /// שורת האייקונים של הטקסט הראשי; שיתוף מוצג כש-[onShare] ניתן (מובייל).
 /// [selectedText] מועתק כפי שהוצג; [sourceSelectedText] משמש להדגשה במקור.
+/// [onCopyWithLink] — "העתק עם קישור" בתת-התפריט "קישור" (#7632).
 AppContextMenuEntry buildTextBookActionsRow({
   required BuildContext context,
   required ReaderMenuSelection selection,
@@ -175,6 +176,7 @@ AppContextMenuEntry buildTextBookActionsRow({
   required VoidCallback onAddNote,
   BookProtection protection = BookProtection.none,
   VoidCallback? onShare,
+  Future<void> Function(String link)? onCopyWithLink,
 }) {
   final bookId = book.id;
   return buildReaderActionsRow(
@@ -194,6 +196,7 @@ AppContextMenuEntry buildTextBookActionsRow({
             selectedText: sourceSelectedText,
             markSelection: markSelection,
             protection: () async => protection,
+            onCopyWithLink: onCopyWithLink,
           ),
   );
 }

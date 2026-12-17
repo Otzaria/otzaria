@@ -23,6 +23,8 @@ IconData _iconFor(DirectLinkKind kind) => switch (kind) {
 /// [AppContextMenuSubAction] עם האייקון של סוג הקישור וקריאה ל-
 /// [copyLinkToClipboard].
 /// [protection] — הגבלת המו"ל של הספר: הטקסט שבקישור עם הדגשה מוגבל כמו העתקה.
+/// [onCopyWithLink] — "העתק עם קישור" (#7632): מעתיק את הטקסט המסומן יחד עם
+/// הקישור למקטע שהוא מקבל; מוצג רק כשיש טקסט מסומן.
 List<AppContextMenuSubAction> buildDirectLinkSubmenuActions({
   required int bookId,
   BookSource source = BookSource.official,
@@ -30,6 +32,7 @@ List<AppContextMenuSubAction> buildDirectLinkSubmenuActions({
   required String? selectedText,
   TextMarkSelection? markSelection,
   Future<BookProtection> Function()? protection,
+  Future<void> Function(String link)? onCopyWithLink,
 }) {
   final entries = buildDirectLinkSubmenuEntries(
     bookId: bookId,
@@ -77,6 +80,15 @@ List<AppContextMenuSubAction> buildDirectLinkSubmenuActions({
                 },
         ),
       )
+      .followedBy([
+        if (onCopyWithLink != null && selectedText?.trim().isNotEmpty == true)
+          AppContextMenuSubAction(
+            label: 'העתק עם קישור',
+            icon: OtzariaIcons.link_copy_24_regular,
+            onTap: () =>
+                onCopyWithLink(buildSectionLink(bookId, index, source: source)),
+          ),
+      ])
       .toList();
 }
 

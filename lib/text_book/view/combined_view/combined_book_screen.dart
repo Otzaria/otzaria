@@ -1842,6 +1842,8 @@ class _CombinedViewState extends State<CombinedView> {
         ),
         protection: state.protection,
         onCopy: () => _copyFormattedText(selectedText),
+        onCopyWithLink: (link) =>
+            _copyFormattedText(selectedText, false, null, false, link),
         onAddNote: () => _showNoteEditor(
           selectedText,
           _currentSelectedIndex.value ?? paragraphIndex,
@@ -2081,6 +2083,7 @@ class _CombinedViewState extends State<CombinedView> {
     bool removeNikud = false,
     TextDisplayProfile? profile,
     bool plainTextOnly = false,
+    String? link,
   ]) async {
     final plainText = capturedText ?? _savedSelectedText.value;
 
@@ -2146,6 +2149,7 @@ class _CombinedViewState extends State<CombinedView> {
         copyTarget: TextTarget.body,
         source: _sourceSelection,
         plainTextOnly: plainTextOnly,
+        link: link,
       );
     } catch (e) {
       if (mounted) {

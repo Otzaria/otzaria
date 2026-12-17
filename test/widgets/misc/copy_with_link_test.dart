@@ -55,7 +55,8 @@ void main() {
           onCopyWithLink: (link) async => copied = link,
         );
         expect(labels(actions).last, 'העתק עם קישור');
-        await actions.last.onTap!();
+        actions.last.onTap!();
+        await Future<void>.delayed(Duration.zero);
         expect(copied, buildSectionLink(12, 4));
       },
     );
