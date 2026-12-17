@@ -240,6 +240,7 @@ ReaderLineSpec buildReaderLineSpec(int lineIndex, ReaderLineContext ctx) {
           end: lineIndex == range.endLine ? range.endOffset : null,
         )
       : null;
+  final square = utils.squareBracketCarry(ctx.lines)[lineIndex];
   final settings = RenderSettings.fromProfile(
     ctx.profile,
     searchText: !main
@@ -274,6 +275,8 @@ ReaderLineSpec buildReaderLineSpec(int lineIndex, ReaderLineContext ctx) {
     fontFamily: ctx.fontFamily,
     fontWeight: ctx.fontWeight,
     lineHeight: ctx.lineHeight,
+    squareDepthAtStart: square?.depthAtStart ?? 0,
+    squareContinues: square?.continues ?? false,
   );
   return ReaderLineSpec(
     lineIndex: lineIndex,

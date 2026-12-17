@@ -187,6 +187,11 @@ class RenderSettings {
   final String? previousLineText;
   final String? nextLineText;
 
+  /// סוגריים מרובעים שנפתחו בשורה קודמת ונמשכים אל השורה הזו, ושנסגרים
+  /// בשורה מאוחרת יותר (`squareBracketCarry`). בשורה שעומדת לעצמה — 0 ו-false.
+  final int squareDepthAtStart;
+  final bool squareContinues;
+
   const RenderSettings({
     this.removeNikud = false,
     this.removePunctuation = false,
@@ -217,6 +222,8 @@ class RenderSettings {
     this.partialWordHighlight = false,
     this.previousLineText,
     this.nextLineText,
+    this.squareDepthAtStart = 0,
+    this.squareContinues = false,
   });
 
   /// הגדרות רינדור מפרופיל תצוגה פתור — המסלול המועדף לכל צרכן חדש.
@@ -245,6 +252,8 @@ class RenderSettings {
     bool partialWordHighlight = false,
     String? previousLineText,
     String? nextLineText,
+    int squareDepthAtStart = 0,
+    bool squareContinues = false,
   }) {
     return RenderSettings(
       removeNikud: profile.removeNikud,
@@ -276,6 +285,8 @@ class RenderSettings {
       partialWordHighlight: partialWordHighlight,
       previousLineText: previousLineText,
       nextLineText: nextLineText,
+      squareDepthAtStart: squareDepthAtStart,
+      squareContinues: squareContinues,
     );
   }
 
@@ -298,6 +309,8 @@ class RenderSettings {
     lineHeight: lineHeight,
     enableInlineLinks: enableInlineLinks,
     formatParentheses: formatParentheses,
+    squareDepthAtStart: squareDepthAtStart,
+    squareContinues: squareContinues,
     justifyText: justifyText,
   );
 
@@ -333,6 +346,8 @@ class RenderSettings {
     bool? partialWordHighlight,
     String? previousLineText,
     String? nextLineText,
+    int? squareDepthAtStart,
+    bool? squareContinues,
   }) {
     return RenderSettings(
       removeNikud: removeNikud ?? this.removeNikud,
@@ -368,6 +383,8 @@ class RenderSettings {
       partialWordHighlight: partialWordHighlight ?? this.partialWordHighlight,
       previousLineText: previousLineText ?? this.previousLineText,
       nextLineText: nextLineText ?? this.nextLineText,
+      squareDepthAtStart: squareDepthAtStart ?? this.squareDepthAtStart,
+      squareContinues: squareContinues ?? this.squareContinues,
     );
   }
 
@@ -403,7 +420,9 @@ class RenderSettings {
         highlightYellowBackground == other.highlightYellowBackground &&
         partialWordHighlight == other.partialWordHighlight &&
         previousLineText == other.previousLineText &&
-        nextLineText == other.nextLineText;
+        nextLineText == other.nextLineText &&
+        squareDepthAtStart == other.squareDepthAtStart &&
+        squareContinues == other.squareContinues;
   }
 
   @override
@@ -438,6 +457,8 @@ class RenderSettings {
       partialWordHighlight,
       previousLineText,
       nextLineText,
+      squareDepthAtStart,
+      squareContinues,
     ]);
   }
 }
