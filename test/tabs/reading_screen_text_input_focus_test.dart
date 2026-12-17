@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/tabs/view/active_pane_marker.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -785,6 +786,50 @@ void main() {
         isNot(isA<FocusScopeNode>()),
       );
     });
+  });
+
+  // issue #7323: ב-Windows, טאב תוסף שמוסתר משאיר את הפוקוס הנייטיבי על חלון
+  // ה-WebView המוסתר; התצוגה מדווחת על איבוד פוקוס והפוקוס של Flutter חונה
+  // בשורש. רק בקשת פוקוס מתוך תוכן הטאב מחזירה את הפוקוס לחלון Flutter (דרך
+  // requestViewFocusChange). בתצוגה רגילה זה קורה, בצורת הדף לא — והמקשים
+  // (Ctrl+Shift+Tab) הולכים לאיבוד עד לחיצה.
+  group('טאב שמופעל אחרי שהתצוגה איבדה פוקוס (issue #7323)', () {
+    for (final pageShape in [false, true]) {
+      testWidgets(
+        '${pageShape ? 'צורת הדף' : 'תצוגה רגילה'}: '
+        'התוכן ממוקד בלי לחיצה',
+        (tester) async {
+          await pumpReadingScreen(
+            tester,
+            tabCount: 2,
+            openSearch: false,
+            pageShapeTabs: {if (pageShape) 1},
+          );
+          tester.binding.handleViewFocusChanged(
+            ViewFocusEvent(
+              viewId: tester.view.viewId,
+              state: ViewFocusState.unfocused,
+              direction: ViewFocusDirection.undefined,
+            ),
+          );
+          await tester.pump();
+          expect(FocusManager.instance.primaryFocus, isA<FocusScopeNode>());
+
+          await showTab(tester, 1);
+          await tester.pump();
+
+          final primary = FocusManager.instance.primaryFocus;
+          expect(primary, isNot(isA<FocusScopeNode>()), reason: '$primary');
+          final marker = primary?.context
+              ?.findAncestorWidgetOfExactType<ActivePaneMarker>();
+          expect(marker?.pane, same(tabs[1]), reason: '$primary');
+          if (pageShape) {
+            expect(primary?.debugLabel, 'PageShapeContentFocus');
+          }
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
   });
 }
 
