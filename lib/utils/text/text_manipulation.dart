@@ -2361,65 +2361,49 @@ String formatTextWithParentheses(String text) {
   return result.toString();
 }
 
-/// גודל הטקסט שבסוגריים מרובעים ביחס לסובב: חצי הפער של העגולים (5/6), ולא
-/// יותר. עגולים הם לרוב מראה מקום, ומרובעים הערה תוכנית, ולכן בידולם עדין.
+/// גודל הטקסט שבסוגריים מרובעים ביחס לסובב: חצי הפער של העגולים (5/6).
+/// עגולים הם לרוב מראה מקום, ומרובעים הערה תוכנית, ולכן בידולם עדין.
 const double kSquareBracketFontScale = 11 / 12;
 
-final String _squareOpen =
+final String _squareSpanOpen =
     '<span style="font-size: ${kSquareBracketFontScale.toStringAsFixed(4)}em">';
-const String _squareClose = '</span>';
 
-/// תוכן `<small>` שבתוך מרובעים מוגדל בחזרה ביחס המרובעים, כדי שעגולים שבתוכם
-/// יהיו כשאר העגולים (5/6 מן הסובב). span ולא style על ה-small: בקריאה הרציפה
-/// ה-style של small נמדד מן הגודל המוקטן.
-final String _inSquareSmallInner =
-    '<span style="font-size: ${(1 / kSquareBracketFontScale).toStringAsFixed(4)}em">';
-
-final RegExp _smallOpenOrClose = RegExp(
-  r'<small\b[^>]*>|</small\s*>|</?(?:p|div|li)(?=[\s/>])[^>]*>',
+/// תג שמסיים פסקה בתוך השורה: הזיווג אינו עובר אותו.
+final RegExp _squareParagraphTag = RegExp(
+  r'<(?:br|hr|/?(?:p|div|li|ul|ol|h[1-6]|blockquote|table|tr|td|th|pre))'
+  r'(?=[\s/>])',
   caseSensitive: false,
 );
-final RegExp _smallTag = RegExp(r'<(/?)small(?=[\s/>])', caseSensitive: false);
-
-/// מעבר פסקה בתוך שורה: `<br>`, ופתיחה או סגירה של `p`/`div`/`li`.
-final RegExp _paragraphBreak = RegExp(
-  r'<(?:br\b|/?(?:p|div|li)(?=[\s/>]))',
+final RegExp _squareSmallTag = RegExp(
+  r'<(/?)small(?=[\s/>])',
   caseSensitive: false,
 );
 
-/// כותרת: הזיווג של סוגריים מרובעים אינו עובר אותה.
-final RegExp _headingTag = RegExp(r'</?h[1-6](?=[\s/>])', caseSensitive: false);
+/// סוגר מרובע כישות HTML: `&#91;` · `&#x5B;` · `&lsqb;` · `&lbrack;`, וכנגדם.
+final RegExp _squareEntity = RegExp(
+  r'&(?:#0*(9[13]);|#[xX]0*(5[bBdD]);|(l|r)(?:sqb|brack);)',
+);
 
-/// המצב של סוגריים מרובעים בתחילת שורה ובסופה, כשהזיווג עובר בין שורות.
-/// [depthAtStart] — כמה סוגרים פתוחים נמשכים אל השורה מן השורות שלפניה.
-/// [continues] — הסוגר שנשאר פתוח בסוף השורה נסגר בשורה מאוחרת יותר (לפני
-/// כותרת), ולכן ההקטנה נמשכת עד סוף השורה ולא רק עד סוף פסקתו.
-typedef SquareBracketCarry = ({int depthAtStart, bool continues});
-
-/// סורק שורה אחת: הקטעים שיוקטנו, העומק בסופה, והאם סוגר שנמשך אליה נסגר בה.
-({List<(int, int)> ranges, int endDepth, bool carryClosed}) _scanSquareBrackets(
-  String text, {
-  int depthAtStart = 0,
-  bool continues = false,
-}) {
-  final ranges = <(int, int)>[];
-  final breaks = <int>[];
-  var depth = depthAtStart;
-  var open = depthAtStart > 0 ? 0 : -1;
+/// מקטין מעט טקסט בסוגריים מרובעים, עם הסוגריים. רץ אחרי
+/// [formatTextWithParentheses], על שורה אחת:
+/// 1. הזיווג בתוך פסקה אחת בלבד (`<br>`, `p`, `div`, כותרת וכדומה מפסיקים
+///    אותו). סוגר שאין לו זוג באותה פסקה — אינו מקטין דבר.
+/// 2. מחסנית: מרובעים שבתוך מרובעים הם חלק מן החיצוניים, וההקטנה מסתיימת
+///    בסוגר החיצוני, גם כשיש ביניהם עגולים.
+/// 3. ההקטנה נכנסת רק בתוך צומתי טקסט: תגים קיימים, ערכי מאפיינים וציוני
+///    מפרש (`link-anchor`) נשארים כמות שהם, וה-HTML נשאר תקין.
+/// 4. טקסט שבתוך `<small>` (עגולים) אינו מוקטן שוב.
+String formatTextWithSquareBrackets(String text) {
+  if (!text.contains('[') && !text.contains('&')) return text;
+  final runs = <(int, int)>[]; // צומתי טקסט שמחוץ ל-small
+  final pairs = <(int, int)>[];
+  final opens = <int>[];
   var small = 0;
-  // עומק ה-small בפתיחת המרובעים: סוגר בעומק אחר הוא בתוך עגולים, ואינו סוגר.
-  var openSmall = 0;
-  var carryClosed = false;
-  // סוגר שאין לו זוג: ההקטנה עד סוף פסקתו, ולא אחריה.
-  void unmatched(int limit) {
-    var end = limit;
-    for (final b in breaks) {
-      if (b > open) {
-        end = min(b, limit);
-        break;
-      }
-    }
-    ranges.add((open, end));
+  var runStart = -1;
+  void endRun(int at) {
+    if (runStart == -1) return;
+    if (small == 0) runs.add((runStart, at));
+    runStart = -1;
   }
 
   var i = 0;
@@ -2428,147 +2412,81 @@ typedef SquareBracketCarry = ({int depthAtStart, bool continues});
     if (char == 0x3C) {
       final tagEnd = _htmlTagEnd(text, i);
       if (tagEnd != -1) {
+        endRun(i);
         final anchorEnd = _linkAnchorElementEnd(text, i, tagEnd);
-        if (_headingTag.matchAsPrefix(text, i) != null) {
-          if (depth > 0) unmatched(i);
-          depth = 0;
-        } else if (_paragraphBreak.matchAsPrefix(text, i) != null) {
-          breaks.add(i);
-        }
-        final tag = _smallTag.matchAsPrefix(text, i);
-        if (tag != null && text.codeUnitAt(tagEnd - 1) != 0x2F) {
-          small = tag.group(1)!.isEmpty ? small + 1 : max(0, small - 1);
+        if (anchorEnd == -1) {
+          if (_squareParagraphTag.matchAsPrefix(text, i) != null) {
+            opens.clear();
+          }
+          final tag = _squareSmallTag.matchAsPrefix(text, i);
+          if (tag != null && text.codeUnitAt(tagEnd - 1) != 0x2F) {
+            small = tag.group(1)!.isEmpty ? small + 1 : max(0, small - 1);
+          }
         }
         i = anchorEnd == -1 ? tagEnd + 1 : anchorEnd;
         continue;
       }
-    } else if (char == 0x5B && (small == 0 || depth > 0)) {
-      if (depth++ == 0) {
-        open = i;
-        openSmall = small;
-      }
-    } else if (char == 0x5D && depth > 0 && small == openSmall) {
-      if (--depth == 0) {
-        ranges.add((open, i + 1));
-        if (depthAtStart > 0) carryClosed = true;
+    }
+    if (runStart == -1) runStart = i;
+    var length = 1;
+    bool? opening;
+    if (char == 0x5B) {
+      opening = true;
+    } else if (char == 0x5D) {
+      opening = false;
+    } else if (char == 0x26) {
+      final entity = _squareEntity.matchAsPrefix(text, i);
+      if (entity != null) {
+        length = entity.end - i;
+        opening =
+            entity.group(1) == '91' ||
+            (entity.group(2)?.toLowerCase() == '5b') ||
+            entity.group(3) == 'l';
       }
     }
-    i++;
+    if (opening == true) {
+      opens.add(i);
+    } else if (opening == false && opens.isNotEmpty) {
+      pairs.add((opens.removeLast(), i + length));
+    }
+    i += length;
   }
-  if (depth > 0) {
-    if (continues) {
-      ranges.add((open, text.length));
+  endRun(text.length);
+  if (pairs.isEmpty) return text;
+
+  // זוגות שבתוך זוג אחר נבלעים בו; הסוגר החיצוני קובע את הגבול.
+  pairs.sort((a, b) => a.$1.compareTo(b.$1));
+  final ranges = <(int, int)>[];
+  for (final pair in pairs) {
+    if (ranges.isNotEmpty && pair.$1 < ranges.last.$2) {
+      ranges.last = (ranges.last.$1, max(ranges.last.$2, pair.$2));
     } else {
-      unmatched(text.length);
+      ranges.add(pair);
     }
   }
-  return (ranges: ranges, endDepth: depth, carryClosed: carryClosed);
-}
-
-final Expando<Map<int, SquareBracketCarry>> _squareCarryCache = Expando();
-
-/// לכל שורה שהזיווג עובר דרכה: [SquareBracketCarry]. שורה שאינה ברשימה —
-/// עומדת לעצמה. סוגר שנמצא לו זוג בשורה מאוחרת יותר, ואין ביניהם כותרת,
-/// מקטין עד הזוג; סוגר שלא נמצא לו זוג — עד סוף פסקתו בלבד. נמדד פעם אחת
-/// לכל רשימת שורות.
-Map<int, SquareBracketCarry> squareBracketCarry(List<String> lines) =>
-    _squareCarryCache[lines] ??= _computeSquareBracketCarry(lines);
-
-Map<int, SquareBracketCarry> _computeSquareBracketCarry(List<String> lines) {
-  final out = <int, SquareBracketCarry>{};
-  final chain = <(int, int)>[]; // (שורה, העומק בתחילתה) — עד שהזוג יימצא
-  var depth = 0;
-  var start = -1;
-  for (var i = 0; i < lines.length; i++) {
-    final line = lines[i];
-    if (_headingTag.hasMatch(line)) {
-      chain.clear();
-      depth = 0;
-      start = -1;
-      continue;
-    }
-    final hasOpen = line.contains('[');
-    if (depth == 0 && !hasOpen) continue;
-    if (depth > 0 && !hasOpen && !line.contains(']')) {
-      chain.add((i, depth));
-      continue;
-    }
-    final text = line.contains('(') ? formatTextWithParentheses(line) : line;
-    final scan = _scanSquareBrackets(
-      text,
-      depthAtStart: depth,
-      continues: true,
-    );
-    final carried = depth > 0;
-    if (carried) chain.add((i, depth));
-    if (scan.carryClosed && start >= 0) {
-      // הזוג נמצא: השורה שבה נפתח נמשכת עד סופה, וכל השורות עד הזוג בתוכו.
-      final head = out[start];
-      out[start] = (depthAtStart: head?.depthAtStart ?? 0, continues: true);
-      for (final (line, d) in chain) {
-        out[line] = (depthAtStart: d, continues: line != i);
-      }
-    }
-    if (scan.endDepth > 0 && (!carried || scan.carryClosed)) {
-      // סוגר חדש שנשאר פתוח בסוף השורה: שרשרת חדשה מתחילה כאן.
-      start = i;
-      chain.clear();
-    } else if (scan.endDepth == 0) {
-      start = -1;
-      chain.clear();
-    }
-    depth = scan.endDepth;
-  }
-  return out;
-}
-
-/// מקטין מעט טקסט בסוגריים מרובעים, עם הסוגריים. רץ אחרי
-/// [formatTextWithParentheses]:
-/// 1. ההקטנה עד הסוגר הנגדי, גם בפסקה מאוחרת יותר, ובלבד שאין ביניהם כותרת;
-///    מרובעים שבתוך מרובעים הם חלק מן החיצוניים.
-/// 2. סוגר פותח שאין לו זוג: ההקטנה עד סוף פסקתו, ולא אחריה.
-/// 3. עגולים שבתוך מרובעים מוקטנים כמו כל עגולים, ולא יותר.
-/// 4. מרובעים שבתוך `<small>` (עגולים) אינם גדלים ואינם קטנים מהם.
-/// [depthAtStart] ו-[continues] — מ-[squareBracketCarry], כשהזוג בשורה אחרת.
-String formatTextWithSquareBrackets(
-  String text, {
-  int depthAtStart = 0,
-  bool continues = false,
-}) {
-  if (depthAtStart == 0 && !text.contains('[')) return text;
-  final ranges = _scanSquareBrackets(
-    text,
-    depthAtStart: depthAtStart,
-    continues: continues,
-  ).ranges;
-  if (ranges.isEmpty) return text;
 
   final result = StringBuffer();
   var written = 0;
-  for (final (start, end) in ranges) {
-    final inner = text.substring(start, end).replaceAllMapped(
-      _smallOpenOrClose,
-      (match) {
-        final tag = match[0]!;
-        if (!RegExp(r'^</?small', caseSensitive: false).hasMatch(tag)) {
-          // גבול פסקה: העטיפה נסגרת לפניו ונפתחת אחריו, שה-HTML לא ישבר.
-          return '$_squareClose$tag$_squareOpen';
-        }
-        return tag.startsWith('</')
-            ? '$_squareClose$tag'
-            : '$tag$_inSquareSmallInner';
-      },
-    );
-    result
-      ..write(text.substring(written, start))
-      ..write(_squareOpen)
-      ..write(inner)
-      ..write(_squareClose);
-    written = end;
+  var first = 0;
+  for (final (start, end) in runs) {
+    while (first < ranges.length && ranges[first].$2 <= start) {
+      first++;
+    }
+    for (var r = first; r < ranges.length && ranges[r].$1 < end; r++) {
+      final from = max(start, ranges[r].$1);
+      final to = min(end, ranges[r].$2);
+      if (from >= to) continue;
+      result
+        ..write(text.substring(written, from))
+        ..write(_squareSpanOpen)
+        ..write(text.substring(from, to))
+        ..write('</span>');
+      written = to;
+    }
   }
+  if (written == 0) return text;
   result.write(text.substring(written));
-  // פיצול סביב גבול פסקה משאיר עטיפה ריקה בין `</p>` ל-`<p>`.
-  return result.toString().replaceAll('$_squareOpen$_squareClose', '');
+  return result.toString();
 }
 
 final RegExp _whitespaceRun = RegExp(r'\s+');

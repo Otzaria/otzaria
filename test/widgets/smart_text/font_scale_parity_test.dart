@@ -117,16 +117,13 @@ void main() {
   });
 
   group('סוגריים מרובעים', () {
-    // מרובעים מוקטנים ב-kSquareBracketFontScale; עגולים שבתוכם — כשאר העגולים.
-    const html = 'בסיס [מרובע (עגול) עוד] ו(בחוץ) ו(פנים [בתוך] עגולים)';
-    final expectations = {
-      'מרובע': fontSize * kSquareBracketFontScale,
-      '(עגול)': fontSize * kHtmlSmallerFontScale,
-      '(בחוץ)': fontSize * kHtmlSmallerFontScale,
-      '[בתוך]': fontSize * kHtmlSmallerFontScale,
-    };
-
-    testWidgets('אותם גדלים בשלושת המסלולים', (tester) async {
+    // מרובעים מוקטנים ב-kSquareBracketFontScale; עגולים שבתוכם — כשאר העגולים;
+    // ומה שאחרי הסוגר החיצוני — בגודל הבסיס.
+    Future<void> expectSizes(
+      WidgetTester tester,
+      String html,
+      Map<String, double> expectations,
+    ) async {
       for (final MapEntry(key: needle, value: expected)
           in expectations.entries) {
         expect(
@@ -145,6 +142,36 @@ void main() {
           reason: 'קריאה רציפה: $needle',
         );
       }
+    }
+
+    testWidgets('קינון: מה שאחרי הסוגר החיצוני אינו מוקטן', (tester) async {
+      await expectSizes(tester, 'בסיס [מרובע (עגול [פנימי] עוד) סוף] חוץ', {
+        'מרובע': fontSize * kSquareBracketFontScale,
+        'סוף': fontSize * kSquareBracketFontScale,
+        'פנימי': fontSize * kHtmlSmallerFontScale,
+        'חוץ': fontSize,
+      });
+    });
+
+    testWidgets('תג שחוצה את הסוגר: גם ההמשך מוקטן', (tester) async {
+      await expectSizes(tester, '<b>לפני [התחלה</b> המשך] חוץ', {
+        'התחלה': fontSize * kSquareBracketFontScale,
+        'המשך': fontSize * kSquareBracketFontScale,
+        'חוץ': fontSize,
+      });
+    });
+
+    test('הערה מוסתרת אינה סוגרת סוגר גלוי', () {
+      final out = TextRendererService.processText(
+        'א [ב<sup>1</sup><i class="footnote">הערה ]</i> ג ד',
+        settings,
+      );
+      expect(out, isNot(contains('font-size: 0.9167em')));
+      final paired = TextRendererService.processText(
+        'א [ב<sup>1</sup><i class="footnote">הערה</i> ג] ד',
+        settings,
+      );
+      expect(paired, contains('<span style="font-size: 0.9167em"> ג]</span>'));
     });
   });
 
