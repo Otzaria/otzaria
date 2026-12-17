@@ -112,4 +112,28 @@ void main() {
       expect(_variantOf(title).bold, isFalse, reason: _describe(title));
     }
   });
+
+  // ומי בכתב מרובע בזוג: Bshlomecha ב-#4394 (7.12) — "מג"א מרובע, ט"ז רש"י,
+  // וכך בהתאמה בפמ"ג א"א ומ"ז". הט"ז מקביל גם לש"ך ביו"ד, ולכן הש"ך בכתב
+  // מרובע, והסמ"ע שמקביל לו בחו"מ — במקורות.
+  test('מג"א בכתב מרובע וט"ז במקורות, ואשל אברהם כמו מג"א', () {
+    const square = [
+      'מגן אברהם',
+      'אשל אברהם על שולחן ערוך אורח חיים',
+      'שפתי כהן על שולחן ערוך יורה דעה',
+      'שפתי כהן על שולחן ערוך חושן משפט',
+    ];
+    const sources = [
+      'טורי זהב על שולחן ערוך אורח חיים',
+      'טורי זהב על שולחן ערוך יורה דעה',
+      'טורי זהב על שולחן ערוך אבן העזר',
+      'מאירת עיניים על שולחן ערוך חושן משפט',
+    ];
+    for (final title in square) {
+      expect(_variantOf(title).square, isTrue, reason: _describe(title));
+    }
+    for (final title in sources) {
+      expect(_variantOf(title).square, isFalse, reason: _describe(title));
+    }
+  });
 }
