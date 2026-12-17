@@ -1762,6 +1762,7 @@ void main() {
         final database = MyDatabase.withPath(dbPath);
         final repository = SeforimRepository(database);
         final provider = DatabaseLibraryProvider.instance;
+        final previousDataRoot = AppPaths.cachedDataRootPath;
         final previousSliceMs = DatabaseLibraryProvider.catalogTreeSliceMs;
         final previousLibraryPath = Settings.getValue<String>(
           SettingsRepository.keyLibraryPath,
@@ -1775,6 +1776,8 @@ void main() {
 
         try {
           await provider.sqliteProvider.dispose();
+          await UserBooksDatabaseHolder.instance.close();
+          AppPaths.debugOverrideDataRootPath(path.join(tempDir.path, 'data'));
           provider.clearCache();
           await repository.ensureInitialized();
           await Settings.setValue<String>(
@@ -1867,12 +1870,39 @@ void main() {
           DatabaseLibraryProvider.catalogTreeSliceMs = 0;
           var ticks = 0;
           final ticker = Timer.periodic(Duration.zero, (_) => ticks++);
-          final metadata = _TickRecordingMetadata(() => ticks);
+          addTearDown(ticker.cancel);
+          provider.populateUserBooksCategoryForTesting(
+            targetCategory: shemot.category!,
+            dbCategory: migration_models.Category(id: torahId, title: 'אישי'),
+            booksByCategory: const {},
+            categoriesByParent: const {},
+            authorsByBookId: const {},
+            metadata: const {},
+          );
+          final textBook = shemot as TextBook;
+          final routeDuringBuild = Completer<(BookSource?, bool)>();
+          final metadata = _TickRecordingMetadata(
+            () => ticks,
+            onLookup: (title) {
+              if (title != 'בראשית') return;
+              Timer.run(() {
+                final source = provider.resolvedSourceForBook(textBook);
+                routeDuringBuild.complete(
+                  provider
+                      .hasBook(textBook.title, torahId, 'txt')
+                      .then(
+                        (hasBook) => (source, hasBook),
+                      ),
+                );
+              });
+            },
+          );
           final sliced = await provider.buildLibraryCatalog(
             metadata,
             tempDir.path,
           );
           ticker.cancel();
+          expect(await routeDuringBuild.future, (BookSource.official, true));
           expect(shape(sliced), expectedShape);
           expect(await provider.getDatabaseOnlyBookTitles(), expectedTitles);
           // בין כל שני ספרים בעץ עבר סבב של לולאת האירועים.
@@ -1890,6 +1920,29 @@ void main() {
           );
           await provider.buildLibraryCatalog(clearing, tempDir.path);
           expect(await provider.getDatabaseOnlyBookTitles(), expectedTitles);
+
+          final current = BookCompositeKey.create(
+            title: 'ספר מהדור החדש',
+            categoryId: torahId,
+            fileType: 'txt',
+          );
+          final replacement = Completer<void>();
+          final superseded = _TickRecordingMetadata(
+            () => 0,
+            onLookup: (title) {
+              if (title != 'בראשית') return;
+              Timer.run(() {
+                provider.seedCacheForTesting(keys: {current});
+                replacement.complete();
+              });
+            },
+          );
+          await provider.buildLibraryCatalog(superseded, tempDir.path);
+          await replacement.future;
+          expect(
+            await provider.getDatabaseOnlyBookTitles(),
+            {current.toStorageKey()},
+          );
         } finally {
           DatabaseLibraryProvider.catalogTreeSliceMs = previousSliceMs;
           await Settings.setValue<String>(
@@ -1907,6 +1960,8 @@ void main() {
           await provider.sqliteProvider.dispose();
           provider.clearCache();
           database.close();
+          await UserBooksDatabaseHolder.instance.close();
+          AppPaths.debugOverrideDataRootPath(previousDataRoot);
           try {
             await tempDir.delete(recursive: true);
           } catch (_) {}

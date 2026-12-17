@@ -110,7 +110,6 @@ class _AttachedCatalogBuild {
     required this.categoryRows,
     required this.authors,
     required this.metadata,
-    required this.slice,
     this.versionLinks = const [],
   });
 
@@ -121,7 +120,6 @@ class _AttachedCatalogBuild {
   final Map<int, List<String>> authors;
   final Map<String, Map<String, dynamic>> metadata;
   final List<Map<String, dynamic>> versionLinks;
-  final Stopwatch slice;
   final Map<int, List<Map<String, dynamic>>> booksByCategory = {};
   final Map<int?, List<db_models.Category>> categoriesByParent = {};
 
@@ -2372,6 +2370,8 @@ Future<List<Map<String, dynamic>>> _runSelectableVersionKeysInIsolate({
   );
 }
 
+typedef _CatalogKeyCache = ({BookKeySet keys, Map<int, String> paths});
+
 /// Library provider that loads books from the SQLite database.
 class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   /// זמן עבודה רציף מרבי בבניית עץ הקטלוג לפני מסירת חוט ה-UI.
@@ -2389,9 +2389,10 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   }
 
   final SqliteDataProvider _sqliteProvider = SqliteDataProvider.instance;
-  final _cachedKeys = BookKeySet();
-  final Map<int, String> _categoryIdToPath = {};
-  final Map<int, db_models.Category> _categoriesById = {};
+  var _cachedKeys = BookKeySet();
+  SeforimRepository? _cachedKeysRepository;
+  var _categoryIdToPath = <int, String>{};
+  var _categoriesById = <int, db_models.Category>{};
   bool _titlesCached = false;
   int _databaseBookKeysGeneration = 0;
 
@@ -3125,6 +3126,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     Category category,
     Map<String, Map<String, dynamic>> metadata,
     List<String> pdfPaths,
+    _CatalogKeyCache cache,
   ) {
     // Build a map: title → sub-category that contains a TextBook with that title.
     // This lets us place each PDF next to its matching text book.
@@ -3226,15 +3228,14 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       targetCategory.books.add(pdfBook);
       existingPdfTitles.add(title);
       modifiedCategories.add(targetCategory);
-      _cachedKeys.add(
+      cache.keys.add(
         BookCompositeKey.create(
           title: title,
           categoryId: targetCategoryId,
           fileType: 'pdf',
         ),
       );
-      _categoryIdToPath[targetCategoryId] =
-          DatabaseConstants.talmudBavliFolderName;
+      cache.paths[targetCategoryId] = DatabaseConstants.talmudBavliFolderName;
     }
 
     for (final cat in modifiedCategories) {
@@ -3298,15 +3299,16 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   ) async {
     final Map<String, List<Book>> booksByCategory = {};
 
-    if (!_sqliteProvider.isInitialized || _sqliteProvider.repository == null) {
+    final repository = _sqliteProvider.repository;
+    if (repository == null) {
       debugPrint('💾 Database not initialized, returning empty');
       return booksByCategory;
     }
 
     try {
       final bundledTalmud = await _resolveBundledTalmudBavliDirectory();
-      final dbBooks = await _sqliteProvider.repository!.getAllBooks();
-      final categories = await _sqliteProvider.repository!.getAllCategories();
+      final dbBooks = await repository.getAllBooks();
+      final categories = await repository.getAllCategories();
       debugPrint('💾 Database found ${dbBooks.length} books');
 
       // Build category paths and caches
@@ -3337,6 +3339,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       }
 
       // Cache titles for quick lookup
+      _cachedKeysRepository = null;
       _cachedKeys.clear();
       _categoryIdToPath.clear();
       _categoriesById
@@ -3392,6 +3395,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         booksByCategory[categoryName]!.add(book);
       }
 
+      _cachedKeysRepository = repository;
       _titlesCached = true;
       debugPrint(
         '💾 Database loaded ${dbBooks.length} books into ${booksByCategory.length} categories',
@@ -3955,6 +3959,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       _cachedKeys
         ..clear()
         ..addAll(keys);
+      _cachedKeysRepository = repository;
       _categoriesById
         ..clear()
         ..addAll(cache.categories);
@@ -3994,6 +3999,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     Link.clearContentCache();
     BookNotesRepository.instance.clear();
     DivineNamesRepository.instance.clear();
+    _cachedKeysRepository = null;
     _cachedKeys.clear();
     _categoryIdToPath.clear();
     _categoriesById.clear();
@@ -4006,11 +4012,11 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     debugPrint('💾 Database cache cleared');
   }
 
-  void _invalidateDatabaseBookKeys() {
+  void _invalidateDatabaseBookKeys({bool keepTitles = false}) {
     _databaseBookKeysGeneration++;
     _databaseBookKeysInFlight = null;
     _bundledTalmudBavliDirectoryCache = null;
-    _titlesCached = false;
+    if (!keepTitles) _titlesCached = false;
   }
 
   @visibleForTesting
@@ -4023,6 +4029,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     _cachedKeys
       ..clear()
       ..addAll(keys);
+    _cachedKeysRepository = _sqliteProvider.repository;
     _categoryIdToPath
       ..clear()
       ..addAll(categoryIdToPath ?? const {});
@@ -4065,21 +4072,27 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     Map<String, Map<String, dynamic>> metadata,
     String rootPath,
   ) async {
-    if (!_sqliteProvider.isInitialized || _sqliteProvider.repository == null) {
+    final repository = _sqliteProvider.repository;
+    if (repository == null) {
       debugPrint('💾 Database not initialized, returning empty library');
       return Library(categories: []);
     }
 
     debugPrint('💾 Building library catalog from database...');
 
-    // CRITICAL: Clear cache before rebuilding to ensure fresh data
-    _invalidateDatabaseBookKeys();
+    // ברענון אותו מסד, קריאות לספרים בעץ הקיים משתמשות במטמון המלא.
+    final keepSnapshot =
+        _titlesCached && identical(_cachedKeysRepository, repository);
+    _invalidateDatabaseBookKeys(keepTitles: keepSnapshot);
     final keysGeneration = _databaseBookKeysGeneration;
-    _cachedKeys.clear();
-    _categoryIdToPath.clear();
-    _categoriesById.clear();
+    if (!keepSnapshot) {
+      _cachedKeysRepository = null;
+      _cachedKeys.clear();
+      _categoryIdToPath.clear();
+      _categoriesById.clear();
+    }
 
-    final repository = _sqliteProvider.repository!;
+    final dbPath = _sqliteProvider.dbPath;
 
     final bundledTalmud = await _resolveBundledTalmudBavliDirectory();
 
@@ -4088,7 +4101,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     // נצפה *לפני* השליפה: clear() שיקרה במהלכה פוסל את הזריעה.
     final booksCacheGeneration = BooksCache.instance.generation;
     final catalogRows =
-        await sharedOfficialCatalogRows(_sqliteProvider.dbPath) ??
+        await sharedOfficialCatalogRows(dbPath) ??
         readCatalogRows(
           await repository.database.database,
           await repository.database.capabilities,
@@ -4137,9 +4150,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         .map((row) => db_models.Category.fromJson(row))
         .where((cat) => cat.title != 'אודות התוכנה')
         .toList();
-    _categoriesById
-      ..clear()
-      ..addEntries(allCategories.map((cat) => MapEntry(cat.id, cat)));
 
     final categoriesByParent = <int?, List<db_models.Category>>{};
     for (final cat in allCategories) {
@@ -4158,6 +4168,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     debugPrint('💾 Found ${rootCategories.length} root categories');
 
     final tTree = DateTime.now();
+    final cache = (keys: BookKeySet(), paths: <int, String>{});
     int totalCategories = 0;
     for (final rootCategory in rootCategories) {
       final catalogCategory = await _buildCatalogCategoryRecursiveOptimized(
@@ -4167,6 +4178,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         authorsByBookId,
         library,
         metadata,
+        cache,
         slice,
       );
       library.subCategories.add(catalogCategory);
@@ -4184,17 +4196,25 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         talmudBavliCategory,
         metadata,
         bundledTalmud.files,
+        cache,
       );
+    }
+
+    // קוראים בזמן ההפסקות מקבלים את המטמון הקודם עד לפרסום המלא.
+    if (keysGeneration == _databaseBookKeysGeneration &&
+        identical(repository, _sqliteProvider.repository)) {
+      _cachedKeys = cache.keys;
+      _cachedKeysRepository = repository;
+      _categoryIdToPath = cache.paths;
+      _categoriesById = {for (final cat in allCategories) cat.id: cat};
+      _titlesCached = true;
     }
 
     // צירוף ספרים מתיקיות מותאמות אישית מ-user_books.db תחת קטגוריית
     // "ספרים אישיים" באותו עץ.
     await _appendUserBooksToLibrary(library, metadata);
-    await _appendAttachedLibraries(library, metadata, slice);
+    await _appendAttachedLibraries(library, metadata);
     _attachCatalogBookVersions(library);
-
-    // ניקוי או בנייה חדשה בזמן ההמתנות השאירו מפתחות חלקיים.
-    if (keysGeneration == _databaseBookKeysGeneration) _titlesCached = true;
 
     debugPrint(
       '💾 Database catalog built with $totalCategories categories and ${allDbBooks.length} books from DB',
@@ -4275,8 +4295,10 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     Map<int, List<String>> authorsByBookId,
     Category parent,
     Map<String, Map<String, dynamic>> metadata,
+    _CatalogKeyCache cache,
     Stopwatch slice,
   ) async {
+    if (_catalogSliceExpired(slice)) await _yieldCatalogSlice(slice);
     final category = Category(
       title: dbCategory.title,
       description: dbCategory.heDesc ?? '',
@@ -4313,9 +4335,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         categoryId: dbCategory.id,
         fileType: book.fileType,
       );
-      _cachedKeys.add(key);
+      cache.keys.add(key);
       if (book.categoryPath != null && book.categoryPath!.isNotEmpty) {
-        _categoryIdToPath[dbCategory.id] = book.categoryPath!;
+        cache.paths[dbCategory.id] = book.categoryPath!;
       }
     }
 
@@ -4331,6 +4353,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         authorsByBookId,
         category,
         metadata,
+        cache,
         slice,
       );
       category.subCategories.add(subCategory);
@@ -4645,7 +4668,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   Future<void> _appendAttachedLibraries(
     Library library,
     Map<String, Map<String, dynamic>> metadata,
-    Stopwatch slice,
   ) async {
     _attachedCachedKeys.clear();
     _attachedCategoryPaths.clear();
@@ -4666,7 +4688,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       final rows = catalogs[i];
       if (rows == null) continue;
       try {
-        await _addAttachedLibraryToCatalog(
+        _addAttachedLibraryToCatalog(
           library,
           _AttachedCatalogBuild(
             library: attached,
@@ -4676,7 +4698,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
             authors: rows.authors,
             metadata: metadata,
             versionLinks: rows.versionLinks,
-            slice: slice,
           ),
           declaredFolders,
         );
@@ -4755,11 +4776,11 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         debugPrint('⚠️ Could not update attached library $path: $e');
       });
 
-  Future<void> _addAttachedLibraryToCatalog(
+  void _addAttachedLibraryToCatalog(
     Library library,
     _AttachedCatalogBuild build,
     Map<String, Category> declaredFolders,
-  ) async {
+  ) {
     final categories = [
       for (final row in build.categoryRows) db_models.Category.fromJson(row),
     ];
@@ -4834,24 +4855,20 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     for (final root in roots) {
       if (rootTargets == null) {
         final parent = ensureLibraryRoot();
-        parent.subCategories.add(
-          await _buildAttachedCategory(root, parent, build),
-        );
+        parent.subCategories.add(_buildAttachedCategory(root, parent, build));
         continue;
       }
       final existing = rootTargets.find(root.title);
       if (existing == null) {
-        rootTargets.add(
-          await _buildAttachedCategory(root, mergeParent!, build),
-        );
+        rootTargets.add(_buildAttachedCategory(root, mergeParent!, build));
       } else {
-        await _appendAttachedContent(existing, root, build);
+        _appendAttachedContent(existing, root, build);
       }
     }
 
     // ספרים בלי קטגוריה (מסד בלי טבלת קטגוריות) יושבים תחת שם המסד.
     if (looseBooks.isNotEmpty) {
-      await _addAttachedBooks(
+      _addAttachedBooks(
         ensureLibraryRoot(),
         0,
         _sortedByOrder(looseBooks),
@@ -4868,11 +4885,11 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     }
   }
 
-  Future<Category> _buildAttachedCategory(
+  Category _buildAttachedCategory(
     db_models.Category dbCategory,
     Category parent,
     _AttachedCatalogBuild build,
-  ) async {
+  ) {
     final category = Category(
       title: dbCategory.title,
       description: dbCategory.heDesc ?? '',
@@ -4882,16 +4899,16 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       books: [],
       parent: parent,
     );
-    await _appendAttachedContent(category, dbCategory, build);
+    _appendAttachedContent(category, dbCategory, build);
     return category;
   }
 
-  Future<void> _appendAttachedContent(
+  void _appendAttachedContent(
     Category category,
     db_models.Category dbCategory,
     _AttachedCatalogBuild build,
-  ) async {
-    await _addAttachedBooks(
+  ) {
+    _addAttachedBooks(
       category,
       dbCategory.id,
       _sortedByOrder([...?build.booksByCategory[dbCategory.id]]),
@@ -4906,19 +4923,19 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     for (final child in children) {
       final existing = targets.find(child.title);
       if (existing == null) {
-        targets.add(await _buildAttachedCategory(child, category, build));
+        targets.add(_buildAttachedCategory(child, category, build));
       } else {
-        await _appendAttachedContent(existing, child, build);
+        _appendAttachedContent(existing, child, build);
       }
     }
   }
 
-  Future<void> _addAttachedBooks(
+  void _addAttachedBooks(
     Category category,
     int categoryId,
     List<Map<String, dynamic>> rows,
     _AttachedCatalogBuild build,
-  ) async {
+  ) {
     final slug = build.source.slug;
     // כל הספרים כאן באותה קטגוריה — הנתיב מחושב פעם אחת ולא לכל ספר.
     final categoryPathInfo = _categoryPathInfo(category);
@@ -4930,9 +4947,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
             (normalizeVersionTitle(book.title), book is PdfBook): book,
     };
     for (final row in rows) {
-      if (_catalogSliceExpired(build.slice)) {
-        await _yieldCatalogSlice(build.slice);
-      }
       final id = row['id'] as int? ?? 0;
       final book = _convertMinimalBookMapToBook(
         // נתיב הקובץ נפתר מראש יחסית לתיקיית המסד; נתיב אחר אינו נפתח.
