@@ -615,8 +615,10 @@ class GoogleCalendarRepository {
   }
 }
 
-typedef _GoogleEventMapper =
-    CustomEvent? Function(cal.Event event, {int? inheritedColorIndex});
+typedef _GoogleEventMapper = CustomEvent? Function(
+  cal.Event event, {
+  int? inheritedColorIndex,
+});
 
 class _GoogleEventsMerger {
   _GoogleEventsMerger({
