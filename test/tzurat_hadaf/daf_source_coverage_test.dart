@@ -38,9 +38,6 @@ DafSourceCoverage cover(
     ],
 });
 void main() {
-  test('no public asset is implicitly approved', () {
-    expect(approvedDafCoverage, isEmpty);
-  });
   test('missing, duplicate, altered, and extra runs fail closed', () {
     final p = page('a', ['one', 'two']);
     final coverage = cover(

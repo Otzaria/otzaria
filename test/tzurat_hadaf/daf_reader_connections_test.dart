@@ -61,7 +61,6 @@ import 'package:otzaria/tzurat_hadaf/view/daf_highlights.dart';
 
 import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
-import 'package:otzaria/utils/file/native_sha256.dart';
 
 import '../support/search_engine_test_init.dart';
 import 'talmud_daf_test_support.dart';
@@ -595,7 +594,6 @@ void main() {
         DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
         addTearDown(() {
           DafOutputPolicy.debugResolve = null;
-          TalmudDafRepository.debugApprovedCoverage = null;
         });
         TalmudDafRepository? held;
         await t.runAsync(() async {
@@ -607,7 +605,6 @@ void main() {
           );
           held = await TalmudDafRepository.acquire(
             path,
-            decompressor: identityDecompressor,
           );
         });
         addTearDown(() => held?.release());
@@ -697,16 +694,23 @@ void main() {
       writeTestDb(path, {
         'ברכות': ['ב-א', 'ב-ב'],
       });
+      DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
+      addTearDown(() => DafOutputPolicy.debugResolve = null);
       TalmudDafRepository? held;
-      addTearDown(() => TalmudDafRepository.debugApprovedCoverage = null);
       await t.runAsync(() async {
-        await trustTestDb(path);
+        // ב. מכסה את שורות 0–4 של הספר, ו-ב: את 5–9.
+        await trustTestDb(
+          path,
+          source: (page) => page == 'ב-א'
+              ? const DafCoveredSource(7, 'ברכות', 0, 4, 'x')
+              : const DafCoveredSource(7, 'ברכות', 5, 9, 'x'),
+        );
         held = await TalmudDafRepository.acquire(
           path,
-          decompressor: identityDecompressor,
         );
       });
       final book = TextBook(
+        id: 7,
         title: 'ברכות',
         categoryPath: 'תלמוד בבלי/סדר זרעים',
       );
@@ -803,13 +807,19 @@ void main() {
       writeTestDb(path, {
         'ברכות': ['ב-א', 'ב-ב'],
       });
+      DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
+      addTearDown(() => DafOutputPolicy.debugResolve = null);
       TalmudDafRepository? held;
-      addTearDown(() => TalmudDafRepository.debugApprovedCoverage = null);
       await t.runAsync(() async {
-        await trustTestDb(path);
+        // ב. מכסה את שורות 0–4 של הספר, ו-ב: את 5–9.
+        await trustTestDb(
+          path,
+          source: (page) => page == 'ב-א'
+              ? const DafCoveredSource(7, 'ברכות', 0, 4, 'x')
+              : const DafCoveredSource(7, 'ברכות', 5, 9, 'x'),
+        );
         held = await TalmudDafRepository.acquire(
           path,
-          decompressor: identityDecompressor,
         );
       });
       final book = TextBook(
@@ -1026,7 +1036,10 @@ void main() {
 
       await t.pumpWidget(const SizedBox());
       await settle(t);
-      await t.runAsync(() => held!.release());
+      await t.runAsync(() async {
+        await held!.release();
+        await TalmudDafRepository.debugCloseAll();
+      });
       tab.toggleCommentatorsPaneNotifier.dispose();
       dir.deleteSync(recursive: true);
     },
@@ -1053,29 +1066,19 @@ void main() {
           return json;
         },
       );
-      final hash = await t.runAsync(() => sha256OfFileFast(path));
-      TalmudDafRepository.debugApprovedCoverage = {
-        hash!: DafSourceCoverage({
-          for (final MapEntry(key: stem, value: text) in halves.entries)
-            DafSourceCoverage.pageKey('ברכות', stem): [
-              DafCoveredRun(
-                0,
-                0,
-                DafSourceCoverage.textHash(text),
-                source: const DafCoveredSource(103, 'ברכות', 4, 4, 'test'),
-              ),
-            ],
-        }),
-      };
+      await t.runAsync(
+        () => trustTestDb(
+          path,
+          source: (_) => const DafCoveredSource(103, 'ברכות', 4, 4, 'test'),
+        ),
+      );
       DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
       final held = await t.runAsync(
         () => TalmudDafRepository.acquire(
           path,
-          decompressor: identityDecompressor,
         ),
       );
       addTearDown(() {
-        TalmudDafRepository.debugApprovedCoverage = null;
         DafOutputPolicy.debugResolve = null;
       });
       const stored = 'אָלֶף בֵּית גִּימֶל דָּלֶת הֵא וָוו';
@@ -1185,7 +1188,10 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await t.pump(const Duration(milliseconds: 20));
       }
-      await t.runAsync(() => held!.release());
+      await t.runAsync(() async {
+        await held!.release();
+        await TalmudDafRepository.debugCloseAll();
+      });
       dir.deleteSync(recursive: true);
     },
   );

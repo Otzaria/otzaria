@@ -544,13 +544,26 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final profile = widget.textProfile;
     final names = widget.divineNames;
     return (i) async {
-      final page = await _ready.source.load(_ready.pages[i]);
+      final source = _ready.source, ref = _ready.pages[i];
+      final page = await source.load(ref);
       if (_pageNikud[i] == null && mounted) {
         _pageNikud[i] = dafPageHasNikud(page);
         _reportNikud();
       }
       if (profile == null) return page;
-      return prepareDafPageText(page, profile, names: names, token: token);
+      return prepareDafPageText(
+        page,
+        profile,
+        names: names,
+        token: token,
+        apply: source is DafProfiledPages
+            ? (profile, divine) => (source as DafProfiledPages).profiledPage(
+                ref,
+                profile,
+                divine,
+              )
+            : null,
+      );
     };
   }
 

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,14 +13,15 @@ import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
+import 'package:otzaria/tzurat_hadaf/repository/integrated_page_database.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../support/zstd_test_lib.dart';
 import 'integrated_page_test_support.dart';
-import 'talmud_daf_test_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -190,27 +192,100 @@ void main() {
     final source = integratedTestSources.first;
     expect(TalmudDafAvailability.supports(book(source.$1, source.$2)), isFalse);
   });
-  test(
-    'standalone source-free v1 remains readable without embedded integration',
-    () async {
-      final path = '${fixture.directory.path}/legacy.db';
-      writeTestDb(path, {
-        'ברכות': ['ב-א'],
-      });
-      final repository = await TalmudDafRepository.acquire(
-        path,
-        decompressor: identityDecompressor,
+  test('a library without fixed-page tables is unavailable', () async {
+    final path = '${fixture.directory.path}/legacy.db';
+    final db = sqlite3.open(path);
+    db.execute('CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    db.execute('CREATE TABLE book(id INTEGER PRIMARY KEY,title TEXT)');
+    db.close();
+    expect(readIntegratedSourceBooks(path).books, isEmpty);
+    await expectLater(
+      TalmudDafRepository.acquire(path),
+      throwsA(isA<TalmudDafMissingDataException>()),
+    );
+    expect(File(path).existsSync(), isTrue);
+  });
+
+  group('fixed_page_source_book', () {
+    void listSources(Iterable<(int, String)> rows) {
+      fixture.db.execute(
+        'CREATE TABLE fixed_page_source_book(editionId TEXT NOT NULL,bookId INTEGER NOT NULL,PRIMARY KEY(editionId,bookId)) WITHOUT ROWID',
       );
-      try {
-        expect(repository.coverage, isNull);
-        expect(
-          (await repository.load(repository.pages('ברכות').first)).elements,
-          isNotEmpty,
-        );
-      } finally {
-        await repository.release();
+      for (final (bookId, edition) in rows) {
+        fixture.db.execute('INSERT INTO fixed_page_source_book VALUES(?,?)', [
+          edition,
+          bookId,
+        ]);
       }
-      expect(File(path).existsSync(), isTrue);
+    }
+
+    test('both schema variants offer the same books', () async {
+      final scanned = fixture.sourceBooks;
+      expect(scanned, isNotEmpty);
+      listSources([for (final (id, _) in scanned) (id, 'rambam')]);
+      expect(fixture.sourceBooks, scanned);
+    });
+
+    test('the table decides, without reading page coverage', () async {
+      listSources([(integratedTestSources.first.$1, 'rambam')]);
+      fixture.db.execute("UPDATE fixed_page_page SET coverageJson='[]'");
+      expect(fixture.sourceBooks, {
+        (integratedTestSources.first.$1, integratedTestSources.first.$2),
+      });
+    });
+
+    test('the index reads only the editions of the opened book', () async {
+      fixture.edition('other', volume: 'כרך אחר');
+      listSources([
+        for (final (id, _, _) in integratedTestSources) (id, 'rambam'),
+      ]);
+      final repository = await TalmudDafRepository.acquire(fixture.path);
+      addTearDown(repository.release);
+      final source = integratedTestSources.first;
+      await repository.prepareFor(book(source.$1, source.$2));
+      final entries = repository.sourceIndex.forBook(
+        book(source.$1, source.$2),
+      );
+      expect(entries, isNotEmpty);
+      expect(
+        {
+          for (final entry in entries)
+            (jsonDecode(entry.page.tract) as List)[0],
+        },
+        {'rambam'},
+      );
+    });
+  });
+
+  test('returning to the app does not reload unchanged availability', () async {
+    await TalmudDafAvailability.ensureLoaded();
+    final source = integratedTestSources.first;
+    expect(TalmudDafAvailability.supports(book(source.$1, source.$2)), isTrue);
+    await pumpEventQueue();
+    final before = TalmudDafAvailability.changes.value;
+    await TalmudDafAvailability.refreshIfChanged();
+    await pumpEventQueue();
+    expect(TalmudDafAvailability.changes.value, before);
+    expect(TalmudDafAvailability.supports(book(source.$1, source.$2)), isTrue);
+    // שינוי בקובץ הספרייה מחוץ לאפליקציה נקרא שוב בחזרה אליה.
+    fixture.db.execute("UPDATE fixed_page_edition SET inputHash='new'");
+    await TalmudDafAvailability.refreshIfChanged();
+    await pumpEventQueue();
+    expect(TalmudDafAvailability.supports(book(source.$1, source.$2)), isFalse);
+    expect(TalmudDafAvailability.changes.value, greaterThan(before));
+  });
+
+  test(
+    'a library write keeps the offered books until the new ones are read',
+    () async {
+      await TalmudDafAvailability.ensureLoaded();
+      final source = integratedTestSources.first;
+      TalmudDafAvailability.invalidate();
+      expect(
+        TalmudDafAvailability.supports(book(source.$1, source.$2)),
+        isTrue,
+      );
+      await TalmudDafAvailability.waitForReads();
     },
   );
 }

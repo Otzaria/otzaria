@@ -3,6 +3,7 @@ import 'package:otzaria/data/constants/database_constants.dart';
 import 'integrated_page_database.dart';
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/widgets.dart';
@@ -20,6 +21,7 @@ class TalmudDafAvailability {
   static final _pendingReads = <Future<void>>{};
   static bool _loaded = false, _observing = false;
   static int _generation = 0;
+  static String? _stamp;
   static final _lifecycle = _AvailabilityLifecycle();
 
   static Future<String> databasePath() async =>
@@ -27,12 +29,42 @@ class TalmudDafAvailability {
 
   static void _signal() => scheduleMicrotask(() => changes.value++);
 
+  /// הספרייה השתנתה: הספרים נקראים שוב, והקודמים נשארים עד שהחדשים מוכנים.
   static void invalidate() {
     _generation++;
-    _sourceBooks = const {};
     _loading = null;
     _loaded = false;
-    _signal();
+  }
+
+  static void _publish(Set<(int, String)> books) {
+    final changed =
+        books.length != _sourceBooks.length || !books.containsAll(_sourceBooks);
+    _sourceBooks = books;
+    _loaded = true;
+    if (changed) _signal();
+  }
+
+  /// גודל ושעת השינוי של קובץ הספרייה וה-WAL שלו.
+  static Future<String?> _fileStamp(String path) async {
+    try {
+      final stats = await Future.wait([
+        FileStat.stat(path),
+        FileStat.stat('$path-wal'),
+      ]);
+      return [for (final s in stats) '${s.size}:${s.modified}'].join('|');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// חזרה לאפליקציה: הספרים נקראים שוב רק אם קובץ הספרייה השתנה בינתיים.
+  static Future<void> refreshIfChanged() async {
+    final path = _path;
+    if (path == null || !_loaded || TalmudDafRepository.libraryWriting) return;
+    final stamp = await _fileStamp(path);
+    if (stamp == _stamp || path != _path) return;
+    invalidate();
+    await ensureLoaded();
   }
 
   static Future<void> ensureLoaded() async {
@@ -41,34 +73,36 @@ class TalmudDafAvailability {
     try {
       path = await databasePath();
     } catch (_) {
-      _sourceBooks = const {};
-      _loaded = true;
-      _signal();
+      _publish(const {});
       return;
     }
     if (TalmudDafRepository.libraryWriting) return;
     if (_path != path) {
+      // ספרייה אחרת: הספרים הקודמים אינם שלה.
       invalidate();
       _path = path;
+      if (_sourceBooks.isNotEmpty) {
+        _sourceBooks = const {};
+        _signal();
+      }
     }
     if (_loaded) return;
     if (_loading != null) return _loading!;
     final generation = _generation;
-    final job = Isolate.run(() => readIntegratedSourceBooks(path)).then<void>(
-      (result) {
+    final job = () async {
+      final stamp = await _fileStamp(path);
+      try {
+        final result = await Isolate.run(() => readIntegratedSourceBooks(path));
         TalmudDafRepository.reportInvalidEditions(result.invalidEditions);
         if (generation != _generation || _path != path) return;
-        _sourceBooks = Set.unmodifiable(result.books);
-        _loaded = true;
-        _signal();
-      },
-      onError: (Object error, StackTrace stack) {
+        _stamp = stamp;
+        _publish(Set.unmodifiable(result.books));
+      } catch (_) {
         if (generation != _generation || _path != path) return;
-        _sourceBooks = const {};
-        _loaded = true;
-        _signal();
-      },
-    );
+        _stamp = stamp;
+        _publish(const {});
+      }
+    }();
     _pendingReads.add(job);
     _loading = job;
     try {
@@ -96,10 +130,9 @@ class TalmudDafAvailability {
       WidgetsBinding.instance.addObserver(_lifecycle);
       _observing = true;
     }
-    if (_path != null && _path != DatabaseConstants.getDatabasePath()) {
-      invalidate();
-    }
-    if (!_loaded) unawaited(ensureLoaded());
+    final current = DatabaseConstants.getDatabasePath();
+    if (!_loaded || _path != current) unawaited(ensureLoaded());
+    if (_path != current) return false;
     return book is TextBook &&
         book.id != null &&
         _sourceBooks.contains((book.id!, book.title));
@@ -115,6 +148,9 @@ class TalmudDafAvailability {
     try {
       repository = await TalmudDafRepository.acquire(await databasePath());
       return await locateTalmudDaf(book, 0, repository, toc: toc) != null;
+    } on TalmudDafLibraryUpdatingException {
+      // התצוגה תמתין לסיום העדכון במקום לעבור לטקסט.
+      return true;
     } catch (_) {
       return false;
     } finally {
@@ -127,8 +163,7 @@ class _AvailabilityLifecycle extends WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      TalmudDafAvailability.invalidate();
-      unawaited(TalmudDafAvailability.ensureLoaded());
+      unawaited(TalmudDafAvailability.refreshIfChanged());
     }
   }
 }

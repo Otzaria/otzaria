@@ -65,7 +65,6 @@ import 'daf_print_range.dart';
 import 'daf_selection_actions.dart';
 
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
-import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/view/strategies/text_book_view_strategy.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
@@ -85,6 +84,10 @@ import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 /// מצב תצוגה של ספר טקסט: מסכת בבלי בצורת הדף.
+/// ההודעה שצורת הדף מציגה בזמן עדכון הספרייה.
+const kFixedPageLibraryUpdating =
+    'הספרייה מתעדכנת. צורת הדף תחזור בסיום העדכון.';
+
 class TalmudDafStrategyImpl extends TextBookViewStrategy {
   TalmudDafStrategyImpl({required this.dbPath});
 
@@ -239,7 +242,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       highlights.controller
         ..onNoteTap = _openNote
         ..coverageFor = (page) =>
-            _held?.coverage?.pages[DafSourceCoverage.pageKey(
+            _held?.coverage.pages[DafSourceCoverage.pageKey(
               page.tract,
               page.page,
             )];
@@ -580,9 +583,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     }
     final source = _held!;
     bool sourceChanged() => !mounted || _disposed || !identical(source, _held);
-    String tractLabel(String tract) => source.integrated == null
-        ? tract
-        : (jsonDecode(tract) as List)[1] as String;
+    String tractLabel(String tract) => (jsonDecode(tract) as List)[1] as String;
     // בקשה לפי שורות נשארת במהדורה הפתוחה; רק בחירת טווח מציעה את כל הקבוצה.
     final pages = job.kind == DafPrintKind.range
         ? dafPrintEditionPages(
@@ -611,7 +612,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       final stop = end ?? start + 1;
       if (map.hasSourceRanges) {
         final refs = {
-          for (final entry in source.sourceIndex!.forBook(widget.book))
+          for (final entry in source.sourceIndex.forBook(widget.book))
             if (entry.source.firstLine < stop && entry.source.lastLine >= start)
               entry.page,
         };
@@ -741,7 +742,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               loader: (i) async {
                 final page = await load(repository, i);
                 // ייתכן שהעמוד נטען מחדש לאחר איסוף זיכרון.
-                repository.coverage!.verify(page);
+                repository.coverage.verify(page);
                 return page;
               },
               transformPage: dafPrintTransform(printProfile),
@@ -794,11 +795,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
 
     checkCancelled();
     final source = repository ?? _held!;
-    final coverage = source.coverage;
-    if (coverage == null) {
-      throw StateError('Embedded content coverage unavailable');
-    }
-    final policy = DafOutputPolicy(coverage);
+    final policy = DafOutputPolicy(source.coverage);
     await policy.includeSelectedBook(widget.book);
     checkCancelled();
     final local = _localPages(pages, selected, tract, offset);
@@ -830,24 +827,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     if (baseProtection.maxPrintSegments != null &&
         local.length != selected.length) {
       throw StateError('Print across tractates exceeds base book limit');
-    }
-    // טקסט לא מכוסה במסכת אחרת שייך לספר שלה, כמו במסכת הנבחרת.
-    // במסד משולב מזהה הכרך אינו כותרת ספר, וכל מקור כבר אומת לפי
-    // מניפסט הכיסוי; בדיקת ספר המסכת לפי שם שייכת למסד העצמאי בלבד.
-    final others = {
-      if (source.integrated == null)
-        for (final i in selected)
-          if (pages[i].tract != tract) pages[i].tract,
-    };
-    final library = others.isEmpty
-        ? const <Book>[]
-        : (await DataRepository.instance.library).getAllBooks();
-    for (final other in others) {
-      checkCancelled();
-      final book = await policy.includeTractBook(library, other);
-      if (book.maxPrintSegments != null) {
-        throw StateError('Print across tractates exceeds tract book limit');
-      }
     }
     checkCancelled();
     policy.requirePrint(
@@ -885,9 +864,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   }) async {
     final source = _held!;
     final coverage = source.coverage;
-    if (coverage == null) {
-      throw StateError('Embedded content coverage unavailable');
-    }
     final state = widget.tab?.bloc.state;
     if (widget.tab != null && state is! TextBookLoaded) {
       throw StateError('Base book protection unavailable');
@@ -1177,7 +1153,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     try {
       repository = await TalmudDafRepository.acquire(widget.dbPath);
     } on Exception catch (error) {
-      if ((error is TalmudDafMissingDataException ||
+      // בזמן עדכון הספרייה התצוגה ממתינה לסיומו, ולא עוברת לטקסט.
+      if (error is! TalmudDafLibraryUpdatingException &&
+          (error is TalmudDafMissingDataException ||
               error is TalmudDafInvalidDataException) &&
           _fallBackToText(widget.textIndex)) {
         return null;
@@ -1191,7 +1169,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     _held = repository;
     TalmudDafLocation? location;
     int? epoch;
-    if (repository.coverage != null) {
+    {
       final lines = widget.lines;
       do {
         epoch = lines?.navigationEpoch.value;
@@ -1292,6 +1270,12 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           return const LoadingIndicator();
         }
         final error = snapshot.error;
+        if (error is TalmudDafLibraryUpdatingException) {
+          return const OtzariaEmptyState(
+            icon: FluentIcons.arrow_sync_24_regular,
+            title: kFixedPageLibraryUpdating,
+          );
+        }
         if (error is TalmudDafMissingDataException) {
           return const OtzariaEmptyState(
             icon: FluentIcons.book_question_mark_24_regular,
@@ -1429,13 +1413,8 @@ List<DafPageRef> dafPrintEditionPages(
   final group = wholeGroup ? source.groupTracts(tract) : null;
   if (group != null) return [for (final name in group) ...source.pages(name)];
   final tracts = source.tracts.map((t) => t.name).toList();
-  final edition = source.integrated == null
-      ? null
-      : (jsonDecode(tract) as List).first;
-  bool same(String other) => edition != null
-      ? (jsonDecode(other) as List).first == edition
-      : source.squareFace(other) == source.squareFace(tract) &&
-            mapEquals(source.editionFonts(other), source.editionFonts(tract));
+  final edition = (jsonDecode(tract) as List).first;
+  bool same(String other) => (jsonDecode(other) as List).first == edition;
   var first = tracts.indexOf(tract), last = first;
   if (first < 0) return source.pages(tract);
   while (first > 0 && same(tracts[first - 1])) {

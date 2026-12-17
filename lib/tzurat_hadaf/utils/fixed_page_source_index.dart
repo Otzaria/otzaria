@@ -13,7 +13,7 @@ bool matchesFixedPageSource(TextBook book, DafCoveredSource source) =>
     book.id == source.bookId &&
     book.title == source.title;
 
-/// נבנה פעם אחת ב-isolate הפתיחה; מעבר עמוד אינו סורק את ריצות המניפסט.
+/// נבנה פעם אחת לכל קבוצת מהדורות; מעבר עמוד אינו סורק את ריצות המניפסט.
 class FixedPageSourceIndex {
   /// [isPrimary]: האם ספר פותח את הכרך; בלעדיו כל ספרי הכיסוי פותחים.
   FixedPageSourceIndex(
