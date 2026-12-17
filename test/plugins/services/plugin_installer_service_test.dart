@@ -317,7 +317,7 @@ void main() {
 
       test('התקנה של אותה גרסה שנדחתה אינה משנה את הסימון', () async {
         final installedSha = testSha('installed');
-        store.recordInstall(
+        await store.recordInstall(
           id,
           PluginArtifact(version: '1.0.0', sha256: installedSha),
           sidecarToken: tokenFor(installedSha, iat: 2),
@@ -388,7 +388,7 @@ void main() {
 
       test('סיום בלי prepareInstall מוחק את הרשומה הקודמת', () async {
         final sha = testSha('x');
-        store.recordInstall(
+        await store.recordInstall(
           id,
           PluginArtifact(version: '1.0.0', sha256: sha),
           sidecarToken: tokenFor(sha),

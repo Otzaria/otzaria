@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
@@ -31,6 +32,12 @@ class _InstalledTrust {
   const _InstalledTrust(this.artifact, {this.token, this.claim});
 }
 
+/// מאמת אסימונים (`(pluginId, token)`) ומחזיר את תוכנם לפי הסדר.
+typedef PluginTrustVerifier = Future<List<PluginTrustClaim?>> Function(
+  List<(String, String)> tokens,
+  String publicKey,
+);
+
 /// אמון החנות בתוספים המותקנים, קשור לארכיון שהותקן בפועל.
 ///
 /// סימון מוצג רק מאסימון חתום שמעיד על אותו מזהה, גרסה ו-SHA-256 של הארכיון
@@ -41,58 +48,63 @@ class PluginTrustStore {
     String? Function()? reader,
     Future<void> Function(String json)? writer,
     this.publicKey = PluginTrustToken.pinnedPublicKey,
+    PluginTrustVerifier? verifier,
   }) : _reader = reader ?? _readSettings,
-       _writer = writer ?? _writeSettings;
+       _writer = writer ?? _writeSettings,
+       _verifier = verifier ?? verifyInIsolate;
 
   static final PluginTrustStore instance = PluginTrustStore();
 
   final String publicKey;
   final String? Function() _reader;
   final Future<void> Function(String json) _writer;
+  final PluginTrustVerifier _verifier;
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
   Map<String, _InstalledTrust> _installed = const {};
   Map<String, int> _latestIat = const {};
   Set<String> _absent = const {};
-  bool _loaded = false;
+  Future<bool>? _loading;
 
-  /// נורה אחרי כל שינוי ברשומות.
+  /// אימות Ed25519 עולה כמה מילישניות לאסימון, ולכן רץ מחוץ ל-isolate של הממשק.
+  static Future<List<PluginTrustClaim?>> verifyInIsolate(
+    List<(String, String)> tokens,
+    String publicKey,
+  ) async => tokens.every((entry) => entry.$2.isEmpty)
+      ? verifyInline(tokens, publicKey)
+      : Isolate.run(() => verifyInline(tokens, publicKey));
+
+  static List<PluginTrustClaim?> verifyInline(
+    List<(String, String)> tokens,
+    String publicKey,
+  ) => [
+    for (final (id, token) in tokens)
+      PluginTrustToken.verify(token, pluginId: id, publicKey: publicKey),
+  ];
+
+  /// נורה אחרי כל שינוי ברשומות, וגם בסיום הטעינה.
   Stream<void> get changes => _changes.stream;
 
-  /// הסימנים להצגה, לפי מזהה תוסף; תקפים רק לגרסה שבסימון.
-  Map<String, PluginInstalledMark> get marks {
-    _ensureLoaded();
-    return Map.unmodifiable({
-      for (final MapEntry(key: id, value: entry) in _installed.entries)
-        if (_showsMark(id, entry) &&
-            entry.claim!.trust.mark != PluginTrustMark.none)
-          id: PluginInstalledMark(entry.artifact.version, entry.claim!.trust),
-    });
-  }
+  /// הסימנים להצגה, לפי מזהה תוסף; תקפים רק לגרסה שבסימון. ריק עד ש-[load]
+  /// מסתיים.
+  Map<String, PluginInstalledMark> get marks => Map.unmodifiable({
+    for (final MapEntry(key: id, value: entry) in _installed.entries)
+      if (_showsMark(id, entry) &&
+          entry.claim!.trust.mark != PluginTrustMark.none)
+        id: PluginInstalledMark(entry.artifact.version, entry.claim!.trust),
+  });
 
   @visibleForTesting
-  PluginArtifact? artifactOf(String pluginId) {
-    _ensureLoaded();
-    return _installed[pluginId]?.artifact;
-  }
+  PluginArtifact? artifactOf(String pluginId) => _installed[pluginId]?.artifact;
 
   @visibleForTesting
-  String? tokenOf(String pluginId) {
-    _ensureLoaded();
-    return _installed[pluginId]?.token;
-  }
+  String? tokenOf(String pluginId) => _installed[pluginId]?.token;
 
   @visibleForTesting
-  int? latestIatOf(String pluginId) {
-    _ensureLoaded();
-    return _latestIat[pluginId];
-  }
+  int? latestIatOf(String pluginId) => _latestIat[pluginId];
 
   @visibleForTesting
-  bool isAbsentFromStore(String pluginId) {
-    _ensureLoaded();
-    return _absent.contains(pluginId);
-  }
+  bool isAbsentFromStore(String pluginId) => _absent.contains(pluginId);
 
   bool _showsMark(String id, _InstalledTrust entry) {
     final claim = entry.claim;
@@ -102,28 +114,40 @@ class PluginTrustStore {
         !_absent.contains(id);
   }
 
+  /// טוען ומאמת את הרשומות השמורות פעם אחת. `false` כשההגדרות עדיין אינן
+  /// זמינות; אז אין שינוי שנשמר, כדי לא למחוק את ה-`iat` השמור.
+  Future<bool> load() async {
+    final loaded = await (_loading ??= _load());
+    if (!loaded) _loading = null;
+    return loaded;
+  }
+
   /// התקנה או עדכון של [pluginId] הושלמו מהארכיון [artifact]. מחליף כל רשומה
   /// קודמת; רק אסימון של ההתקנה הזו ([sidecarToken] שליד הארכיון, או
   /// [storeToken] שהחנות מסרה לגרסת העדכון) יכול לסמן אותה.
-  void recordInstall(
+  Future<void> recordInstall(
     String pluginId,
     PluginArtifact artifact, {
     String? sidecarToken,
     String? storeToken,
-  }) {
-    _ensureLoaded();
+  }) async {
+    if (!await load()) return;
+    final [sidecar, store] = await _verifier([
+      (pluginId, sidecarToken ?? ''),
+      (pluginId, storeToken ?? ''),
+    ], publicKey);
     final previousLatest = _latestIat[pluginId] ?? 0;
-    final sidecar = _verify(sidecarToken, pluginId);
-    final store = _verify(storeToken, pluginId);
     _observe(pluginId, [sidecar, store]);
     final latest = _latestIat[pluginId] ?? 0;
     final absent = _absent.contains(pluginId);
 
-    bool usable(PluginTrustClaim? claim) =>
-        claim != null && claim.artifact == artifact && claim.iat >= latest;
     // אחרי שהתוסף נעלם מהחנות, רק אסימון שנחתם אחר כך מחזיר אותו.
-    final sidecarOk =
-        usable(sidecar) && (!absent || sidecar!.iat > previousLatest);
+    bool usable(PluginTrustClaim? claim) =>
+        claim != null &&
+        claim.artifact == artifact &&
+        claim.iat >= latest &&
+        (!absent || claim.iat > previousLatest);
+    final sidecarOk = usable(sidecar);
     final storeOk = usable(store);
 
     final (token, claim) = switch ((sidecarOk, storeOk)) {
@@ -142,26 +166,43 @@ class PluginTrustStore {
 
   /// התוסף הוסר או הוחלף שלא דרך התקנה (שחזור גיבוי): הארכיון והאסימון
   /// נמחקים, וה-`iat` האחרון נשמר כדי שאסימון ישן לא יחזיר סימון.
-  void forget(String pluginId) {
-    _ensureLoaded();
+  Future<void> forget(String pluginId) async {
+    if (!await load()) return;
     if (!_installed.containsKey(pluginId)) return;
     _installed = {..._installed}..remove(pluginId);
     _save();
   }
 
-  /// בדיקה מקוונת שהצליחה עבור [checked]. תוסף שאינו ב-[present] (לא בחנות,
-  /// מוסתר או מושעה) מאבד את האסימון ומסומן כנעדר.
-  void applyOnlineCheck({
-    required Set<String> checked,
+  /// בדיקה מקוונת שהצליחה עבור [checked] (מזהה → הגרסה שנשלחה). תוסף שאינו
+  /// ב-[present] (לא בחנות, מוסתר או מושעה) מאבד את האסימון ומסומן כנעדר.
+  Future<void> applyOnlineCheck({
+    required Map<String, String> checked,
     required Map<String, PluginStoreTokens> present,
-  }) {
-    _ensureLoaded();
+  }) async {
+    if (!await load()) return;
+    final ids = [
+      for (final id in checked.keys)
+        if (present.containsKey(id)) id,
+    ];
+    final claims = await _verifier([
+      for (final id in ids) ...[
+        (id, present[id]!.trustToken ?? ''),
+        (id, present[id]!.targetTrustToken ?? ''),
+      ],
+    ], publicKey);
+    final verified = {
+      for (final (i, id) in ids.indexed)
+        id: (current: claims[2 * i], target: claims[2 * i + 1]),
+    };
+
     var changed = false;
     final installed = {..._installed};
     final absent = {..._absent};
-    for (final id in checked) {
+    for (final MapEntry(key: id, value: version) in checked.entries) {
       final entry = installed[id];
-      final tokens = present[id];
+      // הותקנה גרסה אחרת בזמן הבדיקה: התשובה אינה מתארת אותה.
+      if (entry != null && entry.artifact.version != version) continue;
+      final tokens = verified[id];
       if (tokens == null) {
         changed |= absent.add(id);
         if (entry != null && entry.token != null) {
@@ -170,20 +211,20 @@ class PluginTrustStore {
         }
         continue;
       }
-      final current = _verify(tokens.trustToken, id);
-      changed |= _observe(id, [
-        current,
-        _verify(tokens.targetTrustToken, id),
-      ]);
+      final previousLatest = _latestIat[id] ?? 0;
+      changed |= _observe(id, [tokens.current, tokens.target]);
       if (entry == null) continue;
+      final current = tokens.current;
       final latest = _latestIat[id] ?? 0;
       if (current != null && current.artifact == entry.artifact) {
-        // אסימון ישן מתשובה שמורה אינו דורס את החדש שכבר נשמר.
+        // אסימון ישן מתשובה שמורה אינו דורס את החדש שכבר נשמר, ואינו מבטל
+        // היעדרות שלא סודרה לפי iat.
         if (current.iat < latest) continue;
-        if (entry.token != tokens.trustToken) {
+        if (absent.contains(id) && current.iat <= previousLatest) continue;
+        if (entry.token != present[id]!.trustToken) {
           installed[id] = _InstalledTrust(
             entry.artifact,
-            token: tokens.trustToken,
+            token: present[id]!.trustToken,
             claim: current,
           );
           changed = true;
@@ -211,33 +252,51 @@ class PluginTrustStore {
     return true;
   }
 
-  PluginTrustClaim? _verify(String? token, String pluginId) =>
-      PluginTrustToken.verify(token, pluginId: pluginId, publicKey: publicKey);
-
-  void _ensureLoaded() {
-    if (_loaded) return;
-    _loaded = true;
-    final Object? decoded;
+  Future<bool> _load() async {
+    final String? raw;
     try {
-      final raw = _reader();
-      if (raw == null || raw.isEmpty) return;
-      decoded = jsonDecode(raw);
-    } on FormatException {
-      return;
+      raw = _reader();
+    } on StateError {
+      return false;
     }
-    if (decoded is! Map || decoded['v'] != 2) return;
+    Object? decoded;
+    try {
+      if (raw != null && raw.isNotEmpty) decoded = jsonDecode(raw);
+    } on FormatException {
+      decoded = null;
+    }
+    if (decoded is! Map || decoded['v'] != 2) return true;
     final installed = decoded['installed'];
     final latestIat = decoded['latestIat'];
     final absent = decoded['absent'];
-    final entries = <String, _InstalledTrust>{};
+
+    final artifacts = <String, PluginArtifact>{};
+    final tokens = <(String, String)>[];
     if (installed is Map) {
       for (final MapEntry(:key, :value) in installed.entries) {
-        if (key is! String || key.isEmpty) continue;
-        final entry = _decodeInstalled(key, value);
-        if (entry != null) entries[key] = entry;
+        if (key is! String || key.isEmpty || value is! Map) continue;
+        final artifact = PluginArtifact.fromJson(value);
+        if (artifact == null) continue;
+        artifacts[key] = artifact;
+        final token = value['token'];
+        if (token is String) tokens.add((key, token));
       }
     }
-    _installed = entries;
+    // האסימון מאומת מחדש ולא נסמך על מה שנשמר לצידו.
+    final claims = await _verifier(tokens, publicKey);
+    final verified = <String, ({String token, PluginTrustClaim claim})>{};
+    for (final (i, (id, token)) in tokens.indexed) {
+      final claim = claims[i];
+      if (claim != null) verified[id] = (token: token, claim: claim);
+    }
+    _installed = {
+      for (final MapEntry(key: id, value: artifact) in artifacts.entries)
+        id: _InstalledTrust(
+          artifact,
+          token: verified[id]?.token,
+          claim: verified[id]?.claim,
+        ),
+    };
     _latestIat = {
       if (latestIat is Map)
         for (final MapEntry(:key, :value) in latestIat.entries)
@@ -248,20 +307,8 @@ class PluginTrustStore {
         for (final id in absent)
           if (id is String) id,
     };
-  }
-
-  /// רשומה שמורה; האסימון מאומת מחדש ולא נסמך על מה שנשמר לצידו.
-  _InstalledTrust? _decodeInstalled(String id, Object? json) {
-    if (json is! Map) return null;
-    final artifact = PluginArtifact.fromJson(json);
-    if (artifact == null) return null;
-    final token = json['token'];
-    final claim = token is String ? _verify(token, id) : null;
-    return _InstalledTrust(
-      artifact,
-      token: claim == null ? null : token as String,
-      claim: claim,
-    );
+    if (_installed.isNotEmpty) _changes.add(null);
+    return true;
   }
 
   void _save() {
@@ -284,9 +331,12 @@ class PluginTrustStore {
     _changes.add(null);
   }
 
-  static String? _readSettings() => Settings.isInitialized
-      ? Settings.getValue<String>(SettingsRepository.keyPluginStoreTrust)
-      : null;
+  static String? _readSettings() {
+    if (!Settings.isInitialized) {
+      throw StateError('Settings are not initialized yet');
+    }
+    return Settings.getValue<String>(SettingsRepository.keyPluginStoreTrust);
+  }
 
   static Future<void> _writeSettings(String json) async {
     if (!Settings.isInitialized) return;

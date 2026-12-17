@@ -9,6 +9,7 @@ import 'plugin_trust_token_test_support.dart';
 const _id = 'org.a';
 const _verified = PluginStoreTrust(isVerified: true);
 const _ai = PluginStoreTrust(aiTorahContent: true);
+const _checked = {_id: '1.0.0'};
 
 final _shaA = testSha('archive-a');
 final _shaB = testSha('archive-b');
@@ -41,254 +42,338 @@ void main() {
     );
   }
 
-  Map<String, PluginInstalledMark> marksOf(PluginTrustStore s) => s.marks;
   const markA = PluginInstalledMark('1.0.0', _verified);
 
   group('recordInstall', () {
-    test('אסימון לוואי שמעיד על הארכיון שהותקן → סימון', () {
+    test('אסימון לוואי שמעיד על הארכיון שהותקן → סימון', () async {
       final s = store();
-      s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
-      expect(marksOf(s), {_id: markA});
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
+      expect(s.marks, {_id: markA});
       expect(s.latestIatOf(_id), 5);
       expect(writes, hasLength(1));
     });
 
-    test('ZIP אחר באותו מזהה וגרסה (SHA אחר) → אין סימון', () {
+    test('ZIP אחר באותו מזהה וגרסה (SHA אחר) → אין סימון', () async {
       final s = store();
-      s.recordInstall(
+      await s.recordInstall(
         _id,
         PluginArtifact(version: '1.0.0', sha256: _shaB),
         sidecarToken: _token(iat: 5),
       );
-      expect(marksOf(s), isEmpty);
+      expect(s.marks, isEmpty);
       expect(s.tokenOf(_id), isNull);
       // אסימון תקף מעלה את ה-iat האחרון גם כשאינו מעיד על הארכיון.
       expect(s.latestIatOf(_id), 5);
     });
 
-    test('אסימון לגרסה אחרת או למזהה אחר → אין סימון', () {
+    test('אסימון לגרסה אחרת או למזהה אחר → אין סימון', () async {
       final s = store();
-      s.recordInstall(
+      await s.recordInstall(
         _id,
         _artifactA,
         sidecarToken: _token(version: '1.0.1', iat: 5),
       );
-      expect(marksOf(s), isEmpty);
-      s.recordInstall(_id, _artifactA, sidecarToken: _token(uid: 'b', iat: 6));
-      expect(marksOf(s), isEmpty);
+      expect(s.marks, isEmpty);
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        sidecarToken: _token(uid: 'b', iat: 6),
+      );
+      expect(s.marks, isEmpty);
       expect(s.latestIatOf(_id), 5);
     });
 
-    test('בלי אסימון → ארכיון נרשם, אין סימון', () {
+    test('בלי אסימון → ארכיון נרשם, אין סימון', () async {
       final s = store();
-      s.recordInstall(_id, _artifactA);
+      await s.recordInstall(_id, _artifactA);
       expect(s.artifactOf(_id), _artifactA);
-      expect(marksOf(s), isEmpty);
+      expect(s.marks, isEmpty);
     });
 
-    test('התקנה מחדש מחליפה את הרשומה הקודמת', () {
+    test('התקנה מחדש מחליפה את הרשומה הקודמת', () async {
       final s = store();
-      s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
-      s.recordInstall(_id, PluginArtifact(version: '1.0.0', sha256: _shaB));
-      expect(marksOf(s), isEmpty);
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
+      await s.recordInstall(
+        _id,
+        PluginArtifact(version: '1.0.0', sha256: _shaB),
+      );
+      expect(s.marks, isEmpty);
       expect(s.tokenOf(_id), isNull);
     });
 
-    test('אסימון לוואי ישן מה-iat האחרון → נדחה', () {
+    test('אסימון לוואי ישן מה-iat האחרון → נדחה', () async {
       final s = store();
-      s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 10));
-      s.recordInstall(
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 10));
+      await s.recordInstall(
         _id,
         _artifactA,
         sidecarToken: _token(verified: false, iat: 9),
       );
-      expect(marksOf(s), isEmpty);
+      expect(s.marks, isEmpty);
       expect(s.latestIatOf(_id), 10);
     });
 
-    test('אסימון יעד מהחנות נקלט כשהוא מעיד על הארכיון שהותקן', () {
+    test('אסימון יעד מהחנות נקלט כשהוא מעיד על הארכיון שהותקן', () async {
       final s = store();
-      s.recordInstall(
+      await s.recordInstall(
         _id,
         _artifactA,
         storeToken: _token(verified: false, ai: true, iat: 3),
       );
-      expect(marksOf(s), {_id: const PluginInstalledMark('1.0.0', _ai)});
-      s.recordInstall(
+      expect(s.marks, {_id: const PluginInstalledMark('1.0.0', _ai)});
+      await s.recordInstall(
         _id,
         PluginArtifact(version: '1.0.0', sha256: _shaB),
         storeToken: _token(iat: 4),
       );
-      expect(marksOf(s), isEmpty);
+      expect(s.marks, isEmpty);
     });
 
-    test('לוואי ויעד יחד → החדש מביניהם', () {
+    test('לוואי ויעד יחד → החדש מביניהם', () async {
       final s = store();
-      s.recordInstall(
+      await s.recordInstall(
         _id,
         _artifactA,
         sidecarToken: _token(verified: false, ai: true, iat: 3),
         storeToken: _token(iat: 4),
       );
-      expect(marksOf(s), {_id: markA});
+      expect(s.marks, {_id: markA});
     });
   });
 
   group('forget', () {
-    test('הסרה מוחקת ארכיון ואסימון ושומרת את ה-iat האחרון', () {
+    test('הסרה מוחקת ארכיון ואסימון ושומרת את ה-iat האחרון', () async {
       final s = store();
-      s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 7));
-      s.forget(_id);
-      expect(marksOf(s), isEmpty);
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 7));
+      await s.forget(_id);
+      expect(s.marks, isEmpty);
       expect(s.artifactOf(_id), isNull);
       expect(s.latestIatOf(_id), 7);
       // התקנה ידנית אחרת אחרי ההסרה אינה יורשת סימון.
-      s.recordInstall(_id, PluginArtifact(version: '1.0.0', sha256: _shaB));
-      expect(marksOf(s), isEmpty);
+      await s.recordInstall(
+        _id,
+        PluginArtifact(version: '1.0.0', sha256: _shaB),
+      );
+      expect(s.marks, isEmpty);
       // ואסימון ישן יותר מזה שכבר נראה אינו מסמן גם את הארכיון המקורי.
-      s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 6));
-      expect(marksOf(s), isEmpty);
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 6));
+      expect(s.marks, isEmpty);
     });
   });
 
   group('applyOnlineCheck', () {
-    PluginTrustStore installed({int iat = 5}) {
+    Future<PluginTrustStore> installed({int iat = 5}) async {
       final s = store();
-      s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: iat));
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: iat));
       return s;
     }
 
-    test('אסימון תקף ותואם נשמר', () {
-      final s = store()..recordInstall(_id, _artifactA);
-      s.applyOnlineCheck(
-        checked: {_id},
-        present: {_id: PluginStoreTokens(trustToken: _token(iat: 5))},
-      );
-      expect(marksOf(s), {_id: markA});
+    Future<void> check(
+      PluginTrustStore s,
+      Map<String, PluginStoreTokens> present, {
+      Map<String, String> checked = _checked,
+    }) => s.applyOnlineCheck(checked: checked, present: present);
+
+    test('אסימון תקף ותואם נשמר', () async {
+      final s = store();
+      await s.recordInstall(_id, _artifactA);
+      await check(s, {_id: PluginStoreTokens(trustToken: _token(iat: 5))});
+      expect(s.marks, {_id: markA});
     });
 
-    test('ביטול בחנות: אסימון חדש "לא מאומת" מסיר את הסימון', () {
-      final s = installed();
-      s.applyOnlineCheck(
-        checked: {_id},
-        present: {
-          _id: PluginStoreTokens(trustToken: _token(verified: false, iat: 6)),
-        },
-      );
-      expect(marksOf(s), isEmpty);
+    test('ביטול בחנות: אסימון חדש "לא מאומת" מסיר את הסימון', () async {
+      final s = await installed();
+      await check(s, {
+        _id: PluginStoreTokens(trustToken: _token(verified: false, iat: 6)),
+      });
+      expect(s.marks, isEmpty);
     });
 
-    test('אסימון ישן מתשובה שמורה אינו דורס חדש ממנו', () {
-      final s = store()..recordInstall(_id, _artifactA);
-      s.applyOnlineCheck(
-        checked: {_id},
-        present: {
-          _id: PluginStoreTokens(trustToken: _token(verified: false, iat: 20)),
-        },
-      );
-      expect(marksOf(s), isEmpty);
+    test('אסימון ישן מתשובה שמורה אינו דורס חדש ממנו', () async {
+      final s = store();
+      await s.recordInstall(_id, _artifactA);
+      await check(s, {
+        _id: PluginStoreTokens(trustToken: _token(verified: false, iat: 20)),
+      });
+      expect(s.marks, isEmpty);
       final revoked = s.tokenOf(_id);
-      s.applyOnlineCheck(
-        checked: {_id},
-        present: {_id: PluginStoreTokens(trustToken: _token(iat: 10))},
-      );
+      await check(s, {_id: PluginStoreTokens(trustToken: _token(iat: 10))});
       expect(s.tokenOf(_id), revoked);
-      expect(marksOf(s), isEmpty);
+      expect(s.marks, isEmpty);
       expect(s.latestIatOf(_id), 20);
     });
 
-    test('אסימון תואם אחרי שנראה iat חדש יותר לגרסה אחרת → אין סימון', () {
-      final s = installed(iat: 5);
-      s.applyOnlineCheck(
-        checked: {_id},
-        present: {
+    test(
+      'אסימון תואם אחרי שנראה iat חדש יותר לגרסה אחרת → אין סימון',
+      () async {
+        final s = await installed(iat: 5);
+        await check(s, {
           _id: PluginStoreTokens(
             trustToken: _token(iat: 5),
             targetTrustToken: _token(version: '2.0.0', sha: _shaB, iat: 8),
           ),
-        },
-      );
-      expect(s.latestIatOf(_id), 8);
-      expect(marksOf(s), isEmpty);
-    });
+        });
+        expect(s.latestIatOf(_id), 8);
+        expect(s.marks, isEmpty);
+      },
+    );
 
-    test('התוסף בתשובה בלי אסימון שמיש → האסימון נמחק', () {
-      for (final token in [
-        null,
-        'garbage',
-        _token(sha: _shaB, iat: 6),
-      ]) {
-        final s = installed();
-        s.applyOnlineCheck(
-          checked: {_id},
-          present: {_id: PluginStoreTokens(trustToken: token)},
-        );
-        expect(marksOf(s), isEmpty, reason: token);
+    test('התוסף בתשובה בלי אסימון שמיש → האסימון נמחק', () async {
+      for (final token in [null, 'garbage', _token(sha: _shaB, iat: 6)]) {
+        final s = await installed();
+        await check(s, {_id: PluginStoreTokens(trustToken: token)});
+        expect(s.marks, isEmpty, reason: token);
         expect(s.tokenOf(_id), isNull);
         expect(s.isAbsentFromStore(_id), isFalse);
       }
     });
 
-    test('התוסף נעדר מהתשובה → האסימון נמחק והוא מסומן כנעדר', () {
-      final s = installed();
-      s.applyOnlineCheck(checked: {_id}, present: const {});
-      expect(marksOf(s), isEmpty);
+    test('התוסף נעדר מהתשובה → האסימון נמחק והוא מסומן כנעדר', () async {
+      final s = await installed();
+      await check(s, const {});
+      expect(s.marks, isEmpty);
       expect(s.isAbsentFromStore(_id), isTrue);
       expect(s.latestIatOf(_id), 5);
     });
 
-    test('נעדר ואז אסימון לוואי ישן → נדחה; חדש ממנו → נקלט', () {
-      final s = installed();
-      s.applyOnlineCheck(checked: {_id}, present: const {});
-      s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
-      expect(marksOf(s), isEmpty);
-      s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 6));
-      expect(marksOf(s), {_id: markA});
+    test('נעדר ואז אסימון לוואי ישן → נדחה; חדש ממנו → נקלט', () async {
+      final s = await installed();
+      await check(s, const {});
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
+      expect(s.marks, isEmpty);
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 6));
+      expect(s.marks, {_id: markA});
       expect(s.isAbsentFromStore(_id), isFalse);
     });
 
-    test('נעדר ואז חוזר עם אסימון תואם → הסימון חוזר', () {
-      final s = installed();
-      s.applyOnlineCheck(checked: {_id}, present: const {});
-      s.applyOnlineCheck(
-        checked: {_id},
-        present: {_id: PluginStoreTokens(trustToken: _token(iat: 5))},
-      );
-      expect(marksOf(s), {_id: markA});
+    test('נעדר ואז תשובה שמורה עם אותו iat → נשאר נעדר ובלי סימון', () async {
+      final s = await installed();
+      await check(s, const {});
+      await check(s, {_id: PluginStoreTokens(trustToken: _token(iat: 5))});
+      expect(s.marks, isEmpty);
+      expect(s.isAbsentFromStore(_id), isTrue);
+      expect(s.tokenOf(_id), isNull);
     });
 
-    test('תוסף שלא נבדק אינו משתנה', () {
-      final s = installed();
+    test('נעדר ואז אסימון יעד באותו iat בעדכון → אין סימון', () async {
+      final s = await installed();
+      await check(s, const {});
+      await s.recordInstall(_id, _artifactA, storeToken: _token(iat: 5));
+      expect(s.marks, isEmpty);
+    });
+
+    test('נעדר ואז חוזר עם iat חדש יותר → הסימון חוזר', () async {
+      final s = await installed();
+      await check(s, const {});
+      await check(s, {_id: PluginStoreTokens(trustToken: _token(iat: 6))});
+      expect(s.marks, {_id: markA});
+      expect(s.isAbsentFromStore(_id), isFalse);
+    });
+
+    test('גרסה אחרת הותקנה בזמן הבדיקה → התשובה אינה נוגעת בה', () async {
+      final shaV2 = testSha('v2');
+      final s = store();
+      await s.recordInstall(
+        _id,
+        PluginArtifact(version: '2.0.0', sha256: shaV2),
+        sidecarToken: _token(version: '2.0.0', sha: shaV2, iat: 5),
+      );
+      await check(s, {_id: PluginStoreTokens(trustToken: _token(iat: 5))});
+      expect(s.marks, {_id: const PluginInstalledMark('2.0.0', _verified)});
+      await check(s, const {});
+      expect(s.marks, {_id: const PluginInstalledMark('2.0.0', _verified)});
+      expect(s.isAbsentFromStore(_id), isFalse);
+    });
+
+    test('תוסף שלא נבדק אינו משתנה', () async {
+      final s = await installed();
       writes.clear();
-      s.applyOnlineCheck(checked: const {}, present: const {});
-      expect(marksOf(s), {_id: markA});
+      await check(s, const {}, checked: const {});
+      expect(s.marks, {_id: markA});
       expect(writes, isEmpty);
     });
 
-    test('התקנה ישנה בלי ארכיון רשום → אין סימון גם עם אסימון', () {
+    test('התקנה ישנה בלי ארכיון רשום → אין סימון גם עם אסימון', () async {
       final s = store();
-      s.applyOnlineCheck(
-        checked: {_id},
-        present: {_id: PluginStoreTokens(trustToken: _token(iat: 5))},
-      );
-      expect(marksOf(s), isEmpty);
+      await check(s, {_id: PluginStoreTokens(trustToken: _token(iat: 5))});
+      expect(s.marks, isEmpty);
       expect(s.artifactOf(_id), isNull);
       expect(s.latestIatOf(_id), 5);
     });
   });
 
   group('שמירה וטעינה', () {
-    test('נטען מחדש עם אותם סימנים, ואסימון מאומת מחדש', () {
+    test('נטען מחדש עם אותם סימנים, ואסימון מאומת מחדש', () async {
       final s = store();
-      s.recordInstall(_id, _artifactA, sidecarToken: _token(ai: true, iat: 5));
-      s.applyOnlineCheck(checked: {'org.gone'}, present: const {});
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        sidecarToken: _token(ai: true, iat: 5),
+      );
+      await s.applyOnlineCheck(
+        checked: const {'org.gone': '1.0.0'},
+        present: const {},
+      );
       final reloaded = store(writes.last);
+      expect(reloaded.marks, isEmpty, reason: 'עד שהטעינה מסתיימת');
+      expect(await reloaded.load(), isTrue);
       expect(reloaded.marks, s.marks);
       expect(reloaded.latestIatOf(_id), 5);
       expect(reloaded.isAbsentFromStore('org.gone'), isTrue);
     });
 
-    test('בוליאנים שמורים ואסימון מזויף אינם מסמנים', () {
+    test('הטעינה מודיעה על השינוי כשיש רשומות', () async {
+      final s = store();
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
+      final reloaded = store(writes.last);
+      final notified = reloaded.changes.first;
+      await reloaded.load();
+      await notified;
+      expect(reloaded.marks, {_id: markA});
+    });
+
+    test('האימות בטעינה רץ דרך המאמת שהוזרק, פעם אחת', () async {
+      final s = store();
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
+      final raw = writes.last;
+      var calls = 0;
+      final reloaded = PluginTrustStore(
+        reader: () => raw,
+        writer: (_) async {},
+        publicKey: testTrustPublicKey,
+        verifier: (tokens, key) async {
+          calls++;
+          return PluginTrustStore.verifyInline(tokens, key);
+        },
+      );
+      await Future.wait([reloaded.load(), reloaded.load()]);
+      expect(calls, 1);
+      expect(reloaded.marks, {_id: markA});
+    });
+
+    test('הגדרות שאינן זמינות → לא נטען ולא נשמר, ונטען אחר כך', () async {
+      final s = store();
+      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 9));
+      final raw = writes.last;
+      var available = false;
+      final saved = <String>[];
+      final late = PluginTrustStore(
+        reader: () => available ? raw : throw StateError('not ready'),
+        writer: (json) async => saved.add(json),
+        publicKey: testTrustPublicKey,
+      );
+      expect(await late.load(), isFalse);
+      await late.forget('org.other');
+      await late.recordInstall('org.other', _artifactA);
+      expect(saved, isEmpty);
+
+      available = true;
+      expect(await late.load(), isTrue);
+      expect(late.latestIatOf(_id), 9);
+      expect(late.marks, {_id: markA});
+    });
+
+    test('בוליאנים שמורים ואסימון מזויף אינם מסמנים', () async {
       final forged = jsonEncode({
         'v': 2,
         'installed': {
@@ -299,11 +384,13 @@ void main() {
           },
         },
       });
-      expect(store(forged).marks, isEmpty);
-      expect(store(forged).artifactOf(_id), _artifactA);
+      final s = store(forged);
+      await s.load();
+      expect(s.marks, isEmpty);
+      expect(s.artifactOf(_id), _artifactA);
     });
 
-    test('רשומות בפורמט ישן או פגום נקראות כריקות', () {
+    test('רשומות בפורמט ישן או פגום נקראות כריקות', () async {
       for (final raw in [
         '{"org.a":{"isVerified":true,"aiTorahContent":false,"iat":5}}',
         'not json',
@@ -311,6 +398,7 @@ void main() {
         '',
       ]) {
         final s = store(raw);
+        expect(await s.load(), isTrue);
         expect(s.marks, isEmpty, reason: raw);
         expect(s.artifactOf(_id), isNull);
       }

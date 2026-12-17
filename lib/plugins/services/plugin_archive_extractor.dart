@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
+import 'package:crypto/crypto.dart';
 import 'package:otzaria/utils/file/zip_entry_io.dart';
 import 'package:path/path.dart' as p;
 
@@ -45,5 +46,34 @@ Future<void> extractPluginArchive(
     }
   } finally {
     await input.close();
+  }
+}
+
+/// מעתיק את [archivePath] לצד [tempDirPath], מחלץ מההעתק ומחזיר את SHA-256
+/// שלו. כך הגיבוב הוא של הבתים שחולצו, גם אם הקובץ המקורי הוחלף בינתיים.
+Future<String> extractPluginArchiveSnapshot(
+  String archivePath,
+  String tempDirPath,
+) async {
+  final snapshot = File('$tempDirPath.otzplugin');
+  try {
+    final output = await snapshot.open(mode: FileMode.writeOnly);
+    final Digest digest;
+    try {
+      Stream<List<int>> copied() async* {
+        await for (final chunk in File(archivePath).openRead()) {
+          await output.writeFrom(chunk);
+          yield chunk;
+        }
+      }
+
+      digest = await sha256.bind(copied()).first;
+    } finally {
+      await output.close();
+    }
+    await extractPluginArchive(snapshot.path, tempDirPath);
+    return digest.toString();
+  } finally {
+    if (await snapshot.exists()) await snapshot.delete();
   }
 }

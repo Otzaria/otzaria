@@ -182,16 +182,20 @@ void main() {
     String trustBody(List<Map<String, Object?>> entries) =>
         jsonEncode({'updates': entries});
 
-    ({
-      PluginUpdatesCubit cubit,
-      PluginTrustStore store,
-      List<http.Request> requests,
-    })
+    String? saved;
+
+    Future<
+      ({
+        PluginUpdatesCubit cubit,
+        PluginTrustStore store,
+        List<http.Request> requests,
+      })
+    >
     buildTrust({
       required Future<http.Response> Function(http.Request) handler,
       String? installedToken,
       bool recordArtifact = true,
-    }) {
+    }) async {
       final requests = <http.Request>[];
       final store = PluginTrustStore(
         reader: () => null,
@@ -199,7 +203,11 @@ void main() {
         publicKey: testTrustPublicKey,
       );
       if (recordArtifact) {
-        store.recordInstall('org.a', artifact, sidecarToken: installedToken);
+        await store.recordInstall(
+          'org.a',
+          artifact,
+          sidecarToken: installedToken,
+        );
       }
       final cubit = PluginUpdatesCubit(
         service: PluginUpdateCheckService(
@@ -221,7 +229,7 @@ void main() {
     ) => h.cubit.state.trustMarkFor(plugins.single);
 
     test('אסימון תקף ותואם לארכיון המותקן → סימון', () async {
-      final h = buildTrust(
+      final h = await buildTrust(
         handler: (_) async => http.Response(
           trustBody([
             {
@@ -242,7 +250,7 @@ void main() {
     });
 
     test('בוליאנים בלי אסימון (שרת ישן) → אין סימון', () async {
-      final h = buildTrust(
+      final h = await buildTrust(
         handler: (_) async => http.Response(
           trustBody([
             {'uid': 'org.a', 'hasUpdate': false, 'isVerified': true},
@@ -256,7 +264,7 @@ void main() {
     });
 
     test('ZIP ידני אחר באותו מזהה → אין ירוק גם בבדיקה מקוונת', () async {
-      final h = buildTrust(
+      final h = await buildTrust(
         handler: (_) async => http.Response(
           trustBody([
             {
@@ -273,7 +281,7 @@ void main() {
     });
 
     test('הסימון השמור זמין מיד וכשל רשת אינו משנה אותו', () async {
-      final h = buildTrust(
+      final h = await buildTrust(
         handler: (_) async => http.Response('busy', 503),
         installedToken: token(
           isVerified: false,
@@ -288,7 +296,7 @@ void main() {
     });
 
     test('תוסף שנבדק ונעדר מהתשובה מאבד את הסימון', () async {
-      final h = buildTrust(
+      final h = await buildTrust(
         handler: (_) async => http.Response(trustBody(const []), 200),
         installedToken: token(iat: 10),
       );
@@ -299,13 +307,17 @@ void main() {
       expect(h.store.isAbsentFromStore('org.a'), isTrue);
 
       // אסימון לוואי ישן אינו מחזיר את הסימון; רק חדש מה-iat האחרון.
-      h.store.recordInstall('org.a', artifact, sidecarToken: token(iat: 10));
+      await h.store.recordInstall(
+        'org.a',
+        artifact,
+        sidecarToken: token(iat: 10),
+      );
       await pumpEventQueue();
       expect(markOf(h), PluginTrustMark.none);
     });
 
     test('אסימון ישן מתשובה שמורה אינו מחזיר ירוק אחרי ביטול', () async {
-      final h = buildTrust(
+      final h = await buildTrust(
         handler: (_) async => http.Response(
           trustBody([
             {'uid': 'org.a', 'trustToken': token(iat: 100)},
@@ -321,21 +333,25 @@ void main() {
     });
 
     test('התקנה עם אסימון לוואי מעדכנת את הסימון בלי בדיקה', () async {
-      final h = buildTrust(
+      final h = await buildTrust(
         handler: (_) async => http.Response('busy', 503),
         recordArtifact: false,
       );
       addTearDown(h.cubit.close);
       expect(markOf(h), PluginTrustMark.none);
 
-      h.store.recordInstall('org.a', artifact, sidecarToken: token(iat: 200));
+      await h.store.recordInstall(
+        'org.a',
+        artifact,
+        sidecarToken: token(iat: 200),
+      );
       await pumpEventQueue();
       expect(markOf(h), PluginTrustMark.verified);
       expect(h.requests, isEmpty);
     });
 
     test('התקנה ישנה או משוחזרת (בלי ארכיון רשום) → אין סימון', () async {
-      final h = buildTrust(
+      final h = await buildTrust(
         handler: (_) async => http.Response(
           trustBody([
             {'uid': 'org.a', 'trustToken': token(iat: 5)},
@@ -349,8 +365,8 @@ void main() {
       expect(markOf(h), PluginTrustMark.none);
     });
 
-    test('הסימון תקף רק לגרסה שהותקנה', () {
-      final h = buildTrust(
+    test('הסימון תקף רק לגרסה שהותקנה', () async {
+      final h = await buildTrust(
         handler: (_) async => http.Response('{}', 200),
         installedToken: token(iat: 1),
       );
@@ -363,8 +379,8 @@ void main() {
       );
     });
 
-    test('תוסף פיתוח אינו מאומת גם כשמזההו מאומת בחנות', () {
-      final h = buildTrust(
+    test('תוסף פיתוח אינו מאומת גם כשמזההו מאומת בחנות', () async {
+      final h = await buildTrust(
         handler: (_) async => http.Response('{}', 200),
         installedToken: token(iat: 1),
       );
@@ -379,7 +395,7 @@ void main() {
 
     test('אסימון היעד נמסר עם העדכון', () async {
       final target = token(version: '2.0.0', archiveSha: testSha('2'), iat: 7);
-      final h = buildTrust(
+      final h = await buildTrust(
         handler: (_) async => http.Response(
           trustBody([
             {
@@ -400,8 +416,51 @@ void main() {
       expect(markOf(h), PluginTrustMark.verified);
     });
 
+    test('תשובה לגרסה שכבר הוחלפה אינה מוחקת את האסימון החדש', () async {
+      final h = await buildTrust(
+        handler: (_) async => http.Response(trustBody(const []), 200),
+        installedToken: token(iat: 4),
+      );
+      addTearDown(h.cubit.close);
+      // הרשימה שנשלחה לבדיקה עדיין מכילה את הגרסה הקודמת.
+      await h.cubit.ensureChecked([
+        buildPlugin(pluginId: 'org.a', version: '0.9.0'),
+      ]);
+      expect(markOf(h), PluginTrustMark.verified);
+      expect(h.store.isAbsentFromStore('org.a'), isFalse);
+    });
+
+    test('סימון שמור נטען אחרי יצירת הקוביט, מחוץ לבנייה', () async {
+      final seed = PluginTrustStore(
+        reader: () => null,
+        writer: (json) async => saved = json,
+        publicKey: testTrustPublicKey,
+      );
+      await seed.recordInstall('org.a', artifact, sidecarToken: token(iat: 3));
+      final store = PluginTrustStore(
+        reader: () => saved,
+        writer: (_) async {},
+        publicKey: testTrustPublicKey,
+      );
+      final cubit = PluginUpdatesCubit(
+        service: PluginUpdateCheckService(
+          client: MockClient((_) async => http.Response('busy', 503)),
+          updatesAllowedReader: () => true,
+        ),
+        trustStore: store,
+      );
+      addTearDown(cubit.close);
+      expect(cubit.state.trustMarkFor(plugins.single), PluginTrustMark.none);
+      await store.load();
+      await pumpEventQueue();
+      expect(
+        cubit.state.trustMarkFor(plugins.single),
+        PluginTrustMark.verified,
+      );
+    });
+
     test('תוסף חדש שטרם נבדק מקדים את הבדיקה הבאה', () async {
-      final h = buildTrust(
+      final h = await buildTrust(
         handler: (_) async => http.Response(trustBody(const []), 200),
       );
       addTearDown(h.cubit.close);
@@ -417,7 +476,9 @@ void main() {
     });
 
     test('אחרי כשל, תוסף חדש אינו עוקף את המתנת הניסיון החוזר', () async {
-      final h = buildTrust(handler: (_) async => http.Response('busy', 503));
+      final h = await buildTrust(
+        handler: (_) async => http.Response('busy', 503),
+      );
       addTearDown(h.cubit.close);
       await h.cubit.ensureChecked(plugins);
       await h.cubit.ensureChecked([
