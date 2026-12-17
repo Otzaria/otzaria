@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -672,6 +673,50 @@ void main() {
     ]);
   });
 
+  test('קורא רואה את כל מפתחות המסד המצורף יחד', () async {
+    final path = attachedFixture('מצורף', SeforimFixtureVariant.full);
+    final db = sqlite3.sqlite3.open(path);
+    db.execute('UPDATE book SET title = ? WHERE id = ?', [
+      'א מצורף',
+      SeforimFixtureIds.bereshitId,
+    ]);
+    db.execute('UPDATE book SET title = ? WHERE id = ?', [
+      'ב מצורף',
+      SeforimFixtureIds.rashiId,
+    ]);
+    db.close();
+    await attach(path);
+    await provider.initialize();
+    final previousSlice = DatabaseLibraryProvider.catalogTreeSliceMs;
+    DatabaseLibraryProvider.catalogTreeSliceMs = 0;
+    addTearDown(
+      () => DatabaseLibraryProvider.catalogTreeSliceMs = previousSlice,
+    );
+
+    final observed = Completer<List<bool>>();
+    final metadata = _AttachedReadProbe((title) {
+      if (title != 'א מצורף') return;
+      Timer.run(
+        () => observed.complete(
+          Future.wait([
+            provider.hasBook(
+              'א מצורף',
+              SeforimFixtureIds.torahCategoryId,
+              'txt',
+            ),
+            provider.hasBook(
+              'ב מצורף',
+              SeforimFixtureIds.torahCategoryId,
+              'txt',
+            ),
+          ]),
+        ),
+      );
+    });
+    await provider.buildLibraryCatalog(metadata, libraryPath);
+    expect(await observed.future, [true, true]);
+  });
+
   test('רענוני קטלוג מקבילים בונים שורשים נפרדים', () async {
     await attach(declaringFolder('מוצהר', 'ספריית רני'));
     await provider.initialize();
@@ -995,3 +1040,14 @@ Future<AttachedCatalogRows> _readInIsolate(String path) => Isolate.run(
   () =>
       readAttachedCatalogSync((path: path, untrusted: true, immutable: false)),
 );
+
+class _AttachedReadProbe extends MapView<String, Map<String, dynamic>> {
+  _AttachedReadProbe(this.onLookup) : super(const {});
+  final void Function(Object?) onLookup;
+
+  @override
+  Map<String, dynamic>? operator [](Object? key) {
+    onLookup(key);
+    return null;
+  }
+}
