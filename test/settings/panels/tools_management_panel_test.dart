@@ -12,6 +12,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
@@ -211,11 +212,19 @@ void main() {
 
   testWidgets('שורת תוסף מציגה את נקודת האמון מהחנות', (tester) async {
     final updates = PluginUpdatesCubit(
-      trustReader: () => encodePluginTrustMap({
-        'verified': const PluginStoreTrust(isVerified: true),
-        'ai': const PluginStoreTrust(aiTorahContent: true),
-      }),
-      trustWriter: (_) async {},
+      trustStore: PluginTrustStore(
+        reader: () => encodePluginTrustRecords({
+          'verified': const PluginTrustRecord(
+            PluginStoreTrust(isVerified: true),
+            iat: 1,
+          ),
+          'ai': const PluginTrustRecord(
+            PluginStoreTrust(aiTorahContent: true),
+            iat: 1,
+          ),
+        }),
+        writer: (_) async {},
+      ),
     );
     addTearDown(updates.close);
     await tester.pumpWidget(

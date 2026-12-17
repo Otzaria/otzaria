@@ -17,6 +17,8 @@ import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_extended_validator.dart';
 import 'package:otzaria/plugins/utils/plugin_version_utils.dart';
 import 'package:otzaria/plugins/services/plugin_crash_guard.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
+import 'package:otzaria/plugins/services/plugin_trust_token.dart';
 
 import 'dart:isolate';
 
@@ -71,9 +73,15 @@ class PreparedInstall {
 
 class PluginInstallerService {
   final PluginRegistryRepository _repository;
+  final PluginTrustStore _trustStore;
+  final String _trustPublicKey;
 
-  PluginInstallerService({PluginRegistryRepository? repository})
-    : _repository = repository ?? PluginRegistryRepository();
+  PluginInstallerService({
+    PluginRegistryRepository? repository,
+    PluginTrustStore? trustStore,
+    this._trustPublicKey = PluginTrustToken.pinnedPublicKey,
+  }) : _repository = repository ?? PluginRegistryRepository(),
+       _trustStore = trustStore ?? PluginTrustStore.instance;
 
   Future<PreparedInstall> prepareInstall(
     String archivePath, {
@@ -104,6 +112,16 @@ class PluginInstallerService {
         jsonDecode(await manifestFile.readAsString()) as Map,
       );
       final manifest = PluginManifest.fromJson(manifestJson);
+
+      // כל התקנה מקומית עוברת כאן (קישור install-local, בורר, גרירה, תוספים
+      // מצורפים). האסימון מעיד על המזהה ולא על הארכיון, ולכן נקלט גם כשההתקנה
+      // עצמה תידחה בהמשך (למשל, אותה גרסה כבר מותקנת).
+      final trust = await PluginTrustToken.readSidecar(
+        archivePath,
+        pluginId: manifest.id,
+        publicKey: _trustPublicKey,
+      );
+      if (trust != null) _trustStore.offer(manifest.id, trust);
 
       bool isOverwrite = false;
       final existingPlugin = await _repository.getPlugin(manifest.id);

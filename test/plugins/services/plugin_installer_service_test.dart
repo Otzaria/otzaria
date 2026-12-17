@@ -9,11 +9,15 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_permission_grant.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
+
+import 'plugin_trust_token_test_support.dart';
 
 class FakePluginRegistryRepository extends Mock
     implements PluginRegistryRepository {
@@ -181,6 +185,92 @@ void main() {
 
       expect(preparedInstall.manifest.permissions, ['app.user_email.read']);
       await Directory(preparedInstall.tempDirPath).delete(recursive: true);
+    });
+
+    group('אסימון אמון ליד הארכיון (.otztrust)', () {
+      late PluginTrustStore store;
+      late PluginInstallerService trustInstaller;
+      const manifest = {
+        'schemaVersion': 1,
+        'id': 'test.trust.plugin',
+        'version': '1.0.0',
+        'name': 'Trust',
+        'entrypoint': 'index.html',
+      };
+
+      setUp(() {
+        store = PluginTrustStore(reader: () => null, writer: (_) async {});
+        trustInstaller = PluginInstallerService(
+          repository: repository,
+          trustStore: store,
+          trustPublicKey: testTrustPublicKey,
+        );
+      });
+
+      test('prepareInstall קולט אסימון תקף שליד הארכיון', () async {
+        final archivePath = _writeArchive(tempDir, 'trust.otzplugin', manifest);
+        File('$archivePath.otztrust').writeAsStringSync(
+          signTestTrustToken(
+            uid: 'test.trust.plugin',
+            isVerified: true,
+            iat: 3,
+          ),
+        );
+
+        final prepared = await trustInstaller.prepareInstall(archivePath);
+        addTearDown(() => trustInstaller.cancelInstall(prepared.tempDirPath));
+
+        expect(store.records, {
+          'test.trust.plugin': const PluginTrustRecord(
+            PluginStoreTrust(isVerified: true),
+            iat: 3,
+          ),
+        });
+      });
+
+      test('אסימון של תוסף אחר נבלע וההתקנה ממשיכה', () async {
+        final archivePath = _writeArchive(tempDir, 'trust.otzplugin', manifest);
+        File('$archivePath.otztrust').writeAsStringSync(
+          signTestTrustToken(uid: 'other.plugin', isVerified: true, iat: 3),
+        );
+
+        final prepared = await trustInstaller.prepareInstall(archivePath);
+        addTearDown(() => trustInstaller.cancelInstall(prepared.tempDirPath));
+
+        expect(prepared.manifest.id, 'test.trust.plugin');
+        expect(store.records, isEmpty);
+      });
+
+      test('נקלט גם כשההתקנה נדחית כי אותה גרסה מותקנת', () async {
+        repository.plugin = InstalledPlugin(
+          pluginId: 'test.trust.plugin',
+          name: 'Trust',
+          version: '1.0.0',
+          installPath: p.join(tempDir.path, 'installed'),
+          entrypointPath: 'index.html',
+          enabled: true,
+          pinned: false,
+          manifest: PluginManifest.fromJson(manifest),
+          installedAt: DateTime(2024),
+          updatedAt: DateTime(2024),
+        );
+        final archivePath = _writeArchive(tempDir, 'trust.otzplugin', manifest);
+        File('$archivePath.otztrust').writeAsStringSync(
+          signTestTrustToken(
+            uid: 'test.trust.plugin',
+            aiTorahContent: true,
+            iat: 4,
+          ),
+        );
+
+        await expectLater(
+          trustInstaller.prepareInstall(archivePath),
+          throwsA(isA<PluginOverwriteException>()),
+        );
+        expect(store.marks, {
+          'test.trust.plugin': const PluginStoreTrust(aiTorahContent: true),
+        });
+      });
     });
 
     test('prepareInstall rejects invalid toolTab icon name', () async {

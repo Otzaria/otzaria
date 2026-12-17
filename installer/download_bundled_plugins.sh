@@ -100,6 +100,16 @@ for i in "${!store_ids[@]}"; do
 
   size_kb=$(( ($(wc -c < "$target") + 512) / 1024 ))
   echo "    ok ($size_kb KB, v$(printf '%s' "$manifest_json" | jq -r '.version'))"
+
+  # אסימון האמון החתום של החנות, לסימון "מאומת" במחשב בלי רשת. האפליקציה
+  # מאמתת את החתימה; כאן רק מעתיקים. אין אסימון (null, כשל רשת) = אין קובץ.
+  trust_token="$(curl -L --silent --fail "$store_base_url/api/plugins/$store_id" | jq -r '.trustToken // empty' 2>/dev/null || true)"
+  if [[ "$trust_token" =~ ^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]] && [ "${#trust_token}" -le 1024 ]; then
+    printf '%s' "$trust_token" > "$target.otztrust"
+    echo "    trust token saved"
+  else
+    echo "    no trust token"
+  fi
 done
 
 # כל התוספים דולגו — תיקייה ריקה תשבור צרכן שמעתיק ממנה בגלוב, ולכן מתנהגים
