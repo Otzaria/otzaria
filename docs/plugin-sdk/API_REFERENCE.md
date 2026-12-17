@@ -5859,6 +5859,7 @@ const { data } = await Otzaria.call('settings.getMany', {
   העדפת תצוגה גלובלית בלי זהות ספר.
 - `key-shortcut-open-plugin-*` — קיצור פר-תוסף. קריאתו הייתה מונה את התוספים
   האחרים המותקנים; לאוצריא אין API כזה ואין הרשאה כזו.
+- `key-plugin-store-trust` — אמון החנות בתוספים המותקנים, מאותה סיבה.
 - תוכן אישי: `key-bookmarks`, `key-tabs`, `key-current-tab`, `key-workspaces`,
   `key-current-workspace-id`, `key-saved-alternative-words`,
   `key-plugin-search-selections`.

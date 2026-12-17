@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 
@@ -21,6 +22,9 @@ class ToolCatalogEntry {
 
   final InstalledPlugin? plugin;
 
+  /// סימון האמון של התוסף, מבדיקת החנות האחרונה.
+  final PluginTrustMark trustMark;
+
   const ToolCatalogEntry({
     required this.toolId,
     required this.label,
@@ -29,10 +33,16 @@ class ToolCatalogEntry {
     this.iconFilled,
     this.imageIcon,
     this.plugin,
+    this.trustMark = PluginTrustMark.none,
   });
 
   bool get isPlugin => plugin != null;
   bool get isDevelopment => plugin?.isDevelopment ?? false;
+
+  /// תוסף שאוצריא אימתה ואישרה מוצג במקטע הכלים, לצד הכלים המובנים.
+  bool get isVerified => trustMark == PluginTrustMark.verified;
+
+  bool get isInPluginsSection => isPlugin && !isVerified;
 
   /// [order] דוחק את סדר הקטלוג — משמש כשהמשתמש קבע סדר משלו לכלים המובנים.
   factory ToolCatalogEntry.fromBuiltIn(BuiltInToolMeta meta, {int? order}) =>
@@ -45,7 +55,10 @@ class ToolCatalogEntry {
         imageIcon: meta.imageIcon,
       );
 
-  factory ToolCatalogEntry.fromPlugin(InstalledPlugin plugin) {
+  factory ToolCatalogEntry.fromPlugin(
+    InstalledPlugin plugin, {
+    PluginTrustMark trustMark = PluginTrustMark.none,
+  }) {
     final icon =
         pluginIconFromName(plugin.manifest.toolTabIconName) ??
         FluentIcons.puzzle_piece_24_regular;
@@ -56,11 +69,27 @@ class ToolCatalogEntry {
       icon: icon,
       iconFilled: icon,
       plugin: plugin,
+      trustMark: trustMark,
     );
   }
 
-  /// קבוצת המיון: כלים מובנים תמיד לפני תוספים.
-  int get sortGroupPriority => isPlugin ? 1 : 0;
+  /// קבוצת המיון: כלים מובנים, אחריהם תוספים מאומתים, ובסוף שאר התוספים.
+  int get sortGroupPriority => !isPlugin
+      ? 0
+      : isInPluginsSection
+      ? 2
+      : 1;
+}
+
+/// מקבץ במקום את הרשומות לפי מקטע התצוגה, בלי לשנות את הסדר בתוך מקטע.
+List<ToolCatalogEntry> sortToolEntriesBySection(
+  List<ToolCatalogEntry> entries,
+) {
+  insertionSort(
+    entries,
+    compare: (a, b) => a.sortGroupPriority.compareTo(b.sortGroupPriority),
+  );
+  return entries;
 }
 
 /// ממיין רשומות לפי קבוצה וסדר תוך שמירת סדרן היחסי של רשומות זהות.
@@ -152,6 +181,7 @@ List<ToolCatalogEntry> buildToolCatalog({
   required bool isOfflineMode,
   required PluginSystemState pluginState,
   List<String> builtInToolsOrder = const [],
+  PluginTrustMark Function(InstalledPlugin plugin)? trustMarkOf,
 }) {
   final orderedBuiltIns = orderedBuiltInTools(builtInToolsOrder);
   final entries = <ToolCatalogEntry>[
@@ -165,7 +195,12 @@ List<ToolCatalogEntry> buildToolCatalog({
       if (!plugin.enabled) continue;
       if (!plugin.showInTools || !plugin.hasToolPage) continue;
       if (isOfflineMode && plugin.blockedInOfflineMode) continue;
-      entries.add(ToolCatalogEntry.fromPlugin(plugin));
+      entries.add(
+        ToolCatalogEntry.fromPlugin(
+          plugin,
+          trustMark: trustMarkOf?.call(plugin) ?? PluginTrustMark.none,
+        ),
+      );
     }
   }
 
