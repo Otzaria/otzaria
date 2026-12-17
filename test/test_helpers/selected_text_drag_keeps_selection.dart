@@ -57,4 +57,6 @@ Future<void> expectSelectedTextDragKeepsSelection(WidgetTester tester) async {
   await gesture.cancel();
   await tester.pump();
   expectKept('בסיום הגרירה');
+  // מסיים טיימרים של ריחוף (טעינה מוקדמת של קישורים) שהמצביע הפעיל.
+  await tester.pump(const Duration(milliseconds: 500));
 }
