@@ -11,6 +11,7 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/widgets/note_delta_preview.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_styles.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
@@ -105,6 +106,38 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
     return (Offset.zero & renderObject.size).contains(
       renderObject.globalToLocal(position),
     );
+  }
+
+  /// Quill מנהל את הבחירה בעצמו: הגרירה מתחילה רק מלחיצה על הטקסט הנבחר.
+  SelectedTextDragPreparation? _captureSelectedTextDrag(
+    PointerDownEvent event,
+  ) {
+    final controller = _controller;
+    final editorContext = _editorKey.currentContext;
+    final selection = controller?.selection;
+    if (controller == null ||
+        editorContext == null ||
+        selection == null ||
+        selection.isCollapsed) {
+      return null;
+    }
+    final editor = (_editorKey.currentState as quill.QuillEditorState?)
+        ?.editableTextKey
+        .currentState
+        ?.renderEditor;
+    if (editor == null ||
+        !editor.hasSize ||
+        !(Offset.zero & editor.size).contains(
+          editor.globalToLocal(event.position),
+        )) {
+      return null;
+    }
+    final offset = editor.getPositionForOffset(event.position).offset;
+    if (offset < selection.start || offset > selection.end) return null;
+    final text = controller.getPlainText();
+    if (text.trim().isEmpty) return null;
+    final content = plainSelectedTextDragContent(editorContext, text);
+    return () async => content;
   }
 
   @override
@@ -246,6 +279,10 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
               _focusNode!.requestFocus();
             }
           },
+          child: editor,
+        );
+        editor = SelectedTextDragRegion.customSelection(
+          capture: _captureSelectedTextDrag,
           child: editor,
         );
       }

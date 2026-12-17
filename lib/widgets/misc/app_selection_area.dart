@@ -13,6 +13,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/selection/pen_selection_gestures.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
@@ -257,6 +258,18 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
     );
   }
 
+  /// גרירת הבחירה החוצה כפופה לאותה מגבלת העתקה כמו "העתק".
+  SelectedTextDragPreparation _captureDrag(String text) {
+    final guard = _captureProtection(text);
+    final content = plainSelectedTextDragContent(context, text);
+    return () async {
+      final result = await guard();
+      return ensureCopyAllowed(result.protection, result.segmentCount)
+          ? content
+          : null;
+    };
+  }
+
   void _handleSelectionChanged(SelectedContent? selection) {
     trackRtlSelection(selection?.plainText);
     // שינוי בחירה זמני בזמן priming (קיצורי RTL) — לא לעבד.
@@ -279,76 +292,85 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
     return SelectionCutFallthrough(
       copyOverride: _copyGuardedSelection,
       child: RtlSelectionShortcuts(
-        child: SelectionArea(
-          contextMenuBuilder: useNativeTouchMenu
-              ? _buildTouchToolbar
-              : (context, _) => const SizedBox.shrink(),
-          onSelectionChanged: _handleSelectionChanged,
-          // עט בוחר בגרירה כמו עכבר (SelectableRegion מתייחס אליו כאל אצבע).
-          child: PenSelectionGestures(
+        child: SelectedTextDragRegion(
+          selectedText: () => _selectedText,
+          captureContent: _captureDrag,
+          child: DragPreservingSelectionArea(
+            contextMenuBuilder: useNativeTouchMenu
+                ? _buildTouchToolbar
+                : (context, _) => const SizedBox.shrink(),
             onSelectionChanged: _handleSelectionChanged,
-            child: AppContextMenuRegion(
-              // פעולות כרטיס ודיווח על הערה שלמה זמינים גם ללא בחירת טקסט.
-              touchLongPressBehavior:
-                  platform == TargetPlatform.windows &&
-                      widget.extraMenuEntries == null &&
-                      widget.additionalActionsBuilder == null &&
-                      widget.deferredActionBuilder == null
-                  ? TouchLongPressBehavior.selectText
-                  : TouchLongPressBehavior.openMenu,
-              openOnLongPress: !useNativeTouchMenu,
-              // לחיצה ימנית על הטקסט המסומן לא תשחרר את הבחירה (ברירת המחדל של
-              // SelectableRegion ב-Windows); לחיצה מחוץ לבחירה מבטלת כרגיל.
-              shouldPreserveSelectionOnSecondaryTap: (globalPosition) {
-                if (!_hasSelection) return false;
-                final root = context.findRenderObject();
-                if (root == null) return true;
-                return clickIsOnSelectionWithinArea(
-                      root: root,
-                      globalPosition: globalPosition,
-                      selectedText: _selectedText!,
-                    ) ??
-                    true;
-              },
-              menuBuilder: (menuContext, position) {
-                final text = _textToCopyAt(position);
-                final pending = widget.deferredActionBuilder?.call(
-                  context,
-                  text,
-                );
-                final extras =
-                    widget.extraMenuEntries?.call(menuContext, position) ??
-                    const <AppContextMenuEntry>[];
-                final guard = text == null ? null : _captureProtection(text);
-                final copyEntry = AppContextMenuEntry(
-                  label: context.settingsText('העתק'),
-                  icon: FluentIcons.copy_24_regular,
-                  enabled: text != null,
-                  onTap: () => _copy(text!, guard: guard),
-                );
-                // פעולות האזור הן העיקר; "העתק" של בחירה רק כשיש מה להעתיק.
-                return [
-                  ...extras,
-                  if (extras.isEmpty || text != null) ...[
-                    if (extras.isNotEmpty) const AppContextMenuEntry.divider(),
-                    copyEntry,
-                  ],
-                  for (final action
-                      in widget.additionalActionsBuilder?.call(context, text) ??
-                          const <AppSelectionAction>[])
-                    _menuEntryForAction(action),
-                  if (pending != null)
-                    AppContextMenuEntry(
-                      label: null,
-                      enabled: false,
-                      deferredEntry: pending.then(
-                        (action) =>
-                            action == null ? null : _menuEntryForAction(action),
+            // עט בוחר בגרירה כמו עכבר (SelectableRegion מתייחס אליו כאל אצבע).
+            child: PenSelectionGestures(
+              onSelectionChanged: _handleSelectionChanged,
+              child: AppContextMenuRegion(
+                // פעולות כרטיס ודיווח על הערה שלמה זמינים גם ללא בחירת טקסט.
+                touchLongPressBehavior:
+                    platform == TargetPlatform.windows &&
+                        widget.extraMenuEntries == null &&
+                        widget.additionalActionsBuilder == null &&
+                        widget.deferredActionBuilder == null
+                    ? TouchLongPressBehavior.selectText
+                    : TouchLongPressBehavior.openMenu,
+                openOnLongPress: !useNativeTouchMenu,
+                // לחיצה ימנית על הטקסט המסומן לא תשחרר את הבחירה (ברירת המחדל של
+                // SelectableRegion ב-Windows); לחיצה מחוץ לבחירה מבטלת כרגיל.
+                shouldPreserveSelectionOnSecondaryTap: (globalPosition) {
+                  if (!_hasSelection) return false;
+                  final root = context.findRenderObject();
+                  if (root == null) return true;
+                  return clickIsOnSelectionWithinArea(
+                        root: root,
+                        globalPosition: globalPosition,
+                        selectedText: _selectedText!,
+                      ) ??
+                      true;
+                },
+                menuBuilder: (menuContext, position) {
+                  final text = _textToCopyAt(position);
+                  final pending = widget.deferredActionBuilder?.call(
+                    context,
+                    text,
+                  );
+                  final extras =
+                      widget.extraMenuEntries?.call(menuContext, position) ??
+                      const <AppContextMenuEntry>[];
+                  final guard = text == null ? null : _captureProtection(text);
+                  final copyEntry = AppContextMenuEntry(
+                    label: context.settingsText('העתק'),
+                    icon: FluentIcons.copy_24_regular,
+                    enabled: text != null,
+                    onTap: () => _copy(text!, guard: guard),
+                  );
+                  // פעולות האזור הן העיקר; "העתק" של בחירה רק כשיש מה להעתיק.
+                  return [
+                    ...extras,
+                    if (extras.isEmpty || text != null) ...[
+                      if (extras.isNotEmpty)
+                        const AppContextMenuEntry.divider(),
+                      copyEntry,
+                    ],
+                    for (final action
+                        in widget.additionalActionsBuilder?.call(
+                              context,
+                              text,
+                            ) ??
+                            const <AppSelectionAction>[])
+                      _menuEntryForAction(action),
+                    if (pending != null)
+                      AppContextMenuEntry(
+                        label: null,
+                        enabled: false,
+                        deferredEntry: pending.then(
+                          (action) => action == null
+                              ? null
+                              : _menuEntryForAction(action),
+                        ),
                       ),
-                    ),
-                ];
-              },
-              child: widget.child,
+                  ];
+                },
+                child: widget.child,
+              ),
             ),
           ),
         ),
