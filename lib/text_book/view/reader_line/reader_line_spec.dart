@@ -478,7 +478,7 @@ class ReaderParagraphRun extends StatelessWidget {
             : baseStyle.copyWith(
                 fontSize: (baseStyle.fontSize ?? 18) * 0.62,
                 height: 1.2,
-                color: colorScheme.onSurface.withValues(alpha: 0.4),
+                color: AppSurfaces.mikraGutter(colorScheme),
               ),
         // הקרי: מנוקד, כהה מציוני הפרק והפסוק.
         qereStyle: lineContext.mikra == null
@@ -486,7 +486,7 @@ class ReaderParagraphRun extends StatelessWidget {
             : baseStyle.copyWith(
                 fontSize: (baseStyle.fontSize ?? 18) * 0.7,
                 height: 1.15,
-                color: colorScheme.onSurface.withValues(alpha: 0.65),
+                color: AppSurfaces.mikraQere(colorScheme),
               ),
         // פרשה ועלייה: גדולים וכהים יותר ממספורי הדפוסים.
         divisionStyle: lineContext.mikra == null
@@ -494,7 +494,7 @@ class ReaderParagraphRun extends StatelessWidget {
             : baseStyle.copyWith(
                 fontSize: (baseStyle.fontSize ?? 18) * 0.72,
                 height: 1.2,
-                color: colorScheme.onSurface.withValues(alpha: 0.75),
+                color: AppSurfaces.mikraDivision(colorScheme),
               ),
         textAlign: specs.isEmpty || specs.first.settings.justifyText
             ? TextAlign.justify

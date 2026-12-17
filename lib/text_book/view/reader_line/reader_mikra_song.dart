@@ -46,12 +46,12 @@ class ReaderMikraSong extends StatelessWidget {
     final gutterStyle = baseStyle.copyWith(
       fontSize: (baseStyle.fontSize ?? 18) * 0.62,
       height: 1.2,
-      color: colorScheme.onSurface.withValues(alpha: 0.4),
+      color: AppSurfaces.mikraGutter(colorScheme),
     );
     final qereStyle = baseStyle.copyWith(
       fontSize: (baseStyle.fontSize ?? 18) * 0.7,
       height: 1.15,
-      color: colorScheme.onSurface.withValues(alpha: 0.65),
+      color: AppSurfaces.mikraQere(colorScheme),
     );
     _syncForPlugins();
 
@@ -169,7 +169,9 @@ class ReaderMikraSong extends StatelessWidget {
     if (labels.isEmpty) return null;
     final noteStyle = style.copyWith(
       fontSize: (style.fontSize ?? 12) * 0.8,
-      color: style.color?.withValues(alpha: style.color!.a * 0.75),
+      color: style.color == null
+          ? null
+          : AppSurfaces.mikraQereNote(style.color!),
     );
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: kMikraGutterGap),

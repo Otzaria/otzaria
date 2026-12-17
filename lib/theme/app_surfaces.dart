@@ -140,6 +140,22 @@ class AppSurfaces {
     borderRadius: AppTokens.borderRadiusAll,
   );
 
+  /// גליון המקרא (#2786): ציוני הפרק והפסוק, מעומעמים.
+  static Color mikraGutter(ColorScheme cs) =>
+      cs.onSurface.withValues(alpha: 0.4);
+
+  /// הקרי בגליון המקרא: כהה מציוני הפרק והפסוק.
+  static Color mikraQere(ColorScheme cs) =>
+      cs.onSurface.withValues(alpha: 0.65);
+
+  /// פרשה ועלייה בגליון המקרא: כהות מן הקרי.
+  static Color mikraDivision(ColorScheme cs) =>
+      cs.onSurface.withValues(alpha: 0.75);
+
+  /// הערה קטנה לצד הקרי: גוון בהיר יותר של [base].
+  static Color mikraQereNote(Color base) =>
+      base.withValues(alpha: base.a * 0.75);
+
   /// רקע שורה בריחוף: שכבת ה-hover של M3 (8% onSurface).
   static Color hoverRow(ColorScheme cs) => cs.onSurface.withValues(alpha: 0.08);
 

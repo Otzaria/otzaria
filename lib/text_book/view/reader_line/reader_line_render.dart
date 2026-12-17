@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/text_book/utils/mikra_structure.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
@@ -417,7 +418,8 @@ class RenderReaderParagraphLines extends RenderProxyBox {
   void _paintNekudot(Canvas canvas, Offset offset) {
     final entries = nekudotEntries();
     if (entries.isEmpty) return;
-    final color = _textColor(paragraph?.text) ?? const Color(0xFF000000);
+    final color = _textColor(paragraph?.text);
+    if (color == null) return;
     final paint = Paint()..color = color;
     for (final entry in entries) {
       canvas.drawCircle(entry.center + offset, entry.radius, paint);
@@ -480,7 +482,9 @@ class RenderReaderParagraphLines extends RenderProxyBox {
     if (entries.isEmpty) return out;
     final noteStyle = style.copyWith(
       fontSize: (style.fontSize ?? 12) * 0.8,
-      color: style.color?.withValues(alpha: (style.color!.a * 0.75)),
+      color: style.color == null
+          ? null
+          : AppSurfaces.mikraQereNote(style.color!),
     );
     const maxWidth = kMikraQereWidth - kMikraGutterGap;
     var lastBottom = double.negativeInfinity;
