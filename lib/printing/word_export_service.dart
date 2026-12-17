@@ -611,6 +611,7 @@ const String _numberingXml =
 const Map<String, String> _wordFontNames = {
   'TaameyDavidCLM': 'Taamey David CLM',
   'FrankRuhlCLM': 'Frank Ruehl CLM',
+  'TaameyFrankCLM': 'Taamey Frank Taamim Fix',
   'TaameyAshkenaz': 'Taamey Ashkenaz',
   'KeterYG': 'Keter YG',
   'Shofar': 'Shofar',

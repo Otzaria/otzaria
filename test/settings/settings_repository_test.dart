@@ -62,7 +62,7 @@ void main() {
         when(
           mockSettingsWrapper.getValue<String>(
             SettingsRepository.keyFontFamily,
-            defaultValue: 'FrankRuhlCLM',
+            defaultValue: AppFonts.defaultFont,
           ),
         ).thenReturn('FrankRuhlCLM');
         when(
@@ -192,7 +192,7 @@ void main() {
       when(
         mockSettingsWrapper.getValue<String>(
           SettingsRepository.keyFontFamily,
-          defaultValue: 'FrankRuhlCLM',
+          defaultValue: AppFonts.defaultFont,
         ),
       ).thenReturn('Rubik');
       when(
@@ -333,7 +333,7 @@ void main() {
       when(
         mockSettingsWrapper.getValue<String>(
           SettingsRepository.keyFontFamily,
-          defaultValue: 'FrankRuhlCLM',
+          defaultValue: AppFonts.defaultFont,
         ),
       ).thenReturn('FrankRuhlCLM');
       when(
@@ -416,7 +416,7 @@ void main() {
       verify(
         mockSettingsWrapper.setValue(
           SettingsRepository.keyFontFamily,
-          'FrankRuhlCLM',
+          AppFonts.defaultFont,
         ),
       ).called(1);
       verify(
@@ -521,7 +521,7 @@ void main() {
         when(
           mockSettingsWrapper.getValue<String>(
             SettingsRepository.keyFontFamily,
-            defaultValue: 'FrankRuhlCLM',
+            defaultValue: AppFonts.defaultFont,
           ),
         ).thenReturn('FrankRuhlCLM');
         when(

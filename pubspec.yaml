@@ -440,6 +440,11 @@ flutter:
     - family: TaameyDavidCLM
       fonts:
         - asset: fonts/TaameyDavidCLM-Medium.ttf
+    - family: TaameyFrankCLM
+      fonts:
+        - asset: fonts/TaameyFrankTaamimFix-Regular.ttf
+        - asset: fonts/TaameyFrankTaamimFix-Bold.ttf
+          weight: 700
     - family: Shofar
       fonts:
         - asset: fonts/ShofarRegular.ttf
