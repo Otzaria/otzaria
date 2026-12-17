@@ -103,6 +103,9 @@ class _GitHub {
   /// האם תשובת דף ה-release נושאת את חתימת GitHub.
   bool pageSigned = true;
 
+  /// קבצים להורדה מעבר למניפסט ה-base: כתובת — תוכן.
+  final Map<String, String> downloads = {};
+
   int get apiRequests =>
       requested.where((r) => r.contains('api.github.test')).length;
 
@@ -139,6 +142,7 @@ class _GitHub {
       );
     }
     if (url == _manifestUrl) return http.Response(_manifest, 200);
+    if (downloads[url] case final body?) return http.Response(body, 200);
     if (url == '$_manifestUrl?cached' && cachedManifest != null) {
       return http.Response(cachedManifest!, 200);
     }
@@ -268,10 +272,29 @@ void main() {
   test(
     'שרשרת deltas: תגי הספרייה מהרשימה השמורה, בלי סריקת releases',
     () async {
-      final github = _GitHub();
+      const v31Tag = 'v31-20261001000000';
+      const deltaManifestName =
+          'otzaria-vectors-5d1e7a20-v30-v31.manifest.json';
+      const deltaManifestUrl =
+          'https://github.test/download/$deltaManifestName';
+      final deltaManifest = jsonEncode({
+        'kind': 'delta',
+        'identity': {
+          'model': {'chunking_identity': 1},
+        },
+        'identityDigest': 'ee' * 32,
+        'fromLibraryVersion': 30,
+        'toLibraryVersion': 31,
+        'libraryReleaseTag': v31Tag,
+        'segment': {'sha256': 'cd' * 32, 'size': 200},
+        'files': [
+          {'file': 'v30-v31.oxv.zst', 'sha256': 'ef' * 32, 'size': 100},
+        ],
+      });
+      final github = _GitHub()..downloads[deltaManifestUrl] = deltaManifest;
       final target = SemanticVectorsRelease(
-        libraryTag: 'v31-20261001000000',
-        releaseTag: 'vectors-qa491-windows-v31-20261001000000',
+        libraryTag: v31Tag,
+        releaseTag: 'vectors-qa491-windows-$v31Tag',
         toLibraryVersion: 31,
         kind: 'base',
         manifestJson: '{}',
@@ -293,14 +316,36 @@ void main() {
 
       final chain = await github
           .locator([
-            _libraryRelease('v31-20261001000000'),
+            {
+              'tag_name': 'vectors-qa491-windows-delta-$v31Tag',
+              'assets': [
+                {
+                  'id': 9,
+                  'name': deltaManifestName,
+                  'browser_download_url': deltaManifestUrl,
+                  'digest':
+                      'sha256:${sha256.convert(utf8.encode(deltaManifest))}',
+                },
+                {
+                  'id': 10,
+                  'name': 'v30-v31.oxv.zst',
+                  'browser_download_url': 'https://github.test/download/d',
+                },
+              ],
+            },
+            _libraryRelease(v31Tag),
             _libraryRelease(_libraryTag),
           ])
           .findDeltaChain(target: target, installedVersion: 29);
 
-      // ה-delta אל v31 לא פורסם (404 בדף שלו) — ה-base, בלי שום בקשת API.
+      // ה-delta אל v31 נמצא ברשימה; תג v30 נלקח ממנה, וה-delta אל v30 לא
+      // פורסם (404 בדף שלו) — ה-base, בלי שום בקשת API.
       expect(chain, isNull);
       expect(github.apiRequests, 0);
+      expect(github.requested, [
+        'GET $deltaManifestUrl',
+        'HEAD $_web/releases/tag/vectors-qa491-windows-delta-$_libraryTag',
+      ]);
     },
   );
 
