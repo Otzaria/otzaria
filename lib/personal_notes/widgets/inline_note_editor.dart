@@ -9,6 +9,8 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
 import 'package:otzaria/personal_notes/widgets/note_draft_decision_dialog.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
+import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart'
+    show personalNoteMoveToDialogTooltip;
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
@@ -16,6 +18,7 @@ import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 
 /// מעל אורך זה טיוטה נשמרת בהשהיה ארוכה יותר מההקלדה.
 const int largeDraftLength = 10000;
@@ -39,6 +42,10 @@ class InlineNoteEditor extends StatefulWidget {
   final VoidCallback onCancel;
   final ValueListenable<int>? cancelRequest;
 
+  /// כשקיים: כפתור שמעביר את העריכה הנוכחית לעורך צף (#7662). הטיוטה נשמרת
+  /// קודם, והעורך הזה נסגר בלי שאלה.
+  final ValueChanged<PersonalNoteEditorResult>? onMoveToDialog;
+
   const InlineNoteEditor({
     super.key,
     this.note,
@@ -56,6 +63,7 @@ class InlineNoteEditor extends StatefulWidget {
     this.onSaved,
     required this.onCancel,
     this.cancelRequest,
+    this.onMoveToDialog,
   });
 
   @override
@@ -402,6 +410,25 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
     return current.contentPlain.trim().isNotEmpty && !_matchesInitial(current);
   }
 
+  Future<void> _moveToDialog() async {
+    final move = widget.onMoveToDialog;
+    if (move == null || _isDone || _isSaving || _isClosing) return;
+    _isClosing = true;
+    try {
+      await _persistDraft();
+      if (!mounted) return;
+      _isDone = true;
+      _draftSaveTimer?.cancel();
+      _draftMaxWaitTimer?.cancel();
+      _draftMaxWaitTimer = null;
+      move(_controller.buildResult());
+    } catch (error) {
+      if (mounted) UiSnack.showError(NotesMessages.noteDraftUpdateError(error));
+    } finally {
+      _isClosing = false;
+    }
+  }
+
   void _handleCancelRequest() {
     unawaited(_handleCancel());
   }
@@ -432,6 +459,14 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
+            if (widget.onMoveToDialog != null) ...[
+              AppIconButton(
+                icon: const Icon(FluentIcons.window_new_24_regular),
+                tooltip: personalNoteMoveToDialogTooltip,
+                onPressed: _isSaving ? null : _moveToDialog,
+              ),
+              const Spacer(),
+            ],
             ActionButton.neutral(
               text: 'ביטול',
               onPressed: _isSaving ? null : _handleCancel,

@@ -15,7 +15,12 @@ import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
+
+/// רמזי כפתורי המעבר בין העורך הצף לעורך שבחלונית ההערות (#7662).
+const personalNoteMoveToSidePanelTooltip = 'העבר לחלונית ההערות';
+const personalNoteMoveToDialogTooltip = 'העבר לחלון צף';
 
 class PersonalNoteEditorDialog extends StatefulWidget {
   final String initialContent;
@@ -33,6 +38,14 @@ class PersonalNoteEditorDialog extends StatefulWidget {
   final PdfNoteAnchor? pdfAnchor;
   final Future<void> Function(PersonalNoteEditorResult)? onSave;
 
+  /// מצב "נקי" להשוואה בסגירה, כשהדיאלוג נפתח עם עריכה שלא נשמרה (למשל
+  /// הערה קיימת שהועברה מחלונית ההערות). null = התוכן ההתחלתי.
+  final PersonalNoteEditorResult? savedResult;
+
+  /// כשקיים: כפתור שמעביר את העריכה הנוכחית לעורך שבחלונית ההערות (#7662).
+  /// הדיאלוג נסגר בלי שאלה, והקורא פותח את העורך הצדדי עם התוכן.
+  final ValueChanged<PersonalNoteEditorResult>? onMoveToSidePanel;
+
   const PersonalNoteEditorDialog({
     super.key,
     this.initialContent = '',
@@ -49,6 +62,8 @@ class PersonalNoteEditorDialog extends StatefulWidget {
     this.draftNoteId,
     this.pdfAnchor,
     this.onSave,
+    this.savedResult,
+    this.onMoveToSidePanel,
   });
 
   @override
@@ -80,7 +95,7 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
       initialContentPlain: widget.initialContentPlain,
       initialTags: widget.initialTags,
     );
-    _initialResult = _editorController.buildResult();
+    _initialResult = widget.savedResult ?? _editorController.buildResult();
     registerDialogFocusRestorer(_textFieldFocusNode);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _textFieldFocusNode.requestFocus();
@@ -126,6 +141,29 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
     _isClosing = true;
     try {
       if (await _confirmClose() && mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) UiSnack.showError(NotesMessages.noteDraftUpdateError(error));
+    } finally {
+      _isClosing = false;
+    }
+  }
+
+  /// מעביר את העריכה לחלונית ההערות. הטיוטה נשמרת קודם: העורך הצדדי של
+  /// הערה חדשה קורא אותה, ושום דבר לא אובד גם אם המעבר לא הושלם.
+  Future<void> _moveToSidePanel() async {
+    final move = widget.onMoveToSidePanel;
+    if (move == null || _isSaving || _isClosing) return;
+    _isClosing = true;
+    try {
+      final result = _editorController.buildResult();
+      if (result.contentPlain.trim().isEmpty) {
+        await _clearDraftIfPossible();
+      } else {
+        await _saveDraftIfPossible();
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      move(result);
     } catch (error) {
       if (mounted) UiSnack.showError(NotesMessages.noteDraftUpdateError(error));
     } finally {
@@ -244,6 +282,21 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
       text: 'שמור',
       onPressed: _isSaving ? null : _submit,
     );
+    final moveButton = widget.onMoveToSidePanel == null
+        ? null
+        : AppIconButton(
+            icon: const Icon(FluentIcons.panel_left_24_regular),
+            tooltip: personalNoteMoveToSidePanelTooltip,
+            onPressed: _isSaving ? null : _moveToSidePanel,
+          );
+    final trailing = short
+        ? (moveButton == null
+              ? saveButton
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [moveButton, saveButton],
+                ))
+        : moveButton;
     return Focus(
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) {
@@ -303,7 +356,7 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
         icon: widget.icon ?? FluentIcons.note_edit_24_regular,
         title: widget.title,
         titleMaxLines: 1,
-        trailing: short ? saveButton : null,
+        trailing: trailing,
         closeEnabled: !_isSaving,
         onDismissRequest: _handleCancel,
         actions: short
