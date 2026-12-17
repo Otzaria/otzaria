@@ -4653,13 +4653,21 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                         onToggle: () => _setLeftPaneVisibility(!showLeftPane),
                       ),
                     ),
-                    AppTopBarItem(widget: _buildHistoryBackButton()),
+                    AppTopBarItem(
+                      widget: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildHistoryBackButton(),
+                          _buildHistoryForwardButton(),
+                        ],
+                      ),
+                    ),
                   ],
                   center: _buildPdfCenter(context),
                   trailingItems: [
                     AppTopBarItem(
                       flexible: true,
-                      widget: _buildPdfActions(),
+                      widget: _buildPdfActions(context),
                     ),
                   ],
                 );
@@ -5734,13 +5742,44 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         ),
       );
 
-  Widget _buildPdfActions() => BlocSelector<PdfBookBloc, PdfBookState, bool>(
-    bloc: _bloc,
-    selector: (state) => state is PdfBookLoaded,
-    builder: (context, loaded) => _buildPdfActionBar(context, loaded: loaded),
-  );
+  /// "קדימה" צמוד ל"חזרה", כמו בדפדפן, ומופיע רק כשיש לאן להתקדם.
+  Widget _buildHistoryForwardButton() =>
+      BlocSelector<PdfBookBloc, PdfBookState, bool>(
+        bloc: _bloc,
+        selector: (state) => state is PdfBookLoaded,
+        builder: (context, loaded) => ListenableBuilder(
+          listenable: Listenable.merge([
+            widget.tab.navigationHistory,
+            widget.tab.outline,
+          ]),
+          builder: (context, _) {
+            final page = loaded
+                ? widget.tab.navigationHistory.next?.pageNumber
+                : null;
+            if (page == null) return const SizedBox.shrink();
+            final isCompact = AppDensity.of(context).isCompact;
+            return Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: AppTopBar.itemSpacing(isCompact),
+              ),
+              child: BarButton.icon(
+                key: const ValueKey('pdf-forward-location'),
+                tooltip: historyTooltip(
+                  context,
+                  _describePage(context, page),
+                  'מעבר קדימה',
+                  'מעבר קדימה אל {place}',
+                ),
+                icon: FluentIcons.arrow_right_24_regular,
+                compact: isCompact,
+                onPressed: _goForwardLocation,
+              ),
+            );
+          },
+        ),
+      );
 
-  Widget _buildPdfActionBar(BuildContext context, {required bool loaded}) {
+  Widget _buildPdfActions(BuildContext context) {
     final tourKeys = TourTargetKeys.of(context);
     return ListenableBuilder(
       // גם [_nextFitIsPage]: בחלון צר "התאם" נמצא בתפריט "עוד", ופריט התפריט
@@ -5748,8 +5787,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       listenable: Listenable.merge([
         readerPluginToolbarListenable(context),
         _nextFitIsPage,
-        widget.tab.navigationHistory,
-        widget.tab.outline,
       ]),
       builder: (context, _) => ResponsiveActionBar(
         key: const ValueKey('pdf_actions'),
@@ -5765,7 +5802,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               }
             : null,
         actions: [
-          ?_buildPdfForwardAction(context, loaded: loaded),
           ..._buildDisplayOrderPdfActions(context),
           ...buildReaderPluginActions(
             context,
@@ -5787,29 +5823,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             ? null
             : () => !_navPlacement.arrowsInBar,
       ),
-    );
-  }
-
-  ActionButtonData? _buildPdfForwardAction(
-    BuildContext context, {
-    required bool loaded,
-  }) {
-    final forward = loaded
-        ? widget.tab.navigationHistory.next?.pageNumber
-        : null;
-    if (forward == null) return null;
-    return ActionButtonData.simple(
-      key: const ValueKey('pdf-forward-location'),
-      icon: FluentIcons.arrow_right_24_regular,
-      tooltip: historyTooltip(
-        context,
-        _describePage(context, forward),
-        'מעבר קדימה',
-        'מעבר קדימה אל {place}',
-      ),
-      onPressed: _goForwardLocation,
-      compact: AppDensity.of(context).isCompact,
-      actionId: ToolbarActionId.forwardLocation,
     );
   }
 

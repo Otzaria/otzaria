@@ -16,7 +16,6 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 enum ToolbarActionId {
   plugin,
   search,
-  forwardLocation,
   handMode,
   zoomOut,
   zoomIn,
@@ -70,7 +69,6 @@ enum ToolbarActionId {
 const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.plugin,
   ToolbarActionId.search,
-  ToolbarActionId.forwardLocation,
   ToolbarActionId.handMode,
   ToolbarActionId.zoomOut,
   ToolbarActionId.zoomIn,

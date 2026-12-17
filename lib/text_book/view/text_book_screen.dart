@@ -1181,6 +1181,28 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             compact: AppDensity.of(context).isCompact,
           ),
         ),
+        // "קדימה" צמוד ל"חזרה", כמו בדפדפן, ומופיע רק כשיש לאן להתקדם.
+        if (widget.tab.lines.history.value.forward case final forward?)
+          AppTopBarItem(
+            priority: AppTopBarPriority.normal,
+            menuAction: AppTopBarMenuAction(
+              label: context.settingsText('מעבר קדימה'),
+              icon: FluentIcons.arrow_right_24_regular,
+              onPressed: () => unawaited(widget.tab.lines.goForward()),
+            ),
+            widget: BarButton.icon(
+              key: const ValueKey('reader-forward-location'),
+              icon: FluentIcons.arrow_right_24_regular,
+              tooltip: historyTooltip(
+                context,
+                refFromTocList(forward.line, state.tableOfContents),
+                'מעבר קדימה',
+                'מעבר קדימה אל {place}',
+              ),
+              onPressed: () => unawaited(widget.tab.lines.goForward()),
+              compact: AppDensity.of(context).isCompact,
+            ),
+          ),
         if (state.showPageShapeView)
           AppTopBarItem(
             // בחלונית צרה מאוד זה הראשון שעובר ל"עוד ⋮": הניווט והנעיצה קודמים.
@@ -1424,7 +1446,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     return ListenableBuilder(
       listenable: Listenable.merge([
         readerPluginToolbarListenable(context),
-        widget.tab.lines.history,
         ?DafReaderCommands.forTab(widget.tab),
       ]),
       builder: (context, _) => Consumer<ShamorZachorDataProvider>(
@@ -1445,20 +1466,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 }
               : null,
           actions: [
-            if (widget.tab.lines.history.value.forward case final forward?)
-              ActionButtonData.simple(
-                key: const ValueKey('reader-forward-location'),
-                icon: FluentIcons.arrow_right_24_regular,
-                tooltip: historyTooltip(
-                  context,
-                  refFromTocList(forward.line, state.tableOfContents),
-                  'מעבר קדימה',
-                  'מעבר קדימה אל {place}',
-                ),
-                onPressed: () => unawaited(widget.tab.lines.goForward()),
-                compact: AppDensity.of(context).isCompact,
-                actionId: ToolbarActionId.forwardLocation,
-              ),
             ..._buildDisplayOrderActions(context, state),
             ...buildReaderPluginActions(
               context,
