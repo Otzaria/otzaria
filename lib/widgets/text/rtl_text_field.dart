@@ -346,6 +346,7 @@ class _RtlTextFieldState extends State<RtlTextField> {
       defaultTargetPlatform == TargetPlatform.android;
 
   PointerDeviceKind? _lastPointerKind;
+  PointerDownEvent? _lastPointerDown;
   final _verticalCaret = _DefaultVerticalCaretAction();
 
   @override
@@ -543,8 +544,20 @@ class _RtlTextFieldState extends State<RtlTextField> {
     return Listener(
       onPointerDown: (event) {
         _lastPointerKind = event.kind;
+        _lastPointerDown = event;
         if (event.buttons == 2) {
           _showContextMenu(context, event.position);
+        }
+      },
+      onPointerUp: (event) {
+        final down = _lastPointerDown;
+        // הלחיצה מציבה את הסמן בטיפול המחוות שאחרי ה-Listener, באותו אירוע;
+        // ה-microtask רץ אחריו.
+        if (isRtl &&
+            down != null &&
+            down.buttons == kPrimaryButton &&
+            (event.position - down.position).distance < kTouchSlop) {
+          scheduleMicrotask(() => _snapTapPastLineEdge(down.position));
         }
       },
       child: textField,
@@ -809,6 +822,49 @@ class _RtlTextFieldState extends State<RtlTextField> {
       offset: forward ? grapheme.end : grapheme.start,
       affinity: forward ? TextAffinity.upstream : TextAffinity.downstream,
     );
+  }
+
+  /// לחיצה מעבר לקצה החזותי של שורה עם טקסט RTL מציבה את הסמן בקצה הלוגי
+  /// שלה: משמאל — סוף השורה, מימין — תחילתה. בקצה של שורה שמתחילה או
+  /// מסתיימת במילה LTR המנוע מחזיר את קצה המילה (flutter/flutter#196327),
+  /// והקלדה נכנסת לפניה (issue #7733).
+  void _snapTapPastLineEdge(Offset point) {
+    final editable = _editable;
+    final selection = _boundController.selection;
+    if (!mounted || editable == null || !selection.isCollapsed) return;
+    final render = editable.renderEditable;
+    final text = _boundController.text;
+    final line = render.getLineAtOffset(selection.extent);
+    var end = line.end;
+    while (end > line.start &&
+        (text.codeUnitAt(end - 1) == 10 || text.codeUnitAt(end - 1) == 13)) {
+      end--;
+    }
+    final boxes = render.getBoxesForSelection(
+      TextSelection(baseOffset: line.start, extentOffset: end),
+    );
+    final tap = render.globalToLocal(point);
+    // רק כשהלחיצה בגובה השורה של הסמן: אחרי שבירת שורה המנוע עשוי להחזיר
+    // מיקום בשורה הבאה.
+    if (!boxes.any((box) => box.direction == TextDirection.rtl) ||
+        !boxes.any((box) => tap.dy >= box.top && tap.dy <= box.bottom)) {
+      return;
+    }
+    final x = tap.dx;
+    final TextSelection target;
+    if (boxes.every((box) => x < box.left)) {
+      // בגלישה רכה upstream משאיר את הסמן בסוף השורה ולא בתחילת הבאה.
+      final wraps = end == line.end && end < text.length;
+      target = TextSelection.collapsed(
+        offset: end,
+        affinity: wraps ? TextAffinity.upstream : TextAffinity.downstream,
+      );
+    } else if (boxes.every((box) => x > box.right)) {
+      target = TextSelection.collapsed(offset: line.start);
+    } else {
+      return;
+    }
+    if (target != selection) _boundController.selection = target;
   }
 
   /// מרכז הסמן ב-[position] בקואורדינטות של [render], כולל הגלילה.
