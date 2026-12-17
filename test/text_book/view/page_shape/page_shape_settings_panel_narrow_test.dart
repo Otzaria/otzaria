@@ -89,12 +89,13 @@ void main() {
       }
       expect(problems, isEmpty);
 
-      // ברוחב ברירת המחדל המתג נשאר לצד הטקסט, כמו קודם; בצר הוא יורד מתחתיו.
+      // המתג נשאר לצד הטקסט בכל רוחב: שורה אחת להגדרה אחת, ולא טקסט ומתחתיו
+      // מתג שנראים כשתי הגדרות (Nathaniel-260 ב-#7709).
       final switchesInRow = find.ancestor(
         of: find.byType(Switch),
         matching: find.byType(ListTile),
       );
-      expect(switchesInRow, width >= 318 ? findsNWidgets(2) : findsNothing);
+      expect(switchesInRow, findsNWidgets(2));
     });
   }
 }
