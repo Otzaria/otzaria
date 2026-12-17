@@ -52,6 +52,7 @@ class _SourceBook extends TextBook {
 class _ExportPicker extends FilePickerPlatform with MockPlatformInterfaceMixin {
   Uint8List? bytes;
   final names = <String>[];
+  final saveStarted = Completer<void>();
 
   @override
   Future<Uri?> saveFile({
@@ -69,6 +70,7 @@ class _ExportPicker extends FilePickerPlatform with MockPlatformInterfaceMixin {
   }) async {
     this.bytes = bytes;
     names.add(fileName);
+    if (!saveStarted.isCompleted) saveStarted.complete();
     return null;
   }
 }
@@ -816,7 +818,14 @@ void main() {
       });
       final picker = _ExportPicker();
       final previousOwner = DialogOwner.hwnd();
-      captureFileSaves(picker, (bytes) => picker.bytes = bytes);
+      captureFileSaves(
+        picker,
+        (bytes) => picker.bytes = bytes,
+        onFileName: (fileName) {
+          picker.names.add(fileName);
+          if (!picker.saveStarted.isCompleted) picker.saveStarted.complete();
+        },
+      );
       DialogOwner.mainWindowHwnd = 7;
       addTearDown(() => DialogOwner.mainWindowHwnd = previousOwner);
       await _mount(tester, repository);
@@ -831,7 +840,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('ייצא'));
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        () => picker.saveStarted.future.timeout(
+          const Duration(seconds: 15),
+          onTimeout: () => throw TimeoutException(
+            'File picker was not asked to save the notes export',
+          ),
+        ),
       );
       await _pump(tester);
       expect(picker.names, hasLength(1));
