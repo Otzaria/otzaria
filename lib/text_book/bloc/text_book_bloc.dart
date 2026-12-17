@@ -1120,8 +1120,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       final perBookSettings = perBookSettingsEnabled
           ? await TextBookPerBookSettings.load(book)
           : null;
-      final bookDisplayLayer =
-          perBookSettings?.effectiveDisplayLayer ?? TextDisplayLayer.empty;
+      final bookDisplayLayer = perBookSettingsEnabled
+          ? perBookSettings?.effectiveDisplayLayer ?? TextDisplayLayer.empty
+          : await loadPerBookAnchorMarkers(book);
       // שינוי הגדרות ניקוד/פיסוק גלובלי מפיל את העקיפה הזמנית של הגוף באותו
       // שדה כדי שהערך החדש ייראה; שינוי גופן בלבד משמר את בחירת המשתמש.
       // עקיפות כרטיסיית המפרשים נשמרות תמיד.
@@ -1745,6 +1746,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   ) {
     final currentState = state;
     if (currentState is! TextBookLoaded) return;
+    unawaited(clearPerBookAnchorMarkers(currentState.book));
     emit(
       currentState.copyWith(
         displayOverrides: TextDisplayLayer.empty,
