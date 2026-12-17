@@ -311,8 +311,15 @@ String? _ordinalNumeralAfter(
   return ordinals ? _ordinalNumeral(previous, token) : null;
 }
 
+/// מילת היחידה ב-[token], גם עם ה' הידיעה ("השער" ← "שער"); null כשאינה כזו.
+String? _ordinalUnit(String token) => _ordinalUnitWords.contains(token)
+    ? token
+    : token.startsWith('ה') && _ordinalUnitWords.contains(token.substring(1))
+    ? token.substring(1)
+    : null;
+
 String? _ordinalNumeral(String previous, String token) {
-  if (!_ordinalUnitWords.contains(previous)) return null;
+  if (_ordinalUnit(previous) == null) return null;
   return _ordinalNumerals[token] ??
       (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
 }
@@ -363,7 +370,13 @@ List<String> findRefHeadingTokens(String text, {bool wholePath = false}) {
         clauseTokens[i],
         ordinals: wholePath || i == 1,
       );
-      if (numeral != null) clauseTokens.insert(i, numeral);
+      if (numeral == null) continue;
+      clauseTokens.insert(i, numeral);
+      // "השער השלישי" נתפס גם ב"שער שלישי" / "שער ג".
+      final unit = _ordinalUnit(clauseTokens[i - 1]);
+      if (unit != null && unit != clauseTokens[i - 1]) {
+        clauseTokens.insert(i, unit);
+      }
     }
     tokens.addAll(clauseTokens);
   }
