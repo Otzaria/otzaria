@@ -226,6 +226,29 @@ void main() {
       expect(result.text, contains('2026'));
     });
 
+    for (final entry in {
+      'A4 לאורך': PdfPageFormat.a4,
+      'A4 לרוחב': PdfPageFormat.a4.landscape,
+      'A5 לאורך': PdfPageFormat.a5,
+      'A5 לרוחב': PdfPageFormat.a5.landscape,
+    }.entries) {
+      test(
+        'שנה לועזית ב-${entry.key}: מודפס מספר לכל אחד מימות השנה',
+        () async {
+          final result = await render(
+            stateFor(CalendarView.month, type: CalendarType.gregorian),
+            view: CalendarPrintView.year,
+            format: entry.value,
+          );
+          final numbers = RegExp(
+            r'(?<!\d)\d{1,2}(?!\d)',
+          ).allMatches(result.text).length;
+          // 365 ימים; ייתכנו עוד מספרים שאינם ימים.
+          expect(numbers, greaterThanOrEqualTo(365));
+        },
+      );
+    }
+
     test('בעמוד לרוחב השנה נכנסת בעמוד אחד', () async {
       final result = await render(
         stateFor(CalendarView.month),
