@@ -126,8 +126,11 @@ Future<TextBookLoaded> _reopen(TextBook book) async {
       loadCommentators: false,
     ),
   );
-  final state =
-      await loaded.timeout(const Duration(seconds: 5)) as TextBookLoaded;
+  await loaded.timeout(const Duration(seconds: 5));
+  // הציונים השמורים נקראים במקביל לתוכן, וייתכן שיגיעו מיד אחרי הטעינה.
+  await PerBookSettings.settle();
+  await Future<void>.delayed(const Duration(milliseconds: 50));
+  final state = bloc.state as TextBookLoaded;
   await bloc.close();
   return state;
 }

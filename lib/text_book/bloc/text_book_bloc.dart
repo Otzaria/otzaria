@@ -334,6 +334,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     on<UpdateLinkTypeFilter>(_onUpdateLinkTypeFilter);
     on<ApplyDisplayPatch>(_onApplyDisplayPatch);
     on<ClearDisplayOverrides>(_onClearDisplayOverrides);
+    on<ApplySavedAnchorMarkers>(_onApplySavedAnchorMarkers);
     on<ToggleContinuousReadingMode>(_onToggleContinuousReadingMode);
     on<UpdateVisibleIndecies>(_onUpdateVisibleIndecies);
     on<TextBookSelectionEvent>(_onSelectionEvent);
@@ -972,6 +973,17 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     // במקביל לטעינת התוכן, כדי שה-UI יקבל את ההגבלה כבר במצב ה-Loaded.
     // גם בטעינה-מחדש: הספרייה עשויה להתעדכן בינתיים.
     final protectionFuture = _protectionLoader(book);
+    // ציוני המפרשים השמורים לספר (#7663) נקראים במקביל לתוכן. כש"שמירת
+    // התאמות לכל ספר" דלוקה הם חלק מקובץ הספר שנטען למטה.
+    TextDisplayLayer? savedAnchorMarkers;
+    final savedAnchorMarkersFuture =
+        Settings.getValue<bool>(SettingsRepository.keyEnablePerBookSettings) ??
+            false
+        ? null
+        : loadPerBookAnchorMarkers(book).then(
+            (layer) => savedAnchorMarkers = layer,
+            onError: (Object _) => TextDisplayLayer.empty,
+          );
     // ההערות מהמסד קובעות אם 'הערות' זמין כבר ב-emit הראשון. כשל בהן נכשל
     // את הטעינה (TextBookError) כשהן נדרשות למטה, ולא כשגיאה לא-מטופלת.
     final bookNotesFuture = _bookNotesLoader(book);
@@ -1122,7 +1134,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           : null;
       final bookDisplayLayer = perBookSettingsEnabled
           ? perBookSettings?.effectiveDisplayLayer ?? TextDisplayLayer.empty
-          : await loadPerBookAnchorMarkers(book);
+          : savedAnchorMarkers ?? TextDisplayLayer.empty;
       // שינוי הגדרות ניקוד/פיסוק גלובלי מפיל את העקיפה הזמנית של הגוף באותו
       // שדה כדי שהערך החדש ייראה; שינוי גופן בלבד משמר את בחירת המשתמש.
       // עקיפות כרטיסיית המפרשים נשמרות תמיד.
@@ -1376,6 +1388,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
       _enrichHeCategoriesInBackground(book, enrichment);
       _loadDivineNamesInBackground(book);
+      // קריאה שהסתיימה אחרי חישוב המצב מוחלת עכשיו; אם כבר הוחלה — אין שינוי.
+      savedAnchorMarkersFuture?.then((layer) {
+        if (layer.isNotEmpty && !isClosed) {
+          add(ApplySavedAnchorMarkers(book, layer));
+        }
+      });
     } catch (e, st) {
       debugPrint('Error loading textbook: $e\n$st');
       RecentBookOpens.instance.logLoadError(
@@ -1738,6 +1756,22 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         ),
       );
     }
+  }
+
+  void _onApplySavedAnchorMarkers(
+    ApplySavedAnchorMarkers event,
+    Emitter<TextBookState> emit,
+  ) {
+    final currentState = state;
+    if (currentState is! TextBookLoaded || currentState.book != event.book) {
+      return;
+    }
+    emit(
+      currentState.copyWith(
+        bookDisplayLayer: event.layer,
+        selectedIndex: currentState.selectedIndex,
+      ),
+    );
   }
 
   void _onClearDisplayOverrides(
