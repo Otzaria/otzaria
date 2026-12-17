@@ -348,6 +348,31 @@ final List<_Pair> _pairs = [
       _large,
     ),
 
+  // נקודות האמון ליד תוסף (DD-33): רכיב ממשק, 3:1, על כל משטח שהן יושבות
+  // עליו במשגר ובניהול הכלים.
+  for (final (name, bg) in <(String, _Pick)>[
+    ('לוח', _panel),
+    ('כרטיס', _card),
+    ('דיאלוג/תפריט', _dialog),
+    ('שורה נבחרת', (p) => AppSurfaces.selectedRow(p.cs)),
+    ('ריחוף', (p) => p.over(AppSurfaces.hoverRow(p.cs), _card(p))),
+  ]) ...[
+    _Pair(
+      'pluginVerifiedMark/$name',
+      'נקודת "אומת" על $name',
+      (p) => p.s.verifiedMark,
+      bg,
+      _large,
+    ),
+    _Pair(
+      'pluginAiContentMark/$name',
+      'נקודת "תוכן תורני מבינה מלאכותית" על $name',
+      (p) => AppSurfaces.pluginAiContentMark(p.cs),
+      bg,
+      _large,
+    ),
+  ],
+
   // סימון חיפוש והדגשות בטקסט הספר.
   _Pair(
     'searchHit/קריאה',
