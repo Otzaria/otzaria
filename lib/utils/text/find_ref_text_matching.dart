@@ -350,6 +350,22 @@ Iterable<({String unit, int number, int index})> findRefVolumes(
   }
 }
 
+/// האם [token] הוא "חלק" או "כרך" ו-[refTokens] קוראים לכרך בשם האחר.
+bool matchesOtherVolumeWord(String token, List<String> refTokens) =>
+    _volumeUnitWords.contains(token) &&
+    refTokens.any((t) => t != token && _volumeUnitWords.contains(t));
+
+/// האם כל כרך מ-[volumes] מצוין ב-[pathTokens] באותו מספר. "חלק" ו"כרך" שקולים:
+/// ציון "ח"א" מגיע לכותרת "כרך א".
+bool findRefVolumesMatch(
+  List<({String unit, int number, int index})> volumes,
+  List<String> pathTokens,
+) {
+  if (volumes.isEmpty) return true;
+  final numbers = {for (final v in findRefVolumes(pathTokens)) v.number};
+  return volumes.every((v) => numbers.contains(v.number));
+}
+
 /// האם [token] כתוב ב-[tokens] במפורש, ולא רק נגזר ממספר סודר שאחריו ("פרק ראשון" ל-"א").
 bool findRefHasLiteralToken(List<String> tokens, String token) {
   for (var i = 0; i < tokens.length; i++) {

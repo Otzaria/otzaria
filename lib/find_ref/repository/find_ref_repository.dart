@@ -2635,6 +2635,7 @@ class FindRefRepository {
     bool matchesAll(List<String> query, List<String> refTokens) => query.every(
       (token) =>
           hebrewTokenAlternatives(token).any(refTokens.contains) ||
+          matchesOtherVolumeWord(token, refTokens) ||
           (!hasLiteralTocMatch && matchesOtherStructureWord(token, refTokens)),
     );
     for (final entry in toc.altToc) {

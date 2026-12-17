@@ -65,9 +65,14 @@ String expandQueryAmudMarks(String query) =>
     });
 
 /// ר"ת של מיקום בשאילתה: "פ"ב ה"ג" → "פרק ב הלכה ג", "פט"ז מ"ג" → "פרק טז משנה ג",
-/// "ב ה"ג" → "ב הלכה ג". "פ"ב"/"מ"ג" לבדם הם גם המספרים 82/43 ("תהלים פ"ב").
+/// "ב ה"ג" → "ב הלכה ג", "זוהר ח"א" → "זוהר חלק א". "פ"ב"/"מ"ג" לבדם הם גם
+/// המספרים 82/43 ("תהלים פ"ב").
 String expandQueryLocatorAbbreviations(String query) {
   final words = query.split(' ');
+  for (var i = 1; i < words.length; i++) {
+    final part = _partAbbreviation.firstMatch(words[i])?[1];
+    if (part != null && isHebrewNumeral(part)) words[i] = 'חלק $part';
+  }
   for (var i = 1; i < words.length; i++) {
     final second = _locatorAbbreviation(words[i]);
     if (second == null || second.prefix == 'פ') continue;
@@ -115,6 +120,8 @@ final RegExp _chapterBeforeNamedLaws = RegExp(
 final RegExp _namedLawsAndHalakha = RegExp(
   r'''([א-ת]+(?:\s+[א-ת]+)*)\s+(ה[א-ת"״]+)$''',
 );
+
+final RegExp _partAbbreviation = RegExp('^ח["״]([א-ת]{1,2})\$');
 
 final RegExp _locatorAbbreviationPattern = RegExp(
   '^([פהמ])([א-ת]{0,2})["״]([א-ת])\$',

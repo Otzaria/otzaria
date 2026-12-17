@@ -3387,7 +3387,16 @@ extension BookAcronymRepository on SeforimRepository {
       cite = parseDafCitationFromDafToken(tokens);
       if (cite != null) citePrefix = tokens.sublist(0, tokens.indexOf('דף'));
     }
+    // "ח"ג קנב.": כרך ואחריו ציון דף, בלי המילה "דף".
+    if (cite == null &&
+        tokens.length > 2 &&
+        findRefVolumes(tokens).firstOrNull?.index == 0) {
+      cite = parseDafCitation(tokens.sublist(2));
+      if (cite != null) citePrefix = tokens.sublist(0, 2);
+    }
     final explicitDaf = cite != null && tokens.contains('דף');
+    // כרך לפני "דף" ("ח"א דף ב") נבדק לפי מספרו: הדפים מתחילים מחדש בכל כרך.
+    final citeVolumes = findRefVolumes(citePrefix).toList();
     final alternatives = [
       for (final token in tokens) hebrewTokenAlternatives(token),
     ];
@@ -3410,7 +3419,11 @@ extension BookAcronymRepository on SeforimRepository {
           // ערך "דף" — התאמה מיקומית מכריעה
           if (!m || citePrefix.isEmpty) return m;
           final pathTokens = pathTokensOf(e);
+          if (!findRefVolumesMatch(citeVolumes, pathTokens)) return false;
           for (var at = 0; at < citePrefix.length; at++) {
+            if (citeVolumes.any((v) => at == v.index || at == v.index + 1)) {
+              continue;
+            }
             if (!alternatives[at].any(pathTokens.contains)) return false;
           }
           return true;
