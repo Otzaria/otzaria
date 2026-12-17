@@ -769,7 +769,7 @@ class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
         return KeyEventResult.ignored;
       },
       // בחלונית צרה (כמו הגדרות צורת הדף) לא נשאר לטקסט מקום בין האייקון
-      // למתג והוא נשבר אות-אות. אז השורה מוותרת על האייקון, והכותרת עד שתי
+      // למתג והוא נשבר אות-אות. אז השורה מוותרת על האייקון, והכותרת עד שלוש
       // שורות — המתג נשאר לצד הטקסט, שורה אחת להגדרה אחת (issue #7664).
       child: LayoutBuilder(
         builder: (context, constraints) {
