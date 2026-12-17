@@ -150,6 +150,7 @@ class TextRendererService {
     // 5. עיצוב סוגריים (אם נדרש)
     if (settings.formatParentheses) {
       processed = utils.formatTextWithParentheses(processed);
+      processed = utils.formatTextWithSquareBrackets(processed);
     }
 
     return settings.sourceHighlight?.apply(processed) ?? processed;

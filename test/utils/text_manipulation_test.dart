@@ -1455,6 +1455,55 @@ Future<void> main() async {
     skip: engineReady ? false : searchEngineSkipReason,
   );
 
+  group('formatTextWithSquareBrackets', () {
+    const open = '<span style="font-size: 0.9167em">';
+    const close = '</span>';
+    const small = '<small><span style="font-size: 1.0909em">';
+    String format(String text) =>
+        formatTextWithSquareBrackets(formatTextWithParentheses(text));
+
+    test('מקטין את הטקסט שבמרובעים, עם הסוגריים', () {
+      expect(format('אמר [ועיין שם] כאן'), 'אמר $open[ועיין שם]$close כאן');
+    });
+
+    test('עגולים בתוך מרובעים מוקטנים כמו כל עגולים', () {
+      expect(
+        format('א [ב (ג) ד] ה'),
+        'א $open[ב $small(ג)</span></small> ד]$close ה',
+      );
+    });
+
+    test('מרובעים בתוך עגולים אינם גדלים מן העגולים', () {
+      expect(format('א (ב [ג] ד) ה'), 'א <small>(ב [ג] ד)</small> ה');
+      expect(format('<small>[ג]</small>'), '<small>[ג]</small>');
+    });
+
+    test('סוגר שבתוך עגולים אינו סוגר מרובעים שנפתחו מחוצה להם', () {
+      expect(
+        format('א [ב (ג] ד) ה'),
+        'א $open[ב $small(ג] ד)</span></small> ה$close',
+      );
+    });
+
+    test('ההקטנה עד הסוגר הנגדי, גם כשבפנים מרובעים נוספים', () {
+      expect(format('א [ב [ג] ד] ה'), 'א $open[ב [ג] ד]$close ה');
+    });
+
+    test('בלי סוגר, ההקטנה עד סוף הפסקה ולא אחריה', () {
+      expect(format('א [ב ג'), 'א $open[ב ג$close');
+      expect(format('א ב] ג'), 'א ב] ג');
+    });
+
+    test('סוגריים בתגים ובקישורים אינם נעטפים', () {
+      const input = '<a href="otzaria://open?ref=[א]">כאן</a>';
+      expect(format(input), input);
+    });
+
+    test('בלי מרובעים הטקסט אינו משתנה', () {
+      expect(format('אמר (רש"י) שם'), 'אמר <small>(רש"י)</small> שם');
+    });
+  });
+
   group('formatTextWithParentheses', () {
     test('עוטף טקסט בסוגריים ב-small', () {
       expect(
