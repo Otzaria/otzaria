@@ -325,7 +325,10 @@ class DesignSettingsTab extends StatelessWidget {
                         state.openBooksInNewTab
                             ? 'פתיחה מהספרייה, מאיתור, מחיפוש או '
                                   'מקישור תיצור עותק חדש של הספר'
-                            : 'פתיחת ספר עשויה לחזור לכרטיסייה קיימת של אותו ספר',
+                            : 'בפתיחה רגילה, ספר שכבר פתוח ייפתח בכרטיסייה '
+                                  'הקיימת שלו. '
+                                  'מהספרייה, מאיתור או מחיפוש, רק כשהיא באותו '
+                                  'מקום',
                       ),
                       value: state.openBooksInNewTab,
                       onChanged: (value) => context.read<SettingsBloc>().add(

@@ -37,6 +37,7 @@ SemanticSearchContext searchContext({
   String? fallbackReason,
   String retrievalMode = 'hybrid',
   String lexicalMode = 'exact',
+  String order = 'relevance',
   String? grouping,
   String executedMode = 'hybrid',
   int fuzzyMaxDistance = 0,
@@ -48,6 +49,7 @@ SemanticSearchContext searchContext({
   params: SemanticSearchParamsSnapshot(
     retrievalMode: retrievalMode,
     lexicalMode: lexicalMode,
+    order: order,
     fuzzyMaxDistance: fuzzyMaxDistance,
     grouping: grouping,
     matchNikud: false,

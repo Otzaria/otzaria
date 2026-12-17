@@ -34,6 +34,11 @@ jobs:
       library_tag: ${{ steps.sync.outputs.library_tag }}
       refresh: ${{ steps.sync.outputs.refresh }}
       signed: ${{ steps.sync.outputs.signed }}
+      state: ${{ steps.sync.outputs.state }}
+      repair: ${{ steps.sync.outputs.repair }}
+      index_append: ${{ steps.sync.outputs.index_append }}
+      append_pending: ${{ steps.sync.outputs.append_pending }}
+      semantic_refresh: ${{ steps.sync.outputs.semantic_refresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,35 +53,36 @@ jobs:
           LEGACY_APP_TAG: ${{ inputs.legacy_app_tag }}
         run: python3 tool/release/sync_library_release.py
       - name: Require the production environment for signed library refreshes
-        if: steps.sync.outputs.refresh == 'true' && steps.sync.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT != 'true'
+        if: (steps.sync.outputs.refresh == 'true' || steps.sync.outputs.repair == 'true') && steps.sync.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT != 'true'
         run: |
           echo "::error::Enable the production signing environment before refreshing a signed release."
           exit 1
 
-  refresh_assistant:
+  # Authenticate and plan with public data before entering the signing environment.
+  plan_refresh:
     needs: reconcile
-    if: needs.reconcile.outputs.refresh == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
-    environment: ${{ needs.reconcile.outputs.signed == 'true' && 'production-signing' || '' }}
-    concurrency:
-      group: publish-release
-      cancel-in-progress: false
-      queue: max
+    if: needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
-      contents: write
-      id-token: write       # the refreshed files get their own build-provenance attestation
-      attestations: write
+      contents: read
+    outputs:
+      needed: ${{ steps.plan.outputs.needed }}
     env:
       GH_TOKEN: ${{ github.token }}
       APP_TAG: ${{ needs.reconcile.outputs.app_tag }}
       LIBRARY_TAG: ${{ needs.reconcile.outputs.library_tag }}
+      REFRESH_WANTED: ${{ needs.reconcile.outputs.semantic_refresh }}
+      INDEX_APPEND: ${{ needs.reconcile.outputs.index_append }}
+      APPEND_PENDING: ${{ needs.reconcile.outputs.append_pending }}
+      REPAIR: ${{ needs.reconcile.outputs.repair }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: dev
           persist-credentials: false
       - name: Read the model policy of the released application
+        if: needs.reconcile.outputs.semantic_refresh == 'true' && needs.reconcile.outputs.index_append != 'true' && needs.reconcile.outputs.append_pending != 'true' && needs.reconcile.outputs.repair != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.reconcile.outputs.app_sha }}
@@ -84,54 +90,157 @@ jobs:
           sparse-checkout: assets/semantic
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
+        if: needs.reconcile.outputs.semantic_refresh == 'true' && needs.reconcile.outputs.index_append != 'true' && needs.reconcile.outputs.append_pending != 'true' && needs.reconcile.outputs.repair != 'true'
         with:
           flutter-version: 3.50.1
+      - name: Resolve manifest tool dependencies
+        if: needs.reconcile.outputs.semantic_refresh == 'true' && needs.reconcile.outputs.index_append != 'true' && needs.reconcile.outputs.append_pending != 'true' && needs.reconcile.outputs.repair != 'true'
+        run: flutter pub get --enforce-lockfile
       - name: Prepare and validate the assistant manifest
+        if: needs.reconcile.outputs.semantic_refresh == 'true' && needs.reconcile.outputs.index_append != 'true' && needs.reconcile.outputs.append_pending != 'true' && needs.reconcile.outputs.repair != 'true'
+        run: bash tool/release/prepare_assistant_refresh.sh
+      - name: Decide whether the release metadata needs a refresh
+        id: plan
+        env:
+          SIGNING_ENVIRONMENT: production
         run: |
-          set -euo pipefail
-          work="$RUNNER_TEMP/assistant-refresh"
-          mkdir -p "$work"
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$APP_TAG" > "$work/release.json"
-          gh release download "$APP_TAG" --dir "$work" --pattern otzaria-release-manifest.json
-          cp "$work/otzaria-release-manifest.json" "$work/otzaria-release-manifest.json.original"
-          while IFS= read -r name; do
-            gh release download "$APP_TAG" --dir "$work" --pattern "$name"
-          done < <(jq -r '.assets[].name | select(. == "otzaria-release-manifest.json.asc" or
-            . == "otzaria-release-assets.json" or . == "otzaria-release-assets.json.asc" or
-            . == "SHA256SUMS" or . == "SHA256SUMS.asc")' "$work/release.json")
-          flutter pub get --enforce-lockfile
-          model=(--catalog released-app/assets/semantic/catalog.json)
-          if [ ! -f released-app/assets/semantic/catalog.json ]; then
-            model=(--model-identity released-app/assets/semantic/meivin-qa491-onnx/model.json)
+          if [ "$INDEX_APPEND" = true ] || [ "$APPEND_PENDING" = true ] || [ "$REPAIR" = true ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            python3 tool/release/refresh_release_metadata.py --plan \
+              "$RUNNER_TEMP/assistant-refresh/release.json" "$RUNNER_TEMP/assistant-refresh"
           fi
-          dart run tool/release/semantic_release_components.dart --library-tag "$LIBRARY_TAG" \
-            "${model[@]}" --out "$work/components.json"
-          dart run tool/release/refresh_semantic_manifest.dart \
-            "$work/otzaria-release-manifest.json" "$work/components.json" "$LIBRARY_TAG"
-      - name: Publish the refreshed metadata and its signatures
+
+  refresh_assistant:
+    needs: [reconcile, plan_refresh]
+    if: (needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true') && needs.plan_refresh.outputs.needed == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
+    environment: ${{ needs.reconcile.outputs.signed == 'true' && 'production-signing' || '' }}
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APP_TAG: ${{ needs.reconcile.outputs.app_tag }}
+      LIBRARY_TAG: ${{ needs.reconcile.outputs.library_tag }}
+      REFRESH_WANTED: ${{ needs.reconcile.outputs.semantic_refresh }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+      - name: Download the authenticated metadata for repair
+        if: needs.reconcile.outputs.repair == 'true'
+        env:
+          REFRESH_WANTED: 'false'
+        run: bash tool/release/prepare_assistant_refresh.sh "$RUNNER_TEMP/assistant-repair"
+      - name: Repair the interrupted metadata refresh
+        if: needs.reconcile.outputs.repair == 'true'
         env:
           RELEASE_GPG_PRIVATE_SUBKEY: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY || '' }}
           RELEASE_GPG_PASSPHRASE: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PASSPHRASE || '' }}
-          # this job only ever re-signs a real release with the production release key; a repository variable cannot
-          # choose the signer (the job runs in the official repository only)
+          SIGNING_ENVIRONMENT: production
+        run: |
+          python3 tool/release/refresh_release_metadata.py \
+            "$RUNNER_TEMP/assistant-repair/release.json" "$RUNNER_TEMP/assistant-repair"
+      - name: List repaired files for attestation
+        id: repaired
+        if: ${{ !cancelled() && needs.reconcile.outputs.repair == 'true' }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/assistant-repair"
+          [ -s "$work/refresh-uploaded.txt" ] || exit 0
+          (cd "$work" && while IFS= read -r name; do sha256sum -- "$name"; done < refresh-uploaded.txt) > "$RUNNER_TEMP/repair-subjects.txt"
+          echo "present=true" >> "$GITHUB_OUTPUT"
+      - name: Attest repaired files
+        if: ${{ !cancelled() && steps.repaired.outputs.present == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/repair-subjects.txt
+      - name: Read the model policy of the released application
+        if: needs.reconcile.outputs.semantic_refresh == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.reconcile.outputs.app_sha }}
+          path: released-app
+          sparse-checkout: assets/semantic
+          persist-credentials: false
+      - uses: ./.github/actions/setup-flutter
+        if: needs.reconcile.outputs.semantic_refresh == 'true' || needs.reconcile.outputs.index_append == 'true'
+        with:
+          flutter-version: 3.50.1
+      - name: Resolve manifest tool dependencies
+        if: needs.reconcile.outputs.semantic_refresh == 'true' || needs.reconcile.outputs.index_append == 'true'
+        run: flutter pub get --enforce-lockfile
+      - name: Prepare the signed deferred index append
+        id: index_append
+        if: needs.reconcile.outputs.index_append == 'true' || needs.reconcile.outputs.append_pending == 'true'
+        env:
+          RELEASE_GPG_PRIVATE_SUBKEY: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY || '' }}
+          RELEASE_GPG_PASSPHRASE: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PASSPHRASE || '' }}
+          SIGNING_ENVIRONMENT: production
+        run: |
+          python3 tool/release/publish_deferred_library_index.py prepare \
+            "$APP_TAG" "$LIBRARY_TAG" "$RUNNER_TEMP/index-append"
+      - name: Retain the authenticated append plan
+        if: always() && steps.index_append.outputs.needed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: library-index-append-plan
+          path: |
+            ${{ runner.temp }}/index-append/otzaria-library-index-append.json
+            ${{ runner.temp }}/index-append/release.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish the exact signed index append
+        id: publish_index
+        if: steps.index_append.outputs.needed == 'true'
+        run: |
+          python3 tool/release/publish_deferred_library_index.py publish \
+            "$APP_TAG" "$LIBRARY_TAG" "$RUNNER_TEMP/index-append"
+      - name: List uploaded index files for attestation
+        id: index_uploaded
+        if: ${{ !cancelled() && steps.publish_index.outcome != 'skipped' }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/index-append"
+          [ -s "$work/refresh-uploaded.txt" ] || exit 0
+          (cd "$work/attestation" && while IFS= read -r name; do sha256sum -- "$name"; done < "$work/refresh-uploaded.txt") > "$RUNNER_TEMP/index-append-subjects.txt"
+          echo "present=true" >> "$GITHUB_OUTPUT"
+      - name: Attest uploaded index files
+        if: ${{ !cancelled() && steps.index_uploaded.outputs.present == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/index-append-subjects.txt
+      - name: Prepare and validate the assistant manifest
+        if: needs.reconcile.outputs.semantic_refresh == 'true'
+        run: bash tool/release/prepare_assistant_refresh.sh
+      - name: Publish the refreshed metadata and its signatures
+        if: needs.reconcile.outputs.semantic_refresh == 'true'
+        env:
+          RELEASE_GPG_PRIVATE_SUBKEY: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY || '' }}
+          RELEASE_GPG_PASSPHRASE: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PASSPHRASE || '' }}
           SIGNING_ENVIRONMENT: production
         run: |
           python3 tool/release/refresh_release_metadata.py \
             "$RUNNER_TEMP/assistant-refresh/release.json" "$RUNNER_TEMP/assistant-refresh"
-
-      # The files replaced above have new digests, so the attestations of the original build no longer cover them.
-      # The script lists exactly what it uploaded; each of those files is attested by this workflow.
       - name: List the refreshed files for attestation
         id: refreshed
+        if: ${{ !cancelled() && needs.reconcile.outputs.semantic_refresh == 'true' }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/assistant-refresh"
           [ -s "$work/refresh-uploaded.txt" ] || exit 0
           (cd "$work" && while IFS= read -r name; do sha256sum -- "$name"; done < refresh-uploaded.txt) > "$RUNNER_TEMP/refresh-subjects.txt"
           echo "present=true" >> "$GITHUB_OUTPUT"
-
       - name: Attest the refreshed files
-        if: steps.refreshed.outputs.present == 'true'
+        if: ${{ !cancelled() && steps.refreshed.outputs.present == 'true' }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: ${{ runner.temp }}/refresh-subjects.txt

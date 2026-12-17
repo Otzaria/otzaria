@@ -72,6 +72,10 @@ abstract class LibraryMessages {
         'המחדל בהגדרות הספרייה. אם זה לא עוזר, הפעל מחדש את התוכנה';
   }
 
+  static const String searchIndexResetFailed =
+      'איפוס אינדקס החיפוש נכשל. ודא שתיקיית האינדקס נגישה וניתנת לכתיבה ונסה שוב. '
+      'אם התקלה חוזרת, הפעל מחדש את התוכנה';
+
   /// בנייד אין העברת אינדקס: באנדרואיד הוא תמיד באחסון הפנימי.
   static String indexDiskSpaceLow(int freeBytes, {required bool canMove}) {
     final free = 'נשארו רק ${freeBytes ~/ (1024 * 1024)} MB פנויים';
@@ -217,6 +221,22 @@ abstract class LibraryMessages {
 
   static const String libraryUpdateDownloading = 'מוריד עדכון ספרייה';
 
+  static const String libraryUpdated = 'הספרייה עודכנה';
+  static const String libraryUpToDate = 'הספרייה מעודכנת';
+
+  /// [message] הוא סיכום העדכון; חלק מהנלווים או מההערות לא נקראו מהכונן.
+  static String mirrorCompanionsUnreadable(String message) =>
+      '$message — הקריאה מהכונן נכשלה, ולכן חלק מהקבצים הנלווים או מפירוט '
+      'השינויים לא נבדקו';
+
+  /// [message] הוא סיכום העדכון; הנלווים לא נבדקו כי עדכון רשת קודם עוד רץ.
+  static String companionsSkippedNetworkBusy(String message) =>
+      '$message — הקבצים הנלווים לא עודכנו כי עדכון קודם מהרשת עוד רץ. '
+      'אפשר לנסות שוב בעוד רגע';
+
+  static const String mirrorReadingChangesNotes =
+      'קורא מהכונן את פירוט השינויים';
+
   static const String updateDownloadError = 'שגיאה בהורדת העדכון';
 
   static const String libraryDownloadFailed = 'הורדת הספרייה נכשלה. נסו שוב.';
@@ -343,6 +363,11 @@ abstract class LibraryMessages {
   static const String smallUpdateGaveUp =
       'העדכון לא הותקן, כי אוצריא לא נסגרה לגמרי. שום דבר לא השתנה, '
       'והעדכון עדיין מוכן — לחץ על "מוכן להתקנה" כדי לנסות שוב.';
+
+  /// עדכון קודם נקטע באמצע ההחלפה. עדכון חדש לא מתחיל לפני שהשחזור שלו הסתיים.
+  static const String updateBlockedByInterruptedSwap =
+      'עדכון קודם של אוצריא לא הסתיים. השלמה או ביטול שלו יתבצעו אוטומטית '
+      'כשאוצריא תיסגר; אחרי שתפתח אותה שוב אפשר יהיה לעדכן.';
 
   /// התקנת Linux ניידת אינה מתעדכנת במנהל החבילות, ולעדכון המצומצם לא
   /// נמצאה חבילה — דף ההורדות נפתח בדפדפן.

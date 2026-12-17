@@ -149,4 +149,18 @@ void main() {
       );
     });
   });
+
+  // ב-seforim.db (v42) תוכן העניינים של הבבלי הוא רק "דף …"; הפרקים במבנה Chapters.
+  test('chapter navigation uses the chapter structure lines', () {
+    const chapters = [40, 0];
+    int? chapter(int first, int last, bool forward) =>
+        talmudChapterLine(chapters, first: first, last: last, forward: forward);
+    expect(chapter(10, 12, true), 40);
+    expect(chapter(41, 45, false), 40);
+    expect(chapter(40, 45, false), 0);
+    expect(chapter(41, 45, true), isNull);
+    // פרק שמתחיל באמצע העמוד (שורות 35–45) כבר גלוי: מדלגים עליו בלחיצה אחת.
+    expect(chapter(35, 45, true), isNull);
+    expect(chapter(35, 45, false), 0);
+  });
 }

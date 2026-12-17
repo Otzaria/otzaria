@@ -95,6 +95,8 @@ import 'package:provider/provider.dart';
 // ignore: depend_on_referenced_packages
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
+import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 
 import '../../test_helpers/capture_file_saves.dart';
 import '../../test_helpers/stub_personal_notes_bloc.dart';
@@ -573,6 +575,113 @@ void main() {
     }
   });
 
+  testWidgets('קיצור תפריט הקשר מגביל בחירה בספר מוגן כמו התפריט', (
+    tester,
+  ) async {
+    const pluginId = 'text.shortcut.protected';
+    final registry = ContextMenuRegistry.instance;
+    final dispatcher = PluginRuntimeDispatcher.instance;
+    final controller = _PluginController();
+    final keys = AppWindowKeys(id: const AppWindowId('shortcut-protected'));
+    AppWindowKeys.register(keys);
+    AppWindowKeys.activateWindow(keys.id);
+    dispatcher.repositoryForTesting = _PluginRepository();
+    dispatcher.registerController(
+      pluginId,
+      controller,
+      instanceId: 'live',
+      viewId: tester.view.viewId,
+    );
+    dispatcher.setVisiblePluginInstances({
+      (pluginId: pluginId, instanceId: 'live'),
+    }, viewId: tester.view.viewId);
+    ShortcutValidator.registerPluginShortcuts({
+      'key-shortcut-plugin-protected': (
+        pluginId: pluginId,
+        shortcutId: 'protected',
+        label: 'פעולה',
+        defaultKey: 'ctrl+shift+f12',
+        command: null,
+        contextMenuItemId: 'act',
+      ),
+    });
+    registry.registerPayload(pluginId, {
+      'id': 'act',
+      'title': 'פעולה',
+    }, instanceId: 'live');
+    final lines = List.generate(60, (i) => 'שורה ${i + 100}');
+    final book = TextBook(title: 'ספר מוגן');
+    final bloc = _ExportTextBookBloc(
+      _loadedState(
+        book,
+        content: lines,
+        protection: const BookProtection(level: 1),
+      ),
+      content: lines.join('\n'),
+    );
+    final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+    final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    addTearDown(() async {
+      UiSnack.hide(window: keys);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await bloc.close();
+      await tabsBloc.close();
+      await settingsBloc.close();
+      tab.dispose();
+      ShortcutValidator.registerPluginShortcuts({});
+      registry.removeAll(pluginId);
+      dispatcher.unregisterController(pluginId, instanceId: 'live');
+      dispatcher.resetVisibilityForTesting();
+      dispatcher.repositoryForTesting = PluginRegistryRepository();
+      dispatcher.invalidatePlugin(pluginId);
+      AppWindowKeys.resetForTest();
+    });
+    await _setSurfaceSize(tester, const Size(1600, 900));
+    await _pumpTextBookScreen(
+      tester,
+      tab: tab,
+      textBookBloc: bloc,
+      tabsBloc: tabsBloc,
+      settingsBloc: settingsBloc,
+      focusRepository: focusRepository,
+      shamorZachorDataProvider: shamorZachorDataProvider,
+      shamorZachorProgressProvider: shamorZachorProgressProvider,
+      bookmarkBloc: bookmarkBloc,
+      personalNotesBloc: personalNotesBloc,
+      tourCubit: tourCubit,
+      isInCombinedView: false,
+      windowKeys: keys,
+    );
+    tester
+        .widget<SplitedViewScreen>(find.byType(SplitedViewScreen))
+        .onSelectedTextChanged!(lines.join('\n'), 0, 0);
+    final modifier = Platform.isMacOS
+        ? LogicalKeyboardKey.metaLeft
+        : LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(modifier);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(modifier);
+    // פיצול התוכן לשורות ומסירת האירוע רצים מחוץ לשעון הבדיקה.
+    // שני אירועי הלחיצה נושאים את אותה בחירה.
+    bool isClick(String e) =>
+        e.contains('contextMenu.itemClicked') ||
+        e.contains('reader.context_menu_item_clicked');
+    bool clicked() => controller.events.any(isClick);
+    for (var i = 0; i < 50 && !clicked(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    final click = controller.events.firstWhere(isClick);
+    expect(click, contains('שורה 139'));
+    expect(click, isNot(contains('שורה 140')));
+    expect(click, isNot(contains('שורה 159')));
+  });
+
   group('TextBookViewerBloc actions', () {
     testWidgets(
       'שמור וזכור מסמן רק את ההלכה הפתוחה ומציג את הנתיב המלא',
@@ -796,7 +905,9 @@ void main() {
       tester,
     ) async {
       final book = TextBook(title: 'ספר בדיקה');
-      final bloc = _TestTextBookBloc(_loadedState(book));
+      final bloc = _TestTextBookBloc(
+        _loadedState(book, content: const ['בְּרֵאשִׁית', 'שורה ב']),
+      );
       final tab = TextBookTab(
         book: book,
         index: 0,
@@ -851,6 +962,53 @@ void main() {
       expect(find.text('אודות הספר'), findsOneWidget);
       // ספר בלי מהדורות במאגר — אין מה להציע
       expect(find.text('הצג נוסחאות נוספות'), findsNothing);
+    });
+
+    testWidgets('ספר בלי ניקוד — כפתור הניקוד אינו מוצג (issue #7105)', (
+      tester,
+    ) async {
+      final book = TextBook(title: 'ספר בדיקה');
+      final bloc = _TestTextBookBloc(_loadedState(book));
+      final tab = TextBookTab(
+        book: book,
+        index: 0,
+        blocOverride: bloc,
+      );
+      final tabsBloc = _TestTabsBloc(
+        TabsState(tabs: [tab], currentTabIndex: 0),
+      );
+      final settingsBloc = _TestSettingsBloc(
+        SettingsState.initial().copyWith(enablePerBookSettings: true),
+      );
+
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await bloc.close();
+        await tabsBloc.close();
+        await settingsBloc.close();
+        tab.dispose();
+      });
+
+      await _setSurfaceSize(tester, const Size(1600, 900));
+      await _pumpTextBookScreen(
+        tester,
+        tab: tab,
+        textBookBloc: bloc,
+        tabsBloc: tabsBloc,
+        settingsBloc: settingsBloc,
+        focusRepository: focusRepository,
+        shamorZachorDataProvider: shamorZachorDataProvider,
+        shamorZachorProgressProvider: shamorZachorProgressProvider,
+        bookmarkBloc: bookmarkBloc,
+        personalNotesBloc: personalNotesBloc,
+        tourCubit: tourCubit,
+        isInCombinedView: false,
+      );
+
+      expect(find.byType(NavPanelToggleButton), findsOneWidget);
+      expect(find.byIcon(OtzariaIcons.alef_delete_24_filled), findsNothing);
+      expect(find.byIcon(OtzariaIcons.alef_niqqud_24_filled), findsNothing);
     });
 
     testWidgets('ספר עם הגבלת מו"ל — פריט הייצוא נעדר', (tester) async {
@@ -2836,7 +2994,7 @@ void main() {
       await tester.pump();
       expect(
         FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<SelectionArea>(),
+            ?.findAncestorStateOfType<SelectionAreaState>(),
         isNotNull,
         reason: 'הפוקוס צריך להיות באזור הקריאה, כמו אצל המדווח',
       );
@@ -3069,6 +3227,18 @@ void main() {
       expect(bookmarkBloc.addedIndices, [1]);
     });
 
+    testWidgets('Ctrl+B שומר את עוגן הקריאה, כולל עמוד צורת הדף', (
+      tester,
+    ) async {
+      await pumpAfterTocJump(tester);
+      const page = TalmudDafRef('ספר בדיקה', 'ב-ב');
+      tab.lines.reportExternalLine(2, viewHint: page.viewHint);
+      await sendCtrl(tester, LogicalKeyboardKey.keyB);
+      expect(bookmarkBloc.addedIndices, [2]);
+      expect(bookmarkBloc.addedAnchors.single?.line, 2);
+      expect(bookmarkBloc.addedAnchors.single?.viewHint, page.viewHint);
+    });
+
     testWidgets('קיצור המעבר ל-PDF יוצא מהשורה שבכותרת', (tester) async {
       await pumpAfterTocJump(tester);
       await sendCtrl(tester, LogicalKeyboardKey.keyJ);
@@ -3204,6 +3374,185 @@ void main() {
       tab.navPreviousTocNotifier.value++;
       await tester.pump();
       expect(navigations, [0]);
+    });
+  });
+
+  group('Alt+1 / Alt+Shift+1 — כותרת ברמה העליונה (issue #5990)', () {
+    late TextBookTab tab;
+    late List<int> navigations;
+
+    // שם הספר (0) ← חלק א (1) ← פרק א (2), פרק ב (3) ← סעיף (4);
+    // חלק ב (5) ← פרק (6), פרק (7); חלק ג (8) ← פרק (9).
+    List<TocEntry> deepToc() {
+      final root = TocEntry(text: 'ספר בדיקה', index: 0);
+      TocEntry add(TocEntry parent, String text, int index) {
+        final entry = TocEntry(
+          text: text,
+          index: index,
+          level: parent.level + 1,
+          parent: parent,
+        );
+        parent.children.add(entry);
+        return entry;
+      }
+
+      final partA = add(root, 'חלק א', 1);
+      add(partA, 'פרק א', 2);
+      add(add(partA, 'פרק ב', 3), 'סעיף', 4);
+      final partB = add(root, 'חלק ב', 5);
+      add(partB, 'פרק ג', 6);
+      add(partB, 'פרק ד', 7);
+      add(add(root, 'חלק ג', 8), 'פרק ה', 9);
+      return [root];
+    }
+
+    Future<void> pumpAtLine(
+      WidgetTester tester,
+      int line, {
+      List<TocEntry>? toc,
+      TextBook? textBook,
+    }) async {
+      navigations = [];
+      final book = textBook ?? _NoTocBook();
+      final state = _loadedState(
+        book,
+        content: [for (var i = 0; i < 10; i++) 'שורה $i'],
+      ).copyWith(visibleIndices: [line], tableOfContents: toc ?? deepToc());
+      final bloc = _ExportTextBookBloc(
+        state,
+        content: [for (var i = 0; i < 10; i++) 'שורה $i'].join('\n'),
+      );
+      tab = TextBookTab(book: book, index: line, blocOverride: bloc);
+      final tabsBloc = _TestTabsBloc(
+        TabsState(tabs: [tab], currentTabIndex: 0),
+      );
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await bloc.close();
+        await tabsBloc.close();
+        await settingsBloc.close();
+        tab.dispose();
+      });
+      await _setSurfaceSize(tester, const Size(1600, 900));
+      await _pumpTextBookScreen(
+        tester,
+        tab: tab,
+        textBookBloc: bloc,
+        tabsBloc: tabsBloc,
+        settingsBloc: settingsBloc,
+        focusRepository: focusRepository,
+        shamorZachorDataProvider: shamorZachorDataProvider,
+        shamorZachorProgressProvider: shamorZachorProgressProvider,
+        bookmarkBloc: bookmarkBloc,
+        personalNotesBloc: personalNotesBloc,
+        tourCubit: tourCubit,
+        isInCombinedView: false,
+        withGlobalShortcuts: true,
+      );
+      tab.lines.externalNavigator = (line) async => navigations.add(line);
+      tab.lines.reportExternalLine(line);
+    }
+
+    Future<void> sendAlt(
+      WidgetTester tester,
+      LogicalKeyboardKey key, {
+      bool shift = false,
+    }) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pump();
+    }
+
+    testWidgets('Alt+1 מתוך תת-כותרת עמוקה קופץ לכותרת העליונה הבאה', (
+      tester,
+    ) async {
+      await pumpAtLine(tester, 4);
+      await sendAlt(tester, LogicalKeyboardKey.digit1);
+      expect(navigations, [5]);
+    });
+
+    testWidgets('Alt+Shift+1 מתוך תת-כותרת עמוקה חוזר לכותרת העליונה', (
+      tester,
+    ) async {
+      await pumpAtLine(tester, 7);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      expect(navigations, [5]);
+    });
+
+    testWidgets('Alt+Shift+1 על כותרת עליונה עובר לזו שלפניה', (tester) async {
+      await pumpAtLine(tester, 5);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      expect(navigations, [1]);
+    });
+
+    testWidgets('בקצוות: אין קפיצה לשם הספר ואין קפיצה אחרי האחרונה', (
+      tester,
+    ) async {
+      await pumpAtLine(tester, 1);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      expect(navigations, isEmpty, reason: 'שם הספר אינו כותרת עליונה');
+      tab.lines.reportExternalLine(9);
+      await sendAlt(tester, LogicalKeyboardKey.digit1);
+      expect(navigations, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Alt+PageUp/PageDown עדיין עוברים בין כל הכותרות', (
+      tester,
+    ) async {
+      await pumpAtLine(tester, 3);
+      await sendAlt(tester, LogicalKeyboardKey.pageDown);
+      // הניווט מעדכן את המיקום, ולכן PageUp חוזר מ-4 לכותרת שלפניה (3).
+      await sendAlt(tester, LogicalKeyboardKey.pageUp);
+      expect(navigations, [4, 3]);
+    });
+
+    testWidgets('כותרת H1 יחידה בקובץ נשארת כותרת תוכן', (tester) async {
+      final root = TocEntry(text: 'פרק א', index: 2);
+      root.children.add(
+        TocEntry(text: 'סעיף א', index: 4, level: 2, parent: root),
+      );
+      await pumpAtLine(
+        tester,
+        1,
+        toc: [root],
+        textBook: _NoTocBook()..filePath = '/books/test.md',
+      );
+      await sendAlt(tester, LogicalKeyboardKey.digit1);
+      expect(navigations, [2]);
+      await sendAlt(tester, LogicalKeyboardKey.digit1);
+      expect(navigations, [2]);
+    });
+
+    testWidgets('שורש מסד ישן בשורה אפס יכול לשאת שם מקוצר', (tester) async {
+      final root = TocEntry(text: 'שם מקוצר', index: 0);
+      root.children.add(
+        TocEntry(text: 'חלק א', index: 1, level: 2, parent: root),
+      );
+      await pumpAtLine(tester, 2, toc: [root]);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      expect(navigations, [1]);
+    });
+
+    testWidgets('Alt+1 בשדה קלט אינו גולל את הספר', (tester) async {
+      await pumpAtLine(tester, 4);
+      final bloc = tab.bloc as _TestTextBookBloc;
+      bloc.emitStateForTest(
+        (bloc.state as TextBookLoaded).copyWith(showLeftPane: true),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('חיפוש'));
+      await tester.pumpAndSettle();
+      expect(isTextInputFocusNode(FocusManager.instance.primaryFocus), isTrue);
+      await sendAlt(tester, LogicalKeyboardKey.digit1);
+      await sendAlt(tester, LogicalKeyboardKey.digit1, shift: true);
+      expect(navigations, isEmpty);
     });
   });
 }
@@ -3406,7 +3755,9 @@ class _CapturingFilePicker extends FilePickerPlatform
     String mimeType = 'application/octet-stream',
     String? dialogTitle,
     String? initialDirectory,
+    List<String>? allowedExtensions,
     Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
@@ -3448,6 +3799,7 @@ class _TestBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
   _TestBookmarkBloc() : super(BookmarkState.initial());
 
   final List<int> addedIndices = [];
+  final List<ReadingAnchor?> addedAnchors = [];
 
   @override
   bool addBookmark({
@@ -3457,8 +3809,11 @@ class _TestBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     List<String>? commentatorsToShow,
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
+    String? workspaceId,
+    ReadingAnchor? readingAnchor,
   }) {
     addedIndices.add(index);
+    addedAnchors.add(readingAnchor);
     return true;
   }
 

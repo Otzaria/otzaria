@@ -227,7 +227,10 @@ void main() {
       );
       expect(
         result,
-        contains('<span class="link-anchor link-anchor-0">(א)</span>'),
+        contains(
+          // העוגן אחרי רווח: הסמן מוסיף רווח רגיל אחריו (#4394, סבב 4).
+          '<span class="link-anchor link-anchor-0">(א) </span>',
+        ),
       );
       // הסמן נכנס צמוד לפני "יתגבר" — בלי אף תו גלוי בין הסמן למילה
       // (רק תגי itag בלתי-נראים מותרים בתווך).
@@ -236,7 +239,7 @@ void main() {
       expect(markerIndex, lessThan(wordIndex));
       final between = result.substring(
         markerIndex +
-            '<span class="link-anchor link-anchor-0">(א)</span>'.length,
+            '<span class="link-anchor link-anchor-0">(א) </span>'.length,
         wordIndex,
       );
       expect(between.replaceAll(RegExp(r'<[^>]*>'), ''), isEmpty);
@@ -265,7 +268,9 @@ void main() {
       expect(fromRaw, inject(9, raw: false));
       expect(
         fromRaw,
-        endsWith('<span class="link-anchor link-anchor-0">(ג)</span>עולם'),
+        endsWith(
+          '<span class="link-anchor link-anchor-0">(ג) </span>עולם',
+        ),
       );
     });
 
@@ -294,15 +299,15 @@ void main() {
       expect(
         result,
         contains(
-          '<a class="link-anchor link-anchor-0" href="otzaria://anchor?ref=7_0">(א)</a>',
+          '<a class="link-anchor link-anchor-0" href="otzaria://anchor?ref=7_0">'
+          '(א) </a>',
         ),
       );
       expect(result, contains('href="otzaria://anchor?ref=7_1"'));
       expect(result, isNot(contains('<span class="link-anchor')));
     });
 
-    test('הסוגריים נקבעים בווריאנט של המפרש ולא בשם הספר', () {
-      // אותו מפרש בדיוק, בשני אינדקסי-וריאנט — הסוגריים משתנים איתו.
+    test('הסוגריים והרווח הדק נקבעים בווריאנט של המפרש (#4394)', () {
       String markerFor(int styleIndex) => injectLinkAnchorMarkers(
         rawLine: 'לפני טקסט',
         anchorLinks: [
@@ -317,24 +322,16 @@ void main() {
       );
 
       for (var index = 0; index < kLinkAnchorVariants.length; index++) {
-        final delimiter = kLinkAnchorVariants[index].delimiter;
         expect(
           markerFor(index),
           contains(
             '<span class="link-anchor link-anchor-$index">'
-            '${delimiter.open}א${delimiter.close}</span>',
+            '${kLinkAnchorVariants[index].markerText('א', spaceBefore: true)}'
+            '</span>',
           ),
           reason: 'אינדקס $index',
         );
       }
-    });
-
-    test('כל סוגי הסוגריים נפלטים בפועל', () {
-      final emitted = <String>{};
-      for (var index = 0; index < kLinkAnchorVariants.length; index++) {
-        emitted.add(kLinkAnchorVariants[index].delimiter.wrap('א'));
-      }
-      expect(emitted, containsAll(const ['(א)', '[א]', '{א}', '/א/']));
     });
 
     test('עוגן-טווח עם lineIndex נפלט כ-<a> עם range=1 (לחיצה מנווטת)', () {
@@ -420,7 +417,7 @@ void main() {
       String markerOf(String path2) {
         final index = styles[path2]!;
         return '<span class="link-anchor link-anchor-$index">'
-            '${wrapLinkAnchorLetter('א', index)}</span>';
+            '${linkAnchorMarkerText('א', index, spaceBefore: true)}</span>';
       }
 
       expect(result, contains(markerOf(bhg.path2)));
@@ -462,7 +459,7 @@ void main() {
       );
       expect(
         result,
-        'אב&nbsp;<span class="link-anchor link-anchor-1">(ב)</span>גד',
+        'אב&nbsp;<span class="link-anchor link-anchor-1">[ב] </span>גד',
       );
     });
 
@@ -478,7 +475,11 @@ void main() {
         anchorLinks: [link],
         styleIndexByCommentator: const {'ספר כלשהו': 0},
       );
-      expect(result, 'אבג<span class="link-anchor link-anchor-0">(ג)</span>');
+      expect(
+        result,
+        // קצה השורה כמו רווח: הרווח הרגיל רק מצד המילה.
+        'אבג<span class="link-anchor link-anchor-0"> (ג)</span>',
+      );
     });
 
     test('סמן על גבול אלמנט נכנס אחרי תג הסגירה, לא בתוכו', () {
@@ -497,7 +498,7 @@ void main() {
       // (או את הקליק, אם התג הסוגר הוא <a>).
       expect(
         result,
-        '<b>אב</b><span class="link-anchor link-anchor-0">(א)</span>גד',
+        '<b>אב</b><span class="link-anchor link-anchor-0">\u2009(א)\u2009</span>גד',
       );
     });
 
@@ -520,8 +521,8 @@ void main() {
         styleIndexByCommentator: const {'ספר ראשון': 0, 'ספר שני': 1},
       );
       expect(result, isNot(contains('<sup')));
-      // סדר האותיות הלוגי נשמר: (א) לפני (ב).
-      expect(result.indexOf('(א)'), lessThan(result.indexOf('(ב)')));
+      // סדר האותיות הלוגי נשמר: (א) לפני [ב].
+      expect(result.indexOf('(א)'), lessThan(result.indexOf('[ב]')));
     });
 
     test('עוגן-טווח (ציטוט) נעטף בגבולות מדויקים', () {
@@ -581,7 +582,7 @@ void main() {
         anchorLinks: [commentary],
         styleIndexByCommentator: const {'משנה ברורה': 4},
       );
-      expect(result, 'אב<span class="link-anchor link-anchor-4">(ב)</span>ג');
+      expect(result, 'אב<span class="link-anchor link-anchor-4">ב</span>ג');
     });
 
     test('עוגן-טווח שחוצה גבול תג נסגר ונפתח מחדש (קינון תקין)', () {
@@ -630,7 +631,8 @@ void main() {
         },
       );
       expect(
-        RegExp('link-anchor-1">\\(א\\)</span>').allMatches(result).length,
+        // שני העוגנים בסוף מילה, לפני רווח.
+        RegExp(r'link-anchor-1"> \[א\]</span>').allMatches(result).length,
         2,
       );
     });
@@ -704,7 +706,7 @@ void main() {
         result,
         '<h2>אב'
         '<a class="link-anchor link-anchor-4" href="otzaria://anchor?ref=5_1">'
-        '(ב)</a>ג</h2>',
+        'ב</a>ג</h2>',
       );
     });
 
@@ -770,7 +772,7 @@ void main() {
       );
       expect(html, contains('link-anchor-range'));
       expect(html, contains('otzaria://anchor?ref=0_0&range=1'));
-      expect(html, isNot(contains('(א)')));
+      expect(html, isNot(contains('class="link-anchor ')));
     });
 
     test('בלי rangesOnly שני הסימונים מוזרקים', () {
@@ -781,7 +783,7 @@ void main() {
         lineIndex: 0,
       );
       expect(html, contains('link-anchor-range'));
-      expect(html, contains('(א)'));
+      expect(html, contains('">\u2009(א)\u2009</a>'));
     });
   });
 
@@ -854,7 +856,11 @@ void main() {
         }
 
         for (var a = 0; a <= count + 1; a++) {
-          expect(inject(html, point(a)), naiveInsert(a), reason: '$html @$a');
+          expect(
+            _trimMarkers(inject(html, point(a))),
+            _trimMarkers(naiveInsert(a)),
+            reason: '$html @$a',
+          );
           for (var b = a - 1; b <= count + 1; b++) {
             final rawStart = a < count ? visible[a].start : html.length;
             final rawEnd = b <= 0
@@ -886,8 +892,8 @@ void main() {
         for (var r = 0; r <= html.length + 1; r++) {
           final before = visible.where((t) => t.start < r).length;
           expect(
-            inject(html, point(r, raw: true)),
-            naiveInsert(before),
+            _trimMarkers(inject(html, point(r, raw: true))),
+            _trimMarkers(naiveInsert(before)),
             reason: '$html raw@$r',
           );
         }
@@ -1144,3 +1150,10 @@ void main() {
     });
   }
 }
+
+/// תוכן הסמנים בלי הרווחים שסביבם — הם תלויים בשכנים בטקסט
+/// ([LinkAnchorVariant.markerText]), והבדיקה היא על מקום ההזרקה.
+String _trimMarkers(String html) => html.replaceAllMapped(
+  RegExp('(<span class="link-anchor [^"]*">)([^<]*)(</span>)'),
+  (m) => '${m[1]}${m[2]!.trim()}${m[3]}',
+);

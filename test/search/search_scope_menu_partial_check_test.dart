@@ -10,6 +10,7 @@ import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
+
 import '../support/search_engine_test_init.dart';
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
@@ -192,6 +193,34 @@ Future<void> main() async {
         ),
         findsNothing,
       );
+    });
+  }, skip: engineReady ? false : searchEngineSkipReason);
+
+  group('שורות התפריט נשארות במקומן בסימון (issue #7117)', () {
+    testWidgets('סימון תקופה לא מזיז את השורה שמתחת לסמן', (tester) async {
+      await pumpMenu(tester, {'/'});
+      final before = tester.getTopLeft(checkboxFinder('חז"ל'));
+
+      await tester.tap(checkboxFinder('חז"ל'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(checkboxOf(tester, 'חז"ל').value, isTrue);
+      expect(tester.getTopLeft(checkboxFinder('חז"ל')), before);
+
+      // הורדת הסימון מחזירה לברירת המחדל — וגם אז השורה לא זזה.
+      await tester.tap(checkboxFinder('חז"ל'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.getTopLeft(checkboxFinder('חז"ל')), before);
+    });
+
+    testWidgets('"נקה הכל" מוצגת מושבתת כשאין מה לנקות', (tester) async {
+      await pumpMenu(tester, {'/'});
+      final row = tester.widget<InkWell>(
+        find.ancestor(of: find.text('נקה הכל'), matching: find.byType(InkWell)),
+      );
+      expect(row.onTap, isNull);
     });
   }, skip: engineReady ? false : searchEngineSkipReason);
 }

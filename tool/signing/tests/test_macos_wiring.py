@@ -169,10 +169,13 @@ class MacosWorkflowTest(unittest.TestCase):
 
 
 class MacosScriptsTest(unittest.TestCase):
-    def test_policy_selects_a_provider_the_workflow_understands(self):
-        from signing.common.policy import load_policy
-        provider = load_policy()["signing"]["macos"]["provider"]
-        self.assertIn(provider, ("self_signed", "ad_hoc", "apple_developer_id"))
+    def test_the_workflow_cli_selects_the_registered_self_signed_provider(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tool/signing/cli.py"), "provider", "--purpose", "macos", "--require-registered"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "self_signed")
 
     def test_the_universal_check_tests_each_slice_on_its_own(self):
         # A glob like *" arm64 "*" x86_64 "* cannot match "x86_64 arm64": the separating space is shared. Every

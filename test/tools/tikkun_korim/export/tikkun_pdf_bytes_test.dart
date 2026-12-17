@@ -246,17 +246,28 @@ void main() {
   });
 
   test('ביטול בזמן כתיבת עמוד מפסיק לפני המשך הציור', () async {
-    var cancelled = false;
+    final loadedFamilies = <String>[];
     final writer = TikkunVectorPdfWriter(
       pageFormat: PdfPageFormat.a4,
       loadFont: (family, {required bold}) async {
-        cancelled = true;
+        loadedFamilies.add(family);
         return _loadTestFont(family, bold: bold);
       },
       fallbackFamilies: const [],
     );
+    // המילה השנייה בגופן אחר: אילו הציור נמשך, הגופן שלה היה נטען.
     final page = TikkunVectorPage(
-      texts: [_text('בְּרֵאשִׁית')],
+      texts: [
+        _text('בְּרֵאשִׁית'),
+        const TikkunTextOp(
+          text: 'בָּרָא',
+          style: TextStyle(fontFamily: 'SecondFamily', fontSize: 25),
+          left: 100,
+          width: 60,
+          baseline: 100,
+          rtl: true,
+        ),
+      ],
       rects: const [],
       width: 400,
       height: 200,
@@ -267,11 +278,12 @@ void main() {
         [page],
         unifyScale: false,
         throwIfCancelled: () {
-          if (cancelled) throw const TikkunExportCancelled();
+          if (loadedFamilies.isNotEmpty) throw const TikkunExportCancelled();
         },
       ),
       throwsA(isA<TikkunExportCancelled>()),
     );
+    expect(loadedFamilies, ['AshkenaziStam']);
   });
 
   test(

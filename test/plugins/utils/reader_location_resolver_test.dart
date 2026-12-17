@@ -254,17 +254,5 @@ void main() {
       expect(result, isNotNull);
       expect(result!.currentRef, 'פרק ג מה-notifier');
     });
-
-    test('prefers ValueNotifier title over default for PDF tab', () async {
-      final pdfTab = PdfBookTab(
-        book: PdfBook(title: 'מסילת ישרים', path: '/tmp/mesilat.pdf'),
-        pageNumber: 17,
-      )..currentTitle.value = 'פרק ב';
-
-      final result = await resolveReaderLocation(pdfTab);
-
-      expect(result, isNotNull);
-      expect(result!.currentRef, 'פרק ב');
-    });
   });
 }

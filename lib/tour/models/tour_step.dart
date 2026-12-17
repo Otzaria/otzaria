@@ -33,8 +33,13 @@ enum TourShortcutHint {
 
   /// כל שש תוויות הניווט, כל אחת עם הקיצור שלה.
   mainNavigation,
+  library,
   findRef,
   reading,
+  navPane,
+  commentatorsPane,
+  addBookmark,
+  bookSearch,
   search,
   tools,
   settings,

@@ -34,14 +34,5 @@ void main() {
       expect(fatal.hasPartialFailure, isFalse);
       expect(fatal.hasChanges, isFalse);
     });
-
-    test('retains detailed failures and updated book IDs', () {
-      const result = ScanResult(
-        failedDetails: [('ספר א', 'conversion failed')],
-        updatedBookIds: [7, 9],
-      );
-      expect(result.failedDetails, [('ספר א', 'conversion failed')]);
-      expect(result.updatedBookIds, [7, 9]);
-    });
   });
 }

@@ -32,6 +32,7 @@ WRITERS = {
     "update_packages_linux": "uploads to the draft release; attests",
     "update_packages_macos": "uploads to the draft release; attests",
     "create_release": "signs, attests and publishes the release",
+    "cleanup_validation_draft": "deletes the temporary draft of a signing-validation run",
 }
 # trigger_google_play_deploy only passes the permission down: deploy-google-play.yml attests the AAB it uploads
 ATTESTING = {j for j, why in WRITERS.items() if "attests" in why or j == "create_release"} | {"trigger_google_play_deploy"}

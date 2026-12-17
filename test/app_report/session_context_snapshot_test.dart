@@ -84,6 +84,19 @@ void main() {
       expect(await snapshot.previousFor(crashed), isNull);
     });
 
+    test('מקור בניית מפתח נשמר גם בלי צילום שתואם להפעלה', () async {
+      final snapshot = saved(pid: 77, at: '2026-11-15T23:00:00.000Z');
+      final localCrash = SessionLock(
+        pid: crashed.pid,
+        version: crashed.version,
+        startedAt: crashed.startedAt,
+        developmentBuild: true,
+      );
+      expect(await snapshot.previousFor(localCrash), {
+        'developmentBuild': true,
+      });
+    });
+
     test('בלי נעילה (ANR): אין התאמה אמינה להפעלה', () async {
       final snapshot = saved(pid: 77, at: '2026-11-15T23:00:00.000Z');
       expect(await snapshot.previousFor(null), isNull);
@@ -107,6 +120,17 @@ void main() {
     }
     expect(readSaved()['accessibility'], {'semanticsEnabled': true});
   });
+
+  test(
+    'הצילום המלא כולל חיפושים שהסתיימו, פתיחות ספרים וחיפוש כותרות',
+    () async {
+      await SessionContextSnapshot(path: path).record();
+      final saved = readSaved();
+      expect((saved['searches'] as Map).containsKey('recent'), isTrue);
+      expect((saved['recentBookOpens'] as Map)['attempts'], isA<List>());
+      expect((saved['bookTitleSearch'] as Map)['activeCount'], isA<int>());
+    },
+  );
 
   test('נכתב מחדש רק כשהתוכן השתנה', () async {
     var screen = 'reading';

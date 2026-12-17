@@ -53,13 +53,11 @@ const aboutTopEditors = <Map<String, String>>[
   },
   {
     'name': 'האדם החושב', // האדם החושב
-    'url':
-        'https://forum.otzaria.org/user/%D7%94%D7%90%D7%93%D7%9D-%D7%94%D7%97%D7%95%D7%A9%D7%91',
+    'url': 'https://forum.otzaria.org/user/%D7%94%D7%90%D7%93%D7%9D-%D7%94%D7%97%D7%95%D7%A9%D7%91',
   },
   {
     'name': 'י. ח. מ.', // יום חדש מתחיל
-    'url':
-        'https://forum.otzaria.org/user/%D7%99%D7%95%D7%9D-%D7%97%D7%93%D7%A9-%D7%9E%D7%AA%D7%97%D7%99%D7%9C',
+    'url': 'https://forum.otzaria.org/user/%D7%99%D7%95%D7%9D-%D7%97%D7%93%D7%A9-%D7%9E%D7%AA%D7%97%D7%99%D7%9C',
   },
   {
     'name': 'ס. כב.', // sivan22
@@ -67,8 +65,7 @@ const aboutTopEditors = <Map<String, String>>[
   },
   {
     'name': 'י. צ.', // יהודי צעיר
-    'url':
-        'https://forum.otzaria.org/user/%D7%99%D7%94%D7%95%D7%93%D7%99-%D7%A6%D7%A2%D7%99%D7%A8',
+    'url': 'https://forum.otzaria.org/user/%D7%99%D7%94%D7%95%D7%93%D7%99-%D7%A6%D7%A2%D7%99%D7%A8',
   },
   // {
   //   'name': 'דורש טוב',  // כרגע לא רוצה
@@ -99,13 +96,11 @@ const aboutTopEditors = <Map<String, String>>[
   },
   {
     'name': "ט. ג.", // "טכנולוגי גו'ניור", // י. אייזנשטיין
-    'url':
-        'https://forum.otzaria.org/user/%D7%98%D7%9B%D7%A0%D7%95%D7%9C%D7%95%D7%92%D7%99-%D7%92%D7%95-%D7%A0%D7%99%D7%95%D7%A8',
+    'url': 'https://forum.otzaria.org/user/%D7%98%D7%9B%D7%A0%D7%95%D7%9C%D7%95%D7%92%D7%99-%D7%92%D7%95-%D7%A0%D7%99%D7%95%D7%A8',
   },
   {
     'name': 'ה. ה.', // גאון גדול - הבל הבלים
-    'url':
-        'https://forum.otzaria.org/user/%D7%94%D7%91%D7%9C-%D7%94%D7%91%D7%9C%D7%99%D7%9D',
+    'url': 'https://forum.otzaria.org/user/%D7%94%D7%91%D7%9C-%D7%94%D7%91%D7%9C%D7%99%D7%9D',
   },
   {
     'name': 'י. א. ח.', // U88
@@ -113,13 +108,11 @@ const aboutTopEditors = <Map<String, String>>[
   },
   {
     'name': 'מיכאלוש', // מיכאלוש
-    'url':
-        'https://otzaria.org/forum/user/%D7%9E%D7%99%D7%9B%D7%90%D7%9C%D7%95%D7%A9',
+    'url': 'https://otzaria.org/forum/user/%D7%9E%D7%99%D7%9B%D7%90%D7%9C%D7%95%D7%A9',
   },
   {
     'name': 'א. צ. מ.', // איש צדיק מידי
-    'url':
-        'https://forum.otzaria.org/user/%D7%90%D7%99%D7%A9-%D7%A6%D7%93%D7%99%D7%A7-%D7%9E%D7%99%D7%93%D7%99',
+    'url': 'https://forum.otzaria.org/user/%D7%90%D7%99%D7%A9-%D7%A6%D7%93%D7%99%D7%A7-%D7%9E%D7%99%D7%93%D7%99',
   },
   {
     'name': 'obs', // אורי בן שמעון
@@ -140,18 +133,15 @@ const aboutRegularEditors = <Map<String, String>>[
   },
   {
     'name': 'ד. מ. א.', // דוד משה 1
-    'url':
-        'https://forum.otzaria.org/user/%D7%93%D7%95%D7%93-%D7%9E%D7%A9%D7%94-1',
+    'url': 'https://forum.otzaria.org/user/%D7%93%D7%95%D7%93-%D7%9E%D7%A9%D7%94-1',
   },
   {
     'name': 'שני אנשים',
-    'url':
-        'https://forum.otzaria.org/user/%D7%A9%D7%A0%D7%99-%D7%90%D7%A0%D7%A9%D7%99%D7%9D',
+    'url': 'https://forum.otzaria.org/user/%D7%A9%D7%A0%D7%99-%D7%90%D7%A0%D7%A9%D7%99%D7%9D',
   },
   {
     'name': 'י. ד.', // יאיר דניאל
-    'url':
-        'https://forum.otzaria.org/user/%D7%99%D7%90%D7%99%D7%A8-%D7%93%D7%A0%D7%99%D7%90%D7%9C',
+    'url': 'https://forum.otzaria.org/user/%D7%99%D7%90%D7%99%D7%A8-%D7%93%D7%A0%D7%99%D7%90%D7%9C',
   },
   {
     'name': 'ש. נ.', // שילה נוי
@@ -173,8 +163,7 @@ const aboutMainSources = <Map<String, String>>[
   },
   {
     'name': 'דיקטה',
-    'url':
-        'https://github.com/Dicta-Israel-Center-for-Text-Analysis/Dicta-Library-Download',
+    'url': 'https://github.com/Dicta-Israel-Center-for-Text-Analysis/Dicta-Library-Download',
     'logo': 'assets/logo_books/dicta.svg',
   },
 ];
@@ -220,8 +209,7 @@ const aboutAdditionalSources = <Map<String, String>>[
   },
   {
     'name': 'אוצר הספרים היהודי',
-    'url':
-        'https://wiki.jewishbooks.org.il/mediawiki/wiki/%D7%A2%D7%9E%D7%95%D7%93_%D7%A8%D7%90%D7%A9%D7%99',
+    'url': 'https://wiki.jewishbooks.org.il/mediawiki/wiki/%D7%A2%D7%9E%D7%95%D7%93_%D7%A8%D7%90%D7%A9%D7%99',
     'logo': 'assets/logo_books/JewishBook.svg',
   },
   {
@@ -256,5 +244,12 @@ const aboutAdditionalSources = <Map<String, String>>[
   {
     'name': 'מכון בית אהרן וישראל',
     'url': 'https://machon.co.il/',
+    'logo': 'assets/logo_books/machon.svg',
+  },
+  {
+    'name': 'המשיב',
+    'url': 'https://hameshiv.com',
+    'logo': 'assets/logo_books/hameshiv.svg',
+    'logoOriginalColor': 'true',
   },
 ];

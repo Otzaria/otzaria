@@ -63,7 +63,7 @@ Future<void> showBookVersionsDialog(
   Book book, {
   String? title,
   String? hint,
-  void Function(Book target)? onVersionSelected,
+  void Function(Book target, BookVersionInfo version)? onVersionSelected,
 }) {
   return showDialogUntilTornDown<void>(
     context: context,
@@ -86,7 +86,7 @@ class BookVersionsDialog extends StatefulWidget {
   final String? hint;
 
   /// כשמסופק — מקבל את הספר בנוסח שנבחר במקום פתיחת כרטיסייה חדשה.
-  final void Function(Book target)? onVersionSelected;
+  final void Function(Book target, BookVersionInfo version)? onVersionSelected;
 
   const BookVersionsDialog({
     super.key,
@@ -215,8 +215,9 @@ class BookVersionTile extends StatelessWidget {
   final BookVersionInfo version;
   final bool isOnlyVersion;
 
-  /// כשמסופק — מקבל את הספר בנוסח שנבחר במקום פתיחת כרטיסייה חדשה.
-  final void Function(Book target)? onSelected;
+  /// כשמסופק — מקבל את הספר בנוסח שנבחר, ואת המהדורה עם טווח הנוסח שלה, במקום
+  /// פתיחת כרטיסייה חדשה.
+  final void Function(Book target, BookVersionInfo version)? onSelected;
 
   const BookVersionTile({
     super.key,
@@ -308,10 +309,16 @@ class BookVersionTile extends StatelessWidget {
                         ));
               final handler = onSelected;
               if (handler != null) {
-                handler(target);
+                handler(target, version);
                 return;
               }
-              openBook(context, target, 0, '');
+              openBook(
+                context,
+                target,
+                0,
+                '',
+                fallbackIndex: version.startLine,
+              );
             }
           : null,
     );

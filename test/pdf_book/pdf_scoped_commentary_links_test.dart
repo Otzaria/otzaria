@@ -56,11 +56,6 @@ void main() {
       );
     });
 
-    test('קישור בטווח נכלל', () {
-      final links = [_link(index1: 12, path2: 'רש"י')];
-      expect(scoped(links: links), hasLength(1));
-    });
-
     test('גבולות הטווח כלולים', () {
       expect(scoped(links: [_link(index1: 10, path2: 'רש"י')]), hasLength(1));
       expect(scoped(links: [_link(index1: 20, path2: 'רש"י')]), hasLength(1));

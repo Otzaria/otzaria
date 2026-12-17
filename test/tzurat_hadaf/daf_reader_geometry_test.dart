@@ -12,6 +12,16 @@ void main() {
     expect(dafSpread(4, 5, DafBookLayout.pairs), [4, null]);
     expect(dafSpread(3, 6, DafBookLayout.single), [3]);
   });
+  test('a book whose first page is on the right opens with a full spread', () {
+    List<int?> spread(int page, int length, DafBookLayout mode) =>
+        dafSpread(page, length, mode, firstSide: DafFirstSide.right);
+    expect(spread(0, 5, DafBookLayout.cover), [0, 1]);
+    expect(spread(1, 5, DafBookLayout.cover), [0, 1]);
+    expect(spread(2, 5, DafBookLayout.cover), [2, 3]);
+    expect(spread(4, 5, DafBookLayout.cover), [4, null]);
+    expect(spread(0, 5, DafBookLayout.pairs), [0, 1]);
+    expect(spread(3, 5, DafBookLayout.single), [3]);
+  });
   test('fit a tall page fully into the height, center small content and constrain zoomed panning', () {
     final g = DafReaderGeometry(
       viewport: const Size(800, 500),

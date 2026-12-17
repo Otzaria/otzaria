@@ -5,6 +5,7 @@ import 'package:otzaria/plugins/models/plugin_network_allowlist.dart';
 import 'package:otzaria/plugins/models/plugin_network_permission_mode.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_network_access_resolver.dart';
+import 'package:otzaria/plugins/services/plugin_network_gate.dart';
 
 /// היעדים שתוסף רשאי לפנות אליהם, כרשימה מחושבת מראש.
 ///
@@ -52,10 +53,11 @@ Future<PluginNetworkPolicy> resolvePluginNetworkPolicy({
   final loopbackGranted =
       await registry.getPermission(pluginId, 'network.localhost') == true ||
       (remoteGranted && !await PluginNetworkPermissionMode.isStrict());
+  final remoteAllowed = remoteGranted && !isPluginOfflineMode();
 
   final officialResolver = resolver ?? PluginNetworkAccessResolver.instance;
   final cachedOfficial = officialResolver.cachedOfficialAllowlist;
-  if (cachedOfficial == null && remoteGranted) {
+  if (cachedOfficial == null && remoteAllowed) {
     unawaited(officialResolver.loadOfficialAllowlist());
   }
   final official = cachedOfficial ?? pluginNetworkAllowlist;
@@ -79,7 +81,7 @@ Future<PluginNetworkPolicy> resolvePluginNetworkPolicy({
       if (loopbackGranted) prefixes.add(entry);
       continue;
     }
-    if (!remoteGranted) continue;
+    if (!remoteAllowed) continue;
     // מותר רק מה שמכוסה גם במניפסט וגם ברשימה הרשמית — הקידומת הצרה מבין השתיים.
     for (final rawOfficial in official) {
       final officialEntry = rawOfficial.trim();

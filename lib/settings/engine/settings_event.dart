@@ -285,14 +285,6 @@ class UpdateExternalResultsFirst extends SettingsEvent {
   List<Object?> get props => [externalResultsFirst];
 }
 
-class UpdateShowPersonalNotesInSearch extends SettingsEvent {
-  const UpdateShowPersonalNotesInSearch(this.visible);
-  final bool visible;
-
-  @override
-  List<Object?> get props => [visible];
-}
-
 class UpdateCommentaryPaneWidth extends SettingsEvent {
   final double commentaryPaneWidth;
 
@@ -445,15 +437,6 @@ class UpdateUpdateCheckFrequency extends SettingsEvent {
 
   @override
   List<Object?> get props => [value];
-}
-
-class UpdateRestoreAllWindows extends SettingsEvent {
-  final bool enabled;
-
-  const UpdateRestoreAllWindows(this.enabled);
-
-  @override
-  List<Object?> get props => [enabled];
 }
 
 /// תיקיית הגיבוי שנבחרה; ריק = תיקיית ברירת המחדל.

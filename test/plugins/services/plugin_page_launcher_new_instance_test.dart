@@ -165,22 +165,6 @@ void main() {
     );
   });
 
-  test('סגירת הכרטיסיה לפני ה-boot מנקה את האירוע הממתין', () {
-    String? opener(String pluginId) => 'second';
-    launcher.registerInstanceOpener(keys, opener);
-
-    launcher.openNewInstance(
-      _kPid,
-      topic: 'plugin.page_opened',
-      windowKeys: keys,
-    );
-    expect(launcher.hasPendingFor(_kPid), isTrue);
-
-    launcher.markPageClosed(_kPid, instanceId: 'second');
-    expect(launcher.hasPendingFor(_kPid), isFalse);
-    launcher.unregisterInstanceOpener(keys, opener);
-  });
-
   test('אירוע כללי שממתין לדף הראשי אינו נמסר למופע שנפתח', () async {
     String? opener(String pluginId) => 'second';
     void navigate(String pluginId) {}

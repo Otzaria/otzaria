@@ -41,6 +41,14 @@ class TabSwipeDetector extends StatefulWidget {
 
   final Widget child;
 
+  /// התוכן שמתחת מודיע שהמחווה של [pointer] שלו — WebView של תוסף בדסקטופ,
+  /// שאינו משתתף בזירת המחוות, גולל תפריט לרוחב (issue #3640). התשובה מגיעה
+  /// באיחור: החלקה שכבר התחילה חוזרת לכרטיסייה, ותשובה על מצביע שכבר הורם
+  /// אינה משפיעה על המחווה הבאה.
+  static void yieldToContent(BuildContext context, int pointer) => context
+      .findAncestorStateOfType<_TabSwipeDetectorState>()
+      ?._yieldToContent(pointer);
+
   @override
   State<TabSwipeDetector> createState() => _TabSwipeDetectorState();
 }
@@ -71,7 +79,25 @@ class _TabSwipeDetectorState extends State<TabSwipeDetector> {
   /// מחווה חדשה מחליפה את ההתיישבות הקודמת; רק האחרונה משחררת את הדיכוי.
   int _generation = 0;
 
+  /// המצביעים שעדיין על המסך, ו-[yieldToContent] למחווה שלהם.
+  final Set<int> _downPointers = {};
+  bool _contentOwnsGesture = false;
+
+  void _pointerDown(int pointer) => _downPointers.add(pointer);
+
+  void _pointerGone(int pointer) {
+    _downPointers.remove(pointer);
+    if (_downPointers.isEmpty) _contentOwnsGesture = false;
+  }
+
+  void _yieldToContent(int pointer) {
+    if (!_downPointers.contains(pointer)) return;
+    _contentOwnsGesture = true;
+    if (_dragging) _settle(0, targetIndex: _anchorIndex);
+  }
+
   void _onPointerPanZoomStart(PointerPanZoomStartEvent event) {
+    _pointerDown(event.pointer);
     _panZoomPointer = event.pointer;
     _panZoomStartTime = event.timeStamp;
     _panZoomStartTabType = context
@@ -104,6 +130,7 @@ class _TabSwipeDetectorState extends State<TabSwipeDetector> {
   }
 
   void _onPointerPanZoomEnd(PointerPanZoomEndEvent event) {
+    _pointerGone(event.pointer);
     if (!mounted || event.pointer != _panZoomPointer) return;
     _panZoomPointer = null;
     if (_panZoomEvents == 0) return;
@@ -143,6 +170,9 @@ class _TabSwipeDetectorState extends State<TabSwipeDetector> {
     return BlocListener<TabsBloc, TabsState>(
       listener: (_, state) => _onTabsChanged(state),
       child: Listener(
+        onPointerDown: (event) => _pointerDown(event.pointer),
+        onPointerUp: (event) => _pointerGone(event.pointer),
+        onPointerCancel: (event) => _pointerGone(event.pointer),
         onPointerPanZoomStart: _onPointerPanZoomStart,
         onPointerPanZoomUpdate: _onPointerPanZoomUpdate,
         onPointerPanZoomEnd: _onPointerPanZoomEnd,
@@ -233,7 +263,9 @@ class _TabSwipeDetectorState extends State<TabSwipeDetector> {
 
   void _onStart(DragStartDetails details) {
     final controller = widget.controller;
-    if (controller == null || !controller.hasClients) return;
+    if (_contentOwnsGesture || controller == null || !controller.hasClients) {
+      return;
+    }
     _dragging = true;
     _generation++;
     widget.onActiveChanged(true);

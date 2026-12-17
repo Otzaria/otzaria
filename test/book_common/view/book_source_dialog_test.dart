@@ -54,7 +54,7 @@ void main() {
 
         expect(info.text, equals('אוצר הספרים היהודי השיתופי'));
         expect(info.url, equals('https://wiki.jewishbooks.org.il/'));
-        expect(info.logo, isEmpty);
+        expect(info.logo, equals('assets/logo_books/JewishBook.svg'));
       },
     );
 
@@ -68,6 +68,16 @@ void main() {
         expect(info.logo, equals(kYamHaHachmaLogoAsset));
       },
     );
+
+    test('should resolve hameshivToOtzaria as stored in DB', () {
+      for (final source in ['hameshivToOtzaria', 'Hameshiv']) {
+        final info = getSourceDisplayInfo(source);
+
+        expect(info.text, equals('המשיב'));
+        expect(info.url, equals('https://hameshiv.com'));
+        expect(info.logo, equals('assets/logo_books/hameshiv.svg'));
+      }
+    });
 
     test('should resolve the KSK source as stored in DB', () {
       final info = getSourceDisplayInfo('KSK');
@@ -84,7 +94,7 @@ void main() {
 
         expect(info.text, equals('מכון בית אהרן וישראל'));
         expect(info.url, equals('https://machon.co.il/'));
-        expect(info.logo, isEmpty);
+        expect(info.logo, equals('assets/logo_books/machon.svg'));
       },
     );
 
@@ -196,6 +206,39 @@ void main() {
       expect(splitShortAndFullDescription('   ', 'ארוך'), isNull);
       expect(splitShortAndFullDescription('קצר', null), isNull);
       expect(splitShortAndFullDescription('קצר', ''), isNull);
+    });
+  });
+
+  group('descriptionSpans', () {
+    const base = 14.0;
+    const muted = Color(0xFF888888);
+
+    test('text without parentheses stays a single span', () {
+      final spans = descriptionSpans('פירוש על התורה', base, muted);
+      expect(spans, hasLength(1));
+      expect((spans.single as TextSpan).text, equals('פירוש על התורה'));
+    });
+
+    test('round is smaller and muted, square is slightly smaller', () {
+      final spans = descriptionSpans('א (ב) ג [ד] ה', base, muted);
+      expect(
+        spans.map((s) => (s as TextSpan).text),
+        equals(['א ', '(ב)', ' ג ', '[ד]', ' ה']),
+      );
+      final round = (spans[1] as TextSpan).style!;
+      final square = (spans[3] as TextSpan).style!;
+      expect(round.fontSize, closeTo(base * 0.78, 0.001));
+      expect(round.color, equals(muted));
+      expect(round.fontWeight, equals(FontWeight.normal));
+      expect(square.fontSize, closeTo(base * 0.92, 0.001));
+      expect(square.color, isNull);
+      expect(square.fontWeight, equals(FontWeight.normal));
+    });
+
+    test('a text that is only parenthetical is a single span', () {
+      final spans = descriptionSpans('(א)', base, muted);
+      expect(spans, hasLength(1));
+      expect((spans.single as TextSpan).text, equals('(א)'));
     });
   });
 
@@ -544,5 +587,69 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('בתיאור הקצר בהדגשה מעודנת וההמשך מוקטן, והתווית היא מדף', (
+    tester,
+  ) async {
+    final book = TextBook(
+      title: 'משנה ברורה',
+      heCategories: 'הלכה',
+      heShortDesc: 'ביאור על התורה.',
+      heDesc: "ביאור על התורה. חובר בצפת (בערך ה'ש\"ך).",
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showBookDetailsDialog(
+              context,
+              book,
+              information: BookInformation(
+                book: book,
+                databaseBook: null,
+                source: 'Sefaria',
+                generation: 'אחרונים',
+                fileDetails: const {
+                  'נתיב הקובץ': BookDetailsService.bookNotFoundText,
+                },
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('מדף'), findsOneWidget);
+    expect(find.text('קטגוריות'), findsNothing);
+
+    final description = tester.widget<RichText>(
+      find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText().startsWith('ביאור על'),
+      ),
+    );
+    // visitChildren מדלג על קטעים שאין להם טקסט משלהם, ולכן עוברים ידנית.
+    final spans = <TextSpan>[];
+    void collect(InlineSpan span) {
+      if (span is! TextSpan) return;
+      spans.add(span);
+      span.children?.forEach(collect);
+    }
+
+    collect(description.text);
+    final lead = spans.firstWhere(
+      (s) =>
+          s.toPlainText() == 'ביאור על התורה.' &&
+          s.style?.fontWeight == FontWeight.w600,
+    );
+    final rest = spans.firstWhere(
+      (s) => s.toPlainText().startsWith('חובר') && s.style?.fontSize != null,
+    );
+    expect(lead.style!.fontWeight, equals(FontWeight.w600));
+    expect(rest.style!.fontSize, lessThan(AppTokens.fontMD));
+    expect(rest.style!.fontWeight, isNull);
   });
 }

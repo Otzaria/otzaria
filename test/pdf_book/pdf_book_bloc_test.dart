@@ -29,6 +29,10 @@ import 'package:pdfrx/pdfrx.dart';
 // ─── fakes ───────────────────────────────────────────────────────────────────
 class _FakeDocumentRef extends Fake implements PdfDocumentRef {}
 
+final _outline = [
+  PdfOutlineNode(title: 'פרק א', dest: null, children: const []),
+];
+
 class _DelayedPdfFile extends Fake implements File {
   final checked = Completer<void>();
   final result = Completer<bool>();
@@ -292,12 +296,13 @@ void main() {
         DocumentReady(
           documentRef: _FakeDocumentRef(),
           totalPages: 5,
-          outline: const [],
+          outline: _outline,
         ),
       ),
       verify: (b) {
         final s = b.state as PdfBookLoaded;
-        expect(s.outline, isNotNull);
+        expect(s.outline, same(_outline));
+        expect(s.outline!.single.title, 'פרק א');
       },
     );
 
@@ -316,7 +321,11 @@ void main() {
         act: (b) => b.add(
           DocumentReady(documentRef: _FakeDocumentRef(), totalPages: 50),
         ),
-        verify: (b) => expect((b.state as PdfBookLoaded).isLoading, isFalse),
+        verify: (b) {
+          final loaded = b.state as PdfBookLoaded;
+          expect(loaded.isLoading, isFalse);
+          expect(loaded.currentPageNumber, page);
+        },
       );
     }
 

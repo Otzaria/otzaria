@@ -2,12 +2,22 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:kosher_dart/kosher_dart.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/personal_notes/utils/note_anchor_utils.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/printing/print_content_models.dart';
+
+/// שם קובץ הגיבוי המוצע, עם התאריך העברי של [date] (למשל "ג׳ טבת תשפ״ז").
+/// הגרש והגרשיים הם תווי יוניקוד, ולכן מותרים בשם קובץ גם ב-Windows.
+String personalNotesBackupFileName(DateTime date) {
+  final hebrewDate = (HebrewDateFormatter()..hebrewFormat = true).format(
+    JewishCalendar.fromDateTime(date),
+  );
+  return 'גיבוי הערות אוצריא $hebrewDate.json';
+}
 
 enum NotesImportConflictStrategy {
   merge,

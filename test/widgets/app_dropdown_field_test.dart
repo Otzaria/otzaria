@@ -204,6 +204,7 @@ void main() {
         value: 'a',
         entries: const [
           AppMenuEntry<String>(value: 'a', label: 'אבא'),
+          AppMenuEntry<String>(value: 'b', label: 'בית'),
         ],
         onSelected: null,
       );
@@ -211,7 +212,11 @@ void main() {
       await tester.tap(find.byType(AppDropdownField<String>));
       await tester.pumpAndSettle();
 
-      expect(find.byType(AppDropdownField<String>), findsOneWidget);
+      expect(
+        find.text('בית'),
+        findsNothing,
+        reason: 'שדה בלי onSelected מושבת: הקשה עליו לא פותחת תפריט',
+      );
     });
   });
 

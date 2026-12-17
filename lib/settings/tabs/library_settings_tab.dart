@@ -46,6 +46,13 @@ import 'package:path/path.dart' as p;
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/utils/file/open_in_file_manager.dart';
 
+/// כרטיס מיקום האחסון (כרטיס SD) קיים רק ב-Android.
+bool _androidStorageShown(BuildContext _) => Platform.isAndroid;
+
+/// תיקיות מותאמות אישית — רק בדסקטופ; במובייל יש ייבוא ספרים אישיים.
+bool _customFoldersShown(BuildContext _) =>
+    !(Platform.isAndroid || Platform.isIOS);
+
 /// טאב הגדרות ספרייה
 class LibrarySettingsTab extends StatefulWidget {
   const LibrarySettingsTab({super.key});
@@ -130,6 +137,7 @@ class LibrarySettingsTab extends StatefulWidget {
       tab: SettingsTab.library,
       cardId: 'library.custom_folders',
       keywords: ['תיקיות', 'מותאם'],
+      isShown: _customFoldersShown,
     ),
     SettingsSearchEntry(
       id: 'library.attached_libraries',
@@ -154,6 +162,7 @@ class LibrarySettingsTab extends StatefulWidget {
       tab: SettingsTab.library,
       cardId: 'library.android_storage',
       keywords: ['sd', 'כרטיס זיכרון', 'אחסון חיצוני'],
+      isShown: _androidStorageShown,
     ),
     SettingsSearchEntry(
       id: 'library.custom_folders.merge_into_library',
@@ -172,6 +181,7 @@ class LibrarySettingsTab extends StatefulWidget {
         'ספרייה',
         'עץ',
       ],
+      isShown: _customFoldersShown,
     ),
   ];
 
@@ -186,7 +196,9 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
   final IndexingRepository _indexingRepository = IndexingRepository(
     TantivyDataProvider.instance,
   );
+  late final _indexResetFailure = TantivyDataProvider.instance.indexResetFailed;
   bool? _requiresManualReindex;
+  bool _isResettingIndex = false;
   String? _defaultLibraryPath;
   String? _indexPath;
   String? _databasesPath;
@@ -196,6 +208,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
   @override
   void initState() {
     super.initState();
+    _indexResetFailure.addListener(_refreshIndexResetRequirement);
     AppPaths.getDefaultLibraryPath().then((path) {
       if (mounted) setState(() => _defaultLibraryPath = path);
     });
@@ -216,6 +229,25 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         _refreshManualReindexRequirement(context.read<LibraryBloc>().state),
       );
     });
+  }
+
+  @override
+  void dispose() {
+    _indexResetFailure.removeListener(_refreshIndexResetRequirement);
+    super.dispose();
+  }
+
+  /// נקרא בסוף האיפוס, גם כשנכשל: הדרישה נקראת מחדש כדי שכפתור האיפוס יחזור.
+  void _onIndexResetSettled() {
+    if (!mounted) return;
+    setState(() => _isResettingIndex = false);
+    _refreshIndexResetRequirement();
+  }
+
+  void _refreshIndexResetRequirement() {
+    unawaited(
+      _refreshManualReindexRequirement(context.read<LibraryBloc>().state),
+    );
   }
 
   Future<void> _refreshManualReindexRequirement(
@@ -596,7 +628,8 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
 
                     // בחירת מיקום אחסון (Android בלבד) — מוצג רק כשקיים
                     // כרטיס SD; הרכיב עצמו מסתיר את עצמו אחרת.
-                    if (Platform.isAndroid) const AndroidStorageLocationCard(),
+                    if (_androidStorageShown(context))
+                      const AndroidStorageLocationCard(),
 
                     // ייבוא ספרים אישיים (רק במובייל — בדסקטופ יש תיקיות
                     // מותאמות אישית עם גישה ישירה למערכת הקבצים)
@@ -618,7 +651,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
                     ],
 
                     // תיקיות מותאמות אישית (רק בדסקטופ)
-                    if (!(Platform.isAndroid || Platform.isIOS)) ...[
+                    if (_customFoldersShown(context)) ...[
                       CustomFoldersPanel(
                         mergeToggle: SettingsSwitchTile(
                           icon: OtzariaIcons.person_24_regular,
@@ -772,7 +805,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
             subtitleText = context.settingsText(
               'בודק אם נדרש איפוס ואינדוקס מחדש',
             );
-          } else if (_requiresManualReindex == true) {
+          } else if (_requiresManualReindex == true && !_isResettingIndex) {
             subtitleText = context.settingsText(
               'נדרש איפוס ואינדוקס מחדש באישור המשתמש',
             );
@@ -857,14 +890,22 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
               else if (_requiresManualReindex == true)
                 ActionButton.recommended(
                   text: context.settingsText('אפס ועדכן'),
-                  onPressed: () async {
-                    if (library == null) return;
-                    final indexingBloc = context.read<IndexingBloc>();
-                    final fullLibrary = await DataRepository.instance.library;
-                    if (!mounted) return;
-                    setState(() => _requiresManualReindex = false);
-                    indexingBloc.add(ResetAndIndex(fullLibrary));
-                  },
+                  onPressed: _isResettingIndex
+                      ? null
+                      : () async {
+                          if (library == null) return;
+                          final indexingBloc = context.read<IndexingBloc>();
+                          final fullLibrary =
+                              await DataRepository.instance.library;
+                          if (!mounted || _isResettingIndex) return;
+                          setState(() => _isResettingIndex = true);
+                          indexingBloc.add(
+                            ResetAndIndex(
+                              fullLibrary,
+                              onSettled: _onIndexResetSettled,
+                            ),
+                          );
+                        },
                 )
               else if (indexingState is IndexingComplete)
                 ActionButton.ghost(

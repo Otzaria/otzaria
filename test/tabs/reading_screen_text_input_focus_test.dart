@@ -214,7 +214,7 @@ void main() {
     Finder regionOf(TextBookTab tab) => find
         .ancestor(
           of: lineOf(tab),
-          matching: find.byType(SelectableRegion, skipOffstage: false),
+          matching: find.bySubtype<SelectableRegion>(skipOffstage: false),
         )
         .first;
 
@@ -632,21 +632,6 @@ void main() {
       expect(field.hasFocus, isTrue);
       expect(controller.selection, const TextSelection.collapsed(offset: 4));
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
-
-    testWidgets('מעבר טאב מהמקלדת כשהשדה ממוקד — השדה ממוקד בחזרה', (
-      tester,
-    ) async {
-      await pumpReadingScreen(tester, tabCount: 2);
-      final field = searchFieldOf(tester, tabs[0]);
-      field.requestFocus();
-      await tester.pump();
-
-      await showTab(tester, 1);
-      expect(field.hasFocus, isFalse);
-      await showTab(tester, 0);
-
-      expect(field.hasFocus, isTrue);
-    });
 
     testWidgets('בלי שדה ממוקד — החזרה ממקדת את אזור הקריאה כמקודם', (
       tester,

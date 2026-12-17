@@ -34,6 +34,7 @@ import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provide
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:provider/provider.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -473,6 +474,8 @@ class _TestBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     List<String>? commentatorsToShow,
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
+    String? workspaceId,
+    ReadingAnchor? readingAnchor,
   }) {
     return true;
   }

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+
 import '../../helpers/memory_settings_cache.dart';
 
 /// טסטי רגרסיה לעטיפת `DocxBook → TextBook` ב-[OpenedTab.fromBook].
@@ -72,16 +73,16 @@ void main() {
       expect(tab.book.categoryId, 7);
     });
 
-    test('כאשר fileType של DocxBook ריק/שונה, נופלים לברירת מחדל docx', () {
-      // המשתנה fileType ב-DocxBook הוא super.fileType = "docx" כברירת מחדל,
-      // אבל הקוד עוטף ב-`book.fileType ?? "docx"` כהגנה — מוודאים שהזרימה
-      // מוסיפה את הברירת מחדל גם אם בעתיד fileType ייעשה nullable שונה.
+    test('כאשר fileType של DocxBook ריק, נופלים לברירת מחדל docx', () {
+      // null מפורש עוקף את ערך ברירת המחדל של הבנאי, כך שרק ה-fallback של
+      // `toTextBook` (`fileType ?? fallbackFileType`) מחזיר 'docx'.
       final docx = DocxBook(
         title: 'בדיקה',
         path: r'C:\library\test\בדיקה.docx',
         categoryId: 5,
-        // fileType ברירת המחדל של DocxBook היא 'docx'
+        fileType: null,
       );
+      expect(docx.fileType, isNull);
 
       final tab = OpenedTab.fromBook(docx, 0) as TextBookTab;
       addTearDown(tab.dispose);

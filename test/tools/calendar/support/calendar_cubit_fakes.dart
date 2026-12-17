@@ -1,3 +1,4 @@
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 
@@ -55,4 +56,54 @@ class FakeGoogleCalendarService extends GoogleCalendarService {
   Future<GoogleCalendarApiClient?> getApiClient({
     bool interactive = false,
   }) async => null;
+}
+
+/// שירות התראות ללא הרשאות: `checkPermissions()` מחזיר false.
+class DeniedPermissionsNotificationService implements NotificationService {
+  @override
+  bool get isInitialized => true;
+
+  @override
+  Future<void> cancelNotifications(Iterable<int> ids) async {}
+
+  @override
+  Future<bool> checkPermissions() async => false;
+
+  @override
+  noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// מאגר הגדרות בזיכרון עם ברירות המחדל של לוח השנה (ללא אירועים וללא Google).
+class InMemoryCalendarSettingsRepository implements SettingsRepository {
+  @override
+  Future<void> updateCalendarEvents(String json) async {}
+
+  @override
+  Future<Map<String, dynamic>> loadSettings() async {
+    return {
+      'calendarType': 'combined',
+      'selectedCity': 'ירושלים',
+      'calendarEvents': '[]',
+      'calendarNotificationsEnabled': false,
+      'calendarNotificationTime': 60,
+      'calendarNotificationSound': false,
+      'calendarZmanAlerts': '{}',
+      'calendarEnabledZmanim': '',
+      'calendarDayTransition': 'sunset',
+      'googleCalendarEnabled': false,
+      'googleCalendarSelectedIds': 'primary',
+      'googleCalendarSyncPastDays': 60,
+      'googleCalendarSyncFutureDays': 365,
+      'googleCalendarLastSync': 0,
+    };
+  }
+
+  @override
+  String getCalendarEventNotificationIdsJson() => '[]';
+
+  @override
+  Future<void> updateCalendarEventNotificationIdsJson(String json) async {}
+
+  @override
+  noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }

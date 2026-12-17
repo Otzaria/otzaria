@@ -14,6 +14,15 @@
 `enabled: false` משחרר את הרישום ומאפשר בקשה חדשה, אך אינו מבטל חסימה שהמשתמש בחר. שלילת הרשאת
 הכפתור או `navigation.write`, השבתה והסרה משחררות את הבעלות הפעילה.
 
+מ־0.9.99 תוסף שמצהיר על `contributes.toolTab.allowMultipleInstances: true`
+יכול לרשום `plugin.setNewTabPage({enabled: true, newTab: true})`. כל לחיצה
+פותחת כרטיסייה אחת בסוף השורה (משמאל בממשק העברי) בחלון שבו נלחץ הפלוס.
+רק הכרטיסייה החדשה מקבלת `plugin.page_opened` עם
+`{source: 'newTabButton', newTabCreated: true}`. אין לבקש עבורה שוב `plugin.openSelf`.
+בתקרת המופעים לא עוברים לכרטיסייה קיימת. `newTab: false` מחזיר לפתיחה או למיקוד
+של הכרטיסייה הראשית. השמטת `newTab` משאירה את הבחירה השמורה לתוסף. אם טרם
+נשמרה בחירה, או אם התוסף אינו תומך בריבוי מופעים, הפלוס פותח או ממקד את הכרטיסייה הראשית.
+
 ## זהות ספר אחידה
 
 ב־APIs ובאירועים המפורטים להלן, אוצריא מחזירה שדות זהות נוספים לספר:
@@ -48,6 +57,7 @@
 | `library.getBookDetails` | ✓ | ✓ | ✓ | ✓ |
 | `library.listRecentBooks` | ✓ | ✓ | ✓ | ✓ |
 | `library.getTree` | ✓ | ✓ | ✓ | ✓ |
+| `library.getBooksPage` | ✓ | ✓ | ✓ | ✓ |
 | `library.openBookFile` | קלט | קלט | קלט | קלט |
 | `reader.openBook` | קלט | קלט | קלט | קלט |
 | `reader.openBookAtRef` | קלט | קלט | קלט | קלט |
@@ -148,6 +158,9 @@
   הקובץ עצמו (PDF, DOCX, EPUB וכו'). אוצריא אינה משנה את תוכנו: טקסט שהתוסף
   מחלץ מהקובץ ומציג למשתמש — **סננו בעצמכם** לפי
   [`app.getDivineNamesDisplay`](#appgetdivinenamesdisplay).
+- **פריסת צורת הדף** — `text` ו-`altText` של
+  [`reader.getFixedPageLayout`](#readergetfixedpagelayout) הם הטקסט לפי פרופיל
+  התצוגה של הקורא. `start`/`end` והתיבות מתייחסים לטקסט הזה.
 
 > 💡 **נווטו לפי `index`, לא לפי טקסט הכותרת.** כותרת מסוננת מתוכן העניינים
 > (למשל `ה'` במקום השם) עשויה שלא להתאים לשום `ref`. העבירו את ה-`index` של
@@ -229,6 +242,7 @@ if (response.success) {
 | `error.rate_limited` | `too_large` | דלי אסימונים בקיבולת 50 שמתמלא אסימון כל 10ms — 100 קריאות/שנייה בקצב מתמשך, אך פרץ גדול מ-50 נכשל מיד (`retryable: true`) |
 | `error.payload_too_large` / `error.section_too_large` | `too_large` | הקלט או הקטע גדולים מדי |
 | `error.unknown_method` | `unsupported` | ה-method אינו קיים במארח הזה — איות שגוי, או API חדש מ-`minAppVersion` שהוצהר |
+| `error.unsupported` | `unsupported` | הפעולה אינה נתמכת לפריט או לתצוגה הזו (למשל ספר PDF, או צורת דף שאינה מוצגת) |
 | `error.unavailable` | `unsupported` | ה-API קיים אך אינו זמין בהקשר הנוכחי (אין טאב קריאה פעיל, שירות כבוי) |
 | `error.preempted` | `conflict` | המשתמש הריץ חיפוש באוצריא, והוא קדם לפעולה של התוסף; אפשר לנסות שוב (`retryable: true`) |
 | `error.unsupported_context` / `error.unsupported_layer` | `unsupported` | ההקשר או השכבה אינם נתמכים לפעולה הזו |
@@ -271,6 +285,7 @@ if (response.success) {
 | `app.updateShortcut` | 0.9.97 |
 | `fonts.resolveFamilies` | 0.9.97 |
 | `fonts.listInstalled` | 0.9.97 |
+| `icons.resolve` | 0.9.99 |
 | `library.findBooks` | 0.9.89 |
 | `library.resolveRef` | 0.9.97 |
 | `library.getBookMetadata` | 0.9.89 |
@@ -285,6 +300,7 @@ if (response.success) {
 | `library.listBookAltStructures` | 0.9.96 |
 | `library.getBookAltToc` | 0.9.96 |
 | `library.getTree` | 0.9.93 |
+| `library.getBooksPage` | 0.9.99 |
 | `library.openBookFile` | 0.9.98 |
 | `library.getCommentators` | 0.9.97 |
 | `library.getLinks` | 0.9.97 |
@@ -329,6 +345,11 @@ if (response.success) {
 | `reader.setPageShapeCommentatorVisibility` | 0.9.97 |
 | `reader.scrollToSection` | 0.9.97 |
 | `reader.getHighlightCapabilities` | 0.9.97 |
+| `reader.getFixedPageInfo` | 0.9.99 |
+| `reader.getFixedPagePages` | 0.9.99 |
+| `reader.goToFixedPage` | 0.9.99 |
+| `reader.setFixedPageView` | 0.9.99 |
+| `reader.getFixedPageLayout` | 0.9.99 |
 | `reader.findTextOccurrences` | 0.9.95 |
 | `reader.getSectionTextMap` | 0.9.95 |
 | `reader.beginCorrectionSession` | 0.9.98.1 |
@@ -699,9 +720,11 @@ await Otzaria.call('app.openUrl', { url: 'https://example.com' });
 // מחזיר true כשהכתובת נפתחה, ו-false כשהמשתמש סירב
 ```
 
-מותרות כתובות `http`/`https`, וכן `zayit://` (פתיחת אפליקציית זית המותקנת). סכמות אחרות (`file://`, `javascript:`, פרוטוקולים מותאמים) נדחות עם `error.forbidden`. `zayit://` נפתחת רק אחרי אישור המשתמש, בכל פעם.
+מותרות כתובות `http`/`https`, וכן `zayit://` (פתיחת אפליקציית זית המותקנת). סכמות אחרות (`file://`, `javascript:`, פרוטוקולים מותאמים) נדחות עם `error.forbidden`. `zayit://` נפתחת רק אחרי אישור המשתמש.
 
 כתובת שהתוסף רשאי לפנות אליה ממילא ברשת (`network.allowlist` שאושר) נפתחת מיד. כל כתובת אחרת נפתחת רק אחרי שהמשתמש מאשר אותה בדיאלוג — הכתובת עצמה יכולה לשאת מידע לאתר. ממופע רקע, שאין לו דיאלוג, כתובת כזו אינה נפתחת.
+
+בדיאלוג המשתמש יכול לסמן "אל תשאל שוב". מאז התוסף פותח בלי אישור קישורים לאותו יעד בלבד: לאותה אפליקציה (`zayit:`), או לאותו אתר באותה סכמה ובאותו פורט (`https://example.com`). אישור שניתן לאפליקציה אחת או לאתר אחד אינו חל על אף יעד אחר. יעד כזה נפתח גם ממופע רקע, כמו כתובת מ-`network.allowlist`. המשתמש יכול לבטל את האישור במסך ניהול ההרשאות של התוסף. האישור לא משוחזר מגיבוי.
 
 ### `app.registerShortcut` / `app.unregisterShortcut` / `app.updateShortcut`
 **הרשאה נדרשת:** `app.shortcuts`
@@ -763,6 +786,40 @@ await Otzaria.call('app.unregisterShortcut', { id: 'toggle-night-mode' });
 [contributes.startup.shortcuts](#contributesstartup---תרומות-עלייה-דקלרטיביות).
 
 ---
+
+## icons.* - סמלים של אוצריא ושל Fluent
+
+### `icons.resolve`
+
+מ־0.9.99, הרשאה: `app.info.read`. הפעולה מקומית, ללא רשת או גישה לקובצי גופנים.
+מעבירים ב־`names` שם יחיד או מערך של עד 64 שמות (1–128 תווים לשם).
+אפשר להעביר ישירות את `toolTabIconName` שמחזירה `plugin.listInstalled`.
+כמו בחלונית כלים, אוצריא קודמת ל־Fluent, לרבות כינויי תאימות.
+התחיליות `otzaria:` ו־`fluent:` מגבילות את החיפוש לספרייה אחת.
+
+```javascript
+const { data } = await Otzaria.call('icons.resolve', {
+  names: ['book_24_regular', 'fluent:book_24_regular']
+});
+const url = data?.icons.book_24_regular;
+if (url) {
+  // הצגה בצבע המקורי
+  document.querySelector('#book').src = url;
+  // לחלופין, צביעה עצמאית על אלמנט בעל רוחב וגובה
+  const badge = document.querySelector('#badge');
+  badge.style.mask = 'url("' + url + '") center / contain no-repeat';
+  badge.style.backgroundColor = '#966600';
+}
+```
+
+- `data.icons` — מפה לפי השם המדויק שנשלח, גם בבקשת שם יחיד. כל ערך הוא כתובת
+  `data:image/png;base64,...` עם רקע שקוף, או `null` אם הסמל לא נמצא או לא צויר.
+  כפילויות מאוחדות. מערך ריק מחזיר מפה ריקה. מבנה קלט שגוי מחזיר `error.invalid_params`.
+- `data.color` — צבע הסמלים בחלונית כלים בעת הבקשה (`colorScheme.primary`, בפורמט
+  `#RRGGBB`). הצבע כבר כלול בתמונות. בעת `theme.changed` אפשר להשתמש ב־PNG שכבר
+  התקבל כמסכת CSS, ולעדכן את צבע המסכה באמצעות `colorScheme.primary` מהאירוע.
+  קריאה בזמן המעבר בין ערכות עשויה להחזיר את הצבע הקודם או צבע ביניים.
+- `data.size` — אורך צלע התמונה בפיקסלים (96). אפשר להציג ב־CSS בגודל 24–48 פיקסלים.
 
 ## fonts.* - גופנים למסמכים
 
@@ -1031,7 +1088,7 @@ const { data } = await Otzaria.call('library.resolveCategoryPaths', {
 ### `library.listRecentBooks`
 **הרשאה:** `library.books.read`
 
-רשימת הספרים שנפתחו לאחרונה.
+עד 20 ספרים שנפתחו לאחרונה, לפי כללי הנראות של `history.list` בחלון הקורא.
 
 ```javascript
 const { data } = await Otzaria.call('library.listRecentBooks');
@@ -1061,6 +1118,40 @@ const { data } = await Otzaria.call('library.listAttachedDatabases');
 
 הערכים הם מהבדיקה האחרונה. כשאין מצב עדכון שמור התואם למסד ולגרסה הרשומים, מוחזר `null` (המצב אינו ידוע).
 כל קריאה מקבלת צילום חדש של המצב באותו רגע; אין כאן פעולה לצירוף, עדכון או הסרת מסד.
+
+### `library.getBooksPage`
+**הרשאה:** `library.books.read` · **מגרסה:** 0.9.99
+
+קריאת ספרי העץ במנות, גם כשאלפי ספרים מאותו סוג נמצאים באותה תיקייה.
+כל רשומה מכילה את שדות הספר של `library.getTree` ואת `categoryPath`,
+נתיב הקטגוריה בעץ. הסינון לפי `source` מתייחס למקור של הספר עצמו,
+כך שגם ספרים אישיים שמשולבים במדפים רשמיים נכללים בתוצאה.
+
+```javascript
+let cursor = null;
+do {
+  const args = { source: 'user', limit: 200, cursor };
+  let result = await Otzaria.call('library.getBooksPage', args);
+  for (let i = 0; i < 3 && result.error?.code === 'error.rate_limited'; i++) {
+    await new Promise(resolve => setTimeout(resolve, 50 * (i + 1)));
+    result = await Otzaria.call('library.getBooksPage', args);
+  }
+  const { success, data, error } = result;
+  if (!success) throw new Error(error.message);
+  for (const book of data.books) console.log(book.title, book.categoryPath);
+  cursor = data.nextCursor;
+} while (cursor !== null);
+```
+
+- השמטת `source` מחזירה את כל מקורות העץ. אפשר לבחור `user` (אישי),
+  `library` (רשמי), `attached` (מסד מצורף) או `external` (חיצוני).
+- `limit` הוא מספר שלם בין 1 ל־500. ברירת המחדל היא 200. מגבלת הגודל
+  של 256 KiB לתשובת JSON עשויה לקצר מנה. רק `nextCursor: null` מציין סיום.
+  רשומה בודדת שחורגת מהתקציב מחזירה `error.payload_too_large`.
+- שולחים את הסמן כפי שהתקבל, עם אותו `source`. סמן שגוי, שינוי מקור או
+  החלפת הספרייה מחזירים `error.invalid_params`. אם הספרייה התחלפה, מתחילים
+  מחדש ומשליכים את המנות החלקיות. תוסף ששומר מטמון יחליף אותו רק בסיום.
+- גרסאות קודמות מחזירות `error.unknown_method`. אין שינוי ב־`library.getTree`.
 
 ### `library.getTree`
 **הרשאה:** `library.books.read`
@@ -1698,9 +1789,9 @@ const { data } = await Otzaria.call('library.getLinkContent', {
 
 **חשוב — מתי להשתמש בזה במקום `fetch()` רגיל:** קריאת `fetch()` ישירה מתוך
 ה-WebView של התוסף כפופה ל-CORS. מקור הדפדפן משתמש ב-`otzaria-plugin-isolated:`
-בהתקנות חדשות בווינדוס וב-`otzaria-plugin:` במק ובתוספי רקע ותיקים בווינדוס.
-תוספים ותיקים עם ממשק בווינדוס ותוספים בפלטפורמות האחרות נטענים מ-`file://`
-ושולחים `Origin: null`.
+בהתקנות חדשות בווינדוס ובלינוקס וב-`otzaria-plugin:` במק ובתוספי רקע ותיקים בווינדוס.
+תוספים ותיקים עם ממשק בווינדוס, תוספים ותיקים בלינוקס ותוספים באנדרואיד ו-iOS
+נטענים מ-`file://` ושולחים `Origin: null`.
 שרת שלא מחזיר `Access-Control-Allow-Origin` יחסום את הבקשה. `network.fetchStream`
 רץ בצד אוצריא (Flutter) ואינו כפוף ל-CORS — לכן לקריאות ל-APIs חיצוניים
 (במיוחד `POST`) יש להשתמש בו ולא ב-`fetch()` ישיר.
@@ -2698,6 +2789,12 @@ await Otzaria.call('reader.openBookAtRef', {
 הקריאה ממתינה לסגירת מסך ההדפסה ללא פסק הזמן הכללי של 30 שניות; ביטול מחזיר
 `{ printed: false }` גם אחרי המתנה ממושכת.
 
+`view: "fixed"` (מגרסה 0.9.99) מדפיס את **צורת הדף** במקום הטקסט: הספר צריך
+להיות פתוח בחלונית הקריאה בתצוגת צורת הדף, ונפתח מסך ההדפסה שלה על העמודים
+שבהם נמצאות השורות `startIndex`..`endIndex`; בלי `endIndex` — העמוד של
+`startIndex`. המשתמש קובע בו גודל דף, כיוון ושוליים; הטקסט מודפס וקטורית בגופני
+התצוגה. ברירת המחדל היא `"text"`.
+
 ```javascript
 // לחיצה של המשתמש בלבד — כמו ui.print
 button.onclick = async () => {
@@ -2716,6 +2813,9 @@ button.onclick = async () => {
   ואם כבר פתוח דיאלוג מערכת של המופע מוחזר `error.forbidden`.
 - נתמך רק בספרי טקסט; ספר PDF מחזיר `error.unsupported`, ספר שלא נמצא —
   `error.not_found`.
+- `view: "fixed"` כשהספר אינו פתוח בחלונית הקריאה בצורת הדף מחזיר
+  `error.unsupported`; ערך `view` אחר מ-`"text"`/`"fixed"`, `commentators` עם
+  `view: "fixed"` או `startIndex` שמעבר לסוף הספר בתצוגה זו מחזירים `error.invalid_params`.
 - `endIndex` שאינו גדול מ-`startIndex`, או אינדקס שלילי/לא שלם, מחזירים
   `error.invalid_params`. גם `commentators` שאינו מערך של שמות לא ריקים מחזיר
   `error.invalid_params`; מפרש שאינו מקושר לספר מחזיר `error.not_found`.
@@ -3016,7 +3116,8 @@ await Otzaria.call('reader.scrollToSection', { sectionIndex: 42 });
 מה נתמך **בפועל** בהקשר הקריאה הנוכחי, כדי שתוסף לא ינסה פעולה שאינה
 קיימת במשטח שבו המשתמש נמצא. הדגשות מצוירות רק בטור הטקסט הראשי — לא
 בחלוניות המפרשים — ו-PDF אינו תומך בהדגשות וב-`reader.getSelection`.
-בצורת הדף (`fixedPage`) יכולות ההדגשה, קריאת הבחירה ותפריטי ההקשר של תוספים אינן זמינות.
+בצורת הדף (`fixedPage`, מ-0.9.99) הדגשות מצוירות על טקסט הספר הראשי שבעמוד, ברמת מילים שלמות (תחילת הטווח וסופו מתרחבים לגבולות המילה). פריטי התפריט מוצגים ב-`mainText`. כשהבחירה ממופה במדויק לשורה אחת של הספר, `reader.getSelection` מחזיר `start`/`end` בשורה; כשהיא ממופה לכמה שורות, היא מתוארת ב-`sections`. בחירה אחרת (למשל ממפרש) מוחזרת בלי `start`/`end`, ורק אחרי בדיקת מגבלות המו"ל של כל ספר שנבחר ממנו. בחירה שחורגת ממגבלה אינה מוחזרת.
+בעמוד שאין בו כתובות שורה, המילים נמצאות לפי מפת הכיסוי: טקסט הקטע ממוקם בשורה השמורה לפי האותיות בלבד (בלי ניקוד ופיסוק), ורק בטקסט הספר הראשי. קטע שאי אפשר למקם בשורה פעם אחת בדיוק מודגש כולו רק כשההדגשה היא של השורה כולה; הדגשה של מילים מסוימות מדלגת עליו. בעמוד בלי כתובות ובלי כיסוי ההדגשה אינה מוצגת, אף ש-`highlights` הוא `true`.
 
 | שדה | משמעות |
 |-----|--------|
@@ -3031,6 +3132,136 @@ if (data.highlights) { /* ... */ }
 // { surface: 'combined', highlights: true, selection: true,
 //   contextMenu: ['mainText', 'commentary'] }
 ```
+
+### צורת הדף (תצוגת העמוד הקבוע)
+
+חמש מתודות לצורת הדף (תצוגת העמוד הקבוע) של הספר שבחלונית הקריאה: מצב
+ומהדורה, רשימת העמודים, ניווט, מעבר בין תצוגת הטקסט לצורת הדף, ופריסת עמוד
+מלאה. כולן דורשות את ההרשאה `reader.fixed_page`, שהמשתמש רואה ומאשר בנפרד
+מ-`reader.open`: היא מוסרת את טקסט העמוד כולו, בלי מחוות משתמש.
+
+שגיאות משותפות: `error.unsupported` כשצורת הדף אינה מוצגת בחלונית הקריאה (או
+ב-`setFixedPageView` לספר שאין לו צורת דף), `error.unavailable` כשהיא מוצגת
+אבל הכרך עדיין נטען או נסגר באמצע הבקשה, `error.invalid_params` לפרמטר שגוי,
+ו-`error.not_found` לעמוד שאינו בכרך הפתוח.
+
+**עמוד** (`FixedPageEntry`): `{ index, stem, label, daf, amud }`. `stem` הוא
+גזע העמוד במהדורה (`ב-א`), `label` הכותרת שהקורא מציג (`דף ב.`), ו-`daf`/
+`amud` (`'a'`/`'b'`) הם `null` בכרך שעמודיו אינם דף ועמוד.
+
+### `reader.getFixedPageInfo`
+**הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
+
+```javascript
+const { data } = await Otzaria.call('reader.getFixedPageInfo');
+// { available: true, active: true, ready: true, tabId: '…',
+//   bookId: 'ברכות', bookUid: '…', id: 12, type: 'text', source: 'library',
+//   edition: { id: 'vilna', name: 'ש"ס וילנא', volume: 'ברכות',
+//              rendererVersion: '0.10.0', maxPageFormatVersion: 2 },
+//   pageCount: 125,
+//   currentPage: { index: 0, stem: 'ב-א', label: 'דף ב.', daf: 2, amud: 'a' },
+//   visiblePages: [ /* בתצוגת ספר פתוח: שני עמודים */ ] }
+```
+
+אינו נכשל כשאין צורת דף: `available` אומר שיש לספר צורת דף, `active` שהיא
+מוצגת, ו-`ready` שהכרך נפתח ושאר המתודות זמינות. `edition.id` ו-`edition.name` הם
+`null` במסד עמודים עצמאי. כשכמה מהדורות מוצגות כאחת, `name` הוא שם הקבוצה ו-`id`
+נשאר מזהה המהדורה שנפתחה.
+
+### `reader.getFixedPagePages`
+**הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
+
+```javascript
+const { data } = await Otzaria.call('reader.getFixedPagePages', { offset: 0, limit: 100 });
+// { total: 125, offset: 0, pages: [FixedPageEntry, …], hasMore: true }
+```
+
+`limit` בין 1 ל-500 (ברירת מחדל 100).
+
+### `reader.goToFixedPage`
+**הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
+
+```javascript
+await Otzaria.call('reader.goToFixedPage', { daf: 5, amud: 'b' });
+await Otzaria.call('reader.goToFixedPage', { stem: 'ה-ב' });
+await Otzaria.call('reader.goToFixedPage', { index: 7 });
+await Otzaria.call('reader.goToFixedPage', { step: 1 });   // הבא, כמו כפתור הקורא
+```
+
+מקבל בדיוק אחד מ-`stem`, `index`, `daf` (עם `amud`, ברירת מחדל `'a'`) או
+`step` (`1` או `-1`). מחזיר `true` כשהמעבר התבקש, ו-`false` ב-`step` בקצה
+הכרך. העמוד החדש מגיע באירוע [`reader.fixedPageChanged`](#event-readerfixedpagechanged);
+מעבר לעמוד שכבר על המסך מחזיר `true` בלי אירוע.
+
+### `reader.setFixedPageView`
+**הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
+
+```javascript
+await Otzaria.call('reader.setFixedPageView', { show: true });
+```
+
+מעביר את הספר שבחלונית הקריאה לצורת הדף (`show: true`) או לתצוגת הטקסט
+(`false`), באותה שורה שעל המסך. מחזיר `true` גם כשהתצוגה כבר במצב המבוקש.
+
+### `reader.getFixedPageLayout`
+**הרשאה:** `reader.fixed_page` · **מגרסה:** 0.9.99
+
+```javascript
+const { data } = await Otzaria.call('reader.getFixedPageLayout', {
+  stem: 'ב-א',        // או index / daf+amud; ברירת מחדל: העמוד הנוכחי
+  boxes: 'words'      // 'none' | 'words' (ברירת מחדל) | 'clusters'
+});
+```
+
+עמוד אחד בכל קריאה. הפריסה מחושבת מחוץ לפריים ונשמרת לשני העמודים האחרונים
+שהתבקשו; הטקסט נבדק מחדש בכל קריאה. כששתי פריסות עדיין בהכנה, בקשה לפריסה
+נוספת עשויה להחזיר `error.unavailable`. אפשר לנסות שוב כשבקשה קודמת מסתיימת.
+
+**מערכת הקואורדינטות:** פיקסלים לוגיים של רוחב הפריסה (`size.width`, כ-1000),
+ראשית בפינה **השמאלית** העליונה, x ימינה ו-y למטה. כל מלבן הוא
+`[x, y, width, height]`. העמוד בתצוגה הוא אותה פריסה בקנה מידה אחר.
+
+| שדה | משמעות |
+|-----|--------|
+| `page`, `edition` | העמוד והמהדורה, כמו ב-`getFixedPageInfo` |
+| `size` | `{ width, height }` של העמוד |
+| `sources` | מקורות העמוד: `{ index, ref, title, lineIndex }` |
+| `elements[]` | שורה, כותרת או כותרת עליונה שצוירה: `element` (מיקום בעמוד), `row` (מספר השורה בכותרת שנשברת לכמה שורות, אחרת 0), `kind` (`g`/`r`/`t`/`mg`), `stream` (הזרם הלוגי, שלפיו הטקסט נמשך משורה לשורה), `streamOrder`, `commentaryKind`, `header`, `classes`, `bounds`, `baseline`, `scaleX`, `runs` |
+| `runs[]` | `run`, `rect` (המלבן של הריצה בשורה), `start`/`end` (טווח UTF-16 בטקסט האלמנט), `text`, `textWithheld`, `withheldReason`, `font` (`role`, `family`, `size`, `bold`), `isMark` (סימן הפניה מוגבה), `baseline`, `rise`, `source`, `words` ו-`clusters` |
+| `frames[]`, `diagrams[]` | מסגרות פתיחת המסכת ותרשימים: `{ element, rect }`; לתרשים גם `altText` ו-`textWithheld` |
+| `rules[]` | קווים מפרידים: `{ element, rect }` |
+| `text` | `{ available, withheldReason, partial }` לעמוד כולו |
+
+כותרת בכמה שורות נמסרת כרשומה לכל שורה, עם אותו `element`. ריצה שנמשכת לשורה
+הבאה מופיעה בשתיהן, בכל אחת עם חלקה: `text`, `start`/`end`, התיבות והעוגן.
+
+**עוגן מקור** (`run.source`): `{ sourceIndex, ref, title, lineIndex, wordStart, wordEnd, bookId, bookTitle }`.
+`lineIndex` מבוסס-0 בספר המקור, והמילים `[wordStart, wordEnd)` נספרות לפי חוזה
+הספירה של DAF-FORMAT (כפי ש-`wordRanges` של החבילה סופר): השורה
+השמורה בלי תגיות (תגית בלוק נחשבת רווח), אחרי פענוח ישויות HTML, וכל רצף בלי
+רווח (`\s` של RegExp) הוא מילה. כשהדפוס שונה מהמקור הטווח הוא כל מילות המקור
+שהריצה מחליפה, ומספרן אינו בהכרח מספר המילים המודפסות; `wordStart` השווה
+ל-`wordEnd` הוא תוספת של הדפוס לפני המילה הזאת. `bookId`
+ו-`bookTitle` הם הספר הרשמי שהמיפוי המאושר של העמוד מצביע עליו. סימני הפניה
+(`isMark`) אין להם עוגן.
+
+**הגנת המו"ל:** הטקסט עובר את אותה בדיקה של העתקה מצורת הדף, בתוספת כלל
+התוספים לטקסט שאינו נבחר בידי המשתמש: כשאין לעמוד מיפוי מקורות מאושר, או
+שהטקסט אינו תואם אותו, כל הטקסט נשמר (`withheldReason: 'uncovered'`). כשלספר
+הפתוח יש הגבלת מו"ל, כל הטקסט נשמר (`'protected'`). כשלספר המקור של ריצה יש
+הגבלה, הטקסט של הריצה הזאת נשמר (`'protected'`) והשאר נמסר (`text.partial`).
+כשהספר הפתוח אינו ספר רשמי של הספרייה, או שהוא גרסה, כל הטקסט נשמר
+(`'unsupported'`), כמו בהעתקה. תיבות המילים אינן נושאות טקסט לעולם.
+
+ריצה שנשמרה (`textWithheld: true`) כוללת רק `run`, `rect`, `isMark`, `text: null`
+ו-`source` בלי `wordStart`/`wordEnd`: אין בה טווח, גופן, מילים או אשכולות,
+שמהם אפשר לשחזר את הטקסט. באלמנט שיש בו ריצה כזאת אין `scaleX`, ואין `start`/`end`
+לאף ריצה, כי ההיסט של ריצה גלויה מסגיר את אורך המוגנת. מאותה סיבה, לכל ריצה
+מאותו `sourceIndex` של ריצה מוגנת בעמוד אין `wordStart`/`wordEnd`, גם כשהיא
+גלויה. מה-`rect` עדיין אפשר להעריך את אורך הריצה המוגנת בקירוב.
+
+`text` ו-`altText` משקפים את פרופיל התצוגה של הקורא. אימות הטקסט ועוגני
+המקור מתבססים על העמוד השמור.
 
 ### `reader.findTextOccurrences`
 **הרשאה:** `reader.open`
@@ -5149,15 +5380,21 @@ const { data } = await Otzaria.call('feedback.hasReporterEmail');
 ### `history.list`
 **הרשאה:** `history.read`
 
-קבלת רשימת הספרים שנקראו לאחרונה (ללא חיפושים).
+קבלת רשימת הספרים שנקראו לאחרונה (ללא חיפושים). כברירת מחדל מוחזרות
+רשומות של שולחן העבודה הפעיל בחלון הקורא, רשומות משותפות ורשומות יתומות.
+בשמירה ישנה, שם שולחן מזהה את השיוך אם הוא ייחודי. `workspaceId` הוא
+המזהה שנשמר ברשומה, או `null` כשאין מזהה שמור. בלי שולחן פעיל או עם
+`allWorkspaces: true` מוחזרות הרשומות מכל השולחנות, עד המגבלה המבוקשת.
+היסטוריית החיפושים (`history.listSearches`) משותפת לכל השולחנות.
 
 ```javascript
 const { data } = await Otzaria.call('history.list', {
-  limit: 50  // אופציונלי, ברירת מחדל: 50
+  limit: 50,            // אופציונלי, ברירת מחדל: 50
+  allWorkspaces: false  // אופציונלי; true = כל השולחנות
 });
 // [
-//   { bookId: "בראשית", title: "בראשית", ref: "פרק א", index: 0, workspaceName: "לימוד יומי" },
-//   { bookId: "שמות", title: "שמות", ref: "פרק ב", index: 42, workspaceName: null },
+//   { bookId: "בראשית", title: "בראשית", ref: "פרק א", index: 0, workspaceName: "לימוד יומי", workspaceId: "ws1" },
+//   { bookId: "שמות", title: "שמות", ref: "פרק ב", index: 42, workspaceName: null, workspaceId: null },
 //   ...
 // ]
 ```
@@ -5180,7 +5417,7 @@ const { data } = await Otzaria.call('history.listSearches', {
 ### `history.clear`
 **הרשאה:** `history.write`
 
-ניקוי כל ההיסטוריה (ספרים וחיפושים).
+ניקוי היסטוריית הקריאה בכל השולחנות והיסטוריית החיפושים המשותפת.
 
 ```javascript
 const { data } = await Otzaria.call('history.clear');
@@ -5190,12 +5427,15 @@ const { data } = await Otzaria.call('history.clear');
 ### `history.remove`
 **הרשאה:** `history.write`
 
-מחיקת פריט ספציפי מההיסטוריה.
+מחיקת פריט ספציפי מההיסטוריה. כברירת מחדל רשומות הקריאה כפופות לאותם
+כללי נראות כמו ב־`history.list`. כדי לחפש התאמה בכל השולחנות יש להעביר
+`allWorkspaces: true`. רשומות החיפושים משותפות לכל השולחנות גם במחיקה.
 
 ```javascript
 const { data } = await Otzaria.call('history.remove', {
   bookId: 'בראשית',
-  index: 0  // אופציונלי, אם לא מצוין - מוחק את הפריט הראשון עם bookId זה
+  index: 0,            // אופציונלי, אם לא מצוין - מוחק את הפריט הראשון עם bookId זה
+  allWorkspaces: false // אופציונלי
 });
 // true או false
 ```
@@ -5216,10 +5456,17 @@ const { data } = await Otzaria.call('history.remove', {
 ### `bookmarks.list`
 **הרשאה:** `bookmarks.read` · **מגרסה:** 0.9.97
 
+כברירת מחדל מוחזרות הסימניות הגלויות בשולחן העבודה הפעיל בחלון הקורא
+(של השולחן, משותפות ויתומות); `allWorkspaces: true` מחזיר את כולן.
+`workspaceId` הוא `null` בסימנייה משותפת.
+
 ```javascript
-const { data } = await Otzaria.call('bookmarks.list', { limit: 50 });
+const { data } = await Otzaria.call('bookmarks.list', {
+  limit: 50,
+  allWorkspaces: false  // אופציונלי
+});
 // [{ id, type, source, title: 'בראשית', ref: 'בראשית, פרק א',
-//    index: 0, label: 'בראשית ברא', targetKind: 'book',
+//    index: 0, workspaceId: 'ws1', label: 'בראשית ברא', targetKind: 'book',
 //    createdAt: '2026-08-24T10:00:00.000' }]
 ```
 
@@ -5228,8 +5475,9 @@ const { data } = await Otzaria.call('bookmarks.list', { limit: 50 });
 
 הספר מזוהה כמו בכל API אחר (`id` או `bookId`). כש-`ref` אינו נמסר הוא
 מחושב מתוכן העניינים של הספר, בדיוק כמו סימנייה שהמשתמש הוסיף מהתפריט.
-מחזיר `false` כשהספר לא נמצא **או** כשכבר קיימת סימנייה זהה (אותו ספר
-ואותו `index`) — אין כפילויות.
+הסימנייה משויכת לשולחן העבודה שהיה פעיל בתחילת ההוספה, לפני טעינת הספר. הפעולה מחזירה
+`false` אם הספר לא נמצא, אם השמירה נכשלה, או אם כבר קיימת סימנייה זהה
+(אותו ספר ואותו `index`) בשולחן זה או ברשימת הסימניות המשותפות.
 
 ```javascript
 await Otzaria.call('bookmarks.add', {
@@ -5243,6 +5491,7 @@ await Otzaria.call('bookmarks.add', {
 **הרשאה:** `bookmarks.write` · **מגרסה:** 0.9.97
 
 מוחק את הסימנייה הראשונה שמתאימה לזהות. בלי `index` — הראשונה של הספר.
+המחיקה מוגבלת לסימניות הגלויות בשולחן העבודה הפעיל.
 
 ```javascript
 await Otzaria.call('bookmarks.remove', { bookId: 'בראשית', index: 12 });
@@ -6289,6 +6538,8 @@ Otzaria.on('reader.selection_changed', (data) => {
 - `navigation.changed` - מעבר בין מסכים ראשיים בלבד (library ↔ reading ↔ more ↔ settings) (הרשאה: `events.subscribe:navigation.changed`)
 - `reader.current_book_changed` - שינוי הספר/טאב הפעיל בלבד (הרשאה: `events.subscribe:reader.current_book_changed`)
 - `reader.current_ref_changed` - שינוי מיקום הקריאה הנוכחי (דף, פרק, סעיף) - **זה האירוע למעקב אחרי מיקום!** (הרשאה: `events.subscribe:reader.current_ref_changed`)
+- `reader.sectionContentChanged` - התוכן של סעיף שכבר נצפה השתנה (הרשאה: `events.subscribe:reader.sectionContentChanged`; ראו [`reader.sectionContentChanged`](#event-readersectioncontentchanged))
+- `reader.fixedPageChanged` - צורת הדף: כרך שנפתח, העמודים שעל המסך או סגירה (הרשאה: `events.subscribe:reader.fixedPageChanged`, מגרסה 0.9.99; ראו [`reader.fixedPageChanged`](#event-readerfixedpagechanged))
 - `calendar.date_changed` - שינוי התאריך בלוח השנה (הרשאה: `events.subscribe:calendar.date_changed`)
 - `calendar.city_changed` - שינוי העיר הנבחרת בלוח השנה; payload: `{ city: string }` (הרשאה: `events.subscribe:calendar.city_changed`, מגרסה 0.9.97)
 - `workspace.changed` - שינוי סביבת העבודה (הרשאה: `events.subscribe:workspace.changed`)
@@ -6890,7 +7141,7 @@ async function scheduleReminder(title, body, dateTime) {
 | `resultsProvider` | לא | שם ספק תוצאות חיצוני (אותיות קטנות, עד 64 תווים). כשהשורה מסומנת, טאב החיפוש מציג מדור תוצאות מהתוסף דרך `search.external.requested` (ראו `reader.registerExternalSearchProvider`). סותר את `openPluginOnSubmit`. |
 | `resultsTitle` | לא | כותרת מדור התוצאות בטאב החיפוש (עד 120 תווים); דורש `resultsProvider`. ברירת המחדל: `title`. |
 | `resultsAction` | לא | מגרסה 0.9.98.3: כיתוב כפתור (עד 120 תווים) בטאב החיפוש. הכפתור מוצג כשהחיפוש הסתיים, גם בלי תוצאות, ולחיצה פותחת את דף התוסף עם `search.requested` על אותו חיפוש. דורש `openPluginOnSubmit`. |
-| `resultsActionIcon` | לא | מגרסה 0.9.99: שם אייקון לכפתור `resultsAction` (עד 128 תווים), באותו פורמט של שאר אייקוני התוספים ([ICONS.md](ICONS.md): שם בלי תחילית, או `otzaria:` / `fluent:`). בלעדיו, או עם שם שאינו מוכר, הכפתור מציג את אייקון "פתח" (ובהתקנה מתקבלת אזהרה על שם לא מוכר). דורש `resultsAction`, וגם `minAppVersion: "0.9.99"`: מארח ישן יותר דוחה את המניפסט על מפתח לא מוכר, ולא מתעלם ממנו. |
+| `resultsActionIcon` | לא | מגרסה 0.9.99: שם אייקון לכפתור `resultsAction` (עד 128 תווים), באותו פורמט של שאר אייקוני התוספים ([אייקונים לתוספים](README.md#אייקונים-לתוספים): שם בלי תחילית, או `otzaria:` / `fluent:`). בלעדיו, או עם שם שאינו מוכר, הכפתור מציג את אייקון "פתח" (ובהתקנה מתקבלת אזהרה על שם לא מוכר). דורש `resultsAction`, וגם `minAppVersion: "0.9.99"`: מארח ישן יותר דוחה את המניפסט על מפתח לא מוכר, ולא מתעלם ממנו. |
 | `visibleInModes` | לא | מערך לא-ריק מתוך `"exact"`, `"advanced"`, `"fuzzy"`; ברירת המחדל היא כל המצבים. |
 | `disabledSearchOptions` | לא | אובייקט `מצב → מזהי אפשרויות מילה` להשבתה כשה-checkbox מסומן. |
 
@@ -6973,7 +7224,7 @@ async function scheduleReminder(title, body, dateTime) {
 |---|---:|---|
 | `id` | כן | מזהה ייחודי בתוסף (עד 64 תווים); אותיות ASCII, מספרים, `.`, `_`, `-`. |
 | `title` | כן | כותרת הכפתור (tooltip), עד 120 תווים. |
-| `icon` | לא | שם אייקון, כמו ב-`toolbarItems` (ראו ICONS.md). |
+| `icon` | לא | שם אייקון, כמו ב-`toolbarItems` (ראו README.md, סעיף אייקונים לתוספים). |
 | `activeIcon` | לא | האייקון כשהתוסף מדווח `state: 'active'`. |
 | `fields` | לא | באילו שדות להציג. בלי השדה: בכל השדות הנתמכים. ערך לא מוכר מדולג. |
 | `visibleWhen` | לא | מגרסה 0.9.98.3. `"always"` (ברירת מחדל): הכפתור תמיד מוצג. `"nonEmptyText"`: מוצג רק כשיש טקסט בשדה (רווחים נחשבים לטקסט), כמו כפתור הניקוי; כפתור שיש לו סשן פתוח נשאר מוצג גם כשהשדה התרוקן. |
@@ -7157,7 +7408,7 @@ Host — יצרפו את מהדורות הספק לספר הפתוח, אחרי �
 | `id` | כן | מזהה ייחודי בתוסף, עד 64 תווים: אותיות ASCII, מספרים, `.`, `_`, `-`. |
 | `provider` | כן | שם הספק: מתחיל באות, ואחריה אותיות לטיניות קטנות, ספרות ומקף (2–64 תווים). שייך לתוסף הראשון שרשם אותו. `hebrewbooks`, `otzar` ושמות שנקראים כהם (למשל `myoh`, שהמזהה שלו `myoh:1` מכיל `oh:`) נדחים. |
 | `title` | כן | שם הספק לתצוגה (עד 40 תווים) — בכפתור "פתח ב-..." של התצוגה המקדימה. |
-| `icon` | לא | אייקון 24px לכרטיסי הספרים (ראו [ICONS.md](ICONS.md)). ברירת מחדל: `contributes.toolTab.iconName` של התוסף, ובלעדיו אייקון ספר. |
+| `icon` | לא | אייקון 24px לכרטיסי הספרים (ראו [אייקונים לתוספים](README.md#אייקונים-לתוספים)). ברירת מחדל: `contributes.toolTab.iconName` של התוסף, ובלעדיו אייקון ספר. |
 | `when` | לא | תנאי [`when`](#when--תרומה-תלוית-הגדרה). כשאינו מתקיים הספרים אינם מוצגים, ומוצגים שוב מיד כשהוא מתקיים — כך הגדרה בתוסף מדליקה ומכבה את ההצגה בלי לשלוח את הרשימה מחדש. |
 | `openAction` | לא | פעולת host שמבוצעת בלחיצה על ספר, בלי להעיר את מנוע התוסף. בלעדיה הלחיצה נמסרת באירוע [`library.providerBook.openRequested`](#event-libraryproviderbookopenrequested). |
 
@@ -7534,6 +7785,7 @@ Otzaria.on('plugin.boot', async (payload) => {
     "search.field_actions",
     "search.semantic.read",
     "reader.open",
+    "reader.fixed_page",
     "navigation.write",
     "notes.read",
     "notes.write",
@@ -7698,7 +7950,7 @@ https://googleapis.com      # ❌ פותח את כל שירותי גוגל
 await Otzaria.call('reader.addContextMenuItem', {
   id: 'my-save-item',       // מזהה ייחודי (חובה)
   label: 'הוסף למראי המקומות שלי',  // טקסט לתצוגה (חובה)
-  icon: 'bookmark_24_regular',  // שם אייקון מאוצריא או מפלואנט (אופציונלי) — ראה ICONS.md
+  icon: 'bookmark_24_regular',  // שם אייקון מאוצריא או מפלואנט (אופציונלי) — ראה README.md, סעיף אייקונים לתוספים
   openPlugin: true,          // לחיצה תפתח את דף התוסף (אופציונלי, מגרסה 0.9.96)
   param: 'save-mode'         // ערך חופשי שיוחזר ב-payload של אירוע הלחיצה (אופציונלי)
 });
@@ -8024,7 +8276,7 @@ U+2060 (מ-0.9.98.1). פריט שנרשם עם `rawDivineNames: true` מקבל �
 await Otzaria.call('reader.addToolbarItem', {
   id: 'my-button',              // מזהה ייחודי (חובה)
   title: 'שמור מראה מקום',      // tooltip + טקסט בתפריט ה-overflow (חובה)
-  icon: 'bookmark_24_regular',  // שם אייקון מאוצריא או מפלואנט (חובה בפקד עליון) — ראה ICONS.md
+  icon: 'bookmark_24_regular',  // שם אייקון מאוצריא או מפלואנט (חובה בפקד עליון) — ראה README.md, סעיף אייקונים לתוספים
   openPlugin: true,             // לחיצה תפתח את דף התוסף (אופציונלי)
   param: 'save-mode'            // ערך חופשי שיוחזר ב-payload של הלחיצה (אופציונלי)
 });
@@ -8201,6 +8453,26 @@ Otzaria.on('reader.selection_changed', (data) => {
 לנושא כולו — `Otzaria.on('reader.selection_changed', handler, { rawDivineNames: true })`
 או [`events.setOptions`](#eventssetoptions) (⚠️ [האזהרה](#rawdivinenames--טקסט-כפי-שנשמר)).
 בחירה שלא ניתן לעגן נמסרת כפי שהוצגה על המסך גם במקרה הזה.
+
+---
+
+### Event: `reader.fixedPageChanged`
+**הרשאה:** `events.subscribe:reader.fixedPageChanged`
+
+**זמין מגרסה:** `0.9.99`
+
+נשלח מכל קורא צורת דף כשנפתח כרך (`reason: 'edition'`),
+כשהעמודים שעל המסך משתנים (`'pages'`), וכשהקורא נסגר (`'closed'`, עם
+`ready: false`). התוכן הוא [`reader.getFixedPageInfo`](#readergetfixedpageinfo) של
+אותה לשונית עם `reason`; זהו את הספר לפי `bookUid` ואת הלשונית לפי `tabId`.
+אירוע מצב: מופע מושהה מקבל רק את האחרון של כל לשונית. אפשר להצהיר עליו
+ב-`activationEvents` כדי להעיר תוסף רקע.
+
+```javascript
+Otzaria.on('reader.fixedPageChanged', (info) => {
+  if (info.ready) console.log(info.currentPage.label);
+});
+```
 
 ---
 

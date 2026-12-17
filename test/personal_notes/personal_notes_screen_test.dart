@@ -35,6 +35,8 @@ import 'package:otzaria/personal_notes/view/personal_notes_screen.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_content_view.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_link_dialog.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
+import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 
@@ -1275,6 +1277,28 @@ void main() {
       TargetPlatform.android,
     }),
   );
+
+  group('formatNotesFilterDate - תאריך בבאנר לפי סוג הלוח', () {
+    final date = DateTime(2026, 12, 6);
+    final hebrew = getHebrewDateFormattedAsString(date);
+
+    test('לועזי', () {
+      expect(formatNotesFilterDate(date, CalendarType.gregorian), '6/12/2026');
+    });
+
+    test('עברי בלבד', () {
+      final text = formatNotesFilterDate(date, CalendarType.hebrew);
+      expect(text, hebrew);
+      expect(text, isNot(contains('/')));
+    });
+
+    test('משולב: עברי ואחריו לועזי בסוגריים', () {
+      expect(
+        formatNotesFilterDate(date, CalendarType.combined),
+        '$hebrew (6/12/2026)',
+      );
+    });
+  });
 
   group('noteWithinDateRange - סינון לפי טווח תאריכים', () {
     PersonalNote noteUpdatedAt(DateTime updatedAt) => PersonalNote(

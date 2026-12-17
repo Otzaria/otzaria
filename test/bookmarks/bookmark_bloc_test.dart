@@ -5,6 +5,9 @@ import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
+import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 // ─── Fake repository ─────────────────────────────────────────────────────────
 
@@ -158,13 +161,6 @@ void main() {
       expect(bloc.removeBookmark(-1), isFalse);
       expect(bloc.state.bookmarks, hasLength(1));
     });
-
-    test('אינדקס תקף מחזיר true ומסיר', () async {
-      final bloc = await _makeBloc(initial: [_bookmark()]);
-
-      expect(bloc.removeBookmark(0), isTrue);
-      expect(bloc.state.bookmarks, isEmpty);
-    });
   });
 
   group('BookmarkBloc', () {
@@ -193,8 +189,12 @@ void main() {
 
       test('מגדיר createdAt בסימנייה חדשה', () async {
         final bloc = await _makeBloc();
+        final before = DateTime.now();
         bloc.addBookmark(ref: 'בראשית א', book: _book(), index: 0);
-        expect(bloc.state.bookmarks.first.createdAt, isNotNull);
+        final after = DateTime.now();
+        final createdAt = bloc.state.bookmarks.first.createdAt!;
+        expect(createdAt.isBefore(before), isFalse);
+        expect(createdAt.isAfter(after), isFalse);
       });
 
       test(
@@ -386,7 +386,7 @@ void main() {
             _bookmark(ref: 'שמות א'),
           ],
         );
-        bloc.removeBookmark(0);
+        expect(bloc.removeBookmark(0), isTrue);
         expect(bloc.state.bookmarks.length, 1);
         expect(bloc.state.bookmarks.first.ref, 'שמות א');
       });
@@ -469,6 +469,24 @@ void main() {
 
         expect(repo.clearCallCount, 1);
       });
+
+      test('מוחק רק שלי ומשותפות; יתומה ושל אחר שורדות', () async {
+        final bloc = await _makeBloc(
+          initial: [
+            _bookmark(ref: 'משותפת', index: 1),
+            _bookmark(ref: 'שלי', index: 2).copyWith(workspaceId: 'a'),
+            _bookmark(ref: 'אחר', index: 3).copyWith(workspaceId: 'b'),
+            _bookmark(ref: 'יתומה', index: 4).copyWith(workspaceId: 'gone'),
+          ],
+        );
+
+        bloc.clearBookmarks(
+          scope: const WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'}),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(bloc.state.bookmarks.map((b) => b.ref), ['אחר', 'יתומה']);
+      });
     });
 
     group('clearBookmarksForBook', () {
@@ -511,6 +529,122 @@ void main() {
           expect(bloc.state.bookmarks.length, 1);
           expect(repo.saveCallCount, 0);
         },
+      );
+    });
+  });
+
+  group('הפרדה לפי שולחן עבודה', () {
+    test(
+      'split-line pages have distinct bookmarks, including shared ones',
+      () async {
+        final bloc = await _makeBloc();
+        addTearDown(bloc.close);
+        bool add(String page, {String? workspace}) => bloc.addBookmark(
+          ref: 'ברכות ב',
+          book: _book(),
+          index: 10,
+          workspaceId: workspace,
+          readingAnchor: ReadingAnchor(
+            line: 10,
+            viewHint: TalmudDafRef('volume', page).viewHint,
+          ),
+        );
+        expect(add('page-one'), isTrue);
+        expect(add('page-two'), isTrue);
+        expect(add('page-one', workspace: 'a'), isFalse);
+        expect(add('page-two'), isFalse);
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.bookmarks, hasLength(2));
+      },
+    );
+
+    test('addBookmark שומר את workspaceId של השולחן', () async {
+      final bloc = await _makeBloc();
+
+      bloc.addBookmark(
+        ref: 'בראשית א',
+        book: _book(),
+        index: 0,
+        workspaceId: 'a',
+      );
+
+      expect(bloc.state.bookmarks.single.workspaceId, 'a');
+    });
+
+    test('סימנייה משותפת באותו מקום חוסמת הוספה בשולחן', () async {
+      final bloc = await _makeBloc(initial: [_bookmark()]);
+
+      final added = bloc.addBookmark(
+        ref: 'בראשית א',
+        book: _book(),
+        index: 0,
+        workspaceId: 'a',
+      );
+
+      expect(added, isFalse);
+      expect(bloc.state.bookmarks, hasLength(1));
+    });
+
+    test('אותו מיקום בשני שולחנות אינו כפילות', () async {
+      final bloc = await _makeBloc(
+        initial: [_bookmark().copyWith(workspaceId: 'a')],
+      );
+
+      final added = bloc.addBookmark(
+        ref: 'בראשית א',
+        book: _book(),
+        index: 0,
+        workspaceId: 'b',
+      );
+      final duplicate = bloc.addBookmark(
+        ref: 'בראשית א',
+        book: _book(),
+        index: 0,
+        workspaceId: 'b',
+      );
+
+      expect(added, isTrue);
+      expect(duplicate, isFalse);
+      expect(bloc.state.bookmarks, hasLength(2));
+    });
+
+    test('clearBookmarksForBook מוחק רק סימניות הספר הגלויות בשולחן', () async {
+      final bloc = await _makeBloc(
+        initial: [
+          _bookmark(index: 1).copyWith(workspaceId: 'a'),
+          _bookmark(index: 2).copyWith(workspaceId: 'b'),
+        ],
+      );
+
+      final removed = bloc.clearBookmarksForBook(
+        _book(),
+        scope: const WorkspaceScope(activeId: 'a', existingIds: {'a', 'b'}),
+      );
+
+      expect(removed, isTrue);
+      expect(bloc.state.bookmarks.single.workspaceId, 'b');
+    });
+
+    test('שיוך שומר סימנייה משותפת שמתנגשת בסימנייה בשולחן', () async {
+      final bloc = await _makeBloc(
+        initial: [
+          _bookmark(index: 1),
+          _bookmark(index: 2).copyWith(label: 'תיאור משותף'),
+          _bookmark(index: 2).copyWith(workspaceId: 'a', label: 'תיאור מקומי'),
+          _bookmark(index: 3).copyWith(workspaceId: 'b'),
+        ],
+      );
+
+      final count = await bloc.assignSharedBookmarks('a');
+
+      expect(count, 1);
+      expect(
+        bloc.state.bookmarks.map((b) => '${b.index}:${b.workspaceId}'),
+        ['1:a', '2:null', '2:a', '3:b'],
+      );
+      expect(
+        bloc.state.bookmarks.where((b) => b.index == 2).map((b) => b.label),
+        ['תיאור משותף', 'תיאור מקומי'],
       );
     });
   });
@@ -667,34 +801,16 @@ void main() {
       expect(bm.historyKey, isNot(anotherQuery.historyKey));
     });
 
-    test('fromJson מטפל ב-commentatorsToShow חסר', () {
-      final json = {
+    test('fromJson בלי שדות אופציונליים — ברירות המחדל', () {
+      final bm = Bookmark.fromJson({
         'ref': 'א',
         'index': 0,
         'book': _book().toJson(),
-      };
-      final bm = Bookmark.fromJson(json);
+      });
       expect(bm.commentatorsToShow, isEmpty);
-    });
-
-    test('fromJson מטפל ב-isSearch חסר (ברירת מחדל false)', () {
-      final json = {
-        'ref': 'א',
-        'index': 0,
-        'book': _book().toJson(),
-      };
-      final bm = Bookmark.fromJson(json);
       expect(bm.isSearch, isFalse);
-    });
-
-    test('fromJson מטפל ב-targetKind חסר (ברירת מחדל book)', () {
-      final json = {
-        'ref': 'א',
-        'index': 0,
-        'book': _book().toJson(),
-      };
-      final bm = Bookmark.fromJson(json);
       expect(bm.targetKind, BookmarkTargetKind.book);
+      expect(bm.createdAt, isNull);
     });
 
     test('toJson/fromJson שומרים createdAt', () {
@@ -707,16 +823,6 @@ void main() {
       );
       final restored = Bookmark.fromJson(original.toJson());
       expect(restored.createdAt, created);
-    });
-
-    test('fromJson מטפל ב-createdAt חסר (ברירת מחדל null)', () {
-      final json = {
-        'ref': 'א',
-        'index': 0,
-        'book': _book().toJson(),
-      };
-      final bm = Bookmark.fromJson(json);
-      expect(bm.createdAt, isNull);
     });
   });
 }

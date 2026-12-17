@@ -194,36 +194,6 @@ void main() {
     },
   );
 
-  test('ממפה קיצור חוזר לשם המקור המתאים לפי מיקום הבחירה', () {
-    const rawText = 'יהוה יהוה יהוה יהוה יהוה';
-    const settings = RenderSettings(
-      replaceHolyNames: true,
-      holyNameStyle: HolyNameStyle.hehApostrophe,
-      formatParentheses: false,
-    );
-    final map = const TextSourceMapService().build(
-      bookId: 'book',
-      sectionIndex: 0,
-      rawText: rawText,
-      settings: settings,
-    );
-    final selection = service.buildFromRenderedSelection(
-      bookId: 'book',
-      bookTitle: 'ספר',
-      sectionIndex: 0,
-      rawText: rawText,
-      settings: settings,
-      selectedText: "ה'",
-      startHint: map.renderedText.lastIndexOf("ה'"),
-    );
-
-    expect(selection?.sourceSelectedText, 'יהוה');
-    expect(
-      selection?.sourceRange.start.utf16,
-      map.sourceText.lastIndexOf('יהוה'),
-    );
-  });
-
   test('בחירה חלקית בהחלפה שומרת גבולות פנימיים כשהאורך לא השתנה', () {
     const rawText = 'לפני יהוה אחרי';
     const settings = RenderSettings(

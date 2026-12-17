@@ -220,6 +220,40 @@ List<dynamic> _cancelNetworkFetchRequest({bool includeExtraKey = false}) => [
 ];
 
 void main() {
+  group('reader fixed page RPC', () {
+    test('כל המתודות דורשות reader.fixed_page מוצהרת ומוענקת', () async {
+      for (final method in const [
+        'reader.getFixedPageInfo',
+        'reader.getFixedPagePages',
+        'reader.goToFixedPage',
+        'reader.setFixedPageView',
+        'reader.getFixedPageLayout',
+      ]) {
+        for (final (permissions, grant) in [
+          (const ['reader.open'], true),
+          (const ['reader.fixed_page'], false),
+          (const ['reader.fixed_page'], true),
+        ]) {
+          final adapter = _FakeAdapter(result: true);
+          final handler = PluginBridgeHandler(
+            _buildInstalledPlugin(permissions: permissions),
+            adapter: adapter,
+            registry: _StubRegistry(grant),
+          );
+          final response = await handler.handleRpcForTesting([
+            {'method': method, 'payload': <String, dynamic>{}},
+          ]) as Map;
+          final allowed = grant && permissions.contains('reader.fixed_page');
+          expect(response['success'], allowed, reason: '$method $permissions');
+          if (!allowed) {
+            expect(response['error']['code'], 'permission_denied');
+          }
+          expect(adapter.executeCalls, allowed ? 1 : 0);
+        }
+      }
+    });
+  });
+
   group('semantic RPC', () {
     final request = [
       {'method': 'semantic.getStatus', 'payload': <String, dynamic>{}},

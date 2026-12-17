@@ -61,6 +61,10 @@ class WorkStatusItem {
   /// עד סגירה ידנית (פריט שנכשל או ממתין להחלטה).
   final Duration? collapseAfter;
 
+  /// טולטיפ כפתור הסגירה כשהעבודה ממשיכה ברקע אחרי סגירת הכרטיס. `null` =
+  /// אין עבודה רצה (כשל, המתנה להחלטה), והטולטיפ הוא "סגור".
+  final String? closeTooltip;
+
   const WorkStatusItem({
     required this.id,
     required this.title,
@@ -73,6 +77,7 @@ class WorkStatusItem {
     this.autoDismissAfter,
     this.chipLabel,
     this.collapseAfter,
+    this.closeTooltip,
   });
 
   @override
@@ -90,7 +95,8 @@ class WorkStatusItem {
           listEquals(actions, other.actions) &&
           autoDismissAfter == other.autoDismissAfter &&
           chipLabel == other.chipLabel &&
-          collapseAfter == other.collapseAfter;
+          collapseAfter == other.collapseAfter &&
+          closeTooltip == other.closeTooltip;
 
   @override
   int get hashCode =>
@@ -104,5 +110,6 @@ class WorkStatusItem {
       Object.hashAll(actions) ^
       autoDismissAfter.hashCode ^
       chipLabel.hashCode ^
-      collapseAfter.hashCode;
+      collapseAfter.hashCode ^
+      closeTooltip.hashCode;
 }

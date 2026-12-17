@@ -13,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 import 'package:otzaria/settings/settings_exports.dart' hide UpdateFontSize;
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/text_book_export_utils.dart';
 import 'package:otzaria/text_book/view/text_book_export_dialog.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
@@ -44,7 +45,13 @@ class _WordExportRequest {
 
 Uint8List _createTextBookWordExport(_WordExportRequest request) {
   final blocks = textBookExportLines(request.text, stripHtml: false)
-      .map((line) => PrintBlock(kind: PrintBlockKind.text, text: line))
+      .map(
+        (line) => PrintBlock(
+          kind: PrintBlockKind.text,
+          text: line,
+          bookNotes: bookNotesForExport(line),
+        ),
+      )
       .toList(growable: false);
 
   return WordExportService.createWordDocument(

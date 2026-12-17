@@ -355,16 +355,23 @@ void main() {
       isPdf: true,
       pdfDocumentId: documentId,
     );
-    void request(PdfNoteAnchor anchor, {bool staleDraft = false}) => bloc.add(
+    final drafts = PersonalNoteDraftService();
+    Future<void> savePointDraft(PdfNoteAnchor anchor, String text) =>
+        drafts.saveDraft(
+          bookId: _bookId,
+          lineNumber: anchor.pageNumber,
+          draft: PersonalNoteDraft(
+            content: text,
+            contentPlain: text,
+            contentFormat: PersonalNoteContentFormat.plain,
+            updatedAt: DateTime.utc(2026),
+            pdfAnchor: anchor,
+          ),
+        );
+    void request(PdfNoteAnchor anchor) => bloc.add(
       StartCreatingPersonalNote(
         bookId: _bookId,
         lineNumber: 2,
-        initialContent: staleDraft
-            ? '[{"insert":"טיוטה ישנה\\n"}]'
-            : 'תוכן התחלתי',
-        initialFormat: staleDraft
-            ? PersonalNoteContentFormat.quillDelta
-            : PersonalNoteContentFormat.plain,
         pdfAnchor: anchor,
       ),
     );
@@ -372,6 +379,8 @@ void main() {
       find.byType(quill.QuillEditor),
     );
 
+    await savePointDraft(first, 'תוכן התחלתי');
+    await savePointDraft(second, 'תוכן התחלתי');
     request(first);
     await tester.pumpAndSettle();
     final firstController = editor().controller;
@@ -400,7 +409,8 @@ void main() {
     await tester.pumpAndSettle();
     controller(tester).jumpTo(index: 30);
     await tester.pumpAndSettle();
-    request(second, staleDraft: true);
+    await savePointDraft(second, 'טיוטה ישנה');
+    request(second);
     await tester.pumpAndSettle();
     expect(identical(editor().controller, secondController), isTrue);
     expect(
@@ -416,6 +426,13 @@ void main() {
 
   group('שחזור טיוטה שמורה', () {
     final drafts = PersonalNoteDraftService();
+
+    String editorText(WidgetTester tester) => tester
+        .widget<quill.QuillEditor>(find.byType(quill.QuillEditor))
+        .controller
+        .document
+        .toPlainText()
+        .trim();
 
     setUp(() async {
       // Hive אמיתי נדרש לסריקת box.keys; backend בזיכרון מאפשר גם לשמירה
@@ -446,8 +463,8 @@ void main() {
       final bloc = await pumpSidebar(tester);
 
       expect(bloc.state.newNoteLineNumber, 2);
-      expect(bloc.state.newNoteInitialContent, 'טיוטה שנשמרה');
       expectVisible(tester, find.byType(InlineNoteEditor));
+      expect(editorText(tester), 'טיוטה שנשמרה');
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
 
@@ -475,20 +492,30 @@ void main() {
     testWidgets('יצירה מפורשת אינה מוחלפת בטיוטה שמורה של שורה אחרת', (
       tester,
     ) async {
+      // ההערה החדשה יותר היא בשורה אחרת, כדי ששחזור אוטומטי יוכל לגבור.
+      await drafts.saveDraft(
+        bookId: _bookId,
+        lineNumber: 36,
+        draft: PersonalNoteDraft(
+          content: 'טיוטה נוכחית',
+          contentPlain: 'טיוטה נוכחית',
+          contentFormat: PersonalNoteContentFormat.plain,
+          updatedAt: DateTime(2025),
+        ),
+      );
       final notesBloc = PersonalNotesBloc(repository: _NotesRepository());
       notesBloc.add(
         const StartCreatingPersonalNote(
           bookId: _bookId,
           lineNumber: 36,
-          initialContent: 'טיוטה נוכחית',
         ),
       );
       await notesBloc.stream.firstWhere((state) => state.isCreatingNewNote);
       final bloc = await pumpSidebar(tester, notesBloc: notesBloc);
 
       expect(bloc.state.newNoteLineNumber, 36);
-      expect(bloc.state.newNoteInitialContent, 'טיוטה נוכחית');
       expectVisible(tester, find.byType(InlineNoteEditor));
+      expect(editorText(tester), 'טיוטה נוכחית');
       expect(
         (await drafts.loadDraft(bookId: _bookId, lineNumber: 2))?.content,
         'טיוטה שנשמרה',

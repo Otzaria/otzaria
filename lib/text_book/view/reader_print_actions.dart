@@ -25,12 +25,17 @@ import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// פותח את [screen] כדיאלוג שלא נסגר בלחיצה בחוץ. כל פתיחה של מסך ההדפסה
 /// בקורא הטקסט ובחלונית המפרשים שלו עוברת כאן.
-Future<void> showPrintingScreen(BuildContext context, PrintingScreen screen) =>
-    showDialogUntilTornDown<void>(
+/// מחזיר אם הודפס או יוצא, כפי שמסך ההדפסה נסגר.
+Future<bool> showPrintingScreen(
+  BuildContext context,
+  PrintingScreen screen,
+) async =>
+    await showDialogUntilTornDown<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => screen,
-    );
+    ) ??
+    false;
 
 /// הדפסת הספר המלא מ-[startLine], עם המפרשים [activeCommentators] (ברירת
 /// המחדל: הפעילים).

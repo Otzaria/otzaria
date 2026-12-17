@@ -71,6 +71,9 @@ class PluginToolbarRegistry extends PluginItemRegistry<PluginToolbarItem> {
         'a plugin can register at most 2 unique toolbar items',
       );
     }
+    for (final item in items) {
+      rememberPosition(pluginId, item.id);
+    }
     if (next.isEmpty) {
       this.items.remove(key);
     } else {

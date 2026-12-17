@@ -12,7 +12,7 @@ import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/misc/overlay_scroll_anchor.dart';
 
 export 'package:otzaria_context_menu/otzaria_context_menu.dart'
-    show AppSubmenuOpener;
+    show AppSubmenuOpener, TouchLongPressBehavior;
 
 VoidCallback _registerMenuEscape(OnKeyEventCallback handler) {
   EscapeLayers.add(handler);
@@ -49,21 +49,25 @@ void openContextMenuWithin(BuildContext context, Offset globalPosition) {
 class AppContextMenuRegion extends StatefulWidget {
   final Widget child;
   final List<AppContextMenuEntry> Function(BuildContext, Offset) menuBuilder;
+  final Future<bool> Function(Offset)? prepareMenu;
   final Map<String, GlobalKey>? menuItemKeysByLabel;
   final GestureTapDownCallback? onSecondaryTapDown;
   final VoidCallback? onHoverEnter;
   final bool openOnLongPress;
+  final menu.TouchLongPressBehavior touchLongPressBehavior;
   final bool Function(Offset)? shouldPreserveSelectionOnSecondaryTap;
 
   const AppContextMenuRegion({
     super.key,
     required this.child,
     required this.menuBuilder,
+    this.prepareMenu,
     this.menuItemKeysByLabel,
     this.onSecondaryTapDown,
     this.onHoverEnter,
     this.shouldPreserveSelectionOnSecondaryTap,
     this.openOnLongPress = true,
+    this.touchLongPressBehavior = menu.TouchLongPressBehavior.openMenu,
   });
 
   @override
@@ -117,6 +121,7 @@ class AppContextMenuRegionState extends State<AppContextMenuRegion> {
       registerEscape: _registerWindowEscape,
       isActiveWindow: AppWindowKeys.isActiveWindow,
       menuBuilder: widget.menuBuilder,
+      prepareMenu: widget.prepareMenu,
       menuItemKeysByLabel: widget.menuItemKeysByLabel,
       onSecondaryTapDown: widget.onSecondaryTapDown,
       onHoverEnter: widget.onHoverEnter,
@@ -124,6 +129,7 @@ class AppContextMenuRegionState extends State<AppContextMenuRegion> {
           widget.openOnLongPress &&
           context.getInheritedWidgetOfExactType<ContextMenuLongPressOwner>() ==
               null,
+      touchLongPressBehavior: widget.touchLongPressBehavior,
       shouldPreserveSelectionOnSecondaryTap:
           widget.shouldPreserveSelectionOnSecondaryTap,
       onMenuOpening: (context, position) {

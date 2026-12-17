@@ -29,7 +29,7 @@ def renewal_body(keys, today, horizon):
         MARKER, "", "@palmoni5 @Y-PLONI", "",
         "יש לחדש את המפתחות הבאים כדי שחתימת ההפצות תמשיך לפעול. הטבלה כוללת גם מפתחות שכבר פג תוקפם.",
         "", "| תוקף עד (UTC) | שימוש | מזהה |", "| --- | --- | --- |", *rows, "",
-        "ראו [ניהול מפתחות](https://github.com/Otzaria/otzaria/blob/HEAD/docs/security/key-management.md) ו[חידוש והחלפה](https://github.com/Otzaria/otzaria/blob/HEAD/docs/security/incident-response.md). "
+        "ראו את ההוראות השמורות בהיסטוריית המאגר: [ניהול מפתחות](https://github.com/Otzaria/otzaria/blob/aa2dcb38d1970f237697fbb46bd62a515d526022/docs/security/key-management.md) ו[חידוש והחלפה](https://github.com/Otzaria/otzaria/blob/aa2dcb38d1970f237697fbb46bd62a515d526022/docs/security/incident-response.md). "
         "אחרי עדכון המפתחות הפעילים בסביבה ובמאגר, הריצו את בדיקת החתימה. "
         "המעקב ייסגר כשהבדיקה התקופתית הבאה תמצא שכל התאריכים מחוץ לטווח ההתראה.",
     ])

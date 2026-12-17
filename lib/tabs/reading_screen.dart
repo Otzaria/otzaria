@@ -86,10 +86,10 @@ class ReadingScreen extends StatefulWidget {
   static bool? debugForceTouchTabs;
 
   @override
-  State<ReadingScreen> createState() => _ReadingScreenState();
+  ReadingScreenState createState() => ReadingScreenState();
 }
 
-class _ReadingScreenState extends State<ReadingScreen>
+class ReadingScreenState extends State<ReadingScreen>
     with WidgetsBindingObserver {
   // PageView ולא TabBarView: TabBarView מקבע לילדים מפתח לפי אינדקס, והזזת או
   // סגירת טאב סמוך הורסת את ה-State של ה-PDF (המסמך נטען מחדש).
@@ -99,6 +99,8 @@ class _ReadingScreenState extends State<ReadingScreen>
 
   /// לחיצה על לשונית עשויה להסיר פוקוס לפני המעבר; היעד נזכר עד לבחירה אחרת.
   (WeakReference<OpenedTab>, _ContentFocus)? _lastContentFocus;
+  _ContentFocus? _selectionFocusBeforePageHide;
+  bool get hasSelectionBeforePageHide => _selectionFocusBeforePageHide != null;
 
   /// הפניה חלשה כדי לא להחזיק בעץ של חלונית שנסגרה.
   final _contentFocusOnLeave = Expando<_ContentFocus>();
@@ -150,6 +152,57 @@ class _ReadingScreenState extends State<ReadingScreen>
                   : WeakReference(selectionOwner),
             ),
           )
+        : null;
+  }
+
+  /// שומר את אזור הבחירה הממוקד לפני שהעמוד מוחרג מעץ הפוקוס.
+  void rememberSelectionBeforePageHide() {
+    final focus = _lastContentFocus?.$2;
+    final owner = focus?.selectionOwner?.target;
+    if (owner == null || !owner.hasFocus) return;
+    final previousOwner = _selectionFocusBeforePageHide?.selectionOwner?.target;
+    if (!identical(previousOwner, owner)) {
+      previousOwner?.preserveSelectionWhilePageHidden = false;
+    }
+    _selectionFocusBeforePageHide = focus;
+    owner.preserveSelectionWhilePageHidden = true;
+  }
+
+  /// מחזיר פוקוס לבחירה כשהעמוד שוב מוצג ומכבד פוקוס שניתן בינתיים.
+  bool restoreSelectionAfterPageShow(OpenedTab? pane) {
+    final focus = _selectionFocusBeforePageHide;
+    _selectionFocusBeforePageHide = null;
+    final owner = focus?.selectionOwner?.target;
+    if (owner == null) return false;
+
+    final manager = FocusManager.instance;
+    manager.applyFocusChangesIfNeeded();
+    final primary = manager.primaryFocus;
+    final focusedPane = _paneForFocus(primary);
+    final keepCurrentFocus =
+        _viewBlurred ||
+        !AppWindowKeys.isActiveWindow(context) ||
+        ModalRoute.isCurrentOf(context) == false ||
+        isTextInputFocusNode(primary) ||
+        (focusedPane != null && !identical(focusedPane, pane));
+    final target = focus?.target.target;
+    if (!keepCurrentFocus &&
+        pane != null &&
+        target != null &&
+        target.canRequestFocus &&
+        _isShowing(target) &&
+        identical(_paneForFocus(target), pane)) {
+      target.requestFocus();
+      manager.applyFocusChangesIfNeeded();
+    }
+    owner.preserveSelectionWhilePageHidden = false;
+    return keepCurrentFocus || owner.hasFocus;
+  }
+
+  OpenedTab? _paneForFocus(FocusNode? node) {
+    final focusContext = node?.context;
+    return focusContext != null && focusContext.mounted
+        ? focusContext.findAncestorWidgetOfExactType<ActivePaneMarker>()?.pane
         : null;
   }
 
@@ -282,9 +335,7 @@ class _ReadingScreenState extends State<ReadingScreen>
     final remembered = _contentFocusOnLeave[pane];
     final primary = manager.primaryFocus;
     if (remembered?.selectionOwner != null && primary != null) {
-      final focusedPane = primary.context
-          ?.findAncestorWidgetOfExactType<ActivePaneMarker>()
-          ?.pane;
+      final focusedPane = _paneForFocus(primary);
       if (isTextInputFocusNode(primary) ||
           (focusedPane != null && !identical(focusedPane, pane))) {
         return;

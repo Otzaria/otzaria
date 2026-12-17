@@ -42,11 +42,12 @@ IndexingWarningMode? resolveIndexingWarningMode({
   return null;
 }
 
-/// האם יש לחסום חיפוש שמשתמש באינדקס. מתאים בדיוק ל-mode == missing.
-/// אם ה-provider עוד לא הסתיים לטעון, לא חוסמים — לא ידוע אם יש אינדקס.
+/// האם האינדקס חסר או שאיפוסו נכשל. אתחול רגיל עדיין יכול להסתיים בהצלחה.
 bool isSearchBlockedByMissingIndex({required bool providerInitialized}) {
-  return providerInitialized &&
-      TantivyDataProvider.instance.indexedFilePaths.isEmpty;
+  final provider = TantivyDataProvider.instanceIfCreated;
+  return provider != null &&
+      (provider.indexResetFailed.value ||
+          (providerInitialized && provider.indexedFilePaths.isEmpty));
 }
 
 /// וידג'ט באנר אזהרה (ללא state חיצוני). השתמש ב-[IndexingWarningContainer]

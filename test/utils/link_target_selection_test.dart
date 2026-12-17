@@ -82,6 +82,24 @@ void main() {
     }
   }
 
+  test(
+    'the target book keeps the link book id, as the fixed page needs',
+    () async {
+      final link = Link(
+        heRef: 'ברכות ב.',
+        index1: 1,
+        path2: 'ברכות',
+        index2: 5,
+        connectionType: 'commentary',
+        targetBookId: 42,
+        targetCategoryId: 3,
+      );
+      final tab = await buildLinkTargetTab(link) as TextBookTab;
+      addTearDown(tab.dispose);
+      expect(tab.book.id, 42);
+    },
+  );
+
   test('כרטיסיות נפרדות שומרות בחירת יעד עצמאית עד להצגתן', () async {
     final first = await buildLinkTargetTab(_link()) as TextBookTab;
     final background = await buildLinkTargetTab(_link(index: 8)) as TextBookTab;

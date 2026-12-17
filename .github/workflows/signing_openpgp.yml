@@ -5,7 +5,6 @@ name: Signing OpenPGP verifier
 # desktop systems and, on Linux, regenerates the GnuPG differential matrix with the runner's
 # own gpg (throw-away TEST keys from tool/signing/scripts/new_openpgp_keys.sh) and replays it
 # through the Dart verifier. It never signs anything real and has no access to secrets.
-# Details: docs/security/openpgp-audit.md
 
 on:
   pull_request:

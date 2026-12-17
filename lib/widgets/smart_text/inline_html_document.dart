@@ -29,6 +29,7 @@ import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_tokenizer.dart';
+import 'package:otzaria/widgets/smart_text/line_direction.dart';
 import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_css.dart';
 
@@ -73,11 +74,17 @@ class InlineLink {
 
 /// תוכן שורה מוכן לרינדור: [style] הוא סגנון השורה (סגנון כותרת בשורת כותרת).
 class InlineHtmlLine {
-  InlineHtmlLine(this.style, this.document, {required this.isHeading});
+  InlineHtmlLine(
+    this.style,
+    this.document, {
+    required this.isHeading,
+    this.isLtr = false,
+  });
 
   final TextStyle style;
   final InlineHtmlDocument document;
   final bool isHeading;
+  final bool isLtr;
 
   /// קיבוע גובה השורה; נקבע לפי גדלי הגופן בלבד, ולא לפי צבעים וקישורים.
   late final StrutStyle? strutStyle = exactLineHeightStrut(
@@ -189,7 +196,12 @@ class InlineHtmlDocument {
     }
     final document = _InlineBuilder(baseStyle).build(nodes);
     if (document == null) return null;
-    return InlineHtmlLine(baseStyle, document, isHeading: false);
+    return InlineHtmlLine(
+      baseStyle,
+      document,
+      isHeading: false,
+      isLtr: isLtrDominantLine(html, nodes: nodes),
+    );
   }
 
   /// כותרת שהיא כל השורה (`<hN>` בלי attributes): fwfh מציג אותה כבלוק יחיד
@@ -1230,9 +1242,11 @@ class _InlineBuilder {
 
     final fontFamily = props.fontFamily;
     final fontWeight = props.fontWeight;
+    final familyChanged = fontFamily != base.fontFamily;
     // הבולד האמיתי של ה-WidgetFactory: רק כשהספאן לא ירש fontVariations.
+    // צירים של גופן אחר (ציון מפרש בגופן משלו, #4394) אינם עוברים בירושה.
     final variations =
-        inheritedVariations ??
+        (familyChanged ? null : inheritedVariations) ??
         AppFonts.boldFontVariations(
           fontFamily,
           fontWeight ?? FontWeight.normal,
@@ -1242,7 +1256,6 @@ class _InlineBuilder {
         : (variations ?? const <FontVariation>[]);
 
     T? diff<T>(T? value, T? baseValue) => value == baseValue ? null : value;
-    final familyChanged = fontFamily != base.fontFamily;
     final fallbackChanged = !listEquals(
       props.fontFamilyFallback,
       base.fontFamilyFallback,

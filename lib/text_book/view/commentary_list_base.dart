@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/text_book/view/reader_print_actions.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/book_common/view/commentary_panel_toolbar.dart';
@@ -108,6 +109,7 @@ import 'package:otzaria/printing/view/printing_screen.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/shortcuts/find_result_shortcuts.dart';
 
 part 'commentary_list_items.dart';
 
@@ -2514,6 +2516,10 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                             scrollController: _itemScrollController,
                             onNavigationStart: _cancelPendingNavigation,
                             onKeyEvent: (_, event) =>
+                                toggleAllCommentariesShortcut(
+                                  event,
+                                  toggleAllExpanded,
+                                ) ??
                                 ContextMenuUtils.reportCommentaryErrorShortcut(
                                   context,
                                   event,
@@ -2654,7 +2660,11 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                   AppDensity.of(context).spacing(AppTokens.spaceSM),
                 ),
                 child: _showSearchField
-                    ? _buildSearchFieldRow()
+                    ? FindResultShortcuts(
+                        onNext: navigateSearchNext,
+                        onPrevious: navigateSearchPrev,
+                        child: _buildSearchFieldRow(),
+                      )
                     : _buildButtonsRow(selectedCommentators),
               ),
               Flexible(fit: FlexFit.loose, child: buildList()),

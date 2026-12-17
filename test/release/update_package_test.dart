@@ -177,13 +177,22 @@ void main() {
       final result = build();
 
       final patch = entryFor(result, 'data/app.so');
-      expect(patch['oldSha256'], isA<String>());
+      expect(
+        patch['oldSha256'],
+        sha256
+            .convert(File('${oldRoot.path}/data/app.so').readAsBytesSync())
+            .toString(),
+      );
       expect(
         patch['oldSize'],
         File('${oldRoot.path}/data/app.so').lengthSync(),
       );
-      expect(patch['newSha256'], isA<String>());
-      expect(patch['oldSha256'], isNot(patch['newSha256']));
+      expect(
+        patch['newSha256'],
+        sha256
+            .convert(File('${newRoot.path}/data/app.so').readAsBytesSync())
+            .toString(),
+      );
       expect(patch['compression'], 'zstd-patch-from');
 
       final full = entryFor(result, 'opentype_shaper.dll');

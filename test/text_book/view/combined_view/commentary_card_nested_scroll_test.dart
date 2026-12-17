@@ -230,7 +230,7 @@ void main() {
     expect(card, findsOneWidget);
     final region = find.descendant(
       of: card,
-      matching: find.byType(SelectableRegion),
+      matching: find.bySubtype<SelectableRegion>(),
     );
     final text = find
         .descendant(

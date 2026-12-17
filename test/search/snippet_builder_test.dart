@@ -114,8 +114,7 @@ Future<void> main() async {
 
     test('<br> של ביטוי שנמשך לשורה הבאה הופך למעבר שורה אמיתי', () {
       final spans = SnippetBuilder.fromHighlightedHtml(
-        html:
-            'ובין <font color=red>המים</font><br><font color=red>ויאמר</font> אלהים',
+        html: 'ובין <font color=red>המים</font><br><font color=red>ויאמר</font> אלהים',
         defaultStyle: _defaultStyle,
         highlightStyle: _highlightStyle,
       );
@@ -225,9 +224,8 @@ Future<void> main() async {
           highlightStyle: _highlightStyle,
         );
 
-        final highlighted = _highlighted(spans);
-        expect(highlighted, contains('אבג'));
-        expect(highlighted, contains('דהו'));
+        expect(_highlighted(spans), 'אבג דהו');
+        expect(_allText(spans), 'פתיח אבג דהו סוף');
       });
 
       test('ללא התאמה מחזיר את הטקסט כמות שהוא ללא הדגשה', () {

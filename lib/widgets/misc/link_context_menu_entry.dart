@@ -192,6 +192,10 @@ class LinkHoverPreviewContent extends StatefulWidget {
   /// גודל הטקסט שעליו נפתחה החלונית; ראה [previewFontSize].
   final double? maxFontSize;
 
+  /// עטיפת הגוף לצורך מדידת בחירה בתחומה של הגנת העתקה משותפת.
+  final ({Object scope, Widget Function(Widget, RenderSettings) wrapBody})?
+  selectionSource;
+
   const LinkHoverPreviewContent({
     super.key,
     required this.link,
@@ -202,6 +206,7 @@ class LinkHoverPreviewContent extends StatefulWidget {
     this.removeNikud,
     this.removePunctuation,
     this.maxFontSize,
+    this.selectionSource,
   });
 
   @override
@@ -211,18 +216,29 @@ class LinkHoverPreviewContent extends StatefulWidget {
 
 class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
   AppSelectionAreaState? _selectionArea;
+  late Future<BookProtection> Function() _protection;
 
-  Future<BookProtection> _protection() =>
-      BookProtectionRepository.instance.forLink(widget.link);
+  void _registerProtection(AppSelectionAreaState? area) {
+    _selectionArea?.removeProtectionSource(_protection);
+    final link = widget.link;
+    _protection = () => BookProtectionRepository.instance.forLink(link);
+    _selectionArea = area
+      ?..addProtectionSource(_protection, scope: widget.selectionSource?.scope);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // תוכן הקישור הוא טקסט של ספר אחר; ההעתקה ממנו כפופה להגבלה שלו.
     final area = AppSelectionArea.maybeOf(context);
-    if (!identical(area, _selectionArea)) {
-      _selectionArea?.removeProtectionSource(_protection);
-      _selectionArea = area?..addProtectionSource(_protection);
+    if (!identical(area, _selectionArea)) _registerProtection(area);
+  }
+
+  @override
+  void didUpdateWidget(LinkHoverPreviewContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.link, widget.link) ||
+        oldWidget.selectionSource?.scope != widget.selectionSource?.scope) {
+      _registerProtection(_selectionArea);
     }
   }
 
@@ -254,6 +270,12 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
         final textTheme = theme.textTheme;
         final profile = _profileFor(settingsState);
         final fontSize = previewFontSize(settingsState, widget.maxFontSize);
+        // בחלונית של LinkPreviewOverlay הריווח בצד הפס עובר לכאן: אזורי
+        // הגלילה מחילים אותו בתוכם, כדי שהפס ישב בשולי החלונית, ושאר החלקים
+        // מקבלים אותו מבחוץ, כדי שיתיישרו עם הטקסט (#7500).
+        final scrollPadding = LinkPreviewOverlay.scrollPaddingOf(context);
+        Widget padded(Widget child) =>
+            Padding(padding: scrollPadding, child: child);
         final title = FutureBuilder<String>(
           future: link.displayReference,
           builder: (context, snapshot) {
@@ -311,12 +333,18 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                   constraints: BoxConstraints(
                     maxHeight: constraints.maxHeight / 2,
                   ),
-                  child: SingleChildScrollView(primary: false, child: title),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    padding: scrollPadding,
+                    child: title,
+                  ),
                 )
               else
-                title,
-              Divider(
-                height: compact ? AppTokens.spaceSM : AppTokens.spaceMD,
+                padded(title),
+              padded(
+                Divider(
+                  height: compact ? AppTokens.spaceSM : AppTokens.spaceMD,
+                ),
               ),
               Flexible(
                 child: FutureBuilder<String>(
@@ -324,10 +352,12 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                   builder: (context, snapshot) {
                     // הודעות ממשק בתוך אזור התוכן: textTheme, לא גודל הקריאה.
                     if (snapshot.hasError) {
-                      return Text(
-                        'שגיאה בטעינת התוכן',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.error,
+                      return padded(
+                        Text(
+                          'שגיאה בטעינת התוכן',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.error,
+                          ),
                         ),
                       );
                     }
@@ -337,9 +367,13 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                                 settingsState.lineHeight *
                                 maxContentLines!
                           : 72.0;
-                      return SizedBox(
-                        height: placeholderHeight,
-                        child: const Center(child: LoadingIndicator.inline()),
+                      return padded(
+                        SizedBox(
+                          height: placeholderHeight,
+                          child: const Center(
+                            child: LoadingIndicator.inline(),
+                          ),
+                        ),
                       );
                     }
 
@@ -354,30 +388,40 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                             .replaceAll(RegExp(r'[^\S\r\n]+'), ' ')
                             .trim();
                     if (cleanContent.isEmpty) {
-                      return Text(
-                        'אין תוכן זמין',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                      return padded(
+                        Text(
+                          'אין תוכן זמין',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       );
                     }
 
-                    final content = SmartTextWidget(
-                      text: _inlineHeadingLines(rawContent),
-                      settings: RenderSettings.fromProfile(
-                        profile,
-                        fontSize: fontSize,
-                        fontFamily: settingsState.commentatorsFontFamily,
-                        fontWeight: settingsState.commentatorsFontBold
-                            ? FontWeight.bold
-                            : null,
-                        lineHeight: settingsState.lineHeight,
-                        justifyText: true,
-                      ),
+                    final renderSettings = RenderSettings.fromProfile(
+                      profile,
+                      fontSize: fontSize,
+                      fontFamily: settingsState.commentatorsFontFamily,
+                      fontWeight: settingsState.commentatorsFontBold
+                          ? FontWeight.bold
+                          : null,
+                      lineHeight: settingsState.lineHeight,
+                      justifyText: true,
                     );
+                    final text = SmartTextWidget(
+                      text: _inlineHeadingLines(rawContent),
+                      settings: renderSettings,
+                    );
+                    final content =
+                        widget.selectionSource?.wrapBody(
+                          text,
+                          renderSettings,
+                        ) ??
+                        text;
                     if (maxContentLines == null) {
                       return SingleChildScrollView(
                         primary: false,
+                        padding: scrollPadding,
                         child: content,
                       );
                     }
@@ -416,6 +460,7 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                       constraints: BoxConstraints(maxHeight: maxHeight),
                       child: SingleChildScrollView(
                         primary: false,
+                        padding: scrollPadding,
                         child: content,
                       ),
                     );

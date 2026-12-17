@@ -157,6 +157,7 @@ void _markCrashScanDone() {
 void _markMainWindowRevealed({required bool bootstrapFailed}) {
   if (!bootstrapFailed && !_mainWindowRevealedCompleter.isCompleted) {
     _mainWindowRevealedCompleter.complete();
+    _appWindowListener?.mainWindowRevealed();
   }
   StartupTimeline.instance.finishAtReveal();
   NativeIncidentContext.enable();
@@ -713,6 +714,8 @@ Future<void> _initializeProcessSingletons() async {
       );
       await Settings.init(cacheProvider: SharePreferenceCache());
     }
+    // לפני כל קורא של מצב מנותק (עדכונים, תוספים, דיווחים).
+    await AppPaths.applyInstallerOfflineMode();
 
     _clearErrorLogOnVersionChange();
     await AppInstallTimelineStore.recordLaunch(ErrorLogFile.appVersion);
@@ -841,8 +844,9 @@ Future<void> _runDeferredSqliteMemoryObserver() async {
 }
 
 /// משחזר עדכון ספרייה שנקטע (marker+backup) לפני פתיחת ה-DB. אימות
-/// `quick_check` אחרי דלתא שנקטע (דקות על ספרייה מלאה) נדחה לאחרי החשיפה.
-Future<void> _recoverInterruptedLibraryUpdate() async {
+/// `quick_check` אחרי דלתא שנקטע (דקות על ספרייה מלאה) נדחה לאחרי החשיפה,
+/// ומתחיל רק אחרי שלב "sqlite" — ראו [_runDeferredRecoveryVerification].
+Future<StartupRecoveryCheck> _recoverInterruptedLibraryUpdate() async {
   final check = StartupRecoveryCheck(
     readPref: Settings.getValue<String>,
     writePref: (key, value) => Settings.setValue(key, value),
@@ -853,10 +857,7 @@ Future<void> _recoverInterruptedLibraryUpdate() async {
     ),
   );
   await check.run(DatabaseConstants.getDatabasePath());
-  if (check.hasPendingVerification) {
-    final completer = _startupRecoveryVerification = Completer<void>();
-    unawaited(_runDeferredRecoveryVerification(check, completer));
-  }
+  return check;
 }
 
 Completer<void>? _startupRecoveryVerification;
@@ -868,10 +869,14 @@ Completer<void>? _startupRecoveryVerification;
 Future<void> get startupRecoveryVerified =>
     _startupRecoveryVerification?.future ?? Future.value();
 
+/// נקרא אחרי שלב "sqlite": שם מגולגל ה-journal החם שהדלתא שנקטע השאיר, תחת
+/// נעילה בלעדית שעלולה להימשך דקות. quick_check שמתחיל לפני כן נכשל
+/// ב-"database is locked".
 Future<void> _runDeferredRecoveryVerification(
   StartupRecoveryCheck check,
-  Completer<void> completer,
 ) async {
+  if (!check.hasPendingVerification) return;
+  final completer = _startupRecoveryVerification = Completer<void>();
   try {
     await _mainWindowRevealedCompleter.future.timeout(
       const Duration(seconds: 15),
@@ -918,13 +923,18 @@ Future<void> _initializeRestartableRuntime() async {
     'adoptDefaultLibrary',
     AppPaths.adoptLibraryAtDefaultPathIfNeeded,
   );
-  await _timedPhase(
+  final recoveryCheck = await _timedPhase(
     'recoverInterruptedUpdate',
     _recoverInterruptedLibraryUpdate,
   );
   await _timedPhase('recoverOrphanedBackup', _recoverOrphanedDbBackup);
 
-  await _timedPhase('sqlite', SqliteDataProvider.instance.initialize);
+  try {
+    await _timedPhase('sqlite', SqliteDataProvider.instance.initialize);
+  } finally {
+    // גם כשהפתיחה נכשלה — DB פגום באמת חייב להירשם ככזה.
+    unawaited(_runDeferredRecoveryVerification(recoveryCheck));
+  }
 
   // הגדרת cache של pdfrx — לא חיונית להצגת המסך הראשי. PDF הראשון יקבל
   // cache ברירת מחדל אם זה עוד לא הוגדר.
@@ -1036,6 +1046,8 @@ Future<void> _runDeferredNotificationService() async {
 }
 
 Future<void> _runDeferredErrorReportFlush() async {
+  // נעילת ה-VFS של SQLite משותפת גם ל-isolates ב-Windows.
+  await _mainWindowRevealedCompleter.future;
   try {
     // המופע הארוך-טווח: רץ עם Timer.periodic של 5 דקות, מחזיק http.Client
     // עם connection pool שעלול לתקוע את היציאה ב-Windows admin install.
@@ -1738,18 +1750,10 @@ Future<void> initHive() async {
   await PersonalDataMissingWarning.detect();
   // סידור הסשנים חייב לרוץ פעם אחת לפני TabsBloc ו-NavigationBloc,
   // כי שניהם טוענים כרטיסיות וסדר הטעינה ביניהם תלוי בתזמון.
-  if (_restoresAllWindows) {
-    _windowSlotsToRestore = await TabsRepository.compactWindowSessions();
-  } else {
-    await TabsRepository.adoptOrphanWindowSessions();
-  }
+  _windowSlotsToRestore = await TabsRepository.prepareStartupWindowSessions(
+    canOpenWindows: RunnerWindowChannel.canOpenWindows,
+  );
 }
-
-/// "שחזר את כל החלונות בהפעלה" — כל סשן שנשאר נפתח בחלון משלו במקום
-/// להתמזג לחלון הראשון. בחלון יחיד הסשנים תמיד מתמזגים לראשי.
-bool get _restoresAllWindows =>
-    RunnerWindowChannel.canOpenWindows &&
-    (Settings.getValue<bool>(SettingsRepository.keyRestoreAllWindows) ?? false);
 
 /// המשבצות שסשנים ממתינים בהן לחלון, כפי ש-[initHive] סידר אותן.
 List<int> _windowSlotsToRestore = const [];

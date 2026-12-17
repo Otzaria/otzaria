@@ -55,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Install native dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang libzstd-dev zstd
+        run: sudo bash "$GITHUB_WORKSPACE/tool/ci/apt_get_update.sh" && sudo apt-get install -y clang libzstd-dev zstd
       - uses: ./.github/actions/setup-flutter
         with:
           flutter-version: 3.50.1

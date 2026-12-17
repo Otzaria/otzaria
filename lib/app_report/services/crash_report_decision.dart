@@ -30,6 +30,7 @@ abstract class CrashReportDecision {
     required CrashCandidate? candidate,
     required bool throttleAllows,
     bool isPortable = false,
+    bool requiresManualConfirmation = false,
   }) {
     if (candidate == null || mode == AppCrashReportMode.never) {
       return CrashReportAction.none;
@@ -37,7 +38,7 @@ abstract class CrashReportDecision {
     if (isPortable && isLikelySlowDrive(candidate)) {
       return CrashReportAction.suggestFasterDrive;
     }
-    if (mode == AppCrashReportMode.always) {
+    if (mode == AppCrashReportMode.always && !requiresManualConfirmation) {
       return throttleAllows
           ? CrashReportAction.sendAutomatically
           : CrashReportAction.none;

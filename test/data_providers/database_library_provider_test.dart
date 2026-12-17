@@ -23,6 +23,7 @@ import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/library/models/library.dart' as library_models;
+import 'package:otzaria/library/view/library_browser.dart';
 import 'package:otzaria/migration/models/author.dart';
 import 'package:otzaria/migration/models/book.dart' as migration_models;
 import 'package:otzaria/migration/models/category.dart' as migration_models;
@@ -445,6 +446,117 @@ void main() {
           };
           expect(provenanceByTitle['בבא קמא'], 2);
           expect(provenanceByTitle['אוצר לעזי רש\'י'], 0);
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
+
+    test(
+      'SOURCE inverse מסמן declaredBase לפי משפחת הבסיס המוצהרת של הספר',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'otzaria_db_declared_base',
+        );
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
+
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER, fileType TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE line (id INTEGER PRIMARY KEY, lineIndex INTEGER, heRef TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE connection_type (id INTEGER PRIMARY KEY, name TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE link (id INTEGER PRIMARY KEY, sourceBookId INTEGER, sourceLineId INTEGER, targetLineId INTEGER, targetBookId INTEGER, connectionTypeId INTEGER, baseProvenance INTEGER NOT NULL DEFAULT 0)',
+          );
+          db.execute(
+            'CREATE TABLE book_base_text (bookId INTEGER, baseBookId INTEGER)',
+          );
+          db.execute(
+            'CREATE TABLE default_commentator (bookId INTEGER, commentatorBookId INTEGER, position INTEGER)',
+          );
+          db.execute(
+            "INSERT INTO connection_type (id, name) VALUES (1, 'COMMENTARY')",
+          );
+          const books = {
+            1: 'טור',
+            2: 'בית יוסף',
+            3: 'שו"ת מהרי"ק',
+            4: 'שולחן ערוך',
+            5: 'בראשית',
+            6: 'רש"י על בראשית',
+            7: 'גור אריה על בראשית',
+            8: 'תורה תמימה',
+          };
+          for (final MapEntry(:key, :value) in books.entries) {
+            db.execute(
+              "INSERT INTO book (id, title, categoryId, fileType) VALUES (?, ?, 1, 'txt')",
+              [key, value],
+            );
+            db.execute(
+              "INSERT INTO line (id, lineIndex, heRef) VALUES (?, 0, 'א')",
+              [key * 10],
+            );
+          }
+          // בית יוסף מוצהר על הטור רק דרך default_commentator; שולחן ערוך,
+          // שמבוסס על הטור, הוא מפרש נוסף על הבסיס ולכן בתוך המשפחה.
+          db.execute(
+            'INSERT INTO default_commentator (bookId, commentatorBookId, position) VALUES (1, 2, 0)',
+          );
+          db.execute(
+            'INSERT INTO book_base_text (bookId, baseBookId) VALUES (4, 1)',
+          );
+          // גור אריה מצהיר רק על בראשית, ורש"י על אותו בסיס הוא בסיסו בפועל.
+          db.execute(
+            'INSERT INTO book_base_text (bookId, baseBookId) VALUES (6, 5), (7, 5)',
+          );
+          void storeCommentary(int base, int commentary, {int bp = 0}) =>
+              db.execute(
+                'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, targetBookId, connectionTypeId, baseProvenance) VALUES (?, ?, ?, ?, 1, ?)',
+                [base, base * 10, commentary * 10, commentary, bp],
+              );
+          storeCommentary(1, 2);
+          storeCommentary(3, 2);
+          storeCommentary(4, 2);
+          storeCommentary(5, 7);
+          storeCommentary(6, 7);
+          storeCommentary(3, 7, bp: 1);
+          storeCommentary(5, 8);
+          storeCommentary(3, 8);
+
+          Map<String, Object?> declaredBaseBySource(String title) => {
+            for (final row
+                in DatabaseLibraryProvider.loadBookLinksRowsForTesting(
+                  dbPath: dbPath,
+                  title: title,
+                  categoryId: 1,
+                  fileType: 'txt',
+                ))
+              if (row['connectionTypeName'] == 'SOURCE')
+                row['targetBookTitle'] as String: row['declaredBase'],
+          };
+
+          expect(declaredBaseBySource('בית יוסף'), {
+            'טור': true,
+            'שו"ת מהרי"ק': false,
+            'שולחן ערוך': true,
+          });
+          expect(declaredBaseBySource('גור אריה על בראשית'), {
+            'בראשית': true,
+            'רש"י על בראשית': true,
+            'שו"ת מהרי"ק': true,
+          });
+          // ספר בלי הצהרה: אין ראיה להבחין בין בסיס למובאה.
+          expect(declaredBaseBySource('תורה תמימה'), {
+            'בראשית': null,
+            'שו"ת מהרי"ק': null,
+          });
         } finally {
           db.close();
           await tempDir.delete(recursive: true);
@@ -1344,6 +1456,92 @@ void main() {
     );
 
     test(
+      'loadAlternativeStructuresRowsForTesting מדלג על מבנה בלי אף ערך (#7086)',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp('otzaria_db_alt');
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
+
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER)',
+          );
+          db.execute(
+            'CREATE TABLE alt_toc_structure (id INTEGER PRIMARY KEY, bookId INTEGER, key TEXT, title TEXT, heTitle TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE alt_toc_entry (id INTEGER PRIMARY KEY, structureId INTEGER, parentId INTEGER, textId INTEGER, level INTEGER, lineId INTEGER, isLastChild INTEGER, hasChildren INTEGER)',
+          );
+          db.execute('CREATE TABLE line (id INTEGER PRIMARY KEY)');
+          db.execute(
+            'CREATE TABLE tocText (id INTEGER PRIMARY KEY, text TEXT)',
+          );
+
+          db.execute(
+            "INSERT INTO book (id, title, categoryId) VALUES (1, 'בן איש חי', 5)",
+          );
+          db.execute(
+            "INSERT INTO alt_toc_structure (id, bookId, key, title, heTitle) VALUES "
+            "(8, 1, 'Parasha', 'Parasha', 'פרשות'), "
+            "(9, 1, 'Topic', 'Topic', 'נושאים')",
+          );
+          db.execute("INSERT INTO tocText (id, text) VALUES (1, 'בראשית')");
+          db.execute(
+            'INSERT INTO alt_toc_entry (id, structureId, textId, level, isLastChild, hasChildren) '
+            'VALUES (1, 8, 1, 0, 1, 0)',
+          );
+
+          final rows =
+              DatabaseLibraryProvider.loadAlternativeStructuresRowsForTesting(
+                dbPath: dbPath,
+                bookTitle: 'בן איש חי',
+              );
+
+          expect(rows.map((row) => row['key']), ['Parasha']);
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
+
+    test(
+      'loadAlternativeStructuresRowsForTesting תומך בטבלת alt_toc_entry בלי structureId',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp('otzaria_db_alt');
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
+
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER)',
+          );
+          db.execute(
+            'CREATE TABLE alt_toc_structure (id INTEGER PRIMARY KEY, bookId INTEGER, key TEXT, title TEXT, heTitle TEXT)',
+          );
+          db.execute('CREATE TABLE alt_toc_entry (id INTEGER PRIMARY KEY)');
+          db.execute(
+            "INSERT INTO book (id, title, categoryId) VALUES (1, 'בראשית', 5)",
+          );
+          db.execute(
+            "INSERT INTO alt_toc_structure (id, bookId, key, title, heTitle) VALUES (1, 1, 'chapters', 'Chapters', 'פרקים')",
+          );
+
+          final rows =
+              DatabaseLibraryProvider.loadAlternativeStructuresRowsForTesting(
+                dbPath: dbPath,
+                bookTitle: 'בראשית',
+              );
+
+          expect(rows.map((row) => row['key']), ['chapters']);
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
+
+    test(
       'loadAlternativeStructuresRowsForTesting מבחין בין ספרים בשם זהה לפי קטגוריה',
       () async {
         final tempDir = await Directory.systemTemp.createTemp('otzaria_db_alt');
@@ -1832,6 +2030,11 @@ void main() {
           );
           db.execute(
             "INSERT INTO alt_toc_structure (id, bookId, key, title, heTitle) VALUES (1, 1, 'chapters', 'Chapters', 'פרקים')",
+          );
+          db.execute("INSERT INTO tocText (id, text) VALUES (1, 'פרק א')");
+          db.execute(
+            'INSERT INTO alt_toc_entry (id, structureId, textId, level, isLastChild, hasChildren) '
+            'VALUES (1, 1, 1, 0, 1, 0)',
           );
 
           final structures = await provider.getAlternativeStructuresForBook(
@@ -3431,6 +3634,17 @@ void main() {
 
         expect(tractateOrder('סדר מועד'), ['פסחים', 'שקלים', 'יומא']);
         expect(tractateOrder('סדר נזיקין'), ['שבועות', 'עדיות', 'עבודה זרה']);
+        final nezikin = talmud.subCategories.singleWhere(
+          (category) => category.title == 'סדר נזיקין',
+        );
+        final rows = buildFlatLibraryRows(
+          category: nezikin,
+          expandedPaths: const {},
+        );
+        expect(
+          rows.map((row) => row.book!.title).toSet().toList(),
+          ['שבועות', 'עדיות', 'עבודה זרה'],
+        );
         final pdfs = talmud.getAllBooks().whereType<PdfBook>();
         expect(
           pdfs.map((book) => book.title),

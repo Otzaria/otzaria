@@ -85,6 +85,9 @@ class NavTreeTile extends StatelessWidget {
   /// הזחה נוספת (למשל לספרים תחת קטגוריה).
   final double extraIndent;
 
+  /// ההזחה לכל רמה ב-[level].
+  final double indentPerLevel;
+
   final FontWeight fontWeight;
 
   const NavTreeTile({
@@ -106,6 +109,7 @@ class NavTreeTile extends StatelessWidget {
     this.onToggleExpand,
     this.focusOnTap = false,
     this.extraIndent = 0,
+    this.indentPerLevel = 12,
     this.fontWeight = FontWeight.w600,
   });
 
@@ -122,11 +126,13 @@ class NavTreeTile extends StatelessWidget {
     VoidCallback? onClearFilter,
     VoidCallback? onTap,
     VoidCallback? onToggleExpand,
+    double indentPerLevel = 12,
   }) {
     return NavTreeTile(
       key: key,
       title: title,
       level: level,
+      indentPerLevel: indentPerLevel,
       isSelected: isSelected,
       isExpanded: isExpanded,
       hasChildren: hasChildren,
@@ -153,11 +159,13 @@ class NavTreeTile extends StatelessWidget {
     Widget? trailing,
     VoidCallback? onClearFilter,
     VoidCallback? onTap,
+    double indentPerLevel = 12,
   }) {
     return NavTreeTile(
       key: key,
       title: title,
       level: level,
+      indentPerLevel: indentPerLevel,
       subtitle: subtitle,
       isSelected: isSelected,
       count: count,
@@ -235,7 +243,7 @@ class NavTreeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final indent = level * 12.0 + extraIndent;
+    final indent = level * indentPerLevel + extraIndent;
 
     final iconData = useFolderIcon
         ? (isExpanded

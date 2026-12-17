@@ -137,10 +137,14 @@ void main() {
       return window;
     }
 
-    test('חלון מוסתר (עלייה רגילה) — הגבולות מוחלים', () async {
-      final window = await apply(visible: false);
-      expect(window.calls, isNotEmpty);
-    });
+    test(
+      'חלון מוסתר (עלייה רגילה) בלי גבולות שמורים — גודל ברירת מחדל וריכוז',
+      () async {
+        final window = await apply(visible: false);
+        // אין גבולות שמורים בבדיקה הזו: גודל ברירת המחדל, ואז מרכוז.
+        expect(window.calls, ['setSize', 'center']);
+      },
+    );
 
     // hot restart: setBounds על חלון ממוקסם השאיר WS_MAXIMIZE עם מלבן קטן.
     test('חלון גלוי (main רץ שוב על חלון חי) — לא נוגעים בגבולות', () async {

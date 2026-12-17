@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RendererBinding;
+import 'package:flutter/rendering.dart' show RendererBinding, RenderSliverGrid;
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -235,6 +236,7 @@ class ToolsLauncherPanel extends StatefulWidget {
 class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _gridScrollController = ScrollController();
+  final _gridSectionKeys = <GlobalKey>[];
   late final FocusNode _searchFocusNode = FocusNode(
     onKeyEvent: _handleSearchFieldKey,
   );
@@ -356,6 +358,49 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         total: total,
       );
     });
+    WidgetsBinding.instance.addPostFrameCallback(_revealHighlightedTile);
+  }
+
+  double get _gridBottomInset =>
+      AppDensity.of(context).fieldHeight +
+      AppTokens.spaceSM +
+      AppTokens.spaceMD;
+
+  void _revealHighlightedTile(Duration _) {
+    if (!mounted ||
+        _highlightedIndex < 0 ||
+        !_gridScrollController.hasClients) {
+      return;
+    }
+    final position = _gridScrollController.position;
+    var indexInSection = _highlightedIndex;
+    for (final key in _gridSectionKeys) {
+      final grid = key.currentWidget as SliverGrid?;
+      if (grid == null) break;
+      final count = grid.delegate.estimatedChildCount!;
+      if (indexInSection >= count) {
+        indexInSection -= count;
+        continue;
+      }
+      // פריסת הרשת כוללת את מיקום הקובייה גם כשהיא מחוץ למטמון הגלילה.
+      final renderGrid =
+          key.currentContext!.findRenderObject() as RenderSliverGrid;
+      final constraints = renderGrid.constraints;
+      final layout = grid.gridDelegate.getLayout(constraints);
+      final tile = layout.getGeometryForChildIndex(indexInSection);
+      final leading = constraints.precedingScrollExtent + tile.scrollOffset;
+      final trailing =
+          leading +
+          tile.mainAxisExtent +
+          _gridBottomInset -
+          position.viewportDimension;
+      final target = position.pixels
+          .clamp(math.min(leading, trailing), math.max(leading, trailing))
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble();
+      if (target != position.pixels) position.jumpTo(target);
+      return;
+    }
   }
 
   void _activateHighlighted(List<ToolCatalogEntry> entries) {
@@ -1054,10 +1099,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                                     ),
                                     Padding(
                                       padding: EdgeInsets.only(
-                                        bottom:
-                                            AppDensity.of(context).fieldHeight +
-                                            AppTokens.spaceSM +
-                                            AppTokens.spaceMD,
+                                        bottom: _gridBottomInset,
                                       ),
                                       child: pluginsFooter,
                                     ),
@@ -1067,10 +1109,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                                   entries,
                                   openToolIds,
                                   footer: pluginsFooter,
-                                  bottomInset:
-                                      AppDensity.of(context).fieldHeight +
-                                      AppTokens.spaceSM +
-                                      AppTokens.spaceMD,
+                                  bottomInset: _gridBottomInset,
                                 ),
                         ),
                         PositionedDirectional(
@@ -1207,6 +1246,9 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       // בחיפוש התוצאה הראשונה מסומנת (Enter יפתח אותה); בלי חיפוש אין סימון.
       _highlightedIndex = _normalizedQuery.isEmpty ? -1 : 0;
     });
+    if (_highlightedIndex >= 0) {
+      WidgetsBinding.instance.addPostFrameCallback(_revealHighlightedTile);
+    }
   }
 
   Widget _buildEmptyState(bool isOfflineMode) {
@@ -1467,11 +1509,13 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         for (var index = 0; index < reorderable.length; index++)
           reorderable[index].toolId: index,
       };
+      if (i == _gridSectionKeys.length) _gridSectionKeys.add(GlobalKey());
       slivers.add(
         SliverPadding(
           // ui-lint: allow UIL-021 — המרווח בימין הפיזי בכוונה, מול פס הגלילה שמוצמד לימין (EdgeScrollbarBehavior.right, q10 Q16 A)
           padding: const EdgeInsets.only(right: kToolGridScrollbarGutter),
           sliver: SliverGrid(
+            key: _gridSectionKeys[i],
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               mainAxisSpacing: AppTokens.spaceSM,

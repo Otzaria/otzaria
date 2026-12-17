@@ -38,18 +38,11 @@ void main() {
     );
   });
 
-  test('השורה האחרונה נשארת שורת שירה ואינה מסומנת כפתוחה', () {
+  test('השורה האחרונה נשארת שורת שירה עם תוכן בתאים ואינה מסומנת כפתוחה', () {
     expect(lines.last.layout, LineLayout.shiraZigzag);
-    expect(lines.last.manualCells, isNotNull);
-  });
-
-  test('סוף השירה אינו נבלע — לשורה האחרונה יש תוכן', () {
+    // סוף השירה אינו נבלע — התוכן יושב בתאים ולא ב-words.
     final words = lines.last.manualCells!.expand((c) => c.words);
     expect(words, isNotEmpty);
-  });
-
-  test('אין שורה ריקה בסוף ההפטרה', () {
-    expect(lines.last.layout, isNot(LineLayout.empty));
-    expect(lines.last.words, isEmpty, reason: 'התוכן יושב בתאים');
+    expect(lines.last.words, isEmpty);
   });
 }

@@ -765,6 +765,7 @@ class _BookGridTextColumn extends StatelessWidget {
                     onPointerDown: onLinkPointerDown,
                     tooltipTriggerMode: TooltipTriggerMode.manual,
                     showFullTextOnOverflow: true,
+                    fullText: pathLinks.map((link) => link.$1).join(' › '),
                   ),
                 )
               else
@@ -1743,6 +1744,7 @@ class LibraryRowLinks extends StatelessWidget {
     this.onPointerDown,
     this.tooltipTriggerMode,
     this.showFullTextOnOverflow = false,
+    this.fullText,
   });
 
   final List<(String, VoidCallback)> links;
@@ -1754,6 +1756,10 @@ class LibraryRowLinks extends StatelessWidget {
   final PointerDownEventListener? onPointerDown;
   final TooltipTriggerMode? tooltipTriggerMode;
   final bool showFullTextOnOverflow;
+
+  /// הטקסט המלא של השורה (למשל כל נתיב הקטגוריות), שמוצג בריחוף על קישור
+  /// שנחתך במקום הקישור בלבד.
+  final String? fullText;
 
   @override
   Widget build(BuildContext context) {
@@ -1776,30 +1782,55 @@ class LibraryRowLinks extends StatelessWidget {
     }
 
     final widths = [for (final (text, _) in links) measure(text)];
+    // הרוחב שהטקסט שנקטע צריך לפחות: האות הראשונה ושלוש הנקודות.
+    final minWidths = links.length > 1
+        ? [
+            for (var i = 0; i < links.length; i++)
+              min(widths[i], measure('${links[i].$1.characters.take(1)}…')),
+          ]
+        : const <double>[];
     final mayWrap = maxLines > 1 && links.length > 1;
-    final separatorWidth = mayWrap ? measure(', ') : 0.0;
+    final separatorWidth = measure(', ');
     painter?.dispose();
 
-    Widget buildRow(int start, int end, int lines) => Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: mayWrap
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
-      children: [
-        for (var i = start; i < end; i++) ...[
-          Flexible(
-            flex: max(1, widths[i].ceil()),
-            child: _buildLink(links[i], lines, effectiveStyle),
-          ),
-          if (i + 1 < links.length) Text(', ', style: style),
+    // קישורים שנכנסים בשורה נשארים שלמים. מהקישור שבו נגמר המקום והלאה
+    // מוצג טקסט אחד שנקטע בסופו, כך שהנתיב נראה כמו טקסט רגיל שנקטע, ולא
+    // כל מקטע נקטע לחלקו. הלחיצה עליו פותחת את המקטע הראשון שבו.
+    Widget buildRow(int start, int end, int lines, double maxWidth) {
+      var cut = end - 1;
+      var used = 0.0;
+      for (var i = start; i < end - 1; i++) {
+        used += widths[i] + separatorWidth;
+        if (used + minWidths[i + 1] > maxWidth) {
+          cut = i;
+          break;
+        }
+      }
+      final rest = (
+        [for (var i = cut; i < end; i++) links[i].$1].join(', '),
+        links[cut].$2,
+      );
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: mayWrap
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [
+          for (var i = start; i < cut; i++) ...[
+            _buildLink(links[i], lines, effectiveStyle),
+            Text(', ', style: style),
+          ],
+          Flexible(child: _buildLink(rest, lines, effectiveStyle)),
+          if (end < links.length) Text(', ', style: style),
         ],
-      ],
-    );
-
-    if (!mayWrap) return buildRow(0, links.length, maxLines);
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        if (!mayWrap) {
+          return buildRow(0, links.length, maxLines, constraints.maxWidth);
+        }
         final rows = <Widget>[];
         final availableWidth = constraints.maxWidth;
         var remainingLines = maxLines;
@@ -1824,7 +1855,7 @@ class LibraryRowLinks extends StatelessWidget {
                     widths[start] + separatorWidth > availableWidth
               ? remainingLines - 1
               : 1;
-          rows.add(buildRow(start, end, lines));
+          rows.add(buildRow(start, end, lines, availableWidth));
           remainingLines -= lines;
           start = end;
         }
@@ -1855,7 +1886,7 @@ class LibraryRowLinks extends StatelessWidget {
       ),
     );
     Widget withTooltip(bool truncated) => Tooltip(
-      message: truncated ? text : tooltip,
+      message: truncated ? fullText ?? text : tooltip,
       excludeFromSemantics: truncated,
       triggerMode: tooltipTriggerMode,
       child: button,
@@ -1868,7 +1899,7 @@ class LibraryRowLinks extends StatelessWidget {
       },
       child: Semantics(
         link: true,
-        child: showFullTextOnOverflow
+        child: showFullTextOnOverflow || fullText != null
             ? LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;

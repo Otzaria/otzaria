@@ -68,26 +68,24 @@ void main() {
         urlPath: '/index.html',
         rootPath: root.path,
       );
-      expect(file, isNotNull);
-      expect(p.basename(file!.path), 'index.html');
+      expect(file?.path, p.join(root.path, 'index.html'));
     });
 
     test('קובץ בתת-תיקייה מוגש', () {
-      expect(
-        resolvePluginAssetFile(
-          urlPath: '/assets/app.js',
-          rootPath: root.path,
-        ),
-        isNotNull,
+      final file = resolvePluginAssetFile(
+        urlPath: '/assets/app.js',
+        rootPath: root.path,
       );
+      expect(file?.path, p.join(root.path, 'assets', 'app.js'));
     });
 
     test('נתיב מקודד מפוענח', () {
       File(p.join(root.path, 'a b.js')).writeAsStringSync('//');
-      expect(
-        resolvePluginAssetFile(urlPath: '/a%20b.js', rootPath: root.path),
-        isNotNull,
+      final file = resolvePluginAssetFile(
+        urlPath: '/a%20b.js',
+        rootPath: root.path,
       );
+      expect(file?.path, p.join(root.path, 'a b.js'));
     });
 
     test('חריגה מתיקיית התוסף נחסמת', () {

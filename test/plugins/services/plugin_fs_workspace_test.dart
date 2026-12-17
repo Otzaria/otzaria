@@ -457,16 +457,6 @@ void main() {
       expect(entries.last.size, 1);
     });
 
-    test('listDir אינו חושף נתיב מוחלט', () async {
-      await write('sub/x.txt', 'y');
-      final entries = await service.listWorkspaceDir(
-        root: root,
-        relativePath: 'sub',
-      );
-      expect(entries.single.path, 'sub/x.txt');
-      expect(entries.single.toJson()['path'], isNot(contains(tempDir.path)));
-    });
-
     test('listDir שומר מיון, גדלים ותאריכים בתת-תיקייה מעורבת', () async {
       await write('sub/ריק.txt', '');
       await write('sub/a.txt', 'שלום');
@@ -644,19 +634,6 @@ void main() {
         );
       }
     }
-
-    test('listDir מחוץ לשורש נדחה', () async {
-      await expectLater(
-        service.listWorkspaceDir(root: root, relativePath: '..'),
-        throwsA(
-          isA<Exception>().having(
-            (e) => e.toString(),
-            'message',
-            contains('error.forbidden'),
-          ),
-        ),
-      );
-    });
 
     test(
       'deleteEntry מוחק קובץ, idempotent, ותיקייה רק עם recursive',

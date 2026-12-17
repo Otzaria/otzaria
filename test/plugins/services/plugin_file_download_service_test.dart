@@ -210,15 +210,21 @@ void main() {
 
   test('זורק שגיאה בקוד סטטוס שאינו 2xx', () async {
     final service = serviceReturning([], status: 404);
-    expect(
-      () => service.downloadToDownloads(
+    await expectLater(
+      service.downloadToDownloads(
         Uri.parse(
           'https://github.com/Owner/Repo/releases/latest/download/a.zip',
         ),
         isAllowed: allowAll,
         targetDir: tempDir,
       ),
-      throwsA(isA<Exception>()),
+      throwsA(
+        isA<Exception>().having(
+          (e) => e.toString(),
+          'message',
+          contains('404'),
+        ),
+      ),
     );
   });
 
@@ -355,7 +361,13 @@ void main() {
           p.join(tempDir.path, 'a.zip'),
           isAllowed: allowAll,
         ),
-        throwsA(isA<Exception>()),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'message',
+            contains('404'),
+          ),
+        ),
       );
     });
 

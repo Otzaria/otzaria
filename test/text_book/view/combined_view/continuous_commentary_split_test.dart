@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
+
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 
@@ -472,6 +474,63 @@ void main() {
     ]);
     expect(find.byKey(const ValueKey('commentary_card_2')), findsOneWidget);
   });
+
+  testWidgets('הכרטיס בפסקה רציפה נשען על סדר הבחירה המרובה', (
+    tester,
+  ) async {
+    final initial = _continuousState(selectedIndex: 0).copyWith(
+      selectedIndices: {1, 0},
+    );
+    final bloc = await _pumpContinuousView(tester, initial);
+    final card = find.byKey(const ValueKey('commentary_card_1'));
+    expect(card, findsOneWidget);
+
+    bloc.emitState(initial.copyWith(selectedIndex: 1, selectedIndices: {0, 1}));
+    await tester.pump();
+    await tester.pump();
+    expect(card, findsNothing);
+  });
+
+  testWidgets('סמן הבחירה אינו נמתח לאורך כרטיס מפרשים בין פסקאות', (
+    tester,
+  ) async {
+    final initial = _continuousState(selectedIndex: 2).copyWith(
+      tableOfContents: [TocEntry(text: 'כותרת', index: 2)],
+      selectedIndices: {0, 1, 2},
+    );
+    final bloc = await _pumpContinuousView(tester, initial);
+    final nextItem = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is SelectionGutterPainter,
+    );
+    bool joinsPrevious() =>
+        (tester.widget<CustomPaint>(nextItem).painter!
+                as SelectionGutterPainter)
+            .joinTop;
+    expect(joinsPrevious(), isTrue);
+
+    bloc.emitState(initial.copyWith(selectedIndices: {1, 2}));
+    await tester.pump();
+    await tester.pump();
+
+    final card = find.byKey(const ValueKey('commentary_card_1'));
+    final gutter = tester.renderObject<RenderReaderLineGutter>(
+      find.byType(ReaderLineGutter),
+    );
+    final cardTop = gutter.globalToLocal(tester.getTopLeft(card)).dy;
+    final canvas = TestRecordingCanvas();
+    gutter.paint(TestRecordingPaintingContext(canvas), Offset.zero);
+    final draw = canvas.invocations.last.invocation;
+    expect(draw.memberName, #drawRRect);
+    final bar = draw.positionalArguments.first as RRect;
+    expect(bar.bottom, lessThanOrEqualTo(cardTop));
+    expect(joinsPrevious(), isFalse);
+
+    bloc.emitState(initial);
+    await tester.pump();
+    await tester.pump();
+    expect(card, findsNothing);
+    expect(joinsPrevious(), isTrue);
+  });
 }
 
 class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
@@ -481,6 +540,8 @@ class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
   }
 
   final received = <TextBookEvent>[];
+
+  void emitState(TextBookState state) => emit(state);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

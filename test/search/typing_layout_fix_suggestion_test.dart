@@ -124,17 +124,43 @@ void main() {
       );
     });
 
-    testWidgets('בלי הצעה — Tab אינו נבלע ע"י הבאנר', (tester) async {
+    testWidgets('בלי הצעה — Tab אינו נבלע ע"י הבאנר ומעביר פוקוס כרגיל', (
+      tester,
+    ) async {
+      final nextNode = FocusNode(debugLabel: 'next');
+      addTearDown(nextNode.dispose);
       controller.text = 'שלום';
-      await tester.pumpWidget(keyboardHost());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: Column(
+                children: [
+                  RtlTextField(controller: controller, focusNode: fieldNode),
+                  TypingLayoutFixSuggestion(
+                    controller: controller,
+                    fieldFocusNode: fieldNode,
+                  ),
+                  TextField(focusNode: nextNode),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
       fieldNode.requestFocus();
       await tester.pump();
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
 
-      // אין באנר — הפוקוס עבר לפי סדר המעבר הרגיל (ואינו בבאנר שאינו קיים).
       expect(find.textContaining('האם התכוונת'), findsNothing);
+      expect(
+        nextNode.hasFocus,
+        isTrue,
+        reason: 'בלי הצעה Tab ממשיך לפקד הבא ולא נבלע על ידי הבאנר',
+      );
     });
 
     testWidgets('ה-handler מוסר מצומת השדה כשהווידג\'ט יורד מהעץ', (

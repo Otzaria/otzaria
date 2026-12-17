@@ -7,6 +7,7 @@
 """
 import base64
 import importlib.util
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -224,6 +225,41 @@ class ConfigureRepositoryTest(unittest.TestCase):
         self.assertTrue(gh.immutable)
         run(gh, "apply")
         self.assertTrue(gh.immutable)
+
+    def test_without_the_flag_immutable_is_reported_as_disabled_and_verify_passes(self):
+        gh = FakeGh(secrets=C.REQUIRED_SECRETS, codeowners=GOOD_CODEOWNERS, protection=PROTECTED)
+        for command in ("plan", "apply", "verify"):
+            code, lines = run(gh, command)
+            line = next(l for l in lines if "immutable releases" in l)
+            self.assertTrue(line.startswith("ok") and "disabled" in line and "published independently" in line, line)
+        self.assertEqual(code, 0)
+        self.assertFalse([m for m in gh.mutations if "immutable" in m])
+
+    def test_an_already_immutable_repository_is_warned_and_never_changed(self):
+        gh = FakeGh(secrets=C.REQUIRED_SECRETS, codeowners=GOOD_CODEOWNERS, protection=PROTECTED)
+        gh.immutable = True
+        _, lines = run(gh, "apply")
+        line = next(l for l in lines if "immutable releases" in l)
+        self.assertTrue(line.startswith("warn") and "library sync" in line and "DELETE" in line, line)
+        self.assertTrue(gh.immutable)
+        self.assertFalse([m for m in gh.mutations if "immutable" in m])
+
+    def test_no_other_post_publish_asset_mutation(self):
+        """Post-publication asset mutations require explicit review before immutable releases can be enabled."""
+        root = Path(__file__).resolve().parents[3]
+        pattern = re.compile(r"gh release upload|--clobber|delete-asset|gh release edit")
+        allowed = {"tool/release/refresh_release_metadata.py", "tool/release/publish_deferred_library_index.py",
+                   "tool/release/upload_release_assets.sh",
+                   "tool/signing/scripts/configure_repository.py"}
+        found = set()
+        for folder in (".github", "tool"):
+            for path in (root / folder).rglob("*"):
+                if path.suffix in {".yml", ".sh", ".py", ".ps1"} and path.is_file() and "tests" not in path.parts and not path.name.startswith("test_"):
+                    if pattern.search(path.read_text(encoding="utf-8", errors="replace")):
+                        found.add(path.relative_to(root).as_posix())
+        self.assertEqual(found - allowed, set())
+        self.assertIn("tool/release/refresh_release_metadata.py", found)
+        self.assertIn("tool/release/publish_deferred_library_index.py", found)
 
     def test_explicit_unattended_mode_clears_a_review_requirement(self):
         gh = FakeGh()

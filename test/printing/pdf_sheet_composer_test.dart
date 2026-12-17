@@ -11,7 +11,8 @@ import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfium_dart/pdfium_dart.dart' as pdfium_bindings;
 import 'package:pdfrx/pdfrx.dart';
-import 'package:pdfrx_engine/native_worker.dart';
+// ignore: implementation_imports
+import 'package:pdfrx_engine/src/native/worker.dart' show BackgroundWorker;
 
 Future<Uint8List> _numberedPdf(int count, {pw.Font? font}) {
   final doc = pw.Document(

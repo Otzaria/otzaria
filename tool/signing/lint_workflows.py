@@ -41,8 +41,11 @@ SECRET_PRESENCE = re.compile(
 LIBRARY_SYNC = "library-release-sync.yml"
 SECRET_FILES = {"build-and-announce.yml", LIBRARY_SYNC}
 LIBRARY_SYNC_EVENTS = {"schedule", "workflow_dispatch", "release"}
+LIBRARY_PLAN_CONDITION = "needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'"
 LIBRARY_REFRESH_CONDITION = (
-    "needs.reconcile.outputs.refresh == 'true' && (needs.reconcile.outputs.signed == 'false' || "
+    "(needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true') && "
+    "needs.plan_refresh.outputs.needed == 'true' && "
+    "(needs.reconcile.outputs.signed == 'false' || "
     "(needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && "
     "vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))"
 )
@@ -55,11 +58,25 @@ MANIFEST_COMMAND = (
     'python3 tool/release/refresh_release_metadata.py \\\n'
     '  "$RUNNER_TEMP/assistant-refresh/release.json" "$RUNNER_TEMP/assistant-refresh"'
 )
+SEMANTIC_REFRESH_CONDITION = "needs.reconcile.outputs.semantic_refresh == 'true'"
+SEMANTIC_PLAN_CONDITION = (
+    SEMANTIC_REFRESH_CONDITION + " && needs.reconcile.outputs.index_append != 'true' && "
+    "needs.reconcile.outputs.append_pending != 'true' && needs.reconcile.outputs.repair != 'true'"
+)
+REPAIR_CONDITION = "needs.reconcile.outputs.repair == 'true'"
+REPAIR_COMMAND = MANIFEST_COMMAND.replace("assistant-refresh", "assistant-repair")
+INDEX_APPEND_CONDITION = ("needs.reconcile.outputs.index_append == 'true' || "
+                          "needs.reconcile.outputs.append_pending == 'true'")
+INDEX_APPEND_COMMAND = (
+    'python3 tool/release/publish_deferred_library_index.py prepare \\\n'
+    '  "$APP_TAG" "$LIBRARY_TAG" "$RUNNER_TEMP/index-append"'
+)
 CHECKOUT_ACTIONS = {
     "actions/checkout@v7.0.1",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
 }
-SIGNING_SCRIPTS = ("tool/signing/", "tool/release/refresh_release_metadata.py")
+SIGNING_SCRIPTS = ("tool/signing/", "tool/release/refresh_release_metadata.py",
+                   "tool/release/publish_deferred_library_index.py")
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.
 # ci_required.yml only reads the GitHub API (and the default branch's scripts) and posts the "CI required" commit status.
 PR_TARGET_ALLOWLIST = {"automerge.yml", "ci_required.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
@@ -133,17 +150,45 @@ def _secret_references(value):
         yield value
 
 
-def _trusted_checkout(step, **options):
+def _trusted_checkout(step, *, condition=None, **options):
     return (str(step.get("uses")) in CHECKOUT_ACTIONS
-            and step.keys() <= {"name", "uses", "with"}
+            and step.keys() <= {"name", "uses", "with", "if"}
+            and step.get("if") == condition
             and step.get("with") == {"persist-credentials": "false", **options})
 
 
+def _model_checkout(step, condition):
+    return (step.get("if") in (None, condition)
+            and _trusted_checkout(step, condition=step.get("if"),
+                                  ref="${{ needs.reconcile.outputs.app_sha }}",
+                                  path="released-app", **{"sparse-checkout": "assets/semantic"}))
+
+
 def _manifest_signer(step):
-    if step.keys() - {"name", "env", "run"} or not isinstance(step.get("run"), str):
+    if (step.keys() - {"name", "env", "run", "if"} or not isinstance(step.get("run"), str)
+            or step.get("if") not in (None, SEMANTIC_REFRESH_CONDITION)):
         return False
     production = {**MANIFEST_SECRETS, "SIGNING_ENVIRONMENT": "production"}
     return step["run"].rstrip("\n") == MANIFEST_COMMAND and step.get("env") == production
+
+
+def _repair_signer(step):
+    production = {**MANIFEST_SECRETS, "SIGNING_ENVIRONMENT": "production"}
+    return (not step.keys() - {"name", "env", "run", "if"}
+            and step.get("if") == REPAIR_CONDITION
+            and isinstance(step.get("run"), str)
+            and step["run"].rstrip("\n") == REPAIR_COMMAND
+            and step.get("env") == production)
+
+
+def _index_append_signer(step):
+    production = {**MANIFEST_SECRETS, "SIGNING_ENVIRONMENT": "production"}
+    return (not step.keys() - {"name", "id", "env", "run", "if"}
+            and step.get("id") == "index_append"
+            and step.get("if") == INDEX_APPEND_CONDITION
+            and isinstance(step.get("run"), str)
+            and step["run"].rstrip("\n") == INDEX_APPEND_COMMAND
+            and step.get("env") == production)
 
 
 def _checkout_steps(steps):
@@ -156,11 +201,14 @@ def _lint_library_sync(text: str) -> list[Finding]:
         events = workflow["on"]
         reconcile = workflow["jobs"]["reconcile"]
         refresh = workflow["jobs"]["refresh_assistant"]
+        plan = workflow["jobs"]["plan_refresh"]
+        plan_steps = plan["steps"]
         reconcile_steps = reconcile["steps"]
         steps = refresh["steps"]
         if (not isinstance(events, dict) or not isinstance(steps, list)
                 or not isinstance(reconcile_steps, list)
-                or not all(isinstance(step, dict) for step in reconcile_steps + steps)):
+                or not isinstance(plan_steps, list)
+                or not all(isinstance(step, dict) for step in reconcile_steps + steps + plan_steps)):
             raise ValueError("unexpected workflow structure")
     except (yaml.YAMLError, KeyError, TypeError, ValueError):
         return [Finding("secret-scope", LIBRARY_SYNC, "cannot verify library release sync structure")]
@@ -169,31 +217,42 @@ def _lint_library_sync(text: str) -> list[Finding]:
     if (not events or not events.keys() <= LIBRARY_SYNC_EVENTS
             or ("release" in events and events["release"] != {"types": ["published", "edited"]})
             or reconcile.get("if") != "github.repository == 'Otzaria/otzaria'"
-            or refresh.get("needs") != "reconcile"
+            or refresh.get("needs") != ["reconcile", "plan_refresh"]
             or refresh.get("if") != LIBRARY_REFRESH_CONDITION
             or refresh.get("environment") != LIBRARY_ENVIRONMENT):
         findings.append(Finding("secret-scope", LIBRARY_SYNC, "uses unreviewed triggers or repository context"))
+
+    # The planning job decides before the signing environment: it may read and compute, never sign or write.
+    if (plan.get("needs") != "reconcile" or plan.get("if") != LIBRARY_PLAN_CONDITION
+            or "environment" in plan or plan.get("permissions") != {"contents": "read"}
+            or "defaults" in plan or any("secrets" in str(step) for step in plan_steps)
+            or [step for step in plan_steps if _trusted_checkout(step, ref="dev")] != plan_steps[:1]
+            or len(_checkout_steps(plan_steps)) != 2
+            or not _model_checkout(_checkout_steps(plan_steps)[1], SEMANTIC_PLAN_CONDITION)):
+        findings.append(Finding("secret-scope", LIBRARY_SYNC, "the planning job must run before the environment, read-only and without secrets"))
 
     checkouts = _checkout_steps(steps)
     if (len(_checkout_steps(reconcile_steps)) != 1 or not _trusted_checkout(reconcile_steps[0], ref="dev")
             or len(checkouts) != 2 or checkouts[0] != steps[0]
             or not _trusted_checkout(checkouts[0], ref="dev")
-            or not _trusted_checkout(checkouts[1], ref="${{ needs.reconcile.outputs.app_sha }}",
-                                     path="released-app", **{"sparse-checkout": "assets/semantic"})
+            or not _model_checkout(checkouts[1], SEMANTIC_REFRESH_CONDITION)
             or any("defaults" in scope for scope in (workflow, reconcile, refresh))):
         findings.append(Finding("secret-scope", LIBRARY_SYNC, "does not use the reviewed dev and data-only checkouts"))
 
     signer_steps = [step for step in steps if _manifest_signer(step)]
-    expected = Counter(MANIFEST_SECRETS.values())
+    append_steps = [step for step in steps if _index_append_signer(step)]
+    repair_steps = [step for step in steps if _repair_signer(step)]
+    expected = Counter({value: 1 + len(append_steps) + len(repair_steps) for value in MANIFEST_SECRETS.values()})
     dispatch = "${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}"
     for step in reconcile_steps:
         env = step.get("env")
         if (step.get("run") == "python3 tool/release/sync_library_release.py"
                 and isinstance(env, dict) and env.get("SEFORIM_LIBRARY_DISPATCH_TOKEN") == dispatch):
             expected[dispatch] = 1
-    if (len(signer_steps) != 1 or len(checkouts) != 2 or steps.index(signer_steps[0]) < steps.index(checkouts[1])
+    if (len(signer_steps) != 1 or len(append_steps) > 1 or len(repair_steps) > 1 or len(checkouts) != 2
+            or any(steps.index(step) < steps.index(checkouts[1]) for step in signer_steps + append_steps)
             or Counter(_secret_references(workflow)) != expected):
-        findings.append(Finding("secret-use", LIBRARY_SYNC, "expected the two manifest secrets only in the reviewed signer step"))
+        findings.append(Finding("secret-use", LIBRARY_SYNC, "expected the two manifest secrets only in the reviewed metadata signer steps"))
     return findings
 
 

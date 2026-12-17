@@ -34,7 +34,9 @@ import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 
+import '../../../helpers/report_source_library.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 
@@ -525,7 +527,7 @@ void main() {
     await _pump(
       tester,
       simple: true,
-      book: TextBook(title: 'ספר בדיקה', id: 7),
+      book: await useReportSourceLibrary(tester, _lines),
     );
     await _openMenuAt(tester, _textRect(tester, 'מילה', occurrence: 1));
     await tester.tap(find.text('דווח על טעות בספר'));
@@ -1004,6 +1006,8 @@ class _BookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     List<String>? commentatorsToShow,
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
+    String? workspaceId,
+    ReadingAnchor? readingAnchor,
   }) {
     indices.add(index);
     return true;

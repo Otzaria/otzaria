@@ -15,10 +15,14 @@ class CalendarEventsPanel extends StatefulWidget {
   final void Function({CustomEvent? existingEvent, DateTime? specificDate})
   onCreateEvent;
 
+  /// במצב מנותק סנכרון Google קפוא, כמו בהגדרות לוח השנה.
+  final bool isOfflineMode;
+
   const CalendarEventsPanel({
     super.key,
     required this.state,
     required this.onCreateEvent,
+    this.isOfflineMode = false,
   });
 
   @override
@@ -132,7 +136,7 @@ class _CalendarEventsPanelState extends State<CalendarEventsPanel> {
                 icon: FluentIcons.add_24_regular,
                 onPressed: () => widget.onCreateEvent(),
               ),
-              if (widget.state.googleCalendarEnabled)
+              if (widget.state.googleCalendarEnabled && !widget.isOfflineMode)
                 BarButton.icon(
                   tooltip: widget.state.googleCalendarConnected
                       ? 'סנכרן Google'
@@ -229,7 +233,10 @@ class _CalendarEventsPanelState extends State<CalendarEventsPanel> {
                       isDangerous: true,
                     );
                     if (confirmed == true && context.mounted) {
-                      context.read<CalendarCubit>().deleteEvent(event.id);
+                      await context.read<CalendarCubit>().deleteEvent(
+                        event.id,
+                        pluginScope: event.pluginScope,
+                      );
                     }
                   },
                 );

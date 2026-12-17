@@ -583,7 +583,7 @@ void main() {
       VoidCallback? onSearchAllBooks,
     }) {
       return buildPdfContextMenuEntries(
-        commentatorChildren: const [],
+        commentatorChildrenBuilder: () => const [],
         hasRelevantCommentators: false,
         canSelectCommentators: false,
         linksEntry: buildPdfLinksContextMenuEntry(

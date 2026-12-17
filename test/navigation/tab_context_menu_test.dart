@@ -559,6 +559,9 @@ class _TestTabsBloc extends Cubit<TabsState> implements TabsBloc {
   }
 
   @override
+  int pendingToolInstanceCount(String toolId) => 0;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

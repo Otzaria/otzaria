@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -6,11 +7,13 @@ import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/plugins/utils/plugin_safe_mode.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 
 InstalledPlugin plugin({String id = 'test.columns', bool enabled = true}) =>
@@ -102,7 +105,7 @@ void main() {
       expect(payload['embedded'], true);
       expect(payload['currentIndex'], 50);
       expect(payload['source'], 'library');
-      expect(payload['bookUid'], isNotEmpty);
+      expect(payload['bookUid'], PluginBookIdentity.uidOf(book));
       await registry.select(plugin(), true);
       expect(registry.usesPlugin(a), true);
     },

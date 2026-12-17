@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 
@@ -35,5 +37,37 @@ void main() {
     expect(toolOf('builtin.acronyms_dictionary'), 8);
     expect(toolOf('plugin'), 15);
     expect(toolOf('builtin.future_tool'), 14);
+  });
+
+  test('פעולות ברקע חופפות נשארות דלוקות עד שהאחרונה מסתיימת', () async {
+    const indexing = 1 << 30;
+    final first = Completer<void>();
+    final second = Completer<void>();
+    final a = NativeIncidentContext.track(
+      IncidentActivity.indexing,
+      () => first.future,
+    );
+    final b = NativeIncidentContext.track(
+      IncidentActivity.indexing,
+      () => second.future,
+    );
+    expect(NativeIncidentContext.word, indexing);
+    first.complete();
+    await a;
+    expect(NativeIncidentContext.word, indexing);
+    await expectLater(
+      NativeIncidentContext.track(
+        IncidentActivity.pluginInstall,
+        () async {
+          expect(NativeIncidentContext.word, indexing | (1 << 31));
+          throw StateError('x');
+        },
+      ),
+      throwsStateError,
+    );
+    expect(NativeIncidentContext.word, indexing);
+    second.complete();
+    await b;
+    expect(NativeIncidentContext.word, 0);
   });
 }

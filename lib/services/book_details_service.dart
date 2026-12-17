@@ -179,6 +179,10 @@ class BookDetailsService {
     return (await getBookInformation(book)).fileDetails;
   }
 
+  /// שם מקור הספר, ללא שליפת נתיב הקטגוריה או הדור.
+  Future<String?> getBookSourceName(Book book) async =>
+      _tryGetDbSourceName(await _tryResolveDbBook(book));
+
   Map<String, String> _buildFileDetails(
     Book book,
     migration_models.Book? databaseBook,

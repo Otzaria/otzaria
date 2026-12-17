@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/pdf_book/view/pdf_commentary_panel.dart';
 
@@ -7,6 +8,8 @@ Link _link({
   int? index1End,
   required String path2,
   required String connectionType,
+  int? targetBookId,
+  BookSource targetSource = BookSource.official,
 }) {
   return Link(
     heRef: 'א',
@@ -15,10 +18,65 @@ Link _link({
     path2: path2,
     index2: 1,
     connectionType: connectionType,
+    targetBookId: targetBookId,
+    targetSource: targetSource,
   );
 }
 
 void main() {
+  test('זהויות הכינויים משמרות את מסד ספר הטקסט ואת מסד הקישור', () {
+    const title = 'רש"י על בראשית';
+    final attached = BookSource.attached('example');
+    final summary = aggregateLinkTargetsFromSummary(
+      [
+        const LinkTargetSummary(
+          targetTitle: title,
+          connectionType: 'COMMENTARY',
+          linkCount: 2,
+          targetBookIds: [7],
+        ),
+        const LinkTargetSummary(
+          targetTitle: title,
+          connectionType: 'COMMENTARY',
+          linkCount: 3,
+          targetSource: BookSource.official,
+          targetBookIds: [7],
+        ),
+      ],
+      15,
+      source: attached,
+    );
+    final fromLinks = aggregateLinkTargetsFromLinks([
+      _link(
+        index1: 2,
+        path2: title,
+        connectionType: 'COMMENTARY',
+        targetBookId: 7,
+        targetSource: attached,
+      ),
+      _link(
+        index1: 15,
+        path2: title,
+        connectionType: 'COMMENTARY',
+        targetBookId: 7,
+      ),
+      _link(
+        index1: 15,
+        path2: title,
+        connectionType: 'reference',
+        targetBookId: 80,
+      ),
+    ]);
+    final expected = {
+      title: {
+        (source: attached, bookId: 7),
+        (source: BookSource.official, bookId: 7),
+      },
+    };
+    expect(summary.targetsByTitle, expected);
+    expect(fromLinks.targetsByTitle, expected);
+  });
+
   group('aggregateLinkTargetsFromLinks — סיווג יעדים מרשימת קישורים', () {
     test('maxSourceLine כולל סוף טווח קישור', () {
       final result = aggregateLinkTargetsFromLinks([

@@ -125,7 +125,7 @@ void main() {
       );
     });
 
-    test('URI עם ?index= → navigateToPositionIfReused=true', () {
+    test('URI עם ?index= → navigateToPositionIfReused=true, בלי select', () {
       final action = ExternalUriRouter.parseUri(
         Uri.parse('otzaria://open/book/1?index=42'),
       ) as OpenBookAction;
@@ -140,6 +140,8 @@ void main() {
       final event = tabsBloc.capturedEvents.first as OpenOrFocusTab;
       expect(event.navigateToPositionIfReused, isTrue);
       expect((event.tab as TextBookTab).index, 42);
+      // בלי select הטאב נשאר בלי שורה נבחרת.
+      expect((event.tab as TextBookTab).linkSelectedLine, isNull);
     });
 
     test('?index=&select passes the line to the tab', () {
@@ -157,22 +159,6 @@ void main() {
       final event = tabsBloc.capturedEvents.first as OpenOrFocusTab;
       expect(event.navigateToPositionIfReused, isTrue);
       expect((event.tab as TextBookTab).linkSelectedLine, 42);
-    });
-
-    test('?index= without select leaves the tab with no selection', () {
-      final action = ExternalUriRouter.parseUri(
-        Uri.parse('otzaria://open/book/1?index=42'),
-      ) as OpenBookAction;
-      final tabsBloc = _CapturingTabsBloc();
-
-      dispatchOpenBookAction(
-        action: action,
-        book: TextBook(title: 'ספר בדיקה'),
-        coordinator: _makeCoordinator(tabsBloc),
-      );
-
-      final event = tabsBloc.capturedEvents.first as OpenOrFocusTab;
-      expect((event.tab as TextBookTab).linkSelectedLine, isNull);
     });
 
     test('URI עם ?index=0 נפתח בשורה 0 ולא במיקום מההיסטוריה', () async {

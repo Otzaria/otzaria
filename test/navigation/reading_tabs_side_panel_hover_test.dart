@@ -241,7 +241,7 @@ void main() {
     await pumpPanel(tester);
     final iconPoint = tester.getCenter(find.byTooltip(tabs[1].title));
     final expandButton = find.byTooltip('הרחב את עמודת הכרטיסיות');
-    final searchButton = find.byTooltip('חיפוש כרטיסיות');
+    final searchButton = find.byTooltip(RegExp('^חיפוש כרטיסיות'));
     final expandBefore = tester.getRect(expandButton);
     final searchBefore = tester.getRect(searchButton);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);

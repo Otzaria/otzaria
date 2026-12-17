@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show SelectedContent;
+import 'package:flutter/rendering.dart' show RenderParagraph, SelectedContent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -212,7 +212,7 @@ void main() {
       );
 
       tester
-          .widget<SelectableRegion>(find.byType(SelectableRegion).first)
+          .widget<SelectableRegion>(find.bySubtype<SelectableRegion>().first)
           .onSelectionChanged!(const SelectedContent(plainText: selected));
       await tester.pump();
       final regionFinder = find.byType(AppContextMenuRegion).first;
@@ -229,8 +229,13 @@ void main() {
       pending.complete([general, first, second]);
       await tester.pumpAndSettle();
       expect(
-        linkEntries().map((entry) => entry.label),
-        [second, first, general].map((link) => link.fallbackDisplayReference),
+        [for (final entry in linkEntries()) (entry.label, entry.isDivider)],
+        [
+          (second.fallbackDisplayReference, false),
+          (first.fallbackDisplayReference, false),
+          (null, true),
+          (general.fallbackDisplayReference, false),
+        ],
       );
     });
 
@@ -337,60 +342,38 @@ void main() {
       );
     });
 
-    testWidgets(
-      'בחירה בלעדית בצורת הדף מסנכרנת פסקה ושומרת את הטורים (#6183)',
-      (tester) async {
-        final bloc = _RecordingTextBookBloc(
-          _loadedState(
-            availableCommentators: const ['רש"י', 'רמב"ן'],
-            activeCommentators: const ['רש"י', 'רמב"ן'],
-            commentatorGroups: const [
-              CommentatorGroup(
-                title: 'ראשונים',
-                commentators: ['רש"י', 'רמב"ן'],
-              ),
-            ],
-            linksByLine: _commentaryLinks(const ['רש"י', 'רמב"ן']),
-          ),
-        );
-        addTearDown(bloc.close);
-        var opened = 0;
-        final picked = <(String, int)>[];
-        await pumpViewer(
-          tester,
-          textBookBloc: bloc,
-          viewer: SimpleTextViewer(
-            content: const ['שורה א'],
-            fontSize: 18,
-            openBookCallback: (_) {},
-            isMainText: true,
-            onOpenCommentatorsPane: () => opened++,
-            onCommentatorPicked: (title, line) => picked.add((title, line)),
-          ),
-        );
-        await openContextMenu(tester);
-        await tester.tap(find.text('מפרשים על פסקה זו'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('הצג רק מפרש אחד (נשמר לספר)'));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const ValueKey('select-only-commentator:רמב"ן')),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          bloc.received.whereType<UpdateCommentators>().single.commentators,
-          ['רמב"ן'],
-        );
-        expect(
-          bloc.received.where(
-            (e) => e is! UpdateCommentators && e is! UpdateSelectedIndex,
-          ),
-          isEmpty,
-        );
-        expect(opened, 1);
-        expect(picked, [('רמב"ן', 0)]);
-      },
-    );
+    testWidgets('תפריט המפרשים אינו מציע "הצג רק מפרש אחד" (#6964)', (
+      tester,
+    ) async {
+      final bloc = _RecordingTextBookBloc(
+        _loadedState(
+          availableCommentators: const ['רש"י', 'רמב"ן'],
+          activeCommentators: const ['רש"י', 'רמב"ן'],
+          commentatorGroups: const [
+            CommentatorGroup(title: 'ראשונים', commentators: ['רש"י', 'רמב"ן']),
+          ],
+          linksByLine: _commentaryLinks(const ['רש"י', 'רמב"ן']),
+        ),
+      );
+      addTearDown(bloc.close);
+      await pumpViewer(
+        tester,
+        textBookBloc: bloc,
+        viewer: SimpleTextViewer(
+          content: const ['שורה א'],
+          fontSize: 18,
+          openBookCallback: (_) {},
+          isMainText: true,
+          onOpenCommentatorsPane: () {},
+        ),
+      );
+      await openContextMenu(tester);
+      await tester.tap(find.text('מפרשים על פסקה זו'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('רמב"ן'), findsOneWidget);
+      expect(find.text('הצג רק מפרש אחד (נשמר לספר)'), findsNothing);
+    });
 
     testWidgets('בלי callbacks — התפריט קיים אך בלי פריטי פתיחת החלונית', (
       tester,
@@ -464,6 +447,90 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('רמב"ן'), findsOneWidget);
     });
+
+    for (final extend in [false, true]) {
+      testWidgets(
+        'בחירה באצבע קודמת לתפריט מפרשי הפסקה, גרירה: $extend',
+        (tester) async {
+          final bloc = _RecordingTextBookBloc(
+            _loadedState(
+              availableCommentators: const ['רש"י', 'רמב"ן'],
+              activeCommentators: const ['רש"י'],
+              commentatorGroups: const [
+                CommentatorGroup(
+                  title: 'ראשונים',
+                  commentators: ['רש"י', 'רמב"ן'],
+                ),
+              ],
+              linksByLine: _commentaryLinks(const ['רש"י']),
+            ),
+          );
+          addTearDown(bloc.close);
+          final repository = bloc.repository as _TestTextBookRepository;
+
+          await pumpViewer(
+            tester,
+            textBookBloc: bloc,
+            viewer: SimpleTextViewer(
+              content: const ['שורה א'],
+              fontSize: 18,
+              openBookCallback: (_) {},
+              isMainText: true,
+            ),
+          );
+          expect(repository.requestedRanges, isEmpty);
+          final text = find.byWidgetPredicate(
+            (widget) =>
+                widget is RichText && widget.text.toPlainText() == 'שורה א',
+          );
+          expect(text, findsOneWidget);
+          final paragraph = tester.renderObject<RenderParagraph>(text);
+          Offset point(int start, int end) => paragraph.localToGlobal(
+            paragraph
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: start, extentOffset: end),
+                )
+                .single
+                .toRect()
+                .center,
+          );
+          String? selectedText() => bloc.received
+              .whereType<UpdateSelectedTextForNote>()
+              .lastOrNull
+              ?.text;
+          final gesture = await tester.createGesture(
+            kind: PointerDeviceKind.touch,
+          );
+          addTearDown(gesture.removePointer);
+          await gesture.down(point(0, 4));
+          await tester.pump(
+            kLongPressTimeout + const Duration(milliseconds: 20),
+          );
+          expect(selectedText(), 'שורה');
+          if (extend) {
+            await gesture.moveTo(point(5, 6));
+            await tester.pump();
+          }
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(selectedText(), extend ? 'שורה א' : 'שורה');
+          expect(find.byType(MenuItemButton), findsNothing);
+
+          await gesture.down(point(0, 4));
+          await tester.pump(
+            kLongPressTimeout + const Duration(milliseconds: 20),
+          );
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(repository.requestedRanges, [(startIndex: 0, endIndex: 0)]);
+          await tester.tap(find.text('מפרשים על פסקה זו'));
+          await tester.pumpAndSettle();
+          expect(find.text('רמב"ן'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
 
     testWidgets('בחירת מפרש מסנכרנת את הקטע לשורה שנלחצה בכפתור הימני', (
       tester,

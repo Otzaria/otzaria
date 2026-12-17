@@ -8,7 +8,6 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show ListController, SuperListView;
@@ -568,7 +567,7 @@ class _SemanticSearchResultsScreenState
     );
   }
 
-  void _copy(
+  Future<bool> _copy(
     SemanticResultItem item,
     String snippetHtml,
     SettingsState settings,
@@ -584,21 +583,18 @@ class _SemanticSearchResultsScreenState
     final bookName = settings.replaceHolyNames
         ? utils.replaceHolyNames(item.title, style: settings.holyNameStyle)
         : item.title;
-    Clipboard.setData(
-      ClipboardData(
-        text: CopyUtils.formatTextWithHeaders(
-          originalText: plainText,
-          copyWithHeaders: settings.copyWithHeaders,
-          copyHeaderFormat: settings.copyHeaderFormat,
+    return CopyUtils.copyPlainTextToClipboard(
+      CopyUtils.formatTextWithHeaders(
+        originalText: plainText,
+        copyWithHeaders: settings.copyWithHeaders,
+        copyHeaderFormat: settings.copyHeaderFormat,
+        bookName: bookName,
+        currentPath: CopyUtils.referencePath(
           bookName: bookName,
-          currentPath: CopyUtils.referencePath(
-            bookName: bookName,
-            reference: ref,
-          ),
+          reference: ref,
         ),
       ),
     );
-    UiSnack.show(UiSnack.textCopied);
   }
 
   @override
@@ -649,6 +645,13 @@ class _SemanticSearchResultsScreenState
               banners: [
                 if (state.isDebugPreview) const SemanticDebugPreviewBanner(),
                 if (state.onlyLexical) const _OnlyLexicalBanner(),
+                if (state.candidateWindowTruncated)
+                  _SemanticResultsBanner(
+                    key: const ValueKey('semantic-candidate-limit-banner'),
+                    message: context.settingsText(
+                      'החיפוש הגיע לתקרת 10,000 המועמדים. ייתכנו התאמות נוספות שלא נכללות בתוצאות ובמיון. נסו לצמצם את היקף החיפוש.',
+                    ),
+                  ),
                 if (isWholeLibraryScope(_currentFacets))
                   const _NarrowScopeBanner(),
               ],
@@ -679,7 +682,7 @@ class _SemanticSearchResultsScreenState
                 hasResults: state.items.isNotEmpty,
                 onSetFacet: _setFacet,
                 onToggleFacet: _toggleFacet,
-                onClearAll: () => unawaited(_narrow(const [], const [])),
+                onClearAll: () => unawaited(_narrow(const ['/'], const [])),
                 onToggleDimension: _toggleDimension,
               ),
             );
@@ -1036,11 +1039,13 @@ class _SemanticSearchResultsScreenState
                 (_previewPaneWidthOverride ??
                         available * spec.defaultPaneFraction!)
                     .clamp(minWidth, maxWidth);
+            final isOpen = settings.searchShowPreview && target != null;
             return AdaptiveSidePane(
-              isOpen: settings.searchShowPreview && target != null,
+              isOpen: isOpen,
               alignment: AlignmentDirectional.centerStart,
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
+                isOpen: isOpen,
                 book: target?.book,
                 onClose: _closePreview,
                 initialTextIndex: target != null && !target.isPdf

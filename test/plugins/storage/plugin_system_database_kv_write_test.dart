@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
+import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -42,6 +45,37 @@ void main() {
 
     expect(tick.elapsedMilliseconds, lessThan(1000));
     expect(await db.getPluginKV('p', 'ns', 'k'), '"v"');
+  });
+
+  test('עדכוני אמון מקבילים אינם מחזירים יעד שבוטל', () async {
+    final first = PluginTrustedLinkTargets(PluginRegistryRepository());
+    final second = PluginTrustedLinkTargets(PluginRegistryRepository());
+    final revoked = Uri.parse('https://revoked.example');
+    final another = Uri.parse('https://another.example');
+    final added = Uri.parse('https://added.example');
+
+    await db.setPluginKV(
+      'p',
+      PluginUserFolderGrants.namespace,
+      PluginTrustedLinkTargets.key,
+      '["https://revoked.example", "zayit:"]',
+    );
+    await Future.wait([
+      first.revoke('p', revoked.origin),
+      second.trust('p', another),
+      first.trust('p', added),
+    ]);
+    expect(
+      await first.list('p'),
+      unorderedEquals(['zayit:', another.origin, added.origin]),
+    );
+
+    await db.clearPluginData('p');
+    expect(await second.list('p'), isEmpty);
+
+    await first.trust('p', added);
+    await db.deletePlugin('p');
+    expect(await second.list('p'), isEmpty);
   });
 
   final big = '"${'x' * PluginSystemDatabase.maxInlineKVReadBytes}"';

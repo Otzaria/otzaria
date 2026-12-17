@@ -28,9 +28,15 @@ void main() {
     expect(nextCommentaryGroupTitle(indexes, 0), 'תוספות');
     expect(nextCommentaryGroupTitle(indexes, 3), 'תוספות');
     expect(nextCommentaryGroupTitle(indexes, 4), 'רמב"ן');
-    expect(nextCommentaryGroupTitle(indexes, 12), isNull);
     expect(nextCommentaryGroupTitle({}, 0), isNull);
     expect(nextCommentaryGroupTitle({'יחיד': 0}, 0), isNull);
+  });
+
+  test('מהמפרש האחרון חוזרים לראשון בסדר המוצג (#7157)', () {
+    const indexes = {'תוספות': 4, 'רש"י': 0, 'רמב"ן': 9};
+    expect(nextCommentaryGroupTitle(indexes, 9), 'רש"י');
+    expect(nextCommentaryGroupTitle(indexes, 12), 'רש"י');
+    expect(nextCommentaryGroupTitle({'יחיד': 0}, 5), isNull);
   });
 
   group('buildCommentaryFlatItems', () {

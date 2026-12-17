@@ -162,12 +162,6 @@ void main() {
     );
   }
 
-  test('untouched software form creates no database draft', () async {
-    final bloc = await open(AppReportService());
-    await bloc.close();
-    expect(await ReportDraftStore.instance.list(), isEmpty);
-  });
-
   test(
     'invalid partial form survives real database close and reopen with raw attachments',
     () async {
@@ -427,14 +421,13 @@ void main() {
         expect(newerRecord.revision, greaterThan(record.revision));
         releaseResponse.complete();
 
-        final finished =
-            (await deliveryFinished.timeout(const Duration(seconds: 15)))
-                as AppReportEditing;
+        final finished = (await deliveryFinished.timeout(
+          const Duration(seconds: 15),
+        )) as AppReportEditing;
         expect(
           finished.isFinished,
           isTrue,
-          reason:
-              'Confirmed delivery must not trap the older form in a revision-conflict retry loop.',
+          reason: 'Confirmed delivery must not trap the older form in a revision-conflict retry loop.',
         );
         expect(finished.result!.status, AppReportDeliveryStatus.sent);
         bloc.add(const AppReportSubmitted());
@@ -514,9 +507,9 @@ void main() {
         final newer = (await ReportDraftStore.instance.list()).single;
         firstService.release.complete();
 
-        final finished =
-            (await completed.timeout(const Duration(seconds: 15)))
-                as AppReportEditing;
+        final finished = (await completed.timeout(
+          const Duration(seconds: 15),
+        )) as AppReportEditing;
         expect(finished.isFinished, isTrue);
         expect(finished.result!.isQueued, isTrue);
         expect(

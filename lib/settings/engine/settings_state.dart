@@ -70,7 +70,6 @@ class SettingsState extends Equatable {
   /// מיקום בלוק התוצאות ממקור חיצוני (תוסף) במסך החיפוש: true — קודמות
   /// (בראש הרשימה והעץ), false — מאוחרות (בסופם; ברירת המחדל).
   final bool externalResultsFirst;
-  final bool showPersonalNotesInSearch;
   final double commentaryPaneWidth;
   final String copyWithHeaders;
   final String copyHeaderFormat;
@@ -87,7 +86,6 @@ class SettingsState extends Equatable {
   final bool pdfBookViewByDefault;
   final bool isOfflineMode;
   final bool downloadsWifiOnly;
-  final bool enableHtmlLinks;
   final bool personalNotesCollapsedByDefault;
   final bool protectedModeEnabled;
 
@@ -108,7 +106,6 @@ class SettingsState extends Equatable {
 
   /// `UpdateCheckFrequency.storageValue`; ריק = ברירת המחדל.
   final String updateCheckFrequency;
-  final bool restoreAllWindows;
 
   /// תיקיית הגיבוי שנבחרה; ריק = ברירת המחדל.
   final String backupPath;
@@ -186,7 +183,6 @@ class SettingsState extends Equatable {
     required this.sidebarWidth,
     required this.facetFilteringWidth,
     required this.externalResultsFirst,
-    this.showPersonalNotesInSearch = true,
     required this.commentaryPaneWidth,
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
@@ -200,7 +196,6 @@ class SettingsState extends Equatable {
     required this.pdfBookViewByDefault,
     required this.isOfflineMode,
     this.downloadsWifiOnly = false,
-    required this.enableHtmlLinks,
     required this.personalNotesCollapsedByDefault,
     required this.protectedModeEnabled,
     this.protectedModePasswordSet = false,
@@ -209,7 +204,6 @@ class SettingsState extends Equatable {
     this.fullscreenAutoHideToolbar = true,
     this.autoSync = true,
     this.updateCheckFrequency = '',
-    this.restoreAllWindows = false,
     this.backupPath = '',
     this.autoBackupFrequency = 'weekly',
     this.backupRetentionProfile = '',
@@ -262,7 +256,6 @@ class SettingsState extends Equatable {
       sidebarWidth: 300,
       facetFilteringWidth: 235,
       externalResultsFirst: false,
-      showPersonalNotesInSearch: true,
       commentaryPaneWidth: LayoutConstraints.commentaryPaneDefaultWidth,
 
       copyWithHeaders: 'none',
@@ -274,7 +267,6 @@ class SettingsState extends Equatable {
       enablePerBookSettings: false,
       pdfBookViewByDefault: false,
       isOfflineMode: false,
-      enableHtmlLinks: true,
       personalNotesCollapsedByDefault: true,
       protectedModeEnabled: false,
       softwareAndBookUpdatesEnabled: true,
@@ -316,7 +308,6 @@ class SettingsState extends Equatable {
     double? sidebarWidth,
     double? facetFilteringWidth,
     bool? externalResultsFirst,
-    bool? showPersonalNotesInSearch,
     double? commentaryPaneWidth,
     String? copyWithHeaders,
     String? copyHeaderFormat,
@@ -330,7 +321,6 @@ class SettingsState extends Equatable {
     bool? pdfBookViewByDefault,
     bool? isOfflineMode,
     bool? downloadsWifiOnly,
-    bool? enableHtmlLinks,
     bool? personalNotesCollapsedByDefault,
     bool? protectedModeEnabled,
     bool? protectedModePasswordSet,
@@ -339,7 +329,6 @@ class SettingsState extends Equatable {
     bool? fullscreenAutoHideToolbar,
     bool? autoSync,
     String? updateCheckFrequency,
-    bool? restoreAllWindows,
     String? backupPath,
     String? autoBackupFrequency,
     String? backupRetentionProfile,
@@ -411,8 +400,6 @@ class SettingsState extends Equatable {
       sidebarWidth: sidebarWidth ?? this.sidebarWidth,
       facetFilteringWidth: facetFilteringWidth ?? this.facetFilteringWidth,
       externalResultsFirst: externalResultsFirst ?? this.externalResultsFirst,
-      showPersonalNotesInSearch:
-          showPersonalNotesInSearch ?? this.showPersonalNotesInSearch,
       commentaryPaneWidth: commentaryPaneWidth ?? this.commentaryPaneWidth,
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
@@ -428,7 +415,6 @@ class SettingsState extends Equatable {
       pdfBookViewByDefault: pdfBookViewByDefault ?? this.pdfBookViewByDefault,
       isOfflineMode: isOfflineMode ?? this.isOfflineMode,
       downloadsWifiOnly: downloadsWifiOnly ?? this.downloadsWifiOnly,
-      enableHtmlLinks: enableHtmlLinks ?? this.enableHtmlLinks,
       personalNotesCollapsedByDefault:
           personalNotesCollapsedByDefault ??
           this.personalNotesCollapsedByDefault,
@@ -441,7 +427,6 @@ class SettingsState extends Equatable {
           fullscreenAutoHideToolbar ?? this.fullscreenAutoHideToolbar,
       autoSync: autoSync ?? this.autoSync,
       updateCheckFrequency: updateCheckFrequency ?? this.updateCheckFrequency,
-      restoreAllWindows: restoreAllWindows ?? this.restoreAllWindows,
       backupPath: backupPath ?? this.backupPath,
       autoBackupFrequency: autoBackupFrequency ?? this.autoBackupFrequency,
       backupRetentionProfile:
@@ -519,7 +504,6 @@ class SettingsState extends Equatable {
     sidebarWidth,
     facetFilteringWidth,
     externalResultsFirst,
-    showPersonalNotesInSearch,
     commentaryPaneWidth,
     copyWithHeaders,
     copyHeaderFormat,
@@ -533,7 +517,6 @@ class SettingsState extends Equatable {
     pdfBookViewByDefault,
     isOfflineMode,
     downloadsWifiOnly,
-    enableHtmlLinks,
     personalNotesCollapsedByDefault,
     protectedModeEnabled,
     protectedModePasswordSet,
@@ -542,7 +525,6 @@ class SettingsState extends Equatable {
     fullscreenAutoHideToolbar,
     autoSync,
     updateCheckFrequency,
-    restoreAllWindows,
     backupPath,
     autoBackupFrequency,
     backupRetentionProfile,

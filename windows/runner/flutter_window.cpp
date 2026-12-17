@@ -20,6 +20,7 @@
 #include "shift_key_normalizer.h"
 #include "snap_layouts.h"
 #include "splash_window.h"
+#include "tab_drag_ole.h"
 #include "hang_monitor.h"
 #include "startup_watchdog.h"
 #include "utils.h"
@@ -186,10 +187,10 @@ constexpr int kMainWindowSlot = 1;
 
 // מסירת גרירה חייבת לקרות בתוך אזור זה, בעוד הסמן נע מעלה אל Snap Layouts.
 // Dart מוודא שהסמן כבר יצא מרצועת הכרטיסיות.
-constexpr int kTopApproachLogicalHeight = 28;
+using drag_preview::kTopApproachLogicalHeight;
 
 // נסיעת מינימום ליציאה מעלה, באותן יחידות לוגיות של אזור ההתקרבות.
-constexpr int kUpwardTravelLogical = 24;
+using drag_preview::kUpwardTravelLogical;
 
 // מתאר את היעד שתחת הסמן, בשפה ש-Dart מבין.
 //
@@ -205,18 +206,9 @@ flutter::EncodableMap DescribeTarget(HWND under, POINT cursor, HWND self,
   info[flutter::EncodableValue("y")] =
       flutter::EncodableValue(static_cast<int>(cursor.y));
 
-  // ⚠️ שורת המשימות מדווחת בנפרד. היא נגישה גם כשהחלון ממוקסם, ולכן
-  // שחרור עליה הוא כמעט תמיד החטאה ולא בקשה לפתוח חלון — ומשתמש בחלון
-  // יחיד שאינו מכיר את הפיצ'ר גילה פתאום חלון שני.
-  wchar_t class_name[64] = {0};
-  if (under) {
-    ::GetClassNameW(under, class_name,
-                    sizeof(class_name) / sizeof(class_name[0]));
-  }
-  const bool is_shell_tray =
-      ::wcscmp(class_name, L"Shell_TrayWnd") == 0 ||
-      ::wcscmp(class_name, L"Shell_SecondaryTrayWnd") == 0 ||
-      ::wcscmp(class_name, L"TopLevelWindowForOverflowXamlIsland") == 0;
+  // ⚠️ שחרור על שורת המשימות (כולל התמונות הממוזערות שלה) הוא כמעט תמיד
+  // החטאה ולא בקשה לפתוח חלון; לכן היא מדווחת בנפרד.
+  const bool is_shell_tray = tab_drag_ole::IsTaskbarWindow(under);
   info[flutter::EncodableValue("isShellTray")] =
       flutter::EncodableValue(is_shell_tray);
 
@@ -308,9 +300,15 @@ flutter::EncodableValue DescribeSystemDrag(
     bool report_hwnd = false) {
   flutter::EncodableMap info =
       DescribeTarget(drag.under, drag.cursor, self, main, report_hwnd);
+  if (drag.released_on_taskbar) {
+    info[flutter::EncodableValue("isShellTray")] = flutter::EncodableValue(true);
+  }
   info[flutter::EncodableValue("ran")] = flutter::EncodableValue(drag.ran);
-  info[flutter::EncodableValue("atTaskbarEdge")] =
-      flutter::EncodableValue(drag.ran && HeldAtReservedEdge(drag.cursor));
+  // רק לולאת ההזזה כולאת את הסמן; שחרור OLE ליד הקצה הוא שחרור אמיתי שם.
+  info[flutter::EncodableValue("atTaskbarEdge")] = flutter::EncodableValue(
+      drag.move_loop_ran && HeldAtReservedEdge(drag.cursor));
+  info[flutter::EncodableValue("moveLoop")] =
+      flutter::EncodableValue(drag.move_loop_ran);
   // ⚠️ `snapped` הוא מה שמבדיל בין "פתח כאן" לבין "פתח **במסגרת הזו**".
   // התצוגה היא בגודל כרטיסיה, ושימוש עיוור במסגרת היה יוצר חלון אוצריא
   // של 176×40.
@@ -432,18 +430,20 @@ LRESULT CALLBACK FramelessViewProc(HWND hwnd, UINT message, WPARAM wparam,
 }
 
 // חלון Dart בלי כותרת, כמו החלון הראשי. רק חלון Dart של ה-thread הזה.
-bool InstallFramelessViewFrame(HWND root) {
-  if (!::IsWindow(root) || !IsDartHostWindow(root) ||
-      ::GetWindowThreadProcessId(root, nullptr) != ::GetCurrentThreadId()) {
-    return false;
+// מחזיר את סיבת הכשל, או nullptr כשהמסגרת הותקנה (גם אם כבר הייתה).
+const char* InstallFramelessViewFrame(HWND root) {
+  if (!::IsWindow(root)) return "not_window";
+  if (!IsDartHostWindow(root)) return "not_dart_window";
+  if (::GetWindowThreadProcessId(root, nullptr) != ::GetCurrentThreadId()) {
+    return "other_thread";
   }
   DWORD_PTR existing = 0;
   if (::GetWindowSubclass(root, FramelessViewProc, kFramelessSubclassId,
                           &existing)) {
-    return true;
+    return nullptr;
   }
   if (!::SetWindowSubclass(root, FramelessViewProc, kFramelessSubclassId, 0)) {
-    return false;
+    return "subclass_failed";
   }
   // כמו `SetTitleBarStyle`: מאפס את הרחבת ה-DWM ומחשב מחדש את המסגרת.
   const MARGINS margins = {0, 0, 0, 0};
@@ -451,7 +451,38 @@ bool InstallFramelessViewFrame(HWND root) {
   ::SetWindowPos(root, nullptr, 0, 0, 0, 0,
                  SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE |
                      SWP_NOACTIVATE | SWP_FRAMECHANGED);
-  return true;
+  return nullptr;
+}
+
+// מצב המסגרת בפועל, לדוח: כותרת מערכת גלויה נראית כ-clientTop בגובה הכותרת.
+flutter::EncodableMap FrameState(HWND root) {
+  flutter::EncodableMap state;
+  // ממוזער: המידות אינן של מסגרת אמיתית, ומפה ריקה אינה נרשמת.
+  if (!::IsWindow(root) || ::IsIconic(root)) return state;
+  DWORD_PTR existing = 0;
+  const LONG_PTR style = ::GetWindowLongPtr(root, GWL_STYLE);
+  RECT window = {};
+  POINT client = {0, 0};
+  if (!::GetWindowRect(root, &window) || !::ClientToScreen(root, &client)) {
+    state[flutter::EncodableValue("measurementError")] =
+        flutter::EncodableValue("window coordinates");
+    return state;
+  }
+  const UINT dpi = ::GetDpiForWindow(root);
+  state[flutter::EncodableValue("subclassed")] = flutter::EncodableValue(
+      ::GetWindowSubclass(root, FramelessViewProc, kFramelessSubclassId,
+                          &existing) != FALSE);
+  state[flutter::EncodableValue("style")] =
+      flutter::EncodableValue(static_cast<int64_t>(style));
+  state[flutter::EncodableValue("zoomed")] =
+      flutter::EncodableValue(::IsZoomed(root) != FALSE);
+  state[flutter::EncodableValue("clientTop")] =
+      flutter::EncodableValue(static_cast<int>(client.y - window.top));
+  state[flutter::EncodableValue("captionHeight")] = flutter::EncodableValue(
+      ::GetSystemMetricsForDpi(SM_CYCAPTION, dpi ? dpi : 96));
+  state[flutter::EncodableValue("dpi")] =
+      flutter::EncodableValue(static_cast<int>(dpi));
+  return state;
 }
 
 // ה-HWND מארגומנט `{hwnd}` של הערוץ; 0 כשחסר או אינו מספר.
@@ -655,6 +686,13 @@ bool FlutterWindow::OnCreate() {
           result->Success();
           return;
         }
+        if (call.method_name() == "setTabDragOutsideStrip") {
+          if (const auto* outside = std::get_if<bool>(call.arguments())) {
+            drag_preview::SetOutsideStrip(*outside);
+          }
+          result->Success();
+          return;
+        }
         // עוצר את המעקב ומשאיר את התצוגה במקום השחרור, עד שהחלון האמיתי
         // נחשף. ראו `drag_preview::Freeze`.
         // התמונה האמיתית של הכרטיסיה, מ-`RepaintBoundary` בצד Dart.
@@ -697,9 +735,23 @@ bool FlutterWindow::OnCreate() {
             return;
           }
           const HWND source = OwnWindowArg(call.arguments(), "selfHwnd");
+          // `ole`: הסמן יצא מהחלון — ראו `drag_preview::DragWithOle`. מפה
+          // בלי `withHwnd` היא Dart ישן, שבו כל מפה ביקשה HWND.
+          bool report_hwnd = false;
+          bool ole = false;
+          if (const auto* args =
+                  std::get_if<flutter::EncodableMap>(call.arguments())) {
+            const auto flag = [&](const char* key, bool fallback) {
+              const auto it = args->find(flutter::EncodableValue(key));
+              if (it == args->end()) return fallback;
+              const auto* v = std::get_if<bool>(&it->second);
+              return v ? *v : fallback;
+            };
+            report_hwnd = flag("withHwnd", true);
+            ole = flag("ole", false);
+          }
           pending_system_drags_.push(PendingSystemDrag{
-              std::move(result), source,
-              std::get_if<flutter::EncodableMap>(call.arguments()) != nullptr});
+              std::move(result), source, report_hwnd, ole});
           ::PostMessageW(self, kMsgDragOutToSystem, 0, 0);
           return;
         }
@@ -779,8 +831,37 @@ bool FlutterWindow::OnCreate() {
         // חלון Dart בלי כותרת המערכת, כמו החלון הראשי (P1f).
         if (call.method_name() == "makeFrameless") {
           const HWND hwnd = HwndArgument(call.arguments());
-          result->Success(flutter::EncodableValue(
-              hwnd != nullptr && InstallFramelessViewFrame(hwnd)));
+          const char* failure =
+              hwnd ? InstallFramelessViewFrame(hwnd) : "no_hwnd";
+          flutter::EncodableMap out;
+          if (!failure) out = FrameState(hwnd);
+          out[flutter::EncodableValue("applied")] =
+              flutter::EncodableValue(failure == nullptr);
+          if (failure) {
+            out[flutter::EncodableValue("reason")] =
+                flutter::EncodableValue(std::string(failure));
+          }
+          result->Success(flutter::EncodableValue(out));
+          return;
+        }
+
+        // מצב המסגרת לדוח: של חלון Dart (#6970), ובלי hwnd של הראשי (#7011).
+        if (call.method_name() == "frameState") {
+          HWND target = nullptr;
+          const auto* args =
+              std::get_if<flutter::EncodableMap>(call.arguments());
+          if (args &&
+              args->find(flutter::EncodableValue("hwnd")) != args->end()) {
+            const HWND hwnd = HwndArgument(call.arguments());
+            if (::GetWindowThreadProcessId(hwnd, nullptr) ==
+                    ::GetCurrentThreadId() &&
+                IsDartHostWindow(hwnd)) {
+              target = hwnd;
+            }
+          } else if (::IsWindowVisible(GetHandle())) {
+            target = GetHandle();
+          }
+          result->Success(flutter::EncodableValue(FrameState(target)));
           return;
         }
 
@@ -789,6 +870,7 @@ bool FlutterWindow::OnCreate() {
         if (call.method_name() == "raiseSelf") {
           const HWND self = GetHandle();
           if (self && !RestoreClosedWindow()) {
+            if (::IsIconic(self)) ::ShowWindow(self, SW_RESTORE);
             ::BringWindowToTop(self);
             ::SetForegroundWindow(self);
           }
@@ -1114,7 +1196,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     // אותו נימוק כמו למעלה: `noexcept`, ובפנים לולאה מודאלית של המערכת.
     bool replied = false;
     try {
-      const auto drag = drag_preview::DragWithSystem();
+      const auto drag = pending.ole ? drag_preview::DragWithOle()
+                                    : drag_preview::DragWithSystem();
       if (pending.result) {
         replied = true;
         // חלון המקור עלול להיהרס במהלך הלולאה המודאלית.

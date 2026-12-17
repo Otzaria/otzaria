@@ -2,7 +2,7 @@
 # One-off creation of a local (self-signed) macOS code-signing identity for Otzaria,
 # as a PKCS#12 file for MACOS_SIGNING_P12_BASE64 / MACOS_SIGNING_P12_PASSWORD.
 # Works on any machine with OpenSSL; the Keychain import happens in CI on the
-# macOS runner (temporary keychain, see docs/security/key-management.md).
+# macOS runner in a temporary keychain.
 #
 # usage: new_macos_identity.sh --out DIR (--test | --production --password-file FILE) [--years 3]
 #

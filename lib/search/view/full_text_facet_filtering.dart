@@ -10,6 +10,7 @@ import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/external_search_summary.dart';
+import 'package:otzaria/search/models/search_query_snapshot.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
@@ -260,6 +261,30 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
     return _extraRoots;
   }
 
+  /// תיקיית "הערות אישיות" בעץ. נשארת גלויה גם בספירה 0 כשהיא הסינון
+  /// הפעיל — אחרת אין דרך לבטל אותו מהעץ.
+  List<SearchTreeExtraCategory>? _personalNotesCategory(
+    BuildContext context,
+    SearchState search,
+    PersonalNotesSearchCount? count,
+  ) {
+    final selected = search.currentFacets.contains(
+      FacetHelper.personalNotesFacet,
+    );
+    final total =
+        count != null && identical(count.snapshot, search.executedQuery)
+        ? count.total
+        : 0;
+    if (total == 0 && !selected) return null;
+    return [
+      SearchTreeExtraCategory(
+        title: context.settingsText('הערות אישיות'),
+        facet: FacetHelper.personalNotesFacet,
+        count: total,
+      ),
+    ];
+  }
+
   Widget _buildFacetTree() {
     return BlocBuilder<LibraryBloc, LibraryState>(
       buildWhen: LibraryState.catalogChanged,
@@ -283,6 +308,7 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
               p.currentFacets != c.currentFacets ||
               p.isCounting != c.isCounting ||
               p.facetCountsPending != c.facetCountsPending ||
+              !identical(p.executedQuery, c.executedQuery) ||
               (p.isLoading && p.results.isEmpty) !=
                   (c.isLoading && c.results.isEmpty) ||
               _filterQuery.text != _treeFilterQuery,
@@ -337,25 +363,36 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
                   buildWhen: (p, c) =>
                       p.externalResultsFirst != c.externalResultsFirst,
                   builder: (context, settingsState) {
-                    return SearchNavigationTree(
-                      library: library,
-                      facetCounts: counts,
-                      selectedFacets: searchState.currentFacets,
-                      expansion: _expansionState,
-                      filterQuery: _filterQuery.text,
-                      isLoading: searchState.isLoading,
-                      hasResults: searchState.results.isNotEmpty,
-                      onSetFacet: (facet) => _setFacet(context, facet),
-                      onToggleFacet: (facet) =>
-                          _handleFacetToggle(context, facet),
-                      onToggleExpand: (path, isExpanded) => setState(() {
-                        _expansionState[path] = !isExpanded;
-                      }),
-                      onClearAll: () => _clearAllScope(context),
-                      extraRootCategories: extraRoots,
-                      extraCategoriesFirst: settingsState.externalResultsFirst,
-                      rootHeaderAction: _buildDimensionFilterButton(),
-                      scopeFacets: searchState.searchScopeFacets,
+                    return ValueListenableBuilder<PersonalNotesSearchCount?>(
+                      valueListenable: widget.tab.personalNotesCount,
+                      builder: (context, notesCount, _) {
+                        final notes = _personalNotesCategory(
+                          context,
+                          searchState,
+                          notesCount,
+                        );
+                        return SearchNavigationTree(
+                          library: library,
+                          facetCounts: counts,
+                          selectedFacets: searchState.currentFacets,
+                          expansion: _expansionState,
+                          filterQuery: _filterQuery.text,
+                          isLoading: searchState.isLoading,
+                          hasResults: searchState.results.isNotEmpty,
+                          onSetFacet: (facet) => _setFacet(context, facet),
+                          onToggleFacet: (facet) =>
+                              _handleFacetToggle(context, facet),
+                          onToggleExpand: (path, isExpanded) => setState(() {
+                            _expansionState[path] = !isExpanded;
+                          }),
+                          onClearAll: () => _clearAllScope(context),
+                          extraRootCategories: [...?notes, ...extraRoots],
+                          extraCategoriesFirst:
+                              settingsState.externalResultsFirst,
+                          rootHeaderAction: _buildDimensionFilterButton(),
+                          scopeFacets: searchState.searchScopeFacets,
+                        );
+                      },
                     );
                   },
                 );

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -14,12 +15,44 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 import 'package:otzaria/workspaces/workspace_repository.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('כשל בניקוי מדווח אחרי שמחיקת השולחן נשמרה', (tester) async {
+    final keys = AppWindowKeys(id: const AppWindowId('workspace-delete'));
+    final deleted = Workspace(name: 'א', tabs: const []);
+    final kept = Workspace(name: 'ב', tabs: const []);
+    final repository = _FakeWorkspaceRepository(
+      workspaces: [deleted, kept],
+      activeWorkspaceId: kept.id,
+    );
+    final bloc = WorkspaceBloc(
+      repository: repository,
+      deleteCleanup: _FailingDeleteCleanup(),
+      windowKeys: keys,
+    )..add(LoadWorkspaces());
+    addTearDown(bloc.close);
+    await tester.pumpWidget(
+      MaterialApp(navigatorKey: keys.navigator, home: const SizedBox()),
+    );
+    await tester.pump();
+
+    bloc.add(RemoveWorkspace(deleted.id, targetWorkspaceId: kept.id));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect((await repository.loadWorkspaces()).$1, [kept]);
+    expect(bloc.state.workspaces, [kept]);
+    expect(find.text(NotesMessages.workspaceCleanupFailed), findsOneWidget);
+    expect(find.text(NotesMessages.workspaceDeleted), findsNothing);
+    UiSnack.hide(window: keys);
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   testWidgets('אזהרת שולחן נשארת בחלון המקור אחרי מעבר פוקוס', (tester) async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
@@ -500,4 +533,13 @@ class _FakeWorkspaceRepository extends WorkspaceRepository {
   Future<void> saveActiveWorkspaceId(String? id) async {
     _activeWorkspaceId = id;
   }
+}
+
+class _FailingDeleteCleanup extends WorkspaceDeleteCleanup {
+  @override
+  Future<void> run({
+    required String deletedId,
+    required String? targetId,
+    String? legacyName,
+  }) async => throw StateError('cleanup store unavailable');
 }

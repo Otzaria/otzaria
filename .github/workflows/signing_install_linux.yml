@@ -251,11 +251,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - name: Build, run the C test-suite and the self-test, make the tarball
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
+          sudo bash "$GITHUB_WORKSPACE/tool/ci/apt_get_update.sh" -qq
           sudo apt-get install -y -qq libgtk-3-dev xvfb xauth >/dev/null
+          (cd tool/verify && dart pub get && dart compile exe otzaria_verify.dart -o "$RUNNER_TEMP/otzaria_verify")
+          export OTZARIA_VERIFY_BIN="$RUNNER_TEMP/otzaria_verify"
+          export OTZARIA_SIGNED_FIXTURES="$GITHUB_WORKSPACE/test/update/signature/fixtures/release"
           cd tool/download_assistant/linux
           make test
           make
@@ -287,6 +291,9 @@ jobs:
     name: What an Actions artifact does to modes and symlinks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Make a tree like linux-build (the "raw" artifact)
         run: |
@@ -296,12 +303,15 @@ jobs:
           echo data >"$RUNNER_TEMP/raw/lib/libfoo.so.1"; ln -s libfoo.so.1 "$RUNNER_TEMP/raw/lib/libfoo.so"
           (cd "$RUNNER_TEMP/raw" && find . -printf '%p %m %y %l\n' | sort) | tee "$RUNNER_TEMP/raw.before"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: raw_probe
         with:
           name: raw-probe
           path: ${{ runner.temp }}/raw/*
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: raw-probe
+          artifact-ids: ${{ steps.raw_probe.outputs.artifact-id }}
+          github-token: ${{ github.token }}
+          digest-mismatch: error
           path: ${{ runner.temp }}/raw-back
       - name: Report what survived (the raw artifact is internal; consumers must not rely on modes)
         run: |

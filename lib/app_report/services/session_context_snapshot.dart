@@ -5,11 +5,13 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:otzaria/app_report/services/index_report_snapshot.dart';
+import 'package:otzaria/app_report/services/recent_book_opens.dart';
 import 'package:otzaria/app_report/services/unclean_exit_detector.dart';
 import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
 import 'package:otzaria/core/diagnostics/memory_trend.dart';
 import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/data/repository/book_title_search_diagnostics.dart';
 import 'package:otzaria/search/active_lexical_searches.dart';
 import 'package:path/path.dart' as p;
 
@@ -50,13 +52,13 @@ class SessionContextSnapshot {
   Future<Map<String, dynamic>?> previousFor(SessionLock? session) async {
     if (session == null) return null;
     final snapshot = await previous;
-    if (snapshot == null) return null;
-    final savedAt = DateTime.tryParse('${snapshot['savedAt']}');
+    final savedAt = DateTime.tryParse('${snapshot?['savedAt']}');
     final matches =
-        snapshot['pid'] == session.pid &&
+        snapshot?['pid'] == session.pid &&
         savedAt != null &&
         !savedAt.isBefore(session.startedAt);
-    return matches ? snapshot : null;
+    if (session.developmentBuild != true) return matches ? snapshot : null;
+    return {if (matches) ...?snapshot, 'developmentBuild': true};
   }
 
   /// מתחיל לשמור. פעם אחת לתהליך.
@@ -131,6 +133,8 @@ class SessionContextSnapshot {
     return {
       'context': context,
       'searches': ActiveLexicalSearches.instance.collect(),
+      'recentBookOpens': RecentBookOpens.instance.collect(),
+      'bookTitleSearch': BookTitleSearchDiagnostics.instance.collect(),
       'indexing': collectIndexReportSnapshot(includeActiveElapsed: false),
       'accessibility': {'semanticsEnabled': semanticsEnabled},
       'memoryTrend': MemoryTrend.instance.toJson(),

@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -15,6 +18,42 @@ import '../../test_helpers/memory_cache_provider.dart';
 Future<void> _tick() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  test(
+    'a reindex check waits for an in-flight reopen before using compatibility',
+    () async {
+      final library = Library(categories: [])
+        ..books.add(TextBook(id: 1, title: 'ספר'));
+      final old = _Engine()..closeGate = Completer<void>();
+      late TantivyDataProvider provider;
+      provider =
+          TantivyDataProvider.forTesting(
+              Future.value(old),
+              createEngine: () async {
+                provider.indexCompatibility = null;
+                return _Engine();
+              },
+            )
+            ..indexCompatibility = const IndexCompatibility(
+              compatible: false,
+              status: 'rebuild_required',
+              requiredSchemaVersion: 2,
+              engineVersion: 'test',
+              metadataPath: '',
+            );
+      addTearDown(provider.dispose);
+      final reopening = provider.reopenIndex(force: true);
+      await old.closeEntered.future;
+
+      final needsReset = IndexingRepository(provider)
+          .requiresManualReindex(library);
+      await _tick();
+      old.closeGate!.complete();
+      await reopening;
+
+      expect(await needsReset, isFalse);
+    },
+  );
+
   test(
     'a diagnostics snapshot never opens or waits for a cold index',
     () async {
@@ -313,7 +352,7 @@ void main() {
           opens++;
           return replacement;
         },
-      );
+      )..deleteRetryDelays = const [];
       await IOOverrides.runWithIOOverrides(
         () =>
             expectLater(provider.clear(), throwsA(isA<FileSystemException>())),
@@ -322,27 +361,129 @@ void main() {
 
       expect(opens, 0);
       await expectLater(provider.engine, throwsStateError);
+      expect(provider.requiresManualReindex, isTrue);
       await provider.clear();
       expect(opens, 1);
+      expect(provider.requiresManualReindex, isFalse);
       expect(await provider.engine, same(replacement));
       await provider.dispose();
     },
   );
+
+  group('clear() מול קבצי אינדקס נעולים', () {
+    late Directory root;
+    late Directory index;
+
+    setUp(() async {
+      root = await Directory.systemTemp.createTemp('writer_clear_');
+      index = await Directory('${root.path}/index').create();
+      await File('${index.path}/segment.bin').writeAsString('x');
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+      await Settings.setValue(SettingsRepository.keyIndexPath, index.path);
+      await Settings.setValue(
+        SettingsRepository.keyLibraryPath,
+        '${root.path}/books',
+      );
+      AppPaths.debugOverrideDataRootPath('${root.path}/data');
+    });
+
+    tearDown(() async {
+      AppPaths.debugOverrideDataRootPath(null);
+      await Settings.clearCache();
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+
+    test('נעילה זמנית נפתרת בניסיון חוזר והמנוע נפתח מחדש', () async {
+      var opens = 0;
+      final replacement = _Engine();
+      final provider = TantivyDataProvider.forTesting(
+        Future.value(_Engine()),
+        createEngine: () async {
+          opens++;
+          return replacement;
+        },
+      )..deleteRetryDelays = const [Duration.zero, Duration.zero];
+      final locked = _LockedIndex(index.path, failedDeletes: 2);
+      await IOOverrides.runWithIOOverrides(provider.clear, locked);
+
+      expect(locked.deleteAttempts, 3);
+      expect(await index.exists(), isFalse);
+      expect(opens, 1);
+      expect(await provider.engine, same(replacement));
+      await provider.dispose();
+    });
+
+    test('נעילה קבועה מזיזה את התיקייה הצידה ואינה מכשילה את האיפוס', () async {
+      var opens = 0;
+      final provider = TantivyDataProvider.forTesting(
+        Future.value(_Engine()),
+        createEngine: () async {
+          opens++;
+          return _Engine();
+        },
+      )..deleteRetryDelays = const [Duration.zero];
+      final locked = _LockedIndex(index.path, renameWorks: true);
+      await IOOverrides.runWithIOOverrides(provider.clear, locked);
+
+      expect(locked.deleteAttempts, 2);
+      expect(await index.exists(), isFalse);
+      expect(opens, 1);
+      await provider.dispose();
+    });
+
+    test('פתיחה שנכשלה אחרי מחיקה משאירה אפשרות לנסות שוב', () async {
+      final library = Library(categories: [])
+        ..books.add(TextBook(id: 1, title: 'ספר'));
+      var opens = 0;
+      final replacement = _Engine();
+      final provider = TantivyDataProvider.forTesting(
+        Future.value(_Engine()),
+        createEngine: () async {
+          if (++opens == 1) throw StateError('open failed');
+          return replacement;
+        },
+      );
+      addTearDown(provider.dispose);
+      final repository = IndexingRepository(provider);
+
+      await expectLater(provider.clear(), throwsStateError);
+      expect(await index.exists(), isFalse);
+      expect(await repository.requiresManualReindex(library), isTrue);
+      expect(opens, 1);
+      await provider.clear();
+      expect(await repository.requiresManualReindex(library), isFalse);
+      expect(await provider.engine, same(replacement));
+    });
+  });
 }
 
 final class _LockedIndex extends IOOverrides {
-  _LockedIndex(this.path);
+  _LockedIndex(
+    this.path, {
+    this.failedDeletes = 1 << 30,
+    this.renameWorks = false,
+  });
   final String path;
+
+  /// האם הזזת התיקייה הצידה מצליחה למרות הנעילה.
+  final bool renameWorks;
+
+  /// כמה מחיקות ראשונות נכשלות לפני שהנעילה משתחררת.
+  final int failedDeletes;
+  int deleteAttempts = 0;
 
   @override
   Directory createDirectory(String directoryPath) {
     final directory = super.createDirectory(directoryPath);
-    return directoryPath == path ? _LockedDirectory(directory) : directory;
+    return directoryPath == path
+        ? _LockedDirectory(this, directory)
+        : directory;
   }
 }
 
 class _LockedDirectory implements Directory {
-  _LockedDirectory(this.inner);
+  _LockedDirectory(this.locks, this.inner);
+  final _LockedIndex locks;
   final Directory inner;
 
   @override
@@ -355,8 +496,17 @@ class _LockedDirectory implements Directory {
   Future<bool> exists() => inner.exists();
 
   @override
-  Future<Directory> delete({bool recursive = false}) =>
-      Future.error(FileSystemException('index locked', path));
+  Future<Directory> delete({bool recursive = false}) {
+    if (++locks.deleteAttempts <= locks.failedDeletes) {
+      return Future.error(FileSystemException('index locked', path));
+    }
+    return inner.delete(recursive: recursive).then((_) => this);
+  }
+
+  @override
+  Future<Directory> rename(String newPath) => locks.renameWorks
+      ? inner.rename(newPath)
+      : Future.error(FileSystemException('index locked', path));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();

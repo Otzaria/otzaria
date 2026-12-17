@@ -1,7 +1,5 @@
-// Regression tests for the bugs found by the security audit of openpgp.dart
-// (docs/security/openpgp-audit.md, section "Findings"). Every test builds a cryptographically
-// VALID key / signature with the test forge and violates exactly ONE rule, so a rejection
-// proves the rule and not broken mathematics. Each test failed against the pre-audit code.
+// Each test changes one validation condition on an otherwise valid test key or signature,
+// so rejection checks that condition rather than an unrelated cryptographic failure.
 import 'dart:convert';
 import 'dart:typed_data';
 

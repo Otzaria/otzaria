@@ -42,6 +42,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
+import 'package:otzaria/plugins/bridge/plugin_bridge_handler.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -97,8 +98,14 @@ import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
+
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/link.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/dst_days.dart';
@@ -157,6 +164,22 @@ class _StubCalendarCubit extends Mock implements CalendarCubit {
 }
 
 class _MockWorkspaceBloc extends Mock implements WorkspaceBloc {}
+
+class _RecordingUrlLauncher extends UrlLauncherPlatform {
+  final launched = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched.add(url);
+    return true;
+  }
+}
 
 class _MockSearchRepository extends Mock implements SearchRepository {}
 
@@ -246,6 +269,7 @@ class _RecordingReaderCoordinator extends BookOpenCoordinator {
     OpenedTab tab, {
     bool insertAdjacent = false,
     bool navigateToPositionIfReused = false,
+    bool reuseOnlyAtSameLocation = false,
     bool matchBookOnly = false,
     bool inSidePane = false,
     bool navigate = true,
@@ -291,6 +315,26 @@ class _StubPluginRegistryRepository extends PluginRegistryRepository {
     String valueJson,
   ) async {
     kv['$namespace/$key'] = valueJson;
+  }
+
+  @override
+  Future<void> updateKVStringList(
+    String pluginId,
+    String namespace,
+    String key,
+    String item, {
+    required bool include,
+  }) async {
+    final storageKey = '$namespace/$key';
+    final items = (jsonDecode(kv[storageKey] ?? '[]') as List)
+        .whereType<String>()
+        .toSet();
+    if (include) {
+      items.add(item);
+    } else {
+      items.remove(item);
+    }
+    kv[storageKey] = jsonEncode(items.toList());
   }
 
   @override
@@ -403,8 +447,11 @@ PluginBridgeDependencies _buildNetworkDeps({TabsBloc? tabsBloc}) {
     bookOpenCoordinator: _MockBookOpenCoordinator(),
     themePayloadBuilder: () => <String, dynamic>{},
     showConfirmDialog: ({required title, required content}) async => true,
-    showWarningDialog:
-        ({required title, required content, required subtitle}) async => true,
+    showWarningDialog: ({
+      required title,
+      required content,
+      required subtitle,
+    }) async => true,
   );
 }
 
@@ -486,9 +533,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
       );
@@ -505,9 +554,11 @@ Future<void> main() async {
 
       calendarCubit.currentState = state;
 
-      final response =
-          await adapter.execute('calendar', 'getJewishDate', {})
-              as Map<String, dynamic>;
+      final response = await adapter.execute(
+        'calendar',
+        'getJewishDate',
+        {},
+      ) as Map<String, dynamic>;
 
       expect(response['year'], jewishCalendar.getJewishYear());
       expect(response['month'], jewishCalendar.getJewishMonth());
@@ -546,9 +597,11 @@ Future<void> main() async {
         );
         calendarCubit.currentState = state;
 
-        final response =
-            await adapter.execute('calendar', 'getJewishDate', {})
-                as Map<String, dynamic>;
+        final response = await adapter.execute(
+          'calendar',
+          'getJewishDate',
+          {},
+        ) as Map<String, dynamic>;
 
         expect(response['dafYomi'], {'masechet': 'סנהדרין', 'daf': 47});
       },
@@ -558,9 +611,11 @@ Future<void> main() async {
       final state = _buildCalendarState(DateTime(1900, 1, 1), inIsrael: true);
       calendarCubit.currentState = state;
 
-      final response =
-          await adapter.execute('calendar', 'getJewishDate', {})
-              as Map<String, dynamic>;
+      final response = await adapter.execute(
+        'calendar',
+        'getJewishDate',
+        {},
+      ) as Map<String, dynamic>;
 
       expect(response['dafYomi'], isNull);
     });
@@ -578,9 +633,8 @@ Future<void> main() async {
             );
         Future<Object?> parashaAt(DateTime date) async =>
             (await adapter.execute('calendar', 'getJewishDate', {
-                  'date': date.toIso8601String(),
-                })
-                as Map<String, dynamic>)['parasha'];
+              'date': date.toIso8601String(),
+            }) as Map<String, dynamic>)['parasha'];
         expect(await parashaAt(atHour(day, 12)), expected);
         expect(await parashaAt(atHour(day, 0, 30)), expected);
       },
@@ -597,9 +651,11 @@ Future<void> main() async {
 
       calendarCubit.currentState = state;
 
-      final response =
-          await adapter.execute('calendar', 'getJewishDate', {})
-              as Map<String, dynamic>;
+      final response = await adapter.execute(
+        'calendar',
+        'getJewishDate',
+        {},
+      ) as Map<String, dynamic>;
       final holidays = (response['holidays'] as List<dynamic>)
           .cast<Map<String, String>>();
 
@@ -617,7 +673,14 @@ Future<void> main() async {
     test('rejects incomplete location coordinates', () async {
       await expectLater(
         adapter.execute('calendar', 'getDailyTimes', {'lat': 31.7784}),
-        throwsA(isA<Exception>()),
+        throwsA(
+          predicate(
+            (e) =>
+                e.toString().contains('error.invalid_params') &&
+                e.toString().contains('Both lat and lng'),
+            'message contains error.invalid_params + Both lat and lng',
+          ),
+        ),
       );
     });
 
@@ -736,14 +799,12 @@ Future<void> main() async {
         '/library',
       );
 
-      final result =
-          await adapter.execute('settings', 'getMany', {
-                'keys': [
-                  SettingsRepository.keyFontSize,
-                  SettingsRepository.keyLibraryPath,
-                ],
-              })
-              as Map;
+      final result = await adapter.execute('settings', 'getMany', {
+        'keys': [
+          SettingsRepository.keyFontSize,
+          SettingsRepository.keyLibraryPath,
+        ],
+      }) as Map;
 
       expect(result[SettingsRepository.keyFontSize], 22);
       expect(result.containsKey(SettingsRepository.keyLibraryPath), isFalse);
@@ -771,12 +832,10 @@ Future<void> main() async {
     });
 
     test('כתיבה, stat, listDir וקריאה — סבב שלם', () async {
-      final written =
-          await adapter.execute('fs', 'writeFile', {
-                'path': 'cache/a.json',
-                'content': '{"a":1}',
-              })
-              as Map;
+      final written = await adapter.execute('fs', 'writeFile', {
+        'path': 'cache/a.json',
+        'content': '{"a":1}',
+      }) as Map;
       expect(written['size'], 7);
       expect(written['quotaBytes'], isPositive);
 
@@ -789,9 +848,9 @@ Future<void> main() async {
           await adapter.execute('fs', 'listDir', {'path': 'cache'}) as Map;
       expect((listed['entries'] as List).single['name'], 'a.json');
 
-      final read =
-          await adapter.execute('fs', 'readFile', {'path': 'cache/a.json'})
-              as Map;
+      final read = await adapter.execute('fs', 'readFile', {
+        'path': 'cache/a.json',
+      }) as Map;
       expect(read['content'], '{"a":1}');
     });
 
@@ -802,12 +861,10 @@ Future<void> main() async {
         'content': base64Encode(bytes),
         'encoding': 'base64',
       });
-      final read =
-          await adapter.execute('fs', 'readFile', {
-                'path': 'bin/blob',
-                'encoding': 'base64',
-              })
-              as Map;
+      final read = await adapter.execute('fs', 'readFile', {
+        'path': 'bin/blob',
+        'encoding': 'base64',
+      }) as Map;
       expect(base64Decode(read['content'] as String), bytes);
     });
 
@@ -919,9 +976,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: pluginRegistryRepository,
       );
@@ -951,9 +1010,11 @@ Future<void> main() async {
           ),
         ];
 
-        final response =
-            await adapter.execute('app', 'getGrantedPermissions', {})
-                as Map<String, dynamic>;
+        final response = await adapter.execute(
+          'app',
+          'getGrantedPermissions',
+          {},
+        ) as Map<String, dynamic>;
 
         // הרשאות הבסיס מצטרפות אוטומטית; notes.write שנשללה אינה מופיעה.
         expect(
@@ -1059,9 +1120,11 @@ Future<void> main() async {
       test('מחזיר מחובר כשיש רשת ואין מצב מנותק', () async {
         useService(offline: false, reachable: true);
 
-        final response =
-            await adapter.execute('app', 'getConnectivity', {})
-                as Map<String, Object?>;
+        final response = await adapter.execute(
+          'app',
+          'getConnectivity',
+          {},
+        ) as Map<String, Object?>;
 
         expect(response, {
           'isOfflineMode': false,
@@ -1073,9 +1136,11 @@ Future<void> main() async {
       test('מחזיר מנותק כשאין רשת', () async {
         useService(offline: false, reachable: false);
 
-        final response =
-            await adapter.execute('app', 'getConnectivity', {})
-                as Map<String, Object?>;
+        final response = await adapter.execute(
+          'app',
+          'getConnectivity',
+          {},
+        ) as Map<String, Object?>;
 
         expect(response['isOnline'], isFalse);
         expect(response['isOfflineMode'], isFalse);
@@ -1084,9 +1149,11 @@ Future<void> main() async {
       test('מצב מנותק בהגדרות גובר על רשת זמינה', () async {
         useService(offline: true, reachable: true);
 
-        final response =
-            await adapter.execute('app', 'getConnectivity', {})
-                as Map<String, Object?>;
+        final response = await adapter.execute(
+          'app',
+          'getConnectivity',
+          {},
+        ) as Map<String, Object?>;
 
         expect(response['isOfflineMode'], isTrue);
         expect(response['isOnline'], isFalse);
@@ -1116,15 +1183,15 @@ Future<void> main() async {
           networkProbe: () async => reachable,
         );
 
-        final first =
-            await adapter.execute('app', 'getConnectivity', {})
-                as Map<String, Object?>;
+        final first = await adapter.execute(
+          'app',
+          'getConnectivity',
+          {},
+        ) as Map<String, Object?>;
         reachable = true;
-        final refreshed =
-            await adapter.execute('app', 'getConnectivity', {
-                  'forceRefresh': true,
-                })
-                as Map<String, Object?>;
+        final refreshed = await adapter.execute('app', 'getConnectivity', {
+          'forceRefresh': true,
+        }) as Map<String, Object?>;
 
         expect(first['isOnline'], isFalse);
         expect(refreshed['isOnline'], isTrue);
@@ -1188,9 +1255,11 @@ Future<void> main() async {
               prompts.add(content);
               return false;
             },
-            showWarningDialog:
-                ({required title, required content, required subtitle}) async =>
-                    true,
+            showWarningDialog: ({
+              required title,
+              required content,
+              required subtitle,
+            }) async => true,
           ),
           pluginRepository: _StubPluginRegistryRepository(),
         );
@@ -1226,9 +1295,11 @@ Future<void> main() async {
               prompts.add(content);
               return false;
             },
-            showWarningDialog:
-                ({required title, required content, required subtitle}) async =>
-                    true,
+            showWarningDialog: ({
+              required title,
+              required content,
+              required subtitle,
+            }) async => true,
           ),
           pluginRepository: _StubPluginRegistryRepository(),
         );
@@ -1241,6 +1312,159 @@ Future<void> main() async {
         expect(prompts.single, contains('zayit://search?q=abc'));
       },
     );
+
+    group('app.openUrl — "אל תשאל שוב"', () {
+      late _StubPluginRegistryRepository repo;
+      late _RecordingUrlLauncher launcher;
+      late List<String> prompts;
+      late ({bool confirmed, bool remember}) answer;
+
+      setUp(() {
+        repo = _StubPluginRegistryRepository();
+        prompts = [];
+        answer = (confirmed: true, remember: true);
+        final previous = UrlLauncherPlatform.instance;
+        launcher = _RecordingUrlLauncher();
+        UrlLauncherPlatform.instance = launcher;
+        addTearDown(() => UrlLauncherPlatform.instance = previous);
+      });
+
+      PluginBridgeAdapter buildAdapter({
+        String instanceId = PluginInstanceIds.defaultForeground,
+      }) => PluginBridgeAdapter(
+        _buildInstalledPlugin(permissions: const ['app.open_url']),
+        dependencies: PluginBridgeDependencies(
+          historyBloc: _MockHistoryBloc(),
+          tabsBloc: _StubTabsBloc(),
+          navigationBloc: _MockNavigationBloc(),
+          calendarCubit: _StubCalendarCubit(
+            _buildCalendarState(DateTime(2026, 1, 1), inIsrael: true),
+          ),
+          workspaceBloc: _MockWorkspaceBloc(),
+          searchRepository: _MockSearchRepository(),
+          personalNotesRepository: _MockPersonalNotesRepository(),
+          bookOpenCoordinator: _MockBookOpenCoordinator(),
+          themePayloadBuilder: () => <String, dynamic>{},
+          showConfirmDialog: ({required title, required content}) async =>
+              fail('expected the rememberable dialog'),
+          showRememberableConfirmDialog:
+              ({
+                required title,
+                required content,
+                required rememberLabel,
+              }) async {
+                prompts.add(rememberLabel);
+                return answer;
+              },
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
+        ),
+        pluginRepository: repo,
+        instanceId: instanceId,
+      );
+
+      Future<Object?> open(String url) =>
+          buildAdapter().execute('app', 'openUrl', {'url': url});
+
+      test('אישור עם סימון פותח, ובפעם הבאה פותח בלי לשאול', () async {
+        expect(await open('zayit://search?q=a'), isTrue);
+        expect(prompts.single, contains('zayit'));
+
+        expect(await open('zayit://search?q=b'), isTrue);
+        expect(prompts, hasLength(1));
+        expect(launcher.launched, [
+          'zayit://search?q=a',
+          'zayit://search?q=b',
+        ]);
+      });
+
+      test('אמון ביעד אחד אינו חל על אתר אחר', () async {
+        await open('zayit://search?q=a');
+        await open('https://a.example.org/x');
+        answer = (confirmed: false, remember: false);
+
+        expect(await open('https://b.example.org/x'), isFalse);
+        expect(await open('http://a.example.org/x'), isFalse);
+        expect(prompts, hasLength(4));
+        expect(launcher.launched, [
+          'zayit://search?q=a',
+          'https://a.example.org/x',
+        ]);
+      });
+
+      test('אישור בלי סימון, או סירוב עם סימון, אינם נשמרים', () async {
+        answer = (confirmed: true, remember: false);
+        expect(await open('zayit://search?q=a'), isTrue);
+        answer = (confirmed: false, remember: true);
+        expect(await open('zayit://search?q=a'), isFalse);
+        answer = (confirmed: false, remember: false);
+        expect(await open('zayit://search?q=a'), isFalse);
+
+        expect(prompts, hasLength(3));
+        expect(launcher.launched, ['zayit://search?q=a']);
+      });
+
+      test('אחרי ביטול האמון שואל שוב', () async {
+        await open('zayit://search?q=a');
+        await PluginTrustedLinkTargets(repo).revoke('test.plugin', 'zayit:');
+
+        await open('zayit://search?q=b');
+        expect(prompts, hasLength(2));
+      });
+
+      test('אמון נשמר לפי origin של IPv6 ומשמש גם מופע רקע', () async {
+        expect(await open('https://[::1]:8443/one'), isTrue);
+        answer = (confirmed: false, remember: false);
+        final background = buildAdapter(
+          instanceId: PluginInstanceIds.background,
+        );
+        Future<Object?> openInBackground(String url) =>
+            background.execute('app', 'openUrl', {'url': url});
+
+        expect(await openInBackground('https://[::1]:8443/two'), isTrue);
+        expect(await openInBackground('https://[::1]/two'), isFalse);
+        expect(await openInBackground('https://[::2]:8443/two'), isFalse);
+        await PluginTrustedLinkTargets(repo).revoke(
+          'test.plugin',
+          'https://[::1]:8443',
+        );
+        expect(await openInBackground('https://[::1]:8443/three'), isFalse);
+      });
+
+      test('targetOf: סכמה לאפליקציה, סכמה ואתר לדף', () {
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('zayit://x/y?q=1')),
+          'zayit:',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(
+            Uri.parse('https://Sub.Example.org:8443/p?q=1'),
+          ),
+          'https://sub.example.org:8443',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https://a.org:443/p')),
+          'https://a.org',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(
+            Uri.parse('https://user@[2001:DB8::1]:8443/p?q=1'),
+          ),
+          'https://[2001:db8::1]:8443',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https://[::1]:443/p')),
+          'https://[::1]',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https:empty')),
+          isNull,
+        );
+      });
+    });
 
     test('app.openUrl דוחה סכמה לא מאושרת', () async {
       await expectLater(
@@ -1261,9 +1485,11 @@ Future<void> main() async {
           currentTabIndex: 0,
         );
 
-        final response =
-            await adapter.execute('reader', 'getCurrentRef', {})
-                as Map<String, dynamic>;
+        final response = await adapter.execute(
+          'reader',
+          'getCurrentRef',
+          {},
+        ) as Map<String, dynamic>;
 
         expect(response['currentBook'], 'מסילת ישרים');
         expect(response['currentBookId'], 'מסילת ישרים');
@@ -1284,9 +1510,11 @@ Future<void> main() async {
           currentTabIndex: 0,
         );
 
-        final response =
-            await adapter.execute('reader', 'getCurrentRef', {})
-                as Map<String, dynamic>;
+        final response = await adapter.execute(
+          'reader',
+          'getCurrentRef',
+          {},
+        ) as Map<String, dynamic>;
 
         expect(response['currentBook'], 'מסילת ישרים');
         expect(response['currentBookId'], 'מסילת ישרים');
@@ -1307,9 +1535,11 @@ Future<void> main() async {
           currentTabIndex: 0,
         );
 
-        final response =
-            await adapter.execute('reader', 'getCurrentRef', {})
-                as Map<String, dynamic>;
+        final response = await adapter.execute(
+          'reader',
+          'getCurrentRef',
+          {},
+        ) as Map<String, dynamic>;
 
         expect(response['currentBook'], 'בראשית');
         expect(response['currentBookId'], 'בראשית');
@@ -1321,9 +1551,11 @@ Future<void> main() async {
     test('reader.getCurrentRef returns null when no tab is active', () async {
       tabsBloc.currentState = TabsState.initial();
 
-      final response =
-          await adapter.execute('reader', 'getCurrentRef', {})
-              as Map<String, dynamic>;
+      final response = await adapter.execute(
+        'reader',
+        'getCurrentRef',
+        {},
+      ) as Map<String, dynamic>;
 
       expect(response['currentBook'], isNull);
       expect(response['currentBookId'], isNull);
@@ -1391,9 +1623,11 @@ Future<void> main() async {
       );
       tabsBloc.currentState = TabsState(tabs: [currentTab], currentTabIndex: 0);
 
-      final data =
-          await adapter.execute('reader', 'getSelection', {})
-              as Map<String, dynamic>;
+      final data = await adapter.execute(
+        'reader',
+        'getSelection',
+        {},
+      ) as Map<String, dynamic>;
 
       expect(data['schemaVersion'], 1);
       expect(data['renderedSelectedText'], 'אני');
@@ -1423,9 +1657,11 @@ Future<void> main() async {
       );
       tabsBloc.currentState = TabsState(tabs: [currentTab], currentTabIndex: 0);
 
-      final data =
-          await adapter.execute('reader', 'getSelection', {})
-              as Map<String, dynamic>;
+      final data = await adapter.execute(
+        'reader',
+        'getSelection',
+        {},
+      ) as Map<String, dynamic>;
 
       expect(data['text'], lines.take(limit).join('\n'));
     });
@@ -1472,15 +1708,13 @@ Future<void> main() async {
       );
       tabsBloc.currentState = TabsState(tabs: [currentTab], currentTabIndex: 0);
 
-      final data =
-          await adapter.execute('reader', 'findTextOccurrences', {
-                'bookId': 'ספר בדיקה',
-                'sectionIndex': 1,
-                'query': 'שאני',
-                'normalize': {'profile': 'strict'},
-                'limit': 1,
-              })
-              as Map<String, dynamic>;
+      final data = await adapter.execute('reader', 'findTextOccurrences', {
+        'bookId': 'ספר בדיקה',
+        'sectionIndex': 1,
+        'query': 'שאני',
+        'normalize': {'profile': 'strict'},
+        'limit': 1,
+      }) as Map<String, dynamic>;
 
       expect(data['schemaVersion'], 1);
       expect(data['totalCount'], 2);
@@ -1510,15 +1744,13 @@ Future<void> main() async {
       );
       tabsBloc.currentState = TabsState(tabs: [currentTab], currentTabIndex: 0);
 
-      final data =
-          await adapter.execute('reader', 'getSectionTextMap', {
-                'bookId': 'ספר מפה',
-                'sectionIndex': 1,
-                'layer': 'both',
-                'includeWords': true,
-                'includeSourceMap': true,
-              })
-              as Map<String, dynamic>;
+      final data = await adapter.execute('reader', 'getSectionTextMap', {
+        'bookId': 'ספר מפה',
+        'sectionIndex': 1,
+        'layer': 'both',
+        'includeWords': true,
+        'includeSourceMap': true,
+      }) as Map<String, dynamic>;
 
       expect(data['schemaVersion'], 1);
       expect(data['sourceText'], 'בְּרֵאשִׁית ברא');
@@ -1551,9 +1783,11 @@ Future<void> main() async {
           bookOpenCoordinator: mockCoordinator,
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
           resolveReference: resolveReference,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
@@ -1627,9 +1861,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
           resolveReference: resolveReference,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
@@ -1666,9 +1902,9 @@ Future<void> main() async {
         ],
       );
 
-      final result =
-          await adapter.execute('library', 'resolveRef', {'ref': 'פסחים לד'})
-              as List<dynamic>;
+      final result = await adapter.execute('library', 'resolveRef', {
+        'ref': 'פסחים לד',
+      }) as List<dynamic>;
 
       expect(result, hasLength(1));
       final hit = result.single as Map<String, dynamic>;
@@ -1697,9 +1933,9 @@ Future<void> main() async {
         ],
       );
 
-      final result =
-          await adapter.execute('library', 'resolveRef', {'ref': 'הערות'})
-              as List<dynamic>;
+      final result = await adapter.execute('library', 'resolveRef', {
+        'ref': 'הערות',
+      }) as List<dynamic>;
 
       final hit = result.single as Map<String, dynamic>;
       expect(hit['id'], isNull);
@@ -1725,9 +1961,9 @@ Future<void> main() async {
         ],
       );
 
-      final result =
-          await adapter.execute('library', 'resolveRef', {'ref': 'פסחים לד'})
-              as List<dynamic>;
+      final result = await adapter.execute('library', 'resolveRef', {
+        'ref': 'פסחים לד',
+      }) as List<dynamic>;
 
       final hit = result.single as Map<String, dynamic>;
       expect(hit['id'], 42);
@@ -1742,9 +1978,9 @@ Future<void> main() async {
         ],
       );
 
-      final result =
-          await adapter.execute('library', 'resolveRef', {'ref': 'ספר סרוק ג'})
-              as List<dynamic>;
+      final result = await adapter.execute('library', 'resolveRef', {
+        'ref': 'ספר סרוק ג',
+      }) as List<dynamic>;
 
       final hit = result.single as Map<String, dynamic>;
       expect(hit['id'], isNull);
@@ -1786,12 +2022,10 @@ Future<void> main() async {
         ],
       );
 
-      final result =
-          await adapter.execute('library', 'resolveRef', {
-                'ref': 'פסחים לד',
-                'limit': 2,
-              })
-              as List<dynamic>;
+      final result = await adapter.execute('library', 'resolveRef', {
+        'ref': 'פסחים לד',
+        'limit': 2,
+      }) as List<dynamic>;
 
       expect(result, hasLength(2));
     });
@@ -1817,9 +2051,9 @@ Future<void> main() async {
       );
 
       final hit =
-          (await adapter.execute('library', 'resolveRef', {'ref': 'ספר א'})
-                      as List<dynamic>)
-                  .single
+          (await adapter.execute('library', 'resolveRef', {
+                'ref': 'ספר א',
+              }) as List<dynamic>).single
               as Map<String, dynamic>;
       expect(hit['id'], 42);
       expect(hit['bookUid'], 'db:lib-a:42');
@@ -1842,9 +2076,9 @@ Future<void> main() async {
         );
 
         final hit =
-            (await adapter.execute('library', 'resolveRef', {'ref': 'ספר א'})
-                        as List<dynamic>)
-                    .single
+            (await adapter.execute('library', 'resolveRef', {
+                  'ref': 'ספר א',
+                }) as List<dynamic>).single
                 as Map<String, dynamic>;
         expect(hit['id'], isNull);
         expect(hit['bookUid'], isNull);
@@ -1873,9 +2107,11 @@ Future<void> main() async {
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => {},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
       ),
       pluginRepository: _StubPluginRegistryRepository(),
     );
@@ -1987,9 +2223,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
       );
@@ -2015,9 +2253,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
           bookProtectionResolver: (book) async => book.title == 'ספר-txt'
               ? const BookProtection(level: 1)
               : BookProtection.none,
@@ -2058,9 +2298,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
           bookProtectionResolver: (book) async => switch (book.title) {
             'ספר-txt' => const BookProtection(level: 1),
             'מפרש מוגן' => const BookProtection(level: 2),
@@ -2071,15 +2313,17 @@ Future<void> main() async {
       );
       addTearDown(protectedAdapter.dispose);
 
-      final result =
-          await protectedAdapter.execute('library', 'getBookProtections', {
-                'items': [
-                  {'bookId': 'ספר-txt'},
-                  {'bookId': 'ספר-docx'},
-                  {'title': 'מפרש מוגן', 'categoryId': 12},
-                ],
-              })
-              as List;
+      final result = await protectedAdapter.execute(
+        'library',
+        'getBookProtections',
+        {
+          'items': [
+            {'bookId': 'ספר-txt'},
+            {'bookId': 'ספר-docx'},
+            {'title': 'מפרש מוגן', 'categoryId': 12},
+          ],
+        },
+      ) as List;
 
       expect(result[0], {
         'level': 1,
@@ -2170,13 +2414,15 @@ Future<void> main() async {
           }),
           raw,
         );
-        final display =
-            await boundAdapter.execute('library', 'getBookContent', {
-                  ...identity,
-                  'limit': 5000,
-                  'textReaderDisplay': true,
-                })
-                as String;
+        final display = await boundAdapter.execute(
+          'library',
+          'getBookContent',
+          {
+            ...identity,
+            'limit': 5000,
+            'textReaderDisplay': true,
+          },
+        ) as String;
         expect(display.split('\n'), hasLength(3));
         expect(display.split('\n')[1], 'שלום');
         expect(display.split('\n')[2], 'דף ב');
@@ -2185,25 +2431,26 @@ Future<void> main() async {
         for (var offset = 0; offset < display.length; offset += 3) {
           fragments.add(
             await boundAdapter.execute('library', 'getBookContent', {
-                  ...identity,
-                  'offset': offset,
-                  'limit': 3,
-                  'textReaderDisplay': true,
-                })
-                as String,
+              ...identity,
+              'offset': offset,
+              'limit': 3,
+              'textReaderDisplay': true,
+            }) as String,
           );
         }
         expect(fragments.join(), display);
         tab.bloc.emit(
           (tab.bloc.state as TextBookLoaded).copyWith(removeNikud: false),
         );
-        final vocalized =
-            await boundAdapter.execute('library', 'getBookContent', {
-                  ...identity,
-                  'limit': 5000,
-                  'textReaderDisplay': true,
-                })
-                as String;
+        final vocalized = await boundAdapter.execute(
+          'library',
+          'getBookContent',
+          {
+            ...identity,
+            'limit': 5000,
+            'textReaderDisplay': true,
+          },
+        ) as String;
         expect(vocalized, contains('שָׁלוֹם'));
         expect(vocalized.split('\n'), hasLength(3));
       },
@@ -2300,9 +2547,14 @@ Future<void> main() async {
     );
 
     test('זורק כש-bookId חסר', () async {
-      expect(
-        () => adapter.execute('library', 'getBookContent', const {}),
-        throwsA(isA<Exception>()),
+      await expectLater(
+        adapter.execute('library', 'getBookContent', const {}),
+        throwsA(
+          predicate(
+            (e) => e.toString().contains('error.not_found'),
+            'message contains error.not_found',
+          ),
+        ),
       );
     });
 
@@ -2493,9 +2745,11 @@ Future<void> main() async {
             themePayloadBuilder: () => <String, dynamic>{},
             showConfirmDialog: ({required title, required content}) async =>
                 true,
-            showWarningDialog:
-                ({required title, required content, required subtitle}) async =>
-                    true,
+            showWarningDialog: ({
+              required title,
+              required content,
+              required subtitle,
+            }) async => true,
             bookProtectionResolver:
                 checkProtection ?? ((_) async => BookProtection.none),
             textBookRepository: textBooks,
@@ -2537,18 +2791,16 @@ Future<void> main() async {
         int offset = 0,
         int limit = 1000,
         PluginBridgeAdapter? adapter,
-      }) async =>
-          (await (adapter ?? bookAdapter).execute(
-                'library',
-                'getBookContent',
-                {
-                  'bookId': book.title,
-                  'offset': offset,
-                  'limit': limit,
-                  'rawDivineNames': true,
-                },
-              ))
-              as String;
+      }) async => (await (adapter ?? bookAdapter).execute(
+        'library',
+        'getBookContent',
+        {
+          'bookId': book.title,
+          'offset': offset,
+          'limit': limit,
+          'rawDivineNames': true,
+        },
+      )) as String;
 
       test('ספרים אחרים אינם דוחקים טעינה פעילה של אותו ספר', () async {
         final gate = Completer<void>();
@@ -2929,9 +3181,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
       );
@@ -2956,22 +3210,36 @@ Future<void> main() async {
     });
 
     test('קלט שאינו מערך או גדול מדי — נדחה', () async {
-      expect(
-        () => adapter.execute('library', 'resolveCategoryPaths', const {
+      await expectLater(
+        adapter.execute('library', 'resolveCategoryPaths', const {
           'ids': 'not-a-list',
         }),
-        throwsA(isA<Exception>()),
+        throwsA(
+          predicate(
+            (e) =>
+                e.toString().contains('error.invalid_params') &&
+                e.toString().contains('ids must be an array'),
+            'message contains error.invalid_params + ids must be an array',
+          ),
+        ),
       );
-      expect(
-        () => adapter.execute('library', 'resolveCategoryPaths', {
+      await expectLater(
+        adapter.execute('library', 'resolveCategoryPaths', {
           'ids': List<int>.filled(20001, 1),
         }),
-        throwsA(isA<Exception>()),
+        throwsA(
+          predicate(
+            (e) =>
+                e.toString().contains('error.invalid_params') &&
+                e.toString().contains('ids must be an array'),
+            'message contains error.invalid_params + ids must be an array',
+          ),
+        ),
       );
     });
   });
 
-  group('PluginBridgeAdapter.library.getTree', () {
+  group('PluginBridgeAdapter.library.getTree / getBooksPage', () {
     late PluginBridgeAdapter adapter;
 
     setUp(() {
@@ -3027,18 +3295,22 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
       );
     });
 
     test('מחזיר את העץ המלא עם קטגוריות מקוננות וספרים', () async {
-      final result =
-          await adapter.execute('library', 'getTree', const {})
-              as Map<String, dynamic>;
+      final result = await adapter.execute(
+        'library',
+        'getTree',
+        const {},
+      ) as Map<String, dynamic>;
 
       expect(result['title'], 'ספריית אוצריא');
       expect(result['path'], '/');
@@ -3067,11 +3339,9 @@ Future<void> main() async {
     });
 
     test('path מצמצם את העץ לתת-קטגוריה', () async {
-      final result =
-          await adapter.execute('library', 'getTree', const {
-                'path': '/תנך/ראשונים',
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getTree', const {
+        'path': '/תנך/ראשונים',
+      }) as Map<String, dynamic>;
 
       expect(result['title'], 'ראשונים');
       final books = result['books'] as List<dynamic>;
@@ -3087,17 +3357,173 @@ Future<void> main() async {
     });
 
     test('includeBooks=false משמיט את רשימות הספרים', () async {
-      final result =
-          await adapter.execute('library', 'getTree', const {
-                'includeBooks': false,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getTree', const {
+        'includeBooks': false,
+      }) as Map<String, dynamic>;
 
       expect(result.containsKey('books'), isFalse);
       final tanach =
           (result['categories'] as List<dynamic>).first as Map<String, dynamic>;
       expect(tanach.containsKey('books'), isFalse);
       expect(tanach['title'], 'תנך');
+    });
+
+    Future<Map<String, dynamic>> page(Map<String, dynamic> args) async =>
+        await adapter.execute('library', 'getBooksPage', args)
+            as Map<String, dynamic>;
+
+    PdfBook personal(int id) => PdfBook(
+      id: id,
+      title: 'רשי',
+      path: '/tmp/$id.pdf',
+      source: BookSource.user,
+    );
+
+    test('סינון לפי מקור בכל מדף, גם כששמות הספרים זהים', () async {
+      final library = await DataRepository.instance.library;
+      final parent = library.subCategories.single;
+      parent.books.add(personal(1));
+      parent.subCategories.single.books
+        ..add(TextBook(title: 'רשי', source: BookSource.attached('other')))
+        ..add(personal(2));
+
+      const args = {'source': 'user', 'limit': 1};
+      final first = await page(args);
+      final book = (first['books'] as List).single as Map;
+      expect(book['source'], 'user');
+      expect(book['type'], 'pdf');
+      expect(book['bookUid'], 'uid:1');
+      expect(book['categoryPath'], '/תנך');
+      expect(first['nextCursor'], isA<String>());
+
+      final next = {...args, 'cursor': first['nextCursor']};
+      final last = await page(next);
+      expect(await page(next), last);
+      final other = (last['books'] as List).single as Map;
+      expect(other['bookUid'], 'uid:2');
+      expect(other['categoryPath'], '/תנך/ראשונים');
+      expect(last['nextCursor'], isNull);
+    });
+
+    test('19,296 ספרי PDF אישיים בתיקייה אחת, בלי דילוג או כפילות', () async {
+      final library = await DataRepository.instance.library;
+      library.subCategories.single.books
+        ..clear()
+        ..addAll(List.generate(19296, personal));
+      String? cursor;
+      var count = 0;
+      var pages = 0;
+      do {
+        final result = await page({
+          'source': 'user',
+          'limit': 500,
+          'cursor': cursor,
+        });
+        final books = result['books'] as List;
+        expect(books.length, inInclusiveRange(1, 500));
+        for (final book in books.cast<Map>()) {
+          expect(book['id'], count++);
+        }
+        cursor = result['nextCursor'] as String?;
+        expect(++pages, lessThanOrEqualTo(39));
+      } while (cursor != null);
+      expect(count, 19296);
+      expect(pages, 39);
+    });
+
+    test('מגבלת הבתים שומרת את הספר הבא למנה הבאה', () async {
+      final library = await DataRepository.instance.library;
+      final author = List.filled(70000, 'א').join();
+      library.books.addAll([
+        personal(1)..author = author,
+        personal(2)..author = author,
+      ]);
+      final first = await page({'source': 'user'});
+      expect(utf8.encode(jsonEncode(first)).length, lessThan(256 * 1024));
+      expect(((first['books'] as List).single as Map)['id'], 1);
+      final last = await page({
+        'source': 'user',
+        'cursor': first['nextCursor'],
+      });
+      expect(((last['books'] as List).single as Map)['id'], 2);
+      expect(last['nextCursor'], isNull);
+
+      library.books.first.author = '$author$author';
+      await expectLater(
+        page({'source': 'user'}),
+        throwsA(
+          predicate((e) => e.toString().contains('error.payload_too_large')),
+        ),
+      );
+    });
+
+    test('מקור ריק, פרמטרים שגויים וסמן מקטלוג או ממקור אחר', () async {
+      expect(await page({'source': 'user'}), {'books': [], 'nextCursor': null});
+      final first = await page({'limit': 1});
+      final book = (first['books'] as List).single as Map;
+      expect(book['author'], 'משה רבנו');
+      expect(book['topics'], 'תורה');
+      final cursor = first['nextCursor'] as String;
+      final invalid = throwsA(
+        predicate((e) => e.toString().contains('error.invalid_params')),
+      );
+      for (final args in <Map<String, dynamic>>[
+        for (final value in [0, -1, 501, 1.5, '2']) {'limit': value},
+        {'source': 'personal'},
+        {'cursor': 1},
+        {'cursor': 'bad'},
+        {'cursor': '${cursor}0'},
+        {'cursor': cursor, 'source': 'user'},
+      ]) {
+        await expectLater(page(args), invalid);
+      }
+      final old = await DataRepository.instance.library;
+      DataRepository.instance.library = Future.value(
+        Library(categories: old.subCategories),
+      );
+      await expectLater(page({'cursor': cursor}), invalid);
+    });
+
+    test('החלפת הקטלוג בזמן הטעינה פוסלת את המנה הישנה', () async {
+      final repository = DataRepository.instance;
+      final oldLibrary = await repository.library;
+      final oldLoad = Completer<Library>();
+      repository.library = oldLoad.future;
+      final pending = page({});
+
+      repository.library = Future.value(Library(categories: []));
+      oldLoad.complete(oldLibrary);
+
+      await expectLater(
+        pending,
+        throwsA(
+          predicate((e) => e.toString().contains('error.invalid_params')),
+        ),
+      );
+      expect(await page({}), {'books': [], 'nextCursor': null});
+    });
+
+    test('ביטול הרשאה בזמן ההמתנה מונע מסירה של המנה', () async {
+      final gate = Completer<void>();
+      final registry = _StubPluginRegistryRepository()
+        ..permissionGrant = true
+        ..permissionGate = gate;
+      final handler = PluginBridgeHandler(
+        adapter.plugin,
+        adapter: adapter,
+        registry: registry,
+      );
+      final pending = handler.handleRpcForTesting([
+        {
+          'method': 'library.getBooksPage',
+          'payload': {'source': 'user'},
+        },
+      ]);
+      PluginRegistryRepository.revokePendingFileAccess(adapter.plugin.pluginId);
+      gate.complete();
+      final response = await pending as Map;
+      expect(response['success'], isFalse);
+      expect(response['error']['code'], 'error.permission_denied');
     });
   });
 
@@ -3128,9 +3554,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: pluginRegistryRepository,
       );
@@ -3259,9 +3687,11 @@ Future<void> main() async {
             themePayloadBuilder: () => <String, dynamic>{},
             showConfirmDialog: ({required title, required content}) async =>
                 true,
-            showWarningDialog:
-                ({required title, required content, required subtitle}) async =>
-                    true,
+            showWarningDialog: ({
+              required title,
+              required content,
+              required subtitle,
+            }) async => true,
           ),
           pluginRepository: pluginRegistryRepository,
         );
@@ -3311,9 +3741,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: pluginRegistryRepository,
         networkFetchService: fetchService,
@@ -3592,11 +4024,13 @@ Future<void> main() async {
         '__streamId': 'network_cancel_1',
       }, eventSink: (topic, payload) async {});
       await requestStarted.future;
-      final cancellation =
-          await adapter.execute('network', 'fetchStream', const {
-                '__cancelStreamId': 'network_cancel_1',
-              })
-              as Map<String, dynamic>;
+      final cancellation = await adapter.execute(
+        'network',
+        'fetchStream',
+        const {
+          '__cancelStreamId': 'network_cancel_1',
+        },
+      ) as Map<String, dynamic>;
       final result = await execution as Map<String, dynamic>;
 
       expect(cancellation['cancelled'], isTrue);
@@ -3622,11 +4056,13 @@ Future<void> main() async {
         '__streamId': 'network_pending_cancel_1',
       }, eventSink: (topic, payload) async {});
       await Future<void>.delayed(Duration.zero);
-      final cancellation =
-          await adapter.execute('network', 'fetchStream', const {
-                '__cancelStreamId': 'network_pending_cancel_1',
-              })
-              as Map<String, dynamic>;
+      final cancellation = await adapter.execute(
+        'network',
+        'fetchStream',
+        const {
+          '__cancelStreamId': 'network_pending_cancel_1',
+        },
+      ) as Map<String, dynamic>;
       gate.complete();
       final result = await execution as Map<String, dynamic>;
 
@@ -3733,9 +4169,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
           pickFolder: pickFolder,
         ),
         pluginRepository: registry,
@@ -3935,12 +4373,10 @@ Future<void> main() async {
       await adapter.execute('ui', 'pickFolder', {});
 
       final destPath = p.join(tempDir.path, 'books.zip');
-      final res =
-          await adapter.execute('network', 'download', {
-                'url': downloadUrl,
-                'destPath': destPath,
-              })
-              as Map;
+      final res = await adapter.execute('network', 'download', {
+        'url': downloadUrl,
+        'destPath': destPath,
+      }) as Map;
 
       expect(res['path'], destPath);
       expect(File(destPath).readAsBytesSync(), [7, 8, 9]);
@@ -4098,9 +4534,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
           pickFile: pickFile,
           pickSaveLocation: pickSaveLocation,
         ),
@@ -4168,9 +4606,9 @@ Future<void> main() async {
         // reload: רישום הזיכרון של השרת אבד, אך ה-grant נשמר ב-KV.
         await fileServer.close();
 
-        final resolved =
-            await adapter.execute('fs', 'resolveFileUrl', {'token': token})
-                as Map;
+        final resolved = await adapter.execute('fs', 'resolveFileUrl', {
+          'token': token,
+        }) as Map;
         expect(resolved['token'], token);
         expect(resolved['name'], 'notes.txt');
         expect(await fetch(resolved['url'] as String), 'שלום עולם');
@@ -4295,9 +4733,9 @@ Future<void> main() async {
         pickFile: ({allowedExtensions, title}) async => file.path,
       );
 
-      final res =
-          await adapter.execute('fs', 'pickUserFile', {'access': 'readwrite'})
-              as Map;
+      final res = await adapter.execute('fs', 'pickUserFile', {
+        'access': 'readwrite',
+      }) as Map;
 
       expect(res['access'], 'readwrite');
       expect((grants()[res['token']] as Map)['access'], 'readwrite');
@@ -4355,22 +4793,18 @@ Future<void> main() async {
             },
       );
 
-      final ticket =
-          await adapter.execute('fs', 'beginBinaryWrite', {
-                'purpose': 'user-file',
-                'expectedSize': 5,
-              })
-              as Map;
+      final ticket = await adapter.execute('fs', 'beginBinaryWrite', {
+        'purpose': 'user-file',
+        'expectedSize': 5,
+      }) as Map;
       expect(ticket['maxBytes'], isA<int>());
       expect(await upload(ticket['uploadUrl'] as String, 'DOCX1'), 204);
 
-      final res =
-          await adapter.execute('fs', 'commitUserFileWrite', {
-                'writeToken': ticket['writeToken'],
-                'suggestedName': 'חידושים',
-                'extension': 'docx',
-              })
-              as Map;
+      final res = await adapter.execute('fs', 'commitUserFileWrite', {
+        'writeToken': ticket['writeToken'],
+        'suggestedName': 'חידושים',
+        'extension': 'docx',
+      }) as Map;
 
       expect(res['cancelled'], isFalse);
       expect(res['name'], 'חידושים.docx');
@@ -4378,9 +4812,9 @@ Future<void> main() async {
       expect(File(target).readAsStringSync(), 'DOCX1');
       // ה-token שחוזר ניתן לכתיבה, וגם משמש לקריאה.
       expect((grants()[res['token']] as Map)['access'], 'readwrite');
-      final resolved =
-          await adapter.execute('fs', 'resolveFileUrl', {'token': res['token']})
-              as Map;
+      final resolved = await adapter.execute('fs', 'resolveFileUrl', {
+        'token': res['token'],
+      }) as Map;
       expect(await fetch(resolved['url'] as String), 'DOCX1');
       // ה-session שוחרר וה-temp נמחק. בלי האסרשן הזאת שמירה מוצלחת יכולה
       // להדליף העלאה שנשארת committing לנצח — ואחרי שתיים התוסף חוסם את עצמו.
@@ -4440,9 +4874,11 @@ Future<void> main() async {
         final target = p.join(tempDir.path, 'proxy.py');
         final adapter = buildAdapter(
           pickFile: ({allowedExtensions, title}) async => null,
-          pickSaveLocation:
-              ({required suggestedName, allowedExtensions, title}) async =>
-                  target,
+          pickSaveLocation: ({
+            required suggestedName,
+            allowedExtensions,
+            title,
+          }) async => target,
         );
         final ticket =
             await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
@@ -4464,11 +4900,9 @@ Future<void> main() async {
         final adapter = buildAdapter(
           pickFile: ({allowedExtensions, title}) async => file.path,
         );
-        final picked =
-            await adapter.execute('fs', 'pickUserFile', {
-                  'access': 'readwrite',
-                })
-                as Map;
+        final picked = await adapter.execute('fs', 'pickUserFile', {
+          'access': 'readwrite',
+        }) as Map;
         final ticket =
             await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
         await upload(ticket['uploadUrl'] as String, 'MZ');
@@ -4497,18 +4931,16 @@ Future<void> main() async {
             },
       );
 
-      final picked =
-          await adapter.execute('fs', 'pickUserFile', {'access': 'readwrite'})
-              as Map;
+      final picked = await adapter.execute('fs', 'pickUserFile', {
+        'access': 'readwrite',
+      }) as Map;
       final ticket = await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
       await upload(ticket['uploadUrl'] as String, 'גרסה שנייה');
 
-      final res =
-          await adapter.execute('fs', 'commitUserFileWrite', {
-                'writeToken': ticket['writeToken'],
-                'targetToken': picked['token'],
-              })
-              as Map;
+      final res = await adapter.execute('fs', 'commitUserFileWrite', {
+        'writeToken': ticket['writeToken'],
+        'targetToken': picked['token'],
+      }) as Map;
 
       expect(res['cancelled'], isFalse);
       expect(res['token'], picked['token']);
@@ -4563,11 +4995,9 @@ Future<void> main() async {
       );
 
       // קריאה ממשיכה לעבוד.
-      final resolved =
-          await adapter.execute('fs', 'resolveFileUrl', {
-                'token': 'legacytoken',
-              })
-              as Map;
+      final resolved = await adapter.execute('fs', 'resolveFileUrl', {
+        'token': 'legacytoken',
+      }) as Map;
       expect(await fetch(resolved['url'] as String), 'מקורי');
 
       // כתיבה אליו נדחית, כי grant ישן אינו יכול להיות readwrite.
@@ -4592,20 +5022,21 @@ Future<void> main() async {
     test('ביטול „שמור בשם” אינו כותב קובץ ואינו יוצר grant', () async {
       final adapter = buildAdapter(
         pickFile: ({allowedExtensions, title}) async => null,
-        pickSaveLocation:
-            ({required suggestedName, allowedExtensions, title}) async => null,
+        pickSaveLocation: ({
+          required suggestedName,
+          allowedExtensions,
+          title,
+        }) async => null,
       );
 
       final ticket = await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
       await upload(ticket['uploadUrl'] as String, 'DOCX');
 
-      final res =
-          await adapter.execute('fs', 'commitUserFileWrite', {
-                'writeToken': ticket['writeToken'],
-                'suggestedName': 'מסמך',
-                'extension': 'docx',
-              })
-              as Map;
+      final res = await adapter.execute('fs', 'commitUserFileWrite', {
+        'writeToken': ticket['writeToken'],
+        'suggestedName': 'מסמך',
+        'extension': 'docx',
+      }) as Map;
 
       expect(res['cancelled'], isTrue);
       expect(registry.kv['_internal/user_file_grants'], isNull);
@@ -4691,9 +5122,11 @@ Future<void> main() async {
       final target = p.join(tempDir.path, 'once.docx');
       final adapter = buildAdapter(
         pickFile: ({allowedExtensions, title}) async => null,
-        pickSaveLocation:
-            ({required suggestedName, allowedExtensions, title}) async =>
-                target,
+        pickSaveLocation: ({
+          required suggestedName,
+          allowedExtensions,
+          title,
+        }) async => target,
       );
 
       final ticket = await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
@@ -4762,9 +5195,9 @@ Future<void> main() async {
         final adapter = buildAdapter(
           pickFile: ({allowedExtensions, title}) async => file.path,
         );
-        final picked =
-            await adapter.execute('fs', 'pickUserFile', {'access': 'readwrite'})
-                as Map;
+        final picked = await adapter.execute('fs', 'pickUserFile', {
+          'access': 'readwrite',
+        }) as Map;
         final ticket =
             await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
         await upload(ticket['uploadUrl'] as String, 'גרסה חדשה');
@@ -4850,9 +5283,11 @@ Future<void> main() async {
         ..writeAsStringSync('התוכן שאסור לאבד');
       final adapter = buildAdapter(
         pickFile: ({allowedExtensions, title}) async => null,
-        pickSaveLocation:
-            ({required suggestedName, allowedExtensions, title}) async =>
-                targetDir.path,
+        pickSaveLocation: ({
+          required suggestedName,
+          allowedExtensions,
+          title,
+        }) async => targetDir.path,
       );
 
       final ticket = await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
@@ -4879,8 +5314,11 @@ Future<void> main() async {
     test('ביטול „שמור בשם” מוחק את קובץ ההעלאה', () async {
       final adapter = buildAdapter(
         pickFile: ({allowedExtensions, title}) async => null,
-        pickSaveLocation:
-            ({required suggestedName, allowedExtensions, title}) async => null,
+        pickSaveLocation: ({
+          required suggestedName,
+          allowedExtensions,
+          title,
+        }) async => null,
       );
 
       final ticket = await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
@@ -4934,9 +5372,9 @@ Future<void> main() async {
         pickFile: ({allowedExtensions, title}) async => file.path,
       );
 
-      final picked =
-          await adapter.execute('fs', 'pickUserFile', {'access': 'readwrite'})
-              as Map;
+      final picked = await adapter.execute('fs', 'pickUserFile', {
+        'access': 'readwrite',
+      }) as Map;
       file.deleteSync();
 
       final ticket = await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
@@ -5646,7 +6084,14 @@ Future<void> main() async {
             'label': 'פתח',
             'newTab': true,
           }),
-          throwsA(isA<Exception>()),
+          throwsA(
+            predicate(
+              (e) =>
+                  e.toString().contains('error.invalid_params') &&
+                  e.toString().contains('openPlugin'),
+              'message contains error.invalid_params + openPlugin',
+            ),
+          ),
         );
         expect(ContextMenuRegistry.instance.getAll(), isEmpty);
       });
@@ -5822,9 +6267,11 @@ Future<void> main() async {
           bookOpenCoordinator: readerCoordinator ?? mockCoordinator,
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
       );
@@ -5868,29 +6315,27 @@ Future<void> main() async {
         );
 
         final chunks = <Map<String, dynamic>>[];
-        final completion =
-            await adapter.execute(
-                  'search',
-                  'query',
-                  {
-                    'query': 'בראשית',
-                    'mode': 'advanced',
-                    'distance': 3,
-                    'proximityScope': 'sameParagraph',
-                    'order': 'catalogue',
-                    'grouping': 'sameSection',
-                    'wordMatchMode': 'mostWords',
-                    'limit': 10,
-                    'offset': 5,
-                    'includeBookCounts': true,
-                    '__streamId': 'test_search_1',
-                  },
-                  eventSink: (topic, payload) async {
-                    expect(topic, '__otzaria.search.query.chunk');
-                    chunks.add(payload['chunk'] as Map<String, dynamic>);
-                  },
-                )
-                as Map<String, dynamic>;
+        final completion = await adapter.execute(
+          'search',
+          'query',
+          {
+            'query': 'בראשית',
+            'mode': 'advanced',
+            'distance': 3,
+            'proximityScope': 'sameParagraph',
+            'order': 'catalogue',
+            'grouping': 'sameSection',
+            'wordMatchMode': 'mostWords',
+            'limit': 10,
+            'offset': 5,
+            'includeBookCounts': true,
+            '__streamId': 'test_search_1',
+          },
+          eventSink: (topic, payload) async {
+            expect(topic, '__otzaria.search.query.chunk');
+            chunks.add(payload['chunk'] as Map<String, dynamic>);
+          },
+        ) as Map<String, dynamic>;
 
         expect(stub.captured!['limit'], 10);
         expect(stub.captured!['offset'], 5);
@@ -6201,11 +6646,9 @@ Future<void> main() async {
           await Future<void>.delayed(Duration.zero);
         }
 
-        final cancellation =
-            await adapter.execute('search', 'query', {
-                  '__cancelStreamId': 'cancel_search_1',
-                })
-                as Map<String, dynamic>;
+        final cancellation = await adapter.execute('search', 'query', {
+          '__cancelStreamId': 'cancel_search_1',
+        }) as Map<String, dynamic>;
         final completion = await search as Map<String, dynamic>;
 
         expect(cancellation['cancelled'], isTrue);
@@ -6218,9 +6661,11 @@ Future<void> main() async {
     test('search.getOptions מחזיר את הערכים החוקיים', () async {
       final adapter = buildAdapter(books: [TextBook(id: 10, title: 'בראשית')]);
 
-      final options =
-          await adapter.execute('search', 'getOptions', {})
-              as Map<String, dynamic>;
+      final options = await adapter.execute(
+        'search',
+        'getOptions',
+        {},
+      ) as Map<String, dynamic>;
 
       expect(options['modes'], containsAll(['exact', 'advanced', 'fuzzy']));
       expect(options['eras'], contains('ראשונים'));
@@ -6252,9 +6697,9 @@ Future<void> main() async {
     test('library.getBookMetadata תומך בחיפוש לפי id בלבד', () async {
       final adapter = buildAdapter(books: [TextBook(id: 42, title: 'שמות')]);
 
-      final result =
-          await adapter.execute('library', 'getBookMetadata', {'id': 42})
-              as Map;
+      final result = await adapter.execute('library', 'getBookMetadata', {
+        'id': 42,
+      }) as Map;
 
       expect(result['bookId'], 'שמות');
       expect(result['id'], 42);
@@ -6299,11 +6744,9 @@ Future<void> main() async {
       () async {
         final adapter = buildAdapter(books: [TextBook(id: 42, title: 'שמות')]);
 
-        final result =
-            await adapter.execute('library', 'getBookMetadata', {
-                  'bookId': 'שמות',
-                })
-                as Map;
+        final result = await adapter.execute('library', 'getBookMetadata', {
+          'bookId': 'שמות',
+        }) as Map;
 
         expect(result['bookId'], 'שמות');
         expect(result['id'], 42);
@@ -6315,14 +6758,12 @@ Future<void> main() async {
         books: [TextBook(id: 42, title: 'שמות', categoryPath: 'תנך, תורה')],
       );
 
-      final result =
-          await adapter.execute('library', 'resolveBooks', {
-                'items': [
-                  {'id': 42, 'source': 'library'},
-                  {'id': 999, 'source': 'library'},
-                ],
-              })
-              as List;
+      final result = await adapter.execute('library', 'resolveBooks', {
+        'items': [
+          {'id': 42, 'source': 'library'},
+          {'id': 999, 'source': 'library'},
+        ],
+      }) as List;
 
       expect(result.first, containsPair('categoryPath', '/תנך/תורה'));
       expect(result.last, isNull);
@@ -6756,9 +7197,11 @@ Future<void> main() async {
         currentTabIndex: 0,
       );
 
-      final result =
-          await adapter.execute('reader', 'getCurrentState', {})
-              as Map<String, dynamic>;
+      final result = await adapter.execute(
+        'reader',
+        'getCurrentState',
+        {},
+      ) as Map<String, dynamic>;
 
       final openTabs = result['openTabs'] as List;
       final textEntry = openTabs[0] as Map;
@@ -6784,9 +7227,11 @@ Future<void> main() async {
 
       final adapter = buildAdapter(books: [], tabs: [tab], currentTabIndex: 0);
 
-      final result =
-          await adapter.execute('reader', 'getCurrentRef', {})
-              as Map<String, dynamic>;
+      final result = await adapter.execute(
+        'reader',
+        'getCurrentRef',
+        {},
+      ) as Map<String, dynamic>;
 
       expect(result['currentId'], 77);
       expect(result['currentType'], 'pdf');
@@ -6822,21 +7267,17 @@ Future<void> main() async {
         final pdf = PdfBook(id: 2, title: 'ספר', path: '/tmp/d.pdf');
         final adapter = buildAdapter(books: [text, pdf]);
 
-        final resultPdf =
-            await adapter.execute('library', 'getBookMetadata', {
-                  'bookId': 'ספר',
-                  'type': 'pdf',
-                })
-                as Map;
+        final resultPdf = await adapter.execute('library', 'getBookMetadata', {
+          'bookId': 'ספר',
+          'type': 'pdf',
+        }) as Map;
         expect(resultPdf['id'], 2);
         expect(resultPdf['type'], 'pdf');
 
-        final resultText =
-            await adapter.execute('library', 'getBookMetadata', {
-                  'bookId': 'ספר',
-                  'type': 'text',
-                })
-                as Map;
+        final resultText = await adapter.execute('library', 'getBookMetadata', {
+          'bookId': 'ספר',
+          'type': 'text',
+        }) as Map;
         expect(resultText['id'], 1);
         expect(resultText['type'], 'text');
       },
@@ -6873,9 +7314,11 @@ Future<void> main() async {
         currentTabIndex: 0,
       );
 
-      final result =
-          await adapter.execute('reader', 'getCurrentState', {})
-              as Map<String, dynamic>;
+      final result = await adapter.execute(
+        'reader',
+        'getCurrentState',
+        {},
+      ) as Map<String, dynamic>;
 
       final openTabs = result['openTabs'] as List;
       expect(openTabs[0]['id'], isNull);
@@ -6907,9 +7350,9 @@ Future<void> main() async {
         ];
       final adapter = buildAdapter(books: const [], searchRepository: stub);
 
-      final results =
-          await adapter.execute('search', 'fullText', {'query': 'שורה'})
-              as List;
+      final results = await adapter.execute('search', 'fullText', {
+        'query': 'שורה',
+      }) as List;
 
       expect(
         [for (final result in results) (result as Map)['textStatus']],
@@ -6952,11 +7395,9 @@ Future<void> main() async {
         },
       );
       addTearDown(adapter.dispose);
-      final results =
-          await adapter.execute('search', 'fullText', {
-                'query': 'קטע',
-              })
-              as List;
+      final results = await adapter.execute('search', 'fullText', {
+        'query': 'קטע',
+      }) as List;
       expect(results[0]['text'], 'קטע מהספר');
       expect(results[0].containsKey('error'), isFalse);
       expect(results[1]['text'], '');
@@ -6992,9 +7433,11 @@ Future<void> main() async {
                 required initialEmail,
                 required emailRequired,
               }) => onSenderConfirm(initialEmail),
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
       );
     }
 
@@ -7382,7 +7825,12 @@ Future<void> main() async {
 
       await expectLater(
         adapter.execute('feedback', 'report', {'details': 'משהו'}),
-        throwsA(isA<Exception>()),
+        throwsA(
+          predicate(
+            (e) => e.toString().contains('offline'),
+            'message contains offline',
+          ),
+        ),
       );
       expect(posted, isFalse);
       expect(await queue.load(), isEmpty);
@@ -7414,9 +7862,11 @@ Future<void> main() async {
           ),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
       );
@@ -7989,9 +8439,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: repository,
       );
@@ -8151,9 +8603,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
         pluginRepository: repository,
       );
@@ -8256,9 +8710,11 @@ Future<void> main() async {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
           bookProtectionResolver: (_) async => BookProtection.none,
           linkContentLinesLoader: linesLoader,
           textBookRepository: textBookRepository,
@@ -8384,22 +8840,19 @@ Future<void> main() async {
     test('getBookContent — offset/limit/section על הטקסט המסונן', () async {
       await _saveDivineNamesPolicy(HolyNameDisplay.hehApostrophe);
       final adapter = build();
-      final full =
-          await adapter.execute('library', 'getBookContent', {
-                'bookId': book.title,
-                'limit': 5000,
-              })
-              as String;
+      final full = await adapter.execute('library', 'getBookContent', {
+        'bookId': book.title,
+        'limit': 5000,
+      }) as String;
       expect(full, "ויאמר אלהים ה'\nשמע ישראל ה' אלהינו");
       final fragments = <String>[];
       for (var offset = 0; offset < full.length; offset += 4) {
         fragments.add(
           await adapter.execute('library', 'getBookContent', {
-                'bookId': book.title,
-                'offset': offset,
-                'limit': 4,
-              })
-              as String,
+            'bookId': book.title,
+            'offset': offset,
+            'limit': 4,
+          }) as String,
         );
       }
       expect(fragments.join(), full);
@@ -8453,9 +8906,11 @@ Future<void> main() async {
       );
       final adapter = build();
 
-      final filtered =
-          await adapter.execute('reader', 'getSelection', {})
-              as Map<String, dynamic>;
+      final filtered = await adapter.execute(
+        'reader',
+        'getSelection',
+        {},
+      ) as Map<String, dynamic>;
       expect(filtered['text'], 'אלקים יקוק');
       expect(filtered['renderedSelectedText'], 'אלקים יקוק');
       expect(filtered['normalizedSelectedText'], 'אלקים יקוק');
@@ -8463,11 +8918,9 @@ Future<void> main() async {
       expect(filtered['sourceRange']['exactText'], 'אלהים יהוה');
       expect(filtered['renderedRange']['exactText'], 'אלקים יקוק');
 
-      final rawSelection =
-          await adapter.execute('reader', 'getSelection', {
-                'rawDivineNames': true,
-              })
-              as Map<String, dynamic>;
+      final rawSelection = await adapter.execute('reader', 'getSelection', {
+        'rawDivineNames': true,
+      }) as Map<String, dynamic>;
       expect(rawSelection['text'], 'אלהים יהוה');
       expect(rawSelection['renderedSelectedText'], 'אלהים יהוה');
       expect(rawSelection['normalizedSelectedText'], 'אלהים יהוה');
@@ -8490,9 +8943,11 @@ Future<void> main() async {
         ),
       );
       await _saveDivineNamesPolicy(HolyNameDisplay.daletDalet);
-      final data =
-          await build().execute('reader', 'getSelection', {})
-              as Map<String, dynamic>;
+      final data = await build().execute(
+        'reader',
+        'getSelection',
+        {},
+      ) as Map<String, dynamic>;
       expect(data['text'], 'אלהים ידוד');
       expect(data['sourceSelectedText'], 'אלהים יהוה');
     });
@@ -8502,24 +8957,20 @@ Future<void> main() async {
       () async {
         openTab();
         final adapter = build();
-        final map =
-            await adapter.execute('reader', 'getSectionTextMap', {
-                  'bookId': book.title,
-                  'sectionIndex': 0,
-                  'layer': 'both',
-                })
-                as Map<String, dynamic>;
+        final map = await adapter.execute('reader', 'getSectionTextMap', {
+          'bookId': book.title,
+          'sectionIndex': 0,
+          'layer': 'both',
+        }) as Map<String, dynamic>;
         expect(map['sourceText'], 'ויאמר אלהים יהוה');
         expect(map['renderedText'], 'ויאמר אלקים יקוק');
 
-        final rawMap =
-            await adapter.execute('reader', 'getSectionTextMap', {
-                  'bookId': book.title,
-                  'sectionIndex': 0,
-                  'layer': 'rendered',
-                  'rawDivineNames': true,
-                })
-                as Map<String, dynamic>;
+        final rawMap = await adapter.execute('reader', 'getSectionTextMap', {
+          'bookId': book.title,
+          'sectionIndex': 0,
+          'layer': 'rendered',
+          'rawDivineNames': true,
+        }) as Map<String, dynamic>;
         expect(rawMap['renderedText'], 'ויאמר אלהים יהוה');
         await expectLater(
           adapter.execute('reader', 'getSectionTextMap', {
@@ -8534,13 +8985,12 @@ Future<void> main() async {
 
         Future<int> count(String layer, {bool raw = false}) async =>
             ((await adapter.execute('reader', 'findTextOccurrences', {
-                      'bookId': book.title,
-                      'sectionIndex': 0,
-                      'query': 'אלקים',
-                      'layer': layer,
-                      if (raw) 'rawDivineNames': true,
-                    })
-                    as Map<String, dynamic>)['totalCount']
+                  'bookId': book.title,
+                  'sectionIndex': 0,
+                  'query': 'אלקים',
+                  'layer': layer,
+                  if (raw) 'rawDivineNames': true,
+                }) as Map<String, dynamic>)['totalCount']
                 as int);
         expect(await count('rendered'), 1);
         expect(await count('source'), 0);
@@ -8569,12 +9019,10 @@ Future<void> main() async {
       final filtered =
           await adapter.execute('search', 'fullText', {'query': 'שמע'}) as List;
       expect(filtered.single['text'], 'שמע ישראל יקוק');
-      final rawResults =
-          await adapter.execute('search', 'fullText', {
-                'query': 'שמע',
-                'rawDivineNames': true,
-              })
-              as List;
+      final rawResults = await adapter.execute('search', 'fullText', {
+        'query': 'שמע',
+        'rawDivineNames': true,
+      }) as List;
       expect(rawResults.single['text'], 'שמע ישראל יהוה');
     });
 
@@ -8589,26 +9037,22 @@ Future<void> main() async {
           (lineIndex: link.index2 - 1, content: 'ויאמר אלהים יהוה'),
         ],
       );
-      final result =
-          await adapter.execute('library', 'getLinkContent', {
-                'links': [
-                  {'targetTitle': 'מפרש', 'targetLine': 0},
-                  {'targetTitle': 'מפרש', 'targetLine': 5},
-                ],
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLinkContent', {
+        'links': [
+          {'targetTitle': 'מפרש', 'targetLine': 0},
+          {'targetTitle': 'מפרש', 'targetLine': 5},
+        ],
+      }) as Map<String, dynamic>;
       final items = result['items'] as List;
       expect(items[0]['content'], 'ויאמר אלקים ידוד');
       expect(items[1]['content'], 'ויאמר אלהים ידוד');
 
-      final rawResult =
-          await adapter.execute('library', 'getLinkContent', {
-                'links': [
-                  {'targetTitle': 'מפרש', 'targetLine': 0},
-                ],
-                'rawDivineNames': true,
-              })
-              as Map<String, dynamic>;
+      final rawResult = await adapter.execute('library', 'getLinkContent', {
+        'links': [
+          {'targetTitle': 'מפרש', 'targetLine': 0},
+        ],
+        'rawDivineNames': true,
+      }) as Map<String, dynamic>;
       expect(
         (rawResult['items'] as List).single['content'],
         'ויאמר אלהים יהוה',
@@ -8631,11 +9075,9 @@ Future<void> main() async {
           ),
         }),
       );
-      final forBook =
-          await adapter.execute('app', 'getDivineNamesDisplay', {
-                'bookId': book.title,
-              })
-              as Map<String, dynamic>;
+      final forBook = await adapter.execute('app', 'getDivineNamesDisplay', {
+        'bookId': book.title,
+      }) as Map<String, dynamic>;
       expect(forBook['holyName'], 'hehApostrophe');
       expect(forBook['holyNameSample'], "ה'");
 
@@ -8665,11 +9107,10 @@ Future<void> main() async {
       final adapter = build();
       Future<String> from(String section, {int limit = 5}) async =>
           await adapter.execute('library', 'getBookContent', {
-                'bookId': book.title,
-                'section': section,
-                'limit': limit,
-              })
-              as String;
+            'bookId': book.title,
+            'section': section,
+            'limit': limit,
+          }) as String;
       // ההחלפה של אלהים מסומנת במסד, ולכן אינה נמצאת בטקסט המסונן.
       expect(await from('אלהים יהוה'), 'אלקים');
       // כותרת מ-getBookToc: שם הוי"ה בלבד מוחלף.
@@ -8764,20 +9205,20 @@ Future<void> main() async {
       );
       await _saveDivineNamesPolicy(HolyNameDisplay.daletDalet);
       final adapter = build();
-      final filtered =
-          await adapter.execute('reader', 'getSelection', {})
-              as Map<String, dynamic>;
+      final filtered = await adapter.execute(
+        'reader',
+        'getSelection',
+        {},
+      ) as Map<String, dynamic>;
       expect(filtered['text'], 'ויאמר אלהים ידוד\nשמע ישראל ידוד אלהינו');
       expect(filtered['sections'], hasLength(2));
       expect(filtered['start'], isNull);
       expect(filtered['currentIndex'], 0);
       expect(jsonEncode(filtered), isNot(contains('יקוק')));
 
-      final rawSelection =
-          await adapter.execute('reader', 'getSelection', {
-                'rawDivineNames': true,
-              })
-              as Map<String, dynamic>;
+      final rawSelection = await adapter.execute('reader', 'getSelection', {
+        'rawDivineNames': true,
+      }) as Map<String, dynamic>;
       expect(rawSelection['text'], raw);
     });
 
@@ -8791,11 +9232,9 @@ Future<void> main() async {
           selectedTextEnd: 50,
         ),
       );
-      final data =
-          await build().execute('reader', 'getSelection', {
-                'rawDivineNames': true,
-              })
-              as Map<String, dynamic>;
+      final data = await build().execute('reader', 'getSelection', {
+        'rawDivineNames': true,
+      }) as Map<String, dynamic>;
       expect(data['text'], 'אלהים יהוה');
       expect(data['start'], 40);
     });
@@ -8819,12 +9258,10 @@ Future<void> main() async {
         String field, {
         bool raw = false,
       }) async {
-        final result =
-            await adapter.execute('library', action, {
-                  'bookId': book.title,
-                  if (raw) 'rawDivineNames': true,
-                })
-                as List;
+        final result = await adapter.execute('library', action, {
+          'bookId': book.title,
+          if (raw) 'rawDivineNames': true,
+        }) as List;
         return (result.first as Map)[field] as String;
       }
 
@@ -8902,13 +9339,11 @@ Future<void> main() async {
         ],
       );
       Future<String> content(String title) async {
-        final result =
-            await adapter.execute('library', 'getLinkContent', {
-                  'links': [
-                    {'targetTitle': title, 'targetLine': 0},
-                  ],
-                })
-                as Map<String, dynamic>;
+        final result = await adapter.execute('library', 'getLinkContent', {
+          'links': [
+            {'targetTitle': title, 'targetLine': 0},
+          ],
+        }) as Map<String, dynamic>;
         return (result['items'] as List).single['content'] as String;
       }
 

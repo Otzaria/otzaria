@@ -94,4 +94,17 @@ void main() {
     expect(history.forward(), '/ג');
     expect(history.canGoForward, isFalse);
   });
+
+  test('מפתח מקום מבדיל בין תיקייה לתצוגת מחבר שנפתחה מעליה', () {
+    final folder = libraryPlaceKey('/הלכה');
+    final author = libraryPlaceKey('/הלכה', author: 'יוסף קארו');
+    expect(parseLibraryPlaceKey(folder), (path: '/הלכה', author: null));
+    expect(parseLibraryPlaceKey(author), (path: '/הלכה', author: 'יוסף קארו'));
+
+    final history = LibraryNavigationHistory()
+      ..visit(folder)
+      ..visit(author);
+    expect(history.previous, folder);
+    expect(history.back(), folder);
+  });
 }

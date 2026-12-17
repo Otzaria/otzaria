@@ -258,12 +258,11 @@ class CommentaryService {
         .toList();
     if (missing.isEmpty) return;
 
-    final byEra = await utils.splitByEra(missing, source: source);
-    // טבלת הדורות לא נטענה => כל הכותרות יצאו "מפרשים נוספים". שמירתן הייתה
-    // מקבעת את הסיווג השגוי, כי preloadEras מדלגת על כותרת שכבר במטמון.
-    if (!utils.isEraTableLoaded) return;
+    final version = _eraCacheVersion;
+    final result = await utils.splitByEraWithStatus(missing, source: source);
+    if (!result.cacheable || version != _eraCacheVersion) return;
 
-    for (final entry in byEra.entries) {
+    for (final entry in result.byEra.entries) {
       final era = CommentaryEra.fromHebrewName(entry.key);
       for (final title in entry.value) {
         _eraCache[_eraKey(title, source)] = era;

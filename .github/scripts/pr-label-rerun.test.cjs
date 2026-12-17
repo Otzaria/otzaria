@@ -74,6 +74,13 @@ function fakeGh() {
       if (!run) throw new Error('Unknown run: ' + match[1]);
       value = { ...run };
       race('status');
+      if (data.statusErrors?.[run.id] > 0) {
+        data.statusErrors[run.id]--;
+        fs.writeFileSync(file, JSON.stringify(data));
+        process.stdout.write('completed\n');
+        process.stderr.write('HTTP 502\n');
+        process.exit(1);
+      }
     }
   } else if (args[0] === 'run' && ['cancel', 'rerun'].includes(args[1])) {
     const run = data.runs.find(run => run.id === Number(args[2]));
@@ -240,6 +247,22 @@ test('a failed workflow listing cannot rerun its valid-looking partial output', 
   const result = s.execute();
   assert.notEqual(result.status, 0);
   assert.deepEqual(s.mutations(), []);
+});
+
+test('a transient status read failure is retried before cancelling', t => {
+  const s = fixture(t, { statusErrors: { 101: 1 } });
+  succeeded(s.execute());
+  assert.deepEqual(s.mutations(), [['cancel', 101], ['rerun', 101], ['rerun', 201]]);
+  const target = 'repos/Otzaria/otzaria/actions/runs/101';
+  assert.equal(s.calls().filter(args => args.includes(target)).length, 3);
+});
+
+test('a persistent status read failure leaves that run untouched and fails the job', t => {
+  const s = fixture(t, { statusErrors: { 101: 3 } });
+  const result = s.execute();
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /could not verify status of run 101/);
+  assert.deepEqual(s.mutations(), [['rerun', 201]]);
 });
 
 test('the production rerun shell enables pipefail just like the harness', () => {

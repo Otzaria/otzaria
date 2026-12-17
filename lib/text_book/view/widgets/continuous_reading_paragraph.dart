@@ -24,8 +24,10 @@ import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 typedef ContinuousReadingUrlTap = Future<bool> Function(String url);
 
 /// ריחוף מעל עוגן-מילה (`otzaria://anchor`) — מקבל את מיקום הסמן הגלובלי.
-typedef ContinuousReadingAnchorHover =
-    void Function(String url, Offset globalPosition);
+typedef ContinuousReadingAnchorHover = void Function(
+  String url,
+  Offset globalPosition,
+);
 
 /// יציאת הסמן מעוגן-מילה.
 typedef ContinuousReadingAnchorExit = void Function(String url);
@@ -506,7 +508,13 @@ List<InlineSpan> _nodeToSpans(
           ? (hideRaisedMarkers
                 ? childStyle
                 : childStyle.copyWith(
-                    color: linkStyle?.color,
+                    color: switch (linkStyle?.color) {
+                      final Color color => linkAnchorVariantColor(
+                        linkAnchorVariantFromClasses(node.classes),
+                        color,
+                      ),
+                      null => null,
+                    },
                     backgroundColor: node.classes.contains('link-anchor-active')
                         ? anchorActiveBackground
                         : null,
@@ -669,10 +677,13 @@ TextStyle _styleForElement(
   // סמן-אות של מפרש: מוקטן, והטיפוגרפיה נקבעת אך ורק בווריאנט שהוקצה למפרש.
   // נטייה כפויה כאן הייתה מוחקת את ההבחנה בין המפרשים.
   if (classes.contains('link-anchor')) {
+    final variant = linkAnchorVariantFromClasses(classes);
     style = applyLinkAnchorVariant(
-      linkAnchorVariantFromClasses(classes),
+      variant,
       style.copyWith(
-        fontSize: (style.fontSize ?? 18) * kLinkAnchorMarkerScale,
+        fontSize:
+            (style.fontSize ?? 18) *
+            (variant?.tier.scale ?? kLinkAnchorMarkerScale),
       ),
     );
     // הגליף שקוף; הווריאנט נשאר עליו כדי שרוחב המקום יתאים לציור המורם.

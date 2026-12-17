@@ -176,6 +176,15 @@ enum PrintPdfOverrideCache { reusable, perRequest }
 class PrintingScreen extends StatefulWidget {
   final Future<String> data;
   final Future<Uint8List> Function(PdfPageFormat format)? createPdfOverride;
+
+  /// כמו [createPdfOverride], ומציג במסך את השוליים ומעביר אותם ליצירה.
+  /// [isCancelled] נעשה true כשהתצוגה המקדימה הוחלפה או שהמסך נסגר.
+  final Future<Uint8List> Function(
+    PdfPageFormat format,
+    double pageMargin,
+    bool Function() isCancelled,
+  )?
+  createPdfOverrideWithMargin;
   final PrintPdfOverrideCache pdfOverrideCache;
 
   /// מצלם גרסת נתונים לפלט ובודק אותה לפני מסירה למדפסת או ליעד השמירה.
@@ -229,6 +238,7 @@ class PrintingScreen extends StatefulWidget {
     super.key,
     required this.data,
     this.createPdfOverride,
+    this.createPdfOverrideWithMargin,
     this.pdfOverrideCache = PrintPdfOverrideCache.reusable,
     this.capturePdfOutputValidity,
     this.pdfFilePath,
@@ -253,7 +263,11 @@ class PrintingScreen extends StatefulWidget {
     this.preservePrebuiltLineBreaks = false,
     this.documentTitle,
     this.protection,
-  }) : assert(createPdfOverride == null || pdfFilePath == null);
+  }) : assert(
+         (createPdfOverride == null && createPdfOverrideWithMargin == null) ||
+             pdfFilePath == null,
+       ),
+       assert(createPdfOverride == null || createPdfOverrideWithMargin == null);
 
   /// בבדיקות: מקבל את בלוקי הטקסט שנבנו לטווח ההדפסה.
   @visibleForTesting
@@ -276,7 +290,18 @@ class PrintingScreen extends StatefulWidget {
 
 class _PrintingScreenState extends State<PrintingScreen> {
   bool get _isPdfSource =>
-      widget.pdfFilePath != null || widget.createPdfOverride != null;
+      widget.pdfFilePath != null ||
+      widget.createPdfOverride != null ||
+      widget.createPdfOverrideWithMargin != null;
+
+  Future<Uint8List> Function(PdfPageFormat format)? _pdfOverride(
+    bool Function() isCancelled,
+  ) {
+    final withMargin = widget.createPdfOverrideWithMargin;
+    if (withMargin == null) return widget.createPdfOverride;
+    final margin = pageMargin;
+    return (format) => withMargin(format, margin, isCancelled);
+  }
 
   /// מתחת לרוחב הזה פאנל ההגדרות עובר מתחת לתצוגה המקדימה.
   bool _isNarrowLayout(BuildContext context) =>
@@ -558,6 +583,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
     if (oldWidget.pdfFilePath != widget.pdfFilePath ||
         oldWidget.createPdfOverride != widget.createPdfOverride ||
+        oldWidget.createPdfOverrideWithMargin !=
+            widget.createPdfOverrideWithMargin ||
         oldWidget.pdfOverrideCache != widget.pdfOverrideCache ||
         (!_isPdfSource && oldWidget.data != widget.data) ||
         oldWidget.prebuiltBlocks != widget.prebuiltBlocks ||
@@ -861,7 +888,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         !mounted || _preview.isStopped || generation != _renderGeneration;
     if (stale()) return false;
     try {
-      final base = await _createBasePdf(format);
+      final base = await _createBasePdf(format, isCancelled: stale);
       if (stale()) {
         await base.dispose();
         return false;
@@ -906,7 +933,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
   }
 
-  Future<Uint8List> _createOutputPdf(PdfPageFormat format) async {
+  Future<Uint8List> _createOutputPdf(
+    PdfPageFormat format, {
+    bool Function()? isCancelled,
+  }) async {
     final pagesPerSheet = _pagesPerSheet;
     final sheetFormat = _effectivePageFormat(format);
     final isPdfMode = _isPdfSource;
@@ -924,7 +954,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
 
     final captureValidity = widget.capturePdfOutputValidity;
     final validate = captureValidity == null ? null : await captureValidity();
-    final base = await _createBasePdf(format);
+    final base = await _createBasePdf(format, isCancelled: isCancelled);
     final bytes = await withPdfFileCleanup(() async {
       if (pagesPerSheet <= 1 && !hasPageRange) {
         return base.source.readBytes();
@@ -1002,7 +1032,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
     String stagingPath,
   ) async {
     _checkFileExport(plan, cancellation);
-    final base = await _createBasePdf(plan.format);
+    final base = await _createBasePdf(
+      plan.format,
+      isCancelled: () => _fileExportCancelled(plan, cancellation),
+    );
     await withPdfFileCleanup(() async {
       _checkFileExport(plan, cancellation);
       if (plan.pagesPerSheet <= 1 && !plan.hasPageRange) {
@@ -1076,7 +1109,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
     PdfPageFormat? sourceFormat,
   }) {
     if (_isPdfSource) {
-      return 'override|${identityHashCode(widget.createPdfOverride)}|${orientation.name}|${format.width}x${format.height}';
+      final margin = widget.createPdfOverrideWithMargin;
+      return 'override|${identityHashCode(widget.createPdfOverride ?? margin)}|${margin == null ? '' : pageMargin}|${orientation.name}|${format.width}x${format.height}';
     }
     final source = sourceFormat ?? _sourcePageFormat(format);
     final holyNames = _shouldReplaceHolyNames;
@@ -1109,14 +1143,17 @@ class _PrintingScreenState extends State<PrintingScreen> {
     ].join('|');
   }
 
-  Future<_PrintBaseLease> _createBasePdf(PdfPageFormat format) async {
+  Future<_PrintBaseLease> _createBasePdf(
+    PdfPageFormat format, {
+    bool Function()? isCancelled,
+  }) async {
     final path = widget.pdfFilePath;
     if (path != null) return _PrintBaseLease(PrintPdfSource.file(path));
     // כיוון עמוד המקור חייב להתאים למשימה גם כשההגדרות משתנות בזמן הטעינה.
     final sourceFormat = _sourcePageFormat(format);
     await _divineNamesReady;
     final key = _baseCacheKey(format, sourceFormat: sourceFormat);
-    final override = widget.createPdfOverride;
+    final override = _pdfOverride(isCancelled ?? _isLayoutCancelled);
     if (override == null) {
       final lease = await _basePdfFiles.acquire(key, (path) async {
         await _createTextPdf(
@@ -1136,8 +1173,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
     if (cached != null && _cachedBaseKey == key) {
       return _PrintBaseLease(PrintPdfSource.data(cached));
     }
+    // משותף לכמה מבקשים: רק סגירת המסך מבטלת אותו.
     final pending = _pendingBasePdfs.putIfAbsent(key, () async {
-      return override(effectiveFormat);
+      return _pdfOverride(_isLayoutCancelled)!(effectiveFormat);
     });
     try {
       final bytes = await pending;
@@ -1271,8 +1309,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
     final fontSize = this.fontSize;
 
     final bookName = stripHtmlIfNeeded(
-      _applyTextTransforms(
-        _withStoredLineData(linesInRange(dataString, 0, 1).first, 0),
+      stripBookNotesForExport(
+        _applyTextTransforms(
+          _withStoredLineData(linesInRange(dataString, 0, 1).first, 0),
+        ),
       ),
     );
     final selectedStart = startLine.clamp(0, totalLines);
@@ -1771,11 +1811,22 @@ class _PrintingScreenState extends State<PrintingScreen> {
               names: _divineNames,
             )
           : _withStoredLineData(rawLine, i);
-      final lineText = _applyTextTransforms(preparedLine);
+      final line = _applyTextTransforms(preparedLine);
+      final notes = keepHtml
+          ? const <PrintBookNote>[]
+          : bookNotesForExport(line);
       blocks.add({
         'kind': 'text',
-        'text': keepHtml ? lineText : stripHtmlIfNeeded(lineText),
+        'text': keepHtml
+            ? line
+            : stripHtmlIfNeeded(stripBookNotesForExport(line, notes)),
       });
+      if (notes.isNotEmpty) {
+        blocks.add({'kind': 'noteTitle', 'title': 'הערות'});
+        for (final note in notes) {
+          blocks.add({'kind': 'note', 'text': bookNotePlainText(line, note)});
+        }
+      }
       blocks.addAll(commentaryBlocks);
 
       if (_includePersonalNotes) {
@@ -1835,8 +1886,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
     // שומרים את תגיות ה-HTML — WordExportService ממיר אותן לעיצוב במסמך
     final totalLines = _lineCounts.of(dataString);
     var bookName = stripHtmlIfNeeded(
-      _applyTextTransforms(
-        _withStoredLineData(linesInRange(dataString, 0, 1).first, 0),
+      stripBookNotesForExport(
+        _applyTextTransforms(
+          _withStoredLineData(linesInRange(dataString, 0, 1).first, 0),
+        ),
       ),
     );
     if (bookName.trim().isEmpty) {
@@ -2099,6 +2152,45 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
   }
 
+  static PrintBlock _withWordBookNotes(PrintBlock block) {
+    if (block.kind != PrintBlockKind.heading &&
+        block.kind != PrintBlockKind.text) {
+      return block;
+    }
+    final notes = bookNotesForExport(block.text);
+    if (notes.isEmpty) return block;
+    return PrintBlock(
+      kind: block.kind,
+      text: block.text,
+      headingLevel: block.headingLevel,
+      footnotes: block.footnotes,
+      sourceLink: block.sourceLink,
+      bookNotes: notes,
+    );
+  }
+
+  static Future<Uint8List> _renderWordDocument(
+    PreparedPrintDocument prepared, {
+    required bool extractBookNotes,
+    required PdfPageFormat format,
+    required bool isLandscape,
+    required double pageMargin,
+    required String fontFamily,
+    required double fontSize,
+  }) => Isolate.run(
+    () => WordExportService.createWordDocument(
+      title: prepared.bookName,
+      blocks: extractBookNotes
+          ? prepared.blocks.map(_withWordBookNotes).toList(growable: false)
+          : prepared.blocks,
+      format: format,
+      isLandscape: isLandscape,
+      pageMargin: pageMargin,
+      fontFamily: fontFamily,
+      fontSize: fontSize,
+    ),
+  );
+
   Future<bool> _saveToFile(_ExportFormat selectedFormat) async {
     final cancellation = _exportCancellation!;
     if (!mounted || cancellation.isCancelled) return false;
@@ -2154,9 +2246,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
       final String successMessage;
       if (selectedFormat == _ExportFormat.word) {
         final prepared = await _prepareWordDocument();
-        bytes = WordExportService.createWordDocument(
-          title: prepared.bookName,
-          blocks: prepared.blocks,
+        bytes = await _renderWordDocument(
+          prepared,
+          extractBookNotes: widget.prebuiltBlocks == null,
           format: format,
           isLandscape: orientation == pw.PageOrientation.landscape,
           pageMargin: pageMargin,
@@ -2165,7 +2257,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
         );
         successMessage = PdfMessages.wordFileSaved;
       } else {
-        bytes = await _createOutputPdf(format);
+        bytes = await _createOutputPdf(
+          format,
+          isCancelled: () => !mounted || cancellation.isCancelled,
+        );
         successMessage = PdfMessages.pdfFileSaved;
       }
       if (!mounted || cancellation.isCancelled) return false;
@@ -2488,6 +2583,19 @@ class _PrintingScreenState extends State<PrintingScreen> {
     _updateRangeFromAnchors();
   }
 
+  Widget _marginRow({required double min}) => PrintingSliderRow(
+    label: 'שוליים',
+    value: pageMargin,
+    min: min,
+    max: 100,
+    displayValue: '${pageMargin.toInt()} px',
+    onChanged: (value) => setState(() => pageMargin = value),
+    onChangeEnd: (value) {
+      pageMargin = value;
+      setState(_refreshPreview);
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -2646,6 +2754,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       title: 'הגדרות דף',
       icon: FluentIcons.options_24_regular,
       children: [
+        if (widget.createPdfOverrideWithMargin != null) _marginRow(min: 0),
         PrintingDropdownRow(
           label: 'גודל דף',
           child: AppDropdownField<PdfPageFormat>(
@@ -2681,6 +2790,17 @@ class _PrintingScreenState extends State<PrintingScreen> {
     ),
   ];
 
+  /// סיכום הטווח הנבחר; כשהטווח הוא הספר כולו אומרים זאת במפורש.
+  String _rangeSummary(int totalLines) {
+    final selected = (_limitPrintEnd(startLine, endLine) - startLine).clamp(
+      0,
+      totalLines,
+    );
+    return totalLines > 0 && selected == totalLines
+        ? 'כל הספר נבחר ($totalLines שורות)'
+        : '$selected שורות נבחרו מתוך $totalLines';
+  }
+
   /// הגדרות ההדפסה של טקסט: טווח, טקסט ועמוד.
   List<Widget> _buildTextSettings(
     ColorScheme colorScheme, {
@@ -2700,7 +2820,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                '${(_limitPrintEnd(startLine, endLine) - startLine).clamp(0, totalLines)} שורות נבחרו מתוך $totalLines',
+                _rangeSummary(totalLines),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: colorScheme.primary,
                   fontWeight: FontWeight.w500,
@@ -2896,22 +3016,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       title: 'הגדרות עמוד',
       icon: FluentIcons.document_24_regular,
       children: [
-        PrintingSliderRow(
-          label: 'שוליים',
-          value: pageMargin,
-          min: 10,
-          max: 100,
-          displayValue: '${pageMargin.toInt()} px',
-          onChanged: (value) {
-            setState(() {
-              pageMargin = value;
-            });
-          },
-          onChangeEnd: (value) {
-            pageMargin = value;
-            setState(_refreshPreview);
-          },
-        ),
+        _marginRow(min: 10),
         PrintingDropdownRow(
           label: 'גודל עמוד',
           child: AppDropdownField<PdfPageFormat>(

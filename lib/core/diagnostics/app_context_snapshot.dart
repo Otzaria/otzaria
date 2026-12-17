@@ -137,6 +137,7 @@ Map<String, Object?> _textReaderContext(TextBookState state) {
       'kind': 'text',
       'state': 'initial',
       'view': _viewName(
+        fixedPage: state.showFixedPageView,
         pageShape: state.showPageShapeView,
         split: state.splitedView,
       ),
@@ -161,6 +162,7 @@ Map<String, Object?> _textReaderContext(TextBookState state) {
     'kind': 'text',
     'state': 'loaded',
     'view': _viewName(
+      fixedPage: state.showFixedPageView,
       pageShape: state.showPageShapeView,
       split: state.showSplitView,
     ),
@@ -187,8 +189,15 @@ Map<String, Object?> _textReaderContext(TextBookState state) {
   };
 }
 
-String _viewName({required bool pageShape, required bool split}) =>
-    pageShape ? 'pageShape' : (split ? 'split' : 'combined');
+String _viewName({
+  required bool fixedPage,
+  required bool pageShape,
+  required bool split,
+}) => fixedPage
+    ? 'fixedPage'
+    : pageShape
+    ? 'pageShape'
+    : (split ? 'split' : 'combined');
 
 /// השורה הצהובה מודגשת לפי [highlightText] במקום השאילתה, באותו מסלול הדגשה.
 Map<String, Object?> _highlightContext(String highlightText, int? line) =>

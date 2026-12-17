@@ -22,16 +22,18 @@ runs:
     - name: Install Linux setup and native asset dependencies
       if: runner.os == 'Linux'
       shell: bash
+      env:
+        APT_UPDATE_HELPER: ${{ github.action_path }}/../../../tool/ci/apt_get_update.sh
       run: |
         if pkg-config --exists gtk+-3.0 && command -v python3 >/dev/null && command -v git >/dev/null; then
           exit 0
         fi
-        apt_command=(apt-get)
+        sudo_command=()
         if [ "$(id -u)" -ne 0 ]; then
-          apt_command=(sudo apt-get)
+          sudo_command=(sudo)
         fi
-        "${apt_command[@]}" update
-        "${apt_command[@]}" install -y libgtk-3-dev pkg-config python3 git curl unzip xz-utils
+        "${sudo_command[@]}" bash "$APT_UPDATE_HELPER"
+        "${sudo_command[@]}" apt-get install -y libgtk-3-dev pkg-config python3 git curl unzip xz-utils
 
     - name: Resolve the pinned SDK and cache paths
       id: sdk

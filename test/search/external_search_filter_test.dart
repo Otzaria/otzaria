@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/plugin_external_search_service.dart';
+import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/external_search_results_section.dart';
 
 void main() {
@@ -25,6 +26,14 @@ void main() {
         externalFilterCategoryOf('/עוד מהיברובוקס/#42'),
         '/עוד מהיברובוקס/#42',
       );
+    });
+
+    test('פאסט ההערות נשאר נבדל מתיקייה ספרייתית בשם זהה', () {
+      expect(
+        externalFilterCategoryOf(FacetHelper.personalNotesFacet),
+        FacetHelper.personalNotesFacet,
+      );
+      expect(externalFilterCategoryOf('/הערות אישיות'), '/הערות אישיות');
     });
   });
 

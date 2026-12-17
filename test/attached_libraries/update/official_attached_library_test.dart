@@ -38,6 +38,16 @@ const _id = 'otzaria.zmanenu';
 const _url = 'https://official.example.org/zmanenu/manifest.json';
 const _releasePrefix = 'https://official.example.org/zmanenu/releases/v';
 
+class _PublicationWriteFails extends MemoryCacheProvider {
+  @override
+  Future<void> setObject<T>(String key, T? value) async {
+    if (key == SettingsRepository.keyPublishedOfficialLibraries) {
+      throw FileSystemException('settings file is read-only');
+    }
+    await super.setObject(key, value);
+  }
+}
+
 class _FakeFetcher extends AttachedUpdateFetcher {
   Uint8List manifest = Uint8List(0);
   Uint8List signature = Uint8List(0);
@@ -766,9 +776,43 @@ void main() {
       expect(fetcher.urls, isEmpty);
     });
 
+    test(
+      'removing a previously verified copy remembers publication offline',
+      () async {
+        publish(database());
+        final library = await installOfficial(service());
+        await Settings.setValue<String?>(
+          SettingsRepository.keyPublishedOfficialLibraries,
+          null,
+        );
+        fetcher.offline = true;
+        fetcher.urls.clear();
+        final svc = service();
+        final bloc = AttachedLibrariesBloc(
+          addLibraryEvent: (_) {},
+          repository: repository,
+          updates: svc,
+        );
+        addTearDown(bloc.close);
+
+        final removal = bloc.stream.firstWhere(
+          (state) => !state.isBusy && state.declinedOfficial.contains(_id),
+        );
+        bloc.add(RemoveAttachedLibrary(library));
+        final state = await removal;
+        expect(state.libraries, isEmpty);
+        expect(state.publishedOfficial, {_id});
+        expect(state.shownOfficialOffers, isEmpty);
+        expect(service().publishedOfficial(), {_id});
+        expect(fetcher.urls, isEmpty);
+      },
+    );
+
     test('is not offered again after a refusal', () async {
       publish(database());
       final svc = service();
+      await svc.checkOfficialOffers();
+      fetcher.urls.clear();
       await svc.setOfficialDeclined(_id, declined: true);
       await svc.checkOfficialOffers();
       expect(fetcher.urls, isEmpty);
@@ -785,6 +829,63 @@ void main() {
       await svc.setOfficialDeclined(_id, declined: false);
       await svc.checkOfficialOffers();
       expect(fetcher.urls, [_url]);
+    });
+
+    test(
+      'a legacy refusal stays quiet but still learns about publication',
+      () async {
+        final svc = service();
+        await svc.setOfficialDeclined(_id, declined: true);
+        await svc.checkOfficialOffers();
+        expect(svc.publishedOfficial(), isEmpty);
+
+        publish(database());
+        await svc.checkOfficialOffers();
+        expect(svc.publishedOfficial(), {_id});
+        expect(svc.declinedOfficial(), {_id});
+
+        fetcher.urls.clear();
+        await svc.checkOfficialOffers();
+        expect(fetcher.urls, isEmpty);
+      },
+    );
+
+    test('is not shown until a signed manifest was seen, then stays', () async {
+      final svc = service();
+      AttachedLibrariesState state() => AttachedLibrariesState(
+        officialOffers: AttachedLibraryUpdateService.notInstalledOfficial(
+          repository.libraries,
+        ),
+        declinedOfficial: svc.declinedOfficial(),
+        publishedOfficial: svc.publishedOfficial(),
+      );
+
+      // No release yet: the manifest is missing, nothing is offered.
+      await svc.checkOfficialOffers();
+      expect(svc.officialStatusOf(_id), isA<AttachedUpdateFailed>());
+      expect(svc.publishedOfficial(), isEmpty);
+      expect(state().shownOfficialOffers, isEmpty);
+
+      // The release is published: it appears without any code change.
+      publish(database());
+      await svc.checkOfficialOffers();
+      expect(svc.officialStatusOf(_id), isA<AttachedUpdateAvailable>());
+      expect(svc.publishedOfficial(), {_id});
+      expect(state().shownOfficialOffers.map((e) => e.libraryId), [_id]);
+
+      // The mark is stored, so it survives a restart (and being offline).
+      expect(service().publishedOfficial(), {_id});
+    });
+
+    test('a manifest with a bad signature is not a publication', () async {
+      publish(
+        database(),
+        signWith: AttachedUpdateSignature.generatePrivateKey(),
+      );
+      final svc = service();
+      await svc.checkOfficialOffers();
+      expect(svc.officialStatusOf(_id), isA<AttachedUpdateFailed>());
+      expect(svc.publishedOfficial(), isEmpty);
     });
 
     test('an inactive entry (no key) offers nothing', () async {
@@ -997,6 +1098,34 @@ void main() {
       db.close();
       return path;
     }
+
+    test(
+      'publication storage failure does not reject a signed package',
+      () async {
+        await Settings.init(cacheProvider: _PublicationWriteFails());
+        final svc = service();
+        expect(
+          await svc.importOfflinePackage(package(database())),
+          OfficialPackageResult.installed,
+        );
+        expect(repository.libraries.single.isOfficial, isTrue);
+      },
+    );
+
+    test('a signed package marks the database as published, offline', () async {
+      fetcher.offline = true;
+      final svc = service();
+      expect(svc.publishedOfficial(), isEmpty);
+      final other = AttachedUpdateSignature.generatePrivateKey();
+      await svc.importOfflinePackage(package(database(), signWith: other));
+      expect(svc.publishedOfficial(), isEmpty);
+      expect(
+        await svc.importOfflinePackage(package(database())),
+        OfficialPackageResult.installed,
+      );
+      expect(svc.publishedOfficial(), {_id});
+      expect(fetcher.urls, isEmpty);
+    });
 
     test(
       'a valid single-file package installs a verified managed copy',

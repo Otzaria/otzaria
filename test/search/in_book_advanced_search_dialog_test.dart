@@ -1,6 +1,7 @@
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/search_dialog_query.dart';
 import 'package:otzaria/search/view/in_book_advanced_search_dialog.dart';
 
 import '../support/search_engine_test_init.dart';
@@ -40,6 +41,34 @@ Future<void> main() async {
     expect(tab.alternativeWords, alternativeWords);
     expect(tab.spacingValues, spacingValues);
   });
+
+  test('אפשרויות בדיאלוג של ספר חלות על השאילתה שלפני הקטגוריה', () {
+    final tab = createInBookSearchDialogTab(
+      query: 'שלום בית',
+      searchMode: SearchMode.advanced,
+      distance: 4,
+      matchPolicy: SearchMatchPolicy.standard,
+      searchOptions: const {},
+      alternativeWords: const {
+        1: ['ביתא'],
+      },
+      spacingValues: const {'0-1': '4'},
+    );
+    addTearDown(tab.dispose);
+    final dialogQuery = SearchDialogQuery(tab, supportsVocalizedSearch: false);
+
+    tab.queryController.text = 'שלום@בית';
+    final queries = dialogQuery.normalizedQueries(null);
+    final parameters = dialogQuery.normalizedParameters(
+      query: queries.query,
+      negativeQuery: queries.negativeQuery,
+    );
+
+    expect(queries.query, 'שלום');
+    expect(queries.category.categoryNames, ['בית']);
+    expect(parameters.positive.alternativeWords, isEmpty);
+    expect(parameters.positive.customSpacing, isEmpty);
+  }, skip: !engineReady);
 
   test('ברירת המחדל השמורה מסומנת בחלון גם לפני שהוקלדה שאילתה', () {
     final tab = createInBookSearchDialogTab(

@@ -166,8 +166,8 @@ void main() {
     final dynamic state = tester.state(find.byType(CombinedView));
     final region = tester.state<SelectableRegionState>(
       find.descendant(
-        of: find.byType(SelectionArea),
-        matching: find.byType(SelectableRegion),
+        of: find.bySubtype<SelectionArea>(),
+        matching: find.bySubtype<SelectableRegion>(),
       ),
     );
     region.selectAll();
@@ -295,22 +295,6 @@ void main() {
 
     otherFocus.requestFocus();
     await tester.pumpAndSettle();
-    expect(selectedText(tester), isEmpty);
-  });
-
-  testWidgets('מעבר פוקוס לרכיב אחר באפליקציה מנקה את הבחירה', (tester) async {
-    final otherFocus = FocusNode();
-    addTearDown(otherFocus.dispose);
-    await pumpView(
-      tester,
-      sibling: Focus(focusNode: otherFocus, child: const SizedBox.shrink()),
-    );
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await selectWord(tester);
-
-    otherFocus.requestFocus();
-    await tester.pumpAndSettle();
-
     expect(selectedText(tester), isEmpty);
   });
 }

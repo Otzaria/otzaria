@@ -14,6 +14,7 @@ import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
@@ -23,6 +24,7 @@ import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/models/books.dart' show TextBook;
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -405,8 +407,16 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
         return KeyEventResult.handled;
       }
       if (tab is PdfBookTab) {
-        tabsBloc.add(
-          AddTab(PdfCommentatorsTab.of(tab), insertAdjacent: true),
+        unawaited(
+          DataRepository.instance.librarySnapshotForRefresh().then((library) {
+            if (mounted &&
+                identical(tabsBloc.state.currentTab, tab) &&
+                library?.getCompanionBook(tab.book, TextBook) != null) {
+              tabsBloc.add(
+                AddTab(PdfCommentatorsTab.of(tab), insertAdjacent: true),
+              );
+            }
+          }),
         );
         return KeyEventResult.handled;
       }
@@ -695,7 +705,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
 
     if (!includeFixedShortcuts) return KeyEventResult.ignored;
 
-    // Ctrl+Tab, Ctrl+1..9, F11 ו-Esc מוצגים בהגדרות בכרטיס "קיצורים קבועים"
+    // Ctrl+Tab, Ctrl+1..9, Alt+1, F11 ו-Esc מוצגים בהגדרות בכרטיס "קיצורים קבועים"
     // (shortcuts_settings_tab.dart) — שינוי כאן מחייב עדכון גם שם.
     // Ctrl+Tab / Ctrl+Shift+Tab - מעבר בין טאבים.
     // לא משתמשים ב-matchesShortcut כדי לא להפוך ל-Cmd ב-Mac: Cmd+Tab
@@ -731,6 +741,23 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
           if (targetIndex < tabCount) {
             tabsBloc.add(SetCurrentTab(targetIndex));
           }
+          return KeyEventResult.handled;
+        }
+      }
+    }
+
+    // Alt+1 / Alt+Shift+1 - הכותרת הבאה/הקודמת ברמה העליונה של תוכן העניינים
+    // בספר טקסט (issue #5990). לא בעת הקלדה בשדה.
+    if (isReadingScreen && !ShortcutHelper.isEditingText) {
+      final tab = context.read<TabsBloc>().state.currentTab;
+      if (tab is TextBookTab) {
+        final notifier = ShortcutHelper.matchesShortcut(event, 'alt+1')
+            ? tab.navNextTopTocNotifier
+            : ShortcutHelper.matchesShortcut(event, 'alt+shift+1')
+            ? tab.navPreviousTopTocNotifier
+            : null;
+        if (notifier != null) {
+          notifier.value++;
           return KeyEventResult.handled;
         }
       }

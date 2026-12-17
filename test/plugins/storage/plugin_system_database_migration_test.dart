@@ -77,21 +77,14 @@ void main() {
 
         final row = db
             .select(
-              'SELECT windows_storage_origin FROM plugin_installation',
+              'SELECT windows_storage_origin, linux_isolated_storage '
+              'FROM plugin_installation',
             )
             .single;
         expect(row['windows_storage_origin'], isNull);
+        expect(row['linux_isolated_storage'], 0);
       },
     );
-
-    test('adds pinned_to_nav_rail column when missing on legacy schema', () {
-      db.execute(_legacyCreateTable);
-      expect(_hasColumn(db, 'pinned_to_nav_rail'), isFalse);
-
-      PluginSystemDatabase.ensureSchemaUpgrades(db);
-
-      expect(_hasColumn(db, 'pinned_to_nav_rail'), isTrue);
-    });
 
     test('existing rows get default value 0 (off) for new column', () {
       db.execute(_legacyCreateTable);
@@ -107,28 +100,6 @@ void main() {
         reason: 'pinnedToNavRail must default to OFF for pre-existing rows',
       );
     });
-
-    test(
-      'is idempotent — running twice does not throw or duplicate column',
-      () {
-        db.execute(_legacyCreateTable);
-
-        PluginSystemDatabase.ensureSchemaUpgrades(db);
-        // קריאה שנייה לא צריכה לזרוק על ALTER כפול:
-        expect(
-          () => PluginSystemDatabase.ensureSchemaUpgrades(db),
-          returnsNormally,
-        );
-
-        final cols = db
-            .select('PRAGMA table_info(plugin_installation)')
-            .toMapList();
-        final navRailCols = cols
-            .where((c) => c['name'] == 'pinned_to_nav_rail')
-            .toList();
-        expect(navRailCols, hasLength(1));
-      },
-    );
 
     test('does not modify existing pinned values', () {
       db.execute(_legacyCreateTable);
@@ -147,15 +118,6 @@ void main() {
       );
       expect(rows.first['pinned'], 0);
       expect(rows.first['pinned_to_nav_rail'], 0);
-    });
-
-    test('adds user_order column when missing on legacy schema', () {
-      db.execute(_legacyCreateTable);
-      expect(_hasColumn(db, 'user_order'), isFalse);
-
-      PluginSystemDatabase.ensureSchemaUpgrades(db);
-
-      expect(_hasColumn(db, 'user_order'), isTrue);
     });
 
     test(
@@ -179,24 +141,6 @@ void main() {
         );
       },
     );
-
-    test('user_order migration is idempotent', () {
-      db.execute(_legacyCreateTable);
-
-      PluginSystemDatabase.ensureSchemaUpgrades(db);
-      expect(
-        () => PluginSystemDatabase.ensureSchemaUpgrades(db),
-        returnsNormally,
-      );
-
-      final cols = db
-          .select('PRAGMA table_info(plugin_installation)')
-          .toMapList();
-      final userOrderCols = cols
-          .where((c) => c['name'] == 'user_order')
-          .toList();
-      expect(userOrderCols, hasLength(1));
-    });
 
     test('both pinned_to_nav_rail and user_order added together when both '
         'are missing', () {
@@ -230,22 +174,26 @@ void main() {
       );
     });
 
-    test('hidden_from_tools migration is idempotent', () {
-      db.execute(_legacyCreateTable);
+    // ריצה שנייה של המיגרציה אינה זורקת על ALTER כפול ואינה משכפלת עמודה.
+    for (final column in [
+      'pinned_to_nav_rail',
+      'user_order',
+      'hidden_from_tools',
+    ]) {
+      test('$column migration is idempotent', () {
+        db.execute(_legacyCreateTable);
 
-      PluginSystemDatabase.ensureSchemaUpgrades(db);
-      expect(
-        () => PluginSystemDatabase.ensureSchemaUpgrades(db),
-        returnsNormally,
-      );
+        PluginSystemDatabase.ensureSchemaUpgrades(db);
+        expect(
+          () => PluginSystemDatabase.ensureSchemaUpgrades(db),
+          returnsNormally,
+        );
 
-      final cols = db
-          .select('PRAGMA table_info(plugin_installation)')
-          .toMapList();
-      final hiddenCols = cols
-          .where((c) => c['name'] == 'hidden_from_tools')
-          .toList();
-      expect(hiddenCols, hasLength(1));
-    });
+        final cols = db
+            .select('PRAGMA table_info(plugin_installation)')
+            .toMapList();
+        expect(cols.where((c) => c['name'] == column), hasLength(1));
+      });
+    }
   });
 }

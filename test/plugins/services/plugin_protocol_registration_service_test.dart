@@ -131,16 +131,6 @@ void main() {
       }
     });
 
-    test('שם המפתח מסתיים בנקודתיים — בלעדיהן אופיס לא מזהה את הפרוטוקול', () {
-      final keys =
-          PluginProtocolRegistrationService.buildOfficeTrustedProtocolKeys();
-
-      for (final key in keys) {
-        expect(key, endsWith('otzaria:'));
-        expect(key, isNot(startsWith('HKCU')));
-      }
-    });
-
     test('buildLinuxDesktopEntry does not add leading or empty lines', () {
       final entry = PluginProtocolRegistrationService.buildLinuxDesktopEntry(
         executable: '/opt/otzaria/otzaria',

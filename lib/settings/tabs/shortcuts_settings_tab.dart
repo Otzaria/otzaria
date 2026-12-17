@@ -172,7 +172,16 @@ class ShortcutsSettingsTab extends StatefulWidget {
       subtitle: 'מעבר בין כרטיסיות ומסך מלא',
       tab: SettingsTab.shortcuts,
       cardId: 'shortcuts.fixed',
-      keywords: ['ctrl+tab', 'ctrl+1', 'ctrl+9', 'f11', 'כרטיסייה', 'מקלדת'],
+      keywords: [
+        'ctrl+tab',
+        'ctrl+1',
+        'ctrl+9',
+        'alt+1',
+        'f11',
+        'כרטיסייה',
+        'כותרת',
+        'מקלדת',
+      ],
     ),
     // ── תצוגת ספר ──
     SettingsSearchEntry(
@@ -291,6 +300,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       cardId: 'shortcuts.book',
       expandSection: 'key-shortcut-open-commentators-tab',
       keywords: ['מפרשים', 'כרטיסייה', 'טאב', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
+      id: 'shortcuts.book.toggle_all_commentaries',
+      title: 'קיצור להרחבת/כיווץ כל המפרשים',
+      subtitle: 'פתח הכל / כווץ הכל בחלונית ובכרטיסיית המפרשים',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.book',
+      expandSection: ShortcutValidator.toggleAllCommentariesKey,
+      keywords: ['מפרשים', 'הרחב', 'כווץ', 'פתח הכל', 'מקלדת'],
     ),
     SettingsSearchEntry(
       id: 'shortcuts.book.toggle_pdf_view',
@@ -959,6 +977,16 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
                 'CTRL + 9',
               ),
               (
+                FluentIcons.text_header_1_24_regular,
+                context.settingsText('הכותרת העליונה הבאה'),
+                'ALT + 1',
+              ),
+              (
+                FluentIcons.text_header_1_24_regular,
+                context.settingsText('הכותרת העליונה הקודמת'),
+                'ALT + SHIFT + 1',
+              ),
+              (
                 FluentIcons.full_screen_maximize_24_regular,
                 context.settingsText('מסך מלא'),
                 'F11',
@@ -1028,7 +1056,7 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               settingKey: ShortcutValidator.refreshBookKey,
               label: context.settingsText('רענון ספר אישי'),
               subtitle: context.settingsText(
-                'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו',
+                'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו, ובמסך הספרייה את כל הספרייה',
               ),
               icon: FluentIcons.arrow_sync_24_regular,
               allShortcuts: _shortcutsList,
@@ -1145,6 +1173,12 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               settingKey: 'key-shortcut-open-commentators-tab',
               label: context.settingsText('פתח כרטיסיית מפרשים'),
               icon: FluentIcons.open_24_regular,
+              allShortcuts: _shortcutsList,
+            ),
+            _ShortcutTile(
+              settingKey: ShortcutValidator.toggleAllCommentariesKey,
+              label: context.settingsText('הרחב/כווץ את כל המפרשים'),
+              icon: FluentIcons.arrow_expand_all_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(

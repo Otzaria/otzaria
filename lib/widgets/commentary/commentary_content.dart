@@ -185,6 +185,7 @@ class _CommentaryContentState extends State<CommentaryContent>
         widget.openBookCallback(
           TextBookTab(
             book: TextBook(
+              id: widget.link.targetBookId,
               title: utils.getTitleFromPath(widget.link.path2),
               source: widget.link.targetSource,
               categoryId: widget.link.targetCategoryId,
@@ -229,6 +230,7 @@ class _CommentaryContentState extends State<CommentaryContent>
                         content: data,
                         query: query,
                         displayProfile: profile,
+                        partialWordMatch: true,
                       ),
                     ]);
                   }

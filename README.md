@@ -163,6 +163,14 @@
 ([⇧](#readme-top))
 
 
+### חתימה ואימות של גרסאות רשמיות
+
+גרסאות רשמיות נבנות מ־`dev` ב־GitHub Actions. בגרסאות חתומות, עקבו אחר `VERIFY.md` המצורף לגרסה לאימות חתימות מערכת ההפעלה, חתימות OpenPGP על רשימת הגיבובים והמניפסטים ו־GitHub Artifact Attestations. השוו את טביעת מפתח ההפצה ל[מאגר המפתחות הציבוריים](tool/signing/keys/keyring.json) ול[אתר אוצריא](https://otzaria.org/security). חתימות עצמאיות של Windows ו־macOS עשויות עדיין להציג אזהרות SmartScreen ו־Gatekeeper.
+
+מפתחות פרטיים נשמרים מחוץ למאגר, ליומנים ולתוצרי הבנייה. סביבת החתימה המוגנת משמשת להפצה הרשמית בלבד. גרסאות חדשות של Android ממשיכות להשתמש במפתח החתימה הקיים.
+
+למתחזקים זמינים [הסבר על שער האימות והביקורת האופליין](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/docs/security/release-verification.md#שער-האימות-לפני-פרסום-release-gate), [הוראות ניהול מפתחות](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/docs/security/key-management.md) ו[נוהל תגובה לפגיעה במפתח](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/docs/security/incident-response.md) מהגרסה שקדמה לניקוי התיעוד. לדיווח על בעיית אבטחה פנו ל־[otzaria.1@gmail.com](mailto:otzaria.1@gmail.com).
+
 <!-- ROADMAP -->
 ## מפת דרכים
 
@@ -228,7 +236,18 @@ flutter run --flavor direct --dart-define-from-file=dart_defines.local.json
 
 ([⇧](#readme-top))
 
+### כלי תחזוקת מילונים
+
+גרסאות התיעוד שקדמו לניקוי כוללות את סדר ההרצה, מקורות הנתונים והנחיות הייחוס של [צינור המילון הארמי־עברי](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/tool/aramaic_dictionary_pipeline/README.md), את [פורמט תור הבקרה](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/tool/aramaic_dictionary_pipeline/review/AGENT_BRIEF.md) ואת [הוראות הבדיקה והאיסוף של ראשי תיבות](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/tool/acronyms_pipeline/README.md).
+
 ### פתרון בעיות בבנייה (Build)
+
+**אזהרת `OTZENGINE` בבניית Release ל-Windows**
+
+בניית Release ל-Windows צריכה את מנוע Flutter המתוקן של אוצריא. עם Flutter רגיל הבנייה מצליחה, אך מוצגת
+האזהרה `flutter_windows.dll is not the pinned patched engine`, והתוכנה עלולה לקרוס בדרייבר הגרפי בעת הצגת PDF.
+בנייה כזו מתאימה לבדיקות מקומיות בלבד ואין להפיץ אותה. הוראות לבנייה עם ה-SDK המתוקן
+(`otzaria-3.50.1-sdk.1` ב-`palmoni5/flutter`) נמצאות ב-[AGENTS.md](AGENTS.md#building-a-windows-release-locally-patched-engine).
 
 **שגיאת תעודת SSL ברשתות מסוננות (NetFree וכדומה)**
 
@@ -314,6 +333,8 @@ flutter build windows
 <a href="https://pninim.org/" title="פנינים" target="_blank"><img src="images/pninim.png" alt="פנינים" width="200" height="80"/></a>
 <a href="https://www.nli.org.il/" title="הספרייה הלאומית" target="_blank"><img src="images/national_library_il.png" alt="הספרייה הלאומית" width="80" height="80"/></a>
 <a href="https://fjms.genizah.org/" title="פרויקט פרידברג" target="_blank"><img src="images/friedberg_logo.png" alt="פרויקט פרידברג" width="200" height="80"/></a>
+<a href="https://machon.co.il/" title="מכון בית אהרן וישראל" target="_blank"><img src="images/machon.svg" alt="מכון בית אהרן וישראל" width="100" height="80"/></a>
+<a href="https://hameshiv.com" title="המשיב" target="_blank"><img src="images/hameshiv.svg" alt="המשיב" width="80" height="80"/></a>
 <!-- <a href="https://github.com/projectbenyehuda/public_domain_dump" title="פרוייקט בן יהודה" target="_blank"><img src="images/Project Ben-Yehuda logo.jpg" alt="פרוייקט בן יהודה" width="80" height="80"/></a> -->
 
 מציג ה-PDF מופעל באמצעות [pdfrx](https://pub.dev/packages/pdfrx).

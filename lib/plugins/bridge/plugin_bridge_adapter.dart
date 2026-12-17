@@ -73,6 +73,7 @@ import 'package:otzaria/search/search_engine_gateway.dart'
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
+import 'package:otzaria/plugins/bridge/plugin_icon_api.dart';
 import 'package:otzaria/plugins/bridge/plugin_search_api.dart';
 import 'package:otzaria/plugins/bridge/plugin_semantic_bridge.dart';
 import 'package:otzaria/plugins/bridge/plugin_save_target.dart';
@@ -94,6 +95,7 @@ import 'package:otzaria/plugins/models/plugin_library_book_provider.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/plugins/services/plugin_reader_actions.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/services/book_details_service.dart';
 import 'package:otzaria/book_common/view/book_source_dialog.dart'
     show getSourceDisplayInfo, libraryDisplayPath;
@@ -108,12 +110,16 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
+import 'package:otzaria/text_book/view/reader_print_actions.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
+import 'package:otzaria/plugins/bridge/plugin_fixed_page_api.dart';
+import 'package:otzaria/plugins/utils/plugin_args.dart';
 import 'package:otzaria/plugins/bridge/plugin_reader_copy_api.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
@@ -137,6 +143,7 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/plugins/database/plugin_database_service.dart';
 import 'package:otzaria/plugins/utils/reader_location_resolver.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
@@ -189,6 +196,7 @@ import 'package:otzaria/plugins/services/plugin_shortcut_registry.dart';
 import 'package:otzaria/plugins/services/plugin_shortcut_service.dart';
 import 'package:otzaria/plugins/services/plugin_path_safety.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder.dart';
+import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/utils/file/file_book_path_resolver.dart';
 import 'package:otzaria/plugins/services/plugin_network_fetch_service.dart';
@@ -205,7 +213,6 @@ import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/plugins/bridge/plugin_jewish_date_payload_builder.dart';
-import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// גופן הממשק שאוצריא מוסרת לתוספים: sans מובנה שנשאר חד ב-11-12px.
 /// גופן הקריאה (`fontFamily`) אינו תחליף לו — הוא מצויר ל-25px,
@@ -404,6 +411,15 @@ class PluginBridgeDependencies {
     required bool emailRequired,
   })?
   showReportSenderDialog;
+
+  /// אישור עם תיבת "אל תשאל שוב" שכותרתה [rememberLabel]. null: [showConfirmDialog]
+  /// בלי התיבה (בבדיקות ובמארחים בלי ממשק).
+  final Future<({bool confirmed, bool remember})> Function({
+    required String title,
+    required String content,
+    required String rememberLabel,
+  })?
+  showRememberableConfirmDialog;
   final void Function(
     String downloadUrl, {
     PluginInstallReportContext? reportContext,
@@ -606,6 +622,7 @@ class PluginBridgeDependencies {
     required this.showConfirmDialog,
     required this.showWarningDialog,
     this.showReportSenderDialog,
+    this.showRememberableConfirmDialog,
     this.requestPluginInstall,
     this.requestLocalPluginInstall,
     this.pickFolder,
@@ -705,13 +722,14 @@ class PluginBridgeAdapter {
           'storage',
           'settings',
           'calendar',
-          'bookmarks',
           'database',
           'network',
           'semantic',
           'shortcut',
         }.contains(domain) ||
-        (domain == 'library' && rpcAction == 'listAttachedDatabases') ||
+        (domain == 'library' &&
+            (rpcAction == 'listAttachedDatabases' ||
+                rpcAction == 'getBooksPage')) ||
         (domain == 'notifications' && rpcAction != 'showInApp')) {
       return action();
     }
@@ -1375,6 +1393,8 @@ class PluginBridgeAdapter {
     switch (domain) {
       case 'app':
         return await _handleApp(action, args);
+      case 'icons':
+        return await _handleIcons(action, args);
       case 'fonts':
         return await _handleFonts(action, args);
       case 'library':
@@ -1437,8 +1457,28 @@ class PluginBridgeAdapter {
   }
 
   // ----------------------------------------------------------------
-  // fonts.*, app.*
+  // icons.*, fonts.*, app.*
   // ----------------------------------------------------------------
+  Future<dynamic> _handleIcons(
+    String action,
+    Map<String, dynamic> args,
+  ) async {
+    switch (action) {
+      case 'resolve':
+        final scheme = _dependencies.themePayloadBuilder()['colorScheme'] as Map;
+        final context = rpcWindowContext;
+        return resolvePluginIcons(
+          args,
+          primary: scheme['primary'] as String,
+          direction: context != null && context.mounted
+              ? Directionality.maybeOf(context) ?? TextDirection.rtl
+              : TextDirection.rtl,
+        );
+      default:
+        throw Exception('error.not_supported: icons.$action');
+    }
+  }
+
   Future<dynamic> _handleFonts(
     String action,
     Map<String, dynamic> args,
@@ -1535,7 +1575,7 @@ class PluginBridgeAdapter {
         }
         // הכתובת עצמה נושאת מידע לאתר. בלי אישור — רק יעד שהתוסף רשאי
         // לפנות אליו ממילא ברשת, אחרת זה ערוץ שליחה שעוקף את רשימת ההיתר.
-        // פתיחת אפליקציה חיצונית דורשת אישור תמיד.
+        // אפליקציה חיצונית — רק באישור, או ביעד שהמשתמש סימן לו "אל תשאל שוב".
         final allowed =
             !isAppScheme &&
             await isPluginNetworkAccessAllowed(
@@ -1544,7 +1584,11 @@ class PluginBridgeAdapter {
               manifest: plugin.manifest,
               registry: _pluginRepo,
             );
-        if (!allowed && !await _confirmOpenUrl(uri)) return false;
+        if (!allowed &&
+            !await _trustedLinks.isTrusted(plugin.pluginId, uri) &&
+            !await _confirmOpenUrl(uri)) {
+          return false;
+        }
         final launched = await launchUrl(
           uri,
           mode: LaunchMode.externalApplication,
@@ -1675,6 +1719,16 @@ class PluginBridgeAdapter {
   ) async {
     // מטא־נתונים שמורים אינם תלויים בטעינת הקטלוג או בפתיחת מסדי הספרים.
     switch (action) {
+      case 'listRecentBooks':
+        return _visibleReadingHistory(20)
+            .map(
+              (b) => {
+                ...PluginBookIdentity.toJsonWithUid(b.book),
+                'title': b.book.title,
+                'ref': b.ref,
+              },
+            )
+            .toList();
       case 'listAttachedDatabases':
         return AttachedLibrariesRepository.instance.libraries
             .map((attached) {
@@ -1702,7 +1756,8 @@ class PluginBridgeAdapter {
     final bookContentClock = action == 'getBookContent'
         ? (Stopwatch()..start())
         : null;
-    final library = await DataRepository.instance.library;
+    final catalog = DataRepository.instance.library;
+    final library = await catalog;
     switch (action) {
       case 'refreshUserBooks':
         return await _refreshUserBooks();
@@ -1927,20 +1982,6 @@ class PluginBridgeAdapter {
                 null,
           ];
         }
-      case 'listRecentBooks':
-        final historyState = _windowDependencies.historyBloc.state;
-        if (historyState is! HistoryLoaded) return [];
-        return historyState.history
-            .where((b) => !b.isSearch)
-            .take(20)
-            .map(
-              (b) => {
-                ...PluginBookIdentity.toJsonWithUid(b.book),
-                'title': b.book.title,
-                'ref': b.ref,
-              },
-            )
-            .toList();
       case 'getBookContent':
         final page = Zone.current[_bookContentPageScopeKey]!;
         _requireBookContentPage(page);
@@ -2108,6 +2149,11 @@ class PluginBridgeAdapter {
               },
           ];
         }
+      case 'getBooksPage':
+        if (!identical(catalog, DataRepository.instance.libraryCacheIdentity)) {
+          throw Exception('error.invalid_params: library catalog changed');
+        }
+        return _getBooksPage(library, args);
       case 'getTree':
         // spec: getTree({ path?, includeBooks? }) -> מבנה עץ הספרייה המלא
         // path אופציונלי: מצמצם את העץ לתת-קטגוריה לפי הנתיב שלה (כמו '/תנך/ראשונים').
@@ -2828,6 +2874,87 @@ class PluginBridgeAdapter {
     return result;
   }
 
+  // שומרים רק הפניות למדפים, פעם אחת לכל קטלוג. סמן מצביע ישירות
+  // לספר הבא, בלי לשטח את כל הספרים או לסרוק שוב את המנות הקודמות.
+  static final _bookPageIndexes =
+      Expando<({String revision, List<Category> categories})>();
+
+  Map<String, dynamic> _getBooksPage(
+    Library library,
+    Map<String, dynamic> args,
+  ) {
+    final limit = args['limit'] ?? 200;
+    if (limit is! int || limit < 1 || limit > 500) {
+      throw Exception(
+        'error.invalid_params: limit must be an integer in 1..500',
+      );
+    }
+    final source = args['source'];
+    if (source != null && !PluginBookIdentity.knownSources.contains(source)) {
+      throw Exception('error.invalid_params: unknown book source');
+    }
+    final index = _bookPageIndexes[library] ??= (
+      revision: _randomSuffix(),
+      categories: [library, ...library.getAllCategories()],
+    );
+    final prefix = '${index.revision}:${source ?? '*'}:';
+    var categoryIndex = 0;
+    var bookIndex = 0;
+    final cursor = args['cursor'];
+    if (cursor != null) {
+      if (cursor is! String ||
+          cursor.length > 80 ||
+          !cursor.startsWith(prefix)) {
+        throw Exception('error.invalid_params: invalid or stale cursor');
+      }
+      final parts = cursor.substring(prefix.length).split(':');
+      categoryIndex = int.tryParse(parts.first) ?? -1;
+      bookIndex = int.tryParse(parts.last) ?? -1;
+      if (parts.length != 2 ||
+          cursor != '$prefix$categoryIndex:$bookIndex' ||
+          categoryIndex < 0 ||
+          categoryIndex >= index.categories.length ||
+          bookIndex < 0 ||
+          bookIndex >= index.categories[categoryIndex].books.length) {
+        throw Exception('error.invalid_params: invalid book position');
+      }
+    }
+
+    // גם מנה של מעט ספרים עלולה לכלול שדות ארוכים. משאירים מקום
+    // למעטפת התשובה ולסמן ומודדים את רשומות ה-JSON בבתים.
+    var remaining = 256 * 1024 - 256;
+    final encoder = JsonUtf8Encoder();
+    final books = <Map<String, dynamic>>[];
+    Map<String, dynamic> more() => {
+      'books': books,
+      'nextCursor': '$prefix$categoryIndex:$bookIndex',
+    };
+    for (; categoryIndex < index.categories.length; categoryIndex++) {
+      final category = index.categories[categoryIndex];
+      String? path;
+      for (; bookIndex < category.books.length; bookIndex++) {
+        final book = category.books[bookIndex];
+        if (source != null && PluginBookIdentity.sourceOf(book) != source) {
+          continue;
+        }
+        if (books.length == limit) return more();
+        final entry = _bookToTreeEntry(book);
+        entry['categoryPath'] = path ??= category.path;
+        final bytes = encoder.convert(entry).length + 1;
+        if (bytes > remaining) {
+          if (books.isNotEmpty) return more();
+          throw Exception(
+            'error.payload_too_large: book metadata exceeds page budget',
+          );
+        }
+        remaining -= bytes;
+        books.add(entry);
+      }
+      bookIndex = 0;
+    }
+    return {'books': books, 'nextCursor': null};
+  }
+
   /// בונה ייצוג JSON רקורסיבי של קטגוריה כולל תתי-קטגוריות וספרים.
   ///
   /// [includeBooks] קובע האם לכלול את רשימת הספרים בכל קטגוריה.
@@ -3383,6 +3510,14 @@ class PluginBridgeAdapter {
     Map<String, dynamic> args,
   ) async {
     switch (action) {
+      case 'getFixedPageInfo':
+      case 'getFixedPagePages':
+      case 'goToFixedPage':
+      case 'setFixedPageView':
+      case 'getFixedPageLayout':
+        return PluginFixedPageApi(
+          () => _windowDependencies.tabsBloc.state.readingPane,
+        ).handle(action, args);
       case 'getDefaultTextReader':
         final registry = PluginTextReaderRegistry.instance;
         return {
@@ -3795,17 +3930,19 @@ class PluginBridgeAdapter {
           return true;
         }
       case 'printRange':
-        // spec: printRange({ id?, bookUid?, bookId?, type?, startIndex, endIndex?, commentators? })
+        // spec: printRange({ id?, bookUid?, bookId?, type?, startIndex, endIndex?, commentators?, view? })
         // התוסף אינו מקבל טקסט; המסך נפתח רק מתוך מחוות משתמש.
         {
-          final startIndex = _nonNegativeIntArg(args['startIndex']);
+          final startIndex = pluginNonNegativeIntArg(args['startIndex']);
           if (startIndex == null) {
             throw Exception(
               'error.invalid_params: startIndex must be a non-negative integer',
             );
           }
           final rawEnd = args['endIndex'];
-          final endIndex = rawEnd == null ? null : _nonNegativeIntArg(rawEnd);
+          final endIndex = rawEnd == null
+              ? null
+              : pluginNonNegativeIntArg(rawEnd);
           if (rawEnd != null && (endIndex == null || endIndex <= startIndex)) {
             throw Exception(
               'error.invalid_params: endIndex must be an integer greater than '
@@ -3813,6 +3950,17 @@ class PluginBridgeAdapter {
             );
           }
           _requireBookIdentity(args);
+          final view = args['view'] ?? 'text';
+          if (view != 'text' && view != 'fixed') {
+            throw Exception(
+              'error.invalid_params: view must be "text" or "fixed"',
+            );
+          }
+          if (view == 'fixed' && args.containsKey('commentators')) {
+            throw Exception(
+              'error.invalid_params: commentators do not apply to view "fixed"',
+            );
+          }
           final rawCommentators = args['commentators'];
           if (args.containsKey('commentators') &&
               (rawCommentators is! List ||
@@ -3843,6 +3991,29 @@ class PluginBridgeAdapter {
               throw Exception(
                 'error.unsupported: printRange supports text books only',
               );
+            }
+            if (view == 'fixed') {
+              final pane = _windowDependencies.tabsBloc.state.readingPane;
+              final commands =
+                  pane is TextBookTab &&
+                      PluginBookIdentity.uidOf(pane.book) ==
+                          PluginBookIdentity.uidOf(book)
+                  ? DafReaderCommands.forTab(pane)
+                  : null;
+              if (commands == null || !commands.ready) {
+                throw Exception(
+                  'error.unsupported: the book is not open in the fixed page view',
+                );
+              }
+              try {
+                return {
+                  'printed': await commands.printLines(startIndex, endIndex),
+                };
+              } on RangeError {
+                throw Exception(
+                  'error.invalid_params: startIndex is outside the book',
+                );
+              }
             }
             final available =
                 await (_dependencies.textBookRepository ??
@@ -4046,6 +4217,16 @@ class PluginBridgeAdapter {
           );
         }
         final rawNames = _rawDivineNamesArg(args);
+        if (paneState is TextBookLoaded && paneState.showFixedPageView) {
+          final flush = DafReaderCommands.forTab(currentPane!)?.flushSelection;
+          if (flush != null && !await flush()) return null;
+          if (!identical(
+            currentPane,
+            _windowDependencies.tabsBloc.state.readingPane,
+          )) {
+            return null;
+          }
+        }
         final ref = currentPane is TextBookTab
             ? await resolveTextReaderRef(currentPane)
             : null;
@@ -5926,8 +6107,12 @@ class PluginBridgeAdapter {
     }
   }
 
-  /// סכמות של אפליקציות מותקנות שתוסף רשאי לבקש לפתוח (באישור בכל פעם).
+  /// סכמות של אפליקציות מותקנות שתוסף רשאי לבקש לפתוח (באישור, או ביעד שהמשתמש
+  /// סימן לו "אל תשאל שוב").
   static const _approvedAppSchemes = {'zayit'};
+
+  PluginTrustedLinkTargets get _trustedLinks =>
+      PluginTrustedLinkTargets(_pluginRepo);
 
   /// דיאלוג אישור לפתיחת [uri] בדפדפן. אחד בכל רגע, כמו דיאלוגי המערכת.
   Future<bool> _confirmOpenUrl(Uri uri) async {
@@ -5938,14 +6123,33 @@ class PluginBridgeAdapter {
     try {
       final url = uri.toString();
       final shown = url.length > 300 ? '${url.substring(0, 300)}…' : url;
-      return await _dependencies.showConfirmDialog(
-        title: 'פתיחת קישור חיצוני',
-        content: _approvedAppSchemes.contains(uri.scheme)
-            ? 'התוסף "${plugin.name}" מבקש לפתוח את האפליקציה '
-                  '"${uri.scheme}":\n$shown'
-            : 'התוסף "${plugin.name}" מבקש לפתוח בדפדפן כתובת באתר '
-                  '${uri.host}:\n$shown\n\nהכתובת יכולה להעביר לאתר מידע מתוך התוסף.',
+      final isApp = _approvedAppSchemes.contains(uri.scheme);
+      const title = 'פתיחת קישור חיצוני';
+      final content = isApp
+          ? 'התוסף "${plugin.name}" מבקש לפתוח את האפליקציה '
+                '"${uri.scheme}":\n$shown'
+          : 'התוסף "${plugin.name}" מבקש לפתוח בדפדפן כתובת באתר '
+                '${uri.host}:\n$shown\n\nהכתובת יכולה להעביר לאתר מידע מתוך התוסף.';
+      final rememberable = _dependencies.showRememberableConfirmDialog;
+      if (rememberable == null) {
+        return await _dependencies.showConfirmDialog(
+          title: title,
+          content: content,
+        );
+      }
+      final answer = await rememberable(
+        title: title,
+        content: content,
+        rememberLabel: isApp
+            ? 'אל תשאל שוב על פתיחת "${uri.scheme}" מתוסף זה'
+            : 'אל תשאל שוב על קישורים לאתר ${uri.host} מתוסף זה',
       );
+      if (answer.confirmed &&
+          answer.remember &&
+          (isApp || uri.host.isNotEmpty)) {
+        await _trustedLinks.trust(plugin.pluginId, uri);
+      }
+      return answer.confirmed;
     } finally {
       _userDialogOpen = false;
     }
@@ -6090,12 +6294,10 @@ class PluginBridgeAdapter {
     if (context == null || !context.mounted) {
       throw Exception('error.unavailable: No window to show the print screen');
     }
-    final data = _loadBookRawText(book);
-    final printed = await showDialogUntilTornDown<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => PrintingScreen(
-        data: data,
+    return showPrintingScreen(
+      context,
+      PrintingScreen(
+        data: _loadBookRawText(book),
         bookId: book.title,
         book: book,
         startLine: startLine,
@@ -6105,7 +6307,6 @@ class PluginBridgeAdapter {
         availableCommentators: availableCommentators,
       ),
     );
-    return printed ?? false;
   }
 
   /// קורא את קובץ ה-PDF לפני פתיחת מסך ההדפסה בחלון הבקשה.
@@ -6130,23 +6331,15 @@ class PluginBridgeAdapter {
     if (!context.mounted) {
       throw Exception('error.unavailable: No window to show the print screen');
     }
-    final printed = await showDialogUntilTornDown<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => PrintingScreen(
+    return showPrintingScreen(
+      context,
+      PrintingScreen(
         data: Future.value(''),
         // במסלול ה-PDF בלבד: תווית להצגה, לשם עבודת ההדפסה ולשם הקובץ בייצוא.
         bookId: jobName,
         createPdfOverride: (_) async => bytes,
       ),
     );
-    return printed ?? false;
-  }
-
-  /// מספר שלם אי-שלילי מפרמטר JSON (גם 3.0), או null.
-  static int? _nonNegativeIntArg(Object? value) {
-    if (value is! num || value < 0 || value != value.truncate()) return null;
-    return value.toInt();
   }
 
   Future<bool> _defaultPrintPage(
@@ -8387,12 +8580,10 @@ class PluginBridgeAdapter {
     switch (action) {
       case 'list':
         final limit = args['limit'] as int? ?? 50;
-        final historyState = _windowDependencies.historyBloc.state;
-        if (historyState is! HistoryLoaded) return [];
-
-        return historyState.history
-            .where((b) => !b.isSearch)
-            .take(limit)
+        return _visibleReadingHistory(
+              limit,
+              allWorkspaces: args['allWorkspaces'] == true,
+            )
             .map(
               (b) => {
                 ...PluginBookIdentity.toJsonWithUid(b.book),
@@ -8400,6 +8591,9 @@ class PluginBridgeAdapter {
                 'ref': b.ref,
                 'index': b.index,
                 'workspaceName': b.workspaceName,
+                'workspaceId': WorkspaceScope.isShared(b.workspaceId)
+                    ? null
+                    : b.workspaceId,
               },
             )
             .toList();
@@ -8442,11 +8636,12 @@ class PluginBridgeAdapter {
           final historyState = _windowDependencies.historyBloc.state;
           if (historyState is! HistoryLoaded) return false;
 
+          final isVisible = _historyVisibility(args['allWorkspaces'] == true);
           final historyList = historyState.history;
-          int? indexToRemove;
 
           for (int i = 0; i < historyList.length; i++) {
             final item = historyList[i];
+            if (!isVisible(item)) continue;
             if (!PluginBookIdentity.matches(
               item.book,
               id: id,
@@ -8458,12 +8653,9 @@ class PluginBridgeAdapter {
               continue;
             }
             if (index != null && item.index != index) continue;
-            indexToRemove = i;
-            break;
-          }
-
-          if (indexToRemove != null) {
-            _windowDependencies.historyBloc.add(RemoveHistory(indexToRemove));
+            _windowDependencies.historyBloc.add(
+              RemoveHistory(i, bookmark: item),
+            );
             return true;
           }
           return false;
@@ -8490,7 +8682,11 @@ class PluginBridgeAdapter {
     switch (action) {
       case 'list':
         final limit = (args['limit'] as num?)?.toInt() ?? 50;
+        final scope = args['allWorkspaces'] == true
+            ? WorkspaceScope.all
+            : _workspaceScope();
         return bloc.state.bookmarks
+            .where((b) => scope.isVisible(b.workspaceId))
             .take(limit < 0 ? 0 : limit)
             .map(
               (b) => {
@@ -8498,6 +8694,9 @@ class PluginBridgeAdapter {
                 'title': b.book.title,
                 'ref': b.ref,
                 'index': b.index,
+                'workspaceId': WorkspaceScope.isShared(b.workspaceId)
+                    ? null
+                    : b.workspaceId,
                 'label': b.label,
                 'targetKind': b.targetKind.name,
                 'createdAt': b.createdAt?.toIso8601String(),
@@ -8512,6 +8711,7 @@ class PluginBridgeAdapter {
             throw Exception('error.invalid_params: index must not be negative');
           }
           _requireBookIdentity(args);
+          final workspaceId = _currentWorkspaceId();
           final book = _findPluginBook(
             await DataRepository.instance.library,
             args,
@@ -8532,6 +8732,7 @@ class PluginBridgeAdapter {
             book: book,
             index: index,
             label: label == null || label.isEmpty ? null : label,
+            workspaceId: workspaceId,
           );
         }
 
@@ -8550,8 +8751,10 @@ class PluginBridgeAdapter {
           final source = (args['source'] as String?)?.trim().toLowerCase();
           final index = (args['index'] as num?)?.toInt();
           final bookmarks = bloc.state.bookmarks;
+          final scope = _workspaceScope();
           for (var i = 0; i < bookmarks.length; i++) {
             final item = bookmarks[i];
+            if (!scope.isVisible(item.workspaceId)) continue;
             if (!PluginBookIdentity.matches(
               item.book,
               id: id,
@@ -9061,10 +9264,10 @@ class PluginBridgeAdapter {
             : pageShape
             ? 'pageShape'
             : 'combined',
-        'highlights': !fixedPage,
-        'selection': !fixedPage,
+        'highlights': true,
+        'selection': true,
         'contextMenu': fixedPage
-            ? const <String>[]
+            ? const ['mainText']
             : const ['mainText', 'commentary'],
       };
     }
@@ -9166,14 +9369,25 @@ class PluginBridgeAdapter {
         : PluginDivineNamesDisplay.of(
             PluginDivineNamesFilter.readerProfile(state),
           );
-    if (sectionIndex < 0 || sectionIndex >= state.content.length) {
-      return {
-        ...legacySelection,
-        'text': filterPluginDivineNamesText(
-          legacySelection['text'] as String,
-          names,
-        ),
-      };
+    Map<String, dynamic> legacy() => {
+      ...legacySelection,
+      'text': filterPluginDivineNamesText(
+        legacySelection['text'] as String,
+        names,
+      ),
+    };
+    // צורת הדף מדווחת טווח (שורה אחת) או מעברי שורה (כמה שורות) רק לבחירה
+    // שנמצאה במדויק בשורות הספר; אחרת אין לה עוגן בספר.
+    final fixedExactLines =
+        state.showFixedPageView && selectedText.contains('\n');
+    final fixedWithoutRange =
+        state.showFixedPageView &&
+        (start == null || end == null) &&
+        !fixedExactLines;
+    if (fixedWithoutRange ||
+        sectionIndex < 0 ||
+        sectionIndex >= state.content.length) {
+      return legacy();
     }
 
     final settings = RenderSettings.fromProfile(state.bodyDisplayProfile);
@@ -9204,6 +9418,9 @@ class PluginBridgeAdapter {
           rawTextOf: (_) => rawLine,
         );
       }
+    }
+    if (state.showFixedPageView && !fixedExactLines) {
+      return legacy();
     }
 
     // בחירה רב-פסקתית, מוגבלת-העתקה או בלי טווח תקף: מעוגנת לפי הטקסט, כמו
@@ -9253,6 +9470,29 @@ class PluginBridgeAdapter {
 
   String? _currentWorkspaceId() {
     return _windowDependencies.workspaceBloc.state.activeWorkspaceId;
+  }
+
+  WorkspaceScope _workspaceScope() =>
+      WorkspaceScope.fromState(_windowDependencies.workspaceBloc.state);
+
+  Iterable<Bookmark> _visibleReadingHistory(
+    int limit, {
+    bool allWorkspaces = false,
+  }) {
+    final state = _windowDependencies.historyBloc.state;
+    if (state is! HistoryLoaded) return const [];
+    final isVisible = _historyVisibility(allWorkspaces);
+    return state.history
+        .where((item) => !item.isSearch && isVisible(item))
+        .take(limit);
+  }
+
+  bool Function(Bookmark) _historyVisibility(bool allWorkspaces) {
+    if (allWorkspaces) return (_) => true;
+    final scope = _workspaceScope();
+    return (item) =>
+        item.isSearch ||
+        scope.isVisible(item.workspaceId, legacyName: item.workspaceName);
   }
 
   // ----------------------------------------------------------------
@@ -9459,8 +9699,12 @@ class PluginBridgeAdapter {
             .toList();
       case 'setNewTabPage':
         final enabled = args['enabled'];
+        final newTab = args['newTab'];
         if (enabled != null && enabled is! bool) {
           throw Exception('error.invalid_params: enabled must be boolean');
+        }
+        if (newTab != null && newTab is! bool) {
+          throw Exception('error.invalid_params: newTab must be boolean');
         }
         if (enabled == false) {
           await PluginNewTabPageService.instance.release(
@@ -9471,6 +9715,7 @@ class PluginBridgeAdapter {
           return PluginNewTabPageService.instance.request(
             plugin.pluginId,
             _pluginRepo,
+            newTab: newTab as bool?,
             onConflict: (ownerId) => unawaited(
               notifyPluginNewTabPageConflict(plugin, ownerId, _pluginRepo),
             ),
@@ -9604,6 +9849,11 @@ class PluginBridgeAdapter {
           'error.permission_denied: '
           'לתוסף אין הרשאת $what. $separation '
           'ניתן להפעיל את ההרשאה בהגדרות, תחת ניהול תוספים.',
+        );
+      case PluginNetworkDecision.offlineMode:
+        throw Exception(
+          'error.permission_denied: '
+          'מצב מנותק פעיל — תוספים אינם ניגשים לאינטרנט.',
         );
       case PluginNetworkDecision.notAllowlisted:
         throw Exception(

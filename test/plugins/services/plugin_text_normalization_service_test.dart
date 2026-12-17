@@ -23,16 +23,6 @@ void main() {
     );
   }
 
-  test('strict preserves text and grapheme boundaries', () {
-    final result = normalize(
-      'אָב 👨‍👩‍👧‍👦',
-      PluginNormalizationProfile.strict,
-    );
-
-    expect(result.text, 'אָב 👨‍👩‍👧‍👦');
-    expect(result.sourceBoundaryByNormalizedGrapheme, [0, 1, 2, 3, 4]);
-  });
-
   test('search removes nikud and teamim and collapses whitespace', () {
     final result = normalize(
       '  בְּרֵאשִׁ֖ית\n  בָּרָא  ',

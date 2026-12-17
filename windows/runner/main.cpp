@@ -331,11 +331,11 @@ static bool EnqueueUri(const std::string& uri_utf8) {
   return false;
 }
 
-// Restores a minimized window and brings it to the foreground.
+// Restore asynchronously so an unresponsive window cannot block this process.
 static void BringWindowToFront(HWND hwnd) {
   if (hwnd == nullptr) return;
   if (IsIconic(hwnd)) {
-    ShowWindow(hwnd, SW_RESTORE);
+    ShowWindowAsync(hwnd, SW_RESTORE);
   }
   SetForegroundWindow(hwnd);
 }

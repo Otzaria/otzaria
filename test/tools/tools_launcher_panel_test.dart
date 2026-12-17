@@ -1891,28 +1891,24 @@ void main() {
       expect(find.text('הסר מסרגל הניווט'), findsOneWidget);
     });
 
-    // בראש הקבוצה אין "אחורה" — הלחיצה על פריט מושבת אינה משנה סדר.
-    testWidgets('בראש הקבוצה "הזז אחורה" אינו עושה דבר', (tester) async {
-      await pumpPanel(tester);
-      await openMoveSubmenu(tester, 'לוח שנה');
-      await tapMenuItem(tester, 'הזז אחורה');
+    // בראש הקבוצה אין "אחורה"/"לתחילה", ובסופה אין "קדימה" — הלחיצה על פריט
+    // מושבת אינה משנה סדר.
+    for (final (tool, item, name) in const [
+      ('לוח שנה', 'הזז אחורה', 'בראש הקבוצה "הזז אחורה" אינו עושה דבר'),
+      ('ביוגרפיות', 'הזז קדימה', 'בסוף הקבוצה "הזז קדימה" אינו עושה דבר'),
+      ('לוח שנה', 'הזז לתחילה', 'בראש הקבוצה "הזז לתחילה" אינו משנה סדר'),
+    ]) {
+      testWidgets(name, (tester) async {
+        await pumpPanel(tester);
+        await openMoveSubmenu(tester, tool);
+        await tapMenuItem(tester, item);
 
-      expect(
-        settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
-        isEmpty,
-      );
-    });
-
-    testWidgets('בסוף הקבוצה "הזז קדימה" אינו עושה דבר', (tester) async {
-      await pumpPanel(tester);
-      await openMoveSubmenu(tester, 'ביוגרפיות');
-      await tapMenuItem(tester, 'הזז קדימה');
-
-      expect(
-        settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
-        isEmpty,
-      );
-    });
+        expect(
+          settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
+          isEmpty,
+        );
+      });
+    }
 
     // ── פעולות בפועל ────────────────────────────────────────────────────────
 
@@ -1979,17 +1975,6 @@ void main() {
           .builtInToolsOrder;
       expect(order.last, 'builtin.calendar');
       expect(order.length, kBuiltInToolsCatalog.length);
-    });
-
-    testWidgets('בראש הקבוצה "הזז לתחילה" אינו משנה סדר', (tester) async {
-      await pumpPanel(tester);
-      await openMoveSubmenu(tester, 'לוח שנה');
-      await tapMenuItem(tester, 'הזז לתחילה');
-
-      expect(
-        settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
-        isEmpty,
-      );
     });
 
     testWidgets('"הזז לסוף" על תוסף נשאר בתוך קבוצת התוספים', (tester) async {
@@ -2227,6 +2212,184 @@ void main() {
               .first,
         )
         .position;
+
+    // ── issue #6939: חצים גוללים את הרשת אל הקובייה המסומנת ─────────────────
+
+    testWidgets('חץ למטה גולל את הרשת כך שהקובייה המסומנת נראית (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 20; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        expect(position.pixels, 0);
+        expect(position.maxScrollExtent, greaterThan(0));
+
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+
+        expect(position.pixels, greaterThan(0));
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        expect(highlighted, findsOneWidget);
+        final grid = tester.getRect(find.byType(CustomScrollView));
+        final tile = tester.getRect(highlighted);
+        // הסרגל הצף שבתחתית הרשת אינו מסתיר את הקובייה המסומנת.
+        final toolbarTop = tester.getRect(find.byTooltip('התקן תוסף חדש')).top;
+        expect(tile.top, greaterThanOrEqualTo(grid.top));
+        expect(tile.bottom, lessThan(toolbarTop));
+
+        // וחזרה למעלה: הקובייה הראשונה חוזרת אל התצוגה.
+        final scrolledDown = position.pixels;
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pumpAndSettle();
+        }
+        expect(position.pixels, lessThan(scrolledDown));
+        final first = tester.getRect(highlighted);
+        expect(first.top, greaterThanOrEqualTo(grid.top));
+        expect(first.bottom, lessThanOrEqualTo(grid.bottom));
+      });
+    });
+
+    testWidgets('גלילה בעכבר אל קובייה מסומנת אינה מקפיצה את הרשת (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 60; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        for (var i = 0; i < 25; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        final down = position.pixels;
+        expect(down, greaterThan(0));
+
+        // גלילה למעלה עד שהקובייה המסומנת יוצאת מהרשת ואינה בנויה עוד.
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(highlighted, findsNothing);
+
+        // גלילה חזרה למטה בצעדים קטנים: הקובייה נבנית מחדש לפני שהיא נראית,
+        // והרשת נשארת בדיוק במקום שאליו נגללה.
+        for (var y = 0.0; y < down; y += 20) {
+          position.jumpTo(y);
+          await tester.pumpAndSettle();
+          expect(position.pixels, moreOrLessEquals(y), reason: 'y=$y');
+        }
+      });
+    });
+
+    testWidgets('חץ חושף את הסימון אחרי גלילה ידנית הרחק מהקובייה (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 60; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        for (var i = 0; i < 25; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+        final previous = tester.widget<ToolTile>(highlighted).entry;
+        expect(previous.isPlugin, isTrue);
+
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(highlighted, findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+
+        expect(highlighted, findsOneWidget);
+        expect(
+          tester.widget<ToolTile>(highlighted).entry.toolId,
+          previous.toolId,
+        );
+
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(highlighted, findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+
+        expect(highlighted, findsOneWidget);
+        expect(
+          tester.widget<ToolTile>(highlighted).entry.toolId,
+          isNot(previous.toolId),
+        );
+        final tile = tester.getRect(highlighted);
+        expect(
+          tile.top,
+          greaterThanOrEqualTo(
+            tester.getTopLeft(find.byType(CustomScrollView)).dy,
+          ),
+        );
+        expect(
+          tile.bottom,
+          lessThan(
+            tester.getTopLeft(find.byTooltip('התקן תוסף חדש')).dy,
+          ),
+        );
+      });
+    });
+
+    testWidgets('סינון אחרי גלילה חושף את התוצאה הראשונה (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 60; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'תוסף מספר');
+        await tester.pumpAndSettle();
+
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        expect(highlighted, findsOneWidget);
+        expect(
+          tester.getTopLeft(highlighted).dy,
+          greaterThanOrEqualTo(
+            tester.getTopLeft(find.byType(CustomScrollView)).dy,
+          ),
+        );
+      });
+    });
 
     /// גורר קובייה אל השטח הריק שמתחת לרשת, בלי לשחרר.
     Future<TestGesture> dragTileToEmptySpace(

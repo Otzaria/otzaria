@@ -7,7 +7,6 @@ import 'package:http/testing.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
-import 'package:otzaria/semantic_search/bloc/semantic_search_bloc.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
@@ -528,6 +527,38 @@ void main() {
       expect(
         p.basename(backend.installRequests.single.segmentPath),
         'otzaria-vectors-0c3f95be-v30-base.oxv.zst',
+      );
+    });
+
+    // issue #2467: חיבור החלקים (~1.8GB) רץ אחרי שכל הבתים נספרו, והמחוון
+    // נשאר על "מוריד… 100%" בלי תזוזה עד לסיום החיבור.
+    test('חיבור segment מפוצל מוצג כהתקנה ולא כהורדה שנעצרה', () async {
+      installModelFiles(root);
+      final backend = FakeBackend();
+      final repository = buildRepository(
+        root: root,
+        backend: backend,
+        locator: FakeLocator(releaseV30(parts: 2)),
+      );
+      final firstPart = p.join(
+        paths().vectorsDownloadDirectory,
+        'otzaria-vectors-0c3f95be-v30-base.oxv.zst.part-000',
+      );
+      bool? partsPendingWhenInstalling;
+      final subscription = repository.availabilityChanges.listen((state) {
+        if (state.phase == SemanticAvailabilityPhase.installing) {
+          partsPendingWhenInstalling ??= File(firstPart).existsSync();
+        }
+      });
+
+      await repository.enableAndDownload();
+      await subscription.cancel();
+
+      expect(backend.installRequests, hasLength(1));
+      expect(
+        partsPendingWhenInstalling,
+        isTrue,
+        reason: 'שלב ההתקנה צריך להתחיל לפני חיבור החלקים',
       );
     });
 
@@ -1094,44 +1125,13 @@ void main() {
       );
     });
 
-    test('chunking שהמנוע דוחה בהתקנה — נרשם ולא מורד שוב', () async {
-      installModelFiles(root);
-      final downloads = FakeDownloads();
-      final settings = FakeSettingsStore()..dataEnabled = true;
-      final backend = FakeBackend()
-        ..vectors = installedAnchorV30
-        ..installFailures.add(
-          const SemanticFailure(
-            SemanticFailureKind.artifactIncompatible,
-            'this build resolves lines under another chunking',
-            'model.chunking_identity',
-          ),
-        );
-      final repository = buildRepository(
-        root: root,
-        backend: backend,
-        settings: settings,
-        download: downloads.call,
-        locator: FakeLocator(releaseV30()),
-        libraryVersion: 31,
-      );
-
-      repository.scheduleVectorsUpdate();
-      await repository.pendingJob;
-      expect(
-        settings.skippedVectorsRelease,
-        'vectors-qa491-v30-20260930165019',
-      );
-      final before = downloads.urls.length;
-
-      repository.scheduleVectorsUpdate();
-      await repository.pendingJob;
-      expect(downloads.urls.length, before);
-    });
-
-    for (final field in [
-      'store.store_format_version',
-      'store.vector_precision',
+    for (final (field, message) in [
+      (
+        'model.chunking_identity',
+        'this build resolves lines under another chunking',
+      ),
+      ('store.store_format_version', 'this build reads another store'),
+      ('store.vector_precision', 'this build reads another store'),
     ]) {
       test('$field שהמנוע אינו קורא — נרשם ולא מורד שוב', () async {
         installModelFiles(root);
@@ -1142,7 +1142,7 @@ void main() {
           ..installFailures.add(
             SemanticFailure(
               SemanticFailureKind.artifactIncompatible,
-              'this build reads another store',
+              message,
               field,
             ),
           );
@@ -1630,26 +1630,6 @@ void main() {
         SemanticDownloadItem.install: (2, 2),
       });
       expect(seen.first.totalBytes, 1);
-    });
-
-    test('סגירת ה-bloc (סגירת הדיאלוג) אינה מבטלת את ההורדה', () async {
-      final repository = buildRepository(
-        root: root,
-        locator: FakeLocator(releaseV30()),
-      );
-      final bloc = SemanticSearchBloc(repository: repository);
-
-      bloc.add(const SemanticDownloadRequested());
-      await waitFor(
-        () =>
-            repository.availability.phase ==
-            SemanticAvailabilityPhase.downloading,
-      );
-      await bloc.close();
-      await repository.pendingJob;
-
-      expect(repository.availability.phase, SemanticAvailabilityPhase.ready);
-      expect(repository.availability.pausedByUser, isFalse);
     });
   });
 }

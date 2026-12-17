@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
 import 'daf_source_coverage.dart';
 import 'integrated_page_database.dart';
+import 'talmud_daf_fonts.dart';
+import '../models/daf_reader_geometry.dart';
+import '../models/fixed_page_presentation.dart';
 import '../utils/fixed_page_source_index.dart';
 
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
 
 import 'package:flutter/foundation.dart';
@@ -60,6 +65,18 @@ abstract interface class DafSourceIndexedPages {
   FixedPageSourceIndex? get sourceIndex;
 }
 
+/// נתוני התצוגה של המהדורות; מקור שאינו נושא אותם מוצג לפי ברירת המחדל.
+abstract interface class DafPresentedPages {
+  FixedPagePresentation presentation(String tract);
+}
+
+extension DafPagePresentation on TalmudDafPageSource {
+  DafFirstSide firstSideOf(String tract) => switch (this) {
+    final DafPresentedPages source => source.presentation(tract).firstSide,
+    _ => DafFirstSide.left,
+  };
+}
+
 typedef _DafIndex = ({
   List<DafTract> tracts,
   Map<String, List<DafPageRef>> pages,
@@ -70,7 +87,7 @@ typedef _DafIndex = ({
 /// קורא מהדורות משולבות ב־seforim.db או מסד עמודים עצמאי.
 /// acquire/release משתפים קורא; קריאת הספרייה אינה מחזיקה חיבור מתמשך.
 class TalmudDafRepository
-    implements TalmudDafPageSource, DafSourceIndexedPages {
+    implements TalmudDafPageSource, DafSourceIndexedPages, DafPresentedPages {
   TalmudDafRepository._(this.path, this._db, _DafIndex index, {this.integrated})
     : tracts = index.tracts,
       _pages = index.pages,
@@ -93,7 +110,7 @@ class TalmudDafRepository
   final Map<String, List<DafPageRef>> _pages;
   int _users = 0;
   bool _closed = false;
-  static final _pendingIntegratedLoads = <Future<DafPage>>{};
+  static final _pendingIntegratedLoads = <Future<Object>>{};
 
   @visibleForTesting
   static Map<String, DafSourceCoverage>? debugApprovedCoverage;
@@ -177,13 +194,18 @@ class TalmudDafRepository
       throw TalmudDafMissingDataException(path);
     }
     if (integrated != null) {
+      final presentations = integrated.presentations;
+      presentations.forEach(_reportIgnoredPresentation);
+      reportInvalidEditions(integrated.invalidEditions);
       return TalmudDafRepository._(path, null, (
         tracts: integrated.tracts,
         pages: integrated.pages,
         coverage: integrated.coverage,
-        sourceIndex: FixedPageSourceIndex(integrated.coverage, [
-          for (final refs in integrated.pages.values) ...refs,
-        ]),
+        sourceIndex: FixedPageSourceIndex(
+          integrated.coverage,
+          [for (final refs in integrated.pages.values) ...refs],
+          isPrimary: (tract, bookId) => presentations[tract]!.isPrimary(bookId),
+        ),
       ), integrated: integrated);
     }
     final _DafIndex index;
@@ -204,6 +226,39 @@ class TalmudDafRepository
       throw TalmudDafInvalidDataException(e.message);
     }
     return TalmudDafRepository._(path, db, index);
+  }
+
+  static final _reportedPresentations = <String>{};
+
+  /// נתוני תצוגה שהושמטו נרשמים ביומן פעם אחת לכל מהדורה.
+  static void _reportIgnoredPresentation(
+    String tract,
+    FixedPagePresentation presentation,
+  ) {
+    if (presentation.ignored.isEmpty) return;
+    final edition = (jsonDecode(tract) as List).first as String;
+    final keys = presentation.ignored.join(', ');
+    if (!_reportedPresentations.add('$edition|$keys')) return;
+    ErrorLogFile.appendInBackground(
+      title: '[TalmudDaf] edition presentation ignored',
+      error: StateError('Invalid or unknown presentation keys: $keys'),
+      details: {'Edition': edition},
+    );
+  }
+
+  static final _reportedInvalid = <String>{};
+
+  /// מהדורה שהוסתרה בגלל נתונים פגומים נרשמת ביומן פעם אחת, גם כשהזמינות והפתיחה
+  /// מצאו אותה בנפרד.
+  static void reportInvalidEditions(Map<String, String> editions) {
+    for (final MapEntry(key: edition, value: reason) in editions.entries) {
+      if (!_reportedInvalid.add(edition)) continue;
+      ErrorLogFile.appendInBackground(
+        title: '[TalmudDaf] invalid edition hidden',
+        error: StateError(reason),
+        details: {'Edition': edition},
+      );
+    }
   }
 
   static Future<_DafIndex> _readIndex(
@@ -251,6 +306,62 @@ class TalmudDafRepository
 
   @override
   List<DafPageRef> pages(String tract) => _pages[tract] ?? const [];
+
+  /// הגופן המרובע שהמהדורה של [tract] נבנתה בו.
+  DafSquareFace squareFace(String tract) =>
+      integrated?.squareFaces[tract] ?? DafSquareFace.vilna;
+
+  @override
+  FixedPagePresentation presentation(String tract) =>
+      integrated?.presentations[tract] ?? const FixedPagePresentation();
+
+  /// השם שהמהדורה של [tract] מוצגת בו: שם הקבוצה, ובלעדיה שם המהדורה עצמה.
+  /// null במסד עמודים עצמאי.
+  String? editionTitle(String tract) =>
+      presentation(tract).group?.title ?? integrated?.editionTitles[tract];
+
+  /// כרכי הקבוצה של [tract] לפי סדרה, מהמהדורות הזמינות בלבד; null בלי קבוצה.
+  List<String>? groupTracts(String tract) {
+    final id = presentation(tract).group?.id;
+    if (id == null) return null;
+    final members =
+        [
+          for (final (i, t) in tracts.indexed)
+            if (presentation(t.name).group case final group?
+                when group.id == id)
+              (order: group.order, index: i, tract: t.name),
+        ]..sort((a, b) {
+          final byOrder = a.order.compareTo(b.order);
+          return byOrder != 0 ? byOrder : a.index.compareTo(b.index);
+        });
+    return [for (final member in members) member.tract];
+  }
+
+  /// הגופנים שהמהדורה של [tract] נושאת במסד, לפי השם שעמודיה מבקשים.
+  Map<String, IntegratedFontFace> editionFonts(String tract) =>
+      integrated?.fonts[tract] ?? const {};
+
+  /// קורא ומאמת קובץ גופן של מהדורה מחוץ ל-UI isolate.
+  Future<Uint8List> readEditionFont(
+    String editionId,
+    String name,
+    String sha256,
+  ) async {
+    if (_closed || libraryWriting) {
+      throw StateError('Fixed-page library is not readable');
+    }
+    // גישה ישירה לשדה ב־isolate מעתיקה גם את כל אינדקס העמודים.
+    final dbPath = path;
+    final job = Isolate.run(
+      () => loadIntegratedFont(dbPath, editionId, name, sha256),
+    );
+    _pendingIntegratedLoads.add(job);
+    try {
+      return await job;
+    } finally {
+      _pendingIntegratedLoads.remove(job);
+    }
+  }
 
   @override
   Future<DafPage> load(DafPageRef ref) async {

@@ -98,12 +98,13 @@ class PdfLocationHistory extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// ניווט חדש: נקודת חזרה, ומסלול הקדימה מתבטל.
-  void remember(PdfReadingLocation? location) {
+  /// ניווט חדש: נקודת חזרה, ומסלול הקדימה מתבטל. [keepForward] — גלילה
+  /// בפס הגלילה, שאינה קפיצה ושומרת את הקדימה (issue #7279).
+  void remember(PdfReadingLocation? location, {bool keepForward = false}) {
     final previous = last;
     final hadForward = canGoForward;
     if (location != null) _push(_locations, location);
-    _forward.clear();
+    if (!keepForward) _forward.clear();
     if (last != previous || hadForward) notifyListeners();
   }
 

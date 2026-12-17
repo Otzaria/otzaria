@@ -3,11 +3,18 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
 
 /// גבולות הציור של הכרטיסיות בחלון אחד.
 class TabContentBoundaries {
   /// זהות מונעת מערך שוויון עתידי לאחד שתי כרטיסיות של אותו ספר.
   final Map<Object, GlobalKey> _keys = Map.identity();
+
+  ui.FlutterView? _view;
+
+  /// מדדי החלון שבו מצולמות הכרטיסיות, או null לפני הצילום הראשון.
+  TabThumbnailWindowMetrics? get windowMetrics =>
+      _view == null ? null : _metricsOf(_view!);
 
   /// המפתח של [tab], ונוצר בפעם הראשונה שמבקשים אותו.
   GlobalKey keyFor(Object tab) => _keys.putIfAbsent(tab, GlobalKey.new);
@@ -22,6 +29,35 @@ class TabContentBoundaries {
     _keys.removeWhere((tab, _) => !live.contains(tab));
   }
 
+  /// מצלם את [tab] בגודל התצוגה המוקטנת, או null כשהתוכן שלו אינו מצויר.
+  Future<ui.Image?> captureThumbnail(Object tab) async {
+    final key = _keys[tab];
+    final context = key?.currentContext;
+    final boundary = context?.findRenderObject();
+    if (context == null ||
+        boundary is! RenderTabContentBoundary ||
+        !boundary.canCapture ||
+        !boundary.hasSize ||
+        boundary.size.isEmpty) {
+      return null;
+    }
+    _view = View.of(context);
+    if (boundary._paintedMetrics != windowMetrics) return null;
+    final ratio =
+        math.min(
+          kMiniPreviewWidth / boundary.size.width,
+          kMiniPreviewMaxHeight / boundary.size.height,
+        ) *
+        math.min(MediaQuery.devicePixelRatioOf(context), 2);
+    final image = await boundary.toImage(pixelRatio: ratio);
+    if (!identical(_keys[tab], key) ||
+        !identical(key?.currentContext?.findRenderObject(), boundary)) {
+      image.dispose();
+      return null;
+    }
+    return image;
+  }
+
   @visibleForTesting
   void debugClear() => _keys.clear();
 }
@@ -32,10 +68,31 @@ class TabContentBoundary extends RepaintBoundary {
 
   @override
   RenderTabContentBoundary createRenderObject(BuildContext context) =>
-      RenderTabContentBoundary();
+      RenderTabContentBoundary(View.of(context));
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderTabContentBoundary renderObject,
+  ) => renderObject._view = View.of(context);
 }
 
+TabThumbnailWindowMetrics _metricsOf(ui.FlutterView view) =>
+    (view.physicalSize, view.devicePixelRatio);
+
 class RenderTabContentBoundary extends RenderRepaintBoundary {
+  RenderTabContentBoundary(this._view);
+
+  ui.FlutterView _view;
+  TabThumbnailWindowMetrics? _paintedMetrics;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    // מדדי החלון משתנים לפני שהשכבה מצוירת מחדש.
+    _paintedMetrics = _metricsOf(_view);
+  }
+
   /// שכבה שאינה מחוברת כבר אינה משתתפת בציור החלון.
   bool get canCapture =>
       attached && layer?.attached == true && !debugNeedsPaint;

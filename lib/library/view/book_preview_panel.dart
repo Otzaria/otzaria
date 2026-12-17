@@ -87,6 +87,9 @@ class BookPreviewPanel extends StatefulWidget {
   final int searchDistance;
   final SearchMatchPolicy matchPolicy;
 
+  /// האם החלונית פתוחה. התוכן שלה יכול להישאר בעץ גם בסגירה.
+  final bool isOpen;
+
   /// הכיתוב כשלא נבחר דבר.
   final String emptyMessage;
 
@@ -106,6 +109,7 @@ class BookPreviewPanel extends StatefulWidget {
     this.searchMode = SearchMode.exact,
     this.searchDistance = 0,
     this.matchPolicy = SearchMatchPolicy.standard,
+    this.isOpen = true,
     this.emptyMessage = 'בחר ספר לתצוגה מקדימה',
   });
 
@@ -158,12 +162,15 @@ TextBookTab buildPreviewTextTab({
   SearchMode searchMode = SearchMode.exact,
   int searchDistance = 0,
   SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
+  bool isVisible = true,
   @visibleForTesting TextBookBloc? blocOverride,
 }) {
   final hasTarget = targetIndex != null;
   final tab = TextBookTab(
     book: book,
     index: targetIndex ?? 0,
+    // התצוגה המקדימה תמיד רציפה.
+    showFixedPageView: false,
     searchText: hasTarget ? (searchText ?? '') : '',
     searchOptions: hasTarget ? searchOptions : const {},
     alternativeWords: hasTarget ? alternativeWords : const {},
@@ -184,7 +191,12 @@ TextBookTab buildPreviewTextTab({
   );
   // התצוגה המקדימה טוענת רק סביב המיקום הנראה: חימום היה טוען את כל הספר
   // ומחזיק אותו בזיכרון גם כשהתצוגה מוסתרת. נשלח לפני LoadContent.
-  tab.bloc.add(const SetTabVisibility(true, allowBackgroundWarming: false));
+  tab.bloc.add(
+    SetTabVisibility(
+      isVisible || tab.searchText.trim().isEmpty,
+      allowBackgroundWarming: false,
+    ),
+  );
   return tab;
 }
 
@@ -204,6 +216,9 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
   double _fontSize = 18.0; // ברירת מחדל לגודל פונט
   DateTime? _lastPdfPrimaryClickAt;
   Offset? _lastPdfPrimaryClickPosition;
+  bool? _tabVisible;
+  bool get _previewVisible => widget.isOpen && _tabVisible == true;
+
   final GlobalKey _pdfPreviewToolbarKey = GlobalKey();
   final GlobalKey _pdfVerticalScrollbarKey = GlobalKey();
   final GlobalKey _pdfHorizontalScrollbarKey = GlobalKey();
@@ -252,11 +267,16 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
         _pdfController!.isReady) {
       _pdfController!.goToPage(pageNumber: widget.initialPdfPage!);
     }
+    final visibilityChanged =
+        widget.isOpen != oldWidget.isOpen && _tabVisible == true;
+    if (visibilityChanged) _syncTextPreviewVisibility();
     if (searchChanged ||
         widget.initialPdfPage != oldWidget.initialPdfPage ||
         widget.initialTextIsSearchResult !=
             oldWidget.initialTextIsSearchResult) {
       unawaited(_updatePdfHighlights());
+    } else if (visibilityChanged) {
+      _syncPdfHighlightPattern();
     }
   }
 
@@ -322,8 +342,27 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
     text_utils.highlightPatternRevision.addListener(_onHighlightPatternChanged);
     // קבלת גודל הפונט מההגדרות
     _fontSize = Settings.getValue<double>('key-font-size', defaultValue: 18.0)!;
-    if (widget.book != null) {
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final previous = _tabVisible;
+    _tabVisible = TickerMode.valuesOf(context).enabled;
+    if (previous == null) {
       _createNewTab();
+    } else if (previous != _tabVisible && widget.isOpen) {
+      _syncTextPreviewVisibility();
+      _syncPdfHighlightPattern();
+    }
+  }
+
+  void _syncTextPreviewVisibility() {
+    final tab = _currentTextTab;
+    if (tab != null && tab.searchText.trim().isNotEmpty) {
+      tab.bloc.add(
+        SetTabVisibility(_previewVisible, allowBackgroundWarming: false),
+      );
     }
   }
 
@@ -361,34 +400,38 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
     }
   }
 
+  void _syncPdfHighlightPattern() {
+    final previous = _releasePdfHighlightPattern;
+    _releasePdfHighlightPattern =
+        _previewVisible &&
+            _pdfController?.isReady == true &&
+            widget.initialPdfPage != null
+        ? retainReaderHighlightPattern(
+            SearchEngineRequest(
+              query: widget.searchText ?? '',
+              facets: const [],
+              searchMode: widget.searchMode,
+              searchOptions: widget.searchOptions,
+              alternativeWords: widget.alternativeWords,
+              customSpacing: widget.spacingValues,
+              distance: widget.searchDistance,
+              anyOrder:
+                  widget.matchPolicy.anyOrder &&
+                  widget.searchMode != SearchMode.fuzzy,
+            ),
+            widget.matchPolicy.querySemantics,
+          )
+        : null;
+    previous?.call();
+  }
+
   /// Only the selected result page is needed in the preview. Loading it through
   /// pdfrx's shared cache avoids scanning the book and retaining page geometry.
   Future<void> _updatePdfHighlights({bool retainPattern = true}) async {
     final controller = _pdfController;
     final query = widget.searchText ?? '';
     final pageNumber = widget.initialPdfPage;
-    if (retainPattern) {
-      final previous = _releasePdfHighlightPattern;
-      _releasePdfHighlightPattern =
-          controller?.isReady == true && pageNumber != null
-          ? retainReaderHighlightPattern(
-              SearchEngineRequest(
-                query: query,
-                facets: const [],
-                searchMode: widget.searchMode,
-                searchOptions: widget.searchOptions,
-                alternativeWords: widget.alternativeWords,
-                customSpacing: widget.spacingValues,
-                distance: widget.searchDistance,
-                anyOrder:
-                    widget.matchPolicy.anyOrder &&
-                    widget.searchMode != SearchMode.fuzzy,
-              ),
-              widget.matchPolicy.querySemantics,
-            )
-          : null;
-      previous?.call();
-    }
+    if (retainPattern) _syncPdfHighlightPattern();
     _clearPdfHighlights();
     final request = _pdfHighlightRequest = Completer<void>();
     if (controller == null || !controller.isReady) return;
@@ -502,6 +545,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
         searchMode: widget.searchMode,
         searchDistance: widget.searchDistance,
         matchPolicy: widget.matchPolicy,
+        isVisible: _previewVisible,
       );
     });
   }
@@ -937,8 +981,8 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
           onDocumentChanged: (document) {
             if (!mounted || !identical(_pdfController, controller)) return;
             _clearPdfHighlights();
-            if (document != null) return;
-            _pdfFontReloadViewport.detach();
+            if (document == null) _pdfFontReloadViewport.detach();
+            // מסמך חדש מאפס את הפריסה עד onViewerReady, ו-documentSize זורק בלעדיה.
             if (!_isPdfViewerReady) return;
             setState(() => _isPdfViewerReady = false);
           },

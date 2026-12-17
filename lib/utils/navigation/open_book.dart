@@ -29,6 +29,7 @@ void openBook(
   String searchQuery, {
   bool ignoreHistory = false,
   bool explicitIndex = false,
+  int? fallbackIndex,
   bool requiresStableLayout = false,
   String? pinpointHighlight,
   bool markSection = false,
@@ -37,6 +38,7 @@ void openBook(
   bool selectLine = false,
   bool insertAdjacent = false,
   bool navigateToPositionIfReused = false,
+  bool reuseOnlyAtSameLocation = false,
   List<String>? initialCommentators,
   String? markerReference,
 }) {
@@ -46,6 +48,7 @@ void openBook(
     searchQuery,
     ignoreHistory: ignoreHistory,
     explicitIndex: explicitIndex,
+    fallbackIndex: fallbackIndex,
     requiresStableLayout: requiresStableLayout,
     pinpointHighlight: pinpointHighlight,
     markSection: markSection,
@@ -55,6 +58,7 @@ void openBook(
     insertAdjacent: insertAdjacent,
     initialCommentators: initialCommentators,
     navigateToPositionIfReused: navigateToPositionIfReused,
+    reuseOnlyAtSameLocation: reuseOnlyAtSameLocation,
     markerReference: markerReference,
   );
 }

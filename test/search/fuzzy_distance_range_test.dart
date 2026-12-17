@@ -39,16 +39,20 @@ void main() {
   });
 
   test('מעבר למקורב עם מרווח גדול מ-2 מצמצם אותו לטווח שהמנוע מכבד', () async {
-    final bloc = SearchBloc();
+    final bloc = SearchBloc(
+      initialConfiguration: const SearchConfiguration(
+        searchMode: SearchMode.exact,
+        distance: 7,
+      ),
+    );
     addTearDown(bloc.close);
 
     final fuzzyState = bloc.stream.firstWhere(
       (s) => s.configuration.searchMode == SearchMode.fuzzy,
     );
-    bloc.add(UpdateDistanceWithoutSearch(7));
     bloc.add(SetSearchModeWithoutSearch(SearchMode.fuzzy));
 
-    expect((await fuzzyState).configuration.distance, lessThanOrEqualTo(2));
+    expect((await fuzzyState).configuration.distance, kMaxFuzzyDistance);
   });
 
   test('תצורה מקורבת משוחזרת מצטמצמת לטווח שהמנוע מכבד', () {

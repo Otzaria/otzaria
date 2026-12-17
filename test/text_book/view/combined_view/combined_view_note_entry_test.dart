@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
@@ -28,6 +29,7 @@ import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 
 import '../../../reports/reporting_test_pump.dart';
+import '../../../helpers/report_source_library.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/reading_toc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
@@ -127,21 +129,22 @@ void main() {
     tester,
   ) async {
     final book = TextBook(title: 'ספר בדיקה', categoryId: 42);
-    // העורך מקבל מהחלונית את categoryId של הספר, וסגירה בלי שמירה שומרת טיוטה.
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: InlineNoteEditor(
-            bookId: 'ספר בדיקה',
-            categoryId: book.categoryId,
-            draftLineNumber: 2,
-            initialContent: 'טקסט שלא נשמר',
-            linkableNotes: const [],
-            onSave: (_) {},
-            onCancel: () {},
+    Widget editorAt(int lineNumber, {String initialContent = ''}) =>
+        MaterialApp(
+          home: Scaffold(
+            body: InlineNoteEditor(
+              bookId: 'ספר בדיקה',
+              categoryId: book.categoryId,
+              draftLineNumber: lineNumber,
+              initialContent: initialContent,
+              linkableNotes: const [],
+              onSave: (_) {},
+              onCancel: () {},
+            ),
           ),
-        ),
-      ),
+        );
+    await tester.pumpWidget(
+      editorAt(2, initialContent: 'טקסט שלא נשמר'),
     );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -153,7 +156,11 @@ void main() {
       _textBox(tester, 'שניה').center,
     );
     expect(note.lineNumber, 2);
-    expect(note.initialContent, contains('טקסט שלא נשמר'));
+    await tester.pumpWidget(editorAt(note.lineNumber));
+    final editor = tester.widget<quill.QuillEditor>(
+      find.byType(quill.QuillEditor),
+    );
+    expect(editor.controller.document.toPlainText().trim(), 'טקסט שלא נשמר');
   });
 
   for (final continuous in [false, true]) {
@@ -310,7 +317,7 @@ void main() {
       await _pumpView(
         tester,
         continuous: continuous,
-        book: TextBook(title: 'ספר בדיקה', id: 7),
+        book: await useReportSourceLibrary(tester, _lines),
       );
       await tester.tapAt(
         _textBox(tester, 'שלישית').center,
@@ -341,8 +348,8 @@ void main() {
         tester,
         continuous: continuous,
         selectedIndex: 0,
-        book: TextBook(title: 'ספר בדיקה', id: 7),
-        data: const ['פסקה ראשונה', 'אמר רבי יוחנן הלכה', 'פסקה שלישית'],
+        book: await useReportSourceLibrary(tester, _reportLines),
+        data: _reportLines,
         linksByLine: {
           2: [_anchorLink],
         },
@@ -371,6 +378,8 @@ void main() {
     });
   }
 }
+
+const _reportLines = ['פסקה ראשונה', 'אמר רבי יוחנן הלכה', 'פסקה שלישית'];
 
 final _hiddenInCopy = TextDisplayPolicy.empty.merged(
   TextDisplayBookClass.general,

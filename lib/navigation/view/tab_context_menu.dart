@@ -115,6 +115,9 @@ ReadingTabStrip buildTabsReadingTabStrip(
         !HardwareKeyboard.instance.isShiftPressed &&
         !hitTestTabAction(event),
     onShortDropInPlace: activateTab,
+    // בעמודה הצדדית החלונית מכסה את הכרטיסיות שמתחת, ולכן שם היא נשארת
+    // שקופה לעכבר כדי לא לחסום את המעבר אליהן.
+    onPreviewActivate: axis == Axis.horizontal ? activateTab : null,
     // חלונית של טאב מפוצל שנגררת לרצועה חוזרת לכרטיסייה עצמאית.
     acceptsExternal: (tab) => context.read<TabsBloc>().state.tabs.any(
       (t) => t is CombinedTab && t.sibling(tab) != null,
@@ -122,7 +125,7 @@ ReadingTabStrip buildTabsReadingTabStrip(
     onExternalDrop: (tab, insertIndex) => context.read<TabsBloc>().add(
       DetachPane(tab, insertIndex: insertIndex),
     ),
-    onDragStarted: (draggedTab, cancelDrag) {
+    onDragStarted: (draggedTab, cancelDrag, session) {
       onDragStarted?.call();
       crossWindowDrag.begin(
         draggedTab,
@@ -130,16 +133,20 @@ ReadingTabStrip buildTabsReadingTabStrip(
         tabsBloc: context.read<TabsBloc>(),
         cancelDrag: cancelDrag,
         sourceWindow: AppWindowKeys.of(context).id,
+        session: session,
       );
     },
-    onTabSnapshot: (_, snapshot, generation) =>
-        crossWindowDrag.applySnapshot(snapshot, generation),
+    onTabSnapshot: RunnerWindowChannel.canDragTabsOut
+        ? (_, snapshot, session) =>
+              crossWindowDrag.applySnapshot(snapshot, session)
+        : null,
     onDragFinishedAnywhere: crossWindowDrag.end,
-    onDragLeftStrip: crossWindowDrag.notePointerLeftStrip,
+    onTearOutChanged: crossWindowDrag.setPointerLeftStrip,
     onDroppedOutside: RunnerWindowChannel.canDragTabsOut
-        ? (tab) => crossWindowDrag.handleDroppedOutside(
+        ? (tab, session) => crossWindowDrag.handleDroppedOutside(
             tab,
             context.read<TabsBloc>(),
+            session,
           )
         : null,
     onSpringOpen: activateTab,

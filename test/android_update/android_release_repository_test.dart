@@ -237,4 +237,61 @@ void main() {
       failure(AndroidUpdateFailure.invalidMetadata),
     );
   });
+  // api.github.com מוגבל ל-60 בקשות לשעה לכל IP; ההפניה של github.com אינה
+  // נספרת, ומספיקה כשה-release האחרון אינו חדש מהמותקן.
+  group('הפניית releases/latest לפני ה-API', () {
+    Future<(AndroidApkRelease?, List<String>)> check(String latestTag) async {
+      final requested = <String>[];
+      final api = {
+        'tag_name': latestTag,
+        'draft': false,
+        'prerelease': false,
+        'assets': [
+          asset('otzaria-android.apk', tag: latestTag),
+          asset('otzaria-android.json', tag: latestTag),
+        ],
+      };
+      final result = await AndroidReleaseRepository(
+        clientFactory: () => MockClient((request) async {
+          requested.add('${request.method} ${request.url}');
+          if (request.url.path == '/Otzaria/otzaria/releases/latest') {
+            return http.Response(
+              '',
+              302,
+              headers: {
+                'location':
+                    'https://github.com/Otzaria/otzaria/releases/tag/$latestTag',
+              },
+            );
+          }
+          return http.Response(
+            jsonEncode(
+              request.url.host == 'api.github.com' ? api : manifest(),
+            ),
+            200,
+          );
+        }),
+      ).latest(directEnvironment);
+      return (result, requested);
+    }
+
+    test('הגרסה המותקנת היא האחרונה — אין עדכון, בלי api.github.com', () async {
+      final (result, requested) = await check('0.9.98.3');
+      expect(result, isNull);
+      expect(requested, [
+        'HEAD https://github.com/Otzaria/otzaria/releases/latest',
+      ]);
+    });
+
+    test('גרסה חדשה בהפניה — ה-release נקרא מה-API כמו קודם', () async {
+      final (result, requested) = await check('0.9.98.4');
+      expect(result!.versionCode, 99804);
+      expect(
+        requested,
+        contains(
+          'GET https://api.github.com/repos/Otzaria/otzaria/releases/latest',
+        ),
+      );
+    });
+  });
 }

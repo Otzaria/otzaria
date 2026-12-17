@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
+
 import '../db_capabilities.dart';
 import '../sqlite3_utils.dart';
 import '../../models/category.dart';
@@ -35,8 +36,8 @@ class CategoryDao {
     // בלי book.categoryId הספרים אינם משויכים לאף קטגוריה, והעץ נבנה משורש יחיד.
     if (!capabilities.hasBookCategories) return const [];
     final order = capabilities.hasColumn('category', 'orderIndex')
-        ? 'orderIndex, title'
-        : 'title';
+        ? 'orderIndex, title, id'
+        : 'title, id';
     return db.select('SELECT * FROM category ORDER BY $order').toMapList();
   }
 

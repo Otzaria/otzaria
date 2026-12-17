@@ -27,6 +27,7 @@ typedef SystemDragOutcome = ({
   bool isShellTray,
   bool inWorkArea,
   bool atTaskbarEdge,
+  bool moveLoop,
   int? hwnd,
 });
 
@@ -81,11 +82,11 @@ class RunnerWindowChannel {
   /// מביא את החלון הראשי לחזית, ומציג אותו אם הוסתר.
   Future<void> raiseSelf() => _send(_hasRunner, 'raiseSelf');
 
-  /// מתחיל להציג את הכרטיסיה הנגררת **מחוץ** לחלון.
+  /// מכין את התצוגה הנייטיבית של הכרטיסיה הנגררת.
   ///
   /// ⚠️ ה-`feedback` של `Draggable` מצויר ב-Overlay של החלון ולכן נחתך
   /// בגבולותיו: ברגע שהסמן יוצא, הכרטיסיה נעלמת. ה-runner מציג חלון layered
-  /// שעוקב אחרי הסמן ומופיע רק בחוץ. [colors] הם צבעי הערכה, כ-ARGB.
+  /// שעוקב אחרי הסמן מחוץ לחלון לאחר הניתוק מהרצועה. [colors] הם צבעי הערכה.
   /// [sourceHwnd] — חלון Dart שממנו גוררים; בלעדיו המקור הוא החלון הראשי.
   Future<void> beginTabDrag(
     String title, {
@@ -100,6 +101,14 @@ class RunnerWindowChannel {
       ...colors.toArgb(),
       'sourceHwnd': ?sourceHwnd,
     }),
+  );
+
+  /// מאפשר או מסתיר את תצוגת הגרירה בעקבות ניתוק מרצועת המקור או חזרה אליה.
+  Future<void> setTabDragOutsideStrip(bool outside) => _guarded(
+    canDragTabsOut,
+    'setTabDragOutsideStrip',
+    null,
+    () => channel.invokeMethod<void>('setTabDragOutsideStrip', outside),
   );
 
   /// שולח צילום RGBA מוקטן לתצוגת הגרירה; GDI מותח אותו לגודל חלון היעד.
@@ -135,13 +144,25 @@ class RunnerWindowChannel {
   ///
   /// [withHwnd] (חלונות Dart): התשובה כוללת את ה-HWND שתחת הסמן, ו-isSelf
   /// נמדד מול [selfHwnd] (בלעדיו — החלון הראשי).
+  ///
+  /// [ole]: הסמן כבר מחוץ לחלון. הגרירה היא OLE, כדי ששורת המשימות תהיה
+  /// נגישה, ולולאת ההזזה נכנסת רק במחוות הצמדה (#6844).
   Future<SystemDragOutcome?> dragOutToSystem({
     int? selfHwnd,
     bool withHwnd = false,
+    bool ole = false,
   }) => _guarded(canDragTabsOut, 'dragOutToSystem', null, () async {
     final info = await channel.invokeMapMethod<String, dynamic>(
       'dragOutToSystem',
-      withHwnd ? {'selfHwnd': ?selfHwnd} : null,
+      ole
+          ? {
+              'ole': true,
+              'withHwnd': withHwnd,
+              if (withHwnd) 'selfHwnd': ?selfHwnd,
+            }
+          : withHwnd
+          ? {'selfHwnd': ?selfHwnd}
+          : null,
     );
     if (info == null) return null;
     return (
@@ -160,6 +181,8 @@ class RunnerWindowChannel {
       inWorkArea: info['inWorkArea'] != false,
       // הסמן נכלא בקצה אזור העבודה ליד שורת המשימות.
       atTaskbarEdge: info['atTaskbarEdge'] == true,
+      // runner ישן מריץ תמיד את לולאת ההזזה.
+      moveLoop: (info['moveLoop'] as bool?) ?? info['ran'] == true,
       hwnd: info['hwnd'] as int?,
     );
   });

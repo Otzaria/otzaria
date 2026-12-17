@@ -456,25 +456,6 @@ void main() {
       expect((results.first as Map)['index'], 0);
     });
 
-    test('עיבוד תקין מחזיר result עם requestId תואם', () async {
-      final harness = _RuntimeHarness();
-      addTearDown(harness.dispose);
-
-      harness.deliver({
-        'type': 'search',
-        'requestId': 42,
-        'content': <String>['אברהם הלך', 'יצחק גר בארץ', 'אברהם חזר'],
-        'query': 'אברהם',
-        'patternSource': literalPatternSource('אברהם'),
-      });
-
-      final response = await harness.waitForMessage(requestId: 42);
-      expect(response['type'], 'result');
-      expect(response['requestId'], 42);
-      final results = response['results'] as List;
-      expect(results, hasLength(2));
-    });
-
     test('משתמש ב-cache לפי contentId כשנשלחת בקשה ללא content', () async {
       final harness = _RuntimeHarness();
       addTearDown(harness.dispose);

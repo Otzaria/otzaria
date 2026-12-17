@@ -188,9 +188,11 @@ void main() {
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
         pickFile: pickFile,
         hasUserActivation: (pluginId, instanceId) async => userActivated,
         printPluginFile: (file, {required jobName}) async {
@@ -211,10 +213,9 @@ void main() {
     Map<String, dynamic> args = const {},
   ]) async => Map<String, dynamic>.from(
     await adapter.execute('network', 'fetchFile', {
-          'url': '$remoteHost/sample.pdf',
-          ...args,
-        })
-        as Map,
+      'url': '$remoteHost/sample.pdf',
+      ...args,
+    }) as Map,
   );
 
   group('network.fetchFile', () {
@@ -258,11 +259,9 @@ void main() {
         expect(await response.expand((c) => c).toList(), _pdfBody);
 
         await fileServer.close(); // כמו reload
-        final resolved =
-            await adapter.execute('fs', 'resolveFileUrl', {
-                  'token': res['token'],
-                })
-                as Map;
+        final resolved = await adapter.execute('fs', 'resolveFileUrl', {
+          'token': res['token'],
+        }) as Map;
         expect(resolved['name'], 'sample.pdf');
         expect(resolved['size'], _pdfBody.length);
       },
@@ -288,10 +287,16 @@ void main() {
 
     test('url חסר או לא תקין', () async {
       final adapter = buildAdapter();
-      await expectLater(
-        adapter.execute('network', 'fetchFile', {}),
-        _failsWith('error.invalid_params'),
-      );
+      for (final args in <Map<String, dynamic>>[
+        {},
+        {'url': 'http://['},
+      ]) {
+        await expectLater(
+          adapter.execute('network', 'fetchFile', args),
+          _failsWith('error.invalid_params'),
+          reason: '$args',
+        );
+      }
     });
 
     test('maxBytes ו-timeoutMs לא חוקיים נדחים לפני הורדה', () async {
@@ -393,9 +398,9 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       final second = await fetchFile(adapter);
 
-      final grants =
-          jsonDecode(registry.kv['test.plugin/_internal/user_file_grants']!)
-              as Map;
+      final grants = jsonDecode(
+        registry.kv['test.plugin/_internal/user_file_grants']!,
+      ) as Map;
       expect(grants.containsKey(first['token']), isFalse);
       expect(grants.containsKey(second['token']), isTrue);
     });
@@ -470,17 +475,15 @@ void main() {
         fetchFile(adapter),
       ]);
 
-      final grants =
-          jsonDecode(registry.kv['test.plugin/_internal/user_file_grants']!)
-              as Map;
+      final grants = jsonDecode(
+        registry.kv['test.plugin/_internal/user_file_grants']!,
+      ) as Map;
       expect(grants, hasLength(3));
       for (final res in results) {
         expect(grants, contains(res['token']));
-        final resolved =
-            await adapter.execute('fs', 'resolveFileUrl', {
-                  'token': res['token'],
-                })
-                as Map;
+        final resolved = await adapter.execute('fs', 'resolveFileUrl', {
+          'token': res['token'],
+        }) as Map;
         expect(resolved['name'], 'sample.pdf');
       }
     });
@@ -540,14 +543,12 @@ void main() {
       registry: registry,
     );
 
-    final result =
-        await handler.handleRpcForTesting([
-              {
-                'method': 'ui.printFile',
-                'payload': {'token': picked['token']},
-              },
-            ])
-            as Map;
+    final result = await handler.handleRpcForTesting([
+      {
+        'method': 'ui.printFile',
+        'payload': {'token': picked['token']},
+      },
+    ]) as Map;
 
     expect(result['success'], isFalse);
     expect((result['error'] as Map)['code'], 'error.permission_denied');
@@ -576,14 +577,12 @@ void main() {
       registry: registry,
     );
 
-    final result =
-        await handler.handleRpcForTesting([
-              {
-                'method': 'ui.printFile',
-                'payload': {'token': picked['token']},
-              },
-            ])
-            as Map;
+    final result = await handler.handleRpcForTesting([
+      {
+        'method': 'ui.printFile',
+        'payload': {'token': picked['token']},
+      },
+    ]) as Map;
 
     expect(result['success'], isFalse);
     expect((result['error'] as Map)['code'], 'error.permission_denied');
@@ -603,14 +602,12 @@ void main() {
       registry: registry,
     );
 
-    final result =
-        await handler.handleRpcForTesting([
-              {
-                'method': 'ui.printFile',
-                'payload': {'token': fetched['token']},
-              },
-            ])
-            as Map;
+    final result = await handler.handleRpcForTesting([
+      {
+        'method': 'ui.printFile',
+        'payload': {'token': fetched['token']},
+      },
+    ]) as Map;
 
     expect(result['success'], isTrue);
     expect(printed, hasLength(1));
@@ -622,11 +619,9 @@ void main() {
     for (var i = 0; i < 130; i++) {
       await fetchFile(adapter, {'url': '$remoteHost/$i.pdf'});
     }
-    final grants =
-        jsonDecode(
-              registry.kv['test.plugin/_internal/user_file_grants']!,
-            )
-            as Map;
+    final grants = jsonDecode(
+      registry.kv['test.plugin/_internal/user_file_grants']!,
+    ) as Map;
     expect(grants.length, lessThanOrEqualTo(128));
     expect(
       Directory(p.join(cache.root.path, 'test.plugin')).listSync().length,

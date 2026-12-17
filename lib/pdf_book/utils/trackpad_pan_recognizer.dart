@@ -38,10 +38,20 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
   /// סטיית scale שממנה המחווה מסווגת כ-pinch ונמסרת ל-pdfrx.
   static const double _pinchScaleDeviation = 0.015;
 
+  /// [VelocityTracker] דורש 3 דגימות ברווחים של עד 40ms. בלוחות מגע מסוימים
+  /// מגיעים רק 1–3 עדכונים לאורך יותר מ־100ms.
+  static const int _sparseUpdateCount = 3;
+  static const Duration _sparseGestureMaxDuration = Duration(milliseconds: 300);
+  static const Duration _sparseGestureMinDuration = Duration(milliseconds: 16);
+  // אופק הדגימות של VelocityTracker, ביחס להרמה במקום לעדכון האחרון.
+  static const Duration _sparseUpdateMaxAge = Duration(milliseconds: 100);
+
   _PanClaim _claim = _PanClaim.undecided;
   int? _pointer;
   Offset _pendingPan = Offset.zero;
   PointerPanZoomUpdateEvent? _lastUpdate;
+  Duration _startTime = Duration.zero;
+  int _updateCount = 0;
   Offset _scaleOriginPan = Offset.zero;
   double _scaleOrigin = 1;
   double _rotationOrigin = 0;
@@ -53,7 +63,11 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
   void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
     final previous = _pointer;
     if (previous != null) {
-      handleEvent(PointerPanZoomEndEvent(pointer: previous));
+      handleEvent(
+        _claim == _PanClaim.scaling
+            ? PointerPanZoomEndEvent(pointer: previous)
+            : PointerCancelEvent(pointer: previous),
+      );
     }
     super.addAllowedPointerPanZoom(event);
     startTrackingPointer(event.pointer, event.transform);
@@ -61,6 +75,8 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
     _claim = _PanClaim.undecided;
     _pendingPan = Offset.zero;
     _lastUpdate = null;
+    _startTime = event.timeStamp;
+    _updateCount = 0;
     _velocity = VelocityTracker.withKind(PointerDeviceKind.trackpad);
   }
 
@@ -68,6 +84,7 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
   void handleEvent(PointerEvent event) {
     if (event is PointerPanZoomUpdateEvent) {
       _velocity.addPosition(event.timeStamp, event.pan);
+      _updateCount++;
       switch (_claim) {
         case _PanClaim.rejected:
           return;
@@ -113,15 +130,40 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
       if (claim == _PanClaim.accepted || claim == _PanClaim.scaling) {
         onPanEnd(
           claim == _PanClaim.accepted && event is PointerPanZoomEndEvent
-              ? _velocity
-                    .getVelocity()
-                    .clampMagnitude(0, kMaxFlingVelocity)
-                    .pixelsPerSecond
+              ? _liftVelocity(event.timeStamp)
               : Offset.zero,
         );
       }
       stopTrackingPointer(event.pointer);
     }
+  }
+
+  Offset _liftVelocity(Duration endTime) {
+    var velocity = _velocity.getVelocity();
+    final elapsed = endTime - _startTime;
+    final lastUpdate = _lastUpdate;
+    if (velocity == Velocity.zero &&
+        _updateCount <= _sparseUpdateCount &&
+        elapsed <= _sparseGestureMaxDuration &&
+        lastUpdate != null &&
+        endTime >= lastUpdate.timeStamp &&
+        endTime - lastUpdate.timeStamp <= _sparseUpdateMaxAge) {
+      final window = elapsed < _sparseGestureMinDuration
+          ? _sparseGestureMinDuration
+          : elapsed;
+      final pan = lastUpdate.pan;
+      final delta = lastUpdate.panDelta;
+      final continuingPan = Offset(
+        pan.dx * delta.dx > 0 ? pan.dx : 0,
+        pan.dy * delta.dy > 0 ? pan.dy : 0,
+      );
+      velocity = Velocity(
+        pixelsPerSecond:
+            continuingPan *
+            (Duration.microsecondsPerSecond / window.inMicroseconds),
+      );
+    }
+    return velocity.clampMagnitude(0, kMaxFlingVelocity).pixelsPerSecond;
   }
 
   bool _beginScaleIfNeeded(PointerPanZoomUpdateEvent event) {

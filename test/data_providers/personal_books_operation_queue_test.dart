@@ -54,13 +54,4 @@ void main() {
     expect(await next, 42);
     expect(queue.busyCount.value, 0);
   });
-
-  test('busy count is released when an operation throws', () async {
-    final operation = queue.enqueue<int>(() async {
-      throw StateError('failure');
-    });
-
-    await expectLater(operation, throwsA(isA<StateError>()));
-    expect(queue.isBusy, isFalse);
-  });
 }

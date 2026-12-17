@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
@@ -108,6 +109,35 @@ void main() {
     expect(diagnostics['context'], {'screen': 'reading', 'tabs': 3});
     expect(diagnostics['startupTimeline'], contains('lines'));
     expect(() => jsonEncode(diagnostics), returnsNormally);
+  });
+
+  test('אבחון: קריאת DLL שלא חוזרת אינה מעכבת את שאר הדוח', () async {
+    final pending = Completer<Map<String, dynamic>?>();
+    final diagnostics = await AppReportCollector(
+      redactor: redactor,
+      appInfoLoader: () async => {},
+      flutterEngineLoader: () => pending.future,
+    ).collectDiagnostics().timeout(const Duration(seconds: 5));
+    expect(
+      diagnostics['reportingRunFlutterEngine'],
+      containsPair('error', contains('TimeoutException')),
+    );
+    expect(diagnostics['system'], containsPair('arch', isA<String>()));
+  });
+
+  test('אבחון: זהות המנוע מציינת את ההפעלה שמפיקה את הדוח', () async {
+    const engine = {'verdict': 'patched', 'sha256': 'a4a7'};
+    const previousRun = {'pid': 42};
+    final diagnostics = await AppReportCollector(
+      redactor: redactor,
+      appInfoLoader: () async => {},
+      includeCurrentContext: false,
+      previousRunContext: () async => previousRun,
+      flutterEngineLoader: () async => engine,
+    ).collectDiagnostics();
+    expect(diagnostics['reportingRunFlutterEngine'], engine);
+    expect(diagnostics['previousRun'], previousRun);
+    expect(diagnostics, isNot(contains('flutterEngine')));
   });
 
   test('אבחון: החיפושים המילוליים הפעילים נכללים', () async {
@@ -311,6 +341,25 @@ void main() {
     expect(excerpt, contains('E9'));
     expect(excerpt, isNot(contains('E0')));
     expect(utf8.encode(excerpt).length, lessThanOrEqualTo(450));
+  });
+
+  test('רשומות UTC ורשומות ישנות בשעון מקומי נמיינות לפי הרגע עצמו', () {
+    final utcOld = now.subtract(const Duration(hours: 2)).toUtc();
+    final content = [
+      entry('Local', now.subtract(const Duration(hours: 1))),
+      entry('Utc', utcOld),
+      entry('Stale', now.subtract(const Duration(days: 9)).toUtc()),
+    ].join();
+    expect(content, contains('=== Utc ${utcOld.toIso8601String()} ==='));
+    final blocks = parseErrorLogBlocks(content);
+    expect(blocks[1].timestamp, utcOld);
+    final excerpt = recentErrorLogExcerpt(
+      content,
+      since: now.subtract(const Duration(days: 7)),
+      maxBytes: 4096,
+    );
+    expect(excerpt.indexOf('=== Utc'), lessThan(excerpt.indexOf('=== Local')));
+    expect(excerpt, isNot(contains('Stale')));
   });
 
   test('detectArch: אמולציית x64 על ARM', () {
@@ -737,6 +786,7 @@ void main() {
         BookSource source = BookSource.official,
         String highlightText = '',
         int? permanentHighlightLine,
+        bool showFixedPageView = false,
       }) {
         final book = TextBook(title: 'ספר הבדיקה', source: source);
         return TextBookTab(
@@ -761,6 +811,7 @@ void main() {
               visibleIndices: const [0],
               selectedIndex: 0,
               continuousReadingMode: true,
+              showFixedPageView: showFixedPageView,
               highlightText: highlightText,
               permanentHighlightLine: permanentHighlightLine,
               searchText: searchText,
@@ -913,6 +964,13 @@ void main() {
         for (final word in query.split(' ')) {
           expect(encoded.contains(word), isFalse, reason: word);
         }
+      });
+
+      test('צורת הדף הקבועה מדווחת כתצוגה נפרדת', () {
+        final tab = loadedTab(searchText: '', showFixedPageView: true);
+        addTearDown(tab.dispose);
+        final reader = (contextOf(tab)['readers'] as List).single as Map;
+        expect(reader['view'], 'fixedPage');
       });
 
       test('כרטיסייה שאינה קורא: אין מפתח readers', () {

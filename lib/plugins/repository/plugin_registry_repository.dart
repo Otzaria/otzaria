@@ -356,11 +356,13 @@ class PluginRegistryRepository {
     required bool allowPreviouslyDenied,
     required String? expectedOwner,
     required void Function() onGranted,
+    bool? newTab,
   }) => _db.grantNewTabPage(
     pluginId,
     allowPreviouslyDenied: allowPreviouslyDenied,
     expectedOwner: expectedOwner,
     onGranted: onGranted,
+    newTab: newTab,
   );
 
   Future<bool?> getPermission(String pluginId, String permission) async {
@@ -395,6 +397,21 @@ class PluginRegistryRepository {
   ) async {
     await _db.setPluginKV(pluginId, namespace, key, valueJson);
   }
+
+  /// מעדכן חברות ברשימת מחרוזות באופן אטומי במסד.
+  Future<void> updateKVStringList(
+    String pluginId,
+    String namespace,
+    String key,
+    String item, {
+    required bool include,
+  }) => _db.updatePluginKVStringList(
+    pluginId,
+    namespace,
+    key,
+    item,
+    include: include,
+  );
 
   Future<String?> getKV(String pluginId, String namespace, String key) async {
     return _db.getPluginKV(pluginId, namespace, key);

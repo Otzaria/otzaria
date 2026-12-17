@@ -16,11 +16,18 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/view/recent_books_empty_state.dart';
+import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/bloc/workspace_event.dart';
+import 'package:otzaria/workspaces/bloc/workspace_state.dart';
+import 'package:otzaria/workspaces/workspace.dart';
 
 import '../helpers/memory_settings_cache.dart';
 
 class _HistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
+
+class _WorkspaceBloc extends MockBloc<WorkspaceEvent, WorkspaceState>
+    implements WorkspaceBloc {}
 
 class _RecordingTabsBloc extends MockBloc<TabsEvent, TabsState>
     implements TabsBloc {
@@ -39,10 +46,16 @@ class _RecordingNavigationBloc
   void add(NavigationEvent event) => sent.add(event);
 }
 
-Bookmark _book(String title, {String? path, int index = 4}) => Bookmark(
+Bookmark _book(
+  String title, {
+  String? path,
+  int index = 4,
+  String? workspaceId,
+}) => Bookmark(
   ref: '$title דף ב',
   book: PdfBook(title: title, path: path ?? '/tmp/$title.pdf'),
   index: index,
+  workspaceId: workspaceId,
 );
 
 void main() {
@@ -107,13 +120,30 @@ void main() {
     final history = _HistoryBloc();
     final tabs = _RecordingTabsBloc();
     final navigation = _RecordingNavigationBloc();
+    final workspaces = _WorkspaceBloc();
     addTearDown(history.close);
     addTearDown(tabs.close);
     addTearDown(navigation.close);
+    addTearDown(workspaces.close);
+    whenListen(
+      workspaces,
+      const Stream<WorkspaceState>.empty(),
+      initialState: WorkspaceState(
+        activeWorkspaceId: 'a',
+        workspaces: [
+          Workspace(id: 'a', name: 'פעיל', tabs: []),
+          Workspace(id: 'b', name: 'אחר', tabs: []),
+        ],
+      ),
+    );
     whenListen(
       history,
       const Stream<HistoryState>.empty(),
-      initialState: HistoryLoaded([_book('ברכות', index: 23)]),
+      initialState: HistoryLoaded([
+        _book('ברכות', index: 41, workspaceId: 'b'),
+        _book('תענית', workspaceId: 'b'),
+        _book('ברכות', index: 23, workspaceId: 'a'),
+      ]),
     );
 
     await tester.pumpWidget(
@@ -123,11 +153,13 @@ void main() {
             BlocProvider<HistoryBloc>.value(value: history),
             BlocProvider<TabsBloc>.value(value: tabs),
             BlocProvider<NavigationBloc>.value(value: navigation),
+            BlocProvider<WorkspaceBloc>.value(value: workspaces),
           ],
           child: const RecentBooksEmptyState(),
         ),
       ),
     );
+    expect(find.text('תענית'), findsNothing);
     await tester.tap(find.text('ברכות'));
     expect(tabs.sent, hasLength(1));
     final event = tabs.sent.single as OpenOrFocusTab;

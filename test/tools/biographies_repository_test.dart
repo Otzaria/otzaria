@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
@@ -59,7 +60,170 @@ void main() {
     expect(found['מחבר א']?.id, id);
 
     await linksFile.writeAsString('{"version":1,"authors":{}}');
+    repo.invalidateAuthorLinks();
     expect(await repo.forCatalogAuthors(['מחבר א']), isEmpty);
+  });
+
+  group('a copy installed from a drive and the bundled copy', () {
+    final payload = samplePayload();
+    final id = (payload['entries'] as List).first['id'] as String;
+    String links(String author) => jsonEncode({
+      'version': 1,
+      'authors': {author: id},
+    });
+
+    Future<Set<String>> shown({
+      required String bundled,
+      required String? markerBundle,
+      String? markerContent,
+      String newerRecord = '',
+    }) async {
+      final dir = tempDir.path;
+      final sep = Platform.pathSeparator;
+      final drive = links('מהכונן');
+      await File('$dir$sep${AuthorBiographyLinks.fileName}').writeAsString(
+        drive,
+      );
+      await File(
+        '$dir$sep${AuthorBiographyLinks.markerFileName}',
+      ).writeAsString(
+        newerRecord +
+            AuthorBiographyLinks.encodeMarker(
+              'v1',
+              markerBundle,
+              markerContent ?? sha256.convert(utf8.encode(drive)).toString(),
+            ),
+      );
+      final repo = BiographiesRepository(
+        updatedPathProvider: () async => updatedPath,
+        loadAsset: (key) async => ByteData.sublistView(
+          key == AuthorBiographyLinks.assetKey
+              ? utf8.encode(bundled)
+              : encodeBundle(payload),
+        ),
+      );
+      return (await repo.forCatalogAuthors(['מהכונן', 'מהחבילה'])).keys.toSet();
+    }
+
+    test(
+      'the bundle it was proven newer than: the drive copy is shown',
+      () async {
+        final bundled = links('מהחבילה');
+        final sha = sha256.convert(utf8.encode(bundled)).toString();
+
+        expect(await shown(bundled: bundled, markerBundle: sha), {'מהכונן'});
+      },
+    );
+
+    test('a marker of other content (interrupted install): the bundle is '
+        'shown', () async {
+      final bundled = links('מהחבילה');
+      final sha = sha256.convert(utf8.encode(bundled)).toString();
+
+      expect(
+        await shown(bundled: bundled, markerBundle: sha, markerContent: 'a'),
+        {'מהחבילה'},
+      );
+    });
+
+    test(
+      'interrupted before replacing it: the installed copy stays shown',
+      () async {
+        final bundled = links('מהחבילה');
+        final sha = sha256.convert(utf8.encode(bundled)).toString();
+
+        expect(
+          await shown(
+            bundled: bundled,
+            markerBundle: sha,
+            newerRecord: AuthorBiographyLinks.encodeMarker('v2', sha, 'b' * 64),
+          ),
+          {'מהכונן'},
+        );
+      },
+    );
+
+    test(
+      'a bundle that changed since (app update): the bundle is shown',
+      () async {
+        expect(
+          await shown(bundled: links('מהחבילה'), markerBundle: 'a' * 64),
+          {'מהחבילה'},
+        );
+      },
+    );
+  });
+
+  group('the author mapping is read once until it is replaced', () {
+    final payload = samplePayload();
+    final id = (payload['entries'] as List).first['id'] as String;
+    String links(String author) => jsonEncode({
+      'version': 1,
+      'authors': {author: id},
+    });
+    late File linksFile;
+    late File marker;
+    var assetLoads = 0;
+
+    BiographiesRepository linksRepository(String bundled) {
+      assetLoads = 0;
+      return BiographiesRepository(
+        updatedPathProvider: () async => updatedPath,
+        loadAsset: (key) async {
+          if (key == AuthorBiographyLinks.assetKey) assetLoads++;
+          return ByteData.sublistView(
+            key == AuthorBiographyLinks.assetKey
+                ? utf8.encode(bundled)
+                : encodeBundle(payload),
+          );
+        },
+      );
+    }
+
+    setUp(() {
+      final dir = tempDir.path;
+      linksFile = File(
+        '$dir${Platform.pathSeparator}${AuthorBiographyLinks.fileName}',
+      );
+      marker = File(
+        '$dir${Platform.pathSeparator}${AuthorBiographyLinks.markerFileName}',
+      );
+    });
+
+    test('a marked drive copy is verified against the bundle once', () async {
+      final bundled = links('מהחבילה');
+      final drive = links('מהכונן');
+      await linksFile.writeAsString(drive);
+      await marker.writeAsString(
+        AuthorBiographyLinks.encodeMarker(
+          'v1',
+          sha256.convert(utf8.encode(bundled)).toString(),
+          sha256.convert(utf8.encode(drive)).toString(),
+        ),
+      );
+      final repo = linksRepository(bundled);
+
+      expect((await repo.forCatalogAuthors(['מהכונן'])).keys, ['מהכונן']);
+      expect((await repo.forCatalogAuthors(['מהכונן'])).keys, ['מהכונן']);
+      expect(assetLoads, 1);
+
+      await linksFile.writeAsString(links('חדש'));
+      repo.invalidateAuthorLinks();
+      expect(await repo.forCatalogAuthors(['מהכונן']), isEmpty);
+    });
+
+    test('a copy over the size limit is ignored for the bundle', () async {
+      final drive = links('מהכונן');
+      await linksFile.writeAsString(
+        drive.padRight(AuthorBiographyLinks.maxBytes + 1),
+      );
+      final repo = linksRepository(links('מהחבילה'));
+
+      expect(
+        (await repo.forCatalogAuthors(['מהכונן', 'מהחבילה'])).keys,
+        ['מהחבילה'],
+      );
+    });
   });
 
   test('an outdated read that fails cannot evict the new release', () async {

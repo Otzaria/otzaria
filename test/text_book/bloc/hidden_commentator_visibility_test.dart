@@ -27,11 +27,13 @@ class _Repository extends TextBookRepository {
   final Future<void>? contentGate;
 
   @override
-  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
-  getCommentatorsWithRarity(TextBook book) async => (
-    all: ['מפרש מוסתר', 'מפרש גלוי'],
+  Future<({List<CommentatorInfo> commentators, Set<String> rare})>
+  getCommentatorsDetailed(TextBook book) async => (
+    commentators: [
+      for (final title in ['מפרש מוסתר', 'מפרש גלוי'])
+        CommentatorInfo(title: title),
+    ],
     rare: <String>{},
-    unresolved: const <String>{},
   );
 
   @override

@@ -4,6 +4,7 @@ import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/book_common/utils/commentary_search_utils.dart';
 import 'package:otzaria/widgets/commentary/commentary_search_results_list.dart';
 import 'package:otzaria/widgets/navigation/search_pane_base.dart';
+import 'package:otzaria/shortcuts/find_result_shortcuts.dart';
 
 /// The search tab of a commentators tab, for text and PDF books. The
 /// commentary list that runs the search reports its result count, current
@@ -34,8 +35,10 @@ class CommentarySearchPane extends StatelessWidget {
   final ValueChanged<int> onSnippetTap;
 
   @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<TextEditingValue>(
+  Widget build(BuildContext context) => FindResultShortcuts(
+    onNext: onNext,
+    onPrevious: onPrevious,
+    child: ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) {
         final hasQuery = value.text.isNotEmpty;
@@ -75,6 +78,6 @@ class CommentarySearchPane extends StatelessWidget {
           ),
         );
       },
-    );
-  }
+    ),
+  );
 }

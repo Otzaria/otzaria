@@ -51,11 +51,12 @@ class AddWorkspace extends WorkspaceEvent {
 /// Event to remove a workspace by its ID.
 class RemoveWorkspace extends WorkspaceEvent {
   final String workspaceId;
+  final String? targetWorkspaceId;
 
-  const RemoveWorkspace(this.workspaceId);
+  const RemoveWorkspace(this.workspaceId, {required this.targetWorkspaceId});
 
   @override
-  List<Object?> get props => [workspaceId];
+  List<Object?> get props => [workspaceId, targetWorkspaceId];
 }
 
 /// Event to switch to a different workspace.

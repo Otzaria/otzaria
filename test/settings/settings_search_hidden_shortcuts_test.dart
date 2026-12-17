@@ -6,6 +6,8 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
@@ -86,6 +88,8 @@ class _NavigationBloc extends Cubit<NavigationState> implements NavigationBloc {
 class _PluginBloc extends Cubit<PluginSystemState> implements PluginSystemBloc {
   _PluginBloc() : super(const PluginSystemLoaded([]));
 
+  void load(List<InstalledPlugin> plugins) => emit(PluginSystemLoaded(plugins));
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -107,6 +111,61 @@ class _TourCubit extends Cubit<TourState> implements TourCubit {
 class _SettingsRepository extends Fake implements SettingsRepository {
   @override
   bool hasProtectedModePassword() => false;
+}
+
+InstalledPlugin _plugin(String id) => InstalledPlugin(
+  pluginId: id,
+  name: id,
+  version: '1.0.0',
+  installPath: '/plugins/$id',
+  entrypointPath: 'index.html',
+  enabled: true,
+  pinned: false,
+  showInTools: true,
+  networkAccessGranted: false,
+  manifest: PluginManifest(
+    schemaVersion: 1,
+    id: id,
+    name: id,
+    version: '1.0.0',
+    description: 'test',
+    author: 'tester',
+    homepage: '',
+    entrypoint: 'index.html',
+    minAppVersion: '1.0.0',
+    sdkVersion: '1.x',
+    permissions: const [],
+    networkEnabled: false,
+    networkAllowlist: const [],
+    toolTabTitle: id,
+    toolTabOrder: 900,
+    defaultPinned: false,
+    publishedDataTypes: const [],
+    toolTabIconName: 'apps',
+  ),
+  installedAt: DateTime(2026, 1, 1),
+  updatedAt: DateTime(2026, 1, 1),
+);
+
+/// מזהי התוצאות שהחיפוש מציע עבור [query].
+Future<List<String>> _offeredIds(WidgetTester tester, String query) async {
+  await tester.enterText(
+    find.descendant(
+      of: find.byType(SettingsSearchField),
+      matching: find.byType(EditableText),
+    ),
+    query,
+  );
+  await tester.pumpAndSettle();
+  return [
+    for (final entry
+        in tester
+            .widget<SettingsSearchResultsView>(
+              find.byType(SettingsSearchResultsView),
+            )
+            .results)
+      entry.id,
+  ];
 }
 
 SettingsSearchEntry _entry(String id) =>
@@ -630,4 +689,40 @@ void main() {
     expect(_dialogs(), findsNothing);
     expect(settings.dispatched, isEmpty);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets(
+    'תוצאה שהכרטיס שלה לא מוצג אינה מוצעת (issue #7153)',
+    (tester) async {
+      await mount(tester);
+
+      // הכרטיס קיים רק ב-Android; הבדיקה רצה על מחשב.
+      expect(
+        await _offeredIds(tester, 'מיקום אחסון הספרייה'),
+        isNot(contains('library.android_storage')),
+      );
+      // תיקיות מותאמות אישית — כרטיס של מחשב, ולכן מוצע.
+      expect(
+        await _offeredIds(tester, 'תיקיות מותאמות אישית'),
+        contains('library.custom_folders'),
+      );
+      // נתוני החיפוש החכם — הפלטפורמה של הבדיקה נתמכת, ולכן מוצע.
+      expect(
+        await _offeredIds(tester, 'רישיון'),
+        contains('system.semanticData.status'),
+      );
+
+      // כרטיס התוספים מוצג רק כשיש תוספים מותקנים.
+      expect(
+        await _offeredIds(tester, 'ניהול תוספים'),
+        isNot(contains('tools.management.plugins')),
+      );
+      plugins.load([_plugin('demo')]);
+      await tester.pump();
+      expect(
+        await _offeredIds(tester, 'תוספים'),
+        contains('tools.management.plugins'),
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 }

@@ -18,6 +18,9 @@ part 'context_menu_rows.dart';
 part 'lazy_submenu_button.dart';
 part 'menu_keyboard.dart';
 
+/// המחווה הראשונה באצבע באזור, לפני שנבחר טקסט.
+enum TouchLongPressBehavior { openMenu, selectText }
+
 class ContextMenuRegion extends StatefulWidget {
   final MenuPresentation presentation;
   final MenuEscapeRegistrar registerEscape;
@@ -30,6 +33,7 @@ class ContextMenuRegion extends StatefulWidget {
   final VoidCallback? onMenuClosed;
   final Widget child;
   final List<AppContextMenuEntry> Function(BuildContext, Offset) menuBuilder;
+  final Future<bool> Function(Offset)? prepareMenu;
   final Map<String, GlobalKey>? menuItemKeysByLabel;
 
   final GestureTapDownCallback? onSecondaryTapDown;
@@ -41,6 +45,10 @@ class ContextMenuRegion extends StatefulWidget {
   /// האם לחיצה ארוכה במגע או בעט פותחת את תפריט ההקשר.
   final bool openOnLongPress;
 
+  /// מאפשר ל-SelectionArea העוטף להתחיל בחירה בהחזקה באצבע.
+  /// מחוות התפריט על בחירה קיימת ועל עט נשמרות בשני המצבים.
+  final TouchLongPressBehavior touchLongPressBehavior;
+
   final bool Function(Offset globalPosition)?
   shouldPreserveSelectionOnSecondaryTap;
 
@@ -48,6 +56,7 @@ class ContextMenuRegion extends StatefulWidget {
     super.key,
     required this.child,
     required this.menuBuilder,
+    this.prepareMenu,
     required this.presentation,
     required this.registerEscape,
     this.isActiveWindow,
@@ -59,6 +68,7 @@ class ContextMenuRegion extends StatefulWidget {
     this.onHoverEnter,
     this.shouldPreserveSelectionOnSecondaryTap,
     this.openOnLongPress = true,
+    this.touchLongPressBehavior = TouchLongPressBehavior.openMenu,
   });
 
   @override
@@ -71,6 +81,9 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
 
   // ה-Listener של אזור מקונן רץ לפני של העוטף; התפריט הקרוב ביותר גובר.
   static PointerEvent? _menuOpenedForEvent;
+  static ({ContextMenuRegionState region, PointerEvent? trigger})? _pendingMenu;
+
+  int _openRequest = 0;
 
   bool _isMenuOpen = false;
   bool _isMenuVisible = false;
@@ -137,6 +150,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
 
   @override
   void dispose() {
+    _cancelPendingMenu();
     _KeyboardMenuOpener.detach(this);
     _keyboard.dispose();
     _removeContextMenuOverlay();
@@ -217,7 +231,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
       ),
     );
     _openContextMenu(globalPosition);
-    return _isMenuOpen;
+    return _isMenuOpen || identical(_pendingMenu?.region, this);
   }
 
   void _removeContextMenuOverlay() {
@@ -241,7 +255,14 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     if (hadOpenMenu) widget.onMenuClosed?.call();
   }
 
+  void _cancelPendingMenu() {
+    if (!identical(_pendingMenu?.region, this)) return;
+    _pendingMenu = null;
+    _openRequest++;
+  }
+
   void _closeContextMenu() {
+    _cancelPendingMenu();
     _removeContextMenuOverlay();
     if (_isMenuOpen && mounted) {
       setState(() => _isMenuOpen = false);
@@ -423,6 +444,26 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     PointerEvent? trigger,
     PointerDeviceKind? kind,
   }) async {
+    _pendingMenu?.region._cancelPendingMenu();
+    final request = ++_openRequest;
+    final prepare = widget.prepareMenu;
+    if (prepare != null) {
+      _menuOpenedForEvent = trigger;
+      _pendingMenu = (region: this, trigger: trigger);
+      final bool ready;
+      try {
+        ready = await prepare(globalPosition);
+      } finally {
+        if (request == _openRequest) _pendingMenu = null;
+      }
+      if (!ready ||
+          request != _openRequest ||
+          !_isCurrent ||
+          !_isActiveWindow) {
+        return;
+      }
+    }
+    if (!mounted) return;
     final entries = _normalizeEntries(
       widget.menuBuilder(context, globalPosition),
     );
@@ -579,11 +620,14 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
       behavior: HitTestBehavior.deferToChild,
       // לחיצה ארוכה פותחת תפריט הקשר רק במגע/עט; בעכבר/trackpad משתמשים בלחיצה
       // ימנית (מטופלת ב-Listener למטה), אחרת החזקת הלחיצה הייתה פותחת תפריט.
-      supportedDevices: const {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.stylus,
-        PointerDeviceKind.invertedStylus,
-      },
+      supportedDevices:
+          widget.touchLongPressBehavior == TouchLongPressBehavior.openMenu
+          ? const {
+              PointerDeviceKind.touch,
+              PointerDeviceKind.stylus,
+              PointerDeviceKind.invertedStylus,
+            }
+          : const {PointerDeviceKind.stylus, PointerDeviceKind.invertedStylus},
       onLongPressStart: widget.openOnLongPress
           ? (details) => _openContextMenu(
               details.globalPosition,

@@ -192,10 +192,8 @@ void main() {
     expect(lookups, hasLength(1));
     expect(lookups.single.prefix, 'מאימתי');
     expect(lookups.single.bookIds.length, greaterThan(1));
-    expect(
-      lookups.single.containsBookIds.length,
-      lessThanOrEqualTo(lookups.single.bookIds.length),
-    );
+    // מעט ספרים מועמדים — כולם נשלחים גם לחיפוש ההכלה.
+    expect(lookups.single.containsBookIds, lookups.single.bookIds);
   });
 
   test('שם ספר לבד אחרי הסמן ("ברכות ד"ה") אינו שאילתת דיבור', () async {

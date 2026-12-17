@@ -325,6 +325,34 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
               content: content,
             );
           },
+      showRememberableConfirmDialog:
+          ({
+            required String title,
+            required String content,
+            required String rememberLabel,
+          }) async {
+            final ctx = adapter.rpcWindowContext ?? dialogContext;
+            if (ctx == null || !ctx.mounted) {
+              return (confirmed: false, remember: false);
+            }
+            var remember = false;
+            final confirmed = await _confirmationDialog.show(
+              context: ctx,
+              title: title,
+              content: content,
+              footer: StatefulBuilder(
+                builder: (context, setState) => CheckboxListTile(
+                  value: remember,
+                  onChanged: (value) =>
+                      setState(() => remember = value ?? false),
+                  title: Text(rememberLabel),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsetsDirectional.zero,
+                ),
+              ),
+            );
+            return (confirmed: confirmed, remember: remember);
+          },
       showReportSenderDialog:
           ({
             required String title,
@@ -595,6 +623,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
       pluginId: plugin.pluginId,
       policy: await policy,
       fileServerPort: await PluginFileServer.instance.ensurePort(),
+      assetOrigin: _pluginAssetOrigin,
       devServerOrigin: plugin.isLocalhostDev ? plugin.devRootPath : null,
     );
     if (!mounted || !identical(policy, _networkPolicy)) return;

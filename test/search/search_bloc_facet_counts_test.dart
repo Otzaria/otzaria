@@ -164,13 +164,17 @@ Future<void> main() async {
       seed: () => const SearchState(
         configuration: SearchConfiguration(
           searchMode: SearchMode.exact,
-          distance: 0,
+          distance: 1,
         ),
       ),
       act: (bloc) => bloc.add(ToggleSearchMode()),
       verify: (bloc) {
         expect(bloc.state.configuration.searchMode, SearchMode.fuzzy);
-        expect(bloc.state.configuration.distance, 2);
+        expect(
+          bloc.state.configuration.distance,
+          1,
+          reason: 'מרחק ידני נשמר; ברירת המחדל (2) רק בלי מרחק ידני',
+        );
       },
     );
 

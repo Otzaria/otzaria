@@ -466,6 +466,9 @@ void AppendBuildIdentitySection(const std::vector<ULONG_PTR>& frames,
 #ifdef OTZARIA_BUILD_COMMIT
   *report += std::string("Build commit: ") + OTZARIA_BUILD_COMMIT + "\n";
 #endif
+#ifdef OTZARIA_BUILD_SOURCE
+  *report += std::string("Build source: ") + OTZARIA_BUILD_SOURCE + "\n";
+#endif
   for (const ULONG_PTR frame : frames) {
     const ULONG_PTR base = DartImageBase(frame);
     if (base == 0) continue;

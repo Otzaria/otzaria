@@ -59,6 +59,7 @@ Future<GlobalKey<ContextMenuRegionState>> _mount(
   WidgetTester tester, {
   required _EscapeStack escapes,
   required List<AppContextMenuEntry> Function() entries,
+  Future<bool> Function()? prepareMenu,
   FocusNode? focus,
   TextDirection direction = TextDirection.rtl,
   void Function(BuildContext, Offset)? onMenuOpening,
@@ -77,6 +78,7 @@ Future<GlobalKey<ContextMenuRegionState>> _mount(
               presentation: _presentation(),
               registerEscape: escapes.register,
               menuBuilder: (_, _) => entries(),
+              prepareMenu: prepareMenu == null ? null : (_) => prepareMenu(),
               onMenuOpening: onMenuOpening,
               child: const SizedBox.expand(),
             ),
@@ -125,6 +127,127 @@ void main() {
       expect(escapes.handlers, isEmpty);
     },
   );
+
+  testWidgets('a newer asynchronous menu supersedes an earlier request', (
+    tester,
+  ) async {
+    final first = Completer<bool>();
+    final second = Completer<bool>();
+    var count = 0;
+    var built = 0;
+    final key = await _mount(
+      tester,
+      escapes: escapes,
+      prepareMenu: () => (count++ == 0 ? first : second).future,
+      entries: () {
+        built++;
+        return const [AppContextMenuEntry(label: 'פעולה')];
+      },
+    );
+    final earlier = key.currentState!.openMenuAt(const Offset(100, 100));
+    final latest = key.currentState!.openMenuAt(const Offset(120, 120));
+    second.complete(true);
+    await latest;
+    await tester.pumpAndSettle();
+    first.complete(true);
+    await earlier;
+    await tester.pumpAndSettle();
+    expect(find.text('פעולה'), findsOneWidget);
+    expect(built, 1);
+  });
+
+  testWidgets('right-click opens when asynchronous actions become available', (
+    tester,
+  ) async {
+    final pending = Completer<bool>();
+    await _mount(
+      tester,
+      escapes: escapes,
+      prepareMenu: () => pending.future,
+      entries: () => const [AppContextMenuEntry(label: 'פעולה מאומתת')],
+    );
+    final mouse = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryButton,
+    );
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.down(const Offset(100, 100));
+    await mouse.up();
+    pending.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text('פעולה מאומתת'), findsOneWidget);
+  });
+
+  for (final (name, cancel) in <(String, Future<void> Function(WidgetTester))>[
+    ('another click', (t) => t.tapAt(const Offset(520, 400))),
+    (
+      'escape',
+      (t) async {
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      },
+    ),
+    ('disposing the region', (t) => t.pumpWidget(const SizedBox())),
+  ]) {
+    testWidgets('an asynchronous menu is canceled by $name', (tester) async {
+      final pending = Completer<bool>();
+      final key = await _mount(
+        tester,
+        escapes: escapes,
+        prepareMenu: () => pending.future,
+        entries: () => const [AppContextMenuEntry(label: 'תפריט שבוטל')],
+      );
+      final opening = key.currentState!.openMenuAt(const Offset(100, 100));
+      await cancel(tester);
+      pending.complete(true);
+      await opening;
+      await tester.pumpAndSettle();
+      expect(find.text('תפריט שבוטל'), findsNothing);
+      expect(escapes.handlers, isEmpty);
+    });
+  }
+
+  testWidgets('an empty lazy submenu can resolve into its fallback action', (
+    tester,
+  ) async {
+    final changes = StreamController<Object?>();
+    addTearDown(changes.close);
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    var ready = false;
+    var activated = 0;
+    final key = await _mount(
+      tester,
+      escapes: escapes,
+      focus: focus,
+      entries: () => [
+        AppContextMenuEntry(
+          label: 'קישורים',
+          enabled: true,
+          childrenBuilder: () => ready
+              ? const <AppContextMenuEntry>[]
+              : const [AppContextMenuEntry(label: 'טוען', enabled: false)],
+          childrenRefreshStream: changes.stream,
+          onEmptySubmenuTap: () => activated++,
+          emptySubmenuActionEnabled: () => ready,
+        ),
+      ],
+    );
+
+    await key.currentState!.openMenuAt(const Offset(100, 100));
+    await tester.pumpAndSettle();
+    expect(find.text('קישורים'), findsOneWidget);
+    expect(activated, 0);
+
+    ready = true;
+    changes.add(null);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('קישורים'));
+    await tester.pumpAndSettle();
+    expect(activated, 1);
+    expect(find.text('קישורים'), findsNothing);
+    expect(escapes.handlers, isEmpty);
+  });
 
   testWidgets('a deferred action fits a menu near the bottom edge', (
     tester,
@@ -203,7 +326,12 @@ void main() {
     final row = find.text('פעולה ראשונה');
     final position = tester.getRect(row);
 
-    first.complete(const AppContextMenuEntry(label: 'פעולה מתפריט קודם'));
+    first.complete(
+      AppContextMenuEntry(
+        label: 'פעולה מתפריט קודם',
+        childrenBuilder: () => throw StateError('The former menu was closed'),
+      ),
+    );
     second.complete(null);
     await tester.pumpAndSettle();
 
@@ -212,6 +340,60 @@ void main() {
     expect(find.byType(MenuItemButton), findsOneWidget);
     expect(escapes.handlers, hasLength(1));
   });
+
+  for (final keyboard in [false, true]) {
+    testWidgets('deferred submenu opens with ${keyboard ? 'keys' : 'hover'}', (
+      tester,
+    ) async {
+      final pending = Completer<AppContextMenuEntry?>();
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      final key = await _mount(
+        tester,
+        escapes: escapes,
+        focus: focus,
+        entries: () => [
+          AppContextMenuEntry(label: 'ראשון', onTap: () {}),
+          AppContextMenuEntry(label: null, deferredEntry: pending.future),
+        ],
+      );
+      await key.currentState!.openMenuAt(const Offset(360, 100));
+      await tester.pumpAndSettle();
+      expect(find.text('אפשרויות'), findsNothing);
+
+      pending.complete(
+        AppContextMenuEntry(
+          label: 'אפשרויות',
+          childrenBuilder: () => [
+            AppContextMenuEntry(label: 'ילד', onTap: () {}),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (keyboard) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      } else {
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(find.text('אפשרויות')));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('ילד'), findsOneWidget);
+      expect(focus.hasPrimaryFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('ילד'), findsNothing);
+      expect(find.text('אפשרויות'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('אפשרויות'), findsNothing);
+      expect(escapes.handlers, isEmpty);
+    });
+  }
 
   testWidgets(
     'opening hook runs before the overlay and receives its position',

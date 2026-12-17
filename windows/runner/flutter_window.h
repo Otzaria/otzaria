@@ -76,6 +76,8 @@ class FlutterWindow : public Win32Window {
     // חלון המקור (חלון Dart), או nullptr לחלון הזה.
     HWND self = nullptr;
     bool report_hwnd = false;
+    // גרירת OLE מחוץ לחלון במקום לולאת ההזזה.
+    bool ole = false;
   };
   std::queue<PendingSystemDrag> pending_system_drags_;
   // ערוץ כפתור ההגדלה ו-Snap Layouts (otzaria/snap_layouts).

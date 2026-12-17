@@ -41,7 +41,7 @@ class _InteractiveController extends PdfViewerController {
 
   final int page;
   PdfPageLayout pageLayout;
-  final Rect _visibleRect;
+  Rect _visibleRect;
   final List<Duration> goToDurations = [];
   final List<Offset> calcMatrixPositions = [];
 
@@ -175,6 +175,60 @@ Finder _horizontalDragGestureFinder() => find.byWidgetPredicate(
 );
 
 void main() {
+  group('מסלול קצר מגודל הסמן המינימלי (#7122)', () {
+    testWidgets('גלילה אופקית ברוחב 40 לא זורקת', (tester) async {
+      final controller = _InteractiveController();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 40,
+                height: 16,
+                child: PdfHorizontalScrollbar(
+                  controller: controller,
+                  trackThickness: 12,
+                  thumbColor: Colors.orange,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(_thumbFinder(Colors.orange)).width, 40);
+    });
+
+    testWidgets('גלילה אנכית בגובה 30 לא זורקת', (tester) async {
+      final controller = _InteractiveController();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 24,
+                height: 30,
+                child: PdfScrollbar(
+                  controller: controller,
+                  orientation: ScrollbarOrientation.right,
+                  trackThickness: 16,
+                  thumbMinSize: 40,
+                  thumbColor: Colors.green,
+                  scrollBoundsBuilder: (_) =>
+                      const Rect.fromLTWH(0, 0, 100, 1000),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(_thumbFinder(Colors.green)).height, 30);
+    });
+  });
+
   group('PdfScrollbar - לפני חיבור ל-viewer', () {
     testWidgets('גלילה אופקית לא קורסת לפני חיבור', (tester) async {
       final controller = PdfViewerController();
@@ -185,36 +239,6 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(find.byType(PdfHorizontalScrollbar), findsOneWidget);
-    });
-
-    testWidgets('גלילה אנכית (ברירת מחדל) לא קורסת לפני חיבור', (tester) async {
-      final controller = PdfViewerController();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PdfScrollbar(
-              controller: controller,
-              orientation: ScrollbarOrientation.right,
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('גלילה אנכית שמאל לא קורסת לפני חיבור', (tester) async {
-      final controller = PdfViewerController();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PdfScrollbar(
-              controller: controller,
-              orientation: ScrollbarOrientation.left,
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
     });
 
     testWidgets('גלילה אנכית עם scrollBoundsBuilder לא קורסת לפני חיבור', (
@@ -303,25 +327,6 @@ void main() {
             ),
           );
           await tester.pump();
-          await tester.pump();
-          expect(tester.takeException(), isNull);
-        },
-      );
-
-      testWidgets(
-        'PdfScrollbar (תחתון) לא קורס כאשר isReady=true אבל visibleRect זורק',
-        (tester) async {
-          final controller = _UnreadyController();
-          await tester.pumpWidget(
-            MaterialApp(
-              home: Scaffold(
-                body: PdfScrollbar(
-                  controller: controller,
-                  orientation: ScrollbarOrientation.bottom,
-                ),
-              ),
-            ),
-          );
           await tester.pump();
           expect(tester.takeException(), isNull);
         },
@@ -437,21 +442,19 @@ void main() {
           onNavigationStarted: () => starts++,
         ),
       );
-      final center = tester.getCenter(_thumbFinder(Colors.green));
-      final gesture = tester.widget<GestureDetector>(
-        _verticalDragGestureFinder(),
+      final thumb = _thumbFinder(Colors.green);
+      final initialTop = tester.getTopLeft(thumb);
+      final gesture = await tester.startGesture(
+        initialTop + const Offset(8, 7),
+        kind: PointerDeviceKind.mouse,
       );
-      gesture.onVerticalDragStart!(
-        DragStartDetails(localPosition: const Offset(8, 20)),
-      );
-      for (final delta in [20.0, 40.0, 60.0]) {
-        gesture.onVerticalDragUpdate!(
-          DragUpdateDetails(globalPosition: center + Offset(0, delta)),
-        );
+      for (var i = 0; i < 3; i++) {
+        await gesture.moveBy(const Offset(0, 20));
         await tester.pump();
       }
+      expect(tester.getTopLeft(thumb).dy, closeTo(initialTop.dy + 60, 1));
       expect(starts, 1);
-      gesture.onVerticalDragEnd!(DragEndDetails());
+      await gesture.up();
       await tester.pump();
       final origin = tester.getTopLeft(find.byKey(_verticalHostKey));
       await tester.tapAt(origin + const Offset(12, 170));
@@ -543,6 +546,9 @@ void main() {
         _verticalDragGestureFinder(),
       );
 
+      dragGesture.onVerticalDragDown!(
+        DragDownDetails(localPosition: const Offset(8, 20)),
+      );
       dragGesture.onVerticalDragStart!(
         DragStartDetails(localPosition: const Offset(8, 20)),
       );
@@ -569,6 +575,9 @@ void main() {
         _verticalDragGestureFinder(),
       );
 
+      dragGesture.onVerticalDragDown!(
+        DragDownDetails(localPosition: const Offset(8, 20)),
+      );
       dragGesture.onVerticalDragStart!(
         DragStartDetails(localPosition: const Offset(8, 20)),
       );
@@ -602,6 +611,9 @@ void main() {
         _verticalDragGestureFinder(),
       );
 
+      dragGesture.onVerticalDragDown!(
+        DragDownDetails(localPosition: const Offset(8, 20)),
+      );
       dragGesture.onVerticalDragStart!(
         DragStartDetails(localPosition: const Offset(8, 20)),
       );
@@ -620,6 +632,113 @@ void main() {
       expect(starts, 0);
     });
 
+    testWidgets(
+      'לחיצה על המסילה מחוץ למחוון תופסת אותו לגרירה (issue #7115)',
+      (tester) async {
+        var starts = 0;
+        final controller = _InteractiveController();
+        await tester.pumpWidget(
+          _buildVerticalScrollbarHarness(
+            controller,
+            onNavigationStarted: () => starts++,
+          ),
+        );
+
+        final thumb = _thumbFinder(Colors.green);
+        expect(
+          tester.getCenter(thumb).dy,
+          lessThan(
+            tester.getTopLeft(find.byKey(_verticalHostKey)).dy + 60,
+          ),
+        );
+        final origin = tester.getTopLeft(find.byKey(_verticalHostKey));
+        // לחיצה והחזקה מתחת למחוון, ואז גרירה בלי לשחרר.
+        // בתוך נתיב האגודל, ברצועה הימנית של המסילה.
+        final pressAt = origin + const Offset(18, 100);
+        final gesture = await tester.startGesture(
+          pressAt,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(
+          controller.goToDurations.single,
+          const Duration(milliseconds: 200),
+        );
+        // בזמן אנימציית הקפיצה המחוון כבר עובר מתחת לנקודת הלחיצה.
+        controller._visibleRect = controller.visibleRect.shift(
+          const Offset(0, 393.75),
+        );
+        await tester.pumpWidget(
+          _buildVerticalScrollbarHarness(
+            controller,
+            onNavigationStarted: () => starts++,
+          ),
+        );
+        expect(tester.getRect(thumb).contains(pressAt), isTrue);
+        for (var i = 0; i < 6; i++) {
+          await gesture.moveBy(const Offset(0, 5));
+          await tester.pump();
+        }
+
+        // המחוון נתפס: מרכזו צמוד לסמן, והתצוגה עוקבת בלי אנימציה.
+        expect(tester.getCenter(thumb).dy, closeTo(origin.dy + 130, 1));
+        expect(controller.goToDurations.last, Duration.zero);
+        // המיקום לחזרה נשמר פעם אחת בלחיצה, ולא שוב בתחילת הגרירה.
+        expect(starts, 1);
+
+        await gesture.up();
+        await tester.pump();
+      },
+    );
+
+    testWidgets('אצבע נוספת בזמן החזקה במסילה שומרת מיקום פעם אחת', (
+      tester,
+    ) async {
+      var starts = 0;
+      final controller = _InteractiveController();
+      await tester.pumpWidget(
+        _buildVerticalScrollbarHarness(
+          controller,
+          onNavigationStarted: () => starts++,
+        ),
+      );
+      final origin = tester.getTopLeft(find.byKey(_verticalHostKey));
+      final primary = await tester.startGesture(
+        origin + const Offset(12, 100),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(starts, 1);
+
+      final touch = await tester.startGesture(
+        origin + const Offset(12, 110),
+      );
+      await touch.up();
+      expect(starts, 1);
+      for (var i = 0; i < 6; i++) {
+        await primary.moveBy(const Offset(0, 5));
+        await tester.pump();
+      }
+      expect(controller.goToDurations.last, Duration.zero);
+      expect(starts, 1);
+
+      await primary.cancel();
+      await tester.pump();
+      final secondary = await tester.startGesture(
+        origin + const Offset(12, 130),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      final movesAfterCancel = controller.goToDurations.length;
+      await secondary.moveBy(const Offset(0, 30));
+      await secondary.up();
+      expect(controller.goToDurations, hasLength(movesAfterCancel));
+      expect(starts, 1);
+
+      await tester.tapAt(origin + const Offset(12, 130));
+      expect(starts, 2);
+    });
+
     testWidgets('tap על track אנכי שומר אנימציית 200ms', (tester) async {
       final controller = _InteractiveController();
       await tester.pumpWidget(_buildVerticalScrollbarHarness(controller));
@@ -635,14 +754,13 @@ void main() {
       );
     });
 
-    testWidgets('מספר עמוד ארוך מרונדר בתוך FittedBox בפס האנכי', (
+    testWidgets('במנוחה אין מספר עמוד על האגודל האנכי (#7514)', (
       tester,
     ) async {
       final controller = _InteractiveController(page: 1234);
       await tester.pumpWidget(_buildVerticalScrollbarHarness(controller));
 
-      expect(find.text('1234'), findsOneWidget);
-      expect(find.byType(FittedBox), findsOneWidget);
+      expect(find.textContaining('1234'), findsNothing);
     });
 
     testWidgets('drag אופקי משתמש ב-Duration.zero בזמן גרירה', (tester) async {

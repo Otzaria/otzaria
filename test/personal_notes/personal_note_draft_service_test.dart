@@ -342,7 +342,7 @@ void main() {
       categoryId: 7,
       lineNumber: 4,
     );
-    await service.saveDraft(
+    final writing = service.saveDraft(
       bookId: 'מסמך בדיקה',
       categoryId: 7,
       lineNumber: 4,
@@ -353,6 +353,22 @@ void main() {
         updatedAt: DateTime.utc(2026, 1, 2),
       ),
     );
+    try {
+      expect(
+        Settings.getValue<String>('personal_note_draft:מסמך בדיקה@7:4'),
+        jsonEncode(legacy.toJson()),
+      );
+      expect(
+        (await service.loadLatestNewNoteDraft(
+          bookId: 'מסמך בדיקה',
+          categoryId: 7,
+          includePdfAnchors: false,
+        ))?.contentPlain,
+        'טיוטת טקסט',
+      );
+    } finally {
+      await writing;
+    }
     expect(
       (await service.loadDraft(
         bookId: 'מסמך בדיקה',

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
@@ -11,10 +12,13 @@ import 'package:super_clipboard/super_clipboard.dart';
 
 /// מקורות התמונות לטופס הדיווח: הלוח, בחירת קובץ וקבצים שנגררו.
 class AppReportImageSources {
-  const AppReportImageSources({this.clipboardReader});
+  const AppReportImageSources({this.clipboardReader, this.clipboardText});
 
   @visibleForTesting
   final Future<ClipboardReader?> Function()? clipboardReader;
+
+  @visibleForTesting
+  final Future<String?> Function()? clipboardText;
 
   // A rejected oversized file needs only a size marker, never its full bytes.
   static final _oversized = Uint8List(AppReportImage.maxBytes + 1);
@@ -22,16 +26,19 @@ class AppReportImageSources {
   /// התמונות שבלוח. [skipIfText] — לא לצרף כשבלוח יש גם טקסט, כדי שהדבקה
   /// לשדה טקסט מתוך Word/Excel תדביק את הטקסט בלבד.
   Future<List<AppReportImage>> readClipboard({bool skipIfText = false}) async {
+    // הטקסט נקרא בערוץ הלוח של Flutter, ברצף עם הדבקת השדה עצמו: קריאה דרך
+    // super_clipboard רצה ב-Windows ב-thread נפרד ונועלת את הלוח, והדבקת
+    // הטקסט בשדה נכשלת (#7107). טקסט ריק לא מסתיר צילום מסך בלוח.
+    if (skipIfText) {
+      final text = clipboardText != null
+          ? await clipboardText!()
+          : (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+      if (text != null && text.isNotEmpty) return const [];
+    }
     final reader = clipboardReader != null
         ? await clipboardReader!()
         : await SystemClipboard.instance?.read();
     if (reader == null) return const [];
-    // Some Windows screenshot/history entries advertise text with no value.
-    // Only actual text should take precedence in a text field.
-    if (skipIfText && reader.canProvide(Formats.plainText)) {
-      final text = await reader.readValue(Formats.plainText);
-      if (text != null && text.isNotEmpty) return const [];
-    }
 
     final images = <AppReportImage>[];
     // ב-Windows צילום של כלי החיתוך (DIB) ממומש כ-PNG, וקובץ שהועתק

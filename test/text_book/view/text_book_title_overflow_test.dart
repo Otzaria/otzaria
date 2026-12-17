@@ -39,6 +39,7 @@ import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:provider/provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:otzaria/text_book/utils/reading_position.dart';
 
 import '../../support/reader_title_capture.dart';
 import '../../test_helpers/memory_cache_provider.dart';
@@ -787,7 +788,7 @@ void main() {
     );
 
     Finder selectableAround(Finder finder) =>
-        find.ancestor(of: finder, matching: find.byType(SelectableRegion));
+        find.ancestor(of: finder, matching: find.bySubtype<SelectableRegion>());
 
     for (final narrow in [false, true]) {
       testWidgets(
@@ -918,7 +919,8 @@ TextBookLoaded _loadedState(
     displayPolicy: displayPolicy,
     book: book,
     showLeftPane: false,
-    content: const ['שורה א', 'שורה ב', 'שורה ג'],
+    // סימן ניקוד בשורה האחרונה: הסרגל מכויל לרוחב עם כפתור הניקוד.
+    content: const ['שורה א', 'שורה ב', 'שורה ג\u05B7'],
     fontSize: 18,
     showSplitView: false,
     activeCommentators: const [],
@@ -956,6 +958,8 @@ class _TestBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     List<String>? commentatorsToShow,
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
+    String? workspaceId,
+    ReadingAnchor? readingAnchor,
   }) {
     return true;
   }

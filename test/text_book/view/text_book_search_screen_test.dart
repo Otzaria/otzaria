@@ -19,9 +19,11 @@ import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
+
 import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
+
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 
 Future<void> main() async {
@@ -1091,8 +1093,13 @@ Future<void> main() async {
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
     final focusNode = FocusNode();
     final navigatedLines = <int>[];
-    final lines = LineScrollController()
-      ..externalNavigator = (line) async => navigatedLines.add(line);
+    final fractions = <double?>[];
+    final lines = LineScrollController();
+    // היעד, כולל מיקום ההתאמה, מתפרסם לפני הקריאה לנווט החיצוני ובלי תלות בבלוק.
+    lines.externalNavigator = (line) async {
+      navigatedLines.add(line);
+      fractions.add(lines.position.value?.intraLineFraction);
+    };
 
     addTearDown(textBookBloc.close);
     addTearDown(settingsBloc.close);
@@ -1100,16 +1107,19 @@ Future<void> main() async {
     addTearDown(lines.dispose);
     addTearDown(resetSectionSearchWorkerForTesting);
 
+    // שתי התאמות בשורה 9: לכל אחת מיקום משלה בשורה.
     Future<List<TextSearchResult>> simpleSearchRunner(
       List<String> content,
       String query,
     ) async => [
-      for (final line in const [3, 7, 9])
+      for (final (line, offset) in const [(3, 0), (7, 0), (9, 2), (9, 80)])
         TextSearchResult(
           snippet: 'שורה $line',
           index: line,
           query: query,
           address: 'א',
+          matchOffset: offset,
+          lineLength: 100,
         ),
     ];
 
@@ -1139,23 +1149,25 @@ Future<void> main() async {
     await tester.pump(kSearchFieldDebounce + const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('1/4'), findsOneWidget);
 
     await tester.tap(find.byTooltip('התוצאה הבאה'));
     await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(find.text('2/3'), findsOneWidget);
+    expect(find.text('2/4'), findsOneWidget);
     expect(navigatedLines, [7]);
 
-    await tester.tap(find.byTooltip('התוצאה הבאה'));
-    await tester.pump();
-    expect(find.text('3/3'), findsOneWidget);
-    expect(navigatedLines, [7, 9]);
-
+    for (final counter in ['3/4', '4/4']) {
+      await tester.tap(find.byTooltip('התוצאה הבאה'));
+      await tester.pump();
+      expect(find.text(counter), findsOneWidget);
+    }
     await tester.tap(find.byTooltip('התוצאה הקודמת'));
     await tester.pump();
-    expect(find.text('2/3'), findsOneWidget);
-    expect(navigatedLines, [7, 9, 7]);
+    expect(find.text('3/4'), findsOneWidget);
+    expect(navigatedLines, [7, 9, 9, 9]);
+    expect(fractions[1], lessThan(fractions[2]!));
+    expect(fractions[3], fractions[1]);
   });
 
   for (final appearance in [

@@ -27,6 +27,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
+import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -101,6 +102,9 @@ class _FakeRepository implements FindRefRepository {
 
   @override
   Future<void> prewarmGlobalAltToc() async {}
+
+  @override
+  Future<void> prewarmDeathYears() async {}
 
   @override
   void dispose() {}
@@ -621,25 +625,6 @@ void main() {
     });
   });
 
-  testWidgets('תוצאת כותרת בשורה 0 נפתחת בה ולא במיקום מההיסטוריה', (
-    tester,
-  ) async {
-    final book = TextBook(id: 1, title: 'בראשית');
-    final tab = await _openResult(
-      tester,
-      library: _libraryWith([book]),
-      history: [Bookmark(ref: 'בראשית', book: book, index: 40)],
-      result: const DbReferenceResult(
-        title: 'בראשית',
-        reference: 'בראשית פרק א',
-        segment: 0,
-        bookId: 1,
-      ),
-    );
-
-    expect((tab as TextBookTab).index, 0);
-  });
-
   testWidgets('מפרש שהיעד שלו בשורה 0 נפתח בה ולא במיקום מההיסטוריה', (
     tester,
   ) async {
@@ -861,6 +846,7 @@ void main() {
     );
 
     expect(event.navigateToPositionIfReused, isTrue);
+    expect(event.reuseOnlyAtSameLocation, isTrue);
     expect((event.tab as TextBookTab).index, 12);
   });
 
@@ -887,6 +873,7 @@ void main() {
       expect(tab.highlightText, isEmpty);
       expect(tab.permanentHighlightLine, isNull);
       expect(event.navigateToPositionIfReused, isTrue);
+      expect(event.reuseOnlyAtSameLocation, isTrue);
     });
 
     testWidgets('תוצאה רגילה אינה נושאת הפניה', (tester) async {
@@ -942,6 +929,46 @@ void main() {
     );
 
     expect(event.navigateToPositionIfReused, isTrue);
+    expect(event.reuseOnlyAtSameLocation, isTrue);
+  });
+
+  // issue #7060: מתפריט המפרשים אפשר לפתוח את כל המפרשים באותו מקום.
+  testWidgets('הפריט הנעוץ בתפריט המפרשים פותח כרטיסיית מפרשים במקום התוצאה', (
+    tester,
+  ) async {
+    final source = TextBook(id: 1, title: 'בראשית');
+    final rashi = TextBook(id: 81, title: 'רש"י על בראשית');
+    final tabsBloc = await _showDialogWithResults(
+      tester,
+      library: _libraryWith([source, rashi]),
+      result: const DbReferenceResult(
+        title: 'בראשית',
+        reference: 'בראשית פרק א',
+        segment: 5,
+        bookId: 1,
+      ),
+      commentator: const DbCommentatorEntry(
+        title: 'רש"י על בראשית',
+        bookId: 81,
+        targetSegment: 12,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('הצג מפרשים זמינים'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('פתח כרטיסיית מפרשים'));
+    await tester.pumpAndSettle();
+
+    final tab = tabsBloc.openEvent.tab;
+    expect(tab, isA<CommentatorsTab>());
+    tab as CommentatorsTab;
+    expect(tab.sourceTab.book.title, 'בראשית');
+    expect(tab.startIndex, 5);
+    // כל המפרשים, לא הבחירה האחרונה שנשמרה לספר.
+    expect(tab.selectedCommentators, isNull);
+    expect(tab.applyBookSelection, isFalse);
+    addTearDown(tab.dispose);
   });
 
   testWidgets('תוצאת PDF נפתחת עם הספר מהעץ ולא עם עותק לפי נתיב', (

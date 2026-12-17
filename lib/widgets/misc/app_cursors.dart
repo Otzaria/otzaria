@@ -1,14 +1,15 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// סמני אחיזה/גרירה משותפים (דפדוף בתצוגת ספר, סידור תוספים וכד').
 ///
-/// ב-Windows אין grab/grabbing במנוע (flutter#99323), לכן נוצר שם סמן
-/// מותאם מאייקון Fluent; בשאר הפלטפורמות משתמשים בסמני המערכת.
+/// ב-Windows אין grab/grabbing במנוע (flutter#99323), לכן נוצרים שם סמנים
+/// מותאמים: יד פתוחה מאייקון Fluent, ואגרוף מצויר (ל-Fluent אין גליף כזה);
+/// בשאר הפלטפורמות משתמשים בסמני המערכת.
 class AppCursors {
   AppCursors._();
 
@@ -16,7 +17,7 @@ class AppCursors {
   /// הראשונה; [grabOf] בונה אותו לתצוגה של הווידג'ט.
   static MouseCursor get grab => _grab(null);
 
-  /// בזמן גרירה פעילה (ב-Windows זהה ל-[grab] — אין גליף אגרוף ב-Fluent).
+  /// יד סגורה — בזמן גרירה פעילה.
   static MouseCursor get grabbing => _grabbing(null);
 
   /// [grab] בגודל של התצוגה ש-[context] מוצג בה.
@@ -26,11 +27,13 @@ class AppCursors {
   static MouseCursor grabbingOf(BuildContext context) =>
       _grabbing(_viewOf(context));
 
-  static MouseCursor _grab(ui.FlutterView? view) =>
-      Platform.isWindows ? _WindowsHandCursor(view) : SystemMouseCursors.grab;
+  static bool get _isWindows => defaultTargetPlatform == TargetPlatform.windows;
 
-  static MouseCursor _grabbing(ui.FlutterView? view) => Platform.isWindows
-      ? _WindowsHandCursor(view)
+  static MouseCursor _grab(ui.FlutterView? view) =>
+      _isWindows ? _WindowsHandCursor(view) : SystemMouseCursors.grab;
+
+  static MouseCursor _grabbing(ui.FlutterView? view) => _isWindows
+      ? _WindowsHandCursor(view, closed: true)
       : SystemMouseCursors.grabbing;
 
   // בלי רישום תלות: נקרא גם מחוץ ל-build.
@@ -41,14 +44,17 @@ class AppCursors {
   static const double _size = 18;
 
   static bool _initStarted = false;
-  static final Map<double, Future<String?>> _cursorsByDpr = {};
+  static final Map<({bool closed, double dpr}), Future<String?>> _cursorsByDpr =
+      {};
 
-  /// יוצר את הסמן ל-DPR הנוכחי ברקע (Windows בלבד); DPR אחר נוצר בשימוש
-  /// הראשון בו. עד לסיום — ואם היצירה נכשלת — נשארת יד המערכת (IDC_HAND).
+  /// יוצר את שני הסמנים ל-DPR הנוכחי ברקע (Windows בלבד); DPR אחר נוצר
+  /// בשימוש הראשון בו. עד לסיום — ואם היצירה נכשלת — נשארת יד המערכת
+  /// (IDC_HAND).
   static Future<void> ensureInitialized() async {
-    if (_initStarted || !Platform.isWindows) return;
+    if (_initStarted || !_isWindows) return;
     _initStarted = true;
-    await _cursorFor(_currentDpr());
+    final dpr = _currentDpr();
+    await Future.wait([_cursorFor(dpr), _cursorFor(dpr, closed: true)]);
   }
 
   static double _currentDpr() {
@@ -57,11 +63,11 @@ class AppCursors {
   }
 
   /// שם הסמן הרשום במנוע עבור [dpr], או null אם היצירה נכשלה.
-  static Future<String?> _cursorFor(double dpr) =>
-      _cursorsByDpr.putIfAbsent(dpr, () async {
+  static Future<String?> _cursorFor(double dpr, {bool closed = false}) =>
+      _cursorsByDpr.putIfAbsent((closed: closed, dpr: dpr), () async {
         try {
           final pixels = (_size * dpr).round();
-          final image = await _paintHandImage(pixels.toDouble());
+          final image = await _paintHandImage(pixels.toDouble(), closed);
           final bytes = await image.toByteData(
             format: ui.ImageByteFormat.rawRgba,
           );
@@ -73,7 +79,7 @@ class AppCursors {
             bgra[i] = bgra[i + 2];
             bgra[i + 2] = red;
           }
-          final name = 'otzaria-hand@$dpr';
+          final name = '${closed ? 'otzaria-fist' : 'otzaria-hand'}@$dpr';
           await SystemChannels.mouseCursor.invokeMethod<String>(
             'createCustomCursor/windows',
             <String, Object>{
@@ -94,9 +100,16 @@ class AppCursors {
 
   /// מצייר את היד כמו אייקון שורת הפקדים — קווי המתאר של הגליף הרגיל
   /// בשחור, וכף היד ממולאת לבן (הגליף הממולא מתחתיו כסילואטה).
-  static Future<ui.Image> _paintHandImage(double pixelSize) async {
+  static Future<ui.Image> _paintHandImage(double pixelSize, bool closed) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
+    if (closed) {
+      _paintFist(canvas, pixelSize);
+      return recorder.endRecording().toImage(
+        pixelSize.round(),
+        pixelSize.round(),
+      );
+    }
 
     void draw(IconData icon, Color color) {
       final painter = TextPainter(
@@ -128,28 +141,60 @@ class AppCursors {
       pixelSize.round(),
     );
   }
+
+  /// אגרוף באותו סגנון, על רשת של 24 כמו אייקוני Fluent: ארבעה פרקי אצבעות
+  /// מעל גב כף היד והאגודל בצד; מילוי לבן, קו מתאר שחור. הרווח הצר בין
+  /// האצבעות נסגר בקו המתאר ונראה כקו ההפרדה ביניהן.
+  static void _paintFist(Canvas canvas, double pixelSize) {
+    final fist = [
+      // גב כף היד: ישר למעלה (מתחת לאצבעות), מעוגל למטה.
+      Path()..addRect(const Rect.fromLTRB(5, 9, 18.75, 16)),
+      Path()..addRRect(RRect.fromLTRBXY(5, 11.5, 18.75, 20.5, 4.5, 4.5)),
+      Path()..addRRect(RRect.fromLTRBXY(2, 10, 7.5, 17, 2.75, 2.75)),
+      for (var x = 5.0; x < 18; x += 3.5)
+        Path()..addRRect(RRect.fromLTRBXY(x, 4.5, x + 3.25, 12, 1.625, 1.625)),
+    ].reduce((a, b) => Path.combine(PathOperation.union, a, b));
+    final bounds = fist.getBounds();
+    canvas
+      ..scale(pixelSize / 24)
+      ..translate(12 - bounds.center.dx, 12 - bounds.center.dy)
+      ..drawPath(fist, Paint()..color = Colors.white)
+      ..drawPath(
+        fist,
+        Paint()
+          ..color = Colors.black
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..strokeJoin = StrokeJoin.round,
+      );
+  }
 }
 
 class _WindowsHandCursor extends MouseCursor {
-  const _WindowsHandCursor(this.view);
+  const _WindowsHandCursor(this.view, {this.closed = false});
 
   /// התצוגה שה-DPR שלה נקרא בהפעלה; null — התצוגה הראשונה.
   final ui.FlutterView? view;
+
+  /// אגרוף (בזמן גרירה) במקום יד פתוחה.
+  final bool closed;
 
   @override
   MouseCursorSession createSession(int device) =>
       _WindowsHandCursorSession(this, device);
 
   @override
-  String get debugDescription => 'AppCursors.hand';
+  String get debugDescription => closed ? 'AppCursors.fist' : 'AppCursors.hand';
 
   // MouseTracker מחליף סשן רק כשהסמן שונה; סמן לכל build לא יפעיל מחדש.
   @override
   bool operator ==(Object other) =>
-      other is _WindowsHandCursor && other.view == view;
+      other is _WindowsHandCursor &&
+      other.view == view &&
+      other.closed == closed;
 
   @override
-  int get hashCode => Object.hash(_WindowsHandCursor, view);
+  int get hashCode => Object.hash(_WindowsHandCursor, view, closed);
 }
 
 class _WindowsHandCursorSession extends MouseCursorSession {
@@ -159,10 +204,11 @@ class _WindowsHandCursorSession extends MouseCursorSession {
 
   @override
   Future<void> activate() async {
+    final cursor = this.cursor as _WindowsHandCursor;
     final name = AppCursors._initStarted
         ? await AppCursors._cursorFor(
-            (cursor as _WindowsHandCursor).view?.devicePixelRatio ??
-                AppCursors._currentDpr(),
+            cursor.view?.devicePixelRatio ?? AppCursors._currentDpr(),
+            closed: cursor.closed,
           )
         : null;
     // סמן אחר הופעל בזמן שהסמן ל-DPR הזה נוצר.

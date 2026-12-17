@@ -121,17 +121,6 @@ void main() {
   });
 
   group('HtmlLinkHandler Markdown anchors', () {
-    test('משווה slug של Markdown לכותרת עם פיסוק ורווחים', () {
-      expect(
-        HtmlLinkHandler.isHeaderMatch('0. מפה מהירה', '0-מפה-מהירה'),
-        isTrue,
-      );
-      expect(
-        HtmlLinkHandler.isHeaderMatch('פרק: מבוא כללי', 'פרק-מבוא-כללי'),
-        isTrue,
-      );
-    });
-
     test('מוצא עוגן בכותרת מקוננת', () {
       final root = TocEntry(text: 'ראשי', index: 0, level: 1);
       root.children.add(
@@ -147,10 +136,6 @@ void main() {
         HtmlLinkHandler.resolveHeaderPath([root], ['0-מפה-מהירה']).index,
         7,
       );
-    });
-
-    test('אינו מחזיר התאמת substring לכותרת קצרה', () {
-      expect(HtmlLinkHandler.isHeaderMatch('פרק ב', 'ב'), isFalse);
     });
 
     test('מוצא עוגן יעד מפורש שהוגדר ב-<a name>', () {

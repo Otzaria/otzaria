@@ -7,6 +7,7 @@ import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/utils/text/numeral_formats.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
+import 'package:otzaria/widgets/smart_text/line_direction.dart';
 import 'package:otzaria/widgets/smart_text/raised_markers.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
@@ -145,7 +146,7 @@ class TextRendererService {
   static String _highlight(
     String processed,
     RenderSettings settings, {
-    void Function(int start, int end, String style)? visit,
+    void Function(int start, int end, String style, int matchIndex)? visit,
   }) {
     String? neighbour(String? text) =>
         text == null ? null : _beforeHighlight(text, settings);
@@ -165,7 +166,7 @@ class TextRendererService {
       punctuationHidden: settings.removePunctuation,
       previousLine: neighbour(settings.previousLineText),
       nextLine: neighbour(settings.nextLineText),
-      visit: visit,
+      visitMatch: visit,
     );
   }
 
@@ -174,6 +175,17 @@ class TextRendererService {
     String rawText,
     RenderSettings settings,
     void Function(Iterable<int> offsets, String style) visit,
+  ) => visitSearchHighlightMatches(
+    rawText,
+    settings,
+    (offsets, style, _) => visit(offsets, style),
+  );
+
+  /// מוסר גם את מספר ההתאמה, המשותף למקטעים של התאמה אחת.
+  static void visitSearchHighlightMatches(
+    String rawText,
+    RenderSettings settings,
+    void Function(Iterable<int> offsets, String style, int matchIndex) visit,
   ) {
     if (settings.searchText.isEmpty || rawText.isEmpty) return;
     final offsets = List<int>.generate(rawText.length, (index) => index);
@@ -185,8 +197,8 @@ class TextRendererService {
     _highlight(
       processed,
       settings,
-      visit: (start, end, style) {
-        visit(offsets.getRange(start, end), style);
+      visit: (start, end, style, matchIndex) {
+        visit(offsets.getRange(start, end), style, matchIndex);
       },
     );
   }
@@ -282,9 +294,7 @@ class TextRendererService {
             .where((element) => element.localName == 'sup')
             .map((element) => element.sourceSpan?.start.offset)
             .toSet();
-        if (!offsets.contains(
-          originalTags?.current.start ?? match.start,
-        )) {
+        if (!offsets.contains(originalTags?.current.start ?? match.start)) {
           return '<sup$attrs>$wrappedInner</sup>';
         }
       }
@@ -349,10 +359,15 @@ class TextRendererService {
     return '$isolateStart$innerHtml$isolateEnd';
   }
 
-  /// עוטף טקסט ב-div עם כיווניות RTL ו-justify
+  /// עוטף טקסט ב-div עם כיוון הבסיס של השורה ([lineBaseDirection]) ו-justify.
+  ///
+  /// שורה שעיקרה לועזית מקבלת `direction: ltr` ו-`text-align: left` (או
+  /// justify): בלי יישור מפורש היא יורשת את `right` ונשארת צמודה לימין.
   static String wrapWithRtlDiv(String text, {bool justifyText = true}) {
-    final textAlign = justifyText ? 'justify' : 'right';
-    return '<div style="text-align: $textAlign; direction: rtl;">$text</div>';
+    final ltr = isLtrDominantLine(text);
+    final textAlign = justifyText ? 'justify' : (ltr ? 'left' : 'right');
+    final direction = ltr ? 'ltr' : 'rtl';
+    return '<div style="text-align: $textAlign; direction: $direction;">$text</div>';
   }
 
   /// הגדרות שמשפיעות על טווחי החיפוש, לשימוש במטמון של [visitSearchHighlights].

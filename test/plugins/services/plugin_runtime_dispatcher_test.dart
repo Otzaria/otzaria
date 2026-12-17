@@ -579,55 +579,6 @@ void main() {
     });
   });
 
-  // ── background-preference selection logic ─────────────────────────────────
-  //
-  // בודק את הלוגיקה שהוספנו ב-dispatchEvent ו-dispatchEventToPlugin:
-  // אירועי עבודה נשלחים לרקע שאינו מושהה; בהיעדרו נופלים ל-foreground.
-  //
-  // הטסטים מכסים את ארבע הצירופים האפשריים של instances.
-
-  group('background-preference selection', () {
-    Map<String, String> selectTargets(Map<String, String> instances) =>
-        instances.containsKey('background')
-        ? {'background': instances['background']!}
-        : instances.containsKey('default')
-        ? {'default': instances['default']!}
-        : Map.fromEntries(instances.entries);
-
-    test('כשיש foreground וגם background — נבחר רק background', () {
-      final instances = {'default': 'fg', 'background': 'bg'};
-      final result = selectTargets(instances);
-      expect(result.keys, equals(['background']));
-      expect(result.values, equals(['bg']));
-      expect(result.containsValue('fg'), isFalse);
-    });
-
-    test('כשיש רק background — נבחר background', () {
-      final instances = {'background': 'bg'};
-      final result = selectTargets(instances);
-      expect(result.values.toList(), equals(['bg']));
-    });
-
-    test('כשיש רק default — נבחר default', () {
-      final instances = {'default': 'fg'};
-      final result = selectTargets(instances);
-      expect(result.values.toList(), equals(['fg']));
-    });
-
-    test('כשאין instances — מחזיר ריק', () {
-      final instances = <String, String>{};
-      final result = selectTargets(instances);
-      expect(result, isEmpty);
-    });
-
-    test('instance נוסף אינו נבחר כשקיים background', () {
-      final instances = {'background': 'bg', 'extra': 'ex'};
-      final result = selectTargets(instances);
-      expect(result.containsKey('background'), isTrue);
-      expect(result.containsKey('extra'), isFalse);
-    });
-  });
-
   group('search.completed לפי חלון', () {
     const pluginId = 'window-search.test';
     const topic = 'search.completed';
@@ -925,6 +876,23 @@ void main() {
         expect(background.jsEvents, isEmpty);
       },
     );
+
+    test('reader.fixedPageChanged הוא אירוע מצב ונעצר אחרי פריקה', () async {
+      const topic = 'reader.fixedPageChanged';
+      expect(
+        PluginRuntimeDispatcher.queueKeyFor(topic, const {'tabId': 't'}),
+        '$topic:t',
+      );
+      final foreground = _LifecycleFakeController();
+      _d.registerController(pluginId, foreground);
+
+      await _d.dispatchEvent(topic, {'reason': 'pages'});
+      expect(foreground.jsEvents.single, contains(topic));
+
+      _d.unregisterController(pluginId);
+      await _d.dispatchEvent(topic, {'reason': 'pages'});
+      expect(foreground.jsEvents, hasLength(1));
+    });
 
     test('dedicated work broadcast is delivered to background', () async {
       final foreground = _LifecycleFakeController();

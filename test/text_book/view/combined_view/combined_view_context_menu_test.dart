@@ -1,5 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show SelectedContent;
+import 'package:flutter/rendering.dart' show RenderParagraph, SelectedContent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,7 +43,10 @@ void main() {
     bool isPreviewMode = false,
     List<String> content = const ['שורה א'],
     List<Link> referenceLinks = const [],
+    Future<void> Function()? beforeMenuBuild,
+    void Function(String?, int?, int?)? onSelectedTextChanged,
     String? selection,
+    bool withIcons = false,
   }) async {
     final bloc = _TextBookBloc(
       _loadedState(
@@ -78,6 +82,7 @@ void main() {
               openLeftPaneTab: (_, {searchText}) {},
               textSize: 18,
               showCommentaryAsExpansionTiles: true,
+              onSelectedTextChanged: onSelectedTextChanged,
               isPreviewMode: isPreviewMode,
               onOpenCommentatorsPane: () {},
               onOpenCommentatorsPaneWithFilter: () {},
@@ -92,12 +97,13 @@ void main() {
 
     if (selection != null) {
       final area = tester.widget<SelectionArea>(
-        find.byType(SelectionArea).first,
+        find.bySubtype<SelectionArea>().first,
       );
       area.onSelectionChanged!(SelectedContent(plainText: selection));
       await tester.pump();
     }
 
+    await beforeMenuBuild?.call();
     final regionFinder = find.byType(AppContextMenuRegion).first;
     List<String> build() {
       final region = tester.widget<AppContextMenuRegion>(regionFinder);
@@ -106,6 +112,7 @@ void main() {
           tester.element(regionFinder),
           tester.getCenter(regionFinder),
         ),
+        withIcons: withIcons,
       );
     }
 
@@ -114,6 +121,55 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
     return build();
+  }
+
+  for (final extend in [false, true]) {
+    testWidgets(
+      '6288 בחירה ראשונה באצבע בקורא המשולב, גרירה: $extend',
+      (tester) async {
+        String? selected;
+        await menuFor(
+          tester,
+          onSelectedTextChanged: (text, _, _) => selected = text,
+          beforeMenuBuild: () async {
+            final text = find.byWidgetPredicate(
+              (widget) =>
+                  widget is RichText && widget.text.toPlainText() == 'שורה א',
+            );
+            expect(text, findsOneWidget);
+            final paragraph = tester.renderObject<RenderParagraph>(text);
+            Offset point(int start, int end) => paragraph.localToGlobal(
+              paragraph
+                  .getBoxesForSelection(
+                    TextSelection(baseOffset: start, extentOffset: end),
+                  )
+                  .single
+                  .toRect()
+                  .center,
+            );
+            final gesture = await tester.createGesture(
+              kind: PointerDeviceKind.touch,
+            );
+            addTearDown(gesture.removePointer);
+            await gesture.down(point(0, 4));
+            await tester.pump(
+              kLongPressTimeout + const Duration(milliseconds: 20),
+            );
+            expect(selected, 'שורה');
+            if (extend) {
+              await gesture.moveTo(point(5, 6));
+              await tester.pump();
+            }
+            await gesture.up();
+            await tester.pumpAndSettle();
+            expect(selected, extend ? 'שורה א' : 'שורה');
+            expect(find.byType(MenuItemButton), findsNothing);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
   }
 
   testWidgets('without a selection', (tester) async {
@@ -140,6 +196,45 @@ void main() {
     ]);
   });
 
+  // Icons (code point and font in angle brackets) and tooltips (in quotes).
+  testWidgets('icons of the main text menu', (tester) async {
+    expect(
+      await menuFor(
+        tester,
+        book: TextBook(title: 'ספר בדיקה', id: 7),
+        availableCommentators: const ['רש"י'],
+        withIcons: true,
+      ),
+      [
+        '[חיפוש "חיפוש בכל הספרים" <f4d3 FluentSystemIcons-Regular fluentui_system_icons> (disabled) | העתקה "null" <f32c FluentSystemIcons-Regular fluentui_system_icons> (disabled) | הערה "null" <f56f FluentSystemIcons-Regular fluentui_system_icons> | קישור "null" <e0b1 OtzariaIcons otzaria_icons> >]',
+        'העתק כ... <e0cb OtzariaIcons otzaria_icons> (disabled)',
+        '  ניקוד (disabled) [x]',
+        '  טעמים (disabled) [x]',
+        '  פיסוק (disabled) [x]',
+        '  שם הוי"ה ככתבו (disabled)',
+        '  ציוני המפרשים (disabled) [x]',
+        '  ---',
+        '  העתק <e0cb OtzariaIcons otzaria_icons> (disabled)',
+        '  כמו בתצוגה <e0ce OtzariaIcons otzaria_icons> (disabled)',
+        '---',
+        'חיפוש <f690 FluentSystemIcons-Regular fluentui_system_icons>',
+        'מפרשים על פסקה זו <e001 OtzariaIcons otzaria_icons>',
+        '  בחר מפרשים מרובים <f407 FluentSystemIcons-Regular fluentui_system_icons>',
+        '  ---',
+        '  הצג את כל המפרשים על פסקה זו',
+        '  ---',
+        '  הצג את כל ראשונים',
+        '  רש"י',
+        'קישורים <e027 OtzariaIcons otzaria_icons> (disabled)',
+        '---',
+        'הוסף סימניה לקטע זה <f1e9 FluentSystemIcons-Regular fluentui_system_icons>',
+        'דווח על טעות בספר <f3f2 FluentSystemIcons-Regular fluentui_system_icons>',
+        '---',
+        'העתק את כל הפסקה <f381 FluentSystemIcons-Regular fluentui_system_icons>',
+      ],
+    );
+  });
+
   testWidgets('an official book with commentators', (tester) async {
     expect(
       await menuFor(
@@ -164,9 +259,6 @@ void main() {
         '  בחר מפרשים מרובים',
         '  ---',
         '  הצג את כל המפרשים על פסקה זו',
-        '  הצג רק מפרש אחד (נשמר לספר)',
-        '    רש"י',
-        '    רמב"ן',
         '  ---',
         '  הצג את כל ראשונים',
         '  רש"י',

@@ -164,14 +164,16 @@ my-plugin/
 | `homepage` | `""` | כתובת לדף הבית של התוסף, למשל עמוד GitHub, תיעוד, או אתר פרויקט |
 | `icon` | `null` | נתיב לאייקון (PNG, 64×64 מומלץ) |
 | `maxAppVersion` | `null` | גרסת אוצריא המקסימלית הנתמכת |
+| `platforms` | אין הצהרת מגבלה | מערך לא ריק של `windows`, `linux`, `macos`, `android`, `ios`, ללא כפילויות. הצהרת תאימות לכלי הפרסום והוולידטור החיצוני. |
 | `headless` | `false` | תוסף ללא ממשק: `entrypoint` הוא קובץ JS שרץ רק ברקע. מגרסה 0.9.98. ראו §תוסף ללא ממשק. |
 | `network.enabled` | `false` | האם להצהיר על שימוש ברשת (חובה כדי להפעיל את מנגנון הרשת בתוסף) |
 | `network.allowlist` | `[]` | רשימת ה-URLs שהתוסף מצהיר שהוא צריך. ה-URL חייב להופיע כאן **וגם** להיות מאושר ע"י אוצריא בקובץ `plugin_network_allowlist.txt` שבשורש ריפו אוצריא ב-GitHub (ענף `dev`). הצהרה ב-manifest לבדה **אינה** מספיקה. |
+| `network.required` | `true` | האם התוסף חסר תועלת בלי רשת. `true`: במצב 'מנותק' התוסף מוסתר ואינו נפתח (כשהרשאת הרשת שלו פעילה). `false`: התוסף נשאר גלוי ונפתח גם במצב 'מנותק', וכל פנייה שלו לאינטרנט נחסמת שם (`error.permission_denied`; שירות מקומי לפי `network.localhost` נשאר זמין). מתאים לתוסף שרוב התוכן שלו מקומי. גרסאות אוצריא שלפני השדה מתעלמות ממנו ומתייחסות לתוסף כ-`true`. דוגמה: `"network": { "enabled": true, "required": false, "allowlist": ["https://api.example.com/v1"] }` |
 | `contributes.toolTab.title` | שם התוסף | כותרת הטאב. אם מגדירים אותה במפורש — חייבת להיות זהה ל-`name` (עד 14 תווים), אחרת התוסף יידחה |
 | `contributes.toolTab.order` | `900` | סדר הופעה בין התוספים (מספר נמוך = קודם). תוספים מוצגים תמיד אחרי הכלים המובנים |
 | `contributes.toolTab.defaultPinned` | `true` | האם להצמיד אוטומטית בהתקנה |
 | `contributes.toolTab.allowMultipleInstances` | `false` | מאפשר לתוסף לפתוח מופע נוסף של עצמו בכרטיסייה חדשה (`plugin.openSelf` עם `newTab: true`, עד 10 כרטיסיות פתוחות של התוסף בכל חלון). המופעים חולקים אחסון, ולכן יש להצהיר רק אם התוסף יודע לחיות לצד עצמו. |
-| `contributes.toolTab.iconName` | `null` | שם אייקון 24px שיוצג בטאב, מספריית אוצריא או מ-FluentUI, למשל `"book_24_regular"`. ראה [ICONS.md](ICONS.md) |
+| `contributes.toolTab.iconName` | `null` | שם אייקון 24px שיוצג בטאב, מספריית אוצריא או מ-FluentUI, למשל `"book_24_regular"`. ראו [אייקונים לתוספים](#אייקונים-לתוספים) |
 | `contributes.publishedDataTypes` | `[]` | סוגי נתונים שהתוסף מפרסם |
 | `contributes.background.entrypoint` | `null` | נתיב יחסי לקובץ HTML קליל (ללא UI) שייטען ברקע במקום ה-`entrypoint` המלא. רלוונטי רק לתוסף עם `app.run_on_startup`. ראה §ריצת רקע. |
 | `contributes.startup` | `null` | פקדים, פריטי תפריט ונתונים שאוצריא טוענת ישירות מהמניפסט בלי להפעיל WebView. |
@@ -185,9 +187,16 @@ my-plugin/
 
 `homepage` הוא שדה אופציונלי, אבל מומלץ מאוד כשמעלים תוסף לחנות. זה המקום לשים קישור לעמוד ה־GitHub של התוסף, לתיעוד, לאתר הפרויקט, או לכל דף רשמי אחר שמסביר על התוסף ונותן למשתמש מקום לקבל מידע נוסף.
 
+`platforms` נשמר בקובץ המניפסט המקורי בזמן האריזה. הוא אינו חוסם התקנה מקובץ
+או הרצה באפליקציה; תוסף שמשתמש ב-API מוגבל לפלטפורמה צריך לבדוק את
+`payload.app.platform` לפני השימוש בו. בהיעדר השדה אין הצהרת מגבלת פלטפורמות;
+הסריקה הסטטית אינה מבטיחה תאימות ואינה מפעילה סינון אוטומטי בחנות.
+
+### אייקונים לתוספים
+
 `iconName` חייב להיות שם תקני של אייקון בגודל 24px, המסתיים ב-`_24_regular` או `_24_filled`, משתי הספריות שאוצריא מציגה: [ספריית אוצריא](https://github.com/Otzaria/otzaria_icons) (אייקונים לעולם התוכן היהודי) ו-[FluentUI System Icons](https://github.com/microsoft/fluentui-system-icons). השם נפתר ל-`IconData` קבוע באמצעות מפות סטטיות — כך ש-Flutter רואה כל אייקון אפשרי כקבוע בזמן בנייה ואינו זקוק ל-codepoint דינמי. שמות שאינם נמצאים באף אחת מהספריות יוצגו כאייקון פאזל ברירת מחדל.
 
-שם שקיים בשתי הספריות נפתר לגרסת אוצריא; תחילית `fluent:` או `otzaria:` כופה ספרייה אחת. הרשימה המלאה וכלל ההכרעה: **[ICONS.md](ICONS.md)**.
+שם שקיים בשתי הספריות נפתר לגרסת אוצריא; תחילית `fluent:` או `otzaria:` כופה ספרייה אחת, בלי מעבר לספרייה האחרת אם השם חסר. קטלוגי המקור מקושרים למעלה.
 
 דוגמאות תקפות: `"calendar_24_regular"`, `"calendar_24_filled"`, `"book_open_tzurat_hadaf_24_regular"`, `"settings_24_filled"`, `"fluent:book_24_regular"`.
 
@@ -511,9 +520,14 @@ Otzaria.on('plugin.boot', (payload) => {
 |--------|-------|----------|-------|
 | `reader.openBook` | `reader.open` | `{ bookUid \| id \| bookId, index?, searchQuery?, reader?, tabId? }` | `boolean` |
 | `reader.openBookAtRef` | `reader.open` | `{ bookId, ref, index?, highlight? }` | `boolean` |
-| `reader.printRange` | `reader.open` | `{ bookUid \| id \| bookId, startIndex, endIndex?, commentators? }` | `{ printed }` |
+| `reader.printRange` | `reader.open` | `{ bookUid \| id \| bookId, startIndex, endIndex?, commentators?, view? }` | `{ printed }` |
 | `reader.getCurrentState` | `reader.open` | — | `ReaderState` |
 | `reader.copySelection` | `reader.open` | `{ profile?, headers?, plainTextOnly? }` | `{ copied }` |
+| `reader.getFixedPageInfo` | `reader.fixed_page` | — | `FixedPageInfo` |
+| `reader.getFixedPagePages` | `reader.fixed_page` | `{ offset?, limit? }` | `{ total, offset, pages, hasMore }` |
+| `reader.goToFixedPage` | `reader.fixed_page` | `{ stem \| index \| daf, amud? \| step }` | `boolean` |
+| `reader.setFixedPageView` | `reader.fixed_page` | `{ show }` | `boolean` |
+| `reader.getFixedPageLayout` | `reader.fixed_page` | `{ stem? \| index? \| daf?, amud?, boxes? }` | `FixedPageLayout` |
 | `reader.beginCorrectionSession` | `reader.local_edit` | `{ tabId }` | `CorrectionSessionSnapshot & { recovery }` |
 | `reader.getCorrectionSession` | `reader.local_edit` | `{ sessionId }` | `CorrectionSessionSnapshot` |
 | `reader.restoreCorrectionDraft` | `reader.local_edit` | `{ sessionId, bookUid, libraryVersion, expectedRevision, changes }` | `CorrectionSessionSnapshot` |
@@ -755,6 +769,7 @@ const { data: keys } = await Otzaria.call('storage.list');
 | `search.semantic.read` | חיפוש לפי משמעות במודל ובווקטורים של החיפוש החכם (`semantic.*`); מ־0.9.99 |
 | `reader.open` | פתיחת ספרים + קריאת מצב הקורא |
 | `reader.local_edit` | שכבת תיקונים זמנית בקורא הטקסט הרשמי, ללא כתיבה למקור; מ־0.9.98.1 |
+| `reader.fixed_page` | מידע על צורת הדף, ניווט בה ופריסת העמוד עם הטקסט שאינו מוגן; מ־0.9.99 |
 | `navigation.write` | ניווט בין מסכים |
 | `plugin.open_other` | פתיחת דף של תוסף אחר המותקן אצל המשתמש (`plugin.openOther`), כולל הפעלת הקוד שלו |
 | `notes.read` | קריאת הערות אישיות |
@@ -872,8 +887,8 @@ Otzaria.on('plugin.boot', async (payload) => {
 ```
 
 - אוצריא טוענת את `main.js` במנוע הרקע, בתוך מסמך ריק שהיא מייצרת בעצמה בשורש התוסף. נתיבים יחסיים (`fetch`, `<script>` נוספים) נפתרים מול תיקיית התוסף, ו-`window.Otzaria` זמין כרגיל.
-- בווינדוס ובמק הקובץ נטען כמודול (`type="module"`) מ-origin נפרד לתוסף (`otzaria-plugin-isolated:` בווינדוס ו-`otzaria-plugin:` במק; תוספי רקע ותיקים בווינדוס נשארים ב-`otzaria-plugin:`), ולכן `import` ו-`import()` עובדים. בלינוקס ובאנדרואיד הוא נטען מ-`file://` כסקריפט רגיל, שבו מודולים חסומים — תוסף שצריך לרוץ בכל הפלטפורמות יארוז (bundle) לקובץ אחד בלי `import`.
-- בווינדוס, התקנות קיימות שומרות את מקור האחסון שלהן. תוסף ותיק עם ממשק נשאר ב-`file://`, ולכן ממשיך לשתף אחסון דפדפן עם תוספים ותיקים אחרים שנטענים כך. תוסף ותיק שמקבל נקודת כניסה ללא ממשק משתמש בסכימה הקודמת של תוספי הרקע כדי לטעון את מעטפת המודולים. התקנה חדשה מקבלת מקור מבודד לפי מזהה התוסף. הסרה והתקנה מחדש של תוסף ותיק מעבירה אותו למקור המבודד בלי להעתיק את המאגר המשותף. עדכון רגיל שומר את המקור, והתקנה מחדש של תוסף שכבר השתמש במקור מבודד יכולה לגשת לנתוני הדפדפן שנשמרו בו.
+- בווינדוס, במק ובהתקנות חדשות בלינוקס הקובץ נטען כמודול (`type="module"`) מ-origin נפרד לתוסף (`otzaria-plugin-isolated:` בווינדוס ובלינוקס ו-`otzaria-plugin:` במק; תוספי רקע ותיקים בווינדוס נשארים ב-`otzaria-plugin:`), ולכן `import` ו-`import()` עובדים. באנדרואיד ובהתקנות ותיקות בלינוקס הוא נטען מ-`file://` כסקריפט רגיל, שבו מודולים חסומים — תוסף שצריך לרוץ בכל הפלטפורמות יארוז (bundle) לקובץ אחד בלי `import`.
+- בווינדוס ובלינוקס, התקנות קיימות שומרות את מקור האחסון שלהן. בלינוקס כל תוסף ותיק, עם ממשק או בלעדיו, נשאר ב-`file://`. בווינדוס תוסף ותיק עם ממשק נשאר ב-`file://`; בשתיהן הוא ממשיך לשתף אחסון דפדפן עם תוספים ותיקים אחרים שנטענים כך. בווינדוס, תוסף ותיק שמקבל נקודת כניסה ללא ממשק משתמש בסכימה הקודמת של תוספי הרקע כדי לטעון את מעטפת המודולים. התקנה חדשה מקבלת מקור מבודד לפי מזהה התוסף. הסרה והתקנה מחדש של תוסף ותיק מעבירה אותו למקור המבודד בלי להעתיק את המאגר המשותף. עדכון רגיל שומר את המקור, והתקנה מחדש של תוסף שכבר השתמש במקור מבודד יכולה לגשת לנתוני הדפדפן שנשמרו בו.
 
 - לתוסף אין כרטיסייה: הוא לא מופיע בפאנל הכלים, אי אפשר להצמיד אותו לסרגל הניווט, ו-`plugin.openSelf` / `otzaria://plugin/<id>` לא פותחים דבר. בהגדרות הוא מופיע עם אפשרות השבתה, הרשאות, עדכון ומחיקה.
 - **האימות חוסם** תוסף ללא ממשק שאין לו דרך לפעול: חובה `app.run_on_startup`, ו-`contributes.startup` עם `activationEvents` או פקד/פריט תפריט שמפעילים את התוסף. `openPlugin`, `openPluginOnSubmit`, `contributes.toolTab` ו-`contributes.background.entrypoint` אסורים.
@@ -983,6 +998,8 @@ Otzaria.on('plugin.boot', async (payload) => {
 - ❌ קבצי ספרים/נתונים של אוצריא
 
 ### רשת
+- במצב 'מנותק' פניות תוספים לאינטרנט נחסמות. פניות לשירות מקומי באמצעות `network.localhost` ממשיכות לפעול. תוסף עם `network.required: true` (ברירת המחדל) מוסתר כאשר הרשאת `network.access` פעילה. תוסף עם `network.required: false` נשאר גלוי, וקריאות `network.*` שלו לאינטרנט נכשלות ב-`error.permission_denied`. השתמשו ב-`isOfflineMode` כדי להסתיר את החלקים המקוונים.
+- בחזרה למצב מחובר שערי הרשת מתעדכנים. דף תוסף שנפתח במצב 'מנותק' עשוי עדיין לחסום בקשות ישירות מה-WebView לפי מדיניות האבטחה של המסמך (CSP). אפשר לסגור ולפתוח מחדש את כרטיסיית התוסף כדי לטעון את הדף עם המדיניות העדכנית.
 - חסומה כברירת מחדל. כל פנייה דורשת `network.enabled: true` במניפסט, הצהרת היעד ב-`network.allowlist`, והרשאה **אחת מתוך שתיים** — לפי **סוג היעד**:
 
 > ## ⚠️ `network.access` ו-`network.localhost` הן שתי הרשאות שונות
@@ -1581,7 +1598,6 @@ otzaria://open/plugin/<plugin-id>
 | [`API_REFERENCE.md`](API_REFERENCE.md) | תיעוד מלא של כל ה-API — כל method עם פרמטרים, ערכי החזרה ודוגמאות |
 | [`DESIGN_GUIDE.md`](DESIGN_GUIDE.md) | מדריך עיצוב מלא: טבלת טוקנים, רכיבים, מצבים, מגע, מסך מלא ותאימות גרסאות, עם תוסף הדוגמה [`design-gallery`](examples/design-gallery) |
 | [`COOKBOOK.md`](COOKBOOK.md) | מתכוני קוד מעשיים — גופן מותאם אישית, אייקונים מאוצריא, וחלונית הגדרות בסגנון "לוח שנה" |
-| [`ICONS.md`](ICONS.md) | ספריות האייקונים הזמינות לתוסף — רשימת אייקוני אוצריא (מגונררת מהספרייה), כלל ההכרעה מול פלואנט, והתחיליות `otzaria:` / `fluent:` |
 | [`otzaria_plugin.d.ts`](otzaria_plugin.d.ts) | הגדרות TypeScript עבור האובייקט הגלובלי `Otzaria`. ניתן לכלול בפרויקטי TypeScript של תוספים לקבלת השלמה אוטומטית (autocomplete) ב-IDE. אינו נטען בריצה — האובייקט עצמו מוזרק על-ידי ה-host. |
 
 ---

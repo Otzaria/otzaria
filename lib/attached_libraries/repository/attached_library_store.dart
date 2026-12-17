@@ -79,6 +79,25 @@ class AttachedLibraryStore {
     );
   }
 
+  /// מזהי מסדים רשמיים שנצפה להם מניפסט חתום ותקין.
+  Set<String> loadPublishedOfficial() => {
+    for (final item in _decodeList(
+      Settings.getValue<String>(
+        SettingsRepository.keyPublishedOfficialLibraries,
+      ),
+    ))
+      if (item is String) item,
+  };
+
+  Future<void> markOfficialPublished(String libraryId) async {
+    final current = loadPublishedOfficial();
+    if (!current.add(libraryId)) return;
+    await Settings.setValue<String>(
+      SettingsRepository.keyPublishedOfficialLibraries,
+      jsonEncode(current.toList()),
+    );
+  }
+
   List<String> loadFolders() => [
     for (final item in _decodeList(
       Settings.getValue<String>(SettingsRepository.keyAttachedLibraryFolders),

@@ -117,13 +117,15 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
   /// פר-מילה של השאילתה הקודמת לא רלוונטיות למילים החדשות — מתחילים נקי.
   /// זו הפעולה היחידה שמחליפה את השאילתה, והיא תמיד ביוזמת המשתמש.
   void _acceptLayoutFixSuggestion(String suggestion) {
-    widget.tab.queryController.value = TextEditingValue(
-      text: suggestion,
-      selection: TextSelection.collapsed(offset: suggestion.length),
-    );
     widget.tab.searchOptions.clear();
-    widget.tab.alternativeWords.clear();
-    widget.tab.spacingValues.clear();
+    widget.tab.replaceQueryWordSettings(
+      suggestion,
+      alternatives: const {},
+      spacing: const {},
+    );
+    widget.tab.queryController.selection = TextSelection.collapsed(
+      offset: suggestion.length,
+    );
     widget.tab.updateTitleFromAppliedQuery(suggestion);
     context.read<HistoryBloc>().add(AddHistory(widget.tab));
 
@@ -241,8 +243,12 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
     super.build(context);
     // אותו child מונע מפעימות ההורה לעקוף את buildWhen של עץ הסינון.
     final facetPane = SearchFacetFiltering(tab: widget.tab);
-    return BlocListener<NavigationBloc, NavigationState>(
-      listener: (context, state) => _onNavigationChanged(state),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<NavigationBloc, NavigationState>(
+          listener: (context, state) => _onNavigationChanged(state),
+        ),
+      ],
       child: BlocListener<SearchBloc, SearchState>(
         // חיפוש חדש (שינוי שאילתה) או שינוי טווח → מציגים שוב חיווי שהוסתר ידנית.
         listenWhen: (previous, current) =>
@@ -548,9 +554,6 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
         collapsed: collapseMenus,
         child: GroupingOfResults(iconOnly: collapseMenus),
       ),
-    ),
-    const AppTopBarItem(
-      widget: PersonalNotesResultsControl(),
     ),
     AppTopBarItem(
       widget: SearchResultsLayout.animatedBarControl(

@@ -61,7 +61,7 @@ void main() {
   tearDown(() => LibraryProviderManager.instance.resetForTesting());
 
   group('המפרש הבא (#6183)', () {
-    testWidgets('עובר בסדר המוצג ועוצר במפרש האחרון', (tester) async {
+    testWidgets('עובר בסדר המוצג וחוזר מהאחרון לראשון (#7157)', (tester) async {
       await _pump(tester, surfaceSize: const Size(360, 600));
       await _settleAnchorScroll(tester);
       final next = find.byTooltip('המפרש הבא');
@@ -71,8 +71,9 @@ void main() {
         await _settleAnchorScroll(tester);
         expect(_isNearTop(tester, find.text('מפרש $i')), isTrue);
       }
-      final button = find.ancestor(of: next, matching: find.byType(IconButton));
-      expect(tester.widget<IconButton>(button).onPressed, isNull);
+      await tester.tap(next);
+      await _settleAnchorScroll(tester);
+      expect(_isNearTop(tester, find.text('מפרש 0')), isTrue);
       expect(tester.takeException(), isNull);
     });
 
@@ -124,7 +125,8 @@ void main() {
         of: find.byTooltip('המפרש הבא'),
         matching: find.byType(IconButton),
       );
-      expect(tester.widget<IconButton>(next).onPressed, isNull);
+      // מהמפרש האחרון הכפתור חוזר לראשון בסדר המוצג (#7157).
+      expect(tester.widget<IconButton>(next).onPressed, isNotNull);
       expect(find.text('מפרש 2'), findsNothing);
       _lastBloc!.emitState(_loadedState(commentatorsOrder: ['מפרש 4']));
       await _settleAnchorScroll(tester);
@@ -160,7 +162,6 @@ void main() {
         of: find.byTooltip('המפרש הבא'),
         matching: find.byType(IconButton),
       );
-      expect(tester.widget<IconButton>(next).onPressed, isNull);
       expect(_isNearTop(tester, find.text(_commentators.first)), isFalse);
 
       final at = tester.getCenter(_listFinder);
@@ -178,7 +179,10 @@ void main() {
       await _settleAnchorScroll(tester);
 
       expect(_isNearTop(tester, find.text(_commentators.first)), isTrue);
-      expect(tester.widget<IconButton>(next).onPressed, isNotNull);
+      // היעד הקודם (האחרון) שוחרר: הבא הוא השני, לא חזרה לראשון (#7157).
+      await tester.tap(next);
+      await _settleAnchorScroll(tester);
+      expect(_isNearTop(tester, find.text(_commentators[1])), isTrue);
     });
   });
 

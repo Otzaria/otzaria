@@ -55,6 +55,9 @@ class BarButton extends StatelessWidget {
   final String text;
   final bool isLoading;
 
+  /// מספר שורות מרבי לטקסט של [BarButton.text], ומעבר לו שלוש נקודות.
+  final int? maxLines;
+
   const BarButton.icon({
     super.key,
     required this.tooltip,
@@ -68,7 +71,8 @@ class BarButton extends StatelessWidget {
     this.flipInRtl = false,
   }) : _variant = _Variant.icon,
        text = '',
-       isLoading = false;
+       isLoading = false,
+       maxLines = null;
 
   const BarButton.text({
     super.key,
@@ -76,8 +80,9 @@ class BarButton extends StatelessWidget {
     this.icon,
     required this.onPressed,
     this.isLoading = false,
+    this.tooltip = '',
+    this.maxLines,
   }) : _variant = _Variant.text,
-       tooltip = '',
        iconWidget = null,
        iconSize = null,
        selected = false,
@@ -113,6 +118,8 @@ class BarButton extends StatelessWidget {
         icon: icon,
         onPressed: onPressed,
         isLoading: isLoading,
+        tooltip: tooltip.isEmpty ? null : tooltip,
+        maxLines: maxLines,
       ),
     );
   }

@@ -20,6 +20,7 @@ add_executable(${BINARY_NAME} WIN32
   "snap_layouts.cpp"
   "splash_window.cpp"
   "startup_watchdog.cpp"
+  "tab_drag_ole.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
@@ -54,13 +55,27 @@ if(GIT_FOUND)
     OUTPUT_VARIABLE OTZARIA_BUILD_CHANGES
     OUTPUT_STRIP_TRAILING_WHITESPACE
     ERROR_QUIET)
-  if(OTZARIA_BUILD_COMMIT AND OTZARIA_BUILD_CHANGES)
+  # שלבי ההכנה ב-CI משנים קבצים במעקב, ושם "שינויים" אינם עבודה מקומית.
+  if(OTZARIA_BUILD_COMMIT AND OTZARIA_BUILD_CHANGES AND NOT DEFINED ENV{GITHUB_ACTIONS})
     string(APPEND OTZARIA_BUILD_COMMIT "-dirty")
   endif()
 endif()
 if(OTZARIA_BUILD_COMMIT)
   set_property(SOURCE "startup_watchdog.cpp" "crash_record.cpp" APPEND PROPERTY
     COMPILE_DEFINITIONS "OTZARIA_BUILD_COMMIT=\"${OTZARIA_BUILD_COMMIT}\"")
+endif()
+# מקור ה-build מזהה את ריצת ה-CI שהפיקה אותו.
+if(DEFINED ENV{GITHUB_RUN_ID} AND NOT "$ENV{GITHUB_RUN_ID}" STREQUAL "")
+  set(OTZARIA_BUILD_SOURCE "ci-$ENV{GITHUB_RUN_ID}")
+else()
+  set(OTZARIA_BUILD_SOURCE "local")
+endif()
+set_property(SOURCE "startup_watchdog.cpp" "crash_record.cpp" APPEND PROPERTY
+  COMPILE_DEFINITIONS "OTZARIA_BUILD_SOURCE=\"${OTZARIA_BUILD_SOURCE}\"")
+
+if("$ENV{OTZARIA_DISTRIBUTION_BUILD}" STREQUAL "true")
+  set_property(SOURCE "crash_record.cpp" APPEND PROPERTY
+    COMPILE_DEFINITIONS "$<$<CONFIG:Release>:OTZARIA_DISTRIBUTION_BUILD>")
 endif()
 
 # Disable Windows macros that collide with C++ standard library functions.

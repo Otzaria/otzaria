@@ -64,6 +64,8 @@ class _EmptyBookIndex extends Fake implements TantivyDataProvider {
   @override
   final ValueNotifier<bool> isInitialized = ValueNotifier(true);
   @override
+  final ValueNotifier<bool> indexResetFailed = ValueNotifier(false);
+  @override
   final ValueNotifier<bool> isIndexingDeferred = ValueNotifier(false);
   @override
   final Set<String> indexedFilePaths = {};
@@ -79,6 +81,7 @@ class _EmptyBookIndex extends Fake implements TantivyDataProvider {
   @override
   Future<void> dispose() async {
     isInitialized.dispose();
+    indexResetFailed.dispose();
     isIndexingDeferred.dispose();
   }
 }

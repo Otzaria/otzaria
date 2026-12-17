@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           case "${{ runner.os }}" in
-            Linux) sudo apt-get update -qq && sudo apt-get install -y -qq zstd gnupg libgtk-3-dev ;;
+            Linux) sudo bash "$GITHUB_WORKSPACE/tool/ci/apt_get_update.sh" -qq && sudo apt-get install -y -qq zstd gnupg libgtk-3-dev ;;
             macOS) brew install zstd gnupg ;;
             Windows) export PATH="/c/Program Files/Git/usr/bin:$PATH" ;;
           esac
@@ -89,6 +89,10 @@ jobs:
             test/update/download_verification_test.dart \
             test/update/portable_zip_update_test.dart \
             test/update/updater_swap_test.dart \
+            test/update/swap_recovery_guard_test.dart \
+            test/update/private_directory_check_test.dart \
+            test/update/signed_ready_to_install_reset_test.dart \
+            test/update/update_trust_regression_test.dart \
             test/update/signature \
             2>&1 | tee test-output.txt
           tail -n 3 test-output.txt

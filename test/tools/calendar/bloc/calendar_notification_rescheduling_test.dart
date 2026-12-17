@@ -78,6 +78,9 @@ class _Plugins implements CalendarPluginSource {
     String? currentBookId,
     String? currentBookUid,
   }) async => events;
+
+  @override
+  Future<void> removePluginEvent(String eventId, String scope) async {}
 }
 
 void main() {

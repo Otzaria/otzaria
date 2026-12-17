@@ -107,6 +107,7 @@ import 'package:otzaria/library_update/library_update_work_status.dart';
 import 'package:otzaria/library_update/changes_notes/library_changes_notes.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_update_coordinator.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_update_results_log.dart';
+import 'package:otzaria/plugins/services/plugin_fixed_page_events.dart';
 import 'package:otzaria/plugins/services/plugin_install_results_log.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 import 'package:otzaria/theme/app_motion.dart';
@@ -375,7 +376,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   Widget? _cachedSettingsPage;
 
   // GlobalKeys יציבים משמרים את מצב העיון וההגדרות בעת מעבר חוצה.
-  final GlobalKey _readingScreenKey = GlobalKey();
+  final _readingScreenKey = GlobalKey<ReadingScreenState>();
   final GlobalKey _settingsScreenKey = GlobalKey();
   final GlobalKey _toolsLauncherOverlayKey = GlobalKey();
 
@@ -524,16 +525,17 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   /// `buildWhen` עבור `BlocBuilder<PluginSystemBloc, PluginSystemState>` —
   /// בנוי מחדש רק כשרשימת מזהי התוספים המוצמדים-לסרגל משתנה (סינון יציב).
-  static bool _pinnedNavRailIdsChanged(
+  @visibleForTesting
+  static bool pinnedNavRailIdsChanged(
     PluginSystemState prev,
     PluginSystemState curr,
   ) {
+    // מצבי ביניים (דיאלוג הרשאות, טעינה) אינם "אין תוספים" - הסרגל נשאר כפי שהיה.
+    if (curr is! PluginSystemLoaded) return false;
     final prevPlugins = prev is PluginSystemLoaded
         ? prev.pluginsPinnedToNavRail
         : const <InstalledPlugin>[];
-    final currPlugins = curr is PluginSystemLoaded
-        ? curr.pluginsPinnedToNavRail
-        : const <InstalledPlugin>[];
+    final currPlugins = curr.pluginsPinnedToNavRail;
     if (prevPlugins.length != currPlugins.length) return true;
     for (var i = 0; i < prevPlugins.length; i++) {
       final p = prevPlugins[i];
@@ -556,17 +558,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
               )
               .length
         : -1;
-    final currVisible = curr is PluginSystemLoaded
-        ? curr.plugins
-              .where(
-                (p) =>
-                    p.enabled &&
-                    p.showInTools &&
-                    p.hasToolPage &&
-                    !p.pinnedToNavRail,
-              )
-              .length
-        : -1;
+    final currVisible = curr.plugins
+        .where(
+          (p) =>
+              p.enabled && p.showInTools && p.hasToolPage && !p.pinnedToNavRail,
+        )
+        .length;
     return prevVisible != currVisible;
   }
 
@@ -725,6 +722,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       );
     }
     _lastScreen = context.read<NavigationBloc>().state.currentScreen;
+    _windowKeys.tabThumbnails.retainOnly(context.read<TabsBloc>().state.tabs);
 
     // כשהמסך ההתחלתי אינו קריאה (אין טאבים שמורים) אין ספר להמתין לו, ולכן
     // אין סיבה להסתיר את התוכן: הוא נצבע כבר מהפריים הראשון — בעוד החלון
@@ -750,6 +748,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _windowKeys,
       _openPluginInstance,
       titledOpener: _openPluginInstance,
+      endOpener: (id) => mounted
+          ? openPluginToolInstanceById(context, id, insertAdjacent: false)
+          : null,
       hasOpenTab: _hasOpenPluginTab,
       hasOpenInstance: (key) =>
           mounted &&
@@ -767,6 +768,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
           tabsBloc: context.read<TabsBloc>(),
         );
       }
+      PluginFixedPageEvents.install();
 
       // ⚠️ המארח בלבד: הניקוז הוא rename אטומי, וכשכל החלונות מנטרים
       // הזוכה שרירותי — לפעמים חלון שהמשתמש סגר קפץ בחזרה למסך.
@@ -1378,9 +1380,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final requiresManualReindex = await _indexingRepository
         .requiresManualReindex(library);
     // בדיקה זולה שמונעת ריצת אינדוקס מלאה בכל עלייה כשאין עבודה אמיתית.
-    final hasUnindexedBooks = await _indexingRepository.hasUnindexedBooks(
-      library,
-    );
+    final hasUnindexedBooks =
+        !requiresManualReindex &&
+        await _indexingRepository.hasUnindexedBooks(library);
     if (!mounted || !context.mounted) {
       return;
     }
@@ -2167,8 +2169,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   bool _hasOpenPluginTab(String pluginId) =>
-      mounted &&
-      openToolInstanceCount(context.read<TabsBloc>().state.tabs, pluginId) > 0;
+      mounted && context.read<TabsBloc>().hasOpenOrPendingToolTab(pluginId);
 
   void _openToolsLauncher() {
     if (!mounted || _isToolsLauncherOpen) return;
@@ -2418,6 +2419,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
       FullscreenHelper.toggleFullscreen(context, false);
     }
 
+    final targetPage = _pageIndexForScreen(state.currentScreen);
+    final readingPage = _pageIndexForScreen(Screen.reading);
     if (state.currentScreen != _lastScreen) {
       // גם מסלולי ניווט שאינם סרגל הניווט (קיצורי מקלדת, סימניות, קישור עמוק)
       // חייבים לסגור את הפאנל — ה-scrim שלו מכסה רק את אזור התוכן.
@@ -2441,11 +2444,22 @@ class MainWindowScreenState extends State<MainWindowScreen>
         context.read<FocusRepository>().cancelPendingTabContentFocus();
         PluginRuntimeDispatcher.instance.cancelPendingKeyboardFocus();
       }
+      if (_currentPageIndex == readingPage &&
+          targetPage != null &&
+          targetPage != _currentPageIndex) {
+        _readingScreenKey.currentState?.rememberSelectionBeforePageHide();
+        // אחרי המעבר תוכן הכרטיסייה אינו מצויר, ואין ממה לצלם תמונה ממוזערת.
+        final tab = context.read<TabsBloc>().state.currentTab;
+        if (tab != null) {
+          unawaited(
+            _windowKeys.tabThumbnails.refresh(tab).catchError((Object _) {}),
+          );
+        }
+      }
       _lastScreen = state.currentScreen;
     }
 
     var pageTransition = Future<void>.value();
-    final targetPage = _pageIndexForScreen(state.currentScreen);
     if (targetPage != null && _currentPageIndex != targetPage) {
       if (_isCrossSliding) {
         // הגיע מעבר חדש באמצע slide פעיל — מסיימים אותו מיד ונוחתים על היעד
@@ -2482,7 +2496,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
             setState(() {
               _currentPageIndex = targetPage;
             });
-            AppMotion.scroll(
+            final slide = AppMotion.scroll(
               context,
               AppTokens.animPanelSlide,
               animate: (duration) => pageController.animateToPage(
@@ -2492,6 +2506,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
               ),
               jump: () => pageController.jumpToPage(targetPage),
             );
+            if (targetPage == readingPage) pageTransition = slide;
           case PageTransitionKind.crossSlide:
             pageTransition = _slideToDistantPage(currentPage, targetPage);
         }
@@ -2513,18 +2528,35 @@ class MainWindowScreenState extends State<MainWindowScreen>
           }),
         );
       }
-    } else if (state.currentScreen == Screen.reading) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        // טאב כלי אינו ספר: requestBookContentFocus היה ממקד את ה-viewer של
-        // ספר אחר, ובתוסף זה מתורגם ל-blur() בתוך ה-WebView.
-        final pane = context.read<TabsBloc>().state.activePane;
+    } else if (targetPage == readingPage) {
+      final isReading = state.currentScreen == Screen.reading;
+      void restoreFocus() {
+        if (!mounted || _lastScreen != state.currentScreen) return;
+        final pane = isReading
+            ? this.context.read<TabsBloc>().state.activePane
+            : null;
+        final keepFocus =
+            _readingScreenKey.currentState?.restoreSelectionAfterPageShow(
+              pane,
+            ) ??
+            false;
+        if (!isReading) return;
+        final focus = this.context.read<FocusRepository>();
+        // טאב כלי מקבל פוקוס בעצמו, כדי לא להעביר מקלדת מה-WebView לספר אחר.
         if (pane is ToolTab) {
-          context.read<FocusRepository>().requestTabContentFocus(pane);
+          if (!keepFocus) focus.requestTabContentFocus(pane);
         } else {
-          context.read<FocusRepository>().requestBookContentFocus();
+          focus.requestBookContentFocus(requestFocus: !keepFocus);
         }
-      });
+      }
+
+      if (_readingScreenKey.currentState?.hasSelectionBeforePageHide == true) {
+        unawaited(
+          afterPageBecomesCurrent(pageTransition).then((_) => restoreFocus()),
+        );
+      } else if (isReading) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => restoreFocus());
+      }
     } else if (state.currentScreen == Screen.settings) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -2534,10 +2566,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
     } else if (state.currentScreen == Screen.find) {
       // find_ref_dialog registers its own restorer on open
       context.read<FocusRepository>().requestFindRefSearchFocus();
-    } else if (state.currentScreen == Screen.search) {
-      // TantivyFullTextSearch listens to NavigationBloc and registers
-      // itself via setScreenRestorer in _requestSearchFieldFocus.
-      // No extra action needed here.
     }
   }
 
@@ -3251,19 +3279,22 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 'workspace.changed',
                 {'workspaceId': state.activeWorkspaceId},
               );
-              // עדכון שם שולחן העבודה הנוכחי ב-HistoryBloc
-              final currentId = state.activeWorkspaceId;
-              if (currentId != null) {
-                final workspace = state.workspaces.firstWhere(
-                  (w) => w.id == currentId,
-                );
-                context.read<HistoryBloc>().add(
-                  SetCurrentWorkspaceName(
-                    workspace.name,
-                    workspaceId: workspace.id,
-                  ),
-                );
-              }
+            },
+          ),
+          BlocListener<WorkspaceBloc, WorkspaceState>(
+            listenWhen: (previous, current) =>
+                previous.activeWorkspaceId != current.activeWorkspaceId ||
+                previous.activeWorkspace?.name !=
+                    current.activeWorkspace?.name ||
+                (previous.isLoading && !current.isLoading),
+            listener: (context, state) {
+              final workspace = state.activeWorkspace;
+              context.read<HistoryBloc>().add(
+                SetCurrentWorkspaceName(
+                  workspace?.name,
+                  workspaceId: workspace?.id,
+                ),
+              );
             },
           ),
           // ריענון הספרייה אחרי עדכון, ואישור הורדה מלאה. מוגדר כאן (לא
@@ -3776,6 +3807,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 }
               }
             },
+          ),
+          // המטמון שייך לחלון ומקבל שינויי רשימה גם כשעמוד הכרטיסיות מוסתר.
+          BlocListener<TabsBloc, TabsState>(
+            listenWhen: (previous, current) =>
+                !identical(previous.tabs, current.tabs),
+            listener: (context, state) =>
+                _windowKeys.tabThumbnails.retainOnly(state.tabs),
           ),
           // כותרת החלון עוקבת אחרי הכרטיסיה הפעילה, כמו בדפדפן.
           //
@@ -4476,7 +4514,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       color: AppSurfaces.navPanelBackground(context),
       surfaceTintColor: Colors.transparent,
       child: BlocBuilder<PluginSystemBloc, PluginSystemState>(
-        buildWhen: _pinnedNavRailIdsChanged,
+        buildWhen: pinnedNavRailIdsChanged,
         builder: (context, pluginState) {
           final settingsState = context.select<SettingsBloc, SettingsState>(
             (b) => b.state,
@@ -4544,7 +4582,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// סרגל הניווט התחתון (מצב גובה), עם אותם יעדים כמו העמודה.
   Widget _buildBottomNavBar(NavigationState state) =>
       BlocBuilder<PluginSystemBloc, PluginSystemState>(
-        buildWhen: _pinnedNavRailIdsChanged,
+        buildWhen: pinnedNavRailIdsChanged,
         builder: (context, pluginState) {
           final settingsState = context.select<SettingsBloc, SettingsState>(
             (b) => b.state,
