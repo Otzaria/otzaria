@@ -152,6 +152,35 @@ void main() {
   });
 
   testWidgets(
+    'emptying the moved edit drops its draft',
+    (tester) async {
+      addTearDown(
+        () => PersonalNoteDraftService().clearDraft(
+          bookId: _note().bookId,
+          noteId: _note().id,
+        ),
+      );
+      await tester.pumpWidget(_harness((_) async {}));
+      await tester.pumpAndSettle();
+      await _openEditor(tester);
+      _replaceContent(tester, 'שינוי זמני');
+      await tester.pump();
+      await tester.tap(find.byTooltip('העבר לחלון צף'));
+      await tester.pumpAndSettle();
+      expect(await _draft(), isNotNull);
+
+      // כמו בכרטיס: עריכה שרוקנה ונסגרה לא משאירה טיוטה שתיפתח שוב.
+      _replaceContent(tester, '');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+      expect(await _draft(), isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'an edit waits for persistence and a failed save can be retried',
     (
       tester,
