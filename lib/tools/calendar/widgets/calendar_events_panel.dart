@@ -471,7 +471,7 @@ class _RenderCreateAndSelectorBar extends RenderBox
         RenderBoxContainerDefaultsMixin<RenderBox, MultiChildLayoutParentData> {
   _RenderCreateAndSelectorBar(this._textDirection);
 
-  static const double _spacing = 8;
+  static const double _spacing = AppTokens.spaceSM;
 
   TextDirection _textDirection;
   set textDirection(TextDirection value) {
