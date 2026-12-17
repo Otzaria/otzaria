@@ -357,7 +357,17 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     final facet = _pendingFacetScroll;
     if (facet == null) return;
     final bloc = context.read<SearchBloc>();
-    final index = await bloc.firstLoadedResultIndexIn(facet);
+    // עמודי המשך רק מצטרפים לסוף; סורקים רק את מה שנוסף מאז הבקשה הקודמת.
+    final from = _pendingFacetScrollFrom;
+    final results = bloc.state.results;
+    final scanned =
+        from != null &&
+            from.isNotEmpty &&
+            results.length >= from.length &&
+            identical(results[from.length - 1], from.last)
+        ? from.length
+        : 0;
+    final index = await bloc.firstLoadedResultIndexIn(facet, start: scanned);
     if (!mounted || _pendingFacetScroll != facet) return;
     if (index < 0) {
       final state = bloc.state;
