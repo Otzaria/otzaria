@@ -13,13 +13,17 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_permission_grant.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
+import 'package:otzaria/plugins/services/plugin_installer_service.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/memory_settings_cache.dart';
+import 'plugin_trust_token_test_support.dart';
 
 class FakeRepository extends Mock implements PluginRegistryRepository {
   final Map<String, InstalledPlugin> plugins = {};
@@ -537,6 +541,116 @@ void main() {
         ),
         'test.bundled',
       );
+    });
+  });
+
+  group('אסימון אמון ליד הארכיון המצורף', () {
+    late PluginTrustStore store;
+    setUp(
+      () => store = PluginTrustStore(reader: () => null, writer: (_) async {}),
+    );
+
+    BundledPluginSeedService buildTrustService({
+      String? bundleDirPath,
+      AssetBundle? assetBundle,
+    }) => BundledPluginSeedService(
+      repository: repository,
+      installerService: PluginInstallerService(
+        repository: repository,
+        trustStore: store,
+        trustPublicKey: testTrustPublicKey,
+      ),
+      allowedIds: {'test.bundled'},
+      bundleDirPath: bundleDirPath,
+      assetBundle: assetBundle,
+    );
+
+    String verifiedToken({int iat = 50}) =>
+        signTestTrustToken(uid: 'test.bundled', isVerified: true, iat: iat);
+
+    test('עם קובץ לוואי: התוסף מותקן ומסומן מאומת', () async {
+      final archive = p.join(bundleDir.path, 'test.bundled.otzplugin');
+      writePluginArchive(archive, 'test.bundled');
+      File('$archive.otztrust').writeAsStringSync(verifiedToken());
+
+      final registered = await buildTrustService(
+        bundleDirPath: bundleDir.path,
+      ).seedPending();
+
+      expect(registered, isTrue);
+      expect(store.records, {
+        'test.bundled': const PluginTrustRecord(
+          PluginStoreTrust(isVerified: true),
+          iat: 50,
+        ),
+      });
+    });
+
+    test('בלי קובץ לוואי: מותקן כרגיל, בלי סימון', () async {
+      writePluginArchive(
+        p.join(bundleDir.path, 'test.bundled.otzplugin'),
+        'test.bundled',
+      );
+
+      final registered = await buildTrustService(
+        bundleDirPath: bundleDir.path,
+      ).seedPending();
+
+      expect(registered, isTrue);
+      expect(store.records, isEmpty);
+    });
+
+    test('אסימון פגום אינו עוצר את ההתקנה', () async {
+      final archive = p.join(bundleDir.path, 'test.bundled.otzplugin');
+      writePluginArchive(archive, 'test.bundled');
+      File('$archive.otztrust').writeAsStringSync(
+        signTestTrustToken(uid: 'other.plugin', isVerified: true, iat: 50),
+      );
+
+      final registered = await buildTrustService(
+        bundleDirPath: bundleDir.path,
+      ).seedPending();
+
+      expect(registered, isTrue);
+      expect(store.records, isEmpty);
+    });
+
+    test('גרסה זהה שכבר מותקנת: האסימון נקלט בבדיקת השדרוג', () async {
+      repository.plugins['test.bundled'] = installedPlugin(
+        'test.bundled',
+        p.join(tempDir.path, 'existing'),
+      );
+      final archive = p.join(bundleDir.path, 'test.bundled.otzplugin');
+      writePluginArchive(archive, 'test.bundled');
+      File('$archive.otztrust').writeAsStringSync(verifiedToken());
+
+      final registered = await buildTrustService(
+        bundleDirPath: bundleDir.path,
+      ).seedPending();
+
+      expect(registered, isFalse);
+      expect(repository.savedIds, isEmpty);
+      expect(store.marks, {
+        'test.bundled': const PluginStoreTrust(isVerified: true),
+      });
+    });
+
+    test('מובייל: קובץ הלוואי נטען מה-assets לצד הארכיון', () async {
+      const dir = BundledPluginSeedService.bundledPluginsAssetDir;
+      final bundle = FakeAssetBundle();
+      bundle.files['$dir/test.bundled.otzplugin'] = pluginArchiveBytes(
+        'test.bundled',
+      );
+      bundle.files['$dir/test.bundled.otzplugin.otztrust'] = utf8.encode(
+        verifiedToken(iat: 77),
+      );
+
+      final registered = await buildTrustService(
+        assetBundle: bundle,
+      ).seedPending();
+
+      expect(registered, isTrue);
+      expect(store.records['test.bundled']!.iat, 77);
     });
   });
 }

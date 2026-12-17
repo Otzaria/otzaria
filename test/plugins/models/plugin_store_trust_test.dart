@@ -37,16 +37,31 @@ void main() {
     expect(PluginStoreTrust.fromJson('not a map').isDefault, isTrue);
   });
 
-  group('מפת האמון השמורה', () {
-    test('נשמרת ונקראת בחזרה, בלי רשומות ברירת מחדל', () {
-      final encoded = encodePluginTrustMap({
-        'org.a': const PluginStoreTrust(isVerified: true),
-        'org.b': const PluginStoreTrust(aiTorahContent: true),
-        'org.c': const PluginStoreTrust(),
-      });
-      expect(decodePluginTrustMap(encoded), {
-        'org.a': const PluginStoreTrust(isVerified: true),
-        'org.b': const PluginStoreTrust(aiTorahContent: true),
+  group('רשומות האמון השמורות', () {
+    test('נשמרות ונקראות בחזרה, כולל רשומת "לא מאומת" עם iat', () {
+      final records = {
+        'org.a': const PluginTrustRecord(
+          PluginStoreTrust(isVerified: true),
+          iat: 10,
+        ),
+        'org.b': const PluginTrustRecord(
+          PluginStoreTrust(aiTorahContent: true),
+          iat: 20,
+        ),
+        'org.c': const PluginTrustRecord(PluginStoreTrust(), iat: 30),
+      };
+      expect(
+        decodePluginTrustRecords(encodePluginTrustRecords(records)),
+        records,
+      );
+    });
+
+    test('רשומה ישנה בלי iat נקראת כ-iat 0', () {
+      expect(decodePluginTrustRecords('{"org.a": {"isVerified": true}}'), {
+        'org.a': const PluginTrustRecord(
+          PluginStoreTrust(isVerified: true),
+          iat: 0,
+        ),
       });
     });
 
@@ -57,8 +72,9 @@ void main() {
         'not json',
         '[]',
         '{"": {"isVerified": true}}',
+        '{"org.a": 5}',
       ]) {
-        expect(decodePluginTrustMap(raw), isEmpty, reason: '$raw');
+        expect(decodePluginTrustRecords(raw), isEmpty, reason: '$raw');
       }
     });
   });

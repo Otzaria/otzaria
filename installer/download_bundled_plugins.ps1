@@ -114,6 +114,23 @@ foreach ($plugin in $plugins) {
 
     $sizeKb = [math]::Round((Get-Item $target).Length / 1KB, 1)
     Write-Host "    ok ($sizeKb KB, v$($manifest.version))"
+
+    # אסימון האמון החתום של החנות, לסימון "מאומת" במחשב בלי רשת. האפליקציה
+    # מאמתת את החתימה; כאן רק מעתיקים. אין אסימון (null, כשל רשת) = אין קובץ.
+    $trustToken = $null
+    try {
+        $info = Invoke-RestMethod -Uri "$storeBaseUrl/api/plugins/$($plugin.StoreId)" -UseBasicParsing
+        $trustToken = [string]$info.trustToken
+    } catch {
+        Write-Host "    trust token request failed: $($_.Exception.Message)"
+    }
+    if ($trustToken -and $trustToken.Length -le 1024 -and
+        $trustToken -match '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$') {
+        [System.IO.File]::WriteAllText("$target.otztrust", $trustToken)
+        Write-Host '    trust token saved'
+    } else {
+        Write-Host '    no trust token'
+    }
 }
 
 # כל התוספים דולגו — Source ריק במתקין, ולכן מתנהגים בדיוק כמו ברשימה ריקה.
