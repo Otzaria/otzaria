@@ -146,6 +146,67 @@ void main() {
       },
     );
 
+    group('הפעלה ראשונה במסך קטן (#7688)', () {
+      const channel = MethodChannel('dev.leanflutter.plugins/screen_retriever');
+
+      // מחשב נייד 1366x768 ב-125%: שטח עבודה לוגי 1093x582 (שורת משימות
+      // למטה), ומשמאלו מסך חיצוני 1920x1080 ב-100% שהוא הראשי.
+      Map<String, Object> display(String id, Rect screen, Rect work) => {
+        'id': id,
+        'size': {'width': screen.width, 'height': screen.height},
+        'visiblePosition': {'dx': work.left, 'dy': work.top},
+        'visibleSize': {'width': work.width, 'height': work.height},
+        'scaleFactor': 1,
+      };
+      final external = display(
+        '0',
+        const Rect.fromLTWH(0, 0, 1920, 1080),
+        const Rect.fromLTWH(0, 0, 1920, 1040),
+      );
+      final laptop = display(
+        '1',
+        const Rect.fromLTWH(1920, 0, 1092, 614),
+        const Rect.fromLTWH(1920, 0, 1092, 582),
+      );
+
+      Future<Size?> firstRunSize({required Offset cursor}) async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              return switch (call.method) {
+                'getPrimaryDisplay' => external,
+                'getAllDisplays' => {
+                  'displays': [external, laptop],
+                },
+                'getCursorScreenPoint' => {'dx': cursor.dx, 'dy': cursor.dy},
+                _ => null,
+              };
+            });
+        addTearDown(
+          () => TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, null),
+        );
+        final window = await apply(visible: false);
+        expect(window.calls, ['setSize', 'center']);
+        return window.appliedSize;
+      }
+
+      test('החלון לא גדול משטח העבודה של המסך שעליו הוא ממורכז', () async {
+        expect(
+          await firstRunSize(cursor: const Offset(2400, 300)),
+          const Size(1092, 582),
+        );
+      });
+
+      test('במסך גדול — גודל ברירת המחדל', () async {
+        expect(
+          await firstRunSize(cursor: const Offset(500, 300)),
+          WindowPersistence.defaultSize,
+        );
+      });
+    });
+
     // hot restart: setBounds על חלון ממוקסם השאיר WS_MAXIMIZE עם מלבן קטן.
     test('חלון גלוי (main רץ שוב על חלון חי) — לא נוגעים בגבולות', () async {
       final window = await apply(visible: true);
@@ -564,6 +625,7 @@ class _RecordingWindow implements AppWindowController, AppWindowGeometry {
   final Rect bounds;
   final List<String> calls = [];
   Rect? appliedBounds;
+  Size? appliedSize;
 
   @override
   AppWindowId get id => AppWindowId.primary;
@@ -578,7 +640,10 @@ class _RecordingWindow implements AppWindowController, AppWindowGeometry {
   }
 
   @override
-  Future<void> setSize(Size size) async => calls.add('setSize');
+  Future<void> setSize(Size size) async {
+    appliedSize = size;
+    calls.add('setSize');
+  }
 
   @override
   Future<void> close() async {}
