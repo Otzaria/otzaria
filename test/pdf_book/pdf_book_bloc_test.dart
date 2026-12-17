@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:bloc/bloc.dart';
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -45,6 +46,11 @@ class _DelayedPdfFile extends Fake implements File {
 }
 
 final class _RealFiles extends IOOverrides {}
+
+class _ExistingPdfFile extends Fake implements File {
+  @override
+  Future<bool> exists() async => true;
+}
 
 class _ReadyPdfViewerController extends PdfViewerController {
   double? lastZoom;
@@ -1340,6 +1346,78 @@ void main() {
         expect((b.state as PdfBookError).message, 'הספר איננו קיים');
       },
     );
+  });
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // #7670: פתיחה שעדיין רצה (pdfium + הכנת הגופנים שלפני פרסום המסמך) הוצגה
+  // ככישלון אחרי 3+6 שניות קבועות, אף שהיא ממשיכה ומסתיימת מאחורי הכפתור.
+  group('פתיחה איטית בזמנים האמיתיים (#7670)', () {
+    late List<PdfBookState> states;
+
+    // הבלוק נבנה בתוך ה-zone כדי שהמטפלים שלו יראו את הקובץ המדומה.
+    PdfBookBloc startOpening(FakeAsync async) {
+      final bloc = IOOverrides.runZoned(
+        () => PdfBookBloc(
+          tab: _tab(path: '/books/large.pdf'),
+          initialState: PdfBookInitial(
+            book: _book(path: '/books/large.pdf'),
+            initialPageNumber: 1,
+          ),
+          pdfrxInit: () async {},
+        ),
+        createFile: (_) => _ExistingPdfFile(),
+      );
+      states = [];
+      bloc.stream.listen(states.add);
+      bloc.add(const LoadPdfDocument());
+      async.flushMicrotasks();
+      expect(bloc.state, isA<PdfBookLoading>());
+      return bloc;
+    }
+
+    test('פתיחה שנמשכת 12 שניות מסתיימת בלי מצב כישלון ובלי ניסיון נוסף', () {
+      fakeAsync((async) {
+        final bloc = startOpening(async);
+        async.elapse(const Duration(seconds: 12));
+        expect(states.whereType<PdfBookError>(), isEmpty);
+        expect(bloc.state, isA<PdfBookLoading>());
+        expect((bloc.state as PdfBookLoading).isSlow, isTrue);
+
+        bloc.add(const LoadProgressed(documentOpened: true));
+        bloc.add(DocumentReady(documentRef: _FakeDocumentRef(), totalPages: 5));
+        async.flushMicrotasks();
+        expect(bloc.state, isA<PdfBookLoaded>());
+        expect(states.whereType<PdfBookError>(), isEmpty);
+        bloc.close();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('פתיחה שנתקעה באמת מסתיימת בשגיאה עם "נסה שוב"', () {
+      fakeAsync((async) {
+        final bloc = startOpening(async);
+        async.elapse(const Duration(minutes: 2));
+        final errors = states.whereType<PdfBookError>().toList();
+        expect(errors, hasLength(1));
+        expect(errors.single.autoRetry, isFalse);
+        expect(errors.single.message, 'הטעינה ארכה זמן רב מדי');
+        bloc.close();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('שגיאה אמיתית של pdfrx מוצגת מיד, בלי לחכות לשעון', () {
+      fakeAsync((async) {
+        final bloc = startOpening(async);
+        async.elapse(const Duration(seconds: 1));
+        bloc.add(const SetLoadingState(isLoading: false, succeeded: false));
+        async.flushMicrotasks();
+        expect(bloc.state, isA<PdfBookError>());
+        expect((bloc.state as PdfBookError).autoRetry, isFalse);
+        bloc.close();
+        async.flushMicrotasks();
+      });
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────────
