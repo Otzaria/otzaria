@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
-import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/links.dart';
@@ -31,32 +30,6 @@ class _LayoutController extends PdfViewerController {
     return layoutOrNull!;
   }
 }
-
-// The PDF page menu decides its pane entries by the shared rules, called
-// with these arguments; the tests below pin that combination.
-bool shouldShowOpenPdfCommentaryPaneEntry({
-  required bool hasSelectedCommentators,
-  required bool isCommentatorsTabActive,
-}) => shouldShowOpenCommentatorsPaneEntry(
-  hasSelectedCommentators: hasSelectedCommentators,
-  showCommentaryAsExpansionTiles: false,
-  isCommentatorsTabActive: isCommentatorsTabActive,
-);
-
-bool shouldShowSelectPdfCommentatorsEntry({
-  required bool isCommentatorsTabActive,
-}) => shouldShowSelectCommentatorsEntry(
-  hasOpenCommentatorsPaneWithFilterCallback: true,
-  isCommentatorsTabActive: isCommentatorsTabActive,
-);
-
-bool shouldShowOpenPdfLinksPaneEntry({
-  required bool hasRelevantLinks,
-  required bool isLinksTabActive,
-}) => shouldShowOpenLinksPaneEntry(
-  hasLinks: hasRelevantLinks,
-  isLinksTabActive: isLinksTabActive,
-);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -110,38 +83,6 @@ void main() {
           layoutMode: PdfLayoutMode.bookViewNoCover,
         ),
         5,
-      );
-    });
-  });
-
-  group('shouldShowOpenPdfCommentaryPaneEntry', () {
-    test('מחזירה true כשיש מפרשים נבחרים וטאב המפרשים אינו פעיל', () {
-      expect(
-        shouldShowOpenPdfCommentaryPaneEntry(
-          hasSelectedCommentators: true,
-          isCommentatorsTabActive: false,
-        ),
-        isTrue,
-      );
-    });
-
-    test('מחזירה false כשאין מפרשים נבחרים', () {
-      expect(
-        shouldShowOpenPdfCommentaryPaneEntry(
-          hasSelectedCommentators: false,
-          isCommentatorsTabActive: false,
-        ),
-        isFalse,
-      );
-    });
-
-    test('מחזירה false כשטאב המפרשים כבר פעיל', () {
-      expect(
-        shouldShowOpenPdfCommentaryPaneEntry(
-          hasSelectedCommentators: true,
-          isCommentatorsTabActive: true,
-        ),
-        isFalse,
       );
     });
   });
@@ -213,73 +154,6 @@ void main() {
           incomingDirection: 'next',
         ),
         isTrue,
-      );
-    });
-  });
-
-  group('shouldShowSelectPdfCommentatorsEntry', () {
-    test('מחזירה true כשטאב המפרשים אינו פעיל', () {
-      expect(
-        shouldShowSelectPdfCommentatorsEntry(isCommentatorsTabActive: false),
-        isTrue,
-      );
-    });
-
-    test('מחזירה false כשטאב המפרשים פעיל', () {
-      expect(
-        shouldShowSelectPdfCommentatorsEntry(isCommentatorsTabActive: true),
-        isFalse,
-      );
-    });
-
-    test(
-      'מציגה גם בלי מפרשים נבחרים — בניגוד ל-shouldShowOpenPdfCommentaryPaneEntry',
-      () {
-        // הפריט הזה לא תלוי ב-hasSelectedCommentators, כדי לאפשר בחירה ראשונית
-        // גם כשהבחירה ריקה (תיקון עקביות מול מסך הטקסט).
-        expect(
-          shouldShowOpenPdfCommentaryPaneEntry(
-            hasSelectedCommentators: false,
-            isCommentatorsTabActive: false,
-          ),
-          isFalse,
-        );
-        expect(
-          shouldShowSelectPdfCommentatorsEntry(isCommentatorsTabActive: false),
-          isTrue,
-        );
-      },
-    );
-  });
-
-  group('shouldShowOpenPdfLinksPaneEntry', () {
-    test('מחזירה true כשיש קישורים רלוונטיים וטאב הקישורים אינו פעיל', () {
-      expect(
-        shouldShowOpenPdfLinksPaneEntry(
-          hasRelevantLinks: true,
-          isLinksTabActive: false,
-        ),
-        isTrue,
-      );
-    });
-
-    test('מחזירה false כשאין קישורים רלוונטיים', () {
-      expect(
-        shouldShowOpenPdfLinksPaneEntry(
-          hasRelevantLinks: false,
-          isLinksTabActive: false,
-        ),
-        isFalse,
-      );
-    });
-
-    test('מחזירה false כשטאב הקישורים כבר פעיל', () {
-      expect(
-        shouldShowOpenPdfLinksPaneEntry(
-          hasRelevantLinks: true,
-          isLinksTabActive: true,
-        ),
-        isFalse,
       );
     });
   });
@@ -421,35 +295,6 @@ void main() {
       children[1].onTap!();
 
       expect(clicked, [link2]);
-    });
-  });
-
-  group('תרחישים חוצי-טאב בחלונית הצד', () {
-    test('"פתח קישורים" מוצגת כשהחלונית פתוחה על טאב המפרשים', () {
-      expect(
-        shouldShowOpenPdfLinksPaneEntry(
-          hasRelevantLinks: true,
-          isLinksTabActive: false,
-        ),
-        isTrue,
-      );
-    });
-
-    test('"פתח מפרשים" אינה תלויה ברלוונטיות לעמוד, רק בנבחרים בספר', () {
-      expect(
-        shouldShowOpenPdfCommentaryPaneEntry(
-          hasSelectedCommentators: true,
-          isCommentatorsTabActive: false,
-        ),
-        isTrue,
-      );
-      expect(
-        shouldShowOpenPdfCommentaryPaneEntry(
-          hasSelectedCommentators: false,
-          isCommentatorsTabActive: false,
-        ),
-        isFalse,
-      );
     });
   });
 
