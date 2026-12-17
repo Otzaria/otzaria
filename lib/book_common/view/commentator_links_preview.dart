@@ -19,14 +19,15 @@ const int kCommentatorPreviewStep = 5;
 
 /// תצוגה מקדימה של קטעי מפרש אחד בפסקה, בריחוף על שמו בתפריט.
 ///
-/// קטע בודד מוצג כמו כל הצצה בקישורים. כמה קטעים נערמים בעמודה גוללת עם
-/// כותרת לכל קטע, והחלונית תוחמת את הגובה. מה שמוצג הוא גם מה שנבחר ומועתק.
+/// קטע בודד מוצג כמו כל הצצה בקישורים. כמה קטעים נערמים בעמודה גוללת,
+/// והחלונית תוחמת את הגובה. כל הקטעים מאותו מפרש, ולכן כפתור המעבר רק בראשון,
+/// וכותרת שחוזרת על הקודמת אינה חוזרת (#7729). מה שמוצג הוא גם מה שנבחר ומועתק.
 class CommentatorLinksPreview extends StatefulWidget {
   final List<Link> links;
   final TextDisplayProfile? displayProfile;
   final double? maxFontSize;
 
-  /// נקרא בלחיצה על כותרת קטע, אחרי סגירת החלונית.
+  /// נקרא בלחיצה על כותרת הקטע הראשון, אחרי סגירת החלונית.
   final VoidCallback onOpen;
 
   const CommentatorLinksPreview({
@@ -102,9 +103,10 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
     super.dispose();
   }
 
-  Widget _preview(Link link) => LinkHoverPreviewContent(
+  Widget _preview(Link link, {Link? previous}) => LinkHoverPreviewContent(
     key: ObjectKey(link),
     link: link,
+    previousLink: previous,
     displayProfile: widget.displayProfile,
     maxFontSize: widget.maxFontSize,
     selectionSource: _selectionArea == null
@@ -113,10 +115,12 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
             scope: this,
             wrapBody: (child, settings) => _trackBody(link, child, settings),
           ),
-    onOpen: () {
-      LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
-      widget.onOpen();
-    },
+    onOpen: previous != null
+        ? null
+        : () {
+            LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
+            widget.onOpen();
+          },
   );
 
   @override
@@ -133,7 +137,7 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
         children: [
           for (final (index, link) in shown.indexed) ...[
             if (index > 0) const SizedBox(height: AppTokens.spaceLG),
-            _preview(link),
+            _preview(link, previous: index > 0 ? shown[index - 1] : null),
           ],
           if (remaining > 0) ...[
             const SizedBox(height: AppTokens.spaceSM),
