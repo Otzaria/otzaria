@@ -107,12 +107,16 @@ class SettingsCard extends StatelessWidget {
 
 /// כותרת שורת הגדרה: שורה אחת כרגיל; עד שתי שורות רק בחלון צר או בטקסט
 /// מוגדל, כדי שלא תיקטע ב"..." אחרי מילה אחת.
-Widget _settingTitle(String text) => _SettingTitle(text);
+Widget _settingTitle(String text, {bool narrowHost = false}) =>
+    _SettingTitle(text, narrowHost: narrowHost);
 
 class _SettingTitle extends StatelessWidget {
-  const _SettingTitle(this.text);
+  const _SettingTitle(this.text, {this.narrowHost = false});
 
   final String text;
+
+  /// השורה צרה גם בחלון רחב (למשל בחלונית צדדית), ולכן מותרות שתי שורות.
+  final bool narrowHost;
 
   /// מתחת לרוחב הזה (חלון צר) מותר לכותרת לעבור לשתי שורות.
   static const double _narrowWidth = 600;
@@ -121,7 +125,7 @@ class _SettingTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final scaled = media.textScaler.scale(14) / 14 > 1.05;
-    final twoLines = media.size.width < _narrowWidth || scaled;
+    final twoLines = narrowHost || media.size.width < _narrowWidth || scaled;
     return Text(
       text,
       style: AppTextStyles.settingTitle,
@@ -367,6 +371,7 @@ class SettingsActionTile extends StatelessWidget {
     this.enabled = true,
     this.responsiveActions = true,
     this.leading,
+    this.columnBelowWidth,
     this.stacked = false,
   }) : assert(
          icon == null || rtlIcon == null,
@@ -376,7 +381,6 @@ class SettingsActionTile extends StatelessWidget {
          subtitleEmphasis == null ||
              (subtitle != null && subtitle.contains(subtitleEmphasis)),
        ),
-       columnBelowWidth = null,
        _rawTitle = title,
        _rawSubtitle = subtitle,
        title = _settingTitle(title),
@@ -611,17 +615,20 @@ class SettingsActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!responsiveActions) return _buildListTile();
+    if (!responsiveActions && columnBelowWidth == null) {
+      return _buildListTile();
+    }
     if (stacked) return _buildColumnLayout();
     return LayoutBuilder(
       builder: (context, constraints) =>
           (columnBelowWidth != null &&
                   constraints.maxWidth < columnBelowWidth!) ||
-              _wouldTextOverflow(
-                constraints.maxWidth,
-                Directionality.of(context),
-                MediaQuery.textScalerOf(context),
-              )
+              (responsiveActions &&
+                  _wouldTextOverflow(
+                    constraints.maxWidth,
+                    Directionality.of(context),
+                    MediaQuery.textScalerOf(context),
+                  ))
           ? _buildColumnLayout()
           : _buildListTile(),
     );
@@ -720,6 +727,9 @@ class SettingsSwitchTile extends StatefulWidget {
 }
 
 class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
+  /// אייקון (56) וריפוד (32) של השורה, מתג (68) ולפחות 120 לטקסט.
+  static const double _columnBelowWidth = 276;
+
   late final FocusNode _focusNode;
 
   @override
@@ -772,6 +782,11 @@ class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
           focusNode: _focusNode,
           // עם פעולות נוספות הכותרת עלולה להיקטע במסך צר; אז הן יורדות מתחתיה.
           responsiveActions: widget.extraActions.isNotEmpty,
+          // מתג לבדו צר, אבל בחלונית צרה (כמו הגדרות צורת הדף) לא נשאר לטקסט
+          // מקום לצדו והוא נשבר אות-אות; אז המתג יורד מתחתיו (issue #7664).
+          columnBelowWidth: widget.extraActions.isEmpty
+              ? _columnBelowWidth
+              : null,
           onTap: widget.enabled && widget.onChanged != null
               ? () => _toggle()
               : null,
@@ -1008,6 +1023,9 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
             // לכותרת, תווית יכולה להישבר לשתי שורות. אחרת פקד אחד נראה גבוה
             // מהאחרים בכרטיס (issue #1956).
             maxLabelLines: isNarrow ? 2 : 1,
+            // בחלונית צרה גם ברוחב מלא המקטעים צרים מהמילים שבתוויות, והן
+            // נשברו אות-אות ונקטעו; אז האפשרויות בשתי שורות (issue #7664).
+            twoRowsWhenClipped: isNarrow,
           ),
         );
 
@@ -1045,7 +1063,7 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
                   _leadingIcons.rtlIcon,
                   widget.iconColor,
                 ),
-                title: _settingTitle(widget.title),
+                title: _settingTitle(widget.title, narrowHost: true),
                 subtitle: _resolvedSubtitle != null
                     ? _settingSubtitle(
                         _resolvedSubtitle!,
