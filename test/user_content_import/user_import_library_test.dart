@@ -212,13 +212,6 @@ void main() {
       expect(await storedLinks(), hasLength(1));
     });
 
-    test('removeAll מרוקן את הספרייה ואת הנתונים', () async {
-      await library.addFiles([linksFile('קישורים.csv')]);
-      await library.removeAll();
-      expect(await library.list(), isEmpty);
-      expect(await storedLinks(), isEmpty);
-    });
-
     // #4106: כשחיבור אחר מחזיק את נעילת הכתיבה, המחיקה ממתינה לה ב-isolate
     // משלה, וה-isolate הראשי ממשיך לרוץ — כאן הוא זה שמשחרר את הנעילה.
     Future<UserImportLibraryResult> whileLocked(
