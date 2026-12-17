@@ -203,14 +203,31 @@ Future<void> _asDesktop(Future<void> Function() body) async {
 }
 
 /// האם פריט התפריט הפתוח פעיל (פעולת הזזה בקצה הקבוצה מעומעמת).
-bool _menuItemEnabled(WidgetTester tester, String label) => tester
-    .widget<PopupMenuItem<VoidCallback>>(
-      find.ancestor(
-        of: find.text(label),
-        matching: find.byType(PopupMenuItem<VoidCallback>),
-      ),
-    )
-    .enabled;
+/// שורה בתת-תפריט היא MenuItemButton; שורת אב של תת-תפריט פעילה כשיש לה
+/// SubmenuButton (שורה מושבתת בלי תת-תפריט היא PopupMenuItem מעומעם).
+bool _menuItemEnabled(WidgetTester tester, String label) {
+  final button = find.ancestor(
+    of: find.text(label),
+    matching: find.byType(MenuItemButton),
+  );
+  if (button.evaluate().isNotEmpty) {
+    return tester.widget<MenuItemButton>(button.first).onPressed != null;
+  }
+  if (find
+      .ancestor(of: find.text(label), matching: find.byType(SubmenuButton))
+      .evaluate()
+      .isNotEmpty) {
+    return true;
+  }
+  return tester
+      .widget<PopupMenuItem<VoidCallback>>(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byType(PopupMenuItem<VoidCallback>),
+        ),
+      )
+      .enabled;
+}
 
 void main() {
   setUp(() => Settings.init(cacheProvider: MemorySettingsCache()));
