@@ -9699,8 +9699,12 @@ class PluginBridgeAdapter {
             .toList();
       case 'setNewTabPage':
         final enabled = args['enabled'];
+        final newTab = args['newTab'];
         if (enabled != null && enabled is! bool) {
           throw Exception('error.invalid_params: enabled must be boolean');
+        }
+        if (newTab != null && newTab is! bool) {
+          throw Exception('error.invalid_params: newTab must be boolean');
         }
         if (enabled == false) {
           await PluginNewTabPageService.instance.release(
@@ -9711,6 +9715,7 @@ class PluginBridgeAdapter {
           return PluginNewTabPageService.instance.request(
             plugin.pluginId,
             _pluginRepo,
+            newTab: newTab as bool?,
             onConflict: (ownerId) => unawaited(
               notifyPluginNewTabPageConflict(plugin, ownerId, _pluginRepo),
             ),

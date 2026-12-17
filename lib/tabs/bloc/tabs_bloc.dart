@@ -53,6 +53,12 @@ class _ClosedTabEntry {
   });
 }
 
+typedef _PendingTabOpening = ({
+  OpenedTab? tab,
+  String? focusKey,
+  Completer<void> completion,
+});
+
 /// רוחב אזור הקריאה לכל [TabsBloc], כפי שמסך הקריאה מדווח בכל בנייה. נשמר
 /// לפי זהות ה-bloc ולא כשדה בו: כל חלון הוא bloc אחר ברוחב אחר, ואין צורך
 /// שכל מחליף של ה-bloc יממש ממשק נוסף.
@@ -117,9 +123,39 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   List<OpenedTab>? _pendingSaveTabs;
   int _pendingSaveIndex = 0;
   Future<void>? _saveDrain;
-  final _pendingOpenTabs = Queue<Completer<void>>();
-  final _pendingAddTabs = Queue<Completer<void>>();
+  final _pendingOpenTabs = Queue<_PendingTabOpening>();
+  final _pendingAddTabs = Queue<_PendingTabOpening>();
   final _pendingRemovals = Queue<Future<void>?>();
+
+  /// מופע קיים או פתיחה שכבר נשלחה וממתינה בתור של החלון.
+  bool hasOpenOrPendingToolTab(String toolId) =>
+      openToolInstanceCount(state.tabs, toolId) > 0 ||
+      pendingToolInstanceCount(toolId) > 0;
+
+  /// מונה פתיחות כלי שטרם פורסמו, כולל חלוניות של כרטיסייה מפוצלת.
+  int pendingToolInstanceCount(String toolId) {
+    final open = state.tabs
+        .expand(leafPanes)
+        .whereType<ToolTab>()
+        .where((tab) => tab.toolId == toolId);
+    final instanceIds = {for (final tab in open) tab.instanceId};
+    final openCount = instanceIds.length;
+    final focusKeys = open.map((tab) => tab.dedupeKey).nonNulls.toSet();
+    for (final opening in _pendingOpenTabs.followedBy(_pendingAddTabs)) {
+      final tab = opening.tab;
+      if (tab == null) continue;
+      for (final tool in leafPanes(tab).whereType<ToolTab>()) {
+        if (tool.toolId != toolId || instanceIds.contains(tool.instanceId)) {
+          continue;
+        }
+        final focusKey = opening.focusKey;
+        if (focusKey == null || focusKeys.add(focusKey)) {
+          instanceIds.add(tool.instanceId);
+        }
+      }
+    }
+    return instanceIds.length - openCount;
+  }
 
   /// סשן החלון ודור העץ; עץ חדש או ייבוא מונעים מהישן לשמור.
   final WindowTabsSession _session;
@@ -290,7 +326,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       try {
         await _onAddTab(event, emit);
       } finally {
-        _pendingAddTabs.removeFirst().complete();
+        _pendingAddTabs.removeFirst().completion.complete();
       }
     }, transformer: sequential());
     on<OpenOrFocusTab>(
@@ -298,7 +334,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         try {
           await _onOpenOrFocusTab(event, emit);
         } finally {
-          _pendingOpenTabs.removeFirst().complete();
+          _pendingOpenTabs.removeFirst().completion.complete();
         }
       },
       transformer: sequential(),
@@ -379,12 +415,27 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     super.onEvent(event);
     _pendingEvents++;
     // הרישום נעשה בשליחה: גם פתיחה שממתינה בתור חייבת להקדים את הסגירה.
-    if (event is OpenOrFocusTab) _pendingOpenTabs.add(Completer<void>());
-    if (event is AddTab) _pendingAddTabs.add(Completer<void>());
+    if (event is OpenOrFocusTab) {
+      final tab = event.targetPane == null ? event.tab : null;
+      _pendingOpenTabs.add((
+        tab: tab,
+        focusKey: !event.inBackground && tab is ToolTab ? tab.dedupeKey : null,
+        completion: Completer<void>(),
+      ));
+    }
+    if (event is AddTab) {
+      _pendingAddTabs.add((
+        tab: event.tab,
+        focusKey: null,
+        completion: Completer<void>(),
+      ));
+    }
 
     if (event is RemoveTab) {
       _pendingRemovals.add(
-        _pendingOpenTabs.isEmpty ? null : _pendingOpenTabs.last.future,
+        _pendingOpenTabs.isEmpty
+            ? null
+            : _pendingOpenTabs.last.completion.future,
       );
     }
   }
@@ -404,8 +455,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     try {
       do {
         await Future.wait([
-          for (final pending in _pendingOpenTabs) pending.future,
-          for (final pending in _pendingAddTabs) pending.future,
+          for (final pending in _pendingOpenTabs) pending.completion.future,
+          for (final pending in _pendingAddTabs) pending.completion.future,
         ]);
       } while (_pendingOpenTabs.isNotEmpty || _pendingAddTabs.isNotEmpty);
       await _flushPendingSaves();

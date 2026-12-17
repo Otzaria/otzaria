@@ -58,6 +58,7 @@ const pluginOpenOtherPermission = 'plugin.open_other';
 
 /// החלטת המשתמש על כפתור '+'; נוצרת רק אחרי בקשת רישום של התוסף.
 const pluginNewTabPagePermission = 'plugin.new_tab_page';
+const pluginNewTabPagePreferenceKey = 'newTab';
 
 /// הרשאה להפעלת מנוע התוסף ברקע ללא פתיחת הדף שלו — שער להפעלה העצלה
 /// (`contributes.startup`): המנוע קם רק בעקבות אירוע או לחיצה שהוצהרו.

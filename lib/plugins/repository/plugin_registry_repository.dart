@@ -356,11 +356,13 @@ class PluginRegistryRepository {
     required bool allowPreviouslyDenied,
     required String? expectedOwner,
     required void Function() onGranted,
+    bool? newTab,
   }) => _db.grantNewTabPage(
     pluginId,
     allowPreviouslyDenied: allowPreviouslyDenied,
     expectedOwner: expectedOwner,
     onGranted: onGranted,
+    newTab: newTab,
   );
 
   Future<bool?> getPermission(String pluginId, String permission) async {

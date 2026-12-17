@@ -2426,8 +2426,15 @@ export interface OtzariaEventMap {
   /**
    * The plugin page was opened via `plugin.openSelf`, or by another plugin via
    * `plugin.openOther` — in which case `openedBy` holds that plugin's id.
+   * On a "+" click, newTabCreated is true when the host already opened
+   * the tab directly. Do not open a second tab in response.
    */
-  'plugin.page_opened': { param: unknown; openedBy?: string };
+  'plugin.page_opened': {
+    param?: unknown;
+    openedBy?: string;
+    source?: 'newTabButton';
+    newTabCreated?: boolean;
+  };
   /**
    * A full-text search in an Otzaria search tab finished successfully (from
    * 0.9.99). Broadcast, read-only. Requires permission:
@@ -3540,12 +3547,16 @@ export interface OtzariaGlobal {
 
   /**
    * Registers this plugin page as the target of the reader "+" button.
+   * Since 0.9.99, newTab saves whether "+" opens a new tab at the end
+   * (requires allowMultipleInstances). Omitting newTab keeps the saved choice.
+   * Only that tab receives page_opened
+   * with source: 'newTabButton' and newTabCreated: true.
    * Pass { enabled: false } to remove this plugin registration.
    * Requires navigation.write.
    */
   call(
     method: 'plugin.setNewTabPage',
-    payload?: { enabled?: boolean }
+    payload?: { enabled?: boolean; newTab?: boolean }
   ): Promise<OtzariaResponse<boolean>>;
 
   /** שומר מצב שחזור ב-`plugin.boot.restore`; מצב שאינו null מאפשר פינוי אוטומטי של הכרטיסייה. */

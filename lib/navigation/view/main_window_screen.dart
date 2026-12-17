@@ -748,6 +748,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _windowKeys,
       _openPluginInstance,
       titledOpener: _openPluginInstance,
+      endOpener: (id) => mounted
+          ? openPluginToolInstanceById(context, id, insertAdjacent: false)
+          : null,
       hasOpenTab: _hasOpenPluginTab,
       hasOpenInstance: (key) =>
           mounted &&
@@ -2166,8 +2169,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   bool _hasOpenPluginTab(String pluginId) =>
-      mounted &&
-      openToolInstanceCount(context.read<TabsBloc>().state.tabs, pluginId) > 0;
+      mounted && context.read<TabsBloc>().hasOpenOrPendingToolTab(pluginId);
 
   void _openToolsLauncher() {
     if (!mounted || _isToolsLauncherOpen) return;
