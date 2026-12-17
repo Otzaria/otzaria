@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
@@ -116,10 +117,10 @@ void main() {
   });
 
   group('סוגריים מרובעים', () {
-    // מרובעים מוקטנים בחצי הפער של העגולים; עגולים שבתוכם — כשאר העגולים.
+    // מרובעים מוקטנים ב-kSquareBracketFontScale; עגולים שבתוכם — כשאר העגולים.
     const html = 'בסיס [מרובע (עגול) עוד] ו(בחוץ) ו(פנים [בתוך] עגולים)';
     final expectations = {
-      'מרובע': fontSize * 11 / 12,
+      'מרובע': fontSize * kSquareBracketFontScale,
       '(עגול)': fontSize * kHtmlSmallerFontScale,
       '(בחוץ)': fontSize * kHtmlSmallerFontScale,
       '[בתוך]': fontSize * kHtmlSmallerFontScale,

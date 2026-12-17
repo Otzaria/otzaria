@@ -1452,9 +1452,9 @@ Future<void> main() async {
   );
 
   group('formatTextWithSquareBrackets', () {
-    const open = '<span style="font-size: 0.9167em">';
+    const open = '<span style="font-size: 0.9000em">';
     const close = '</span>';
-    const small = '<small><span style="font-size: 1.0909em">';
+    const small = '<small><span style="font-size: 1.1111em">';
     String format(String text) =>
         formatTextWithSquareBrackets(formatTextWithParentheses(text));
 
@@ -1475,19 +1475,25 @@ Future<void> main() async {
     });
 
     test('סוגר שבתוך עגולים אינו סוגר מרובעים שנפתחו מחוצה להם', () {
-      expect(
-        format('א [ב (ג] ד) ה'),
-        'א $open[ב $small(ג] ד)</span></small> ה$close',
-      );
+      expect(format('א [ב (ג] ד) ה'), 'א [ב <small>(ג] ד)</small> ה');
     });
 
     test('ההקטנה עד הסוגר הנגדי, גם כשבפנים מרובעים נוספים', () {
       expect(format('א [ב [ג] ד] ה'), 'א $open[ב [ג] ד]$close ה');
     });
 
-    test('בלי סוגר, ההקטנה עד סוף הפסקה ולא אחריה', () {
-      expect(format('א [ב ג'), 'א $open[ב ג$close');
+    test('סוגר שאין לו זוג אינו מקטין דבר', () {
+      expect(format('א [ב ג'), 'א [ב ג');
       expect(format('א ב] ג'), 'א ב] ג');
+    });
+
+    test('הזיווג בתוך פסקה אחת בלבד', () {
+      expect(format('א [ב<br>ג] ד'), 'א [ב<br>ג] ד');
+      expect(
+        format('א [ב]<br>[ג] ד'),
+        'א $open[ב]$close<br>$open[ג]$close ד',
+      );
+      expect(format('<p>א [ב</p><p>ג] ד</p>'), '<p>א [ב</p><p>ג] ד</p>');
     });
 
     test('סוגריים בתגים ובקישורים אינם נעטפים', () {
