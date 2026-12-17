@@ -1880,6 +1880,16 @@ void main() {
             for (final title in expectedPaths.keys) metadata.tickAt[title]!,
           ];
           expect(ticksAtBooks.toSet(), hasLength(ticksAtBooks.length));
+
+          // ניקוי באמצע הבנייה לא משאיר מפתחות חלקיים שמסומנים כמלאים.
+          final clearing = _TickRecordingMetadata(
+            () => 0,
+            onLookup: (title) {
+              if (title == 'שמות') provider.clearCache();
+            },
+          );
+          await provider.buildLibraryCatalog(clearing, tempDir.path);
+          expect(await provider.getDatabaseOnlyBookTitles(), expectedTitles);
         } finally {
           DatabaseLibraryProvider.catalogTreeSliceMs = previousSliceMs;
           await Settings.setValue<String>(
@@ -4174,14 +4184,18 @@ class _CountingCategoryList extends ListBase<library_models.Category> {
 
 /// רושם את מונה סבבי לולאת האירועים בעת שליפת המטא-דאטה של כל ספר.
 class _TickRecordingMetadata extends MapBase<String, Map<String, dynamic>> {
-  _TickRecordingMetadata(this._ticks);
+  _TickRecordingMetadata(this._ticks, {this.onLookup});
 
   final int Function() _ticks;
+  final void Function(String title)? onLookup;
   final tickAt = <String, int>{};
 
   @override
   Map<String, dynamic>? operator [](Object? key) {
-    if (key is String) tickAt.putIfAbsent(key, _ticks);
+    if (key is String) {
+      tickAt.putIfAbsent(key, _ticks);
+      onLookup?.call(key);
+    }
     return null;
   }
 
