@@ -184,13 +184,20 @@ void main() {
       } finally {
         AttachedLibraryPortability.instance = previousPortability;
         AttachedLibraryRegistry.startupGate = previousGate;
-        AttachedLibrariesRepository.portableMigrationGate = previousMigrationGate;
+        AttachedLibrariesRepository.portableMigrationGate =
+            previousMigrationGate;
       }
     });
 
     final first = await buildCatalog().timeout(const Duration(seconds: 2));
-    expect(first.getAllBooks().where((book) => book.source.isAttached), isEmpty);
-    expect(first.getAllBooks().where((book) => book.source.isOfficial), isNotEmpty);
+    expect(
+      first.getAllBooks().where((book) => book.source.isAttached),
+      isEmpty,
+    );
+    expect(
+      first.getAllBooks().where((book) => book.source.isOfficial),
+      isNotEmpty,
+    );
     expect(readPaths, isEmpty);
     expect(reveal.isCompleted, isFalse);
 
@@ -199,7 +206,10 @@ void main() {
     expect(registry.libraries.single.path, path);
     expect(registry.libraries.single.isOk, isTrue);
     final next = await buildCatalog();
-    expect(next.getAllBooks().where((book) => book.source.isAttached), isNotEmpty);
+    expect(
+      next.getAllBooks().where((book) => book.source.isAttached),
+      isNotEmpty,
+    );
     expect(readPaths, [path]);
     final opened = await registry.repositoryFor(original.slug);
     expect(await opened!.getBook(SeforimFixtureIds.bereshitId), isNotNull);
