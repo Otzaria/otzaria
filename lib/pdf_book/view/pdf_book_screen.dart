@@ -1808,6 +1808,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       // תמיד progressive: pdfrx מציג את העמוד הראשון מיד במקום
       // להמתין למטא-דאטה של כל העמודים.
       useProgressiveLoading: true,
+      onPreparationProgress: () {
+        if (mounted && _resolvedPdfPath == path) {
+          _bloc.add(const pdf_events.LoadPreparationProgressed());
+        }
+      },
       passwordProvider: () async {
         if (!mounted || _resolvedPdfPath != path) return null;
         _bloc.add(const pdf_events.LoadWatchdogPaused());

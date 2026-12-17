@@ -68,6 +68,73 @@ void main() {
     },
   );
 
+  // #7670: אירוע הגופנים של עמוד הפתיחה נדחק מה-replay בהכנת השכנים, וגרם
+  // לסבב גילוי נוסף — סריקה מלאה של הספר ופתיחה שלישית.
+  test('הכנת השכנים אינה מאבדת את גופן עמוד הפתיחה', () async {
+    await pdfrxFlutterInitialize();
+    final path = '${tempDir.path}/opening-and-neighbour.pdf';
+    File(path).writeAsBytesSync(
+      nonEmbeddedHebrewPdf(
+        'OtzariaOpeningPageFace',
+        trailingFontName: 'OtzariaNeighbourPageFace',
+      ),
+    );
+    final originalBackend = PdfrxEntryFunctions.instance;
+    final backend = _CountingOpenBackend(originalBackend);
+    PdfrxEntryFunctions.instance = backend;
+    addTearDown(() => PdfrxEntryFunctions.instance = originalBackend);
+
+    final listenable = PdfFontFallback.documentRef(path).resolveListenable();
+    final release = listenable.addListener(() {});
+    await listenable.load();
+    final document = listenable.document!;
+    addTearDown(() async {
+      release();
+      await document.dispose();
+    });
+
+    expect(backend.opens, 2);
+    for (final page in document.pages) {
+      expect(
+        (await page.loadStructuredText()).fullText,
+        contains('שלום'),
+        reason: 'page ${page.pageNumber}',
+      );
+    }
+  });
+
+  test('הכנת הגופנים מדווחת התקדמות לפני פרסום המסמך', () async {
+    await pdfrxFlutterInitialize();
+    final path = '${tempDir.path}/progress.pdf';
+    File(path).writeAsBytesSync(
+      nonEmbeddedHebrewPdf(
+        'OtzariaProgressFace',
+        blankTrailingPages: 40,
+        trailingFontName: 'OtzariaProgressFarFace',
+      ),
+    );
+    var progress = 0;
+    final listenable = PdfFontFallback.documentRef(
+      path,
+      onPreparationProgress: () => progress++,
+    ).resolveListenable();
+    final release = listenable.addListener(() {});
+    await listenable.load();
+    final document = listenable.document!;
+    addTearDown(() async {
+      release();
+      await document.dispose();
+    });
+
+    expect(progress, greaterThan(0));
+    expect(listenable.revision, 1);
+    await document.loadPageMetadata(pageNumbers: [document.pages.length]);
+    expect(
+      (await document.pages.last.loadStructuredText()).fullText,
+      contains('שלום'),
+    );
+  });
+
   testWidgets('גופן שמתגלה בחילוץ מאוחר מרענן את המסמך הרלוונטי', (
     tester,
   ) async {
@@ -709,6 +776,72 @@ class _PasswordDocument extends PdfDocument {
 
   @override
   Future<void> dispose() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// מעביר הכול ל-pdfium האמיתי וסופר פתיחות קובץ.
+class _CountingOpenBackend implements PdfrxEntryFunctions {
+  _CountingOpenBackend(this._inner);
+
+  final PdfrxEntryFunctions _inner;
+  int opens = 0;
+
+  @override
+  Future<PdfDocument> openFile(
+    String filePath, {
+    PdfPasswordProvider? passwordProvider,
+    bool firstAttemptByEmptyPassword = true,
+    bool useProgressiveLoading = false,
+  }) {
+    opens++;
+    return _inner.openFile(
+      filePath,
+      passwordProvider: passwordProvider,
+      firstAttemptByEmptyPassword: firstAttemptByEmptyPassword,
+      useProgressiveLoading: useProgressiveLoading,
+    );
+  }
+
+  @override
+  Future<void> init() => _inner.init();
+
+  @override
+  Future<R> compute<M, R>(
+    FutureOr<R> Function(M message) callback,
+    M message,
+  ) => _inner.compute(callback, message);
+
+  @override
+  Future<void> configureFontEnvironment({
+    String? fontCachePath,
+    List<String> fontPaths = const [],
+  }) => _inner.configureFontEnvironment(
+    fontCachePath: fontCachePath,
+    fontPaths: fontPaths,
+  );
+
+  @override
+  Future<void> reloadFonts() => _inner.reloadFonts();
+
+  @override
+  Future<void> addFontData({
+    required String face,
+    required Uint8List data,
+    String? resolvedFace,
+  }) => _inner.addFontData(face: face, data: data, resolvedFace: resolvedFace);
+
+  @override
+  Future<void> addFontFile({
+    required String face,
+    required String filePath,
+    String? resolvedFace,
+  }) => _inner.addFontFile(
+    face: face,
+    filePath: filePath,
+    resolvedFace: resolvedFace,
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
