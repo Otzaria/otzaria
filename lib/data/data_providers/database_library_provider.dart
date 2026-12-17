@@ -2372,6 +2372,10 @@ Future<List<Map<String, dynamic>>> _runSelectableVersionKeysInIsolate({
 
 /// Library provider that loads books from the SQLite database.
 class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
+  /// זמן עבודה רציף מרבי בבניית עץ הקטלוג לפני מסירת חוט ה-UI.
+  @visibleForTesting
+  static int catalogTreeSliceMs = 8;
+
   final SqliteDataProvider _sqliteProvider = SqliteDataProvider.instance;
   final _cachedKeys = BookKeySet();
   final Map<int, String> _categoryIdToPath = {};
@@ -4139,15 +4143,17 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     debugPrint('💾 Found ${rootCategories.length} root categories');
 
     final tTree = DateTime.now();
+    final treeSlice = Stopwatch()..start();
     int totalCategories = 0;
     for (final rootCategory in rootCategories) {
-      final catalogCategory = _buildCatalogCategoryRecursiveOptimized(
+      final catalogCategory = await _buildCatalogCategoryRecursiveOptimized(
         rootCategory,
         booksByCategory,
         categoriesByParent,
         authorsByBookId,
         library,
         metadata,
+        treeSlice,
       );
       library.subCategories.add(catalogCategory);
       totalCategories += _countCategories(catalogCategory);
@@ -4248,14 +4254,15 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   /// Recursively builds a catalog category with its subcategories and books:
   /// - Books are sorted by order
   /// - Subcategories are sorted by orderIndex
-  Category _buildCatalogCategoryRecursiveOptimized(
+  Future<Category> _buildCatalogCategoryRecursiveOptimized(
     db_models.Category dbCategory,
     Map<int, List<Map<String, dynamic>>> booksByCategory,
     Map<int?, List<db_models.Category>> categoriesByParent,
     Map<int, List<String>> authorsByBookId,
     Category parent,
     Map<String, Map<String, dynamic>> metadata,
-  ) {
+    Stopwatch slice,
+  ) async {
     final category = Category(
       title: dbCategory.title,
       description: dbCategory.heDesc ?? '',
@@ -4275,6 +4282,12 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       ..sort(compareBookRowsByCatalog);
     final categoryPathInfo = _categoryPathInfo(category);
     for (final dbBook in dbBooks) {
+      // ב-Windows ה-isolate הזה הוא חוט החלון: בלי הפסקות, במחשב עמוס
+      // הבנייה נמשכת עשרות שניות והחלון נחשב תקוע.
+      if (slice.elapsedMilliseconds >= catalogTreeSliceMs) {
+        await Future<void>.delayed(Duration.zero);
+        slice.reset();
+      }
       final book = _convertMinimalBookMapToBook(
         dbBook,
         category,
@@ -4302,13 +4315,14 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       ..sort(compareDbCategoriesByCatalog);
 
     for (final child in children) {
-      final subCategory = _buildCatalogCategoryRecursiveOptimized(
+      final subCategory = await _buildCatalogCategoryRecursiveOptimized(
         child,
         booksByCategory,
         categoriesByParent,
         authorsByBookId,
         category,
         metadata,
+        slice,
       );
       category.subCategories.add(subCategory);
     }

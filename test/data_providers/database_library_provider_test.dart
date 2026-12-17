@@ -1762,6 +1762,7 @@ void main() {
         final database = MyDatabase.withPath(dbPath);
         final repository = SeforimRepository(database);
         final provider = DatabaseLibraryProvider.instance;
+        final previousSliceMs = DatabaseLibraryProvider.catalogTreeSliceMs;
         final previousLibraryPath = Settings.getValue<String>(
           SettingsRepository.keyLibraryPath,
         );
@@ -1855,7 +1856,32 @@ void main() {
             ),
             'תנ"ך, נביאים',
           );
+
+          // מסירת חוט ה-UI לפני כל ספר (#7646) לא משנה את העץ.
+          String shape(library_models.Library library) => [
+            for (final book in library.getAllBooks())
+              if (book.source.isOfficial) '${book.categoryPath}/${book.title}',
+          ].join('|');
+          final expectedShape = shape(library);
+          final expectedTitles = await provider.getDatabaseOnlyBookTitles();
+          DatabaseLibraryProvider.catalogTreeSliceMs = 0;
+          var ticks = 0;
+          final ticker = Timer.periodic(Duration.zero, (_) => ticks++);
+          final metadata = _TickRecordingMetadata(() => ticks);
+          final sliced = await provider.buildLibraryCatalog(
+            metadata,
+            tempDir.path,
+          );
+          ticker.cancel();
+          expect(shape(sliced), expectedShape);
+          expect(await provider.getDatabaseOnlyBookTitles(), expectedTitles);
+          // בין כל שני ספרים בעץ עבר סבב של לולאת האירועים.
+          final ticksAtBooks = [
+            for (final title in expectedPaths.keys) metadata.tickAt[title]!,
+          ];
+          expect(ticksAtBooks.toSet(), hasLength(ticksAtBooks.length));
         } finally {
+          DatabaseLibraryProvider.catalogTreeSliceMs = previousSliceMs;
           await Settings.setValue<String>(
             SettingsRepository.keyLibraryPath,
             previousLibraryPath ?? '',
@@ -4144,4 +4170,30 @@ class _CountingCategoryList extends ListBase<library_models.Category> {
 
   @override
   void add(library_models.Category element) => _items.add(element);
+}
+
+/// רושם את מונה סבבי לולאת האירועים בעת שליפת המטא-דאטה של כל ספר.
+class _TickRecordingMetadata extends MapBase<String, Map<String, dynamic>> {
+  _TickRecordingMetadata(this._ticks);
+
+  final int Function() _ticks;
+  final tickAt = <String, int>{};
+
+  @override
+  Map<String, dynamic>? operator [](Object? key) {
+    if (key is String) tickAt.putIfAbsent(key, _ticks);
+    return null;
+  }
+
+  @override
+  void operator []=(String key, Map<String, dynamic> value) {}
+
+  @override
+  void clear() {}
+
+  @override
+  Iterable<String> get keys => const [];
+
+  @override
+  Map<String, dynamic>? remove(Object? key) => null;
 }
