@@ -568,7 +568,7 @@ class _LinksListViewState extends State<LinksListView> {
       controller: _searchController,
       focusNode: _searchFocusNode,
       hintText: 'חפש בתוך הקישורים המוצגים...',
-      icon: OtzariaIcons.search_in_titles_24_regular,
+      icon: OtzariaIcons.search_in_links_24_regular,
       // Enter עובר לתוצאה הבאה ונשאר בשדה; בחירת הכול בפוקוס תמחק את
       // השאילתה בהקשה הבאה.
       selectAllOnFocus: false,

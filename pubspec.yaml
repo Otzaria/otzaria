@@ -68,7 +68,7 @@ dependencies:
   otzaria_icons:
     git:
       url: https://github.com/Otzaria/otzaria_icons
-      ref: 252787989c3aa68684a4997af34c8c8c1d0ff7a3
+      ref: 75f597e1969a04eec9cef8df917fa426af6d8c73
   file_picker_darwin: ^2.5.2
   file_picker: ^13.6.3
   # FilePickerWindowsOptions: בעלים מפורש לדיאלוג (חלון Dart ולא החלון שבחזית).

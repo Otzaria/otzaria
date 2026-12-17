@@ -186,12 +186,9 @@ class SearchDialog extends StatefulWidget {
 
 /// מקטעי בורר המצב: שלושת מצבי המנוע והחיפוש החכם.
 enum _ModeChoice {
-  exact(SearchMode.exact, FluentIcons.text_quote_24_regular),
+  exact(SearchMode.exact, OtzariaIcons.search_in_quote_24_regular),
   advanced(SearchMode.advanced, FluentIcons.search_info_24_regular),
-  fuzzy(
-    SearchMode.fuzzy,
-    FluentIcons.arrow_bidirectional_left_right_24_regular,
-  ),
+  fuzzy(SearchMode.fuzzy, OtzariaIcons.search_synonyms_24_regular),
   semantic(null, OtzariaIcons.search_in_star_24_regular);
 
   const _ModeChoice(this.mode, this.icon);
@@ -496,7 +493,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final resetFailed = provider.indexResetFailed.value;
     final rebuildRequired = provider.requiresManualReindex;
     return OtzariaEmptyState.large(
-      icon: FluentIcons.search_24_regular,
+      icon: OtzariaIcons.search_24_regular,
       title: isBuilding
           ? context.settingsText('אינדקס החיפוש בבנייה')
           : rebuildRequired
@@ -2380,7 +2377,7 @@ class _SearchDialogState extends State<SearchDialog> {
         text: widget.editTab != null
             ? context.settingsText('עדכן חיפוש')
             : context.settingsText('חפש'),
-        icon: FluentIcons.search_24_regular,
+        icon: OtzariaIcons.search_24_regular,
         isLoading: _pendingCoverageQuery != null,
         onPressed: blocked || semanticBlocked ? null : _performSearch,
       ),
@@ -2401,7 +2398,7 @@ class _SearchDialogState extends State<SearchDialog> {
       value: _searchTab.searchBloc,
       child: AppDialogFrame(
         surfaceKey: TourTargetKeys.of(context).searchDialog,
-        icon: FluentIcons.search_24_regular,
+        icon: OtzariaIcons.search_24_regular,
         title: _title(),
         // בחיפוש בתוך ספר אין תפריט היקף, ולכן אין להבטיח אותו בכותרת.
         subtitle: context.settingsText(

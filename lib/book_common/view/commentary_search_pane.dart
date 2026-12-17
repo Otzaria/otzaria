@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/book_common/utils/commentary_search_utils.dart';
 import 'package:otzaria/widgets/commentary/commentary_search_results_list.dart';
@@ -50,6 +51,7 @@ class CommentarySearchPane extends StatelessWidget {
               searchController: controller,
               focusNode: focusNode,
               hintText: hintText,
+              icon: OtzariaIcons.search_in_book_24_regular,
               isNoResults: hasQuery && total == 0,
               resetSearchCallback: controller.clear,
               onSubmitted: onNext,

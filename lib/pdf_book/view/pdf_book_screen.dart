@@ -5726,7 +5726,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                 'חזרה למיקום הקודם',
                 'חזרה אל {place}',
               ),
-              icon: FluentIcons.arrow_left_24_regular,
+              icon: FluentIcons.bookmark_24_regular,
               compact: AppDensity.of(context).isCompact,
               onPressed: page == null ? null : _returnToPreviousLocation,
             );
