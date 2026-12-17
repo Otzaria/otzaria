@@ -11,6 +11,7 @@ import '../../support/golden_fonts.dart';
 void main() {
   // issue #7333: ב-Windows הטולטיפ של "חיפוש" (CTRL + SHIFT + F, כמה שורות
   // ברוחב הסרגל) הסתיר את "עיון" שמעליו; בסרגל המצומצם הוא נשבר תו אחר תו.
+  // issue #7727: הבלון שמורכז על הפריט כוסה בסמן העכבר שמרחף על הכפתור.
   // גופן אמיתי (Rubik בשם Segoe UI), כדי שהשבירה לשורות תהיה כמו באפליקציה.
   setUpAll(loadGoldenFonts);
   for (final compact in [false, true]) {
@@ -97,6 +98,31 @@ void main() {
           );
         }
 
+        // לא על הכפתור שמרחפים עליו, שם הסמן מסתיר אותו (#7727), אלא לידו,
+        // בצד התוכן (ב-RTL הסרגל מימין והתוכן משמאל).
+        final searchButton = tester.getRect(
+          find.descendant(
+            of: find.widgetWithText(NavRailItem, 'חיפוש'),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(
+          bubble.overlaps(searchButton),
+          isFalse,
+          reason: 'bubble $bubble מכסה את הכפתור שמרחפים עליו $searchButton',
+        );
+        expect(
+          bubble.right,
+          lessThanOrEqualTo(
+            tester.getRect(find.widgetWithText(NavRailItem, 'חיפוש')).left,
+          ),
+        );
+        expect(
+          (bubble.center.dy - searchIcon.dy).abs(),
+          lessThan(1),
+          reason: 'הבלון ממורכז על הכפתור, בגובה שלו',
+        );
+
         // לא נוגע באייקון ובתווית של השכנים.
         for (final label in ['עיון', 'כלים']) {
           final item = find.widgetWithText(NavRailItem, label);
@@ -112,13 +138,17 @@ void main() {
           }
         }
 
-        // הבלון יושב על הכפתור עצמו — לחיצה עדיין מגיעה אליו.
+        // לחיצה על הכפתור מגיעה אליו.
         await gesture.down(searchIcon);
         await gesture.up();
         await tester.pump();
         expect(taps, ['חיפוש']);
       },
-      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      variant: TargetPlatformVariant({
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+        TargetPlatform.macOS,
+      }),
     );
   }
 }
