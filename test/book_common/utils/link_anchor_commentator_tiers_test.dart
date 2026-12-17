@@ -152,7 +152,7 @@ void main() {
     const none = LinkAnchorDelimiter.none;
     const expected = {
       'מגן אברהם': (LinkAnchorTier.primary, p),
-      // מקביל למג"א — אותם סוגריים, בכתב מרובע.
+      // מקביל למג"א — אותם סוגריים; מג"א בכתב מרובע, ט"ז במקורות.
       'טורי זהב על שולחן ערוך אורח חיים': (LinkAnchorTier.primary, p),
       'באר היטב אורח חיים': (LinkAnchorTier.secondary, p),
       'שערי תשובה על שולחן ערוך אורח חיים': (LinkAnchorTier.secondary, b),

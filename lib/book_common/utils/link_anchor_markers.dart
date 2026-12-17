@@ -105,9 +105,9 @@ Map<String, int> anchorStyleIndexByCommentator(Iterable<Link> links) {
 /// עילי בלי סוגריים — רק למפרש אחד מאלה שנפגשים על אותו דף.
 const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
   // נושאי כלים ראשיים. מג"א וט"ז באו"ח, וש"ך וט"ז ביו"ד — מקבילים: עגולים,
-  // ט"ז בכתב מרובע.
-  'מגן אברהם': LinkAnchorVariant(LinkAnchorTier.primary),
-  'טורי זהב': LinkAnchorVariant(LinkAnchorTier.primary, square: true),
+  // מג"א וש"ך בכתב מרובע ("מג"א מרובע, ט"ז רש"י" — Bshlomecha ב-#4394).
+  'מגן אברהם': LinkAnchorVariant(LinkAnchorTier.primary, square: true),
+  'טורי זהב': LinkAnchorVariant(LinkAnchorTier.primary),
   // משנה ברורה — {מסולסלים}: העגולים כבר למג"א ולט"ז באו"ח.
   'משנה ברורה': LinkAnchorVariant(
     LinkAnchorTier.primary,
@@ -121,10 +121,10 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     square: true,
   ),
   // ש"ך וסמ"ע בחו"מ — מקבילים.
-  'שפתי כהן': LinkAnchorVariant(LinkAnchorTier.primary),
-  'מאירת עיניים': LinkAnchorVariant(LinkAnchorTier.primary, square: true),
-  // חלקת מחוקק ובית שמואל באבה"ע — מקבילים, במרובעים: העגולים בכתב מרובע
-  // כבר לט"ז.
+  'שפתי כהן': LinkAnchorVariant(LinkAnchorTier.primary, square: true),
+  'מאירת עיניים': LinkAnchorVariant(LinkAnchorTier.primary),
+  // חלקת מחוקק ובית שמואל באבה"ע — מקבילים, במרובעים: העגולים במקורות כבר
+  // לט"ז.
   'חלקת מחוקק': LinkAnchorVariant(
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.brackets,
