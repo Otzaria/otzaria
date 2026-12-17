@@ -10,16 +10,20 @@ env:
   SIGNING_VALIDATION: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && 'true' || 'false' }}
   SIGNING_ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && 'test' || 'production' }}
   USE_SIGNING_ENVIRONMENT: ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT }}
-  OFFICIAL_PRODUCTION: ${{ github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos && 'true' || 'false' }}
+  OFFICIAL_PRODUCTION: ${{ github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos && 'true' || 'false' }}
   # הפצה מלאה: שחרור רשמי (Production) או signing_validation שהוכרז כבדיקת הפצה מלאה. בה Windows ARM64 חובה, ו-job שדולג אינו הצלחה.
   # בנייה חלקית (פורק, או ללא create_release) ממשיכה לאפשר לדלג על ARM64.
-  FULL_DISTRIBUTION: ${{ (github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos) || (github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && inputs.validation_full_distribution == true) }}
+  FULL_DISTRIBUTION: ${{ (github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos) || (github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && inputs.validation_full_distribution == true) }}
 
 on:
   workflow_dispatch:
     inputs:
       build_windows:
         description: בניית גרסת Windows
+        type: boolean
+        default: true
+      build_windows_full:
+        description: "בניית מתקין FULL ל-Windows x64 (כולל הספרייה). כיבוי האפשרות חוסך את בניית המתקין הזה והופך את הריצה לחלקית, בלי שחרור"
         type: boolean
         default: true
       build_windows_arm64:
@@ -67,7 +71,7 @@ on:
         type: boolean
         default: false
       validation_full_distribution:
-        description: "signing_validation בלבד: מכריז שהריצה היא בדיקת הפצה מלאה. אז Windows ARM64 חייב להיבנות ולהצליח, ו-job שדולג אינו הצלחה. בכל ריצה אחרת אין לו השפעה"
+        description: "signing_validation בלבד: מכריז שהריצה היא בדיקת הפצה מלאה ודורש להפעיל את build_windows_full ואת build_windows_arm64. בכל ריצה אחרת אין לו השפעה"
         type: boolean
         default: false
 
@@ -87,7 +91,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -98,7 +102,7 @@ jobs:
     outputs:
       sign_release: ${{ steps.route.outputs.sign_release }}
     env:
-      OFFICIAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos }}
+      OFFICIAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos }}
       REQUESTED_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release == true }}
     steps:
       - name: Clone repository (signing policy)
@@ -122,8 +126,13 @@ jobs:
           HAVE_MACOS: ${{ env.SIGNING_VALIDATION != 'true' && secrets.MACOS_SIGNING_P12_BASE64 != '' }}
           HAVE_LINUX: ${{ env.SIGNING_VALIDATION != 'true' && secrets.LINUX_RPM_SIGNING_KEY != '' }}
           HAVE_RELEASE: ${{ env.SIGNING_VALIDATION != 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
+          WINDOWS_FULL_REQUESTED: ${{ inputs.build_windows_full }}
           ARM64_REQUESTED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64 }}
         run: |
+          if [ "$SIGNING_VALIDATION" = true ] && [ "$FULL_DISTRIBUTION" = true ] && [ "$WINDOWS_FULL_REQUESTED" != true ]; then
+            echo "::error::A full distribution validation must build the Windows x64 FULL installer: enable build_windows_full."
+            exit 1
+          fi
           create="$OFFICIAL_RELEASE"
           [ "$SIGNING_VALIDATION" != true ] || create="$REQUESTED_RELEASE"
           set --
@@ -266,7 +275,7 @@ jobs:
       contents: write
     env:
       # ריצת signing_validation יוצרת טיוטה זמנית (תג ייחודי, לעולם לא מתפרסמת) כמו שחרור רשמי
-      CREATE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && (inputs.create_release || inputs.signing_validation) && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos }}
+      CREATE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && (inputs.create_release || inputs.signing_validation) && inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos }}
     outputs:
       release_id: ${{ steps.draft.outputs.id }}
       sign_release: ${{ steps.draft.outputs.sign_release }}
@@ -513,7 +522,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -540,6 +549,7 @@ jobs:
       VC_REDIST_SHA256: '843068991DAAA1F73AD9F6239BCE4D0F6A07A51F18C37EA2A867E9BECA71295C'
       VC_REDIST_MIN_VERSION: '14.51.36247.0'
       SIGN_WINDOWS: ${{ github.event_name == 'workflow_dispatch' && (inputs.signing_validation == true || secrets.WINDOWS_SIGNING_PFX_BASE64 != '') }}
+      BUILD_WINDOWS_FULL: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows_full }}
     # env:
     #   RUSTUP_HOME: ${{ github.workspace }}\.rustup
     #   CARGO_HOME:  ${{ github.workspace }}\.cargo
@@ -867,7 +877,7 @@ jobs:
         run: .\installer\download_bundled_plugins.ps1 -Platform windows
 
       - name: Download library assets for full installer
-        if: true
+        if: env.BUILD_WINDOWS_FULL == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -877,7 +887,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Download dependencies for full installer
-        if: true
+        if: env.BUILD_WINDOWS_FULL == 'true'
         shell: pwsh
         run: |
           # הערה: vc_redist.x64.exe כבר לא נדרש למתקין FULL — ה-DLLs נארזים
@@ -892,6 +902,7 @@ jobs:
       # המתקין הרגיל נבנה ב-build_windows_installer: הוא מטמיע את מניפסטי חלקי
       # הספרייה והאינדקס, שנבנים ב-build_library_assets.
       - name: Build Inno Setup installer
+        if: env.BUILD_WINDOWS_FULL == 'true'
         shell: pwsh
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
@@ -933,6 +944,12 @@ jobs:
             Remove-Item -Path "installer\7zr.exe" -Force
           }
           Write-Host "Bundled DB assets cleaned up successfully"
+
+      # בלי FULL: המתקין הרגיל (build_windows_installer) עדיין צריך את zstd ו-7za המקובעים.
+      - name: Stage installer tools without the FULL installer
+        if: env.BUILD_WINDOWS_FULL != 'true'
+        shell: pwsh
+        run: ./tool/signing/windows/stage_third_party.ps1 -Destination installer-tools -Tool zstd.exe, 7za.exe
 
       # אימות חתימות במסייע: כשיש טביעות מקובעות (tool/verify/pinned_fingerprints.sh; ריק היום) המאמת
       # העצמאי נבנה כאן ונארז בתוך המסייע. כמו המסייע עצמו, אלה צעדים לא-חוסמים: אם המאמת לא נבנה, ISCC
@@ -980,7 +997,7 @@ jobs:
           }
 
       - name: Verify the signed FULL installer (x64)
-        if: env.SIGN_WINDOWS == 'true'
+        if: env.SIGN_WINDOWS == 'true' && env.BUILD_WINDOWS_FULL == 'true'
         shell: pwsh
         run: |
           ./tool/signing/windows/verify_signatures.ps1 -Path "installer/otzaria-*-windows-full.exe" -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256
@@ -1009,6 +1026,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload Windows installer (full)
+        if: env.BUILD_WINDOWS_FULL == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-windows-installer-full
@@ -1136,7 +1154,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -1540,7 +1558,7 @@ jobs:
       ${{ matrix.target == 'rpm' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -2992,7 +3010,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -3598,7 +3616,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -3673,6 +3691,7 @@ jobs:
         env:
           LIBRARY_RESULT: ${{ needs.build_library_assets.result }}
           ARM64_RESULT: ${{ needs.build_windows_arm64.result }}
+          RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
         run: |
           $ErrorActionPreference = 'Stop'
           $bundles = @(@{ Dir = 'installer-inputs\windows'; Arch = 'x64' })
@@ -3692,6 +3711,9 @@ jobs:
           $index = @(Get-ChildItem installer-inputs\library\*-library-index.tar.zst.manifest.json -ErrorAction SilentlyContinue)
           if ($env:LIBRARY_RESULT -ne 'success') {
             Write-Host "::warning::build_library_assets did not succeed - the regular installers are built without library support"
+          } elseif (-not $env:RELEASE_TAG) {
+            # ריצה חלקית אינה יוצרת שחרור: אין תג שממנו המתקין יוריד את חלקי הספרייה.
+            Write-Host "::warning::no release tag in this run - the regular installers are built without library support"
           } elseif ($library.Count -ne 1 -or $index.Count -gt 1) {
             throw "Expected one library and at most one index manifest, found $($library.Count) and $($index.Count)"
           } else {
@@ -4114,7 +4136,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
