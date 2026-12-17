@@ -194,6 +194,11 @@ class AppSurfaces {
   static Color relatedLineMarker(ColorScheme cs) =>
       cs.primary.withValues(alpha: cs.isDark ? 0.5 : 0.7);
 
+  /// שמות גדולי הדורות שעל ציר השנים בחלון "אודות הספר": גוון ה־primary
+  /// בעוצמה מופחתת, רקע שאינו מתחרה בשם המחבר עצמו.
+  static Color timelineLandmark(ColorScheme cs) =>
+      cs.primary.withValues(alpha: 0.6);
+
   /// פס בצד תחילת השורה לפסקה שתוקנה מקומית בסשן תיקון של תוסף.
   static Color correctedParagraphMarker(ColorScheme cs) => cs.tertiary;
 

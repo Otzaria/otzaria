@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tools/biographies/models/author_lineage.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
 import 'package:otzaria/tools/biographies/models/hebrew_years.dart';
+import 'package:otzaria/tools/biographies/models/timeline_landmarks.dart';
 import 'package:otzaria/tools/biographies/widgets/author_lineage_panel.dart';
 
 Biography _person(
@@ -273,12 +274,14 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: AuthorLineagePanel(
-              lineage: AuthorLineage.of(author, [
-                author,
-                _person('rav', name: 'הרב', died: 1797),
-              ]),
-              openBiography: (id) => opened = id,
+            body: SingleChildScrollView(
+              child: AuthorLineagePanel(
+                lineage: AuthorLineage.of(author, [
+                  author,
+                  _person('rav', name: 'הרב', died: 1797),
+                ]),
+                openBiography: (id) => opened = id,
+              ),
             ),
           ),
         ),
@@ -286,5 +289,75 @@ void main() {
       await tester.tap(find.text('הרב'));
       expect(opened, 'rav');
     });
+  });
+
+  group('AuthorTimelineStrip', () {
+    Future<void> pump(
+      WidgetTester tester,
+      List<TimelineLandmark> landmarks, {
+      int born = 1740,
+      int died = 1840,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: SizedBox(
+                width: 230,
+                child: AuthorTimelineStrip(
+                  id: 'author',
+                  name: 'המחבר',
+                  born: HebrewYears.of(LifeEvent(gregorian: '$born')),
+                  died: HebrewYears.of(LifeEvent(gregorian: '$died')),
+                  landmarks: landmarks,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('does not mark the author behind himself', (tester) async {
+      await pump(tester, const [
+        TimelineLandmark('כינויו', died: 5600, id: 'author'),
+        TimelineLandmark('הקודם', died: 5450, id: 'other'),
+      ]);
+      expect(find.text('הקודם'), findsOneWidget);
+      expect(find.textContaining('כינויו'), findsNothing);
+    });
+
+    testWidgets('keeps the row of the author to himself', (tester) async {
+      // The middle of the author's life, 5550, is that of the sage as well.
+      await pump(tester, const [TimelineLandmark('בן דורו', died: 5585)]);
+      final author = tester.getTopLeft(find.text('המחבר')).dy;
+      final other = tester.getTopLeft(find.text('בן דורו')).dy;
+      expect((author - other).abs(), greaterThanOrEqualTo(18));
+    });
+
+    testWidgets('leaves out the lesser names where there is no room', (
+      tester,
+    ) async {
+      await pump(tester, [
+        for (var i = 0; i < 20; i++)
+          TimelineLandmark('חכם מספר $i', died: 5450),
+      ]);
+      expect(find.textContaining('חכם מספר 0'), findsOneWidget);
+      expect(find.textContaining('חכם מספר 19'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shows only the sages near his time', (tester) async {
+      await pump(tester, const [TimelineLandmark('רחוק', died: 4700)]);
+      expect(find.text('רחוק'), findsNothing);
+    });
+  });
+
+  test('every landmark is listed once', () {
+    final names = kTimelineLandmarks.map((mark) => mark.name).toList();
+    final ids = kTimelineLandmarks.map((mark) => mark.id).nonNulls.toList();
+    expect(names.toSet(), hasLength(names.length));
+    expect(ids.toSet(), hasLength(ids.length));
   });
 }

@@ -5,21 +5,10 @@ import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/tools/biographies/models/author_lineage.dart';
 import 'package:otzaria/tools/biographies/models/hebrew_years.dart';
+import 'package:otzaria/tools/biographies/models/timeline_landmarks.dart';
 import 'package:otzaria/widgets/dialogs/details_info_section.dart';
 import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-
-/// A well known sage marked on the timeline, to place the author in time.
-class TimelineLandmark {
-  const TimelineLandmark({required this.name, required this.hebrewYear});
-
-  final String name;
-  final int hebrewYear;
-}
-
-/// The sages marked on every author's timeline. The list is an editorial
-/// choice and is left empty until it is decided.
-const List<TimelineLandmark> kTimelineLandmarks = [];
 
 /// The author's place: the generation before and after, and the years.
 class AuthorLineagePanel extends StatelessWidget {
@@ -62,6 +51,7 @@ class AuthorLineagePanel extends StatelessWidget {
             title: 'ציר השנים',
             children: [
               AuthorTimelineStrip(
+                id: lineage.author.id,
                 name: lineage.author.name,
                 born: born,
                 died: died,
@@ -179,24 +169,28 @@ class _LineageDiagram extends StatelessWidget {
 }
 
 /// A thin vertical axis of Hebrew years, the earliest at the top, with the
-/// author's lifetime and the landmarks that fall around it.
+/// author's lifetime and, faintly behind it, the leading sages of the
+/// generations around. A row of names is about a generation.
 class AuthorTimelineStrip extends StatelessWidget {
   const AuthorTimelineStrip({
     super.key,
+    required this.id,
     required this.name,
     required this.born,
     required this.died,
     this.landmarks = kTimelineLandmarks,
   }) : assert(born != null || died != null);
 
+  /// The entry of the author, who is not his own landmark.
+  final String id;
   final String name;
   final HebrewYears? born;
   final HebrewYears? died;
   final List<TimelineLandmark> landmarks;
 
-  /// Years shown on each side of the author's lifetime.
+  /// Years shown on each side of the author's lifetime, up to the present.
   static const int _reach = 300;
-  static const double _height = 180;
+  static const double _height = 360;
   static const double _labelHeight = 18;
 
   @override
@@ -206,20 +200,12 @@ class AuthorTimelineStrip extends StatelessWidget {
     final start = (born ?? died!).first;
     final end = (died ?? born!).last;
     final from = ((start - _reach) ~/ 100) * 100;
-    final to = (((end + _reach) ~/ 100) + 1) * 100;
+    // Not past the present century.
+    final now = DateTime.now().year + 3760;
+    final to = ((math.min(end + _reach, now) ~/ 100) + 1) * 100;
     double yOf(num year) => (year - from) / (to - from) * _height;
 
-    final labels = <({double y, String text, bool self})>[
-      (y: yOf((start + end) / 2), text: name, self: true),
-    ];
-    for (final mark in landmarks) {
-      if (mark.hebrewYear < from || mark.hebrewYear > to) continue;
-      final y = yOf(mark.hebrewYear);
-      // A landmark that would cover a label already placed is skipped.
-      if (labels.any((other) => (other.y - y).abs() < _labelHeight)) continue;
-      labels.add((y: y, text: mark.name, self: false));
-    }
-
+    final selfY = yOf((start + end) / 2);
     final span = [?born?.text, ?died?.text].join(' – ');
 
     return Semantics(
@@ -238,6 +224,27 @@ class AuthorTimelineStrip extends StatelessWidget {
                     0.0,
                     constraints.maxWidth - axis - AppTokens.spaceSMD,
                   );
+                  final faint = small.copyWith(
+                    color: AppSurfaces.timelineLandmark(cs),
+                  );
+                  final rows = _landmarkRows(
+                    selfY: selfY,
+                    yOf: yOf,
+                    fits: (text) => _widthOf(context, text, faint) <= textWidth,
+                  );
+                  Widget label(double y, String text, TextStyle style) =>
+                      PositionedDirectional(
+                        top: y,
+                        start: axis + AppTokens.spaceSMD,
+                        width: textWidth,
+                        height: _labelHeight,
+                        child: Text(
+                          text,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style,
+                        ),
+                      );
                   return Stack(
                     children: [
                       Positioned.fill(
@@ -253,37 +260,21 @@ class AuthorTimelineStrip extends StatelessWidget {
                             direction: Directionality.of(context),
                             line: AppSurfaces.subtleDivider(cs),
                             span: cs.primary,
-                            dot: cs.outline,
-                            marks: [
-                              for (final label in labels)
-                                if (!label.self) label.y,
-                            ],
                             textStyle: small.copyWith(
                               color: cs.onSurfaceVariant,
                             ),
                           ),
                         ),
                       ),
-                      for (final label in labels)
-                        PositionedDirectional(
-                          top: label.y,
-                          start: axis + AppTokens.spaceSMD,
-                          width: textWidth,
-                          height: _labelHeight,
-                          child: Text(
-                            label.text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: small.copyWith(
-                              fontWeight: label.self
-                                  ? FontWeight.w600
-                                  : FontWeight.normal,
-                              color: label.self
-                                  ? cs.primary
-                                  : cs.onSurfaceVariant,
-                            ),
-                          ),
+                      for (final (y, text) in rows) label(y, text, faint),
+                      label(
+                        selfY,
+                        name,
+                        small.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: cs.primary,
                         ),
+                      ),
                     ],
                   );
                 },
@@ -300,6 +291,49 @@ class AuthorTimelineStrip extends StatelessWidget {
       ),
     );
   }
+
+  /// The landmarks in rows above and below the author's own. Each goes to the
+  /// row of his time, or to the one beside it; [landmarks] is in order of
+  /// precedence, so the name left out of a full row is the lesser one.
+  List<(double, String)> _landmarkRows({
+    required double selfY,
+    required double Function(num year) yOf,
+    required bool Function(String text) fits,
+  }) {
+    final rows = <int, List<TimelineLandmark>>{};
+    String textOf(Iterable<TimelineLandmark> row) =>
+        row.map((mark) => mark.name).join(' · ');
+    for (final mark in landmarks) {
+      if (mark.id == id) continue;
+      final exact = (yOf(mark.middle) - selfY) / _labelHeight;
+      final near = exact.round();
+      final beside = exact < near ? near - 1 : near + 1;
+      for (final index in [near, beside]) {
+        final y = selfY + index * _labelHeight;
+        if (index == 0 || y < 0 || y > _height) continue;
+        final row = [...?rows[index], mark]
+          ..sort((a, b) => a.died.compareTo(b.died));
+        if (!fits(textOf(row))) continue;
+        rows[index] = row;
+        break;
+      }
+    }
+    return [
+      for (final MapEntry(:key, :value) in rows.entries)
+        (selfY + key * _labelHeight, textOf(value)),
+    ];
+  }
+
+  static double _widthOf(BuildContext context, String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
 }
 
 class _AxisPainter extends CustomPainter {
@@ -314,8 +348,6 @@ class _AxisPainter extends CustomPainter {
     required this.direction,
     required this.line,
     required this.span,
-    required this.dot,
-    required this.marks,
     required this.textStyle,
   });
 
@@ -331,8 +363,6 @@ class _AxisPainter extends CustomPainter {
   final TextDirection direction;
   final Color line;
   final Color span;
-  final Color dot;
-  final List<double> marks;
   final TextStyle textStyle;
 
   @override
@@ -363,9 +393,6 @@ class _AxisPainter extends CustomPainter {
         Paint()..color = line,
       );
     }
-    for (final y in marks) {
-      canvas.drawCircle(Offset(x, y + top), 3, Paint()..color = dot);
-    }
     final from_ = yOf(start);
     final to_ = math.max(yOf(end), from_ + 8);
     canvas.drawRRect(
@@ -381,6 +408,5 @@ class _AxisPainter extends CustomPainter {
       old.start != start ||
       old.end != end ||
       old.direction != direction ||
-      old.span != span ||
-      old.marks.length != marks.length;
+      old.span != span;
 }
