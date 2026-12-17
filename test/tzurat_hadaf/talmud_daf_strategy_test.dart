@@ -18,6 +18,8 @@ import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_event.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
+import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
@@ -60,7 +62,6 @@ void main() {
     await trustTestDb(path);
   });
   tearDown(() async {
-    TalmudDafRepository.debugApprovedCoverage = null;
     await TalmudDafRepository.debugCloseAll();
     try {
       dir.deleteSync(recursive: true);
@@ -99,7 +100,7 @@ void main() {
   Future<void> expectNoUsers(WidgetTester tester) async {
     await tester.runAsync(() async {
       final r = await TalmudDafRepository.acquire(path);
-      final ref = r.pages('ברכות').first;
+      final ref = r.pages(testTract('ברכות')).first;
       await r.release();
       await expectLater(r.load(ref), throwsStateError);
     });
@@ -170,12 +171,24 @@ void main() {
       for (final (label, index) in [('דף ב.', 1), ('דף ב:', 5), ('דף ג.', 9)])
         TocEntry(text: label, index: index, level: 1, parent: root),
     ];
-    await tester.runAsync(() => trustTestDb(navDb));
-    final fixtureSource = await tester.runAsync(
-      () => TalmudDafRepository.acquire(
+    // כל עמוד מכסה את שורות הספר שלו: ב. 1–4, ב: 5–8, ג. 9–11.
+    const ranges = {'ב-א': (1, 4), 'ב-ב': (5, 8), 'ג-א': (9, 11)};
+    await tester.runAsync(
+      () => trustTestDb(
         navDb,
-        decompressor: identityDecompressor,
+        source: (page) => DafCoveredSource(
+          7,
+          'ברכות',
+          ranges[page]!.$1,
+          ranges[page]!.$2,
+          'x',
+        ),
       ),
+    );
+    DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
+    addTearDown(() => DafOutputPolicy.debugResolve = null);
+    final fixtureSource = await tester.runAsync(
+      () => TalmudDafRepository.acquire(navDb),
     );
     final lines = LineScrollController();
     final visible = <List<int>>[];
@@ -193,7 +206,8 @@ void main() {
           child: Scaffold(
             body: TalmudDafBookView(
               dbPath: navDb,
-              book: _UnavailableTocBook(
+              book: TextBook(
+                id: 7,
                 title: 'ברכות',
                 categoryPath: 'תלמוד בבלי/סדר זרעים',
               ),
@@ -264,67 +278,11 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await wait(tester);
     expect(lines.externalNavigator, isNull);
-    await fixtureSource!.release();
+    await tester.runAsync(() => fixtureSource!.release());
     lines.dispose();
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 20));
     }
-  });
-
-  testWidgets('a newer source target wins while initial location is pending', (
-    tester,
-  ) async {
-    final lines = LineScrollController();
-    addTearDown(lines.dispose);
-    final book = _RefreshingTocBook();
-    final fixtureSource = await tester.runAsync(
-      () =>
-          TalmudDafRepository.acquire(path, decompressor: identityDecompressor),
-    );
-    addTearDown(() => fixtureSource!.release());
-    await tester.pumpWidget(view(testBook: book, lines: lines));
-    for (var i = 0; i < 10 && book.requests == 0; i++) {
-      await wait(tester);
-    }
-    expect(book.requests, 1);
-    await lines.jumpToLine(5);
-    book.first.complete(const []);
-    for (
-      var i = 0;
-      i < 10 && find.byType(TalmudDafPager).evaluate().isEmpty;
-      i++
-    ) {
-      await wait(tester);
-    }
-    expect(find.byType(TalmudDafPager), findsOneWidget);
-    expect(lines.position.value?.topLine, 5);
-    expect(find.text('אין לספר הזה צורת דף'), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-    await wait(tester);
-  });
-
-  testWidgets('a TOC load error is not reported as missing page data', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      view(
-        testBook: _UnavailableTocBook(
-          title: 'ברכות',
-          categoryPath: 'תלמוד בבלי/סדר זרעים',
-        ),
-      ),
-    );
-    for (
-      var i = 0;
-      i < 40 && find.text('לא ניתן לטעון את צורת הדף').evaluate().isEmpty;
-      i++
-    ) {
-      await wait(tester);
-    }
-    expect(find.text('לא ניתן לטעון את צורת הדף'), findsOneWidget);
-    expect(find.text('אין לספר הזה צורת דף'), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-    await wait(tester);
   });
 
   test('the lines of a page run from its anchor to the next one', () {
@@ -344,26 +302,4 @@ void main() {
     expect(talmudDafPageLines(map, 0, lineCount: 12, maxLines: 2), [1, 2]);
     expect(talmudDafPageLines(map, 9, lineCount: 12), isEmpty);
   });
-}
-
-class _UnavailableTocBook extends TextBook {
-  _UnavailableTocBook({required super.title, required super.categoryPath});
-
-  @override
-  Future<List<TocEntry>> get tableOfContents =>
-      Future.error(StateError('toc unavailable'));
-}
-
-class _RefreshingTocBook extends TextBook {
-  _RefreshingTocBook()
-    : super(title: 'ברכות', categoryPath: 'תלמוד בבלי/סדר זרעים');
-
-  final first = Completer<List<TocEntry>>();
-  int requests = 0;
-
-  @override
-  Future<List<TocEntry>> get tableOfContents {
-    if (++requests == 1) return first.future;
-    return Future.value([TocEntry(text: 'דף ב:', index: 5, level: 0)]);
-  }
 }

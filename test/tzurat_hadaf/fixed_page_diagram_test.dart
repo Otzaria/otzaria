@@ -39,7 +39,7 @@ void main() {
     final ref = repository.pages(repository.tracts.single.name).single;
     final page = await repository.load(ref);
     expect(page.elements.single.diagram!.bits, [160, 224]);
-    expect(repository.coverage!.verify(page), hasLength(3));
+    expect(repository.coverage.verify(page), hasLength(3));
     expect(DafTextIndex(page).fragments, isEmpty);
     final prepared = DafPreparedPage.prepare(page);
     addTearDown(prepared.dispose);

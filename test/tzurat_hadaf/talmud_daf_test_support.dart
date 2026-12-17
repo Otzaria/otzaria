@@ -1,10 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
-import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:sqlite3/sqlite3.dart' as sq;
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
@@ -63,45 +61,68 @@ class FakeDafSource implements TalmudDafPageSource {
 
 const fakeFonts = TalmudDafFontSet(DafFonts());
 
-/// בונה מסד בפורמט 1 שהעמודים בו JSON לא דחוס; קוראים אותו עם [identityDecompressor].
+/// המהדורה שבה [writeTestDb] שומר את הכרכים.
+const testEdition = 'test';
+
+/// זהות הכרך [volume] במסד שכתב [writeTestDb]: `[מהדורה, כרך]`.
+String testTract(String volume) => jsonEncode([testEdition, volume]);
+
+/// ספר התלות של מהדורת הבדיקה, כדי שהמהדורה תהיה מוכנה.
+const _dependency = (1, 'ספר בדיקה');
+
+/// בונה ספרייה עם מהדורה אחת בפורמט 1, וכרך לכל מפתח ב-[byTract]. הכיסוי של
+/// כל ריצה אינו מוגבל; [trustTestDb] מחליף אותו במקורות.
 void writeTestDb(
   String path,
   Map<String, List<String>> byTract, {
-  Map<String, String>? meta,
   Map<String, Object?> Function(String tract, String stem) page = pageJson,
 }) {
   final db = sq.sqlite3.open(path);
   try {
-    db.execute('CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)');
     db.execute(
-      'CREATE TABLE tract(name TEXT PRIMARY KEY, ord INTEGER NOT NULL UNIQUE, pages INTEGER NOT NULL)',
+      'CREATE TABLE book(id INTEGER PRIMARY KEY,title TEXT NOT NULL,contentHash INTEGER NOT NULL)',
     );
     db.execute(
-      'CREATE TABLE page(tract TEXT NOT NULL, page TEXT NOT NULL, ord INTEGER NOT NULL, '
-      'data BLOB NOT NULL, PRIMARY KEY(tract, page)) WITHOUT ROWID',
+      'CREATE TABLE fixed_page_edition(id TEXT NOT NULL PRIMARY KEY,title TEXT NOT NULL,formatVersion INTEGER NOT NULL,recipeJson TEXT NOT NULL,inputHash TEXT NOT NULL,builtInputHash TEXT)',
     );
-    for (final e
-        in (meta ??
-                const {
-                  'format': 'tzurat-hadaf-page',
-                  'version': '1',
-                  'compression': 'zstd',
-                })
-            .entries) {
-      db.execute('INSERT INTO meta VALUES (?, ?)', [e.key, e.value]);
-    }
-    for (final (t, e) in byTract.entries.indexed) {
-      db.execute('INSERT INTO tract VALUES (?, ?, ?)', [
-        e.key,
-        t,
-        e.value.length,
-      ]);
+    db.execute(
+      'CREATE TABLE fixed_page_dependency(editionId TEXT NOT NULL,bookId INTEGER NOT NULL,contentHash TEXT NOT NULL,PRIMARY KEY(editionId,bookId))',
+    );
+    db.execute(
+      'CREATE TABLE fixed_page_page(editionId TEXT NOT NULL,volume TEXT NOT NULL,page TEXT NOT NULL,ordinal INTEGER NOT NULL,coverageJson TEXT NOT NULL,payload BLOB NOT NULL,payloadSha256 TEXT NOT NULL,PRIMARY KEY(editionId,volume,page))',
+    );
+    db.execute('INSERT INTO book VALUES(?,?,10)', [
+      _dependency.$1,
+      _dependency.$2,
+    ]);
+    db.execute('INSERT INTO fixed_page_edition VALUES(?,?,1,?,?,?)', [
+      testEdition,
+      testEdition,
+      jsonEncode({
+        'recipe': {'generator': 'test'},
+        'books': [_dependency.$1],
+        'reviewedArtifact': {'requiredRenderer': '0.9.0'},
+      }),
+      'input',
+      'input',
+    ]);
+    db.execute('INSERT INTO fixed_page_dependency VALUES(?,?,?)', [
+      testEdition,
+      _dependency.$1,
+      '10',
+    ]);
+    for (final e in byTract.entries) {
       for (final (i, s) in e.value.indexed) {
-        db.execute('INSERT INTO page VALUES (?, ?, ?, ?)', [
+        final json = page(e.key, s);
+        final text = jsonEncode(json);
+        db.execute('INSERT INTO fixed_page_page VALUES(?,?,?,?,?,?,?)', [
+          testEdition,
           e.key,
           s,
           i,
-          Uint8List.fromList(utf8.encode(jsonEncode(page(e.key, s)))),
+          jsonEncode(_coverage(json, null)),
+          text,
+          DafSourceCoverage.textHash(text),
         ]);
       }
     }
@@ -110,50 +131,59 @@ void writeTestDb(
   }
 }
 
-Future<Uint8List> identityDecompressor(Uint8List frame) async => frame;
+List<Map<String, Object?>> _coverage(
+  Map<String, Object?> page,
+  DafCoveredSource? source,
+) {
+  final elements = page['els'] as List<dynamic>;
+  return [
+    for (var e = 0; e < elements.length; e++)
+      for (var r = 0; r < (elements[e]['runs'] as List<dynamic>).length; r++)
+        if ((elements[e]['runs'][r][0] as String).isNotEmpty)
+          {
+            'element': e,
+            'run': r,
+            'textSha256': DafSourceCoverage.textHash(
+              elements[e]['runs'][r][0] as String,
+            ),
+            if (source == null)
+              'reviewedUnrestricted': true
+            else
+              'source': {
+                'bookId': source.bookId,
+                'title': source.title,
+                'firstLine': source.firstLine,
+                'lastLine': source.lastLine,
+                'contentSha256': source.contentSha256,
+              },
+          },
+  ];
+}
 
 /// תיקייה זמנית לקובץ בדיקה.
 Directory tempDir() => Directory.systemTemp.createTempSync('talmud_daf_test_');
 
-/// מאשר במפורש תוכן בדיקה ידוע, ללא השפעה על רשימת הנכסים בייצור.
-/// [source] — מקור ספר הטקסט של כל עמוד, למיפוי לפי מקורות במקום תוכן העניינים.
+/// [source] — מקור ספר הטקסט של כל עמוד, למיפוי לפי מקורות; null: ללא מקור.
 Future<void> trustTestDb(
   String path, {
   DafCoveredSource? Function(String page)? source,
 }) async {
-  final db = sq.sqlite3.open(path, mode: sq.OpenMode.readOnly);
-  final pages = <String, List<DafCoveredRun>>{};
+  final db = sq.sqlite3.open(path);
   try {
-    for (final row in db.select('SELECT tract, page, data FROM page')) {
-      final page = jsonDecode(
-        utf8.decode(row['data'] as List<int>),
-      ) as Map<String, dynamic>;
-      final elements = page['els'] as List<dynamic>;
-      pages[DafSourceCoverage.pageKey(
-        row['tract'] as String,
-        row['page'] as String,
-      )] = [
-        for (var e = 0; e < elements.length; e++)
-          for (
-            var r = 0;
-            r < (elements[e]['runs'] as List<dynamic>).length;
-            r++
-          )
-            if ((elements[e]['runs'][r][0] as String).isNotEmpty)
-              DafCoveredRun(
-                e,
-                r,
-                DafSourceCoverage.textHash(elements[e]['runs'][r][0] as String),
-                source: source?.call(row['page'] as String),
-                reviewedUnrestricted: source == null,
-              ),
-      ];
+    for (final row in db.select(
+      'SELECT volume,page,payload FROM fixed_page_page',
+    )) {
+      final page = jsonDecode(row['payload'] as String) as Map<String, Object?>;
+      db.execute(
+        'UPDATE fixed_page_page SET coverageJson=? WHERE volume=? AND page=?',
+        [
+          jsonEncode(_coverage(page, source?.call(row['page'] as String))),
+          row['volume'],
+          row['page'],
+        ],
+      );
     }
   } finally {
     db.close();
   }
-  TalmudDafRepository.debugApprovedCoverage = {
-    ...?TalmudDafRepository.debugApprovedCoverage,
-    await sha256OfFileFast(path): DafSourceCoverage(pages),
-  };
 }

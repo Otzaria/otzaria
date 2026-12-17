@@ -346,7 +346,7 @@ void main() {
       expect((await locate(source, 0))?.tract, isNotNull);
       expect(await locate(source, 1), isNull);
       // הכיסוי עצמו נשאר: העתקה, מפרשים והדגשות.
-      expect(source.sourceIndex!.forBook(_book(1)), isNotEmpty);
+      expect(source.sourceIndex.forBook(_book(1)), isNotEmpty);
     });
 
     test('a book opens the edition it is primary in', () async {
