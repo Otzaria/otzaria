@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -88,7 +90,8 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
       host = feedback;
     }
   } finally {
-    await bloc.close();
+    // כמו בסגירת הטופס: התוצאה לא ממתינה לסגירת ה-bloc.
+    unawaited(bloc.close());
   }
 }
 
