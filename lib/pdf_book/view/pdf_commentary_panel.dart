@@ -1289,7 +1289,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     return SelectionCopyShortcuts(
       onCopy: _copyFormattedText,
       child: RtlSelectionShortcuts(
-        child: SelectionArea(
+        child: DragPreservingSelectionArea(
           contextMenuBuilder: (context, _) => const SizedBox.shrink(),
           onSelectionChanged: _onSelectionChanged,
           // עט בוחר בגרירה כמו עכבר (SelectableRegion מתייחס אליו כאל אצבע).

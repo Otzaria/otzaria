@@ -1246,7 +1246,7 @@ class _LinksListViewState extends State<LinksListView> {
               ),
             );
           },
-          child: SelectionArea(
+          child: DragPreservingSelectionArea(
             key: ValueKey(
               'selected_link_${buildSelectedLinkInstanceKey(link)}_$_selectionRevision',
             ),
