@@ -347,6 +347,7 @@ class _RtlTextFieldState extends State<RtlTextField> {
 
   PointerDeviceKind? _lastPointerKind;
   final _verticalCaret = _DefaultVerticalCaretAction();
+  late final _lineEnd = _EmptyLineEndAction(() => _boundController);
 
   @override
   Widget build(BuildContext context) {
@@ -414,7 +415,10 @@ class _RtlTextFieldState extends State<RtlTextField> {
     // SelectionArea מעל השדה קורס בחץ למעלה/למטה (#5868); עוקפים אותו.
     // TODO(flutter/flutter#196172): להסיר כשהתיקון ייכלל ב-Flutter.
     textField = Actions(
-      actions: {ExtendSelectionVerticallyToAdjacentLineIntent: _verticalCaret},
+      actions: {
+        ExtendSelectionVerticallyToAdjacentLineIntent: _verticalCaret,
+        ExtendSelectionToLineBreakIntent: _lineEnd,
+      },
       child: textField,
     );
 
@@ -1099,4 +1103,40 @@ class _DefaultVerticalCaretAction
   @override
   Object? invoke(DirectionalCaretMovementIntent intent) =>
       callingAction?.invoke(intent);
+}
+
+/// End בשורה ריקה מחזיר מ-Flutter את תחילתה עם affinity upstream — אותו ערך
+/// שמחזירה לחיצה אחרי סוף השורה הקודמת, והבקר מעביר אותו לשם (#7734).
+/// בשורה ריקה אין לאן לזוז, ולכן הסמן נשאר בה.
+class _EmptyLineEndAction extends Action<ExtendSelectionToLineBreakIntent> {
+  _EmptyLineEndAction(this.controller);
+
+  final TextEditingController Function() controller;
+
+  @override
+  bool isEnabled(ExtendSelectionToLineBreakIntent intent) =>
+      callingAction?.isEnabled(intent) ?? false;
+
+  @override
+  bool consumesKey(ExtendSelectionToLineBreakIntent intent) =>
+      callingAction?.consumesKey(intent) ?? false;
+
+  @override
+  Object? invoke(ExtendSelectionToLineBreakIntent intent) {
+    final field = controller();
+    final text = field.text;
+    final offset = field.selection.extentOffset;
+    final emptyLine =
+        offset >= 0 &&
+        offset <= text.length &&
+        (offset == 0 || text.codeUnitAt(offset - 1) == 10) &&
+        (offset == text.length ||
+            text.codeUnitAt(offset) == 13 ||
+            text.codeUnitAt(offset) == 10);
+    if (!intent.forward || !emptyLine) return callingAction?.invoke(intent);
+    if (intent.collapseSelection) {
+      field.selection = TextSelection.collapsed(offset: offset);
+    }
+    return null;
+  }
 }

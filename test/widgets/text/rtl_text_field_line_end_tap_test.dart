@@ -255,6 +255,36 @@ void main() {
       expect(controller.selection, const TextSelection.collapsed(offset: 11));
     });
 
+    for (final text in ['שורה ראשונה\n\nשורה שלישית', 'שורה ראשונה\n']) {
+      testWidgets('End בשורה ריקה משאיר את הסמן בה (${text.length})', (
+        tester,
+      ) async {
+        final controller = TextEditingController(text: text);
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          host(
+            RtlTextField(
+              controller: controller,
+              maxLines: null,
+              autofocus: true,
+            ),
+            fontFamily: 'Rubik',
+          ),
+        );
+        await tester.pump();
+        controller.selection = const TextSelection.collapsed(offset: 12);
+        await tester.pump();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pump();
+        await typeAtCaret(tester, 'X');
+
+        expect(controller.text, text.replaceRange(12, 12, 'X'));
+      });
+    }
+
     testWidgets('לחיצה בתחילת השורה השנייה עדיין שמה את הסמן שם', (
       tester,
     ) async {
