@@ -54,6 +54,7 @@ void main() {
     PluginMenuClickRecorder? recorder,
     void Function(List<AppContextMenuEntry> entries)? onMenu,
     bool withIcons = false,
+    List<Link> links = const [],
   }) async {
     await tester.binding.setSurfaceSize(const Size(900, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -62,6 +63,7 @@ void main() {
         book: book ?? TextBook(title: 'ספר בדיקה'),
         availableCommentators: availableCommentators,
         commentatorGroups: commentatorGroups,
+        links: links,
       ),
     );
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
@@ -256,6 +258,51 @@ void main() {
     ]);
   });
 
+  // issue #7384: בתצוגת צורת הדף חסר "דווח על יעד הקישור" בטור המפרש, כמו
+  // במפרשים של התצוגה הרגילה. הקישור הוא זה שמחבר את הספר לשורה שבטור.
+  testWidgets('a commentary column linked from the book offers the link '
+      'target report', (tester) async {
+    final menu = await menuFor(
+      tester,
+      isMainText: false,
+      reportBook: TextBook(title: 'רש"י על ספר בדיקה', id: 9),
+      links: [
+        Link(
+          heRef: 'רש"י על ספר בדיקה, א',
+          index1: 1,
+          path2: 'רש"י על ספר בדיקה',
+          index2: 1,
+          connectionType: 'commentary',
+        ),
+      ],
+    );
+    expect(menu.sublist(menu.indexOf('דווח על טעות בספר')), [
+      'דווח על טעות בספר',
+      'דווח על יעד הקישור',
+      '---',
+      'העתק את כל הפסקה',
+    ]);
+  });
+
+  testWidgets('a commentary line without a link from the book has no link '
+      'target report', (tester) async {
+    final menu = await menuFor(
+      tester,
+      isMainText: false,
+      reportBook: TextBook(title: 'רש"י על ספר בדיקה', id: 9),
+      links: [
+        Link(
+          heRef: 'תוספות, א',
+          index1: 1,
+          path2: 'תוספות',
+          index2: 1,
+          connectionType: 'commentary',
+        ),
+      ],
+    );
+    expect(menu, isNot(contains('דווח על יעד הקישור')));
+  });
+
   testWidgets('a commentary column with a book id offers the link icon', (
     tester,
   ) async {
@@ -431,6 +478,7 @@ TextBookLoaded _loadedState({
   required TextBook book,
   required List<String> availableCommentators,
   List<CommentatorGroup>? commentatorGroups,
+  List<Link> links = const [],
 }) => TextBookLoaded(
   book: book,
   showLeftPane: false,
@@ -449,7 +497,7 @@ TextBookLoaded _loadedState({
           ),
       ],
   availableCommentators: availableCommentators,
-  links: const [],
+  links: links,
   visibleLinks: const [],
   linksByLine: {
     1: [for (final title in availableCommentators) _commentaryLink(title)],
