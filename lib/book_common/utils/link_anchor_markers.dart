@@ -94,22 +94,21 @@ Map<String, int> anchorStyleIndexByCommentator(Iterable<Link> links) {
   return {for (final title in titles) title: linkAnchorStyleIndexFor(title)};
 }
 
-/// הקומה, הסוגריים, הגופן וההדגשה של ציוני המפרשים, לפי תחילת שם הספר
-/// (#4394, העקרונות של Bshlomecha). שם שמתחיל במפתח ואחריו רווח מתאים, למשל
+/// הקומה, הסוגריים והגופן של ציוני המפרשים, לפי תחילת שם הספר (#4394,
+/// העקרונות של Bshlomecha). שם שמתחיל במפתח ואחריו רווח מתאים, למשל
 /// "באר היטב אורח חיים" ו"טורי זהב על שולחן ערוך יורה דעה".
 ///
-/// ההבחנה העיקרית בתוך קומה היא (עגולים) מול [מרובעים], כמו בשולחן ערוך
-/// הנדפס; {מסולסלים} וכתב מרובע — כשמפרש נוסף צריך הבחנה משלו על אותו דף
-/// (כתב מרובע עדיף על הדגשה). כתב עילי בלי סוגריים — רק למפרש אחד מאלה
-/// שנפגשים על אותו דף.
+/// בתוך קומה ההבחנה בסוגריים — (עגולים), [מרובעים], {מסולסלים} — ובגופן:
+/// מקורות או כתב מרובע, בלי הדגשה. העיקרון המנחה הוא זוגות מקבילים
+/// (Bshlomecha, הערה ב על PR #7346): חלקים של אותו ספר — אותו גופן וסוגריים
+/// שונים; מפרשים מקבילים — אותם סוגריים, אחד בכתב מרובע ואחד במקורות. כתב
+/// עילי בלי סוגריים — רק למפרש אחד מאלה שנפגשים על אותו דף.
 const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
-  // נושאי כלים ראשיים.
+  // נושאי כלים ראשיים. מג"א וט"ז באו"ח, וש"ך וט"ז ביו"ד — מקבילים: עגולים,
+  // ט"ז בכתב מרובע.
   'מגן אברהם': LinkAnchorVariant(LinkAnchorTier.primary),
-  'טורי זהב': LinkAnchorVariant(
-    LinkAnchorTier.primary,
-    delimiter: LinkAnchorDelimiter.brackets,
-  ),
-  // משנה ברורה — {מסולסלים}: בעגולים ובמרובעים כבר מג"א וט"ז באו"ח.
+  'טורי זהב': LinkAnchorVariant(LinkAnchorTier.primary, square: true),
+  // משנה ברורה — {מסולסלים}: העגולים כבר למג"א ולט"ז באו"ח.
   'משנה ברורה': LinkAnchorVariant(
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.braces,
@@ -121,13 +120,15 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     delimiter: LinkAnchorDelimiter.braces,
     square: true,
   ),
+  // ש"ך וסמ"ע בחו"מ — מקבילים.
   'שפתי כהן': LinkAnchorVariant(LinkAnchorTier.primary),
-  'מאירת עיניים': LinkAnchorVariant(
+  'מאירת עיניים': LinkAnchorVariant(LinkAnchorTier.primary, square: true),
+  // חלקת מחוקק ובית שמואל באבה"ע — מקבילים, במרובעים: העגולים בכתב מרובע
+  // כבר לט"ז.
+  'חלקת מחוקק': LinkAnchorVariant(
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.brackets,
   ),
-  'חלקת מחוקק': LinkAnchorVariant(LinkAnchorTier.primary),
-  // באבן העזר גם ט"ז במרובעים.
   'בית שמואל': LinkAnchorVariant(
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.brackets,
@@ -143,24 +144,29 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
   ),
-  'ביאור הגר"א': LinkAnchorVariant(
-    LinkAnchorTier.secondary,
-    delimiter: LinkAnchorDelimiter.braces,
-  ),
+  // הגר"א — בעגולים, בכתב מרובע: ביו"ד הוא נפגש באותה שורה עם באר היטב,
+  // כרתי ופלתי וחוות דעת, וכל ששת הסגנונות של הקומה תפוסים. כך שני הזוגות
+  // ביו"ד שומרים על העיקרון.
+  'ביאור הגר"א': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
   'עטרת זקנים': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.braces,
   ),
   'חק יעקב': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
+  'אשל אברהם': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+    square: true,
+  ),
   // בחו"מ: חידושים וביאורים של נתיבות המשפט — סגנון אחד (Bshlomecha).
   'נתיבות המשפט': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
   ),
-  // אורים ותומים בחו"מ — כתב מרובע: עגולים ומסולסלים בכתב מקורות כבר לבאר
-  // היטב ולגר"א.
+  // אורים ותומים בחו"מ — חלקים של ספר אחד: כתב מרובע, סוגריים שונים.
   'אורים ותומים, אורים': LinkAnchorVariant(
     LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
     square: true,
   ),
   'אורים ותומים, תומים': LinkAnchorVariant(
@@ -169,25 +175,60 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     square: true,
   ),
   'שער הציון': LinkAnchorVariant(LinkAnchorTier.secondary),
-  // ביורה דעה: חוות דעת נפגש באותו מקום עם כרתי (בסוגריים מרובעים, מודגש)
-  // ועם הגר"א (במסולסלים) — כתב מרובע מבדיל אותו משניהם (PR #7346).
-  'חוות דעת חדושים': LinkAnchorVariant(
+  // ביורה דעה: כרתי ופלתי — ספר אחד, במקורות; חוות דעת ביאורים וחדושים —
+  // ספר אחד, בכתב מרובע. כרתי (ביאורים) מקביל לביאורי חוות דעת, ופלתי
+  // (חידושים) לחידושיו — אותם סוגריים.
+  'כרתי': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'פלתי': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
+  'חוות דעת ביאורים': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
     square: true,
   ),
-  'חוות דעת ביאורים': LinkAnchorVariant(
+  'חוות דעת חדושים': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.braces,
     square: true,
   ),
-  // בטור: בית יוסף במרובעים ומודגש, דרישה בעגולים — פרישה ודרכי משה בכתב
-  // מרובע, כדי שלא יקבלו את הסימון של בית יוסף.
-  'פרישה': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
+  // בהלכות נדה ובשר בחלב, שבהם אין כרתי ופלתי — בסגנונות שלהם.
+  'תורת השלמים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'חדושי הלכות נדה': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
+  // בטור: בית יוסף ודרכי משה — מקבילים (המחבר והרמ"א); פרישה ודרישה —
+  // ספר אחד, בכתב מרובע; ב"ח במסולסלים.
+  'בית יוסף': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
   'דרכי משה': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
     square: true,
+  ),
+  'פרישה': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
+  'דרישה': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+    square: true,
+  ),
+  'ב"ח': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
+  'קונטרס אחרון על שולחן ערוך הרב': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
   ),
   // ברי"ף בבא קמא: רבינו אפרים נפגש עם שלטי הגיבורים, והשגות הראב"ד עם
   // חידושי אנשי שם — ובלי שורה כאן כל זוג היה מקבל אותו ציון.
