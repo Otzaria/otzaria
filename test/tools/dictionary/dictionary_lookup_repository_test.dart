@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tools/dictionary/dictionary_context_menu_entries.dart';
@@ -123,6 +126,81 @@ void main() {
       final matches = repository.findAramaicMatches('אביו');
 
       expect(matches, isEmpty);
+    });
+  });
+
+  group('ראשי תיבות עם אותיות השימוש (issue #7668)', () {
+    DictionaryLookupRepository repositoryWith(Map<String, List<String>> data) =>
+        DictionaryLookupRepository(loadAcronyms: () async => data);
+
+    test('הבל"ז מהמאגר האמיתי מוצא את בל"ז', () async {
+      final raw = jsonDecode(
+        File('assets/Acronyms.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final repository = repositoryWith(
+        raw.map(
+          (key, value) =>
+              MapEntry(key, value is List ? value.cast<String>() : <String>[]),
+        ),
+      );
+      await repository.ensureAcronymsLoaded();
+
+      expect(repository.findAcronym('הבל"ז'), isNull);
+      final matches = repository.findAcronymMatches('הבל"ז');
+      expect(matches.map((entry) => entry.acronym), ['בל"ז']);
+      expect(matches.single.meanings, contains('בלא זה'));
+      // צורה עם קידומת שקיימת במאגר שומרת על הפירוש שלה.
+      expect(repository.findAcronymMatches('ובל״ז').single.acronym, 'ובל"ז');
+    });
+
+    test('מסיר קידומת של אות אחת או שתיים רק כשאין התאמה אחרת', () async {
+      final repository = repositoryWith({
+        'בל"ז': ['בלא זה'],
+        'הר"ן': ['הרב רבנו נסים'],
+        'ר"ן': ['רבנו נסים'],
+        'ר\'': ['רבי'],
+        'ועי"ש': ['ועיין שם'],
+        'עי\'': ['עיין'],
+      });
+      await repository.ensureAcronymsLoaded();
+
+      for (final query in ['הבל"ז', 'ובל״ז', 'לבל"ז', 'שהבל"ז', 'והבל”ז']) {
+        expect(
+          repository.findAcronymMatches(query).map((entry) => entry.acronym),
+          ['בל"ז'],
+          reason: query,
+        );
+      }
+      // ראשי תיבות שמתחילים באות שימוש שומרים על ההתאמה שלהם.
+      expect(repository.findAcronymMatches('הר"ן').single.acronym, 'הר"ן');
+      expect(repository.findAcronymMatches('בל"ז').single.acronym, 'בל"ז');
+      // התאמת תחילית לצורה המקורית קודמת להסרת קידומת.
+      expect(
+        repository.findAcronymMatches("ועי'").map((entry) => entry.acronym),
+        ['ועי"ש'],
+      );
+      // לא מסירים עד מפתח של אות אחת, ולא קידומת שאינה אות שימוש.
+      expect(repository.findAcronymMatches("לר'"), isEmpty);
+      expect(repository.findAcronymMatches('גבל"ז'), isEmpty);
+      expect(repository.findAcronymMatches('מהבל"ז'), isEmpty);
+    });
+
+    testWidgets('תפריט ההקשר מציג את בל"ז כשמסומן הבל"ז', (tester) async {
+      final repository = repositoryWith({
+        'בל"ז': ['בלא זה'],
+      });
+      await repository.ensureAcronymsLoaded();
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
+      );
+
+      final entries = buildDictionaryContextMenuEntries(
+        context: tester.element(find.byType(SizedBox)),
+        selectedText: 'הבל"ז',
+        repository: repository,
+      );
+
+      expect(entries.first.children!.first.label, contains('בלא זה'));
     });
   });
 
@@ -522,33 +600,36 @@ void main() {
       },
     );
 
-    testWidgets('התפריט: בלי התאמה מדויקת אין מפריד ראשון, ועם חיתוך מוצג המספר', (
-      tester,
-    ) async {
-      final repo = DictionaryLookupRepository(
-        loadAramaicEntries: () async => [
-          for (var i = 0; i < 12; i++)
-            AramaicDictionaryEntry(aramaic: 'מילה$i ליה', hebrew: 'פירוש $i'),
-        ],
-      );
-      await repo.ensureAramaicLoaded();
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
-      );
-      final context = tester.element(find.byType(SizedBox));
+    testWidgets(
+      'התפריט: בלי התאמה מדויקת אין מפריד ראשון, ועם חיתוך מוצג המספר',
+      (
+        tester,
+      ) async {
+        final repo = DictionaryLookupRepository(
+          loadAramaicEntries: () async => [
+            for (var i = 0; i < 12; i++)
+              AramaicDictionaryEntry(aramaic: 'מילה$i ליה', hebrew: 'פירוש $i'),
+          ],
+        );
+        await repo.ensureAramaicLoaded();
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
+        );
+        final context = tester.element(find.byType(SizedBox));
 
-      final children = buildDictionaryContextMenuEntries(
-        context: context,
-        selectedText: 'ליה',
-        repository: repo,
-      ).single.children!;
+        final children = buildDictionaryContextMenuEntries(
+          context: context,
+          selectedText: 'ליה',
+          repository: repo,
+        ).single.children!;
 
-      // 8 צירופים (התקרה), מפריד, ופעולת פתיחה שמציינת את 4 החתוכים.
-      expect(children, hasLength(10));
-      expect(children.first.isDivider, isFalse);
-      expect(children[8].isDivider, isTrue);
-      expect(children.last.label, 'פתח במילון (עוד 4 צירופים)');
-    });
+        // 8 צירופים (התקרה), מפריד, ופעולת פתיחה שמציינת את 4 החתוכים.
+        expect(children, hasLength(10));
+        expect(children.first.isDivider, isFalse);
+        expect(children[8].isDivider, isTrue);
+        expect(children.last.label, 'פתח במילון (עוד 4 צירופים)');
+      },
+    );
 
     testWidgets('התפריט: טקסט מסומן שאינו מפתח מציג צירופים שלמים שבתוכו', (
       tester,
@@ -580,30 +661,33 @@ void main() {
       expect(opened, ['אמר ליה']); // הצירוף הראשון, לא כל הטקסט שמסומן
     });
 
-    testWidgets('התפריט: כשהטקסט כולו מפתח, מעדיפים אותו ולא את הצירופים שבתוכו', (
-      tester,
-    ) async {
-      final repo = DictionaryLookupRepository(
-        loadAramaicEntries: () async => const <AramaicDictionaryEntry>[
-          AramaicDictionaryEntry(aramaic: 'אמר ליה', hebrew: 'אמר לו'),
-          AramaicDictionaryEntry(aramaic: 'אמר ליה רב', hebrew: 'אמר לו רב'),
-        ],
-      );
-      await repo.ensureAramaicLoaded();
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
-      );
-      final context = tester.element(find.byType(SizedBox));
+    testWidgets(
+      'התפריט: כשהטקסט כולו מפתח, מעדיפים אותו ולא את הצירופים שבתוכו',
+      (
+        tester,
+      ) async {
+        final repo = DictionaryLookupRepository(
+          loadAramaicEntries: () async => const <AramaicDictionaryEntry>[
+            AramaicDictionaryEntry(aramaic: 'אמר ליה', hebrew: 'אמר לו'),
+            AramaicDictionaryEntry(aramaic: 'אמר ליה רב', hebrew: 'אמר לו רב'),
+          ],
+        );
+        await repo.ensureAramaicLoaded();
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
+        );
+        final context = tester.element(find.byType(SizedBox));
 
-      final children = buildDictionaryContextMenuEntries(
-        context: context,
-        selectedText: 'אמר ליה רב',
-        repository: repo,
-      ).single.children!;
+        final children = buildDictionaryContextMenuEntries(
+          context: context,
+          selectedText: 'אמר ליה רב',
+          repository: repo,
+        ).single.children!;
 
-      expect(children, hasLength(3)); // המפתח, מפריד, פתיחה
-      expect(children.first.label, startsWith('אמר ליה רב - '));
-    });
+        expect(children, hasLength(3)); // המפתח, מפריד, פתיחה
+        expect(children.first.label, startsWith('אמר ליה רב - '));
+      },
+    );
 
     testWidgets('נופל חזרה לחיפוש ארמי כשאין התאמת ראשי תיבות', (tester) async {
       await repository.ensureLoaded();
@@ -761,28 +845,34 @@ void main() {
       expect(groups.hiddenContainingKeys, 0);
     });
 
-    test('עם תקרה הצירופים לפי רלוונטיות (הקצרים קודם), וסופרים את החתוכים', () {
-      final roomy = repo.findAramaicMatchGroups(
-        'ליה',
-        maxContainingMatches: 10,
-      );
-      expect(keys(roomy.containing), [
-        'בעי ליה',
-        'גמר ליה',
-        'דבר ליה',
-        'א ב ג ליה',
-      ]);
-      expect(roomy.hiddenContainingKeys, 0);
+    test(
+      'עם תקרה הצירופים לפי רלוונטיות (הקצרים קודם), וסופרים את החתוכים',
+      () {
+        final roomy = repo.findAramaicMatchGroups(
+          'ליה',
+          maxContainingMatches: 10,
+        );
+        expect(keys(roomy.containing), [
+          'בעי ליה',
+          'גמר ליה',
+          'דבר ליה',
+          'א ב ג ליה',
+        ]);
+        expect(roomy.hiddenContainingKeys, 0);
 
-      final cut = repo.findAramaicMatchGroups('ליה', maxContainingMatches: 2);
-      expect(keys(cut.containing), ['בעי ליה', 'גמר ליה']);
-      expect(cut.hiddenContainingKeys, 2);
+        final cut = repo.findAramaicMatchGroups('ליה', maxContainingMatches: 2);
+        expect(keys(cut.containing), ['בעי ליה', 'גמר ליה']);
+        expect(cut.hiddenContainingKeys, 2);
 
-      final none = repo.findAramaicMatchGroups('ליה', maxContainingMatches: 0);
-      expect(none.containing, isEmpty);
-      expect(none.hiddenContainingKeys, 4);
-      expect(keys(none.exact), ['ליה']);
-    });
+        final none = repo.findAramaicMatchGroups(
+          'ליה',
+          maxContainingMatches: 0,
+        );
+        expect(none.containing, isEmpty);
+        expect(none.hiddenContainingKeys, 4);
+        expect(keys(none.exact), ['ליה']);
+      },
+    );
 
     test('מילה שאינה במילון מחזירה קבוצות ריקות', () {
       final groups = repo.findAramaicMatchGroups('זזזזזז');
@@ -967,7 +1057,10 @@ void main() {
       );
 
       expect(found.map((e) => e.hebrew), ['אדם', 'בן אנוש']);
-      expect(DictionaryLookupRepository.mergeAramaicMatches(found), hasLength(1));
+      expect(
+        DictionaryLookupRepository.mergeAramaicMatches(found),
+        hasLength(1),
+      );
     });
 
     test('ביצועים: בחירה של 20,000 מילים אינה מאטה (לא מתחילות בצירוף)', () {
@@ -1016,9 +1109,15 @@ void main() {
 
     test('אין הצעה למילה שכבר במילון, לצירוף, או כשאין מילה בסיס', () {
       expect(repo.suggestAramaicBaseWord('אמר'), isNull);
-      expect(repo.suggestAramaicBaseWord('דבעי'), isNull); // "בעי" רק בתוך צירוף
+      expect(
+        repo.suggestAramaicBaseWord('דבעי'),
+        isNull,
+      ); // "בעי" רק בתוך צירוף
       expect(repo.suggestAramaicBaseWord('דאמר ליה'), isNull);
-      expect(repo.suggestAramaicBaseWord('גאמר'), isNull); // ג אינה קידומת נפוצה
+      expect(
+        repo.suggestAramaicBaseWord('גאמר'),
+        isNull,
+      ); // ג אינה קידומת נפוצה
       expect(repo.suggestAramaicBaseWord('ודבאמר'), isNull); // שלוש אותיות
       expect(repo.suggestAramaicBaseWord('זזזזזז'), isNull);
       expect(repo.suggestAramaicBaseWord(''), isNull);
