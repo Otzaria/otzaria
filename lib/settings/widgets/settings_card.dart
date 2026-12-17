@@ -553,9 +553,9 @@ class SettingsActionTile extends StatelessWidget {
     return false;
   }
 
-  Widget _buildColumnLayout() {
+  Widget _buildColumnLayout(BuildContext context) {
     final iconWidget = _buildIcon();
-    final content = Padding(
+    Widget content = Padding(
       padding: AppTokens.listRowPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -599,6 +599,17 @@ class SettingsActionTile extends StatelessWidget {
         ],
       ),
     );
+    if (!enabled) {
+      // כמו ListTile מושבת: טקסט ואייקונים באפור גם כשהשורה נערמת.
+      final disabled = Theme.of(context).disabledColor;
+      content = IconTheme.merge(
+        data: IconThemeData(color: disabled),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: disabled),
+          child: content,
+        ),
+      );
+    }
     if (onTap == null) return content;
     // _buildListTile מעביר onTap ל-ListTile; ב-layout האנכי אין ListTile,
     // אז ה-InkWell הוא מה שמאפשר ללחוץ על השורה (למשל לפתוח ExpandableSection).
@@ -618,7 +629,7 @@ class SettingsActionTile extends StatelessWidget {
     if (!responsiveActions && columnBelowWidth == null) {
       return _buildListTile();
     }
-    if (stacked) return _buildColumnLayout();
+    if (stacked) return _buildColumnLayout(context);
     return LayoutBuilder(
       builder: (context, constraints) =>
           (columnBelowWidth != null &&
@@ -629,7 +640,7 @@ class SettingsActionTile extends StatelessWidget {
                     Directionality.of(context),
                     MediaQuery.textScalerOf(context),
                   ))
-          ? _buildColumnLayout()
+          ? _buildColumnLayout(context)
           : _buildListTile(),
     );
   }
