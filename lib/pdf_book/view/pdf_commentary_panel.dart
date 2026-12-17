@@ -36,6 +36,7 @@ import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
+import 'package:otzaria/text_book/utils/commentary_title_visibility.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
@@ -1648,6 +1649,13 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       }
       var title = link.fallbackDisplayReference;
       unawaited(link.displayReference.then((value) => title = value));
+      final previousLink = item.previousVisibleLink;
+      String? previousTitle;
+      if (previousLink != null) {
+        unawaited(
+          previousLink.displayReference.then((value) => previousTitle = value),
+        );
+      }
       final isRashi =
           LinkTypes.isDependentTextLink(link.connectionType) &&
           isRashiTitle(utils.getTitleFromPath(link.path2));
@@ -1700,10 +1708,15 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
                         laazCommentaryEntrySpan(entry: entry).toPlainText(),
                   )
             : const <String>[];
+        final shownTitle = _pdfCommentaryItemTitle(
+          link: link,
+          title: title,
+          previousLink: previousLink,
+          previousTitle: previousTitle,
+          settings: settings,
+        );
         return [
-          plainCommentarySelectionLine(
-            _pdfCommentaryLinkTitle(link, title, settings),
-          ),
+          if (shownTitle != null) plainCommentarySelectionLine(shownTitle),
           body,
           for (final entry in laaz) plainCommentarySelectionLine(entry),
         ];
@@ -1894,6 +1907,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       linkKey: _getLinkKey,
       headerIndexOut: headerFlatIndex,
       linkIndexOut: linkFlatIndex,
+      isLinkVisible: (_) => true,
     );
     _linkFlatIndex = linkFlatIndex;
     _groupHeaderFlatIndex = headerFlatIndex;
@@ -2118,6 +2132,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
           final generation = _searchBloc.generation;
           child = _PdfCommentaryLinkItem(
             link: link,
+            previousLink: item.previousVisibleLink,
             settingsState: settingsState,
             fontSize: widget.fontSize,
             openBookCallback: widget.openBookCallback,
@@ -2569,6 +2584,9 @@ class _PdfCommentaryGroupHeader extends StatelessWidget {
 /// One commentary of a group: its reference title and its content.
 class _PdfCommentaryLinkItem extends StatelessWidget {
   final Link link;
+
+  /// הקטע המוצג הקודם באותה קבוצה — כותרת זהה לשלו אינה חוזרת (#7621).
+  final Link? previousLink;
   final SettingsState settingsState;
   final double fontSize;
   final Function(OpenedTab) openBookCallback;
@@ -2585,6 +2603,7 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
 
   const _PdfCommentaryLinkItem({
     required this.link,
+    this.previousLink,
     required this.settingsState,
     required this.fontSize,
     required this.openBookCallback,
@@ -2620,31 +2639,42 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             FutureBuilder<String>(
-              future: link.displayReference,
-              builder: (context, snapshot) {
-                final displayTitle = _pdfCommentaryLinkTitle(
-                  link,
-                  snapshot.data ?? link.fallbackDisplayReference,
-                  settingsState,
-                );
-                final reportedTitle = displayTitle;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  onLinkTitleRendered?.call(link, reportedTitle);
-                });
-                return Text(
-                  displayTitle,
-                  style: TextStyle(
-                    fontSize: fontSize - 4,
-                    fontWeight: FontWeight.normal,
-                    fontFamily: AppFonts.renderFontFamily(
-                      settingsState.commentatorsFontFamily,
+              future: previousLink?.displayReference,
+              builder: (context, previousSnapshot) => FutureBuilder<String>(
+                future: link.displayReference,
+                builder: (context, snapshot) {
+                  final displayTitle = _pdfCommentaryItemTitle(
+                    link: link,
+                    title: snapshot.data ?? link.fallbackDisplayReference,
+                    previousLink: previousLink,
+                    previousTitle: previousSnapshot.data,
+                    settings: settingsState,
+                  );
+                  // דיווח ריק דורס כותרת שדווחה קודם — לשחזור העתקה נכון.
+                  final reportedTitle = displayTitle ?? '';
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    onLinkTitleRendered?.call(link, reportedTitle);
+                  });
+                  if (displayTitle == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      bottom: density.spacing(AppTokens.spaceXS),
                     ),
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                );
-              },
+                    child: Text(
+                      displayTitle,
+                      style: TextStyle(
+                        fontSize: fontSize - 4,
+                        fontWeight: FontWeight.normal,
+                        fontFamily: AppFonts.renderFontFamily(
+                          settingsState.commentatorsFontFamily,
+                        ),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
-            SizedBox(height: density.spacing(AppTokens.spaceXS)),
             AppContextMenuRegion(
               // ריחוף מקדים את טעינת קישורי קטע היעד, כדי שהתפריט
               // ייבנה עם נתונים מוכנים. הלחיצה מכסה מגע/עט (אין ריחוף).
@@ -2705,6 +2735,27 @@ String _pdfCommentaryLinkTitle(
     marker == null ? title : anchoredLinkTitle(link, marker, title),
     settings,
   );
+}
+
+/// כותרת הקטע כפי שהיא מוצגת: כותרת זהה לזו של הקטע הקודם [previousLink]
+/// אינה חוזרת, ונשארת רק אות העוגן אם יש (#7621, כמו בתצוגת הטקסט #4616).
+/// null — אין כותרת להציג.
+String? _pdfCommentaryItemTitle({
+  required Link link,
+  required String title,
+  required Link? previousLink,
+  required String? previousTitle,
+  required SettingsState settings,
+}) {
+  if (!commentaryTitleRepeatsPrevious(
+    displayTitle: title,
+    previousLink: previousLink,
+    previousDisplayTitle: previousTitle,
+  )) {
+    return _pdfCommentaryLinkTitle(link, title, settings);
+  }
+  final marker = link.anchorStart == null ? null : anchorMarkerText(link);
+  return marker == null ? null : _pdfCommentaryTitle(marker, settings);
 }
 
 // הבחירה המלאה כוללת גם קטעים שלא נבנו; בחירה חלקית נשארת בידי Flutter.
