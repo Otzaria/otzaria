@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/repository/book_toc_loader.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -39,6 +40,21 @@ Future<TextBook?> _tractateOf(Link link) async {
 }
 
 Future<int?> _lineCountOf(TextBook tractate) async {
+  final id = tractate.id;
+  if (id != null) {
+    final record = await BookDatabaseResolver.resolveBookById(
+      id,
+      source: tractate.source,
+    );
+    final book = record?.book;
+    if (book != null &&
+        book.title == tractate.title &&
+        book.categoryId == tractate.categoryId &&
+        !book.isFileBacked &&
+        book.totalLines > 0) {
+      return book.totalLines;
+    }
+  }
   final text = await LibraryProviderManager.instance.getBookText(
     tractate.title,
     categoryId: tractate.categoryId,

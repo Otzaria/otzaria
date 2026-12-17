@@ -824,6 +824,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   Future<void> _openAnchorTarget(Link link) {
+    _dafHeadingOpen.cancel();
     LinkPreviewOverlay.dismiss(window: _previewWindow);
     return openLinkTarget(link, widget.openBookCallback);
   }
@@ -875,20 +876,23 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       _openAnchorTarget(link);
       return true;
     }
-    _dafHeadingOpen.resolve(
-      source,
-      sectionHeadingFromUrl(url, widget.content),
-      (
-        link,
-      ) {
-        if (mounted) _openAnchorTarget(link);
-      },
-    );
+    final heading = sectionHeadingFromUrl(url, widget.content);
+    _dafHeadingOpen.resolve(source, heading, (link) {
+      if (_isCurrentSectionSource(url, heading)) _openAnchorTarget(link);
+    });
     return true;
   }
 
-  Link? _sectionSourceFromUrl(String url, TextBookLoaded state) {
-    if (!widget.isMainText || state.book.versionTitle != null) {
+  bool _isCurrentSectionSource(String url, String? heading) =>
+      mounted &&
+      TickerMode.getValuesNotifier(context).value.enabled &&
+      _sectionSourceFromUrl(url, context.read<TextBookBloc>().state) != null &&
+      sectionHeadingFromUrl(url, widget.content) == heading;
+
+  Link? _sectionSourceFromUrl(String url, TextBookState state) {
+    if (!widget.isMainText ||
+        state is! TextBookLoaded ||
+        state.book.versionTitle != null) {
       return null;
     }
     return sectionSourceLinkFromUrl(
@@ -1026,13 +1030,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     final source = _sectionSourceFromUrl(url, state);
     if (source != null) {
-      _dafHeadingPreview.resolve(
-        source,
-        sectionHeadingFromUrl(url, widget.content),
-        (link) {
-          if (mounted) show(link);
-        },
-      );
+      final heading = sectionHeadingFromUrl(url, widget.content);
+      _dafHeadingPreview.resolve(source, heading, (link) {
+        if (_isCurrentSectionSource(url, heading)) show(link);
+      });
       return;
     }
     final link = anchor?.link ?? inlineLinkFromPreviewUrl(url);
@@ -1478,6 +1479,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.tab, widget.tab) ||
         oldWidget.isMainText != widget.isMainText) {
+      _cancelPendingPreview();
+      _dafHeadingOpen.cancel();
       _copySelectionRevision++;
       _registerSelectionCopy();
     }

@@ -565,6 +565,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   /// פתיחת יעד התצוגה המקדימה: חלונית מתאימה, או ספר עבור Linker.
   Future<void> _openPreviewDestination(Link link, {int? sourceLine}) async {
+    _dafHeadingOpen.cancel();
     LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
     if (!shouldOpenPreviewLinkInBook(link)) {
       if (sourceLine != null) {
@@ -644,6 +645,7 @@ class _CombinedViewState extends State<CombinedView> {
   }
 
   Future<void> _openLinkTarget(Link link) {
+    _dafHeadingOpen.cancel();
     LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
     return openLinkTarget(link, _openTab);
   }
@@ -688,16 +690,22 @@ class _CombinedViewState extends State<CombinedView> {
     });
     _cancelPendingAnchorHover();
     if (source != null) {
-      _dafHeadingOpen.resolve(source, sectionHeadingFromUrl(url, widget.data), (
-        link,
-      ) {
-        if (!_disposed && mounted) _openLinkTarget(link);
+      final heading = sectionHeadingFromUrl(url, widget.data);
+      _dafHeadingOpen.resolve(source, heading, (link) {
+        if (_isCurrentSectionSource(url, heading)) _openLinkTarget(link);
       });
     } else {
       _openPreviewDestination(anchor!.link, sourceLine: anchor.line);
     }
     return true;
   }
+
+  bool _isCurrentSectionSource(String url, String? heading) =>
+      !_disposed &&
+      mounted &&
+      TickerMode.getValuesNotifier(context).value.enabled &&
+      _sectionSourceFromUrl(url) != null &&
+      sectionHeadingFromUrl(url, widget.data) == heading;
 
   Link? _sectionSourceFromUrl(String url) {
     final state = _textBookBloc.state;
@@ -822,15 +830,12 @@ class _CombinedViewState extends State<CombinedView> {
 
     final source = _sectionSourceFromUrl(url);
     if (source != null) {
-      _dafHeadingPreview.resolve(
-        source,
-        sectionHeadingFromUrl(url, widget.data),
-        (link) {
-          if (!_disposed && mounted) {
-            _showLinkPreview(link, globalPosition, hoverMode: hoverMode);
-          }
-        },
-      );
+      final heading = sectionHeadingFromUrl(url, widget.data);
+      _dafHeadingPreview.resolve(source, heading, (link) {
+        if (_isCurrentSectionSource(url, heading)) {
+          _showLinkPreview(link, globalPosition, hoverMode: hoverMode);
+        }
+      });
       return;
     }
     final anchor = _anchorLinkFromUrl(url);
@@ -1194,6 +1199,7 @@ class _CombinedViewState extends State<CombinedView> {
     _cancelCommentaryReveal();
     _lastLinkSelectionRequestId = 0;
     _cancelPendingAnchorHover();
+    _dafHeadingOpen.cancel();
     LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
     _activeAnchorLine = null;
     _activeAnchorIndex = null;
