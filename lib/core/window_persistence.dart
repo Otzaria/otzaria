@@ -334,7 +334,7 @@ class WindowPersistenceBinding {
           : _devicePixelRatio();
       if (physicalBounds == null) {
         // אין גבולות שמורים (הפעלה ראשונה) — גודל ברירת מחדל ממורכז.
-        await _geometry.setSize(WindowPersistence.defaultSize);
+        await _geometry.setSize(await _firstRunSize());
         await _window.center();
         return;
       }
@@ -361,6 +361,29 @@ class WindowPersistenceBinding {
       // Ignore; window stays at its current bounds.
     } finally {
       _isRestoring = false;
+    }
+  }
+
+  /// גודל ברירת המחדל, מוקטן לשטח העבודה של המסך ש-center() ממרכז עליו
+  /// (שתחת הסמן, אחרת הראשי). חלון גדול ממנו ממורכז כשראשו מעל קצה המסך.
+  Future<Size> _firstRunSize() async {
+    const size = WindowPersistence.defaultSize;
+    try {
+      final primary = await screenRetriever.getPrimaryDisplay();
+      final displays = await screenRetriever.getAllDisplays();
+      final cursor = await screenRetriever.getCursorScreenPoint();
+      final display = displays.firstWhere(
+        (d) => (d.visiblePosition! & d.size).contains(cursor),
+        orElse: () => primary,
+      );
+      final area = display.visibleSize ?? display.size;
+      if (area.isEmpty || !area.isFinite) return size;
+      return Size(
+        math.min(size.width, area.width),
+        math.min(size.height, area.height),
+      );
+    } catch (_) {
+      return size;
     }
   }
 
