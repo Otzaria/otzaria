@@ -1429,7 +1429,9 @@ PopupMenuEntry<T> buildAppSubmenuPopupMenuItem<T>({
   return buildAppCustomPopupMenuItem<T>(
     context: context,
     metrics: metrics,
-    enabled: onSelected != null,
+    // הכפתור הפנימי הוא שצובע ריחוף ופוקוס ופותח את תת-התפריט. PopupMenuItem
+    // מופעל היה צובע שכבת ריחוף נוספת, והשורה נראית כהה משורה רגילה.
+    enabled: false,
     child: _SubmenuItemWidget<T>(
       metrics: metrics,
       label: label,

@@ -489,14 +489,12 @@ class _MeasurementConverterScreenState
                             context,
                             AppTokens.animFast,
                           ),
+                          // החלפה חלקה בין שני הפאנלים: מעבר שקוף והגדלה קלה, בלי סיבוב.
                           transitionBuilder: (child, animation) =>
-                              RotationTransition(
-                                turns: Tween<double>(
-                                  begin: 0.5,
-                                  end: 0.0,
-                                ).animate(animation),
-                                child: FadeTransition(
-                                  opacity: animation,
+                              FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: animation,
                                   child: child,
                                 ),
                               ),
@@ -618,7 +616,7 @@ class _MeasurementConverterScreenState
       onPaneWidthChanged: (nextWidth) {
         _categoriesPaneWidth = nextWidth;
       },
-      wrapPaneInFloatingPanel: true,
+      framelessInWideLayout: true,
       mainContent: SingleChildScrollView(
         padding: const EdgeInsets.all(AppTokens.spaceMD),
         child: Align(
@@ -644,7 +642,6 @@ class _MeasurementConverterScreenState
 
   Widget _buildCategoriesPane({required bool closeOnSelect}) {
     return Container(
-      color: AppSurfaces.panelBackground(context),
       padding: const EdgeInsets.symmetric(
         vertical: AppTokens.spaceMD,
         horizontal: AppTokens.spaceSM,

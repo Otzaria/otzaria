@@ -478,6 +478,11 @@ class _SearchDialogState extends State<SearchDialog> {
     return IndexingWarningContainer(
       inProgressDismissed: _indexInProgressWarningDismissed,
       onDismiss: () => setState(() => _indexInProgressWarningDismissed = true),
+      // הרווח בבאנר עצמו: בלי אזהרה אין רווח ריק מעל בורר המצב.
+      margin: const EdgeInsetsDirectional.only(
+        top: AppTokens.spaceXS,
+        bottom: 12,
+      ),
     );
   }
 

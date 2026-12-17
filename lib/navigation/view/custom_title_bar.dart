@@ -2091,6 +2091,7 @@ class _WorkspaceSwitchButton extends StatelessWidget {
             painter.dispose();
             final button = Theme(
               data: theme.copyWith(
+                // ui-lint: allow UIL-041 — כפתור שם שולחן העבודה צבוע כשאר כפתורי סרגל הכותרת (title-bar-workspace-name)
                 textButtonTheme: TextButtonThemeData(style: style),
                 tooltipTheme: truncated
                     ? theme.tooltipTheme.copyWith(excludeFromSemantics: true)
