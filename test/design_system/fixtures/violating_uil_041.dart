@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 
 Widget a(ThemeData theme, Widget child) => Theme(
   data: theme.copyWith(
-    filledButtonTheme: FilledButtonThemeData( // LINT
-      style: FilledButton.styleFrom(backgroundColor: Colors.white),
-    ),
+    filledButtonTheme: const FilledButtonThemeData(), // LINT
   ),
   child: child,
 );
