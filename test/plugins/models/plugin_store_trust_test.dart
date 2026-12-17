@@ -26,55 +26,27 @@ void main() {
     });
   });
 
-  test('fromJson מקבל רק true מפורש', () {
-    for (final value in <Object?>['true', 1, null, 'yes', false]) {
-      final trust = PluginStoreTrust.fromJson({
-        'isVerified': value,
-        'aiTorahContent': value,
-      });
-      expect(trust.isDefault, isTrue, reason: '$value');
-    }
-    expect(PluginStoreTrust.fromJson('not a map').isDefault, isTrue);
-  });
+  group('PluginArtifact.fromJson', () {
+    const sha =
+        '232ab389e58342b612da22a14ff53f30bcc2c21da9bb7dd13f42c9174f222787';
 
-  group('רשומות האמון השמורות', () {
-    test('נשמרות ונקראות בחזרה, כולל רשומת "לא מאומת" עם iat', () {
-      final records = {
-        'org.a': const PluginTrustRecord(
-          PluginStoreTrust(isVerified: true),
-          iat: 10,
-        ),
-        'org.b': const PluginTrustRecord(
-          PluginStoreTrust(aiTorahContent: true),
-          iat: 20,
-        ),
-        'org.c': const PluginTrustRecord(PluginStoreTrust(), iat: 30),
-      };
+    test('גרסה ו-SHA-256 תקינים', () {
       expect(
-        decodePluginTrustRecords(encodePluginTrustRecords(records)),
-        records,
+        PluginArtifact.fromJson({'version': '1.0.0', 'sha256': sha}),
+        const PluginArtifact(version: '1.0.0', sha256: sha),
       );
     });
 
-    test('רשומה ישנה בלי iat נקראת כ-iat 0', () {
-      expect(decodePluginTrustRecords('{"org.a": {"isVerified": true}}'), {
-        'org.a': const PluginTrustRecord(
-          PluginStoreTrust(isVerified: true),
-          iat: 0,
-        ),
-      });
-    });
-
-    test('קלט פגום נקרא כמפה ריקה', () {
-      for (final raw in [
+    test('קלט פגום → null', () {
+      for (final json in <Object?>[
         null,
-        '',
-        'not json',
-        '[]',
-        '{"": {"isVerified": true}}',
-        '{"org.a": 5}',
+        'x',
+        {'version': '1.0.0'},
+        {'version': '', 'sha256': sha},
+        {'version': '1.0.0', 'sha256': sha.toUpperCase()},
+        {'version': '1.0.0', 'sha256': sha.substring(2)},
       ]) {
-        expect(decodePluginTrustRecords(raw), isEmpty, reason: '$raw');
+        expect(PluginArtifact.fromJson(json), isNull, reason: '$json');
       }
     });
   });

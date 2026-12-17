@@ -28,6 +28,8 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
@@ -1074,6 +1076,28 @@ void main() {
       expect(await db.getPermission(pluginId, 'clipboard.read'), isTrue);
       expect(await db.getPluginKV(pluginId, 'settings', 'theme'), '"dark"');
     });
+
+    test(
+      'תוסף משוחזר מגיבוי אינו יורש ארכיון רשום ולכן אין לו סימון',
+      () async {
+        const pluginId = 'trusted.plugin';
+        const artifact = PluginArtifact(version: '1.0.0', sha256: _fakeSha);
+        await installTestPlugin(pluginId);
+        final backup = await createPluginsBackup();
+        final trust = PluginTrustStore.instance;
+        trust.recordInstall(pluginId, artifact);
+
+        await BackupService.restoreFromBackup(
+          backup.path,
+          mode: BackupImportMode.merge,
+        );
+        expect(trust.artifactOf(pluginId), artifact);
+
+        await BackupService.restoreFromBackup(backup.path);
+        expect(trust.artifactOf(pluginId), isNull);
+        expect(trust.marks, isNot(contains(pluginId)));
+      },
+    );
 
     test('מדלג על תוספי development בגיבוי', () async {
       final db = PluginSystemDatabase.instance;
@@ -2795,3 +2819,6 @@ class _PausingFolderWriteCache extends HiveCache {
     await super.setObject(key, value);
   }
 }
+
+const _fakeSha =
+    '232ab389e58342b612da22a14ff53f30bcc2c21da9bb7dd13f42c9174f222787';

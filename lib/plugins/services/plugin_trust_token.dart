@@ -5,26 +5,26 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:pinenacl/ed25519.dart' as ed;
 
-/// אסימון אמון שאתר החנות חותם לכל תוסף, כדי שמחשב בלי רשת יידע מה מאומת.
+/// אסימון אמון שאתר החנות חותם לכל ארכיון תוסף שפורסם.
 ///
 /// התבנית: `<payloadB64url>.<signatureB64url>`, base64url בלי ריפוד. ה-payload
-/// הוא JSON של `{"v":1,"uid","isVerified","aiTorahContent","iat"}`, והחתימה
-/// Ed25519 על בתיו. אסימון פגום, זר או במפתח אחר נדחה בשקט.
+/// הוא JSON של `{"v":2,"uid","version","sha256","isVerified","aiTorahContent","iat"}`,
+/// והחתימה Ed25519 על בתיו. אסימון פגום, זר או במפתח אחר נדחה בשקט.
 abstract final class PluginTrustToken {
   /// המפתח הציבורי של האתר (base64 של 32 בתים).
   static const String pinnedPublicKey =
       'PB03A9T2iu5zwQ658L44pS9FT3ZF7Zhqk0VDbrVl1pA=';
 
   static const int maxLength = 1024;
-  static const int supportedVersion = 1;
+  static const int supportedVersion = 2;
 
   /// קובץ הלוואי שליד ארכיון: `<archive>.otztrust`, ובו האסימון בלבד.
   static const String sidecarExtension = '.otztrust';
 
   static final RegExp _b64url = RegExp(r'^[A-Za-z0-9_-]+$');
 
-  /// הרשומה שהאסימון חותם עליה, או `null` כשאינו תקף עבור [pluginId].
-  static PluginTrustRecord? verify(
+  /// תוכן האסימון, או `null` כשאינו תקף או אינו של [pluginId].
+  static PluginTrustClaim? verify(
     String? token, {
     required String pluginId,
     String publicKey = pinnedPublicKey,
@@ -66,33 +66,39 @@ abstract final class PluginTrustToken {
     if (json is! Map) return null;
     final v = json['v'];
     final uid = json['uid'];
+    final version = json['version'];
+    final sha256 = json['sha256'];
     final isVerified = json['isVerified'];
     final aiTorahContent = json['aiTorahContent'];
     final iat = json['iat'];
     if (v is! int || v != supportedVersion) return null;
     if (uid is! String || uid != pluginId) return null;
+    if (version is! String || version.isEmpty) return null;
+    if (!PluginArtifact.isSha256(sha256)) return null;
     if (isVerified is! bool || aiTorahContent is! bool) return null;
     if (iat is! int || iat < 0) return null;
-    return PluginTrustRecord(
-      PluginStoreTrust(isVerified: isVerified, aiTorahContent: aiTorahContent),
+    return PluginTrustClaim(
+      uid: uid,
+      artifact: PluginArtifact(version: version, sha256: sha256 as String),
+      trust: PluginStoreTrust(
+        isVerified: isVerified,
+        aiTorahContent: aiTorahContent,
+      ),
       iat: iat,
     );
   }
 
-  /// קורא ומאמת את קובץ הלוואי של [archivePath]. כל כשל (אין קובץ, קובץ
-  /// גדול, אסימון לא תקף) מחזיר `null`, ולעולם אינו עוצר התקנה.
-  static Future<PluginTrustRecord?> readSidecar(
-    String archivePath, {
-    required String pluginId,
-    String publicKey = pinnedPublicKey,
-  }) async {
+  /// האסימון שבקובץ הלוואי של [archivePath], בלי אימות. כל כשל (אין קובץ,
+  /// קובץ גדול) מחזיר `null`, ולעולם אינו עוצר התקנה.
+  static Future<String?> readSidecar(String archivePath) async {
     try {
       final file = File('$archivePath$sidecarExtension');
       if (!await file.exists()) return null;
       // שוליים לרווח ולסימן BOM שעורך טקסט עלול להוסיף.
       if (await file.length() > maxLength + 16) return null;
       final text = (await file.readAsString()).replaceFirst('﻿', '');
-      return verify(text.trim(), pluginId: pluginId, publicKey: publicKey);
+      final token = text.trim();
+      return token.isEmpty ? null : token;
     } catch (error) {
       debugPrint('Plugin trust sidecar ignored: $error');
       return null;

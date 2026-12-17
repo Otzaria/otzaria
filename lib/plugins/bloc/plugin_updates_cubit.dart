@@ -14,17 +14,22 @@ import 'package:package_info_plus/package_info_plus.dart';
 @immutable
 class PluginUpdatesState {
   final Map<String, PluginUpdateInfo> updates;
-  final Map<String, PluginStoreTrust> trust;
+  final Map<String, PluginInstalledMark> trust;
 
   const PluginUpdatesState(this.updates, {this.trust = const {}});
 
   PluginUpdateInfo? updateFor(String pluginId) => updates[pluginId];
 
-  /// תוסף פיתוח אינו נבדק מול החנות, ולכן אינו מאומת גם כשמזההו תואם.
-  PluginTrustMark trustMarkFor(InstalledPlugin plugin) =>
-      PluginUpdateCheckService.isStoreChecked(plugin)
-      ? trust[plugin.pluginId]?.mark ?? PluginTrustMark.none
-      : PluginTrustMark.none;
+  /// סימון רק לארכיון שהותקן ונחתם; תוסף פיתוח אינו מאומת גם כשמזההו תואם.
+  PluginTrustMark trustMarkFor(InstalledPlugin plugin) {
+    if (!PluginUpdateCheckService.isStoreChecked(plugin)) {
+      return PluginTrustMark.none;
+    }
+    final mark = trust[plugin.pluginId];
+    return mark != null && mark.version == plugin.version
+        ? mark.trust.mark
+        : PluginTrustMark.none;
+  }
 }
 
 /// מחזיק את תוצאות בדיקת העדכונים עבור ה-UI.
@@ -64,7 +69,7 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
        _clock = clock ?? DateTime.now,
        _trustStore = trustStore ?? PluginTrustStore.instance,
        super(const PluginUpdatesState({})) {
-    // אסימון שליד ארכיון מותקן מעדכן את הסימון גם בלי בדיקה מקוונת.
+    // התקנה, הסרה ואסימון שליד ארכיון מעדכנים את הסימון גם בלי בדיקה מקוונת.
     _trustChanges = _trustStore.changes.listen((_) {
       if (!isClosed) _emitFiltered();
     });
@@ -108,18 +113,10 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
       _nextCheckAt = _clock().add(checkTtl);
       _checkedIds = eligibleIds;
       _fetched = result.updates;
-      // תוסף שנבדק ואינו בתשובה (למשל, אינו בחנות) אינו מאומת עוד, ושעת
-      // הבדיקה מונעת מאסימון ישן שליד ארכיון להחזיר את הסימון.
-      final checkedAt = _clock().millisecondsSinceEpoch ~/ 1000;
-      _trustStore.applyOnlineCheck({
-        for (final id in eligibleIds)
-          id:
-              result.signedTrust[id] ??
-              PluginTrustRecord(
-                result.trust[id] ?? const PluginStoreTrust(),
-                iat: checkedAt,
-              ),
-      });
+      _trustStore.applyOnlineCheck(
+        checked: eligibleIds,
+        present: result.present,
+      );
       _emitFiltered();
     } finally {
       _checkInFlight = false;

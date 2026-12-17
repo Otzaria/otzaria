@@ -5,8 +5,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
-import 'package:otzaria/plugins/models/plugin_store_trust.dart';
-import 'package:otzaria/plugins/services/plugin_trust_token.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 
 /// עדכון זמין לתוסף מותקן, כפי שהוחזר מבדיקת ה-batch מול החנות.
@@ -18,28 +17,28 @@ class PluginUpdateInfo {
   /// כתובת הורדה מוחלטת, מוצמדת לגרסה — מה שהוצג הוא מה שיותקן.
   final String downloadUrl;
 
+  /// אסימון האמון של הארכיון המוצע; נבדק מול הארכיון שהותקן בפועל.
+  final String? targetTrustToken;
+
   const PluginUpdateInfo({
     required this.pluginId,
     required this.version,
     required this.downloadUrl,
+    this.targetTrustToken,
   });
 }
 
-/// תוצאת בדיקת ה-batch: עדכונים זמינים, ואמון החנות בתוספים שנבדקו.
+/// תוצאת בדיקת ה-batch: עדכונים זמינים, והאסימונים של כל תוסף שבתשובה.
 @immutable
 class PluginStoreCheckResult {
   final Map<String, PluginUpdateInfo> updates;
 
-  /// רק תוספים שהחנות סימנה; תוסף שנבדק ואינו כאן אינו מאומת.
-  final Map<String, PluginStoreTrust> trust;
-
-  /// תוספים שהרשומה שלהם נשאה אסימון חתום תקף, עם ה-`iat` שבו.
-  final Map<String, PluginTrustRecord> signedTrust;
+  /// כל תוסף שהחנות החזירה, גם בלי עדכון; תוסף שנבדק ואינו כאן נעדר מהחנות.
+  final Map<String, PluginStoreTokens> present;
 
   const PluginStoreCheckResult({
     this.updates = const {},
-    this.trust = const {},
-    this.signedTrust = const {},
+    this.present = const {},
   });
 }
 
@@ -55,12 +54,10 @@ class PluginUpdateCheckService {
 
   final http.Client _client;
   final bool Function() _updatesAllowedReader;
-  final String _trustPublicKey;
 
   PluginUpdateCheckService({
     http.Client? client,
     bool Function()? updatesAllowedReader,
-    this._trustPublicKey = PluginTrustToken.pinnedPublicKey,
   }) : _client = client ?? http.Client(),
        _updatesAllowedReader = updatesAllowedReader ?? updatesAllowed {
     if (client == null) {
@@ -103,20 +100,13 @@ class PluginUpdateCheckService {
           .get(buildUpdatesUri(eligible, appVersion: appVersion))
           .timeout(requestTimeout);
       if (response.statusCode != 200) return null;
-      final result = parseUpdatesResponse(
-        response.body,
-        trustPublicKey: _trustPublicKey,
-      );
+      final result = parseUpdatesResponse(response.body);
       if (result == null) return null;
       final requested = {for (final p in eligible) p.pluginId};
       return PluginStoreCheckResult(
         updates: result.updates,
-        trust: {
-          for (final entry in result.trust.entries)
-            if (requested.contains(entry.key)) entry.key: entry.value,
-        },
-        signedTrust: {
-          for (final entry in result.signedTrust.entries)
+        present: {
+          for (final entry in result.present.entries)
             if (requested.contains(entry.key)) entry.key: entry.value,
         },
       );
@@ -145,14 +135,11 @@ class PluginUpdateCheckService {
     );
   }
 
-  /// מפרסרת את תשובת ה-batch: עדכונים בפועל, ואמון לכל רשומה (גם בלי עדכון).
-  /// אסימון חתום תקף גובר על הבוליאנים שלצידו (שרת ישן שולח בוליאנים בלבד).
+  /// מפרסרת את תשובת ה-batch: עדכונים בפועל, והאסימונים לכל רשומה (גם בלי
+  /// עדכון). הבוליאנים הגלויים בתשובה אינם משמשים לסימון.
   /// תשובה שאינה במבנה הצפוי → `null` (כשל שקט), רשומה בודדת פגומה מדולגת.
   @visibleForTesting
-  static PluginStoreCheckResult? parseUpdatesResponse(
-    String body, {
-    String trustPublicKey = PluginTrustToken.pinnedPublicKey,
-  }) {
+  static PluginStoreCheckResult? parseUpdatesResponse(String body) {
     final Object? decoded;
     try {
       decoded = jsonDecode(body);
@@ -164,23 +151,17 @@ class PluginUpdateCheckService {
     if (updates is! List) return null;
 
     final result = <String, PluginUpdateInfo>{};
-    final trust = <String, PluginStoreTrust>{};
-    final signedTrust = <String, PluginTrustRecord>{};
+    final present = <String, PluginStoreTokens>{};
     for (final entry in updates) {
       if (entry is! Map) continue;
       final uid = entry['uid'];
       if (uid is! String || uid.isEmpty) continue;
-      final token = entry['trustToken'];
-      final signed = token is String
-          ? PluginTrustToken.verify(
-              token,
-              pluginId: uid,
-              publicKey: trustPublicKey,
-            )
-          : null;
-      if (signed != null) signedTrust[uid] = signed;
-      final entryTrust = signed?.trust ?? PluginStoreTrust.fromJson(entry);
-      if (!entryTrust.isDefault) trust[uid] = entryTrust;
+      final trustToken = entry['trustToken'];
+      final targetTrustToken = entry['targetTrustToken'];
+      present[uid] = PluginStoreTokens(
+        trustToken: trustToken is String ? trustToken : null,
+        targetTrustToken: targetTrustToken is String ? targetTrustToken : null,
+      );
       if (entry['hasUpdate'] != true) continue;
       final version = entry['version'];
       final downloadUrl = entry['downloadUrl'];
@@ -190,12 +171,9 @@ class PluginUpdateCheckService {
         pluginId: uid,
         version: version,
         downloadUrl: '$storeBaseUrl$downloadUrl',
+        targetTrustToken: present[uid]!.targetTrustToken,
       );
     }
-    return PluginStoreCheckResult(
-      updates: result,
-      trust: trust,
-      signedTrust: signedTrust,
-    );
+    return PluginStoreCheckResult(updates: result, present: present);
   }
 }

@@ -76,12 +76,16 @@ class InstallRemotePluginRequested extends PluginSystemEvent {
   /// התוספים). ברירת המחדל false: מסלול חדש יקבל דיאלוג עד שיוחלט אחרת.
   final bool isUserInitiated;
 
+  /// אסימון האמון שהחנות מסרה לגרסה המוצעת (עדכון מהחנות).
+  final String? trustToken;
+
   const InstallRemotePluginRequested(
     this.downloadUrl, {
     this.forceOverwrite = false,
     this.reportContext,
     this.storeOnly = false,
     this.isUserInitiated = false,
+    this.trustToken,
   });
 
   @override
@@ -92,6 +96,7 @@ class InstallRemotePluginRequested extends PluginSystemEvent {
     reportContext?.callbackUrl,
     storeOnly,
     isUserInitiated,
+    trustToken,
   ];
 }
 

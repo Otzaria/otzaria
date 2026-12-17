@@ -695,6 +695,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       final prepareInfo = await _installerService.prepareInstall(
         archivePath,
         forceOverwrite: event.forceOverwrite,
+        storeTrustToken: event.trustToken,
       );
       if (_closeFuture != null || emit.isDone) {
         await _installerService.cancelInstall(prepareInfo.tempDirPath);

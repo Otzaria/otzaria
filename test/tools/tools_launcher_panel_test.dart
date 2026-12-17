@@ -17,7 +17,6 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
-import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_trust_dot.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -39,6 +38,7 @@ import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../plugins/services/plugin_trust_token_test_support.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
@@ -3087,13 +3087,7 @@ void main() {
 
       PluginUpdatesCubit trusted(Map<String, PluginStoreTrust> trust) {
         final cubit = PluginUpdatesCubit(
-          trustStore: PluginTrustStore(
-            reader: () => encodePluginTrustRecords({
-              for (final entry in trust.entries)
-                entry.key: PluginTrustRecord(entry.value, iat: 1),
-            }),
-            writer: (_) async {},
-          ),
+          trustStore: trustStoreWithMarks(trust),
         );
         addTearDown(cubit.close);
         return cubit;

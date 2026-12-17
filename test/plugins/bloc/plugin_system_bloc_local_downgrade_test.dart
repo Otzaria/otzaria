@@ -25,6 +25,7 @@ class _OlderArchiveInstaller extends PluginInstallerService {
   Future<PreparedInstall> prepareInstall(
     String archivePath, {
     bool forceOverwrite = false,
+    String? storeTrustToken,
   }) async =>
       throw PluginNewerVersionInstalledException('מילון', '1.0.0', '2.0.0');
 }

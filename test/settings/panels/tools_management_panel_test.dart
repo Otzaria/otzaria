@@ -12,7 +12,6 @@ import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
-import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
@@ -25,6 +24,7 @@ import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/settings/widgets/plugin_reorder_draggable.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 
+import '../../plugins/services/plugin_trust_token_test_support.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 
 // ─── Test doubles ─────────────────────────────────────────────────────────────
@@ -212,19 +212,10 @@ void main() {
 
   testWidgets('שורת תוסף מציגה את נקודת האמון מהחנות', (tester) async {
     final updates = PluginUpdatesCubit(
-      trustStore: PluginTrustStore(
-        reader: () => encodePluginTrustRecords({
-          'verified': const PluginTrustRecord(
-            PluginStoreTrust(isVerified: true),
-            iat: 1,
-          ),
-          'ai': const PluginTrustRecord(
-            PluginStoreTrust(aiTorahContent: true),
-            iat: 1,
-          ),
-        }),
-        writer: (_) async {},
-      ),
+      trustStore: trustStoreWithMarks(const {
+        'verified': PluginStoreTrust(isVerified: true),
+        'ai': PluginStoreTrust(aiTorahContent: true),
+      }),
     );
     addTearDown(updates.close);
     await tester.pumpWidget(

@@ -5,10 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
-import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
-
-import 'plugin_trust_token_test_support.dart';
 
 InstalledPlugin buildPlugin({
   required String pluginId,
@@ -131,98 +128,36 @@ void main() {
       expect(result.updates.keys, ['org.ok']);
     });
 
-    test('אמון נאסף מכל רשומה, גם בלי עדכון; רק true מפורש נחשב', () {
+    test('כל רשומה נאספת עם האסימונים שלה, גם בלי עדכון', () {
       final body = jsonEncode({
         'updates': [
           {
-            'uid': 'org.verified',
+            'uid': 'org.current',
             'hasUpdate': false,
             'isVerified': true,
-            'aiTorahContent': false,
+            'trustToken': 'current.token',
           },
           {
-            'uid': 'org.ai',
+            'uid': 'org.update',
             'hasUpdate': true,
             'version': '2.0.0',
             'downloadUrl': '/dl',
-            'isVerified': false,
-            'aiTorahContent': true,
+            'trustToken': 'installed.token',
+            'targetTrustToken': 'target.token',
           },
-          {'uid': 'org.both', 'isVerified': true, 'aiTorahContent': true},
-          {'uid': 'org.strings', 'isVerified': 'true', 'aiTorahContent': 1},
-          {'uid': 'org.missing', 'hasUpdate': false},
-          {'uid': '', 'isVerified': true},
+          {'uid': 'org.plain', 'isVerified': true, 'trustToken': 7},
+          {'uid': '', 'trustToken': 'x.y'},
         ],
       });
       final result = PluginUpdateCheckService.parseUpdatesResponse(body)!;
-      expect(result.trust.keys, ['org.verified', 'org.ai', 'org.both']);
-      expect(result.trust['org.verified']!.mark, PluginTrustMark.verified);
-      expect(result.trust['org.ai']!.mark, PluginTrustMark.aiUnverified);
-      // מאומת גובר על תוכן מבינה מלאכותית.
-      expect(result.trust['org.both']!.mark, PluginTrustMark.verified);
-      expect(result.updates.keys, ['org.ai']);
-    });
-  });
-
-  group('אסימון האמון בתשובה', () {
-    PluginStoreCheckResult parse(List<Map<String, Object?>> entries) =>
-        PluginUpdateCheckService.parseUpdatesResponse(
-          jsonEncode({'updates': entries}),
-          trustPublicKey: testTrustPublicKey,
-        )!;
-
-    test('אסימון תקף גובר על הבוליאנים ונושא את ה-iat שלו', () {
-      final result = parse([
-        {
-          'uid': 'org.a',
-          'isVerified': false,
-          'trustToken': signTestTrustToken(
-            uid: 'org.a',
-            isVerified: true,
-            iat: 42,
-          ),
-        },
-      ]);
-      expect(result.trust['org.a']!.mark, PluginTrustMark.verified);
-      expect(
-        result.signedTrust['org.a'],
-        const PluginTrustRecord(PluginStoreTrust(isVerified: true), iat: 42),
-      );
-    });
-
-    test('אסימון null, פגום או של תוסף אחר → הבוליאנים', () {
-      final result = parse([
-        {'uid': 'org.null', 'isVerified': true, 'trustToken': null},
-        {'uid': 'org.bad', 'aiTorahContent': true, 'trustToken': 'x.y'},
-        {
-          'uid': 'org.foreign',
-          'isVerified': true,
-          'trustToken': signTestTrustToken(uid: 'org.null', iat: 1),
-        },
-      ]);
-      expect(result.signedTrust, isEmpty);
-      expect(result.trust['org.null']!.mark, PluginTrustMark.verified);
-      expect(result.trust['org.bad']!.mark, PluginTrustMark.aiUnverified);
-      expect(result.trust['org.foreign']!.mark, PluginTrustMark.verified);
-    });
-
-    test('במפתח המוצמד, אסימון במפתח הבדיקה אינו מתקבל', () {
-      final result = PluginUpdateCheckService.parseUpdatesResponse(
-        jsonEncode({
-          'updates': [
-            {
-              'uid': 'org.a',
-              'trustToken': signTestTrustToken(
-                uid: 'org.a',
-                isVerified: true,
-                iat: 1,
-              ),
-            },
-          ],
-        }),
-      )!;
-      expect(result.signedTrust, isEmpty);
-      expect(result.trust, isEmpty);
+      expect(result.present.keys, ['org.current', 'org.update', 'org.plain']);
+      expect(result.present['org.current']!.trustToken, 'current.token');
+      expect(result.present['org.current']!.targetTrustToken, isNull);
+      expect(result.present['org.update']!.trustToken, 'installed.token');
+      // בוליאנים גלויים ואסימון שאינו מחרוזת אינם נקלטים.
+      expect(result.present['org.plain']!.trustToken, isNull);
+      expect(result.updates.keys, ['org.update']);
+      expect(result.updates['org.update']!.targetTrustToken, 'target.token');
     });
   });
 
@@ -256,7 +191,7 @@ void main() {
         buildPlugin(pluginId: 'org.dev', sourceType: 'development'),
       ], appVersion: '0.9.97');
       expect(result!.updates, isEmpty);
-      expect(result.trust, isEmpty);
+      expect(result.present, isEmpty);
       expect(called, false);
     });
 
@@ -285,7 +220,7 @@ void main() {
       expect(result!.updates['org.a']!.version, '2.0.0');
     });
 
-    test('אמון לתוסף שלא נשלח לבדיקה אינו מתקבל', () async {
+    test('רשומה לתוסף שלא נשלח לבדיקה אינה מתקבלת', () async {
       final service = PluginUpdateCheckService(
         client: MockClient(
           (_) async => http.Response(
@@ -303,7 +238,7 @@ void main() {
       final result = await service.fetchUpdates([
         buildPlugin(pluginId: 'org.a'),
       ], appVersion: '0.9.97');
-      expect(result!.trust.keys, ['org.a']);
+      expect(result!.present.keys, ['org.a']);
     });
 
     test('כשל שרת (503 של שבת, 500) → null בשקט', () async {
