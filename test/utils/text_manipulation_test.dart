@@ -1454,7 +1454,6 @@ Future<void> main() async {
   group('formatTextWithSquareBrackets', () {
     const open = '<span style="font-size: 0.9167em">';
     const close = '</span>';
-    const small = '<small><span style="font-size: 1.0909em">';
     String format(String text) =>
         formatTextWithSquareBrackets(formatTextWithParentheses(text));
 
@@ -1462,97 +1461,126 @@ Future<void> main() async {
       expect(format('אמר [ועיין שם] כאן'), 'אמר $open[ועיין שם]$close כאן');
     });
 
-    test('עגולים בתוך מרובעים מוקטנים כמו כל עגולים', () {
-      expect(
-        format('א [ב (ג) ד] ה'),
-        'א $open[ב $small(ג)</span></small> ד]$close ה',
-      );
-    });
-
-    test('מרובעים בתוך עגולים אינם גדלים מן העגולים', () {
-      expect(format('א (ב [ג] ד) ה'), 'א <small>(ב [ג] ד)</small> ה');
-      expect(format('<small>[ג]</small>'), '<small>[ג]</small>');
-    });
-
-    test('סוגר שבתוך עגולים אינו סוגר מרובעים שנפתחו מחוצה להם', () {
-      expect(
-        format('א [ב (ג] ד) ה'),
-        'א $open[ב $small(ג] ד)</span></small> ה$close',
-      );
-    });
-
-    test('ההקטנה עד הסוגר הנגדי, גם כשבפנים מרובעים נוספים', () {
-      expect(format('א [ב [ג] ד] ה'), 'א $open[ב [ג] ד]$close ה');
-    });
-
-    test('בלי סוגר, ההקטנה עד סוף הפסקה ולא אחריה', () {
-      expect(format('א [ב ג'), 'א $open[ב ג$close');
-      expect(format('א ב] ג'), 'א ב] ג');
-    });
-
-    test('סוגר שזוגו בפסקה מאוחרת יותר מקטין עד הזוג', () {
-      expect(format('א [ב<br>ג] ד'), 'א $open[ב<br>ג]$close ד');
-      expect(
-        format('א [ב]<br>[ג] ד'),
-        'א $open[ב]$close<br>$open[ג]$close ד',
-      );
-      expect(
-        format('<p>א [ב</p><p>ג] ד</p>'),
-        '<p>א $open[ב$close</p><p>$openג]$close ד</p>',
-      );
-    });
-
-    test('הזיווג אינו עובר כותרת', () {
-      expect(
-        format('א [ב<br>ג<h2>כותרת</h2>ד] ה'),
-        'א $open[ב$close<br>ג<h2>כותרת</h2>ד] ה',
-      );
-    });
-
-    group('בין שורות', () {
-      test('סוגר שזוגו בשורה מאוחרת: כל השורות עד הזוג', () {
-        final lines = ['א [ב', 'ג', 'ד] ה', 'ו'];
-        final carry = squareBracketCarry(lines);
-        expect(carry, {
-          0: (depthAtStart: 0, continues: true),
-          1: (depthAtStart: 1, continues: true),
-          2: (depthAtStart: 1, continues: false),
-        });
-        String line(int i) => formatTextWithSquareBrackets(
-          lines[i],
-          depthAtStart: carry[i]?.depthAtStart ?? 0,
-          continues: carry[i]?.continues ?? false,
-        );
-        expect(line(0), 'א $open[ב$close');
-        expect(line(1), '$openג$close');
-        expect(line(2), '$openד]$close ה');
-        expect(line(3), 'ו');
-      });
-
-      test('כותרת שבין הסוגר לזוגו: אין זיווג', () {
-        expect(squareBracketCarry(['א [ב', '<h2>כותרת</h2>', 'ד] ה']), isEmpty);
-      });
-
-      test('סוגר שאין לו זוג עד סוף הספר: אין זיווג', () {
-        expect(squareBracketCarry(['א [ב', 'ג']), isEmpty);
-      });
-
-      test('שורה שסוגרת ופותחת: שרשרת חדשה ממנה', () {
-        expect(squareBracketCarry(['[א', 'ב] [ג', 'ד]']), {
-          0: (depthAtStart: 0, continues: true),
-          1: (depthAtStart: 1, continues: true),
-          2: (depthAtStart: 1, continues: false),
-        });
-      });
-    });
-
-    test('סוגריים בתגים ובקישורים אינם נעטפים', () {
-      const input = '<a href="otzaria://open?ref=[א]">כאן</a>';
-      expect(format(input), input);
-    });
-
     test('בלי מרובעים הטקסט אינו משתנה', () {
       expect(format('אמר (רש"י) שם'), 'אמר <small>(רש"י)</small> שם');
+      expect(format('א &amp; ב'), 'א &amp; ב');
+    });
+
+    group('קינון', () {
+      test('ההקטנה נגמרת בסוגר החיצוני, גם כשבפנים עגולים ומרובעים', () {
+        expect(
+          format('[א (ב [ג] ד) ה] חוץ'),
+          '$open[א $close<small>(ב [ג] ד)</small>$open ה]$close חוץ',
+        );
+      });
+
+      test('מרובעים בתוך מרובעים הם חלק מן החיצוניים', () {
+        expect(format('א [ב [ג] ד] ה'), 'א $open[ב [ג] ד]$close ה');
+      });
+
+      test('זוג פנימי שהחיצוני שלו יתום — רק הפנימי מוקטן', () {
+        expect(format('[א [ב] ג'), '[א $open[ב]$close ג');
+      });
+
+      test('עגולים בתוך מרובעים אינם מוקטנים פעמיים', () {
+        expect(
+          format('א [ב (ג) ד] ה'),
+          'א $open[ב $close<small>(ג)</small>$open ד]$close ה',
+        );
+      });
+
+      test('מרובעים בתוך עגולים — כשאר העגולים', () {
+        expect(format('א (ב [ג] ד) ה'), 'א <small>(ב [ג] ד)</small> ה');
+      });
+
+      test('"דור המלקטים על אורח חיים", שורה 47331: הנקודה שאחרי הסוגר', () {
+        const line =
+            r'''ב) תנורים שלנו (oven) - או בלעך, או מבושל, [או שאר מקרים שנכנס בגדר טח בטיט (כגון "מצב שבת" [Shabbos mode] המצוי בארה"ב, שא"א להגדיל או להקטין האש ע"י הכפתורים), עי' סי' רנ"ד].''';
+        final out = format(line);
+        expect(out, endsWith(']$close.'));
+        expect(
+          out.replaceAll(open, '').replaceAll(close, ''),
+          formatTextWithParentheses(line),
+        );
+      });
+    });
+
+    group('פסקה אחת בלבד', () {
+      test('סוגר שאין לו זוג באותה פסקה — אינו מקטין', () {
+        expect(format('א [ב ג'), 'א [ב ג');
+        expect(format('א ב] ג'), 'א ב] ג');
+        expect(format('א [ב<br>ג] ד'), 'א [ב<br>ג] ד');
+        expect(format('<p>א [ב</p><p>ג] ד</p>'), '<p>א [ב</p><p>ג] ד</p>');
+        expect(
+          format('א [ב<h2>כותרת</h2>ד] ה'),
+          'א [ב<h2>כותרת</h2>ד] ה',
+        );
+      });
+
+      test('זוגות בפסקאות נפרדות מוקטנים כל אחד בפסקתו', () {
+        expect(
+          format('א [ב]<br>[ג] ד'),
+          'א $open[ב]$close<br>$open[ג]$close ד',
+        );
+      });
+
+      test('החישוב לשורה לבדה, בלי מצב משורות אחרות', () {
+        expect(format('א [ב'), 'א [ב');
+        expect(format('ג] ד'), 'ג] ד');
+      });
+    });
+
+    group('תגים ומאפיינים', () {
+      test('תג שחוצה את הסוגר נשמר, וההקטנה בכל צומת טקסט', () {
+        expect(
+          format('<b>לפני [התחלה</b> המשך] חוץ'),
+          '<b>לפני $open[התחלה$close</b>$open המשך]$close חוץ',
+        );
+      });
+
+      test('ערך מאפיין אינו נוגע, גם כשיש בו סוגריים ותגים', () {
+        const titled = '<span title="[א] <b>">ב</span> [ג]';
+        expect(
+          format(titled),
+          '<span title="[א] <b>">ב</span> $open[ג]$close',
+        );
+        const halfTitled = '<span title="[א">ב</span> ג]';
+        expect(format(halfTitled), halfTitled);
+      });
+
+      test('סוגריים בקישורים ובציוני מפרש אינם נעטפים', () {
+        const link = '<a href="otzaria://open?ref=[א]">כאן</a>';
+        expect(format(link), link);
+      });
+
+      test('בכל קלט: מספר התגים הפותחים והסוגרים שווה', () {
+        const inputs = [
+          '<b>[א</b> ב] <i>[ג <u>ד</u>] ה</i>',
+          '<p>[א <b>ב</p><p>ג]</b></p>',
+          '[א <small>(ב [ג)</small> ד] ה',
+        ];
+        for (final input in inputs) {
+          final out = format(input);
+          expect(
+            RegExp('<span').allMatches(out).length,
+            RegExp('</span>').allMatches(out).length,
+            reason: input,
+          );
+        }
+      });
+    });
+
+    group('ישויות HTML', () {
+      test('סוגריים כישויות מספריות ושמיות', () {
+        expect(format('א &#91;ב&#93; ג'), 'א $open&#91;ב&#93;$close ג');
+        expect(format('א &#x5B;ב&#x5d; ג'), 'א $open&#x5B;ב&#x5d;$close ג');
+        expect(format('א &lsqb;ב&rsqb; ג'), 'א $open&lsqb;ב&rsqb;$close ג');
+        expect(format('א &lbrack;ב] ג'), 'א $open&lbrack;ב]$close ג');
+      });
+
+      test('ישות אחרת אינה סוגר', () {
+        expect(format('א &#92;ב] ג'), 'א &#92;ב] ג');
+      });
     });
   });
 
