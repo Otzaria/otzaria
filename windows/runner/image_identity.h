@@ -18,6 +18,9 @@ std::string DartBuildId(const MemoryReader& read, ULONG_PTR base);
 // "<pdb> <GUID><age>" של מודול PE, או ריק.
 std::string ModulePdbKey(const MemoryReader& read, ULONG_PTR base);
 
+// "a.b.c.d" מ-VS_FIXEDFILEINFO שבמשאבי מודול PE טעון, או ריק.
+std::string ModuleFileVersion(const MemoryReader& read, ULONG_PTR base);
+
 }  // namespace image_identity
 
 #endif  // RUNNER_IMAGE_IDENTITY_H_
