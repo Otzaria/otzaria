@@ -831,10 +831,17 @@ class _RtlTextFieldState extends State<RtlTextField> {
   void _snapTapPastLineEdge(Offset point) {
     final editable = _editable;
     final selection = _boundController.selection;
-    if (!mounted || editable == null || !selection.isCollapsed) return;
+    if (!mounted ||
+        editable == null ||
+        !selection.isValid ||
+        !selection.isCollapsed) {
+      return;
+    }
     final render = editable.renderEditable;
     final text = _boundController.text;
     final line = render.getLineAtOffset(selection.extent);
+    // לפני פריסה של ערך חדש השורה לא ידועה.
+    if (!line.isValid || line.end > text.length) return;
     var end = line.end;
     while (end > line.start &&
         (text.codeUnitAt(end - 1) == 10 || text.codeUnitAt(end - 1) == 13)) {
