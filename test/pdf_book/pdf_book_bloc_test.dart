@@ -1396,7 +1396,10 @@ void main() {
     test('פתיחה שנתקעה באמת מסתיימת בשגיאה עם "נסה שוב"', () {
       fakeAsync((async) {
         final bloc = startOpening(async);
-        async.elapse(const Duration(minutes: 2));
+        // הודעת האיטיות אחרי 3 שניות, והשגיאה רק דקה אחריה.
+        async.elapse(const Duration(seconds: 62));
+        expect(states.whereType<PdfBookError>(), isEmpty);
+        async.elapse(const Duration(seconds: 2));
         final errors = states.whereType<PdfBookError>().toList();
         expect(errors, hasLength(1));
         expect(errors.single.autoRetry, isFalse);
