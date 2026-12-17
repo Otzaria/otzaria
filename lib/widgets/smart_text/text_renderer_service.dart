@@ -138,7 +138,11 @@ class TextRendererService {
     // 5. עיצוב סוגריים (אם נדרש)
     if (settings.formatParentheses) {
       processed = utils.formatTextWithParentheses(processed);
-      processed = utils.formatTextWithSquareBrackets(processed);
+      processed = utils.formatTextWithSquareBrackets(
+        processed,
+        depthAtStart: settings.squareDepthAtStart,
+        continues: settings.squareContinues,
+      );
     }
 
     return settings.sourceHighlight?.apply(processed) ?? processed;
@@ -407,6 +411,13 @@ class TextRendererService {
       matchPolicy: search.matchPolicy,
       isSearchResultLine: search.isSearchResultLine,
       formatParentheses: includePostProcessing && settings.formatParentheses,
+      squareDepthAtStart: includePostProcessing && settings.formatParentheses
+          ? settings.squareDepthAtStart
+          : 0,
+      squareContinues:
+          includePostProcessing &&
+          settings.formatParentheses &&
+          settings.squareContinues,
       highlightYellowBackground: search.highlightYellowBackground,
       partialWordHighlight: search.partialWordHighlight,
       previousLineText: search.previousLineText,

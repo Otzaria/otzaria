@@ -2361,12 +2361,9 @@ String formatTextWithParentheses(String text) {
   return result.toString();
 }
 
-/// גודל הטקסט שבסוגריים מרובעים ביחס לסובב.
-/// כמנהג עורכי ספרי קודש בוורד (גוף 12, מרובעים 10.5, עגולים 9.5): המרובעים
-/// עומדים 3/5 מן הדרך בין הגוף לעגולים. כאן העגולים 5/6 מן הסובב, ולכן
-/// המרובעים 1 - 3/5 · 1/6 = 0.9. עגולים הם לרוב מראה מקום, ומרובעים הערה
-/// תוכנית, ולכן בידולם עדין.
-const double kSquareBracketFontScale = 0.9;
+/// גודל הטקסט שבסוגריים מרובעים ביחס לסובב: חצי הפער של העגולים (5/6), ולא
+/// יותר. עגולים הם לרוב מראה מקום, ומרובעים הערה תוכנית, ולכן בידולם עדין.
+const double kSquareBracketFontScale = 11 / 12;
 
 final String _squareOpen =
     '<span style="font-size: ${kSquareBracketFontScale.toStringAsFixed(4)}em">';
@@ -2379,7 +2376,7 @@ final String _inSquareSmallInner =
     '<span style="font-size: ${(1 / kSquareBracketFontScale).toStringAsFixed(4)}em">';
 
 final RegExp _smallOpenOrClose = RegExp(
-  r'<small\b[^>]*>|</small\s*>',
+  r'<small\b[^>]*>|</small\s*>|</?(?:p|div|li)(?=[\s/>])[^>]*>',
   caseSensitive: false,
 );
 final RegExp _smallTag = RegExp(r'<(/?)small(?=[\s/>])', caseSensitive: false);
@@ -2390,22 +2387,41 @@ final RegExp _paragraphBreak = RegExp(
   caseSensitive: false,
 );
 
-/// מקטין מעט טקסט בסוגריים מרובעים, עם הסוגריים. רץ אחרי
-/// [formatTextWithParentheses]:
-/// 1. ההקטנה עד הסוגר הנגדי; מרובעים שבתוך מרובעים הם חלק מן החיצוניים.
-/// 2. הזיווג בתוך פסקה אחת בלבד: מעבר פסקה מאפס את הספירה.
-/// 3. סוגר שאין לו זוג באותה פסקה אינו מקטין דבר (כמו בעגולים).
-/// 4. עגולים שבתוך מרובעים מוקטנים כמו כל עגולים, ולא יותר.
-/// 5. מרובעים שבתוך `<small>` (עגולים) אינם גדלים ואינם קטנים מהם.
-String formatTextWithSquareBrackets(String text) {
-  if (!text.contains('[')) return text;
+/// כותרת: הזיווג של סוגריים מרובעים אינו עובר אותה.
+final RegExp _headingTag = RegExp(r'</?h[1-6](?=[\s/>])', caseSensitive: false);
 
+/// המצב של סוגריים מרובעים בתחילת שורה ובסופה, כשהזיווג עובר בין שורות.
+/// [depthAtStart] — כמה סוגרים פתוחים נמשכים אל השורה מן השורות שלפניה.
+/// [continues] — הסוגר שנשאר פתוח בסוף השורה נסגר בשורה מאוחרת יותר (לפני
+/// כותרת), ולכן ההקטנה נמשכת עד סוף השורה ולא רק עד סוף פסקתו.
+typedef SquareBracketCarry = ({int depthAtStart, bool continues});
+
+/// סורק שורה אחת: הקטעים שיוקטנו, העומק בסופה, והאם סוגר שנמשך אליה נסגר בה.
+({List<(int, int)> ranges, int endDepth, bool carryClosed}) _scanSquareBrackets(
+  String text, {
+  int depthAtStart = 0,
+  bool continues = false,
+}) {
   final ranges = <(int, int)>[];
-  var open = -1;
-  var depth = 0;
+  final breaks = <int>[];
+  var depth = depthAtStart;
+  var open = depthAtStart > 0 ? 0 : -1;
   var small = 0;
   // עומק ה-small בפתיחת המרובעים: סוגר בעומק אחר הוא בתוך עגולים, ואינו סוגר.
   var openSmall = 0;
+  var carryClosed = false;
+  // סוגר שאין לו זוג: ההקטנה עד סוף פסקתו, ולא אחריה.
+  void unmatched(int limit) {
+    var end = limit;
+    for (final b in breaks) {
+      if (b > open) {
+        end = min(b, limit);
+        break;
+      }
+    }
+    ranges.add((open, end));
+  }
+
   var i = 0;
   while (i < text.length) {
     final char = text.codeUnitAt(i);
@@ -2413,9 +2429,11 @@ String formatTextWithSquareBrackets(String text) {
       final tagEnd = _htmlTagEnd(text, i);
       if (tagEnd != -1) {
         final anchorEnd = _linkAnchorElementEnd(text, i, tagEnd);
-        if (_paragraphBreak.matchAsPrefix(text, i) != null) {
-          // סוגר פתוח שלא נסגר בפסקה — אינו מוקטן; פסקה חדשה מתחילה מאפס.
+        if (_headingTag.matchAsPrefix(text, i) != null) {
+          if (depth > 0) unmatched(i);
           depth = 0;
+        } else if (_paragraphBreak.matchAsPrefix(text, i) != null) {
+          breaks.add(i);
         }
         final tag = _smallTag.matchAsPrefix(text, i);
         if (tag != null && text.codeUnitAt(tagEnd - 1) != 0x2F) {
@@ -2430,23 +2448,117 @@ String formatTextWithSquareBrackets(String text) {
         openSmall = small;
       }
     } else if (char == 0x5D && depth > 0 && small == openSmall) {
-      if (--depth == 0) ranges.add((open, i + 1));
+      if (--depth == 0) {
+        ranges.add((open, i + 1));
+        if (depthAtStart > 0) carryClosed = true;
+      }
     }
     i++;
   }
+  if (depth > 0) {
+    if (continues) {
+      ranges.add((open, text.length));
+    } else {
+      unmatched(text.length);
+    }
+  }
+  return (ranges: ranges, endDepth: depth, carryClosed: carryClosed);
+}
+
+final Expando<Map<int, SquareBracketCarry>> _squareCarryCache = Expando();
+
+/// לכל שורה שהזיווג עובר דרכה: [SquareBracketCarry]. שורה שאינה ברשימה —
+/// עומדת לעצמה. סוגר שנמצא לו זוג בשורה מאוחרת יותר, ואין ביניהם כותרת,
+/// מקטין עד הזוג; סוגר שלא נמצא לו זוג — עד סוף פסקתו בלבד. נמדד פעם אחת
+/// לכל רשימת שורות.
+Map<int, SquareBracketCarry> squareBracketCarry(List<String> lines) =>
+    _squareCarryCache[lines] ??= _computeSquareBracketCarry(lines);
+
+Map<int, SquareBracketCarry> _computeSquareBracketCarry(List<String> lines) {
+  final out = <int, SquareBracketCarry>{};
+  final chain = <(int, int)>[]; // (שורה, העומק בתחילתה) — עד שהזוג יימצא
+  var depth = 0;
+  var start = -1;
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (_headingTag.hasMatch(line)) {
+      chain.clear();
+      depth = 0;
+      start = -1;
+      continue;
+    }
+    final hasOpen = line.contains('[');
+    if (depth == 0 && !hasOpen) continue;
+    if (depth > 0 && !hasOpen && !line.contains(']')) {
+      chain.add((i, depth));
+      continue;
+    }
+    final text = line.contains('(') ? formatTextWithParentheses(line) : line;
+    final scan = _scanSquareBrackets(
+      text,
+      depthAtStart: depth,
+      continues: true,
+    );
+    final carried = depth > 0;
+    if (carried) chain.add((i, depth));
+    if (scan.carryClosed && start >= 0) {
+      // הזוג נמצא: השורה שבה נפתח נמשכת עד סופה, וכל השורות עד הזוג בתוכו.
+      final head = out[start];
+      out[start] = (depthAtStart: head?.depthAtStart ?? 0, continues: true);
+      for (final (line, d) in chain) {
+        out[line] = (depthAtStart: d, continues: line != i);
+      }
+    }
+    if (scan.endDepth > 0 && (!carried || scan.carryClosed)) {
+      // סוגר חדש שנשאר פתוח בסוף השורה: שרשרת חדשה מתחילה כאן.
+      start = i;
+      chain.clear();
+    } else if (scan.endDepth == 0) {
+      start = -1;
+      chain.clear();
+    }
+    depth = scan.endDepth;
+  }
+  return out;
+}
+
+/// מקטין מעט טקסט בסוגריים מרובעים, עם הסוגריים. רץ אחרי
+/// [formatTextWithParentheses]:
+/// 1. ההקטנה עד הסוגר הנגדי, גם בפסקה מאוחרת יותר, ובלבד שאין ביניהם כותרת;
+///    מרובעים שבתוך מרובעים הם חלק מן החיצוניים.
+/// 2. סוגר פותח שאין לו זוג: ההקטנה עד סוף פסקתו, ולא אחריה.
+/// 3. עגולים שבתוך מרובעים מוקטנים כמו כל עגולים, ולא יותר.
+/// 4. מרובעים שבתוך `<small>` (עגולים) אינם גדלים ואינם קטנים מהם.
+/// [depthAtStart] ו-[continues] — מ-[squareBracketCarry], כשהזוג בשורה אחרת.
+String formatTextWithSquareBrackets(
+  String text, {
+  int depthAtStart = 0,
+  bool continues = false,
+}) {
+  if (depthAtStart == 0 && !text.contains('[')) return text;
+  final ranges = _scanSquareBrackets(
+    text,
+    depthAtStart: depthAtStart,
+    continues: continues,
+  ).ranges;
   if (ranges.isEmpty) return text;
 
   final result = StringBuffer();
   var written = 0;
   for (final (start, end) in ranges) {
-    final inner = text
-        .substring(start, end)
-        .replaceAllMapped(
-          _smallOpenOrClose,
-          (match) => match[0]!.startsWith('</')
-              ? '$_squareClose${match[0]}'
-              : '${match[0]}$_inSquareSmallInner',
-        );
+    final inner = text.substring(start, end).replaceAllMapped(
+      _smallOpenOrClose,
+      (match) {
+        final tag = match[0]!;
+        if (!RegExp(r'^</?small', caseSensitive: false).hasMatch(tag)) {
+          // גבול פסקה: העטיפה נסגרת לפניו ונפתחת אחריו, שה-HTML לא ישבר.
+          return '$_squareClose$tag$_squareOpen';
+        }
+        return tag.startsWith('</')
+            ? '$_squareClose$tag'
+            : '$tag$_inSquareSmallInner';
+      },
+    );
     result
       ..write(text.substring(written, start))
       ..write(_squareOpen)
@@ -2455,7 +2567,8 @@ String formatTextWithSquareBrackets(String text) {
     written = end;
   }
   result.write(text.substring(written));
-  return result.toString();
+  // פיצול סביב גבול פסקה משאיר עטיפה ריקה בין `</p>` ל-`<p>`.
+  return result.toString().replaceAll('$_squareOpen$_squareClose', '');
 }
 
 final RegExp _whitespaceRun = RegExp(r'\s+');

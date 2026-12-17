@@ -1452,9 +1452,9 @@ Future<void> main() async {
   );
 
   group('formatTextWithSquareBrackets', () {
-    const open = '<span style="font-size: 0.9000em">';
+    const open = '<span style="font-size: 0.9167em">';
     const close = '</span>';
-    const small = '<small><span style="font-size: 1.1111em">';
+    const small = '<small><span style="font-size: 1.0909em">';
     String format(String text) =>
         formatTextWithSquareBrackets(formatTextWithParentheses(text));
 
@@ -1475,25 +1475,75 @@ Future<void> main() async {
     });
 
     test('סוגר שבתוך עגולים אינו סוגר מרובעים שנפתחו מחוצה להם', () {
-      expect(format('א [ב (ג] ד) ה'), 'א [ב <small>(ג] ד)</small> ה');
+      expect(
+        format('א [ב (ג] ד) ה'),
+        'א $open[ב $small(ג] ד)</span></small> ה$close',
+      );
     });
 
     test('ההקטנה עד הסוגר הנגדי, גם כשבפנים מרובעים נוספים', () {
       expect(format('א [ב [ג] ד] ה'), 'א $open[ב [ג] ד]$close ה');
     });
 
-    test('סוגר שאין לו זוג אינו מקטין דבר', () {
-      expect(format('א [ב ג'), 'א [ב ג');
+    test('בלי סוגר, ההקטנה עד סוף הפסקה ולא אחריה', () {
+      expect(format('א [ב ג'), 'א $open[ב ג$close');
       expect(format('א ב] ג'), 'א ב] ג');
     });
 
-    test('הזיווג בתוך פסקה אחת בלבד', () {
-      expect(format('א [ב<br>ג] ד'), 'א [ב<br>ג] ד');
+    test('סוגר שזוגו בפסקה מאוחרת יותר מקטין עד הזוג', () {
+      expect(format('א [ב<br>ג] ד'), 'א $open[ב<br>ג]$close ד');
       expect(
         format('א [ב]<br>[ג] ד'),
         'א $open[ב]$close<br>$open[ג]$close ד',
       );
-      expect(format('<p>א [ב</p><p>ג] ד</p>'), '<p>א [ב</p><p>ג] ד</p>');
+      expect(
+        format('<p>א [ב</p><p>ג] ד</p>'),
+        '<p>א $open[ב$close</p><p>$openג]$close ד</p>',
+      );
+    });
+
+    test('הזיווג אינו עובר כותרת', () {
+      expect(
+        format('א [ב<br>ג<h2>כותרת</h2>ד] ה'),
+        'א $open[ב$close<br>ג<h2>כותרת</h2>ד] ה',
+      );
+    });
+
+    group('בין שורות', () {
+      test('סוגר שזוגו בשורה מאוחרת: כל השורות עד הזוג', () {
+        final lines = ['א [ב', 'ג', 'ד] ה', 'ו'];
+        final carry = squareBracketCarry(lines);
+        expect(carry, {
+          0: (depthAtStart: 0, continues: true),
+          1: (depthAtStart: 1, continues: true),
+          2: (depthAtStart: 1, continues: false),
+        });
+        String line(int i) => formatTextWithSquareBrackets(
+          lines[i],
+          depthAtStart: carry[i]?.depthAtStart ?? 0,
+          continues: carry[i]?.continues ?? false,
+        );
+        expect(line(0), 'א $open[ב$close');
+        expect(line(1), '$openג$close');
+        expect(line(2), '$openד]$close ה');
+        expect(line(3), 'ו');
+      });
+
+      test('כותרת שבין הסוגר לזוגו: אין זיווג', () {
+        expect(squareBracketCarry(['א [ב', '<h2>כותרת</h2>', 'ד] ה']), isEmpty);
+      });
+
+      test('סוגר שאין לו זוג עד סוף הספר: אין זיווג', () {
+        expect(squareBracketCarry(['א [ב', 'ג']), isEmpty);
+      });
+
+      test('שורה שסוגרת ופותחת: שרשרת חדשה ממנה', () {
+        expect(squareBracketCarry(['[א', 'ב] [ג', 'ד]']), {
+          0: (depthAtStart: 0, continues: true),
+          1: (depthAtStart: 1, continues: true),
+          2: (depthAtStart: 1, continues: false),
+        });
+      });
     });
 
     test('סוגריים בתגים ובקישורים אינם נעטפים', () {
