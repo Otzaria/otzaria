@@ -621,6 +621,74 @@ void main() {
     });
   });
 
+  group('nextVerticalHighlightIndex (#7635)', () {
+    int move(int current, {required bool down, int columns = 3}) =>
+        nextVerticalHighlightIndex(
+          current: current,
+          down: down,
+          groupSizes: const [1, 7],
+          columns: columns,
+        );
+
+    test('מהכלי היחיד חץ למטה יורד לתוסף הראשון, בכל מספר עמודות', () {
+      for (final columns in [2, 3, 4, 5]) {
+        expect(move(0, down: true, columns: columns), 1, reason: '$columns');
+      }
+    });
+
+    test('בתוך קבוצה — אותה עמודה בשורה הבאה והקודמת', () {
+      // תוספים: אינדקסים 1..7, בשורות [1,2,3] [4,5,6] [7].
+      expect(move(2, down: true), 5);
+      expect(move(5, down: false), 2);
+    });
+
+    test('שורה קצרה יותר — הקובייה האחרונה בה', () {
+      expect(move(6, down: true), 7);
+      expect(
+        nextVerticalHighlightIndex(
+          current: 2,
+          down: true,
+          groupSizes: const [3, 1],
+          columns: 3,
+        ),
+        3,
+      );
+    });
+
+    test('חץ למעלה מהשורה הראשונה עולה לשורה האחרונה של הקבוצה הקודמת', () {
+      expect(move(1, down: false), 0);
+      expect(move(3, down: false), 0);
+      expect(
+        nextVerticalHighlightIndex(
+          current: 5,
+          down: false,
+          groupSizes: const [4, 3],
+          columns: 3,
+        ),
+        3,
+      );
+    });
+
+    test('בקצוות הרשת הסימון נשאר במקומו', () {
+      expect(move(0, down: false), 0);
+      expect(move(7, down: true), 7);
+    });
+
+    test('ממצב ללא סימון — הקובייה הראשונה; רשימה ריקה אינה זורקת', () {
+      expect(move(-1, down: true), 0);
+      expect(move(-1, down: false), 0);
+      expect(
+        nextVerticalHighlightIndex(
+          current: 0,
+          down: true,
+          groupSizes: const [],
+          columns: 3,
+        ),
+        0,
+      );
+    });
+  });
+
   group('ToolTile', () {
     ToolTile buildTile({
       ToolCatalogEntry? entry,
