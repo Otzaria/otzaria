@@ -3,7 +3,7 @@ name: Auto-Draft Failed CI
 on:
   workflow_run:
     # המאזינים מוחרגים זה מזה: אחרת כל סיום של אחד מפעיל את האחרים, בשרשרת של כ-20 ריצות.
-    workflows: ['**', '!Automerge', '!Auto-Draft Failed CI', '!CI retry on dev and flaky log', '!Dev health']
+    workflows: ['**', '!CI required', '!Automerge', '!Auto-Draft Failed CI', '!CI retry on dev and flaky log', '!Dev health']
     types: [completed]
 
 permissions:
