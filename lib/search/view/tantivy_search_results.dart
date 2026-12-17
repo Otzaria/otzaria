@@ -125,6 +125,9 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
 
   /// קטגוריה שנלחצה בעץ ועוד לא נמצאה בתוצאות הטעונות (#7625).
   String? _pendingFacetScroll;
+
+  /// התוצאות שהיו כשביקשנו עמוד המשך עבור [_pendingFacetScroll].
+  List<SearchResult>? _pendingFacetScrollFrom;
   late SearchResultParashaResolver _parashaResolver;
   StreamSubscription<LibraryState>? _parashaCatalogSubscription;
   List<SearchResult>? _pendingParashaResults;
@@ -346,6 +349,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   /// כשהיא עוד לא נטענה נטענים עמודי המשך עד שהיא מגיעה.
   void scrollToFacet(String facet) {
     _pendingFacetScroll = facet;
+    _pendingFacetScrollFrom = null;
     unawaited(_scrollToPendingFacet());
   }
 
@@ -356,9 +360,13 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     final index = await bloc.firstLoadedResultIndexIn(facet);
     if (!mounted || _pendingFacetScroll != facet) return;
     if (index < 0) {
-      if (bloc.state.hasMoreEngineResults) {
+      final state = bloc.state;
+      // עמוד שנכשל או בוטל לא מוסיף תוצאות; בלי העצירה הבקשה חוזרת בלי סוף.
+      if (state.hasMoreEngineResults &&
+          !identical(state.results, _pendingFacetScrollFrom)) {
+        _pendingFacetScrollFrom = state.results;
         _maybeLoadMore();
-      } else if (!bloc.state.isLoading) {
+      } else if (!state.isLoading) {
         _pendingFacetScroll = null;
       }
       return;
