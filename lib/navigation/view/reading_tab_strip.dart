@@ -82,6 +82,10 @@ class ReadingTabStrip extends StatefulWidget {
   /// לחיצה ארוכה לגרירה בנייד; בדסקטופ הגרירה מתחילה בתנועה.
   final bool requireLongPressToDrag;
 
+  /// האם גם כרטיסיה יחידה נגררת: בחלון משני היא עוברת לחלון אחר, והחלון
+  /// שהתרוקן נסגר (#7715). בראשי אין מה לסדר, ושחרורה היה משאיר חלון ריק.
+  final bool singleTabDraggable;
+
   /// רקע הרצועה — הרקע שמאחורי הכרטיסיה במוק החלון שנגרר.
   ///
   /// ⚠️ מגיע מבחוץ ולא נלקח מ-`Theme`: ה-`feedback` חי ב-`Overlay`, והמוק
@@ -169,6 +173,7 @@ class ReadingTabStrip extends StatefulWidget {
     this.onTearOutChanged,
     this.onDroppedOutside,
     this.requireLongPressToDrag = false,
+    this.singleTabDraggable = false,
     this.axis = Axis.horizontal,
     this.crossExtent,
     this.scrollable = false,
@@ -670,7 +675,8 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                     extent: widget.widths[i],
                     crossExtent: widget.crossExtent,
                     requireLongPress: widget.requireLongPressToDrag,
-                    draggable: widget.tabs.length > 1,
+                    draggable:
+                        widget.tabs.length > 1 || widget.singleTabDraggable,
                     touchDrag: _touchDrag,
                     touchDragAffinity: widget.scrollable
                         ? (isVertical ? Axis.horizontal : Axis.vertical)
@@ -818,8 +824,7 @@ class _DraggableTab extends StatefulWidget {
   final double? crossExtent;
   final bool requireLongPress;
 
-  /// כרטיסיה יחידה אינה נגררת: אין מה לסדר, ושחרורה מחוץ לחלון משאיר חלון
-  /// ריק.
+  /// כרטיסיה יחידה נגררת רק לפי [ReadingTabStrip.singleTabDraggable].
   final bool draggable;
   final _TouchTabDragSession touchDrag;
   final Axis? touchDragAffinity;
