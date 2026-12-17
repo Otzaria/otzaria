@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/widgets/selection/selection_edge_row_clamp.dart';
 
 /// מתייחס לעט כמו לעכבר בבחירת טקסט: גרירה בוחרת טקסט (ולא גוללת).
 ///
@@ -37,16 +38,20 @@ class _PenSelectionGesturesState extends State<PenSelectionGestures> {
     // המאחה שמעל (delegate של SelectableRegion) הוא גם SelectionHandler.
     final Object? registrar = SelectionContainer.maybeOf(context);
     _handler = registrar is SelectionHandler ? registrar : null;
-    _handler?.dispatchSelectionEvent(
+    _dispatch(
       SelectionEdgeUpdateEvent.forStart(globalPosition: details.globalPosition),
     );
   }
 
   void _update(DragUpdateDetails details) {
-    _handler?.dispatchSelectionEvent(
+    _dispatch(
       SelectionEdgeUpdateEvent.forEnd(globalPosition: details.globalPosition),
     );
   }
+
+  void _dispatch(SelectionEvent event) => _handler?.dispatchSelectionEvent(
+    clampEdgeToTextRow(event, context.findRenderObject()),
+  );
 
   void _finish() {
     final handler = _handler;
