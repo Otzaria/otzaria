@@ -1173,7 +1173,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           priority: AppTopBarPriority.normal,
           menuAction: AppTopBarMenuAction(
             label: context.settingsText('חזרה למיקום הקודם'),
-            icon: FluentIcons.arrow_left_24_regular,
+            icon: FluentIcons.bookmark_24_regular,
             onPressed: widget.tab.lines.history.value.back == null
                 ? null
                 : () => unawaited(widget.tab.lines.goBack()),

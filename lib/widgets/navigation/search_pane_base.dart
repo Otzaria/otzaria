@@ -24,6 +24,7 @@ class SearchPaneBase extends StatefulWidget {
     this.onSearchTextChanged,
     required this.resetSearchCallback,
     this.hintText,
+    this.icon = OtzariaIcons.search_24_regular,
     this.onAdvancedSearch,
     this.searchFieldActions,
     this.searchFieldExtraActions,
@@ -49,6 +50,9 @@ class SearchPaneBase extends StatefulWidget {
   final ValueChanged<String>? onSearchTextChanged;
   final VoidCallback resetSearchCallback;
   final String? hintText;
+
+  /// אייקון שדה החיפוש; חיפוש בתחום מוגדר מעביר את ה-`search_in_*` שלו.
+  final IconData icon;
   final VoidCallback? onAdvancedSearch;
 
   /// פעולות החיפוש שמתחת לשדה, לפני כפתור ההגדרות.
@@ -132,6 +136,7 @@ class _SearchPaneBaseState extends State<SearchPaneBase> {
     final delegate = NavPanelSearchDelegate(
       controller: widget.searchController,
       hintText: widget.hintText ?? '',
+      icon: widget.icon,
       onClear: onClear,
       onArrowDown: widget.onArrowDown,
       onArrowUp: widget.onArrowUp,
@@ -157,7 +162,7 @@ class _SearchPaneBaseState extends State<SearchPaneBase> {
           onClear: onClear,
           isCompact: _isCompact,
           onExpand: () => setState(() => _isCompact = false),
-          leading: const Icon(OtzariaIcons.search_24_regular),
+          leading: Icon(widget.icon),
           extraActions: widget.searchFieldExtraActions,
           actionsBelow: true,
           trailingActions: [

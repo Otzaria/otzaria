@@ -508,7 +508,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                   key: TourTargetKeys.of(context).titleBarBookmarkButton,
                   size: AppIconButtonSize.small,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  icon: const Icon(FluentIcons.bookmark_24_regular),
+                  icon: const Icon(FluentIcons.bookmark_multiple_24_regular),
                   tooltip: context.settingsText(
                     'הצג סימניות ({shortcut})',
                     args: {
@@ -1006,7 +1006,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         AppMenuEntry(
           value: () => _showSaveWorkspaceDialog(context),
           label: context.settingsText('החלף שולחן עבודה'),
-          icon: FluentIcons.add_square_24_regular,
+          icon: OtzariaIcons.window_overlap_24_regular,
         ),
         AppMenuEntry(
           value: widget.onReadingSettingsPressed ?? showReadingSettingsDialog,
@@ -2034,7 +2034,7 @@ class _WorkspaceSwitchButton extends StatelessWidget {
       return AppIconButton(
         size: AppIconButtonSize.small,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        icon: const Icon(FluentIcons.add_square_24_regular),
+        icon: const Icon(OtzariaIcons.window_overlap_24_regular),
         tooltip: name == null
             ? plainTooltip
             : context.settingsText(
@@ -2099,7 +2099,7 @@ class _WorkspaceSwitchButton extends StatelessWidget {
               child: BarButton.text(
                 key: const ValueKey('title-bar-workspace-name'),
                 text: name,
-                icon: FluentIcons.add_square_24_regular,
+                icon: OtzariaIcons.window_overlap_24_regular,
                 tooltip: truncated ? '$name\n$plainTooltip' : plainTooltip,
                 maxLines: 1,
                 onPressed: onPressed,

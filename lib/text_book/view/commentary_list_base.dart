@@ -1004,7 +1004,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                 focusNode: _searchFocusNode,
                 controller: _searchController,
                 hintText: 'חפש בתוך המפרשים המוצגים...',
-                icon: OtzariaIcons.search_in_library_24_regular,
+                icon: OtzariaIcons.search_in_book_24_regular,
                 selectAllOnFocus: false,
                 trailingActions: [
                   if (query.isNotEmpty)

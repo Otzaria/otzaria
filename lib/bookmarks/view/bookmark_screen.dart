@@ -511,7 +511,7 @@ class _BookmarkViewState extends State<BookmarkView> {
           },
           onClearAll: (ctx) => _clearAll(ctx, bookFilter),
           hintText: 'חפש בסימניות...',
-          searchIcon: OtzariaIcons.search_in_titles_24_regular,
+          searchIcon: OtzariaIcons.search_in_bookmarks_24_regular,
           emptyText: bookFilter == null ? 'אין סימניות' : 'אין סימניות בספר זה',
           notFoundText: 'לא נמצאו תוצאות',
           clearAllText: bookFilter == null

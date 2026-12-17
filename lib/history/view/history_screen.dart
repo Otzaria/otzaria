@@ -359,6 +359,7 @@ class _HistoryViewState extends State<HistoryView> {
                 },
                 onClearAll: _clearAllHistory,
                 hintText: 'חפש בהיסטוריה...',
+                searchIcon: OtzariaIcons.search_in_history_24_regular,
                 emptyText: 'אין היסטוריה',
                 notFoundText: 'לא נמצאו תוצאות',
                 clearAllText: 'מחק את כל ההיסטוריה',
