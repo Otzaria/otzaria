@@ -184,7 +184,8 @@ Future<void> savePerBookDisplayPatch(
 }
 
 /// גרסה ללא BuildContext של [savePerBookDisplayPatch] — לבלוק ולקיצורים.
-/// כש-[checkEnabled] פעיל בודקת בעצמה את "שמירת התאמות לכל ספר".
+/// כש-[checkEnabled] פעיל ו"שמירת התאמות לכל ספר" כבויה, נשמרים רק ציוני
+/// המפרשים (#7663).
 Future<void> persistPerBookDisplayPatch({
   required Book book,
   required bool isTanach,
@@ -196,7 +197,8 @@ Future<void> persistPerBookDisplayPatch({
   if (checkEnabled &&
       !(Settings.getValue<bool>(SettingsRepository.keyEnablePerBookSettings) ??
           false)) {
-    return;
+    patch = TextDisplayPatch(anchorMarkers: patch.anchorMarkers);
+    if (patch.isEmpty) return;
   }
 
   await TextBookPerBookSettings.mutate(book, (existingSettings) {
@@ -275,6 +277,33 @@ Future<void> clearPerBookDisplayLayer(Book book) async {
       commentatorsBelow: existing.commentatorsBelow,
       continuousReadingMode: existing.continuousReadingMode,
       displayLayer: null,
+    );
+  });
+}
+
+/// ציוני המפרשים השמורים לספר — חלים בפתיחה גם כש"שמירת התאמות לכל ספר"
+/// כבויה (#7663).
+Future<TextDisplayLayer> loadPerBookAnchorMarkers(Book book) async {
+  final saved = await TextBookPerBookSettings.load(book);
+  return (saved?.effectiveDisplayLayer ?? TextDisplayLayer.empty).mapPatches(
+    (_, patch) => TextDisplayPatch(anchorMarkers: patch.anchorMarkers),
+  );
+}
+
+/// מוחק את ציוני המפרשים השמורים לספר ("איפוס" בפאנל, #7663).
+Future<void> clearPerBookAnchorMarkers(Book book) async {
+  await TextBookPerBookSettings.mutate(book, (existing) {
+    if (existing == null) return null;
+    return _withDisplayFields(
+      existing,
+      fontSize: existing.fontSize,
+      commentatorsFontSize: existing.commentatorsFontSize,
+      lineHeight: existing.lineHeight,
+      commentatorsBelow: existing.commentatorsBelow,
+      continuousReadingMode: existing.continuousReadingMode,
+      displayLayer: existing.effectiveDisplayLayer.mapPatches(
+        (_, patch) => patch.copyWith(clearAnchorMarkers: true),
+      ),
     );
   });
 }
