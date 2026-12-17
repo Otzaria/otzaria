@@ -1,13 +1,15 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
 /// לחיצה בסוף שורה בשדה רב-שורתי RTL צריכה להשאיר את הסמן באותה שורה
 /// (otzaria issue #5747), גם עם עוקף ה-\r של #1716.
 void main() {
-  Widget host(Widget child) => MaterialApp(
+  Widget host(Widget child, {String? fontFamily}) => MaterialApp(
+    theme: ThemeData(fontFamily: fontFamily),
     home: Scaffold(
       body: Directionality(
         textDirection: TextDirection.rtl,
@@ -22,8 +24,13 @@ void main() {
   TextEditingController rawController(WidgetTester tester) =>
       tester.widget<EditableText>(find.byType(EditableText)).controller;
 
-  /// לחיצת עכבר 20px משמאל לקצה החזותי של [0, lineEnd) (שורה ראשונה).
-  Future<double> clickLeftOfFirstLine(WidgetTester tester, int lineEnd) async {
+  /// לחיצת עכבר [distance] פיקסלים משמאל לקצה החזותי של [0, lineEnd)
+  /// (שורה ראשונה).
+  Future<double> clickLeftOfFirstLine(
+    WidgetTester tester,
+    int lineEnd, {
+    double distance = 20,
+  }) async {
     final editable = renderEditable(tester);
     final boxes = editable.getBoxesForSelection(
       TextSelection(baseOffset: 0, extentOffset: lineEnd),
@@ -34,7 +41,7 @@ void main() {
     addTearDown(gesture.removePointer);
     await gesture.down(
       editable.localToGlobal(
-        Offset((left - 20).clamp(1, double.infinity), lineY),
+        Offset((left - distance).clamp(1, double.infinity), lineY),
       ),
     );
     await tester.pump();
@@ -131,6 +138,153 @@ void main() {
       final lineY = await clickLeftOfFirstLine(tester, wrap);
 
       expect(controller.selection.baseOffset, wrap);
+      expect(caretY(tester), moreOrLessEquals(lineY, epsilon: 6));
+    });
+  });
+
+  // גופן עברי אמיתי (גופן הממשק של התוכנה): עם גופן הבדיקות של Flutter הלחיצה
+  // נוחתת לפני השבר, ועם גופן אמיתי המנוע מחזיר את המיקום שאחרי השבר עם
+  // affinity upstream — ושם הסמן מצויר ומקליד בתחילת השורה הבאה (issue #7734).
+  group('לחיצה בסוף שורה עם גופן עברי אמיתי (issue #7734)', () {
+    setUpAll(() async {
+      await (FontLoader(
+        'Rubik',
+      )..addFont(rootBundle.load('fonts/Rubik-VariableFont_wght.ttf'))).load();
+    });
+
+    for (final distance in [20.0, 60.0, 150.0]) {
+      testWidgets('לחיצה $distance פיקסלים אחרי סוף השורה: הסמן בסוף השורה', (
+        tester,
+      ) async {
+        final controller = TextEditingController(
+          text: 'שורה ראשונה\nשורה שניה',
+        );
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          host(
+            RtlTextField(controller: controller, minLines: 3, maxLines: null),
+            fontFamily: 'Rubik',
+          ),
+        );
+
+        final lineY = await clickLeftOfFirstLine(
+          tester,
+          11,
+          distance: distance,
+        );
+
+        expect(controller.selection.baseOffset, 11);
+        expect(controller.selection.isCollapsed, isTrue);
+        expect(caretY(tester), moreOrLessEquals(lineY, epsilon: 6));
+      });
+    }
+
+    testWidgets('הקלדה אחרי לחיצה רחוקה ממשיכה את השורה הראשונה', (
+      tester,
+    ) async {
+      final controller = TextEditingController(text: 'שורה ראשונה\nשורה שניה');
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        host(
+          RtlTextField(controller: controller, minLines: 3, maxLines: null),
+          fontFamily: 'Rubik',
+        ),
+      );
+
+      await clickLeftOfFirstLine(tester, 11, distance: 60);
+      await typeAtCaret(tester, 'X');
+
+      expect(controller.text, 'שורה ראשונהX\nשורה שניה');
+      expect(controller.selection, const TextSelection.collapsed(offset: 12));
+    });
+
+    testWidgets('שורה ריקה באמצע: לחיצה בה משאירה את הסמן בשורה הריקה', (
+      tester,
+    ) async {
+      final controller = TextEditingController(
+        text: 'שורה ראשונה\n\nשורה שלישית',
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        host(
+          RtlTextField(controller: controller, minLines: 3, maxLines: null),
+          fontFamily: 'Rubik',
+        ),
+      );
+      final editable = renderEditable(tester);
+      final first = editable.getLocalRectForCaret(
+        const TextPosition(offset: 0),
+      );
+      final third = editable.getLocalRectForCaret(
+        TextPosition(offset: rawController(tester).text.length),
+      );
+      final emptyLineY = (first.center.dy + third.center.dy) / 2;
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(gesture.removePointer);
+      await gesture.down(editable.localToGlobal(Offset(100, emptyLineY)));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(controller.selection, const TextSelection.collapsed(offset: 12));
+      expect(caretY(tester), moreOrLessEquals(emptyLineY, epsilon: 6));
+    });
+
+    testWidgets('חץ למעלה משורה ארוכה לשורה קצרה מגיע לסוף השורה הקצרה', (
+      tester,
+    ) async {
+      final controller = TextEditingController(
+        text: 'שורה ראשונה\nשורה שניה ארוכה יותר הרבה',
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        host(
+          RtlTextField(controller: controller, maxLines: null, autofocus: true),
+          fontFamily: 'Rubik',
+        ),
+      );
+      await tester.pump();
+      controller.selection = TextSelection.collapsed(
+        offset: controller.text.length - 3,
+      );
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+
+      expect(controller.selection, const TextSelection.collapsed(offset: 11));
+    });
+
+    testWidgets('לחיצה בתחילת השורה השנייה עדיין שמה את הסמן שם', (
+      tester,
+    ) async {
+      final controller = TextEditingController(text: 'שורה ראשונה\nשורה שניה');
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        host(
+          RtlTextField(controller: controller, minLines: 3, maxLines: null),
+          fontFamily: 'Rubik',
+        ),
+      );
+      final editable = renderEditable(tester);
+      final boxes = editable.getBoxesForSelection(
+        TextSelection(
+          baseOffset: 13,
+          extentOffset: rawController(tester).text.length,
+        ),
+      );
+      final right = boxes
+          .map((box) => box.right)
+          .reduce((a, b) => a > b ? a : b);
+      final lineY = (boxes.first.top + boxes.first.bottom) / 2;
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(gesture.removePointer);
+      await gesture.down(editable.localToGlobal(Offset(right - 1, lineY)));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(controller.selection.baseOffset, 12);
       expect(caretY(tester), moreOrLessEquals(lineY, epsilon: 6));
     });
   });
