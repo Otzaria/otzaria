@@ -59,6 +59,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_date_picker_panel.dart';
+import 'package:otzaria/utils/file/hebrew_dated_file_name.dart';
 
 class PersonalNotesManagerScreen extends StatefulWidget {
   const PersonalNotesManagerScreen({
@@ -814,7 +815,7 @@ class _PersonalNotesManagerScreenState
     title: 'ייצוא לטקסט',
     confirmText: 'ייצא',
     dialogTitle: 'בחר מיקום לשמירת קובץ הטקסט',
-    fileName: 'otzaria_notes.txt',
+    fileName: hebrewDatedFileName('ייצוא הערות אוצריא', 'txt', DateTime.now()),
     extension: 'txt',
     successMessage: NotesMessages.textExportCompleted,
     buildBytes: (selection) async => Uint8List.fromList(
@@ -831,7 +832,7 @@ class _PersonalNotesManagerScreenState
     title: 'ייצוא לוורד',
     confirmText: 'ייצא',
     dialogTitle: 'בחר מיקום לשמירת קובץ הוורד',
-    fileName: 'otzaria_notes.docx',
+    fileName: hebrewDatedFileName('ייצוא הערות אוצריא', 'docx', DateTime.now()),
     extension: 'docx',
     successMessage: NotesMessages.wordExportCompleted,
     buildBytes: _buildWordExport,
