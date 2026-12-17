@@ -9,7 +9,7 @@ import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 
-/// שתי שורות הדיווח של תפריט מפרש/קישור אוחדו לשורה "דווח" אחת עם תת-תפריט
+/// שתי שורות הדיווח של תפריט מפרש/קישור אוחדו לשורה "דווח על שגיאה" אחת עם תת-תפריט
 /// (#7384): "על טעות בספר" ו"על יעד הקישור". פעולה שאינה זמינה מושבתת.
 Link _link({BookSource targetSource = BookSource.official}) => Link(
   heRef: 'רש"י פסוק א',
@@ -56,7 +56,8 @@ void main() {
       entries
           .where(
             (entry) =>
-                entry.label == 'דווח' || _oldRows.contains(entry.label ?? ''),
+                entry.label == 'דווח על שגיאה' ||
+                _oldRows.contains(entry.label ?? ''),
           )
           .toList();
 
@@ -69,7 +70,7 @@ void main() {
       menu(_link(), onReportLinkTarget: () async => linkTargetCalls++),
     );
 
-    expect(rows.map((row) => row.label), ['דווח']);
+    expect(rows.map((row) => row.label), ['דווח על שגיאה']);
     final children = rows.single.children!;
     expect(children.map((child) => child.label), [
       'על טעות בספר',
@@ -138,7 +139,7 @@ void main() {
       expect(find.text(old), findsNothing);
     }
     expect(find.text('על יעד הקישור'), findsNothing);
-    await tester.tap(find.text('דווח'));
+    await tester.tap(find.text('דווח על שגיאה'));
     await tester.pumpAndSettle();
     expect(find.text('על טעות בספר'), findsOneWidget);
     await tester.tap(find.text('על יעד הקישור'));

@@ -14,7 +14,7 @@ const kReaderLinksMenuLabel = 'קישורים';
 const kReaderLinksMenuIcon = OtzariaIcons.links_24_regular;
 
 /// התווית של שורת הדיווח המאוחדת ([buildReportMenuEntry]).
-const kReportMenuLabel = 'דווח';
+const kReportMenuLabel = 'דווח על שגיאה';
 
 /// תפריט ההקשר של קורא ספר, טקסט או PDF. מה ששונה בין סוגי הספרים מועבר
 /// במפורש, ופריט אופציונלי שלא ניתן לו ערך אינו מוצג.
@@ -83,7 +83,7 @@ List<AppContextMenuEntry> buildReaderContextMenu({
   ];
 }
 
-/// שורת "דווח" אחת עם תת-תפריט — "על טעות בספר" ו"על יעד הקישור" — לכל
+/// שורת "דווח על שגיאה" אחת עם תת-תפריט — "על טעות בספר" ו"על יעד הקישור" — לכל
 /// תפריט שיש בו קישור שאפשר לדווח על יעדו (#7384). פעולה שאינה זמינה מוצגת
 /// מושבתת, כדי שמקום הפריטים לא ישתנה; null כששתיהן אינן זמינות.
 AppContextMenuEntry? buildReportMenuEntry({

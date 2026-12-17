@@ -1201,15 +1201,19 @@ void main() {
         );
         List<AppContextMenuEntry>? reportItems({
           LinkTargetReportContext? source,
-        }) => ContextMenuUtils.buildCommentaryContextMenu(
-          context: harness.context,
-          link: link,
-          linkReportContext: source,
-          openBookCallback: (_) {},
-          onCopySelected: () {},
-          fontSize: 20,
-          displayProfile: TextDisplayProfile.defaults,
-        ).where((entry) => entry.label == 'דווח').firstOrNull?.children;
+        }) =>
+            ContextMenuUtils.buildCommentaryContextMenu(
+                  context: harness.context,
+                  link: link,
+                  linkReportContext: source,
+                  openBookCallback: (_) {},
+                  onCopySelected: () {},
+                  fontSize: 20,
+                  displayProfile: TextDisplayProfile.defaults,
+                )
+                .where((entry) => entry.label == 'דווח על שגיאה')
+                .firstOrNull
+                ?.children;
         bool? enabled(List<AppContextMenuEntry>? items, String label) =>
             items?.singleWhere((entry) => entry.label == label).enabled;
 

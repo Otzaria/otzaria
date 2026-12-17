@@ -266,7 +266,7 @@ void main() {
         entries.first.iconRowActions!.map((action) => action.label),
         ['חיפוש', 'העתקה', 'הערה', 'קישור'],
       );
-      expect(entries.last.label, 'דווח');
+      expect(entries.last.label, 'דווח על שגיאה');
       expect(entries.last.children!.first.label, 'על טעות בספר');
       final children = iconAction(entries, 'קישור').submenuBuilder!();
       expect(
@@ -410,7 +410,7 @@ void main() {
       expect(
         entries.any(
           (e) =>
-              e.label == 'דווח' &&
+              e.label == 'דווח על שגיאה' &&
               e.children!.any((c) => c.label == 'על טעות בספר' && c.enabled),
         ),
         isTrue,
@@ -421,7 +421,7 @@ void main() {
     testWidgets('מוסתר עבור ספר משתמש', (tester) async {
       final entries = await pumpMenu(tester, userLink());
       expect(
-        entries.any((e) => e.label == 'דווח'),
+        entries.any((e) => e.label == 'דווח על שגיאה'),
         isFalse,
         reason: 'ספר משתמש — אין למי לדווח, הפריט מוסתר',
       );
