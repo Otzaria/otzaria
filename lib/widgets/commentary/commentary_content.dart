@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart'
+    show markCommentaryHeadLetter;
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
@@ -73,7 +75,12 @@ class CommentaryContent extends StatefulWidget {
     this.onRendered,
     this.personalNotes,
     this.onOpenPersonalNote,
+    this.headLetterLikeMarker = false,
   });
+
+  /// ספר הבסיס מציג את ציון הקישור: אות הציון שבראש הקטע מעוצבת כמוהו
+  /// ([markCommentaryHeadLetter], #4394).
+  final bool headLetterLikeMarker;
 
   /// פרופיל תצוגת המפרשים של הכרטיסייה — חל על כל המפרשים כפי שהוא.
   final TextDisplayProfile displayProfile;
@@ -259,8 +266,11 @@ class _CommentaryContentState extends State<CommentaryContent>
                     snapshot.data ?? const <int, List<PersonalNote>>{},
                     widget.link.index2,
                   );
+                  final withAnchors = injectAnchorLinks(data);
                   final displayData = buildAnnotatedLineHtml(
-                    rawLine: injectAnchorLinks(data),
+                    rawLine: widget.headLetterLikeMarker
+                        ? markCommentaryHeadLetter(withAnchors, widget.link)
+                        : withAnchors,
                     sourceLine: data,
                     notesForLine: notesForLine,
                     lineIndex0: widget.link.index2 - 1,
