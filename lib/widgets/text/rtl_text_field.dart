@@ -824,10 +824,9 @@ class _RtlTextFieldState extends State<RtlTextField> {
     );
   }
 
-  /// לחיצה מעבר לקצה החזותי של שורה עם טקסט RTL מציבה את הסמן בקצה הלוגי
-  /// שלה: משמאל — סוף השורה, מימין — תחילתה. בקצה של שורה שמתחילה או
-  /// מסתיימת במילה LTR המנוע מחזיר את קצה המילה (flutter/flutter#196327),
-  /// והקלדה נכנסת לפניה (issue #7733).
+  /// לחיצה מעבר לקצה של שורת RTL: המנוע מחזיר את קצה מילת ה-LTR שבקצה, ולכן
+  /// הסמן עובר לקצה הלוגי של השורה (משמאל — סופה, מימין — תחילתה).
+  // TODO: להסיר כש-https://github.com/flutter/flutter/issues/196327 יתוקן.
   void _snapTapPastLineEdge(Offset point) {
     final editable = _editable;
     final selection = _boundController.selection;
