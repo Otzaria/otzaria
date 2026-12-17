@@ -9,19 +9,23 @@ import 'package:http/testing.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/repository/google_calendar_repository.dart';
+import 'package:otzaria/tools/calendar/services/google_calendar_diagnostics.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 
 class _Settings implements SettingsRepository {
+  _Settings([this.eventsJson = '[]']) : savedEventsJson = eventsJson;
+
+  final String eventsJson;
   int? lastSync;
-  String savedEventsJson = '[]';
+  String savedEventsJson;
 
   @override
   Future<Map<String, dynamic>> loadSettings() async => {
     'calendarType': 'combined',
     'selectedCity': 'ירושלים',
-    'calendarEvents': '[]',
+    'calendarEvents': eventsJson,
     'calendarNotificationsEnabled': false,
     'calendarNotificationTime': 60,
     'calendarNotificationSound': false,
@@ -112,12 +116,30 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   tz_data.initializeTimeZones();
 
-  Future<(CalendarCubit, _Settings)> build(_Google google) async {
-    final settings = _Settings();
+  final loggedFailures = <String>[];
+  setUp(() {
+    loggedFailures.clear();
+    final previous = GoogleCalendarDiagnostics.instance;
+    GoogleCalendarDiagnostics.instance = GoogleCalendarDiagnostics(
+      writeLog: ({required title, required error, details = const {}}) =>
+          loggedFailures.add('$title: $error'),
+    );
+    addTearDown(() => GoogleCalendarDiagnostics.instance = previous);
+  });
+
+  Future<(CalendarCubit, _Settings)> build(
+    _Google google, {
+    List<CustomEvent> events = const [],
+    bool uploads = true,
+  }) async {
+    final settings = _Settings(
+      jsonEncode([for (final e in events) e.toJson()]),
+    );
     final cubit = CalendarCubit(
       settingsRepository: settings,
       notificationService: _Notifications(),
       googleCalendarService: google,
+      uploadsUnsyncedGoogleEvents: () => uploads,
     );
     addTearDown(cubit.close);
     await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -488,15 +510,23 @@ void main() {
     }
   }
 
-  test('a late insert response preserves its id for the next edit', () {
+  test('a timed-out insert is found by its Otzaria id on the next write', () {
     fakeAsync((async) {
       final firstResponse = Completer<http.Response>();
       final methods = <String>[];
+      var created = false;
       final repository = GoogleCalendarRepository(
         _Google(
           handler: (request) async {
             methods.add(request.method);
-            if (methods.length == 1) return firstResponse.future;
+            if (request.method == 'GET') {
+              return _json({
+                'items': [
+                  if (created) {'id': 'google-event'},
+                ],
+              });
+            }
+            if (request.method == 'POST') return firstResponse.future;
             return _json({'id': 'google-event'});
           },
         ),
@@ -512,30 +542,65 @@ void main() {
         baseJewishDay: 7,
         recurrenceType: RecurrenceType.none,
       );
-      String? googleId;
-      var completed = false;
-      repository.upsertEvent(event, 'Asia/Jerusalem').then((id) {
-        googleId = id;
-        completed = true;
-      });
+      Object? error;
+      repository
+          .upsertEvent(event, 'Asia/Jerusalem')
+          .then<void>((_) {}, onError: (Object e) => error = e);
       async.flushMicrotasks();
-      expect(methods, ['POST']);
+      expect(methods, ['GET', 'POST']);
       async.elapse(const Duration(seconds: 21));
-      final completedBeforeResponse = completed;
-      firstResponse.complete(_json({'id': 'google-event'}));
-      async.flushMicrotasks();
+      expect(error, isA<GoogleCalendarWriteException>());
 
-      expect(completedBeforeResponse, isFalse);
-      expect(completed, isTrue);
-      expect(googleId, 'google-event');
-      repository.upsertEvent(
-        event.copyWith(title: 'פגישה מעודכנת', googleEventId: googleId),
-        'Asia/Jerusalem',
-      );
+      // גוגל יצר את האירוע למרות ה-timeout; הכתיבה הבאה מעדכנת אותו.
+      created = true;
+      firstResponse.complete(_json({'id': 'google-event'}));
+      String? googleId;
+      repository
+          .upsertEvent(event.copyWith(title: 'פגישה מעודכנת'), 'Asia/Jerusalem')
+          .then((id) => googleId = id);
       async.flushMicrotasks();
-      expect(methods, ['POST', 'PUT']);
+      expect(methods, ['GET', 'POST', 'GET', 'PUT']);
+      expect(googleId, 'google-event');
     });
   });
+
+  test(
+    'an edit of an event whose Google copy is gone writes it again',
+    () async {
+      final writes = <String>[];
+      final repository = GoogleCalendarRepository(
+        _Google(
+          handler: (request) async {
+            if (request.method == 'PUT' &&
+                request.url.pathSegments.last == 'stale') {
+              writes.add('PUT stale');
+              return _json({
+                'error': {'code': 404, 'message': 'Not Found'},
+              }, 404);
+            }
+            if (request.method == 'GET') return _json({'items': []});
+            writes.add(request.method);
+            return _json({'id': 'fresh'});
+          },
+        ),
+      );
+      final event = CustomEvent(
+        id: 'local-event',
+        title: 'פגישה',
+        description: '',
+        createdAt: DateTime(2026, 10, 18),
+        baseGregorianDate: DateTime(2026, 10, 18),
+        baseJewishYear: 5787,
+        baseJewishMonth: 7,
+        baseJewishDay: 7,
+        recurrenceType: RecurrenceType.none,
+        googleEventId: 'stale',
+      );
+
+      expect(await repository.upsertEvent(event, 'Asia/Jerusalem'), 'fresh');
+      expect(writes, ['PUT stale', 'POST']);
+    },
+  );
 
   test('a stalled calendar list still times out', () {
     fakeAsync((async) {
@@ -552,5 +617,432 @@ void main() {
       response.complete(_json({'items': []}));
       async.flushMicrotasks();
     });
+  });
+
+  group('upload of events that never reached Google (issue #7636)', () {
+    CustomEvent localEvent(
+      String id, {
+      DateTime? date,
+      String? googleEventId,
+      String? icsSourceId,
+    }) {
+      final day = date ?? DateTime.now();
+      return CustomEvent(
+        id: id,
+        title: 'אירוע $id',
+        description: '',
+        createdAt: day,
+        baseGregorianDate: DateTime(day.year, day.month, day.day),
+        baseJewishYear: 5787,
+        baseJewishMonth: 9,
+        baseJewishDay: 1,
+        recurrenceType: RecurrenceType.none,
+        googleEventId: googleEventId,
+        icsSourceId: icsSourceId,
+      );
+    }
+
+    bool isLookup(http.Request request) =>
+        request.url.queryParametersAll.containsKey('privateExtendedProperty');
+
+    Future<void> until(bool Function() done) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
+      while (!done()) {
+        if (DateTime.now().isAfter(deadline)) fail('timed out');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    bool uploadsIdle() =>
+        GoogleCalendarDiagnostics.instance.collect()?['writesInFlight'] == 0;
+
+    Future<void> untilSynced(CalendarCubit cubit) async {
+      await cubit.initialSyncDone;
+      await until(uploadsIdle);
+    }
+
+    test('the sync uploads a local event created before connecting', () async {
+      final requests = <String>[];
+      final (cubit, settings) = await build(
+        _Google(
+          handler: (request) async {
+            if (request.url.path.contains('calendarList')) {
+              return _json({'items': []});
+            }
+            if (isLookup(request)) {
+              requests.add(
+                'lookup ${request.url.queryParameters['privateExtendedProperty']}',
+              );
+              return _json({'items': []});
+            }
+            if (request.method == 'POST') {
+              final body = jsonDecode(request.body) as Map;
+              requests.add('insert ${body['summary']}');
+              return _json({'id': 'g-new'});
+            }
+            return _json({'items': []});
+          },
+        ),
+        events: [localEvent('local')],
+      );
+      await untilSynced(cubit);
+
+      expect(requests, [
+        'lookup otzaria_event_id=local',
+        'insert אירוע local',
+      ]);
+      expect(cubit.state.events.single.googleEventId, 'g-new');
+      expect(cubit.state.googleCalendarSyncError, isNull);
+
+      requests.clear();
+      await cubit.syncGoogleCalendar(interactive: false);
+      expect(requests, isEmpty, reason: 'an uploaded event is not sent again');
+    });
+
+    test(
+      'a copy left by an earlier attempt is updated, not duplicated',
+      () async {
+        final methods = <String>[];
+        final (cubit, settings) = await build(
+          _Google(
+            handler: (request) async {
+              if (request.url.path.contains('calendarList')) {
+                return _json({'items': []});
+              }
+              if (isLookup(request)) {
+                return _json({
+                  'items': [
+                    {'id': 'g-earlier'},
+                  ],
+                });
+              }
+              if (request.method != 'GET') {
+                methods.add(
+                  '${request.method} ${request.url.pathSegments.last}',
+                );
+                return _json({'id': 'g-earlier'});
+              }
+              return _json({'items': []});
+            },
+          ),
+          events: [localEvent('local')],
+        );
+        await untilSynced(cubit);
+
+        expect(methods, ['PUT g-earlier']);
+        expect(cubit.state.events.single.googleEventId, 'g-earlier');
+      },
+    );
+
+    test('old, synced and subscribed events are not uploaded', () async {
+      final lookups = <String>[];
+      final (cubit, settings) = await build(
+        _Google(
+          handler: (request) async {
+            if (isLookup(request)) {
+              lookups.add(
+                request.url.queryParameters['privateExtendedProperty']!,
+              );
+              return _json({'items': []});
+            }
+            if (request.method == 'POST') return _json({'id': 'g'});
+            return _json({'items': []});
+          },
+        ),
+        events: [
+          localEvent(
+            'old',
+            date: DateTime.now().subtract(const Duration(days: 120)),
+          ),
+          localEvent('synced', googleEventId: 'g-synced'),
+          localEvent('ics', icsSourceId: 'feed'),
+          localEvent('ics_file_imported'),
+          localEvent('fresh'),
+        ],
+      );
+      await untilSynced(cubit);
+
+      expect(lookups, ['otzaria_event_id=fresh']);
+      expect(
+        cubit.state.events.firstWhere((e) => e.id == 'old').googleEventId,
+        isNull,
+      );
+    });
+
+    test('a failed upload is shown, logged and retried', () async {
+      var insertFails = true;
+      final (cubit, settings) = await build(
+        _Google(
+          handler: (request) async {
+            if (isLookup(request)) return _json({'items': []});
+            if (request.method == 'POST') {
+              return insertFails
+                  ? _json({
+                      'error': {'code': 403, 'message': 'Forbidden'},
+                    }, 403)
+                  : _json({'id': 'g-retry'});
+            }
+            return _json({'items': []});
+          },
+        ),
+        events: [localEvent('local')],
+      );
+      await untilSynced(cubit);
+
+      expect(cubit.state.events.single.googleEventId, isNull);
+      expect(
+        cubit.state.googleCalendarSyncError,
+        startsWith('אירוע לא הועלה ל-Google Calendar'),
+      );
+      expect(loggedFailures, hasLength(1));
+      final report = GoogleCalendarDiagnostics.instance.collect()!;
+      expect(report['writeFailures'], 1);
+      expect(report['userEventsWithoutGoogleId'], 1);
+      expect((report['lastWriteFailure'] as Map)['operation'], 'export');
+
+      insertFails = false;
+      await cubit.syncGoogleCalendar(interactive: false);
+      expect(cubit.state.events.single.googleEventId, 'g-retry');
+      expect(cubit.state.googleCalendarSyncError, isNull);
+    });
+
+    test('adding an event while disconnected stays quiet', () async {
+      final (cubit, _) = await build(_Google());
+
+      await cubit.addEvent(
+        title: 'פגישה',
+        baseGregorianDate: DateTime.now(),
+        recurrenceType: RecurrenceType.none,
+      );
+
+      expect(cubit.state.events.single.googleEventId, isNull);
+      expect(cubit.state.googleCalendarSyncError, isNot(contains('הועלה')));
+      expect(loggedFailures, isEmpty);
+    });
+
+    test('a failed write of a new event is shown and logged', () async {
+      final (cubit, settings) = await build(
+        _Google(
+          handler: (request) async {
+            if (request.method == 'POST') {
+              return _json({
+                'error': {'code': 403, 'message': 'Forbidden'},
+              }, 403);
+            }
+            return _json({'items': []});
+          },
+        ),
+      );
+      await untilSynced(cubit);
+
+      await cubit.addEvent(
+        title: 'פגישה',
+        baseGregorianDate: DateTime.now(),
+        recurrenceType: RecurrenceType.none,
+      );
+
+      expect(cubit.state.events.single.googleEventId, isNull);
+      expect(
+        cubit.state.googleCalendarSyncError,
+        startsWith('אירוע לא הועלה ל-Google Calendar'),
+      );
+      expect(loggedFailures, hasLength(1));
+      final report = GoogleCalendarDiagnostics.instance.collect()!;
+      expect((report['lastWriteFailure'] as Map)['operation'], 'upsert');
+    });
+
+    test('an event deleted while being added is removed from Google', () async {
+      final insertStarted = Completer<void>();
+      final releaseInsert = Completer<void>();
+      final writes = <String>[];
+      final (cubit, _) = await build(
+        _Google(
+          handler: (request) async {
+            if (request.method == 'POST') {
+              insertStarted.complete();
+              await releaseInsert.future;
+              return _json({'id': 'g-added'});
+            }
+            if (request.method == 'DELETE') {
+              writes.add('DELETE ${request.url.pathSegments.last}');
+              return http.Response('', 204);
+            }
+            return _json({'items': []});
+          },
+        ),
+      );
+      await untilSynced(cubit);
+
+      final adding = cubit.addEvent(
+        title: 'פגישה',
+        baseGregorianDate: DateTime.now(),
+        recurrenceType: RecurrenceType.none,
+      );
+      await insertStarted.future;
+      await cubit.deleteEvent(cubit.state.events.single.id);
+      releaseInsert.complete();
+      await adding;
+
+      expect(cubit.state.events, isEmpty);
+      expect(writes, ['DELETE g-added']);
+    });
+
+    test('an add and a quick edit create one Google copy', () async {
+      final releaseInsert = Completer<void>();
+      final writes = <String>[];
+      final (cubit, _) = await build(
+        _Google(
+          handler: (request) async {
+            if (request.method == 'POST') {
+              writes.add('POST');
+              await releaseInsert.future;
+              return _json({'id': 'g-one'});
+            }
+            if (request.method == 'PUT') {
+              writes.add('PUT ${request.url.pathSegments.last}');
+              return _json({'id': 'g-one'});
+            }
+            return _json({'items': []});
+          },
+        ),
+      );
+      await untilSynced(cubit);
+
+      final adding = cubit.addEvent(
+        title: 'פגישה',
+        baseGregorianDate: DateTime.now(),
+        recurrenceType: RecurrenceType.none,
+      );
+      await until(() => writes.isNotEmpty);
+      final editing = cubit.updateEvent(
+        cubit.state.events.single.copyWith(title: 'פגישה מעודכנת'),
+      );
+      releaseInsert.complete();
+      await Future.wait([adding, editing]);
+
+      expect(writes, ['POST', 'PUT g-one']);
+      expect(cubit.state.events.single.googleEventId, 'g-one');
+    });
+
+    test('only the window that owns uploads uploads', () async {
+      var lookups = 0;
+      final (cubit, settings) = await build(
+        _Google(
+          handler: (request) async {
+            if (isLookup(request)) lookups++;
+            return _json({'items': []});
+          },
+        ),
+        events: [localEvent('local')],
+        uploads: false,
+      );
+      await untilSynced(cubit);
+
+      expect(lookups, 0);
+      expect(cubit.state.events.single.googleEventId, isNull);
+    });
+
+    test('an event deleted during the upload is removed from Google', () async {
+      final insertStarted = Completer<void>();
+      final releaseInsert = Completer<void>();
+      final writes = <String>[];
+      final (cubit, settings) = await build(
+        _Google(
+          handler: (request) async {
+            if (request.method == 'POST') {
+              insertStarted.complete();
+              await releaseInsert.future;
+              return _json({'id': 'g-orphan'});
+            }
+            if (request.method == 'DELETE') {
+              writes.add('DELETE ${request.url.pathSegments.last}');
+              return http.Response('', 204);
+            }
+            return _json({'items': []});
+          },
+        ),
+        events: [localEvent('local')],
+      );
+      await insertStarted.future;
+      await cubit.deleteEvent('local');
+      releaseInsert.complete();
+      await untilSynced(cubit);
+
+      expect(cubit.state.events, isEmpty);
+      expect(writes, ['DELETE g-orphan']);
+    });
+
+    test('an event edited during the upload is updated after it', () async {
+      final insertStarted = Completer<void>();
+      final releaseInsert = Completer<void>();
+      final writes = <String>[];
+      final (cubit, settings) = await build(
+        _Google(
+          handler: (request) async {
+            if (request.method == 'POST') {
+              writes.add('POST');
+              insertStarted.complete();
+              await releaseInsert.future;
+              return _json({'id': 'g-edited'});
+            }
+            if (request.method == 'PUT') {
+              final body = jsonDecode(request.body) as Map;
+              writes.add('PUT ${body['summary']}');
+              return _json({'id': 'g-edited'});
+            }
+            return _json({'items': []});
+          },
+        ),
+        events: [localEvent('local')],
+      );
+      await insertStarted.future;
+      await cubit.updateEvent(
+        cubit.state.events.single.copyWith(title: 'כותרת חדשה'),
+      );
+      releaseInsert.complete();
+      await untilSynced(cubit);
+      await until(() => writes.length == 2);
+
+      expect(writes, ['POST', 'PUT כותרת חדשה']);
+      expect(cubit.state.events.single.googleEventId, 'g-edited');
+      expect(cubit.state.events.single.title, 'כותרת חדשה');
+    });
+
+    test('the diagnostics section goes away with the cubit', () async {
+      final (cubit, _) = await build(_Google());
+      expect(GoogleCalendarDiagnostics.instance.collect(), isNotNull);
+      await cubit.close();
+      expect(GoogleCalendarDiagnostics.instance.collect(), isNull);
+    });
+  });
+
+  test('a rejected write throws instead of returning nothing', () async {
+    final repository = GoogleCalendarRepository(
+      _Google(
+        handler: (_) async => _json({
+          'error': {'code': 403, 'message': 'Forbidden'},
+        }, 403),
+      ),
+    );
+    final event = CustomEvent(
+      id: 'local-event',
+      title: 'פגישה',
+      description: '',
+      createdAt: DateTime(2026, 10, 18),
+      baseGregorianDate: DateTime(2026, 10, 18),
+      baseJewishYear: 5787,
+      baseJewishMonth: 7,
+      baseJewishDay: 7,
+      recurrenceType: RecurrenceType.none,
+    );
+
+    await expectLater(
+      repository.upsertEvent(event, 'Asia/Jerusalem'),
+      throwsA(isA<GoogleCalendarWriteException>()),
+    );
+    await expectLater(
+      GoogleCalendarRepository(_Google()).upsertEvent(event, 'Asia/Jerusalem'),
+      throwsA(isA<GoogleCalendarWriteException>()),
+    );
   });
 }

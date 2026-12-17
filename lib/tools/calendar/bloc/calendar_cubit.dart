@@ -14,6 +14,7 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:otzaria/tools/calendar/repository/google_calendar_repository.dart';
+import 'package:otzaria/tools/calendar/services/google_calendar_diagnostics.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
 import 'package:otzaria/tools/calendar/services/ics_calendar_service.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
@@ -96,6 +97,25 @@ class CalendarCubit extends Cubit<CalendarState> {
     bookUid: null,
   );
   final GoogleCalendarRepository _googleCalendar;
+
+  /// אירועים ש-add/update כותבים ל-Google כרגע (מונה לכל מזהה), ותור
+  /// הכתיבות של כל אירוע, כדי ששתי כתיבות שלו לא ייצרו שני עותקים.
+  final Map<String, int> _googlePushesInFlight = {};
+  final Map<String, Future<void>> _googlePushQueues = {};
+
+  /// אירועים שהעלאתם נכשלה בסשן הזה; הם עוברים לסוף התור כדי לא לחסום.
+  final Set<String> _googleExportFailed = {};
+  final Completer<void> _initialSyncCompleter = Completer<void>();
+
+  /// אירועים בהעלאה של הסנכרון, ואלה מהם שנערכו בינתיים.
+  final Set<String> _googleExporting = {};
+  final Set<String> _googlePushAfterExport = {};
+
+  /// רק חלון אחד בתהליך מעלה, כדי ששני חלונות לא ייצרו כל אירוע פעמיים.
+  final bool Function() _uploadsUnsyncedGoogleEvents;
+
+  /// תקרה להעלאה בסנכרון אחד; השאר יעלו בסנכרונים הבאים.
+  static const int _maxEventsExportedPerSync = 50;
   final IcsCalendarService _icsCalendarService;
   final CalendarPluginSource _pluginCalendarAdapter;
   final Completer<void> _initializationCompleter = Completer<void>();
@@ -109,6 +129,10 @@ class CalendarCubit extends Cubit<CalendarState> {
 
   /// מסתיים לאחר שטעינת ההגדרות קבעה את היום הלוחי.
   Future<void> get initialized => _initializationCompleter.future;
+
+  /// מסתיים אחרי הסנכרון הראשון עם Google, כולל ההעלאה שבסופו.
+  @visibleForTesting
+  Future<void> get initialSyncDone => _initialSyncCompleter.future;
 
   /// רישום מופע לוח פתוח; התאריך נשאר נבחר כל עוד יש מופע כזה.
   void registerCalendarWidget() {
@@ -133,7 +157,9 @@ class CalendarCubit extends Cubit<CalendarState> {
     IcsCalendarService? icsCalendarService,
     CalendarPluginSource? pluginCalendarAdapter,
     DateTime Function()? now,
+    bool Function()? uploadsUnsyncedGoogleEvents,
   }) : _settingsRepository = settingsRepository ?? SettingsRepository(),
+       _uploadsUnsyncedGoogleEvents = uploadsUnsyncedGoogleEvents ?? _always,
        _alerts =
            alertsClient ??
            (settingsRepository == null && notificationService == null
@@ -157,10 +183,13 @@ class CalendarCubit extends Cubit<CalendarState> {
        _pluginCalendarAdapter =
            pluginCalendarAdapter ?? const _DefaultPluginSource(),
        super(CalendarState.initial()) {
+    GoogleCalendarDiagnostics.instance.attach(_googleDiagnostics);
     _alertsUpdates = _alerts.updates.listen(_onAlertsUpdate);
     _scheduleStatuses = _alerts.scheduleStatuses.listen(_onScheduleStatus);
     _initializeCalendar();
   }
+
+  static bool _always() => true;
 
   /// מצב מנותק מקפיא את הסנכרון ברקע: משיכה מ-Google ורענון מנויי ICS.
   static bool get _isOfflineMode =>
@@ -305,7 +334,11 @@ class CalendarCubit extends Cubit<CalendarState> {
           if (cameBackOnline) unawaited(_resumeSyncIfOnline());
         });
     _scheduleTodayRefresh();
-    await _resumeSyncIfOnline();
+    try {
+      await _resumeSyncIfOnline();
+    } finally {
+      if (!_initialSyncCompleter.isCompleted) _initialSyncCompleter.complete();
+    }
   }
 
   /// מרענן אירועי plugin בזמן אמת.
@@ -761,6 +794,7 @@ class CalendarCubit extends Cubit<CalendarState> {
 
   @override
   Future<void> close() {
+    GoogleCalendarDiagnostics.instance.detach(_googleDiagnostics);
     _todayRefreshTimer?.cancel();
     unawaited(_alertsUpdates?.cancel());
     unawaited(_scheduleStatuses?.cancel());
@@ -768,6 +802,7 @@ class CalendarCubit extends Cubit<CalendarState> {
     if (!_initializationCompleter.isCompleted) {
       _initializationCompleter.complete();
     }
+    if (!_initialSyncCompleter.isCompleted) _initialSyncCompleter.complete();
     return super.close();
   }
 
@@ -1195,7 +1230,9 @@ class CalendarCubit extends Cubit<CalendarState> {
         }
       } catch (e) {
         _emitGoogleSyncError(e);
+        return;
       }
+      await _exportUnsyncedEvents();
     } on GoogleCalendarSyncException catch (e) {
       _emitGoogleSyncError(e.cause);
     } catch (e) {
@@ -1421,13 +1458,207 @@ class CalendarCubit extends Cubit<CalendarState> {
     emit(state.copyWith(googleCalendarConnected: signedIn));
   }
 
-  Future<String?> _upsertGoogleEvent(CustomEvent event) async {
-    if (!state.googleCalendarEnabled) return null;
-    return _googleCalendar.upsertEvent(event, _resolveTimeZone());
+  void _holdGooglePush(String id) =>
+      _googlePushesInFlight.update(id, (n) => n + 1, ifAbsent: () => 1);
+
+  void _releaseGooglePush(String id) {
+    final n = _googlePushesInFlight[id] ?? 1;
+    n <= 1
+        ? _googlePushesInFlight.remove(id)
+        : _googlePushesInFlight[id] = n - 1;
   }
 
-  Future<void> _deleteGoogleEvent(CustomEvent event) =>
-      _googleCalendar.deleteEvent(event);
+  Future<void> _pushEventToGoogle(CustomEvent event) {
+    if (isClosed || !state.googleCalendarEnabled) return Future.value();
+    final id = event.id;
+    if (_googleExporting.contains(id)) {
+      _googlePushAfterExport.add(id);
+      return Future.value();
+    }
+    final queued = (_googlePushQueues[id] ?? Future<void>.value()).then(
+      (_) => _writeEventToGoogle(id),
+    );
+    _googlePushQueues[id] = queued;
+    return queued.whenComplete(() {
+      if (identical(_googlePushQueues[id], queued)) {
+        _googlePushQueues.remove(id);
+      }
+    });
+  }
+
+  /// כותב את הגרסה הנוכחית: כתיבה קודמת בתור אולי כבר קבעה מזהה Google.
+  Future<void> _writeEventToGoogle(String id) async {
+    final event = _userEvents.where((e) => e.id == id).firstOrNull;
+    if (isClosed || event == null || !state.googleCalendarEnabled) return;
+    try {
+      final googleId = await _googleCalendar.upsertEvent(
+        event,
+        _resolveTimeZone(),
+      );
+      if (isClosed) return;
+      if (!state.events.any((e) => e.id == id)) {
+        await _deleteGoogleOrphan(event, googleId);
+      } else if (googleId != event.googleEventId) {
+        await _replaceEventWithGoogleId(id, googleId);
+      }
+    } on GoogleCalendarWriteException catch (e) {
+      // בלי טוקן שמור התג כבר מציג "לא מחובר", ואירוע חדש יעלה בסנכרון.
+      if (e.notConnected) return;
+      final isNew = event.googleEventId?.isEmpty ?? true;
+      // אירוע שיובא מלוח משני אינו ביומן הראשי; אין מה לעדכן בו.
+      final quiet = !isNew && event.id == event.googleEventId && e.isNotFound;
+      _reportGoogleWriteFailure('upsert', e.cause, events: 1, quiet: quiet);
+      if (!quiet && !isClosed && !_isOfflineMode) {
+        UiSnack.showError(
+          isNew
+              ? ToolsMessages.calendarGoogleUploadFailed
+              : ToolsMessages.calendarGoogleUpdateFailed,
+        );
+      }
+    }
+  }
+
+  /// אירוע שנמחק באוצריא בזמן שנכתב; בלי זה הוא היה חוזר בייבוא הבא.
+  Future<void> _deleteGoogleOrphan(CustomEvent event, String googleId) async {
+    final deleted = await _googleCalendar.deleteEvent(
+      event.copyWith(googleEventId: googleId),
+    );
+    if (!deleted) {
+      GoogleCalendarDiagnostics.instance.writeFailed(
+        'deleteOrphan',
+        'Google copy of a deleted event was not removed',
+      );
+    }
+  }
+
+  /// אירועי משתמש שעדיין לא הגיעו ל-Google: נוצרו לפני החיבור, או שהכתיבה
+  /// שלהם נכשלה. אירוע שהסתיים לפני חלון הסנכרון נשאר מקומי.
+  List<CustomEvent> _unsyncedUserEvents() {
+    final now = DateTime.now();
+    final cutoff = DateTime(
+      now.year,
+      now.month,
+      now.day - state.googleCalendarSyncPastDays,
+    );
+    final pending = [
+      for (final e in _userEvents)
+        if (_isUnsyncedOtzariaEvent(e) &&
+            !_googlePushesInFlight.containsKey(e.id) &&
+            !_googleExporting.contains(e.id) &&
+            !(e.recurrenceType == RecurrenceType.none
+                    ? (e.endGregorianDate ?? e.baseGregorianDate)
+                    : (e.recurrenceEndDate ?? cutoff))
+                .isBefore(cutoff))
+          e,
+    ];
+    return [
+      ...pending.where((e) => !_googleExportFailed.contains(e.id)),
+      ...pending.where((e) => _googleExportFailed.contains(e.id)),
+    ];
+  }
+
+  /// ייבוא ICS חד-פעמי נושא מזהה `ics_` בלי icsSourceId, וגם הוא לא מועלה.
+  static bool _isUnsyncedOtzariaEvent(CustomEvent e) =>
+      (e.googleEventId?.isEmpty ?? true) &&
+      e.icsSourceId == null &&
+      !e.id.startsWith('ics_');
+
+  bool get _canWriteToGoogle =>
+      !isClosed &&
+      !_isOfflineMode &&
+      state.googleCalendarEnabled &&
+      state.googleCalendarConnected;
+
+  Future<void> _exportUnsyncedEvents() async {
+    if (!_canWriteToGoogle || !_uploadsUnsyncedGoogleEvents()) return;
+    final batch = _unsyncedUserEvents()
+        .take(_maxEventsExportedPerSync)
+        .toList();
+    if (batch.isEmpty) return;
+    final ids = batch.map((e) => e.id).toSet();
+    _googleExporting.addAll(ids);
+    emit(state.copyWith(googleCalendarSyncInProgress: true));
+    try {
+      final result = await _googleCalendar.exportEvents(
+        batch,
+        _resolveTimeZone(),
+        canContinue: () => _canWriteToGoogle,
+      );
+      _googleExportFailed
+        ..removeAll(result.ids.keys)
+        ..addAll(result.failures.keys);
+      for (final MapEntry(key: id, value: googleId) in result.ids.entries) {
+        if (isClosed) return;
+        if (!state.events.any((e) => e.id == id)) {
+          final uploaded = batch.firstWhere((e) => e.id == id);
+          await _deleteGoogleOrphan(uploaded, googleId);
+          continue;
+        }
+        await _replaceEventWithGoogleId(id, googleId);
+      }
+      if (result.failures.isNotEmpty) {
+        _reportGoogleWriteFailure(
+          'export',
+          result.failures.values.first,
+          events: result.failures.length,
+        );
+      }
+    } on GoogleCalendarWriteException catch (e) {
+      _reportGoogleWriteFailure('export', e.cause, events: batch.length);
+    } finally {
+      _googleExporting.removeAll(ids);
+      final edited = _googlePushAfterExport.intersection(ids);
+      _googlePushAfterExport.removeAll(ids);
+      if (!isClosed) emit(state.copyWith(googleCalendarSyncInProgress: false));
+      for (final id in edited) {
+        if (isClosed) break;
+        final current = state.events.where((e) => e.id == id).firstOrNull;
+        if (current != null) await _pushEventToGoogle(current);
+      }
+    }
+  }
+
+  /// [quiet] נרשם באבחון בלבד. במצב מנותק אין הודעה: הכשל צפוי.
+  void _reportGoogleWriteFailure(
+    String operation,
+    Object error, {
+    required int events,
+    bool quiet = false,
+  }) {
+    GoogleCalendarDiagnostics.instance.writeFailed(
+      operation,
+      error,
+      events: events,
+    );
+    if (quiet || isClosed || _isOfflineMode) return;
+    final message = _formatGoogleCalendarError(error);
+    emit(
+      state.copyWith(
+        googleCalendarSyncError: events == 1
+            ? 'אירוע לא הועלה ל-Google Calendar: $message'
+            : '$events אירועים לא הועלו ל-Google Calendar: $message',
+      ),
+    );
+  }
+
+  Map<String, Object?> _googleDiagnostics() => {
+    'enabled': state.googleCalendarEnabled,
+    'connected': state.googleCalendarConnected,
+    'syncInProgress': state.googleCalendarSyncInProgress,
+    'lastSync': ?state.googleCalendarLastSync?.toUtc().toIso8601String(),
+    'syncError': ?state.googleCalendarSyncError,
+    'selectedCalendars': state.googleCalendarSelectedIds.length,
+    'userEvents': _userEvents.length,
+    'userEventsWithoutGoogleId': _userEvents
+        .where(_isUnsyncedOtzariaEvent)
+        .length,
+    'uploadsUnsynced': _uploadsUnsyncedGoogleEvents(),
+    'writesInFlight': _googlePushesInFlight.length + _googleExporting.length,
+  };
+
+  Future<void> _deleteGoogleEvent(CustomEvent event) async {
+    await _googleCalendar.deleteEvent(event);
+  }
 
   String _resolveTimeZone() {
     final cityData = _getCityData(state.selectedCity);
@@ -1504,14 +1735,13 @@ class CalendarCubit extends Cubit<CalendarState> {
     );
     final updated = List<CustomEvent>.from(state.events)..add(newEvent);
     emit(state.copyWith(events: updated));
-    final ack = await _send('upsertEvent', {'event': _eventJson(newEvent)});
-    if (!ack.ok) return;
-
-    if (state.googleCalendarEnabled) {
-      final googleId = await _upsertGoogleEvent(newEvent);
-      if (googleId != null) {
-        await _replaceEventWithGoogleId(newEvent.id, googleId);
-      }
+    _holdGooglePush(newEvent.id);
+    try {
+      final ack = await _send('upsertEvent', {'event': _eventJson(newEvent)});
+      if (!ack.ok) return;
+      await _pushEventToGoogle(newEvent);
+    } finally {
+      _releaseGooglePush(newEvent.id);
     }
   }
 
@@ -1521,16 +1751,15 @@ class CalendarCubit extends Cubit<CalendarState> {
     if (index != -1) {
       events[index] = updatedEvent;
       emit(state.copyWith(events: events));
-      final ack = await _send('upsertEvent', {
-        'event': _eventJson(updatedEvent),
-      });
-      if (!ack.ok) return;
-
-      if (state.googleCalendarEnabled) {
-        final googleId = await _upsertGoogleEvent(updatedEvent);
-        if (googleId != null && googleId != updatedEvent.googleEventId) {
-          await _replaceEventWithGoogleId(updatedEvent.id, googleId);
-        }
+      _holdGooglePush(updatedEvent.id);
+      try {
+        final ack = await _send('upsertEvent', {
+          'event': _eventJson(updatedEvent),
+        });
+        if (!ack.ok) return;
+        await _pushEventToGoogle(updatedEvent);
+      } finally {
+        _releaseGooglePush(updatedEvent.id);
       }
     }
   }
