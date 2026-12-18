@@ -1068,7 +1068,12 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
                   _leadingIcons.rtlIcon,
                   widget.iconColor,
                 ),
-                title: _settingTitle(widget.title, narrowHost: true),
+                title: _settingTitle(
+                  widget.title,
+                  narrowHost:
+                      constraints.maxWidth <
+                      _SettingsSwitchTileState._iconlessBelowWidth,
+                ),
                 subtitle: _resolvedSubtitle != null
                     ? _settingSubtitle(
                         _resolvedSubtitle!,
