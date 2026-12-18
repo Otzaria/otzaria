@@ -137,7 +137,7 @@ foreach ($plugin in $plugins) {
     # הוא מעיד על הארכיון שהורד; את החתימה מאמתת האפליקציה.
     $trustToken = $null
     try {
-        $info = Invoke-RestMethod -Uri "$storeBaseUrl/api/plugins/$($plugin.StoreId)" -UseBasicParsing
+        $info = Invoke-RestMethod -Uri "$storeBaseUrl/api/plugins/$($plugin.StoreId)" -UseBasicParsing -TimeoutSec 30
         $trustToken = [string]$info.trustToken
     } catch {
         Write-Host "    trust token request failed: $($_.Exception.Message)"

@@ -215,6 +215,7 @@ class PluginTrustStore {
       changed |= _observe(id, [tokens.current, tokens.target]);
       if (entry == null) continue;
       final current = tokens.current;
+      if (current != null && current.iat < previousLatest) continue;
       final latest = _latestIat[id] ?? 0;
       if (current != null && current.artifact == entry.artifact) {
         // אסימון ישן מתשובה שמורה אינו דורס את החדש שכבר נשמר, ואינו מבטל

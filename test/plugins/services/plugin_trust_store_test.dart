@@ -203,6 +203,17 @@ void main() {
       expect(s.latestIatOf(_id), 20);
     });
 
+    test('אסימון ישן לארכיון אחר באותה גרסה אינו מוחק אסימון חדש', () async {
+      final s = await installed(iat: 20);
+      final latest = s.tokenOf(_id);
+      await check(s, {
+        _id: PluginStoreTokens(trustToken: _token(sha: _shaB, iat: 10)),
+      });
+      expect(s.tokenOf(_id), latest);
+      expect(s.marks, {_id: markA});
+      expect(s.latestIatOf(_id), 20);
+    });
+
     test(
       'אסימון תואם אחרי שנראה iat חדש יותר לגרסה אחרת → אין סימון',
       () async {
