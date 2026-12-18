@@ -43,7 +43,7 @@ void main() {
   /// רוחב הבחירה הנוכחית של האזור בפיקסלים; 0 כשאין בחירה.
   double selectionWidth(WidgetTester tester) {
     final region = tester.state<SelectableRegionState>(
-      find.byType(SelectableRegion),
+      find.bySubtype<SelectableRegion>(),
     );
     try {
       final points = region.selectionEndpoints;

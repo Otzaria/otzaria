@@ -11,6 +11,7 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/widgets/note_delta_preview.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_styles.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
@@ -105,6 +106,46 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
     return (Offset.zero & renderObject.size).contains(
       renderObject.globalToLocal(position),
     );
+  }
+
+  /// Quill מנהל את הבחירה בעצמו: הגרירה מתחילה רק מלחיצה על הטקסט הנבחר.
+  SelectedTextDragPreparation? _captureSelectedTextDrag(
+    PointerDownEvent event,
+  ) {
+    final controller = _controller;
+    final editorContext = _editorKey.currentContext;
+    final selection = controller?.selection;
+    if (controller == null ||
+        editorContext == null ||
+        selection == null ||
+        selection.isCollapsed) {
+      return null;
+    }
+    final editor = (_editorKey.currentState as quill.QuillEditorState?)
+        ?.editableTextKey
+        .currentState
+        ?.renderEditor;
+    if (editor == null || !editor.hasSize) return null;
+    final position = editor.globalToLocal(event.position);
+    if (!(Offset.zero & editor.size).contains(position)) return null;
+    final child = editor.childAtOffset(position);
+    final offset = child.container.offset;
+    final lastCharacter = child.container.length - 1;
+    final localSelection = TextSelection(
+      baseOffset: (selection.start - offset).clamp(0, lastCharacter),
+      extentOffset: (selection.end - offset).clamp(0, lastCharacter),
+    );
+    final localPosition = child.globalToLocal(event.position);
+    final hit = child
+        .getBoxesForSelection(localSelection)
+        .any(
+          (box) => box.toRect().contains(localPosition),
+        );
+    if (!hit) return null;
+    final text = controller.getPlainText();
+    if (text.trim().isEmpty) return null;
+    final content = plainSelectedTextDragContent(editorContext, text);
+    return () async => content;
   }
 
   @override
@@ -246,6 +287,10 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
               _focusNode!.requestFocus();
             }
           },
+          child: editor,
+        );
+        editor = SelectedTextDragRegion.customSelection(
+          capture: _captureSelectedTextDrag,
           child: editor,
         );
       }

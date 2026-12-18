@@ -27,6 +27,21 @@ typedef SelectedTextDragContent = ({
 typedef SelectedTextDragPreparation =
     Future<SelectedTextDragContent?> Function();
 
+/// תוכן גרירה לטקסט שאינו תוכן ספר (הערות, חלונות מידע): הטקסט כפי שהוא,
+/// בגופן שבו הוא מוצג.
+SelectedTextDragContent plainSelectedTextDragContent(
+  BuildContext context,
+  String text,
+) {
+  final style = DefaultTextStyle.of(context).style;
+  return (
+    plainText: text,
+    htmlText: const HtmlEscape(HtmlEscapeMode.element).convert(text),
+    fontFamily: style.fontFamily ?? '',
+    fontSize: style.fontSize ?? 14,
+  );
+}
+
 /// Windows CF_HTML: offsets are UTF-8 *byte* positions, not Dart code units.
 Uint8List buildWindowsHtmlDragData(String html) {
   const prefix = '<html><body><!--StartFragment-->';
@@ -143,6 +158,10 @@ class SelectedTextDragRegion extends StatefulWidget {
   final String? Function() selectedText;
   final SelectedTextDragPreparation? Function(PointerDownEvent)?
   _captureAtPointerDown;
+
+  @visibleForTesting
+  SelectedTextDragPreparation? Function(PointerDownEvent)?
+  get captureAtPointerDown => _captureAtPointerDown;
 
   /// Captures source indices, protection and formatting before selection changes.
   /// The returned preparation runs only after the drag threshold is crossed.
