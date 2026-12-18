@@ -1,14 +1,14 @@
 # אכיפה ב־CI
 
 > המטרה: לזהות חריגה מהתקן ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)) לפני מיזוג, בלי לחסום שימושים לגיטימיים ובלי להכשיל את ה־CI על חוב ישן. ההכרעות שמאחורי המנגנון: DD-22 (golden) ו־DD-23 (המנוע והתוויות) ב־[DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).
-> **מצב (18.11.2026, אחרי סבב ההשלמה וההכרעות):** המנוע `tool/ui_lint` פועל עם 35 כללים חוסמים ועוד כלל מועמד אחד בדוח בלבד (§3.8). כללים חוסמים נבדקים מול baseline, ורמת Strict (§6) נועלת כלל שהחוב שלו נגמר. כל כלל עבר בדיקת מוטציה על קובץ אמיתי ב־`lib`; מה שהיא לא תופסת מפורט ב־§8. golden tests רצים על Windows (12 משפחות, §5), ו־`responsive_ui` בודק פריסה (§10). המספרים בבלוק הבא נבדקים אוטומטית מול הכלי (`ci_enforcement_catalog_test`), כך שהם לא יתיישנו:
+> **מצב (18.11.2026, אחרי סבב ההשלמה וההכרעות):** המנוע `tool/ui_lint` פועל עם 36 כללים חוסמים ועוד כלל מועמד אחד בדוח בלבד (§3.8). כללים חוסמים נבדקים מול baseline, ורמת Strict (§6) נועלת כלל שהחוב שלו נגמר. כל כלל עבר בדיקת מוטציה על קובץ אמיתי ב־`lib`; מה שהיא לא תופסת מפורט ב־§8. golden tests רצים על Windows (12 משפחות, §5), ו־`responsive_ui` בודק פריסה (§10). המספרים בבלוק הבא נבדקים אוטומטית מול הכלי (`ci_enforcement_catalog_test`), כך שהם לא יתיישנו:
 
 <!-- ui-lint-status -->
 - baseline: 560
-- rules: 35
-- strict: 24
-- allows: 50
-- path-exclusions: 41
+- rules: 36
+- strict: 25
+- allows: 51
+- path-exclusions: 42
 - pending: 1
 <!-- /ui-lint-status -->
 
@@ -117,6 +117,7 @@ prefix של ייבוא Flutter (`import 'package:flutter/material.dart' as m;`) 
 | UIL-031 | **פס גלילה רק דרך `AppScrollbar` (הכרעת בעל הפרויקט 4.11):** אין `Scrollbar(`/`RawScrollbar(`/`CupertinoScrollbar(` גולמי. פס גולמי קובע את הצד לפי הכיוון (שמאל בעברית) ומצויר מעל התוכן | ctor | `lib/widgets/feedback/app_scrollbar.dart` (הרכיב עצמו). פס אופקי ב־allow | 0. שמונת הפסים האנכיים הוסבו ל־`AppScrollbar`; שני הפסים האופקיים (תצוגת הטקסט בהגדרות החיפוש, תיקון קוראים) ב־allow | 2 · **חוסם**, נעול (`strict`) |
 | UIL-039 | **רכיב אסור (DESIGN_SYSTEM §3.3, הכרעות 18.11):** `SliderTheme` מקומי (התחליף `SettingsSliderTile`), `AppBar`/`SliverAppBar` (`AppTopBar`), `DropdownButton`/`DropdownButtonFormField` (`AppDropdownField`), `SegmentedButton`/`ToggleButtons` (`AppSegmentedControl`), `FloatingActionButton`, גיליון תחתון (`showModalBottomSheet`, ‏`showBottomSheet`, ‏`BottomSheet`, ‏`DraggableScrollableSheet`) ורכיבי `Cupertino*`. מה שיש לו כלל משלו לא נספר פעמיים: `CupertinoAlertDialog` ב־UIL-001, ‏`CupertinoScrollbar` ב־UIL-031 | ctor/invocation, גם עם prefix של ייבוא Flutter | `lib/widgets/controls/segmented_control.dart` (`AppSegmentedControl` עצמו עוטף `SegmentedButton`) | 0. הייתה חריגה אחת (המחוון המקומי במסך ההדפסה), שהוסרה עם המעבר ל־`SettingsSliderTile`. גיליון תחתון: 0 שימושים (נבדק 18.11) | 2 · **חוסם**, נעול (`strict`) |
 | UIL-040 | **יישור טקסט פיזי בכרום (הכרעת בעל הפרויקט 18.11):** אין `TextAlign.left`/`TextAlign.right`. התחליף: `TextAlign.start`/`TextAlign.end`, כי בעברית ימין ושמאל הפוכים ובמצב אנגלית הכרום מתהפך | PrefixedIdentifier `TextAlign.left/right` (`pw.TextAlign` לא נתפס) | תוכן הספר: `reader_line/**`, ‏`smart_text/**`, ‏`plugin_correction_paragraph.dart`. ערך LTR מטבעו (שדה כתובת) ב־allow (JX-09) | 0. 25 מקומות בכרום הוסבו ל־`start` (זהה בעברית), ושדה כתובת הקישור בהערות ב־allow אחד | 3 · **חוסם**, נעול (`strict`) |
+| UIL-041 | **דריסת ערכת נושא של רכיב במקום מקומי:** אין `filledButtonTheme:`/`textButtonTheme:`/`outlinedButtonTheme:`/`elevatedButtonTheme:`/`iconButtonTheme:`/`segmentedButtonTheme:`/`menuTheme:`/`menuButtonTheme:`/`popupMenuTheme:`/`dropdownMenuTheme:`/`inputDecorationTheme:` בארגומנט בעל שם (`copyWith(…)`, `ThemeData(…)`) מחוץ ל־`lib/theme`. עטיפה כזו שינתה את מראה רשימת "שם הוי״ה" בלבד, ויצרה שדה שחורג מכל שאר הרשימות | NamedArgument | `lib/theme/**` אינו נסרק כחריגה (שם נבנית ערכת הנושא); כפתור שם שולחן העבודה בסרגל הכותרת ב־allow | 0. הדריסה ברשימת "שם הוי״ה" הוסרה | 3 · **חוסם**, נעול (`strict`) |
 
 **כלל חדש לא נכנס לשלב 1** אם שיעור ההתראות השגויות שלו בהרצה ראשונה גבוה מ־10%. כלל כזה נשאר בדוח עד שהוא משתפר.
 

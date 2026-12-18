@@ -173,6 +173,20 @@ class IndexingRepository {
   bool get isPaused => _paused;
   bool get isEconomyIndexing => _tantivyDataProvider.isEconomyIndexing;
 
+  /// מצב הלחצן: בחירה מפורשת מוצגת מיד, גם לפני שהמנוע מוחלף בגבול הספר
+  /// הבא ([_applyResourcePolicy]); "אוטומטי" מציג את מצב המנוע.
+  bool get requestsEconomyIndexing => switch (_resourceMode) {
+    IndexingResourceMode.economy => true,
+    IndexingResourceMode.normal => false,
+    IndexingResourceMode.automatic => isEconomyIndexing,
+  };
+
+  IndexingResourceMode get _resourceMode => IndexingResourceMode.fromStorage(
+    Settings.isInitialized
+        ? Settings.getValue<String>(SettingsRepository.keyIndexingResourceMode)
+        : null,
+  );
+
   /// משהה את לולאת האינדוקס לפני הספר הבא; הספר שבעיבוד מסתיים כרגיל, ושאר
   /// ספרי אצוות הספרייה שבעיבוד ינוסו שוב בהמשך.
   void pauseIndexing() {
@@ -213,13 +227,7 @@ class IndexingRepository {
   ]) async {
     final resources = _resources;
     if (resources == null) return;
-    final mode = IndexingResourceMode.fromStorage(
-      Settings.isInitialized
-          ? Settings.getValue<String>(
-              SettingsRepository.keyIndexingResourceMode,
-            )
-          : null,
-    );
+    final mode = _resourceMode;
     final economy = resources.useEconomy(mode);
     if (_tantivyDataProvider.isEconomyIndexing != economy) {
       await _tantivyDataProvider.setEconomyIndexing(economy);

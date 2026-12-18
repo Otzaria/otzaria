@@ -3220,6 +3220,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
                 ?.order ??
             bookMeta?['order'] as int? ??
             999,
+        leadsShelf: matchingTextBook?.leadsShelf ?? false,
         topics: DatabaseConstants.talmudBavliFolderName,
         categoryPath: DatabaseConstants.talmudBavliFolderName,
         categoryId: targetCategoryId,
@@ -5209,6 +5210,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     final heDesc = bookMap['heDesc'] as String?;
     final orderDouble = (bookMap['orderIndex'] as num?)?.toDouble() ?? 999.0;
     final order = orderDouble.toInt();
+    // רק בספרייה הרשמית; ספר אישי או מסד מצורף נשאר אחרי תתי-התיקיות.
+    final leadsShelf =
+        source.isOfficial && ((bookMap['leadsShelf'] as num?) ?? 0) != 0;
     final categoryId =
         categoryIdOverride ?? (bookMap['categoryId'] as int? ?? 0);
 
@@ -5249,6 +5253,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       pubDate: pubDate,
       pubPlace: pubPlace,
       order: order,
+      leadsShelf: leadsShelf,
       topics: topics,
       categoryPath: categoryPath,
       categoryId: categoryId,

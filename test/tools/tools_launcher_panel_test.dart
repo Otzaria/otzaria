@@ -203,14 +203,31 @@ Future<void> _asDesktop(Future<void> Function() body) async {
 }
 
 /// האם פריט התפריט הפתוח פעיל (פעולת הזזה בקצה הקבוצה מעומעמת).
-bool _menuItemEnabled(WidgetTester tester, String label) => tester
-    .widget<PopupMenuItem<VoidCallback>>(
-      find.ancestor(
-        of: find.text(label),
-        matching: find.byType(PopupMenuItem<VoidCallback>),
-      ),
-    )
-    .enabled;
+/// שורה בתת-תפריט היא MenuItemButton; שורת אב של תת-תפריט פעילה כשיש לה
+/// SubmenuButton (שורה מושבתת בלי תת-תפריט היא PopupMenuItem מעומעם).
+bool _menuItemEnabled(WidgetTester tester, String label) {
+  final button = find.ancestor(
+    of: find.text(label),
+    matching: find.byType(MenuItemButton),
+  );
+  if (button.evaluate().isNotEmpty) {
+    return tester.widget<MenuItemButton>(button.first).onPressed != null;
+  }
+  if (find
+      .ancestor(of: find.text(label), matching: find.byType(SubmenuButton))
+      .evaluate()
+      .isNotEmpty) {
+    return true;
+  }
+  return tester
+      .widget<PopupMenuItem<VoidCallback>>(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byType(PopupMenuItem<VoidCallback>),
+        ),
+      )
+      .enabled;
+}
 
 void main() {
   setUp(() => Settings.init(cacheProvider: MemorySettingsCache()));
@@ -618,6 +635,74 @@ void main() {
       expect(nextHighlightIndex(current: -1, delta: 1, total: 7), 0);
       expect(nextHighlightIndex(current: -1, delta: 5, total: 7), 0);
       expect(nextHighlightIndex(current: -1, delta: -5, total: 7), 0);
+    });
+  });
+
+  group('nextVerticalHighlightIndex (#7635)', () {
+    int move(int current, {required bool down, int columns = 3}) =>
+        nextVerticalHighlightIndex(
+          current: current,
+          down: down,
+          groupSizes: const [1, 7],
+          columns: columns,
+        );
+
+    test('מהכלי היחיד חץ למטה יורד לתוסף הראשון, בכל מספר עמודות', () {
+      for (final columns in [2, 3, 4, 5]) {
+        expect(move(0, down: true, columns: columns), 1, reason: '$columns');
+      }
+    });
+
+    test('בתוך קבוצה — אותה עמודה בשורה הבאה והקודמת', () {
+      // תוספים: אינדקסים 1..7, בשורות [1,2,3] [4,5,6] [7].
+      expect(move(2, down: true), 5);
+      expect(move(5, down: false), 2);
+    });
+
+    test('שורה קצרה יותר — הקובייה האחרונה בה', () {
+      expect(move(6, down: true), 7);
+      expect(
+        nextVerticalHighlightIndex(
+          current: 2,
+          down: true,
+          groupSizes: const [3, 1],
+          columns: 3,
+        ),
+        3,
+      );
+    });
+
+    test('חץ למעלה מהשורה הראשונה עולה לשורה האחרונה של הקבוצה הקודמת', () {
+      expect(move(1, down: false), 0);
+      expect(move(3, down: false), 0);
+      expect(
+        nextVerticalHighlightIndex(
+          current: 5,
+          down: false,
+          groupSizes: const [4, 3],
+          columns: 3,
+        ),
+        3,
+      );
+    });
+
+    test('בקצוות הרשת הסימון נשאר במקומו', () {
+      expect(move(0, down: false), 0);
+      expect(move(7, down: true), 7);
+    });
+
+    test('ממצב ללא סימון — הקובייה הראשונה; רשימה ריקה אינה זורקת', () {
+      expect(move(-1, down: true), 0);
+      expect(move(-1, down: false), 0);
+      expect(
+        nextVerticalHighlightIndex(
+          current: 0,
+          down: true,
+          groupSizes: const [],
+          columns: 3,
+        ),
+        0,
+      );
     });
   });
 
@@ -2259,6 +2344,54 @@ void main() {
         expect(first.bottom, lessThanOrEqualTo(grid.bottom));
       });
     });
+
+    // ── issue #7635: חץ למטה מהכלים יורד לתוסף שמתחתיו ─────────────────────
+
+    testWidgets(
+      'חצים למעלה ולמטה עוברים בין הכלים לתוספים באותה עמודה (#7635)',
+      (
+        tester,
+      ) async {
+        await _asDesktop(() async {
+          final keptTool = kBuiltInToolsCatalog.first.toolId;
+          await pumpPanel(
+            tester,
+            settings: SettingsState.initial().copyWith(
+              hiddenBuiltInToolIds: kBuiltInToolsCatalog
+                  .map((tool) => tool.toolId)
+                  .where((id) => id != keptTool)
+                  .toSet(),
+            ),
+            pluginState: PluginSystemLoaded([
+              for (var i = 0; i < 6; i++)
+                _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+            ]),
+          );
+          final highlighted = find.byWidgetPredicate(
+            (widget) => widget is ToolTile && widget.isHighlighted,
+          );
+          String highlightedId() =>
+              tester.widget<ToolTile>(highlighted).entry.toolId;
+          Future<void> press(LogicalKeyboardKey key) async {
+            await tester.sendKeyEvent(key);
+            await tester.pumpAndSettle();
+          }
+
+          await press(LogicalKeyboardKey.arrowDown);
+          expect(highlightedId(), keptTool);
+          final toolRect = tester.getRect(highlighted);
+
+          await press(LogicalKeyboardKey.arrowDown);
+          expect(highlightedId(), 'com.example.p0');
+          final pluginRect = tester.getRect(highlighted);
+          expect(pluginRect.center.dx, moreOrLessEquals(toolRect.center.dx));
+          expect(pluginRect.top, greaterThan(toolRect.bottom));
+
+          await press(LogicalKeyboardKey.arrowUp);
+          expect(highlightedId(), keptTool);
+        });
+      },
+    );
 
     testWidgets('גלילה בעכבר אל קובייה מסומנת אינה מקפיצה את הרשת (#6939)', (
       tester,

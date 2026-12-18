@@ -31,6 +31,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
+import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -46,6 +47,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/utils/ui/context_menu_utils.dart';
+import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:path/path.dart' as path;
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -983,6 +985,35 @@ void main() {
     );
   }
 
+  testWidgets('link proposal dialog is tall enough for its email field', (
+    tester,
+  ) async {
+    // חלון רגיל (1354x761): בגובה 600 שדה האימייל החובה נשאר מתחת לקפל.
+    tester.view.physicalSize = const Size(1354, 761);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final harness = _Harness(tester);
+    try {
+      await harness.mount();
+      await harness.open(_capture());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AppDialogFrame),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is SizedBox && widget.height == 720,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await harness.saveAndClose();
+    } finally {
+      await harness.close();
+    }
+  });
+
   reportTest('closing an unedited seed saves it as an ordinary local draft', (
     tester,
     harness,
@@ -1168,21 +1199,31 @@ void main() {
           sourceBook: TextBook(id: 7, title: _sourceTitle, categoryId: 2),
           link: link,
         );
-        List<String?> labels({LinkTargetReportContext? source}) =>
+        List<AppContextMenuEntry>? reportItems({
+          LinkTargetReportContext? source,
+        }) =>
             ContextMenuUtils.buildCommentaryContextMenu(
-              context: harness.context,
-              link: link,
-              linkReportContext: source,
-              openBookCallback: (_) {},
-              onCopySelected: () {},
-              fontSize: 20,
-              displayProfile: TextDisplayProfile.defaults,
-            ).map((entry) => entry.label).toList();
+                  context: harness.context,
+                  link: link,
+                  linkReportContext: source,
+                  openBookCallback: (_) {},
+                  onCopySelected: () {},
+                  fontSize: 20,
+                  displayProfile: TextDisplayProfile.defaults,
+                )
+                .where((entry) => entry.label == 'דווח על שגיאה')
+                .firstOrNull
+                ?.children;
+        bool? enabled(List<AppContextMenuEntry>? items, String label) =>
+            items?.singleWhere((entry) => entry.label == label).enabled;
 
-        expect(labels(), isNot(contains('דווח על יעד הקישור')));
-        expect(labels(source: captured), contains('דווח על יעד הקישור'));
+        expect(enabled(reportItems(), 'על יעד הקישור'), isNot(isTrue));
         expect(
-          labels(source: captured).contains('דווח על טעות בספר'),
+          enabled(reportItems(source: captured), 'על יעד הקישור'),
+          isTrue,
+        );
+        expect(
+          enabled(reportItems(source: captured), 'על טעות בספר'),
           targetSource.isOfficial,
         );
       }

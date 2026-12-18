@@ -276,7 +276,9 @@ bool altTocFlatMatches(
   List<String> queryTokens, {
   int? maxRefTokens,
   DafCitation? dafCitation,
+  FindRefVolumeDaf? volumeDaf,
   Set<String> hostTitleWords = const {},
+  List<String> hostTitleTokens = const [],
   bool variants = false,
 }) {
   if (maxRefTokens != null && refTokens.length > maxRefTokens) return false;
@@ -294,6 +296,19 @@ bool altTocFlatMatches(
     } else if (maxRefTokens == null && hostTitleWords.contains(token)) {
       fromTitle = true;
     } else {
+      return false;
+    }
+  }
+  if (volumeDaf != null && refTokens.contains('דף')) {
+    if (!findRefVolumesMatch(
+      volumeDaf.volumes,
+      refTokens,
+      bookTitleTokens: hostTitleTokens,
+    )) {
+      return false;
+    }
+    if (dafCitation == null &&
+        !nearestDafInPathMatches(refTokens, volumeDaf.citation)) {
       return false;
     }
   }

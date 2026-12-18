@@ -864,7 +864,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
           ],
         ),
         SettingsActionTile.text(
-          icon: FluentIcons.sparkle_24_regular,
+          icon: FluentIcons.lightbulb_24_regular,
           title: context.settingsText('סיור מודרך להכרת התוכנה'),
           subtitle: context.settingsText(
             'הפעל סיור מודרך להדרכה והכרת כל מסכי אוצריא',

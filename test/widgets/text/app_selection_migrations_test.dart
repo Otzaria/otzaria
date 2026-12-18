@@ -27,7 +27,7 @@ Future<void> _rightClickAt(WidgetTester tester, Offset position) async {
 
 Future<void> _selectAll(WidgetTester tester) async {
   tester
-      .state<SelectableRegionState>(find.byType(SelectableRegion))
+      .state<SelectableRegionState>(find.bySubtype<SelectableRegion>())
       .selectAll();
   await tester.pump();
 }

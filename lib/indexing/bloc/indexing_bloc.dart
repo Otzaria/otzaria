@@ -75,6 +75,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     on<PauseIndexing>(_onPauseIndexing);
     on<ResumeIndexing>(_onResumeIndexing);
     on<SetEconomyIndexing>(_onSetEconomyIndexing, transformer: sequential());
+    on<IndexingResourceModeChanged>((_, emit) => _reemitProgressFlags(emit));
     on<ActualIndexingStarted>(_onActualIndexingStarted);
     on<IndexingFinalizing>(_onFinalizing);
     on<UpdateIndexingProgress>(_onUpdateProgress);
@@ -121,7 +122,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     isCreatingIndex: isCreatingIndex,
     isScanning: isScanning,
     isPaused: _isPaused,
-    isEconomy: _repository.isEconomyIndexing,
+    isEconomy: _repository.requestsEconomyIndexing,
     isFinalizing: _isFinalizing,
     pdfPagesProcessed: _pdfPagesProcessed,
     pdfTotalPages: _pdfTotalPages,

@@ -174,7 +174,7 @@ void main() {
     late FakeAppReportService service;
 
     blocTest<AppReportBloc, AppReportState>(
-      'דיווח ידני תקין: sending → finished, המייל נשמר, הטקסטים מוסתרים',
+      'דיווח ידני תקין נשמר ונשלח, עם שמירת המייל והסתרת מידע אישי',
       setUp: () => service = FakeAppReportService(),
       build: () => build(service: service),
       act: (bloc) async {
@@ -188,8 +188,26 @@ void main() {
       },
       skip: 5,
       expect: () => [
-        isA<AppReportEditing>().having((s) => s.isSending, 'sending', true),
         isA<AppReportEditing>()
+            .having(
+              (s) => s.submission,
+              'submission',
+              AppReportSubmission.saving,
+            )
+            .having((s) => s.isSending, 'isSending', true),
+        isA<AppReportEditing>()
+            .having(
+              (s) => s.submission,
+              'submission',
+              AppReportSubmission.sending,
+            )
+            .having((s) => s.isSending, 'isSending', true),
+        isA<AppReportEditing>()
+            .having(
+              (s) => s.submission,
+              'submission',
+              AppReportSubmission.finished,
+            )
             .having((s) => s.isFinished, 'finished', true)
             .having((s) => s.result?.issueNumber, 'issueNumber', 42),
       ],
@@ -287,7 +305,7 @@ void main() {
     );
 
     blocTest<AppReportBloc, AppReportState>(
-      'תוצאת כשל מהשירות מגיעה למצב finished',
+      'דחייה מהשירות מחזירה את הטופס לעריכה עם פרטי הכשל',
       build: () => build(
         service: FakeAppReportService(
           respond: (r) => AppReportDeliveryResult(
@@ -306,15 +324,32 @@ void main() {
           ..add(const AppReportEmailChanged('me@x.com'));
         await _submit(bloc);
       },
-      skip: 5,
+      skip: 4,
       expect: () => [
+        isA<AppReportEditing>().having(
+          (s) => s.submission,
+          'submission',
+          AppReportSubmission.saving,
+        ),
+        isA<AppReportEditing>().having(
+          (s) => s.submission,
+          'submission',
+          AppReportSubmission.sending,
+        ),
         isA<AppReportEditing>()
+            .having((s) => s.submission, 'submission', AppReportSubmission.idle)
+            .having((s) => s.invalidField, 'invalidField', 'delivery')
             .having(
               (s) => s.result?.status,
               'status',
               AppReportDeliveryStatus.failed,
             )
-            .having((s) => s.result?.rejectedField, 'field', 'title'),
+            .having(
+              (s) => s.result?.failureReason,
+              'failureReason',
+              AppReportFailureReason.rejected,
+            )
+            .having((s) => s.result?.rejectedField, 'rejectedField', 'title'),
       ],
     );
   });

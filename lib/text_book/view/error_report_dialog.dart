@@ -230,6 +230,71 @@ class _ReportDetailRow extends StatelessWidget {
   }
 }
 
+/// פרטי הקישור שהמשתמש מציע לו יעד: כרטיס אחד עם עמודת תוויות צרה וערכים
+/// צמודים לה, במקום שלוש שורות ברוחב מלא שמפזרות את התווית והערך לשני קצות
+/// הדיאלוג.
+class _LinkDetailsCard extends StatelessWidget {
+  const _LinkDetailsCard({required this.rows});
+
+  final List<(String, String)> rows;
+
+  static const double _labelWidth = 104;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final bodyStyle = Theme.of(context).textTheme.bodyMedium;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppSurfaces.card(context),
+        borderRadius: AppTokens.borderRadiusAll,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceMD,
+          vertical: AppTokens.spaceSM,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (label, value) in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppTokens.spaceXS,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: _labelWidth,
+                      child: Text(
+                        context.settingsText(label),
+                        style: bodyStyle?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        value.trim().isEmpty
+                            ? context.settingsText('לא נשלח ערך')
+                            : value.trim(),
+                        style: bodyStyle?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Helper class for managing error report dialogs and actions
 class ErrorReportHelper {
   static const String _otzariaDirectReportTarget = 'אוצריא';
@@ -1420,7 +1485,11 @@ const double _comfortableReportDialogHeight = 660;
 
 /// טופס בלי עורך תיקון (הצעת יעד לקישור, או טיוטה ישנה בלי הצעת תיקון) קצר;
 /// הגובה קבוע כדי שלא ישתנה בזמן הקלדה.
-const double _compactReportDialogHeight = 560;
+const double _compactReportDialogHeight = 600;
+
+/// הצעת יעד לקישור כוללת גם שדה הסבר ושדה אימייל חובה; בגובה הקומפקטי שדה
+/// האימייל נשאר מתחת לקפל ונראה כאילו חסר בטופס.
+const double _linkTargetReportDialogHeight = 720;
 
 class _TabbedReportDialogState extends State<TabbedReportDialog> {
   bool _leaving = false;
@@ -1442,7 +1511,9 @@ class _TabbedReportDialogState extends State<TabbedReportDialog> {
         mediaQuery.padding.bottom;
 
     // בחלון צר הדיאלוג במסך מלא (DD-16), והגובה כאן חל רק בחלון רחב.
-    final height = widget.correctionTemplate == null
+    final height = widget.linkContext != null
+        ? math.min(availableHeight, _linkTargetReportDialogHeight)
+        : widget.correctionTemplate == null
         ? math.min(availableHeight, _compactReportDialogHeight)
         // במסך נמוך 70% חותך את הטופס; המסגרת מגבילה לגובה החלון.
         : math.max(
@@ -1960,15 +2031,19 @@ class _RegularReportTabState extends State<RegularReportTab> {
           Text(context.settingsText(ReportMessages.linkTargetOffline)),
         ],
         const SizedBox(height: AppTokens.spaceSM),
-        _ReportDetailRow(
-          label: 'מקור הקישור',
-          value: [
-            source['title'] as String,
-            if (captured['sourceReference'] case final String ref) ref,
-          ].where((part) => part.isNotEmpty).join(', '),
+        _LinkDetailsCard(
+          rows: [
+            (
+              'מקור הקישור',
+              [
+                source['title'] as String,
+                if (captured['sourceReference'] case final String ref) ref,
+              ].where((part) => part.isNotEmpty).join(', '),
+            ),
+            ('תווית הקישור', widget.selectedText),
+            ('היעד הנוכחי', reference),
+          ],
         ),
-        _ReportDetailRow(label: 'תווית הקישור', value: widget.selectedText),
-        _ReportDetailRow(label: 'היעד הנוכחי', value: reference),
         const SizedBox(height: AppTokens.spaceMD),
         RtlTextField(
           key: const ValueKey('link-proposed-target-field'),

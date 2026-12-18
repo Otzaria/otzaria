@@ -742,8 +742,8 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
               ? tabWidths.selected
               : tabWidths.unselected,
       ],
-      // גרירה אינה בוחרת כרטיסיה: התצוגה נשארת על הספר שהמשתמש קורא, ומשתנה
-      // רק אם הוא משתהה מעל כרטיסיה אחרת.
+      // גרירה אינה בוחרת כרטיסיה: התצוגה נשארת על הספר שהמשתמש קורא, גם
+      // כשהכרטיסיה הנגררת עוברת מעל כרטיסיות אחרות (#7690).
       onDragStarted: () => _pendingTabSelection = null,
       // סימון שטח הטאב ל-hit-test, כדי שה-double-tap-to-maximize שבמסגרת
       // ידלג עליו (ראה _EmptyAreaDoubleTapRecognizer).
@@ -2091,6 +2091,7 @@ class _WorkspaceSwitchButton extends StatelessWidget {
             painter.dispose();
             final button = Theme(
               data: theme.copyWith(
+                // ui-lint: allow UIL-041 — כפתור שם שולחן העבודה צבוע כשאר כפתורי סרגל הכותרת (title-bar-workspace-name)
                 textButtonTheme: TextButtonThemeData(style: style),
                 tooltipTheme: truncated
                     ? theme.tooltipTheme.copyWith(excludeFromSemantics: true)

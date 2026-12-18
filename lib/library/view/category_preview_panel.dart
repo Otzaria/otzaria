@@ -3,6 +3,7 @@ import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show SuperSliverList;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/models/shelf_order.dart';
 import 'package:otzaria/library/view/grid_items.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -19,8 +20,7 @@ class CategoryPreviewPanel extends StatelessWidget {
   final String parentPath;
 
   /// תתי-התיקיות והספרים, מסוננים וממוינים כפי שיוצגו בכניסה לתיקייה.
-  final List<Category> subCategories;
-  final List<Book> books;
+  final ShelfOrder content;
 
   /// null = התיקייה כבר פתוחה בספרייה, ואין לאן להיכנס.
   final VoidCallback? onOpen;
@@ -30,8 +30,7 @@ class CategoryPreviewPanel extends StatelessWidget {
     super.key,
     required this.category,
     required this.parentPath,
-    required this.subCategories,
-    required this.books,
+    required this.content,
     this.onOpen,
     required this.onOpenSubCategory,
   });
@@ -42,11 +41,11 @@ class CategoryPreviewPanel extends StatelessWidget {
     final cs = theme.colorScheme;
     final description = categoryInfoText(category);
     final counts = categoryContentCountsText(
-      subCategories: subCategories.length,
-      books: books.length,
+      subCategories: content.subCategories.length,
+      books: content.leadingBooks.length + content.trailingBooks.length,
     );
 
-    final itemCount = subCategories.length + books.length;
+    final itemCount = content.length;
     const headerInset = EdgeInsets.symmetric(
       horizontal: kNavTreeSideInset,
     );
@@ -104,7 +103,7 @@ class CategoryPreviewPanel extends StatelessWidget {
               itemBuilder: (context, index) => NavTreeGroupCard(
                 isGroupStart: index == 0,
                 isGroupEnd: index == itemCount - 1,
-                child: _contentRow(index),
+                child: _contentRow(content.entryAt(index)),
               ),
             ),
           ],
@@ -113,22 +112,22 @@ class CategoryPreviewPanel extends StatelessWidget {
     );
   }
 
-  Widget _contentRow(int index) {
-    if (index < subCategories.length) {
-      void open() => onOpenSubCategory(subCategories[index]);
+  Widget _contentRow(Object entry) {
+    if (entry is Category) {
+      void open() => onOpenSubCategory(entry);
       // בלי לחיצה כפולה כאן, הלחיצה השנייה פותחת את התיקייה שבכותרת
       // או נוחתת על השורה שמופיעה במקום זו אחרי הכניסה.
       return GestureDetector(
         onDoubleTap: open,
         child: NavTreeTile(
-          title: subCategories[index].title,
+          title: entry.title,
           level: 0,
           fontWeight: FontWeight.w600,
           onTap: open,
         ),
       );
     }
-    final book = books[index - subCategories.length];
+    final book = entry as Book;
     return NavTreeTile(
       title: book.title,
       subtitle: book.author?.trim(),

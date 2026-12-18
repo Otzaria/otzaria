@@ -25,7 +25,8 @@ import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
-import '../../reports/reporting_test_pump.dart' show reportIo;
+import '../../reports/reporting_test_pump.dart'
+    show pumpUntilReport, reportIo, waitForAppReportForm;
 
 class _FakeSettingsBloc extends Bloc<SettingsEvent, SettingsState>
     implements SettingsBloc {
@@ -379,25 +380,35 @@ void main() {
     }
   }
 
+  // issue #7022: הטופס לא מחזיר תוצאה ב-pop; השליחה עצמה קובעת את התוצאה,
+  // ולכן הבדיקה עוברת במסלול האמיתי של "שמור בתור".
   _reportWidgets('returning from the app report form refreshes its tab badge', (
     tester,
   ) async {
     await pumpDialog(tester, ReportsTab.app);
     expect(find.text('התוכנה (1)'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('app-reports-open-dialog')));
+    await waitForAppReportForm(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('app-report-title')),
+      'כותרת',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('app-report-description')),
+      'תיאור',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('app-report-email')),
+      'me@x.com',
+    );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(AppReportDialog), findsOneWidget);
-    await addReport(tester, ReportsTab.app);
-    final report = (await reportIo(
+    final queue = find.byKey(const ValueKey('app-report-queue'));
+    await tester.ensureVisible(queue);
+    await tester.tap(queue);
+    await pumpUntilReport(
       tester,
-      () => AppReportService().getPendingReports(),
-    )).single;
-    Navigator.of(tester.element(find.byType(AppReportDialog))).pop(
-      AppReportDeliveryResult(
-        status: AppReportDeliveryStatus.queued,
-        report: report,
-      ),
+      () => find.byType(AppReportDialog).evaluate().isEmpty,
+      reason: 'The queued report must close the form.',
     );
     await settleReports(tester);
     expect(find.text('התוכנה (1)'), findsOneWidget);
