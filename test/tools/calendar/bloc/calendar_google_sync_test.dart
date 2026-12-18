@@ -10,6 +10,9 @@ import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/repository/google_calendar_repository.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_diagnostics.dart';
+import 'package:otzaria/tools/calendar/services/calendar_alerts_client.dart';
+import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
+import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
@@ -20,12 +23,14 @@ class _Settings implements SettingsRepository {
   final String eventsJson;
   int? lastSync;
   String savedEventsJson;
+  String outboxJson = '{}';
 
   @override
   Future<Map<String, dynamic>> loadSettings() async => {
     'calendarType': 'combined',
     'selectedCity': 'ירושלים',
-    'calendarEvents': eventsJson,
+    'calendarEvents': savedEventsJson,
+    'calendarGoogleOutbox': outboxJson,
     'calendarNotificationsEnabled': false,
     'calendarNotificationTime': 60,
     'calendarNotificationSound': false,
@@ -38,6 +43,10 @@ class _Settings implements SettingsRepository {
     'googleCalendarSyncFutureDays': 365,
     'googleCalendarLastSync': 0,
   };
+
+  @override
+  Future<void> updateCalendarGoogleOutbox(String value) async =>
+      outboxJson = value;
 
   @override
   Future<void> updateCalendarEvents(String json) async {
@@ -131,13 +140,18 @@ void main() {
     _Google google, {
     List<CustomEvent> events = const [],
     bool uploads = true,
+    _Settings? stored,
+    CalendarAlertsClient? alerts,
   }) async {
-    final settings = _Settings(
-      jsonEncode([for (final e in events) e.toJson()]),
-    );
+    final settings =
+        stored ??
+        _Settings(
+          jsonEncode([for (final e in events) e.toJson()]),
+        );
     final cubit = CalendarCubit(
       settingsRepository: settings,
       notificationService: _Notifications(),
+      alertsClient: alerts,
       googleCalendarService: google,
       uploadsUnsyncedGoogleEvents: () => uploads,
     );
@@ -1006,6 +1020,338 @@ void main() {
       expect(writes, ['POST', 'PUT כותרת חדשה']);
       expect(cubit.state.events.single.googleEventId, 'g-edited');
       expect(cubit.state.events.single.title, 'כותרת חדשה');
+    });
+
+    test(
+      'expanded instances do not overwrite an uploaded local series',
+      () async {
+        Map<String, dynamic>? master;
+        final original = localEvent('series-local').copyWith(
+          recurrenceType: RecurrenceType.weekly,
+          recurrenceEndDate: () {
+            final now = DateTime.now();
+            return DateTime(now.year, now.month, now.day + 30);
+          },
+        );
+        final (cubit, settings) = await build(
+          _Google(
+            handler: (request) async {
+              if (request.method == 'POST') {
+                master = {
+                  ...jsonDecode(request.body) as Map<String, dynamic>,
+                  'id': 'series',
+                };
+                return _json(master!);
+              }
+              if (request.url.pathSegments.last == 'series') {
+                return _json(master!);
+              }
+              if (isLookup(request)) {
+                return _json({
+                  'items': master == null ? [] : [master],
+                });
+              }
+              if (request.url.path.contains('calendarList')) {
+                return _json({'items': []});
+              }
+              return _json({
+                'items': master == null
+                    ? []
+                    : [
+                        for (var i = 1; i <= 2; i++)
+                          {
+                            ...master!,
+                            'id': 'series_instance$i',
+                            'recurringEventId': 'series',
+                            'recurrence': null,
+                            'start': {
+                              'date': original.baseGregorianDate
+                                  .add(Duration(days: 7 * i))
+                                  .toIso8601String()
+                                  .substring(0, 10),
+                            },
+                          },
+                      ],
+              });
+            },
+          ),
+          events: [original],
+        );
+        await untilSynced(cubit);
+        master!['summary'] = 'Edited in Google';
+        await cubit.syncGoogleCalendar(interactive: false);
+        final stored = CustomEvent.fromJson(
+          (jsonDecode(settings.savedEventsJson) as List).single,
+        );
+        expect(stored.baseGregorianDate, original.baseGregorianDate);
+        expect(stored.recurrenceEndDate, original.recurrenceEndDate);
+        expect(stored.googleEventId, 'series');
+        expect(stored.title, 'Edited in Google');
+        expect(cubit.state.events, hasLength(1));
+      },
+    );
+
+    test(
+      'an ambiguous insert and failed edit survive the next import',
+      () async {
+        Map<String, dynamic>? remote;
+        var failing = true;
+        final (cubit, settings) = await build(
+          _Google(
+            handler: (request) async {
+              if (request.method == 'POST') {
+                remote = {
+                  ...jsonDecode(request.body) as Map<String, dynamic>,
+                  'id': 'remote',
+                };
+                return _json({
+                  'error': {'code': 504, 'message': 'Gateway timeout'},
+                }, 504);
+              }
+              if (request.method == 'PUT') {
+                if (failing) {
+                  return _json({
+                    'error': {'code': 503, 'message': 'Unavailable'},
+                  }, 503);
+                }
+                remote = {
+                  ...jsonDecode(request.body) as Map<String, dynamic>,
+                  'id': 'remote',
+                };
+                return _json(remote!);
+              }
+              if (request.url.path.contains('calendarList')) {
+                return _json({'items': []});
+              }
+              return _json({
+                'items': remote == null ? [] : [remote],
+              });
+            },
+          ),
+          events: [localEvent('local').copyWith(title: 'Original')],
+        );
+        await untilSynced(cubit);
+        await cubit.updateEvent(
+          cubit.state.events.single.copyWith(title: 'Edited'),
+        );
+        expect(cubit.state.events.single.title, 'Edited');
+        failing = false;
+        await cubit.syncGoogleCalendar(interactive: false);
+        expect(cubit.state.events.single.title, 'Edited');
+        expect(
+          (jsonDecode(settings.savedEventsJson) as List).single['title'],
+          'Edited',
+        );
+        expect(remote!['summary'], 'Edited');
+      },
+    );
+
+    for (final recurring in [false, true]) {
+      for (final deleted in [false, true]) {
+        test(
+          'a failed ${deleted ? 'delete' : 'edit'} (recurring: $recurring) is retried after reopening without importing stale data',
+          () async {
+            Map<String, dynamic>? remote;
+            var failWrites = true;
+            final google = _Google(
+              handler: (request) async {
+                if (request.method == 'POST') {
+                  remote = {
+                    ...jsonDecode(request.body) as Map<String, dynamic>,
+                    'id': 'remote',
+                  };
+                  return _json({
+                    'error': {'code': 504, 'message': 'Gateway timeout'},
+                  }, 504);
+                }
+                if (request.method == 'PUT' || request.method == 'DELETE') {
+                  if (failWrites) {
+                    return _json({
+                      'error': {'code': 503, 'message': 'Unavailable'},
+                    }, 503);
+                  }
+                  if (request.method == 'DELETE') {
+                    remote = null;
+                    return http.Response('', 204);
+                  }
+                  remote = {
+                    ...jsonDecode(request.body) as Map<String, dynamic>,
+                    'id': 'remote',
+                  };
+                  return _json(remote!);
+                }
+                if (request.url.path.contains('calendarList')) {
+                  return _json({'items': []});
+                }
+                return _json({
+                  'items': remote == null
+                      ? []
+                      : [
+                          if (recurring && !isLookup(request))
+                            {
+                              ...remote!,
+                              'id': 'remote_instance',
+                              'recurringEventId': 'remote',
+                              'recurrence': null,
+                            }
+                          else
+                            remote,
+                        ],
+                });
+              },
+            );
+            final (first, settings) = await build(
+              google,
+              events: [
+                localEvent('local').copyWith(
+                  title: 'Original',
+                  recurrenceType: recurring
+                      ? RecurrenceType.weekly
+                      : RecurrenceType.none,
+                ),
+              ],
+            );
+            await untilSynced(first);
+            if (deleted) {
+              await first.deleteEvent('local');
+            } else {
+              await first.updateEvent(
+                first.state.events.single.copyWith(title: 'Edited'),
+              );
+            }
+            expect(jsonDecode(settings.outboxJson), contains('local'));
+            await first.close();
+            failWrites = false;
+            final (reopened, _) = await build(google, stored: settings);
+            await untilSynced(reopened);
+            expect(reopened.state.events, deleted ? isEmpty : hasLength(1));
+            if (deleted) {
+              expect(remote, isNull);
+            } else {
+              expect(reopened.state.events.single.title, 'Edited');
+              expect(remote!['summary'], 'Edited');
+            }
+            expect(jsonDecode(settings.outboxJson), isEmpty);
+          },
+        );
+      }
+    }
+
+    test(
+      'backfill in one window and an edit in another share one writer',
+      () async {
+        final settings = _Settings(jsonEncode([localEvent('local').toJson()]));
+        final shared = CalendarAlertsOwner(
+          store: RepositoryCalendarAlertsStore(settings),
+          notifications: _Notifications(),
+          pluginEvents: () async => [],
+          dedupeDuplicates: false,
+        );
+        addTearDown(() async {
+          await shared.idle;
+          shared.dispose();
+        });
+        final started = Completer<void>();
+        final release = Completer<void>();
+        var inserts = 0;
+        Map<String, dynamic>? remote;
+        final google = _Google(
+          handler: (request) async {
+            if (request.method == 'POST') {
+              inserts++;
+              started.complete();
+              await release.future;
+              remote = {
+                ...jsonDecode(request.body) as Map<String, dynamic>,
+                'id': 'g',
+              };
+              return _json(remote!);
+            }
+            if (request.method == 'PUT') {
+              remote = {
+                ...jsonDecode(request.body) as Map<String, dynamic>,
+                'id': 'g',
+              };
+              return _json(remote!);
+            }
+            return _json({'items': []});
+          },
+        );
+        final (first, _) = await build(
+          google,
+          stored: settings,
+          alerts: LocalCalendarAlertsClient(shared),
+        );
+        await started.future;
+        final (second, _) = await build(
+          google,
+          stored: settings,
+          alerts: LocalCalendarAlertsClient(shared),
+          uploads: false,
+        );
+        await second.initialSyncDone;
+        await second.updateEvent(
+          second.state.events.single.copyWith(
+            title: 'Edited in another window',
+          ),
+        );
+        release.complete();
+        await first.initialSyncDone;
+        expect(inserts, 1);
+        expect(remote!['summary'], 'Edited in another window');
+        expect(first.state.events.single.title, 'Edited in another window');
+        expect(second.state.events.single.googleEventId, 'g');
+        expect(jsonDecode(settings.outboxJson), isEmpty);
+      },
+    );
+
+    test('parallel repository writers use one server event identity', () async {
+      final copies = <String, Map<String, dynamic>>{};
+      final bothLookedUp = Completer<void>();
+      var lookups = 0;
+      var autoId = 0;
+      final google = _Google(
+        handler: (request) async {
+          if (isLookup(request)) {
+            if (++lookups == 2) {
+              bothLookedUp.complete();
+            }
+            await bothLookedUp.future;
+            return _json({'items': []});
+          }
+          if (request.method == 'POST') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            final id = body['id'] as String? ?? 'auto${++autoId}';
+            if (copies.containsKey(id)) {
+              return _json({
+                'error': {'code': 409, 'message': 'Duplicate'},
+              }, 409);
+            }
+            copies[id] = {...body, 'id': id};
+            return _json(copies[id]!);
+          }
+          final id = request.url.pathSegments.last;
+          if (request.method == 'PUT') {
+            copies[id] = {
+              ...jsonDecode(request.body) as Map<String, dynamic>,
+              'id': id,
+            };
+          }
+          return _json(copies[id]!);
+        },
+      );
+      final event = localEvent('parallel');
+      final result = await Future.wait([
+        GoogleCalendarRepository(google)
+            .exportEvents([event], 'Asia/Jerusalem'),
+        GoogleCalendarRepository(google).upsertEvent(event, 'Asia/Jerusalem'),
+      ]);
+      expect(copies, hasLength(1));
+      expect(copies.keys.single, matches(RegExp(r'^[0-9a-v]{5,1024}$')));
+      expect(
+        (result[0] as GoogleCalendarExportResult).ids[event.id],
+        result[1],
+      );
     });
 
     test('the diagnostics section goes away with the cubit', () async {

@@ -86,6 +86,7 @@ class SettingsRepository {
       'key-calendar-twelve-hour-clock';
   static const String keySelectedCity = 'key-selected-city';
   static const String keyCalendarEvents = 'key-calendar-events';
+  static const String keyCalendarGoogleOutbox = 'key-calendar-google-outbox';
   static const String keyCopyWithHeaders = 'key-copy-with-headers';
   static const String keyCopyHeaderFormat = 'key-copy-header-format';
   static const String keyIsFullscreen = 'key-is-fullscreen';
@@ -369,6 +370,7 @@ class SettingsRepository {
     keyCalendarTwelveHourClock,
     keySelectedCity,
     keyCalendarEvents,
+    keyCalendarGoogleOutbox,
     keyCopyWithHeaders,
     keyCopyHeaderFormat,
     keyIsFullscreen,
@@ -618,6 +620,10 @@ class SettingsRepository {
       'selectedCity': _settings.getValue<String>(
         keySelectedCity,
         defaultValue: 'ירושלים',
+      ),
+      'calendarGoogleOutbox': _settings.getValue<String>(
+        keyCalendarGoogleOutbox,
+        defaultValue: '{}',
       ),
       'calendarEvents': _settings.getValue<String>(
         keyCalendarEvents,
@@ -1003,6 +1009,9 @@ class SettingsRepository {
   Future<void> updateSelectedCity(String value) async {
     await _settings.setValue(keySelectedCity, value);
   }
+
+  Future<void> updateCalendarGoogleOutbox(String value) =>
+      _settings.setValue(keyCalendarGoogleOutbox, value);
 
   Future<void> updateCalendarEvents(String eventsJson) async {
     await _settings.setValue(keyCalendarEvents, eventsJson);
@@ -1528,6 +1537,7 @@ class SettingsRepository {
     await _settings.setValue(keyCalendarTwelveHourClock, false);
     await _settings.setValue(keySelectedCity, 'ירושלים');
     await _settings.setValue(keyCalendarEvents, '[]');
+    await _settings.setValue(keyCalendarGoogleOutbox, '{}');
     await _settings.setValue(keyCopyWithHeaders, 'none');
     await _settings.setValue(keyCopyHeaderFormat, 'same_line_after_brackets');
     await _settings.setValue(keyIsFullscreen, false);
