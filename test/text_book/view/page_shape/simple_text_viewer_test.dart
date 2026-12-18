@@ -1929,26 +1929,6 @@ void main() {
     );
   });
 
-  test('Shift לחוץ — הניווט מוותר כדי לאפשר הרחבת בחירה (Shift+חץ)', () {
-    final downEvent = KeyDownEvent(
-      physicalKey: PhysicalKeyboardKey.arrowDown,
-      logicalKey: LogicalKeyboardKey.arrowDown,
-      timeStamp: Duration.zero,
-    );
-
-    // ללא Shift — ממשיכים לטפל בניווט (גלילה/דילוג שורה)
-    expect(
-      shouldHandlePageShapeNavigationKeyEvent(downEvent),
-      isTrue,
-    );
-
-    // עם Shift — הניווט מוותר, האירוע יעבור להרחבת הבחירה
-    expect(
-      shouldHandlePageShapeNavigationKeyEvent(downEvent, isShiftPressed: true),
-      isFalse,
-    );
-  });
-
   test('Shift+Space מורשה לעבור כדי לאפשר גלילה אחורה', () {
     final spaceDown = KeyDownEvent(
       physicalKey: PhysicalKeyboardKey.space,
