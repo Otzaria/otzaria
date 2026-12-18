@@ -8,7 +8,6 @@ import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
-import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -27,10 +26,7 @@ class _Years extends BookChronologyRepository {
   final Map<String, int> years;
 
   @override
-  Future<Map<String, int>> forCommentators(
-    Iterable<String> titles, {
-    required Map<String, BookSource> sourceByTitle,
-  }) async => {
+  Future<Map<String, int>> deathYearsByTitle(Iterable<String> titles) async => {
     for (final title in titles)
       if (years[title] case final int year) title: year,
   };
