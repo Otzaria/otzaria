@@ -80,6 +80,10 @@ class AppReportCollector {
   final Map<String, Object?>? Function()? _searchResults;
   final Map<String, Object?>? _readingSync;
 
+  /// מצב הקריאה שנלכד כשהטופס נפתח.
+  @visibleForTesting
+  Map<String, Object?>? get readingSync => _readingSync;
+
   /// `false` בדיווח על קריסה מהפעלה קודמת: החלון הנוכחי אינו מה שהיה פתוח בה.
   final bool _includeCurrentContext;
 
