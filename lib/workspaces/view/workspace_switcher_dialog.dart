@@ -123,6 +123,8 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
       size: AppDialogSize.large,
       // גובה קבוע, כדי ששדה החיפוש לא יזוז בזמן ההקלדה (§3.1).
       height: MediaQuery.sizeOf(context).height * AppDialogSize.maxHeightFactor,
+      // כמו בסימניות ובהיסטוריה: הכרטיסים בהירים מגוף הדיאלוג.
+      backgroundColor: AppSurfaces.cardDialogBackground(context),
       child: BlocBuilder<WorkspaceBloc, WorkspaceState>(
         builder: (context, state) {
           if (state.isLoading) {

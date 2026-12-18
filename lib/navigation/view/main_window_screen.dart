@@ -2310,6 +2310,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     alignment: AlignmentDirectional.centerStart,
     width: _kToolsLauncherWidth,
     contentPadding: EdgeInsets.zero,
+    // כמו הסימניות וההיסטוריה: גוף בהיר, והריחוף על כלי בהיר ממנו ולא כהה.
+    backgroundColor: AppSurfaces.cardDialogBackground(context),
     deferChildBuildOnOpen: true,
     child: ToolsLauncherPanel(
       key: _windowKeys.tour.toolsLauncherPanel,

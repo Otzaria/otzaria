@@ -2368,6 +2368,8 @@ class ToolTile extends StatelessWidget {
         onTap: onTap,
         mouseCursor: SystemMouseCursors.click,
         hoverDuration: Durations.medium1,
+        // בהיר מרקע החלונית, כמו כרטיס בסימניות; ברירת המחדל כהה אותו.
+        hoverColor: AppSurfaces.card(context),
         child: child,
       ),
     );

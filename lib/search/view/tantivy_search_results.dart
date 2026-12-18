@@ -1366,7 +1366,12 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
 
     final trace = widget.tab.searchBloc.paintTrace;
     return SliverPadding(
-      padding: const EdgeInsets.all(16),
+      // צדדים צרים: המרווח בין התוצאות לחלונית הניווט ולתצוגה המקדימה כבר כולל
+      // את מרווח החלונית עצמה.
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.spaceSM,
+        vertical: 16,
+      ),
       // SliverList בונה בקפיצה בפס הגלילה כל כרטיס שבדרך (#4766).
       sliver: SuperSliverList.builder(
         listController: _engineListController,

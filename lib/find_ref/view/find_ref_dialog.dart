@@ -2075,7 +2075,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     final maxHeight = screenSize.height - media.viewInsets.vertical - 24;
     final dialogHeight = math.min(
       maxHeight,
-      (screenSize.height * 0.7).clamp(440.0, 560.0),
+      (screenSize.height * 0.78).clamp(440.0, 640.0),
     );
 
     final isCompact = WindowClass.of(context).isCompact;
