@@ -342,6 +342,12 @@ class PluginRegistryRepository {
     }
   }
 
+  Future<bool> grantPromptedPermission(
+    InstalledPlugin plugin,
+    String permission, {
+    bool Function()? isCurrent,
+  }) => _db.grantPromptedPermission(plugin, permission, isCurrent: isCurrent);
+
   Future<void> clearNewTabPageRegistration(String pluginId) =>
       _db.clearNewTabPageRegistration(pluginId);
 
@@ -356,11 +362,13 @@ class PluginRegistryRepository {
     required bool allowPreviouslyDenied,
     required String? expectedOwner,
     required void Function() onGranted,
+    bool? newTab,
   }) => _db.grantNewTabPage(
     pluginId,
     allowPreviouslyDenied: allowPreviouslyDenied,
     expectedOwner: expectedOwner,
     onGranted: onGranted,
+    newTab: newTab,
   );
 
   Future<bool?> getPermission(String pluginId, String permission) async {

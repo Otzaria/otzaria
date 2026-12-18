@@ -294,9 +294,11 @@ void main() {
     await tester.tap(find.text('דווח על טעות בספר'));
     // להערה אין הצעת תיקון, ולכן אין טופס דיווח אלא הודעה.
     final unavailable = find.text(
-      reportText(
-        tester.element(notesViewer()),
-        ReportMessages.correctionUnavailable,
+      UiSnack.normalizeFinalPeriod(
+        reportText(
+          tester.element(notesViewer()),
+          ReportMessages.correctionUnavailable,
+        ),
       ),
     );
     for (var i = 0; i < 100 && unavailable.evaluate().isEmpty; i++) {

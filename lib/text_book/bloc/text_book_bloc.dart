@@ -35,6 +35,7 @@ import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/search/in_book_search_preferences.dart';
 import 'package:otzaria/search/reader_highlight_pattern.dart';
@@ -848,6 +849,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     Emitter<TextBookState> emit,
   ) async {
     TextBook book;
+    Future<EnrichedBookData>? enrichment;
     String searchText;
     Object? searchTextSource;
     String highlightText = '';
@@ -864,6 +866,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     Set<int>? searchResultLines;
     ({int line, int requestId, bool isInitial})? searchResultNavigation;
     bool showLeftPane;
+    // פתיחה חדשה בלי חיפוש: ספר בלי תוכן עניינים אינו פותח את חלונית הניווט.
+    var leftPaneNeedsToc = false;
     List<String> commentators;
     bool hasExplicitCommentators;
     late final List<int> visibleIndices;
@@ -930,6 +934,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       searchTemplate = initial.searchTemplate;
       searchResultLines = initial.initialSearchResultLines;
       showLeftPane = initial.showLeftPane;
+      leftPaneNeedsToc = !initial.restoredLeftPane && searchText.trim().isEmpty;
       commentators = initial.commentators;
       final startIndex = event.startIndex ?? initial.index;
       visibleIndices = [startIndex < 0 ? 0 : startIndex];
@@ -1131,6 +1136,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
                 : patch,
           );
       if (initialShowFixedPageView || resolveFixedPageDefault) {
+        // ספר שנפתח מקישור מגיע בלי מזהה, וצורת הדף מזהה מסכת לפיו.
+        if (book.id == null && TalmudDafAvailability.isCandidate(book)) {
+          enrichment = enrichHeCategories(book);
+          final id = (await enrichment).resolvedId;
+          if (id != null) book = book.copyWith(id: id);
+        }
         initialShowFixedPageView = await TalmudDafAvailability.canOpen(
           book,
           tableOfContents,
@@ -1193,7 +1204,17 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         initialShowPageShapeView || initialShowFixedPageView,
       );
 
-      final initialShowLeftPane = !event.forceCloseLeftPane && showLeftPane;
+      var initialShowLeftPane = !event.forceCloseLeftPane && showLeftPane;
+      if (initialShowLeftPane && leftPaneNeedsToc && tableOfContents.isEmpty) {
+        try {
+          final structures = await DatabaseLibraryProvider.instance
+              .getAlternativeStructuresForBook(book);
+          initialShowLeftPane = structures.isNotEmpty;
+        } catch (error) {
+          // כשל בבדיקת כותרות חלופיות משאיר את ברירת המחדל של החלונית.
+          debugPrint('בדיקת כותרות חלופיות נכשלה: $error');
+        }
+      }
       _openAttempt?.phase('hiddenCommentators');
       _hiddenCommentatorTitlesCache = await currentHiddenBookTitles();
       _openAttempt?.phase('protection');
@@ -1352,7 +1373,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         _loadCommentatorsInBackground(book);
       }
 
-      _enrichHeCategoriesInBackground(book);
+      _enrichHeCategoriesInBackground(book, enrichment);
       _loadDivineNamesInBackground(book);
     } catch (e, st) {
       debugPrint('Error loading textbook: $e\n$st');
@@ -1531,6 +1552,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       showPageShapeView: legacyColumns,
       showLeftPane: legacyColumns == true ? false : null,
       selectedIndex: current.selectedIndex,
+      // בחירה מהתצוגה הקודמת אינה קיימת בתצוגה החדשה.
+      clearSelectedText: current.showFixedPageView != event.show,
     );
     emit(updated);
     _loadLinksInBackground(updated.book, updated.visibleIndices, force: true);
@@ -4116,8 +4139,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     emit(current.copyWith(divineNames: event.spans));
   }
 
-  Future<void> _enrichHeCategoriesInBackground(TextBook book) async {
-    final enriched = await enrichHeCategories(book);
+  /// [started] — העשרה שכבר רצה בטעינה (לזיהוי המזהה), כדי לא לשאול שוב.
+  Future<void> _enrichHeCategoriesInBackground(
+    TextBook book, [
+    Future<EnrichedBookData>? started,
+  ]) async {
+    final enriched = await (started ?? enrichHeCategories(book));
     if (isClosed) return;
 
     final heCategoriesChanged =

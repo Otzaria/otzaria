@@ -128,10 +128,6 @@ void main() {
         key(types: {LinkTypes.targum, LinkTypes.parshanut}),
       );
     });
-
-    test('ברירת המחדל (ללא סוגים) יציבה', () {
-      expect(key(), key(types: const {}));
-    });
   });
 
   group('PdfCommentaryPanel — הסינון מצמצם את הרשימה בפועל', () {

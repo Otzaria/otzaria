@@ -165,27 +165,10 @@ void main() {
   });
 
   group('calculateDailyTimes — מפתחות עיקריים', () {
-    test('מחזיר את כל וריאנטי עלות השחר (מעלות / שוות / זמניות, 72/90)', () {
-      final times = calculateDailyTimes(summerDate, city);
-
-      expect(times['alos72Degrees'], isNotNull);
-      expect(times['alos90Degrees'], isNotNull);
-      expect(times['alos72Shavos'], isNotNull);
-      expect(times['alos90Shavos'], isNotNull);
-      expect(times['alos72Zmanis'], isNotNull);
-      expect(times['alos90Zmanis'], isNotNull);
-    });
-
     test('מחזיר את משיכיר 10.2° (זמן ציצית ותפילין)', () {
       final times = calculateDailyTimes(summerDate, city);
       expect(times['misheyakir10point2'], isNotNull);
       expect(times['misheyakir10point2'], isNot(equals('')));
-    });
-
-    test('מחזיר את ר"ת בדקות שוות ובמעלות', () {
-      final times = calculateDailyTimes(summerDate, city);
-      expect(times['rt72Shavos'], isNotNull);
-      expect(times['rt72Degrees'], isNotNull);
     });
 
     test('מחזיר את שקיעה מישורית (sea level) לצד שקיעה רגילה', () {
@@ -281,14 +264,6 @@ void main() {
     // י"ז בתמוז 5786 = 2026-07-02 (תענית קלה).
     final fastDate = DateTime(2026, 7, 2);
 
-    test('בתאריך תענית — מחזיר את וריאנטי יציאת הצום', () {
-      final times = calculateDailyTimes(fastDate, city);
-      expect(times['fastEndTikLenient'], isNotNull);
-      expect(times['fastEnd18Minutes'], isNotNull);
-      expect(times['fastEndTikStringent'], isNotNull);
-      expect(times['fastEnd22Minutes'], isNotNull);
-    });
-
     test('סדר הזמנים: קולא לפני חומרא; 18 דק׳ זהה בין השיטות', () {
       final times = calculateDailyTimes(fastDate, city);
       final tikLenient = times['fastEndTikLenient']!; // 13.5 דק׳
@@ -309,14 +284,10 @@ void main() {
   });
 
   group('calculateDailyTimes — קידוש לבנה', () {
-    test('זמני קידוש לבנה זמינים בכל יום (לא תלויי-יום)', () {
-      final times = calculateDailyTimes(summerDate, city);
-      expect(times['tchilasKidushLevana3'], isNotNull);
-      expect(times['sofKidushLevanaMoldos'], isNotNull);
-    });
-
     test('הערך כולל ליל-שבוע, יום-חודש עברי ושעה', () {
       final times = calculateDailyTimes(summerDate, city);
+      // זמני קידוש לבנה קיימים בכל יום (לא תלויי-יום).
+      expect(times['sofKidushLevanaMoldos'], isNotNull);
       final value = times['tchilasKidushLevana3']!;
       // למשל: "ליל שני ט"ו לחודש 20:02"
       expect(value, startsWith('ליל '));

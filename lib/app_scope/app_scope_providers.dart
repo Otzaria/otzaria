@@ -11,7 +11,7 @@ import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/library_update/repository/library_update_repository.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
-import 'package:otzaria/library_update/services/github_rate_limit.dart';
+import 'package:otzaria/library_update/services/cached_library_release_client.dart';
 import 'package:otzaria/library_update/services/streaming_patch_downloader.dart';
 import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
@@ -82,9 +82,7 @@ class AppScopeProviders extends StatelessWidget {
               repository: LibraryUpdateRepository(
                 plans: NetworkLibraryUpdatePlans(
                   LibraryUpdateDiscovery(
-                    client: GithubLibraryReleaseClient(
-                      httpClient: GithubRateLimitAwareClient(),
-                    ),
+                    client: CachedLibraryReleaseClient(),
                     supportedDbSchemaVersion:
                         DatabaseConstants.readableDbSchemaVersion,
                   ),

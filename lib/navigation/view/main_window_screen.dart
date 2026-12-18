@@ -35,6 +35,7 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/attached_libraries/external_link_work_status.dart';
 import 'package:otzaria/attached_libraries/repository/external_link_repository.dart';
 import 'package:otzaria/indexing/indexing_work_status.dart';
+import 'package:otzaria/indexing/indexing_resource_mode_listener.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/core/windowing/window_title_sync.dart';
@@ -107,6 +108,7 @@ import 'package:otzaria/library_update/library_update_work_status.dart';
 import 'package:otzaria/library_update/changes_notes/library_changes_notes.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_update_coordinator.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_update_results_log.dart';
+import 'package:otzaria/plugins/services/plugin_fixed_page_events.dart';
 import 'package:otzaria/plugins/services/plugin_install_results_log.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 import 'package:otzaria/theme/app_motion.dart';
@@ -475,15 +477,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
     ),
     (
       screen: Screen.reading,
-      icon: OtzariaIcons.otzaria_icon_2_page_24_regular,
-      iconFilled: OtzariaIcons.otzaria_icon_2_page_24_filled,
+      icon: OtzariaIcons.book_open_iyun_24_regular,
+      iconFilled: OtzariaIcons.book_open_iyun_24_filled,
       label: 'עיון',
       shortcutKey: 'key-shortcut-open-reading-screen',
     ),
     (
       screen: Screen.search,
-      icon: OtzariaIcons.search_24_regular,
-      iconFilled: OtzariaIcons.search_24_filled,
+      icon: OtzariaIcons.search_empty_24_regular,
+      iconFilled: OtzariaIcons.search_empty_24_filled,
       label: 'חיפוש',
       shortcutKey: 'key-shortcut-open-new-search',
     ),
@@ -747,6 +749,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _windowKeys,
       _openPluginInstance,
       titledOpener: _openPluginInstance,
+      endOpener: (id) => mounted
+          ? openPluginToolInstanceById(context, id, insertAdjacent: false)
+          : null,
       hasOpenTab: _hasOpenPluginTab,
       hasOpenInstance: (key) =>
           mounted &&
@@ -764,6 +769,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
           tabsBloc: context.read<TabsBloc>(),
         );
       }
+      PluginFixedPageEvents.install();
 
       // ⚠️ המארח בלבד: הניקוז הוא rename אטומי, וכשכל החלונות מנטרים
       // הזוכה שרירותי — לפעמים חלון שהמשתמש סגר קפץ בחזרה למסך.
@@ -2164,8 +2170,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   bool _hasOpenPluginTab(String pluginId) =>
-      mounted &&
-      openToolInstanceCount(context.read<TabsBloc>().state.tabs, pluginId) > 0;
+      mounted && context.read<TabsBloc>().hasOpenOrPendingToolTab(pluginId);
 
   void _openToolsLauncher() {
     if (!mounted || _isToolsLauncherOpen) return;
@@ -2306,6 +2311,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     alignment: AlignmentDirectional.centerStart,
     width: _kToolsLauncherWidth,
     contentPadding: EdgeInsets.zero,
+    // כמו הסימניות וההיסטוריה: גוף בהיר, והריחוף על כלי בהיר ממנו ולא כהה.
+    backgroundColor: AppSurfaces.cardDialogBackground(context),
     deferChildBuildOnOpen: true,
     child: ToolsLauncherPanel(
       key: _windowKeys.tour.toolsLauncherPanel,
@@ -3487,7 +3494,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
             listener: (context, state) {
               final cubit = context.read<WorkStatusCubit>();
               if (state is IndexingInProgress &&
-                  shouldShowIndexingWorkStatus(state)) {
+                  shouldShowIndexingWorkStatus(
+                    state,
+                    isShown: cubit.state.items.containsKey(
+                      kIndexingWorkStatusId,
+                    ),
+                  )) {
                 final indexingBloc = context.read<IndexingBloc>();
                 cubit.upsert(
                   indexingWorkStatusItem(
@@ -3696,6 +3708,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
               }
             },
           ),
+          if (_duties.isProcessOwner) indexingResourceModeListener(),
           // החלטת האינדוקס בעלייה נמצאת ב-listener של טעינת הספרייה; כאן רק
           // שינוי מצב העדכון אחריה (ה-bloc נוצר כבר עם ההגדרות השמורות).
           BlocListener<SettingsBloc, SettingsState>(

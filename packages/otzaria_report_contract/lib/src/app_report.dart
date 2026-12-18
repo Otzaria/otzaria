@@ -61,6 +61,7 @@ class AppReport {
     this.reporterEmail = '',
     this.osVersion,
     this.arch,
+    this.libraryVersion,
     this.signature,
     this.sentryEventId,
     this.diagnostics,
@@ -84,6 +85,7 @@ class AppReport {
   static const int maxAppVersionLength = 50;
   static const int maxOsVersionLength = 200;
   static const int maxArchLength = 20;
+  static const int maxLibraryVersionLength = 50;
   static const int maxSentryEventIdLength = 64;
 
   /// Schema 2 counts all attachments in binary MiB, without truncating them.
@@ -119,6 +121,9 @@ class AppReport {
   final String platform;
   final String? osVersion;
   final String? arch;
+
+  /// גרסת מסד הספרייה (`schema_meta.db_version`); null כשלא נקראה.
+  final String? libraryVersion;
   final CrashSignature? signature;
   final String? sentryEventId;
   final DateTime createdAt;
@@ -324,6 +329,9 @@ class AppReport {
         'osVersion': _clamp(osVersion!, maxOsVersionLength),
       if (arch != null && arch!.isNotEmpty)
         'arch': _clamp(arch!, maxArchLength),
+      if (libraryVersion?.trim() case final String version
+          when version.isNotEmpty)
+        'libraryVersion': _clamp(version, maxLibraryVersionLength),
       // ההסתרה עלולה להאריך פריים מעבר לגבול (`<user>` ארוך משם קצר).
       if (signature != null && signature!.exceptionType.trim().isNotEmpty)
         'signature': {
@@ -358,6 +366,7 @@ class AppReport {
     'platform': platform,
     if (osVersion != null) 'osVersion': osVersion,
     if (arch != null) 'arch': arch,
+    if (libraryVersion != null) 'libraryVersion': libraryVersion,
     if (signature != null) 'signature': signature!.toJson(),
     if (sentryEventId != null) 'sentryEventId': sentryEventId,
     'createdAt': createdAt.toUtc().toIso8601String(),
@@ -391,6 +400,10 @@ class AppReport {
       platform: _string(json['platform']),
       osVersion: json['osVersion'] as String?,
       arch: json['arch'] as String?,
+      libraryVersion: switch (json['libraryVersion']) {
+        final String value => value,
+        _ => null,
+      },
       signature: CrashSignature.fromJson(json['signature']),
       sentryEventId: json['sentryEventId'] as String?,
       createdAt:
@@ -456,6 +469,7 @@ class AppReport {
       platform: platform,
       osVersion: osVersion,
       arch: arch,
+      libraryVersion: libraryVersion,
       signature: identical(signature, _unset)
           ? this.signature
           : signature as CrashSignature?,

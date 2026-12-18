@@ -24,6 +24,7 @@ import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provide
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:provider/provider.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 
 import 'stub_navigation_bloc.dart';
 import 'stub_settings_bloc.dart';
@@ -157,6 +158,7 @@ class FakeBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
     String? workspaceId,
+    ReadingAnchor? readingAnchor,
   }) => true;
 
   @override

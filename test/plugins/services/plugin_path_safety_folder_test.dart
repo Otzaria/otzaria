@@ -38,7 +38,7 @@ void main() {
         protectedRoots: const [],
         exactOnlyFolders: const [],
       ),
-      isNotNull,
+      contains('שורש כונן'),
     );
   });
 
@@ -52,7 +52,7 @@ void main() {
         protectedRoots: const [],
         exactOnlyFolders: [home.path],
       ),
-      isNotNull,
+      contains('תיקיית הבית'),
     );
     expect(
       await pluginFolderRejectionReason(
@@ -76,7 +76,7 @@ void main() {
         protectedRoots: [protectedRoot.path],
         exactOnlyFolders: const [],
       ),
-      isNotNull,
+      contains('תיקיות המערכת'),
     );
     expect(
       await pluginFolderRejectionReason(
@@ -84,7 +84,7 @@ void main() {
         protectedRoots: [protectedRoot.path],
         exactOnlyFolders: const [],
       ),
-      isNotNull,
+      contains('תיקיות המערכת'),
     );
   });
 
@@ -100,7 +100,7 @@ void main() {
         protectedRoots: [protectedRoot.path],
         exactOnlyFolders: const [],
       ),
-      isNotNull,
+      contains('תיקיות המערכת'),
     );
   });
 
@@ -122,7 +122,7 @@ void main() {
         protectedRoots: [protectedRoot.path],
         exactOnlyFolders: const [],
       ),
-      isNotNull,
+      contains('תיקיות המערכת'),
     );
   });
 
@@ -143,7 +143,7 @@ void main() {
         protectedRoots: [protectedRoot.path],
         exactOnlyFolders: const [],
       ),
-      isNotNull,
+      contains('תיקיות המערכת'),
     );
   });
 
@@ -189,7 +189,7 @@ void main() {
         protectedRoots: roots,
         exactOnlyFolders: const [],
       ),
-      isNotNull,
+      contains('תיקיות המערכת'),
     );
   });
 

@@ -74,9 +74,10 @@ class BookAliasRules {
     this._collective,
     this._sections,
     this._novellaePrefixes,
-    this._phrases, [
+    this._phrases, {
     this._catalogAliases = const {},
-  ]) : _collectiveLetters = [
+    this._categories = const [],
+  }) : _collectiveLetters = [
          for (final (prefix, _) in _collective) _firstLetters(prefix),
        ],
        _phraseLetters = {
@@ -90,6 +91,7 @@ class BookAliasRules {
     final sections = <(String, String)>[];
     final novellae = <String>[];
     final phrases = <String, List<_PhraseRule>>{};
+    final categories = <(String, String)>[];
     for (final (id: _, :kind, :pattern, :replacement) in sorted) {
       if (pattern.isEmpty) continue;
       switch (kind) {
@@ -105,9 +107,17 @@ class BookAliasRules {
           (phrases[words.first] ??= []).add(
             _PhraseRule(words, replacement, afterAl: kind == 'after_al'),
           );
+        case 'category' when replacement.isNotEmpty:
+          categories.add((pattern, replacement));
       }
     }
-    return BookAliasRules._(collective, sections, novellae, phrases);
+    return BookAliasRules._(
+      collective,
+      sections,
+      novellae,
+      phrases,
+      categories: categories,
+    );
   }
 
   const BookAliasRules._none()
@@ -117,7 +127,8 @@ class BookAliasRules {
       _phrases = const {},
       _collectiveLetters = const [],
       _phraseLetters = const [],
-      _catalogAliases = const {};
+      _catalogAliases = const {},
+      _categories = const [];
 
   static const BookAliasRules empty = BookAliasRules._none();
 
@@ -163,12 +174,20 @@ class BookAliasRules {
   final List<String> _phraseLetters;
   final Map<String, _CatalogAliases> _catalogAliases;
 
+  /// `category`: (קטגוריית שורש, קידומת). הכינויים תלויים בספר ולא בכותרת, ולכן
+  /// אינם בגזירה לפי כותרת אלא ב-[categoryAliasesOfCatalog].
+  final List<(String, String)> _categories;
+
+  /// יש כללי `category`, ולכן הקטלוג הראשי צריך את קטגוריית השורש של ספרי היסוד.
+  bool get hasCategoryRules => _categories.isNotEmpty;
+
   /// משמר את כינויי פירוש המשניות שהיו זמינים לפני הוספת הטבלה.
   BookAliasRules withLegacyAliases() => BookAliasRules._(
     {..._collective, ...legacy._collective}.toList(growable: false),
     _sections,
     _novellaePrefixes,
     _phrases,
+    categories: _categories,
   );
 
   /// גזירה ואיחוד הכינויים של הספרייה פעם אחת ב-worker.
@@ -200,14 +219,21 @@ class BookAliasRules {
       _sections,
       _novellaePrefixes,
       _phrases,
-      aliases,
+      catalogAliases: aliases,
+      categories: _categories,
     );
   }
 
   /// כללי גזירה בלבד, ללא הקטלוג הראשי, לבנייה של אינדקס במסד משני.
   BookAliasRules get withoutCatalogTitles => _catalogAliases.isEmpty
       ? this
-      : BookAliasRules._(_collective, _sections, _novellaePrefixes, _phrases);
+      : BookAliasRules._(
+          _collective,
+          _sections,
+          _novellaePrefixes,
+          _phrases,
+          categories: _categories,
+        );
 
   bool get isEmpty =>
       _collective.isEmpty && _sections.isEmpty && _phrases.isEmpty;
@@ -415,6 +441,60 @@ Map<int, List<String>> derivedBookAliasesOfCatalog(
   };
 }
 
+/// כינויי `category` לפי מזהה ספר יסוד ([baseCategoryOf]: קטגוריית השורש, או null), עם
+/// אותו סינון התנגשויות של [derivedBookAliasesOfCatalog].
+Map<int, List<String>> categoryAliasesOfCatalog(
+  Map<int, String> normalizedTitles,
+  String? Function(int bookId) baseCategoryOf,
+  List<String>? Function(int bookId) literalOf,
+  BookAliasRules rules,
+) {
+  if (rules._categories.isEmpty) return const {};
+  String form(String text) =>
+      bookNameTractateAcronymForm(bookNameAcronymForm(text));
+  final candidates = <int, List<String>>{};
+  for (final MapEntry(key: id, value: title) in normalizedTitles.entries) {
+    final category = baseCategoryOf(id);
+    if (category == null) continue;
+    final root = normalizeForFindRefMatch(category);
+    final aliases = <String>{};
+    for (final (pattern, prefix) in rules._categories) {
+      // ספר ששמו הוא שם הקטגוריה אינו מקבל "משניות משנה".
+      if (pattern != root || title == pattern) continue;
+      final name = title.startsWith('$pattern ')
+          ? title.substring(pattern.length + 1)
+          : title;
+      final alias = '$prefix $name';
+      aliases
+        ..add(alias)
+        ..addAll(rules._phraseVariants(alias));
+    }
+    aliases.remove(title);
+    if (aliases.isNotEmpty) candidates[id] = aliases.toList();
+  }
+  final claimedBy = <String, Set<int>>{};
+  for (final MapEntry(key: id, value: aliases) in candidates.entries) {
+    for (final alias in aliases) {
+      (claimedBy[form(alias)] ??= {}).add(id);
+    }
+  }
+  if (claimedBy.isEmpty) return const {};
+  void claim(int id, String text) => claimedBy[form(text)]?.add(id);
+  for (final MapEntry(key: id, value: title) in normalizedTitles.entries) {
+    claim(id, title);
+    literalOf(id)?.forEach((alias) => claim(id, alias));
+  }
+  return {
+    for (final MapEntry(key: id, value: aliases) in candidates.entries)
+      if ([
+            for (final alias in aliases)
+              if (claimedBy[form(alias)]!.length == 1) alias,
+          ]
+          case final kept when kept.isNotEmpty)
+        id: kept,
+  };
+}
+
 /// כל הכינויים של ספר: המילוליים ([literal], מנורמלים) ואחריהם הנגזרים מהכותרת
 /// שאינם כבר ביניהם. [literal] חוזר כפי שהוא כשאין מה להוסיף, כך שמטמונים
 /// שמזהים שינוי לפי זהות הרשימה נשארים תקפים. `null` — אין כינויים כלל.
@@ -601,6 +681,41 @@ AcronymCacheData buildAcronymCacheData(
     rowCount: terms.rowCount,
     quotedWordsByBookId: terms.quotedWordsByBookId,
     aliasRules: aliasRules,
+  );
+}
+
+/// [data] עם כינויי `category` ([categoryAliasesOfCatalog]) אחרי הכינויים המילוליים
+/// של כל ספר יסוד, כך שהם שייכים לספר הרשמי ולא לכל ספר באותה כותרת.
+AcronymCacheData withCategoryAliases(
+  AcronymCacheData data,
+  Iterable<({int id, String title, String? baseCategory})> books,
+  BookAliasRules rules,
+) {
+  if (!rules.hasCategoryRules) return data;
+  final titles = <int, String>{};
+  final roots = <int, String>{};
+  for (final (:id, :title, :baseCategory) in books) {
+    titles[id] = normalizeForFindRefMatch(title);
+    if (baseCategory != null) roots[id] = baseCategory;
+  }
+  final extra = categoryAliasesOfCatalog(
+    titles,
+    (id) => roots[id],
+    (id) => data.acronymsByBookId[id],
+    rules,
+  );
+  if (extra.isEmpty) return data;
+  final merged = {...data.acronymsByBookId};
+  for (final MapEntry(key: id, value: aliases) in extra.entries) {
+    final own = merged[id] ?? const <String>[];
+    merged[id] = [...own, ...aliases.where((a) => !own.contains(a))];
+  }
+  return AcronymCacheData(
+    acronymsByBookId: merged,
+    bookIdsByBigram: buildBookAliasBigrams(merged),
+    rowCount: data.rowCount,
+    quotedWordsByBookId: data.quotedWordsByBookId,
+    aliasRules: data.aliasRules,
   );
 }
 

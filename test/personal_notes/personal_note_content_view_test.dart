@@ -159,7 +159,9 @@ void main() {
     expect(textWidget.data, '${'א' * 100}…');
   });
 
-  testWidgets('תצוגה מקדימה של Delta ארוך נבנית ללא שגיאה', (tester) async {
+  testWidgets('תצוגה מקדימה של Delta ארוך מקוצרת ל-maxPreviewChars', (
+    tester,
+  ) async {
     final note = PersonalNote(
       id: 'pn_1',
       bookId: 'Test',
@@ -189,7 +191,15 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(PersonalNoteContentView), findsOneWidget);
+    final rendered = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((widget) => widget.text.toPlainText())
+        .join();
+    expect(
+      rendered,
+      '${'מילה ' * 24}…',
+      reason: '120 התווים הראשונים וסימן קיצור',
+    );
   });
 
   testWidgets('שינוי maxPreviewChars בונה מחדש ומסנן קישורים שמעבר לסף', (

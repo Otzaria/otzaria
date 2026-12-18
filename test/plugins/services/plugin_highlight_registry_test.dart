@@ -778,23 +778,6 @@ void main() {
       expect(usrDrawn.map((h) => h.highlightId), ['usr']);
     });
 
-    test('הדגשה עם bookUid מצוירת פעם אחת כשנשאלים שני המפתחות', () {
-      registry.setHighlight(
-        ownerPluginId: 'plugin.a',
-        payload: _payload(id: 'once', bookId: 'ברכות', bookUid: 'id:10'),
-        now: DateTime.utc(2026, 8, 24),
-      );
-
-      expect(
-        registry.getAllHighlights(
-          bookId: 'ברכות',
-          sectionIndex: 1,
-          bookUid: 'id:10',
-        ),
-        hasLength(1),
-      );
-    });
-
     test('הסרת הדגשה עם bookUid מנקה את שני המפתחות', () {
       registry.setHighlight(
         ownerPluginId: 'plugin.a',

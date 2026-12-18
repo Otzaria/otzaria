@@ -241,36 +241,6 @@ void main() {
       expect(find.byType(PdfHorizontalScrollbar), findsOneWidget);
     });
 
-    testWidgets('גלילה אנכית (ברירת מחדל) לא קורסת לפני חיבור', (tester) async {
-      final controller = PdfViewerController();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PdfScrollbar(
-              controller: controller,
-              orientation: ScrollbarOrientation.right,
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('גלילה אנכית שמאל לא קורסת לפני חיבור', (tester) async {
-      final controller = PdfViewerController();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PdfScrollbar(
-              controller: controller,
-              orientation: ScrollbarOrientation.left,
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('גלילה אנכית עם scrollBoundsBuilder לא קורסת לפני חיבור', (
       tester,
     ) async {
@@ -357,25 +327,6 @@ void main() {
             ),
           );
           await tester.pump();
-          await tester.pump();
-          expect(tester.takeException(), isNull);
-        },
-      );
-
-      testWidgets(
-        'PdfScrollbar (תחתון) לא קורס כאשר isReady=true אבל visibleRect זורק',
-        (tester) async {
-          final controller = _UnreadyController();
-          await tester.pumpWidget(
-            MaterialApp(
-              home: Scaffold(
-                body: PdfScrollbar(
-                  controller: controller,
-                  orientation: ScrollbarOrientation.bottom,
-                ),
-              ),
-            ),
-          );
           await tester.pump();
           expect(tester.takeException(), isNull);
         },
@@ -702,7 +653,8 @@ void main() {
         );
         final origin = tester.getTopLeft(find.byKey(_verticalHostKey));
         // לחיצה והחזקה מתחת למחוון, ואז גרירה בלי לשחרר.
-        final pressAt = origin + const Offset(12, 100);
+        // בתוך נתיב האגודל, ברצועה הימנית של המסילה.
+        final pressAt = origin + const Offset(18, 100);
         final gesture = await tester.startGesture(
           pressAt,
           kind: PointerDeviceKind.mouse,
@@ -802,14 +754,13 @@ void main() {
       );
     });
 
-    testWidgets('מספר עמוד ארוך מרונדר בתוך FittedBox בפס האנכי', (
+    testWidgets('במנוחה אין מספר עמוד על האגודל האנכי (#7514)', (
       tester,
     ) async {
       final controller = _InteractiveController(page: 1234);
       await tester.pumpWidget(_buildVerticalScrollbarHarness(controller));
 
-      expect(find.text('1234'), findsOneWidget);
-      expect(find.byType(FittedBox), findsOneWidget);
+      expect(find.textContaining('1234'), findsNothing);
     });
 
     testWidgets('drag אופקי משתמש ב-Duration.zero בזמן גרירה', (tester) async {

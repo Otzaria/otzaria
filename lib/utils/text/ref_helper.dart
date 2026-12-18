@@ -88,6 +88,11 @@ String refFromTocList(int index, List<TocEntry> toc) =>
 Iterable<String> headingPathFromTocList(int index, List<TocEntry> toc) =>
     (_tocRefLookups[toc] ??= _TocRefLookup(toc)).pathAt(index);
 
+/// הכותרת העמוקה שממנה [refFromTocList] בונה את כתובת שורה [index];
+/// null לפני הכותרת הראשונה.
+TocEntry? headingEntryFromTocList(int index, List<TocEntry> toc) =>
+    (_tocRefLookups[toc] ??= _TocRefLookup(toc)).entryAt(index);
+
 final _tocRefLookups = Expando<_TocRefLookup>();
 
 /// הכתובת היא שרשרת הכותרות שנסרקו, כל אחת הקודמת שרמתה נמוכה מזו שאחריה.
@@ -185,6 +190,13 @@ class _TocRefLookup {
       _lastBelow(_left[node], lo, mid, bound),
       _lastBelow(_right[node], mid, hi, bound),
     );
+  }
+
+  TocEntry? entryAt(int index) {
+    final lo = _countAtMost(_sortedKeys, index);
+    if (lo == 0) return null;
+    final pos = _lastPos[_roots[lo - 1]];
+    return pos < 0 ? null : _entries[pos];
   }
 
   Iterable<String> pathAt(int index) {

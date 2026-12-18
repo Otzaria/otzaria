@@ -337,6 +337,8 @@ class BackupService {
         'הרשימה עצמה נשמרת בהגדרות',
     'index': 'אינדקס החיפוש, נבנה מחדש מהספרים',
     'library_update_cache': 'קאש הורדות זמני',
+    'library_release_cache':
+        'מטמון רשימות ה-releases והמניפסטים של עדכון הספרייה; נבנה מחדש מהרשת',
     'pending_library_changes':
         '"מה חדש בספרים" שהורד או נמסר מהמעדכן הלא-מקוון וטרם הוצג; '
         'שייך לעדכון הספרייה במכשיר זה',
@@ -515,6 +517,7 @@ class BackupService {
   @visibleForTesting
   static bool isNonSettingKey(String key) =>
       key == SettingsRepository.keyAttachedLibraryPortableMigration ||
+      key == SettingsRepository.keyPublishedOfficialLibraries ||
       key == FindRefPreferenceStore.scoresKey ||
       key == FindRefPreferenceStore.queriesKey ||
       _nonSettingKeyPrefixes.any(key.startsWith);

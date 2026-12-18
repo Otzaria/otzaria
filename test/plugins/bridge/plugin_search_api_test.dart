@@ -7,6 +7,15 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 import '../../support/search_engine_test_init.dart';
 
+/// דחיית קלט: חריגה עם קוד `error.invalid_params` (ולא כל חריגה אחרת).
+final Matcher _invalidParams = throwsA(
+  isA<Exception>().having(
+    (e) => e.toString(),
+    'message',
+    contains('error.invalid_params'),
+  ),
+);
+
 Future<void> main() async {
   // validateAgainstQuery מפצל את השאילתה דרך מנוע ה-Rust; הבדיקות שלו
   // מדולגות כשאין build נייטיבי זמין.
@@ -103,7 +112,7 @@ Future<void> main() async {
         ]) {
           expect(
             () => PluginSearchRequest.fromArgs(args),
-            throwsA(isA<Exception>()),
+            _invalidParams,
           );
         }
       },
@@ -113,7 +122,7 @@ Future<void> main() async {
     test('regex חייב להיות בוליאני (issue #5516)', () {
       expect(
         () => PluginSearchRequest.fromArgs({'query': 'א', 'regex': 'true'}),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
 
@@ -152,7 +161,7 @@ Future<void> main() async {
 
       expect(
         () => PluginSearchRequest.fromArgs({'query': 'א', 'offset': -1}),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
 
@@ -221,7 +230,7 @@ Future<void> main() async {
 
       expect(
         () => PluginSearchRequest.fromArgs(withSpacing({'first': '2'})),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
       // זוג לא-סמוך: המנוע היה מחיל את הערך על מרווחים אחרים בשקט.
       expect(
@@ -236,7 +245,7 @@ Future<void> main() async {
       );
       expect(
         () => PluginSearchRequest.fromArgs(withSpacing({'0-1': '-1'})),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
       expect(
         PluginSearchRequest.fromArgs(withSpacing({'1-2': '3'})).customSpacing,
@@ -248,7 +257,7 @@ Future<void> main() async {
       for (final limit in [1.9, double.nan, double.infinity]) {
         expect(
           () => PluginSearchRequest.fromArgs({'query': 'א', 'limit': limit}),
-          throwsA(isA<Exception>()),
+          _invalidParams,
           reason: 'limit=$limit',
         );
       }
@@ -261,7 +270,7 @@ Future<void> main() async {
           'mode': 'advanced',
           'distance': -1,
         }),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
 
@@ -272,7 +281,7 @@ Future<void> main() async {
           'mode': 'fuzzy',
           'distance': PluginSearchApi.fuzzyMaxDistance + 1,
         }),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
 
@@ -282,7 +291,7 @@ Future<void> main() async {
           'query': 'א ב',
           'wordMatchCount': 1,
         }),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
 
       final request = PluginSearchRequest.fromArgs({
@@ -389,7 +398,7 @@ Future<void> main() async {
       ]) {
         expect(
           () => PluginSearchRequest.fromArgs(args),
-          throwsA(isA<Exception>()),
+          _invalidParams,
           reason: '$args',
         );
       }
@@ -431,7 +440,7 @@ Future<void> main() async {
           'mode': 'fuzzy',
           'options': {'חלק ממילה': true},
         }),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
 
       expect(
@@ -563,7 +572,7 @@ Future<void> main() async {
           },
         });
 
-        expect(request.validateAgainstQuery, throwsA(isA<Exception>()));
+        expect(request.validateAgainstQuery, _invalidParams);
       },
       skip: engineReady ? false : searchEngineSkipReason,
     );
@@ -610,7 +619,7 @@ Future<void> main() async {
         ],
       }, findBook: (_) => book);
 
-      expect(facets.single, startsWith('/תנך/תורה/'));
+      expect(facets.single, FacetHelper.buildBookFacet('/תנך/תורה', book));
     });
 
     test('bookUid לבדו מזהה ספר, גם עם רווחים בקצוות', () {
@@ -655,7 +664,7 @@ Future<void> main() async {
               {'bookUid': uid},
             ],
           }, findBook: noBook),
-          throwsA(isA<Exception>()),
+          _invalidParams,
         );
         expect(
           PluginSearchApi.resolveFacets({
@@ -679,7 +688,7 @@ Future<void> main() async {
               {'bookUid': 'id:7', ...legacy},
             ],
           }, findBook: (_) => fail('invalid identity reached the resolver')),
-          throwsA(isA<Exception>()),
+          _invalidParams,
         );
       }
     });
@@ -706,7 +715,7 @@ Future<void> main() async {
         () => PluginSearchApi.resolveFacets({
           'eras': ['תקופה מומצאת'],
         }, findBook: noBook),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
 
       // היקף ממדי בלבד חייב לכלול גם את שורש הקטגוריות, אחרת קבוצת
@@ -729,7 +738,7 @@ Future<void> main() async {
         () => PluginSearchApi.resolveFacets({
           'facets': ['תנך'],
         }, findBook: noBook),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
   });
@@ -761,7 +770,10 @@ Future<void> main() async {
 
       expect(settings.facets, hasLength(3));
       expect(settings.facets[0], '/הלכה');
-      expect(settings.facets[1], startsWith('/תנך/תורה/'));
+      expect(
+        settings.facets[1],
+        FacetHelper.buildBookFacet('/תנך/תורה', book),
+      );
       expect(settings.facets[2], FacetHelper.buildEraFacet('ראשונים'));
     });
 
@@ -797,7 +809,7 @@ Future<void> main() async {
           'mode': 'exact',
           'negativeQuery': 'גוי',
         }, query: 'שבת'),
-        throwsA(isA<Exception>()),
+        _invalidParams,
       );
     });
 
@@ -836,19 +848,20 @@ Future<void> main() async {
   });
 
   group('PluginSearchApi.resultToJson', () {
-    engine.SearchResult buildResult() => engine.SearchResult(
-      title: 'בראשית',
-      reference: 'בראשית, פרק א',
-      text: 'בראשית ברא',
-      id: BigInt.one,
-      segment: BigInt.from(12),
-      isPdf: false,
-      filePath: 'id:7',
-      mergedCount: 1,
-      merged: const [],
-      textStatus: engine.TextStatus.ok,
-      continuesToNextLine: false,
-    );
+    engine.SearchResult buildResult({bool isPdf = false}) =>
+        engine.SearchResult(
+          title: 'בראשית',
+          reference: 'בראשית, פרק א',
+          text: 'בראשית ברא',
+          id: BigInt.one,
+          segment: BigInt.from(12),
+          isPdf: isPdf,
+          filePath: 'id:7',
+          mergedCount: 1,
+          merged: const [],
+          textStatus: engine.TextStatus.ok,
+          continuesToNextLine: false,
+        );
 
     test('תוצאה עם ספר מזוהה נושאת זהות מלאה', () {
       final json = PluginSearchApi.resultToJson(
@@ -895,11 +908,16 @@ Future<void> main() async {
     });
 
     test('ספר שלא זוהה נופל ל-type לפי isPdf ו-id ריק', () {
-      final json = PluginSearchApi.resultToJson(buildResult(), null);
+      for (final (isPdf, type) in [(false, 'text'), (true, 'pdf')]) {
+        final json = PluginSearchApi.resultToJson(
+          buildResult(isPdf: isPdf),
+          null,
+        );
 
-      expect(json['id'], isNull);
-      expect(json['type'], 'text');
-      expect(json['bookId'], 'בראשית');
+        expect(json['id'], isNull);
+        expect(json['type'], type, reason: 'isPdf=$isPdf');
+        expect(json['bookId'], 'בראשית');
+      }
     });
 
     test('תוצאה מאוחדת נושאת זהות מלאה של הספר האח', () {
@@ -957,6 +975,10 @@ Future<void> main() async {
       expect(json['bookId'], 'בראשית');
       expect(json['book'], 'בראשית');
       expect(json.containsKey('categoryPath'), isFalse);
+      // שדות התוצאה עצמם נשמרים גם כשהזהות נדחתה.
+      expect(json['reference'], 'בראשית, פרק א');
+      expect(json['text'], 'בראשית ברא');
+      expect(json['index'], 12);
     });
 
     test('רגרסיה: ספר אח שהוסב לספר אחר אינו נושא זהות', () {
@@ -1020,19 +1042,6 @@ Future<void> main() async {
         'stale',
         'unavailable',
       ]);
-    });
-
-    test('שדות התוצאה עצמם נשמרים גם כשהזהות נדחתה', () {
-      final json = PluginSearchApi.resultToJson(
-        buildResult(),
-        TextBook(id: 7, title: 'ספר זר'),
-      );
-
-      expect(json['id'], isNull, reason: 'הזהות נדחתה');
-      expect(json['bookId'], 'בראשית');
-      expect(json['reference'], 'בראשית, פרק א');
-      expect(json['text'], 'בראשית ברא');
-      expect(json['index'], 12);
     });
   });
 

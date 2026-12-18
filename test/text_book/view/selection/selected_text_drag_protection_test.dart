@@ -358,12 +358,12 @@ void main() {
               expect(messages, hasLength(1));
               expect(messages.single, contains(original.trimRight()));
               expect(
-                find.text(TextBookMessages.copyLimitedByPublisher(40)),
+                find.text('${TextBookMessages.copyLimitedByPublisher(40)}.'),
                 findsNothing,
               );
             } else {
               expect(
-                find.text(TextBookMessages.copyLimitedByPublisher(40)),
+                find.text('${TextBookMessages.copyLimitedByPublisher(40)}.'),
                 findsOneWidget,
                 reason: 'the drag reached the publisher copy guard',
               );

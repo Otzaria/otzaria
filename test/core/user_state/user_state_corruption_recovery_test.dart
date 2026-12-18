@@ -190,6 +190,59 @@ void main() {
     expect(asideFiles(), isEmpty);
   });
 
+  test('שחזור ממתין לקריאה שפתוחה ב-isolate לפני העברת הקובץ', () async {
+    final seed = UserStateDatabase.openAt(path);
+    await PendingReportStore(database: seed).add('test', {'n': 1});
+    seed.close();
+    _corruptRootPage(path, 'lists');
+
+    db = UserStateDatabase.openAt(path);
+    await db!.database;
+    final opened = ReceivePort();
+    final read = db!.runOnReadConnection(_slowRead(opened.sendPort));
+    await opened.first;
+    final write = UserStateListStore(database: db).write('bookmarks', 'items', [
+      'x',
+    ]);
+    final waiting = Stopwatch()..start();
+    while (db!.openDatabase != null &&
+        waiting.elapsed < const Duration(seconds: 10)) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    expect(db!.openDatabase, isNull);
+
+    // פתיחת קריאה בזמן שחזור מחזירה רק אחרי החלפת הקובץ.
+    final previousInline = UserStateDatabase.debugWriteInline;
+    UserStateDatabase.debugWriteInline = true;
+    try {
+      final duringRecovery = db!.runOnReadConnection((_) => asideFiles());
+      await write;
+      expect(await duringRecovery, isNotEmpty);
+    } finally {
+      UserStateDatabase.debugWriteInline = previousInline;
+    }
+    expect(await read, 1);
+    expect(asideFiles(), isNotEmpty);
+  });
+
+  test('מחיקה ועדכון בתור על אינדקס פגום רצים שוב על המסד המשוחזר', () async {
+    final seed = PendingReportStore(database: UserStateDatabase.openAt(path));
+    final deleted = await seed.add('test', {'n': 1});
+    final updated = await seed.add('test', {'n': 2});
+    await seed.add('test', {'n': 3});
+    seed.database.close();
+    _corruptRootPage(path, 'pending_reports_kind');
+
+    db = UserStateDatabase.openAt(path);
+    final store = PendingReportStore(database: db);
+    await store.deleteIds([deleted]);
+    await store.updatePayload(updated, {'n': 20});
+
+    final rows = await store.listByKind('test');
+    expect(rows.map((r) => r.payload['n']), [20, 3]);
+    expect(asideFiles(), isNotEmpty);
+  });
+
   test('שחזור שומר את מזהי הדיווחים שכבר הוקצו', () async {
     final seed = UserStateDatabase.openAt(path);
     final reports = PendingReportStore(database: seed);
@@ -295,3 +348,13 @@ void _corruptRootPage(String path, String table) {
     }
   }, throwsA(isA<SqliteException>()));
 }
+
+/// מחזיק את הקובץ פתוח בחיבור הקריאה עד אחרי שהשחזור כבר התחיל.
+int Function(Database) _slowRead(SendPort opened) => (db) {
+  final count = firstIntValue(
+    db.select('SELECT COUNT(*) FROM pending_reports'),
+  );
+  opened.send(null);
+  sleep(const Duration(milliseconds: 500));
+  return count!;
+};

@@ -26,9 +26,11 @@ class _FailingQueueStore extends PendingReportStore {
   _FailingQueueStore({super.database});
 
   bool failing = false;
+  int failedReads = 0;
 
   void _failIfBroken() {
     if (failing) {
+      failedReads++;
       throw SqliteException(
         extendedResultCode: 8714,
         message: 'disk I/O error',
@@ -242,13 +244,16 @@ void main() {
         final unhandled = <Object>[];
         await runZonedGuarded(() async {
           await queue.startAutomaticFlush();
-          await pumpEventQueue();
+          await queue.suspend();
           // שליחה מוצלחת מפעילה גם היא שליחה מהתור ברקע.
           await queue.sendOnline('online-1');
+          // הקריאות מהתור רצות ב-isolate; ממתינים שהשליחה מהרקע תסתיים.
+          await queue.suspend();
           await pumpEventQueue();
         }, (error, _) => unhandled.add(error));
 
         expect(unhandled, isEmpty);
+        expect(store.failedReads, 2);
         expect(await loggedFailures(), 1);
         // שליחה ידנית מההגדרות ממשיכה להציג את השגיאה.
         await expectLater(

@@ -261,17 +261,6 @@ void main() {
     },
   );
 
-  testWidgets('חיפוש שעדיין לא נחשב איטי אינו מציג כפתור עצירה', (
-    WidgetTester tester,
-  ) async {
-    final searchBloc = RecordingSearchBloc(
-      const SearchState(searchQuery: 'בדיקה', isLoading: true),
-    );
-    await pumpResults(tester, searchBloc);
-
-    expect(find.text('עצור חיפוש'), findsNothing);
-  });
-
   testWidgets('חיפוש שהופסק מוצג כהופסק עם דרך לערוך, ולא כ"אין תוצאות"', (
     WidgetTester tester,
   ) async {

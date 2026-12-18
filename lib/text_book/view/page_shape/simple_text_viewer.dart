@@ -17,7 +17,11 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/cupertino.dart'
     show cupertinoTextSelectionHandleControls;
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform, visibleForTesting;
+    show
+        AsyncCallback,
+        defaultTargetPlatform,
+        TargetPlatform,
+        visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
 
@@ -39,7 +43,9 @@ import 'package:otzaria/tools/dictionary/widgets/laaz_commentary_subblock.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/services/target_line_links_service.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
@@ -50,6 +56,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/widgets/selection/item_selection_container.dart';
 import 'package:otzaria/widgets/selection/pen_selection_gestures.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
@@ -110,6 +117,7 @@ import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
 import 'package:otzaria/text_book/utils/inline_section_marks_loader.dart';
 import 'package:otzaria/text_book/utils/inline_section_markers.dart';
+import 'package:otzaria/text_book/utils/daf_heading_range.dart';
 import 'package:otzaria/text_book/utils/section_source_links.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart'
@@ -142,7 +150,7 @@ bool shouldHandlePageShapeNavigationKeyEvent(
   return event is KeyDownEvent || event is KeyRepeatEvent;
 }
 
-@visibleForTesting
+/// [payload] של `reader.selection_changed` בצורת הדף ובצורת הדף הקבועה.
 Map<String, dynamic> buildPageShapePluginSelectionPayload({
   required String selectedText,
   required String bookTitle,
@@ -595,7 +603,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   void _cancelPendingPreview() {
     _previewHoverTimer?.cancel();
     _previewHoverGeneration++;
+    _dafHeadingPreview.cancel();
   }
+
+  /// כותרת דף נפתרת לכל העמוד באופן אסינכרוני; רק התשובה האחרונה מוצגת/נפתחת.
+  final _dafHeadingPreview = LatestDafHeadingSource();
+  final _dafHeadingOpen = LatestDafHeadingSource();
 
   /// סמן-האות שחלונית התצוגה שלו פתוחה כעת (שורה + אינדקס בשורה) — מודגש בטקסט
   /// כדי לקשר ויזואלית בין הסמן לחלונית.
@@ -791,6 +804,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       activeIndex: lineIndex == _activeAnchorLine ? _activeAnchorIndex : null,
       notes: state.bookNotes.notesAt(lineIndex),
       note: note,
+      baseTitle: state.book.title,
     );
   }
 
@@ -811,6 +825,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   Future<void> _openAnchorTarget(Link link) {
+    _dafHeadingOpen.cancel();
     LinkPreviewOverlay.dismiss(window: _previewWindow);
     return openLinkTarget(link, widget.openBookCallback);
   }
@@ -854,16 +869,31 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   bool _handlePreviewTap(String url) {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return false;
-    final anchor = _anchorLinkFromUrl(url, state);
-    final link = _sectionSourceFromUrl(url, state) ?? anchor?.link;
+    final source = _sectionSourceFromUrl(url, state);
+    final link = source ?? _anchorLinkFromUrl(url, state)?.link;
     if (link == null) return false;
     _cancelPendingPreview();
-    _openAnchorTarget(link);
+    if (source == null) {
+      _openAnchorTarget(link);
+      return true;
+    }
+    final heading = sectionHeadingFromUrl(url, widget.content);
+    _dafHeadingOpen.resolve(source, heading, (link) {
+      if (_isCurrentSectionSource(url, heading)) _openAnchorTarget(link);
+    });
     return true;
   }
 
-  Link? _sectionSourceFromUrl(String url, TextBookLoaded state) {
-    if (!widget.isMainText || state.book.versionTitle != null) {
+  bool _isCurrentSectionSource(String url, String? heading) =>
+      mounted &&
+      TickerMode.getValuesNotifier(context).value.enabled &&
+      _sectionSourceFromUrl(url, context.read<TextBookBloc>().state) != null &&
+      sectionHeadingFromUrl(url, widget.content) == heading;
+
+  Link? _sectionSourceFromUrl(String url, TextBookState state) {
+    if (!widget.isMainText ||
+        state is! TextBookLoaded ||
+        state.book.versionTitle != null) {
       return null;
     }
     return sectionSourceLinkFromUrl(
@@ -946,6 +976,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           target: () => reportTarget,
           fontSize: reportFontSize,
         ),
+        contentScrolls: true,
         contentBuilder: (_) => InlineBookNotePreviewContent(
           content: note,
           removeNikud: state.removeNikud,
@@ -967,6 +998,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         context,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
+        contentScrolls: true,
         contentBuilder: (_) => PersonalNotesListView(
           notes: notes,
           maxHeight: 220,
@@ -982,23 +1014,31 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     final anchor = _anchorLinkFromUrl(url, state);
-    final link =
-        _sectionSourceFromUrl(url, state) ??
-        anchor?.link ??
-        inlineLinkFromPreviewUrl(url);
-    if (link == null) return;
-    LinkPreviewOverlay.show(
-      context,
-      link: link,
-      globalPosition: globalPosition,
-      hoverMode: hoverMode,
-      removeNikud: state.commentaryRemoveNikud,
-      removePunctuation: state.commentaryRemovePunctuation,
-      maxFontSize: widget.fontSize,
-      onOpen: () => _openAnchorTarget(link),
-      onDismissed: anchor == null ? null : () => _setActiveAnchor(null, null),
-    );
-    if (anchor != null) _setActiveAnchor(anchor.line, anchor.index);
+    void show(Link link) {
+      LinkPreviewOverlay.show(
+        context,
+        link: link,
+        globalPosition: globalPosition,
+        hoverMode: hoverMode,
+        removeNikud: state.commentaryRemoveNikud,
+        removePunctuation: state.commentaryRemovePunctuation,
+        maxFontSize: widget.fontSize,
+        onOpen: () => _openAnchorTarget(link),
+        onDismissed: anchor == null ? null : () => _setActiveAnchor(null, null),
+      );
+      if (anchor != null) _setActiveAnchor(anchor.line, anchor.index);
+    }
+
+    final source = _sectionSourceFromUrl(url, state);
+    if (source != null) {
+      final heading = sectionHeadingFromUrl(url, widget.content);
+      _dafHeadingPreview.resolve(source, heading, (link) {
+        if (_isCurrentSectionSource(url, heading)) show(link);
+      });
+      return;
+    }
+    final link = anchor?.link ?? inlineLinkFromPreviewUrl(url);
+    if (link != null) show(link);
   }
 
   void _handlePreviewHoverExit(String url) {
@@ -1440,6 +1480,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.tab, widget.tab) ||
         oldWidget.isMainText != widget.isMainText) {
+      _cancelPendingPreview();
+      _dafHeadingOpen.cancel();
       _copySelectionRevision++;
       _registerSelectionCopy();
     }
@@ -1498,8 +1540,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         newTab is TextBookTab &&
         (!sameSourceIdentity(oldTab.book, newTab.book) ||
             oldTab.book.versionTitle != newTab.book.versionTitle)) {
-      // ה-State עלול להישמר במעבר ספר — מטמון ה"מפרשים הנוספים" ממופה לפי
-      // שורה בלבד, ולכן חייב להתאפס כדי לא להחזיר מפרשים של הספר הקודם.
+      // רשימת המפרשים הנוספים מחריגה את הספר הנוכחי, גם אם יעד המקור זהה.
       _siblingController?.clear();
       _paragraphCommentatorsCache.dispose();
       _paragraphCommentatorsCache = ParagraphCommentatorsCache();
@@ -2221,7 +2262,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         : null;
     if (widget.isMainText) {
       _prefetchParagraphCommentators(state, index, endIndex: section?.end);
-      if (section != null) _prefetchParagraphCommentators(state, index);
     }
     List<AppContextMenuEntry> commentatorItems = [];
     if (!widget.isMainText && widget.bookTitle != null) {
@@ -2229,27 +2269,30 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     final sourceController = widget.isMainText ? _siblingController : null;
-    final sourceLink = sourceController?.sourceLinkForLine(
-      state.linksByLine,
-      index + 1,
+    Link? displayedSourceLink;
+    final sourceEntries = sourceController?.buildSourceEntries(
+      linksByLine: state.linksByLine,
+      lineIndex: index + 1,
+      lastLineIndex: section == null ? null : section.end + 1,
       queriedLinks: _paragraphCommentatorsCache.referenceLinks(
         state.book,
         index,
+        endIndex: section?.end,
       ),
-    );
-    Link? displayedSourceLink;
-    final sourceEntry = sourceController?.buildSourceEntry(
-      sourceLink: sourceLink,
-      pendingLinks: sourceLink == null
-          ? _paragraphCommentatorsCache.pendingReferenceLinks(
-              state.book,
-              index,
-            )
-          : null,
+      pendingLinks: _paragraphCommentatorsCache.pendingReferenceLinks(
+        state.book,
+        index,
+        endIndex: section?.end,
+      ),
       displayProfile: state.commentaryDisplayProfile,
       maxFontSize: widget.fontSize,
       onNavigate: (link) =>
           openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
+      onOpenAll: (link, commentators) => openLinkTarget(
+        link,
+        (tab) => widget.openBookCallback(tab),
+        commentators: [state.book.title, ...commentators],
+      ),
       onSourceResolved: (link) => displayedSourceLink = link,
     );
 
@@ -2426,23 +2469,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               canOpenLinksPane: canOpenLinksPane,
             ),
           ),
-          sourceEntries: [
-            ?sourceEntry,
-            ?sourceController?.buildEntry(
-              lineIndex: index,
-              sourceLink: sourceLink,
-              removeNikud: state.commentaryRemoveNikud,
-              removePunctuation: state.commentaryRemovePunctuation,
-              maxFontSize: widget.fontSize,
-              onNavigate: (link) =>
-                  openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
-              onOpenAll: (link, commentators) => openLinkTarget(
-                link,
-                (tab) => widget.openBookCallback(tab),
-                commentators: [state.book.title, ...commentators],
-              ),
-            ),
-          ],
+          sourceEntries: sourceEntries ?? const [],
           dictionaryEntries: buildReaderDictionaryEntries(
             context: context,
             selectedText: sourceText,
@@ -2542,6 +2569,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     entries.add(const AppContextMenuEntry.divider());
     final reportTargetBook = widget.reportBook ?? state.book;
+    final reportLinkTarget = _linkTargetReportAction(state, index);
     entries.addAll([
       // לעמודת ההערות אין שורת אייקונים, ולכן "העתק" שלה נשאר ברשימה.
       if (reportTargetBook.isOfficialLibraryBook)
@@ -2549,6 +2577,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           label: 'דווח על טעות בספר',
           icon: FluentIcons.error_circle_24_regular,
           onTap: () => _openErrorReportDialog(capturedText ?? ''),
+        ),
+      if (reportLinkTarget != null)
+        AppContextMenuEntry(
+          label: 'דווח על יעד הקישור',
+          icon: FluentIcons.error_circle_24_regular,
+          onTap: reportLinkTarget,
         ),
       const AppContextMenuEntry.divider(),
       if (widget.isBookNotesColumn) ...[
@@ -2656,6 +2690,31 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         : decorated;
   }
 
+  /// "דווח על יעד הקישור" בטור מפרש, כמו במפרשים של התצוגה הרגילה: הקישור
+  /// מהספר לשורה [index] בטור — אותו סינון שהטור מסתנכרן לפיו.
+  AsyncCallback? _linkTargetReportAction(TextBookLoaded state, int index) {
+    final title = widget.bookTitle;
+    if (widget.isMainText || widget.isBookNotesColumn || title == null) {
+      return null;
+    }
+    final line = index + 1;
+    final link = state.links
+        .where(
+          (link) =>
+              line >= link.index2 &&
+              line <= (link.index2End ?? link.index2) &&
+              LinkTypes.isDependentTextLink(link.connectionType) &&
+              utils.getTitleFromPath(link.path2) == title,
+        )
+        .firstOrNull;
+    if (link == null) return null;
+    return ContextMenuUtils.linkTargetReportAction(
+      context: context,
+      linkContext: linkTargetReportContextForText(state, link),
+      fontSize: widget.fontSize,
+    );
+  }
+
   /// תתי-התפריטים "מפרשים" ו"קישורים" של שורת המפרש שנלחצה — כמו בלחיצה ימנית
   /// על מפרש בחלונית הצד. נגזרים מספר המפרש עצמו, לא מקישורי הספר הראשי:
   /// [index] הוא שורה בתוך ספר המפרש, ו-`state.linksByLine` שייך לספר הראשי.
@@ -2739,7 +2798,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     return buildCommentatorsContextMenuChildren(
       sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
-      selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
       getActiveCommentators: () => selection.current,
       availableCommentators: paragraphCommentators(
         availableCommentators: state.availableCommentators,
@@ -3618,13 +3676,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     ReadingSegments? segments,
     bool continuous,
   ) {
-    final line = _buildLine(
-      index,
-      state,
-      context,
-      noteMap,
-      segments != null && index < segments.length ? segments[index] : null,
-      continuous,
+    final line = ItemSelectionContainer(
+      child: _buildLine(
+        index,
+        state,
+        context,
+        noteMap,
+        segments != null && index < segments.length ? segments[index] : null,
+        continuous,
+      ),
     );
     final bannerText = state.protection.bannerText;
     if (index == 0 && widget.isMainText && state.protection.hasBanner) {

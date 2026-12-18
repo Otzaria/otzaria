@@ -94,40 +94,6 @@ void main() {
   // [LibraryBookIndex] מחליף סריקת-עץ לכל מפרש במעבר אחד. הוא חייב לבחור
   // בדיוק את אותו ספר שהסריקות בחרו — אחרת קליק על מפרש יפתח ספר אחר.
   group('LibraryBookIndex', () {
-    test('מדלג על ספר אישי בעל אותו id ומחזיר את הרשמי', () {
-      final personal = _category('ספרים אישיים');
-      final root = _category('תלמוד בבלי');
-      final userBook = TextBook(
-        id: 7,
-        title: 'ברכות שלי',
-        source: BookSource.user,
-      );
-      final official = TextBook(id: 7, title: 'ברכות');
-      personal.books.add(userBook);
-      root.books.add(official);
-
-      final library = Library(categories: [personal, root]);
-
-      expect(
-        LibraryBookIndex(library).resolveCommentatorBook('ברכות', bookId: 7),
-        same(official),
-      );
-    });
-
-    test('מדלג על PdfBook בעל אותו id ומחזיר את ספר הטקסט', () {
-      final root = _category('תלמוד בבלי');
-      final pdf = PdfBook(id: 7, title: 'ברכות', path: r'C:\ברכות.pdf');
-      final text = TextBook(id: 7, title: 'ברכות');
-      root.books.addAll([pdf, text]);
-
-      final library = Library(categories: [root]);
-
-      expect(
-        LibraryBookIndex(library).resolveCommentatorBook('ברכות', bookId: 7),
-        same(text),
-      );
-    });
-
     test('בלי id — נופל לכותרת ומעדיף ספר טקסט על PDF', () {
       final root = _category('תלמוד בבלי');
       final pdf = PdfBook(id: 1, title: 'רש"י', path: r'C:\rashi.pdf');

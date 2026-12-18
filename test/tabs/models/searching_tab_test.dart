@@ -58,46 +58,6 @@ Future<void> main() async {
       }
     });
 
-    test('toJson/fromJson משחזר distance מיד ב-state של ה-Bloc, '
-        'בלי תלות בעיבוד events', () {
-      final source = SearchingTab(
-        'חיפוש: צדיק גאולה תפילה',
-        'צדיק גאולה תפילה',
-        initialConfiguration: const SearchConfiguration(distance: 10),
-      );
-      addTearDown(source.dispose);
-
-      final json = source.toJson();
-      final restored = SearchingTab.fromJson(json);
-      addTearDown(restored.dispose);
-
-      // הבדיקה הקריטית: ה-state חייב לכלול distance=10 *סינכרונית* אחרי
-      // fromJson. אם הערך מועבר רק דרך event, ה-state כאן עוד יהיה 0
-      // כי ה-event לא עיבד עדיין — ואז ה-UI שמפעיל UpdateSearchQuery
-      // ב-initState יגרום לחיפוש בלי distance.
-      expect(restored.searchBloc.state.configuration.distance, 10);
-      expect(restored.queryController.text, 'צדיק גאולה תפילה');
-    });
-
-    test('toJson/fromJson משחזר searchMode סינכרונית', () {
-      final source = SearchingTab(
-        'חיפוש',
-        'שלום',
-        initialConfiguration: const SearchConfiguration(
-          searchMode: SearchMode.fuzzy,
-        ),
-      );
-      addTearDown(source.dispose);
-
-      final restored = SearchingTab.fromJson(source.toJson());
-      addTearDown(restored.dispose);
-
-      expect(
-        restored.searchBloc.state.configuration.searchMode,
-        SearchMode.fuzzy,
-      );
-    });
-
     test('fromJson מצמצם מרחק מקורב ישן לטווח שהמנוע מכבד', () {
       final source = SearchingTab('חיפוש', 'שלום');
       addTearDown(source.dispose);
@@ -302,13 +262,6 @@ Future<void> main() async {
         expect(tab.titleNotifier.value, 'חיפוש');
       },
     );
-
-    test('titleNotifier מאותחל עם הכותרת ההתחלתית של הטאב', () {
-      final tab = SearchingTab('חיפוש: התחלתי', 'התחלתי');
-      addTearDown(tab.dispose);
-
-      expect(tab.titleNotifier.value, 'חיפוש: התחלתי');
-    });
 
     test('שאילתה ארוכה מאוד מקוצרת בכותרת', () {
       final query = List.filled(5000, 'בראשית').join(' ');

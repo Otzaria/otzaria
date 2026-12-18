@@ -70,7 +70,6 @@ class SettingsState extends Equatable {
   /// מיקום בלוק התוצאות ממקור חיצוני (תוסף) במסך החיפוש: true — קודמות
   /// (בראש הרשימה והעץ), false — מאוחרות (בסופם; ברירת המחדל).
   final bool externalResultsFirst;
-  final bool showPersonalNotesInSearch;
   final double commentaryPaneWidth;
   final String copyWithHeaders;
   final String copyHeaderFormat;
@@ -184,7 +183,6 @@ class SettingsState extends Equatable {
     required this.sidebarWidth,
     required this.facetFilteringWidth,
     required this.externalResultsFirst,
-    this.showPersonalNotesInSearch = true,
     required this.commentaryPaneWidth,
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
@@ -258,7 +256,6 @@ class SettingsState extends Equatable {
       sidebarWidth: 300,
       facetFilteringWidth: 235,
       externalResultsFirst: false,
-      showPersonalNotesInSearch: true,
       commentaryPaneWidth: LayoutConstraints.commentaryPaneDefaultWidth,
 
       copyWithHeaders: 'none',
@@ -311,7 +308,6 @@ class SettingsState extends Equatable {
     double? sidebarWidth,
     double? facetFilteringWidth,
     bool? externalResultsFirst,
-    bool? showPersonalNotesInSearch,
     double? commentaryPaneWidth,
     String? copyWithHeaders,
     String? copyHeaderFormat,
@@ -404,8 +400,6 @@ class SettingsState extends Equatable {
       sidebarWidth: sidebarWidth ?? this.sidebarWidth,
       facetFilteringWidth: facetFilteringWidth ?? this.facetFilteringWidth,
       externalResultsFirst: externalResultsFirst ?? this.externalResultsFirst,
-      showPersonalNotesInSearch:
-          showPersonalNotesInSearch ?? this.showPersonalNotesInSearch,
       commentaryPaneWidth: commentaryPaneWidth ?? this.commentaryPaneWidth,
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
@@ -510,7 +504,6 @@ class SettingsState extends Equatable {
     sidebarWidth,
     facetFilteringWidth,
     externalResultsFirst,
-    showPersonalNotesInSearch,
     commentaryPaneWidth,
     copyWithHeaders,
     copyHeaderFormat,

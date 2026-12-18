@@ -169,6 +169,8 @@ TextBookTab buildPreviewTextTab({
   final tab = TextBookTab(
     book: book,
     index: targetIndex ?? 0,
+    // התצוגה המקדימה תמיד רציפה.
+    showFixedPageView: false,
     searchText: hasTarget ? (searchText ?? '') : '',
     searchOptions: hasTarget ? searchOptions : const {},
     alternativeWords: hasTarget ? alternativeWords : const {},

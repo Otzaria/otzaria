@@ -23,6 +23,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/info/personal_folders_info.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -172,6 +173,20 @@ class IndexingRepository {
   bool get isPaused => _paused;
   bool get isEconomyIndexing => _tantivyDataProvider.isEconomyIndexing;
 
+  /// מצב הלחצן: בחירה מפורשת מוצגת מיד, גם לפני שהמנוע מוחלף בגבול הספר
+  /// הבא ([_applyResourcePolicy]); "אוטומטי" מציג את מצב המנוע.
+  bool get requestsEconomyIndexing => switch (_resourceMode) {
+    IndexingResourceMode.economy => true,
+    IndexingResourceMode.normal => false,
+    IndexingResourceMode.automatic => isEconomyIndexing,
+  };
+
+  IndexingResourceMode get _resourceMode => IndexingResourceMode.fromStorage(
+    Settings.isInitialized
+        ? Settings.getValue<String>(SettingsRepository.keyIndexingResourceMode)
+        : null,
+  );
+
   /// משהה את לולאת האינדוקס לפני הספר הבא; הספר שבעיבוד מסתיים כרגיל, ושאר
   /// ספרי אצוות הספרייה שבעיבוד ינוסו שוב בהמשך.
   void pauseIndexing() {
@@ -212,13 +227,7 @@ class IndexingRepository {
   ]) async {
     final resources = _resources;
     if (resources == null) return;
-    final mode = IndexingResourceMode.fromStorage(
-      Settings.isInitialized
-          ? Settings.getValue<String>(
-              SettingsRepository.keyIndexingResourceMode,
-            )
-          : null,
-    );
+    final mode = _resourceMode;
     final economy = resources.useEconomy(mode);
     if (_tantivyDataProvider.isEconomyIndexing != economy) {
       await _tantivyDataProvider.setEconomyIndexing(economy);
@@ -568,20 +577,23 @@ class IndexingRepository {
     final diagnostics = IndexingRunDiagnosticsCollector();
     _runStarted();
     try {
-      final result = await _runIndexing(
-        library,
-        diagnostics: diagnostics,
-        cancellationGeneration: cancellationGeneration,
-        books: books,
-        changedBooks: changedBooks,
-        check: check,
-        includePdfBooks: includePdfBooks,
-        onScanProgress: onScanProgress,
-        onWorkListReady: onWorkListReady,
-        onPdfProgress: onPdfProgress,
-        onActualIndexingStarted: onActualIndexingStarted,
-        onProgress: onProgress,
-        onFinalizing: onFinalizing,
+      final result = await NativeIncidentContext.track(
+        IncidentActivity.indexing,
+        () => _runIndexing(
+          library,
+          diagnostics: diagnostics,
+          cancellationGeneration: cancellationGeneration,
+          books: books,
+          changedBooks: changedBooks,
+          check: check,
+          includePdfBooks: includePdfBooks,
+          onScanProgress: onScanProgress,
+          onWorkListReady: onWorkListReady,
+          onPdfProgress: onPdfProgress,
+          onActualIndexingStarted: onActualIndexingStarted,
+          onProgress: onProgress,
+          onFinalizing: onFinalizing,
+        ),
       );
       return result.cancelled
           ? IndexingRunResult.cancelled(

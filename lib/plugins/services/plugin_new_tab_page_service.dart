@@ -36,6 +36,7 @@ class PluginNewTabPageService {
   Future<bool> request(
     String pluginId,
     PluginRegistryRepository repository, {
+    bool? newTab,
     required void Function(String ownerId) onConflict,
   }) => _serialize(() async {
     if (!await _authorized(pluginId, repository)) return false;
@@ -53,6 +54,7 @@ class PluginNewTabPageService {
       repository,
       allowPreviouslyDenied: false,
       expectedOwner: owner,
+      newTab: newTab,
     );
     if (granted) return true;
     final currentOwner = await ownerId(repository);
@@ -112,12 +114,14 @@ class PluginNewTabPageService {
     PluginRegistryRepository repository, {
     bool allowPreviouslyDenied = true,
     required String? expectedOwner,
+    bool? newTab,
   }) async {
     if (!await _authorized(pluginId, repository)) return false;
     return repository.grantNewTabPage(
       pluginId,
       allowPreviouslyDenied: allowPreviouslyDenied,
       expectedOwner: expectedOwner,
+      newTab: newTab,
       onGranted: () {
         if (_registry.activePluginId == pluginId) return;
         _registry.selectOwner(pluginId);

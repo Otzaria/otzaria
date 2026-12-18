@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:otzaria/core/local_source_client.dart';
+import 'package:otzaria/library_update/services/update_error_log.dart';
 
 import 'library_changes_store.dart';
 
@@ -68,24 +69,28 @@ class LibraryChangesFetcher {
 
   /// מנסה להוריד כל תג שבתור ומחזיר כמה נשמרו. לעולם אינו זורק.
   Future<int> fetchQueued() {
-    final next = _fetches.then((_) => _fetchQueued());
+    final next = _fetches.then((_) => _fetchQueued(_clientFactory));
     _fetches = next.then<void>((_) {}, onError: (_) {});
     return next;
   }
 
-  Future<int> _fetchQueued() async {
+  /// כמו [fetchQueued] דרך מקור אחר (הכונן), בלי להמתין להורדה מהרשת שרצה.
+  Future<int> fetchQueuedThrough(http.Client Function() clientFactory) =>
+      _fetchQueued(clientFactory);
+
+  Future<int> _fetchQueued(http.Client Function() clientFactory) async {
     final Map<String, DateTime> queue;
     try {
       queue = await store.readFetchQueue();
-    } catch (e) {
-      debugPrint('[LibraryChanges] queue read failed: $e');
+    } catch (e, st) {
+      logUpdateIssue('Library changes: queue read failed', e, st);
       return 0;
     }
     if (queue.isEmpty) return 0;
     final initialTags = queue.keys.toSet();
     final now = _now();
     var saved = 0;
-    final client = _clientFactory();
+    final client = clientFactory();
     try {
       for (final tag in queue.keys.toList()) {
         if (now.difference(queue[tag]!) > giveUpAfter) {
@@ -97,7 +102,9 @@ class LibraryChangesFetcher {
             queue.remove(tag);
             continue;
           }
-          final response = await client.get(assetUrl(tag)).timeout(timeout);
+          final response = await client
+              .get(assetUrl(tag))
+              .timeout(callerTimeout(client, timeout));
           if (response.statusCode != 200) continue;
           final bytes = response.bodyBytes;
           if (bytes.length > _maxAssetBytes) {
@@ -110,8 +117,10 @@ class LibraryChangesFetcher {
             saved++;
           }
           queue.remove(tag);
-        } catch (e) {
-          debugPrint('[LibraryChanges] $tag failed: $e');
+        } catch (e, st) {
+          logUpdateIssue('Library changes: $tag failed', e, st);
+          // כונן שנכשל או נתקע לא יתאושש בתג הבא, ותקיעה לכל תג תעכב את השחרור.
+          if (isLocalSourceClient(client)) break;
         }
       }
     } finally {
@@ -126,8 +135,8 @@ class LibraryChangesFetcher {
         }
         await store.writeFetchQueue(current);
       });
-    } catch (e) {
-      debugPrint('[LibraryChanges] queue write failed: $e');
+    } catch (e, st) {
+      logUpdateIssue('Library changes: queue write failed', e, st);
     }
     return saved;
   }

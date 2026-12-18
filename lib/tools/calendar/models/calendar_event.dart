@@ -79,6 +79,9 @@ int compareCalendarEventsChronologically(CustomEvent a, CustomEvent b) {
 
 class CustomEvent extends Equatable {
   final String id; // מזהה ייחודי
+
+  /// היקף רשומת הפרסום של אירוע תוסף, כחלק ממפתח הרשומה במסד.
+  final String? pluginScope;
   final String title;
   final String description;
   final DateTime createdAt;
@@ -264,6 +267,7 @@ class CustomEvent extends Equatable {
 
   const CustomEvent({
     required this.id,
+    this.pluginScope,
     required this.title,
     required this.description,
     required this.createdAt,
@@ -316,6 +320,7 @@ class CustomEvent extends Equatable {
   }) {
     return CustomEvent(
       id: id ?? this.id,
+      pluginScope: pluginScope,
       title: title ?? this.title,
       description: description ?? this.description,
       createdAt: createdAt ?? this.createdAt,
@@ -488,6 +493,7 @@ class CustomEvent extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    pluginScope,
     title,
     description,
     createdAt,

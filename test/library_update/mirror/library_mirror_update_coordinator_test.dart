@@ -11,40 +11,25 @@ import 'package:otzaria/library_update/mirror/library_mirror_update_coordinator.
 import 'package:otzaria/library_update/mirror/library_mirror_update_results_log.dart';
 import 'package:otzaria/library_update/repository/library_update_source.dart';
 import 'package:otzaria/library_update/repository/library_update_repository.dart';
+import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
-class _FakeService implements LibraryUpdateService {
-  _FakeService(this.plan, {this.checkGate});
+import '../../support/fake_library_update_service.dart';
 
-  final LibraryUpdatePlan plan;
-  final Completer<void>? checkGate;
-
+/// נלווים שהכונן לא נקרא בהם: אין שינוי, ויש אזהרה.
+class _UnreadableCompanions extends CompanionAssetsService {
   @override
-  Future<LibraryUpdatePlan> checkForUpdate({
-    required bool allowPrerelease,
+  Future<bool> verifyAndUpdate({
+    CompanionAssetStatusCallback? onStatus,
+    void Function(int received, int? total)? onDownloadProgress,
+    bool Function()? isCancelled,
+    String? libraryReleaseTag,
+    void Function()? onSourceUnreadable,
   }) async {
-    await checkGate?.future;
-    return plan;
+    onSourceUnreadable?.call();
+    return false;
   }
-
-  @override
-  Future<LibraryDeltaApplyResult> applyDeltaPlan(
-    LibraryUpdatePlan plan, {
-    LibraryUpdateProgressCallback? onProgress,
-    bool Function()? isCancelled,
-  }) async => const LibraryDeltaApplyResult(changedBookIds: {1});
-
-  @override
-  Future<void> applyFullDownload(
-    LibraryUpdatePlan plan, {
-    LibraryUpdateProgressCallback? onProgress,
-    FullDbReplacedCallback? onDbReplaced,
-    bool Function()? isCancelled,
-  }) async {}
-
-  @override
-  Future<bool> hasResumableDownload(LibraryUpdatePlan plan) async => false;
 }
 
 final _mirror = LibraryMirror.parse('mirror-root', {
@@ -91,13 +76,15 @@ void main() {
 
   LibraryMirrorUpdateCoordinator build({
     required LibraryUpdateService mirrorService,
+    CompanionAssetsService? companions,
+    Future<void>? Function()? pendingSourceReads,
     LibraryUpdateService? network,
     Future<LibraryMirror> Function(String)? openMirror,
     Future<bool> Function(String)? confirm,
     Future<bool> Function()? whenLibraryReady,
   }) {
     bloc = LibraryUpdateBloc(
-      repository: network ?? _FakeService(nonePlan),
+      repository: network ?? FakeLibraryUpdateService(nonePlan),
       isOfflineMode: () => false,
       areUpdatesEnabled: () => true,
       allowPrerelease: () => false,
@@ -105,6 +92,8 @@ void main() {
       isSourceReachable: () async => true,
       mirrorSource: (_) => LibraryUpdateSource(
         library: mirrorService,
+        companions: companions,
+        pendingSourceReads: pendingSourceReads,
         fromNetwork: false,
       ),
     );
@@ -143,9 +132,27 @@ void main() {
 
   const action = UpdateLibraryFromMirrorAction(r'E:\u', requestId: 'req1');
 
+  test('completion in the app does not release a pending drive read', () async {
+    final read = Completer<void>();
+    final c = build(
+      mirrorService: FakeLibraryUpdateService(nonePlan),
+      companions: _UnreadableCompanions(),
+      pendingSourceReads: () => read.isCompleted ? null : read.future,
+    );
+    final completed = bloc.stream.firstWhere(
+      (state) => state.status == LibraryUpdateStatus.completed,
+    );
+    expect(await c.handle(action), isTrue);
+    expect((await completed).sourceReleased, isFalse);
+    expect(outcomes(await lines(1)), ['started']);
+
+    read.complete();
+    expect(outcomes(await lines(2)), ['started', 'up_to_date']);
+  });
+
   test('פתיחת מראה נכשלה: failed והודעה למשתמש', () async {
     final c = build(
-      mirrorService: _FakeService(nonePlan),
+      mirrorService: FakeLibraryUpdateService(nonePlan),
       openMirror: (_) async => throw const LibraryMirrorException('אין אינדקס'),
     );
     expect(await c.handle(action), isFalse);
@@ -161,7 +168,7 @@ void main() {
   test('המשתמש סירב: declined בלי לפתוח את המראה', () async {
     var opened = false;
     final c = build(
-      mirrorService: _FakeService(nonePlan),
+      mirrorService: FakeLibraryUpdateService(nonePlan),
       confirm: (path) async {
         expect(path, action.mirrorPath);
         return false;
@@ -182,7 +189,7 @@ void main() {
 
   test('אין ספרייה מותקנת: failed עם הודעת "נדרשת ספרייה"', () async {
     final c = build(
-      mirrorService: _FakeService(nonePlan),
+      mirrorService: FakeLibraryUpdateService(nonePlan),
       whenLibraryReady: () async => false,
     );
     expect(await c.handle(action), isFalse);
@@ -196,8 +203,8 @@ void main() {
   test('עדכון אחר שהמשתמש התחיל פועל: busy', () async {
     final gate = Completer<void>();
     final c = build(
-      mirrorService: _FakeService(nonePlan),
-      network: _FakeService(nonePlan, checkGate: gate),
+      mirrorService: FakeLibraryUpdateService(nonePlan),
+      network: FakeLibraryUpdateService(nonePlan, checkGate: gate),
     );
     bloc.add(const StartLibraryUpdate());
     await bloc.stream.firstWhere(
@@ -214,7 +221,7 @@ void main() {
   });
 
   test('אין עדכון: started ואז up_to_date', () async {
-    final c = build(mirrorService: _FakeService(nonePlan));
+    final c = build(mirrorService: FakeLibraryUpdateService(nonePlan));
     expect(await c.handle(action), isTrue);
 
     final l = await lines(2);
@@ -223,8 +230,25 @@ void main() {
     expect(l.every((e) => e['request'] == 'req1'), isTrue);
   });
 
+  test('אין עדכון ונלווים שלא נקראו: up_to_date עם האזהרה בהודעה', () async {
+    final c = build(
+      mirrorService: FakeLibraryUpdateService(nonePlan),
+      companions: _UnreadableCompanions(),
+    );
+    expect(await c.handle(action), isTrue);
+
+    final l = (await lines(3)).where((e) => e['final'] == true).single;
+    expect(l['outcome'], 'up_to_date');
+    expect(
+      l['message'],
+      LibraryMessages.mirrorCompanionsUnreadable(
+        LibraryMessages.libraryUpToDate,
+      ),
+    );
+  });
+
   test('עדכון הוחל: started ואז completed', () async {
-    final c = build(mirrorService: _FakeService(deltaPlan));
+    final c = build(mirrorService: FakeLibraryUpdateService(deltaPlan));
     expect(await c.handle(action), isTrue);
 
     final l = await lines(2);
@@ -249,7 +273,7 @@ void main() {
   });
 
   test('אין source_released כשהריצה לא דיווחה על שחרור', () async {
-    final c = build(mirrorService: _FakeService(deltaPlan));
+    final c = build(mirrorService: FakeLibraryUpdateService(deltaPlan));
     expect(await c.handle(action), isTrue);
 
     final l = await lines(2);
@@ -274,7 +298,7 @@ void main() {
   });
 
   test('הורדה מלאה וסירוב: waiting_for_user ואז declined', () async {
-    final c = build(mirrorService: _FakeService(fullPlan));
+    final c = build(mirrorService: FakeLibraryUpdateService(fullPlan));
     expect(await c.handle(action), isTrue);
 
     var l = await lines(2);
@@ -289,8 +313,8 @@ void main() {
 
   test('ריצת רשת חדשה בזמן המתנה למשתמש: superseded', () async {
     final c = build(
-      mirrorService: _FakeService(fullPlan),
-      network: _FakeService(nonePlan),
+      mirrorService: FakeLibraryUpdateService(fullPlan),
+      network: FakeLibraryUpdateService(nonePlan),
     );
     expect(await c.handle(action), isTrue);
     await lines(2);
@@ -364,7 +388,7 @@ void main() {
 }
 
 /// הצעדים הראשונים הוחלו בלי אימות, והאימות של הצעד האחרון נכשל.
-class _UnverifiedChainFailureService extends _FakeService {
+class _UnverifiedChainFailureService extends FakeLibraryUpdateService {
   _UnverifiedChainFailureService(super.plan);
 
   @override
@@ -385,7 +409,7 @@ class _UnverifiedChainFailureService extends _FakeService {
   }
 }
 
-class _ThrowingService extends _FakeService {
+class _ThrowingService extends FakeLibraryUpdateService {
   _ThrowingService(super.plan);
 
   @override
@@ -394,7 +418,7 @@ class _ThrowingService extends _FakeService {
 }
 
 /// מדווח שחרור מקור פעמיים באמצע ההחלה, ומסיים רק כש-[finish] מושלם.
-class _ReleasingService extends _FakeService {
+class _ReleasingService extends FakeLibraryUpdateService {
   _ReleasingService(super.plan, this.finish);
 
   final Future<void> finish;
@@ -424,7 +448,7 @@ class _ReleasingService extends _FakeService {
 }
 
 /// מדווח שחרור ואז נכשל בסטיית תוכן, כך שה-BLoC מציע הורדה מלאה.
-class _ReleaseThenDriftService extends _FakeService {
+class _ReleaseThenDriftService extends FakeLibraryUpdateService {
   _ReleaseThenDriftService(super.plan);
 
   @override

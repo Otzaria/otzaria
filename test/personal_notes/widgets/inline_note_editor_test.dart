@@ -9,6 +9,7 @@ import 'package:otzaria/personal_notes/widgets/inline_note_editor.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 
 void main() {
@@ -207,22 +208,35 @@ void main() {
   ) async {
     // רגרסיה: ה-post-frame הראשון יורה לפני שהפאנל סיים להיפתח, ולפעמים
     // ה-FocusNode עוד לא נמצא בעץ הפוקוס. הריטריי אחרי 350ms תופס מקרה זה.
+    // הפוקוס חסום בזמן ה-post-frame הראשון, כך שרק הריטריי יכול לתפוס אותו.
+    final excluded = ValueNotifier<bool>(true);
+    addTearDown(excluded.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: InlineNoteEditor(
-            bookId: 'ספר מבחן',
-            draftLineNumber: 2,
-            linkableNotes: const [],
-            onSave: (_) {},
-            onCancel: () {},
+          body: ValueListenableBuilder<bool>(
+            valueListenable: excluded,
+            builder: (context, value, child) =>
+                ExcludeFocus(excluding: value, child: child!),
+            child: InlineNoteEditor(
+              bookId: 'ספר מבחן',
+              draftLineNumber: 2,
+              linkableNotes: const [],
+              onSave: (_) {},
+              onCancel: () {},
+            ),
           ),
         ),
       ),
     );
 
-    // לפני שהריטריי ירה
+    // לפני שהריטריי ירה: הבקשה הראשונה נכשלה ואין פוקוס על העורך
     await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      isNot('InlineNoteEditor'),
+    );
+    excluded.value = false;
     // אחרי שהריטריי ירה
     await tester.pump(const Duration(milliseconds: 400));
 

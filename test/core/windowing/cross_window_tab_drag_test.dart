@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart' as services;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -20,6 +21,7 @@ import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/navigation/view/reading_tab_strip.dart';
 import 'package:otzaria/plugins/repository/plugin_correction_draft_repository.dart';
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
@@ -51,6 +53,7 @@ void main() {
   late _FakeRunner runner;
   late _RecordingTabsBloc tabsBloc;
   late CrossWindowTabDrag drag;
+  late Object session;
 
   setUp(() {
     RunnerWindowChannel.debugSupportedOverride = true;
@@ -77,6 +80,107 @@ void main() {
 
   OpenedTab firstTab() => tabsBloc.state.tabs.first;
 
+  Future<TestGesture> startStripDrag(
+    WidgetTester tester,
+    void Function(OpenedTab, int) onReorder,
+  ) async {
+    runner.cursorTarget = (slot: 1, isSelf: true, isShellTray: false);
+    const colors = DragPreviewColors(
+      tab: Color(0xFF202020),
+      border: Color(0xFF404040),
+      text: Color(0xFFF0F0F0),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 200,
+              height: 40,
+              child: ReadingTabStrip(
+                tabs: tabsBloc.state.tabs,
+                widths: const [100, 100],
+                stripColor: colors.tab,
+                tabBuilder: (tab, _, width) => SizedBox(
+                  width: width,
+                  child: Center(child: Text(tab.title)),
+                ),
+                onReorder: onReorder,
+                onDragStarted: (tab, cancel, session) => drag.begin(
+                  tab,
+                  colors,
+                  tabsBloc: tabsBloc,
+                  cancelDrag: cancel,
+                  session: session,
+                ),
+                onTearOutChanged: drag.setPointerLeftStrip,
+                onDragFinishedAnywhere: drag.end,
+                onDroppedOutside: (tab, session) => unawaited(
+                  drag.handleDroppedOutside(tab, tabsBloc, session),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text(firstTab().title)),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveTo(const Offset(175, 20));
+    await tester.pump(const Duration(milliseconds: 480));
+    return gesture;
+  }
+
+  testWidgets('יציאה קצרה מחלון Windows נשארת סידור מקומי', (tester) async {
+    int? movedTo;
+    final gesture = await startStripDrag(tester, (_, index) => movedTo = index);
+
+    // הכותרת צמודה לקצה העליון של החלון. חריגה של פיקסל אחד יוצאת מה-HWND.
+    runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+    await gesture.moveTo(const Offset(175, -1));
+    await tester.pump(const Duration(milliseconds: 60));
+
+    expect(runner.systemDragCalls, 0);
+    await gesture.up();
+    await tester.pump();
+    expect(movedTo, 1);
+    expect(runner.outsideStripChanges, isEmpty);
+    expect(runner.freezeCalls, 0);
+    expect(runner.openWindowCalls, 0);
+  });
+
+  testWidgets('חזרה לרצועה מאפסת את האישור וביטול מסתיר את המוק', (
+    tester,
+  ) async {
+    final gesture = await startStripDrag(tester, (_, _) {});
+    await gesture.moveTo(const Offset(175, 80));
+    await tester.pump(kTabTearOutDelay);
+    expect(runner.outsideStripChanges, [true]);
+
+    await gesture.moveTo(const Offset(175, 20));
+    await tester.pump();
+    expect(runner.outsideStripChanges, [true, false]);
+
+    await gesture.moveTo(const Offset(175, 80));
+    const remaining = Duration(milliseconds: 40);
+    await tester.pump(kTabTearOutDelay - remaining);
+    expect(runner.outsideStripChanges, [true, false]);
+    await tester.pump(remaining);
+    expect(runner.outsideStripChanges, [true, false, true]);
+
+    runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+    await gesture.cancel();
+    await tester.pump();
+    expect(runner.outsideStripChanges, [true, false, true, false]);
+    expect(runner.systemDragCalls, 0);
+    expect(runner.freezeCalls, 0);
+    expect(runner.openWindowCalls, 0);
+  });
+
   /// תמונה אטומה קטנה — `_sendSnapshot` דוחה צילום שקוף.
   Future<ui.Image> opaqueImage() {
     final completer = Completer<ui.Image>();
@@ -98,7 +202,7 @@ void main() {
         targetWidth: 1100,
         targetHeight: 760,
       ),
-      1,
+      session,
     );
     // השליחה אסינכרונית, ו-`_snapshotSent` נדלק רק בסופה.
     await Future<void>.delayed(const Duration(milliseconds: 40));
@@ -107,12 +211,15 @@ void main() {
   test('שחרור מעל החלון עצמו אינו עושה דבר', () async {
     // ⚠️ שחרור בתוך החלון שלא פגע ביעד הפלה. בלי התנאי הזה כל גרירה
     // שהתפספסה הייתה פותחת חלון.
+    final source = _FakePeer(1, accept: true)..register();
+    addTearDown(source.dispose);
     runner.cursorTarget = (slot: 1, isSelf: true, isShellTray: false);
 
     await drag.handleDroppedOutside(firstTab(), tabsBloc);
 
     expect(tabsBloc.events, isEmpty);
     expect(runner.openWindowCalls, 0);
+    expect(source.receivedTabs, 0);
   });
 
   test('שחרור מעל שורת המשימות מבוטל ואינו פותח חלון', () async {
@@ -153,6 +260,15 @@ void main() {
       // ⚠️ `onDragFinishedAnywhere` נורה **לפני** השחרור, ולכן בשלב הזה
       // עוד לא ידוע אם ייפתח חלון. הסתרה מיידית השאירה את המסך ריק בדיוק
       // בפרק הזמן שבו המשתמש מחכה לראות תוצאה.
+      session = drag.begin(
+        firstTab(),
+        const DragPreviewColors(
+          tab: Color(0xFF202020),
+          border: Color(0xFF404040),
+          text: Color(0xFFF0F0F0),
+        ),
+      );
+      drag.setPointerLeftStrip(true, session);
       drag.end();
       await Future<void>.delayed(Duration.zero);
 
@@ -259,12 +375,13 @@ void main() {
     /// מתחיל גרירה כמו שהרצועה עושה, ומחזיר האם הגרירה בוטלה.
     bool Function() startDrag(OpenedTab tab) {
       var cancelled = false;
-      drag.begin(
+      session = drag.begin(
         tab,
         colors,
         tabsBloc: tabsBloc,
         cancelDrag: () => cancelled = true,
       );
+      drag.setPointerLeftStrip(true, session);
       return () => cancelled;
     }
 
@@ -443,6 +560,10 @@ void main() {
     });
 
     test('שחרור חזרה מעל חלון המקור מבוטל', () async {
+      // חלון המקור הוא עצמו חלון חי בתהליך: בלי הביטול הכרטיסיה הייתה
+      // נשלחת אליו ומוסרת.
+      final source = _FakePeer(1, accept: true)..register();
+      addTearDown(source.dispose);
       runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
       runner.systemDragTarget = (slot: 1, isSelf: true, isShellTray: false);
 
@@ -450,6 +571,7 @@ void main() {
       await settleUntil(() => runner.endCalls == 1);
 
       expect(runner.openWindowCalls, 0);
+      expect(source.receivedTabs, 0);
       expect(tabsBloc.events, isEmpty);
       expect(runner.endCalls, 1);
     });
@@ -502,6 +624,8 @@ void main() {
     });
 
     test('שחרור OLE מעל חלון המקור מבוטל', () async {
+      final source = _FakePeer(1, accept: true)..register();
+      addTearDown(source.dispose);
       runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
       runner.systemDragTarget = (slot: 1, isSelf: true, isShellTray: false);
       runner.systemDragExtra = const {'moveLoop': false};
@@ -510,6 +634,7 @@ void main() {
       await settleUntil(() => runner.endCalls == 1);
 
       expect(runner.openWindowCalls, 0);
+      expect(source.receivedTabs, 0);
       expect(tabsBloc.events, isEmpty);
     });
 
@@ -578,13 +703,13 @@ void main() {
       runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
       runner.cursorGate = gate;
 
-      drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
+      session = drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(runner.cursorQueries, greaterThan(0));
 
       drag.end();
       runner.cursorTarget = (slot: 1, isSelf: true, isShellTray: false);
-      drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
+      session = drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
       gate.complete();
       await Future<void>.delayed(const Duration(milliseconds: 40));
 
@@ -610,7 +735,7 @@ void main() {
       // 3. `snapped` גובר על היעד שתחת הסמן — כלומר שחרור מעל חלון
       //    אוצריא אחר פתח חלון **חדש** במקום להעביר אליו.
       runner.cursorTarget = (slot: 1, isSelf: true, isShellTray: false);
-      drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
+      session = drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
 
       drag.applySnapshot(
         TabWindowPreview(
@@ -618,7 +743,7 @@ void main() {
           targetWidth: 1100,
           targetHeight: 760,
         ),
-        1,
+        session,
       );
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
@@ -631,14 +756,20 @@ void main() {
       final gate = Completer<void>();
       runner.systemDragGate = gate;
 
-      drag.begin(firstTab(), colors, tabsBloc: tabsBloc, cancelDrag: () {});
+      session = drag.begin(
+        firstTab(),
+        colors,
+        tabsBloc: tabsBloc,
+        cancelDrag: () {},
+      );
+      drag.setPointerLeftStrip(true, session);
       drag.applySnapshot(
         TabWindowPreview(
           image: await opaqueImage(),
           targetWidth: 1100,
           targetHeight: 760,
         ),
-        1,
+        session,
       );
       await Future<void>.delayed(const Duration(milliseconds: 260));
       gate.complete();
@@ -661,7 +792,13 @@ void main() {
       final gate = Completer<void>();
       runner.systemDragGate = gate;
 
-      drag.begin(firstTab(), colors, tabsBloc: tabsBloc, cancelDrag: () {});
+      session = drag.begin(
+        firstTab(),
+        colors,
+        tabsBloc: tabsBloc,
+        cancelDrag: () {},
+      );
+      drag.setPointerLeftStrip(true, session);
       // שתי פעימות בחוץ, בלי מוק: המסירה ממתינה.
       await Future<void>.delayed(const Duration(milliseconds: 140));
       expect(
@@ -676,7 +813,7 @@ void main() {
           targetWidth: 1100,
           targetHeight: 760,
         ),
-        1,
+        session,
       );
       await Future<void>.delayed(const Duration(milliseconds: 160));
 
@@ -700,7 +837,13 @@ void main() {
         final gate = Completer<void>();
         runner.systemDragGate = gate;
 
-        drag.begin(firstTab(), colors, tabsBloc: tabsBloc, cancelDrag: () {});
+        session = drag.begin(
+          firstTab(),
+          colors,
+          tabsBloc: tabsBloc,
+          cancelDrag: () {},
+        );
+        drag.setPointerLeftStrip(true, session);
         await _waitAtLeastUntil(
           const Duration(milliseconds: 620),
           () => runner.systemDragCalls == 1,
@@ -719,14 +862,20 @@ void main() {
       final gate = Completer<void>();
       runner.systemDragGate = gate;
 
-      drag.begin(firstTab(), colors, tabsBloc: tabsBloc, cancelDrag: () {});
+      session = drag.begin(
+        firstTab(),
+        colors,
+        tabsBloc: tabsBloc,
+        cancelDrag: () {},
+      );
+      drag.setPointerLeftStrip(true, session);
       drag.applySnapshot(
         TabWindowPreview(
           image: await opaqueImage(),
           targetWidth: 1100,
           targetHeight: 760,
         ),
-        1,
+        session,
       );
       await Future<void>.delayed(const Duration(milliseconds: 150));
 
@@ -742,22 +891,46 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 60));
     });
 
-    test('מוק מגרירה קודמת נדחה אחרי שגרירה חדשה התחילה', () async {
-      drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
-      drag.end();
-      drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
+    test('עדכונים מגרירה קודמת נדחים כשהמקור התחלף', () async {
+      runner.cursorTarget = (slot: 1, isSelf: true, isShellTray: false);
+      final previous = drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
+      drag.end(previous);
+      session = drag.begin(
+        tabsBloc.state.tabs.last,
+        colors,
+        tabsBloc: tabsBloc,
+      );
 
+      drag.setPointerLeftStrip(true, previous);
+      drag.end(previous);
       drag.applySnapshot(
         TabWindowPreview(
           image: await opaqueImage(),
           targetWidth: 1100,
           targetHeight: 760,
         ),
-        1,
+        previous,
       );
       await Future<void>.delayed(const Duration(milliseconds: 40));
 
       expect(runner.setImageCalls, 0);
+      expect(runner.outsideStripChanges, isEmpty);
+      await applyMock(drag);
+      drag.setPointerLeftStrip(true, session);
+      await Future<void>.delayed(Duration.zero);
+      expect(runner.setImageCalls, 1);
+      expect(runner.outsideStripChanges, [true]);
+
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      final staleDrop = drag.handleDroppedOutside(
+        firstTab(),
+        tabsBloc,
+        previous,
+      );
+      runner.cursorTarget = (slot: 1, isSelf: true, isShellTray: false);
+      await staleDrop;
+      expect(runner.openWindowCalls, 0);
+      expect(tabsBloc.events, isEmpty);
     });
 
     test('שליחת מוק ישן אינה מאשרת מסירה של גרירה חדשה', () async {
@@ -766,21 +939,21 @@ void main() {
       runner.cursorY = 200;
       runner.imageGate = gate;
 
-      drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
+      session = drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
       drag.applySnapshot(
         TabWindowPreview(
           image: await opaqueImage(),
           targetWidth: 1100,
           targetHeight: 760,
         ),
-        1,
+        session,
       );
       await Future<void>.delayed(const Duration(milliseconds: 40));
       expect(runner.setImageCalls, 1);
 
       drag.end();
-      drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
-      drag.notePointerLeftStrip();
+      session = drag.begin(firstTab(), colors, tabsBloc: tabsBloc);
+      drag.setPointerLeftStrip(true, session);
       gate.complete();
       await Future<void>.delayed(const Duration(milliseconds: 40));
       runner.cursorY = 0;
@@ -846,13 +1019,13 @@ void main() {
       runner.cursorY = fromY;
       runner.approachingTop = false;
       var cancelled = false;
-      drag.begin(
+      session = drag.begin(
         tab,
         colors,
         tabsBloc: tabsBloc,
         cancelDrag: () => cancelled = true,
       );
-      if (leftStrip) drag.notePointerLeftStrip();
+      if (leftStrip) drag.setPointerLeftStrip(true, session);
       if (withMock) await applyMock(drag);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       return () => cancelled;
@@ -936,6 +1109,8 @@ void main() {
       // ⚠️ זו רשת הביטחון של המסירה המוקדמת: מהרגע שהיא קורית גרירת
       // Flutter מבוטלת, ולכן חייבת להיות דרך לומר "התחרטתי". שחרור מעל
       // החלון עצמו הוא היא, וההתנהגות הזו קיימת ממילא בכל מסלול מסירה.
+      final source = _FakePeer(1, accept: true)..register();
+      addTearDown(source.dispose);
       runner.systemDragTarget = (slot: 1, isSelf: true, isShellTray: false);
       runner.systemDragResult = (
         ran: true,
@@ -952,6 +1127,7 @@ void main() {
 
       expect(runner.systemDragCalls, 1, reason: 'המסירה כן קרתה');
       expect(runner.openWindowCalls, 0);
+      expect(source.receivedTabs, 0);
       expect(tabsBloc.events, isEmpty, reason: 'הכרטיסיה לא זזה');
     });
 
@@ -1126,12 +1302,13 @@ void main() {
       // של 60ms. כשהכרטיסיה נדחתה, `_handOffToSystem` חזר בלי לסמן דבר,
       // הטיימר המשיך, וכל 60ms נבנה BLoC חדש ונזרק כל עוד הסמן בחוץ.
       var cancelled = false;
-      drag.begin(
+      session = drag.begin(
         tabsBloc.state.tabs.first,
         colors,
         tabsBloc: tabsBloc,
         cancelDrag: () => cancelled = true,
       );
+      drag.setPointerLeftStrip(true, session);
       await Future<void>.delayed(const Duration(milliseconds: 400));
 
       expect(cancelled, isTrue, reason: 'הגרירה בוטלה עם הודעה');
@@ -1359,7 +1536,7 @@ void main() {
       runner.systemDragTarget = (slot: 2, isSelf: false, isShellTray: false);
 
       await tester.runAsync(() async {
-        drag.begin(
+        session = drag.begin(
           tab,
           const DragPreviewColors(
             tab: Color(0xFF202020),
@@ -1369,6 +1546,7 @@ void main() {
           tabsBloc: tabsBloc,
           cancelDrag: () {},
         );
+        drag.setPointerLeftStrip(true, session);
         await _waitAtLeastUntil(
           const Duration(milliseconds: 900),
           () => runner.systemDragCalls == 1,
@@ -1453,6 +1631,7 @@ class _FakeRunner {
 
   /// ⚠️ שני מונים נפרדים, כי ההבחנה ביניהם היא כל התיקון: `freeze` משאיר
   /// את הרוח במקום השחרור עד שהחלון האמיתי מחליף אותה, ו-`end` מסתיר.
+  final outsideStripChanges = <bool>[];
   int freezeCalls = 0;
   int endCalls = 0;
 
@@ -1503,6 +1682,9 @@ class _FakeRunner {
                 'y': 200,
                 ...systemDragExtra,
               };
+            case 'setTabDragOutsideStrip':
+              outsideStripChanges.add(call.arguments as bool);
+              return null;
             case 'freezeTabDrag':
               freezeCalls++;
               return null;

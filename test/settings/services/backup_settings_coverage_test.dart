@@ -60,6 +60,25 @@ void main() {
     return (json['settings'] as Map).cast<String, dynamic>();
   }
 
+  test('סימון פרסום מסד נשאר במכשיר גם בשחזור גיבוי', () async {
+    const key = SettingsRepository.keyPublishedOfficialLibraries;
+    const local = '["local.library"]';
+    await Settings.setValue(key, local);
+    expect(await backupSettingsSection(), isNot(contains(key)));
+    expect(BackupService.backupSettingsFromKeys([key]), isEmpty);
+
+    final file = File(p.join(tempDir.path, 'restore.json'));
+    await file.writeAsString(
+      jsonEncode({
+        'version': '1.0',
+        'includes': {'settings': true},
+        'settings': {key: '["other.library"]'},
+      }),
+    );
+    await BackupService.restoreFromBackup(file.path);
+    expect(Settings.getValue<String>(key), local);
+  });
+
   String foldersJson(List<String> paths) => CustomFoldersManager.saveFolders([
     for (final path in paths)
       CustomFolder(path: path, addedAt: DateTime(2026, 1, 1)),

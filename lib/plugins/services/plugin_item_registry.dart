@@ -24,6 +24,15 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
   @protected
   final PluginConditionEvaluator? evaluator;
 
+  /// מקום קבוע לכל (pluginId, itemId) לפי הפעם הראשונה שנרשם. נשמר גם אחרי
+  /// סגירת המופע, כדי שפתיחה וסגירה של תוסף לא יערבבו את סדר הפקדים.
+  final Map<(String, String), int> _positions = {};
+
+  /// קובע ל-(pluginId, itemId) מקום בסוף הסדר אם עוד אין לו.
+  @protected
+  void rememberPosition(String pluginId, String itemId) =>
+      _positions.putIfAbsent((pluginId, itemId), () => _positions.length);
+
   @protected
   Exception exception(String code, String message);
   @protected
@@ -76,6 +85,7 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
       }
       list.add(item);
     }
+    rememberPosition(pluginId, item.id);
     notifyListeners();
   }
 
@@ -140,22 +150,25 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
   /// (ונשאר רשום, כך שהוא חוזר כשהתנאי מתקיים).
   ///
   /// תצוגה מאוחדת: פריט אחד לכל (pluginId, itemId) גם כשכמה מופעים רשמו
-  /// אותו; רישום של מופע חי גובר על העותק הדקלרטיבי, המיקום לפי הראשון.
+  /// אותו; רישום של מופע חי גובר על העותק הדקלרטיבי. הסדר לפי [_positions].
   List<(String pluginId, T item)> getAll() {
     final evaluator = this.evaluator;
     final deduped = <(String, String), (String, T)>{};
     for (final entry in items.entries) {
       final pluginId = entry.key.pluginId;
       for (final item in entry.value) {
-        if (!(evaluator?.isVisible(pluginId, item.when) ?? true)) continue;
         final dedupeKey = (pluginId, item.id);
+        rememberPosition(pluginId, item.id);
+        if (!(evaluator?.isVisible(pluginId, item.when) ?? true)) continue;
         if (!deduped.containsKey(dedupeKey) ||
             entry.key.instanceId != PluginInstanceIds.pluginLevel) {
           deduped[dedupeKey] = (pluginId, item);
         }
       }
     }
-    return List.unmodifiable(deduped.values);
+    final keys = deduped.keys.toList()
+      ..sort((a, b) => _positions[a]!.compareTo(_positions[b]!));
+    return List.unmodifiable([for (final key in keys) deduped[key]!]);
   }
 
   /// מזהי המופעים שרשמו את [itemId] (כולל בתוך פריטי ילדים), בסדר הרישום —

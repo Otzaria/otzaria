@@ -1,5 +1,7 @@
 #include "image_identity.h"
 
+#include <winver.h>
+
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -113,6 +115,81 @@ std::string ModulePdbKey(const MemoryReader& read, ULONG_PTR base) {
              guid.Data4[2], guid.Data4[3], guid.Data4[4], guid.Data4[5],
              guid.Data4[6], guid.Data4[7], age);
     return pdb + " " + key;
+  }
+  return "";
+}
+
+// מעבר ישיר על משאבי התמונה בזיכרון: GetFileVersionInfo טוען את הקובץ ונועל
+// את ה-loader, שה-thread התקוע עשוי להחזיק.
+std::string ModuleFileVersion(const MemoryReader& read, ULONG_PTR base) {
+  IMAGE_DOS_HEADER dos = {};
+  if (!read(base, &dos, sizeof(dos)) || dos.e_magic != IMAGE_DOS_SIGNATURE ||
+      dos.e_lfanew <= 0 || dos.e_lfanew > 0x10000) {
+    return "";
+  }
+  IMAGE_NT_HEADERS nt = {};
+  if (!read(base + dos.e_lfanew, &nt, sizeof(nt)) ||
+      nt.Signature != IMAGE_NT_SIGNATURE ||
+      nt.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR_MAGIC ||
+      nt.OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_RESOURCE) {
+    return "";
+  }
+  const DWORD image_size = nt.OptionalHeader.SizeOfImage;
+  const IMAGE_DATA_DIRECTORY dir =
+      nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE];
+  if (dir.VirtualAddress == 0 || dir.VirtualAddress >= image_size ||
+      dir.Size > image_size - dir.VirtualAddress) {
+    return "";
+  }
+  const auto read_resource = [&](size_t offset, void* out, size_t size) {
+    return offset <= dir.Size && size <= dir.Size - offset &&
+           read(base + dir.VirtualAddress + offset, out, size);
+  };
+  // סוג (RT_VERSION), שם, שפה: ברמה הראשונה לפי מזהה, באחרות הרשומה הראשונה.
+  DWORD offset = 0;
+  for (int level = 0; level < 3; ++level) {
+    IMAGE_RESOURCE_DIRECTORY directory = {};
+    if (!read_resource(offset, &directory, sizeof(directory))) return "";
+    const DWORD count = (std::min)(
+        static_cast<DWORD>(directory.NumberOfNamedEntries) +
+            directory.NumberOfIdEntries,
+        DWORD{256});
+    bool found = false;
+    for (DWORD i = 0; i < count && !found; ++i) {
+      IMAGE_RESOURCE_DIRECTORY_ENTRY entry = {};
+      if (!read_resource(offset + sizeof(directory) + i * sizeof(entry),
+                         &entry, sizeof(entry))) {
+        return "";
+      }
+      if (level == 0 &&
+          (entry.NameIsString || entry.Id != 16 /* RT_VERSION */)) {
+        continue;
+      }
+      if ((level < 2) != (entry.DataIsDirectory != 0)) return "";
+      offset = level < 2 ? entry.OffsetToDirectory : entry.OffsetToData;
+      found = true;
+    }
+    if (!found) return "";
+  }
+  IMAGE_RESOURCE_DATA_ENTRY data = {};
+  if (!read_resource(offset, &data, sizeof(data)) ||
+      data.OffsetToData >= image_size ||
+      data.Size > image_size - data.OffsetToData) {
+    return "";
+  }
+  // VS_VERSIONINFO: כותרת ומפתח "VS_VERSION_INFO", ואחריהם VS_FIXEDFILEINFO.
+  unsigned char info[128] = {};
+  const DWORD size = (std::min)(data.Size, static_cast<DWORD>(sizeof(info)));
+  if (!read(base + data.OffsetToData, info, size)) return "";
+  for (DWORD at = 0; at + sizeof(VS_FIXEDFILEINFO) <= size; at += 4) {
+    VS_FIXEDFILEINFO fixed = {};
+    memcpy(&fixed, info + at, sizeof(fixed));
+    if (fixed.dwSignature != VS_FFI_SIGNATURE) continue;
+    char version[64];
+    snprintf(version, sizeof(version), "%lu.%lu.%lu.%lu",
+             fixed.dwFileVersionMS >> 16, fixed.dwFileVersionMS & 0xffff,
+             fixed.dwFileVersionLS >> 16, fixed.dwFileVersionLS & 0xffff);
+    return version;
   }
   return "";
 }

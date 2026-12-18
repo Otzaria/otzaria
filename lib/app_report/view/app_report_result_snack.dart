@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/reports/view_scope.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -10,6 +11,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 void showAppReportResultSnack(
   AppReportDeliveryResult result, {
   BuildContext? context,
+  AppWindowKeys? window,
 }) {
   String text(String source, {Map<String, Object?>? args}) => context == null
       ? source.replaceAllMapped(
@@ -34,6 +36,7 @@ void showAppReportResultSnack(
                 'הדיווח נקלט ונפתח עבורו דיווח מספר {number}. תודה!',
                 args: {'number': number},
               ),
+        window: window,
       );
     case AppReportDeliveryStatus.queued:
       UiSnack.show(
@@ -43,6 +46,7 @@ void showAppReportResultSnack(
               ? ReportMessages.extendedReportQueued
               : 'הדיווח נשמר בתור לשליחה. ניתן לנהל או לייצא אותו בהגדרות.',
         ),
+        window: window,
       );
     case AppReportDeliveryStatus.failed:
       UiSnack.showError(
@@ -52,6 +56,7 @@ void showAppReportResultSnack(
                   AppReportFailureReason.serverUpgradeRequired
             ? text(ReportMessages.reportServerUpgradeRequired)
             : text(ReportMessages.reportRejectedPreserved),
+        window: window,
       );
   }
 }

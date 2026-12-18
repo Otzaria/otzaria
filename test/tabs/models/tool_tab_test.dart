@@ -106,30 +106,18 @@ void main() {
       expect(restored.title, 'חיפוש');
     });
 
-    // clone חייב להחזיר מופע חדש: workspace_bloc משכפל טאבים בכל החלפת
-    // שולחן עבודה, ואובייקט משותף יוצר GlobalObjectKey כפול בעץ.
-    test('clone מחזיר מופע נפרד', () {
-      final tab = ToolTab(
-        toolId: 'builtin.calendar',
-        title: 'לוח שנה',
-        isPinned: true,
-      );
-      final cloned = tab.clone();
-      expect(identical(cloned, tab), isFalse);
-      expect(cloned, isA<ToolTab>());
-      expect((cloned as ToolTab).toolId, tab.toolId);
-      expect(cloned.isPinned, isTrue);
-    });
-
     // שכפול טאב = מופע ריצה חדש; מזהה משותף היה גורם לשני טאבים
     // להירשם אצל הדיספצ'ר תחת אותו מופע.
     test('clone מייצר instanceId חדש ומשמר allowMultipleInstances', () {
       final tab = ToolTab(
         toolId: 'com.example.plugin',
         title: 'תוסף',
+        isPinned: true,
         allowMultipleInstances: true,
       );
       final cloned = tab.clone() as ToolTab;
+      expect(identical(cloned, tab), isFalse);
+      expect(cloned.isPinned, isTrue);
       expect(cloned.instanceId, isNot(tab.instanceId));
       expect(cloned.allowMultipleInstances, isTrue);
       expect(cloned.dedupeKey, isNull);

@@ -1,0 +1,62 @@
+{
+  "formatVersion": 1,
+  "repositories": {
+    "Otzaria/SeforimLibrary": {
+      "releases": "api/Otzaria/SeforimLibrary/releases.json",
+      "latest": "v40-20261201064231"
+    },
+    "Otzaria/SeforimMagicIndexer": {
+      "releases": "api/Otzaria/SeforimMagicIndexer/releases.json",
+      "latest": "v2026.11.20"
+    },
+    "Otzaria/toldot-gedolei-yisrael": {
+      "releases": "api/Otzaria/toldot-gedolei-yisrael/releases.json",
+      "latest": "v0.3.0"
+    }
+  },
+  "source": {
+    "companionsManifest": {
+      "size": 2298,
+      "sha256": "bf611961052910041d0b6739f31d8fe782fdfc30eebeb26d9b4f833bf88f5449"
+    },
+    "semanticManifest": {
+      "size": 434,
+      "sha256": "044dded8f16983ac59cb621eb6360cb3c500208bb8ce6ad740ce6b6bc654ae3b"
+    },
+    "libraryReleases": {
+      "size": 366,
+      "sha256": "07d06a2ca2f2dc54887bb3391d71f07b262c1e01c93bdb17ec4e715a81522357"
+    }
+  },
+  "files": {
+    "https://github.com/Otzaria/SeforimLibrary/releases/download/v40-20261201064231/seforim.db.zst": {
+      "path": "library/assets/v40-20261201064231/seforim.db.zst",
+      "size": 2
+    },
+    "https://github.com/Otzaria/SeforimLibrary/releases/download/vectors-qa491-v40-20261201064231/otzaria-vectors-0e87cbd9-v40-base.manifest.json": {
+      "path": "semantic/v40-20261201064231/vectors/otzaria-vectors-0e87cbd9-v40-base.manifest.json",
+      "size": 2856,
+      "sha256": "542c7c90938be2dff4358a6555b38ee3785a8b1f5093cf113aa3da6d077967f7"
+    },
+    "https://github.com/Otzaria/SeforimLibrary/releases/download/vectors-qa491-v40-20261201064231/otzaria-vectors-0e87cbd9-v40-base.oxv.zst": {
+      "path": "semantic/v40-20261201064231/vectors/otzaria-vectors-0e87cbd9-v40-base.oxv.zst",
+      "size": 7,
+      "sha256": "32632ba72723025128afcf72a793cae2b80ced6409b6746017a12c58af5dd0a7"
+    },
+    "https://github.com/Otzaria/SeforimMagicIndexer/releases/download/v2026.11.20/lexical-v2.db": {
+      "path": "companions/lexical.db",
+      "size": 4,
+      "sha256": "8a2e3259a824bf554a53deba37b276b7aaac1f3a6c7ae85b791a80b0f57b182a"
+    },
+    "https://github.com/Otzaria/toldot-gedolei-yisrael/releases/download/v0.3.0/biographies-app.json.gz": {
+      "path": "companions/biographies-app.json.gz",
+      "size": 3,
+      "sha256": "13a4f1d1012b11f30725dadd19555d0fc1b839f493f2d33a86439dcd9e1e6a1d"
+    },
+    "https://raw.githubusercontent.com/Otzaria/otzaria-library/main/author_biographies.json": {
+      "path": "companions/author_biographies.json",
+      "size": 46,
+      "sha256": "c5403816d8f4bcc3fb084ad8bb6b64c603991658f28ab893b28c6bad89f6ca02"
+    }
+  }
+}

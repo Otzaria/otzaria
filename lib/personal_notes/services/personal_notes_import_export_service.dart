@@ -8,6 +8,11 @@ import 'package:otzaria/personal_notes/utils/note_anchor_utils.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/printing/print_content_models.dart';
+import 'package:otzaria/utils/file/hebrew_dated_file_name.dart';
+
+/// שם קובץ הגיבוי המוצע, עם התאריך העברי של [date] (למשל "ג׳ טבת תשפ״ז").
+String personalNotesBackupFileName(DateTime date) =>
+    hebrewDatedFileName('גיבוי הערות אוצריא', 'json', date);
 
 enum NotesImportConflictStrategy {
   merge,

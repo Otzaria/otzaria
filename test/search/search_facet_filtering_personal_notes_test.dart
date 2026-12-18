@@ -59,7 +59,6 @@ void main() {
   void setUpBlocs({
     List<String> currentFacets = const ['/'],
     String query = 'ניגונים',
-    bool showNotes = true,
     String categoryTitle = 'תנ"ך',
   }) {
     searchStates = StreamController<SearchState>.broadcast();
@@ -94,9 +93,7 @@ void main() {
     whenListen(
       settingsBloc,
       const Stream<SettingsState>.empty(),
-      initialState: SettingsState.initial().copyWith(
-        showPersonalNotesInSearch: showNotes,
-      ),
+      initialState: SettingsState.initial(),
     );
   }
 
@@ -205,17 +202,6 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('כשהצגת ההערות בתוצאות כבויה התיקייה אינה מוצגת', (
-    tester,
-  ) async {
-    setUpBlocs(showNotes: false);
-    await pumpPanel(tester);
-    publishCount(5);
-    await tester.pump();
-
-    expect(find.text('הערות אישיות'), findsNothing);
-  });
-
   testWidgets('תיקיית הערות אישיות נבדלת מתיקיית ספרייה באותו השם', (
     tester,
   ) async {
@@ -236,16 +222,6 @@ void main() {
     ).captured.cast<SetFacet>().map((event) => event.facet).toList();
     expect(picks, ['/הערות אישיות', FacetHelper.personalNotesFacet]);
     expect(picks.toSet(), hasLength(2));
-  });
-
-  testWidgets('כשהצגת ההערות כבויה גם תיקייה נבחרת מוסתרת', (tester) async {
-    setUpBlocs(
-      currentFacets: const [FacetHelper.personalNotesFacet],
-      showNotes: false,
-    );
-    await pumpPanel(tester);
-
-    expect(notesTile(), findsNothing);
   });
 
   testWidgets('חיפוש חדש אינו מציג ספירה של החיפוש הקודם', (tester) async {

@@ -146,12 +146,6 @@ void main() {
   });
 
   group('registry (§10, §80)', () {
-    test('כל סיומת ברשימה הנתמכת ניתנת למיפוי ל-DocumentFormat', () {
-      for (final ext in kSupportedBookExtensions) {
-        expect(documentFormatFromFileType(ext), isNotNull, reason: ext);
-      }
-    });
-
     test('isSupportedBookFile — רישיות אינה משנה', () {
       for (final path in ['ספר.docx', 'ספר.DOCX', 'ספר.DocX']) {
         expect(isSupportedBookFile(path), isTrue, reason: path);

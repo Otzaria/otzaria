@@ -21,7 +21,7 @@ Widget wholeWordSearchAction({
         : [
             context.settingsText('מחפש גם חלק ממילה — לחץ למילים שלמות'),
             context.settingsText(
-              'רווח בסוף מחפש סוף מילה, רווח בהתחלה מחפש תחילת מילה',
+              'רווח בסוף מחפש סוף מילה, רווח בהתחלה מחפש תחילת מילה.',
             ),
           ].join('\n'),
     color: wholeWord ? Theme.of(context).colorScheme.primary : null,

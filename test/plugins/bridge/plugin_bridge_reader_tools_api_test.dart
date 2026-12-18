@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -152,6 +153,12 @@ TextBookTab _loadedTextTab({
   List<String> available = const [],
   List<String> active = const [],
   bool pageShape = false,
+  bool fixedPage = false,
+  String? selectedText,
+  int? selectedStart,
+  int? selectedEnd,
+  List<String> content = const ['שורה א', 'שורה ב', 'שורה ג'],
+  BookProtection protection = BookProtection.none,
 }) {
   final tab = TextBookTab(book: TextBook(title: title), index: 1);
   tab.bloc.emit(
@@ -161,10 +168,16 @@ TextBookTab _loadedTextTab({
       showLeftPane: false,
       splitView: false,
     ).copyWith(
-      content: const ['שורה א', 'שורה ב', 'שורה ג'],
+      content: content,
+      protection: protection,
       availableCommentators: available,
       activeCommentators: active,
       showPageShapeView: pageShape,
+      showFixedPageView: fixedPage,
+      selectedTextForNote: selectedText,
+      selectedTextSectionIndex: selectedText == null ? null : 1,
+      selectedTextStart: selectedStart,
+      selectedTextEnd: selectedEnd,
     ),
   );
   return tab;
@@ -258,6 +271,94 @@ void main() {
       ) as Map<String, dynamic>;
       expect(data['surface'], 'pageShape');
       expect(data['highlights'], isTrue);
+    });
+
+    test('צורת הדף הקבועה: בחירה, תפריט בטקסט והדגשות', () async {
+      tabsBloc.currentState = TabsState(
+        tabs: [_loadedTextTab(fixedPage: true, selectedText: 'שורה')],
+        currentTabIndex: 0,
+      );
+      final adapter = buildAdapter();
+      final data = await adapter.execute(
+        'reader',
+        'getHighlightCapabilities',
+        {},
+      ) as Map<String, dynamic>;
+      expect(data['surface'], 'fixedPage');
+      expect(data['highlights'], isTrue);
+      expect(data['selection'], isTrue);
+      expect(data['contextMenu'], ['mainText']);
+      final selection = await adapter.execute(
+        'reader',
+        'getSelection',
+        {},
+      ) as Map<String, dynamic>;
+      expect(selection['text'], 'שורה');
+      // הטקסט מהעמוד המודפס אינו ממופה לעמודות בשורת הספר.
+      expect(selection['start'], isNull);
+      expect(selection['end'], isNull);
+    });
+
+    test('צורת הדף הקבועה: בחירה שמופתה במדויק מעוגנת בשורת הספר', () async {
+      tabsBloc.currentState = TabsState(
+        tabs: [
+          _loadedTextTab(
+            fixedPage: true,
+            selectedText: 'ב',
+            selectedStart: 5,
+            selectedEnd: 6,
+          ),
+        ],
+        currentTabIndex: 0,
+      );
+      final selection = await buildAdapter().execute(
+        'reader',
+        'getSelection',
+        {},
+      ) as Map<String, dynamic>;
+      expect(selection['sectionIndex'], 1);
+      expect(selection['renderedSelectedText'], 'ב');
+      expect(selection['renderedRange'], isNotNull);
+    });
+
+    test('צורת הדף הקבועה: בחירה מדויקת בכמה שורות מעוגנת בכל שורה', () async {
+      tabsBloc.currentState = TabsState(
+        tabs: [_loadedTextTab(fixedPage: true, selectedText: 'ב\nשורה ג')],
+        currentTabIndex: 0,
+      );
+      final selection = await buildAdapter().execute(
+        'reader',
+        'getSelection',
+        {},
+      ) as Map<String, dynamic>;
+      final sections = (selection['sections'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(sections.map((s) => s['sectionIndex']), [1, 2]);
+      expect(sections.map((s) => s['renderedSelectedText']), ['ב', 'שורה ג']);
+    });
+
+    test('צורת הדף הקבועה: בחירה מדויקת בספר מוגן נחתכת במגבלה', () async {
+      final lines = List.generate(60, (i) => 'שורה ${i + 100}');
+      tabsBloc.currentState = TabsState(
+        tabs: [
+          _loadedTextTab(
+            fixedPage: true,
+            content: lines,
+            protection: const BookProtection(level: 1),
+            selectedText: lines.sublist(1).join('\n'),
+          ),
+        ],
+        currentTabIndex: 0,
+      );
+      final selection = await buildAdapter().execute(
+        'reader',
+        'getSelection',
+        {},
+      ) as Map<String, dynamic>;
+      final sections = (selection['sections'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(sections, hasLength(BookProtection.copySegmentLimit));
+      expect(sections.last['sectionIndex'], BookProtection.copySegmentLimit);
     });
 
     test('ב-PDF אין הדגשות ובחירה, ותפריט ההקשר בעמוד ובמפרשים', () async {

@@ -1,55 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/library_update/mirror/library_mirror.dart';
+import 'package:otzaria/library_update/mirror/mirror_read_monitor.dart';
 import 'package:otzaria/library_update/repository/library_update_source.dart';
 import 'package:otzaria/library_update/repository/library_update_repository.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
-class _FakeService implements LibraryUpdateService {
-  _FakeService(this.plan, {this.checkGate, this.checkError});
-
-  final LibraryUpdatePlan plan;
-
-  /// כשאינו null, הבדיקה נחסמת עד שהוא מושלם.
-  final Completer<void>? checkGate;
-  final Object? checkError;
-  int checkCalls = 0;
-  bool fullCalled = false;
-
-  @override
-  Future<LibraryUpdatePlan> checkForUpdate({
-    required bool allowPrerelease,
-  }) async {
-    checkCalls++;
-    await checkGate?.future;
-    if (checkError != null) throw checkError!;
-    return plan;
-  }
-
-  @override
-  Future<LibraryDeltaApplyResult> applyDeltaPlan(
-    LibraryUpdatePlan plan, {
-    LibraryUpdateProgressCallback? onProgress,
-    bool Function()? isCancelled,
-  }) async => const LibraryDeltaApplyResult(changedBookIds: {1});
-
-  @override
-  Future<void> applyFullDownload(
-    LibraryUpdatePlan plan, {
-    LibraryUpdateProgressCallback? onProgress,
-    FullDbReplacedCallback? onDbReplaced,
-    bool Function()? isCancelled,
-  }) async {
-    fullCalled = true;
-  }
-
-  @override
-  Future<bool> hasResumableDownload(LibraryUpdatePlan plan) async => false;
-}
+import '../support/fake_library_update_service.dart';
 
 class _FakeCompanions extends CompanionAssetsService {
   int calls = 0;
@@ -60,6 +23,7 @@ class _FakeCompanions extends CompanionAssetsService {
     void Function(int received, int? total)? onDownloadProgress,
     bool Function()? isCancelled,
     String? libraryReleaseTag,
+    void Function()? onSourceUnreadable,
   }) async {
     calls++;
     return false;
@@ -145,10 +109,10 @@ void main() {
 
   group('ריצת מראה', () {
     test('רצה במצב לא מקוון ובעדכונים כבויים, בלי onCheckSucceeded', () async {
-      final network = _FakeService(nonePlan);
+      final network = FakeLibraryUpdateService(nonePlan);
       final bloc = build(
         network: network,
-        mirror: source(_FakeService(nonePlan)),
+        mirror: source(FakeLibraryUpdateService(nonePlan)),
       );
       addTearDown(bloc.close);
 
@@ -162,7 +126,7 @@ void main() {
     });
 
     test('בדיקה מהרשת הרגילה עדיין מכבדת מצב לא מקוון', () async {
-      final network = _FakeService(nonePlan);
+      final network = FakeLibraryUpdateService(nonePlan);
       final bloc = build(network: network, mirror: source(network));
       addTearDown(bloc.close);
 
@@ -176,8 +140,10 @@ void main() {
       'כשל בבדיקה: הודעת מראה שאינה נסגרת לבד, בלי isSourceReachable',
       () async {
         final bloc = build(
-          network: _FakeService(nonePlan),
-          mirror: source(_FakeService(nonePlan, checkError: Exception('boom'))),
+          network: FakeLibraryUpdateService(nonePlan),
+          mirror: source(
+            FakeLibraryUpdateService(nonePlan, checkError: Exception('boom')),
+          ),
         );
         addTearDown(bloc.close);
 
@@ -195,9 +161,12 @@ void main() {
       final mirrorCompanions = _FakeCompanions();
       final networkCompanions = _FakeCompanions();
       final bloc = build(
-        network: _FakeService(nonePlan),
+        network: FakeLibraryUpdateService(nonePlan),
         networkCompanions: networkCompanions,
-        mirror: source(_FakeService(nonePlan), companions: mirrorCompanions),
+        mirror: source(
+          FakeLibraryUpdateService(nonePlan),
+          companions: mirrorCompanions,
+        ),
       );
       addTearDown(bloc.close);
 
@@ -212,9 +181,9 @@ void main() {
     test('מקור בלי נלווים: מדלגים ואינם פונים לנלווי הרשת', () async {
       final networkCompanions = _FakeCompanions();
       final bloc = build(
-        network: _FakeService(nonePlan),
+        network: FakeLibraryUpdateService(nonePlan),
         networkCompanions: networkCompanions,
-        mirror: source(_FakeService(nonePlan)),
+        mirror: source(FakeLibraryUpdateService(nonePlan)),
       );
       addTearDown(bloc.close);
 
@@ -230,8 +199,8 @@ void main() {
   group('started', () {
     test('true כשאין ריצה', () async {
       final bloc = build(
-        network: _FakeService(nonePlan),
-        mirror: source(_FakeService(nonePlan)),
+        network: FakeLibraryUpdateService(nonePlan),
+        mirror: source(FakeLibraryUpdateService(nonePlan)),
       );
       addTearDown(bloc.close);
       expect(await startMirror(bloc), isTrue);
@@ -239,12 +208,12 @@ void main() {
 
     test('false כשריצה שהמשתמש התחיל עדיין פועלת', () async {
       final gate = Completer<void>();
-      final network = _FakeService(nonePlan, checkGate: gate);
+      final network = FakeLibraryUpdateService(nonePlan, checkGate: gate);
       final bloc = build(
         network: network,
         offline: false,
         updatesEnabled: true,
-        mirror: source(_FakeService(nonePlan)),
+        mirror: source(FakeLibraryUpdateService(nonePlan)),
       );
       addTearDown(bloc.close);
 
@@ -261,12 +230,12 @@ void main() {
       'ריצה אוטומטית שעדיין בודקת נדחקת: started true והתוכנית הישנה מתעלמת',
       () async {
         final gate = Completer<void>();
-        final network = _FakeService(fullPlan, checkGate: gate);
+        final network = FakeLibraryUpdateService(fullPlan, checkGate: gate);
         final bloc = build(
           network: network,
           offline: false,
           updatesEnabled: true,
-          mirror: source(_FakeService(nonePlan)),
+          mirror: source(FakeLibraryUpdateService(nonePlan)),
         );
         addTearDown(bloc.close);
         final statuses = <LibraryUpdateStatus>[];
@@ -296,8 +265,8 @@ void main() {
   test(
     'ConfirmFullDownload אחרי מראה מפעיל את שירות המראה, לא את הרשת',
     () async {
-      final network = _FakeService(nonePlan);
-      final mirrorService = _FakeService(fullPlan);
+      final network = FakeLibraryUpdateService(nonePlan);
+      final mirrorService = FakeLibraryUpdateService(fullPlan);
       final bloc = build(network: network, mirror: source(mirrorService));
       addTearDown(bloc.close);
 
@@ -336,7 +305,7 @@ void main() {
       _FollowUpService service,
     ) async {
       final bloc = build(
-        network: _FakeService(nonePlan),
+        network: FakeLibraryUpdateService(nonePlan),
         mirror: source(service),
       );
       addTearDown(bloc.close);
@@ -388,7 +357,7 @@ void main() {
       );
       final service = _FollowUpService(heavy);
       final bloc = build(
-        network: _FakeService(nonePlan),
+        network: FakeLibraryUpdateService(nonePlan),
         mirror: source(service),
       );
       addTearDown(bloc.close);
@@ -408,8 +377,8 @@ void main() {
 
   group('ריצה שהתחילה מהמראה נשארת במראה', () {
     test('"נסה שוב" אחרי כשל בודק שוב את המראה ולא את הרשת', () async {
-      final network = _FakeService(nonePlan);
-      final mirrorService = _FakeService(
+      final network = FakeLibraryUpdateService(nonePlan);
+      final mirrorService = FakeLibraryUpdateService(
         nonePlan,
         checkError: const LibraryMirrorException('חסר'),
       );
@@ -429,11 +398,52 @@ void main() {
       expect(network.checkCalls, 0);
     });
 
+    test('"נסה שוב" אחרי כונן שנתקע בבדיקה: קורא מהכונן שחזר', () async {
+      var stuck = true;
+      var okSends = 0;
+      final drive = MockClient((request) {
+        if (stuck) return Completer<http.Response>().future;
+        okSends++;
+        return Future.value(http.Response('[]', 200));
+      });
+      final bloc = LibraryUpdateBloc(
+        repository: FakeLibraryUpdateService(nonePlan),
+        isOfflineMode: () => true,
+        areUpdatesEnabled: () => false,
+        allowPrerelease: () => false,
+        hasInternet: () async => true,
+        isSourceReachable: () async => true,
+        // כמו libraryMirrorUpdateSource: מוניטור לכל מקור.
+        mirrorSource: (_) => source(
+          _DriveCheckService(
+            nonePlan,
+            MirrorReadClient(
+              drive,
+              MirrorReadMonitor(),
+              readTimeout: const Duration(milliseconds: 100),
+            ),
+          ),
+        ),
+      );
+      addTearDown(bloc.close);
+
+      final failed = until(bloc, LibraryUpdateStatus.error);
+      await startMirror(bloc);
+      await failed;
+
+      stuck = false;
+      final done = until(bloc, LibraryUpdateStatus.completed);
+      bloc.add(const RetryLibraryUpdate());
+      await done;
+
+      expect(okSends, 1);
+    });
+
     test('בדיקה אוטומטית אינה מוחקת אישור הורדה מלאה שממתין', () async {
-      final network = _FakeService(nonePlan);
+      final network = FakeLibraryUpdateService(nonePlan);
       final bloc = build(
         network: network,
-        mirror: source(_FakeService(fullPlan)),
+        mirror: source(FakeLibraryUpdateService(fullPlan)),
         offline: false,
         updatesEnabled: true,
       );
@@ -451,8 +461,8 @@ void main() {
 
     test('ריצת רשת מחזירה את isMirrorRun ל-false', () async {
       final bloc = build(
-        network: _FakeService(nonePlan),
-        mirror: source(_FakeService(nonePlan)),
+        network: FakeLibraryUpdateService(nonePlan),
+        mirror: source(FakeLibraryUpdateService(nonePlan)),
         offline: false,
         updatesEnabled: true,
       );
@@ -480,7 +490,7 @@ void main() {
       final release = Completer<void>();
       final finish = Completer<void>();
       final bloc = build(
-        network: _FakeService(nonePlan),
+        network: FakeLibraryUpdateService(nonePlan),
         mirror: source(_ReleasingService(deltaPlan, release, finish)),
       );
       addTearDown(bloc.close);
@@ -506,7 +516,7 @@ void main() {
       final finish = Completer<void>()..complete();
       final release = Completer<void>()..complete();
       final bloc = build(
-        network: _FakeService(nonePlan),
+        network: FakeLibraryUpdateService(nonePlan),
         mirror: source(_ReleasingService(deltaPlan, release, finish)),
         offline: false,
         updatesEnabled: true,
@@ -526,8 +536,8 @@ void main() {
 
     test('עדכון מהרשת אינו מסמן אותו', () async {
       final bloc = build(
-        network: _FakeService(deltaPlan),
-        mirror: source(_FakeService(nonePlan)),
+        network: FakeLibraryUpdateService(deltaPlan),
+        mirror: source(FakeLibraryUpdateService(nonePlan)),
         offline: false,
         updatesEnabled: true,
       );
@@ -544,7 +554,23 @@ void main() {
 }
 
 /// מסד מלא ואחריו השלמה: רושם אילו תוכניות דלתא הוחלו.
-class _FollowUpService extends _FakeService {
+/// הבדיקה קוראת מהכונן דרך [client].
+class _DriveCheckService extends FakeLibraryUpdateService {
+  _DriveCheckService(super.plan, this.client);
+
+  final http.Client client;
+
+  @override
+  Future<LibraryUpdatePlan> checkForUpdate({
+    required bool allowPrerelease,
+  }) async {
+    checkCalls++;
+    await client.get(Uri.parse('https://api.github.com/repos/o/r/releases'));
+    return plan;
+  }
+}
+
+class _FollowUpService extends FakeLibraryUpdateService {
   _FollowUpService(super.plan, {this.deltaError});
 
   final Object? deltaError;
@@ -563,7 +589,7 @@ class _FollowUpService extends _FakeService {
 }
 
 /// מדווח שחרור מקור באמצע ההחלה, בין [release] ל-[finish].
-class _ReleasingService extends _FakeService {
+class _ReleasingService extends FakeLibraryUpdateService {
   _ReleasingService(super.plan, this.release, this.finish);
 
   final Completer<void> release;

@@ -763,7 +763,14 @@ void main() {
       final link = _findLinkSpan(spans);
       expect(link, isNotNull);
       // צבע primary אך בלי קו תחתון — סמן-נקודה נשאר ללא קו.
-      expect(link!.style?.color, const Color(0xFF6750A4));
+      // הגוון של הקומה: צבע primary בהיר יותר (#4394).
+      expect(
+        link!.style?.color,
+        linkAnchorVariantColor(
+          kLinkAnchorVariants[0],
+          const Color(0xFF6750A4),
+        ),
+      );
       expect(link.style?.decoration, isNot(TextDecoration.underline));
       for (final r in recognizers) {
         r.dispose();
@@ -1106,7 +1113,13 @@ void main() {
       expect(inlineHtmlParseCount, 1);
       for (final spans in results) {
         final anchor = _findLinkSpan(spans);
-        expect(anchor?.style?.color, const Color(0xFF6750A4));
+        expect(
+          anchor?.style?.color,
+          linkAnchorVariantColor(
+            kLinkAnchorVariants[0],
+            const Color(0xFF6750A4),
+          ),
+        );
         expect(anchor?.style?.decoration, isNot(TextDecoration.underline));
       }
       for (final sink in sinks) {
@@ -1389,9 +1402,12 @@ TextStyle _oldStyleForElement(dom.Element e, TextStyle style, bool hide) {
     if (hide) style = style.copyWith(color: transparent);
   }
   if (e.classes.contains('link-anchor')) {
+    final variant = linkAnchorVariantFromClasses(e.classes);
     style = applyLinkAnchorVariant(
-      linkAnchorVariantFromClasses(e.classes),
-      style.copyWith(fontSize: scaled(kLinkAnchorMarkerScale)),
+      variant,
+      style.copyWith(
+        fontSize: scaled(variant?.tier.scale ?? kLinkAnchorMarkerScale),
+      ),
     );
     if (hide) {
       style = style.copyWith(color: transparent, decorationColor: transparent);

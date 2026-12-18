@@ -602,7 +602,8 @@ class DictionaryLookupRepository {
     return _buildAcronymEntry(normalized);
   }
 
-  /// מחזיר התאמות לראשי תיבות, כולל הרחבה לקיצורים שנכתבו בגרש בודד.
+  /// מחזיר התאמות לראשי תיבות, כולל הרחבה לקיצורים שנכתבו בגרש בודד. כשאין
+  /// אף התאמה, מנסה התאמה מדויקת בלי אות שימוש בתחילת המילה (הבל"ז ← בל"ז).
   List<AcronymDictionaryEntry> findAcronymMatches(String raw) {
     final normalized = _normalizeAcronym(raw);
     if (normalized.isEmpty) {
@@ -627,6 +628,14 @@ class DictionaryLookupRepository {
     ) {
       final entry = _buildAcronymEntry(keys[i]);
       if (entry != null) matches.add(entry);
+    }
+
+    // אין התאמה לצורה שסומנה: ראשי תיבות עם אות שימוש בתחילתם (הבל"ז ← בל"ז).
+    if (matches.isEmpty) {
+      for (final split in _commonPrefixSplits(normalized, 2)) {
+        final entry = _buildAcronymEntry(split.word);
+        if (entry != null) return <AcronymDictionaryEntry>[entry];
+      }
     }
 
     return matches..sort((a, b) {
@@ -843,15 +852,25 @@ class DictionaryLookupRepository {
     }
 
     final positions = _positionsByKey;
+    return _commonPrefixSplits(
+      word,
+      minWordLength,
+    ).firstWhereOrNull((split) => positions.containsKey(split.word));
+  }
+
+  /// הפיצולים האפשריים של [word] לקידומת נפוצה ולמילה שאחריה, מהקצרה לארוכה:
+  /// אות אחת מ"ודהבלמכש", או שתיים שהראשונה בהן ו/ד/ש.
+  static Iterable<({String prefix, String word})> _commonPrefixSplits(
+    String word,
+    int minWordLength,
+  ) sync* {
     for (var cut = 1; cut <= 2; cut++) {
-      if (word.length - cut < minWordLength) break;
+      if (word.length - cut < minWordLength) return;
       final prefix = word.substring(0, cut);
-      if (!prefix.split('').every(_commonPrefixLetters.contains)) break;
-      if (cut == 2 && !_stackedPrefixStarts.contains(prefix[0])) break;
-      final base = word.substring(cut);
-      if (positions.containsKey(base)) return (prefix: prefix, word: base);
+      if (!prefix.split('').every(_commonPrefixLetters.contains)) return;
+      if (cut == 2 && !_stackedPrefixStarts.contains(prefix[0])) return;
+      yield (prefix: prefix, word: word.substring(cut));
     }
-    return null;
   }
 
   Future<void> _loadAcronymsInternal() async {

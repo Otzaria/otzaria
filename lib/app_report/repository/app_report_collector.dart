@@ -80,6 +80,10 @@ class AppReportCollector {
   final Map<String, Object?>? Function()? _searchResults;
   final Map<String, Object?>? _readingSync;
 
+  /// מצב הקריאה שנלכד כשהטופס נפתח.
+  @visibleForTesting
+  Map<String, Object?>? get readingSync => _readingSync;
+
   /// `false` בדיווח על קריסה מהפעלה קודמת: החלון הנוכחי אינו מה שהיה פתוח בה.
   final bool _includeCurrentContext;
 
@@ -275,6 +279,16 @@ class AppReportCollector {
       info['displayError'] = '$error';
     }
     return info;
+  }
+
+  /// גרסת הספרייה מתוך האבחון שכבר נאסף (`appInfo.library.version`), כדי
+  /// שתישלח גם כשהמשתמש לא צירף את האבחון. null כשאינה ידועה.
+  static String? libraryVersionOf(Map<String, dynamic>? diagnostics) {
+    if (diagnostics?['appInfo'] case {'library': {'version': final String v}}) {
+      final version = v.trim();
+      return version.isEmpty ? null : version;
+    }
+    return null;
   }
 
   /// [raw] ו-[isWindows] נועדו לבדיקות.

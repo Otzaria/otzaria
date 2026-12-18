@@ -39,6 +39,7 @@ import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/utils/file/hebrew_dated_file_name.dart';
 
 String _exportWarning(
   BuildContext context,
@@ -304,7 +305,11 @@ class _SearchResultsExportDialogState extends State<SearchResultsExportDialog> {
         final bytes = await compute(const Utf8Encoder().convert, document);
         if (!mounted || !hasOwner()) return;
         final saved = await saveFileWithExtension(
-          fileName: context.settingsText('תוצאות חיפוש.txt'),
+          fileName: hebrewDatedFileName(
+            context.settingsText('תוצאות חיפוש'),
+            'txt',
+            DateTime.now(),
+          ),
           extension: 'txt',
           bytes: bytes,
           context: context,

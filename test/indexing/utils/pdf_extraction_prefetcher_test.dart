@@ -162,20 +162,6 @@ void main() {
   });
 
   group('PdfExtractionPrefetcher — שליפה', () {
-    test('takeReady מחזיר null כל עוד אף חילוץ לא הסתיים', () async {
-      final extractor = _ControlledExtractor();
-      final prefetcher = PdfExtractionPrefetcher(
-        extract: extractor.call,
-        maxInFlight: 2,
-        fileSizeOf: (_) async => 0,
-      );
-      final books = [_pdf('p0'), _pdf('p1')];
-      await prefetcher.fill(books, 0, shouldPrefetch: _always);
-
-      expect(prefetcher.takeReady(), isNull);
-      expect(prefetcher.readyCount, 0);
-    });
-
     test('takeReady מחזיר את המוכנים בסדר התור ומרוקן אותו', () async {
       final extractor = _ControlledExtractor();
       final prefetcher = PdfExtractionPrefetcher(

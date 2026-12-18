@@ -295,8 +295,8 @@ void main() {
       expect(controller.selection.isCollapsed, isTrue);
       expect(
         controller.selection.baseOffset,
-        greaterThan(0),
-        reason: 'קיצור מילה+שמאל חייב להתקדם במחרוזת, לא להישאר בהתחלה',
+        3,
+        reason: 'קיצור מילה+שמאל מתקדם מילה שלמה (סוף "אבג"), לא תו אחד',
       );
     });
 
@@ -313,8 +313,8 @@ void main() {
       expect(controller.selection.isCollapsed, isTrue);
       expect(
         controller.selection.baseOffset,
-        lessThan(text.length),
-        reason: 'קיצור מילה+ימין חייב לחזור אחורה במחרוזת, לא להישאר בסוף',
+        8,
+        reason: 'קיצור מילה+ימין חוזר מילה שלמה (תחילת "זחט"), לא תו אחד',
       );
     });
 
@@ -722,6 +722,78 @@ void main() {
       }
     });
   }
+
+  // קצה בחירה שירד אל מחוץ לתצוגה: Flutter מחזיר לו SelectionPoint ריק, ו-
+  // selectionEndpoints משכפל את הקצה השני. גובה הקצה הריק זורק Null check.
+  testWidgets('הרחבה במקלדת מעבר לתצוגה ממשיכה להרחיב ולא זורקת', (
+    tester,
+  ) async {
+    regionKey = GlobalKey<SelectableRegionState>();
+    sel = null;
+    final focusNode = FocusNode();
+    addTearDown(focusNode.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Center(
+            child: SizedBox(
+              width: 400,
+              height: 300,
+              child: RtlSelectionShortcuts(
+                child: SelectableRegion(
+                  key: regionKey,
+                  focusNode: focusNode,
+                  selectionControls: emptyTextSelectionControls,
+                  onSelectionChanged: (v) {
+                    if (!rtlSelectionPriming) sel = v?.plainText;
+                  },
+                  child: ListView(
+                    children: [
+                      for (var i = 0; i < 40; i++)
+                        Text(
+                          'שורה מספר $i בספר',
+                          style: const TextStyle(fontSize: 24),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    focusNode.requestFocus();
+    await tester.pump();
+
+    // גרירת עכבר בתוך השורה הראשונה.
+    final rect = tester.getRect(find.text('שורה מספר 0 בספר'));
+    final gesture = await tester.startGesture(
+      Offset(rect.right - 2, rect.center.dy),
+      kind: PointerDeviceKind.mouse,
+    );
+    addTearDown(gesture.removePointer);
+    await tester.pump();
+    await gesture.moveTo(Offset(rect.right - 60, rect.center.dy));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(sel, isNotEmpty);
+
+    // Shift+למטה עד שקצה הבחירה יורד מתחת לתצוגה, ועוד קצת.
+    var length = sel!.length;
+    for (var i = 0; i < 24; i++) {
+      await shiftPress(tester, LogicalKeyboardKey.arrowDown);
+      expect(tester.takeException(), isNull, reason: 'Shift+למטה מס׳ ${i + 1}');
+      expect(
+        sel!.length,
+        greaterThan(length),
+        reason: 'Shift+למטה מס׳ ${i + 1}',
+      );
+      length = sel!.length;
+    }
+  });
 
   testWidgets('LTR: ה-widget שקוף ואינו מוסיף Shortcuts', (tester) async {
     await tester.pumpWidget(

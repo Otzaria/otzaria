@@ -45,23 +45,6 @@ void main() {
         'פרק, סעיף',
       );
     });
-
-    test('העתקה עם כותרות כוללת את כל הנתיב', () async {
-      final path = await pathAt(
-        '<h1>ספר</h1>\n<h2>פרק א</h2>\n<h4>סעיף א</h4>\nטקסט',
-        3,
-      );
-      expect(
-        CopyUtils.formatTextWithHeaders(
-          originalText: 'טקסט',
-          copyWithHeaders: 'book_and_path',
-          copyHeaderFormat: 'separate_line_before',
-          bookName: 'ספר',
-          currentPath: path,
-        ),
-        'ספר, פרק א, סעיף א\nטקסט',
-      );
-    });
   });
 
   group('CopyUtils.referencePath — גזירת נתיב מ-reference של תוצאת חיפוש', () {

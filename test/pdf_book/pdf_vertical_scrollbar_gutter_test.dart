@@ -19,6 +19,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
@@ -111,7 +112,8 @@ void main() {
     expect(track, findsWidgets);
     final trackRect = tester.getRect(track.first);
     final viewerRect = tester.getRect(find.byType(PdfViewer));
-    expect(trackRect.width, greaterThan(0));
+    // רוחב הרצועה כמו בספרי טקסט (#7514).
+    expect(trackRect.width, AppTokens.scrollbarGutter);
     // הסרגל בתעלה משלו מימין לצפיין, ולא מעל הדף עצמו.
     expect(viewerRect.right, lessThanOrEqualTo(trackRect.left));
 

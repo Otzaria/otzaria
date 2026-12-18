@@ -8,8 +8,9 @@ import 'package:otzaria/core/windowing/dialog_owner.dart';
 /// מדמה בורר בבעלות חלון גם כשהבדיקה אינה יוצרת חלון מערכת.
 void captureFileSaves(
   FilePickerPlatform picker,
-  void Function(Uint8List bytes) onSave,
-) {
+  void Function(Uint8List bytes) onSave, {
+  void Function(String fileName)? onFileName,
+}) {
   final previous = FilePickerPlatform.instance;
   FilePickerPlatform.instance = picker;
   addTearDown(() => FilePickerPlatform.instance = previous);
@@ -25,6 +26,7 @@ void captureFileSaves(
   messenger.setMockMethodCallHandler(channel, (call) async {
     if (call.method == 'save') {
       onSave(Uint8List.fromList((call.arguments['bytes'] as List).cast<int>()));
+      onFileName?.call(call.arguments['fileName'] as String);
     }
     return null;
   });

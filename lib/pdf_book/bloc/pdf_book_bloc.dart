@@ -92,6 +92,7 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     on<LoadProgressed>(_onLoadProgressed);
     on<LoadWatchdogPaused>(_onLoadWatchdogPaused);
     on<LoadSlow>(_onLoadSlow);
+    on<LoadPreparationProgressed>(_onLoadPreparationProgressed);
 
     // Navigation events
     on<RememberPdfLocation>(_onRememberPdfLocation);
@@ -430,6 +431,16 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     _startLoadWatchdog();
   }
 
+  /// הכנת גופנים מתקדמת: דוחים את הכישלון, אבל לא את הודעת האיטיות.
+  void _onLoadPreparationProgressed(
+    LoadPreparationProgressed event,
+    Emitter<PdfBookState> emit,
+  ) {
+    if (state is PdfBookLoading && _watchdogFiredCount > 0) {
+      _startLoadWatchdog();
+    }
+  }
+
   void _onLoadWatchdogPaused(
     LoadWatchdogPaused event,
     Emitter<PdfBookState> emit,
@@ -470,7 +481,10 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
   ) {
     final current = state;
     if (current is! PdfBookLoaded) return;
-    tab.navigationHistory.remember(event.location);
+    tab.navigationHistory.remember(
+      event.location,
+      keepForward: event.keepForward,
+    );
   }
 
   Future<void> _travelToPdfLocation(

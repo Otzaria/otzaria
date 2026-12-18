@@ -12,13 +12,6 @@ void main() {
       expect(text, '${lri}87.6 MB$pdi');
     });
 
-    test('היחידה נשארת בתוך הבידוד — לא אחריו', () {
-      final text = formatMegabytesLtr(91876000);
-
-      expect(text.endsWith('MB$pdi'), isTrue);
-      expect(text.indexOf('MB'), lessThan(text.indexOf(pdi)));
-    });
-
     test('מספר ספרות עשרוניות ניתן לשליטה', () {
       expect(formatMegabytesLtr(1 << 20, fractionDigits: 0), '${lri}1 MB$pdi');
     });

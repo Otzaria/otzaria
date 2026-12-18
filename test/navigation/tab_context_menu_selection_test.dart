@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/window_messages.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
@@ -428,7 +429,12 @@ void main() {
           await _menuAction(tester, 'ספר ג', 'העבר לחלון חדש');
 
           expect(opener.groups.single, [originals[0]]);
-          expect(find.text(WindowMessages.cannotTransferTab), findsOneWidget);
+          expect(
+            find.text(
+              UiSnack.normalizeFinalPeriod(WindowMessages.cannotTransferTab),
+            ),
+            findsOneWidget,
+          );
           expect(bloc.state.tabs.map((t) => t.title), [
             'ספר ב',
             'ספר ג',
@@ -455,7 +461,12 @@ void main() {
           await _menuAction(tester, 'ספר א', 'העבר לחלון חדש');
 
           expect(opener.calls, isNot(contains('openWindow')));
-          expect(find.text(WindowMessages.cannotTransferTab), findsOneWidget);
+          expect(
+            find.text(
+              UiSnack.normalizeFinalPeriod(WindowMessages.cannotTransferTab),
+            ),
+            findsOneWidget,
+          );
           expect(bloc.state.tabs, hasLength(3));
           await _dismissSnack(tester);
         },
@@ -494,7 +505,12 @@ void main() {
           expect(received, [('ספר א', null), ('ספר ד', null), ('ספר ב', 3)]);
           // רק מה שהיעד אישר יוצא מכאן; השאר נשאר, עם הודעה אחת.
           expect(bloc.state.tabs.map((t) => t.title), ['ספר ג', 'ספר ד']);
-          expect(find.text(WindowMessages.transferFailed), findsOneWidget);
+          expect(
+            find.text(
+              UiSnack.normalizeFinalPeriod(WindowMessages.transferFailed),
+            ),
+            findsOneWidget,
+          );
           await _dismissSnack(tester);
         },
       );

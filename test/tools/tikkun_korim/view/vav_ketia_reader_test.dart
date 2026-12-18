@@ -1,8 +1,4 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tools/tikkun_korim/models/tikkun_models.dart';
@@ -37,10 +33,7 @@ Widget _row(TikkunTradition tradition, TikkunVavKetia form) {
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    for (final entry in {
-      ...kTikkunBundledFontAssets,
-      'FrankRuhlCLM': 'fonts/FrankRuehlCLM-Medium.ttf',
-    }.entries) {
+    for (final entry in kTikkunBundledFontAssets.entries) {
       await (FontLoader(
         entry.key,
       )..addFont(rootBundle.load(entry.value))).load();
@@ -70,71 +63,6 @@ void main() {
         expect(texts, contains('בריתי'));
         expect(tester.takeException(), isNull);
       }
-    }
-  });
-
-  testWidgets('תצוגה אמיתית של ברירות המחדל והחלפה ידנית', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1000, 650));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final capture = GlobalKey();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(fontFamily: 'FrankRuhlCLM'),
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: RepaintBoundary(
-            key: capture,
-            child: Scaffold(
-              body: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'וי״ו קטיעא — הרינדור של תיקון קוראים',
-                      style: TextStyle(fontSize: 28),
-                    ),
-                    for (final example in [
-                      (
-                        'אשכנז וספרד — לפי המסורת',
-                        TikkunTradition.ashkenazSephard,
-                        TikkunVavKetia.auto,
-                      ),
-                      (
-                        'תימן — לפי המסורת',
-                        TikkunTradition.yemen,
-                        TikkunVavKetia.auto,
-                      ),
-                      (
-                        'בחירה ידנית — כעין יו״ד',
-                        TikkunTradition.yemen,
-                        TikkunVavKetia.yod,
-                      ),
-                    ]) ...[
-                      const SizedBox(height: 28),
-                      Text(example.$1, style: const TextStyle(fontSize: 22)),
-                      _row(example.$2, example.$3),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(tester.takeException(), isNull);
-    final output = Platform.environment['TIKKUN_VAV_PREVIEW'];
-    if (output != null) {
-      await tester.runAsync(() async {
-        final boundary =
-            capture.currentContext!.findRenderObject() as RenderRepaintBoundary;
-        final image = await boundary.toImage(pixelRatio: 2);
-        final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-        await File(output).writeAsBytes(bytes.buffer.asUint8List());
-        image.dispose();
-      });
     }
   });
 }

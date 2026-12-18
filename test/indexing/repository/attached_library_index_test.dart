@@ -1,6 +1,8 @@
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
+
 import 'dart:math';
+
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -280,15 +282,12 @@ void main() {
       });
     }
 
-    test('מסד שהוסר — המפתחות שלו נמחקים', () async {
-      final removed = await run(libraries: [_lib()]);
-      expect(removed, contains('db:gone:5'));
-      expect(removed, isNot(contains('db:$_slug:1')));
-    });
-
-    test('ספר שנמחק ממסד זמין שנטען לעץ — נמחק', () async {
-      expect(await run(libraries: [_lib()]), contains('db:$_slug:99'));
-    });
+    test(
+      'מסד זמין שנטען לעץ — נמחקים מפתחות מסד שהוסר וספר שנמחק, ולא ספר קיים',
+      () async {
+        expect(await run(libraries: [_lib()]), {'db:$_slug:99', 'db:gone:5'});
+      },
+    );
 
     test('מסד לא-זמין — המפתחות נשמרים', () async {
       final removed = await run(

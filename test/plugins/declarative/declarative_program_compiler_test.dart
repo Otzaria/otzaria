@@ -69,15 +69,21 @@ void main() {
       );
     });
 
-    test('trigger שעדיין אינו מחווט בזמן ריצה נדחה', () {
-      final program = _validProgram();
-      program['triggers'] = ['database.sourceChanged'];
+    // trigger שעדיין אינו מחווט בזמן ריצה, או שאינו נתמך, נדחה.
+    for (final trigger in [
+      'database.sourceChanged',
+      'reader.selectionChanged',
+    ]) {
+      test('trigger $trigger נדחה', () {
+        final program = _validProgram();
+        program['triggers'] = [trigger];
 
-      expect(
-        () => _compiler().compile(program),
-        _throwsProgramError('declarative.invalid_trigger'),
-      );
-    });
+        expect(
+          () => _compiler().compile(program),
+          _throwsProgramError('declarative.invalid_trigger'),
+        );
+      });
+    }
 
     test('settings.changed ו-app.startup נתמכים, גם יחד', () {
       final program = _validProgram();
@@ -86,16 +92,6 @@ void main() {
       final compiled = _compiler().compile(program);
 
       expect(compiled.triggers, ['app.startup', 'settings.changed']);
-    });
-
-    test('reader.selectionChanged אינו נתמך', () {
-      final program = _validProgram();
-      program['triggers'] = ['reader.selectionChanged'];
-
-      expect(
-        () => _compiler().compile(program),
-        _throwsProgramError('declarative.invalid_trigger'),
-      );
     });
 
     test('reference לפקודה עתידית נדחה', () {

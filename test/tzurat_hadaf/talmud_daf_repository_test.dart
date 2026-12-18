@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
@@ -74,9 +75,11 @@ void main() {
         TalmudDafFontLoader.vilnaFaceName,
         TalmudDafFontLoader.frankRuehlFaceName,
         TalmudDafFontLoader.rashiFaceName,
+        'OTVilna-Bold',
         'RommVilna-Regular',
         'Mekorot-Regular',
         'Mekorot-Light',
+        'Mekorot-Bold',
       });
       expect(set.faces.keys.toSet(), TalmudDafFontLoader.faceNames);
       final frank = set.faces[TalmudDafFontLoader.frankRuehlFaceName]!;
@@ -120,21 +123,26 @@ void main() {
       expect(style.missingFaces(foreign), {'Romm Vilna Title'});
     });
 
-    test('the Rambam fonts load by name, each with its own baseline', () async {
+    test('the extra fonts load by name, each with its own baseline', () async {
       final set = await TalmudDafFontLoader.load();
       final families = <String>{};
       for (final MapEntry(key: name, value: (family, assets))
           in TalmudDafFontLoader.extraFaces.entries) {
         final face = set.faces[name]!;
         expect(face.family, family, reason: name);
-        expect(face.sizeAdjust, 1.0, reason: name);
+        final size = name == 'OTVilna-Bold' ? set.fonts.squareSizeAdjust : 1.0;
+        expect(face.sizeAdjust, size, reason: name);
         expect(face.baseline, inInclusiveRange(0.6, 1.0), reason: name);
         // הקו נגזר מהקובץ עצמו, כמו בגופני הש"ס.
         final data = await rootBundle.load(assets.first);
         final metrics = TalmudDafFontLoader.metricsOf(
           data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
         )!;
-        expect(face.baseline, closeTo(metrics.baseline(), 1e-9), reason: name);
+        expect(
+          face.baseline,
+          closeTo(metrics.baseline(sizeAdjust: size), 1e-9),
+          reason: name,
+        );
         families.add(face.family);
       }
       expect(families, hasLength(TalmudDafFontLoader.extraFaces.length));
@@ -160,6 +168,131 @@ void main() {
       expect(fonts.title, 'TzuratHadafRommVilna');
       expect(fonts.rashi, 'TzuratHadafMekorotRegular');
       expect(style.missingFaces(page), isEmpty);
+    });
+
+    test('every built-in name loads its own file as the text font', () async {
+      const mekorot = 'packages/otzaria_mekorot';
+      const files = {
+        'Mekorot-Light': '$mekorot/Mekorot-Light.ttf',
+        'Mekorot-Regular': '$mekorot/Mekorot-Regular.ttf',
+        'Mekorot-SemiBold': '$mekorot/Mekorot-SemiBold.ttf',
+        'Mekorot-Bold': '$mekorot/Mekorot-Bold.ttf',
+        'OTVilna-Regular': 'fonts/tzurat_hadaf/OTVilna-Regular.otf',
+        'OTVilna-Bold': 'fonts/tzurat_hadaf/OTVilna-Bold.otf',
+        'RommVilna-Regular': 'fonts/tzurat_hadaf/RommVilna-Regular.ttf',
+        'FrankRuehlCLM-Medium': 'fonts/FrankRuehlCLM-Medium.ttf',
+      };
+      final set = await TalmudDafFontLoader.load();
+      expect(set.faces.keys.toSet(), files.keys.toSet());
+      for (final MapEntry(key: name, value: asset) in files.entries) {
+        final data = await rootBundle.load(asset);
+        expect(
+          TalmudDafFontLoader.registeredFaces(set.faces[name]!.family)!.first,
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          reason: name,
+        );
+      }
+      expect({
+        for (final face in set.faces.values) face.family,
+      }, hasLength(files.length));
+    });
+
+    test('a bold file is a font of its own name and still the bold of its '
+        'family', () async {
+      final set = await TalmudDafFontLoader.load();
+      double width(String family, FontWeight weight) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: 'אמר רבי יוחנן',
+            style: TextStyle(
+              fontFamily: family,
+              fontSize: 100,
+              fontWeight: weight,
+            ),
+          ),
+          textDirection: TextDirection.rtl,
+        )..layout();
+        addTearDown(painter.dispose);
+        return painter.width;
+      }
+
+      for (final (regular, bold, asset) in [
+        (
+          TalmudDafFontLoader.vilnaFaceName,
+          'OTVilna-Bold',
+          TalmudDafFontLoader.squareAssets.last,
+        ),
+        (
+          TalmudDafFontLoader.rashiFaceName,
+          'Mekorot-Bold',
+          TalmudDafFontLoader.rashiAssets.last,
+        ),
+      ]) {
+        final family = set.faces[regular]!.family;
+        final own = set.faces[bold]!.family;
+        expect(own, isNot(family));
+        final data = await rootBundle.load(asset);
+        final bytes = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
+        expect(TalmudDafFontLoader.registeredFaces(own)!.single, bytes);
+        expect(TalmudDafFontLoader.registeredFaces(family)!.last, bytes);
+        // משקל הטקסט במשפחה העצמאית הוא הקובץ המודגש, ולא הרגיל.
+        final drawn = width(own, FontWeight.w400);
+        expect(drawn, width(family, FontWeight.w700), reason: bold);
+        expect(drawn, isNot(width(family, FontWeight.w400)), reason: bold);
+      }
+    });
+
+    test('a page face uses its built-in font at its own size and features, '
+        'and a face without its font is missing', () async {
+      final set = await TalmudDafFontLoader.load();
+      final style = DafStyle(fonts: set.fonts, faces: set.faces);
+      DafPage page(Map<String, String> fonts) => DafPage.fromJson({
+        'v': 1,
+        'tract': 'T',
+        'page': 'P',
+        'w': 900,
+        'h': 1273,
+        'boldEm': 1.0,
+        'leadEm': 1.0,
+        'faces': {
+          'label': {'font': 'OTVilna-Bold', 'size': 0.96544},
+          'closing': {
+            'font': 'OTVilna-Bold',
+            'size': 0.862,
+            'features': {'ss01': 1},
+          },
+          'heading': {'font': 'RommVilna-Title', 'size': 0.9},
+        },
+        'fonts': fonts,
+        'els': const [],
+      });
+      final bold = set.faces['OTVilna-Bold']!;
+
+      final label = page({'square': 'OTVilna-Regular', 'title': 'label'});
+      final fonts = style.fontsFor(label);
+      expect(style.missingFaces(label), isEmpty);
+      expect(fonts.square, TalmudDafFontLoader.squareFamily);
+      expect(fonts.title, bold.family);
+      expect(fonts.titleSizeAdjust, 0.96544);
+      expect(fonts.features(DafFontRole.title), isEmpty);
+
+      final closing = style.fontsFor(page({'title': 'closing'}));
+      expect(closing.title, bold.family);
+      expect(closing.titleBaseline, closeTo(bold.baseline, 1e-9));
+      expect(closing.features(DafFontRole.title), const [
+        FontFeature('ss01', 1),
+      ]);
+
+      final plain = style.fontsFor(page({'title': 'OTVilna-Bold'}));
+      expect(plain.title, bold.family);
+      expect(plain.titleSizeAdjust, set.fonts.squareSizeAdjust);
+
+      expect(style.missingFaces(page({'title': 'heading'})), {
+        'RommVilna-Title',
+      });
     });
 
     test('concurrent square faces share the same Rashi registration', () async {

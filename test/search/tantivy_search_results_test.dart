@@ -263,8 +263,10 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byType(SearchResultSourceTag), findsWidgets);
-      expect(find.text('אוצריא'), findsWidgets);
+      final cards = find.byType(EngineResultCard).evaluate().length;
+      expect(cards, greaterThan(1));
+      expect(find.byType(SearchResultSourceTag), findsNWidgets(cards));
+      expect(find.text('אוצריא'), findsNWidgets(cards));
     });
 
     testWidgets('קפיצה לסוף אלפי תוצאות בונה רק את כרטיסי היעד '
@@ -433,18 +435,6 @@ void main() {
       expect(keptOffset, scrolledOffset);
     });
 
-    testWidgets('כפתור העתקה מוצג בכרטיסי תוצאות', (tester) async {
-      await tester.pumpWidget(buildWidget());
-      await tester.pump();
-
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is Icon && w.icon == FluentIcons.copy_24_regular,
-        ),
-        findsWidgets,
-      );
-    });
-
     testWidgets('לחיצה על כפתור העתקה מעתיקה את טקסט התוצאה ללוח', (
       tester,
     ) async {
@@ -492,10 +482,7 @@ void main() {
       await tester.tap(copyButtons.at(_kHtmlTextIndex));
       await tester.pump();
 
-      expect(copiedText, isNotNull);
-      expect(copiedText, isNot(contains('<font')));
-      expect(copiedText, contains('טקסט'));
-      expect(copiedText, contains('HTML'));
+      expect(copiedText, 'טקסט עם HTML');
     });
 
     testWidgets('כרטיס כללי מציג ומעתיק הערה בנפרד מגוף הספר', (tester) async {
@@ -1001,9 +988,7 @@ void main() {
         await tester.tap(copyButtons.at(_kHolyNamesIndex));
         await tester.pump();
 
-        expect(copiedText, isNotNull);
-        expect(copiedText, isNot(contains('יהוה')));
-        expect(copiedText, contains('יקוק'));
+        expect(copiedText, 'ברוך יקוק');
       },
     );
   });

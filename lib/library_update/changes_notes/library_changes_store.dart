@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/utils/file/atomic_text_write.dart';
 import 'package:path/path.dart' as p;
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
@@ -73,9 +74,7 @@ class LibraryChangesStore {
     final dir = await _pendingDir();
     await dir.create(recursive: true);
     final target = p.join(dir.path, '$releaseTag.md');
-    final tmp = File('$target.tmp');
-    await tmp.writeAsString(markdown, encoding: utf8, flush: true);
-    await tmp.rename(target);
+    await writeTextAtomically(File(target), markdown);
   }
 
   /// האם כבר יש הערות ל-[releaseTag] (ממתינות או שהוצגו).

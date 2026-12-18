@@ -186,14 +186,12 @@ OpenedTab tabFromBookmark(Bookmark bookmark, {double? screenWidth}) {
       return PdfCommentatorsTab(sourceTab: sourceTab);
     }
 
-    final sourceTab =
-        OpenedTab.fromBook(
-              bookmark.book,
-              bookmark.index,
-              commentators: bookmark.commentatorsToShow,
-              openLeftPane: openLeftPane,
-            )
-            as TextBookTab;
+    final sourceTab = OpenedTab.fromBook(
+      bookmark.book,
+      bookmark.index,
+      commentators: bookmark.commentatorsToShow,
+      openLeftPane: openLeftPane,
+    ) as TextBookTab;
     return CommentatorsTab(sourceTab: sourceTab)
       ..applyBookSelection = false
       ..selectedCommentators = List.of(bookmark.commentatorsToShow);

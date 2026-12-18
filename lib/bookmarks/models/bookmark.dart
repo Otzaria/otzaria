@@ -153,7 +153,10 @@ class Bookmark {
   /// ההרכב כאן הוא בדיוק מה ש-`addBookmark` מונע כפילות עליו — זיהוי הספר,
   /// המיקום וסוג היעד — ולכן שתי סימניות אינן יכולות לחלוק אותו.
   String get bookmarkIdentity {
-    final base = '${bookIdentity(book)}|$index|${targetKind.name}';
+    final hint = readingAnchor?.viewHint;
+    final base =
+        '${bookIdentity(book)}|$index|${targetKind.name}'
+        '${hint == null ? '' : '|view:$hint'}';
     final id = workspaceId;
     return id == null || id.isEmpty ? base : '$base@ws:$id';
   }

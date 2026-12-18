@@ -168,26 +168,14 @@ void main() {
     );
 
     test('prepareInstall accepts app.user_email.read permission', () async {
-      final archivePath = p.join(tempDir.path, 'plugin.zip');
-      final archive = Archive()
-        ..addFile(
-          ArchiveFile.string(
-            'manifest.json',
-            jsonEncode({
-              'schemaVersion': 1,
-              'id': 'test.user.email.plugin',
-              'version': '1.0.0',
-              'name': 'User Email',
-              'entrypoint': 'index.html',
-              'permissions': ['app.user_email.read'],
-            }),
-          ),
-        )
-        ..addFile(ArchiveFile.string('index.html', '<html></html>'));
-
-      final zipData = ZipEncoder().encode(archive);
-      expect(zipData, isNotNull);
-      File(archivePath).writeAsBytesSync(zipData);
+      final archivePath = _writeArchive(tempDir, 'plugin.zip', {
+        'schemaVersion': 1,
+        'id': 'test.user.email.plugin',
+        'version': '1.0.0',
+        'name': 'User Email',
+        'entrypoint': 'index.html',
+        'permissions': ['app.user_email.read'],
+      });
 
       final preparedInstall = await installer.prepareInstall(archivePath);
 
@@ -196,31 +184,19 @@ void main() {
     });
 
     test('prepareInstall rejects invalid toolTab icon name', () async {
-      final archivePath = p.join(tempDir.path, 'plugin_invalid_icon.zip');
-      final archive = Archive()
-        ..addFile(
-          ArchiveFile.string(
-            'manifest.json',
-            jsonEncode({
-              'schemaVersion': 1,
-              'id': 'test.invalid.icon.name',
-              'version': '1.0.0',
-              'name': 'Invalid Icon',
-              'entrypoint': 'index.html',
-              'contributes': {
-                'toolTab': {
-                  'title': 'Invalid Icon',
-                  'iconName': 'calendar_24_light',
-                },
-              },
-            }),
-          ),
-        )
-        ..addFile(ArchiveFile.string('index.html', '<html></html>'));
-
-      final zipData = ZipEncoder().encode(archive);
-      expect(zipData, isNotNull);
-      File(archivePath).writeAsBytesSync(zipData);
+      final archivePath = _writeArchive(tempDir, 'plugin_invalid_icon.zip', {
+        'schemaVersion': 1,
+        'id': 'test.invalid.icon.name',
+        'version': '1.0.0',
+        'name': 'Invalid Icon',
+        'entrypoint': 'index.html',
+        'contributes': {
+          'toolTab': {
+            'title': 'Invalid Icon',
+            'iconName': 'calendar_24_light',
+          },
+        },
+      });
 
       expect(
         () => installer.prepareInstall(archivePath),
@@ -237,39 +213,31 @@ void main() {
     test(
       'prepareInstall rejects malformed declarative startup fields',
       () async {
-        final archivePath = p.join(tempDir.path, 'plugin_invalid_startup.zip');
-        final archive = Archive()
-          ..addFile(
-            ArchiveFile.string(
-              'manifest.json',
-              jsonEncode({
-                'schemaVersion': 1,
-                'id': 'test.invalid.startup',
-                'version': '1.0.0',
-                'name': 'Bad Startup',
-                'entrypoint': 'index.html',
-                'minAppVersion': '0.9.97',
-                'permissions': ['app.startup_contributions'],
-                'contributes': {
-                  'startup': {
-                    'toolbarItems': [
-                      {
-                        'id': 'button',
-                        'title': 'Button',
-                        'icon': 'apps_24_regular',
-                      },
-                    ],
-                    'keepAlive': 'yes',
+        final archivePath = _writeArchive(
+          tempDir,
+          'plugin_invalid_startup.zip',
+          {
+            'schemaVersion': 1,
+            'id': 'test.invalid.startup',
+            'version': '1.0.0',
+            'name': 'Bad Startup',
+            'entrypoint': 'index.html',
+            'minAppVersion': '0.9.97',
+            'permissions': ['app.startup_contributions'],
+            'contributes': {
+              'startup': {
+                'toolbarItems': [
+                  {
+                    'id': 'button',
+                    'title': 'Button',
+                    'icon': 'apps_24_regular',
                   },
-                },
-              }),
-            ),
-          )
-          ..addFile(ArchiveFile.string('index.html', '<html></html>'));
-
-        final zipData = ZipEncoder().encode(archive);
-        expect(zipData, isNotNull);
-        File(archivePath).writeAsBytesSync(zipData);
+                ],
+                'keepAlive': 'yes',
+              },
+            },
+          },
+        );
 
         expect(
           () => installer.prepareInstall(archivePath),
@@ -304,25 +272,13 @@ void main() {
           updatedAt: DateTime(2024),
         );
 
-        final archivePath = p.join(tempDir.path, 'plugin_prerelease.zip');
-        final archive = Archive()
-          ..addFile(
-            ArchiveFile.string(
-              'manifest.json',
-              jsonEncode({
-                'schemaVersion': 1,
-                'id': 'test.prerelease.plugin',
-                'version': '1.0.1',
-                'name': 'Prerelease',
-                'entrypoint': 'index.html',
-              }),
-            ),
-          )
-          ..addFile(ArchiveFile.string('index.html', '<html></html>'));
-
-        final zipData = ZipEncoder().encode(archive);
-        expect(zipData, isNotNull);
-        File(archivePath).writeAsBytesSync(zipData);
+        final archivePath = _writeArchive(tempDir, 'plugin_prerelease.zip', {
+          'schemaVersion': 1,
+          'id': 'test.prerelease.plugin',
+          'version': '1.0.1',
+          'name': 'Prerelease',
+          'entrypoint': 'index.html',
+        });
 
         final preparedInstall = await installer.prepareInstall(archivePath);
         expect(preparedInstall.manifest.version, '1.0.1');
@@ -525,6 +481,71 @@ void main() {
           );
       expect(releases, isEmpty);
     });
+
+    // #7339: דיסק נתונים שמתנתק באמצע (Win32 1006) אסור שישאיר תוסף רשום
+    // עם release חלקי.
+    for (final isUpdate in [true, false]) {
+      test('כשל כתיבה באמצע ההעתקה אינו רושם release חלקי '
+          '(${isUpdate ? 'עדכון' : 'התקנה'}, #7339)', () async {
+        const pluginId = 'test.partial.write';
+        final oldInstallPath = await AppPaths.getPluginInstallPath(pluginId);
+        final oldEntrypoint = File(p.join(oldInstallPath, 'index.html'));
+        if (isUpdate) {
+          await oldEntrypoint.create(recursive: true);
+          await oldEntrypoint.writeAsString('old-version');
+          repository.plugin = InstalledPlugin(
+            pluginId: pluginId,
+            name: 'Partial Write',
+            version: '1.0.0',
+            installPath: oldInstallPath,
+            entrypointPath: 'index.html',
+            enabled: true,
+            pinned: false,
+            manifest: _buildInstalledManifest(
+              id: pluginId,
+              version: '1.0.0',
+              name: 'Partial Write',
+            ),
+            installedAt: DateTime(2024),
+            updatedAt: DateTime(2024),
+          );
+        }
+        final sourceDir = Directory(p.join(tempDir.path, 'partial-source'))
+          ..createSync();
+        File(p.join(sourceDir.path, 'index.html')).writeAsStringSync('new');
+        File(p.join(sourceDir.path, 'assets', 'app.js'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('js');
+
+        await expectLater(
+          IOOverrides.runZoned(
+            () => installer.finalizeInstall(
+              sourceDir.path,
+              _buildInstalledManifest(
+                id: pluginId,
+                version: '2.0.0',
+                name: 'Partial Write',
+              ),
+              grantedPermissions: const {},
+            ),
+            createDirectory: (path) =>
+                p.basename(path) == 'assets' && path.contains('.release-')
+                ? _FailingCreateDirectory(path)
+                : _realDirectory(path),
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+
+        expect(repository.savedPlugins, isEmpty);
+        if (isUpdate) {
+          expect(await oldEntrypoint.readAsString(), 'old-version');
+        }
+        final releases = Directory(p.dirname(oldInstallPath))
+            .listSync()
+            .where((e) => p.basename(e.path).startsWith('.release-'));
+        expect(releases, isEmpty);
+      });
+    }
 
     test('commit מוצלח מצביע ל-release חדש ורק אז מוחק את הישן', () async {
       const pluginId = 'test.release.swap';
@@ -831,4 +852,29 @@ PluginManifest _buildInstalledManifest({
     defaultPinned: false,
     publishedDataTypes: const [],
   );
+}
+
+/// [Directory] אמיתי, שנבנה מחוץ ל-IOOverrides של הבדיקה.
+Directory _realDirectory(String path) =>
+    IOOverrides.runWithIOOverrides(() => Directory(path), _NoOverrides());
+
+final class _NoOverrides extends IOOverrides {}
+
+/// תיקייה שיצירתה נכשלת כמו בדיסק שהתנתק באמצע הכתיבה.
+class _FailingCreateDirectory implements Directory {
+  _FailingCreateDirectory(this.path);
+
+  @override
+  final String path;
+
+  @override
+  Future<Directory> create({bool recursive = false}) async =>
+      throw FileSystemException(
+        'The volume for a file has been externally altered',
+        path,
+        const OSError('externally altered', 1006),
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

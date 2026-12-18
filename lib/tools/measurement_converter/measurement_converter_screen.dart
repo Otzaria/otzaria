@@ -95,6 +95,9 @@ class _MeasurementConverterScreenState
     ],
   };
 
+  // ברירת המחדל היא היחידה הראשונה, חוץ ממשקל: שם המטבעות הקטנים לפני הדינר.
+  static const _defaultUnits = {'משקל': 'דינרים'};
+
   final Map<String, List<String>> _opinions = {
     'אורך': modernLengthFactors.keys.toList(),
     'שטח': modernAreaFactors.keys.toList(),
@@ -123,22 +126,20 @@ class _MeasurementConverterScreenState
 
   void _restoreSelectionsForCurrentCategory() {
     // Restore remembered selections or use defaults
-    _selectedFromUnit =
-        _rememberedFromUnits[_selectedCategory] ??
-        _units[_selectedCategory]!.first;
-    _selectedToUnit =
-        _rememberedToUnits[_selectedCategory] ??
-        _units[_selectedCategory]!.first;
+    final defaultUnit =
+        _defaultUnits[_selectedCategory] ?? _units[_selectedCategory]!.first;
+    _selectedFromUnit = _rememberedFromUnits[_selectedCategory] ?? defaultUnit;
+    _selectedToUnit = _rememberedToUnits[_selectedCategory] ?? defaultUnit;
     _selectedOpinion =
         _rememberedOpinions[_selectedCategory] ??
         _opinions[_selectedCategory]?.first;
 
     // Validate that remembered selections are still valid for current category
     if (!_units[_selectedCategory]!.contains(_selectedFromUnit)) {
-      _selectedFromUnit = _units[_selectedCategory]!.first;
+      _selectedFromUnit = defaultUnit;
     }
     if (!_units[_selectedCategory]!.contains(_selectedToUnit)) {
-      _selectedToUnit = _units[_selectedCategory]!.first;
+      _selectedToUnit = defaultUnit;
     }
     if (_opinions[_selectedCategory] != null &&
         !_opinions[_selectedCategory]!.contains(_selectedOpinion)) {
@@ -214,6 +215,10 @@ class _MeasurementConverterScreenState
       'איפות': 'איפה',
       'לתכים': 'לתך',
       'כורים': 'כור',
+      'פרוטות': 'פרוטה',
+      'איסרים': 'איסר',
+      'פונדיונים': 'פונדיון',
+      'מעות': 'מעה',
       'דינרים': 'דינר',
       'שקלים': 'שקל',
       'סלעים': 'סלע',
@@ -484,14 +489,12 @@ class _MeasurementConverterScreenState
                             context,
                             AppTokens.animFast,
                           ),
+                          // החלפה חלקה בין שני הפאנלים: מעבר שקוף והגדלה קלה, בלי סיבוב.
                           transitionBuilder: (child, animation) =>
-                              RotationTransition(
-                                turns: Tween<double>(
-                                  begin: 0.5,
-                                  end: 0.0,
-                                ).animate(animation),
-                                child: FadeTransition(
-                                  opacity: animation,
+                              FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: animation,
                                   child: child,
                                 ),
                               ),
@@ -613,7 +616,7 @@ class _MeasurementConverterScreenState
       onPaneWidthChanged: (nextWidth) {
         _categoriesPaneWidth = nextWidth;
       },
-      wrapPaneInFloatingPanel: true,
+      framelessInWideLayout: true,
       mainContent: SingleChildScrollView(
         padding: const EdgeInsets.all(AppTokens.spaceMD),
         child: Align(
@@ -639,7 +642,6 @@ class _MeasurementConverterScreenState
 
   Widget _buildCategoriesPane({required bool closeOnSelect}) {
     return Container(
-      color: AppSurfaces.panelBackground(context),
       padding: const EdgeInsets.symmetric(
         vertical: AppTokens.spaceMD,
         horizontal: AppTokens.spaceSM,

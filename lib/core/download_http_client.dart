@@ -2,14 +2,69 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/download_network_policy.dart';
+import 'package:otzaria/core/local_source_client.dart';
 
 /// לקוחות נפרדים נשארים בבעלות הקוראים; אין client גלובלי שנסגר בטעות.
 http.Client createDownloadClient([http.Client? inner]) {
   final client = inner ?? http.Client();
   final policy = DownloadNetworkPolicy.instance;
-  return policy.isSupported
+  return policy.isSupported && !isLocalSourceClient(client)
       ? DownloadHttpClient(client, policy: policy)
       : client;
+}
+
+/// [triggered] מסתיים כש-[isCancelled] הופך `true`, ומשמש כ-`abortTrigger` של
+/// בקשות פתוחות; קוטע גם בקשה תקועה. [dispose] עוצר את הבדיקה.
+class CancelWatch {
+  CancelWatch(
+    bool Function()? isCancelled, {
+    Duration interval = const Duration(milliseconds: 100),
+  }) {
+    if (isCancelled == null) return;
+    _timer = Timer.periodic(interval, (_) {
+      if (!isCancelled()) return;
+      _signal.complete();
+      dispose();
+    });
+  }
+
+  /// כמו [CancelWatch.new], כש-[checkCancelled] זורק [Exception] כשהריצה
+  /// בוטלה. [Error] הוא באג ואינו נבלע כביטול.
+  CancelWatch.fromCheck(void Function()? checkCancelled)
+    : this(
+        checkCancelled == null
+            ? null
+            : () {
+                try {
+                  checkCancelled();
+                  return false;
+                } on Exception {
+                  return true;
+                }
+              },
+      );
+
+  final _signal = Completer<void>();
+  Timer? _timer;
+
+  Future<void> get triggered => _signal.future;
+
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+  }
+}
+
+/// GET שנקטע (ב-[http.RequestAbortedException]) כש-[abortTrigger] מסתיים.
+Future<http.Response> getAbortable(
+  http.Client client,
+  Uri url, {
+  Map<String, String>? headers,
+  Future<void>? abortTrigger,
+}) async {
+  final request = http.AbortableRequest('GET', url, abortTrigger: abortTrigger)
+    ..headers.addAll(headers ?? const {});
+  return http.Response.fromStream(await client.send(request));
 }
 
 /// אוכף גם בקשות חוזרות ומפסיק גוף פתוח כשהרשת כבר אינה מותרת.

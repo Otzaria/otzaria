@@ -174,7 +174,7 @@ void main() {
     late FakeAppReportService service;
 
     blocTest<AppReportBloc, AppReportState>(
-      'דיווח ידני תקין: sending → finished, המייל נשמר, הטקסטים מוסתרים',
+      'דיווח ידני תקין נשמר ונשלח, עם שמירת המייל והסתרת מידע אישי',
       setUp: () => service = FakeAppReportService(),
       build: () => build(service: service),
       act: (bloc) async {
@@ -188,8 +188,26 @@ void main() {
       },
       skip: 5,
       expect: () => [
-        isA<AppReportEditing>().having((s) => s.isSending, 'sending', true),
         isA<AppReportEditing>()
+            .having(
+              (s) => s.submission,
+              'submission',
+              AppReportSubmission.saving,
+            )
+            .having((s) => s.isSending, 'isSending', true),
+        isA<AppReportEditing>()
+            .having(
+              (s) => s.submission,
+              'submission',
+              AppReportSubmission.sending,
+            )
+            .having((s) => s.isSending, 'isSending', true),
+        isA<AppReportEditing>()
+            .having(
+              (s) => s.submission,
+              'submission',
+              AppReportSubmission.finished,
+            )
             .having((s) => s.isFinished, 'finished', true)
             .having((s) => s.result?.issueNumber, 'issueNumber', 42),
       ],
@@ -287,7 +305,7 @@ void main() {
     );
 
     blocTest<AppReportBloc, AppReportState>(
-      'תוצאת כשל מהשירות מגיעה למצב finished',
+      'דחייה מהשירות מחזירה את הטופס לעריכה עם פרטי הכשל',
       build: () => build(
         service: FakeAppReportService(
           respond: (r) => AppReportDeliveryResult(
@@ -306,15 +324,32 @@ void main() {
           ..add(const AppReportEmailChanged('me@x.com'));
         await _submit(bloc);
       },
-      skip: 5,
+      skip: 4,
       expect: () => [
+        isA<AppReportEditing>().having(
+          (s) => s.submission,
+          'submission',
+          AppReportSubmission.saving,
+        ),
+        isA<AppReportEditing>().having(
+          (s) => s.submission,
+          'submission',
+          AppReportSubmission.sending,
+        ),
         isA<AppReportEditing>()
+            .having((s) => s.submission, 'submission', AppReportSubmission.idle)
+            .having((s) => s.invalidField, 'invalidField', 'delivery')
             .having(
               (s) => s.result?.status,
               'status',
               AppReportDeliveryStatus.failed,
             )
-            .having((s) => s.result?.rejectedField, 'field', 'title'),
+            .having(
+              (s) => s.result?.failureReason,
+              'failureReason',
+              AppReportFailureReason.rejected,
+            )
+            .having((s) => s.result?.rejectedField, 'rejectedField', 'title'),
       ],
     );
   });
@@ -386,6 +421,71 @@ void main() {
       includeErrorLog: false,
       images: [image],
     );
+
+    group('גרסת הספרייה', () {
+      Map<String, dynamic> diagnosticsAt(String version) => {
+        'appInfo': {
+          'library': {'version': version},
+        },
+      };
+
+      Future<AppReport> reportFrom(AppReportBloc bloc) async {
+        bloc.add(const AppReportAttachmentsRequested());
+        final form = await bloc.stream.firstWhere(
+          (s) => s is AppReportEditing,
+        ) as AppReportEditing;
+        final report = bloc.buildReport(
+          form.copyWith(includeDiagnostics: false),
+        );
+        await bloc.close();
+        return report;
+      }
+
+      test('מהאיסוף הטרי ולא מהטיוטה, גם בלי לצרף אבחון', () async {
+        final report = await reportFrom(
+          build(
+            service: FakeAppReportService(
+              draft: AppReportDraft(
+                type: AppReportType.bug,
+                title: 'ישנה',
+                description: 'תיאור',
+                steps: '',
+                email: '',
+                diagnostics: diagnosticsAt('40'),
+              ),
+            ),
+            collector: FakeAppReportCollector(diagnostics: diagnosticsAt('43')),
+          ),
+        );
+        expect(report.diagnostics, isNull);
+        expect(report.libraryVersion, '43');
+      });
+
+      test('כשהאיסוף נכשל — מהטיוטה', () async {
+        final report = await reportFrom(
+          build(
+            service: FakeAppReportService(
+              draft: AppReportDraft(
+                type: AppReportType.bug,
+                title: 'ישנה',
+                description: 'תיאור',
+                steps: '',
+                email: '',
+                diagnostics: diagnosticsAt('40'),
+              ),
+            ),
+            collector: FakeAppReportCollector(fail: true),
+          ),
+        );
+        expect(report.libraryVersion, '40');
+      });
+
+      test('בלי גרסה באבחון — השדה לא נשלח', () async {
+        final report = await reportFrom(build());
+        expect(report.libraryVersion, isNull);
+        expect(report.toApiPayload().containsKey('libraryVersion'), isFalse);
+      });
+    });
 
     blocTest<AppReportBloc, AppReportState>(
       'טיוטה שמורה ממלאת את הטופס הידני',

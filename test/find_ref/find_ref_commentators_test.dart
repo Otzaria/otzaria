@@ -73,9 +73,8 @@ void main() {
         },
       );
 
-      final result = await repo.getCommentatorsForResult(
-        _ref(isPdf: true, bookId: -1),
-      );
+      // bookId תקין: רק הסימון isPdf צריך לעצור את הקריאה.
+      final result = await repo.getCommentatorsForResult(_ref(isPdf: true));
 
       expect(result, isEmpty);
       expect(calls, 0);
@@ -90,9 +89,13 @@ void main() {
         },
       );
 
-      final result = await repo.getCommentatorsForResult(_ref(bookId: -1));
+      for (final bookId in [-1, 0]) {
+        final result = await repo.getCommentatorsForResult(
+          _ref(bookId: bookId),
+        );
 
-      expect(result, isEmpty);
+        expect(result, isEmpty, reason: 'bookId=$bookId');
+      }
       expect(calls, 0);
     });
 

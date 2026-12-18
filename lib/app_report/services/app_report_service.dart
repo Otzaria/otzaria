@@ -291,12 +291,48 @@ class AppReportService {
     }
   }
 
+  /// טיוטות שהתוכן שלהן נשלח עכשיו, לפי מזהה. השליחה מוחקת אותן בסופה, ולכן
+  /// טופס אחר לא מאמץ אותן בינתיים (issue #7022).
+  static final Map<String, Future<void>> _draftsInDelivery = {};
+
+  /// הטיוטה תפוסה עד קריאה לפונקציית השחרור, גם אם [delivery] כבר הסתיים.
+  VoidCallback holdDraftDuring(Future<void> delivery) {
+    final id = _draftSession!.id;
+    _draftsInDelivery[id] = delivery;
+    return () {
+      if (identical(_draftsInDelivery[id], delivery)) {
+        _draftsInDelivery.remove(id);
+      }
+    };
+  }
+
   Future<AppReportDraft?> loadDraft({String? draftId}) async {
     await migrateLegacyDraft();
     final id =
         draftId ??
-        (await draftStore.list(kind: ReportDraftStore.appKind)).firstOrNull?.id;
-    final row = id == null ? null : await draftStore.read(id);
+        (await draftStore.list(kind: ReportDraftStore.appKind))
+            .where((row) => !_draftsInDelivery.containsKey(row.id))
+            .firstOrNull
+            ?.id;
+    ReportDraftRecord? row;
+    if (id != null) {
+      while (true) {
+        final delivery = _draftsInDelivery[id];
+        if (delivery != null) {
+          if (draftId == null) break;
+          await delivery;
+          // עדיין תפוסה אם נדרשת השלמה מקומית בטופס השולח.
+          if (identical(_draftsInDelivery[id], delivery)) {
+            throw const ReportDraftConflict();
+          }
+          continue;
+        }
+        final fetched = await draftStore.read(id);
+        if (_draftsInDelivery.containsKey(id)) continue;
+        row = fetched;
+        break;
+      }
+    }
     if (draftId != null && row == null) throw const ReportDraftConflict();
     _draftSession = ReportDraftSession(
       store: draftStore,

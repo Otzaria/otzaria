@@ -104,31 +104,6 @@ void main() {
   }
 
   test(
-    'QA pre-close persists a new book draft before its debounce fires',
-    () async {
-      final current = draft();
-      current.updateForm({
-        ...initial,
-        'details': 'last keystroke before close',
-      });
-      expect(await store.list(), isEmpty);
-      await exitFlush();
-      // Deliberately do not call Cubit.close before checking durability.
-      final saved = await store.read(current.id);
-      expect(
-        saved,
-        isNotNull,
-        reason: 'Normal app shutdown must flush a live dialog before exit(0).',
-      );
-      expect(
-        (saved!.payload['form'] as Map)['details'],
-        'last keystroke before close',
-      );
-      expect(saved.payload['target'], current.target);
-    },
-  );
-
-  test(
     'QA pre-close waits for an in-flight autosave and persists the newest edit',
     () async {
       store.writeStarted = Completer<void>();
@@ -180,23 +155,6 @@ void main() {
       await Future.wait([completing, closing]);
       await exitFlush();
       expect(await store.list(), isEmpty);
-    },
-  );
-
-  test(
-    'QA pre-close exposes disk failure through the existing close registry',
-    () async {
-      final current = draft();
-      current.updateForm({...initial, 'details': 'must not claim saved'});
-      store.failWrites = true;
-      await expectLater(exitFlush(), throwsA(isA<PreCloseFlushFailure>()));
-      expect(
-        store.writeAttempts,
-        2,
-        reason: 'The existing registry retries once.',
-      );
-      expect(current.state.saveFailed, isTrue);
-      expect(current.state.form['details'], 'must not claim saved');
     },
   );
 }

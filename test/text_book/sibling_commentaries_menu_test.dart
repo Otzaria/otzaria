@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/text_book/view/sibling_commentaries_menu.dart';
@@ -10,6 +11,7 @@ Link _sourceLink({
   String path2 = 'ברכות',
   int baseProvenance = 0,
   bool? declaredBase,
+  BookSource targetSource = BookSource.official,
 }) => Link(
   heRef: 'ברכות ד ב',
   index1: index1,
@@ -20,6 +22,7 @@ Link _sourceLink({
   targetFileType: 'text',
   baseProvenance: baseProvenance,
   declaredBase: declaredBase,
+  targetSource: targetSource,
 );
 
 Link _commentaryLink(String title) => Link(
@@ -104,26 +107,35 @@ void main() {
     test('buildEntry מחזיר null כשאין קישור מקור', () {
       final c = SiblingCommentariesController(loadSiblings: (_) async => []);
       expect(
-        c.buildEntry(lineIndex: 1, sourceLink: null, onNavigate: (_) {}),
+        c.buildEntry(sourceLink: null, onNavigate: (_) {}),
         isNull,
       );
       c.dispose();
     });
 
-    test('buildSourceEntry מנווט למקור ומציג תצוגה מקדימה בריחוף', () {
+    test('מעבר למקור מנווט ומציג תצוגה מקדימה בריחוף', () {
       final c = SiblingCommentariesController(loadSiblings: (_) async => []);
       expect(
-        c.buildSourceEntry(sourceLink: null, onNavigate: (_) {}),
-        isNull,
+        c.buildSourceEntries(
+          linksByLine: const {},
+          lineIndex: 5,
+          onNavigate: (_) {},
+        ),
+        isEmpty,
       );
       Link? navigated;
       final resolved = <Link>[];
       final source = _sourceLink();
-      final entry = c.buildSourceEntry(
-        sourceLink: source,
-        onNavigate: (link) => navigated = link,
-        onSourceResolved: resolved.add,
-      )!;
+      final entry = c
+          .buildSourceEntries(
+            linksByLine: {
+              5: [source],
+            },
+            lineIndex: 5,
+            onNavigate: (link) => navigated = link,
+            onSourceResolved: resolved.add,
+          )
+          .first;
       expect(resolved, [source]);
       expect(entry.label, 'מעבר למקור: ${source.fallbackDisplayReference}');
       expect(entry.hoverPreviewBuilder, isNotNull);
@@ -138,33 +150,85 @@ void main() {
         final c = SiblingCommentariesController(loadSiblings: (_) async => []);
         final pending = Completer<List<Link>?>();
         final resolved = <Link>[];
-        final entry = c.buildSourceEntry(
-          sourceLink: null,
+        final entries = c.buildSourceEntries(
+          linksByLine: {
+            6: [_sourceLink(index1: 6, path2: 'מקור מאוחר')],
+          },
+          lineIndex: 4,
+          lastLineIndex: 6,
           pendingLinks: pending.future,
           onNavigate: (_) {},
           onSourceResolved: resolved.add,
-        )!;
+        );
         expect(resolved, isEmpty);
         if (invalidate == 'clear') c.clear();
         if (invalidate == 'dispose') c.dispose();
         final selected = _sourceLink(path2: 'מקור מוצהר', baseProvenance: 2);
         pending.complete([_sourceLink(), selected]);
-        final result = await entry.deferredEntry;
+        final result = await entries.first.deferredEntry;
+        final siblings = await entries.last.deferredEntry;
         if (invalidate == 'none') {
           expect(result!.label, contains('מקור מוצהר'));
+          expect(siblings!.label, contains('מקור מוצהר'));
           expect(resolved, [selected]);
         } else {
           expect(result, isNull);
+          expect(siblings, isNull);
           expect(resolved, isEmpty);
         }
         if (invalidate != 'dispose') c.dispose();
       });
     }
 
+    test('תוצאת אחים שייכת למקור גם כשהשאילתה משלימה מאגר אחר', () async {
+      final official = _sourceLink(index1: 6);
+      final attached = _sourceLink(
+        index1: 5,
+        targetSource: BookSource.attached('extra'),
+      );
+      final requests = <Link>[];
+      final c = SiblingCommentariesController(
+        loadSiblings: (link) async {
+          requests.add(link);
+          return [
+            _commentaryLink(
+              link.targetSource.isAttached ? 'מפרש מצורף' : 'מפרש רשמי',
+            ),
+          ];
+        },
+      );
+      addTearDown(c.dispose);
+
+      for (final expected in [official, attached]) {
+        final entries = c.buildSourceEntries(
+          linksByLine: {
+            6: [official],
+          },
+          lineIndex: 4,
+          lastLineIndex: 6,
+          pendingLinks: Future.value(expected == official ? null : [attached]),
+          onNavigate: (_) {},
+        );
+        final siblings = (await entries.last.deferredEntry)!;
+        final children = siblings.childrenBuilder!;
+        final refreshed = c.buildEntry(
+          sourceLink: expected,
+          onNavigate: (_) {},
+        )!;
+        children();
+        refreshed.childrenBuilder!();
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          children().single.label,
+          expected == official ? 'מפרש רשמי' : 'מפרש מצורף',
+        );
+      }
+      expect(requests, [official, attached]);
+    });
+
     test('buildEntry בונה תווית "מפרשים נוספים על ..." עם תת-תפריט', () {
       final c = SiblingCommentariesController(loadSiblings: (_) async => []);
       final entry = c.buildEntry(
-        lineIndex: 1,
         sourceLink: _sourceLink(),
         onNavigate: (_) {},
       );
@@ -186,7 +250,6 @@ void main() {
           },
         );
         final entry = c.buildEntry(
-          lineIndex: 1,
           sourceLink: _sourceLink(),
           onNavigate: (_) {},
         )!;
@@ -207,7 +270,6 @@ void main() {
     test('childrenBuilder מציג "אין מפרשים נוספים" כשאין תוצאות', () async {
       final c = SiblingCommentariesController(loadSiblings: (_) async => []);
       final entry = c.buildEntry(
-        lineIndex: 2,
         sourceLink: _sourceLink(),
         onNavigate: (_) {},
       )!;
@@ -224,12 +286,15 @@ void main() {
 
     test('טעינה שהתחילה לפני clear() לא כותבת תוצאות ישנות למטמון', () async {
       final gate = Completer<List<Link>>();
-      final c = SiblingCommentariesController(loadSiblings: (_) => gate.future);
-      final entry = c.buildEntry(
-        lineIndex: 1,
-        sourceLink: _sourceLink(),
-        onNavigate: (_) {},
-      )!;
+      var loadCount = 0;
+      final c = SiblingCommentariesController(
+        loadSiblings: (_) {
+          loadCount++;
+          return gate.future;
+        },
+      );
+      final source = _sourceLink();
+      final entry = c.buildEntry(sourceLink: source, onNavigate: (_) {})!;
 
       entry.childrenBuilder!(); // מתחיל טעינה (Future תלוי)
       c.clear(); // מעבר ספר באמצע הטעינה
@@ -237,9 +302,13 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       // הקריאה הבאה מתחילה טעינה חדשה (המטמון לא זוהם ע"י התוצאה הישנה).
-      final result = entry.childrenBuilder!();
+      expect(entry.childrenBuilder!(), isEmpty);
+      expect(loadCount, 1);
+      final freshEntry = c.buildEntry(sourceLink: source, onNavigate: (_) {})!;
+      final result = freshEntry.childrenBuilder!();
       expect(result.length, 1);
       expect(result.first.enabled, isFalse); // "טוען מפרשים…"
+      expect(loadCount, 2);
       c.dispose();
     });
 
@@ -252,7 +321,6 @@ void main() {
         },
       );
       final entry = c.buildEntry(
-        lineIndex: 1,
         sourceLink: _sourceLink(),
         onNavigate: (_) {},
       )!;
@@ -262,7 +330,12 @@ void main() {
       expect(loadCount, 1);
 
       c.clear();
-      entry.childrenBuilder!();
+      expect(entry.childrenBuilder!(), isEmpty);
+      final freshEntry = c.buildEntry(
+        sourceLink: _sourceLink(),
+        onNavigate: (_) {},
+      )!;
+      freshEntry.childrenBuilder!();
       await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(loadCount, 2);
       c.dispose();
@@ -281,7 +354,6 @@ void main() {
         List<String>? openedCommentators;
         final source = _sourceLink();
         final entry = c.buildEntry(
-          lineIndex: 1,
           sourceLink: source,
           onNavigate: (_) {},
           onOpenAll: (link, commentators) {

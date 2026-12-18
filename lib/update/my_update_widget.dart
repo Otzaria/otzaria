@@ -407,7 +407,7 @@ Future<Map<String, dynamic>?> fetchLatestAppRelease() async {
       release['prerelease'] == true ||
       tag is! String ||
       !RegExp(
-        r'^v?\d+\.\d+\.\d+(?:\.\d+)?(?:\+[0-9A-Za-z.-]+)?$',
+        r'^v?\d+\.\d+\.\d+(?:\.\d+)?(?:\+\d{1,9})?$',
       ).hasMatch(tag)) {
     throw const FormatException('Invalid latest release');
   }
@@ -679,6 +679,34 @@ Duration? offlineRecheckDelay(int attempt) => switch (attempt) {
   _ => null,
 };
 
+/// המרווח המזערי בין בדיקות עדכון שמופעלות בחזרת החלון ממיזעור או מהשינה
+/// (issue #7351): מי שמשאיר את אוצריא פתוחה ימים יקבל עדכון בלי להפעיל
+/// מחדש, בלי שכל מעבר בין חלונות ישלח בקשה.
+@visibleForTesting
+const resumeUpdateCheckInterval = Duration(hours: 6);
+
+/// השעון של מנגנון הבדיקה בחזרה; מוחלף בבדיקות.
+@visibleForTesting
+DateTime Function() updateCheckNow = DateTime.now;
+
+/// האם הגיעה בדיקה אוטומטית כשהחלון חוזר לפעילות, בלי להפריע לעדכון קיים.
+@visibleForTesting
+bool shouldCheckForUpdateOnResume({
+  required UpdatStatus status,
+  required bool autoCheckDue,
+  required DateTime? lastCheckAttempt,
+  required DateTime now,
+}) {
+  if (!autoCheckDue ||
+      (status != UpdatStatus.upToDate && status != UpdatStatus.error)) {
+    return false;
+  }
+  if (lastCheckAttempt == null) return true;
+  final elapsed = now.difference(lastCheckAttempt);
+  // שעון שהוזז אחורה אסור שיחסום בדיקות לתמיד.
+  return elapsed.isNegative || elapsed >= resumeUpdateCheckInterval;
+}
+
 /// האם להריץ בדיקת עדכון מחדש לאחר שינוי הגדרות: רק במעבר מחסימה לזמינות,
 /// וכשאין בדיקה/הורדה/התקנה בעיצומן (upToDate הוא גם המצב שנקבע בעת חסימה).
 @visibleForTesting
@@ -753,6 +781,10 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
   Timer? _offlineRecheckTimer;
   int _offlineRecheckAttempt = 0;
 
+  /// חזרה ממיזעור, מהסתרה או מהשינה — ראה [_checkForUpdateOnResume].
+  late final AppLifecycleListener _lifecycle;
+  DateTime? _lastCheckAttempt;
+
   /// נתפס פעם אחת ולא נשלף בזמן הסגירה: `_handleWindowClose` רץ כשהעץ כבר
   /// מתפרק, ו-`controllerOf` הוא חיפוש בעץ ה-widgets.
   late AppWindowController _appWindow;
@@ -769,6 +801,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     _softwareCheck = _initialSoftwareCheck.begin();
     AppWindowListener.prepareUpdateForClose = _handleWindowClose;
     _listenForUpdateUnblock();
+    _lifecycle = AppLifecycleListener(onResume: _checkForUpdateOnResume);
     // דוחים את הבדיקה הראשונית ל-post-frame כדי שהסיור המודרך (שמופעל אף הוא
     // ב-post-frame, מוקדם יותר באותו פריים) יספיק לעדכן את מצבו לפני שנחליט.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -794,6 +827,25 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
         _checkForUpdate();
       }
     });
+  }
+
+  /// מי שאינו סוגר את אוצריא נבדק רק בעלייה; כשהחלון חוזר לפעילות (ממיזעור,
+  /// או אחרי שינה) בודקים שוב — בכפוף לתדירות ולמרווח המזערי.
+  void _checkForUpdateOnResume() {
+    if (!mounted || !_initialCheckTriggered) return;
+    final now = updateCheckNow();
+    if (!shouldCheckForUpdateOnResume(
+      status: _status,
+      autoCheckDue: isAutoUpdateCheckDue(
+        SettingsRepository.keyLastSoftwareUpdateCheck,
+        now: now,
+      ),
+      lastCheckAttempt: _lastCheckAttempt,
+      now: now,
+    )) {
+      return;
+    }
+    _checkForUpdate();
   }
 
   /// מפעיל את בדיקת העדכון הראשונית רק כשהסיור המודרך אינו פעיל. אם הסיור פעיל,
@@ -844,6 +896,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     _tourSubscription?.cancel();
     _settingsSubscription?.cancel();
     _offlineRecheckTimer?.cancel();
+    _lifecycle.dispose();
     _updaterGiveUpWatch?.cancel();
     if (AppWindowListener.prepareUpdateForClose == _handleWindowClose) {
       AppWindowListener.prepareUpdateForClose = null;
@@ -851,10 +904,13 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     super.dispose();
   }
 
-  void _showUpdateError(String message) {
+  void _showUpdateError(
+    String message, {
+    UpdatStatus status = UpdatStatus.dismissed,
+  }) {
     if (!mounted) return;
     setState(() {
-      _status = UpdatStatus.dismissed;
+      _status = status;
     });
     UiSnack.showError(message);
   }
@@ -960,6 +1016,10 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       return null;
     }
 
+    final failureStatus = _status == UpdatStatus.dismissed
+        ? UpdatStatus.dismissed
+        : UpdatStatus.error;
+    _lastCheckAttempt = updateCheckNow();
     setState(() {
       _status = UpdatStatus.checking;
     });
@@ -970,7 +1030,8 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       final latestVersion = await _getLatestVersion(currentVersion);
 
       if (!mounted) return null;
-      // הבדיקה עברה — ניתוק עתידי יקבל שוב מכסת ניסיונות מלאה.
+      // הבדיקה עברה — מבטלים ניסיון ממתין ומאפסים את המכסה.
+      _offlineRecheckTimer?.cancel();
       _offlineRecheckAttempt = 0;
       unawaited(
         recordSuccessfulUpdateCheck(
@@ -1029,7 +1090,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
         _scheduleOfflineRecheck();
         return null;
       }
-      _showUpdateError(message);
+      _showUpdateError(message, status: failureStatus);
       return null;
     }
   }
@@ -1131,6 +1192,28 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     }
   }
 
+  /// החלפה קודמת שנקטעה חוסמת עדכון חדש עד שהשחזור שלה הסתיים: הגיבוי שלה הוא ההתקנה
+  /// היחידה שאפשר לשחזר. מבקשים מהמעדכן להשלים אותה (הוא ממתין ליציאת אוצריא) ומודיעים.
+  bool _blockedByInterruptedSwap() {
+    final planFile = pendingInterruptedSwapPlan(differentialWorkDirectory());
+    if (planFile == null) return false;
+    if (Platform.isWindows) {
+      try {
+        requestInterruptedSwapRecovery(
+          planFile: planFile,
+          installRoot: Directory(p.dirname(Platform.resolvedExecutable)),
+          waitForPid: pid,
+        );
+      } catch (error, stackTrace) {
+        debugPrint(
+          '[Update] swap recovery request failed: $error\n$stackTrace',
+        );
+      }
+    }
+    UiSnack.showError(LibraryMessages.updateBlockedByInterruptedSwap);
+    return true;
+  }
+
   Future<void> _startUpdate() async {
     if (_latestVersion == null) {
       return;
@@ -1144,6 +1227,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
         _status != UpdatStatus.availableWithChangelog) {
       return;
     }
+    if (_blockedByInterruptedSwap()) return;
 
     setState(() {
       _status = UpdatStatus.downloading;
@@ -1339,8 +1423,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     final toReleaseTag = release['tag_name'] as String;
     final verifier = _newVerifier(release);
 
-    final work = differentialWorkDirectory();
-    if (work.existsSync()) work.deleteSync(recursive: true);
+    final work = await createDifferentialWorkDirectory();
 
     final service = DifferentialUpdateService(
       installRoot: installRoot,
@@ -1407,7 +1490,8 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     final verifier = _newVerifier(release);
 
     final work = differentialWorkDirectory();
-    if (work.existsSync()) work.deleteSync(recursive: true);
+    assertNoInterruptedSwap(work);
+    clearDifferentialWorkDirectory(work);
 
     final service = DifferentialUpdateService(
       installRoot: installRoot,
@@ -1483,6 +1567,8 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
         throw Exception('Failed to launch the updater helper');
       }
       return true;
+    } on InterruptedSwapPendingException {
+      rethrow;
     } catch (error, stackTrace) {
       debugPrint('[Update] small update launch failed: $error\n$stackTrace');
       _showUpdateError(LibraryMessages.updateInstallerLaunchError);
@@ -1510,8 +1596,14 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       if (installer == null) return false;
       await _launchInstallerDirect(installer, relaunchApp: relaunchApp);
       return true;
+    } on InterruptedSwapPendingException {
+      _blockedByInterruptedSwap();
+      return false;
     } on ReleaseVerificationException catch (e, st) {
       debugPrint('[Update] the installer changed after verification: $e\n$st');
+      // קובץ שנכשל באימות אינו מוכן עוד: בלי איפוס, סגירת התוכנה הייתה מנסה להתקין אותו שוב.
+      _installer = null;
+      _differentialUpdate = null;
       _showUpdateError(
         mounted && Localizations.localeOf(context).languageCode == 'he'
             ? e.userMessageHe
@@ -1574,8 +1666,8 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
           expectedSha256: signedSha256,
         );
         return;
-      } catch (_) {
-        // נפילה ל-openInstaller למטה.
+      } on NoSupportedPackageManagerException {
+        // רק היעדר מנהל חבילות נופל למתקין הגרפי; כשל אחר מגיע ל-_launchInstallerOnce.
       }
     }
 

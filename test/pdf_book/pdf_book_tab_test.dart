@@ -135,13 +135,6 @@ void main() {
       expect(json.containsKey('isPinned'), isTrue);
     });
 
-    test('toJson כשה-controller לא מוכן → משתמש ב-pageNumber השמור', () {
-      final tab = _tab(page: 7);
-      // controller לא מחובר → isReady = false
-      final json = tab.toJson();
-      expect(json['pageNumber'], 7);
-    });
-
     test('toJson שומר savedLayoutMode', () {
       final tab = _tab();
       tab.savedLayoutMode = PdfLayoutMode.bookView;

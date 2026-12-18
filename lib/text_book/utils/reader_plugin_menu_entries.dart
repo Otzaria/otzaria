@@ -161,14 +161,18 @@ Map<String, dynamic> withSelectionEventDivineNames(
   required TextBookLoaded state,
   required List<String> lines,
   required int paragraphIndex,
-  required ReaderSelectionAnchor anchor,
+  required ReaderSelectionAnchor? anchor,
   required RenderSettings settings,
 }) => PluginDivineNamesPayload(
   () =>
       PluginDivineNamesDisplay.of(PluginDivineNamesFilter.readerProfile(state)),
   (payload, names) {
-    if (names == PluginDivineNamesDisplay.ofSettings(settings)) {
-      final text = withoutDivineNameJoiners(payload['text'] as String);
+    if (anchor == null ||
+        names == PluginDivineNamesDisplay.ofSettings(settings)) {
+      final shown = withoutDivineNameJoiners(payload['text'] as String);
+      final text = anchor == null
+          ? filterPluginDivineNamesText(shown, names)
+          : shown;
       return {
         ...payload,
         'text': text,
@@ -279,6 +283,7 @@ List<AppContextMenuEntry> buildReaderPluginMenuEntries({
   required Offset tapPosition,
   required BuildContext menuContext,
   String selectionContext = 'reader-selection',
+  Map<String, dynamic>? selectionPayload,
   List<(String, PluginContextMenuItem)>? pluginItems,
   TextRange? lineRange,
   String? tabId,
@@ -319,14 +324,16 @@ List<AppContextMenuEntry> buildReaderPluginMenuEntries({
         ? const []
         : [const AppContextMenuEntry.divider(), ...entries];
   }
-  final selection = buildReaderSelectionPayload(
-    state: state,
-    lines: lines,
-    paragraphIndex: paragraphIndex,
-    selectedText: selectedText ?? '',
-    anchor: anchor,
-    settings: renderSettings,
-  );
+  final selection =
+      selectionPayload ??
+      buildReaderSelectionPayload(
+        state: state,
+        lines: lines,
+        paragraphIndex: paragraphIndex,
+        selectedText: selectedText ?? '',
+        anchor: anchor,
+        settings: renderSettings,
+      );
   return [
     const AppContextMenuEntry.divider(),
     ...buildPluginContextMenuEntries(

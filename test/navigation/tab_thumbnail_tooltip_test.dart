@@ -67,6 +67,7 @@ Widget _host({
   bool visible = true,
   VoidCallback? onTap,
   VoidCallback? onLongPress,
+  VoidCallback? onActivate,
 }) {
   Widget child = TabTitleTooltip(
     message: _message,
@@ -83,7 +84,12 @@ Widget _host({
     ),
   );
   if (scoped) {
-    child = TabThumbnailScope(tab: tab, cache: cache, child: child);
+    child = TabThumbnailScope(
+      tab: tab,
+      cache: cache,
+      onActivate: onActivate,
+      child: child,
+    );
   }
   return MaterialApp(
     theme: theme ?? _theme('light'),
@@ -311,6 +317,43 @@ void main() {
     expect(find.text(_message), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  // issue #7246: בלי onActivate (העמודה הצדדית) החלונית שקופה לעכבר ונסגרת
+  // כשהעכבר יוצא מהכרטיסייה; עם onActivate היא נשארת, ולחיצה עליה עוברת.
+  for (final activatable in [false, true]) {
+    testWidgets('moving onto the preview: activatable=$activatable', (
+      tester,
+    ) async {
+      final tab = Object();
+      final original = (await tester.runAsync(_image))!;
+      final cache = await _cached(tab, original);
+      var activations = 0;
+      await tester.pumpWidget(
+        _host(
+          tab: tab,
+          cache: cache,
+          onActivate: activatable ? () => activations++ : null,
+        ),
+      );
+      final mouse = await _hover(tester);
+      final preview = tester.getRect(find.byType(RawImage));
+      await mouse.moveTo(preview.center);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(RawImage),
+        activatable ? findsOneWidget : findsNothing,
+      );
+      if (activatable) {
+        await mouse.down(preview.center);
+        await tester.pump();
+        await mouse.up();
+        await tester.pumpAndSettle();
+        expect(activations, 1);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets('TooltipVisibility disables both hover and thumbnail work', (
     tester,

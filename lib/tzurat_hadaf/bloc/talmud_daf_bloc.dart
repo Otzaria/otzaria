@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_event.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_layout_export.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 
@@ -54,18 +55,7 @@ class TalmudDafBloc extends Bloc<TalmudDafEvent, TalmudDafState> {
         }
         await repository.release();
       },
-      loadFonts: () async {
-        final repository = await opening;
-        final set = await TalmudDafFontLoader.load(
-          face: repository?.squareFace(tract) ?? DafSquareFace.vilna,
-        );
-        if (repository == null) return set;
-        return TalmudDafFontLoader.withEditionFaces(
-          set,
-          repository.editionFonts(tract),
-          repository.readEditionFont,
-        );
-      },
+      loadFonts: () async => loadTalmudDafFontsFor(await opening, tract),
     );
   }
 

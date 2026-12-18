@@ -54,6 +54,29 @@ void main() {
     }
   });
 
+  test('בנייה של מפתח: always מציג את ההצעה במקום לשלוח', () {
+    for (final throttleAllows in [true, false]) {
+      expect(
+        CrashReportDecision.decide(
+          mode: AppCrashReportMode.always,
+          candidate: _candidate(),
+          throttleAllows: throttleAllows,
+          requiresManualConfirmation: true,
+        ),
+        CrashReportAction.prompt,
+      );
+    }
+    expect(
+      CrashReportDecision.decide(
+        mode: AppCrashReportMode.never,
+        candidate: _candidate(),
+        throttleAllows: true,
+        requiresManualConfirmation: true,
+      ),
+      CrashReportAction.none,
+    );
+  });
+
   group('התקנה ניידת: רק ראיה לכשל בקריאת דף → המלצה לכונן מהיר', () {
     const inPageError = CrashSignature(
       exceptionType: '0xc0000006 sqlite3.dll+0x154bc6',

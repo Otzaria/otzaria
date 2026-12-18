@@ -15,6 +15,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/models/shelf_order.dart';
 import 'package:otzaria/settings/dialogs/list_dialog_frame.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
@@ -332,16 +333,15 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
             ),
           ),
         ),
-        if (isExpanded) ...[
-          for (final sub in [
-            ...category.subCategories,
-          ]..sort((a, b) => a.order.compareTo(b.order)))
-            _buildCategoryNode(sub, colorScheme, level + 1),
-          for (final book
-              in category.books.toList()
-                ..sort((a, b) => a.order.compareTo(b.order)))
-            _buildBookTile(book, colorScheme, level + 1),
-        ],
+        if (isExpanded)
+          for (final entry in shelfOrder(
+            [...category.subCategories]
+              ..sort((a, b) => a.order.compareTo(b.order)),
+            category.books.toList()..sort((a, b) => a.order.compareTo(b.order)),
+          ).entries)
+            entry is Category
+                ? _buildCategoryNode(entry, colorScheme, level + 1)
+                : _buildBookTile(entry as Book, colorScheme, level + 1),
       ],
     );
   }

@@ -255,7 +255,7 @@ class CategoryGridItem extends StatelessWidget {
   /// נתיב האב שמוצג מתחת לכותרת — בתוצאות חיפוש, כדי להבחין בין תיקיות באותו שם.
   final String? parentPath;
 
-  /// משבצת מדף רשמי בתוצאות האיתור, עם הכותרת והנתיב בשורה אחת.
+  /// משבצת מדף רשמי בתוצאות האיתור: הכותרת ומתחתיה הנתיב, כמו בשורת ספר.
   final bool compact;
 
   const CategoryGridItem({
@@ -356,7 +356,6 @@ class CategoryGridItem extends StatelessWidget {
   }
 
   Widget _buildCompact(BuildContext context, String? infoText) {
-    final theme = Theme.of(context);
     final path = parentPath;
     return AppCard(
       onTap: onCategoryClickCallback,
@@ -374,28 +373,29 @@ class CategoryGridItem extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Flexible(
-              child: LibraryOverflowTooltipText(
-                text: category.title,
-                maxLines: 1,
-                textAlign: TextAlign.start,
-                style: _compactTitleStyle(context),
+            // השם ברוחב מלא והנתיב בשורה שנייה, כמו שורת המחבר בכרטיס ספר
+            // (#6893): נתיב באותה שורה חתך את השם.
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  LibraryOverflowTooltipText(
+                    text: category.title,
+                    maxLines: _kCompactCategoryTitleMaxLines,
+                    textAlign: TextAlign.start,
+                    style: _compactTitleStyle(context),
+                  ),
+                  if (path != null && path.isNotEmpty)
+                    LibraryOverflowTooltipText(
+                      text: path,
+                      maxLines: 1,
+                      textAlign: TextAlign.start,
+                      style: _compactPathStyle(context),
+                    ),
+                ],
               ),
             ),
-            if (path != null && path.isNotEmpty) ...[
-              const SizedBox(width: AppTokens.spaceSM),
-              Expanded(
-                child: LibraryOverflowTooltipText(
-                  text: path,
-                  maxLines: 1,
-                  textAlign: TextAlign.start,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.secondary,
-                  ),
-                ),
-              ),
-            ] else
-              const Spacer(),
             if (infoText != null)
               ExcludeFocusTraversal(
                 child: _libraryInfoButton(
@@ -415,6 +415,13 @@ TextStyle? _compactTitleStyle(BuildContext context) => LibraryItemTitle.styleOf(
   context,
   true,
 )?.copyWith(fontWeight: FontWeight.w800);
+
+TextStyle? _compactPathStyle(BuildContext context) {
+  final theme = Theme.of(context);
+  return theme.textTheme.bodySmall?.copyWith(
+    color: theme.colorScheme.secondary,
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  BookGridItem
@@ -765,6 +772,7 @@ class _BookGridTextColumn extends StatelessWidget {
                     onPointerDown: onLinkPointerDown,
                     tooltipTriggerMode: TooltipTriggerMode.manual,
                     showFullTextOnOverflow: true,
+                    fullText: pathLinks.map((link) => link.$1).join(' › '),
                   ),
                 )
               else
@@ -1127,17 +1135,55 @@ const double _kCompactCategoryCardPaddingV = AppTokens.spaceXS;
 
 const double _kCompactCategoryCardHeightRatio = 1 / 3;
 
-/// רצפת הגובה של משבצת מדף מצומצמת, שמכילה שורת טקסט או כפתור מידע וריפוד.
-double _compactCategoryCardHeight(BuildContext context) {
-  final painter = TextPainter(
-    text: TextSpan(text: 'א', style: _compactTitleStyle(context)),
-    textDirection: TextDirection.rtl,
-    textScaler: MediaQuery.textScalerOf(context),
-    maxLines: 1,
-  )..layout();
-  final line = painter.height;
-  painter.dispose();
-  return (max(line, _kLibraryInfoButtonExtent) +
+/// שם מדף שאינו נכנס בשורה אחת גולש לשורה שנייה ולא נחתך (#6893).
+const int _kCompactCategoryTitleMaxLines = 2;
+
+/// רצפת הגובה של משבצות המדף המצומצמות ([titles]) ברוחב תא [cellWidth]:
+/// שורות השם (שתיים אם שם כלשהו אינו נכנס בשורה אחת), שורת הנתיב וריפוד.
+double _compactCategoryCardHeight(
+  BuildContext context,
+  List<String> titles,
+  double cellWidth,
+) {
+  final textScaler = MediaQuery.textScalerOf(context);
+  final titleStyle = _compactTitleStyle(context);
+  // רוחב הטקסט בתא, בלי הריפוד וכפתור המידע (גם כשאין כפתור, ליתר ביטחון).
+  final textWidth = max(
+    0.0,
+    cellWidth - 2 * AppTokens.spaceSMD - _kLibraryInfoButtonExtent - 4,
+  );
+  var titleLines = 1;
+  for (final title in titles) {
+    final painter = TextPainter(
+      text: TextSpan(text: title, style: titleStyle),
+      textDirection: TextDirection.rtl,
+      textScaler: textScaler,
+      maxLines: 1,
+    )..layout(maxWidth: textWidth);
+    final exceeds = painter.didExceedMaxLines;
+    painter.dispose();
+    if (exceeds) {
+      titleLines = _kCompactCategoryTitleMaxLines;
+      break;
+    }
+  }
+
+  double lineHeight(TextStyle? style) {
+    final painter = TextPainter(
+      text: TextSpan(text: 'א', style: style),
+      textDirection: TextDirection.rtl,
+      textScaler: textScaler,
+      maxLines: 1,
+    )..layout();
+    final height = painter.height;
+    painter.dispose();
+    return height;
+  }
+
+  final lines =
+      titleLines * lineHeight(titleStyle) +
+      lineHeight(_compactPathStyle(context));
+  return (max(lines, _kLibraryInfoButtonExtent) +
           2 * _kCompactCategoryCardPaddingV)
       .ceilToDouble();
 }
@@ -1391,8 +1437,9 @@ class MyGridView extends StatelessWidget {
   /// מתחילים בשורה חדשה בגובה הרגיל.
   final int leadingCategoryCount;
 
-  /// [leadingCategoryCount] הפריטים הראשונים הם משבצות מדף מצומצמות בכל רוחב.
-  final bool compactLeadingCategories;
+  /// שמות [leadingCategoryCount] הפריטים הראשונים כשהם משבצות מדף מצומצמות
+  /// בכל רוחב; גובה הפס נקבע לפיהם. ריק — אין משבצות מצומצמות.
+  final List<String> compactLeadingTitles;
 
   /// גולל בעצמו ובונה רק את הכרטיסים שבתצוגה; אחרת נבנים כולם בתוך גלילה חיצונית.
   final bool scrollable;
@@ -1404,7 +1451,7 @@ class MyGridView extends StatelessWidget {
     this.onExitTop,
     this.minItemHeight = 0,
     this.leadingCategoryCount = 0,
-    this.compactLeadingCategories = false,
+    this.compactLeadingTitles = const [],
     this.scrollable = false,
     this.controller,
   }) : _itemCount = null,
@@ -1417,7 +1464,7 @@ class MyGridView extends StatelessWidget {
     this.onExitTop,
     this.minItemHeight = 0,
     this.leadingCategoryCount = 0,
-    this.compactLeadingCategories = false,
+    this.compactLeadingTitles = const [],
     this.scrollable = false,
     this.controller,
   }) : assert(itemCount >= 0),
@@ -1428,10 +1475,10 @@ class MyGridView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final itemCount = _itemCount ?? _items.length;
-    final compactLeadingHeight =
-        compactLeadingCategories && leadingCategoryCount > 0 && itemCount > 0
-        ? _compactCategoryCardHeight(context)
-        : null;
+    final hasCompactLeading =
+        compactLeadingTitles.isNotEmpty &&
+        leadingCategoryCount > 0 &&
+        itemCount > 0;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(1.0);
@@ -1463,6 +1510,13 @@ class MyGridView extends StatelessWidget {
           childAspectRatio = (baseRatio * textAdjustment).clamp(1.45, 2.15);
         }
 
+        final compactLeadingHeight = hasCompactLeading
+            ? _compactCategoryCardHeight(
+                context,
+                compactLeadingTitles,
+                cellWidth,
+              )
+            : null;
         final childHeight = minItemHeight > 0
             ? max(minItemHeight, cellWidth / childAspectRatio)
             : cellWidth / childAspectRatio;
@@ -1743,6 +1797,7 @@ class LibraryRowLinks extends StatelessWidget {
     this.onPointerDown,
     this.tooltipTriggerMode,
     this.showFullTextOnOverflow = false,
+    this.fullText,
   });
 
   final List<(String, VoidCallback)> links;
@@ -1754,6 +1809,10 @@ class LibraryRowLinks extends StatelessWidget {
   final PointerDownEventListener? onPointerDown;
   final TooltipTriggerMode? tooltipTriggerMode;
   final bool showFullTextOnOverflow;
+
+  /// הטקסט המלא של השורה (למשל כל נתיב הקטגוריות), שמוצג בריחוף על קישור
+  /// שנחתך במקום הקישור בלבד.
+  final String? fullText;
 
   @override
   Widget build(BuildContext context) {
@@ -1776,30 +1835,55 @@ class LibraryRowLinks extends StatelessWidget {
     }
 
     final widths = [for (final (text, _) in links) measure(text)];
+    // הרוחב שהטקסט שנקטע צריך לפחות: האות הראשונה ושלוש הנקודות.
+    final minWidths = links.length > 1
+        ? [
+            for (var i = 0; i < links.length; i++)
+              min(widths[i], measure('${links[i].$1.characters.take(1)}…')),
+          ]
+        : const <double>[];
     final mayWrap = maxLines > 1 && links.length > 1;
-    final separatorWidth = mayWrap ? measure(', ') : 0.0;
+    final separatorWidth = measure(', ');
     painter?.dispose();
 
-    Widget buildRow(int start, int end, int lines) => Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: mayWrap
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
-      children: [
-        for (var i = start; i < end; i++) ...[
-          Flexible(
-            flex: max(1, widths[i].ceil()),
-            child: _buildLink(links[i], lines, effectiveStyle),
-          ),
-          if (i + 1 < links.length) Text(', ', style: style),
+    // קישורים שנכנסים בשורה נשארים שלמים. מהקישור שבו נגמר המקום והלאה
+    // מוצג טקסט אחד שנקטע בסופו, כך שהנתיב נראה כמו טקסט רגיל שנקטע, ולא
+    // כל מקטע נקטע לחלקו. הלחיצה עליו פותחת את המקטע הראשון שבו.
+    Widget buildRow(int start, int end, int lines, double maxWidth) {
+      var cut = end - 1;
+      var used = 0.0;
+      for (var i = start; i < end - 1; i++) {
+        used += widths[i] + separatorWidth;
+        if (used + minWidths[i + 1] > maxWidth) {
+          cut = i;
+          break;
+        }
+      }
+      final rest = (
+        [for (var i = cut; i < end; i++) links[i].$1].join(', '),
+        links[cut].$2,
+      );
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: mayWrap
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [
+          for (var i = start; i < cut; i++) ...[
+            _buildLink(links[i], lines, effectiveStyle),
+            Text(', ', style: style),
+          ],
+          Flexible(child: _buildLink(rest, lines, effectiveStyle)),
+          if (end < links.length) Text(', ', style: style),
         ],
-      ],
-    );
-
-    if (!mayWrap) return buildRow(0, links.length, maxLines);
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        if (!mayWrap) {
+          return buildRow(0, links.length, maxLines, constraints.maxWidth);
+        }
         final rows = <Widget>[];
         final availableWidth = constraints.maxWidth;
         var remainingLines = maxLines;
@@ -1824,7 +1908,7 @@ class LibraryRowLinks extends StatelessWidget {
                     widths[start] + separatorWidth > availableWidth
               ? remainingLines - 1
               : 1;
-          rows.add(buildRow(start, end, lines));
+          rows.add(buildRow(start, end, lines, availableWidth));
           remainingLines -= lines;
           start = end;
         }
@@ -1855,7 +1939,7 @@ class LibraryRowLinks extends StatelessWidget {
       ),
     );
     Widget withTooltip(bool truncated) => Tooltip(
-      message: truncated ? text : tooltip,
+      message: truncated ? fullText ?? text : tooltip,
       excludeFromSemantics: truncated,
       triggerMode: tooltipTriggerMode,
       child: button,
@@ -1868,7 +1952,7 @@ class LibraryRowLinks extends StatelessWidget {
       },
       child: Semantics(
         link: true,
-        child: showFullTextOnOverflow
+        child: showFullTextOnOverflow || fullText != null
             ? LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;

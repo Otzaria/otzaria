@@ -1,10 +1,14 @@
 import 'dart:collection';
 import 'dart:ui' as ui;
 
+/// המדדים שמשפיעים על פריסת הצילום ורזולוצייתו.
+typedef TabThumbnailWindowMetrics = (ui.Size, double);
+
 /// צילומים בבעלות חלון אחד; כל עותק לתצוגה מועבר לבעלות המבקש.
 class TabThumbnailCache {
   TabThumbnailCache({
     required this.capture,
+    this.windowMetrics,
     this.maxEntries = 12,
     this.maxBytes = 8 * 1024 * 1024,
   }) : assert(maxEntries > 0),
@@ -13,9 +17,13 @@ class TabThumbnailCache {
   static const _maxConcurrentCaptures = 2;
 
   final Future<ui.Image?> Function(Object tab) capture;
+
+  /// מדדי החלון הנוכחיים, אם כבר זוהה חלון לצילום.
+  final TabThumbnailWindowMetrics? Function()? windowMetrics;
   final int maxEntries;
   final int maxBytes;
   final _images = LinkedHashMap<Object, ui.Image>.identity();
+  final _metrics = Map<Object, TabThumbnailWindowMetrics?>.identity();
   final _pending = Map<Object, Future<void>>.identity();
   final _requests = Map<Object, Object>.identity();
   Set<Object> _live = Set<Object>.identity();
@@ -38,6 +46,7 @@ class TabThumbnailCache {
 
   ui.Image? cloneFor(Object tab) {
     if (_disposed) return null;
+    if (_metrics[tab] != windowMetrics?.call()) _remove(tab);
     final image = _images.remove(tab);
     if (image == null) return null;
     _images[tab] = image;
@@ -61,11 +70,14 @@ class TabThumbnailCache {
 
   Future<void> _capture(Object tab, Object request) async {
     try {
-      final image = await Future<ui.Image?>.sync(() => capture(tab));
+      final captured = Future<ui.Image?>.sync(() => capture(tab));
+      final metrics = windowMetrics?.call();
+      final image = await captured;
       if (image == null) return;
       if (_disposed ||
           !_live.contains(tab) ||
-          !identical(_requests[tab], request)) {
+          !identical(_requests[tab], request) ||
+          metrics != windowMetrics?.call()) {
         image.dispose();
         return;
       }
@@ -76,6 +88,7 @@ class TabThumbnailCache {
       }
       _remove(tab);
       _images[tab] = image;
+      _metrics[tab] = metrics;
       _bytes += size;
       while (_images.length > maxEntries || _bytes > maxBytes) {
         _remove(_images.keys.first);
@@ -90,6 +103,7 @@ class TabThumbnailCache {
   }
 
   void _remove(Object tab) {
+    _metrics.remove(tab);
     final image = _images.remove(tab);
     if (image == null) return;
     _bytes -= image.width * image.height * 4;
@@ -103,6 +117,7 @@ class TabThumbnailCache {
       image.dispose();
     }
     _images.clear();
+    _metrics.clear();
     _requests.clear();
     _pending.clear();
     _live.clear();

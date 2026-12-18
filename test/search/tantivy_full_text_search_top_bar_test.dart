@@ -46,10 +46,8 @@ import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/view/split_pane_view.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
-import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
-import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
@@ -120,30 +118,14 @@ final _barButton = find.descendant(
   ),
 );
 
-void _expectNotesAndQueryFit(WidgetTester tester) {
+void _expectQueryAndExternalFit(WidgetTester tester) {
   final query = find.byType(OtzariaSearchDisplayBar);
-  final notes = find.byKey(const ValueKey('personal-notes-search-toggle'));
   final external = find.byType(ExternalResultsPositionControl);
   expect(tester.getSize(query).width, greaterThanOrEqualTo(80));
-  expect(notes.hitTestable(), findsOneWidget);
-  final context = tester.element(notes);
-  expect(
-    tester.getSize(notes).width,
-    greaterThanOrEqualTo(
-      BarButton.toolbarWidth(
-        AppDensity.of(context).isCompact,
-        touch: BarButton.isTouch(context),
-      ),
-    ),
-  );
-  expect(
-    external.hitTestable(),
-    findsOneWidget,
-  );
-  expect(tester.getRect(query).overlaps(tester.getRect(notes)), isFalse);
-  expect(tester.getRect(notes).overlaps(tester.getRect(external)), isFalse);
+  expect(external.hitTestable(), findsOneWidget);
+  expect(tester.getRect(query).overlaps(tester.getRect(external)), isFalse);
   final bounds = tester.getRect(find.byType(SearchResultsLayout));
-  for (final control in [query, notes, external]) {
+  for (final control in [query, external]) {
     final rect = tester.getRect(control);
     expect(rect.left, greaterThanOrEqualTo(bounds.left));
     expect(rect.right, lessThanOrEqualTo(bounds.right));
@@ -175,7 +157,6 @@ Future<void> main() async {
     bool? compactMenuMode,
     SearchResultsExportCubit? export,
     Stream<TabsState> tabsChanges = const Stream.empty(),
-    bool showNotes = true,
     Widget Function(SearchingTab)? bodyBuilder,
   }) async {
     final searchBloc = _SearchBloc(state, export: export);
@@ -200,14 +181,12 @@ Future<void> main() async {
     whenListen(
       settingsBloc,
       const Stream<SettingsState>.empty(),
-      initialState:
-          (compactMenuMode == null
-                  ? SettingsState.initial()
-                  : SettingsState.initial().copyWith(
-                      compactMenuMode: compactMenuMode,
-                      compactMenuModeIsSet: true,
-                    ))
-              .copyWith(showPersonalNotesInSearch: showNotes),
+      initialState: compactMenuMode == null
+          ? SettingsState.initial()
+          : SettingsState.initial().copyWith(
+              compactMenuMode: compactMenuMode,
+              compactMenuModeIsSet: true,
+            ),
     );
     whenListen(
       tabsBloc,
@@ -294,7 +273,9 @@ Future<void> main() async {
     return searchBloc;
   }
 
-  testWidgets('הרכבה כשהערות כבויות אינה מודיעה למאזין קיים', (tester) async {
+  testWidgets('פיצול ואיחוד שומרים על מסך החיפוש ועל ספירת ההערות', (
+    tester,
+  ) async {
     final split = ValueNotifier(false);
     final companion = SearchingTab('חלונית נוספת', null);
     addTearDown(split.dispose);
@@ -304,7 +285,6 @@ Future<void> main() async {
       tester,
       width: 1400,
       externalProvider: false,
-      showNotes: false,
       bodyBuilder: (tab) {
         tab.publishPersonalNotesCount((
           snapshot: SearchQuerySnapshot(
@@ -780,7 +760,7 @@ Future<void> main() async {
       isFalse,
     );
     expect(find.text('תוצאות מהיברובוקס מאוחרות'), findsOneWidget);
-    _expectNotesAndQueryFit(tester);
+    _expectQueryAndExternalFit(tester);
   });
 
   for (final width in [320.0, 360.0]) {
@@ -801,15 +781,11 @@ Future<void> main() async {
           });
           await pumpSearch(tester, width: width, compactMenuMode: compact);
           await tester.pump(const Duration(milliseconds: 300));
-          _expectNotesAndQueryFit(tester);
-          final notes = find.byKey(
-            const ValueKey('personal-notes-search-toggle'),
-          );
+          _expectQueryAndExternalFit(tester);
           final query = find.byType(OtzariaSearchDisplayBar);
           final controls = [
             find.byType(OrderOfResults),
             find.byType(GroupingOfResults),
-            notes,
             find.byType(ExternalResultsPositionControl),
             _barButton,
           ];
@@ -824,14 +800,9 @@ Future<void> main() async {
               expect(rect.overlaps(tester.getRect(other)), isFalse);
             }
           }
-          expect(tester.getSize(notes).height, greaterThanOrEqualTo(48));
-          final settings = tester.element(notes).read<SettingsBloc>();
-          await tester.tap(
-            find.descendant(of: notes, matching: find.byType(IconButton)),
-          );
-          verify(
-            () => settings.add(const UpdateShowPersonalNotesInSearch(false)),
-          ).called(1);
+          final settings = tester
+              .element(find.byType(ExternalResultsPositionControl))
+              .read<SettingsBloc>();
           expect(find.text('תוצאות מהיברובוקס קודמות'), findsNothing);
           await tester.tap(find.byType(ExternalResultsPositionControl));
           await tester.pumpAndSettle();
@@ -869,7 +840,7 @@ Future<void> main() async {
       ),
     );
     expect(menu.tooltip, 'מיקום תוצאות היברובוקס');
-    _expectNotesAndQueryFit(tester);
+    _expectQueryAndExternalFit(tester);
   });
 
   testWidgets('סרגל ברוחב 909 עם ספק חיצוני אינו חורג (Pixel XL landscape)', (
@@ -879,25 +850,9 @@ Future<void> main() async {
       markTestSkipped(searchEngineSkipReason);
       return;
     }
-    final semantics = tester.ensureSemantics();
-    try {
-      await pumpSearch(tester, width: 909);
-      expect(tester.takeException(), isNull);
-      _expectNotesAndQueryFit(tester);
-      final button = find.descendant(
-        of: find.byKey(const ValueKey('personal-notes-search-toggle')),
-        matching: find.byType(IconButton),
-      );
-      final node = tester.getSemantics(button);
-      expect(node, isSemantics(isButton: true));
-      final data = node.getSemanticsData();
-      expect(
-        '${data.label} ${data.tooltip}',
-        contains('הסתר הערות אישיות בתוצאות'),
-      );
-    } finally {
-      semantics.dispose();
-    }
+    await pumpSearch(tester, width: 909);
+    expect(tester.takeException(), isNull);
+    _expectQueryAndExternalFit(tester);
   });
 
   testWidgets('פעולת תוסף נוספת ומוסרת מהסרגל הפתוח בלי פריט ריק', (

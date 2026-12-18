@@ -41,7 +41,8 @@ class ShortcutValidator {
   /// דיווח על טעות בספר — פועל רק כשיש בחירה בטקסט או קטע נבחר.
   static const String reportErrorKey = 'key-shortcut-report-error';
 
-  /// רענון ספר אישי פתוח — סורק מחדש את תיקיית הקובץ שלו.
+  /// רענון ספר אישי פתוח — סורק מחדש את תיקיית הקובץ שלו. במסך הספרייה —
+  /// סורק מחדש את כל התיקיות האישיות וטוען את הספרייה.
   static const String refreshBookKey = 'key-shortcut-refresh-book';
 
   /// גלילה אוטומטית מהמיקום של הסמן, בלי גלגלת (משטח מגע).

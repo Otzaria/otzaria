@@ -71,6 +71,7 @@ class AttachedLibrariesBloc
           _repository.libraries,
         ),
         declinedOfficial: _updates.declinedOfficial(),
+        publishedOfficial: _updates.publishedOfficial(),
       );
 
   AttachedLibrariesNotice _notice(String text, {bool isError = false}) =>
@@ -316,9 +317,11 @@ class AttachedLibrariesBloc
           ),
         );
       }
-      if (now case AttachedUpdateFailed(
-        error: AttachedUpdateError.integrityMismatch,
-      ) when before != now) {
+      if (now
+          case AttachedUpdateFailed(
+            error: AttachedUpdateError.integrityMismatch,
+          )
+          when before != now) {
         notice = _notice(
           SettingsMessages.officialLibraryIntegrityMismatch(
             library.displayName,

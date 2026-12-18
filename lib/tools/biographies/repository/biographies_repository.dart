@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/find_ref/book_name_match.dart';
@@ -39,6 +40,7 @@ class BiographiesRepository extends ChangeNotifier {
   int get catalogAuthorRevision => _catalogAuthorRevision;
 
   Future<Map<String, String>>? _bundledAuthorLinks;
+  Future<Map<String, String>>? _authorLinks;
 
   BiographiesRepository({
     Future<String> Function()? updatedPathProvider,
@@ -56,13 +58,17 @@ class BiographiesRepository extends ChangeNotifier {
   /// Called after the downloader has replaced the file in the data directory.
   void invalidateBundle() {
     _loading = null;
+    _authorLinks = null;
     _revision++;
     _catalogAuthorRevision++;
     notifyListeners();
   }
 
   /// מסמן שמיפוי המחברים של הקטלוג הוחלף.
-  void invalidateAuthorLinks() => _catalogAuthorRevision++;
+  void invalidateAuthorLinks() {
+    _authorLinks = null;
+    _catalogAuthorRevision++;
+  }
 
   /// All entries, in the bundle's order (by era, then by year).
   Future<List<Biography>> loadAll() async => (await loadBundle()).entries;
@@ -152,17 +158,43 @@ class BiographiesRepository extends ChangeNotifier {
     return null;
   }
 
-  Future<Map<String, String>> _loadAuthorLinks() async {
+  Future<Map<String, String>> _loadAuthorLinks() =>
+      _authorLinks ??= _readAuthorLinks();
+
+  Future<Map<String, String>> _readAuthorLinks() async {
     try {
       final path = await _updatedPathProvider();
       final file = File(p.join(p.dirname(path), AuthorBiographyLinks.fileName));
-      if (await file.exists()) {
-        return AuthorBiographyLinks.decode(await file.readAsString());
+      if (await file.exists() &&
+          await file.length() <= AuthorBiographyLinks.maxBytes) {
+        final bytes = await file.readAsBytes();
+        if (await _installedLinksAreCurrent(path, bytes)) {
+          return AuthorBiographyLinks.decode(utf8.decode(bytes));
+        }
       }
     } catch (e) {
       debugPrint('[Biographies] downloaded author mapping unreadable: $e');
     }
     return _bundledAuthorLinks ??= _loadBundledAuthorLinks();
+  }
+
+  /// עותק בלי סימון ירד מהרשת. עותק מכונן מוצג רק מול החבילה שהוכח חדש
+  /// ממנה; סימון שאינו של התוכן הזה (קריסה באמצע התקנה) אינו מוכיח דבר.
+  Future<bool> _installedLinksAreCurrent(String path, List<int> bytes) async {
+    final marker = File(
+      p.join(p.dirname(path), AuthorBiographyLinks.markerFileName),
+    );
+    if (!await marker.exists()) return true;
+    final recorded = AuthorBiographyLinks.decodeMarker(
+      await marker.readAsString(),
+      contentSha256: await sha256OfBytesInIsolate(bytes),
+    );
+    return recorded != null &&
+        recorded.bundledSha256 ==
+            await sha256OfAssetOrNull(
+              _loadAsset,
+              AuthorBiographyLinks.assetKey,
+            );
   }
 
   Future<Map<String, String>> _loadBundledAuthorLinks() async {

@@ -115,6 +115,8 @@ class PluginRuntimeDispatcher {
       return 'settings.changed:${payload['key']}';
     }
     if (_stateTopics.contains(topic)) return topic;
+    // מצב לכל לשונית: `closed` של לשונית אחת לא נדרס בדפדוף בשנייה.
+    if (topic == 'reader.fixedPageChanged') return '$topic:${payload['tabId']}';
     if (topic == 'reader.textReaderNavigate') return topic;
     if (topic == 'reader.textReaderCommand' && payload['action'] == 'display') {
       return 'reader.textReaderCommand:display';

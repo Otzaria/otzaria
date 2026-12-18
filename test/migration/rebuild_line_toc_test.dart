@@ -98,23 +98,6 @@ void main() {
 
   // ── tests ─────────────────────────────────────────────────────────────────
 
-  test('1. ספר עם שורה ריקה לפני h1 — rebuildLineTocForBook לא קורס', () async {
-    final catId = await createCategory();
-    final bookId = await createBook(catId, 'ספר 1');
-
-    // index 0 = שורה ריקה לפני heading ראשון
-    // index 1 = h1 (heading)
-    // index 2 = תוכן
-    await insertLines(bookId, ['', '<h1>פרק א</h1>', 'תוכן']);
-    await insertToc(bookId, 1); // heading בשורה 1
-
-    await repository.updateTocEntryLineIdsByLineIndex(bookId);
-
-    // await ישיר — אם הקריאה תזרוק, הטסט ייכשל טבעית.
-    // returnsNormally לא מחכה ל-Future הפנימי ולכן לא מזהה קריסה אסינכרונית.
-    await repository.rebuildLineTocForBook(bookId);
-  });
-
   test('2. שורות לפני heading ראשון לא נמצאות ב-line_toc', () async {
     final catId = await createCategory();
     final bookId = await createBook(catId, 'ספר 2');

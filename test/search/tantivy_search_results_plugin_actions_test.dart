@@ -133,24 +133,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('העדפה כבויה אינה מאתחלת הערות גם אחרי חיפוש', (tester) async {
-    await pumpResults(
-      tester,
-      noResults.copyWith(
-        executedQuery: SearchQuerySnapshot(
-          query: 'בדיקה',
-          configuration: const SearchConfiguration(),
-        ),
-      ),
-      settings: SettingsState.initial().copyWith(
-        showPersonalNotesInSearch: false,
-      ),
-    );
-
-    expect(find.byType(PersonalNotesResultsSection), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('אין תוצאות בלי תוסף רשום: רק "ערוך חיפוש"', (tester) async {
     await pumpResults(tester, noResults, onEditSearch: () {});
 

@@ -185,6 +185,23 @@ void main() {
     );
   });
 
+  test(
+    'the external reader gets back the place it reported, hint included',
+    () async {
+      final lines = _controller();
+      final calls = <ReadingPosition?>[];
+      lines.externalNavigator = (line) async => calls.add(lines.position.value);
+      lines.reportExternalLine(10, visibleLines: [10, 11], viewHint: 'page-2');
+      await lines.scrollToLine(30, intraLineFraction: 0.8);
+      expect(calls.last!.intraLineFraction, 0.8);
+      await lines.goBack();
+      expect(calls.last!.topLine, 10);
+      expect(calls.last!.viewHint, 'page-2');
+      final saved = ReadingAnchor.tryFromJson(lines.captureAnchor()!.toJson());
+      expect(saved!.viewHint, 'page-2');
+    },
+  );
+
   test('older choice navigates the external reader once', () async {
     final lines = _controller();
     await _visit(lines, [20, 40, 60]);

@@ -7,12 +7,12 @@ void main() {
   group('withHolyNamesSetting', () {
     const text = 'ויאמר יהוה אל משה';
 
-    test('replaces the holy names when the setting asks', () {
-      final settings = SettingsState.initial().copyWith(replaceHolyNames: true);
-      expect(
-        withHolyNamesSetting(text, settings),
-        utils.replaceHolyNames(text, style: settings.holyNameStyle),
+    test('replaces the holy names in the style the setting asks for', () {
+      final settings = SettingsState.initial().copyWith(
+        replaceHolyNames: true,
+        holyNameStyle: utils.HolyNameStyle.hehApostrophe,
       );
+      expect(withHolyNamesSetting(text, settings), "ויאמר ה' אל משה");
     });
 
     test('keeps the text as is otherwise', () {

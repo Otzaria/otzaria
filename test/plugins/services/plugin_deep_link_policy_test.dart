@@ -49,12 +49,9 @@ void main() {
 
   group('resolveDispatchUri', () {
     test('פתיחת ספר מותרת', () {
-      expect(
-        PluginDeepLinkPolicy.resolveDispatchUri(
-          Uri.parse('otzaria://open/book/12?index=3'),
-        ),
-        isNotNull,
-      );
+      final uri = Uri.parse('otzaria://open/book/12?index=3');
+
+      expect(PluginDeepLinkPolicy.resolveDispatchUri(uri), uri);
     });
 
     test('אינדוקס מחדש חסום', () {

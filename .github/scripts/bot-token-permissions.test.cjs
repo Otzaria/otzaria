@@ -7,7 +7,7 @@ const test = require('node:test');
 
 const workflows = path.join(__dirname, '../workflows');
 const expected = {
-  'auto-draft-failed-ci.yml': ['actions: write', 'pull-requests: write'],
+  'auto-draft-failed-ci.yml': ['actions: write', 'contents: write', 'pull-requests: write'],
   'automerge.yml': [
     'actions: read', 'checks: read', 'contents: write',
     'pull-requests: write', 'statuses: read', 'workflows: write',

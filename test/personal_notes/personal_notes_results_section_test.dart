@@ -33,7 +33,6 @@ import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart'
 import 'package:otzaria/personal_notes/widgets/personal_note_view_dialog.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_query_snapshot.dart';
-import 'package:otzaria/search/view/full_text_settings_widgets.dart';
 import 'package:otzaria/search/view/personal_notes_results_section.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -313,7 +312,6 @@ void main() {
             home: Scaffold(
               body: Column(
                 children: [
-                  const PersonalNotesResultsControl(),
                   Expanded(
                     child: Row(
                       children: [
@@ -330,9 +328,7 @@ void main() {
                                         CustomScrollView(
                                           key: const ValueKey('notes-scroll'),
                                           slivers: [
-                                            if (state
-                                                    .showPersonalNotesInSearch &&
-                                                snapshot != null)
+                                            if (snapshot != null)
                                               PersonalNotesResultsSection(
                                                 key: const ValueKey(
                                                   'section-a',
@@ -573,39 +569,6 @@ void main() {
     },
   );
 
-  testWidgets(
-    'visibility preference persists and hidden results do not read changes',
-    (tester) async {
-      await database.insertNote(_note('first', 'תורה'));
-      await mount(tester);
-      await _until(tester, () => _card('first').evaluate().isNotEmpty);
-      await tester.tap(
-        find.byKey(const ValueKey('personal-notes-search-toggle')),
-      );
-      await _until(tester, () => !settings.state.showPersonalNotesInSearch);
-      expect(find.byType(PersonalNotesResultsSection), findsNothing);
-      expect(
-        SettingsRepository().readSettings()['showPersonalNotesInSearch'],
-        isFalse,
-      );
-      final prepared = repository.queryPreparations;
-      await tester.runAsync(() => database.insertNote(_note('second', 'תורה')));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(repository.queryPreparations, prepared);
-      await tester.tap(
-        find.byKey(const ValueKey('personal-notes-search-toggle')),
-      );
-      await _until(
-        tester,
-        () => notesCount.value?.total == 2,
-      );
-      expect(
-        SettingsRepository().readSettings()['showPersonalNotesInSearch'],
-        isTrue,
-      );
-    },
-  );
-
   testWidgets('replacing a query prevents a late note dialog from opening', (
     tester,
   ) async {
@@ -655,7 +618,7 @@ void main() {
     expect(repository.queryPreparations, readsBeforeFiltering + 1);
   });
 
-  testWidgets('hiding then showing notes discards the waiting query', (
+  testWidgets('a remounted section discards the previous waiting query', (
     tester,
   ) async {
     await database.batchInsertNotes([
@@ -665,21 +628,18 @@ void main() {
     final release = repository.blockFirstQuery = Completer<void>();
     await mount(tester);
     await _until(tester, () => repository.queryPreparations == 1);
-    final toggle = find.byKey(const ValueKey('personal-notes-search-toggle'));
 
-    await tester.tap(toggle);
-    await _until(tester, () => !settings.state.showPersonalNotesInSearch);
+    input.value = null;
+    await tester.pump();
     expect(find.byType(PersonalNotesResultsSection), findsNothing);
     input.value = _input('הלכה');
-    await tester.pump();
-    expect(repository.queryPreparations, 1);
-
-    await tester.tap(toggle);
     await _until(tester, () => _card('new').evaluate().isNotEmpty);
+
     release.complete();
     await tester.pump(const Duration(milliseconds: 150));
     expect(_card('new'), findsOneWidget);
     expect(_card('old'), findsNothing);
+    expect(notesCount.value?.snapshot.query, 'הלכה');
     expect(repository.queryPreparations, 2);
   });
 

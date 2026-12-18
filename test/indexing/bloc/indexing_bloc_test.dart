@@ -17,6 +17,8 @@ import 'package:otzaria/work_status/work_status_cubit.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/indexing/services/indexing_diagnostics.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
@@ -58,7 +60,11 @@ void main() {
     final status = WorkStatusCubit();
     addTearDown(status.close);
     final subscription = bloc.stream.listen((state) {
-      if (state is IndexingInProgress && shouldShowIndexingWorkStatus(state)) {
+      if (state is IndexingInProgress &&
+          shouldShowIndexingWorkStatus(
+            state,
+            isShown: status.state.items.containsKey(kIndexingWorkStatusId),
+          )) {
         status.upsert(
           indexingWorkStatusItem(
             state,
@@ -1605,6 +1611,85 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(repository.economyValues, [true, false]);
       await bloc.close();
+    });
+
+    // issue #7735: הלחצן מראה מיד את הבחירה, והמנוע מוחלף רק בגבול ספר
+    // (_applyResourcePolicy) — החלפה באמצע ספר חותמת ספר חלקי.
+    group('בחירת משאבי האינדוקס בזמן ריצה', () {
+      Future<void> chooseMode(IndexingResourceMode mode) => Settings.setValue(
+        SettingsRepository.keyIndexingResourceMode,
+        mode.name,
+      );
+
+      tearDown(() => chooseMode(IndexingResourceMode.automatic));
+
+      blocTest<IndexingBloc, IndexingState>(
+        '"חסכוני" מסמן את הלחצן מיד בלי לגעת במנוע',
+        seed: () => inProgress,
+        build: _FakeIndexingBloc.new,
+        act: (bloc) async {
+          await chooseMode(IndexingResourceMode.economy);
+          bloc.add(IndexingResourceModeChanged());
+        },
+        expect: () => [
+          const IndexingInProgress(
+            booksProcessed: 3,
+            totalBooks: 10,
+            isCreatingIndex: true,
+            isEconomy: true,
+          ),
+        ],
+        verify: (bloc) => expect(repositoryOf(bloc).economyValues, isEmpty),
+      );
+
+      blocTest<IndexingBloc, IndexingState>(
+        '"רגיל" משחרר את הלחצן מיד גם כשהמנוע עדיין חסכוני',
+        seed: () => const IndexingInProgress(
+          booksProcessed: 3,
+          totalBooks: 10,
+          isCreatingIndex: true,
+          isEconomy: true,
+        ),
+        build: () => _FakeIndexingBloc(
+          _FakeIndexingRepository()..isEconomyIndexing = true,
+        ),
+        act: (bloc) async {
+          await chooseMode(IndexingResourceMode.normal);
+          bloc.add(IndexingResourceModeChanged());
+        },
+        expect: () => [inProgress],
+        verify: (bloc) => expect(repositoryOf(bloc).economyValues, isEmpty),
+      );
+
+      blocTest<IndexingBloc, IndexingState>(
+        'ריצה שמתחילה מציגה את הבחירה השמורה גם לפני החלפת המנוע',
+        build: _FakeIndexingBloc.new,
+        act: (bloc) async {
+          await chooseMode(IndexingResourceMode.economy);
+          bloc.add(StartIndexing(libraryWithBooks(2)));
+        },
+        expect: () => [
+          const IndexingInProgress(
+            booksProcessed: 0,
+            totalBooks: 2,
+            isCreatingIndex: false,
+            isEconomy: true,
+          ),
+          const IndexingComplete(),
+        ],
+        verify: (bloc) => expect(repositoryOf(bloc).economyValues, isEmpty),
+      );
+
+      blocTest<IndexingBloc, IndexingState>(
+        '"אוטומטי" משאיר את מצב המנוע',
+        seed: () => inProgress,
+        build: _FakeIndexingBloc.new,
+        act: (bloc) async {
+          await chooseMode(IndexingResourceMode.automatic);
+          bloc.add(IndexingResourceModeChanged());
+        },
+        expect: () => <IndexingState>[],
+      );
     });
 
     blocTest<IndexingBloc, IndexingState>(
