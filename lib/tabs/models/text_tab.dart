@@ -20,7 +20,6 @@ import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
@@ -144,11 +143,12 @@ class TextBookTab extends OpenedTab {
           viewHint: viewHint,
         );
       }
-      bloc.add(ToggleFixedPageView(fixed, remember: remember));
+      bloc.add(ToggleFixedPageView(fixed, remember: fixed && remember));
     }
     final page = pageShape ?? state.showPageShapeView;
     if (!fixed &&
-        (state.showFixedPageView || page != state.showPageShapeView)) {
+        ((remember && state.showFixedPageView) ||
+            page != state.showPageShapeView)) {
       bloc.add(TogglePageShapeView(page, remember: remember));
     }
   }
@@ -366,6 +366,9 @@ class TextBookTab extends OpenedTab {
       showPageShapeView: effectiveShowPageShapeView,
       showFixedPageView: effectiveShowFixedPageView,
       resolveFixedPageDefault: resolveFixedPageDefault,
+      resolveReaderViewKind:
+          showFixedPageView == null && showPageShapeView == null,
+      resolveCommentaryPosition: splitedView == null,
       restoredLeftPane: restoredLeftPane,
       highlightText: highlightText,
       highlightRange: highlightRange,
@@ -467,10 +470,7 @@ class TextBookTab extends OpenedTab {
   factory TextBookTab.fromJson(Map<String, dynamic> json) {
     final bool shouldOpenLeftPane = resolveRestoredReadingLeftPaneState(json);
 
-    // שחזור מצב התצוגה המפוצלת מה-JSON
-    final bool splitedView =
-        json['splitedView'] ??
-        (Settings.getValue<bool>('key-splited-view') ?? true);
+    final splitedView = json['splitedView'] as bool?;
 
     final TextBook restoredBook = json['book'] != null
         ? Book.fromJson(Map<String, dynamic>.from(json['book'])) as TextBook

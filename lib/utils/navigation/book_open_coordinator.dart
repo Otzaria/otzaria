@@ -1,4 +1,3 @@
-import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:collection/collection.dart';
 import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
@@ -226,7 +225,6 @@ class BookOpenCoordinator {
           ? SidePaneSpecs.pdfReaderNav.minMainContentWidth
           : SidePaneSpecs.textReaderNav.minMainContentWidth,
     );
-    final savedViewMode = ViewModePreferences.columnsOf(book);
 
     // חישוב highlightText ו-permanentHighlightLine לפי סדר עדיפות:
     // markText > markSection > pinpointHighlight
@@ -256,8 +254,6 @@ class BookOpenCoordinator {
       permanentHighlightLine: effectivePermanentHighlightLine,
       commentators: resolvedCommentators,
       openLeftPane: shouldOpenLeftPane,
-      showPageShapeView: savedViewMode,
-      showFixedPageView: ViewModePreferences.fixedPageOf(book),
       requiresStableLayout: requiresStableLayout,
       pinpointHighlight: effectivePinpoint,
       pinpointHighlightSectionIndex: effectivePinpoint != null

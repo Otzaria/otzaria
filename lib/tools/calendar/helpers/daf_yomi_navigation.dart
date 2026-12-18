@@ -136,6 +136,7 @@ Future<Book?> pickDafYomiBook(Iterable<Book> books, String tractate) async {
 
 Future<bool> _opensAsFixedPage(Book book) async {
   if (!TalmudDafAvailability.isCandidate(book)) return false;
+  await TalmudDafAvailability.loadGroupsForReader(book);
   final fixed = ViewModePreferences.fixedPageOf(book);
   if (fixed == false ||
       (fixed == null && ViewModePreferences.columnsOf(book) != null)) {

@@ -126,6 +126,46 @@ void main() {
     expect(ViewModePreferences.splitViewOf(_book('ספר אחר')), isTrue);
   });
 
+  test('ספרים ללא תיקייה בעלי שם זהה שומרים מיקום נפרד', () async {
+    final a = _book('ספר', id: 1);
+    final b = _book('ספר', id: 2);
+    ViewModePreferences.rememberPosition(a, beside: false);
+    await _settle();
+    expect(ViewModePreferences.positionOf(a), isFalse);
+    expect(ViewModePreferences.positionOf(b), isNull);
+  });
+
+  test('בחירת צורת הדף שומרת את חלופת הטורים הישנה', () async {
+    final book = _book('ברכות', folder: _zeraim);
+    await PageShapeSettingsManager.saveViewModePreference(book.title, true);
+    ViewModePreferences.rememberKind(book, ReaderViewKind.fixedPage);
+    await _settle();
+    expect(ViewModePreferences.columnsOf(book), isFalse);
+    expect(ViewModePreferences.fallbackColumnsOf(book), isTrue);
+  });
+
+  test('ספרים בעלי אותה כותרת ללא תיקייה שומרים סוג תצוגה נפרד', () async {
+    final first = _book('אותה כותרת', id: 17);
+    final second = _book('אותה כותרת', id: 18);
+    await PageShapeSettingsManager.saveViewModePreference(first.title, true);
+
+    ViewModePreferences.rememberKind(first, ReaderViewKind.text);
+    await _settle();
+    expect(ViewModePreferences.columnsOf(first), isFalse);
+    expect(ViewModePreferences.columnsOf(second), isTrue);
+
+    ViewModePreferences.rememberKind(second, ReaderViewKind.fixedPage);
+    await _settle();
+    expect(ViewModePreferences.fixedPageOf(second), isTrue);
+    expect(ViewModePreferences.fixedPageOf(first), isFalse);
+    expect(ViewModePreferences.columnsOf(first), isFalse);
+
+    ViewModePreferences.rememberKind(first, ReaderViewKind.columns);
+    ViewModePreferences.rememberKind(first, ReaderViewKind.fixedPage);
+    await _settle();
+    expect(ViewModePreferences.fallbackColumnsOf(first), isTrue);
+  });
+
   test('לשונית חדשה נפתחת בתצוגה ובמיקום שנבחרו לתיקייה', () async {
     final peah = _book('פאה', folder: _zeraim);
     ViewModePreferences.rememberKind(peah, ReaderViewKind.columns);

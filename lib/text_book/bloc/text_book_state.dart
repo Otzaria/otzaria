@@ -170,6 +170,8 @@ class TextBookInitial extends TextBookState {
 
   /// בפתיחה חדשה בלבד: בדיקת ברירת המחדל אחרי זיהוי הנתונים המותקנים.
   final bool resolveFixedPageDefault;
+  final bool resolveReaderViewKind;
+  final bool resolveCommentaryPosition;
 
   /// בחירה שהועברה לטאב במפורש, כולל בחירה ריקה.
   final bool hasExplicitCommentators;
@@ -213,7 +215,8 @@ class TextBookInitial extends TextBookState {
     this.showFixedPageView = false,
     this.resolveFixedPageDefault = false,
     this.restoredLeftPane = false,
-  ]);
+  ]) : resolveReaderViewKind = false,
+       resolveCommentaryPosition = false;
 
   // קונסטרקטור עם פרמטרים בשם
   const TextBookInitial.named(
@@ -237,6 +240,8 @@ class TextBookInitial extends TextBookState {
     this.showFixedPageView = false,
     this.resolveFixedPageDefault = false,
     this.restoredLeftPane = false,
+    this.resolveReaderViewKind = false,
+    this.resolveCommentaryPosition = false,
     this.highlightText = '',
     this.highlightRange,
     this.permanentHighlightLine,
@@ -264,6 +269,8 @@ class TextBookInitial extends TextBookState {
     showPageShapeView,
     showFixedPageView,
     resolveFixedPageDefault,
+    resolveReaderViewKind,
+    resolveCommentaryPosition,
     restoredLeftPane,
     hasExplicitCommentators,
     pinpointHighlightIndex,

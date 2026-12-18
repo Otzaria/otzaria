@@ -875,6 +875,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     bool initialShowPageShapeView = false;
     bool initialShowFixedPageView = false;
     bool resolveFixedPageDefault = false;
+    bool resolveReaderViewKind = false;
+    bool resolveCommentaryPosition = false;
     int? pinpointHighlightIndex;
     String? pinpointHighlightText;
 
@@ -948,6 +950,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       initialShowPageShapeView = initial.showPageShapeView;
       initialShowFixedPageView = initial.showFixedPageView;
       resolveFixedPageDefault = initial.resolveFixedPageDefault;
+      resolveReaderViewKind = initial.resolveReaderViewKind;
+      resolveCommentaryPosition = initial.resolveCommentaryPosition;
       pinpointHighlightIndex = initial.pinpointHighlightIndex;
       pinpointHighlightText = initial.pinpointHighlightText;
 
@@ -1120,6 +1124,20 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       final perBookSettings = perBookSettingsEnabled
           ? await TextBookPerBookSettings.load(book)
           : null;
+      if (resolveReaderViewKind || resolveCommentaryPosition) {
+        final groupsLoad = TalmudDafAvailability.loadGroupsForReader(book);
+        if (groupsLoad != null) await groupsLoad;
+      }
+      if (resolveReaderViewKind) {
+        final fixed = ViewModePreferences.fixedPageOf(book);
+        final columns = ViewModePreferences.columnsOf(book);
+        initialShowFixedPageView = fixed == true;
+        initialShowPageShapeView = columns == true;
+        resolveFixedPageDefault =
+            fixed == null &&
+            columns == null &&
+            TalmudDafAvailability.isCandidate(book);
+      }
       final bookDisplayLayer =
           perBookSettings?.effectiveDisplayLayer ?? TextDisplayLayer.empty;
       // שינוי הגדרות ניקוד/פיסוק גלובלי מפיל את העקיפה הזמנית של הגוף באותו
@@ -1146,6 +1164,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           book,
           tableOfContents,
         );
+        if (!initialShowFixedPageView) {
+          initialShowPageShapeView =
+              initialShowPageShapeView ||
+              ViewModePreferences.fallbackColumnsOf(book) == true;
+        }
       }
       final initialLinksWait = Stopwatch();
       final initialAnchorLinesFuture =
@@ -1241,6 +1264,17 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       existingCommentatorGroups = _withoutHiddenGroups(
         existingCommentatorGroups,
       );
+      final savedPosition = resolveCommentaryPosition
+          ? ViewModePreferences.positionOf(book)
+          : null;
+      final legacyBelow = perBookSettings?.commentatorsBelow;
+      final initialSplitView =
+          savedPosition ??
+          (!event.preserveState &&
+                  legacyBelow != null &&
+                  ViewModePreferences.positionOf(book) == null
+              ? !legacyBelow
+              : event.showSplitView);
       TextBookLoaded loadedState = TextBookLoaded(
         book: book,
         protection: protection,
@@ -1262,7 +1296,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             : perBookSettings?.commentatorsFontSize,
         lineHeight: perBookSettings?.lineHeight,
         showLeftPane: initialShowLeftPane,
-        showSplitView: event.showSplitView,
+        showSplitView: initialSplitView,
         showPageShapeView:
             initialShowPageShapeView && !initialShowFixedPageView,
         showFixedPageView: initialShowFixedPageView,
@@ -1485,6 +1519,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           beside: event.show,
         );
       }
+      if (event.show == currentState.showSplitView) return;
       final updatedState = currentState.copyWith(
         showSplitView: event.show,
         selectedIndex: currentState.selectedIndex,
@@ -1541,7 +1576,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           event.navigationEpoch != readingNavigationEpoch?.value) {
         return;
       }
-      legacyColumns = ViewModePreferences.columnsOf(current.book);
+      legacyColumns = ViewModePreferences.fallbackColumnsOf(current.book);
     } else if (event.remember) {
       ViewModePreferences.rememberKind(
         current.book,

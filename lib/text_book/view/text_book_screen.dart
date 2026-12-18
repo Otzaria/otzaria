@@ -683,11 +683,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         if (settings.fontSize != null) {
           textBookBloc.add(UpdateFontSize(settings.fontSize!));
         }
-        if (settings.commentatorsBelow != null) {
-          textBookBloc.add(
-            ToggleSplitView(!settings.commentatorsBelow!, remember: false),
-          );
-        }
         // ניקוד/פיסוק/טעמים ומצב רציף נטענים בתוך LoadContent, לפני הבנייה.
         break;
       }
@@ -2011,7 +2006,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               ? widget.tab.lastFixedPage?.viewHint
               : null),
     );
-    if (!isFixed && !isPage && isSplit != state.showSplitView) {
+    if (!isFixed && !isPage) {
       bloc.add(ToggleSplitView(isSplit));
       await clearPerBookCommentaryPosition(state.book);
     }

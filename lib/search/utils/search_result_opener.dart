@@ -1,4 +1,3 @@
-import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 
 import 'dart:async';
@@ -137,8 +136,6 @@ Future<OpenedTab?> openSearchResultInReader(
               continuesToNextLine: continuesToNextLine,
             )
           : null,
-      showPageShapeView: ViewModePreferences.columnsOf(textBook),
-      showFixedPageView: ViewModePreferences.fixedPageOf(textBook),
       openLeftPane: openLeftPane,
     );
   }

@@ -171,6 +171,17 @@ class TalmudDafAvailability {
   /// לפני שהמסד נקרא.
   static const groupsSettingsKey = 'fixed-page-book-groups';
 
+  /// בלי מטמון (למשל אחרי שחזור) קוראים את הקבוצות לפני החלת ברירת הקורא.
+  static Future<void>? loadGroupsForReader(Book book) {
+    if (!isCandidate(book) || !Settings.isInitialized) return null;
+    final currentPath = DatabaseConstants.getDatabasePath();
+    if (_loaded && _path == currentPath) return null;
+    if (_path == null && Settings.getValue<String>(groupsSettingsKey) != null) {
+      return null;
+    }
+    return ensureLoaded();
+  }
+
   static String _groupKey((int, String) book) => '${book.$1}:${book.$2}';
 
   static void _saveGroups() {
