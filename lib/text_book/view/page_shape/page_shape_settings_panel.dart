@@ -270,14 +270,16 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     }
   }
 
-  Future<void> _saveCommentatorSettings() async {
-    await _writeCommentatorSettings();
+  Future<void> _saveCommentatorSettings({String? changedColumn}) async {
+    await _writeCommentatorSettings(changedColumn: changedColumn);
     if (mounted) widget.onSettingsChanged?.call();
   }
 
-  Future<void> _writeCommentatorSettings() async {
+  Future<void> _writeCommentatorSettings({String? changedColumn}) async {
     String? stored(String column, String? value, String? shown) =>
-        value == shown ? widget.replacedCommentators[column] ?? value : value;
+        column != changedColumn && value == shown
+        ? widget.replacedCommentators[column] ?? value
+        : value;
     final config = {
       'left': stored('left', _leftCommentator, widget.currentLeft),
       'right': stored(
@@ -369,7 +371,7 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
         _columnVisibility[visibilityKey] = true;
       }
     });
-    _saveCommentatorSettings();
+    _saveCommentatorSettings(changedColumn: visibilityKey);
   }
 
   Future<void> _onFontChanged(String value) async {

@@ -1,5 +1,6 @@
 // בחירת מפרשים שנשמרה לקטגוריה מספר אחד לא "מוצמדת" בספר אחר
 // שאין בו קישורים לאותם מפרשים (issue #7699).
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,8 +8,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/book_composite_key.dart';
+import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
+import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -36,7 +39,6 @@ import '../../../test_helpers/stub_navigation_bloc.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 import '../../../test_helpers/stub_tabs_bloc.dart';
-import '../../../test_helpers/stub_text_book_bloc.dart';
 
 const _content = ['שורה א', 'שורה ב'];
 const _category = 'הלכה, שולחן ערוך';
@@ -51,7 +53,7 @@ const _orachChaimChoice = {
 const _evenHaezerCommentators = ['חלקת מחוקק', 'בית שמואל', 'באר היטב'];
 const _evenHaezerDefaults = {
   'left': 'חלקת מחוקק',
-  'right': null,
+  'right': 'בית שמואל',
   'bottom': 'בית שמואל',
   'bottomRight': 'באר היטב',
 };
@@ -119,7 +121,11 @@ void main() {
     );
 
     final book = TextBook(title: _evenHaezer, heCategories: _category);
-    final bloc = EmittingStubTextBookBloc(_state(book, loaded: false));
+    final repository = _LinkRepository();
+    final bloc = TextBookBloc(
+      initialState: TextBookInitial.named(book, 0, false, const []),
+      repository: repository,
+    )..emit(_state(book, loaded: false));
     final settings = StubSettingsBloc(SettingsState.initial());
     final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
     final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
@@ -140,6 +146,8 @@ void main() {
       tab.dispose();
     });
 
+    final defaultsStarted = Completer<void>();
+    final releaseDefaults = Completer<void>();
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
@@ -155,10 +163,14 @@ void main() {
               openBookCallback: (_) {},
               tab: tab,
               openSettingsNotifier: openSettings,
-              defaultsLoader: (book, available) async => (
-                commentators: Map<String, String?>.of(_evenHaezerDefaults),
-                visibility: const <String, bool>{},
-              ),
+              defaultsLoader: (book, available) async {
+                if (!defaultsStarted.isCompleted) defaultsStarted.complete();
+                await releaseDefaults.future;
+                return (
+                  commentators: Map<String, String?>.of(_evenHaezerDefaults),
+                  visibility: const <String, bool>{},
+                );
+              },
             ),
           ),
         ),
@@ -168,19 +180,31 @@ void main() {
     // רשימת המפרשים נטענת אחרי הגדרת הטורים, כמו בפתיחת ספר.
     final orachChaimTitles = _orachChaimChoice.values.whereType<String>();
     await tester.pump();
-    bloc.emitState(_state(book, loaded: true));
+    bloc.emit(_state(book, loaded: true));
+    await _pumpUntil(tester, () => defaultsStarted.isCompleted);
+    expect(defaultsStarted.isCompleted, isTrue);
+    await tester.pump();
+    releaseDefaults.complete();
     await _pumpUntil(
       tester,
-      () => _evenHaezerCommentators.every(
-        (title) => viewerFor(title).evaluate().isNotEmpty,
-      ),
+      () => _evenHaezerCommentators
+          .take(2)
+          .every(
+            (title) => viewerFor(title).evaluate().isNotEmpty,
+          ),
+    );
+
+    expect(repository.targets.last, unorderedEquals(_evenHaezerCommentators));
+    expect(
+      (bloc.state as TextBookLoaded).links.map((link) => link.path2).toSet(),
+      unorderedEquals(_evenHaezerCommentators.map((title) => '$title.txt')),
     );
 
     for (final title in orachChaimTitles) {
       expect(find.text(title), findsNothing, reason: title);
       expect(viewerFor(title), findsNothing, reason: title);
     }
-    for (final title in _evenHaezerCommentators) {
+    for (final title in _evenHaezerCommentators.take(2)) {
       expect(viewerFor(title), findsOneWidget, reason: title);
     }
 
@@ -250,6 +274,8 @@ void main() {
         .showHiddenColumns();
     await settle();
     expectSavedChoice('showHiddenColumns');
+    expect(tab.pageShapeLayout.shown?.commentators['right'], isNull);
+    expect(tab.pageShapeLayout.shown?.visibility['right'], isFalse);
 
     // החלפת מפרש בטור אחד משנה רק אותו.
     await chooseInOrachChaimAgain();
@@ -288,26 +314,41 @@ TextBookLoaded _state(TextBook book, {required bool loaded}) => TextBookLoaded(
   fontSize: 18,
   showSplitView: false,
   showPageShapeView: true,
-  activeCommentators: _evenHaezerCommentators,
+  activeCommentators: const [],
   commentatorGroups: const [],
   availableCommentators: loaded ? _evenHaezerCommentators : const [],
   commentatorsLoaded: loaded,
-  links: [
-    for (var line = 0; line < _content.length; line++)
-      for (final title in _evenHaezerCommentators) _link(title, line),
-  ],
+  links: const [],
   visibleLinks: const [],
-  linksByLine: {
-    for (var line = 0; line < _content.length; line++)
-      line + 1: [
-        for (final title in _evenHaezerCommentators) _link(title, line),
-      ],
-  },
+  linksByLine: const {},
   tableOfContents: const [],
   visibleIndices: const [0],
   selectedIndex: 0,
   searchText: '',
 );
+
+class _LinkRepository extends TextBookRepository {
+  _LinkRepository() : super(fileSystem: FileSystemData.instance);
+
+  final targets = <List<String>?>[];
+
+  @override
+  Future<List<Link>> getBookLinksInRange(
+    TextBook book, {
+    required int startIndex,
+    required int endIndex,
+    Iterable<String>? targetBookTitles,
+  }) async {
+    targets.add(targetBookTitles?.toList());
+    return [
+      for (var line = startIndex; line <= endIndex; line++)
+        for (final title in _evenHaezerCommentators)
+          if ((targetBookTitles?.contains(title) ?? true) &&
+              (title != 'באר היטב' || line > 0))
+            _link(title, line),
+    ];
+  }
+}
 
 class _FakeLibraryProvider implements LibraryProvider {
   _FakeLibraryProvider(this.titles);

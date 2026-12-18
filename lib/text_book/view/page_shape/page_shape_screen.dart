@@ -396,6 +396,9 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       RefreshLinksForCurrentWindow(
         reason: reason,
         workspaceId: _activeWorkspaceId,
+        pageShapeTargets: _replacedCommentators.isEmpty
+            ? null
+            : (book: state.book, titles: _displayedCommentators(state)),
       ),
     );
   }
@@ -473,6 +476,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       _bottomCommentator = commentators['bottom'];
       _bottomRightCommentator = commentators['bottomRight'];
       _replacedCommentators = const {};
+      _superDiscoveryDone = false;
       _columnVisibility = visibility;
       _appliedConfigurationGeneration = generation;
       _isLoadingConfig = false;
@@ -494,15 +498,21 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         availableCommentators: state.availableCommentators,
       );
 
+  Map<String, String?> get _columnCommentators => {
+    'left': _leftCommentator,
+    'right': _rightCommentator,
+    'bottom': _bottomCommentator,
+    'bottomRight': _bottomRightCommentator,
+  };
+
   /// טור שנשמר בו מפרש בלי קישורים לספר הזה (למשל בחירה לקטגוריה מספר אחר,
   /// #7699) מקבל את ברירת המחדל של הספר. ההגדרה השמורה אינה משתנה.
-  Future<void> _replaceUnavailableCommentators(TextBookLoaded state) async {
-    final current = {
-      'left': _leftCommentator,
-      'right': _rightCommentator,
-      'bottom': _bottomCommentator,
-      'bottomRight': _bottomRightCommentator,
-    };
+  Future<bool> _replaceUnavailableCommentators(
+    TextBookLoaded state,
+    Map<String, String> superParents,
+    bool Function() isCurrent,
+  ) async {
+    final current = _columnCommentators;
     final columns = [
       for (final MapEntry(key: column, value: title) in current.entries)
         if (title != null &&
@@ -510,35 +520,44 @@ class _PageShapeScreenState extends State<PageShapeScreen>
             !isPageShapeRemainingCommentatorsValue(title) &&
             !isPageShapeMultipleCommentatorsMode(title) &&
             !state.availableCommentators.contains(title) &&
-            !_superCommentatorParents.containsKey(title))
+            !superParents.containsKey(title))
           column,
     ];
-    if (columns.isEmpty) return;
-    final generation = _loadConfigurationGeneration;
+    if (columns.isEmpty) return false;
     final defaults = await _loadDefaults(state);
     final hiddenTitles = await currentHiddenBookTitles();
-    if (!mounted || generation != _loadConfigurationGeneration) return;
+    if (!isCurrent()) return false;
+
     final replacements = _resolveCommentatorNames(
       defaults.commentators,
       state.availableCommentators,
       state.book.title,
       hiddenTitles,
     );
-    final stored = {
-      ..._replacedCommentators,
-      for (final column in columns) column: current[column]!,
-    };
+    final shown = _columnCommentators;
+    final stored = Map.of(_replacedCommentators);
     for (final column in columns) {
-      current[column] = replacements[column];
+      final replacement = replacements[column];
+      if (shown[column] == current[column] &&
+          state.availableCommentators.contains(replacement)) {
+        stored[column] = current[column]!;
+        shown[column] = replacement;
+      }
     }
+    if (stored.length == _replacedCommentators.length) return false;
+
     setState(() {
       _replacedCommentators = stored;
-      _leftCommentator = current['left'];
-      _rightCommentator = current['right'];
-      _bottomCommentator = current['bottom'];
-      _bottomRightCommentator = current['bottomRight'];
+      _leftCommentator = shown['left'];
+      _rightCommentator = shown['right'];
+      _bottomCommentator = shown['bottom'];
+      _bottomRightCommentator = shown['bottomRight'];
     });
+    _tabLayout?.noteShown(
+      PageShapeTabLayout(commentators: shown, visibility: _columnVisibility),
+    );
     _refreshLinksForCurrentConfiguration('page-shape unavailable replaced');
+    return true;
   }
 
   /// התאמת שמות מפרשים בסיסיים לשמות מלאים מתוך הקישורים הזמינים
@@ -599,9 +618,20 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   /// מפרשי-העל מתגלים מסיכום הקישורים של כל מפרש שנבחר בטור (גם בטור מוסתר),
   /// ב-worker ופעם אחת לכל מפרש.
   Future<void> _discoverSuperCommentators() async {
-    final state = context.read<TextBookBloc>().state;
+    final bloc = context.read<TextBookBloc>();
+    final state = bloc.state;
     if (state is! TextBookLoaded) return;
     final generation = ++_superDiscoveryGeneration;
+    final configuration = _appliedConfigurationGeneration;
+    bool isCurrent() {
+      final latest = bloc.state;
+      return mounted &&
+          configuration == _loadConfigurationGeneration &&
+          generation == _superDiscoveryGeneration &&
+          latest is TextBookLoaded &&
+          identical(latest.book, state.book);
+    }
+
     final parents = _superParentCandidates(state);
     final provider = LibraryProviderManager.instance.databaseProvider;
     final cachePrefix = '${state.book.title}|';
@@ -624,7 +654,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       if (!mounted) return;
       _superTargetsByTitle['$cachePrefix$parent'] = targets;
     }
-    if (!mounted || generation != _superDiscoveryGeneration) return;
+    if (!isCurrent()) return;
     final parentsBySuper = superCommentatorParents(
       parents.where(state.availableCommentators.contains).toList(),
       {
@@ -648,6 +678,25 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           .firstOrNull;
       if (parent != null) parentsBySuper.putIfAbsent(title, () => parent);
     }
+    final replaced =
+        await _replaceUnavailableCommentators(
+          state,
+          parentsBySuper,
+          isCurrent,
+        ).onError<Object>((error, stackTrace) {
+          ErrorLogFile.appendInBackground(
+            title: 'כשל בטעינת מפרשי ברירת מחדל בתצוגת טורים',
+            error: error,
+            stackTrace: stackTrace,
+          );
+          return false;
+        });
+    if (!isCurrent()) return;
+    if (replaced) {
+      // גם ברירת המחדל שנוספה יכולה להציע טורים למפרשי־העל שלה.
+      await _discoverSuperCommentators();
+      return;
+    }
     if (!_superDiscoveryDone ||
         !mapEquals(parentsBySuper, _superCommentatorParents)) {
       setState(() {
@@ -655,7 +704,6 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         _superDiscoveryDone = true;
       });
     }
-    await _replaceUnavailableCommentators(state);
   }
 
   /// מפרש "נדיר" הוא בדרך כלל קישור בודד שסווג בטעות — אינו מוצע בטורים.
@@ -820,18 +868,6 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     TextBookLoaded state,
     List<String> commentators,
   ) async {
-    await _saveCommentatorConfiguration(
-      state,
-      right: encodePageShapeCommentatorsSelection(
-        commentators,
-        forceMultipleMode: true,
-      ),
-    );
-
-    if (!mounted) {
-      return;
-    }
-
     setState(() {
       _replacedCommentators = Map.of(_replacedCommentators)..remove('right');
       _rightCommentator = encodePageShapeCommentatorsSelection(
@@ -839,7 +875,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         forceMultipleMode: true,
       );
     });
-    _refreshLinksForCurrentConfiguration('right pane selection changed');
+    await _saveCommentatorConfiguration(state);
+    if (mounted) {
+      _refreshLinksForCurrentConfiguration('right pane selection changed');
+    }
   }
 
   String? _rightPaneLabel(TextBookLoaded state) {
@@ -936,11 +975,11 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   /// שמירת המפרשים והטורים המוסתרים ליעד שממנו נטענו: הלשונית, שולחן
   /// העבודה, הספר או הקטגוריה. מחזיר את היעד שנבחר.
   Future<({bool tab, String? workspaceId, String? category})>
-  _saveCommentatorConfiguration(TextBookLoaded state, {String? right}) async {
+  _saveCommentatorConfiguration(TextBookLoaded state) async {
     final stored = _replacedCommentators;
     final config = {
       'left': stored['left'] ?? _leftCommentator,
-      'right': right ?? stored['right'] ?? _rightCommentator,
+      'right': stored['right'] ?? _rightCommentator,
       'bottom': stored['bottom'] ?? _bottomCommentator,
       'bottomRight': stored['bottomRight'] ?? _bottomRightCommentator,
     };
@@ -949,7 +988,12 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       visibility: _columnVisibility,
     );
     final tabLayout = _tabLayout;
-    tabLayout?.noteShown(layout);
+    tabLayout?.noteShown(
+      PageShapeTabLayout(
+        commentators: _columnCommentators,
+        visibility: _columnVisibility,
+      ),
+    );
     if (tabLayout != null && tabLayout.isSet) {
       tabLayout.setOverride(layout);
       return (tab: true, workspaceId: null, category: null);
@@ -1407,8 +1451,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   }) {
     final superParent = _superCommentatorParents[commentatorName];
     final state = context.read<TextBookBloc>().state;
-    if (superParent == null &&
-        !_superDiscoveryDone &&
+    if (!_superDiscoveryDone &&
         commentatorName != kNotesCommentatorTitle &&
         state is TextBookLoaded &&
         state.commentatorsLoaded &&
