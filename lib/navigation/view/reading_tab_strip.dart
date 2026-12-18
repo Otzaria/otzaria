@@ -20,12 +20,6 @@ import 'package:otzaria/widgets/misc/app_context_menu.dart';
 /// עובי קו החיווי שמסמן היכן הכרטיסיה הנגררת תיכנס.
 const double _kInsertLineWidth = 3;
 
-/// כמה זמן להתעכב מעל כרטיסיה בזמן גרירה עד שהיא נפתחת.
-///
-/// קצר מדי — כל מעבר מעל כרטיסיה בדרך לאזור הקריאה היה מחליף ספר; ארוך מדי
-/// והמחווה מרגישה תקועה.
-const Duration kTabSpringOpenDelay = Duration(milliseconds: 400);
-
 /// שקיפות הכרטיסיה במקומה המקורי בזמן שגוררים אותה.
 const double _kDraggingTabOpacity = 0.35;
 
@@ -135,10 +129,6 @@ class ReadingTabStrip extends StatefulWidget {
   /// החלון.
   final ValueChanged<Object>? onDragFinishedAnywhere;
 
-  /// נקרא כשגרירה משתהה מעל כרטיסיה — היא נפתחת, וכך אפשר להמשיך ולשחרר
-  /// את הנגררת לצדה באזור הקריאה בלי לוותר על הגרירה.
-  final void Function(OpenedTab tab)? onSpringOpen;
-
   /// נקרא כשגרירת כרטיסיה עוברת את סף הניתוק מהרצועה או חוזרת אליה.
   final void Function(bool outside, Object session)? onTearOutChanged;
 
@@ -165,7 +155,6 @@ class ReadingTabStrip extends StatefulWidget {
     this.onDragStarted,
     this.onTabSnapshot,
     this.onDragFinishedAnywhere,
-    this.onSpringOpen,
     this.onTearOutChanged,
     this.onDroppedOutside,
     this.requireLongPressToDrag = false,
@@ -191,10 +180,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
   /// כרטיסיה מהרצועה שנגררת מעליה: היא עוקבת אחרי הסמן והשכנות מפנות לה
   /// מקום, בלי תצוגה צפה ובלי לבנות מחדש את הכרטיסיות (#7121).
   final ValueNotifier<_InStripDrag?> _inStrip = ValueNotifier(null);
-
-  /// הכרטיסיה שהגרירה משתהה מעליה, והשעון שיפתח אותה.
-  OpenedTab? _springTarget;
-  Timer? _springTimer;
 
   final ScrollController _scrollController = ScrollController();
   final _TouchTabDragSession _touchDrag = _TouchTabDragSession();
@@ -336,7 +321,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
   @override
   void dispose() {
     _externalDrag?.drag.removeListener(_onExternalDrag);
-    _springTimer?.cancel();
     _autoScrollTimer?.cancel();
     _scrollController.dispose();
     _insertIndex.dispose();
@@ -442,39 +426,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     return (visualEdge - _kInsertLineWidth / 2).clamp(0.0, maxOffset);
   }
 
-  /// הכרטיסיה שמתחת ל-[localMain], או `null` מחוץ לרצועה.
-  ///
-  /// שונה מ-[_insertIndexFor], שמחזיר גבול בין כרטיסיות ולא כרטיסיה.
-  OpenedTab? _tabAt(double localMain) {
-    final total = _geometry.totalWidth;
-    final flow = _flipsForRtl ? total - localMain : localMain;
-    final index = _geometry.tabIndexAt(flow);
-    return index == null ? null : widget.tabs[index];
-  }
-
-  /// מזניק את שעון הפתיחה כשהגרירה עברה לכרטיסיה אחרת, ומאפס אותו כשהיא
-  /// יצאה מהשורה. השהייה על אותה כרטיסיה ממשיכה את השעון הקיים.
-  void _updateSpringTarget(OpenedTab dragged, OpenedTab? hovered) {
-    if (hovered == null || identical(hovered, dragged)) {
-      _cancelSpring();
-      return;
-    }
-    if (identical(hovered, _springTarget)) return;
-
-    _cancelSpring();
-    _springTarget = hovered;
-    _springTimer = Timer(kTabSpringOpenDelay, () {
-      _springTimer = null;
-      widget.onSpringOpen?.call(hovered);
-    });
-  }
-
-  void _cancelSpring() {
-    _springTimer?.cancel();
-    _springTimer = null;
-    _springTarget = null;
-  }
-
   void _updateDragPosition(OpenedTab dragged, Offset globalOffset) {
     _updateAutoScroll(dragged, globalOffset);
 
@@ -483,12 +434,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
 
     final local = box.globalToLocal(globalOffset);
     final localMain = widget.isVertical ? local.dy : local.dx;
-    // פתיחת כרטיסיה בהשתהות הייתה מחליפה את הטאב המוצג — ובגרירה חיצונית
-    // (מחלונית מפוצלת) מפרקת את מקור הגרירה עצמו באמצע המחווה.
     final from = widget.tabs.indexOf(dragged);
-    if (from != -1) {
-      _updateSpringTarget(dragged, _tabAt(localMain));
-    }
 
     final insertIndex = _insertIndexFor(localMain);
     _insertIndex.value = insertIndex;
@@ -564,7 +510,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
 
   void _completeReorder(OpenedTab tab) {
     final insertIndex = _insertIndex.value;
-    _cancelSpring();
     _stopAutoScroll();
     _insertIndex.value = null;
     _inStrip.value = null;
@@ -606,7 +551,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
         }
       },
       onLeave: (_) {
-        _cancelSpring();
         _stopAutoScroll();
         _insertIndex.value = null;
         _inStrip.value = null;
@@ -703,7 +647,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                     // גרירה שהסתיימה מחוץ לרצועה אינה מפעילה onLeave,
                     // ולכן קו החיווי מנוקה גם כאן.
                     onDragFinished: (session) {
-                      _cancelSpring();
                       _stopAutoScroll();
                       if (mounted) {
                         _insertIndex.value = null;
@@ -785,22 +728,6 @@ class _TabStripGeometry {
     while (lower < upper) {
       final middle = (lower + upper) ~/ 2;
       if (flowX < _midpoints[middle]) {
-        upper = middle;
-      } else {
-        lower = middle + 1;
-      }
-    }
-    return lower;
-  }
-
-  int? tabIndexAt(double flowX) {
-    if (flowX < 0 || flowX >= totalWidth) return null;
-
-    var lower = 0;
-    var upper = _edges.length - 1;
-    while (lower < upper) {
-      final middle = (lower + upper) ~/ 2;
-      if (flowX < _edges[middle + 1]) {
         upper = middle;
       } else {
         lower = middle + 1;
