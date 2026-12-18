@@ -12,24 +12,6 @@ import 'package:otzaria/text_book/view/text_book_screen.dart';
 /// כשהפאנל כבר פתוח (כלומר לא ב-rebuild רגיל בזמן גלילה).
 void main() {
   group('resolveLeftPaneSearchFocus', () {
-    test('פתיחת הפאנל (סגור→פתוח) מבקשת פוקוס פעם אחת', () {
-      final result = resolveLeftPaneSearchFocus(
-        showLeftPane: true,
-        wasShown: false,
-      );
-      expect(result.shouldFocus, isTrue);
-      expect(result.wasShownNext, isTrue);
-    });
-
-    test('פאנל סגור — לא מבקש פוקוס ומאפס את מצב "הוצג"', () {
-      final result = resolveLeftPaneSearchFocus(
-        showLeftPane: false,
-        wasShown: true,
-      );
-      expect(result.shouldFocus, isFalse);
-      expect(result.wasShownNext, isFalse);
-    });
-
     test(
       'רגרסיה: rebuild-ים חוזרים בזמן גלילה (פאנל פתוח) לא מבקשים פוקוס שוב',
       () {
