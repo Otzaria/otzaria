@@ -996,18 +996,28 @@ Future<void> main() async {
       ),
     );
     await tester.pump();
+    String? selectedTitle() => tester
+        .widgetList<NavTreeTile>(find.byType(NavTreeTile))
+        .where((tile) => tile.isSelected)
+        .map((tile) => tile.title)
+        .singleOrNull;
+    expect(selectedTitle(), 'first');
 
     // שינוי ה-visibleIndices → activeIndex משתנה ל-second (אינדקס 5).
     bloc.emitState(
       (bloc.state as TextBookLoaded).copyWith(visibleIndices: [7]),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(selectedTitle(), 'second');
 
     // שינוי ל-third
     bloc.emitState(
       (bloc.state as TextBookLoaded).copyWith(visibleIndices: [15]),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(selectedTitle(), 'third');
 
     // הוידג'ט לא קרס — כל הערכים עדיין נראים.
     expect(find.text('first'), findsOneWidget);
