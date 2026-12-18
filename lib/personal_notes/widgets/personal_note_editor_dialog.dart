@@ -24,7 +24,9 @@ const personalNoteMoveToDialogTooltip = 'העבר לחלון צף';
 
 /// מקבל עריכה שהועברה מהדיאלוג. false: היעד אינו מקבל אותה (למשל החלונית
 /// עברה לספר או לקטגוריה אחרים), והעריכה נשארת בדיאלוג.
-typedef PersonalNoteMoveCallback = bool Function(PersonalNoteEditorResult);
+typedef PersonalNoteMoveCallback = Future<bool> Function(
+  PersonalNoteEditorResult,
+);
 
 class PersonalNoteEditorDialog extends StatefulWidget {
   final String initialContent;
@@ -120,7 +122,7 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
     final current = _editorController.buildResult();
     if ((current.content == _initialResult.content &&
             listEquals(current.tags, _initialResult.tags)) ||
-        current.contentPlain.trim().isEmpty) {
+        (current.contentPlain.trim().isEmpty && current.tags.isEmpty)) {
       // עריכה שהועברה מהכרטיס שמרה טיוטה; כמו בכרטיס, אין מה לשמור ממנה.
       if (widget.savedResult != null) await _clearDraftIfPossible();
       return true;
@@ -154,30 +156,47 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
     }
   }
 
-  /// מעביר את העריכה לחלונית ההערות. הטיוטה נשמרת קודם, גם עם תגיות בלבד:
-  /// העורך הצדדי של הערה חדשה קורא אותה, ושום דבר לא אובד גם אם המעבר לא
-  /// הושלם. הדיאלוג נסגר רק אחרי שהיעד קיבל את העריכה.
+  /// שומר גיבוי של העריכה ומעביר אותה רק לאחר אישור העורך בחלונית.
   Future<void> _moveToSidePanel() async {
     final move = widget.onMoveToSidePanel;
     if (move == null || _isSaving || _isClosing) return;
-    _isClosing = true;
+    setState(() {
+      _isClosing = true;
+      _editorController.quillController.readOnly = true;
+    });
+    var moved = false;
     try {
       final result = _editorController.buildResult();
       if (result.contentPlain.trim().isEmpty && result.tags.isEmpty) {
         await _clearDraftIfPossible();
       } else {
-        await _saveDraftIfPossible();
+        await _saveDraftIfPossible(result);
       }
       if (!mounted) return;
-      if (!move(result)) {
-        UiSnack.showWarning(NotesMessages.noteMoveTargetChanged);
+      final current = _editorController.buildResult();
+      if (current.content != result.content ||
+          !listEquals(current.tags, result.tags)) {
         return;
       }
-      Navigator.of(context).pop();
+      final route = ModalRoute.of(context);
+      if (route?.isCurrent != true) return;
+      if (!await move(result)) {
+        if (mounted) UiSnack.showWarning(NotesMessages.noteMoveNotAccepted);
+        return;
+      }
+      if (mounted && route?.isCurrent == true) {
+        moved = true;
+        Navigator.of(context).pop();
+      }
     } catch (error) {
       if (mounted) UiSnack.showError(NotesMessages.noteDraftUpdateError(error));
     } finally {
-      _isClosing = false;
+      if (mounted && !moved) {
+        setState(() {
+          _isClosing = false;
+          _editorController.quillController.readOnly = false;
+        });
+      }
     }
   }
 
@@ -226,12 +245,12 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
     }
   }
 
-  Future<void> _saveDraftIfPossible() async {
+  Future<void> _saveDraftIfPossible([PersonalNoteEditorResult? edit]) async {
     final bookId = widget.bookId;
     final noteId = widget.draftNoteId;
     final lineNumber = noteId == null ? widget.draftLineNumber : null;
     if (bookId == null) return;
-    final result = _editorController.buildResult();
+    final result = edit ?? _editorController.buildResult();
     if (result.contentPlain.trim().isEmpty && result.tags.isEmpty) return;
     final write = _draftService.saveDraft(
       bookId: bookId,
@@ -380,9 +399,9 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
                 saveButton,
               ],
         child: ExcludeFocus(
-          excluding: _isSaving,
+          excluding: _editorController.quillController.readOnly,
           child: AbsorbPointer(
-            absorbing: _isSaving,
+            absorbing: _editorController.quillController.readOnly,
             child: PersonalNoteEditorBody(
               controller: _editorController,
               focusNode: _textFieldFocusNode,

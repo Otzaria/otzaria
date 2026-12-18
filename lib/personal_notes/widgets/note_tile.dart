@@ -144,7 +144,7 @@ class _NoteTileState extends State<NoteTile> {
       _isEditingInDialog = true;
     });
     // הכרטיס מקבל את העריכה מהדיאלוג כמות שהיא, רק לאותו יעד.
-    bool backToTile(PersonalNoteEditorResult edit) {
+    Future<bool> backToTile(PersonalNoteEditorResult edit) async {
       if (!mounted ||
           widget.bookId != bookId ||
           widget.categoryId != categoryId ||

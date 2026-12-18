@@ -1,11 +1,11 @@
-import 'dart:async';
-
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/models/personal_note_edit.dart'
+    show PersonalNoteEditTransfer;
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
@@ -31,20 +31,7 @@ Future<void> createPersonalNote(
   PersonalNotesRepository? repository,
 }) async {
   final bloc = context.read<PersonalNotesBloc?>();
-  if (isNotesPanelOpen) {
-    final notesBloc = bloc ?? context.read<PersonalNotesBloc>();
-    if (openNotesPanel != null) {
-      openNotesPanel();
-      // מעבר מהערות מפרש לספר הראשי מעדכן את יעד ה-sidebar. נותנים לו
-      // להשלים את ביטול העורך הקודם לפני הבקשה החדשה.
-      await WidgetsBinding.instance.endOfFrame;
-      if (!context.mounted) return;
-    }
-    if (notesBloc.state.bookId != bookId ||
-        notesBloc.state.categoryId != categoryId) {
-      notesBloc.add(LoadPersonalNotes(bookId, categoryId: categoryId));
-    }
-    notesBloc.add(
+  StartCreatingPersonalNote request([PersonalNoteEditTransfer? transfer]) =>
       StartCreatingPersonalNote(
         bookId: bookId,
         lineNumber: lineNumber,
@@ -55,24 +42,32 @@ Future<void> createPersonalNote(
         sourceSelectionOffset: sourceSelectionOffset,
         punctuationHidden: punctuationHidden,
         pdfAnchor: pdfAnchor,
-      ),
-    );
+        editTransfer: transfer,
+      );
+  void loadTarget(PersonalNotesBloc notesBloc) {
+    if (notesBloc.state.bookId != bookId ||
+        notesBloc.state.categoryId != categoryId) {
+      notesBloc.add(LoadPersonalNotes(bookId, categoryId: categoryId));
+    }
+  }
+
+  if (isNotesPanelOpen) {
+    final notesBloc = bloc ?? context.read<PersonalNotesBloc>();
+    if (openNotesPanel != null) {
+      openNotesPanel();
+      // מעבר מהערות מפרש לספר הראשי מעדכן את יעד ה-sidebar. נותנים לו
+      // להשלים את ביטול העורך הקודם לפני הבקשה החדשה.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!context.mounted) return;
+    }
+    loadTarget(notesBloc);
+    notesBloc.add(request());
     return;
   }
 
   final notesRepository = repository ?? PersonalNotesRepository();
-  await showNewPersonalNoteDialog(
-    context,
-    bookId: bookId,
-    categoryId: categoryId,
-    lineNumber: lineNumber,
-    title: title,
-    referenceText: referenceText,
-    pdfAnchor: pdfAnchor,
-    linkableNotes: bloc?.state.bookId == bookId
-        ? [...bloc!.state.locatedNotes, ...bloc.state.missingNotes]
-        : const [],
-    onSave: (result) => notesRepository.createNote(
+  Future<void> save(PersonalNoteEditorResult result) async {
+    await notesRepository.createNote(
       bookId: bookId,
       lineNumber: lineNumber,
       content: result.content,
@@ -86,32 +81,39 @@ Future<void> createPersonalNote(
       punctuationHidden: punctuationHidden,
       categoryId: categoryId,
       pdfAnchor: pdfAnchor,
-    ),
-    // הדיאלוג כתב את העריכה לטיוטת היעד; העורך בחלונית נפתח ממנה (#7662).
+    );
+  }
+
+  await showNewPersonalNoteDialog(
+    context,
+    bookId: bookId,
+    categoryId: categoryId,
+    lineNumber: lineNumber,
+    title: title,
+    referenceText: referenceText,
+    pdfAnchor: pdfAnchor,
+    linkableNotes: bloc?.state.bookId == bookId
+        ? [...bloc!.state.locatedNotes, ...bloc.state.missingNotes]
+        : const [],
+    onSave: save,
     onMoveToSidePanel: openNotesPanel == null || bloc == null
         ? null
-        : (_) {
-            if (!context.mounted) return false;
-            unawaited(
-              createPersonalNote(
-                context,
-                isNotesPanelOpen: true,
-                bookId: bookId,
-                lineNumber: lineNumber,
-                title: title,
-                categoryId: categoryId,
-                referenceText: referenceText,
-                selectedText: selectedText,
-                selectionColumn: selectionColumn,
-                sourceSelectedText: sourceSelectedText,
-                sourceSelectionOffset: sourceSelectionOffset,
-                punctuationHidden: punctuationHidden,
-                pdfAnchor: pdfAnchor,
-                openNotesPanel: openNotesPanel,
-                repository: repository,
-              ),
+        : (edit) {
+            final transfer = PersonalNoteEditTransfer(edit, categoryId, save);
+            return bloc.transferEdit(
+              transfer,
+              () => request(transfer),
+              prepare: () async {
+                if (!context.mounted) return false;
+                openNotesPanel();
+                await WidgetsBinding.instance.endOfFrame;
+                if (!context.mounted || bloc.isClosed || !transfer.isPending) {
+                  return false;
+                }
+                loadTarget(bloc);
+                return true;
+              },
             );
-            return true;
           },
   );
 }

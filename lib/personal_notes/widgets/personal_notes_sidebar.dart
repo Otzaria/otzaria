@@ -30,6 +30,8 @@ import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/utils/create_personal_note.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/models/personal_note_edit.dart'
+    show PersonalNoteEditTransfer;
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_view_dialog.dart';
@@ -250,7 +252,8 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     // ניווט או יצירה מפורשים גוברים על שחזור אוטומטי, גם אם הגיעו בזמן הטעינה.
     if (widget.focusLineNumber != null ||
         currentState.expandRequestLineNumber != null ||
-        currentState.isCreatingNewNote) {
+        currentState.isCreatingNewNote ||
+        bloc.isTransferringEdit) {
       return;
     }
 
@@ -792,6 +795,9 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
   Widget _buildNewNoteEditor(BuildContext context, PersonalNotesState state) {
     final bloc = context.read<PersonalNotesBloc>();
     final categoryId = widget.categoryId;
+    final transfer = state.newNoteEditTransfer;
+    final PersonalNoteSaveCallback onSave =
+        transfer?.onSave ?? (result) => _saveNewNote(result, state, categoryId);
     return InlineNoteEditorCard(
       icon: FluentIcons.note_add_24_regular,
       title: state.newNoteReferenceText != null
@@ -814,7 +820,17 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
         pdfAnchor: state.newNotePdfAnchor,
         linkableNotes: [...state.locatedNotes, ...state.missingNotes],
         cancelRequest: _newNoteCancelRequest,
-        onSave: (result) => _saveNewNote(result, state, categoryId),
+        initialEdit: transfer?.isPending == true ? transfer?.edit : null,
+        onPresented: transfer == null
+            ? null
+            : () {
+                if (mounted &&
+                    identical(bloc.state.newNoteEditTransfer, transfer) &&
+                    _isMyDraft(bloc.state)) {
+                  transfer.complete(true);
+                }
+              },
+        onSave: onSave,
         onSaved: () {
           // ההשלמה שייכת לבקשה שנשמרה, גם אם הפאנל הוסר בזמן הכתיבה.
           if (!bloc.isClosed) {
@@ -829,7 +845,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
         },
         onCancel: _cancelNewNote,
         onMoveToDialog: (edit) =>
-            unawaited(_moveNewNoteToDialog(edit, state, categoryId)),
+            unawaited(_moveNewNoteToDialog(edit, state, categoryId, onSave)),
       ),
     );
   }
@@ -841,6 +857,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     PersonalNoteEditorResult edit,
     PersonalNotesState request,
     int? categoryId,
+    PersonalNoteSaveCallback onSave,
   ) async {
     final lineNumber = request.newNoteLineNumber;
     final bookId = request.newNoteBookId;
@@ -862,17 +879,18 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
       pdfAnchor: request.newNotePdfAnchor,
       initialEdit: edit,
       linkableNotes: [...request.locatedNotes, ...request.missingNotes],
-      onSave: (result) => _saveNewNote(result, request, categoryId),
-      // הדיאלוג כתב את העריכה לטיוטת היעד הזה, והעורך בחלונית נפתח ממנה.
-      onMoveToSidePanel: (_) {
+      onSave: (result) async => onSave(result),
+      onMoveToSidePanel: (edit) async {
         if (!mounted ||
             bloc.isClosed ||
             widget.categoryId != categoryId ||
             !_isMyDraft(request)) {
           return false;
         }
-        bloc.add(
-          StartCreatingPersonalNote(
+        final transfer = PersonalNoteEditTransfer(edit, categoryId, onSave);
+        return bloc.transferEdit(
+          transfer,
+          () => StartCreatingPersonalNote(
             bookId: bookId,
             lineNumber: lineNumber,
             referenceText: request.newNoteReferenceText,
@@ -882,15 +900,19 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
             sourceSelectionOffset: request.newNoteSourceSelectionOffset,
             punctuationHidden: request.newNotePunctuationHidden,
             pdfAnchor: request.newNotePdfAnchor,
+            editTransfer: transfer,
           ),
         );
-        return true;
       },
     );
   }
 
   bool _isMyDraft(PersonalNotesState state) {
     if (!state.isCreatingNewNote || state.newNoteBookId != widget.bookId) {
+      return false;
+    }
+    final transfer = state.newNoteEditTransfer;
+    if (transfer != null && transfer.categoryId != widget.categoryId) {
       return false;
     }
     final anchor = state.newNotePdfAnchor;

@@ -229,6 +229,51 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('החלון נשאר פתוח כשהחלונית לא נפתחה', (tester) async {
+    await open(tester);
+    await type(tester, 'עריכה ללא חלונית');
+    await tester.tap(find.byTooltip(personalNoteMoveToSidePanelTooltip));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    try {
+      expect(panelOpenCalls, 1);
+      expect(find.byType(InlineNoteEditor), findsNothing);
+      expect(find.byType(PersonalNoteEditorDialog), findsOneWidget);
+      expect(
+        editor(tester).controller.document.toPlainText().trim(),
+        'עריכה ללא חלונית',
+      );
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('עדכון תגיות בזמן כתיבת המעבר נשאר בעורך', (tester) async {
+    await open(tester, retargetSidebar: true);
+    await type(tester, 'עריכה בתהליך העברה');
+    final firstEditor = tester
+        .widget<PersonalNoteEditorBody>(find.byType(PersonalNoteEditorBody))
+        .controller;
+    final gate = Completer<void>();
+    cache.waitForWrite = gate.future;
+    await tester.tap(find.byTooltip(personalNoteMoveToSidePanelTooltip));
+    await tester.pump();
+    firstEditor.tagInputController.text = 'תגית בזמן מעבר';
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    final currentEditor = tester
+        .widget<PersonalNoteEditorBody>(find.byType(PersonalNoteEditorBody))
+        .controller;
+    final tags = currentEditor.buildResult().tags;
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(tags, ['תגית בזמן מעבר']);
+  });
+
   testWidgets('הערה שהועברה לחלונית נשמרת מהעורך שבחלונית', (tester) async {
     await open(tester, retargetSidebar: true);
     await type(tester, 'נשמר מהחלונית');
@@ -723,12 +768,14 @@ void main() {
 
 class _FailingCache extends MemoryCacheProvider {
   bool failWrite = false;
+  Future<void>? waitForWrite;
   bool failRemove = false;
 
   @override
-  Future<void> setObject<T>(String key, T? value) {
-    if (failWrite && key.startsWith(PersonalNoteDraftService.keyPrefix)) {
-      throw StateError('draft storage unavailable');
+  Future<void> setObject<T>(String key, T? value) async {
+    if (key.startsWith(PersonalNoteDraftService.keyPrefix)) {
+      if (failWrite) throw StateError('draft storage unavailable');
+      if (waitForWrite case final wait?) await wait;
     }
     return super.setObject<T>(key, value);
   }
