@@ -73,7 +73,10 @@ void main() {
       for (final text in ['הכלל וגדרו', 'הבית שלו', 'החלק']) {
         expect(findRefHeadingTokens(text), text.split(' '), reason: text);
       }
-      expect(findRefOrdinalsAsNumerals(['השער', 'השלישי']), ['השער', 'ג']);
+      expect(findRefOrdinalsAsNumerals(['השער', 'השלישי']), [
+        'השער',
+        'השלישי',
+      ]);
     });
 
     test('מספר סודר באמצע פסוקית אינו מורחב, אך בנתיב מלא כן', () {
@@ -113,6 +116,7 @@ void main() {
   test('findRefOrdinalsAsNumerals מחליף רק אחרי מילת יחידה', () {
     expect(findRefOrdinalsAsNumerals(['חלק', 'ראשון']), ['חלק', 'א']);
     expect(findRefOrdinalsAsNumerals(['פרק', 'השלישית']), ['פרק', 'ג']);
+    expect(findRefOrdinalsAsNumerals(['הכרך', 'השני']), ['הכרך', 'השני']);
     expect(findRefOrdinalsAsNumerals(['פרשת', 'שמיני']), ['פרשת', 'שמיני']);
     expect(findRefOrdinalsAsNumerals(['ראשון']), ['ראשון']);
     final conventional = ['סימן', 'יוד'];

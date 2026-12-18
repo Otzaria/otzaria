@@ -319,6 +319,12 @@ String? _ordinalUnit(String token) => _ordinalUnitWords.contains(token)
     : null;
 
 String? _ordinalNumeral(String previous, String token) {
+  if (!_ordinalUnitWords.contains(previous)) return null;
+  return _ordinalNumerals[token] ??
+      (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
+}
+
+String? _headingOrdinalNumeral(String previous, String token) {
   if (_ordinalUnit(previous) == null) return null;
   return _ordinalNumerals[token] ??
       (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
@@ -365,11 +371,16 @@ List<String> findRefHeadingTokens(String text, {bool wholePath = false}) {
     final clauseTokens = normalizeForFindRefMatch(clause).split(' ')
       ..removeWhere((t) => t.isEmpty);
     for (var i = clauseTokens.length - 1; i > 0; i--) {
-      final numeral = _ordinalNumeralAfter(
-        clauseTokens[i - 1],
-        clauseTokens[i],
-        ordinals: wholePath || i == 1,
-      );
+      final ordinals = wholePath || i == 1;
+      final numeral =
+          _ordinalNumeralAfter(
+            clauseTokens[i - 1],
+            clauseTokens[i],
+            ordinals: ordinals,
+          ) ??
+          (ordinals
+              ? _headingOrdinalNumeral(clauseTokens[i - 1], clauseTokens[i])
+              : null);
       if (numeral == null) continue;
       clauseTokens.insert(i, numeral);
       // "השער השלישי" נתפס גם ב"שער שלישי" / "שער ג".
