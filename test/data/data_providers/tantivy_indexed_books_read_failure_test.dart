@@ -88,7 +88,7 @@ Future<void> main() async {
     }, skip: engineReady ? false : searchEngineSkipReason);
 
     test(
-      'כשל מתמשך: לא מוצג "אינדקס לא קיים", והגישה הבאה פותחת וקוראת מחדש',
+      'כשל מתמשך: המנוע זמין ולא מוצג "אינדקס לא קיים"; הקריאה מנוסה שוב',
       () async {
         var failing = true;
         TantivyDataProvider.readIndexedFilePaths = (engine) async {
@@ -98,7 +98,7 @@ Future<void> main() async {
         };
         final provider = TantivyDataProvider.instance;
 
-        await expectLater(provider.reopenIndex(force: true), throwsStateError);
+        await provider.reopenIndex(force: true);
 
         // קבוצה ריקה אחרי כשל אינה "אינדקס ריק": האינדוקס הבא היה מסיק
         // שאף ספר אינו מאונדקס ובונה את כל האינדקס מחדש.
@@ -112,14 +112,17 @@ Future<void> main() async {
         expect(reads, 2, reason: 'ניסיון חוזר אחד בלבד');
         expect(provider.collectDiagnostics()['indexedBooksStatus'], 'failed');
         expect(loggedPaths, [indexDir.path], reason: 'נרשם ב-errors.txt');
+        // המנוע עצמו נשאר פתוח לחיפוש על האינדקס בדיסק.
+        await provider.engine;
+        expect(provider.isTempFallback, isFalse);
+        expect(provider.activeIndexPath, indexDir.path);
 
         failing = false;
-        await provider.engine;
+        expect(await provider.indexedBooksReady(), isTrue);
 
         expect(provider.indexedFilePaths, {indexedBook});
         expect(provider.isInitialized.value, isTrue);
-        expect(provider.isTempFallback, isFalse);
-        expect(provider.activeIndexPath, indexDir.path);
+        expect(provider.collectDiagnostics()['indexedBooksStatus'], 'loaded');
       },
       skip: engineReady ? false : searchEngineSkipReason,
     );
@@ -138,11 +141,7 @@ Future<void> main() async {
           if (failing) throw StateError('read failed');
           return [BookIdentity.indexedFilePath(book)];
         };
-        try {
-          await TantivyDataProvider.instance.reopenIndex(force: true);
-        } on StateError {
-          // סבב 1 סגר את המנוע וזרק כאן; הבדיקות שלהלן בודקות את ההמשך.
-        }
+        await TantivyDataProvider.instance.reopenIndex(force: true);
       });
 
       tearDown(PendingReindexStore.resetMemoryForTesting);

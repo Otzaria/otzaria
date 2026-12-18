@@ -350,20 +350,33 @@ class TantivyDataProvider {
       succeeded: (result) => result,
     );
 
-    if (!indexedBooksLoaded) {
-      // קבוצה ריקה אחרי כשל אינה "אינדקס ריק": עם isInitialized החיפוש היה
-      // נחסם והאינדוקס הבא היה בונה הכול מחדש. הגישה הבאה תפתח ותקרא שוב.
-      _indexedBooksLoaded = false;
-      await _closeEngine(engine);
-      throw StateError('Reading the indexed books from the index failed');
-    }
-
     // indexedFilePaths כעת משקפת את מצב האינדקס בפועל. צרכנים שמסיקים
     // "אין אינדקס" מתוך הקבוצה צריכים לחכות לסימן הזה כדי לא להציג שגוי בהפעלה.
+    // קבוצה ריקה אחרי כשל אינה "אינדקס ריק": המנוע נשאר זמין לחיפוש, והסימן
+    // נדלק רק כשהקריאה מצליחה ([indexedBooksReady]).
     await _restoreEconomyIndexing(engine);
     _indexedBooksLoaded = indexedBooksLoaded;
-    isInitialized.value = true;
+    isInitialized.value = indexedBooksLoaded;
     return engine;
+  }
+
+  Future<bool>? _indexedBooksRead;
+
+  /// האם [indexedFilePaths] נקראה מהאינדקס. מי שמסיק ממנה ספרים חסרים או
+  /// יתומים שואל כאן קודם; קריאה שנכשלה בפתיחה מנוסה שוב.
+  Future<bool> indexedBooksReady() async {
+    final value = await engine;
+    if (_indexedBooksLoaded != false) return true;
+    final generation = _engineInit.current;
+    final loaded = await (_indexedBooksRead ??= _loadIndexedFilePaths(
+      value,
+    ).whenComplete(() => _indexedBooksRead = null));
+    if (!loaded || generation == null || !isCurrentEngine(generation)) {
+      return false;
+    }
+    _indexedBooksLoaded = true;
+    isInitialized.value = true;
+    return true;
   }
 
   /// מוסר למנוע את ה-SQLite של Dart ואת נתיב seforim.db — לפני כל שימוש שלו
