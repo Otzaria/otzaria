@@ -30,7 +30,11 @@ void main() {
       expect(a.listSync(), isEmpty);
       expect(await isPrivateDirectory(a), isTrue);
       if (!Platform.isWindows) {
-        expect((a.statSync().mode & 0x3f), 0, reason: 'no group/other bits');
+        expect(
+          (a.statSync().mode & 0x1ff),
+          448,
+          reason: 'exactly 0700: full rights for the owner, none for others',
+        );
       }
     });
 
