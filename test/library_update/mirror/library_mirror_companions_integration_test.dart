@@ -98,6 +98,8 @@ class _StuckNetworkCompanions extends CompanionAssetsService {
     bool Function()? isCancelled,
     String? libraryReleaseTag,
     void Function()? onSourceUnreadable,
+    void Function(String message)? onItemFailed,
+    void Function(String message)? onItemUpdated,
   }) async {
     started.complete();
     await proceed.future;

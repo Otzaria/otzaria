@@ -10,10 +10,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/library_update/mirror/library_mirror.dart';
+import 'package:otzaria/library_update/mirror/mirror_companion_gate.dart'
+    show logCompanionGateIssue;
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
+import 'package:otzaria/library_update/services/update_error_log.dart';
 import 'package:otzaria/search/search_engine_gateway.dart'
     show SemanticSearchRequest;
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
@@ -31,8 +36,10 @@ import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
 import 'package:otzaria/semantic_search/onnx_runtime_locator.dart';
 import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
 import 'package:otzaria/semantic_search/repository/semantic_download_client.dart';
+import 'package:otzaria/semantic_search/repository/semantic_drive_files.dart';
 import 'package:otzaria/semantic_search/repository/semantic_catalog_store.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
+import 'package:otzaria/semantic_search/repository/semantic_mirror_source.dart';
 import 'package:otzaria/semantic_search/repository/semantic_platform_support.dart';
 import 'package:otzaria/semantic_search/repository/semantic_release_locator.dart';
 import 'package:otzaria/semantic_search/repository/semantic_settings_store.dart';
@@ -55,6 +62,8 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
 import 'package:path/path.dart' as p;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     show PatchDownloadCancelled, PatchDownloadException, PatchNetworkException;
+
+part 'semantic_mirror_update.dart';
 
 /// בתיקיית הוקטורים: ה-identity digest של סט ממשפחת החלונות.
 const String kSemanticWindowsIdentityFileName = '.otzaria-windows-identity';
@@ -1467,15 +1476,19 @@ class SemanticSearchRepository {
           _isConsentGranted());
     } finally {
       _staged.clearVerification();
-      _jobPhase = null;
-      _jobProgress = null;
-      _jobSteps = const [];
-      _jobTotalBytes = 0;
-      _jobModelBytes = 0;
-      _jobFromStaged = false;
+      _resetJobState();
       _reportJobFailures = false;
       _explicitUpdate = false;
     }
+  }
+
+  void _resetJobState() {
+    _jobPhase = null;
+    _jobProgress = null;
+    _jobSteps = const [];
+    _jobTotalBytes = 0;
+    _jobModelBytes = 0;
+    _jobFromStaged = false;
   }
 
   /// התקנה אחרת של הסט רצה: מנסים שוב מאוחר יותר, בלי כשל.
@@ -1687,6 +1700,8 @@ class SemanticSearchRepository {
     List<SemanticVectorsRelease>? chain,
     int? vectorsStart,
     SemanticFileDownloader? download,
+    Future<bool> Function(SemanticVectorsRelease release)? mayInstall,
+    bool recordUpdate = true,
   }) async {
     final plan = chain ?? [base];
     await _stopCompaction();
@@ -1708,6 +1723,7 @@ class SemanticSearchRepository {
           download: download,
         );
         if (_jobCancel.isCancelled) return;
+        if (mayInstall != null && !await mayInstall(release)) return;
         installed = await _installStep(paths, release, segment, done);
       } catch (error, stackTrace) {
         if (chain == null || !_isBrokenDelta(error)) rethrow;
@@ -1723,6 +1739,8 @@ class SemanticSearchRepository {
           base,
           vectorsStart: done,
           download: download,
+          mayInstall: mayInstall,
+          recordUpdate: recordUpdate,
         );
       }
       done += release.downloadSize;
@@ -1734,7 +1752,7 @@ class SemanticSearchRepository {
         );
       }
     }
-    await _settings.setLastVectorsUpdate(DateTime.now());
+    if (recordUpdate) await _settings.setLastVectorsUpdate(DateTime.now());
     try {
       await deleteSemanticOwnedDirectory(downloadDir.path);
     } on FileSystemException catch (error, stackTrace) {

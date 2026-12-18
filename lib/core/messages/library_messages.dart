@@ -229,10 +229,38 @@ abstract class LibraryMessages {
       '$message — הקריאה מהכונן נכשלה, ולכן חלק מהקבצים הנלווים או מפירוט '
       'השינויים לא נבדקו';
 
+  /// [message] הוא סיכום העדכון; [failure] — הערה על פריט נלווה שלא עודכן או
+  /// שעודכן בלי שינוי בספרייה.
+  static String withCompanionFailure(String message, String failure) =>
+      '$message — $failure';
+
   /// [message] הוא סיכום העדכון; הנלווים לא נבדקו כי עדכון רשת קודם עוד רץ.
   static String companionsSkippedNetworkBusy(String message) =>
       '$message — הקבצים הנלווים לא עודכנו כי עדכון קודם מהרשת עוד רץ. '
       'אפשר לנסות שוב בעוד רגע';
+
+  static const String mirrorSemanticUpdated = 'נתוני החיפוש החכם עודכנו מהכונן';
+
+  static const String mirrorSemanticBusy =
+      'עדכון נתוני החיפוש החכם כבר רץ ברקע, ולכן לא עודכן מהכונן';
+
+  static const String mirrorSemanticVerifying =
+      'מאמת את נתוני החיפוש החכם שבכונן';
+
+  static const String mirrorSemanticInstalling =
+      'מתקין את נתוני החיפוש החכם מהכונן';
+
+  static const String mirrorSemanticCopying =
+      'מעתיק מהכונן את נתוני החיפוש החכם';
+
+  static const String mirrorSemanticIncompatible =
+      'נתוני החיפוש החכם שבכונן לא תואמים לגרסת אוצריא הזו, ולכן לא עודכנו';
+
+  static const String mirrorSemanticFailed =
+      'עדכון החיפוש החכם מהכונן נכשל, והנתונים הקודמים נשמרו';
+
+  static const String mirrorSemanticNoDiskSpace =
+      'אין מספיק מקום פנוי לעדכון החיפוש החכם מהכונן';
 
   static const String mirrorReadingChangesNotes =
       'קורא מהכונן את פירוט השינויים';
