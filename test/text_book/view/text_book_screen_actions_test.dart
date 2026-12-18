@@ -237,7 +237,9 @@ void main() {
   });
 
   for (final (size, seed, brightness) in [
+    (const Size(210, 800), AppSeedColors.defaultLight, Brightness.light),
     (const Size(300, 800), AppSeedColors.defaultLight, Brightness.light),
+    (const Size(320, 800), AppSeedColors.defaultLight, Brightness.light),
     (const Size(360, 800), AppSeedColors.defaultLight, Brightness.dark),
     (const Size(1200, 800), AppSeedColors.white, Brightness.light),
   ]) {
@@ -297,12 +299,19 @@ void main() {
         ),
         findsNothing,
       );
-      final back = tester.getRect(
-        find.byKey(const ValueKey('reader-back-location')),
-      );
-      final forward = tester.getRect(toolbarForward);
-      expect(back.left - forward.right, inInclusiveRange(0, 12));
-      await tester.tap(toolbarForward.hitTestable());
+      // אין מקום ליד "חזרה" (חלונית צרה מאוד): "קדימה" ב"עוד", כמו קודם.
+      if (toolbarForward.hitTestable().evaluate().isEmpty) {
+        await tester.tap(find.byTooltip('עוד פעולות').hitTestable().first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('מעבר קדימה').last);
+      } else {
+        final back = tester.getRect(
+          find.byKey(const ValueKey('reader-back-location')),
+        );
+        final forward = tester.getRect(toolbarForward);
+        expect(back.left - forward.right, inInclusiveRange(0, 12));
+        await tester.tap(toolbarForward.hitTestable());
+      }
       await tester.pumpAndSettle();
       expect(tab.lines.captureAnchor()?.line, 60);
       expect(tab.lines.history.value.forward, isNull);

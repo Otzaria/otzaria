@@ -34,6 +34,7 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/tabs/view/pane_drag_handle.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
@@ -98,6 +99,7 @@ void main() {
     ThemeData? theme,
     TextDirection? direction,
     Size size = const Size(1600, 1000),
+    double? paneWidth,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -149,7 +151,21 @@ void main() {
             BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<TourCubit>.value(value: tour),
           ],
-          child: PdfBookScreen(tab: tab),
+          child: paneWidth == null
+              ? PdfBookScreen(tab: tab)
+              // חלונית בטאב מפוצל: ידית הגרירה בפריטי ההתחלה, והתפריטים
+              // נפתחים מחוץ לחלונית.
+              : Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    width: paneWidth,
+                    child: PaneDragHandleScope(
+                      pane: tab,
+                      enabled: true,
+                      child: PdfBookScreen(tab: tab),
+                    ),
+                  ),
+                ),
         ),
       ),
     );
@@ -717,6 +733,78 @@ void main() {
       await disposePdfDocument(tester, document);
     }
   });
+
+  // חלונית PDF צרה בטאב מפוצל (210 חיצוני = 208 לתוכן אחרי מסגרת PaneCard),
+  // RTL וטקסט ×1.3, עם היסטוריית קדימה: אין גלישה, ו"קדימה" נגיש ומנווט —
+  // ליד "חזרה" כשיש מקום, אחרת מ"עוד" כמו קודם (issue #7665).
+  for (final width in [208.0, 320.0, 360.0]) {
+    testWidgets('קדימה ב־PDF בחלונית מפוצלת ${width.toInt()} בלי גלישה '
+        '(issue #7665)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      // מחשב (כפתורי סרגל של 40), כמו בבדיקה של המתחזק.
+      final platform = debugDefaultTargetPlatformOverride;
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = platform);
+      final (_, tab) = await pumpBook(
+        tester,
+        direction: TextDirection.rtl,
+        size: const Size(900, 800),
+        paneWidth: width,
+      );
+      final controller = tab.pdfViewerController;
+      final document = controller.document;
+      try {
+        final start = PdfReadingLocation.capture(controller)!;
+        tab.navigationHistory.remember(start);
+        expect(
+          tab.navigationHistory.takePrevious(
+            PdfReadingLocation(
+              pageNumber: 6,
+              pageOffset: start.pageOffset,
+              zoom: start.zoom,
+            ),
+          ),
+          start,
+        );
+        await settle(tester, rounds: 5);
+        expect(tester.takeException(), isNull);
+
+        final forward = find
+            .byKey(const ValueKey('pdf-forward-location'))
+            .hitTestable();
+        if (forward.evaluate().isNotEmpty) {
+          final back = tester.getRect(
+            find.byKey(const ValueKey('pdf-back-location')),
+          );
+          expect(
+            back.left - tester.getRect(forward).right,
+            inInclusiveRange(0, 12),
+          );
+          await tester.tap(forward);
+        } else {
+          await tester.tap(
+            find
+                .descendant(
+                  of: find.byType(AppTopBar),
+                  matching: find.byTooltip('עוד פעולות'),
+                )
+                .hitTestable()
+                .first,
+          );
+          await settle(tester, rounds: 5);
+          await tester.tap(find.textContaining('מעבר קדימה').last);
+        }
+        await settle(tester, rounds: 15);
+        expect(controller.pageNumber, 6);
+        expect(tab.navigationHistory.next, isNull);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await disposePdfDocument(tester, document);
+      }
+    });
+  }
 
   testWidgets('דפדוף בתצוגת ספר מעדכן את הכותרת לפי המתאר הנוכחי', (
     tester,
