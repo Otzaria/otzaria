@@ -20,6 +20,7 @@ class TalmudDafAvailability {
   static Set<(int, String)> _sourceBooks = const {};
   static Map<(int, String), String> _groups = const {};
   static Map<String, String>? _savedGroups;
+  static bool _groupsRead = false;
   static String? _path;
   static Future<void>? _loading;
   static final _pendingReads = <Future<void>>{};
@@ -72,9 +73,12 @@ class TalmudDafAvailability {
     final changed =
         books.length != _sourceBooks.length || !books.containsAll(_sourceBooks);
     _sourceBooks = books;
-    _groups = groups;
-    // כישלון קריאה אינו מוחק את המיפוי השמור.
-    if (read) _saveGroups();
+    // אחרי כישלון קריאה הקבוצות נלקחות מהמיפוי השמור.
+    _groupsRead = read;
+    if (read) {
+      _groups = groups;
+      _saveGroups();
+    }
     _loaded = true;
     if (changed) _signal();
   }
@@ -185,9 +189,10 @@ class TalmudDafAvailability {
   /// נמצא לפי שמו, כשכל הספרים בשם הזה באותה קבוצה.
   static String? groupIdOf(Book book) {
     if (!isCandidate(book)) return null;
-    if (_loaded && book.id != null) return _groups[(book.id!, book.title)];
+    final fresh = _loaded && _groupsRead;
+    if (fresh && book.id != null) return _groups[(book.id!, book.title)];
     final Map<String, String> groups;
-    if (_loaded) {
+    if (fresh) {
       groups = {
         for (final MapEntry(:key, :value) in _groups.entries)
           _groupKey(key): value,

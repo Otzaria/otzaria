@@ -221,10 +221,18 @@ void main() {
       expect(TalmudDafAvailability.groupIdOf(book(source.$1, source.$2)), 'g');
       TalmudDafAvailability.invalidate();
       await TalmudDafAvailability.waitForReads();
-      // נתיב שגוי: הקריאה נכשלת, והמיפוי השמור נשאר.
-      await Settings.setValue(SettingsRepository.keyDbEffectivePath, '');
+      // מסד שאינו קיים: הקריאה נכשלת, והקבוצות עדיין ידועות בהמשך ההפעלה.
+      await Settings.setValue(
+        SettingsRepository.keyDbEffectivePath,
+        '${fixture.path}.missing',
+      );
       TalmudDafAvailability.invalidate();
       await TalmudDafAvailability.ensureLoaded();
+      expect(
+        TalmudDafAvailability.supports(book(source.$1, source.$2)),
+        isFalse,
+      );
+      expect(TalmudDafAvailability.groupIdOf(book(source.$1, source.$2)), 'g');
       expect(
         Settings.getValue<String>(TalmudDafAvailability.groupsSettingsKey),
         contains('"g"'),

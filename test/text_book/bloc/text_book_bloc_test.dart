@@ -150,7 +150,10 @@ void main() {
     test(
       'leaving fixed page without remember keeps the saved preference',
       () async {
-        final book = TextBook(title: 'שבת', categoryPath: 'תלמוד בבלי, סדר מועד');
+        final book = TextBook(
+          title: 'שבת',
+          categoryPath: 'תלמוד בבלי, סדר מועד',
+        );
         final bloc = await loadedBloc(book, fixed: true);
         await FixedPagePreferences.save(book, true);
         addTearDown(() => FixedPagePreferences.save(book, false));
@@ -169,7 +172,10 @@ void main() {
     test(
       'commentary position is saved for the folder, not as the global default',
       () async {
-        final book = TextBook(title: 'שבת', categoryPath: 'תלמוד בבלי, סדר מועד');
+        final book = TextBook(
+          title: 'שבת',
+          categoryPath: 'תלמוד בבלי, סדר מועד',
+        );
         await Settings.setValue<bool>('key-splited-view', true);
         final bloc = await loadedBloc(book);
         ViewModePreferences.rememberKind(book, ReaderViewKind.columns);

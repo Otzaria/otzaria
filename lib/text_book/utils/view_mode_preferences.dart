@@ -30,9 +30,14 @@ abstract final class ViewModePreferences {
     null => null,
   };
 
+  /// ספר בלי קבוצה שומר את מיקום המפרשים לעצמו, לא בהגדרה הכללית.
+  static String _positionKey(Book book) =>
+      _key(book, 'position') ??
+      categorySettingsStorageKey('${prefix}position:', 'book:${book.title}');
+
   static String? _read(Book book, String field) {
     if (!Settings.isInitialized) return null;
-    final key = _key(book, field);
+    final key = field == 'position' ? _positionKey(book) : _key(book, field);
     return key == null ? null : Settings.getValue<String>(key);
   }
 
@@ -80,11 +85,14 @@ abstract final class ViewModePreferences {
     );
   }
 
-  /// שומר את מיקום המפרשים לקבוצה. ספר בלי קבוצה אינו משנה את ההגדרה הכללית.
+  /// שומר את מיקום המפרשים לקבוצה, ולספר בלי קבוצה — לספר עצמו.
   static void rememberPosition(Book book, {required bool beside}) {
     if (!Settings.isInitialized) return;
-    final key = _key(book, 'position');
-    if (key == null) return;
-    unawaited(Settings.setValue<String>(key, beside ? 'beside' : 'below'));
+    unawaited(
+      Settings.setValue<String>(
+        _positionKey(book),
+        beside ? 'beside' : 'below',
+      ),
+    );
   }
 }

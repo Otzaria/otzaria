@@ -122,6 +122,8 @@ void main() {
     await _settle();
     expect(Settings.getValue<bool>(SettingsRepository.keySplitedView), isTrue);
     expect(ViewModePreferences.columnsOf(book), isTrue);
+    expect(ViewModePreferences.splitViewOf(book), isFalse);
+    expect(ViewModePreferences.splitViewOf(_book('ספר אחר')), isTrue);
   });
 
   test('לשונית חדשה נפתחת בתצוגה ובמיקום שנבחרו לתיקייה', () async {
