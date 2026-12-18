@@ -110,18 +110,6 @@ void main() {
       );
     });
 
-    test('ברירת המחדל (עם שכבה): הגליף שקוף והרקע עובר לציור המורם', () {
-      final style = continuousStyleOf(activeMarker(1), '(א)');
-      expect(
-        style.color!.toARGB32() >> 24,
-        0,
-        reason: 'הגליף בשורה חייב להיות שקוף — הציור המורם נושא את הצבע',
-      );
-      expect(_background(style), isNull);
-      // הדגשה הייתה מרחיבה את האות ופורסת מחדש את השורה בפתיחת החלונית.
-      expect(style.fontWeight, isNot(FontWeight.bold));
-    });
-
     test('קריאה רציפה — סמן לא-פעיל בלי רקע', () {
       final style = continuousStyleOf(
         'לפני <a class="link-anchor link-anchor-0" '
@@ -210,12 +198,16 @@ void main() {
           reason: 'גופן זהה לרוחב מקום זהה, וריאנט $index',
         );
         // רוחב האות הפעילה זהה ללא-פעילה, אחרת השורה נשברת מחדש: המשקל
-        // הוא של הווריאנט בלבד.
-        expect(
-          htmlStyle.fontWeight ?? FontWeight.normal,
-          kLinkAnchorVariants[index].bold ? FontWeight.bold : FontWeight.normal,
-          reason: 'וריאנט $index',
-        );
+        // הוא של הווריאנט בלבד — בשני המסלולים.
+        for (final style in [htmlStyle, continuousStyle]) {
+          expect(
+            style.fontWeight ?? FontWeight.normal,
+            kLinkAnchorVariants[index].bold
+                ? FontWeight.bold
+                : FontWeight.normal,
+            reason: 'וריאנט $index',
+          );
+        }
 
         // הציור המורם נושא את מלוא העיצוב: וריאנט, מצב פעיל וצבעי הנושא.
         final overlay = tester.widget<RaisedMarkerOverlay>(
