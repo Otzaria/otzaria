@@ -12,6 +12,7 @@ import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
 import 'package:otzaria/personal_notes/utils/create_personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/inline_note_editor.dart';
+import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
 import 'package:otzaria/personal_notes/widgets/personal_notes_sidebar.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -32,6 +33,8 @@ void main() {
   late _RecordingNotesBloc bloc;
   var blocCreated = false;
   late int panelOpenCalls;
+  int? sidebarCategory;
+  StateSetter? setHarness;
   final drafts = PersonalNoteDraftService();
 
   setUp(() async {
@@ -40,6 +43,8 @@ void main() {
     repository = _NotesRepository();
     blocCreated = false;
     panelOpenCalls = 0;
+    sidebarCategory = null;
+    setHarness = null;
   });
 
   tearDown(() async {
@@ -113,6 +118,7 @@ void main() {
                           repository: repository,
                           openNotesPanel: () {
                             panelOpenCalls++;
+                            setHarness = setState;
                             if (retargetSidebar) {
                               setState(() => sidebarBook = _bookId);
                             }
@@ -128,9 +134,9 @@ void main() {
                             isPdf: anchor != null,
                             pdfDocumentId: anchor?.documentId,
                             includeUnidentifiedPdfAnchors: true,
-                            categoryId: sidebarBook == _bookId
-                                ? _categoryId
-                                : 99,
+                            categoryId:
+                                sidebarCategory ??
+                                (sidebarBook == _bookId ? _categoryId : 99),
                             onNavigateToLine: (_, {note}) {},
                           ),
                         ),
@@ -234,6 +240,116 @@ void main() {
     expect(repository.writes.single.contentPlain, 'נשמר מהחלונית');
     expect(repository.writes.single.selectedText, 'בחירה');
     expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  // סקירת #7708 (issue #7662): העריכה עוברת עם תגיות ועם היעד המקורי שלה.
+  PersonalNoteEditorController editorController(WidgetTester tester) => tester
+      .widget<PersonalNoteEditorBody>(find.byType(PersonalNoteEditorBody))
+      .controller;
+
+  /// הערה חדשה בחלונית (קטגוריה 37) עם [content], שהועברה לחלון צף.
+  Future<void> openPanelEditInDialog(
+    WidgetTester tester,
+    String content,
+  ) async {
+    await open(tester, retargetSidebar: true);
+    await tester.tap(find.byTooltip('העבר לחלונית ההערות'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InlineNoteEditor), findsOneWidget);
+    await type(tester, content);
+    await tester.tap(find.byTooltip('העבר לחלון צף'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonalNoteEditorDialog), findsOneWidget);
+  }
+
+  Future<void> changeSidebarCategory(WidgetTester tester) async {
+    setHarness!(() => sidebarCategory = 99);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('תגית שנכתבה לפני התוכן עוברת בין העורכים (issue #7662)', (
+    tester,
+  ) async {
+    await open(tester, retargetSidebar: true);
+    await tester.tap(find.byTooltip('העבר לחלונית ההערות'));
+    await tester.pumpAndSettle();
+    editorController(tester).tagInputController.text = 'לימוד';
+    editorController(tester).addTag();
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('העבר לחלון צף'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonalNoteEditorDialog), findsOneWidget);
+    expect(editorController(tester).buildResult().tags, ['לימוד']);
+
+    await tester.tap(find.byTooltip('העבר לחלונית ההערות'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InlineNoteEditor), findsOneWidget);
+    expect(editorController(tester).buildResult().tags, ['לימוד']);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('שמירה מהחלון הצף אחרי החלפת קטגוריה בחלונית (issue #7662)', (
+    tester,
+  ) async {
+    await openPanelEditInDialog(tester, 'תוכן בקטגוריה המקורית');
+    await changeSidebarCategory(tester);
+    expect(find.byType(PersonalNoteEditorDialog), findsOneWidget);
+
+    await pressAction(tester, 'שמור');
+    final saved = repository.writes.single;
+    expect(saved.contentPlain, 'תוכן בקטגוריה המקורית');
+    expect(saved.categoryId, _categoryId);
+    expect(saved.lineNumber, _lineNumber);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('חזרה לחלונית אחרי החלפת קטגוריה שומרת את העריכה (issue #7662)', (
+    tester,
+  ) async {
+    await drafts.saveDraft(
+      bookId: _bookId,
+      categoryId: 99,
+      lineNumber: _lineNumber,
+      draft: PersonalNoteDraft(
+        content: 'טיוטה של קטגוריה אחרת',
+        contentPlain: 'טיוטה של קטגוריה אחרת',
+        contentFormat: PersonalNoteContentFormat.plain,
+        updatedAt: DateTime.utc(2026, 1, 1),
+      ),
+    );
+    await openPanelEditInDialog(tester, 'תוכן בקטגוריה המקורית');
+    await changeSidebarCategory(tester);
+
+    await tester.tap(find.byTooltip('העבר לחלונית ההערות'));
+    await tester.pumpAndSettle();
+    // החלונית מציגה יעד אחר: העריכה נשארת בחלון הצף, עם התוכן שלה.
+    final dialog = find.byType(PersonalNoteEditorDialog);
+    expect(dialog, findsOneWidget);
+    final dialogEditor = find.descendant(
+      of: dialog,
+      matching: find.byType(PersonalNoteEditorBody),
+    );
+    expect(
+      tester
+          .widget<PersonalNoteEditorBody>(dialogEditor)
+          .controller
+          .buildResult()
+          .contentPlain,
+      'תוכן בקטגוריה המקורית',
+    );
+
+    await pressAction(tester, 'שמור');
+    final saved = repository.writes.single;
+    expect(saved.contentPlain, 'תוכן בקטגוריה המקורית');
+    expect(saved.categoryId, _categoryId);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

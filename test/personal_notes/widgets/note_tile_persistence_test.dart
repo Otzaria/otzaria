@@ -128,6 +128,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // סקירת #7708: עריכה שרוקנה בחלון הצף וחזרה לכרטיס נשארת ריקה, ואינה
+  // נטענת מחדש מהתוכן השמור (issue #7662).
+  testWidgets('an edit emptied in the dialog returns empty to the tile', (
+    tester,
+  ) async {
+    addTearDown(
+      () => PersonalNoteDraftService().clearDraft(
+        bookId: _note().bookId,
+        noteId: _note().id,
+      ),
+    );
+    final results = <PersonalNoteEditorResult>[];
+    await tester.pumpWidget(_harness((result) async => results.add(result)));
+    await tester.pumpAndSettle();
+    await _openEditor(tester);
+    await tester.tap(find.byTooltip('העבר לחלון צף'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonalNoteEditorDialog), findsOneWidget);
+
+    _replaceContent(tester, '');
+    await tester.pump();
+    await tester.tap(find.byTooltip('העבר לחלונית ההערות'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    expect(find.byType(InlineNoteEditor), findsOneWidget);
+    expect(_controller(tester).document.toPlainText().trim(), isEmpty);
+    expect(results, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('closing the moved dialog still asks about the unsaved edit', (
     tester,
   ) async {
