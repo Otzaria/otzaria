@@ -206,6 +206,7 @@ void main() {
         await store.recordInstall(
           'org.a',
           artifact,
+          installPath: plugins.single.installPath,
           sidecarToken: installedToken,
         );
       }
@@ -310,6 +311,7 @@ void main() {
       await h.store.recordInstall(
         'org.a',
         artifact,
+        installPath: plugins.single.installPath,
         sidecarToken: token(iat: 10),
       );
       await pumpEventQueue();
@@ -343,6 +345,7 @@ void main() {
       await h.store.recordInstall(
         'org.a',
         artifact,
+        installPath: plugins.single.installPath,
         sidecarToken: token(iat: 200),
       );
       await pumpEventQueue();
@@ -436,7 +439,12 @@ void main() {
         writer: (json) async => saved = json,
         publicKey: testTrustPublicKey,
       );
-      await seed.recordInstall('org.a', artifact, sidecarToken: token(iat: 3));
+      await seed.recordInstall(
+        'org.a',
+        artifact,
+        installPath: plugins.single.installPath,
+        sidecarToken: token(iat: 3),
+      );
       final store = PluginTrustStore(
         reader: () => saved,
         writer: (_) async {},
@@ -457,6 +465,9 @@ void main() {
         cubit.state.trustMarkFor(plugins.single),
         PluginTrustMark.verified,
       );
+      // מאגר ההתקנות כבר מצביע על החלפה, אך רשומת האמון עדיין קודמת לה.
+      final replacement = plugins.single.copyWith(installPath: '/replacement');
+      expect(cubit.state.trustMarkFor(replacement), PluginTrustMark.none);
     });
 
     test('תוסף חדש שטרם נבדק מקדים את הבדיקה הבאה', () async {
@@ -472,6 +483,18 @@ void main() {
       await h.cubit.ensureChecked(withNew);
       expect(h.requests.length, 2);
       await h.cubit.ensureChecked(withNew);
+      expect(h.requests.length, 2);
+    });
+
+    test('החלפה באותה גרסה מאפשרת לבדוק את ההתקנה החדשה בתוך ה-TTL', () async {
+      final h = await buildTrust(
+        handler: (_) async => http.Response(trustBody(const []), 200),
+      );
+      addTearDown(h.cubit.close);
+      await h.cubit.ensureChecked(plugins);
+      final replacement = plugins.single.copyWith(installPath: '/replacement');
+      await h.cubit.ensureChecked([replacement]);
+      await h.cubit.ensureChecked([replacement]);
       expect(h.requests.length, 2);
     });
 

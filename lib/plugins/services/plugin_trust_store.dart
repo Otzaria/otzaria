@@ -24,12 +24,18 @@ class PluginStoreTokens {
 @immutable
 class _InstalledTrust {
   final PluginArtifact artifact;
+  final String installPath;
   final String? token;
 
   /// תוכן [token] אחרי אימות; `null` כשאין אסימון או שאינו תקף.
   final PluginTrustClaim? claim;
 
-  const _InstalledTrust(this.artifact, {this.token, this.claim});
+  const _InstalledTrust(
+    this.artifact,
+    this.installPath, {
+    this.token,
+    this.claim,
+  });
 }
 
 /// מאמת אסימונים (`(pluginId, token)`) ומחזיר את תוכנם לפי הסדר.
@@ -91,7 +97,11 @@ class PluginTrustStore {
     for (final MapEntry(key: id, value: entry) in _installed.entries)
       if (_showsMark(id, entry) &&
           entry.claim!.trust.mark != PluginTrustMark.none)
-        id: PluginInstalledMark(entry.artifact.version, entry.claim!.trust),
+        id: PluginInstalledMark(
+          entry.artifact.version,
+          entry.claim!.trust,
+          entry.installPath,
+        ),
   });
 
   @visibleForTesting
@@ -128,6 +138,7 @@ class PluginTrustStore {
   Future<void> recordInstall(
     String pluginId,
     PluginArtifact artifact, {
+    required String installPath,
     String? sidecarToken,
     String? storeToken,
   }) async {
@@ -158,7 +169,12 @@ class PluginTrustStore {
     };
     _installed = {
       ..._installed,
-      pluginId: _InstalledTrust(artifact, token: token, claim: claim),
+      pluginId: _InstalledTrust(
+        artifact,
+        installPath,
+        token: token,
+        claim: claim,
+      ),
     };
     if (claim != null) _absent = {..._absent}..remove(pluginId);
     _save();
@@ -173,10 +189,10 @@ class PluginTrustStore {
     _save();
   }
 
-  /// בדיקה מקוונת שהצליחה עבור [checked] (מזהה → הגרסה שנשלחה). תוסף שאינו
+  /// בדיקה מקוונת שהצליחה עבור ההתקנות שנשלחו. תוסף שאינו
   /// ב-[present] (לא בחנות, מוסתר או מושעה) מאבד את האסימון ומסומן כנעדר.
   Future<void> applyOnlineCheck({
-    required Map<String, String> checked,
+    required Map<String, ({String version, String installPath})> checked,
     required Map<String, PluginStoreTokens> present,
   }) async {
     if (!await load()) return;
@@ -198,15 +214,18 @@ class PluginTrustStore {
     var changed = false;
     final installed = {..._installed};
     final absent = {..._absent};
-    for (final MapEntry(key: id, value: version) in checked.entries) {
+    for (final MapEntry(key: id, value: installation) in checked.entries) {
       final entry = installed[id];
-      // הותקנה גרסה אחרת בזמן הבדיקה: התשובה אינה מתארת אותה.
-      if (entry != null && entry.artifact.version != version) continue;
+      if (entry != null &&
+          (entry.installPath != installation.installPath ||
+              entry.artifact.version != installation.version)) {
+        continue;
+      }
       final tokens = verified[id];
       if (tokens == null) {
         changed |= absent.add(id);
         if (entry != null && entry.token != null) {
-          installed[id] = _InstalledTrust(entry.artifact);
+          installed[id] = _InstalledTrust(entry.artifact, entry.installPath);
           changed = true;
         }
         continue;
@@ -225,6 +244,7 @@ class PluginTrustStore {
         if (entry.token != present[id]!.trustToken) {
           installed[id] = _InstalledTrust(
             entry.artifact,
+            entry.installPath,
             token: present[id]!.trustToken,
             claim: current,
           );
@@ -232,7 +252,7 @@ class PluginTrustStore {
         }
         changed |= absent.remove(id);
       } else if (entry.token != null) {
-        installed[id] = _InstalledTrust(entry.artifact);
+        installed[id] = _InstalledTrust(entry.artifact, entry.installPath);
         changed = true;
       }
     }
@@ -271,14 +291,18 @@ class PluginTrustStore {
     final latestIat = decoded['latestIat'];
     final absent = decoded['absent'];
 
-    final artifacts = <String, PluginArtifact>{};
+    final artifacts =
+        <String, ({PluginArtifact archive, String installPath})>{};
     final tokens = <(String, String)>[];
     if (installed is Map) {
       for (final MapEntry(:key, :value) in installed.entries) {
         if (key is! String || key.isEmpty || value is! Map) continue;
         final artifact = PluginArtifact.fromJson(value);
-        if (artifact == null) continue;
-        artifacts[key] = artifact;
+        final installPath = value['installPath'];
+        if (artifact == null || installPath is! String || installPath.isEmpty) {
+          continue;
+        }
+        artifacts[key] = (archive: artifact, installPath: installPath);
         final token = value['token'];
         if (token is String) tokens.add((key, token));
       }
@@ -293,7 +317,8 @@ class PluginTrustStore {
     _installed = {
       for (final MapEntry(key: id, value: artifact) in artifacts.entries)
         id: _InstalledTrust(
-          artifact,
+          artifact.archive,
+          artifact.installPath,
           token: verified[id]?.token,
           claim: verified[id]?.claim,
         ),
@@ -321,6 +346,7 @@ class PluginTrustStore {
             for (final MapEntry(key: id, value: entry) in _installed.entries)
               id: {
                 ...entry.artifact.toJson(),
+                'installPath': entry.installPath,
                 if (entry.token != null) 'token': entry.token,
               },
           },

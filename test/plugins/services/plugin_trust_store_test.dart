@@ -9,7 +9,8 @@ import 'plugin_trust_token_test_support.dart';
 const _id = 'org.a';
 const _verified = PluginStoreTrust(isVerified: true);
 const _ai = PluginStoreTrust(aiTorahContent: true);
-const _checked = {_id: '1.0.0'};
+const _installPath = '/installed/org.a/.release-original';
+const _checked = {_id: (version: '1.0.0', installPath: _installPath)};
 
 final _shaA = testSha('archive-a');
 final _shaB = testSha('archive-b');
@@ -42,12 +43,17 @@ void main() {
     );
   }
 
-  const markA = PluginInstalledMark('1.0.0', _verified);
+  const markA = PluginInstalledMark('1.0.0', _verified, _installPath);
 
   group('recordInstall', () {
     test('אסימון לוואי שמעיד על הארכיון שהותקן → סימון', () async {
       final s = store();
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: 5),
+      );
       expect(s.marks, {_id: markA});
       expect(s.latestIatOf(_id), 5);
       expect(writes, hasLength(1));
@@ -58,6 +64,7 @@ void main() {
       await s.recordInstall(
         _id,
         PluginArtifact(version: '1.0.0', sha256: _shaB),
+        installPath: _installPath,
         sidecarToken: _token(iat: 5),
       );
       expect(s.marks, isEmpty);
@@ -71,12 +78,14 @@ void main() {
       await s.recordInstall(
         _id,
         _artifactA,
+        installPath: _installPath,
         sidecarToken: _token(version: '1.0.1', iat: 5),
       );
       expect(s.marks, isEmpty);
       await s.recordInstall(
         _id,
         _artifactA,
+        installPath: _installPath,
         sidecarToken: _token(uid: 'b', iat: 6),
       );
       expect(s.marks, isEmpty);
@@ -85,17 +94,23 @@ void main() {
 
     test('בלי אסימון → ארכיון נרשם, אין סימון', () async {
       final s = store();
-      await s.recordInstall(_id, _artifactA);
+      await s.recordInstall(_id, _artifactA, installPath: _installPath);
       expect(s.artifactOf(_id), _artifactA);
       expect(s.marks, isEmpty);
     });
 
     test('התקנה מחדש מחליפה את הרשומה הקודמת', () async {
       final s = store();
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: 5),
+      );
       await s.recordInstall(
         _id,
         PluginArtifact(version: '1.0.0', sha256: _shaB),
+        installPath: _installPath,
       );
       expect(s.marks, isEmpty);
       expect(s.tokenOf(_id), isNull);
@@ -103,10 +118,16 @@ void main() {
 
     test('אסימון לוואי ישן מה-iat האחרון → נדחה', () async {
       final s = store();
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 10));
       await s.recordInstall(
         _id,
         _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: 10),
+      );
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
         sidecarToken: _token(verified: false, iat: 9),
       );
       expect(s.marks, isEmpty);
@@ -118,12 +139,16 @@ void main() {
       await s.recordInstall(
         _id,
         _artifactA,
+        installPath: _installPath,
         storeToken: _token(verified: false, ai: true, iat: 3),
       );
-      expect(s.marks, {_id: const PluginInstalledMark('1.0.0', _ai)});
+      expect(s.marks, {
+        _id: const PluginInstalledMark('1.0.0', _ai, _installPath),
+      });
       await s.recordInstall(
         _id,
         PluginArtifact(version: '1.0.0', sha256: _shaB),
+        installPath: _installPath,
         storeToken: _token(iat: 4),
       );
       expect(s.marks, isEmpty);
@@ -134,6 +159,7 @@ void main() {
       await s.recordInstall(
         _id,
         _artifactA,
+        installPath: _installPath,
         sidecarToken: _token(verified: false, ai: true, iat: 3),
         storeToken: _token(iat: 4),
       );
@@ -144,7 +170,12 @@ void main() {
   group('forget', () {
     test('הסרה מוחקת ארכיון ואסימון ושומרת את ה-iat האחרון', () async {
       final s = store();
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 7));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: 7),
+      );
       await s.forget(_id);
       expect(s.marks, isEmpty);
       expect(s.artifactOf(_id), isNull);
@@ -153,10 +184,16 @@ void main() {
       await s.recordInstall(
         _id,
         PluginArtifact(version: '1.0.0', sha256: _shaB),
+        installPath: _installPath,
       );
       expect(s.marks, isEmpty);
       // ואסימון ישן יותר מזה שכבר נראה אינו מסמן גם את הארכיון המקורי.
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 6));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: 6),
+      );
       expect(s.marks, isEmpty);
     });
   });
@@ -164,19 +201,24 @@ void main() {
   group('applyOnlineCheck', () {
     Future<PluginTrustStore> installed({int iat = 5}) async {
       final s = store();
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: iat));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: iat),
+      );
       return s;
     }
 
     Future<void> check(
       PluginTrustStore s,
       Map<String, PluginStoreTokens> present, {
-      Map<String, String> checked = _checked,
+      Map<String, ({String version, String installPath})> checked = _checked,
     }) => s.applyOnlineCheck(checked: checked, present: present);
 
     test('אסימון תקף ותואם נשמר', () async {
       final s = store();
-      await s.recordInstall(_id, _artifactA);
+      await s.recordInstall(_id, _artifactA, installPath: _installPath);
       await check(s, {_id: PluginStoreTokens(trustToken: _token(iat: 5))});
       expect(s.marks, {_id: markA});
     });
@@ -191,7 +233,7 @@ void main() {
 
     test('אסימון ישן מתשובה שמורה אינו דורס חדש ממנו', () async {
       final s = store();
-      await s.recordInstall(_id, _artifactA);
+      await s.recordInstall(_id, _artifactA, installPath: _installPath);
       await check(s, {
         _id: PluginStoreTokens(trustToken: _token(verified: false, iat: 20)),
       });
@@ -250,9 +292,19 @@ void main() {
     test('נעדר ואז אסימון לוואי ישן → נדחה; חדש ממנו → נקלט', () async {
       final s = await installed();
       await check(s, const {});
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: 5),
+      );
       expect(s.marks, isEmpty);
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 6));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: 6),
+      );
       expect(s.marks, {_id: markA});
       expect(s.isAbsentFromStore(_id), isFalse);
     });
@@ -269,7 +321,12 @@ void main() {
     test('נעדר ואז אסימון יעד באותו iat בעדכון → אין סימון', () async {
       final s = await installed();
       await check(s, const {});
-      await s.recordInstall(_id, _artifactA, storeToken: _token(iat: 5));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        storeToken: _token(iat: 5),
+      );
       expect(s.marks, isEmpty);
     });
 
@@ -287,12 +344,33 @@ void main() {
       await s.recordInstall(
         _id,
         PluginArtifact(version: '2.0.0', sha256: shaV2),
+        installPath: _installPath,
         sidecarToken: _token(version: '2.0.0', sha: shaV2, iat: 5),
       );
       await check(s, {_id: PluginStoreTokens(trustToken: _token(iat: 5))});
-      expect(s.marks, {_id: const PluginInstalledMark('2.0.0', _verified)});
+      expect(s.marks, {
+        _id: const PluginInstalledMark('2.0.0', _verified, _installPath),
+      });
       await check(s, const {});
-      expect(s.marks, {_id: const PluginInstalledMark('2.0.0', _verified)});
+      expect(s.marks, {
+        _id: const PluginInstalledMark('2.0.0', _verified, _installPath),
+      });
+      expect(s.isAbsentFromStore(_id), isFalse);
+    });
+
+    test('החלפה באותה גרסה אינה מקבלת תשובה להתקנה הישנה', () async {
+      final s = await installed();
+      const replacementPath = '/installed/org.a/.release-replacement';
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: replacementPath,
+        sidecarToken: _token(iat: 6),
+      );
+      await check(s, const {});
+      expect(s.marks, {
+        _id: const PluginInstalledMark('1.0.0', _verified, replacementPath),
+      });
       expect(s.isAbsentFromStore(_id), isFalse);
     });
 
@@ -319,10 +397,11 @@ void main() {
       await s.recordInstall(
         _id,
         _artifactA,
+        installPath: _installPath,
         sidecarToken: _token(ai: true, iat: 5),
       );
       await s.applyOnlineCheck(
-        checked: const {'org.gone': '1.0.0'},
+        checked: const {'org.gone': (version: '1.0.0', installPath: '/gone')},
         present: const {},
       );
       final reloaded = store(writes.last);
@@ -335,7 +414,12 @@ void main() {
 
     test('הטעינה מודיעה על השינוי כשיש רשומות', () async {
       final s = store();
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: 5),
+      );
       final reloaded = store(writes.last);
       final notified = reloaded.changes.first;
       await reloaded.load();
@@ -345,7 +429,12 @@ void main() {
 
     test('האימות בטעינה רץ דרך המאמת שהוזרק, פעם אחת', () async {
       final s = store();
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 5));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: 5),
+      );
       final raw = writes.last;
       var calls = 0;
       final reloaded = PluginTrustStore(
@@ -364,7 +453,12 @@ void main() {
 
     test('הגדרות שאינן זמינות → לא נטען ולא נשמר, ונטען אחר כך', () async {
       final s = store();
-      await s.recordInstall(_id, _artifactA, sidecarToken: _token(iat: 9));
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+        sidecarToken: _token(iat: 9),
+      );
       final raw = writes.last;
       var available = false;
       final saved = <String>[];
@@ -375,7 +469,11 @@ void main() {
       );
       expect(await late.load(), isFalse);
       await late.forget('org.other');
-      await late.recordInstall('org.other', _artifactA);
+      await late.recordInstall(
+        'org.other',
+        _artifactA,
+        installPath: _installPath,
+      );
       expect(saved, isEmpty);
 
       available = true;
@@ -390,6 +488,7 @@ void main() {
         'installed': {
           _id: {
             ..._artifactA.toJson(),
+            'installPath': _installPath,
             'token': '${_token(iat: 5)}x',
             'isVerified': true,
           },
@@ -400,6 +499,24 @@ void main() {
       expect(s.marks, isEmpty);
       expect(s.artifactOf(_id), _artifactA);
     });
+
+    test(
+      'רשומה בלי נתיב התקנה מאבדת את הסימון ושומרת את קדימות האסימון',
+      () async {
+        final s = store(
+          jsonEncode({
+            'v': 2,
+            'installed': {
+              _id: {..._artifactA.toJson(), 'token': _token(iat: 5)},
+            },
+            'latestIat': {_id: 5},
+          }),
+        );
+        expect(await s.load(), isTrue);
+        expect(s.marks, isEmpty);
+        expect(s.latestIatOf(_id), 5);
+      },
+    );
 
     test('רשומות בפורמט ישן או פגום נקראות כריקות', () async {
       for (final raw in [

@@ -96,20 +96,22 @@ class PluginTrustClaim {
   int get hashCode => Object.hash(uid, artifact, trust, iat);
 }
 
-/// סימון שמוצג לתוסף מותקן, ותקף רק לגרסה המותקנת ([version]).
+/// סימון שתקף רק לגרסה ולתיקייה של ההתקנה שנרשמה.
 @immutable
 class PluginInstalledMark {
   final String version;
   final PluginStoreTrust trust;
+  final String installPath;
 
-  const PluginInstalledMark(this.version, this.trust);
+  const PluginInstalledMark(this.version, this.trust, this.installPath);
 
   @override
   bool operator ==(Object other) =>
       other is PluginInstalledMark &&
       other.version == version &&
-      other.trust == trust;
+      other.trust == trust &&
+      other.installPath == installPath;
 
   @override
-  int get hashCode => Object.hash(version, trust);
+  int get hashCode => Object.hash(version, trust, installPath);
 }

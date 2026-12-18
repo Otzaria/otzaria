@@ -546,9 +546,10 @@ void main() {
   });
 
   group('אסימון אמון ליד הארכיון המצורף', () {
-    const verified = PluginInstalledMark(
+    PluginInstalledMark verified() => PluginInstalledMark(
       '1.0.0',
-      PluginStoreTrust(isVerified: true),
+      const PluginStoreTrust(isVerified: true),
+      repository.plugins['test.bundled']!.installPath,
     );
     late PluginTrustStore store;
     setUp(
@@ -595,7 +596,7 @@ void main() {
       ).seedPending();
 
       expect(registered, isTrue);
-      expect(store.marks, {'test.bundled': verified});
+      expect(store.marks, {'test.bundled': verified()});
     });
 
     test('בלי קובץ לוואי: מותקן כרגיל, בלי סימון', () async {
@@ -659,7 +660,7 @@ void main() {
       ).seedPending();
 
       expect(registered, isTrue);
-      expect(store.marks, {'test.bundled': verified});
+      expect(store.marks, {'test.bundled': verified()});
     });
   });
 }
