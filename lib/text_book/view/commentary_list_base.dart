@@ -2494,7 +2494,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                               child: SelectedTextDragRegion(
                                 selectedText: () => _savedSelectedText.value,
                                 captureContent: _captureSelectedTextDrag,
-                                child: SelectionArea(
+                                child: DragPreservingSelectionArea(
                                   key: _selectionAreaKey,
                                   focusNode: _selectionAreaFocusNode,
                                   contextMenuBuilder: (context, _) =>
