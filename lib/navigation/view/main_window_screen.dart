@@ -4370,8 +4370,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final tabsBloc = context.read<TabsBloc>();
     setState(() => _isFindRefOpen = true);
     // שדה האיתור לוקח את הפוקוס, ואזור הבחירה בספר מנקה את בחירתו כשהוא
-    // מאבד פוקוס — שומרים אותה כמו במעבר למסך אחר (#6946).
-    _readingScreenKey.currentState?.rememberSelectionBeforePageHide();
+    // מאבד פוקוס — שומרים אותה כמו במעבר למסך אחר (#6946). משחזרים רק מה
+    // שנשמר כאן, כדי לא לצרוך בחירה שנשמרה במעבר למסך שממנו נפתח האיתור.
+    final keptSelection =
+        _readingScreenKey.currentState?.rememberSelectionBeforePageHide() ??
+        false;
 
     showDialogUntilTornDown(
       context: context,
@@ -4380,9 +4383,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
     ).then((_) {
       if (!mounted) return;
       setState(() => _isFindRefOpen = false);
-      _readingScreenKey.currentState?.restoreSelectionAfterPageShow(
-        tabsBloc.state.activePane,
-      );
+      if (keptSelection) {
+        _readingScreenKey.currentState?.restoreSelectionAfterPageShow(
+          tabsBloc.state.activePane,
+        );
+      }
       // Restore focus to the screen below (dialog restorer was already removed
       // by FindRefDialog.dispose → unregisterActiveRestorer)
       focusRepository.scheduleRestore();

@@ -155,17 +155,18 @@ class ReadingScreenState extends State<ReadingScreen>
         : null;
   }
 
-  /// שומר את אזור הבחירה הממוקד לפני שהעמוד מוחרג מעץ הפוקוס.
-  void rememberSelectionBeforePageHide() {
+  /// שומר את אזור הבחירה הממוקד לפני שהעמוד מוחרג מעץ הפוקוס; מחזיר אם נשמר.
+  bool rememberSelectionBeforePageHide() {
     final focus = _lastContentFocus?.$2;
     final owner = focus?.selectionOwner?.target;
-    if (owner == null || !owner.hasFocus) return;
+    if (owner == null || !owner.hasFocus) return false;
     final previousOwner = _selectionFocusBeforePageHide?.selectionOwner?.target;
     if (!identical(previousOwner, owner)) {
       previousOwner?.preserveSelectionWhilePageHidden = false;
     }
     _selectionFocusBeforePageHide = focus;
     owner.preserveSelectionWhilePageHidden = true;
+    return true;
   }
 
   /// מחזיר פוקוס לבחירה כשהעמוד שוב מוצג ומכבד פוקוס שניתן בינתיים.
