@@ -669,7 +669,7 @@ Future<void> main() async {
     );
 
     testWidgets(
-      'מרווח ו"בכל סדר" שמורים: החזרת מצב ה-bloc אינה מחזירה מילה אחת למנוע',
+      '"בכל סדר" שמור נשאר אחרי הד ה-bloc של מילה אחת (issue #3690)',
       (tester) async {
         SearchDefaults.saveDistanceDefault(
           3,
@@ -697,41 +697,10 @@ Future<void> main() async {
         // ה-bloc מקבל את המדיניות שחלה על מילה אחת, בלי "בכל סדר".
         await harness.rebuildFromBloc('שמים', 3, SearchMatchPolicy.standard);
         await harness.settle();
-
+        // ההד אינו מחזיר את המילה האחת למנוע.
         expect(repository.requests, isEmpty);
         expect(find.byIcon(OtzariaIcons.alef_mix_24_regular), findsOneWidget);
-      },
-      skip: !engineReady,
-    );
 
-    testWidgets(
-      '"בכל סדר" שמור נשאר אחרי הד ה-bloc של מילה אחת (issue #3690)',
-      (tester) async {
-        SearchDefaults.saveDistanceDefault(
-          3,
-          mode: SearchMode.exact,
-          scope: SearchDefaultsScope.inBook,
-        );
-        SearchDefaults.saveAnyOrderDefault(
-          true,
-          scope: SearchDefaultsScope.inBook,
-        );
-        addTearDown(
-          () => SearchDefaults.saveAnyOrderDefault(
-            false,
-            scope: SearchDefaultsScope.inBook,
-          ),
-        );
-        final repository = _RecordingSearchRepository(results: const []);
-        final harness = await pumpSearchView(
-          tester,
-          searchRepository: repository,
-          simpleSearchRunner: (content, query) async => const [],
-        );
-
-        await harness.type('שמים');
-        await harness.rebuildFromBloc('שמים', 3, SearchMatchPolicy.standard);
-        await harness.settle();
         await harness.type('שמים ארץ');
         await harness.settle();
 
