@@ -2,7 +2,15 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
+import 'package:otzaria/indexing/bloc/indexing_event.dart';
+import 'package:otzaria/indexing/bloc/indexing_state.dart';
+import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/widgets/feedback/indexing_warning.dart';
@@ -115,5 +123,88 @@ Future<void> main() async {
       },
       skip: engineReady ? false : searchEngineSkipReason,
     );
+
+    group('כשל מתמשך: המנוע זמין, רק רשימת הספרים אינה מוכנה', () {
+      final book = TextBook(id: 7676, title: 'בראשית');
+      final library = Library(categories: [])..books.add(book);
+      late bool failing;
+
+      setUp(() async {
+        if (!engineReady) return;
+        PendingReindexStore.resetMemoryForTesting();
+        failing = true;
+        TantivyDataProvider.readIndexedFilePaths = (engine) async {
+          reads++;
+          if (failing) throw StateError('read failed');
+          return [BookIdentity.indexedFilePath(book)];
+        };
+        try {
+          await TantivyDataProvider.instance.reopenIndex(force: true);
+        } on StateError {
+          // סבב 1 סגר את המנוע וזרק כאן; הבדיקות שלהלן בודקות את ההמשך.
+        }
+      });
+
+      tearDown(PendingReindexStore.resetMemoryForTesting);
+
+      test(
+        'בדיקת הסטטוס בעלייה מסתיימת בלי חריגה לא מטופלת (issue #7676)',
+        () async {
+          final bloc = IndexingBloc(
+            IndexingRepository(TantivyDataProvider.instance),
+          );
+          addTearDown(bloc.close);
+          final settled = bloc.stream.first;
+
+          // חריגה ב-handler מכשילה את הבדיקה כשגיאה לא מטופלת.
+          bloc.add(CheckIndexStatus(library));
+          await settled.timeout(const Duration(seconds: 5));
+
+          // בלי הרשימה אין ספרים "חסרים" — לא מתחילים בנייה מחדש.
+          expect(bloc.state, isA<IndexingComplete>());
+          expect(TantivyDataProvider.instance.isInitialized.value, isFalse);
+        },
+        skip: engineReady ? false : searchEngineSkipReason,
+      );
+
+      test(
+        'דחיית אינדוקס שומרת שינוי בספר קיים גם כשהקריאה נכשלת (issue #7676)',
+        () async {
+          final provider = TantivyDataProvider.instance;
+          final repository = IndexingRepository(provider);
+          final bloc = IndexingBloc(repository);
+          addTearDown(bloc.close);
+          final settled = bloc.stream.first;
+
+          bloc.add(DeferIndexing(library, changedBooks: [book]));
+          await settled.timeout(const Duration(seconds: 5));
+
+          final store = PendingReindexStore.forIndex(provider.activeIndexPath)!;
+          expect(await store.load(), {BookIdentity.indexedFilePath(book)});
+
+          // הקריאה התאוששה והספר עדיין באינדקס: רק השינוי השמור מגלה אותו.
+          failing = false;
+          expect(await repository.hasUnindexedBooks(library), isTrue);
+          expect(provider.indexedFilePaths, {
+            BookIdentity.indexedFilePath(book),
+          });
+          expect(provider.isInitialized.value, isTrue);
+        },
+        skip: engineReady ? false : searchEngineSkipReason,
+      );
+
+      test(
+        'הבדיקות שלפני עדכון הספרייה בעלייה אינן זורקות (issue #7676)',
+        () async {
+          // _runStartupLibraryUpdate קורא לשתיהן לפני StartLibraryUpdate;
+          // חריגה בהן ביטלה את עדכון הספרייה כשהאינדוקס האוטומטי פעיל.
+          final repository = IndexingRepository(TantivyDataProvider.instance);
+
+          expect(await repository.requiresManualReindex(library), isFalse);
+          expect(await repository.hasUnindexedBooks(library), isFalse);
+        },
+        skip: engineReady ? false : searchEngineSkipReason,
+      );
+    });
   });
 }
