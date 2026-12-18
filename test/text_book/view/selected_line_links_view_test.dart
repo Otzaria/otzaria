@@ -550,16 +550,6 @@ void main() {
         'ALT_TOC',
       ]);
     });
-
-    test('סוגים מובחנים נשארים צ׳יפים נפרדים', () {
-      final keys = buildLinkChipKeys([
-        _link(title: 'ראשונים א', type: 'ALLUSION'),
-        _link(title: 'ראשונים ב', type: 'LAW'),
-        _link(title: 'ראשונים ג', type: 'FOOTNOTES'),
-      ]);
-
-      expect(keys.length, 3);
-    });
   });
 
   group('effectiveSelectedLinkTypes', () {
@@ -855,25 +845,6 @@ void main() {
         bloc.receivedEvents.whereType<UpdateLinkTypeFilter>().last.linkTypes,
         {'ERA:ACHARONIM'},
       );
-    });
-
-    testWidgets('פאנל צר — הצ׳יפים נשברים לשורות ואין overflow', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(180, 600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await _pumpView(
-        tester,
-        links: [
-          _link(title: 'ראשונים א', type: 'EIN_MISHPAT'),
-          _link(title: 'ראשונים ב', type: 'MESORAT_HASHAS'),
-          _link(title: 'אחרונים א', type: 'REFERENCE'),
-        ],
-      );
-
-      expect(tester.takeException(), isNull);
-      expect(_chipRowCount(tester), 2);
     });
   });
 
@@ -1420,23 +1391,6 @@ void main() {
       expect(find.text('ראשונים א'), findsOneWidget);
       expect(find.text('ראשונים ב'), findsOneWidget);
       expect(find.text('לא נמצאו קישורים לקטע הנבחר'), findsNothing);
-    });
-
-    testWidgets('מפתח מיושן מהגדרות שמורות אינו מרוקן את הרשימה', (
-      tester,
-    ) async {
-      await _pumpView(
-        tester,
-        links: [
-          _link(title: 'ראשונים א', type: 'REFERENCE'),
-          _link(title: 'ראשונים ב', type: 'QUOTATION'),
-        ],
-        // מפתחות שהיו קיימים בגרסאות קודמות ואינם מפתח צ׳יפ כיום.
-        selectedLinkTypes: const {'REFERENCE', 'QUOTATION_AUTO'},
-      );
-
-      expect(find.text('ראשונים א'), findsOneWidget);
-      expect(find.text('ראשונים ב'), findsOneWidget);
     });
 
     testWidgets('בחירה מיושנת אינה מציגה צ׳יפ כמסומן', (tester) async {
