@@ -62,6 +62,7 @@ Future<List<PluginTrustClaim?>> inlineTrustVerifier(
 Future<PluginTrustStore> trustStoreWithMarks(
   Map<String, PluginStoreTrust> marks, {
   String version = '1.0.0',
+  String installRoot = '/plugins',
 }) async {
   final store = PluginTrustStore(
     reader: () => null,
@@ -74,6 +75,7 @@ Future<PluginTrustStore> trustStoreWithMarks(
     await store.recordInstall(
       id,
       PluginArtifact(version: version, sha256: sha),
+      installPath: '$installRoot/$id',
       sidecarToken: signTestTrustToken(
         uid: id,
         version: version,

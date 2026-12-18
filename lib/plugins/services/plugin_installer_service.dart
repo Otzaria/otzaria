@@ -330,6 +330,7 @@ class PluginInstallerService {
         await _trustStore.recordInstall(
           manifest.id,
           PluginArtifact(version: manifest.version, sha256: pending.sha256),
+          installPath: plugin.installPath,
           sidecarToken: pending.sidecarToken,
           storeToken: pending.storeToken,
         );

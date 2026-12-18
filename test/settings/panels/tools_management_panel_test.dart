@@ -215,7 +215,7 @@ void main() {
       trustStore: await trustStoreWithMarks(const {
         'verified': PluginStoreTrust(isVerified: true),
         'ai': PluginStoreTrust(aiTorahContent: true),
-      }),
+      }, installRoot: '/x'),
     );
     addTearDown(updates.close);
     await tester.pumpWidget(

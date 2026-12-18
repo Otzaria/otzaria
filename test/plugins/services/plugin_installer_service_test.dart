@@ -205,9 +205,10 @@ void main() {
         'name': 'Trust',
         'entrypoint': 'index.html',
       };
-      const verified = PluginInstalledMark(
+      PluginInstalledMark verifiedAt(String installPath) => PluginInstalledMark(
         '1.0.0',
-        PluginStoreTrust(isVerified: true),
+        const PluginStoreTrust(isVerified: true),
+        installPath,
       );
 
       setUp(() {
@@ -287,7 +288,9 @@ void main() {
           store.artifactOf(id),
           PluginArtifact(version: '1.0.0', sha256: shaOf(archivePath)),
         );
-        expect(store.marks, {id: verified});
+        expect(store.marks, {
+          id: verifiedAt(repository.savedPlugins.last.installPath),
+        });
       });
 
       test('ZIP ידני אחר באותו מזהה עם אסימון של המקורי → אין סימון', () async {
@@ -320,6 +323,7 @@ void main() {
         await store.recordInstall(
           id,
           PluginArtifact(version: '1.0.0', sha256: installedSha),
+          installPath: installedPlugin().installPath,
           sidecarToken: tokenFor(installedSha, iat: 2),
         );
         repository.plugin = installedPlugin();
@@ -337,7 +341,7 @@ void main() {
           trustInstaller.prepareInstall(archivePath),
           throwsA(isA<PluginOverwriteException>()),
         );
-        expect(store.marks, {id: verified});
+        expect(store.marks, {id: verifiedAt(installedPlugin().installPath)});
         expect(store.latestIatOf(id), 2);
         expect(
           store.artifactOf(id),
@@ -363,7 +367,9 @@ void main() {
             storeTrustToken: tokenFor(shaOf(archivePath), iat: 4),
           ),
         );
-        expect(store.marks, {id: verified});
+        expect(store.marks, {
+          id: verifiedAt(repository.savedPlugins.last.installPath),
+        });
       });
 
       test('הסרה ואז התקנה ידנית מחדש בלי אסימון → אין סימון', () async {
@@ -372,7 +378,9 @@ void main() {
           '$archivePath.otztrust',
         ).writeAsStringSync(tokenFor(shaOf(archivePath)));
         await install(await trustInstaller.prepareInstall(archivePath));
-        expect(store.marks, {id: verified});
+        expect(store.marks, {
+          id: verifiedAt(repository.savedPlugins.last.installPath),
+        });
 
         repository.plugin = installedPlugin();
         await trustInstaller.uninstallPlugin(id);
@@ -391,6 +399,7 @@ void main() {
         await store.recordInstall(
           id,
           PluginArtifact(version: '1.0.0', sha256: sha),
+          installPath: installedPlugin().installPath,
           sidecarToken: tokenFor(sha),
         );
         final stagedDir = await tempDir.createTemp('staged_');

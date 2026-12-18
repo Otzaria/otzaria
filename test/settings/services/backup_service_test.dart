@@ -1129,7 +1129,11 @@ void main() {
         final backup = await createPluginsBackup();
         final trust = PluginTrustStore.instance;
         expect(await trust.load(), isTrue);
-        await trust.recordInstall(pluginId, artifact);
+        await trust.recordInstall(
+          pluginId,
+          artifact,
+          installPath: await AppPaths.getPluginInstallPath(pluginId),
+        );
 
         await BackupService.restoreFromBackup(
           backup.path,

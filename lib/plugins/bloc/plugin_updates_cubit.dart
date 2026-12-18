@@ -25,8 +25,11 @@ class PluginUpdatesState {
     if (!PluginUpdateCheckService.isStoreChecked(plugin)) {
       return PluginTrustMark.none;
     }
+    // הרג׳יסטרי והאמון נשמרים בנפרד. נתיב חדש מונע ירושה של סימון קודם.
     final mark = trust[plugin.pluginId];
-    return mark != null && mark.version == plugin.version
+    return mark != null &&
+            mark.version == plugin.version &&
+            mark.installPath == plugin.installPath
         ? mark.trust.mark
         : PluginTrustMark.none;
   }
@@ -57,7 +60,7 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
   bool _checkInFlight = false;
 
   /// התוספים שנבדקו בבדיקה המוצלחת האחרונה; `null` אחרי כשל.
-  Set<String>? _checkedIds;
+  Map<String, ({String version, String installPath})>? _checkedInstallations;
 
   PluginUpdatesCubit({
     PluginUpdateCheckService? service,
@@ -88,11 +91,15 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
     final nextCheckAt = _nextCheckAt;
     final eligible = {
       for (final plugin in PluginUpdateCheckService.eligiblePlugins(plugins))
-        plugin.pluginId: plugin.version,
+        plugin.pluginId: (
+          version: plugin.version,
+          installPath: plugin.installPath,
+        ),
     };
-    final eligibleIds = eligible.keys.toSet();
+    final checked = _checkedInstallations;
     final hasUncheckedPlugin =
-        _checkedIds != null && !_checkedIds!.containsAll(eligibleIds);
+        checked != null &&
+        eligible.entries.any((entry) => checked[entry.key] != entry.value);
     if (nextCheckAt != null &&
         now.isBefore(nextCheckAt) &&
         !hasUncheckedPlugin) {
@@ -109,11 +116,11 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
       if (isClosed) return;
       if (result == null) {
         _nextCheckAt = _clock().add(retryTtl);
-        _checkedIds = null;
+        _checkedInstallations = null;
         return;
       }
       _nextCheckAt = _clock().add(checkTtl);
-      _checkedIds = eligibleIds;
+      _checkedInstallations = eligible;
       _fetched = result.updates;
       await _trustStore.applyOnlineCheck(
         checked: eligible,
