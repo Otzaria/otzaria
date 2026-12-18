@@ -2569,20 +2569,22 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     entries.add(const AppContextMenuEntry.divider());
     final reportTargetBook = widget.reportBook ?? state.book;
-    final reportLinkTarget = _linkTargetReportAction(state, index);
+    final onReportBookError = reportTargetBook.isOfficialLibraryBook
+        ? () => _openErrorReportDialog(capturedText ?? '')
+        : null;
     entries.addAll([
       // לעמודת ההערות אין שורת אייקונים, ולכן "העתק" שלה נשאר ברשימה.
-      if (reportTargetBook.isOfficialLibraryBook)
+      // בטור מפרש — שורת "דווח על שגיאה" עם תת-תפריט, כמו במפרשים של התצוגה הרגילה.
+      if (!widget.isMainText && !widget.isBookNotesColumn)
+        ?buildReportMenuEntry(
+          onReportBookError: onReportBookError,
+          onReportLinkTarget: _linkTargetReportAction(state, index),
+        )
+      else if (onReportBookError != null)
         AppContextMenuEntry(
           label: 'דווח על טעות בספר',
           icon: FluentIcons.error_circle_24_regular,
-          onTap: () => _openErrorReportDialog(capturedText ?? ''),
-        ),
-      if (reportLinkTarget != null)
-        AppContextMenuEntry(
-          label: 'דווח על יעד הקישור',
-          icon: FluentIcons.error_circle_24_regular,
-          onTap: reportLinkTarget,
+          onTap: onReportBookError,
         ),
       const AppContextMenuEntry.divider(),
       if (widget.isBookNotesColumn) ...[
