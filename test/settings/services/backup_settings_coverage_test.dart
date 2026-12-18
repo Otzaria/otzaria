@@ -79,6 +79,26 @@ void main() {
     expect(Settings.getValue<String>(key), local);
   });
 
+  test('שחזור גיבוי ישן מדלג על תור Google ומחזיר את אירועי הלוח', () async {
+    const outbox = SettingsRepository.keyCalendarGoogleOutbox;
+    const events = SettingsRepository.keyCalendarEvents;
+    const local = '{"local":{"deleted":true}}';
+    const restored = '[{"id":"event","googleEventId":"google-copy"}]';
+    await Settings.setValue(outbox, local);
+    final file = File(p.join(tempDir.path, 'restore-google.json'));
+    await file.writeAsString(
+      jsonEncode({
+        'version': '1.0',
+        'includes': {'settings': true},
+        'settings': {outbox: '{"foreign":{"deleted":true}}', events: restored},
+      }),
+    );
+    await BackupService.restoreFromBackup(file.path);
+
+    expect(Settings.getValue<String>(outbox), local);
+    expect(Settings.getValue<String>(events), restored);
+  });
+
   String foldersJson(List<String> paths) => CustomFoldersManager.saveFolders([
     for (final path in paths)
       CustomFolder(path: path, addedAt: DateTime(2026, 1, 1)),
@@ -210,6 +230,10 @@ void main() {
         SettingsRepository.keyGoogleCalendarCredentialsJson,
         '{"refresh_token":"secret"}',
       );
+      await Settings.setValue<String>(
+        SettingsRepository.keyCalendarGoogleOutbox,
+        '{"old-event":{"deleted":true}}',
+      );
 
       final settings = await backupSettingsSection();
 
@@ -225,6 +249,10 @@ void main() {
         ),
         isFalse,
         reason: 'אסימון גישה חי לא נכנס לקובץ גיבוי נייד',
+      );
+      expect(
+        settings,
+        isNot(contains(SettingsRepository.keyCalendarGoogleOutbox)),
       );
     });
 
