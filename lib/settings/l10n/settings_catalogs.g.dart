@@ -368,6 +368,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'דואר אלקטרוני לחזרה אליך': 'Email address for replies',
     'דוגמאות': 'Examples',
     'דווח על טעות בספר': 'Report an Error in the Book',
+    'דווח על יעד הקישור': 'Report the link target',
     'דווח על שגיאה': 'Report an Error',
     'דווח על תקלה בתוכנה': 'Report an App Problem',
     'דורות': 'Generations',
