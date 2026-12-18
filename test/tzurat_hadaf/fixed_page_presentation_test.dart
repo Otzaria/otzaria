@@ -176,23 +176,23 @@ void main() {
           _tract('shas-${99 - order}', 'מסכת $order'),
       ];
       for (final tract in [expected.first, expected[20], expected.last]) {
-        expect(source.groupTracts(tract), expected);
+        expect(await source.groupTracts(tract), expected);
         expect(source.editionTitle(tract), 'תלמוד בבלי');
         expect(
-          dafPrintEditionPages(source, tract).map((page) => page.tract),
+          (await dafPrintEditionPages(source, tract)).map((page) => page.tract),
           expected,
         );
       }
       expect(
-        dafPrintEditionPages(source, expected[4], wholeGroup: false),
+        await dafPrintEditionPages(source, expected[4], wholeGroup: false),
         source.pages(expected[4]),
       );
     });
 
     test(
-      'an edition that is not available leaves the rest of its group',
+      'an edition that is not available leaves the rest of its print group',
       () async {
-        for (var order = 1; order <= 4; order++) {
+        for (var order = 1; order <= 5; order++) {
           fixture.edition(
             'shas-$order',
             volume: 'מסכת $order',
@@ -203,11 +203,18 @@ void main() {
         fixture.db.execute(
           "UPDATE fixed_page_edition SET inputHash='new' WHERE id='shas-2'",
         );
+        fixture.db.execute(
+          "UPDATE fixed_page_page SET coverageJson='[7]' WHERE editionId='shas-5'",
+        );
         final source = await open();
-        expect(source.groupTracts(_tract('shas-1', 'מסכת 1')), [
-          _tract('shas-1', 'מסכת 1'),
-          _tract('shas-4', 'מסכת 4'),
-        ]);
+        final first = _tract('shas-1', 'מסכת 1');
+        expect(
+          (await dafPrintEditionPages(source, first)).map((page) => page.tract),
+          [
+            _tract('shas-1', 'מסכת 1'),
+            _tract('shas-4', 'מסכת 4'),
+          ],
+        );
       },
     );
 
@@ -230,21 +237,21 @@ void main() {
         _tract('a-2', 'א2'),
       ];
       for (final tract in first) {
-        expect(source.groupTracts(tract), first);
+        expect(await source.groupTracts(tract), first);
       }
       final other = _tract('b-1', 'ב1');
-      expect(source.groupTracts(other), [other]);
+      expect(await source.groupTracts(other), [other]);
       expect(source.editionTitle(other), 'קבוצה שנייה');
 
       final volume = _tract('rambam', 'הלכות תשובה');
-      expect(source.groupTracts(volume), isNull);
+      expect(await source.groupTracts(volume), isNull);
       expect(source.editionTitle(volume), 'rambam');
       expect(
-        dafPrintEditionPages(source, volume).map((page) => page.tract),
+        (await dafPrintEditionPages(source, volume)).map((page) => page.tract),
         [volume, _tract('rambam', 'כרך שני')],
       );
       final plain = _tract('plain', 'הלכות תשובה');
-      expect(dafPrintEditionPages(source, plain), source.pages(plain));
+      expect(await dafPrintEditionPages(source, plain), source.pages(plain));
     });
 
     test(
@@ -346,7 +353,7 @@ void main() {
       expect((await locate(source, 0))?.tract, isNotNull);
       expect(await locate(source, 1), isNull);
       // הכיסוי עצמו נשאר: העתקה, מפרשים והדגשות.
-      expect(source.sourceIndex!.forBook(_book(1)), isNotEmpty);
+      expect(source.sourceIndex.forBook(_book(1)), isNotEmpty);
     });
 
     test('a book opens the edition it is primary in', () async {
@@ -398,7 +405,7 @@ void main() {
       expect(fixture.sourceBooks, hasLength(3));
       final source = await open();
       expect(source.tracts, hasLength(4));
-      expect(source.groupTracts(_tract('valid', 'תקין')), [
+      expect(await source.groupTracts(_tract('valid', 'תקין')), [
         _tract('broken', 'פגום'),
         _tract('valid', 'תקין'),
       ]);

@@ -125,7 +125,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => Settings.init(cacheProvider: MemoryCacheProvider()));
   tearDown(() async {
-    TalmudDafRepository.debugApprovedCoverage = null;
     await TalmudDafRepository.debugCloseAll();
     TalmudDafAvailability.invalidate();
     AppPaths.debugOverrideDataRootPath(null);
@@ -185,20 +184,21 @@ void main() {
       final held = await tester.runAsync(
         () => TalmudDafRepository.acquire(
           path,
-          decompressor: identityDecompressor,
         ),
       );
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox());
-        await held!.release();
-        await TalmudDafRepository.debugCloseAll();
+        await tester.runAsync(() async {
+          await held!.release();
+          await TalmudDafRepository.debugCloseAll();
+        });
         dir.deleteSync(recursive: true);
       });
       final mapped = IndexedFixture({
-        'volume-a': {
+        testTract('volume-a'): {
           'page-a': [span(11, rashi, 5, 10)],
         },
-        'volume-b': {
+        testTract('volume-b'): {
           'page-b': [span(11, rashi, 50, 60)],
         },
       });
@@ -242,13 +242,19 @@ void main() {
       final first = tester.state<TalmudDafPagerState>(
         find.byType(TalmudDafPager),
       );
-      expect(first.cache.peek(first.cache.current)!.page.tract, 'volume-a');
+      expect(
+        first.cache.peek(first.cache.current)!.page.tract,
+        testTract('volume-a'),
+      );
       await show(55);
       final second = tester.state<TalmudDafPagerState>(
         find.byType(TalmudDafPager),
       );
       expect(identical(first, second), isFalse);
-      expect(second.cache.peek(second.cache.current)!.page.tract, 'volume-b');
+      expect(
+        second.cache.peek(second.cache.current)!.page.tract,
+        testTract('volume-b'),
+      );
       expect(second.cache.peek(second.cache.current)!.page.page, 'page-b');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

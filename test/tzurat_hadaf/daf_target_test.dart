@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
@@ -344,8 +343,9 @@ void main() {
       database = MyDatabase.withPath(path, readOnly: true, official: true);
       repository = _Repository(database, titles);
     });
-    tearDown(() {
+    tearDown(() async {
       database.close();
+      await TalmudDafRepository.debugCloseAll();
       dir.deleteSync(recursive: true);
     });
 
@@ -416,9 +416,6 @@ void main() {
         t,
       ) async {
         final pages = '${dir.path}/pages.db';
-        writeTestDb(pages, {
-          'ברכות': ['ב-א'],
-        });
         final json = pageJson('ברכות', 'ב-א')
           ..['srcs'] = [
             {'ref': 'סימן ב', 'title': 'טור'},
@@ -429,16 +426,19 @@ void main() {
           ['אבגדה ', <String>[]],
           for (var i = 0; i < 3; i++) ['וזחטי ', <String>[], null, i],
         ];
-        final raw = sqlite3.open(pages)
-          ..execute('UPDATE page SET data=?', [utf8.encode(jsonEncode(json))]);
-        raw.close();
+        writeTestDb(
+          pages,
+          {
+            'ברכות': ['ב-א'],
+          },
+          page: (_, _) => json,
+        );
         const covered = DafCoveredSource(7, 'ברכות', 0, 9, 'x');
         DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
         BookProtectionRepository.instance.debugRepositoryFor = (_) async =>
             repository;
         addTearDown(() {
           DafOutputPolicy.debugResolve = null;
-          TalmudDafRepository.debugApprovedCoverage = null;
           BookProtectionRepository.instance.debugReset();
         });
         late final TalmudDafRepository held;
@@ -446,10 +446,9 @@ void main() {
           await trustTestDb(pages, source: (_) => covered);
           held = await TalmudDafRepository.acquire(
             pages,
-            decompressor: identityDecompressor,
           );
         });
-        addTearDown(() => held.release());
+        addTearDown(() => t.runAsync(held.release));
 
         final opened = <OpenedTab>[];
         addTearDown(() {

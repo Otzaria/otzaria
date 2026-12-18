@@ -1,4 +1,7 @@
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/data/data_providers/db_read_worker.dart';
+import 'package:otzaria/migration/database/untrusted_database.dart';
+import 'package:otzaria/utils/text/ref_key.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/book.dart' as db show Book;
@@ -77,22 +80,14 @@ class DafCommentaryRepository {
       }
     } else {
       if (source.ref.isEmpty) return null;
-      final db = await repo.database.database;
-      final books = db.select(
-        'SELECT DISTINCT b.id AS id FROM book b JOIN line l ON l.bookId=b.id WHERE b.title=? AND l.heRef=? LIMIT 2',
-        [title, source.ref],
-      );
-      if (books.length != 1) return null;
-      bookId = books.single['id'] as int;
+      final found = await _lineByRef(repo, title, source.ref);
+      if (found == null) return null;
+      bookId = found.bookId;
       if (source.lineIndex != null &&
           await repo.getLineHeRef(bookId, source.lineIndex!) == source.ref) {
         line = source.lineIndex;
       } else {
-        final rows = db.select(
-          'SELECT lineIndex FROM line WHERE bookId = ? AND heRef = ? LIMIT 2',
-          [bookId, source.ref],
-        );
-        if (rows.length == 1) line = rows.single['lineIndex'] as int;
+        line = found.line;
       }
     }
     if (line == null) return null;
@@ -104,6 +99,63 @@ class DafCommentaryRepository {
       return null;
     }
     return (book: _officialBook(record), line: line);
+  }
+
+  /// הספר היחיד בשם [title] שיש בו שורה בכתובת [ref], ושורתה כשהיא יחידה.
+  /// דרך `line_ref` כשהכתובת נמצאת בו; אחרת בחיבור זמני מחוץ ל-UI isolate.
+  static Future<({int bookId, int? line})?> _lineByRef(
+    SeforimRepository repo,
+    String title,
+    String ref,
+  ) async {
+    final key = buildLineRefKey(ref, [title]);
+    if (key != null && await repo.database.lineRefDao.isAvailable()) {
+      final ids = [
+        for (final row in (await repo.database.database).select(
+          'SELECT id FROM book WHERE title=?',
+          [title],
+        ))
+          row['id'] as int,
+      ];
+      final matches = [
+        for (final candidate
+            in await repo.database.lineRefDao.candidatesForBooks(
+              ids,
+              refKeyHash(key),
+            ))
+          if (candidate.heRef == ref) candidate,
+      ];
+      if (matches.isNotEmpty) {
+        if (matches.any((m) => m.bookId != matches.first.bookId)) return null;
+        final lines = {for (final m in matches) m.lineIndex};
+        return (
+          bookId: matches.first.bookId,
+          line: lines.length == 1 ? lines.single : null,
+        );
+      }
+    }
+    final target = repo.database.readOnlyTarget;
+    return DbReadWorker.runFallbackOnFreshIsolate(() {
+      final db = openReadOnlyTarget(target);
+      try {
+        final books = db.select(
+          'SELECT DISTINCT b.id AS id FROM book b JOIN line l ON l.bookId=b.id WHERE b.title=? AND l.heRef=? LIMIT 2',
+          [title, ref],
+        );
+        if (books.length != 1) return null;
+        final bookId = books.single['id'] as int;
+        final rows = db.select(
+          'SELECT lineIndex FROM line WHERE bookId = ? AND heRef = ? LIMIT 2',
+          [bookId, ref],
+        );
+        return (
+          bookId: bookId,
+          line: rows.length == 1 ? rows.single['lineIndex'] as int : null,
+        );
+      } finally {
+        db.close();
+      }
+    });
   }
 
   static TextBook _officialBook(db.Book record) => TextBook(

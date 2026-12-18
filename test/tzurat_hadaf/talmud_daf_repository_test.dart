@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/painting.dart';
@@ -7,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'talmud_daf_test_support.dart';
@@ -370,22 +370,14 @@ void main() {
     );
   });
 
-  test('another format version: invalid data', () async {
-    final path = p.join(dir.path, 'v3.db');
-    writeTestDb(
-      path,
-      {
-        'ברכות': ['ב-א'],
-      },
-      meta: const {
-        'format': 'tzurat-hadaf-page',
-        'version': '3',
-        'compression': 'zstd',
-      },
-    );
+  test('a library before the fixed-page schema: missing data', () async {
+    final path = p.join(dir.path, 'old.db');
+    final db = sqlite3.open(path);
+    db.execute('CREATE TABLE book(id INTEGER PRIMARY KEY)');
+    db.close();
     await expectLater(
       TalmudDafRepository.open(path),
-      throwsA(isA<TalmudDafInvalidDataException>()),
+      throwsA(isA<TalmudDafMissingDataException>()),
     );
   });
 
@@ -395,14 +387,17 @@ void main() {
       'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
       'שבת': ['ב-א'],
     });
-    final repo = await TalmudDafRepository.open(
-      path,
-      decompressor: identityDecompressor,
+    final repo = await TalmudDafRepository.open(path);
+    expect(
+      [for (final t in repo.tracts) t.name],
+      [
+        testTract('ברכות'),
+        testTract('שבת'),
+      ],
     );
-    expect([for (final t in repo.tracts) t.name], ['ברכות', 'שבת']);
     expect(repo.pageCount, 4);
     expect(
-      [for (final r in repo.pages('ברכות')) r.page],
+      [for (final r in repo.pages(testTract('ברכות'))) r.page],
       [
         'ב-א',
         'ב-ב',
@@ -411,31 +406,32 @@ void main() {
     );
     expect(repo.pages('חולין'), isEmpty);
 
-    final page = await repo.load(repo.pages('ברכות')[1]);
+    final page = await repo.load(repo.pages(testTract('ברכות'))[1]);
     expect(page.page, 'ב-ב');
     expect(page.elements, hasLength(1));
 
-    repo.close();
+    await repo.close();
     expect(repo.isClosed, isTrue);
     await expectLater(
-      repo.load(repo.pages('שבת').first),
+      repo.load(repo.pages(testTract('שבת')).first),
       throwsA(isA<StateError>()),
     );
   });
 
   test('rejects a page payload with a different identity', () async {
     final path = p.join(dir.path, 'wrong-page.db');
-    writeTestDb(path, {
-      'ברכות': ['ב-א'],
-    });
-    final repo = await TalmudDafRepository.open(
+    writeTestDb(
       path,
-      decompressor: _decodeOtherPage,
+      {
+        'ברכות': ['ב-א'],
+      },
+      page: (tract, stem) => pageJson(tract, 'ג-א'),
     );
+    final repo = await TalmudDafRepository.open(path);
     addTearDown(repo.close);
     await expectLater(
-      repo.load(repo.pages('ברכות').single),
-      throwsA(isA<DafFormatException>()),
+      repo.load(repo.pages(testTract('ברכות')).single),
+      throwsA(isA<StateError>()),
     );
   });
 
@@ -475,12 +471,6 @@ class _EmptyBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) =>
       Future.error(StateError('no asset $key'));
-}
-
-Future<Uint8List> _decodeOtherPage(Uint8List frame) async {
-  final page = jsonDecode(utf8.decode(frame)) as Map<String, Object?>;
-  page['page'] = 'ג-א';
-  return Uint8List.fromList(utf8.encode(jsonEncode(page)));
 }
 
 class _TrackingFontBundle extends CachingAssetBundle {

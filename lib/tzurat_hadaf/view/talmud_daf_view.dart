@@ -159,6 +159,10 @@ class TalmudDafView extends StatelessWidget {
               (a.source != b.source || a.pages != b.pages)),
       builder: (context, state) => switch (state) {
         TalmudDafLoading() => const LoadingIndicator(),
+        TalmudDafUpdating() => const OtzariaEmptyState(
+          icon: FluentIcons.arrow_sync_24_regular,
+          title: kFixedPageLibraryUpdating,
+        ),
         TalmudDafMissing() => const OtzariaEmptyState(
           icon: FluentIcons.book_question_mark_24_regular,
           title: 'נתוני צורת הדף אינם מותקנים',
@@ -544,13 +548,33 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final profile = widget.textProfile;
     final names = widget.divineNames;
     return (i) async {
-      final page = await _ready.source.load(_ready.pages[i]);
+      final source = _ready.source, ref = _ready.pages[i];
+      final page = await source.load(ref);
       if (_pageNikud[i] == null && mounted) {
         _pageNikud[i] = dafPageHasNikud(page);
         _reportNikud();
       }
       if (profile == null) return page;
-      return prepareDafPageText(page, profile, names: names, token: token);
+      final displayed = await prepareDafPageText(
+        page,
+        profile,
+        names: names,
+        token: token,
+        apply: source is DafProfiledPages
+            ? (profile, divine) => (source as DafProfiledPages).profiledPage(
+                ref,
+                profile,
+                divine,
+              )
+            : null,
+      );
+      if (source is DafSourceIndexedPages) {
+        (source as DafSourceIndexedPages).coverage?.rememberDisplay(
+          page,
+          displayed,
+        );
+      }
+      return displayed;
     };
   }
 

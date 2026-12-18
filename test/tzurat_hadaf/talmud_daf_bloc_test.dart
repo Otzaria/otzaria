@@ -88,6 +88,15 @@ void main() {
   );
 
   blocTest<TalmudDafBloc, TalmudDafState>(
+    'a library update is shown as updating, not as missing data',
+    build: () => build(
+      open: () async => throw const TalmudDafLibraryUpdatingException('x'),
+    ),
+    act: (b) => b.add(const TalmudDafOpened()),
+    expect: () => [const TalmudDafLoading(), const TalmudDafUpdating()],
+  );
+
+  blocTest<TalmudDafBloc, TalmudDafState>(
     'a broken db is a failure',
     build: () => build(
       open: () async => throw const TalmudDafInvalidDataException('bad'),
@@ -178,7 +187,10 @@ void main() {
       dir.deleteSync(recursive: true);
     });
     final otherReader = await TalmudDafRepository.acquire(path);
-    final bloc = TalmudDafBloc.forDatabase(dbPath: path, tract: 'ברכות');
+    final bloc = TalmudDafBloc.forDatabase(
+      dbPath: path,
+      tract: testTract('ברכות'),
+    );
     final ready = bloc.stream.firstWhere((state) => state is TalmudDafReady);
     bloc
       ..add(const TalmudDafOpened())
@@ -207,12 +219,14 @@ void main() {
           // Windows: הקובץ עוד פתוח; תיקייה זמנית.
         }
       });
-      final bloc = TalmudDafBloc.forDatabase(dbPath: path, tract: 'ברכות')
-        ..add(const TalmudDafOpened());
+      final bloc = TalmudDafBloc.forDatabase(
+        dbPath: path,
+        tract: testTract('ברכות'),
+      )..add(const TalmudDafOpened());
       // לפני שהפתיחה (isolate) הסתיימה
       await bloc.close();
       final r = await TalmudDafRepository.acquire(path);
-      final ref = r.pages('ברכות').single;
+      final ref = r.pages(testTract('ברכות')).single;
       await r.release();
       // המשתמש האחרון שחרר: החיבור סגור, ולא נשאר משתמש של ה-bloc
       await expectLater(r.load(ref), throwsStateError);
