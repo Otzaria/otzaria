@@ -70,6 +70,80 @@ Uint8List buildWindowsHtmlDragData(String html) {
   );
 }
 
+/// התמונה שנגררת עם הסמן: הטקסט הנבחר עצמו, כמו בוורד ובדפדפן.
+typedef SelectedTextDragPreview = ({ui.Image image, Size size, Offset anchor});
+
+@visibleForTesting
+const selectedTextDragPreviewMaxLines = 4;
+
+@visibleForTesting
+const selectedTextDragPreviewMaxWidth = 360.0;
+
+const _previewPadding = 6.0;
+
+/// מצייר את הטקסט הנבחר (עד [selectedTextDragPreviewMaxLines] שורות, "…"
+/// כשהוא ארוך יותר) על רקע שקוף למחצה, ברזולוציה של המסך. [SelectedTextDragPreview.anchor]
+/// הוא המקום של הסמן בתמונה: תחילת השורה הראשונה (בימין בטקסט עברי).
+@visibleForTesting
+Future<SelectedTextDragPreview> buildSelectedTextDragPreview({
+  required String text,
+  required TextStyle style,
+  required Color highlightColor,
+  required Color backgroundColor,
+  required double devicePixelRatio,
+  TextDirection textDirection = TextDirection.rtl,
+}) async {
+  final shown = text.trim();
+  final painter = TextPainter(
+    text: TextSpan(text: shown, style: style),
+    maxLines: selectedTextDragPreviewMaxLines,
+    ellipsis: '…',
+    textDirection: textDirection,
+    textWidthBasis: TextWidthBasis.longestLine,
+  )..layout(maxWidth: selectedTextDragPreviewMaxWidth - 2 * _previewPadding);
+  final size = Size(
+    painter.width + 2 * _previewPadding,
+    painter.height + 2 * _previewPadding,
+  );
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..scale(devicePixelRatio);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(AppTokens.radius),
+    ),
+    Paint()..color = backgroundColor,
+  );
+  const origin = Offset(_previewPadding, _previewPadding);
+  final highlight = Paint()..color = highlightColor;
+  for (final box in painter.getBoxesForSelection(
+    TextSelection(baseOffset: 0, extentOffset: shown.length),
+  )) {
+    canvas.drawRect(box.toRect().shift(origin), highlight);
+  }
+  painter.paint(canvas, origin);
+  final lines = painter.computeLineMetrics();
+  final firstLineHeight = lines.isEmpty
+      ? painter.preferredLineHeight
+      : lines.first.height;
+  painter.dispose();
+  final image = await recorder.endRecording().toImage(
+    (size.width * devicePixelRatio).ceil(),
+    (size.height * devicePixelRatio).ceil(),
+  );
+  image.devicePixelRatio = devicePixelRatio;
+  return (
+    image: image,
+    size: size,
+    anchor: Offset(
+      textDirection == TextDirection.rtl
+          ? size.width - _previewPadding
+          : _previewPadding,
+      _previewPadding + firstLineHeight / 2,
+    ),
+  );
+}
+
 /// Platforms where selected reader text can be dragged out to another app.
 /// Desktop only: it starts from a primary-button mouse drag. On touch devices
 /// a drag starting on a selection would compete with the selection handles.
@@ -368,7 +442,11 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
   }) async {
     bool isActive() => mounted && _pointer == pointer;
     // לפני ה-await הראשון, כדי לא לקרוא ל-Theme.of(context) אחרי פער אסינכרוני.
-    final platform = Theme.of(context).platform;
+    final theme = Theme.of(context);
+    final platform = theme.platform;
+    final colors = theme.colorScheme;
+    final selectionTheme = TextSelectionTheme.of(context);
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
 
     DataProviderHandle? handle;
     DragConfiguration? configuration;
@@ -394,9 +472,20 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
       if (!isActive()) return;
       final dragContext = await DragContext.instance();
       if (!isActive()) return;
-      final snapshot = await _preview(fallbackText ?? plain);
+      final preview = await buildSelectedTextDragPreview(
+        text: fallbackText ?? plain,
+        style: TextStyle(
+          fontFamily: content.fontFamily.isEmpty ? null : content.fontFamily,
+          fontSize: content.fontSize,
+          color: colors.onSurface,
+        ),
+        highlightColor:
+            selectionTheme.selectionColor ?? colors.primary.withAlpha(0x66),
+        backgroundColor: colors.surface.withAlpha(0xD9),
+        devicePixelRatio: devicePixelRatio,
+      );
       if (!isActive()) {
-        snapshot.dispose();
+        preview.image.dispose();
         return;
       }
       configuration = DragConfiguration(
@@ -404,8 +493,8 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
           DragItem(
             dataProvider: handle,
             image: TargetedWidgetSnapshot(
-              WidgetSnapshot.image(snapshot),
-              Rect.fromLTWH(position.dx - 12, position.dy - 20, 240, 44),
+              WidgetSnapshot.image(preview.image),
+              (position - preview.anchor) & preview.size,
             ),
             liftImage: null,
           ),
@@ -440,35 +529,6 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
       if (!started && handle != null) await handle.dispose();
       if (!started || !mounted) _dragging = false;
     }
-  }
-
-  Future<ui.Image> _preview(String text) async {
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final rect = Rect.fromLTWH(0, 0, 240, 44);
-    final colors = Theme.of(context).colorScheme;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        rect.deflate(1),
-        const Radius.circular(AppTokens.radius),
-      ),
-      Paint()..color = colors.surface,
-    );
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text.replaceAll('\n', ' '),
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(color: colors.onSurface),
-      ),
-      maxLines: 1,
-      ellipsis: '…',
-      textDirection: TextDirection.rtl,
-    );
-    painter.layout(maxWidth: 216);
-    painter.paint(canvas, const Offset(12, 10));
-    painter.dispose();
-    return recorder.endRecording().toImage(240, 44);
   }
 
   @override
