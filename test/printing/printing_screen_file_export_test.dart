@@ -67,6 +67,7 @@ class _RecordingPrinter extends PrintingPlatform {
     OutputType outputType,
     bool forceCustomPrintPaper,
     bool windowsModernDialog,
+    PrinterPaper? paper,
   ) async {
     requests++;
     await runLayout?.call(onLayout, format);
