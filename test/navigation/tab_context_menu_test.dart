@@ -693,6 +693,9 @@ class _TestTabsBloc extends Cubit<TabsState> implements TabsBloc {
   final List<TabsEvent> addedEvents = [];
 
   @override
+  bool get hasPendingOpens => false;
+
+  @override
   void add(TabsEvent event) {
     addedEvents.add(event);
     if (event is AddTab) {

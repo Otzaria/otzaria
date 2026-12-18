@@ -47,6 +47,9 @@ class _RecordingTabsBloc extends Cubit<TabsState> implements TabsBloc {
   }
 
   @override
+  bool get hasPendingOpens => false;
+
+  @override
   bool receiveTransferredTab(OpenedTab tab, {int? index}) {
     if (isClosed) return false;
     events.add(AddTab(tab, index: index));

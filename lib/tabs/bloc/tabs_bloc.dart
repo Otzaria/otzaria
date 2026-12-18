@@ -127,6 +127,10 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   final _pendingAddTabs = Queue<_PendingTabOpening>();
   final _pendingRemovals = Queue<Future<void>?>();
 
+  /// כרטיסיה שנשלחה לפתיחה וטרם נכנסה לרשימה.
+  bool get hasPendingOpens =>
+      _pendingOpenTabs.isNotEmpty || _pendingAddTabs.isNotEmpty;
+
   /// מופע קיים או פתיחה שכבר נשלחה וממתינה בתור של החלון.
   bool hasOpenOrPendingToolTab(String toolId) =>
       openToolInstanceCount(state.tabs, toolId) > 0 ||

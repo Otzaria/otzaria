@@ -84,7 +84,8 @@ class _ViewWindowScopeState extends State<ViewWindowScope>
     _onWindowChanged();
   }
 
-  Future<void> _close() => _closeFlow.run();
+  Future<void> _close({bool Function()? onlyIf}) =>
+      _closeFlow.run(onlyIf: onlyIf);
 
   void _onWindowChanged() {
     // הבקר מודיע גם על ההריסה עצמה, לפני onWindowDestroyed.

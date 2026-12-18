@@ -262,11 +262,18 @@ class InProcessTabDrops {
     TabsBloc bloc,
     List<OpenedTab> moved,
   ) async {
+    // ריק עכשיו, באותו חלון ובאותו bloc, ובלי פתיחה שממתינה בתור. כרטיסיה
+    // שנקלטה או נפתחה בזמן הסגירה מבטלת אותה (ראו ViewWindowCloseFlow.run).
+    bool stillEmptied() =>
+        !bloc.isClosed &&
+        identical(_entryOf(entry.id), entry) &&
+        bloc.state.tabs.isEmpty &&
+        !bloc.hasPendingOpens;
     try {
-      final state = await bloc.stream.firstWhere(
-        (s) => !s.tabs.any(moved.contains),
-      );
-      if (state.tabs.isEmpty && !entry.isClosing) await entry.requestClose();
+      await bloc.stream.firstWhere((s) => !s.tabs.any(moved.contains));
+      if (stillEmptied() && !entry.isClosing) {
+        await entry.requestClose(onlyIf: stillEmptied);
+      }
     } on StateError {
       // ה-bloc נסגר לפני ההסרה: החלון כבר בדרך החוצה.
     }

@@ -61,18 +61,21 @@ class ViewWindowCloseFlow {
   }
 
   /// מחזיר false כשהמשתמש ביטל; לחיצה חוזרת בזמן ריצה אינה עושה דבר.
-  Future<bool> run() async {
+  /// [onlyIf] נבדק אחרי כל המתנה (תור, אישורים, שמירה), ובפעם האחרונה צמוד
+  /// לסיום הסשן ולהריסת החלון: כשאינו מתקיים עוד, הסגירה מתבטלת.
+  Future<bool> run({bool Function()? onlyIf}) async {
     if (_running || _abandoned.isCompleted) return false;
+    bool cancelled() => _abandoned.isCompleted || !(onlyIf?.call() ?? true);
     _running = true;
     var destroyed = false;
     try {
       final opener = _opener ?? ViewWindowOpener.instance;
       return await opener.serializeClose(() async {
-        if (_abandoned.isCompleted) return false;
+        if (cancelled()) return false;
         final endProcess = opener.endProcess;
         final isLast =
             endProcess != null && await opener.isLastVisibleWindow(entry);
-        if (_abandoned.isCompleted) return false;
+        if (cancelled()) return false;
         // macOS: נשארים ב-Dock, והסשן נשמר להפעלה הבאה כמו בחלון הראשי.
         final staysInDock = isLast && opener.keepsProcessAfterLastWindow;
         if (endProcess != null && isLast && !staysInDock) {
@@ -90,7 +93,7 @@ class ViewWindowCloseFlow {
             _confirmDialogsThenTabs(context, tabs),
             _abandoned.future,
           ]);
-          if (!confirmed || _abandoned.isCompleted) return false;
+          if (!confirmed || cancelled()) return false;
         }
         // מכאן החלון אינו יעד להעברה: הכרטיסיה לא הייתה נשמרת.
         entry.closing = true;
@@ -100,7 +103,7 @@ class ViewWindowCloseFlow {
         } on PreCloseFlushFailure catch (e) {
           debugPrint('view window close: flush failed: $e');
         }
-        if (_abandoned.isCompleted) return false;
+        if (cancelled()) return false;
         // הסשן מפסיק להיכתב לפני שמחליפים את השורה ברשומת שחזור.
         entry.endSession();
         await opener.rememberClosed(entry.slot, keptRow: staysInDock);
