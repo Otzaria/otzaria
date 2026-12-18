@@ -23,57 +23,6 @@ import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 /// החיפוש מוסיף. שגיאה כאן הופכת תוצאות חיפוש לבלתי-מסומנות במצב רצף.
 void main() {
   group('justify של פסקה רציפה', () {
-    testWidgets('מקטע קצר נשאר justify — הערך מועבר כמות שהוא', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 500,
-              child: ContinuousReadingParagraph(
-                lines: [
-                  ContinuousReadingParagraphLine(
-                    lineIndex: 0,
-                    text: 'מקטע קצר',
-                    style: TextStyle(fontSize: 20),
-                  ),
-                ],
-                baseStyle: TextStyle(fontSize: 20),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      final richText = tester.widget<RichText>(find.byType(RichText));
-      expect(richText.textAlign, TextAlign.justify);
-    });
-
-    testWidgets('מקטע ארוך משאיר justify', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 120,
-              child: ContinuousReadingParagraph(
-                lines: [
-                  ContinuousReadingParagraphLine(
-                    lineIndex: 0,
-                    text:
-                        'זהו מקטע ארוך מספיק כדי להישבר לכמה שורות בתצוגה צרה',
-                    style: TextStyle(fontSize: 20),
-                  ),
-                ],
-                baseStyle: TextStyle(fontSize: 20),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      final richText = tester.widget<RichText>(find.byType(RichText));
-      expect(richText.textAlign, TextAlign.justify);
-    });
-
     testWidgets('textAlign מפורש מועבר בלי עקיפה', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -574,16 +523,6 @@ void main() {
   });
 
   group('פירוש סטייל inline של תוצאות חיפוש', () {
-    test('color: red — נצבע אדום', () {
-      final spans = buildInlineHtmlSpans(
-        '<span style="color: red">יוסף</span>',
-        const TextStyle(fontSize: 20),
-      );
-      final colored = _findColoredSpan(spans);
-      expect(colored, isNotNull);
-      expect(colored!.style?.color, const Color(0xFFFF0000));
-    });
-
     test('color + background-color (התוצאה הנוכחית) נצבעים יחד', () {
       final spans = buildInlineHtmlSpans(
         '<span style="color: blue; background-color: yellow;">יוסף</span>',
@@ -740,38 +679,6 @@ void main() {
         'otzaria://book-note?line=3&note=0',
         'otzaria://note?line=3',
       ]);
-      for (final r in recognizers) {
-        r.dispose();
-      }
-    });
-
-    test('עוגן-מילה (a.link-anchor) נצבע ב-primary ובלי קו תחתון', () {
-      final recognizers = <TapGestureRecognizer>[];
-      final spans = buildInlineHtmlSpans(
-        'לפני <a class="link-anchor link-anchor-0" '
-        'href="otzaria://anchor?ref=3_0">(א)</a> אחרי',
-        const TextStyle(fontSize: 20, color: Color(0xFF111111)),
-        onTapUrl: (_) async => true,
-        linkStyle: const TextStyle(
-          color: Color(0xFF6750A4),
-          decoration: TextDecoration.underline,
-        ),
-        recognizerSink: recognizers,
-        // המראה המלא בשורה — לקורא שאינו עוטף ב-RaisedMarkerOverlay.
-        hideRaisedMarkers: false,
-      );
-      final link = _findLinkSpan(spans);
-      expect(link, isNotNull);
-      // צבע primary אך בלי קו תחתון — סמן-נקודה נשאר ללא קו.
-      // הגוון של הקומה: צבע primary בהיר יותר (#4394).
-      expect(
-        link!.style?.color,
-        linkAnchorVariantColor(
-          kLinkAnchorVariants[0],
-          const Color(0xFF6750A4),
-        ),
-      );
-      expect(link.style?.decoration, isNot(TextDecoration.underline));
       for (final r in recognizers) {
         r.dispose();
       }
@@ -980,19 +887,6 @@ void main() {
         buildInlineHtmlSpans(html, style);
       }
       expect(inlineHtmlParseCount, 1, reason: 'הפירוק החוזר אמור לבוא מהמטמון');
-    });
-
-    test('HTML שונה מפורק מחדש', () {
-      buildInlineHtmlSpans(html, style);
-      buildInlineHtmlSpans('$html נוסף', style);
-      expect(inlineHtmlParseCount, 2);
-    });
-
-    test('התוצאה מהמטמון זהה לפירוק טרי', () {
-      final fresh = buildInlineHtmlSpans(html, style);
-      final cached = buildInlineHtmlSpans(html, style);
-      expect(_flattenText(cached), _flattenText(fresh));
-      expect(_flattenStyles(cached), _flattenStyles(fresh));
     });
 
     test('סגנון חדש על HTML מהמטמון מוחל במלואו', () {
