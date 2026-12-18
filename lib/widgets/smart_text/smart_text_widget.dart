@@ -15,6 +15,7 @@ import 'package:otzaria/theme/search_highlight_css.dart';
 import 'package:otzaria/utils/file/markdown_to_otzaria.dart';
 import 'package:otzaria/utils/text/html_link_handler.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
+import 'package:otzaria/widgets/smart_text/body_italic.dart';
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_text.dart';
@@ -211,6 +212,9 @@ class SmartTextWidget extends StatelessWidget {
       processedHtml = rendering.html;
       frameRanges = rendering.ranges;
     }
+    // נטוי בגוף הספר מסומן לפי היקפו — בתצוגה בלבד, אחרי סנכרון התוכן
+    // לתוספים: העתקה, הערות ועורך התיקונים מקבלים את ה-HTML בלי הסימון.
+    processedHtml = markBodyItalic(processedHtml);
     // צבעי ההדגשה נפתרים לפני חילוץ הסימונים המורמים, כדי שהדגשה בתוך
     // sup תצויר גם בשכבה המורמת.
     late final colorScheme = Theme.of(context).colorScheme;
@@ -312,6 +316,13 @@ class SmartTextWidget extends StatelessWidget {
         '#${(color.toARGB32() & 0x00FFFFFF).toRadixString(16).padLeft(6, '0')}';
     final anchorLinkColorCss = toCssHex(linkColor);
     final headingColorCss = toCssHex(colorScheme.onSurfaceVariant);
+    // גווני הנטוי נגזרים מצבע הטקסט, ולכן מתאימים למצב בהיר ולמצב כהה.
+    final italicPalette = BodyItalicPalette.fromInk(
+      DefaultTextStyle.of(context).style.color ?? colorScheme.onSurface,
+    );
+    String cssColor(Color color) =>
+        'rgba(${(color.r * 255).round()}, ${(color.g * 255).round()}, '
+        '${(color.b * 255).round()}, ${color.a.toStringAsFixed(3)})';
     final markdownSurfaceCss = toCssHex(colorScheme.surfaceContainerHighest);
     final markdownBorderCss = toCssHex(colorScheme.outlineVariant);
     final hasMarkdownBlock = processedHtml.contains(kMarkdownBlockClass);
@@ -341,6 +352,7 @@ class SmartTextWidget extends StatelessWidget {
               colorScheme.surfaceContainerHighest,
               colorScheme.outlineVariant,
               colorScheme.onSurfaceVariant,
+              italicPalette,
               onAnchorHover != null,
               onOpenBook != null,
               settings.justifyText,
@@ -382,6 +394,13 @@ class SmartTextWidget extends StatelessWidget {
                 headingColorCss: headingColorCss,
               );
               if (elementCss != null) return elementCss;
+              final italicCss = bodyItalicCss(
+                element.classes,
+                wordColorCss: cssColor(italicPalette.word),
+                paragraphColorCss: cssColor(italicPalette.paragraph),
+                ruleColorCss: cssColor(italicPalette.rule),
+              );
+              if (italicCss != null) return italicCss;
               final headingCss = smartTextHeadingCss(
                 element.localName,
                 fontFamily,

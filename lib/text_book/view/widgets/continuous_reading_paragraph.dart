@@ -13,6 +13,7 @@ import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_renderer.dart';
 import 'package:otzaria/plugins/view/plugin_highlight_frame_overlay.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
+import 'package:otzaria/widgets/smart_text/body_italic.dart';
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart'
     show parseCssColor;
@@ -643,7 +644,7 @@ TextStyle _styleForElement(
     style = style.copyWith(fontSize: inlineFontSize);
   }
   // sup חשוף (למשל מייבוא Word) מוקטן כמו ב-fwfh, בלי נטייה; סמני ההערות
-  // מוקטנים ונוטים לפי ה-CSS שהוגדר להם ב-SmartTextWidget.
+  // מוקטנים לפי ה-CSS שהוגדר להם ב-SmartTextWidget.
   // `processText` ממיר כל sup לא-מספרי ל-span (ראו raised_markers.dart), ולכן
   // בפועל מגיע לכאן `raised-sup`; תג sup חשוף נשאר נתמך לקלט שלא עבר עיבוד.
   if (localName == 'sup' || classes.contains(kRaisedSupClass)) {
@@ -666,7 +667,6 @@ TextStyle _styleForElement(
       classes.contains('book-note-marker')) {
     style = style.copyWith(
       fontSize: (style.fontSize ?? 18) * kFootnoteMarkerScale,
-      fontStyle: FontStyle.italic,
     );
     // גם סימון ההערה הלחיץ שקוף — RaisedMarkerOverlay מצייר אותו מורם
     // ומפנה אליו לחיצות; ה-recognizer נשאר על הספאן שבשורה.
@@ -695,7 +695,11 @@ TextStyle _styleForElement(
       );
     }
   }
-  if (localName == 'i' ||
+  // נטוי בגוף הספר מסומן לפי היקפו (body_italic.dart), ומוצג בלי נטייה.
+  final bodyItalic = bodyItalicTextStyle(classes, style);
+  if (bodyItalic != null) {
+    style = bodyItalic;
+  } else if (localName == 'i' ||
       localName == 'em' ||
       _italicRe.hasMatch(inlineStyle)) {
     style = style.copyWith(fontStyle: FontStyle.italic);

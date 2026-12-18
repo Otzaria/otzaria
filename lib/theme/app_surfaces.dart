@@ -26,6 +26,19 @@ class AppSurfaces {
       ? (cs.isDark ? const Color(0xFFA0A0A0) : const Color(0xFF5E5E5E))
       : cs.primary;
 
+  /// נטוי בגוף הספר (`body_italic.dart`): גוון מילה, נוטה מעט לכחול-דיו עמום.
+  /// נגזר מצבע הטקסט, ולכן מתאים למצב בהיר ולמצב כהה.
+  static Color readerItalicWord(Color ink) =>
+      Color.lerp(ink, const Color(0xFF2F5D8A), 0.35)!;
+
+  /// נטוי בגוף הספר: דיו בהיר יותר לפסקה.
+  static Color readerItalicParagraph(Color ink) =>
+      ink.withValues(alpha: ink.a * 0.68);
+
+  /// נטוי בגוף הספר: הקו הדק שמתחת למשפט.
+  static Color readerItalicRule(Color ink) =>
+      ink.withValues(alpha: ink.a * 0.32);
+
   /// רקע מסכי לוח — הגדרות, ספריה, כלים וכל מסך משני
   static Color panelBackground(BuildContext context) =>
       _s(context).panelBackground;

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/utils/text/html_link_handler.dart';
 import 'package:otzaria/widgets/misc/inline_link_targets.dart';
+import 'package:otzaria/widgets/smart_text/body_italic.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart';
 import 'package:otzaria/widgets/smart_text/long_line_chunks.dart';
 import 'package:otzaria/widgets/smart_text/selection_fill_text.dart';
@@ -127,10 +128,16 @@ class _InlineHtmlTextState extends State<InlineHtmlText> {
     if (staticSpan != null) return staticSpan;
     _ensureRecognizers();
     final hover = widget.onAnchorHover != null;
+    final italicPalette = BodyItalicPalette.fromInk(
+      widget.style.color ??
+          DefaultTextStyle.of(context).style.color ??
+          Theme.of(context).colorScheme.onSurface,
+    );
     final key = (
       document,
       widget.linkColor,
       widget.primaryColor,
+      italicPalette,
       hover,
       _recognizers,
     );
@@ -140,6 +147,9 @@ class _InlineHtmlTextState extends State<InlineHtmlText> {
     Color? colorOf(InlineColorRole? role) => switch (role) {
       InlineColorRole.readerLink => widget.linkColor,
       InlineColorRole.primary => widget.primaryColor,
+      InlineColorRole.italicWord => italicPalette.word,
+      InlineColorRole.italicParagraph => italicPalette.paragraph,
+      InlineColorRole.italicRule => italicPalette.rule,
       null => null,
     };
 

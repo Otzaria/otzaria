@@ -27,6 +27,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import 'package:html/dom.dart' as dom;
 import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
 import 'package:otzaria/theme/app_fonts.dart';
+import 'package:otzaria/widgets/smart_text/body_italic.dart';
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_tokenizer.dart';
 import 'package:otzaria/widgets/smart_text/line_direction.dart';
@@ -40,6 +41,12 @@ enum InlineColorRole {
 
   /// ברירת המחדל של fwfh ל-`<a href>` (`colorScheme.primary`).
   primary,
+
+  /// גווני הנטוי בגוף הספר ([BodyItalicPalette]): מילה, פסקה, והקו שמתחת
+  /// למשפט.
+  italicWord,
+  italicParagraph,
+  italicRule,
 }
 
 /// רצף טקסט בסגנון אחד. [style] הוא ההפרש מסגנון השורה; צבע שתלוי בערכת
@@ -393,6 +400,9 @@ class _Str {
 /// סימן מוסכם בערכי CSS של [smartTextElementCss] לצבע שתלוי בערכת הנושא.
 const String _kLinkColorToken = 'otzaria-reader-link';
 const String _kHeadingColorToken = 'otzaria-section-heading';
+const String _kItalicWordToken = 'otzaria-italic-word';
+const String _kItalicParagraphToken = 'otzaria-italic-paragraph';
+const String _kItalicRuleToken = 'otzaria-italic-rule';
 
 class _Unsupported implements Exception {
   const _Unsupported();
@@ -607,14 +617,21 @@ class _InlineBuilder {
     final key = (element.localName, element.className, hasHref);
     final cached = _customCache[key];
     if (cached != null) return cached;
-    final map = smartTextElementCss(
-      element.localName,
-      element.classes,
-      hasHref: hasHref,
-      fontFamily: null,
-      linkColorCss: _kLinkColorToken,
-      headingColorCss: _kHeadingColorToken,
-    );
+    final map =
+        smartTextElementCss(
+          element.localName,
+          element.classes,
+          hasHref: hasHref,
+          fontFamily: null,
+          linkColorCss: _kLinkColorToken,
+          headingColorCss: _kHeadingColorToken,
+        ) ??
+        bodyItalicCss(
+          element.classes,
+          wordColorCss: _kItalicWordToken,
+          paragraphColorCss: _kItalicParagraphToken,
+          ruleColorCss: _kItalicRuleToken,
+        );
     final declarations = map == null || map.isEmpty
         ? const <css.Declaration>[]
         : _declarations(
@@ -962,6 +979,11 @@ class _InlineBuilder {
         _kLinkColorToken => const _CssColor.role(InlineColorRole.readerLink),
         // צבע כותרת הקטע שייך ל-h3 בלבד, שאינו נתמך כאן.
         _kHeadingColorToken => throw const _Unsupported(),
+        _kItalicWordToken => const _CssColor.role(InlineColorRole.italicWord),
+        _kItalicParagraphToken => const _CssColor.role(
+          InlineColorRole.italicParagraph,
+        ),
+        _kItalicRuleToken => const _CssColor.role(InlineColorRole.italicRule),
         _ => null,
       };
     }
