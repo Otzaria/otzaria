@@ -1149,10 +1149,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     try {
       repository = await TalmudDafRepository.acquire(widget.dbPath);
     } on Exception catch (error) {
-      // בזמן עדכון הספרייה התצוגה ממתינה לסיומו, ולא עוברת לטקסט.
-      if (error is! TalmudDafLibraryUpdatingException &&
-          (error is TalmudDafMissingDataException ||
-              error is TalmudDafInvalidDataException) &&
+      if (error is TalmudDafInvalidDataException &&
           _fallBackToText(widget.textIndex)) {
         return null;
       }
@@ -1188,7 +1185,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       } while (!_disposed && mounted && epoch != lines?.navigationEpoch.value);
     }
     if (location == null) {
-      _fallBackToText(widget.textIndex);
+      if (identical(_held, repository)) {
+        _held = null;
+        if (repository.sourceIndex.openingsOf(widget.book).isNotEmpty) {
+          _fallBackToText(widget.textIndex);
+        }
+        await repository.release();
+      }
       return null;
     }
     if (!_disposed && mounted) {
@@ -1257,12 +1260,12 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     super.dispose();
   }
 
-  /// נתונים חסרים הם מצב זמני, ולכן החזרה לטקסט אינה נשמרת כהעדפת הספר.
-  void _backToText({bool remember = true}) {
+  /// החזרה ממסך ריק אינה משנה את העדפת התצוגה של הספר.
+  void _backToText() {
     final tab = widget.tab;
     final state = tab?.bloc.state;
     if (tab != null && state is TextBookLoaded) {
-      tab.switchFixedPageView(state, fixed: false, remember: remember);
+      tab.switchFixedPageView(state, fixed: false, remember: false);
     }
   }
 
@@ -1275,9 +1278,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           return const FixedPageLoading();
         }
         final back = widget.tab == null ? null : _backToText;
-        final backForNow = widget.tab == null
-            ? null
-            : () => _backToText(remember: false);
         final error = snapshot.error;
         if (error is TalmudDafLibraryUpdatingException) {
           return const OtzariaEmptyState(
@@ -1288,7 +1288,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         if (error is TalmudDafMissingDataException) {
           return FixedPageUnavailable(
             title: FixedPageUnavailable.missingDataTitle,
-            onBackToText: backForNow,
+            onBackToText: back,
             offerLibraryUpdate: true,
           );
         }
@@ -1320,7 +1320,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           settingsKey: widget.settingsKey,
           commands: _commands,
           onPrint: widget.tab == null ? null : (job) => _print(job, location),
-          onBackToText: backForNow,
+          onBackToText: back,
           copyText: (selection) async =>
               (await _copyText(selection, location)).text,
           onToggleCommentary: widget.tab == null ? null : _toggleCommentary,

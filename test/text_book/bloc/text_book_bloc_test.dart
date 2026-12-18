@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bloc/bloc.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -12,12 +13,14 @@ import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/search/in_book_search_preferences.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show SearchScope, WordMatchMode;
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
+import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -126,9 +129,11 @@ void main() {
       },
     );
 
-    test(
-      'leaving fixed page without remember keeps the saved preference',
-      () async {
+    testWidgets(
+      'missing page data offers a temporary exit without changing preferences',
+      (tester) async {
+        final dir = Directory.systemTemp.createTempSync('missing-fixed-page');
+        addTearDown(() => dir.deleteSync(recursive: true));
         final book = TextBook(
           title: 'שבת',
           categoryPath: 'תלמוד בבלי/סדר מועד',
@@ -137,28 +142,53 @@ void main() {
           repository: _FakeTextBookRepository(),
           initialState: TextBookInitial.named(book, 10, false, const []),
         );
-        addTearDown(bloc.close);
-        final loaded = bloc.stream.firstWhere((s) => s is TextBookLoaded);
-        bloc.add(
-          const LoadContent(
-            fontSize: 20,
-            showSplitView: false,
-            removeNikud: false,
-            loadCommentators: false,
-          ),
-        );
+        final tab = TextBookTab(book: book, index: 10, blocOverride: bloc);
+        addTearDown(tab.dispose);
         bloc.emit(
-          (await loaded as TextBookLoaded).copyWith(showFixedPageView: true),
+          TextBookLoaded.initial(
+            book: book,
+            index: 10,
+            showLeftPane: false,
+            splitView: false,
+          ).copyWith(showFixedPageView: true),
         );
         await FixedPagePreferences.save(book, true);
-        addTearDown(() => FixedPagePreferences.save(book, false));
-        final left = bloc.stream.firstWhere(
-          (s) => s is TextBookLoaded && !s.showFixedPageView,
+        await PageShapeSettingsManager.saveViewModePreference(book.title, true);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: BlocBuilder<TextBookBloc, TextBookState>(
+                bloc: bloc,
+                builder: (context, state) =>
+                    state is TextBookLoaded && state.showFixedPageView
+                    ? TalmudDafBookView(
+                        dbPath: '${dir.path}/missing.db',
+                        book: book,
+                        textIndex: 10,
+                        lineCount: state.content.length,
+                        tab: tab,
+                      )
+                    : const SizedBox(),
+              ),
+            ),
+          ),
         );
-        bloc.add(const ToggleFixedPageView(false, remember: false));
-        await left;
-        await Future<void>.delayed(Duration.zero);
+        final back = find.text('חזרה לטקסט');
+        for (var i = 0; i < 10 && back.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          );
+          await tester.pump();
+        }
+        expect(find.text('נתוני צורת הדף אינם מותקנים'), findsOneWidget);
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        expect((bloc.state as TextBookLoaded).showFixedPageView, isFalse);
         expect(FixedPagePreferences.get(book), isTrue);
+        expect(
+          PageShapeSettingsManager.getViewModePreference(book.title),
+          isTrue,
+        );
       },
     );
 

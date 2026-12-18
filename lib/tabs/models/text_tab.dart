@@ -149,7 +149,8 @@ class TextBookTab extends OpenedTab {
     }
     final page = pageShape ?? state.showPageShapeView;
     if (!fixed &&
-        (state.showFixedPageView || page != state.showPageShapeView)) {
+        ((remember && state.showFixedPageView) ||
+            page != state.showPageShapeView)) {
       bloc.add(TogglePageShapeView(page));
     }
   }
