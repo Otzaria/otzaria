@@ -16,6 +16,7 @@ import 'package:otzaria/tabs/view/pane_drop_target.dart';
 import 'package:otzaria/theme/app_shadows.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
+import 'package:otzaria/widgets/misc/escape_layers.dart';
 
 /// עובי קו החיווי שמסמן היכן הכרטיסיה הנגררת תיכנס.
 const double _kInsertLineWidth = 3;
@@ -108,6 +109,9 @@ class ReadingTabStrip extends StatefulWidget {
   /// בוחר את הכרטיסיה כשגרירה קצרה הסתיימה במקומה.
   final ValueChanged<OpenedTab>? onShortDropInPlace;
 
+  /// מחוות עכבר שזכתה בזירה והסתיימה לפני סף הגרירה.
+  final VoidCallback? onShortMouseGesture;
+
   /// עובר לכרטיסיה בלחיצה על החלונית הממוזערת שלה (issue #7246). בלעדיו
   /// החלונית שקופה לעכבר ונסגרת כשהעכבר יוצא מהכרטיסיה.
   final ValueChanged<OpenedTab>? onPreviewActivate;
@@ -161,6 +165,7 @@ class ReadingTabStrip extends StatefulWidget {
     required this.stripColor,
     this.allowsShortDropSelection,
     this.onShortDropInPlace,
+    this.onShortMouseGesture,
     this.onPreviewActivate,
     this.acceptsExternal,
     this.onExternalDrop,
@@ -195,7 +200,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
   final ValueNotifier<_InStripDrag?> _inStrip = ValueNotifier(null);
 
   final ScrollController _scrollController = ScrollController();
-  final _TouchTabDragSession _touchDrag = _TouchTabDragSession();
+  final _TabDragSession _touchDrag = _TabDragSession();
   ({int pointer, Offset origin, OpenedTab tab})? _tabClick;
 
   /// גלילת הקצה: הכיוון (1- למעלה/להתחלה, 1 למטה/לסוף), השעון שמניע אותה,
@@ -541,6 +546,14 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     if (_tabClick?.pointer == pointer) _tabClick = null;
   }
 
+  void _handleShortMouseGesture(int pointer) {
+    widget.onShortMouseGesture?.call();
+    final press = _tabClick;
+    if (press != null && press.pointer == pointer) {
+      widget.onShortDropInPlace?.call(press.tab);
+    }
+  }
+
   void _completeReorder(OpenedTab tab) {
     final insertIndex = _insertIndex.value;
     _stopAutoScroll();
@@ -654,6 +667,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                         ? (isVertical ? Axis.horizontal : Axis.vertical)
                         : null,
                     stripColor: widget.stripColor,
+                    onShortMouseGesture: _handleShortMouseGesture,
                     inStrip: _inStrip,
                     tearOutBounds: _tearOutBounds,
                     onTearOutChanged: widget.onTearOutChanged,
@@ -781,7 +795,8 @@ class _DraggableTab extends StatefulWidget {
 
   /// כרטיסיה יחידה נגררת רק לפי [ReadingTabStrip.singleTabDraggable].
   final bool draggable;
-  final _TouchTabDragSession touchDrag;
+  final _TabDragSession touchDrag;
+  final ValueChanged<int> onShortMouseGesture;
   final Axis? touchDragAffinity;
 
   /// רקע הרצועה — ראו [ReadingTabStrip.stripColor].
@@ -819,6 +834,7 @@ class _DraggableTab extends StatefulWidget {
     required this.requireLongPress,
     required this.draggable,
     required this.touchDrag,
+    required this.onShortMouseGesture,
     required this.touchDragAffinity,
     required this.stripColor,
     required this.inStrip,
@@ -881,14 +897,11 @@ class _DraggableTabState extends State<_DraggableTab> {
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_cancelOnEscape);
+    EscapeLayers.remove(_cancelOnEscape);
     _setContentImage(null);
     _contentImage.dispose();
     super.dispose();
   }
-
-  /// המצביע שבו מתבצעת הגרירה, לביטולה מבחוץ. ראו [_cancelDrag].
-  int? _pointer;
 
   /// המצביע בוטל (אובדן לכידה, Esc או מסירה ל-Windows) — הגרירה חוזרת
   /// למקומה ואינה שחרור מחוץ לרצועה.
@@ -896,13 +909,13 @@ class _DraggableTabState extends State<_DraggableTab> {
 
   /// Esc בזמן גרירה מבטל אותה, כמו בכרום. רק בזמן גרירה: בלעדיה המקש לא
   /// נבלע.
-  bool _cancelOnEscape(KeyEvent event) {
+  KeyEventResult _cancelOnEscape(KeyEvent event) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape) {
-      return false;
+      return KeyEventResult.ignored;
     }
     _cancelDrag();
-    return true;
+    return KeyEventResult.handled;
   }
 
   /// מבטל את הגרירה של Flutter מבלי שהמשתמש שחרר את הכפתור.
@@ -914,9 +927,7 @@ class _DraggableTabState extends State<_DraggableTab> {
   /// ה-cancel מגיע לזירת המחוות ולכן מסתיים דרך `onDraggableCanceled`,
   /// כמו כל גרירה שהתפספסה — אותו מסלול סיום בדיוק.
   void _cancelDrag() {
-    final pointer = widget.requireLongPress
-        ? widget.touchDrag.recognizer?._pointer
-        : _pointer;
+    final pointer = widget.touchDrag.pointer;
     if (pointer == null) return;
     GestureBinding.instance.cancelPointer(pointer);
   }
@@ -936,19 +947,22 @@ class _DraggableTabState extends State<_DraggableTab> {
   void _handleDragFinished() {
     if (!_dragging) return;
     _dragging = false;
-    HardwareKeyboard.instance.removeHandler(_cancelOnEscape);
+    EscapeLayers.remove(_cancelOnEscape);
     if (mounted && !_previewPending) _setContentImage(null);
     widget.onDragFinished(_dragGeneration);
   }
 
   void _handleDragStarted() {
     _dragging = true;
-    HardwareKeyboard.instance.addHandler(_cancelOnEscape);
+    _pointerCanceled = false;
+    EscapeLayers.add(_cancelOnEscape);
     _setContentImage(null);
     // ⚠️ מודיעים **מיד**, ובלי להמתין לצילום: התצוגה הנייטיבית מתחילה עם
     // שרטוט GDI כדי שלא יהיה רגע ריק, והתמונה מגיעה בקריאה שנייה.
     final generation = _dragGeneration = Object();
-    widget.onDragStarted?.call(_cancelDrag, generation);
+    widget.onDragStarted?.call(() {
+      if (_dragging && generation == _dragGeneration) _cancelDrag();
+    }, generation);
     _previewPending = true;
     unawaited(_finishPreview(generation));
   }
@@ -1127,6 +1141,8 @@ class _DraggableTabState extends State<_DraggableTab> {
     } else {
       draggable = _ScrollAwareDraggable(
         affinity: widget.touchDragAffinity,
+        session: widget.touchDrag,
+        onShortMouseGesture: widget.onShortMouseGesture,
         startGatedDrag: _startGatedDrag,
         data: widget.tab,
         dragAnchorStrategy: pointerDragAnchorStrategy,
@@ -1145,22 +1161,20 @@ class _DraggableTabState extends State<_DraggableTab> {
     }
 
     return Listener(
-      onPointerDown: (event) {
-        _pointer = event.pointer;
-        _pointerCanceled = false;
-        widget.onPointerDown?.call(widget.tab, event);
-      },
+      onPointerDown: (event) => widget.onPointerDown?.call(widget.tab, event),
       // ה-Listener מקבל את הביטול לפני זירת המחוות, ולכן לפני סיום הגרירה.
       onPointerCancel: (event) {
-        if (event.pointer == _pointer) _pointerCanceled = true;
+        if (event.pointer == widget.touchDrag.pointer) {
+          _pointerCanceled = true;
+        }
       },
       child: draggable,
     );
   }
 }
 
-class _TouchTabDragSession {
-  _TouchTabRecognizer? recognizer;
+class _TabDragSession {
+  int? pointer;
 }
 
 class _TouchTabDraggable extends LongPressDraggable<OpenedTab> {
@@ -1178,7 +1192,7 @@ class _TouchTabDraggable extends LongPressDraggable<OpenedTab> {
     required super.onDraggableCanceled,
   });
 
-  final _TouchTabDragSession session;
+  final _TabDragSession session;
   final Drag? Function(GestureMultiDragStartCallback start, Offset position)
   startGatedDrag;
   final ValueChanged<Offset> onMenu;
@@ -1213,22 +1227,28 @@ class _TouchTabDraggable extends LongPressDraggable<OpenedTab> {
   }
 }
 
-/// מאפשר למצביע אחד בכל הרצועה להמתין ללחיצה ארוכה או לגרור.
-class _TouchTabRecognizer extends DelayedMultiDragGestureRecognizer {
+class _TouchTabRecognizer extends DelayedMultiDragGestureRecognizer
+    with _SingleTabDragPointer {
   _TouchTabRecognizer(this.session);
 
-  final _TouchTabDragSession session;
-  int? _pointer;
+  @override
+  final _TabDragSession session;
   PointerDeviceKind get pointerKind => getKindForPointer(_pointer!);
+}
+
+/// לכל רצועה מצביע אחד, גם כשמשלבים עכבר ומגע.
+mixin _SingleTabDragPointer on MultiDragGestureRecognizer {
+  _TabDragSession get session;
+  int? _pointer;
 
   @override
   bool isPointerAllowed(PointerDownEvent event) =>
-      session.recognizer == null && super.isPointerAllowed(event);
+      session.pointer == null && super.isPointerAllowed(event);
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
     _pointer = event.pointer;
-    session.recognizer = this;
+    session.pointer = event.pointer;
     GestureBinding.instance.pointerRouter.addRoute(event.pointer, _endPointer);
     super.addAllowedPointer(event);
   }
@@ -1244,7 +1264,7 @@ class _TouchTabRecognizer extends DelayedMultiDragGestureRecognizer {
     if (pointer == null) return;
     GestureBinding.instance.pointerRouter.removeRoute(pointer, _endPointer);
     _pointer = null;
-    session.recognizer = null;
+    session.pointer = null;
   }
 
   @override
@@ -1310,6 +1330,8 @@ class _HeldTabPress extends Drag {
 class _ScrollAwareDraggable extends Draggable<OpenedTab> {
   const _ScrollAwareDraggable({
     super.affinity,
+    required this.session,
+    required this.onShortMouseGesture,
     required this.startGatedDrag,
     required super.child,
     required super.feedback,
@@ -1324,13 +1346,17 @@ class _ScrollAwareDraggable extends Draggable<OpenedTab> {
   final Drag? Function(GestureMultiDragStartCallback start, Offset position)
   startGatedDrag;
 
+  final _TabDragSession session;
+  final ValueChanged<int> onShortMouseGesture;
+
   @override
   MultiDragGestureRecognizer createRecognizer(
     GestureMultiDragStartCallback onStart,
   ) {
     Drag? gated(Offset position) => startGatedDrag(onStart, position);
 
-    return _TabDragRecognizer(affinity)..onStart = gated;
+    return _TabDragRecognizer(affinity, session, onShortMouseGesture)
+      ..onStart = gated;
   }
 }
 
@@ -1428,15 +1454,19 @@ class _TearOutGate extends Drag {
 }
 
 /// עכבר: סף התחלה של כרום. מגע ברצועה נגללת: לפי ציר הגלילה.
-class _TabDragRecognizer extends ImmediateMultiDragGestureRecognizer {
-  _TabDragRecognizer(this.axis);
+class _TabDragRecognizer extends ImmediateMultiDragGestureRecognizer
+    with _SingleTabDragPointer {
+  _TabDragRecognizer(this.axis, this.session, this.onShortMouseGesture);
 
   final Axis? axis;
+  @override
+  final _TabDragSession session;
+  final ValueChanged<int> onShortMouseGesture;
 
   @override
   MultiDragPointerState createNewPointerState(PointerDownEvent event) {
     if (event.kind == PointerDeviceKind.mouse) {
-      return _MousePointerState(event, gestureSettings);
+      return _MousePointerState(event, gestureSettings, onShortMouseGesture);
     }
     final axis = this.axis;
     if (axis == null ||
@@ -1454,22 +1484,20 @@ class _TabDragRecognizer extends ImmediateMultiDragGestureRecognizer {
   }
 }
 
-/// זוכה בזירה בתזוזה הראשונה, כמו עד היום — אחרת גרירת החלון שעוטפת את
-/// הרצועה הייתה זוכה בה — אבל הגרירה מתחילה רק אחרי
-/// [_kMouseDragStartDistance], ועד אז דבר אינו זז על המסך.
-///
-/// ⚠️ שחרור לפני הסף עדיין מתחיל גרירה ומסיים אותה באותו אירוע: לחיצה
-/// שזזה מעט נבחרת דרך השחרור במקום (`onShortDropInPlace`), ולחיצה כזו על
-/// כפתור בכרטיסיה אינה בוחרת אותה — בדיוק כמו עד היום.
+/// זוכה מוקדם כדי לחסום את גרירת החלון, אך מתחיל לגרור רק אחרי הסף.
 class _MousePointerState extends MultiDragPointerState {
-  _MousePointerState(PointerDownEvent event, DeviceGestureSettings? settings)
-    : _pointer = event.pointer,
+  _MousePointerState(
+    PointerDownEvent event,
+    DeviceGestureSettings? settings,
+    this._onShortMouseGesture,
+  ) : _pointer = event.pointer,
       super(event.position, event.kind, settings) {
     // נרשם לפני המזהה עצמו, ולכן מקבל את השחרור לפניו.
     GestureBinding.instance.pointerRouter.addRoute(_pointer, _beforeRelease);
   }
 
   final int _pointer;
+  final ValueChanged<int> _onShortMouseGesture;
   GestureMultiDragStartCallback? _starter;
 
   @override
@@ -1490,7 +1518,9 @@ class _MousePointerState extends MultiDragPointerState {
   }
 
   void _beforeRelease(PointerEvent event) {
-    if (event is PointerUpEvent && _starter != null) _start();
+    if (event is PointerUpEvent && _starter != null) {
+      _onShortMouseGesture(_pointer);
+    }
   }
 
   void _start() {

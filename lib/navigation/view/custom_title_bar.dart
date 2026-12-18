@@ -744,7 +744,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       ],
       // גרירה אינה בוחרת כרטיסיה: התצוגה נשארת על הספר שהמשתמש קורא, גם
       // כשהכרטיסיה הנגררת עוברת מעל כרטיסיות אחרות (#7690).
-      onDragStarted: () => _pendingTabSelection = null,
+      onTabGestureClaimed: () => _pendingTabSelection = null,
       // סימון שטח הטאב ל-hit-test, כדי שה-double-tap-to-maximize שבמסגרת
       // ידלג עליו (ראה _EmptyAreaDoubleTapRecognizer).
       // הריחוף משנה רק את הכרטיסיה ואת המפריד של השכנה שאחריה, ולכן רק הן
@@ -1864,8 +1864,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     return Listener(
       onPointerUp: (event) {
         if (_closePressPosition != null) _closePressPosition = event.position;
-        // הרצועה מתחילה גרירה שזזה פחות מסף הגרירה רק בשחרור, אחרי
-        // ה-Listener הזה, ואז onDragStarted מבטל את הבחירה כאן (#7690).
+        // הרצועה משלימה בחירה אחרי ה-Listener כשמחוות העכבר זכתה בזירה.
         scheduleMicrotask(() {
           final pending = _pendingTabSelection;
           _pendingTabSelection = null;

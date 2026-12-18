@@ -78,7 +78,7 @@ ReadingTabStrip buildTabsReadingTabStrip(
   required CrossWindowTabDrag crossWindowDrag,
   required List<double> widths,
   required Widget Function(OpenedTab tab, int index, double extent) tabBuilder,
-  VoidCallback? onDragStarted,
+  VoidCallback? onTabGestureClaimed,
   Axis axis = Axis.horizontal,
   bool scrollable = false,
   double? crossExtent,
@@ -118,6 +118,7 @@ ReadingTabStrip buildTabsReadingTabStrip(
         !HardwareKeyboard.instance.isShiftPressed &&
         !hitTestTabAction(event),
     onShortDropInPlace: activateTab,
+    onShortMouseGesture: onTabGestureClaimed,
     // בעמודה הצדדית החלונית מכסה את הכרטיסיות שמתחת, ולכן שם היא נשארת
     // שקופה לעכבר כדי לא לחסום את המעבר אליהן.
     onPreviewActivate: axis == Axis.horizontal ? activateTab : null,
@@ -129,7 +130,7 @@ ReadingTabStrip buildTabsReadingTabStrip(
       DetachPane(tab, insertIndex: insertIndex),
     ),
     onDragStarted: (draggedTab, cancelDrag, session) {
-      onDragStarted?.call();
+      onTabGestureClaimed?.call();
       crossWindowDrag.begin(
         draggedTab,
         DragPreviewColors.of(context),
