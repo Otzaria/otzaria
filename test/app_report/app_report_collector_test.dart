@@ -812,6 +812,7 @@ void main() {
         String highlightText = '',
         int? permanentHighlightLine,
         bool showFixedPageView = false,
+        List<bool>? loadedLineFlags,
       }) {
         final book = TextBook(title: 'ספר הבדיקה', source: source);
         return TextBookTab(
@@ -837,6 +838,7 @@ void main() {
               selectedIndex: 0,
               continuousReadingMode: true,
               showFixedPageView: showFixedPageView,
+              loadedLineFlags: loadedLineFlags,
               highlightText: highlightText,
               permanentHighlightLine: permanentHighlightLine,
               searchText: searchText,
@@ -996,6 +998,20 @@ void main() {
         addTearDown(tab.dispose);
         final reader = (contextOf(tab)['readers'] as List).single as Map;
         expect(reader['view'], 'fixedPage');
+      });
+
+      test('partiallyLoaded: רק כשיש שורה שלא נטענה (#7630)', () {
+        bool partiallyLoaded(List<bool>? flags) {
+          final tab = loadedTab(searchText: '', loadedLineFlags: flags);
+          addTearDown(tab.dispose);
+          final reader = (contextOf(tab)['readers'] as List).single as Map;
+          return reader['partiallyLoaded'] as bool;
+        }
+
+        expect(partiallyLoaded(null), isFalse);
+        // אחרי טעינה מלאה הרשימה נשארת, וכל השורות מסומנות כטעונות.
+        expect(partiallyLoaded(const [true, true, true]), isFalse);
+        expect(partiallyLoaded(const [true, false, true]), isTrue);
       });
 
       test('כרטיסייה שאינה קורא: אין מפתח readers', () {
