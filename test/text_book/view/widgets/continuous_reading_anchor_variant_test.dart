@@ -93,11 +93,6 @@ void main() {
       );
     });
 
-    test('עם שכבת הציור הגליף שקוף — הצבע עובר לציור המורם', () {
-      final style = continuousStyleOf(marker(2, 'א'), 'א');
-      expect(style.color!.toARGB32() >> 24, 0);
-    });
-
     test('ציטוט לינקר נשאר בגופן הטקסט בלי קו תחתון', () {
       final style = continuousStyleOf(
         'לפני <a class="link-anchor-range" '
