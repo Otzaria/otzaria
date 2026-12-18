@@ -22,11 +22,14 @@ class PluginGroupCatalogEntry extends ToolCatalogEntry {
   @override
   bool get isPlugin => !group.isToolsSection;
 
-  /// תיקיית תוספים עוברת לכלים רק כשכל חבריה מאומתים; תיקייה מעורבת או ריקה
-  /// נשארת בתוספים, תחת ההבהרה.
+  /// תיקיית תוספים מוצגת בכלים רק כשכל חבריה מאומתים; תיקייה מעורבת או ריקה
+  /// מוצגת בהרחבות, יחד עם כל חבריה.
   @override
-  bool get isVerified =>
-      members.isNotEmpty && members.every((member) => member.isVerified);
+  ToolsLauncherSection get section =>
+      group.isToolsSection ||
+          (members.isNotEmpty && members.every((member) => member.isVerified))
+      ? ToolsLauncherSection.tools
+      : ToolsLauncherSection.extensions;
 }
 
 /// מציב כל קבוצה במקום החבר הראשון, בלי לשנות סדר או לחשוף פריטים מוסתרים.
@@ -65,13 +68,16 @@ List<ToolCatalogEntry> collapsePluginGroups(
       );
     }
   }
+  final emptyTools = <ToolCatalogEntry>[];
   for (final group in groups) {
     if (emitted.add(group.id)) {
-      result.add(PluginGroupCatalogEntry(group: group, members: const []));
+      final folder = PluginGroupCatalogEntry(group: group, members: const []);
+      (group.isToolsSection ? emptyTools : result).add(folder);
     }
   }
-  // תיקייה מעורבת יושבת במקום חבר מאומת, ולכן חוזרת אל מקטע התוספים.
-  return sortToolEntriesBySection(result);
+  final pluginsStart = result.indexWhere((entry) => entry.isPlugin);
+  result.insertAll(pluginsStart < 0 ? result.length : pluginsStart, emptyTools);
+  return result;
 }
 
 /// מזיז תיקייה יחד עם כל חבריה, כולל אלה שאינם מוצגים כרגע.

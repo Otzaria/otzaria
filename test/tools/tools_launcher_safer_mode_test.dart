@@ -7,9 +7,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
-import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -30,6 +30,7 @@ import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../plugins/services/plugin_trust_token_test_support.dart';
 
 class _FakeSettingsRepository extends Fake implements SettingsRepository {
   @override
@@ -147,8 +148,7 @@ void main() {
     })
   >
   pumpPanel(WidgetTester tester, {List<PluginGroup> groups = const []}) async {
-    // גבוה מספיק כדי שקוביות התוספים, מתחת להבהרה, ייבנו בלי גלילה.
-    tester.view.physicalSize = const Size(1400, 1300);
+    tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -182,15 +182,15 @@ void main() {
               providers: [
                 BlocProvider<SettingsBloc>.value(value: settingsBloc),
                 BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
-                BlocProvider<PluginUpdatesCubit>(
-                  create: (_) => PluginUpdatesCubit(),
-                ),
                 BlocProvider<TabsBloc>.value(value: tabsBloc),
+                BlocProvider<PluginUpdatesCubit>(
+                  create: (_) => allVerifiedUpdatesCubit(),
+                ),
               ],
               child: Scaffold(
                 body: SizedBox(
                   width: 480,
-                  height: 1200,
+                  height: 760,
                   child: ToolsLauncherPanel(
                     showDevTools: false,
                     onClose: () {},

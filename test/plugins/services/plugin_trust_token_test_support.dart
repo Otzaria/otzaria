@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:pinenacl/ed25519.dart' as ed;
@@ -83,4 +85,29 @@ Future<PluginTrustStore> trustStoreWithMarks(
     );
   }
   return store;
+}
+
+/// קוביט שמסמן כל תוסף כמאומת, כדי שבדיקות של מכניקת המשגר יראו את התוספים
+/// במסך "כלים" כמו לפני ההפרדה.
+PluginUpdatesCubit allVerifiedUpdatesCubit() => _AllVerifiedUpdatesCubit();
+
+class _AllVerifiedUpdatesCubit extends PluginUpdatesCubit {
+  _AllVerifiedUpdatesCubit()
+    : super(
+        trustStore: PluginTrustStore(
+          reader: () => null,
+          writer: (_) async {},
+          verifier: inlineTrustVerifier,
+        ),
+      ) {
+    emit(const _AllVerifiedState());
+  }
+}
+
+class _AllVerifiedState extends PluginUpdatesState {
+  const _AllVerifiedState() : super(const {});
+
+  @override
+  PluginTrustMark trustMarkFor(InstalledPlugin plugin) =>
+      PluginTrustMark.verified;
 }

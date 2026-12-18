@@ -7,13 +7,13 @@ void main() {
   group('shouldCloseToolsLauncherOnNavTap', () {
     test('כל שאר פריטי הניווט סוגרים את הפאנל', () {
       final closing = <int>[];
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 7; i++) {
         if (MainWindowScreenState.shouldCloseToolsLauncherOnNavTap(i)) {
           closing.add(i);
         }
       }
-      // ספריה, איתור, עיון, חיפוש, הגדרות — הכול פרט לפריט "כלים".
-      expect(closing, hasLength(5));
+      // ספריה, איתור, עיון, חיפוש, הגדרות — הכול פרט ל"כלים" ול"הרחבות".
+      expect(closing, [0, 1, 2, 3, 6]);
       expect(
         closing.contains(0),
         isTrue,
