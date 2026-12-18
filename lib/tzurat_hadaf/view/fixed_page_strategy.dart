@@ -48,7 +48,7 @@ class _FixedPageHostState extends State<_FixedPageHost> {
           if (snapshot.hasError) {
             return const OtzariaErrorState(title: CommonMessages.loadFailed);
           }
-          if (!snapshot.hasData) return fixedPageLoading;
+          if (!snapshot.hasData) return const FixedPageLoading();
           return KeyedSubtree(
             key: ValueKey((serial, snapshot.data)),
             child: TalmudDafStrategyImpl(dbPath: snapshot.data!)

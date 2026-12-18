@@ -158,10 +158,13 @@ class TogglePageShapeView extends TextBookEvent {
 class ToggleFixedPageView extends TextBookEvent {
   final bool show;
 
-  const ToggleFixedPageView(this.show);
+  /// false: מעבר בלי לשמור העדפה, למשל כשנתוני צורת הדף חסרים זמנית.
+  final bool remember;
+
+  const ToggleFixedPageView(this.show, {this.remember = true});
 
   @override
-  List<Object?> get props => [show];
+  List<Object?> get props => [show, remember];
 }
 
 /// חזרה זמנית לקורא הטקסט בעקבות כשל אימות של צורת הדף.

@@ -55,9 +55,8 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/utils/text/numeral_formats.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 
-/// עמוד של מסכת בצורת הדף בפריסת וילנא, כמו PDF הש"ס: התאמה לרוחב, הגדלה, גרירה,
-/// ודפדוף בחצים, PageUp/PageDown, רווח, Home/End, החלקה ולחצני הקצה.
-/// העמוד הנוכחי ושכניו מוכנים מראש.
+/// עמוד מסכת בצורת הדף כמו PDF הש"ס: התאמה לרוחב, הגדלה, גרירה ודפדוף (חצים,
+/// PageUp/PageDown, רווח, Home/End, החלקה). העמוד ושכניו מוכנים מראש.
 class TalmudDafView extends StatelessWidget {
   const TalmudDafView({
     super.key,
@@ -166,7 +165,7 @@ class TalmudDafView extends StatelessWidget {
               b is TalmudDafReady &&
               (a.source != b.source || a.pages != b.pages)),
       builder: (context, state) => switch (state) {
-        TalmudDafLoading() => fixedPageLoading,
+        TalmudDafLoading() => const FixedPageLoading(),
         TalmudDafUpdating() => const OtzariaEmptyState(
           icon: FluentIcons.arrow_sync_24_regular,
           title: kFixedPageLibraryUpdating,
@@ -1142,7 +1141,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         keyboard.isAltPressed) {
       return KeyEventResult.ignored;
     }
-    if (key == LogicalKeyboardKey.space) {
+    // רווח על לחצן בסרגל מפעיל אותו; רק בעמוד עצמו הוא מדפדף.
+    if (key == LogicalKeyboardKey.space && node.hasPrimaryFocus) {
       _screenStep(forward: !keyboard.isShiftPressed);
       return KeyEventResult.handled;
     }
@@ -2114,7 +2114,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
           if (selection.hasSelection)
             action(
               FluentIcons.copy_24_regular,
-              DafToolbarLabels.copy,
+              t(DafToolbarLabels.copy),
               () => unawaited(_copy()),
               ToolbarActionId.copy,
             ),
