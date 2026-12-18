@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:super_native_extensions/raw_clipboard.dart';
 import 'package:super_native_extensions/raw_drag_drop.dart';
@@ -88,7 +90,7 @@ const _previewPadding = 6.0;
 Future<SelectedTextDragPreview> buildSelectedTextDragPreview({
   required String text,
   required TextStyle style,
-  required Color highlightColor,
+  required Color selectionColor,
   required Color backgroundColor,
   required double devicePixelRatio,
   TextDirection textDirection = TextDirection.rtl,
@@ -115,7 +117,7 @@ Future<SelectedTextDragPreview> buildSelectedTextDragPreview({
     Paint()..color = backgroundColor,
   );
   const origin = Offset(_previewPadding, _previewPadding);
-  final highlight = Paint()..color = highlightColor;
+  final highlight = Paint()..color = selectionColor;
   for (final box in painter.getBoxesForSelection(
     TextSelection(baseOffset: 0, extentOffset: shown.length),
   )) {
@@ -479,9 +481,9 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
           fontSize: content.fontSize,
           color: colors.onSurface,
         ),
-        highlightColor:
-            selectionTheme.selectionColor ?? colors.primary.withAlpha(0x66),
-        backgroundColor: colors.surface.withAlpha(0xD9),
+        selectionColor:
+            selectionTheme.selectionColor ?? AppThemeData.textSelection(colors),
+        backgroundColor: AppSurfaces.dragPreviewBackground(colors),
         devicePixelRatio: devicePixelRatio,
       );
       if (!isActive()) {
