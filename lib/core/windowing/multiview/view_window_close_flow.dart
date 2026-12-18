@@ -12,8 +12,10 @@ import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
 import 'package:otzaria/widgets/dialogs/dialog_dismiss_guard.dart';
 
 /// שואל אם מותר לסגור את [tabs], בתוך החלון של [context].
-typedef ViewWindowCloseConfirm =
-    Future<bool> Function(BuildContext context, List<OpenedTab> tabs);
+typedef ViewWindowCloseConfirm = Future<bool> Function(
+  BuildContext context,
+  List<OpenedTab> tabs,
+);
 
 /// סגירת חלון Dart: רק מה ששייך לחלון הזה, כולל סשני התיקון שבכרטיסיות
 /// שלו. העבודה של התהליך (שומר התוספים, יציאה) שייכת לחלון הראשי.
