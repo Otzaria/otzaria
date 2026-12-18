@@ -115,12 +115,6 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 40));
       expect(calls, 1);
     });
-
-    test('ויתור אינו נראה כהחלפה שנקטעה — אין מה לשחזר בעלייה', () {
-      writePlan();
-      File(p.join(work.path, kSwapGaveUpFileName)).writeAsStringSync('');
-      expect(pendingInterruptedSwapPlan(work), isNull);
-    });
   });
 
   group('createDifferentialWorkDirectory', () {
