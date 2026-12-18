@@ -387,6 +387,7 @@ class BackupService {
     SettingsRepository.keyOfficialAdoptionAttempts,
     SettingsRepository.keyRejectedOfficialPackages,
     // חותמות זמן ומזהים תפעוליים: שחזור ערך ישן מבלבל את התזמון.
+    SettingsRepository.keyCalendarGoogleOutbox,
     'key-last-auto-backup',
     _kLastPartialAutoBackupKey,
     SettingsRepository.keyCalendarEventNotificationIds,
@@ -395,7 +396,6 @@ class BackupService {
     // אסימון גישה חי ליומן Google — אין להטמיע אותו בקובץ גיבוי נייד.
     // ההתחברות נדרשת מחדש ביעד, ושאר הגדרות היומן משוחזרות.
     SettingsRepository.keyGoogleCalendarCredentialsJson,
-    SettingsRepository.keyCalendarGoogleOutbox,
     HiddenLibraryStore.pendingIndexReconciliationSetting,
     HiddenLibraryStore.pendingVisibilityIndexSetting,
     // הסכמה לשליחת נתוני שימוש ניתנת לכל התקנה בנפרד, לא משוחזרת מגיבוי.
@@ -1064,6 +1064,7 @@ class BackupService {
       // בייבוא ממזג ההגדרות אינן נכנסות כלל: נתיב הספרייה, נתיב מסד הנתונים
       // והתיקיות המותאמות מתארים את המכשיר שממנו הגיע הקובץ, לא את זה.
       if (!isMerge) {
+        settings.remove(SettingsRepository.keyCalendarGoogleOutbox);
         await _restoreSettings(settings);
         if (settings.containsKey(HiddenLibraryStore.bookKeysSetting) ||
             settings.containsKey(HiddenLibraryStore.categoryPathsSetting)) {
@@ -1420,7 +1421,6 @@ class BackupService {
     for (final entry in settings.entries) {
       // גיבויים ישנים עשויים להכיל נתונים שאינם הגדרות בסעיף הזה.
       if (isNonSettingKey(entry.key) ||
-          entry.key == SettingsRepository.keyCalendarGoogleOutbox ||
           entry.key == SettingsRepository.keyAttachedLibraries ||
           entry.key == SettingsRepository.keyAttachedLibraryFolders) {
         continue;
