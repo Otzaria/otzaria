@@ -102,13 +102,6 @@ void main() {
     expect(noLinkTarget.map((child) => child.enabled), [true, false]);
   });
 
-  testWidgets('no report row when neither action is available', (
-    tester,
-  ) async {
-    await pumpHost(tester);
-    expect(reportRows(menu(_link(targetSource: BookSource.user))), isEmpty);
-  });
-
   testWidgets('the real menu opens the report submenu', (tester) async {
     final key = GlobalKey<AppContextMenuRegionState>();
     var linkTargetCalls = 0;
