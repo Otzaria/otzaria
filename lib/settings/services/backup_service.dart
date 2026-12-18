@@ -395,6 +395,7 @@ class BackupService {
     // אסימון גישה חי ליומן Google — אין להטמיע אותו בקובץ גיבוי נייד.
     // ההתחברות נדרשת מחדש ביעד, ושאר הגדרות היומן משוחזרות.
     SettingsRepository.keyGoogleCalendarCredentialsJson,
+    SettingsRepository.keyCalendarGoogleOutbox,
     HiddenLibraryStore.pendingIndexReconciliationSetting,
     HiddenLibraryStore.pendingVisibilityIndexSetting,
     // הסכמה לשליחת נתוני שימוש ניתנת לכל התקנה בנפרד, לא משוחזרת מגיבוי.
@@ -1419,6 +1420,7 @@ class BackupService {
     for (final entry in settings.entries) {
       // גיבויים ישנים עשויים להכיל נתונים שאינם הגדרות בסעיף הזה.
       if (isNonSettingKey(entry.key) ||
+          entry.key == SettingsRepository.keyCalendarGoogleOutbox ||
           entry.key == SettingsRepository.keyAttachedLibraries ||
           entry.key == SettingsRepository.keyAttachedLibraryFolders) {
         continue;

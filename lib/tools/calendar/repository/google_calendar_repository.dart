@@ -58,6 +58,8 @@ class GoogleCalendarRepository {
 
   Future<bool> isSignedIn() => _service.isSignedIn();
 
+  bool get replacesStoredAuthorization => _service.replacesStoredAuthorization;
+
   Future<void> signOut() => _service.signOut();
 
   /// Whether an authorized client is available. Errors while obtaining it
@@ -223,7 +225,11 @@ class GoogleCalendarRepository {
       if (known != null && known.isNotEmpty) {
         try {
           final updated = await apiClient.api.events
-              .update(googleEvent, _primaryGoogleCalendarId, known)
+              .patch(
+                _GoogleEventPatch(googleEvent),
+                _primaryGoogleCalendarId,
+                known,
+              )
               .timeout(_apiTimeout);
           return updated.id ?? known;
         } on cal.DetailedApiRequestError catch (e) {
@@ -276,7 +282,11 @@ class GoogleCalendarRepository {
     final earlierId = await _findCopy(api, otzariaId);
     if (earlierId != null) {
       final updated = await api.events
-          .update(googleEvent, _primaryGoogleCalendarId, earlierId)
+          .patch(
+            _GoogleEventPatch(googleEvent),
+            _primaryGoogleCalendarId,
+            earlierId,
+          )
           .timeout(_apiTimeout);
       return updated.id ?? earlierId;
     }
@@ -298,7 +308,7 @@ class GoogleCalendarRepository {
         rethrow;
       }
       final updated = await api.events
-          .update(googleEvent, _primaryGoogleCalendarId, id)
+          .patch(_GoogleEventPatch(googleEvent), _primaryGoogleCalendarId, id)
           .timeout(_apiTimeout);
       return updated.id ?? id;
     }
@@ -676,6 +686,35 @@ class GoogleCalendarRepository {
     final s = dateUtc.second.toString().padLeft(2, '0');
     return '$y$m${d}T$h$min${s}Z';
   }
+}
+
+/// הלקוח שנוצר מה-API משמיט null, הדרוש כדי לאפס שדות שאוצריא מנהלת.
+class _GoogleEventPatch extends cal.Event {
+  _GoogleEventPatch(this.event);
+
+  final cal.Event event;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'summary': event.summary,
+    'description': event.description,
+    'start': _datePatch(event.start!),
+    'end': _datePatch(event.end!),
+    'colorId': event.colorId,
+    'recurrence': event.recurrence,
+    'extendedProperties': {
+      'private': {
+        'recurring_years': null,
+        ...?event.extendedProperties?.private,
+      },
+    },
+  };
+
+  static Map<String, dynamic> _datePatch(cal.EventDateTime date) => {
+    'date': null,
+    'dateTime': null,
+    ...date.toJson(),
+  };
 }
 
 typedef _GoogleEventMapper = CustomEvent? Function(

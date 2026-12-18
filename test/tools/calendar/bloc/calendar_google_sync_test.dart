@@ -92,7 +92,13 @@ class _Google extends GoogleCalendarService {
   final Object? error;
 
   @override
+  bool replacesStoredAuthorization = false;
+
+  @override
   Future<bool> isSignedIn() async => handler != null;
+
+  @override
+  Future<void> signOut() async {}
 
   @override
   Future<GoogleCalendarApiClient?> getApiClient({
@@ -120,6 +126,24 @@ http.Response _json(Object body, [int status = 200]) => http.Response(
   status,
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
+
+Map<String, dynamic> _applyPatch(
+  Map<String, dynamic> current,
+  Map<String, dynamic> patch,
+) {
+  final updated = {...current};
+  for (final MapEntry(:key, :value) in patch.entries) {
+    if (value == null) {
+      updated.remove(key);
+      continue;
+    }
+    final stored = current[key];
+    updated[key] = value is Map<String, dynamic>
+        ? _applyPatch(stored is Map<String, dynamic> ? stored : {}, value)
+        : value;
+  }
+  return updated;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -282,6 +306,49 @@ void main() {
     expect(cubit.state.googleCalendarSyncError, isNull);
     expect(cubit.state.events, isEmpty);
   });
+
+  test(
+    'an import from the disconnected account cannot update the new account',
+    () async {
+      final started = Completer<void>();
+      final release = Completer<void>();
+      var account = '';
+      final (cubit, _) = await build(
+        _Google(
+          handler: (request) async {
+            if (request.url.path.contains('calendarList') || account.isEmpty) {
+              return _json({'items': []});
+            }
+            final source = account;
+            if (source == 'old') {
+              started.complete();
+              await release.future;
+            }
+            return _json({
+              'items': [
+                {
+                  'id': source,
+                  'summary': source,
+                  'start': {'date': '2026-12-18'},
+                  'end': {'date': '2026-12-19'},
+                },
+              ],
+            });
+          },
+        ),
+      );
+      await cubit.initialSyncDone;
+      account = 'old';
+      final oldSync = cubit.syncGoogleCalendar(interactive: false);
+      await started.future;
+      await cubit.disconnectGoogleCalendar();
+      account = 'new';
+      await cubit.connectGoogleCalendar();
+      release.complete();
+      await oldSync;
+      expect(cubit.state.events.map((event) => event.id), ['new']);
+    },
+  );
 
   test(
     'an event deleted in Google is removed by the sync (issue #3288)',
@@ -573,7 +640,7 @@ void main() {
           .upsertEvent(event.copyWith(title: 'פגישה מעודכנת'), 'Asia/Jerusalem')
           .then((id) => googleId = id);
       async.flushMicrotasks();
-      expect(methods, ['GET', 'POST', 'GET', 'PUT']);
+      expect(methods, ['GET', 'POST', 'GET', 'PATCH']);
       expect(googleId, 'google-event');
     });
   });
@@ -585,9 +652,9 @@ void main() {
       final repository = GoogleCalendarRepository(
         _Google(
           handler: (request) async {
-            if (request.method == 'PUT' &&
+            if (request.method == 'PATCH' &&
                 request.url.pathSegments.last == 'stale') {
-              writes.add('PUT stale');
+              writes.add('PATCH stale');
               return _json({
                 'error': {'code': 404, 'message': 'Not Found'},
               }, 404);
@@ -612,7 +679,7 @@ void main() {
       );
 
       expect(await repository.upsertEvent(event, 'Asia/Jerusalem'), 'fresh');
-      expect(writes, ['PUT stale', 'POST']);
+      expect(writes, ['PATCH stale', 'POST']);
     },
   );
 
@@ -675,6 +742,41 @@ void main() {
       await until(uploadsIdle);
     }
 
+    test(
+      'OAuth replacement does not replay old deletions in the new account',
+      () async {
+        final deletions = <String>[];
+        var account = 'old';
+        final google = _Google(
+          handler: (request) async {
+            if (request.method == 'DELETE') {
+              deletions.add(account);
+              return account == 'old'
+                  ? _json({'error': 'unavailable'}, 503)
+                  : http.Response('', 204);
+            }
+            return _json({'items': []});
+          },
+        );
+        final (cubit, settings) = await build(
+          google,
+          events: [localEvent('local', googleEventId: 'old-copy')],
+        );
+        await untilSynced(cubit);
+        await cubit.deleteEvent('local');
+        expect(deletions, ['old']);
+        expect(jsonDecode(settings.outboxJson), contains('local'));
+
+        google.replacesStoredAuthorization = true;
+        account = 'new';
+        await cubit.syncGoogleCalendar(interactive: true);
+
+        expect(deletions, ['old']);
+        expect(jsonDecode(settings.outboxJson), isEmpty);
+        expect(cubit.state.googleCalendarConnected, isTrue);
+      },
+    );
+
     test('the sync uploads a local event created before connecting', () async {
       final requests = <String>[];
       final (cubit, settings) = await build(
@@ -714,10 +816,24 @@ void main() {
     });
 
     test(
-      'a copy left by an earlier attempt is updated, not duplicated',
+      'backfill preserves Google fields on a copy left by an earlier attempt',
       () async {
         final methods = <String>[];
-        final (cubit, settings) = await build(
+        final attendees = [
+          {'email': 'guest@example.test'},
+        ];
+        var remote = <String, dynamic>{
+          'id': 'g-earlier',
+          'attendees': attendees,
+          'location': 'Set in Google',
+          'colorId': '3',
+          'recurrence': ['RRULE:FREQ=WEEKLY'],
+          'start': {'dateTime': '2026-12-18T12:00:00+02:00'},
+          'extendedProperties': {
+            'private': {'another_app': 'kept', 'recurring_years': '2'},
+          },
+        };
+        final (cubit, _) = await build(
           _Google(
             handler: (request) async {
               if (request.url.path.contains('calendarList')) {
@@ -725,15 +841,17 @@ void main() {
               }
               if (isLookup(request)) {
                 return _json({
-                  'items': [
-                    {'id': 'g-earlier'},
-                  ],
+                  'items': [remote],
                 });
               }
               if (request.method != 'GET') {
                 methods.add(
                   '${request.method} ${request.url.pathSegments.last}',
                 );
+                final body = jsonDecode(request.body) as Map<String, dynamic>;
+                remote = request.method == 'PATCH'
+                    ? _applyPatch(remote, body)
+                    : {...body, 'id': 'g-earlier'};
                 return _json({'id': 'g-earlier'});
               }
               return _json({'items': []});
@@ -743,7 +861,17 @@ void main() {
         );
         await untilSynced(cubit);
 
-        expect(methods, ['PUT g-earlier']);
+        expect(remote['attendees'], attendees);
+        expect(remote['location'], 'Set in Google');
+        expect(remote['summary'], 'אירוע local');
+        expect(remote, isNot(contains('colorId')));
+        expect(remote, isNot(contains('recurrence')));
+        expect(remote['start'], contains('date'));
+        expect(remote['start'], isNot(contains('dateTime')));
+        final privateProperties = remote['extendedProperties']['private'];
+        expect(privateProperties['another_app'], 'kept');
+        expect(privateProperties, isNot(contains('recurring_years')));
+        expect(methods, ['PATCH g-earlier']);
         expect(cubit.state.events.single.googleEventId, 'g-earlier');
       },
     );
@@ -912,8 +1040,8 @@ void main() {
               await releaseInsert.future;
               return _json({'id': 'g-one'});
             }
-            if (request.method == 'PUT') {
-              writes.add('PUT ${request.url.pathSegments.last}');
+            if (request.method == 'PATCH') {
+              writes.add('PATCH ${request.url.pathSegments.last}');
               return _json({'id': 'g-one'});
             }
             return _json({'items': []});
@@ -934,7 +1062,7 @@ void main() {
       releaseInsert.complete();
       await Future.wait([adding, editing]);
 
-      expect(writes, ['POST', 'PUT g-one']);
+      expect(writes, ['POST', 'PATCH g-one']);
       expect(cubit.state.events.single.googleEventId, 'g-one');
     });
 
@@ -999,9 +1127,9 @@ void main() {
               await releaseInsert.future;
               return _json({'id': 'g-edited'});
             }
-            if (request.method == 'PUT') {
+            if (request.method == 'PATCH') {
               final body = jsonDecode(request.body) as Map;
-              writes.add('PUT ${body['summary']}');
+              writes.add('PATCH ${body['summary']}');
               return _json({'id': 'g-edited'});
             }
             return _json({'items': []});
@@ -1017,7 +1145,7 @@ void main() {
       await untilSynced(cubit);
       await until(() => writes.length == 2);
 
-      expect(writes, ['POST', 'PUT כותרת חדשה']);
+      expect(writes, ['POST', 'PATCH כותרת חדשה']);
       expect(cubit.state.events.single.googleEventId, 'g-edited');
       expect(cubit.state.events.single.title, 'כותרת חדשה');
     });
@@ -1108,16 +1236,16 @@ void main() {
                   'error': {'code': 504, 'message': 'Gateway timeout'},
                 }, 504);
               }
-              if (request.method == 'PUT') {
+              if (request.method == 'PATCH') {
                 if (failing) {
                   return _json({
                     'error': {'code': 503, 'message': 'Unavailable'},
                   }, 503);
                 }
-                remote = {
-                  ...jsonDecode(request.body) as Map<String, dynamic>,
-                  'id': 'remote',
-                };
+                remote = _applyPatch(
+                  remote!,
+                  jsonDecode(request.body) as Map<String, dynamic>,
+                );
                 return _json(remote!);
               }
               if (request.url.path.contains('calendarList')) {
@@ -1164,7 +1292,7 @@ void main() {
                     'error': {'code': 504, 'message': 'Gateway timeout'},
                   }, 504);
                 }
-                if (request.method == 'PUT' || request.method == 'DELETE') {
+                if (request.method == 'PATCH' || request.method == 'DELETE') {
                   if (failWrites) {
                     return _json({
                       'error': {'code': 503, 'message': 'Unavailable'},
@@ -1174,10 +1302,10 @@ void main() {
                     remote = null;
                     return http.Response('', 204);
                   }
-                  remote = {
-                    ...jsonDecode(request.body) as Map<String, dynamic>,
-                    'id': 'remote',
-                  };
+                  remote = _applyPatch(
+                    remote!,
+                    jsonDecode(request.body) as Map<String, dynamic>,
+                  );
                   return _json(remote!);
                 }
                 if (request.url.path.contains('calendarList')) {
@@ -1267,11 +1395,11 @@ void main() {
               };
               return _json(remote!);
             }
-            if (request.method == 'PUT') {
-              remote = {
-                ...jsonDecode(request.body) as Map<String, dynamic>,
-                'id': 'g',
-              };
+            if (request.method == 'PATCH') {
+              remote = _applyPatch(
+                remote!,
+                jsonDecode(request.body) as Map<String, dynamic>,
+              );
               return _json(remote!);
             }
             return _json({'items': []});
@@ -1331,11 +1459,11 @@ void main() {
             return _json(copies[id]!);
           }
           final id = request.url.pathSegments.last;
-          if (request.method == 'PUT') {
-            copies[id] = {
-              ...jsonDecode(request.body) as Map<String, dynamic>,
-              'id': id,
-            };
+          if (request.method == 'PATCH') {
+            copies[id] = _applyPatch(
+              copies[id]!,
+              jsonDecode(request.body) as Map<String, dynamic>,
+            );
           }
           return _json(copies[id]!);
         },

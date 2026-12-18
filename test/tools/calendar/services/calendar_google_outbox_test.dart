@@ -37,6 +37,79 @@ void main() {
 
   setUp(() => store = MemoryAlertsStore({CalendarAlertsKeys.enabled: false}));
 
+  test('Google changes apply to events saved in the legacy format', () async {
+    final original = futureEvent('old').copyWith(googleEventId: 'google-id');
+    store.values[CalendarAlertsKeys.events] = jsonEncode([
+      json(original)..remove('recurrenceEndDate'),
+    ]);
+    final shared = owner();
+    final edited = original.copyWith(title: 'Edited in Google');
+    await shared.execute('importGoogleEvents', {
+      'before': [json(original)],
+      'events': [json(edited)],
+    });
+    expect(events().single['title'], edited.title);
+    await shared.execute('importGoogleEvents', {
+      'before': [json(edited)],
+      'events': [],
+    });
+    expect(events(), isEmpty);
+  });
+
+  test(
+    'disconnect prevents replay of the old account outbox after restart',
+    () async {
+      final shared = owner();
+      final imported = futureEvent('imported')
+          .copyWith(googleEventId: 'imported');
+      final local = futureEvent('local').copyWith(googleEventId: 'remote-copy');
+      for (final event in [imported, local]) {
+        await shared.execute('upsertEvent', {'event': json(event)});
+      }
+      await shared.execute('deleteEvent', {'id': 'local', 'syncGoogle': true});
+      await shared.execute('removeSourceEvents', {'kind': 'google'});
+
+      final next = owner();
+      await next.execute('snapshot', {});
+      expect(events(), isEmpty);
+      expect(pending(), isEmpty);
+      expect(
+        (await next.execute('claimGoogleWrite', {'id': 'local'}))['value'],
+        isNull,
+      );
+    },
+  );
+
+  test('disabling Google keeps local edits and invalidates old write acknowledgements', () async {
+    final shared = owner();
+    final local = futureEvent('local');
+    await shared.execute('upsertEvent', {
+      'event': json(local),
+      'syncGoogle': true,
+    });
+    final writing =
+        (await shared.execute('claimGoogleWrite', {'id': local.id}))['value']
+            as Map;
+    await shared.execute('discardGoogleWrites', {});
+    expect(pending(), isEmpty);
+    expect(events().single['title'], local.title);
+
+    final edited = local.copyWith(title: 'New account edit');
+    await shared.execute('upsertEvent', {
+      'event': json(edited),
+      'syncGoogle': true,
+    });
+    await shared.execute('finishGoogleWrite', {
+      'id': local.id,
+      'token': writing['token'],
+      'success': true,
+      'googleId': 'old-account-copy',
+    });
+    expect(events().single['googleEventId'], isNull);
+    expect(pending()[local.id]['event']['title'], edited.title);
+    expect(pending()[local.id]['event']['googleEventId'], isNull);
+  });
+
   test('two windows cannot claim one event and an old acknowledgement preserves a newer edit', () async {
     final shared = owner();
     final original = futureEvent('a');

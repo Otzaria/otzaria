@@ -6,7 +6,23 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 
 /// שינויים מקומיים נשמרים לפני הכתיבה לרשת, כולל מחיקות בלי מזהה Google.
 class CalendarGoogleOutbox {
+  // כל חלונות האפליקציה חולקים isolate אחד ואת חיבור Google.
+  static int _connection = 0;
+  static int get connection => _connection;
+
+  static void invalidateConnection() => _connection++;
+
+  static bool isCurrentConnection(Map<String, Object?> args) =>
+      args['connection'] == null || args['connection'] == _connection;
+
   final Map<String, String> _claimed = {};
+
+  Map<String, Object?> discard(Map<String, Object?> values) {
+    _claimed.clear();
+    return values[CalendarAlertsKeys.googleOutbox] == '{}'
+        ? const {}
+        : {CalendarAlertsKeys.googleOutbox: '{}'};
+  }
 
   static Map<String, dynamic> read(Map<String, Object?> values) =>
       jsonDecode(values[CalendarAlertsKeys.googleOutbox] as String? ?? '{}')
@@ -105,10 +121,14 @@ class CalendarGoogleOutbox {
     const equality = DeepCollectionEquality();
     bool unchanged(String id) {
       final local = currentById[id];
-      return !pending.containsKey(id) &&
-          (local == null ||
-              (local['googleEventId'] as String?)?.isNotEmpty == true) &&
-          equality.equals(local, before[id]);
+      final snapshot = before[id];
+      if (pending.containsKey(id)) return false;
+      if (local == null) return snapshot == null;
+      if (snapshot == null ||
+          (local['googleEventId'] as String?)?.isNotEmpty != true) {
+        return false;
+      }
+      return equality.equals(CustomEvent.fromJson(local).toJson(), snapshot);
     }
 
     final deleted = before.keys
@@ -116,8 +136,11 @@ class CalendarGoogleOutbox {
         .toSet();
     final updates = {
       for (final e in incoming.entries)
-        if (unchanged(e.key as String)) e.key: e.value,
+        if (!equality.equals(e.value, before[e.key]) &&
+            unchanged(e.key as String))
+          e.key: e.value,
     };
+    if (updates.isEmpty && deleted.isEmpty) return const {};
     return {
       CalendarAlertsKeys.events: jsonEncode([
         for (final e in current)

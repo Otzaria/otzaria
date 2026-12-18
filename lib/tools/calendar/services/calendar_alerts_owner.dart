@@ -312,6 +312,7 @@ class CalendarAlertsOwner {
       };
     },
     'queueGoogleEvent': (_, current, args) {
+      if (!CalendarGoogleOutbox.isCurrentConnection(args)) return null;
       final id = _stringArg(args, 'id');
       if (CalendarGoogleOutbox.read(current).containsKey(id)) {
         return null;
@@ -330,8 +331,12 @@ class CalendarAlertsOwner {
     },
     'finishGoogleWrite': (owner, current, args) =>
         owner._googleOutbox.finish(current, args),
+    'discardGoogleWrites': (owner, current, _) =>
+        owner._googleOutbox.discard(current),
     'importGoogleEvents': (_, current, args) =>
-        CalendarGoogleOutbox.importEvents(current, args),
+        CalendarGoogleOutbox.isCurrentConnection(args)
+        ? CalendarGoogleOutbox.importEvents(current, args)
+        : null,
     'setEventGoogleId': (_, current, args) {
       final id = _stringArg(args, 'id');
       final googleId = _stringArg(args, 'googleId');
@@ -381,18 +386,21 @@ class CalendarAlertsOwner {
           throw const _InvalidCommand('kind');
       }
     },
-    'removeSourceEvents': (_, current, args) {
+    'removeSourceEvents': (owner, current, args) {
       switch (args['kind']) {
         case 'google':
           // אירוע שנוצר באוצריא ונדחף לגוגל שומר id מקומי, ולכן נשאר.
-          return _replaceEvents(current, (events) {
-            events.removeWhere(
-              (e) =>
-                  e is Map &&
-                  e['googleEventId'] != null &&
-                  e['googleEventId'] == e['id'],
-            );
-          });
+          return {
+            ...owner._googleOutbox.discard(current),
+            ...?_replaceEvents(current, (events) {
+              events.removeWhere(
+                (e) =>
+                    e is Map &&
+                    e['googleEventId'] != null &&
+                    e['googleEventId'] == e['id'],
+              );
+            }),
+          };
         case 'ics':
           final sourceId = _stringArg(args, 'sourceId');
           return _replaceEvents(current, (events) {
