@@ -17,7 +17,8 @@ import 'package:otzaria/utils/text/text_manipulation.dart'
     show
         hebrewTokenAlternatives,
         normalizeForFindRefMatch,
-        parseDafCitationFromDafToken;
+        parseDafCitationFromDafToken,
+        parseVolumeDafCitation;
 
 /// נזרק כשבקשה נזרקה מתור ה-worker בגלל הקלדה חדשה. אינו שגיאה — הקורא
 /// אמור לנטוש בשקט את השאילתה שהתיישנה.
@@ -783,6 +784,7 @@ List<int> _matchAltTocFlatIndex(
   required void Function(List<int>) onCandidates,
 }) {
   final dafCitation = parseDafCitationFromDafToken(queryTokens);
+  final volumeDaf = parseVolumeDafCitation(queryTokens, dafCitation);
   // אחרי "דף" הכתיבים נבדקים מיקומית; "דף" עצמו חייב להופיע בנתיב.
   final required = dafCitation == null
       ? queryTokens.toSet().toList()
@@ -915,13 +917,17 @@ List<int> _matchAltTocFlatIndex(
     for (final i in pool)
       if ((textBits == null || coversRequired(i)) &&
           // בלי ציון דף הכיסוי הוא בדיוק בדיקת הטוקנים של altTocFlatMatches.
-          (textBits != null && dafCitation == null ||
+          (textBits != null && dafCitation == null && volumeDaf == null ||
               altTocFlatMatches(
                 index.refTokensOf(i),
                 queryTokens,
                 maxRefTokens: maxRefTokens,
                 dafCitation: dafCitation,
+                volumeDaf: volumeDaf,
                 hostTitleWords: hostTitleWordsOf(i),
+                hostTitleTokens: volumeDaf != null && hostTitles
+                    ? index.bookTitleTokensAt(index.bookSlotOf(i))
+                    : const [],
                 variants: variants,
               )))
         i,

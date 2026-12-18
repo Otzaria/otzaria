@@ -1075,9 +1075,16 @@ class FindRefRepository {
       final flat = await _getAltTocFlatCache();
       final matches = altTocFlatMatchChapter(queryTokens, (tokens) {
         final dafCitation = parseDafCitationFromDafToken(tokens);
+        final volumeDaf = parseVolumeDafCitation(tokens, dafCitation);
         final citesChapter = !identical(tokens, queryTokens);
         return altTocFlatMatchesAll((variants) {
           final hostTitleWords = <String, Set<String>>{};
+          final hostTitleTokens = <String, List<String>>{};
+          List<String> tokensOfTitle(String title) =>
+              hostTitleTokens.putIfAbsent(
+                title,
+                () => _tokenize(_normalizeForMatch(title)),
+              );
           return [
             for (final entry in flat)
               if ((!citesChapter || entry.chapter != null) &&
@@ -1089,16 +1096,20 @@ class FindRefRepository {
                         : entry.refTokens,
                     tokens,
                     dafCitation: dafCitation,
+                    volumeDaf: volumeDaf,
                     hostTitleWords: maxRefTokens != null
                         ? const {}
                         : hostTitleWords.putIfAbsent(
                             entry.bookTitle,
                             () => altTocHostTitleWords(
                               tokens,
-                              _tokenize(_normalizeForMatch(entry.bookTitle)),
+                              tokensOfTitle(entry.bookTitle),
                               variants: variants,
                             ),
                           ),
+                    hostTitleTokens: volumeDaf != null && maxRefTokens == null
+                        ? tokensOfTitle(entry.bookTitle)
+                        : const [],
                     variants: variants,
                   ))
                 entry,

@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
@@ -85,6 +86,7 @@ void main() {
       for (final daf in ['דף א.', 'דף א:', 'דף ב.', 'דף ב:']) {
         await entry(daf, 2, p);
       }
+      if (volume == 'כרך ב') await entry('דף ג.', 2, p);
     }
     return bookId;
   }
@@ -121,6 +123,70 @@ void main() {
     expect(await refs(bookId, ['חלק', 'ג', 'ב', 'א']), [
       'כרך ג ויקרא דף ב.',
     ]);
+  });
+
+  test('איתור גלובלי אינו משלים מספר כרך מסימון העמוד', () async {
+    final bookId = await buildZohar();
+    final repo = FindRefRepository(
+      dataRepository: _MockDataRepository(),
+      isReferenceBooksCacheLoaded: () => true,
+      searchReferenceBooks: (query, {limit = 50}) => const [],
+      getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+      getAltStructureBookIds: () async => [bookId],
+      getAllAltTocFlatEntries: repository.getAllAltTocFlatEntries,
+      getCategoryPath: (id) async => '',
+    );
+    addTearDown(repo.dispose);
+    final build = repository.beginAltTocFlatIndex();
+    while (!await build.step()) {}
+    final index = build.index;
+
+    for (final cite in ['דף ג.', 'ג.']) {
+      for (final (volume, expected) in [
+        ('א', <String>[]),
+        (
+          'ב',
+          [
+            'כרך ב שמות דף ג.',
+          ],
+        ),
+      ]) {
+        final query = 'ספר הזהר כרך $volume $cite';
+        final tokens = normalizeForFindRefMatch(query).split(' ');
+        expect(
+          (await repo.findRefs(query)).map((r) => r.reference),
+          expected.map((ref) => 'ספר הזהר $ref'),
+          reason: query,
+        );
+        expect(
+          matchAltTocFlatIndex(index, tokens).map(index.referenceOf),
+          expected,
+          reason: query,
+        );
+      }
+    }
+
+    final db = await database.database;
+    db.execute("INSERT INTO tocText (text) VALUES ('אות א')");
+    db.execute(
+      '''
+      INSERT INTO alt_toc_entry (structureId, parentId, textId, level)
+      SELECT e.structureId, e.id, ?, 3
+      FROM alt_toc_entry e JOIN tocText t ON t.id = e.textId
+      WHERE t.text = 'דף ג.'
+    ''',
+      [db.lastInsertRowId],
+    );
+    expect(await refs(bookId, ['כרך', 'א', 'דף', 'ג', 'א']), isEmpty);
+    expect(await refs(bookId, ['כרך', 'א', 'ג', 'א']), isEmpty);
+    expect(
+      await refs(bookId, ['כרך', 'ב', 'דף', 'ג', 'א']),
+      contains('כרך ב שמות דף ג. אות א'),
+    );
+    expect(
+      await refs(bookId, ['כרך', 'ב', 'אות', 'א']),
+      ['כרך ב שמות דף ג. אות א'],
+    );
   });
 
   test('פרשה לפני "דף" עדיין נבדקת בנתיב', () async {
