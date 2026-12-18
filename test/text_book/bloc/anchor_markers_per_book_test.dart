@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_display/view/text_display_bar_button.dart';
 
@@ -228,6 +230,79 @@ void main() {
       isTrue,
     );
   });
+
+  test(
+    'קריאה מאוחרת של הציונים אינה מחזירה כיבוי אחרי "איפוס" (issue #7663)',
+    () async {
+      await persistPerBookDisplayPatch(
+        book: book,
+        isTanach: false,
+        policy: TextDisplayPolicy.empty,
+        slot: TextDisplaySlot.root,
+        patch: const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
+      );
+      // מחזיק את תור הקובץ כדי שקריאת הציונים תסתיים רק אחרי הטעינה.
+      final release = Completer<void>();
+      final held = PerBookSettings.runLockedForKey(
+        PerBookSettings.bookKey(book),
+        () => release.future,
+      );
+      final bloc = _bloc(book);
+      final loaded = bloc.stream.firstWhere((s) => s is TextBookLoaded);
+      bloc.add(
+        const LoadContent(
+          fontSize: 20,
+          showSplitView: false,
+          removeNikud: false,
+          loadCommentators: false,
+        ),
+      );
+      await loaded.timeout(const Duration(seconds: 5));
+      bloc.add(const ClearDisplayOverrides());
+      await Future<void>.delayed(Duration.zero);
+      release.complete();
+      await held;
+      await PerBookSettings.settle();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final state = bloc.state as TextBookLoaded;
+      await bloc.close();
+      expect(state.bodyDisplayProfile.showAnchorMarkers, isTrue);
+      expect(await TextBookPerBookSettings.load(book), isNull);
+    },
+  );
+
+  test(
+    'שמירת הציונים בלי הגדרות לפי ספר משמרת ניקוד שמור (issue #7663)',
+    () async {
+      const nikudHidden = TextDisplayPatch(nikud: MarkVisibility.hide);
+      await TextBookPerBookSettings.mutate(
+        book,
+        (_) => TextBookPerBookSettings(
+          displayLayer: TextDisplayLayer({TextDisplaySlot.root: nikudHidden}),
+        ),
+      );
+      // הניקוד המוסתר שווה ברגע השמירה לברירת המחדל הכללית.
+      final policy = TextDisplayPolicy(
+        general: TextDisplayLayer({TextDisplaySlot.root: nikudHidden}),
+        tanach: TextDisplayLayer.empty,
+      );
+      await persistPerBookDisplayPatch(
+        book: book,
+        isTanach: false,
+        policy: policy,
+        slot: TextDisplaySlot.root,
+        patch: const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
+      );
+      final saved = await TextBookPerBookSettings.load(book);
+      expect(
+        saved?.effectiveDisplayLayer.patchFor(TextDisplaySlot.root),
+        const TextDisplayPatch(
+          nikud: MarkVisibility.hide,
+          anchorMarkers: MarkVisibility.hide,
+        ),
+      );
+    },
+  );
 
   /// פותח את פאנל הסרגל ומחליף את המתג [title]; מחזיר את הבקשה שנשלחה.
   Future<ApplyDisplayPatch> toggleInPanel(
