@@ -3,7 +3,7 @@
 A provider is a module that calls `register_provider(...)` at import time; `load_all()` imports them all, so
 adding a provider (a commercial certificate service, Apple Developer ID) is adding a file here -- nothing that
 packages a release changes, because the release only talks to the SigningProvider interface and the policy
-says which one to use (docs/security/certificate-migration.md)."""
+says which one to use."""
 import importlib
 import pkgutil
 

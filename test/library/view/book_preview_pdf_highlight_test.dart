@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -32,6 +33,25 @@ class _HighlightCanvas implements Canvas {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RetryEngine extends Fake implements SearchEngine {
+  var attempts = 0;
+
+  @override
+  Future<HighlightPattern?> generateIndexHighlightPattern({
+    required String query,
+    required int distance,
+    required Map<String, String> customSpacing,
+    required Map<int, List<String>> alternativeWords,
+    required Map<String, Map<String, bool>> searchOptions,
+    bool? anyOrder,
+    bool? boldOnly,
+    int? cancelRequestId,
+  }) async {
+    if (++attempts < 3) throw StateError('engine unavailable');
+    return null;
+  }
 }
 
 Future<void> main() async {
@@ -290,6 +310,78 @@ Future<void> main() async {
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       if (!disposed) await disposePdfDocument(tester, document);
+    }
+  }, skip: !engineReady);
+
+  testWidgets('הסתרת תצוגת PDF מבטלת ניסיון חוזר עד לחזרה', (tester) async {
+    await tester.runAsync(pdfrxFlutterInitialize);
+    await tester.binding.setSurfaceSize(const Size(900, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = StubSettingsBloc();
+    addTearDown(settings.close);
+    final previousProvider = TantivyDataProvider.instanceIfCreated;
+    final engine = _RetryEngine();
+    TantivyDataProvider.instance = TantivyDataProvider.forTesting(
+      Future.value(engine),
+    );
+    if (previousProvider != null) {
+      addTearDown(() => TantivyDataProvider.instance = previousProvider);
+    }
+
+    Future<void> show(bool foreground, {bool isOpen = true}) =>
+        tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider<SettingsBloc>.value(
+              value: settings,
+              child: TickerMode(
+                enabled: foreground,
+                child: BookPreviewPanel(
+                  book: book,
+                  initialPdfPage: 1,
+                  searchText: 'beta',
+                  searchMode: SearchMode.advanced,
+                  isOpen: isOpen,
+                ),
+              ),
+            ),
+          ),
+        );
+
+    await show(true);
+    final controller = tester
+        .widget<PdfViewer>(find.byType(PdfViewer))
+        .controller!;
+    try {
+      for (var i = 0; i < 100 && engine.attempts == 0; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(engine.attempts, 1);
+
+      await show(false);
+      await tester.pump(const Duration(seconds: 4));
+      expect(engine.attempts, 1);
+
+      await show(true);
+      await tester.pump();
+      expect(engine.attempts, 2);
+
+      await show(true, isOpen: false);
+      await tester.pump(const Duration(seconds: 4));
+      expect(engine.attempts, 2);
+      await show(true);
+      await tester.pump();
+      expect(engine.attempts, 3);
+      expect(
+        tester.widget<PdfViewer>(find.byType(PdfViewer)).controller,
+        same(controller),
+      );
+    } finally {
+      final document = controller.isReady ? controller.document : null;
+      await tester.pumpWidget(const SizedBox.shrink());
+      if (document != null) await disposePdfDocument(tester, document);
     }
   }, skip: !engineReady);
 

@@ -212,7 +212,7 @@ def dump(d):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--baseline", required=True, help="pre-expansion Acronyms.json (git show 35e23e7f5:assets/Acronyms.json; see README)")
+    ap.add_argument("--baseline", required=True, help="pre-expansion Acronyms.json (git show 35e23e7f5:assets/Acronyms.json)")
     ap.add_argument("--import", dest="imports", action="append", default=[], help="review-page export CSV to fold into the ledger")
     ap.add_argument("--out", help="write the merged dictionary here")
     ap.add_argument("--search-out", help="write the unchanged baseline as a compact full-text search lexicon")

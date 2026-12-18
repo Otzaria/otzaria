@@ -366,9 +366,7 @@ void main() {
         await tester.tap(find.text(context.settingsText('ייבוא תיקייה')));
         await settle(tester);
         final hint = find.textContaining(
-          language == SettingsLanguage.hebrew
-              ? 'עוד שטח לאינדקס'
-              : 'More index space',
+          language == SettingsLanguage.hebrew ? 'תופס שטח' : 'use index space',
         );
         expect(hint, findsOneWidget);
         expect(
@@ -380,8 +378,8 @@ void main() {
         );
         expect(paragraph.didExceedMaxLines, isFalse);
         final note = language == SettingsLanguage.hebrew
-            ? 'נדרש עוד שטח לאינדקס. אפשר לבחור „בלי ספרים אישיים”.'
-            : 'More index space is needed. “No personal” skips it.';
+            ? 'אינדקס ספרים אישיים תופס שטח. אפשר „בלי ספרים אישיים”.'
+            : 'Personal books use index space. “No personal” skips it.';
         final paragraphText = paragraph.text.toPlainText();
         final noteStart = paragraphText.indexOf(note);
         expect(noteStart, isNonNegative);
@@ -404,8 +402,8 @@ void main() {
               (span) =>
                   span.text ==
                   (language == SettingsLanguage.hebrew
-                      ? 'עוד שטח לאינדקס'
-                      : 'More index space'),
+                      ? 'תופס שטח'
+                      : 'use index space'),
             )
             .style;
         expect(emphasis?.fontWeight, FontWeight.bold);

@@ -7,8 +7,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 from dispatch_library_index import api, released_commit
+from library_release_recovery import LEGACY, RECOVERABLE, UntrustedRelease, authenticated_release, signing_class
 from library_index_append import RECEIPT, capable_installers, index_for_release, recoverable_manifest
-from library_release_trust import release_is_signed, verified_manifest
 
 APP = "Otzaria/otzaria"
 LIBRARY = "Otzaria/SeforimLibrary"
@@ -87,31 +87,33 @@ def vectors_ready(gh, tag, provenance):
 def reconcile(gh, *, read_token, dispatch_token, dispatch=api, legacy_tag='', legacy_app_tag=''):
     latest = gh.get(f"repos/{APP}/releases/latest")
     sha = released_commit(latest, token=read_token, repository=APP)
+    state = LEGACY
     append_pending = False
+    has_receipt = RECEIPT in {a["name"] for a in latest["assets"]}
     try:
-        signed = release_is_signed(latest)
+        signed = signing_class(latest) != LEGACY
     except ValueError:
-        if RECEIPT not in {a["name"] for a in latest["assets"]}:
+        if not has_receipt:
             raise
         signed = True
     if signed:
         try:
-            manifest = verified_manifest(latest, sha)
+            state, manifest = authenticated_release(latest, sha)
         except ValueError:
-            if RECEIPT not in {a["name"] for a in latest["assets"]}:
+            if not has_receipt:
                 raise
             manifest = recoverable_manifest(latest, sha)
             append_pending = True
+            state = RECOVERABLE
     elif any(a["name"] == "otzaria-release-manifest.json" for a in latest["assets"]):
         manifest = gh.asset(latest["tag_name"], "otzaria-release-manifest.json", APP)
     else:
         manifest = {}
     packaged = packaged_tag(manifest)
     result = {"app_tag": latest["tag_name"], "app_sha": sha, "library_tag": packaged or "",
-              "signed": str(signed).lower(), "append_pending": str(append_pending).lower()}
-    if append_pending:
-        return {**result, "refresh": "true", "index_append": "false", "semantic_refresh": "false"}
-    latest_db = gh.get(f"repos/{LIBRARY}/releases/latest")["tag_name"]
+              "signed": str(signed).lower(), "append_pending": str(append_pending).lower(),
+              "state": state, "repair": str(state == RECOVERABLE and not append_pending).lower()}
+    latest_db = packaged if append_pending else gh.get(f"repos/{LIBRARY}/releases/latest")["tag_name"]
     backfill = bool(legacy_tag)
     if legacy_tag:
         if legacy_app_tag != latest["tag_name"] or not re.fullmatch(r"v[0-9]+-[0-9]{14}", legacy_tag):
@@ -140,6 +142,8 @@ def reconcile(gh, *, read_token, dispatch_token, dispatch=api, legacy_tag='', le
         if ready:
             semantic_refresh |= tag == packaged
             continue
+        if append_pending:
+            continue
         workflow = "build-library-vectors.yml" if current else "build-library-index.yml"
         if gh.busy(workflow):
             print(f"{tag}: {workflow} already has active work")
@@ -151,15 +155,19 @@ def reconcile(gh, *, read_token, dispatch_token, dispatch=api, legacy_tag='', le
                  data={"ref": "otzaria", "inputs": {"release_tag": tag, "otzaria_ref": latest["tag_name"]}})
         print(f"Dispatched released index and vector reconciliation: {tag} @ {latest['tag_name']}")
     return {**result, "library_tag": packaged or "",
-            "refresh": str(semantic_refresh or index_append).lower(),
+            "refresh": str(semantic_refresh or index_append or append_pending).lower(),
             "index_append": str(index_append).lower(),
             "semantic_refresh": str(semantic_refresh).lower()}
 
 
 def main():
-    result = reconcile(GitHub(), read_token=os.getenv("GH_TOKEN", ""),
-                       dispatch_token=os.getenv("SEFORIM_LIBRARY_DISPATCH_TOKEN", ""),
-                       legacy_tag=os.getenv('LEGACY_LIBRARY_TAG', ''), legacy_app_tag=os.getenv('LEGACY_APP_TAG', ''))
+    try:
+        result = reconcile(GitHub(), read_token=os.getenv("GH_TOKEN", ""),
+                           dispatch_token=os.getenv("SEFORIM_LIBRARY_DISPATCH_TOKEN", ""),
+                           legacy_tag=os.getenv('LEGACY_LIBRARY_TAG', ''), legacy_app_tag=os.getenv('LEGACY_APP_TAG', ''))
+    except UntrustedRelease as error:
+        print(f"::error::{error}")
+        raise SystemExit(1)
     print(json.dumps(result))
     if os.getenv("GITHUB_OUTPUT"):
         with Path(os.environ["GITHUB_OUTPUT"]).open("a") as out:

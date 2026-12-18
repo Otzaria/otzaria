@@ -63,13 +63,17 @@ void main() {
     }
   }
 
-  test('first measured open does not create a user state database', () async {
+  test('measured opens do not create a missing user state database', () async {
     final prepared = fixture('first-launch');
     await prepared.prepare();
     for (final path in userStatePaths(prepared)) {
       expect(await File(path).exists(), isFalse);
     }
     expect(await prepared.openForMeasurement(fixtureState: 'prepared'), 0);
+    for (final path in userStatePaths(prepared)) {
+      expect(await File(path).exists(), isFalse);
+    }
+    expect(await prepared.openForMeasurement(fixtureState: 'reused'), 1);
     for (final path in userStatePaths(prepared)) {
       expect(await File(path).exists(), isFalse);
     }
@@ -290,19 +294,6 @@ void main() {
       }
     },
   );
-
-  test('startup does not create a missing user-state database', () async {
-    final prepared = fixture('missing-session');
-    await prepared.prepare();
-    final state = File(
-      p.join(prepared.library.root.path, 'databases', 'user_state.db'),
-    );
-    expect(await state.exists(), isFalse);
-    expect(await prepared.openForMeasurement(fixtureState: 'prepared'), 0);
-    expect(await state.exists(), isFalse);
-    expect(await prepared.openForMeasurement(fixtureState: 'reused'), 1);
-    expect(await state.exists(), isFalse);
-  });
 
   test('invalid saved state fails without advancing fixture history', () async {
     final prepared = fixture('invalid-session');

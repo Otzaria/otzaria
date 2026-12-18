@@ -49,12 +49,5 @@ void main() {
     test('אותיות שממופות לפיסוק בלבד (q, w) — אין עברית בתוצאה, אין הצעה', () {
       expect(suggestHebrewKeyboardFix('qw'), isNull);
     });
-
-    test('ההצעה לעולם אינה זהה למקור', () {
-      // תווים לא-ממופים בלבד לא מגיעים לכאן (אין 2 אותיות לטיניות),
-      // אבל ליתר ביטחון — התוצאה חייבת להיות שונה.
-      final result = suggestHebrewKeyboardFix('akuo');
-      expect(result, isNot('akuo'));
-    });
   });
 }

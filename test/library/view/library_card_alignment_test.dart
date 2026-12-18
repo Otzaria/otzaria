@@ -228,7 +228,8 @@ void main() {
     expect(boxes.map((box) => box.top).toSet(), hasLength(2));
     expect(second.top, closeTo(first.bottom, 0.5));
     expect(card.bottom - second.bottom, closeTo(10, 0.5));
-    expect(find.byTooltip(long), findsOneWidget);
+    // issue #7312: מקטע חתוך מציג בריחוף את כל הנתיב.
+    expect(find.byTooltip('$long › $short'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

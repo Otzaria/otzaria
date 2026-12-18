@@ -92,6 +92,7 @@ class ContextMenuUtils {
 
   static TextBook _targetBookFromLink(Link link) {
     return TextBook(
+      id: link.targetBookId,
       title: utils.getTitleFromPath(link.path2),
       categoryId: link.targetCategoryId,
       fileType: link.targetFileType,

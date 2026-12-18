@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:otzaria/work_status/work_status_cubit.dart';
+import 'package:otzaria/work_status/work_status_title_chips.dart';
+import 'package:otzaria/work_status/work_status_item.dart';
 import 'package:otzaria/navigation/view/tab_background_painter.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:flutter/gestures.dart';
@@ -14,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_tab_info.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
@@ -78,6 +81,9 @@ class _ControlledSearchBloc extends SearchBloc {
 }
 
 class _NewTabRegistryRepo extends Fake implements PluginRegistryRepository {
+  @override
+  Future<InstalledPlugin?> getPlugin(String id) async => null;
+
   @override
   Future<String?> getNewTabPageOwner() async =>
       PluginNewTabPageRegistry.instance.activePluginId;
@@ -197,46 +203,75 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
-  group('active workspace name in title-bar tooltip (issue #5501)', () {
+  group('active workspace name in the title bar (issues #5501, #7033)', () {
     final study = Workspace(id: 'a', name: 'עיון', tabs: const []);
     final lesson = Workspace(id: 'b', name: 'שיעור', tabs: const []);
+    const nameKey = ValueKey('title-bar-workspace-name');
 
     Future<void> pump(
       WidgetTester tester, {
       WorkspaceBloc? workspaceBloc,
+      Size size = const Size(1200, 800),
+      int tabCount = 1,
+      WorkStatusCubit? workStatusCubit,
+      AppWindowRole? role,
     }) async {
-      final tab = _makeTextTab('ספר א');
-      final tabsBloc = _TestTabsBloc(
-        TabsState(tabs: [tab], currentTabIndex: 0),
-      );
+      final tabs = [
+        for (var i = 0; i < tabCount; i++) _makeTextTab('ספר ${i + 1}'),
+      ];
+      final tabsBloc = _TestTabsBloc(TabsState(tabs: tabs, currentTabIndex: 0));
       final navigationBloc = _TestNavigationBloc(
         const NavigationState(currentScreen: Screen.reading),
       );
       final settingsBloc = _TestSettingsBloc(SettingsState.initial());
       addTearDown(() async {
-        tab.dispose();
+        for (final tab in tabs) {
+          tab.dispose();
+        }
         await tabsBloc.close();
         await navigationBloc.close();
         await settingsBloc.close();
       });
-      await _setSurfaceSize(tester, const Size(1200, 800));
+      await _setSurfaceSize(tester, size);
       await _pumpTitleBar(
         tester,
         tabsBloc: tabsBloc,
         navigationBloc: navigationBloc,
         settingsBloc: settingsBloc,
         workspaceBloc: workspaceBloc,
+        workStatusCubit: workStatusCubit,
+        role: role,
       );
     }
 
-    testWidgets('the tooltip names the active workspace and follows a switch', (
+    _TestWorkspaceBloc blocOf(List<Workspace> workspaces) {
+      final bloc = _TestWorkspaceBloc(
+        WorkspaceState(workspaces: workspaces, activeWorkspaceId: 'a'),
+      );
+      addTearDown(bloc.close);
+      return bloc;
+    }
+
+    String? shownName(WidgetTester tester) {
+      final finder = find.byKey(nameKey);
+      if (finder.evaluate().isEmpty) return null;
+      return tester
+          .widget<Text>(
+            find.descendant(of: finder, matching: find.byType(Text)),
+          )
+          .data;
+    }
+
+    testWidgets('the tooltip names the active workspace and follows a switch '
+        '(a medium window, where the name is not shown in the bar)', (
       tester,
     ) async {
-      final workspaceBloc = _TestWorkspaceBloc(
-        WorkspaceState(workspaces: [study, lesson], activeWorkspaceId: 'a'),
+      final workspaceBloc = blocOf([study, lesson]);
+      await pump(
+        tester,
+        workspaceBloc: workspaceBloc,
+        size: const Size(700, 800),
       );
-      addTearDown(workspaceBloc.close);
-      await pump(tester, workspaceBloc: workspaceBloc);
 
       expect(
         find.byTooltip(RegExp('החלף שולחן עבודה.*נוכחי: עיון')),
@@ -275,6 +310,272 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
+
+    testWidgets('with several workspaces the active name is shown and follows '
+        'a switch, a rename and a delete', (tester) async {
+      final workspaceBloc = blocOf([study, lesson]);
+      await pump(tester, workspaceBloc: workspaceBloc);
+      expect(shownName(tester), 'עיון');
+
+      workspaceBloc.push(
+        WorkspaceState(workspaces: [study, lesson], activeWorkspaceId: 'b'),
+      );
+      await tester.pumpAndSettle();
+      expect(shownName(tester), 'שיעור');
+
+      final renamed = lesson.copyWith(name: 'שיעור ערב');
+      workspaceBloc.push(
+        WorkspaceState(workspaces: [study, renamed], activeWorkspaceId: 'b'),
+      );
+      await tester.pumpAndSettle();
+      expect(shownName(tester), 'שיעור ערב');
+
+      workspaceBloc.push(
+        WorkspaceState(workspaces: [renamed], activeWorkspaceId: 'b'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(nameKey), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('the name is quieter than the tabs: secondary text colour and '
+        'regular weight', (tester) async {
+      await pump(tester, workspaceBloc: blocOf([study, lesson]));
+      final name = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byKey(nameKey),
+            matching: find.byType(Text),
+          ),
+          matching: find.byType(RichText),
+        ),
+      );
+      final style = name.text.style!;
+      final cs = Theme.of(tester.element(find.byKey(nameKey))).colorScheme;
+      expect(style.color, cs.onSurfaceVariant);
+      expect(style.fontWeight ?? FontWeight.normal, FontWeight.normal);
+      expect(
+        style.fontSize,
+        Theme.of(tester.element(find.byKey(nameKey)))
+            .textTheme
+            .labelLarge!
+            .fontSize,
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('the pill has a permanent tonal surface at rest, and no '
+        'gray line separates it from the tabs (PR #7041)', (tester) async {
+      await pump(tester, workspaceBloc: blocOf([study, lesson]));
+      final button = tester.widget<TextButton>(
+        find.descendant(
+          of: find.byKey(nameKey),
+          matching: find.byType(TextButton),
+        ),
+      );
+      final cs = Theme.of(tester.element(find.byKey(nameKey))).colorScheme;
+      final style = button.style ?? const ButtonStyle();
+      final themed = Theme.of(
+        tester.element(find.byType(TextButton).first),
+      ).textButtonTheme.style;
+      Color? backgroundAt(Set<WidgetState> states) =>
+          style.backgroundColor?.resolve(states) ??
+          themed?.backgroundColor?.resolve(states);
+      expect(backgroundAt(const {}), cs.surfaceContainerHighest);
+      expect(
+        backgroundAt(const {WidgetState.hovered}),
+        cs.surfaceContainerHighest,
+        reason: 'hover draws on the same surface',
+      );
+      // המשטח הקבוע של הגלולה הוא ההפרדה מהכרטיסיות — בלי קו אפור.
+      expect(find.byType(VerticalDivider), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a truncated name shows the full name in the tooltip', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      const longName =
+          'שולחן עבודה עם שם ארוך מאוד כדי לבדוק איך הוא נחתך בסרגל העליון';
+      final long = study.copyWith(name: longName);
+      await pump(tester, workspaceBloc: blocOf([long, lesson]));
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byKey(nameKey),
+            matching: find.byType(Text),
+          ),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(paragraph.didExceedMaxLines, isTrue);
+      final tooltip = find.byWidgetPredicate(
+        (widget) =>
+            widget is Tooltip && (widget.message?.contains(longName) ?? false),
+      );
+      expect(tooltip, findsOneWidget);
+      expect(
+        TooltipTheme.of(tester.element(tooltip)).excludeFromSemantics,
+        isTrue,
+      );
+      expect(find.bySemanticsLabel(longName), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: tooltip,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                (widget.properties.tooltip?.isNotEmpty ?? false) &&
+                !widget.properties.tooltip!.contains(longName),
+          ),
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets(
+      'a name fitting at enlarged text scale stays out of its tooltip',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.93;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const name = 'לימודא';
+        await pump(
+          tester,
+          workspaceBloc: blocOf([study.copyWith(name: name), lesson]),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(name), matching: find.byType(RichText)),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(paragraph.size.width, greaterThan(160));
+        expect(find.byTooltip(RegExp(name)), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets('the name is not read twice by a screen reader', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, workspaceBloc: blocOf([study, lesson]));
+      expect(shownName(tester), 'עיון');
+      // השם הוא תווית הכפתור, וה-tooltip אינו חוזר עליו.
+      expect(find.bySemanticsLabel('עיון'), findsOneWidget);
+      expect(find.byTooltip(RegExp('נוכחי')), findsNothing);
+      semantics.dispose();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a long name is cut on one line and does not overflow', (
+      tester,
+    ) async {
+      final long = study.copyWith(name: 'שולחן עבודה ' * 12);
+      await pump(tester, workspaceBloc: blocOf([long, lesson]));
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byKey(nameKey)).width,
+        lessThanOrEqualTo(200),
+      );
+      final text = tester.widget<Text>(
+        find.descendant(of: find.byKey(nameKey), matching: find.byType(Text)),
+      );
+      expect(text.maxLines, 1);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byKey(nameKey),
+            matching: find.byType(Text),
+          ),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(paragraph.didExceedMaxLines, isTrue);
+      expect(
+        paragraph.size.height,
+        lessThan(paragraph.text.style!.fontSize! * 2),
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('the "+" icon and the name are one button: one hover and '
+        'press surface (PR #7041)', (tester) async {
+      await pump(tester, workspaceBloc: blocOf([study, lesson]));
+      final button = find.descendant(
+        of: find.byKey(nameKey),
+        matching: find.byType(TextButton),
+      );
+      expect(button, findsOneWidget);
+      final icon = find.byIcon(OtzariaIcons.window_overlap_24_regular);
+      expect(icon, findsOneWidget, reason: 'no separate "+" button remains');
+      expect(find.descendant(of: button, matching: icon), findsOneWidget);
+      expect(
+        find.descendant(of: button, matching: find.text('עיון')),
+        findsOneWidget,
+      );
+      expect(tester.widget<TextButton>(button).onPressed, isNotNull);
+      expect(find.byTooltip(RegExp(r'^החלף שולחן עבודה \(')), findsOneWidget);
+      // באותו גובה של כפתורי האייקון שלידו.
+      final history = find.ancestor(
+        of: find.byIcon(FluentIcons.history_24_regular),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.getSize(button).height, tester.getSize(history).height);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a secondary window shows its own workspace name', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        workspaceBloc: blocOf([study, lesson]),
+        role: const AppWindowRole.view(),
+      );
+      expect(shownName(tester), 'עיון');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a single workspace, no WorkspaceBloc or a narrow window '
+        'show no name', (tester) async {
+      await pump(tester, workspaceBloc: blocOf([study]));
+      expect(find.byKey(nameKey), findsNothing);
+      expect(
+        find.byIcon(OtzariaIcons.window_overlap_24_regular),
+        findsOneWidget,
+      );
+
+      await pump(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(nameKey), findsNothing);
+
+      await pump(
+        tester,
+        workspaceBloc: blocOf([study, lesson]),
+        size: const Size(500, 800),
+      );
+      expect(find.byKey(nameKey), findsNothing);
+      expect(
+        find.byIcon(OtzariaIcons.window_overlap_24_regular),
+        findsOneWidget,
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a medium window with many tabs and a status pill shows no '
+        'name and does not overflow', (tester) async {
+      final workStatus = _CollapsedWorkStatusCubit();
+      addTearDown(workStatus.close);
+      await pump(
+        tester,
+        workspaceBloc: blocOf([study, lesson]),
+        size: const Size(620, 800),
+        tabCount: 12,
+        workStatusCubit: workStatus,
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(WorkStatusTitleChips),
+          matching: find.byKey(const ValueKey('library')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(nameKey), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   });
 
   testWidgets(
@@ -484,6 +785,34 @@ void main() {
     );
 
     expect(find.byTooltip('ספר א, פרק א'), findsOneWidget);
+  });
+
+  testWidgets('כרטיסיה בלי תאום מציגה את המיקום בכותרת כשיש מקום (#7267)', (
+    tester,
+  ) async {
+    final tab = _makeTextTab('ספר', currentTitle: 'א');
+    final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final navigationBloc = _TestNavigationBloc(
+      const NavigationState(currentScreen: Screen.reading),
+    );
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+
+    addTearDown(() async {
+      tab.dispose();
+      await tabsBloc.close();
+      await navigationBloc.close();
+      await settingsBloc.close();
+    });
+
+    await _setSurfaceSize(tester, const Size(1600, 800));
+    await _pumpTitleBar(
+      tester,
+      tabsBloc: tabsBloc,
+      navigationBloc: navigationBloc,
+      settingsBloc: settingsBloc,
+    );
+
+    expect(find.text('ספר, א'), findsOneWidget);
   });
 
   testWidgets('אותו ספר בכמה כרטיסיות מציג את המיקום בכותרת (issue #5146)', (
@@ -2412,6 +2741,7 @@ void main() {
       strip.onDragStarted!(
         strip.tabs.firstWhere((tab) => tab.title == 'ספר ב'),
         () {},
+        Object(),
       );
       await gesture.up();
       await tester.pumpAndSettle();
@@ -2528,41 +2858,71 @@ void main() {
       );
     }
 
-    testWidgets('השהייה מעל כרטיסיה בגרירה פותחת אותה', (tester) async {
-      final first = _makeTextTab('ספר א');
-      final second = _makeTextTab('ספר ב');
-      final tabsBloc = _SelectingTabsBloc(
-        TabsState(tabs: [first, second], currentTabIndex: 0),
-      );
-      final navigationBloc = _TestNavigationBloc(
-        const NavigationState(currentScreen: Screen.reading),
-      );
-      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    testWidgets(
+      'גרירת כרטיסיה לאורך הרצועה אינה מציגה את הכרטיסיות שהיא עוברת (issue #7690)',
+      (tester) async {
+        final tabs = [
+          _makeTextTab('בראשית'),
+          _makeTextTab('ספר ב'),
+          _makeTextTab('ספר ג'),
+          _makeTextTab('ספר ד'),
+        ];
+        final tabsBloc = _SelectingTabsBloc(
+          TabsState(tabs: tabs, currentTabIndex: 0),
+        );
+        final navigationBloc = _TestNavigationBloc(
+          const NavigationState(currentScreen: Screen.reading),
+        );
+        final settingsBloc = _TestSettingsBloc(SettingsState.initial());
 
-      addTearDown(() async {
-        first.dispose();
-        second.dispose();
-        await tabsBloc.close();
-        await navigationBloc.close();
-        await settingsBloc.close();
-      });
+        addTearDown(() async {
+          for (final tab in tabs) {
+            tab.dispose();
+          }
+          await tabsBloc.close();
+          await navigationBloc.close();
+          await settingsBloc.close();
+        });
 
-      await _setSurfaceSize(tester, const Size(1200, 800));
-      await _pumpTitleBar(
-        tester,
-        tabsBloc: tabsBloc,
-        navigationBloc: navigationBloc,
-        settingsBloc: settingsBloc,
-      );
-      await tester.pumpAndSettle();
+        await _setSurfaceSize(tester, const Size(1200, 800));
+        await _pumpTitleBar(
+          tester,
+          tabsBloc: tabsBloc,
+          navigationBloc: navigationBloc,
+          settingsBloc: settingsBloc,
+        );
+        await tester.pumpAndSettle();
 
-      tester
-          .widget<ReadingTabStrip>(find.byType(ReadingTabStrip))
-          .onSpringOpen!(second);
-      await tester.pumpAndSettle();
+        // המרכזים לפני הגרירה: בזמן הגרירה השכנות זזות ומפנות מקום.
+        final centers = [
+          for (final title in ['ספר ב', 'ספר ג', 'ספר ד'])
+            tester.getCenter(find.text(title)),
+        ];
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('בראשית')),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump(const Duration(milliseconds: 20));
 
-      expect(tabsBloc.state.currentTabIndex, 1);
-    });
+        // משתהים מעל כל כרטיסיה בדרך, פריים אחר פריים: הפעילה נשארת בראשית.
+        for (final center in centers) {
+          await gesture.moveTo(center);
+          for (var frame = 0; frame < 10; frame++) {
+            await tester.pump(const Duration(milliseconds: 100));
+            expect(tabsBloc.state.currentTabIndex, 0);
+          }
+        }
+        expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        final moves = tabsBloc.addedEvents.whereType<MoveTab>().toList();
+        expect(moves, hasLength(1));
+        expect(moves.single.tab, same(tabs[0]));
+        expect(moves.single.newIndex, greaterThan(0));
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
 
     testWidgets('סידור מחדש שולח MoveTab בלבד — הבחירה בנגררת נעשית ב-bloc', (
       tester,
@@ -3868,6 +4228,47 @@ void main() {
           (c) => c.constraints == BoxConstraints.tightFor(width: 1, height: 24),
         );
 
+    // issue #7246: החלונית הממוזערת נעלמה כשהעכבר עבר מהכרטיסייה אליה. כמו
+    // בשורת המשימות, היא נשארת כשהעכבר עליה, ולחיצה עליה עוברת לכרטיסייה.
+    testWidgets('the hover preview stays under the mouse and a click on it '
+        'switches to its tab (issue #7246)', (tester) async {
+      final tabs = await pumpTabs(tester, 3);
+      final tab = find.byType(Tab).at(2);
+      final gesture = await hoverAt(tester, tester.getCenter(tab));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      final preview = find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == '_TabThumbnailBody',
+      );
+      expect(preview, findsOneWidget);
+      final previewRect = tester.getRect(preview);
+      expect(previewRect.top, greaterThan(tester.getRect(tab).center.dy));
+
+      // מעבר אל מרכז החלונית, דרך הקצה התחתון של הכרטיסייה.
+      await gesture.moveTo(Offset(tester.getCenter(tab).dx, previewRect.top));
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.moveTo(previewRect.center);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(preview, findsOneWidget, reason: 'נשארת כשהעכבר עליה');
+
+      await gesture.down(previewRect.center);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(
+        tabsBloc.addedEvents.whereType<SetCurrentTab>().map((e) => e.index),
+        [2],
+        reason: 'לחיצה על החלונית עוברת לכרטיסייה ${tabs[2].title}',
+      );
+
+      await gesture.moveTo(const Offset(450, 700));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(preview, findsNothing, reason: 'יציאה מהחלונית סוגרת אותה');
+    });
+
     // issue #3797: בכרטיסיות צפופות ה-X הופיע בריחוף בתוך הכרטיסיה, ולחיצה
     // כדי לעבור אליה סגרה אותה. בכרטיסיה צרה שאינה נבחרת הוא מופיע בצד, בקצה
     // הכרטיסיה, ואינו מגיע למרכזה.
@@ -4743,7 +5144,7 @@ void main() {
     );
 
     final bookmarkX = tester
-        .getCenter(find.byIcon(FluentIcons.bookmark_24_regular))
+        .getCenter(find.byIcon(FluentIcons.bookmark_multiple_24_regular))
         .dx;
     final searchX = tester.getCenter(find.byType(TabSearchButton)).dx;
     final tabX = tester.getCenter(find.text('ספר א')).dx;
@@ -5096,6 +5497,7 @@ Future<void> _pumpTitleBar(
   AppWindowController? controller,
   bool captionScope = false,
   TextDirection? textDirection,
+  WorkStatusCubit? workStatusCubit,
 }) async {
   await tester.pumpWidget(
     // CustomTitleBar שולף את החלון מ-[AppWindowScope] (maximize בלחיצה
@@ -5107,7 +5509,10 @@ Future<void> _pumpTitleBar(
       role: role,
       child: MultiBlocProvider(
         providers: [
-          BlocProvider<WorkStatusCubit>(create: (_) => WorkStatusCubit()),
+          if (workStatusCubit != null)
+            BlocProvider<WorkStatusCubit>.value(value: workStatusCubit)
+          else
+            BlocProvider<WorkStatusCubit>(create: (_) => WorkStatusCubit()),
           BlocProvider<TabsBloc>.value(value: tabsBloc),
           BlocProvider<NavigationBloc>.value(value: navigationBloc),
           BlocProvider<SettingsBloc>.value(value: settingsBloc),
@@ -5314,6 +5719,26 @@ class _TestWorkspaceBloc extends Cubit<WorkspaceState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// גלולת מצב מכווצת בשורת הכותרת, בלי לחכות לטיימר הכיווץ.
+class _CollapsedWorkStatusCubit extends WorkStatusCubit {
+  _CollapsedWorkStatusCubit() {
+    emit(
+      const WorkStatusState(
+        items: {
+          'library': WorkStatusItem(
+            id: 'library',
+            title: 'עדכון ספרייה',
+            message: 'מוריד עדכון ספרייה',
+            progress: 0.4,
+            chipLabel: 'ספרייה',
+          ),
+        },
+        collapsedIds: {'library'},
+      ),
+    );
+  }
 }
 
 class _TestHistoryBloc extends Cubit<HistoryState> implements HistoryBloc {

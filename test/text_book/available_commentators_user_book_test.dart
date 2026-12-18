@@ -167,6 +167,16 @@ void main() {
       });
 
       final userDb = (await holder.repository).database;
+      final raw = await userDb.database;
+      raw.execute('PRAGMA foreign_keys = OFF');
+      raw.execute(
+        'INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, ?)',
+        ['רש"י על בראשית'],
+      );
+      raw.execute(
+        'INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, ?)',
+        ['חידושים אישיים'],
+      );
       await UserContentRepository(userDb).replaceUserLinks([
         for (final title in ['רש"י על בראשית', 'חידושים אישיים'])
           UserLinkRecord(

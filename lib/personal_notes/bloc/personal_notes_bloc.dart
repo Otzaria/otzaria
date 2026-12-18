@@ -277,9 +277,6 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
         newNoteSourceSelectionOffset: event.sourceSelectionOffset,
         newNotePunctuationHidden: event.punctuationHidden,
         newNotePdfAnchor: event.pdfAnchor,
-        newNoteInitialContent: event.initialContent,
-        newNoteInitialFormat: event.initialFormat,
-        newNoteInitialTags: event.initialTags,
       ),
     );
   }

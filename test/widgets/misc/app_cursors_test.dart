@@ -1,8 +1,6 @@
 // מפעילים את הסשן ישירות, במקום דרך MouseTracker שמריץ אותו ב-FakeAsync.
 // ignore_for_file: invalid_use_of_protected_member
-@TestOn('windows')
-library;
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,31 +36,86 @@ void main() {
   List<MethodCall> named(String method) =>
       calls.where((c) => c.method == method).toList();
 
+  // הסמנים המותאמים נבנים רק ב-Windows; כך הבדיקות רצות בכל מערכת.
+  final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
   test('falls back to the system hand before the cursor is created', () async {
-    await AppCursors.grab.createSession(0).activate();
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await AppCursors.grab.createSession(0).activate();
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
     expect(calls.single.method, 'activateSystemCursor');
     expect((calls.single.arguments as Map)['kind'], 'click');
   });
 
-  testWidgets('creates the hand at the view DPR and activates it', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1.5;
-    await tester.runAsync(AppCursors.ensureInitialized);
+  testWidgets(
+    'creates the open and the closed hand at the view DPR (issue #7146)',
+    (tester) async {
+      tester.view.devicePixelRatio = 1.5;
+      await tester.runAsync(AppCursors.ensureInitialized);
 
-    final create = named('createCustomCursor/windows').single;
-    final args = create.arguments as Map;
-    expect(args['width'], 27);
-    expect(args['height'], 27);
-    expect(args['hotX'], 13.5);
-    expect((args['buffer'] as Uint8List).length, 27 * 27 * 4);
+      final creates = [
+        for (final c in named('createCustomCursor/windows')) c.arguments as Map,
+      ];
+      expect(creates, hasLength(2));
+      for (final args in creates) {
+        expect(args['width'], 27);
+        expect(args['height'], 27);
+        expect(args['hotX'], 13.5);
+        expect((args['buffer'] as Uint8List).length, 27 * 27 * 4);
+      }
+      final [hand, fist] = creates;
+      expect(fist['name'], isNot(hand['name']));
+      expect(fist['buffer'], isNot(hand['buffer']));
+      final fistPixels = fist['buffer'] as Uint8List;
+      expect([
+        for (var i = 3; i < fistPixels.length; i += 4) fistPixels[i],
+      ], contains(255));
 
-    await tester.runAsync(
-      () => AppCursors.grabbing.createSession(0).activate(),
-    );
-    final set = named('setCustomCursor/windows').single;
-    expect((set.arguments as Map)['name'], args['name']);
-  });
+      // ב-Windows "יד סגורה" שונה מ"יד פתוחה", כדי ש-MouseTracker יחליף סשן.
+      expect(AppCursors.grabbing, isNot(AppCursors.grab));
+      calls.clear();
+      await tester.runAsync(
+        () => AppCursors.grabbing.createSession(0).activate(),
+      );
+      await tester.runAsync(() => AppCursors.grab.createSession(0).activate());
+      expect(
+        [
+          for (final c in named('setCustomCursor/windows'))
+            (c.arguments as Map)['name'],
+        ],
+        [fist['name'], hand['name']],
+      );
+      expect(named('createCustomCursor/windows'), isEmpty);
+    },
+    variant: windows,
+  );
+
+  testWidgets(
+    'a closed hand that fails to build falls back to the system hand',
+    (tester) async {
+      tester.view.devicePixelRatio = 4;
+      binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.mouseCursor,
+        (call) async {
+          calls.add(call);
+          if (call.method == 'createCustomCursor/windows') {
+            throw PlatformException(code: 'error');
+          }
+          return null;
+        },
+      );
+      await tester.runAsync(
+        () => AppCursors.grabbing.createSession(0).activate(),
+      );
+      final activate = named('activateSystemCursor').single;
+      expect((activate.arguments as Map)['kind'], 'click');
+      expect(named('setCustomCursor/windows'), isEmpty);
+    },
+    variant: windows,
+  );
 
   testWidgets('creates another cursor lazily after a DPR change', (
     tester,
@@ -80,7 +133,7 @@ void main() {
     calls.clear();
     await tester.runAsync(() => AppCursors.grab.createSession(0).activate());
     expect(named('createCustomCursor/windows'), isEmpty);
-  });
+  }, variant: windows);
 
   testWidgets('a session replaced before creation finishes stays silent', (
     tester,
@@ -93,7 +146,7 @@ void main() {
       return activation;
     });
     expect(named('setCustomCursor/windows'), isEmpty);
-  });
+  }, variant: windows);
 
   testWidgets('each view gets a hand built for its own DPR', (tester) async {
     await tester.runAsync(AppCursors.ensureInitialized);
@@ -126,7 +179,8 @@ void main() {
         ],
       ),
     );
-    expect(AppCursors.grabOf(first), AppCursors.grabbingOf(first));
+    expect(AppCursors.grabOf(first), isNot(AppCursors.grabbingOf(first)));
+    expect(AppCursors.grabbingOf(first), AppCursors.grabbingOf(first));
     expect(AppCursors.grabOf(first), isNot(AppCursors.grabOf(other)));
 
     calls.clear();
@@ -154,5 +208,5 @@ void main() {
       (named('createCustomCursor/windows').single.arguments as Map)['width'],
       50,
     );
-  });
+  }, variant: windows);
 }

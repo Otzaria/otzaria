@@ -359,6 +359,16 @@ void main() {
     expect(seen.first, ['חושן', 'משפט', 'א']);
   });
 
+  test('חיפוש לפי חלק של הטור שומר את שם החלק בציון (#7495)', () async {
+    seedLibrary(const [
+      (id: 380, title: 'טור', acronyms: ['טור יורה דעה']),
+    ]);
+    final seen = <List<String>?>[];
+    await buildFindRefRepo(tocQueryTokensSeen: seen).findRefs('יורה דעה שט ג');
+
+    expect(seen.single, ['דעה', 'שט', 'ג']);
+  });
+
   group('פירוש המשניות לרמב"ם (#6460)', () {
     const books = [
       (

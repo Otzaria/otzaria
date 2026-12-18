@@ -54,11 +54,12 @@ class _Repository extends TextBookRepository {
   Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
 
   @override
-  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
-  getCommentatorsWithRarity(TextBook book) async => (
-    all: const [_commentator],
+  Future<({List<CommentatorInfo> commentators, Set<String> rare})>
+  getCommentatorsDetailed(TextBook book) async => (
+    commentators: [
+      for (final title in const [_commentator]) CommentatorInfo(title: title),
+    ],
     rare: const <String>{},
-    unresolved: const <String>{},
   );
 
   @override

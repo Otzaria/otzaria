@@ -46,6 +46,13 @@ import 'package:path/path.dart' as p;
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/utils/file/open_in_file_manager.dart';
 
+/// כרטיס מיקום האחסון (כרטיס SD) קיים רק ב-Android.
+bool _androidStorageShown(BuildContext _) => Platform.isAndroid;
+
+/// תיקיות מותאמות אישית — רק בדסקטופ; במובייל יש ייבוא ספרים אישיים.
+bool _customFoldersShown(BuildContext _) =>
+    !(Platform.isAndroid || Platform.isIOS);
+
 /// טאב הגדרות ספרייה
 class LibrarySettingsTab extends StatefulWidget {
   const LibrarySettingsTab({super.key});
@@ -130,6 +137,7 @@ class LibrarySettingsTab extends StatefulWidget {
       tab: SettingsTab.library,
       cardId: 'library.custom_folders',
       keywords: ['תיקיות', 'מותאם'],
+      isShown: _customFoldersShown,
     ),
     SettingsSearchEntry(
       id: 'library.attached_libraries',
@@ -154,6 +162,7 @@ class LibrarySettingsTab extends StatefulWidget {
       tab: SettingsTab.library,
       cardId: 'library.android_storage',
       keywords: ['sd', 'כרטיס זיכרון', 'אחסון חיצוני'],
+      isShown: _androidStorageShown,
     ),
     SettingsSearchEntry(
       id: 'library.custom_folders.merge_into_library',
@@ -172,6 +181,7 @@ class LibrarySettingsTab extends StatefulWidget {
         'ספרייה',
         'עץ',
       ],
+      isShown: _customFoldersShown,
     ),
   ];
 
@@ -618,7 +628,8 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
 
                     // בחירת מיקום אחסון (Android בלבד) — מוצג רק כשקיים
                     // כרטיס SD; הרכיב עצמו מסתיר את עצמו אחרת.
-                    if (Platform.isAndroid) const AndroidStorageLocationCard(),
+                    if (_androidStorageShown(context))
+                      const AndroidStorageLocationCard(),
 
                     // ייבוא ספרים אישיים (רק במובייל — בדסקטופ יש תיקיות
                     // מותאמות אישית עם גישה ישירה למערכת הקבצים)
@@ -640,7 +651,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
                     ],
 
                     // תיקיות מותאמות אישית (רק בדסקטופ)
-                    if (!(Platform.isAndroid || Platform.isIOS)) ...[
+                    if (_customFoldersShown(context)) ...[
                       CustomFoldersPanel(
                         mergeToggle: SettingsSwitchTile(
                           icon: OtzariaIcons.person_24_regular,

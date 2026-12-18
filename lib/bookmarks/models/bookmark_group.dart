@@ -9,11 +9,15 @@ class BookmarkGroup {
   final List<Bookmark> items;
   final DateTime? createdAt;
 
+  /// [Workspace.id] של הקבוצה; null = משותפת לכל השולחנות.
+  final String? workspaceId;
+
   BookmarkGroup({
     String? id,
     required this.name,
     required this.items,
     this.createdAt,
+    this.workspaceId,
   }) : id = id ?? _generateId();
 
   static int _idCounter = 0;
@@ -37,12 +41,17 @@ class BookmarkGroup {
     return intersection / larger;
   }
 
-  BookmarkGroup copyWith({String? name, List<Bookmark>? items}) {
+  BookmarkGroup copyWith({
+    String? name,
+    List<Bookmark>? items,
+    String? workspaceId,
+  }) {
     return BookmarkGroup(
       id: id,
       name: name ?? this.name,
       items: items ?? this.items,
       createdAt: createdAt,
+      workspaceId: workspaceId ?? this.workspaceId,
     );
   }
 
@@ -55,6 +64,7 @@ class BookmarkGroup {
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'] as String)
           : null,
+      workspaceId: json['workspaceId'] as String?,
     );
   }
 
@@ -64,6 +74,7 @@ class BookmarkGroup {
       'name': name,
       'items': items.map((item) => item.toJson()).toList(),
       'createdAt': createdAt?.toIso8601String(),
+      'workspaceId': ?workspaceId,
     };
   }
 }

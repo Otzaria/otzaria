@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/reader_section_content_tracker.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
@@ -51,11 +54,13 @@ void main() {
     expect(change?.changeType, 'source-content');
     expect(events, hasLength(1));
     expect(events.single['schemaVersion'], 1);
-    expect(events.single['oldSourceTextHash'], isNotEmpty);
-    expect(events.single['newSourceTextHash'], isNotEmpty);
     expect(
       events.single['oldSourceTextHash'],
-      isNot(events.single['newSourceTextHash']),
+      sha256.convert(utf8.encode('old source')).toString(),
+    );
+    expect(
+      events.single['newSourceTextHash'],
+      sha256.convert(utf8.encode('new source')).toString(),
     );
     expect(events.single['reason'], 'book-updated');
   });
@@ -229,6 +234,11 @@ void main() {
   });
 
   test('rejects an unsupported reason before changing the baseline', () async {
+    await tracker.recordSnapshot(
+      bookId: 'book',
+      sectionIndex: 1,
+      sourceText: 'old source',
+    );
     await expectLater(
       tracker.recordSnapshot(
         bookId: 'book',
@@ -244,7 +254,9 @@ void main() {
       sourceText: 'source',
     );
 
-    expect(events, isEmpty);
+    // הקריאה שנדחתה לא החליפה את ה-baseline, ולכן השינוי מדווח.
+    expect(events, hasLength(1));
+    expect(events.single['changeType'], 'source-content');
   });
 
   test('שני ספרים בעלי אותו שם — bookDbId שונה, אין התנגשות ב-cache', () async {
@@ -309,24 +321,26 @@ void main() {
     // מוחק רק id=1
     tracker.forgetBook('ספר', bookDbId: 1, bookType: 'text');
 
-    // id=1 — snapshot נמחק, אין אירוע על snapshot זהה
+    // id=1 — ה-snapshot נמחק, ולכן טקסט חדש הוא baseline ולא שינוי.
     await tracker.recordSnapshot(
       bookId: 'ספר',
       bookDbId: 1,
       bookType: 'text',
       sectionIndex: 0,
-      sourceText: 'old text',
+      sourceText: 'new text',
     );
     expect(events, isEmpty);
 
-    // id=2 — snapshot קיים, text זהה — אין אירוע
+    // id=2 — ה-snapshot נשמר, ולכן טקסט חדש מדווח כשינוי.
     await tracker.recordSnapshot(
       bookId: 'ספר',
       bookDbId: 2,
       bookType: 'pdf',
       sectionIndex: 0,
-      sourceText: 'old pdf',
+      sourceText: 'new pdf',
     );
-    expect(events, isEmpty);
+    expect(events, hasLength(1));
+    expect(events.single['id'], 2);
+    expect(events.single['type'], 'pdf');
   });
 }

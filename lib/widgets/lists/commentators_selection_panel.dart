@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
+import 'package:otzaria/book_common/utils/commentator_search_index.dart';
+import 'package:otzaria/data/cache/acronyms_cache.dart';
+import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/book_common/models/book_sort_order.dart';
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -113,6 +118,8 @@ class _CommentatorsSelectionPanelState
   List<String> _modern = [];
   List<String> _ungrouped = [];
   int _updateGeneration = 0;
+  CommentatorSearchIndex? _searchIndex;
+  bool _listeningForSearchAliases = false;
 
   @override
   void initState() {
@@ -123,7 +130,12 @@ class _CommentatorsSelectionPanelState
   @override
   void didUpdateWidget(CommentatorsSelectionPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.groups != widget.groups ||
+    final groupsChanged = !listEquals(oldWidget.groups, widget.groups);
+    if (groupsChanged) {
+      _searchIndex = null;
+      _warmSearchAliases();
+    }
+    if (groupsChanged ||
         oldWidget.sortOrder != widget.sortOrder ||
         oldWidget.bookTitle != widget.bookTitle ||
         !setEquals(oldWidget.rareCommentators, widget.rareCommentators) ||
@@ -163,6 +175,7 @@ class _CommentatorsSelectionPanelState
 
   @override
   void dispose() {
+    _listenForSearchAliases(false);
     _searchController.dispose();
     super.dispose();
   }
@@ -179,16 +192,69 @@ class _CommentatorsSelectionPanelState
     return allowed;
   }
 
+  void _listenForSearchAliases(bool active) {
+    if (_listeningForSearchAliases == active) return;
+    _listeningForSearchAliases = active;
+    final aliases = AcronymsCache.instance.revisionChanges;
+    final repository = SqliteDataProvider.instance.repositoryChanges;
+    if (active) {
+      aliases.addListener(_onAliasRevisionChanged);
+      repository.addListener(_warmSearchAliases);
+    } else {
+      aliases.removeListener(_onAliasRevisionChanged);
+      repository.removeListener(_warmSearchAliases);
+      _searchIndex = null;
+    }
+  }
+
+  void _onSearchChanged(String text) {
+    _listenForSearchAliases(text.trim().isNotEmpty);
+    _update();
+    _warmSearchAliases();
+  }
+
+  void _onAliasRevisionChanged() {
+    _searchIndex = null;
+    _update();
+    scheduleMicrotask(_warmSearchAliases);
+  }
+
+  void _warmSearchAliases() {
+    if (!_listeningForSearchAliases) return;
+    final acronyms = AcronymsCache.instance;
+    unawaited(acronyms.warmUp());
+    if (widget.groups.any(
+      (group) => group.targetsByTitle.values.any(
+        (targets) => targets.any((target) => target.source.isAttached),
+      ),
+    )) {
+      unawaited(acronyms.warmUpAttachedWhenReady());
+    }
+  }
+
+  /// המפרשים התואמים לטקסט החיפוש; null כשאין סינון. האינדקס נבנה בהקלדה
+  /// הראשונה ונשמר עד שהקבוצות או הכינויים מתחלפים.
+  Set<String>? _titlesMatchingSearch() {
+    final text = _searchController.text;
+    if (text.trim().isEmpty) return null;
+    final index = _searchIndex ??= CommentatorSearchIndex.forGroups(
+      widget.groups,
+      acronyms: AcronymsCache.instance,
+    );
+    return index.match(text);
+  }
+
   Future<List<String>> _filterGroup(
     List<CommentatorGroup> groups,
     String groupTitle,
+    Set<String>? matchingSearch,
   ) async {
     final group = CommentatorGroup.groupByTitle(groups, groupTitle);
     final allowedByType = _titlesAllowedByType();
     final filteredByQuery = group.commentators
         .where(_isCommentatorVisible)
         .where((title) => allowedByType?.contains(title) ?? true)
-        .where((title) => title.contains(_searchController.text));
+        .where((title) => matchingSearch?.contains(title) ?? true);
 
     if (_selectedTopics.isEmpty) {
       return filteredByQuery.toList();
@@ -213,13 +279,14 @@ class _CommentatorsSelectionPanelState
   Future<void> _update() async {
     final generation = ++_updateGeneration;
     final groups = orderCommentatorGroups(widget.groups, widget.sortOrder);
-    final torahShebichtav = await _filterGroup(groups, 'תורה שבכתב');
-    final chazal = await _filterGroup(groups, 'חז"ל');
-    final geonim = await _filterGroup(groups, 'גאונים');
-    final rishonim = await _filterGroup(groups, 'ראשונים');
-    final acharonim = await _filterGroup(groups, 'אחרונים');
-    final modern = await _filterGroup(groups, 'מחברי זמננו');
-    final ungrouped = await _filterGroup(groups, 'שאר מפרשים');
+    final matching = _titlesMatchingSearch();
+    final torahShebichtav = await _filterGroup(groups, 'תורה שבכתב', matching);
+    final chazal = await _filterGroup(groups, 'חז"ל', matching);
+    final geonim = await _filterGroup(groups, 'גאונים', matching);
+    final rishonim = await _filterGroup(groups, 'ראשונים', matching);
+    final acharonim = await _filterGroup(groups, 'אחרונים', matching);
+    final modern = await _filterGroup(groups, 'מחברי זמננו', matching);
+    final ungrouped = await _filterGroup(groups, 'שאר מפרשים', matching);
 
     final merged = <String>[];
 
@@ -575,8 +642,8 @@ class _CommentatorsSelectionPanelState
     final delegate = NavPanelSearchDelegate(
       controller: _searchController,
       hintText: 'סינון מפרשים...',
-      onChanged: (_) => _update(),
-      onClear: _update,
+      onChanged: _onSearchChanged,
+      onClear: () => _onSearchChanged(''),
     );
     final hasVisibleCommentators = _commentatorsList.isNotEmpty;
     final isSearchEmpty =

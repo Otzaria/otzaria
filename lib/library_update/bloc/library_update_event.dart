@@ -20,10 +20,15 @@ class StartLibraryUpdate extends LibraryUpdateEvent {
 ///
 /// [started] מושלם ב-`true` כשהריצה התחילה, וב-`false` כשעדכון אחר פועל.
 class StartLibraryMirrorUpdate extends LibraryUpdateEvent {
-  const StartLibraryMirrorUpdate(this.mirror, {required this.started});
+  const StartLibraryMirrorUpdate(
+    this.mirror, {
+    required this.started,
+    this.observeSourceReads,
+  });
 
   final LibraryMirror mirror;
   final Completer<bool> started;
+  final void Function(Future<void>? Function()?)? observeSourceReads;
 }
 
 /// "נסה שוב" / "המשך" מתוך הודעת העדכון: בודק שוב באותו מקור שבו רצה העדכון

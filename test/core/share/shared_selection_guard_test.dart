@@ -75,7 +75,7 @@ void main() {
       await tester.pump();
 
       expect(tester.takeException(), isNull);
-      expect(find.text(CommonMessages.shareFailed), findsOneWidget);
+      expect(find.text('${CommonMessages.shareFailed}.'), findsOneWidget);
 
       UiSnack.hide();
       await tester.pump(const Duration(seconds: 5));

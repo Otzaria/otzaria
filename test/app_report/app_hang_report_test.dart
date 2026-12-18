@@ -333,6 +333,7 @@ void main() {
       Future<bool> Function(CrashCandidate)? showPrompt,
     }) => CrashReportFlow(
       showPrompt: showPrompt ?? (_) async => true,
+      isDevelopmentBuild: () => false,
       service: service,
       collector: FakeAppReportCollector(),
       redactor: AppReportRedactor(environment: const {}),
@@ -387,17 +388,6 @@ void main() {
         CrashReportDecision.throttleKeyFor(anr),
         anr.signature!.hash,
       );
-    });
-
-    test('always: אותה חתימה פעם שנייה נחסמת במגבלה', () async {
-      final service = FakeAppReportService();
-      const hang = CrashCandidate.hang(signature: signature);
-      await flow(service).handle(hang);
-      expect(
-        await flow(service).handle(hang),
-        CrashReportOutcome.throttled,
-      );
-      expect(service.sent, hasLength(1));
     });
 
     test('תקיעה בלי חתימה — מפתח מגבלה נפרד מקריסה בלי חתימה', () {

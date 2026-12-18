@@ -3,7 +3,7 @@
 The scripts do the OS-specific work (SignTool and a temporary certificate store; `codesign` and a temporary
 keychain). These classes give them the SigningProvider shape, so the release workflows call
 `tool/signing/sign.py` and the POLICY decides which provider that is. A commercial certificate replaces them by
-registering another provider for the platform (docs/security/certificate-migration.md): the workflow steps stay.
+registering another provider for the platform: the workflow steps stay.
 
 The session (the imported certificate / keychain) outlives one process on purpose: the installer compiler runs in
 a later step and signs through the same store. `initialize` imports, `cleanup` removes, and sign.py calls cleanup

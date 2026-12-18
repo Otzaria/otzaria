@@ -47,9 +47,27 @@ jobs:
         with:
           ref: dev
           persist-credentials: false
-  refresh_assistant:
+  plan_refresh:
     needs: reconcile
-    if: needs.reconcile.outputs.refresh == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
+    if: needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: dev
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.reconcile.outputs.app_sha }}
+          path: released-app
+          sparse-checkout: assets/semantic
+          persist-credentials: false
+      - name: Decide
+        run: python3 tool/release/refresh_release_metadata.py --plan release.json work
+  refresh_assistant:
+    needs: [reconcile, plan_refresh]
+    if: (needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true') && needs.plan_refresh.outputs.needed == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
     environment: ${{ needs.reconcile.outputs.signed == 'true' && 'production-signing' || '' }}
     runs-on: ubuntu-latest
     steps:
@@ -127,6 +145,37 @@ class LibrarySyncSecretsTest(unittest.TestCase):
         self.assertEqual(wf(L.LIBRARY_SYNC, LIBRARY_SYNC_OK), [])
         self.assertIn("secret-scope", rules(wf("other.yml", LIBRARY_SYNC_OK)))
 
+    def test_repair_signing_is_scoped_to_its_exact_condition_and_directory(self):
+        repair = r"""
+      - name: Repair metadata
+        if: needs.reconcile.outputs.repair == 'true'
+        env:
+          RELEASE_GPG_PRIVATE_SUBKEY: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY || '' }}
+          RELEASE_GPG_PASSPHRASE: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PASSPHRASE || '' }}
+          SIGNING_ENVIRONMENT: production
+        run: |
+          python3 tool/release/refresh_release_metadata.py \
+            "$RUNNER_TEMP/assistant-repair/release.json" "$RUNNER_TEMP/assistant-repair"
+"""
+        text = self.with_index_append().replace("      - name: Publish refreshed metadata",
+                                                repair + "      - name: Publish refreshed metadata")
+        self.assertEqual(wf(L.LIBRARY_SYNC, text), [])
+        for original, replacement in (
+            ("assistant-repair", "other-directory"),
+            ("        if: needs.reconcile.outputs.repair == 'true'", "        if: always()"),
+        ):
+            with self.subTest(replacement=replacement):
+                self.assertIn("secret-use", rules(wf(L.LIBRARY_SYNC, text.replace(original, replacement))))
+
+    def test_append_signing_cannot_move_into_the_read_only_plan(self):
+        text = self.with_index_append()
+        start = text.index("      - name: Prepare the signed deferred index append")
+        end = text.index("      - name: Publish refreshed metadata")
+        step = text[start:end]
+        text = text[:start] + text[end:]
+        text = text.replace("      - name: Decide", step + "      - name: Decide")
+        self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
+
     def test_library_sync_still_requires_pinned_actions(self):
         text = LIBRARY_SYNC_OK.replace(
             "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -158,6 +207,33 @@ class LibrarySyncSecretsTest(unittest.TestCase):
             ("needs: reconcile", "needs: alternate"),
             ("github.repository == 'Otzaria/otzaria'", "true"),
         ):
+            with self.subTest(original=original):
+                text = LIBRARY_SYNC_OK.replace(original, replacement)
+                self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
+
+    def test_the_repair_of_an_interrupted_refresh_must_reach_the_planning_and_signing_jobs(self):
+        both = "needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'"
+        for original, replacement in (
+            ("    if: " + both + "\n    permissions", "    if: needs.reconcile.outputs.refresh == 'true'\n    permissions"),
+            ("(" + both + ") && needs.plan_refresh", "needs.reconcile.outputs.refresh == 'true' && needs.plan_refresh"),
+        ):
+            with self.subTest(original=original):
+                self.assertIn(original, LIBRARY_SYNC_OK)
+                text = LIBRARY_SYNC_OK.replace(original, replacement)
+                self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
+
+    def test_the_planning_job_cannot_gain_the_environment_secrets_or_write_access(self):
+        plan = "  plan_refresh:\n    needs: reconcile\n"
+        for replacement in (
+            plan + "    environment: production-signing\n",
+            plan + "    env:\n      K: ${{ secrets.RELEASE_GPG_PASSPHRASE }}\n",
+            plan.replace("needs: reconcile", "needs: [reconcile]"),
+        ):
+            with self.subTest(replacement=replacement):
+                text = LIBRARY_SYNC_OK.replace(plan, replacement)
+                self.assertTrue({"secret-scope", "secret-use"} & set(rules(wf(L.LIBRARY_SYNC, text))))
+        for original, replacement in (("      contents: read", "      contents: write"),
+                                      ("needs.plan_refresh.outputs.needed == 'true' && ", "")):
             with self.subTest(original=original):
                 text = LIBRARY_SYNC_OK.replace(original, replacement)
                 self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))

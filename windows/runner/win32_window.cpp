@@ -27,11 +27,8 @@ constexpr const wchar_t kGetPreferredBrightnessRegKey[] =
   L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 constexpr const wchar_t kGetPreferredBrightnessRegValue[] = L"AppsUseLightTheme";
 
-// The number of Win32Window objects that currently exist.
-// ⚠️ חלונות נוספים נוצרים על אותו thread (ראו docs/multi-window.md), ולכן
-// המונה הזה נקרא ונכתב משני threads. כ-`int` רגיל זה מרוץ נתונים: שני
-// חלונות שנסגרים במקביל עלולים שניהם לראות 0 ולבטל את רישום המחלקה
-// פעמיים, או לפספס את האפס ולא לבטל כלל. בחלון יחיד זה לא הופיע.
+// המונה משותף לכל החלונות. פעולות אטומיות מונעות מרוץ נתונים
+// כשחלונות נוצרים או נסגרים במקביל.
 static std::atomic<int> g_active_window_count{0};
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);

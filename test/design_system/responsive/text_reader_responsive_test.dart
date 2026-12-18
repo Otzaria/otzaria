@@ -968,6 +968,8 @@ class _FakeBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
     List<String>? commentatorsToShow,
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
+    String? workspaceId,
+    ReadingAnchor? readingAnchor,
   }) => true;
 
   @override

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
+import 'package:otzaria/book_common/view/commentator_links_preview.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -92,12 +93,7 @@ void main() {
         expect(descriptions, contains('  ראשון'));
         expect(descriptions, contains('  אחרון'));
         expect(descriptions, isNot(contains('  בחוץ')));
-        expect(fixture.repository.calls, contains((start: 0, end: 3)));
-        expect(
-          fixture.repository.calls,
-          contains((start: 0, end: 0)),
-          reason: 'פעולות מקור ואח מקביל ממשיכות לקבל רק את שורת הכותרת',
-        );
+        expect(fixture.repository.calls, [(start: 0, end: 3)]);
 
         _entry(entries, 'הצג את כל המפרשים על קטע זה').onTap!();
         await tester.pump();
@@ -111,6 +107,40 @@ void main() {
               .single
               .commentators,
           ['ראשון', 'אחרון'],
+        );
+      });
+
+      testWidgets('לחיצה מהצצת הכותרת שומרת בחירה שהתעדכנה אחרי הפתיחה', (
+        tester,
+      ) async {
+        final fixture = await _pump(tester, pageShape: pageShape);
+        final entries = await _menu(tester, 0);
+        final commentators = _entry(entries, kSectionCommentatorsMenuLabel);
+        final item = commentators.childrenBuilder!().singleWhere(
+          (entry) => entry.label == 'אחרון',
+        );
+        final preview = item.hoverPreviewBuilder!(
+          tester.element(find.byType(AppContextMenuRegion).first),
+        ) as CommentatorLinksPreview;
+        expect(preview.links.single.index1, 4);
+        expect(fixture.bloc.received.whereType<UpdateCommentators>(), isEmpty);
+
+        fixture.bloc.setActiveCommentators(['ראשון', 'אחרון']);
+        await tester.pump();
+        preview.onOpen();
+        expect(
+          fixture.bloc.received
+              .whereType<UpdateCommentators>()
+              .single
+              .commentators,
+          ['ראשון', 'אחרון'],
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        preview.onOpen();
+        expect(
+          fixture.bloc.received.whereType<UpdateCommentators>(),
+          hasLength(1),
         );
       });
 
@@ -365,6 +395,9 @@ class _RecordingBloc extends TextBookBloc {
   final received = <TextBookEvent>[];
 
   TextBookLoaded get loaded => state as TextBookLoaded;
+
+  void setActiveCommentators(List<String> titles) =>
+      emit(loaded.copyWith(activeCommentators: titles));
 
   @override
   void add(TextBookEvent event) {

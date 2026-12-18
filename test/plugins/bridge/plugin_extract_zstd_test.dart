@@ -247,7 +247,6 @@ void main() {
     expect(response['success'], isTrue);
     expect(response['data']['path'], args['destPath']);
     expect(fs.received, args);
-    expect(plugin.manifest.networkEnabled, isFalse);
   });
 
   Matcher code(String value) =>

@@ -30,7 +30,7 @@ environment:
   flutter: ">=3.50.1"
 
 dependencies:
-  sentry_flutter: ^10.7.0
+  sentry_flutter: ^10.8.0
   flutter:
     sdk: flutter
   otzaria_context_menu:
@@ -60,19 +60,17 @@ dependencies:
   flutter_widget_from_html_core: ^0.18.0-beta.1
   # פרסר ה-CSS של fwfh: מסלול הספאנים מפרש את style בדיוק כמוהו.
   csslib: ^1.0.2
-  fwfh_svg: ^0.17.0-beta.1
-  fwfh_url_launcher: ^0.16.2-beta.1
+  fwfh_svg: ^0.17.0
+  fwfh_url_launcher: ^0.16.2
   positioned_sliver_list: ^0.2.5
-  flutter_svg: ^2.5.1
+  flutter_svg: ^2.6.0
   fluentui_system_icons: ^1.1.273
-  # בעדכון ה-ref יש לרענן את רשימת האייקונים לתוספים
-  # לפי הפקודה שב-docs/plugin-sdk/ICONS.md.
   otzaria_icons:
     git:
       url: https://github.com/Otzaria/otzaria_icons
-      ref: 252787989c3aa68684a4997af34c8c8c1d0ff7a3
+      ref: 75f597e1969a04eec9cef8df917fa426af6d8c73
   file_picker_darwin: ^2.5.2
-  file_picker: ^13.4.1
+  file_picker: ^13.6.3
   # FilePickerWindowsOptions: בעלים מפורש לדיאלוג (חלון Dart ולא החלון שבחזית).
   windows_file_picker: ^2.2.0
   provider: ^6.1.5+1
@@ -125,11 +123,11 @@ dependencies:
   otzaria_report_contract:
     path: packages/otzaria_report_contract
   # Database-backed page view (lib/tzurat_hadaf).
-  tzurat_hadaf: ^0.7.0
+  tzurat_hadaf: ^0.11.0
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
-      ref: 1ad7567a3ca2a30e0c7b7d1ee0f68c7337389d5c
+      ref: 50439e67b771cf29fe98c7e24af516bc51aa18a8
   # הפורק מסנן הודעות חלון לפי HWND, כדי שמצב החלון הראשי לא יחול על חלונות
   # נוספים, ומקבע את קצוות שינוי הגודל לפי המסך תחת RTL (#3187).
   # תיקוני כפתורי הכותרת (ציור, ריחוף, נגישות ומטמון אייקונים) נשארים על 0.5.2.
@@ -151,7 +149,7 @@ dependencies:
   super_clipboard: ^0.10.0-dev.2
   # Dragging selected reader text via the already bundled native extension.
   super_native_extensions: ^0.10.0-dev.2
-  flutter_local_notifications: ^23.0.4
+  flutter_local_notifications: ^23.1.0
   timezone: ^0.11.2
   xml: ^7.1.0
   markdown: ^7.3.1
@@ -217,16 +215,16 @@ dependency_overrides:
       ref: f69910644911445471d584fd8692326ea5c188b6
       path: flutter_local_notifications_windows
   # TODO: לחזור ל-pub.dev (printing, pdf) אחרי מיזוג ושחרור DavBfr/dart_pdf#1984-#1988,
-  # #1993-#1996, #2005, #2008-#2027. קומיט בענף otzaria/integration-upstream-tests.
+  # #1993-#1996, #2005, #2008-#2027, #2044. קומיט בענף otzaria/integration-upstream-tests.
   printing:
     git:
       url: https://github.com/Otzaria/dart_pdf
-      ref: 86f6f53d4e599de86f42caf121ded70d68f0a21f
+      ref: 9e813a5be3b063e90a7870299d91b990e998e06e
       path: printing
   pdf:
     git:
       url: https://github.com/Otzaria/dart_pdf
-      ref: 86f6f53d4e599de86f42caf121ded70d68f0a21f
+      ref: 9e813a5be3b063e90a7870299d91b990e998e06e
       path: pdf
   # TODO: להסיר כש-pdf יתיר bidi 3 (כרגע `^2.0.10`); 3.0.0 כולל את כל תיקוני הפורק.
   bidi: 3.0.0
@@ -354,7 +352,7 @@ flutter_launcher_icons:
     icon_size: 256 # min:48, max:256, default: 48
 
 dev_dependencies:
-  sentry_dart_plugin: ^3.6.0
+  sentry_dart_plugin: ^3.7.0
   # מחולל spec.json של התוספים (tool/plugins) מפרסר AST של קוד המקור.
   # מוצמד ל-major: צורת ה-AST משתנה בין גרסאות ראשיות ושוברת את המחולל.
   analyzer: ^14.7.0

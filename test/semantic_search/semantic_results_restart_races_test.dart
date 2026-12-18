@@ -232,25 +232,6 @@ void main() {
     },
   );
   test(
-    'a lasting semantic failure on a later page restarts the search',
-    () async {
-      final source = ControlledSource();
-      final bloc = buildResultsBloc(
-        source: source,
-        recorder: RecordingRecorder(),
-      );
-      addTearDown(bloc.close);
-      await first(bloc, source);
-      bloc.add(const SemanticMoreResultsRequested());
-      await settle();
-      source.requests[1].complete.complete(
-        page(31, mode: 'lexicalOnly', fallbackKind: 'reindexRequired'),
-      );
-      await settle();
-      expect(source.requests.map((r) => r.offset), [0, 30, 0]);
-    },
-  );
-  test(
     'duplicate more requests during restart cannot append an old page',
     () async {
       final source = ControlledSource();

@@ -8,6 +8,7 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
@@ -36,6 +37,7 @@ void main() {
       await tempDir.delete(recursive: true);
     });
     final db = (await UserBooksDatabaseHolder.instance.repository).database;
+    await _registerUserBooks(db, ['ספר אישי']);
     await UserContentRepository(db).replaceUserLinks(const [
       UserLinkRecord(
         sourceTitle: 'ספר אישי',
@@ -93,6 +95,7 @@ void main() {
     });
 
     final db = (await UserBooksDatabaseHolder.instance.repository).database;
+    await _registerUserBooks(db, ['מפרש']);
     await UserContentRepository(db).upsertUserLink(
       const UserLinkRecord(
         sourceTitle: 'בסיס',
@@ -166,6 +169,7 @@ void main() {
       });
 
       final db = (await UserBooksDatabaseHolder.instance.repository).database;
+      await _registerUserBooks(db, ['מפרש']);
       await UserContentRepository(db).upsertUserLink(
         const UserLinkRecord(
           sourceTitle: 'בסיס',
@@ -233,6 +237,7 @@ void main() {
 
     // כך היבואן שומר שורת CSV מסוג "מקור": מהספר האישי אל בסיסו.
     final db = (await UserBooksDatabaseHolder.instance.repository).database;
+    await _registerUserBooks(db, ['חידושים']);
     await UserContentRepository(db).upsertUserLink(
       const UserLinkRecord(
         sourceTitle: 'חידושים',
@@ -274,6 +279,80 @@ void main() {
     );
   });
 
+  test('ספר אישי שנמחק אחרי ייבוא ידני אינו מוצג כמפרש (#7088)', () async {
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    final tempDir = await Directory.systemTemp.createTemp('user_link_deleted');
+    final previousRoot = AppPaths.cachedDataRootPath;
+    await UserBooksDatabaseHolder.instance.close();
+    AppPaths.debugOverrideDataRootPath(p.join(tempDir.path, 'data'));
+    addTearDown(() async {
+      await UserBooksDatabaseHolder.instance.close();
+      AppPaths.debugOverrideDataRootPath(previousRoot);
+      await tempDir.delete(recursive: true);
+    });
+
+    const commentary = "רבינו חננאל בן שמואל על עירובין - פי' על הריף";
+    final books = await UserBooksDatabaseHolder.instance.repository;
+    final db = books.database;
+    final linksRepository = UserContentRepository(db);
+    await _registerUserBooks(db, [commentary]);
+    // כך שורת links.csv מסוג "פירוש" נשמרת: הבסיס הרשמי הוא המקור.
+    await linksRepository.replaceUserLinks(const [
+      UserLinkRecord(
+        sourceTitle: 'עירובין',
+        sourceIsUserBook: false,
+        sourceLineIndex: 4,
+        targetTitle: commentary,
+        targetIsUserBook: true,
+        targetCategoryId: 1,
+        targetLineIndex: 2,
+        connectionType: LinkTypes.commentary,
+      ),
+      UserLinkRecord(
+        sourceTitle: commentary,
+        sourceIsUserBook: true,
+        sourceCategoryId: 1,
+        sourceLineIndex: 3,
+        targetTitle: 'עירובין',
+        targetIsUserBook: false,
+        targetLineIndex: 5,
+        connectionType: LinkTypes.source,
+      ),
+    ]);
+
+    Future<List<Link>> baseLinks() => loadUserLinksForBook(
+      bookTitle: 'עירובין',
+      bookCategoryId: null,
+      source: BookSource.official,
+      startLineIndex: 0,
+      endLineIndex: 10,
+    );
+    Future<List<String>> commentators() => loadUserCommentatorTitles(
+      bookTitle: 'עירובין',
+      bookCategoryId: null,
+      source: BookSource.official,
+    );
+    expect((await baseLinks()).map((link) => link.path2), [
+      commentary,
+      commentary,
+    ]);
+    expect(await commentators(), [commentary]);
+
+    await books.deleteBookCompletely(
+      (await linksRepository.bookIdByTitle(commentary))!,
+    );
+
+    expect(await baseLinks(), isEmpty);
+    expect(await commentators(), isEmpty);
+
+    await _registerUserBooks(db, [commentary], categoryId: 2);
+    expect((await baseLinks()).map((link) => link.path2), [
+      commentary,
+      commentary,
+    ]);
+    expect(await commentators(), [commentary]);
+  });
+
   test('מפרשי-משתמש נקראים בחיבור נפרד, לא בחיבור הראשי', () async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     final tempDir = await Directory.systemTemp.createTemp('user_commentators');
@@ -287,6 +366,7 @@ void main() {
     });
 
     final db = (await UserBooksDatabaseHolder.instance.repository).database;
+    await _registerUserBooks(db, ['מפרש', 'מפרש חדש']);
     final ucr = UserContentRepository(db);
     UserLinkRecord commentary(String target) => UserLinkRecord(
       sourceTitle: 'בסיס',
@@ -330,6 +410,10 @@ void main() {
         AppPaths.debugOverrideDataRootPath(previousRoot);
         await tempDir.delete(recursive: true);
       });
+      await _registerUserBooks(
+        (await UserBooksDatabaseHolder.instance.repository).database,
+        ['מפרש'],
+      );
     });
 
     Future<UserContentRepository> repository() async => UserContentRepository(
@@ -576,6 +660,7 @@ void main() {
       await holder.close();
       AppPaths.debugOverrideDataRootPath(tempDir.path);
       final repo = await holder.repository;
+      await _registerUserBooks(repo.database, ['מפרש']);
       await UserContentRepository(repo.database).upsertUserLink(
         const UserLinkRecord(
           sourceTitle: 'בסיס',
@@ -803,6 +888,22 @@ void main() {
       expect(result, hasLength(5));
     });
   });
+}
+
+/// קישור לספר אישי מוצג רק כשהספר רשום בספרייה האישית, כמו אחרי ייבוא.
+Future<void> _registerUserBooks(
+  MyDatabase db,
+  List<String> titles, {
+  int categoryId = 1,
+}) async {
+  final raw = await db.database;
+  raw.execute('PRAGMA foreign_keys = OFF');
+  for (final title in titles) {
+    raw.execute(
+      'INSERT INTO book (categoryId, sourceId, title) VALUES (?, 1, ?)',
+      [categoryId, title],
+    );
+  }
 }
 
 Future<void> _holdExclusiveLock(String dbPath, SendPort ready) =>

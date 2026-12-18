@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
@@ -58,6 +59,8 @@ void main() {
     List<String> activeCommentators = const [],
     List<CommentatorGroup> commentatorGroups = const [],
     List<Link> links = const [],
+    BookSource source = BookSource.official,
+    StubPersonalNotesBloc? notesBloc,
   }) async {
     // חלונית הצד היא 22% מרוחב המסך; בברירת המחדל (800px) היא צרה מדי
     // ושורת הלחצנים של המפרשים גולשת.
@@ -65,7 +68,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final book = TextBook(title: bookTitle);
+    final book = TextBook(title: bookTitle, source: source);
     final textBookBloc = StubTextBookBloc(
       _loadedState(
         book,
@@ -75,9 +78,8 @@ void main() {
         links: links,
       ),
     );
-    final personalNotesBloc = StubPersonalNotesBloc(
-      const PersonalNotesState.initial(),
-    );
+    final personalNotesBloc =
+        notesBloc ?? StubPersonalNotesBloc(const PersonalNotesState.initial());
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
     final tab = TextBookTab(book: book, index: 0, blocOverride: textBookBloc);
     final navigationBloc = StubNavigationBloc(
@@ -186,6 +188,25 @@ void main() {
     expect(activeTabIndex(tester), kNotesTabIndex);
   });
 
+  // #7254: בספר אישי מפתח ההערות אינו שם הספר, והטיוטה לא פתחה את החלונית.
+  testWidgets('טיוטה חדשה בספר אישי פותחת את לשונית ההערות', (tester) async {
+    final notesBloc = _EmittingNotesBloc();
+    await pumpScreen(tester, source: BookSource.user, notesBloc: notesBloc);
+    expect(find.byType(TabbedCommentaryPanel), findsNothing);
+
+    notesBloc.emitState(
+      const PersonalNotesState.initial().copyWith(
+        isCreatingNewNote: true,
+        newNoteBookId: '$bookTitle|user',
+        newNoteLineNumber: 1,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TabbedCommentaryPanel), findsOneWidget);
+    expect(activeTabIndex(tester), kNotesTabIndex);
+  });
+
   testWidgets('בקשה לאינדקס מחוץ לתחום נחתכת ללשונית האחרונה', (tester) async {
     final notifier = ValueNotifier<int?>(null);
     addTearDown(notifier.dispose);
@@ -262,6 +283,10 @@ void main() {
       );
     },
   );
+}
+
+class _EmittingNotesBloc extends StubPersonalNotesBloc {
+  void emitState(PersonalNotesState state) => emit(state);
 }
 
 TextBookLoaded _loadedState(

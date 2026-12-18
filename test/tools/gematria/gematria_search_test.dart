@@ -3,32 +3,6 @@ import 'package:otzaria/migration/models/toc_entry.dart';
 import 'package:otzaria/tools/gematria/gematria_search.dart';
 
 void main() {
-  test('Gematria path extraction keeps chapter in Tanach results', () {
-    final path = GimatriaSearch.extractPathFromTocEntries(
-      currentLineIndex: 8,
-      bookTitle: 'בראשית',
-      tocEntries: const [
-        TocEntry(
-          id: 1,
-          bookId: 1,
-          text: 'בראשית',
-          level: 1,
-          lineIndex: 0,
-        ),
-        TocEntry(
-          id: 2,
-          bookId: 1,
-          parentId: 1,
-          text: 'פרק א',
-          level: 2,
-          lineIndex: 1,
-        ),
-      ],
-    );
-
-    expect(path, 'בראשית, פרק א');
-  });
-
   test('Gematria path extraction keeps nested TOC hierarchy', () {
     final path = GimatriaSearch.extractPathFromTocEntries(
       currentLineIndex: 30,

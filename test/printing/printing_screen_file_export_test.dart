@@ -218,6 +218,7 @@ void main() {
   Future<void Function(String)> open(
     WidgetTester tester, {
     Future<Uint8List> Function()? create,
+    Future<Uint8List> Function(bool Function() isCancelled)? createWithMargin,
     int? initialPage,
     bool isBookView = false,
     bool text = false,
@@ -266,8 +267,22 @@ void main() {
                             data: data,
                             bookId: 'stream-output',
                             book: book,
-                            pdfFilePath: create != null || text ? null : path,
+                            pdfFilePath:
+                                create != null ||
+                                    createWithMargin != null ||
+                                    text
+                                ? null
+                                : path,
                             createPdfOverride: createOverride,
+                            // נבנה מחדש בכל החלפה, כך שהחלפת המקור מבטלת שמירה.
+                            createPdfOverrideWithMargin:
+                                createWithMargin == null
+                                ? null
+                                : (_, _, isCancelled) =>
+                                      createWithMargin(isCancelled),
+                            pdfOverrideCache: createWithMargin == null
+                                ? PrintPdfOverrideCache.reusable
+                                : PrintPdfOverrideCache.perRequest,
                             initialPage: initialPage,
                             isBookView: isBookView,
                             startLine: 1,
@@ -553,6 +568,37 @@ void main() {
       expect(saved, isNull);
       expect(target.readAsStringSync(), 'original');
       expect(picker.byteSaves, 0);
+    } finally {
+      if (!pending.isCompleted) pending.complete(inputBytes);
+      await dispose(tester);
+    }
+  });
+
+  testWidgets('replacing the source during Save stops the PDF generation', (
+    tester,
+  ) async {
+    final pending = Completer<Uint8List>();
+    final generations = <bool Function()>[];
+    final replace = await open(
+      tester,
+      createWithMargin: (isCancelled) {
+        generations.add(isCancelled);
+        return generations.length == 1
+            ? Future.value(inputBytes)
+            : pending.future;
+      },
+    );
+    try {
+      await _waitFor(tester, () => generations.isNotEmpty);
+      await tester.tap(find.text('שמירה'));
+      await chooseName(tester);
+      await _waitFor(tester, () => generations.length == 2);
+      final save = generations[1];
+      expect(save(), isFalse);
+      replace(input.path);
+      await tester.pump();
+      expect(save(), isTrue);
+      expect(closed, isFalse);
     } finally {
       if (!pending.isCompleted) pending.complete(inputBytes);
       await dispose(tester);

@@ -511,9 +511,10 @@ void main() {
         'רמב"ם נזיר',
       )).map((r) => r.title).toList();
 
-      expect(titles.firstOrNull, 'רמב"ם על משנה נזיר');
-      final nezirut = titles.indexOf('משנה תורה, הלכות נזירות');
-      expect(nezirut == -1 || nezirut > 0, isTrue, reason: '$titles');
+      expect(titles, [
+        'רמב"ם על משנה נזיר',
+        'משנה תורה, הלכות נזירות',
+      ], reason: 'הכינוי המדויק קודם, והמילה הקטועה ("נזיר" ל"נזירות") אחריו');
     });
 
     for (final query in ['רמב"ם תפיל', 'רמב"ם תפי']) {

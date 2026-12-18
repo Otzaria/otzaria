@@ -247,6 +247,30 @@ void main() {
         },
       );
 
+      testWidgets('טווח Shift לפי סדר התצוגה: ספר מוביל ראשון (#6232)', (
+        tester,
+      ) async {
+        books[3] = TextBook(title: 'ספר ד', leadsShelf: true);
+        final h = await _pumpBrowser(tester, books: books, viewMode: mode);
+
+        await _tapWith(
+          tester,
+          find.text('ספר ד'),
+          holding: LogicalKeyboardKey.controlLeft,
+        );
+        await _tapWith(
+          tester,
+          find.text('ספר א'),
+          holding: LogicalKeyboardKey.shiftLeft,
+        );
+        // בסדר התצוגה "ספר ד" מוביל וצמוד ל"ספר א"; בלעדיו הטווח היה כל הארבעה.
+        expect(find.text('2 ספרים נבחרו'), findsOneWidget);
+
+        await tester.tap(find.text('פתח נבחרים'));
+        await tester.pumpAndSettle();
+        expect(h.openedTitles(), ['ספר ד', 'ספר א']);
+      });
+
       testWidgets('regression: deselection keeps the existing preview', (
         tester,
       ) async {

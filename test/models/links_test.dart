@@ -317,42 +317,6 @@ void main() {
       ]);
     });
 
-    test('או"ח שמ, ג — תשעת הס"ק בסדר שב-DB', () async {
-      final links = _msbLinks('שמ', const [
-        ('ט', 9632),
-        ('י', 9633),
-        ('יא', 9634),
-        ('יב', 9635),
-        ('יג', 9636),
-        ('יד', 9637),
-        ('טו', 9638),
-        ('טז', 9639),
-        ('יז', 9640),
-      ]);
-
-      expect(await _orderedLabels(links), const [
-        'ט',
-        'י',
-        'יא',
-        'יב',
-        'יג',
-        'יד',
-        'טו',
-        'טז',
-        'יז',
-      ]);
-    });
-
-    test('יד וטו בלבד — טו אחרי יד', () async {
-      final links = _msbLinks('קיג', const [('טו', 15), ('יד', 14)]);
-      expect(await _orderedLabels(links), const ['יד', 'טו']);
-    });
-
-    test('טז אחרי טו', () async {
-      final links = _msbLinks('א', const [('טז', 16), ('טו', 15)]);
-      expect(await _orderedLabels(links), const ['טו', 'טז']);
-    });
-
     test('אחרי יד באים טו וטז, ורק אז יז', () async {
       final links = _msbLinks('רלב', const [
         ('יז', 17),

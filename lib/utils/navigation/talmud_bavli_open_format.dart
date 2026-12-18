@@ -160,6 +160,7 @@ Future<OpenedTab> buildLinkTargetTab(
   List<String>? commentators,
 }) async {
   final textBook = TextBook(
+    id: link.targetBookId,
     title: utils.getTitleFromPath(link.path2),
     source: link.targetSource,
     categoryId: link.targetCategoryId,

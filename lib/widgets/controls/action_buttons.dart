@@ -49,6 +49,9 @@ class ActionButton extends StatelessWidget {
   /// [IconAlignment.end] אחריו ("הבא ←", "הצג עוד ⌄").
   final IconAlignment iconAlignment;
 
+  /// מספר שורות מרבי לטקסט, ומעבר לו שלוש נקודות. null = בלי הגבלה.
+  final int? maxLines;
+
   const ActionButton.recommended({
     super.key,
     required this.text,
@@ -63,6 +66,7 @@ class ActionButton extends StatelessWidget {
     this.iconAlignment = IconAlignment.start,
   }) : errorText = false,
        color = null,
+       maxLines = null,
        _variant = _Variant.recommended;
 
   const ActionButton.neutral({
@@ -79,6 +83,7 @@ class ActionButton extends StatelessWidget {
     this.errorText = false,
     this.iconAlignment = IconAlignment.start,
   }) : color = null,
+       maxLines = null,
        _variant = _Variant.neutral;
 
   const ActionButton.ghost({
@@ -93,6 +98,7 @@ class ActionButton extends StatelessWidget {
     this.autofocus = false,
     this.tooltip,
     this.iconAlignment = IconAlignment.start,
+    this.maxLines,
   }) : errorText = false,
        color = null,
        _variant = _Variant.ghost;
@@ -111,6 +117,7 @@ class ActionButton extends StatelessWidget {
     this.iconAlignment = IconAlignment.start,
   }) : errorText = false,
        color = null,
+       maxLines = null,
        _variant = _Variant.warning;
 
   /// פעולה מסוכנת שיושבת על מסך הגדרות ולא בדיאלוג ("נקה הכל", "הסר"):
@@ -131,6 +138,7 @@ class ActionButton extends StatelessWidget {
     this.iconAlignment = IconAlignment.start,
   }) : errorText = false,
        color = null,
+       maxLines = null,
        _variant = _Variant.warningSoft;
 
   /// ghost צפוף: בלי גודל מינימלי, ריפוד 8×4, אזור מגע בגודל הכפתור, וטקסט
@@ -150,6 +158,7 @@ class ActionButton extends StatelessWidget {
        textAlign = TextAlign.start,
        errorText = false,
        iconAlignment = IconAlignment.start,
+       maxLines = null,
        _variant = _Variant.inline;
 
   Color _loadingColor(ColorScheme cs) => switch (_variant) {
@@ -222,7 +231,12 @@ class ActionButton extends StatelessWidget {
   };
 
   Widget _withIcon({required Widget leading, required ButtonStyle? style}) {
-    final label = Text(text, textAlign: textAlign);
+    final label = Text(
+      text,
+      textAlign: textAlign,
+      maxLines: maxLines,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+    );
     return switch (_variant) {
       _Variant.recommended ||
       _Variant.warning ||
@@ -287,7 +301,11 @@ class ActionButton extends StatelessWidget {
       if (textAlign == TextAlign.center) {
         return _plain(
           onPressed: onPressed,
-          child: _CenteredButtonContent(text: text, leading: leading),
+          child: _CenteredButtonContent(
+            text: text,
+            leading: leading,
+            maxLines: maxLines,
+          ),
           style: style,
         );
       }
@@ -295,7 +313,12 @@ class ActionButton extends StatelessWidget {
     }
     return _plain(
       onPressed: onPressed,
-      child: Text(text, textAlign: textAlign),
+      child: Text(
+        text,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      ),
       style: style,
     );
   }
@@ -308,10 +331,12 @@ class ActionButton extends StatelessWidget {
 class _CenteredButtonContent extends StatelessWidget {
   final String text;
   final Widget leading;
+  final int? maxLines;
 
   const _CenteredButtonContent({
     required this.text,
     required this.leading,
+    required this.maxLines,
   });
 
   @override
@@ -321,7 +346,14 @@ class _CenteredButtonContent extends StatelessWidget {
         Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: _BalancedText(text, textAlign: TextAlign.center),
+            child: maxLines == null
+                ? _BalancedText(text, textAlign: TextAlign.center)
+                : Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    maxLines: maxLines,
+                    overflow: TextOverflow.ellipsis,
+                  ),
           ),
         ),
         Positioned.fill(
@@ -344,16 +376,12 @@ class _BalancedText extends StatelessWidget {
   final String text;
   final TextAlign textAlign;
 
-  const _BalancedText(
-    this.text, {
-    this.textAlign = TextAlign.start,
-  });
+  const _BalancedText(this.text, {this.textAlign = TextAlign.start});
 
   @override
   Widget build(BuildContext context) {
-    final effectiveStyle = DefaultTextStyle.of(
-      context,
-    ).style.copyWith(inherit: true);
+    final effectiveStyle = DefaultTextStyle.of(context).style
+        .copyWith(inherit: true);
     final textDir = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(

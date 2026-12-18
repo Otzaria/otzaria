@@ -48,6 +48,27 @@ void main() {
     });
   });
 
+  for (final field in ['workspaceId', 'workspaceName']) {
+    test('תקרת הארכיון להיסטוריה נספרת לכל שולחן לפי $field', () {
+      Map<String, dynamic> read(String ref, String ws) => {
+        ...bookmark(ref, title: ref),
+        field: ws,
+      };
+      final merged = merge(
+        {
+          'history': [
+            for (var i = 0; i < 501; i++) read('א$i', 'a'),
+            read('ב', 'b'),
+          ],
+        },
+        {'history': <Object>[]},
+      );
+      final history = (merged['history'] as List).cast<Map>();
+      expect(history.where((m) => m[field] == 'a'), hasLength(500));
+      expect(history.where((m) => m[field] == 'b'), hasLength(1));
+    });
+  }
+
   test('קבוצות מזוהות לפי id, החדש מנצח ופריטים ישנים נגזמים', () {
     final oldOnly = {'id': 'old', 'name': 'נשמרת', 'items': <Object>[]};
     final updated = {'id': 'same', 'name': 'שם חדש', 'items': <Object>[]};
@@ -171,6 +192,32 @@ void main() {
       final bookmarks = (merged['bookmarks'] as List).cast<Map>();
       expect(bookmarks, hasLength(1));
       expect(bookmarks.single['ref'], newBookmark.ref);
+    });
+
+    test('אותו מיקום בשני שולחנות נשמר פעמיים, ומפתח המיזוג כמו בחי', () {
+      final book = TextBook(id: 7, title: 'בראשית');
+      final inA = Bookmark(ref: 'א', book: book, index: 1, workspaceId: 'a');
+      final inB = Bookmark(ref: 'א', book: book, index: 1, workspaceId: 'b');
+      final shared = Bookmark(ref: 'א', book: book, index: 1);
+      expect(
+        {inA, inB, shared}.map((b) => b.bookmarkIdentity).toSet(),
+        hasLength(3),
+      );
+
+      List<Map<String, dynamic>> encode(List<Bookmark> items) => [
+        for (final b in items)
+          Map<String, dynamic>.from(jsonDecode(jsonEncode(b.toJson())) as Map),
+      ];
+      final merged = merge(
+        {
+          'bookmarks': encode([inA, shared]),
+        },
+        {
+          'bookmarks': encode([inA, inB]),
+        },
+      );
+
+      expect(merged['bookmarks'] as List, hasLength(3));
     });
 
     test('שומר מפתח otzarId של ספר חיצוני דרך סיבוב JSON', () {

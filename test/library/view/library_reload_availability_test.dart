@@ -237,7 +237,16 @@ void main() {
         expect(foldersBloc.state.error, isNull);
         libraryStates
           ..add(LibraryState(library: library, isLoading: true))
-          ..add(LibraryState(library: library, currentCategory: library));
+          ..add(
+            LibraryState(
+              library: library,
+              currentCategory: library,
+              completedRefreshRequestIds: refreshEvents
+                  .whereType<RefreshLibrary>()
+                  .single
+                  .requestIds,
+            ),
+          );
         await tester.pump();
         await tester.pump();
         expect(

@@ -69,6 +69,7 @@ const Set<String> _knownEvents = {
   'reader.current_ref_changed',
   'reader.selection_changed',
   'reader.sectionContentChanged',
+  'reader.fixedPageChanged',
   'reader.correctionSessionChanged',
   'reader.correctionSessionEnded',
   'reader.context_menu_item_clicked',
@@ -1471,6 +1472,11 @@ class PluginExtendedValidator {
   ) {
     final network = manifestJson['network'];
     final networkEnabled = network is Map && network['enabled'] == true;
+    if (network is Map &&
+        network['required'] != null &&
+        network['required'] is! bool) {
+      errors.add('network.required חייב להיות true או false');
+    }
     final networkRequested =
         networkEnabled ||
         declaredPermissions.contains('network.access') ||

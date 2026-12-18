@@ -384,11 +384,11 @@ void main() {
       final titles = (await buildFindRefRepo().findRefs(
         'מגילה',
       )).map((r) => r.title).toList();
-      expect(titles.first, 'מגילה');
-      final deep = titles.indexOf('מגלה עמוקות על התורה');
-      if (deep != -1) {
-        expect(titles.indexOf('תוספתא מגילה'), lessThan(deep));
-      }
+      expect(titles, [
+        'מגילה',
+        'תוספתא מגילה',
+        'מגלה עמוקות על התורה',
+      ], reason: 'המסכת, אחריה כותרת מילולית, ובסוף כתיב חלופי');
     });
 
     test('שתי מילים בכתיב מלא באותה שאילתה', () {

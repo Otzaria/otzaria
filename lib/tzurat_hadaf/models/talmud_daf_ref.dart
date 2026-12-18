@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/utils/file/page_map_builder.dart';
 import 'package:otzaria/utils/text/numeral_formats.dart';
@@ -18,6 +20,18 @@ class TalmudDafRef extends Equatable {
       return TalmudDafRef(tract, stem);
     }
     return null;
+  }
+
+  /// העמוד כ-[ReadingAnchor.viewHint].
+  String get viewHint => 'daf:${jsonEncode(toJson())}';
+
+  static TalmudDafRef? fromViewHint(String? hint) {
+    if (hint == null || !hint.startsWith('daf:')) return null;
+    try {
+      return tryFromJson(jsonDecode(hint.substring(4)));
+    } on FormatException {
+      return null;
+    }
   }
 
   @override

@@ -622,7 +622,7 @@ class _ClosingQuote extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: Icon(
-                        FluentIcons.sparkle_24_regular,
+                        OtzariaIcons.book_24_regular,
                         size: 14,
                         color: colorScheme.primary.withValues(alpha: 0.6),
                       ),

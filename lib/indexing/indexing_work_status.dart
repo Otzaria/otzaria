@@ -9,8 +9,17 @@ const kIndexingWorkStatusId = 'indexing';
 
 const _closeTooltip = 'סגור את החלונית: האינדקס ימשיך לפעול';
 
-bool shouldShowIndexingWorkStatus(IndexingInProgress state) =>
-    state.isCreatingIndex || state.isScanning || state.pdfTotalPages != null;
+/// פריט שכבר מוצג נשאר עד סוף הריצה: בסוף חילוץ כל PDF מתאפס חיווי העמודים,
+/// ו-PDF סרוק נכתב בלי ActualIndexingStarted, כך שבלי זה הפריט הוסר ונוסף
+/// מחדש בכל קובץ — והחלונית שהמשתמש סגר קפצה שוב (issue #7661).
+bool shouldShowIndexingWorkStatus(
+  IndexingInProgress state, {
+  required bool isShown,
+}) =>
+    isShown ||
+    state.isCreatingIndex ||
+    state.isScanning ||
+    state.pdfTotalPages != null;
 
 /// פריט חיווי העבודה לאינדוקס, כולל לחצני השהיה/המשך ומצב חסכוני
 /// (issue #834).

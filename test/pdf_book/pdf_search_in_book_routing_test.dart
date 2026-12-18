@@ -733,6 +733,9 @@ Future<void> main() async {
     );
 
     expect(repository.requests, isNotEmpty);
+    expect(repository.requests.last.searchOptions, {
+      'תדע_0': {'ראשי תיבות': true},
+    });
 
     await tester.pump(const Duration(milliseconds: 800));
   }, skip: !engineReady);

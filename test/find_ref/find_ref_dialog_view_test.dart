@@ -1609,8 +1609,10 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.text(commentator.title), findsOneWidget);
-    final popupItem = find.byWidgetPredicate(
-      (widget) => widget is PopupMenuItem,
+    // הפריט של המפרש, לא "פתח כרטיסיית מפרשים" שנעוץ מעליו (#7060).
+    final popupItem = find.ancestor(
+      of: find.text(commentator.title),
+      matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
     );
 
     await store.save(

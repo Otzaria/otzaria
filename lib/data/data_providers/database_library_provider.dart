@@ -625,7 +625,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
         $inverseFilters
       )'''
       : '';
-  return db.select('''
+  final rows = db.select('''
       WITH $anchorSource(linkId, anchorLineId) AS (
         $windowLinksArm
         $coverageArm
@@ -654,6 +654,67 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
       ${filterBeforeAnchors ? '' : inverseFilters}
       ORDER BY tl.lineIndex
     ''', params).toMapList();
+  _markDeclaredBaseSources(db, capabilities, bookId, rows);
+  return rows;
+}
+
+/// מסמן בכל שורת SOURCE את `declaredBase` (ראו [Link.declaredBase]).
+void _markDeclaredBaseSources(
+  sqlite3.Database db,
+  DbCapabilities capabilities,
+  int bookId,
+  List<Map<String, dynamic>> rows,
+) {
+  Set<int>? family;
+  for (final row in rows) {
+    if (!LinkTypes.isVirtualSource(row['connectionTypeName'] as String?)) {
+      continue;
+    }
+    if ((row['baseProvenance'] as int? ?? 0) > 0) {
+      row['declaredBase'] = true;
+      continue;
+    }
+    family ??= _declaredBaseFamily(db, capabilities, bookId);
+    if (family.isNotEmpty) {
+      row['declaredBase'] = family.contains(row['targetBookId']);
+    }
+  }
+}
+
+/// ספרי הבסיס המוצהרים של [bookId], בסיסיהם, וכל ספר אחר שמצהיר על אחד מהם
+/// כבסיס (מפרש-על-מפרש כגור אריה על רש"י). ריק כשהספר אינו מצהיר על בסיס.
+Set<int> _declaredBaseFamily(
+  sqlite3.Database db,
+  DbCapabilities capabilities,
+  int bookId,
+) {
+  final declarations = [
+    if (capabilities.hasBookBaseTexts)
+      'SELECT bookId, baseBookId FROM book_base_text',
+    if (capabilities.hasDefaultCommentators)
+      'SELECT commentatorBookId, bookId FROM default_commentator',
+  ];
+  if (declarations.isEmpty) return const {};
+  return db
+      .select(
+        '''
+      WITH RECURSIVE
+        decl(bookId, baseId) AS (${declarations.join(' UNION ALL ')}),
+        ancestors(id) AS (
+          SELECT baseId FROM decl WHERE bookId = ?
+          UNION
+          SELECT d.baseId FROM decl d JOIN ancestors a ON d.bookId = a.id
+        )
+      SELECT id FROM ancestors
+      UNION
+      SELECT d.bookId FROM decl d JOIN ancestors a ON d.baseId = a.id
+      WHERE d.bookId != ?
+      ''',
+        [bookId, bookId],
+      )
+      .map((row) => row['id'])
+      .whereType<int>()
+      .toSet();
 }
 
 final _incomingTitleMatchers = Expando<_IncomingTitleMatcher>();
@@ -918,6 +979,7 @@ Link _linkFromRow(Map<String, Object?> row, BookSource source) {
         ? (row['targetRangeEndLineIndex'] as int) + 1
         : null,
     baseProvenance: row['baseProvenance'] as int? ?? 0,
+    declaredBase: row['declaredBase'] as bool?,
     targetSource: source,
   );
 }
@@ -1417,10 +1479,21 @@ Future<T> _runBookLoadInIsolate<T>(
   () => load(target: target, bookTitle: bookTitle, categoryId: categoryId),
 );
 
+final _inlineAliyahPatterns = [for (final label in kAliyahLabels) '*$label*'];
+
+// סינון ראשוני לפני קריאת השורות. ההתאמה המדויקת נשארת ב-Dart, כולל trim של Unicode.
+final _inlineHeadingStructures =
+    '''
+  (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
+    OR (s.key = 'Parasha' AND e.level = 1
+      AND (${_inlineAliyahPatterns.map((_) => 't.text GLOB ?').join(' OR ')}))
+    OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
+''';
+
 /// סמני חלוקה וכותרות נושא בגוף הטקסט של ספר, ממופתחים לפי `lineIndex`.
 /// [markers] — עלי `Simanim` (אותיות פסקה במדרש רבה, "א") ו-`Seifim`
 /// (סעיפים בנושאי-כלים ובשו"ע הרב, "סעיף ג"; מגרסת ספרייה 24).
-/// [headings] — רשומות `Topic`, פרשות, וימי חלוקה חודשית/שבועית וחמשת הספרים
+/// [headings] — רשומות `Topic`, פרשות ועליותיהן בחומש, וימי חלוקה חודשית/שבועית וחמשת הספרים
 /// בתהלים, רק כשאינם כבר גלויים בטקסט.
 InlineSectionMarks _loadInlineSectionMarksInIsolate({
   required ReadOnlyDbTarget target,
@@ -1432,7 +1505,7 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
   try {
     db = connection?.db ?? openReadOnlyTarget(target);
     final capabilities = connection?.capabilities ?? DbCapabilities.probe(db);
-    if (!capabilities.hasAltToc) return (markers: const {}, headings: const {});
+    if (!capabilities.hasAltToc) return _emptyInlineSectionMarks;
 
     final bookId = _selectBookId(
       db,
@@ -1440,7 +1513,7 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       bookTitle,
       categoryId: categoryId,
     );
-    if (bookId == null) return (markers: const {}, headings: const {});
+    if (bookId == null) return _emptyInlineSectionMarks;
 
     // בלי בסיס מוצהר, "סעיף X" הוא מספור הספר עצמו (שו"ע הרב), שלרוב כבר
     // מודפס בראש השורה. בנושאי-כלים "(א)" הוא ס"ק, ולכן שם אין השוואה.
@@ -1489,7 +1562,8 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
     final headingRows = db.select(
       capabilities.hasSplitLineContent
           ? '''
-      SELECT s.key AS structureKey, l.lineIndex AS lineIndex, t.text AS label,
+      SELECT s.key AS structureKey, e.level AS level, l.lineIndex AS lineIndex,
+        t.text AS label,
         lc.content AS line0,
         (SELECT pc.content FROM line p JOIN line_content pc ON pc.id = p.id
           WHERE p.bookId = l.bookId AND p.lineIndex = l.lineIndex - 1) AS line1,
@@ -1500,13 +1574,12 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN tocText t ON t.id = e.textId
       JOIN line l ON l.id = e.lineId
       LEFT JOIN line_content lc ON lc.id = l.id
-      WHERE s.bookId = ?
-        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
-          OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
+      WHERE s.bookId = ? AND $_inlineHeadingStructures
       ORDER BY l.lineIndex, e.level
       '''
           : '''
-      SELECT s.key AS structureKey, l.lineIndex AS lineIndex, t.text AS label,
+      SELECT s.key AS structureKey, e.level AS level, l.lineIndex AS lineIndex,
+        t.text AS label,
         l.content AS line0,
         (SELECT p.content FROM line p
           WHERE p.bookId = l.bookId AND p.lineIndex = l.lineIndex - 1) AS line1,
@@ -1516,14 +1589,13 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN alt_toc_entry e ON e.structureId = s.id
       JOIN tocText t ON t.id = e.textId
       JOIN line l ON l.id = e.lineId
-      WHERE s.bookId = ?
-        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
-          OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
+      WHERE s.bookId = ? AND $_inlineHeadingStructures
       ORDER BY l.lineIndex, e.level
       ''',
       [
         bookId,
         kMonthlyCycleStructureKey,
+        ..._inlineAliyahPatterns,
         isTehillimBookTitle(bookTitle) ? 1 : 0,
       ],
     ).toMapList();
@@ -1531,12 +1603,17 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
     // השאילתה מביאה לכל כותרת את שורתה ושתיים שלפניה — חלון הבדיקה כולו.
     // שורה מפוענחת רק כשבדיקת הנראוּת מגיעה אליה, ופעם אחת.
     final rawByIndex = <int, Object?>{};
-    final rows = <({int lineIndex, String label})>[];
+    final rows = <InlineSectionHeadingRow>[];
     for (final row in headingRows) {
       final lineIndex = row['lineIndex'];
       final rawLabel = row['label'];
       if (lineIndex is! int || rawLabel is! String) continue;
-      final label = switch (row['structureKey']) {
+      final structureKey = row['structureKey'];
+      final isAliyah = structureKey == 'Parasha' && row['level'] == 1;
+      final label = switch (structureKey) {
+        // רמה 1 — עליות ("ראשון", "שני"...); ילד אחר של פרשה אינו מוזרק.
+        'Parasha' when isAliyah =>
+          isAliyahLabel(rawLabel) ? rawLabel.trim() : null,
         'Parasha' => parashaHeadingLabel(rawLabel),
         kMonthlyCycleStructureKey => monthlyCycleHeadingLabel(rawLabel),
         _ => rawLabel,
@@ -1545,7 +1622,13 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       rawByIndex[lineIndex] = row['line0'];
       rawByIndex[lineIndex - 1] ??= row['line1'];
       rawByIndex[lineIndex - 2] ??= row['line2'];
-      rows.add((lineIndex: lineIndex, label: label));
+      rows.add((
+        lineIndex: lineIndex,
+        label: label,
+        kind: isAliyah
+            ? InlineSectionHeadingKind.aliyah
+            : InlineSectionHeadingKind.section,
+      ));
     }
     final linesByIndex = <int, String?>{};
     final headings = buildSectionHeadings(
@@ -1658,8 +1741,10 @@ Future<Map<int, SearchParashaLabel>> _runSearchParashaLabelsInIsolate({
 /// סמני חלוקה ([markers]) וכותרות נושא ([headings]) לפי `lineIndex`.
 typedef InlineSectionMarks = ({
   Map<int, String> markers,
-  Map<int, List<String>> headings,
+  Map<int, List<InlineSectionHeading>> headings,
 });
+
+const InlineSectionMarks _emptyInlineSectionMarks = (markers: {}, headings: {});
 
 /// דיבורי-המתחיל של ספר, ממופתחים לפי `lineIndex` — הצורה המודפסת
 /// (`dhDisplay`) מטבלת `line_dh`. מסד ישן, בלי הטבלה או בלי העמודה, נותן
@@ -2211,12 +2296,18 @@ List<Map<String, dynamic>> _loadBookVersionsRowsInIsolate({
                                    JOIN line l ON l.id = vl.lineId
                                    WHERE vl.versionId = bv.id))'''
         : '0';
+    // endLine: השורה האחרונה שיש בה נוסח — מהדורה שמכילה רק את ההקדמה לא תיפתח
+    // באמצע הספר על שורות ריקות (#7281).
+    final endLine = capabilities.hasLines
+        ? '''(SELECT MAX(l.lineIndex) FROM version_line vl
+              JOIN line l ON l.id = vl.lineId WHERE vl.versionId = bv.id)'''
+        : 'NULL';
     return db
         .select(
           '''
       SELECT bv.versionTitle, bv.heVersionTitle, bv.versionSource, bv.priority,
              bv.license, bv.versionNotes, bv.heVersionNotes, bv.hasContent,
-             $startLine AS startLine
+             $startLine AS startLine, $endLine AS endLine
       FROM book_version bv
       WHERE bv.bookId = ?
       ORDER BY bv.hasContent DESC, bv.priority DESC, bv.versionTitle
@@ -2279,12 +2370,29 @@ Future<List<Map<String, dynamic>>> _runSelectableVersionKeysInIsolate({
   );
 }
 
+typedef _CatalogKeyCache = ({BookKeySet keys, Map<int, String> paths});
+
 /// Library provider that loads books from the SQLite database.
 class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
+  /// זמן עבודה רציף מרבי בבניית עץ הקטלוג לפני מסירת חוט ה-UI.
+  @visibleForTesting
+  static int catalogTreeSliceMs = 8;
+
+  static bool _catalogSliceExpired(Stopwatch slice) =>
+      slice.elapsedMilliseconds >= catalogTreeSliceMs;
+
+  // ב-Windows ה-isolate הזה הוא חוט החלון: בלי הפסקות, במחשב עמוס בניית
+  // הקטלוג נמשכת עשרות שניות והחלון נחשב תקוע.
+  static Future<void> _yieldCatalogSlice(Stopwatch slice) async {
+    await Future<void>.delayed(Duration.zero);
+    slice.reset();
+  }
+
   final SqliteDataProvider _sqliteProvider = SqliteDataProvider.instance;
-  final _cachedKeys = BookKeySet();
-  final Map<int, String> _categoryIdToPath = {};
-  final Map<int, db_models.Category> _categoriesById = {};
+  var _cachedKeys = BookKeySet();
+  SeforimRepository? _cachedKeysRepository;
+  var _categoryIdToPath = <int, String>{};
+  var _categoriesById = <int, db_models.Category>{};
   bool _titlesCached = false;
   int _databaseBookKeysGeneration = 0;
 
@@ -3018,6 +3126,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     Category category,
     Map<String, Map<String, dynamic>> metadata,
     List<String> pdfPaths,
+    _CatalogKeyCache cache,
   ) {
     // Build a map: title → sub-category that contains a TextBook with that title.
     // This lets us place each PDF next to its matching text book.
@@ -3111,6 +3220,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
                 ?.order ??
             bookMeta?['order'] as int? ??
             999,
+        leadsShelf: matchingTextBook?.leadsShelf ?? false,
         topics: DatabaseConstants.talmudBavliFolderName,
         categoryPath: DatabaseConstants.talmudBavliFolderName,
         categoryId: targetCategoryId,
@@ -3119,15 +3229,14 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       targetCategory.books.add(pdfBook);
       existingPdfTitles.add(title);
       modifiedCategories.add(targetCategory);
-      _cachedKeys.add(
+      cache.keys.add(
         BookCompositeKey.create(
           title: title,
           categoryId: targetCategoryId,
           fileType: 'pdf',
         ),
       );
-      _categoryIdToPath[targetCategoryId] =
-          DatabaseConstants.talmudBavliFolderName;
+      cache.paths[targetCategoryId] = DatabaseConstants.talmudBavliFolderName;
     }
 
     for (final cat in modifiedCategories) {
@@ -3191,15 +3300,16 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   ) async {
     final Map<String, List<Book>> booksByCategory = {};
 
-    if (!_sqliteProvider.isInitialized || _sqliteProvider.repository == null) {
+    final repository = _sqliteProvider.repository;
+    if (repository == null) {
       debugPrint('💾 Database not initialized, returning empty');
       return booksByCategory;
     }
 
     try {
       final bundledTalmud = await _resolveBundledTalmudBavliDirectory();
-      final dbBooks = await _sqliteProvider.repository!.getAllBooks();
-      final categories = await _sqliteProvider.repository!.getAllCategories();
+      final dbBooks = await repository.getAllBooks();
+      final categories = await repository.getAllCategories();
       debugPrint('💾 Database found ${dbBooks.length} books');
 
       // Build category paths and caches
@@ -3230,6 +3340,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       }
 
       // Cache titles for quick lookup
+      _cachedKeysRepository = null;
       _cachedKeys.clear();
       _categoryIdToPath.clear();
       _categoriesById
@@ -3285,6 +3396,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         booksByCategory[categoryName]!.add(book);
       }
 
+      _cachedKeysRepository = repository;
       _titlesCached = true;
       debugPrint(
         '💾 Database loaded ${dbBooks.length} books into ${booksByCategory.length} categories',
@@ -3848,6 +3960,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       _cachedKeys
         ..clear()
         ..addAll(keys);
+      _cachedKeysRepository = repository;
       _categoriesById
         ..clear()
         ..addAll(cache.categories);
@@ -3887,6 +4000,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     Link.clearContentCache();
     BookNotesRepository.instance.clear();
     DivineNamesRepository.instance.clear();
+    _cachedKeysRepository = null;
     _cachedKeys.clear();
     _categoryIdToPath.clear();
     _categoriesById.clear();
@@ -3899,11 +4013,11 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     debugPrint('💾 Database cache cleared');
   }
 
-  void _invalidateDatabaseBookKeys() {
+  void _invalidateDatabaseBookKeys({bool keepTitles = false}) {
     _databaseBookKeysGeneration++;
     _databaseBookKeysInFlight = null;
     _bundledTalmudBavliDirectoryCache = null;
-    _titlesCached = false;
+    if (!keepTitles) _titlesCached = false;
   }
 
   @visibleForTesting
@@ -3916,6 +4030,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     _cachedKeys
       ..clear()
       ..addAll(keys);
+    _cachedKeysRepository = _sqliteProvider.repository;
     _categoryIdToPath
       ..clear()
       ..addAll(categoryIdToPath ?? const {});
@@ -3958,20 +4073,27 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     Map<String, Map<String, dynamic>> metadata,
     String rootPath,
   ) async {
-    if (!_sqliteProvider.isInitialized || _sqliteProvider.repository == null) {
+    final repository = _sqliteProvider.repository;
+    if (repository == null) {
       debugPrint('💾 Database not initialized, returning empty library');
       return Library(categories: []);
     }
 
     debugPrint('💾 Building library catalog from database...');
 
-    // CRITICAL: Clear cache before rebuilding to ensure fresh data
-    _invalidateDatabaseBookKeys();
-    _cachedKeys.clear();
-    _categoryIdToPath.clear();
-    _categoriesById.clear();
+    // ברענון אותו מסד, קריאות לספרים בעץ הקיים משתמשות במטמון המלא.
+    final keepSnapshot =
+        _titlesCached && identical(_cachedKeysRepository, repository);
+    _invalidateDatabaseBookKeys(keepTitles: keepSnapshot);
+    final keysGeneration = _databaseBookKeysGeneration;
+    if (!keepSnapshot) {
+      _cachedKeysRepository = null;
+      _cachedKeys.clear();
+      _categoryIdToPath.clear();
+      _categoriesById.clear();
+    }
 
-    final repository = _sqliteProvider.repository!;
+    final dbPath = _sqliteProvider.dbPath;
 
     final bundledTalmud = await _resolveBundledTalmudBavliDirectory();
 
@@ -3980,7 +4102,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     // נצפה *לפני* השליפה: clear() שיקרה במהלכה פוסל את הזריעה.
     final booksCacheGeneration = BooksCache.instance.generation;
     final catalogRows =
-        await sharedOfficialCatalogRows(_sqliteProvider.dbPath) ??
+        await sharedOfficialCatalogRows(dbPath) ??
         readCatalogRows(
           await repository.database.database,
           await repository.database.capabilities,
@@ -4004,8 +4126,10 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       '⏱️ Transaction (books+categories): ${DateTime.now().difference(tQuery).inMilliseconds}ms (${allDbBooks.length} books, ${allCatRows.length} categories)',
     );
 
+    final slice = Stopwatch()..start();
     final booksByCategory = <int, List<Map<String, dynamic>>>{};
     for (final bookData in allDbBooks) {
+      if (_catalogSliceExpired(slice)) await _yieldCatalogSlice(slice);
       if (!shouldIncludeBookByPath(
         bookData['filePath'] as String?,
         hasTalmudBavliDirectory: bundledTalmud.files.isNotEmpty,
@@ -4027,9 +4151,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         .map((row) => db_models.Category.fromJson(row))
         .where((cat) => cat.title != 'אודות התוכנה')
         .toList();
-    _categoriesById
-      ..clear()
-      ..addEntries(allCategories.map((cat) => MapEntry(cat.id, cat)));
 
     final categoriesByParent = <int?, List<db_models.Category>>{};
     for (final cat in allCategories) {
@@ -4048,15 +4169,18 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     debugPrint('💾 Found ${rootCategories.length} root categories');
 
     final tTree = DateTime.now();
+    final cache = (keys: BookKeySet(), paths: <int, String>{});
     int totalCategories = 0;
     for (final rootCategory in rootCategories) {
-      final catalogCategory = _buildCatalogCategoryRecursiveOptimized(
+      final catalogCategory = await _buildCatalogCategoryRecursiveOptimized(
         rootCategory,
         booksByCategory,
         categoriesByParent,
         authorsByBookId,
         library,
         metadata,
+        cache,
+        slice,
       );
       library.subCategories.add(catalogCategory);
       totalCategories += _countCategories(catalogCategory);
@@ -4073,7 +4197,18 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         talmudBavliCategory,
         metadata,
         bundledTalmud.files,
+        cache,
       );
+    }
+
+    // קוראים בזמן ההפסקות מקבלים את המטמון הקודם עד לפרסום המלא.
+    if (keysGeneration == _databaseBookKeysGeneration &&
+        identical(repository, _sqliteProvider.repository)) {
+      _cachedKeys = cache.keys;
+      _cachedKeysRepository = repository;
+      _categoryIdToPath = cache.paths;
+      _categoriesById = {for (final cat in allCategories) cat.id: cat};
+      _titlesCached = true;
     }
 
     // צירוף ספרים מתיקיות מותאמות אישית מ-user_books.db תחת קטגוריית
@@ -4081,9 +4216,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     await _appendUserBooksToLibrary(library, metadata);
     await _appendAttachedLibraries(library, metadata);
     _attachCatalogBookVersions(library);
-
-    // Mark titles as cached
-    _titlesCached = true;
 
     debugPrint(
       '💾 Database catalog built with $totalCategories categories and ${allDbBooks.length} books from DB',
@@ -4157,14 +4289,17 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   /// Recursively builds a catalog category with its subcategories and books:
   /// - Books are sorted by order
   /// - Subcategories are sorted by orderIndex
-  Category _buildCatalogCategoryRecursiveOptimized(
+  Future<Category> _buildCatalogCategoryRecursiveOptimized(
     db_models.Category dbCategory,
     Map<int, List<Map<String, dynamic>>> booksByCategory,
     Map<int?, List<db_models.Category>> categoriesByParent,
     Map<int, List<String>> authorsByBookId,
     Category parent,
     Map<String, Map<String, dynamic>> metadata,
-  ) {
+    _CatalogKeyCache cache,
+    Stopwatch slice,
+  ) async {
+    if (_catalogSliceExpired(slice)) await _yieldCatalogSlice(slice);
     final category = Category(
       title: dbCategory.title,
       description: dbCategory.heDesc ?? '',
@@ -4184,6 +4319,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       ..sort(compareBookRowsByCatalog);
     final categoryPathInfo = _categoryPathInfo(category);
     for (final dbBook in dbBooks) {
+      if (_catalogSliceExpired(slice)) await _yieldCatalogSlice(slice);
       final book = _convertMinimalBookMapToBook(
         dbBook,
         category,
@@ -4200,9 +4336,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         categoryId: dbCategory.id,
         fileType: book.fileType,
       );
-      _cachedKeys.add(key);
+      cache.keys.add(key);
       if (book.categoryPath != null && book.categoryPath!.isNotEmpty) {
-        _categoryIdToPath[dbCategory.id] = book.categoryPath!;
+        cache.paths[dbCategory.id] = book.categoryPath!;
       }
     }
 
@@ -4211,13 +4347,15 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       ..sort(compareDbCategoriesByCatalog);
 
     for (final child in children) {
-      final subCategory = _buildCatalogCategoryRecursiveOptimized(
+      final subCategory = await _buildCatalogCategoryRecursiveOptimized(
         child,
         booksByCategory,
         categoriesByParent,
         authorsByBookId,
         category,
         metadata,
+        cache,
+        slice,
       );
       category.subCategories.add(subCategory);
     }
@@ -5072,6 +5210,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     final heDesc = bookMap['heDesc'] as String?;
     final orderDouble = (bookMap['orderIndex'] as num?)?.toDouble() ?? 999.0;
     final order = orderDouble.toInt();
+    // רק בספרייה הרשמית; ספר אישי או מסד מצורף נשאר אחרי תתי-התיקיות.
+    final leadsShelf =
+        source.isOfficial && ((bookMap['leadsShelf'] as num?) ?? 0) != 0;
     final categoryId =
         categoryIdOverride ?? (bookMap['categoryId'] as int? ?? 0);
 
@@ -5112,6 +5253,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       pubDate: pubDate,
       pubPlace: pubPlace,
       order: order,
+      leadsShelf: leadsShelf,
       topics: topics,
       categoryPath: categoryPath,
       categoryId: categoryId,
@@ -5796,16 +5938,14 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           categoryId: book.categoryId,
           filePath: book.filePath,
         );
-        if (bookId == null) {
-          return (markers: <int, String>{}, headings: <int, List<String>>{});
-        }
+        if (bookId == null) return _emptyInlineSectionMarks;
         final rows = await repo.inlineSectionRows(bookId);
         return (
           markers: rows.markers,
           headings: buildSectionHeadings(rows.headings, lineAt),
         );
       },
-      (markers: <int, String>{}, headings: <int, List<String>>{}),
+      _emptyInlineSectionMarks,
       'getUserInlineSectionMarks "${book.title}"',
     );
   }
@@ -5854,11 +5994,10 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     int? categoryId,
     BookSource source = BookSource.official,
   }) async {
-    const empty = (markers: <int, String>{}, headings: <int, List<String>>{});
     // ב-worker הקבוע: מפענח השורות נטען פעם אחת לחיבור, לא בכל פתיחת ספר.
     return _readTarget(
       source,
-      empty,
+      _emptyInlineSectionMarks,
       'getInlineSectionMarksByLineIndex "$bookTitle"',
       (target) => _loadOnReadWorker(
         target,

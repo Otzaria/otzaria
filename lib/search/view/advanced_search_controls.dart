@@ -80,6 +80,10 @@ class AdvancedSearchControls extends StatefulWidget {
   State<AdvancedSearchControls> createState() => _AdvancedSearchControlsState();
 }
 
+/// ההודעה שמוצגת כשמוקלדות כמה מילים בשדה המילה החילופית (#6351).
+const String kMultiWordAlternativeMessage =
+    'מילה חילופית יכולה להיות מילה אחת בלבד';
+
 class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
   final TextEditingController _alternativeWordController =
       TextEditingController();
@@ -88,9 +92,13 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
   final FocusNode _alternativeWordFocusNode = FocusNode();
   final List<String> _currentAlternatives = [];
 
+  /// הודעה ליד שדה המילה החילופית, כשהוקלדו בו כמה מילים (#6351).
+  String? _alternativeError;
+
   String? _currentWord;
   int? _wordIndex;
   List<String> _words = [];
+  String _analyzedQuery = '';
 
   // כל מילות-המנוע שהבחירה בשדה חופפת. בסמן נקודתי — מילה בודדת;
   // בבחירת טווח — כל מה שהבחירה תופסת. תיבות האפשרויות חלות על כולן.
@@ -169,6 +177,8 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
     final text = widget.supportsCategorySyntax
         ? categoryQueryPart(_queryController.text)
         : _queryController.text;
+    final textChanged = text != _analyzedQuery;
+    _analyzedQuery = text;
     final selection = _queryController.selection;
 
     if (text.isEmpty || selection.baseOffset < 0) {
@@ -216,10 +226,12 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
     final anchor = selected.isNotEmpty ? selected.first : null;
     // השוואה לפי המפתח המלא `word_index` — אינדקס לבדו יחמיץ שינוי טקסט
     // של מילה לא-ראשונה בטווח, וישאיר מפתח ישן לכתיבת האפשרויות.
-    final changed = !listEquals(
-      selected.map((s) => '${s.word}_${s.index}').toList(),
-      _selectedSpans.map((s) => '${s.word}_${s.index}').toList(),
-    );
+    final changed =
+        textChanged ||
+        !listEquals(
+          selected.map((s) => '${s.word}_${s.index}').toList(),
+          _selectedSpans.map((s) => '${s.word}_${s.index}').toList(),
+        );
 
     if (changed) {
       setState(() {
@@ -258,7 +270,8 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
     if (index < wordsCount - 1) {
       final key = '$index-${index + 1}';
       final spacing = _spacingValues[key] ?? '';
-      _getSpacingController(index, index + 1).text = spacing;
+      final controller = _getSpacingController(index, index + 1);
+      if (controller.text != spacing) controller.text = spacing;
     }
   }
 
@@ -530,6 +543,7 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
                 decoration: InputDecoration(
                   labelText: 'מילה חילופית',
                   hintText: 'הקלד מילה...',
+                  errorText: _alternativeError,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 8,
@@ -542,6 +556,11 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
                 ),
                 style: const TextStyle(fontSize: 14),
                 textAlign: TextAlign.start,
+                onChanged: (_) {
+                  if (_alternativeError != null) {
+                    setState(() => _alternativeError = null);
+                  }
+                },
                 onSubmitted: (text) {
                   if (text.trim().isNotEmpty) {
                     _addAlternative();
@@ -598,6 +617,12 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
   void _addAlternative() {
     final text = _alternativeWordController.text.trim();
     if (text.isEmpty || _wordIndex == null) return;
+    // המנוע מחפש חלופה כמונח יחיד, ולכן חלופה של כמה מילים לא הייתה
+    // נמצאת לעולם — בלי שום הודעה (#6351).
+    if (SearchQueryBuilder.hasMultipleWords(text)) {
+      setState(() => _alternativeError = kMultiWordAlternativeMessage);
+      return;
+    }
 
     setState(() {
       if (!_currentAlternatives.contains(text)) {

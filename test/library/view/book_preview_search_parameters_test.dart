@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show SearchScope;
@@ -29,6 +31,18 @@ void main() {
   setUp(() async {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
+
+  test(
+    'the preview is always continuous and skips the fixed-page check',
+    () async {
+      await FixedPagePreferences.save(_book(), true);
+      final tab = buildPreviewTextTab(book: _book(), targetIndex: 7);
+      addTearDown(tab.dispose);
+      final initial = tab.bloc.state as TextBookInitial;
+      expect(initial.showFixedPageView, isFalse);
+      expect(initial.resolveFixedPageDefault, isFalse);
+    },
+  );
 
   group('טאב התצוגה המקדימה — פרמטרי חיפוש (issue #1147)', () {
     test('שאילתה פשוטה מגיעה לטאב', () {
@@ -170,10 +184,6 @@ void main() {
         ),
         isTrue,
       );
-    });
-
-    test('אותם פרמטרים בדיוק — אין שינוי', () {
-      expect(previewSearchParametersChanged(panel(), panel()), isFalse);
     });
   });
 }

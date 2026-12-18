@@ -5,6 +5,10 @@ const { createHash } = require('node:crypto');
 const CAMPAIGN_HOSTS = new Set(['syslab.sbs', 'sysslab.sbs', 'wincache.sbs']);
 const UNTRUSTED = new Set(['NONE', 'FIRST_TIMER', 'FIRST_TIME_CONTRIBUTOR', 'CONTRIBUTOR']);
 const DAY = 24 * 60 * 60 * 1000;
+// Removal is broad on purpose: any download fed to execution, or a long encoded command.
+const EXEC = /\b(?:iex|invoke-expression)\b/i;
+const FETCH = /\b(?:irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile|net\.webclient|start-bitstransfer)\b/i;
+const ENCODED_ANYWHERE = /-enc(?:odedcommand)?\s+[a-z0-9+/=]{40}/i;
 const COMMAND = /^(?:(?:iex|invoke-expression)\s*\(\s*(?:irm|iwr|invoke-restmethod|invoke-webrequest)\s+(.+)\s*\)|(?:irm|iwr|invoke-restmethod|invoke-webrequest)\s+(.+)\s*\|\s*(?:iex|invoke-expression))$/i;
 const DIRECTIVE = /(?:^|[.!?]\s+)(?:(?:please\s+)?(?:open|launch|start)\s+(?:(?:a|an|the)\s+)?(?:windows\s+)?powershell\b[^.!?]{0,130}\b(?:paste|run|execute)\b[^.!?]{0,80}|(?:please\s+)?(?:paste|run|execute)\s+(?:this|the following|the command below)(?:\s+(?:command|line|in powershell))*)\s*[:.!]?$/i;
 const ENCODED = /^(?:powershell|pwsh)(?:\.exe)?\s+(?:[a-z0-9-]+\s+){0,8}-enc(?:odedcommand)?\s+[a-z0-9+/]{20,}={0,2}$/i;
@@ -69,6 +73,11 @@ function classify(body, hosts = CAMPAIGN_HOSTS) {
   return inFence ? null : seen ?? (encoded ? 'encoded' : null);
 }
 
+function removable(body) {
+  if (typeof body !== 'string') return false;
+  return (EXEC.test(body) && FETCH.test(body)) || ENCODED_ANYWHERE.test(body);
+}
+
 const usableUser = (user) => user?.type === 'User' && Number.isSafeInteger(user.id) && user.id > 0 &&
   typeof user.login === 'string' && /^[a-z0-9](?:[a-z0-9-]{0,38})$/i.test(user.login) && user.login.toLowerCase() !== 'ghost';
 const sameUser = (left, right) => usableUser(left) && usableUser(right) && left.id === right.id &&
@@ -84,14 +93,10 @@ const COMMENT_FIELDS = `
     fullDatabaseId
     body
     createdAt
-    updatedAt
     lastEditedAt
-    isMinimized
-    viewerCanMinimize
     url
     authorAssociation
     author { __typename login ... on User { databaseId } }
-    editor { __typename login ... on User { databaseId } }
     repository { nameWithOwner }
     issue { number }
     pullRequest { number }
@@ -132,7 +137,7 @@ function graphUser(actor) {
   return { id: actor?.databaseId, login: actor?.login, type: actor?.__typename };
 }
 
-function freshComment(context, comment, rest, source, requireUnedited = false) {
+function freshComment(context, comment, rest, source) {
   const number = (comment?.pullRequest ?? comment?.issue)?.number;
   const { owner, repo } = context.repo;
   return comment?.__typename === 'IssueComment' && comment.id === rest.node_id &&
@@ -140,7 +145,7 @@ function freshComment(context, comment, rest, source, requireUnedited = false) {
     UNTRUSTED.has(comment.authorAssociation) && comment.repository?.nameWithOwner === `${owner}/${repo}` &&
     number === source.number && comment.url === expectedUrl(context, source, rest.id) &&
     sameTime(comment.createdAt, rest.created_at) &&
-    (requireUnedited ? comment.lastEditedAt === null : sameTime(comment.updatedAt, rest.updated_at)) &&
+    comment.lastEditedAt === null &&
     typeof comment.body === 'string' && typeof rest.body === 'string' && fingerprint(comment.body) === fingerprint(rest.body);
 }
 
@@ -153,125 +158,66 @@ function isMissing(error) {
     (Array.isArray(error.errors) && error.errors.length > 0 && error.errors.every((entry) => entry.type === 'NOT_FOUND'));
 }
 
-async function quarantine(github, context, core, hosts = CAMPAIGN_HOSTS) {
-  const event = identify(context, hosts);
-  if (!event) return;
-  const { item, source, isComment, kind } = event;
-  const url = expectedUrl(context, source, isComment ? item.id : null);
-  if (!isComment || kind !== 'campaign') {
-    core.notice(`Moderation review requested (${kind}): ${url}`);
-    await core.summary.addLink(`Review ${isComment ? 'comment' : 'issue'} (${kind})`, url).write();
+const REMOVED_ISSUE_BODY = 'התוכן הוסר אוטומטית: הוא ביקש להריץ פקודה שמורידה סקריפט מהרשת ומריצה אותו. אל תריצו פקודות כאלה.\n\n'
+  + 'Removed automatically: this asked readers to run a command that downloads and executes a remote script. Do not run it.';
+
+async function remove(github, context, core) {
+  const { action, comment, issue, sender } = context.payload;
+  const isComment = context.eventName === 'issue_comment';
+  if (!isComment && context.eventName !== 'issues') return;
+  const item = isComment ? comment : issue;
+  if (action !== (isComment ? 'created' : 'opened') && action !== 'edited') return;
+  if (!hasId(issue?.number) || !hasId(item?.id) || !UNTRUSTED.has(item.author_association)) return;
+  if (!sameUser(item.user, sender)) return;
+  if (!removable(item.body)) return;
+
+  const url = expectedUrl(context, issue, isComment ? item.id : null);
+  core.warning(`Removing a download-and-execute command by user ID ${item.user.id}: ${url}`);
+  // A false positive is restored from this log; the content itself is gone.
+  core.info(`Removed text (${item.user.login}): ${JSON.stringify(item.body.slice(0, 4000))}`);
+  const { owner, repo } = context.repo;
+  if (isComment) {
+    try {
+      await github.rest.issues.deleteComment({ owner, repo, comment_id: item.id });
+    } catch (error) {
+      if (!isMissing(error)) throw error;
+      core.notice(`Comment ${item.id} was already gone.`);
+    }
     return;
   }
-  if (typeof item.node_id !== 'string' || !item.node_id) return;
-  let current;
-  try {
-    [current] = await readComments(github, [item.node_id]);
-  } catch (error) {
-    if (isMissing(error)) {
-      core.notice(`Comment ${item.id} is unavailable; no moderation action.`);
-      return;
-    }
-    throw error;
-  }
-  if (!freshComment(context, current, item, source) || current.isMinimized) return;
-  const expectedEditor = event.original
-    ? current.lastEditedAt === null
-    : sameUser(graphUser(current.editor), item.user) && sameTime(current.lastEditedAt, item.updated_at);
-  if (!expectedEditor) return;
-  if (!current.viewerCanMinimize) {
-    throw new Error(`GitHub token cannot minimize comment ${item.id}.`);
-  }
-  let result;
-  try {
-    result = await github.graphql(`
-      mutation HideCommand($id: ID!) {
-        minimizeComment(input: { subjectId: $id, classifier: SPAM }) {
-          minimizedComment { isMinimized }
-        }
-      }
-    `, { id: current.id });
-  } catch (error) {
-    if (isMissing(error)) {
-      core.notice(`Comment ${item.id} disappeared before moderation.`);
-      return;
-    }
-    throw error;
-  }
-  if (!result.minimizeComment?.minimizedComment?.isMinimized) {
-    throw new Error(`GitHub did not minimize comment ${item.id}.`);
-  }
-  core.notice(`Minimized comment ${item.id} for moderation review: ${url}`);
+  await github.rest.issues.update({
+    owner, repo, issue_number: issue.number, title: 'הוסר: תוכן זדוני / Removed: malicious content',
+    body: REMOVED_ISSUE_BODY, state: 'closed', state_reason: 'not_planned',
+  });
+  await github.rest.issues.lock({ owner, repo, issue_number: issue.number, lock_reason: 'spam' });
 }
 
-function priorSource(context, item) {
-  if (!hasId(item?.id) || typeof item.node_id !== 'string' || !item.node_id) return null;
-  const { owner, repo } = context.repo;
-  const issuePrefix = `${context.apiUrl}/repos/${owner}/${repo}/issues/`;
-  if (!item.issue_url?.startsWith(issuePrefix)) return null;
-  const suffix = item.issue_url.slice(issuePrefix.length);
-  if (!/^[1-9][0-9]*$/.test(suffix) || !hasId(Number(suffix))) return null;
-  const source = { number: Number(suffix) };
-  const pullSource = { ...source, pull_request: true };
-  if (item.html_url === expectedUrl(context, source, item.id)) return source;
-  if (item.html_url === expectedUrl(context, pullSource, item.id)) return pullSource;
-  return null;
-}
-
-async function repeatCampaign(github, context, core, hosts = CAMPAIGN_HOSTS, now = Date.now()) {
+async function campaignAuthor(github, context, core, hosts = CAMPAIGN_HOSTS, now = Date.now()) {
   const event = identify(context, hosts);
   if (!event?.isComment || !event.original || event.kind !== 'campaign') return null;
   const { item, source } = event;
   if (typeof item.node_id !== 'string' || !item.node_id ||
       item.html_url !== expectedUrl(context, source, item.id)) return null;
-  const currentTime = Date.parse(item.created_at);
-  if (!Number.isFinite(currentTime) || currentTime > now || currentTime <= now - DAY) return null;
+  const createdAt = Date.parse(item.created_at);
+  if (!Number.isFinite(createdAt) || createdAt > now || createdAt <= now - DAY) return null;
 
-  let checked;
-  for (let page = 1; page <= 2; page += 1) {
-    const { data } = await github.rest.issues.listCommentsForRepo({
-      ...context.repo, sort: 'created', direction: 'desc', since: new Date(now - DAY).toISOString(),
-      per_page: 100, page,
-    });
-    const candidates = data.flatMap((prior) => {
-      const previousTime = Date.parse(prior.created_at);
-      if (!(previousTime > now - DAY && previousTime <= currentTime) ||
-          !sameUser(prior.user, item.user) || !UNTRUSTED.has(prior.author_association) ||
-          classify(prior.body, hosts) !== 'campaign') return [];
-      const previous = priorSource(context, prior);
-      if (!previous || prior.id === item.id || previous.number === source.number ||
-          (previousTime === currentTime && prior.id > item.id)) return [];
-      return [{ prior, previous }];
-    }).slice(0, 99);
-    if (candidates.length > 0) {
-      let records;
-      try {
-        records = await readComments(github, [item.node_id, ...candidates.map(({ prior }) => prior.node_id)]);
-      } catch (error) {
-        if (isMissing(error)) {
-          core.notice(`Comments for candidate ${item.user.id} changed or disappeared; no block.`);
-          return null;
-        }
-        throw error;
-      }
-      const [current, ...previousRecords] = records;
-      if (!freshComment(context, current, item, source, true)) {
-        core.notice(`Current comment ${item.id} changed or was edited; no block.`);
-        return null;
-      }
-      checked = candidates.find(({ prior, previous }, index) => {
-        const record = previousRecords[index];
-        return freshComment(context, record, prior, previous, true);
-      });
-      if (checked) break;
+  let current;
+  try {
+    [current] = await readComments(github, [item.node_id]);
+  } catch (error) {
+    if (isMissing(error)) {
+      core.notice(`Comment ${item.id} is unavailable; no block.`);
+      return null;
     }
-    if (data.length < 100) break;
+    throw error;
   }
-
-  if (!checked) return null;
+  if (!freshComment(context, current, item, source)) {
+    core.notice(`Comment ${item.id} changed or was edited; no block.`);
+    return null;
+  }
   const user = await verifyUser(github, context, core, item.user);
   if (!user) return null;
-  core.notice(`Confirmed two unedited campaign comments by user ID ${user.id}: ${item.html_url} and ${checked.prior.html_url}`);
+  core.notice(`Confirmed an unedited campaign comment by user ID ${user.id}: ${item.html_url}`);
   return user;
 }
 
@@ -312,7 +258,7 @@ async function blockCandidate(github, orgClient, context, core, expected, hosts 
   } catch (error) {
     if (error.status !== 404) throw error;
   }
-  const confirmed = await repeatCampaign(github, context, core, hosts, now);
+  const confirmed = await campaignAuthor(github, context, core, hosts, now);
   if (!sameUser(confirmed, user)) {
     core.notice(`Campaign evidence changed for user ID ${user.id}; no block.`);
     return;
@@ -321,4 +267,4 @@ async function blockCandidate(github, orgClient, context, core, expected, hosts 
   core.notice(`Blocked user ID ${user.id} in ${params.org}.`);
 }
 
-module.exports = { classify, quarantine, repeatCampaign, blockCandidate };
+module.exports = { classify, removable, remove, campaignAuthor, blockCandidate };

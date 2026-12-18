@@ -14,10 +14,8 @@ from .provider import SigningError
 POLICY_PATH = Path(__file__).resolve().parent.parent / "policy.json"
 
 PLATFORMS = ("windows", "macos", "linux", "android", "release_manifest")
-# The providers a policy may select are the ones REGISTERED for that platform (tool/signing/providers): a provider
-# exists when its module is there, so there is no second list to forget to update
-# (docs/security/certificate-migration.md). A name that is only planned (a commercial service before its
-# adapter is written) is refused here, never silently replaced by another provider.
+# Only registered providers may be selected; an unimplemented adapter is rejected.
+# Derive availability from tool/signing/providers rather than a second list.
 ENFORCEMENT_MODES = ("report", "enforce")
 
 

@@ -889,6 +889,106 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('עץ ההערות: ספר מוביל, תיקייה, שאר הספרים, ובלי כפילות (#6232)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    Category category(String title, {List<Category> subs = const []}) =>
+        Category(
+          title: title,
+          description: '',
+          shortDescription: '',
+          order: 1,
+          subCategories: [...subs],
+          books: [],
+          parent: null,
+        );
+    final commentaries = category('מפרשים');
+    final shelf = category('מחשבה', subs: [commentaries]);
+    commentaries
+      ..parent = shelf
+      ..books.add(TextBook(title: 'מרפא לנפש', category: commentaries));
+    shelf.books.addAll([
+      TextBook(title: 'ספר אחר', category: shelf),
+      TextBook(title: 'חובות הלבבות', category: shelf, leadsShelf: true),
+      // תאום PDF שאינו מוביל: באותו מפתח, ולכן לא מוצג שוב אחרי התיקייה.
+      PdfBook(title: 'חובות הלבבות', category: shelf, path: 'x.pdf'),
+    ]);
+    final library = Library(categories: [shelf]);
+    shelf.parent = library;
+
+    PersonalNote note(String bookId) => PersonalNote(
+      id: 'note-$bookId',
+      bookId: bookId,
+      lineNumber: 1,
+      displayTitle: 'כותרת',
+      lastKnownLineNumber: null,
+      status: PersonalNoteStatus.located,
+      content: 'תוכן',
+      contentPlain: 'תוכן',
+      contentFormat: PersonalNoteContentFormat.plain,
+      createdAt: DateTime(2025, 1, 1),
+      updatedAt: DateTime(2025, 1, 2),
+    );
+    const titles = ['חובות הלבבות', 'מרפא לנפש', 'ספר אחר'];
+    final repository = FakePersonalNotesRepository(
+      books: [
+        for (final title in titles)
+          BookNotesInfo(
+            bookId: title,
+            noteCount: 1,
+            lastUpdated: DateTime(2025, 1, 2),
+          ),
+      ],
+      notesByBookId: {
+        for (final title in titles) title: [note(title)],
+      },
+    );
+    final personalNotesBloc = PersonalNotesBloc(repository: repository);
+    final settingsBloc = SettingsBloc(repository: SettingsRepository());
+    final libraryBloc = MockLibraryBloc();
+    whenListen(
+      libraryBloc,
+      const Stream<LibraryState>.empty(),
+      initialState: LibraryState(
+        library: library,
+        isLoading: false,
+        currentCategory: null,
+      ),
+    );
+    addTearDown(personalNotesBloc.close);
+    addTearDown(settingsBloc.close);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          BlocProvider<LibraryBloc>.value(value: libraryBloc),
+          BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: PersonalNotesManagerScreen(repository: repository),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final rows = [
+      for (final tile in tester.widgetList<NavTreeTile>(
+        find.byType(NavTreeTile),
+      ))
+        tile.title,
+    ];
+    expect(
+      rows.where({'מחשבה', 'חובות הלבבות', 'מפרשים', 'ספר אחר'}.contains),
+      ['מחשבה', 'חובות הלבבות', 'מפרשים', 'ספר אחר'],
+    );
+  });
+
   testWidgets('ספר עם מאות הערות בונה רק את הכרטיסים שבתצוגה', (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;

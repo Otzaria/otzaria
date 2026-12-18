@@ -1,5 +1,6 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
@@ -468,7 +469,6 @@ void main() {
     });
 
     testWidgets('פעולה מושבתת מוצגת מעומעמת ולא מגיבה ללחיצה', (tester) async {
-      final pressed = <String>[];
       await pumpBar(
         tester,
         menuHeaderActions: [
@@ -488,10 +488,18 @@ void main() {
       );
       expect(glyphColor(tester, 'הקטע הקודם'), theme.colorScheme.onSurface);
 
+      final disabled = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, FluentIcons.chevron_right_24_regular),
+      );
+      expect(disabled.onPressed, isNull);
+      final enabled = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, FluentIcons.chevron_left_24_regular),
+      );
+      expect(enabled.onPressed, isNotNull);
+
       await tester.tap(find.byTooltip('הקטע הבא'));
       await tester.pumpAndSettle();
 
-      expect(pressed, isEmpty);
       expect(find.byTooltip('הקטע הבא'), findsOneWidget);
     });
 

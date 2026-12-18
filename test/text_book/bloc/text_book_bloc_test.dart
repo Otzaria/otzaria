@@ -105,6 +105,8 @@ void main() {
         );
         final fixed = (await loaded as TextBookLoaded).copyWith(
           showFixedPageView: true,
+          selectedTextForNote: 'טקסט מצורת הדף',
+          selectedTextSectionIndex: 10,
         );
         bloc.emit(fixed);
         await FixedPagePreferences.save(book, true);
@@ -118,6 +120,8 @@ void main() {
         bloc.add(const FallbackFromFixedPageView(1));
         final state = await fallback as TextBookLoaded;
         expect(state.showFixedPageView, isFalse);
+        expect(state.selectedTextForNote, isNull);
+        expect(state.selectedTextSectionIndex, isNull);
         expect(FixedPagePreferences.get(book), isTrue);
       },
     );

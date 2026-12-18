@@ -4,6 +4,7 @@ import 'package:mockito/mockito.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
+import 'package:otzaria/find_ref/repository/find_ref_ranking.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/search/utils/foundational_book_classifier.dart';
@@ -130,6 +131,7 @@ ReferenceBookHit _hit({
   String? normalizedTitle,
   int matchRank = 0,
   String? matchedTerm,
+  bool isExactAlias = false,
   double orderIndex = 0.0,
   String fileType = 'txt',
   String filePath = '',
@@ -141,6 +143,7 @@ ReferenceBookHit _hit({
   fileType: fileType,
   matchRank: matchRank,
   matchedTerm: matchedTerm,
+  isExactAlias: isExactAlias,
   orderIndex: orderIndex,
 );
 
@@ -1021,31 +1024,39 @@ void main() {
     });
 
     test('רווחים בלבד מחזירים רשימה ריקה', () async {
+      var searchCalled = false;
       final repo = FindRefRepository(
         dataRepository: MockDataRepository(),
         isReferenceBooksCacheLoaded: () => true,
         warmUpReferenceBooksCache: () async {},
-        searchReferenceBooks: (_, {int limit = 50}) =>
-            const <ReferenceBookHit>[],
+        searchReferenceBooks: (_, {int limit = 50}) {
+          searchCalled = true;
+          return const <ReferenceBookHit>[];
+        },
         getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
       );
 
       expect(await repo.findRefs('   '), isEmpty);
       expect(await repo.findRefs('\t\n'), isEmpty);
+      expect(searchCalled, isFalse);
     });
 
     test('קלט המתנרמל לריק (סימני פיסוק בלבד) מחזיר ריק', () async {
+      var searchCalled = false;
       final repo = FindRefRepository(
         dataRepository: MockDataRepository(),
         isReferenceBooksCacheLoaded: () => true,
         warmUpReferenceBooksCache: () async {},
-        searchReferenceBooks: (_, {int limit = 50}) =>
-            const <ReferenceBookHit>[],
+        searchReferenceBooks: (_, {int limit = 50}) {
+          searchCalled = true;
+          return const <ReferenceBookHit>[];
+        },
         getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
       );
 
       // "..." → "" אחרי נורמליזציה → אסור להגיע ל-search
       expect(await repo.findRefs('...'), isEmpty);
+      expect(searchCalled, isFalse);
     });
   });
 
@@ -1698,13 +1709,13 @@ void main() {
                 bookId: 2,
                 title: 'מגילת רות',
                 matchRank: 1,
-                orderIndex: 2.0,
+                orderIndex: 1.0,
               ),
               _hit(
                 bookId: 1,
                 title: 'מגילה',
                 matchRank: 0,
-                orderIndex: 1.0,
+                orderIndex: 2.0,
               ),
             ];
           }
@@ -1718,7 +1729,7 @@ void main() {
       expect(
         results.first.title,
         equals('מגילה'),
-        reason: 'התאמת כותרת מדויקת ניצחה',
+        reason: 'התאמת כותרת מדויקת ניצחה, גם כשסדר הספרייה מקדים את הספר האחר',
       );
     });
 
@@ -2195,8 +2206,7 @@ void main() {
         );
       });
 
-      test('AltToc מדורג: TOC L2 < AltToc < TOC L3+', () async {
-        // repo מותאם-אישית: getTocEntriesForReference מחזיר L2 + L3 ישירות
+      test('AltToc מדורג אחרי TOC L2 (ובאותו ספר)', () async {
         final repo = FindRefRepository(
           dataRepository: MockDataRepository(),
           isReferenceBooksCacheLoaded: () => true,
@@ -2209,7 +2219,6 @@ void main() {
           },
           getTocEntriesForReference: (id, title, {queryTokens}) async => [
             {'reference': 'בראשית פרק א', 'segment': 10, 'level': 2},
-            {'reference': 'בראשית פרק א פסוק א', 'segment': 11, 'level': 3},
           ],
           getAltTocEntriesForReference: (id, title, {queryTokens}) async => [
             {'reference': 'פרשת בראשית עליה א', 'segment': 12, 'level': 2},
@@ -2219,20 +2228,41 @@ void main() {
         final results = await repo.findRefs('בראשית א');
         final l2Idx = results.indexWhere((r) => !r.isAltToc && r.tocLevel == 2);
         final altIdx = results.indexWhere((r) => r.isAltToc);
-        final l3Idx = results.indexWhere((r) => !r.isAltToc && r.tocLevel == 3);
 
-        if (l2Idx != -1 && altIdx != -1) {
+        expect(l2Idx, isNonNegative, reason: 'תוצאת TOC L2 חייבת להופיע');
+        expect(altIdx, isNonNegative, reason: 'תוצאת AltToc חייבת להופיע');
+        expect(l2Idx, lessThan(altIdx), reason: 'TOC רמה 2 חייב להקדים AltToc');
+      });
+
+      test('סדר הספציפיות: מקור < TOC L1 < L2 < AltToc < L3+ < חלקי', () {
+        int rank({
+          bool source = false,
+          bool alt = false,
+          int level = 1,
+          bool partial = false,
+        }) => findRefSpecificityRank(
+          isSourceLine: source,
+          isAltToc: alt,
+          tocLevel: level,
+          isPartialTocMatch: partial,
+        );
+
+        final ordered = [
+          rank(source: true),
+          rank(level: 1),
+          rank(level: 2),
+          rank(alt: true, level: 2),
+          rank(level: 3),
+          rank(level: 4),
+          rank(partial: true, level: 1),
+          rank(partial: true, alt: true, level: 2),
+          rank(partial: true, level: 3),
+        ];
+        for (var i = 1; i < ordered.length; i++) {
           expect(
-            l2Idx,
-            lessThan(altIdx),
-            reason: 'TOC רמה 2 חייב להקדים AltToc',
-          );
-        }
-        if (altIdx != -1 && l3Idx != -1) {
-          expect(
-            altIdx,
-            lessThan(l3Idx),
-            reason: 'AltToc חייב להקדים TOC רמה 3+',
+            ordered[i - 1],
+            lessThan(ordered[i]),
+            reason: 'דרגה ${i - 1} חייבת להקדים דרגה $i',
           );
         }
       });
@@ -3189,7 +3219,14 @@ void main() {
             if (queryTokens == null || queryTokens.isEmpty) return all;
             return _filterTocHierarchically(all, queryTokens, title);
           }
-          return const [];
+          // לכתובת במדרש יש "דף": אילו "א ב" זוהה כציון גמרא, היא הייתה עוקפת
+          // את התנ"ך שאין בו "דף" בכתובת.
+          final all = <Map<String, dynamic>>[
+            {'reference': '$title פרשה א', 'segment': 0, 'level': 1},
+            {'reference': '$title פרשה א דף ב', 'segment': 1, 'level': 2},
+          ];
+          if (queryTokens == null || queryTokens.isEmpty) return all;
+          return _filterTocHierarchically(all, queryTokens, title);
         },
       );
 
@@ -3199,13 +3236,13 @@ void main() {
       // ספר בראשית (100) לפני בראשית רבה (5000)
       final tanachIdx = results.indexWhere((r) => r.title == 'ספר בראשית');
       final midrashIdx = results.indexWhere((r) => r.title == 'בראשית רבה');
-      if (tanachIdx != -1 && midrashIdx != -1) {
-        expect(
-          tanachIdx,
-          lessThan(midrashIdx),
-          reason: '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
-        );
-      }
+      expect(tanachIdx, isNonNegative, reason: 'תוצאת התנ"ך חייבת להופיע');
+      expect(midrashIdx, isNonNegative, reason: 'תוצאת המדרש חייבת להופיע');
+      expect(
+        tanachIdx,
+        lessThan(midrashIdx),
+        reason: '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
+      );
     });
 
     test('orderIndex מבטיח סדר דורות כש-citationMatch שווה', () async {
@@ -3718,23 +3755,6 @@ void main() {
       },
     );
 
-    test(
-      'remainingTokens לא ריק — מחזיר כל הפרקים התואמים (לא רק ראשון)',
-      () async {
-        // "ספר אטלס פרק" → remainingTokens=['פרק'] → כל שלושת הפרקים תואמים.
-        final repo = buildPdfRepo(outlineBuilder: (_) => outline);
-
-        final results = await repo.findRefs('ספר אטלס פרק');
-        final refs = results.map((r) => r.reference).toList();
-
-        expect(
-          refs.where((r) => r.startsWith('ספר אטלס פרק')).length,
-          equals(3),
-          reason: 'כל שלושת הפרקים חייבים להיות בתוצאות (לא רק הראשון)',
-        );
-      },
-    );
-
     test('remainingTokens לא ריק — מסנן פרקים לא תואמים', () async {
       // "ספר אטלס ב" → remainingTokens=['ב'] → רק "פרק ב" תואם
       final repo = buildPdfRepo(outlineBuilder: (_) => outline);
@@ -4025,6 +4045,213 @@ void main() {
         );
       }
 
+      test('מילה אחת משם החיבור משאירה מקום לתשובות (#7037)', () async {
+        final hits = [
+          for (var i = 0; i < 60; i++)
+            _hit(
+              bookId: 3000 + i,
+              title: 'תוספות רבי עקיבא איגר על משנה $i',
+              matchRank: 2,
+            ),
+          _hit(
+            bookId: requestedBook,
+            title: 'תשובות רבי עקיבא איגר',
+            matchRank: 2,
+          ),
+        ];
+        seedWorks(
+          hits,
+          collective: 'תוספות רבי עקיבא איגר',
+          requestedCollective: '',
+        );
+        final requests = <int>[];
+        final repo = repository(hits, titleQuery: 'איגר', requests: requests);
+
+        final refs = await repo.findRefs('איגר קל');
+        expect(
+          refs.map((r) => r.reference),
+          contains('תשובות רבי עקיבא איגר סימן קל'),
+        );
+        expect(requests, hasLength(50));
+      });
+
+      test('חיבור רב כרכים מפנה מקום לכל החיבורים שממתינים (#7495)', () async {
+        const secondBook = 5801;
+        const aliasBook = 7808;
+        final hits = [
+          for (var i = 0; i < 60; i++)
+            _hit(
+              bookId: 3000 + i,
+              title: 'תוספות רבי עקיבא איגר על משנה $i',
+              matchRank: 2,
+            ),
+          _hit(
+            bookId: requestedBook,
+            title: 'תשובות רבי עקיבא איגר',
+            matchRank: 2,
+          ),
+          _hit(
+            bookId: secondBook,
+            title: 'תשובות רבי עקיבא איגר תניינא',
+            matchRank: 2,
+          ),
+          _hit(
+            bookId: aliasBook,
+            title: 'חדושי רעא על תלמוד בבלי',
+            matchRank: 5,
+            matchedTerm: 'חידושי רבי עקיבא איגר על השס',
+          ),
+        ];
+        seedWorks(
+          hits,
+          collective: 'תוספות רבי עקיבא איגר',
+          requestedCollective: '',
+        );
+        works
+          ..remove(secondBook)
+          ..remove(aliasBook);
+        final requests = <int>[];
+        final repo = repository(hits, titleQuery: 'עקיבא', requests: requests);
+
+        await repo.findRefs('עקיבא איגר קל');
+        expect(requests, hasLength(50));
+        expect(requests, containsAll([requestedBook, secondBook, aliasBook]));
+      });
+
+      test('מילה שממשיכה את שם הספר בכינוי אינה נשלחת לתוכן העניינים '
+          '(#7495)', () async {
+        final tocQueries = <int, List<String>?>{};
+        final repo = FindRefRepository(
+          dataRepository: MockDataRepository(),
+          loadCollectiveWorks: () async => const {},
+          isReferenceBooksCacheLoaded: () => true,
+          warmUpReferenceBooksCache: () async {},
+          searchReferenceBooks: (query, {int limit = 50}) => [
+            if (query == 'עקיבא')
+              _hit(
+                bookId: 7808,
+                title: 'חדושי רעא על תלמוד בבלי',
+                matchRank: 5,
+                matchedTerm: 'חידושי רבי עקיבא איגר על השס',
+              ),
+          ],
+          getTocEntriesForReference: (bookId, title, {queryTokens}) async {
+            tocQueries[bookId] = queryTokens;
+            return [
+              if (listEquals(queryTokens, ['קל']))
+                {
+                  'reference': '$title חולין דף קל.',
+                  'segment': 100,
+                  'level': 2,
+                  'dbLineId': 1,
+                },
+            ];
+          },
+          getCategoryPath: (_) async => '',
+          getCategoryPathSync: (_) => null,
+        );
+        addTearDown(repo.dispose);
+
+        final refs = await repo.findRefs('עקיבא איגר קל');
+        expect(tocQueries[7808], ['קל']);
+        expect(
+          refs.map((r) => r.reference),
+          contains('חדושי רעא על תלמוד בבלי חולין דף קל.'),
+        );
+      });
+
+      test('מילת שם אחת מקבלת משבצת אחת מכל חיבור רב כרכים (#7495)', () async {
+        const secondBook = 5801;
+        final hits = [
+          for (var i = 0; i < 50; i++)
+            _hit(
+              bookId: 3000 + i,
+              title: 'תוספות רבי עקיבא איגר על משנה $i',
+              matchRank: 2,
+            ),
+          _hit(
+            bookId: requestedBook,
+            title: 'תשובות רבי עקיבא איגר',
+            matchRank: 2,
+          ),
+          _hit(
+            bookId: secondBook,
+            title: 'תשובות רבי עקיבא איגר תניינא',
+            matchRank: 2,
+          ),
+        ];
+        seedWorks(
+          hits,
+          collective: 'תוספות רבי עקיבא איגר',
+          requestedCollective: '',
+        );
+        works.remove(secondBook);
+        final requests = <int>[];
+        final repo = repository(hits, titleQuery: 'רבי', requests: requests);
+
+        await repo.findRefs('רבי קל');
+
+        expect(requests, hasLength(50));
+        expect(requests, containsAll([3048, requestedBook]));
+        expect(requests, isNot(contains(secondBook)));
+      });
+
+      test(
+        'כינוי מדויק קודם להכלה בכינוי גם בכיסוי של שתי מילים (#7495)',
+        () async {
+          final hits = [
+            for (var i = 0; i < 50; i++)
+              _hit(
+                bookId: 3000 + i,
+                title: 'תוספות רבי עקיבא איגר על משנה $i',
+                matchRank: 2,
+                isExactAlias: true,
+              ),
+            _hit(
+              bookId: requestedBook,
+              title: 'חדושי רעא על תלמוד בבלי',
+              matchRank: 5,
+              matchedTerm: 'חידושי רבי עקיבא איגר על השס',
+            ),
+          ];
+          seedWorks(
+            hits,
+            collective: 'תוספות רבי עקיבא איגר',
+            requestedCollective: '',
+          );
+          final requests = <int>[];
+          final repo = repository(
+            hits,
+            titleQuery: 'עקיבא',
+            requests: requests,
+          );
+
+          await repo.findRefs('עקיבא איגר קל');
+
+          expect(requests, hasLength(50));
+          expect(requests, isNot(contains(requestedBook)));
+        },
+      );
+
+      test('מילה מחלקו של הכרך בלבד אינה מפנה מקום מכרכי החיבור', () async {
+        final hits = [
+          for (var i = 0; i < 60; i++)
+            _hit(
+              bookId: 3000 + i,
+              title: 'חידושי פלוני על שבת חלק $i',
+              matchRank: 2,
+            ),
+          _hit(bookId: requestedBook, title: 'שבת הארץ', matchRank: 2),
+        ];
+        seedWorks(hits, collective: 'חידושי פלוני', requestedCollective: '');
+        final requests = <int>[];
+        final repo = repository(hits, titleQuery: 'שבת', requests: requests);
+
+        await repo.findRefs('שבת קל');
+        expect(requests, hasLength(50));
+        expect(requests, isNot(contains(requestedBook)));
+      });
+
       test('כינוי מדויק משמר את עדיפותו על הכלה בתכנון TOC', () async {
         final hits = [
           for (var i = 0; i < 50; i++)
@@ -4100,11 +4327,12 @@ void main() {
     test('outline entries מקבלים tocLevel=2', () async {
       final repo = buildPdfRepo(outlineBuilder: (_) => outline);
 
-      final results = await repo.findRefs('ספר אטלס');
+      final results = await repo.findRefs('ספר אטלס פרק');
       final chapterResults = results
           .where((r) => r.reference != 'ספר אטלס')
           .toList();
 
+      expect(chapterResults, hasLength(3), reason: 'שלושת פרקי ה-outline');
       expect(
         chapterResults.every((r) => r.tocLevel == 2),
         isTrue,
@@ -4178,11 +4406,14 @@ void main() {
           }
           return const <ReferenceBookHit>[];
         },
-        getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+        getTocEntriesForReference: (_, _, {queryTokens}) async => [
+          {'reference': 'בראשית פרק א', 'segment': 10, 'level': 2},
+        ],
         getCategoryPath: (_) async => '',
       );
 
-      final results = await repo.findRefs('בראשית א');
+      final results = await repo.findRefs('בראשית פרק');
+      expect(results, isNotEmpty, reason: 'חייבת להיות תוצאה כדי לבדוק אותה');
       expect(
         results.every((r) => r.bookId == 7),
         isTrue,
@@ -4210,6 +4441,7 @@ void main() {
       );
 
       final results = await repo.findRefs('בראשית פרק');
+      expect(results, isNotEmpty, reason: 'חייבת להיות תוצאה כדי לבדוק אותה');
       expect(
         results.every((r) => r.bookPath == 'תנך, תורה, בראשית'),
         isTrue,
@@ -4284,12 +4516,17 @@ void main() {
         getCategoryPath: (_) async => 'לא אמור להיקרא',
       );
 
-      final results = await repo.findRefs('אטלס מפה');
+      final results = await repo.findRefs('אטלס');
+      expect(results, hasLength(1), reason: 'חייבת להיות תוצאה כדי לבדוק אותה');
       expect(
         results.every((r) => r.bookPath.isEmpty),
         isTrue,
         reason: 'FS PDF עם bookId=-1 לא יכול לקבל bookPath',
       );
+
+      // עם מיקום אחרי השם נפתח ה-outline של הקובץ; קובץ שאינו קיים בדיסק אינו
+      // מניב ערכים ואינו שובר את האיתור.
+      expect(await repo.findRefs('אטלס מפה'), isEmpty);
     });
 
     test('bookPath ריק כשספר לא נמצא (getCategoryPath מחזיר ריק)', () async {
@@ -4310,6 +4547,7 @@ void main() {
       );
 
       final results = await repo.findRefs('ספר פרק');
+      expect(results, isNotEmpty, reason: 'חייבת להיות תוצאה כדי לבדוק אותה');
       expect(
         results.every((r) => r.bookPath.isEmpty),
         isTrue,

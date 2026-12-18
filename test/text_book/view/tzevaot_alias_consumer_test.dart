@@ -286,6 +286,7 @@ class _RecordingLines extends LineScrollController {
     Duration duration = const Duration(milliseconds: 250),
     Curve curve = Curves.ease,
     bool rememberPosition = true,
+    String? viewHint,
   }) async {
     requests.add((line, intraLineFraction));
   }

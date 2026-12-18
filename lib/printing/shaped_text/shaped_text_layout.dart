@@ -283,7 +283,11 @@ class ShapedTextLayout {
 
   /// A word's direction comes from its first strong character; a word of only
   /// digits and punctuation follows the paragraph.
-  bool _directionOf(String text) {
+  bool _directionOf(String text) => strongDirection(text) ?? rtl;
+
+  /// True when the first strong character of [text] is right-to-left, false
+  /// when it is left-to-right, and null when it has none.
+  static bool? strongDirection(String text) {
     for (final rune in text.runes) {
       if (_isRtlCharacter(rune)) {
         return true;
@@ -292,7 +296,7 @@ class ShapedTextLayout {
         return false;
       }
     }
-    return rtl;
+    return null;
   }
 
   /// A word with a digit and no strong character, such as `2026` or `06:32`.
@@ -379,8 +383,8 @@ class ShapedTextLayout {
     const rtlMark = '\u200F';
     const ltrMark = '\u200E';
     final directionMark = rtl ? rtlMark : ltrMark;
-    final paragraphs =
-        bidi.BidiString.fromLogical('$directionMark$lineText').paragraphs;
+    final paragraphs = bidi.BidiString.fromLogical('$directionMark$lineText')
+        .paragraphs;
     if (paragraphs.isEmpty) {
       return words;
     }

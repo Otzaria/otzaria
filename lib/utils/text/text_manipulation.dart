@@ -214,6 +214,13 @@ const Map<String, String> _namedEntities = {
   'thinsp': ' ',
   'ensp': ' ',
   'emsp': ' ',
+  'emsp13': ' ',
+  'emsp14': ' ',
+  'numsp': ' ',
+  'puncsp': ' ',
+  'hairsp': ' ',
+  'newline': ' ',
+  'tab': ' ',
   'amp': '&',
   'lt': '<',
   'gt': '>',
@@ -1108,7 +1115,10 @@ _CompiledHighlightPattern? _compileHighlightPattern(HighlightPattern? pattern) {
 ///
 /// `fetch` מביא את התבנית מהמנוע (סריקת FST של מילון האינדקס עם אוטומטי
 /// החיפוש עצמם). שגיאה בהבאה נבלעת בכוונה — מסלול ה-fallback ממשיך לשרת.
-Future<void> primeHighlightPattern({
+///
+/// מחזיר `false` רק כשההבאה עצמה נכשלה; אחרת אין מה לנסות שוב (התבנית נשמרה,
+/// המנוע לא החזיר תבנית, או שאין עוד קורא גלוי שממתין לה).
+Future<bool> primeHighlightPattern({
   required String searchQuery,
   required Map<String, Map<String, bool>> searchOptions,
   required Map<int, List<String>> alternativeWords,
@@ -1135,18 +1145,22 @@ Future<void> primeHighlightPattern({
     anyOrder,
     querySemantics,
   );
-  if (_primedHighlightCache.containsKey(key)) return;
+  if (_primedHighlightCache.containsKey(key)) return true;
   var pending = _primedHighlightInFlight[key];
   while (pending != null) {
-    if (retryIfWaiting == null) return;
+    if (retryIfWaiting == null) return true;
     await pending;
-    if (_primedHighlightCache.containsKey(key) || !retryIfWaiting()) return;
+    if (_primedHighlightCache.containsKey(key) || !retryIfWaiting()) {
+      return true;
+    }
     pending = _primedHighlightInFlight[key];
   }
   final done = Completer<void>();
   _primedHighlightInFlight[key] = done.future;
+  var fetched = false;
   try {
     final pattern = await fetch();
+    fetched = true;
     final compiled = _compileHighlightPattern(pattern);
     // null אינו נשמר: רשומת null הייתה גוברת על ה-fallback (containsKey)
     // וחוסמת גם ניסיון הזנה חוזר — לשאילתה לא הייתה נשארת שום הדגשה.
@@ -1162,6 +1176,7 @@ Future<void> primeHighlightPattern({
     _primedHighlightInFlight.remove(key);
     done.complete();
   }
+  return fetched;
 }
 
 String _highlightRequestKey(
@@ -1712,11 +1727,12 @@ String highLight(
   String? previousLine,
   String? nextLine,
   void Function(int start, int end, String style)? visit,
+  void Function(int start, int end, String style, int matchIndex)? visitMatch,
 }) {
   if (searchQuery.isEmpty) return data;
   StringBuffer? buffer;
   var position = 0;
-  void write(int start, int end, String style) {
+  void write(int start, int end, String style, int _) {
     (buffer ??= StringBuffer())
       ..write(data.substring(position, start))
       ..write('<span style="$style">')
@@ -1728,7 +1744,10 @@ String highLight(
   _visitSearchHighlights(
     data,
     searchQuery,
-    visit ?? write,
+    visitMatch ??
+        (visit == null
+            ? write
+            : (start, end, style, _) => visit(start, end, style)),
     currentIndex: currentIndex,
     searchOptions: searchOptions,
     alternativeWords: alternativeWords,
@@ -1748,11 +1767,11 @@ String highLight(
       : (buffer!..write(data.substring(position))).toString();
 }
 
-/// מוסר את טווחי ה-HTML שאותם [highLight] עוטף, עם סגנון ה-CSS של הקורא.
+/// מוסר את טווחי ה-HTML, סגנון ה-CSS ומספר ההתאמה של כל טווח.
 void _visitSearchHighlights(
   String data,
   String searchQuery,
-  void Function(int start, int end, String style) visit, {
+  void Function(int start, int end, String style, int matchIndex) visit, {
   int currentIndex = -1,
   Map<String, Map<String, bool>> searchOptions = const {},
   Map<int, List<String>> alternativeWords = const {},
@@ -1846,7 +1865,7 @@ void _visitSearchHighlights(
         : i == currentIndex
         ? _searchCurrentStyle
         : _searchHitStyle;
-    void emit(int start, int end) => visit(start, end, style);
+    void emit(int start, int end) => visit(start, end, style, i);
     if (continuous) {
       _visitHighlightText(
         data,

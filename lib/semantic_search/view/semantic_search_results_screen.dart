@@ -645,6 +645,13 @@ class _SemanticSearchResultsScreenState
               banners: [
                 if (state.isDebugPreview) const SemanticDebugPreviewBanner(),
                 if (state.onlyLexical) const _OnlyLexicalBanner(),
+                if (state.candidateWindowTruncated)
+                  _SemanticResultsBanner(
+                    key: const ValueKey('semantic-candidate-limit-banner'),
+                    message: context.settingsText(
+                      'החיפוש הגיע לתקרת 10,000 המועמדים. ייתכנו התאמות נוספות שלא נכללות בתוצאות ובמיון. נסו לצמצם את היקף החיפוש.',
+                    ),
+                  ),
                 if (isWholeLibraryScope(_currentFacets))
                   const _NarrowScopeBanner(),
               ],
@@ -1032,11 +1039,13 @@ class _SemanticSearchResultsScreenState
                 (_previewPaneWidthOverride ??
                         available * spec.defaultPaneFraction!)
                     .clamp(minWidth, maxWidth);
+            final isOpen = settings.searchShowPreview && target != null;
             return AdaptiveSidePane(
-              isOpen: settings.searchShowPreview && target != null,
+              isOpen: isOpen,
               alignment: AlignmentDirectional.centerStart,
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
+                isOpen: isOpen,
                 book: target?.book,
                 onClose: _closePreview,
                 initialTextIndex: target != null && !target.isPdf

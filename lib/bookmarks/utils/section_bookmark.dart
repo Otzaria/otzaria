@@ -5,7 +5,9 @@ import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/personal_notes/utils/note_text_utils.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 /// מספר המילים הראשונות של הקטע שנלכדות כתיאור ברירת המחדל של הסימניה.
 const int _bookmarkLabelWords = 7;
@@ -15,8 +17,10 @@ const int _bookmarkLabelWords = 7;
 Future<void> addTextSectionBookmark(
   BuildContext context,
   TextBookLoaded state,
-  int index,
-) async {
+  int index, {
+  ReadingAnchor? readingAnchor,
+}) async {
+  final workspaceId = activeWorkspaceIdOf(context);
   final ref = addBookTitleToRef(
     await refFromIndex(index, state.book.tableOfContents),
     state.book.title,
@@ -42,6 +46,8 @@ Future<void> addTextSectionBookmark(
         ? state.activeCommentators
         : null,
     label: label,
+    workspaceId: workspaceId,
+    readingAnchor: readingAnchor,
   );
   UiSnack.showQuick(
     added ? NotesMessages.bookmarkAdded : NotesMessages.bookmarkAlreadyExists,

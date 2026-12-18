@@ -67,7 +67,7 @@ def key_issues(key: str) -> list[str]:
     if not HEBREW_LETTER_RE.search(key):
         issues.append("key_without_letters")
     if len(key.split()) >= 4:
-        # קטע משפט ולא ערך מילוני: ארבע מילים ומעלה — לבדיקה ידנית (ראו README, "היקף")
+        # קטע משפט ולא ערך מילוני: ארבע מילים ומעלה — לבדיקה ידנית
         issues.append("key_phrase_four_or_more_words")
     return issues
 

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
@@ -77,12 +75,14 @@ bool pluginToolAllowsMultipleInstances(
 /// המקור). הוא נקבע בפתיחה ואינו משתנה אחריה.
 ///
 /// [inBackground]: הכרטיסיה החדשה אינה נעשית פעילה (שיכפול של בחירה מרובה).
+/// [insertAdjacent] כבוי בפתיחה מהפלוס כדי להוסיף בסוף השורה.
 /// [anchorClone]: בשיכפול קבוצה, מיקום המקור נקבע בעת ההכנסה.
 String? openPluginToolInstanceById(
   BuildContext context,
   String pluginId, {
   ToolTab? cloneOf,
   String? title,
+  bool insertAdjacent = true,
   bool inBackground = false,
   bool anchorClone = false,
 }) {
@@ -118,12 +118,10 @@ String? openPluginToolInstanceById(
     tab.dispose();
     return null;
   }
-  final reserved = _reservedInstanceIds(tabsBloc, pluginId);
-  reserved.removeAll(_toolInstanceIds(tabsBloc.state.tabs));
   if (!hasRoomForPluginInstance(
     tabsBloc.state.tabs,
     pluginId,
-    pending: reserved.length,
+    pending: tabsBloc.pendingToolInstanceCount(pluginId),
   )) {
     tab.dispose();
     UiSnack.showError(
@@ -134,50 +132,27 @@ String? openPluginToolInstanceById(
     );
     return null;
   }
-  final instanceId = _dispatchInstanceTab(
+  return _dispatchInstanceTab(
     context,
     tab,
     adjacentTo: cloneOf,
+    insertAdjacent: insertAdjacent,
     inBackground: inBackground,
     anchorClone: anchorClone,
   );
-  reserved.add(instanceId);
-  unawaited(
-    tabsBloc.stream
-        .firstWhere(
-          (state) => _toolInstanceIds(state.tabs).contains(instanceId),
-        )
-        .timeout(_reservationTimeout)
-        .then<void>((_) {}, onError: (_) {})
-        .whenComplete(() => reserved.remove(instanceId)),
-  );
-  return instanceId;
 }
-
-/// כמה זמן פתיחה שנשלחה נספרת בתקרה, אם היא עדיין לא הגיעה ל-state.
-const Duration _reservationTimeout = Duration(seconds: 30);
-
-/// פתיחות שנשלחו ל-[TabsBloc] ועדיין אינן ב-state. בלעדיהן שתי קריאות
-/// רצופות היו רואות אותו מספר כרטיסיות ועוקפות את התקרה.
-final _instanceReservations = Expando<Map<String, Set<String>>>();
-
-Set<String> _reservedInstanceIds(TabsBloc bloc, String pluginId) =>
-    (_instanceReservations[bloc] ??= {}).putIfAbsent(pluginId, () => {});
-
-Set<String> _toolInstanceIds(Iterable<OpenedTab> tabs) => {
-  for (final tab in tabs.expand(leafPanes).whereType<ToolTab>()) tab.instanceId,
-};
 
 String _dispatchInstanceTab(
   BuildContext context,
   ToolTab tab, {
   ToolTab? adjacentTo,
+  required bool insertAdjacent,
   bool inBackground = false,
   bool anchorClone = false,
 }) {
   final tabsBloc = context.read<TabsBloc>();
   if (adjacentTo == null) {
-    tabsBloc.add(OpenOrFocusTab(tab, insertAdjacent: true));
+    tabsBloc.add(OpenOrFocusTab(tab, insertAdjacent: insertAdjacent));
   } else {
     tabsBloc.add(
       AddTab(

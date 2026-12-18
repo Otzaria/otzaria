@@ -69,6 +69,7 @@ Future<void> _pumpSmart(
   RenderSettings settings = _settings,
   double width = 600,
   RenderMode renderMode = RenderMode.column,
+  void Function(String)? onAnchorTap,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -83,7 +84,7 @@ Future<void> _pumpSmart(
               child: SmartTextWidget(
                 text: html,
                 settings: settings,
-                onAnchorTap: (_) {},
+                onAnchorTap: onAnchorTap ?? (_) {},
                 renderMode: renderMode,
               ),
             ),
@@ -100,6 +101,7 @@ Future<void> _pumpContinuous(
   List<String> rawLines, {
   ThemeData? theme,
   double width = 600,
+  ContinuousReadingUrlTap? onTapUrl,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -125,7 +127,7 @@ Future<void> _pumpContinuous(
                     ),
                 ],
                 baseStyle: _base,
-                onTapUrl: (_) async => true,
+                onTapUrl: onTapUrl ?? (_) async => true,
                 linkStyle: _linkStyle,
                 anchorActiveBackground: const Color(0xFFFFE082),
               ),
@@ -153,7 +155,10 @@ TextStyle _continuousStyle(String raw, String needle) {
   void visit(InlineSpan span, TextStyle inherited) {
     if (found != null || span is! TextSpan) return;
     final style = span.style == null ? inherited : inherited.merge(span.style);
-    if (span.text?.contains(needle) ?? false) {
+    // ציון עילי בלי סוגריים (#4394) הוא אות בודדת — מזוהה רק כספאן שלם.
+    if (needle.length == 1
+        ? span.text?.trim() == needle
+        : span.text?.contains(needle) ?? false) {
       found = style;
       return;
     }
@@ -173,7 +178,10 @@ TextStyle _widgetStyle(WidgetTester tester, String needle) {
   void visit(InlineSpan span, TextStyle inherited) {
     if (found != null || span is! TextSpan) return;
     final style = span.style == null ? inherited : inherited.merge(span.style);
-    if (span.text?.contains(needle) ?? false) {
+    // ציון עילי בלי סוגריים (#4394) הוא אות בודדת — מזוהה רק כספאן שלם.
+    if (needle.length == 1
+        ? span.text?.trim() == needle
+        : span.text?.contains(needle) ?? false) {
       found = style;
       return;
     }
@@ -188,6 +196,11 @@ TextStyle _widgetStyle(WidgetTester tester, String needle) {
   }
   return found!;
 }
+
+String _plainText(WidgetTester tester) => tester
+    .widgetList<RichText>(find.byType(RichText))
+    .map((richText) => richText.text.toPlainText())
+    .join('\n');
 
 RenderParagraph _firstParagraph(WidgetTester tester) {
   RenderParagraph? paragraph;
@@ -245,6 +258,139 @@ void main() {
       },
     );
 
+    testWidgets('רווח של ציון עילי נשמר באיתור הציון הבא', (tester) async {
+      final raw = _inject('לפני בית יעד', [
+        _point('באר הגולה', 5),
+        _point('באר הגולה', 9, label: 'אב'),
+      ]);
+      for (final continuous in [false, true]) {
+        final tapped = <String>[];
+        if (continuous) {
+          await _pumpContinuous(
+            tester,
+            [raw],
+            onTapUrl: (url) async {
+              tapped.add(url);
+              return true;
+            },
+          );
+        } else {
+          await _pumpSmart(tester, raw, onAnchorTap: tapped.add);
+        }
+        final overlay = tester.renderObject<RenderRaisedMarkerOverlay>(
+          find.byType(RaisedMarkerOverlay),
+        );
+        final placement = overlay.debugPlacements().last;
+        expect(placement.text, 'אב', reason: 'continuous=$continuous');
+        await tester.tapAt(overlay.localToGlobal(placement.paintRect.center));
+        await tester.pumpAndSettle();
+        expect(tapped, ['otzaria://anchor?ref=0_1']);
+      }
+    });
+
+    testWidgets('ציונים זהים באותו עוגן מפנים ליעדים נפרדים', (tester) async {
+      final raw = _inject('לפני יעד', [
+        _point('חוות דעת חדושים', 5),
+        _point('כרתי על שולחן ערוך יורה דעה', 5),
+      ]);
+      for (final continuous in [false, true]) {
+        final tapped = <String>[];
+        if (continuous) {
+          await _pumpContinuous(
+            tester,
+            [raw],
+            onTapUrl: (url) async {
+              tapped.add(url);
+              return true;
+            },
+          );
+        } else {
+          await _pumpSmart(tester, raw, onAnchorTap: tapped.add);
+        }
+        final overlay = tester.renderObject<RenderRaisedMarkerOverlay>(
+          find.byType(RaisedMarkerOverlay),
+        );
+        final placements = overlay.debugPlacements();
+        expect(placements.map((p) => p.text), ['[א]', '[א]']);
+        for (final placement in placements) {
+          await tester.tapAt(overlay.localToGlobal(placement.paintRect.center));
+          await tester.pumpAndSettle();
+        }
+        expect(tapped, [
+          'otzaria://anchor?ref=0_0',
+          'otzaria://anchor?ref=0_1',
+        ]);
+      }
+    });
+
+    testWidgets(
+      'חוות דעת מול כרתי והגר"א — ציונים נבדלים, והלחיצה ליעד של כל אחד',
+      (tester) async {
+        // ספריה v42: יו"ד צא:א (אופסט 39) ויו"ד קכז:א (אופסט 28), כפי
+        // שמצא Y-PLONI ב-PR #7346.
+        final spots = [
+          [
+            _point('כרתי על שולחן ערוך יורה דעה', 5),
+            _point('חוות דעת ביאורים', 5),
+            _point('חוות דעת חדושים', 5),
+          ],
+          [
+            _point('ביאור הגר"א על שולחן ערוך יורה דעה', 5),
+            _point('חוות דעת ביאורים', 5),
+          ],
+        ];
+        for (final links in spots) {
+          final raw = _inject('לפני יעד', links);
+          for (final continuous in [false, true]) {
+            final tapped = <String>[];
+            if (continuous) {
+              await _pumpContinuous(
+                tester,
+                [raw],
+                onTapUrl: (url) async {
+                  tapped.add(url);
+                  return true;
+                },
+              );
+            } else {
+              await _pumpSmart(tester, raw, onAnchorTap: tapped.add);
+            }
+            final overlay = tester.renderObject<RenderRaisedMarkerOverlay>(
+              find.byType(RaisedMarkerOverlay),
+            );
+            final placements = overlay.debugPlacements();
+            expect(placements, hasLength(links.length));
+            // הסימון הגלוי: הסוגריים שבטקסט, ומהווריאנט — קומה, גופן והדגשה.
+            final looks = {
+              for (final placement in placements)
+                (
+                  placement.text,
+                  kLinkAnchorVariants[placement.marker.variantIndex!].tier,
+                  kLinkAnchorVariants[placement.marker.variantIndex!]
+                      .fontFamily,
+                  kLinkAnchorVariants[placement.marker.variantIndex!].bold,
+                ),
+            };
+            expect(
+              looks,
+              hasLength(links.length),
+              reason: 'continuous=$continuous',
+            );
+            for (final placement in placements) {
+              await tester.tapAt(
+                overlay.localToGlobal(placement.paintRect.center),
+              );
+              await tester.pumpAndSettle();
+            }
+            expect(tapped, [
+              for (var i = 0; i < links.length; i++)
+                'otzaria://anchor?ref=0_$i',
+            ], reason: 'continuous=$continuous');
+          }
+        }
+      },
+    );
+
     testWidgets(
       '33dc380: ציטוט לינקר בגופן הטקסט הסובב ובלי וריאנט, בשני המסלולים (issue #2075)',
       (tester) async {
@@ -290,7 +436,7 @@ void main() {
     );
 
     testWidgets(
-      'd2d50be: כל וריאנט מוצג זהה במסך עיון ובקריאה רציפה, בגודל 0.7 (issue #2075)',
+      'd2d50be: כל וריאנט מוצג זהה במסך עיון ובקריאה רציפה, בגודל הקומה (issue #2075, #4394)',
       (tester) async {
         for (var index = 0; index < kLinkAnchorVariants.length; index++) {
           final raw = _inject(
@@ -299,7 +445,14 @@ void main() {
             styles: {'מפרש': index},
           );
           await _pumpSmart(tester, raw);
-          final letter = wrapLinkAnchorLetter('א', index);
+          // העוגן (7) אחרי "בראשית ": רווח רגיל אחרי הציון (#4394, סבב 4),
+          // ושני המסלולים שומרים אותו.
+          final letter = linkAnchorMarkerText('א', index).trim();
+          expect(
+            _plainText(tester),
+            contains('בראשית ${letter.trim()} ברא'),
+            reason: 'וריאנט $index',
+          );
           final html = _widgetStyle(tester, letter);
           final continuous = _continuousStyle(raw, letter);
           final reason = 'וריאנט $index';
@@ -323,7 +476,7 @@ void main() {
           for (final style in [html, continuous]) {
             expect(
               style.fontSize,
-              closeTo(20 * kLinkAnchorMarkerScale, 0.01),
+              closeTo(20 * linkAnchorVariantScale(index), 0.01),
               reason: reason,
             );
           }
@@ -426,7 +579,12 @@ void main() {
         for (var i = 0; i < 40; i++) {
           final link = _point('מפרש $i', 3, label: i == 0 ? '♦' : 'יב');
           final body = markerContent.firstMatch(_inject(line, [link]))![1];
-          expect(body, anchorMarkerText(link), reason: link.path2);
+          // בגוף הטקסט הציון מוקף רווח דק (#4394); האות והסוגריים זהים.
+          expect(
+            body!.replaceAll(kLinkAnchorInlineGap, ''),
+            anchorMarkerText(link),
+            reason: link.path2,
+          );
           expect(body, isNot(contains('♦')));
         }
       },
@@ -452,12 +610,16 @@ void main() {
               final marker = RaisedMarkers.extract(processed).single;
               expect(
                 marker.text,
-                wrapLinkAnchorLetter('א', index),
+                kLinkAnchorVariants[index].delimiter.wrap('א'),
                 reason: reason,
               );
               expect(marker.variantIndex, index, reason: reason);
               expect(marker.active, active, reason: reason);
-              expect(marker.scale, kLinkAnchorMarkerScale, reason: reason);
+              expect(
+                marker.scale,
+                linkAnchorVariantScale(index),
+                reason: reason,
+              );
               expect(marker.clickable && marker.useLinkColor, isTrue);
             }
           }
@@ -490,11 +652,11 @@ void main() {
     testWidgets(
       '008145f: הציון אינו מוקטן פעמיים, והציור בגודל הגליף גם בתוך small/big (issue #2075)',
       (tester) async {
+        final own = linkAnchorVariantScale(linkAnchorStyleIndexFor('מפרש'));
         final cases = {
-          line: kLinkAnchorMarkerScale,
-          '(פסקה בתוך סוגריים)': kLinkAnchorMarkerScale * kHtmlSmallerFontScale,
-          '<big>טקסט מוגדל כאן</big>':
-              kLinkAnchorMarkerScale * kHtmlLargerFontScale,
+          line: own,
+          '(פסקה בתוך סוגריים)': own * kHtmlSmallerFontScale,
+          '<big>טקסט מוגדל כאן</big>': own * kHtmlLargerFontScale,
         };
         for (final MapEntry(key: raw, value: scale) in cases.entries) {
           final injected = _inject(raw, [_point('מפרש', 5)]);
@@ -569,16 +731,22 @@ void main() {
                 [
                   _point('מפרש', 20),
                 ],
-                styles: {'מפרש': 1},
+                // וריאנט 4: קומה שלישית, כתב עילי (#4394).
+                styles: {'מפרש': 4},
               ),
               settings: RenderSettings(fontSize: 24, fontFamily: family),
             );
             final placement = _placements(tester).single;
-            final size = 24 * kLinkAnchorMarkerScale;
+            final size = 24 * linkAnchorVariantScale(4);
             final painter = TextPainter(
               text: TextSpan(
                 text: placement.text,
-                style: TextStyle(fontFamily: family, fontSize: size, height: 1),
+                // גופן הציונים, בלי תלות בגופן הקריאה (#4394).
+                style: TextStyle(
+                  fontFamily: kLinkAnchorMarkerFont,
+                  fontSize: size,
+                  height: 1,
+                ),
               ),
               textDirection: TextDirection.rtl,
             )..layout();
@@ -639,7 +807,12 @@ void main() {
         Future<RaisedMarkerPlacement> at(double size) async {
           await _pumpSmart(
             tester,
-            _inject('שורה ראשונה<br>$line', [_point('מפרש', 20)]),
+            // וריאנט 4: כתב עילי — ציון בשורה אינו מורם (#4394).
+            _inject(
+              'שורה ראשונה<br>$line',
+              [_point('מפרש', 20)],
+              styles: {'מפרש': 4},
+            ),
             settings: RenderSettings(fontSize: size, fontFamily: _font),
             width: 1600,
           );
@@ -690,7 +863,9 @@ void main() {
             processed,
             _base,
           )!.document;
-          final anchorSize = _base.fontSize! * kLinkAnchorMarkerScale;
+          final anchorSize =
+              _base.fontSize! *
+              linkAnchorVariantScale(linkAnchorStyleIndexFor('מפרש'));
           final anchorRuns = document.runs.where(
             (run) => (run.style?.fontSize ?? 0) == anchorSize,
           );

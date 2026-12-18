@@ -15,21 +15,24 @@ bool matchesFixedPageSource(TextBook book, DafCoveredSource source) =>
 
 /// נבנה פעם אחת ב-isolate הפתיחה; מעבר עמוד אינו סורק את ריצות המניפסט.
 class FixedPageSourceIndex {
-  FixedPageSourceIndex(DafSourceCoverage coverage, Iterable<DafPageRef> pages) {
+  /// [isPrimary]: האם ספר פותח את הכרך; בלעדיו כל ספרי הכיסוי פותחים.
+  FixedPageSourceIndex(
+    DafSourceCoverage coverage,
+    Iterable<DafPageRef> pages, {
+    this._isPrimary,
+  }) {
     for (final page in pages) {
       final seen = <(int, String, int, int, String)>{};
-      for (final run
-          in coverage.pages[DafSourceCoverage.pageKey(page.tract, page.page)] ??
-              <DafCoveredRun>[]) {
-        final source = run.source;
-        if (source == null ||
-            !seen.add((
-              source.bookId,
-              source.title,
-              source.firstLine,
-              source.lastLine,
-              source.contentSha256,
-            ))) {
+      for (final source in coverage.sourcesOf(
+        DafSourceCoverage.pageKey(page.tract, page.page),
+      )) {
+        if (!seen.add((
+          source.bookId,
+          source.title,
+          source.firstLine,
+          source.lastLine,
+          source.contentSha256,
+        ))) {
           continue;
         }
         final entry = (page: page, source: source);
@@ -45,6 +48,7 @@ class FixedPageSourceIndex {
       _pages[entry.key] = List.unmodifiable(entry.value);
     }
   }
+  final bool Function(String tract, int bookId)? _isPrimary;
   final _books = <(int, String), List<FixedPageSourceEntry>>{};
   final _pages = <(int, String, String, String), List<FixedPageSourceEntry>>{};
 
@@ -57,6 +61,18 @@ class FixedPageSourceIndex {
       return const [];
     }
     return _books[(book.id!, book.title)] ?? const [];
+  }
+
+  /// המקומות של [book] במהדורות שפתיחתו מציעה. מפרש שמופיע במהדורה ואינו מספריה
+  /// הראשיים נשאר ב-[forBook] בלבד.
+  List<FixedPageSourceEntry> openingsOf(TextBook book) {
+    final entries = forBook(book);
+    final isPrimary = _isPrimary;
+    if (isPrimary == null || entries.isEmpty) return entries;
+    return [
+      for (final entry in entries)
+        if (isPrimary(entry.page.tract, entry.source.bookId)) entry,
+    ];
   }
 
   List<FixedPageSourceEntry> onPage(TextBook book, DafPageRef page) {

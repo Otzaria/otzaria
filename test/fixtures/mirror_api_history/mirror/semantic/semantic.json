@@ -1,0 +1,16 @@
+{
+  "libraryTag": "v40-20261201064231",
+  "libraryVersion": 40,
+  "plans": [
+    {
+      "generation": "qa491",
+      "family": "legacy",
+      "kind": "base",
+      "libraryTag": "v40-20261201064231",
+      "libraryVersion": 40,
+      "manifestName": "otzaria-vectors-0e87cbd9-v40-base.manifest.json",
+      "manifestSize": 2856,
+      "manifestSha256": "542c7c90938be2dff4358a6555b38ee3785a8b1f5093cf113aa3da6d077967f7"
+    }
+  ]
+}

@@ -417,7 +417,7 @@ void main() {
     final commentators = menu
         .menuBuilder(tester.element(viewer), tester.getCenter(viewer))
         .firstWhere((entry) => entry.label == 'מפרשים')
-        .children!;
+        .childrenBuilder!();
     expect(
       commentators.map((entry) => entry.label),
       contains(SeforimFixtureIds.bereshitTitle),
@@ -816,12 +816,20 @@ void main() {
       final detailed = await TextBookRepository(
         fileSystem: FileSystemData.instance,
       ).getCommentatorsDetailed(book);
-      expect(
-        detailed.commentators
-            .singleWhere((c) => c.title == _commentaryTitle)
-            .source,
-        isNull,
+      final commentator = detailed.commentators.singleWhere(
+        (c) => c.title == _commentaryTitle,
       );
+      expect(commentator.source, isNull);
+      expect(commentator.targets, {
+        (
+          source: BookSource.attached(first.slug),
+          bookId: SeforimFixtureIds.rashiId,
+        ),
+        (
+          source: BookSource.attached(second.slug),
+          bookId: SeforimFixtureIds.rashiId,
+        ),
+      });
     });
 
     test('נבנה מחדש רק כשהקובץ השתנה', () async {
@@ -2011,21 +2019,6 @@ void main() {
         expect(indexRows(library.slug), 3);
       },
     );
-
-    test('שינוי הקובץ בין העצירה להמשך — בנייה מאפס', () async {
-      final path = attachedDb('ext', rows: fiveRows());
-      final library = await attach(path);
-      await links.sync();
-      smallBatches(batchSize: 2);
-      await rebuildAndCancel(library.slug);
-      touch(path);
-      await attached.rescan();
-
-      links.requestResume(library.slug);
-      expect(await links.sync(), isEmpty);
-      expect(indexRows(library.slug), 5);
-      expect(links.incompleteSlugs.value, isEmpty);
-    });
 
     /// שורה 0 עם שני קישורים ושורה 1 עם ארבעה: מנה של עד שלושה עשויה
     /// להיחתך באמצע קישורי שורה. ההמשך קורא את השורה האחרונה כולה מחדש.

@@ -68,6 +68,9 @@ abstract class Book {
   /// The order of the book in the list of books. If not available, defaults to 999.
   int order;
 
+  /// מוצג לפני תתי-התיקיות של המדף שלו (`book.leadsShelf` במסד, #6232).
+  final bool leadsShelf;
+
   String topics;
 
   String? filePath;
@@ -164,6 +167,7 @@ abstract class Book {
     this.pubDate,
     this.pubPlace,
     this.order = 999,
+    this.leadsShelf = false,
     this.topics = '',
     this.filePath,
     this.fileType,
@@ -208,6 +212,7 @@ class TextBook extends Book {
     super.pubDate,
     super.pubPlace,
     super.order = 999,
+    super.leadsShelf,
     super.topics,
     super.filePath,
     super.fileType = 'txt',
@@ -305,6 +310,7 @@ class TextBook extends Book {
       pubDate: pubDate,
       pubPlace: pubPlace,
       order: order,
+      leadsShelf: leadsShelf,
       topics: topics,
       filePath: filePath,
       fileType: fileType,
@@ -470,6 +476,7 @@ abstract class FileBook extends Book {
     super.filePath,
     super.fileType,
     super.order = 999,
+    super.leadsShelf,
     super.source,
     super.externalLibraryId,
   });
@@ -501,6 +508,7 @@ class PdfBook extends FileBook {
     super.categoryId,
     super.fileType = 'pdf',
     super.order = 999,
+    super.leadsShelf,
     super.source,
     super.externalLibraryId,
   });
@@ -557,6 +565,7 @@ abstract class ConvertibleDocumentBook extends FileBook {
     super.categoryId,
     super.fileType,
     super.order,
+    super.leadsShelf,
     super.source,
     super.externalLibraryId,
   });
@@ -588,6 +597,7 @@ abstract class ConvertibleDocumentBook extends FileBook {
       pubDate: pubDate,
       pubPlace: pubPlace,
       order: order,
+      leadsShelf: leadsShelf,
       topics: topics,
       filePath: filePath ?? path,
       fileType: fileType ?? fallbackFileType,
@@ -625,6 +635,7 @@ class DocxBook extends ConvertibleDocumentBook {
     super.categoryId,
     super.fileType = 'docx',
     super.order = 999,
+    super.leadsShelf,
     super.source,
     super.externalLibraryId,
   });
@@ -693,6 +704,7 @@ class EpubBook extends ConvertibleDocumentBook {
     super.categoryId,
     super.fileType = 'epub',
     super.order = 999,
+    super.leadsShelf,
     super.source,
     super.externalLibraryId,
   });
@@ -752,6 +764,7 @@ class DocumentBook extends ConvertibleDocumentBook {
     super.categoryId,
     required String super.fileType,
     super.order = 999,
+    super.leadsShelf,
     super.source,
     super.externalLibraryId,
   });
@@ -855,6 +868,7 @@ Book buildBookForFileType({
   String? pubDate,
   String? pubPlace,
   int order = 999,
+  bool leadsShelf = false,
   String topics = '',
   String? categoryPath,
   int? categoryId,
@@ -892,6 +906,7 @@ Book buildBookForFileType({
       pubDate: pubDate,
       pubPlace: pubPlace,
       order: order,
+      leadsShelf: leadsShelf,
       topics: topics,
       filePath: filePath,
       fileType: resolvedType,
@@ -918,6 +933,7 @@ Book buildBookForFileType({
     pubDate: pubDate,
     pubPlace: pubPlace,
     order: order,
+    leadsShelf: leadsShelf,
     topics: topics,
     fileType: resolvedType,
     categoryPath: categoryPath,

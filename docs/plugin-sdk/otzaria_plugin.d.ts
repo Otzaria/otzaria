@@ -60,6 +60,15 @@ export interface OtzariaResponse<T = unknown> {
   error: ApiError | null;
 }
 
+export interface ResolveIconsResult {
+  /** Transparent PNG data URLs keyed by the requested names, or null for a missing icon. */
+  icons: Record<string, string | null>;
+  /** Tools panel primary color when the request was handled, as #RRGGBB. */
+  color: string;
+  /** Width and height of each image in pixels. */
+  size: number;
+}
+
 export interface ColorScheme {
   // ── שדות יסוד (SDK 1.0.0) — תמיד מוחזרים ──────────────────────────────
   primary: string;
@@ -472,6 +481,11 @@ export interface ReaderPrintRangeArgs extends BookIdentity {
   endIndex?: number;
   /** Omitted: active reader selection for this book, otherwise linked commentators. []: none. */
   commentators?: string[];
+  /**
+   * `"fixed"` (from 0.9.99): prints the fixed-page view already open in the
+   * reading pane for this book, the pages holding the lines. Default `"text"`.
+   */
+  view?: 'text' | 'fixed';
 }
 
 /** One book in `library.setProviderBooks`. */
@@ -1137,6 +1151,161 @@ export interface HighlightCapabilities {
   contextMenu: Array<'mainText' | 'commentary' | 'pdf'>;
 }
 
+/** עמוד בכרך הפתוח בצורת הדף (מ-0.9.99, הרשאה `reader.fixed_page`). */
+export interface FixedPageEntry {
+  /** מיקום העמוד בכרך, מ-0. */
+  index: number;
+  /** גזע העמוד במהדורה, למשל `ב-א`. */
+  stem: string;
+  /** הכותרת שהקורא מציג, למשל `דף ב.`. */
+  label: string;
+  /** null כשהגזע אינו דף ועמוד (למשל כרך של משנה תורה). */
+  daf: number | null;
+  amud: 'a' | 'b' | null;
+}
+
+export interface FixedPageEdition {
+  /** מזהה המהדורה במסד; null במסד עמודים עצמאי. */
+  id: string | null;
+  /** שם המהדורה, או שם הקבוצה שהיא מוצגת בה; null במסד עמודים עצמאי. */
+  name: string | null;
+  volume: string;
+  /** גרסת מנוע התצוגה של צורת הדף באוצריא. */
+  rendererVersion: string;
+  maxPageFormatVersion: number;
+}
+
+/** `reader.getFixedPageInfo`, וגם תוכן `reader.fixedPageChanged`. */
+export interface FixedPageInfo {
+  /** לספר בחלונית הקריאה יש צורת דף. */
+  available: boolean;
+  /** צורת הדף מוצגת עכשיו. */
+  active: boolean;
+  /** הכרך נפתח, ושאר המתודות זמינות. */
+  ready: boolean;
+  /** מזהה הלשונית, כמו `openTabs[].tabId` של `reader.getCurrentState`. */
+  tabId: string | null;
+  bookId: string | null;
+  bookUid: string | null;
+  id: number | null;
+  type: string | null;
+  source: string | null;
+  edition: FixedPageEdition | null;
+  pageCount: number;
+  currentPage: FixedPageEntry | null;
+  visiblePages: FixedPageEntry[];
+}
+
+export interface FixedPageChangedEvent extends FixedPageInfo {
+  reason: 'edition' | 'pages' | 'closed';
+}
+
+/** ארגומנטים ל-`reader.goToFixedPage`: אחד מ-stem, index, daf (+amud), step. */
+export interface GoToFixedPageArgs {
+  stem?: string;
+  index?: number;
+  daf?: number;
+  /** ברירת מחדל 'a'. מתקבלים גם 'א' ו-'ב'. */
+  amud?: 'a' | 'b' | 'א' | 'ב';
+  step?: 1 | -1;
+}
+
+/** מלבן בקואורדינטות העמוד: [x, y, width, height], ראשית בפינה השמאלית העליונה. */
+export type FixedPageRect = [number, number, number, number];
+
+/** עוגן ריצה בספר המקור, לפי חוזה ספירת המילים של DAF-FORMAT. */
+export interface FixedPageRunSource {
+  sourceIndex: number;
+  ref: string;
+  title: string | null;
+  /** שורה בספר המקור, מבוססת-0. */
+  lineIndex: number | null;
+  /**
+   * מילים [wordStart, wordEnd) בשורה השמורה; חסרים כשבעמוד יש ריצה מוגנת מאותו מקור.
+   * כשהדפוס שונה מהמקור מספרן שונה ממספר המילים המודפסות, וטווח ריק הוא תוספת.
+   */
+  wordStart?: number;
+  wordEnd?: number;
+  /** הספר הרשמי שהמיפוי המאושר מצביע עליו. */
+  bookId: number | null;
+  bookTitle: string | null;
+}
+
+export type FixedPageWithheldReason = 'protected' | 'uncovered' | 'unsupported';
+
+/** ריצה שהטקסט שלה נשמר: בלי טווח, גופן ותיבות, שמהם אפשר לשחזר אותו. */
+export interface FixedPageWithheldRun {
+  run: number;
+  /** מלבן הריצה; ממנו אפשר להעריך את אורכה בקירוב. */
+  rect: FixedPageRect | null;
+  isMark: boolean;
+  text: null;
+  textWithheld: true;
+  withheldReason: FixedPageWithheldReason;
+  source: FixedPageRunSource | null;
+}
+
+export interface FixedPageTextRun {
+  run: number;
+  /** המלבן של הריצה בשורה. */
+  rect: FixedPageRect | null;
+  /** טווח UTF-16 [start, end) בטקסט של האלמנט; חסר כשיש באלמנט ריצה שנשמרה. */
+  start?: number;
+  end?: number;
+  /** הטקסט לפי פרופיל התצוגה של הקורא. */
+  text: string;
+  textWithheld: false;
+  withheldReason: null;
+  font: { role: 'square' | 'rashi' | 'title'; family: string; size: number; bold: boolean };
+  /** סימן הפניה מוגבה (`mk`). */
+  isMark: boolean;
+  baseline: number;
+  /** הגבהה מעל קו הבסיס של השורה (חיובי למעלה). */
+  rise: number;
+  source: FixedPageRunSource | null;
+  /** עם boxes: 'words' או 'clusters'. */
+  words?: FixedPageRect[];
+  /** עם boxes: 'clusters' בלבד. */
+  clusters?: FixedPageRect[];
+}
+
+export type FixedPageRun = FixedPageTextRun | FixedPageWithheldRun;
+
+export interface FixedPageElement {
+  element: number;
+  /** מספר השורה בכותרת שנשברת לכמה שורות (רשומה לכל שורה, אותו `element`); אחרת 0. */
+  row: number;
+  /** `g`, `r`, `t`, `mg` או null. */
+  kind: string | null;
+  /** הזרם הלוגי של הטקסט (למשל `g`, או `mg:<kind>`). */
+  stream: string | null;
+  streamOrder: number | null;
+  commentaryKind: string | null;
+  header: boolean;
+  classes: string[];
+  bounds: FixedPageRect;
+  baseline: number;
+  /** חסר כשיש באלמנט ריצה שנשמרה. */
+  scaleX?: number;
+  runs: FixedPageRun[];
+}
+
+/** `reader.getFixedPageLayout` — עמוד אחד בכל קריאה. */
+export interface FixedPageLayout {
+  page: FixedPageEntry;
+  edition: FixedPageEdition | null;
+  coordinateSystem: { units: 'px'; origin: 'top-left'; x: 'right'; y: 'down'; rect: string };
+  size: { width: number; height: number };
+  sources: Array<{ index: number; ref: string; title: string | null; lineIndex: number | null }>;
+  elements: FixedPageElement[];
+  frames: Array<{ element: number; rect: FixedPageRect }>;
+  /** טקסט התרשים לפי פרופיל התצוגה של הקורא. */
+  diagrams: Array<{ element: number; rect: FixedPageRect; altText: string | null; textWithheld: boolean }>;
+  /** קווים מפרידים. */
+  rules: Array<{ element: number; rect: FixedPageRect }>;
+  text: { available: boolean; withheldReason: FixedPageWithheldReason | null; partial: boolean };
+}
+
 /**
  * שולחן עבודה — אוסף הכרטיסיות הפתוחות (`workspace.list`).
  */
@@ -1179,6 +1348,8 @@ export interface BookmarkEntry extends BookIdentity {
   ref: string;
   /** בטקסט — אינדקס שורה; ב-PDF — מספר עמוד. */
   index: number;
+  /** שולחן העבודה של הסימנייה; null = משותפת. חסר בגרסאות ישנות. */
+  workspaceId?: string | null;
   label: string | null;
   targetKind: 'book' | 'commentators';
   /** ISO 8601; null בסימניות מגרסאות קודמות. */
@@ -1265,6 +1436,13 @@ export interface BookmarkAddArgs extends BookIdentity {
 export interface BookmarkRemoveArgs extends BookIdentity {
   /** ללא index — הסימנייה הראשונה של הספר. */
   index?: number;
+}
+
+/** ארגומנטים ל-`history.remove`. החיפושים משותפים לכל השולחנות. */
+export interface HistoryRemoveArgs extends BookIdentity {
+  index?: number;
+  /** true מחפש התאמה בכל השולחנות. ברירת המחדל זהה לנראות של `history.list`. */
+  allWorkspaces?: boolean;
 }
 
 export type GematriaMethod = 'regular' | 'small' | 'finalLetters';
@@ -1946,7 +2124,7 @@ export interface ContextMenuColor {
   /** Safe CSS color: #RRGGBB or #RRGGBBAA. */
   color: string;
   label: string;
-  /** Optional icon rendered instead of the color swatch. See ICONS.md. */
+  /** Optional icon rendered instead of the color swatch. See the plugin icons section in README.md. */
   icon?: string;
   selected?: boolean;
 }
@@ -1962,7 +2140,7 @@ export interface ContextMenuItem {
   /** `label` is accepted as a legacy alias. */
   title?: string;
   label?: string;
-  /** Icon name (see ICONS.md). */
+  /** Icon name (see the plugin icons section in README.md). */
   icon?: string;
   /** One or more reader contexts. Children inherit this when omitted; an
    * explicit child value must be a subset of its parent's contexts. */
@@ -2082,7 +2260,7 @@ export interface ToolbarItem {
   type?: 'button' | 'menu' | 'split';
   /** Tooltip on the visible button and label in the overflow menu. */
   title: string;
-  /** Icon name (see ICONS.md). Required on top-level items, optional on children. */
+  /** Icon name (see the plugin icons section in README.md). Required on top-level items, optional on children. */
   icon?: string;
   /** One or more reader contexts. Children inherit this when omitted; an
    * explicit child value must be a subset of its parent's contexts. */
@@ -2248,8 +2426,15 @@ export interface OtzariaEventMap {
   /**
    * The plugin page was opened via `plugin.openSelf`, or by another plugin via
    * `plugin.openOther` — in which case `openedBy` holds that plugin's id.
+   * On a "+" click, newTabCreated is true when the host already opened
+   * the tab directly. Do not open a second tab in response.
    */
-  'plugin.page_opened': { param: unknown; openedBy?: string };
+  'plugin.page_opened': {
+    param?: unknown;
+    openedBy?: string;
+    source?: 'newTabButton';
+    newTabCreated?: boolean;
+  };
   /**
    * A full-text search in an Otzaria search tab finished successfully (from
    * 0.9.99). Broadcast, read-only. Requires permission:
@@ -2383,6 +2568,8 @@ export interface OtzariaEventMap {
   /** User clicked a plugin-registered toolbar item. Sent only to the registering plugin. */
   'reader.toolbar_item_clicked': ToolbarItemClickedEvent;
   'reader.sectionContentChanged': ReaderSectionContentChangedEvent;
+  /** מעבר עמוד או מהדורה בצורת הדף. Requires events.subscribe:reader.fixedPageChanged (0.9.99). */
+  'reader.fixedPageChanged': FixedPageChangedEvent;
   'reader.correctionSessionChanged': CorrectionSessionChangedEvent;
   'reader.correctionSessionEnded': CorrectionSessionEndedEvent;
   /**
@@ -2598,6 +2785,27 @@ export type PickUserFileResult =
       /** קיים מ-0.9.97. `readwrite` = ניתן לשמש כ-`targetToken` בכתיבה. */
       access?: 'read' | 'readwrite';
     } & UserFileHandle);
+
+/** קריאה מדורגת של ספרי העץ, כולל ספרים אישיים (מ-0.9.99). */
+export interface LibraryBooksPageArgs {
+  /** כל המקורות כברירת מחדל. לספרים אישיים בלבד יש לבחור user. */
+  source?: NonNullable<BookMeta['source']>;
+  /** מספר שלם בין 1 ל-500. ברירת מחדל 200. */
+  limit?: number;
+  /** מהמנה הקודמת של אותו קטלוג ומקור. */
+  cursor?: string | null;
+}
+
+export interface LibraryBooksPage {
+  books: (Omit<BookMeta, 'topics'> & {
+    bookUid: string;
+    categoryPath: string;
+    author?: string;
+    topics?: string;
+  })[];
+  /** null מציין את סוף הרשימה גם אם המנה האחרונה מלאה. */
+  nextCursor: string | null;
+}
 
 /** ארגומנטים ל-`library.getTree`. */
 export interface LibraryTreeArgs {
@@ -2948,6 +3156,7 @@ export type OtzariaMethod =
   | 'app.getConnectivity'
   | 'app.getDivineNamesDisplay'
   | 'app.openUrl'
+  | 'icons.resolve'
   | 'fonts.resolveFamilies'
   | 'fonts.listInstalled'
   | 'app.registerShortcut'
@@ -2960,6 +3169,7 @@ export type OtzariaMethod =
   | 'library.getBookProtections'
   | 'library.resolveBooks'
   | 'library.resolveCategoryPaths'
+  | 'library.getBooksPage'
   | 'library.getTree'
   | 'library.listRecentBooks'
   | 'library.listAttachedDatabases'
@@ -3010,6 +3220,11 @@ export type OtzariaMethod =
   | 'reader.setPageShapeCommentatorVisibility'
   | 'reader.scrollToSection'
   | 'reader.getHighlightCapabilities'
+  | 'reader.getFixedPageInfo'
+  | 'reader.getFixedPagePages'
+  | 'reader.goToFixedPage'
+  | 'reader.setFixedPageView'
+  | 'reader.getFixedPageLayout'
   | 'reader.findTextOccurrences'
   | 'reader.getSectionTextMap'
   | 'reader.beginCorrectionSession'
@@ -3144,6 +3359,12 @@ export type OtzariaMethod =
 // ---------------------------------------------------------------------------
 
 export interface OtzariaGlobal {
+  /** Resolve up to 64 icon names to local PNG images (from 0.9.99). */
+  call(
+    method: 'icons.resolve',
+    payload: { names: string | readonly string[] }
+  ): Promise<OtzariaResponse<ResolveIconsResult>>;
+
   /** חיפוש מלא שמזרים chunks ככל שהם מתקבלים מהמנוע. */
   call(
     method: 'search.query',
@@ -3272,6 +3493,12 @@ export interface OtzariaGlobal {
     method: 'library.listAttachedDatabases'
   ): Promise<OtzariaResponse<AttachedDatabaseMetadata[]>>;
 
+  /** מנה של רשומות ספרים עם נתיבי הקטגוריות שלהן. */
+  call(
+    method: 'library.getBooksPage',
+    payload?: LibraryBooksPageArgs
+  ): Promise<OtzariaResponse<LibraryBooksPage>>;
+
   /** עץ הספרייה; עם `types` — תת-עץ גזום. `null` כש-`path` לא נמצא. */
   call(
     method: 'library.getTree',
@@ -3320,12 +3547,16 @@ export interface OtzariaGlobal {
 
   /**
    * Registers this plugin page as the target of the reader "+" button.
+   * Since 0.9.99, newTab saves whether "+" opens a new tab at the end
+   * (requires allowMultipleInstances). Omitting newTab keeps the saved choice.
+   * Only that tab receives page_opened
+   * with source: 'newTabButton' and newTabCreated: true.
    * Pass { enabled: false } to remove this plugin registration.
    * Requires navigation.write.
    */
   call(
     method: 'plugin.setNewTabPage',
-    payload?: { enabled?: boolean }
+    payload?: { enabled?: boolean; newTab?: boolean }
   ): Promise<OtzariaResponse<boolean>>;
 
   /** שומר מצב שחזור ב-`plugin.boot.restore`; מצב שאינו null מאפשר פינוי אוטומטי של הכרטיסייה. */
@@ -3425,6 +3656,14 @@ export interface OtzariaGlobal {
     method: 'feedback.getBookCorrectionStatus',
     payload: GetBookCorrectionStatusParams
   ): Promise<OtzariaResponse<GetBookCorrectionStatusResult>>;
+
+  call(
+    method: 'history.remove',
+    payload: HistoryRemoveArgs
+  ): Promise<OtzariaResponse<boolean>>;
+
+  /** מנקה את היסטוריית הקריאה בכל השולחנות ואת היסטוריית החיפושים המשותפת. */
+  call(method: 'history.clear'): Promise<OtzariaResponse<boolean>>;
 
   /**
    * Call a Host API method.

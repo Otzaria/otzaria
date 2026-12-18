@@ -109,13 +109,6 @@ void main() {
         throwsA(isA<FormatException>()),
       );
     });
-
-    test('legacy List נתמך כל עוד currentSchemaVersion == 1', () {
-      // סנטינל: כשמעלים את currentSchemaVersion, ה-fallback הזה הופך
-      // לדחיה אוטומטית של רשומות legacy. אם משנים את הקבוע, יש לוודא
-      // שזו עדיין ההתנהגות הרצויה ולעדכן את הטסט הזה במודע.
-      expect(PdfOutlineCacheEntry.currentSchemaVersion, equals(1));
-    });
   });
 
   group('ReferenceBooksCache persistent PDF outline cache', () {

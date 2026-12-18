@@ -104,22 +104,12 @@ void main() {
                   host.engine.lastRequest != null,
             );
             if (before) {
-              expect(
-                find.byKey(const ValueKey('personal-notes-search-toggle')),
-                findsNothing,
-              );
-              expect(find.text('הערות אישיות (3)'), findsNothing);
+              expect(host.tab.personalNotesCount.value, isNull);
             } else {
               expect(host.settings.state.fontFamily, AppFonts.defaultFont);
               await waitForPersonalNotesUi(
                 tester,
-                () => find.text('הערות אישיות (3)').evaluate().isNotEmpty,
-              );
-              expect(
-                find
-                    .byKey(const ValueKey('personal-notes-search-toggle'))
-                    .hitTestable(),
-                findsOneWidget,
+                () => host.tab.personalNotesCount.value?.total == 3,
               );
               const phrase = 'תּוֹרָה ולימוד';
               final rich = find.byWidgetPredicate(

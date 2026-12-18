@@ -86,18 +86,31 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
     super.initState();
     // שומרים את נקודת ההשוואה של העורך גם אם הכרטיס מתרענן בזמן עריכה.
     _saveExistingNote = widget.onSave;
+    final savedDraft = widget.note == null && widget.draftLineNumber != null
+        ? _draftService.readDraft(
+            bookId: widget.bookId,
+            categoryId: widget.categoryId,
+            lineNumber: widget.draftLineNumber,
+            pdfAnchor: widget.pdfAnchor,
+          )
+        : null;
     _draftVersion = _currentDraftVersion();
-    final initialContent = widget.initialContent.isNotEmpty
-        ? widget.initialContent
+    final openingContent = savedDraft?.content ?? widget.initialContent;
+    final initialContent = openingContent.isNotEmpty
+        ? openingContent
         : (widget.note?.content ?? '');
-    final initialFormat = widget.initialContent.isNotEmpty
-        ? widget.initialFormat
+    final initialFormat = openingContent.isNotEmpty
+        ? (savedDraft?.contentFormat ?? widget.initialFormat)
         : (widget.note?.contentFormat ?? PersonalNoteContentFormat.plain);
     final originalNote = widget.note;
     _controller = buildPersonalNoteEditorController(
       initialContent: initialContent,
       initialFormat: initialFormat,
-      initialTags: widget.initialTags ?? originalNote?.tags ?? const [],
+      initialTags:
+          savedDraft?.tags ??
+          widget.initialTags ??
+          originalNote?.tags ??
+          const [],
       initialContentPlain:
           originalNote != null &&
               initialContent == originalNote.content &&
@@ -166,6 +179,13 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
   }
 
   @override
+  void deactivate() {
+    // העורך המחליף עשוי לקרוא את הטיוטה באותו פריים, לפני dispose.
+    _persistDraftInBackground();
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
     _draftSaveTimer?.cancel();
     _draftMaxWaitTimer?.cancel();
@@ -174,8 +194,6 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
     _controller.tags.removeListener(_scheduleDraftSave);
     _controller.tagInputController.removeListener(_handleTagInputChanged);
     widget.cancelRequest?.removeListener(_handleCancelRequest);
-    // _persistDraft אוסף את התוכן לפני ה-await הראשון, גם לפני ה-debounce.
-    _persistDraftInBackground();
     _controller.dispose();
     _focusNode.dispose();
     _scrollController.dispose();

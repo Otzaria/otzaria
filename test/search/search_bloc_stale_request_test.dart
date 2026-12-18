@@ -238,7 +238,7 @@ Future<void> main() async {
       repository.stream.addError(StateError('search failed'));
       await waitFor((s) => !s.isLoading);
       expect(bloc.state.isCounting, isFalse);
-      expect(bloc.state.errorMessage, isNotNull);
+      expect(bloc.state.errorMessage, 'אירעה שגיאה בעת החיפוש');
     });
 
     test('ניקוי השאילתה בזמן חיפוש רץ מחזיר isLoading ל-false', () async {

@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_spec.dart';
@@ -72,7 +73,7 @@ Widget buildReaderMultiLineItem(
   required ContinuousReadingUrlTap onTapUrl,
   required ContinuousReadingAnchorHover onAnchorHover,
   required ContinuousReadingAnchorExit onAnchorExit,
-  Widget Function(List<String> headings)? blockHeadings,
+  Widget Function(List<InlineSectionHeading> headings)? blockHeadings,
   int? splitAfter,
   Widget Function(int line)? belowSplit,
   bool linesAsBlocks = false,

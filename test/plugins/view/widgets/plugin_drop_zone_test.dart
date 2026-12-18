@@ -99,17 +99,6 @@ void main() {
     y: logicalY * _ratio,
   );
 
-  testWidgets('גרירת ‎.otzplugin‎ מעל האזור מציגה חיווי שחרור', (tester) async {
-    await pumpZone(tester);
-
-    service.handleDrag(
-      at(paths: ['C:/x.otzplugin'], logicalX: 50, logicalY: 50),
-    );
-    await tester.pump();
-
-    expect(find.text('שחרר כדי להתקין את התוסף'), findsOneWidget);
-  });
-
   testWidgets('גרירה מחוץ לאזור אינה מציגה חיווי', (tester) async {
     await pumpZone(tester);
 

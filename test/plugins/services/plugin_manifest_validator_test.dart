@@ -285,7 +285,13 @@ void main() {
           directoryPath: tempDir.path,
           currentAppVersion: '1.0.0',
         ),
-        throwsA(isA<Exception>()),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'message',
+            contains('קובץ הרקע background.html לא נמצא בתיקייה'),
+          ),
+        ),
       );
     });
 

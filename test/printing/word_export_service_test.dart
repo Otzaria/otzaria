@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/printing/print_content_models.dart';
 import 'package:otzaria/printing/word_export_service.dart';
 import 'package:pdf/pdf.dart';
+import 'package:xml/xml.dart';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -281,21 +282,85 @@ void main() {
     });
 
     test('בלוק עם רווחים בלבד → מטופל כריק', () {
-      expect(
-        () => _buildArchive(const [
+      final emptyXml = _readArchiveFile(
+        _buildArchive(const [PrintBlock(kind: PrintBlockKind.text, text: '')]),
+        'word/document.xml',
+      );
+      final xml = _readArchiveFile(
+        _buildArchive(const [
           PrintBlock(kind: PrintBlockKind.text, text: '   \t  '),
         ]),
-        returnsNormally,
+        'word/document.xml',
+      );
+      // בדיוק כמו בלוק ריק: פסקת BodyRtl ריקה, בלי הרווחים עצמם.
+      expect(xml, emptyXml);
+      final paragraph = XmlDocument.parse(xml)
+          .findAllElements(
+            'p',
+            namespace:
+                'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+          )
+          .last;
+      expect(
+        paragraph.findAllElements(
+          't',
+          namespace:
+              'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+        ),
+        isEmpty,
       );
     });
 
-    test('רשימת בלוקים ריקה לא קורסת', () {
-      expect(() => _buildArchive(const []), returnsNormally);
+    test('רשימת בלוקים ריקה מייצרת מסמך עם כותרת ופסקת רווח בלבד', () {
+      final xml = _readArchiveFile(
+        _buildArchive(const []),
+        'word/document.xml',
+      );
+      expect('<w:pStyle w:val="Title"/>'.allMatches(xml), hasLength(1));
+      expect('<w:pStyle w:val="BodyRtl"/>'.allMatches(xml), hasLength(1));
+      final paragraphs = XmlDocument.parse(xml)
+          .findAllElements(
+            'p',
+            namespace:
+                'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+          )
+          .toList();
+      expect(paragraphs, hasLength(2));
+      expect(
+        paragraphs.last.findAllElements(
+          't',
+          namespace:
+              'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+        ),
+        isEmpty,
+      );
     });
   });
 
   // ─── הערות שוליים ────────────────────────────────────────────────────────────
   group('WordExportService - הערות שוליים', () {
+    test('הערה אישית נשמרת כטקסט נקי והפניה ממוספרת בסוף הפסקה', () {
+      const note = PrintFootnote(text: '<b>מילולי</b> & קיים');
+      final block = PrintBlock.fromJson(
+        const PrintBlock(
+          kind: PrintBlockKind.text,
+          text: 'גוף הפסקה',
+          footnotes: [note],
+        ).toJson(),
+      );
+      final archive = _buildArchive([block]);
+      final document = _readArchiveFile(archive, 'word/document.xml');
+      final footnotes = _readArchiveFile(archive, 'word/footnotes.xml');
+      expect(block.footnotes.single.toJson(), note.toJson());
+      expect(document, contains('<w:footnoteReference w:id="2"/>'));
+      expect(
+        document.indexOf('גוף הפסקה'),
+        lessThan(document.indexOf('<w:footnoteReference')),
+      );
+      expect(footnotes, contains('<w:footnoteRef/>'));
+      expect(footnotes, contains('&lt;b&gt;מילולי&lt;/b&gt; &amp; קיים'));
+    });
+
     test('הערת שוליים אחת → id=2', () {
       final archive = _buildArchive(const [
         PrintBlock(

@@ -41,7 +41,13 @@ List<TextSelectionPoint>? _selectionEndpoints(SelectableRegionState state) {
 ) {
   final point = points[index].point;
   final other = points[1 - index].point;
-  final height = index == 0 ? state.startGlyphHeight : state.endGlyphHeight;
+  final double height;
+  try {
+    height = index == 0 ? state.startGlyphHeight : state.endGlyphHeight;
+  } on TypeError {
+    // קצה שנגלל מחוץ לתצוגה אין לו נקודת בחירה: "לא נפגע", ו-Flutter מטפל.
+    return null;
+  }
   final inside = point + Offset((other.dx - point.dx).sign, -height / 2);
   final hit = BoxHitTestResult();
   root.hitTest(hit, position: inside);
@@ -226,6 +232,29 @@ class RtlSelectionShortcuts extends StatelessWidget {
     ..._charShortcuts,
     ..._altWordShortcuts,
   };
+
+  /// מקש הבחירה שמתאים ל-[event] במיפוי הזה, לתצוגה שמנהלת בחירה בעצמה.
+  /// [control]: Ctrl+Home/End (קצה המסמך); [collapse]: חץ בלי Shift.
+  static ({LogicalKeyboardKey key, bool word, bool collapse, bool control})?
+  match(KeyEvent event) {
+    final shortcuts = usesAltForWordNavigation()
+        ? _altPlatformShortcuts
+        : _ctrlPlatformShortcuts;
+    for (final MapEntry(:key, :value) in shortcuts.entries) {
+      if (key is! SingleActivator ||
+          !key.accepts(event, HardwareKeyboard.instance)) {
+        continue;
+      }
+      final horizontal = value is _PhysicalExtendSelectionIntent ? value : null;
+      return (
+        key: key.trigger,
+        word: horizontal?.word ?? false,
+        collapse: horizontal?.collapse ?? false,
+        control: key.control,
+      );
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {

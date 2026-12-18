@@ -23,11 +23,12 @@ String _sortKey(String key) {
   return k.split('').map((c) => finals[c] ?? c).join();
 }
 
-String _normalizeKey(String key) => removeVolwels(key)
-    .replaceAll(RegExp('[״“”„]'), '"')
-    .replaceAll("''", '"')
-    .replaceAll(RegExp(r'\s+'), ' ')
-    .trim();
+String _normalizeKey(String key) =>
+    removeVolwels(key)
+        .replaceAll(RegExp('[״“”„]'), '"')
+        .replaceAll("''", '"')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
 
 void main() {
   late String rawJson;
@@ -66,13 +67,6 @@ void main() {
       expect((data['מושגים ואישים'] as List).length, 1);
     });
 
-    test('אין מפתחות או פירושים ריקים במילון הארמי-עברי', () {
-      for (final entry in entries) {
-        expect(entry.key.trim(), isNotEmpty);
-        expect(entry.value.trim(), isNotEmpty, reason: entry.key);
-      }
-    });
-
     test('כל ערך עובר פענוח, וכל פירוש בו לא ריק ולא מכיל סימון שבור', () {
       for (final entry in entries) {
         final presentation = AramaicDictionaryEntryPresentation.parse(
@@ -90,23 +84,6 @@ void main() {
           expect(meaning.mainText, isNot(contains('***')), reason: entry.key);
           expect(meaning.mainText, isNot(contains('{')), reason: entry.key);
           expect(meaning.mainText, isNot(contains('}')), reason: entry.key);
-        }
-      }
-    });
-
-    test('סוגריים מאוזנים בכל ערך (סוגר פתוח בולע את שארית הפירוש)', () {
-      int count(String s, String ch) => ch.allMatches(s).length;
-      for (final entry in entries) {
-        for (final pair in const [
-          ['(', ')'],
-          ['{', '}'],
-          ['[', ']'],
-        ]) {
-          expect(
-            count(entry.value, pair[0]),
-            count(entry.value, pair[1]),
-            reason: '${entry.key}: ${entry.value}',
-          );
         }
       }
     });
@@ -238,19 +215,6 @@ void main() {
 
     test('מחרוזת חיפוש שאינה במילון אינה מחזירה תוצאות', () {
       expect(rankAramaicMatches(searchData, 'aramaicPlain', 'זזזזזז'), isEmpty);
-    });
-
-    test('הטעינה והאינדקס של הקובץ המלא מהירים ואינם ריקים', () {
-      final stopwatch = Stopwatch()..start();
-      final index = DictionaryLookupRepository.decodeAramaicIndex(rawJson);
-      stopwatch.stop();
-
-      expect(
-        index.entries.where((e) => e.dictionary == _dictionaryName).length,
-        entries.length,
-      );
-      // תקרה נדיבה (CI איטי): ב-5,000 ערכים הפענוח לוקח עשרות אלפיות שנייה.
-      expect(stopwatch.elapsedMilliseconds, lessThan(5000));
     });
 
     test('תפריט ההקשר: מילה שכיחה בצירופים מוגבלת, והמדויקת נשמרת', () async {

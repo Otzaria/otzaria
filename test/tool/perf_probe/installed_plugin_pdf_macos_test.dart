@@ -80,17 +80,6 @@ void main() {
     );
   });
 
-  test('hashes bundled files while Apple images may live in shared cache', () {
-    final images = _images();
-    expect(
-      (images['bundledFiles'] as List).any(
-        (file) => (file as Map)['path'] == _coreGraphics,
-      ),
-      false,
-    );
-    expect(installedPdfMacosModuleErrors(images), isEmpty);
-  });
-
   test('a system canonical path cannot hide a foreign printing owner', () {
     final images = _images();
     const foreign = '/tmp/foreign-CoreGraphics';

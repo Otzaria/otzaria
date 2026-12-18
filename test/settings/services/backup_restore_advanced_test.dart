@@ -5,6 +5,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
+import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/user_state/user_state_database.dart';
@@ -930,6 +931,52 @@ void main() {
         expect(await BackupService.getAvailableBackups(), hasLength(3));
       });
     }
+
+    test(
+      'גיבוי אוטומטי ריק אינו מחליף גיבוי של סימניות מרוכזות בלבד',
+      () async {
+        final repo = BookmarkRepository();
+        final group = BookmarkGroup(
+          name: 'מקורות',
+          items: [buildBookmark('בראשית')],
+          workspaceId: 'study',
+        );
+        await repo.mutateGroups((_) => [group]);
+        final full = (await createBackup(bookmarks: true)).path;
+
+        await repo.mutateGroups((_) => []);
+        await BackupService.performAutoBackup();
+
+        expect((await BackupService.getAvailableBackups()).map((b) => b.path), [
+          full,
+        ]);
+        expect(await BackupService.latestBackupHasUserData(), isTrue);
+      },
+    );
+
+    test(
+      'גיבוי אוטומטי שומר סימניות מרוכזות בלבד אחרי גיבוי סימניות יחידות',
+      () async {
+        final repo = BookmarkRepository();
+        await repo.mutateBookmarks((_) => [buildBookmark('בראשית')]);
+        await createBackup(bookmarks: true);
+
+        await repo.mutateBookmarks((_) => []);
+        final group = BookmarkGroup(
+          name: 'מקורות',
+          items: [buildBookmark('שמות')],
+          workspaceId: 'study',
+        );
+        await repo.mutateGroups((_) => [group]);
+        await BackupService.performAutoBackup();
+
+        final backups = await BackupService.getAvailableBackups();
+        expect(backups, hasLength(2));
+        final latest = await readManifest(backups.first.path);
+        expect(latest['bookmarks'], isEmpty);
+        expect(latest['bookmarkGroups'], [group.toJson()]);
+      },
+    );
 
     test('התקנת כלי והרשאות בלבד אינן חוסמות גיבוי ריק', () async {
       const id = 'builtin.empty';

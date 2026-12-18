@@ -80,7 +80,8 @@ void main() {
       // Provenance does not depend on signing; only a fork may switch it off (never the official
       // repository, never a signing_validation run).
       contains(
-        "if: (vars.ATTESTATIONS != 'off' || "
+        "if: needs.prepare_release.outputs.release_id != '' && "
+        "(vars.ATTESTATIONS != 'off' || "
         "github.repository == 'Otzaria/otzaria' || "
         "env.SIGNING_VALIDATION == 'true')",
       ),

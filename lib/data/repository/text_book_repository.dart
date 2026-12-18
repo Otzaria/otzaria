@@ -48,6 +48,7 @@ class CommentatorInfo {
   final int linkCount;
   final bool hasResolvedLinks;
   final BookSource? source;
+  final Set<LinkTargetIdentity> targets;
 
   const CommentatorInfo({
     required this.title,
@@ -55,6 +56,7 @@ class CommentatorInfo {
     this.linkCount = 0,
     this.hasResolvedLinks = true,
     this.source,
+    this.targets = const {},
   });
 }
 
@@ -320,6 +322,10 @@ class TextBookRepository {
     return provider is DatabaseLibraryProvider ? provider : null;
   }
 
+  /// מזהה מהספרייה הרשמית בלבד; מזהי ספרים אישיים/מצורפים אינם מזהי מסד זה.
+  int? _officialLinksBookId(TextBook book) =>
+      book.isOfficialLibraryBook && (book.id ?? 0) > 0 ? book.id : null;
+
   /// הקישורים שספרים אחרים שומרים אל השורות [startIndex]..[endIndex] (0-based)
   /// של [book], כפי שנשמרו: סוג מקורי, בלי סינוני תצוגה. [Link.index1] היא
   /// השורה ב-[book], ו-[Link.path2]/[Link.index2] — הספר והשורה ששומרים את
@@ -350,6 +356,7 @@ class TextBookRepository {
       book.title,
       categoryId,
       fileType,
+      exactBookId: _officialLinksBookId(book),
       startLineIndex: startIndex,
       endLineIndex: endIndex,
       targetBookTitles: targetBookTitles,
@@ -393,6 +400,7 @@ class TextBookRepository {
     final title = book.title;
     final categoryId = book.categoryId;
     final fileType = book.fileType ?? 'txt';
+    final exactBookId = _officialLinksBookId(book);
 
     if (book.source.isAttached && categoryId == null) return const [];
     final provider = _rangeLinksProvider(book);
@@ -401,10 +409,34 @@ class TextBookRepository {
         title,
         categoryId,
         fileType,
+        exactBookId: exactBookId,
         startLineIndex: normalizedStart,
         endLineIndex: normalizedEnd,
         targetBookTitles: normalizedTargetBookTitles,
         source: book.source.isAttached ? book.source : BookSource.official,
+      );
+    }
+
+    // גם לפני טעינת מיפוי הספקים, לספר מסד רשמי עם מזהה יש כתובת מדויקת.
+    // אין ליפול לקישורים של ספר אחר באותה כותרת/קטגוריה.
+    final officialRepository = _sqliteProvider.repository;
+    if (exactBookId != null &&
+        officialRepository != null &&
+        (book.filePath?.isEmpty ?? true)) {
+      final exactCategory =
+          categoryId ??
+          (await officialRepository.getBook(exactBookId))?.categoryId;
+      if (exactCategory == null) {
+        throw StateError('Exact commentary source book is unavailable');
+      }
+      return DatabaseLibraryProvider.instance.getLinksForBookRange(
+        title,
+        exactCategory,
+        fileType,
+        exactBookId: exactBookId,
+        startLineIndex: normalizedStart,
+        endLineIndex: normalizedEnd,
+        targetBookTitles: normalizedTargetBookTitles,
       );
     }
 
@@ -442,6 +474,7 @@ class TextBookRepository {
         title,
         dbBook.categoryId,
         dbBook.fileType ?? fileType,
+        exactBookId: exactBookId,
         startLineIndex: normalizedStart,
         endLineIndex: normalizedEnd,
         targetBookTitles: normalizedTargetBookTitles,
@@ -532,12 +565,11 @@ class TextBookRepository {
       bookCategoryId: book.categoryId,
       source: book.source,
     );
-    final external = await ExternalLinkRepository.instance
-        .commentatorTargetSources(
-          title: book.title,
-          categoryId: book.categoryId,
-          source: book.source,
-        );
+    final external = await ExternalLinkRepository.instance.commentatorTargets(
+      title: book.title,
+      categoryId: book.categoryId,
+      source: book.source,
+    );
     final userCommentators = {...userDetails.keys, ...external.keys};
     bool hasResolvedUserOrExternalLinks(String title) =>
         external.containsKey(title) || userDetails[title]?.resolved == true;
@@ -545,7 +577,8 @@ class TextBookRepository {
       final candidates = <BookSource?>{
         if (hasCatalogLinks) book.source,
         ...?userDetails[title]?.sources,
-        ...?external[title],
+        for (final target in external[title] ?? const <LinkTargetIdentity>{})
+          target.source,
       };
       return candidates.length == 1 ? candidates.single : null;
     }
@@ -557,6 +590,7 @@ class TextBookRepository {
             title: title,
             hasResolvedLinks: hasResolvedUserOrExternalLinks(title),
             source: uniqueSource(title),
+            targets: external[title] ?? const {},
           ),
       ],
       rare: const <String>{},
@@ -585,9 +619,16 @@ class TextBookRepository {
     // את הערך המרבי כמספר הקישורים לספר.
     final linkCountByTitle = <String, int>{};
     final authorByTitle = <String, String>{};
+    final catalogTargets = <String, Set<LinkTargetIdentity>>{};
     final declaredBaseTitles = <String>{};
     for (final row in commentatorsData) {
       final title = row['targetBookTitle'] as String;
+      if (row['targetBookId'] case final int bookId) {
+        (catalogTargets[title] ??= {}).add((
+          source: book.source,
+          bookId: bookId,
+        ));
+      }
       if (row['declaredBase'] == true) declaredBaseTitles.add(title);
       final count = (row['linkCount'] as int?) ?? 0;
       if (count > (linkCountByTitle[title] ?? 0)) {
@@ -618,6 +659,7 @@ class TextBookRepository {
               title,
               hasCatalogLinks: linkCountByTitle.containsKey(title),
             ),
+            targets: {...?catalogTargets[title], ...?external[title]},
             hasResolvedLinks:
                 linkCountByTitle.containsKey(title) ||
                 hasResolvedUserOrExternalLinks(title),

@@ -195,7 +195,7 @@ void main() {
         throwsA(isA<sqlite3.SqliteException>()),
       );
       await buildCatalog();
-      expect(await readText(library), isNotNull);
+      expect(await readText(library), contains('שורה ב'));
       expect(marker.existsSync(), isFalse);
       final check = sqlite3.sqlite3.open(path, mode: sqlite3.OpenMode.readOnly);
       addTearDown(check.close);
@@ -305,7 +305,7 @@ void main() {
           .toList();
       expect(books, hasLength(2));
       expect(books.map((b) => b.author), everyElement(isNot('מזויף')));
-      expect(await readText(library), isNotNull);
+      expect(await readText(library), contains('שורה ב'));
       expect(
         library.capabilities,
         isNot(contains(AttachedLibraryCapability.links)),
@@ -319,7 +319,21 @@ void main() {
       final catalog = await buildCatalog();
       final root = _child(_child(catalog, _personalRoot)!, library.displayName);
       expect(root, isNotNull);
-      expect(await readText(library), isNotNull);
+      expect(
+        catalog.getAllBooks().where((b) => b.source == library.source),
+        hasLength(2),
+        reason: 'טבלאות התוסף אינן משנות את רשימת הספרים של המסד',
+      );
+      expect(await readText(library), contains('שורה ב'));
+
+      // המסד נקרא בלבד: טבלאות התוסף נשארות כפי שהן, בלי התקנה או הרצה.
+      final db = sqlite3.sqlite3.open(
+        library.path,
+        mode: sqlite3.OpenMode.readOnly,
+      );
+      addTearDown(db.dispose);
+      expect(db.select('SELECT id FROM plugin_installation'), hasLength(1));
+      expect(db.select('SELECT name FROM plugin_script'), hasLength(1));
     });
 
     test('נתיבי קובץ שבורחים מתיקיית המסד — לא מוצגים ולא נפתחים', () async {
@@ -388,7 +402,7 @@ void main() {
       final path = fixture('נעילה');
       final library = await attach(path);
       await buildCatalog();
-      expect(await readText(library), isNotNull);
+      expect(await readText(library), contains('שורה ב'));
       expect(registry.isOpen(library.slug), isTrue);
 
       await attached.release(library);
@@ -397,7 +411,7 @@ void main() {
       File(path).deleteSync();
       expect(File(path).existsSync(), isFalse);
       File(fixture('תחליף')).copySync(path);
-      expect(await readText(library), isNotNull);
+      expect(await readText(library), contains('שורה ב'));
       await attached.release(library);
       File(path).deleteSync();
     });
@@ -470,7 +484,7 @@ void main() {
         ),
         hasLength(2),
       );
-      expect(await readText(library), isNotNull);
+      expect(await readText(library), contains('שורה ב'));
     });
   });
 

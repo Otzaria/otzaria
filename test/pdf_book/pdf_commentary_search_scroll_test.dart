@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +24,6 @@ import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/widgets/commentary/commentary_content.dart';
-import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../support/search_engine_test_init.dart';
@@ -94,139 +94,6 @@ Future<void> main() async {
   });
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
-
-  group('המפרש הבא ב־PDF (#6183)', () {
-    for (final collapsed in [false, true]) {
-      testWidgets('סדר מוצג, סינון וקבוצה אחרונה; collapsed=$collapsed', (
-        tester,
-      ) async {
-        Link.clearContentCache();
-        tester.view.physicalSize = const Size(360, 600);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        final tab = _tab(index2: collapsed ? 61831 : 61830);
-        tab.activeCommentators = {_title(5), _title(2), _title(8)};
-        final key = GlobalKey<PdfCommentaryPanelState>();
-        addTearDown(tab.dispose);
-        addTearDown(() async {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump();
-        });
-        await tester.pumpWidget(
-          _wrap(
-            PdfCommentaryPanel(
-              key: key,
-              tab: tab,
-              linksCount: tab.links.length,
-              openBookCallback: (_) {},
-              fontSize: 18,
-              commentaryGroupsLoader: (links) async => [
-                for (final title in [_title(5), _title(2), _title(8)])
-                  LinkGroup(
-                    bookTitle: title,
-                    links: links.where((l) => l.path2 == '$title.txt').toList(),
-                  ),
-              ],
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        if (collapsed) {
-          key.currentState!.toggleAllExpanded();
-          await tester.pumpAndSettle();
-        }
-        final next = find.byTooltip('המפרש הבא');
-        expect(next, findsOneWidget);
-        for (final title in [_title(2), _title(8)]) {
-          await tester.tap(next);
-          await tester.pumpAndSettle();
-          expect(find.byKey(ValueKey('h:$title')), findsOneWidget);
-          final content = find.byType(CommentaryContent);
-          expect(content, findsWidgets);
-        }
-        // מהמפרש האחרון חוזרים לראשון בסדר המוצג (#7157).
-        final button = find.ancestor(
-          of: next,
-          matching: find.byType(IconButton),
-        );
-        expect(tester.widget<IconButton>(button).onPressed, isNotNull);
-        await tester.tap(next);
-        await tester.pumpAndSettle();
-        expect(find.byKey(ValueKey('h:${_title(5)}')), findsOneWidget);
-        expect(find.text(_title(1)), findsNothing);
-        expect(tester.takeException(), isNull);
-      });
-    }
-
-    testWidgets('גלילת משטח מגע מחזירה את המפרש הבא לפעולה', (
-      tester,
-    ) async {
-      Link.clearContentCache();
-      tester.view.physicalSize = const Size(360, 300);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final tab = _tab(index2: 61832);
-      final titles = [for (var i = 1; i <= 8; i++) _title(i)];
-      tab.activeCommentators = titles.toSet();
-      addTearDown(tab.dispose);
-      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-      await tester.pumpWidget(
-        _wrap(
-          PdfCommentaryPanel(
-            tab: tab,
-            linksCount: tab.links.length,
-            openBookCallback: (_) {},
-            fontSize: 18,
-            commentaryGroupsLoader: (links) async => [
-              for (final link in links)
-                LinkGroup(
-                  bookTitle: link.path2.replaceAll('.txt', ''),
-                  links: [link],
-                ),
-            ],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final next = find.byTooltip('המפרש הבא');
-      for (final _ in titles.skip(1)) {
-        await tester.tap(next);
-        await tester.pumpAndSettle();
-      }
-
-      final list = find.byType(ScrollablePositionedList);
-      final positions = tester
-          .widget<ScrollablePositionedList>(list)
-          .itemPositionsListener!;
-      bool firstHeaderIsVisible() => positions.itemPositions.value.any(
-        (item) =>
-            item.index == 0 &&
-            item.itemTrailingEdge > 0 &&
-            item.itemLeadingEdge < 1,
-      );
-      expect(firstHeaderIsVisible(), isFalse);
-
-      final at = tester.getCenter(list);
-      final pad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
-      await pad.panZoomStart(at);
-      for (var step = 1; step <= 20; step++) {
-        await pad.panZoomUpdate(
-          at,
-          pan: Offset(0, 50.0 * step),
-          timeStamp: Duration(milliseconds: 16 * step),
-        );
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await pad.panZoomEnd(timeStamp: const Duration(milliseconds: 336));
-      await tester.pumpAndSettle();
-
-      expect(firstHeaderIsVisible(), isTrue);
-      // היעד הקודם (האחרון) שוחרר: הבא הוא השני, לא חזרה לראשון (#7157).
-      await tester.tap(next);
-      await tester.pumpAndSettle();
-      expect(firstHeaderIsVisible(), isFalse);
-    });
-  });
 
   group('חיפוש חיצוני לאחר שינוי קטע המפרשים', () {
     late PdfBookTab tab;
@@ -411,6 +278,31 @@ Future<void> main() async {
       key.currentState!.navigateSearchNext();
       await tester.pumpAndSettle();
       expect(find.text('1/1'), findsOneWidget);
+    }, skip: !engineReady);
+
+    testWidgets('F3 ו-Shift+F3 מנווטים בין התוצאות מתוך השדה (#7440)', (
+      tester,
+    ) async {
+      tab.links = [_SearchLink(2, 1, Future.value('אמר אמר אמר'))];
+      await tester.pumpWidget(panel(1, 9, externalSearch: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(FluentIcons.search_24_regular).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'אמר');
+      await finishSearch(tester);
+      expect(find.text('נמצאו 3 תוצאות'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.pumpAndSettle();
+      expect(find.text('2/3'), findsOneWidget);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('1/3'), findsOneWidget);
     }, skip: !engineReady);
 
     testWidgets('איפוס קטע אינו דורס שאילתה חדשה שנקבעת בסוף ה-frame', (

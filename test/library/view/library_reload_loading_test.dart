@@ -109,8 +109,9 @@ void main() {
         final navigationBloc = _MockNavigationBloc();
         final libraryUpdateBloc = _MockLibraryUpdateBloc();
         final calendarCubit = _StubCalendarCubit(CalendarState.initial());
+        final refreshes = <RefreshLibrary>[];
         final foldersBloc = CustomFoldersBloc(
-          addLibraryEvent: (_) {},
+          addLibraryEvent: (event) => refreshes.add(event as RefreshLibrary),
           loadFolders: () => [
             CustomFolder(path: 'C:/a', addedAt: DateTime(2026)),
           ],
@@ -237,7 +238,10 @@ void main() {
         }
         await tester.pump();
         await tester.pump();
-        expect(_loadingOverlay, findsNothing);
+        expect(
+          _loadingOverlay,
+          fromButton && !scanFails ? findsOneWidget : findsNothing,
+        );
         expect(
           find.textContaining('מגילה_links.json'),
           fromButton && hasSidecarError && expectScanErrors
@@ -261,9 +265,16 @@ void main() {
         // #2964: קבצים לא מזוהים בתיקיית היברובוקס מדווחים רק אחרי "טעינה מחדש".
         libraryStates
           ..add(LibraryState(library: library, isLoading: true))
-          ..add(LibraryState(library: library, currentCategory: library));
+          ..add(
+            LibraryState(
+              library: library,
+              currentCategory: library,
+              completedRefreshRequestIds: refreshes.lastOrNull?.requestIds,
+            ),
+          );
         await tester.pump();
         await tester.pump();
+        expect(_loadingOverlay, findsNothing);
         expect(
           find.text(LibraryMessages.unrecognizedHebrewBooksFiles(unrecognized)),
           fromButton &&

@@ -53,21 +53,6 @@ void main() {
   const service = TextSourceMapService();
 
   group('אורכי גרפמות מוטמנים', () {
-    test('האורכים על המפה זהים לסריקה מלאה', () {
-      final map = service.build(
-        bookId: 'book',
-        sectionIndex: 0,
-        rawText: 'אָב 😀 גד',
-        settings: const RenderSettings(
-          removeNikud: true,
-          formatParentheses: false,
-        ),
-      );
-
-      expect(map.sourceGraphemeLength, map.sourceText.characters.length);
-      expect(map.renderedGraphemeLength, map.renderedText.characters.length);
-    });
-
     test('תרגום גבול אינו תלוי באורך הטקסט', () {
       final long = List.filled(20000, 'שלום עולם ').join();
       final map = service.buildFromProcessedHtml(

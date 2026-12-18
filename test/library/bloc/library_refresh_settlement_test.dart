@@ -42,6 +42,18 @@ class _EmptyHiddenStore extends HiddenLibraryStore {
   HiddenLibrarySelection load() => const HiddenLibrarySelection();
 }
 
+class _ObservedLibraryBloc extends LibraryBloc {
+  _ObservedLibraryBloc({required super.hiddenStore, required super.repository});
+
+  void Function(LibraryEvent, Object?)? onEventDone;
+
+  @override
+  void onDone(LibraryEvent event, [Object? error, StackTrace? stackTrace]) {
+    super.onDone(event, error, stackTrace);
+    onEventDone?.call(event, error);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -49,7 +61,7 @@ void main() {
   late TantivyDataProvider previousIndex;
   late _ControlledFiles files;
   late DataRepository repository;
-  late LibraryBloc bloc;
+  late _ObservedLibraryBloc bloc;
 
   setUp(() async {
     await Settings.init(cacheProvider: MemorySettingsCache());
@@ -61,14 +73,14 @@ void main() {
     repository = DataRepository(fileSystemData: files);
     repository.library = Future.value(Library(categories: []));
     await repository.library;
-    bloc = LibraryBloc(
+    bloc = _ObservedLibraryBloc(
       hiddenStore: const _EmptyHiddenStore(),
       repository: repository,
     );
   });
 
   tearDown(() async {
-    await bloc.close();
+    if (!bloc.isClosed) await bloc.close();
     FileSystemData.instance = previousFiles;
     TantivyDataProvider.instance = previousIndex;
   });
@@ -102,6 +114,35 @@ void main() {
     );
     second.complete(Library(categories: []));
     expect((await secondDone).completedRefreshRequestIds, {7});
+  });
+
+  test('סגירת הספרייה מבטלת רענון נוסף שהצטבר בזמן בניית הקטלוג', () async {
+    final catalog = Completer<Library>();
+    files.results.add(catalog.future);
+    const first = RefreshLibrary(
+      source: RefreshSource.customFoldersScan,
+      requestIds: {-1},
+    );
+    const queued = RefreshLibrary(
+      source: RefreshSource.customFoldersScan,
+      requestIds: {-2},
+    );
+    final queuedDone = Completer<void>();
+    final firstDone = Completer<Object?>();
+    bloc.onEventDone = (event, error) {
+      if (identical(event, queued)) queuedDone.complete();
+      if (identical(event, first)) firstDone.complete(error);
+    };
+
+    bloc.add(first);
+    await bloc.stream.firstWhere((state) => state.isLoading);
+    bloc.add(queued);
+    await queuedDone.future;
+
+    await bloc.close();
+    catalog.complete(Library(categories: []));
+    expect(await firstDone.future, isNull);
+    expect(files.calls, 1);
   });
 
   test('כשל ברענון המאוחד מדווח מזהה כשל בלי מזהה הצלחה', () async {

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -38,7 +39,28 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/link.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
+
+class _UrlLauncher extends UrlLauncherPlatform {
+  _UrlLauncher({this.result = true, this.error});
+
+  final bool result;
+  final PlatformException? error;
+  final opened = <String>[];
+  @override
+  LinkDelegate? get linkDelegate => null;
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    opened.add(url);
+    if (error case final exception?) throw exception;
+    return result;
+  }
+}
 
 class _EmptyNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState>
     implements PersonalNotesBloc {
@@ -200,6 +222,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('קישור לא תקין או לא נתמך'), findsOneWidget);
   });
+
+  // #7316: מזהי הספרים של זית אינם מזהי אוצריא — קישור זית בהערה נמסר
+  // למערכת (לאפליקציית זית) ואינו מנותב לפתיחת ספר באוצריא.
+  testWidgets('קישור zayit:// בהערה נפתח מחוץ לאוצריא', (tester) async {
+    final launcher = _UrlLauncher();
+    final original = UrlLauncherPlatform.instance;
+    UrlLauncherPlatform.instance = launcher;
+    addTearDown(() => UrlLauncherPlatform.instance = original);
+    await pumpReader(tester);
+
+    await openNoteLink(hostContext, 'zayit://book/12/line/3', 'ספר הקורא', (
+      line, {
+      note,
+    }) {
+      navigated.add(line);
+    });
+    await tester.pump();
+
+    expect(launcher.opened, ['zayit://book/12/line/3']);
+    expect(
+      find.text(NotesMessages.unsupportedLink('zayit://book/12/line/3')),
+      findsNothing,
+    );
+    expect(navigated, isEmpty);
+    expect(tabs.opened, isEmpty);
+  });
+
+  for (final errorCode in [null, 'ACTIVITY_NOT_FOUND', 'Launch Error']) {
+    testWidgets('קישור זית ללא יישום מציג שגיאה ($errorCode)', (tester) async {
+      final launcher = _UrlLauncher(
+        result: false,
+        error: errorCode == null ? null : PlatformException(code: errorCode),
+      );
+      final original = UrlLauncherPlatform.instance;
+      UrlLauncherPlatform.instance = launcher;
+      addTearDown(() => UrlLauncherPlatform.instance = original);
+      await pumpReader(tester);
+
+      const url = 'zayit://book/12/line/3';
+      await openNoteLink(hostContext, url, 'ספר הקורא', (line, {note}) {
+        navigated.add(line);
+      });
+      await tester.pump();
+
+      expect(find.text(NotesMessages.cannotOpenLink(url)), findsOneWidget);
+      expect(launcher.opened, [url]);
+      expect(navigated, isEmpty);
+      expect(tabs.opened, isEmpty);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    });
+  }
 
   Future<void> tapLink(WidgetTester tester, String noteId) async {
     openNoteLink(

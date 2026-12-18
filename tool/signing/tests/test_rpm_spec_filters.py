@@ -163,7 +163,7 @@ class StripRpmRequiresTest(unittest.TestCase):
         text = WORKFLOW.read_text(encoding="utf-8")
         step = text[text.index("- name: Build and Patch Linux RPM package"):]
         step = step[: step.index("\n      - name:", 10)]
-        distributor = step.index("flutter_distributor release --name=production --jobs=release-linux-rpm")
+        distributor = step.index("flutter_distributor package --platform linux --targets rpm")
         strip = step.index("strip_rpm_requires.sh")
         patch = step.index('bash tool/signing/linux/patch_rpm_spec.sh "$SPEC_FILE"')
         self.assertLess(strip, distributor)

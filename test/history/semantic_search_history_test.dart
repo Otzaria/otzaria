@@ -115,6 +115,8 @@ void main() {
       _entry(semantic: request),
       _entry(semantic: {...request, 'includeLexical': true}),
       _entry(semantic: {...request, 'groupIdenticalText': true}),
+      _entry(semantic: {...request, 'order': 'catalogue'}),
+      _entry(semantic: {...request, 'order': 'generation'}),
       _entry(
         semantic: {
           ...request,
@@ -125,7 +127,7 @@ void main() {
     ];
     expect(
       entries.map((entry) => entry.historyKey).toSet(),
-      hasLength(6),
+      hasLength(8),
       reason: 'Each semantic request and the literal search need distinct identities.',
     );
     expect(

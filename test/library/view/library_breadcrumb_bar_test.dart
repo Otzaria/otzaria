@@ -95,24 +95,74 @@ void main() {
     expect(navigated, isNull);
   });
 
-  testWidgets('שרשרת ארוכה מתקצרת עם "…" ושומרת ראש וזנב', (tester) async {
-    final chain = _chain(['א', 'ב', 'ג', 'ד', 'ה', 'ו']);
+  const longTitles = [
+    'ראשונים',
+    'מפרשי התלמוד',
+    'חידושי הרמב"ן',
+    'מסכת בבא קמא',
+    'מסכת בבא מציעא',
+    'מסכת בבא בתרא',
+  ];
+
+  Future<void> pumpAtWidth(WidgetTester tester, double width) async {
+    tester.view.physicalSize = Size(width, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       _wrap(
         LibraryBreadcrumbBar(
-          chain: chain,
+          chain: _chain(longTitles),
           onNavigate: (_) {},
           onNavigateHome: () {},
         ),
       ),
     );
+  }
 
-    expect(find.text('א'), findsOneWidget);
+  testWidgets('במסך צר שרשרת ארוכה מתקצרת ל"…" ושומרת ראש ושני קטעי זנב', (
+    tester,
+  ) async {
+    await pumpAtWidth(tester, 500);
+
+    expect(find.text(longTitles[0]), findsOneWidget);
     expect(find.text('…'), findsOneWidget);
-    expect(find.text('ה'), findsOneWidget);
-    expect(find.text('ו'), findsOneWidget);
-    expect(find.text('ב'), findsNothing);
-    expect(find.text('ג'), findsNothing);
-    expect(find.text('ד'), findsNothing);
+    expect(find.text(longTitles[4]), findsOneWidget);
+    expect(find.text(longTitles[5]), findsOneWidget);
+    expect(find.text(longTitles[1]), findsNothing);
+    expect(find.text(longTitles[2]), findsNothing);
+    expect(find.text(longTitles[3]), findsNothing);
+  });
+
+  testWidgets('במסך רחב אותה שרשרת מוצגת במלואה', (tester) async {
+    await pumpAtWidth(tester, 6000);
+
+    for (final title in longTitles) {
+      expect(find.text(title), findsOneWidget);
+    }
+    expect(find.text('…'), findsNothing);
+  });
+
+  testWidgets('ככל שהמסך רחב יותר מוצגים יותר קטעים, בתקרת שליש מהרוחב', (
+    tester,
+  ) async {
+    var previousShown = 0;
+    for (final width in [500.0, 1000.0, 1500.0, 2000.0, 2500.0, 6000.0]) {
+      await pumpAtWidth(tester, width);
+      final shown = longTitles
+          .where((t) => find.text(t).evaluate().isNotEmpty)
+          .length;
+      expect(shown, greaterThanOrEqualTo(previousShown), reason: '$width');
+      previousShown = shown;
+      // שני קטעי זנב הם המינימום שמוצג תמיד, גם אם הוא חורג מהשליש.
+      if (shown > 3) {
+        final bar = tester.getSize(find.byType(Row).first);
+        expect(
+          bar.width,
+          lessThanOrEqualTo(width * LibraryBreadcrumbBar.maxWidthFraction),
+          reason: '$width',
+        );
+      }
+    }
+    expect(previousShown, longTitles.length);
   });
 }

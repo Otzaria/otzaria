@@ -85,7 +85,7 @@ class OpenPgpProvider(SigningProvider):
         assert self._home, "initialize() was not called"
         result = subprocess.run(
             [self._gpg(), "--no-options", "--homedir", self._path(self._home), "--batch", "--no-tty", *args],
-            input=stdin, capture_output=True, check=False,
+            input=stdin, capture_output=True, check=False, timeout=120,
         )
         if check and result.returncode != 0:
             raise SigningError(result.stderr.decode("utf-8", "replace").strip() or "gpg failed")
@@ -96,22 +96,26 @@ class OpenPgpProvider(SigningProvider):
         if self._home:
             return
         self._home = tempfile.mkdtemp(prefix="otzaria-gpg-")
-        os.chmod(self._home, 0o700)
-        secret = self.config.get("secretKey")
-        if secret:
-            self._run(["--quiet", "--import"], stdin=str(secret).encode())
-            listing = self._run(["--list-secret-keys", "--with-colons", "--with-secret"]).stdout.decode()
-            primary_keys = [line.split(":") for line in listing.splitlines() if line.startswith("sec:")]
-            if len(primary_keys) != 1 or primary_keys[0][14] != "#":
-                raise SigningError("import one signing subkey with a primary-key stub only")
-            self._primary = self._first_fpr(listing, "sec")
-            self._signing_subkey = self._first_fpr(listing, "ssb")
-        public = self.config.get("publicKeyFile")
-        if public:
-            self._run(["--quiet", "--import", self._path(str(public))])
-            if not self._primary:
-                listing = self._run(["--list-keys", "--with-colons"]).stdout.decode()
-                self._primary = self._first_fpr(listing, "pub")
+        try:
+            os.chmod(self._home, 0o700)
+            secret = self.config.get("secretKey")
+            if secret:
+                self._run(["--quiet", "--import"], stdin=str(secret).encode())
+                listing = self._run(["--list-secret-keys", "--with-colons", "--with-secret"]).stdout.decode()
+                primary_keys = [line.split(":") for line in listing.splitlines() if line.startswith("sec:")]
+                if len(primary_keys) != 1 or primary_keys[0][14] != "#":
+                    raise SigningError("import one signing subkey with a primary-key stub only")
+                self._primary = self._first_fpr(listing, "sec")
+                self._signing_subkey = self._first_fpr(listing, "ssb")
+            public = self.config.get("publicKeyFile")
+            if public:
+                self._run(["--quiet", "--import", self._path(str(public))])
+                if not self._primary:
+                    listing = self._run(["--list-keys", "--with-colons"]).stdout.decode()
+                    self._primary = self._first_fpr(listing, "pub")
+        except BaseException:
+            self.cleanup()
+            raise
 
     @staticmethod
     def _first_fpr(listing: str, kind: str) -> str:

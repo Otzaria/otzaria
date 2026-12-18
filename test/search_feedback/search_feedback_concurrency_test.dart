@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -8,6 +9,7 @@ import 'package:otzaria/search_feedback/search_feedback_identity.dart';
 import 'package:otzaria/search_feedback/search_feedback_service.dart';
 import 'package:otzaria/search_feedback/search_feedback_queue.dart';
 import 'package:otzaria/search_feedback/search_feedback_sender.dart';
+
 import 'search_feedback_test_support.dart';
 
 class NoTimer implements Timer {
@@ -103,7 +105,7 @@ void main() {
       segmentEvents: 2,
     );
     await reader.load();
-    expect(reader.eventCount, lessThanOrEqualTo(4));
+    expect(reader.eventCount, inInclusiveRange(1, 4));
   });
   for (final platform in ['android', 'ios']) {
     test(

@@ -7,7 +7,6 @@ import 'package:http/testing.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
-import 'package:otzaria/semantic_search/bloc/semantic_search_bloc.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
@@ -1126,44 +1125,13 @@ void main() {
       );
     });
 
-    test('chunking שהמנוע דוחה בהתקנה — נרשם ולא מורד שוב', () async {
-      installModelFiles(root);
-      final downloads = FakeDownloads();
-      final settings = FakeSettingsStore()..dataEnabled = true;
-      final backend = FakeBackend()
-        ..vectors = installedAnchorV30
-        ..installFailures.add(
-          const SemanticFailure(
-            SemanticFailureKind.artifactIncompatible,
-            'this build resolves lines under another chunking',
-            'model.chunking_identity',
-          ),
-        );
-      final repository = buildRepository(
-        root: root,
-        backend: backend,
-        settings: settings,
-        download: downloads.call,
-        locator: FakeLocator(releaseV30()),
-        libraryVersion: 31,
-      );
-
-      repository.scheduleVectorsUpdate();
-      await repository.pendingJob;
-      expect(
-        settings.skippedVectorsRelease,
-        'vectors-qa491-v30-20260930165019',
-      );
-      final before = downloads.urls.length;
-
-      repository.scheduleVectorsUpdate();
-      await repository.pendingJob;
-      expect(downloads.urls.length, before);
-    });
-
-    for (final field in [
-      'store.store_format_version',
-      'store.vector_precision',
+    for (final (field, message) in [
+      (
+        'model.chunking_identity',
+        'this build resolves lines under another chunking',
+      ),
+      ('store.store_format_version', 'this build reads another store'),
+      ('store.vector_precision', 'this build reads another store'),
     ]) {
       test('$field שהמנוע אינו קורא — נרשם ולא מורד שוב', () async {
         installModelFiles(root);
@@ -1174,7 +1142,7 @@ void main() {
           ..installFailures.add(
             SemanticFailure(
               SemanticFailureKind.artifactIncompatible,
-              'this build reads another store',
+              message,
               field,
             ),
           );
@@ -1662,26 +1630,6 @@ void main() {
         SemanticDownloadItem.install: (2, 2),
       });
       expect(seen.first.totalBytes, 1);
-    });
-
-    test('סגירת ה-bloc (סגירת הדיאלוג) אינה מבטלת את ההורדה', () async {
-      final repository = buildRepository(
-        root: root,
-        locator: FakeLocator(releaseV30()),
-      );
-      final bloc = SemanticSearchBloc(repository: repository);
-
-      bloc.add(const SemanticDownloadRequested());
-      await waitFor(
-        () =>
-            repository.availability.phase ==
-            SemanticAvailabilityPhase.downloading,
-      );
-      await bloc.close();
-      await repository.pendingJob;
-
-      expect(repository.availability.phase, SemanticAvailabilityPhase.ready);
-      expect(repository.availability.pausedByUser, isFalse);
     });
   });
 }

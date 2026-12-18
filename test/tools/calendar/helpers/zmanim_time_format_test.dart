@@ -88,13 +88,17 @@ void main() {
     }
   });
 
-  test('Hebrew night label can be formatted independently', () {
+  test('Hebrew night label names the night, the Hebrew day and the time', () {
+    final moment = DateTime(2026, 5, 31, 20, 15, 30);
+    // ב-31.5.2026 (יום ראשון) חל ט״ו בסיוון; בלי קידום זה ליל ראשון.
     expect(
-      formatHebrewNightLabel(
-        DateTime(2026, 5, 31, 20, 15, 30),
-        advanceToNextDay: false,
-      ),
-      contains('לחודש'),
+      formatHebrewNightLabel(moment, advanceToNextDay: false),
+      'ליל ראשון ט״ו לחודש \u206620:15:\u2069',
+    );
+    // אחרי שקיעה הלילה שייך ליום הבא: ליל שני, ט״ז בסיוון.
+    expect(
+      formatHebrewNightLabel(moment, advanceToNextDay: true),
+      'ליל שני ט״ז לחודש \u206620:15:\u2069',
     );
   });
 }

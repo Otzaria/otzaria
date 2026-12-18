@@ -38,6 +38,7 @@ import 'package:otzaria/personal_notes/utils/personal_note_source_link.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/models/shelf_order.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
@@ -59,6 +60,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_date_picker_panel.dart';
+import 'package:otzaria/utils/file/hebrew_dated_file_name.dart';
 
 class PersonalNotesManagerScreen extends StatefulWidget {
   const PersonalNotesManagerScreen({
@@ -795,7 +797,7 @@ class _PersonalNotesManagerScreenState
     title: 'גיבוי הערות',
     confirmText: 'גבה',
     dialogTitle: 'בחר מיקום לשמירת קובץ הגיבוי',
-    fileName: 'otzaria_notes_backup.json',
+    fileName: personalNotesBackupFileName(DateTime.now()),
     extension: 'json',
     successMessage: NotesMessages.backupCompleted,
     buildBytes: (selection) async => Uint8List.fromList(
@@ -814,7 +816,7 @@ class _PersonalNotesManagerScreenState
     title: 'ייצוא לטקסט',
     confirmText: 'ייצא',
     dialogTitle: 'בחר מיקום לשמירת קובץ הטקסט',
-    fileName: 'otzaria_notes.txt',
+    fileName: hebrewDatedFileName('ייצוא הערות אוצריא', 'txt', DateTime.now()),
     extension: 'txt',
     successMessage: NotesMessages.textExportCompleted,
     buildBytes: (selection) async => Uint8List.fromList(
@@ -831,7 +833,7 @@ class _PersonalNotesManagerScreenState
     title: 'ייצוא לוורד',
     confirmText: 'ייצא',
     dialogTitle: 'בחר מיקום לשמירת קובץ הוורד',
-    fileName: 'otzaria_notes.docx',
+    fileName: hebrewDatedFileName('ייצוא הערות אוצריא', 'docx', DateTime.now()),
     extension: 'docx',
     successMessage: NotesMessages.wordExportCompleted,
     buildBytes: _buildWordExport,
@@ -1103,7 +1105,20 @@ class _PersonalNotesManagerScreenState
     List<_NotesNavRow> rows,
     Map<Category, int> categoryCounts,
   ) {
-    for (final sub in category.subCategories) {
+    // איחוד ספרים כפולים לפי כותרת (טקסט + PDF של אותו ספר).
+    final seenTitles = <String>{};
+    void addBook(Book book) {
+      final key = personalNotesBookKey(book);
+      if (seenTitles.contains(key)) return;
+      final count = _getNotesCountForBook(key);
+      if (count <= 0) return;
+      seenTitles.add(key);
+      rows.add(_NotesNavRow.book(book, level + 1, count));
+    }
+
+    final shelf = shelfOrder(category.subCategories, category.books);
+    shelf.leadingBooks.forEach(addBook);
+    for (final sub in shelf.subCategories) {
       final count = categoryCounts[sub]!;
       if (count <= 0) continue;
       final childLevel = level + 1;
@@ -1111,17 +1126,7 @@ class _PersonalNotesManagerScreenState
       rows.add(_NotesNavRow.category(sub, childLevel, count, isExpanded));
       if (isExpanded) _flattenNotes(sub, childLevel, rows, categoryCounts);
     }
-
-    // איחוד ספרים כפולים לפי כותרת (טקסט + PDF של אותו ספר).
-    final seenTitles = <String>{};
-    for (final book in category.books) {
-      final key = personalNotesBookKey(book);
-      if (seenTitles.contains(key)) continue;
-      final count = _getNotesCountForBook(key);
-      if (count <= 0) continue;
-      seenTitles.add(key);
-      rows.add(_NotesNavRow.book(book, level + 1, count));
-    }
+    shelf.trailingBooks.forEach(addBook);
   }
 
   Widget _buildNotesNavRow(_NotesNavRow row) {

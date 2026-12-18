@@ -18,6 +18,7 @@ import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/feedback/app_scrollbar.dart';
+import 'package:otzaria/utils/file/hebrew_dated_file_name.dart';
 
 /// פותח דיאלוג עם רשימות הספרים — ספרי הספרייה והספרים האישיים — חיפוש,
 /// וייצוא ל-CSV.
@@ -107,7 +108,11 @@ class _BooksListDialogState extends State<_BooksListDialog> {
     final path = await saveFileWithExtension(
       context: context,
       dialogTitle: context.settingsText('בחר מיקום לשמירת רשימת הספרים'),
-      fileName: 'otzaria_books.csv',
+      fileName: hebrewDatedFileName(
+        context.settingsText('רשימת ספרי אוצריא'),
+        'csv',
+        DateTime.now(),
+      ),
       initialDirectory: downloadsDirectory?.path,
       extension: 'csv',
       bytes: bytes,

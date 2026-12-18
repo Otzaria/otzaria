@@ -120,6 +120,23 @@ void main() {
   // השורה המלאה: "אב" + "1" + [גוף "גד" ב-3..5] + "הו" + [גוף "זחט" ב-7..10] + "יכ".
   final notes = [_note(0, 3, 'ג<b>ד</b>', marker: '1'), _note(1, 5, 'זחט')];
 
+  group('projectAnchorPoints', () {
+    test('מקרין גבולות של שתי הערות ומדלג על סמנים בגופי ההערות', () {
+      expect(
+        projectAnchorPoints([1, 3, 4, 5, 7, 8, 10, 11], notes),
+        [1, 3, null, 3, 5, null, 5, 6],
+      );
+    });
+
+    test('שומר על ההיסט בשורה בלי הערות', () {
+      expect(projectAnchorPoints([0, 4], const []), [0, 4]);
+    });
+
+    test('כשמיקום הערה לא ידוע אין סמנים בגוף השורה', () {
+      expect(projectAnchorPoints([0, 4], [_note(0, -1, 'אב')]), [null, null]);
+    });
+  });
+
   group('projectAnchorSpans', () {
     test('בלי הערות — העוגן כמות שהוא, ואין חלק בהערה', () {
       final spans = [_range(1, 4)];

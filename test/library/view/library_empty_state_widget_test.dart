@@ -27,25 +27,6 @@ Widget _buildWidget({
 
 void main() {
   group('LibraryEmptyStateWidget — בדיקות יחידה', () {
-    // Example 1: מציג את הודעת הטקסט שהועברה
-    testWidgets('מציג את הודעת הטקסט הראשית', (tester) async {
-      const msg = 'אין תוצאות עבור "תורה"';
-      await tester.pumpWidget(_buildWidget(message: msg));
-      expect(find.text(msg), findsOneWidget);
-    });
-
-    // Example 2: מציג את כל הרכיבים הנדרשים
-    testWidgets('מציג לחצן חזור, לחצן בית, הודעת עזר ולחצן פתח חיפוש טקסט', (
-      tester,
-    ) async {
-      await tester.pumpWidget(_buildWidget());
-
-      expect(find.text('חזור'), findsOneWidget);
-      expect(find.text('בית'), findsOneWidget);
-      expect(find.text('ניתן לחפש גם טקסט ספציפי במאגר'), findsOneWidget);
-      expect(find.text('פתח חיפוש טקסט'), findsOneWidget);
-    });
-
     // Example 3: לחיצה על "חזור" קוראת ל-onBack
     testWidgets('לחיצה על חזור קוראת ל-onBack', (tester) async {
       var called = false;

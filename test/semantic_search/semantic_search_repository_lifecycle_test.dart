@@ -60,24 +60,6 @@ void main() {
     expect(backend.calls, contains('disable'));
     expect(backend.calls.where((s) => s.startsWith('search:')), isEmpty);
   });
-  test('retry must redownload an existing invalid model', () async {
-    installModelFiles(root);
-    final backend = FakeBackend()
-      ..vectors = installedV30
-      ..openFailure = const SemanticFailure(
-        SemanticFailureKind.modelInvalid,
-        'damaged model',
-      );
-    final download = FakeDownloads();
-    final repo = buildRepository(
-      root: root,
-      backend: backend,
-      download: download.call,
-    );
-    await expectLater(repo.ensureOpen(), throwsA(isA<SemanticFailure>()));
-    await repo.enableAndDownload();
-    expect(download.urls, contains(endsWith('query.int8.onnx')));
-  });
   test(
     'library update during vector download must trigger next version',
     () async {

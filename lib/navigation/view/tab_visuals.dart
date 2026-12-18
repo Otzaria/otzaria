@@ -19,6 +19,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/utils/text/ref_helper.dart' show addBookTitleToRef;
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -182,17 +183,21 @@ const double _kMinBookTitleBesideLocation = 24;
 
 /// כותרת מוצמדת ל-start ונדהית בסוף רק כשהיא נחתכת.
 ///
-/// כש-[location] מוצג בכותרת (ראה [tabsWithTwinTitle]) הוא מה שמבדיל בין
-/// הכרטיסיות, ולכן כשאין מקום שם הספר מתכווץ ונדהה והמיקום נשאר שלם.
+/// כש-[location] מוצג בכותרת והוא מה שמבדיל בין כרטיסיות (ראה
+/// [tabsWithTwinTitle]), כשאין מקום שם הספר מתכווץ ונדהה והמיקום נשאר שלם.
+/// כשניתן [bookTitle], הוא מוצג לבדו אם הכותרת המלאה לא נכנסת.
 Widget buildFadedTabTitle(
   BuildContext context,
   String title, {
   String? location,
+  String? bookTitle,
 }) {
-  if (location == null || !title.endsWith(', $location')) {
+  final splitLocation = location != null && title.endsWith(', $location')
+      ? location
+      : null;
+  if (bookTitle == title || (bookTitle == null && splitLocation == null)) {
     return _buildFadedText(title);
   }
-  final suffix = ', $location';
   return LayoutBuilder(
     builder: (context, constraints) {
       final direction = Directionality.of(context);
@@ -205,9 +210,13 @@ Widget buildFadedTabTitle(
       if (titleWidth <= constraints.maxWidth + 0.5) {
         return _buildFadedText(title);
       }
+      if (bookTitle != null || splitLocation == null) {
+        return _buildFadedText(bookTitle ?? title);
+      }
+      final suffix = ', $splitLocation';
       final suffixWidth = _measuredTitleWidth(suffix, style, scaler, direction);
       if (constraints.maxWidth - suffixWidth < _kMinBookTitleBesideLocation) {
-        return _buildFadedText(location);
+        return _buildFadedText(splitLocation);
       }
       return Row(
         children: [
@@ -336,13 +345,11 @@ Set<OpenedTab> tabsWithTwinTitle(List<OpenedTab> tabs) {
   return withTwin;
 }
 
-/// בונה את הזוג (כותרת מוצגת, הודעת tooltip) של כרטיסיה ומתעדכן עם הכותרת
-/// החיה; לכרטיסיה סטטית שניהם שם הכרטיסיה. משותף לפס העליון ולפס הצדדי.
+/// מספק לסרגלי הכרטיסיות את הכותרת, את טקסט הריחוף ואת המיקום כשאפשר
+/// להפרידו משם הספר. הערכים מתעדכנים כשהכותרת החיה משתנה.
 class LiveTabTitleBuilder extends StatelessWidget {
   final OpenedTab tab;
 
-  /// מציג את המיקום בספר גם בכותרת עצמה (ראה [tabsWithTwinTitle]).
-  final bool showLocationInTitle;
   final Widget Function(
     BuildContext context,
     String displayTitle,
@@ -355,7 +362,6 @@ class LiveTabTitleBuilder extends StatelessWidget {
     super.key,
     required this.tab,
     required this.builder,
-    this.showLocationInTitle = false,
   });
 
   @override
@@ -372,17 +378,34 @@ class LiveTabTitleBuilder extends StatelessWidget {
         if (tab is SearchingTab) return builder(context, value, value, null);
         // טאב שטרם נבנה (שוחזר בעלייה) עוד לא קיבל מיקום מה-BLoC.
         if (value.isEmpty && tab is TextBookTab) tab.ensureLocationTitle();
-        final withLocation = value.isEmpty ? tab.title : '${tab.title}, $value';
-        final inTitle = showLocationInTitle && value.isNotEmpty;
+        // המיקום מתוכן העניינים מתחיל לרוב בכותרת הספר עצמו.
+        final withLocation = addBookTitleToRef(value, tab.title);
+        final hasLocation = withLocation != tab.title;
         return builder(
           context,
-          inTitle ? withLocation : tab.title,
           withLocation,
-          inTitle ? value : null,
+          withLocation,
+          hasLocation
+              ? _locationAfterBookHeading(tab.title, withLocation)
+              : null,
         );
       },
     );
   }
+}
+
+String? _locationAfterBookHeading(String bookTitle, String reference) {
+  final prefix = '$bookTitle, ';
+  if (reference.startsWith(prefix)) return reference.substring(prefix.length);
+  for (final separator in ', '.allMatches(reference)) {
+    final heading = reference.substring(0, separator.start);
+    // הפסיק יכול להיות חלק משם הספר, גם כשהשם מופיע בכתיב חלופי.
+    if (addBookTitleToRef(heading, bookTitle) == heading &&
+        addBookTitleToRef(bookTitle, heading) == bookTitle) {
+      return reference.substring(separator.end);
+    }
+  }
+  return null;
 }
 
 /// ברצועת הכרטיסיות מציג תצוגה מקדימה; מחוץ לה מציג [Tooltip] רק לכותרת

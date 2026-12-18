@@ -20,6 +20,12 @@ class UserContentRepository {
 
   UserContentRepository(this._db);
 
+  /// צד [side] של הקישור אינו ספר אישי, או שהספר עדיין בספרייה האישית.
+  /// קישור שיובא ידנית נשאר גם אחרי שהספר שלו נמחק, ואין לו תוכן להציג.
+  static String _bookExists(String side, {String alias = ''}) =>
+      '($alias${side}IsUserBook = 0 OR EXISTS '
+      '(SELECT 1 FROM book WHERE title = $alias${side}Title))';
+
   /// מוחק את כל נתוני-הייבוא (דור + קישורים). ב-user_books.db טבלאות אלה
   /// מנוהלות אך ורק ע"י הייבוא, לכן בטוח לרוקן. משמש את פעולת "נקה הכל"
   /// (הייבוא עצמו מצטבר ואינו מנקה).
@@ -576,7 +582,8 @@ class UserContentRepository {
         : 'AND sourceLineIndex IN (SELECT value FROM json_each(?))';
     final rows = db.select(
       'SELECT * FROM user_link WHERE sourceTitle = ? AND sourceIsUserBook = ? '
-      'AND sourceDb IS ? $categoryClause $rangeClause $startsClause '
+      'AND sourceDb IS ? AND ${_bookExists('target')} '
+      '$categoryClause $rangeClause $startsClause '
       'ORDER BY sourceLineIndex, id',
       [
         sourceTitle,
@@ -622,6 +629,7 @@ class UserContentRepository {
       'SELECT ul.* FROM user_link ul '
       'WHERE ul.targetTitle = ? AND ul.targetIsUserBook = ? '
       'AND ul.targetDb IS ? AND UPPER(ul.connectionType) != ? '
+      'AND ${_bookExists('source', alias: 'ul.')} '
       '$categoryClause $rangeClause $startsClause '
       'ORDER BY ul.targetLineIndex, ul.id',
       [
@@ -754,11 +762,13 @@ class UserContentRepository {
     return db.select(
       'SELECT targetTitle AS title, targetIsUserBook AS isUserBook, targetDb AS db, targetCategoryId AS categoryId$targetIdentity FROM user_link '
       'WHERE sourceTitle = ? AND sourceIsUserBook = ? AND sourceDb IS ? '
+      'AND ${_bookExists('target')} '
       '${categoryClause('source')} AND UPPER(connectionType) IN ($depIn) '
       '$resolvedClause '
       'UNION '
       'SELECT sourceTitle, sourceIsUserBook, sourceDb, sourceCategoryId$sourceIdentity FROM user_link '
       'WHERE targetTitle = ? AND targetIsUserBook = ? AND targetDb IS ? '
+      "AND ${_bookExists('source')} "
       "${categoryClause('target')} AND UPPER(connectionType) = "
       "'${LinkTypes.source}' $resolvedClause ORDER BY title",
       [

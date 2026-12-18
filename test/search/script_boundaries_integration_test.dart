@@ -53,10 +53,10 @@ void main() {
       selectionColumnHint: 0,
     );
     expect(anchor, isNotNull);
-    expect(
-      locateAnchor(rawLine: raw, anchorText: 'ראש גוף1המשך סוף'),
-      isNotNull,
-    );
+    expect((anchor!.start, anchor.end), (0, raw.length));
+    final located = locateAnchor(rawLine: raw, anchorText: 'ראש גוף1המשך סוף');
+    expect(located, isNotNull);
+    expect((located!.start, located.end), (0, raw.length));
   });
 
   test('היסט מקור מדויק בוחר במופע השני ליד sup', () {

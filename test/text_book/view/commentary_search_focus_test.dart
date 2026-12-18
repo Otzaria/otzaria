@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,6 +11,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
@@ -18,6 +20,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/widgets/commentary/commentary_content.dart';
 
+import '../../helpers/memory_settings_cache.dart';
 import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 
@@ -182,6 +185,40 @@ Future<void> main() async {
       await waitForCount(tester, 'נמצאו 1 תוצאות');
       await next(tester);
       expect(find.text('1/1'), findsOneWidget);
+    }, skip: !engineReady);
+
+    testWidgets('F3 ו-Shift+F3 מנווטים בין התוצאות מתוך השדה (#7440)', (
+      tester,
+    ) async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Link.clearContentCache();
+      textBookBloc.replaceState(_loadedState(linkCount: 3));
+      await _pumpWidget(
+        tester,
+        textBookBloc: textBookBloc,
+        settingsBloc: settingsBloc,
+      );
+      await _openInlineSearch(tester);
+      await tester.enterText(find.byType(TextField), 'פירוש');
+      await waitForCount(tester, 'נמצאו 3 תוצאות');
+      expect(_searchFocusNode(tester).hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.pumpAndSettle();
+      expect(find.text('1/3'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.pumpAndSettle();
+      expect(find.text('2/3'), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('1/3'), findsOneWidget);
+      expect(_searchFocusNode(tester).hasFocus, isTrue);
     }, skip: !engineReady);
   });
 

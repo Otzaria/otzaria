@@ -76,6 +76,15 @@ void main() {
       source: BookSource.attached('lib'),
     ).toJson();
     expect(attached['isUserBook'], isFalse);
+    expect(attached['source'], 'd:lib');
+
+    final userPdf = PdfBook(
+      title: 'ב',
+      path: 'b.pdf',
+      source: BookSource.user,
+    ).toJson();
+    expect(userPdf['source'], 'u');
+    expect(userPdf['isUserBook'], isTrue);
   });
 
   test('טאב טקסט ו-PDF ישנים נטענים לאותו מקור', () {

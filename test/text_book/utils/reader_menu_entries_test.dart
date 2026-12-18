@@ -533,12 +533,141 @@ void main() {
           onOpenLink: opened.add,
         );
 
-        for (final entry in entries) {
+        expect([for (final e in entries) e.isDivider], [false, true, false]);
+        for (final entry in entries.where((e) => !e.isDivider)) {
           entry.onTap!();
         }
         expect(opened, [other, link]);
       },
     );
+  });
+
+  group('groupParagraphLinks', () {
+    Link target(
+      String path2,
+      String type, {
+      bool? declaredBase,
+      int? anchorStart,
+      List<LinkAnchorSpan> anchorSpans = const [],
+      int? linkedAnchorStart,
+    }) => Link(
+      heRef: path2,
+      index1: 1,
+      path2: path2,
+      index2: 1,
+      connectionType: type,
+      declaredBase: declaredBase,
+      anchorStart: anchorStart,
+      anchorSpans: anchorSpans,
+      linkedAnchorStart: linkedAnchorStart,
+    );
+
+    List<List<String>> titles(List<Link> links) => [
+      for (final group in groupParagraphLinks(links))
+        [for (final link in group) link.path2],
+    ];
+
+    test('בית יוסף או"ח ח: הטור, ההפניות בטקסט ושאר הקישורים', () {
+      expect(
+        titles([
+          target('בן איש חי', 'OTHER'),
+          target('טור', 'SOURCE', declaredBase: true),
+          target('קידושין', 'LINKER', anchorStart: 120),
+          target('שבת', 'RELATED'),
+          target('שבת', 'LINKER', anchorStart: 300),
+        ]),
+        [
+          ['טור'],
+          ['קידושין', 'שבת'],
+          ['בן איש חי', 'שבת'],
+        ],
+      );
+    });
+
+    test('SOURCE מחוץ למשפחה נשאר בשאר הקישורים גם כשיש LINKER לאותו יעד', () {
+      final base = target('טור', 'SOURCE', declaredBase: true);
+      final unknownSource = target(
+        'שו"ת מהרי"ק',
+        'SOURCE',
+        declaredBase: false,
+      );
+      final anchoredLink = target('שו"ת מהרי"ק', 'LINKER', anchorStart: 3178);
+      final other = target('כתובות', 'RELATED');
+      expect(
+        groupParagraphLinks([base, unknownSource, anchoredLink, other]),
+        [
+          [base],
+          [anchoredLink],
+          [unknownSource, other],
+        ],
+      );
+    });
+
+    test('SOURCE בלי הצהרת בסיס נשאר בקבוצת הבסיס', () {
+      expect(
+        titles([
+          target('ויקרא', 'source'),
+          target('תהלים', 'Source', declaredBase: null),
+        ]),
+        [
+          ['ויקרא', 'תהלים'],
+          <String>[],
+          <String>[],
+        ],
+      );
+    });
+
+    test('LINKER נחשב הפניה בטקסט רק עם עוגן בצד הפסקה המוצגת', () {
+      expect(
+        titles([
+          target('עוגן אפס', 'linker', anchorStart: 0),
+          target(
+            'טווחים',
+            'LINKER',
+            anchorSpans: const [
+              LinkAnchorSpan(start: 4, end: 9),
+            ],
+          ),
+          target('עוגן מקושר', 'LINKER', linkedAnchorStart: 7),
+          target('ללא עוגן', 'LINKER'),
+          target('הפניה מעוגנת', 'REFERENCE', anchorStart: 3),
+        ]),
+        [
+          <String>[],
+          ['עוגן אפס', 'טווחים'],
+          ['עוגן מקושר', 'ללא עוגן', 'הפניה מעוגנת'],
+        ],
+      );
+    });
+
+    test('מפריד רק בין קבוצות שאינן ריקות, והפתיחה נשמרת לכל פריט', () {
+      final base = target('טור', 'SOURCE', declaredBase: true);
+      final other = target('כתובות', 'RELATED');
+      final opened = <Link>[];
+      final entries = buildParagraphLinksMenuChildren(
+        links: [other, base],
+        isLoading: false,
+        removeNikud: false,
+        removePunctuation: false,
+        maxFontSize: 18,
+        openPaneEntry: const AppContextMenuEntry(label: 'פתח'),
+        onOpenLink: opened.add,
+      );
+
+      expect(
+        [for (final e in entries) e.isDivider],
+        [
+          false,
+          true,
+          false,
+          true,
+          false,
+        ],
+      );
+      entries[2].onTap!();
+      entries[4].onTap!();
+      expect(opened, [base, other]);
+    });
   });
 
   group('hasParagraphLinksMenuItems', () {

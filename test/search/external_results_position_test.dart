@@ -167,7 +167,10 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('היברובוקס'), findsNothing);
-      expect(find.byType(SizedBox), findsWidgets); // shrink בלבד
+      expect(
+        tester.getSize(find.byType(ExternalResultsPositionControl)),
+        Size.zero,
+      );
     });
 
     testWidgets('עם ספק פעיל מוצג בורר בשם המקור, ובחירה מעדכנת את ההגדרה', (

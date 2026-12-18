@@ -152,8 +152,14 @@ class Bookmark {
   /// את כל מה שאחריה, ואז מחיקה לפי אינדקס מוחקת את הסימנייה הלא נכונה.
   /// ההרכב כאן הוא בדיוק מה ש-`addBookmark` מונע כפילות עליו — זיהוי הספר,
   /// המיקום וסוג היעד — ולכן שתי סימניות אינן יכולות לחלוק אותו.
-  String get bookmarkIdentity =>
-      '${bookIdentity(book)}|$index|${targetKind.name}';
+  String get bookmarkIdentity {
+    final hint = readingAnchor?.viewHint;
+    final base =
+        '${bookIdentity(book)}|$index|${targetKind.name}'
+        '${hint == null ? '' : '|view:$hint'}';
+    final id = workspaceId;
+    return id == null || id.isEmpty ? base : '$base@ws:$id';
+  }
 
   // searchConfiguration נשמר בלי ה-facets: השחזור לוקח אותם מהשדות הייעודיים,
   // ועם אלפי ספרים אישיים שני עותקים נוספים משלשים כל רשומת חיפוש (#3380).

@@ -95,7 +95,6 @@ void main() {
             for (final control in [
               find.byType(OrderOfResults),
               find.byType(GroupingOfResults),
-              find.byKey(const ValueKey('personal-notes-search-toggle')),
             ]) {
               expect(control.hitTestable(), findsOneWidget);
               expect(

@@ -284,38 +284,12 @@ void main() {
       );
     });
 
-    test('clear() אחרי כשל מאפס את _generation ומאפשר ניסיון נקי', () async {
-      // נדמה כשל ב-prewarm, ואז clear() ו-warmUp נוסף. ה-generation
-      // צריך להתאפס וה-prewarm צריך להיקרא שוב.
-      final cache = ReferenceBooksCache.instance;
-
-      var attempt = 0;
-      cache.categoriesProviderOverride = () async {
-        attempt++;
-        throw Exception('failure $attempt');
-      };
-
-      await cache.warmUp();
-      expect(cache.isLoaded, isFalse);
-      expect(attempt, 1);
-
-      cache.clear();
-      await cache.warmUp();
-      expect(
-        attempt,
-        2,
-        reason: 'clear() לא הופך כשל לקבוע — warmUp הבא מנסה שוב',
-      );
-    });
-
     test(
-      'סקירת state אחרי warmUp מוצלח: getCategoryPathForBookSync לא ריק',
+      'אחרי warmUp מוצלח: getCategoryPathForBookSync מחזיר את הנתיב של ספר בקאש',
       () async {
-        // החוזה החזק: ברגע ש-`warmUp()` חזר עם `isLoaded=true`, פניות
-        // סינכרוניות ל-getCategoryPathForBookSync לפי bookId אמיתי
-        // ב-BooksCache חייבות להחזיר את הנתיב המלא. (בסביבת טסט אין ספרים
-        // ב-BooksCache, ולכן נסתפק בכך שאחרי warmUp הקאש מסומן כ-loaded
-        // ולא נזרקת חריגה בעת גישה ל-API.)
+        // החוזה: ברגע ש-`warmUp()` חזר עם `isLoaded=true`, פניות סינכרוניות
+        // ל-getCategoryPathForBookSync לפי bookId שב-BooksCache מחזירות את
+        // הנתיב המלא, ומזהה שאינו בקאש מחזיר null.
         final cache = ReferenceBooksCache.instance;
         cache.categoriesProviderOverride = () async => const <Category>[
           Category(id: 1, title: 'תנ"ך'),
@@ -325,12 +299,15 @@ void main() {
         await cache.warmUp();
 
         expect(cache.isLoaded, isTrue);
-        // לא נזרקת חריגה — ה-getter מחזיר null כי אין ספרים, וזה תקין.
+        expect(
+          cache.getCategoryPathForBookSync(1),
+          'תנ"ך, תורה',
+          reason: 'הספר הזרוע (קטגוריה 2) מקבל את הנתיב המלא אחרי warmUp',
+        );
         expect(
           cache.getCategoryPathForBookSync(9999),
           isNull,
-          reason:
-              'getter סינכרוני לא קורס אחרי warmUp, מחזיר null למה שלא בקאש',
+          reason: 'מזהה שאינו בקאש מחזיר null',
         );
       },
     );

@@ -46,6 +46,12 @@ class SearchState {
   /// עלולות להיות חלקיות. מתאפס בתחילת כל חיפוש חדש.
   final bool resultsTruncated;
 
+  /// `true` כשהחיפוש רץ זמן רב בלי שהתקבלה אף תוצאה; ה-UI מציע אז לעצור אותו.
+  final bool isSlowSearch;
+
+  /// `true` כשהמשתמש עצר את החיפוש הנוכחי, כדי שלא יוצג כ"אין תוצאות".
+  final bool searchStopped;
+
   const SearchState({
     this.results = const [],
     this.isLoading = false,
@@ -61,6 +67,8 @@ class SearchState {
     this.configuration = const SearchConfiguration(),
     this.errorMessage,
     this.resultsTruncated = false,
+    this.isSlowSearch = false,
+    this.searchStopped = false,
   });
 
   SearchState copyWith({
@@ -78,6 +86,8 @@ class SearchState {
     SearchConfiguration? configuration,
     Object? errorMessage = _unset,
     bool? resultsTruncated,
+    bool? isSlowSearch,
+    bool? searchStopped,
   }) {
     return SearchState(
       results: results ?? this.results,
@@ -100,6 +110,8 @@ class SearchState {
           ? this.errorMessage
           : errorMessage as String?,
       resultsTruncated: resultsTruncated ?? this.resultsTruncated,
+      isSlowSearch: isSlowSearch ?? this.isSlowSearch,
+      searchStopped: searchStopped ?? this.searchStopped,
     );
   }
 

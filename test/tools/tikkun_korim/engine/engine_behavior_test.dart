@@ -171,17 +171,6 @@ void main() {
     });
   });
 
-  test('אף שורה מיושרת אינה נותרת ריקה למחצה', () {
-    for (final line in torah.allLines) {
-      if (line.layout != LineLayout.regular || line.words.length < 2) continue;
-      final gap =
-          (_widths.lineWidthEm - _lineWidthEm(line, _widths)) /
-          (line.words.length - 1);
-      // ignore: avoid_print
-      if (gap > 1.5) print('GAP ${gap.toStringAsFixed(2)}');
-    }
-  });
-
   test('אף שורה רגילה אינה חורגת מרוחב השורה', () {
     for (final line in torah.allLines) {
       if (line.layout.isSpecial || line.layout == LineLayout.empty) continue;

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
@@ -160,9 +162,11 @@ void main() {
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
         hasUserActivation: (pluginId, instanceId) async => userActivated,
         textBookRepository: repository,
         printBookRange: context != null
@@ -225,10 +229,9 @@ void main() {
     final printingAdapter = buildAdapter(context: context);
     Future<String> read() async =>
         (await printingAdapter.execute('library', 'getBookContent', {
-              'bookId': book.title,
-              'rawDivineNames': true,
-            }))
-            as String;
+          'bookId': book.title,
+          'rawDivineNames': true,
+        })) as String;
     final reading = Completer<void>();
     final printing = Completer<void>();
 
@@ -526,6 +529,86 @@ void main() {
       repository.pending!.complete(['רש"י']);
       expect(await response, {'printed': true});
       expect(selected, ['רש"י']);
+    },
+  );
+  test(
+    'view "fixed" prints the open fixed page view and no text screen',
+    () async {
+      final book = TextBook(title: 'תהילים');
+      installLibrary([book]);
+      final tab = TextBookTab(book: book, index: 0);
+      tabsBloc.current = TabsState(tabs: [tab], currentTabIndex: 0);
+      Future<void> call() => adapter.execute('reader', 'printRange', {
+        'bookId': 'תהילים',
+        'startIndex': 3,
+        'endIndex': 9,
+        'view': 'fixed',
+      });
+
+      await expectLater(call(), _codedError('error.unsupported'));
+      final commands = DafReaderCommands()..register(tab);
+      addTearDown(commands.dispose);
+      final printed = <(DafPrintKind, (int, int?)?)>[];
+      Future<bool> print(DafPrintKind kind, [(int, int?)? lines]) async {
+        if (lines!.$1 >= 100) throw RangeError.range(lines.$1, 0, 99);
+        printed.add((kind, lines));
+        return true;
+      }
+
+      commands
+        ..attach(print)
+        ..attachViewport(
+          zoomIn: () {},
+          zoomOut: () {},
+          fitWidth: () {},
+          fitHeight: () {},
+          setLayout: (_) {},
+        );
+      expect(
+        await adapter.execute('reader', 'printRange', {
+          'bookId': 'תהילים',
+          'startIndex': 3,
+          'endIndex': 9,
+          'view': 'fixed',
+        }),
+        {'printed': true},
+      );
+      expect(
+        await adapter.execute('reader', 'printRange', {
+          'bookId': 'תהילים',
+          'startIndex': 3,
+          'view': 'fixed',
+        }),
+        {'printed': true},
+      );
+      expect(printed, [
+        (DafPrintKind.range, (3, 9)),
+        (DafPrintKind.range, (3, null)),
+      ]);
+      expect(shown, isEmpty);
+      for (final args in [
+        {'startIndex': 100},
+        {'startIndex': 3, 'commentators': <String>[]},
+      ]) {
+        await expectLater(
+          adapter.execute('reader', 'printRange', {
+            'bookId': 'תהילים',
+            'view': 'fixed',
+            ...args,
+          }),
+          _codedError('error.invalid_params'),
+        );
+      }
+      expect(printed, hasLength(2));
+      await expectLater(
+        adapter.execute('reader', 'printRange', {
+          'bookId': 'תהילים',
+          'startIndex': 3,
+          'view': 'page',
+        }),
+        _codedError('error.invalid_params'),
+      );
+      await tab.bloc.close();
     },
   );
 }

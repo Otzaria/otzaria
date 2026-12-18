@@ -779,9 +779,9 @@ class _TextWidthSlider extends StatefulWidget {
 
 class _TextWidthSliderState extends State<_TextWidthSlider> {
   // תצוגה בס"מ משוערים לפי 96 DPI; נשמר בפיקסלים לוגיים.
-  static const double _pxPerCm = 96 / 2.54;
-  static const int _minCm = 10;
-  static const int _maxCm = 40;
+  static const double _pxPerCm = SettingsRepository.textColumnPxPerCm;
+  static const int _minCm = SettingsRepository.textColumnMinCm;
+  static const int _maxCm = SettingsRepository.textColumnMaxCm;
   static const int _fullStop = _maxCm + 1;
 
   int? _draggedStop;

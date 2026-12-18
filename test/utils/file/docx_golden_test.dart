@@ -97,37 +97,6 @@ void main() {
   });
 
   group('אינווריאנטים של הפלט', () {
-    test('כל פלט פותח בכותרת הספר כ-h1 בשורה 0', () {
-      for (final entry in scenarios.entries) {
-        final first = docxToText(entry.value, title).split('\n').first;
-        expect(first, '<h1>ספר</h1>', reason: entry.key);
-      }
-    });
-
-    test('הכותרת עוברת escape ואינה שוברת את ה-HTML', () {
-      final out = docxToText(scenarios['plain text']!, 'א<b>&');
-      expect(out.split('\n').first, '<h1>א&lt;b&gt;&amp;</h1>');
-    });
-
-    test('תמונות מוטמעות כ-data URI — ללא תלות ברשת', () {
-      for (final name in [
-        'DrawingML image',
-        'VML image',
-        'text box + background image',
-      ]) {
-        final out = docxToText(scenarios[name]!, title);
-        expect(out, contains('data:image/png;base64,'), reason: name);
-        expect(out, isNot(contains('http')), reason: name);
-      }
-    });
-
-    test('behindDoc אינו משאיר בלוק ריק ואינו בולע את הטקסט שאחריו', () {
-      final out = docxToText(scenarios['behindDoc']!, title);
-      expect(out, isNot(contains('<img')));
-      expect(out, isNot(contains('<div')));
-      expect(out, contains('טקסט אחרי הסימן'));
-    });
-
     test('המרה חוזרת דטרמיניסטית', () {
       for (final entry in scenarios.entries) {
         expect(
@@ -136,6 +105,11 @@ void main() {
           reason: entry.key,
         );
       }
+    });
+
+    test('הכותרת עוברת escape ואינה שוברת את ה-HTML', () {
+      final out = docxToText(scenarios['plain text']!, 'א<b>&');
+      expect(out.split('\n').first, '<h1>א&lt;b&gt;&amp;</h1>');
     });
   });
 

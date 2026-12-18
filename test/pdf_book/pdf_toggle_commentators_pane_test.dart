@@ -31,7 +31,6 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
-import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/user_content_import/models/user_import_models.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
@@ -212,82 +211,43 @@ void main() {
     expect(shownTab(tester), 1);
   });
 
-  testWidgets('בחירה בלעדית מתפריט ה־PDF מרחיבה מפרש מכווץ', (
+  testWidgets('תפריט המפרשים ב־PDF אינו מציע "הצג רק מפרש אחד" (#6964)', (
     tester,
   ) async {
     AppPaths.debugOverrideDataRootPath(directory.path);
     addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
-    final (:tab, :bloc) = await pumpScreen(tester);
-    final links = [
-      for (final title in ['מפרש א', 'מפרש ב'])
-        Link(
-          heRef: title,
-          index1: 1,
-          path2: '$title.txt',
-          index2: 1,
-          connectionType: 'COMMENTARY',
-        ),
-    ];
+    final (:tab, bloc: _) = await pumpScreen(tester);
     tab
       ..currentTextLineNumber = 1
       ..currentTextLineNumberEnd = 1
-      ..links = links
-      ..activeCommentators = {'מפרש א', 'מפרש ב'};
-    tab.toggleCommentatorsPaneNotifier.value++;
+      ..links = [
+        for (final title in ['מפרש א', 'מפרש ב'])
+          Link(
+            heRef: title,
+            index1: 1,
+            path2: '$title.txt',
+            index2: 1,
+            connectionType: 'COMMENTARY',
+          ),
+      ];
     await settle(tester);
-    final panel = find.byType(PdfCommentaryPanel);
-    final target = find.byKey(ValueKey('l:${commentaryLinkKey(links.last)}'));
-    expect(target, findsOneWidget);
-    tester.state<PdfCommentaryPanelState>(panel).toggleAllExpanded();
-    await settle(tester);
-    expect(find.byKey(const ValueKey('h:מפרש ב')), findsOneWidget);
-    expect(target, findsNothing);
-
-    tab.toggleCommentatorsPaneNotifier.value++;
-    await settle(tester);
-    expect(paneOpen(bloc), isFalse);
     final viewer = find.byType(PdfViewer);
     final menu = find.descendant(
       of: viewer,
       matching: find.byType(AppContextMenuRegion),
     );
-    void selectOnly() {
-      final entries = tester
-          .widget<AppContextMenuRegion>(menu)
-          .menuBuilder(
-            tester.element(menu),
-            tester.getCenter(viewer),
-          );
-      final commentators = entries.singleWhere(
-        (entry) => entry.label == 'מפרשים',
-      );
-      final entry = commentators.children!
-          .expand((entry) => entry.children ?? const <AppContextMenuEntry>[])
-          .singleWhere(
-            (entry) =>
-                entry.key == const ValueKey('select-only-commentator:מפרש ב'),
-          );
-      entry.onTap!();
-    }
+    final entries = tester
+        .widget<AppContextMenuRegion>(menu)
+        .menuBuilder(tester.element(menu), tester.getCenter(viewer));
+    final labels = entries
+        .singleWhere((entry) => entry.label == 'מפרשים')
+        .childrenBuilder!()
+        .where((entry) => !entry.isDivider)
+        .map((entry) => entry.label)
+        .toList();
 
-    selectOnly();
-    await settle(tester);
-    final saved = await tester.runAsync(
-      () => PdfBookPerBookSettings.load(tab.book),
-    );
-
-    expect(paneOpen(bloc), isTrue);
-    expect(tab.activeCommentators, {'מפרש ב'});
-    expect(saved?.activeCommentators, ['מפרש ב']);
-    expect(target, findsOneWidget);
-    expect(find.byKey(const ValueKey('h:מפרש א')), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('h:מפרש ב')));
-    await settle(tester);
-    expect(target, findsNothing);
-    selectOnly();
-    await settle(tester);
-    expect(target, findsOneWidget);
+    expect(labels, containsAll(['מפרש א', 'מפרש ב']));
+    expect(labels, isNot(contains('הצג רק מפרש אחד (נשמר לספר)')));
   });
 
   for (final (name, hidden, delayDocument) in [
@@ -338,6 +298,12 @@ void main() {
           fileType: 'txt',
         );
         final repository = await userBooks.repository;
+        final raw = await repository.database.database;
+        raw.execute('PRAGMA foreign_keys = OFF');
+        raw.execute(
+          'INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, ?)',
+          [commentator.title],
+        );
         await UserContentRepository(repository.database).upsertUserLink(
           UserLinkRecord(
             sourceTitle: SeforimFixtureIds.bereshitTitle,

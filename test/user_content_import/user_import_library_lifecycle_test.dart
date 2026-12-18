@@ -43,6 +43,11 @@ void main() {
 
   test('close ממתין לפענוח ולכתיבה של הייבוא הפעיל', () async {
     final db = (await holder.repository).database;
+    (await db.database)
+      ..execute('PRAGMA foreign_keys = OFF')
+      ..execute(
+        "INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, 'מפרש')",
+      );
     final resolving = Completer<void>();
     final finish = Completer<int?>();
     final library = UserImportLibrary(

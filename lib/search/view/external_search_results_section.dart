@@ -83,6 +83,7 @@ class ExternalSearchResultsSection extends StatefulWidget {
 /// אינו מתקפל — הוא מזוהה במורד הדרך כבחירה של ספר בודד.
 @visibleForTesting
 String externalFilterCategoryOf(String facet) {
+  if (facet == FacetHelper.personalNotesFacet) return facet;
   final segments = facet
       .split('/')
       .where((segment) => segment.isNotEmpty)

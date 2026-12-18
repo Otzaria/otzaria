@@ -413,6 +413,7 @@ class _OutlineViewState extends State<OutlineView>
     final delegate = NavPanelSearchDelegate(
       controller: searchController,
       hintText: 'חיפוש סימניה...',
+      icon: OtzariaIcons.search_in_bookmarks_24_regular,
       focusNode: widget.focusNode,
       onChanged: (value) => setState(() {}),
       onSubmitted: (_) => widget.focusNode.requestFocus(),

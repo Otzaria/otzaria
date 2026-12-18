@@ -19,6 +19,7 @@ import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
 import 'package:otzaria/plugins/services/plugin_crash_guard.dart';
@@ -31,6 +32,7 @@ import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
 import 'package:otzaria/plugins/view/plugin_tab_page.dart';
+import 'package:otzaria/plugins/view/plugin_runtime_permission_prompt.dart';
 import 'package:otzaria/plugins/view/plugin_webview_host.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -335,6 +337,12 @@ class _FakeController extends PlatformInAppWebViewController {
   Future<void> reload() async {
     reloads++;
   }
+
+  @override
+  Future<void> resume() async {}
+
+  @override
+  Future<void> pause() async {}
 }
 
 class _FakeWebView extends PlatformInAppWebViewWidget {
@@ -474,8 +482,9 @@ Future<({Future<void> done})> _startBoot(
 
 Future<void> _runBoot(
   WidgetTester tester,
-  Future<void> Function(_FakePlatform platform) body,
-) async {
+  Future<void> Function(_FakePlatform platform) body, {
+  InstalledPlugin? plugin,
+}) async {
   final root = (await tester.runAsync(
     () => Directory.systemTemp.createTemp('plugin_boot_generation_'),
   ))!;
@@ -493,7 +502,7 @@ Future<void> _runBoot(
     });
     final io = _EntryFileSpy('/install/')
       ..entrypointResults.add(Future.value(true));
-    await _run(tester, io, body, plugin: _developmentPlugin());
+    await _run(tester, io, body, plugin: plugin ?? _developmentPlugin());
   } finally {
     await tester.runAsync(() async {
       await database.close();
@@ -515,6 +524,70 @@ Future<void> _reload() =>
 
 void main() {
   setUp(() => Settings.init(cacheProvider: MemorySettingsCache()));
+
+  testWidgets('אישור אחרי הסתרת טאב התוסף אינו מעניק הרשאה', (tester) async {
+    const permission = pluginClipboardReadPermission;
+    final developmentPlugin = _developmentPlugin();
+    final plugin = developmentPlugin.copyWith(
+      manifest: PluginManifest.fromJson({
+        ...developmentPlugin.manifest.toJson(),
+        'permissions': [permission],
+      }),
+    );
+    final key = (pluginId: plugin.pluginId, instanceId: 'tab-1');
+    final dispatcher = PluginRuntimeDispatcher.instance;
+    final database = PluginSystemDatabase.instance;
+
+    await _runBoot(tester, (platform) async {
+      await database.insertOrUpdatePluginWithPermissions(plugin, {
+        permission: false,
+      });
+      final view = platform.views.last;
+      final controller = InAppWebViewController.fromPlatform(
+        platform: platform.controller,
+      );
+      view.onWebViewCreated!(controller);
+      dispatcher.setVisiblePluginInstances({key});
+      final host =
+          tester.state(find.byType(PluginTabPage)) as PluginWebViewHost;
+      expect(host.webViewController, same(controller));
+      expect(canAskPluginRuntimePermission(host.context), isTrue);
+      expect(await database.getPermission(plugin.pluginId, permission), isNull);
+      expect(dispatcher.isInstanceShown(key), isTrue);
+
+      late Future<PermissionResponse?> response;
+      await tester.runAsync(() async {
+        // השער כותב את דחיית הבקשה ל-SQLite ב-isolate.
+        response = Future.value(
+          view.onPermissionRequest!(
+            InAppWebViewController.fromPlatform(platform: platform.controller),
+            PermissionRequest(
+              origin: view.initialUrlRequest!.url!,
+              resources: [PermissionResourceType.CLIPBOARD_READ],
+            ),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('התוסף Test Plugin מבקש הרשאה'), findsOneWidget);
+
+      dispatcher.setVisiblePluginInstances(const {});
+      expect(tester.state(find.byType(PluginTabPage)).mounted, isTrue);
+      await tester.tap(find.text('אשר'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.runAsync(() async {
+        expect((await response)?.action, PermissionResponseAction.DENY);
+        expect(
+          await database.getPermission(plugin.pluginId, permission),
+          isNull,
+        );
+      });
+    }, plugin: plugin);
+  });
 
   testWidgets(
     'foreground applies log-only changes across creation and stops listening on disposal',
@@ -737,6 +810,52 @@ void main() {
     });
   });
 
+  testWidgets('קובץ כניסה חסר בתוסף מותקן מציג הודעה ונרשם ללוג (#7339)', (
+    tester,
+  ) async {
+    final printed = <String>[];
+    final previousPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+    try {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(false));
+      await _run(tester, io, (_) async {
+        expect(find.byType(InAppWebView), findsNothing);
+        expect(find.text('קובץ הפתיחה של התוסף חסר'), findsOneWidget);
+      });
+    } finally {
+      debugPrint = previousPrint;
+    }
+    expect(
+      printed.where((m) => m.contains('Plugin entrypoint missing')),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('בדיקת קובץ כניסה שהושלמה אחרי סגירת טאב אינה נרשמת', (
+    tester,
+  ) async {
+    final printed = <String>[];
+    final previousPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+    addTearDown(() => debugPrint = previousPrint);
+
+    final entrypoint = Completer<bool>();
+    final io = _EntryFileSpy('/install/')
+      ..entrypointResults.add(entrypoint.future);
+    await _run(tester, io, (_) async {
+      expect(io.existsCalls, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      entrypoint.complete(false);
+      await tester.pump();
+    });
+
+    expect(
+      printed.where((m) => m.contains('Plugin entrypoint missing')),
+      isEmpty,
+    );
+  });
+
   for (final scoped in [true, false]) {
     testWidgets('קישור מסדים דורש חלון מקור וניסיון WebView תקף ($scoped)', (
       tester,
@@ -885,20 +1004,6 @@ void main() {
       initial.complete(false);
       await tester.pump();
       expect(find.text('התוסף מוכן'), findsOneWidget);
-    }, plugin: _developmentPlugin());
-  });
-
-  testWidgets('ריענון מציג שגיאה אם קובץ הכניסה עדיין חסר', (tester) async {
-    final io = _EntryFileSpy('/install/')
-      ..entrypointResults.addAll([Future.value(false), Future.value(false)]);
-    await _run(tester, io, (_) async {
-      await _reload();
-      await tester.pump();
-      expect(
-        find.textContaining('קובץ נקודת הכניסה חסר בתיקייה'),
-        findsOneWidget,
-      );
-      expect(find.byType(InAppWebView), findsNothing);
     }, plugin: _developmentPlugin());
   });
 

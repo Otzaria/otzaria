@@ -3,12 +3,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/models/plugin_api_catalog.dart';
+import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_network_permission_mode.dart';
+import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 
 import '../../tool/plugins/plugin_spec_generator.dart';
 
-/// `docs/plugin-sdk/spec.json` הוא המפרט שכלי הוולידציה החיצוניים (אתר החנות
-/// ו-otzaria-plugin-validator) צורכים. הבדיקה מריצה את המחולל ומשווה לדיסק,
-/// כך ש-API חדש בקוד בלי הרצת המחולל מפיל את הבנייה במקום לסחוף בשקט.
+/// שינוי API בלי חידוש המפרט חייב להכשיל את הבנייה, לפני שצרכניו מסתנכרנים.
 void main() {
   final root = Directory.current;
   final specFile = File('${root.path}/$specRelativePath');
@@ -59,6 +60,15 @@ void main() {
       );
     });
 
+    test('סף הפרדת הרשאות הרשת שווה לקבוע שמשמש בזמן ריצה', () {
+      final spec =
+          jsonDecode(specFile.readAsStringSync()) as Map<String, dynamic>;
+      expect(
+        (spec['versions'] as Map)['strictNetworkPermissions'],
+        pluginStrictNetworkPermissionsVersion,
+      );
+    });
+
     test('קיים ומכיל את כל השדות שהצרכנים מסתמכים עליהם', () {
       expect(specFile.existsSync(), isTrue);
       final spec =
@@ -69,6 +79,7 @@ void main() {
         'permissions',
         'baselinePermissions',
         'legacyPermissionAliases',
+        'permissionMinVersions',
         'apiMethods',
         'undocumentedApiMethods',
         'methodPermissions',
@@ -76,6 +87,7 @@ void main() {
         'events',
         'settings',
         'manifest',
+        'whenConditions',
         'versions',
         'designRules',
       ]) {
@@ -84,6 +96,54 @@ void main() {
 
       expect((spec['manifest'] as Map)['stability'], contains('stable'));
       expect((spec['versions'] as Map)['whenCondition'], isA<String>());
+    });
+
+    test('סכימת when תואמת למגבלות ולאופרטורים שמתקבלים בזמן ריצה', () {
+      final spec =
+          jsonDecode(specFile.readAsStringSync()) as Map<String, dynamic>;
+      final conditions = spec['whenConditions'] as Map;
+      expect(
+        conditions['kinds'],
+        unorderedEquals(
+          PluginWhenConditionKind.values.map((kind) => kind.name),
+        ),
+      );
+      expect(
+        conditions['leafOperators'],
+        unorderedEquals(PluginWhenLeafOperator.values.map((op) => op.name)),
+      );
+      expect(conditions['maxDepth'], PluginWhenCondition.maxDepth);
+      expect(conditions['maxLeaves'], PluginWhenCondition.maxLeaves);
+      expect(conditions['maxKeyLength'], PluginWhenCondition.maxKeyLength);
+      expect(
+        conditions['maxContainsLength'],
+        PluginWhenCondition.maxContainsLength,
+      );
+      for (final op in PluginWhenLeafOperator.values) {
+        final Object value = switch (op) {
+          PluginWhenLeafOperator.exists => true,
+          PluginWhenLeafOperator.greaterThan => 1,
+          _ => 'sample',
+        };
+        final condition = PluginWhenCondition.fromJson({
+          'setting': {'key': 'sample', op.name: value},
+        });
+        expect(condition.operator, op);
+      }
+    });
+
+    test('תבנית אייקון לשונית הכלים תואמת ל-RegExp של המניפסט', () {
+      final spec =
+          jsonDecode(specFile.readAsStringSync()) as Map<String, dynamic>;
+      final pattern = PluginManifest.toolTabIconNamePattern;
+      expect(
+        (spec['manifest'] as Map)['toolTabIconNamePattern'],
+        pattern.pattern,
+      );
+      expect(pattern.isCaseSensitive, isTrue);
+      expect(pattern.isMultiLine, isFalse);
+      expect(pattern.isUnicode, isFalse);
+      expect(pattern.isDotAll, isFalse);
     });
 
     // מקור פגום שנותר בר-שחזור (למשל `}` מוקדם) מקצר רשימה בשקט. `isNotEmpty`
@@ -246,6 +306,14 @@ void main() {
           .cast<String, dynamic>();
       final methodMinVersions = (spec['methodMinVersions'] as Map)
           .cast<String, dynamic>();
+      final permissionMinVersions = (spec['permissionMinVersions'] as Map)
+          .cast<String, dynamic>();
+
+      expect(permissionMinVersions, containsPair('fs.folder_access', '0.9.97'));
+      expect(
+        permissionMinVersions.keys.where((p) => !permissions.contains(p)),
+        isEmpty,
+      );
 
       expect(
         methodPermissions.keys.where((m) => !known.contains(m)),

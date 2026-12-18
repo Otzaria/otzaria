@@ -209,6 +209,7 @@ class _ItemsListViewState extends State<ItemsListView> {
   }
 
   Widget _buildItemRow(BuildContext context, dynamic item, int originalIndex) {
+    final onDelete = widget.onDelete;
     final subtitle = widget.subtitleBuilder?.call(item);
     final subtitleTooltip = widget.subtitleTooltipBuilder?.call(item);
     final titleSpan = widget.titleSpanBuilder?.call(item);
@@ -257,7 +258,7 @@ class _ItemsListViewState extends State<ItemsListView> {
             AppIconButton(
               icon: const Icon(FluentIcons.delete_24_regular),
               tooltip: context.settingsText('מחק'),
-              onPressed: () => widget.onDelete(context, originalIndex),
+              onPressed: () => onDelete(context, originalIndex),
             ),
           ],
         ),
@@ -280,7 +281,7 @@ class _ItemsListViewState extends State<ItemsListView> {
           label: context.settingsText('מחק'),
           icon: FluentIcons.delete_24_regular,
           isDestructive: true,
-          onTap: () => widget.onDelete(menuContext, originalIndex),
+          onTap: () => onDelete(menuContext, originalIndex),
         ),
       ],
       child: content,

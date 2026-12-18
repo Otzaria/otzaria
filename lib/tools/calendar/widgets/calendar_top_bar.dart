@@ -17,6 +17,7 @@ import 'dart:math' as math;
 
 import 'package:otzaria/settings/l10n/chrome_directionality.dart';
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/theme/app_input_tokens.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -496,10 +497,7 @@ class _CalendarTopBarState extends State<CalendarTopBar>
     };
   }
 
-  Widget _buildInlineSearchField(
-    BuildContext context, {
-    required double width,
-  }) {
+  Widget _buildInlineSearchField(BuildContext context) {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape):
@@ -517,23 +515,22 @@ class _CalendarTopBarState extends State<CalendarTopBar>
           }
           return KeyEventResult.ignored;
         },
-        child: SizedBox(
+        child: AppTopBarField(
           key: _jumpSearchBarKey,
-          width: width,
-          child: AppTopBarField(
-            child: OtzariaSearchField(
-              controller: _jumpDateController,
-              focusNode: _jumpDateFocusNode,
-              autofocus: true,
-              slim: AppDensity.of(context).isCompact,
-              hintText: _buildCurrentDateHint(),
-              onChanged: _handleJumpDateChanged,
-              onSubmitted: (_) => _submitJumpDateSearch(),
-              onClear: () {
-                _handleJumpDateChanged('');
-                _jumpDateFocusNode.requestFocus();
-              },
-            ),
+          child: OtzariaSearchField(
+            controller: _jumpDateController,
+            focusNode: _jumpDateFocusNode,
+            autofocus: true,
+            // צר תמיד: השדה יושב בשורה אחת עם הכפתורים, ושדה גבוה מהם היה
+            // מכווץ את כל השורה בסרגל.
+            slim: true,
+            hintText: _buildCurrentDateHint(),
+            onChanged: _handleJumpDateChanged,
+            onSubmitted: (_) => _submitJumpDateSearch(),
+            onClear: () {
+              _handleJumpDateChanged('');
+              _jumpDateFocusNode.requestFocus();
+            },
           ),
         ),
       ),
@@ -731,32 +728,57 @@ class _CalendarTopBarState extends State<CalendarTopBar>
           final dateNavGap = state.calendarView == CalendarView.week
               ? _kWeekDateNavGap
               : _kMonthDateNavGap;
-          // ── אזור התאריך/חיפוש — todayBtn ו-jumpBtn תמיד צמודים לתאריך ──────
+          // ── אזור התאריך — todayBtn ו-jumpBtn תמיד צמודים לתאריך ─────────────
           // סדר (RTL): todayBtn | jumpBtn | ← prevBtn  תאריך  nextBtn →
-          final dateNavGroup = widget.isJumpToDateSearchOpen
-              ? _buildInlineSearchField(
-                  context,
-                  width: dateAreaWidth + (dateNavGap * 2) + 64,
-                )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
+          final dateSlot = Padding(
+            padding: EdgeInsets.symmetric(horizontal: dateNavGap),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: dateAreaWidth),
+              child: IntrinsicWidth(
+                child: Center(child: _buildDateText(context)),
+              ),
+            ),
+          );
+          final dateNavGroup = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              todayBtn,
+              const SizedBox(width: 4),
+              jumpBtn,
+              const SizedBox(width: 4),
+              prevBtn,
+              // בחיפוש רק התאריך מתחלף בשדה, באותו רוחב, והכפתורים נשארים
+              // במקומם (#7559).
+              if (widget.isJumpToDateSearchOpen)
+                Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
                   children: [
-                    todayBtn,
-                    const SizedBox(width: 4),
-                    jumpBtn,
-                    const SizedBox(width: 4),
-                    prevBtn,
-                    SizedBox(width: dateNavGap),
+                    // בגובה השדה, כדי שכל השדה יקבל לחיצות.
                     ConstrainedBox(
-                      constraints: BoxConstraints(minWidth: dateAreaWidth),
-                      child: IntrinsicWidth(
-                        child: Center(child: _buildDateText(context)),
+                      constraints: const BoxConstraints(
+                        minHeight: AppInputTokens.compactHeight,
+                      ),
+                      child: Visibility(
+                        visible: false,
+                        maintainState: true,
+                        maintainAnimation: true,
+                        maintainSize: true,
+                        child: dateSlot,
                       ),
                     ),
-                    SizedBox(width: dateNavGap),
-                    nextBtn,
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      child: _buildInlineSearchField(context),
+                    ),
                   ],
-                );
+                )
+              else
+                dateSlot,
+              nextBtn,
+            ],
+          );
 
           return LayoutBuilder(
             builder: (context, constraints) {

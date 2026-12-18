@@ -50,10 +50,8 @@ final String fieldBegin = String.fromCharCode(0x13);
 final String fieldSeparator = String.fromCharCode(0x14);
 final String fieldEnd = String.fromCharCode(0x15);
 
-/// שכבת המאפיינים והערות השוליים אומתו מול שישה מסמכי Word אמיתיים בעברית
-/// (ראו `docs/legacy_word_doc_research.md`). הבדיקות כאן מקבעות את החוזה
-/// שנגזר מהם: בלי השכבה הזו הפלט היה טקסט חשוף — בלי כותרות, בלי תוכן
-/// עניינים, בלי עיצוב ובלי הערות.
+/// בודק שמאפייני הפסקאות והערות השוליים נשמרים גם בפלט העברי,
+/// כולל כותרות, תוכן עניינים ועיצוב.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

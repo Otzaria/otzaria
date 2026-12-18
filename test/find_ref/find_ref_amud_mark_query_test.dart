@@ -80,7 +80,9 @@ void main() {
     ];
   }
 
-  FindRefRepository buildRepo() => FindRefRepository(
+  FindRefRepository buildRepo({
+    List<ReferenceBookHit> Function(String query, {int limit})? search,
+  }) => FindRefRepository(
     resolveLineRefs: (bookIds, key) async => {
       if (bookIds.contains(tehillim))
         if (key == 'פט מג')
@@ -88,12 +90,14 @@ void main() {
         else if (key == 'ט ג')
           tehillim: (lineIndex: 100, lineId: 100, heRef: 'תהלים, ט, ג'),
       if (bookIds.contains(mishnah) && key == 'ב ג')
-        mishnah: (lineIndex: 10, lineId: 10, heRef: 'משנה ברכות, ב, ג'),
+        mishnah: (lineIndex: 10, lineId: 10, heRef: 'משנה ברכות, ב, ג')
+      else if (bookIds.contains(mishnah) && key == 'ב א')
+        mishnah: (lineIndex: 8, lineId: 8, heRef: 'משנה ברכות, ב, א'),
     },
     dataRepository: MockDataRepository(),
     isReferenceBooksCacheLoaded: () => true,
     warmUpReferenceBooksCache: () async {},
-    searchReferenceBooks: searchBooks,
+    searchReferenceBooks: search ?? searchBooks,
     getAltStructureBookIds: () async => const [],
     getAllAltTocFlatEntries: () async => const [],
     getTocEntriesForReference: (bookId, bookTitle, {queryTokens}) async =>
@@ -149,6 +153,32 @@ void main() {
     ];
     expect(refs.first, 'ברכות דף ב.');
     expect(refs, contains('ברכות ירושלמי פרק ב הלכה א'));
+  });
+
+  // issue #7199: "מגילה ה." הביא את "אסתר, ה, א" ו"קהלת, ה, א" לפני הגמרא.
+  group('נקודה/נקודתיים אחרי מספר הן עמוד, לא מספר הלכה/פסוק', () {
+    // כמו בספרייה: "ברכות" מוצא גם את "משנה ברכות", שבה יש שורה "ב, א".
+    List<ReferenceBookHit> withMishnah(String query, {int limit = 50}) => [
+      ...searchBooks(query, limit: limit),
+      if (query == 'ברכות') hit(mishnah, 2, query),
+    ];
+
+    Future<List<String>> refs(String query) async => [
+      for (final r in await buildRepo(search: withMishnah).findRefs(query))
+        r.reference,
+    ];
+
+    for (final query in ['ברכות ב.', 'ברכות ב. ']) {
+      test('"$query" — דף ב עמוד א ראשון, בלי משנה ב,א', () async {
+        final results = await refs(query);
+        expect(results.first, 'ברכות דף ב.');
+        expect(results, isNot(contains('משנה ברכות, ב, א')));
+      });
+    }
+
+    test('"ברכות ב א" בלי נקודה עדיין מוצא את שורת המשנה', () async {
+      expect(await refs('ברכות ב א'), contains('משנה ברכות, ב, א'));
+    });
   });
 
   test('expandQueryAmudMarks מרחיב רק אחרי מספר דף', () {

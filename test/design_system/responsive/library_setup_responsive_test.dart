@@ -51,6 +51,7 @@ import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/models/shelf_order.dart';
 import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/library/view/library_browser.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
@@ -1243,11 +1244,13 @@ void main() {
         return CategoryPreviewPanel(
           category: category,
           parentPath: 'תנ״ך, ראשונים, ' * 6,
-          subCategories: [
-            for (var i = 0; i < subs; i++)
-              _category('$_longTitle $i', category, books: [_book('ספר')]),
-          ],
-          books: [for (var i = 0; i < books; i++) _book('$_longTitle $i')],
+          content: shelfOrder(
+            [
+              for (var i = 0; i < subs; i++)
+                _category('$_longTitle $i', category, books: [_book('ספר')]),
+            ],
+            [for (var i = 0; i < books; i++) _book('$_longTitle $i')],
+          ),
           onOpen: () {},
           onOpenSubCategory: (_) {},
         );

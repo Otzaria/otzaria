@@ -504,6 +504,7 @@ class FindRefDbIsolate {
     return AcronymCacheData(
       acronymsByBookId: (raw['acronymsByBookId'] as Map)
           .cast<int, List<String>>(),
+      titlesByBookId: (raw['titlesByBookId'] as Map).cast<int, String>(),
       bookIdsByBigram: (raw['bookIdsByBigram'] as Map).cast<int, List<int>>(),
       rowCount: raw['rowCount'] as int,
       quotedWordsByBookId: (raw['quotedWordsByBookId'] as Map)
@@ -1261,8 +1262,14 @@ void _workerMain(_Bootstrap bootstrap) {
         }
         final db = await repo.database.database;
         final capabilities = await repo.database.capabilities;
+        final hasTitles = capabilities.hasColumn('book', 'title');
         final rows = capabilities.hasAcronyms
-            ? db.select('SELECT bookId, term FROM book_acronym ORDER BY bookId')
+            ? db.select(
+                hasTitles
+                    ? 'SELECT a.bookId, a.term, b.title FROM book_acronym a '
+                          'LEFT JOIN book b ON b.id = a.bookId ORDER BY a.bookId'
+                    : 'SELECT bookId, term FROM book_acronym ORDER BY bookId',
+              )
             : const <Map<String, Object?>>[];
         var aliasRules = capabilities.hasAliasRules
             ? BookAliasRules.fromSqlRows(
@@ -1271,24 +1278,68 @@ void _workerMain(_Bootstrap bootstrap) {
                 ),
               )
             : BookAliasRules.empty;
-        final data = buildAcronymCacheData(
+        var data = buildAcronymCacheData(
           rows.map(
             (row) => (row['bookId'] as int, (row['term'] as String?) ?? ''),
           ),
           normalizeForFindRefMatch,
         );
-        if (!aliasRules.isEmpty && capabilities.hasColumn('book', 'title')) {
-          aliasRules = aliasRules.withLegacyAliases().withCatalogBooks([
-            for (final row in db.select('SELECT id, title FROM book'))
+        final withCategories =
+            aliasRules.hasCategoryRules &&
+            hasTitles &&
+            capabilities.hasCategoryClosure &&
+            capabilities.hasColumn('book', 'categoryId') &&
+            capabilities.hasColumn('book', 'isBaseBook');
+        final books = [
+          if (withCategories || (!aliasRules.isEmpty && hasTitles))
+            for (final row in db.select(
+              withCategories
+                  ? 'SELECT b.id, b.title, CASE WHEN b.isBaseBook = 1 THEN '
+                        '(SELECT r.title FROM category_closure cc '
+                        'JOIN category r ON r.id = cc.ancestorId '
+                        'WHERE cc.descendantId = b.categoryId '
+                        'AND r.parentId IS NULL LIMIT 1) END AS root '
+                        'FROM book b'
+                  : 'SELECT id, title FROM book',
+            ))
               if ((row['id'], row['title']) case (
                 final int id,
                 final String title,
               ))
-                (title, data.acronymsByBookId[id]),
+                (
+                  id: id,
+                  title: title,
+                  baseCategory: withCategories ? row['root'] as String? : null,
+                ),
+        ];
+        if (withCategories) {
+          data = withCategoryAliases(data, books, aliasRules);
+        }
+        if (!aliasRules.isEmpty && hasTitles) {
+          aliasRules = aliasRules.withLegacyAliases().withCatalogBooks([
+            for (final (:id, :title, baseCategory: _) in books)
+              (title, data.acronymsByBookId[id]),
           ]);
+        }
+        final titlesByBookId = <int, String>{
+          for (final row in rows)
+            if ((row['bookId'], row['title']) case (
+              final int id,
+              final String title,
+            ))
+              id: title,
+        };
+        // ספר יסוד שכל כינוייו מכלל category אינו ב-book_acronym.
+        if (withCategories) {
+          for (final (:id, :title, baseCategory: _) in books) {
+            if (data.acronymsByBookId.containsKey(id)) {
+              titlesByBookId.putIfAbsent(id, () => title);
+            }
+          }
         }
         return {
           'acronymsByBookId': data.acronymsByBookId,
+          'titlesByBookId': titlesByBookId,
           'bookIdsByBigram': data.bookIdsByBigram,
           'rowCount': data.rowCount,
           'quotedWordsByBookId': data.quotedWordsByBookId,

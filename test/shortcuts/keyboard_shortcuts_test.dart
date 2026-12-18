@@ -14,6 +14,7 @@ import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
 import 'package:otzaria/app_report/bloc/app_report_event.dart';
 import 'package:otzaria/app_report/view/app_report_dialog.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
@@ -23,6 +24,7 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
+import 'package:otzaria/library/models/library.dart' as library_models;
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -80,6 +82,11 @@ class MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
 
 class _StubTabsBloc extends Cubit<TabsState> implements TabsBloc {
   _StubTabsBloc(super.initialState);
+
+  final events = <TabsEvent>[];
+
+  @override
+  void add(TabsEvent event) => events.add(event);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -357,6 +364,7 @@ void main() {
           shortcuts: const {
             'key-shortcut-toggle-nav-pane': 'ctrl+shift+l',
             'key-shortcut-toggle-commentators-pane': 'ctrl+shift+c',
+            'key-shortcut-open-commentators-tab': 'ctrl+shift+o',
           },
         ),
       );
@@ -367,7 +375,10 @@ void main() {
       FocusRepository().resetForTesting();
     });
 
-    Future<void> pumpWithTab(WidgetTester tester, OpenedTab tab) async {
+    Future<_StubTabsBloc> pumpWithTab(
+      WidgetTester tester,
+      OpenedTab tab,
+    ) async {
       final tabsBloc = _StubTabsBloc(
         TabsState(tabs: [tab], currentTabIndex: 0),
       );
@@ -399,6 +410,7 @@ void main() {
         ),
       );
       await tester.pump();
+      return tabsBloc;
     }
 
     Future<void> sendCtrlShift(
@@ -466,6 +478,59 @@ void main() {
         expect(tab.toggleTextViewNotifier.value, 0);
         await sendCtrlShift(tester, LogicalKeyboardKey.keyP);
         expect(tab.toggleTextViewNotifier.value, 1);
+      },
+    );
+
+    testWidgets(
+      'קיצור מוגדר אינו פותח כרטיסיית מפרשים ב-PDF בלי ספר מלווה',
+      (tester) async {
+        DataRepository.instance.library = Future.value(
+          library_models.Library(categories: const []),
+        );
+        final tab = PdfBookTab(
+          book: PdfBook(title: 'ספר PDF', path: '/x.pdf'),
+          pageNumber: 1,
+        );
+        addTearDown(tab.dispose);
+
+        final tabsBloc = await pumpWithTab(tester, tab);
+        await sendCtrlShift(tester, LogicalKeyboardKey.keyO);
+
+        expect(tabsBloc.events, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'קיצור מוגדר פותח כרטיסיית מפרשים כשיש ספר מלווה',
+      (tester) async {
+        final category = library_models.Category(
+          title: 'קטגוריה',
+          description: '',
+          shortDescription: '',
+          order: 0,
+          subCategories: [],
+          books: [],
+          parent: null,
+        );
+        final pdfBook = PdfBook(
+          title: 'ספר PDF',
+          path: '/x.pdf',
+          category: category,
+        );
+        final textBook = TextBook(title: 'ספר PDF', category: category);
+        category.books.addAll([pdfBook, textBook]);
+        DataRepository.instance.library = Future.value(
+          library_models.Library(categories: [category]),
+        );
+        final tab = PdfBookTab(book: pdfBook, pageNumber: 1);
+        addTearDown(tab.dispose);
+
+        final tabsBloc = await pumpWithTab(tester, tab);
+        await sendCtrlShift(tester, LogicalKeyboardKey.keyO);
+
+        expect(tabsBloc.events, hasLength(1));
+        expect(tabsBloc.events.single, isA<AddTab>());
+        (tabsBloc.events.single as AddTab).tab.dispose();
       },
     );
   });

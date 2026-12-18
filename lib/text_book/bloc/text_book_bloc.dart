@@ -35,6 +35,7 @@ import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/search/in_book_search_preferences.dart';
 import 'package:otzaria/search/reader_highlight_pattern.dart';
@@ -67,21 +68,35 @@ class _RetryPendingHighlight extends TextBookSelectionEvent {
   const _RetryPendingHighlight();
 }
 
+class _ApplyLinksWindow extends UpdateLinks {
+  const _ApplyLinksWindow(
+    super.links, {
+    required this.window,
+    required this.targetBookTitles,
+    required this.generation,
+    required super.replaceExisting,
+    required super.targetBookTitlesSignature,
+    super.retainLines,
+  });
+
+  final ({int start, int end}) window;
+  final List<String>? targetBookTitles;
+  final int generation;
+}
+
 class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   // השאילתה עצמה רצה ב-Isolate, אבל כל טעינה גוררת פענוח התוצאה, מיזוג
   // הקישורים ובנייה מחדש של חלונית המפרשים על ה-thread שמצייר. הסף — ולא
   // גודל החלון — הוא שקובע את התדירות: טעינה כל ~120 שורות במקום כל ~20.
   /// כמה שורות אחורה נטענות סביב הנראה. חייב להיות ≥ [linksReloadThresholdLines].
-  @visibleForTesting
+  /// צורת הדף בודקת לפיו (ולפי הסף) אם יש למפרש פירוש בקטע.
   static const int linkLookBehindLines = 150;
 
   /// כמה שורות קדימה נטענות סביב הנראה. חייב להיות ≥ [linksReloadThresholdLines],
   /// אחרת שורות בין קצה הכיסוי לנקודת הטעינה יישארו בלי קישורים.
-  @visibleForTesting
   static const int linkLookAheadLines = 200;
 
   /// המרחק מקצה החלון הטעון שבו נטענת מנה חדשה. קובע את תדירות הטעינות.
-  @visibleForTesting
   static const int linksReloadThresholdLines = 120;
 
   /// כמה שורות מעבר לחלון הטעון נשמרים קישורים שנצברו. חייב להיות
@@ -172,7 +187,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   int? _loadedLinksEnd;
   String? _loadedLinksBookTitle;
   String? _loadedLinksTargetBookTitlesSignature;
-  String? _activeLinksTargetBookTitlesSignature;
+  ({
+    String signature,
+    ({int start, int end})? bounds,
+    List<String>? targetBookTitles,
+  })?
+  _appliedLinks;
   String? _loadedContentBookTitle;
   List<({int startLine, int endLine})> _loadedContentRanges = const [];
   List<bool> _loadedContentFlags = const [];
@@ -829,6 +849,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     Emitter<TextBookState> emit,
   ) async {
     TextBook book;
+    Future<EnrichedBookData>? enrichment;
     String searchText;
     Object? searchTextSource;
     String highlightText = '';
@@ -845,6 +866,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     Set<int>? searchResultLines;
     ({int line, int requestId, bool isInitial})? searchResultNavigation;
     bool showLeftPane;
+    // פתיחה חדשה בלי חיפוש: ספר בלי תוכן עניינים אינו פותח את חלונית הניווט.
+    var leftPaneNeedsToc = false;
     List<String> commentators;
     bool hasExplicitCommentators;
     late final List<int> visibleIndices;
@@ -911,6 +934,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       searchTemplate = initial.searchTemplate;
       searchResultLines = initial.initialSearchResultLines;
       showLeftPane = initial.showLeftPane;
+      leftPaneNeedsToc = !initial.restoredLeftPane && searchText.trim().isEmpty;
       commentators = initial.commentators;
       final startIndex = event.startIndex ?? initial.index;
       visibleIndices = [startIndex < 0 ? 0 : startIndex];
@@ -1112,6 +1136,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
                 : patch,
           );
       if (initialShowFixedPageView || resolveFixedPageDefault) {
+        // ספר שנפתח מקישור מגיע בלי מזהה, וצורת הדף מזהה מסכת לפיו.
+        if (book.id == null && TalmudDafAvailability.isCandidate(book)) {
+          enrichment = enrichHeCategories(book);
+          final id = (await enrichment).resolvedId;
+          if (id != null) book = book.copyWith(id: id);
+        }
         initialShowFixedPageView = await TalmudDafAvailability.canOpen(
           book,
           tableOfContents,
@@ -1174,7 +1204,17 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         initialShowPageShapeView || initialShowFixedPageView,
       );
 
-      final initialShowLeftPane = !event.forceCloseLeftPane && showLeftPane;
+      var initialShowLeftPane = !event.forceCloseLeftPane && showLeftPane;
+      if (initialShowLeftPane && leftPaneNeedsToc && tableOfContents.isEmpty) {
+        try {
+          final structures = await DatabaseLibraryProvider.instance
+              .getAlternativeStructuresForBook(book);
+          initialShowLeftPane = structures.isNotEmpty;
+        } catch (error) {
+          // כשל בבדיקת כותרות חלופיות משאיר את ברירת המחדל של החלונית.
+          debugPrint('בדיקת כותרות חלופיות נכשלה: $error');
+        }
+      }
       _openAttempt?.phase('hiddenCommentators');
       _hiddenCommentatorTitlesCache = await currentHiddenBookTitles();
       _openAttempt?.phase('protection');
@@ -1333,7 +1373,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         _loadCommentatorsInBackground(book);
       }
 
-      _enrichHeCategoriesInBackground(book);
+      _enrichHeCategoriesInBackground(book, enrichment);
       _loadDivineNamesInBackground(book);
     } catch (e, st) {
       debugPrint('Error loading textbook: $e\n$st');
@@ -1512,6 +1552,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       showPageShapeView: legacyColumns,
       showLeftPane: legacyColumns == true ? false : null,
       selectedIndex: current.selectedIndex,
+      // בחירה מהתצוגה הקודמת אינה קיימת בתצוגה החדשה.
+      clearSelectedText: current.showFixedPageView != event.show,
     );
     emit(updated);
     _loadLinksInBackground(updated.book, updated.visibleIndices, force: true);
@@ -1785,14 +1827,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       }
 
       int? index = currentState.selectedIndex;
-      if (index != null &&
-          !event.visibleIndecies.contains(index) &&
-          event.visibleIndecies.isNotEmpty) {
-        // כמה שורות הקטע הנבחר יצא מעבר לקצה הקרוב של החלון הנראה. נמדד מול
-        // הקטע עצמו (עוגן יציב) ולא מהשורה הקודמת, אחרת בגלילה רציפה כל אירוע
-        // זז מעט והבחירה לא משתחררת. מול הקצה הקרוב כדי שיהיה סימטרי בשני הכיוונים.
+      final headingEnd = currentState.selectedHeadingSectionEnd;
+      if (index != null && event.visibleIndecies.isNotEmpty) {
+        // מודדים מהקצה הקרוב של הבחירה. גלילה בתוך קטע כותרת אינה מתרחקת ממנו.
         final distance = index < event.visibleIndecies.first
-            ? event.visibleIndecies.first - index
+            ? event.visibleIndecies.first - (headingEnd ?? index)
             : index - event.visibleIndecies.last;
         if (distance > 3) {
           index = null;
@@ -1804,12 +1843,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           ? const <int>{}
           : currentState.selectedIndices;
 
-      final visibleLinks = computeVisibleLinks(
-        links: currentState.links,
-        visibleIndices: event.visibleIndecies,
-        selectedIndices: newIndices,
-        linksByLine: currentState.linksByLine,
-      );
+      // כשבחירת הכותרת נשמרת, הקישורים שלה אינם תלויים בשורות הגלויות.
+      final visibleLinks = index != null && headingEnd != null
+          ? currentState.visibleLinks
+          : computeVisibleLinks(
+              links: currentState.links,
+              visibleIndices: event.visibleIndecies,
+              selectedIndices: newIndices,
+              linksByLine: currentState.linksByLine,
+            );
 
       emit(
         currentState.copyWith(
@@ -1849,10 +1891,21 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     _loadedLinksStart = null;
     _loadedLinksEnd = null;
     _loadedLinksTargetBookTitlesSignature = null;
-    _activeLinksTargetBookTitlesSignature = null;
+    _appliedLinks = null;
     _isLoadingLinks = false;
     _pendingLinksReload = null;
     _pendingForceLoadIndices = null;
+  }
+
+  /// האם חלון הקישורים שהוחל מכסה את השורות ואת המפרש, גם אם לא נמצאו קישורים.
+  bool hasLoadedCommentaryRange(String title, int first, int last) {
+    final applied = _appliedLinks;
+    if (applied == null) return false;
+    final bounds = applied.bounds;
+    return bounds != null &&
+        first >= bounds.start &&
+        last <= bounds.end &&
+        (applied.targetBookTitles?.contains(title) ?? true);
   }
 
   ({int start, int end}) _calculateLinksWindow(List<int> visibleIndices) {
@@ -3429,8 +3482,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             window.end,
             targetBookTitlesSignature,
           )) {
-        if (_activeLinksTargetBookTitlesSignature ==
-            targetBookTitlesSignature) {
+        if (_appliedLinks?.signature == targetBookTitlesSignature) {
           settleInitialWait(targetBookTitlesSignature);
         }
         return;
@@ -3456,10 +3508,13 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       loadedLinks = true;
       final replaceExistingLinks =
           currentState.links.isNotEmpty &&
-          _activeLinksTargetBookTitlesSignature != targetBookTitlesSignature;
+          _appliedLinks?.signature != targetBookTitlesSignature;
       add(
-        UpdateLinks(
+        _ApplyLinksWindow(
           links,
+          window: window,
+          targetBookTitles: targetBookTitles,
+          generation: loadGeneration,
           replaceExisting: replaceExistingLinks,
           targetBookTitlesSignature: targetBookTitlesSignature,
           // טעינת אינדקסים מפורשת (כרטיסיית המפרשים) צוברת קטעים רחוקים בכוונה.
@@ -3550,7 +3605,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     UpdateLinks event,
     Emitter<TextBookState> emit,
   ) async {
-    if (state is! TextBookLoaded) return;
+    final batch = event is _ApplyLinksWindow ? event : null;
+    final generation = batch?.generation ?? _linksLoadGeneration;
+    if (generation != _linksLoadGeneration || state is! TextBookLoaded) return;
     final stateBeforeAwait = state as TextBookLoaded;
     final retain = event.retainLines;
     final existingLinks = retain == null || event.replaceExisting
@@ -3572,7 +3629,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       selectedIndices: stateBeforeAwait.selectedIndices,
     );
 
-    if (state is! TextBookLoaded) return;
+    if (generation != _linksLoadGeneration || state is! TextBookLoaded) return;
     final currentState = state as TextBookLoaded;
     if (currentState.book.title != stateBeforeAwait.book.title) return;
 
@@ -3623,6 +3680,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     final settlesInitialWait =
         currentState.awaitingInitialLinks &&
         _matchesOpeningSelection(currentState, event.targetBookTitlesSignature);
+    _appliedLinks = (
+      signature:
+          event.targetBookTitlesSignature ?? _allTargetBookTitlesSignature,
+      bounds: batch?.window,
+      targetBookTitles: batch?.targetBookTitles,
+    );
     emit(
       currentState.copyWith(
         links: processedLinks.links,
@@ -3634,8 +3697,6 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       ),
     );
     if (settlesInitialWait) _initialLinksWaitTimer?.cancel();
-    _activeLinksTargetBookTitlesSignature =
-        event.targetBookTitlesSignature ?? _allTargetBookTitlesSignature;
 
     // טעינת דורות הספרים מראש למטמון, כדי שתפריט ההקשר יוכל למיין סינכרונית.
     // רק החלון החדש: הקישורים שנצברו נטענו באירועים קודמים.
@@ -3847,19 +3908,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       final sortOrder = BookSortOrder.fromName(
         Settings.getValue<String>(SettingsRepository.keyBookSortOrder),
       );
-      final detailed = sortOrder == BookSortOrder.chronological
-          ? await repository.getCommentatorsDetailed(book)
-          : null;
-      final commentatorsData = detailed == null
-          ? await repository.getCommentatorsWithRarity(book)
-          : (
-              all: [for (final item in detailed.commentators) item.title],
-              rare: detailed.rare,
-              unresolved: {
-                for (final item in detailed.commentators)
-                  if (!item.hasResolvedLinks) item.title,
-              },
-            );
+      final detailed = await repository.getCommentatorsDetailed(book);
+      final commentatorsData = (
+        all: [for (final item in detailed.commentators) item.title],
+        rare: detailed.rare,
+        unresolved: {
+          for (final item in detailed.commentators)
+            if (!item.hasResolvedLinks) item.title,
+        },
+      );
       if (book.source.isOfficial &&
           commentatorsData.all.isEmpty &&
           !repository.isLibraryConnectionOpen) {
@@ -3885,7 +3942,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       );
 
       final commentatorSources = <String, BookSource>{
-        if (detailed != null)
+        if (sortOrder == BookSortOrder.chronological)
           for (final item in detailed.commentators)
             if (item.source case final BookSource source) item.title: source,
       };
@@ -3894,6 +3951,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         source: book.source,
         sourceByTitle: await repository.getExternalCommentatorSources(book),
         baseCommentators: baseCommentators,
+        targetsByTitle: {
+          for (final item in detailed.commentators)
+            if (item.targets.isNotEmpty) item.title: item.targets,
+        },
       );
       if (!groupsCurrent() && !openingCurrent()) return;
       final unresolved = commentatorsData.unresolved.difference(hiddenTitles);
@@ -3922,12 +3983,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           await openingReady;
           if (!groupsCurrent()) return;
           publishGroups([
-            for (final group in groups)
-              CommentatorGroup(
-                title: group.title,
-                commentators: group.commentators,
-                deathYears: years,
-              ),
+            for (final group in groups) group.copyWith(deathYears: years),
           ]);
         } catch (error, stackTrace) {
           await openingReady;
@@ -4083,8 +4139,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     emit(current.copyWith(divineNames: event.spans));
   }
 
-  Future<void> _enrichHeCategoriesInBackground(TextBook book) async {
-    final enriched = await enrichHeCategories(book);
+  /// [started] — העשרה שכבר רצה בטעינה (לזיהוי המזהה), כדי לא לשאול שוב.
+  Future<void> _enrichHeCategoriesInBackground(
+    TextBook book, [
+    Future<EnrichedBookData>? started,
+  ]) async {
+    final enriched = await (started ?? enrichHeCategories(book));
     if (isClosed) return;
 
     final heCategoriesChanged =

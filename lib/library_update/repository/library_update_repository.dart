@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/directory_writability.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
@@ -22,7 +23,11 @@ import 'package:path/path.dart' as p;
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/empty_library/services/archive_size_probe.dart';
 import 'package:otzaria/empty_library/services/library_space_estimate.dart'
-    show estimatedDatabaseExtractedSize, isSameVolume, withSafetyMargin;
+    show
+        estimatedDatabaseExtractedSize,
+        exceedsFat32FileLimit,
+        isSameVolume,
+        withSafetyMargin;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     hide StreamingPatchDownloader;
 
@@ -110,6 +115,15 @@ typedef FullDbExtractor = Future<void> Function(
   bool Function()? isCancelled,
   void Function(double progress)? onProgress,
 });
+
+/// כונן הספרייה אינו יכול להחזיק את המסד המחולץ בהורדה מלאה.
+class LibraryUpdateFileSizeLimitException implements Exception {
+  final String message;
+  const LibraryUpdateFileSizeLimitException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 /// אין מספיק מקום פנוי בדיסק לעדכון (הורדה מלאה או צעד דלתא) — נבדק לפני
 /// תחילת ההורדה.
@@ -1160,7 +1174,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   Future<T> _withUpdateLocks<T>(
     Future<T> Function(String dbPath, Directory cacheDir) action, {
     bool Function()? isCancelled,
-  }) async {
+  }) => NativeIncidentContext.track(IncidentActivity.libraryUpdate, () async {
     _throwIfCancelled(isCancelled);
     final dbPath = dbPathProvider();
     await _ensureDbDirectoryWritable(dbPath);
@@ -1180,7 +1194,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         },
       ),
     );
-  }
+  });
 
   Future<void> _applyFullDownload(
     LibraryUpdatePlan plan, {
@@ -1214,6 +1228,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     await ensureDiskSpaceForFullDownload(
       archivePath: archivePath,
       extractedDbSize: extractedDbSize,
+      firstFrameSize: frameSize,
       archiveSpace: await additionalDownloadSpace(
         destPath: archivePath,
         identity: resumeToken,
@@ -1375,9 +1390,18 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     required DownloadSpace archiveSpace,
     required String dbDir,
     required int extractedDbSize,
+    int? firstFrameSize,
   }) async {
-    final archiveInfo = await diskSpaceProvider(p.dirname(archivePath));
     final extractInfo = await diskSpaceProvider(dbDir);
+    // חריגה כבר ב-frame הראשון מוכיחה שהמסד לא ייכנס בכונן.
+    if (!extractInfo.supportsLargeFiles &&
+        exceedsFat32FileLimit(firstFrameSize)) {
+      throw const LibraryUpdateFileSizeLimitException(
+        'כונן הספרייה מפורמט ב-FAT32. גודל קובץ הספרייה המעודכן חורג ממגבלת '
+        '4GiB לקובץ. יש להעביר את הספרייה לכונן NTFS או exFAT.',
+      );
+    }
+    final archiveInfo = await diskSpaceProvider(p.dirname(archivePath));
     String gb(int bytes) => (bytes / (1 << 30)).toStringAsFixed(1);
 
     final sameVolume = isSameVolume(

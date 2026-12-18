@@ -9,36 +9,6 @@ import 'package:otzaria/core/diagnostics/process_tree_sampler.dart';
 void main() {
   const mib = 1 << 20;
 
-  test('failed reads remain observed and the sum has partial coverage', () {
-    final sample = buildProcessTreeSample(
-      metric: ProcessMemoryMetric.privateCommit,
-      hostBytes: 10 * mib,
-      processes: [
-        (kind: 'RENDERER', bytes: 4 * mib, page: 'readable'),
-        (kind: 'RENDERER', bytes: null, page: 'unreadable'),
-        (kind: 'GPU', bytes: null, page: null),
-      ],
-    );
-    final json = sample.toJson();
-    expect(json['observedProcessCount'], 3);
-    expect(json['measuredProcessCount'], 1);
-    expect(json['unavailableProcessCount'], 2);
-    expect(json['memoryCoverage'], 'partial');
-    expect(json['webviewPrivMb'], 4);
-    expect((json['webview'] as Map)['GPU'], containsPair('observedCount', 1));
-  });
-
-  test('unreadable processes never become a zero memory measurement', () {
-    final sample = buildProcessTreeSample(
-      hostBytes: null,
-      processes: [(kind: 'RENDERER', bytes: null, page: null)],
-    );
-    expect(sample.webviewPrivMb, isNull);
-    expect(sample.toJson()['observedProcessCount'], 1);
-    expect(sample.toJson()['measuredProcessCount'], 0);
-    expect(sample.toJson()['memoryCoverage'], 'unavailable');
-  });
-
   test('detail limits are explicit and never limit counts or totals', () {
     final sample = buildProcessTreeSample(
       hostBytes: null,

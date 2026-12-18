@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:otzaria/theme/app_tokens.dart';
-import 'package:otzaria/theme/app_shadows.dart';
 
 /// הצד שאליו תיפתח תווית היעד ביחס לנקודת העוגן (מיקום העכבר על הסרגל).
 /// [left] — התווית גדלה שמאלה מהעוגן (כשהסרגל בקצה ימין של המסך, כמו ברוב
@@ -60,6 +58,7 @@ class ScrollbarTargetLabelController {
 
   Widget _buildLabel(BuildContext context) {
     final theme = Theme.of(context);
+    final tooltip = theme.tooltipTheme;
     final screen = MediaQuery.of(context).size;
     const gap = 10.0;
 
@@ -67,20 +66,15 @@ class ScrollbarTargetLabelController {
       color: Colors.transparent,
       child: Container(
         constraints: BoxConstraints(maxWidth: screen.width * 0.4),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.inverseSurface,
-          borderRadius: AppTokens.borderRadiusAll,
-          boxShadow: AppShadows.floating(theme.colorScheme),
-        ),
+        decoration: tooltip.decoration,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         child: Text(
           _text,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onInverseSurface,
-            fontWeight: FontWeight.w500,
-          ),
+          style: theme.textTheme.bodySmall
+              ?.merge(tooltip.textStyle)
+              .copyWith(fontWeight: FontWeight.w500),
         ),
       ),
     );

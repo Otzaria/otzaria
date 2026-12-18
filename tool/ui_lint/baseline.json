@@ -151,8 +151,7 @@
       ],
       "lib/pdf_book/view/pdf_scrollbar.dart": [
         {"scope":"_PdfHorizontalScrollbarState.build","fp":"bf6b9a9e","n":1},
-        {"scope":"_PdfScrollbarState.build","fp":"bf6b9a9e","n":1},
-        {"scope":"_PdfScrollbarState.build","fp":"d5191e04","n":1}
+        {"scope":"_PdfScrollbarState.build","fp":"bf6b9a9e","n":1}
       ],
       "lib/personal_notes/view/personal_notes_screen.dart": [
         {"scope":"_PersonalNotesManagerScreenState._buildMissingNotesTile","fp":"11d75f92","n":1}
@@ -935,9 +934,6 @@
         {"scope":"_PersonalSourceBadge.build","fp":"335fec9e","n":1},
         {"scope":"_libraryInfoButton","fp":"86f041c4","n":1}
       ],
-      "lib/library/view/library_breadcrumb_bar.dart": [
-        {"scope":"LibraryBreadcrumbBar.build","fp":"84f03e9e","n":1}
-      ],
       "lib/navigation/view/custom_title_bar.dart": [
         {"scope":"_CustomTitleBarState._buildTab","fp":"87f04357","n":2}
       ],
@@ -1056,8 +1052,7 @@
         {"scope":"PrimaryIconButton.build","fp":"f1e89b70","n":1}
       ],
       "lib/widgets/controls/bar_split_button.dart": [
-        {"scope":"_BarSplitButtonState.build","fp":"87f04357","n":1},
-        {"scope":"_BarSplitButtonState.build","fp":"f1e89b70","n":1}
+        {"scope":"_BarSplitButtonState.build","fp":"87f04357","n":1}
       ],
       "lib/widgets/dialogs/details_info_section.dart": [
         {"scope":"DetailsCard.build","fp":"fdc90bff","n":1},

@@ -10,7 +10,6 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/settings_exports.dart';
-import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
@@ -62,69 +61,66 @@ void main() {
     linksLoading: linksLoading,
   );
 
-  group('בחירה בלעדית (#6183)', () {
-    test('מחליפה את הבחירה ושולחת אותו מפרש לפתיחה ולגלילה', () {
-      var active = ['משנה ברורה', 'ביאור הלכה', 'טורי זהב'];
-      final picked = <String>[];
-      final entries = buildCommentatorsContextMenuChildren(
-        getActiveCommentators: () => active,
-        availableCommentators: const ['משנה ברורה', 'ביאור הלכה'],
-        commentatorGroups: const [],
-        onCommentatorsChanged: (updated, {required isAdding}) {
-          expect(isAdding, isTrue);
-          active = updated;
-        },
-        onCommentatorPicked: picked.add,
-      );
-      final only = entryNamed(entries, 'הצג רק מפרש אחד (נשמר לספר)');
-      expect(only.children!.map((e) => e.label), ['משנה ברורה', 'ביאור הלכה']);
-      // בחירה שהתעדכנה אחרי פתיחת התפריט אינה נשארת במסלול הבלעדי.
-      active.add('מפרש שנטען מאוחר');
-      only.children!.first.onTap!();
-      expect(active, ['משנה ברורה']);
-      expect(picked, ['משנה ברורה']);
-      entryNamed(entries, 'ביאור הלכה').onTap!();
-      expect(active, ['משנה ברורה', 'ביאור הלכה']);
+  group('הצצה בריחוף על מפרש (#2965)', () {
+    Link previewLink(int index2) => Link(
+      heRef: 'א',
+      index1: 1,
+      path2: 'רש"י.txt',
+      index2: index2,
+      connectionType: 'commentary',
+    );
+
+    List<AppContextMenuEntry> buildWithPreview(
+      Map<String, List<Link>> previews, {
+      List<String> active = const [],
+      void Function(List<String>, {required bool isAdding})? onChange,
+    }) => buildCommentatorsContextMenuChildren(
+      getActiveCommentators: () => active,
+      availableCommentators: available,
+      commentatorGroups: groups,
+      onCommentatorsChanged: onChange ?? (_, {required isAdding}) {},
+      previewLinksByCommentator: previews,
+    );
+
+    test('רק מפרש עם קטעים מקבל חלונית ריחוף', () {
+      final entries = buildWithPreview({
+        'רש"י': [previewLink(1)],
+      });
+
+      expect(entryNamed(entries, 'רש"י').hoverPreviewBuilder, isNotNull);
+      expect(entryNamed(entries, 'רמב"ן').hoverPreviewBuilder, isNull);
     });
 
-    test('סימון בלעדי רק לבחירה יחידה וללא שמות כפולים', () {
-      final entries = build(
-        active: const ['רש"י'],
-        availableCommentators: const ['רש"י', 'רש"י', 'רמב"ן'],
-      );
-      final choices = entryNamed(
-        entries,
-        'הצג רק מפרש אחד (נשמר לספר)',
-      ).children!;
-      expect(choices.map((e) => e.label), ['רש"י', 'רמב"ן']);
-      expect(choices.map((e) => e.isSelected), [true, false]);
-      final multiple = build(active: const ['רש"י', 'רמב"ן']);
+    test('בלי קטעים התפריט זהה לקודם', () {
+      final entries = buildWithPreview(const {});
+
       expect(
-        entryNamed(
-          multiple,
-          'הצג רק מפרש אחד (נשמר לספר)',
-        ).children!.every((e) => !e.isSelected),
+        entries.every((entry) => entry.hoverPreviewBuilder == null),
         isTrue,
       );
     });
 
-    test('orders exclusive choices like the grouped context menu', () {
-      final entries = buildCommentatorsContextMenuChildren(
-        getActiveCommentators: () => const [],
-        availableCommentators: const ['Ungrouped', 'Later', 'Earlier', 'Later'],
-        commentatorGroups: const [
-          CommentatorGroup(
-            title: 'Era',
-            commentators: ['Later', 'Earlier', 'Unavailable'],
-            deathYears: {'Earlier': 1000, 'Later': 1200, 'Unavailable': 900},
-          ),
-        ],
-        onCommentatorsChanged: (_, {required isAdding}) {},
-        sortOrder: BookSortOrder.chronological,
+    test('לחיצה ממשיכה להוסיף את המפרש לבחירה הנוכחית', () {
+      var active = ['מלבי"ם'];
+      final entries = buildWithPreview(
+        {
+          'רש"י': [previewLink(1)],
+        },
+        onChange: (updated, {required isAdding}) => active = updated,
+        active: active,
       );
 
-      final only = entryNamed(entries, 'הצג רק מפרש אחד (נשמר לספר)');
-      expect(labelsOf(only.children!), ['Earlier', 'Later', 'Ungrouped']);
+      entryNamed(entries, 'רש"י').onTap!();
+
+      expect(active, unorderedEquals(['מלבי"ם', 'רש"י']));
+    });
+  });
+
+  group('בחירה בלעדית הוסרה (#6964)', () {
+    test('התפריט אינו מציע "הצג רק מפרש אחד"', () {
+      final entries = build(active: const ['רש"י']);
+      expect(labelsOf(entries), isNot(contains('הצג רק מפרש אחד (נשמר לספר)')));
+      expect(entries.every((e) => e.children == null), isTrue);
     });
 
     test('טעינה אינה מציעה רשימה ישנה או בחירה ריקה', () {
@@ -187,7 +183,6 @@ void main() {
       );
       expect(labelsOf(entries), [
         'הצג את כל המפרשים על פסקה זו',
-        'הצג רק מפרש אחד (נשמר לספר)',
         ...available,
       ]);
     });
@@ -195,7 +190,6 @@ void main() {
     test('מציג את כל הקבוצות והמפרשים בסדר הדורות', () {
       expect(labelsOf(build()), [
         'הצג את כל המפרשים על פסקה זו',
-        'הצג רק מפרש אחד (נשמר לספר)',
         'הצג את כל ראשונים',
         'רש"י',
         'רמב"ן',
@@ -313,6 +307,44 @@ void main() {
       },
     );
 
+    test('מפרשים, קבוצות ו"הצג הכול" משאירים את התפריט פתוח', () {
+      final entries = build();
+
+      for (final label in [
+        'רש"י',
+        'הצג את כל ראשונים',
+        'הצג את כל המפרשים על פסקה זו',
+      ]) {
+        expect(entryNamed(entries, label).keepOpen, isTrue, reason: label);
+      }
+    });
+
+    test('בחירה ברצף: הלחיצה הבאה נשענת על הבחירה שנרשמה בלחיצה הקודמת', () {
+      final selection = CommentatorsMenuSelection(() => const <String>[]);
+      final changes = <List<String>>[];
+      List<AppContextMenuEntry> rebuild() =>
+          buildCommentatorsContextMenuChildren(
+            getActiveCommentators: () => selection.current,
+            availableCommentators: available,
+            commentatorGroups: groups,
+            onCommentatorsChanged: (commentators, {required isAdding}) {
+              selection.record(commentators);
+              changes.add(commentators);
+            },
+          );
+
+      entryNamed(rebuild(), 'רש"י').onTap!();
+      entryNamed(rebuild(), 'מלבי"ם').onTap!();
+
+      expect(changes, [
+        ['רש"י'],
+        ['רש"י', 'מלבי"ם'],
+      ]);
+      expect(entryNamed(rebuild(), 'רש"י').isSelected, isTrue);
+      expect(entryNamed(rebuild(), 'מלבי"ם').isSelected, isTrue);
+      expect(entryNamed(rebuild(), 'רמב"ן').isSelected, isFalse);
+    });
+
     test('מפרש בודד שנבחר מדווח לגלילה; קבוצה ו"הצג הכול" — לא (#4798)', () {
       final picked = <String>[];
       final entries = buildCommentatorsContextMenuChildren(
@@ -357,7 +389,6 @@ void main() {
       );
       expect(labelsOf(entries), [
         'הצג את כל המפרשים על פסקה זו',
-        'הצג רק מפרש אחד (נשמר לספר)',
         'רש"י',
       ]);
       expect(entries.where((e) => e.isDivider), hasLength(1));
@@ -367,7 +398,6 @@ void main() {
       final entries = build(availableCommentators: const ['רמב"ן']);
       expect(labelsOf(entries), [
         'הצג את כל המפרשים על פסקה זו',
-        'הצג רק מפרש אחד (נשמר לספר)',
         'הצג את כל ראשונים',
         'רמב"ן',
       ]);
@@ -510,6 +540,12 @@ void main() {
     test('שאילת הטווח כוללת מפרש משתמש שאינו פעיל', () async {
       final userBooksRepository =
           await UserBooksDatabaseHolder.instance.repository;
+      final raw = await userBooksRepository.database.database;
+      raw.execute('PRAGMA foreign_keys = OFF');
+      raw.execute(
+        'INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, ?)',
+        ['מפרש אישי'],
+      );
       await UserContentRepository(userBooksRepository.database).upsertUserLink(
         const UserLinkRecord(
           sourceTitle: 'ספר בסיס',
@@ -538,6 +574,12 @@ void main() {
     test('שאילת הטווח שומרת את קישורי הפסקה שאינם מפרשים', () async {
       final userBooksRepository =
           await UserBooksDatabaseHolder.instance.repository;
+      final raw = await userBooksRepository.database.database;
+      raw.execute('PRAGMA foreign_keys = OFF');
+      raw.execute(
+        'INSERT INTO book (categoryId, sourceId, title) VALUES (1, 1, ?)',
+        ['ספר מקושר'],
+      );
       await UserContentRepository(userBooksRepository.database).upsertUserLink(
         const UserLinkRecord(
           sourceTitle: 'ספר בסיס',

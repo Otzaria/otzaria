@@ -77,7 +77,7 @@ void applyPdfCommentatorSelection({
 
 /// מחליף את תפריט ההקשר של pdfrx, כולל פעולות ברירת המחדל שלו כמו העתקה.
 List<AppContextMenuEntry> buildPdfContextMenuEntries({
-  required List<AppContextMenuEntry> commentatorChildren,
+  required List<AppContextMenuEntry> Function() commentatorChildrenBuilder,
   required bool hasRelevantCommentators,
   required bool canSelectCommentators,
   required AppContextMenuEntry linksEntry,
@@ -107,7 +107,7 @@ List<AppContextMenuEntry> buildPdfContextMenuEntries({
     // התת-תפריט פעיל אם יש בדף מפרשים זמינים, או אם ניתן לפתוח את
     // חלונית בחירת המפרשים (כדי לאפשר בחירה התחלתית גם בדף ללא מפרשים).
     commentatorsEnabled: hasRelevantCommentators || canSelectCommentators,
-    commentatorChildren: commentatorChildren,
+    commentatorChildrenBuilder: commentatorChildrenBuilder,
     linksEntry: linksEntry,
     bookmarkLabel: 'הוסף סימניה לעמוד זה',
     onAddBookmark: onAddBookmark,

@@ -54,6 +54,7 @@ import 'package:otzaria/plugins/view/plugin_load_generation.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_webview_focus_restorer.dart';
 import 'package:otzaria/plugins/services/plugin_download_handler.dart';
 import 'package:otzaria/plugins/services/plugin_webview_permission_gate.dart';
+import 'package:otzaria/plugins/view/plugin_runtime_permission_prompt.dart';
 import 'package:otzaria/plugins/services/plugin_webview_settings_updater.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
@@ -346,9 +347,15 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   }
 
   Future<void> _resolveEntrypointMissing() async {
-    final exists = await File(localHtmlPath).exists();
-    // ריענון פיתוח שהסתיים בינתיים כבר קבע ערך עדכני — לא לדרוס בתשובה ישנה.
-    if (mounted) setState(() => _entrypointMissing ??= !exists);
+    final plugin = widget.plugin;
+    final entryFile = localHtmlPath;
+    final exists = await File(entryFile).exists();
+    // ריענון פיתוח שהסתיים בינתיים כבר קבע ערך עדכני.
+    if (!mounted || _entrypointMissing != null) return;
+    if (!exists && !plugin.isDevelopment) {
+      unawaited(logPluginEntrypointMissing(plugin, entryFile));
+    }
+    setState(() => _entrypointMissing = !exists);
   }
 
   /// מוריד את ה-WebView מהעץ. המופע נשאר רשום, והבא ייווצר במפתח חדש.
@@ -679,8 +686,15 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       );
     }
 
-    if (_entrypointMissing != false) {
-      return const SizedBox.shrink(); // התוסף כבר הוסר — הטאב ייסגר בקרוב
+    if (_entrypointMissing == null) return const SizedBox.shrink();
+    if (_entrypointMissing!) {
+      return OtzariaErrorState(
+        title: 'קובץ הפתיחה של התוסף חסר',
+        details: widget.plugin.isDevelopment
+            ? '\u2066$localHtmlPath\u2069'
+            : '\u2066$localHtmlPath\u2069\n'
+                  'אפשר להסיר את התוסף ולהתקין אותו מחדש.',
+      );
     }
 
     // אם בהפעלה הקודמת התוסף הזה הקריס את התוכנה (נשאר ב-PluginCrashGuard),
@@ -869,12 +883,31 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         }
       },
       onDownloadStarting: PluginDownloadHandler.onDownloadStarting,
-      onPermissionRequest: (controller, request) =>
-          PluginWebViewPermissionGate.respond(
-            plugin: widget.plugin,
-            request: request,
-            registry: pluginRegistryRepository,
+      onPermissionRequest: (controller, request) {
+        final page = adapter.pageToken;
+        final dispatcher = PluginRuntimeDispatcher.instance;
+        final source = (
+          pluginId: widget.plugin.pluginId,
+          instanceId: instanceId,
+        );
+        return PluginWebViewPermissionGate.respond(
+          plugin: widget.plugin,
+          request: request,
+          registry: pluginRegistryRepository,
+          askUser: (plugin, permission) =>
+              askPluginRuntimePermission(dialogContext, plugin, permission),
+          isCurrent: () =>
+              currentAttempt() &&
+              isCurrentWebView(controller) &&
+              adapter.isCurrentPage(page) &&
+              dispatcher.isInstanceShown(source) &&
+              canAskPluginRuntimePermission(context),
+          returnFocus: () => dispatcher.requestKeyboardFocus(
+            source.pluginId,
+            instanceId: source.instanceId,
           ),
+        );
+      },
       // WebView2 מריץ otzaria:// דרך מטפל הפרוטוקול של המערכת אם האירוע אינו
       // מבוטל — עקיפה של המדיניות כאן. הביטול הוא רשת ביטחון בלבד: ההחלטה
       // מתקבלת ב-shouldOverrideUrlLoading, שנורה לפניו.

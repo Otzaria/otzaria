@@ -147,15 +147,32 @@ class FindRefRankQuery {
     );
   }
 
-  /// לכל מילת שאילתה: האם המילה שבמקומה בכותרת, מעוגנת למילה הראשונה, פותחת בה.
+  /// כמה ממילות השאילתה הן מילה שלמה בכותרת, במקום שבו [titleMatch] מתאים
+  /// אותן: "לבוש" ב"לבוש החור" ולא ב"לבושי שרד" (#7584). אות בודדת אינה
+  /// נספרת: היא מספר מיקום.
+  int wholeTitleWords(String normTitle) {
+    final title = bookNameMatchForm(
+      normTitle,
+    ).split(' ').where((t) => t.isNotEmpty).toList();
+    if (title.isEmpty) return 0;
+    final whole = _titleWordMatches(title, whole: true);
+    var count = 0;
+    for (var i = 0; i < matchTokens.length; i++) {
+      if (matchTokens[i].length > 1 && whole[i]) count++;
+    }
+    return count;
+  }
+
+  /// לכל מילת שאילתה: האם המילה שבמקומה בכותרת, מעוגנת למילה הראשונה, פותחת בה
+  /// ([whole]: שווה לה).
   /// "מסכת" אינה נספרת בשני הצדדים: "מסכת יבמות" היא הגמרא "יבמות" (#5609).
-  List<bool> _titleWordMatches(List<String> titleTokens) {
+  List<bool> _titleWordMatches(List<String> titleTokens, {bool whole = false}) {
     final words = _nameWords;
     if (words.length == matchTokens.length) {
       final start = _titleAnchor(titleTokens, matchTokens.first);
       return [
         for (var i = 0; i < matchTokens.length; i++)
-          _titleTokenAt(titleTokens, start + i, matchTokens[i]),
+          _titleTokenAt(titleTokens, start + i, matchTokens[i], whole),
       ];
     }
     final title = [
@@ -168,7 +185,7 @@ class FindRefRankQuery {
     return [
       for (var i = 0; i < matchTokens.length; i++)
         (i < matchTokens.length - 1 && isTractateWord(matchTokens[i])) ||
-            _titleTokenAt(title, start + k++, matchTokens[i]),
+            _titleTokenAt(title, start + k++, matchTokens[i], whole),
     ];
   }
 }
@@ -196,6 +213,7 @@ class FindRefRankKey<T> {
     this.directNameMatch = false,
     this.exactAliasMatch = false,
     this.namesBook = false,
+    this.wholeTitleWords = 0,
     this.deathYear,
   });
 
@@ -216,6 +234,9 @@ class FindRefRankKey<T> {
 
   /// מ-[FindRefRankQuery.titleMatch]: נקבע פעם אחת לכותרת ולא בכל השוואה.
   final List<bool> titleWordMatches;
+
+  /// [FindRefRankQuery.wholeTitleWords] של הכותרת.
+  final int wholeTitleWords;
 
   /// true = ה-reference מתאים לסגנון הציון שהוזן (ראו [findRefCitationMatch]).
   final bool citationMatch;
@@ -262,6 +283,12 @@ int compareFindRefRelevance(
   // 7. סדר ספר בספרייה
   final orderCmp = a.orderIndex.compareTo(b.orderIndex);
   if (orderCmp != 0) return orderCmp;
+
+  // בין ספרים באותו מקום במדף: מילה שלמה בשם הספר לפני מילה שהשאילתה היא
+  // רק תחילתה (#7584). לא לפני המדף: שם וסדר שהספרייה קבעה גוברים על מקום
+  // המילה בשם (#5741, #839).
+  final wholeCmp = b.wholeTitleWords.compareTo(a.wholeTitleWords);
+  if (wholeCmp != 0) return wholeCmp;
 
   // 8. סדר: TOC L1 < TOC L2 < AltToc < TOC L3+
   return a.specificity.compareTo(b.specificity);
@@ -376,8 +403,16 @@ int _titleAnchor(List<String> titleTokens, String first) {
   return at < 0 ? 0 : at;
 }
 
-bool _titleTokenAt(List<String> titleTokens, int index, String prefix) =>
-    index < titleTokens.length && titleTokens[index].startsWith(prefix);
+bool _titleTokenAt(
+  List<String> titleTokens,
+  int index,
+  String prefix,
+  bool whole,
+) =>
+    index < titleTokens.length &&
+    (whole
+        ? titleTokens[index] == prefix
+        : titleTokens[index].startsWith(prefix));
 
 /// סדר הדירוג: רלוונטיות ואז סדר תצוגה. שתי תוצאות ששוות בשניהם שקולות, והמיון
 /// מציב אותן בסדר שרירותי.

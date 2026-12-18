@@ -332,7 +332,9 @@ void main() {
   group('LIFO restore order', () {
     // ── טסט 1: plugin יורד לפני search ──────────────────────────────────────
     // מוכיח שסדר ה-rank (plugin=0 לפני search=1) נשמר.
-    // plugin יורד לפני search — גם כששניהם בסופו של דבר נסתרים.
+    // 3 פעולות × 40 = 120px + overflow 40 = 160 > 120: צריך להסתיר אחת בדיוק.
+    // ⚠️ הרשימה hidden בנויה לפי סדר התצוגה, ולא לפי סדר ההסרה — לכן הבדיקה
+    // היא איזו פעולה **לבדה** ירדה, ולא סדר האיברים ב-hidden.
     test('plugin hides before search', () {
       final actions = [
         action('plugin', actionId: ToolbarActionId.plugin),
@@ -340,38 +342,6 @@ void main() {
         action('viewMode', actionId: ToolbarActionId.viewMode),
       ];
 
-      // 3 פעולות × 40 = 120px; maxWidth=40 (מקום רק ל-viewMode).
-      // plugin (rank 0) יורד ראשון; search (rank 1) יורד שני; viewMode נשאר.
-      final result = partitionToolbarActionsForWidth(
-        actions: actions,
-        maxWidth: 40,
-        standardButtonWidth: 40,
-        overflowButtonWidth: 40,
-        overflowAlreadyRequired: true,
-      );
-
-      final hiddenTooltips = result.hidden.map((e) => e.tooltip).toList();
-      // plugin מופיע לפני search ברשימת hidden (הוסר ראשון)
-      expect(
-        hiddenTooltips.indexOf('plugin'),
-        lessThan(hiddenTooltips.indexOf('search')),
-      );
-    });
-
-    // ── טסט 2: search יורד לפני קבוצת zoom ──────────────────────────────────
-    // 4 פעולות (ללא plugin); maxWidth=120.
-    // visibleWidth=160; required=200 > 120 → search (rank 1) יורד.
-    // visibleWidth=120; required=160 > 120 → zoom יורד כקבוצה.
-    // rebalance LIFO: zoom הוסר אחרון → בודקים zoom קודם, לא נכנסים (80+40>120).
-    // search הוסר לפניהם → 40+40=80 ≤ 120 → search חוזר.
-    test('search hides before zoom group', () {
-      final actions = [
-        action('search', actionId: ToolbarActionId.search),
-        action('zoomOut', actionId: ToolbarActionId.zoomOut),
-        action('zoomIn', actionId: ToolbarActionId.zoomIn),
-        action('viewMode', actionId: ToolbarActionId.viewMode),
-      ];
-
       final result = partitionToolbarActionsForWidth(
         actions: actions,
         maxWidth: 120,
@@ -380,74 +350,79 @@ void main() {
         overflowAlreadyRequired: true,
       );
 
-      // search ירד לפני zoom
-      final hiddenTooltips = result.hidden.map((e) => e.tooltip).toList();
-      expect(hiddenTooltips, containsAll(['zoomOut', 'zoomIn']));
-      expect(hiddenTooltips, isNot(contains('search')));
+      expect(result.hidden.map((e) => e.tooltip).toList(), ['plugin']);
+      expect(result.visible.map((e) => e.tooltip).toList(), [
+        'search',
+        'viewMode',
+      ]);
+    });
+
+    // ── טסט 2: search יורד לפני קבוצת zoom ──────────────────────────────────
+    // ה-rank קובע, ולא כמה מקום מתפנה: כפתורי הזום רחבים (60 כל אחד), ובכל
+    // זאת search (40) יורד ראשון ומספיק.
+    // 40+60+60+40 = 200 + overflow 40 = 240 > 200 → search יורד → 200 ≤ 200.
+    test('search hides before zoom group', () {
+      final actions = [
+        action('search', actionId: ToolbarActionId.search),
+        action('zoomOut', actionId: ToolbarActionId.zoomOut, width: 60),
+        action('zoomIn', actionId: ToolbarActionId.zoomIn, width: 60),
+        action('viewMode', actionId: ToolbarActionId.viewMode),
+      ];
+
+      final result = partitionToolbarActionsForWidth(
+        actions: actions,
+        maxWidth: 200,
+        standardButtonWidth: 40,
+        overflowButtonWidth: 40,
+        overflowAlreadyRequired: true,
+      );
+
+      expect(result.hidden.map((e) => e.tooltip).toList(), ['search']);
+      expect(result.visible.map((e) => e.tooltip).toList(), [
+        'zoomOut',
+        'zoomIn',
+        'viewMode',
+      ]);
     });
 
     // ── טסט 3: zoomOut+zoomIn חוזרים יחד לפני search (LIFO) ─────────────────
     //
-    // מוכיח שבמצב שבו zoom הוסר אחרי search, zoom נבדק לפני search ב-restore.
+    // צריך קבוצה שלישית שיורדת **אחרי** הזום, כדי שבצעד שלה הזום (שהוסר
+    // אחרון מבין הקודמות) ייבדק לפני search.
     //
-    // פעולות: search(40), zoomOut(40), zoomIn(40), viewMode(60).
-    // overflow=40; maxWidth=120.
-    // visibleWidth=180; required=220>120.
-    // search (rank 1) יורד → removedGroups=[[search]]; rebalance: gi=-1 → כלום.
-    //   visibleWidth=140; required=180>120.
-    // zoom יורד כקבוצה (80px) → removedGroups=[[search],[zoom]]; visibleWidth=60.
-    //   LIFO gi=0: search (40px): 60+40+40=140>120 → לא נכנס.
-    //   required=60+40=100 ≤ 120 → עוצר.
-    // תוצאה: hidden=[search,zoomOut,zoomIn]; visible=[viewMode].
-    //
-    // — לוגיקת LIFO: zoom (האחרון) נבדק ראשון (gi=length-2 דולג עליו בצעד שלו).
-    //   בצעד הסרת zoom, gi=0 בודק את search — search לא נכנס (140>120).
-    //   הדגמה: אם viewMode היה 40px, search היה חוזר (80≤120). במקרה הזה viewMode=60
-    //   כדי להדגים שzoom נשאר hidden כי search לא נכנס.
-    //
-    // טסט 3b — מצב שבו zoom הוסר אחרי search וחוזר לפני search:
-    // search(40), zoomOut(40), zoomIn(40), viewMode(40); overflow=40; maxWidth=120.
-    // (זהה ל-test הקיים 'both zoom buttons move to overflow together and search is restored')
-    // — כאן הראינו שgrouping נשמר: zoom חוזר יחד כקבוצה או לא חוזר.
+    // פעולות: search(40), zoomOut(40), zoomIn(40), fitMode(100), viewMode(40).
+    // overflow=40; maxWidth=160.
+    // search יורד → 260 > 160. zoom יורד → 180 > 160 (search: 220 > 160, לא חוזר).
+    // fitMode יורד → visibleWidth=40.
+    //   LIFO gi=1 → zoom: 40+80+40=160 ≤ 160 → חוזר יחד. visibleWidth=120.
+    //   gi=0 → search: 120+40+40=200 > 160 → נשאר.
+    // ב-FIFO search היה חוזר ראשון (120 ≤ 160) והזום כבר לא היה נכנס.
     test('zoomOut+zoomIn restore together before search in LIFO order', () {
-      // LIFO: אחרי הסרת zoom, gi בודק את search — search (40px) נכנס, zoom לא.
-      // כלומר search חוזר לפני zoom כשzoom גדול מדי.
-      // אבל כשzoom קטן מספיק — zoom חוזר לפני search.
-      //
-      // כאן נשתמש בסצנריו שבו זום הוסר אחרי search וזום כן נכנס (LIFO נותן לו עדיפות):
-      // search(40), zoomOut(40), zoomIn(40), viewMode(40); maxWidth=120.
-      // search יורד, zoom יורד; LIFO בצעד zoom: בודק search (gi=0) → לא מדלג —
-      //   wait, gi = removedGroups.length-2: כשremovedGroups=[[search],[zoom]], gi=0=search.
-      //   search: 40+40=80≤120 → search חוזר. visibleWidth=80.
-      //   required=80+40=120≤120 → עוצר.
-      // תוצאה: hidden=[zoomOut,zoomIn]; visible=[search,viewMode].
-      // — zoom נשאר כי הוסר אחרון ונבדק אחרון בrestore של עצמו (לא נבדק).
-      //   search חוזר כי נבדק ב-gi=0 אחרי הסרת zoom.
       final actions = [
         action('search', actionId: ToolbarActionId.search),
         action('zoomOut', actionId: ToolbarActionId.zoomOut),
         action('zoomIn', actionId: ToolbarActionId.zoomIn),
+        action('fitMode', actionId: ToolbarActionId.fitMode, width: 100),
         action('viewMode', actionId: ToolbarActionId.viewMode),
       ];
 
       final result = partitionToolbarActionsForWidth(
         actions: actions,
-        maxWidth: 120,
+        maxWidth: 160,
         standardButtonWidth: 40,
         overflowButtonWidth: 40,
         overflowAlreadyRequired: true,
       );
 
-      // search חוזר (LIFO: נבדק בצעד הסרת zoom); zoom נשאר hidden.
-      expect(
-        result.hidden.map((e) => e.actionId).toSet(),
-        containsAll([ToolbarActionId.zoomOut, ToolbarActionId.zoomIn]),
-      );
-      expect(
-        result.hidden.map((e) => e.actionId),
-        isNot(contains(ToolbarActionId.search)),
-      );
-      expect(result.visible.map((e) => e.tooltip), contains('search'));
+      expect(result.visible.map((e) => e.tooltip).toList(), [
+        'zoomOut',
+        'zoomIn',
+        'viewMode',
+      ]);
+      expect(result.hidden.map((e) => e.tooltip).toList(), [
+        'search',
+        'fitMode',
+      ]);
     });
 
     // ── טסט 4: search חוזר לפני plugin ──────────────────────────────────────
@@ -533,20 +508,18 @@ void main() {
 
     // ── טסט 6: קבוצה אטומית חוזרת יחד גם ב-restore ─────────────────────────
     //
-    // zoomOut ו-zoomIn יורדים יחד; כשיש מקום — חוזרים יחד, לא בנפרד.
+    // zoomOut ו-zoomIn יורדים יחד; ב-restore יש מקום לכפתור זום **אחד** בלבד —
+    // ולכן אף אחד מהם אינו חוזר.
     //
-    // search(40), zoomOut(40), zoomIn(40), viewMode(40); overflow=40; maxWidth=120.
-    // visibleWidth=160; required=200>120.
-    // search (rank 1) יורד → visibleWidth=120; required=160>120 → עוד.
-    // zoom יורד כקבוצה (80px) → visibleWidth=40; required=80≤120.
-    // LIFO: zoom (80px) → 40+80+40=160>120 → לא. search (40px) → 40+40+40=120≤120 → חוזר.
-    // תוצאה: visible=[search, viewMode]; hidden=[zoomOut, zoomIn].
-    // — מוכיח שzoom נשאר שלם ב-hidden (לא זומן בנפרד).
+    // zoomOut(40), zoomIn(40), fitMode(60), viewMode(40); overflow=40; maxWidth=120.
+    // zoom יורד כקבוצה → 140 > 120. fitMode יורד → visibleWidth=40.
+    //   LIFO → zoom (80px): 40+80+40=160 > 120 → לא חוזר.
+    //   (כפתור זום יחיד היה נכנס: 40+40+40=120.)
     test('atomic group returns together or not at all in restore', () {
       final actions = [
-        action('search', actionId: ToolbarActionId.search),
         action('zoomOut', actionId: ToolbarActionId.zoomOut),
         action('zoomIn', actionId: ToolbarActionId.zoomIn),
+        action('fitMode', actionId: ToolbarActionId.fitMode, width: 60),
         action('viewMode', actionId: ToolbarActionId.viewMode),
       ];
 
@@ -558,18 +531,12 @@ void main() {
         overflowAlreadyRequired: true,
       );
 
-      final hiddenIds = result.hidden.map((e) => e.actionId).toSet();
-      final visibleIds = result.visible.map((e) => e.actionId).toSet();
-
-      // zoom נשאר hidden שלם
-      expect(
-        hiddenIds,
-        containsAll([ToolbarActionId.zoomOut, ToolbarActionId.zoomIn]),
-      );
-      // search חזר (לא zoom)
-      expect(visibleIds, contains(ToolbarActionId.search));
-      expect(visibleIds, isNot(contains(ToolbarActionId.zoomOut)));
-      expect(visibleIds, isNot(contains(ToolbarActionId.zoomIn)));
+      expect(result.visible.map((e) => e.tooltip).toList(), ['viewMode']);
+      expect(result.hidden.map((e) => e.tooltip).toList(), [
+        'zoomOut',
+        'zoomIn',
+        'fitMode',
+      ]);
     });
   });
 }

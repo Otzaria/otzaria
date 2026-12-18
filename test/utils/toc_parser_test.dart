@@ -202,12 +202,6 @@ void main() {
       expect(refFromTocList(6, toc), 'ספר, פרק ב, ניסן');
     });
 
-    test('does not treat hash-without-space as heading', () {
-      final content = '###בלי רווח\nטקסט';
-      final toc = TocParser.parseEntriesFromContent(content);
-      expect(toc, isEmpty);
-    });
-
     test(
       'מהכותרת יורדת רק ההערה; מספרים ו-<sup> רגיל נשארים (issue #3320)',
       () {

@@ -152,6 +152,32 @@ class GpgPathTest(unittest.TestCase):
                 provider.cleanup()
         self.assertFalse(home.exists())
 
+    def test_failed_initialization_removes_the_imported_key_home(self):
+        for failure in (SigningError("invalid imported key"), subprocess.TimeoutExpired("gpg", 120),
+                        KeyboardInterrupt()):
+            with self.subTest(error=type(failure).__name__):
+                home = self.root / "failed-initialization"
+                home.mkdir()
+                provider = OpenPgpProvider({"secretKey": "test fixture"})
+                provider._gpg_executable = str(self.binary)
+
+                def run(args, **kwargs):
+                    if "--import" in args:
+                        (home / "imported-fixture").write_text("fixture")
+                        return subprocess.CompletedProcess([], 0, b"", b"")
+                    raise failure
+
+                with patch("signing.providers.openpgp.tempfile.mkdtemp", return_value=str(home)), \
+                        patch.object(provider, "_run", side_effect=run), \
+                        patch("signing.providers.openpgp.subprocess.run"), \
+                        self.assertRaises(type(failure)) as raised:
+                    provider.initialize()
+                self.assertIs(raised.exception, failure)
+                self.assertFalse(home.exists())
+                self.assertIsNone(provider._home)
+                self.assertEqual((provider._primary, provider._signing_subkey), ("", ""))
+                provider.cleanup()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,9 +10,9 @@ String readingHistoryKey({
 }) {
   final key =
       '$targetKind:$bookKey${historySlot == null ? '' : '#$historySlot'}';
-  final workspace = workspaceId != null
+  final workspace = workspaceId?.isNotEmpty == true
       ? ['id', workspaceId]
-      : workspaceName != null
+      : workspaceName?.isNotEmpty == true
       ? ['name', workspaceName]
       : null;
   return workspace == null ? key : '$key@${jsonEncode(workspace)}';

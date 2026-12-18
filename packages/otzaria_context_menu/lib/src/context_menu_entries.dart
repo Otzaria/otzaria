@@ -31,17 +31,32 @@ extension _ContextMenuEntries on ContextMenuRegionState {
               future: pending,
               builder: (context, snapshot) {
                 final resolved = snapshot.data;
-                if (resolved == null) return const SizedBox.shrink();
+                if (resolved == null || _menuOverlayEntry != menuOverlay) {
+                  return const SizedBox.shrink();
+                }
+                final key = widget.menuItemKeysByLabel?[resolved.label ?? ''];
+                final submenu = _buildSubmenuEntry(
+                  context,
+                  resolved,
+                  metrics,
+                  key: key,
+                  contentMaxWidth: contentMaxWidth,
+                  submenuMaxWidth: maxWidth,
+                  kbId: id,
+                  submenuControllers: submenuControllers,
+                  controllerKey: entry,
+                );
                 return _kbWrap(
                   id,
-                  _buildLeafEntry(
-                    context,
-                    resolved,
-                    metrics,
-                    key: widget.menuItemKeysByLabel?[resolved.label ?? ''],
-                    contentMaxWidth: contentMaxWidth,
-                    kbId: id,
-                  ),
+                  submenu ??
+                      _buildLeafEntry(
+                        context,
+                        resolved,
+                        metrics,
+                        key: key,
+                        contentMaxWidth: contentMaxWidth,
+                        kbId: id,
+                      ),
                 );
               },
             ),
@@ -272,6 +287,7 @@ extension _ContextMenuEntries on ContextMenuRegionState {
     required double submenuMaxWidth,
     required String kbId,
     Map<AppContextMenuEntry, MenuController>? submenuControllers,
+    AppContextMenuEntry? controllerKey,
     int depth = 0,
   }) {
     final childrenBuilder = entry.childrenBuilder;
@@ -315,7 +331,12 @@ extension _ContextMenuEntries on ContextMenuRegionState {
       );
     }
 
-    final controller = submenuControllers?[entry] ?? MenuController();
+    final controller =
+        submenuControllers?.putIfAbsent(
+          controllerKey ?? entry,
+          MenuController.new,
+        ) ??
+        MenuController();
     _submenuControllers[controller] = depth;
     // הרישום המדויק נעשה בבניית הכפתור; כאן רק כדי שהניווט ימצא את התחנה לפניה.
     _keyboard.register(

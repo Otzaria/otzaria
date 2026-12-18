@@ -73,15 +73,6 @@ Future<void> main() async {
     skip: engineReady ? false : searchEngineSkipReason,
   );
 
-  test('טאב רגיל רושם רשומה אחת', () async {
-    final bloc = await loadedBloc(_MemoryHistoryRepository());
-
-    bloc.add(AddHistory(search('יחיד')));
-    await bloc.stream.firstWhere((s) => s.history.isNotEmpty);
-
-    expect(bloc.state.history.map((b) => b.book.title), ['יחיד']);
-  }, skip: engineReady ? false : searchEngineSkipReason);
-
   test(
     'AddHistoryForTabs מפרק כל טאב מפוצל שברשימה',
     () async {

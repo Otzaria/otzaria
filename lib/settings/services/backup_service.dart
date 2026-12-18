@@ -337,6 +337,8 @@ class BackupService {
         'הרשימה עצמה נשמרת בהגדרות',
     'index': 'אינדקס החיפוש, נבנה מחדש מהספרים',
     'library_update_cache': 'קאש הורדות זמני',
+    'library_release_cache':
+        'מטמון רשימות ה-releases והמניפסטים של עדכון הספרייה; נבנה מחדש מהרשת',
     'pending_library_changes':
         '"מה חדש בספרים" שהורד או נמסר מהמעדכן הלא-מקוון וטרם הוצג; '
         'שייך לעדכון הספרייה במכשיר זה',
@@ -515,6 +517,7 @@ class BackupService {
   @visibleForTesting
   static bool isNonSettingKey(String key) =>
       key == SettingsRepository.keyAttachedLibraryPortableMigration ||
+      key == SettingsRepository.keyPublishedOfficialLibraries ||
       key == FindRefPreferenceStore.scoresKey ||
       key == FindRefPreferenceStore.queriesKey ||
       _nonSettingKeyPrefixes.any(key.startsWith);
@@ -2035,7 +2038,11 @@ class BackupService {
     required bool notes,
     required bool plugins,
   }) async {
-    if (bookmarks && (await _backupBookmarks()).isNotEmpty) return const [];
+    if (bookmarks &&
+        ((await _backupBookmarks()).isNotEmpty ||
+            (await _backupBookmarkGroups()).isNotEmpty)) {
+      return const [];
+    }
     if (history && (await _backupHistory()).isNotEmpty) return const [];
     if (notes &&
         (await PersonalNotesDatabase.instance.listBooksWithNotes())
@@ -2061,7 +2068,7 @@ class BackupService {
       }
     }
     return [
-      if (bookmarks) 'bookmarks',
+      if (bookmarks) ...['bookmarks', 'bookmarkGroups'],
       if (history) 'history',
       if (notes) 'notes',
       if (plugins) 'plugins',
@@ -2077,8 +2084,13 @@ class BackupService {
       });
 
   /// האם בגיבוי החדש ביותר יש נתונים אישיים, לרבות תוכן תוספים.
-  static Future<bool> latestBackupHasUserData() =>
-      _latestBackupHasAny(const ['bookmarks', 'history', 'notes', 'plugins']);
+  static Future<bool> latestBackupHasUserData() => _latestBackupHasAny(const [
+    'bookmarks',
+    'bookmarkGroups',
+    'history',
+    'notes',
+    'plugins',
+  ]);
 
   /// האם באחד מ-[sections] של הגיבוי החדש ביותר יש פריטים. קובץ פגום — לא.
   static Future<bool> _latestBackupHasAny(List<String> sections) async {

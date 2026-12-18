@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -69,8 +70,10 @@ class _CountingBook extends TextBook {
 
 Future<StreamController<LibraryState>> _pump(
   WidgetTester tester,
-  LibraryState state,
-) async {
+  LibraryState state, {
+  double width = 1200,
+  double textScale = 1,
+}) async {
   final states = StreamController<LibraryState>.broadcast();
   final libraryBloc = _MockLibraryBloc();
   final settingsBloc = _MockSettingsBloc();
@@ -96,7 +99,7 @@ Future<StreamController<LibraryState>> _pump(
   );
 
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(1200, 900);
+  tester.view.physicalSize = Size(width, 900);
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
     tester.view.reset();
@@ -115,8 +118,12 @@ Future<StreamController<LibraryState>> _pump(
         compactMenuMode: false,
       ),
       locale: const Locale('he', 'IL'),
-      builder: (context, child) =>
-          Directionality(textDirection: TextDirection.rtl, child: child!),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(textScale),
+        ),
+        child: Directionality(textDirection: TextDirection.rtl, child: child!),
+      ),
       home: MultiProvider(
         providers: [
           Provider<FocusRepository>.value(value: FocusRepository()),
@@ -389,6 +396,116 @@ void main() {
     expect(find.text('מחבר (1)'), findsOneWidget);
     expect(find.text('תיקיות (0)'), findsOneWidget);
     expect(_matchChipItems(tester), contains(LibraryMatchFilter.folders));
+    tester.takeException();
+  });
+
+  testWidgets('שני הסינונים בשורה אחת עם קו מפריד ביניהם (#6893)', (
+    tester,
+  ) async {
+    await _pump(tester, _turResults());
+    final match = find.byType(FilterChipsSelector<LibraryMatchFilter>);
+    final topics = find.byType(FilterChipsSelector<String>);
+    final matchRect = tester.getRect(match);
+    final topicsRect = tester.getRect(topics);
+    expect(topicsRect.center.dy, moreOrLessEquals(matchRect.center.dy));
+    // מימין לשמאל: סוג ההתאמה ראשון (מימין), הנושאים אחריו.
+    expect(topicsRect.right, lessThanOrEqualTo(matchRect.left));
+    final dividers = find
+        .byType(VerticalDivider)
+        .evaluate()
+        .map((e) => tester.getRect(find.byWidget(e.widget)))
+        .where(
+          (r) =>
+              r.center.dx >= topicsRect.right &&
+              r.center.dx <= matchRect.left &&
+              r.top < matchRect.bottom &&
+              r.bottom > matchRect.top,
+        );
+    expect(dividers, hasLength(1));
+    tester.takeException();
+  });
+
+  testWidgets('ברוחב צר הנושאים יורדים לשורה משלהם בלי קו ובלי חיתוך (#6893)', (
+    tester,
+  ) async {
+    await _pump(tester, _turResults(), width: 520);
+    final match = find.byType(FilterChipsSelector<LibraryMatchFilter>);
+    final topics = find.byType(FilterChipsSelector<String>);
+    final matchRect = tester.getRect(match);
+    final topicsRect = tester.getRect(topics);
+    expect(topicsRect.top, greaterThanOrEqualTo(matchRect.bottom));
+    for (final label in ['שם הספר (1)', 'מחבר (2)', 'ראשונים', 'אחרונים']) {
+      final text = find.descendant(
+        of: find.byWidgetPredicate((w) => w is FilterChipsSelector),
+        matching: find.text(label),
+      );
+      expect(text, findsOneWidget, reason: label);
+      expect(
+        tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+        isFalse,
+        reason: label,
+      );
+    }
+    tester.takeException();
+  });
+
+  testWidgets(
+    'ברוחב 360 וטקסט מוגדל שתי קבוצות הסינון נשארות גלויות ונגישות (#6893)',
+    (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, _turResults(), width: 360, textScale: 1.3);
+
+      final match = find.byType(FilterChipsSelector<LibraryMatchFilter>);
+      final topics = find.byType(FilterChipsSelector<String>);
+      final matchRect = tester.getRect(match);
+      final topicsRect = tester.getRect(topics);
+      expect(matchRect.left, greaterThanOrEqualTo(0));
+      expect(matchRect.right, lessThanOrEqualTo(360));
+      expect(topicsRect.left, greaterThanOrEqualTo(0));
+      expect(topicsRect.right, lessThanOrEqualTo(360));
+      expect(topicsRect.top, greaterThanOrEqualTo(matchRect.bottom));
+      expect(tester.getSize(find.byType(VerticalDivider)), Size.zero);
+
+      for (final label in ['שם הספר (1)', 'מחבר (2)', 'ראשונים', 'אחרונים']) {
+        final text = find.text(label);
+        expect(text, findsOneWidget, reason: label);
+        expect(
+          tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+          isFalse,
+          reason: label,
+        );
+        final node = tester.getSemantics(text);
+        expect(node.hasFlag(SemanticsFlag.isButton), isTrue, reason: label);
+        expect(
+          node.getSemanticsData().hasAction(SemanticsAction.tap),
+          isTrue,
+          reason: label,
+        );
+      }
+      semantics.dispose();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('בשורה אחת אף קבוצה לא נשברת לשתי שורות, בכל רוחב (#6893)', (
+    tester,
+  ) async {
+    await _pump(tester, _turResults(topics: []), width: 1200);
+    final match = find.byType(FilterChipsSelector<LibraryMatchFilter>);
+    final topics = find.byType(FilterChipsSelector<String>);
+    final lineHeight = tester.getSize(match).height;
+    for (var width = 1200.0; width >= 400; width -= 5) {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pump();
+      final m = tester.getRect(match);
+      final t = tester.getRect(topics);
+      if ((m.center.dy - t.center.dy).abs() < 1) {
+        expect(m.height, lineHeight, reason: 'match group at $width');
+        expect(t.height, lineHeight, reason: 'topics group at $width');
+      }
+    }
     tester.takeException();
   });
 }

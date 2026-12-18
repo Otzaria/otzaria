@@ -177,6 +177,43 @@ int nextHighlightIndex({
   return (current + delta).clamp(0, total - 1);
 }
 
+/// האינדקס המסומן אחרי חץ למעלה או למטה. כל קבוצה ([groupSizes]) היא רשת
+/// נפרדת שהשורות שלה מתחילות מחדש, ולכן התנועה היא לאותה עמודה בשורה הסמוכה,
+/// גם בקבוצה הבאה או הקודמת; בשורה קצרה יותר — לקובייה האחרונה בה.
+@visibleForTesting
+int nextVerticalHighlightIndex({
+  required int current,
+  required bool down,
+  required List<int> groupSizes,
+  required int columns,
+}) {
+  final total = groupSizes.fold(0, (sum, size) => sum + size);
+  if (total <= 0) return 0;
+  if (current < 0) return 0;
+  var group = 0;
+  var start = 0;
+  while (current - start >= groupSizes[group]) {
+    start += groupSizes[group++];
+  }
+  final index = current - start;
+  final column = index % columns;
+  final row = index ~/ columns + (down ? 1 : -1);
+  if (row >= 0 && row * columns < groupSizes[group]) {
+    return start + math.min(row * columns + column, groupSizes[group] - 1);
+  }
+  if (down && group + 1 < groupSizes.length) {
+    return start +
+        groupSizes[group] +
+        math.min(column, groupSizes[group + 1] - 1);
+  }
+  if (!down && group > 0) {
+    final size = groupSizes[group - 1];
+    final lastRow = (size - 1) ~/ columns;
+    return start - size + math.min(lastRow * columns + column, size - 1);
+  }
+  return current;
+}
+
 /// האם שתי רשומות שייכות לאותה קבוצת תצוגה, כלומר האם מותר לסדר ביניהן.
 /// כלי מובנה ותוסף אינם מתערבבים.
 @visibleForTesting
@@ -351,13 +388,35 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
 
   void _moveHighlight(int delta, int total) {
     if (total == 0) return;
-    setState(() {
-      _highlightedIndex = nextHighlightIndex(
+    _setHighlight(
+      nextHighlightIndex(
         current: _highlightedIndex,
         delta: delta,
         total: total,
-      );
-    });
+      ),
+    );
+  }
+
+  void _moveHighlightVertically(
+    List<ToolCatalogEntry> entries,
+    int columns, {
+    required bool down,
+  }) {
+    if (entries.isEmpty) return;
+    _setHighlight(
+      nextVerticalHighlightIndex(
+        current: _highlightedIndex,
+        down: down,
+        groupSizes: [
+          for (final group in groupToolEntries(entries)) group.entries.length,
+        ],
+        columns: columns,
+      ),
+    );
+  }
+
+  void _setHighlight(int index) {
+    setState(() => _highlightedIndex = index);
     WidgetsBinding.instance.addPostFrameCallback(_revealHighlightedTile);
   }
 
@@ -452,10 +511,10 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         _activeGroupId == null ? widget.onClose() : _leaveGroup();
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowDown:
-        _moveHighlight(columns, entries.length);
+        _moveHighlightVertically(entries, columns, down: true);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowUp:
-        _moveHighlight(-columns, entries.length);
+        _moveHighlightVertically(entries, columns, down: false);
         return KeyEventResult.handled;
       // ב-RTL הקובייה הבאה נמצאת משמאל, ולכן החיצים מתהפכים ביחס ל-LTR.
       case LogicalKeyboardKey.arrowLeft:
