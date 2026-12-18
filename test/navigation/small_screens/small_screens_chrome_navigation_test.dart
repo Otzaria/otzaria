@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
+import 'package:otzaria/navigation/view/custom_title_bar.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
@@ -13,9 +15,11 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/widgets/layout/chrome_auto_hide.dart';
+import 'package:otzaria/widgets/navigation/nav_rail_column.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/golden_fonts.dart';
@@ -163,5 +167,100 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  // כפתור הפסים שמעל סרגל הניווט הצדי מסתיר ומציג אותו, לזמן ההפעלה בלבד.
+  group('כפתור הפסים של סרגל הניווט', () {
+    final hideButton = find.byTooltip('הסתר את סרגל הניווט');
+    final showButton = find.byTooltip('הצג את סרגל הניווט');
+    final rail = find.byType(NavRailColumn);
+
+    testWidgets('מסתיר ומחזיר את הסרגל, ממורכז מעליו', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpWindow(tester, size: const Size(1280, 800));
+
+      expect(rail, findsOneWidget);
+      expect(
+        tester.getSemantics(hideButton),
+        matchesSemantics(
+          tooltip: 'הסתר את סרגל הניווט',
+          isButton: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isFocusable: true,
+          hasEnabledState: true,
+          isEnabled: true,
+        ),
+      );
+      // addTearDown מאוחר מדי: הבדיקה נכשלת על handle פתוח בסופה.
+      semantics.dispose();
+      final railRect = tester.getRect(rail);
+      final button = tester.getCenter(hideButton);
+      expect(button.dx, moreOrLessEquals(railRect.center.dx, epsilon: 0.5));
+      expect(button.dy, lessThan(railRect.top));
+
+      await tester.tap(hideButton);
+      await tester.pumpAndSettle();
+      expect(rail, findsNothing);
+      expect(hideButton, findsNothing);
+      expect(tester.getCenter(showButton), button);
+
+      // מסך מלא מסתיר גם את הכפתור; ביציאה ממנו הסרגל עדיין מוסתר.
+      final fullscreen = tester
+          .element(find.byType(MainWindowScreen))
+          .read<WindowFullscreenCubit>();
+      fullscreen.syncFromWindow(true);
+      await tester.pumpAndSettle();
+      expect(showButton, findsNothing);
+      fullscreen.syncFromWindow(false);
+      await tester.pumpAndSettle();
+      expect(rail, findsNothing);
+
+      await tester.tap(showButton);
+      await tester.pumpAndSettle();
+      expect(rail, findsOneWidget);
+      expect(hideButton, findsOneWidget);
+    });
+
+    testWidgets('הסיור מחזיר סרגל מוסתר, והוא נשאר אחרי הסיור', (
+      tester,
+    ) async {
+      await _pumpWindow(tester, size: const Size(1280, 800));
+      await tester.tap(hideButton);
+      await tester.pumpAndSettle();
+      expect(rail, findsNothing);
+
+      final tour = tester
+          .element(find.byType(CustomTitleBar))
+          .read<TourCubit>();
+      tour.start(libraryLoaded: true);
+      await tester.pump();
+      await tester.pump();
+      expect(rail, findsOneWidget);
+      expect(hideButton, findsOneWidget);
+
+      await tour.skip();
+      await tester.pumpAndSettle();
+      expect(rail, findsOneWidget);
+      expect(hideButton, findsOneWidget);
+    });
+
+    // חלון מחשב צר: סרגל תחתון, ושורת הכותרת עם כפתורי הפעולה.
+    testWidgets('אין כפתור בחלון מחשב צר', (tester) async {
+      await _pumpWindow(tester, size: const Size(500, 800));
+      final history = find.byWidgetPredicate(
+        (w) => w is Tooltip && (w.message ?? '').startsWith('הצג היסטוריה'),
+      );
+      expect(history, findsOneWidget);
+      expect(rail, findsNothing);
+      expect(hideButton, findsNothing);
+    });
+
+    // טלפון לרוחב: יש סרגל צדי, אבל הכפתור היה בא על חשבון הכרטיסיות.
+    testWidgets('אין כפתור בטלפון לרוחב', (tester) async {
+      await _pumpWindow(tester, size: const Size(640, 360));
+      expect(rail, findsOneWidget);
+      expect(hideButton, findsNothing);
+    });
   });
 }
