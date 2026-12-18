@@ -111,13 +111,14 @@ class ViewWindowEntry {
   set closing(bool value) => _closing = value;
 
   /// מסלול הסגירה של החלון, כשהעץ שלו מורכב; בלעדיו — הריסה ישירה.
-  Future<void> Function()? closeHandler;
+  Future<void> Function({bool Function()? onlyIf})? closeHandler;
 
-  /// סגירה מבוקשת (X, Alt+F4, `close()`).
-  Future<void> requestClose() async {
+  /// סגירה מבוקשת (X, Alt+F4, `close()`). [onlyIf] — סגירה מותנית, שמתבטלת
+  /// כשהתנאי כבר לא מתקיים באחד משלביה.
+  Future<void> requestClose({bool Function()? onlyIf}) async {
     final handler = closeHandler;
-    if (handler != null) return handler();
-    handle.destroy();
+    if (handler != null) return handler(onlyIf: onlyIf);
+    if (onlyIf?.call() ?? true) handle.destroy();
   }
 }
 

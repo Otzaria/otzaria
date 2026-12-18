@@ -11,7 +11,6 @@ import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
-import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
 
@@ -410,6 +409,7 @@ class CrossWindowTabDrag {
 
     if (outcome == null || bloc.isClosed) return _hideSystemPreview();
     final peerSlot = outcome.snapped ? null : outcome.slot;
+    if (peerSlot == null && _onlyToPeer(bloc)) return _hideSystemPreview();
     // שחרור לפני תחילת הלולאה יכול להעביר רק לחלון היעד שכבר קיים.
     if (!outcome.ran && peerSlot == null) return _hideSystemPreview();
     debugPrint(
@@ -475,7 +475,7 @@ class CrossWindowTabDrag {
     );
     if (generation == _dragGeneration) _hideSystemPreview();
     if (moved) {
-      if (!bloc.isClosed) bloc.add(RemoveTab(tab));
+      _inProcess.removeMovedTabs(_sourceWindow, bloc, [tab]);
       return;
     }
 
@@ -521,7 +521,7 @@ class CrossWindowTabDrag {
         ? await _inProcess.sendTabToWindow(slot, tab, index: index)
         : false;
     if (moved == true) {
-      if (!bloc.isClosed) bloc.add(RemoveTab(tab));
+      _inProcess.removeMovedTabs(_sourceWindow, bloc, [tab]);
       return;
     }
     // החיווי ביעד הודלק על ידי `notifyDragOver` — יש לכבות אותו.
@@ -568,6 +568,7 @@ class CrossWindowTabDrag {
     // פותחת חלון בפינה (0,0) ואינה מוחקת את הכרטיסיה מהמקור.
     if (target == null) return _hidePreview();
     if (target.isSelf) return _hidePreview();
+    if (target.slot == null && _onlyToPeer(tabsBloc)) return _hidePreview();
 
     // ⚠️ שחרור מעל שורת המשימות אינו מחווה של "פתח חלון כאן". היא נגישה
     // גם בחלון ממוקסם, ולכן שחרור עליה הוא כמעט תמיד החטאה.
@@ -611,7 +612,7 @@ class CrossWindowTabDrag {
     );
     if (moved) {
       if (generation == _dragGeneration) _hideAfterViewOpened();
-      if (!tabsBloc.isClosed) tabsBloc.add(RemoveTab(tab));
+      _inProcess.removeMovedTabs(_sourceWindow, tabsBloc, [tab]);
       return;
     }
     if (generation == _dragGeneration) _hidePreview();
@@ -619,6 +620,11 @@ class CrossWindowTabDrag {
   }
 
   void _hidePreview() => unawaited(_service.endTabDrag());
+
+  /// הכרטיסיה היחידה של חלון Dart עוברת רק לחלון קיים: חלון חדש בשבילה היה
+  /// רק מחליף את החלון שהיא בו (#7715).
+  bool _onlyToPeer(TabsBloc bloc) =>
+      _sourceWindow != AppWindowId.primary && bloc.state.tabs.length == 1;
 
   /// שחרור על "שולחן העבודה" מחוץ לאזור העבודה של כל צג הוא שורת משימות
   /// או appbar, גם כשהמחלקה שלה לא זוהתה. חלון אוצריא שם קולט.
