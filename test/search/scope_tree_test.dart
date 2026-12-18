@@ -317,6 +317,38 @@ void main() {
       final selection = tree.deselectFacet('/תנ״ך', {'/תנ״ך', '/משנה'});
       expect(selection, equals({'/משנה'}));
     });
+
+    test('selectFacets זהה לסימון כל פסק לא מכוסה בנפרד, אב לפני צאצא '
+        '(#6944)', () {
+      final facets = tree.nodesByFacet.keys.toList();
+      const starts = [
+        <String>{},
+        {'/מדרש/הלכה'},
+        {'/תנ״ך', '/מדרש/אגדה'},
+        {'/'},
+      ];
+      for (final start in starts) {
+        for (var mask = 0; mask < 1 << facets.length; mask++) {
+          final picks = [
+            for (var i = 0; i < facets.length; i++)
+              if (mask & (1 << i) != 0) facets[i],
+          ];
+          var expected = Set.of(start);
+          final parentsFirst = [...picks]
+            ..sort((a, b) => a.length.compareTo(b.length));
+          for (final facet in parentsFirst) {
+            if (!tree.isFacetCovered(facet, expected)) {
+              expected = tree.selectFacet(facet, expected);
+            }
+          }
+          expect(
+            tree.selectFacets(picks, Set.of(start)),
+            equals(expected),
+            reason: '$start + $picks',
+          );
+        }
+      }
+    });
   });
 
   group('ScopeTree — ספרים וחיפוש', () {

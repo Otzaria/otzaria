@@ -285,6 +285,18 @@ class ScopeTree {
     return _consolidateSelection(selection);
   }
 
+  /// כמו [selectFacet] לכל אחד מ-[facets], עם איחוד אחד בסוף: איחוד אחרי
+  /// כל פסק עובר על כל העץ, ו"בחר הכל" על אלפי תוצאות נתקע (#6944).
+  Set<String> selectFacets(Iterable<String> facets, Set<String> selection) {
+    if (selection.contains('/')) return {'/'};
+    selection.addAll(facets);
+    final covered = [
+      for (final facet in selection)
+        if (_findCoveringFacet(facet, selection) != null) facet,
+    ];
+    return _consolidateSelection(selection..removeAll(covered));
+  }
+
   Set<String> deselectFacet(String facet, Set<String> selection) {
     if (isAllSelected(selection)) {
       selection

@@ -1219,6 +1219,9 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
           check: null,
           onTap: _clearAll,
         ),
+      // "בחר הכל" לכל הספרים והתיקיות שנמצאו, במקום לסמן אותם אחד-אחד
+      // (#6944). כשכולם כבר מסומנים הוא נעלם, ו"נקה הכל" שמעליו נשאר.
+      if (treeResults.length > 1) ?_selectAllMatchesItem(tree, treeResults),
       for (final author in _authorResults)
         _MenuItem(
           label: author,
@@ -1252,6 +1255,25 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
           onOnly: () => _selectOnly(item.facet),
         ),
     ];
+  }
+
+  _MenuItem? _selectAllMatchesItem(
+    ScopeTree tree,
+    List<ScopeSearchResultItem> matches,
+  ) {
+    final facets = [for (final item in matches) item.facet];
+    final categoryPart = _categoryPart;
+    if (facets.every((facet) => tree.isFacetCovered(facet, categoryPart))) {
+      return null;
+    }
+    return _MenuItem(
+      label: 'בחר הכל',
+      icon: FluentIcons.checkbox_checked_24_regular,
+      check: null,
+      onTap: () => _setCategorySelection(
+        tree.selectFacets(facets, Set<String>.of(_categoryPart)),
+      ),
+    );
   }
 
   // ── בנייה ──────────────────────────────────────────────────────────────
