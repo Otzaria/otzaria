@@ -1042,15 +1042,14 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   return;
                 }
 
-                if (state.showPageShapeView) {
-                  // hasPrimaryFocus ולא hasFocus: ה-Focus הזה עוטף
-                  // את כל גוף המסך (כולל פאנל החיפוש), ו-hasFocus מחזיר true
-                  // גם כשצאצא (שדה החיפוש) ממוקד. unfocus כזה היה מסיר פוקוס
-                  // מכל התת-עץ ומבריח את הסמן משדה החיפוש בכל הקלדה. כאן
-                  // משחררים פוקוס רק אם ה-node הזה עצמו מחזיק בפוקוס.
-                  if (_bookContentFocusNode.hasPrimaryFocus) {
-                    _bookContentFocusNode.unfocus();
-                  }
+                // hasPrimaryFocus ולא hasFocus: ה-Focus הזה עוטף
+                // את כל גוף המסך (כולל פאנל החיפוש), ו-hasFocus מחזיר true
+                // גם כשצאצא (שדה החיפוש) ממוקד. unfocus כזה היה מסיר פוקוס
+                // מכל התת-עץ ומבריח את הסמן משדה החיפוש בכל הקלדה. כאן
+                // משחררים פוקוס רק אם ה-node הזה עצמו מחזיק בפוקוס.
+                if (state.showPageShapeView &&
+                    _bookContentFocusNode.hasPrimaryFocus) {
+                  _bookContentFocusNode.unfocus();
                   return;
                 }
 
@@ -1085,11 +1084,16 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   // ממקד את אזור הגלילה (ProgressiveScroll) דרך ה-requester
                   // שרשם CombinedView; הוא צאצא של ה-Focus הזה,
                   // לכן Ctrl+P/Home וכו' ממשיכים לעבוד. fallback ל-node הזה
-                  // אם אין requester (למשל צורת הדף).
+                  // אם אין requester. בצורת הדף ה-requester של SimpleTextViewer
+                  // ממקד את התוכן; בלעדיו הפוקוס נשאר חונה בשורש אחרי
+                  // שהתצוגה איבדה פוקוס (טאב תוסף ב-Windows), ו-Flutter לא
+                  // מבקש מהמערכת להחזיר את פוקוס החלון (issue #7323).
                   final didFocus =
                       _focusRepository?.requestTabContentFocus(widget.tab) ??
                       false;
-                  if (!didFocus) _bookContentFocusNode.requestFocus();
+                  if (!didFocus && !state.showPageShapeView) {
+                    _bookContentFocusNode.requestFocus();
+                  }
                 }
               });
 
@@ -1169,7 +1173,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           priority: AppTopBarPriority.normal,
           menuAction: AppTopBarMenuAction(
             label: context.settingsText('חזרה למיקום הקודם'),
-            icon: FluentIcons.arrow_left_24_regular,
+            icon: FluentIcons.bookmark_24_regular,
             onPressed: widget.tab.lines.history.value.back == null
                 ? null
                 : () => unawaited(widget.tab.lines.goBack()),

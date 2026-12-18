@@ -26,6 +26,7 @@ import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
+import 'package:otzaria/indexing/indexing_work_status.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
@@ -207,6 +208,62 @@ void main() {
     indexingStates.add(const IndexingInProgress(booksProcessed: 0));
     await tester.pump();
     expect(deferred.value, isFalse);
+  });
+
+  testWidgets('חיווי האינדוקס אינו נעלם ונפתח מחדש בין קובצי PDF (#7661)', (
+    tester,
+  ) async {
+    final indexingStates = StreamController<IndexingState>.broadcast();
+    addTearDown(indexingStates.close);
+    final harness = await _pumpMainWindow(
+      tester,
+      Future.value(Library(categories: [])),
+      indexingStates: indexingStates.stream,
+    );
+    final workStatus = harness.workStatus;
+    bool shown() => workStatus.state.items.containsKey(kIndexingWorkStatusId);
+    Future<void> emit(IndexingState state) async {
+      indexingStates.add(state);
+      await tester.pump();
+    }
+
+    // ריצה של PDF סרוקים: כל קובץ מחולץ ונכתב כסמן ריק, כך ש-
+    // ActualIndexingStarted אינו מגיע, ו-null נשלח בסוף כל חילוץ.
+    await emit(const IndexingInProgress(booksProcessed: 0, totalBooks: 3));
+    await emit(
+      const IndexingInProgress(
+        booksProcessed: 1,
+        totalBooks: 3,
+        pdfPagesProcessed: 4,
+        pdfTotalPages: 10,
+      ),
+    );
+    expect(shown(), isTrue);
+    workStatus.dismiss();
+    expect(workStatus.state.isDismissed, isTrue);
+
+    await emit(const IndexingInProgress(booksProcessed: 1, totalBooks: 3));
+    expect(shown(), isTrue, reason: 'אין להסיר את החיווי בין קובץ לקובץ');
+    expect(
+      workStatus.state.items[kIndexingWorkStatusId]?.detail,
+      'התקדמות: 1/3',
+    );
+    await emit(
+      const IndexingInProgress(
+        booksProcessed: 2,
+        totalBooks: 3,
+        pdfPagesProcessed: 1,
+        pdfTotalPages: 6,
+      ),
+    );
+    expect(
+      workStatus.state.isDismissed,
+      isTrue,
+      reason: 'החלונית שהמשתמש סגר אינה קופצת שוב בכל קובץ',
+    );
+
+    await emit(const IndexingComplete());
+    expect(shown(), isFalse);
   });
 
   testWidgets('רענון ספרייה שנכשל אינו מפיל שגיאה לא מטופלת', (tester) async {
@@ -535,6 +592,7 @@ class _Harness {
     this.indexing,
     this.navigationChanges,
     this.navigation,
+    this.workStatus,
   );
 
   final StreamController<LibraryState> libraryChanges;
@@ -542,6 +600,7 @@ class _Harness {
   final LibraryState initialState;
   final _IndexingBloc indexing;
   final _NavigationBloc navigation;
+  final WorkStatusCubit workStatus;
 }
 
 Future<_Harness> _pumpMainWindow(
@@ -692,6 +751,7 @@ Future<_Harness> _pumpMainWindow(
     indexing,
     navigationChanges,
     navigation,
+    workStatus,
   );
 }
 

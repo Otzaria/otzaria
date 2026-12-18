@@ -76,6 +76,12 @@ class LoadSlow extends PdfBookEvent {
   const LoadSlow();
 }
 
+/// Work before the document opens (font preparation) is still advancing:
+/// do not fail the load, but keep the slow notice.
+class LoadPreparationProgressed extends PdfBookEvent {
+  const LoadPreparationProgressed();
+}
+
 /// The load waits on the user (password dialog): stop the watchdog until
 /// [LoadProgressed].
 class LoadWatchdogPaused extends PdfBookEvent {

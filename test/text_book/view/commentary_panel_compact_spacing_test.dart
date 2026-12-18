@@ -185,8 +185,7 @@ void main() {
       const adjacent = [
         ('בחירת מפרשים', 'כווץ את כל המפרשים'),
         ('כווץ את כל המפרשים', 'פתח כרטיסיית מפרשים'),
-        ('פתח כרטיסיית מפרשים', 'המפרש הבא'),
-        ('המפרש הבא', 'חיפוש'),
+        ('פתח כרטיסיית מפרשים', 'חיפוש'),
       ];
       await pumpPanel(tester, compact: false, pdf: pdf);
       final regular = [
@@ -208,7 +207,6 @@ void main() {
         'בחירת מפרשים',
         'כווץ את כל המפרשים',
         'פתח כרטיסיית מפרשים',
-        'המפרש הבא',
       ];
       Future<List<(Size, Size)>> measure(bool compact) async {
         await pumpPanel(tester, compact: compact, pdf: pdf);
@@ -301,7 +299,6 @@ void main() {
         'בחירת מפרשים',
         'כווץ את כל המפרשים',
         'פתח כרטיסיית מפרשים',
-        'המפרש הבא',
         'חיפוש',
       ]) {
         expect(find.byTooltip(tooltip).hitTestable(), findsOneWidget);

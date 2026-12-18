@@ -1,4 +1,3 @@
-import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
@@ -18,7 +17,11 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/cupertino.dart'
     show cupertinoTextSelectionHandleControls;
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform, visibleForTesting;
+    show
+        AsyncCallback,
+        defaultTargetPlatform,
+        TargetPlatform,
+        visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
 
@@ -40,7 +43,9 @@ import 'package:otzaria/tools/dictionary/widgets/laaz_commentary_subblock.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/services/target_line_links_service.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
@@ -51,6 +56,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/widgets/selection/item_selection_container.dart';
 import 'package:otzaria/widgets/selection/pen_selection_gestures.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
@@ -111,6 +117,7 @@ import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
 import 'package:otzaria/text_book/utils/inline_section_marks_loader.dart';
 import 'package:otzaria/text_book/utils/inline_section_markers.dart';
+import 'package:otzaria/text_book/utils/daf_heading_range.dart';
 import 'package:otzaria/text_book/utils/section_source_links.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart'
@@ -596,7 +603,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   void _cancelPendingPreview() {
     _previewHoverTimer?.cancel();
     _previewHoverGeneration++;
+    _dafHeadingPreview.cancel();
   }
+
+  /// כותרת דף נפתרת לכל העמוד באופן אסינכרוני; רק התשובה האחרונה מוצגת/נפתחת.
+  final _dafHeadingPreview = LatestDafHeadingSource();
+  final _dafHeadingOpen = LatestDafHeadingSource();
 
   /// סמן-האות שחלונית התצוגה שלו פתוחה כעת (שורה + אינדקס בשורה) — מודגש בטקסט
   /// כדי לקשר ויזואלית בין הסמן לחלונית.
@@ -813,6 +825,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   Future<void> _openAnchorTarget(Link link) {
+    _dafHeadingOpen.cancel();
     LinkPreviewOverlay.dismiss(window: _previewWindow);
     return openLinkTarget(link, widget.openBookCallback);
   }
@@ -866,16 +879,31 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   bool _handlePreviewTap(String url) {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return false;
-    final anchor = _anchorLinkFromUrl(url, state);
-    final link = _sectionSourceFromUrl(url, state) ?? anchor?.link;
+    final source = _sectionSourceFromUrl(url, state);
+    final link = source ?? _anchorLinkFromUrl(url, state)?.link;
     if (link == null) return false;
     _cancelPendingPreview();
-    _openAnchorTarget(link);
+    if (source == null) {
+      _openAnchorTarget(link);
+      return true;
+    }
+    final heading = sectionHeadingFromUrl(url, widget.content);
+    _dafHeadingOpen.resolve(source, heading, (link) {
+      if (_isCurrentSectionSource(url, heading)) _openAnchorTarget(link);
+    });
     return true;
   }
 
-  Link? _sectionSourceFromUrl(String url, TextBookLoaded state) {
-    if (!widget.isMainText || state.book.versionTitle != null) {
+  bool _isCurrentSectionSource(String url, String? heading) =>
+      mounted &&
+      TickerMode.getValuesNotifier(context).value.enabled &&
+      _sectionSourceFromUrl(url, context.read<TextBookBloc>().state) != null &&
+      sectionHeadingFromUrl(url, widget.content) == heading;
+
+  Link? _sectionSourceFromUrl(String url, TextBookState state) {
+    if (!widget.isMainText ||
+        state is! TextBookLoaded ||
+        state.book.versionTitle != null) {
       return null;
     }
     return sectionSourceLinkFromUrl(
@@ -996,24 +1024,32 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     final anchor = _anchorLinkFromUrl(url, state);
-    final link =
-        _sectionSourceFromUrl(url, state) ??
-        anchor?.link ??
-        inlineLinkFromPreviewUrl(url);
-    if (link == null) return;
-    LinkPreviewOverlay.show(
-      context,
-      link: link,
-      globalPosition: globalPosition,
-      hoverMode: hoverMode,
-      removeNikud: state.commentaryRemoveNikud,
-      removePunctuation: state.commentaryRemovePunctuation,
-      maxFontSize: widget.fontSize,
-      onOpen: () => _openAnchorTarget(link),
-      onReportTarget: _reportTargetAction(state, link),
-      onDismissed: anchor == null ? null : () => _setActiveAnchor(null, null),
-    );
-    if (anchor != null) _setActiveAnchor(anchor.line, anchor.index);
+    void show(Link link) {
+      LinkPreviewOverlay.show(
+        context,
+        link: link,
+        globalPosition: globalPosition,
+        hoverMode: hoverMode,
+        removeNikud: state.commentaryRemoveNikud,
+        removePunctuation: state.commentaryRemovePunctuation,
+        maxFontSize: widget.fontSize,
+        onOpen: () => _openAnchorTarget(link),
+        onReportTarget: _reportTargetAction(state, link),
+        onDismissed: anchor == null ? null : () => _setActiveAnchor(null, null),
+      );
+      if (anchor != null) _setActiveAnchor(anchor.line, anchor.index);
+    }
+
+    final source = _sectionSourceFromUrl(url, state);
+    if (source != null) {
+      final heading = sectionHeadingFromUrl(url, widget.content);
+      _dafHeadingPreview.resolve(source, heading, (link) {
+        if (_isCurrentSectionSource(url, heading)) show(link);
+      });
+      return;
+    }
+    final link = anchor?.link ?? inlineLinkFromPreviewUrl(url);
+    if (link != null) show(link);
   }
 
   void _handlePreviewHoverExit(String url) {
@@ -1455,6 +1491,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.tab, widget.tab) ||
         oldWidget.isMainText != widget.isMainText) {
+      _cancelPendingPreview();
+      _dafHeadingOpen.cancel();
       _copySelectionRevision++;
       _registerSelectionCopy();
     }
@@ -2542,6 +2580,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     entries.add(const AppContextMenuEntry.divider());
     final reportTargetBook = widget.reportBook ?? state.book;
+    final reportLinkTarget = _linkTargetReportAction(state, index);
     entries.addAll([
       // לעמודת ההערות אין שורת אייקונים, ולכן "העתק" שלה נשאר ברשימה.
       if (reportTargetBook.isOfficialLibraryBook)
@@ -2549,6 +2588,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           label: 'דווח על טעות בספר',
           icon: FluentIcons.error_circle_24_regular,
           onTap: () => _openErrorReportDialog(capturedText ?? ''),
+        ),
+      if (reportLinkTarget != null)
+        AppContextMenuEntry(
+          label: 'דווח על יעד הקישור',
+          icon: FluentIcons.error_circle_24_regular,
+          onTap: reportLinkTarget,
         ),
       const AppContextMenuEntry.divider(),
       if (widget.isBookNotesColumn) ...[
@@ -2654,6 +2699,31 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     return widget.isMainText
         ? prependSectionMarker(decorated, _sectionMarkersByLine[index])
         : decorated;
+  }
+
+  /// "דווח על יעד הקישור" בטור מפרש, כמו במפרשים של התצוגה הרגילה: הקישור
+  /// מהספר לשורה [index] בטור — אותו סינון שהטור מסתנכרן לפיו.
+  AsyncCallback? _linkTargetReportAction(TextBookLoaded state, int index) {
+    final title = widget.bookTitle;
+    if (widget.isMainText || widget.isBookNotesColumn || title == null) {
+      return null;
+    }
+    final line = index + 1;
+    final link = state.links
+        .where(
+          (link) =>
+              line >= link.index2 &&
+              line <= (link.index2End ?? link.index2) &&
+              LinkTypes.isDependentTextLink(link.connectionType) &&
+              utils.getTitleFromPath(link.path2) == title,
+        )
+        .firstOrNull;
+    if (link == null) return null;
+    return ContextMenuUtils.linkTargetReportAction(
+      context: context,
+      linkContext: linkTargetReportContextForText(state, link),
+      fontSize: widget.fontSize,
+    );
   }
 
   /// תתי-התפריטים "מפרשים" ו"קישורים" של שורת המפרש שנלחצה — כמו בלחיצה ימנית
@@ -3617,13 +3687,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     ReadingSegments? segments,
     bool continuous,
   ) {
-    final line = _buildLine(
-      index,
-      state,
-      context,
-      noteMap,
-      segments != null && index < segments.length ? segments[index] : null,
-      continuous,
+    final line = ItemSelectionContainer(
+      child: _buildLine(
+        index,
+        state,
+        context,
+        noteMap,
+        segments != null && index < segments.length ? segments[index] : null,
+        continuous,
+      ),
     );
     final bannerText = state.protection.bannerText;
     if (index == 0 && widget.isMainText && state.protection.hasBanner) {

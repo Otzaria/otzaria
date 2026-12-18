@@ -109,6 +109,45 @@ void main() {
       expect(db.select('SELECT * FROM plugin_kv_store'), hasLength(1));
     });
 
+    test('הענקה מהדיאלוג אפשרית רק בהתקנה הנוכחית וטרם החלטה', () {
+      const permission = pluginClipboardReadPermission;
+      final plugin = _plugin(version: '1.0.0', permissions: [permission]);
+      bool grant(InstalledPlugin source) =>
+          PluginSystemDatabase.applyPromptedPermissionGrant(
+            db,
+            source,
+            permission,
+          );
+
+      expect(grant(plugin), isFalse);
+      PluginSystemDatabase.applyPluginInstall(db, plugin, {permission: false});
+      expect(grant(plugin), isTrue);
+      PluginSystemDatabase.applyPermission(
+        db,
+        plugin.pluginId,
+        permission,
+        false,
+      );
+      expect(grant(plugin), isFalse);
+      expect(_grants(db), {permission: false});
+
+      db.execute('DELETE FROM plugin_installation');
+      db.execute('DELETE FROM plugin_permission_grant');
+      expect(grant(plugin), isFalse);
+      expect(_grants(db), isEmpty);
+
+      final reopened = plugin.copyWith(
+        installedAt: plugin.installedAt.add(const Duration(seconds: 1)),
+      );
+      PluginSystemDatabase.applyPluginInstall(db, reopened, {
+        permission: false,
+      });
+      expect(grant(plugin), isFalse);
+      expect(_grants(db), isEmpty);
+      expect(grant(reopened), isTrue);
+      expect(_grants(db), {permission: true});
+    });
+
     test('שדרוג מותנה של רשומה ללא שינוי שומר הרשאות', () {
       final previous = _plugin(version: '1.0.0', permissions: ['reader.open']);
       PluginSystemDatabase.applyPluginInstall(db, previous, {
@@ -654,6 +693,51 @@ void main() {
       expect(_grants(db), {
         'app.startup_contributions': false,
         'reader.open': true,
+      });
+    });
+
+    group('הרשאת פעולה שכבויה בברירת המחדל (issue #6988)', () {
+      const clipboard = 'clipboard.read';
+
+      test('כבויה בלי שהוחלט עליה — אין רשומה, כלומר "טרם הוחלט"', () {
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(
+            version: '1.0.0',
+            permissions: const [clipboard, 'reader.open'],
+          ),
+          const {clipboard: false, 'reader.open': true},
+        );
+        expect(_grants(db), {'reader.open': true});
+      });
+
+      test('אושרה בהתקנה — נשמרת', () {
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '1.0.0', permissions: const [clipboard]),
+          const {clipboard: true},
+        );
+        expect(_grants(db), {clipboard: true});
+      });
+
+      test('המשתמש כיבה בידיים — הסירוב נשמר גם אחרי עדכון', () {
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '1.0.0', permissions: const [clipboard]),
+          const {clipboard: true},
+        );
+        PluginSystemDatabase.applyPermission(
+          db,
+          'test.atomic.install',
+          clipboard,
+          false,
+        );
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '2.0.0', permissions: const [clipboard]),
+          const {clipboard: false},
+        );
+        expect(_grants(db), {clipboard: false});
       });
     });
 

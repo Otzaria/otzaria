@@ -476,15 +476,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
     ),
     (
       screen: Screen.reading,
-      icon: OtzariaIcons.otzaria_icon_2_page_24_regular,
-      iconFilled: OtzariaIcons.otzaria_icon_2_page_24_filled,
+      icon: OtzariaIcons.book_open_iyun_24_regular,
+      iconFilled: OtzariaIcons.book_open_iyun_24_filled,
       label: 'עיון',
       shortcutKey: 'key-shortcut-open-reading-screen',
     ),
     (
       screen: Screen.search,
-      icon: OtzariaIcons.search_24_regular,
-      iconFilled: OtzariaIcons.search_24_filled,
+      icon: OtzariaIcons.search_empty_24_regular,
+      iconFilled: OtzariaIcons.search_empty_24_filled,
       label: 'חיפוש',
       shortcutKey: 'key-shortcut-open-new-search',
     ),
@@ -3491,7 +3491,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
             listener: (context, state) {
               final cubit = context.read<WorkStatusCubit>();
               if (state is IndexingInProgress &&
-                  shouldShowIndexingWorkStatus(state)) {
+                  shouldShowIndexingWorkStatus(
+                    state,
+                    isShown: cubit.state.items.containsKey(
+                      kIndexingWorkStatusId,
+                    ),
+                  )) {
                 final indexingBloc = context.read<IndexingBloc>();
                 cubit.upsert(
                   indexingWorkStatusItem(

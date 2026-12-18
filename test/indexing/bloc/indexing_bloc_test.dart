@@ -58,7 +58,11 @@ void main() {
     final status = WorkStatusCubit();
     addTearDown(status.close);
     final subscription = bloc.stream.listen((state) {
-      if (state is IndexingInProgress && shouldShowIndexingWorkStatus(state)) {
+      if (state is IndexingInProgress &&
+          shouldShowIndexingWorkStatus(
+            state,
+            isShown: status.state.items.containsKey(kIndexingWorkStatusId),
+          )) {
         status.upsert(
           indexingWorkStatusItem(
             state,

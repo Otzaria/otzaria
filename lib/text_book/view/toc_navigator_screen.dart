@@ -693,6 +693,7 @@ class _TocViewerState extends State<TocViewer>
           final delegate = NavPanelSearchDelegate(
             controller: searchController,
             hintText: 'איתור כותרת',
+            icon: OtzariaIcons.search_in_titles_24_regular,
             focusNode: widget.focusNode,
             onChanged: _onSearchChanged,
             onSubmitted: (_) {

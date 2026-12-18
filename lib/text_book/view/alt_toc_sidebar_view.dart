@@ -1008,6 +1008,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     final delegate = NavPanelSearchDelegate(
       controller: _searchController,
       hintText: 'איתור כותרת...',
+      icon: OtzariaIcons.search_in_titles_24_regular,
       focusNode: widget.focusNode,
       onChanged: _onSearchChanged,
       onSubmitted: (_) => _openHighlightedMatch(),

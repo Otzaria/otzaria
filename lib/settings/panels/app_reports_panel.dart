@@ -23,6 +23,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:otzaria/utils/file/hebrew_dated_file_name.dart';
 
 /// דיווחים על התוכנה בחלון ניהול הדיווחים: פתיחת הטופס, מצב הדיווח אחרי
 /// קריסה, וניהול התור וההיסטוריה — באותו מבנה כמו דיווחי הטעויות והתוספים.
@@ -491,9 +492,13 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
       final path = await saveFileWithExtension(
         context: context,
         dialogTitle: context.settingsText('בחר מיקום לשמירת היסטוריית דיווחים'),
-        fileName: includeText
-            ? 'otzaria-sent-reports-full.json'
-            : 'otzaria-sent-reports.json',
+        fileName: hebrewDatedFileName(
+          context.settingsText(
+            includeText ? 'דיווחים שנשלחו כולל תוכן' : 'דיווחים שנשלחו',
+          ),
+          'json',
+          DateTime.now(),
+        ),
         initialDirectory: directory?.path,
         extension: 'json',
         bytes: Uint8List.fromList(utf8.encode(payload)),

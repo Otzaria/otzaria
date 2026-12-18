@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/rendering.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
@@ -126,34 +127,40 @@ class _CalendarEventsPanelState extends State<CalendarEventsPanel> {
             ],
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
+          // שורה אחת כשהכול נכנס; אחרת הבורר יורד לשורה משלו, ממורכז.
+          _CreateAndSelectorBar(
+            textDirection: Directionality.of(context),
             children: [
-              ActionButton.recommended(
-                text: 'צור אירוע',
-                icon: FluentIcons.add_24_regular,
-                onPressed: () => widget.onCreateEvent(),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ActionButton.recommended(
+                    text: 'צור אירוע',
+                    icon: FluentIcons.add_24_regular,
+                    onPressed: () => widget.onCreateEvent(),
+                  ),
+                  if (widget.state.googleCalendarEnabled &&
+                      !widget.isOfflineMode)
+                    BarButton.icon(
+                      tooltip: widget.state.googleCalendarConnected
+                          ? 'סנכרן Google'
+                          : 'חבר ל-Google',
+                      icon: FluentIcons.arrow_sync_24_regular,
+                      selected: widget.state.googleCalendarSyncInProgress,
+                      onPressed: widget.state.googleCalendarSyncInProgress
+                          ? () {}
+                          : () {
+                              final cubit = context.read<CalendarCubit>();
+                              if (widget.state.googleCalendarConnected) {
+                                cubit.syncGoogleCalendar(interactive: true);
+                              } else {
+                                cubit.connectGoogleCalendar();
+                              }
+                            },
+                    ),
+                ],
               ),
-              if (widget.state.googleCalendarEnabled && !widget.isOfflineMode)
-                BarButton.icon(
-                  tooltip: widget.state.googleCalendarConnected
-                      ? 'סנכרן Google'
-                      : 'חבר ל-Google',
-                  icon: FluentIcons.arrow_sync_24_regular,
-                  selected: widget.state.googleCalendarSyncInProgress,
-                  onPressed: widget.state.googleCalendarSyncInProgress
-                      ? () {}
-                      : () {
-                          final cubit = context.read<CalendarCubit>();
-                          if (widget.state.googleCalendarConnected) {
-                            cubit.syncGoogleCalendar(interactive: true);
-                          } else {
-                            cubit.connectGoogleCalendar();
-                          }
-                        },
-                ),
               AppSegmentedControl<CalendarEventsView>(
                 currentValue: widget.state.eventsView,
                 onChanged: context.read<CalendarCubit>().setEventsView,
@@ -433,3 +440,93 @@ Widget _eventChip({
   tooltip: tooltip ?? text,
   maxLines: maxLines,
 );
+
+/// "צור אירוע" (וכפתור Google) בקצה ההתחלה והבורר בקצה הסוף כשהכול נכנס
+/// בשורה אחת. כשאין מקום הבורר יורד לשורה משלו וממורכז, ו"צור אירוע" נשאר
+/// במקומו בקצה ההתחלה (issue #7558).
+class _CreateAndSelectorBar extends MultiChildRenderObjectWidget {
+  const _CreateAndSelectorBar({
+    required this.textDirection,
+    required super.children,
+  });
+
+  final TextDirection textDirection;
+
+  @override
+  _RenderCreateAndSelectorBar createRenderObject(BuildContext context) =>
+      _RenderCreateAndSelectorBar(textDirection);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderCreateAndSelectorBar renderObject,
+  ) {
+    renderObject.textDirection = textDirection;
+  }
+}
+
+class _RenderCreateAndSelectorBar extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, MultiChildLayoutParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, MultiChildLayoutParentData> {
+  _RenderCreateAndSelectorBar(this._textDirection);
+
+  static const double _spacing = AppTokens.spaceSM;
+
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (value == _textDirection) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! MultiChildLayoutParentData) {
+      child.parentData = MultiChildLayoutParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final create = firstChild!;
+    final selector = childAfter(create)!;
+    final width = constraints.maxWidth;
+    create.layout(constraints.loosen(), parentUsesSize: true);
+    selector.layout(constraints.loosen(), parentUsesSize: true);
+    final rtl = _textDirection == TextDirection.rtl;
+    double start(RenderBox child) => rtl ? width - child.size.width : 0;
+    double end(RenderBox child) => rtl ? 0 : width - child.size.width;
+    final createData = create.parentData! as MultiChildLayoutParentData;
+    final selectorData = selector.parentData! as MultiChildLayoutParentData;
+    if (create.size.width + _spacing + selector.size.width <= width) {
+      final height = create.size.height > selector.size.height
+          ? create.size.height
+          : selector.size.height;
+      createData.offset = Offset(
+        start(create),
+        (height - create.size.height) / 2,
+      );
+      selectorData.offset = Offset(
+        end(selector),
+        (height - selector.size.height) / 2,
+      );
+      size = constraints.constrain(Size(width, height));
+    } else {
+      createData.offset = Offset(start(create), 0);
+      final top = create.size.height + _spacing;
+      selectorData.offset = Offset((width - selector.size.width) / 2, top);
+      size = constraints.constrain(
+        Size(width, top + selector.size.height),
+      );
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}

@@ -84,6 +84,14 @@ const pluginFolderAccessPermission = 'fs.folder_access';
 /// הרשאת דפדפן לקריאת לוח ההעתקה מתוך WebView של התוסף; כבויה כברירת מחדל.
 const pluginClipboardReadPermission = 'clipboard.read';
 
+/// הרשאות פעולה שכבויות בברירת המחדל ושהתוסף מבקש ברגע השימוש (issue #6988).
+///
+/// כל עוד המשתמש לא החליט עליהן אין להן רשומה שמורה, וכשהתוסף משתמש בהן
+/// המשתמש נשאל אם לאשר — כמו בתוספי כרום. הרשאה שהמשתמש כיבה בידיים נשמרת
+/// כסירוב ואינה נשאלת. הרשאות קבועות (עלייה, רקע, תרומות עלייה) אינן כאן:
+/// הן בתוקף כל הזמן, ושאלה עליהן הייתה קופצת מיד עם ההתקנה.
+const pluginRuntimePromptPermissions = <String>{pluginClipboardReadPermission};
+
 /// הרשאת דפדפן למניית הגופנים המותקנים מתוך WebView של התוסף
 /// (`queryLocalFonts()` — Local Font Access API).
 ///

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -345,10 +346,12 @@ void main() {
         expect(tester.widget<CategoryGridItem>(officialCard).compact, isTrue);
         expect(tester.widget<CategoryGridItem>(personalCard).compact, isFalse);
         if (scale == 1.0) {
+          // לפחות שליש מכרטיס ספר; בטלפון רצפת שתי השורות (שם ונתיב,
+          // #6893) מגביהה אותה, אבל היא עדיין נמוכה בהרבה מכרטיס ספר.
           expect(
             officialRect.height,
-            closeTo(bookRect.height / 3, 4),
-            reason: 'גובה משבצת המדף הוא כשליש מכרטיס ספר',
+            inInclusiveRange(bookRect.height / 3 - 4, bookRect.height / 2),
+            reason: 'משבצת המדף נמוכה מכרטיס ספר',
           );
         }
         // שום טקסט אינו חורג מהמשבצת.
@@ -362,6 +365,78 @@ void main() {
           expect(rect.bottom, lessThanOrEqualTo(bounds.bottom));
         }
       });
+    }
+
+    // issue #6893: שם מדף ארוך לא נחתך בגלל הנתיב שלצידו. הנתיב בשורה שנייה,
+    // כמו שורת המחבר בכרטיס ספר.
+    for (final (size, scale) in [
+      (const Size(1200, 800), 1.0),
+      (const Size(1200, 800), 2.0),
+      (const Size(411, 731), 1.0),
+    ]) {
+      testWidgets(
+        'שם המדף ברוחב מלא והנתיב מתחתיו ברוחב ${size.width} ובהגדלה $scale',
+        (tester) async {
+          const title = 'באר היטב (על התורה)';
+          final library = Library(categories: []);
+          final parent = _category(
+            'תנ״ך, מפרשים, מפרשים נוספים',
+            _category('ספרי מפרשים', library, isOfficial: true),
+            isOfficial: true,
+          );
+          await _pumpLibraryBrowser(
+            tester,
+            LibraryState(
+              library: library,
+              currentCategory: library,
+              searchResults: [TextBook(title: 'באר היטב', author: 'מחבר')],
+              searchCategoryResults: [
+                _category(title, parent, isOfficial: true),
+              ],
+              searchQuery: 'באר היטב',
+            ),
+            size: size,
+            textScale: scale,
+            showPreview: false,
+          );
+          expect(tester.takeException(), isNull);
+
+          final shelf = find.widgetWithText(CategoryGridItem, title);
+          expect(tester.widget<CategoryGridItem>(shelf).compact, isTrue);
+          final titleText = find.descendant(
+            of: shelf,
+            matching: find.text(title),
+          );
+          final pathText = find.descendant(
+            of: shelf,
+            matching: find.textContaining(parent.title),
+          );
+          final titleParagraph = tester.renderObject<RenderParagraph>(
+            titleText,
+          );
+          expect(
+            titleParagraph.didExceedMaxLines,
+            isFalse,
+            reason: 'שם המדף אינו נחתך ב-"..."',
+          );
+          final titleRect = tester.getRect(titleText);
+          final pathRect = tester.getRect(pathText);
+          expect(
+            pathRect.top,
+            greaterThanOrEqualTo(titleRect.bottom - 0.01),
+            reason: 'הנתיב בשורה שנייה, מתחת לשם',
+          );
+          final bounds = tester.getRect(shelf).inflate(0.01);
+          for (final rect in [titleRect, pathRect]) {
+            expect(rect.top, greaterThanOrEqualTo(bounds.top));
+            expect(rect.bottom, lessThanOrEqualTo(bounds.bottom));
+          }
+          expect(
+            bounds.bottom,
+            lessThan(tester.getTopLeft(find.byType(BookGridItem).first).dy),
+          );
+        },
+      );
     }
 
     testWidgets('המדף מתאים עצמו להגדלת טקסט ולשינוי גודל החלון', (

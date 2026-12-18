@@ -1201,6 +1201,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
         final delegate = NavPanelSearchDelegate(
           controller: _navSearchController,
           hintText: 'איתור כותרת...',
+          icon: OtzariaIcons.search_in_titles_24_regular,
           onClear: () {},
         );
 
