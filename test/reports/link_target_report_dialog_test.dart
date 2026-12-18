@@ -47,6 +47,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/utils/ui/context_menu_utils.dart';
+import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:path/path.dart' as path;
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -1198,21 +1199,31 @@ void main() {
           sourceBook: TextBook(id: 7, title: _sourceTitle, categoryId: 2),
           link: link,
         );
-        List<String?> labels({LinkTargetReportContext? source}) =>
+        List<AppContextMenuEntry>? reportItems({
+          LinkTargetReportContext? source,
+        }) =>
             ContextMenuUtils.buildCommentaryContextMenu(
-              context: harness.context,
-              link: link,
-              linkReportContext: source,
-              openBookCallback: (_) {},
-              onCopySelected: () {},
-              fontSize: 20,
-              displayProfile: TextDisplayProfile.defaults,
-            ).map((entry) => entry.label).toList();
+                  context: harness.context,
+                  link: link,
+                  linkReportContext: source,
+                  openBookCallback: (_) {},
+                  onCopySelected: () {},
+                  fontSize: 20,
+                  displayProfile: TextDisplayProfile.defaults,
+                )
+                .where((entry) => entry.label == 'דווח על שגיאה')
+                .firstOrNull
+                ?.children;
+        bool? enabled(List<AppContextMenuEntry>? items, String label) =>
+            items?.singleWhere((entry) => entry.label == label).enabled;
 
-        expect(labels(), isNot(contains('דווח על יעד הקישור')));
-        expect(labels(source: captured), contains('דווח על יעד הקישור'));
+        expect(enabled(reportItems(), 'על יעד הקישור'), isNot(isTrue));
         expect(
-          labels(source: captured).contains('דווח על טעות בספר'),
+          enabled(reportItems(source: captured), 'על יעד הקישור'),
+          isTrue,
+        );
+        expect(
+          enabled(reportItems(source: captured), 'על טעות בספר'),
           targetSource.isOfficial,
         );
       }
