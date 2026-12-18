@@ -6,12 +6,17 @@ enum LineageKind { study, family, marriage }
 /// A person drawn above or below the author.
 class LineagePerson {
   const LineagePerson({
-    required this.biography,
+    required this.name,
     required this.kind,
     required this.role,
+    this.biography,
   });
 
-  final Biography biography;
+  /// The name as the bundle gives it: the entry's name when there is one.
+  final String name;
+
+  /// The person's own entry, when the relation points to one.
+  final Biography? biography;
   final LineageKind kind;
 
   /// What the person is to the author: "רבו", "בנו".
@@ -32,11 +37,6 @@ class AuthorLineage {
 
   bool get hasRelations => above.isNotEmpty || below.isNotEmpty;
 
-  /// Gregorian year of death that makes a person contemporary.
-  static const int _contemporaryDeath = 1941;
-  static const int _contemporaryBirth = 1890;
-  static const String _contemporaryEra = 'acharonei_zmanenu';
-
   static const Map<String, (bool, LineageKind)> _family = {
     'אביו': (true, LineageKind.family),
     'חותנו': (true, LineageKind.marriage),
@@ -45,19 +45,9 @@ class AuthorLineage {
     'חתנו': (false, LineageKind.marriage),
   };
 
-  /// Who taught a contemporary is often claimed without a solid source, and
-  /// the bundle does not say how well a claim is sourced, so a teacher–student
-  /// link with a contemporary is not drawn. Family links are.
-  static bool isContemporary(Biography person) {
-    final died = person.died?.gregorianYear;
-    if (died != null) return died >= _contemporaryDeath;
-    if (person.era == _contemporaryEra) return true;
-    final born = person.born?.gregorianYear;
-    return born != null && born >= _contemporaryBirth;
-  }
-
-  /// Builds the lineage of [author] from the relations that point to another
-  /// entry of the bundle. Relations given by name only are left out.
+  /// Builds the lineage of [author] from its relations. A relation that
+  /// points to another entry of the bundle is drawn with that entry; one given
+  /// by name only is drawn by its name.
   factory AuthorLineage.of(Biography author, Iterable<Biography> entries) {
     final byId = {for (final entry in entries) entry.id: entry};
     final above = <LineagePerson>[];
@@ -71,13 +61,12 @@ class AuthorLineage {
       String role,
     ) {
       final person = byId[related.ref];
-      if (person == null) return;
-      if (kind == LineageKind.study &&
-          (isContemporary(author) || isContemporary(person))) {
-        return;
-      }
-      if (!seen.add(person.id)) return;
-      target.add(LineagePerson(biography: person, kind: kind, role: role));
+      final name = person?.name ?? related.name.trim();
+      if (name.isEmpty) return;
+      if (!seen.add(person?.id ?? 'name:$name')) return;
+      target.add(
+        LineagePerson(name: name, biography: person, kind: kind, role: role),
+      );
     }
 
     for (final teacher in author.teachers) {

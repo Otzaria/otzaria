@@ -38,7 +38,7 @@ class AuthorLineagePanel extends StatelessWidget {
       children: [
         if (lineage.hasRelations)
           DetailsCard(
-            title: 'מקומו',
+            title: 'קשרים',
             icon: OtzariaIcons.person_24_regular,
             children: [
               _LineageDiagram(lineage: lineage, openBiography: openBiography),
@@ -147,11 +147,14 @@ class _LineageDiagram extends StatelessWidget {
                 person.role,
                 style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
               ),
-              AppInlineLink(
-                text: person.biography.name,
-                onTap: () => openBiography(person.biography.id),
-                style: text.bodyMedium?.copyWith(color: cs.onSurface),
-              ),
+              if (person.biography case final biography?)
+                AppInlineLink(
+                  text: person.name,
+                  onTap: () => openBiography(biography.id),
+                  style: text.bodyMedium?.copyWith(color: cs.onSurface),
+                )
+              else
+                Text(person.name, style: text.bodyMedium),
             ],
           ),
         ),

@@ -44,8 +44,8 @@ void main() {
         for (final id in ['rav', 'talmid', 'av', 'ben', 'ach'])
           _person(id, died: 1800),
       ]);
-      expect(lineage.above.map((p) => p.biography.id), ['rav', 'av']);
-      expect(lineage.below.map((p) => p.biography.id), ['ben', 'talmid']);
+      expect(lineage.above.map((p) => p.biography!.id), ['rav', 'av']);
+      expect(lineage.below.map((p) => p.biography!.id), ['ben', 'talmid']);
     });
 
     test('tells study, family and marriage apart', () {
@@ -68,16 +68,19 @@ void main() {
       ]);
     });
 
-    test('leaves out a relation that has no entry', () {
+    test('draws a relation that has no entry by its name', () {
       final author = _person(
         'author',
         died: 1837,
         teachers: [
           const RelatedPerson(name: 'שם בלבד'),
           _ref('missing'),
+          const RelatedPerson(name: ' '),
         ],
       );
-      expect(AuthorLineage.of(author, [author]).hasRelations, isFalse);
+      final lineage = AuthorLineage.of(author, [author]);
+      expect(lineage.above.map((p) => p.name), ['שם בלבד', 'missing']);
+      expect(lineage.above.map((p) => p.biography), [isNull, isNull]);
     });
 
     test('lists a person once', () {
@@ -94,48 +97,22 @@ void main() {
       expect(lineage.above, hasLength(1));
     });
 
-    test('draws no teacher of a contemporary author', () {
-      final author = _person('author', died: 1953, teachers: [_ref('rav')]);
+    test('draws the teachers and students of a contemporary', () {
+      final author = _person(
+        'author',
+        died: 1953,
+        teachers: [_ref('rav')],
+        students: [_ref('t')],
+        family: [_ref('av', 'אביו')],
+      );
       final lineage = AuthorLineage.of(author, [
         author,
         _person('rav', died: 1900),
-      ]);
-      expect(lineage.hasRelations, isFalse);
-    });
-
-    test('draws the father and son of a contemporary author', () {
-      final author = _person(
-        'author',
-        died: 1985,
-        family: [_ref('av', 'אביו'), _ref('ben', 'בנו')],
-      );
-      final lineage = AuthorLineage.of(author, [
-        author,
-        _person('av', died: 1900),
-        _person('ben', died: 2010),
-      ]);
-      expect(lineage.above.map((p) => p.biography.id), ['av']);
-      expect(lineage.below.map((p) => p.biography.id), ['ben']);
-    });
-
-    test('draws no student who is a contemporary', () {
-      final author = _person('author', died: 1933, students: [_ref('t')]);
-      final lineage = AuthorLineage.of(author, [
-        author,
         _person('t', died: 1990),
+        _person('av', died: 1900),
       ]);
-      expect(lineage.hasRelations, isFalse);
-    });
-
-    test('contemporaries are told by death, then by era, then by birth', () {
-      expect(AuthorLineage.isContemporary(_person('a', died: 1940)), isFalse);
-      expect(AuthorLineage.isContemporary(_person('a', died: 1941)), isTrue);
-      expect(
-        AuthorLineage.isContemporary(_person('a', era: 'acharonei_zmanenu')),
-        isTrue,
-      );
-      expect(AuthorLineage.isContemporary(_person('a', born: 1900)), isTrue);
-      expect(AuthorLineage.isContemporary(_person('a', born: 1700)), isFalse);
+      expect(lineage.above.map((p) => p.biography!.id), ['rav', 'av']);
+      expect(lineage.below.map((p) => p.biography!.id), ['t']);
     });
   });
 
@@ -232,7 +209,7 @@ void main() {
       );
       await pump(tester, AuthorLineage.of(author, [author, rav]));
       expect(find.text('רבו של המחבר'), findsOneWidget);
-      expect(find.text('מקומו'), findsOneWidget);
+      expect(find.text('קשרים'), findsOneWidget);
       expect(find.text('ציר השנים'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -242,7 +219,7 @@ void main() {
     ) async {
       final author = _person('author', died: 1837);
       await pump(tester, AuthorLineage.of(author, [author]));
-      expect(find.text('מקומו'), findsNothing);
+      expect(find.text('קשרים'), findsNothing);
       expect(find.text('ציר השנים'), findsOneWidget);
     });
 
