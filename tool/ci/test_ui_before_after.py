@@ -60,6 +60,21 @@ class UiBeforeAfterTest(unittest.TestCase):
         manifest = self.run_report()
         self.assertEqual((manifest["changes"], manifest["unchanged"]), ([], 1))
 
+    def test_counts_pixels_changed_in_any_visible_channel(self):
+        base = Image.new("RGBA", (100, 100), (10, 20, 30, 255))
+        after = base.copy()
+        for x in range(5):
+            after.putpixel((x, 0), (10, 20, 31, 255))
+        self.assertEqual(report.diff_fraction(base, after), report.TOLERANCE)
+        after.putpixel((5, 0), (10, 20, 30, 254))
+        self.assertEqual(report.diff_fraction(base, after), 0.0006)
+        self.assertEqual(report.difference_mask(base, after).getpixel((5, 0)), 255)
+
+    def test_fully_transparent_colors_do_not_count(self):
+        base = Image.new("RGBA", (1, 1), (10, 20, 30, 0))
+        after = Image.new("RGBA", (1, 1), (255, 255, 255, 0))
+        self.assertEqual(report.diff_fraction(base, after), 0.0)
+
     def test_images_beyond_the_cap_are_listed_without_a_sheet(self):
         for i in range(report.MAX_IMAGES + 2):
             save(self.after, f"a/goldens/n{i:03}.png", "white", (4, 4))

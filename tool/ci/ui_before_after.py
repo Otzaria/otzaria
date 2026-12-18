@@ -29,7 +29,7 @@ def display_name(relative):
 def collect(root):
     return {display_name(path.relative_to(root)): path
             for path in sorted(Path(root).rglob("*.png"))
-            if "failures" not in path.relative_to(root).parts}
+            if path.parent.name == "goldens"}
 
 
 def load(path):
@@ -37,11 +37,19 @@ def load(path):
         return image.convert("RGBA")
 
 
+def difference_mask(before, after):
+    mask = Image.new("L", before.size)
+    # Flutter's golden comparator reads premultiplied RGBA pixels.
+    for channel in ImageChops.difference(before.convert("RGBa"), after.convert("RGBa")).split():
+        mask = ImageChops.lighter(mask, channel)
+    return mask.point(lambda value: 255 if value else 0)
+
+
 def diff_fraction(before, after):
     """Share of differing pixels; 1.0 when the sizes differ."""
     if before.size != after.size:
         return 1.0
-    mask = ImageChops.difference(before, after).convert("L").point(lambda v: 255 if v else 0)
+    mask = difference_mask(before, after)
     same = mask.histogram()[0]
     total = before.size[0] * before.size[1]
     return (total - same) / total if total else 0.0
@@ -52,7 +60,7 @@ def diff_panel(before, after):
     base.alpha_composite(after)
     base = Image.blend(base, Image.new("RGBA", base.size, (255, 255, 255, 255)), 0.7)
     if before.size == after.size:
-        mask = ImageChops.difference(before, after).convert("L").point(lambda v: 255 if v else 0)
+        mask = difference_mask(before, after)
         base.paste(Image.new("RGBA", base.size, (255, 0, 0, 255)), mask=mask)
     return base
 
@@ -91,7 +99,7 @@ def build_report(before_dir, after_dir, out_dir):
             if fraction <= TOLERANCE:
                 unchanged += 1
                 continue
-            status, percent = "changed", round(fraction * 100, 2)
+            status, percent = "changed", round(fraction * 100, 4)
         change = {"name": name, "status": status, "diff_percent": percent, "image": None}
         if len(changes) < MAX_IMAGES:
             image_name = name.replace("/", "__") + ".png"
