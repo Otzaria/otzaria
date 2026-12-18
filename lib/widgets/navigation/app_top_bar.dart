@@ -464,15 +464,15 @@ class _AppTopBarState extends State<AppTopBar>
     return result;
   }
 
-  /// שורת פריטים (התחלה או סיום), או null כשאין פריטים. עם פריט שיכול לעבור
-  /// ל"עוד" היא מקפלת לפי עדיפות; בלעדיו היא [Row] רגיל, כמו תמיד.
+  /// במצב ממוזג שומרים על אותה שורה גם כשפעולה מתקפלת מופיעה או נעלמת,
+  /// כדי שהכפתורים הקבועים ישמרו על מיקוד המקלדת.
   Widget? _buildItemsRow(
     BuildContext context,
     List<AppTopBarItem> items, {
     bool merged = false,
   }) {
     if (items.isEmpty) return null;
-    if (!items.any((i) => i.foldable)) {
+    if (!merged && !items.any((i) => i.foldable)) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: _itemsToWidgets(context, items),
@@ -558,14 +558,15 @@ class _AppTopBarState extends State<AppTopBar>
     final merged = widget.mergeFoldedIntoTrailingMenu;
     final leadingWidget = _buildItemsRow(context, leadingItems, merged: merged);
     final trailingWidget = _buildItemsRow(context, trailingItems);
-    final hasFoldable =
+    final needsAdaptiveLayout =
+        merged ||
         leadingItems.any((i) => i.foldable) ||
         trailingItems.any((i) => i.foldable);
 
     final Widget toolbar =
         widget.minCenterWidth == null &&
             widget.minTrailingWidth == null &&
-            !hasFoldable
+            !needsAdaptiveLayout
         ? NavigationToolbar(
             middleSpacing: 8.0,
             leading: leadingWidget,
