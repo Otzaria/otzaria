@@ -204,6 +204,13 @@ Future<SearchBloc> _pumpFiltering(
   return searchBloc;
 }
 
+/// שורת תיקייה בעץ: גם כשהיא מאוחדת עם הוריה לשורה אחת ("הלכה › טור › בית יוסף").
+Finder _folderRow(String title) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Text &&
+      (widget.data == title || (widget.data?.endsWith('› $title') ?? false)),
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -228,21 +235,23 @@ void main() {
       bloc.add(UpdateSearchQuery(parsed.query));
       await tester.pumpAndSettle();
       expect(bloc.state.results, hasLength(3));
-      expect(find.text('רשב"א'), findsOneWidget);
-      expect(find.text('בית יוסף'), findsOneWidget);
+      expect(_folderRow('רשב"א'), findsOneWidget);
+      expect(find.text('חידושי הרשב"א על ברכות'), findsOneWidget);
+      expect(_folderRow('בית יוסף'), findsOneWidget);
 
-      await tester.tap(find.text('בית יוסף'));
+      await tester.tap(_folderRow('בית יוסף'));
       await tester.pumpAndSettle();
       expect(bloc.state.results, hasLength(2));
       expect(bloc.state.searchScopeFacets, scope);
       // כמו לשוניות חיפוש: הבחירה באחד אינה מעלימה את השני מהעץ.
-      expect(find.text('רשב"א'), findsOneWidget);
-      expect(find.text('בית יוסף'), findsOneWidget);
+      expect(_folderRow('רשב"א'), findsOneWidget);
+      expect(find.text('חידושי הרשב"א על ברכות'), findsOneWidget);
+      expect(_folderRow('בית יוסף'), findsOneWidget);
 
-      await tester.tap(find.text('רשב"א'));
+      await tester.tap(_folderRow('רשב"א'));
       await tester.pumpAndSettle();
       expect(bloc.state.results.single.filePath, 'id:1');
-      expect(find.text('בית יוסף'), findsOneWidget);
+      expect(_folderRow('בית יוסף'), findsOneWidget);
     },
   );
 }
