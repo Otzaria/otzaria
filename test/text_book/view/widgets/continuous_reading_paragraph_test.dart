@@ -15,6 +15,7 @@ import 'package:otzaria/plugins/view/plugin_highlight_frame_overlay.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/theme/app_fonts.dart';
+import 'package:otzaria/widgets/smart_text/body_italic.dart';
 import 'package:otzaria/widgets/smart_text/raised_markers.dart';
 import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 
@@ -1289,10 +1290,7 @@ TextStyle _oldStyleForElement(dom.Element e, TextStyle style, bool hide) {
   }
   if (e.classes.contains(kFootnoteMarkerClass) ||
       e.classes.contains('book-note-marker')) {
-    style = style.copyWith(
-      fontSize: scaled(kFootnoteMarkerScale),
-      fontStyle: FontStyle.italic,
-    );
+    style = style.copyWith(fontSize: scaled(kFootnoteMarkerScale));
     if (hide) style = style.copyWith(color: transparent);
   }
   if (e.classes.contains('link-anchor')) {
@@ -1307,7 +1305,10 @@ TextStyle _oldStyleForElement(dom.Element e, TextStyle style, bool hide) {
       style = style.copyWith(color: transparent, decorationColor: transparent);
     }
   }
-  if (name == 'i' ||
+  final bodyItalic = bodyItalicTextStyle(e.classes.toSet(), style);
+  if (bodyItalic != null) {
+    style = bodyItalic;
+  } else if (name == 'i' ||
       name == 'em' ||
       match(r'font-style\s*:\s*italic') != null) {
     style = style.copyWith(fontStyle: FontStyle.italic);

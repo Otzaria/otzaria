@@ -12,6 +12,7 @@ import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
+
 import '../../test_helpers/activate_correction_paragraph.dart';
 
 Future<PluginCorrectionSessionService> _begin(
@@ -356,7 +357,9 @@ void main() {
     final italic = readerStyle('ד');
     expect(redStruck.color, const Color(0xffff0000));
     expect(redStruck.decoration?.contains(TextDecoration.lineThrough), isTrue);
-    expect(italic.fontStyle, FontStyle.italic);
+    // בתצוגת הקריאה נטוי מוצג בלי נטייה, בעיצוב לפי היקפו (body_italic.dart);
+    // בעורך הוא נשמר, ונבדק בהמשך.
+    expect(italic.fontStyle, FontStyle.normal);
     final restored = (await tester.runAsync(
       () => service.restore(
         owner: 'owner',
