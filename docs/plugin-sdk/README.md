@@ -307,6 +307,8 @@ JavaScript; ב-Linux הדף מסומן מוסתר. ב-macOS וב-iOS אוצרי�
   ב-macOS, ב-iOS וב-Linux המדיה מושהית דרך הדפדפן ואי אפשר להפעיל אותה עד
   החזרה; ב-Android אוצריא משהה את רכיבי `audio` ו-`video` של הדף, אבל אודיו
   של Web Audio ממשיך — תוסף שמשתמש בו צריך לעצור אותו ב-`plugin.suspended`.
+  כשהדף מסומן מוסתר (Linux), אוצריא משהה גם כל `AudioContext` פעיל בדף ובכל
+  iframe שבו, ומחדשת בחזרה רק את מה שהיא עצמה השהתה.
 - **אירועי מצב מגיעים ב-resume.** בזמן ההשהיה אוצריא שומרת רק את האחרון מכל
   אירוע מצב (`theme.changed`, `settings.changed` לפי `key`,
   `reader.current_ref_changed`, `reader.selection_changed`,
