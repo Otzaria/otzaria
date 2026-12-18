@@ -64,12 +64,17 @@ class AppTopBarFoldingRow extends StatefulWidget {
   /// נקרא (אחרי ה-frame) כשקבוצת הפריטים המקופלים משתנה.
   final ValueChanged<Set<int>>? onFoldedChanged;
 
+  /// כשמוגדר: פריטים שיכולים לעבור ל"עוד" נשארים בשורה רק אם הרוחב שנשאר
+  /// פנוי אחריהם מתאים לו. פריטים קריטיים לא מושפעים.
+  final bool Function(double remainingWidth)? keepFoldedItemsIf;
+
   const AppTopBarFoldingRow({
     super.key,
     required this.entries,
     required this.spacing,
     this.showOverflowButton = true,
     this.onFoldedChanged,
+    this.keepFoldedItemsIf,
   });
 
   @override
@@ -142,6 +147,7 @@ class _AppTopBarFoldingRowState extends State<AppTopBarFoldingRow> {
     return _FoldingRowRenderWidget(
       slots: slots,
       spacing: widget.spacing,
+      keepFoldedItemsIf: widget.keepFoldedItemsIf,
       textDirection: Directionality.of(context),
       onFoldedChanged: _onFolded,
       children: children,
@@ -218,12 +224,14 @@ typedef _Slot = ({
 class _FoldingRowRenderWidget extends MultiChildRenderObjectWidget {
   final List<_Slot> slots;
   final double spacing;
+  final bool Function(double remainingWidth)? keepFoldedItemsIf;
   final TextDirection textDirection;
   final ValueChanged<Set<int>> onFoldedChanged;
 
   const _FoldingRowRenderWidget({
     required this.slots,
     required this.spacing,
+    required this.keepFoldedItemsIf,
     required this.textDirection,
     required this.onFoldedChanged,
     required super.children,
@@ -233,6 +241,7 @@ class _FoldingRowRenderWidget extends MultiChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => _RenderFoldingRow(
     slots: slots,
     spacing: spacing,
+    keepFoldedItemsIf: keepFoldedItemsIf,
     textDirection: textDirection,
     onFoldedChanged: onFoldedChanged,
   );
@@ -245,6 +254,7 @@ class _FoldingRowRenderWidget extends MultiChildRenderObjectWidget {
     renderObject
       ..slots = slots
       ..spacing = spacing
+      ..keepFoldedItemsIf = keepFoldedItemsIf
       ..textDirection = textDirection
       ..onFoldedChanged = onFoldedChanged;
   }
@@ -268,11 +278,13 @@ class _RenderFoldingRow extends RenderBox
   _RenderFoldingRow({
     required List<_Slot> slots,
     required double spacing,
+    required bool Function(double remainingWidth)? keepFoldedItemsIf,
     required TextDirection textDirection,
     required this.onFoldedChanged,
   }) {
     _slots = slots;
     _spacing = spacing;
+    _keepFoldedItemsIf = keepFoldedItemsIf;
     _textDirection = textDirection;
   }
 
@@ -287,6 +299,13 @@ class _RenderFoldingRow extends RenderBox
   set spacing(double value) {
     if (_spacing == value) return;
     _spacing = value;
+    markNeedsLayout();
+  }
+
+  bool Function(double remainingWidth)? _keepFoldedItemsIf;
+  set keepFoldedItemsIf(bool Function(double remainingWidth)? value) {
+    if (_keepFoldedItemsIf == value) return;
+    _keepFoldedItemsIf = value;
     markNeedsLayout();
   }
 
@@ -391,8 +410,11 @@ class _RenderFoldingRow extends RenderBox
             );
             return byPriority != 0 ? byPriority : b.compareTo(a);
           });
+      bool fits() =>
+          needed() <= maxWidth &&
+          (_keepFoldedItemsIf?.call(maxWidth - needed()) ?? true);
       var next = 0;
-      while (needed() > maxWidth && next < candidates.length) {
+      while (!fits() && next < candidates.length) {
         folded.add(candidates[next++]);
       }
     }
