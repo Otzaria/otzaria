@@ -1162,6 +1162,18 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         builder: (context, _) => _buildReaderAppBar(context, state),
       );
 
+  /// תיאור "קדימה" (גם כפתור וגם שורה ב"עוד"), או null כשאין לאן להתקדם.
+  String? _forwardTooltip(BuildContext context, TextBookLoaded state) {
+    final forward = widget.tab.lines.history.value.forward;
+    if (forward == null) return null;
+    return historyTooltip(
+      context,
+      refFromTocList(forward.line, state.tableOfContents),
+      'מעבר קדימה',
+      'מעבר קדימה אל {place}',
+    );
+  }
+
   Widget _buildReaderAppBar(BuildContext context, TextBookLoaded state) {
     return AppTopBar(
       minCenterWidth: ReaderNavCenter.minTitleWidth,
@@ -1187,23 +1199,19 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           ),
         ),
         // "קדימה" צמוד ל"חזרה", כמו בדפדפן, ומופיע רק כשיש לאן להתקדם.
-        if (widget.tab.lines.history.value.forward case final forward?)
+        if (_forwardTooltip(context, state) case final forwardTooltip?)
           AppTopBarItem(
             priority: AppTopBarPriority.normal,
+            // ב"עוד" — אותה שורה כמו כשהכפתור היה בסרגל הפעולות.
             menuAction: AppTopBarMenuAction(
-              label: context.settingsText('מעבר קדימה'),
+              label: forwardTooltip,
               icon: FluentIcons.arrow_right_24_regular,
               onPressed: () => unawaited(widget.tab.lines.goForward()),
             ),
             widget: BarButton.icon(
               key: const ValueKey('reader-forward-location'),
               icon: FluentIcons.arrow_right_24_regular,
-              tooltip: historyTooltip(
-                context,
-                refFromTocList(forward.line, state.tableOfContents),
-                'מעבר קדימה',
-                'מעבר קדימה אל {place}',
-              ),
+              tooltip: forwardTooltip,
               onPressed: () => unawaited(widget.tab.lines.goForward()),
               compact: AppDensity.of(context).isCompact,
             ),

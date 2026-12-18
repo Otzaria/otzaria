@@ -303,7 +303,7 @@ void main() {
       if (toolbarForward.hitTestable().evaluate().isEmpty) {
         await tester.tap(find.byTooltip('עוד פעולות').hitTestable().first);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('מעבר קדימה').last);
+        await tester.tap(find.textContaining('מעבר קדימה').last);
       } else {
         final back = tester.getRect(
           find.byKey(const ValueKey('reader-back-location')),
