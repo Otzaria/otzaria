@@ -84,8 +84,15 @@ class FakeSettingsStore implements SemanticSettingsStore {
   Future<void> setDownloadPaused(bool value) async => downloadPaused = value;
 
   @override
-  Future<void> setSkippedVectorsRelease(String? value) async =>
-      skippedVectorsRelease = value;
+  Future<void> setSkippedVectorsRelease(String? value) async {
+    if (value == null && failSkippedClear) {
+      throw const FileSystemException('settings write failed');
+    }
+    skippedVectorsRelease = value;
+  }
+
+  /// מחיקת התג המדולג נכשלת, כמו כתיבת הגדרות שנכשלה.
+  bool failSkippedClear = false;
 
   @override
   Future<void> setQuantization(SemanticQuantization value) async =>
@@ -499,6 +506,15 @@ class FakeLocator extends SemanticVectorsReleaseLocator {
         ? found
         : null;
   }
+
+  /// מה [findUnrecognizedVectorsTag] מחזיר.
+  String? unrecognizedTag;
+
+  @override
+  Future<String?> findUnrecognizedVectorsTag(
+    int libraryVersion,
+    Iterable<String> knownPrefixes,
+  ) async => unrecognizedTag;
 
   /// מה [findDeltaChain] מחזיר; `null` = ה-base.
   List<SemanticVectorsRelease>? chain;
