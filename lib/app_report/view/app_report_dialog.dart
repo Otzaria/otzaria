@@ -199,25 +199,29 @@ class _AppReportDialogState extends State<AppReportDialog> {
                 previous.draftDiscarded != current.draftDiscarded),
         listener: (context, state) {
           if (state is! AppReportEditing) return;
-          if (state.draftDiscarded) {
-            UiSnack.show(
-              context.settingsText(ReportMessages.appReportDraftDiscarded),
-            );
-            Navigator.of(context).pop();
-            return;
-          }
-          if (state.draftSaved) {
-            if (state.hasDraft) {
+          // הטופס כבר נסגר באמצע השליחה: התוצאה מוצגת ב-showAppReportDialog.
+          final route = ModalRoute.of(context);
+          if (route?.isActive == false) return;
+          if (state.draftDiscarded ||
+              state.draftSaved ||
+              (state.isFinished && state.result != null)) {
+            if (state.draftDiscarded) {
+              UiSnack.show(
+                context.settingsText(ReportMessages.appReportDraftDiscarded),
+              );
+            } else if (state.draftSaved && state.hasDraft) {
               UiSnack.showSuccess(
                 context.settingsText(ReportMessages.appReportDraftSaved),
               );
             }
-            Navigator.of(context).pop();
+            // טופס נוסף, למשל לניקוי טיוטה, יכול להיפתח מעל הטופס הזה.
+            if (route != null && !route.isCurrent) {
+              route.navigator?.removeRoute(route);
+            } else {
+              Navigator.of(context).pop();
+            }
             return;
           }
-          // הטופס כבר נסגר באמצע השליחה: התוצאה מוצגת ב-showAppReportDialog.
-          final route = ModalRoute.of(context);
-          if (route?.isActive == false) return;
           if (state.submission == AppReportSubmission.sending) {
             // השדות כבויים בזמן שליחה. הפוקוס נשאר בתוך פעולות המקלדת של הטופס.
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -228,10 +232,6 @@ class _AppReportDialogState extends State<AppReportDialog> {
                 _deliveryFocus.requestFocus();
               }
             });
-            return;
-          }
-          if (state.isFinished && state.result != null) {
-            Navigator.of(context).pop();
             return;
           }
           if (state.invalidField != null) {

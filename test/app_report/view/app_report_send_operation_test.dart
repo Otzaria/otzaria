@@ -290,6 +290,77 @@ void main() {
     },
   );
 
+  testWidgets('סיום דיווח סוגר את הטופס שלו מתחת לטופס ניקוי', (
+    tester,
+  ) async {
+    final first = _SlowService(failFirstCleanup: true);
+    await openAndFill(tester, first);
+    await sendAndClose(tester, first);
+    final firstResult = opened;
+
+    final second = _SlowService();
+    final secondResult = showAppReportDialog(
+      source.navigator.currentContext!,
+      createBloc: () => AppReportBloc(
+        trigger: AppReportTrigger.manual,
+        service: second,
+        collector: FakeAppReportCollector(),
+        redactor: AppReportRedactor(environment: const {}),
+        appVersion: '0.9.98',
+      ),
+    );
+    var secondFinished = false;
+    unawaited(secondResult.then((_) => secondFinished = true));
+    await waitForAppReportForm(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('app-report-title')),
+      'דיווח שני',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('app-report-description')),
+      'תיאור שני',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('app-report-email')),
+      'me@x.com',
+    );
+    await tester.pump();
+    await tapKey(tester, 'app-report-send');
+    await pumpUntilReport(
+      tester,
+      () => second.sent.isNotEmpty,
+      reason: 'השליחה השנייה צריכה להיות בתהליך.',
+    );
+
+    first.release.complete();
+    await pumpUntilReport(
+      tester,
+      () => find.text('סיים שמירה מקומית').evaluate().isNotEmpty,
+      reason: 'טופס הניקוי נפתח מעל הטופס השני.',
+    );
+    second.release.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('סיים שמירה מקומית'), findsOneWidget);
+    expect(find.byType(AppReportDialog), findsOneWidget);
+    expect(completed, isFalse);
+    expect(secondFinished, isTrue);
+    expect((await secondResult)?.status, AppReportDeliveryStatus.sent);
+
+    await clearSnack(tester);
+    await tapKey(tester, 'app-report-send');
+    await pumpUntilReport(
+      tester,
+      () => completed,
+      reason: 'סיום מקומי עדיין אפשרי בטופס הראשון.',
+    );
+    expect((await firstResult)?.status, AppReportDeliveryStatus.sent);
+    expect(first.sent, hasLength(1));
+    expect(first.draft, isNull);
+    await clearSnack(tester);
+  });
+
   testWidgets('ממצא 4: שמירת טיוטה איטית אינה עוברת לרקע — הטופס נשאר', (
     tester,
   ) async {
