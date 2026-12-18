@@ -3708,7 +3708,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
               }
             },
           ),
-          indexingResourceModeListener(),
+          if (_duties.isProcessOwner) indexingResourceModeListener(),
           // החלטת האינדוקס בעלייה נמצאת ב-listener של טעינת הספרייה; כאן רק
           // שינוי מצב העדכון אחריה (ה-bloc נוצר כבר עם ההגדרות השמורות).
           BlocListener<SettingsBloc, SettingsState>(
