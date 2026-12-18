@@ -882,6 +882,9 @@ class _FakeToken implements IndexingCancellationToken {
 
 class _Provider implements TantivyDataProvider {
   @override
+  Future<bool> indexedBooksReady() async => true;
+
+  @override
   bool isEconomyIndexing = false;
 
   @override
