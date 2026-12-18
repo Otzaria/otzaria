@@ -1,0 +1,74 @@
+name: UI before/after comment
+
+# כותב ב-PR תגובה אחת (מתעדכנת) עם תוצאת "UI before/after". רץ מ-workflow_run,
+# כלומר עם הקוד של ענף ברירת המחדל והרשאת כתיבה ל-PR, ולכן לא מריץ שום קוד
+# מה-PR: ה-artifact הוא נתונים לא אמינים, ו-ui_before_after_comment.py מסנן אותם.
+
+on:
+  workflow_run:
+    workflows: ["UI before/after"]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: ui-before-after-comment-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+jobs:
+  comment:
+    name: Post the comment
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the default branch
+        uses: actions/checkout@v7.0.1
+
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # בפורקים workflow_run.pull_requests ריק, ולכן מחפשים לפי ענף ו-SHA.
+          number=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" \
+            --jq "[.[] | select(.head.sha == \"$HEAD_SHA\")][0].number // empty")
+          if [ -z "$number" ]; then
+            echo "No open pull request for this run."
+            echo "number=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Download the report data
+        if: steps.pr.outputs.number != ''
+        id: download
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n ui-before-after-meta -D "$RUNNER_TEMP/meta"
+
+      - name: Post or update the comment
+        if: steps.pr.outputs.number != '' && steps.download.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          python3 tool/ci/ui_before_after_comment.py --manifest "$RUNNER_TEMP/meta/manifest.json" \
+            --outcome "$RUNNER_TEMP/meta/render-outcome.txt" --run-url "$RUN_URL" --out "$RUNNER_TEMP/body.md" | tee "$RUNNER_TEMP/result.txt"
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- ui-before-after -->"))) | .id' | head -n 1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F body=@"$RUNNER_TEMP/body.md" > /dev/null
+          elif grep -qx 'notable=true' "$RUNNER_TEMP/result.txt"; then
+            # בלי שינוי אין תגובה חדשה, כדי לא להוסיף רעש; תגובה קיימת כן מתעדכנת.
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/body.md" > /dev/null
+          fi
