@@ -1965,7 +1965,8 @@ void main() {
     });
 
     test('לא משנה טקסט כשכל ההעדפות מאפשרות הצגה מלאה', () {
-      const text = 'א$niqqudבג';
+      // ניקוד, טעם, פיסוק, שם הוי"ה וסמן הערה — כל מה שפרופיל יכול להסתיר.
+      const text = 'א$niqqud$taamבג, יהוה!<sup class="footnote-marker">א</sup>';
       final result = applyDisplayTextPreferences(text: text, profile: showAll);
       expect(result, text);
     });
