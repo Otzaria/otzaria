@@ -1207,10 +1207,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   ? 'הדף הקודם'
                   : 'הדף/פרק הקודם',
               prevMinorTooltip: state.showFixedPageView
-                  ? 'העמוד הקודם'
+                  ? context.settingsText('העמוד הקודם')
                   : 'הקטע הקודם',
               nextMinorTooltip: state.showFixedPageView
-                  ? 'העמוד הבא'
+                  ? context.settingsText('העמוד הבא')
                   : 'הקטע הבא',
               nextMajorTooltip: state.showFixedPageView
                   ? 'הדף הבא'
@@ -1884,12 +1884,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       ),
       previousAction: buildBookViewPreviousNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: fixed ? 'העמוד הקודם' : 'הקטע הקודם',
+        tooltip: fixed ? context.settingsText('העמוד הקודם') : 'הקטע הקודם',
         onPressed: _onNavPreviousSegment,
       ),
       nextAction: buildBookViewNextNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: fixed ? 'העמוד הבא' : 'הקטע הבא',
+        tooltip: fixed ? context.settingsText('העמוד הבא') : 'הקטע הבא',
         onPressed: _onNavNextSegment,
       ),
       lastAction: buildBookViewNextTocNavigationAction(

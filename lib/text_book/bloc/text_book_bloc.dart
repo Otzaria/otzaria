@@ -1541,7 +1541,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       legacyColumns = PageShapeSettingsManager.getViewModePreference(
         current.book.title,
       );
-    } else {
+    } else if (event.remember) {
       unawaited(FixedPagePreferences.save(current.book, event.show));
     }
     _setAwaitingInitialPageShapeVisibleSync(

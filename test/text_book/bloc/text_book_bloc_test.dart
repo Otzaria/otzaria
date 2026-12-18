@@ -126,6 +126,42 @@ void main() {
       },
     );
 
+    test(
+      'leaving fixed page without remember keeps the saved preference',
+      () async {
+        final book = TextBook(
+          title: 'שבת',
+          categoryPath: 'תלמוד בבלי/סדר מועד',
+        );
+        final bloc = TextBookBloc(
+          repository: _FakeTextBookRepository(),
+          initialState: TextBookInitial.named(book, 10, false, const []),
+        );
+        addTearDown(bloc.close);
+        final loaded = bloc.stream.firstWhere((s) => s is TextBookLoaded);
+        bloc.add(
+          const LoadContent(
+            fontSize: 20,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+          ),
+        );
+        bloc.emit(
+          (await loaded as TextBookLoaded).copyWith(showFixedPageView: true),
+        );
+        await FixedPagePreferences.save(book, true);
+        addTearDown(() => FixedPagePreferences.save(book, false));
+        final left = bloc.stream.firstWhere(
+          (s) => s is TextBookLoaded && !s.showFixedPageView,
+        );
+        bloc.add(const ToggleFixedPageView(false, remember: false));
+        await left;
+        await Future<void>.delayed(Duration.zero);
+        expect(FixedPagePreferences.get(book), isTrue);
+      },
+    );
+
     group('searchWholeWord נזרע מההעדפה', () {
       tearDown(() => InBookSearchPreferences.saveWholeWord(false));
 
