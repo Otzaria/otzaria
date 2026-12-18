@@ -291,7 +291,7 @@ class SearchNavigationTree extends StatelessWidget {
     Category category,
     int level,
     List<_FlatRow> rows,
-    _FacetPathIndex openPaths,
+    _FacetPathIndex selectedPaths,
     _FacetPathIndex pinnedPaths,
   ) {
     final projection = _catalogue.of(category);
@@ -307,19 +307,20 @@ class SearchNavigationTree extends StatelessWidget {
     for (final sub in shelf.subCategories) {
       final subPath = _catalogue.of(sub).facet;
       final count = facetCounts[subPath] ?? 0;
-      final opensByDefault = _leadsToSelection(subPath, openPaths);
+      final leadsToSelection = _leadsToSelection(subPath, selectedPaths);
       if (count == 0 && !_isPinned(subPath, pinnedPaths)) continue;
       // ספירה שמקורה רק בספק חיצוני (היברובוקס) יכולה לשבת על קטגוריה שאין
       // תחתיה שום שורה נראית — הענף העמוק אינו בקטלוג המקומי, או שהספר אינו
       // ספר ספרייה. בלי ילדים נראים אין חץ הרחבה; הלחיצה על השורה עצמה
       // מסננת ומציגה את התוצאות.
       final hasChildren = _hasVisibleChildren(sub, pinnedPaths);
-      final isExpanded = hasChildren && (expansion[subPath] ?? opensByDefault);
+      final isExpanded =
+          hasChildren && (expansion[subPath] ?? leadsToSelection);
       rows.add(
         _FlatRow.category(sub, level + 1, count, isExpanded, hasChildren),
       );
       if (isExpanded) {
-        _flattenChildren(sub, level + 1, rows, openPaths, pinnedPaths);
+        _flattenChildren(sub, level + 1, rows, selectedPaths, pinnedPaths);
       }
     }
     shelf.trailingBooks.forEach(addBook);
@@ -509,9 +510,9 @@ class SearchNavigationTree extends StatelessWidget {
   /// נשלח, כי [onToggleExpand] הופך את המצב.
   void _expandAll() {
     final selectedPaths = _selectedPaths();
-    final openPaths = _openPaths(selectedPaths);
     for (final path in _expandablePaths(selectedPaths)) {
-      final isExpanded = expansion[path] ?? _leadsToSelection(path, openPaths);
+      final isExpanded =
+          expansion[path] ?? _leadsToSelection(path, selectedPaths);
       if (!isExpanded) onToggleExpand(path, false);
     }
   }
