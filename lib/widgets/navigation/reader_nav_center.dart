@@ -36,6 +36,34 @@ class ReaderNavCenter extends StatelessWidget {
   /// במרכז צר מזה הכפתורים בגודל compact גם בצפיפות רגילה.
   static const double _forceCompactBelow = 240.0;
 
+  /// הרוחב שהכותרת ו-[afterTitle] מקבלים יחד במרכז ברוחב [available]: מה
+  /// שנשאר אחרי ארבעת החיצים כשהם נכנסים, ואחרת כל המרכז.
+  static double titleWidth(
+    double available, {
+    required bool isCompact,
+    bool touch = false,
+  }) {
+    final showNav = navFits(available, isCompact: isCompact, touch: touch);
+    final navWidth = showNav
+        ? navButtonsWidth(
+            compact: available < _forceCompactBelow || isCompact,
+            touch: touch,
+          )
+        : 0.0;
+    return (available - navWidth).clamp(0.0, 340.0);
+  }
+
+  /// האם במרכז ברוחב [available] נשאר ל-[afterTitle] לפחות [afterTitleWidth].
+  static bool afterTitleFits(
+    double available,
+    double afterTitleWidth, {
+    required bool isCompact,
+    bool touch = false,
+  }) =>
+      titleWidth(available, isCompact: isCompact, touch: touch) -
+          AppTokens.spaceSM >=
+      afterTitleWidth;
+
   /// האם ארבעת החיצים נכנסים במרכז ברוחב [centerWidth].
   static bool navFits(
     double centerWidth, {
@@ -99,16 +127,10 @@ class ReaderNavCenter extends StatelessWidget {
         final touch = BarButton.isTouch(context);
         final showNav = navFits(available, isCompact: isCompact, touch: touch);
         placement?.arrowsInBar = showNav;
-        final navButtonsWidth = showNav
-            ? ReaderNavCenter.navButtonsWidth(
-                compact: forceCompact,
-                touch: touch,
-              )
-            : 0.0;
-
-        final remainingForTitle = (available - navButtonsWidth).clamp(
-          0.0,
-          340.0,
+        final remainingForTitle = titleWidth(
+          available,
+          isCompact: isCompact,
+          touch: touch,
         );
         return Row(
           mainAxisSize: MainAxisSize.min,

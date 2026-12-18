@@ -249,6 +249,11 @@ class AppTopBar extends StatefulWidget {
   /// בלעדיו הפריטים המקופלים לא יופיעו בשום מקום.
   final bool mergeFoldedIntoTrailingMenu;
 
+  /// כשמוגדר: פריט התחלה שיכול לעבור ל"עוד ⋮" נשאר בסרגל רק אם רוחב המרכז
+  /// שנשאר לידו (כשפריטי הסיום בגודלם המזערי) מתאים לו. הפקדים הקבועים לא
+  /// מושפעים.
+  final bool Function(double centerWidth)? centerFitsBesideFoldable;
+
   const AppTopBar({
     super.key,
     this.leadingItems = const [],
@@ -262,6 +267,7 @@ class AppTopBar extends StatefulWidget {
     this.minCenterWidth,
     this.minTrailingWidth,
     this.mergeFoldedIntoTrailingMenu = false,
+    this.centerFitsBesideFoldable,
   });
 
   /// גובה הסרגל לפי מצב compact
@@ -470,6 +476,7 @@ class _AppTopBarState extends State<AppTopBar>
     BuildContext context,
     List<AppTopBarItem> items, {
     bool merged = false,
+    bool Function(double remainingWidth)? keepFoldedItemsIf,
   }) {
     if (items.isEmpty) return null;
     if (!merged && !items.any((i) => i.foldable)) {
@@ -483,6 +490,7 @@ class _AppTopBarState extends State<AppTopBar>
       spacing: AppTopBar.itemSpacing(isCompact),
       showOverflowButton: !merged,
       onFoldedChanged: merged ? _onMergedFolded : null,
+      keepFoldedItemsIf: keepFoldedItemsIf,
       entries: [
         for (final item in items)
           AppTopBarFoldEntry(
@@ -556,7 +564,14 @@ class _AppTopBarState extends State<AppTopBar>
     ];
 
     final merged = widget.mergeFoldedIntoTrailingMenu;
-    final leadingWidget = _buildItemsRow(context, leadingItems, merged: merged);
+    // פריטי ההתחלה מקבלים את כל הרוחב פחות פריטי הסיום המזעריים והרווחים
+    // (ראו _AdaptiveTopBarLayout), ולכן מה שנשאר בשורה שלהם הוא המרכז.
+    final leadingWidget = _buildItemsRow(
+      context,
+      leadingItems,
+      merged: merged,
+      keepFoldedItemsIf: widget.centerFitsBesideFoldable,
+    );
     final trailingWidget = _buildItemsRow(context, trailingItems);
     final needsAdaptiveLayout =
         merged ||

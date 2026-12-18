@@ -4656,11 +4656,23 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                 ]),
                 builder: (context, _) {
                   final showLeftPane = widget.tab.showLeftPane.value;
+                  final isCompact = AppDensity.of(context).isCompact;
+                  final touch = BarButton.isTouch(context);
                   return AppTopBar(
                     minCenterWidth: ReaderNavCenter.minTitleWidth,
                     // "קדימה" שאין לו מקום ליד "חזרה" עובר לתפריט "עוד ⋮" של
                     // פעולות הסיום, כמו שהיה לפני שעבר לצד "חזרה".
                     mergeFoldedIntoTrailingMenu: true,
+                    // ...וגם כשלידו לא היה נשאר לשדה מספר הדף רוחב נגיעה:
+                    // החיצים במרכז קודמים לשדה, והוא היה נדחק לאפס (#7665).
+                    centerFitsBesideFoldable: widget.isInCombinedView
+                        ? null
+                        : (centerWidth) => ReaderNavCenter.afterTitleFits(
+                            centerWidth,
+                            kMinInteractiveDimension,
+                            isCompact: isCompact,
+                            touch: touch,
+                          ),
                     leadingItems: [
                       AppTopBarItem(
                         widget: NavPanelToggleButton(
