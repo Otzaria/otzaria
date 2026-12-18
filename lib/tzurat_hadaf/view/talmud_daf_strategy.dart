@@ -84,10 +84,6 @@ import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 /// מצב תצוגה של ספר טקסט: מסכת בבלי בצורת הדף.
-/// ההודעה שצורת הדף מציגה בזמן עדכון הספרייה.
-const kFixedPageLibraryUpdating =
-    'הספרייה מתעדכנת. צורת הדף תחזור בסיום העדכון.';
-
 class TalmudDafStrategyImpl extends TextBookViewStrategy {
   TalmudDafStrategyImpl({required this.dbPath});
 

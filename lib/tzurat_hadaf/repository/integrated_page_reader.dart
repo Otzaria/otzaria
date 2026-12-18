@@ -9,6 +9,12 @@ import '../utils/daf_page_text_profile.dart';
 import 'daf_source_coverage.dart';
 import 'integrated_page_database.dart';
 
+/// המסד השתנה מאז שהקורא קרא את האינדקס: הקורא אינו שמיש עוד.
+class IntegratedLibraryChangedError extends StateError {
+  IntegratedLibraryChangedError()
+    : super('Official library changed while fixed pages are open');
+}
+
 /// קורא מתמשך של seforim.db ב-isolate משלו: חיבור אחד, משפטים מוכנים ומפענח
 /// zstd שנטען פעם אחת. כל קריאה אחרי האינדקס נדחית אם המסד השתנה מאז.
 class IntegratedPageReader {
@@ -112,6 +118,9 @@ class IntegratedPageReader {
   Future<Uint8List> loadFont(String editionId, String name, String sha256) =>
       _request(_Font(editionId, name, sha256));
 
+  /// מוותר על העמודים המפוענחים שב-isolate.
+  Future<void> trim() => _request(const _Trim());
+
   /// מסיים את הבקשות שכבר נשלחו וסוגר את החיבור; מסתיים כשקובץ המסד שוחרר.
   Future<void> close() {
     if (!_closing) {
@@ -146,6 +155,10 @@ class _Profile extends _Request {
   final DafPageRef ref;
   final TextDisplayProfile profile;
   final Map<int, List<DafDivineWord>> divineNames;
+}
+
+class _Trim extends _Request {
+  const _Trim();
 }
 
 class _Font extends _Request {
@@ -193,7 +206,15 @@ class _Worker {
   final _pages = <String, DafPage>{};
   static const _keptPages = 8;
 
-  Object? handle(_Request request) => db.read(() {
+  Object? handle(_Request request) {
+    if (request is _Trim) {
+      _pages.clear();
+      return null;
+    }
+    return db.read(() => _handle(request));
+  }
+
+  Object? _handle(_Request request) {
     if (request is _Index) {
       _anchored.clear();
       _pages.clear();
@@ -201,10 +222,10 @@ class _Worker {
       return readIntegratedIndexFrom(db);
     }
     if (_version != db.dataVersion) {
-      throw StateError('Official library changed while fixed pages are open');
+      throw IntegratedLibraryChangedError();
     }
     return switch (request) {
-      _Index() => null,
+      _Index() || _Trim() => null,
       _EditionSources(:final editionId, :final format) => _sources(
         editionId,
         format,
@@ -219,7 +240,7 @@ class _Worker {
       _Font(:final editionId, :final name, :final sha256) =>
         loadIntegratedFontFrom(db, editionId, name, sha256),
     };
-  });
+  }
 
   Map<String, List<DafCoveredSource>> _sources(String editionId, int format) {
     final sources = readEditionSourcesFrom(db, editionId, format);

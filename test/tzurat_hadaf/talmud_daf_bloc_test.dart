@@ -88,6 +88,15 @@ void main() {
   );
 
   blocTest<TalmudDafBloc, TalmudDafState>(
+    'a library update is shown as updating, not as missing data',
+    build: () => build(
+      open: () async => throw const TalmudDafLibraryUpdatingException('x'),
+    ),
+    act: (b) => b.add(const TalmudDafOpened()),
+    expect: () => [const TalmudDafLoading(), const TalmudDafUpdating()],
+  );
+
+  blocTest<TalmudDafBloc, TalmudDafState>(
     'a broken db is a failure',
     build: () => build(
       open: () async => throw const TalmudDafInvalidDataException('bad'),

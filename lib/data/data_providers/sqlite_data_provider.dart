@@ -205,8 +205,13 @@ class SqliteDataProvider {
 
   /// Closes the database connection to free resources
   /// [forAppExit] לא ממתין ל-worker עסוק: התהליך מסתיים ממילא.
-  Future<void> dispose({bool forAppExit = false}) {
+  Future<void> dispose({bool forAppExit = false}) async {
     if (forAppExit) _canReopenAfterClose = false;
+    // קוראי צורת הדף מחזיקים את הקובץ; מחיקה או החלפה אחרי dispose דורשת שייסגרו.
+    if (!forAppExit) {
+      await TalmudDafAvailability.waitForReads();
+      await TalmudDafRepository.closeAllReaders();
+    }
     return _dispose(waitForWorker: !forAppExit);
   }
 

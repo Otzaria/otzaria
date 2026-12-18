@@ -34,6 +34,12 @@ class TalmudDafAvailability {
     _generation++;
     _loading = null;
     _loaded = false;
+    // אחרי הכתיבה הספרים נקראים מיד, כדי שכפתור צורת הדף יתעדכן בלי פתיחת ספר.
+    if (_path != null && !TalmudDafRepository.libraryWriting) {
+      final reload = Future.microtask(ensureLoaded);
+      _pendingReads.add(reload);
+      unawaited(reload.whenComplete(() => _pendingReads.remove(reload)));
+    }
   }
 
   static void _publish(Set<(int, String)> books) {
@@ -114,7 +120,10 @@ class TalmudDafAvailability {
   }
 
   static Future<void> waitForReads() async {
-    await Future.wait(_pendingReads.toList());
+    // קריאה שהסתיימה עשויה להתחיל קריאה נוספת (נתיב שהתחלף).
+    while (_pendingReads.isNotEmpty) {
+      await Future.wait(_pendingReads.toList());
+    }
   }
 
   static bool isCandidate(Book book) =>
