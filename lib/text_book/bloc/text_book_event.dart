@@ -88,7 +88,7 @@ class ApplyDisplayPatch extends TextBookEvent {
 }
 
 /// ציוני המפרשים השמורים לספר, כשהקריאה שלהם הסתיימה אחרי הטעינה (#7663).
-/// [generation] — תוקף הקריאה; טעינה, איפוס או עריכה מאוחרים יותר פוסלים אותה.
+/// [generation] — תוקף הקריאה מול טעינה חוזרת או איפוס.
 class ApplySavedAnchorMarkers extends TextBookEvent {
   final TextBook book;
   final TextDisplayLayer layer;

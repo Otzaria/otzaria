@@ -26,7 +26,11 @@ import 'package:otzaria/text_display/view/text_display_bar_button.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _FakeTextBookRepository extends TextBookRepository {
-  _FakeTextBookRepository() : super(fileSystem: FileSystemData.instance);
+  _FakeTextBookRepository({this.beforeToc, this.continuousReading})
+    : super(fileSystem: FileSystemData.instance);
+
+  final Future<void> Function()? beforeToc;
+  final Future<bool> Function()? continuousReading;
 
   @override
   Future<BookContentRange?> getBookContentRange(
@@ -43,7 +47,14 @@ class _FakeTextBookRepository extends TextBookRepository {
   );
 
   @override
-  Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
+  Future<List<TocEntry>> getTableOfContents(TextBook book) async {
+    await beforeToc?.call();
+    return const [];
+  }
+
+  @override
+  Future<bool> supportsContinuousReadingMode(TextBook book) async =>
+      await continuousReading?.call() ?? false;
 
   @override
   Future<({List<CommentatorInfo> commentators, Set<String> rare})>
@@ -111,10 +122,11 @@ TextBookLoaded _seed(TextBook book) => TextBookLoaded(
   searchText: '',
 );
 
-TextBookBloc _bloc(TextBook book) => TextBookBloc(
-  repository: _FakeTextBookRepository(),
-  initialState: TextBookInitial.named(book, 0, true, const []),
-);
+TextBookBloc _bloc(TextBook book, {_FakeTextBookRepository? repository}) =>
+    TextBookBloc(
+      repository: repository ?? _FakeTextBookRepository(),
+      initialState: TextBookInitial.named(book, 0, true, const []),
+    );
 
 /// פתיחה מחדש של [book]: bloc חדש ו-LoadContent, כמו פתיחת הספר בכרטיסייה.
 Future<TextBookLoaded> _reopen(TextBook book) async {
@@ -303,6 +315,149 @@ void main() {
       );
     },
   );
+
+  const anchorMarkersOff = TextDisplayPatch(anchorMarkers: MarkVisibility.hide);
+  Future<void> saveHiddenMarkers() => persistPerBookDisplayPatch(
+    book: book,
+    isTanach: false,
+    policy: TextDisplayPolicy.empty,
+    slot: TextDisplaySlot.root,
+    patch: anchorMarkersOff,
+  );
+
+  Future<TextBookLoaded> openWithDelayedPreferenceRead(
+    Future<void> Function(TextBookBloc) afterLoad,
+  ) async {
+    final release = Completer<void>();
+    final held = PerBookSettings.runLockedForKey(
+      PerBookSettings.bookKey(book),
+      () => release.future,
+    );
+    final bloc = _bloc(book);
+    addTearDown(bloc.close);
+    addTearDown(() {
+      if (!release.isCompleted) release.complete();
+    });
+    final loaded = bloc.stream.firstWhere((s) => s is TextBookLoaded);
+    bloc.add(
+      const LoadContent(
+        fontSize: 20,
+        showSplitView: false,
+        removeNikud: false,
+        loadCommentators: false,
+      ),
+    );
+    await loaded;
+    await afterLoad(bloc);
+    release.complete();
+    await held;
+    await PerBookSettings.settle();
+    await Future<void>.delayed(Duration.zero);
+    return bloc.state as TextBookLoaded;
+  }
+
+  test('קריאת ציונים מאוחרת מוחלת גם אחרי העשרת מזהה הספר', () async {
+    await saveHiddenMarkers();
+    final state = await openWithDelayedPreferenceRead((bloc) async {
+      final enriched = bloc.stream.firstWhere(
+        (s) => s is TextBookLoaded && s.book.id == 42,
+      );
+      bloc.add(UpdateResolvedBookId(bookTitle: book.title, resolvedId: 42));
+      await enriched;
+    });
+    expect(state.bodyDisplayProfile.showAnchorMarkers, isFalse);
+  });
+
+  test('עריכת ציוני המפרשים בזמן קריאה אינה פוסלת את ציוני גוף הספר', () async {
+    await saveHiddenMarkers();
+    await persistPerBookDisplayPatch(
+      book: book,
+      isTanach: false,
+      policy: TextDisplayPolicy.empty,
+      slot: TextDisplaySlot.commentaryDisplay,
+      patch: const TextDisplayPatch(anchorMarkers: MarkVisibility.show),
+    );
+    final state = await openWithDelayedPreferenceRead((bloc) async {
+      for (final visibility in [MarkVisibility.hide, MarkVisibility.show]) {
+        final edited = bloc.stream.firstWhere(
+          (s) =>
+              s is TextBookLoaded &&
+              s.displayProfile(target: TextTarget.commentary).anchorMarkers ==
+                  visibility,
+        );
+        bloc.add(
+          ApplyDisplayPatch(
+            target: TextTarget.commentary,
+            patch: TextDisplayPatch(anchorMarkers: visibility),
+            persistToBook: true,
+          ),
+        );
+        await edited;
+      }
+    });
+    expect(state.bodyDisplayProfile.showAnchorMarkers, isFalse);
+    expect(
+      state.displayProfile(target: TextTarget.commentary).showAnchorMarkers,
+      isTrue,
+    );
+    expect(
+      state.bookDisplayLayer
+          .patchFor(TextDisplaySlot.commentaryDisplay)
+          .anchorMarkers,
+      isNull,
+    );
+  });
+
+  test('איפוס בזמן טעינה חוזרת גובר על שכבות התצוגה שנקראו לפניה', () async {
+    await saveHiddenMarkers();
+    final reached = Completer<void>();
+    final release = Completer<bool>();
+    final bloc = _bloc(
+      book,
+      repository: _FakeTextBookRepository(
+        beforeToc: PerBookSettings.settle,
+        continuousReading: () {
+          reached.complete();
+          return release.future;
+        },
+      ),
+    );
+    addTearDown(bloc.close);
+    addTearDown(() {
+      if (!release.isCompleted) release.complete(false);
+    });
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    bloc.emit(
+      _seed(book).copyWith(
+        displayOverrides: TextDisplayLayer({
+          TextDisplaySlot.root: anchorMarkersOff,
+        }),
+      ),
+    );
+    bloc.add(
+      const LoadContent(
+        fontSize: 23,
+        showSplitView: false,
+        removeNikud: false,
+        preserveState: true,
+        loadCommentators: false,
+      ),
+    );
+    await reached.future;
+    final reset = bloc.stream.firstWhere(
+      (s) => s is TextBookLoaded && s.displayOverrides.isEmpty,
+    );
+    bloc.add(const ClearDisplayOverrides());
+    await reset;
+    final reloaded = bloc.stream.firstWhere(
+      (s) => s is TextBookLoaded && s.fontSize == 23,
+    );
+    release.complete(false);
+    final state = (await reloaded) as TextBookLoaded;
+    expect(state.displayOverrides.isEmpty, isTrue);
+    expect(state.bookDisplayLayer.isEmpty, isTrue);
+    expect(state.bodyDisplayProfile.showAnchorMarkers, isTrue);
+  });
 
   /// פותח את פאנל הסרגל ומחליף את המתג [title]; מחזיר את הבקשה שנשלחה.
   Future<ApplyDisplayPatch> toggleInPanel(

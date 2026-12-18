@@ -233,9 +233,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   Completer<void>? _openingCommentatorsReady;
   int _visibilityRefreshGeneration = 0;
 
-  /// תוקף קריאת ציוני המפרשים השמורים (#7663): עולה בכל טעינה, איפוס ועריכה
-  /// של הציונים, וקריאה שהתחילה לפני כן אינה מוחלת.
+  /// טעינה חדשה או איפוס פוסלים את קריאת הציונים הקודמת.
   int _savedAnchorMarkersGeneration = 0;
+  Set<TextDisplaySlot>? _anchorSlotsEditedWhileLoading;
 
   /// הכשל האחרון שנרשם בטעינת המפרשים, כדי שטעינה חוזרת לא תכפיל רשומה.
   String? _loggedCommentatorsFailure;
@@ -887,7 +887,6 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     Set<String> existingUnresolvedCommentators = const {};
     List<CommentatorGroup> existingCommentatorGroups = const [];
     var existingCommentatorsLoaded = false;
-    TextDisplayLayer? preservedDisplayOverrides;
 
     if (state is TextBookLoaded && event.preserveState) {
       final currentState = state as TextBookLoaded;
@@ -916,7 +915,6 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       existingUnresolvedCommentators = currentState.unresolvedCommentators;
       existingCommentatorGroups = currentState.commentatorGroups;
       existingCommentatorsLoaded = currentState.commentatorsLoaded;
-      preservedDisplayOverrides = currentState.displayOverrides;
       pinpointHighlightIndex = currentState.pinpointHighlightIndex;
       pinpointHighlightText = currentState.pinpointHighlightText;
     } else if (state is TextBookInitial) {
@@ -981,9 +979,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     // התאמות לכל ספר" דלוקה הם חלק מקובץ הספר שנטען למטה.
     TextDisplayLayer? savedAnchorMarkers;
     final anchorMarkersGeneration = ++_savedAnchorMarkersGeneration;
-    final savedAnchorMarkersFuture =
+    _anchorSlotsEditedWhileLoading = {};
+    final perBookSettingsEnabled =
         Settings.getValue<bool>(SettingsRepository.keyEnablePerBookSettings) ??
-            false
+        false;
+    final savedAnchorMarkersFuture = perBookSettingsEnabled
         ? null
         : loadPerBookAnchorMarkers(book).then(
             (layer) => savedAnchorMarkers = layer,
@@ -1129,32 +1129,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         categoryId: book.categoryId,
         fileType: book.fileType,
       );
-      final perBookSettingsEnabled =
-          Settings.getValue<bool>(
-            SettingsRepository.keyEnablePerBookSettings,
-          ) ??
-          false;
       final perBookSettings = perBookSettingsEnabled
           ? await TextBookPerBookSettings.load(book)
           : null;
-      final bookDisplayLayer = perBookSettingsEnabled
-          ? perBookSettings?.effectiveDisplayLayer ?? TextDisplayLayer.empty
-          : anchorMarkersGeneration == _savedAnchorMarkersGeneration
-          ? savedAnchorMarkers ?? TextDisplayLayer.empty
-          : TextDisplayLayer.empty;
-      // שינוי הגדרות ניקוד/פיסוק גלובלי מפיל את העקיפה הזמנית של הגוף באותו
-      // שדה כדי שהערך החדש ייראה; שינוי גופן בלבד משמר את בחירת המשתמש.
-      // עקיפות כרטיסיית המפרשים נשמרות תמיד.
-      final displayOverrides =
-          (preservedDisplayOverrides ?? TextDisplayLayer.empty).mapPatches(
-            (slot, patch) => slot.target == TextTarget.body
-                ? patch.copyWith(
-                    clearNikud: !event.preserveRemoveNikud,
-                    clearTeamim: !event.preserveRemoveNikud,
-                    clearPunctuation: !event.preserveRemovePunctuation,
-                  )
-                : patch,
-          );
+      final bookDisplayLayer =
+          perBookSettings?.effectiveDisplayLayer ?? TextDisplayLayer.empty;
       if (initialShowFixedPageView || resolveFixedPageDefault) {
         // ספר שנפתח מקישור מגיע בלי מזהה, וצורת הדף מזהה מסכת לפיו.
         if (book.id == null && TalmudDafAvailability.isCandidate(book)) {
@@ -1179,8 +1158,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
               !TextDisplayResolver.resolve(
                 slot: TextDisplaySlot.root,
                 layers: [
-                  displayOverrides,
-                  bookDisplayLayer,
+                  savedAnchorMarkers ?? bookDisplayLayer,
                   ...displayPolicy.layersFor(isTanach: isTanach),
                 ],
               ).showAnchorMarkers
@@ -1246,10 +1224,37 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       if (emit.isDone || isClosed) return;
       _openAttempt?.phase('emit');
       final latest = state;
-      if (event.preserveState && latest is TextBookLoaded) {
-        commentators = latest.activeCommentators;
-        hasExplicitCommentators = latest.hasExplicitCommentators;
+      final latestLoaded = event.preserveState && latest is TextBookLoaded
+          ? latest
+          : null;
+      if (latestLoaded != null) {
+        commentators = latestLoaded.activeCommentators;
+        hasExplicitCommentators = latestLoaded.hasExplicitCommentators;
       }
+      final savedLayer = perBookSettingsEnabled
+          ? bookDisplayLayer
+          : savedAnchorMarkers;
+      var effectiveBookDisplayLayer =
+          latestLoaded?.bookDisplayLayer ?? TextDisplayLayer.empty;
+      if (anchorMarkersGeneration == _savedAnchorMarkersGeneration &&
+          savedLayer != null) {
+        effectiveBookDisplayLayer = _keepEditedAnchorMarkers(
+          savedLayer,
+          effectiveBookDisplayLayer,
+        );
+        _anchorSlotsEditedWhileLoading = null;
+      }
+      // עקיפות שנערכו או אופסו בזמן הטעינה נשמרות מהמצב העדכני.
+      final displayOverrides =
+          (latestLoaded?.displayOverrides ?? TextDisplayLayer.empty).mapPatches(
+            (slot, patch) => slot.target == TextTarget.body
+                ? patch.copyWith(
+                    clearNikud: !event.preserveRemoveNikud,
+                    clearTeamim: !event.preserveRemoveNikud,
+                    clearPunctuation: !event.preserveRemovePunctuation,
+                  )
+                : patch,
+          );
       if (_pendingOpeningCommentators case final selection?) {
         commentators = selection;
         hasExplicitCommentators = true;
@@ -1291,7 +1296,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         commentatorGroups: existingCommentatorGroups,
         isTanach: isTanach,
         displayPolicy: displayPolicy,
-        bookDisplayLayer: bookDisplayLayer,
+        bookDisplayLayer: effectiveBookDisplayLayer,
         displayOverrides: displayOverrides,
         supportsContinuousReadingMode: supportsContinuousReading,
         continuousReadingMode: effectiveContinuousReading,
@@ -1395,13 +1400,17 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
       _enrichHeCategoriesInBackground(book, enrichment);
       _loadDivineNamesInBackground(book);
-      // קריאה שהסתיימה אחרי חישוב המצב מוחלת עכשיו; אם כבר הוחלה — אין שינוי.
-      savedAnchorMarkersFuture?.then((layer) {
-        if (layer.isNotEmpty && !isClosed) {
-          add(ApplySavedAnchorMarkers(book, layer, anchorMarkersGeneration));
-        }
-      });
+      if (savedLayer == null) {
+        savedAnchorMarkersFuture?.then((layer) {
+          if (!isClosed) {
+            add(ApplySavedAnchorMarkers(book, layer, anchorMarkersGeneration));
+          }
+        });
+      }
     } catch (e, st) {
+      if (anchorMarkersGeneration == _savedAnchorMarkersGeneration) {
+        _anchorSlotsEditedWhileLoading = null;
+      }
       debugPrint('Error loading textbook: $e\n$st');
       RecentBookOpens.instance.logLoadError(
         book,
@@ -1691,12 +1700,13 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   ) {
     final currentState = state;
     if (currentState is! TextBookLoaded || event.patch.isEmpty) return;
-    if (event.patch.anchorMarkers != null) _savedAnchorMarkersGeneration++;
     final slot = TextDisplaySlot(
       target: event.target,
       view: currentState.activeView,
       channel: TextChannel.display,
     );
+    final pendingAnchorSlots = _anchorSlotsEditedWhileLoading;
+    if (event.patch.anchorMarkers != null) pendingAnchorSlots?.add(slot);
     final overrides = currentState.displayOverrides;
     final previous = overrides.patchFor(slot);
     final bookLayers = [
@@ -1736,11 +1746,14 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             patch.holyName,
             retained.holyName,
           ),
-          clearAnchorMarkers: wasReverted(
-            previous.anchorMarkers,
-            patch.anchorMarkers,
-            retained.anchorMarkers,
-          ),
+          // הערך שנראה מורש בזמן הקריאה עשוי להשתנות כשיגיעו ציונים שמורים.
+          clearAnchorMarkers:
+              pendingAnchorSlots == null &&
+              wasReverted(
+                previous.anchorMarkers,
+                patch.anchorMarkers,
+                retained.anchorMarkers,
+              ),
           clearDivineNames: wasReverted(
             previous.divineNames,
             patch.divineNames,
@@ -1766,19 +1779,47 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     }
   }
 
+  TextDisplayLayer _keepEditedAnchorMarkers(
+    TextDisplayLayer loaded,
+    TextDisplayLayer current,
+  ) {
+    var layer = loaded;
+    for (final slot
+        in _anchorSlotsEditedWhileLoading ?? const <TextDisplaySlot>{}) {
+      final anchorMarkers = current.patchFor(slot).anchorMarkers;
+      layer = layer.withSlot(
+        slot,
+        loaded
+            .patchFor(slot)
+            .copyWith(
+              anchorMarkers: anchorMarkers,
+              clearAnchorMarkers: anchorMarkers == null,
+            ),
+      );
+    }
+    return layer;
+  }
+
   void _onApplySavedAnchorMarkers(
     ApplySavedAnchorMarkers event,
     Emitter<TextBookState> emit,
   ) {
     final currentState = state;
     if (currentState is! TextBookLoaded ||
-        currentState.book != event.book ||
-        event.generation != _savedAnchorMarkersGeneration) {
+        event.generation != _savedAnchorMarkersGeneration ||
+        PerBookSettings.bookKey(currentState.book) !=
+            PerBookSettings.bookKey(event.book)) {
       return;
     }
+    final layer = _keepEditedAnchorMarkers(
+      event.layer,
+      currentState.bookDisplayLayer,
+    );
+    _anchorSlotsEditedWhileLoading = null;
+    if (layer == currentState.bookDisplayLayer) return;
     emit(
       currentState.copyWith(
-        bookDisplayLayer: event.layer,
+        bookDisplayLayer: layer,
         selectedIndex: currentState.selectedIndex,
       ),
     );
@@ -1791,6 +1832,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     final currentState = state;
     if (currentState is! TextBookLoaded) return;
     _savedAnchorMarkersGeneration++;
+    _anchorSlotsEditedWhileLoading = null;
     unawaited(clearPerBookAnchorMarkers(currentState.book));
     emit(
       currentState.copyWith(
