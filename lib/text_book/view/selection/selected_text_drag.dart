@@ -83,6 +83,10 @@ const selectedTextDragPreviewMaxWidth = 360.0;
 
 const _previewPadding = 6.0;
 
+/// יותר ממה שנכנס ב-4 שורות. בלי הקיצוץ בחירה של ספר שלם נפרסת כולה
+/// (שניות) רק כדי לצייר ממנה 4 שורות.
+const _previewMaxChars = 1000;
+
 /// מצייר את הטקסט הנבחר (עד [selectedTextDragPreviewMaxLines] שורות, "…"
 /// כשהוא ארוך יותר) על רקע שקוף למחצה, ברזולוציה של המסך. [SelectedTextDragPreview.anchor]
 /// הוא המקום של הסמן בתמונה: תחילת השורה הראשונה (בימין בטקסט עברי).
@@ -95,7 +99,10 @@ Future<SelectedTextDragPreview> buildSelectedTextDragPreview({
   required double devicePixelRatio,
   TextDirection textDirection = TextDirection.rtl,
 }) async {
-  final shown = text.trim();
+  var shown = text.trim();
+  if (shown.length > _previewMaxChars) {
+    shown = shown.substring(0, _previewMaxChars);
+  }
   final painter = TextPainter(
     text: TextSpan(text: shown, style: style),
     maxLines: selectedTextDragPreviewMaxLines,
