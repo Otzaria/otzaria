@@ -189,6 +189,58 @@ List<String> _promoteBase(List<String> commentators, List<String> base) {
   return [...baseInGroup, ...rest];
 }
 
+/// סדר הקריאה של מפרשי ברירת המחדל (issue #7781): לפי דורות כמו בקבוצות
+/// הבחירה, ובתוך דור לפי שנת פטירה. מפרש שאין לו שנה ידועה נשאר במקומו
+/// (סדר ה-`position`), ורק בעלי שנה מתחלפים ביניהם. ה-`position` עצמו
+/// ממשיך לקבוע את עמודות צורת הדף.
+List<String> orderDefaultCommentatorsForReading(
+  List<String> titles,
+  Map<String, List<String>> eras, {
+  Map<String, int> deathYears = const {},
+}) {
+  int eraOf(String title) {
+    final index = _eraOrder.indexWhere(
+      (era) => eras[era]?.contains(title) == true,
+    );
+    return index < 0 ? _eraOrder.length : index;
+  }
+
+  return [
+    for (var era = 0; era <= _eraOrder.length; era++)
+      ..._byDeathYearInPlace([
+        for (final title in titles)
+          if (eraOf(title) == era) title,
+      ], deathYears),
+  ];
+}
+
+const _eraOrder = [
+  'תורה שבכתב',
+  'חז"ל',
+  'גאונים',
+  'ראשונים',
+  'אחרונים',
+  'מחברי זמננו',
+];
+
+List<String> _byDeathYearInPlace(
+  List<String> group,
+  Map<String, int> deathYears,
+) {
+  final dated = group.where(deathYears.containsKey).toList()
+    ..sort((a, b) {
+      final byYear = deathYears[a]!.compareTo(deathYears[b]!);
+      return byYear != 0
+          ? byYear
+          : group.indexOf(a).compareTo(group.indexOf(b));
+    });
+  final next = dated.iterator;
+  return [
+    for (final title in group)
+      deathYears.containsKey(title) && next.moveNext() ? next.current : title,
+  ];
+}
+
 /// בונה קבוצות דורות ומצרף שנים מוכרות לפי מקורו של כל מפרש.
 /// [chronologySources] מאפשר להעביר למיון מקורות שאומתו בנפרד מקביעת הדור.
 Future<List<CommentatorGroup>> groupCommentatorsByEra(
