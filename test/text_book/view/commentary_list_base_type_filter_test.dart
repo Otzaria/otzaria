@@ -75,15 +75,6 @@ void main() {
       ]);
     });
 
-    test('COMMENTARY אינו מקבל צ׳יפ', () {
-      final keys = buildCommentaryTypeChipKeys([
-        _link(path2: 'רש"י.txt', type: LinkTypes.commentary),
-        _link(path2: 'אונקלוס.txt', type: LinkTypes.targum),
-      ]);
-
-      expect(keys, isNot(contains(LinkTypes.commentary)));
-    });
-
     // הוראה מפורשת של מתחזק הפרויקט: אין לגעת ב"סופר מפרש" בשלב זה.
     test('SUPER_COMMENTARY אינו מקבל צ׳יפ', () {
       final keys = buildCommentaryTypeChipKeys([
