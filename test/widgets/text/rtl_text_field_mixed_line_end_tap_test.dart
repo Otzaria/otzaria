@@ -29,15 +29,15 @@ void main() {
   RenderEditable renderEditable(WidgetTester tester) =>
       tester.state<EditableTextState>(find.byType(EditableText)).renderEditable;
 
-  /// לחיצת עכבר [distance] פיקסלים מחוץ לשורה [start, end): משמאל, או מימין
-  /// כש-[distance] שלילי. 0 = על הנקודה [atX] בתוך השורה.
-  Future<void> click(
+  /// נקודה [distance] פיקסלים משמאל לשורה [start, end), או מימין כשהמרחק
+  /// שלילי. [atX] מאפשר לכוון לנקודה בתוך השורה.
+  Offset linePoint(
     WidgetTester tester,
     int start,
     int end, {
     double distance = 0,
     double? atX,
-  }) async {
+  }) {
     final editable = renderEditable(tester);
     final boxes = editable.getBoxesForSelection(
       TextSelection(baseOffset: start, extentOffset: end),
@@ -48,9 +48,20 @@ void main() {
     final x =
         atX ??
         (distance > 0 ? left - distance : right - distance).clamp(1.0, 399.0);
+    return editable.localToGlobal(Offset(x, y));
+  }
+
+  Future<void> click(
+    WidgetTester tester,
+    int start,
+    int end, {
+    double distance = 0,
+    double? atX,
+  }) async {
+    final point = linePoint(tester, start, end, distance: distance, atX: atX);
     final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(gesture.removePointer);
-    await gesture.down(editable.localToGlobal(Offset(x, y)));
+    await gesture.down(point);
     await tester.pump();
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 500));
@@ -151,7 +162,7 @@ void main() {
       expect(controller.selection.baseOffset, 22);
     });
 
-    testWidgets('שורה שמסתיימת ב-Enter: הסמן לא קופץ לסוף השורה הבאה', (
+    testWidgets('לחיצה לפני Enter מאפשרת להמשיך להקליד בשורה (issue #7734)', (
       tester,
     ) async {
       final controller = await pumpField(
@@ -162,8 +173,9 @@ void main() {
 
       await click(tester, 0, 11, distance: 60);
 
-      // המיקום שאחרי השבר שייך ל-#7734; כאן רק לא בסוף השורה השנייה.
-      expect(controller.selection.baseOffset, lessThanOrEqualTo(12));
+      expect(controller.selection, const TextSelection.collapsed(offset: 11));
+      await typeAtCaret(tester, 'X');
+      expect(controller.text, 'שורה ראשונהX\nשורה שניה');
     });
 
     testWidgets('מימין לשורה שמתחילה באנגלית: הסמן בתחילת השורה', (
@@ -190,6 +202,86 @@ void main() {
       await click(tester, 0, 11, distance: 60);
 
       expect(controller.selection.baseOffset, 0);
+    });
+
+    testWidgets('פיסוק בשורה אנגלית שומר את מיקום הלחיצה של Flutter', (
+      tester,
+    ) async {
+      final controller = await pumpField(tester, 'hello world:');
+
+      await click(tester, 0, 12, distance: -60);
+
+      expect(controller.selection.baseOffset, 11);
+    });
+
+    testWidgets(
+      'גרירת עכבר של חמישה פיקסלים בשוליים אינה מזיזה את הסמן לסוף השורה',
+      (tester) async {
+        final controller = await pumpField(tester, 'שלום world');
+        final gesture = await tester.startGesture(
+          linePoint(tester, 0, 10, distance: 60),
+          kind: PointerDeviceKind.mouse,
+        );
+        addTearDown(gesture.removePointer);
+        await tester.pump();
+        await gesture.moveBy(const Offset(5, 0));
+        await gesture.up();
+        await tester.pump();
+
+        expect(controller.selection.baseOffset, 5);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
+    );
+
+    testWidgets('Shift ולחיצה בנקודת העוגן משאירים את הבחירה מכווצת בעוגן', (
+      tester,
+    ) async {
+      final controller = await pumpField(tester, 'שלום world');
+      await tester.showKeyboard(find.byType(EditableText));
+      controller.selection = const TextSelection.collapsed(offset: 5);
+      await tester.pump();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await click(tester, 0, 10, distance: 60);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+
+      expect(controller.selection.isCollapsed, isTrue);
+      expect(controller.selection.baseOffset, 5);
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+
+    testWidgets('בחירה חיצונית בתחילת שורה שומרת את המיקום והאפיניות', (
+      tester,
+    ) async {
+      final controller = await pumpField(tester, 'אבג\nדהו', maxLines: null);
+      const selection = TextSelection.collapsed(
+        offset: 4,
+        affinity: TextAffinity.upstream,
+      );
+
+      controller.selection = selection;
+      await tester.pump();
+
+      expect(controller.selection, selection);
+    });
+
+    testWidgets('הרכבת IME בתחילת שורה שומרת את הטווח ואת הסמן', (
+      tester,
+    ) async {
+      final controller = await pumpField(tester, 'אבג\nדהו', maxLines: null);
+      await tester.showKeyboard(find.byType(EditableText));
+      const value = TextEditingValue(
+        text: 'אבג\nדהוז',
+        selection: TextSelection.collapsed(
+          offset: 4,
+          affinity: TextAffinity.upstream,
+        ),
+        composing: TextRange(start: 4, end: 8),
+      );
+
+      tester.testTextInput.updateEditingValue(value);
+      await tester.pump();
+
+      expect(controller.value, value);
     });
 
     testWidgets('לחיצה בתוך המילה האנגלית נשארת במקום שנלחץ', (tester) async {
