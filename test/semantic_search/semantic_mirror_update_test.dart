@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/library_update/mirror/library_mirror.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
+import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
@@ -29,6 +30,28 @@ import 'package:seforim_library_updater/seforim_library_updater.dart'
 import 'semantic_test_support.dart';
 
 const _releaseTag = 'vectors-qa491-v31-20260930165019';
+const _installedDigest =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+final _installedV30 = SemanticVectorsSummary(
+  present: true,
+  modelFamilyId: installedV30.modelFamilyId,
+  libraryVersion: installedV30.libraryVersion,
+  libraryReleaseTag: installedV30.libraryReleaseTag,
+  segments: installedV30.segments,
+  identityDigest: _installedDigest,
+);
+
+SemanticVectorsSummary _windowedSet(int version, String digest) =>
+    SemanticVectorsSummary(
+      present: true,
+      modelFamilyId: kTestModelFamilyId,
+      chunkingIdentity: SemanticModelIdentity.parse(
+        bundledModelJson(SemanticVectorsFamily.windows),
+      ).chunkingIdentity,
+      identityDigest: digest,
+      libraryVersion: version,
+    );
 
 /// מנוע שהכונן נשלף בזמן ההתקנה שלו.
 class _DrivePullingBackend extends FakeBackend {
@@ -191,6 +214,8 @@ void main() {
     String name = 'seg.zst',
     int uncompressed = 10,
     List<int>? bytes,
+    SemanticVectorsFamily family = SemanticVectorsFamily.anchor,
+    String identityDigest = '',
   }) => SemanticVectorsRelease(
     libraryTag: 'v$version-20260930165019',
     releaseTag: 'vectors-qa491-v$version-20260930165019',
@@ -209,6 +234,8 @@ void main() {
         ),
     ],
     segmentUncompressedSize: uncompressed,
+    family: family,
+    identityDigest: identityDigest,
   );
 
   const installed31 = SemanticInstallSummary(
@@ -255,7 +282,7 @@ void main() {
       ..downloadPaused = paused;
     final engine = backend ?? FakeBackend();
     engine
-      ..vectors = installed ? installedV30 : SemanticVectorsSummary.absent
+      ..vectors = installed ? _installedV30 : SemanticVectorsSummary.absent
       ..installResults.add(installed31);
     final finder = locator ?? FakeLocator(found ?? release());
     final downloads = FakeDownloads();
@@ -329,7 +356,7 @@ void main() {
 
           expect(f.locator.lookups, isEmpty);
           expect(f.backend.installRequests, isEmpty);
-          expect(f.backend.vectors, installedV30);
+          expect(f.backend.vectors, _installedV30);
         },
       );
     }
@@ -518,6 +545,89 @@ void main() {
       expect(progress.last.$1, progress.last.$2);
     });
 
+    for (final parts in [1, 2]) {
+      test('סירוב אטומי במנוע מדלג על עדכון הכונן ($parts חלקים)', () async {
+        final backend = FakeBackend()..supportsLongLineWindows = true;
+        final f = subject(
+          backend: backend,
+          found: release(
+            parts: parts,
+            family: SemanticVectorsFamily.windows,
+            identityDigest: 'ef' * 32,
+          ),
+        );
+        backend.vectors = _windowedSet(30, _installedDigest);
+        final paths = SemanticPaths(p.join(root.path, 'otzaria'));
+        await markSemanticDirectory(paths.vectorsDirectory);
+        final marker = File(
+          p.join(paths.vectorsDirectory, kSemanticWindowsIdentityFileName),
+        );
+        await marker.writeAsString(_installedV30.identityDigest);
+        backend.installFailures.add(
+          const SemanticFailure(
+            SemanticFailureKind.artifactIncompatible,
+            'CURRENT advanced after preflight',
+            'update_from_identity_digest',
+          ),
+        );
+
+        expect(
+          await f.repository.updateVectorsFromMirror(source: f.source),
+          isFalse,
+        );
+        expect(
+          backend.installRequests.single.updateFromIdentityDigest,
+          _installedV30.identityDigest,
+        );
+        expect(await marker.readAsString(), _installedV30.identityDigest);
+        expect(f.settings.lastVectorsUpdate, isNull);
+        expect(f.settings.skippedVectorsRelease, isNull);
+      });
+    }
+
+    for (final hasOldMarker in [false, true]) {
+      test(
+        'המשפחה מזוהה אחרי שינוי זהות האחסון (סימון ישן: $hasOldMarker)',
+        () async {
+          final nextDigest = 'ef' * 32;
+          final backend = FakeBackend()..supportsLongLineWindows = true;
+          final f = subject(
+            backend: backend,
+            found: release(
+              family: SemanticVectorsFamily.windows,
+              identityDigest: nextDigest,
+            ),
+          );
+          backend
+            ..vectors = _windowedSet(30, _installedDigest)
+            ..installedIdentityDigest = nextDigest;
+          final paths = SemanticPaths(p.join(root.path, 'otzaria'));
+          await markSemanticDirectory(paths.vectorsDirectory);
+          final marker = File(
+            p.join(paths.vectorsDirectory, kSemanticWindowsIdentityFileName),
+          );
+          if (hasOldMarker) await marker.writeAsString(_installedDigest);
+
+          expect(
+            await f.repository.updateVectorsFromMirror(source: f.source),
+            isTrue,
+          );
+          expect(backend.vectors.identityDigest, nextDigest);
+          expect(await marker.exists(), hasOldMarker);
+          if (hasOldMarker) {
+            expect(await marker.readAsString(), _installedDigest);
+          }
+          await f.repository.search(
+            const SemanticSearchRequest(query: 'חסד', facets: ['/']),
+          );
+          expect(
+            backend.openRequests.single.modelIdentityJson,
+            bundledModelJson(SemanticVectorsFamily.windows),
+          );
+        },
+      );
+    }
+
     for (final fails in [false, true]) {
       test('הורדה אחרת נשמרת אחרי עדכון מפוצל מהכונן (כשל: $fails)', () async {
         final f = subject(found: release(parts: 2));
@@ -574,6 +684,7 @@ void main() {
         present: true,
         modelFamilyId: kTestModelFamilyId,
         libraryVersion: 31,
+        identityDigest: _installedDigest,
         libraryReleaseTag: 'v31-20260930165019',
       );
       final installing = SemanticMirrorSource(
@@ -660,7 +771,7 @@ void main() {
         throwsA(_unreadable),
       );
       expect(f.backend.installRequests, isEmpty);
-      expect(f.backend.vectors, installedV30);
+      expect(f.backend.vectors, _installedV30);
     });
 
     test('קובץ שחסר בכונן: הכונן אינו נקרא', () async {
@@ -682,7 +793,7 @@ void main() {
         f.repository.updateVectorsFromMirror(source: f.source),
         throwsA(_unreadable),
       );
-      expect(backend.vectors, installedV30);
+      expect(backend.vectors, _installedV30);
     });
 
     test('סט חדש שהותקן בזמן האימות אינו נדרס בישן', () async {
@@ -691,6 +802,7 @@ void main() {
         present: true,
         modelFamilyId: kTestModelFamilyId,
         libraryVersion: 31,
+        identityDigest: _installedDigest,
         libraryReleaseTag: 'v31-20260930165019',
       );
 
@@ -747,7 +859,7 @@ void main() {
         f.repository.updateVectorsFromMirror(source: f.source),
         throwsA(_failedWith(LibraryMessages.mirrorSemanticFailed)),
       );
-      expect(f.backend.vectors, installedV30);
+      expect(f.backend.vectors, _installedV30);
     });
 
     test('ביטול לפני ההתקנה: לא מותקן ואינו כשל', () async {

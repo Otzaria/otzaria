@@ -1763,14 +1763,14 @@ class SemanticSearchRepository {
       await _installedFamily(installed) == _preferredFamily &&
       await _hasCurrentModel(installed);
 
-  /// מתקין release אחד מ-[segment]; `false` כש-delta אינו ממשיך את הסט.
+  /// מתקין release אחד מ-[segment]; `false` כשהצעד אינו ממשיך את הסט.
   /// [before] — הבתים שנספרו לפני ההורדה של [release].
   Future<bool> _installStep(
     SemanticPaths paths,
     SemanticVectorsRelease release,
     String segment,
     int before, {
-    bool rememberRejectedRelease = true,
+    String? updateFromIdentityDigest,
   }) async {
     final family = release.family;
     final identity = await _loadIdentity(family);
@@ -1789,11 +1789,11 @@ class SemanticSearchRepository {
       _cancelAllSearches();
       await _closeSession();
     }
-    // לפני ההתקנה: קריסה אחריה לא תשאיר סט חלונות בלי סימון.
-    // Pardes is identified by its distinct model family. Its failed installation
-    // must not overwrite the marker of a still-installed legacy Meivin set.
+    // בהחלפה רגילה כותבים מראש לצורך תאימות. עדכון מהכונן מזהה את
+    // המשפחה לפי זהות החלוקה שהמנוע קורא מהדור המותקן.
     if (family == SemanticVectorsFamily.windows &&
-        release.identityDigest.isNotEmpty) {
+        release.identityDigest.isNotEmpty &&
+        updateFromIdentityDigest == null) {
       await markSemanticDirectory(paths.vectorsDirectory);
       await File(
         _windowsIdentityFile(paths),
@@ -1809,12 +1809,14 @@ class SemanticSearchRepository {
           manifestJson: release.manifestJson,
           publishedManifestSha256: release.publishedManifestSha256,
           modelIdentityJson: identity.rawJson,
+          updateFromIdentityDigest: updateFromIdentityDigest,
         ),
         cancel: _jobCancel,
       );
     } on SemanticFailure catch (failure) {
-      if (failure.kind != SemanticFailureKind.artifactIncompatible ||
-          !rememberRejectedRelease) {
+      if (failure.kind != SemanticFailureKind.artifactIncompatible) rethrow;
+      if (updateFromIdentityDigest != null) {
+        if (failure.field == 'update_from_identity_digest') return false;
         rethrow;
       }
       // delta שאינו ממשיך את הסט (delta.*, או פרסום חוזר): ה-base מחליף אותו.
@@ -2435,7 +2437,7 @@ class SemanticSearchRepository {
   static String _windowsIdentityFile(SemanticPaths paths) =>
       p.join(paths.vectorsDirectory, kSemanticWindowsIdentityFileName);
 
-  /// משפחת הסט המותקן; סט שלא סומן כסט חלונות הוא מהמשפחה הישנה.
+  /// משפחת הסט מזוהה לפי המטא־דאטה שהמנוע קרא מהדור המותקן.
   Future<SemanticVectorsFamily> _installedFamily(
     SemanticVectorsSummary? vectors,
   ) async {
@@ -2444,6 +2446,17 @@ class SemanticSearchRepository {
     }
     final catalogProfile = _catalog?.forFamily(vectors.modelFamilyId);
     if (catalogProfile != null) return catalogProfile.family;
+    final chunking = vectors.chunkingIdentity;
+    if (chunking != null) {
+      for (final family in SemanticVectorsFamily.values) {
+        final identity = await _loadIdentity(family);
+        if (vectors.modelFamilyId == identity.familyId &&
+            chunking == identity.chunkingIdentity) {
+          return family;
+        }
+      }
+      return SemanticVectorsFamily.anchor;
+    }
     final selectedFamily = _modelReleases[quantization]?.family;
     if (selectedFamily != null &&
         vectors.modelFamilyId ==

@@ -98,6 +98,7 @@ class SemanticVectorsSummary extends Equatable {
   final bool present;
   final String identityDigest;
   final String modelFamilyId;
+  final int? chunkingIdentity;
   final int libraryVersion;
   final String libraryReleaseTag;
 
@@ -114,6 +115,7 @@ class SemanticVectorsSummary extends Equatable {
     required this.present,
     this.identityDigest = '',
     this.modelFamilyId = '',
+    this.chunkingIdentity,
     this.libraryVersion = 0,
     this.libraryReleaseTag = '',
     this.generation = 0,
@@ -133,6 +135,7 @@ class SemanticVectorsSummary extends Equatable {
     present,
     identityDigest,
     modelFamilyId,
+    chunkingIdentity,
     libraryVersion,
     libraryReleaseTag,
     generation,
@@ -151,12 +154,16 @@ class SemanticInstallRequest extends Equatable {
   final String? publishedManifestSha256;
   final String modelIdentityJson;
 
+  /// זהות הסט שהיה מותקן כשנבחר עדכון המראה. המנוע בודק אותה תחת נעילה.
+  final String? updateFromIdentityDigest;
+
   const SemanticInstallRequest({
     required this.vectorsDir,
     required this.segmentPath,
     required this.manifestJson,
     required this.publishedManifestSha256,
     required this.modelIdentityJson,
+    this.updateFromIdentityDigest,
   });
 
   @override
@@ -166,6 +173,7 @@ class SemanticInstallRequest extends Equatable {
     manifestJson,
     publishedManifestSha256,
     modelIdentityJson,
+    updateFromIdentityDigest,
   ];
 }
 

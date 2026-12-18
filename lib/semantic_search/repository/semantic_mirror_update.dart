@@ -104,11 +104,18 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
       logCompanionGateIssue('semantic vectors unreadable', failure, stackTrace);
       return null;
     }
-    if (installed.libraryVersion <= 0 || !await _isRoutineUpdate(installed)) {
+    if (installed.libraryVersion <= 0 ||
+        installed.recoveredFromPrevious ||
+        installed.identityDigest.isEmpty ||
+        !await _isRoutineUpdate(installed)) {
       return null;
     }
     final family = await _installedFamily(installed);
     final identity = await _loadIdentity(family);
+    if (installed.chunkingIdentity != null &&
+        installed.chunkingIdentity != identity.chunkingIdentity) {
+      return null;
+    }
     return (
       paths: paths,
       installed: installed,
@@ -296,7 +303,7 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
         download: _forwardingProgress(source.download, onProgress),
       );
       if (_jobCancel.isCancelled ||
-          !await _isStillNewer(target.paths, release) ||
+          !await _isStillNewer(target, release) ||
           _jobCancel.isCancelled) {
         return false;
       }
@@ -305,7 +312,7 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
         release,
         segment,
         0,
-        rememberRejectedRelease: false,
+        updateFromIdentityDigest: target.installed.identityDigest,
       );
     } finally {
       try {
@@ -390,7 +397,7 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
       target.paths.vectorsDirectory,
       release.segmentUncompressedSize,
     );
-    if (!await _isStillNewer(target.paths, release)) return false;
+    if (!await _isStillNewer(target, release)) return false;
     // צמצום חלון השינוי בין האימות להתקנה.
     if (!await _driveUnchanged(source, path, stamp)) {
       throw SemanticFailure(
@@ -399,14 +406,14 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
       );
     }
     try {
-      await _untilCancelled(
+      return await _untilCancelled(
         source.read(
           () => _installStep(
             target.paths,
             release,
             path,
             0,
-            rememberRejectedRelease: false,
+            updateFromIdentityDigest: target.installed.identityDigest,
           ),
         ),
         source.abandonGrace,
@@ -430,7 +437,6 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
       }
       rethrow;
     }
-    return true;
   }
 
   /// מאמת שהקובץ בכונן הוא קובץ רגיל בתוך המראה ושתוכנו תואם למניפסט.
@@ -534,14 +540,15 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
     }
   }
 
-  /// בדיקה חוזרת ממש לפני ההחלפה: סט חדש שהותקן בינתיים (גם מתהליך אחר) אינו
-  /// נדרס בישן.
+  /// מדלג לפני קריאת החבילה במנוע אם הסט כבר השתנה. המנוע חוזר על התנאי תחת נעילה.
   Future<bool> _isStillNewer(
-    SemanticPaths paths,
+    _MirrorTarget target,
     SemanticVectorsRelease release,
   ) async {
-    final installed = await _backend.vectorsInfo(paths.vectorsDirectory);
+    final installed = await _backend.vectorsInfo(target.paths.vectorsDirectory);
     return installed.present &&
+        !installed.recoveredFromPrevious &&
+        installed.identityDigest == target.installed.identityDigest &&
         installed.libraryVersion < release.toLibraryVersion;
   }
 }

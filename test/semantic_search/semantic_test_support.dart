@@ -179,13 +179,13 @@ class FakeBackend implements SemanticEngineBackend {
     installRequests.add(request);
     if (installFailures.isNotEmpty) throw installFailures.removeAt(0);
     vectorsInfoFailure = null;
+    final identity = SemanticModelIdentity.parse(request.modelIdentityJson);
     if (installResults.isNotEmpty) {
       final result = installResults.removeAt(0);
       vectors = SemanticVectorsSummary(
         present: true,
-        modelFamilyId: SemanticModelIdentity.parse(
-          request.modelIdentityJson,
-        ).familyId,
+        modelFamilyId: identity.familyId,
+        chunkingIdentity: identity.chunkingIdentity,
         identityDigest: installedIdentityDigest,
         libraryVersion: result.libraryVersion,
         libraryReleaseTag: 'v${result.libraryVersion}-20260930165019',
@@ -195,9 +195,8 @@ class FakeBackend implements SemanticEngineBackend {
     }
     vectors = SemanticVectorsSummary(
       present: true,
-      modelFamilyId: SemanticModelIdentity.parse(
-        request.modelIdentityJson,
-      ).familyId,
+      modelFamilyId: identity.familyId,
+      chunkingIdentity: identity.chunkingIdentity,
       identityDigest: installedIdentityDigest,
       libraryVersion: 30,
       libraryReleaseTag: 'v30-20260930165019',

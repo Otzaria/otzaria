@@ -50,6 +50,7 @@ class OnnxSemanticEngineAdapter implements SemanticEngineBackend {
         manifestJson: request.manifestJson,
         publishedManifestSha256: request.publishedManifestSha256,
         modelIdentityJson: request.modelIdentityJson,
+        updateFromIdentityDigest: request.updateFromIdentityDigest,
       ),
       cancellation: token,
     );
@@ -274,6 +275,7 @@ class OnnxSemanticEngineAdapter implements SemanticEngineBackend {
       present: true,
       identityDigest: info.identityDigest,
       modelFamilyId: info.modelFamilyId,
+      chunkingIdentity: info.chunkingIdentity?.toSigned(64).toInt(),
       libraryVersion: info.libraryVersion,
       libraryReleaseTag: info.libraryReleaseTag,
       generation: info.generation.toInt(),

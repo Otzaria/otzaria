@@ -302,12 +302,14 @@ void main() {
   });
 
   test('משפחת הווקטורים מגיעה מהסט המותקן וריקה כשהוא חסר', () {
+    final unsignedChunking = BigInt.parse('13334152532150206612');
     for (final present in [true, false]) {
       final summary = OnnxSemanticEngineAdapter.mapVectorsInfo(
         SemanticVectorsInfo(
           present: present,
           identityDigest: 'ab' * 32,
           modelFamilyId: 'previous-model-family',
+          chunkingIdentity: unsignedChunking,
           libraryVersion: 30,
           libraryReleaseTag: 'v30-test',
           generation: BigInt.one,
@@ -322,6 +324,7 @@ void main() {
       expect(summary.present, present);
       expect(summary.modelFamilyId, present ? 'previous-model-family' : '');
       expect(summary.identityDigest, present ? 'ab' * 32 : '');
+      expect(summary.chunkingIdentity, present ? -5112591541559345004 : null);
     }
   });
 
@@ -350,10 +353,12 @@ void main() {
         manifestJson: '{}',
         publishedManifestSha256: 'ab',
         modelIdentityJson: '{"family_id":"x"}',
+        updateFromIdentityDigest: 'ef',
       ),
       cancel: SemanticCancelHandle(),
     );
 
+    expect(engine.installInput?.updateFromIdentityDigest, 'ef');
     expect(engine.installInput?.vectorsDir, '/root/vectors');
     expect(engine.installInput?.publishedManifestSha256, 'ab');
     expect(summary.kind, 'base');
