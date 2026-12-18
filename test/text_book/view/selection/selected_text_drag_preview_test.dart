@@ -5,7 +5,7 @@ import 'package:super_native_extensions/raw_drag_drop.dart';
 
 void main() {
   const style = TextStyle(fontSize: 16, color: Colors.black);
-  const highlight = Color(0x663F51B5);
+  const selection = Color(0x663F51B5);
   const background = Color(0xD9FFFFFF);
 
   Future<SelectedTextDragPreview> build(
@@ -15,7 +15,7 @@ void main() {
   }) => buildSelectedTextDragPreview(
     text: text,
     style: style,
-    highlightColor: highlight,
+    selectionColor: selection,
     backgroundColor: background,
     devicePixelRatio: devicePixelRatio,
     textDirection: textDirection,
