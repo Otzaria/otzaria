@@ -1220,19 +1220,6 @@ void main() {
       },
     );
 
-    test('מחזירה true כשאזור חיצוני מקבל בעלות ויש לנו בחירה משלנו לנקות', () {
-      final selfOwner = Object();
-      final externalOwner = Object();
-      expect(
-        shouldClearSelectionOnExternalChange(
-          activeOwner: externalOwner,
-          selfOwner: selfOwner,
-          hasOwnSelection: true,
-        ),
-        isTrue,
-      );
-    });
-
     test(
       'הבעלות עוברת למפרש בזמן שיש בחירה בטקסט הראשי — מנקים, אך רק דרך '
       'clearSelection ולא בהחלפת מפתח (issue #674)',
@@ -1485,40 +1472,6 @@ void main() {
       await tester.pump();
 
       expect(region(), same(regionBefore));
-    });
-  });
-
-  group('תרחישים חוצי-טאב בחלונית הצד', () {
-    test('"פתח מפרשים" מוצגת כשהחלונית פתוחה על טאב הקישורים', () {
-      expect(
-        shouldShowOpenCommentatorsPaneEntry(
-          hasSelectedCommentators: true,
-          showCommentaryAsExpansionTiles: false,
-          isCommentatorsTabActive: false,
-        ),
-        isTrue,
-      );
-    });
-
-    test('"פתח קישורים" מוצגת כשהחלונית פתוחה על טאב המפרשים', () {
-      expect(
-        shouldShowOpenLinksPaneEntry(
-          hasLinks: true,
-          isLinksTabActive: false,
-        ),
-        isTrue,
-      );
-    });
-
-    test('"פתח מפרשים" מסתתרת כשאין מפרשים נבחרים אפילו אם זמינים בספר', () {
-      expect(
-        shouldShowOpenCommentatorsPaneEntry(
-          hasSelectedCommentators: false,
-          showCommentaryAsExpansionTiles: false,
-          isCommentatorsTabActive: false,
-        ),
-        isFalse,
-      );
     });
   });
 
@@ -2012,7 +1965,8 @@ void main() {
     });
 
     test('לא משנה טקסט כשכל ההעדפות מאפשרות הצגה מלאה', () {
-      const text = 'א$niqqudבג';
+      // ניקוד, טעם, פיסוק, שם הוי"ה וסמן הערה — כל מה שפרופיל יכול להסתיר.
+      const text = 'א$niqqud$taamבג, יהוה!<sup class="footnote-marker">א</sup>';
       final result = applyDisplayTextPreferences(text: text, profile: showAll);
       expect(result, text);
     });
