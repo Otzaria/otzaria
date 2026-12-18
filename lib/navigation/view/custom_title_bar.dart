@@ -744,7 +744,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       ],
       // גרירה אינה בוחרת כרטיסיה: התצוגה נשארת על הספר שהמשתמש קורא, גם
       // כשהכרטיסיה הנגררת עוברת מעל כרטיסיות אחרות (#7690).
-      onDragStarted: () => _pendingTabSelection = null,
+      onTabGestureClaimed: () => _pendingTabSelection = null,
       // סימון שטח הטאב ל-hit-test, כדי שה-double-tap-to-maximize שבמסגרת
       // ידלג עליו (ראה _EmptyAreaDoubleTapRecognizer).
       // הריחוף משנה רק את הכרטיסיה ואת המפריד של השכנה שאחריה, ולכן רק הן
@@ -1864,15 +1864,18 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     return Listener(
       onPointerUp: (event) {
         if (_closePressPosition != null) _closePressPosition = event.position;
-        final pending = _pendingTabSelection;
-        _pendingTabSelection = null;
-        if (pending == null) return;
-        // ה-state שנתפס ב-build עלול להיות מיושן עד השחרור.
-        final bloc = context.read<TabsBloc>();
-        final target = bloc.state.tabs.indexOf(pending);
-        if (target != -1 && target != bloc.state.currentTabIndex) {
-          bloc.add(SetCurrentTab(target));
-        }
+        // הרצועה משלימה בחירה אחרי ה-Listener כשמחוות העכבר זכתה בזירה.
+        scheduleMicrotask(() {
+          final pending = _pendingTabSelection;
+          _pendingTabSelection = null;
+          if (pending == null || !mounted) return;
+          // ה-state שנתפס ב-build עלול להיות מיושן עד השחרור.
+          final bloc = context.read<TabsBloc>();
+          final target = bloc.state.tabs.indexOf(pending);
+          if (target != -1 && target != bloc.state.currentTabIndex) {
+            bloc.add(SetCurrentTab(target));
+          }
+        });
       },
       onPointerCancel: (_) => _pendingTabSelection = null,
       onPointerDown: (PointerDownEvent event) {
