@@ -45,11 +45,14 @@ class FixedPageUnavailable extends StatefulWidget {
 class _FixedPageUnavailableState extends State<FixedPageUnavailable> {
   /// אחרי לחיצה מוצגת גם הודעת מנוחה (למשל "מצב לא מקוון — עדכון מושבת").
   bool _requested = false;
+  static const _updateLabel = 'עדכון ספרייה';
 
   String? _status(LibraryUpdateState? update) {
     if (update == null) return null;
     if (update.status != LibraryUpdateStatus.idle) {
-      return context.settingsText(libraryUpdateButtonTooltip(update));
+      final status = libraryUpdateButtonTooltip(update);
+      // חוסם בגרסת התוכנה מחזיר את שם הכפתור, שכבר מוצג.
+      return status == _updateLabel ? null : context.settingsText(status);
     }
     return _requested && update.message.isNotEmpty
         ? context.settingsText(update.message)
@@ -75,7 +78,7 @@ class _FixedPageUnavailableState extends State<FixedPageUnavailable> {
             ),
           if (updates != null)
             ActionButton.recommended(
-              text: context.settingsText('עדכון ספרייה'),
+              text: context.settingsText(_updateLabel),
               isLoading: busy,
               onPressed: busy
                   ? null
