@@ -680,6 +680,7 @@
   "היעד המדויק המוצע": "Suggested precise target",
   "הקורא שממנו נפתח הדיווח": "Reader where the report was opened",
   "דווח על טעות בספר": "Report an Error in the Book",
+  "דווח על יעד הקישור": "Report the link target",
   "פועל כשיש טקסט מסומן או קטע נבחר": "Works when text is selected or a section is chosen",
   "רענון ספר אישי": "Refresh Personal Book",
   "טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו, ובמסך הספרייה את כל הספרייה": "Reloads an open personal book after its file was changed, and the whole library in the library screen",
