@@ -623,8 +623,12 @@ Future<DafCoveredText> coveredDafSelection(
         selectedBookSegments: baseLines,
       );
     }
-    final plain = withoutMaskedMarks(await unmarked.selectedText());
-    final text = plain.isEmpty ? await snapshot.selectedText() : plain;
+    final plain = withoutMaskedMarks(
+      await unmarked.selectedText(includeMarks: true),
+    );
+    final text = plain.isEmpty
+        ? await snapshot.selectedText(includeMarks: true)
+        : plain;
     policy.assertCurrentLibrary();
     return (
       text: text,
