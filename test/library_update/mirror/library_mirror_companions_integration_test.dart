@@ -688,10 +688,12 @@ void main() {
         await startMirror(bloc);
         final completed = await done;
 
-        expect(
-          p.dirname(backend.installRequests.single.segmentPath),
-          SemanticPaths(p.join(data.path, 'otzaria')).vectorsDownloadDirectory,
-        );
+        final downloads = SemanticPaths(
+          p.join(data.path, 'otzaria'),
+        ).vectorsDownloadDirectory;
+        final segment = backend.installRequests.single.segmentPath;
+        expect(p.dirname(p.dirname(segment)), downloads);
+        expect(Directory(downloads).existsSync(), isFalse);
         expect(backend.vectors.libraryVersion, 40);
         expect(statuses, isNot(contains(CommonMessages.waitingForWifi)));
         expect(
@@ -704,6 +706,27 @@ void main() {
         expect(vectorsRequests(), contains('.part-000'));
       },
     );
+
+    test('כשל קריאת חלק מהכונן מדווח בלי ניסיונות חוזרים של הרשת', () async {
+      splitSegment();
+      var requests = 0;
+      final completed = await runMirror(
+        before: (request) {
+          if (!request.url.path.endsWith('.part-000')) return null;
+          requests++;
+          if (requests != 1) return null;
+          return Future.error(http.ClientException('drive disconnected'));
+        },
+      );
+      expect(requests, 1);
+      expect(backend.vectors.libraryVersion, 39);
+      expect(backend.installRequests, isEmpty);
+      expect(
+        completed.message,
+        LibraryMessages.mirrorCompanionsUnreadable('הספרייה מעודכנת'),
+      );
+      expect(completed.sourceReleased, isTrue);
+    });
 
     test('מותקן חדש מהכונן: לא נדרס ולא מוצג כשל', () async {
       installVectors(41);

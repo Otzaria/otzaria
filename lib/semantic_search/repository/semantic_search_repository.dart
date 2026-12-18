@@ -1700,8 +1700,6 @@ class SemanticSearchRepository {
     List<SemanticVectorsRelease>? chain,
     int? vectorsStart,
     SemanticFileDownloader? download,
-    Future<bool> Function(SemanticVectorsRelease release)? mayInstall,
-    bool recordUpdate = true,
   }) async {
     final plan = chain ?? [base];
     await _stopCompaction();
@@ -1723,7 +1721,6 @@ class SemanticSearchRepository {
           download: download,
         );
         if (_jobCancel.isCancelled) return;
-        if (mayInstall != null && !await mayInstall(release)) return;
         installed = await _installStep(paths, release, segment, done);
       } catch (error, stackTrace) {
         if (chain == null || !_isBrokenDelta(error)) rethrow;
@@ -1739,8 +1736,6 @@ class SemanticSearchRepository {
           base,
           vectorsStart: done,
           download: download,
-          mayInstall: mayInstall,
-          recordUpdate: recordUpdate,
         );
       }
       done += release.downloadSize;
@@ -1752,7 +1747,7 @@ class SemanticSearchRepository {
         );
       }
     }
-    if (recordUpdate) await _settings.setLastVectorsUpdate(DateTime.now());
+    await _settings.setLastVectorsUpdate(DateTime.now());
     try {
       await deleteSemanticOwnedDirectory(downloadDir.path);
     } on FileSystemException catch (error, stackTrace) {
@@ -1774,8 +1769,9 @@ class SemanticSearchRepository {
     SemanticPaths paths,
     SemanticVectorsRelease release,
     String segment,
-    int before,
-  ) async {
+    int before, {
+    bool rememberRejectedRelease = true,
+  }) async {
     final family = release.family;
     final identity = await _loadIdentity(family);
     _setJob(
@@ -1817,7 +1813,10 @@ class SemanticSearchRepository {
         cancel: _jobCancel,
       );
     } on SemanticFailure catch (failure) {
-      if (failure.kind != SemanticFailureKind.artifactIncompatible) rethrow;
+      if (failure.kind != SemanticFailureKind.artifactIncompatible ||
+          !rememberRejectedRelease) {
+        rethrow;
+      }
       // delta שאינו ממשיך את הסט (delta.*, או פרסום חוזר): ה-base מחליף אותו.
       if (release.isDelta) {
         _log('install', failure, StackTrace.current);
@@ -2228,7 +2227,12 @@ class SemanticSearchRepository {
     final sink = File(segment).openWrite();
     try {
       for (final part in parts) {
-        await sink.addStream(File(part).openRead());
+        await sink.addStream(
+          File(part).openRead().map((bytes) {
+            if (_jobCancel.isCancelled) throw const PatchDownloadCancelled();
+            return bytes;
+          }),
+        );
         await CompanionAssetsService.discardDownload(part);
       }
     } finally {

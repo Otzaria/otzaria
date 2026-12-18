@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:otzaria/core/local_source_client.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
@@ -71,6 +72,22 @@ final _manifest = _manifestFor();
 String _shaOf(String text) => sha256.convert(utf8.encode(text)).toString();
 
 String get _manifestSha => _shaOf(_manifest);
+
+class _LocalClient extends http.BaseClient implements LocalSourceClient {
+  _LocalClient(this.inner);
+
+  final http.Client inner;
+
+  @override
+  bool get isLocalSource => true;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      inner.send(request);
+
+  @override
+  void close() => inner.close();
+}
 
 class _Server {
   final List<String> requested = [];
@@ -169,6 +186,26 @@ class _Server {
 }
 
 void main() {
+  test(
+    'מקור מקומי בוחר את התג מהכונן גם כשבמטמון יש תג אחר לאותה גרסה',
+    () async {
+      final server = _Server();
+      final locator = SemanticVectorsReleaseLocator(
+        clientFactory: () => _LocalClient(server.client()),
+        apiBase: _api,
+        cachedReleases: () async => [
+          {'tag_name': 'v30-cache'},
+        ],
+      );
+      final found = await locator.findForLibraryVersion(
+        30,
+        candidates: _anchorOnly,
+      );
+      expect(found?.libraryTag, 'v30-20260930165019');
+      expect(server.requested, contains('$_api/releases?per_page=100&page=1'));
+    },
+  );
+
   test('מוצא את vectors-qa491-<תג> לפי התג ולא דרך releases/latest', () async {
     final server = _Server();
     final locator = SemanticVectorsReleaseLocator(
@@ -538,14 +575,12 @@ void main() {
       test(
         'מבנה segment שגוי בחלונות מאפשר נפילה לסט הישן ($segment)',
         () async {
-          final manifest =
-              jsonDecode(
-                    _manifestFor(
-                      chunking: _windowsChunking,
-                      segmentName: _windowsSegmentName,
-                    ),
-                  )
-                  as Map<String, dynamic>;
+          final manifest = jsonDecode(
+            _manifestFor(
+              chunking: _windowsChunking,
+              segmentName: _windowsSegmentName,
+            ),
+          ) as Map<String, dynamic>;
           manifest['segment'] = segment;
           final server = _Server()..windowsManifest = jsonEncode(manifest);
 

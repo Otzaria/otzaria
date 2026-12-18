@@ -78,7 +78,9 @@ class SemanticVectorsReleaseLocator {
   }) async {
     final client = GithubRateLimitAwareClient(_clientFactory());
     try {
-      final cached = await _readCachedReleases();
+      final cached = isLocalSourceClient(client)
+          ? null
+          : await _readCachedReleases();
       final hint =
           libraryTag != null && versionOfTag(libraryTag) == libraryVersion
           ? libraryTag
@@ -127,7 +129,9 @@ class SemanticVectorsReleaseLocator {
         target.downloadSize * kSemanticDeltaChainLimits.maxBaseSizeRatio;
     final client = GithubRateLimitAwareClient(_clientFactory());
     try {
-      final cached = await _readCachedReleases();
+      final cached = isLocalSourceClient(client)
+          ? null
+          : await _readCachedReleases();
       final chain = <SemanticVectorsRelease>[];
       final scanned = <dynamic>[...?cached];
       var scannedPages = 0;
@@ -294,7 +298,7 @@ class SemanticVectorsReleaseLocator {
   /// של סינון, כשל רשת או כל תשובה אחרת אינם מכריעים, וה-API נשאל כמו קודם.
   Future<bool> _mayBePublished(http.Client client, String releaseTag) async {
     final webBase = _webBase;
-    if (webBase == null) return true;
+    if (webBase == null || isLocalSourceClient(client)) return true;
     try {
       final request = http.Request(
         'HEAD',

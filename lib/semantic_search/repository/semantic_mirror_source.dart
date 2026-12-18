@@ -79,7 +79,7 @@ class SemanticMirrorSource {
   }
 }
 
-bool _isZstd(String name) => name.toLowerCase().endsWith('.zst');
+bool _isZstd(String name) => name.endsWith('.zst');
 
 /// כשל מהכונן: פגם בו הוא [CompanionSourceUnreadable], וכל השאר
 /// [CompanionItemFailed]. הסוגים מפורטים, כדי שסוג חדש יחייב החלטה.

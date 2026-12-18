@@ -10,6 +10,8 @@ import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
+import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
+import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
@@ -495,10 +497,7 @@ void main() {
       await f.repository.updateVectorsFromMirror(source: f.source);
 
       expect(f.downloads.urls, ['https://github.test/vectors/0']);
-      expect(
-        f.backend.installRequests.single.segmentPath,
-        isNot(segmentOnDrive()),
-      );
+      expect(f.backend.installRequests.single.segmentPath, endsWith('seg.zst'));
     });
 
     test('segment מפוצל: מועתק דרך מוריד המראה ומדווח התקדמות', () async {
@@ -518,6 +517,56 @@ void main() {
       expect(progress, isNotEmpty);
       expect(progress.last.$1, progress.last.$2);
     });
+
+    for (final fails in [false, true]) {
+      test('הורדה אחרת נשמרת אחרי עדכון מפוצל מהכונן (כשל: $fails)', () async {
+        final f = subject(found: release(parts: 2));
+        await markSemanticDirectory(downloadDirectory());
+        final earlier = File(p.join(downloadDirectory(), 'other.oxv.zst'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('partial network download');
+        final resume = File('${earlier.path}.resume')
+          ..writeAsStringSync('resume');
+        if (fails) f.downloads.error = StateError('drive pulled');
+
+        final update = f.repository.updateVectorsFromMirror(source: f.source);
+        if (fails) {
+          await expectLater(update, throwsA(isA<CompanionItemFailed>()));
+        } else {
+          expect(await update, isTrue);
+        }
+
+        expect(earlier.existsSync(), isTrue);
+        expect(earlier.readAsStringSync(), 'partial network download');
+        expect(resume.readAsStringSync(), 'resume');
+      });
+    }
+
+    test(
+      'עדכון מפוצל דורש מקום להעתקה גם אם הוכנה הורדה תואמת באותו כונן',
+      () async {
+        final f = subject(found: release(parts: 2), freeBytes: 10);
+        for (var i = 0; i < 2; i++) {
+          File(
+              p.join(
+                root.path,
+                kSemanticImportFolderName,
+                kSemanticImportVectorsFolderName,
+                'seg.zst.part-00$i',
+              ),
+            )
+            ..createSync(recursive: true)
+            ..writeAsBytesSync(segment);
+        }
+
+        await expectLater(
+          f.repository.updateVectorsFromMirror(source: f.source),
+          throwsA(_failedWith(LibraryMessages.mirrorSemanticNoDiskSpace)),
+        );
+        expect(f.backend.installRequests, isEmpty);
+        expect(f.downloads.urls, isEmpty);
+      },
+    );
 
     test('מסלול מפוצל: סט חדש שהותקן בזמן ההורדה אינו נדרס', () async {
       final f = subject(found: release(parts: 2));
@@ -817,6 +866,7 @@ void main() {
 
     test('מסלול מפוצל שנכשל: קובץ הורדה קיים מלפני כן אינו נמחק', () async {
       final f = subject(found: release(parts: 2));
+      await markSemanticDirectory(downloadDirectory());
       final earlier = File(p.join(downloadDirectory(), 'seg.zst.part-000'))
         ..createSync(recursive: true);
       f.downloads.error = StateError('drive pulled');
@@ -897,19 +947,18 @@ void main() {
       expect(monitor.pendingSourceReads(), isNull);
     });
 
-    test('סיומת .zst באותיות גדולות בכונן: מותקן במקום', () async {
-      File(segmentOnDrive()).renameSync(
-        p.join(p.dirname(segmentOnDrive()), 'seg.ZST'),
-      );
+    test('סיומת .ZST בכונן: מועתק בשם שהמנוע מזהה', () async {
+      final upperCase = p.join(p.dirname(segmentOnDrive()), 'seg.ZST');
+      File(segmentOnDrive()).renameSync(upperCase);
       final f = subject(drive: mirror(segmentPath: 'vectors/seg.ZST'));
 
-      await f.repository.updateVectorsFromMirror(source: f.source);
-
-      expect(f.downloads.urls, isEmpty);
       expect(
-        f.backend.installRequests.single.segmentPath,
-        endsWith('seg.ZST'),
+        await f.repository.updateVectorsFromMirror(source: f.source),
+        isTrue,
       );
+      expect(f.downloads.urls, ['https://github.test/vectors/0']);
+      expect(f.backend.installRequests.single.segmentPath, endsWith('seg.zst'));
+      expect(File(upperCase).existsSync(), isTrue);
     });
 
     test(

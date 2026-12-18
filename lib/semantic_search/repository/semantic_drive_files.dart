@@ -96,7 +96,7 @@ Future<SemanticFileStamp?> semanticFileMatches(
     path,
     cancel,
     stallTimeout,
-    hasher ?? _hashFile,
+    hasher,
     read,
     onProgress,
   );
@@ -144,32 +144,31 @@ Future<String> _hashInIsolate(
   String path,
   SemanticCancelHandle cancel,
   Duration stallTimeout,
-  SemanticFileHasher hasher,
+  SemanticFileHasher? hasher,
   DriveRead read,
   void Function(int bytes)? onProgress,
 ) async {
   final port = ReceivePort();
-  final exitPort = ReceivePort();
+  final exited = Completer<void>();
   final Isolate isolate;
   try {
     isolate = await Isolate.spawn(
-      hasher,
+      hasher ?? _hashFile,
       (port.sendPort, path),
-      onExit: exitPort.sendPort,
+      onExit: port.sendPort,
     );
   } catch (error, stackTrace) {
     port.close();
-    exitPort.close();
     // כשל פנימי בהרצה אינו פגם בכונן.
     Error.throwWithStackTrace(
       SemanticFailure(SemanticFailureKind.internal, 'hash worker: $error'),
       stackTrace,
     );
   }
-  final exited = exitPort.first.then<void>((_) {}, onError: (Object _) {});
-  unawaited(read(() => exited));
+  unawaited(read(() => exited.future));
   final result = Completer<String>();
   Timer? stall;
+  SendPort? stop;
   void armStall() {
     stall?.cancel();
     stall = Timer(stallTimeout, () {
@@ -181,7 +180,25 @@ Future<String> _hashInIsolate(
   }
 
   armStall();
-  final subscription = port.listen((Object? message) {
+  port.listen((Object? message) {
+    if (message == null) {
+      port.close();
+      exited.complete();
+      if (!result.isCompleted) {
+        result.completeError(
+          const SemanticFailure(
+            SemanticFailureKind.internal,
+            'hash worker exited without a result',
+          ),
+        );
+      }
+      return;
+    }
+    if (message is SendPort) {
+      stop = message;
+      if (result.isCompleted) stop?.send(null);
+      return;
+    }
     if (result.isCompleted) return;
     switch (message) {
       case final int bytes:
@@ -193,17 +210,6 @@ Future<String> _hashInIsolate(
         result.completeError(FileSystemException(reason, failedPath));
     }
   });
-  unawaited(
-    exited.then((_) {
-      if (result.isCompleted) return;
-      result.completeError(
-        const SemanticFailure(
-          SemanticFailureKind.internal,
-          'hash worker exited without a result',
-        ),
-      );
-    }),
-  );
   final unregister = cancel.onCancel(() {
     if (result.isCompleted) return;
     result.completeError(const PatchDownloadCancelled());
@@ -213,28 +219,34 @@ Future<String> _hashInIsolate(
   } finally {
     unregister();
     stall?.cancel();
-    await subscription.cancel();
-    port.close();
-    isolate.kill(priority: Isolate.immediate);
-    await exited.timeout(
+    if (hasher != null) {
+      isolate.kill(priority: Isolate.immediate);
+    } else {
+      // ה-worker יסגור את הקובץ אחרי שהקריאה הפתוחה תחזור.
+      stop?.send(null);
+    }
+    await exited.future.timeout(
       _exitWait,
       onTimeout: () {
         logUpdateIssue('Mirror companions: hash worker', 'no exit: $path');
         return null;
       },
     );
-    exitPort.close();
   }
 }
 
 Future<void> _hashFile((SendPort, String) args) async {
   final (port, path) = args;
+  var cancelled = false;
+  final commands = ReceivePort()..listen((_) => cancelled = true);
+  port.send(commands.sendPort);
   try {
     final digest = _DigestSink();
     final input = sha256.startChunkedConversion(digest);
     var read = 0;
     var reported = 0;
     await for (final chunk in File(path).openRead()) {
+      if (cancelled) return;
       input.add(chunk);
       read += chunk.length;
       if (read - reported >= _progressStep) {
@@ -248,6 +260,8 @@ Future<void> _hashFile((SendPort, String) args) async {
     port.send([error.message, error.path]);
   } catch (error) {
     port.send([error.toString(), path]);
+  } finally {
+    commands.close();
   }
 }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -17,6 +18,13 @@ import 'package:seforim_library_updater/seforim_library_updater.dart'
 Future<void> _stuckHasher((SendPort, String) args) async {
   // ה-isolate נשאר חי, כמו קריאה חוסמת בכונן שנתקע.
   await ReceivePort().first;
+}
+
+Future<void> _blockingHasher((SendPort, String) args) async {
+  final sleep = DynamicLibrary.process()
+      .lookupFunction<Uint32 Function(Uint32), int Function(int)>('sleep');
+  args.$1.send(0);
+  sleep(2);
 }
 
 /// ה-isolate מסתיים בלי לדווח כלום.
@@ -247,6 +255,28 @@ void main() {
 
       expect(monitor.pendingSourceReads(), isNull, reason: 'אחרי היציאה');
     });
+
+    test('ביטול אינו משחרר כונן לפני שקריאה חוסמת באמת חזרה', () async {
+      final monitor = MirrorReadMonitor();
+      final cancel = SemanticCancelHandle();
+      final running = Completer<void>();
+      final result = semanticFileMatches(
+        path(),
+        size: bytes.length,
+        sha256: digest,
+        cancel: cancel,
+        read: monitor.track,
+        hasher: _blockingHasher,
+        onProgress: (_) => running.complete(),
+      );
+      await running.future;
+      cancel.cancel();
+      await expectLater(result, throwsA(isA<PatchDownloadCancelled>()));
+      final pendingRead = monitor.pendingSourceReads();
+      expect(pendingRead, isNotNull);
+      await pendingRead;
+      expect(monitor.pendingSourceReads(), isNull);
+    }, skip: Platform.isWindows);
 
     test('semanticFileUnchanged: גודל וזמן שינוי זהים בלבד', () async {
       final cancel = SemanticCancelHandle();

@@ -509,6 +509,10 @@ class CompanionAssetsService {
       httpClient: createDownloadClient(client),
       connectTimeout: callerTimeout(client, _downloadConnectTimeout),
       stallTimeout: callerTimeout(client, _downloadStallTimeout),
+      networkRetryDelays: retryDelays(
+        client,
+        PatchDownloader.defaultNetworkRetryDelays,
+      ),
     );
     await runDownload(
       client,

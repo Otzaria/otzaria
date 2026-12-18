@@ -238,7 +238,6 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
       SemanticDownloadItem.vectors,
       SemanticDownloadItem.install,
     ];
-    final skippedBefore = _settings.skippedVectorsRelease;
     final inPlace = source.inPlaceSegment(release);
     final installed = inPlace != null
         ? await _installFromMirrorFile(
@@ -249,7 +248,6 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
             onStatus,
             onProgress,
             lingering,
-            skippedBefore,
           )
         : await _installSplitFromMirror(
             source,
@@ -259,35 +257,12 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
             onProgress,
           );
     if (!installed || _jobCancel.isCancelled) return false;
-    // המנוע דחה את הסט כשדה שאינו נקרא, ו-_installStep סימן אותו כמדולג. נתוני
-    // כונן אינם נועלים את התג לצמיתות, והרשת מנסה אותו בעצמה.
-    if (await _undoSkip(release, skippedBefore)) {
-      throw CompanionItemFailed(
-        LibraryMessages.mirrorSemanticIncompatible,
-        'the engine skipped ${release.releaseTag}',
-      );
-    }
     await _settings.setLastVectorsUpdate(DateTime.now());
     _compactIfNeeded();
     return true;
   }
 
-  /// נתוני כונן אינם נועלים את התג כמדולג: מחזיר את הערך הקודם ו-`true` כשהמנוע
-  /// דחה את הסט והתג סומן.
-  Future<bool> _undoSkip(
-    SemanticVectorsRelease release,
-    String? skippedBefore,
-  ) async {
-    if (_settings.skippedVectorsRelease != release.releaseTag ||
-        skippedBefore == release.releaseTag) {
-      return false;
-    }
-    await _settings.setSkippedVectorsRelease(skippedBefore);
-    return true;
-  }
-
-  /// מעתיק את החלקים דרך לקוח המראה ומתקין; `false` כשלא הותקן דבר. רק הקבצים
-  /// של המסלול הזה נמחקים גם בכשל ובביטול: הכונן עלול להשתנות.
+  /// מעתיק ומחבר את החלקים בתיקייה נפרדת מהורדות הרשת.
   Future<bool> _installSplitFromMirror(
     SemanticMirrorSource source,
     _MirrorTarget target,
@@ -299,62 +274,50 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
       LibraryMessages.mirrorSemanticCopying,
       CompanionAssetPhase.downloading,
     );
-    final existing = await _downloadNames(target.paths);
-    var declined = false;
+    await _stopCompaction();
+    if (_jobCancel.isCancelled) return false;
+    await SemanticSearchRepository._ensureOwnedOrAbsent(
+      target.paths.vectorsDirectory,
+      allowEmpty: true,
+    );
+    final downloads = Directory(target.paths.vectorsDownloadDirectory);
+    await SemanticSearchRepository._ensureOwnedOrAbsent(downloads.path);
+    await markSemanticDirectory(downloads.path);
+    final copy = await downloads.createTemp('mirror-');
     try {
-      await _installRelease(
+      await _requireRoomFor(
+        copy.path,
+        release.downloadSize + release.segmentUncompressedSize,
+      );
+      final segment = await _downloadVectors(
+        copy.path,
+        release,
+        0,
+        download: _forwardingProgress(source.download, onProgress),
+      );
+      if (_jobCancel.isCancelled ||
+          !await _isStillNewer(target.paths, release) ||
+          _jobCancel.isCancelled) {
+        return false;
+      }
+      return await _installStep(
         target.paths,
         release,
-        vectorsStart: 0,
-        download: _forwardingProgress(source.download, onProgress),
-        mayInstall: (next) async {
-          final newer = await _isStillNewer(target.paths, next);
-          declined = !newer;
-          return newer;
-        },
-        recordUpdate: false,
+        segment,
+        0,
+        rememberRejectedRelease: false,
       );
-      return !declined && !_jobCancel.isCancelled;
     } finally {
-      await _discardSplitDownloads(target.paths, release, existing);
-    }
-  }
-
-  /// שמות הקבצים שכבר בתיקיית ההורדות, כדי שהמסלול הזה ימחק רק מה שיצר.
-  Future<Set<String>> _downloadNames(SemanticPaths paths) async {
-    try {
-      return {
-        await for (final entity in Directory(
-          paths.vectorsDownloadDirectory,
-        ).list())
-          p.basename(entity.path),
-      };
-    } on FileSystemException {
-      return const {};
-    }
-  }
-
-  Future<void> _discardSplitDownloads(
-    SemanticPaths paths,
-    SemanticVectorsRelease release,
-    Set<String> existing,
-  ) async {
-    final directory = paths.vectorsDownloadDirectory;
-    try {
-      for (final name in {
-        for (final file in release.files) file.name,
-        release.segmentFileName,
-      }.difference(existing)) {
-        await CompanionAssetsService.discardDownload(p.join(directory, name));
+      try {
+        await copy.delete(recursive: true);
+        if (await downloads.list().every(
+          (entry) => p.basename(entry.path) == kSemanticOwnerMarker,
+        )) {
+          await deleteSemanticOwnedDirectory(downloads.path);
+        }
+      } on FileSystemException catch (error, stackTrace) {
+        SemanticSearchRepository._log('mirror cleanup', error, stackTrace);
       }
-      if (!await Directory(directory).exists()) return;
-      final onlyMarker = await Directory(directory)
-          .list()
-          .where((entity) => p.basename(entity.path) != kSemanticOwnerMarker)
-          .isEmpty;
-      if (onlyMarker) await deleteSemanticOwnedDirectory(directory);
-    } on FileSystemException catch (error, stackTrace) {
-      SemanticSearchRepository._log('mirror cleanup', error, stackTrace);
     }
   }
 
@@ -395,7 +358,6 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
     CompanionAssetStatusCallback? onStatus,
     void Function(int received, int? total)? onProgress,
     List<Future<void>> lingering,
-    String? skippedBefore,
   ) async {
     final segment = release.files.single;
     onStatus?.call(
@@ -424,7 +386,10 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
       target.paths.vectorsDirectory,
       allowEmpty: true,
     );
-    await _requireRoomFor(target.paths, release);
+    await _requireRoomFor(
+      target.paths.vectorsDirectory,
+      release.segmentUncompressedSize,
+    );
     if (!await _isStillNewer(target.paths, release)) return false;
     // צמצום חלון השינוי בין האימות להתקנה.
     if (!await _driveUnchanged(source, path, stamp)) {
@@ -435,11 +400,17 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
     }
     try {
       await _untilCancelled(
-        source.read(() => _installStep(target.paths, release, path, 0)),
+        source.read(
+          () => _installStep(
+            target.paths,
+            release,
+            path,
+            0,
+            rememberRejectedRelease: false,
+          ),
+        ),
         source.abandonGrace,
         lingering,
-        // התקנה שנזנחה עלולה להסתיים אחרי החזרת העבודה ולנעול את התג.
-        onLate: () => _undoSkip(release, skippedBefore),
       );
     } on SemanticFailure catch (failure, stackTrace) {
       // כונן שנשלף באמצע ההתקנה אינו כשל של הסט; הסט הישן נשאר שלם.
@@ -526,24 +497,15 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
   Future<T> _untilCancelled<T>(
     Future<T> pending,
     Duration grace,
-    List<Future<void>> lingering, {
-    Future<void> Function()? onLate,
-  }) {
+    List<Future<void>> lingering,
+  ) {
     final result = Completer<T>();
     Timer? giveUp;
     final unregister = _jobCancel.onCancel(() {
       giveUp = Timer(grace, () {
         if (result.isCompleted) return;
         lingering.add(
-          pending.then<void>((_) {}, onError: (Object _) {}).then<void>((
-            _,
-          ) async {
-            try {
-              await onLate?.call();
-            } on Object catch (error, stackTrace) {
-              SemanticSearchRepository._log('lateCleanup', error, stackTrace);
-            }
-          }),
+          pending.then<void>((_) {}, onError: (Object _) {}),
         );
         result.completeError(const PatchDownloadCancelled());
       });
@@ -562,17 +524,12 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
     });
   }
 
-  Future<void> _requireRoomFor(
-    SemanticPaths paths,
-    SemanticVectorsRelease release,
-  ) async {
-    final space = await _diskSpace(paths.vectorsDirectory);
-    if (space.freeBytes >= 0 &&
-        space.freeBytes < release.segmentUncompressedSize) {
+  Future<void> _requireRoomFor(String directory, int neededBytes) async {
+    final space = await _diskSpace(directory);
+    if (space.freeBytes >= 0 && space.freeBytes < neededBytes) {
       throw SemanticFailure(
         SemanticFailureKind.insufficientDiskSpace,
-        'needs ${release.segmentUncompressedSize} bytes, '
-        '${space.freeBytes} free',
+        'needs $neededBytes bytes, ${space.freeBytes} free',
       );
     }
   }
