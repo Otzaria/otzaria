@@ -1343,11 +1343,12 @@ packages:
   pdf:
     dependency: "direct main"
     description:
-      name: pdf
-      sha256: dbd5790e1fd15aec61fa92583db8957511f16f761c3f57c1908a7b9b43ef0f2d
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.14.0"
+      path: pdf
+      ref: "9e813a5be3b063e90a7870299d91b990e998e06e"
+      resolved-ref: "9e813a5be3b063e90a7870299d91b990e998e06e"
+      url: "https://github.com/Otzaria/dart_pdf"
+    source: git
+    version: "3.13.2"
   pdf_widget_wrapper:
     dependency: transitive
     description:
