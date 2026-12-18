@@ -87,11 +87,11 @@ Future<void> createPersonalNote(
       categoryId: categoryId,
       pdfAnchor: pdfAnchor,
     ),
-    // הטיוטה כבר נשמרה בדיאלוג; העורך בחלונית קורא אותה (#7662).
+    // הדיאלוג כתב את העריכה לטיוטת היעד; העורך בחלונית נפתח ממנה (#7662).
     onMoveToSidePanel: openNotesPanel == null || bloc == null
         ? null
         : (_) {
-            if (!context.mounted) return;
+            if (!context.mounted) return false;
             unawaited(
               createPersonalNote(
                 context,
@@ -111,11 +111,13 @@ Future<void> createPersonalNote(
                 repository: repository,
               ),
             );
+            return true;
           },
   );
 }
 
-/// דיאלוג הערה חדשה בשורה [lineNumber], עם הטיוטה השמורה שלה אם יש.
+/// דיאלוג הערה חדשה בשורה [lineNumber], עם [initialEdit] שהועברה מעורך
+/// אחר, או עם הטיוטה השמורה שלה אם יש.
 Future<void> showNewPersonalNoteDialog(
   BuildContext context, {
   required String bookId,
@@ -124,16 +126,19 @@ Future<void> showNewPersonalNoteDialog(
   String title = 'הערה חדשה',
   String? referenceText,
   PdfNoteAnchor? pdfAnchor,
+  PersonalNoteEditorResult? initialEdit,
   List<PersonalNote> linkableNotes = const [],
   required Future<void> Function(PersonalNoteEditorResult) onSave,
-  ValueChanged<PersonalNoteEditorResult>? onMoveToSidePanel,
+  PersonalNoteMoveCallback? onMoveToSidePanel,
 }) async {
-  final draft = await PersonalNoteDraftService().loadDraft(
-    bookId: bookId,
-    categoryId: categoryId,
-    lineNumber: lineNumber,
-    pdfAnchor: pdfAnchor,
-  );
+  final draft = initialEdit != null
+      ? null
+      : await PersonalNoteDraftService().loadDraft(
+          bookId: bookId,
+          categoryId: categoryId,
+          lineNumber: lineNumber,
+          pdfAnchor: pdfAnchor,
+        );
   if (!context.mounted) return;
   await showDialogUntilTornDown<PersonalNoteEditorResult>(
     context: context,
@@ -145,10 +150,13 @@ Future<void> showNewPersonalNoteDialog(
       categoryId: categoryId,
       draftLineNumber: lineNumber,
       pdfAnchor: pdfAnchor,
-      initialContent: draft?.content ?? '',
+      initialContent: initialEdit?.content ?? draft?.content ?? '',
+      initialContentPlain: initialEdit?.contentPlain,
       initialContentFormat:
-          draft?.contentFormat ?? PersonalNoteContentFormat.plain,
-      initialTags: draft?.tags ?? const [],
+          initialEdit?.contentFormat ??
+          draft?.contentFormat ??
+          PersonalNoteContentFormat.plain,
+      initialTags: initialEdit?.tags ?? draft?.tags ?? const [],
       linkableNotes: linkableNotes,
       onSave: onSave,
       onMoveToSidePanel: onMoveToSidePanel,

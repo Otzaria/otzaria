@@ -22,6 +22,10 @@ import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 const personalNoteMoveToSidePanelTooltip = 'העבר לחלונית ההערות';
 const personalNoteMoveToDialogTooltip = 'העבר לחלון צף';
 
+/// מקבל עריכה שהועברה מהדיאלוג. false: היעד אינו מקבל אותה (למשל החלונית
+/// עברה לספר או לקטגוריה אחרים), והעריכה נשארת בדיאלוג.
+typedef PersonalNoteMoveCallback = bool Function(PersonalNoteEditorResult);
+
 class PersonalNoteEditorDialog extends StatefulWidget {
   final String initialContent;
   final String? initialContentPlain;
@@ -43,8 +47,8 @@ class PersonalNoteEditorDialog extends StatefulWidget {
   final PersonalNoteEditorResult? savedResult;
 
   /// כשקיים: כפתור שמעביר את העריכה הנוכחית לעורך שבחלונית ההערות (#7662).
-  /// הדיאלוג נסגר בלי שאלה, והקורא פותח את העורך הצדדי עם התוכן.
-  final ValueChanged<PersonalNoteEditorResult>? onMoveToSidePanel;
+  /// הדיאלוג נסגר בלי שאלה רק אחרי שהיעד קיבל את העריכה.
+  final PersonalNoteMoveCallback? onMoveToSidePanel;
 
   const PersonalNoteEditorDialog({
     super.key,
@@ -150,22 +154,26 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
     }
   }
 
-  /// מעביר את העריכה לחלונית ההערות. הטיוטה נשמרת קודם: העורך הצדדי של
-  /// הערה חדשה קורא אותה, ושום דבר לא אובד גם אם המעבר לא הושלם.
+  /// מעביר את העריכה לחלונית ההערות. הטיוטה נשמרת קודם, גם עם תגיות בלבד:
+  /// העורך הצדדי של הערה חדשה קורא אותה, ושום דבר לא אובד גם אם המעבר לא
+  /// הושלם. הדיאלוג נסגר רק אחרי שהיעד קיבל את העריכה.
   Future<void> _moveToSidePanel() async {
     final move = widget.onMoveToSidePanel;
     if (move == null || _isSaving || _isClosing) return;
     _isClosing = true;
     try {
       final result = _editorController.buildResult();
-      if (result.contentPlain.trim().isEmpty) {
+      if (result.contentPlain.trim().isEmpty && result.tags.isEmpty) {
         await _clearDraftIfPossible();
       } else {
         await _saveDraftIfPossible();
       }
       if (!mounted) return;
+      if (!move(result)) {
+        UiSnack.showWarning(NotesMessages.noteMoveTargetChanged);
+        return;
+      }
       Navigator.of(context).pop();
-      move(result);
     } catch (error) {
       if (mounted) UiSnack.showError(NotesMessages.noteDraftUpdateError(error));
     } finally {
@@ -224,7 +232,7 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
     final lineNumber = noteId == null ? widget.draftLineNumber : null;
     if (bookId == null) return;
     final result = _editorController.buildResult();
-    if (result.contentPlain.trim().isEmpty) return;
+    if (result.contentPlain.trim().isEmpty && result.tags.isEmpty) return;
     final write = _draftService.saveDraft(
       bookId: bookId,
       categoryId: widget.categoryId,

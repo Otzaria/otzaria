@@ -129,19 +129,43 @@ class _NoteTileState extends State<NoteTile> {
   }
 
   /// מעביר את העריכה לדיאלוג צף, וחזרה לכרטיס (#7662). הסגירה משווה לתוכן
-  /// השמור של ההערה, ולכן שינוי שלא נשמר עדיין שואל על טיוטה.
+  /// השמור של ההערה, ולכן שינוי שלא נשמר עדיין שואל על טיוטה. היעד המלא
+  /// (ספר, קטגוריה, הערה והשמירה שלה) נלכד כאן, כך שהדיאלוג נשמר אליו גם אם
+  /// הכרטיס הוסר או החלונית עברה לקטגוריה אחרת.
   Future<void> _moveEditToDialog(PersonalNoteEditorResult current) async {
     final note = widget.note;
+    final bookId = widget.bookId;
+    final categoryId = widget.categoryId;
+    final onSave = widget.onSave;
+    final linkableNotes = widget.linkableNotes;
+    final title = _editTitle;
     setState(() {
       _isInlineEditing = false;
       _isEditingInDialog = true;
     });
-    var backToTile = false;
+    // הכרטיס מקבל את העריכה מהדיאלוג כמות שהיא, רק לאותו יעד.
+    bool backToTile(PersonalNoteEditorResult edit) {
+      if (!mounted ||
+          widget.bookId != bookId ||
+          widget.categoryId != categoryId ||
+          widget.note.id != note.id) {
+        return false;
+      }
+      setState(() {
+        _draftContent = edit.content;
+        _draftFormat = edit.contentFormat;
+        _draftTags = edit.tags;
+        _isExpanded = true;
+        _isInlineEditing = true;
+      });
+      return true;
+    }
+
     try {
       await showDialogUntilTornDown<PersonalNoteEditorResult>(
         context: context,
         builder: (_) => PersonalNoteEditorDialog(
-          title: _editTitle,
+          title: title,
           icon: FluentIcons.note_edit_24_regular,
           initialContent: current.content,
           initialContentPlain: current.contentPlain,
@@ -154,20 +178,16 @@ class _NoteTileState extends State<NoteTile> {
             tags: note.tags,
           ),
           referenceText: note.displayTitle,
-          bookId: widget.bookId,
-          categoryId: widget.categoryId,
+          bookId: bookId,
+          categoryId: categoryId,
           draftNoteId: note.id,
-          linkableNotes: widget.linkableNotes,
-          onSave: (result) async => widget.onSave(result),
-          onMoveToSidePanel: (_) => backToTile = true,
+          linkableNotes: linkableNotes,
+          onSave: (result) async => onSave(result),
+          onMoveToSidePanel: backToTile,
         ),
       );
     } finally {
-      if (mounted) {
-        _isEditingInDialog = false;
-        // הדיאלוג שמר את הטיוטה לפני שנסגר, וכאן היא נפתחת שוב בכרטיס.
-        if (backToTile) await _startInlineEdit();
-      }
+      if (mounted) _isEditingInDialog = false;
     }
   }
 
