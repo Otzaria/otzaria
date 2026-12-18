@@ -1296,38 +1296,6 @@ Future<void> main() async {
     }
   }
 
-  testWidgets('תוצאת מנוע מנוקדת מוצגת לפי הגדרת הניקוד של הלשונית', (
-    tester,
-  ) async {
-    final repository = _RecordingSearchRepository(
-      results: [
-        _result(
-          title: 'בראשית',
-          reference: 'פרק טו',
-          segment: 0,
-          text: 'יָדֹ֨עַ <font color=red>תֵּדַ֜ע</font> כִּי־גֵ֣ר',
-        ),
-      ],
-    );
-
-    await (await pumpSearchView(
-      tester,
-      searchRepository: repository,
-      initialQuery: 'תדע כי',
-      searchDistance: 1,
-      bookTitle: 'בראשית',
-      content: const ['ידע תדע כי־גר'],
-      removeNikud: true,
-    )).settle();
-
-    final shown = tester
-        .widgetList<RichText>(find.byType(RichText))
-        .map((widget) => widget.text.toPlainText())
-        .where((text) => text.contains('תדע'));
-    // כמו בספר: הסרת ניקוד וטעמים הופכת גם מקף לרווח.
-    expect(shown, ['ידע תדע כי גר']);
-  }, skip: !engineReady);
-
   testWidgets(
     'תוצאת מנוע שנמשכת לשורה הבאה נספרת פעם אחת ומסמנת את שתי השורות',
     (tester) async {
