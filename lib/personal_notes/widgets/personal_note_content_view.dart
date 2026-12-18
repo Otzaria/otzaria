@@ -125,15 +125,23 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
         ?.editableTextKey
         .currentState
         ?.renderEditor;
-    if (editor == null ||
-        !editor.hasSize ||
-        !(Offset.zero & editor.size).contains(
-          editor.globalToLocal(event.position),
-        )) {
-      return null;
-    }
-    final offset = editor.getPositionForOffset(event.position).offset;
-    if (offset < selection.start || offset > selection.end) return null;
+    if (editor == null || !editor.hasSize) return null;
+    final position = editor.globalToLocal(event.position);
+    if (!(Offset.zero & editor.size).contains(position)) return null;
+    final child = editor.childAtOffset(position);
+    final offset = child.container.offset;
+    final lastCharacter = child.container.length - 1;
+    final localSelection = TextSelection(
+      baseOffset: (selection.start - offset).clamp(0, lastCharacter),
+      extentOffset: (selection.end - offset).clamp(0, lastCharacter),
+    );
+    final localPosition = child.globalToLocal(event.position);
+    final hit = child
+        .getBoxesForSelection(localSelection)
+        .any(
+          (box) => box.toRect().contains(localPosition),
+        );
+    if (!hit) return null;
     final text = controller.getPlainText();
     if (text.trim().isEmpty) return null;
     final content = plainSelectedTextDragContent(editorContext, text);

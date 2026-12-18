@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
@@ -51,6 +52,31 @@ void main() {
     expect(content!.plainText, 'הערה אישית <לבדיקה>');
     // טקסט פשוט: התווים המיוחדים נשמרים כטקסט ב-HTML ולא כתגיות.
     expect(content.htmlText, 'הערה אישית &lt;לבדיקה&gt;');
+  }, variant: windows);
+
+  testWidgets('גרירה ב-Windows שומרת את הבחירה לאחר לחיצה וביטול', (
+    tester,
+  ) async {
+    const text = 'הערה אישית לגרירה';
+    await tester.pumpWidget(app(const AppSelectionArea(child: Text(text))));
+    tester
+        .state<SelectableRegionState>(find.bySubtype<SelectableRegion>())
+        .selectAll();
+    await tester.pump();
+    final region = regionIn(tester, find.byType(AppSelectionArea));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text(text)),
+      kind: PointerDeviceKind.mouse,
+    );
+    addTearDown(gesture.removePointer);
+    await tester.pump(kPressTimeout + const Duration(milliseconds: 10));
+    expect(region.selectedText(), text);
+    await gesture.moveBy(const Offset(-2 * kTouchSlop, 0));
+    await tester.pump();
+    expect(region.selectedText(), text);
+    await gesture.cancel();
+    await tester.pump();
+    expect(region.selectedText(), text);
   }, variant: windows);
 
   testWidgets('גרירה מ-AppSelectionArea כפופה למגבלת ההעתקה של המו"ל', (

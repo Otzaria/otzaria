@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
@@ -289,13 +290,16 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
     final platform = Theme.of(context).platform;
     final useNativeTouchMenu =
         platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+    final selectionArea = !kIsWeb && platform == TargetPlatform.windows
+        ? DragPreservingSelectionArea.new
+        : SelectionArea.new;
     return SelectionCutFallthrough(
       copyOverride: _copyGuardedSelection,
       child: RtlSelectionShortcuts(
         child: SelectedTextDragRegion(
           selectedText: () => _selectedText,
           captureContent: _captureDrag,
-          child: SelectionArea(
+          child: selectionArea(
             contextMenuBuilder: useNativeTouchMenu
                 ? _buildTouchToolbar
                 : (context, _) => const SizedBox.shrink(),

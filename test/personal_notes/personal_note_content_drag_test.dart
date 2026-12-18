@@ -59,15 +59,24 @@ void main() {
     final controller = tester
         .widget<quill.QuillEditor>(find.byType(quill.QuillEditor))
         .controller;
-    final editor = tester.renderObject<RenderBox>(
-      find.byType(quill.QuillEditor),
-    );
+    final editor = tester
+        .state<quill.QuillEditorState>(find.byType(quill.QuillEditor))
+        .editableTextKey
+        .currentState!
+        .renderEditor;
+    final line = editor.firstChild!;
     PointerDownEvent downAt(Offset position) => PointerDownEvent(
       position: position,
       kind: PointerDeviceKind.mouse,
       buttons: kPrimaryMouseButton,
     );
-    final middle = editor.localToGlobal(editor.size.center(Offset.zero));
+    final firstWord = line
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 3),
+        )
+        .single;
+    final middle = line.localToGlobal(firstWord.toRect().center);
+    final margin = editor.localToGlobal(editor.size.center(Offset.zero));
 
     // בלי בחירה אין מה לגרור.
     expect(capture!(downAt(middle)), isNull);
@@ -81,6 +90,24 @@ void main() {
     expect(content, isNotNull);
     expect(content!.plainText, 'אבג דהו זחט');
     expect(content.htmlText, 'אבג דהו זחט');
+
+    expect(capture(downAt(margin)), isNull, reason: 'השוליים אינם מסומנים');
+
+    controller.updateSelection(
+      const TextSelection(baseOffset: 3, extentOffset: 0),
+      quill.ChangeSource.local,
+    );
+    await tester.pump();
+    expect((await capture(downAt(middle))!())!.plainText, 'אבג');
+    final secondWord = line
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 4, extentOffset: 7),
+        )
+        .single;
+    expect(
+      capture(downAt(line.localToGlobal(secondWord.toRect().center))),
+      isNull,
+    );
 
     // לחיצה מחוץ לגוף ההערה אינה מתחילה גרירה.
     expect(capture(downAt(editor.localToGlobal(const Offset(0, -20)))), isNull);
