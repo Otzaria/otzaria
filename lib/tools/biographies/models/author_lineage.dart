@@ -37,6 +37,12 @@ class AuthorLineage {
 
   bool get hasRelations => above.isNotEmpty || below.isNotEmpty;
 
+  /// A kinship word that opens a name given without an entry ("אביו רבי
+  /// משה גינז"): the same person is often listed again under that kinship.
+  static final RegExp _kinship = RegExp(
+    r'^(אביו|אחיו|בנו|גיסו|דודו|חותנו|חמיו|חתנו|סבו)\s+',
+  );
+
   static const Map<String, (bool, LineageKind)> _family = {
     'אביו': (true, LineageKind.family),
     'חותנו': (true, LineageKind.marriage),
@@ -63,7 +69,9 @@ class AuthorLineage {
       final person = byId[related.ref];
       final name = person?.name ?? related.name.trim();
       if (name.isEmpty) return;
-      if (!seen.add(person?.id ?? 'name:$name')) return;
+      if (!seen.add(person?.id ?? 'name:${name.replaceFirst(_kinship, '')}')) {
+        return;
+      }
       target.add(
         LineagePerson(name: name, biography: person, kind: kind, role: role),
       );

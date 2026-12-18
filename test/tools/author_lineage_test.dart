@@ -83,6 +83,17 @@ void main() {
       expect(lineage.above.map((p) => p.biography), [isNull, isNull]);
     });
 
+    test('lists once a person named with his kinship and without', () {
+      final author = _person(
+        'author',
+        died: 1837,
+        teachers: [const RelatedPerson(name: 'אביו רבי משה')],
+        family: [const RelatedPerson(name: 'רבי משה', relation: 'אביו')],
+      );
+      final lineage = AuthorLineage.of(author, [author]);
+      expect(lineage.above.map((p) => p.name), ['אביו רבי משה']);
+    });
+
     test('lists a person once', () {
       final author = _person(
         'author',

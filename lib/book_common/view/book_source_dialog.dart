@@ -276,7 +276,7 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
     try {
       final found = await _biographies.forCatalogAuthors(names);
       final authors = found.values.toSet().toList();
-      // תרשים רק למחבר יחיד: בספר של כמה מחברים אין "מקומו" אחד.
+      // תרשים רק למחבר יחיד: לספר של כמה מחברים אין "קשרים" אחד.
       AuthorLineage? lineage;
       if (authors.length == 1) {
         final built = AuthorLineage.of(

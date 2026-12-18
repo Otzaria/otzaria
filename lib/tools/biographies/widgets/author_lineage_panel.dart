@@ -64,10 +64,12 @@ class AuthorLineagePanel extends StatelessWidget {
   }
 }
 
+/// One hue in three strengths, so the kinds are told apart without colour
+/// competing with the names.
 Color _kindColor(LineageKind kind, ColorScheme cs) => switch (kind) {
-  LineageKind.study => cs.primary,
-  LineageKind.family => cs.secondary,
-  LineageKind.marriage => cs.tertiary,
+  LineageKind.study => cs.primary.withValues(alpha: 0.8),
+  LineageKind.family => cs.primary.withValues(alpha: 0.45),
+  LineageKind.marriage => cs.primary.withValues(alpha: 0.25),
 };
 
 class _LineageDiagram extends StatelessWidget {
@@ -94,17 +96,20 @@ class _LineageDiagram extends StatelessWidget {
             child: Container(
               key: const ValueKey('author-lineage-self'),
               padding: const EdgeInsets.symmetric(
-                horizontal: AppTokens.spaceSMD,
+                horizontal: AppTokens.spaceMD,
                 vertical: AppTokens.spaceXS,
               ),
-              decoration: BoxDecoration(
-                color: cs.primaryContainer,
-                borderRadius: AppTokens.borderRadiusAll,
+              decoration: ShapeDecoration(
+                color: cs.primaryContainer.withValues(alpha: 0.45),
+                shape: const StadiumBorder(),
               ),
               child: Text(
                 lineage.author.name,
                 textAlign: TextAlign.center,
-                style: text.titleSmall?.copyWith(color: cs.onPrimaryContainer),
+                style: text.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
               ),
             ),
           ),
@@ -118,8 +123,9 @@ class _LineageDiagram extends StatelessWidget {
   Widget _connector(ColorScheme cs) => Center(
     child: Container(
       width: AppTokens.borderThin,
-      height: AppTokens.spaceMD,
-      color: cs.outlineVariant,
+      height: AppTokens.spaceSMD,
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      color: AppSurfaces.subtleDivider(cs),
     ),
   );
 
@@ -130,14 +136,14 @@ class _LineageDiagram extends StatelessWidget {
     return [
       for (final person in shown)
         Container(
-          margin: const EdgeInsets.symmetric(vertical: 2),
+          margin: const EdgeInsets.symmetric(vertical: 1),
           padding: const EdgeInsets.symmetric(
             horizontal: AppTokens.spaceSM,
-            vertical: AppTokens.spaceXS,
+            vertical: 2,
           ),
           decoration: BoxDecoration(
             border: BorderDirectional(
-              start: BorderSide(color: _kindColor(person.kind, cs), width: 2),
+              start: BorderSide(color: _kindColor(person.kind, cs), width: 1.5),
             ),
           ),
           child: Column(
@@ -145,7 +151,9 @@ class _LineageDiagram extends StatelessWidget {
             children: [
               Text(
                 person.role,
-                style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                style: text.labelSmall?.copyWith(
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+                ),
               ),
               if (person.biography case final biography?)
                 AppInlineLink(
@@ -391,16 +399,16 @@ class _AxisPainter extends CustomPainter {
       text.paint(canvas, Offset(left, yOf(year) - text.height / 2));
       text.dispose();
       canvas.drawLine(
-        Offset(x - 3, yOf(year)),
-        Offset(x + 3, yOf(year)),
+        Offset(x - 2.5, yOf(year)),
+        Offset(x + 2.5, yOf(year)),
         Paint()..color = line,
       );
     }
     final from_ = yOf(start);
     final to_ = math.max(yOf(end), from_ + 8);
     canvas.drawRRect(
-      RRect.fromLTRBR(x - 3, from_, x + 3, to_, const Radius.circular(3)),
-      Paint()..color = span,
+      RRect.fromLTRBR(x - 2, from_, x + 2, to_, const Radius.circular(2)),
+      Paint()..color = span.withValues(alpha: 0.85),
     );
   }
 
