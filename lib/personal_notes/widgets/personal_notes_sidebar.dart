@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -26,8 +27,11 @@ import 'package:otzaria/personal_notes/utils/personal_note_source_link.dart';
 import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
+import 'package:otzaria/personal_notes/utils/create_personal_note.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/models/personal_note_edit.dart'
+    show PersonalNoteEditTransfer;
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_view_dialog.dart';
@@ -248,7 +252,8 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     // ניווט או יצירה מפורשים גוברים על שחזור אוטומטי, גם אם הגיעו בזמן הטעינה.
     if (widget.focusLineNumber != null ||
         currentState.expandRequestLineNumber != null ||
-        currentState.isCreatingNewNote) {
+        currentState.isCreatingNewNote ||
+        bloc.isTransferringEdit) {
       return;
     }
 
@@ -272,13 +277,16 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     context.read<PersonalNotesBloc>().add(const CancelCreatingPersonalNote());
   }
 
+  /// כותב את [request] לקטגוריה [categoryId] שנלכדה עם העריכה, ולא לזו
+  /// שהחלונית מציגה בזמן השמירה (#7662).
   Future<void> _saveNewNote(
     PersonalNoteEditorResult result,
     PersonalNotesState request,
+    int? categoryId,
   ) async {
-    final bookId = widget.bookId;
+    final bookId = request.newNoteBookId;
     final lineNumber = request.newNoteLineNumber;
-    if (lineNumber == null || request.newNoteBookId != bookId) {
+    if (lineNumber == null || bookId == null) {
       throw StateError('מיקום ההערה אינו זמין');
     }
     await _notesRepository.createNote(
@@ -294,7 +302,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
       sourceSelectionOffset: request.newNoteSourceSelectionOffset,
       punctuationHidden: request.newNotePunctuationHidden,
       pdfAnchor: request.newNotePdfAnchor,
-      categoryId: widget.categoryId,
+      categoryId: categoryId,
     );
   }
 
@@ -549,7 +557,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
           (note) => NoteTile(
             key: ValueKey(note.id),
             note: note,
-            onSave: (result) => _saveInline(context, note, result),
+            onSave: _saveInline(note),
             onDelete: () => _confirmDelete(context, note),
             onLinkTap: (url) => _handleNoteLinkTap(context, url),
             defaultExpanded: defaultExpanded,
@@ -584,7 +592,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
             key: ValueKey(note.id),
             note: note,
             onTap: () => widget.onNavigateToLine(note.lineNumber!, note: note),
-            onSave: (result) => _saveInline(context, note, result),
+            onSave: _saveInline(note),
             onDelete: () => _confirmDelete(context, note),
             onLinkTap: (url) => _handleNoteLinkTap(context, url),
             defaultExpanded: defaultExpanded,
@@ -633,7 +641,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
               selectedLineNumber: selectedLineNumber,
               tableOfContents: tableOfContents,
             ),
-            onSave: (result) => _saveInline(context, note, result),
+            onSave: _saveInline(note),
             onDelete: () => _confirmDelete(context, note),
             onLinkTap: (url) => _handleNoteLinkTap(context, url),
             defaultExpanded: defaultExpanded,
@@ -786,6 +794,10 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
 
   Widget _buildNewNoteEditor(BuildContext context, PersonalNotesState state) {
     final bloc = context.read<PersonalNotesBloc>();
+    final categoryId = widget.categoryId;
+    final transfer = state.newNoteEditTransfer;
+    final PersonalNoteSaveCallback onSave =
+        transfer?.onSave ?? (result) => _saveNewNote(result, state, categoryId);
     return InlineNoteEditorCard(
       icon: FluentIcons.note_add_24_regular,
       title: state.newNoteReferenceText != null
@@ -808,7 +820,17 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
         pdfAnchor: state.newNotePdfAnchor,
         linkableNotes: [...state.locatedNotes, ...state.missingNotes],
         cancelRequest: _newNoteCancelRequest,
-        onSave: (result) => _saveNewNote(result, state),
+        initialEdit: transfer?.isPending == true ? transfer?.edit : null,
+        onPresented: transfer == null
+            ? null
+            : () {
+                if (mounted &&
+                    identical(bloc.state.newNoteEditTransfer, transfer) &&
+                    _isMyDraft(bloc.state)) {
+                  transfer.complete(true);
+                }
+              },
+        onSave: onSave,
         onSaved: () {
           // ההשלמה שייכת לבקשה שנשמרה, גם אם הפאנל הוסר בזמן הכתיבה.
           if (!bloc.isClosed) {
@@ -822,12 +844,75 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
           }
         },
         onCancel: _cancelNewNote,
+        onMoveToDialog: (edit) =>
+            unawaited(_moveNewNoteToDialog(edit, state, categoryId, onSave)),
       ),
+    );
+  }
+
+  /// הערה חדשה מהחלונית לדיאלוג צף, וחזרה (#7662). הדיאלוג נפתח עם [edit]
+  /// עצמה, ונשמר ליעד המלא שלה ([request] ו-[categoryId]). החזרה לחלונית
+  /// מתקבלת רק כשהחלונית עדיין מציגה את היעד הזה; אחרת העריכה נשארת בדיאלוג.
+  Future<void> _moveNewNoteToDialog(
+    PersonalNoteEditorResult edit,
+    PersonalNotesState request,
+    int? categoryId,
+    PersonalNoteSaveCallback onSave,
+  ) async {
+    final lineNumber = request.newNoteLineNumber;
+    final bookId = request.newNoteBookId;
+    if (lineNumber == null || bookId == null) return;
+    final bloc = context.read<PersonalNotesBloc>();
+    bloc.add(
+      CancelCreatingPersonalNote(
+        sessionToken: request.newNoteSessionToken,
+        bookId: bookId,
+        lineNumber: lineNumber,
+      ),
+    );
+    await showNewPersonalNoteDialog(
+      context,
+      bookId: bookId,
+      categoryId: categoryId,
+      lineNumber: lineNumber,
+      referenceText: request.newNoteReferenceText,
+      pdfAnchor: request.newNotePdfAnchor,
+      initialEdit: edit,
+      linkableNotes: [...request.locatedNotes, ...request.missingNotes],
+      onSave: (result) async => onSave(result),
+      onMoveToSidePanel: (edit) async {
+        if (!mounted ||
+            bloc.isClosed ||
+            widget.categoryId != categoryId ||
+            !_isMyDraft(request)) {
+          return false;
+        }
+        final transfer = PersonalNoteEditTransfer(edit, categoryId, onSave);
+        return bloc.transferEdit(
+          transfer,
+          () => StartCreatingPersonalNote(
+            bookId: bookId,
+            lineNumber: lineNumber,
+            referenceText: request.newNoteReferenceText,
+            selectedText: request.newNoteSelectedText,
+            selectionColumn: request.newNoteSelectionColumn,
+            sourceSelectedText: request.newNoteSourceSelectedText,
+            sourceSelectionOffset: request.newNoteSourceSelectionOffset,
+            punctuationHidden: request.newNotePunctuationHidden,
+            pdfAnchor: request.newNotePdfAnchor,
+            editTransfer: transfer,
+          ),
+        );
+      },
     );
   }
 
   bool _isMyDraft(PersonalNotesState state) {
     if (!state.isCreatingNewNote || state.newNoteBookId != widget.bookId) {
+      return false;
+    }
+    final transfer = state.newNoteEditTransfer;
+    if (transfer != null && transfer.categoryId != widget.categoryId) {
       return false;
     }
     final anchor = state.newNotePdfAnchor;
@@ -838,20 +923,20 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
         widget.pdfDocumentIds.contains(anchor.documentId);
   }
 
-  Future<void> _saveInline(
-    BuildContext _,
-    PersonalNote note,
-    PersonalNoteEditorResult result,
-  ) async {
-    await _notesRepository.persistNote(
-      bookId: widget.bookId,
+  /// שמירת עריכה של [note] ליעד שהחלונית מציגה עכשיו. עריכה שהועברה לחלון
+  /// צף נשמרת ליעד הזה גם אם החלונית עברה בינתיים לקטגוריה אחרת (#7662).
+  PersonalNoteSaveCallback _saveInline(PersonalNote note) {
+    final bookId = widget.bookId;
+    final categoryId = widget.categoryId;
+    return (result) => _notesRepository.persistNote(
+      bookId: bookId,
       noteId: note.id,
       originalNote: note,
       content: result.content,
       contentPlain: result.contentPlain,
       contentFormat: result.contentFormat,
       tags: result.tags,
-      categoryId: widget.categoryId,
+      categoryId: categoryId,
     );
   }
 
