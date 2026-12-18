@@ -324,9 +324,6 @@ Future<_LibraryVerification> _verificationOf(
   return _verification = next;
 }
 
-/// מוחק את אימותי המקורות השמורים (שינוי בספרייה, בדיקות).
-void clearDafSourceVerifications() => _verification = null;
-
 Future<T> _remembered<K, T>(
   Map<K, Future<T>> cache,
   K key,

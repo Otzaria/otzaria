@@ -11,6 +11,7 @@ import 'package:otzaria/migration/models/book.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_commentary_repository.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_selection_sources.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:otzaria/utils/text/ref_key.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 const address = DafTextSource(
@@ -58,6 +59,20 @@ DafSourceCoverage cover(
         ),
     ],
 });
+
+class _TitledRepository extends SeforimRepository {
+  _TitledRepository(super.database, this.title);
+  final String title;
+
+  @override
+  Future<Book?> getBook(int id) async => Book(
+    id: id,
+    categoryId: 1,
+    sourceId: 1,
+    title: title,
+    fileType: 'txt',
+  );
+}
 
 class _Repository extends SeforimRepository {
   _Repository(super.database);
@@ -459,4 +474,68 @@ void main() {
       throwsStateError,
     );
   });
+
+  test(
+    'a source address resolves through line_ref when the library has it',
+    () async {
+      const title = 'בראשית', ref = 'בראשית א, א';
+      expect(buildLineRefKey(ref, [title]), isNotNull);
+      final dir = await Directory.systemTemp.createTemp('daf-line-ref-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/library.db';
+      final db = sqlite3.open(path);
+      try {
+        db.execute(
+          'CREATE TABLE book(id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER)',
+        );
+        db.execute(
+          'CREATE TABLE line(id INTEGER PRIMARY KEY, bookId INTEGER, lineIndex INTEGER, content TEXT, heRef TEXT)',
+        );
+        db.execute('INSERT INTO book VALUES(1,?,1)', [title]);
+        // אותה כתובת בשתי שורות: בלי line_ref השורה אינה יחידה.
+        for (final line in [4, 7]) {
+          db.execute('INSERT INTO line VALUES(?,1,?,?,?)', [
+            line,
+            line,
+            'content $line',
+            ref,
+          ]);
+        }
+      } finally {
+        db.close();
+      }
+      const target = DafTextSource(ref: ref, title: title);
+      Future<DafResolvedSource?> resolve() async {
+        final database = MyDatabase.withPath(
+          path,
+          readOnly: true,
+          official: true,
+        );
+        try {
+          return await DafCommentaryRepository.resolveOfficialSource(
+            target,
+            officialRepository: _TitledRepository(database, title),
+          );
+        } finally {
+          database.close();
+        }
+      }
+
+      expect(await resolve(), isNull);
+      final writable = sqlite3.open(path);
+      try {
+        writable.execute(
+          'CREATE TABLE line_ref(bookId INTEGER NOT NULL, refKeyHash INTEGER NOT NULL, lineIndex INTEGER NOT NULL, PRIMARY KEY(bookId, refKeyHash, lineIndex)) WITHOUT ROWID',
+        );
+        writable.execute('INSERT INTO line_ref VALUES(1,?,4)', [
+          refKeyHash(buildLineRefKey(ref, [title])!),
+        ]);
+      } finally {
+        writable.close();
+      }
+      final resolved = await resolve();
+      expect(resolved?.book.id, 1);
+      expect(resolved?.line, 4);
+    },
+  );
 }

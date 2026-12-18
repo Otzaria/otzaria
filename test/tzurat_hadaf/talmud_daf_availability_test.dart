@@ -288,4 +288,28 @@ void main() {
       await TalmudDafAvailability.waitForReads();
     },
   );
+
+  test(
+    'a finished library write reloads the offered books by itself',
+    () async {
+      await TalmudDafAvailability.ensureLoaded();
+      final source = integratedTestSources.first;
+      expect(
+        TalmudDafAvailability.supports(book(source.$1, source.$2)),
+        isTrue,
+      );
+      final before = TalmudDafAvailability.changes.value;
+      fixture.db.execute("UPDATE fixed_page_edition SET inputHash='new'");
+      // כמו reopenAfterExternalWrite: בלי פתיחת ספר ובלי ensureLoaded.
+      TalmudDafAvailability.invalidate();
+      await pumpEventQueue();
+      await TalmudDafAvailability.waitForReads();
+      await pumpEventQueue();
+      expect(TalmudDafAvailability.changes.value, greaterThan(before));
+      expect(
+        TalmudDafAvailability.supports(book(source.$1, source.$2)),
+        isFalse,
+      );
+    },
+  );
 }

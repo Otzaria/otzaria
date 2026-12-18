@@ -159,6 +159,10 @@ class TalmudDafView extends StatelessWidget {
               (a.source != b.source || a.pages != b.pages)),
       builder: (context, state) => switch (state) {
         TalmudDafLoading() => const LoadingIndicator(),
+        TalmudDafUpdating() => const OtzariaEmptyState(
+          icon: FluentIcons.arrow_sync_24_regular,
+          title: kFixedPageLibraryUpdating,
+        ),
         TalmudDafMissing() => const OtzariaEmptyState(
           icon: FluentIcons.book_question_mark_24_regular,
           title: 'נתוני צורת הדף אינם מותקנים',

@@ -29,6 +29,10 @@ class TalmudDafMissingDataException implements Exception {
 }
 
 /// הספרייה מתעדכנת עכשיו; הנתונים יחזרו בסיום העדכון.
+/// ההודעה שצורת הדף מציגה בזמן עדכון הספרייה.
+const kFixedPageLibraryUpdating =
+    'הספרייה מתעדכנת. צורת הדף תחזור בסיום העדכון.';
+
 class TalmudDafLibraryUpdatingException extends TalmudDafMissingDataException {
   const TalmudDafLibraryUpdatingException(super.path);
 
@@ -115,12 +119,12 @@ class TalmudDafRepository
   /// [libraryWriting] כמאזין, לתצוגות שמחכות לסיום עדכון הספרייה.
   static final writing = ValueNotifier<bool>(false);
 
-  /// עולה בכל סיום כתיבה לספרייה: קוראים שנבנו לפניו נסגרו ונבנים מחדש.
-  static int get librarySerial => _librarySerial;
-  static int _librarySerial = 0;
+  /// עולה בכל סיום כתיבה לספרייה, ובשינוי שהתגלה בקורא פתוח: תצוגות נבנות מחדש.
+  static final libraryChanges = ValueNotifier<int>(0);
+  static int get librarySerial => libraryChanges.value;
 
   static void _syncWriting() {
-    if (!libraryWriting && writing.value) _librarySerial++;
+    if (!libraryWriting && writing.value) libraryChanges.value++;
     writing.value = libraryWriting;
   }
 
@@ -155,6 +159,8 @@ class TalmudDafRepository
   Future<void>? _closing;
   final _editionLoads = <String, Future<void>>{};
   final _loadedEditions = <String>{};
+  final _invalidEditions = <String>{};
+  bool _stale = false;
 
   /// עמודים מפוענחים ומאומתים, משותפים למטמון התצוגה, לאיתור ולאימות המקורות.
   final _pageCache = <String, Future<DafPage>>{};
@@ -317,7 +323,7 @@ class TalmudDafRepository
     String sha256,
   ) async {
     _requireReadable();
-    return _reader.loadFont(editionId, name, sha256);
+    return _guard(_reader.loadFont(editionId, name, sha256));
   }
 
   /// קורא את מקורות המהדורות שבהן [book] מופיע, לפני שהאינדקס מחפש אותו.
@@ -341,9 +347,10 @@ class TalmudDafRepository
       _requireReadable();
       final Map<String, List<DafCoveredSource>> sources;
       try {
-        sources = await _reader.editionSources(edition, info.format);
+        sources = await _guard(_reader.editionSources(edition, info.format));
       } on FormatException {
-        // כיסוי פגום: עמודי המהדורה נשארים בלי מקורות, וטעינתם נכשלת.
+        // כיסוי פגום: המהדורה אינה זמינה, והספר נפתח כטקסט.
+        _invalidEditions.add(edition);
         reportInvalidEditions({edition: 'Invalid fixed-page coverage'});
         return;
       }
@@ -392,10 +399,14 @@ class TalmudDafRepository
 
   Future<DafPage> _loadVerified(DafPageRef ref, String key) async {
     final epoch = _libraryEpoch;
-    await _ensureEdition(_editionOf(ref.tract));
+    final edition = _editionOf(ref.tract);
+    await _ensureEdition(edition);
+    if (_invalidEditions.contains(edition)) {
+      throw const TalmudDafInvalidDataException('Invalid fixed-page coverage');
+    }
     _requireReadable();
     debugPageReads++;
-    final loaded = await _reader.loadPage(ref);
+    final loaded = await _guard(_reader.loadPage(ref));
     if (_closed || epoch != _libraryEpoch || libraryWriting) {
       throw StateError('Official library changed while loading a fixed page');
     }
@@ -438,7 +449,22 @@ class TalmudDafRepository
     Map<int, List<DafDivineWord>> divineNames,
   ) async {
     _requireReadable();
-    return _reader.profiledPage(ref, profile, divineNames);
+    return _guard(_reader.profiledPage(ref, profile, divineNames));
+  }
+
+  /// הספרייה השתנתה מתחת לקורא (כתיבה בלי [holdForLibraryWrite]): הקורא נסגר,
+  /// והפתיחה הבאה בונה קורא חדש.
+  Future<T> _guard<T>(Future<T> request) async {
+    try {
+      return await request;
+    } on IntegratedLibraryChangedError {
+      if (!_stale) {
+        _stale = true;
+        unawaited(close());
+        scheduleMicrotask(() => libraryChanges.value++);
+      }
+      rethrow;
+    }
   }
 
   /// משחרר שימוש של [acquire]; הקורא נסגר [idleRetention] אחרי המשתמש האחרון.
@@ -484,6 +510,11 @@ class TalmudDafRepository
         continue;
       }
       repository._pageCache.clear();
+      if (repository._users > 0 && !repository._closed) {
+        try {
+          await repository._reader.trim();
+        } catch (_) {}
+      }
       if (repository._users == 0 && !repository._closed) {
         repository._idle?.cancel();
         repository._idle = null;
@@ -542,6 +573,9 @@ class TalmudDafRepository
     // קורא ששוחרר לפני הכתיבה עוד מסיים את הקריאות שכבר נשלחו אליו.
     await Future.wait(_closingReaders.toList());
   }
+
+  /// סוגר את כל הקוראים, למשל לפני מחיקה או החלפה של קובץ הספרייה.
+  static Future<void> closeAllReaders() => _retireIntegratedReaders();
 
   static void resumeAfterLibraryWrite() {
     _libraryWriting = false;

@@ -30,10 +30,13 @@ class _FixedPageHostState extends State<_FixedPageHost> {
   int? _pathSerial;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: TalmudDafRepository.writing,
-    builder: (context, writing, child) {
-      if (writing) return const _LibraryUpdating();
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      TalmudDafRepository.writing,
+      TalmudDafRepository.libraryChanges,
+    ]),
+    builder: (context, child) {
+      if (TalmudDafRepository.writing.value) return const _LibraryUpdating();
       final serial = TalmudDafRepository.librarySerial;
       if (_pathSerial != serial) {
         _pathSerial = serial;

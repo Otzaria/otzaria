@@ -95,6 +95,8 @@ class TalmudDafBloc extends Bloc<TalmudDafEvent, TalmudDafState> {
           index: start < 0 ? 0 : start,
         ),
       );
+    } on TalmudDafLibraryUpdatingException {
+      emit(const TalmudDafUpdating());
     } on TalmudDafMissingDataException {
       emit(const TalmudDafMissing());
     } catch (e, st) {

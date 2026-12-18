@@ -285,6 +285,91 @@ void main() {
     }
   });
 
+  testWidgets('a newer source target wins while initial location is pending', (
+    tester,
+  ) async {
+    final pendingDb = p.join(dir.path, 'pending.db');
+    writeTestDb(pendingDb, {
+      'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
+    });
+    const ranges = {'ב-א': (1, 4), 'ב-ב': (5, 8), 'ג-א': (9, 11)};
+    await tester.runAsync(
+      () => trustTestDb(
+        pendingDb,
+        source: (page) => DafCoveredSource(
+          7,
+          'ברכות',
+          ranges[page]!.$1,
+          ranges[page]!.$2,
+          'x',
+        ),
+      ),
+    );
+    // האימות של האיתור הראשון ממתין, ובינתיים המשתמש עובר לשורה אחרת.
+    final gate = Completer<void>();
+    var resolves = 0;
+    DafOutputPolicy.debugResolve = (_) async {
+      resolves++;
+      await gate.future;
+      return BookProtection.none;
+    };
+    addTearDown(() => DafOutputPolicy.debugResolve = null);
+    final held = await tester.runAsync(
+      () => TalmudDafRepository.acquire(pendingDb),
+    );
+    final lines = LineScrollController();
+    addTearDown(lines.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppThemeData.light(
+          AppThemeData.createColorScheme(
+            AppSeedColors.defaultLight,
+            Brightness.light,
+          ),
+          compactMenuMode: false,
+        ),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: TalmudDafBookView(
+              dbPath: pendingDb,
+              book: TextBook(
+                id: 7,
+                title: 'ברכות',
+                categoryPath: 'תלמוד בבלי/סדר זרעים',
+              ),
+              textIndex: 1,
+              lineCount: 12,
+              lines: lines,
+            ),
+          ),
+        ),
+      ),
+    );
+    String? shown() {
+      final pager = find.byType(TalmudDafPager);
+      if (pager.evaluate().isEmpty) return null;
+      final state = tester.element(pager).read<TalmudDafBloc>().state;
+      return state is TalmudDafReady ? state.current.stem : null;
+    }
+
+    for (var i = 0; i < 60 && resolves == 0; i++) {
+      await wait(tester);
+    }
+    expect(resolves, greaterThan(0));
+    await lines.jumpToLine(5);
+    gate.complete();
+    for (var i = 0; i < 60 && shown() == null; i++) {
+      await wait(tester);
+    }
+    expect(shown(), 'ב-ב');
+    expect(lines.position.value?.topLine, 5);
+    expect(find.text('אין לספר הזה צורת דף'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await wait(tester);
+    await tester.runAsync(() => held!.release());
+  });
+
   test('the lines of a page run from its anchor to the next one', () {
     final stems = ['ב-א', 'ב-ב', 'ג-א', 'ג-ב'];
     // ג. has no heading: its line is the anchor of the page before it
