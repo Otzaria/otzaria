@@ -116,6 +116,7 @@ void main() {
   test('findRefOrdinalsAsNumerals מחליף רק אחרי מילת יחידה', () {
     expect(findRefOrdinalsAsNumerals(['חלק', 'ראשון']), ['חלק', 'א']);
     expect(findRefOrdinalsAsNumerals(['פרק', 'השלישית']), ['פרק', 'ג']);
+    expect(findRefOrdinalsAsNumerals(['שער', 'השלישי']), ['שער', 'ג']);
     expect(findRefOrdinalsAsNumerals(['הכרך', 'השני']), ['הכרך', 'השני']);
     expect(findRefOrdinalsAsNumerals(['פרשת', 'שמיני']), ['פרשת', 'שמיני']);
     expect(findRefOrdinalsAsNumerals(['ראשון']), ['ראשון']);
