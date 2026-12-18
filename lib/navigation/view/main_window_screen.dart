@@ -35,6 +35,7 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/attached_libraries/external_link_work_status.dart';
 import 'package:otzaria/attached_libraries/repository/external_link_repository.dart';
 import 'package:otzaria/indexing/indexing_work_status.dart';
+import 'package:otzaria/indexing/indexing_resource_mode_listener.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/core/windowing/window_title_sync.dart';
@@ -3707,6 +3708,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
               }
             },
           ),
+          if (_duties.isProcessOwner) indexingResourceModeListener(),
           // החלטת האינדוקס בעלייה נמצאת ב-listener של טעינת הספרייה; כאן רק
           // שינוי מצב העדכון אחריה (ה-bloc נוצר כבר עם ההגדרות השמורות).
           BlocListener<SettingsBloc, SettingsState>(
