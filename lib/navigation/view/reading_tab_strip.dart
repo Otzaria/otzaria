@@ -460,7 +460,11 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
       _lastMoveFlow = null;
     } else if (insertIndex != previous) {
       final last = _lastMoveFlow;
-      if (last != null && (flow - last).abs() <= _kReorderHysteresis) {
+      // לא יותר ממחצית הכרטיסיה הצרה: ברצועה צפופה סף קבוע היה מדלג על
+      // המקום שאחרי השכנה הבאה.
+      final threshold =
+          _geometry.widths.fold<double>(2 * _kReorderHysteresis, math.min) / 2;
+      if (last != null && (flow - last).abs() <= threshold) {
         insertIndex = previous;
       } else {
         _lastMoveFlow = flow;
