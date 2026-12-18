@@ -501,7 +501,15 @@ void main() {
     });
 
     test('without an open pane entry lists only the links', () {
-      expect(children(links: [link], isLoading: true), hasLength(1));
+      final opened = <Link>[];
+      final entries = children(
+        links: [link],
+        isLoading: true,
+        onOpenLink: opened.add,
+      );
+      expect(entries.single.enabled, isTrue);
+      entries.single.onTap!();
+      expect(opened, [link]);
     });
 
     test(
