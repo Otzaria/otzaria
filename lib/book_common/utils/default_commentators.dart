@@ -169,12 +169,10 @@ class DefaultCommentators {
     final titles = [for (final c in data.commentators) c.title];
     if (titles.length < 2) return [...titles, ...data.targums];
     final eras = await splitByEra(titles, source: book.source);
-    final deathYears =
-        await (chronologyRepository ?? BookChronologyRepository.instance)
-            .forCommentators(
-              titles,
-              sourceByTitle: {for (final title in titles) title: book.source},
-            );
+    final deathYears = book.source.isOfficial
+        ? await (chronologyRepository ?? BookChronologyRepository.instance)
+              .deathYearsByTitle(titles)
+        : const <String, int>{};
     return [
       ...orderDefaultCommentatorsForReading(
         titles,
