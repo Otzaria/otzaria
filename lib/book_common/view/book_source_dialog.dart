@@ -176,7 +176,7 @@ Future<bool> Function(int? bookId, String link) openOtzarBook = (
 const double _kLineageSideBreakpoint = 900;
 
 /// רוחב טור התרשים, כולל הרווח שבינו לבין הפרטים.
-const double _kLineageSideWidth = 246;
+const double _kLineageSideWidth = 290;
 
 /// מציג את כל פרטי הספר הזמינים, גם מחוץ לקורא הטקסט.
 Future<void> showBookDetailsDialog(

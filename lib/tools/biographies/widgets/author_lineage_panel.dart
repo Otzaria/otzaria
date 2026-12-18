@@ -75,9 +75,6 @@ Color _kindColor(LineageKind kind, ColorScheme cs) => switch (kind) {
 class _LineageDiagram extends StatelessWidget {
   const _LineageDiagram({required this.lineage, required this.openBiography});
 
-  /// People listed on each side before "ועוד".
-  static const int _maxPerSide = 5;
-
   final AuthorLineage lineage;
   final ValueChanged<String> openBiography;
 
@@ -132,9 +129,8 @@ class _LineageDiagram extends StatelessWidget {
   List<Widget> _side(BuildContext context, List<LineagePerson> people) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final shown = people.take(_maxPerSide);
     return [
-      for (final person in shown)
+      for (final person in people)
         Container(
           margin: const EdgeInsets.symmetric(vertical: 1),
           padding: const EdgeInsets.symmetric(
@@ -166,15 +162,6 @@ class _LineageDiagram extends StatelessWidget {
             ],
           ),
         ),
-      if (people.length > _maxPerSide)
-        Padding(
-          padding: const EdgeInsets.all(AppTokens.spaceXS),
-          child: Text(
-            'ועוד ${people.length - _maxPerSide}',
-            textAlign: TextAlign.center,
-            style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
-        ),
     ];
   }
 }
@@ -202,7 +189,10 @@ class AuthorTimelineStrip extends StatelessWidget {
   /// Years shown on each side of the author's lifetime, up to the present.
   static const int _reach = 300;
   static const double _height = 360;
-  static const double _labelHeight = 18;
+  static const double _labelHeight = 20;
+
+  /// Background names in one row, so a row stays readable.
+  static const int _perRow = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -322,6 +312,7 @@ class AuthorTimelineStrip extends StatelessWidget {
       for (final index in [near, beside]) {
         final y = selfY + index * _labelHeight;
         if (index == 0 || y < 0 || y > _height) continue;
+        if ((rows[index]?.length ?? 0) >= _perRow) continue;
         final row = [...?rows[index], mark]
           ..sort((a, b) => a.died.compareTo(b.died));
         if (!fits(textOf(row))) continue;
@@ -345,6 +336,19 @@ class AuthorTimelineStrip extends StatelessWidget {
     painter.dispose();
     return width;
   }
+}
+
+const _hundreds = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש', 'תת', 'תתק'];
+
+/// A mark of the axis. A round century is written alike for every century,
+/// "ה׳ת׳" and "ה׳תר׳", not "ה׳ת׳" beside "ה׳ת״ר".
+String _axisYear(int year) {
+  final thousands = year ~/ 1000;
+  final rest = year % 1000;
+  if (rest == 0 || rest % 100 != 0 || thousands < 1 || thousands > 6) {
+    return formatFullHebrewYear(year);
+  }
+  return '${'אבגדהו'[thousands - 1]}׳${_hundreds[rest ~/ 100]}׳';
 }
 
 class _AxisPainter extends CustomPainter {
@@ -392,7 +396,7 @@ class _AxisPainter extends CustomPainter {
     final step = (to - from) > 900 ? 500 : 200;
     for (var year = (from ~/ step + 1) * step; year < to; year += step) {
       final text = TextPainter(
-        text: TextSpan(text: formatFullHebrewYear(year), style: textStyle),
+        text: TextSpan(text: _axisYear(year), style: textStyle),
         textDirection: direction,
       )..layout(maxWidth: axis - 6);
       final left = rtl ? x + 6 : x - 6 - text.width;

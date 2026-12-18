@@ -225,6 +225,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('shows every student, with no "ועוד"', (tester) async {
+      final author = _person(
+        'author',
+        died: 1837,
+        students: [for (var i = 0; i < 8; i++) RelatedPerson(name: 'תלמיד $i')],
+      );
+      await pump(tester, AuthorLineage.of(author, [author]));
+      expect(find.textContaining('תלמיד '), findsNWidgets(8));
+      expect(find.textContaining('ועוד'), findsNothing);
+    });
+
     testWidgets('shows only the years when there are no relations', (
       tester,
     ) async {
