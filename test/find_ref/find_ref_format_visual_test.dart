@@ -45,10 +45,14 @@ void main() {
           expect(tester.takeException(), isNull);
           final phase = Platform.environment['ISSUE6435_SCREENSHOT_PHASE'];
           if (phase != 'before') {
-            // רק שורת הטקסט שיש לה מהדורת PDF מציעה לחצן; שורת PDF לא.
+            // שורת טקסט עם מהדורת PDF מציעה לחצן PDF, ושורת PDF עם מהדורת
+            // טקסט מציעה לחצן טקסט. שורת טקסט בלי מקבילה אינה מציעה כלום.
             final pdf = find.byTooltip('פתח בתצוגת PDF');
             await pumpFormatUntil(tester, () => pdf.evaluate().length == 1);
-            expect(find.byTooltip('פתח בתצוגת טקסט'), findsNothing);
+            await pumpFormatUntil(
+              tester,
+              () => find.byTooltip('פתח בתצוגת טקסט').evaluate().length == 1,
+            );
             expect(pdf.hitTestable(), findsOneWidget);
             expect(
               tester.getSize(pdf).height,

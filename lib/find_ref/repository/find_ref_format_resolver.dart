@@ -7,8 +7,9 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/utils/file/page_converter.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 
-/// יעד לפתיחה חד-פעמית במהדורת ה-PDF. null במיקום פירושו שאין מיפוי אמין:
-/// הקורא מציג את ההודעה הרגילה ואינו מזיז כרטיסייה שכבר פתוחה.
+/// יעד לפתיחה חד-פעמית במהדורה המקבילה (PDF לשורת טקסט, טקסט לשורת PDF).
+/// null במיקום פירושו שאין מיפוי אמין: הקורא מציג את ההודעה הרגילה ואינו
+/// מזיז כרטיסייה שכבר פתוחה.
 class FindRefFormatTarget {
   const FindRefFormatTarget({
     required this.book,
@@ -17,7 +18,7 @@ class FindRefFormatTarget {
     required this.hasExplicitLocation,
   });
 
-  final PdfBook book;
+  final Book book;
   final int? index;
   final Object catalogIdentity;
   final bool hasExplicitLocation;
@@ -29,7 +30,8 @@ class FindRefFormatTarget {
   );
 }
 
-/// מציע לשורת טקסט לפתוח את מהדורת ה-PDF המקבילה. משתמש בזהות תוצאת האיתור ובמנגנון המהדורות הקיים. החיפוש במלווה נעשה
+/// מציע לשורת טקסט לפתוח את מהדורת ה-PDF המקבילה, ולשורת PDF לפתוח את מהדורת
+/// הטקסט המקבילה. משתמש בזהות תוצאת האיתור ובמנגנון המהדורות הקיים. החיפוש במלווה נעשה
 /// רק לשורות שנבנו, פעם אחת לספר בדור הקטלוג; גם תוצאה שלילית נשמרת.
 class FindRefFormatResolver {
   FindRefFormatResolver(this._indexes);
@@ -38,6 +40,7 @@ class FindRefFormatResolver {
   LibraryBookIndex? _index;
   Object? _catalogIdentity;
   Expando<({Book? book})> _companions = Expando();
+  Expando<({Book? book})> _textCompanions = Expando();
 
   Future<({LibraryBookIndex index, Object identity})?> _snapshot() async {
     final repository = DataRepository.instance;
@@ -50,6 +53,7 @@ class FindRefFormatResolver {
         _index = index;
         _catalogIdentity = catalog;
         _companions = Expando();
+        _textCompanions = Expando();
       }
       return (index: index, identity: catalog);
     } catch (_) {
@@ -85,6 +89,34 @@ class FindRefFormatResolver {
     return book is PdfBook && index.visibility.allowsBook(book) ? book : null;
   }
 
+  PdfBook? _sourcePdf(DbReferenceResult ref, LibraryBookIndex index) {
+    if (!ref.isPdf || ref.filePath.isEmpty) return null;
+    // לפי הנתיב ולא לפי הכותרת: לאותה כותרת יש גם ספר טקסט.
+    final book = index.pdfBookByPath(ref.filePath);
+    return book != null && index.visibility.allowsBook(book) ? book : null;
+  }
+
+  TextBook? _textCompanion(PdfBook source, LibraryBookIndex index) {
+    final library = index.library;
+    if (library is! Library) return null;
+    final book = (_textCompanions[source] ??= (
+      book: library.getCompanionBook(source, TextBook),
+    )).book;
+    return book is TextBook && index.visibility.allowsBook(book) ? book : null;
+  }
+
+  /// האם יש לשורה מהדורה מקבילה בפורמט השני: PDF לשורת טקסט, טקסט לשורת PDF.
+  Future<bool> hasOtherEdition(DbReferenceResult ref) =>
+      ref.isPdf ? hasTextEdition(ref) : hasPdfEdition(ref);
+
+  Future<bool> hasTextEdition(DbReferenceResult ref) async {
+    if (!ref.isPdf) return false;
+    final snapshot = await _snapshot();
+    if (snapshot == null) return false;
+    final source = _sourcePdf(ref, snapshot.index);
+    return source != null && _textCompanion(source, snapshot.index) != null;
+  }
+
   Future<bool> hasPdfEdition(DbReferenceResult ref) async {
     if (ref.isPdf || ref.bookId <= 0) return false;
     final snapshot = await _snapshot();
@@ -102,7 +134,43 @@ class FindRefFormatResolver {
     return !normallyPdf;
   }
 
-  Future<FindRefFormatTarget?> prepare(DbReferenceResult ref) async {
+  /// היעד לפתיחה במהדורה השנייה של [ref].
+  Future<FindRefFormatTarget?> prepare(DbReferenceResult ref) =>
+      ref.isPdf ? _prepareText(ref) : _preparePdf(ref);
+
+  Future<FindRefFormatTarget?> _prepareText(DbReferenceResult ref) async {
+    final snapshot = await _snapshot();
+    if (snapshot == null) return null;
+    final source = _sourcePdf(ref, snapshot.index);
+    if (source == null) return null;
+    final target = _textCompanion(source, snapshot.index);
+    if (target == null) return null;
+    final hasLocation = ref.reference != ref.title;
+    if (!identical(
+      DataRepository.instance.libraryCacheIdentity,
+      snapshot.identity,
+    )) {
+      return null;
+    }
+    int? position = 0;
+    if (hasLocation) {
+      try {
+        // ה-segment של שורת PDF הוא מספר העמוד; ה-outline נקרא מהקובץ.
+        position = await pdfToTextPage(source, const [], ref.segment.toInt());
+      } catch (error, stack) {
+        debugPrint('[FindRef] text location mapping failed: $error\n$stack');
+        position = null;
+      }
+    }
+    return FindRefFormatTarget(
+      book: target,
+      index: position,
+      catalogIdentity: snapshot.identity,
+      hasExplicitLocation: hasLocation,
+    );
+  }
+
+  Future<FindRefFormatTarget?> _preparePdf(DbReferenceResult ref) async {
     final snapshot = await _snapshot();
     if (snapshot == null) return null;
     final source = _sourceBook(ref, snapshot.index);
