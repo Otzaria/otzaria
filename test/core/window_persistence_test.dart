@@ -456,6 +456,66 @@ void main() {
       }
     });
 
+    // גבולות ממסך שנותק ממורכזים על מסך חי. אם הם גדולים משטח העבודה שלו,
+    // center() מעלה את ראש החלון מעל קצה המסך — אותו פגם כמו בהפעלה ראשונה.
+    test(
+      'גבולות ממסך שנותק, גדולים מהמסך שנשאר — מוקטנים לשטח העבודה (#7688)',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        const channel = MethodChannel(
+          'dev.leanflutter.plugins/screen_retriever',
+        );
+        const laptop = {
+          'id': '0',
+          'size': {'width': 1092.0, 'height': 614.0},
+          'visiblePosition': {'dx': 0.0, 'dy': 0.0},
+          'visibleSize': {'width': 1092.0, 'height': 582.0},
+          'scaleFactor': 1.0,
+        };
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          return switch (call.method) {
+            'getPrimaryDisplay' => laptop,
+            'getAllDisplays' => {
+              'displays': [laptop],
+            },
+            'getCursorScreenPoint' => {'dx': 500.0, 'dy': 300.0},
+            _ => null,
+          };
+        });
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+          messenger.setMockMethodCallHandler(channel, null);
+        });
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        await Settings.setValue(SettingsRepository.keyLibraryPath, tmp.path);
+        await sessions.saveBounds(
+          1,
+          const WindowBounds(
+            left: -1700,
+            top: 100,
+            width: 1600,
+            height: 900,
+            dpr: 1,
+          ).encode(),
+        );
+        final window = _RecordingWindow(visible: false);
+        final persistence = WindowPersistenceBinding(
+          controller: window,
+          geometry: window,
+          slot: () => 1,
+          sessions: sessions,
+          devicePixelRatio: () => 1.0,
+        );
+        bindings.add(persistence);
+        await persistence.restoreIfAny();
+        await persistence.applyRestoredBounds();
+        expect(window.calls, ['setSize', 'center']);
+        expect(window.appliedSize, const Size(1092, 582));
+      },
+    );
+
     test('כל חלון שומר את הגבולות שלו לשורה שלו', () async {
       const a = Rect.fromLTWH(10, 20, 800, 600);
       const b = Rect.fromLTWH(900, 40, 640, 480);
