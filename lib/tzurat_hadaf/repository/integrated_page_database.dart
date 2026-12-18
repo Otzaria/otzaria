@@ -50,6 +50,8 @@ typedef LoadedIntegratedPage = ({
 typedef IntegratedSourceBooks = ({
   Set<(int, String)> books,
   Map<String, String> invalidEditions,
+  // קבוצת המהדורות של ספר, לספרים שהמהדורה שלהם מוצגת בקבוצה.
+  Map<(int, String), String> groups,
 });
 
 /// גופן שהמהדורה נושאת במסד, בשם שעמודיה מבקשים ב-`fonts`, עם קובץ ההדגשה שלו.
@@ -243,17 +245,24 @@ IntegratedSourceBooks readIntegratedSourceBooks(String path) =>
 IntegratedSourceBooks readIntegratedSourceBooksFrom(IntegratedConnection db) {
   final books = <(int, String)>{};
   final invalid = <String, String>{};
+  final groups = <(int, String), String>{};
   if (!db.hasTable('fixed_page_edition')) {
-    return (books: books, invalidEditions: invalid);
+    return (books: books, invalidEditions: invalid, groups: groups);
   }
   final listed = db.hasTable('fixed_page_source_book');
   for (final edition in _supportedEditions(db, invalid)) {
+    void add(int bookId, String title) {
+      if (!edition.presentation.isPrimary(bookId)) return;
+      final book = (bookId, title);
+      books.add(book);
+      if (edition.presentation.group?.id case final group?) {
+        groups[book] = group;
+      }
+    }
+
     if (listed) {
       for (final row in db.select(_listedSourceBooks, [edition.id])) {
-        final bookId = row['bookId'] as int;
-        if (edition.presentation.isPrimary(bookId)) {
-          books.add((bookId, row['title'] as String));
-        }
+        add(row['bookId'] as int, row['title'] as String);
       }
       continue;
     }
@@ -265,12 +274,10 @@ IntegratedSourceBooks readIntegratedSourceBooksFrom(IntegratedConnection db) {
     }
     for (final row in rows) {
       final bookId = row['bookId'] as int?;
-      if (bookId != null && edition.presentation.isPrimary(bookId)) {
-        books.add((bookId, row['title'] as String));
-      }
+      if (bookId != null) add(bookId, row['title'] as String);
     }
   }
-  return (books: books, invalidEditions: invalid);
+  return (books: books, invalidEditions: invalid, groups: groups);
 }
 
 const _listedSourceBooks = '''

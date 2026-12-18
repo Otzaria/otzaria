@@ -1,7 +1,7 @@
+import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_dispatcher.dart';
 
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
-import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 
 import 'dart:async';
@@ -20,7 +20,6 @@ import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
-import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -150,7 +149,7 @@ class TextBookTab extends OpenedTab {
     final page = pageShape ?? state.showPageShapeView;
     if (!fixed &&
         (state.showFixedPageView || page != state.showPageShapeView)) {
-      bloc.add(TogglePageShapeView(page));
+      bloc.add(TogglePageShapeView(page, remember: remember));
     }
   }
 
@@ -323,16 +322,15 @@ class TextBookTab extends OpenedTab {
     );
     // קביעת ברירת המחדל של splitedView מההגדרות אם לא סופק
     final bool effectiveSplitedView =
-        splitedView ?? (Settings.getValue<bool>('key-splited-view') ?? true);
+        splitedView ?? ViewModePreferences.splitViewOf(this.book);
 
     // כשאין בחירה מפורשת, גם פתיחה מהיסטוריה ומקישורים מכבדת את העדפת הספר.
     final savedLegacyView =
-        showPageShapeView ??
-        PageShapeSettingsManager.getViewModePreference(this.book.title);
+        showPageShapeView ?? ViewModePreferences.columnsOf(this.book);
     final savedFixedView =
         showFixedPageView ??
         (showPageShapeView == null
-            ? FixedPagePreferences.get(this.book)
+            ? ViewModePreferences.fixedPageOf(this.book)
             : null);
     final effectiveShowPageShapeView = savedLegacyView ?? false;
     final effectiveShowFixedPageView =

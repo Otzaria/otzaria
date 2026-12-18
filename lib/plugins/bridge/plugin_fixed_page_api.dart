@@ -216,7 +216,8 @@ class PluginFixedPageApi {
     if (show && !TalmudDafAvailability.supports(state.book)) {
       throw Exception('error.unsupported: This book has no fixed page');
     }
-    tab.switchFixedPageView(state, fixed: show);
+    // מעבר מתוסף אינו בחירת המשתמש, ולכן אינו נשמר לקבוצה.
+    tab.switchFixedPageView(state, fixed: show, remember: false);
     return true;
   }
 

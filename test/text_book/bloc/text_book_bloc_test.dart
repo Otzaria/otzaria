@@ -18,6 +18,7 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
+import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -126,32 +127,34 @@ void main() {
       },
     );
 
+    Future<TextBookBloc> loadedBloc(TextBook book, {bool fixed = false}) async {
+      final bloc = TextBookBloc(
+        repository: _FakeTextBookRepository(),
+        initialState: TextBookInitial.named(book, 10, false, const []),
+      );
+      addTearDown(bloc.close);
+      final loaded = bloc.stream.firstWhere((s) => s is TextBookLoaded);
+      bloc.add(
+        const LoadContent(
+          fontSize: 20,
+          showSplitView: true,
+          removeNikud: false,
+          loadCommentators: false,
+        ),
+      );
+      final state = await loaded as TextBookLoaded;
+      if (fixed) bloc.emit(state.copyWith(showFixedPageView: true));
+      return bloc;
+    }
+
     test(
       'leaving fixed page without remember keeps the saved preference',
       () async {
-        final book = TextBook(
-          title: 'שבת',
-          categoryPath: 'תלמוד בבלי/סדר מועד',
-        );
-        final bloc = TextBookBloc(
-          repository: _FakeTextBookRepository(),
-          initialState: TextBookInitial.named(book, 10, false, const []),
-        );
-        addTearDown(bloc.close);
-        final loaded = bloc.stream.firstWhere((s) => s is TextBookLoaded);
-        bloc.add(
-          const LoadContent(
-            fontSize: 20,
-            showSplitView: false,
-            removeNikud: false,
-            loadCommentators: false,
-          ),
-        );
-        bloc.emit(
-          (await loaded as TextBookLoaded).copyWith(showFixedPageView: true),
-        );
+        final book = TextBook(title: 'שבת', categoryPath: 'תלמוד בבלי, סדר מועד');
+        final bloc = await loadedBloc(book, fixed: true);
         await FixedPagePreferences.save(book, true);
         addTearDown(() => FixedPagePreferences.save(book, false));
+        ViewModePreferences.rememberKind(book, ReaderViewKind.fixedPage);
         final left = bloc.stream.firstWhere(
           (s) => s is TextBookLoaded && !s.showFixedPageView,
         );
@@ -159,6 +162,30 @@ void main() {
         await left;
         await Future<void>.delayed(Duration.zero);
         expect(FixedPagePreferences.get(book), isTrue);
+        expect(ViewModePreferences.kindOf(book), ReaderViewKind.fixedPage);
+      },
+    );
+
+    test(
+      'commentary position is saved for the folder, not as the global default',
+      () async {
+        final book = TextBook(title: 'שבת', categoryPath: 'תלמוד בבלי, סדר מועד');
+        await Settings.setValue<bool>('key-splited-view', true);
+        final bloc = await loadedBloc(book);
+        ViewModePreferences.rememberKind(book, ReaderViewKind.columns);
+        bloc.add(const ToggleSplitView(false));
+        await bloc.stream.firstWhere(
+          (s) => s is TextBookLoaded && !s.showSplitView,
+        );
+        bloc.add(const ToggleSplitView(true, remember: false));
+        await bloc.stream.firstWhere(
+          (s) => s is TextBookLoaded && s.showSplitView,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(ViewModePreferences.splitViewOf(book), isFalse);
+        // מיקום המפרשים אינו מבטל את בחירת הטורים של הקבוצה.
+        expect(ViewModePreferences.kindOf(book), ReaderViewKind.columns);
+        expect(Settings.getValue<bool>('key-splited-view'), isTrue);
       },
     );
 

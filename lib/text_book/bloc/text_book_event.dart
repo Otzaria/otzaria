@@ -140,19 +140,25 @@ class ToggleLeftPane extends TextBookEvent {
 class ToggleSplitView extends TextBookEvent {
   final bool show;
 
-  const ToggleSplitView(this.show);
+  /// false: שינוי שאינו בחירת תצוגה (הגדרת הספר, פתיחת הערות) ואינו נשמר.
+  final bool remember;
+
+  const ToggleSplitView(this.show, {this.remember = true});
 
   @override
-  List<Object?> get props => [show];
+  List<Object?> get props => [show, remember];
 }
 
 class TogglePageShapeView extends TextBookEvent {
   final bool show;
 
-  const TogglePageShapeView(this.show);
+  /// false: מעבר שאינו בחירת המשתמש (למשל מתוסף) ואינו נשמר.
+  final bool remember;
+
+  const TogglePageShapeView(this.show, {this.remember = true});
 
   @override
-  List<Object?> get props => [show];
+  List<Object?> get props => [show, remember];
 }
 
 class ToggleFixedPageView extends TextBookEvent {

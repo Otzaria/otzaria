@@ -1,8 +1,10 @@
 import 'package:otzaria/data/constants/database_constants.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import 'integrated_page_database.dart';
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -16,6 +18,8 @@ import '../utils/talmud_daf_locator.dart';
 class TalmudDafAvailability {
   static final changes = ValueNotifier<int>(0);
   static Set<(int, String)> _sourceBooks = const {};
+  static Map<(int, String), String> _groups = const {};
+  static Map<String, String>? _savedGroups;
   static String? _path;
   static Future<void>? _loading;
   static final _pendingReads = <Future<void>>{};
@@ -32,6 +36,7 @@ class TalmudDafAvailability {
   /// הספרייה השתנתה: הספרים נקראים שוב, והקודמים נשארים עד שהחדשים מוכנים.
   static void invalidate() {
     _generation++;
+    _savedGroups = null;
     _loading = null;
     _loaded = false;
     // אחרי הכתיבה הספרים נקראים מיד, כדי שכפתור צורת הדף יתעדכן בלי פתיחת ספר.
@@ -59,10 +64,17 @@ class TalmudDafAvailability {
     _scheduleReload();
   }
 
-  static void _publish(Set<(int, String)> books) {
+  static void _publish(
+    Set<(int, String)> books,
+    Map<(int, String), String> groups, {
+    bool read = true,
+  }) {
     final changed =
         books.length != _sourceBooks.length || !books.containsAll(_sourceBooks);
     _sourceBooks = books;
+    _groups = groups;
+    // כישלון קריאה אינו מוחק את המיפוי השמור.
+    if (read) _saveGroups();
     _loaded = true;
     if (changed) _signal();
   }
@@ -100,7 +112,7 @@ class TalmudDafAvailability {
     try {
       path = await databasePath();
     } catch (_) {
-      _publish(const {});
+      _publish(const {}, const {}, read: false);
       return;
     }
     if (TalmudDafRepository.libraryWriting) return;
@@ -108,6 +120,7 @@ class TalmudDafAvailability {
       // ספרייה אחרת: הספרים הקודמים אינם שלה.
       invalidate();
       _path = path;
+      _groups = const {};
       if (_sourceBooks.isNotEmpty) {
         _sourceBooks = const {};
         _signal();
@@ -123,11 +136,14 @@ class TalmudDafAvailability {
         TalmudDafRepository.reportInvalidEditions(result.invalidEditions);
         if (generation != _generation || _path != path) return;
         _stamp = stamp;
-        _publish(Set.unmodifiable(result.books));
+        _publish(
+          Set.unmodifiable(result.books),
+          Map.unmodifiable(result.groups),
+        );
       } catch (_) {
         if (generation != _generation || _path != path) return;
         _stamp = stamp;
-        _publish(const {});
+        _publish(const {}, const {}, read: false);
       }
     }();
     _pendingReads.add(job);
@@ -144,6 +160,60 @@ class TalmudDafAvailability {
     // קריאה שהסתיימה עשויה להתחיל קריאה נוספת (נתיב שהתחלף).
     while (_pendingReads.isNotEmpty) {
       await Future.wait(_pendingReads.toList());
+    }
+  }
+
+  /// המיפוי נשמר כדי שהעדפת התצוגה של הקבוצה תחול כבר בפתיחה הראשונה,
+  /// לפני שהמסד נקרא.
+  static const groupsSettingsKey = 'fixed-page-book-groups';
+
+  static String _groupKey((int, String) book) => '${book.$1}:${book.$2}';
+
+  static void _saveGroups() {
+    if (!Settings.isInitialized) return;
+    final groups = {
+      for (final MapEntry(:key, :value) in _groups.entries)
+        _groupKey(key): value,
+    };
+    final encoded = jsonEncode(groups);
+    if (Settings.getValue<String>(groupsSettingsKey) == encoded) return;
+    _savedGroups = groups;
+    unawaited(Settings.setValue<String>(groupsSettingsKey, encoded));
+  }
+
+  /// מזהה קבוצת המהדורות של [book], או null. ספר בלי מזהה (מקישור, לפי שם)
+  /// נמצא לפי שמו, כשכל הספרים בשם הזה באותה קבוצה.
+  static String? groupIdOf(Book book) {
+    if (!isCandidate(book)) return null;
+    if (_loaded && book.id != null) return _groups[(book.id!, book.title)];
+    final Map<String, String> groups;
+    if (_loaded) {
+      groups = {
+        for (final MapEntry(:key, :value) in _groups.entries)
+          _groupKey(key): value,
+      };
+    } else {
+      if (!Settings.isInitialized) return null;
+      groups = _savedGroups ??= switch (Settings.getValue<String>(
+        groupsSettingsKey,
+      )) {
+        final String raw => _decodeGroups(raw),
+        _ => const {},
+      };
+    }
+    if (book.id case final id?) return groups[_groupKey((id, book.title))];
+    final named = {
+      for (final MapEntry(:key, :value) in groups.entries)
+        if (key.substring(key.indexOf(':') + 1) == book.title) value,
+    };
+    return named.length == 1 ? named.single : null;
+  }
+
+  static Map<String, String> _decodeGroups(String raw) {
+    try {
+      return Map<String, String>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return const {};
     }
   }
 

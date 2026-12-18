@@ -4,7 +4,7 @@ import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_comme
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/hidden/hidden_titles.dart';
 
-import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
+import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 
 import 'dart:async';
@@ -1479,7 +1479,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   ) {
     if (state is TextBookLoaded) {
       final currentState = state as TextBookLoaded;
-      Settings.setValue<bool>('key-splited-view', event.show);
+      if (event.remember) {
+        ViewModePreferences.rememberPosition(
+          currentState.book,
+          beside: event.show,
+        );
+      }
       final updatedState = currentState.copyWith(
         showSplitView: event.show,
         selectedIndex: currentState.selectedIndex,
@@ -1500,13 +1505,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     if (state is TextBookLoaded) {
       final currentState = state as TextBookLoaded;
 
-      PageShapeSettingsManager.saveViewModePreference(
-        currentState.book.title,
-        event.show,
-      );
-
-      if (event.show) {
-        unawaited(FixedPagePreferences.save(currentState.book, false));
+      if (event.remember) {
+        ViewModePreferences.rememberKind(
+          currentState.book,
+          event.show ? ReaderViewKind.columns : ReaderViewKind.text,
+        );
       }
       _setAwaitingInitialPageShapeVisibleSync(event.show);
       final updatedState = currentState.copyWith(
@@ -1538,11 +1541,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           event.navigationEpoch != readingNavigationEpoch?.value) {
         return;
       }
-      legacyColumns = PageShapeSettingsManager.getViewModePreference(
-        current.book.title,
-      );
+      legacyColumns = ViewModePreferences.columnsOf(current.book);
     } else if (event.remember) {
-      unawaited(FixedPagePreferences.save(current.book, event.show));
+      ViewModePreferences.rememberKind(
+        current.book,
+        event.show ? ReaderViewKind.fixedPage : ReaderViewKind.text,
+      );
     }
     _setAwaitingInitialPageShapeVisibleSync(
       event.show || legacyColumns == true,
