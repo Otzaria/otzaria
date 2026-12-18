@@ -332,10 +332,14 @@ String? _headingOrdinalNumeral(String previous, String token) {
 
 const Set<String> _volumeUnitWords = {'חלק', 'כרך'};
 
+typedef FindRefVolume = ({String unit, int number, int index});
+typedef FindRefVolumeDaf = ({
+  DafCitation citation,
+  List<FindRefVolume> volumes,
+});
+
 /// הציונים המפורשים של כרכים ב-[tokens] ("חלק א", "כרך שני").
-Iterable<({String unit, int number, int index})> findRefVolumes(
-  List<String> tokens,
-) sync* {
+Iterable<FindRefVolume> findRefVolumes(List<String> tokens) sync* {
   final numerals = findRefOrdinalsAsNumerals(tokens);
   for (var i = 0; i + 1 < numerals.length; i++) {
     final unit = numerals[i];
@@ -348,6 +352,26 @@ Iterable<({String unit, int number, int index})> findRefVolumes(
             : 0);
     if (number > 0) yield (unit: unit, number: number, index: i);
   }
+}
+
+/// האם [token] הוא "חלק" או "כרך" ו-[refTokens] קוראים לכרך בשם האחר.
+bool matchesOtherVolumeWord(String token, List<String> refTokens) =>
+    _volumeUnitWords.contains(token) &&
+    refTokens.any((t) => t != token && _volumeUnitWords.contains(t));
+
+/// האם כל כרך מ-[volumes] מצוין ב-[pathTokens] באותו מספר. "חלק" ו"כרך" שקולים:
+/// בספר שמכיל כרך אחד בלבד, מספרו עשוי להופיע רק בשם הספר.
+bool findRefVolumesMatch(
+  List<FindRefVolume> volumes,
+  List<String> pathTokens, {
+  List<String> bookTitleTokens = const [],
+}) {
+  if (volumes.isEmpty) return true;
+  final numbers = {for (final v in findRefVolumes(pathTokens)) v.number};
+  if (numbers.isEmpty) {
+    numbers.addAll(findRefVolumes(bookTitleTokens).map((v) => v.number));
+  }
+  return volumes.every((v) => numbers.contains(v.number));
 }
 
 /// האם [token] כתוב ב-[tokens] במפורש, ולא רק נגזר ממספר סודר שאחריו ("פרק ראשון" ל-"א").
@@ -474,6 +498,27 @@ DafCitation? parseDafCitation(List<String> tokens) {
 DafCitation? parseDafCitationFromDafToken(List<String> tokens) {
   final dafAt = tokens.indexOf('דף');
   return dafAt < 0 ? null : parseDafCitation(tokens.sublist(dafAt));
+}
+
+/// ציון דף בכרך, עם "דף" מפורש או מיד אחרי מספר הכרך.
+FindRefVolumeDaf? parseVolumeDafCitation(
+  List<String> tokens,
+  DafCitation? explicitDaf,
+) {
+  final dafAt = tokens.indexOf('דף');
+  if (dafAt >= 0) {
+    if (explicitDaf == null) return null;
+    final volumes = findRefVolumes(tokens.sublist(0, dafAt)).toList();
+    return volumes.isEmpty ? null : (citation: explicitDaf, volumes: volumes);
+  }
+  for (final volume in findRefVolumes(tokens)) {
+    final citation = parseDafCitation(tokens.sublist(volume.index + 2));
+    if (citation != null &&
+        hebrewTokenAlternatives(citation.number).any(readsAsHebrewNumber)) {
+      return (citation: citation, volumes: [volume]);
+    }
+  }
+  return null;
 }
 
 /// התאמה מיקומית של טוקני ערך בפורמט "דף מספר עמוד" לציטוט דף [cite].
