@@ -133,6 +133,17 @@ class SearchNavigationTree extends StatelessWidget {
     return _FacetPathIndex(paths.where((path) => !scope.contains(path)));
   }
 
+  /// ענפים שנפתחים מעצמם: הדרך לבחירה וגם הדרך לכל פריט בהיקף (@). כך
+  /// בחירת פריט אחד מההיקף אינה מקפלת את האחרים — הם נשארים גלויים כמו לפני
+  /// הלחיצה, ואפשר לחזור אליהם (#7441).
+  _FacetPathIndex _openPaths(_FacetPathIndex selectedPaths) {
+    final scope = FacetHelper.categoryFacetsOf(
+      scopeFacets,
+    ).where((f) => f != '/');
+    if (scope.isEmpty) return selectedPaths;
+    return _FacetPathIndex({...selectedPaths.paths, ...scope});
+  }
+
   static bool _isPinned(String path, _FacetPathIndex pinnedPaths) =>
       pinnedPaths.contains(path) || _leadsToSelection(path, pinnedPaths);
 
@@ -211,7 +222,7 @@ class SearchNavigationTree extends StatelessWidget {
     // "תוצאות מ<מקור> קודמות" — הדלי החיצוני עליון; אחרת בסוף העץ.
     if (extraCategoriesFirst) _appendExtraRows(rows, selectedPaths);
     final pinnedPaths = _pinnedPaths(selectedPaths);
-    _flattenChildren(library, 0, rows, selectedPaths, pinnedPaths);
+    _flattenChildren(library, 0, rows, _openPaths(selectedPaths), pinnedPaths);
     if (!extraCategoriesFirst) _appendExtraRows(rows, selectedPaths);
     _markGroupBoundaries(rows);
     return rows;
@@ -280,7 +291,7 @@ class SearchNavigationTree extends StatelessWidget {
     Category category,
     int level,
     List<_FlatRow> rows,
-    _FacetPathIndex selectedPaths,
+    _FacetPathIndex openPaths,
     _FacetPathIndex pinnedPaths,
   ) {
     final projection = _catalogue.of(category);
@@ -296,20 +307,19 @@ class SearchNavigationTree extends StatelessWidget {
     for (final sub in shelf.subCategories) {
       final subPath = _catalogue.of(sub).facet;
       final count = facetCounts[subPath] ?? 0;
-      final leadsToSelection = _leadsToSelection(subPath, selectedPaths);
+      final opensByDefault = _leadsToSelection(subPath, openPaths);
       if (count == 0 && !_isPinned(subPath, pinnedPaths)) continue;
       // ספירה שמקורה רק בספק חיצוני (היברובוקס) יכולה לשבת על קטגוריה שאין
       // תחתיה שום שורה נראית — הענף העמוק אינו בקטלוג המקומי, או שהספר אינו
       // ספר ספרייה. בלי ילדים נראים אין חץ הרחבה; הלחיצה על השורה עצמה
       // מסננת ומציגה את התוצאות.
       final hasChildren = _hasVisibleChildren(sub, pinnedPaths);
-      final isExpanded =
-          hasChildren && (expansion[subPath] ?? leadsToSelection);
+      final isExpanded = hasChildren && (expansion[subPath] ?? opensByDefault);
       rows.add(
         _FlatRow.category(sub, level + 1, count, isExpanded, hasChildren),
       );
       if (isExpanded) {
-        _flattenChildren(sub, level + 1, rows, selectedPaths, pinnedPaths);
+        _flattenChildren(sub, level + 1, rows, openPaths, pinnedPaths);
       }
     }
     shelf.trailingBooks.forEach(addBook);
@@ -499,9 +509,9 @@ class SearchNavigationTree extends StatelessWidget {
   /// נשלח, כי [onToggleExpand] הופך את המצב.
   void _expandAll() {
     final selectedPaths = _selectedPaths();
+    final openPaths = _openPaths(selectedPaths);
     for (final path in _expandablePaths(selectedPaths)) {
-      final isExpanded =
-          expansion[path] ?? _leadsToSelection(path, selectedPaths);
+      final isExpanded = expansion[path] ?? _leadsToSelection(path, openPaths);
       if (!isExpanded) onToggleExpand(path, false);
     }
   }
