@@ -38,6 +38,7 @@ import 'package:otzaria/tabs/view/pane_drag_handle.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
@@ -755,6 +756,19 @@ void main() {
       final controller = tab.pdfViewerController;
       final document = controller.document;
       try {
+        final backButton = find.byKey(const ValueKey('pdf-back-location'));
+        final backRect = tester.getRect(backButton);
+        final navIcon = find
+            .descendant(
+              of: find.byType(NavPanelToggleButton),
+              matching: find.byType(Icon),
+            )
+            .first;
+        final navFocus = Focus.of(tester.element(navIcon));
+        final navRect = tester.getRect(navIcon);
+        navFocus.requestFocus();
+        await tester.pump();
+        expect(navFocus.hasPrimaryFocus, isTrue);
         final start = PdfReadingLocation.capture(controller)!;
         tab.navigationHistory.remember(start);
         expect(
@@ -769,20 +783,22 @@ void main() {
         );
         await settle(tester, rounds: 5);
         expect(tester.takeException(), isNull);
+        expect(navFocus.hasPrimaryFocus, isTrue);
+        expect(tester.getRect(navIcon), navRect);
+        expect(tester.getRect(backButton), backRect);
 
         final forward = find
             .byKey(const ValueKey('pdf-forward-location'))
             .hitTestable();
-        if (forward.evaluate().isNotEmpty) {
-          final back = tester.getRect(
-            find.byKey(const ValueKey('pdf-back-location')),
-          );
+        if (width > 208) {
+          expect(forward, findsOneWidget);
           expect(
-            back.left - tester.getRect(forward).right,
+            backRect.left - tester.getRect(forward).right,
             inInclusiveRange(0, 12),
           );
           await tester.tap(forward);
         } else {
+          expect(forward, findsNothing);
           await tester.tap(
             find
                 .descendant(
@@ -793,11 +809,13 @@ void main() {
                 .first,
           );
           await settle(tester, rounds: 5);
-          await tester.tap(find.textContaining('מעבר קדימה').last);
+          await tester.tap(find.text('מעבר קדימה אל עמוד 6'));
         }
         await settle(tester, rounds: 15);
         expect(controller.pageNumber, 6);
         expect(tab.navigationHistory.next, isNull);
+        expect(tester.getRect(navIcon), navRect);
+        expect(tester.getRect(backButton), backRect);
         expect(tester.takeException(), isNull);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
