@@ -105,14 +105,14 @@ void main() {
       expect(style.color, linkStyle.color);
     });
 
-    test('סמן הערת-ספר ממשיך לקבל הקטנה ונטייה', () {
+    test('סמן הערת-ספר מוקטן, באות ישרה', () {
       final style = continuousStyleOf(
         'א <a class="book-note-marker" '
             'href="otzaria://book-note?line=1&note=0">ב</a>',
         'ב',
       );
       expect(style.fontSize, base.fontSize! * 0.75);
-      expect(style.fontStyle, FontStyle.italic);
+      expect(style.fontStyle, isNot(FontStyle.italic));
     });
   });
 

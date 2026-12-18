@@ -28,10 +28,10 @@ Map<String, String>? smartTextElementCss(
   }
   // סימונים מורמים: הגליפים נשארים בשורה — תופסים את המקום ואת הסדר הנכון,
   // וזמינים לבחירה ולהעתקה — אבל שקופים, ו-RaisedMarkerOverlay מצייר אותם.
+  // ציון ההערה באות ישרה: נטוי נדבק לאות שאחריו.
   if (tag == 'span' && classes.contains(kFootnoteMarkerClass)) {
     return const {
       'font-size': '${kFootnoteMarkerScale}em',
-      'font-style': 'italic',
       'color': 'transparent',
     };
   }
@@ -46,7 +46,6 @@ Map<String, String>? smartTextElementCss(
   if (tag == 'a' && classes.contains('book-note-marker')) {
     return const {
       'font-size': '${kFootnoteMarkerScale}em',
-      'font-style': 'italic',
       'color': 'transparent',
       'text-decoration': 'none',
     };

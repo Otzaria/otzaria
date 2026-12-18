@@ -16,7 +16,8 @@ import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/widgets/smart_text/selection_fill_text.dart';
 import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 
-/// מרקר הערה מסומן (`<sup class="footnote-marker">`) — מוקטן ונטוי.
+/// מרקר הערה מסומן (`<sup class="footnote-marker">`) — מוקטן, באות ישרה
+/// (נטוי נדבק לאות שאחריו).
 const String kFootnoteMarkerClass = 'footnote-marker-number';
 
 /// sup חשוף — אות הפניה מקובץ משתמש או superscript תוכני. מוקטן בלי נטייה,
@@ -212,7 +213,6 @@ class RaisedMarkers {
 
       final String rawContent;
       double scale;
-      var italic = false;
       var clickable = false;
       var useLinkColor = false;
       int? variantIndex;
@@ -225,7 +225,6 @@ class RaisedMarkers {
             ? match[3] ?? ''
             : '<span style="${match[1]}">${match[3]}</span>';
         scale = isFootnote ? kFootnoteMarkerScale : kHtmlSmallerFontScale;
-        italic = isFootnote;
         clickable = inRangeAnchor;
         useLinkColor = inRangeAnchor;
       } else if (match[4] != null) {
@@ -233,7 +232,6 @@ class RaisedMarkers {
         // לחיצה/ריחוף לציור המורם.
         rawContent = match[4]!;
         scale = kFootnoteMarkerScale;
-        italic = true;
         clickable = true;
         useLinkColor = true;
       } else if (match[8] != null) {
@@ -287,7 +285,7 @@ class RaisedMarkers {
           text: markerText,
           occurrence: occurrence,
           scale: scale,
-          italic: italic,
+          italic: false,
           clickable: clickable,
           useLinkColor: useLinkColor,
           variantIndex: variantIndex,

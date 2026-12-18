@@ -61,12 +61,12 @@ void main() {
       expect(out, isNot(contains('¹')));
     });
 
-    test('מרקר הערה נטוי ומוקטן 0.75, sup חשוף 5/6 בלי נטייה', () {
+    test('מרקר הערה מוקטן 0.75 באות ישרה, sup חשוף 5/6 בלי נטייה', () {
       final footnote = RaisedMarkers.extract(
         process('ברא<sup class="footnote-marker">א</sup>'),
       ).single;
       expect(footnote.scale, kFootnoteMarkerScale);
-      expect(footnote.italic, isTrue);
+      expect(footnote.italic, isFalse, reason: 'נטוי נדבק לאות שאחריו');
 
       final bare = RaisedMarkers.extract(process('ברא<sup>א</sup>')).single;
       expect(bare.scale, kHtmlSmallerFontScale);
@@ -601,7 +601,7 @@ void main() {
       );
     });
 
-    test('SimpleInlineHtml: מרקר הערה מקבל 0.75 ונטוי, בתוך מודגש', () {
+    test('SimpleInlineHtml: מרקר הערה מקבל 0.75 באות ישרה, בתוך מודגש', () {
       const style = TextStyle(fontSize: 20);
       final html = TextRendererService.processText(
         '<b>מודגש<sup class="footnote-marker">א</sup></b>',
@@ -620,7 +620,7 @@ void main() {
       visit(span!);
       expect(found, isNotNull);
       expect(found!.fontSize, closeTo(20 * kFootnoteMarkerScale, 0.001));
-      expect(found!.fontStyle, FontStyle.italic);
+      expect(found!.fontStyle, isNot(FontStyle.italic));
       expect(found!.fontWeight, FontWeight.bold, reason: 'הבולד העוטף נשמר');
       expect(found!.color!.a, 0, reason: 'הגליף שקוף — השכבה מציירת אותו');
     });
@@ -760,7 +760,7 @@ void main() {
       final marker = markers.single;
       expect(marker.text, '*');
       expect(marker.scale, kFootnoteMarkerScale);
-      expect(marker.italic, isTrue);
+      expect(marker.italic, isFalse);
       expect(marker.clickable, isTrue);
       expect(marker.useLinkColor, isTrue);
       expect(marker.active, isFalse);
@@ -1177,7 +1177,7 @@ void main() {
         onAnchorHover: (url, _) => hovered.add(url),
       );
       final placement = overlay.debugPlacements().single;
-      expect(placement.marker.italic, isTrue);
+      expect(placement.marker.italic, isFalse);
       expect(placement.paintRect.top, lessThan(placement.anchorRect.top));
 
       final gesture = await tester.createGesture(
