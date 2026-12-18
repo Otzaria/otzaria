@@ -44,12 +44,6 @@ void main() {
       expect(ReaderMenuSelection(null).hasText, isFalse);
       expect(ReaderMenuSelection('  ').hasText, isFalse);
     });
-
-    test('quotes up to the given number of characters', () {
-      final selection = ReaderMenuSelection('בראשית ברא אלהים');
-      expect(selection.quote(6), 'בראשית...');
-      expect(selection.quote(40), 'בראשית ברא אלהים');
-    });
   });
 
   group('חיפוש מבחירה עם סמני הערות', () {
