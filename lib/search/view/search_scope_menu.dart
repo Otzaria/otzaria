@@ -1509,13 +1509,10 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
                   },
                 ),
               )
+            else if (isFooter)
+              SizedBox(width: 28, child: Center(child: icon))
             else
-              // לשורת השמירה אין תיבה: הסמל שלה עומד בעמודת התיבות, כדי שהשורה
-              // לא תיראה שקועה פנימה משאר השורות (issue #7633).
-              SizedBox(
-                width: 28,
-                child: isFooter ? Center(child: icon) : null,
-              ),
+              const SizedBox(width: 28),
             const SizedBox(width: 2),
             if (icon != null) ...[
               isFooter ? const SizedBox(width: AppTokens.iconSM) : icon,
