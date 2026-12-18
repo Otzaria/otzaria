@@ -730,21 +730,19 @@ Future<void> main() async {
           .map((t) => t.title)
           .toList();
 
-      // דפדוף: חץ למטה מסמן את התוצאה הראשונה, ועוד אחד את הבאה.
+      // דפדוף בסדר התצוגה (ספר, alef, alpha): חץ למטה מסמן את השורה
+      // הראשונה, ועוד אחד את הבאה.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      final first = selectedTitles();
-      expect(first, hasLength(1));
+      expect(selectedTitles(), ['ספר']);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      final second = selectedTitles();
-      expect(second, hasLength(1));
-      expect(second, isNot(equals(first)));
+      expect(selectedTitles(), ['alef']);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
-      expect(selectedTitles(), equals(first));
+      expect(selectedTitles(), ['ספר']);
 
       // הפוקוס נשאר בשדה — אפשר לעדכן את השאילתה תוך כדי דפדוף.
       expect(
