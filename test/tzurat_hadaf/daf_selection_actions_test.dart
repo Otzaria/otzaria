@@ -324,7 +324,7 @@ void main() {
       await subject.copy(marked);
       await subject.selectionChanged(marked, await marked.selectedSources());
     });
-    expect(await marked.selectedText(), 'א$_text');
+    expect(await marked.selectedText(includeMarks: true), 'א$_text');
     expect(copied.single.plainText, _text);
     expect(copied.single.htmlText, isNot(contains('א$_text')));
     // המיפוי לשורת הספר לא השתנה: השורה ידועה, ובלי עמודה מדויקת.
