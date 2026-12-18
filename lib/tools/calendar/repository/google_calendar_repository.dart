@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:googleapis/calendar/v3.dart' as cal;
 import 'package:kosher_dart/kosher_dart.dart';
@@ -157,6 +160,40 @@ class GoogleCalendarRepository {
       // עותק פעיל עשוי להיות בלוח או בדף שנכשל; דוחים רק את המחיקות.
       if (!allCalendarsLoaded) return merger.events;
       for (final MapEntry(key: series, value: calendarId)
+          in merger.seriesToLoad.entries) {
+        try {
+          String? pageToken;
+          do {
+            if (!canContinue()) return null;
+            final page = await apiClient.api.events
+                .list(
+                  calendarId,
+                  singleEvents: false,
+                  privateExtendedProperty: [
+                    'otzaria_event_id=${merger.seriesLocalIds[series]}',
+                  ],
+                  maxResults: 2500,
+                  pageToken: pageToken,
+                )
+                .timeout(_apiTimeout);
+            merger.mergePage(
+              [
+                for (final master in page.items ?? <cal.Event>[])
+                  if (master.id == series &&
+                      master.recurringEventId == null &&
+                      master.status != 'cancelled')
+                    master,
+              ],
+              calendarId: calendarId,
+              inheritedColorIndex: calendarColorIndices[calendarId],
+            );
+            pageToken = page.nextPageToken;
+          } while (pageToken != null);
+        } catch (error) {
+          debugPrint('Failed to load Google series $series: $error');
+        }
+      }
+      for (final MapEntry(key: series, value: calendarId)
           in merger.seriesToCheck.entries) {
         if (!canContinue()) return null;
         try {
@@ -164,8 +201,8 @@ class GoogleCalendarRepository {
               .get(calendarId, series)
               .timeout(_apiTimeout);
           if (master.status == 'cancelled') merger.deletedSeries.add(series);
-        } catch (e) {
-          debugPrint('Failed to check Google series $series: $e');
+        } catch (error) {
+          debugPrint('Failed to check Google series $series: $error');
         }
       }
       return merger.merged;
@@ -230,25 +267,45 @@ class GoogleCalendarRepository {
     return GoogleCalendarExportResult(ids: ids, failures: failures);
   }
 
-  /// מעדכן עותק קיים לפי מזהה אוצריא, או יוצר אחד. timeout בטוח כאן:
-  /// עותק שנוצר בכל זאת יימצא בחיפוש בכתיבה הבאה.
+  /// מזהה קבוע מונע כפילות גם כשהחיפוש ריק בשתי כתיבות מקבילות.
   Future<String> _writeCopy(
     cal.CalendarApi api,
     cal.Event googleEvent,
     String otzariaId,
   ) async {
     final earlierId = await _findCopy(api, otzariaId);
-    final written = earlierId == null
-        ? await api.events
-              .insert(googleEvent, _primaryGoogleCalendarId)
-              .timeout(_apiTimeout)
-        : await api.events
-              .update(googleEvent, _primaryGoogleCalendarId, earlierId)
-              .timeout(_apiTimeout);
-    return written.id ??
-        earlierId ??
-        (throw StateError('Google returned no event id'));
+    if (earlierId != null) {
+      final updated = await api.events
+          .update(googleEvent, _primaryGoogleCalendarId, earlierId)
+          .timeout(_apiTimeout);
+      return updated.id ?? earlierId;
+    }
+    final id = _stableGoogleId(otzariaId);
+    googleEvent.id = id;
+    try {
+      final inserted = await api.events
+          .insert(googleEvent, _primaryGoogleCalendarId)
+          .timeout(_apiTimeout);
+      return inserted.id ?? id;
+    } on cal.DetailedApiRequestError catch (error) {
+      if (error.status != 409) rethrow;
+      final existing = await api.events
+          .get(_primaryGoogleCalendarId, id)
+          .timeout(_apiTimeout);
+      if (existing.status == 'cancelled' ||
+          existing.extendedProperties?.private?['otzaria_event_id'] !=
+              otzariaId) {
+        rethrow;
+      }
+      final updated = await api.events
+          .update(googleEvent, _primaryGoogleCalendarId, id)
+          .timeout(_apiTimeout);
+      return updated.id ?? id;
+    }
   }
+
+  static String _stableGoogleId(String id) =>
+      'a${sha256.convert(utf8.encode(id))}';
 
   /// עותק שניסיון קודם (או חלון אחר) כבר יצר ביומן הראשי, לפי מזהה אוצריא.
   Future<String?> _findCopy(cal.CalendarApi api, String otzariaId) async {
@@ -281,20 +338,23 @@ class GoogleCalendarRepository {
   /// Returns whether the Google copy is gone; failures never block a local
   /// delete.
   Future<bool> deleteEvent(CustomEvent event) async {
-    if (event.googleEventId == null || event.googleEventId!.isEmpty) {
-      return true;
-    }
-
-    final apiClient = await _service.getApiClient(interactive: false);
-    if (apiClient == null) return false;
-
+    final apiClient = await _writeClient();
     try {
+      final known = event.googleEventId;
+      final id = known != null && known.isNotEmpty
+          ? known
+          : await _findCopy(apiClient.api, event.id) ??
+                _stableGoogleId(event.id);
       await apiClient.api.events
-          .delete(_primaryGoogleCalendarId, event.googleEventId!)
+          .delete(_primaryGoogleCalendarId, id)
           .timeout(_apiTimeout);
       return true;
-    } catch (e) {
-      debugPrint('Failed to delete Google event: $e');
+    } on cal.DetailedApiRequestError catch (error) {
+      if (error.status == 404 || error.status == 410) return true;
+      debugPrint('Failed to delete Google event: $error');
+      return false;
+    } catch (error) {
+      debugPrint('Failed to delete Google event: $error');
       return false;
     } finally {
       apiClient.close();
@@ -408,7 +468,10 @@ class GoogleCalendarRepository {
         : null;
 
     return CustomEvent(
-      id: otzariaId ?? gEvent.id ?? generateCalendarEventId(),
+      id:
+          (gEvent.recurringEventId == null ? otzariaId : null) ??
+          gEvent.id ??
+          generateCalendarEventId(),
       title: gEvent.summary ?? 'אירוע ללא כותרת',
       description: gEvent.description ?? '',
       createdAt: gEvent.created ?? DateTime.now(),
@@ -644,6 +707,8 @@ class _GoogleEventsMerger {
   final Map<String, String> _seriesOfCancelled = {};
   final Map<String, String> _calendarOfCancelledSeries = {};
   final Set<String> _activeSeries = {};
+  final Map<String, String> seriesToLoad = {};
+  final Map<String, String> seriesLocalIds = {};
 
   /// סדרות שאירוע האב שלהן מבוטל בגוגל.
   final Set<String> deletedSeries = {};
@@ -695,17 +760,25 @@ class _GoogleEventsMerger {
       _activeGoogleIds.add(googleId);
       if (series != null) _activeSeries.add(series);
 
+      final localId =
+          googleEvent.extendedProperties?.private?['otzaria_event_id'];
+      final seriesIndex = series == null
+          ? null
+          : _byGoogleId[series] ?? _byLocalId[localId];
+      if (seriesIndex != null && events[seriesIndex].recurring) {
+        seriesToLoad[series!] = calendarId;
+        seriesLocalIds[series] = events[seriesIndex].id;
+        continue;
+      }
       final mapped = mapper(
         googleEvent,
         inheritedColorIndex: inheritedColorIndex,
       );
       if (mapped == null) continue;
 
-      final localId =
-          googleEvent.extendedProperties?.private?['otzaria_event_id'];
       final matchedIndex =
           (googleId.isNotEmpty ? _byGoogleId[googleId] : null) ??
-          _byLocalId[localId];
+          (series == null ? _byLocalId[localId] : null);
 
       if (matchedIndex != null) {
         final existing = events[matchedIndex];

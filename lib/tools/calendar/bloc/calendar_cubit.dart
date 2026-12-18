@@ -15,6 +15,7 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:otzaria/tools/calendar/repository/google_calendar_repository.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_diagnostics.dart';
+import 'package:otzaria/tools/calendar/services/calendar_google_outbox.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_service.dart';
 import 'package:otzaria/tools/calendar/services/ics_calendar_service.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
@@ -98,8 +99,7 @@ class CalendarCubit extends Cubit<CalendarState> {
   );
   final GoogleCalendarRepository _googleCalendar;
 
-  /// אירועים ש-add/update כותבים ל-Google כרגע (מונה לכל מזהה), ותור
-  /// הכתיבות של כל אירוע, כדי ששתי כתיבות שלו לא ייצרו שני עותקים.
+  /// כתיבות פעילות בחלון הזה; הסדרה בין חלונות מתבצעת אצל הבעלים.
   final Map<String, int> _googlePushesInFlight = {};
   final Map<String, Future<void>> _googlePushQueues = {};
 
@@ -107,11 +107,7 @@ class CalendarCubit extends Cubit<CalendarState> {
   final Set<String> _googleExportFailed = {};
   final Completer<void> _initialSyncCompleter = Completer<void>();
 
-  /// אירועים בהעלאה של הסנכרון, ואלה מהם שנערכו בינתיים.
-  final Set<String> _googleExporting = {};
-  final Set<String> _googlePushAfterExport = {};
-
-  /// רק חלון אחד בתהליך מעלה, כדי ששני חלונות לא ייצרו כל אירוע פעמיים.
+  /// בעל התהליך משלים את התור ברקע; כתיבות יזומות מסתדרות אצל הבעלים.
   final bool Function() _uploadsUnsyncedGoogleEvents;
 
   /// תקרה להעלאה בסנכרון אחד; השאר יעלו בסנכרונים הבאים.
@@ -260,6 +256,8 @@ class CalendarCubit extends Cubit<CalendarState> {
     final userEvents = _decodeUserEvents(eventsJson);
     final loadedValues = <String, Object?>{
       CalendarAlertsKeys.events: eventsJson,
+      CalendarAlertsKeys.googleOutbox:
+          settings['calendarGoogleOutbox'] as String? ?? '{}',
       CalendarAlertsKeys.enabled: calendarNotificationsEnabled,
       CalendarAlertsKeys.time: calendarNotificationTime,
       CalendarAlertsKeys.sound: calendarNotificationSound,
@@ -1168,7 +1166,17 @@ class CalendarCubit extends Cubit<CalendarState> {
       final now = DateTime.now();
       List<CustomEvent> existing = const [];
       final events = await _googleCalendar.fetchEvents(
-        existingEvents: () => existing = _userEvents,
+        existingEvents: () => existing = [
+          ..._userEvents,
+          // סדרה שנמחקה מקומית נחוצה לזיהוי מופעים עד למחיקה ב-Google.
+          for (final change in CalendarGoogleOutbox.read(
+            _confirmedValues ?? const {},
+          ).values)
+            if (change['deleted'] == true)
+              CustomEvent.fromJson(
+                Map<String, dynamic>.from(change['event'] as Map),
+              ),
+        ],
         calendarIds: () => state.googleCalendarSelectedIds,
         timeMin: now.subtract(Duration(days: state.googleCalendarSyncPastDays)),
         timeMax: now.add(Duration(days: state.googleCalendarSyncFutureDays)),
@@ -1193,41 +1201,21 @@ class CalendarCubit extends Cubit<CalendarState> {
 
       try {
         final syncTime = DateTime.now();
-        // רק מה שגוגל הוסיף או שינה: רשימה מלאה הייתה מחזירה אירוע שנמחק
-        // בחלון אחר בזמן הסנכרון.
-        final before = {for (final e in existing) e.id: e};
-        final changed = [
-          for (final e in events)
-            if (before[e.id] != e) e,
-        ];
-        // מה שהמיזוג השמיט נמחק בגוגל.
-        final deletedIds = before.keys.toSet()
-          ..removeAll(events.map((e) => e.id));
+        final ack = await _send('importGoogleEvents', {
+          'before': [for (final e in existing) _eventJson(e)],
+          'events': [for (final e in events) _eventJson(e)],
+        });
+        if (!ack.ok || isClosed) return;
         emit(
           state.copyWith(
-            events: [
-              for (final e in _upsertedUserEvents(changed))
-                if (!deletedIds.contains(e.id)) e,
-              ..._pluginEvents,
-            ],
             googleCalendarConnected: true,
             googleCalendarSyncInProgress: false,
             googleCalendarLastSync: syncTime,
           ),
         );
-
         await _settingsRepository.updateGoogleCalendarLastSync(
           syncTime.millisecondsSinceEpoch,
         );
-        if (changed.isNotEmpty) {
-          await _send('replaceSourceEvents', {
-            'kind': 'google',
-            'events': [for (final e in changed) _eventJson(e)],
-          });
-        }
-        for (final id in deletedIds) {
-          await _send('deleteEvent', {'id': id});
-        }
       } catch (e) {
         _emitGoogleSyncError(e);
         return;
@@ -1468,66 +1456,88 @@ class CalendarCubit extends Cubit<CalendarState> {
         : _googlePushesInFlight[id] = n - 1;
   }
 
-  Future<void> _pushEventToGoogle(CustomEvent event) {
-    if (isClosed || !state.googleCalendarEnabled) return Future.value();
-    final id = event.id;
-    if (_googleExporting.contains(id)) {
-      _googlePushAfterExport.add(id);
-      return Future.value();
-    }
+  Future<void> _pushEventToGoogle(CustomEvent event) => _pushGoogleId(event.id);
+
+  Future<void> _pushGoogleId(String id, {String operation = 'upsert'}) async {
+    if (isClosed || !state.googleCalendarEnabled || _isOfflineMode) return;
+    final ack = await _send('queueGoogleEvent', {'id': id});
+    if (!ack.ok || _googlePushQueues.containsKey(id)) return;
     final queued = (_googlePushQueues[id] ?? Future<void>.value()).then(
-      (_) => _writeEventToGoogle(id),
+      (_) => _writeEventToGoogle(id, operation),
     );
     _googlePushQueues[id] = queued;
-    return queued.whenComplete(() {
+    _holdGooglePush(id);
+    try {
+      await queued;
+    } finally {
+      _releaseGooglePush(id);
       if (identical(_googlePushQueues[id], queued)) {
         _googlePushQueues.remove(id);
       }
-    });
-  }
-
-  /// כותב את הגרסה הנוכחית: כתיבה קודמת בתור אולי כבר קבעה מזהה Google.
-  Future<void> _writeEventToGoogle(String id) async {
-    final event = _userEvents.where((e) => e.id == id).firstOrNull;
-    if (isClosed || event == null || !state.googleCalendarEnabled) return;
-    try {
-      final googleId = await _googleCalendar.upsertEvent(
-        event,
-        _resolveTimeZone(),
-      );
-      if (isClosed) return;
-      if (!state.events.any((e) => e.id == id)) {
-        await _deleteGoogleOrphan(event, googleId);
-      } else if (googleId != event.googleEventId) {
-        await _replaceEventWithGoogleId(id, googleId);
-      }
-    } on GoogleCalendarWriteException catch (e) {
-      // בלי טוקן שמור התג כבר מציג "לא מחובר", ואירוע חדש יעלה בסנכרון.
-      if (e.notConnected) return;
-      final isNew = event.googleEventId?.isEmpty ?? true;
-      // אירוע שיובא מלוח משני אינו ביומן הראשי; אין מה לעדכן בו.
-      final quiet = !isNew && event.id == event.googleEventId && e.isNotFound;
-      _reportGoogleWriteFailure('upsert', e.cause, events: 1, quiet: quiet);
-      if (!quiet && !isClosed && !_isOfflineMode) {
-        UiSnack.showError(
-          isNew
-              ? ToolsMessages.calendarGoogleUploadFailed
-              : ToolsMessages.calendarGoogleUpdateFailed,
-        );
-      }
     }
   }
 
-  /// אירוע שנמחק באוצריא בזמן שנכתב; בלי זה הוא היה חוזר בייבוא הבא.
-  Future<void> _deleteGoogleOrphan(CustomEvent event, String googleId) async {
-    final deleted = await _googleCalendar.deleteEvent(
-      event.copyWith(googleEventId: googleId),
-    );
-    if (!deleted) {
-      GoogleCalendarDiagnostics.instance.writeFailed(
-        'deleteOrphan',
-        'Google copy of a deleted event was not removed',
+  /// הבעלים מאשר כותב יחיד לכל מזהה, גם כשחלונות שונים מנסים לכתוב.
+  Future<void> _writeEventToGoogle(String id, String operation) async {
+    while (!isClosed && state.googleCalendarEnabled && !_isOfflineMode) {
+      final claim = await _send('claimGoogleWrite', {'id': id});
+      final entry = claim.value;
+      if (!claim.ok || entry is! Map) return;
+      final event = CustomEvent.fromJson(
+        Map<String, dynamic>.from(entry['event'] as Map),
       );
+      var success = false;
+      String? googleId;
+      try {
+        if (entry['deleted'] == true) {
+          success = await _googleCalendar.deleteEvent(event);
+          if (!success) {
+            _reportGoogleWriteFailure(
+              'delete',
+              'Google deletion failed',
+              events: 1,
+            );
+          }
+        } else {
+          googleId = await _googleCalendar.upsertEvent(
+            event,
+            _resolveTimeZone(),
+          );
+          success = true;
+        }
+      } on GoogleCalendarWriteException catch (error) {
+        if (!error.notConnected) {
+          final isNew = event.googleEventId?.isEmpty ?? true;
+          final quiet =
+              !isNew && event.id == event.googleEventId && error.isNotFound;
+          _reportGoogleWriteFailure(
+            operation,
+            error.cause,
+            events: 1,
+            quiet: quiet,
+          );
+          if (operation != 'export' && !quiet && !isClosed && !_isOfflineMode) {
+            UiSnack.showError(
+              isNew
+                  ? ToolsMessages.calendarGoogleUploadFailed
+                  : ToolsMessages.calendarGoogleUpdateFailed,
+            );
+          }
+        }
+      } finally {
+        final finished = await _send('finishGoogleWrite', {
+          'id': id,
+          'token': entry['token'],
+          'success': success,
+          'googleId': ?googleId,
+        });
+        success = success && finished.ok;
+      }
+      if (!success) {
+        _googleExportFailed.add(id);
+        return;
+      }
+      _googleExportFailed.remove(id);
     }
   }
 
@@ -1544,7 +1554,6 @@ class CalendarCubit extends Cubit<CalendarState> {
       for (final e in _userEvents)
         if (_isUnsyncedOtzariaEvent(e) &&
             !_googlePushesInFlight.containsKey(e.id) &&
-            !_googleExporting.contains(e.id) &&
             !(e.recurrenceType == RecurrenceType.none
                     ? (e.endGregorianDate ?? e.baseGregorianDate)
                     : (e.recurrenceEndDate ?? cutoff))
@@ -1571,50 +1580,23 @@ class CalendarCubit extends Cubit<CalendarState> {
 
   Future<void> _exportUnsyncedEvents() async {
     if (!_canWriteToGoogle || !_uploadsUnsyncedGoogleEvents()) return;
-    final batch = _unsyncedUserEvents()
-        .take(_maxEventsExportedPerSync)
-        .toList();
-    if (batch.isEmpty) return;
-    final ids = batch.map((e) => e.id).toSet();
-    _googleExporting.addAll(ids);
+    final pending = {
+      ...CalendarGoogleOutbox.read(_confirmedValues ?? const {}).keys,
+      ..._unsyncedUserEvents().map((e) => e.id),
+    };
+    final ids = [
+      ...pending.where((id) => !_googleExportFailed.contains(id)),
+      ...pending.where(_googleExportFailed.contains),
+    ].take(_maxEventsExportedPerSync).toList();
+    if (ids.isEmpty) return;
     emit(state.copyWith(googleCalendarSyncInProgress: true));
     try {
-      final result = await _googleCalendar.exportEvents(
-        batch,
-        _resolveTimeZone(),
-        canContinue: () => _canWriteToGoogle,
-      );
-      _googleExportFailed
-        ..removeAll(result.ids.keys)
-        ..addAll(result.failures.keys);
-      for (final MapEntry(key: id, value: googleId) in result.ids.entries) {
-        if (isClosed) return;
-        if (!state.events.any((e) => e.id == id)) {
-          final uploaded = batch.firstWhere((e) => e.id == id);
-          await _deleteGoogleOrphan(uploaded, googleId);
-          continue;
-        }
-        await _replaceEventWithGoogleId(id, googleId);
+      for (final id in ids) {
+        if (!_canWriteToGoogle) break;
+        await _pushGoogleId(id, operation: 'export');
       }
-      if (result.failures.isNotEmpty) {
-        _reportGoogleWriteFailure(
-          'export',
-          result.failures.values.first,
-          events: result.failures.length,
-        );
-      }
-    } on GoogleCalendarWriteException catch (e) {
-      _reportGoogleWriteFailure('export', e.cause, events: batch.length);
     } finally {
-      _googleExporting.removeAll(ids);
-      final edited = _googlePushAfterExport.intersection(ids);
-      _googlePushAfterExport.removeAll(ids);
       if (!isClosed) emit(state.copyWith(googleCalendarSyncInProgress: false));
-      for (final id in edited) {
-        if (isClosed) break;
-        final current = state.events.where((e) => e.id == id).firstOrNull;
-        if (current != null) await _pushEventToGoogle(current);
-      }
     }
   }
 
@@ -1653,29 +1635,17 @@ class CalendarCubit extends Cubit<CalendarState> {
         .where(_isUnsyncedOtzariaEvent)
         .length,
     'uploadsUnsynced': _uploadsUnsyncedGoogleEvents(),
-    'writesInFlight': _googlePushesInFlight.length + _googleExporting.length,
+    'writesInFlight': _googlePushesInFlight.length,
   };
 
   Future<void> _deleteGoogleEvent(CustomEvent event) async {
-    await _googleCalendar.deleteEvent(event);
+    await _pushEventToGoogle(event);
   }
 
   String _resolveTimeZone() {
     final cityData = _getCityData(state.selectedCity);
     if (cityData == null) return 'Asia/Jerusalem';
     return cityData['timezone'] as String? ?? 'Asia/Jerusalem';
-  }
-
-  Future<void> _replaceEventWithGoogleId(
-    String eventId,
-    String googleEventId,
-  ) async {
-    final events = List<CustomEvent>.from(state.events);
-    final index = events.indexWhere((e) => e.id == eventId);
-    if (index == -1) return;
-    events[index] = events[index].copyWith(googleEventId: googleEventId);
-    emit(state.copyWith(events: events));
-    await _send('setEventGoogleId', {'id': eventId, 'googleId': googleEventId});
   }
 
   // --- ניהול אירועים ---
@@ -1737,7 +1707,10 @@ class CalendarCubit extends Cubit<CalendarState> {
     emit(state.copyWith(events: updated));
     _holdGooglePush(newEvent.id);
     try {
-      final ack = await _send('upsertEvent', {'event': _eventJson(newEvent)});
+      final ack = await _send('upsertEvent', {
+        'event': _eventJson(newEvent),
+        'syncGoogle': state.googleCalendarEnabled,
+      });
       if (!ack.ok) return;
       await _pushEventToGoogle(newEvent);
     } finally {
@@ -1755,6 +1728,7 @@ class CalendarCubit extends Cubit<CalendarState> {
       try {
         final ack = await _send('upsertEvent', {
           'event': _eventJson(updatedEvent),
+          'syncGoogle': state.googleCalendarEnabled,
         });
         if (!ack.ok) return;
         await _pushEventToGoogle(updatedEvent);
@@ -1800,7 +1774,10 @@ class CalendarCubit extends Cubit<CalendarState> {
     final events = List<CustomEvent>.from(state.events)
       ..removeWhere((e) => e.id == eventId);
     emit(state.copyWith(events: events));
-    final ack = await _send('deleteEvent', {'id': eventId});
+    final ack = await _send('deleteEvent', {
+      'id': eventId,
+      'syncGoogle': state.googleCalendarEnabled,
+    });
     if (!ack.ok) return;
 
     if (state.googleCalendarEnabled && existing != null) {
