@@ -15,6 +15,7 @@ import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/utils/file/page_converter.dart';
+import 'package:otzaria_icons/otzaria_icons.dart';
 
 import 'helpers/find_ref_format_harness.dart';
 
@@ -41,8 +42,30 @@ void main() {
     expect(tabs.opens.single.navigateToPositionIfReused, isTrue);
   });
 
-  formatTestWidgets('שורת PDF אינה מציעה לחצן פתיחה אחר', (tester) async {
+  formatTestWidgets('שורת PDF עם מקבילת טקסט מציעה רק לחצן טקסט ופותחת אותו', (
+    tester,
+  ) async {
     final pair = formatPair();
+    final tabs = await showFormatResults(
+      tester,
+      results: [formatRef(pair, pdf: true)],
+      library: Library(categories: [pair.category]),
+    );
+    final button = find.byTooltip('פתח בתצוגת טקסט');
+    await pumpFormatUntil(tester, () => button.evaluate().length == 1);
+    expect(find.byTooltip('פתח בתצוגת PDF'), findsNothing);
+    expect(find.byIcon(OtzariaIcons.document_bullet_list_24_regular), findsOne);
+    await tester.tap(button);
+    await pumpFormatUntil(tester, () => tabs.opens.isNotEmpty);
+    final tab = tabs.opens.single.tab as TextBookTab;
+    expect(tab.book, same(pair.text));
+    expect(tab.index, 20);
+    expect(tabs.opens.single.navigateToPositionIfReused, isTrue);
+  });
+
+  formatTestWidgets('שורת PDF בלי מקבילת טקסט אינה מציעה לחצן', (tester) async {
+    final pair = formatPair();
+    pair.category.books.remove(pair.text);
     await showFormatResults(
       tester,
       results: [formatRef(pair, pdf: true)],
@@ -51,6 +74,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byTooltip('פתח בתצוגת PDF'), findsNothing);
     expect(find.byTooltip('פתח בתצוגת טקסט'), findsNothing);
+  });
+
+  formatTestWidgets('לחצן ה-PDF נמצא משמאל לשאר הלחצנים בשורה', (tester) async {
+    final pair = formatPair();
+    await showFormatResults(
+      tester,
+      results: [formatRef(pair)],
+      library: Library(categories: [pair.category]),
+    );
+    final pdf = find.byTooltip('פתח בתצוגת PDF');
+    await pumpFormatUntil(tester, () => pdf.evaluate().length == 1);
+    final title = find.text(formatRef(pair).reference);
+    // בממשק RTL הלחצנים נמצאים משמאל לכותרת, ולחצן ה-PDF הוא הקיצוני.
+    expect(tester.getCenter(pdf).dx, lessThan(tester.getCenter(title).dx));
+    // הלחצן של המפרשים שומר את מקומו גם כשהרשימה עוד לא נטענה.
+    final commentators = find.byTooltip(
+      'הצג מפרשים זמינים',
+      skipOffstage: false,
+    );
+    expect(commentators, findsOneWidget);
+    expect(
+      tester.getCenter(pdf).dx,
+      lessThan(tester.getCenter(commentators).dx),
+    );
   });
 
   formatTestWidgets('מזהה זהה במקור רשמי ואישי אינו מחליף מהדורה', (

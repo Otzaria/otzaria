@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
+import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
@@ -810,9 +811,9 @@ class _FindRefDialogState extends State<FindRefDialog> {
     }
   }
 
-  /// פתיחה חד-פעמית של מהדורת ה-PDF אינה כותבת את העדפת הפורמט. רק לאחר
+  /// פתיחה חד-פעמית של המהדורה המקבילה (PDF לשורת טקסט, טקסט לשורת PDF) אינה כותבת את העדפת הפורמט. רק לאחר
   /// המיפוי והאימות נוצר הטאב, כך שסגירה או החלפת תוצאות אינן משאירות קורא יתום.
-  Future<void> _openPdfEdition(DbReferenceResult ref) async {
+  Future<void> _openOtherEdition(DbReferenceResult ref) async {
     final state = _findRefBloc.state;
     if (_openingResults ||
         !_dialogIsCurrent ||
@@ -847,7 +848,12 @@ class _FindRefDialogState extends State<FindRefDialog> {
       FindRefRecentStore.remember(state.query);
       navigator.pop();
       if (target.locationMissing) {
-        UiSnack.show(TextBookMessages.pdfLocationNotFound, window: window);
+        UiSnack.show(
+          target.book is PdfBook
+              ? TextBookMessages.pdfLocationNotFound
+              : PdfMessages.textLocationNotFound,
+          window: window,
+        );
       }
       coordinator.openBook(
         target.book,
@@ -1675,7 +1681,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     );
     final future = _formatChoices.putIfAbsent(
       key,
-      () => _formatResolver.hasPdfEdition(ref),
+      () => _formatResolver.hasOtherEdition(ref),
     );
     return FutureBuilder<bool>(
       key: ObjectKey(future),
@@ -1687,7 +1693,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         interactive: interactive,
         isChecked: isChecked,
         refs: refs,
-        hasPdfEdition: snapshot.data ?? false,
+        hasOtherEdition: snapshot.data ?? false,
       ),
     );
   }
@@ -1699,7 +1705,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     required bool interactive,
     required bool isChecked,
     required List<DbReferenceResult> refs,
-    required bool hasPdfEdition,
+    required bool hasOtherEdition,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     final eligible = !ref.isPdf && ref.bookId > 0 && ref.source.isOfficial;
@@ -1731,7 +1737,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
           selected: highlighted,
           // selected צובע את כפתור המפרשים ב-primary; שומרים על צבעו הרגיל.
           selectedColor: colorScheme.onSurfaceVariant,
-          hoverColor: showButton || openTab != null || hasPdfEdition
+          hoverColor: showButton || openTab != null || hasOtherEdition
               ? Colors.transparent
               : null,
           visualDensity: VisualDensity.compact,
@@ -1776,28 +1782,11 @@ class _FindRefDialogState extends State<FindRefDialog> {
           // רשימת המפרשים נטענת אחרי הרינדור, ולכן הופעת הכפתור הייתה מצמצמת
           // את רוחב הכותרת ומזיזה את הטקסט. השורה שומרת את מקומו מהפריים
           // הראשון לפי `eligible`, שידוע סינכרונית.
-          trailing: openTab == null && !eligible && !hasPdfEdition
+          trailing: openTab == null && !eligible && !hasOtherEdition
               ? null
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (hasPdfEdition)
-                      IconButton(
-                        constraints: BoxConstraints(
-                          minWidth: AppDensity.minTapTarget(context),
-                          minHeight: AppDensity.minTapTarget(context),
-                        ),
-                        icon: identical(_openingFormatRef, ref)
-                            ? const SizedBox.square(
-                                dimension: AppTokens.iconMD,
-                                child: LoadingIndicator.inline(),
-                              )
-                            : const Icon(OtzariaIcons.document_pdf_24_regular),
-                        tooltip: context.settingsText('פתח בתצוגת PDF'),
-                        onPressed: interactive && !_openingResults
-                            ? () => unawaited(_openPdfEdition(ref))
-                            : null,
-                      ),
                     if (openTab != null)
                       IconButton(
                         icon: const Icon(FluentIcons.tab_24_regular),
@@ -1824,6 +1813,31 @@ class _FindRefDialogState extends State<FindRefDialog> {
                                 )
                               : null,
                         ),
+                      ),
+                    // אחרון בשורה, כלומר הקיצוני משמאל בממשק RTL.
+                    if (hasOtherEdition)
+                      IconButton(
+                        constraints: BoxConstraints(
+                          minWidth: AppDensity.minTapTarget(context),
+                          minHeight: AppDensity.minTapTarget(context),
+                        ),
+                        icon: identical(_openingFormatRef, ref)
+                            ? const SizedBox.square(
+                                dimension: AppTokens.iconMD,
+                                child: LoadingIndicator.inline(),
+                              )
+                            : Icon(
+                                ref.isPdf
+                                    ? OtzariaIcons
+                                          .document_bullet_list_24_regular
+                                    : OtzariaIcons.document_pdf_24_regular,
+                              ),
+                        tooltip: context.settingsText(
+                          ref.isPdf ? 'פתח בתצוגת טקסט' : 'פתח בתצוגת PDF',
+                        ),
+                        onPressed: interactive && !_openingResults
+                            ? () => unawaited(_openOtherEdition(ref))
+                            : null,
                       ),
                   ],
                 ),
