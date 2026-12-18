@@ -262,13 +262,13 @@ void main() {
         .read<TalmudDafBloc>();
     final opened = (bloc.state as TalmudDafReady).current;
     bloc.add(const TalmudDafPageRequested(1));
-    for (var i = 0; i < 20 && shown() != 'ב-ב'; i++) {
+    String? reported() =>
+        TalmudDafRef.fromViewHint(lines.position.value?.viewHint)?.stem;
+    for (var i = 0; i < 20 && (shown() != 'ב-ב' || reported() != 'ב-ב'); i++) {
       await wait(tester);
     }
-    expect(
-      TalmudDafRef.fromViewHint(lines.position.value?.viewHint)?.stem,
-      'ב-ב',
-    );
+    expect(shown(), 'ב-ב');
+    expect(reported(), 'ב-ב');
     unawaited(lines.scrollToLine(1, viewHint: opened.viewHint));
     for (var i = 0; i < 20 && shown() != 'ב-א'; i++) {
       await wait(tester);

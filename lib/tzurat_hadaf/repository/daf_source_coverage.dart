@@ -57,10 +57,26 @@ class DafSourceCoverage {
       sha256.convert(utf8.encode(text)).toString();
 
   static final _verified = Expando<(DafSourceCoverage, List<DafCoveredRun>)>();
+  static final _displayed = Expando<(DafSourceCoverage, List<DafCoveredRun>)>();
 
   /// רשומות ש-[page] כבר אומת מולן (ב-isolate הקריאה), כדי לא לחשב שוב את חתימות הריצות.
   void remember(DafPage page, List<DafCoveredRun> records) =>
       _verified[page] = (this, List.unmodifiable(records));
+
+  /// משמר את מיפוי הריצות להדגשות אחרי החלת פרופיל התצוגה.
+  void rememberDisplay(DafPage raw, DafPage displayed) {
+    final verified = _verified[raw];
+    if (!identical(raw, displayed) && identical(verified?.$1, this)) {
+      _displayed[displayed] = verified;
+    }
+  }
+
+  List<DafCoveredRun>? highlightRecords(DafPage page) {
+    final key = pageKey(page.tract, page.page);
+    if (anchored.containsKey(key)) return null;
+    final cached = _displayed[page] ?? _verified[page];
+    return identical(cached?.$1, this) ? cached!.$2 : pages[key];
+  }
 
   /// המקורות של עמוד [key] בלי לטעון אותו; אינם מאומתים עד [verify].
   Iterable<DafCoveredSource> sourcesOf(String key) =>

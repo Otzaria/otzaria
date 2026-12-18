@@ -504,38 +504,50 @@ void main() {
       } finally {
         db.close();
       }
-      const target = DafTextSource(ref: ref, title: title);
-      Future<DafResolvedSource?> resolve() async {
+      Future<DafResolvedSource?> resolve({
+        int? hint,
+        required bool indexed,
+      }) async {
         final database = MyDatabase.withPath(
           path,
           readOnly: true,
           official: true,
         );
         try {
-          return await DafCommentaryRepository.resolveOfficialSource(
-            target,
+          final result = await DafCommentaryRepository.resolveOfficialSource(
+            DafTextSource(ref: ref, title: title, lineIndex: hint),
             officialRepository: _TitledRepository(database, title),
           );
+          expect(
+            database.lineRefDao.lastCandidatesSql,
+            indexed ? isNotNull : isNull,
+          );
+          return result;
         } finally {
           database.close();
         }
       }
 
-      expect(await resolve(), isNull);
+      expect(await resolve(indexed: false), isNull);
+      expect((await resolve(hint: 7, indexed: false))?.line, 7);
       final writable = sqlite3.open(path);
       try {
         writable.execute(
           'CREATE TABLE line_ref(bookId INTEGER NOT NULL, refKeyHash INTEGER NOT NULL, lineIndex INTEGER NOT NULL, PRIMARY KEY(bookId, refKeyHash, lineIndex)) WITHOUT ROWID',
         );
-        writable.execute('INSERT INTO line_ref VALUES(1,?,4)', [
-          refKeyHash(buildLineRefKey(ref, [title])!),
-        ]);
+        for (final line in [4, 7]) {
+          writable.execute('INSERT INTO line_ref VALUES(1,?,?)', [
+            refKeyHash(buildLineRefKey(ref, [title])!),
+            line,
+          ]);
+        }
       } finally {
         writable.close();
       }
-      final resolved = await resolve();
+      expect(await resolve(indexed: true), isNull);
+      final resolved = await resolve(hint: 7, indexed: true);
       expect(resolved?.book.id, 1);
-      expect(resolved?.line, 4);
+      expect(resolved?.line, 7);
     },
   );
 }

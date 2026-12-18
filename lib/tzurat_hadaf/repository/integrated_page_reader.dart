@@ -108,6 +108,8 @@ class IntegratedPageReader {
   /// האינדקס, מתמונת המצב שכל הקריאות הבאות נבדקות מולה.
   Future<IntegratedPageIndex?> index() => _request(const _Index());
 
+  Future<void> checkVersion() => _request(const _CheckVersion());
+
   Future<Map<String, List<DafCoveredSource>>> editionSources(
     String editionId,
     int format,
@@ -145,6 +147,10 @@ sealed class _Request {
 
 class _Index extends _Request {
   const _Index();
+}
+
+class _CheckVersion extends _Request {
+  const _CheckVersion();
 }
 
 class _EditionSources extends _Request {
@@ -223,6 +229,7 @@ class _Worker {
       _pages.clear();
       return null;
     }
+    if (request is _CheckVersion) return _handle(request);
     return db.read(() => _handle(request));
   }
 
@@ -237,7 +244,7 @@ class _Worker {
       throw IntegratedLibraryChangedError();
     }
     return switch (request) {
-      _Index() || _Trim() => null,
+      _Index() || _Trim() || _CheckVersion() => null,
       _EditionSources(:final editionId, :final format) => _sources(
         editionId,
         format,

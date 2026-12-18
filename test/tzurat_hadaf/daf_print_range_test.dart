@@ -29,18 +29,18 @@ void main() {
       try {
         final tract = jsonEncode(['rambam', 'הלכות תשובה']);
         final second = jsonEncode(['rambam', 'כרך שני']);
-        expect(dafPrintEditionPages(source, tract), [
+        expect(await dafPrintEditionPages(source, tract), [
           ...source.pages(tract),
           ...source.pages(second),
         ]);
-        expect(dafPrintEditionPages(source, second), [
+        expect(await dafPrintEditionPages(source, second), [
           ...source.pages(tract),
           ...source.pages(second),
         ]);
         final other = jsonEncode(['another-edition', 'הלכות תשובה']);
-        expect(dafPrintEditionPages(source, other), source.pages(other));
+        expect(await dafPrintEditionPages(source, other), source.pages(other));
       } finally {
-        source.close();
+        await source.close();
         fixture.close();
       }
     },

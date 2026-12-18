@@ -5,6 +5,7 @@ import 'dart:io';
 import 'daf_source_coverage.dart';
 import 'integrated_page_database.dart';
 import 'integrated_page_reader.dart';
+import 'talmud_daf_availability.dart';
 import 'talmud_daf_fonts.dart';
 import '../models/daf_reader_geometry.dart';
 import '../models/fixed_page_presentation.dart';
@@ -164,6 +165,7 @@ class TalmudDafRepository
 
   /// עמודים מפוענחים ומאומתים, משותפים למטמון התצוגה, לאיתור ולאימות המקורות.
   final _pageCache = <String, Future<DafPage>>{};
+  Future<void>? _checkingVersion;
   static const _cachedPages = 8;
 
   /// כמה פעמים עמוד נקרא מהמסד (לא מהמטמון); לבדיקות.
@@ -290,7 +292,7 @@ class TalmudDafRepository
       presentation(tract).group?.title ?? integrated.editionTitles[tract];
 
   /// כרכי הקבוצה של [tract] לפי סדרה, מהמהדורות הזמינות בלבד; null בלי קבוצה.
-  List<String>? groupTracts(String tract) {
+  Future<List<String>?> groupTracts(String tract) async {
     final id = presentation(tract).group?.id;
     if (id == null) return null;
     final members =
@@ -303,7 +305,15 @@ class TalmudDafRepository
           final byOrder = a.order.compareTo(b.order);
           return byOrder != 0 ? byOrder : a.index.compareTo(b.index);
         });
-    return [for (final member in members) member.tract];
+    await Future.wait(
+      {
+        for (final member in members) _editionOf(member.tract),
+      }.map(_ensureEdition),
+    );
+    return [
+      for (final member in members)
+        if (!_invalidEditions.contains(_editionOf(member.tract))) member.tract,
+    ];
   }
 
   /// הגופנים שהמהדורה של [tract] נושאת במסד, לפי השם שעמודיה מבקשים.
@@ -349,8 +359,10 @@ class TalmudDafRepository
       try {
         sources = await _guard(_reader.editionSources(edition, info.format));
       } on FormatException {
+        if (_closed || libraryWriting) return;
         // כיסוי פגום: המהדורה אינה זמינה, והספר נפתח כטקסט.
         _invalidEditions.add(edition);
+        TalmudDafAvailability.rejectEdition(path, edition);
         reportInvalidEditions({edition: 'Invalid fixed-page coverage'});
         return;
       }
@@ -381,7 +393,10 @@ class TalmudDafRepository
     }
     final key = DafSourceCoverage.pageKey(ref.tract, ref.page);
     final cached = _pageCache.remove(key);
-    if (cached != null) return _pageCache[key] = cached;
+    if (cached != null) {
+      _pageCache[key] = cached;
+      return _checkCachedPage(cached);
+    }
     final future = _loadVerified(ref, key);
     _pageCache[key] = future;
     while (_pageCache.length > _cachedPages) {
@@ -395,6 +410,16 @@ class TalmudDafRepository
       },
     );
     return future;
+  }
+
+  Future<DafPage> _checkCachedPage(Future<DafPage> cached) async {
+    final page = await cached;
+    _requireReadable();
+    await (_checkingVersion ??= _guard(_reader.checkVersion()).whenComplete(
+      () => _checkingVersion = null,
+    ));
+    _requireReadable();
+    return page;
   }
 
   Future<DafPage> _loadVerified(DafPageRef ref, String key) async {
@@ -420,8 +445,6 @@ class TalmudDafRepository
         throw StateError('Fixed-page coverage changed during reading');
       }
       coverage.anchored[key] ??= sources;
-    } else if (indexed == null) {
-      coverage.pages[key] = loaded.records;
     }
     coverage.remember(page, loaded.records);
     return page;
@@ -460,7 +483,7 @@ class TalmudDafRepository
     } on IntegratedLibraryChangedError {
       if (!_stale) {
         _stale = true;
-        unawaited(close());
+        unawaited(_retire());
         scheduleMicrotask(() => libraryChanges.value++);
       }
       rethrow;

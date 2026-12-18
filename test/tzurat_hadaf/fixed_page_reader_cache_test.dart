@@ -107,6 +107,7 @@ void main() {
       final repository = await TalmudDafRepository.acquire(fixture.path);
       addTearDown(repository.release);
       final ref = repository.pages(repository.tracts.first.name).first;
+      await repository.load(ref);
       final changes = TalmudDafRepository.libraryChanges.value;
       // כתיבה בלי holdForLibraryWrite, כמו יצירת אינדקס בעלייה.
       fixture.db.execute("INSERT INTO book VALUES(999,'ספר חדש',1)");
@@ -210,6 +211,33 @@ void main() {
       await used.load(ref);
       expect(used.debugPageReads, 2);
       await used.profiledPage(ref, TextDisplayProfile.defaults, const {});
+    },
+  );
+
+  test(
+    'format 1 does not retain run records by the key of every loaded page',
+    () async {
+      for (var i = 1; i <= 8; i++) {
+        fixture.page(page: '$i', ordinal: i);
+      }
+      final reader = await TalmudDafRepository.acquire(fixture.path);
+      addTearDown(reader.release);
+      final refs = reader.pages(reader.tracts.single.name);
+      final visible = await reader.load(refs.first);
+      final displayed = DafPage.fromJson(
+        fixture.payload()..['tract'] = visible.tract,
+      );
+      reader.coverage.rememberDisplay(visible, displayed);
+      for (final ref in refs.skip(1)) {
+        await reader.load(ref);
+      }
+      await TalmudDafRepository.trimMemory();
+      expect(reader.coverage.pages, isEmpty);
+      expect(reader.coverage.verify(visible), isNotEmpty);
+      expect(
+        reader.coverage.highlightRecords(displayed),
+        reader.coverage.verify(visible),
+      );
     },
   );
 }

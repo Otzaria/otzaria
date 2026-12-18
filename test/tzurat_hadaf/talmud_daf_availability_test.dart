@@ -255,6 +255,37 @@ void main() {
         {'rambam'},
       );
     });
+
+    test(
+      'a corrupt edition removes only its exclusive books when discovered',
+      () async {
+        final shared = book(
+          integratedTestSources.first.$1,
+          integratedTestSources.first.$2,
+        );
+        final exclusive = book(
+          integratedTestSources.last.$1,
+          integratedTestSources.last.$2,
+        );
+        fixture.edition('other');
+        listSources([
+          (shared.id!, 'rambam'),
+          (exclusive.id!, 'rambam'),
+          (shared.id!, 'other'),
+        ]);
+        fixture.db.execute(
+          "UPDATE fixed_page_page SET coverageJson='[7]' WHERE editionId='rambam'",
+        );
+        DafOutputPolicy.debugResolve = (_) async => BookProtection.none;
+        addTearDown(() => DafOutputPolicy.debugResolve = null);
+
+        await TalmudDafAvailability.ensureLoaded();
+        expect(TalmudDafAvailability.supports(exclusive), isTrue);
+        expect(await TalmudDafAvailability.canOpen(shared, const []), isTrue);
+        expect(TalmudDafAvailability.supports(shared), isTrue);
+        expect(TalmudDafAvailability.supports(exclusive), isFalse);
+      },
+    );
   });
 
   test('returning to the app does not reload unchanged availability', () async {
@@ -274,6 +305,33 @@ void main() {
     expect(TalmudDafAvailability.supports(book(source.$1, source.$2)), isFalse);
     expect(TalmudDafAvailability.changes.value, greaterThan(before));
   });
+
+  test('an atomic library replacement retires the reader on resume', () async {
+    await TalmudDafAvailability.ensureLoaded();
+    final reader = await TalmudDafRepository.acquire(fixture.path);
+    addTearDown(reader.release);
+    final tract = reader.tracts.single.name;
+    expect(reader.editionTitle(tract), 'rambam');
+    await reader.load(reader.pages(tract).single);
+
+    final replacement = IntegratedPageFixture();
+    addTearDown(replacement.close);
+    replacement.db.execute("UPDATE fixed_page_edition SET title='rambam2'");
+    final original = File(fixture.path).statSync();
+    final nextFile = File(replacement.path);
+    expect(nextFile.lengthSync(), original.size);
+    nextFile.setLastModifiedSync(original.modified);
+    final serial = TalmudDafRepository.librarySerial;
+    nextFile.renameSync(fixture.path);
+    expect(File(fixture.path).statSync().modified, original.modified);
+
+    await TalmudDafAvailability.refreshIfChanged();
+    expect(reader.isClosed, isTrue);
+    expect(TalmudDafRepository.librarySerial, greaterThan(serial));
+    final fresh = await TalmudDafRepository.acquire(fixture.path);
+    addTearDown(fresh.release);
+    expect(fresh.editionTitle(tract), 'rambam2');
+  }, skip: Platform.isWindows);
 
   test(
     'a library write keeps the offered books until the new ones are read',

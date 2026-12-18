@@ -555,7 +555,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         _reportNikud();
       }
       if (profile == null) return page;
-      return prepareDafPageText(
+      final displayed = await prepareDafPageText(
         page,
         profile,
         names: names,
@@ -568,6 +568,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
               )
             : null,
       );
+      if (source is DafSourceIndexedPages) {
+        (source as DafSourceIndexedPages).coverage?.rememberDisplay(
+          page,
+          displayed,
+        );
+      }
+      return displayed;
     };
   }
 

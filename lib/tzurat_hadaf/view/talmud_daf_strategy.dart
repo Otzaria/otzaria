@@ -237,11 +237,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       );
       highlights.controller
         ..onNoteTap = _openNote
-        ..coverageFor = (page) =>
-            _held?.coverage.pages[DafSourceCoverage.pageKey(
-              page.tract,
-              page.page,
-            )];
+        ..coverageFor = (page) => _held?.coverage.highlightRecords(page);
     }
   }
 
@@ -582,12 +578,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     String tractLabel(String tract) => (jsonDecode(tract) as List)[1] as String;
     // בקשה לפי שורות נשארת במהדורה הפתוחה; רק בחירת טווח מציעה את כל הקבוצה.
     final pages = job.kind == DafPrintKind.range
-        ? dafPrintEditionPages(
+        ? await dafPrintEditionPages(
             source,
             location.tract,
             wholeGroup: job.lines == null,
           )
         : job.pages;
+    if (!mounted || sourceChanged()) return false;
     final offset = pages.indexWhere((p) => p.tract == location.tract);
     if (offset < 0 ||
         !listEquals(
@@ -1401,12 +1398,12 @@ Link dafTargetLink(DafTextSource target, DafResolvedTarget found) => Link(
 /// עמודי המסכת ולצידה הכרכים הסמוכים באותה מהדורה, ועם [wholeGroup] כל הכרכים
 /// של הקבוצה שהמהדורה מוצגת בה.
 @visibleForTesting
-List<DafPageRef> dafPrintEditionPages(
+Future<List<DafPageRef>> dafPrintEditionPages(
   TalmudDafRepository source,
   String tract, {
   bool wholeGroup = true,
-}) {
-  final group = wholeGroup ? source.groupTracts(tract) : null;
+}) async {
+  final group = wholeGroup ? await source.groupTracts(tract) : null;
   if (group != null) return [for (final name in group) ...source.pages(name)];
   final tracts = source.tracts.map((t) => t.name).toList();
   final edition = (jsonDecode(tract) as List).first;

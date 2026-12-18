@@ -49,6 +49,7 @@ typedef LoadedIntegratedPage = ({
 /// הספרים שפתיחתם מציעה צורת דף, כ-(bookId, כותרת), והמהדורות הפגומות שהוסתרו.
 typedef IntegratedSourceBooks = ({
   Set<(int, String)> books,
+  Map<String, Set<(int, String)>> booksByEdition,
   Map<String, String> invalidEditions,
 });
 
@@ -212,8 +213,7 @@ class IntegratedConnection {
   }
 
   /// מספר הגרסה של הנתונים בחיבור; משתנה כשחיבור אחר כותב למסד.
-  int get dataVersion =>
-      db.select('PRAGMA data_version').first.columnAt(0) as int;
+  int get dataVersion => select('PRAGMA data_version').first.columnAt(0) as int;
 
   void close() {
     for (final statement in _statements.values) {
@@ -241,13 +241,18 @@ IntegratedSourceBooks readIntegratedSourceBooks(String path) =>
 /// בספרייה עם `fixed_page_source_book` הספרים נקראים ממנה; בלעדיה הכיסוי נקרא
 /// ב-SQLite ונבדק באותם כללים של [_readCoverage], כך שמהדורה פגומה אינה מוצעת.
 IntegratedSourceBooks readIntegratedSourceBooksFrom(IntegratedConnection db) {
-  final books = <(int, String)>{};
+  final booksByEdition = <String, Set<(int, String)>>{};
   final invalid = <String, String>{};
   if (!db.hasTable('fixed_page_edition')) {
-    return (books: books, invalidEditions: invalid);
+    return (
+      books: const {},
+      booksByEdition: const {},
+      invalidEditions: invalid,
+    );
   }
   final listed = db.hasTable('fixed_page_source_book');
   for (final edition in _supportedEditions(db, invalid)) {
+    final books = booksByEdition[edition.id] = {};
     if (listed) {
       for (final row in db.select(_listedSourceBooks, [edition.id])) {
         final bookId = row['bookId'] as int;
@@ -270,7 +275,11 @@ IntegratedSourceBooks readIntegratedSourceBooksFrom(IntegratedConnection db) {
       }
     }
   }
-  return (books: books, invalidEditions: invalid);
+  return (
+    books: booksByEdition.values.expand((books) => books).toSet(),
+    booksByEdition: booksByEdition,
+    invalidEditions: invalid,
+  );
 }
 
 const _listedSourceBooks = '''

@@ -209,9 +209,8 @@ class SqliteDataProvider {
     if (forAppExit) _canReopenAfterClose = false;
     if (forAppExit) return _dispose(waitForWorker: false);
     // קוראי צורת הדף מחזיקים את הקובץ: נסגרים בהשהיה, ותצוגות פתוחות נבנות מחדש.
-    await TalmudDafAvailability.waitForReads();
     await TalmudDafRepository.withLibraryReadHold(() async {
-      await TalmudDafRepository.closeAllReaders();
+      await TalmudDafAvailability.waitForReads();
       await _dispose(waitForWorker: true);
     });
   }

@@ -16,6 +16,8 @@ import '../utils/talmud_daf_locator.dart';
 class TalmudDafAvailability {
   static final changes = ValueNotifier<int>(0);
   static Set<(int, String)> _sourceBooks = const {};
+  static Map<String, Set<(int, String)>> _booksByEdition = const {};
+  static final _rejectedEditions = <String>{};
   static String? _path;
   static Future<void>? _loading;
   static final _pendingReads = <Future<void>>{};
@@ -34,6 +36,7 @@ class TalmudDafAvailability {
     _generation++;
     _loading = null;
     _loaded = false;
+    _rejectedEditions.clear();
     // אחרי הכתיבה הספרים נקראים מיד, כדי שכפתור צורת הדף יתעדכן בלי פתיחת ספר.
     if (TalmudDafRepository.libraryWriting) {
       _reloadAfterWrite = true;
@@ -67,14 +70,30 @@ class TalmudDafAvailability {
     if (changed) _signal();
   }
 
-  /// גודל ושעת השינוי של קובץ הספרייה וה-WAL שלו.
+  /// כיסוי שנפסל בטעינה עצלה מסיר ספרים שאף מהדורה תקינה אחרת אינה מציעה.
+  static void rejectEdition(String path, String edition) {
+    final current = _path;
+    if (current == null ||
+        File(current).absolute.path != File(path).absolute.path) {
+      return;
+    }
+    if (_rejectedEditions.add(edition) && _loaded) _publishEditions();
+  }
+
+  static void _publishEditions() => _publish({
+    for (final MapEntry(:key, :value) in _booksByEdition.entries)
+      if (!_rejectedEditions.contains(key)) ...value,
+  });
+
+  /// גודל ומועדי שינוי הנתונים והמטא־נתונים של הספרייה וה-WAL.
   static Future<String?> _fileStamp(String path) async {
     try {
       final stats = await Future.wait([
         FileStat.stat(path),
         FileStat.stat('$path-wal'),
       ]);
-      return [for (final s in stats) '${s.size}:${s.modified}'].join('|');
+      return [for (final s in stats) '${s.size}:${s.modified}:${s.changed}']
+          .join('|');
     } catch (_) {
       return null;
     }
@@ -84,9 +103,18 @@ class TalmudDafAvailability {
   static Future<void> refreshIfChanged() async {
     final path = _path;
     if (path == null || !_loaded || TalmudDafRepository.libraryWriting) return;
+    final generation = _generation;
     final stamp = await _fileStamp(path);
-    if (stamp == _stamp || path != _path) return;
-    invalidate();
+    if (stamp == _stamp ||
+        path != _path ||
+        generation != _generation ||
+        TalmudDafRepository.libraryWriting) {
+      return;
+    }
+    await TalmudDafRepository.withLibraryReadHold(() async {
+      await waitForReads();
+      invalidate();
+    });
     await ensureLoaded();
   }
 
@@ -100,6 +128,7 @@ class TalmudDafAvailability {
     try {
       path = await databasePath();
     } catch (_) {
+      _booksByEdition = const {};
       _publish(const {});
       return;
     }
@@ -123,10 +152,12 @@ class TalmudDafAvailability {
         TalmudDafRepository.reportInvalidEditions(result.invalidEditions);
         if (generation != _generation || _path != path) return;
         _stamp = stamp;
-        _publish(Set.unmodifiable(result.books));
+        _booksByEdition = result.booksByEdition;
+        _publishEditions();
       } catch (_) {
         if (generation != _generation || _path != path) return;
         _stamp = stamp;
+        _booksByEdition = const {};
         _publish(const {});
       }
     }();
