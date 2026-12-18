@@ -118,7 +118,7 @@ for i in "${!store_ids[@]}"; do
 
   # אסימון האמון החתום של החנות, לסימון "מאומת" במחשב בלי רשת. נשמר רק אם
   # הוא מעיד על הארכיון שהורד; את החתימה מאמתת האפליקציה.
-  trust_token="$(curl -L --silent --fail "$store_base_url/api/plugins/$store_id" | jq -r '.trustToken // empty' 2>/dev/null || true)"
+  trust_token="$(curl -L --silent --fail --connect-timeout 10 --max-time 30 "$store_base_url/api/plugins/$store_id" | jq -r '.trustToken // empty' 2>/dev/null || true)"
   archive_version="$(printf '%s' "$manifest_json" | jq -r '.version')"
   if trust_token_matches "$trust_token" "$manifest_id" "$archive_version" "$(sha256_of "$target")"; then
     printf '%s' "$trust_token" > "$target.otztrust"

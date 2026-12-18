@@ -2108,6 +2108,18 @@ void main() {
           allOf(contains('/api/plugins/'), contains('trustToken')),
           reason: 'אסימון האמון נלקח מעמוד התוסף בחנות',
         );
+        final trustRequest = script
+            .split('\n')
+            .singleWhere(
+              (line) =>
+                  line.contains('trust_token=') ||
+                  line.contains(r'$info = Invoke-RestMethod'),
+            );
+        expect(
+          trustRequest,
+          anyOf(contains('--max-time 30'), contains('-TimeoutSec 30')),
+        );
+
         expect(
           script,
           contains('.otztrust'),
