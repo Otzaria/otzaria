@@ -64,6 +64,8 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
+import 'package:otzaria/widgets/navigation/nav_rail_item.dart';
+import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
@@ -430,6 +432,64 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
+  testWidgets(
+    '"הרחבות" בסרגל הניווט פותח את המשגר על ההרחבות, ו"כלים" מחליף ביניהם',
+    (tester) async {
+      await _pumpMainWindow(
+        tester,
+        Future.value(Library(categories: [])),
+        isLoading: false,
+        size: const Size(1400, 900),
+      );
+      await tester.pumpAndSettle();
+      ToolsLauncherSection? openSection() {
+        final panel = find.byType(ToolsLauncherPanel);
+        if (panel.evaluate().isEmpty) return null;
+        return tester.widget<ToolsLauncherPanel>(panel).section;
+      }
+
+      Finder navItem(String label) => find.descendant(
+        of: find.byType(NavRailItem),
+        matching: find.text(label),
+      );
+
+      // מסך הספרייה שנכשל בטעינה מכסה את הסרגל בבדיקה; הלחיצה דרך הפריט עצמו.
+      void tapNav(String label) => tester
+          .widget<NavRailItem>(
+            find.ancestor(
+              of: navItem(label),
+              matching: find.byType(NavRailItem),
+            ),
+          )
+          .onTap();
+
+      expect(navItem('הרחבות'), findsOneWidget);
+      tapNav('הרחבות');
+      await tester.pumpAndSettle();
+      expect(openSection(), ToolsLauncherSection.extensions);
+
+      tapNav('כלים');
+      await tester.pumpAndSettle();
+      expect(openSection(), ToolsLauncherSection.tools);
+
+      tapNav('כלים');
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(ToolsLauncherPanel).evaluate().isEmpty ||
+            !tester
+                .widget<ContextOverlayPanel>(
+                  find.ancestor(
+                    of: find.byType(ToolsLauncherPanel),
+                    matching: find.byType(ContextOverlayPanel),
+                  ),
+                )
+                .isOpen,
+        isTrue,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('כרטיסייה צפה נשארת לחיצה מעל פאנל הכלים', (tester) async {
     await _pumpMainWindow(
       tester,

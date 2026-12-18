@@ -7,6 +7,10 @@ import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 
+/// המסך שבו המשגר מוצג: "כלים" (מובנים ותוספים מאומתים) או "הרחבות" (שאר
+/// התוספים).
+enum ToolsLauncherSection { tools, extensions }
+
 /// רשומת תצוגה מאוחדת לכלי מובנה או לתוסף.
 class ToolCatalogEntry {
   final String toolId;
@@ -39,10 +43,12 @@ class ToolCatalogEntry {
   bool get isPlugin => plugin != null;
   bool get isDevelopment => plugin?.isDevelopment ?? false;
 
-  /// תוסף שאוצריא אימתה ואישרה מוצג במקטע הכלים, לצד הכלים המובנים.
+  /// תוסף שאוצריא אימתה ואישרה מוצג בכלים; כל תוסף אחר — בהרחבות.
   bool get isVerified => trustMark == PluginTrustMark.verified;
 
-  bool get isInPluginsSection => isPlugin && !isVerified;
+  ToolsLauncherSection get section => isPlugin && !isVerified
+      ? ToolsLauncherSection.extensions
+      : ToolsLauncherSection.tools;
 
   /// [order] דוחק את סדר הקטלוג — משמש כשהמשתמש קבע סדר משלו לכלים המובנים.
   factory ToolCatalogEntry.fromBuiltIn(BuiltInToolMeta meta, {int? order}) =>
@@ -73,23 +79,8 @@ class ToolCatalogEntry {
     );
   }
 
-  /// קבוצת המיון: כלים מובנים, אחריהם תוספים מאומתים, ובסוף שאר התוספים.
-  int get sortGroupPriority => !isPlugin
-      ? 0
-      : isInPluginsSection
-      ? 2
-      : 1;
-}
-
-/// מקבץ במקום את הרשומות לפי מקטע התצוגה, בלי לשנות את הסדר בתוך מקטע.
-List<ToolCatalogEntry> sortToolEntriesBySection(
-  List<ToolCatalogEntry> entries,
-) {
-  insertionSort(
-    entries,
-    compare: (a, b) => a.sortGroupPriority.compareTo(b.sortGroupPriority),
-  );
-  return entries;
+  /// קבוצת המיון: כלים מובנים תמיד לפני תוספים.
+  int get sortGroupPriority => isPlugin ? 1 : 0;
 }
 
 /// ממיין רשומות לפי קבוצה וסדר תוך שמירת סדרן היחסי של רשומות זהות.

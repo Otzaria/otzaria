@@ -68,6 +68,7 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_user_book_keys.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/open_tool_tab.dart';
+import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/shortcuts/keyboard_shortcuts.dart';
@@ -425,6 +426,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   bool _isFindRefOpen = false;
   bool _isReadingSettingsPanelOpen = false;
   bool _isToolsLauncherOpen = false;
+  // המסך האחרון שנפתח במשגר; נשמר גם בסגירה, כדי שאנימציית הסגירה לא תחליף תוכן.
+  ToolsLauncherSection _launcherSection = ToolsLauncherSection.tools;
   bool _openGenesisForTour = false;
   bool _tourStartedAutomaticallyThisLaunch = false;
   OverlayEntry? _tourOverlayEntry;
@@ -457,7 +460,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       IconData icon,
       IconData iconFilled,
       String label,
-      String shortcutKey,
+      String? shortcutKey,
     })
   >
   _navData = [
@@ -497,6 +500,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
       label: 'כלים',
       shortcutKey: 'key-shortcut-open-more',
     ),
+    // גם "הרחבות" פותח את המשגר, עם התוספים שלא אומתו בלבד.
+    (
+      screen: null,
+      icon: FluentIcons.puzzle_piece_24_regular,
+      iconFilled: FluentIcons.puzzle_piece_24_filled,
+      label: 'הרחבות',
+      shortcutKey: null,
+    ),
     (
       screen: Screen.settings,
       icon: FluentIcons.settings_24_regular,
@@ -506,14 +517,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
     ),
   ];
 
-  /// אינדקס "כלים" בתוך `_navData` — הפריט היחיד שאינו מסך. משמש כנקודת הקצה
-  /// התחתונה של ה-"top items" בסרגל/בבר.
+  /// אינדקס "כלים" בתוך `_navData` — הראשון מבין שני הפריטים שאינם מסך.
   static final int _toolsNavIndex = _navData.indexWhere(
     (d) => d.screen == null,
   );
 
+  /// אינדקס "הרחבות", מיד אחרי "כלים". הוא מוצג תמיד.
+  static final int _extensionsNavIndex = _toolsNavIndex + 1;
+
   /// האם לחיצה על פריט הניווט [index] אמורה לסגור את פאנל הכלים. כל פריט הוא
-  /// מסך — פרט ל"כלים" עצמו, שרק מחליף את מצב הפאנל.
+  /// מסך — פרט ל"כלים" ול"הרחבות", שרק מחליפים את מצב הפאנל.
   @visibleForTesting
   static bool shouldCloseToolsLauncherOnNavTap(int index) =>
       index >= 0 && index < _navData.length && _navData[index].screen != null;
@@ -606,7 +619,20 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   /// אינדקס "הגדרות" בפועל בתוך ה-bar destinations, בהתחשב בהסתרת כלים.
   static int _effectiveSettingsNavIndex(bool hideTools) =>
-      hideTools ? _toolsNavIndex : _settingsNavIndex;
+      hideTools ? _settingsNavIndex - 1 : _settingsNavIndex;
+
+  /// אינדקס ב-`_navData` של יעד [barIndex] בסרגל, כש"כלים" מוסתר.
+  static int _navIndexOfBarIndex(int barIndex, {required bool hideTools}) =>
+      hideTools && barIndex >= _toolsNavIndex ? barIndex + 1 : barIndex;
+
+  /// אינדקס היעד של המשגר הפתוח בסרגל, או `null` כשהוא סגור.
+  int? _openLauncherBarIndex({required bool hideTools}) {
+    if (!_isToolsLauncherOpen) return null;
+    if (_launcherSection == ToolsLauncherSection.extensions) {
+      return hideTools ? _extensionsNavIndex - 1 : _extensionsNavIndex;
+    }
+    return hideTools ? null : _toolsNavIndex;
+  }
 
   /// מאחד כלים מובנים מוצמדים לסרגל ותוספים מוצמדים לסרגל לרשימה אחת
   /// לפי הסדר: כלים מובנים תחילה, אחריהם תוספים. כלים מובנים מסוננים
@@ -2175,12 +2201,25 @@ class MainWindowScreenState extends State<MainWindowScreen>
       mounted && context.read<TabsBloc>().hasOpenOrPendingToolTab(pluginId);
 
   void _openToolsLauncher() {
-    if (!mounted || _isToolsLauncherOpen) return;
-    setState(() => _isToolsLauncherOpen = true);
+    if (!mounted) return;
+    if (_isToolsLauncherOpen &&
+        _launcherSection == ToolsLauncherSection.tools) {
+      return;
+    }
+    setState(() {
+      _launcherSection = ToolsLauncherSection.tools;
+      _isToolsLauncherOpen = true;
+    });
   }
 
-  void _toggleToolsLauncher() {
-    setState(() => _isToolsLauncherOpen = !_isToolsLauncherOpen);
+  /// לחיצה על "כלים" או "הרחבות": סוגרת את המשגר אם הוא כבר מציג את
+  /// [section], ואחרת מציגה אותו.
+  void _toggleToolsLauncher(ToolsLauncherSection section) {
+    setState(() {
+      _isToolsLauncherOpen =
+          !_isToolsLauncherOpen || _launcherSection != section;
+      _launcherSection = section;
+    });
   }
 
   void _closeToolsLauncher() {
@@ -2222,8 +2261,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }) {
     NavigationDestination buildNavDataDestination(int i) {
       final item = _navData[i];
-      final shortcut =
-          ShortcutValidator.getShortcutValue(item.shortcutKey) ?? '';
+      final shortcutKey = item.shortcutKey;
+      final shortcut = shortcutKey == null
+          ? ''
+          : ShortcutValidator.getShortcutValue(shortcutKey) ?? '';
       final icon = _navigationIcon(item.icon);
       return NavigationDestination(
         tooltip: '',
@@ -2317,7 +2358,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
     backgroundColor: AppSurfaces.cardDialogBackground(context),
     deferChildBuildOnOpen: true,
     child: ToolsLauncherPanel(
-      key: _windowKeys.tour.toolsLauncherPanel,
+      key: _launcherSection == ToolsLauncherSection.tools
+          ? _windowKeys.tour.toolsLauncherPanel
+          : const ValueKey('extensions-launcher'),
+      section: _launcherSection,
       onClose: _closeToolsLauncher,
       onToolSelected: (entry) {
         _closeToolsLauncher();
@@ -4414,7 +4458,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       case Screen.search:
         return 3;
       case Screen.settings:
-        return 5;
+        return _settingsNavIndex;
     }
   }
 
@@ -4425,9 +4469,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
     if (_isSearchOpen) {
       return 3;
     }
-    // "כלים" אינו מסך; הוא מודגש כל עוד פאנל המשגר פתוח.
+    // "כלים" ו"הרחבות" אינם מסכים; הם מודגשים כל עוד המשגר שלהם פתוח.
     if (_isToolsLauncherOpen) {
-      return _toolsNavIndex;
+      return _launcherSection == ToolsLauncherSection.extensions
+          ? _extensionsNavIndex
+          : _toolsNavIndex;
     }
     return _getSelectedIndex(currentScreen);
   }
@@ -4445,7 +4491,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final effectiveSettingsIdx = _effectiveSettingsNavIndex(hideTools);
     if (_isFindRefOpen) return 1;
     if (_isSearchOpen) return 3;
-    if (_isToolsLauncherOpen && !hideTools) return _toolsNavIndex;
+    final launcherIndex = _openLauncherBarIndex(hideTools: hideTools);
+    if (launcherIndex != null) return launcherIndex;
     switch (currentScreen) {
       case Screen.library:
         return 0;
@@ -4476,7 +4523,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }) async {
     final effectiveSettingsIdx = _effectiveSettingsNavIndex(hideTools);
     if (index < effectiveSettingsIdx) {
-      await _onNavTap(context, index, currentScreen);
+      await _onNavTap(
+        context,
+        _navIndexOfBarIndex(index, hideTools: hideTools),
+        currentScreen,
+      );
       return;
     }
     final pinnedEnd = effectiveSettingsIdx + pinnedItems.length;
@@ -4498,11 +4549,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
     Screen currentScreen,
   ) async {
     final item = _navData[index];
-    // "כלים" אינו מסך אלא טוגל של פאנל; הבדיקה קודמת ל-currentIndex, שלעולם
-    // אינו שווה לאינדקס שלו.
+    // "כלים" ו"הרחבות" אינם מסכים אלא טוגל של המשגר; הבדיקה קודמת
+    // ל-currentIndex, שלעולם אינו שווה לאינדקס שלהם.
     final screen = item.screen;
     if (screen == null) {
-      _toggleToolsLauncher();
+      _toggleToolsLauncher(
+        index == _extensionsNavIndex
+            ? ToolsLauncherSection.extensions
+            : ToolsLauncherSection.tools,
+      );
       return;
     }
     // מעבר מסך סוגר את פאנל הכלים — ה-scrim שלו מכסה רק את אזור התוכן, ולכן
@@ -4562,8 +4617,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
               final activePinnedIndex = isReaderScreen && activeToolId != null
                   ? pinnedItems.indexWhere((it) => it.toolId == activeToolId)
                   : -1;
-              // "כלים" מודגש כל עוד פאנל המשגר פתוח
-              final isToolsSelected = !hideTools && _isToolsLauncherOpen;
+              // "כלים" או "הרחבות" מודגש כל עוד המשגר שלו פתוח
+              final isToolsSelected =
+                  !hideTools &&
+                  _isToolsLauncherOpen &&
+                  _launcherSection == ToolsLauncherSection.tools;
+              final isExtensionsSelected =
+                  _isToolsLauncherOpen &&
+                  _launcherSection == ToolsLauncherSection.extensions;
               final topItems = <Widget>[
                 for (int i = 0; i < _toolsNavIndex; i++)
                   _buildNavRailItem(
@@ -4580,6 +4641,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
                     selectedOverride: isToolsSelected,
                     compact: isCompactRail,
                   ),
+                _buildNavRailItem(
+                  context,
+                  _extensionsNavIndex,
+                  state.currentScreen,
+                  selectedOverride: isExtensionsSelected,
+                  compact: isCompactRail,
+                ),
                 for (int i = 0; i < pinnedItems.length; i++)
                   _buildPinnedItemNavRailItem(
                     context,
@@ -4673,7 +4741,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final item = _navData[index];
     final isSelected =
         selectedOverride ?? (_getActiveNavigationIndex(currentScreen) == index);
-    final shortcut = ShortcutValidator.getShortcutValue(item.shortcutKey) ?? '';
+    final shortcutKey = item.shortcutKey;
+    final shortcut = shortcutKey == null
+        ? ''
+        : ShortcutValidator.getShortcutValue(shortcutKey) ?? '';
     // פעולה שהמשתמש ביטל את הקיצור שלה — בלי tooltip ריק.
     final tooltip = shortcut.isEmpty
         ? null

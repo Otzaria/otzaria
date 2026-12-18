@@ -6,13 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
-import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
-import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/view/plugin_group_dialog.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -28,6 +27,7 @@ import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
 import '../test_helpers/stub_settings_bloc.dart';
+import '../plugins/services/plugin_trust_token_test_support.dart';
 
 InstalledPlugin _plugin(
   String id,
@@ -74,11 +74,6 @@ PluginGroup _group(String id, List<String> ids, {String name = 'כתיבה'}) =>
 ToolCatalogEntry _entry(String id) =>
     ToolCatalogEntry.fromPlugin(_plugin(id, id));
 
-ToolCatalogEntry _verified(String id) => ToolCatalogEntry.fromPlugin(
-  _plugin(id, id),
-  trustMark: PluginTrustMark.verified,
-);
-
 class _PluginBloc extends Bloc<PluginSystemEvent, PluginSystemState>
     implements PluginSystemBloc {
   _PluginBloc(super.initialState) {
@@ -110,74 +105,6 @@ class _TabsBloc extends Cubit<TabsState> implements TabsBloc {
 }
 
 void main() {
-  group('verified plugins in folders', () {
-    const builtIn = ToolCatalogEntry(
-      toolId: 'builtin.test',
-      label: 'מובנה',
-      order: 1,
-    );
-
-    test('a folder whose members are all verified sits with the tools', () {
-      final grouped = collapsePluginGroups(
-        [builtIn, _verified('v1'), _verified('v2'), _entry('p')],
-        [
-          _group('trusted', ['v1', 'v2']),
-        ],
-      );
-      expect(grouped.map((entry) => entry.toolId), [
-        'builtin.test',
-        'plugin-group:trusted',
-        'p',
-      ]);
-      expect(
-        groupToolEntries(grouped).map(
-          (group) => group.entries.map((entry) => entry.toolId).toList(),
-        ),
-        [
-          ['builtin.test', 'plugin-group:trusted'],
-          ['p'],
-        ],
-      );
-    });
-
-    test('a mixed folder stays in the plugins section, after the verified', () {
-      final grouped = collapsePluginGroups(
-        [builtIn, _verified('v1'), _verified('v2'), _entry('p')],
-        [
-          _group('mixed', ['v1', 'p']),
-        ],
-      );
-      expect(grouped.map((entry) => entry.toolId), [
-        'builtin.test',
-        'v2',
-        'plugin-group:mixed',
-      ]);
-      final folder = grouped.last as PluginGroupCatalogEntry;
-      expect(folder.isVerified, isFalse);
-      expect(folder.isInPluginsSection, isTrue);
-      expect(groupToolEntries(grouped).map((group) => group.label), [
-        kBuiltInToolsGroupLabel,
-        kPluginsGroupLabel,
-      ]);
-      expect(canReorderBetween(grouped[1], folder), isFalse);
-    });
-
-    test('an empty plugin folder stays in the plugins section', () {
-      final grouped = collapsePluginGroups(
-        [builtIn, _verified('v1')],
-        [
-          _group('empty', const []),
-        ],
-      );
-      expect(grouped.map((entry) => entry.toolId), [
-        'builtin.test',
-        'v1',
-        'plugin-group:empty',
-      ]);
-      expect(grouped.last.isInPluginsSection, isTrue);
-    });
-  });
-
   group('launcher projection', () {
     test(
       'collapses members at the first visible member without duplication',
@@ -423,9 +350,6 @@ void main() {
       ThemeData? theme,
       Set<String> visibleBuiltIns = const {},
     }) async {
-      // גבוה מספיק כדי שקוביות התוספים, מתחת להבהרה, ייבנו בלי גלילה.
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
       pluginBloc = _PluginBloc(
         state ??
             PluginSystemLoaded(plugins, groups: [folder], groupsLoaded: true),
@@ -452,11 +376,11 @@ void main() {
         MultiBlocProvider(
           providers: [
             BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
-            BlocProvider<PluginUpdatesCubit>(
-              create: (_) => PluginUpdatesCubit(),
-            ),
             BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            BlocProvider<PluginUpdatesCubit>(
+              create: (_) => allVerifiedUpdatesCubit(),
+            ),
           ],
           child: MaterialApp(
             theme: theme,
@@ -472,7 +396,7 @@ void main() {
             home: Scaffold(
               body: SizedBox(
                 width: width,
-                height: 950,
+                height: 600,
                 child: ToolsLauncherPanel(
                   showDevTools: false,
                   onToolSelected: opened.add,
