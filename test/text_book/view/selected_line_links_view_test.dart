@@ -1611,15 +1611,13 @@ void main() {
     });
 
     test('קישור חופף מופיע גם בצ׳יפ הדור וגם בצ׳יפ "על הספר"', () {
+      // קישור יחיד: שני הצ׳יפים מגיעים ממנו בלבד.
       final keys = buildLinkChipKeys(
-        [
-          _link(title: 'רש"י על בבא בתרא', type: 'REFERENCE'),
-          _link(title: 'ראשונים א', type: 'REFERENCE'),
-        ],
+        [_link(title: 'רש"י על בבא בתרא', type: 'REFERENCE')],
         openBookTitle: 'בבא בתרא',
       );
 
-      expect(keys, containsAll(['ERA:RISHONIM', LinkTypes.onBookKey]));
+      expect(keys, [LinkTypes.onBookKey, 'ERA:RISHONIM']);
     });
 
     test('הצ׳יפ אחרון שבסוגים הייעודיים ולפני צ׳יפי הדורות', () {
