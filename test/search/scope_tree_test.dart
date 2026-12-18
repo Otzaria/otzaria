@@ -502,6 +502,62 @@ void main() {
     });
   });
 
+  group('ScopeTree — ספר מוביל לפני תתי-התיקיות (#6232)', () {
+    const commentaryPath = '/חובות הלבבות/מפרשים';
+    Library shelfLibrary({bool leads = true}) => _lib([
+      _mkCat(
+        'חובות הלבבות',
+        children: [
+          _mkCat(
+            'מפרשים',
+            books: [
+              TextBook(id: 1, title: 'מרפא לנפש', categoryPath: commentaryPath),
+              TextBook(id: 2, title: 'פתח השער', categoryPath: commentaryPath),
+            ],
+          ),
+        ],
+        books: [
+          TextBook(title: 'ספר אחר', order: 1),
+          TextBook(title: 'חובות הלבבות', order: 2, leadsShelf: leads),
+        ],
+      ),
+    ]);
+
+    List<String> childTitles(ScopeTree tree) =>
+        tree.rootNodes.single.children.map((n) => n.title).toList();
+
+    test('בנייה סינכרונית ואסינכרונית: המוביל, התיקיות, שאר הספרים', () async {
+      const expected = ['חובות הלבבות', 'מפרשים', 'ספר אחר'];
+      expect(childTitles(ScopeTree.fromLibrary(shelfLibrary())), expected);
+      expect(
+        childTitles(
+          await ScopeTree.fromLibraryAsync(shelfLibrary(), batchSize: 1),
+        ),
+        expected,
+      );
+    });
+
+    test('בלי ספר מוביל: תיקיות ואז ספרים, כמו קודם', () {
+      expect(childTitles(ScopeTree.fromLibrary(shelfLibrary(leads: false))), [
+        'מפרשים',
+        'ספר אחר',
+        'חובות הלבבות',
+      ]);
+    });
+
+    for (final leads in [false, true]) {
+      test('בחירת כל המפרשים מתאחדת לתיקייה (מוביל: $leads)', () {
+        final tree = ScopeTree.fromLibrary(shelfLibrary(leads: leads));
+        final commentary = tree.nodesByFacet[commentaryPath]!;
+        var selection = <String>{};
+        for (final book in commentary.children) {
+          selection = tree.selectFacet(book.facet, selection);
+        }
+        expect(selection, {commentaryPath});
+      });
+    }
+  });
+
   group('ScopeTree — ניווט אקורדיון וקיפול ילד-יחיד', () {
     late ScopeTree t;
     late String bookAFacet;

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/library_browser.dart';
@@ -241,6 +242,93 @@ void main() {
           .toList();
       expect(bookRows, hasLength(2));
       expect(bookRows[0].parentPath, isNot(bookRows[1].parentPath));
+    });
+  });
+
+  group('ספר מוביל לפני תתי-התיקיות של המדף (#6232)', () {
+    Category shelf({int extraBooks = 1}) => _category(
+      'חובות הלבבות',
+      subCategories: [
+        _category('קדומים', order: 1, books: [_book('ספר קדום')]),
+        _category('מפרשים', order: 2, books: [_book('מרפא לנפש')]),
+      ],
+      books: [
+        for (var i = 0; i < extraBooks; i++)
+          TextBook(id: 100 + i, title: 'ספר $i', order: i),
+        TextBook(
+          id: 10,
+          title: 'חובות הלבבות',
+          order: extraBooks,
+          leadsShelf: true,
+        ),
+      ],
+    );
+
+    String label(FlatLibraryRow row) =>
+        row.category?.title ?? row.book?.title ?? 'הצג עוד';
+
+    for (final order in BookSortOrder.values) {
+      test('בכל סדר מיון (${order.name}): המוביל, התיקיות, שאר הספרים', () {
+        final rows = buildFlatLibraryRows(
+          category: shelf(),
+          expandedPaths: const {},
+          bookSortOrder: order,
+        );
+        expect(rows.map(label), [
+          'חובות הלבבות',
+          'קדומים',
+          'מפרשים',
+          'ספר 0',
+        ]);
+        expect(rows.first.kind, FlatLibraryRowKind.rootBook);
+      });
+    }
+
+    test('בתיקייה פתוחה המוביל שלה לפני תתי-התיקיות שלה', () {
+      final inner = shelf();
+      final root = _library([
+        _category('מחשבה', subCategories: [inner]),
+      ]);
+      final rows = _rows(
+        root,
+        expanded: {root.subCategories.single.path, inner.path},
+      );
+      expect(rows.map(label), [
+        'מחשבה',
+        'חובות הלבבות',
+        'חובות הלבבות',
+        'קדומים',
+        'מפרשים',
+        'ספר 0',
+      ]);
+      expect(rows[1].kind, FlatLibraryRowKind.categoryHeader);
+      expect(rows[2].book?.title, 'חובות הלבבות');
+      expect(rows[2].level, 2);
+    });
+
+    test('המוביל נספר במכסת 500, ו"הצג עוד" מכיל הכול בסדר התצוגה', () {
+      final rows = buildFlatLibraryRows(
+        category: shelf(extraBooks: 500),
+        expandedPaths: const {},
+      );
+      final bookRows = rows.where((r) => r.book != null).toList();
+      expect(bookRows, hasLength(500));
+      expect(bookRows.first.book!.title, 'חובות הלבבות');
+      expect(bookRows.last.book!.title, 'ספר 498');
+      expect(rows.last.kind, FlatLibraryRowKind.showMore);
+      expect(rows.last.showMoreBooks, hasLength(501));
+      expect(rows.last.showMoreBooks!.first.title, 'חובות הלבבות');
+    });
+
+    test('בלי ספר מוביל (מסד בלי leadsShelf) הסדר הוא תיקיות ואז ספרים', () {
+      final root = _category(
+        'חובות הלבבות',
+        subCategories: [
+          _category('מפרשים', books: [_book('מרפא לנפש')]),
+        ],
+        books: [_book('חובות הלבבות')],
+      );
+      expect(_rows(root).map(label), ['מפרשים', 'חובות הלבבות']);
     });
   });
 }

@@ -488,6 +488,170 @@ void main() {
     await tester.pumpAndSettle();
     expect(_focusedListRow(books), 'ספר 2');
   });
+
+  group('ספר מוביל לפני תתי-התיקיות של המדף (#6232)', () {
+    Category shelf({String title = 'חובות הלבבות', bool leads = true}) {
+      Category folder(String title, int order, List<Book> books) => Category(
+        title: title,
+        description: '',
+        shortDescription: '',
+        order: order,
+        subCategories: [],
+        books: books,
+        parent: null,
+      );
+      final category = Category(
+        title: title,
+        description: '',
+        shortDescription: '',
+        order: 1,
+        subCategories: [
+          folder('קדומים', 1, [
+            TextBook(id: 20, title: 'ספר קדום', author: ''),
+          ]),
+          folder('מפרשים', 2, [
+            TextBook(id: 31, title: 'מרפא לנפש', author: ''),
+          ]),
+        ],
+        books: [
+          TextBook(id: 11, title: 'ספר אחר', author: 'אחר', order: 1),
+          TextBook(
+            id: 10,
+            title: 'הספר המוביל',
+            author: 'מוביל',
+            order: 2,
+            leadsShelf: leads,
+          ),
+        ],
+        parent: null,
+      );
+      for (final sub in category.subCategories) {
+        sub.parent = category;
+      }
+      return category;
+    }
+
+    const expected = [
+      'book:הספר המוביל',
+      'category:קדומים',
+      'category:מפרשים',
+      'book:ספר אחר',
+    ];
+
+    Future<List<String?>> tabThrough(
+      WidgetTester tester,
+      FocusRepository focusRepository,
+      int count,
+    ) async {
+      focusRepository.librarySearchFocusNode.requestFocus();
+      await tester.pump();
+      final seen = <String?>[];
+      for (var i = 0; i < count; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        seen.add(_focusedLibraryItem());
+      }
+      return seen;
+    }
+
+    testWidgets('רשת: סדר הכרטיסים, Tab ו-Shift+Tab', (tester) async {
+      final library = Library(categories: []);
+      final focusRepository = FocusRepository()
+        ..librarySearchController.clear()
+        ..librarySearchFocusNode.unfocus();
+      await _pumpBrowser(
+        tester,
+        LibraryState(library: library, currentCategory: shelf()),
+        focusRepository: focusRepository,
+      );
+
+      expect(
+        await tabThrough(tester, focusRepository, expected.length),
+        expected,
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect(_focusedLibraryItem(), expected[2]);
+    });
+
+    testWidgets('רשת בלי ספר מוביל: תיקיות ואז ספרים, כמו קודם', (
+      tester,
+    ) async {
+      final library = Library(categories: []);
+      final focusRepository = FocusRepository()
+        ..librarySearchController.clear()
+        ..librarySearchFocusNode.unfocus();
+      await _pumpBrowser(
+        tester,
+        LibraryState(library: library, currentCategory: shelf(leads: false)),
+        focusRepository: focusRepository,
+      );
+
+      expect(await tabThrough(tester, focusRepository, 4), [
+        'category:קדומים',
+        'category:מפרשים',
+        'book:ספר אחר',
+        'book:הספר המוביל',
+      ]);
+    });
+
+    testWidgets('רשימה: העץ המקונן באותו סדר', (tester) async {
+      final library = Library(categories: []);
+      await _pumpBrowser(
+        tester,
+        LibraryState(library: library, currentCategory: shelf()),
+        settingsState: SettingsState.initial().copyWith(
+          libraryViewMode: 'list',
+        ),
+      );
+
+      double top(String text) => tester.getTopLeft(find.text(text).last).dy;
+      final titles = [for (final e in expected) e.split(':').last];
+      final tops = [for (final t in titles) top(t)];
+      expect([...tops]..sort(), tops, reason: 'מלמעלה למטה: $titles');
+    });
+
+    for (final leads in [true, false]) {
+      testWidgets('חלון קטן: פס תיקיות נמוך רק בלי ספר מוביל (leads=$leads)', (
+        tester,
+      ) async {
+        final library = Library(categories: []);
+        await _pumpBrowser(
+          tester,
+          LibraryState(
+            library: library,
+            currentCategory: shelf(leads: leads),
+          ),
+        );
+        tester.view.physicalSize = const Size(400, 800);
+        await tester.pump();
+        tester.takeException();
+        final grid = tester.widget<MyGridView>(find.byType(MyGridView));
+        expect(grid.leadingCategoryCount, leads ? 0 : 2);
+      });
+    }
+
+    testWidgets('יעד הסיור: הספר המוביל, הראשון בסדר התצוגה', (tester) async {
+      final library = Library(categories: []);
+      final category = shelf(title: 'תורה')..parent = library;
+      library.subCategories.add(category);
+      await _pumpBrowser(
+        tester,
+        LibraryState(library: library, currentCategory: category),
+      );
+
+      final dynamic browser = tester.state(find.byType(LibraryBrowser));
+      browser.prepareTourBookPreview();
+      await tester.pump();
+      final target = find.ancestor(
+        of: find.text('מוביל'),
+        matching: find.byType(BookGridItem),
+      );
+      expect(browser.tourBookCardRect(), tester.getRect(target));
+    });
+  });
 }
 
 String? _focusedListRow(List<Book> books) {
