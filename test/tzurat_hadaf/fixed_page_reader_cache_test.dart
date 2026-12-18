@@ -5,6 +5,7 @@ import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:otzaria/tzurat_hadaf/repository/integrated_page_reader.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
 
@@ -20,6 +21,10 @@ void main() {
     categoryPath: 'מקור כללי',
   );
 
+  setUpAll(() {
+    // ה-worker של הקורא רץ ב-isolate משלו, ושם אין את ההחלפה של LineContentCodec.
+    IntegratedPageReader.debugZstdLibraryPath = zstdLibraryPathForTests();
+  });
   setUp(() {
     fixture = IntegratedPageFixture();
     DafOutputPolicy.debugResolve = (_) async => BookProtection.none;

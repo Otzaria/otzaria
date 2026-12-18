@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:ffi';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:otzaria/migration/database/line_content_codec.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
@@ -28,6 +31,11 @@ class IntegratedPageReader {
   bool _closing = false;
 
   bool get isClosed => _closing;
+
+  /// libzstd ל-worker בבדיקות: החלפת [LineContentCodec.openLibrary] אינה עוברת
+  /// ל-isolate חדש, וה-worker היה מחפש את הספרייה של האפליקציה.
+  @visibleForTesting
+  static String? debugZstdLibraryPath;
 
   static Future<IntegratedPageReader> spawn(String path) async {
     final ready = Completer<SendPort>();
@@ -59,7 +67,7 @@ class IntegratedPageReader {
     try {
       await Isolate.spawn(
         _main,
-        (port.sendPort, path),
+        (port.sendPort, path, debugZstdLibraryPath),
         onExit: port.sendPort,
         onError: port.sendPort,
         errorsAreFatal: true,
@@ -166,8 +174,12 @@ class _Font extends _Request {
   final String editionId, name, sha256;
 }
 
-void _main((SendPort, String) args) {
-  final (reply, path) = args;
+void _main((SendPort, String, String?) args) {
+  final (reply, path, zstd) = args;
+  if (zstd != null) {
+    // ignore: invalid_use_of_visible_for_testing_member
+    LineContentCodec.openLibrary = () => DynamicLibrary.open(zstd);
+  }
   final IntegratedConnection db;
   try {
     db = IntegratedConnection.open(path, persistent: true);
