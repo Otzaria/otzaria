@@ -1259,5 +1259,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(log.moves, 0);
     });
+
+    testWidgets('ברצועה צפופה כל מקום נגיש בגרירה רציפה (issue #7690)', (
+      tester,
+    ) async {
+      // הכרטיסיות שאינן נבחרות מתכווצות בלי רוחב מזערי. הסף אינו גדול
+      // ממחצית הכרטיסיה הצרה, אחרת המקום שאחרי השכנה הבאה אינו נגיש.
+      final log = _StripLog();
+      final tabs = [for (var i = 0; i < 10; i++) _StubTab('$i')];
+      await tester.pumpWidget(
+        host(
+          log: log,
+          tabs: tabs,
+          textDirection: TextDirection.ltr,
+          tabWidths: [60, for (var i = 1; i < 10; i++) 7],
+        ),
+      );
+      final strip = tester.getRect(find.byKey(stripKey));
+      Offset at(double flow) => Offset(strip.left + flow, strip.center.dy);
+
+      final mouse = await tester.startGesture(
+        at(20),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      // אמצעי השכנות: 63.5, 70.5, 77.5. ב-74 המקום הוא אחרי השנייה.
+      for (var flow = 21.0; flow <= 74; flow++) {
+        await mouse.moveTo(at(flow));
+        await tester.pump();
+      }
+      await mouse.up();
+      await tester.pumpAndSettle();
+
+      expect(log.moves, 1);
+      expect(log.newIndex, 2);
+    });
   });
 }
