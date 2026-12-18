@@ -102,11 +102,6 @@ void main() {
   }
 
   group('תפריט הקשר של מפרש — ללא TextBookBloc (חלונית PDF)', () {
-    testWidgets('נבנה בהצלחה גם כשאין TextBookBloc בעץ', (tester) async {
-      final entries = await buildMenu(tester, withTextBookBloc: false);
-      expect(entries, isNotEmpty);
-    });
-
     testWidgets('"דווח על שגיאה" ← "על טעות בספר" קיים בתפריט', (tester) async {
       final entries = await buildMenu(tester, withTextBookBloc: false);
       final report = entries.singleWhere((e) => e.label == 'דווח על שגיאה');
