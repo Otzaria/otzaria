@@ -203,5 +203,20 @@ void main() {
     await settle();
     expect(selected(), before, reason: 'בחזרה לטאב המקורי');
     expect(owner.hasFocus, isTrue);
+
+    // איתור שנפתח ונסגר במסך הספרייה לא צורך את הבחירה שנשמרה במעבר אליו
+    // (#6946): בחזרה לעיון היא עדיין שם.
+    await tester.tap(navButton('ספרייה'));
+    await settle();
+    await tester.tap(navButton('איתור'));
+    await settle();
+    expect(find.byType(FindRefDialog), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle();
+    expect(find.byType(FindRefDialog), findsNothing);
+    await tester.tap(navButton('עיון'));
+    await settle();
+    expect(selected(), before, reason: 'אחרי איתור ממסך הספרייה');
+    expect(owner.hasFocus, isTrue);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
