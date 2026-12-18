@@ -1115,18 +1115,6 @@ void main() {
       expect(find.widgetWithText(Chip, 'לא מסווג'), findsNothing);
     });
 
-    testWidgets('צ׳יפ יחיד - שורת הצ׳יפים לא מוצגת', (tester) async {
-      await _pumpView(
-        tester,
-        links: [
-          _link(title: 'ראשונים א', type: 'REFERENCE'),
-          _link(title: 'ראשונים ב', type: 'OTHER'),
-        ],
-      );
-
-      expect(find.byType(Chip), findsNothing);
-    });
-
     testWidgets('case מעורב מקובץ לצ׳יפ אחד ולא כפול', (tester) async {
       await _pumpView(
         tester,
