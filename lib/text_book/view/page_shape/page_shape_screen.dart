@@ -149,6 +149,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   String? _rightCommentator;
   String? _bottomCommentator;
   String? _bottomRightCommentator;
+
+  /// טורים שמוצגת בהם ברירת המחדל של הספר במקום מפרש שאין לו קישורים לספר
+  /// (#7699): טור → המפרש השמור, שנכתב בחזרה בכל שמירה עד שהטור מוחלף.
+  Map<String, String> _replacedCommentators = const {};
   bool _isLoadingConfig = true;
   int _loadConfigurationGeneration = 0;
   int _appliedConfigurationGeneration = 0;
@@ -468,6 +472,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       _rightCommentator = commentators['right'];
       _bottomCommentator = commentators['bottom'];
       _bottomRightCommentator = commentators['bottomRight'];
+      _replacedCommentators = const {};
       _columnVisibility = visibility;
       _appliedConfigurationGeneration = generation;
       _isLoadingConfig = false;
@@ -519,10 +524,15 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       state.book.title,
       hiddenTitles,
     );
+    final stored = {
+      ..._replacedCommentators,
+      for (final column in columns) column: current[column]!,
+    };
     for (final column in columns) {
       current[column] = replacements[column];
     }
     setState(() {
+      _replacedCommentators = stored;
       _leftCommentator = current['left'];
       _rightCommentator = current['right'];
       _bottomCommentator = current['bottom'];
@@ -823,6 +833,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     }
 
     setState(() {
+      _replacedCommentators = Map.of(_replacedCommentators)..remove('right');
       _rightCommentator = encodePageShapeCommentatorsSelection(
         commentators,
         forceMultipleMode: true,
@@ -926,11 +937,12 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   /// העבודה, הספר או הקטגוריה. מחזיר את היעד שנבחר.
   Future<({bool tab, String? workspaceId, String? category})>
   _saveCommentatorConfiguration(TextBookLoaded state, {String? right}) async {
+    final stored = _replacedCommentators;
     final config = {
-      'left': _leftCommentator,
-      'right': right ?? _rightCommentator,
-      'bottom': _bottomCommentator,
-      'bottomRight': _bottomRightCommentator,
+      'left': stored['left'] ?? _leftCommentator,
+      'right': right ?? stored['right'] ?? _rightCommentator,
+      'bottom': stored['bottom'] ?? _bottomCommentator,
+      'bottomRight': stored['bottomRight'] ?? _bottomRightCommentator,
     };
     final layout = PageShapeTabLayout(
       commentators: config,
@@ -974,6 +986,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     if (state is! TextBookLoaded) return;
 
     setState(() {
+      _replacedCommentators = Map.of(_replacedCommentators)..remove(column);
       switch (column) {
         case 'left':
           _leftCommentator = replacement;
@@ -1509,6 +1522,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       currentRight: _rightCommentator,
       currentBottom: _bottomCommentator,
       currentBottomRight: _bottomRightCommentator,
+      replacedCommentators: _replacedCommentators,
       currentWorkspaceId: _activeWorkspaceId,
       configurationGeneration: _appliedConfigurationGeneration,
       applyTextMaxWidth: _applyTextMaxWidth,

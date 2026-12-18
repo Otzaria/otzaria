@@ -53,6 +53,10 @@ class PageShapeSettingsPanel extends StatefulWidget {
   final String? currentRight;
   final String? currentBottom;
   final String? currentBottomRight;
+
+  /// טור שמוצגת בו ברירת המחדל במקום מפרש בלי קישורים לספר → המפרש השמור,
+  /// שנשמר בחזרה כל עוד הטור לא שונה כאן (#7699).
+  final Map<String, String> replacedCommentators;
   final String? currentWorkspaceId;
   final int configurationGeneration;
   final bool? applyTextMaxWidth;
@@ -80,6 +84,7 @@ class PageShapeSettingsPanel extends StatefulWidget {
     this.currentRight,
     this.currentBottom,
     this.currentBottomRight,
+    this.replacedCommentators = const {},
     this.currentWorkspaceId,
     this.configurationGeneration = 0,
     this.applyTextMaxWidth,
@@ -271,11 +276,21 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
   }
 
   Future<void> _writeCommentatorSettings() async {
+    String? stored(String column, String? value, String? shown) =>
+        value == shown ? widget.replacedCommentators[column] ?? value : value;
     final config = {
-      'left': _leftCommentator,
-      'right': _rightCommentatorSelection,
-      'bottom': _bottomCommentator,
-      'bottomRight': _bottomRightCommentator,
+      'left': stored('left', _leftCommentator, widget.currentLeft),
+      'right': stored(
+        'right',
+        _rightCommentatorSelection,
+        widget.currentRight,
+      ),
+      'bottom': stored('bottom', _bottomCommentator, widget.currentBottom),
+      'bottomRight': stored(
+        'bottomRight',
+        _bottomRightCommentator,
+        widget.currentBottomRight,
+      ),
     };
 
     if (_commentatorSaveScope == CommentatorSaveScope.tab &&
