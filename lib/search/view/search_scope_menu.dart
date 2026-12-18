@@ -730,6 +730,31 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
 
   final ScrollController _scrollController = ScrollController();
 
+  /// כמה הרשימה צרה מהתפריט בכל צד (רצועת פס הגלילה, כשיש מה לגלול).
+  /// שורת השמירה שמתחתיה מקבלת אותו ריווח, כדי שתתיישר לשורות שמעליה.
+  EdgeInsetsDirectional _listInset = EdgeInsetsDirectional.zero;
+
+  bool _onListMetrics(ScrollMetricsNotification notification) {
+    if (notification.depth != 0) return false;
+    final panel = context.findRenderObject();
+    final viewport = notification.context.findRenderObject();
+    if (panel is! RenderBox || viewport is! RenderBox) return false;
+    final panelLeft = panel.localToGlobal(Offset.zero).dx;
+    final viewportLeft = viewport.localToGlobal(Offset.zero).dx;
+    final left = math.max(0.0, viewportLeft - panelLeft);
+    final right = math.max(
+      0.0,
+      panelLeft + panel.size.width - viewportLeft - viewport.size.width,
+    );
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final inset = EdgeInsetsDirectional.only(
+      start: rtl ? right : left,
+      end: rtl ? left : right,
+    );
+    if (inset != _listInset) setState(() => _listInset = inset);
+    return false;
+  }
+
   late Set<String> _selection;
   Set<String>? _cachedCategoryPart;
   Set<String>? _cachedCategoryAncestors;
@@ -1271,6 +1296,8 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     }
 
     final showBreadcrumb = !_hasActiveSearch && _view != _View.root;
+    final showsList =
+        !waitingForTree && !waitingForBaseBooks && items.isNotEmpty;
 
     return Listener(
       onPointerDown: _onPointer,
@@ -1284,17 +1311,28 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
                 ? const Center(child: CircularProgressIndicator())
                 : items.isEmpty
                 ? _buildEmpty(context)
-                : SuperListView.builder(
-                    controller: _scrollController,
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    itemCount: items.length,
-                    itemBuilder: (context, index) =>
-                        _buildRow(context, items[index], index),
+                : NotificationListener<ScrollMetricsNotification>(
+                    onNotification: _onListMetrics,
+                    child: SuperListView.builder(
+                      controller: _scrollController,
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      itemCount: items.length,
+                      itemBuilder: (context, index) =>
+                          _buildRow(context, items[index], index),
+                    ),
                   ),
           ),
           const Divider(height: 1),
-          _buildRow(context, _saveItem(), _saveRowIndex, isFooter: true),
+          Padding(
+            padding: showsList ? _listInset : EdgeInsetsDirectional.zero,
+            child: _buildRow(
+              context,
+              _saveItem(),
+              _saveRowIndex,
+              isFooter: true,
+            ),
+          ),
         ],
       ),
     );
@@ -1413,6 +1451,11 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
         : isFolder
         ? colorScheme.primary
         : colorScheme.onSurfaceVariant;
+    final icon = item.icon == null
+        ? null
+        : item.useRtlIcon
+        ? RtlIcon(item.icon!, size: AppTokens.iconSM, color: iconColor)
+        : Icon(item.icon, size: AppTokens.iconSM, color: iconColor);
 
     void onRowTap() {
       if (item.isDrill) {
@@ -1466,17 +1509,13 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
                   },
                 ),
               )
+            else if (isFooter)
+              SizedBox(width: 28, child: Center(child: icon))
             else
               const SizedBox(width: 28),
             const SizedBox(width: 2),
-            if (item.icon != null) ...[
-              item.useRtlIcon
-                  ? RtlIcon(
-                      item.icon!,
-                      size: AppTokens.iconSM,
-                      color: iconColor,
-                    )
-                  : Icon(item.icon, size: AppTokens.iconSM, color: iconColor),
+            if (icon != null) ...[
+              isFooter ? const SizedBox(width: AppTokens.iconSM) : icon,
               const SizedBox(width: 8),
             ],
             Expanded(
