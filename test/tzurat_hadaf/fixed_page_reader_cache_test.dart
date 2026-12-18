@@ -142,8 +142,23 @@ void main() {
     () async {
       final repository = await TalmudDafRepository.acquire(fixture.path);
       addTearDown(repository.release);
-      await TalmudDafRepository.closeAllReaders();
+      final changes = TalmudDafRepository.libraryChanges.value;
+      // כמו SqliteDataProvider.dispose: סגירה בהשהיה, ותצוגות פתוחות נבנות מחדש.
+      await TalmudDafRepository.withLibraryReadHold(
+        TalmudDafRepository.closeAllReaders,
+      );
       expect(repository.isClosed, isTrue);
+      expect(TalmudDafRepository.libraryChanges.value, greaterThan(changes));
+      final fresh = await TalmudDafRepository.acquire(fixture.path);
+      addTearDown(fresh.release);
+      expect(identical(fresh, repository), isFalse);
+      final ref = fresh.pages(fresh.tracts.first.name).first;
+      expect((await fresh.load(ref)).page, ref.page);
+      // בלי קוראים פתוחים אין מה לבנות מחדש.
+      await fresh.release();
+      final idle = TalmudDafRepository.libraryChanges.value;
+      await TalmudDafRepository.closeAllReaders();
+      expect(TalmudDafRepository.libraryChanges.value, idle);
     },
   );
 

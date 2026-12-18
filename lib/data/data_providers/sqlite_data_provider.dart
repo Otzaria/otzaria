@@ -207,12 +207,13 @@ class SqliteDataProvider {
   /// [forAppExit] לא ממתין ל-worker עסוק: התהליך מסתיים ממילא.
   Future<void> dispose({bool forAppExit = false}) async {
     if (forAppExit) _canReopenAfterClose = false;
-    // קוראי צורת הדף מחזיקים את הקובץ; מחיקה או החלפה אחרי dispose דורשת שייסגרו.
-    if (!forAppExit) {
-      await TalmudDafAvailability.waitForReads();
+    if (forAppExit) return _dispose(waitForWorker: false);
+    // קוראי צורת הדף מחזיקים את הקובץ: נסגרים בהשהיה, ותצוגות פתוחות נבנות מחדש.
+    await TalmudDafAvailability.waitForReads();
+    await TalmudDafRepository.withLibraryReadHold(() async {
       await TalmudDafRepository.closeAllReaders();
-    }
-    return _dispose(waitForWorker: !forAppExit);
+      await _dispose(waitForWorker: true);
+    });
   }
 
   Future<void> _dispose({required bool waitForWorker}) async {

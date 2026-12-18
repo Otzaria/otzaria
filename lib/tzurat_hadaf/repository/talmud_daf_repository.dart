@@ -28,11 +28,11 @@ class TalmudDafMissingDataException implements Exception {
   String toString() => 'TalmudDafMissingDataException: $path';
 }
 
-/// הספרייה מתעדכנת עכשיו; הנתונים יחזרו בסיום העדכון.
 /// ההודעה שצורת הדף מציגה בזמן עדכון הספרייה.
 const kFixedPageLibraryUpdating =
     'הספרייה מתעדכנת. צורת הדף תחזור בסיום העדכון.';
 
+/// הספרייה מתעדכנת עכשיו; הנתונים יחזרו בסיום העדכון.
 class TalmudDafLibraryUpdatingException extends TalmudDafMissingDataException {
   const TalmudDafLibraryUpdatingException(super.path);
 
@@ -560,11 +560,13 @@ class TalmudDafRepository
     }
   }
 
-  static Future<void> _retireIntegratedReaders() async {
+  static Future<int> _retireIntegratedReaders() async {
+    var closed = 0;
     for (final entry in _open.entries.toList()) {
       try {
         final repository = await entry.value;
         if (identical(_open[entry.key], entry.value)) _open.remove(entry.key);
+        if (!repository._closed) closed++;
         await repository.close();
       } catch (_) {
         if (identical(_open[entry.key], entry.value)) _open.remove(entry.key);
@@ -572,10 +574,14 @@ class TalmudDafRepository
     }
     // קורא ששוחרר לפני הכתיבה עוד מסיים את הקריאות שכבר נשלחו אליו.
     await Future.wait(_closingReaders.toList());
+    return closed;
   }
 
-  /// סוגר את כל הקוראים, למשל לפני מחיקה או החלפה של קובץ הספרייה.
-  static Future<void> closeAllReaders() => _retireIntegratedReaders();
+  /// סוגר את כל הקוראים, למשל לפני מחיקה או החלפה של קובץ הספרייה; תצוגות
+  /// פתוחות נבנות מחדש עם קורא חדש.
+  static Future<void> closeAllReaders() async {
+    if (await _retireIntegratedReaders() > 0) libraryChanges.value++;
+  }
 
   static void resumeAfterLibraryWrite() {
     _libraryWriting = false;

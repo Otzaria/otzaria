@@ -35,11 +35,28 @@ class TalmudDafAvailability {
     _loading = null;
     _loaded = false;
     // אחרי הכתיבה הספרים נקראים מיד, כדי שכפתור צורת הדף יתעדכן בלי פתיחת ספר.
-    if (_path != null && !TalmudDafRepository.libraryWriting) {
-      final reload = Future.microtask(ensureLoaded);
-      _pendingReads.add(reload);
-      unawaited(reload.whenComplete(() => _pendingReads.remove(reload)));
+    if (TalmudDafRepository.libraryWriting) {
+      _reloadAfterWrite = true;
+    } else {
+      _scheduleReload();
     }
+  }
+
+  /// טעינה מחדש ברקע; בזמן כתיבה היא מתחילה בסיומה ([_onWriting]).
+  static void _scheduleReload() {
+    if (_path == null || _loaded) return;
+    final reload = Future.microtask(ensureLoaded);
+    _pendingReads.add(reload);
+    unawaited(reload.whenComplete(() => _pendingReads.remove(reload)));
+  }
+
+  static bool _watchingWrites = false, _reloadAfterWrite = false;
+
+  /// ביטול שקרה בזמן כתיבה (איפוס הספרייה) נקרא מחדש כשהכתיבה מסתיימת.
+  static void _onWriting() {
+    if (TalmudDafRepository.writing.value || !_reloadAfterWrite) return;
+    _reloadAfterWrite = false;
+    _scheduleReload();
   }
 
   static void _publish(Set<(int, String)> books) {
@@ -74,6 +91,10 @@ class TalmudDafAvailability {
   }
 
   static Future<void> ensureLoaded() async {
+    if (!_watchingWrites) {
+      _watchingWrites = true;
+      TalmudDafRepository.writing.addListener(_onWriting);
+    }
     if (TalmudDafRepository.libraryWriting) return;
     final String path;
     try {
