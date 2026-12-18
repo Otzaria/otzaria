@@ -194,9 +194,11 @@ Future<void> persistPerBookDisplayPatch({
   required TextDisplayPatch patch,
   bool checkEnabled = true,
 }) async {
-  if (checkEnabled &&
+  final anchorMarkersOnly =
+      checkEnabled &&
       !(Settings.getValue<bool>(SettingsRepository.keyEnablePerBookSettings) ??
-          false)) {
+          false);
+  if (anchorMarkersOnly) {
     patch = TextDisplayPatch(anchorMarkers: patch.anchorMarkers);
     if (patch.isEmpty) return;
   }
@@ -214,7 +216,16 @@ Future<void> persistPerBookDisplayPatch({
         ...policy.layersFor(isTanach: isTanach),
       ],
     );
-    final pruned = merged.patchFor(slot).pruneAgainst(base);
+    var pruned = merged.patchFor(slot).pruneAgainst(base);
+    // בלי הגדרות לפי ספר נכתבים רק הציונים — שאר השדות בחריץ נשארים כמו שהם.
+    if (anchorMarkersOnly) {
+      pruned = existingLayer
+          .patchFor(slot)
+          .copyWith(
+            anchorMarkers: pruned.anchorMarkers,
+            clearAnchorMarkers: pruned.anchorMarkers == null,
+          );
+    }
     final layer = pruned.isEmpty
         ? merged.without(slot)
         : merged.withSlot(slot, pruned);

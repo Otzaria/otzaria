@@ -88,14 +88,16 @@ class ApplyDisplayPatch extends TextBookEvent {
 }
 
 /// ציוני המפרשים השמורים לספר, כשהקריאה שלהם הסתיימה אחרי הטעינה (#7663).
+/// [generation] — תוקף הקריאה; טעינה, איפוס או עריכה מאוחרים יותר פוסלים אותה.
 class ApplySavedAnchorMarkers extends TextBookEvent {
   final TextBook book;
   final TextDisplayLayer layer;
+  final int generation;
 
-  const ApplySavedAnchorMarkers(this.book, this.layer);
+  const ApplySavedAnchorMarkers(this.book, this.layer, this.generation);
 
   @override
-  List<Object?> get props => [book, layer];
+  List<Object?> get props => [book, layer, generation];
 }
 
 /// מנקה את כל העקיפות הזמניות של הכרטיסייה (גוף ומפרשים, כל התצוגות),

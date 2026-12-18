@@ -233,6 +233,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   Completer<void>? _openingCommentatorsReady;
   int _visibilityRefreshGeneration = 0;
 
+  /// תוקף קריאת ציוני המפרשים השמורים (#7663): עולה בכל טעינה, איפוס ועריכה
+  /// של הציונים, וקריאה שהתחילה לפני כן אינה מוחלת.
+  int _savedAnchorMarkersGeneration = 0;
+
   /// הכשל האחרון שנרשם בטעינת המפרשים, כדי שטעינה חוזרת לא תכפיל רשומה.
   String? _loggedCommentatorsFailure;
 
@@ -976,6 +980,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     // ציוני המפרשים השמורים לספר (#7663) נקראים במקביל לתוכן. כש"שמירת
     // התאמות לכל ספר" דלוקה הם חלק מקובץ הספר שנטען למטה.
     TextDisplayLayer? savedAnchorMarkers;
+    final anchorMarkersGeneration = ++_savedAnchorMarkersGeneration;
     final savedAnchorMarkersFuture =
         Settings.getValue<bool>(SettingsRepository.keyEnablePerBookSettings) ??
             false
@@ -1134,7 +1139,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           : null;
       final bookDisplayLayer = perBookSettingsEnabled
           ? perBookSettings?.effectiveDisplayLayer ?? TextDisplayLayer.empty
-          : savedAnchorMarkers ?? TextDisplayLayer.empty;
+          : anchorMarkersGeneration == _savedAnchorMarkersGeneration
+          ? savedAnchorMarkers ?? TextDisplayLayer.empty
+          : TextDisplayLayer.empty;
       // שינוי הגדרות ניקוד/פיסוק גלובלי מפיל את העקיפה הזמנית של הגוף באותו
       // שדה כדי שהערך החדש ייראה; שינוי גופן בלבד משמר את בחירת המשתמש.
       // עקיפות כרטיסיית המפרשים נשמרות תמיד.
@@ -1391,7 +1398,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       // קריאה שהסתיימה אחרי חישוב המצב מוחלת עכשיו; אם כבר הוחלה — אין שינוי.
       savedAnchorMarkersFuture?.then((layer) {
         if (layer.isNotEmpty && !isClosed) {
-          add(ApplySavedAnchorMarkers(book, layer));
+          add(ApplySavedAnchorMarkers(book, layer, anchorMarkersGeneration));
         }
       });
     } catch (e, st) {
@@ -1684,6 +1691,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   ) {
     final currentState = state;
     if (currentState is! TextBookLoaded || event.patch.isEmpty) return;
+    if (event.patch.anchorMarkers != null) _savedAnchorMarkersGeneration++;
     final slot = TextDisplaySlot(
       target: event.target,
       view: currentState.activeView,
@@ -1763,7 +1771,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     Emitter<TextBookState> emit,
   ) {
     final currentState = state;
-    if (currentState is! TextBookLoaded || currentState.book != event.book) {
+    if (currentState is! TextBookLoaded ||
+        currentState.book != event.book ||
+        event.generation != _savedAnchorMarkersGeneration) {
       return;
     }
     emit(
@@ -1780,6 +1790,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   ) {
     final currentState = state;
     if (currentState is! TextBookLoaded) return;
+    _savedAnchorMarkersGeneration++;
     unawaited(clearPerBookAnchorMarkers(currentState.book));
     emit(
       currentState.copyWith(
