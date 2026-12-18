@@ -127,9 +127,21 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   final _pendingAddTabs = Queue<_PendingTabOpening>();
   final _pendingRemovals = Queue<Future<void>?>();
 
-  /// כרטיסיה שנשלחה לפתיחה וטרם נכנסה לרשימה.
-  bool get hasPendingOpens =>
-      _pendingOpenTabs.isNotEmpty || _pendingAddTabs.isNotEmpty;
+  /// מחזיר את השלמת הפתיחות שכבר בתור, אם יש כאלו.
+  Future<void>? get pendingTabOpens {
+    if (_pendingOpenTabs.isEmpty) {
+      return _pendingAddTabs.lastOrNull?.completion.future;
+    }
+    if (_pendingAddTabs.isEmpty) return _pendingOpenTabs.last.completion.future;
+    return Future.wait<void>([
+      _pendingOpenTabs.last.completion.future,
+      _pendingAddTabs.last.completion.future,
+    ]).then<void>((_) {});
+  }
+
+  /// אמת רק לעץ הפעיל של הסשן, גם בזמן שפירוק ה-bloc הישן עדיין ממתין.
+  bool isCurrentWindowSession(WindowTabsSession session) =>
+      identical(_session, session) && !_sessionReplaced && _closeFuture == null;
 
   /// מופע קיים או פתיחה שכבר נשלחה וממתינה בתור של החלון.
   bool hasOpenOrPendingToolTab(String toolId) =>

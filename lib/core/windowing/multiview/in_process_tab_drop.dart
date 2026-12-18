@@ -249,12 +249,12 @@ class InProcessTabDrops {
   ) {
     if (bloc.isClosed || tabs.isEmpty) return;
     final entry = _entryOf(source);
-    final empties =
+    final removingFromWindow =
         entry != null &&
-        bloc.state.tabs.isNotEmpty &&
-        bloc.state.tabs.every(tabs.contains);
+        bloc.isCurrentWindowSession(entry.tabsSession) &&
+        bloc.state.tabs.any(tabs.contains);
     bloc.add(tabs.length == 1 ? RemoveTab(tabs.single) : RemoveTabs(tabs));
-    if (empties) unawaited(_closeWhenEmptied(entry, bloc, tabs));
+    if (removingFromWindow) unawaited(_closeWhenEmptied(entry, bloc, tabs));
   }
 
   Future<void> _closeWhenEmptied(
@@ -262,20 +262,29 @@ class InProcessTabDrops {
     TabsBloc bloc,
     List<OpenedTab> moved,
   ) async {
-    // ריק עכשיו, באותו חלון ובאותו bloc, ובלי פתיחה שממתינה בתור. כרטיסיה
-    // שנקלטה או נפתחה בזמן הסגירה מבטלת אותה (ראו ViewWindowCloseFlow.run).
     bool stillEmptied() =>
         !bloc.isClosed &&
+        bloc.isCurrentWindowSession(entry.tabsSession) &&
         identical(_entryOf(entry.id), entry) &&
-        bloc.state.tabs.isEmpty &&
-        !bloc.hasPendingOpens;
+        bloc.state.tabs.isEmpty;
     try {
-      await bloc.stream.firstWhere((s) => !s.tabs.any(moved.contains));
-      if (stillEmptied() && !entry.isClosing) {
-        await entry.requestClose(onlyIf: stillEmptied);
-      }
+      final afterRemoval = await bloc.stream.firstWhere(
+        (s) => !s.tabs.any(moved.contains),
+      );
+      if (afterRemoval.tabs.isNotEmpty) return;
     } on StateError {
-      // ה-bloc נסגר לפני ההסרה: החלון כבר בדרך החוצה.
+      return; // ה-bloc נסגר לפני ההסרה.
+    }
+    while (stillEmptied() && !entry.isClosing) {
+      var pending = bloc.pendingTabOpens;
+      if (pending == null) {
+        await entry.requestClose(
+          onlyIf: () =>
+              stillEmptied() && (pending = bloc.pendingTabOpens) == null,
+        );
+      }
+      if (pending == null) return;
+      await pending;
     }
   }
 

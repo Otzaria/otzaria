@@ -18,6 +18,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -47,7 +48,10 @@ class _RecordingTabsBloc extends Cubit<TabsState> implements TabsBloc {
   }
 
   @override
-  bool get hasPendingOpens => false;
+  Future<void>? get pendingTabOpens => null;
+
+  @override
+  bool isCurrentWindowSession(WindowTabsSession session) => true;
 
   @override
   bool receiveTransferredTab(OpenedTab tab, {int? index}) {

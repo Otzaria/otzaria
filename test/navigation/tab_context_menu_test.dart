@@ -31,6 +31,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -693,7 +694,10 @@ class _TestTabsBloc extends Cubit<TabsState> implements TabsBloc {
   final List<TabsEvent> addedEvents = [];
 
   @override
-  bool get hasPendingOpens => false;
+  Future<void>? get pendingTabOpens => null;
+
+  @override
+  bool isCurrentWindowSession(WindowTabsSession session) => true;
 
   @override
   void add(TabsEvent event) {

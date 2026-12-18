@@ -27,6 +27,7 @@ class _MemorySessions extends WindowSessionStore {
   final List<int> boundsWrites = [];
   final List<WindowSession> loaded = [];
   List<WindowSession> closed = const [];
+  Future<void>? beforeSaveClosed;
 
   @override
   Future<List<WindowSession>> loadClosed() async => closed;
@@ -37,6 +38,7 @@ class _MemorySessions extends WindowSessionStore {
     int? removeSlot,
     WindowSession? activate,
   }) async {
+    await beforeSaveClosed;
     rows.remove(removeSlot);
     if (activate != null) rows[activate.slot] = activate;
     closed = sessions;
@@ -389,6 +391,168 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(windows.stubOf(entry).destroyed, isTrue);
+      await tearDownWindow(tester);
+    });
+
+    testWidgets('שתי העברות חופפות שסילקו את כל הכרטיסיות סוגרות את החלון', (
+      tester,
+    ) async {
+      await pumpWindow(tester);
+      entry.closeHandler = ViewWindowCloseFlow(
+        entry: entry,
+        opener: opener,
+      ).run;
+      final first = await openTab(tester, 'first');
+      final second = await openTab(tester, 'second');
+
+      drops.removeMovedTabs(entry.id, bloc, [first]);
+      drops.removeMovedTabs(entry.id, bloc, [second]);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(titles(), isEmpty);
+      expect(windows.stubOf(entry).destroyed, isTrue);
+      await tearDownWindow(tester);
+    });
+
+    testWidgets('פתיחה ממתינה שלא נקלטה משאירה את החלון מועמד לסגירה', (
+      tester,
+    ) async {
+      await pumpWindow(tester);
+      entry.closeHandler = ViewWindowCloseFlow(
+        entry: entry,
+        opener: opener,
+      ).run;
+      final last = await openTab(tester, 'last');
+      companionGate = Completer<void>();
+      bloc.add(
+        AddTab(
+          ToolTab(toolId: 'builtin.gematria', title: 'duplicate'),
+          insertAfter: last,
+        ),
+      );
+      await tester.pump();
+      drops.removeMovedTabs(entry.id, bloc, [last]);
+      await tester.pump();
+      expect(titles(), isEmpty);
+      expect(windows.stubOf(entry).destroyed, isFalse);
+
+      companionGate!.complete();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(titles(), isEmpty);
+      expect(windows.stubOf(entry).destroyed, isTrue);
+      await tearDownWindow(tester);
+    });
+
+    testWidgets('חלון שהתחייב לסגירה אינו פעיל בזמן כתיבת השחזור', (
+      tester,
+    ) async {
+      await pumpWindow(tester);
+      entry.closeHandler = ViewWindowCloseFlow(
+        entry: entry,
+        opener: opener,
+      ).run;
+      final last = await openTab(tester, 'last');
+      final recording = Completer<void>();
+      sessions.beforeSaveClosed = recording.future;
+
+      drops.removeMovedTabs(entry.id, bloc, [last]);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(entry.tabsSession.slot, isNull);
+      final destroyedWhileRecording = windows.stubOf(entry).destroyed;
+      recording.complete();
+      await tester.pump();
+      expect(sessions.closed, hasLength(1));
+      expect(destroyedWhileRecording, isTrue);
+      await tearDownWindow(tester);
+    });
+
+    testWidgets('דור חדש של הסשן מבטל סגירה שביקש הדור הישן', (tester) async {
+      await pumpWindow(tester);
+      final confirmation = Completer<bool>();
+      entry.closeHandler = ViewWindowCloseFlow(
+        entry: entry,
+        opener: opener,
+        confirm: (_, _) => confirmation.future,
+      ).run;
+      final last = await openTab(tester, 'last');
+
+      drops.removeMovedTabs(entry.id, bloc, [last]);
+      await tester.pump();
+      entry.tabsSession.beginRuntime();
+      confirmation.complete(true);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(bloc.isClosed, isFalse);
+      expect(windows.stubOf(entry).destroyed, isFalse);
+      await tearDownWindow(tester);
+    });
+
+    testWidgets('העברה אוטומטית אינה מבקשת יציאה אם יעד ההעברה נסגר', (
+      tester,
+    ) async {
+      await pumpWindow(tester);
+      var quitRequests = 0;
+      final lastVisibleOpener =
+          ViewWindowOpener(
+              registry: windows.registry,
+              sessions: sessions,
+              isMainWindowVisible: () async => false,
+              keepsProcessAfterLastWindow: false,
+            )
+            ..endProcess = () async {
+              quitRequests++;
+            };
+      entry.closeHandler = ViewWindowCloseFlow(
+        entry: entry,
+        opener: lastVisibleOpener,
+      ).run;
+      final last = await openTab(tester, 'last');
+
+      drops.removeMovedTabs(entry.id, bloc, [last]);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(quitRequests, 0);
+      expect(windows.stubOf(entry).destroyed, isFalse);
+      final manualClose = entry.controller.close();
+      await tester.pump();
+      await manualClose;
+      expect(quitRequests, 1);
+      await tearDownWindow(tester);
+    });
+
+    testWidgets('סגירה ידנית נבדקת מחדש אם הסגירה האוטומטית התבטלה', (
+      tester,
+    ) async {
+      await pumpWindow(tester);
+      final confirmation = Completer<bool>();
+      final confirmedTitles = <List<String>>[];
+      entry.closeHandler = ViewWindowCloseFlow(
+        entry: entry,
+        opener: opener,
+        confirm: (_, tabs) {
+          confirmedTitles.add([for (final tab in tabs) tab.title]);
+          return confirmation.future;
+        },
+      ).run;
+      final last = await openTab(tester, 'last');
+
+      drops.removeMovedTabs(entry.id, bloc, [last]);
+      await tester.pump();
+      expect(confirmedTitles, [[]]);
+      final incoming = ToolTab(toolId: 'builtin.gematria', title: 'incoming');
+      expect(await drops.sendTabToWindow(entry.slot, incoming), isTrue);
+      final manualClose = entry.controller.close();
+      confirmation.complete(true);
+      await tester.pump(const Duration(milliseconds: 50));
+      await manualClose;
+
+      expect(confirmedTitles, [
+        [],
+        ['incoming'],
+      ]);
+      expect(windows.stubOf(entry).destroyed, isTrue);
+      incoming.dispose();
       await tearDownWindow(tester);
     });
   });

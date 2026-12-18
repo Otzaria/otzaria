@@ -33,6 +33,7 @@ class ViewWindowCloseFlow {
   final Future<void> Function() _flush;
   final ViewWindowOpener? _opener;
   bool _running = false;
+  ({Future<bool> done, bool Function() invalidated})? _conditionalClose;
   final Completer<bool> _abandoned = Completer<bool>();
 
   /// עץ החלון פורק (אתחול מחדש): שאלה פתוחה נחשבת לביטול ומשחררת את התור.
@@ -60,17 +61,27 @@ class ViewWindowCloseFlow {
     return !context.mounted || await _confirm(context, tabs);
   }
 
-  /// מחזיר false כשהמשתמש ביטל; לחיצה חוזרת בזמן ריצה אינה עושה דבר.
-  /// [onlyIf] נבדק אחרי כל המתנה (תור, אישורים, שמירה), ובפעם האחרונה צמוד
-  /// לסיום הסשן ולהריסת החלון: כשאינו מתקיים עוד, הסגירה מתבטלת.
+  /// [onlyIf] נבדק אחרי כל המתנה עד להתחייבות לסגירה.
   Future<bool> run({bool Function()? onlyIf}) async {
-    if (_running || _abandoned.isCompleted) return false;
-    bool cancelled() => _abandoned.isCompleted || !(onlyIf?.call() ?? true);
+    if (_abandoned.isCompleted) return false;
+    if (_running) {
+      final conditionalClose = _conditionalClose;
+      if (onlyIf == null &&
+          conditionalClose != null &&
+          !await conditionalClose.done &&
+          conditionalClose.invalidated()) {
+        return run();
+      }
+      return false;
+    }
+    var invalidated = false;
+    bool cancelled() =>
+        _abandoned.isCompleted || (invalidated = onlyIf?.call() == false);
     _running = true;
     var destroyed = false;
     try {
       final opener = _opener ?? ViewWindowOpener.instance;
-      return await opener.serializeClose(() async {
+      final close = opener.serializeClose(() async {
         if (cancelled()) return false;
         final endProcess = opener.endProcess;
         final isLast =
@@ -79,6 +90,10 @@ class ViewWindowCloseFlow {
         // macOS: נשארים ב-Dock, והסשן נשמר להפעלה הבאה כמו בחלון הראשי.
         final staysInDock = isLast && opener.keepsProcessAfterLastWindow;
         if (endProcess != null && isLast && !staysInDock) {
+          if (onlyIf != null) {
+            invalidated = true; // יציאה דורשת בקשת סגירה מפורשת.
+            return false;
+          }
           // החלון האחרון על המסך: יציאה מהתוכנה, עם השאלות של יציאה. אם חזרה — בוטלה.
           AppWindowKeys.activateWindow(entry.id);
           await endProcess();
@@ -106,13 +121,24 @@ class ViewWindowCloseFlow {
         if (cancelled()) return false;
         // הסשן מפסיק להיכתב לפני שמחליפים את השורה ברשומת שחזור.
         entry.endSession();
-        await opener.rememberClosed(entry.slot, keptRow: staysInDock);
+        final recording = opener.rememberClosed(
+          entry.slot,
+          keptRow: staysInDock,
+        );
+        // בקשת הסגירה האוטומטית מסירה את החלון לפני המתנה נוספת, כשהוא עוד ריק.
+        if (onlyIf == null) await recording;
         endWindowCorrectionSessions(tabs);
         entry.handle.destroy();
         destroyed = true;
+        if (onlyIf != null) await recording;
         return true;
       });
+      if (onlyIf != null) {
+        _conditionalClose = (done: close, invalidated: () => invalidated);
+      }
+      return await close;
     } finally {
+      _conditionalClose = null;
       if (!destroyed) entry.closing = false;
       _running = false;
     }
