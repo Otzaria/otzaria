@@ -729,6 +729,8 @@ class IndexingRepository {
       );
     }
 
+    // השינויים כבר נשמרו; בלי רשימת הספרים כל ספר היה נראה חסר.
+    final booksReady = await _tantivyDataProvider.indexedBooksReady();
     if (_indexingSuspensions != 0 ||
         cancellationGeneration != _cancellationGeneration) {
       return IndexingRunResult.cancelled(
@@ -738,8 +740,7 @@ class IndexingRepository {
       );
     }
 
-    // השינויים כבר נשמרו; בלי רשימת הספרים כל ספר היה נראה חסר.
-    if (!await _tantivyDataProvider.indexedBooksReady()) {
+    if (!booksReady) {
       throw StateError('Reading the indexed books from the index failed');
     }
 

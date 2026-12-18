@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +39,10 @@ Future<void> main() async {
       indexDir = Directory(p.join(root.path, 'index'))..createSync();
       await Settings.init(cacheProvider: MemoryCacheProvider());
       await Settings.setValue(SettingsRepository.keyIndexPath, indexDir.path);
+      await Settings.setValue(
+        SettingsRepository.keyLibraryPath,
+        p.join(root.path, 'books'),
+      );
       AppPaths.debugOverrideDataRootPath(p.join(root.path, 'data'));
       reads = 0;
       loggedPaths = [];
@@ -126,6 +131,63 @@ Future<void> main() async {
       },
       skip: engineReady ? false : searchEngineSkipReason,
     );
+
+    test('איפוס אינו מכניס לאינדקס החדש ספרים מקריאה קודמת', () async {
+      final provider = TantivyDataProvider.instance;
+      TantivyDataProvider.readIndexedFilePaths = (_) async =>
+          throw StateError('read failed');
+      await provider.reopenIndex(force: true);
+      final oldEngine = await provider.engine;
+      final started = Completer<void>();
+      final oldPaths = Completer<List<String>>();
+      TantivyDataProvider.readIndexedFilePaths = (engine) {
+        if (!identical(engine, oldEngine)) return engine.getIndexedFilePaths();
+        started.complete();
+        return oldPaths.future;
+      };
+
+      final retry = provider.indexedBooksReady();
+      final concurrent = provider.indexedBooksReady();
+      await started.future;
+      try {
+        await provider.clear();
+        expect(oldEngine.isDisposed, isTrue);
+        expect(provider.isInitialized.value, isTrue);
+      } finally {
+        oldPaths.complete([indexedBook]);
+      }
+      expect(await retry, isFalse);
+      expect(await concurrent, isFalse);
+      expect(provider.indexedFilePaths, isEmpty);
+    }, skip: engineReady ? false : searchEngineSkipReason);
+
+    test('סגירה מבטלת ניסיון נוסף אחרי כשל בקריאה', () async {
+      final provider = TantivyDataProvider.instance;
+      TantivyDataProvider.readIndexedFilePaths = (_) async =>
+          throw StateError('read failed');
+      await provider.reopenIndex(force: true);
+      final oldEngine = await provider.engine;
+      final started = Completer<void>();
+      final oldPaths = Completer<List<String>>();
+      var attempts = 0;
+      TantivyDataProvider.readIndexedFilePaths = (_) {
+        if (++attempts == 1) started.complete();
+        return oldPaths.future;
+      };
+
+      final retry = provider.indexedBooksReady();
+      await started.future;
+      try {
+        await provider.dispose();
+        expect(oldEngine.isDisposed, isTrue);
+      } finally {
+        oldPaths.completeError(StateError('read failed'));
+      }
+      expect(await retry, isFalse);
+      expect(attempts, 1);
+      expect(provider.indexedFilePaths, isEmpty);
+      expect(loggedPaths, [indexDir.path]);
+    }, skip: engineReady ? false : searchEngineSkipReason);
 
     group('כשל מתמשך: המנוע זמין, רק רשימת הספרים אינה מוכנה', () {
       final book = TextBook(id: 7676, title: 'בראשית');

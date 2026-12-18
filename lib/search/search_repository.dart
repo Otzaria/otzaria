@@ -155,7 +155,7 @@ class SearchRepository {
   }) async {
     if (indexedFilePath.isEmpty ||
         (_engineProvider == null &&
-            !TantivyDataProvider.instance.isInitialized.value)) {
+            !TantivyDataProvider.instance.isEngineReady)) {
       return null;
     }
     final engine = await _engine(request: request);
