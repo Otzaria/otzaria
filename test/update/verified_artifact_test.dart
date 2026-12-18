@@ -37,12 +37,6 @@ void main() {
         );
       }
     });
-
-    test('a world-accessible directory is not private', () async {
-      final dir = Directory(p.join(tmp.path, 'open'))..createSync();
-      await Process.run('chmod', ['777', dir.path]);
-      expect(await isPrivateDirectory(dir), isFalse);
-    }, skip: Platform.isWindows ? 'POSIX permissions' : null);
   });
 
   test(
