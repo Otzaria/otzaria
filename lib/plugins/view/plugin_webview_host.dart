@@ -108,6 +108,25 @@ Future<void> loadPluginDevServer(
 WebResourceResponse _forbidden() =>
     WebResourceResponse(statusCode: 403, reasonPhrase: 'Forbidden');
 
+/// על 204 הדפדפן מבטל את הניווט: הדף הנוכחי וההיסטוריה נשארים כמו שהם. על 403
+/// ריק WebView2 מציג במסמך את דף השגיאה של Edge.
+WebResourceResponse _navigationAborted() =>
+    WebResourceResponse(statusCode: 204, reasonPhrase: 'No Content');
+
+/// בקשה של מסמך (ניווט של הדף או של iframe). ב-Windows ה-fork מסמן כל בקשה
+/// `isForMainFrame: true`, ולכן ההבחנה היא לפי Accept: ניווט שולח
+/// `text/html,...`, ו-fetch, XHR, תמונה, סקריפט וגיליון סגנון לא.
+bool _isDocumentRequest(WebResourceRequest request) {
+  if (request.isForMainFrame == false) return false;
+  for (final entry
+      in request.headers?.entries ?? <MapEntry<String, String>>[]) {
+    if (entry.key.toLowerCase() == 'accept') {
+      return entry.value.contains('text/html');
+    }
+  }
+  return false;
+}
+
 /// החיווט המשותף ללשונית התוסף ולמופע הרקע: ה-bridge, שערי הניווט והבקשות
 /// וקריאות ה-WebView הזהות. ההבדלים בין המופעים נשארים אצל כל אחד מהם.
 mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
@@ -786,9 +805,11 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
   }
 
   /// [onDeepLink] — רק בלשונית: קישור otzaria:// שנלחץ בדף.
+  /// [onBlockedWebsite] — רק בלשונית: הדף ניסה לעבור לאתר שהתוסף לא רשאי לפתוח.
   Future<NavigationActionPolicy> pluginNavigationPolicy(
     NavigationAction navigationAction, {
     Future<void> Function(Uri, NavigationAction)? onDeepLink,
+    void Function(Uri)? onBlockedWebsite,
   }) async {
     try {
       final uri = navigationAction.request.url;
@@ -820,9 +841,11 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         _logFileServerDenial(uri);
         return NavigationActionPolicy.CANCEL;
       }
-      if ((uri.scheme == 'http' || uri.scheme == 'https') &&
-          await _isNetworkUriAllowed(uri)) {
-        return NavigationActionPolicy.ALLOW;
+      if (uri.scheme == 'http' || uri.scheme == 'https') {
+        if (await _isNetworkUriAllowed(uri)) {
+          return NavigationActionPolicy.ALLOW;
+        }
+        if (navigationAction.isForMainFrame) onBlockedWebsite?.call(uri);
       }
       return NavigationActionPolicy.CANCEL;
     } catch (e) {
@@ -832,9 +855,11 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
   }
 
   /// [headless] — מגיש את מעטפת ה-HTML הווירטואלית של תוסף ללא ממשק.
+  /// [onBlockedWebsite] — כמו ב-[pluginNavigationPolicy], למסמך שנחסם כאן.
   Future<WebResourceResponse?> interceptPluginRequest(
     WebResourceRequest request, {
     bool headless = false,
+    void Function(Uri)? onBlockedWebsite,
   }) async {
     try {
       final uri = request.url;
@@ -882,7 +907,10 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         return _forbidden();
       }
       if (uri.scheme == 'http' || uri.scheme == 'https') {
-        return await _isNetworkUriAllowed(uri) ? null : _forbidden();
+        if (await _isNetworkUriAllowed(uri)) return null;
+        if (!_isDocumentRequest(request)) return _forbidden();
+        onBlockedWebsite?.call(uri);
+        return _navigationAborted();
       }
       return null;
     } catch (e) {
