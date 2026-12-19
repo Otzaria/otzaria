@@ -1,3 +1,4 @@
+import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:otzaria/migration/models/alt_toc_structure.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/widgets/layout/chrome_auto_hide.dart';
@@ -682,9 +683,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         if (settings.fontSize != null) {
           textBookBloc.add(UpdateFontSize(settings.fontSize!));
         }
-        if (settings.commentatorsBelow != null) {
-          textBookBloc.add(ToggleSplitView(!settings.commentatorsBelow!));
-        }
         // ניקוד/פיסוק/טעמים ומצב רציף נטענים בתוך LoadContent, לפני הבנייה.
         break;
       }
@@ -703,7 +701,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     textBookBloc.add(
       LoadContent(
         fontSize: settingsBloc.state.fontSize,
-        showSplitView: Settings.getValue<bool>('key-splited-view') ?? true,
+        showSplitView: ViewModePreferences.splitViewOf(widget.tab.book),
         removeNikud: settingsBloc.state.defaultRemoveNikud,
         preserveState: true,
         // בתצוגה משולבת, חלונית הצד תמיד סגורה
@@ -788,7 +786,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     // even when showSplitView is already true and the bloc won't emit a new state
     // (TextBookLoaded uses Equatable, so a no-op ToggleSplitView is swallowed).
     widget.tab.openNotesTabNotifier.value++;
-    context.read<TextBookBloc>().add(const ToggleSplitView(true));
+    context.read<TextBookBloc>().add(
+      const ToggleSplitView(true, remember: false),
+    );
   }
 
   bool _isPersonalNotesPanelOpen(TextBookLoaded state) {
@@ -2006,9 +2006,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               ? widget.tab.lastFixedPage?.viewHint
               : null),
     );
-    if (!isFixed && !isPage && isSplit != state.showSplitView) {
+    if (!isFixed && !isPage) {
       bloc.add(ToggleSplitView(isSplit));
-      await savePerBookDisplaySettings(context, state, showSplitView: isSplit);
+      await clearPerBookCommentaryPosition(state.book);
     }
     if (isFixed || isPage || isSplit) {
       tourCubit.recordInteraction(

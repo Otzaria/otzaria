@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/tzurat_hadaf/repository/integrated_page_database.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
@@ -217,6 +218,39 @@ void main() {
         );
       },
     );
+
+    test('each covered book knows its group, for the view preference', () {
+      fixture.edition('a-1', volume: 'א1', presentation: _group(1));
+      fixture.edition(
+        'b-1',
+        volume: 'ב1',
+        presentation: _group(1, id: 'b'),
+      );
+      final read = readIntegratedSourceBooks(fixture.path);
+      expect(read.groups.keys.toSet(), read.books);
+      expect(read.groups.values.toSet(), {'b'});
+    });
+
+    test('the source-book table carries the group as well', () {
+      fixture.edition(
+        'b-1',
+        volume: 'ב1',
+        presentation: _group(1, id: 'b'),
+      );
+      final books = readIntegratedSourceBooks(fixture.path).books;
+      fixture.db.execute(
+        'CREATE TABLE fixed_page_source_book(editionId TEXT NOT NULL,bookId INTEGER NOT NULL,PRIMARY KEY(editionId,bookId)) WITHOUT ROWID',
+      );
+      for (final (id, _) in books) {
+        fixture.db.execute(
+          "INSERT INTO fixed_page_source_book VALUES('b-1',?)",
+          [id],
+        );
+      }
+      final read = readIntegratedSourceBooks(fixture.path);
+      expect(read.books, books);
+      expect(read.groups, {for (final book in books) book: 'b'});
+    });
 
     test('two groups and ungrouped editions stay apart', () async {
       fixture.page(volume: 'כרך שני');

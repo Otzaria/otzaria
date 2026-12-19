@@ -206,6 +206,51 @@ void main() {
     expect(File(path).existsSync(), isTrue);
   });
 
+  test(
+    'the edition group is kept for opening before the library is read',
+    () async {
+      fixture.edition(
+        'grouped',
+        volume: 'כרך בקבוצה',
+        presentation: {
+          'group': {'id': 'g', 'title': 'קבוצה', 'order': 1},
+        },
+      );
+      final source = integratedTestSources.first;
+      await TalmudDafAvailability.ensureLoaded();
+      expect(TalmudDafAvailability.groupIdOf(book(source.$1, source.$2)), 'g');
+      TalmudDafAvailability.invalidate();
+      await TalmudDafAvailability.waitForReads();
+      // מסד שאינו קיים: הקריאה נכשלת, והקבוצות עדיין ידועות בהמשך ההפעלה.
+      await Settings.setValue(
+        SettingsRepository.keyDbEffectivePath,
+        '${fixture.path}.missing',
+      );
+      TalmudDafAvailability.invalidate();
+      await TalmudDafAvailability.ensureLoaded();
+      expect(
+        TalmudDafAvailability.supports(book(source.$1, source.$2)),
+        isFalse,
+      );
+      expect(TalmudDafAvailability.groupIdOf(book(source.$1, source.$2)), 'g');
+      expect(
+        Settings.getValue<String>(TalmudDafAvailability.groupsSettingsKey),
+        contains('"g"'),
+      );
+      TalmudDafAvailability.invalidate();
+      expect(
+        TalmudDafAvailability.groupIdOf(
+          TextBook(
+            title: source.$2,
+            source: BookSource.official,
+            categoryPath: 'מקור כללי',
+          ),
+        ),
+        'g',
+      );
+    },
+  );
+
   group('fixed_page_source_book', () {
     void listSources(Iterable<(int, String)> rows) {
       fixture.db.execute(

@@ -71,7 +71,6 @@ Future<void> savePerBookDisplaySettings(
   double? fontSize,
   double? commentatorsFontSize,
   double? lineHeight,
-  bool? showSplitView,
   bool? removeNikud,
   bool? removePunctuation,
   bool? continuousReadingMode,
@@ -101,14 +100,11 @@ Future<void> savePerBookDisplaySettings(
   if (fontSize == null &&
       commentatorsFontSize == null &&
       lineHeight == null &&
-      showSplitView == null &&
       continuousReadingMode == null) {
     return;
   }
 
   final defaultFontSize = settings.fontSize;
-  final defaultShowSplitView =
-      Settings.getValue<bool>('key-splited-view') ?? true;
   final defaultContinuousReading = settings.defaultContinuousReadingMode;
 
   // עדכון אטומי: ה-load וה-merge מבוצעים בתוך תור הכתיבה כדי למנוע דריסה
@@ -131,12 +127,6 @@ Future<void> savePerBookDisplaySettings(
     }
     if (lineHeight != null) {
       newLineHeight = lineHeight == settings.lineHeight ? null : lineHeight;
-    }
-
-    if (showSplitView != null) {
-      newCommentatorsBelow = (showSplitView == defaultShowSplitView)
-          ? null
-          : !showSplitView;
     }
 
     if (continuousReadingMode != null) {
@@ -270,6 +260,26 @@ TextBookPerBookSettings _withDisplayFields(
     pageShapeBottomHeight: existing?.pageShapeBottomHeight,
     pageShapeBottomLeftWidth: existing?.pageShapeBottomLeftWidth,
   );
+}
+
+/// מיקום המפרשים נשמר לקבוצת הספר; ערך ישן בקובץ הספר היה גובר עליה, ולכן
+/// הוא נמחק כשהמשתמש בוחר מיקום.
+Future<void> clearPerBookCommentaryPosition(Book book) async {
+  if ((await TextBookPerBookSettings.load(book))?.commentatorsBelow == null) {
+    return;
+  }
+  await TextBookPerBookSettings.mutate(book, (existing) {
+    if (existing == null) return null;
+    return _withDisplayFields(
+      existing,
+      fontSize: existing.fontSize,
+      commentatorsFontSize: existing.commentatorsFontSize,
+      lineHeight: existing.lineHeight,
+      commentatorsBelow: null,
+      continuousReadingMode: existing.continuousReadingMode,
+      displayLayer: existing.effectiveDisplayLayer,
+    );
+  });
 }
 
 /// מוחק את שכבת התצוגה של הספר (כל החריצים). שאר ההגדרות הפר-ספריות נשמרות.

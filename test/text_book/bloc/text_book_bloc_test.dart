@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -20,13 +22,17 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
+import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
+
+import '../../tzurat_hadaf/integrated_page_test_support.dart';
 
 /// שורה שחורגת בוודאות מחלון הקישורים שנטען סביב תחילת הספר, ולכן מחייבת
 /// שאילתה חדשה. נגזר מהקבועים כדי שכוונון החלון לא ישבור את הבדיקות.
@@ -189,6 +195,183 @@ void main() {
           PageShapeSettingsManager.getViewModePreference(book.title),
           isTrue,
         );
+      },
+    );
+
+    Future<TextBookBloc> loadedBloc(TextBook book, {bool fixed = false}) async {
+      final bloc = TextBookBloc(
+        repository: _FakeTextBookRepository(),
+        initialState: TextBookInitial.named(book, 10, false, const []),
+      );
+      addTearDown(bloc.close);
+      final loaded = bloc.stream.firstWhere((s) => s is TextBookLoaded);
+      bloc.add(
+        const LoadContent(
+          fontSize: 20,
+          showSplitView: true,
+          removeNikud: false,
+          loadCommentators: false,
+        ),
+      );
+      final state = await loaded as TextBookLoaded;
+      if (fixed) bloc.emit(state.copyWith(showFixedPageView: true));
+      return bloc;
+    }
+
+    test(
+      'leaving fixed page without remember keeps the saved preference',
+      () async {
+        final book = TextBook(
+          title: 'שבת',
+          categoryPath: 'תלמוד בבלי, סדר מועד',
+        );
+        final bloc = await loadedBloc(book, fixed: true);
+        await FixedPagePreferences.save(book, true);
+        addTearDown(() => FixedPagePreferences.save(book, false));
+        ViewModePreferences.rememberKind(book, ReaderViewKind.fixedPage);
+        final left = bloc.stream.firstWhere(
+          (s) => s is TextBookLoaded && !s.showFixedPageView,
+        );
+        bloc.add(const ToggleFixedPageView(false, remember: false));
+        await left;
+        await Future<void>.delayed(Duration.zero);
+        expect(FixedPagePreferences.get(book), isTrue);
+        expect(ViewModePreferences.kindOf(book), ReaderViewKind.fixedPage);
+      },
+    );
+
+    test(
+      'commentary position is saved for the folder, not as the global default',
+      () async {
+        final book = TextBook(
+          title: 'שבת',
+          categoryPath: 'תלמוד בבלי, סדר מועד',
+        );
+        await Settings.setValue<bool>('key-splited-view', true);
+        final bloc = await loadedBloc(book);
+        ViewModePreferences.rememberKind(book, ReaderViewKind.columns);
+        bloc.add(const ToggleSplitView(false));
+        await bloc.stream.firstWhere(
+          (s) => s is TextBookLoaded && !s.showSplitView,
+        );
+        bloc.add(const ToggleSplitView(true, remember: false));
+        await bloc.stream.firstWhere(
+          (s) => s is TextBookLoaded && s.showSplitView,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(ViewModePreferences.splitViewOf(book), isFalse);
+        // מיקום המפרשים אינו מבטל את בחירת הטורים של הקבוצה.
+        expect(ViewModePreferences.kindOf(book), ReaderViewKind.columns);
+        expect(Settings.getValue<bool>('key-splited-view'), isTrue);
+      },
+    );
+
+    test(
+      'commentary group takes precedence over the legacy book setting',
+      () async {
+        final root = await Directory.systemTemp.createTemp('reader-position-');
+        AppPaths.debugOverrideDataRootPath(root.path);
+        addTearDown(() async {
+          AppPaths.debugOverrideDataRootPath(null);
+          await root.delete(recursive: true);
+        });
+        await Settings.setValue<bool>(
+          SettingsRepository.keyEnablePerBookSettings,
+          true,
+        );
+        final book = TextBook(
+          title: 'ספר בדיקה',
+          categoryPath: 'תלמוד בבלי, סדר מועד',
+        );
+        await TextBookPerBookSettings.mutate(
+          book,
+          (_) => TextBookPerBookSettings(commentatorsBelow: true),
+        );
+
+        final before = await loadedBloc(book);
+        expect((before.state as TextBookLoaded).showSplitView, isFalse);
+
+        ViewModePreferences.rememberPosition(book, beside: true);
+        final after = await loadedBloc(book);
+        expect((after.state as TextBookLoaded).showSplitView, isTrue);
+      },
+    );
+
+    test(
+      'the first opening restores view preferences without the group cache',
+      () async {
+        final fixture = IntegratedPageFixture();
+        addTearDown(() async {
+          await TalmudDafAvailability.waitForReads();
+          TalmudDafAvailability.invalidate();
+          fixture.close();
+        });
+        fixture.edition(
+          'grouped',
+          volume: 'א',
+          presentation: {
+            'group': {'id': 'restored', 'title': 'קבוצה משוחזרת', 'order': 1},
+          },
+        );
+        await Settings.setValue<String>(
+          SettingsRepository.keyDbEffectivePath,
+          fixture.path,
+        );
+        await Settings.setValue<String>(
+          'reader-view-mode:kind:group:restored',
+          'columns',
+        );
+        await Settings.setValue<String>(
+          'reader-view-mode:position:group:restored',
+          'below',
+        );
+        TalmudDafAvailability.invalidate();
+
+        final source = integratedTestSources.first;
+        final book = TextBook(
+          id: source.$1,
+          title: source.$2,
+          categoryPath: 'מדף',
+        );
+        final normal = TextBookTab(book: book, index: 0);
+        final explicit = TextBookTab.fromJson({
+          ...normal.toJson(),
+          'showPageShapeView': false,
+          'showFixedPageView': false,
+          'splitedView': true,
+        });
+        addTearDown(normal.dispose);
+        addTearDown(explicit.dispose);
+        expect(TalmudDafAvailability.groupIdOf(book), isNull);
+        expect(
+          (normal.blocState as TextBookInitial).showPageShapeView,
+          isFalse,
+        );
+        for (final (tab, opensInColumns) in [
+          (normal, true),
+          (explicit, false),
+        ]) {
+          final initial = tab.blocState as TextBookInitial;
+          final bloc = TextBookBloc(
+            repository: _FakeTextBookRepository(),
+            initialState: initial,
+          );
+          addTearDown(bloc.close);
+          final loaded = bloc.stream.firstWhere(
+            (state) => state is TextBookLoaded,
+          );
+          bloc.add(
+            LoadContent(
+              fontSize: 20,
+              showSplitView: initial.splitedView,
+              removeNikud: false,
+              loadCommentators: false,
+            ),
+          );
+          final state = await loaded as TextBookLoaded;
+          expect(state.showPageShapeView, opensInColumns);
+          expect(state.showSplitView, !opensInColumns);
+        }
       },
     );
 

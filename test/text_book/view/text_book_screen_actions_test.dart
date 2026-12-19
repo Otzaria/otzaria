@@ -1692,6 +1692,10 @@ void main() {
         bloc.receivedEvents.clear();
         await tester.tap(find.text('מפרשים מתחת'));
         await tester.pumpAndSettle();
+        expect(
+          bloc.receivedEvents.whereType<ToggleSplitView>().single,
+          const ToggleSplitView(false),
+        );
         expect(bloc.receivedEvents.whereType<ToggleFixedPageView>(), isEmpty);
         expect(bloc.receivedEvents.whereType<TogglePageShapeView>(), isEmpty);
 

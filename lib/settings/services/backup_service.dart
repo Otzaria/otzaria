@@ -6,6 +6,7 @@ import 'dart:math' show min;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hive_ce/hive.dart';
 import 'package:path/path.dart' as p;
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:logging/logging.dart';
@@ -376,7 +377,6 @@ class BackupService {
   static const Set<String> nonPortableSettingsKeys = {
     // מצב ממשק רגעי — לא בחירה של המשתמש.
     SettingsRepository.keyIsFullscreen,
-    'key-splited-view',
     'key-sidebar-tab-index-combined',
     'key-sidebar-tab-index-pending',
     'key-last-search-typing',
@@ -396,6 +396,8 @@ class BackupService {
     // אסימון גישה חי ליומן Google — אין להטמיע אותו בקובץ גיבוי נייד.
     // ההתחברות נדרשת מחדש ביעד, ושאר הגדרות היומן משוחזרות.
     SettingsRepository.keyGoogleCalendarCredentialsJson,
+    // מיפוי ספרים לקבוצות מהדורות, נגזר ממסד הספרים ונבנה מחדש.
+    TalmudDafAvailability.groupsSettingsKey,
     HiddenLibraryStore.pendingIndexReconciliationSetting,
     HiddenLibraryStore.pendingVisibilityIndexSetting,
     // הסכמה לשליחת נתוני שימוש ניתנת לכל התקנה בנפרד, לא משוחזרת מגיבוי.
