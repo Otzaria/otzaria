@@ -3,7 +3,6 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
@@ -783,38 +782,33 @@ void main() {
           content: const [raw],
           selectedText: 'במקום',
           preferredLineNumber: 41,
+          exactOccurrence: true,
         );
 
         expect(result.ambiguousOccurrences, 2);
       });
 
-      testWidgets('בלי מופע ידוע הטופס לא נפתח, ומוצגת הנחיה לסמן עוד', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          MaterialApp(navigatorKey: navigatorKey, home: const SizedBox()),
-        );
-
-        await ErrorReportHelper.showErrorReportDialog(
-          context: navigatorKey.currentContext!,
+      test('מפרש מחלונית בספר שאינו מספריא — כמו קודם, בלי עמימות', () {
+        final result = ErrorReportHelper.resolveSelectionContext(
+          content: const [raw],
           selectedText: 'במקום',
-          state: null,
-          fontSize: 16,
-          bookTitle: 'ספר בדיקה',
-          savedSelectedIndex: 0,
-          reportContent: const [raw],
-          reportBook: TextBook(title: 'ספר בדיקה'),
+          preferredLineNumber: 41,
         );
-        await tester.pump(const Duration(milliseconds: 500));
 
-        expect(find.byType(TabbedReportDialog), findsNothing);
-        // בסביבת הבדיקה שפת הממשק היא אנגלית.
-        expect(
-          find.textContaining('appears 2 times', findRichText: true),
-          findsWidgets,
-        );
-        UiSnack.hide();
-        await tester.pump(const Duration(seconds: 5));
+        expect(result.ambiguousOccurrences, 0);
+        expect(result.usedLineFallback, isFalse);
+      });
+
+      test('הבקשה לסמן עוד טקסט רק בספרי ספריא', () {
+        bool needs({bool sefaria = true, int count = 2}) =>
+            ErrorReportHelper.needsWiderSelection(
+              isSefariaSource: sefaria,
+              ambiguousOccurrences: count,
+            );
+
+        expect(needs(), isTrue);
+        expect(needs(sefaria: false), isFalse);
+        expect(needs(count: 0), isFalse);
       });
     });
   });

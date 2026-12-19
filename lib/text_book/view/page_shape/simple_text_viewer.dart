@@ -3192,7 +3192,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               noteRow == _selectionLineEnd
           ? ErrorReportHelper.occurrenceAt(
               renderSelectionLineWithMarkers(
-                rawText: _selectionMarkerLine(noteRow, state),
+                rawText: _selectionMarkerLine(
+                  noteRow,
+                  state,
+                  context.read<SettingsBloc>().state,
+                ),
                 settings: _selectionRenderSettings(
                   state: state,
                   settingsState: context.read<SettingsBloc>().state,
