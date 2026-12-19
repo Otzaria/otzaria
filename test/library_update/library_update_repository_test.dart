@@ -2414,6 +2414,7 @@ void main() {
           fromVersion: 2,
           toVersion: 3,
           patchName: 'patch-2-3.db',
+          fromHash: plan.deltaSteps.single.manifest.toContentHash,
           toHash: _logicalHash(expected3),
         );
         final twoSteps = _schema4DeltaPlan([plan.deltaSteps.single, edge23]);
@@ -2488,6 +2489,7 @@ void main() {
           fromVersion: 2,
           toVersion: 3,
           patchName: 'patch-2-3.db',
+          fromHash: _logicalHash(expected2),
           toHash: _logicalHash(expected3),
         ),
       ]);
@@ -4700,6 +4702,7 @@ void main() {
             fromVersion: 2,
             toVersion: 3,
             patchName: 'patch-2-3.db',
+            fromHash: _logicalHash(expected2),
             toHash: _logicalHash(expected3),
           ),
         ]),
@@ -4769,6 +4772,7 @@ void main() {
                 fromVersion: v,
                 toVersion: v + 1,
                 patchName: 'patch-$v-${v + 1}.db',
+                fromHash: _logicalHash(snapshots[v - 1]),
                 toHash: v == 9 ? 'unused' : _logicalHash(snapshots[v]),
                 fromTableHashes: v == 9 ? null : _tableHashes(snapshots[v - 1]),
                 toTableHashes: v == 9 ? null : _tableHashes(snapshots[v]),
