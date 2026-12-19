@@ -610,6 +610,11 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
       hoverMode: true,
       displayProfile: widget.displayProfile,
       onOpen: () => _openAnchor(url),
+      onReportTarget: ContextMenuUtils.linkTargetReportAction(
+        context: context,
+        linkContext: linkTargetReportContextForText(widget.state, link),
+        fontSize: widget.fontSize,
+      ),
     );
   }
 

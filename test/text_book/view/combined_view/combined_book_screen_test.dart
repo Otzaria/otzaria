@@ -1676,6 +1676,93 @@ void main() {
     });
   }
 
+  // #7631: בחלונית הצפה של קישור לא הייתה דרך לדווח על יעד שגוי, אף שהפעולה
+  // קיימת בתפריטי הקישורים.
+  for (final pageShape in [false, true]) {
+    testWidgets(
+      'חלונית הקישור הצפה מציעה "דווח על יעד הקישור": צורת הדף=$pageShape',
+      (tester) async {
+        final link = Link(
+          heRef: 'בראשית לז, א',
+          index1: 1,
+          path2: 'בראשית',
+          index2: 1,
+          connectionType: 'reference',
+          anchorStart: 0,
+          anchorLabel: 'א',
+        );
+        final textBookBloc = _RecordingTextBookBloc(
+          _loadedState().copyWith(
+            links: [link],
+            linksByLine: {
+              1: [link],
+            },
+          ),
+        );
+        final personalNotesBloc = StubPersonalNotesBloc(
+          const PersonalNotesState.initial(),
+        );
+        final settingsBloc = StubSettingsBloc(SettingsState.initial());
+        final tab = TextBookTab(book: TextBook(title: 'ספר בדיקה'), index: 0);
+        addTearDown(textBookBloc.close);
+        addTearDown(personalNotesBloc.close);
+        addTearDown(settingsBloc.close);
+        addTearDown(tab.dispose);
+        addTearDown(LinkPreviewOverlay.dismiss);
+
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: textBookBloc),
+              BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: pageShape
+                    ? SimpleTextViewer(
+                        content: const ['שורה א'],
+                        fontSize: 18,
+                        openBookCallback: (_) {},
+                        isMainText: true,
+                      )
+                    : CombinedView(
+                        data: const ['שורה א'],
+                        openBookCallback: (_) {},
+                        openLeftPaneTab: (_, {searchText}) {},
+                        textSize: 18,
+                        showCommentaryAsExpansionTiles: false,
+                        tab: tab,
+                      ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        const url = 'otzaria://anchor?ref=0_0';
+        final smartText = tester
+            .widgetList<SmartTextWidget>(find.byType(SmartTextWidget))
+            .firstWhere((widget) => widget.text.contains(url));
+        smartText.onAnchorHover!(url, const Offset(100, 100));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+
+        final preview = tester.widget<LinkHoverPreviewContent>(
+          find.byType(LinkHoverPreviewContent),
+        );
+        expect(preview.link, same(link));
+        expect(find.byTooltip('דווח על יעד הקישור'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('דווח על יעד הקישור'));
+        await tester.pump();
+        expect(find.byType(LinkHoverPreviewContent), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      },
+    );
+  }
+
   testWidgets('כניסה חוזרת לעוגן הפעיל אינה בונה מחדש את הפופאפ', (
     tester,
   ) async {

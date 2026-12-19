@@ -1,3 +1,4 @@
+import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/book_identity.dart';
@@ -668,6 +669,13 @@ class _CombinedViewState extends State<CombinedView> {
       removePunctuation: loaded?.commentaryRemovePunctuation,
       maxFontSize: widget.textSize,
       onOpen: () => _openLinkTarget(link),
+      onReportTarget: loaded == null
+          ? null
+          : ContextMenuUtils.linkTargetReportAction(
+              context: context,
+              linkContext: linkTargetReportContextForText(loaded, link),
+              fontSize: widget.textSize,
+            ),
       onDismissed: activeAnchor == null
           ? null
           : () => _setActiveAnchor(null, null),
