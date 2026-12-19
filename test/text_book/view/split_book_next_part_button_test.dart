@@ -255,6 +255,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(nextButton, findsNothing);
   });
+
+  testWidgets('הכפתור לא מסתיר את השורה האחרונה', (tester) async {
+    await pumpCombined(tester, title: 'שמואל א', lineCount: 200);
+    await tester.fling(
+      find.byType(CombinedView),
+      const Offset(0, -20000),
+      20000,
+    );
+    await tester.pumpAndSettle();
+
+    final lastLine = find.textContaining('פסוק 199');
+    expect(nextButton, findsOneWidget);
+    expect(lastLine, findsOneWidget);
+    expect(
+      tester.getRect(lastLine).bottom,
+      lessThanOrEqualTo(tester.getRect(nextButton).top),
+    );
+  });
 }
 
 class _RecordingTabsBloc extends StubTabsBloc {
