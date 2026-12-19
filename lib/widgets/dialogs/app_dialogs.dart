@@ -263,24 +263,34 @@ Future<bool?> showSingleActionDialog({
   bool Function()? onConfirm,
   IconData? icon,
   AppDialogSize size = AppDialogSize.small,
+  // לדיאלוג שרוחבו תלוי בתוכן שנטען אחרי שנפתח; גובר על [size].
+  ValueListenable<AppDialogSize>? sizeListenable,
   bool scrollable = false,
-}) => showDialogUntilTornDown<bool>(
-  context: context,
-  barrierDismissible: barrierDismissible,
-  builder: (_) => _withOpenerDirection(
-    context,
-    AppDialog.singleAction(
-      title: title,
-      content: content,
-      customContent: customContent,
-      confirmText: confirmText,
-      onConfirm: onConfirm,
-      icon: icon,
-      size: size,
-      scrollable: scrollable,
+}) {
+  Widget dialog(AppDialogSize size) => AppDialog.singleAction(
+    title: title,
+    content: content,
+    customContent: customContent,
+    confirmText: confirmText,
+    onConfirm: onConfirm,
+    icon: icon,
+    size: size,
+    scrollable: scrollable,
+  );
+  return showDialogUntilTornDown<bool>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    builder: (_) => _withOpenerDirection(
+      context,
+      sizeListenable == null
+          ? dialog(size)
+          : ValueListenableBuilder<AppDialogSize>(
+              valueListenable: sizeListenable,
+              builder: (_, size, _) => dialog(size),
+            ),
     ),
-  ),
-);
+  );
+}
 
 Future<bool?> showTwoActionsDialog({
   required BuildContext context,

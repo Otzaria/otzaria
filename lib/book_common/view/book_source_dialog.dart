@@ -11,7 +11,9 @@ import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart'
     show formatHebrewYear;
+import 'package:otzaria/tools/biographies/models/author_lineage.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
+import 'package:otzaria/tools/biographies/widgets/author_lineage_panel.dart';
 import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
 import 'package:otzaria/tools/open_tool_tab.dart';
 import 'package:otzaria/tools/tool_query.dart';
@@ -170,21 +172,29 @@ Future<bool> Function(int? bookId, String link) openOtzarBook = (
   link,
 ) => OtzarUtils.openBook(bookId, link);
 
+/// רוחב החלון שממנו תרשים המחבר מוצג בטור לצד הפרטים, ולא מתחת להם.
+const double _kLineageSideBreakpoint = 900;
+
+/// רוחב טור התרשים, כולל הרווח שבינו לבין הפרטים.
+const double _kLineageSideWidth = 290;
+
 /// מציג את כל פרטי הספר הזמינים, גם מחוץ לקורא הטקסט.
 Future<void> showBookDetailsDialog(
   BuildContext context,
   Book book, {
   BookInformation? information,
 }) {
+  final size = ValueNotifier(AppDialogSize.medium);
   return showSingleActionDialog(
     context: context,
     title: 'אודות הספר',
     icon: OtzariaIcons.book_information_24_regular,
-    size: AppDialogSize.medium,
+    sizeListenable: size,
     confirmText: 'סגור',
     customContent: _BookDetailsDialogContent(
       book: book,
       information: information,
+      size: size,
       openBiography: (dialogContext, id) {
         Navigator.of(dialogContext).pop();
         if (context.mounted) {
@@ -204,10 +214,12 @@ class _BookDetailsDialogContent extends StatefulWidget {
   final BookInformation? information;
 
   final void Function(BuildContext, String) openBiography;
+  final ValueNotifier<AppDialogSize> size;
 
   const _BookDetailsDialogContent({
     required this.book,
     required this.openBiography,
+    required this.size,
     this.information,
   });
 
@@ -221,6 +233,7 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
   final _scroll = ScrollController();
   List<ExternalLibraryBook> _otzarBooks = const [];
   List<Biography> _authorBiographies = const [];
+  AuthorLineage? _lineage;
   final _biographies = BiographiesRepository.instance;
 
   @override
@@ -263,10 +276,22 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
     try {
       final found = await _biographies.forCatalogAuthors(names);
       final authors = found.values.toSet().toList();
+      // תרשים רק למחבר יחיד: לספר של כמה מחברים אין "קשרים" אחד.
+      AuthorLineage? lineage;
+      if (authors.length == 1) {
+        final built = AuthorLineage.of(
+          authors.single,
+          await _biographies.loadAll(),
+        );
+        if (AuthorLineagePanel.hasContent(built)) lineage = built;
+      }
       if (mounted &&
           revision == _biographies.revision &&
           (authors.isNotEmpty || _authorBiographies.isNotEmpty)) {
-        setState(() => _authorBiographies = authors);
+        setState(() {
+          _authorBiographies = authors;
+          _lineage = lineage;
+        });
       }
     } catch (e) {
       debugPrint('Author biographies unavailable: $e');
@@ -275,11 +300,21 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
 
   @override
   Widget build(BuildContext context) {
+    final lineage = _lineage;
+    final beside =
+        lineage != null &&
+        MediaQuery.sizeOf(context).width >= _kLineageSideBreakpoint;
+    final wanted = beside ? AppDialogSize.large : AppDialogSize.medium;
+    if (widget.size.value != wanted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.size.value = wanted;
+      });
+    }
     // פס הגלילה והגלילה קיימים מהפריים הראשון והתוכן נטען בתוכם: פס גלילה
     // שנבנה רק אחרי שהמידע הגיע לא צויר בכלל. פס קבוע, כי תיאור מורחב ארוך
     // חותך את הכרטיסים שמתחתיו ובלי פס אין סימן לכך שיש המשך.
     return SizedBox(
-      width: 500,
+      width: beside ? 500 + _kLineageSideWidth : 500,
       child: AppScrollbar(
         controller: _scroll,
         thumbVisibility: true,
@@ -304,6 +339,8 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
                 _otzarBooks,
                 _authorBiographies,
                 (id) => widget.openBiography(context, id),
+                lineage,
+                beside,
               );
             },
           ),
@@ -320,6 +357,8 @@ Widget _buildBookDetailsContent(
   List<ExternalLibraryBook> otzarBooks,
   List<Biography> authorBiographies,
   ValueChanged<String> openBiography,
+  AuthorLineage? lineage,
+  bool lineageBeside,
 ) {
   final bookDetails = information.fileDetails;
   final bookSource = information.source ?? 'לא נמצא מקור';
@@ -406,75 +445,99 @@ Widget _buildBookDetailsContent(
   ];
 
   const gap = SizedBox(height: AppTokens.spaceMD);
-  return AppSelectionArea(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DetailsHeading(
-          title: book.title,
-          subtitle: information.authors.join(', '),
-        ),
-        gap,
-        if (authorBiographies.isNotEmpty) ...[
-          BookAuthorBiographies(
-            biographies: authorBiographies,
-            openBiography: openBiography,
-          ),
-          gap,
-        ],
-        if (facts.isNotEmpty) ...[
-          DetailsCard(
-            title: 'פרטי הספר',
-            icon: OtzariaIcons.book_information_24_regular,
-            children: facts,
-          ),
-          gap,
-        ],
-        if (mergedDescription != null) ...[
-          DetailsCard(
-            title: 'תיאור',
-            icon: FluentIcons.document_text_24_regular,
-            children: [
-              _MergedDescriptionSection(
-                lead: mergedDescription.lead,
-                rest: mergedDescription.rest,
-              ),
-            ],
-          ),
-          gap,
-        ] else if (information.shortDescription != null ||
-            information.fullDescription != null) ...[
-          DetailsCard(
-            title: 'תיאור',
-            icon: FluentIcons.document_text_24_regular,
-            children: [
-              if (information.shortDescription != null)
-                DetailsText(information.shortDescription!, bold: true),
-              if (information.fullDescription != null)
-                DetailsText(information.fullDescription!),
-            ],
-          ),
-          gap,
-        ],
-        DetailsCard(
-          title: 'מקור הספר',
-          icon: OtzariaIcons.book_information_24_filled,
+  final lineagePanel = lineage == null
+      ? null
+      : AuthorLineagePanel(lineage: lineage, openBiography: openBiography);
+  Widget withLineageBeside(Widget details) =>
+      lineagePanel == null || !lineageBeside
+      ? details
+      : Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppTokens.spaceSMD,
+            Expanded(child: details),
+            SizedBox(
+              width: _kLineageSideWidth,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppTokens.spaceMD,
+                ),
+                child: lineagePanel,
               ),
-              child: pluginProviderName != null
-                  ? Text('ספר מתוסף: $pluginProviderName')
-                  : isTashma
-                  ? const _TashmaCopyrightNotice()
-                  : _SourceCredit(info: sourceInfo),
             ),
-            if (hasPath) _buildFilePathSection(bookDetails['נתיב הקובץ']!),
           ],
-        ),
-      ],
+        );
+  return AppSelectionArea(
+    child: withLineageBeside(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DetailsHeading(
+            title: book.title,
+            subtitle: information.authors.join(', '),
+          ),
+          gap,
+          if (authorBiographies.isNotEmpty) ...[
+            BookAuthorBiographies(
+              biographies: authorBiographies,
+              openBiography: openBiography,
+            ),
+            gap,
+          ],
+          if (lineagePanel != null && !lineageBeside) ...[lineagePanel, gap],
+          if (facts.isNotEmpty) ...[
+            DetailsCard(
+              title: 'פרטי הספר',
+              icon: OtzariaIcons.book_information_24_regular,
+              children: facts,
+            ),
+            gap,
+          ],
+          if (mergedDescription != null) ...[
+            DetailsCard(
+              title: 'תיאור',
+              icon: FluentIcons.document_text_24_regular,
+              children: [
+                _MergedDescriptionSection(
+                  lead: mergedDescription.lead,
+                  rest: mergedDescription.rest,
+                ),
+              ],
+            ),
+            gap,
+          ] else if (information.shortDescription != null ||
+              information.fullDescription != null) ...[
+            DetailsCard(
+              title: 'תיאור',
+              icon: FluentIcons.document_text_24_regular,
+              children: [
+                if (information.shortDescription != null)
+                  DetailsText(information.shortDescription!, bold: true),
+                if (information.fullDescription != null)
+                  DetailsText(information.fullDescription!),
+              ],
+            ),
+            gap,
+          ],
+          DetailsCard(
+            title: 'מקור הספר',
+            icon: OtzariaIcons.book_information_24_filled,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppTokens.spaceSMD,
+                ),
+                child: pluginProviderName != null
+                    ? Text('ספר מתוסף: $pluginProviderName')
+                    : isTashma
+                    ? const _TashmaCopyrightNotice()
+                    : _SourceCredit(info: sourceInfo),
+              ),
+              if (hasPath) _buildFilePathSection(bookDetails['נתיב הקובץ']!),
+            ],
+          ),
+        ],
+      ),
     ),
   );
 }
