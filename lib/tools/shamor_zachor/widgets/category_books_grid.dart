@@ -13,6 +13,7 @@ import '../providers/shamor_zachor_data_provider.dart';
 import '../providers/shamor_zachor_progress_provider.dart';
 import '../models/book_model.dart';
 import 'book_card_widget.dart'; // Using the rich card
+import 'category_progress.dart';
 
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 
@@ -41,6 +42,9 @@ class CategoryBooksGrid extends StatefulWidget {
 class _CategoryBooksGridState extends State<CategoryBooksGrid> {
   static final Logger _logger = Logger('CategoryBooksGrid');
   final Set<String> _locallyRemovedBookKeys = <String>{};
+
+  /// תת-קטגוריות פתוחות. כולן מתחילות מקופלות, כדי שהמסך ייפתח בסיכום.
+  final Set<String> _expandedSections = <String>{};
 
   String _bookLocalKey(String category, String bookName, BookDetails details) {
     if (details.id != null) {
@@ -125,11 +129,12 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
                 if (widget.category!.subcategories != null &&
                     widget.category!.subcategories!.isNotEmpty) {
                   // אם כל הספרים סוננו (אין תוצאות בפילטר) - הצג חיווי במקום עץ ריק
+                  final allBooks = _getAllBooksRecursive(
+                    widget.category!,
+                    effectiveTopLevelName,
+                  );
                   final allFiltered = _filterBooks(
-                    _getAllBooksRecursive(
-                      widget.category!,
-                      effectiveTopLevelName,
-                    ),
+                    allBooks,
                     progressProvider,
                     dataProvider,
                   );
@@ -139,6 +144,14 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
                   return ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
+                      // ב"כל הספרים" אין סיכום: היחידות שונות (דפים, פרקים).
+                      if (!isAllBooksVirtual) ...[
+                        CategoryProgressCard(
+                          title: 'סה"כ ${widget.category!.name}',
+                          progress: _progressOf(allBooks, progressProvider),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
                       // 1. Direct books in this category (only if NOT "All Books")
                       if (!isAllBooksVirtual)
                         Builder(
@@ -166,20 +179,19 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
                               return const SizedBox.shrink();
                             }
 
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildSectionHeader(
-                                  'ספרים ב${widget.category!.name}',
-                                ),
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 24),
+                              child: _buildSection(
+                                'ספרים ב${widget.category!.name}',
+                                directBooks,
                                 _buildBooksGrid(
                                   filtered,
                                   progressProvider,
                                   dataProvider,
                                   shrinkWrap: true,
                                 ),
-                                const SizedBox(height: 24),
-                              ],
+                                progressProvider,
+                              ),
                             );
                           },
                         ),
@@ -202,16 +214,25 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
 
                         if (filtered.isEmpty) return const SizedBox.shrink();
 
+                        final grid = _buildBooksGrid(
+                          filtered,
+                          progressProvider,
+                          dataProvider,
+                          shrinkWrap: true,
+                        );
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildSectionHeader(sub.name),
-                            _buildBooksGrid(
-                              filtered,
-                              progressProvider,
-                              dataProvider,
-                              shrinkWrap: true,
-                            ),
+                            if (isAllBooksVirtual) ...[
+                              _buildSectionHeader(sub.name),
+                              grid,
+                            ] else
+                              _buildSection(
+                                sub.name,
+                                subBooks,
+                                grid,
+                                progressProvider,
+                              ),
                             const SizedBox(height: 32),
                           ],
                         );
@@ -271,6 +292,36 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
           title: 'אין ספרים להצגה',
         );
     }
+  }
+
+  /// הסכום נספר מכל ספרי הקטגוריה, גם אלה שהסינון מסתיר.
+  CategoryProgress _progressOf(
+    List<Map<String, dynamic>> books,
+    ShamorZachorProgressProvider progressProvider,
+  ) => CategoryProgress.of(
+    books.map((book) => book['details'] as BookDetails),
+    progressProvider,
+  );
+
+  Widget _buildSection(
+    String title,
+    List<Map<String, dynamic>> books,
+    Widget grid,
+    ShamorZachorProgressProvider progressProvider,
+  ) {
+    final key = '${widget.category!.name}/$title';
+    final expanded = _expandedSections.contains(key);
+    return CategoryProgressSection(
+      title: title,
+      progress: _progressOf(books, progressProvider),
+      expanded: expanded,
+      onToggle: () => setState(
+        () => expanded
+            ? _expandedSections.remove(key)
+            : _expandedSections.add(key),
+      ),
+      child: grid,
+    );
   }
 
   Widget _buildSectionHeader(String title) {
