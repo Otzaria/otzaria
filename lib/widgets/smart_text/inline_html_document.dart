@@ -27,6 +27,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import 'package:html/dom.dart' as dom;
 import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
 import 'package:otzaria/theme/app_fonts.dart';
+import 'package:otzaria/theme/heading_levels.dart';
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_tokenizer.dart';
 import 'package:otzaria/widgets/smart_text/line_direction.dart';
@@ -127,22 +128,27 @@ class InlineHtmlDocument {
   /// מנסה להמיר את [html] (אחרי processText) לשורה. null — נדרש HtmlWidget.
   ///
   /// התוצאה (גם null) נשמרת ב-LRU לפי (html, סגנון, גופן משתנה).
-  static InlineHtmlLine? parseLine(String html, TextStyle baseStyle) {
+  static InlineHtmlLine? parseLine(
+    String html,
+    TextStyle baseStyle, {
+    HeadingLevelStyle? level,
+  }) {
     if (html.isEmpty || html.length > _cacheMaxChars) {
-      return _parseLineUncached(html, baseStyle);
+      return _parseLineUncached(html, baseStyle, level);
     }
     // גופן מערכת משתנה מזוהה ברקע ומשנה את fontVariations של הבולד.
     final key = (
       html,
       baseStyle,
       AppFonts.boldFontVariations(baseStyle.fontFamily) != null,
+      level,
     );
     final cached = _cache.remove(key);
     if (cached != null) {
       _cache[key] = cached;
       return cached.$1;
     }
-    final result = _parseLineUncached(html, baseStyle);
+    final result = _parseLineUncached(html, baseStyle, level);
     if (result == null) SmartTextRenderStats.fullPathHtml(html);
     // אומדן: כל רצף הוא ספאן וסגנון.
     final nodes = 1 + 2 * (result?.document.runs.length ?? 0);
@@ -161,7 +167,10 @@ class InlineHtmlDocument {
     return result;
   }
 
-  static final LinkedHashMap<(String, TextStyle, bool), (InlineHtmlLine?, int)>
+  static final LinkedHashMap<
+    (String, TextStyle, bool, HeadingLevelStyle?),
+    (InlineHtmlLine?, int)
+  >
   _cache = LinkedHashMap();
   static int _cacheChars = 0;
   static int _cacheNodes = 0;
@@ -176,7 +185,11 @@ class InlineHtmlDocument {
     _cacheNodes = 0;
   }
 
-  static InlineHtmlLine? _parseLineUncached(String html, TextStyle baseStyle) {
+  static InlineHtmlLine? _parseLineUncached(
+    String html,
+    TextStyle baseStyle,
+    HeadingLevelStyle? level,
+  ) {
     final nodes = parseInlineHtmlNodes(html);
     if (nodes == null) return null;
     final heading = _wholeLineHeading(nodes);
@@ -184,6 +197,7 @@ class InlineHtmlDocument {
       final style = SimpleInlineHtml.headingStyleForTag(
         heading.localName!,
         baseStyle,
+        level: level,
       );
       if (style == null) return null;
       final document = _InlineBuilder(

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/theme/heading_levels.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -427,6 +429,47 @@ class TextSettingsTab extends StatelessWidget {
           onChanged: (value) {
             context.read<SettingsBloc>().add(
               UpdateDefaultContinuousReadingMode(value),
+            );
+          },
+        ),
+        StatefulBuilder(
+          builder: (context, setState) {
+            bool read(String key) =>
+                Settings.getValue<bool>(key, defaultValue: false) ?? false;
+            final enabled = read(HeadingLevels.settingKey);
+            final centered = read(HeadingLevels.centerKey);
+            return Column(
+              children: [
+                SettingsSwitchTile(
+                  icon: FluentIcons.text_header_1_24_regular,
+                  title: context.settingsText('עיצוב כותרות לפי רמה'),
+                  subtitle: context.settingsText(
+                    enabled
+                        ? 'הכותרות מדורגות בגודל ובצבע, עם רווח לפניהן. נכנס לתוקף בפתיחת הספר מחדש'
+                        : 'הכותרות מוצגות בעיצוב ברירת המחדל',
+                  ),
+                  value: enabled,
+                  onChanged: (value) {
+                    setState(() {
+                      Settings.setValue<bool>(HeadingLevels.settingKey, value);
+                    });
+                  },
+                ),
+                if (enabled)
+                  SettingsSwitchTile(
+                    icon: FluentIcons.text_align_center_24_regular,
+                    title: context.settingsText('מרכוז כותרות ראשיות'),
+                    subtitle: context.settingsText(
+                      'כותרות ברמה 1 ו-2 במרכז השורה, בספרים שבהם רמה 2 היא כותרת פרק',
+                    ),
+                    value: centered,
+                    onChanged: (value) {
+                      setState(() {
+                        Settings.setValue<bool>(HeadingLevels.centerKey, value);
+                      });
+                    },
+                  ),
+              ],
             );
           },
         ),

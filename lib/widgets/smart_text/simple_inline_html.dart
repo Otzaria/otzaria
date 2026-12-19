@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/theme/app_fonts.dart';
+import 'package:otzaria/theme/heading_levels.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart';
 
 /// יחסי הגדלים של fwfh ל-`<small>`/`<sup>` ול-`<big>`.
@@ -39,7 +40,11 @@ class SimpleInlineHtml {
   };
 
   /// הסגנון שבו fwfh מציג שורה שכולה כותרת, או null כשהשורה אינה כותרת.
-  static TextStyle? headingStyle(String html, TextStyle baseStyle) {
+  static TextStyle? headingStyle(
+    String html,
+    TextStyle baseStyle, {
+    HeadingLevelStyle? level,
+  }) {
     if (!html.contains('<h')) return null;
     final match = _wholeLineHeadingRegex.firstMatch(html);
     if (match == null) return null;
@@ -53,18 +58,24 @@ class SimpleInlineHtml {
         return null;
       }
     }
-    return headingStyleForTag('h${match[1]}', baseStyle);
+    return headingStyleForTag('h${match[1]}', baseStyle, level: level);
   }
 
   /// הסגנון של כותרת [tag] (`h1`-`h6`) שכל השורה בתוכה.
-  static TextStyle? headingStyleForTag(String tag, TextStyle baseStyle) {
+  static TextStyle? headingStyleForTag(
+    String tag,
+    TextStyle baseStyle, {
+    HeadingLevelStyle? level,
+  }) {
     final defaultScale = _defaultHeadingScale[tag];
     if (defaultScale == null) return null;
     final fontFamily = baseStyle.fontFamily;
     final sizeOverride = AppFonts.headingFontSizeOverride(tag, fontFamily);
-    final scale = sizeOverride == null
-        ? defaultScale
-        : double.tryParse(sizeOverride.replaceFirst('em', ''));
+    final scale =
+        level?.scale ??
+        (sizeOverride == null
+            ? defaultScale
+            : double.tryParse(sizeOverride.replaceFirst('em', '')));
     if (scale == null) return null;
     final weightOverride = AppFonts.headingFontWeightOverride(tag, fontFamily);
     final weight = weightOverride == null
@@ -75,6 +86,7 @@ class SimpleInlineHtml {
           );
     return baseStyle.copyWith(
       fontSize: (baseStyle.fontSize ?? 14.0) * scale,
+      color: level?.color,
       fontWeight: weight,
       fontVariations:
           baseStyle.fontVariations ??

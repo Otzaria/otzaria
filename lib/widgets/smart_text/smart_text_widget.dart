@@ -10,6 +10,7 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/text_book/utils/hadran_spacing.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/theme/app_fonts.dart';
+import 'package:otzaria/theme/heading_levels.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/search_highlight_css.dart';
 import 'package:otzaria/utils/file/markdown_to_otzaria.dart';
@@ -140,22 +141,32 @@ class SmartTextWidget extends StatelessWidget {
         ),
       );
     }
+    // עיצוב לפי רמת כותרת: רק כששורה שלמה היא כותרת אחת, והמתג פעיל.
+    final headingLevel = HeadingLevels.forTag(
+      HeadingLevels.tagOfLine(text),
+      Theme.of(context).colorScheme,
+      sectionTop: HeadingBookScope.sectionTopOf(context),
+    );
     Widget buildResolved() {
       final processed = TextRendererService.processText(text, settings);
       final hadran = hadranDisplayHtml(
         processed,
         source: highlightSourceText ?? text,
       );
-      final content = _buildResolved(
-        context,
-        bookId != null && sectionIndex != null
-            ? PluginHighlightRegistry.instance.getAllHighlights(
-                bookId: bookId,
-                sectionIndex: sectionIndex,
-                bookUid: highlightBookUid,
-              )
-            : const [],
-        hadran ?? processed,
+      final content = _withHeadingSpacing(
+        headingLevel,
+        _buildResolved(
+          context,
+          headingLevel,
+          bookId != null && sectionIndex != null
+              ? PluginHighlightRegistry.instance.getAllHighlights(
+                  bookId: bookId,
+                  sectionIndex: sectionIndex,
+                  bookUid: highlightBookUid,
+                )
+              : const [],
+          hadran ?? processed,
+        ),
       );
       if (hadran == null) return content;
       return Padding(
@@ -177,8 +188,19 @@ class SmartTextWidget extends StatelessWidget {
     );
   }
 
+  /// רווח לפני הכותרת ואחריה. שוליים של fwfh נחתכים בקצות הגוף, ושורת כותרת
+  /// היא כל הגוף — לכן הרווח נוסף סביב הווידג'ט.
+  static Widget _withHeadingSpacing(HeadingLevelStyle? level, Widget child) {
+    if (level == null) return child;
+    return Padding(
+      padding: EdgeInsets.only(top: level.topSpace, bottom: level.bottomSpace),
+      child: child,
+    );
+  }
+
   Widget _buildResolved(
     BuildContext context,
+    HeadingLevelStyle? headingLevel,
     List<PluginHighlight> highlights,
     String processedHtml,
   ) {
@@ -245,7 +267,11 @@ class SmartTextWidget extends StatelessWidget {
     // מסלול מהיר: שורה שכל ה-markup בה inline מוצגת ב-Text.rich, בספאנים זהים
     // לאלה ש-HtmlWidget היה בונה — בלי עלות עץ הווידג'טים של fwfh.
     if (renderMode == RenderMode.column && !debugForceHtmlWidget) {
-      final line = InlineHtmlDocument.parseLine(processedHtml, textStyle);
+      final line = InlineHtmlDocument.parseLine(
+        processedHtml,
+        textStyle,
+        level: headingLevel,
+      );
       if (line != null) {
         SmartTextRenderStats.fastLine(heading: line.isHeading);
         final document = line.document;
@@ -255,7 +281,9 @@ class SmartTextWidget extends StatelessWidget {
         final lineStyle = line.style;
         final staticSpan = document.staticSpan;
         final ltr = line.isLtr;
-        final textAlign = settings.justifyText
+        final textAlign = line.isHeading && headingLevel?.centered == true
+            ? TextAlign.center
+            : settings.justifyText
             ? TextAlign.justify
             : (ltr ? TextAlign.left : TextAlign.right);
         // רוחב מלא כמו <div> בלוק ב-HtmlWidget - אחרת מסכים שעוטפים שורה
@@ -304,7 +332,12 @@ class SmartTextWidget extends StatelessWidget {
     SmartTextRenderStats.fullLine(columnMode: renderMode == RenderMode.column);
     // הציור המורם נמדד בסגנון השורה — בכותרת זה סגנון הכותרת, כמו הגליף שבה.
     final lineStyle =
-        SimpleInlineHtml.headingStyle(processedHtml, textStyle) ?? textStyle;
+        SimpleInlineHtml.headingStyle(
+          processedHtml,
+          textStyle,
+          level: headingLevel,
+        ) ??
+        textStyle;
 
     // סמן-מספר וטווח-ציטוט נשארים בשורה בצבע הקישור; fwfh לא מכיר
     // inherit ולכן הערך מפורש. צבעי אותיות המפרשים המורמות נפתרים ב-wrap.
@@ -382,10 +415,17 @@ class SmartTextWidget extends StatelessWidget {
                 headingColorCss: headingColorCss,
               );
               if (elementCss != null) return elementCss;
-              final headingCss = smartTextHeadingCss(
-                element.localName,
-                fontFamily,
-              );
+              final isLevelHeading =
+                  headingLevel != null &&
+                  element.localName == HeadingLevels.tagOfLine(processedHtml);
+              final headingCss = <String, String>{
+                ...smartTextHeadingCss(element.localName, fontFamily),
+                if (isLevelHeading) ...{
+                  'font-size': '${headingLevel.scale}em',
+                  'color': ?headingLevel.cssColor,
+                  if (headingLevel.centered) 'text-align': 'center',
+                },
+              };
               if (!hasMarkdownBlock) {
                 return headingCss.isEmpty ? null : headingCss;
               }
