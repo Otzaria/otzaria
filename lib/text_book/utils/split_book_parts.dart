@@ -14,3 +14,11 @@ const Map<String, String> kSplitBookNextPart = {
 
 /// החלק שאחרי [title], או null.
 String? splitBookNextPart(String title) => kSplitBookNextPart[title];
+
+/// החלק שלפני [title], או null.
+String? splitBookPreviousPart(String title) {
+  for (final MapEntry(:key, :value) in kSplitBookNextPart.entries) {
+    if (value == title) return key;
+  }
+  return null;
+}

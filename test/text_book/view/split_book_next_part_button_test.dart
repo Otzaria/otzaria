@@ -35,10 +35,13 @@ void main() {
 
   final requested = <String>[];
   late SplitBookPartLoader originalLoader;
+  late Future<int> Function(TextBook) originalLastLine;
 
   setUp(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     originalLoader = splitBookPartLoader;
+    originalLastLine = splitBookPartLastLine;
+    splitBookPartLastLine = (_) async => 842;
     requested.clear();
     splitBookPartLoader = (title, current) async {
       requested.add(title);
@@ -46,7 +49,10 @@ void main() {
     };
   });
 
-  tearDown(() => splitBookPartLoader = originalLoader);
+  tearDown(() {
+    splitBookPartLoader = originalLoader;
+    splitBookPartLastLine = originalLastLine;
+  });
 
   Future<_RecordingTabsBloc> pumpPageShape(
     WidgetTester tester, {
@@ -228,6 +234,33 @@ void main() {
     expect(next.book.title, 'מלכים ב');
     expect(next.index, 0);
     expect(next.toJson()['showPageShapeView'], isFalse);
+  });
+
+  final previousButton = find.byKey(
+    const ValueKey('split-book-previous-part'),
+  );
+
+  testWidgets('מסך העיון: בראש שמואל ב — חזרה אל סוף שמואל א', (tester) async {
+    final tabs = await pumpCombined(tester, title: 'שמואל ב');
+
+    expect(find.text('חזור לשמואל א'), findsOneWidget);
+    expect(nextButton, findsNothing);
+    await tester.tap(previousButton);
+    await tester.pumpAndSettle();
+
+    final previous =
+        tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
+    expect(previous.book.title, 'שמואל א');
+    expect(previous.index, 842);
+  });
+
+  testWidgets('החזרה מופיעה רק בראש: אחרי גלילה פנימה — נעלמת', (tester) async {
+    await pumpCombined(tester, title: 'שמואל ב', lineCount: 200);
+    expect(previousButton, findsOneWidget);
+
+    await tester.fling(find.byType(CombinedView), const Offset(0, -600), 2000);
+    await tester.pumpAndSettle();
+    expect(previousButton, findsNothing);
   });
 
   testWidgets('מסך העיון בתצוגה מקדימה — אין כפתור', (tester) async {
