@@ -122,6 +122,12 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   final Map<String, SearchResultBookDisplay> _bookDisplays = {};
   final Set<String> _bookDisplayLoads = {};
   bool _isAutoLoadInFlight = false;
+
+  /// קטגוריה שנלחצה בעץ ועוד לא נמצאה בתוצאות הטעונות (#7625).
+  String? _pendingFacetScroll;
+
+  /// התוצאות שהיו כשביקשנו עמוד המשך עבור [_pendingFacetScroll].
+  List<SearchResult>? _pendingFacetScrollFrom;
   late SearchResultParashaResolver _parashaResolver;
   StreamSubscription<LibraryState>? _parashaCatalogSubscription;
   List<SearchResult>? _pendingParashaResults;
@@ -337,6 +343,54 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     final config = state.configuration;
     return '${state.searchQuery} ${config.sortBy} ${config.searchMode} '
         '${config.distance} ${config.resultGrouping}';
+  }
+
+  /// גלילה לתוצאה הראשונה שבתוך [facet] בלי לשנות את הסינון (#7625).
+  /// כשהיא עוד לא נטענה נטענים עמודי המשך עד שהיא מגיעה.
+  void scrollToFacet(String facet) {
+    _pendingFacetScroll = facet;
+    _pendingFacetScrollFrom = null;
+    unawaited(_scrollToPendingFacet());
+  }
+
+  Future<void> _scrollToPendingFacet() async {
+    final facet = _pendingFacetScroll;
+    if (facet == null) return;
+    final bloc = context.read<SearchBloc>();
+    // עמודי המשך רק מצטרפים לסוף; סורקים רק את מה שנוסף מאז הבקשה הקודמת.
+    final from = _pendingFacetScrollFrom;
+    final results = bloc.state.results;
+    final scanned =
+        from != null &&
+            from.isNotEmpty &&
+            results.length >= from.length &&
+            identical(results[from.length - 1], from.last)
+        ? from.length
+        : 0;
+    final index = await bloc.firstLoadedResultIndexIn(facet, start: scanned);
+    if (!mounted || _pendingFacetScroll != facet) return;
+    if (index < 0) {
+      final state = bloc.state;
+      // עמוד שנכשל או בוטל לא מוסיף תוצאות; בלי העצירה הבקשה חוזרת בלי סוף.
+      if (state.hasMoreEngineResults &&
+          !identical(state.results, _pendingFacetScrollFrom)) {
+        _pendingFacetScrollFrom = state.results;
+        _maybeLoadMore();
+      } else if (!state.isLoading) {
+        _pendingFacetScroll = null;
+      }
+      return;
+    }
+    _pendingFacetScroll = null;
+    // הכרטיס נוסף לרשימה רק בבנייה הבאה.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _engineListController.jumpToItem(
+        index: index,
+        scrollController: _scrollController,
+        alignment: 0,
+      );
+    });
   }
 
   void _handleScroll() {
@@ -1111,6 +1165,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
             if (signature != _lastSearchSignature || facets != _lastFacets) {
               _anchor.clear();
+              _pendingFacetScroll = null;
               _lastSearchSignature = signature;
               _lastFacets = facets;
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1121,6 +1176,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
 
             _syncFilteredOutPreview(state);
+            if (!state.isLoading) unawaited(_scrollToPendingFacet());
 
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
