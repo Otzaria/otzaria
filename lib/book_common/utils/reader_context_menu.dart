@@ -158,7 +158,7 @@ AppContextMenuEntry buildReaderActionsRow({
 }
 
 /// האייקון "קישור" בשורת האייקונים: העתקת קישור ישיר לשורה [index] בספר
-/// [bookId].
+/// [bookId]. [onCopyWithLink] — ראה [buildDirectLinkSubmenuActions].
 AppContextMenuIconAction buildReaderDirectLinkAction({
   required int bookId,
   required BookSource source,
@@ -166,6 +166,7 @@ AppContextMenuIconAction buildReaderDirectLinkAction({
   required String? selectedText,
   TextMarkSelection? markSelection,
   required Future<BookProtection> Function() protection,
+  Future<void> Function(String link)? onCopyWithLink,
 }) {
   return AppContextMenuIconAction(
     label: 'קישור',
@@ -177,6 +178,7 @@ AppContextMenuIconAction buildReaderDirectLinkAction({
       selectedText: selectedText,
       markSelection: markSelection,
       protection: protection,
+      onCopyWithLink: onCopyWithLink,
     ),
   );
 }

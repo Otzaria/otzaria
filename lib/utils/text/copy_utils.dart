@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:html/dom.dart' as html_dom;
@@ -279,6 +281,25 @@ class CopyUtils {
     }
     buffer.write('<span dir="rtl" style="$style">${lines.last}</span>');
     return buffer.toString();
+  }
+
+  /// "העתק עם קישור" (#7632): בטקסט הפשוט הקישור בשורה נפרדת אחרי הטקסט,
+  /// וב-HTML כל שורה עטופה בו — הדבקה ב-Word נותנת טקסט מקושר. העטיפה היא
+  /// לכל שורה בנפרד כי [buildStyledHtml] הופך כל שורה לבלוק משלה.
+  static ({String plainText, String htmlText}) withLink(
+    ({String plainText, String htmlText}) content,
+    String link,
+  ) {
+    final href = const HtmlEscape(HtmlEscapeMode.attribute).convert(link);
+    return (
+      plainText: '${content.plainText.trimRight()}\n$link',
+      htmlText: content.htmlText
+          .split('\n')
+          .map(
+            (line) => line.trim().isEmpty ? line : '<a href="$href">$line</a>',
+          )
+          .join('\n'),
+    );
   }
 
   /// פריט לוח: טקסט פשוט, ובלי [plainTextOnly] גם HTML מעוצב לפי הגופן.

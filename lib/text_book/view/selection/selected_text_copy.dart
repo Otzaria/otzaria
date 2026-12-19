@@ -187,6 +187,7 @@ String resolveHtmlTextForSelection({
 /// [copyTarget] — בלי [copyProfile], ערוץ ההעתקה של היעד הזה חל על העותק.
 /// [source] — הבחירה בלי ציוני המפרשים, לפרופיל שמסתיר אותם.
 /// [plainTextOnly] — טקסט פשוט בלבד, בלי HTML מעוצב.
+/// [link] — "העתק עם קישור" (#7632): הקישור מצורף לעותק, ראה [CopyUtils.withLink].
 /// [protection] — הגבלת המו"ל של מקור הטקסט; ברירת המחדל היא של
 /// [textBookState]. [segmentCount] — מספר שורות המקור שבבחירה, כשידוע.
 Future<void> copySelectedTextForBook({
@@ -208,6 +209,7 @@ Future<void> copySelectedTextForBook({
   SourceSelection? source,
   BookNotes? sourceBookNotes,
   bool plainTextOnly = false,
+  String? link,
   BookProtection? protection,
   int? segmentCount,
 }) async {
@@ -240,16 +242,19 @@ Future<void> copySelectedTextForBook({
     fontFamily: fontFamily,
     fontSize: fontSize,
     plainTextOnly: plainTextOnly,
+    link: link,
   );
 }
 
-/// כותב ללוח תוכן מ-[buildSelectedTextCopy].
+/// כותב ללוח תוכן מ-[buildSelectedTextCopy], עם [link] כשניתן.
 Future<void> writeSelectedTextCopy(
   ({String plainText, String htmlText}) content, {
   required String fontFamily,
   required double fontSize,
   bool plainTextOnly = false,
+  String? link,
 }) async {
+  if (link != null) content = CopyUtils.withLink(content, link);
   final handler = debugSelectedTextCopyHandler;
   if (handler != null) return handler(content);
   await CopyUtils.copyStyledToClipboard(

@@ -2419,6 +2419,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             ),
             protection: state.protection,
             onCopy: () => _copyFormattedText(capturedText),
+            onCopyWithLink: (link) =>
+                _copyFormattedText(capturedText, false, null, false, link),
             onAddNote: () => _createNoteForCurrentLine(index, capturedText),
             onShare: DeviceChrome.isMobile
                 ? () => shareSelectedText(
@@ -3281,6 +3283,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     bool removeNikud = false,
     TextDisplayProfile? profile,
     bool plainTextOnly = false,
+    String? link,
   ]) async {
     // מפרש כבר טיפל בהעתקה - לא נדרוס
     if (widget.isMainText && _commentaryCopyHandled) return;
@@ -3337,6 +3340,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             ? textBookState.bookNotes
             : sourceWidget.anchorBookNotes,
         plainTextOnly: plainTextOnly,
+        link: link,
       );
     } catch (e) {
       if (mounted) {
