@@ -15,4 +15,11 @@ void main() {
     expect(splitBookNextPart('בראשית'), isNull);
     expect(splitBookNextPart('ישעיהו'), isNull);
   });
+
+  test('החלק הקודם — רק מן החלק השני', () {
+    expect(splitBookPreviousPart('שמואל ב'), 'שמואל א');
+    expect(splitBookPreviousPart('נחמיה'), 'עזרא');
+    expect(splitBookPreviousPart('שמואל א'), isNull);
+    expect(splitBookPreviousPart('בראשית'), isNull);
+  });
 }
