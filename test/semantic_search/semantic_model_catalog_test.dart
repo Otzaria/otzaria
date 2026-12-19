@@ -808,6 +808,31 @@ void main() {
   );
 
   test(
+    'an explicit download while offline never requests a catalogue',
+    () async {
+      installModelFiles(root);
+      final client = CatalogClient();
+      final locator = FakeLocator();
+      final downloads = FakeDownloads();
+      final repo = repository(
+        FakeBackend(),
+        FakeSettingsStore()
+          ..dataEnabled = true
+          ..isOfflineMode = true,
+        client,
+        locator,
+        downloads,
+      );
+
+      await repo.enableAndDownload();
+
+      expect(client.calls, 0);
+      expect(locator.lookups, isEmpty);
+      expect(downloads.urls, isEmpty);
+    },
+  );
+
+  test(
     'metadata changes notify the UI even if no vectors were installed',
     () async {
       installModelFiles(root);
