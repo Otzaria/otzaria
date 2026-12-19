@@ -21,6 +21,11 @@ void main() {
     test('מילה או מושג', () {
       expect(classOf(_word), kBodyItalicWordClass);
       expect(classOf('א <em>שני מונחים</em> ב ג ד ה ו'), kBodyItalicWordClass);
+      // ישות היא תו ולא רווח: שלוש מילים ולא ארבע.
+      expect(
+        classOf('(סא) <i>גמ\' בר&quot;ה שם:</i> ועוד כמה מילים אחריו בשורה'),
+        kBodyItalicWordClass,
+      );
     });
 
     test('משפט או מובאה', () {

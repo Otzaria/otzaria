@@ -158,6 +158,7 @@ final RegExp _markLike = RegExp(
 );
 final RegExp _tags = RegExp(r'<[^>]*>');
 final RegExp _entity = RegExp(r'&[a-zA-Z0-9#]+;');
+final RegExp _nbsp = RegExp(r'&(nbsp|#160|#xa0);', caseSensitive: false);
 final RegExp _classAttr = RegExp(
   r'''\sclass\s*=\s*(["'])(.*?)\1''',
   dotAll: true,
@@ -184,9 +185,11 @@ bool _isEmphasisTag(String t) =>
     t == 'b' || t == 'strong' || t == 'big' || t.length == 2 && t[0] == 'h';
 bool _isVoid(String t) => t == 'br' || t == 'img' || t == 'hr' || t == 'wbr';
 
+// ישות היא תו אחד (`בר&quot;ה` מילה אחת), ורק רווח קשיח הוא רווח.
 String _visible(String html) => html
     .replaceAll(_tags, ' ')
-    .replaceAll(_entity, ' ')
+    .replaceAll(_nbsp, ' ')
+    .replaceAll(_entity, '\'')
     .replaceAll(_space, ' ')
     .trim();
 
