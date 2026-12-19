@@ -9,7 +9,8 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/utils/note_anchor_utils.dart';
 import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
-import 'package:otzaria/utils/text/text_manipulation.dart' show isHeadingLine;
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show isHeadingLine, removeHtmlTags;
 
 /// סמני עוגן-מילה (טבלת link_anchor שבמסד): הזרקת אות סימון קטנה, למשל (א),
 /// בנקודה המדויקת בשורת המקור שבה יושבת הערת המפרש.
@@ -35,6 +36,27 @@ String? anchorMarkerText(Link link) {
   if (letter == null) return null;
   return kLinkAnchorVariants[linkAnchorStyleIndexFor(link.path2)].delimiter
       .wrap(letter);
+}
+
+/// אות בסוגריים בראש טקסט גלוי: "(י)", "[י]", "{י}" או "י)".
+final _leadingMarker = RegExp(
+  r'^\s*(?:\((?<p>[א-ת"׳״]{1,5})\)|\[(?<b>[א-ת"׳״]{1,5})\]'
+  r'|\{(?<c>[א-ת"׳״]{1,5})\}|(?<r>[א-ת"׳״]{1,5})\))(?=\s|$)',
+);
+
+/// טקסט הקטע [content] כבר פותח באות הסימון של [link] עצמו, למשל
+/// "(י) אחרונים:" בשער הציון (#7824). האות שבטקסט מקשרת אז לציון שבגוף
+/// הספר, ואות נוספת בכותרת הקטע הייתה כפולה.
+bool commentaryTextOpensWithMarker(String content, Link link) {
+  final letter = anchorMarkerLetter(link);
+  final match = _leadingMarker.firstMatch(removeHtmlTags(content));
+  if (letter == null || match == null) return false;
+  final head =
+      match.namedGroup('p') ??
+      match.namedGroup('b') ??
+      match.namedGroup('c') ??
+      match.namedGroup('r');
+  return _ordinal(letter) != null && _ordinal(letter) == _ordinal(head!);
 }
 
 const _beerHagolah = 'באר הגולה על שולחן ערוך אורח חיים';
