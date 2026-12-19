@@ -9,6 +9,9 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
+import 'package:otzaria/core/messages/plugin_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
@@ -368,6 +371,7 @@ Widget _host(
   InstalledPlugin plugin,
   _SettingsBloc settings, {
   List<InstalledPlugin>? pages,
+  GlobalKey<NavigatorState>? navigator,
 }) => MultiProvider(
   providers: [
     Provider<PluginSystemBloc>.value(value: _MockPluginSystemBloc()),
@@ -382,6 +386,7 @@ Widget _host(
     BlocProvider<SettingsBloc>.value(value: settings),
   ],
   child: MaterialApp(
+    navigatorKey: navigator,
     home: Scaffold(
       body: Stack(
         children: [
@@ -403,6 +408,7 @@ Future<void> _run(
   Future<void> Function(_FakePlatform platform) body, {
   InstalledPlugin? plugin,
   bool crashGuard = false,
+  GlobalKey<NavigatorState>? navigator,
   Widget Function(Widget)? wrap,
 }) async {
   final previousPlatform = InAppWebViewPlatform.instance ?? _FakePlatform();
@@ -425,7 +431,11 @@ Future<void> _run(
         PluginCrashGuard.setInitialBlockedForTesting({});
       }
       try {
-        final app = _host(plugin ?? _plugin(), settings);
+        final app = _host(
+          plugin ?? _plugin(),
+          settings,
+          navigator: navigator,
+        );
         await tester.pumpWidget(wrap?.call(app) ?? app);
         await tester.pump();
         await tester.runAsync(() async {});
@@ -910,6 +920,87 @@ void main() {
       );
     });
   }
+
+  testWidgets(
+    'אתר חסום: הודעה אחת בחלון של הלשונית, ולא מניסיון WebView קודם',
+    (tester) async {
+      addTearDown(UiSnack.hide);
+      // הלשונית בחלון משני; החלון שבפוקוס הוא אחר (לא מוצג בבדיקה).
+      final tabWindow = AppWindowKeys(id: const AppWindowId('window-tab'));
+      AppWindowKeys.activate(AppWindowKeys(id: const AppWindowId('focused')));
+      addTearDown(AppWindowKeys.resetForTest);
+      final window = _MockWindow();
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.addAll([Future.value(true), Future.value(true)]);
+      await _run(
+        tester,
+        io,
+        (platform) async {
+          final oldView = platform.mountedViews.single;
+          final controller = InAppWebViewController.fromPlatform(
+            platform: platform.controller,
+          );
+          final github = WebUri('https://github.com/Otzaria/otzaria');
+          final click = NavigationAction(
+            request: URLRequest(url: github),
+            isForMainFrame: true,
+            navigationType: NavigationType.LINK_ACTIVATED,
+          );
+          // כך הבקשה מגיעה ב-Windows: isForMainFrame תמיד true.
+          final document = WebResourceRequest(
+            url: github,
+            isForMainFrame: true,
+            headers: {'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8'},
+          );
+          final message = find.text(
+            PluginMessages.websiteBlocked('github.com'),
+          );
+          Future<void> clickIn(_FakeWebView view) async {
+            expect(
+              await view.params.shouldOverrideUrlLoading!(controller, click),
+              NavigationActionPolicy.CANCEL,
+            );
+            await tester.pump();
+          }
+
+          Future<void> requestIn(_FakeWebView view) async {
+            final response = await tester.runAsync(
+              () async =>
+                  view.params.shouldInterceptRequest!(controller, document),
+            );
+            expect(response?.statusCode, 204);
+            await tester.pump();
+          }
+
+          await _reload();
+          await tester.pump();
+          expect(oldView.disposals, 1);
+          await clickIn(oldView);
+          await requestIn(oldView);
+          expect(message, findsNothing);
+
+          final view = platform.mountedViews.last;
+          await requestIn(view);
+          expect(message, findsOneWidget);
+
+          // השער השני (או דף שמנווט שוב ושוב) לא מציג את ההודעה מחדש.
+          UiSnack.hide(window: tabWindow);
+          await tester.pump();
+          await clickIn(view);
+          await requestIn(view);
+          expect(message, findsNothing);
+        },
+        plugin: _developmentPlugin(),
+        navigator: tabWindow.navigator,
+        wrap: (host) => AppWindowScope(
+          controller: window,
+          geometry: window,
+          keys: tabWindow,
+          child: host,
+        ),
+      );
+    },
+  );
 
   testWidgets('קובץ כניסה קיים מציג WebView לאחר הבדיקה', (tester) async {
     final exists = Completer<bool>();
