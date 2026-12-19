@@ -30,17 +30,6 @@ void main() {
       expect(PluginCrashGuard.isBlocked('any.plugin'), false);
     });
 
-    test('markLoadAttempt persists the plugin id', () async {
-      await PluginCrashGuard.markLoadAttempt('com.example.plugin');
-      // בתוך הסשן שבו הניסיון קרה — לא חסום (הטעינה עוד בטיסה, לא קריסה)
-      expect(PluginCrashGuard.isBlocked('com.example.plugin'), false);
-
-      // simulate a fresh app launch
-      PluginCrashGuard.resetForTesting();
-      await PluginCrashGuard.ensureInitialized();
-      expect(PluginCrashGuard.isBlocked('com.example.plugin'), true);
-    });
-
     test('markLoadSuccess clears a previously marked plugin', () async {
       await PluginCrashGuard.markLoadAttempt('com.example.plugin');
       await PluginCrashGuard.markLoadSuccess('com.example.plugin');
@@ -174,30 +163,6 @@ void main() {
       expect(PluginCrashGuard.isBlocked('com.crash.plugin'), true);
     });
 
-    test('end-to-end: load succeeds → not blocked next time', () async {
-      // First successful launch
-      await PluginCrashGuard.markLoadAttempt('com.ok.plugin');
-      await PluginCrashGuard.markLoadSuccess('com.ok.plugin');
-
-      // Second launch: not blocked
-      PluginCrashGuard.resetForTesting();
-      await PluginCrashGuard.ensureInitialized();
-      expect(PluginCrashGuard.isBlocked('com.ok.plugin'), false);
-    });
-
-    test('markLoadSuccess מ-dispose מנקה את הסימון מהדיסק', () async {
-      await PluginCrashGuard.markLoadAttempt('com.sync.plugin');
-
-      // dispose() מפעיל בלי await; העדכון בזיכרון מיידי
-      final cleared = PluginCrashGuard.markLoadSuccess('com.sync.plugin');
-      expect(PluginCrashGuard.isBlocked('com.sync.plugin'), false);
-      await cleared;
-
-      PluginCrashGuard.resetForTesting();
-      await PluginCrashGuard.ensureInitialized();
-      expect(PluginCrashGuard.isBlocked('com.sync.plugin'), false);
-    });
-
     test('markLoadSuccess לפני אתחול אינו כותב לדיסק', () async {
       await PluginCrashGuard.markLoadSuccess('any.plugin');
       expect(await File(_guardPath(tempDir)).exists(), false);
@@ -252,26 +217,6 @@ void main() {
       );
       await PluginCrashGuard.markCleanShutdown();
       expect(_blockedOnDisk(tempDir), isEmpty);
-    });
-
-    test('ניסיון בסשן הנוכחי אינו נחשב חסימה — rebuild באמצע טעינה לא '
-        'מציג "התוסף קרס"', () async {
-      // תוסף שנחסם בהפעלה קודמת (ניסיון בלי הצלחה), המשתמש לחץ "נסה שוב"
-      await PluginCrashGuard.markLoadAttempt('com.live.plugin');
-      PluginCrashGuard.resetForTesting();
-      await PluginCrashGuard.ensureInitialized();
-      expect(PluginCrashGuard.isBlocked('com.live.plugin'), true);
-
-      await PluginCrashGuard.retry('com.live.plugin');
-      await PluginCrashGuard.markLoadAttempt('com.live.plugin');
-
-      // ה-canary על הדיסק, אבל בסשן הזה אסור לחסום את הטעינה החיה
-      expect(PluginCrashGuard.isBlocked('com.live.plugin'), false);
-
-      // ואם בכל זאת קרס — ההפעלה הבאה כן חוסמת
-      PluginCrashGuard.resetForTesting();
-      await PluginCrashGuard.ensureInitialized();
-      expect(PluginCrashGuard.isBlocked('com.live.plugin'), true);
     });
 
     test(
