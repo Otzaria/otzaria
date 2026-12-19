@@ -229,7 +229,7 @@ void main() {
         result,
         contains(
           // העוגן אחרי רווח: הסמן מוסיף רווח רגיל אחריו (#4394, סבב 4).
-          '<span class="link-anchor link-anchor-0">(א) </span>',
+          '<span class="link-anchor link-anchor-0">(א)\u00A0</span>',
         ),
       );
       // הסמן נכנס צמוד לפני "יתגבר" — בלי אף תו גלוי בין הסמן למילה
@@ -239,7 +239,7 @@ void main() {
       expect(markerIndex, lessThan(wordIndex));
       final between = result.substring(
         markerIndex +
-            '<span class="link-anchor link-anchor-0">(א) </span>'.length,
+            '<span class="link-anchor link-anchor-0">(א)\u00A0</span>'.length,
         wordIndex,
       );
       expect(between.replaceAll(RegExp(r'<[^>]*>'), ''), isEmpty);
@@ -269,7 +269,7 @@ void main() {
       expect(
         fromRaw,
         endsWith(
-          '<span class="link-anchor link-anchor-0">(ג) </span>עולם',
+          '<span class="link-anchor link-anchor-0">(ג)\u00A0</span>עולם',
         ),
       );
     });
@@ -300,7 +300,7 @@ void main() {
         result,
         contains(
           '<a class="link-anchor link-anchor-0" href="otzaria://anchor?ref=7_0">'
-          '(א) </a>',
+          '(א)\u00A0</a>',
         ),
       );
       expect(result, contains('href="otzaria://anchor?ref=7_1"'));
@@ -459,7 +459,7 @@ void main() {
       );
       expect(
         result,
-        'אב&nbsp;<span class="link-anchor link-anchor-1">[ב] </span>גד',
+        'אב&nbsp;<span class="link-anchor link-anchor-1">[ב]\u00A0</span>גד',
       );
     });
 
@@ -631,8 +631,11 @@ void main() {
         },
       );
       expect(
-        // שני העוגנים בסוף מילה, לפני רווח.
-        RegExp(r'link-anchor-1"> \[א\]</span>').allMatches(result).length,
+        // שני העוגנים בסוף מילה, לפני רווח — הציון עובר לתחילת המילה
+        // שאחריו, ורווח הטקסט לפניו.
+        RegExp('link-anchor-1">\\[א\\]$kLinkAnchorTrailingGap</span>')
+            .allMatches(result)
+            .length,
         2,
       );
     });
@@ -839,7 +842,13 @@ void main() {
             if (t[0]![0] != '<') t,
         ];
         final count = visible.length;
-        String naiveInsert(int at) {
+        String naiveInsert(int anchor) {
+          // עוגן על רווח שאחריו מילה — הציון בתחילת המילה.
+          bool isSpace(int i) => i < count && visible[i][0] == ' ';
+          final at =
+              anchor + 1 < count && isSpace(anchor) && !isSpace(anchor + 1)
+              ? anchor + 1
+              : anchor;
           final out = StringBuffer();
           var seen = 0;
           var done = false;

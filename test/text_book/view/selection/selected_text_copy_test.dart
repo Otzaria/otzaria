@@ -265,10 +265,11 @@ void main() {
         ),
         settings: const RenderSettings(),
       );
-      // העוגן בסוף "רבי", לפני הרווח: הציון מקבל רווח רגיל לפניו (#4394).
-      // הרווח בתחום הציון, ולכן אינו מועתק לעולם.
+      // העוגן בסוף "רבי", לפני הרווח: הציון עובר לתחילת "יוחנן", והרווח שלו
+      // אחריו (#4394; בטקסט הבחירה הרווח שאינו נשבר הוא רווח רגיל). הרווח
+      // בתחום הציון, ולכן אינו מועתק לעולם.
       final (markerStart, markerEnd) = shown.markers.single;
-      expect(shown.text.substring(markerStart, markerEnd), ' $marker');
+      expect(shown.text.substring(markerStart, markerEnd), '$marker ');
       final selected = select(shown.text);
       final copied = await buildSelectedTextCopy(
         plainText: selected,
@@ -306,7 +307,9 @@ void main() {
           line: 'אמר רבי יוחנן הלכה',
           select: rabbiYochanan,
         ),
-        'רבי$marker יוחנן',
+        // הציון צמוד למילה שהוא מתייחס אליה, כמו בתצוגה (#4394).
+        'רבי $marker'
+        'יוחנן',
       );
     });
 

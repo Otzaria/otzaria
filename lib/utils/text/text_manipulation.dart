@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/book_common/utils/link_anchor_variants.dart'
+    show kLinkAnchorHeadClass;
 import 'package:otzaria/migration/database/daos/author_dao.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -2337,7 +2339,8 @@ String formatTextWithParentheses(String text) {
     if (char == 0x3C) {
       final tagEnd = _htmlTagEnd(text, i);
       if (tagEnd != -1) {
-        final anchorEnd = _linkAnchorElementEnd(text, i, tagEnd);
+        // גם אות בראש קטע מפרש מוצגת כציון, בלי הקטנת הסוגריים (#4394).
+        final anchorEnd = _linkAnchorElementEnd(text, i, tagEnd, head: true);
         i = anchorEnd == -1 ? tagEnd + 1 : anchorEnd;
         continue;
       }
@@ -2398,25 +2401,33 @@ String _maskLinkAnchors(String text) {
   return result.toString();
 }
 
-bool _hasLinkAnchorClass(String opening) {
+/// [head] — גם אות בראש קטע מפרש ([kLinkAnchorHeadClass]).
+bool _hasLinkAnchorClass(String opening, {bool head = false}) {
   if (!opening.contains('link-anchor')) return false;
   for (final match in _linkAnchorClasses.allMatches(opening)) {
     final classes = match.group(2);
     if (classes != null) {
-      return classes.split(_whitespaceRun).contains('link-anchor');
+      final names = classes.split(_whitespaceRun);
+      return names.contains('link-anchor') ||
+          (head && names.contains(kLinkAnchorHeadClass));
     }
   }
   return false;
 }
 
-int _linkAnchorElementEnd(String text, int start, int tagEnd) {
+int _linkAnchorElementEnd(
+  String text,
+  int start,
+  int tagEnd, {
+  bool head = false,
+}) {
   final opening = tagEnd == -1
       ? null
       : _linkAnchorTag.matchAsPrefix(text, start);
   if (opening == null ||
       opening.group(1)!.isNotEmpty ||
       text.codeUnitAt(tagEnd - 1) == 0x2F ||
-      !_hasLinkAnchorClass(text.substring(start, tagEnd + 1))) {
+      !_hasLinkAnchorClass(text.substring(start, tagEnd + 1), head: head)) {
     return -1;
   }
 
