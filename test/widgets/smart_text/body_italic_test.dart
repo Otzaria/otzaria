@@ -30,6 +30,14 @@ void main() {
     test('פסקה — הקטע הוא כמעט כל השורה', () {
       expect(classOf(_paragraph), kBodyItalicParagraphClass);
       expect(classOf('(א) $_paragraph'), kBodyItalicParagraphClass);
+      // בלוק מובאות שחוצה מעבר שורה, גם כשהוא רק חלק מן השורה.
+      expect(
+        classOf(
+          '<b>כותרת</b><br><i>(א) גמ\' שם<br>(ב) רש"י שם</i><br>'
+          'ועוד טקסט רגיל ארוך מאוד שאינו נטוי כלל ומאריך את השורה הרבה',
+        ),
+        kBodyItalicParagraphClass,
+      );
     });
 
     test('מודגש או מוגדל (כמו ב\'מכלול\') — אות ישרה בלבד', () {

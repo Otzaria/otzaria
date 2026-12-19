@@ -7,8 +7,8 @@
 /// - [kBodyItalicWordClass] — מילה או מושג (עד [_wordMaxWords] מילים): הגדלה
 ///   מועטת וגוון דיו מעט שונה.
 /// - [kBodyItalicSentenceClass] — משפט או מובאה: קו דק ובהיר מתחת.
-/// - [kBodyItalicParagraphClass] — פסקה (הקטע הוא כמעט כל השורה): גופן מוקטן
-///   ודיו בהיר יותר.
+/// - [kBodyItalicParagraphClass] — פסקה (הקטע הוא כמעט כל השורה, או שהוא
+///   חוצה מעבר שורה): גופן מוקטן ודיו בהיר יותר.
 /// - [kBodyItalicPlainClass] — קטע שכבר מודגש או מוגדל (למשל ב'מכלול'),
 ///   וציון קצר (אות או מספר): אות ישרה בלבד; ההדגשה הקיימת מבחינה אותו,
 ///   וציון שהוגדל היה נראה כמילה.
@@ -204,6 +204,7 @@ class _Span {
   final int tokenIndex;
   final bool emphasized;
   final StringBuffer text = StringBuffer();
+  bool crossesBreak = false;
   int letters = 0;
   int emphasisLetters = 0;
 }
@@ -240,12 +241,14 @@ String? bodyItalicClassFor({
   required String spanText,
   required int lineLetters,
   bool emphasized = false,
+  bool crossesBreak = false,
 }) {
   final text = _visible(spanText);
   final letters = _letters(text);
   if (letters == 0) return null;
   if (emphasized || _markLike.hasMatch(text)) return kBodyItalicPlainClass;
-  if (lineLetters > 0 && letters >= lineLetters * _paragraphShare) {
+  if (crossesBreak ||
+      lineLetters > 0 && letters >= lineLetters * _paragraphShare) {
     return kBodyItalicParagraphClass;
   }
   if (text.split(' ').length <= _wordMaxWords) return kBodyItalicWordClass;
@@ -279,7 +282,10 @@ String _mark(String html) {
       }
       continue;
     }
-    if (_isVoid(name)) continue;
+    if (_isVoid(name)) {
+      if (name == 'br' && cur != null) cur.crossesBreak = true;
+      continue;
+    }
     final closing = m.group(1) == '/';
     if (!closing) {
       final attrs = m.group(3) ?? '';
@@ -311,6 +317,7 @@ String _mark(String html) {
         final cls = bodyItalicClassFor(
           spanText: span.text.toString(),
           lineLetters: lineLetters,
+          crossesBreak: span.crossesBreak,
           emphasized:
               span.emphasized ||
               span.letters > 0 &&
