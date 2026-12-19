@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:math' as math;
 
+import 'package:otzaria/text_book/view/split_book_next_part_button.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
@@ -1513,8 +1514,20 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     },
   );
 
-  /// הטקסט הראשי; לחיצה בו ממקדת את הערות הספר.
-  Widget _buildMainText(TextBookLoaded state) => Listener(
+  /// הטקסט הראשי. בספר מקרא מחולק — כפתור המעבר לחלק הסמוך בסוף הרשימה.
+  Widget _buildMainText(TextBookLoaded state) {
+    final text = _buildMainTextViewer(state);
+    final tab = widget.tab;
+    if (tab == null) return text;
+    return SplitBookNextPartButton(
+      tab: tab,
+      content: state.content,
+      child: text,
+    );
+  }
+
+  /// לחיצה בטקסט הראשי ממקדת את הערות הספר.
+  Widget _buildMainTextViewer(TextBookLoaded state) => Listener(
     onPointerDown: (_) => _focusMainBookNotes(),
     child: SimpleTextViewer(
       key: _mainTextViewerKey,
