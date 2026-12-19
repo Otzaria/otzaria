@@ -16,7 +16,7 @@ const aboutDevelopers = <Map<String, String>>[
   },
   {'name': 'Y.PL.', 'url': 'https://github.com/Y-PLONI'},
   {'name': 'palmoni', 'url': 'https://github.com/palmoni5'},
-  {'name': 'YOSEFTT', 'url': 'https://github.com/YOSEFTT'},
+  {'name': 'YOSEFT', 'url': 'https://github.com/yom-chadash'},
   {'name': 'zevisvei', 'url': 'https://github.com/zevisvei'},
   {'name': 'evel-avalim', 'url': 'https://github.com/evel-avalim'},
   {'name': 'userbot', 'url': 'https://github.com/userbot000'},
@@ -30,10 +30,11 @@ const aboutDevelopers = <Map<String, String>>[
     'description': "מפתח 'שמור וזכור'",
   },
   {'name': 'michaelush', 'url': 'https://github.com/mmichaelush'},
+  {'name': 'Nathaniel', 'url': 'https://github.com/Nathaniel-260'},
 ];
 
 const aboutEssentialPeople = <Map<String, String>>[
-  {'name': 'דוד אריאל', 'url': ''},
+  {'name': 'דוד אריאל', 'url': 'https://github.com/dudua99'},
   {'name': 'רפאל א.', 'url': ''},
   {'name': 'יעקב מ. פינס', 'url': 'https://github.com/ymp112'},
 ];
@@ -42,6 +43,11 @@ const aboutTopEditorsLabel = 'מהדירים שההדירו 10 ספרים ומע
 const aboutRegularEditorsLabel = 'מהדירים שההדירו בין 5 ל-10 ספרים';
 
 const aboutTopEditors = <Map<String, String>>[
+  {
+    'name': "איש שלו'",
+    'url':
+        'https://otzaria.org/forum/user/%D7%90%D7%99%D7%A9-%D7%A9%D7%9C%D7%95',
+  },
   {
     'name': 'חנניה',
     'url': 'https://otzaria.org/forum/user/%D7%97%D7%A0%D7%A0%D7%99%D7%94',
