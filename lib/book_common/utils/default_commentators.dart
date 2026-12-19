@@ -1,3 +1,6 @@
+import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
+import 'package:otzaria/book_common/utils/commentator_group_builder.dart'
+    show orderDefaultCommentatorsForReading;
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
@@ -13,6 +16,7 @@ import 'package:otzaria/migration/database/book_read.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/settings/services/category_commentators_service.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart' show splitByEra;
 
 /// מחלקה לניהול מפרשי ברירת המחדל ("מפרשים בסיסיים") של ספר.
 ///
@@ -153,11 +157,30 @@ class DefaultCommentators {
     return _provider.repository;
   }
 
-  /// מחזיר את רשימת המפרשים הבסיסיים של [book] (מפרשים ואחריהם תרגומים),
-  /// ממוינת לפי `position`. משמש להקדמת המפרשים הבסיסיים בתוך קבוצות הדורות.
-  static Future<List<String>> getBaseCommentators(Book book) async {
+  /// מחזיר את רשימת המפרשים הבסיסיים של [book] (מפרשים ואחריהם תרגומים)
+  /// בסדר הקריאה: המפרשים לפי דורות ושנת פטירה
+  /// ([orderDefaultCommentatorsForReading]), והתרגומים לפי `position`.
+  /// משמש לבחירה ההתחלתית ולהקדמת המפרשים הבסיסיים בתוך קבוצות הדורות.
+  static Future<List<String>> getBaseCommentators(
+    Book book, {
+    BookChronologyRepository? chronologyRepository,
+  }) async {
     final data = await fetchDefaults(book);
-    return [...data.commentators.map((c) => c.title), ...data.targums];
+    final titles = [for (final c in data.commentators) c.title];
+    if (titles.length < 2) return [...titles, ...data.targums];
+    final eras = await splitByEra(titles, source: book.source);
+    final deathYears = book.source.isOfficial
+        ? await (chronologyRepository ?? BookChronologyRepository.instance)
+              .deathYearsByTitle(titles)
+        : const <String, int>{};
+    return [
+      ...orderDefaultCommentatorsForReading(
+        titles,
+        eras,
+        deathYears: deathYears,
+      ),
+      ...data.targums,
+    ];
   }
 
   /// מחזיר את בחירת המפרשים ההתחלתית לפאנל/כרטסיית המפרשים של [book]:
