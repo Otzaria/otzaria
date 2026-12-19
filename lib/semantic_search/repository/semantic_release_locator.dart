@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
+import 'package:otzaria/core/local_source_client.dart';
 import 'package:otzaria/library_update/services/cached_library_release_client.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
@@ -29,6 +30,8 @@ class SemanticVectorsReleaseLocator {
   static const String defaultWebBase =
       'https://github.com/Otzaria/SeforimLibrary';
   static const Duration _timeout = Duration(seconds: 15);
+
+  static const int _pageSize = 100;
 
   /// כמה עמודי releases לסרוק בחיפוש תג הספרייה (100 בעמוד).
   static const int _maxPages = 3;
@@ -75,7 +78,9 @@ class SemanticVectorsReleaseLocator {
   }) async {
     final client = GithubRateLimitAwareClient(_clientFactory());
     try {
-      final cached = await _readCachedReleases();
+      final cached = isLocalSourceClient(client)
+          ? null
+          : await _readCachedReleases();
       final hint =
           libraryTag != null && versionOfTag(libraryTag) == libraryVersion
           ? libraryTag
@@ -124,18 +129,17 @@ class SemanticVectorsReleaseLocator {
         target.downloadSize * kSemanticDeltaChainLimits.maxBaseSizeRatio;
     final client = GithubRateLimitAwareClient(_clientFactory());
     try {
-      final cached = await _readCachedReleases();
+      final cached = isLocalSourceClient(client)
+          ? null
+          : await _readCachedReleases();
       final chain = <SemanticVectorsRelease>[];
       final scanned = <dynamic>[...?cached];
       var scannedPages = 0;
       Future<String?> tagOf(int version) async {
         var tag = libraryTagFor(scanned, version);
         while (tag == null && scannedPages < _maxPages) {
-          final list = await _getJson(
-            client,
-            '$_apiBase/releases?per_page=100&page=${++scannedPages}',
-          );
-          if (list is! List || list.isEmpty) return null;
+          final list = await _releasesPage(client, ++scannedPages);
+          if (list.isEmpty) return null;
           scanned.addAll(list);
           tag = libraryTagFor(list, version);
         }
@@ -294,7 +298,7 @@ class SemanticVectorsReleaseLocator {
   /// של סינון, כשל רשת או כל תשובה אחרת אינם מכריעים, וה-API נשאל כמו קודם.
   Future<bool> _mayBePublished(http.Client client, String releaseTag) async {
     final webBase = _webBase;
-    if (webBase == null) return true;
+    if (webBase == null || isLocalSourceClient(client)) return true;
     try {
       final request = http.Request(
         'HEAD',
@@ -317,6 +321,39 @@ class SemanticVectorsReleaseLocator {
       return await _cachedReleases?.call();
     } catch (_) {
       return null;
+    }
+  }
+
+  /// תג release וקטורים של [libraryVersion] בתחילית שאינה ב-[knownPrefixes],
+  /// או `null`: מקור שהוכן לקטלוג מודלים אחר.
+  Future<String?> findUnrecognizedVectorsTag(
+    int libraryVersion,
+    Iterable<String> knownPrefixes,
+  ) async {
+    final client = GithubRateLimitAwareClient(_clientFactory());
+    try {
+      final releases = <dynamic>[];
+      for (var page = 1; page <= _maxPages; page++) {
+        final list = await _releasesPage(client, page);
+        releases.addAll(list);
+        if (list.length < _pageSize) break;
+      }
+      final libraryTag = libraryTagFor(releases, libraryVersion);
+      if (libraryTag == null) return null;
+      for (final release in releases) {
+        final tag = release is Map<String, dynamic>
+            ? release['tag_name']
+            : null;
+        if (tag is String &&
+            tag.startsWith('vectors-') &&
+            tag.endsWith('-$libraryTag') &&
+            !knownPrefixes.any(tag.startsWith)) {
+          return tag;
+        }
+      }
+      return null;
+    } finally {
+      client.close();
     }
   }
 
@@ -350,13 +387,19 @@ class SemanticVectorsReleaseLocator {
     return all.length == 1 ? all.single : null;
   }
 
+  /// עמוד [page] של releases, החדש ראשון; ריק כשאין עוד.
+  Future<List<dynamic>> _releasesPage(http.Client client, int page) async {
+    final list = await _getJson(
+      client,
+      '$_apiBase/releases?per_page=$_pageSize&page=$page',
+    );
+    return list is List ? list : const [];
+  }
+
   Future<String?> _findLibraryTag(http.Client client, int version) async {
     for (var page = 1; page <= _maxPages; page++) {
-      final list = await _getJson(
-        client,
-        '$_apiBase/releases?per_page=100&page=$page',
-      );
-      if (list is! List || list.isEmpty) return null;
+      final list = await _releasesPage(client, page);
+      if (list.isEmpty) return null;
       final tag = libraryTagFor(list, version);
       if (tag != null) return tag;
     }
@@ -499,6 +542,8 @@ class SemanticVectorsReleaseLocator {
     final name = entry['file'];
     final sha = entry['sha256'];
     if (name is! String || sha is! String) throw _malformed('file entry');
+    // השם נכנס לנתיב בתיקיית ההורדות, ומראה יכולה לשלוט בו.
+    if (!_isPlainFileName(name)) throw _malformed('file name $name');
     final asset = assets[name];
     if (asset == null) throw _malformed('asset $name missing from release');
     return SemanticVectorsFile(
@@ -510,9 +555,15 @@ class SemanticVectorsReleaseLocator {
     );
   }
 
+  static bool _isPlainFileName(String name) =>
+      name.isNotEmpty &&
+      name == name.trim() &&
+      !name.endsWith('.') &&
+      !name.contains(RegExp(r'[/\\:\x00]'));
+
   static String? _assetSha256(Map<String, dynamic> asset) =>
       switch (asset['digest']) {
-        final String digest when digest.startsWith('sha256:') =>
+        final String digest when digest.toLowerCase().startsWith('sha256:') =>
           digest.substring('sha256:'.length).toLowerCase(),
         _ => null,
       };
@@ -540,7 +591,7 @@ class SemanticVectorsReleaseLocator {
             'User-Agent': 'otzaria',
           },
         )
-        .timeout(_timeout);
+        .timeout(callerTimeout(client, _timeout));
     if (response.statusCode == 404) return null;
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw http.ClientException(
@@ -554,7 +605,7 @@ class SemanticVectorsReleaseLocator {
   static Future<List<int>> _getBytes(http.Client client, String url) async {
     final response = await client
         .get(Uri.parse(url), headers: const {'User-Agent': 'otzaria'})
-        .timeout(_timeout);
+        .timeout(callerTimeout(client, _timeout));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw http.ClientException(
         'manifest download returned ${response.statusCode}',

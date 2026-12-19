@@ -117,6 +117,11 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   // הנלווים דולגו כי ריצת הרשת הקודמת עוד כותבת לאותם קבצים.
   bool _companionsSkipped = false;
 
+  // הודעות על פריטים נלווים שלא עודכנו מסיבה שהמשתמש צריך לשמוע, ועל כאלה
+  // שעודכנו בלי שינוי בספרייה.
+  final _companionFailures = <String>[];
+  final _companionUpdates = <String>[];
+
   final CompanionRunCoordinator _companionRuns;
 
   LibraryUpdateBloc({
@@ -821,6 +826,8 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   }) => NativeIncidentContext.track(IncidentActivity.libraryUpdate, () async {
     _companionsUnreadable = false;
     _companionsSkipped = false;
+    _companionFailures.clear();
+    _companionUpdates.clear();
     final service = _source.companions;
     if (service == null) return false;
     final run = _companionRuns.begin();
@@ -857,6 +864,12 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     onSourceUnreadable: () {
       if (!_isStale(opId)) _companionsUnreadable = true;
     },
+    onItemFailed: (message) {
+      if (!_isStale(opId)) _companionFailures.add(message);
+    },
+    onItemUpdated: (message) {
+      if (!_isStale(opId)) _companionUpdates.add(message);
+    },
     onStatus: (message, phase) {
       if (_isStale(opId)) return;
       emit(state.copyWith(status: _statusOfPhase(phase), message: message));
@@ -889,7 +902,11 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   /// ה-completed ששמור עד סוף הנלווים נושא גם את האזהרה על הנלווים.
   void _warnPendingAboutCompanions() {
     final pending = _pendingCompleted;
-    if (pending == null || !(_companionsUnreadable || _companionsSkipped)) {
+    if (pending == null ||
+        !(_companionsUnreadable ||
+            _companionsSkipped ||
+            _companionFailures.isNotEmpty ||
+            _companionUpdates.isNotEmpty)) {
       return;
     }
     _pendingCompleted = pending.copyWith(
@@ -897,11 +914,18 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     );
   }
 
-  String _withCompanionsWarning(String message) => _companionsUnreadable
-      ? LibraryMessages.mirrorCompanionsUnreadable(message)
-      : _companionsSkipped
-      ? LibraryMessages.companionsSkippedNetworkBusy(message)
-      : message;
+  String _withCompanionsWarning(String message) =>
+      [
+        ..._companionUpdates,
+        ..._companionFailures,
+      ].fold(
+        _companionsUnreadable
+            ? LibraryMessages.mirrorCompanionsUnreadable(message)
+            : _companionsSkipped
+            ? LibraryMessages.companionsSkippedNetworkBusy(message)
+            : message,
+        LibraryMessages.withCompanionFailure,
+      );
 
   /// ההערות עוד נקראות מהכונן, לכן יורדות לפני השחרור, אלא אם הכונן נקטע.
   Future<void> _releaseSourceAfterCompanions(

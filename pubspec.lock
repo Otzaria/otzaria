@@ -1248,10 +1248,10 @@ packages:
     dependency: "direct main"
     description:
       name: otzaria_search_engine
-      sha256: aa2f7a051568a0fadcebe6eaafdc6bfeb957f9c74b5a351a4307b83863e7a56e
+      sha256: fea604e6d0af84e0f134ef7f52c082869b7a4d3fb95ab2eac34d94a89672393d
       url: "https://pub.dev"
     source: hosted
-    version: "7.6.1"
+    version: "7.6.2"
   package_config:
     dependency: transitive
     description:

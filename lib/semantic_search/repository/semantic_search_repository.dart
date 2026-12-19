@@ -10,10 +10,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/library_update/mirror/library_mirror.dart';
+import 'package:otzaria/library_update/mirror/mirror_companion_gate.dart'
+    show logCompanionGateIssue;
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
+import 'package:otzaria/library_update/services/update_error_log.dart';
 import 'package:otzaria/search/search_engine_gateway.dart'
     show SemanticSearchRequest;
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
@@ -31,8 +36,10 @@ import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
 import 'package:otzaria/semantic_search/onnx_runtime_locator.dart';
 import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
 import 'package:otzaria/semantic_search/repository/semantic_download_client.dart';
+import 'package:otzaria/semantic_search/repository/semantic_drive_files.dart';
 import 'package:otzaria/semantic_search/repository/semantic_catalog_store.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
+import 'package:otzaria/semantic_search/repository/semantic_mirror_source.dart';
 import 'package:otzaria/semantic_search/repository/semantic_platform_support.dart';
 import 'package:otzaria/semantic_search/repository/semantic_release_locator.dart';
 import 'package:otzaria/semantic_search/repository/semantic_settings_store.dart';
@@ -55,6 +62,8 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
 import 'package:path/path.dart' as p;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     show PatchDownloadCancelled, PatchDownloadException, PatchNetworkException;
+
+part 'semantic_mirror_update.dart';
 
 /// בתיקיית הוקטורים: ה-identity digest של סט ממשפחת החלונות.
 const String kSemanticWindowsIdentityFileName = '.otzaria-windows-identity';
@@ -1467,15 +1476,19 @@ class SemanticSearchRepository {
           _isConsentGranted());
     } finally {
       _staged.clearVerification();
-      _jobPhase = null;
-      _jobProgress = null;
-      _jobSteps = const [];
-      _jobTotalBytes = 0;
-      _jobModelBytes = 0;
-      _jobFromStaged = false;
+      _resetJobState();
       _reportJobFailures = false;
       _explicitUpdate = false;
     }
+  }
+
+  void _resetJobState() {
+    _jobPhase = null;
+    _jobProgress = null;
+    _jobSteps = const [];
+    _jobTotalBytes = 0;
+    _jobModelBytes = 0;
+    _jobFromStaged = false;
   }
 
   /// התקנה אחרת של הסט רצה: מנסים שוב מאוחר יותר, בלי כשל.
@@ -1750,14 +1763,15 @@ class SemanticSearchRepository {
       await _installedFamily(installed) == _preferredFamily &&
       await _hasCurrentModel(installed);
 
-  /// מתקין release אחד מ-[segment]; `false` כש-delta אינו ממשיך את הסט.
+  /// מתקין release אחד מ-[segment]; `false` כשהצעד אינו ממשיך את הסט.
   /// [before] — הבתים שנספרו לפני ההורדה של [release].
   Future<bool> _installStep(
     SemanticPaths paths,
     SemanticVectorsRelease release,
     String segment,
-    int before,
-  ) async {
+    int before, {
+    String? updateFromIdentityDigest,
+  }) async {
     final family = release.family;
     final identity = await _loadIdentity(family);
     _setJob(
@@ -1775,11 +1789,11 @@ class SemanticSearchRepository {
       _cancelAllSearches();
       await _closeSession();
     }
-    // לפני ההתקנה: קריסה אחריה לא תשאיר סט חלונות בלי סימון.
-    // Pardes is identified by its distinct model family. Its failed installation
-    // must not overwrite the marker of a still-installed legacy Meivin set.
+    // בהחלפה רגילה כותבים מראש לצורך תאימות. עדכון מהכונן מזהה את
+    // המשפחה לפי זהות החלוקה שהמנוע קורא מהדור המותקן.
     if (family == SemanticVectorsFamily.windows &&
-        release.identityDigest.isNotEmpty) {
+        release.identityDigest.isNotEmpty &&
+        updateFromIdentityDigest == null) {
       await markSemanticDirectory(paths.vectorsDirectory);
       await File(
         _windowsIdentityFile(paths),
@@ -1795,11 +1809,16 @@ class SemanticSearchRepository {
           manifestJson: release.manifestJson,
           publishedManifestSha256: release.publishedManifestSha256,
           modelIdentityJson: identity.rawJson,
+          updateFromIdentityDigest: updateFromIdentityDigest,
         ),
         cancel: _jobCancel,
       );
     } on SemanticFailure catch (failure) {
       if (failure.kind != SemanticFailureKind.artifactIncompatible) rethrow;
+      if (updateFromIdentityDigest != null) {
+        if (failure.field == 'update_from_identity_digest') return false;
+        rethrow;
+      }
       // delta שאינו ממשיך את הסט (delta.*, או פרסום חוזר): ה-base מחליף אותו.
       if (release.isDelta) {
         _log('install', failure, StackTrace.current);
@@ -2210,7 +2229,12 @@ class SemanticSearchRepository {
     final sink = File(segment).openWrite();
     try {
       for (final part in parts) {
-        await sink.addStream(File(part).openRead());
+        await sink.addStream(
+          File(part).openRead().map((bytes) {
+            if (_jobCancel.isCancelled) throw const PatchDownloadCancelled();
+            return bytes;
+          }),
+        );
         await CompanionAssetsService.discardDownload(part);
       }
     } finally {
@@ -2413,7 +2437,7 @@ class SemanticSearchRepository {
   static String _windowsIdentityFile(SemanticPaths paths) =>
       p.join(paths.vectorsDirectory, kSemanticWindowsIdentityFileName);
 
-  /// משפחת הסט המותקן; סט שלא סומן כסט חלונות הוא מהמשפחה הישנה.
+  /// משפחת הסט מזוהה לפי המטא־דאטה שהמנוע קרא מהדור המותקן.
   Future<SemanticVectorsFamily> _installedFamily(
     SemanticVectorsSummary? vectors,
   ) async {
@@ -2422,6 +2446,17 @@ class SemanticSearchRepository {
     }
     final catalogProfile = _catalog?.forFamily(vectors.modelFamilyId);
     if (catalogProfile != null) return catalogProfile.family;
+    final chunking = vectors.chunkingIdentity;
+    if (chunking != null) {
+      for (final family in SemanticVectorsFamily.values) {
+        final identity = await _loadIdentity(family);
+        if (vectors.modelFamilyId == identity.familyId &&
+            chunking == identity.chunkingIdentity) {
+          return family;
+        }
+      }
+      return SemanticVectorsFamily.anchor;
+    }
     final selectedFamily = _modelReleases[quantization]?.family;
     if (selectedFamily != null &&
         vectors.modelFamilyId ==

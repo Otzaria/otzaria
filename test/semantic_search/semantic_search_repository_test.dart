@@ -346,6 +346,7 @@ void main() {
       );
       expect(File(paths().identityFile).readAsStringSync(), bundledModelJson());
       final install = backend.installRequests.single;
+      expect(install.updateFromIdentityDigest, isNull);
       expect(install.vectorsDir, paths().vectorsDirectory);
       expect(
         install.segmentPath,

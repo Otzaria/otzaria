@@ -84,8 +84,15 @@ class FakeSettingsStore implements SemanticSettingsStore {
   Future<void> setDownloadPaused(bool value) async => downloadPaused = value;
 
   @override
-  Future<void> setSkippedVectorsRelease(String? value) async =>
-      skippedVectorsRelease = value;
+  Future<void> setSkippedVectorsRelease(String? value) async {
+    if (value == null && failSkippedClear) {
+      throw const FileSystemException('settings write failed');
+    }
+    skippedVectorsRelease = value;
+  }
+
+  /// מחיקת התג המדולג נכשלת, כמו כתיבת הגדרות שנכשלה.
+  bool failSkippedClear = false;
 
   @override
   Future<void> setQuantization(SemanticQuantization value) async =>
@@ -172,13 +179,13 @@ class FakeBackend implements SemanticEngineBackend {
     installRequests.add(request);
     if (installFailures.isNotEmpty) throw installFailures.removeAt(0);
     vectorsInfoFailure = null;
+    final identity = SemanticModelIdentity.parse(request.modelIdentityJson);
     if (installResults.isNotEmpty) {
       final result = installResults.removeAt(0);
       vectors = SemanticVectorsSummary(
         present: true,
-        modelFamilyId: SemanticModelIdentity.parse(
-          request.modelIdentityJson,
-        ).familyId,
+        modelFamilyId: identity.familyId,
+        chunkingIdentity: identity.chunkingIdentity,
         identityDigest: installedIdentityDigest,
         libraryVersion: result.libraryVersion,
         libraryReleaseTag: 'v${result.libraryVersion}-20260930165019',
@@ -188,9 +195,8 @@ class FakeBackend implements SemanticEngineBackend {
     }
     vectors = SemanticVectorsSummary(
       present: true,
-      modelFamilyId: SemanticModelIdentity.parse(
-        request.modelIdentityJson,
-      ).familyId,
+      modelFamilyId: identity.familyId,
+      chunkingIdentity: identity.chunkingIdentity,
       identityDigest: installedIdentityDigest,
       libraryVersion: 30,
       libraryReleaseTag: 'v30-20260930165019',
@@ -499,6 +505,15 @@ class FakeLocator extends SemanticVectorsReleaseLocator {
         ? found
         : null;
   }
+
+  /// מה [findUnrecognizedVectorsTag] מחזיר.
+  String? unrecognizedTag;
+
+  @override
+  Future<String?> findUnrecognizedVectorsTag(
+    int libraryVersion,
+    Iterable<String> knownPrefixes,
+  ) async => unrecognizedTag;
 
   /// מה [findDeltaChain] מחזיר; `null` = ה-base.
   List<SemanticVectorsRelease>? chain;
