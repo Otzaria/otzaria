@@ -45,6 +45,7 @@ import 'package:otzaria/plugins/view/plugin_data_folder_unwritable_view.dart';
 import 'package:otzaria/plugins/view/plugin_webview2_missing_view.dart';
 import 'package:otzaria/plugins/view/plugin_webview_failed_view.dart';
 import 'package:otzaria/plugins/services/windows_arch_info.dart';
+import 'package:otzaria/plugins/view/plugin_audio_suspend_script.dart';
 import 'package:otzaria/plugins/view/plugin_drop_guard_script.dart';
 import 'package:otzaria/plugins/view/plugin_webrtc_block_script.dart';
 import 'package:otzaria/plugins/view/plugin_sdk_scripts.dart';
@@ -844,6 +845,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         ),
         buildPluginDropGuardScript(),
         buildPluginWebRtcBlockScript(),
+        buildPluginAudioSuspendScript(),
         buildPluginLinkifyScript(auto: widget.plugin.manifest.autoLinkify),
       ]),
       onShowFileChooser: verifyPluginFileChooser,
