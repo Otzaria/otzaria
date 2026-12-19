@@ -1,0 +1,134 @@
+name: UI before/after
+
+# מצייר מחדש את ה-goldens של test/goldens/ על Windows (פלטפורמת הייחוס, DD-22)
+# ומשווה אותם לתמונות שב-base של ה-PR. התוצאה עולה כ-artifact, ו-
+# ui_before_after_comment.yml מפרסם ממנה תגובה ב-PR. ה-workflow הזה מריץ קוד
+# של ה-PR (גם מפורק) בלי הרשאות כתיבה; התגובה נכתבת ב-workflow נפרד.
+# הוא מכסה רק רכיבים שיש להם golden.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+    paths:
+      - 'lib/widgets/**'
+      - 'lib/theme/**'
+      - 'lib/settings/**'
+      - 'lib/navigation/**'
+      - 'lib/search/**'
+      - 'lib/library/**'
+      - 'lib/text_book/**'
+      - 'lib/pdf_book/**'
+      - 'lib/tools/**'
+      - 'lib/core/windowing/**'
+      - 'lib/**/view/**'
+      - 'lib/**/dialogs/**'
+      - 'lib/**/widgets/**'
+      - 'packages/otzaria_context_menu/lib/**'
+      - 'test/goldens/**'
+      - 'test/support/**'
+      - 'tool/ci/*ui_before_after*.py'
+      - '.github/workflows/ui_before_after_comment.yml'
+      - '.github/workflows/ui_before_after.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  render:
+    name: Render goldens before/after (Windows)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    concurrency:
+      group: ui-before-after-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # HEAD הוא ה-merge ref שנבנה על קצה ה-base, ולכן HEAD^1 הוא ה"לפני".
+      - name: Save the base goldens
+        shell: bash
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse --verify -q HEAD^2)" != "$HEAD_SHA" ]]; then
+            echo "::error::Expected the pull request merge ref."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/before"
+          git ls-tree -rz --name-only HEAD^1 -- test/goldens | while IFS= read -r -d '' file; do
+            [[ "$file" == */goldens/*.png ]] || continue
+            relative=${file#test/goldens/}
+            mkdir -p "$RUNNER_TEMP/before/$(dirname "$relative")"
+            git show "HEAD^1:$file" > "$RUNNER_TEMP/before/$relative"
+          done
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      # ה"אחרי" הוא מה שהקוד של ה-PR מצייר, גם כשלא עודכנו התמונות ב-PR.
+      - name: Render the goldens
+        id: render
+        continue-on-error: true
+        run: flutter test --update-goldens test/goldens/
+
+      - name: Install Pillow
+        run: python -m pip install --disable-pip-version-check "Pillow==13.0.0"
+
+      - name: Test the report scripts
+        run: python -m unittest tool.ci.test_ui_before_after tool.ci.test_ui_before_after_comment -v
+
+      - name: Compare
+        shell: bash
+        env:
+          RENDER_OUTCOME: ${{ steps.render.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/meta"
+          echo "$RENDER_OUTCOME" > "$RUNNER_TEMP/meta/render-outcome.txt"
+          [[ "$RENDER_OUTCOME" == success ]] || exit 0
+          python tool/ci/ui_before_after.py --before "$RUNNER_TEMP/before" --after test/goldens --out "$RUNNER_TEMP/report"
+          cp "$RUNNER_TEMP/report/manifest.json" "$RUNNER_TEMP/meta/manifest.json"
+          # GNU tar interprets a drive-letter path as a remote address.
+          cd "$RUNNER_TEMP"
+          tar -C report -cf ui-before-after-images.tar images
+
+      - name: Upload the images
+        if: steps.render.outcome == 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ui-before-after-images-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ui-before-after-images.tar
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload the report data
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ui-before-after-meta-${{ github.event.pull_request.number }}-${{ github.base_ref }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/meta/
+          if-no-files-found: error
+          retention-days: 14

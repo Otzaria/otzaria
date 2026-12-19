@@ -1,0 +1,111 @@
+name: UI before/after comment
+
+# מפרסם תגובה עם הקוד מענף ברירת המחדל. הארטיפקט מה-PR הוא קלט לא אמין.
+on:
+  workflow_run:
+    workflows: ["UI before/after"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ui-before-after-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    name: Post the comment
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/ui_before_after.yml' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD_REPO: ${{ github.event.workflow_run.head_repository.id }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      BASE_REPO: ${{ github.event.repository.id }}
+    steps:
+      - name: Checkout trusted automation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+        run: |
+          set -euo pipefail
+          [ -n "$HEAD_REPO" ] || exit 0
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          jq -e --argjson attempt "$ATTEMPT" --arg sha "$HEAD_SHA" \
+            '.status == "completed" and .conclusion == "success" and .run_attempt == $attempt and .head_sha == $sha' \
+            <<< "$run" > /dev/null || exit 0
+          candidates=$(jq -c '.pull_requests // []' <<< "$run")
+          if [ "$candidates" = '[]' ]; then
+            # Fork runs can omit pull_requests. Reject ambiguous branch matches.
+            candidates=$(gh api --paginate --slurp -X GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=all -f head="$HEAD_OWNER:$HEAD_BRANCH" -F per_page=100 |
+              jq -c --arg created "$(jq -r '.created_at' <<< "$run")" \
+                '[.[][] | select(.created_at <= $created and (.closed_at == null or .closed_at >= $created))]')
+          fi
+          jq -r --arg sha "$HEAD_SHA" --arg ref "$HEAD_BRANCH" --argjson head "$HEAD_REPO" --argjson base "$BASE_REPO" '
+            [.[] | select(.head.sha == $sha and .head.ref == $ref and .head.repo.id == $head and .base.repo.id == $base)]
+            | select(length == 1) | .[0] | select(.base.ref == "dev" or .base.ref == "main")
+            | "number=\(.number)\nbase=\(.base.ref)"' <<< "$candidates" >> "$GITHUB_OUTPUT"
+
+      - name: Download the report data
+        if: steps.pr.outputs.number != ''
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+          BASE_REF: ${{ steps.pr.outputs.base }}
+        run: |
+          set -euo pipefail
+          name="ui-before-after-meta-$PR-$BASE_REF-$ATTEMPT"
+          id=$(gh api --paginate --slurp -X GET "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+            -f name="$name" -F per_page=100 |
+            jq -r --arg name "$name" '[.[].artifacts[] | select(.name == $name and .expired == false and .size_in_bytes <= 65536)]
+              | select(length == 1) | .[0].id')
+          [ -n "$id" ] || exit 0
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/ui-before-after-meta.zip"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Post or update the comment
+        if: steps.download.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+          BASE_REF: ${{ steps.pr.outputs.base }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          python3 tool/ci/ui_before_after_comment.py --archive "$RUNNER_TEMP/ui-before-after-meta.zip" \
+            --attempt "$ATTEMPT" --run-url "$RUN_URL" --out "$RUNNER_TEMP/body.md" | tee "$RUNNER_TEMP/result.txt"
+          existing=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR/comments" |
+            jq -r '[.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ui-before-after -->")))]
+              | .[0].id // empty')
+          # The PR or the run may have moved while the artifact was being processed.
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+          jq -e --arg sha "$HEAD_SHA" --arg ref "$HEAD_BRANCH" --arg base "$BASE_REF" --argjson repo "$HEAD_REPO" \
+            '.state == "open" and .head.sha == $sha and .head.ref == $ref and .head.repo.id == $repo and .base.ref == $base' \
+            <<< "$pr" > /dev/null || exit 0
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          jq -e --argjson attempt "$ATTEMPT" '.run_attempt == $attempt and .status == "completed"' \
+            <<< "$run" > /dev/null || exit 0
+
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F body=@"$RUNNER_TEMP/body.md" > /dev/null
+          elif grep -qx 'notable=true' "$RUNNER_TEMP/result.txt"; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/body.md" > /dev/null
+          fi
