@@ -16,13 +16,10 @@ void main() {
     err = StringBuffer();
   });
 
-  AppInfoReport reportFor(
-    AppInfoCliRequest request, {
-    bool settingsLoaded = true,
-  }) => AppInfoReport(
+  AppInfoReport reportFor(AppInfoCliRequest request) => AppInfoReport(
     topic: request.topic,
     generatedAt: DateTime.parse('2026-08-20T14:32:00.000'),
-    settingsLoaded: settingsLoaded,
+    settingsLoaded: true,
     sections: {
       for (final section in request.topic.sections)
         section.slug: {'limit': request.errorLimit},

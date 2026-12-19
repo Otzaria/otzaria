@@ -730,19 +730,25 @@ Future<void> main() async {
           .map((t) => t.title)
           .toList();
 
-      // דפדוף בסדר התצוגה (ספר, alef, alpha): חץ למטה מסמן את השורה
-      // הראשונה, ועוד אחד את הבאה.
+      // הסדר נלקח מהתצוגה, כדי שהבדיקה לא תיקשר לדירוג התוצאות.
+      final shown = tester
+          .widgetList<NavTreeTile>(find.byType(NavTreeTile))
+          .map((t) => t.title)
+          .toList();
+      expect(shown, hasLength(greaterThanOrEqualTo(2)));
+
+      // חץ למטה מסמן את השורה הראשונה, ועוד אחד את הבאה.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      expect(selectedTitles(), ['ספר']);
+      expect(selectedTitles(), [shown[0]]);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      expect(selectedTitles(), ['alef']);
+      expect(selectedTitles(), [shown[1]]);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
-      expect(selectedTitles(), ['ספר']);
+      expect(selectedTitles(), [shown[0]]);
 
       // הפוקוס נשאר בשדה — אפשר לעדכן את השאילתה תוך כדי דפדוף.
       expect(

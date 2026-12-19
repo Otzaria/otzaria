@@ -1082,6 +1082,9 @@ void main() {
   testWidgets('טאב זמני מבחוץ (איתור/ספרייה) נסגר אחרי שליחה סמנטית', (
     tester,
   ) async {
+    // הטאב מבחוץ גובר על זיכרון הסשן — ולכן הדיאלוג נפתח לא סמנטי.
+    SearchDefaults.rememberSessionSemantic(true);
+    addTearDown(() => SearchDefaults.rememberSessionSemantic(false));
     final existing = SearchingTab('חיפוש', 'צדקה');
     final harness = await pumpDialog(
       tester,
