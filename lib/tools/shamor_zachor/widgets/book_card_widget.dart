@@ -10,6 +10,7 @@ import 'package:otzaria/widgets/widgets_exports.dart';
 import '../models/book_model.dart';
 import '../models/progress_model.dart';
 import '../providers/shamor_zachor_progress_provider.dart';
+import 'progress_ring.dart';
 
 class BookCardWidget extends StatefulWidget {
   static final Logger _logger = Logger('BookCardWidget');
@@ -301,7 +302,7 @@ class _BookCardWidgetState extends State<BookCardWidget> {
           children: [
             for (final index in visibleIndices)
               Expanded(
-                child: _CycleRing(
+                child: ProgressRing(
                   label: index < _columns.length
                       ? _columns[index].label
                       : 'מחזור ${index + 1}',
@@ -406,93 +407,5 @@ class _BookCardWidgetState extends State<BookCardWidget> {
       _logger.warning('getBookProgressSummarySyncById failed', e, st);
       return 'לימוד פעיל';
     }
-  }
-}
-
-/// טבעת התקדמות למחזור: אחוז בתוך הטבעת, או וי כשהמחזור הושלם, ושמו מתחתיה.
-class _CycleRing extends StatelessWidget {
-  final String label;
-  final double progress;
-
-  const _CycleRing({required this.label, required this.progress});
-
-  static const double _size = 38;
-
-  /// מתחת לרוחב הזה שם מחזור שהושלם אינו מוצג מתחת לטבעת, כדי שארבע
-  /// טבעות יישארו קריאות בכרטיס צר; השם נשאר בטולטיפ.
-  static const double _labelMinWidth = 52;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final completed = progress >= 1.0;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.maxWidth < _size + 4
-            ? constraints.maxWidth - 4
-            : _size;
-        final showLabel = !completed || constraints.maxWidth >= _labelMinWidth;
-        // השם גלוי מתחת לטבעת — טולטיפ רק כשהוא מוסתר בכרטיס צר.
-        final ring = Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: size,
-              height: size,
-              child: completed
-                  ? DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: cs.primaryContainer,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        FluentIcons.checkmark_24_regular,
-                        size: 20,
-                        color: cs.onPrimaryContainer,
-                      ),
-                    )
-                  : Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        CircularProgressIndicator(
-                          value: progress,
-                          strokeWidth: 4,
-                          backgroundColor: cs.onSurface.withValues(
-                            alpha: 0.08,
-                          ),
-                        ),
-                        Center(
-                          child: Text(
-                            '${(progress * 100).round()}%',
-                            style: TextStyle(
-                              fontSize: AppTokens.fontSM - 2,
-                              fontWeight: FontWeight.w600,
-                              color: cs.onSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-            if (showLabel) ...[
-              const SizedBox(height: AppTokens.spaceXS),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: AppTokens.fontSM,
-                    color: completed ? cs.onSurfaceVariant : cs.onSurface,
-                    fontWeight: completed ? FontWeight.normal : FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        );
-        return showLabel ? ring : Tooltip(message: label, child: ring);
-      },
-    );
   }
 }
