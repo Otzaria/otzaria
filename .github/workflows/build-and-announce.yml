@@ -785,6 +785,7 @@ jobs:
           dart compile exe tool/updater/otzaria_updater.dart `
             -o "build\windows\x64\runner\Release\otzaria_updater.exe"
           if ($LASTEXITCODE -ne 0) { throw "updater helper build failed" }
+          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "build\windows\x64\runner\Release\otzaria_updater.exe" -Version (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1]
 
       # חותם השחרור נכנס לתיקיית הבנייה לפני האריזה, ולכן הוא נארז ל-ZIP,
       # למתקין ולמניפסט קובצי ההתקנה בלי שינוי ב-otzaria.iss. בלעדיו
@@ -909,6 +910,8 @@ jobs:
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
           Write-Host "Building FULL installer with library and VC++ Redistributable..."
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) installer\otzaria_full.iss
           if ($LASTEXITCODE -ne 0) {
             throw "FULL installer build failed"
@@ -973,6 +976,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'dart pub get failed' }
           dart compile exe otzaria_verify.dart -o otzaria_verify.exe
           if ($LASTEXITCODE -ne 0) { throw 'dart compile exe failed' }
+          ../windows/Set-OtzariaVersionInfo.ps1 -File otzaria_verify.exe -Version (Select-String -Path ../../pubspec.yaml -Pattern '^version:').Line.Split(' ')[1]
           Copy-Item otzaria_verify.exe ..\..\installer-tools\otzaria_verify.exe -Force
 
       # כלי עזר, לא רכיב של הגרסה: כישלון כאן לא יפיל את שחרור אוצריא.
@@ -1319,6 +1323,7 @@ jobs:
           dart compile exe tool/updater/otzaria_updater.dart `
             -o "build\windows\arm64\runner\Release\otzaria_updater.exe"
           if ($LASTEXITCODE -ne 0) { throw "updater helper build failed" }
+          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "build\windows\arm64\runner\Release\otzaria_updater.exe" -Version (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1]
 
       # ראה ההסבר בשלב המקביל ב-build_windows.
       - name: Stamp installed release (ARM64)
@@ -1475,6 +1480,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "FULL installer assets download failed" }
           Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "installer\MicrosoftEdgeWebview2Setup.exe"
           & ./tool/release/fetch_assistant_art.ps1
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) /DAppArch=arm64 installer\otzaria_full.iss
           if ($LASTEXITCODE -ne 0) { throw "ARM64 FULL installer build failed" }
           Remove-Item -Path "installer\library_db" -Recurse -Force
@@ -2058,6 +2065,7 @@ jobs:
           if [ -n "$(tail -c1 "$CONTROL_FILE")" ]; then
             echo >> "$CONTROL_FILE"
           fi
+          grep -q '^Homepage:' "$CONTROL_FILE" || echo 'Homepage: https://otzaria.org' >> "$CONTROL_FILE"
 
           # ה-distributor עלול להטביע ארכיטקטורה שגויה בבנייה צולבת-שם — מיישרים למארח.
           if [ "${{ matrix.arch }}" = "aarch64" ]; then
@@ -2092,7 +2100,7 @@ jobs:
           cp linux/packaging/otzaria.metainfo.xml "$DEB_DIR/usr/share/metainfo/otzaria.metainfo.xml"
 
           # make_config תומך רק ב-Name אחד — השם העברי נוסף כתרגום.
-          sed -i '/^Name=/a Name[he]=אוצריא' "$DEB_DIR/usr/share/applications/otzaria.desktop"
+          sed -i '/^Name=/a Name[he]=אוצריא\nComment=A Jewish books library\nComment[he]=ספריית ספרי קודש' "$DEB_DIR/usr/share/applications/otzaria.desktop"
 
           # שם קובץ מובחן ל-arm64 — אחרת שני ה-deb מתנגשים באותו שם ב-release.
           if [ "${{ matrix.arch }}" = "aarch64" ]; then
@@ -2166,7 +2174,7 @@ jobs:
           bash /tmp/bundle_wpe.sh "$(dirname "$RPM_LIB_SO")"
 
           # ראה שלב ה-deb: השם העברי כתרגום. %install מעתיק את ה-desktop מ-BUILD/.
-          sed -i '/^Name=/a Name[he]=אוצריא' "$RPM_TOP_DIR_ABS/BUILD/otzaria.desktop"
+          sed -i '/^Name=/a Name[he]=אוצריא\nComment=A Jewish books library\nComment[he]=ספריית ספרי קודש' "$RPM_TOP_DIR_ABS/BUILD/otzaria.desktop"
 
           # ארכיוני התוספים המצורפים — ליד ה-executable (ההורה של lib ב-bundle).
           if [ -d installer/bundled_plugins ]; then
@@ -2286,6 +2294,15 @@ jobs:
           # linux-build ולכן מסירה את ה-marker אצלה במפורש.
           touch linux-build/portable.marker
       
+      # הזהות (Maintainer, Packager, Vendor, אתר, רישיון, Comment) נבדקת על החבילה האמיתית עם dpkg-deb ו-rpm.
+      # מקור הערכים: tool/identity/product_identity.json. כשל כאן עוצר את השחרור.
+      - name: Verify package identity metadata (dpkg-deb / rpm)
+        if: (matrix.target == 'deb' && steps.find_packages.outputs.deb_file != '') || (matrix.target == 'rpm' && steps.find_packages.outputs.rpm_file != '')
+        shell: bash
+        env:
+          PACKAGE_FILE: ${{ matrix.target == 'deb' && steps.find_packages.outputs.deb_file || steps.find_packages.outputs.rpm_file }}
+        run: bash tool/identity/check_linux_package.sh "$PACKAGE_FILE"
+
       - name: Upload Linux DEB package
         if: matrix.target == 'deb' && steps.find_packages.outputs.deb_file != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -3803,6 +3820,8 @@ jobs:
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) `
             "/DReleaseTag=$env:RELEASE_TAG" "/DPinnedFingerprints=$env:INSTALLER_RELEASE_PINS" installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
@@ -3817,6 +3836,8 @@ jobs:
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) `
             "/DReleaseTag=$env:RELEASE_TAG" "/DPinnedFingerprints=$env:INSTALLER_RELEASE_PINS" /DAppArch=arm64 installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
