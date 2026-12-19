@@ -204,6 +204,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   bool _isWarmingContentCache = false;
   String? _cachedPageShapeTargetBookTitlesKey;
   List<String>? _cachedPageShapeTargetBookTitles;
+  ({TextBook book, List<String> titles})? _pageShapeTargets;
   bool _isLoadingLinks = false;
   String? _linksWorkspaceId;
   ({bool force, Iterable<String>? targetBookTitlesOverride})?
@@ -834,6 +835,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   }
 
   void _setAwaitingInitialPageShapeVisibleSync(bool value) {
+    _pageShapeTargets = null;
     _awaitingInitialPageShapeVisibleSync = value;
   }
 
@@ -1976,6 +1978,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   void _resetLoadedLinksWindow(TextBook book) {
     _linksLoadGeneration++;
     _linksWorkspaceId = null;
+    _pageShapeTargets = null;
     _loadedLinksBookTitle = book.title;
     _loadedLinksStart = null;
     _loadedLinksEnd = null;
@@ -2073,6 +2076,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     TextBookLoaded state,
     String? workspaceId,
   ) async {
+    final shown = _pageShapeTargets;
+    if (shown != null && identical(shown.book, state.book)) return shown.titles;
+
     final candidateCommentators = {
       ...state.availableCommentators,
       ...state.activeCommentators,
@@ -3927,6 +3933,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     }
 
     _linksWorkspaceId = event.workspaceId;
+    _pageShapeTargets = event.pageShapeTargets;
     final currentState = state as TextBookLoaded;
     _loadLinksInBackground(
       currentState.book,
