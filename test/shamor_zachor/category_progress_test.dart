@@ -121,7 +121,7 @@ void main() {
     expect(find.text('23%'), findsOneWidget);
   });
 
-  testWidgets('כל סדר מתחיל מקופל: כותרת ופס התקדמות, בלי הספרים', (
+  testWidgets('כל סדר מתחיל מקופל: כותרת והתקדמות, בלי הספרים', (
     tester,
   ) async {
     await _pump(tester, category: _shas);
@@ -147,6 +147,39 @@ void main() {
     await tester.tap(find.text('סדר מועד'));
     await tester.pumpAndSettle();
     expect(find.byType(BookCardWidget), findsNothing);
+  });
+
+  testWidgets('הסיכום והסדרים מוצגים בעיגול, כמו כרטיס הספר, ולא בפס', (
+    tester,
+  ) async {
+    await _pump(tester, category: _shas);
+
+    // כרטיס הסיכום ושני הסדרים המקופלים.
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNWidgets(3));
+
+    await tester.tap(find.text('סדר מועד'));
+    await tester.pumpAndSettle();
+    final cardRing = tester.widget<CircularProgressIndicator>(
+      find.descendant(
+        of: find.byType(BookCardWidget),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+    );
+    final summaryRing = tester.widget<CircularProgressIndicator>(
+      find.byType(CircularProgressIndicator).first,
+    );
+    expect(summaryRing.strokeWidth, cardRing.strokeWidth);
+    expect(summaryRing.backgroundColor, cardRing.backgroundColor);
+    expect(
+      tester.getSize(find.byType(CircularProgressIndicator).first),
+      tester.getSize(
+        find.descendant(
+          of: find.byType(BookCardWidget),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+      ),
+    );
   });
 
   testWidgets('ב"כל הספרים" אין סיכום ואין קיפול', (tester) async {
