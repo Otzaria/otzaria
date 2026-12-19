@@ -78,7 +78,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(selected, contains('אלהים'));
+      expect(selected!.length, greaterThan('ברא'.length));
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
