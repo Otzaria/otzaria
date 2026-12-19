@@ -74,7 +74,7 @@ dependencies:
   # FilePickerWindowsOptions: בעלים מפורש לדיאלוג (חלון Dart ולא החלון שבחזית).
   windows_file_picker: ^2.2.0
   provider: ^6.1.5+1
-  printing: ^5.15.1
+  printing: ^6.0.0
   pdf: ^3.13.1
   # OpenType shaping, so nikud and te'amim reach a PDF as vector text
   # rather than as an image of text.
@@ -215,13 +215,8 @@ dependency_overrides:
       url: https://github.com/Otzaria/flutter_local_notifications
       ref: f69910644911445471d584fd8692326ea5c188b6
       path: flutter_local_notifications_windows
-  # TODO: לחזור ל-pub.dev (printing, pdf) אחרי מיזוג ושחרור DavBfr/dart_pdf#1984-#1988,
-  # #1993-#1996, #2005, #2008-#2027, #2044. קומיט בענף otzaria/integration-upstream-tests.
-  printing:
-    git:
-      url: https://github.com/Otzaria/dart_pdf
-      ref: 9e813a5be3b063e90a7870299d91b990e998e06e
-      path: printing
+  # TODO: לחזור ל-pub.dev כש-drawTextSpans יאפס את מיקום הכתיבה בין קטעים באותו X.
+  # התיקון בקומיט המוצמד חסר ב-pdf 3.14.0 (DavBfr/dart_pdf#2069).
   pdf:
     git:
       url: https://github.com/Otzaria/dart_pdf
