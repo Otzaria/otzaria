@@ -5,6 +5,7 @@ import 'package:otzaria/widgets/layout/app_card.dart';
 
 import '../models/book_model.dart';
 import '../providers/shamor_zachor_progress_provider.dart';
+import 'progress_ring.dart';
 
 /// התקדמות מצטברת של קבוצת ספרים: מה שנלמד בעמודה הראשונה, כמו בכרטיס הספר.
 @immutable
@@ -60,44 +61,30 @@ class CategoryProgress {
   }
 }
 
-/// פס ההתקדמות של קטגוריה, באותו סגנון של כרטיס הספר.
-class CategoryProgressBar extends StatelessWidget {
-  const CategoryProgressBar({super.key, required this.progress});
+/// התקדמות קטגוריה: אותה טבעת של כרטיס הספר, ולצדה הפירוט.
+class CategoryProgressRow extends StatelessWidget {
+  const CategoryProgressRow({super.key, required this.progress});
 
   final CategoryProgress progress;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final small = Theme.of(context).textTheme.bodySmall;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    return Row(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: ClipRRect(
-                borderRadius: AppTokens.borderRadiusAll,
-                child: LinearProgressIndicator(
-                  minHeight: 8,
-                  value: progress.fraction,
-                  backgroundColor: cs.surfaceContainerHighest,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppTokens.spaceSMD),
-            Text(
-              progress.percentLabel,
-              style: small?.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ],
+        ProgressRing(
+          progress: progress.fraction,
+          percentLabel: progress.percentLabel,
         ),
-        const SizedBox(height: AppTokens.spaceXS),
-        Text(
-          '${progress.learned} מתוך ${progress.total} · '
-          '${progress.startedBooks} מתוך ${progress.bookCount} ספרים בלימוד',
-          style: small?.copyWith(color: cs.onSurfaceVariant),
+        const SizedBox(width: AppTokens.spaceSMD),
+        Flexible(
+          child: Text(
+            '${progress.learned} מתוך ${progress.total} · '
+            '${progress.startedBooks} מתוך ${progress.bookCount} ספרים בלימוד',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
         ),
       ],
     );
@@ -131,14 +118,14 @@ class CategoryProgressCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppTokens.spaceSMD),
-          CategoryProgressBar(progress: progress),
+          CategoryProgressRow(progress: progress),
         ],
       ),
     );
   }
 }
 
-/// תת-קטגוריה (למשל סדר): כותרת ופס התקדמות. הספרים מוצגים רק כשהיא פתוחה.
+/// תת-קטגוריה (למשל סדר): כותרת והתקדמות. הספרים מוצגים רק כשהיא פתוחה.
 class CategoryProgressSection extends StatelessWidget {
   const CategoryProgressSection({
     super.key,
@@ -196,7 +183,7 @@ class CategoryProgressSection extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppTokens.spaceSM),
-                  CategoryProgressBar(progress: progress),
+                  CategoryProgressRow(progress: progress),
                 ],
               ),
             ),
