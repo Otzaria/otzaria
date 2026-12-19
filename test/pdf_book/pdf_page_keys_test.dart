@@ -896,6 +896,63 @@ void main() {
     });
   }
 
+  // אותה חלונית ברוחבים רגילים יותר: "קדימה" ליד "חזרה" בכל רוחב שבו לשדה
+  // מספר הדף נשארים לידו לפחות 48 פיקסלים, כמו בסבב 2 (d03495da6). ההחלטה
+  // לפי המרכז בפועל, אחרי שפעולות הסיום תפסו את מקומן, ולא לפי הערכה שמניחה
+  // אותן בגודלן המזערי: אחרת ב-424–472 "קדימה" קפץ ל"עוד" וחזר (issue #7665).
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('"קדימה" ליד "חזרה" בכל רוחב שבו השדה נשאר נלחץ, 296–520, '
+        'טקסט ×$scale (issue #7665)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final platform = debugDefaultTargetPlatformOverride;
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = platform);
+      final folded = <double>[];
+      for (var width = 296.0; width <= 520; width += 8) {
+        final (_, tab) = await pumpBook(
+          tester,
+          direction: TextDirection.rtl,
+          size: const Size(900, 800),
+          paneWidth: width,
+        );
+        final controller = tab.pdfViewerController;
+        final document = controller.document;
+        try {
+          final start = PdfReadingLocation.capture(controller)!;
+          tab.navigationHistory.remember(start);
+          tab.navigationHistory.takePrevious(
+            PdfReadingLocation(
+              pageNumber: 6,
+              pageOffset: start.pageOffset,
+              zoom: start.zoom,
+            ),
+          );
+          await settle(tester, rounds: 5);
+          expect(tester.takeException(), isNull);
+          final field = find.byTooltip('הזן מספר דף').hitTestable();
+          final inline = find
+              .byKey(const ValueKey('pdf-forward-location'))
+              .hitTestable();
+          if (inline.evaluate().isEmpty) {
+            folded.add(width);
+          } else {
+            expect(field, findsOneWidget, reason: 'רוחב $width');
+            expect(
+              tester.getRect(field).width,
+              greaterThanOrEqualTo(kMinInteractiveDimension),
+              reason: 'רוחב $width',
+            );
+          }
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await disposePdfDocument(tester, document);
+        }
+      }
+      expect(folded, everyElement(lessThan(312)));
+    });
+  }
+
   testWidgets('דפדוף בתצוגת ספר מעדכן את הכותרת לפי המתאר הנוכחי', (
     tester,
   ) async {
