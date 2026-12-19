@@ -1247,12 +1247,11 @@ packages:
   otzaria_search_engine:
     dependency: "direct main"
     description:
-      path: "."
-      ref: a0ce1f1da9aa3dc201c0ab2c469b5b11d44b82bb
-      resolved-ref: a0ce1f1da9aa3dc201c0ab2c469b5b11d44b82bb
-      url: "https://github.com/Otzaria/otzaria_search_engine"
-    source: git
-    version: "7.6.1"
+      name: otzaria_search_engine
+      sha256: fea604e6d0af84e0f134ef7f52c082869b7a4d3fb95ab2eac34d94a89672393d
+      url: "https://pub.dev"
+    source: hosted
+    version: "7.6.2"
   package_config:
     dependency: transitive
     description:
