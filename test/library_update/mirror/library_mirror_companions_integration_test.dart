@@ -521,6 +521,7 @@ void main() {
 
     SemanticVectorsSummary vectorsOf(int version) => SemanticVectorsSummary(
       present: true,
+      identityDigest: 'ef' * 32,
       modelFamilyId: kTestModelFamilyId,
       libraryVersion: version,
       libraryReleaseTag: 'v$version-20261101000000',
