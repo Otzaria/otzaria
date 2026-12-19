@@ -18,11 +18,15 @@ class PageNumberDisplay extends StatefulWidget {
   /// ניווט של המסך (שומר זום ונעילת זוגות); בלעדיו goToPage מאפס את הזום.
   final Future<void> Function(int pageNumber)? onNavigateToPage;
 
+  /// כל הודעה פותחת את שדה הקלדת העמוד (קיצור "עבור לעמוד").
+  final Listenable? editRequests;
+
   const PageNumberDisplay({
     super.key,
     required this.controller,
     this.pageNumberNotifier,
     this.onNavigateToPage,
+    this.editRequests,
   });
 
   @override
@@ -42,6 +46,7 @@ class _PageNumberDisplayState extends State<PageNumberDisplay> {
     _textController = TextEditingController();
     widget.controller.addListener(_handlePageChange);
     widget.pageNumberNotifier?.addListener(_handlePageChange);
+    widget.editRequests?.addListener(_startEditing);
     _captureControllerState();
     _focusNode.addListener(() {
       if (!_focusNode.hasFocus && _isEditing) {
@@ -55,6 +60,10 @@ class _PageNumberDisplayState extends State<PageNumberDisplay> {
   @override
   void didUpdateWidget(covariant PageNumberDisplay oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.editRequests != widget.editRequests) {
+      oldWidget.editRequests?.removeListener(_startEditing);
+      widget.editRequests?.addListener(_startEditing);
+    }
     if (oldWidget.controller == widget.controller &&
         oldWidget.pageNumberNotifier == widget.pageNumberNotifier) {
       return;
@@ -76,6 +85,7 @@ class _PageNumberDisplayState extends State<PageNumberDisplay> {
     _focusNode.dispose();
     widget.controller.removeListener(_handlePageChange);
     widget.pageNumberNotifier?.removeListener(_handlePageChange);
+    widget.editRequests?.removeListener(_startEditing);
     super.dispose();
   }
 
@@ -100,6 +110,23 @@ class _PageNumberDisplayState extends State<PageNumberDisplay> {
   /// עדיין אין לו ערך.
   int? get _currentPage =>
       widget.pageNumberNotifier?.value ?? widget.controller.pageNumber;
+
+  void _startEditing() {
+    if (!mounted || !widget.controller.isReady) return;
+    setState(() {
+      _isEditing = true;
+      _textController.text = (_currentPage ?? 1).toString();
+    });
+    // Ensure the text is selected when editing starts
+    Future.delayed(const Duration(milliseconds: 50), () {
+      if (!mounted) return;
+      _focusNode.requestFocus();
+      _textController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _textController.text.length,
+      );
+    });
+  }
 
   void _handleSubmitted(String value) {
     final page = int.tryParse(value);
@@ -155,20 +182,7 @@ class _PageNumberDisplayState extends State<PageNumberDisplay> {
           : ActionButton.ghost(
               tooltip: 'הזן מספר דף',
               text: '$pageNumber/$pageCount',
-              onPressed: () {
-                setState(() {
-                  _isEditing = true;
-                  _textController.text = pageNumber.toString();
-                });
-                // Ensure the text is selected when editing starts
-                Future.delayed(const Duration(milliseconds: 50), () {
-                  _focusNode.requestFocus();
-                  _textController.selection = TextSelection(
-                    baseOffset: 0,
-                    extentOffset: _textController.text.length,
-                  );
-                });
-              },
+              onPressed: _startEditing,
             ),
     );
   }
