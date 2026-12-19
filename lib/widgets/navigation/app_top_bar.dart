@@ -250,8 +250,8 @@ class AppTopBar extends StatefulWidget {
   final bool mergeFoldedIntoTrailingMenu;
 
   /// כשמוגדר: פריט התחלה שיכול לעבור ל"עוד ⋮" נשאר בסרגל רק אם רוחב המרכז
-  /// שנשאר לידו (כשפריטי הסיום בגודלם המזערי) מתאים לו. הפקדים הקבועים לא
-  /// מושפעים.
+  /// שנשאר לידו מתאים לו. הרוחב נמדד בפריסה עצמה, אחרי שגם פריטי הסיום תפסו
+  /// את מקומם. הפקדים הקבועים לא מושפעים.
   final bool Function(double centerWidth)? centerFitsBesideFoldable;
 
   const AppTopBar({
@@ -340,6 +340,9 @@ class _AppTopBarState extends State<AppTopBar>
 
   /// האינדקסים (ב-leadingItems המאוחדים) שהשורה המתקפלת קיפלה, במצב ממוזג.
   Set<int> _mergedFolded = const {};
+
+  /// ראו [AppTopBar.centerFitsBesideFoldable].
+  final _foldGate = AppTopBarFoldGate();
 
   @override
   void initState() {
@@ -476,7 +479,7 @@ class _AppTopBarState extends State<AppTopBar>
     BuildContext context,
     List<AppTopBarItem> items, {
     bool merged = false,
-    bool Function(double remainingWidth)? keepFoldedItemsIf,
+    AppTopBarFoldGate? foldGate,
   }) {
     if (items.isEmpty) return null;
     if (!merged && !items.any((i) => i.foldable)) {
@@ -490,7 +493,7 @@ class _AppTopBarState extends State<AppTopBar>
       spacing: AppTopBar.itemSpacing(isCompact),
       showOverflowButton: !merged,
       onFoldedChanged: merged ? _onMergedFolded : null,
-      keepFoldedItemsIf: keepFoldedItemsIf,
+      foldGate: foldGate,
       entries: [
         for (final item in items)
           AppTopBarFoldEntry(
@@ -564,13 +567,12 @@ class _AppTopBarState extends State<AppTopBar>
     ];
 
     final merged = widget.mergeFoldedIntoTrailingMenu;
-    // פריטי ההתחלה מקבלים את כל הרוחב פחות פריטי הסיום המזעריים והרווחים
-    // (ראו _AdaptiveTopBarLayout), ולכן מה שנשאר בשורה שלהם הוא המרכז.
+    final centerFits = widget.centerFitsBesideFoldable;
     final leadingWidget = _buildItemsRow(
       context,
       leadingItems,
       merged: merged,
-      keepFoldedItemsIf: widget.centerFitsBesideFoldable,
+      foldGate: centerFits == null ? null : _foldGate,
     );
     final trailingWidget = _buildItemsRow(context, trailingItems);
     final needsAdaptiveLayout =
@@ -594,6 +596,8 @@ class _AppTopBarState extends State<AppTopBar>
             trailing: trailingWidget,
             middleSpacing: 8.0,
             minMiddleWidth: widget.minCenterWidth ?? 0.0,
+            centerFits: centerFits,
+            foldGate: _foldGate,
             minTrailingWidth: trailingWidget == null
                 ? 0.0
                 : widget.minTrailingWidth ??
@@ -937,6 +941,8 @@ class _AdaptiveTopBarToolbar extends StatelessWidget {
   final double middleSpacing;
   final double minMiddleWidth;
   final double minTrailingWidth;
+  final bool Function(double centerWidth)? centerFits;
+  final AppTopBarFoldGate foldGate;
 
   const _AdaptiveTopBarToolbar({
     required this.leading,
@@ -945,16 +951,20 @@ class _AdaptiveTopBarToolbar extends StatelessWidget {
     required this.middleSpacing,
     required this.minMiddleWidth,
     required this.minTrailingWidth,
+    required this.centerFits,
+    required this.foldGate,
   });
 
   @override
   Widget build(BuildContext context) {
-    return CustomMultiChildLayout(
+    return _AdaptiveTopBarMultiChildLayout(
       delegate: _AdaptiveTopBarLayout(
         textDirection: Directionality.of(context),
         middleSpacing: middleSpacing,
         minMiddleWidth: minMiddleWidth,
         minTrailingWidth: minTrailingWidth,
+        centerFits: centerFits,
+        foldGate: foldGate,
       ),
       children: [
         if (leading != null)
@@ -977,17 +987,70 @@ class _AdaptiveTopBarToolbar extends StatelessWidget {
   }
 }
 
+class _AdaptiveTopBarMultiChildLayout extends CustomMultiChildLayout {
+  const _AdaptiveTopBarMultiChildLayout({
+    required _AdaptiveTopBarLayout super.delegate,
+    super.children,
+  });
+
+  @override
+  RenderCustomMultiChildLayoutBox createRenderObject(BuildContext context) =>
+      _RenderAdaptiveTopBar(delegate: delegate);
+}
+
+/// מקפל פריטי התחלה לפי המרכז שנשאר בפועל: פורס כשהם בסרגל, ואם המרכז לא
+/// מתאים ל-[_AdaptiveTopBarLayout.centerFits] מקפל עוד אחד ופורס שוב. פריטי
+/// הסיום גמישים ותופסים את מה שהתפנה, ולכן אי אפשר לדעת את המרכז מראש.
+class _RenderAdaptiveTopBar extends RenderCustomMultiChildLayoutBox {
+  _RenderAdaptiveTopBar({required super.delegate});
+
+  @override
+  void performLayout() {
+    final layout = delegate as _AdaptiveTopBarLayout;
+    final gate = layout.foldGate;
+    RenderBox? leading;
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      final data = child.parentData! as MultiChildLayoutParentData;
+      if (data.id == _AdaptiveTopBarSlot.leading) leading = child;
+    }
+    // השורה קוראת את השער בפריסה שלה, ולכן כל שינוי בו מחייב לפרוס אותה שוב.
+    void setExtraFolds(int extraFolds) => invokeLayoutCallback((_) {
+      gate.extraFolds = extraFolds;
+      leading?.markNeedsLayout();
+    });
+    if (gate.extraFolds != 0) setExtraFolds(0);
+    super.performLayout();
+    final fits = layout.centerFits;
+    if (fits == null || leading == null) return;
+    var leadingWidth = leading.size.width;
+    while (!fits(layout.centerWidth)) {
+      setExtraFolds(gate.extraFolds + 1);
+      super.performLayout();
+      // אין עוד מה לקפל.
+      if (leading.size.width >= leadingWidth) return;
+      leadingWidth = leading.size.width;
+    }
+  }
+}
+
 class _AdaptiveTopBarLayout extends MultiChildLayoutDelegate {
   final TextDirection textDirection;
   final double middleSpacing;
   final double minMiddleWidth;
   final double minTrailingWidth;
+  final bool Function(double centerWidth)? centerFits;
+  final AppTopBarFoldGate foldGate;
+
+  /// הרוחב שהמרכז קיבל בפריסה האחרונה.
+  double centerWidth = double.infinity;
 
   _AdaptiveTopBarLayout({
     required this.textDirection,
     required this.middleSpacing,
     required this.minMiddleWidth,
     required this.minTrailingWidth,
+    required this.centerFits,
+    required this.foldGate,
   });
 
   @override
@@ -995,6 +1058,7 @@ class _AdaptiveTopBarLayout extends MultiChildLayoutDelegate {
     var leadingSize = Size.zero;
     var trailingSize = Size.zero;
     var middleSize = Size.zero;
+    centerWidth = double.infinity;
 
     final hasMiddle = hasChild(_AdaptiveTopBarSlot.middle);
     final hasTrailing = hasChild(_AdaptiveTopBarSlot.trailing);
@@ -1040,6 +1104,7 @@ class _AdaptiveTopBarLayout extends MultiChildLayoutDelegate {
         size.width - leadingSize.width - trailingSize.width - spacingReserve,
       );
 
+      centerWidth = maxMiddleWidth;
       middleSize = layoutChild(
         _AdaptiveTopBarSlot.middle,
         BoxConstraints(
