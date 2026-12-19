@@ -55,6 +55,7 @@ Future<TextBook?> _loadPart(String title, TextBook current) async {
 class _SplitBookNextPartButtonState extends State<SplitBookNextPartButton> {
   final ValueNotifier<bool> _atEnd = ValueNotifier(false);
   bool _opening = false;
+  double _fullViewport = 0;
 
   @override
   void dispose() {
@@ -63,8 +64,16 @@ class _SplitBookNextPartButtonState extends State<SplitBookNextPartButton> {
   }
 
   bool _onScrollMetrics(ScrollMetrics metrics) {
-    if (metrics.axis == Axis.vertical) {
-      _atEnd.value = metrics.extentAfter <= 0.5;
+    if (metrics.axis != Axis.vertical) return false;
+    if (!_atEnd.value) {
+      if (metrics.extentAfter <= 0.5) {
+        _fullViewport = metrics.viewportDimension;
+        _atEnd.value = true;
+      }
+    } else {
+      // הכפתור מקטין את אזור הטקסט; מותר לגלול עד סוף הטקסט בלי שיעלם.
+      final reserved = _fullViewport - metrics.viewportDimension;
+      _atEnd.value = metrics.extentAfter <= reserved + 0.5;
     }
     return false;
   }
@@ -108,38 +117,34 @@ class _SplitBookNextPartButtonState extends State<SplitBookNextPartButton> {
   Widget build(BuildContext context) {
     final state = context.watch<TextBookBloc>().state;
     final nextTitle = _nextTitle(state);
-    return Stack(
-      fit: StackFit.passthrough,
-      children: [
-        NotificationListener<ScrollMetricsNotification>(
+    return ValueListenableBuilder<bool>(
+      valueListenable: _atEnd,
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (n) => _onScrollMetrics(n.metrics),
+        child: NotificationListener<ScrollNotification>(
           onNotification: (n) => _onScrollMetrics(n.metrics),
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (n) => _onScrollMetrics(n.metrics),
-            child: widget.child,
-          ),
+          child: widget.child,
         ),
-        if (nextTitle != null)
-          PositionedDirectional(
-            start: 0,
-            end: 0,
-            bottom: AppTokens.spaceLG,
-            child: ValueListenableBuilder<bool>(
-              valueListenable: _atEnd,
-              builder: (context, atEnd, _) => !atEnd
-                  ? const SizedBox.shrink()
-                  : Center(
-                      child: ActionButton.recommended(
-                        key: const ValueKey('split-book-next-part'),
-                        text: 'המשך ל$nextTitle',
-                        icon: FluentIcons.arrow_right_24_regular,
-                        iconAlignment: IconAlignment.end,
-                        onPressed: () =>
-                            _openNextPart(state as TextBookLoaded, nextTitle),
-                      ),
-                    ),
-            ),
-          ),
-      ],
+      ),
+      builder: (context, atEnd, text) => Column(
+        children: [
+          Expanded(child: text!),
+          if (nextTitle != null && atEnd)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceSM),
+              child: ActionButton.recommended(
+                key: const ValueKey('split-book-next-part'),
+                text: 'המשך ל$nextTitle',
+                icon: FluentIcons.arrow_right_24_regular,
+                iconAlignment: IconAlignment.end,
+                onPressed: () =>
+                    _openNextPart(state as TextBookLoaded, nextTitle),
+              ),
+            )
+          else
+            const SizedBox.shrink(),
+        ],
+      ),
     );
   }
 }
