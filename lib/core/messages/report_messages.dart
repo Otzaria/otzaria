@@ -215,4 +215,7 @@ abstract class ReportMessages {
   static const String appReportImageReadFailed = 'לא ניתן היה לקרוא את התמונה.';
   static const String appReportImageMarkFailed =
       'לא ניתן היה לשמור את הסימון על התמונה.';
+  static const String appReportCaptureFailed = 'לא ניתן היה ללכוד את המסך.';
+  static const String appReportCaptureTooLarge =
+      'הצילום או ההקלטה חורגים ממגבלת הגודל המותרת גם לאחר כיווץ.';
 }
