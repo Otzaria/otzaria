@@ -50,14 +50,22 @@ Future<AppReportImage?> runAppReportScreenCapture({
   void cleanup() {
     ticker?.cancel();
     session?.cancel();
-    pointerTracker.stop();
-    windowKeys.captureOverlay.value = null;
+    if (!windowKeys.isDisposed) {
+      pointerTracker.stop();
+      windowKeys.captureOverlay.value = null;
+    }
   }
 
   Future<void> finishWith(Future<AppReportImage?> Function() action) async {
     if (finished) return;
     finished = true;
     ticker?.cancel();
+    session?.stopSampling();
+    if (windowKeys.isDisposed) {
+      cleanup();
+      if (!completer.isCompleted) completer.complete(null);
+      return;
+    }
     overlayMode = AppReportCaptureOverlayMode.processing;
     // מסתיר את סרגל הבקרה בצילום בודד (חשוב ב-Windows כשלוכדים את ה-HWND).
     if (mode == AppReportCaptureMode.screenshot) {
@@ -72,6 +80,11 @@ Future<AppReportImage?> runAppReportScreenCapture({
       );
     }
     await SchedulerBinding.instance.endOfFrame;
+    if (windowKeys.isDisposed) {
+      cleanup();
+      if (!completer.isCompleted) completer.complete(null);
+      return;
+    }
     try {
       final image = await action();
       cleanup();
@@ -79,6 +92,7 @@ Future<AppReportImage?> runAppReportScreenCapture({
     } on AppReportCaptureTooLargeException {
       cleanup();
       _showCaptureError(
+        windowKeys,
         (context) => context != null
             ? context.settingsText(ReportMessages.appReportCaptureTooLarge)
             : ReportMessages.appReportCaptureTooLarge,
@@ -88,6 +102,7 @@ Future<AppReportImage?> runAppReportScreenCapture({
       debugPrint('App report screen capture failed: $error\n$stackTrace');
       cleanup();
       _showCaptureError(
+        windowKeys,
         (context) => context != null
             ? context.settingsText(ReportMessages.appReportCaptureFailed)
             : ReportMessages.appReportCaptureFailed,
@@ -104,7 +119,7 @@ Future<AppReportImage?> runAppReportScreenCapture({
   }
 
   void renderOverlay() {
-    if (finished) return;
+    if (finished || windowKeys.isDisposed) return;
     windowKeys.captureOverlay.value = AppReportRecordingOverlay(
       mode: overlayMode,
       elapsed: elapsed,
@@ -151,6 +166,10 @@ Future<AppReportImage?> runAppReportScreenCapture({
     ticker = Timer.periodic(const Duration(milliseconds: 250), (_) {
       final activeSession = session;
       if (activeSession == null || finished) return;
+      if (windowKeys.isDisposed) {
+        cancel();
+        return;
+      }
       elapsed = activeSession.elapsed;
       renderOverlay();
     });
@@ -160,7 +179,11 @@ Future<AppReportImage?> runAppReportScreenCapture({
   return completer.future;
 }
 
-void _showCaptureError(String Function(BuildContext? context) resolve) {
-  final context = AppWindowKeys.current.navigator.currentContext;
+void _showCaptureError(
+  AppWindowKeys windowKeys,
+  String Function(BuildContext? context) resolve,
+) {
+  if (windowKeys.isDisposed) return;
+  final context = windowKeys.navigator.currentContext;
   UiSnack.showError(resolve(context));
 }

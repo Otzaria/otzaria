@@ -72,10 +72,14 @@ class _AppReportRecordingOverlayState extends State<AppReportRecordingOverlay> {
               math.max(12.0, constraints.maxWidth - cardMaxWidth - 12.0),
             )
             .toDouble();
+        final minBottomMargin = cardMaxWidth < 380 ? 140.0 : 88.0;
         final clampedTop = current.dy
             .clamp(
               safeArea.top + 8.0,
-              math.max(safeArea.top + 8.0, constraints.maxHeight - 88.0),
+              math.max(
+                safeArea.top + 8.0,
+                constraints.maxHeight - minBottomMargin,
+              ),
             )
             .toDouble();
 
