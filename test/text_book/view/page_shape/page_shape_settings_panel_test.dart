@@ -190,7 +190,7 @@ void main() {
     await pumpPanel(tester);
 
     // הדרופדאון הסגור מציג את התווית העברית של AppFonts.defaultFont
-    expect(find.text('פרנק-רוהל'), findsOneWidget);
+    expect(find.text('טעמי פרנק'), findsOneWidget);
   });
 
   testWidgets('הפאנל בנוי מכרטיסי SettingsCard כמו הגדרות תצוגת הספרים', (
