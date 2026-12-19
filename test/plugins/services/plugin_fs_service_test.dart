@@ -214,7 +214,13 @@ void main() {
         final destFolder = p.join(tempDir.path, 'out');
         await expectLater(
           service.extractZip(p.join(tempDir.path, 'missing.zip'), destFolder),
-          throwsA(predicate((e) => e.toString().contains('error.not_found'))),
+          throwsA(
+            isA<Exception>().having(
+              (e) => e.toString(),
+              'message',
+              contains('error.not_found'),
+            ),
+          ),
         );
         expect(Directory(destFolder).existsSync(), isFalse);
       },

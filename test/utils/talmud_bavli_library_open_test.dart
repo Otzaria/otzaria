@@ -217,9 +217,10 @@ void main() {
     testWidgets('בחירת PDF מפורשת: מסכת בלי מיקום נפתחת בדף 1', (
       tester,
     ) async {
+      // הגדרת טקסט — הבחירה המפורשת גוברת עליה.
       await Settings.setValue(
         'key-talmud-bavli-open-format',
-        'pdf',
+        'text',
       );
       final built = _buildLibrary();
       DataRepository.instance.library = Future.value(built.library);
