@@ -88,7 +88,7 @@ class TextSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'text.font.search_results_size',
       title: 'גודל הכתב בתוצאות החיפוש',
-      subtitle: 'גודל הקטעים ברשימת תוצאות החיפוש, בנפרד מגודל הספר',
+      subtitle: 'גודל הכתב ברשימת תוצאות החיפוש, בשונה מגודל הכתב בגוף הספר',
       tab: SettingsTab.text,
       cardId: 'text.font',
       keywords: ['גודל אות', 'פונט', 'חיפוש', 'תוצאות'],
