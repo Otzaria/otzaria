@@ -10,10 +10,12 @@ class FindRefVisibility {
   FindRefVisibility(this.selection, Library library) {
     if (selection.isEmpty) return;
     final categoryHidden = selection.booksHiddenByCategory(library);
+    final categoryMemo = Expando<bool>();
     for (final book in library.getIndexableBooks()) {
       final hidden = selection.excludesFromIndex(
         book,
         categoryHiddenBooks: categoryHidden,
+        categoryMemo: categoryMemo,
       );
       if (hidden) {
         _hiddenBooks.add(book);
