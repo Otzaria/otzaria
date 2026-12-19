@@ -996,6 +996,9 @@ class _FakeSearchEngine implements SearchEngine {
 }
 
 class _FakeTantivyDataProvider implements TantivyDataProvider {
+  @override
+  Future<bool> indexedBooksReady() async => true;
+
   _FakeTantivyDataProvider(this.fakeEngine) {
     engine = Future.value(fakeEngine);
   }

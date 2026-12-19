@@ -252,7 +252,9 @@ void main() {
       '  העתק (disabled)',
       '  כמו בתצוגה (disabled)',
       '---',
-      'דווח על טעות בספר',
+      'דווח על שגיאה',
+      '  על טעות בספר',
+      '  על יעד הקישור (disabled)',
       '---',
       'העתק את כל הפסקה',
     ]);
@@ -276,9 +278,10 @@ void main() {
         ),
       ],
     );
-    expect(menu.sublist(menu.indexOf('דווח על טעות בספר')), [
-      'דווח על טעות בספר',
-      'דווח על יעד הקישור',
+    expect(menu.sublist(menu.indexOf('דווח על שגיאה')), [
+      'דווח על שגיאה',
+      '  על טעות בספר',
+      '  על יעד הקישור',
       '---',
       'העתק את כל הפסקה',
     ]);
@@ -300,7 +303,7 @@ void main() {
         ),
       ],
     );
-    expect(menu, isNot(contains('דווח על יעד הקישור')));
+    expect(menu, contains('  על יעד הקישור (disabled)'));
   });
 
   testWidgets('a commentary column with a book id offers the link icon', (

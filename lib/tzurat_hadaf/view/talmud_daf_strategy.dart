@@ -238,11 +238,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       );
       highlights.controller
         ..onNoteTap = _openNote
-        ..coverageFor = (page) =>
-            _held?.coverage.pages[DafSourceCoverage.pageKey(
-              page.tract,
-              page.page,
-            )];
+        ..coverageFor = (page) => _held?.coverage.highlightRecords(page);
     }
   }
 
@@ -583,12 +579,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     String tractLabel(String tract) => (jsonDecode(tract) as List)[1] as String;
     // בקשה לפי שורות נשארת במהדורה הפתוחה; רק בחירת טווח מציעה את כל הקבוצה.
     final pages = job.kind == DafPrintKind.range
-        ? dafPrintEditionPages(
+        ? await dafPrintEditionPages(
             source,
             location.tract,
             wholeGroup: job.lines == null,
           )
         : job.pages;
+    if (!mounted || sourceChanged()) return false;
     final offset = pages.indexWhere((p) => p.tract == location.tract);
     if (offset < 0 ||
         !listEquals(
@@ -1152,10 +1149,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     try {
       repository = await TalmudDafRepository.acquire(widget.dbPath);
     } on Exception catch (error) {
-      // בזמן עדכון הספרייה התצוגה ממתינה לסיומו, ולא עוברת לטקסט.
-      if (error is! TalmudDafLibraryUpdatingException &&
-          (error is TalmudDafMissingDataException ||
-              error is TalmudDafInvalidDataException) &&
+      if (error is TalmudDafInvalidDataException &&
           _fallBackToText(widget.textIndex)) {
         return null;
       }
@@ -1191,7 +1185,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       } while (!_disposed && mounted && epoch != lines?.navigationEpoch.value);
     }
     if (location == null) {
-      _fallBackToText(widget.textIndex);
+      if (identical(_held, repository)) {
+        _held = null;
+        if (repository.sourceIndex.openingsOf(widget.book).isNotEmpty) {
+          _fallBackToText(widget.textIndex);
+        }
+        await repository.release();
+      }
       return null;
     }
     if (!_disposed && mounted) {
@@ -1260,8 +1260,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     super.dispose();
   }
 
-  /// החזרה לטקסט ממסך שאין בו צורת דף אינה בחירה, ולכן אינה נשמרת לספר
-  /// או לקבוצה שלו.
+  /// החזרה ממסך ריק אינה משנה את העדפת התצוגה של הספר.
   void _backToText() {
     final tab = widget.tab;
     final state = tab?.bloc.state;
@@ -1417,12 +1416,12 @@ Link dafTargetLink(DafTextSource target, DafResolvedTarget found) => Link(
 /// עמודי המסכת ולצידה הכרכים הסמוכים באותה מהדורה, ועם [wholeGroup] כל הכרכים
 /// של הקבוצה שהמהדורה מוצגת בה.
 @visibleForTesting
-List<DafPageRef> dafPrintEditionPages(
+Future<List<DafPageRef>> dafPrintEditionPages(
   TalmudDafRepository source,
   String tract, {
   bool wholeGroup = true,
-}) {
-  final group = wholeGroup ? source.groupTracts(tract) : null;
+}) async {
+  final group = wholeGroup ? await source.groupTracts(tract) : null;
   if (group != null) return [for (final name in group) ...source.pages(name)];
   final tracts = source.tracts.map((t) => t.name).toList();
   final edition = (jsonDecode(tract) as List).first;

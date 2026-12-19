@@ -20,6 +20,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/book_common/utils/commentary_type_filter.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -103,20 +104,28 @@ void main() {
       expect(find.text('ספר 2'), findsOneWidget);
     });
 
-    testWidgets('בחירת סוג שאין לו קישור מציגה הודעת ריק', (tester) async {
+    testWidgets('בחירת סוג שאין לו קישור בקטע מציגה הודעת ריק', (tester) async {
       final selection = CommentaryTypeSelection();
       addTearDown(selection.dispose);
-      await _pump(
+      final bloc = await _pump(
         tester,
         selection: selection,
         types: const ['TARGUM', 'MIDRASH'],
       );
+      bloc.emitState(
+        _stateWithTypes(
+          const ['TARGUM', 'MIDRASH'],
+          otherSegmentTypes: const {'MIDRASH'},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('ספר 0'), findsOneWidget);
 
       selection.value = const {LinkTypes.midrash};
       await tester.pumpAndSettle();
 
       expect(find.text('ספר 0'), findsNothing);
-      expect(find.text('ספר 1'), findsOneWidget);
+      expect(find.text('לא נמצאו מפרשים מהסוגים שנבחרו'), findsOneWidget);
     });
 
     testWidgets('בחירת סוג שאינו קיים כלל אינה מסתירה דבר', (tester) async {
@@ -238,11 +247,23 @@ Link _link({required String path2, required String type, int index1 = 1}) =>
       targetFileType: 'txt',
     );
 
-TextBookLoaded _stateWithTypes(List<String> types) {
+/// [otherSegmentTypes] מקבלים קישור בשורה אחרת: הם בספר, אך לא בקטע הנוכחי.
+TextBookLoaded _stateWithTypes(
+  List<String> types, {
+  Set<String> otherSegmentTypes = const {},
+}) {
   final links = [
     for (var i = 0; i < types.length; i++)
-      _link(path2: 'ספר $i.txt', type: types[i]),
+      _link(
+        path2: 'ספר $i.txt',
+        type: types[i],
+        index1: otherSegmentTypes.contains(types[i]) ? 2 : 1,
+      ),
   ];
+  final linksByLine = <int, List<Link>>{};
+  for (final link in links) {
+    (linksByLine[link.index1] ??= []).add(link);
+  }
   final titles = [for (var i = 0; i < types.length; i++) 'ספר $i'];
 
   return TextBookLoaded(
@@ -258,7 +279,7 @@ TextBookLoaded _stateWithTypes(List<String> types) {
     availableCommentators: titles,
     links: links,
     visibleLinks: const [],
-    linksByLine: {1: links},
+    linksByLine: linksByLine,
     tableOfContents: const [],
     removeNikud: false,
     visibleIndices: const [0],

@@ -563,7 +563,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         _reportNikud();
       }
       if (profile == null) return page;
-      return prepareDafPageText(
+      final displayed = await prepareDafPageText(
         page,
         profile,
         names: names,
@@ -576,6 +576,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
               )
             : null,
       );
+      if (source is DafSourceIndexedPages) {
+        (source as DafSourceIndexedPages).coverage?.rememberDisplay(
+          page,
+          displayed,
+        );
+      }
+      return displayed;
     };
   }
 
@@ -1253,7 +1260,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
     try {
       final text =
-          await (widget.copyText?.call(selection) ?? selection.selectedText());
+          await (widget.copyText?.call(selection) ??
+              selection.selectedText(includeMarks: true));
       if (text.isNotEmpty) {
         await Clipboard.setData(
           ClipboardData(text: dafCopiedText(text)),
@@ -1275,7 +1283,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       if (host != null) return host.dragContent(selection);
       try {
         final text = dafCopiedText(
-          await (copyText?.call(selection) ?? selection.selectedText()),
+          await (copyText?.call(selection) ??
+              selection.selectedText(includeMarks: true)),
         );
         if (text.trim().isEmpty) return null;
         return (

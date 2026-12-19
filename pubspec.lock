@@ -1111,10 +1111,10 @@ packages:
     dependency: transitive
     description:
       name: material_ui
-      sha256: "222670e8b0340f8dd873b21e7a5fcc7fd1872402faa3b21848cd6d96366a3c88"
+      sha256: "78e38fa3f51c5210da9f4880a5ced6104286d03bec9852bc36339f204e80c626"
       url: "https://pub.dev"
     source: hosted
-    version: "1.12.0"
+    version: "1.14.0"
   meta:
     dependency: "direct main"
     description:
@@ -1456,12 +1456,11 @@ packages:
   printing:
     dependency: "direct main"
     description:
-      path: printing
-      ref: "9e813a5be3b063e90a7870299d91b990e998e06e"
-      resolved-ref: "9e813a5be3b063e90a7870299d91b990e998e06e"
-      url: "https://github.com/Otzaria/dart_pdf"
-    source: git
-    version: "5.15.2"
+      name: printing
+      sha256: a9be3bc01583678c41d7fdae3e2158fa8c30cad18eff497cf2615e71b55c262b
+      url: "https://pub.dev"
+    source: hosted
+    version: "6.0.0"
   process:
     dependency: transitive
     description:
@@ -1643,8 +1642,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "50439e67b771cf29fe98c7e24af516bc51aa18a8"
-      resolved-ref: "50439e67b771cf29fe98c7e24af516bc51aa18a8"
+      ref: "f9276462c0264ea9ddf60b6916ac029bbde708f1"
+      resolved-ref: "f9276462c0264ea9ddf60b6916ac029bbde708f1"
       url: "https://github.com/Otzaria/otzaria_library_updater"
     source: git
     version: "0.10.0"
@@ -1953,10 +1952,10 @@ packages:
     dependency: "direct main"
     description:
       name: tzurat_hadaf
-      sha256: "5962522c32f4e7d076eb94e22b6b097184bb5e3ecfebe073d80f86e4ab4ad159"
+      sha256: "468350e9d83b15eac5c082de2f26f49e52affc477558cb404973651a1a7aea10"
       url: "https://pub.dev"
     source: hosted
-    version: "0.11.0"
+    version: "0.12.1"
   url_launcher:
     dependency: "direct main"
     description:

@@ -289,6 +289,9 @@ class _Repository extends IndexingRepository {
 
 class _Provider implements TantivyDataProvider {
   @override
+  Future<bool> indexedBooksReady() async => true;
+
+  @override
   final isIndexing = ValueNotifier(false);
 
   @override

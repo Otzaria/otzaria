@@ -78,7 +78,7 @@ ReadingTabStrip buildTabsReadingTabStrip(
   required CrossWindowTabDrag crossWindowDrag,
   required List<double> widths,
   required Widget Function(OpenedTab tab, int index, double extent) tabBuilder,
-  VoidCallback? onDragStarted,
+  VoidCallback? onTabGestureClaimed,
   Axis axis = Axis.horizontal,
   bool scrollable = false,
   double? crossExtent,
@@ -108,6 +108,9 @@ ReadingTabStrip buildTabsReadingTabStrip(
     tabs: state.tabs,
     widths: widths,
     requireLongPressToDrag: !isDesktop,
+    singleTabDraggable:
+        RunnerWindowChannel.canDragTabsOut &&
+        !AppWindowScope.roleOf(context).isPrimaryView,
     onReorder: (tab, newIndex) =>
         context.read<TabsBloc>().add(MoveTab(tab, newIndex)),
     allowsShortDropSelection: (event) =>
@@ -115,6 +118,7 @@ ReadingTabStrip buildTabsReadingTabStrip(
         !HardwareKeyboard.instance.isShiftPressed &&
         !hitTestTabAction(event),
     onShortDropInPlace: activateTab,
+    onShortMouseGesture: onTabGestureClaimed,
     // בעמודה הצדדית החלונית מכסה את הכרטיסיות שמתחת, ולכן שם היא נשארת
     // שקופה לעכבר כדי לא לחסום את המעבר אליהן.
     onPreviewActivate: axis == Axis.horizontal ? activateTab : null,
@@ -126,7 +130,7 @@ ReadingTabStrip buildTabsReadingTabStrip(
       DetachPane(tab, insertIndex: insertIndex),
     ),
     onDragStarted: (draggedTab, cancelDrag, session) {
-      onDragStarted?.call();
+      onTabGestureClaimed?.call();
       crossWindowDrag.begin(
         draggedTab,
         DragPreviewColors.of(context),
@@ -496,9 +500,6 @@ Future<List<OpenedTab>> _confirmTabsTransfer(
   return movable;
 }
 
-TabsEvent _removeMoved(List<OpenedTab> tabs) =>
-    tabs.length == 1 ? RemoveTab(tabs.single) : RemoveTabs(tabs);
-
 /// [tabs] עוברות יחד לחלון חדש אחד, ו-[clicked] פעילה בו.
 Future<void> _moveTabsToNewWindow(
   BuildContext context,
@@ -506,6 +507,7 @@ Future<void> _moveTabsToNewWindow(
   List<OpenedTab> tabs,
 ) async {
   final tabsBloc = context.read<TabsBloc>();
+  final self = AppWindowKeys.of(context).id;
   // ⚠️ נבדק **לפני** הפעולה ולא בדיעבד: `openWindow` ממתין עד 20 שניות,
   // והמשתמש היה מקבל "אפשר לפתוח עד N חלונות" רק בסופן.
   if (!await WindowOpener.current.canOpenAnotherWindow()) {
@@ -521,7 +523,7 @@ Future<void> _moveTabsToNewWindow(
     tabs: moving.length > 1 ? moving : const [],
   );
   if (opened) {
-    if (!tabsBloc.isClosed) tabsBloc.add(_removeMoved(moving));
+    InProcessTabDrops.current.removeMovedTabs(self, tabsBloc, moving);
   } else {
     await WindowOpener.current.reportOpenWindowFailure();
   }
@@ -565,9 +567,7 @@ Future<void> _moveTabsToExistingWindow(
     }
   } finally {
     // יעד שכבר אישר העברה שומר את העותק גם אם ההעברה הבאה נכשלה.
-    if (moved.isNotEmpty && !tabsBloc.isClosed) {
-      tabsBloc.add(_removeMoved(moved));
-    }
+    drops.removeMovedTabs(self, tabsBloc, moved);
   }
   if (moved.length == moving.length) return;
   UiSnack.showError(

@@ -331,6 +331,11 @@ void main() {
         // נתיב הגיבוי נשאר על תיקיית הבדיקה — דריסתו הייתה מפנה את הכתיבה
         // לנתיב יחסי בשורש הפרויקט.
         if (key == SettingsRepository.keyBackupPath) continue;
+        // גם נתיב המסדים מופנה לתיקיית הבדיקה, כדי שלא ייווצר בשורש הפרויקט.
+        if (key == SettingsRepository.keyDatabasesPath) {
+          await box.put(key, p.join(tempDir.path, 'databases'));
+          continue;
+        }
         await box.put(key, 'value-of-$key');
       }
 

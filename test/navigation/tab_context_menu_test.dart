@@ -7,11 +7,14 @@ import 'package:otzaria/core/messages/window_messages.dart';
 import 'package:otzaria/core/windowing/app_quit.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
+import 'package:otzaria/core/windowing/cross_window_tab_drag.dart';
 import 'package:otzaria/core/windowing/external_tab_drag.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
 import 'package:otzaria/core/windowing/multiview/multiview_flag.dart';
+import 'package:otzaria/core/windowing/multiview/view_window_registry.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
+import 'package:otzaria/core/windowing/window_role.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
@@ -28,6 +31,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -399,6 +403,147 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    group('חלון Dart שהתרוקן בהעברה נסגר (#7715)', () {
+      Future<List<AppContextMenuEntry>> fromView(
+        WidgetTester tester,
+        ViewWindowEntry view,
+        OpenedTab tab,
+        List<OpenedTab> tabs,
+      ) => buildEntries(
+        tester,
+        tab: tab,
+        state: TabsState(tabs: tabs, currentTabIndex: 0),
+        wrap: (child) => AppWindowScope(
+          controller: view.controller,
+          geometry: view.controller,
+          keys: view.keys,
+          child: child,
+        ),
+      );
+
+      testWidgets('"העבר לחלון קיים" של הכרטיסיה האחרונה סוגר את החלון', (
+        tester,
+      ) async {
+        windows = FakeViewWindows(tester);
+        final a = windows.registry.open(size: const Size(800, 600))!;
+        drops = InProcessTabDrops(registry: windows.registry);
+        InProcessTabDrops.debugOverride = drops;
+        drops.register(AppWindowId.primary, target(1, 'ראשי'));
+        drops.register(a.id, target(a.slot, 'חלון א'));
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+
+        final entries = await fromView(tester, a, tab, [tab]);
+        entryOf(entries, 'העבר לחלון קיים').children!.single.onTap!();
+        await tester.pump();
+
+        expect(received.single.$1, 1);
+        expect(tabsBloc.state.tabs, isEmpty);
+        expect(a.handle.isDestroyed, isTrue);
+        expect(windows.registry.windows, isEmpty);
+        await tester.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('"העבר לחלון חדש" של הכרטיסיה האחרונה סוגר את החלון', (
+        tester,
+      ) async {
+        final opener = _FakeWindowOpener();
+        WindowOpener.debugOverride = opener;
+        addTearDown(() => WindowOpener.debugOverride = null);
+        windows = FakeViewWindows(tester);
+        final a = windows.registry.open(size: const Size(800, 600))!;
+        drops = InProcessTabDrops(registry: windows.registry);
+        InProcessTabDrops.debugOverride = drops;
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+
+        final entries = await fromView(tester, a, tab, [tab]);
+        entryOf(entries, 'העבר לחלון חדש').onTap!();
+        await tester.pump();
+
+        expect(opener.openedTabs.single, same(tab));
+        expect(a.handle.isDestroyed, isTrue);
+        await tester.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('כשנשארות כרטיסיות — החלון נשאר פתוח', (tester) async {
+        windows = FakeViewWindows(tester);
+        final a = windows.registry.open(size: const Size(800, 600))!;
+        drops = InProcessTabDrops(registry: windows.registry);
+        InProcessTabDrops.debugOverride = drops;
+        drops.register(AppWindowId.primary, target(1, 'ראשי'));
+        drops.register(a.id, target(a.slot, 'חלון א'));
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+        final other = ToolTab(toolId: 'builtin.gematria', title: 'גימטריה');
+
+        final entries = await fromView(tester, a, tab, [tab, other]);
+        entryOf(entries, 'העבר לחלון קיים').children!.single.onTap!();
+        await tester.pump();
+
+        expect(received.single.$1, 1);
+        expect(tabsBloc.state.tabs.single, same(other));
+        expect(a.handle.isDestroyed, isFalse);
+        await tester.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('הראשי אינו נסגר גם כשהתרוקן', (tester) async {
+        windows = FakeViewWindows(tester);
+        final a = windows.registry.open(size: const Size(800, 600))!;
+        drops = InProcessTabDrops(registry: windows.registry);
+        InProcessTabDrops.debugOverride = drops;
+        drops.register(a.id, target(a.slot, 'חלון א'));
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+
+        final entries = await buildEntries(
+          tester,
+          tab: tab,
+          state: TabsState(tabs: [tab], currentTabIndex: 0),
+        );
+        entryOf(entries, 'העבר לחלון קיים').children!.single.onTap!();
+        await tester.pump();
+
+        expect(received.single.$1, a.slot);
+        expect(tabsBloc.state.tabs, isEmpty);
+        expect(a.handle.isDestroyed, isFalse);
+        await tester.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('רצועת חלון Dart: גם כרטיסיה יחידה נגררת; בראשי — לא', (
+        tester,
+      ) async {
+        windows = FakeViewWindows(tester);
+        final a = windows.registry.open(size: const Size(800, 600))!;
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+        final drag = CrossWindowTabDrag();
+        addTearDown(drag.dispose);
+        final state = TabsState(tabs: [tab], currentTabIndex: 0);
+
+        Widget strip() => Builder(
+          builder: (context) => buildTabsReadingTabStrip(
+            context,
+            state: state,
+            crossWindowDrag: drag,
+            widths: const [120],
+            tabBuilder: (tab, _, width) =>
+                SizedBox(width: width, child: Text(tab.title)),
+          ),
+        );
+
+        await tester.pumpWidget(
+          AppWindowScope(
+            controller: a.controller,
+            geometry: a.controller,
+            keys: a.keys,
+            role: const AppWindowRole.view(openedWithTab: true),
+            child: MaterialApp(home: Scaffold(body: strip())),
+          ),
+        );
+        expect(find.bySubtype<Draggable<OpenedTab>>(), findsOneWidget);
+
+        await tester.pumpWidget(MaterialApp(home: Scaffold(body: strip())));
+        expect(find.bySubtype<Draggable<OpenedTab>>(), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      });
+    });
+
     testWidgets('"יציאה מכל החלונות" יוצא דרך AppQuit, רק כשיש חלון נוסף', (
       tester,
     ) async {
@@ -549,11 +694,31 @@ class _TestTabsBloc extends Cubit<TabsState> implements TabsBloc {
   final List<TabsEvent> addedEvents = [];
 
   @override
+  Future<void>? get pendingTabOpens => null;
+
+  @override
+  bool isCurrentWindowSession(WindowTabsSession session) => true;
+
+  @override
   void add(TabsEvent event) {
     addedEvents.add(event);
     if (event is AddTab) {
       scheduleMicrotask(
         () => emit(state.copyWith(tabs: [...state.tabs, event.tab])),
+      );
+    }
+    final removed = switch (event) {
+      RemoveTab(:final tab) => {tab},
+      RemoveTabs(:final tabs) => tabs.toSet(),
+      _ => null,
+    };
+    if (removed != null) {
+      scheduleMicrotask(
+        () => emit(
+          state.copyWith(
+            tabs: state.tabs.where((t) => !removed.contains(t)).toList(),
+          ),
+        ),
       );
     }
   }

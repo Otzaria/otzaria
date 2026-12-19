@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
@@ -84,6 +85,19 @@ class ApplyDisplayPatch extends TextBookEvent {
 
   @override
   List<Object?> get props => [target, patch, persistToBook];
+}
+
+/// ציוני המפרשים השמורים לספר, כשהקריאה שלהם הסתיימה אחרי הטעינה (#7663).
+/// [generation] — תוקף הקריאה מול טעינה חוזרת או איפוס.
+class ApplySavedAnchorMarkers extends TextBookEvent {
+  final TextBook book;
+  final TextDisplayLayer layer;
+  final int generation;
+
+  const ApplySavedAnchorMarkers(this.book, this.layer, this.generation);
+
+  @override
+  List<Object?> get props => [book, layer, generation];
 }
 
 /// מנקה את כל העקיפות הזמניות של הכרטיסייה (גוף ומפרשים, כל התצוגות),

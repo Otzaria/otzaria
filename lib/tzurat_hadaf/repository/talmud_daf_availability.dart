@@ -18,6 +18,8 @@ import '../utils/talmud_daf_locator.dart';
 class TalmudDafAvailability {
   static final changes = ValueNotifier<int>(0);
   static Set<(int, String)> _sourceBooks = const {};
+  static Map<String, Set<(int, String)>> _booksByEdition = const {};
+  static final _rejectedEditions = <String>{};
   static Map<(int, String), String> _groups = const {};
   static Map<String, String>? _savedGroups;
   static bool _groupsRead = false;
@@ -38,8 +40,10 @@ class TalmudDafAvailability {
   static void invalidate() {
     _generation++;
     _savedGroups = null;
+    _groupsRead = false;
     _loading = null;
     _loaded = false;
+    _rejectedEditions.clear();
     // אחרי הכתיבה הספרים נקראים מיד, כדי שכפתור צורת הדף יתעדכן בלי פתיחת ספר.
     if (TalmudDafRepository.libraryWriting) {
       _reloadAfterWrite = true;
@@ -65,32 +69,38 @@ class TalmudDafAvailability {
     _scheduleReload();
   }
 
-  static void _publish(
-    Set<(int, String)> books,
-    Map<(int, String), String> groups, {
-    bool read = true,
-  }) {
+  static void _publish(Set<(int, String)> books) {
     final changed =
         books.length != _sourceBooks.length || !books.containsAll(_sourceBooks);
     _sourceBooks = books;
-    // אחרי כישלון קריאה הקבוצות נלקחות מהמיפוי השמור.
-    _groupsRead = read;
-    if (read) {
-      _groups = groups;
-      _saveGroups();
-    }
     _loaded = true;
     if (changed) _signal();
   }
 
-  /// גודל ושעת השינוי של קובץ הספרייה וה-WAL שלו.
+  /// כיסוי שנפסל בטעינה עצלה מסיר ספרים שאף מהדורה תקינה אחרת אינה מציעה.
+  static void rejectEdition(String path, String edition) {
+    final current = _path;
+    if (current == null ||
+        File(current).absolute.path != File(path).absolute.path) {
+      return;
+    }
+    if (_rejectedEditions.add(edition) && _loaded) _publishEditions();
+  }
+
+  static void _publishEditions() => _publish({
+    for (final MapEntry(:key, :value) in _booksByEdition.entries)
+      if (!_rejectedEditions.contains(key)) ...value,
+  });
+
+  /// גודל ומועדי שינוי הנתונים והמטא־נתונים של הספרייה וה-WAL.
   static Future<String?> _fileStamp(String path) async {
     try {
       final stats = await Future.wait([
         FileStat.stat(path),
         FileStat.stat('$path-wal'),
       ]);
-      return [for (final s in stats) '${s.size}:${s.modified}'].join('|');
+      return [for (final s in stats) '${s.size}:${s.modified}:${s.changed}']
+          .join('|');
     } catch (_) {
       return null;
     }
@@ -100,9 +110,18 @@ class TalmudDafAvailability {
   static Future<void> refreshIfChanged() async {
     final path = _path;
     if (path == null || !_loaded || TalmudDafRepository.libraryWriting) return;
+    final generation = _generation;
     final stamp = await _fileStamp(path);
-    if (stamp == _stamp || path != _path) return;
-    invalidate();
+    if (stamp == _stamp ||
+        path != _path ||
+        generation != _generation ||
+        TalmudDafRepository.libraryWriting) {
+      return;
+    }
+    await TalmudDafRepository.withLibraryReadHold(() async {
+      await waitForReads();
+      invalidate();
+    });
     await ensureLoaded();
   }
 
@@ -116,7 +135,9 @@ class TalmudDafAvailability {
     try {
       path = await databasePath();
     } catch (_) {
-      _publish(const {}, const {}, read: false);
+      _groupsRead = false;
+      _booksByEdition = const {};
+      _publish(const {});
       return;
     }
     if (TalmudDafRepository.libraryWriting) return;
@@ -140,14 +161,17 @@ class TalmudDafAvailability {
         TalmudDafRepository.reportInvalidEditions(result.invalidEditions);
         if (generation != _generation || _path != path) return;
         _stamp = stamp;
-        _publish(
-          Set.unmodifiable(result.books),
-          Map.unmodifiable(result.groups),
-        );
+        _booksByEdition = result.booksByEdition;
+        _groups = result.groups;
+        _groupsRead = true;
+        _saveGroups();
+        _publishEditions();
       } catch (_) {
         if (generation != _generation || _path != path) return;
         _stamp = stamp;
-        _publish(const {}, const {}, read: false);
+        _groupsRead = false;
+        _booksByEdition = const {};
+        _publish(const {});
       }
     }();
     _pendingReads.add(job);

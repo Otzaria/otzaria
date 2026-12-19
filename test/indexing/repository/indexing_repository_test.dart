@@ -5166,6 +5166,9 @@ final class _IndexFailureIoSpy extends io.IOOverrides {
 }
 
 class FakeTantivyDataProvider implements TantivyDataProvider {
+  @override
+  Future<bool> indexedBooksReady() async => true;
+
   FakeTantivyDataProvider({
     required this.indexedFilePaths,
     required this._requiresManualReindexValue,
@@ -5218,6 +5221,9 @@ class _FakeSearchEngine implements SearchEngine {
 
 /// ספק עם מנוע יציב המקליט קריאות — לבדיקת ניקוי רשומות אינדקס שהועברו.
 class _RecordingTantivyDataProvider implements TantivyDataProvider {
+  @override
+  Future<bool> indexedBooksReady() async => true;
+
   @override
   bool isEconomyIndexing = false;
 
