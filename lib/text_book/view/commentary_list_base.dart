@@ -1,3 +1,4 @@
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/text_book/view/reader_print_actions.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
@@ -2595,6 +2596,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                       onCategoryDefaultsSaved: () =>
                           TextBookPerBookSettings.clearActiveCommentators(
                             state.book,
+                            workspaceId: activeWorkspaceIdOf(context),
                           ),
                     )
                   : CommentatorsListView(

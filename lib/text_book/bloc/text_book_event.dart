@@ -566,6 +566,16 @@ class RefreshCommentatorVisibility extends TextBookEvent {
   const RefreshCommentatorVisibility();
 }
 
+/// קובע את שולחן העבודה שלפיו נטענות ונשמרות הגדרות הספר.
+class SetBookWorkspace extends TextBookEvent {
+  final String? workspaceId;
+
+  const SetBookWorkspace(this.workspaceId);
+
+  @override
+  List<Object?> get props => [workspaceId];
+}
+
 class RefreshLinksForCurrentWindow extends TextBookEvent {
   final String reason;
   final String? workspaceId;
