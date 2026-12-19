@@ -96,10 +96,15 @@ void main() {
     await tester.pump();
     await _wait(
       tester,
-      () => find
-          .byKey(const ValueKey('app-report-image-canvas'))
-          .evaluate()
-          .isNotEmpty,
+      () =>
+          find
+              .byKey(const ValueKey('app-report-image-canvas'))
+              .evaluate()
+              .isNotEmpty ||
+          find
+              .byKey(const ValueKey('app-report-gif-viewer'))
+              .evaluate()
+              .isNotEmpty,
     );
     await tester.pumpAndSettle();
   }
@@ -365,4 +370,62 @@ void main() {
       }
     }
   }
+
+  testWidgets('GIF images play via Image.memory and hide marking tools', (
+    tester,
+  ) async {
+    // 1x1 GIF89a תקין מינימלי
+    final gifBytes = Uint8List.fromList(const [
+      0x47,
+      0x49,
+      0x46,
+      0x38,
+      0x39,
+      0x61,
+      0x01,
+      0x00,
+      0x01,
+      0x00,
+      0x80,
+      0x00,
+      0x00,
+      0xFF,
+      0xFF,
+      0xFF,
+      0x00,
+      0x00,
+      0x00,
+      0x2C,
+      0x00,
+      0x00,
+      0x00,
+      0x00,
+      0x01,
+      0x00,
+      0x01,
+      0x00,
+      0x00,
+      0x02,
+      0x02,
+      0x44,
+      0x01,
+      0x00,
+      0x3B,
+    ]);
+    await open(
+      tester,
+      AppReportImage(
+        bytes: gifBytes,
+        fileName: 'recording.gif',
+        mimeType: 'image/gif',
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('app-report-gif-viewer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('app-report-image-mark')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('app-report-image-save-marks')),
+      findsNothing,
+    );
+  });
 }

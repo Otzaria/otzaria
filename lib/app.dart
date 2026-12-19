@@ -149,6 +149,11 @@ class App extends StatelessWidget {
                   );
 
                   content = MacMenuBar(child: content);
+                  final windowKeys = AppWindowKeys.of(context);
+                  content = _WindowCaptureHost(
+                    windowKeys: windowKeys,
+                    child: content,
+                  );
                   content = FrameStatsOverlay(
                     contextProvider: () => _diagnosticsContext(context),
                     searchResultsProvider: () => describeSearchResults(
@@ -190,4 +195,49 @@ Map<String, Object?> _diagnosticsContext(BuildContext context) {
     tabSwipes: TabSwipeLog.of(tabs),
     panZoomGestures: TabSwipeLog.panZoomOf(tabs),
   );
+}
+
+class _WindowCaptureHost extends StatelessWidget {
+  const _WindowCaptureHost({required this.windowKeys, required this.child});
+
+  final AppWindowKeys windowKeys;
+  final Widget child;
+
+  void _onPointer(PointerEvent event, {required bool isDown}) {
+    final tracker = windowKeys.capturePointerTracker;
+    if (!tracker.active.value) return;
+    final box =
+        windowKeys.captureBoundary.currentContext?.findRenderObject()
+            as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final local = box.globalToLocal(event.position);
+    if (isDown) {
+      tracker.recordDown(local, box.size);
+    } else {
+      tracker.recordHover(local, box.size);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerHover: (event) => _onPointer(event, isDown: false),
+          onPointerMove: (event) => _onPointer(event, isDown: false),
+          onPointerDown: (event) => _onPointer(event, isDown: true),
+          child: RepaintBoundary(
+            key: windowKeys.captureBoundary,
+            child: child,
+          ),
+        ),
+        ValueListenableBuilder<Widget?>(
+          valueListenable: windowKeys.captureOverlay,
+          builder: (_, overlay, _) => overlay ?? const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
 }
