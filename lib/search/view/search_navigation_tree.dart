@@ -133,6 +133,17 @@ class SearchNavigationTree extends StatelessWidget {
     return _FacetPathIndex(paths.where((path) => !scope.contains(path)));
   }
 
+  /// ענפים שנפתחים מעצמם: הדרך לבחירה וגם הדרך לכל פריט בהיקף (@). כך
+  /// בחירת פריט אחד מההיקף אינה מקפלת את האחרים — הם נשארים גלויים כמו לפני
+  /// הלחיצה, ואפשר לחזור אליהם (#7441).
+  _FacetPathIndex _openPaths(_FacetPathIndex selectedPaths) {
+    final scope = FacetHelper.categoryFacetsOf(
+      scopeFacets,
+    ).where((f) => f != '/');
+    if (scope.isEmpty) return selectedPaths;
+    return _FacetPathIndex({...selectedPaths.paths, ...scope});
+  }
+
   static bool _isPinned(String path, _FacetPathIndex pinnedPaths) =>
       pinnedPaths.contains(path) || _leadsToSelection(path, pinnedPaths);
 
@@ -211,7 +222,7 @@ class SearchNavigationTree extends StatelessWidget {
     // "תוצאות מ<מקור> קודמות" — הדלי החיצוני עליון; אחרת בסוף העץ.
     if (extraCategoriesFirst) _appendExtraRows(rows, selectedPaths);
     final pinnedPaths = _pinnedPaths(selectedPaths);
-    _flattenChildren(library, 0, rows, selectedPaths, pinnedPaths);
+    _flattenChildren(library, 0, rows, _openPaths(selectedPaths), pinnedPaths);
     if (!extraCategoriesFirst) _appendExtraRows(rows, selectedPaths);
     _markGroupBoundaries(rows);
     return rows;
