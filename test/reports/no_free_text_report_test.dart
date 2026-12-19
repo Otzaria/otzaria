@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/reports/view_scope.dart';
+import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -16,6 +17,7 @@ import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 import '../helpers/report_source_library.dart';
+import '../support/fake_line_source_engine.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 /// דיווח על טעות בספר נשלח רק כהצעת תיקון מובנית, בכל ספר.
@@ -165,6 +167,11 @@ void main() {
     required TextBook book,
     String? reportNote,
   }) async {
+    // תור מקור השורות הגלובלי נתקע כשפתיחת user_books.db רצה בזמן המדומה,
+    // ואז סגירת המסד בניקוי של useReportSourceLibrary לא חוזרת.
+    addTearDown(
+      () => LibraryLineSource.debugReset(engine: FakeLineSourceEngine()),
+    );
     late BuildContext context;
     await tester.pumpWidget(
       MaterialApp(
