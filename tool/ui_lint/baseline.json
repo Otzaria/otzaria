@@ -95,8 +95,8 @@
       "lib/tools/shamor_zachor/screens/book_detail_screen.dart": [
         {"scope":"_BookDetailScreenState._buildBookBody","fp":"8fde4718","n":1}
       ],
-      "lib/tools/shamor_zachor/widgets/progress_ring.dart": [
-        {"scope":"ProgressRing.build","fp":"8fde4718","n":1}
+      "lib/tools/shamor_zachor/widgets/book_card_widget.dart": [
+        {"scope":"_CycleRing.build","fp":"8fde4718","n":1}
       ],
       "lib/tools/tikkun_korim/view/tikkun_korim_screen.dart": [
         {"scope":"_TikkunKorimViewState._buildReader","fp":"8fde4718","n":1}
@@ -221,13 +221,11 @@
       ],
       "lib/tools/shamor_zachor/widgets/book_card_widget.dart": [
         {"scope":"_BookCardWidgetState._buildProgressInfo","fp":"12f1a54c","n":1},
-        {"scope":"_BookCardWidgetState._buildProgressInfo","fp":"8d7fa525","n":1}
+        {"scope":"_BookCardWidgetState._buildProgressInfo","fp":"8d7fa525","n":1},
+        {"scope":"_CycleRing.build","fp":"23d1d32c","n":1}
       ],
       "lib/tools/shamor_zachor/widgets/mark_range_dialog.dart": [
         {"scope":"_MarkRangeFormState._summary","fp":"56218c47","n":1}
-      ],
-      "lib/tools/shamor_zachor/widgets/progress_ring.dart": [
-        {"scope":"ProgressRing.build","fp":"23d1d32c","n":1}
       ],
       "lib/tour/widgets/live_tip_card.dart": [
         {"scope":"LiveTipCard.build","fp":"19ef0f17","n":1}
@@ -494,15 +492,13 @@
         {"scope":"_AddBooksToTrackingDialogState._buildBookTile","fp":"1a491541","n":1}
       ],
       "lib/tools/shamor_zachor/widgets/book_card_widget.dart": [
-        {"scope":"_BookCardWidgetState._buildCyclesProgressInfo","fp":"1a491541","n":1}
+        {"scope":"_BookCardWidgetState._buildCyclesProgressInfo","fp":"1a491541","n":1},
+        {"scope":"_CycleRing.build","fp":"01079002","n":1},
+        {"scope":"_CycleRing.build","fp":"1a491541","n":1}
       ],
       "lib/tools/shamor_zachor/widgets/mark_range_dialog.dart": [
         {"scope":"_MarkRangeFormState._picker","fp":"1a491541","n":1},
         {"scope":"_MarkRangeFormState._summary","fp":"2d3a28a0","n":1}
-      ],
-      "lib/tools/shamor_zachor/widgets/progress_ring.dart": [
-        {"scope":"ProgressRing.build","fp":"01079002","n":1},
-        {"scope":"ProgressRing.build","fp":"1a491541","n":1}
       ],
       "lib/widgets/commentary/commentary_search_results_list.dart": [
         {"scope":"_CommentarySearchResultsListState._highlightSpans","fp":"a9c1e30c","n":1},
@@ -1043,11 +1039,11 @@
         {"scope":"_AddBooksToTrackingDialogState._buildCategoryNode","fp":"89f0467d","n":1},
         {"scope":"_AddBooksToTrackingDialogState._buildCategoryNode","fp":"f1e89b70","n":1}
       ],
+      "lib/tools/shamor_zachor/widgets/book_card_widget.dart": [
+        {"scope":"_CycleRing.build","fp":"f1e89b70","n":1}
+      ],
       "lib/tools/shamor_zachor/widgets/category_books_grid.dart": [
         {"scope":"_CategoryBooksGridState._buildSectionHeader","fp":"f1e89b70","n":1}
-      ],
-      "lib/tools/shamor_zachor/widgets/progress_ring.dart": [
-        {"scope":"ProgressRing.build","fp":"f1e89b70","n":1}
       ],
       "lib/tools/view/tools_launcher_panel.dart": [
         {"scope":"ToolTile.build","fp":"85f04031","n":1}

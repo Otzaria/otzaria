@@ -5,7 +5,7 @@ import 'package:otzaria/widgets/layout/app_card.dart';
 
 import '../models/book_model.dart';
 import '../providers/shamor_zachor_progress_provider.dart';
-import 'progress_ring.dart';
+import 'book_card_widget.dart';
 
 /// התקדמות מצטברת של קבוצת ספרים: מה שנלמד בעמודה הראשונה, כמו בכרטיס הספר.
 @immutable
