@@ -241,7 +241,92 @@ void main() {
       expect(find.byKey(const ValueKey('app-report-image-0')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('app-report-save-draft')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await dialogFuture;
+    },
+  );
+
+  testWidgets(
+    'cancel capture closes overlay and returns to dialog without adding image',
+    (tester) async {
+      final service = FakeAppReportService();
+      final collector = FakeAppReportCollector();
+      final windowKeys = AppWindowKeys();
+      addTearDown(() {
+        if (!windowKeys.isDisposed) {
+          windowKeys.capturePointerTracker.dispose();
+          windowKeys.captureOverlay.dispose();
+        }
+      });
+
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        AppWindowScope(
+          keys: windowKeys,
+          controller: _Window(),
+          geometry: _Window(),
+          child: MaterialApp(
+            navigatorKey: windowKeys.navigator,
+            locale: const Locale('he', 'IL'),
+            supportedLocales: const [Locale('he', 'IL')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Builder(
+              builder: (context) {
+                hostContext = context;
+                return Stack(
+                  children: [
+                    const Scaffold(body: Center(child: Text('מסך הבית'))),
+                    ValueListenableBuilder<Widget?>(
+                      valueListenable: windowKeys.captureOverlay,
+                      builder: (_, overlay, _) =>
+                          overlay ?? const SizedBox.shrink(),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      final dialogFuture = showAppReportDialog(
+        hostContext,
+        createBloc: () => AppReportBloc(
+          trigger: AppReportTrigger.manual,
+          service: service,
+          collector: collector,
+        ),
+        captureFrameOverride: ({maxWidth}) async => _fakeFrame(),
+      );
+
+      await _waitForDialogReady(tester);
+      final captureBtn = find.byKey(
+        const ValueKey('app-report-capture-screenshot'),
+      );
+      await tester.ensureVisible(captureBtn);
+      await tester.tap(captureBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.byKey(const ValueKey('app-report-capture-overlay')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('app-report-capture-cancel')));
+      await _waitForDialogReady(tester);
+
+      expect(find.byType(AppReportDialog), findsOneWidget);
+      expect(find.byKey(const ValueKey('app-report-image-0')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('app-report-discard')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
       await dialogFuture;
     },
   );

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image/image.dart' as img;
 import 'package:otzaria/app_report/services/app_report_capture_pointer_tracker.dart';
@@ -83,12 +84,20 @@ class AppReportScreenRecorder {
     if (boundary == null || !boundary.hasSize || boundary.size.isEmpty) {
       return null;
     }
-    final logicalWidth = boundary.size.width;
     var pixelRatio = 1.0;
     final context = boundaryKey.currentContext;
     if (context != null) {
       pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
     }
+    if (kDebugMode && boundary.debugNeedsPaint) {
+      await SchedulerBinding.instance.endOfFrame;
+      if (boundary.debugNeedsPaint ||
+          !boundary.hasSize ||
+          boundary.size.isEmpty) {
+        return null;
+      }
+    }
+    final logicalWidth = boundary.size.width;
     if (maxWidth != null && logicalWidth * pixelRatio > maxWidth) {
       pixelRatio = maxWidth / logicalWidth;
     }
@@ -471,20 +480,29 @@ class AppReportGifRecordingSession {
     }
   }
 
+  /// עוצר מיידית דגימת פריימים חדשים (למשל לפני `endOfFrame` של עיבוד הסיום).
+  void stopSampling() {
+    _stopped = true;
+    _timer?.cancel();
+  }
+
   /// עוצר את ההקלטה, מקודד ל-GIF ב-Isolate ומחזיר [AppReportImage].
   Future<AppReportImage> stopAndEncode({
     int maxBudgetBytes = AppReportImage.maxBytes,
     String? fileName,
   }) async {
-    _stopped = true;
-    _timer?.cancel();
+    stopSampling();
     while (_capturing) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
     if (_frames.isEmpty) {
       final fallback = await _captureFrame(maxWidth: _recorder.maxGifWidth);
       if (fallback != null) {
-        _frames.add(_RecordedFrame(frame: fallback, timestampMs: 0));
+        final pointer = _readPointer?.call();
+        final frame = pointer == null
+            ? fallback
+            : AppReportScreenRecorder.paintPointerOnFrame(fallback, pointer);
+        _frames.add(_RecordedFrame(frame: frame, timestampMs: 0));
       }
     }
     if (_frames.isEmpty) {

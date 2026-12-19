@@ -106,12 +106,16 @@ class App extends StatelessWidget {
                   if (useVirtualWindowFrame) {
                     navigator = WindowCaptionHitTestScope(child: navigator);
                   }
+                  final windowKeys = AppWindowKeys.of(context);
                   Widget content =
                       BlocSelector<SettingsBloc, SettingsState, String>(
                         selector: (state) => state.settingsLanguageCode,
                         builder: (context, languageCode) => SettingsTextScope(
                           language: resolveSettingsLanguage(languageCode),
-                          child: navigator,
+                          child: _WindowCaptureHost(
+                            windowKeys: windowKeys,
+                            child: navigator,
+                          ),
                         ),
                       );
 
@@ -149,11 +153,6 @@ class App extends StatelessWidget {
                   );
 
                   content = MacMenuBar(child: content);
-                  final windowKeys = AppWindowKeys.of(context);
-                  content = _WindowCaptureHost(
-                    windowKeys: windowKeys,
-                    child: content,
-                  );
                   content = FrameStatsOverlay(
                     contextProvider: () => _diagnosticsContext(context),
                     searchResultsProvider: () => describeSearchResults(

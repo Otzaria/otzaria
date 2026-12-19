@@ -92,17 +92,41 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
           captureFrameOverride: captureFrameOverride,
         );
         final current = bloc.state;
+        final feedback = window.navigator.currentContext;
         if (captured != null && current is AppReportEditing) {
           final merged = mergeAppReportImages(
             current.images,
             [captured],
             otherAttachmentBytes: bloc.otherAttachmentBytes(current),
           );
+          if (merged.rejection != null &&
+              feedback != null &&
+              feedback.mounted) {
+            final message = switch (merged.rejection!) {
+              AppReportImageRejection.tooLarge => feedback.settingsText(
+                ReportMessages.appReportImageTooLargeTemplate,
+                args: {
+                  'limit': AppReportImage.maxBytes ~/ AppReportImage.megabyte,
+                },
+              ),
+              AppReportImageRejection.totalTooLarge => feedback.settingsText(
+                ReportMessages.appReportAttachmentsTooLargeTemplate,
+                args: {
+                  'limit':
+                      AppReportImage.maxTotalBytes ~/ AppReportImage.megabyte,
+                },
+              ),
+              AppReportImageRejection.tooMany => feedback.settingsText(
+                ReportMessages.appReportTooManyImagesTemplate,
+                args: {'count': AppReportImage.maxCount},
+              ),
+            };
+            UiSnack.showError(message);
+          }
           if (merged.images.length != current.images.length) {
             bloc.add(AppReportImagesChanged(merged.images));
           }
         }
-        final feedback = window.navigator.currentContext;
         if (feedback == null || !feedback.mounted) return null;
         host = feedback;
         continue;

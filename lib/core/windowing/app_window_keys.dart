@@ -36,6 +36,11 @@ class AppWindowKeys {
   /// שכבת פס הבקרה של לכידת הדיווח, מעל [captureBoundary].
   final ValueNotifier<Widget?> captureOverlay = ValueNotifier<Widget?>(null);
 
+  bool _disposed = false;
+
+  /// האם החלון כבר בוטל (unregister) וה-notifiers שלו שוחררו.
+  bool get isDisposed => _disposed;
+
   final TabContentBoundaries tabContentBoundaries = TabContentBoundaries();
 
   /// נשמר בחלון גם כשהרצועה אינה מוצגת, למשל בספרייה ובהגדרות.
@@ -71,6 +76,7 @@ class AppWindowKeys {
   /// מבטל רישום; אם זה היה החלון הנוכחי, עובר לחלון רשום אחר.
   static void unregister(AppWindowKeys keys) {
     if (!identical(_windows[keys.id], keys)) return;
+    keys._disposed = true;
     _windows.remove(keys.id);
     keys.tabThumbnails.dispose();
     keys.capturePointerTracker.dispose();

@@ -18,6 +18,7 @@ class CapturedRgbaFrame {
   final int height;
 }
 
+const int _pwClientOnly = 1;
 const int _pwRenderFullContent = 2;
 
 /// לוכד את תוכן החלון [hwnd] ב-Windows באמצעות `PrintWindow`
@@ -29,12 +30,12 @@ CapturedRgbaFrame? captureWin32WindowRgba(int hwnd) {
 
   return using((arena) {
     final rect = arena<RECT>();
-    if (!GetWindowRect(handle, rect).value) return null;
+    if (!GetClientRect(handle, rect).value) return null;
     final width = rect.ref.right - rect.ref.left;
     final height = rect.ref.bottom - rect.ref.top;
     if (width <= 0 || height <= 0) return null;
 
-    final windowDc = GetWindowDC(handle);
+    final windowDc = GetDC(handle);
     if (windowDc.isNull) return null;
     HDC? memDc;
     HBITMAP? bitmap;
@@ -49,7 +50,7 @@ CapturedRgbaFrame? captureWin32WindowRgba(int hwnd) {
       final printed = PrintWindow(
         handle,
         memDc,
-        const PRINT_WINDOW_FLAGS(_pwRenderFullContent),
+        const PRINT_WINDOW_FLAGS(_pwClientOnly | _pwRenderFullContent),
       );
       if (!printed) return null;
 
