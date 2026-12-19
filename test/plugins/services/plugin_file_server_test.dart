@@ -658,16 +658,31 @@ void main() {
       final ticket = await small.beginUpload(pluginId: 'p1');
       expect(ticket.maxBytes, 8);
 
-      final request = await client.putUrl(Uri.parse(ticket.uploadUrl));
-      request.contentLength = 9;
-      request.add(utf8.encode('123456789'));
-      final response = await request.close();
+      // קודם רק הכותרות: הדחייה מוחלטת לפיהן, ולכן כל עוד הגוף לא נשלח לא
+      // נפתח temp. אכיפה בזמן הקריאה הייתה פותחת אותו מיד.
+      final uri = Uri.parse(ticket.uploadUrl);
+      final socket = await Socket.connect(uri.host, uri.port);
+      addTearDown(socket.destroy);
+      final answer = socket.cast<List<int>>().transform(utf8.decoder).first;
+      socket.write(
+        'PUT ${uri.path} HTTP/1.1\r\n'
+        'Host: ${uri.host}:${uri.port}\r\n'
+        'Content-Type: application/octet-stream\r\n'
+        'Content-Length: 9\r\n'
+        '\r\n',
+      );
+      await socket.flush();
+      final temp = tempFileFor(ticket.writeToken);
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        expect(await temp.exists(), isFalse);
+      }
 
-      expect(response.statusCode, HttpStatus.requestEntityTooLarge);
-      await response.drain();
-      // העיקר: הדחייה על סמך הכותרת בלבד — הקובץ לא נוצר. בלי האסרשן הזאת
-      // הבדיקה עוברת גם אם המגבלה נאכפת רק אחרי שהבייטים ירדו לדיסק.
-      expect(await tempFileFor(ticket.writeToken).exists(), isFalse);
+      // Dart שולח את התשובה רק אחרי שהגוף נקרא.
+      socket.write('123456789');
+      await socket.flush();
+      expect(await answer, startsWith('HTTP/1.1 413'));
+      expect(await temp.exists(), isFalse);
       expect(
         await small.takeUpload(pluginId: 'p1', writeToken: ticket.writeToken),
         isNull,
