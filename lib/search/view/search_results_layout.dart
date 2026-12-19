@@ -158,7 +158,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
             queryOnSecondRow: constraints.maxWidth < _kQuerySecondRowBelow,
           );
         }
-        return _buildForWideScreens(collapseMenus);
+        return _buildForWideScreens(constraints.maxWidth);
       },
     );
   }
@@ -210,7 +210,12 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                             excluding: !value,
                             child: Container(
                               color: NavSidePanel.background(context),
-                              child: _buildFacetPane(),
+                              child: Column(
+                                children: [
+                                  _buildPaneHeader(withToggle: false),
+                                  Expanded(child: _buildFacetPane()),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -226,12 +231,13 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
     );
   }
 
-  Widget _buildForWideScreens(bool collapseMenus) {
+  /// טור הניווט וטור התוצאות זה לצד זה, לכל הגובה: הניווט מתייחס לתוצאות,
+  /// ולכן כותרתו ("ניווט בתוצאות החיפוש") ולחצן הסגירה שבה עומדים בראשו,
+  /// וסרגל החיפוש — מעל התוצאות בלבד. כשהחלונית סגורה, לחצן הפתיחה בסרגל.
+  Widget _buildForWideScreens(double maxWidth) {
     return Column(
       children: [
         ?widget.header,
-        _buildSearchTopBar(collapseMenus: collapseMenus, isWideLayout: true),
-        ...widget.banners,
         Expanded(
           child: ValueListenableBuilder<bool>(
             valueListenable: widget.tab.isLeftPaneOpen,
@@ -247,18 +253,40 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                             SidePaneSpecs.searchFacets.minPaneWidth,
                             SidePaneSpecs.searchFacets.maxPaneWidth!,
                           );
+                  // הסרגל ברוחב טור התוצאות בלבד.
+                  final barWidth = maxWidth - (isOpen ? paneWidth : 0);
+                  final collapseMenus =
+                      barWidth - widget.additionalToolbarWidth <
+                      _kMenusCollapseWidth;
                   return NavSidePanel(
                     isOpen: isOpen,
                     alignment: AlignmentDirectional.centerEnd,
-                    mainContent: Container(
-                      clipBehavior: Clip.hardEdge,
-                      decoration: _resultsDecoration(context),
-                      child: KeyedSubtree(
-                        key: _resultsKey,
-                        child: widget.results,
-                      ),
+                    mainContent: Column(
+                      children: [
+                        _buildSearchTopBar(
+                          collapseMenus: collapseMenus,
+                          isWideLayout: true,
+                          showPaneToggle: !isOpen,
+                        ),
+                        ...widget.banners,
+                        Expanded(
+                          child: Container(
+                            clipBehavior: Clip.hardEdge,
+                            decoration: _resultsDecoration(context),
+                            child: KeyedSubtree(
+                              key: _resultsKey,
+                              child: widget.results,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    paneContent: _buildFacetPane(),
+                    paneContent: Column(
+                      children: [
+                        _buildPaneHeader(withToggle: isOpen),
+                        Expanded(child: _buildFacetPane()),
+                      ],
+                    ),
                     paneWidth: paneWidth,
                     minMainContentWidth:
                         SidePaneSpecs.searchFacets.minMainContentWidth,
@@ -283,6 +311,53 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
           ),
         ),
       ],
+    );
+  }
+
+  /// כותרת טור הניווט, בגובה הסרגל שמעל התוצאות. בפריסה הרחבה בימינה לחצן
+  /// הסגירה, רק כשהחלונית פתוחה: בזמן הסגירה היא עדיין בעץ, ולחצן שני היה
+  /// נשאר שם בלי להיראות. בצרה הלחצן נשאר בסרגל, והחלונית צפה מתחתיו.
+  Widget _buildPaneHeader({required bool withToggle}) {
+    final isCompact = AppDensity.of(context).isCompact;
+    final theme = Theme.of(context);
+    final border = AppSurfaces.regionBorder(context);
+    return Container(
+      height: AppTopBar.barHeight(isCompact),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppTopBar.horizontalPadding(isCompact),
+      ),
+      decoration: border == null
+          ? null
+          : BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: border, width: AppTokens.borderThin),
+              ),
+            ),
+      child: Row(
+        children: [
+          if (withToggle) ...[
+            NavPanelToggleButton(
+              isOpen: true,
+              onToggle: () => _setLeftPaneOpen(false),
+            ),
+            const SizedBox(width: AppTokens.spaceSM),
+          ] else
+            const SizedBox(width: AppTokens.spaceSM),
+          Expanded(
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: AppTopBar.maxTextScale,
+              child: Text(
+                'ניווט בתוצאות החיפוש',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -318,6 +393,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
     bool isWideLayout = false,
     bool separateActions = false,
     bool queryOnSecondRow = false,
+    bool showPaneToggle = true,
   }) {
     final hasQuery = widget.hasQuery;
     final secondRowQuery = hasQuery && queryOnSecondRow;
@@ -329,15 +405,16 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
     return AppTopBar(
       minCenterWidth: secondRowQuery ? 0.0 : ReaderNavCenter.minTitleWidth,
       leadingItems: [
-        AppTopBarItem(
-          widget: ValueListenableBuilder<bool>(
-            valueListenable: widget.tab.isLeftPaneOpen,
-            builder: (context, isOpen, _) => NavPanelToggleButton(
-              isOpen: isOpen,
-              onToggle: () => _setLeftPaneOpen(!isOpen),
+        if (showPaneToggle)
+          AppTopBarItem(
+            widget: ValueListenableBuilder<bool>(
+              valueListenable: widget.tab.isLeftPaneOpen,
+              builder: (context, isOpen, _) => NavPanelToggleButton(
+                isOpen: isOpen,
+                onToggle: () => _setLeftPaneOpen(!isOpen),
+              ),
             ),
           ),
-        ),
       ],
       center: secondRowQuery
           ? null
@@ -445,8 +522,10 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
+        // "חיפוש" בכתב עדין, ואחריו תיאור החיפוש.
         final labelStyle = TextStyle(
           fontSize: AppTokens.fontMD,
+          fontWeight: FontWeight.w300,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         );
         var labelFits = showLabel;

@@ -294,7 +294,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tree(tester).filterQuery, isEmpty);
-    expect(find.text('ספריית אוצריא'), findsOneWidget);
+    expect(find.text('כל התוצאות'), findsOneWidget);
   });
 
   group('איתור ועיון במסך הספרייה אינם בונים מחדש את מסך החיפוש', () {
