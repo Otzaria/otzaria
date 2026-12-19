@@ -2,11 +2,11 @@ display_name: Otzaria
 icon: assets/icon/icon_256.png
 summary: A Hebrew library application for studying Jewish texts
 group: Applications/Education
-vendor: Sivan22
-packager: Sivan22
-packagerEmail: sivan.ratson@gmail.com
-license: UNLICENSE
-url: https://github.com/sivan22/otzaria
+vendor: Otzaria Project
+packager: Otzaria Project
+packagerEmail: otzaria.1@gmail.com
+license: LicenseRef-Otzaria-Personal-Use
+url: https://otzaria.org
 
 build_arch: x86_64
 

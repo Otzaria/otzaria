@@ -22,5 +22,6 @@ target_compile_definitions(otzaria_launcher PRIVATE "FLUTTER_VERSION_MAJOR=${FLU
 target_compile_definitions(otzaria_launcher PRIVATE "FLUTTER_VERSION_MINOR=${FLUTTER_VERSION_MINOR}")
 target_compile_definitions(otzaria_launcher PRIVATE "FLUTTER_VERSION_PATCH=${FLUTTER_VERSION_PATCH}")
 target_compile_definitions(otzaria_launcher PRIVATE "FLUTTER_VERSION_BUILD=${FLUTTER_VERSION_BUILD}")
+otzaria_apply_version_info(otzaria_launcher)
 target_link_libraries(otzaria_launcher PRIVATE
   "comctl32.lib" "dwmapi.lib" "gdiplus.lib" "ole32.lib" "propsys.lib" "shcore.lib" "shell32.lib" "shlwapi.lib")
