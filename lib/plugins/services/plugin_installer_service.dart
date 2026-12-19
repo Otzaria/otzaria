@@ -8,6 +8,7 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -17,6 +18,8 @@ import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_extended_validator.dart';
 import 'package:otzaria/plugins/utils/plugin_version_utils.dart';
 import 'package:otzaria/plugins/services/plugin_crash_guard.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
+import 'package:otzaria/plugins/services/plugin_trust_token.dart';
 
 import 'dart:isolate';
 
@@ -60,38 +63,62 @@ class PreparedInstall {
   /// החלטות ההרשאה השמורות של הגרסה המותקנת. הרשאה שאינה במפה היא חדשה.
   final Map<String, bool> previousGrantedPermissions;
 
+  /// SHA-256 (hex קטן) של בתי הארכיון; נרשם רק כשההתקנה מסתיימת בהצלחה.
+  final String? archiveSha256;
+
   PreparedInstall(
     this.manifest,
     this.tempDirPath,
     this.isOverwrite, {
     this.previousVersion,
     this.previousGrantedPermissions = const {},
+    this.archiveSha256,
   });
 }
 
+/// מה שנדרש לרישום הארכיון בסיום ההתקנה, לפי תיקיית החילוץ.
+typedef _PendingArtifact = ({
+  String sha256,
+  String? sidecarToken,
+  String? storeToken,
+});
+
 class PluginInstallerService {
   final PluginRegistryRepository _repository;
+  final PluginTrustStore _trustStore;
+  final Map<String, _PendingArtifact> _pendingArtifacts = {};
 
-  PluginInstallerService({PluginRegistryRepository? repository})
-    : _repository = repository ?? PluginRegistryRepository();
+  PluginInstallerService({
+    PluginRegistryRepository? repository,
+    PluginTrustStore? trustStore,
+  }) : _repository = repository ?? PluginRegistryRepository(),
+       _trustStore = trustStore ?? PluginTrustStore.instance;
 
+  /// [storeTrustToken] הוא אסימון החנות לגרסה שהורדה (עדכון מהחנות); הוא
+  /// נשמר רק אם יעיד על הארכיון שהותקן בפועל.
   Future<PreparedInstall> prepareInstall(
     String archivePath, {
     bool forceOverwrite = false,
+    String? storeTrustToken,
   }) => NativeIncidentContext.track(
     IncidentActivity.pluginInstall,
-    () => _prepareInstall(archivePath, forceOverwrite: forceOverwrite),
+    () => _prepareInstall(
+      archivePath,
+      forceOverwrite: forceOverwrite,
+      storeTrustToken: storeTrustToken,
+    ),
   );
 
   Future<PreparedInstall> _prepareInstall(
     String archivePath, {
     required bool forceOverwrite,
+    String? storeTrustToken,
   }) async {
     final tempDir = await Directory.systemTemp.createTemp('otz_plugin_');
     try {
       // 1. Extract zip to temp on a worker isolate to avoid blocking the UI.
-      await Isolate.run(
-        () => extractPluginArchive(archivePath, tempDir.path),
+      final archiveSha256 = await Isolate.run(
+        () => extractPluginArchiveSnapshot(archivePath, tempDir.path),
       );
 
       // 2. Read manifest
@@ -155,12 +182,20 @@ class PluginInstallerService {
           ? const <String, bool>{}
           : await _grantsFor(existingPlugin);
 
+      // כל התקנה מקומית עוברת כאן (קישור install-local, בורר, גרירה, תוספים
+      // מצורפים); האסימון נבדק ונשמר רק בסיום התקנה מוצלחת.
+      _pendingArtifacts[tempDir.path] = (
+        sha256: archiveSha256,
+        sidecarToken: await PluginTrustToken.readSidecar(archivePath),
+        storeToken: storeTrustToken,
+      );
       return PreparedInstall(
         manifest,
         tempDir.path,
         isOverwrite,
         previousVersion: existingPlugin?.version,
         previousGrantedPermissions: previousGrants,
+        archiveSha256: archiveSha256,
       );
     } catch (e) {
       if (await tempDir.exists()) {
@@ -205,6 +240,7 @@ class PluginInstallerService {
     bool requireNewInstallation = false,
   }) => NativeIncidentContext.track(IncidentActivity.pluginInstall, () async {
     final tempDir = Directory(tempDirPath);
+    final pending = _pendingArtifacts.remove(tempDirPath);
     Directory? stagedInstallDir;
     var installCommitted = false;
     try {
@@ -288,6 +324,17 @@ class PluginInstallerService {
         );
       }
       installCommitted = true;
+      if (pending == null) {
+        await _trustStore.forget(manifest.id);
+      } else {
+        await _trustStore.recordInstall(
+          manifest.id,
+          PluginArtifact(version: manifest.version, sha256: pending.sha256),
+          installPath: plugin.installPath,
+          sidecarToken: pending.sidecarToken,
+          storeToken: pending.storeToken,
+        );
+      }
 
       final pluginInstallRoot = p.dirname(canonicalPath);
       final oldInstallDir =
@@ -331,6 +378,7 @@ class PluginInstallerService {
   }
 
   Future<void> cancelInstall(String tempDirPath) async {
+    _pendingArtifacts.remove(tempDirPath);
     final tempDir = Directory(tempDirPath);
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
@@ -355,6 +403,7 @@ class PluginInstallerService {
     final plugin = await _repository.getPlugin(pluginId);
     if (plugin != null) {
       await _repository.deletePlugin(pluginId);
+      await _trustStore.forget(pluginId);
       await _deletePluginDataDirs(pluginId);
       await _deleteDirIfExists(plugin.installPath);
     }

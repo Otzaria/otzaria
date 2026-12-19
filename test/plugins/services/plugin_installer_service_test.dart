@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -9,11 +10,16 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_permission_grant.dart';
+import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
+
+import 'plugin_trust_token_test_support.dart';
 
 class FakePluginRegistryRepository extends Mock
     implements PluginRegistryRepository {
@@ -70,6 +76,11 @@ class FakePluginRegistryRepository extends Mock
   @override
   Future<int?> getNextUserOrderForNewPlugin() async =>
       nextUserOrderForNewPlugin;
+
+  @override
+  Future<void> deletePlugin(String id) async {
+    if (plugin?.pluginId == id) plugin = null;
+  }
 }
 
 void main() {
@@ -181,6 +192,229 @@ void main() {
 
       expect(preparedInstall.manifest.permissions, ['app.user_email.read']);
       await Directory(preparedInstall.tempDirPath).delete(recursive: true);
+    });
+
+    group('אמון קשור לארכיון שהותקן', () {
+      const id = 'test.trust.plugin';
+      late PluginTrustStore store;
+      late PluginInstallerService trustInstaller;
+      const manifest = {
+        'schemaVersion': 1,
+        'id': id,
+        'version': '1.0.0',
+        'name': 'Trust',
+        'entrypoint': 'index.html',
+      };
+      PluginInstalledMark verifiedAt(String installPath) => PluginInstalledMark(
+        '1.0.0',
+        const PluginStoreTrust(isVerified: true),
+        installPath,
+      );
+
+      setUp(() {
+        store = PluginTrustStore(
+          reader: () => null,
+          writer: (_) async {},
+          publicKey: testTrustPublicKey,
+        );
+        trustInstaller = PluginInstallerService(
+          repository: repository,
+          trustStore: store,
+        );
+      });
+
+      String shaOf(String path) =>
+          sha256.convert(File(path).readAsBytesSync()).toString();
+
+      String tokenFor(
+        String sha, {
+        String version = '1.0.0',
+        bool isVerified = true,
+        bool aiTorahContent = false,
+        int iat = 3,
+      }) => signTestTrustToken(
+        uid: id,
+        version: version,
+        sha256: sha,
+        isVerified: isVerified,
+        aiTorahContent: aiTorahContent,
+        iat: iat,
+      );
+
+      Future<void> install(PreparedInstall prepared) =>
+          trustInstaller.finalizeInstall(
+            prepared.tempDirPath,
+            prepared.manifest,
+            grantedPermissions: {
+              for (final permission in effectiveManifestPermissions(
+                prepared.manifest.permissions,
+              ))
+                permission: true,
+            },
+          );
+
+      InstalledPlugin installedPlugin() => InstalledPlugin(
+        pluginId: id,
+        name: 'Trust',
+        version: '1.0.0',
+        installPath: p.join(tempDir.path, 'installed'),
+        entrypointPath: 'index.html',
+        enabled: true,
+        pinned: false,
+        manifest: PluginManifest.fromJson(manifest),
+        installedAt: DateTime(2024),
+        updatedAt: DateTime(2024),
+      );
+
+      test('prepareInstall מחשב SHA-256 של בתי הארכיון', () async {
+        final archivePath = _writeArchive(tempDir, 'trust.otzplugin', manifest);
+        final prepared = await trustInstaller.prepareInstall(archivePath);
+        addTearDown(() => trustInstaller.cancelInstall(prepared.tempDirPath));
+        expect(prepared.archiveSha256, shaOf(archivePath));
+      });
+
+      test('אסימון לוואי נשמר רק בסיום התקנה מוצלחת', () async {
+        final archivePath = _writeArchive(tempDir, 'trust.otzplugin', manifest);
+        File(
+          '$archivePath.otztrust',
+        ).writeAsStringSync(tokenFor(shaOf(archivePath)));
+
+        final prepared = await trustInstaller.prepareInstall(archivePath);
+        expect(store.artifactOf(id), isNull);
+        expect(store.marks, isEmpty);
+
+        await install(prepared);
+        expect(
+          store.artifactOf(id),
+          PluginArtifact(version: '1.0.0', sha256: shaOf(archivePath)),
+        );
+        expect(store.marks, {
+          id: verifiedAt(repository.savedPlugins.last.installPath),
+        });
+      });
+
+      test('ZIP ידני אחר באותו מזהה עם אסימון של המקורי → אין סימון', () async {
+        final genuine = _writeArchive(tempDir, 'genuine.otzplugin', manifest);
+        final foreign = p.join(tempDir.path, 'foreign.otzplugin');
+        final archive = Archive()
+          ..addFile(ArchiveFile.string('manifest.json', jsonEncode(manifest)))
+          ..addFile(ArchiveFile.string('index.html', '<html>other</html>'));
+        File(foreign).writeAsBytesSync(ZipEncoder().encode(archive));
+        expect(shaOf(foreign), isNot(shaOf(genuine)));
+        File('$foreign.otztrust').writeAsStringSync(tokenFor(shaOf(genuine)));
+
+        await install(await trustInstaller.prepareInstall(foreign));
+        expect(store.marks, isEmpty);
+      });
+
+      test('ביטול לפני הסיום אינו משנה דבר', () async {
+        final archivePath = _writeArchive(tempDir, 'trust.otzplugin', manifest);
+        File(
+          '$archivePath.otztrust',
+        ).writeAsStringSync(tokenFor(shaOf(archivePath)));
+        final prepared = await trustInstaller.prepareInstall(archivePath);
+        await trustInstaller.cancelInstall(prepared.tempDirPath);
+        expect(store.artifactOf(id), isNull);
+        expect(store.latestIatOf(id), isNull);
+      });
+
+      test('התקנה של אותה גרסה שנדחתה אינה משנה את הסימון', () async {
+        final installedSha = testSha('installed');
+        await store.recordInstall(
+          id,
+          PluginArtifact(version: '1.0.0', sha256: installedSha),
+          installPath: installedPlugin().installPath,
+          sidecarToken: tokenFor(installedSha, iat: 2),
+        );
+        repository.plugin = installedPlugin();
+        final archivePath = _writeArchive(tempDir, 'trust.otzplugin', manifest);
+        File('$archivePath.otztrust').writeAsStringSync(
+          tokenFor(
+            shaOf(archivePath),
+            isVerified: false,
+            aiTorahContent: true,
+            iat: 4,
+          ),
+        );
+
+        await expectLater(
+          trustInstaller.prepareInstall(archivePath),
+          throwsA(isA<PluginOverwriteException>()),
+        );
+        expect(store.marks, {id: verifiedAt(installedPlugin().installPath)});
+        expect(store.latestIatOf(id), 2);
+        expect(
+          store.artifactOf(id),
+          PluginArtifact(version: '1.0.0', sha256: installedSha),
+        );
+      });
+
+      test('אסימון יעד מהחנות נשמר רק כשהוא מעיד על הארכיון שהורד', () async {
+        final archivePath = _writeArchive(tempDir, 'trust.otzplugin', manifest);
+        await install(
+          await trustInstaller.prepareInstall(
+            archivePath,
+            storeTrustToken: tokenFor(testSha('other build')),
+          ),
+        );
+        expect(store.marks, isEmpty);
+
+        repository.plugin = installedPlugin();
+        await install(
+          await trustInstaller.prepareInstall(
+            archivePath,
+            forceOverwrite: true,
+            storeTrustToken: tokenFor(shaOf(archivePath), iat: 4),
+          ),
+        );
+        expect(store.marks, {
+          id: verifiedAt(repository.savedPlugins.last.installPath),
+        });
+      });
+
+      test('הסרה ואז התקנה ידנית מחדש בלי אסימון → אין סימון', () async {
+        final archivePath = _writeArchive(tempDir, 'trust.otzplugin', manifest);
+        File(
+          '$archivePath.otztrust',
+        ).writeAsStringSync(tokenFor(shaOf(archivePath)));
+        await install(await trustInstaller.prepareInstall(archivePath));
+        expect(store.marks, {
+          id: verifiedAt(repository.savedPlugins.last.installPath),
+        });
+
+        repository.plugin = installedPlugin();
+        await trustInstaller.uninstallPlugin(id);
+        expect(store.artifactOf(id), isNull);
+        expect(store.marks, isEmpty);
+        expect(store.latestIatOf(id), 3);
+
+        repository.plugin = null;
+        File('$archivePath.otztrust').deleteSync();
+        await install(await trustInstaller.prepareInstall(archivePath));
+        expect(store.marks, isEmpty);
+      });
+
+      test('סיום בלי prepareInstall מוחק את הרשומה הקודמת', () async {
+        final sha = testSha('x');
+        await store.recordInstall(
+          id,
+          PluginArtifact(version: '1.0.0', sha256: sha),
+          installPath: installedPlugin().installPath,
+          sidecarToken: tokenFor(sha),
+        );
+        final stagedDir = await tempDir.createTemp('staged_');
+        await File(p.join(stagedDir.path, 'index.html')).writeAsString('x');
+        await trustInstaller.finalizeInstall(
+          stagedDir.path,
+          PluginManifest.fromJson(manifest),
+          grantedPermissions: {
+            for (final permission in effectiveManifestPermissions(const []))
+              permission: true,
+          },
+        );
+        expect(store.artifactOf(id), isNull);
+        expect(store.marks, isEmpty);
+      });
     });
 
     test('prepareInstall rejects invalid toolTab icon name', () async {

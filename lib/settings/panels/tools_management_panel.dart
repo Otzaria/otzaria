@@ -13,10 +13,12 @@ import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
 import 'package:otzaria/plugins/view/plugin_actions.dart';
 import 'package:otzaria/plugins/view/plugin_settings_screen.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_trust_dot.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_update_chip.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/l10n/settings_text.dart';
@@ -1232,6 +1234,7 @@ class _PluginRowState extends State<_PluginRow> {
             InstallRemotePluginRequested(
               update!.downloadUrl,
               isUserInitiated: true,
+              trustToken: update.targetTrustToken,
             ),
           ),
         ),
@@ -1440,6 +1443,9 @@ class _PluginRowState extends State<_PluginRow> {
         FluentIcons.puzzle_piece_24_regular;
     final disabled = !widget.isSelectionMode && !plugin.savedEnabled;
     final showDragHint = !widget.isSelectionMode && _isHovering;
+    final trustMark = context.select<PluginUpdatesCubit, PluginTrustMark>(
+      (cubit) => cubit.state.trustMarkFor(plugin),
+    );
 
     final tile = SizedBox(
       height: _rowHeight,
@@ -1465,7 +1471,18 @@ class _PluginRowState extends State<_PluginRow> {
                 child: Icon(FluentIcons.re_order_dots_vertical_24_regular),
               )
             : RtlIcon(icon),
-        title: Text(plugin.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                plugin.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            PluginTrustDot(mark: trustMark),
+          ],
+        ),
         subtitle: widget.isSelectionMode
             ? _statusBadges(plugin, disabled: !plugin.savedEnabled)
             : disabled || _isHovering

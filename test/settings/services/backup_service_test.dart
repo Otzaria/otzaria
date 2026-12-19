@@ -28,6 +28,8 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
@@ -47,6 +49,7 @@ import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import '../../support/fake_line_source_engine.dart';
 import '../../shamor_zachor/helpers/mishnah_tracking_fixture.dart';
+import '../../plugins/services/plugin_trust_token_test_support.dart';
 import '../../models/direct_error_report_text_correction_test.dart'
     show buildCorrectionReport, trickyLine;
 
@@ -441,6 +444,48 @@ void main() {
 
     expect(box.get('sz:future_key'), ['a', 'b']);
     expect(box.get('sz:migration_completed'), isTrue);
+  });
+
+  test('שחזור אינו כותב אמון חנות או מפתח לא נייד אחר מקובץ גיבוי', () async {
+    const pluginId = 'org.restored';
+    final token = signTestTrustToken(
+      uid: pluginId,
+      sha256: _fakeSha,
+      isVerified: true,
+      iat: 5,
+    );
+    final backupFile = File(p.join(tempDir.path, 'crafted_trust.json'));
+    await backupFile.writeAsString(
+      jsonEncode({
+        'version': '1.0',
+        'timestamp': '2026-12-17T00:00:00.000Z',
+        'includes': {'settings': true},
+        'settings': {
+          SettingsRepository.keyPluginStoreTrust: jsonEncode({
+            'v': 2,
+            'installed': {
+              pluginId: {
+                'version': '1.0.0',
+                'sha256': _fakeSha,
+                'token': token,
+              },
+            },
+          }),
+          SettingsRepository.keySearchFeedbackConsent: true,
+          SettingsRepository.keyFontSize: 31.0,
+        },
+      }),
+    );
+
+    await BackupService.restoreFromBackup(backupFile.path);
+
+    expect(Settings.getValue<double>(SettingsRepository.keyFontSize), 31.0);
+    expect(box.get(SettingsRepository.keyPluginStoreTrust), isNull);
+    expect(box.get(SettingsRepository.keySearchFeedbackConsent), isNull);
+    final store = PluginTrustStore(publicKey: testTrustPublicKey);
+    expect(await store.load(), isTrue);
+    expect(store.artifactOf(pluginId), isNull);
+    expect(store.marks, isEmpty);
   });
 
   test('restoreFromBackup משחזר currentWorkspace חדש לפי מזהה', () async {
@@ -1074,6 +1119,33 @@ void main() {
       expect(await db.getPermission(pluginId, 'clipboard.read'), isTrue);
       expect(await db.getPluginKV(pluginId, 'settings', 'theme'), '"dark"');
     });
+
+    test(
+      'תוסף משוחזר מגיבוי אינו יורש ארכיון רשום ולכן אין לו סימון',
+      () async {
+        const pluginId = 'trusted.plugin';
+        const artifact = PluginArtifact(version: '1.0.0', sha256: _fakeSha);
+        await installTestPlugin(pluginId);
+        final backup = await createPluginsBackup();
+        final trust = PluginTrustStore.instance;
+        expect(await trust.load(), isTrue);
+        await trust.recordInstall(
+          pluginId,
+          artifact,
+          installPath: await AppPaths.getPluginInstallPath(pluginId),
+        );
+
+        await BackupService.restoreFromBackup(
+          backup.path,
+          mode: BackupImportMode.merge,
+        );
+        expect(trust.artifactOf(pluginId), artifact);
+
+        await BackupService.restoreFromBackup(backup.path);
+        expect(trust.artifactOf(pluginId), isNull);
+        expect(trust.marks, isNot(contains(pluginId)));
+      },
+    );
 
     test('מדלג על תוספי development בגיבוי', () async {
       final db = PluginSystemDatabase.instance;
@@ -2795,3 +2867,6 @@ class _PausingFolderWriteCache extends HiveCache {
     await super.setObject(key, value);
   }
 }
+
+const _fakeSha =
+    '232ab389e58342b612da22a14ff53f30bcc2c21da9bb7dd13f42c9174f222787';

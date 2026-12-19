@@ -78,6 +78,7 @@ class _StubInstaller extends PluginInstallerService {
   Future<PreparedInstall> prepareInstall(
     String archivePath, {
     bool forceOverwrite = false,
+    String? storeTrustToken,
   }) async {
     preparations.add((path: archivePath, forceOverwrite: forceOverwrite));
     return prepared;

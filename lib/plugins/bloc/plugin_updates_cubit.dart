@@ -1,19 +1,38 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// מצב עדכוני התוספים הזמינים: מפה `pluginId -> עדכון`, אחרי סינון תוספים
-/// שהמשתמש סגר להם את הצ'יפ בריצה הנוכחית.
+/// שהמשתמש סגר להם את הצ'יפ בריצה הנוכחית, ואמון החנות האחרון שידוע.
 @immutable
 class PluginUpdatesState {
   final Map<String, PluginUpdateInfo> updates;
+  final Map<String, PluginInstalledMark> trust;
 
-  const PluginUpdatesState(this.updates);
+  const PluginUpdatesState(this.updates, {this.trust = const {}});
 
   PluginUpdateInfo? updateFor(String pluginId) => updates[pluginId];
+
+  /// סימון רק לארכיון שהותקן ונחתם; תוסף פיתוח אינו מאומת גם כשמזההו תואם.
+  PluginTrustMark trustMarkFor(InstalledPlugin plugin) {
+    if (!PluginUpdateCheckService.isStoreChecked(plugin)) {
+      return PluginTrustMark.none;
+    }
+    // הרג׳יסטרי והאמון נשמרים בנפרד. נתיב חדש מונע ירושה של סימון קודם.
+    final mark = trust[plugin.pluginId];
+    return mark != null &&
+            mark.version == plugin.version &&
+            mark.installPath == plugin.installPath
+        ? mark.trust.mark
+        : PluginTrustMark.none;
+  }
 }
 
 /// מחזיק את תוצאות בדיקת העדכונים עבור ה-UI.
@@ -32,46 +51,82 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
   final PluginUpdateCheckService _service;
   final Future<String> Function() _appVersionLoader;
   final DateTime Function() _clock;
+  final PluginTrustStore _trustStore;
+  late final StreamSubscription<void> _trustChanges;
 
   final Set<String> _dismissed = {};
   Map<String, PluginUpdateInfo> _fetched = const {};
   DateTime? _nextCheckAt;
   bool _checkInFlight = false;
 
+  /// התוספים שנבדקו בבדיקה המוצלחת האחרונה; `null` אחרי כשל.
+  Map<String, ({String version, String installPath})>? _checkedInstallations;
+
   PluginUpdatesCubit({
     PluginUpdateCheckService? service,
     Future<String> Function()? appVersionLoader,
     DateTime Function()? clock,
+    PluginTrustStore? trustStore,
   }) : _service = service ?? PluginUpdateCheckService(),
        _appVersionLoader = appVersionLoader ?? _loadAppVersion,
        _clock = clock ?? DateTime.now,
-       super(const PluginUpdatesState({}));
+       _trustStore = trustStore ?? PluginTrustStore.instance,
+       super(const PluginUpdatesState({})) {
+    // התקנה, הסרה ואסימון שליד ארכיון מעדכנים את הסימון גם בלי בדיקה מקוונת.
+    _trustChanges = _trustStore.changes.listen((_) {
+      if (!isClosed) _emitFiltered();
+    });
+    if (_trustStore.marks.isNotEmpty) _emitFiltered();
+    unawaited(_trustStore.load());
+  }
 
   static Future<String> _loadAppVersion() async =>
       appReleaseVersion(await PackageInfo.fromPlatform());
 
-  /// מפעילה בדיקת עדכונים אם עבר ה-TTL. בטוחה לקריאה בכל פתיחת טאב תוסף:
-  /// בדיקות מקבילות מתלכדות, ובתוך חלון ה-TTL הקריאה היא no-op.
+  /// מפעילה בדיקת עדכונים אם עבר ה-TTL, או אם הותקן תוסף שטרם נבדק (כדי
+  /// שסימון האמון שלו לא ימתין שעות). בטוחה לקריאה בכל פתיחת טאב תוסף.
   Future<void> ensureChecked(List<InstalledPlugin> plugins) async {
     if (_checkInFlight) return;
     final now = _clock();
     final nextCheckAt = _nextCheckAt;
-    if (nextCheckAt != null && now.isBefore(nextCheckAt)) return;
+    final eligible = {
+      for (final plugin in PluginUpdateCheckService.eligiblePlugins(plugins))
+        plugin.pluginId: (
+          version: plugin.version,
+          installPath: plugin.installPath,
+        ),
+    };
+    final checked = _checkedInstallations;
+    final hasUncheckedPlugin =
+        checked != null &&
+        eligible.entries.any((entry) => checked[entry.key] != entry.value);
+    if (nextCheckAt != null &&
+        now.isBefore(nextCheckAt) &&
+        !hasUncheckedPlugin) {
+      return;
+    }
 
     _checkInFlight = true;
     try {
       final appVersion = await _appVersionLoader();
-      final updates = await _service.fetchUpdates(
+      final result = await _service.fetchUpdates(
         plugins,
         appVersion: appVersion,
       );
       if (isClosed) return;
-      if (updates == null) {
+      if (result == null) {
         _nextCheckAt = _clock().add(retryTtl);
+        _checkedInstallations = null;
         return;
       }
       _nextCheckAt = _clock().add(checkTtl);
-      _fetched = updates;
+      _checkedInstallations = eligible;
+      _fetched = result.updates;
+      await _trustStore.applyOnlineCheck(
+        checked: eligible,
+        present: result.present,
+      );
+      if (isClosed) return;
       _emitFiltered();
     } finally {
       _checkInFlight = false;
@@ -91,7 +146,15 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
           for (final entry in _fetched.entries)
             if (!_dismissed.contains(entry.key)) entry.key: entry.value,
         }),
+        trust: _trustStore.marks,
       ),
     );
+  }
+
+  @override
+  Future<void> close() {
+    // בלי await: המתנה לביטול תוקעת את close() תחת fake async (testWidgets).
+    unawaited(_trustChanges.cancel());
+    return super.close();
   }
 }

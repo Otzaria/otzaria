@@ -6,7 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/navigation/view/bottom_nav_labels.dart';
 import 'package:otzaria/theme/app_density.dart';
 
-const _labels = ['ספרייה', 'איתור', 'עיון', 'חיפוש', 'כלים', 'הגדרות'];
+const _labels = [
+  'ספרייה',
+  'איתור',
+  'עיון',
+  'חיפוש',
+  'כלים',
+  'הרחבות',
+  'הגדרות',
+];
 const _style = TextStyle(fontSize: 12);
 
 /// רוחב התווית הארוכה, כמו שהסרגל מצייר אותה.

@@ -25,6 +25,7 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
     required this.onWarning,
     required this.warningContainer,
     required this.onWarningContainer,
+    required this.verifiedMark,
     this.regionBorder,
     this.selectedBorder,
   });
@@ -67,6 +68,11 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
     );
     Color tone(int light, int dark) =>
         Color(warningTones.get(isDark ? dark : light));
+    // ירוק בלי harmonize, כדי שיישאר ירוק בכל זרע (DD-33).
+    final verifiedTones = TonalPalette.of(
+      Hct.fromInt(AppColors.verifiedHue.toARGB32()).hue,
+      48,
+    );
     return AppSurfaceColors(
       readerBackground: reader,
       panelBackground: panel,
@@ -86,6 +92,7 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
       onWarning: tone(100, 20),
       warningContainer: tone(90, 30),
       onWarningContainer: tone(10, 90),
+      verifiedMark: Color(verifiedTones.get(isDark ? 80 : 40)),
       // "לבן" בבהיר: האזורים כמעט באותו לבן, ולכן קו דק ביניהם, בסגנון
       // Windows הקלאסי (#1939, ‏#2850). אפור בינוני־בהיר (9F9F9F) ולא כמעט
       // שחור, בהכרעת בעל הפרויקט (סקירת 4.11, סבב שלישי). ניגודיות 2.65 מול
@@ -152,6 +159,9 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
   /// טקסט ואייקון על [warningContainer].
   final Color onWarningContainer;
 
+  /// נקודת "אומת ואושר על ידי אוצריא" ליד תוסף: ירוקה בכל ערכה (DD-33).
+  final Color verifiedMark;
+
   /// הקו הדק (`AppTokens.borderThin`), אפור בינוני, שמפריד בין אזורי
   /// החלון: שורת הכותרת והכרטיסייה הפעילה, עמודת הניווט, עמודת הכרטיסיות,
   /// סרגל הספר, חלונית הניווט וחלונית צד צפה, החלוניות בטאב מפוצל,
@@ -183,6 +193,7 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
     Color? onWarning,
     Color? warningContainer,
     Color? onWarningContainer,
+    Color? verifiedMark,
     Color? regionBorder,
     Color? selectedBorder,
   }) => AppSurfaceColors(
@@ -202,6 +213,7 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
     onWarning: onWarning ?? this.onWarning,
     warningContainer: warningContainer ?? this.warningContainer,
     onWarningContainer: onWarningContainer ?? this.onWarningContainer,
+    verifiedMark: verifiedMark ?? this.verifiedMark,
     regionBorder: regionBorder ?? this.regionBorder,
     selectedBorder: selectedBorder ?? this.selectedBorder,
   );
@@ -229,6 +241,7 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
       onWarning: l(onWarning, other.onWarning),
       warningContainer: l(warningContainer, other.warningContainer),
       onWarningContainer: l(onWarningContainer, other.onWarningContainer),
+      verifiedMark: l(verifiedMark, other.verifiedMark),
       regionBorder: Color.lerp(regionBorder, other.regionBorder, t),
       selectedBorder: Color.lerp(selectedBorder, other.selectedBorder, t),
     );
@@ -252,6 +265,7 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
       other.onWarning == onWarning &&
       other.warningContainer == warningContainer &&
       other.onWarningContainer == onWarningContainer &&
+      other.verifiedMark == verifiedMark &&
       other.regionBorder == regionBorder &&
       other.selectedBorder == selectedBorder;
 
@@ -272,6 +286,7 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
     onWarning,
     warningContainer,
     onWarningContainer,
+    verifiedMark,
     regionBorder,
     selectedBorder,
   );

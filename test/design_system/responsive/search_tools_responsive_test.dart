@@ -50,6 +50,7 @@ import '../../semantic_search/semantic_ui_test_support.dart';
 import '../../support/search_engine_test_init.dart';
 
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -77,6 +78,8 @@ import 'package:otzaria/tools/measurement_converter/measurement_converter_screen
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+import 'package:otzaria/widgets/feedback/app_info_banner.dart';
+import 'package:otzaria/tools/tool_catalog_entry.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
@@ -169,7 +172,9 @@ InstalledPlugin _plugin(String id, String name) => InstalledPlugin(
 );
 
 class _OpenLauncher extends StatelessWidget {
-  const _OpenLauncher();
+  const _OpenLauncher({this.section = ToolsLauncherSection.tools});
+
+  final ToolsLauncherSection section;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -180,6 +185,7 @@ class _OpenLauncher extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         child: ToolsLauncherPanel(
           showDevTools: false,
+          section: section,
           onClose: () {},
           onToolSelected: (_) {},
         ),
@@ -197,6 +203,7 @@ Widget Function(Widget) _launcherApp(List<InstalledPlugin> plugins) =>
         BlocProvider<PluginSystemBloc>(
           create: (_) => _PluginsBloc(PluginSystemLoaded(plugins)),
         ),
+        BlocProvider<PluginUpdatesCubit>(create: (_) => PluginUpdatesCubit()),
         BlocProvider<TabsBloc>(
           create: (_) => _StubTabs(TabsState.initial()),
         ),
@@ -655,6 +662,39 @@ Future<void> main() async {
           run,
           find.text('כלים ותוספים'),
           name: 'כותרת הפאנל',
+        );
+      },
+    );
+
+    testResponsive(
+      'פאנל ההרחבות, הבהרה ותוספים עם שם ארוך',
+      viewports: _matrix,
+      scaffold: false,
+      wrapApp: _launcherApp([
+        _plugin('p1', 'הרחבה עם שם ארוך מאוד $_mixed'),
+        _plugin('p2', 'הרחבה שנייה'),
+      ]),
+      build: (_) =>
+          const _OpenLauncher(section: ToolsLauncherSection.extensions),
+      verify: (tester, run) async {
+        // ההבהרה גוללת עם התוכן: בטקסט מוגדל היא גבוהה מהחלון, אבל מתחילה בו.
+        final notice = find.byType(AppInfoBanner);
+        expect(notice, findsOneWidget);
+        expect(
+          tester.getTopLeft(notice).dy,
+          lessThan(tester.getSize(find.byType(ToolsLauncherPanel)).height),
+        );
+        expectVisible(
+          tester,
+          run,
+          find.byType(OtzariaSearchField),
+          name: 'שדה חיפוש ההרחבות',
+        );
+        expectInsideViewport(
+          tester,
+          run,
+          find.byType(ToolsLauncherPanel),
+          name: 'פאנל ההרחבות',
         );
       },
     );
