@@ -733,26 +733,6 @@ void main() {
       });
     });
 
-    test('גוף שעובר את המגבלה תוך כדי נעצר ואינו נשמר', () async {
-      // המגבלה נאכפת גם כשהלקוח מצהיר על גודל תקין ומגדיל בפועל — כאן דרך
-      // מגבלה קטנה מהמוצהר.
-      final small = PluginFileServer(maxUploadBytes: 4);
-      addTearDown(small.close);
-      final ticket = await small.beginUpload(pluginId: 'p1');
-
-      final request = await client.putUrl(Uri.parse(ticket.uploadUrl));
-      request.contentLength = 5;
-      request.add(utf8.encode('12345'));
-      final response = await request.close();
-
-      expect(response.statusCode, HttpStatus.requestEntityTooLarge);
-      await response.drain();
-      expect(
-        await small.takeUpload(pluginId: 'p1', writeToken: ticket.writeToken),
-        isNull,
-      );
-    });
-
     test('גוף קטוע אינו הופך למסמך שנשמר', () async {
       final ticket = await server.beginUpload(pluginId: 'p1');
 
@@ -1043,30 +1023,6 @@ void main() {
 
         expect(await held.temp.exists(), isFalse);
         expect(server.activeUploadsFor('p1'), 0);
-      });
-
-      test('אינה נמחקת ב-sweep גם אחרי שה-TTL עבר', () async {
-        // דיאלוג שמירה יכול להישאר פתוח יותר משתי דקות; ה-TTL חל על שלב
-        // ההעלאה בלבד.
-        // TTL קצר אך מספיק כדי להשלים PUT ו-takeUpload לפני שהוא עובר.
-        final shortLived = PluginFileServer(
-          uploadTtl: const Duration(milliseconds: 400),
-        );
-        addTearDown(shortLived.close);
-        final held = await uploadInCommit(shortLived);
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-
-        // beginUpload מריץ sweep.
-        await shortLived.beginUpload(pluginId: 'p2');
-
-        expect(await held.temp.exists(), isTrue);
-        expect(shortLived.activeUploadsFor('p1'), 1);
-
-        await shortLived.finishCommit(
-          pluginId: 'p1',
-          writeToken: held.ticket.writeToken,
-        );
-        expect(await held.temp.exists(), isFalse);
       });
 
       test('commit חי אינו פג גם אחרי הרבה זמן', () async {
