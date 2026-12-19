@@ -25,6 +25,7 @@ Widget _wrap(Widget child) => MaterialApp(
 );
 
 void main() {
+  _addEditRequestTest();
   testWidgets(
     'onPageChanged מרענן את המונה בלי אינטראקציה נוספת',
     (tester) async {
@@ -104,5 +105,24 @@ void main() {
     );
 
     expect(find.text('3/125'), findsOneWidget);
+  });
+}
+
+void _addEditRequestTest() {
+  testWidgets('editRequests פותח את שדה הקלדת העמוד', (tester) async {
+    final requests = ValueNotifier<int>(0);
+    addTearDown(requests.dispose);
+    await tester.pumpWidget(
+      _wrap(
+        PageNumberDisplay(
+          controller: _StaleController(),
+          editRequests: requests,
+        ),
+      ),
+    );
+    expect(find.byType(TextField), findsNothing);
+    requests.value++;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(TextField), findsOneWidget);
   });
 }

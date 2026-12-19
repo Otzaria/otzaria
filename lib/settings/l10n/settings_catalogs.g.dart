@@ -1658,6 +1658,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'סקריפט השליחה נשמר בהצלחה. לשליחת הדיווחים הפעילו את הקובץ במחשב מחובר.': 'The sending script was saved. Run the file on a connected computer to send the reports.',
     'סרוק מחדש תיקיות אישיות': 'Rescan my Folders',
     'עבור לכרטיסייה הפתוחה': 'Switch to the open tab',
+    'עבור לעמוד (PDF)': 'Go to page (PDF)',
     'עבור לקטגוריה': 'Go to category',
     'עברי': 'Hebrew',
     'עד 10 MiB לקובץ, ועד 20 MiB לכלל הקבצים המצורפים יחד.': 'Up to 10 MiB per file and 20 MiB for all attachments together.',
