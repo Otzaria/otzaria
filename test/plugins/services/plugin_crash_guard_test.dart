@@ -108,25 +108,35 @@ void main() {
     );
 
     test('honors quarantine from the same app version', () async {
-      // First write under an app version (simulated via test helper)
-      PluginCrashGuard.setInitialBlockedForTesting(
-        {'com.same.version.plugin'},
-        appVersion: 'test-fixed',
-      );
-      await PluginCrashGuard.markLoadAttempt('com.same.version.plugin');
-
-      // simulate a fresh launch with the SAME app version
-      PluginCrashGuard.resetForTesting();
+      // the file is written under the running app version
       PluginCrashGuard.setInitialBlockedForTesting(
         {},
         appVersion: 'test-fixed',
       );
-      // load from disk to apply our version comparison logic
-      final file = File(p.join(tempDir.path, 'plugin_crash_guard.json'));
-      final content = await file.readAsString();
-      final decoded = jsonDecode(content) as Map<String, dynamic>;
-      expect(decoded['version'], 'test-fixed');
-      expect(decoded['blocked'], ['com.same.version.plugin']);
+      await PluginCrashGuard.markLoadAttempt('com.same.version.plugin');
+      final file = File(_guardPath(tempDir));
+      final written =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      expect(written['version'], 'test-fixed');
+      expect(written['blocked'], ['com.same.version.plugin']);
+
+      // the version a real launch resolves, as it writes it
+      PluginCrashGuard.resetForTesting();
+      await file.delete();
+      await PluginCrashGuard.markLoadAttempt('com.probe.plugin');
+      final version = (jsonDecode(await file.readAsString()) as Map)['version'];
+
+      // a fresh launch with the SAME version loads the quarantine from disk
+      await file.writeAsString(
+        jsonEncode({
+          'version': version,
+          'blocked': ['com.same.version.plugin'],
+        }),
+      );
+      PluginCrashGuard.resetForTesting();
+      await PluginCrashGuard.ensureInitialized();
+      expect(PluginCrashGuard.isBlocked('com.same.version.plugin'), true);
+      expect(PluginCrashGuard.isBlocked('com.probe.plugin'), false);
     });
 
     test('ignores quarantine from old list-format files (legacy)', () async {
