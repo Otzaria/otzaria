@@ -683,6 +683,22 @@ void main() {
       expect(find.text(anchorMarkerText(tab.links[1])!), findsOneWidget);
     });
 
+    testWidgets('קטע שפותח באות העוגן שלו — האות אינה חוזרת בכותרת (#7824)', (
+      tester,
+    ) async {
+      _provider.contentLoader = (_) async => '(ז) אחרונים: וכן כתב';
+      final clipboard = _ClipboardCapture(tester);
+      final tab = await pumpTitles(tester, [
+        (group: 47, ref: 'ל', anchor: null),
+        (group: 47, ref: 'ל', anchor: 3),
+      ]);
+      expect(itemTitle(47, 'ל'), findsOneWidget);
+      expect(find.text(anchorMarkerText(tab.links[1])!), findsNothing);
+      clipboard.selectAll();
+      await clipboard.copy();
+      expect('(ז)'.allMatches(clipboard.text!), hasLength(2));
+    });
+
     testWidgets('העתקת הכל כוללת את הכותרת החוזרת פעם אחת בלבד', (
       tester,
     ) async {
