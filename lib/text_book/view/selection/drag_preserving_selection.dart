@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:otzaria/widgets/selection/touch_selection_handles.dart';
 
 /// שומר את טווח הבחירה החי עד שהלחיצה מזוהה כקליק או כגרירה למערכת ההפעלה.
 class NativeDragSelectionController {
@@ -199,7 +200,11 @@ class _DragPreservingSelectionAreaState extends SelectionAreaState {
     return DragPreservingSelectableRegion(
       key: region.key,
       focusNode: region.focusNode,
-      selectionControls: region.selectionControls,
+      selectionControls:
+          widget.selectionControls == null &&
+              Theme.of(context).platform == TargetPlatform.windows
+          ? windowsTouchSelectionControls
+          : region.selectionControls,
       contextMenuBuilder: region.contextMenuBuilder,
       magnifierConfiguration: region.magnifierConfiguration,
       onSelectionChanged: region.onSelectionChanged,
