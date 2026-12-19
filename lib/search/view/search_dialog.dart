@@ -2172,9 +2172,11 @@ class _SearchDialogState extends State<SearchDialog> {
           ],
         ),
       );
+      // סדר המילים פעיל כשהוא שונה מברירת המחדל שאיתה נפתח החיפוש.
       hasActive |=
           keys.any((key) => _searchTab.globalSearchOptions[key] ?? false) ||
-          state.anyOrder;
+          state.anyOrder !=
+              SearchDefaults.loadAnyOrderDefault(scope: _defaultsScope);
     }
     if (mode == SearchMode.advanced &&
         widget.onSearch == null &&
