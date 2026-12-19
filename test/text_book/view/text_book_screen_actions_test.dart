@@ -237,7 +237,9 @@ void main() {
   });
 
   for (final (size, seed, brightness) in [
+    (const Size(210, 800), AppSeedColors.defaultLight, Brightness.light),
     (const Size(300, 800), AppSeedColors.defaultLight, Brightness.light),
+    (const Size(320, 800), AppSeedColors.defaultLight, Brightness.light),
     (const Size(360, 800), AppSeedColors.defaultLight, Brightness.dark),
     (const Size(1200, 800), AppSeedColors.white, Brightness.light),
   ]) {
@@ -288,16 +290,29 @@ void main() {
       final toolbarForward = find.byKey(
         const ValueKey('reader-forward-location'),
       );
-      if (size.width <= 360) {
-        expect(toolbarForward, findsNothing);
-        await tester.tap(find.byTooltip('עוד פעולות'));
+      // #7665: "קדימה" צמוד ל"חזרה" בצד ההתחלה, ולא בין פעולות הסיום — גם
+      // בחלונית צרה, שבה פעולות הסיום עוברות ל"עוד".
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('responsive_actions')),
+          matching: toolbarForward,
+        ),
+        findsNothing,
+      );
+      // אין מקום ליד "חזרה" (חלונית צרה מאוד): "קדימה" ב"עוד", כמו קודם.
+      if (toolbarForward.hitTestable().evaluate().isEmpty) {
+        await tester.tap(find.byTooltip('עוד פעולות').hitTestable().first);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('מעבר קדימה'));
-        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('מעבר קדימה').last);
       } else {
-        await tester.tap(toolbarForward);
-        await tester.pumpAndSettle();
+        final back = tester.getRect(
+          find.byKey(const ValueKey('reader-back-location')),
+        );
+        final forward = tester.getRect(toolbarForward);
+        expect(back.left - forward.right, inInclusiveRange(0, 12));
+        await tester.tap(toolbarForward.hitTestable());
       }
+      await tester.pumpAndSettle();
       expect(tab.lines.captureAnchor()?.line, 60);
       expect(tab.lines.history.value.forward, isNull);
       expect(tester.takeException(), isNull);

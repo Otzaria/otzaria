@@ -64,12 +64,18 @@ class AppTopBarFoldingRow extends StatefulWidget {
   /// נקרא (אחרי ה-frame) כשקבוצת הפריטים המקופלים משתנה.
   final ValueChanged<Set<int>>? onFoldedChanged;
 
+  /// כשמוגדר: אחרי הקיפול לפי הרוחב השורה מקפלת עוד
+  /// [AppTopBarFoldGate.extraFolds] פריטים לפי אותו סדר. פריטים קריטיים לא
+  /// מושפעים.
+  final AppTopBarFoldGate? foldGate;
+
   const AppTopBarFoldingRow({
     super.key,
     required this.entries,
     required this.spacing,
     this.showOverflowButton = true,
     this.onFoldedChanged,
+    this.foldGate,
   });
 
   @override
@@ -142,11 +148,19 @@ class _AppTopBarFoldingRowState extends State<AppTopBarFoldingRow> {
     return _FoldingRowRenderWidget(
       slots: slots,
       spacing: widget.spacing,
+      foldGate: widget.foldGate,
       textDirection: Directionality.of(context),
       onFoldedChanged: _onFolded,
       children: children,
     );
   }
+}
+
+/// כמה פריטים [AppTopBarFoldingRow] מקפלת מעבר למה שהרוחב מחייב. `AppTopBar`
+/// משנה את זה בזמן הפריסה, אחרי שמדד את המרכז שנשאר בפועל, ולכן זה שדה פשוט
+/// ולא פרמטר של ווידג'ט.
+class AppTopBarFoldGate {
+  int extraFolds = 0;
 }
 
 /// הפריטים שהשורה המתקפלת של [AppTopBar] קיפלה, כשהסרגל הוגדר להציג אותם
@@ -218,12 +232,14 @@ typedef _Slot = ({
 class _FoldingRowRenderWidget extends MultiChildRenderObjectWidget {
   final List<_Slot> slots;
   final double spacing;
+  final AppTopBarFoldGate? foldGate;
   final TextDirection textDirection;
   final ValueChanged<Set<int>> onFoldedChanged;
 
   const _FoldingRowRenderWidget({
     required this.slots,
     required this.spacing,
+    required this.foldGate,
     required this.textDirection,
     required this.onFoldedChanged,
     required super.children,
@@ -233,6 +249,7 @@ class _FoldingRowRenderWidget extends MultiChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => _RenderFoldingRow(
     slots: slots,
     spacing: spacing,
+    foldGate: foldGate,
     textDirection: textDirection,
     onFoldedChanged: onFoldedChanged,
   );
@@ -245,6 +262,7 @@ class _FoldingRowRenderWidget extends MultiChildRenderObjectWidget {
     renderObject
       ..slots = slots
       ..spacing = spacing
+      ..foldGate = foldGate
       ..textDirection = textDirection
       ..onFoldedChanged = onFoldedChanged;
   }
@@ -268,11 +286,13 @@ class _RenderFoldingRow extends RenderBox
   _RenderFoldingRow({
     required List<_Slot> slots,
     required double spacing,
+    required AppTopBarFoldGate? foldGate,
     required TextDirection textDirection,
     required this.onFoldedChanged,
   }) {
     _slots = slots;
     _spacing = spacing;
+    _foldGate = foldGate;
     _textDirection = textDirection;
   }
 
@@ -287,6 +307,13 @@ class _RenderFoldingRow extends RenderBox
   set spacing(double value) {
     if (_spacing == value) return;
     _spacing = value;
+    markNeedsLayout();
+  }
+
+  AppTopBarFoldGate? _foldGate;
+  set foldGate(AppTopBarFoldGate? value) {
+    if (_foldGate == value) return;
+    _foldGate = value;
     markNeedsLayout();
   }
 
@@ -391,8 +418,10 @@ class _RenderFoldingRow extends RenderBox
             );
             return byPriority != 0 ? byPriority : b.compareTo(a);
           });
+      // קודם עד שהשורה נכנסת, ואחר כך עוד extraFolds פריטים.
+      var extra = _foldGate?.extraFolds ?? 0;
       var next = 0;
-      while (needed() > maxWidth && next < candidates.length) {
+      while (next < candidates.length && (needed() > maxWidth || extra-- > 0)) {
         folded.add(candidates[next++]);
       }
     }

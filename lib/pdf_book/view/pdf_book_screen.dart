@@ -4642,33 +4642,59 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       child: Scaffold(
         body: AppTopBarLayout(
           children: [
-            ValueListenableBuilder<bool>(
-              valueListenable: widget.tab.showLeftPane,
-              builder: (context, showLeftPane, _) {
-                return AppTopBar(
-                  minCenterWidth: ReaderNavCenter.minTitleWidth,
-                  leadingItems: [
-                    AppTopBarItem(
-                      widget: NavPanelToggleButton(
-                        key: TourTargetsScope.enabledOf(context)
-                            ? TourTargetKeys.of(context).pdfBookNavigation
-                            : null,
-                        isOpen: showLeftPane,
-                        peek: _navPeek,
-                        onToggle: () => _setLeftPaneVisibility(!showLeftPane),
+            BlocSelector<PdfBookBloc, PdfBookState, bool>(
+              bloc: _bloc,
+              selector: (state) => state is PdfBookLoaded,
+              builder: (context, loaded) => ListenableBuilder(
+                // ההיסטוריה והמתאר: "קדימה" מופיע רק כשיש לאן להתקדם.
+                listenable: Listenable.merge([
+                  widget.tab.showLeftPane,
+                  widget.tab.navigationHistory,
+                  widget.tab.outline,
+                ]),
+                builder: (context, _) {
+                  final showLeftPane = widget.tab.showLeftPane.value;
+                  final isCompact = AppDensity.of(context).isCompact;
+                  final touch = BarButton.isTouch(context);
+                  return AppTopBar(
+                    minCenterWidth: ReaderNavCenter.minTitleWidth,
+                    // "קדימה" שאין לו מקום ליד "חזרה" עובר לתפריט "עוד ⋮" של
+                    // פעולות הסיום, כמו שהיה לפני שעבר לצד "חזרה".
+                    mergeFoldedIntoTrailingMenu: true,
+                    // ...וגם כשלידו לא היה נשאר לשדה מספר הדף רוחב נגיעה:
+                    // החיצים במרכז קודמים לשדה, והוא היה נדחק לאפס (#7665).
+                    centerFitsBesideFoldable: widget.isInCombinedView
+                        ? null
+                        : (centerWidth) => ReaderNavCenter.afterTitleFits(
+                            centerWidth,
+                            kMinInteractiveDimension,
+                            isCompact: isCompact,
+                            touch: touch,
+                          ),
+                    leadingItems: [
+                      AppTopBarItem(
+                        widget: NavPanelToggleButton(
+                          key: TourTargetsScope.enabledOf(context)
+                              ? TourTargetKeys.of(context).pdfBookNavigation
+                              : null,
+                          isOpen: showLeftPane,
+                          peek: _navPeek,
+                          onToggle: () => _setLeftPaneVisibility(!showLeftPane),
+                        ),
                       ),
-                    ),
-                    AppTopBarItem(widget: _buildHistoryBackButton()),
-                  ],
-                  center: _buildPdfCenter(context),
-                  trailingItems: [
-                    AppTopBarItem(
-                      flexible: true,
-                      widget: _buildPdfActions(),
-                    ),
-                  ],
-                );
-              },
+                      AppTopBarItem(widget: _buildHistoryBackButton()),
+                      ?_buildHistoryForwardItem(context, loaded: loaded),
+                    ],
+                    center: _buildPdfCenter(context),
+                    trailingItems: [
+                      AppTopBarItem(
+                        flexible: true,
+                        widget: _buildPdfActions(context),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
             // עמודי התאמה ממנוע חיפוש חיצוני (תוסף): סרגל ניווט בין המופעים.
             PdfExternalMatchesBar(
@@ -5739,13 +5765,38 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         ),
       );
 
-  Widget _buildPdfActions() => BlocSelector<PdfBookBloc, PdfBookState, bool>(
-    bloc: _bloc,
-    selector: (state) => state is PdfBookLoaded,
-    builder: (context, loaded) => _buildPdfActionBar(context, loaded: loaded),
-  );
+  /// "קדימה" צמוד ל"חזרה", כמו בדפדפן, ומופיע רק כשיש לאן להתקדם. בחלונית
+  /// שאין בה מקום לידו הוא עובר ל"עוד ⋮" (ראו [AppTopBar.mergeFoldedIntoTrailingMenu]).
+  AppTopBarItem? _buildHistoryForwardItem(
+    BuildContext context, {
+    required bool loaded,
+  }) {
+    final page = loaded ? widget.tab.navigationHistory.next?.pageNumber : null;
+    if (page == null) return null;
+    final tooltip = historyTooltip(
+      context,
+      _describePage(context, page),
+      'מעבר קדימה',
+      'מעבר קדימה אל {place}',
+    );
+    return AppTopBarItem(
+      priority: AppTopBarPriority.normal,
+      menuAction: AppTopBarMenuAction(
+        label: tooltip,
+        icon: FluentIcons.arrow_right_24_regular,
+        onPressed: _goForwardLocation,
+      ),
+      widget: BarButton.icon(
+        key: const ValueKey('pdf-forward-location'),
+        tooltip: tooltip,
+        icon: FluentIcons.arrow_right_24_regular,
+        compact: AppDensity.of(context).isCompact,
+        onPressed: _goForwardLocation,
+      ),
+    );
+  }
 
-  Widget _buildPdfActionBar(BuildContext context, {required bool loaded}) {
+  Widget _buildPdfActions(BuildContext context) {
     final tourKeys = TourTargetKeys.of(context);
     return ListenableBuilder(
       // גם [_nextFitIsPage]: בחלון צר "התאם" נמצא בתפריט "עוד", ופריט התפריט
@@ -5753,11 +5804,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       listenable: Listenable.merge([
         readerPluginToolbarListenable(context),
         _nextFitIsPage,
-        widget.tab.navigationHistory,
-        widget.tab.outline,
       ]),
       builder: (context, _) => ResponsiveActionBar(
         key: const ValueKey('pdf_actions'),
+        absorbTopBarFolds: true,
         overflowMenuOffset: const Offset(0, 8),
         overflowButtonKey: TourTargetsScope.enabledOf(context)
             ? tourKeys.pdfBookOverflow
@@ -5770,7 +5820,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               }
             : null,
         actions: [
-          ?_buildPdfForwardAction(context, loaded: loaded),
           ..._buildDisplayOrderPdfActions(context),
           ...buildReaderPluginActions(
             context,
@@ -5792,29 +5841,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             ? null
             : () => !_navPlacement.arrowsInBar,
       ),
-    );
-  }
-
-  ActionButtonData? _buildPdfForwardAction(
-    BuildContext context, {
-    required bool loaded,
-  }) {
-    final forward = loaded
-        ? widget.tab.navigationHistory.next?.pageNumber
-        : null;
-    if (forward == null) return null;
-    return ActionButtonData.simple(
-      key: const ValueKey('pdf-forward-location'),
-      icon: FluentIcons.arrow_right_24_regular,
-      tooltip: historyTooltip(
-        context,
-        _describePage(context, forward),
-        'מעבר קדימה',
-        'מעבר קדימה אל {place}',
-      ),
-      onPressed: _goForwardLocation,
-      compact: AppDensity.of(context).isCompact,
-      actionId: ToolbarActionId.forwardLocation,
     );
   }
 
