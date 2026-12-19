@@ -45,6 +45,7 @@ import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart'
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
+import 'package:otzaria/shortcuts/find_result_shortcuts.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
 @visibleForTesting
@@ -462,7 +463,13 @@ class _LinksListViewState extends State<LinksListView> {
             children: [
               Row(
                 children: [
-                  Expanded(child: _buildSearchField()),
+                  Expanded(
+                    child: FindResultShortcuts(
+                      onNext: () => _goToResult(_currentResult + 1),
+                      onPrevious: () => _goToResult(_currentResult - 1),
+                      child: _buildSearchField(),
+                    ),
+                  ),
                   if (chipKeys.length > 1)
                     AppIconButton(
                       size: AppIconButtonSize.medium,
@@ -561,7 +568,7 @@ class _LinksListViewState extends State<LinksListView> {
       controller: _searchController,
       focusNode: _searchFocusNode,
       hintText: 'חפש בתוך הקישורים המוצגים...',
-      icon: OtzariaIcons.search_in_titles_24_regular,
+      icon: OtzariaIcons.search_in_links_24_regular,
       // Enter עובר לתוצאה הבאה ונשאר בשדה; בחירת הכול בפוקוס תמחק את
       // השאילתה בהקשה הבאה.
       selectAllOnFocus: false,
@@ -1239,7 +1246,7 @@ class _LinksListViewState extends State<LinksListView> {
               ),
             );
           },
-          child: SelectionArea(
+          child: DragPreservingSelectionArea(
             key: ValueKey(
               'selected_link_${buildSelectedLinkInstanceKey(link)}_$_selectionRevision',
             ),

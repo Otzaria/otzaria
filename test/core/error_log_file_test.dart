@@ -56,6 +56,20 @@ void main() {
     },
   );
 
+  test('כותרת הרשומה בשעון UTC עם Z, כמו הרשומות הנייטיביות', () {
+    final local = DateTime(2026, 12, 15, 9, 28, 46);
+    final entry = ErrorLogFile.formatEntry(
+      title: 'Indexing run',
+      error: 'x',
+      timestamp: local,
+    );
+    expect(
+      entry,
+      startsWith('=== Indexing run ${local.toUtc().toIso8601String()} ==='),
+    );
+    expect(entry.split('\n').first, endsWith('Z ==='));
+  });
+
   test('ensureExists creates the log file in the writable fallback path', () {
     final tempDir = Directory.systemTemp.createTempSync(
       'otzaria_error_log_test_',

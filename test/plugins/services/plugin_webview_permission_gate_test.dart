@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -34,15 +36,33 @@ PermissionRequest _request(List<PermissionResourceType> resources) =>
     );
 
 class _FakeRegistry implements PluginRegistryRepository {
-  _FakeRegistry({this.grants = const {}, this.throwOnRead = false});
+  _FakeRegistry({Map<String, bool> grants = const {}, this.throwOnRead = false})
+    : grants = {...grants};
 
   final Map<String, bool> grants;
   final bool throwOnRead;
+
+  /// ההענקות שהשער כתב במאגר.
+  final List<String> written = [];
 
   @override
   Future<bool?> getPermission(String pluginId, String permission) async {
     if (throwOnRead) throw StateError('DB unavailable');
     return grants[permission];
+  }
+
+  @override
+  Future<bool> grantPromptedPermission(
+    InstalledPlugin plugin,
+    String permission, {
+    bool Function()? isCurrent,
+  }) async {
+    if (isCurrent?.call() == false || grants.containsKey(permission)) {
+      return false;
+    }
+    grants[permission] = true;
+    written.add('$permission=true');
+    return true;
   }
 
   @override
@@ -63,6 +83,34 @@ Future<PermissionResponseAction?> _ask({
     plugin: _plugin(permissions: manifest),
     request: _request(resources),
     registry: _FakeRegistry(grants: grants, throwOnRead: throwOnRead),
+  );
+  return response.action;
+}
+
+/// שואל שמתעד כל שאלה ועונה [answer].
+class _Asker {
+  _Asker(this.answer);
+
+  final bool answer;
+  final List<String> asked = [];
+
+  Future<bool> call(InstalledPlugin plugin, String permission) async {
+    asked.add('${plugin.pluginId}:$permission');
+    return answer;
+  }
+}
+
+Future<PermissionResponseAction?> _askWithPrompt({
+  required List<PermissionResourceType> resources,
+  required _Asker asker,
+  _FakeRegistry? registry,
+  List<String> manifest = const [pluginClipboardReadPermission],
+}) async {
+  final response = await PluginWebViewPermissionGate.respond(
+    plugin: _plugin(permissions: manifest),
+    request: _request(resources),
+    registry: registry ?? _FakeRegistry(),
+    askUser: asker.call,
   );
   return response.action;
 }
@@ -242,6 +290,178 @@ void main() {
         ),
       );
       expect(response.resources, clipboard);
+    });
+  });
+
+  group('בקשת הרשאה בזמן השימוש (issue #6988)', () {
+    setUp(PluginWebViewPermissionGate.resetSessionDecisionsForTesting);
+
+    test('כבויה בברירת המחדל ולא הוחלטה — נשאל, ואישור מעניק וממשיך', () async {
+      final asker = _Asker(true);
+      final registry = _FakeRegistry();
+      expect(
+        await _askWithPrompt(
+          resources: clipboard,
+          asker: asker,
+          registry: registry,
+        ),
+        PermissionResponseAction.GRANT,
+      );
+      expect(asker.asked, ['p1:$pluginClipboardReadPermission']);
+      expect(registry.written, ['$pluginClipboardReadPermission=true']);
+    });
+
+    test('המשתמש כיבה בידיים — אין שאלה, נדחה', () async {
+      final asker = _Asker(true);
+      expect(
+        await _askWithPrompt(
+          resources: clipboard,
+          asker: asker,
+          registry: _FakeRegistry(
+            grants: const {pluginClipboardReadPermission: false},
+          ),
+        ),
+        PermissionResponseAction.DENY,
+      );
+      expect(asker.asked, isEmpty);
+    });
+
+    test('"לא עכשיו" — נדחה, ואין שאלה שנייה באותו סשן', () async {
+      final asker = _Asker(false);
+      final registry = _FakeRegistry();
+      for (var i = 0; i < 2; i++) {
+        expect(
+          await _askWithPrompt(
+            resources: clipboard,
+            asker: asker,
+            registry: registry,
+          ),
+          PermissionResponseAction.DENY,
+        );
+      }
+      expect(asker.asked, hasLength(1));
+      expect(registry.written, isEmpty);
+    });
+
+    test('בקשות במקביל פותחות שאלה אחת', () async {
+      final asker = _Asker(true);
+      final registry = _FakeRegistry();
+      final results = await Future.wait([
+        _askWithPrompt(resources: clipboard, asker: asker, registry: registry),
+        _askWithPrompt(resources: clipboard, asker: asker, registry: registry),
+      ]);
+      expect(results, everyElement(PermissionResponseAction.GRANT));
+      expect(asker.asked, hasLength(1));
+    });
+
+    test('בקשה שממתינה לדיאלוג של מופע אחר אינה מחזירה פוקוס', () async {
+      final displayed = Completer<void>();
+      final answer = Completer<bool>();
+      final registry = _FakeRegistry();
+      final focused = <String>[];
+
+      Future<PermissionResponse> request(String opener) =>
+          PluginWebViewPermissionGate.respond(
+            plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
+            request: _request(clipboard),
+            registry: registry,
+            askUser: (_, _) {
+              displayed.complete();
+              return answer.future;
+            },
+            returnFocus: () async => focused.add(opener),
+          );
+
+      final first = request('first');
+      await displayed.future;
+      final second = request('second');
+      await Future<void>.delayed(Duration.zero);
+      answer.complete(true);
+      expect((await first).action, PermissionResponseAction.GRANT);
+      expect((await second).action, PermissionResponseAction.GRANT);
+      expect(focused, ['first']);
+    });
+
+    test('הרשאה שאינה כבויה בברירת המחדל אינה נשאלת', () async {
+      // מניית גופנים מוענקת בהתקנה; `null` כאן הוא תוסף בלי החלטה שמורה,
+      // לא החלטה שנדחתה בגלל ברירת מחדל.
+      final asker = _Asker(true);
+      expect(
+        await _askWithPrompt(
+          resources: [PermissionResourceType.LOCAL_FONTS],
+          asker: asker,
+          manifest: const [pluginLocalFontsPermission],
+        ),
+        PermissionResponseAction.DENY,
+      );
+      expect(asker.asked, isEmpty);
+    });
+
+    test('לא הוצהרה במניפסט — אין שאלה', () async {
+      final asker = _Asker(true);
+      expect(
+        await _askWithPrompt(
+          resources: clipboard,
+          asker: asker,
+          manifest: const [],
+        ),
+        PermissionResponseAction.DENY,
+      );
+      expect(asker.asked, isEmpty);
+    });
+
+    // Windows/WebView2: הדיאלוג לקח את הפוקוס מה-WebView, ו-Chromium דוחה את
+    // readText() שהמתין לתשובה ב-"Document is not focused" (בדיקה 16.12).
+    test('אחרי "אשר" הפוקוס חוזר ל-WebView לפני שההרשאה מוחזרת', () async {
+      final events = <String>[];
+      final response = await PluginWebViewPermissionGate.respond(
+        plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
+        request: _request(clipboard),
+        registry: _FakeRegistry(),
+        askUser: (plugin, permission) async {
+          events.add('ask');
+          return true;
+        },
+        returnFocus: () async {
+          await Future<void>.delayed(Duration.zero);
+          events.add('focus');
+        },
+      );
+      events.add('respond ${response.action}');
+      expect(events, [
+        'ask',
+        'focus',
+        'respond ${PermissionResponseAction.GRANT}',
+      ]);
+    });
+
+    test('בלי שאלה או אחרי "לא עכשיו" — הפוקוס לא מוזז', () async {
+      var focusCalls = 0;
+      Future<void> returnFocus() async => focusCalls++;
+      for (final (stored, answer) in [(true, true), (null, false)]) {
+        await PluginWebViewPermissionGate.respond(
+          plugin: _plugin(permissions: const [pluginClipboardReadPermission]),
+          request: _request(clipboard),
+          registry: _FakeRegistry(
+            grants: {pluginClipboardReadPermission: ?stored},
+          ),
+          askUser: (plugin, permission) async => answer,
+          returnFocus: returnFocus,
+        );
+      }
+      expect(focusCalls, 0);
+    });
+
+    test('רק הרשאות פעולה כבויות בברירת המחדל נשאלות, לא הרשאות קבועות', () {
+      expect(pluginRuntimePromptPermissions, {pluginClipboardReadPermission});
+      for (final persistent in [
+        pluginRunOnStartupPermission,
+        pluginStartupContributionsPermission,
+        pluginBackgroundKeepAlivePermission,
+        pluginNetworkAccessPermission,
+      ]) {
+        expect(pluginRuntimePromptPermissions, isNot(contains(persistent)));
+      }
     });
   });
 

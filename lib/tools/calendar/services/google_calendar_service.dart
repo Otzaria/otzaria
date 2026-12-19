@@ -1,10 +1,12 @@
 import 'dart:convert';
+
 import 'package:googleapis/calendar/v3.dart' as cal;
 import 'package:googleapis_auth/auth_io.dart' as auth_io;
 import 'package:googleapis_auth/googleapis_auth.dart' as auth;
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/settings/settings_exports.dart';
+
 import 'google_calendar_credentials.dart';
 
 class GoogleCalendarApiClient {
@@ -30,6 +32,15 @@ class GoogleCalendarService {
   ];
 
   final SettingsRepository _settingsRepository;
+
+  /// בהרשאה מחודשת לאחר טוקן ישן אפשר לבחור חשבון Google אחר.
+  bool get replacesStoredAuthorization {
+    final stored = _settingsRepository.getGoogleCalendarCredentialsJson();
+    if (stored.isEmpty) return false;
+    final credentials = _parseStoredCredentials(stored);
+    return credentials == null ||
+        !canUseStoredCredentials(credentials, interactive: true);
+  }
 
   Future<bool> isSignedIn() async {
     final creds = _settingsRepository.getGoogleCalendarCredentialsJson();
@@ -78,6 +89,7 @@ class GoogleCalendarService {
           canUseStoredCredentials(creds, interactive: interactive)) {
         return auth_io.autoRefreshingClient(id, creds, http.Client());
       }
+      if (!interactive) return null;
       // JSON פגום או טוקן שאינו מכסה את כל ה-scopes — הסכמה מחדש
       await _settingsRepository.updateGoogleCalendarCredentialsJson('');
     }

@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 inline void AppendIncidentContext(uint32_t state, std::string* report) {
@@ -14,10 +15,21 @@ inline void AppendIncidentContext(uint32_t state, std::string* report) {
   constexpr const char* tabs[] = {
       "none", "text", "pdf", "commentators", "pdfCommentators",
       "search", "tool", "combined", "other"};
+  constexpr const char* activities[] = {"libraryUpdate", "indexing",
+                                         "pluginInstall"};
+  char busy[64] = "";
+  for (uint32_t i = 0; i < ARRAYSIZE(activities); ++i) {
+    if ((state & (1u << (29 + i))) == 0) continue;
+    strcat_s(busy, busy[0] == '\0' ? "; busy=" : ",");
+    strcat_s(busy, activities[i]);
+  }
   const uint32_t screen = state & 0xfu;
   const uint32_t tab = (state >> 4) & 0xfu;
-  if (screen == 0 || screen >= ARRAYSIZE(screens) || tab >= ARRAYSIZE(tabs))
+  if (screen == 0 || screen >= ARRAYSIZE(screens) || tab >= ARRAYSIZE(tabs)) {
+    // בלי הקשר מסך (לפני הצילום הראשון) נכתבות רק הפעולות ברקע.
+    if (busy[0] != '\0') *report += std::string("Context: ") + (busy + 2) + "\n";
     return;
+  }
   constexpr const char* tools[] = {
       "",         "calendar",    "shamorZachor", "measurements",
       "notes",    "tikkunKorim", "gematria",     "aramaicDictionary",
@@ -29,11 +41,11 @@ inline void AppendIncidentContext(uint32_t state, std::string* report) {
   if (tools[tool][0] != '\0') {
     snprintf(tool_field, sizeof(tool_field), "; tool=%s", tools[tool]);
   }
-  char line[160];
+  char line[224];
   snprintf(line, sizeof(line),
-           "Context: screen=%s; tabs=%u; tab=%s%s; semantics=%s\n",
+           "Context: screen=%s; tabs=%u; tab=%s%s; semantics=%s%s\n",
            screens[screen], (state >> 9) & 0xffffu, tabs[tab], tool_field,
-           (state & 0x100u) != 0 ? "on" : "off");
+           (state & 0x100u) != 0 ? "on" : "off", busy);
   *report += line;
 }
 

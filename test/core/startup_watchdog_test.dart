@@ -124,6 +124,10 @@ void main() {
       source.indexOf('void ReportStall('),
     );
     expect(identity, contains('"Build commit: "'));
+    expect(
+      identity.indexOf('"Build source: "'),
+      greaterThan(identity.indexOf('"Build commit: "')),
+    );
     expect(identity, contains('"Dart build-id: "'));
     expect(identity, contains('AppendModulePdbLines(frames, report);'));
     expect(identity, isNot(contains('Stack')));
@@ -151,6 +155,14 @@ void main() {
       contains(
         'set_property(SOURCE "startup_watchdog.cpp" "crash_record.cpp" '
         'APPEND PROPERTY',
+      ),
+    );
+    // בניית CI תמיד dirty; המקור מבחין בינה לבין בנייה מקומית.
+    expect(
+      File('windows/runner/CMakeLists.txt').readAsStringSync(),
+      allOf(
+        contains(r'"ci-$ENV{GITHUB_RUN_ID}"'),
+        contains(r'OTZARIA_BUILD_SOURCE=\"${OTZARIA_BUILD_SOURCE}\"'),
       ),
     );
   });

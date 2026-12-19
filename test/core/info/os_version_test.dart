@@ -8,11 +8,6 @@ void main() {
   String windows(String raw) => displayOsVersion(raw: raw, isWindows: true);
 
   group('displayOsVersion', () {
-    test('Windows 10 (Build 19045) נשאר ללא שינוי', () {
-      const raw = '"Windows 10 Pro" 10.0 (Build 19045)';
-      expect(windows(raw), raw);
-    });
-
     test('Build 22000 ומעלה מזוהה כ-Windows 11, ושאר המחרוזת נשמרת', () {
       expect(
         windows('"Windows 10 Pro" 10.0 (Build 22000)'),

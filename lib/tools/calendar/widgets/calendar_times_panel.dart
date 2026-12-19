@@ -1157,10 +1157,28 @@ class _ZmanCard extends StatelessWidget {
   }
 
   Widget _timeText(BuildContext context, String time, _ZmanCardColors colors) {
+    final display = _display(time);
+    // סימן השניות שבסוף השעה (05:13. / 05:13:) מזיז את הספרות מציר הכותרת
+    // המשנית בחצי רוחבו. עותק שקוף שלו בצד השני (אחרי ה-isolate, ולכן
+    // משמאל) מאזן אותו, והספרות יושבות במרכז. רק כשכל הטקסט הוא שעה: בתווית
+    // לילה עברית (קידוש לבנה) העותק היה מזיז את כל התווית מהמרכז.
+    final marker = RegExp(
+      r'^\u2066\d{1,2}:\d{2}([.:])\u2069$',
+    ).firstMatch(display)?[1];
     return FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(
-        _display(time),
+      child: Text.rich(
+        TextSpan(
+          text: display,
+          children: [
+            if (marker != null)
+              TextSpan(
+                text: '\u2066$marker\u2069',
+                style: const TextStyle(color: Colors.transparent),
+              ),
+          ],
+        ),
+        semanticsLabel: display,
         maxLines: 1,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(

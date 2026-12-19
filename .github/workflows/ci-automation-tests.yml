@@ -16,6 +16,10 @@ on:
       - 'tool/release/test_dispatch_library_index.py'
       - 'tool/release/sync_library_release.py'
       - 'tool/release/refresh_release_metadata.py'
+      - 'tool/release/prepare_assistant_refresh.sh'
+      - 'tool/release/library_release_trust.py'
+      - 'tool/release/library_release_recovery.py'
+      - 'tool/release/test_library_release_recovery.py'
       - 'tool/release/test_library_release_sync.py'
       - 'tool/release/library_index_append.py'
       - 'tool/release/publish_deferred_library_index.py'
@@ -43,6 +47,10 @@ on:
       - 'tool/release/test_dispatch_library_index.py'
       - 'tool/release/sync_library_release.py'
       - 'tool/release/refresh_release_metadata.py'
+      - 'tool/release/prepare_assistant_refresh.sh'
+      - 'tool/release/library_release_trust.py'
+      - 'tool/release/library_release_recovery.py'
+      - 'tool/release/test_library_release_recovery.py'
       - 'tool/release/test_library_release_sync.py'
       - 'tool/release/library_index_append.py'
       - 'tool/release/publish_deferred_library_index.py'
@@ -91,7 +99,8 @@ jobs:
             sudo apt-get install -y --no-install-recommends gnupg zstd jq
           fi
           for command in gpg gpgconf zstd jq bash git; do command -v "$command"; done
-      - name: Test the library index dispatch and authenticated append
+      - name: Test library reconciliation, metadata recovery and authenticated append
         run: >-
           python3 -m unittest tool.release.test_dispatch_library_index tool.release.test_library_release_sync
-          tool.release.test_library_index_append tool.release.test_publish_deferred_library_index -v
+          tool.release.test_library_release_recovery tool.release.test_library_index_append
+          tool.release.test_publish_deferred_library_index -v

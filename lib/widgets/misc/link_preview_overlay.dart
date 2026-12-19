@@ -7,6 +7,7 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/overlay_scroll_anchor.dart';
@@ -34,6 +35,8 @@ class LinkPreviewOverlay {
   /// [hoverMode] — חלונית שנפתחה מריחוף: בלי מחסום-הקשות מאחוריה (שלא תחסום
   /// את הלחיצה הבאה), והסגירה מתוזמנת דרך [scheduleHide] כשהסמן עוזב את העוגן.
   /// [removeNikud]/[removePunctuation] — מסלול תאימות; העדיפו [displayProfile].
+  /// גוף התצוגה גולל, ולכן הפס יושב בשולי החלונית, כמו ב-[showContent] עם
+  /// contentScrolls (#7500).
   static void show(
     BuildContext context, {
     required Link link,
@@ -59,15 +62,21 @@ class LinkPreviewOverlay {
         maxFontSize: maxFontSize,
       ),
       anchorPosition: globalPosition,
+      style: const _PanelStyle.floating(contentScrolls: true),
       onDismissed: onDismissed,
       hoverMode: hoverMode,
     );
   }
 
   /// מציגה תוכן כללי באותה חלונית המשמשת תצוגות מקדימות של קישורים.
+  ///
+  /// [contentScrolls] — התוכן הוא אזור גלילה אחד: החלונית לא מרווחת אותו
+  /// בצד הפס, כדי שהפס ישב בשוליה ולא בתוך הריווח, צמוד לטקסט (#7500). את
+  /// הריווח הזה התוכן מחיל בתוך אזור הגלילה שלו, לפי [scrollPaddingOf].
   static void showContent(
     BuildContext context, {
     required WidgetBuilder contentBuilder,
+    bool contentScrolls = false,
     DeferredAppSelectionActionBuilder? deferredSelectionAction,
     required Offset globalPosition,
     VoidCallback? onDismissed,
@@ -78,10 +87,17 @@ class LinkPreviewOverlay {
       contentBuilder: contentBuilder,
       deferredSelectionAction: deferredSelectionAction,
       anchorPosition: globalPosition,
+      style: _PanelStyle.floating(contentScrolls: contentScrolls),
       onDismissed: onDismissed,
       hoverMode: hoverMode,
     );
   }
+
+  /// הריווח שתוכן של [showContent] מחיל בתוך אזור הגלילה שלו, בצד הפס;
+  /// אפס מחוץ לחלונית כזו.
+  static EdgeInsets scrollPaddingOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ScrollPadding>()?.padding ??
+      EdgeInsets.zero;
 
   /// מציגה תצוגה מקדימה צמודה לפריט תפריט שמלבנו הגלובלי [itemGlobalRect].
   ///
@@ -90,6 +106,8 @@ class LinkPreviewOverlay {
   /// נקטעת. [touchTriggered] — נפתחה בלחיצה ארוכה במגע: מחסום סוגר מאחוריה,
   /// שגם חוסם את התפריט שמתחת כדי שיישאר פתוח. [scrollAnchor] — עוגן בדף
   /// שהחלונית המקובעת תזוז איתו בגלילה. מחזירה מזהה חלונית ל[dismiss] ממוקד.
+  /// גוף התצוגה גולל, ולכן החלונית לא מרווחת אותו בצד הפס, כמו ב-[show];
+  /// [contentBuilder] מחיל את הריווח הזה לפי [scrollPaddingOf] (#7500).
   static Object? showBesideMenuItem(
     BuildContext context, {
     required WidgetBuilder contentBuilder,
@@ -223,7 +241,7 @@ extension on AppWindowKeys {
 /// מוגבה כמו תפריט ו-tooltip, או חלונית צמודה לפריט בתפריט הקשר — עם מסגרת,
 /// כהמשך שלו.
 class _PanelStyle {
-  const _PanelStyle.floating()
+  const _PanelStyle.floating({this.contentScrolls = false})
     : maxWidth = 420,
       maxHeight = null,
       minWidth = 0,
@@ -239,6 +257,7 @@ class _PanelStyle {
       maxHeight = 360,
       anchorGap = 0,
       padding = const EdgeInsets.all(AppTokens.spaceSMD),
+      contentScrolls = true,
       _inMenu = true;
 
   final double maxWidth;
@@ -248,6 +267,9 @@ class _PanelStyle {
   final double minWidth;
   final double anchorGap;
   final EdgeInsets padding;
+
+  /// התוכן הוא אזור גלילה אחד; ראה [LinkPreviewOverlay.showContent].
+  final bool contentScrolls;
   final bool _inMenu;
 
   Color color(ColorScheme colorScheme) =>
@@ -259,6 +281,16 @@ class _PanelStyle {
           side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         )
       : AppSurfaces.raisedShape(context);
+}
+
+class _ScrollPadding extends InheritedWidget {
+  const _ScrollPadding({required this.padding, required super.child});
+
+  final EdgeInsets padding;
+
+  @override
+  bool updateShouldNotify(_ScrollPadding oldWidget) =>
+      padding != oldWidget.padding;
 }
 
 /// תוכן תצוגה מקדימה להערה המוטמעת בגוף הספר.
@@ -291,6 +323,7 @@ class InlineBookNotePreviewContent extends StatelessWidget {
       builder: (context, settings) => ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 220),
         child: SingleChildScrollView(
+          padding: LinkPreviewOverlay.scrollPaddingOf(context),
           child: SmartTextWidget(
             text: content,
             settings: RenderSettings.fromProfile(
@@ -544,13 +577,25 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
 
   Widget _buildPanelChild(double maxWidth, double maxHeight) {
     final style = widget.style;
-    final content = Padding(
-      padding: style.padding,
-      child: AppSelectionArea(
-        deferredActionBuilder: widget.deferredSelectionAction,
-        child: Builder(builder: widget.contentBuilder),
-      ),
+    Widget child = AppSelectionArea(
+      deferredActionBuilder: widget.deferredSelectionAction,
+      child: Builder(builder: widget.contentBuilder),
     );
+    var padding = style.padding;
+    if (style.contentScrolls) {
+      // הפס בשולי החלונית: הריווח בצד שלו (הימין הפיזי, כמו
+      // EdgeScrollbarBehavior.right) עובר לתוך אזור הגלילה, ולפס אין רצועה
+      // משלו — הריווח הזה הוא המרווח בינו לבין הטקסט.
+      child = _ScrollPadding(
+        padding: EdgeInsets.zero.copyWith(right: padding.right),
+        child: ScrollConfiguration(
+          behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
+          child: child,
+        ),
+      );
+      padding = padding.copyWith(right: 0);
+    }
+    final content = Padding(padding: padding, child: child);
     return ConstrainedBox(
       constraints: BoxConstraints(
         minWidth: style.minWidth.clamp(0.0, maxWidth),

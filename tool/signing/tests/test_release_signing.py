@@ -529,6 +529,146 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         finally:
             provider.cleanup()
 
+    def test_an_interrupted_refresh_is_repaired_from_the_previous_trusted_state(self):
+        import hashlib
+        import subprocess as sp
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
+        import refresh_release_metadata as refresh
+
+        # a release whose manifest names its tag, as the real one does
+        manifest = self.release / A.LEGACY_MANIFEST
+        manifest.write_text('{"releaseTag": "1.0+1", "components": []}\n')
+        rows = [(p.name, p.stat().st_size, S.sha256_file(p)) for p in self.release.iterdir()
+                if p.name not in (A.ASSETS_MANIFEST, A.SUMS_NAME)]
+        (self.work / "records" / "r1" / A.RECORD_FILE).write_text(record(*rows))
+        with redirect_stdout(io.StringIO()):
+            release_cli.main(["build", "--records", str(self.work / "records"), "--out", str(self.release),
+                              "--repository", "Otzaria/otzaria", "--tag", "1.0+1", "--source-commit", "s" * 40,
+                              "--trigger-commit", "t" * 40, "--run-id", "1", "--workflow-ref", "w"])
+        self.sign_all()
+        trusted_manifest = manifest.read_bytes()
+
+        class Gh:
+            repository = refresh.APP
+
+            def __init__(self, files):
+                self.files, self.fail_after, self.uploads = files, None, 0
+
+            def sleep(self, seconds):
+                pass
+
+            def release(self, release_id):
+                return {"id": 1, "tag_name": "1.0+1", "published_at": "2026-12-01T00:00:00Z", "draft": False,
+                        "prerelease": False, "assets": [{"name": n, "size": len(d), "digest": "sha256:" + hashlib.sha256(d).hexdigest()}
+                                   for n, d in self.files.items()]}
+
+            def upload(self, tag, path):
+                if self.fail_after is not None and self.uploads >= self.fail_after:
+                    raise sp.CalledProcessError(1, "gh")
+                self.files[Path(path).name] = Path(path).read_bytes()
+                self.uploads += 1
+
+            def download(self, tag, directory, names):
+                for name in names:
+                    (Path(directory) / name).write_bytes(self.files[name])
+
+        def run_refresh(gh, provider):
+            with tempfile.TemporaryDirectory() as temporary:
+                directory = Path(temporary)
+                gh.download("1.0+1", directory, sorted(refresh.SIGNED_FILES))
+                (directory / (A.LEGACY_MANIFEST + ".original")).write_bytes((directory / A.LEGACY_MANIFEST).read_bytes())
+                document = json.loads((directory / A.LEGACY_MANIFEST).read_text())
+                document["components"] = [{"id": "vectors"}]
+                (directory / A.LEGACY_MANIFEST).write_text(json.dumps(document, sort_keys=True) + "\n")
+                import library_release_trust as trust
+                with patch.object(trust, "authorized", return_value={self.primary}):
+                    return refresh.execute(gh.release(1), directory, provider, gh)
+
+        for done in (1, 2, 3, 4, 5):
+            with self.subTest(uploads_done=done):
+                gh = Gh({p.name: p.read_bytes() for p in self.release.iterdir()})
+                provider = OpenPgpProvider({"authorizedFingerprints": [self.primary], "passphrase": "",
+                    "secretKey": (self.keys / "release-signing-subkey.secret.asc").read_text()})
+                try:
+                    provider.initialize()
+                    gh.fail_after = done
+                    with self.assertRaises(sp.CalledProcessError):
+                        run_refresh(gh, provider)
+                    gh.fail_after = None
+                    self.assertTrue(run_refresh(gh, provider))
+                    self.assertNotEqual(gh.files[A.LEGACY_MANIFEST], trusted_manifest)
+                    delivered = self.work / f"delivered-{done}"
+                    delivered.mkdir()
+                    for name, data in gh.files.items():
+                        (delivered / name).write_bytes(data)
+                    self.assertEqual(release_cli.verify_release_folder(delivered, self.primary), [])
+                    self.assertEqual(run_refresh(gh, provider), [])
+                finally:
+                    provider.cleanup()
+
+    def test_rotation_repairs_mixed_authorized_signatures_and_passes_the_strict_reader(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
+        import library_release_recovery as recovery
+        import library_release_trust as trust
+        import refresh_release_metadata as refresh
+        import test_library_release_sync as fixture
+
+        published = self.work / "rotation"
+        published.mkdir()
+        for name, data in self.files.items():
+            (published / name).write_bytes(data)
+        public = published / A.SIGNING_KEY_NAME
+        public.write_bytes((self.keys / A.SIGNING_KEY_NAME).read_bytes()
+                           + (self.other / A.SIGNING_KEY_NAME).read_bytes())
+        manifest = published / A.LEGACY_MANIFEST
+        manifest.write_text(json.dumps({"releaseTag": fixture.TAG, "components": []}) + "\n")
+        authorized = {self.primary, self.other_primary}
+        previous = OpenPgpProvider({
+            "authorizedFingerprints": sorted(authorized), "publicKeyFile": str(public),
+            "secretKey": (self.keys / "release-signing-subkey.secret.asc").read_text(),
+        })
+        environment = {"RELEASE_GPG_PRIVATE_SUBKEY": (self.other / "release-signing-subkey.secret.asc").read_text(),
+                       "RELEASE_GPG_PASSPHRASE": ""}
+        with patch.object(refresh, "PINNED_RELEASE_KEY", public), patch.object(
+                refresh, "_authorized_release_fingerprints", return_value=authorized), patch.dict(os.environ, environment):
+            active = refresh._provider(True, signing=True)
+        try:
+            previous.sign(manifest)
+            (published / A.ASSETS_MANIFEST).write_text(S.build_assets_manifest(
+                [refresh.local_asset(path) for path in published.iterdir()],
+                repository=trust.APP, release_tag=fixture.TAG, source_commit=fixture.SHA,
+                trigger_commit="t" * 40, workflow_run_id="1", workflow_ref="w", signing_policy="release"))
+            active.sign(published / A.ASSETS_MANIFEST)
+            (published / A.SUMS_NAME).write_text(S.build_sums(
+                [refresh.local_asset(path) for path in published.iterdir()]))
+            previous.sign(published / A.SUMS_NAME)
+            gh = fixture.FakeGitHub({path.name: path.read_bytes() for path in published.iterdir()})
+            before = dict(gh.files)
+            with patch.object(trust, "authorized", return_value=authorized), redirect_stdout(io.StringIO()):
+                self.assertEqual(recovery.classify(gh.release(7), fixture.SHA, published, active)[0],
+                                 recovery.RECOVERABLE)
+                with tempfile.TemporaryDirectory() as temporary:
+                    work = Path(temporary)
+                    gh.download(fixture.TAG, work, trust.SIGNED_FILES)
+                    shutil.copyfile(work / A.LEGACY_MANIFEST, work / (A.LEGACY_MANIFEST + ".original"))
+                    self.assertTrue(refresh.prepare(gh.release(7), work, provider=active, dry_run=True))
+                    with patch.object(gh, "download", wraps=gh.download) as downloaded:
+                        self.assertTrue(refresh.execute(gh.release(7), work, active, gh))
+                    self.assertEqual(set(downloaded.call_args.args[2]), trust.SIGNED_FILES)
+                with tempfile.TemporaryDirectory() as temporary:
+                    work = Path(temporary)
+                    gh.download(fixture.TAG, work, trust.SIGNED_FILES)
+                    self.assertEqual(recovery.classify(gh.release(7), fixture.SHA, work, active)[0], recovery.HEALTHY)
+                    self.assertEqual({active.verify(work / name).fingerprint for name in trust.METADATA},
+                                     {self.other_primary})
+                    shutil.copyfile(work / A.LEGACY_MANIFEST, work / (A.LEGACY_MANIFEST + ".original"))
+                    self.assertEqual(refresh.execute(gh.release(7), work, active, gh), [])
+            for name in (*self.files, A.LEGACY_MANIFEST, A.SIGNING_KEY_NAME):
+                self.assertEqual(gh.files[name], before[name])
+        finally:
+            previous.cleanup()
+            active.cleanup()
+
 
 if __name__ == "__main__":
     unittest.main()

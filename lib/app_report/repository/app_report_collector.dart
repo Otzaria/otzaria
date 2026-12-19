@@ -31,6 +31,7 @@ import 'package:otzaria/search/active_lexical_searches.dart';
 import 'package:otzaria/search/search_engine_library.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/theme/app_fonts.dart';
+import 'package:otzaria/tools/calendar/services/google_calendar_diagnostics.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
 
@@ -80,6 +81,10 @@ class AppReportCollector {
   final Map<String, Object?>? Function()? _searchResults;
   final Map<String, Object?>? _readingSync;
 
+  /// מצב הקריאה שנלכד כשהטופס נפתח.
+  @visibleForTesting
+  Map<String, Object?>? get readingSync => _readingSync;
+
   /// `false` בדיווח על קריסה מהפעלה קודמת: החלון הנוכחי אינו מה שהיה פתוח בה.
   final bool _includeCurrentContext;
 
@@ -123,6 +128,9 @@ class AppReportCollector {
           );
     final searchResults = _includeCurrentContext
         ? _searchResultsOrError()
+        : null;
+    final googleCalendar = _includeCurrentContext
+        ? _googleCalendarOrError()
         : null;
     final reportingRunFlutterEngine = await _guard(
       'reportingRunFlutterEngine',
@@ -172,6 +180,7 @@ class AppReportCollector {
           'searches',
           () async => ActiveLexicalSearches.instance.collect(),
         ),
+      'googleCalendar': ?googleCalendar,
       if (_includeCurrentContext)
         'bookTitleSearch': await _guard(
           'bookTitleSearch',
@@ -277,6 +286,16 @@ class AppReportCollector {
     return info;
   }
 
+  /// גרסת הספרייה מתוך האבחון שכבר נאסף (`appInfo.library.version`), כדי
+  /// שתישלח גם כשהמשתמש לא צירף את האבחון. null כשאינה ידועה.
+  static String? libraryVersionOf(Map<String, dynamic>? diagnostics) {
+    if (diagnostics?['appInfo'] case {'library': {'version': final String v}}) {
+      final version = v.trim();
+      return version.isEmpty ? null : version;
+    }
+    return null;
+  }
+
   /// [raw] ו-[isWindows] נועדו לבדיקות.
   static String osVersion({String? raw, bool? isWindows}) {
     try {
@@ -365,6 +384,14 @@ class AppReportCollector {
     }
     windows['events'] = WindowEventLog.instance.collect();
     return windows;
+  }
+
+  static Map<String, dynamic>? _googleCalendarOrError() {
+    try {
+      return GoogleCalendarDiagnostics.instance.collect();
+    } catch (error) {
+      return {'error': '$error'};
+    }
   }
 
   static Future<Map<String, dynamic>> _guard(

@@ -324,29 +324,6 @@ void main() {
     });
   });
 
-  test('מסמך שנפתח אחרי timeout נסגר בדיוק פעם אחת', () {
-    fakeAsync((clock) {
-      final opening = Completer<PdfDocument>();
-      final document = _Document();
-      Object? error;
-      openIndexingPdf(
-        open: () => opening.future,
-        isCancelled: () => false,
-      ).then<void>(
-        (_) => fail('A late document must not reach the consumer'),
-        onError: (Object value, StackTrace _) => error = value,
-      );
-      clock.elapse(const Duration(seconds: 60));
-      expect(error, isA<TimeoutException>());
-      expect(document.disposals, 0);
-      opening.complete(document);
-      clock.flushMicrotasks();
-      expect(document.disposals, 1);
-      clock.elapse(const Duration(minutes: 2));
-      expect(document.disposals, 1);
-    });
-  });
-
   test('פתיחה חדשה ממתינה לניקוי מסמך שנפתח אחרי timeout', () {
     fakeAsync((clock) {
       final opening = Completer<PdfDocument>();

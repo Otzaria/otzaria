@@ -399,7 +399,7 @@ void main() {
         'd',
       ], continuous: true);
 
-      // viewport שמתחיל מעט לפני הסגמנט, מסתיים באמצעו:
+      // הסגמנט ממלא את התצוגה בדיוק:
       // leadingEdge=0, trailingEdge=1 → extent=1, startFraction=0, endFraction=1
       // → כל השורות צריכות להופיע.
       final all = sourceLineIndicesForSegmentViewports(
@@ -413,6 +413,25 @@ void main() {
         ],
       );
       expect(all, [0, 1, 2, 3]);
+
+      // 10 שורות בנות תו אחד: 'a b c … j' (19 תווים), שורה k מתחילה ב-2k/19.
+      // התצוגה רואה את השליש האמצעי של הסגמנט (leadingEdge=-1,
+      // trailingEdge=2 → startFraction=1/3, endFraction=2/3): שורות 3..6,
+      // ועוד שורת ריפוד אחת מכל צד.
+      final long = buildReadingSegments([
+        for (var i = 0; i < 10; i++) String.fromCharCode(0x61 + i),
+      ], continuous: true);
+      final middle = sourceLineIndicesForSegmentViewports(
+        long,
+        [
+          const ReadingSegmentViewport(
+            segmentIndex: 0,
+            leadingEdge: -1,
+            trailingEdge: 2,
+          ),
+        ],
+      );
+      expect(middle, [2, 3, 4, 5, 6, 7]);
     });
 
     test('extent לא תקין — נופל ל-startLineIndex', () {

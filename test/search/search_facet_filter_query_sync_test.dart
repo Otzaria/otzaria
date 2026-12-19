@@ -10,24 +10,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('UpdateFilterQuery — פרסום סינכרוני, בלי חיפוש ספרייה', () {
-    test('השאילתה זמינה ב-state מיד, בלי המתנה לפעולה אסינכרונית', () async {
-      final bloc = SearchBloc();
-      addTearDown(bloc.close);
-
-      bloc.add(UpdateFilterQuery('פסקי הראש'));
-      // מיקרו-משימה אחת בלבד: זו ההשהיה שנדרשת לתור האירועים של ה-bloc.
-      // כל await נוסף במסלול (חיפוש ספרייה) היה מחמיץ את הבדיקה.
-      await Future<void>.value();
-
-      expect(bloc.state.filterQuery, 'פסקי הראש');
-    });
-
     test('כל אורך שאילתה מפורסם, כולל תו בודד וריקון', () async {
       final bloc = SearchBloc();
       addTearDown(bloc.close);
 
       for (final q in ['פ', 'פס', 'פסקי הראש', '']) {
         bloc.add(UpdateFilterQuery(q));
+        // מיקרו-משימה אחת בלבד: זו ההשהיה שנדרשת לתור האירועים של ה-bloc.
+        // כל await נוסף במסלול (חיפוש ספרייה) היה מחמיץ את הבדיקה.
         await Future<void>.value();
         expect(bloc.state.filterQuery, q, reason: 'שאילתה: "$q"');
       }

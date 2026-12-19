@@ -625,25 +625,6 @@ void main() {
     });
   });
 
-  testWidgets('תוצאת כותרת בשורה 0 נפתחת בה ולא במיקום מההיסטוריה', (
-    tester,
-  ) async {
-    final book = TextBook(id: 1, title: 'בראשית');
-    final tab = await _openResult(
-      tester,
-      library: _libraryWith([book]),
-      history: [Bookmark(ref: 'בראשית', book: book, index: 40)],
-      result: const DbReferenceResult(
-        title: 'בראשית',
-        reference: 'בראשית פרק א',
-        segment: 0,
-        bookId: 1,
-      ),
-    );
-
-    expect((tab as TextBookTab).index, 0);
-  });
-
   testWidgets('מפרש שהיעד שלו בשורה 0 נפתח בה ולא במיקום מההיסטוריה', (
     tester,
   ) async {

@@ -3,6 +3,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
+import 'package:otzaria/tools/tool_page_factory.dart';
 import 'package:otzaria/tools/view/tool_tab_screen.dart';
 
 /// בדיקות רגרסיה לבאג "התקנת תוסף מהחנות מרעננת את כל התוכן".
@@ -51,6 +52,26 @@ ToolLookupResult _lookup(String toolId, PluginSystemState state) => lookupTool(
 );
 
 void main() {
+  test('מפתח טאב תוסף משתנה רק כשזהות ההתקנה משתנה', () {
+    final plugin = _plugin('example.plugin');
+    final original = buildPluginToolPage(plugin, instanceId: 'main').key;
+
+    expect(
+      buildPluginToolPage(
+        plugin.copyWith(pinned: true),
+        instanceId: 'main',
+      ).key,
+      original,
+    );
+    expect(
+      buildPluginToolPage(
+        plugin.copyWith(installPath: '/plugins/example.plugin/.release-new'),
+        instanceId: 'main',
+      ).key,
+      isNot(original),
+    );
+  });
+
   group('resolveToolLookup', () {
     const storeId = 'otzaria.plugins_directory';
 
@@ -86,9 +107,10 @@ void main() {
 
     test('דיאלוג ההרשאות של התקנה — גם הוא אינו מפרק את התוסף', () {
       final loaded = PluginSystemLoaded([_plugin(storeId)]);
-      final entry =
-          (resolveToolLookup(_lookup(storeId, loaded), null) as ToolAvailable)
-              .entry;
+      final entry = (resolveToolLookup(
+        _lookup(storeId, loaded),
+        null,
+      ) as ToolAvailable).entry;
 
       final installing = PluginSystemInstallRequiresPermissions(
         manifest: _plugin('other.plugin').manifest,
@@ -103,9 +125,10 @@ void main() {
 
     test('התוסף הוסר — המצב האמיתי גובר על הכלי הקודם', () {
       final loaded = PluginSystemLoaded([_plugin(storeId)]);
-      final entry =
-          (resolveToolLookup(_lookup(storeId, loaded), null) as ToolAvailable)
-              .entry;
+      final entry = (resolveToolLookup(
+        _lookup(storeId, loaded),
+        null,
+      ) as ToolAvailable).entry;
 
       final resolved = resolveToolLookup(
         _lookup(storeId, const PluginSystemLoaded([])),

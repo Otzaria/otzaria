@@ -22,6 +22,7 @@ import 'package:otzaria/widgets/commentary/links_list_view.dart';
 import 'package:otzaria/widgets/commentary/panel_anchor_links.dart';
 import 'package:super_native_extensions/src/native/context.dart';
 
+import '../../test_helpers/selected_text_drag_keeps_selection.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 
 class _Link extends Link {
@@ -176,7 +177,7 @@ void main() {
         .state<SelectableRegionState>(
           find.descendant(
             of: regionFinder,
-            matching: find.byType(SelectableRegion),
+            matching: find.bySubtype<SelectableRegion>(),
           ),
         )
         .selectAll();
@@ -188,6 +189,16 @@ void main() {
     final content = await tester.runAsync(prepare);
     debugDefaultTargetPlatformOverride = null;
     expect(content?.plainText, contains('תוכן קישור לגרירה'));
+  });
+
+  testWidgets('גרירת הטקסט הנבחר החוצה לא מוחקת את הבחירה בקישור', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await _openLink(tester, _Link('ספר קישור לשימור בחירה'));
+    await expectSelectedTextDragKeepsSelection(tester);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   for (final invalidMapping in [false, true]) {

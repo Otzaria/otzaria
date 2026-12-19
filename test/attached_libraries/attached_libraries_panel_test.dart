@@ -107,7 +107,7 @@ class _RecordingSingleFilePicker extends FilePickerPlatform {
   }) async {
     singlePicks++;
     expect(type, FileType.custom);
-    expect(allowedExtensions, ['db']);
+    expect(allowedExtensions, ['db', 'zst', 'part-000', 'json']);
     return null;
   }
 

@@ -216,7 +216,7 @@ void main() {
       expect((payload['renderedRange'] as Map)['exactText'], 'ש-\u2060די');
     });
 
-    test('בחירה חוצת פסקאות — כל פסקה והטקסט המלא', () async {
+    test('בחירה חוצת פסקאות — כל פסקה, העוגן המוצג שלה והטקסט המלא', () async {
       await _saveSetting(HolyNameDisplay.daletDalet);
       final state = _state();
       final payload = buildPluginMultiSectionSelectionPayload(
@@ -233,6 +233,10 @@ void main() {
         'ויאמר אלהים ידוד',
         'וידבר אלהים אל משה',
       ]);
+      expect(
+        sections.map((s) => (s['renderedRange'] as Map)['exactText']),
+        ['ויאמר אלהים ידוד', 'וידבר אלהים אל משה'],
+      );
       expect(filtered['text'], 'ויאמר אלהים ידוד\nוידבר אלהים אל משה');
 
       final raw = PluginDivineNamesPayload.select(payload, raw: true);
@@ -242,26 +246,6 @@ void main() {
           (s) => s['sourceSelectedText'],
         ),
         ['ויאמר אלהים יהוה', 'וידבר אלהים אל משה'],
-      );
-    });
-
-    test('בחירה חוצת פסקאות — העוגן המוצג של כל פסקה לפי השמות', () async {
-      await _saveSetting(HolyNameDisplay.daletDalet);
-      final state = _state();
-      final payload = buildPluginMultiSectionSelectionPayload(
-        state: state,
-        rawTexts: _lines,
-        selectedText: 'ויאמר אלקים יקוק\nוידבר אלקים אל משה',
-        firstSectionIndex: 0,
-        startHint: 0,
-        settings: _shown(state),
-      );
-      final sections =
-          (PluginDivineNamesPayload.select(payload)['sections'] as List)
-              .cast<Map>();
-      expect(
-        sections.map((s) => (s['renderedRange'] as Map)['exactText']),
-        ['ויאמר אלהים ידוד', 'וידבר אלהים אל משה'],
       );
     });
 

@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:otzaria/android_update/view/android_update_view.dart';
 
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/plugins/view/safe_mode_controls.dart';
 import 'package:otzaria/work_status/work_status_title_chips.dart';
@@ -109,6 +111,9 @@ const double _kWindowCaptionButtonsWidth = 138.0;
 
 /// רוחב מרבי לטאב בודד: טאב לא נמתח מעבר לזה גם כשיש מעט טאבים ומלא מקום.
 const double _kTabMaxWidth = 140.0;
+
+/// רוחב מרבי לגלולת שולחן העבודה: עד 160 לשם, ועוד האייקון והריפוד.
+const double _kWorkspaceNameMaxWidth = 200.0;
 
 /// מתחת לרוחב הזה כפתור ה-X מוצג בשורת הכרטיסיה רק בטאב הנבחר (כמו כרום).
 /// בטאב אחר הוא מופיע בריחוף מעל התוכן ([_CustomTitleBarState._hoverCloseSlots]),
@@ -468,11 +473,18 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     final bookmarksShortcut = _shortcutOf('key-shortcut-open-bookmarks');
     final workspaceShortcut = _shortcutOf('key-shortcut-switch-workspace');
 
-    return SizedBox(
-      width: _kAppBarControlsWidth,
+    // רוחב מינימלי ולא קבוע: כפתור שולחן העבודה מתרחב לגלולה עם השם.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: _kAppBarControlsWidth,
+        minHeight: double.infinity,
+      ),
       child: Stack(
+        alignment: Alignment.center,
         children: [
-          const AppDragToMoveArea(child: SizedBox.expand()),
+          const Positioned.fill(
+            child: AppDragToMoveArea(child: SizedBox.expand()),
+          ),
           Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -496,7 +508,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                   key: TourTargetKeys.of(context).titleBarBookmarkButton,
                   size: AppIconButtonSize.small,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  icon: const Icon(FluentIcons.bookmark_24_regular),
+                  icon: const Icon(FluentIcons.bookmark_multiple_24_regular),
                   tooltip: context.settingsText(
                     'הצג סימניות ({shortcut})',
                     args: {
@@ -507,32 +519,11 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                   ),
                   onPressed: () => _showBookmarksDialog(context),
                 ),
-                // Builder: החלפת שולחן בונה מחדש רק את הכפתור. בלי
-                // WorkspaceBloc (בדיקות, חלון משני) ה-tooltip נשאר כמקודם.
-                Builder(
-                  builder: (context) {
-                    final name = context.select<WorkspaceBloc?, String?>(
-                      (bloc) => bloc?.state.activeWorkspace?.name,
-                    );
-                    final shortcut = ShortcutHelper.formatShortcutForDisplay(
-                      workspaceShortcut,
-                    );
-                    return AppIconButton(
-                      size: AppIconButtonSize.small,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      icon: const Icon(FluentIcons.add_square_24_regular),
-                      tooltip: name == null
-                          ? context.settingsText(
-                              'החלף שולחן עבודה ({shortcut})',
-                              args: {'shortcut': shortcut},
-                            )
-                          : context.settingsText(
-                              'החלף שולחן עבודה ({shortcut}) · נוכחי: {name}',
-                              args: {'shortcut': shortcut, 'name': name},
-                            ),
-                      onPressed: () => _showSaveWorkspaceDialog(context),
-                    );
-                  },
+                _WorkspaceSwitchButton(
+                  shortcut: ShortcutHelper.formatShortcutForDisplay(
+                    workspaceShortcut,
+                  ),
+                  onPressed: () => _showSaveWorkspaceDialog(context),
                 ),
               ],
             ),
@@ -751,9 +742,9 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
               ? tabWidths.selected
               : tabWidths.unselected,
       ],
-      // גרירה אינה בוחרת כרטיסיה: התצוגה נשארת על הספר שהמשתמש קורא, ומשתנה
-      // רק אם הוא משתהה מעל כרטיסיה אחרת.
-      onDragStarted: () => _pendingTabSelection = null,
+      // גרירה אינה בוחרת כרטיסיה: התצוגה נשארת על הספר שהמשתמש קורא, גם
+      // כשהכרטיסיה הנגררת עוברת מעל כרטיסיות אחרות (#7690).
+      onTabGestureClaimed: () => _pendingTabSelection = null,
       // סימון שטח הטאב ל-hit-test, כדי שה-double-tap-to-maximize שבמסגרת
       // ידלג עליו (ראה _EmptyAreaDoubleTapRecognizer).
       // הריחוף משנה רק את הכרטיסיה ואת המפריד של השכנה שאחריה, ולכן רק הן
@@ -1015,7 +1006,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         AppMenuEntry(
           value: () => _showSaveWorkspaceDialog(context),
           label: context.settingsText('החלף שולחן עבודה'),
-          icon: FluentIcons.add_square_24_regular,
+          icon: OtzariaIcons.window_overlap_24_regular,
         ),
         AppMenuEntry(
           value: widget.onReadingSettingsPressed ?? showReadingSettingsDialog,
@@ -1873,15 +1864,18 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     return Listener(
       onPointerUp: (event) {
         if (_closePressPosition != null) _closePressPosition = event.position;
-        final pending = _pendingTabSelection;
-        _pendingTabSelection = null;
-        if (pending == null) return;
-        // ה-state שנתפס ב-build עלול להיות מיושן עד השחרור.
-        final bloc = context.read<TabsBloc>();
-        final target = bloc.state.tabs.indexOf(pending);
-        if (target != -1 && target != bloc.state.currentTabIndex) {
-          bloc.add(SetCurrentTab(target));
-        }
+        // הרצועה משלימה בחירה אחרי ה-Listener כשמחוות העכבר זכתה בזירה.
+        scheduleMicrotask(() {
+          final pending = _pendingTabSelection;
+          _pendingTabSelection = null;
+          if (pending == null || !mounted) return;
+          // ה-state שנתפס ב-build עלול להיות מיושן עד השחרור.
+          final bloc = context.read<TabsBloc>();
+          final target = bloc.state.tabs.indexOf(pending);
+          if (target != -1 && target != bloc.state.currentTabIndex) {
+            bloc.add(SetCurrentTab(target));
+          }
+        });
       },
       onPointerCancel: (_) => _pendingTabSelection = null,
       onPointerDown: (PointerDownEvent event) {
@@ -2006,5 +2000,122 @@ class _HoverSelectorState extends State<_HoverSelector> {
   Widget build(BuildContext context) {
     _selected = widget.select(widget.hovered.value);
     return widget.builder(_contentKey);
+  }
+}
+
+/// כפתור החלפת שולחן העבודה. כשיש כמה שולחנות ובחלון רחב הוא גלולה אחת עם
+/// האייקון ושם השולחן הפעיל — משטח קבוע אחד לריחוף וללחיצה, שהוא גם ההפרדה
+/// מהכרטיסיות. בחלון בינוני הכרטיסיות והגלולות שבשורה צריכות את המקום,
+/// ולכן נשאר כפתור האייקון לבדו, והשם מופיע ב-tooltip שלו.
+class _WorkspaceSwitchButton extends StatelessWidget {
+  const _WorkspaceSwitchButton({
+    required this.shortcut,
+    required this.onPressed,
+  });
+
+  final String shortcut;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    // בלי WorkspaceBloc (בדיקות) ה-tooltip נשאר כמקודם.
+    final (name, several) = context.select<WorkspaceBloc?, (String?, bool)>(
+      (bloc) => (
+        bloc?.state.activeWorkspace?.name,
+        (bloc?.state.workspaces.length ?? 0) > 1,
+      ),
+    );
+    final plainTooltip = context.settingsText(
+      'החלף שולחן עבודה ({shortcut})',
+      args: {'shortcut': shortcut},
+    );
+    final windowClass = WindowClass.of(context);
+    if (name == null ||
+        !several ||
+        windowClass == WindowClass.compact ||
+        windowClass == WindowClass.medium) {
+      return AppIconButton(
+        size: AppIconButtonSize.small,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        icon: const Icon(OtzariaIcons.window_overlap_24_regular),
+        tooltip: name == null
+            ? plainTooltip
+            : context.settingsText(
+                'החלף שולחן עבודה ({shortcut}) · נוכחי: {name}',
+                args: {'shortcut': shortcut, 'name': name},
+              ),
+        onPressed: onPressed,
+      );
+    }
+    final theme = Theme.of(context);
+    final height = AppIconButtonSize.small.extent(
+      compact: AppDensity.of(context).isCompact,
+    );
+    const padding = AppTokens.spaceSM;
+    final iconSize = AppIconButtonSize.small.iconSize;
+    // גובה, פינות וגודל אייקון של כפתורי האייקון שלידה; טקסט במשקל רגיל,
+    // פחות בולט מכותרת כרטיסיה. הצבע המושתק מ-BarButton.text. המשטח הקבוע
+    // (`surfaceContainerHighest`, הנייטרלי של AppIconButton) עושה את ה-+ ואת
+    // השם לחתיכה אחת גם בלי ריחוף, והוא שמבדיל את הגלולה מהכרטיסיות.
+    final style = TextButton.styleFrom(
+      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+      minimumSize: Size(height, height),
+      fixedSize: Size.fromHeight(height),
+      padding: const EdgeInsets.symmetric(horizontal: padding),
+      iconSize: iconSize,
+      textStyle: theme.textTheme.bodyMedium,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+    ).merge(theme.textButtonTheme.style);
+    return Padding(
+      // רווח קטן לפני הכרטיסיות, שהמשטח לא ייגע בכרטיסיה הראשונה.
+      padding: const EdgeInsetsDirectional.only(end: AppTokens.spaceXS),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _kWorkspaceNameMaxWidth),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // שם שנחתך בשלוש נקודות מוצג במלואו ב-tooltip. שם שנכנס אינו
+            // חוזר ב-tooltip — הוא כבר התווית הנגישה של הכפתור.
+            final textScaler = MediaQuery.textScalerOf(context);
+            // TextButton.icon מצמצם את הרווח מ-8 ל-4 בהגדלת טקסט.
+            final iconLabelGap =
+                8.0 -
+                4.0 * (textScaler.scale(14.0) / 14.0 - 1.0).clamp(0.0, 1.0);
+            final textRoom =
+                constraints.maxWidth - padding * 2 - iconSize - iconLabelGap;
+            final painter = TextPainter(
+              text: TextSpan(text: name, style: theme.textTheme.bodyMedium),
+              textDirection: Directionality.of(context),
+              textScaler: textScaler,
+              maxLines: 1,
+              ellipsis: '…',
+            )..layout(maxWidth: math.max(0.0, textRoom));
+            final truncated = painter.didExceedMaxLines;
+            painter.dispose();
+            final button = Theme(
+              data: theme.copyWith(
+                // ui-lint: allow UIL-041 — כפתור שם שולחן העבודה צבוע כשאר כפתורי סרגל הכותרת (title-bar-workspace-name)
+                textButtonTheme: TextButtonThemeData(style: style),
+                tooltipTheme: truncated
+                    ? theme.tooltipTheme.copyWith(excludeFromSemantics: true)
+                    : null,
+              ),
+              child: BarButton.text(
+                key: const ValueKey('title-bar-workspace-name'),
+                text: name,
+                icon: OtzariaIcons.window_overlap_24_regular,
+                tooltip: truncated ? '$name\n$plainTooltip' : plainTooltip,
+                maxLines: 1,
+                onPressed: onPressed,
+              ),
+            );
+            return Semantics(
+              tooltip: truncated ? plainTooltip : null,
+              child: button,
+            );
+          },
+        ),
+      ),
+    );
   }
 }

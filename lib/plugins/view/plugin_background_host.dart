@@ -16,6 +16,7 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_download_handler.dart';
+import 'package:otzaria/plugins/services/plugin_webview_failure_log.dart';
 import 'package:otzaria/plugins/services/plugin_webview_permission_gate.dart';
 import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
 import 'package:otzaria/plugins/services/plugin_lazy_activation_service.dart';
@@ -366,11 +367,16 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
   }
 
   Future<void> _resolveEntryExists() async {
+    final plugin = widget.plugin;
     final entryFile = _isHeadless
-        ? p.join(widget.plugin.resolvedRootPath, widget.plugin.entrypointPath)
+        ? p.join(plugin.resolvedRootPath, plugin.entrypointPath)
         : _localHtmlPath;
     final exists = await File(entryFile).exists();
-    if (mounted) setState(() => _entryExists = _entryExists == true || exists);
+    if (!mounted || _entryExists == true) return;
+    if (!exists && !plugin.isDevelopment) {
+      unawaited(logPluginEntrypointMissing(plugin, entryFile));
+    }
+    setState(() => _entryExists = exists);
   }
 
   WebUri get _entrypointUri =>

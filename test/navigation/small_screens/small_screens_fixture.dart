@@ -72,6 +72,7 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:provider/provider.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
+import 'package:otzaria/text_book/utils/reading_position.dart';
 
 /// הגדלים שנבדקים: מחשב 10" (כולל חצי מסך), טלפון לאורך ולרוחב.
 const kSmallScreenSizes = <String, Size>{
@@ -223,6 +224,7 @@ class _BookmarkBloc extends _Cubit<BookmarkState> implements BookmarkBloc {
     BookmarkTargetKind targetKind = BookmarkTargetKind.book,
     String? label,
     String? workspaceId,
+    ReadingAnchor? readingAnchor,
   }) => true;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

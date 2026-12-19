@@ -179,6 +179,7 @@ void main() {
       final shaper = ShaperFont.register(fontBytes!);
       addTearDown(shaper.dispose);
 
+      final painted = <(int, double)>[];
       final document = pw.Document();
       late PdfShapedFont pdfFont;
       document.addPage(
@@ -192,7 +193,8 @@ void main() {
               fontBytes: fontBytes,
             );
             return [
-              ShapedText(
+              _PaintRecorder(
+                painted,
                 buildParagraph(500),
                 fonts: [pdfFont],
                 fontSize: 16,
@@ -203,9 +205,22 @@ void main() {
         ),
       );
 
-      final bytes = await document.save();
-      expect(document.document.pdfPageList.pages.length, greaterThan(1));
-      expect(bytes.length, greaterThan(1000));
+      await document.save();
+      final pages = document.document.pdfPageList.pages.length;
+      expect(pages, greaterThan(1));
+      // Every line is drawn exactly once: none is lost or repeated at a break.
+      final block = ShapedTextLayout(
+        fonts: [shaper],
+        fontSize: 16,
+        heightFactor: 1.35,
+      ).layout(buildParagraph(500), maxWidth: PdfPageFormat.a5.width - 48);
+      expect(painted.map((entry) => entry.$1), [
+        for (var p = 1; p <= pages; p++) p,
+      ]);
+      expect(
+        painted.fold<double>(0, (sum, entry) => sum + entry.$2),
+        closeTo(block.lines.length * block.lineHeight, 0.001),
+      );
     });
 
     // Regression: with less room than the padding, a line was forced onto the
@@ -264,6 +279,7 @@ class _PaintRecorder extends ShapedText {
     super.text, {
     required super.fonts,
     required super.fontSize,
+    super.heightFactor,
   });
 
   final List<(int, double)> painted;

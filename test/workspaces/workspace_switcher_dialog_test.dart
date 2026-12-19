@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +65,12 @@ Future<_TestWorkspaceBloc> _pumpSwitcherAt(
       ],
       child: MaterialApp(
         locale: const Locale('he', 'IL'),
+        localizationsDelegates: const [
+          GlobalCupertinoLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('he', 'IL')],
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -80,6 +89,10 @@ Future<_TestWorkspaceBloc> _pumpSwitcherAt(
   );
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
+  expect(
+    Directionality.of(tester.element(find.byType(WorkspaceSwitcherDialog))),
+    TextDirection.rtl,
+  );
   return workspaceBloc;
 }
 
@@ -131,6 +144,12 @@ void main() {
             ],
             child: const MaterialApp(
               locale: Locale('he', 'IL'),
+              localizationsDelegates: [
+                GlobalCupertinoLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+              ],
+              supportedLocales: [Locale('he', 'IL')],
               home: Scaffold(body: WorkspaceSwitcherDialog()),
             ),
           ),
@@ -200,6 +219,12 @@ void main() {
           ],
           child: const MaterialApp(
             locale: Locale('he', 'IL'),
+            localizationsDelegates: [
+              GlobalCupertinoLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: [Locale('he', 'IL')],
             home: Scaffold(body: WorkspaceSwitcherDialog()),
           ),
         ),
@@ -250,6 +275,36 @@ void main() {
     );
   });
 
+  // issue #7245 — טקסט שדה העריכה היה בגודל ובמשקל אחרים משם השולחן שמוצג
+  // אחרי השמירה, כך שהשם "קפץ" בכניסה לעריכה וביציאה ממנה.
+  testWidgets('שינוי שם: טקסט השדה זהה לשם השולחן המוצג (#7245)', (
+    tester,
+  ) async {
+    await _pumpSwitcherAt(tester, const Size(1200, 1600), ['שולחן לימוד']);
+    TextStyle shownStyle() => tester
+        .renderObject<RenderParagraph>(find.text('שולחן לימוד'))
+        .text
+        .style!;
+    final shown = shownStyle();
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is Icon && w.icon == FluentIcons.edit_24_regular,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: _renameField, matching: find.byType(EditableText)),
+    );
+    expect(editable.style.fontSize, shown.fontSize);
+    expect(editable.style.fontWeight, shown.fontWeight);
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(shownStyle().fontSize, shown.fontSize);
+    expect(shownStyle().fontWeight, shown.fontWeight);
+  });
+
   // issue #2728 — אחרי שמירת השם הפוקוס נזרק, ו-Enter נוסף לא פתח את השולחן.
   for (final saveWithButton in [false, true]) {
     testWidgets(
@@ -291,6 +346,12 @@ void main() {
             ],
             child: const MaterialApp(
               locale: Locale('he', 'IL'),
+              localizationsDelegates: [
+                GlobalCupertinoLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+              ],
+              supportedLocales: [Locale('he', 'IL')],
               home: Scaffold(body: WorkspaceSwitcherDialog()),
             ),
           ),
@@ -348,6 +409,148 @@ void main() {
       },
     );
   }
+
+  // issue #7248 — בבורר לא היה פוקוס בשדה החיפוש, והחיצים ו-Enter לא פעלו.
+  group('מקלדת בבורר (#7248)', () {
+    // האיפוס חייב לקרות בתוך הטסט, לפני בדיקת השמירה של flutter_test.
+    void desktopTest(
+      String name,
+      Future<void> Function(WidgetTester tester) body,
+    ) {
+      testWidgets(name, (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          await body(tester);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+
+    FocusNode searchFocus(WidgetTester tester) => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byType(OtzariaSearchField),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .focusNode;
+
+    desktopTest('שדה החיפוש מקבל פוקוס בפתיחה, וההקלדה נכנסת אליו ישר', (
+      tester,
+    ) async {
+      await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+        'שולחן א',
+        'שולחן ב',
+      ]);
+      expect(searchFocus(tester).hasFocus, isTrue);
+
+      await tester.enterText(find.byType(OtzariaSearchField), 'ב');
+      await tester.pumpAndSettle();
+      expect(find.text('שולחן א'), findsNothing);
+      expect(find.text('שולחן ב'), findsOneWidget);
+    });
+
+    desktopTest('Enter בשדה החיפוש פותח את השולחן הראשון שנמצא', (
+      tester,
+    ) async {
+      final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+        'שולחן א',
+        'שולחן ב',
+        'שולחן ג',
+      ]);
+      await tester.enterText(find.byType(OtzariaSearchField), 'ג');
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      final switches = bloc.addedEvents.whereType<SwitchToWorkspace>().toList();
+      expect(switches, hasLength(1));
+      expect(
+        switches.single.targetWorkspaceId,
+        bloc.state.workspaces[2].id,
+      );
+    });
+
+    desktopTest('Enter בלי התאמות משאיר את הפוקוס בחיפוש', (tester) async {
+      final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+        'שולחן א',
+        'שולחן ב',
+      ]);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(bloc.addedEvents.whereType<SwitchToWorkspace>(), isEmpty);
+      expect(searchFocus(tester).hasPrimaryFocus, isTrue);
+
+      await tester.enterText(find.byType(OtzariaSearchField), 'לא קיים');
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(bloc.addedEvents.whereType<SwitchToWorkspace>(), isEmpty);
+      expect(searchFocus(tester).hasPrimaryFocus, isTrue);
+    });
+
+    desktopTest('חץ למטה חוזר לאריח הראשון גם אחרי גלילה', (tester) async {
+      final bloc = await _pumpSwitcherAt(tester, const Size(1366, 768), [
+        for (var i = 0; i < 30; i++) 'שולחן $i',
+      ]);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(GridView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.text('שולחן 0'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      final switches = bloc.addedEvents.whereType<SwitchToWorkspace>();
+      expect(switches.single.targetWorkspaceId, bloc.state.workspaces.first.id);
+    });
+
+    desktopTest(
+      'חץ למטה מעביר מהשדה לאריחים, חצים עוברים בין אריחים ו-Enter פותח',
+      (
+        tester,
+      ) async {
+        final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+          'שולחן א',
+          'שולחן ב',
+          'שולחן ג',
+        ]);
+        await tester.enterText(find.byType(OtzariaSearchField), 'שולחן');
+        await tester.pumpAndSettle();
+        expect(searchFocus(tester).hasFocus, isTrue);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        final focused = FocusManager.instance.primaryFocus!;
+        expect(focused, isNot(searchFocus(tester)));
+        expect(
+          find.ancestor(
+            of: find.byWidget(focused.context!.widget),
+            matching: find.byType(AppCard),
+          ),
+          findsWidgets,
+        );
+
+        // ברשת RTL האריח הבא משמאל; Enter פותח אותו.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        final switches = bloc.addedEvents
+            .whereType<SwitchToWorkspace>()
+            .toList();
+        expect(switches, hasLength(1));
+        expect(switches.single.targetWorkspaceId, bloc.state.workspaces[1].id);
+      },
+    );
+  });
 
   // q9 שאלה 7: פח בשורת השם, מושבת בפעיל; מסגרת הבחירה ורק התצוגה המקדימה
   // בצבע "נבחר" בפעיל; הלא פעילים על רקע נייטרלי; הגוף בצבע הדיאלוג.

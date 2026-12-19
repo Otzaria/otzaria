@@ -64,16 +64,32 @@ void main() {
       );
     });
 
-    test('הטווח הוא כל הספרייה (סינון זמני בעץ בלבד) → אין באנר', () {
-      // סינון זמני שנבחר בעץ התוצאות (currentFacets) אינו נכנס יותר לחישוב:
-      // הבאנר מופיע רק כשהוגדר טווח (scope) מראש.
-      expect(
-        shouldShowFacetFilterBanner(
-          searchQuery: 'דבר',
-          searchScopeFacets: const ['/'],
-        ),
-        isFalse,
-      );
-    });
+    test(
+      'סינון ממדי בלבד (תקופה/מחבר/ספרי יסוד) אינו הגבלת קטגוריה → אין באנר',
+      () {
+        for (final facets in [
+          ['/era/ראשונים'],
+          ['/author/רמבם'],
+          ['/base'],
+          ['/', '/era/ראשונים', '/author/רמבם'],
+        ]) {
+          expect(
+            shouldShowFacetFilterBanner(
+              searchQuery: 'דבר',
+              searchScopeFacets: facets,
+            ),
+            isFalse,
+            reason: '$facets',
+          );
+        }
+        expect(
+          shouldShowFacetFilterBanner(
+            searchQuery: 'דבר',
+            searchScopeFacets: const ['/era/ראשונים', '/תנ"ך'],
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }

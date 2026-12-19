@@ -1,107 +1,105 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
-import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart';
-import 'package:positioned_sliver_list/positioned_list.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
+import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 
-// Container מוסיף DecoratedBox רק כשיש decoration: מעבר מ-null בבחירת שורה משנה
-// את עומק ה-HtmlWidget, הורס את ה-Element שלו ומאפס <details> פתוח.
-const _html =
-    '<div dir="rtl">הטקסט שלפני כן <details><summary>הצג טקסט מוסתר</summary>'
-    'PAYLOAD_VISIBLE</details> המשך הטקסט...</div>';
+import '../../../test_helpers/memory_cache_provider.dart';
+import '../../../test_helpers/stub_personal_notes_bloc.dart';
+import '../../../test_helpers/stub_settings_bloc.dart';
+import '../../../test_helpers/stub_text_book_bloc.dart';
 
-/// מדמה את מבנה ה-item של combined_book_screen סביב הטקסט המוסתר.
-/// [stableDecoration] = התנהגות אחרי התיקון (decoration קבוע).
-class _Harness extends StatefulWidget {
-  final bool stableDecoration;
-  const _Harness({required this.stableDecoration});
+// רקע השורה (הדגשה, סימון קבוע) עוטף את הטקסט. אם הוספת הרקע משנה את עומק
+// העץ, ה-Element של HtmlWidget נהרס ו-<details> פתוח נסגר.
+const _lines = [
+  '<div dir="rtl">הטקסט שלפני כן <details><summary>הצג טקסט מוסתר</summary>'
+      'PAYLOAD_VISIBLE</details> המשך הטקסט...</div>',
+  'שורה שנייה',
+];
 
-  @override
-  State<_Harness> createState() => _HarnessState();
-}
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-class _HarnessState extends State<_Harness> {
-  int? _selectedIndex;
+  setUpAll(() async {
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+  });
 
-  @override
-  Widget build(BuildContext context) {
-    final selColor = Theme.of(
-      context,
-    ).colorScheme.primary.withValues(alpha: 0.08);
-    return MaterialApp(
-      home: Scaffold(
-        body: SelectionArea(
-          child: ScrollablePositionedList.builder(
-            itemCount: 30,
-            itemBuilder: (c, index) {
-              final isSelected = _selectedIndex == index;
-              final decoration = widget.stableDecoration
-                  ? BoxDecoration(color: isSelected ? selColor : null)
-                  : (isSelected ? BoxDecoration(color: selColor) : null);
-              return Column(
-                key: PageStorageKey('segment-$index'),
-                children: [
-                  Container(
-                    decoration: decoration,
-                    child: EnhancedGestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onSingleTap: () => setState(
-                        () => _selectedIndex = isSelected ? null : index,
-                      ),
-                      child: index == 0
-                          ? const HtmlWidget(_html, key: ValueKey('html_item'))
-                          : SizedBox(height: 40, child: Text('row $index')),
-                    ),
-                  ),
-                ],
-              );
-            },
+  testWidgets('הדגשת השורה אינה סוגרת טקסט מוסתר שנפתח בה', (tester) async {
+    final book = TextBook(title: 'ספר בדיקה');
+    final state = TextBookLoaded(
+      book: book,
+      showLeftPane: false,
+      content: _lines,
+      fontSize: 18,
+      showSplitView: false,
+      showPageShapeView: false,
+      activeCommentators: const [],
+      commentatorGroups: const [],
+      availableCommentators: const [],
+      links: const [],
+      visibleLinks: const [],
+      linksByLine: const {},
+      tableOfContents: const [],
+      removeNikud: false,
+      visibleIndices: const [0, 1],
+      selectedIndex: null,
+      searchText: '',
+    );
+    final bloc = EmittingStubTextBookBloc(state);
+    final settings = StubSettingsBloc(SettingsState.initial());
+    final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
+    final tab = TextBookTab(book: book, index: 0);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 20));
+      tab.dispose();
+      await bloc.close();
+      await settings.close();
+      await notes.close();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<TextBookBloc>.value(value: bloc),
+            BlocProvider<PersonalNotesBloc>.value(value: notes),
+            BlocProvider<SettingsBloc>.value(value: settings),
+          ],
+          child: Scaffold(
+            body: CombinedView(
+              data: _lines,
+              openBookCallback: (_) {},
+              openLeftPaneTab: (_, {searchText}) {},
+              textSize: 18,
+              showCommentaryAsExpansionTiles: false,
+              tab: tab,
+            ),
           ),
         ),
       ),
     );
-  }
-}
-
-void main() {
-  final payload = find.textContaining('PAYLOAD_VISIBLE', findRichText: true);
-  final summary = find.textContaining('הצג טקסט מוסתר', findRichText: true);
-
-  // לוחץ על summary (פותח details), וממתין 300ms עד שה-Listener מפעיל onSingleTap
-  // שבוחר את השורה וגורם ל-rebuild.
-  Future<void> openThenSelect(WidgetTester tester) async {
-    expect(payload, findsNothing, reason: 'details starts closed');
-    await tester.tap(summary);
     await tester.pumpAndSettle();
-    expect(payload, findsOneWidget, reason: 'opens on summary tap');
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pumpAndSettle();
-  }
 
-  testWidgets(
-    'toggling decoration null<->BoxDecoration closes details (regression)',
-    (tester) async {
-      await tester.pumpWidget(const _Harness(stableDecoration: false));
-      await tester.pumpAndSettle();
-      await openThenSelect(tester);
-      expect(
-        payload,
-        findsNothing,
-        reason: 'old behavior: rebuild destroyed the details Element',
-      );
-    },
-  );
+    final summary = find.textContaining('הצג טקסט מוסתר', findRichText: true);
+    final payload = find.textContaining('PAYLOAD_VISIBLE', findRichText: true);
+    expect(payload, findsNothing, reason: 'details מתחיל סגור');
+    await tester.tap(summary, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(payload, findsOneWidget, reason: 'נפתח בלחיצה על summary');
+    await tester.pump(const Duration(milliseconds: 400));
 
-  testWidgets('stable decoration keeps details open after selection', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const _Harness(stableDecoration: true));
+    bloc.emitState(state.copyWith(highlightedLine: 0));
     await tester.pumpAndSettle();
-    await openThenSelect(tester);
-    expect(
-      payload,
-      findsOneWidget,
-      reason: 'fix: constant tree depth preserves details state',
-    );
+
+    expect(payload, findsOneWidget, reason: 'הוספת הרקע לא סגרה את details');
   });
 }

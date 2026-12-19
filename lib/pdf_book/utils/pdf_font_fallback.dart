@@ -37,13 +37,15 @@ class PdfFontFallback {
   );
 
   static Future<PdfDocument> _openWithFallback(
-    Future<PdfDocument> Function() open,
-  ) async {
+    Future<PdfDocument> Function() open, {
+    Future<void> Function(PdfDocument document)? prepare,
+    void Function()? onProgress,
+  }) async {
     final attempted = <_FontQueryKey>{};
     while (true) {
       final document = await open();
       final missing = <_FontQueryKey, PdfFontQuery>{};
-      await _collectMissingFonts(document, missing);
+      await _collectMissingFonts(document, missing, prepare, onProgress);
       if (missing.isEmpty) return document;
 
       final previousRequirements = attempted.length;
@@ -54,6 +56,7 @@ class PdfFontFallback {
       } catch (_) {
         return document;
       }
+      onProgress?.call();
       // גם גופן שכבר רשום יכול להגיע ממסמך שנפתח לפני רישומו.
       if (!result.hasLoadedFonts && attempted.length == previousRequirements) {
         return document;
@@ -66,40 +69,38 @@ class PdfFontFallback {
 
   /// הפניה למסמך עבור [PdfViewer], עם אותו מפתח שמשמש [PdfDocumentRefFile].
   /// מכין את עמוד הפתיחה ושכניו לפני ההצגה כדי למנוע רענון גופן גלוי.
+  /// [onPreparationProgress] נקרא כשהכנת הגופנים מתקדמת, לפני שהמסמך פורסם.
   static PdfDocumentRef documentRef(
     String filePath, {
     int initialPageNumber = 1,
     PdfPasswordProvider? passwordProvider,
     bool useProgressiveLoading = true,
+    void Function()? onPreparationProgress,
   }) {
-    final openFile = _fileOpener(
+    final open = _fileOpener(
       filePath,
       passwordProvider: passwordProvider,
       useProgressiveLoading: useProgressiveLoading,
     );
-    Future<PdfDocument> open() async {
-      final document = await openFile();
-      try {
-        final count = document.pages.length;
-        if (count > 0) {
-          final page = initialPageNumber.clamp(1, count);
-          await document.loadPageMetadata(
-            pageNumbers: [
-              for (var number = page - 1; number <= page + 1; number++)
-                if (number >= 1 && number <= count) number,
-            ],
-          );
-        }
-        return document;
-      } catch (_) {
-        await document.dispose();
-        rethrow;
-      }
+    Future<void> prepareOpeningPages(PdfDocument document) async {
+      final count = document.pages.length;
+      if (count == 0) return;
+      final page = initialPageNumber.clamp(1, count);
+      await document.loadPageMetadata(
+        pageNumbers: [
+          for (var number = page - 1; number <= page + 1; number++)
+            if (number >= 1 && number <= count) number,
+        ],
+      );
     }
 
     late final PdfDocumentRef ref;
     Future<PdfDocument> load(PdfDocumentListenable listenable) async {
-      final document = await _openWithFallback(open);
+      final document = await _openWithFallback(
+        open,
+        prepare: prepareOpeningPages,
+        onProgress: onPreparationProgress,
+      );
       document.events
           .where((event) => event is PdfDocumentMissingFontsEvent)
           .cast<PdfDocumentMissingFontsEvent>()
@@ -173,9 +174,13 @@ class PdfFontFallback {
     };
   }
 
+  /// [prepare] רץ אחרי ההרשמה: ה-replay של pdfrx שומר רק שני אירועים, ואירועי
+  /// ההכנה דוחקים ממנו את גופני הפתיחה (#7670).
   static Future<void> _collectMissingFonts(
     PdfDocument document,
     Map<_FontQueryKey, PdfFontQuery> missing,
+    Future<void> Function(PdfDocument document)? prepare,
+    void Function()? onProgress,
   ) async {
     final subscription = document.events.listen((event) {
       if (event is PdfDocumentMissingFontsEvent) {
@@ -192,10 +197,16 @@ class PdfFontFallback {
       }
     });
     try {
+      await prepare?.call(document);
       // גופן חסר מחייב פתיחה מחדש; אוספים גם גופנים מהעמודים הנסתרים לפני ההצגה.
       await Future<void>.delayed(Duration.zero);
       if (missing.isNotEmpty && document.pages.any((page) => !page.isLoaded)) {
-        await document.loadPagesProgressively();
+        await document.loadPagesProgressively(
+          onPageLoadProgress: (_, _, _) {
+            onProgress?.call();
+            return true;
+          },
+        );
         await Future<void>.delayed(Duration.zero);
       }
     } catch (_) {

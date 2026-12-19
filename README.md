@@ -163,6 +163,14 @@
 ([⇧](#readme-top))
 
 
+### חתימה ואימות של גרסאות רשמיות
+
+גרסאות רשמיות נבנות מ־`dev` ב־GitHub Actions. בגרסאות חתומות, עקבו אחר `VERIFY.md` המצורף לגרסה לאימות חתימות מערכת ההפעלה, חתימות OpenPGP על רשימת הגיבובים והמניפסטים ו־GitHub Artifact Attestations. השוו את טביעת מפתח ההפצה ל[מאגר המפתחות הציבוריים](tool/signing/keys/keyring.json) ול[אתר אוצריא](https://otzaria.org/security). חתימות עצמאיות של Windows ו־macOS עשויות עדיין להציג אזהרות SmartScreen ו־Gatekeeper.
+
+מפתחות פרטיים נשמרים מחוץ למאגר, ליומנים ולתוצרי הבנייה. סביבת החתימה המוגנת משמשת להפצה הרשמית בלבד. גרסאות חדשות של Android ממשיכות להשתמש במפתח החתימה הקיים.
+
+למתחזקים זמינים [הסבר על שער האימות והביקורת האופליין](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/docs/security/release-verification.md#שער-האימות-לפני-פרסום-release-gate), [הוראות ניהול מפתחות](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/docs/security/key-management.md) ו[נוהל תגובה לפגיעה במפתח](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/docs/security/incident-response.md) מהגרסה שקדמה לניקוי התיעוד. לדיווח על בעיית אבטחה פנו ל־[otzaria.1@gmail.com](mailto:otzaria.1@gmail.com).
+
 <!-- ROADMAP -->
 ## מפת דרכים
 
@@ -227,6 +235,10 @@ flutter run --flavor direct --dart-define-from-file=dart_defines.local.json
 מסלול Google Play נבנה עם `flutter build appbundle --release --flavor play`.
 
 ([⇧](#readme-top))
+
+### כלי תחזוקת מילונים
+
+גרסאות התיעוד שקדמו לניקוי כוללות את סדר ההרצה, מקורות הנתונים והנחיות הייחוס של [צינור המילון הארמי־עברי](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/tool/aramaic_dictionary_pipeline/README.md), את [פורמט תור הבקרה](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/tool/aramaic_dictionary_pipeline/review/AGENT_BRIEF.md) ואת [הוראות הבדיקה והאיסוף של ראשי תיבות](https://github.com/Otzaria/otzaria/blob/9a7affb4cf8998ea320ea6a3d5768e3d97de3953/tool/acronyms_pipeline/README.md).
 
 ### פתרון בעיות בבנייה (Build)
 

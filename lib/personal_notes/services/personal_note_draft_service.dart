@@ -77,6 +77,8 @@ class PersonalNoteDraftService {
   // גרסה לתחרות בין פעולות אסינכרוניות באותו תהליך; אינה חלק מהקובץ.
   // מופעי שירות שונים חולקים מפתחות טיוטה, ולכן חולקים גם את הגרסאות.
   static final _versions = <String, Object>{};
+  static final _pendingMigrations = <String, PersonalNoteDraft>{};
+  static final _migrationPointWrites = <String, Set<Future<void>>>{};
   static const _anyVersion = Object();
 
   Object? draftVersion({
@@ -141,7 +143,22 @@ class PersonalNoteDraftService {
     int? lineNumber,
     String? noteId,
     PdfNoteAnchor? pdfAnchor,
-  }) async {
+  }) async => readDraft(
+    bookId: bookId,
+    categoryId: categoryId,
+    lineNumber: lineNumber,
+    noteId: noteId,
+    pdfAnchor: pdfAnchor,
+  );
+
+  /// כמו [loadDraft], בלי המתנה — לעורך שנבנה מחדש באמצע עריכה.
+  PersonalNoteDraft? readDraft({
+    required String bookId,
+    int? categoryId,
+    int? lineNumber,
+    String? noteId,
+    PdfNoteAnchor? pdfAnchor,
+  }) {
     final key = _key(
       bookId,
       categoryId: categoryId,
@@ -149,16 +166,18 @@ class PersonalNoteDraftService {
       noteId: noteId,
       pdfAnchor: pdfAnchor,
     );
-    final draft = _readDraft(key);
-    if (noteId != null) return draft;
-    if (draft != null && draft.pdfAnchor == pdfAnchor) return draft;
-    if (pdfAnchor == null) return null;
-
-    // טיוטה שנשמרה במפתח הישן של מספר השורה שייכת רק לנקודה שלה.
-    final legacyDraft = _readDraft(
-      _key(bookId, categoryId: categoryId, lineNumber: lineNumber),
-    );
-    return legacyDraft?.pdfAnchor == pdfAnchor ? legacyDraft : null;
+    var draft = _pendingMigrations[key] ?? _readDraft(key);
+    if (noteId == null && draft?.pdfAnchor != pdfAnchor) {
+      if (pdfAnchor == null) return null;
+      // טיוטה שנשמרה במפתח הישן של מספר השורה שייכת רק לנקודה שלה.
+      draft = _readDraft(
+        _key(bookId, categoryId: categoryId, lineNumber: lineNumber),
+      );
+      if (draft?.pdfAnchor != pdfAnchor) return null;
+    }
+    // גם טיוטה מהפעלה קודמת צריכה אסימון שעורך אחר יוכל לבטל.
+    if (draft != null) _versions.putIfAbsent(key, Object.new);
+    return draft;
   }
 
   Future<void> saveDraft({
@@ -176,6 +195,7 @@ class PersonalNoteDraftService {
       pdfAnchor: draft.pdfAnchor,
     );
     final version = _versions[key] = Object();
+    _pendingMigrations.remove(key);
     final normalizedDraft = PersonalNoteDraft(
       content: draft.content,
       contentPlain: draft.contentPlain,
@@ -209,16 +229,31 @@ class PersonalNoteDraftService {
           lineNumber: lineNumber,
           pdfAnchor: legacyDraft!.pdfAnchor,
         );
-        if (_readDraft(pointKey) == null) {
-          await Settings.setValue<String>(
-            pointKey,
-            jsonEncode(legacyDraft.toJson()),
-          );
+        if (pointKey != key) {
+          // העורך המחליף קורא את העריכה בזמן ששימור הנקודה הישנה ממתין.
+          _pendingMigrations[key] = normalizedDraft;
         }
-        if (identical(_versions[legacyKey], legacyVersion) &&
-            Settings.getValue<String>(legacyKey) == legacyRaw) {
-          await Settings.setValue<String?>(legacyKey, null);
+        try {
+          final pendingPointWrites = _migrationPointWrites[pointKey];
+          if (pointKey != key && pendingPointWrites != null) {
+            // עותק שכבר נראה במטמון של Hive עשוי עדיין להיכשל בדיסק.
+            await Future.wait(pendingPointWrites);
+          } else if (pointKey == key || _readDraft(pointKey) == null) {
+            await _writeMigrationPoint(
+              pointKey,
+              pointKey == key ? normalizedDraft : legacyDraft,
+            );
+          }
+          if (identical(_versions[legacyKey], legacyVersion) &&
+              Settings.getValue<String>(legacyKey) == legacyRaw) {
+            await Settings.setValue<String?>(legacyKey, null);
+          }
+        } finally {
+          if (identical(_pendingMigrations[key], normalizedDraft)) {
+            _pendingMigrations.remove(key);
+          }
         }
+        if (pointKey == key) return;
       }
     }
     // העברה ממפתח PDF ישן עשויה להמתין. כתיבה/ניקוי חדשים גוברים עליה.
@@ -227,6 +262,17 @@ class PersonalNoteDraftService {
         key,
         jsonEncode(normalizedDraft.toJson()),
       );
+    }
+  }
+
+  Future<void> _writeMigrationPoint(String key, PersonalNoteDraft draft) async {
+    final write = Settings.setValue<String>(key, jsonEncode(draft.toJson()));
+    final writes = _migrationPointWrites.putIfAbsent(key, () => {})..add(write);
+    try {
+      await write;
+    } finally {
+      writes.remove(write);
+      if (writes.isEmpty) _migrationPointWrites.remove(key);
     }
   }
 
@@ -251,6 +297,7 @@ class PersonalNoteDraftService {
     }
     final version = _versions[key];
     final clearingVersion = _versions[key] = Object();
+    _pendingMigrations.remove(key);
     if (noteId == null &&
         pdfAnchor == null &&
         _readDraft(key)?.pdfAnchor != null) {
@@ -295,18 +342,16 @@ class PersonalNoteDraftService {
     final prefix = _bookPrefix(bookId, categoryId: categoryId);
     if (!Hive.isBoxOpen(HiveCache.keyName)) return null;
     final box = Hive.box<dynamic>(HiveCache.keyName);
-    final matchingKeys =
-        box.keys
-            .map((k) => k.toString())
-            .where((key) => key.startsWith(prefix))
-            .toList()
-          ..sort();
+    final matchingKeys = {
+      ...box.keys.map((k) => k.toString()),
+      ..._pendingMigrations.keys,
+    }.where((key) => key.startsWith(prefix)).toList()..sort();
 
     PersonalNoteDraft? latestDraft;
     for (final key in matchingKeys) {
       if (key.contains(':note:')) continue;
 
-      final draft = _readDraft(key);
+      final draft = _pendingMigrations[key] ?? _readDraft(key);
       if (draft == null || draft.lineNumber == null) continue;
       final anchor = draft.pdfAnchor;
       if (anchor != null) {

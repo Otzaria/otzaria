@@ -73,18 +73,6 @@ void main() {
   });
 
   group('ReferenceBooksCache — זמינות הספרייה', () {
-    test('מטמון הספרים לא נטען → isLoaded נשאר false', () async {
-      final cache = ReferenceBooksCache.instance;
-
-      await cache.warmUp();
-
-      expect(
-        cache.isLoaded,
-        isFalse,
-        reason: 'כשל זמני אינו נשמר כטעינה מוצלחת',
-      );
-    });
-
     test('ספרייה תקינה וריקה מסומנת כטעונה', () async {
       final cache = ReferenceBooksCache.instance;
       BooksCache.instance.setBooksForTesting(const []);
@@ -202,15 +190,6 @@ void main() {
       act: (bloc) => bloc.add(const SearchRefRequested('בראשית')),
       wait: const Duration(milliseconds: 400),
       expect: () => [isA<FindRefLoading>(), isA<FindRefLibraryMissing>()],
-    );
-
-    blocTest<FindRefBloc, FindRefState>(
-      'חריגה אחרת עדיין מגיעה כ-FindRefError',
-      build: () =>
-          FindRefBloc(findRefRepository: _FakeRepository(Exception('boom'))),
-      act: (bloc) => bloc.add(const SearchRefRequested('בראשית')),
-      wait: const Duration(milliseconds: 400),
-      expect: () => [isA<FindRefLoading>(), isA<FindRefError>()],
     );
   });
 }

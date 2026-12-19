@@ -880,7 +880,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
       }
       book ??= TextBook(
         title: ref.title,
-        id: ref.bookId > 0 && !ref.source.isOfficial ? ref.bookId : null,
+        id: ref.bookId > 0 ? ref.bookId : null,
         source: ref.source,
       );
     }
@@ -1062,7 +1062,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     );
   }
 
-  /// בודק אם מחרוזת היא קישור נתמך וניתן לפענוח (otzaria://, zayit://,
+  /// בודק אם מחרוזת היא קישור נתמך וניתן לפענוח (otzaria://,
   /// kitveihakodeshapp://).
   static bool _isDeepLinkText(String text) =>
       ExternalUriRouter.isDeepLinkText(text);
@@ -2075,7 +2075,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     final maxHeight = screenSize.height - media.viewInsets.vertical - 24;
     final dialogHeight = math.min(
       maxHeight,
-      (screenSize.height * 0.7).clamp(440.0, 560.0),
+      (screenSize.height * 0.78).clamp(440.0, 640.0),
     );
 
     final isCompact = WindowClass.of(context).isCompact;

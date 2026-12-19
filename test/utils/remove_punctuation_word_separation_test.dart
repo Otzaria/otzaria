@@ -144,7 +144,7 @@ void main() {
       expect(line.substring(anchor!.start, anchor.end), line);
       expect(
         sliceHtmlBySelection(html: '<b>$line</b>', selectedText: shown),
-        isNotNull,
+        '<b>בידיו פטור ואילו</b>',
       );
     });
 
@@ -253,7 +253,13 @@ void main() {
       }
     });
 
-    for (final text in ['אב",גד', 'אב״,גד', 'אב",ג', 'אב"-גד', 'א,"ב']) {
+    for (final (text, slicedText) in [
+      ('אב",גד', 'אב גד'),
+      ('אב״,גד', 'אב גד'),
+      ('אב",ג', 'אב"ג'),
+      ('אב"-גד', 'אב גד'),
+      ('א,"ב', 'א"ב'),
+    ]) {
       test('ההקרנה מסכימה עם החלטת התצוגה על מירכאות: $text', () {
         final shown = removePunctuation(text);
         expect(projectLine(text).normalized, projectLine(shown).normalized);
@@ -265,7 +271,7 @@ void main() {
         expect(anchor, isNotNull);
         expect(
           sliceHtmlBySelection(html: '<b>$text</b>', selectedText: shown),
-          isNotNull,
+          '<b>$slicedText</b>',
         );
       });
     }
@@ -309,17 +315,24 @@ void main() {
   });
 
   test('מירכאות במקור HTML מוכרעות לפני הסרת גבולות התגים', () {
-    for (final html in [
-      '<b>אב",ג</b>ד',
-      '<b><i>אב",ג</i></b>ד',
-      '<b title="אב">אב",ג</b>ד',
+    for (final (html, expectedShown, expectedRaw) in [
+      ('<b>אב",ג</b>ד', '<b>אב"ג</b>ד', '<b>אב",ג</b>ד'),
+      ('<b><i>אב",ג</i></b>ד', '<b><i>אב"ג</i></b>ד', '<b><i>אב",ג</i></b>ד'),
+      (
+        '<b title="אב">אב",ג</b>ד',
+        '<b title="אב">אב"ג</b>ד',
+        '<b title="אב">אב",ג</b>ד',
+      ),
     ]) {
       final shown = removeHtmlTags(removePunctuation(html));
       expect(shown, 'אב"גד');
-      expect(sliceHtmlBySelection(html: html, selectedText: shown), isNotNull);
+      expect(
+        sliceHtmlBySelection(html: html, selectedText: shown),
+        expectedShown,
+      );
       expect(
         sliceHtmlBySelection(html: html, selectedText: removeHtmlTags(html)),
-        isNotNull,
+        expectedRaw,
       );
     }
     for (final entity in ['&quot;', '&#34;', '&#x22;']) {
@@ -328,7 +341,7 @@ void main() {
       expect(shown, 'אב"גד');
       expect(
         sliceHtmlBySelection(html: html, selectedText: 'אב"גד'),
-        isNotNull,
+        '<b>אב"</b>גד',
       );
     }
   });

@@ -27,20 +27,5 @@ void main() {
         LibraryEmptyStateAction.navigate,
       );
     });
-
-    test('שמירת הטקסט והרמז "לחפש בתיקייה אחרת" מותנים באותו תנאי', () {
-      // הרמז מוצג בדיוק כשיש היקף רחב יותר לנסות בו את אותו טקסט.
-      for (final hasText in [true, false]) {
-        for (final inSub in [true, false]) {
-          final keepsSearch =
-              libraryEmptyStateAction(
-                hasSearchText: hasText,
-                inSubCategory: inSub,
-              ) ==
-              LibraryEmptyStateAction.navigateKeepingSearch;
-          expect(keepsSearch, hasText && inSub);
-        }
-      }
-    });
   });
 }

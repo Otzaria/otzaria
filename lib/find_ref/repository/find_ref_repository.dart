@@ -1075,9 +1075,16 @@ class FindRefRepository {
       final flat = await _getAltTocFlatCache();
       final matches = altTocFlatMatchChapter(queryTokens, (tokens) {
         final dafCitation = parseDafCitationFromDafToken(tokens);
+        final volumeDaf = parseVolumeDafCitation(tokens, dafCitation);
         final citesChapter = !identical(tokens, queryTokens);
         return altTocFlatMatchesAll((variants) {
           final hostTitleWords = <String, Set<String>>{};
+          final hostTitleTokens = <String, List<String>>{};
+          List<String> tokensOfTitle(String title) =>
+              hostTitleTokens.putIfAbsent(
+                title,
+                () => _tokenize(_normalizeForMatch(title)),
+              );
           return [
             for (final entry in flat)
               if ((!citesChapter || entry.chapter != null) &&
@@ -1089,16 +1096,20 @@ class FindRefRepository {
                         : entry.refTokens,
                     tokens,
                     dafCitation: dafCitation,
+                    volumeDaf: volumeDaf,
                     hostTitleWords: maxRefTokens != null
                         ? const {}
                         : hostTitleWords.putIfAbsent(
                             entry.bookTitle,
                             () => altTocHostTitleWords(
                               tokens,
-                              _tokenize(_normalizeForMatch(entry.bookTitle)),
+                              tokensOfTitle(entry.bookTitle),
                               variants: variants,
                             ),
                           ),
+                    hostTitleTokens: volumeDaf != null && maxRefTokens == null
+                        ? tokensOfTitle(entry.bookTitle)
+                        : const [],
                     variants: variants,
                   ))
                 entry,
@@ -2141,7 +2152,9 @@ class FindRefRepository {
       remainingByHit[hit] = _getRemainingTokens(
         queryTokens,
         hit.titleTokens,
-        stripLeadingTokensCount: hit.matchRank >= 3 ? phraseTokenCount : 0,
+        stripLeadingTokensCount: hit.matchRank >= 3
+            ? _aliasPhraseLength(hit, queryTokens, phraseTokenCount)
+            : 0,
         prefixMatchTokensCount: hit.matchRank >= 3 ? 0 : phraseTokenCount,
       );
     }
@@ -2273,6 +2286,30 @@ class FindRefRepository {
     return await _awaitCurrent(_enrichWithPaths(ranked));
   }
 
+  /// כינוי שמכיל את המילה שזוהתה ("חידושי רבי עקיבא איגר על השס" ל"עקיבא"):
+  /// המילים שממשיכות אותה בכינוי ("איגר") הן שם הספר ולא מיקום בתוכו.
+  static int _aliasPhraseLength(
+    ReferenceBookHit hit,
+    List<String> queryTokens,
+    int phraseTokenCount,
+  ) {
+    final term = hit.matchedTerm;
+    if (hit.matchRank != 5 || term == null) return phraseTokenCount;
+    final alias = bookNameMatchForm(term);
+    final title = bookNameMatchForm(hit.normalizedTitle);
+    // בכינוי כמו "טור יורה דעה" הזנב מציין חלק פנימי.
+    if (alias.startsWith('$title ')) return phraseTokenCount;
+    final words = ' $alias ';
+    var length = phraseTokenCount;
+    while (length < queryTokens.length &&
+        words.contains(
+          ' ${bookNameMatchForm(queryTokens.take(length + 1).join(' '))} ',
+        )) {
+      length++;
+    }
+    return length;
+  }
+
   /// תקרה על חיפושי ה-TOC היקרים (שאילתת DB / outline לכל ספר). ה-limit הגבוה
   /// מאפשר לטוקן ראשון רחב ("ראש") להתאים מאות ספרים; ה-suppress מסנן את רובם
   /// בחינם, אך כשאין טוקן-ספר הבא (אין suppress) התקרה מונעת הצפת שאילתות.
@@ -2381,7 +2418,8 @@ class FindRefRepository {
 
   static const _tocVolumesPerWork = 10;
 
-  /// חיבור שתופס מעל עשר משבצות מפנה אחת לחיבור שטרם נבדק באיכות התאמה דומה.
+  /// חיבור שתופס מעל עשר משבצות מפנה מקום לחיבור שטרם נבדק באיכות התאמה
+  /// דומה. כיסוי של שתי מילים ומעלה מאפשר לפנות עוד משבצות, עד שנשארות עשר.
   static Set<int> _giveOtherWorksTocSlots(
     List<ReferenceBookHit> hits,
     Map<ReferenceBookHit, int> coverage,
@@ -2409,40 +2447,48 @@ class FindRefRepository {
           when volumes[work]!.length > _tocVolumesPerWork &&
               (coverage[hit]! >= 2 ||
                   hit.namesBookExactly ||
-                  bookNameMatchForm(normalizeForFindRefMatch(title)) ==
-                      normalizedFirst)) {
+                  bookNameMatchForm(
+                    normalizeForFindRefMatch(title),
+                  ).split(' ').contains(normalizedFirst))) {
         donors.add(slot);
       }
     }
     if (donors.isEmpty) return const {};
 
     final promoted = <int>{};
-    final donatingWorks = {for (final slot in donors) works[slot]};
+    final donatedWorks = <Object>{};
     for (final i in waiting) {
       final hit = hits[i];
       if (hit.bookId <= 0 || hit.fileType == 'pdf') continue;
       final work = workOf(hit);
       if (volumes.containsKey(work)) continue;
 
+      final hitCoverage = coverage[hit]!;
       int? replacement;
       var largest = _tocVolumesPerWork;
       for (final slot in donors) {
         final donor = works[slot];
+        if (hitCoverage < 2 && donatedWorks.contains(donor)) continue;
         final current = hits[selected[slot]];
-        if (donatingWorks.contains(donor) &&
-            volumes[donor]!.length > largest &&
-            coverage[current] == coverage[hit] &&
-            current.rankOrder >= hit.rankOrder) {
+        final comparableAlias =
+            hitCoverage >= 2 &&
+            current.matchRank == 2 &&
+            !current.namesBookExactly &&
+            hit.matchRank == 5;
+        if (volumes[donor]!.length > largest &&
+            coverage[current] == hitCoverage &&
+            (current.rankOrder >= hit.rankOrder || comparableAlias)) {
           replacement = slot;
           largest = volumes[donor]!.length;
         }
       }
       if (replacement == null) continue;
-      donatingWorks.remove(works[replacement]);
+      donors.remove(replacement);
+      donatedWorks.add(works[replacement]);
+      volumes[works[replacement]]!.remove(hits[selected[replacement]].bookId);
       selected[replacement] = i;
       promoted.add(i);
       volumes[work] = {hit.bookId};
-      if (donatingWorks.isEmpty) break;
     }
     return promoted;
   }
@@ -2600,6 +2646,7 @@ class FindRefRepository {
     bool matchesAll(List<String> query, List<String> refTokens) => query.every(
       (token) =>
           hebrewTokenAlternatives(token).any(refTokens.contains) ||
+          matchesOtherVolumeWord(token, refTokens) ||
           (!hasLiteralTocMatch && matchesOtherStructureWord(token, refTokens)),
     );
     for (final entry in toc.altToc) {
@@ -4419,6 +4466,7 @@ class FindRefRepository {
           ({bool exactMatch, bool startsWithMatch, List<bool> titleWordMatches})
         >{};
     final hostTitleWords = <String, Set<String>>{};
+    final wholeTitleWords = <String, int>{};
     final decorated = List<FindRefRankKey<DbReferenceResult>>.generate(
       results.length,
       (i) {
@@ -4496,6 +4544,10 @@ class FindRefRepository {
                 () => _spellsQuotedWords(r, quotedWords),
               ),
           titleWordMatches: title.match.titleWordMatches,
+          wholeTitleWords: wholeTitleWords.putIfAbsent(
+            r.title,
+            () => query.wholeTitleWords(title.normTitle),
+          ),
           citationMatch:
               isMishnahSourceLine ||
               findRefCitationMatch(query.isDafCitation, r.reference),
@@ -4786,7 +4838,7 @@ class _BookSearch {
     this.index,
     this.source = BookSource.official,
     this.extraHits,
-  }) : maxPhraseTokens = queryTokens.length >= 4 ? 4 : queryTokens.length,
+  }) : maxPhraseTokens = _phraseTokenCap(queryTokens),
        // גבוה בכוונה: ה-hits מסוננים אחרי החיפוש לפי שאר הטוקנים, וחיתוך מוקדם
        // זרק ספרים רלוונטיים. מילה אחת: 200, אחרת "מא" לא מחזיר את יומא (#839).
        bookSearchLimit = queryTokens.length >= 2 ? 1000 : 200;
@@ -4804,9 +4856,23 @@ class _BookSearch {
   )?
   extraHits;
 
-  /// הצירוף הארוך ביותר (עד 4 טוקנים) שנבדק כשם ספר — כך "שוע אוח" מזוהה,
-  /// וגם כינוי בן ארבע מילים ("חידושי רמב"ן על ב"מ").
+  /// הצירוף הארוך ביותר שנבדק כשם ספר: עד 4 מילים בשם ועד 6 כולל מילות קישור.
   final int maxPhraseTokens;
+
+  /// "על" ו"מסכת" שבין מילים מושמטות בהתאמת הכינוי ([bookNameAcronymForm],
+  /// [bookNameTractateAcronymForm]), ולכן אינן נספרות במכסה: "תלמוד בבלי מסכת
+  /// בבא קמא" הוא הכינוי "תלמוד בבלי בבא קמא" (#7561).
+  static int _phraseTokenCap(List<String> tokens) {
+    final limit = min(tokens.length, 6);
+    var words = 0;
+    for (var i = 0; i < limit; i++) {
+      final connector =
+          i > 0 && (tokens[i] == 'על' || isTractateWord(tokens[i]));
+      if (!connector && ++words > 4) return i;
+    }
+    return limit;
+  }
+
   final int bookSearchLimit;
 
   ReferenceBookSearchBatch? _batch;

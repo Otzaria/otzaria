@@ -109,6 +109,45 @@ void main() {
       expect(db.select('SELECT * FROM plugin_kv_store'), hasLength(1));
     });
 
+    test('הענקה מהדיאלוג אפשרית רק בהתקנה הנוכחית וטרם החלטה', () {
+      const permission = pluginClipboardReadPermission;
+      final plugin = _plugin(version: '1.0.0', permissions: [permission]);
+      bool grant(InstalledPlugin source) =>
+          PluginSystemDatabase.applyPromptedPermissionGrant(
+            db,
+            source,
+            permission,
+          );
+
+      expect(grant(plugin), isFalse);
+      PluginSystemDatabase.applyPluginInstall(db, plugin, {permission: false});
+      expect(grant(plugin), isTrue);
+      PluginSystemDatabase.applyPermission(
+        db,
+        plugin.pluginId,
+        permission,
+        false,
+      );
+      expect(grant(plugin), isFalse);
+      expect(_grants(db), {permission: false});
+
+      db.execute('DELETE FROM plugin_installation');
+      db.execute('DELETE FROM plugin_permission_grant');
+      expect(grant(plugin), isFalse);
+      expect(_grants(db), isEmpty);
+
+      final reopened = plugin.copyWith(
+        installedAt: plugin.installedAt.add(const Duration(seconds: 1)),
+      );
+      PluginSystemDatabase.applyPluginInstall(db, reopened, {
+        permission: false,
+      });
+      expect(grant(plugin), isFalse);
+      expect(_grants(db), isEmpty);
+      expect(grant(reopened), isTrue);
+      expect(_grants(db), {permission: true});
+    });
+
     test('שדרוג מותנה של רשומה ללא שינוי שומר הרשאות', () {
       final previous = _plugin(version: '1.0.0', permissions: ['reader.open']);
       PluginSystemDatabase.applyPluginInstall(db, previous, {
@@ -454,6 +493,51 @@ void main() {
       );
     });
 
+    test('כשל בשמירת מצב הפלוס מחזיר גם את הבעלות', () async {
+      PluginSystemDatabase.applyPluginInstall(
+        db,
+        _plugin(
+          version: '1.0.0',
+          permissions: const ['navigation.write'],
+        ).copyWith(pluginId: 'a'),
+        const {'navigation.write': true},
+      );
+      db.execute('''
+        CREATE TABLE plugin_kv_store (
+          plugin_id TEXT, namespace TEXT, key TEXT, value_json TEXT,
+          updated_at TEXT, PRIMARY KEY (plugin_id, namespace, key)
+        )
+      ''');
+      db.execute('''
+        CREATE TRIGGER reject_new_tab_preference BEFORE INSERT ON plugin_kv_store
+        BEGIN SELECT RAISE(ABORT, 'תקלת כתיבה'); END
+      ''');
+      final repo = _SqlRepository(db);
+      final registry = PluginNewTabPageRegistry.forTesting(repo);
+      addTearDown(registry.dispose);
+      final service = PluginNewTabPageService(registry: registry);
+      await expectLater(
+        service.request('a', repo, newTab: true, onConflict: (_) {}),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(await repo.getNewTabPageOwner(), isNull);
+      expect(registry.activePluginId, isNull);
+
+      db.execute('DROP TRIGGER reject_new_tab_preference');
+      expect(
+        await service.request('a', repo, newTab: true, onConflict: (_) {}),
+        isTrue,
+      );
+      expect(await service.request('a', repo, onConflict: (_) {}), isTrue);
+      expect(registry.activePluginId, 'a');
+      expect(
+        db
+            .select('SELECT value_json FROM plugin_kv_store')
+            .single['value_json'],
+        'true',
+      );
+    });
+
     test('שחזור גיבוי אינו מחליף בעלים שנבחר מאז', () {
       for (final id in ['a', 'b']) {
         PluginSystemDatabase.applyPluginInstall(
@@ -612,6 +696,51 @@ void main() {
       });
     });
 
+    group('הרשאת פעולה שכבויה בברירת המחדל (issue #6988)', () {
+      const clipboard = 'clipboard.read';
+
+      test('כבויה בלי שהוחלט עליה — אין רשומה, כלומר "טרם הוחלט"', () {
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(
+            version: '1.0.0',
+            permissions: const [clipboard, 'reader.open'],
+          ),
+          const {clipboard: false, 'reader.open': true},
+        );
+        expect(_grants(db), {'reader.open': true});
+      });
+
+      test('אושרה בהתקנה — נשמרת', () {
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '1.0.0', permissions: const [clipboard]),
+          const {clipboard: true},
+        );
+        expect(_grants(db), {clipboard: true});
+      });
+
+      test('המשתמש כיבה בידיים — הסירוב נשמר גם אחרי עדכון', () {
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '1.0.0', permissions: const [clipboard]),
+          const {clipboard: true},
+        );
+        PluginSystemDatabase.applyPermission(
+          db,
+          'test.atomic.install',
+          clipboard,
+          false,
+        );
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '2.0.0', permissions: const [clipboard]),
+          const {clipboard: false},
+        );
+        expect(_grants(db), {clipboard: false});
+      });
+    });
+
     test('כשל בכתיבת הרשאה מחזיר גם את התוסף וגם את ההרשאות', () {
       PluginSystemDatabase.applyPluginInstall(
         db,
@@ -723,12 +852,14 @@ class _SqlRepository extends Fake implements PluginRegistryRepository {
     required bool allowPreviouslyDenied,
     required String? expectedOwner,
     required void Function() onGranted,
+    bool? newTab,
   }) async {
     final granted = PluginSystemDatabase.applyNewTabPageGrant(
       db,
       id,
       allowPreviouslyDenied: allowPreviouslyDenied,
       expectedOwner: expectedOwner,
+      newTab: newTab,
     );
     if (granted) onGranted();
     return granted;

@@ -186,7 +186,7 @@ void main() {
                       context,
                       dialogBuilder: (_, build) => (context) {
                         final dialog = build(context) as AppReportDialog;
-                        snapshot = dialog.readingSync;
+                        snapshot = dialog.bloc.collector.readingSync;
                         return const SizedBox();
                       },
                     );
@@ -319,7 +319,12 @@ void main() {
     await send(tester);
 
     expect(service.sent, isEmpty);
-    expect(find.text(ReportMessages.appReportEmailRequired), findsOneWidget);
+    expect(
+      find.text(
+        UiSnack.normalizeFinalPeriod(ReportMessages.appReportEmailRequired),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(AppReportDialog), findsOneWidget);
   });
 

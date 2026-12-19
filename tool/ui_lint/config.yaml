@@ -20,6 +20,7 @@ max_allows:
   UIL-030: 2
   UIL-031: 2
   UIL-040: 1
+  UIL-041: 1
 
 # כל החרגת נתיב חייבת להשתיק לפחות ממצא אחד (ui_lint_test, "החרגה שלא משתיקה
 # כלום"). היוצאים מן הכלל: lib/theme/** ב־UIL-021/023/029, מדיניות "שכבת
@@ -227,3 +228,9 @@ rules:
         reason: תוכן הספר, בכיוון התוכן ולא בכיוון הכרום
       - path: lib/plugins/view/plugin_correction_paragraph.dart
         reason: פסקת תיקון קוראים, תוכן הספר
+
+  UIL-041:
+    strict: true
+    exclude:
+      - path: lib/theme/**
+        reason: שכבת ערכת הנושא בונה את ערכות הנושא של הרכיבים

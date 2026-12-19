@@ -18,6 +18,10 @@ import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/feedback/app_scrollbar.dart';
 
+/// כרטיס נתוני החיפוש החכם מוצג רק בפלטפורמה שיש בה חיפוש כזה.
+bool semanticDataCardShown(BuildContext _) =>
+    isSemanticSearchPlatformSupported();
+
 /// כרטיס נתוני החיפוש הסמנטי: מצב ההורדה, בחירת המודל ומחיקת הנתונים.
 /// מוסתר כשהפלטפורמה או המנוע אינם תומכים בחיפוש סמנטי.
 class SemanticDataPanel extends StatelessWidget {
@@ -29,7 +33,7 @@ class SemanticDataPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!(platformSupported ?? isSemanticSearchPlatformSupported())) {
+    if (!(platformSupported ?? semanticDataCardShown(context))) {
       return const SizedBox.shrink();
     }
     return BlocProvider(

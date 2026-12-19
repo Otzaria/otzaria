@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import os
 import re
 import subprocess
 import sys
@@ -116,7 +117,11 @@ def scan(root: Path, names: list[str]) -> list[str]:
                 continue
             else:
                 with path.open("rb") as handle:
-                    data = handle.read(MAX_SCAN_BYTES + 1)
+                    # read(n) allocates n bytes up front, even for a small file.
+                    read_size = min(os.fstat(handle.fileno()).st_size, MAX_SCAN_BYTES) + 1
+                    data = handle.read(read_size)
+                    if len(data) == read_size and read_size <= MAX_SCAN_BYTES:
+                        data += handle.read(MAX_SCAN_BYTES + 1 - read_size)
         except OSError:
             continue
         if len(data) > MAX_SCAN_BYTES:

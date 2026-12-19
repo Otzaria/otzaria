@@ -58,7 +58,12 @@ void main() {
     test('במצב מקוון מחזיר את הרשימה ללא שינוי', () {
       final plugins = [
         _pluginFor(id: 'a', name: 'A'),
-        _pluginFor(id: 'b', name: 'B', networkEnabled: true),
+        _pluginFor(
+          id: 'b',
+          name: 'B',
+          networkEnabled: true,
+          networkAccessGranted: true,
+        ),
       ];
       expect(plugins.filterForOfflineMode(false), equals(plugins));
     });

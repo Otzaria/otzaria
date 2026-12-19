@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
@@ -86,6 +87,19 @@ class ApplyDisplayPatch extends TextBookEvent {
   List<Object?> get props => [target, patch, persistToBook];
 }
 
+/// ציוני המפרשים השמורים לספר, כשהקריאה שלהם הסתיימה אחרי הטעינה (#7663).
+/// [generation] — תוקף הקריאה מול טעינה חוזרת או איפוס.
+class ApplySavedAnchorMarkers extends TextBookEvent {
+  final TextBook book;
+  final TextDisplayLayer layer;
+  final int generation;
+
+  const ApplySavedAnchorMarkers(this.book, this.layer, this.generation);
+
+  @override
+  List<Object?> get props => [book, layer, generation];
+}
+
 /// מנקה את כל העקיפות הזמניות של הכרטיסייה (גוף ומפרשים, כל התצוגות),
 /// וכשההתאמות פר-ספר פעילות — גם את טלאי התצוגה של הספר.
 class ClearDisplayOverrides extends TextBookEvent {
@@ -158,10 +172,13 @@ class TogglePageShapeView extends TextBookEvent {
 class ToggleFixedPageView extends TextBookEvent {
   final bool show;
 
-  const ToggleFixedPageView(this.show);
+  /// false: מעבר בלי לשמור העדפה, למשל כשנתוני צורת הדף חסרים זמנית.
+  final bool remember;
+
+  const ToggleFixedPageView(this.show, {this.remember = true});
 
   @override
-  List<Object?> get props => [show];
+  List<Object?> get props => [show, remember];
 }
 
 /// חזרה זמנית לקורא הטקסט בעקבות כשל אימות של צורת הדף.

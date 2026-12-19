@@ -23,6 +23,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:otzaria/utils/file/hebrew_dated_file_name.dart';
 
 /// דיווחים על התוכנה בחלון ניהול הדיווחים: פתיחת הטופס, מצב הדיווח אחרי
 /// קריסה, וניהול התור וההיסטוריה — באותו מבנה כמו דיווחי הטעויות והתוספים.
@@ -227,25 +228,33 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
 
   Widget _buildSentTile(BuildContext context, AppReport report) {
     final issueUrl = report.issueUrl;
+    final noIssue = issueUrl == null || issueUrl.isEmpty;
+    final summary = report.isCarriedByOfflineUpdate
+        ? [
+            ?carriedReportStatus(
+              context,
+              carried: true,
+              carriedAt: report.carriedAt,
+            ),
+            _summaryLine(context, report, withDate: false),
+          ].join(' · ')
+        : _summaryLine(context, report);
     return buildSentReportTile(
       context,
       icon: report.isCarriedByOfflineUpdate
           ? carriedReportIcon
           : FluentIcons.checkmark_24_regular,
       title: report.title,
-      subtitle: report.isCarriedByOfflineUpdate
-          ? [
-              ?carriedReportStatus(
-                context,
-                carried: true,
-                carriedAt: report.carriedAt,
-              ),
-              _summaryLine(context, report, withDate: false),
-            ].join(' · ')
-          : _summaryLine(context, report),
+      // השרת שומר דיווח ידני לבדיקה ופותח את ה-issue רק אחריה, ולכן אין עדיין
+      // קישור לכפתור.
+      subtitle: [
+        summary,
+        if (noIssue && report.issuePending)
+          context.settingsText('הדיווח בבדיקה. ה-issue ייפתח אחרי הבדיקה.'),
+      ].join('\n'),
       onView: () => _showDetails(report, sent: true),
       onDelete: () => _deleteSent(report),
-      extraAction: issueUrl == null || issueUrl.isEmpty
+      extraAction: noIssue
           ? null
           : ActionButton.neutral(
               key: ValueKey('app-report-open-issue-${report.reportId}'),
@@ -483,9 +492,13 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
       final path = await saveFileWithExtension(
         context: context,
         dialogTitle: context.settingsText('בחר מיקום לשמירת היסטוריית דיווחים'),
-        fileName: includeText
-            ? 'otzaria-sent-reports-full.json'
-            : 'otzaria-sent-reports.json',
+        fileName: hebrewDatedFileName(
+          context.settingsText(
+            includeText ? 'דיווחים שנשלחו כולל תוכן' : 'דיווחים שנשלחו',
+          ),
+          'json',
+          DateTime.now(),
+        ),
         initialDirectory: directory?.path,
         extension: 'json',
         bytes: Uint8List.fromList(utf8.encode(payload)),

@@ -186,7 +186,6 @@ class _PersonalNotesResultsSectionState
         }
       });
     }
-    final settings = context.read<SettingsBloc>();
     try {
       if (verify != null) {
         await _search.checkRevision(verify, cancellation: token);
@@ -218,8 +217,7 @@ class _PersonalNotesResultsSectionState
         cancellation: token,
       );
       if (!_current(generation, token)) return;
-      if (page.totalWithoutBookFilter case final total?
-          when settings.state.showPersonalNotesInSearch) {
+      if (page.totalWithoutBookFilter case final total?) {
         widget.onCountChanged?.call((snapshot: snapshot, total: total));
       }
       setState(() {

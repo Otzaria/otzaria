@@ -142,7 +142,7 @@ void main() {
   ) async {
     final region = await pumpList(tester);
     tester
-        .state<SelectableRegionState>(find.byType(SelectableRegion))
+        .state<SelectableRegionState>(find.bySubtype<SelectableRegion>())
         .selectAll();
     await tester.pump();
 

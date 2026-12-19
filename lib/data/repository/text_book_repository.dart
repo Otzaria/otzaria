@@ -322,6 +322,10 @@ class TextBookRepository {
     return provider is DatabaseLibraryProvider ? provider : null;
   }
 
+  /// מזהה מהספרייה הרשמית בלבד; מזהי ספרים אישיים/מצורפים אינם מזהי מסד זה.
+  int? _officialLinksBookId(TextBook book) =>
+      book.isOfficialLibraryBook && (book.id ?? 0) > 0 ? book.id : null;
+
   /// הקישורים שספרים אחרים שומרים אל השורות [startIndex]..[endIndex] (0-based)
   /// של [book], כפי שנשמרו: סוג מקורי, בלי סינוני תצוגה. [Link.index1] היא
   /// השורה ב-[book], ו-[Link.path2]/[Link.index2] — הספר והשורה ששומרים את
@@ -352,6 +356,7 @@ class TextBookRepository {
       book.title,
       categoryId,
       fileType,
+      exactBookId: _officialLinksBookId(book),
       startLineIndex: startIndex,
       endLineIndex: endIndex,
       targetBookTitles: targetBookTitles,
@@ -395,6 +400,7 @@ class TextBookRepository {
     final title = book.title;
     final categoryId = book.categoryId;
     final fileType = book.fileType ?? 'txt';
+    final exactBookId = _officialLinksBookId(book);
 
     if (book.source.isAttached && categoryId == null) return const [];
     final provider = _rangeLinksProvider(book);
@@ -403,10 +409,34 @@ class TextBookRepository {
         title,
         categoryId,
         fileType,
+        exactBookId: exactBookId,
         startLineIndex: normalizedStart,
         endLineIndex: normalizedEnd,
         targetBookTitles: normalizedTargetBookTitles,
         source: book.source.isAttached ? book.source : BookSource.official,
+      );
+    }
+
+    // גם לפני טעינת מיפוי הספקים, לספר מסד רשמי עם מזהה יש כתובת מדויקת.
+    // אין ליפול לקישורים של ספר אחר באותה כותרת/קטגוריה.
+    final officialRepository = _sqliteProvider.repository;
+    if (exactBookId != null &&
+        officialRepository != null &&
+        (book.filePath?.isEmpty ?? true)) {
+      final exactCategory =
+          categoryId ??
+          (await officialRepository.getBook(exactBookId))?.categoryId;
+      if (exactCategory == null) {
+        throw StateError('Exact commentary source book is unavailable');
+      }
+      return DatabaseLibraryProvider.instance.getLinksForBookRange(
+        title,
+        exactCategory,
+        fileType,
+        exactBookId: exactBookId,
+        startLineIndex: normalizedStart,
+        endLineIndex: normalizedEnd,
+        targetBookTitles: normalizedTargetBookTitles,
       );
     }
 
@@ -444,6 +474,7 @@ class TextBookRepository {
         title,
         dbBook.categoryId,
         dbBook.fileType ?? fileType,
+        exactBookId: exactBookId,
         startLineIndex: normalizedStart,
         endLineIndex: normalizedEnd,
         targetBookTitles: normalizedTargetBookTitles,

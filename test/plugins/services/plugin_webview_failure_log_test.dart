@@ -1,13 +1,26 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview_windows/flutter_inappwebview_windows.dart'
     show WindowsWebViewHwndFallback;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_webview_failure_log.dart';
 import 'package:otzaria/plugins/services/webview2_creation_diagnostics.dart';
 import 'package:path/path.dart' as p;
+
+class _DiagnosticDirectory extends Fake implements Directory {
+  _DiagnosticDirectory(this._result);
+
+  final Future<bool> Function() _result;
+
+  @override
+  Future<bool> exists() => _result();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -56,6 +69,60 @@ void main() {
     final content = errorsFile().readAsStringSync();
     expect(content, contains('Plugin: my-plugin'));
     expect(content, isNot(contains('ExitCode')));
+  });
+
+  test('קובץ כניסה חסר נרשם עם פרטי ההתקנה (#7339)', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final installPath = p.join(tempDir.path, 'installed', 'x', '.release-ab12');
+    final plugin = InstalledPlugin(
+      pluginId: 'x',
+      name: 'X',
+      version: '1.2.3',
+      installPath: installPath,
+      entrypointPath: 'index.html',
+      linuxIsolatedStorage: true,
+      enabled: true,
+      pinned: false,
+      manifest: PluginManifest.fromJson(const {
+        'schemaVersion': 1,
+        'id': 'x',
+        'name': 'X',
+        'version': '1.2.3',
+        'entrypoint': 'index.html',
+        'minAppVersion': '0.0.0',
+        'sdkVersion': '1.0.0',
+      }),
+      installedAt: DateTime(2026),
+      updatedAt: DateTime(2026, 12, 14),
+    );
+
+    final entrypoint = p.join(installPath, 'index.html');
+    await logPluginEntrypointMissing(plugin, entrypoint);
+    for (final result in [
+      () async => throw const FileSystemException('volume unavailable'),
+      () => Completer<bool>().future,
+    ]) {
+      await IOOverrides.runZoned(
+        () => logPluginEntrypointMissing(plugin, entrypoint),
+        createDirectory: (_) => _DiagnosticDirectory(result),
+      );
+    }
+
+    await ErrorLogFile.flushPending(timeout: const Duration(seconds: 30));
+    final content = errorsFile().readAsStringSync();
+    expect(content, contains('Plugin entrypoint missing'));
+    expect(content, contains('Plugin: x'));
+    expect(content, contains('PluginVersion: 1.2.3'));
+    expect(content, contains('Source: packaged'));
+    expect(content, contains('StorageOrigin: otzaria-plugin-isolated://id-78'));
+    expect(content, contains('InstallPath: $installPath'));
+    expect(content, contains('ReleaseDir: .release-ab12'));
+    expect(content, contains('InstallDirExists: false'));
+    expect(
+      'InstallDirExists: unknown'.allMatches(content),
+      hasLength(2),
+    );
   });
 
   group('נסיגה למצב HWND', () {

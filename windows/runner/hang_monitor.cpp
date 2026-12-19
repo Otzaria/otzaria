@@ -100,6 +100,44 @@ std::string ThreadName(HANDLE thread) {
   return std::string(name, bytes);
 }
 
+// הפורק של inappwebview מייצא את קריאת ה-Dart שה-thread הראשי מבצע בו כעת;
+// בפורק בלי הייצוא השורה פשוט חסרה.
+using WebViewCallReader = bool (*)(char*, size_t, unsigned long long*);
+WebViewCallReader g_webview_call_reader = nullptr;
+
+void LoadWebViewCallReader() {
+  const HMODULE plugin =
+      ::GetModuleHandleW(L"flutter_inappwebview_windows_plugin.dll");
+  if (plugin == nullptr) return;
+  g_webview_call_reader = reinterpret_cast<WebViewCallReader>(
+      ::GetProcAddress(plugin, "OtzariaInAppWebViewCurrentCall"));
+}
+
+bool ReadWebViewCall(WebViewCallReader reader, char* out, size_t size,
+                     unsigned long long* start_tick) {
+  __try {
+    return reader(out, size, start_tick);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
+  }
+}
+
+void AppendWebViewCall(WebViewCallReader reader, ULONGLONG now_tick,
+                       std::string* report) {
+  if (reader == nullptr) return;
+  char call[192] = {};
+  unsigned long long start_tick = 0;
+  if (!ReadWebViewCall(reader, call, sizeof(call), &start_tick)) return;
+  call[sizeof(call) - 1] = '\0';
+  for (char* ch = call; *ch != '\0'; ++ch) {
+    if (static_cast<unsigned char>(*ch) < 32 || *ch == 127) *ch = ' ';
+  }
+  char line[256];
+  snprintf(line, sizeof(line), "WebView call: %s (%llums)\n", call,
+           now_tick > start_tick ? now_tick - start_tick : 0ULL);
+  *report += line;
+}
+
 std::optional<ULONGLONG> ThreadCpuMs(HANDLE thread) {
   FILETIME created = {}, exited = {}, kernel = {}, user = {};
   if (!::GetThreadTimes(thread, &created, &exited, &kernel, &user))
@@ -420,6 +458,9 @@ std::optional<DWORD> PageFaultCount() {
 void ReportHang(const std::vector<ULONG_PTR>& frames, bool first_report,
                 ULONGLONG hang_started_at, ULONGLONG detected_at,
                 size_t* thread_bytes_left) {
+  // לפני לכידת שאר ה-threads, כל עוד ה-thread הראשי עדיין בתוך הקריאה.
+  std::string webview_call;
+  AppendWebViewCall(g_webview_call_reader, ::GetTickCount64(), &webview_call);
   std::string context;
   crash_record::AppendDiagnosticContext(&context);
   const auto exception = native_exception_log::FindStackMatch(
@@ -454,6 +495,7 @@ void ReportHang(const std::vector<ULONG_PTR>& frames, bool first_report,
              *capture.ui_cpu_ms, kCpuWindowMs);
     report += cpu;
   }
+  report += webview_call;
   startup_watchdog::AppendBuildIdentity(all_frames, &report);
   startup_watchdog::AppendStack(frames, &report);
   if (exception) {
@@ -522,6 +564,7 @@ void ReportProcessStall(ULONGLONG gap_ms) {
 void WatcherLoop() {
   LoadThreadNameReader();
   LoadLoaderEntries();
+  LoadWebViewCallReader();
   native_exception_log::Install(::GetWindowThreadProcessId(g_window, nullptr));
   ULONGLONG last_tick = ::GetTickCount64();
   ULONGLONG last_awake = AwakeMs();

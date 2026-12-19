@@ -32,16 +32,14 @@ void main() {
       );
     });
 
-    test('לא מזהה קובץ txt רגיל כמוסתר', () {
-      expect(isHiddenOrSystem(path.join('books', 'my_book.txt')), isFalse);
-    });
-
-    test('לא מזהה קובץ pdf רגיל כמוסתר', () {
-      expect(isHiddenOrSystem(path.join('books', 'my_book.pdf')), isFalse);
-    });
-
-    test('לא מזהה קובץ docx רגיל כמוסתר', () {
-      expect(isHiddenOrSystem(path.join('books', 'my_book.docx')), isFalse);
+    test('קובץ רגיל (txt, pdf, docx) אינו מזוהה כמוסתר', () {
+      for (final extension in ['txt', 'pdf', 'docx']) {
+        expect(
+          isHiddenOrSystem(path.join('books', 'my_book.$extension')),
+          isFalse,
+          reason: extension,
+        );
+      }
     });
   });
 

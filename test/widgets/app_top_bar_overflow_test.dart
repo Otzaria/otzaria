@@ -260,6 +260,11 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_shown(tester, 'lc'), isTrue);
       expect(_shown(tester, 'tc'), isTrue);
+      // רק צד הסיום חורג, ולכן רק הוא מקפל — הפריט הנמוך שבהתחלה נשאר.
+      expect(_shown(tester, 'll'), isTrue);
+      expect(_shown(tester, 'tl'), isFalse);
+      expect(_shown(tester, 'tl2'), isFalse);
+      expect(find.byTooltip(_moreTooltip).hitTestable(), findsOneWidget);
       // רוחב הפריטים הגלויים לא חורג מהסרגל.
       final bar = tester.getRect(find.byType(AppTopBar));
       for (final name in ['lc', 'tc']) {

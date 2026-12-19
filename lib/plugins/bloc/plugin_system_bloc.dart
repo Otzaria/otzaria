@@ -55,6 +55,7 @@ import 'package:path/path.dart' as path;
 import 'package:otzaria/app_scope/process_duties.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart' show SqliteException;
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -266,11 +267,30 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
         }
       }
       emit(_loadedWithGroups(plugins));
+    } on SqliteException {
+      // מסד שלא נקרא (כונן שנותק, #7338) אינו "אין תוספים": רשימה שכבר נטענה
+      // נשארת, והקריאה הבאה מנסה את המסד שוב.
+      if (state is! PluginSystemLoaded) {
+        emit(const PluginSystemError(PluginMessages.pluginDatabaseUnreadable));
+      }
+      UiSnack.showWithAction(
+        message: PluginMessages.pluginDatabaseUnreadable,
+        actionLabel: PluginMessages.retry,
+        onAction: () {
+          if (!isClosed) add(LoadPlugins());
+        },
+      );
     } catch (e) {
       emit(PluginSystemError(e.toString()));
       UiSnack.showError(PluginMessages.loadPluginsError(e));
     }
   }
+
+  /// כתיבה למסד שלא נקרא נכשלת באותה הודעה כמו הקריאה.
+  static String _errorText(Object error, String Function(Object) message) =>
+      error is SqliteException
+      ? PluginMessages.pluginDatabaseUnreadable
+      : message(error);
 
   Future<void> _onSeedBundledPlugins(
     SeedBundledPlugins event,
@@ -619,7 +639,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       );
       add(LoadPlugins());
     } catch (e) {
-      UiSnack.showError(PluginMessages.installPluginError(e));
+      UiSnack.showError(_errorText(e, PluginMessages.installPluginError));
       _recordLocalResult(
         localPath,
         e is PluginIncompatibleAppVersionException
@@ -899,7 +919,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       PluginNewTabPageRegistry.instance.remove(event.pluginId);
       add(LoadPlugins());
     } catch (e) {
-      UiSnack.showError(PluginMessages.uninstallPluginError(e));
+      UiSnack.showError(_errorText(e, PluginMessages.uninstallPluginError));
     }
   }
 

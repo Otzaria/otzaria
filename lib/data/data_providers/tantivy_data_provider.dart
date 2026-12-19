@@ -210,9 +210,7 @@ class TantivyDataProvider {
   /// Reads native counters only for an already initialized, current index.
   Future<Map<String, dynamic>?> highlightPatternStatsIfReady() async {
     final generation = _engineInit.current;
-    if (!isInitialized.value ||
-        generation == null ||
-        !isCurrentEngine(generation)) {
+    if (!isEngineReady || generation == null || !isCurrentEngine(generation)) {
       return null;
     }
     final value = await generation;
@@ -228,7 +226,7 @@ class TantivyDataProvider {
 
   /// תמונה מהזיכרון בלבד; אינה פותחת מנוע או סורקת את האינדקס.
   Map<String, Object?> collectDiagnostics({bool includeActiveElapsed = true}) {
-    final available = !_engineClosed && isInitialized.value;
+    final available = isEngineReady;
     return {
       'initialized': available,
       'closed': _engineClosed,
@@ -283,6 +281,12 @@ class TantivyDataProvider {
   /// עד שהערך הופך ל-true, אסור להסיק "אין אינדקס" מ-indexedFilePaths.isEmpty.
   final ValueNotifier<bool> isInitialized = ValueNotifier(false);
 
+  /// האם המנוע זמין, גם כשקריאת רשימת הספרים נכשלה.
+  bool get isEngineReady =>
+      !_engineClosed &&
+      _lifecycleOperation == null &&
+      (_indexedBooksLoaded != null || isInitialized.value);
+
   /// נתיבי הספרים (שדה filePath של המסמכים) שיש להם לפחות מסמך חי באינדקס.
   /// נקרא מהאינדקס עצמו בעת פתיחת המנוע, ומתעדכן בזיכרון תוך כדי אינדוקס.
   final Set<String> indexedFilePaths = {};
@@ -320,6 +324,7 @@ class TantivyDataProvider {
     // בפתיחה מחדש (reopen/clear) הערך כבר true; איפוס מונע מהצרכנים
     // להסיק "אין אינדקס" מ-indexedFilePaths בזמן שהטעינה מחדש רצה.
     isInitialized.value = false;
+    indexedFilePaths.clear();
     isTempFallback = false;
     activeIndexPath = null;
     _indexedBooksLoaded = null;
@@ -344,18 +349,50 @@ class TantivyDataProvider {
     }
     // תקציר התוצאות מגיע עם הניקוד והטעמים; התצוגה מסירה אותם לפי הגדרות הספר.
     setVocalizedSnippets(enabled: true);
-    final indexedBooksLoaded = await _loadDiagnostics.phase<bool>(
+    final paths = await _loadDiagnostics.phase<List<String>?>(
       'indexedBooks',
-      () => _loadIndexedFilePaths(engine),
-      succeeded: (result) => result,
+      () => _readIndexedFilePathsWithRetry(engine),
+      succeeded: (result) => result != null,
     );
 
     // indexedFilePaths כעת משקפת את מצב האינדקס בפועל. צרכנים שמסיקים
     // "אין אינדקס" מתוך הקבוצה צריכים לחכות לסימן הזה כדי לא להציג שגוי בהפעלה.
+    // קבוצה ריקה אחרי כשל אינה "אינדקס ריק": המנוע נשאר זמין לחיפוש, והסימן
+    // נדלק רק כשהקריאה מצליחה ([indexedBooksReady]).
     await _restoreEconomyIndexing(engine);
-    _indexedBooksLoaded = indexedBooksLoaded;
-    isInitialized.value = true;
+    if (paths != null) indexedFilePaths.addAll(paths);
+    final loaded = paths != null;
+    _indexedBooksLoaded = loaded;
+    isInitialized.value = loaded;
     return engine;
+  }
+
+  Future<List<String>?>? _indexedBooksRead;
+
+  /// האם [indexedFilePaths] נקראה מהאינדקס. מי שמסיק ממנה ספרים חסרים או
+  /// יתומים שואל כאן קודם; קריאה שנכשלה בפתיחה מנוסה שוב.
+  Future<bool> indexedBooksReady() async {
+    final value = await engine;
+    final generation = _engineInit.current;
+    if (generation == null ||
+        !identical(value, await generation) ||
+        !isCurrentEngine(generation)) {
+      return false;
+    }
+    if (_indexedBooksLoaded != false) return true;
+    final reading = _indexedBooksRead ??= _readIndexedFilePathsWithRetry(
+      value,
+      generation: generation,
+    );
+    final paths = await reading;
+    if (identical(_indexedBooksRead, reading)) _indexedBooksRead = null;
+    if (paths == null || !isCurrentEngine(generation)) return false;
+    if (_indexedBooksLoaded == false) {
+      indexedFilePaths.addAll(paths);
+      _indexedBooksLoaded = true;
+      isInitialized.value = true;
+    }
+    return true;
   }
 
   /// מוסר למנוע את ה-SQLite של Dart ואת נתיב seforim.db — לפני כל שימוש שלו
@@ -388,20 +425,63 @@ class TantivyDataProvider {
     }
   }
 
+  /// קריאת רשימת הספרים מהמנוע; מוחלפת בטסטים.
+  @visibleForTesting
+  static Future<List<String>> Function(SearchEngine engine)
+  readIndexedFilePaths = _readIndexedFilePaths;
+
+  static Future<List<String>> _readIndexedFilePaths(SearchEngine engine) =>
+      engine.getIndexedFilePaths();
+
   /// טוען מהאינדקס עצמו את רשימת הספרים שיש להם מסמכים חיים.
-  /// מחזיר האם הקריאה הצליחה — קבוצה ריקה אחרי כשל אינה "אינדקס ריק".
-  Future<bool> _loadIndexedFilePaths(SearchEngine engine) async {
-    indexedFilePaths.clear();
-    try {
-      indexedFilePaths.addAll(await engine.getIndexedFilePaths());
-      debugPrint(
-        '📚 נקראו ${indexedFilePaths.length} ספרים מאונדקסים מהאינדקס',
-      );
-      return true;
-    } catch (e) {
-      debugPrint('⚠️ קריאת הספרים המאונדקסים מהאינדקס נכשלה: $e');
-      return false;
+  /// מחזיר null בכשל — אין להסיק מכך שהאינדקס ריק.
+  /// כשל חולף מקבל ניסיון נוסף אחד; כשל חוזר נרשם ב-errors.txt.
+  Future<List<String>?> _readIndexedFilePathsWithRetry(
+    SearchEngine engine, {
+    Future<SearchEngine>? generation,
+  }) async {
+    final path = activeIndexPath;
+    bool isCurrent() => generation == null || isCurrentEngine(generation);
+    for (var attempt = 1; ; attempt++) {
+      if (!isCurrent()) return null;
+      try {
+        final paths = await readIndexedFilePaths(engine);
+        if (!isCurrent()) return null;
+        debugPrint('📚 נקראו ${paths.length} ספרים מאונדקסים מהאינדקס');
+        return paths;
+      } catch (e, stackTrace) {
+        if (!isCurrent()) return null;
+        debugPrint('⚠️ קריאת הספרים המאונדקסים מהאינדקס נכשלה: $e');
+        if (attempt == 2) {
+          try {
+            indexedBooksReadFailureLog(path, e, stackTrace);
+          } catch (_) {
+            // רישום הכשל אינו חלק מאתחול המנוע.
+          }
+          return null;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
     }
+  }
+
+  /// כותב ל-errors.txt כשל בקריאת הספרים המאונדקסים; מוחלף בטסטים.
+  @visibleForTesting
+  static void Function(String? indexPath, Object error, StackTrace stackTrace)
+  indexedBooksReadFailureLog = _appendIndexedBooksReadFailureToErrorLog;
+
+  static void _appendIndexedBooksReadFailureToErrorLog(
+    String? indexPath,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    if (kDebugMode) return;
+    ErrorLogFile.appendInBackground(
+      title: 'Search Index Books Read Failure',
+      error: error,
+      stackTrace: stackTrace,
+      details: {'Phase': 'read indexed books', 'Index path': indexPath},
+    );
   }
 
   /// טוען את מילון `lexical.db` (חיפוש מקורב) אל המנוע, אם הוא קיים.
@@ -688,7 +768,7 @@ class TantivyDataProvider {
 
     // Reset engines (כולל קריאה מחדש של מצב האינדקס מהאינדקס עצמו)
     // await יחיד: כשל ב-_initAll מופץ לקורא, וגם מאפס את השדה כדי שהחיפוש
-    // הבא ינסה לפתוח מחדש. ההמתנה מבטיחה ש-indexedFilePaths נקרא מחדש.
+    // הבא ינסה לפתוח מחדש. קריאת הספרים מנוסה מחדש עם המנוע החדש.
     final value = await _startEngineInit();
     debugPrint('✅ Search index reopened successfully');
 
@@ -743,7 +823,7 @@ class TantivyDataProvider {
 
   /// מפנה מטמונים דרך ה-worker רק במנוע שכבר השלים אתחול ולא הוחלף.
   Future<void> releaseMemoryIfInitialized() async {
-    if (!isInitialized.value) return;
+    if (!isEngineReady) return;
     final current = _engineInit.current;
     if (current == null) return;
     final index = await current;
@@ -962,6 +1042,7 @@ class TantivyDataProvider {
 
   Future<void> _disposeCurrentEngine() async {
     _engineClosed = true;
+    _indexedBooksRead = null;
     isInitialized.value = false;
     final current = _engineInit.current;
     if (current == null) return;

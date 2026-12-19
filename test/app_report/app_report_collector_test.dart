@@ -343,6 +343,25 @@ void main() {
     expect(utf8.encode(excerpt).length, lessThanOrEqualTo(450));
   });
 
+  test('רשומות UTC ורשומות ישנות בשעון מקומי נמיינות לפי הרגע עצמו', () {
+    final utcOld = now.subtract(const Duration(hours: 2)).toUtc();
+    final content = [
+      entry('Local', now.subtract(const Duration(hours: 1))),
+      entry('Utc', utcOld),
+      entry('Stale', now.subtract(const Duration(days: 9)).toUtc()),
+    ].join();
+    expect(content, contains('=== Utc ${utcOld.toIso8601String()} ==='));
+    final blocks = parseErrorLogBlocks(content);
+    expect(blocks[1].timestamp, utcOld);
+    final excerpt = recentErrorLogExcerpt(
+      content,
+      since: now.subtract(const Duration(days: 7)),
+      maxBytes: 4096,
+    );
+    expect(excerpt.indexOf('=== Utc'), lessThan(excerpt.indexOf('=== Local')));
+    expect(excerpt, isNot(contains('Stale')));
+  });
+
   test('detectArch: אמולציית x64 על ARM', () {
     expect(
       AppReportCollector.detectArch(
@@ -359,6 +378,31 @@ void main() {
       'x64',
     );
     expect(AppReportCollector.detectArch(abi: Abi.windowsArm64), 'arm64');
+  });
+
+  test('libraryVersionOf: מהאבחון שנאסף, ו-null כשהגרסה חסרה', () {
+    Map<String, dynamic> withLibrary(Object? library) => {
+      'appInfo': {'library': library},
+    };
+    expect(
+      AppReportCollector.libraryVersionOf(withLibrary({'version': ' 43 '})),
+      '43',
+    );
+    expect(AppReportCollector.libraryVersionOf(null), isNull);
+    expect(AppReportCollector.libraryVersionOf(const {}), isNull);
+    expect(
+      AppReportCollector.libraryVersionOf(withLibrary({'version': null})),
+      isNull,
+    );
+    expect(
+      AppReportCollector.libraryVersionOf(withLibrary({'version': ''})),
+      isNull,
+    );
+    expect(
+      AppReportCollector.libraryVersionOf(withLibrary({'error': 'boom'})),
+      isNull,
+    );
+    expect(AppReportCollector.libraryVersionOf({'appInfo': 'x'}), isNull);
   });
 
   test('osVersion: הדיווח והאבחון מתקנים Windows 11 שמדווח כ-Windows 10', () {
@@ -767,6 +811,8 @@ void main() {
         BookSource source = BookSource.official,
         String highlightText = '',
         int? permanentHighlightLine,
+        bool showFixedPageView = false,
+        List<bool>? loadedLineFlags,
       }) {
         final book = TextBook(title: 'ספר הבדיקה', source: source);
         return TextBookTab(
@@ -791,6 +837,8 @@ void main() {
               visibleIndices: const [0],
               selectedIndex: 0,
               continuousReadingMode: true,
+              showFixedPageView: showFixedPageView,
+              loadedLineFlags: loadedLineFlags,
               highlightText: highlightText,
               permanentHighlightLine: permanentHighlightLine,
               searchText: searchText,
@@ -943,6 +991,27 @@ void main() {
         for (final word in query.split(' ')) {
           expect(encoded.contains(word), isFalse, reason: word);
         }
+      });
+
+      test('צורת הדף הקבועה מדווחת כתצוגה נפרדת', () {
+        final tab = loadedTab(searchText: '', showFixedPageView: true);
+        addTearDown(tab.dispose);
+        final reader = (contextOf(tab)['readers'] as List).single as Map;
+        expect(reader['view'], 'fixedPage');
+      });
+
+      test('partiallyLoaded: רק כשיש שורה שלא נטענה (#7630)', () {
+        bool partiallyLoaded(List<bool>? flags) {
+          final tab = loadedTab(searchText: '', loadedLineFlags: flags);
+          addTearDown(tab.dispose);
+          final reader = (contextOf(tab)['readers'] as List).single as Map;
+          return reader['partiallyLoaded'] as bool;
+        }
+
+        expect(partiallyLoaded(null), isFalse);
+        // אחרי טעינה מלאה הרשימה נשארת, וכל השורות מסומנות כטעונות.
+        expect(partiallyLoaded(const [true, true, true]), isFalse);
+        expect(partiallyLoaded(const [true, false, true]), isTrue);
       });
 
       test('כרטיסייה שאינה קורא: אין מפתח readers', () {

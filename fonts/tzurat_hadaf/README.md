@@ -30,10 +30,11 @@ Copyright (c) 2025, Ross Ilan Elovitz, with Reserved Font Name "Romm Vilna".
 כתב רש"י בצורת הדף הוא גופן Mekorot מהחבילה `otzaria_mekorot` שכבר כלולה
 באפליקציה: SemiBold לטקסט (נכס נוסף ב-`pubspec.yaml`) ו-Bold להדגשה.
 
-עמוד רשאי לבקש בשמם גם את Romm Vilna ואת Mekorot Regular ו-Light
-(מהדורת הרמב"ם). שני המשקלים של Mekorot באים מאותה חבילה: Light כבר רשום
-במשפחת `Mekorot`, ו-Regular נוסף כנכס. רשימת השמות ב-
-`docs/fixed_page_source_coverage.md`.
+עמוד רשאי לבקש כל אחד מהגופנים האלה בשם הקובץ שלו: OT Vilna (Regular
+ו-Bold), Romm Vilna, ו-Mekorot ב-Light, ב-Regular, ב-SemiBold וב-Bold. משקל
+Bold משמש גם להדגשה, אבל בשמו הוא גופן בפני עצמו. המשקלים של Mekorot באים
+מאותה חבילה: Light ו-Bold כבר רשומים במשפחת `Mekorot`, ו-Regular נוסף כנכס.
+רשימת השמות ב-`docs/fixed_page_source_coverage.md`.
 
 הגופנים נטענים בזמן ריצה (`FontLoader`) רק כשתצוגת צורת הדף נפתחת, ואינם
 רשומים כמשפחות ב-`pubspec.yaml`.

@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
@@ -26,6 +28,11 @@ import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
+bool get _isTouchPlatform => switch (defaultTargetPlatform) {
+  TargetPlatform.android || TargetPlatform.iOS => true,
+  _ => false,
+};
+
 class WorkspaceSwitcherDialog extends StatefulWidget {
   const WorkspaceSwitcherDialog({super.key});
 
@@ -43,6 +50,9 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
 
   bool _switchPending = false;
   final _search = TextEditingController();
+  late final _searchFocus = FocusNode(onKeyEvent: _handleSearchKey);
+  final _firstTileFocus = FocusNode(debugLabel: 'firstWorkspaceTile');
+  final _gridScroll = ScrollController();
   String _query = '';
 
   @override
@@ -54,7 +64,51 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
+    _firstTileFocus.dispose();
+    _gridScroll.dispose();
     super.dispose();
+  }
+
+  List<Workspace> _matching(List<Workspace> all) {
+    final query = _normalize(_query);
+    return query.isEmpty
+        ? all
+        : all.where((w) => _normalize(w.name).contains(query)).toList();
+  }
+
+  /// שדה טקסט חד־שורתי בולע את חצי הניווט, ולכן החץ למטה מעביר את הפוקוס
+  /// לאריחים ידנית; משם החיצים ו-Enter פועלים כרגיל.
+  KeyEventResult _handleSearchKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (event.logicalKey != LogicalKeyboardKey.arrowDown) {
+      return KeyEventResult.ignored;
+    }
+    if (_gridScroll.hasClients && _gridScroll.offset > 0) {
+      _gridScroll.jumpTo(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _searchFocus.hasPrimaryFocus) _focusFirstTile();
+      });
+    } else {
+      _focusFirstTile();
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _focusFirstTile() {
+    if (_firstTileFocus.context != null) _firstTileFocus.requestFocus();
+  }
+
+  /// Enter בשדה החיפוש פותח את השולחן הראשון שנמצא.
+  void _openFirstMatch() {
+    // פעולת השליחה של שדה הטקסט משחררת את הפוקוס כברירת מחדל.
+    if (!_isTouchPlatform) _searchFocus.requestFocus();
+    if (_normalize(_query).isEmpty) return;
+    final state = context.read<WorkspaceBloc>().state;
+    final matches = _matching(state.workspaces);
+    if (matches.isNotEmpty) _openWorkspace(context, matches.first);
   }
 
   /// בלי ניקוד ובלי הבדל אותיות גדולות, כמו בשאר שדות הסינון.
@@ -69,6 +123,8 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
       size: AppDialogSize.large,
       // גובה קבוע, כדי ששדה החיפוש לא יזוז בזמן ההקלדה (§3.1).
       height: MediaQuery.sizeOf(context).height * AppDialogSize.maxHeightFactor,
+      // כמו בסימניות ובהיסטוריה: הכרטיסים בהירים מגוף הדיאלוג.
+      backgroundColor: AppSurfaces.cardDialogBackground(context),
       child: BlocBuilder<WorkspaceBloc, WorkspaceState>(
         builder: (context, state) {
           if (state.isLoading) {
@@ -85,12 +141,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
           final liveTabs = context.select(
             (TabsBloc bloc) => bloc.state.tabs,
           );
-          final query = _normalize(_query);
-          final workspaces = query.isEmpty
-              ? state.workspaces
-              : state.workspaces
-                    .where((w) => _normalize(w.name).contains(query))
-                    .toList();
+          final workspaces = _matching(state.workspaces);
           final grid = LayoutBuilder(
             builder: (context, constraints) {
               // מספר עמודות לפי הרוחב הזמין; במסך צר יורד ל-1-2 עמודות
@@ -98,6 +149,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
                   .floor()
                   .clamp(1, 3);
               return GridView.builder(
+                controller: _gridScroll,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: crossAxisCount,
                   crossAxisSpacing: AppTokens.spaceMD,
@@ -134,6 +186,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
                       workspace,
                       state.tabsOf(workspace, liveTabs),
                       isActive,
+                      focusNode: index == 0 ? _firstTileFocus : null,
                     );
                   }
                 },
@@ -146,6 +199,10 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
             children: [
               OtzariaSearchField(
                 controller: _search,
+                focusNode: _searchFocus,
+                // במגע, המקלדת הווירטואלית לא תיפתח מעצמה מעל האריחים.
+                autofocus: !_isTouchPlatform,
+                onSubmitted: (_) => _openFirstMatch(),
                 hintText: 'חיפוש שולחן עבודה',
                 onChanged: (value) => setState(() => _query = value),
                 onClear: () => setState(() => _query = ''),
@@ -217,8 +274,9 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
     BuildContext context,
     Workspace workspace,
     List<OpenedTab> tabs,
-    bool isActive,
-  ) {
+    bool isActive, {
+    FocusNode? focusNode,
+  }) {
     final cs = Theme.of(context).colorScheme;
     final switching = context.read<WorkspaceBloc>().state.isChangingTabs;
     // הפעיל: מסגרת הבחירה, ורק אזור התצוגה המקדימה בצבע "נבחר" (q9 שאלה 7).
@@ -226,60 +284,8 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
       key: ValueKey<String>(workspace.id),
       margin: const EdgeInsets.all(4),
       active: isActive,
-      onTap: () async {
-        if (_switchPending) return;
-        _switchPending = true;
-        // הכרטיסיות נשמרות לשולחן, אך מצב ה-JS של תוסף אינו נשמר איתן.
-        final tabsBloc = context.read<TabsBloc>();
-        final workspaceBloc = context.read<WorkspaceBloc>();
-        final sourceWorkspaceId = workspaceBloc.state.activeWorkspaceId;
-        if (workspaceBloc.state.isChangingTabs) {
-          _switchPending = false;
-          return;
-        }
-        final navigationBloc = context.read<NavigationBloc>();
-        final navigator = Navigator.of(context);
-        final route = ModalRoute.of(context);
-        if (!await confirmCloseTabs(context, tabsBloc.state.tabs)) {
-          _switchPending = false;
-          return;
-        }
-        if (!context.mounted ||
-            route?.isCurrent != true ||
-            workspaceBloc.state.isChangingTabs ||
-            workspaceBloc.state.activeWorkspaceId != sourceWorkspaceId) {
-          _switchPending = false;
-          return;
-        }
-        workspaceBloc.add(
-          SwitchToWorkspace(
-            sourceWorkspaceId: sourceWorkspaceId,
-            targetWorkspaceId: workspace.id,
-            readCurrentTabs: () {
-              final state = tabsBloc.state;
-              return (
-                tabs: state.tabs,
-                activeTabIndex: state.currentTabIndex,
-                activePane: state.activePaneSide,
-              );
-            },
-            onCompleted: (hasTabs) {
-              _switchPending = false;
-              if (hasTabs == null ||
-                  !context.mounted ||
-                  route?.isCurrent != true) {
-                return;
-              }
-              navigationBloc.add(
-                NavigateToScreen(
-                  hasTabs ? Screen.reading : Screen.library,
-                ),
-              );
-              navigator.pop();
-            },
-          ),
-        );
-      },
+      focusNode: focusNode,
+      onTap: () => _openWorkspace(context, workspace),
       child: Stack(
         children: [
           Column(
@@ -347,6 +353,62 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openWorkspace(
+    BuildContext context,
+    Workspace workspace,
+  ) async {
+    if (_switchPending) return;
+    _switchPending = true;
+    // הכרטיסיות נשמרות לשולחן, אך מצב ה-JS של תוסף אינו נשמר איתן.
+    final tabsBloc = context.read<TabsBloc>();
+    final workspaceBloc = context.read<WorkspaceBloc>();
+    final sourceWorkspaceId = workspaceBloc.state.activeWorkspaceId;
+    if (workspaceBloc.state.isChangingTabs) {
+      _switchPending = false;
+      return;
+    }
+    final navigationBloc = context.read<NavigationBloc>();
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
+    if (!await confirmCloseTabs(context, tabsBloc.state.tabs)) {
+      _switchPending = false;
+      return;
+    }
+    if (!context.mounted ||
+        route?.isCurrent != true ||
+        workspaceBloc.state.isChangingTabs ||
+        workspaceBloc.state.activeWorkspaceId != sourceWorkspaceId) {
+      _switchPending = false;
+      return;
+    }
+    workspaceBloc.add(
+      SwitchToWorkspace(
+        sourceWorkspaceId: sourceWorkspaceId,
+        targetWorkspaceId: workspace.id,
+        readCurrentTabs: () {
+          final state = tabsBloc.state;
+          return (
+            tabs: state.tabs,
+            activeTabIndex: state.currentTabIndex,
+            activePane: state.activePaneSide,
+          );
+        },
+        onCompleted: (hasTabs) {
+          _switchPending = false;
+          if (hasTabs == null || !context.mounted || route?.isCurrent != true) {
+            return;
+          }
+          navigationBloc.add(
+            NavigateToScreen(
+              hasTabs ? Screen.reading : Screen.library,
+            ),
+          );
+          navigator.pop();
+        },
       ),
     );
   }
@@ -517,6 +579,8 @@ class _WorkspaceNameFieldState extends State<_WorkspaceNameField> {
     Focus.maybeOf(context, createDependency: false)?.requestFocus();
   }
 
+  static const _nameStyle = TextStyle(fontWeight: FontWeight.bold);
+
   @override
   Widget build(BuildContext context) {
     if (_isEditing) {
@@ -526,6 +590,8 @@ class _WorkspaceNameFieldState extends State<_WorkspaceNameField> {
             child: RtlTextField(
               controller: _controller,
               autofocus: true,
+              // כמו השם המוצג, כדי שהטקסט לא ישתנה בעריכה ואחריה (#7245).
+              style: DefaultTextStyle.of(context).style.merge(_nameStyle),
               decoration: const InputDecoration(
                 isDense: true,
               ),
@@ -546,7 +612,7 @@ class _WorkspaceNameFieldState extends State<_WorkspaceNameField> {
         Expanded(
           child: Text(
             widget.workspace.name,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: _nameStyle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

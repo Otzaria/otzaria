@@ -182,6 +182,7 @@ class UiSnack {
     bool showCloseButton = false,
     VoidCallback? onTap,
   }) {
+    message = normalizeFinalPeriod(message);
     // החלון נקבע פעם אחת, כדי שכל ההמשך (גם אחרי פריים) יוצג באותו חלון.
     final keys = window ?? AppWindowKeys.current;
     final navigator = keys.navigator;
@@ -300,6 +301,89 @@ class UiSnack {
     slot.overlay = null;
     slot.owner = null;
     _liveSlots.remove(slot);
+  }
+
+  /// מחיל את כלל הפיסוק להודעות קופצות (מערכת העיצוב §3.5).
+  @visibleForTesting
+  static String normalizeFinalPeriod(String message) {
+    final text = message.trimRight();
+    var end = text.length;
+    while (end > 0 && _closers.contains(text[end - 1])) {
+      end--;
+    }
+    if (end == 0) return message;
+    final last = text[end - 1];
+    final hasPeriod = last == '.' && (end < 2 || text[end - 2] != '.');
+    if (!hasPeriod && _terminals.contains(last)) return message;
+    final body = hasPeriod
+        ? text.substring(0, end - 1) + text.substring(end)
+        : text;
+    final hasInnerPunctuation = _innerPunctuation
+        .allMatches(body)
+        .any((match) => match[1] != null);
+    if (hasPeriod == hasInnerPunctuation ||
+        _endsWithReference(text.substring(0, end))) {
+      return message;
+    }
+    if (hasPeriod) return message.replaceRange(end - 1, end, '');
+    final insertion = _messageIsolateEnd(text);
+    return message.replaceRange(insertion, insertion, '.');
+  }
+
+  // בהודעה מבודדת כולה, גם הנקודה שייכת לכיווניות של ההודעה.
+  static int _messageIsolateEnd(String text) {
+    if (text.endsWith('\u2069') && _isolateOpeners.contains(text[0])) {
+      var depth = 0;
+      for (var i = 0; i < text.length; i++) {
+        if (_isolateOpeners.contains(text[i])) depth++;
+        if (text[i] == '\u2069' && --depth == 0) {
+          return i == text.length - 1 ? i : text.length;
+        }
+      }
+    }
+    return text.length;
+  }
+
+  static const _isolateOpeners = '\u2066\u2067\u2068';
+  static const _urlStart =
+      r'(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:|www\.|'
+      r'(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?[/#?])';
+
+  // פסיק פנימי בכתובת או במספר ונקודה בקיצור אינם סימני פיסוק של ההודעה.
+  static final _innerPunctuation = RegExp(
+    r'(?<![A-Za-z0-9+.-])(?:'
+    '$_urlStart'
+    r'''[^\s<>"\u2066-\u2069]*[^\s<>",،.\u2066-\u2069]'''
+    r'|(?:(?:[A-Za-z]\.){2,}|(?:Mr|Mrs|Ms|Dr|Prof)\.)(?![A-Za-z]))'
+    r'''|((?<!\p{Nd})[,،]|[,،](?!\p{Nd})|(?<!\.)\.["')\]}»”’״׳\u200e\u200f\u202c\u2069]*\s)''',
+    unicode: true,
+  );
+
+  static const _terminals = '.!?…:;؟。！？．：';
+  static const _closers = '"\')]}»”’״׳\u061c\u200e\u200f\u202c\u2069';
+  static final _referenceBoundary = RegExp(
+    r'[\s\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]',
+  );
+  static final _openingQuotes = RegExp(r'''^["'(\[{«“‘]+''');
+  static final _terminalReference = RegExp(
+    r'^(?:'
+    '$_urlStart'
+    r'\S*'
+    r'|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?'
+    r'|(?:[A-Za-z]:|~|\.{1,2})?[\\/]\S*'
+    r'|[^\\/]+[\\/]\S*\.[A-Za-z][A-Za-z0-9_-]*\.?'
+    r')$',
+  );
+  static final _fileExtension = RegExp(r'\.[A-Za-z][A-Za-z0-9_-]*$');
+  static final _pathSeparator = RegExp(r'[\\/]');
+
+  static bool _endsWithReference(String text) {
+    final start = text.lastIndexOf(_referenceBoundary) + 1;
+    final token = text.substring(start).replaceFirst(_openingQuotes, '');
+    // נתיב יכול לכלול רווחים. את ההרחבה בודקים פעם אחת לפני חיפוש הלוכסן.
+    return _terminalReference.hasMatch(token) ||
+        (_fileExtension.hasMatch(token) &&
+            text.indexOf(_pathSeparator, text.lastIndexOf('\n') + 1) >= 0);
   }
 
   // ── קבועי טקסט — הערכים מרוכזים ב-CommonMessages ────────────────────────────

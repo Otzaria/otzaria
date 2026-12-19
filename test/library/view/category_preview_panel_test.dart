@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/models/shelf_order.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/library/view/category_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
@@ -29,6 +30,7 @@ Future<void> _pump(
   required Category category,
   List<Category> subCategories = const [],
   List<Book> books = const [],
+  ShelfOrder? content,
   VoidCallback? onOpen,
   ValueChanged<Category>? onOpenSubCategory,
   bool alreadyOpen = false,
@@ -64,8 +66,13 @@ Future<void> _pump(
               child: CategoryPreviewPanel(
                 category: category,
                 parentPath: parentPath,
-                subCategories: subCategories,
-                books: books,
+                content:
+                    content ??
+                    ShelfOrder(
+                      leadingBooks: const [],
+                      subCategories: subCategories,
+                      trailingBooks: books,
+                    ),
                 onOpen: alreadyOpen ? null : (onOpen ?? () {}),
                 onOpenSubCategory: onOpenSubCategory ?? (_) {},
               ),
@@ -110,6 +117,33 @@ void main() {
     expect(find.text('תיקייה אחת · ספר אחד'), findsOneWidget);
     expect(find.text('תורה'), findsOneWidget);
     expect(find.textContaining('רש״י על בראשית'), findsOneWidget);
+  });
+
+  testWidgets('ספר מוביל מוצג לפני תתי-התיקיות, ושאר הספרים אחריהן (#6232)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      category: _category('חובות הלבבות'),
+      content: shelfOrder(
+        [_category('מפרשים')],
+        [
+          TextBook(title: 'ספר אחר'),
+          TextBook(title: 'חובות הלבבות', leadsShelf: true),
+        ],
+      ),
+    );
+
+    expect(find.text('תיקייה אחת · 2 ספרים'), findsOneWidget);
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final leading = find.descendant(
+      of: find.byType(NavTreeTile),
+      matching: find.textContaining('חובות הלבבות'),
+    );
+    final folder = find.text('מפרשים');
+    final other = find.textContaining('ספר אחר');
+    expect(top(leading), lessThan(top(folder)));
+    expect(top(folder), lessThan(top(other)));
   });
 
   testWidgets('קפיצה לסוף קטגוריה עם אלפי ספרים בונה רק את שורות היעד '

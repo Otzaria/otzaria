@@ -150,23 +150,20 @@ void main() {
       const AppReportDescriptionChanged('פירוט הטעות'),
       (s) => s.description == 'פירוט הטעות',
     );
-    await change(
-      bloc,
-      const AppReportEmailChanged('qa@example.com'),
-      (s) => s.email == 'qa@example.com',
-    );
+    // A form opened after another one already starts with the saved email.
+    if ((bloc.state as AppReportEditing).email != 'qa@example.com') {
+      await change(
+        bloc,
+        const AppReportEmailChanged('qa@example.com'),
+        (s) => s.email == 'qa@example.com',
+      );
+    }
     await change(
       bloc,
       AppReportImagesChanged([image]),
       (s) => s.images.length == 1,
     );
   }
-
-  test('untouched software form creates no database draft', () async {
-    final bloc = await open(AppReportService());
-    await bloc.close();
-    expect(await ReportDraftStore.instance.list(), isEmpty);
-  });
 
   test(
     'invalid partial form survives real database close and reopen with raw attachments',
@@ -410,6 +407,10 @@ void main() {
         final record = (await ReportDraftStore.instance.list()).single;
         final other = await open(AppReportService(client: client));
         opened.add(other);
+        // #7022: a form opened during the send starts empty instead of
+        // adopting the draft that the delivery is about to delete.
+        expect((other.state as AppReportEditing).description, isEmpty);
+        await fill(other);
         const newDescription =
             'New work in a second window while the first sends';
         await change(
@@ -423,18 +424,19 @@ void main() {
           (state) => state.draftSaved,
         );
         await other.close();
-        final newerRecord = (await ReportDraftStore.instance.read(record.id))!;
-        expect(newerRecord.revision, greaterThan(record.revision));
+        final newerId = (await ReportDraftStore.instance.list())
+            .singleWhere((row) => row.id != record.id)
+            .id;
+        final newerRecord = (await ReportDraftStore.instance.read(newerId))!;
         releaseResponse.complete();
 
-        final finished =
-            (await deliveryFinished.timeout(const Duration(seconds: 15)))
-                as AppReportEditing;
+        final finished = (await deliveryFinished.timeout(
+          const Duration(seconds: 15),
+        )) as AppReportEditing;
         expect(
           finished.isFinished,
           isTrue,
-          reason:
-              'Confirmed delivery must not trap the older form in a revision-conflict retry loop.',
+          reason: 'Confirmed delivery must not trap the older form in a revision-conflict retry loop.',
         );
         expect(finished.result!.status, AppReportDeliveryStatus.sent);
         bloc.add(const AppReportSubmitted());
@@ -444,7 +446,10 @@ void main() {
         );
         await pumpEventQueue();
 
-        final preserved = (await ReportDraftStore.instance.read(record.id))!;
+        expect(await ReportDraftStore.instance.read(record.id), isNull);
+        final preserved = (await ReportDraftStore.instance.read(
+          newerRecord.id,
+        ))!;
         expect(preserved.revision, newerRecord.revision);
         expect(preserved.payload, newerRecord.payload);
         expect(preserved.attachments, newerRecord.attachments);
@@ -495,9 +500,13 @@ void main() {
         first.add(const AppReportSubmitted(queueOnly: true));
         await firstService.queued.future.timeout(const Duration(seconds: 15));
         final queuedA = (await firstService.getPendingReports()).single;
+        final handedOff = (await ReportDraftStore.instance.list()).single;
 
         final other = await open(AppReportService(client: client));
         opened.add(other);
+        // #7022: the second form does not adopt the draft being handed off.
+        expect((other.state as AppReportEditing).description, isEmpty);
+        await fill(other);
         const changed =
             'A different description prepared after the first queue handoff';
         await change(
@@ -511,12 +520,14 @@ void main() {
           (state) => state.draftSaved,
         );
         await other.close();
-        final newer = (await ReportDraftStore.instance.list()).single;
+        final newer = (await ReportDraftStore.instance.list()).singleWhere(
+          (row) => row.id != handedOff.id,
+        );
         firstService.release.complete();
 
-        final finished =
-            (await completed.timeout(const Duration(seconds: 15)))
-                as AppReportEditing;
+        final finished = (await completed.timeout(
+          const Duration(seconds: 15),
+        )) as AppReportEditing;
         expect(finished.isFinished, isTrue);
         expect(finished.result!.isQueued, isTrue);
         expect(

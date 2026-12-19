@@ -17,7 +17,8 @@ import 'package:otzaria/utils/text/text_manipulation.dart'
     show
         hebrewTokenAlternatives,
         normalizeForFindRefMatch,
-        parseDafCitationFromDafToken;
+        parseDafCitationFromDafToken,
+        parseVolumeDafCitation;
 
 /// נזרק כשבקשה נזרקה מתור ה-worker בגלל הקלדה חדשה. אינו שגיאה — הקורא
 /// אמור לנטוש בשקט את השאילתה שהתיישנה.
@@ -783,6 +784,7 @@ List<int> _matchAltTocFlatIndex(
   required void Function(List<int>) onCandidates,
 }) {
   final dafCitation = parseDafCitationFromDafToken(queryTokens);
+  final volumeDaf = parseVolumeDafCitation(queryTokens, dafCitation);
   // אחרי "דף" הכתיבים נבדקים מיקומית; "דף" עצמו חייב להופיע בנתיב.
   final required = dafCitation == null
       ? queryTokens.toSet().toList()
@@ -915,13 +917,17 @@ List<int> _matchAltTocFlatIndex(
     for (final i in pool)
       if ((textBits == null || coversRequired(i)) &&
           // בלי ציון דף הכיסוי הוא בדיוק בדיקת הטוקנים של altTocFlatMatches.
-          (textBits != null && dafCitation == null ||
+          (textBits != null && dafCitation == null && volumeDaf == null ||
               altTocFlatMatches(
                 index.refTokensOf(i),
                 queryTokens,
                 maxRefTokens: maxRefTokens,
                 dafCitation: dafCitation,
+                volumeDaf: volumeDaf,
                 hostTitleWords: hostTitleWordsOf(i),
+                hostTitleTokens: volumeDaf != null && hostTitles
+                    ? index.bookTitleTokensAt(index.bookSlotOf(i))
+                    : const [],
                 variants: variants,
               )))
         i,
@@ -1278,32 +1284,68 @@ void _workerMain(_Bootstrap bootstrap) {
                 ),
               )
             : BookAliasRules.empty;
-        final data = buildAcronymCacheData(
+        var data = buildAcronymCacheData(
           rows.map(
             (row) => (row['bookId'] as int, (row['term'] as String?) ?? ''),
           ),
           normalizeForFindRefMatch,
         );
-        if (!aliasRules.isEmpty && hasTitles) {
-          aliasRules = aliasRules.withLegacyAliases().withCatalogBooks([
-            for (final row in db.select('SELECT id, title FROM book'))
+        final withCategories =
+            aliasRules.hasCategoryRules &&
+            hasTitles &&
+            capabilities.hasCategoryClosure &&
+            capabilities.hasColumn('book', 'categoryId') &&
+            capabilities.hasColumn('book', 'isBaseBook');
+        final books = [
+          if (withCategories || (!aliasRules.isEmpty && hasTitles))
+            for (final row in db.select(
+              withCategories
+                  ? 'SELECT b.id, b.title, CASE WHEN b.isBaseBook = 1 THEN '
+                        '(SELECT r.title FROM category_closure cc '
+                        'JOIN category r ON r.id = cc.ancestorId '
+                        'WHERE cc.descendantId = b.categoryId '
+                        'AND r.parentId IS NULL LIMIT 1) END AS root '
+                        'FROM book b'
+                  : 'SELECT id, title FROM book',
+            ))
               if ((row['id'], row['title']) case (
                 final int id,
                 final String title,
               ))
-                (title, data.acronymsByBookId[id]),
+                (
+                  id: id,
+                  title: title,
+                  baseCategory: withCategories ? row['root'] as String? : null,
+                ),
+        ];
+        if (withCategories) {
+          data = withCategoryAliases(data, books, aliasRules);
+        }
+        if (!aliasRules.isEmpty && hasTitles) {
+          aliasRules = aliasRules.withLegacyAliases().withCatalogBooks([
+            for (final (:id, :title, baseCategory: _) in books)
+              (title, data.acronymsByBookId[id]),
           ]);
+        }
+        final titlesByBookId = <int, String>{
+          for (final row in rows)
+            if ((row['bookId'], row['title']) case (
+              final int id,
+              final String title,
+            ))
+              id: title,
+        };
+        // ספר יסוד שכל כינוייו מכלל category אינו ב-book_acronym.
+        if (withCategories) {
+          for (final (:id, :title, baseCategory: _) in books) {
+            if (data.acronymsByBookId.containsKey(id)) {
+              titlesByBookId.putIfAbsent(id, () => title);
+            }
+          }
         }
         return {
           'acronymsByBookId': data.acronymsByBookId,
-          'titlesByBookId': {
-            for (final row in rows)
-              if ((row['bookId'], row['title']) case (
-                final int id,
-                final String title,
-              ))
-                id: title,
-          },
+          'titlesByBookId': titlesByBookId,
           'bookIdsByBigram': data.bookIdsByBigram,
           'rowCount': data.rowCount,
           'quotedWordsByBookId': data.quotedWordsByBookId,

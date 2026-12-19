@@ -1,4 +1,5 @@
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -42,6 +43,9 @@ class _Files extends Fake implements FileSystemData {
 }
 
 class _ReadyIndex extends Fake implements TantivyDataProvider {
+  @override
+  Future<bool> indexedBooksReady() async => true;
+
   @override
   Future<bool> reopenIndex({bool force = false}) async => true;
 }
@@ -669,6 +673,9 @@ Future<void> main() async {
 }
 
 class _NativeIndex extends Fake implements TantivyDataProvider {
+  @override
+  Future<bool> indexedBooksReady() async => true;
+
   _NativeIndex(this.value);
 
   @override

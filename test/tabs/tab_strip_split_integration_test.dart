@@ -147,7 +147,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 20));
     await gesture.moveTo(target);
-    await tester.pump();
+    // אזור הקריאה מקבל את הגרירה רק אחרי סף המשיכה מהרצועה (#7121).
+    await tester.pump(kTabTearOutDelay);
     await gesture.up();
     await tester.pumpAndSettle();
   }

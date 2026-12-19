@@ -57,7 +57,7 @@ class IndexingFailureReporter {
         : 'Indexing failures';
     final buffer = StringBuffer()
       ..writeln(
-        '=== $title ${(timestamp ?? DateTime.now()).toIso8601String()} ===',
+        '=== $title ${(timestamp ?? DateTime.now()).toUtc().toIso8601String()} ===',
       )
       ..writeln('Version: ${version ?? ErrorLogFile.appVersion}');
     if (elapsed != null) buffer.writeln('Duration: ${elapsed.inSeconds}s');

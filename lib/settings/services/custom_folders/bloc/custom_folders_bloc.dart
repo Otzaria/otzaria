@@ -1,5 +1,6 @@
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
+
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
@@ -27,14 +28,23 @@ part 'custom_folders_state.dart';
 
 typedef LoadCustomFoldersFn = List<CustomFolder> Function();
 typedef SaveCustomFoldersFn = Future<void> Function(List<CustomFolder> folders);
-typedef SyncCustomFoldersFn =
-    Future<FileSyncResult> Function(
-      List<CustomFolder> folders, {
-      String? onlyFolderPath,
-    });
+typedef SyncCustomFoldersFn = Future<FileSyncResult> Function(
+  List<CustomFolder> folders, {
+  String? onlyFolderPath,
+});
 typedef DeleteCustomFolderFromDbFn = Future<void> Function(CustomFolder folder);
 
 class CustomFoldersBloc extends Bloc<CustomFoldersEvent, CustomFoldersState> {
+  static int _lastUiScanRequestId = 0;
+
+  /// מזהה שלילי, נפרד ממזהי התוספים ובקשות האינדוקס.
+  static int nextUiScanRequestId() => --_lastUiScanRequestId;
+
+  int _fullScansInProgress = 0;
+
+  /// האם אחת הסריקות הפעילות סורקת את כל התיקיות האישיות.
+  bool get isScanningAllFolders => _fullScansInProgress > 0;
+
   // תלות צרה במקום LibraryBloc מלא — בנייתו מאתחלת את כל ספקי הספרייה,
   // מה שמכביד על בדיקות ומרחיב את משטח התלויות שלא לצורך.
   final void Function(LibraryEvent event) _addLibraryEvent;
@@ -344,6 +354,7 @@ class CustomFoldersBloc extends Bloc<CustomFoldersEvent, CustomFoldersState> {
         completedScan: null,
       ),
     );
+    if (onlyFolderPath == null) _fullScansInProgress++;
     try {
       // בלי תיקיות אין מה לסרוק, והסנכרון פותח שני מסדים ומעכב את הרענון.
       final skipSync = currentFolders.isEmpty;
@@ -407,6 +418,8 @@ class CustomFoldersBloc extends Bloc<CustomFoldersEvent, CustomFoldersState> {
                 ),
         ),
       );
+    } finally {
+      if (onlyFolderPath == null) _fullScansInProgress--;
     }
   }
 

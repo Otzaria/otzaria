@@ -121,6 +121,122 @@ void main() {
     });
   });
 
+  group('כלל category — ספרי יסוד בקטגוריית שורש', () {
+    final rules = fixtureAliasRules();
+    const empty = AcronymCacheData(
+      acronymsByBookId: {},
+      bookIdsByBigram: {},
+      rowCount: 0,
+    );
+
+    Map<int, List<String>> categoryOf(
+      List<({int id, String title, String? baseCategory})> books, {
+      Map<int, List<String>> literal = const {},
+    }) => withCategoryAliases(
+      AcronymCacheData(
+        acronymsByBookId: literal,
+        bookIdsByBigram: buildBookAliasBigrams(literal),
+        rowCount: 0,
+      ),
+      books,
+      rules,
+    ).acronymsByBookId;
+
+    test('וקטורי הבדיקה המשותפים (data/category_rules_cases.tsv)', () {
+      final cases = categoryRuleCases();
+      expect(cases.length, greaterThan(5));
+      for (final (root, title, aliases) in cases) {
+        final category = categoryOf([
+          (id: 1, title: title, baseCategory: root),
+        ]);
+        // הכינויים מתחלקים בין הנגזרים מהכותרת לכינויי הספר, ולכן הסדר שונה
+        // מהמימוש המפנה: משווים בלי סדר, אבל גם בלי כפילויות.
+        final all = [...derivedBookAliases(title, rules), ...?category[1]];
+        expect(all, unorderedEquals(aliases), reason: title);
+      }
+    });
+
+    test('רק לספר היסוד עצמו, לא לכל ספר באותה כותרת', () {
+      final category = categoryOf([
+        (id: 1, title: 'נדה', baseCategory: 'תלמוד בבלי'),
+        (id: 2, title: 'נדה', baseCategory: null),
+        (id: 3, title: 'משנה פאה', baseCategory: null),
+      ]);
+      expect(category[1], ['בבלי נדה', 'תלמוד בבלי נדה', 'תלמוד נדה']);
+      expect(category.keys, [1]);
+      // ספר אישי או מסד מצורף באותה כותרת: הגזירה לפי כותרת בלבד.
+      expect(derivedBookAliases('נדה', rules), isEmpty);
+    });
+
+    test('הקטגוריה מנורמלת, וספר ששמו שם הקטגוריה אינו מקבל כינוי', () {
+      final category = categoryOf([
+        (id: 1, title: 'כתובות', baseCategory: 'תלמוד  בבלי'),
+        (id: 2, title: 'משנה', baseCategory: 'משנה'),
+      ]);
+      expect(category[1], contains('תלמוד כתובות'));
+      expect(category.containsKey(2), isFalse);
+    });
+
+    test('כינוי מילולי או כותרת של ספר אחר, ושני ספרים — נשמט', () {
+      final category = categoryOf(
+        [
+          (id: 1, title: 'נדרים', baseCategory: 'תלמוד בבלי'),
+          (id: 2, title: 'ביאור גמרא נוחה', baseCategory: null),
+          (id: 3, title: 'משנה ברכות', baseCategory: 'משנה'),
+          (id: 4, title: 'ברכות', baseCategory: 'משנה'),
+        ],
+        literal: {
+          2: ['תלמוד נדרים'],
+        },
+      );
+      expect(category[1], ['בבלי נדרים', 'תלמוד בבלי נדרים']);
+      expect(category[2], ['תלמוד נדרים']);
+      expect(category.containsKey(3), isFalse);
+      expect(category.containsKey(4), isFalse);
+    });
+
+    test('אחרי הכינויים המילוליים, בלי כפילות, ונכנסים למסננת', () {
+      final data = withCategoryAliases(
+        AcronymCacheData(
+          acronymsByBookId: {
+            1: ['משניות ברכות', 'ברכות משניות'],
+          },
+          bookIdsByBigram: const {},
+          rowCount: 2,
+        ),
+        [(id: 1, title: 'משנה ברכות', baseCategory: 'משנה')],
+        rules,
+      );
+      expect(data.acronymsByBookId[1], ['משניות ברכות', 'ברכות משניות']);
+      final withNew = withCategoryAliases(
+        empty,
+        [(id: 7, title: 'משנה כתובות', baseCategory: 'משנה')],
+        rules,
+      );
+      expect(withNew.acronymsByBookId[7], ['משניות כתובות']);
+      expect(withNew.candidatesFor('משניות כתו')!.contains(7), isTrue);
+      expect(withNew.rowCount, 0);
+    });
+
+    test('בלי כללי category — הנתונים כפי שהם', () {
+      expect(rules.hasCategoryRules, isTrue);
+      final noCategory = BookAliasRules.fromRows([
+        (id: 1, kind: 'phrase', pattern: 'תוספות', replacement: 'תוס'),
+        (id: 2, kind: 'category', pattern: 'משנה', replacement: ''),
+      ]);
+      expect(noCategory.hasCategoryRules, isFalse);
+      expect(
+        identical(
+          withCategoryAliases(empty, [
+            (id: 1, title: 'משנה ברכות', baseCategory: 'משנה'),
+          ], noCategory),
+          empty,
+        ),
+        isTrue,
+      );
+    });
+  });
+
   group('derivedBookAliasesOfCatalog', () {
     final rules = fixtureAliasRules();
 

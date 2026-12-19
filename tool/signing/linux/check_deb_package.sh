@@ -5,7 +5,7 @@
 # usage: check_deb_package.sh <package.deb> <repo-root> [<report-dir>]
 #
 # The Otzaria .deb carries no signature of its own (apt trusts signed repository metadata, which
-# the project does not publish; docs/security/code-signing.md). Its integrity comes from the signed
+# the project does not publish). Its integrity comes from the signed
 # SHA256SUMS, the OpenPGP signature on it and the build attestation, so this script checks the
 # package itself: apt resolves the dependencies, the files, the launcher symlink created by the
 # maintainer scripts, the libraries, a headless start, reinstall, removal, purge, no stray files.

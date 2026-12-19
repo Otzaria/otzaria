@@ -10,6 +10,7 @@ import 'package:otzaria/tools/calendar/models/calendar_location.dart';
 import 'package:otzaria/tools/calendar/models/zman_alert_preference.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alert_planner.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
+import 'package:otzaria/tools/calendar/services/calendar_google_outbox.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -178,6 +179,8 @@ class CalendarAlertsOwner {
     await _idle?.future;
   }
 
+  final _googleOutbox = CalendarGoogleOutbox();
+
   static String _newEpoch() {
     final random = Random();
     return '${DateTime.now().microsecondsSinceEpoch}-${random.nextInt(1 << 32)}';
@@ -210,6 +213,15 @@ class CalendarAlertsOwner {
   ) async {
     try {
       switch (op) {
+        case 'claimGoogleWrite':
+          return await _inLane(
+            () async => _valueAck(
+              _googleOutbox.claim(
+                await _store.readValues(),
+                _stringArg(args, 'id'),
+              ),
+            ),
+          );
         case 'ensurePermission':
           return _valueAck(await _ensurePermission());
         case 'sendTest':
@@ -262,14 +274,69 @@ class CalendarAlertsOwner {
   >
   _stateCommands = {
     'snapshot': (_, _, _) => null,
-    'upsertEvent': (_, current, args) =>
-        _upsertEvents(current, [_eventArg(args['event'])]),
+    'upsertEvent': (_, current, args) {
+      var event = _eventArg(args['event']);
+      final stored = _decodeList(current[CalendarAlertsKeys.events])
+          .where((e) => _idOf(e) == event['id'])
+          .firstOrNull;
+      if (stored is Map && stored['googleEventId'] != null) {
+        event = {...event, 'googleEventId': stored['googleEventId']};
+      }
+      return {
+        if (args['syncGoogle'] == true ||
+            event['googleEventId'] != null ||
+            CalendarGoogleOutbox.read(current).containsKey(event['id']))
+          ...CalendarGoogleOutbox.stage(current, event),
+        ...?_upsertEvents(current, [event]),
+      };
+    },
     'deleteEvent': (_, current, args) {
       final id = _stringArg(args, 'id');
-      return _replaceEvents(current, (events) {
-        events.removeWhere((e) => _idOf(e) == id);
-      });
+      final stored = _decodeList(current[CalendarAlertsKeys.events])
+          .where((e) => _idOf(e) == id)
+          .firstOrNull;
+      return {
+        if (stored is Map &&
+            (args['syncGoogle'] == true ||
+                stored['googleEventId'] != null ||
+                CalendarGoogleOutbox.read(current).containsKey(id)))
+          ...CalendarGoogleOutbox.stage(
+            current,
+            Map<String, Object?>.from(stored),
+            deleted: true,
+          ),
+        ...?_replaceEvents(
+          current,
+          (events) => events.removeWhere((e) => _idOf(e) == id),
+        ),
+      };
     },
+    'queueGoogleEvent': (_, current, args) {
+      if (!CalendarGoogleOutbox.isCurrentConnection(args)) return null;
+      final id = _stringArg(args, 'id');
+      if (CalendarGoogleOutbox.read(current).containsKey(id)) {
+        return null;
+      }
+      final event = _decodeList(current[CalendarAlertsKeys.events])
+          .where((e) => _idOf(e) == id)
+          .firstOrNull;
+      if (event is! Map ||
+          (event['googleEventId'] as String?)?.isNotEmpty == true) {
+        return null;
+      }
+      return CalendarGoogleOutbox.stage(
+        current,
+        Map<String, Object?>.from(event),
+      );
+    },
+    'finishGoogleWrite': (owner, current, args) =>
+        owner._googleOutbox.finish(current, args),
+    'discardGoogleWrites': (owner, current, _) =>
+        owner._googleOutbox.discard(current),
+    'importGoogleEvents': (_, current, args) =>
+        CalendarGoogleOutbox.isCurrentConnection(args)
+        ? CalendarGoogleOutbox.importEvents(current, args)
+        : null,
     'setEventGoogleId': (_, current, args) {
       final id = _stringArg(args, 'id');
       final googleId = _stringArg(args, 'googleId');
@@ -319,18 +386,21 @@ class CalendarAlertsOwner {
           throw const _InvalidCommand('kind');
       }
     },
-    'removeSourceEvents': (_, current, args) {
+    'removeSourceEvents': (owner, current, args) {
       switch (args['kind']) {
         case 'google':
           // אירוע שנוצר באוצריא ונדחף לגוגל שומר id מקומי, ולכן נשאר.
-          return _replaceEvents(current, (events) {
-            events.removeWhere(
-              (e) =>
-                  e is Map &&
-                  e['googleEventId'] != null &&
-                  e['googleEventId'] == e['id'],
-            );
-          });
+          return {
+            ...owner._googleOutbox.discard(current),
+            ...?_replaceEvents(current, (events) {
+              events.removeWhere(
+                (e) =>
+                    e is Map &&
+                    e['googleEventId'] != null &&
+                    e['googleEventId'] == e['id'],
+              );
+            }),
+          };
         case 'ics':
           final sourceId = _stringArg(args, 'sourceId');
           return _replaceEvents(current, (events) {
@@ -494,8 +564,9 @@ class CalendarAlertsOwner {
     if (_cleanedStoredEvents) return;
     _cleanedStoredEvents = true;
     final current = await _store.readValues();
-    final changed = _replaceEvents(current, (_) {});
-    if (changed == null) return;
+    final changed = _replaceEvents(current, (_) {}) ?? <String, Object?>{};
+    changed.addAll(CalendarGoogleOutbox.recover({...current, ...changed}));
+    if (changed.isEmpty) return;
     await _store.writeValues(changed);
     current.addAll(changed);
     _publish(current);

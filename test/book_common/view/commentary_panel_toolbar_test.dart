@@ -1,6 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/view/commentary_panel_toolbar.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -30,7 +29,6 @@ void main() {
                       ? AppThemeVariant.white
                       : AppThemeVariant.standard,
                 );
-          var next = 0;
           await tester.pumpWidget(
             MaterialApp(
               theme: theme,
@@ -54,20 +52,16 @@ void main() {
                       onToggleAllExpanded: () {},
                       onOpenInNewTab: () {},
                       onOpenSearch: () {},
-                      onNextCommentator: () => next++,
                     ),
                   ),
                 ),
               ),
             ),
           );
-          await tester.tap(find.byTooltip('המפרש הבא'));
-          await tester.pumpAndSettle();
-          expect(next, 1);
-          expect(find.byType(IconButton), findsNWidgets(5));
+          expect(find.byType(IconButton), findsNWidgets(4));
           final bounds = tester.getRect(find.byType(CommentaryPanelToolbar));
           final buttons = [
-            for (var i = 0; i < 5; i++)
+            for (var i = 0; i < 4; i++)
               tester.getRect(find.byType(IconButton).at(i)),
           ]..sort((a, b) => a.left.compareTo(b.left));
           for (final button in buttons) {
@@ -83,39 +77,28 @@ void main() {
     }
   }
 
-  testWidgets('המפרש הבא מתורגם, נגיש למקלדת וניתן להשבתה (#6183)', (
-    tester,
-  ) async {
-    var calls = 0;
-    Future<void> pump({required bool enabled}) => tester.pumpWidget(
-      MaterialApp(
-        home: SettingsTextScope(
-          language: SettingsLanguage.english,
-          child: Scaffold(
-            body: CommentaryPanelToolbar(
-              onOpenFilter: () {},
-              allExpanded: true,
-              onOpenSearch: () {},
-              onNextCommentator: enabled ? () => calls++ : null,
+  testWidgets('אין בסרגל חץ למפרש הבא (#7157)', (tester) async {
+    for (final language in SettingsLanguage.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsTextScope(
+            language: language,
+            child: Scaffold(
+              body: CommentaryPanelToolbar(
+                onOpenFilter: () {},
+                allExpanded: true,
+                onToggleAllExpanded: () {},
+                onOpenInNewTab: () {},
+                onOpenSearch: () {},
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await pump(enabled: true);
-    expect(find.byTooltip('Next commentator'), findsOneWidget);
-    Focus.of(
-      tester.element(find.byIcon(FluentIcons.arrow_down_24_regular)),
-    ).requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pump();
-    expect(calls, 1);
-    await pump(enabled: false);
-    final button = find.ancestor(
-      of: find.byTooltip('Next commentator'),
-      matching: find.byType(IconButton),
-    );
-    expect(tester.widget<IconButton>(button).onPressed, isNull);
+      );
+      expect(find.byIcon(FluentIcons.arrow_down_24_regular), findsNothing);
+      expect(find.byTooltip('המפרש הבא'), findsNothing);
+      expect(find.byTooltip('Next commentator'), findsNothing);
+      expect(find.byType(IconButton), findsNWidgets(4));
+    }
   });
 }

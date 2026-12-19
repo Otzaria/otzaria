@@ -449,7 +449,7 @@ void main() {
         await tester.pump();
         expect(images, hasLength(1));
         expect(
-          find.text('הגודל הכולל של הצרופות מוגבל ל-20 MiB.'),
+          find.text('הגודל הכולל של הצרופות מוגבל ל-20 MiB'),
           findsOneWidget,
         );
         UiSnack.hide();
@@ -612,6 +612,10 @@ void main() {
       await tester.pump();
 
       expect(images, hasLength(AppReportImage.maxCount));
+      expect(
+        find.text('ניתן לצרף עד ${AppReportImage.maxCount} תמונות לדיווח'),
+        findsOneWidget,
+      );
       UiSnack.hide();
       await tester.pump(const Duration(seconds: 5));
     });
@@ -645,7 +649,7 @@ void main() {
           'שמוצג 4.76.png',
           'שמוצג 10.00.png',
         ]);
-        expect(find.text('תמונה גדולה מ-10 MiB לא צורפה.'), findsOneWidget);
+        expect(find.text('תמונה גדולה מ-10 MiB לא צורפה'), findsOneWidget);
         UiSnack.hide();
         await tester.pump(const Duration(seconds: 5));
       },

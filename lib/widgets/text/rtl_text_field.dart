@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:intl/intl.dart' show Bidi;
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/widgets/text/rtl_hard_break_workaround.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
@@ -258,17 +259,16 @@ class _RtlTextFieldState extends State<RtlTextField> {
       return;
     }
     unawaited(
-      Clipboard.setData(
-        ClipboardData(text: selection.textInside(value.text)),
-      ).catchError((Object error, StackTrace stackTrace) {
-        FlutterError.reportError(
-          FlutterErrorDetails(
-            exception: error,
-            stack: stackTrace,
-            context: ErrorDescription('בעת העתקת טקסט'),
-          ),
-        );
-      }),
+      Clipboard.setData(ClipboardData(text: selection.textInside(value.text)))
+          .catchError((Object error, StackTrace stackTrace) {
+            FlutterError.reportError(
+              FlutterErrorDetails(
+                exception: error,
+                stack: stackTrace,
+                context: ErrorDescription('בעת העתקת טקסט'),
+              ),
+            );
+          }),
     );
     final editable = _editable;
     if (editable == null) return;
@@ -346,6 +346,8 @@ class _RtlTextFieldState extends State<RtlTextField> {
       defaultTargetPlatform == TargetPlatform.android;
 
   PointerDeviceKind? _lastPointerKind;
+  int? _tapPointer;
+  Offset? _tapDownPosition;
   final _verticalCaret = _DefaultVerticalCaretAction();
 
   @override
@@ -389,6 +391,7 @@ class _RtlTextFieldState extends State<RtlTextField> {
       onSubmitted: _hardBreakWorkaroundActive
           ? _handleRawOnSubmitted
           : widget.onSubmitted,
+      onTap: isRtl ? _snapTapPastLineEdge : null,
       autofocus: shouldUseAutofocus,
       keyboardType: widget.keyboardType,
       textInputAction: widget.textInputAction,
@@ -543,8 +546,23 @@ class _RtlTextFieldState extends State<RtlTextField> {
     return Listener(
       onPointerDown: (event) {
         _lastPointerKind = event.kind;
+        if (isRtl && _tapPointer == null && event.buttons == kPrimaryButton) {
+          _tapPointer = event.pointer;
+          _tapDownPosition = HardwareKeyboard.instance.isShiftPressed
+              ? null
+              : event.position;
+        }
         if (event.buttons == 2) {
           _showContextMenu(context, event.position);
+        }
+      },
+      onPointerUp: (event) {
+        if (event.pointer == _tapPointer) _tapPointer = null;
+      },
+      onPointerCancel: (event) {
+        if (event.pointer == _tapPointer) {
+          _tapPointer = null;
+          _tapDownPosition = null;
         }
       },
       child: textField,
@@ -809,6 +827,73 @@ class _RtlTextFieldState extends State<RtlTextField> {
       offset: forward ? grapheme.end : grapheme.start,
       affinity: forward ? TextAffinity.upstream : TextAffinity.downstream,
     );
+  }
+
+  /// לחיצה מעבר לקצה של שורת RTL: המנוע מחזיר את קצה מילת ה-LTR שבקצה, ולכן
+  /// הסמן עובר לקצה הלוגי של השורה (משמאל — סופה, מימין — תחילתה).
+  void _snapTapPastLineEdge() {
+    final point = _tapDownPosition;
+    _tapDownPosition = null;
+    if (!mounted || point == null) return;
+    final editable = _editable;
+    final controller = _boundController;
+    final selection = controller.selection;
+    final text = controller.text;
+    if (editable == null ||
+        !selection.isValid ||
+        !selection.isCollapsed ||
+        selection.end > text.length) {
+      return;
+    }
+    final render = editable.renderEditable;
+    var position = selection.extent;
+    // אחרי LF, פגיעת upstream בשולי השורה שייכת לשורה שלפני השבר.
+    if (position.affinity == TextAffinity.upstream &&
+        position.offset > 0 &&
+        text.codeUnitAt(position.offset - 1) == 10) {
+      position = TextPosition(
+        offset: snapOffsetOutOfCrlf(text, position.offset - 1),
+      );
+    }
+    final line = render.getLineAtOffset(position);
+    // לפני פריסה של ערך חדש השורה לא ידועה.
+    if (!line.isValid || line.end > text.length) return;
+    var end = line.end;
+    while (end > line.start &&
+        (text.codeUnitAt(end - 1) == 10 || text.codeUnitAt(end - 1) == 13)) {
+      end--;
+    }
+    final boxes = render.getBoxesForSelection(
+      TextSelection(baseOffset: line.start, extentOffset: end),
+    );
+    final tap = render.globalToLocal(point);
+    // רק כשהלחיצה בגובה השורה של הסמן: אחרי שבירת שורה המנוע עשוי להחזיר
+    // מיקום בשורה הבאה.
+    if (!boxes.any((box) => box.direction == TextDirection.rtl) ||
+        !boxes.any((box) => tap.dy >= box.top && tap.dy <= box.bottom)) {
+      return;
+    }
+    final x = tap.dx;
+    final TextSelection target;
+    if (boxes.every((box) => x < box.left)) {
+      // בגלישה רכה upstream משאיר את הסמן בסוף השורה ולא בתחילת הבאה.
+      final wraps =
+          end < text.length &&
+          !TextLayoutMetrics.isLineTerminator(text.codeUnitAt(end));
+      target = TextSelection.collapsed(
+        offset: end,
+        affinity: wraps ? TextAffinity.upstream : TextAffinity.downstream,
+      );
+    } else if (boxes.every((box) => x > box.right)) {
+      target = TextSelection.collapsed(offset: line.start);
+    } else {
+      return;
+    }
+    // גם תיבות של פיסוק לטיני עשויות לקבל כיוון RTL.
+    if (target != selection &&
+        Bidi.hasAnyRtl(text.substring(line.start, end))) {
+      controller.selection = target;
+    }
   }
 
   /// מרכז הסמן ב-[position] בקואורדינטות של [render], כולל הגלילה.

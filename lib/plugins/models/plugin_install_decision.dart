@@ -82,8 +82,13 @@ PluginInstallDecision resolvePluginInstallDecision({
 
   return PluginInstallDecision(
     orderedPermissions: ordered,
+    // בעדכון, הרשאת פעולה שלא הוחלט עליה נשאלת ברגע השימוש ולא כאן.
     newPermissions: ordered
-        .where((p) => !previousGrantedPermissions.containsKey(p))
+        .where(
+          (p) =>
+              !previousGrantedPermissions.containsKey(p) &&
+              !(isUpdate && pluginRuntimePromptPermissions.contains(p)),
+        )
         .toList(),
     revokedPermissions: ordered
         .where(

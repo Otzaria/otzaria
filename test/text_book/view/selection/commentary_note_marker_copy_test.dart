@@ -119,7 +119,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('(1)', findRichText: true), findsWidgets);
     final region = tester.widget<SelectableRegion>(
-      find.byType(SelectableRegion).first,
+      find.bySubtype<SelectableRegion>().first,
     );
     region.focusNode!.requestFocus();
     await tester.pump();

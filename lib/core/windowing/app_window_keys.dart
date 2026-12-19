@@ -30,6 +30,7 @@ class AppWindowKeys {
   /// נשמר בחלון גם כשהרצועה אינה מוצגת, למשל בספרייה ובהגדרות.
   late final TabThumbnailCache tabThumbnails = TabThumbnailCache(
     capture: tabContentBoundaries.captureThumbnail,
+    windowMetrics: () => tabContentBoundaries.windowMetrics,
   );
 
   /// יעדי הסיור המודרך.

@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/models/personal_note_edit.dart';
 
 class PersonalNotesState extends Equatable {
   final bool isLoading;
@@ -39,9 +40,7 @@ class PersonalNotesState extends Equatable {
   final int? newNoteSourceSelectionOffset;
   final bool newNotePunctuationHidden;
   final PdfNoteAnchor? newNotePdfAnchor;
-  final String? newNoteInitialContent;
-  final PersonalNoteContentFormat? newNoteInitialFormat;
-  final List<String> newNoteInitialTags;
+  final PersonalNoteEditTransfer? newNoteEditTransfer;
 
   const PersonalNotesState({
     required this.isLoading,
@@ -70,9 +69,7 @@ class PersonalNotesState extends Equatable {
     this.newNoteSourceSelectionOffset,
     this.newNotePunctuationHidden = false,
     this.newNotePdfAnchor,
-    this.newNoteInitialContent,
-    this.newNoteInitialFormat,
-    this.newNoteInitialTags = const [],
+    this.newNoteEditTransfer,
   });
 
   const PersonalNotesState.initial()
@@ -102,9 +99,7 @@ class PersonalNotesState extends Equatable {
       newNoteSourceSelectionOffset = null,
       newNotePunctuationHidden = false,
       newNotePdfAnchor = null,
-      newNoteInitialContent = null,
-      newNoteInitialFormat = null,
-      newNoteInitialTags = const [];
+      newNoteEditTransfer = null;
 
   PersonalNotesState copyWith({
     bool? isLoading,
@@ -133,9 +128,7 @@ class PersonalNotesState extends Equatable {
     int? newNoteSourceSelectionOffset,
     bool? newNotePunctuationHidden,
     PdfNoteAnchor? newNotePdfAnchor,
-    String? newNoteInitialContent,
-    PersonalNoteContentFormat? newNoteInitialFormat,
-    List<String>? newNoteInitialTags,
+    PersonalNoteEditTransfer? newNoteEditTransfer,
     bool clearNewNoteData = false,
     bool clearNewNoteSourceSelection = false,
     bool clearNewNotePdfAnchor = false,
@@ -195,20 +188,18 @@ class PersonalNotesState extends Equatable {
       newNotePunctuationHidden: clearNewNoteData
           ? false
           : (newNotePunctuationHidden ?? this.newNotePunctuationHidden),
+      newNoteEditTransfer: clearNewNoteData
+          ? null
+          : newNoteEditTransfer ??
+                (newNoteSessionToken != null &&
+                        newNoteSessionToken != this.newNoteSessionToken
+                    ? null
+                    : this.newNoteEditTransfer),
       newNotePdfAnchor: clearNewNoteData
           ? null
           : clearNewNotePdfAnchor
           ? newNotePdfAnchor
           : (newNotePdfAnchor ?? this.newNotePdfAnchor),
-      newNoteInitialContent: clearNewNoteData
-          ? null
-          : (newNoteInitialContent ?? this.newNoteInitialContent),
-      newNoteInitialFormat: clearNewNoteData
-          ? null
-          : (newNoteInitialFormat ?? this.newNoteInitialFormat),
-      newNoteInitialTags: clearNewNoteData
-          ? const []
-          : (newNoteInitialTags ?? this.newNoteInitialTags),
     );
   }
 
@@ -240,8 +231,6 @@ class PersonalNotesState extends Equatable {
     newNoteSourceSelectionOffset,
     newNotePunctuationHidden,
     newNotePdfAnchor,
-    newNoteInitialContent,
-    newNoteInitialFormat,
-    newNoteInitialTags,
+    newNoteEditTransfer,
   ];
 }

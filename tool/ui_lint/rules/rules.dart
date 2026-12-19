@@ -1,5 +1,6 @@
 import '../ui_lint.dart';
 import 'brightness_color_rule.dart';
+import 'component_theme_override_rule.dart';
 import 'deprecated_component_rule.dart';
 import 'elevation_shadow_rule.dart';
 import 'forbidden_component_rule.dart';
@@ -73,6 +74,7 @@ const List<UiLintRule> uiLintRules = [
   DeprecatedComponentRule(),
   ForbiddenComponentRule(),
   TextAlignPhysicalRule(),
+  ComponentThemeOverrideRule(),
 ];
 
 /// כללים מועמדים, דוח בלבד: ראו [PendingUiLintRule]. לא נבדקים מול

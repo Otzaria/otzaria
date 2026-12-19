@@ -337,6 +337,8 @@ class BackupService {
         'הרשימה עצמה נשמרת בהגדרות',
     'index': 'אינדקס החיפוש, נבנה מחדש מהספרים',
     'library_update_cache': 'קאש הורדות זמני',
+    'library_release_cache':
+        'מטמון רשימות ה-releases והמניפסטים של עדכון הספרייה; נבנה מחדש מהרשת',
     'pending_library_changes':
         '"מה חדש בספרים" שהורד או נמסר מהמעדכן הלא-מקוון וטרם הוצג; '
         'שייך לעדכון הספרייה במכשיר זה',
@@ -385,6 +387,7 @@ class BackupService {
     SettingsRepository.keyOfficialAdoptionAttempts,
     SettingsRepository.keyRejectedOfficialPackages,
     // חותמות זמן ומזהים תפעוליים: שחזור ערך ישן מבלבל את התזמון.
+    SettingsRepository.keyCalendarGoogleOutbox,
     'key-last-auto-backup',
     _kLastPartialAutoBackupKey,
     SettingsRepository.keyCalendarEventNotificationIds,
@@ -515,6 +518,7 @@ class BackupService {
   @visibleForTesting
   static bool isNonSettingKey(String key) =>
       key == SettingsRepository.keyAttachedLibraryPortableMigration ||
+      key == SettingsRepository.keyPublishedOfficialLibraries ||
       key == FindRefPreferenceStore.scoresKey ||
       key == FindRefPreferenceStore.queriesKey ||
       _nonSettingKeyPrefixes.any(key.startsWith);
@@ -1060,6 +1064,7 @@ class BackupService {
       // בייבוא ממזג ההגדרות אינן נכנסות כלל: נתיב הספרייה, נתיב מסד הנתונים
       // והתיקיות המותאמות מתארים את המכשיר שממנו הגיע הקובץ, לא את זה.
       if (!isMerge) {
+        settings.remove(SettingsRepository.keyCalendarGoogleOutbox);
         await _restoreSettings(settings);
         if (settings.containsKey(HiddenLibraryStore.bookKeysSetting) ||
             settings.containsKey(HiddenLibraryStore.categoryPathsSetting)) {

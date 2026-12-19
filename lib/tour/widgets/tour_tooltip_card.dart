@@ -82,7 +82,7 @@ class TourTooltipCard extends StatelessWidget {
                       child: Icon(
                         isLastStep
                             ? FluentIcons.checkmark_circle_24_regular
-                            : FluentIcons.sparkle_24_regular,
+                            : FluentIcons.lightbulb_24_regular,
                         color: colorScheme.onSecondaryContainer,
                       ),
                     ),

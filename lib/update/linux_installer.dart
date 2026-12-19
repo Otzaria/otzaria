@@ -77,14 +77,24 @@ ${relaunch}rm -f "\$0" || true
 ''';
 }
 
+/// אין מנהל חבילות נתמך: הקורא רשאי לפתוח את הקובץ במתקין הגרפי. כל כשל אחר אינו רשאי.
+class NoSupportedPackageManagerException implements Exception {
+  const NoSupportedPackageManagerException();
+  @override
+  String toString() => 'No supported package manager found';
+}
+
 Future<bool> _commandExists(String command) async {
   final result = await Process.run('which', [command]);
   return result.exitCode == 0;
 }
 
-Future<String?> _firstAvailableCommand(List<String> commands) async {
+Future<String?> _firstAvailableCommand(
+  List<String> commands,
+  Future<bool> Function(String command) exists,
+) async {
   for (final command in commands) {
-    if (await _commandExists(command)) return command;
+    if (await exists(command)) return command;
   }
   return null;
 }
@@ -96,13 +106,16 @@ Future<void> installLinuxUpdate({
   required File packageFile,
   required bool relaunchApp,
   String? expectedSha256,
+  @visibleForTesting Future<bool> Function(String command)? commandExists,
 }) async {
+  final exists = commandExists ?? _commandExists;
   final isDeb = packageFile.path.toLowerCase().endsWith('.deb');
   final packageManager = await _firstAvailableCommand(
     isDeb ? const ['apt'] : const ['dnf', 'zypper', 'yum'],
+    exists,
   );
   if (packageManager == null) {
-    throw Exception('No supported package manager found');
+    throw const NoSupportedPackageManagerException();
   }
 
   final scriptFile = File(
@@ -130,7 +143,7 @@ Future<void> installLinuxUpdate({
     'xterm',
   ];
   for (final terminal in terminals) {
-    if (await _commandExists(terminal)) {
+    if (await exists(terminal)) {
       await Process.start(terminal, [
         '-e',
         scriptFile.path,

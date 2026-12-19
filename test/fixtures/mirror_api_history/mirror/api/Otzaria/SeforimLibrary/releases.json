@@ -1,0 +1,43 @@
+[
+  {
+    "tag_name": "v40-20261201064231",
+    "name": "v40-20261201064231",
+    "draft": false,
+    "prerelease": false,
+    "created_at": "2026-12-01T06:42:31.000Z",
+    "published_at": "2026-12-01T06:42:31.000Z",
+    "assets": [
+      {
+        "name": "seforim.db.zst",
+        "state": "uploaded",
+        "content_type": "application/zstd",
+        "size": 2,
+        "browser_download_url": "https://github.com/Otzaria/SeforimLibrary/releases/download/v40-20261201064231/seforim.db.zst"
+      }
+    ]
+  },
+  {
+    "tag_name": "vectors-qa491-v40-20261201064231",
+    "name": "vectors-qa491-v40-20261201064231",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "otzaria-vectors-0e87cbd9-v40-base.manifest.json",
+        "state": "uploaded",
+        "content_type": "application/json",
+        "size": 2856,
+        "digest": "sha256:542c7c90938be2dff4358a6555b38ee3785a8b1f5093cf113aa3da6d077967f7",
+        "browser_download_url": "https://github.com/Otzaria/SeforimLibrary/releases/download/vectors-qa491-v40-20261201064231/otzaria-vectors-0e87cbd9-v40-base.manifest.json"
+      },
+      {
+        "name": "otzaria-vectors-0e87cbd9-v40-base.oxv.zst",
+        "state": "uploaded",
+        "content_type": "application/zstd",
+        "size": 7,
+        "digest": "sha256:32632ba72723025128afcf72a793cae2b80ced6409b6746017a12c58af5dd0a7",
+        "browser_download_url": "https://github.com/Otzaria/SeforimLibrary/releases/download/vectors-qa491-v40-20261201064231/otzaria-vectors-0e87cbd9-v40-base.oxv.zst"
+      }
+    ]
+  }
+]

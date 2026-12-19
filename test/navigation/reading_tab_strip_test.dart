@@ -1,11 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/view/pane_drop_geometry.dart';
 import 'package:otzaria/tabs/view/pane_drop_target.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
+import 'package:otzaria/widgets/misc/escape_layers.dart';
 
 class _StubTab extends OpenedTab {
   _StubTab(super.title);
@@ -27,7 +29,6 @@ class _StripLog {
   int menusOpened = 0;
   int droppedOutside = 0;
   int tabBuilds = 0;
-  final List<OpenedTab> springOpened = [];
 
   void reorder(OpenedTab tab, int index) {
     movedTab = tab;
@@ -47,6 +48,7 @@ void main() {
     required List<OpenedTab> tabs,
     void Function(OpenedTab, PaneDropSide)? onPaneDrop,
     ValueChanged<OpenedTab>? onShortDropInPlace,
+    FocusOnKeyEventCallback? onPaneKeyEvent,
     TextDirection textDirection = TextDirection.rtl,
     bool requireLongPress = false,
     bool withContextMenu = false,
@@ -78,9 +80,8 @@ void main() {
                   onReorder: log.reorder,
                   allowsShortDropSelection: (_) => true,
                   onShortDropInPlace: onShortDropInPlace,
-                  onDragStarted: (_, _) => log.dragStarts++,
-                  onSpringOpen: log.springOpened.add,
-                  onDroppedOutside: (_) => log.droppedOutside++,
+                  onDragStarted: (_, _, _) => log.dragStarts++,
+                  onDroppedOutside: (_, _) => log.droppedOutside++,
                   tabBuilder: (tab, index, width) {
                     log.tabBuilds++;
                     final content = SizedBox(
@@ -106,9 +107,13 @@ void main() {
                   key: paneKey,
                   tab: _StubTab('מוצג'),
                   onDrop: onPaneDrop ?? (_, _) {},
-                  child: const ColoredBox(
-                    color: Color(0xFFEEEEEE),
-                    child: SizedBox.expand(),
+                  child: Focus(
+                    autofocus: onPaneKeyEvent != null,
+                    onKeyEvent: onPaneKeyEvent,
+                    child: const ColoredBox(
+                      color: Color(0xFFEEEEEE),
+                      child: SizedBox.expand(),
+                    ),
                   ),
                 ),
               ),
@@ -127,134 +132,11 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 20));
     await gesture.moveTo(target);
-    await tester.pump();
+    // יעד מחוץ לרצועה מקבל את הגרירה רק אחרי סף המשיכה (#7121).
+    await tester.pump(kTabTearOutDelay);
     await gesture.up();
     await tester.pumpAndSettle();
   }
-
-  /// השהיית גרירה מעל [over], בלי לשחרר. מחזירה את המחווה כדי להמשיך אותה.
-  ///
-  /// היעדים נמדדים לפני תחילת הגרירה: משעה שהיא רצה, טקסט הכרטיסיה מופיע
-  /// פעמיים — במקומה המקורי ובמשוב הנגרר.
-  Future<TestGesture> hoverDrag(
-    WidgetTester tester,
-    String from,
-    String over, {
-    required Duration dwell,
-  }) async {
-    final start = tester.getCenter(find.text(from));
-    final target = tester.getCenter(find.text(over));
-    final gesture = await tester.startGesture(
-      start,
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump(const Duration(milliseconds: 20));
-    await gesture.moveTo(target);
-    await tester.pump(dwell);
-    return gesture;
-  }
-
-  group('פתיחת כרטיסיה בהשהיית גרירה', () {
-    testWidgets('השהייה מעל כרטיסיה אחרת פותחת אותה', (tester) async {
-      final log = _StripLog();
-      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
-      await tester.pumpWidget(host(log: log, tabs: tabs));
-
-      final gesture = await hoverDrag(
-        tester,
-        'א',
-        'ג',
-        dwell: kTabSpringOpenDelay + const Duration(milliseconds: 20),
-      );
-
-      expect(log.springOpened, [same(tabs[2])]);
-
-      await gesture.up();
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('מעבר חטוף מעל כרטיסיה אינו פותח אותה', (tester) async {
-      final log = _StripLog();
-      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
-      await tester.pumpWidget(host(log: log, tabs: tabs));
-
-      // חוצים את 'ב' בדרך אל 'ג' — פחות מזמן ההשהיה בכל אחת מהן.
-      final thirdTabCenter = tester.getCenter(find.text('ג'));
-      final gesture = await hoverDrag(
-        tester,
-        'א',
-        'ב',
-        dwell: const Duration(milliseconds: 80),
-      );
-      await gesture.moveTo(thirdTabCenter);
-      await tester.pump(const Duration(milliseconds: 80));
-
-      expect(log.springOpened, isEmpty);
-
-      await gesture.up();
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('השהייה מעל הכרטיסיה הנגררת עצמה אינה פותחת דבר', (
-      tester,
-    ) async {
-      final log = _StripLog();
-      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
-      await tester.pumpWidget(host(log: log, tabs: tabs));
-
-      final gesture = await hoverDrag(
-        tester,
-        'ב',
-        'ב',
-        dwell: kTabSpringOpenDelay + const Duration(milliseconds: 20),
-      );
-
-      expect(log.springOpened, isEmpty);
-
-      await gesture.up();
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('יציאה מהרצועה לפני תום ההשהיה מבטלת את הפתיחה', (
-      tester,
-    ) async {
-      final log = _StripLog();
-      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
-      await tester.pumpWidget(host(log: log, tabs: tabs));
-
-      final gesture = await hoverDrag(
-        tester,
-        'א',
-        'ג',
-        dwell: const Duration(milliseconds: 80),
-      );
-      await gesture.moveTo(tester.getCenter(find.byKey(paneKey)));
-      await tester.pump(kTabSpringOpenDelay + const Duration(milliseconds: 20));
-
-      expect(log.springOpened, isEmpty);
-
-      await gesture.up();
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('השהייה ארוכה פותחת פעם אחת בלבד', (tester) async {
-      final log = _StripLog();
-      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
-      await tester.pumpWidget(host(log: log, tabs: tabs));
-
-      final gesture = await hoverDrag(
-        tester,
-        'א',
-        'ג',
-        dwell: kTabSpringOpenDelay * 4,
-      );
-
-      expect(log.springOpened, hasLength(1));
-
-      await gesture.up();
-      await tester.pumpAndSettle();
-    });
-  });
 
   group('סידור מחדש', () {
     testWidgets('גרירה שמאלה ב-RTL מזיזה את הכרטיסיה קדימה ברשימה', (
@@ -282,7 +164,7 @@ void main() {
       expect(log.moves, 0);
     });
 
-    testWidgets('תזוזה קצרה מגבול ב-RTL פועלת לפי תא ההכנסה', (tester) async {
+    testWidgets('גרירה מגבול ב-RTL פועלת לפי תא ההכנסה', (tester) async {
       final log = _StripLog();
       final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
       final selected = <OpenedTab>[];
@@ -313,7 +195,7 @@ void main() {
       expect(selected, [same(tabs[1])]);
       expect(log.moves, 0);
 
-      await dropAt(const Offset(-8, 0));
+      await dropAt(const Offset(-11, 0));
       expect(log.moves, 1);
       expect(log.movedTab, same(tabs[1]));
       expect(log.newIndex, 2);
@@ -461,16 +343,14 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 20));
 
-      final offsets = <double>[];
+      // בגרירה בתוך הרצועה הכרטיסיה עצמה עוקבת אחרי הסמן (#7121), בלי קו.
       for (final index in [4, 8, 12, 20]) {
-        await gesture.moveTo(
-          Offset(strip.left + (index + 0.75) * width, strip.center.dy),
-        );
+        final x = strip.left + (index + 0.75) * width;
+        await gesture.moveTo(Offset(x, strip.center.dy));
         await tester.pump();
-        expect(lines, findsNWidgets(before + 1));
-        offsets.add(tester.getTopLeft(lines.last).dx);
+        expect(lines, findsNWidgets(before));
+        expect(tester.getCenter(find.text('0')).dx, moreOrLessEquals(x));
       }
-      expect(offsets.toSet(), hasLength(4));
       expect(log.tabBuilds, initialBuilds);
 
       await gesture.up();
@@ -481,7 +361,7 @@ void main() {
       expect(log.tabBuilds, initialBuilds);
     });
 
-    testWidgets('קו החיווי מופיע בגרירה מעל הרצועה ונעלם בשחרור', (
+    testWidgets('בגרירה בתוך הרצועה אין קו חיווי, והשכנה מפנה מקום', (
       tester,
     ) async {
       final log = _StripLog();
@@ -493,16 +373,19 @@ void main() {
         matching: find.byType(DecoratedBox),
       );
       final before = line().evaluate().length;
+      final first = tester.getCenter(find.text('א'));
+      final second = tester.getCenter(find.text('ב'));
 
       final gesture = await tester.startGesture(
-        tester.getCenter(find.text('א')),
+        first,
         kind: PointerDeviceKind.mouse,
       );
       await tester.pump(const Duration(milliseconds: 20));
-      await gesture.moveTo(tester.getCenter(find.text('ב')));
+      await gesture.moveTo(second);
       await tester.pump();
 
-      expect(line().evaluate().length, greaterThan(before));
+      expect(line().evaluate().length, before);
+      expect(tester.getCenter(find.text('ב')).dx, moreOrLessEquals(first.dx));
 
       await gesture.up();
       await tester.pumpAndSettle();
@@ -670,7 +553,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(log.menusOpened, 1);
       expect(log.moves, 0);
-      expect(log.springOpened, isEmpty);
     });
 
     testWidgets('אצבע שנייה לפני תום ההשהיה אינה נגררת', (tester) async {
@@ -829,12 +711,13 @@ void main() {
                     tabs: tabs,
                     widths: [for (final _ in tabs) itemHeight],
                     onReorder: log.reorder,
-                    onDragStarted: (tab, cancel) {
+                    onDragStarted: (tab, cancel, _) {
                       log.dragStarts++;
                       onDragStarted?.call(tab, cancel);
                     },
-                    onDragFinishedAnywhere: onDragFinished,
-                    onSpringOpen: log.springOpened.add,
+                    onDragFinishedAnywhere: onDragFinished == null
+                        ? null
+                        : (_) => onDragFinished(),
                     tabBuilder: (tab, index, extent) => SizedBox(
                       height: extent,
                       child: ColoredBox(
@@ -942,8 +825,11 @@ void main() {
         await gesture.moveBy(const Offset(30, 0));
         await tester.pump();
         final pane = tester.getRect(find.byKey(paneKey));
-        await gesture.moveTo(Offset(pane.right - 20, pane.center.dy));
-        await tester.pump();
+        // מעבר לסף המשיכה: 20 פיקסלים מהרצועה עדיין נשארים בה (#7121).
+        await gesture.moveTo(
+          Offset(pane.right - 20 - kTabTearOutDistance, pane.center.dy),
+        );
+        await tester.pump(kTabTearOutDelay);
         await gesture.up();
         await tester.pumpAndSettle();
         expect(log.dragStarts, 1);
@@ -989,6 +875,12 @@ void main() {
       List<OpenedTab> manyTabs() => [
         for (var i = 0; i < 12; i++) _StubTab('כרטיסיה $i'),
       ];
+
+      Future<void> pumpAutoScroll(WidgetTester tester) async {
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
 
       ScrollPosition stripPosition(WidgetTester tester) => tester
           .state<ScrollableState>(
@@ -1039,8 +931,9 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 20));
         await gesture.moveTo(Offset(strip.center.dx, strip.bottom - 8));
-        // מספיק זמן כדי להגיע לקצה — משם הגלילה חייבת לעצור מעצמה.
-        await tester.pumpAndSettle();
+        // מספיק זמן כדי להגיע לקצה — משם הגלילה חייבת לעצור מעצמה. שעון
+        // הגלילה אינו מתזמן פריימים, ולכן הזמן מקודם במפורש.
+        await pumpAutoScroll(tester);
 
         final position = stripPosition(tester);
         expect(position.pixels, position.maxScrollExtent);
@@ -1092,7 +985,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 20));
         await gesture.moveTo(Offset(strip.center.dx, strip.bottom - 8));
-        await tester.pumpAndSettle();
+        await pumpAutoScroll(tester);
         await gesture.up();
         await tester.pumpAndSettle();
 
@@ -1218,6 +1111,276 @@ void main() {
 
       expect(find.byType(ReadingTabStrip), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('גרירה בעכבר כמו בכרום (issue #7690)', () {
+    testWidgets('גרירה מתחילה רק אחרי 10 פיקסלים (issue #7690)', (
+      tester,
+    ) async {
+      final log = _StripLog();
+      await tester.pumpWidget(
+        host(log: log, tabs: [_StubTab('א'), _StubTab('ב')]),
+      );
+      final mouse = await tester.startGesture(
+        tester.getCenter(find.text('א')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await mouse.moveBy(const Offset(-6, 0));
+      await tester.pump();
+      expect(log.dragStarts, 0, reason: 'רעד של יד אינו גרירה');
+
+      await mouse.moveBy(const Offset(-6, 0));
+      await tester.pump();
+      expect(log.dragStarts, 1);
+      await mouse.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('שחרור אחרי 8 פיקסלים בוחר בלי להזיז כרטיסיה צרה', (
+      tester,
+    ) async {
+      final log = _StripLog();
+      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
+      final selected = <OpenedTab>[];
+      await tester.pumpWidget(
+        host(
+          log: log,
+          tabs: tabs,
+          tabWidths: const [10, 10, 10],
+          onShortDropInPlace: selected.add,
+        ),
+      );
+      final mouse = await tester.startGesture(
+        tester.getRect(find.byKey(ObjectKey(tabs[1]))).centerLeft,
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.moveBy(const Offset(-8, 0));
+      await mouse.up();
+      await tester.pumpAndSettle();
+
+      expect(log.moves, 0);
+      expect(log.dragStarts, 0);
+      expect(selected, [same(tabs[1])]);
+    });
+
+    testWidgets('Esc מבטל את הגרירה גם כשאצבע שנייה נוגעת בכרטיסיה', (
+      tester,
+    ) async {
+      final log = _StripLog();
+      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
+      await tester.pumpWidget(host(log: log, tabs: tabs));
+      final origin = tester.getCenter(find.text('א'));
+      final mouse = await tester.startGesture(
+        origin,
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.moveTo(tester.getCenter(find.text('ג')));
+      // לפני הפריים הבא הכרטיסיה עדיין מצוירת במקום הלחיצה המקורי.
+      final touch = await tester.startGesture(origin);
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.escape), isTrue);
+      await tester.pumpAndSettle();
+      await touch.up();
+      await mouse.up();
+      await tester.pumpAndSettle();
+
+      expect(log.dragStarts, 1);
+      expect(log.moves, 0);
+      expect(log.droppedOutside, 0);
+    });
+
+    testWidgets('גרירת חלון שעוטפת את הרצועה אינה גונבת את הגרירה '
+        '(issue #7690)', (tester) async {
+      final log = _StripLog();
+      var windowDrags = 0;
+      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
+      await tester.pumpWidget(
+        GestureDetector(
+          onPanStart: (_) => windowDrags++,
+          child: host(log: log, tabs: tabs),
+        ),
+      );
+      final strip = tester.getRect(find.byKey(stripKey));
+      await dragFrom(tester, 'ג', Offset(strip.right - 4, strip.center.dy));
+
+      expect(windowDrags, 0);
+      expect(log.moves, 1);
+      expect(log.newIndex, 0);
+    });
+
+    testWidgets('ביטול המצביע מחוץ לרצועה אינו שחרור בחוץ (issue #7690)', (
+      tester,
+    ) async {
+      final log = _StripLog();
+      OpenedTab? dropped;
+      await tester.pumpWidget(
+        host(
+          log: log,
+          tabs: [_StubTab('א'), _StubTab('ב')],
+          onPaneDrop: (tab, _) => dropped = tab,
+        ),
+      );
+      final mouse = await tester.startGesture(
+        tester.getCenter(find.text('א')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await mouse.moveTo(tester.getCenter(find.byKey(paneKey)));
+      await tester.pump(kTabTearOutDelay);
+      await mouse.cancel();
+      await tester.pumpAndSettle();
+
+      expect(log.dragStarts, 1);
+      expect(log.droppedOutside, 0);
+      expect(dropped, isNull);
+      expect(log.moves, 0);
+    });
+
+    for (final overPane in [false, true]) {
+      testWidgets('Esc בזמן גרירה מבטל ומחזיר '
+          '(${overPane ? 'מעל אזור הקריאה' : 'ברצועה'}, issue #7690)', (
+        tester,
+      ) async {
+        final log = _StripLog();
+        OpenedTab? dropped;
+        var paneEscapes = 0;
+        var overlayEscapes = 0;
+        if (overPane) {
+          KeyEventResult onOverlayKey(KeyEvent event) {
+            if (event is! KeyDownEvent ||
+                event.logicalKey != LogicalKeyboardKey.escape) {
+              return KeyEventResult.ignored;
+            }
+            overlayEscapes++;
+            return KeyEventResult.handled;
+          }
+
+          EscapeLayers.add(onOverlayKey, below: true);
+          addTearDown(() => EscapeLayers.remove(onOverlayKey));
+        }
+        final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
+        await tester.pumpWidget(
+          host(
+            log: log,
+            tabs: tabs,
+            onPaneDrop: (tab, _) => dropped = tab,
+            onPaneKeyEvent: (_, event) {
+              if (event is! KeyDownEvent ||
+                  event.logicalKey != LogicalKeyboardKey.escape) {
+                return KeyEventResult.ignored;
+              }
+              paneEscapes++;
+              return KeyEventResult.handled;
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        final strip = tester.getRect(find.byKey(stripKey));
+        final mouse = await tester.startGesture(
+          tester.getCenter(find.text('ג')),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await mouse.moveTo(
+          overPane
+              ? tester.getCenter(find.byKey(paneKey))
+              : Offset(strip.right - 4, strip.center.dy),
+        );
+        await tester.pump(kTabTearOutDelay);
+
+        expect(await tester.sendKeyEvent(LogicalKeyboardKey.escape), isTrue);
+        await tester.pumpAndSettle();
+        await mouse.up();
+        await tester.pumpAndSettle();
+
+        expect(log.dragStarts, 1);
+        expect(log.moves, 0);
+        expect(log.droppedOutside, 0);
+        expect(dropped, isNull);
+        expect(paneEscapes, 0);
+        expect(overlayEscapes, 0);
+        expect(tabs.map((t) => t.title), ['א', 'ב', 'ג']);
+      });
+    }
+
+    testWidgets('Esc בלי גרירה אינו נבלע (issue #7690)', (tester) async {
+      final log = _StripLog();
+      await tester.pumpWidget(
+        host(log: log, tabs: [_StubTab('א'), _StubTab('ב')]),
+      );
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.escape), isFalse);
+    });
+
+    testWidgets('רעד סביב אמצע השכנה אינו מקפיץ אותה (issue #7690)', (
+      tester,
+    ) async {
+      final log = _StripLog();
+      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
+      await tester.pumpWidget(
+        host(log: log, tabs: tabs, textDirection: TextDirection.ltr),
+      );
+      final strip = tester.getRect(find.byKey(stripKey));
+      final home = tester.getCenter(find.text('ב')).dx;
+      Offset at(double flow) => Offset(strip.left + flow, strip.center.dy);
+
+      final mouse = await tester.startGesture(
+        tester.getCenter(find.text('א')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      // אמצע ב' ב-150: חציה שלו מחליפה מקום מיד.
+      await mouse.moveTo(at(155));
+      await tester.pump();
+      final shifted = tester.getCenter(find.text('ב')).dx;
+      expect(shifted, moreOrLessEquals(home - tabWidth));
+
+      // רעד של 10 פיקסלים בחזרה אל מעבר לאמצע אינו מחזיר אותה.
+      await mouse.moveTo(at(145));
+      await tester.pump();
+      expect(tester.getCenter(find.text('ב')).dx, moreOrLessEquals(shifted));
+
+      await mouse.moveTo(at(130));
+      await tester.pump();
+      expect(tester.getCenter(find.text('ב')).dx, moreOrLessEquals(home));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(log.moves, 0);
+    });
+
+    testWidgets('ברצועה צפופה כל מקום נגיש בגרירה רציפה (issue #7690)', (
+      tester,
+    ) async {
+      // הכרטיסיות שאינן נבחרות מתכווצות בלי רוחב מזערי. הסף אינו גדול
+      // ממחצית הכרטיסיה הצרה, אחרת המקום שאחרי השכנה הבאה אינו נגיש.
+      final log = _StripLog();
+      final tabs = [for (var i = 0; i < 10; i++) _StubTab('$i')];
+      await tester.pumpWidget(
+        host(
+          log: log,
+          tabs: tabs,
+          textDirection: TextDirection.ltr,
+          tabWidths: [60, for (var i = 1; i < 10; i++) 7],
+        ),
+      );
+      final strip = tester.getRect(find.byKey(stripKey));
+      Offset at(double flow) => Offset(strip.left + flow, strip.center.dy);
+
+      final mouse = await tester.startGesture(
+        at(20),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      // אמצעי השכנות: 63.5, 70.5, 77.5. ב-74 המקום הוא אחרי השנייה.
+      for (var flow = 21.0; flow <= 74; flow++) {
+        await mouse.moveTo(at(flow));
+        await tester.pump();
+      }
+      await mouse.up();
+      await tester.pumpAndSettle();
+
+      expect(log.moves, 1);
+      expect(log.newIndex, 2);
     });
   });
 }

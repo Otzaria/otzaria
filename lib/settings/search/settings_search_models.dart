@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
@@ -34,6 +35,10 @@ class SettingsSearchEntry {
   /// ערכים ל-`{מפתח}` שבכותרת ובתיאור (למשל שם מצב שעשוי להשתנות).
   final Map<String, Object?> args;
 
+  /// האם הכרטיס מוצג בסביבה הנוכחית — אותו תנאי שהכרטיס עצמו משתמש בו.
+  /// תוצאה שהכרטיס שלה לא מוצג אינה מוצעת (#7153). null = תמיד מוצג.
+  final bool Function(BuildContext context)? isShown;
+
   const SettingsSearchEntry({
     required this.id,
     required this.title,
@@ -43,6 +48,7 @@ class SettingsSearchEntry {
     this.keywords = const [],
     this.expandSection,
     this.args = const {},
+    this.isShown,
   });
 
   /// הכותרת בשפת התצוגה, עם [args] מתורגמים.

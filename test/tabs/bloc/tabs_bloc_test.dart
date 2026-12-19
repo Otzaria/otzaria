@@ -1097,6 +1097,35 @@ void main() {
         await _closeBlocAndAllowDeferredDispose(bloc);
       });
 
+      test('עמוד צורת הדף שביעד עובר לטאב הקיים', () async {
+        final bloc = _newBloc(_FakeTabsRepository());
+        final existingTab = _createTextTab('ספר א', index: 0, categoryId: 1);
+        bloc.add(AddTab(existingTab));
+        await bloc.stream.firstWhere((s) => s.tabs.length == 1);
+
+        bloc.add(
+          OpenOrFocusTab(
+            TextBookTab(
+              book: TextBook(title: 'ספר א', categoryId: 1),
+              index: 12,
+              initialReadingAnchor: const ReadingAnchor(
+                line: 12,
+                intraLineFraction: 0.7,
+                alignment: 0.3,
+                viewHint: 'page-3',
+              ),
+            ),
+            navigateToPositionIfReused: true,
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(existingTab.lines.captureAnchor()?.viewHint, 'page-3');
+        expect(existingTab.lines.captureAnchor()?.intraLineFraction, 0.7);
+        expect(existingTab.lines.captureAnchor()?.alignment, 0.3);
+        await _closeBlocAndAllowDeferredDispose(bloc);
+      });
+
       test('בלי הדגל הטאב הקיים רק ממוקד ונשאר במקומו', () async {
         final (bloc, existingTab) = await openAndRetarget(
           navigateToPositionIfReused: false,

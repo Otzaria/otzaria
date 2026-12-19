@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -481,6 +482,34 @@ void main() {
       expect(File('$dest.next.version').existsSync(), isFalse);
     });
 
+    for (final viaNetwork in [false, true]) {
+      test(
+        'כשל בסימון אחרי ההחלפה אינו משאיר את הסימון הישן ($viaNetwork)',
+        () async {
+          if (!viaNetwork) {
+            await File('$dest.next').writeAsBytes(newBody);
+            await File('$dest.next.version').writeAsString(newSha);
+          }
+
+          await IOOverrides.runZoned(
+            () async {
+              if (viaNetwork) {
+                expect(await downloader().ensureLatest(), isTrue);
+              } else {
+                await MagicDictionaryDownloader.installStagedBeforeAttach(dest);
+              }
+            },
+            createFile: (path) => path.startsWith('$dest.version')
+                ? _UnwritableFile(path)
+                : Zone.root.run(() => File(path)),
+          );
+
+          expect(await File(dest).readAsBytes(), newBody);
+          expect(File('$dest.version').existsSync(), isFalse);
+        },
+      );
+    }
+
     test(
       'installStagedBeforeAttach בלי סימון לעותק אינו נוגע במילון',
       () async {
@@ -512,4 +541,36 @@ void main() {
       expect(await File('$dest.version').readAsString(), newSha);
     }, skip: !Platform.isWindows);
   });
+}
+
+/// סימון גרסה שהכתיבה אליו נכשלת, כמו קריסה בין ההחלפה לסימון.
+class _UnwritableFile implements File {
+  _UnwritableFile(String path) : _file = Zone.root.run(() => File(path));
+
+  final File _file;
+
+  @override
+  String get path => _file.path;
+
+  @override
+  Future<bool> exists() => _file.exists();
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) =>
+      _file.delete(recursive: recursive);
+
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) =>
+      _file.readAsString(encoding: encoding);
+
+  @override
+  Future<File> writeAsString(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) async => throw FileSystemException('disk full', path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
-import 'package:otzaria/search/view/personal_notes_results_section.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import '../support/golden_fonts.dart';
 import '../support/personal_notes_search_host.dart';
@@ -30,9 +30,13 @@ void main() {
   });
 
   testWidgets(
-    'restored global query shows note results independently of an empty book engine',
+    'restored query shows notes despite a disabled legacy preference and an empty book engine',
     (tester) async {
       try {
+        await boundedPersonalNotesHostStep(
+          'legacy preference',
+          () => Settings.setValue('key-show-personal-notes-in-search', false),
+        );
         await boundedPersonalNotesHostStep(
           'seed',
           () => host.database.insertNote(searchFixtureNote('one', 'תורה')),
@@ -50,39 +54,6 @@ void main() {
           find.byKey(const ValueKey('personal-note-result-one')),
           findsOneWidget,
         );
-        final toggle = find.byKey(
-          const ValueKey('personal-notes-search-toggle'),
-        );
-        expect(toggle.hitTestable(), findsOneWidget);
-        tracePersonalNotesHost('hide:start');
-        await tester.tap(toggle);
-        await waitForPersonalNotesUi(
-          tester,
-          () => !host.settings.state.showPersonalNotesInSearch,
-        );
-        expect(find.byType(PersonalNotesResultsSection), findsNothing);
-        expect(
-          host.settingsRepository.readSettings()['showPersonalNotesInSearch'],
-          isFalse,
-        );
-        tracePersonalNotesHost('hide:done');
-        await tester.runAsync(
-          () => host.database.batchInsertNotes([
-            searchFixtureNote('two', 'תורה נוספת'),
-            searchFixtureNote('three', 'תורה חדשה'),
-          ]),
-        );
-        tracePersonalNotesHost('hiddenWrite:done');
-        await tester.tap(toggle);
-        await waitForPersonalNotesUi(
-          tester,
-          () => host.tab.personalNotesCount.value?.total == 3,
-        );
-        tracePersonalNotesHost('reshow:done');
-        expect(
-          host.settingsRepository.readSettings()['showPersonalNotesInSearch'],
-          isTrue,
-        );
         expect(host.search.state.totalResults, 0);
         expect(tester.takeException(), isNull);
       } finally {
@@ -91,47 +62,6 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 65)),
   );
-
-  testWidgets('disabling selected notes restores the book search scope', (
-    tester,
-  ) async {
-    try {
-      await host.mount(tester, initialQuery: 'תורה');
-      await waitForPersonalNotesUi(
-        tester,
-        () => host.search.state.executedQuery != null,
-      );
-      host.search.add(const SetFacetsWithoutSearch(['/מדף', '/era/ראשונים']));
-      await tester.pump();
-      host.search.add(
-        const SetFacetsWithoutSearch([
-          FacetHelper.personalNotesFacet,
-          '/era/ראשונים',
-        ]),
-      );
-      host.search.add(const RerunSearch());
-      await waitForPersonalNotesUi(
-        tester,
-        () => host.search.state.currentFacets.contains(
-          FacetHelper.personalNotesFacet,
-        ),
-      );
-      expect(host.search.state.searchScopeFacets, ['/מדף', '/era/ראשונים']);
-
-      await tester.tap(
-        find.byKey(const ValueKey('personal-notes-search-toggle')),
-      );
-      await waitForPersonalNotesUi(
-        tester,
-        () => !host.settings.state.showPersonalNotesInSearch,
-      );
-      expect(host.search.state.currentFacets, ['/מדף', '/era/ראשונים']);
-      expect(host.search.state.searchScopeFacets, ['/מדף', '/era/ראשונים']);
-      expect(find.byType(PersonalNotesResultsSection), findsNothing);
-    } finally {
-      await host.dispose(tester);
-    }
-  });
 
   testWidgets(
     'multi-select keeps book facets and advanced note search options',

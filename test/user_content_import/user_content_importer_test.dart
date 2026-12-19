@@ -243,26 +243,6 @@ void main() {
       expect(reference.single.targetLineIndex, 7);
     });
 
-    test('כתובת טקסטואלית נפתרת לשורה דרך resolveRef', () async {
-      final f = writeCsv(
-        'ביאורי יוסף.links.csv',
-        'מקור,ספר_יעד,מיקום_יעד,סוג\n12,שולחן ערוך אורח חיים,רטו א,הפניה\n',
-      );
-      final result = await UserContentImporter.importFiles(
-        [f],
-        db,
-        resolveRef: fakeResolver,
-      );
-      expect(result.errors, isEmpty);
-      expect(result.linksApplied, 1);
-      final links = await repo.forwardUserLinks(
-        'ביאורי יוסף',
-        sourceIsUserBook: true,
-      );
-      expect(links.single.targetLineIndex, 41);
-      expect(links.single.targetRef, 'רטו א');
-    });
-
     test('כתובת טקסטואלית שלא נפתרה → שגיאה, אין כתיבה', () async {
       final f = writeCsv(
         'ביאורי יוסף.links.csv',

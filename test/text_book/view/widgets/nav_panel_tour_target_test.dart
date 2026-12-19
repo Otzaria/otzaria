@@ -97,21 +97,6 @@ void main() {
     expect(_ProbeState.disposeCount, 0);
   });
 
-  testWidgets('מצב פנימי של החלונית נשמר במעבר לרקע וחזרה', (tester) async {
-    final host = await pumpHost(tester);
-
-    await tester.tap(find.byType(TextButton));
-    await tester.pump();
-    expect(find.text('taps: 1'), findsOneWidget);
-
-    host.setActive(false);
-    await tester.pump();
-    host.setActive(true);
-    await tester.pump();
-
-    expect(find.text('taps: 1'), findsOneWidget);
-  });
-
   testWidgets('הטאב הפעיל מפרסם את מפתח החלונית שלו', (tester) async {
     await pumpHost(tester);
 

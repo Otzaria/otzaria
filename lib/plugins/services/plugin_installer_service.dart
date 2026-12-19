@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/plugins/services/plugin_archive_extractor.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
@@ -77,6 +78,14 @@ class PluginInstallerService {
   Future<PreparedInstall> prepareInstall(
     String archivePath, {
     bool forceOverwrite = false,
+  }) => NativeIncidentContext.track(
+    IncidentActivity.pluginInstall,
+    () => _prepareInstall(archivePath, forceOverwrite: forceOverwrite),
+  );
+
+  Future<PreparedInstall> _prepareInstall(
+    String archivePath, {
+    required bool forceOverwrite,
   }) async {
     final tempDir = await Directory.systemTemp.createTemp('otz_plugin_');
     try {
@@ -194,7 +203,7 @@ class PluginInstallerService {
     InstalledPlugin? expectedPlugin,
     Map<String, bool> expectedPermissions = const {},
     bool requireNewInstallation = false,
-  }) async {
+  }) => NativeIncidentContext.track(IncidentActivity.pluginInstall, () async {
     final tempDir = Directory(tempDirPath);
     Directory? stagedInstallDir;
     var installCommitted = false;
@@ -309,7 +318,7 @@ class PluginInstallerService {
         await tempDir.delete(recursive: true);
       }
     }
-  }
+  });
 
   /// החלטות ההרשאה השמורות של תוסף מותקן, מסוננות למניפסט שלו.
   Future<Map<String, bool>> _grantsFor(InstalledPlugin plugin) async {

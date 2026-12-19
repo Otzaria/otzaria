@@ -47,10 +47,35 @@ void main() {
       expect(findRefHeadingTokens('שער השלישי'), ['שער', 'ג', 'השלישי']);
       expect(findRefHeadingTokens('הנר השני - פרק שלישי'), [
         'הנר',
+        'נר',
+        'ב',
         'השני',
         'פרק',
         'ג',
         'שלישי',
+      ]);
+    });
+
+    // #7694: בתורת הבית "השער השלישי" — ה' הידיעה גם במילת היחידה.
+    test('מילת יחידה עם ה\' הידיעה מוסיפה את המילה בלי ה\' ואת המספר', () {
+      expect(findRefHeadingTokens('השער השלישי'), [
+        'השער',
+        'שער',
+        'ג',
+        'השלישי',
+      ]);
+      expect(findRefHeadingTokens('ההיכל השני'), [
+        'ההיכל',
+        'היכל',
+        'ב',
+        'השני',
+      ]);
+      for (final text in ['הכלל וגדרו', 'הבית שלו', 'החלק']) {
+        expect(findRefHeadingTokens(text), text.split(' '), reason: text);
+      }
+      expect(findRefOrdinalsAsNumerals(['השער', 'השלישי']), [
+        'השער',
+        'השלישי',
       ]);
     });
 
@@ -91,6 +116,8 @@ void main() {
   test('findRefOrdinalsAsNumerals מחליף רק אחרי מילת יחידה', () {
     expect(findRefOrdinalsAsNumerals(['חלק', 'ראשון']), ['חלק', 'א']);
     expect(findRefOrdinalsAsNumerals(['פרק', 'השלישית']), ['פרק', 'ג']);
+    expect(findRefOrdinalsAsNumerals(['שער', 'השלישי']), ['שער', 'ג']);
+    expect(findRefOrdinalsAsNumerals(['הכרך', 'השני']), ['הכרך', 'השני']);
     expect(findRefOrdinalsAsNumerals(['פרשת', 'שמיני']), ['פרשת', 'שמיני']);
     expect(findRefOrdinalsAsNumerals(['ראשון']), ['ראשון']);
     final conventional = ['סימן', 'יוד'];

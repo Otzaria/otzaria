@@ -1813,7 +1813,8 @@ void main() {
       final panel = find.byKey(AppWindowKeys.current.tour.findRefDialog);
       final initialRect = tester.getRect(panel);
       final initialFieldRect = tester.getRect(find.byType(TextField));
-      expect(initialRect.height, lessThan(600));
+      expect(initialRect.height, greaterThan(560));
+      expect(initialRect.height, lessThan(720));
 
       await tester.enterText(find.byType(TextField), 'מקור');
       await tester.pump(_pastDebounce);

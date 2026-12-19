@@ -379,6 +379,9 @@ void main() {
 }
 
 class _RecordingProvider implements TantivyDataProvider {
+  @override
+  Future<bool> indexedBooksReady() async => true;
+
   _RecordingProvider(this.recordingEngine);
   final _RecordingEngine recordingEngine;
   int clearCalls = 0;

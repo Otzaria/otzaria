@@ -5,6 +5,10 @@
 /// כך שהן מוצגות ולחיצות כמו קישור שנוסף דרך הדיאלוג המובנה.
 library;
 
+/// סכמות הקישורים הפנימיים. בלי רישומן ב-Quill, לחיצה על קישור כזה נפתחת
+/// בדפדפן כ-`https://otzaria://...`.
+const List<String> personalNoteLinkPrefixes = ['otzaria://', 'zayit://'];
+
 final RegExp _urlPattern = RegExp(
   r'(?:otzaria|zayit|https?)://[^\s]+',
   caseSensitive: false,

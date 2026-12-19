@@ -67,14 +67,19 @@ class TalmudDafFontLoader {
 
   /// השמות שבהם עמוד מבקש את גופני אוצריא: שם הקובץ של משקל הטקסט.
   static const vilnaFaceName = 'OTVilna-Regular';
+  static const vilnaBoldFaceName = 'OTVilna-Bold';
   static const frankRuehlFaceName = 'FrankRuehlCLM-Medium';
   static const rashiFaceName = 'Mekorot-SemiBold';
 
-  /// גופנים נוספים שעמוד רשאי לבקש בשמם, למשל מהדורת הרמב"ם: Romm Vilna
-  /// המרובע ושני משקלים של Mekorot. אין להם תפקיד במהדורות הש"ס: הם נרשמים
-  /// עם שאר גופני הדף, ומוצגים רק בעמוד שמבקש אותם. שם, משפחה ונכסים (משקל
-  /// הטקסט, ואחריו משקל ההדגשה אם יש).
+  /// גופנים נוספים שעמוד רשאי לבקש בשמם. הם נרשמים עם שאר גופני הדף, ומוצגים
+  /// רק בעמוד שמבקש אותם. גם משקל ההדגשה של משפחה אחרת נרשם כאן כגופן בפני
+  /// עצמו, כדי שעמוד יוכל לבקש אותו לטקסט רגיל. שם, משפחה ונכסים (משקל הטקסט,
+  /// ואחריו משקל ההדגשה אם יש).
   static const extraFaces = <String, (String, List<String>)>{
+    vilnaBoldFaceName: (
+      'TzuratHadafVilnaBold',
+      ['fonts/tzurat_hadaf/OTVilna-Bold.otf'],
+    ),
     'RommVilna-Regular': (
       'TzuratHadafRommVilna',
       ['fonts/tzurat_hadaf/RommVilna-Regular.ttf'],
@@ -92,6 +97,10 @@ class TalmudDafFontLoader {
         'packages/otzaria_mekorot/Mekorot-Light.ttf',
         'packages/otzaria_mekorot/Mekorot-Bold.ttf',
       ],
+    ),
+    'Mekorot-Bold': (
+      'TzuratHadafMekorotBold',
+      ['packages/otzaria_mekorot/Mekorot-Bold.ttf'],
     ),
   };
 
@@ -117,6 +126,11 @@ class TalmudDafFontLoader {
   static var _loaded = Expando<Map<DafSquareFace, Future<TalmudDafFontSet>>>();
   static var _families = Expando<Map<String, Future<Uint8List?>>>();
   static var _editionFamilies = <String, Future<DafFontMetrics?>>{};
+  static var _familyFaces = <String, List<Uint8List>>{};
+
+  /// קובצי הגופן שנרשמו בשם [family], לשרטוט אותם גליפים בפלט וקטורי.
+  static List<Uint8List>? registeredFaces(String family) =>
+      _familyFaces[family];
 
   /// טוען סט לכל גופן מרובע. תפקיד עם גופן חלופי אינו נשמר במטמון הסטים.
   static Future<TalmudDafFontSet> load({
@@ -178,8 +192,12 @@ class TalmudDafFontLoader {
         loader.addFont(Future.value(data));
       }
       await loader.load();
-      final first = bytes.first;
-      return first.buffer.asUint8List(first.offsetInBytes, first.lengthInBytes);
+      final faces = [
+        for (final data in bytes)
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      ];
+      _familyFaces[family] = faces;
+      return faces.first;
     }, (data) => data != null);
   }
 
@@ -259,26 +277,27 @@ class TalmudDafFontLoader {
           ),
         for (final (i, MapEntry(key: name, value: (family, _)))
             in extraFaces.entries.indexed)
-          if (extraData[i] case final data?) name: _faceOf(family, data),
+          if (extraData[i] case final data?) name: _faceOf(name, family, data),
       },
     );
   }
 
   /// [set] שבו גופני המהדורה מהמסד גוברים על גופן מובנה באותו שם: העמודים נמדדו
   /// בקבצים שהמהדורה נושאת. גופן שלא נטען נשאר מובנה ונרשם ביומן, ובלעדיו חסר.
+  /// קובץ שמשמש גם כהדגשה של גופן אחר נרשם גם בשמו, כי עמוד רשאי לבקש אותו.
   static Future<TalmudDafFontSet> withEditionFaces(
     TalmudDafFontSet set,
     Map<String, IntegratedFontFace> fonts,
     EditionFontReader read,
   ) async {
-    final bolds = {for (final font in fonts.values) ?font.boldName};
-    final wanted = [
-      for (final font in fonts.values)
-        if (!bolds.contains(font.name)) font,
-    ];
-    if (wanted.isEmpty) return set;
+    if (fonts.isEmpty) return set;
+    final wanted = fonts.values.toList();
+    // קובץ ההדגשה משותף לכמה משפחות, ונקרא פעם אחת.
+    final files = <String, Future<Uint8List>>{};
+    Future<Uint8List> readOnce(String edition, String name, String sha256) =>
+        files.putIfAbsent(sha256, () => read(edition, name, sha256));
     final loaded = await Future.wait([
-      for (final font in wanted) _editionFace(font, read),
+      for (final font in wanted) _editionFace(font, readOnce),
     ]);
     final fallbackFaces = {
       for (final (i, font) in wanted.indexed)
@@ -302,6 +321,24 @@ class TalmudDafFontLoader {
         for (final (i, font) in wanted.indexed) font.name: ?loaded[i],
       },
     );
+  }
+
+  static var _reportedMissing = <String>{};
+
+  /// גופן שעמוד מבקש ואינו בסט מצויר בגופן חלופי, והשורות עלולות לא לשמור על רוחבן.
+  /// נרשם ביומן פעם אחת לכל מהדורה ושם גופן; מחזיר אם נרשם עכשיו.
+  static bool reportMissingFaces(String edition, Set<String> missing) {
+    final fresh = [
+      for (final name in missing)
+        if (_reportedMissing.add('$edition|$name')) name,
+    ];
+    if (fresh.isEmpty) return false;
+    ErrorLogFile.appendInBackground(
+      title: '[TalmudDaf] page fonts missing',
+      error: StateError('Missing faces: ${fresh.join(', ')}'),
+      details: {'Edition': edition},
+    );
+    return true;
   }
 
   static final _sha256 = RegExp(r'^[0-9a-f]{64}$');
@@ -337,6 +374,7 @@ class TalmudDafFontLoader {
           loader.addFont(Future.value(ByteData.sublistView(data)));
         }
         await loader.load();
+        _familyFaces[family] = files;
         return metrics;
       } catch (error) {
         debugPrint('[TalmudDaf] edition font ${font.name} not loaded: $error');
@@ -348,9 +386,7 @@ class TalmudDafFontLoader {
     return DafFace.fromMetrics(
       family,
       registered,
-      sizeAdjust: font.name == vilnaFaceName
-          ? const DafFonts().squareSizeAdjust
-          : 1.0,
+      sizeAdjust: _sizeAdjustOf(font.name),
     );
   }
 
@@ -372,12 +408,20 @@ class TalmudDafFontLoader {
 
   /// גופן נוסף עם קו הבסיס מהקובץ שנטען. קובץ לא קריא: קו הבסיס של כתב
   /// רש"י, כמו בגופן החלופי של האפליקציה.
-  static DafFace _faceOf(String family, Uint8List data) {
+  static DafFace _faceOf(String name, String family, Uint8List data) {
     final metrics = metricsOf(data);
+    final sizeAdjust = _sizeAdjustOf(name);
     return metrics == null
-        ? DafFace(family, baseline: appRashiBaseline)
-        : DafFace.fromMetrics(family, metrics);
+        ? DafFace(family, baseline: appRashiBaseline, sizeAdjust: sizeAdjust)
+        : DafFace.fromMetrics(family, metrics, sizeAdjust: sizeAdjust);
   }
+
+  /// קנה המידה של גופן שהעמוד אינו קובע לו מידה משלו: שני המשקלים של OT Vilna
+  /// מוקטנים כמו הגופן המרובע של הדף.
+  static double _sizeAdjustOf(String name) =>
+      name == vilnaFaceName || name == vilnaBoldFaceName
+      ? const DafFonts().squareSizeAdjust
+      : 1.0;
 
   /// המדדים האנכיים מקובץ הגופן; null לקובץ חסר או לא קריא (נשאר קו הבסיס
   /// שנקבע מראש).
@@ -398,5 +442,7 @@ class TalmudDafFontLoader {
     _loaded = Expando();
     _families = Expando();
     _editionFamilies = {};
+    _familyFaces = {};
+    _reportedMissing = {};
   }
 }

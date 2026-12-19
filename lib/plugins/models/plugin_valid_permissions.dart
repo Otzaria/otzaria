@@ -12,6 +12,9 @@ const pluginSemanticReadPermission = 'search.semantic.read';
 /// שכבת תיקונים זמנית בקורא ללא כתיבה למקור הספר.
 const pluginReaderLocalEditPermission = 'reader.local_edit';
 
+/// צורת הדף: מידע, ניווט ופריסה, כולל טקסט שאינו מוגן.
+const pluginReaderFixedPagePermission = 'reader.fixed_page';
+
 /// קריאת רשימת שולחנות העבודה ושמותיהם. נפרדת מהניהול, כי השם עצמו הוא
 /// תוכן אישי: הוא מסגיר מה המשתמש לומד. מטעם זה `key-workspaces` ו-
 /// `key-current-workspace-id` חסומים ל-`settings.get`.
@@ -55,6 +58,7 @@ const pluginOpenOtherPermission = 'plugin.open_other';
 
 /// החלטת המשתמש על כפתור '+'; נוצרת רק אחרי בקשת רישום של התוסף.
 const pluginNewTabPagePermission = 'plugin.new_tab_page';
+const pluginNewTabPagePreferenceKey = 'newTab';
 
 /// הרשאה להפעלת מנוע התוסף ברקע ללא פתיחת הדף שלו — שער להפעלה העצלה
 /// (`contributes.startup`): המנוע קם רק בעקבות אירוע או לחיצה שהוצהרו.
@@ -79,6 +83,14 @@ const pluginFolderAccessPermission = 'fs.folder_access';
 
 /// הרשאת דפדפן לקריאת לוח ההעתקה מתוך WebView של התוסף; כבויה כברירת מחדל.
 const pluginClipboardReadPermission = 'clipboard.read';
+
+/// הרשאות פעולה שכבויות בברירת המחדל ושהתוסף מבקש ברגע השימוש (issue #6988).
+///
+/// כל עוד המשתמש לא החליט עליהן אין להן רשומה שמורה, וכשהתוסף משתמש בהן
+/// המשתמש נשאל אם לאשר — כמו בתוספי כרום. הרשאה שהמשתמש כיבה בידיים נשמרת
+/// כסירוב ואינה נשאלת. הרשאות קבועות (עלייה, רקע, תרומות עלייה) אינן כאן:
+/// הן בתוקף כל הזמן, ושאלה עליהן הייתה קופצת מיד עם ההתקנה.
+const pluginRuntimePromptPermissions = <String>{pluginClipboardReadPermission};
 
 /// הרשאת דפדפן למניית הגופנים המותקנים מתוך WebView של התוסף
 /// (`queryLocalFonts()` — Local Font Access API).
@@ -198,6 +210,9 @@ const pluginValidPermissions = <String>[
   /// הוספה וניהול של הדגשות צבעוניות בטקסט
   'reader.highlight',
   pluginReaderLocalEditPermission,
+
+  /// מידע על צורת הדף, ניווט בה ופריסת העמוד עם הטקסט שאינו מוגן
+  pluginReaderFixedPagePermission,
 
   // ===== ניווט =====
   /// מעבר בין מסכים באפליקציה
@@ -345,6 +360,9 @@ const pluginValidPermissions = <String>[
   /// הרשמה לאירועי סימון טקסט בקורא
   'events.subscribe:reader.selection_changed',
   'events.subscribe:reader.sectionContentChanged',
+
+  /// הרשמה לאירועי מעבר עמוד או מהדורה בצורת הדף
+  'events.subscribe:reader.fixedPageChanged',
 
   /// הרשמה לאירוע סיום חיפוש טקסט מלא, עם המונה הסופי
   'events.subscribe:search.completed',

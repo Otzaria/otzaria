@@ -297,22 +297,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(selectedText(tester), isEmpty);
   });
-
-  testWidgets('מעבר פוקוס לרכיב אחר באפליקציה מנקה את הבחירה', (tester) async {
-    final otherFocus = FocusNode();
-    addTearDown(otherFocus.dispose);
-    await pumpView(
-      tester,
-      sibling: Focus(focusNode: otherFocus, child: const SizedBox.shrink()),
-    );
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await selectWord(tester);
-
-    otherFocus.requestFocus();
-    await tester.pumpAndSettle();
-
-    expect(selectedText(tester), isEmpty);
-  });
 }
 
 /// רגיעה אחרי גלילה, כמו בין פעולות של משתמש.

@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
@@ -128,21 +129,22 @@ void main() {
     tester,
   ) async {
     final book = TextBook(title: 'ספר בדיקה', categoryId: 42);
-    // העורך מקבל מהחלונית את categoryId של הספר, וסגירה בלי שמירה שומרת טיוטה.
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: InlineNoteEditor(
-            bookId: 'ספר בדיקה',
-            categoryId: book.categoryId,
-            draftLineNumber: 2,
-            initialContent: 'טקסט שלא נשמר',
-            linkableNotes: const [],
-            onSave: (_) {},
-            onCancel: () {},
+    Widget editorAt(int lineNumber, {String initialContent = ''}) =>
+        MaterialApp(
+          home: Scaffold(
+            body: InlineNoteEditor(
+              bookId: 'ספר בדיקה',
+              categoryId: book.categoryId,
+              draftLineNumber: lineNumber,
+              initialContent: initialContent,
+              linkableNotes: const [],
+              onSave: (_) {},
+              onCancel: () {},
+            ),
           ),
-        ),
-      ),
+        );
+    await tester.pumpWidget(
+      editorAt(2, initialContent: 'טקסט שלא נשמר'),
     );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -154,7 +156,11 @@ void main() {
       _textBox(tester, 'שניה').center,
     );
     expect(note.lineNumber, 2);
-    expect(note.initialContent, contains('טקסט שלא נשמר'));
+    await tester.pumpWidget(editorAt(note.lineNumber));
+    final editor = tester.widget<quill.QuillEditor>(
+      find.byType(quill.QuillEditor),
+    );
+    expect(editor.controller.document.toPlainText().trim(), 'טקסט שלא נשמר');
   });
 
   for (final continuous in [false, true]) {

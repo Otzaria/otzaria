@@ -44,6 +44,7 @@ std::mutex g_mutex;
 HWND g_window = nullptr;
 std::wstring g_title;
 std::atomic<bool> g_active{false};
+std::atomic<bool> g_outside_strip{false};
 
 // החלון שממנו הגרירה התחילה. התצוגה מוסתרת רק מעליו.
 std::atomic<HWND> g_source{nullptr};
@@ -471,12 +472,24 @@ void Begin(const std::wstring& title, HWND source, const Colors& colors) {
   }
 
   ::KillTimer(g_window, kHoldTimerId);
-  ::SetTimer(g_window, kFollowTimerId, kFollowIntervalMs, nullptr);
+  ::KillTimer(g_window, kFollowTimerId);
+  ::ShowWindow(g_window, SW_HIDE);
+  g_outside_strip.store(false);
   g_active.store(true);
+}
 
-  // מיקום ותוכן ראשוניים מיידיים, כדי שהתצוגה לא תקפוץ מהפינה בפעימה
-  // הראשונה.
+void SetOutsideStrip(bool outside) {
+  if (!g_window || !g_active.load() || g_system_dragging.load() ||
+      g_ole_dragging.load() || g_outside_strip.exchange(outside) == outside) {
+    return;
+  }
+  if (!outside) {
+    ::KillTimer(g_window, kFollowTimerId);
+    ::ShowWindow(g_window, SW_HIDE);
+    return;
+  }
   MoveToCursor();
+  ::SetTimer(g_window, kFollowTimerId, kFollowIntervalMs, nullptr);
 }
 
 void SetImage(const unsigned char* rgba, size_t rgba_size, int width,
@@ -513,13 +526,16 @@ void SetImage(const unsigned char* rgba, size_t rgba_size, int width,
   }
   // ⚠️ בלי מיקום מחדש: הסמן לא זז, והתצוגה גדלה לגודל הצילום סביב אותה
   // פינה. `Compose` מקבל nullptr ולכן שומר את המקום.
-  if (g_window && !g_system_dragging.load()) Compose(nullptr);
+  if (g_window && g_outside_strip.load() && !g_system_dragging.load()) {
+    Compose(nullptr);
+  }
 }
 
 SystemDragResult DragWithSystem() {
   SystemDragResult out;
   // לולאת הזזה מקוננת בתוך `DoDragDrop` הייתה נאבקת בו על הלכידה.
-  if (!g_window || !g_active.load() || tab_drag_ole::IsRunning()) return out;
+  if (!g_window || !g_active.load() || !g_outside_strip.load() ||
+      tab_drag_ole::IsRunning()) return out;
 
   POINT cursor{};
   if (!::GetCursorPos(&cursor)) return out;
@@ -599,7 +615,8 @@ SystemDragResult DragWithSystem() {
 SystemDragResult DragWithOle() {
   SystemDragResult out;
   // כניסה חוזרת מתוך הלולאה המודאלית: לא לגעת בגרירה שכבר רצה.
-  if (!g_window || !g_active.load() || tab_drag_ole::IsRunning()) return out;
+  if (!g_window || !g_active.load() || !g_outside_strip.load() ||
+      tab_drag_ole::IsRunning()) return out;
   // `DoDragDrop` אינו אמין ממגע — שם נשארת לולאת ההזזה.
   if (tab_drag_ole::LastInputFromTouchOrPen()) return DragWithSystem();
 
@@ -684,7 +701,8 @@ void Freeze() {
   // 16ms, ושחרור מיד אחרי יציאה מהחלון עלול להקדים את הפעימה שהייתה
   // מציגה אותה.
   POINT cursor{};
-  if (!::GetCursorPos(&cursor) || IsOverSourceWindow(cursor)) {
+  if (!g_outside_strip.load() || !::GetCursorPos(&cursor) ||
+      IsOverSourceWindow(cursor)) {
     g_active.store(false);
     g_source.store(nullptr);
     tab_drag_ole::EndInputTracking();
@@ -698,6 +716,7 @@ void Freeze() {
 
 void End() {
   g_active.store(false);
+  g_outside_strip.store(false);
   g_source.store(nullptr);
   g_system_dragging.store(false);
   tab_drag_ole::EndInputTracking();

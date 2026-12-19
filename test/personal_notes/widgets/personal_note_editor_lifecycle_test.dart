@@ -588,13 +588,22 @@ void main() {
     for (var cycle = 0; cycle < 30; cycle++) {
       await _pumpInline(tester);
       final controller = _quill(tester);
+      expect(
+        controller.document.toPlainText().trim(),
+        cycle == 0 ? '' : 'טיוטה ${cycle - 1}',
+      );
       final focusNode = tester
           .widget<quill.QuillEditor>(find.byType(quill.QuillEditor))
           .focusNode;
       subscriptions.add(
         controller.changes.listen(null, onDone: () => closedDocuments++),
       );
-      controller.document.insert(0, 'טיוטה $cycle');
+      controller.replaceText(
+        0,
+        controller.document.length - 1,
+        'טיוטה $cycle',
+        const TextSelection.collapsed(offset: 0),
+      );
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       expect(() => focusNode.addListener(() {}), throwsFlutterError);
@@ -609,5 +618,48 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(closedDocuments, 30);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('עורך מקביל אינו מחזיר טיוטה ממופע קודם אחרי שמירה', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const bookId = 'legacy-shared-draft-book';
+    const content = 'טיוטה שנשמרה לפני פתיחת התוכנה';
+    await Settings.setValue(
+      '${PersonalNoteDraftService.keyPrefix}$bookId:1',
+      jsonEncode({
+        'content': content,
+        'lineNumber': 1,
+        'updatedAt': '2026-01-01T00:00:00Z',
+      }),
+    );
+    final saved = <PersonalNoteEditorResult>[];
+    Widget editor() => InlineNoteEditor(
+      bookId: bookId,
+      draftLineNumber: 1,
+      linkableNotes: const [],
+      onSave: saved.add,
+      onCancel: () {},
+    );
+    await tester.pumpWidget(_host(Column(children: [editor(), editor()])));
+    await tester.pumpAndSettle();
+    final opened = tester.widgetList<quill.QuillEditor>(
+      find.byType(quill.QuillEditor),
+    );
+    expect(
+      opened.map((editor) => editor.controller.document.toPlainText().trim()),
+      [content, content],
+    );
+
+    await tester.tap(find.widgetWithText(ActionButton, 'שמור').first);
+    await tester.pumpAndSettle();
+    expect(saved.single.contentPlain, content);
+    expect(await drafts.loadDraft(bookId: bookId, lineNumber: 1), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(await drafts.loadDraft(bookId: bookId, lineNumber: 1), isNull);
   });
 }

@@ -58,6 +58,7 @@ class _CapturingPrintingPlatform extends PrintingPlatform {
     OutputType outputType,
     bool forceCustomPrintPaper,
     bool windowsModernDialog,
+    PrinterPaper? paper,
   ) {
     this.onLayout = onLayout;
     return job.future;

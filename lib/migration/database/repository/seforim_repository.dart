@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
+import 'package:otzaria/find_ref/repository/alt_toc_flat_entry.dart';
 import 'package:otzaria/user_content_import/repository/user_alt_toc_repository.dart';
 
 import '../../../book_protection/utils/banner_title.dart';
@@ -2320,6 +2321,58 @@ extension BookAcronymRepository on SeforimRepository {
       return cache.all.map((e) => e.toMap()).toList();
     }
 
+    final exact = await _getTocEntriesForQuery(
+      bookId,
+      bookTitle,
+      cache,
+      queryTokens,
+    );
+    if (exact.any((entry) => entry['partialMatch'] != true)) return exact;
+
+    // כמו ב-AltToc ([altTocFlatMatchesAll], #4895): כתיב מלא/חסר ("ריבית" ←
+    // "רבית") רק כשהכתיב שבשאילתה לא השלים את ההפניה — "דינים" שקיים נשאר.
+    final spelled = _tocSpellingVariants(cache, queryTokens);
+    if (spelled == null) return exact;
+    final variant = await _getTocEntriesForQuery(
+      bookId,
+      bookTitle,
+      cache,
+      spelled,
+    );
+    return variant.any((entry) => entry['partialMatch'] != true)
+        ? variant
+        : exact;
+  }
+
+  /// מילות הכותרות של כל ספר — נבנות פעם אחת לכל קאש TOC.
+  static final _tocBookTokens = Expando<Set<String>>();
+
+  /// [queryTokens] כשמילה שאינה בכותרות הספר מופיעה בהן בכתיב מלא/חסר אחד
+  /// ([AltTocQueryWord]) — אותה מילה בכתיב שבספר; null אם אין שינוי.
+  static List<String>? _tocSpellingVariants(
+    _TocBookCache cache,
+    List<String> queryTokens,
+  ) {
+    final bookTokens = _tocBookTokens[cache] ??= {
+      for (final e in cache.all) ...e.ownTokens,
+    };
+    List<String>? spelled;
+    for (final (i, token) in queryTokens.indexed) {
+      if (bookTokens.contains(token)) continue;
+      final word = AltTocQueryWord(token, variants: true);
+      final variants = bookTokens.where(word.matches).take(2).toList();
+      if (variants.length != 1) continue;
+      (spelled ??= [...queryTokens])[i] = variants.single;
+    }
+    return spelled;
+  }
+
+  Future<List<Map<String, dynamic>>> _getTocEntriesForQuery(
+    int bookId,
+    String bookTitle,
+    _TocBookCache cache,
+    List<String> queryTokens,
+  ) async {
     final numeralTokens = findRefOrdinalsAsNumerals(queryTokens);
     final literal = await _getTocEntriesForTokens(
       bookId,
@@ -3387,7 +3440,17 @@ extension BookAcronymRepository on SeforimRepository {
       cite = parseDafCitationFromDafToken(tokens);
       if (cite != null) citePrefix = tokens.sublist(0, tokens.indexOf('דף'));
     }
+    final volumeDaf = parseVolumeDafCitation(tokens, cite);
+    // "ח"ג קנב.": כרך ואחריו ציון דף, בלי המילה "דף".
+    if (cite == null &&
+        volumeDaf != null &&
+        volumeDaf.volumes.single.index == 0) {
+      cite = volumeDaf.citation;
+      citePrefix = tokens.sublist(0, 2);
+    }
     final explicitDaf = cite != null && tokens.contains('דף');
+    // כרך לפני "דף" ("ח"א דף ב") נבדק לפי מספרו: הדפים מתחילים מחדש בכל כרך.
+    final citeVolumes = volumeDaf?.volumes ?? const <FindRefVolume>[];
     final alternatives = [
       for (final token in tokens) hebrewTokenAlternatives(token),
     ];
@@ -3403,32 +3466,35 @@ extension BookAcronymRepository on SeforimRepository {
     final matches = entries.where((e) {
       if (lastMask != 0 && (refMaskOf!(e) & lastMask) == 0) return false;
       final ownTokens = ownTokensOf(e);
-      List<String>? checkedPath;
       if (cite != null) {
         final m = matchDafCitation(ownTokens, cite);
         if (m != null) {
           // ערך "דף" — התאמה מיקומית מכריעה
           if (!m || citePrefix.isEmpty) return m;
           final pathTokens = pathTokensOf(e);
+          if (!findRefVolumesMatch(citeVolumes, pathTokens)) return false;
           for (var at = 0; at < citePrefix.length; at++) {
+            if (citeVolumes.any((v) => at == v.index || at == v.index + 1)) {
+              continue;
+            }
             if (!alternatives[at].any(pathTokens.contains)) return false;
           }
           return true;
-        }
-        // תת-כותרת תחת דף ("דף יב." → "ב") שייכת לדף שמעליה.
-        if (explicitDaf) {
-          checkedPath = pathTokensOf(e);
-          if (checkedPath.contains('דף') &&
-              !nearestDafInPathMatches(checkedPath, cite)) {
-            return false;
-          }
         }
       }
       // אנטי-הצפה: הטוקן האחרון חייב להתאים לטקסט של הערך עצמו (העלה).
       if (!lastAlts.any((a) => ownTokens.contains(a))) return false;
       if (tokens.length == 1) return true;
       // כל טוקני השאילתה חייבים להופיע בנתיב המלא (בכל סדר).
-      final pathTokens = checkedPath ?? pathTokensOf(e);
+      final pathTokens = pathTokensOf(e);
+      // תת-כותרת תחת דף ("דף יב." → "ב") שייכת לדף שמעליה.
+      if (cite != null &&
+          (explicitDaf || citeVolumes.isNotEmpty) &&
+          pathTokens.contains('דף') &&
+          (!nearestDafInPathMatches(pathTokens, cite) ||
+              !findRefVolumesMatch(citeVolumes, pathTokens))) {
+        return false;
+      }
       // ב"סימן א סעיף א" המספר צריך להופיע גם בסימן שמעל הסעיף.
       if (repeatsLastNumeral &&
           (ownTokens.first == 'סימן' || ownTokens.first == 'סעיף') &&

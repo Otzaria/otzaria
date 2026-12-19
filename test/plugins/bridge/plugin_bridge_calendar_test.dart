@@ -81,7 +81,13 @@ void main() {
       'city': 'ירושלים',
     }) as Map<String, String>;
 
-    expect(times, isNotEmpty);
+    // ירושלים ב-15.6.2026 (שעון קיץ): הנץ ~05:33, שקיעה ~19:50. הערכים
+    // עטופים בסימוני כיווניות ולכן מושווים לפי השעה בלבד.
+    String hour(String key) =>
+        times[key]!.replaceAll(RegExp(r'[^0-9:]'), '').substring(0, 2);
+    expect(hour('sunrise'), '05');
+    expect(hour('sunset'), '19');
+    expect(times.keys, containsAll(['sunrise', 'sunset', 'chatzos']));
   });
 
   test(

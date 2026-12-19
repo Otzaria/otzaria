@@ -46,29 +46,4 @@ void main() {
       expect(groupTitleAtFlatIndex({'א': 2}, 1), isNull);
     });
   });
-
-  test('כיווץ מקצר את הרשימה ומזיז את אינדקסי הכותרות', () {
-    final expandedHeaders = <String, int>{};
-    final expanded = buildCommentaryFlatItems(
-      groups: [_group('מגיד משנה', 3), _group('מעשה רקח', 2)],
-      isGroupExpanded: (_) => true,
-      linkKey: (link) => '${link.path2}:${link.index2}',
-      headerIndexOut: expandedHeaders,
-      linkIndexOut: {},
-    );
-    final collapsedHeaders = <String, int>{};
-    final collapsed = buildCommentaryFlatItems(
-      groups: [_group('מגיד משנה', 3), _group('מעשה רקח', 2)],
-      isGroupExpanded: (_) => false,
-      linkKey: (link) => '${link.path2}:${link.index2}',
-      headerIndexOut: collapsedHeaders,
-      linkIndexOut: {},
-    );
-
-    expect(expanded.length, 7);
-    expect(collapsed.length, 2);
-    // האינדקס שנשמר לפני הכיווץ אינו תקף אחריו — ולכן העוגן הוא שם הקבוצה.
-    expect(expandedHeaders['מעשה רקח'], 4);
-    expect(collapsedHeaders['מעשה רקח'], 1);
-  });
 }

@@ -686,6 +686,13 @@ bool FlutterWindow::OnCreate() {
           result->Success();
           return;
         }
+        if (call.method_name() == "setTabDragOutsideStrip") {
+          if (const auto* outside = std::get_if<bool>(call.arguments())) {
+            drag_preview::SetOutsideStrip(*outside);
+          }
+          result->Success();
+          return;
+        }
         // עוצר את המעקב ומשאיר את התצוגה במקום השחרור, עד שהחלון האמיתי
         // נחשף. ראו `drag_preview::Freeze`.
         // התמונה האמיתית של הכרטיסיה, מ-`RepaintBoundary` בצד Dart.
@@ -863,6 +870,7 @@ bool FlutterWindow::OnCreate() {
         if (call.method_name() == "raiseSelf") {
           const HWND self = GetHandle();
           if (self && !RestoreClosedWindow()) {
+            if (::IsIconic(self)) ::ShowWindow(self, SW_RESTORE);
             ::BringWindowToTop(self);
             ::SetForegroundWindow(self);
           }

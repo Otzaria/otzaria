@@ -9,8 +9,6 @@ import 'package:otzaria/utils/file/document_format.dart';
 /// הרכיב גנרי ואינו יודע דבר על Word: הוא מספק גישה ל-streams לפי שם, וזהו.
 /// כך הוא נבדק בפני עצמו ומשמש גם את זיהוי ה-WBK — שצריך להבחין בין גיבוי
 /// של Word לבין קובץ OLE אחר ששמו שונה.
-///
-/// ראו `docs/legacy_word_doc_research.md` לרקע ולתכנית המימוש.
 class CfbFile {
   CfbFile._({
     required this._bytes,

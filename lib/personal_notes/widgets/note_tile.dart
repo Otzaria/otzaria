@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
@@ -6,9 +8,11 @@ import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart
 import 'package:otzaria/personal_notes/widgets/personal_note_content_view.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/personal_notes/widgets/inline_note_editor.dart';
+import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
 
 class NoteTile extends StatefulWidget {
@@ -53,6 +57,9 @@ class NoteTile extends StatefulWidget {
 class _NoteTileState extends State<NoteTile> {
   late bool _isExpanded;
   bool _isInlineEditing = false;
+
+  /// העריכה הועברה לדיאלוג צף (#7662); הטיוטה שלה לא נפתחת שוב בכרטיס.
+  bool _isEditingInDialog = false;
   String? _draftContent;
   PersonalNoteContentFormat? _draftFormat;
   List<String>? _draftTags;
@@ -92,7 +99,7 @@ class _NoteTileState extends State<NoteTile> {
       categoryId: widget.categoryId,
       noteId: widget.note.id,
     );
-    if (!mounted || draft == null) {
+    if (!mounted || draft == null || _isEditingInDialog) {
       return;
     }
 
@@ -121,6 +128,76 @@ class _NoteTileState extends State<NoteTile> {
     });
   }
 
+  /// מעביר את העריכה לדיאלוג צף, וחזרה לכרטיס (#7662). הסגירה משווה לתוכן
+  /// השמור של ההערה, ולכן שינוי שלא נשמר עדיין שואל על טיוטה. היעד המלא
+  /// (ספר, קטגוריה, הערה והשמירה שלה) נלכד כאן, כך שהדיאלוג נשמר אליו גם אם
+  /// הכרטיס הוסר או החלונית עברה לקטגוריה אחרת.
+  Future<void> _moveEditToDialog(PersonalNoteEditorResult current) async {
+    final note = widget.note;
+    final bookId = widget.bookId;
+    final categoryId = widget.categoryId;
+    final onSave = widget.onSave;
+    final linkableNotes = widget.linkableNotes;
+    final title = _editTitle;
+    setState(() {
+      _isInlineEditing = false;
+      _isEditingInDialog = true;
+    });
+    // הכרטיס מקבל את העריכה מהדיאלוג כמות שהיא, רק לאותו יעד.
+    Future<bool> backToTile(PersonalNoteEditorResult edit) async {
+      if (!mounted ||
+          widget.bookId != bookId ||
+          widget.categoryId != categoryId ||
+          widget.note.id != note.id) {
+        return false;
+      }
+      setState(() {
+        _draftContent = edit.content;
+        _draftFormat = edit.contentFormat;
+        _draftTags = edit.tags;
+        _isExpanded = true;
+        _isInlineEditing = true;
+      });
+      return true;
+    }
+
+    try {
+      await showDialogUntilTornDown<PersonalNoteEditorResult>(
+        context: context,
+        builder: (_) => PersonalNoteEditorDialog(
+          title: title,
+          icon: FluentIcons.note_edit_24_regular,
+          initialContent: current.content,
+          initialContentPlain: current.contentPlain,
+          initialContentFormat: current.contentFormat,
+          initialTags: current.tags,
+          savedResult: PersonalNoteEditorResult(
+            content: note.content,
+            contentPlain: note.contentPlain,
+            contentFormat: note.contentFormat,
+            tags: note.tags,
+          ),
+          referenceText: note.displayTitle,
+          bookId: bookId,
+          categoryId: categoryId,
+          draftNoteId: note.id,
+          linkableNotes: linkableNotes,
+          onSave: (result) async => onSave(result),
+          onMoveToSidePanel: backToTile,
+        ),
+      );
+    } finally {
+      if (mounted) _isEditingInDialog = false;
+    }
+  }
+
+  String get _editTitle =>
+      widget.note.displayTitle != null && widget.note.displayTitle!.isNotEmpty
+      ? 'עריכת הערה - ${widget.note.displayTitle}'
+      : (widget.note.lineNumber != null
+            ? 'עריכת הערה - שורה ${widget.note.lineNumber}'
+            : 'עריכת הערה');
+
   void _cancelInlineEdit() {
     setState(() {
       _isInlineEditing = false;
@@ -144,17 +221,9 @@ class _NoteTileState extends State<NoteTile> {
   @override
   Widget build(BuildContext context) {
     if (_isInlineEditing) {
-      final titleText =
-          widget.note.displayTitle != null &&
-              widget.note.displayTitle!.isNotEmpty
-          ? 'עריכת הערה - ${widget.note.displayTitle}'
-          : (widget.note.lineNumber != null
-                ? 'עריכת הערה - שורה ${widget.note.lineNumber}'
-                : 'עריכת הערה');
-
       return InlineNoteEditorCard(
         icon: FluentIcons.note_edit_24_regular,
-        title: titleText,
+        title: _editTitle,
         onCancelPressed: _requestInlineEditCancellation,
         editor: InlineNoteEditor(
           note: widget.note,
@@ -170,6 +239,7 @@ class _NoteTileState extends State<NoteTile> {
           onSaved: _finishSave,
           onCancel: _cancelInlineEdit,
           cancelRequest: _cancelRequest,
+          onMoveToDialog: (result) => unawaited(_moveEditToDialog(result)),
         ),
       );
     }

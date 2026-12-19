@@ -115,9 +115,14 @@ class _PluginTextReaderState extends State<PluginTextReader> {
               return widget.nativeReader;
             }
             return PluginTabPage(
-              key: ValueKey(
-                '${plugin.pluginId}-${plugin.version}-${plugin.updatedAt}',
-              ),
+              key: ValueKey((
+                plugin.pluginId,
+                plugin.version,
+                plugin.updatedAt,
+                plugin.installPath,
+                plugin.entrypointPath,
+                plugin.devRootPath,
+              )),
               plugin: plugin,
               instanceId: registry.instanceIdFor(widget.tab),
               readerTab: widget.tab,

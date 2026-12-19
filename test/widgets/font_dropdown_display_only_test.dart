@@ -214,8 +214,9 @@ void main() {
     ]) {
       testWidgets('ייבוא שנכשל ($status): הבחירה לא משתנה', (tester) async {
         FontImportFlow.picker = _FakePicker('/tmp/picked/x.ttf');
+        // עם משפחה בתוצאה, כדי שרק הסטטוס — ולא רשימה ריקה — ימנע את הבחירה.
         FontImportFlow.importerFactory = () =>
-            _importerReturning(UserFontImportResult(status), []);
+            _importerReturning(UserFontImportResult(status, const ['X']), []);
         String? chosen;
         await tester.pumpWidget(_app((v) => chosen = v));
         await tester.pumpAndSettle();

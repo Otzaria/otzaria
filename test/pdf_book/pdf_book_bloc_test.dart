@@ -29,6 +29,10 @@ import 'package:pdfrx/pdfrx.dart';
 // ─── fakes ───────────────────────────────────────────────────────────────────
 class _FakeDocumentRef extends Fake implements PdfDocumentRef {}
 
+final _outline = [
+  PdfOutlineNode(title: 'פרק א', dest: null, children: const []),
+];
+
 class _DelayedPdfFile extends Fake implements File {
   final checked = Completer<void>();
   final result = Completer<bool>();
@@ -292,12 +296,13 @@ void main() {
         DocumentReady(
           documentRef: _FakeDocumentRef(),
           totalPages: 5,
-          outline: const [],
+          outline: _outline,
         ),
       ),
       verify: (b) {
         final s = b.state as PdfBookLoaded;
-        expect(s.outline, isNotNull);
+        expect(s.outline, same(_outline));
+        expect(s.outline!.single.title, 'פרק א');
       },
     );
 
@@ -316,7 +321,11 @@ void main() {
         act: (b) => b.add(
           DocumentReady(documentRef: _FakeDocumentRef(), totalPages: 50),
         ),
-        verify: (b) => expect((b.state as PdfBookLoaded).isLoading, isFalse),
+        verify: (b) {
+          final loaded = b.state as PdfBookLoaded;
+          expect(loaded.isLoading, isFalse);
+          expect(loaded.currentPageNumber, page);
+        },
       );
     }
 
@@ -1029,6 +1038,48 @@ void main() {
       expect: () => [
         isA<PdfBookLoading>().having((s) => s.isSlow, 'isSlow', false),
         isA<PdfBookLoading>().having((s) => s.isSlow, 'isSlow', true),
+      ],
+    );
+
+    // #7670: סריקת הגופנים לפני הפתיחה נמשכת שניות, והכפתור הופיע באמצעה.
+    blocTest<PdfBookBloc, PdfBookState>(
+      'הכנת גופנים שמתקדמת — הודעת איטיות, בלי כישלון',
+      build: () => _makeBloc(
+        _tab(path: existingPdfPath),
+        loadTimeout: const Duration(milliseconds: 50),
+      ),
+      act: (b) async {
+        b.add(const LoadPdfDocument());
+        for (var i = 0; i < 12; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          b.add(const LoadPreparationProgressed());
+        }
+      },
+      wait: const Duration(milliseconds: 20),
+      expect: () => [
+        isA<PdfBookLoading>().having((s) => s.isSlow, 'isSlow', false),
+        isA<PdfBookLoading>().having((s) => s.isSlow, 'isSlow', true),
+      ],
+    );
+
+    blocTest<PdfBookBloc, PdfBookState>(
+      'הכנת גופנים שנעצרה — הכפתור מופיע',
+      build: () => _makeBloc(
+        _tab(path: existingPdfPath),
+        loadTimeout: const Duration(milliseconds: 50),
+      ),
+      act: (b) async {
+        b.add(const LoadPdfDocument());
+        for (var i = 0; i < 5; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          b.add(const LoadPreparationProgressed());
+        }
+      },
+      wait: const Duration(milliseconds: 150),
+      expect: () => [
+        isA<PdfBookLoading>(),
+        isA<PdfBookLoading>().having((s) => s.isSlow, 'isSlow', true),
+        isA<PdfBookError>().having((s) => s.autoRetry, 'autoRetry', false),
       ],
     );
 

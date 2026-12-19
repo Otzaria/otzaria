@@ -122,7 +122,7 @@ class _NotesSearchHeaderState extends State<NotesSearchHeader> {
                     AppIconButton(
                       tooltip: 'הערה על הספר',
                       onPressed: onAdd,
-                      icon: const Icon(FluentIcons.book_add_24_regular),
+                      icon: const Icon(OtzariaIcons.book_add_24_regular),
                     ),
                   IconButton(
                     tooltip: 'רענן',

@@ -8,6 +8,8 @@ abstract class NotesMessages {
   static const String noteSaved = 'ההערה נשמרה בהצלחה';
   static const String noteSavedDraftCleanupFailed =
       'ההערה נשמרה, אך לא ניתן למחוק את הטיוטה הישנה';
+  static const String noteMoveNotAccepted =
+      'לא ניתן להעביר את העריכה לחלונית ההערות. העריכה נשארה בחלון הצף';
   static String noteDraftUpdateError(Object error) =>
       'שגיאה בעדכון טיוטת ההערה: $error';
   static String noteTooLong(int maxLength) =>

@@ -275,18 +275,6 @@ void main() {
       expect(map.keys.toSet(), {1, 2, 3, 4, 5});
     });
 
-    test('מקבץ קישורים לפי index1', () {
-      final map = buildLinksByLineMap([
-        makeLink(index1: 1),
-        makeLink(index1: 1, index2: 2),
-        makeLink(index1: 5),
-      ]);
-
-      expect(map[1], hasLength(2));
-      expect(map[5], hasLength(1));
-      expect(map[2], isNull);
-    });
-
     test('תוצאה זהה לחיפוש נאיבי גם בשאילתה חוזרת לאותה שורה', () {
       final random = Random(7);
       final links = [

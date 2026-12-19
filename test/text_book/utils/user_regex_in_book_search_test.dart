@@ -1,5 +1,3 @@
-import 'dart:developer' show reachabilityBarrier;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
@@ -8,6 +6,7 @@ import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show computeHighlightRanges, replaceHolyNames, HolyNameStyle;
 
+import '../../support/force_gc.dart';
 import '../../support/search_engine_test_init.dart';
 
 /// חיפוש `/…/` בתוך ספר פתוח — במתאם של המנוע, לא ב-RegExp של Dart.
@@ -339,7 +338,7 @@ Future<void> main() async {
 
     test('תוכן ספר שנסגר אינו מוחזק אחרי החיפוש', () async {
       final weak = await _searchDiscardedBook();
-      await _forceGc();
+      await forceGc();
       expect(weak.target, isNull);
     });
 
@@ -359,14 +358,4 @@ Future<WeakReference<List<String>>> _searchDiscardedBook() async {
     matcher: UserRegexQuery.matcher('/משה/')!,
   );
   return WeakReference(book);
-}
-
-Future<void> _forceGc() async {
-  final barrier = reachabilityBarrier;
-  final storage = <List<int>>[];
-  while (reachabilityBarrier < barrier + 2) {
-    storage.add(List.generate(30000, (n) => n));
-    if (storage.length > 100) storage.removeAt(0);
-    await Future<void>.delayed(Duration.zero);
-  }
 }

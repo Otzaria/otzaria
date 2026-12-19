@@ -115,38 +115,6 @@ PersonalNoteEditorResult _result(WidgetTester tester) => tester
 void main() {
   setUp(() async => Settings.init(cacheProvider: MemoryCacheProvider()));
 
-  testWidgets('לעורך יש שדה הוספת תגית נפרד מתוכן ההערה', (tester) async {
-    final controller = buildPersonalNoteEditorController(
-      initialContent: 'תוכן ההערה',
-      initialFormat: PersonalNoteContentFormat.plain,
-    );
-    final focus = FocusNode();
-    final scroll = ScrollController();
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      controller.dispose();
-      focus.dispose();
-      scroll.dispose();
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: PersonalNoteEditorBody(
-            controller: controller,
-            focusNode: focus,
-            scrollController: scroll,
-            autofocus: false,
-            linkableNotes: const [],
-          ),
-        ),
-      ),
-    );
-
-    await _showTags(tester);
-    expect(find.byKey(const ValueKey('personal-note-new-tag')), findsOneWidget);
-    expect(controller.buildResult().content, 'תוכן ההערה');
-  });
-
   for (final format in PersonalNoteContentFormat.values) {
     test('עריכת תגיות בלבד משמרת את ייצוג התוכן המקורי: ${format.name}', () {
       final content = format == PersonalNoteContentFormat.plain

@@ -265,6 +265,10 @@ void main() {
         ),
         settings: const RenderSettings(),
       );
+      // העוגן בסוף "רבי", לפני הרווח: הציון מקבל רווח רגיל לפניו (#4394).
+      // הרווח בתחום הציון, ולכן אינו מועתק לעולם.
+      final (markerStart, markerEnd) = shown.markers.single;
+      expect(shown.text.substring(markerStart, markerEnd), ' $marker');
       final selected = select(shown.text);
       final copied = await buildSelectedTextCopy(
         plainText: selected,
@@ -520,7 +524,8 @@ void main() {
         source: SourceSelection.strip(
           shownText: marker,
           lines: [shown],
-          startColumn: shown.text.indexOf(marker),
+          // הציון יושב בעוגן (7); האות לבדה מופיעה גם קודם בשורה.
+          startColumn: link.anchorStart!,
         ),
       );
       expect(copied, isNull);

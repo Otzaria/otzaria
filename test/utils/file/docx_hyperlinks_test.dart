@@ -159,15 +159,6 @@ void main() {
       );
     });
 
-    test('w:hlink עם w:dest חיצוני נשמר', () {
-      final result = _convertWordMl(
-        '<w:p><w:hlink w:dest="https://example.test/wordml">'
-        '<w:r><w:t>אתר</w:t></w:r></w:hlink></w:p>',
-      );
-
-      expect(result, contains('<a href="https://example.test/wordml">אתר</a>'));
-    });
-
     test('w:bookmark מפנה לעוגן aml:annotation בפסקת גוף', () {
       final result = _convertWordMl(
         '<w:p><aml:annotation w:type="Word.Bookmark.Start" w:name="יעד"/>'

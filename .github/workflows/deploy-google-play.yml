@@ -266,7 +266,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: flutter build appbundle --release --flavor play
+        run: flutter build appbundle --release --flavor play "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" --dart-define=OTZARIA_DISTRIBUTION_BUILD=true
 
       # ארטיפקט בלבד: השחרור כבר פורסם, ונכס שנוסף אחריו אינו ב-SHA256SUMS החתום.
       - name: Collect Dart symbols

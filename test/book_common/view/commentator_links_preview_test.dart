@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -318,6 +319,50 @@ void main() {
 
     expect(opened, 1);
   });
+
+  // issue #7729: כל הקטעים מאותו מפרש, ולכן כפתור המעבר מופיע פעם אחת, וכותרת
+  // שחוזרת על הקודמת אינה חוזרת (כמו בלשונית המפרשים, #4616).
+  testWidgets('קטעים באותו מקום: כותרת אחת וכפתור מעבר אחד', (tester) async {
+    const reference = 'רש"י על בראשית, א, א';
+    var opened = 0;
+    await mount(tester, [
+      for (var i = 1; i <= 3; i++) _PreviewLink(2, i, i, reference: reference),
+    ], onOpen: () => opened++);
+
+    expect(built(tester), 3);
+    expect(find.text(reference), findsOneWidget);
+    expect(find.byIcon(FluentIcons.open_24_regular), findsOneWidget);
+
+    await tester.tap(find.text(reference));
+    await tester.pump();
+    expect(opened, 1);
+  });
+
+  testWidgets('מקום חדש נשאר ככותרת, בלי כפתור מעבר נוסף', (tester) async {
+    await mount(tester, [
+      _PreviewLink(2, 1, 1, reference: 'רש"י על בראשית, א, א'),
+      _PreviewLink(2, 2, 2, reference: 'רש"י על בראשית, א, א'),
+      _PreviewLink(2, 3, 3, reference: 'רש"י על בראשית, א, ב'),
+    ], height: 2000);
+
+    expect(find.text('רש"י על בראשית, א, א'), findsOneWidget);
+    expect(find.text('רש"י על בראשית, א, ב'), findsOneWidget);
+    expect(find.byIcon(FluentIcons.open_24_regular), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('רש"י על בראשית, א, ב'),
+        matching: find.byType(InkWell),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('קטע בודד: כותרת עם כפתור מעבר, כמו קודם', (tester) async {
+    await mount(tester, [_PreviewLink(2, 1, 1, reference: 'רש"י על בראשית')]);
+
+    expect(find.text('רש"י על בראשית'), findsOneWidget);
+    expect(find.byIcon(FluentIcons.open_24_regular), findsOneWidget);
+  });
 }
 
 // אנימציית הטעינה של התוכן אינסופית, ולכן pumpAndSettle אינו מסתיים.
@@ -347,16 +392,21 @@ class _FakeProvider implements LibraryProvider {
 }
 
 class _PreviewLink extends Link {
-  _PreviewLink(int id, int first, int last, {this.prefix = 'תוכן'})
-    : super(
-        heRef: 'קטע $first',
-        index1: 1,
-        path2: 'מפרש.txt',
-        index2: first,
-        index2End: last,
-        targetBookId: id,
-        connectionType: 'commentary',
-      );
+  _PreviewLink(
+    int id,
+    int first,
+    int last, {
+    this.prefix = 'תוכן',
+    String? reference,
+  }) : super(
+         heRef: reference ?? 'קטע $first',
+         index1: 1,
+         path2: 'מפרש.txt',
+         index2: first,
+         index2End: last,
+         targetBookId: id,
+         connectionType: 'commentary',
+       );
 
   final String prefix;
   int reads = 0;

@@ -204,6 +204,8 @@ void main() {
     expect(printed.single.pluginId, 'test.plugin');
     // ההדפסה חלה על ה-WebView של המופע הקורא, לא על בחירת הדיספצ'ר.
     expect(printed.single.instanceId, 'tab-3');
+    // בלי ארגומנטי עימוד — ברירות המחדל של המנוע.
+    expect(printed.single.layout, isNull);
   });
 
   test('בלי jobName שם העבודה הוא שם התוסף', () async {
@@ -498,11 +500,6 @@ void main() {
     expect(layout.marginsMm!.bottom, 15.5);
     expect(layout.marginsMm!.left, 0);
     expect(layout.marginsMm!.right, 0);
-  });
-
-  test('ui.print בלי ארגומנטי עימוד — ברירות המחדל של המנוע', () async {
-    await adapter.execute('ui', 'print', {});
-    expect(printed.single.layout, isNull);
   });
 
   test('ui.print מקבל את אותם ארגומנטי עימוד כמו הייצוא', () async {

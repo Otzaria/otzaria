@@ -69,6 +69,14 @@ class TalmudDafIndexMap {
     return '$label · ${stems[page]}';
   }
 
+  /// הכותרת שהקורא מציג לעמוד [stem].
+  String labelForStem(String stem) {
+    final i = stems.indexOf(stem);
+    return (i < 0 ? null : labelForPage(i)) ??
+        TalmudDafPosition.fromStem(stem)?.tocLabel ??
+        stem;
+  }
+
   bool get hasSourceRanges => _sourceRanges != null;
 
   /// null במסלול תוכן העניינים; רשימה ריקה לעמוד ללא מקור הספר הנבחר.
@@ -183,4 +191,18 @@ class TalmudDafIndexMap {
     }
     return null;
   }
+}
+
+/// הפרק הבא אחרי [last] או הקודם ל-[first] (שורות העמוד הנוכחי) מתוך [chapterLines].
+/// פרק שמתחיל באמצע העמוד כבר גלוי ולכן מדולג.
+int? talmudChapterLine(
+  List<int> chapterLines, {
+  required int first,
+  required int last,
+  required bool forward,
+}) {
+  final lines = chapterLines.toList()..sort();
+  return forward
+      ? lines.where((i) => i > last).firstOrNull
+      : lines.where((i) => i < first).lastOrNull;
 }
