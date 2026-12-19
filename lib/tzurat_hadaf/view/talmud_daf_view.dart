@@ -37,6 +37,8 @@ import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import 'daf_selection_actions.dart';
 import 'daf_highlights.dart';
+import 'daf_toolbar_labels.dart';
+import 'fixed_page_unavailable.dart';
 
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
@@ -44,6 +46,7 @@ import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
 import 'package:otzaria/widgets/layout/floating_panel.dart';
@@ -52,9 +55,8 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/utils/text/numeral_formats.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 
-/// עמוד של מסכת בצורת הדף, בפריסת דפוס וילנא, עם חוויית ה-PDF של הש"ס:
-/// התאמה לרוחב בפתיחה, הגדלה בצביטה או Ctrl+גלגלת, גרירה, ודפדוף בחצים,
-/// PageUp/PageDown, החלקה ולחצני הקצה. העמוד הנוכחי ושכניו מוכנים מראש.
+/// עמוד מסכת בצורת הדף כמו PDF הש"ס: התאמה לרוחב, הגדלה, גרירה ודפדוף (חצים,
+/// PageUp/PageDown, רווח, Home/End, החלקה). העמוד ושכניו מוכנים מראש.
 class TalmudDafView extends StatelessWidget {
   const TalmudDafView({
     super.key,
@@ -80,6 +82,7 @@ class TalmudDafView extends StatelessWidget {
     this.selectionHost,
     this.pageLabel,
     this.highlights,
+    this.onBackToText,
   }) : createBloc = null;
 
   /// עם bloc חיצוני (בדיקות, רתמת מדידה).
@@ -105,6 +108,7 @@ class TalmudDafView extends StatelessWidget {
     this.selectionHost,
     this.pageLabel,
     this.highlights,
+    this.onBackToText,
   }) : dbPath = '',
        tract = '',
        initialStem = null;
@@ -149,6 +153,9 @@ class TalmudDafView extends StatelessWidget {
 
   final TalmudDafBloc Function()? createBloc;
 
+  /// מחזיר את הלשונית לתצוגת טקסט כשנתוני צורת הדף חסרים.
+  final VoidCallback? onBackToText;
+
   @override
   Widget build(BuildContext context) {
     final view = BlocBuilder<TalmudDafBloc, TalmudDafState>(
@@ -158,14 +165,15 @@ class TalmudDafView extends StatelessWidget {
               b is TalmudDafReady &&
               (a.source != b.source || a.pages != b.pages)),
       builder: (context, state) => switch (state) {
-        TalmudDafLoading() => const LoadingIndicator(),
+        TalmudDafLoading() => const FixedPageLoading(),
         TalmudDafUpdating() => const OtzariaEmptyState(
           icon: FluentIcons.arrow_sync_24_regular,
           title: kFixedPageLibraryUpdating,
         ),
-        TalmudDafMissing() => const OtzariaEmptyState(
-          icon: FluentIcons.book_question_mark_24_regular,
-          title: 'נתוני צורת הדף אינם מותקנים',
+        TalmudDafMissing() => FixedPageUnavailable(
+          title: FixedPageUnavailable.missingDataTitle,
+          onBackToText: onBackToText,
+          offerLibraryUpdate: true,
         ),
         TalmudDafFailure(:final details) => OtzariaErrorState(
           title: 'לא ניתן לפתוח את נתוני צורת הדף',
@@ -1054,6 +1062,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _go(_navigationSpread.whereType<int>().first - 1);
   }
 
+  /// רווח (Shift+רווח לאחור): מסך בגלילה רציפה, וכפולה בתצוגת ספר.
+  void _screenStep({required bool forward}) {
+    if (_mode != DafBookLayout.single) return forward ? _next() : _previous();
+    final step = _viewport.height * 0.9;
+    _panBy(Offset(0, forward ? -step : step));
+  }
+
   void _stepBy(int delta) {
     if (_mode != DafBookLayout.single && _bookTurn.isTurning) return;
     final state = context.read<TalmudDafBloc>().state;
@@ -1130,9 +1145,18 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
     if (keyboard.isControlPressed ||
         keyboard.isMetaPressed ||
-        keyboard.isAltPressed ||
-        keyboard.isShiftPressed) {
+        keyboard.isAltPressed) {
       return KeyEventResult.ignored;
+    }
+    // רווח על לחצן בסרגל מפעיל אותו; רק בעמוד עצמו הוא מדפדף.
+    if (key == LogicalKeyboardKey.space && node.hasPrimaryFocus) {
+      _screenStep(forward: !keyboard.isShiftPressed);
+      return KeyEventResult.handled;
+    }
+    if (keyboard.isShiftPressed) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.home || key == LogicalKeyboardKey.end) {
+      _go(key == LogicalKeyboardKey.home ? 0 : _ready.pages.length - 1);
+      return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.pageDown) {
@@ -1980,34 +2004,39 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
 
   Widget _toolbar() {
     final compact = AppDensity.of(context).isCompact;
+    String t(String hebrew) => context.settingsText(hebrew);
     ActionButtonData action(
       IconData icon,
       String tip,
-      VoidCallback callback,
+      VoidCallback? callback,
       ToolbarActionId id, {
       bool selected = false,
     }) => ActionButtonData.simple(
       icon: icon,
       tooltip: tip,
-      onPressed: () {
-        callback();
-        _requestFocus();
-      },
+      onPressed: callback == null
+          ? null
+          : () {
+              callback();
+              _requestFocus();
+            },
       compact: compact,
       actionId: id,
       selected: selected,
     );
+    final spreads = _spreadsAllowed;
     final modes = [
       for (final mode in DafBookLayout.values)
         action(
-          FluentIcons.book_open_24_regular,
-          switch (mode) {
-            DafBookLayout.single => 'גלילה רציפה',
-            DafBookLayout.cover => 'תצוגת ספר — עמוד ראשון בודד',
-            DafBookLayout.pairs => 'תצוגת ספר — זוגות מההתחלה',
-          },
-          () => unawaited(_setMode(mode)),
-          ToolbarActionId.viewMode,
+          DafToolbarLabels.layoutIcon(mode),
+          mode == DafBookLayout.single || spreads
+              ? t(DafToolbarLabels.layout(mode))
+              : '${t(DafToolbarLabels.layout(mode))} — '
+                    '${t(DafToolbarLabels.spreadsNeedWiderWindow)}',
+          mode == DafBookLayout.single || spreads
+              ? () => unawaited(_setMode(mode))
+              : null,
+          ToolbarActionId.bookLayout,
           selected: _mode == mode,
         ),
     ];
@@ -2017,22 +2046,26 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         actions: [
           ActionButtonData.split(
             icon: FluentIcons.book_open_24_regular,
-            tooltip: 'תצוגת ספר',
-            onPressed: () => unawaited(
-              _setMode(
-                _mode == DafBookLayout.single
-                    ? DafBookLayout.cover
-                    : DafBookLayout.single,
-              ),
-            ),
+            tooltip: spreads
+                ? t(DafToolbarLabels.bookView)
+                : t(DafToolbarLabels.spreadsNeedWiderWindow),
+            onPressed: spreads || _mode != DafBookLayout.single
+                ? () => unawaited(
+                    _setMode(
+                      _mode == DafBookLayout.single
+                          ? DafBookLayout.cover
+                          : DafBookLayout.single,
+                    ),
+                  )
+                : null,
             menuItems: modes,
             compact: compact,
             selected: _mode != DafBookLayout.single,
-            actionId: ToolbarActionId.viewMode,
+            actionId: ToolbarActionId.bookLayout,
           ),
           action(
-            FluentIcons.subtract_24_regular,
-            'הקטן',
+            FluentIcons.zoom_out_24_regular,
+            t('הקטנה'),
             () => _zoomAt(
               _transform.toScene(_viewport.center(Offset.zero)),
               1 / 1.2,
@@ -2040,8 +2073,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
             ToolbarActionId.zoomOut,
           ),
           action(
-            FluentIcons.add_24_regular,
-            'הגדל',
+            FluentIcons.zoom_in_24_regular,
+            t('הגדלה'),
             () =>
                 _zoomAt(_transform.toScene(_viewport.center(Offset.zero)), 1.2),
             ToolbarActionId.zoomIn,
@@ -2061,30 +2094,27 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
                   ),
             ),
             compact: compact,
+            translate: context.settingsText,
           ),
           if (widget.onToggleCommentary != null)
             action(
-              FluentIcons.book_question_mark_24_regular,
-              'מפרשים בצד',
+              FluentIcons.panel_right_24_regular,
+              t(DafToolbarLabels.commentaryPane),
               widget.onToggleCommentary!,
-              ToolbarActionId.openCommentatorsTab,
+              ToolbarActionId.commentaryPane,
             ),
           if (widget.onPrint != null)
             ActionButtonData.split(
               icon: FluentIcons.print_24_regular,
-              tooltip: 'הדפס',
+              tooltip: t(DafToolbarLabels.print),
               onPressed: () => unawaited(_requestPrint(DafPrintKind.page)),
               compact: compact,
               actionId: ToolbarActionId.print,
               menuItems: [
                 for (final kind in DafPrintKind.values)
                   action(
-                    FluentIcons.print_24_regular,
-                    switch (kind) {
-                      DafPrintKind.page => 'הדפס עמוד זה',
-                      DafPrintKind.spread => 'הדפס כפולה זו',
-                      DafPrintKind.range => 'הדפס טווח עמודים',
-                    },
+                    DafToolbarLabels.printIcon(kind),
+                    t(DafToolbarLabels.printKind(kind)),
                     () => unawaited(_requestPrint(kind)),
                     ToolbarActionId.print,
                   ),
@@ -2093,9 +2123,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
           if (selection.hasSelection)
             action(
               FluentIcons.copy_24_regular,
-              'העתק',
+              t(DafToolbarLabels.copy),
               () => unawaited(_copy()),
-              ToolbarActionId.plugin,
+              ToolbarActionId.copy,
             ),
         ],
       ),

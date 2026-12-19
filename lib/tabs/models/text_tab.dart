@@ -133,6 +133,7 @@ class TextBookTab extends OpenedTab {
     int? anchorLine,
     double intraLineFraction = 0,
     String? viewHint,
+    bool remember = true,
   }) {
     if (fixed != state.showFixedPageView) {
       final anchor =
@@ -144,11 +145,12 @@ class TextBookTab extends OpenedTab {
           viewHint: viewHint,
         );
       }
-      bloc.add(ToggleFixedPageView(fixed));
+      bloc.add(ToggleFixedPageView(fixed, remember: remember));
     }
     final page = pageShape ?? state.showPageShapeView;
     if (!fixed &&
-        (state.showFixedPageView || page != state.showPageShapeView)) {
+        ((remember && state.showFixedPageView) ||
+            page != state.showPageShapeView)) {
       bloc.add(TogglePageShapeView(page));
     }
   }

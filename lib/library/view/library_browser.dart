@@ -119,8 +119,7 @@ IconData libraryUpdateButtonIcon(LibraryUpdateStatus status) =>
       _ => FluentIcons.arrow_sync_24_regular,
     };
 
-/// התיאור (tooltip) של כפתור עדכון הספרייה.
-@visibleForTesting
+/// התיאור (tooltip) של כפתור עדכון הספרייה, וגם מצב העדכון במסך צורת הדף.
 String libraryUpdateButtonTooltip(LibraryUpdateState state) =>
     switch (state.status) {
       LibraryUpdateStatus.completed =>

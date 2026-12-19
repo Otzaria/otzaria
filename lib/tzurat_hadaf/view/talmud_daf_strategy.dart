@@ -78,6 +78,7 @@ import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
+import 'package:otzaria/tzurat_hadaf/view/fixed_page_unavailable.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
@@ -888,13 +889,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       if (state is! TextBookLoaded) return const LoadingIndicator();
       final compact = AppDensity.of(context).isCompact;
       ActionButtonData scope(bool segment) => ActionButtonData.simple(
-        icon: FluentIcons.book_open_24_regular,
+        icon: segment
+            ? FluentIcons.text_quote_24_regular
+            : FluentIcons.document_one_page_24_regular,
         tooltip: segment ? 'מפרשים לפי קטע מסומן או לחוץ' : 'מפרשים לפי עמוד',
         compact: compact,
         selected: _segmentScope == segment,
         actionId: segment
-            ? ToolbarActionId.textDisplay
-            : ToolbarActionId.viewMode,
+            ? ToolbarActionId.commentaryScopeSegment
+            : ToolbarActionId.commentaryScopePage,
         onPressed: () {
           _chosenScope = segment;
           _setSegmentScope(segment);
@@ -1146,10 +1149,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     try {
       repository = await TalmudDafRepository.acquire(widget.dbPath);
     } on Exception catch (error) {
-      // בזמן עדכון הספרייה התצוגה ממתינה לסיומו, ולא עוברת לטקסט.
-      if (error is! TalmudDafLibraryUpdatingException &&
-          (error is TalmudDafMissingDataException ||
-              error is TalmudDafInvalidDataException) &&
+      if (error is TalmudDafInvalidDataException &&
           _fallBackToText(widget.textIndex)) {
         return null;
       }
@@ -1185,7 +1185,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       } while (!_disposed && mounted && epoch != lines?.navigationEpoch.value);
     }
     if (location == null) {
-      _fallBackToText(widget.textIndex);
+      if (identical(_held, repository)) {
+        _held = null;
+        if (repository.sourceIndex.openingsOf(widget.book).isNotEmpty) {
+          _fallBackToText(widget.textIndex);
+        }
+        await repository.release();
+      }
       return null;
     }
     if (!_disposed && mounted) {
@@ -1254,14 +1260,24 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     super.dispose();
   }
 
+  /// החזרה ממסך ריק אינה משנה את העדפת התצוגה של הספר.
+  void _backToText() {
+    final tab = widget.tab;
+    final state = tab?.bloc.state;
+    if (tab != null && state is TextBookLoaded) {
+      tab.switchFixedPageView(state, fixed: false, remember: false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<TalmudDafLocation?>(
       future: _location,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const LoadingIndicator();
+          return const FixedPageLoading();
         }
+        final back = widget.tab == null ? null : _backToText;
         final error = snapshot.error;
         if (error is TalmudDafLibraryUpdatingException) {
           return const OtzariaEmptyState(
@@ -1270,9 +1286,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           );
         }
         if (error is TalmudDafMissingDataException) {
-          return const OtzariaEmptyState(
-            icon: FluentIcons.book_question_mark_24_regular,
-            title: 'נתוני צורת הדף אינם מותקנים',
+          return FixedPageUnavailable(
+            title: FixedPageUnavailable.missingDataTitle,
+            onBackToText: back,
+            offerLibraryUpdate: true,
           );
         }
         if (error is TalmudDafInvalidDataException) {
@@ -1289,9 +1306,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         }
         final location = snapshot.data;
         if (location == null) {
-          return const OtzariaEmptyState(
-            icon: FluentIcons.book_question_mark_24_regular,
-            title: 'אין לספר הזה צורת דף',
+          return FixedPageUnavailable(
+            title: FixedPageUnavailable.noFixedPageTitle,
+            onBackToText: back,
           );
         }
         Widget readerWith(TextDisplayProfile? profile) => TalmudDafView(
@@ -1303,6 +1320,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           settingsKey: widget.settingsKey,
           commands: _commands,
           onPrint: widget.tab == null ? null : (job) => _print(job, location),
+          onBackToText: back,
           copyText: (selection) async =>
               (await _copyText(selection, location)).text,
           onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
