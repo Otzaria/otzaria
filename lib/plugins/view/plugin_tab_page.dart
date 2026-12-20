@@ -631,6 +631,28 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
     );
   }
 
+  /// מסמך שהשער ביטל עם 204. ב-Windows ה-fork מדווח על הביטול (WebErrorStatus
+  /// ConnectionAborted) ככשל במסגרת הראשית של דף התוסף שנשאר, ובלי הסימון הזה
+  /// מסך השגיאה היה מחליף תוסף חי.
+  DateTime? _blockedDocumentAt;
+
+  void _onBlockedDocument(Uri uri) {
+    _blockedDocumentAt = DateTime.now();
+    _showBlockedWebsiteNotice(uri);
+  }
+
+  /// הכשל הראשון מסוג ביטול אחרי ביטול של השער הוא אותו ביטול, ולא כשל טעינה.
+  bool _consumeBlockedDocumentAbort(WebResourceError error) {
+    final at = _blockedDocumentAt;
+    if (at == null ||
+        (error.type != WebResourceErrorType.CONNECTION_ABORTED &&
+            error.type != WebResourceErrorType.CANCELLED)) {
+      return false;
+    }
+    _blockedDocumentAt = null;
+    return DateTime.now().difference(at) < _blockedWebsiteNoticeInterval;
+  }
+
   WebUri get _entrypointUri =>
       pluginEntrypointUriFor(widget.plugin, localHtmlPath);
 
@@ -947,7 +969,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       shouldInterceptRequest: (controller, request) => interceptPluginRequest(
         request,
         onBlockedWebsite: (uri) {
-          if (currentAttempt()) _showBlockedWebsiteNotice(uri);
+          if (currentAttempt()) _onBlockedDocument(uri);
         },
       ),
       onLoadStart: (controller, url) {
@@ -1092,6 +1114,10 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       },
       onReceivedError: (controller, request, error) {
         if (!currentAttempt()) return;
+        if (request.isForMainFrame != false &&
+            _consumeBlockedDocumentAbort(error)) {
+          return;
+        }
         // באנדרואיד גם משאבי משנה מפעילים onReceivedError.
         // רק כשל במסמך הראשי מפיל את התוסף.
         if (request.url.scheme == 'file' ||
