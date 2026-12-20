@@ -1265,6 +1265,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   ) {
     final isCompact = AppDensity.of(context).isCompact;
     return BarButton.icon(
+      key: const ValueKey('reader-page-shape-settings'),
       tooltip: context.settingsText('הגדרות תצוגת טורים'),
       icon: FluentIcons.settings_24_regular,
       compact: isCompact,

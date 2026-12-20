@@ -236,6 +236,65 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('צומת המיקוד של הגדרות הטורים נשמר כשקדימה מופיע ונעלם', (
+    tester,
+  ) async {
+    final book = TextBook(title: 'ביצה');
+    final bloc = _TestTextBookBloc(
+      _loadedState(book).copyWith(showPageShapeView: true),
+    );
+    final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+    final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await bloc.close();
+      await tabsBloc.close();
+      await settingsBloc.close();
+      tab.dispose();
+    });
+    await _setSurfaceSize(tester, const Size(1200, 800));
+    await _pumpTextBookScreen(
+      tester,
+      tab: tab,
+      textBookBloc: bloc,
+      tabsBloc: tabsBloc,
+      settingsBloc: settingsBloc,
+      focusRepository: focusRepository,
+      shamorZachorDataProvider: shamorZachorDataProvider,
+      shamorZachorProgressProvider: shamorZachorProgressProvider,
+      bookmarkBloc: bookmarkBloc,
+      personalNotesBloc: personalNotesBloc,
+      tourCubit: tourCubit,
+      isInCombinedView: true,
+      textDirection: TextDirection.rtl,
+      withPaneDragHandle: true,
+      textScaler: TextScaler.linear(1.3),
+    );
+    await tester.pumpAndSettle();
+    final settings = find.byTooltip('הגדרות תצוגת טורים').hitTestable();
+    final icon = find.descendant(of: settings, matching: find.byType(Icon));
+    final node = Focus.of(tester.element(icon));
+    node.requestFocus();
+    await tester.pump();
+    expect(node.hasPrimaryFocus, isTrue);
+    tab.lines.restoreHistory({
+      'back': [],
+      'forward': [const ReadingAnchor(line: 2).toJson()],
+    });
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('reader-forward-location')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(Focus.of(tester.element(icon)), same(node));
+    expect(node.canRequestFocus, isTrue);
+    tab.lines.restoreHistory({'back': [], 'forward': []});
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(icon)), same(node));
+    expect(node.canRequestFocus, isTrue);
+  });
+
   for (final (size, seed, brightness) in [
     (const Size(210, 800), AppSeedColors.defaultLight, Brightness.light),
     (const Size(300, 800), AppSeedColors.defaultLight, Brightness.light),

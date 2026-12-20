@@ -104,6 +104,7 @@ class _AppTopBarFoldingRowState extends State<AppTopBarFoldingRow> {
     final children = <Widget>[];
     for (var i = 0; i < entries.length; i++) {
       final entry = entries[i];
+      final itemKey = entry.widget.key;
       if (entry.divider != null) {
         slots.add((
           kind: _SlotKind.divider,
@@ -126,6 +127,7 @@ class _AppTopBarFoldingRowState extends State<AppTopBarFoldingRow> {
       ));
       children.add(
         ExcludeFocus(
+          key: itemKey == null ? null : ValueKey(itemKey),
           excluding: folded.contains(i),
           child: entry.widget,
         ),
@@ -161,6 +163,7 @@ class _AppTopBarFoldingRowState extends State<AppTopBarFoldingRow> {
 /// ולא פרמטר של ווידג'ט.
 class AppTopBarFoldGate {
   int extraFolds = 0;
+  bool hasVisibleFoldable = false;
 }
 
 /// הפריטים שהשורה המתקפלת של [AppTopBar] קיפלה, כשהסרגל הוגדר להציג אותם
@@ -407,6 +410,7 @@ class _RenderFoldingRow extends RenderBox
       return total;
     }
 
+    var hasVisibleFoldable = false;
     if (bounded) {
       final candidates =
           [
@@ -424,7 +428,9 @@ class _RenderFoldingRow extends RenderBox
       while (next < candidates.length && (needed() > maxWidth || extra-- > 0)) {
         folded.add(candidates[next++]);
       }
+      hasVisibleFoldable = next < candidates.length;
     }
+    _foldGate?.hasVisibleFoldable = hasVisibleFoldable;
 
     var used = needed();
     for (var i = 0; i < itemCount; i++) {

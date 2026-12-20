@@ -567,7 +567,10 @@ class _AppTopBarState extends State<AppTopBar>
     ];
 
     final merged = widget.mergeFoldedIntoTrailingMenu;
-    final centerFits = widget.centerFitsBesideFoldable;
+    final hasFoldableLeading = leadingItems.any((item) => item.foldable);
+    final centerFits = hasFoldableLeading
+        ? widget.centerFitsBesideFoldable
+        : null;
     final leadingWidget = _buildItemsRow(
       context,
       leadingItems,
@@ -576,9 +579,7 @@ class _AppTopBarState extends State<AppTopBar>
     );
     final trailingWidget = _buildItemsRow(context, trailingItems);
     final needsAdaptiveLayout =
-        merged ||
-        leadingItems.any((i) => i.foldable) ||
-        trailingItems.any((i) => i.foldable);
+        merged || hasFoldableLeading || trailingItems.any((i) => i.foldable);
 
     final Widget toolbar =
         widget.minCenterWidth == null &&
@@ -1007,7 +1008,14 @@ class _RenderAdaptiveTopBar extends RenderCustomMultiChildLayoutBox {
   @override
   void performLayout() {
     final layout = delegate as _AdaptiveTopBarLayout;
+    final fits = layout.centerFits;
     final gate = layout.foldGate;
+    if (fits == null) {
+      gate.extraFolds = 0;
+      super.performLayout();
+      return;
+    }
+
     RenderBox? leading;
     for (var child = firstChild; child != null; child = childAfter(child)) {
       final data = child.parentData! as MultiChildLayoutParentData;
@@ -1020,10 +1028,9 @@ class _RenderAdaptiveTopBar extends RenderCustomMultiChildLayoutBox {
     });
     if (gate.extraFolds != 0) setExtraFolds(0);
     super.performLayout();
-    final fits = layout.centerFits;
-    if (fits == null || leading == null) return;
+    if (leading == null) return;
     var leadingWidth = leading.size.width;
-    while (!fits(layout.centerWidth)) {
+    while (gate.hasVisibleFoldable && !fits(layout.centerWidth)) {
       setExtraFolds(gate.extraFolds + 1);
       super.performLayout();
       // אין עוד מה לקפל.
@@ -1177,6 +1184,7 @@ class _AdaptiveTopBarLayout extends MultiChildLayoutDelegate {
     return oldDelegate.textDirection != textDirection ||
         oldDelegate.middleSpacing != middleSpacing ||
         oldDelegate.minMiddleWidth != minMiddleWidth ||
-        oldDelegate.minTrailingWidth != minTrailingWidth;
+        oldDelegate.minTrailingWidth != minTrailingWidth ||
+        oldDelegate.centerFits != centerFits;
   }
 }
