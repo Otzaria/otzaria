@@ -1001,7 +1001,10 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
   }
 
   KeyEventResult _handleKeyEvent(FocusNode _, KeyEvent ev) {
-    if (ev is! KeyDownEvent) return KeyEventResult.ignored;
+    // מקטע ממוקד מטפל במקשים דרך הפקד עצמו.
+    if (ev is! KeyDownEvent || !_focusNode.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
     if (ev.logicalKey == LogicalKeyboardKey.arrowRight) {
       setState(
         () => _focusedIndex = (_focusedIndex + 1) % widget.options.length,
@@ -1045,6 +1048,7 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
 
         final control = Focus(
           focusNode: _focusNode,
+          skipTraversal: true,
           child: AppSegmentedControl<T>(
             options: widget.options,
             currentValue: widget.currentValue,
