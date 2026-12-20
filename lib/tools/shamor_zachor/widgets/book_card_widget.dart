@@ -491,13 +491,23 @@ class _CycleRing extends StatelessWidget {
                             alpha: 0.08,
                           ),
                         ),
-                        Center(
-                          child: Text(
-                            percentLabel ?? '${(progress * 100).round()}%',
-                            style: TextStyle(
-                              fontSize: AppTokens.fontSM - 2,
-                              fontWeight: FontWeight.w600,
-                              color: cs.onSurface,
+                        // בתוך עובי הטבעת, ומוקטן כשהוא רחב ממנה (למשל
+                        // "<0.1%" בהגדלת טקסט).
+                        Padding(
+                          padding: const EdgeInsets.all(AppTokens.spaceXS),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              percentLabel ?? '${(progress * 100).round()}%',
+                              // אחוז נקרא משמאל לימין; ב-RTL הסימן "<" היה
+                              // משתקף ל-">".
+                              textDirection: TextDirection.ltr,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: AppTokens.fontSM - 2,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
                             ),
                           ),
                         ),

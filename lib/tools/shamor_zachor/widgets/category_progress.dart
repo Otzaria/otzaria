@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -55,9 +57,11 @@ class CategoryProgress {
   double get fraction => total == 0 ? 0 : learned / total;
 
   /// מתחת ל-10% עם ספרה אחרי הנקודה, כדי שהתקדמות קטנה בש"ס לא תוצג כ-0%.
+  /// התקדמות שהייתה מתעגלת ל-0.0% (סימון ראשון בבבלי) מוצגת כ-<0.1%.
   String get percentLabel {
     final percent = fraction * 100;
-    return '${percent.toStringAsFixed(percent < 10 ? 1 : 0)}%';
+    final rounded = percent.toStringAsFixed(percent < 10 ? 1 : 0);
+    return learned > 0 && rounded == '0.0' ? '<0.1%' : '$rounded%';
   }
 }
 
@@ -142,6 +146,13 @@ class CategoryProgressSection extends StatelessWidget {
   final VoidCallback onToggle;
   final Widget child;
 
+  /// רוחב השברון וסמל התיקייה שלפני הכותרת, עם הרווחים שאחריהם.
+  static const double _leadingWidth =
+      AppTokens.iconMD +
+      AppTokens.spaceXS +
+      AppTokens.iconMD +
+      AppTokens.spaceSM;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -159,28 +170,42 @@ class CategoryProgressSection extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        expanded
-                            ? FluentIcons.chevron_down_24_regular
-                            : FluentIcons.chevron_left_24_regular,
-                        size: AppTokens.iconMD,
-                      ),
-                      const SizedBox(width: AppTokens.spaceXS),
-                      Icon(
-                        FluentIcons.folder_24_regular,
-                        color: cs.primary,
-                        size: AppTokens.iconMD,
-                      ),
-                      const SizedBox(width: AppTokens.spaceSM),
-                      Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      const Expanded(child: Divider(indent: AppTokens.spaceMD)),
-                    ],
+                  // הכותרת מקבלת את כל הרוחב שאחרי הסמלים ונשברת לשורות
+                  // כשאינה נכנסת; הקו ממלא רק את מה שנשאר.
+                  LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      children: [
+                        Icon(
+                          expanded
+                              ? FluentIcons.chevron_down_24_regular
+                              : FluentIcons.chevron_left_24_regular,
+                          size: AppTokens.iconMD,
+                        ),
+                        const SizedBox(width: AppTokens.spaceXS),
+                        Icon(
+                          FluentIcons.folder_24_regular,
+                          color: cs.primary,
+                          size: AppTokens.iconMD,
+                        ),
+                        const SizedBox(width: AppTokens.spaceSM),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: math.max(
+                              0,
+                              constraints.maxWidth - _leadingWidth,
+                            ),
+                          ),
+                          child: Text(
+                            title,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        const Expanded(
+                          child: Divider(indent: AppTokens.spaceMD),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: AppTokens.spaceSM),
                   CategoryProgressRow(progress: progress),
