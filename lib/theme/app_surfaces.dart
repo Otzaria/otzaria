@@ -264,6 +264,11 @@ class AppSurfaces {
   static Color dragTargetHighlight(ColorScheme cs) =>
       cs.primary.withValues(alpha: 0.08);
 
+  /// רקע תמונת הטקסט הנגרר החוצה (כמו בוורד ובדפדפן): המשטח ב-85%, כדי
+  /// שהטקסט ייקרא מעל כל רקע ועדיין ייראה מה מתחת לסמן.
+  static Color dragPreviewBackground(ColorScheme cs) =>
+      cs.surface.withValues(alpha: 0.85);
+
   /// רקע הקטע שהחיפוש החכם סימן לפי עניין: גוון הדגשת המילים בתוצאות,
   /// שקוף מספיק כדי שלא יתחרה בהתאמה מילולית.
   static Color semanticPassageHighlight(ColorScheme cs) =>
