@@ -1279,16 +1279,14 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     return [
       // ברירת המחדל ("כל הספרייה") מסמנת את כל התוצאות — בלי שורה זו הדרך
       // היחידה לצמצם היא הורדת סימון שורה-שורה (issue #933).
-      if (_selection.isNotEmpty)
+      if (treeResults.isEmpty && _selection.isNotEmpty)
         _MenuItem(
           label: 'נקה הכל',
           icon: FluentIcons.arrow_reset_24_regular,
           check: null,
           onTap: _clearAll,
         ),
-      // "בחר הכל" לכל הספרים והתיקיות שנמצאו, במקום לסמן אותם אחד-אחד
-      // (#6944). כשכולם כבר מסומנים הוא נעלם, ו"נקה הכל" שמעליו נשאר.
-      if (treeResults.length > 1) ?_selectAllMatchesItem(tree, treeResults),
+      if (treeResults.isNotEmpty) ?_matchesToggleItem(tree, treeResults),
       for (final author in _authorResults)
         _MenuItem(
           label: author,
@@ -1324,21 +1322,42 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     ];
   }
 
-  _MenuItem? _selectAllMatchesItem(
+  /// שורה אחת לכל הספרים והתיקיות שנמצאו (#6944, Nathaniel-260): כשאחד
+  /// מהם מסומן — "נקה הכל", שמנקה רק אותם והשאר נשאר מסומן; כשאף אחד לא —
+  /// "בחר הכל" (רק כשיש יותר מתוצאה אחת: לאחת יש תיבה משלה).
+  _MenuItem? _matchesToggleItem(
     ScopeTree tree,
     List<ScopeSearchResultItem> matches,
   ) {
     final facets = [for (final item in matches) item.facet];
     final categoryPart = _categoryPart;
-    if (facets.every((facet) => tree.isFacetCovered(facet, categoryPart))) {
-      return null;
+    final ancestors = _categoryAncestors;
+    final anySelected = facets.any(
+      (facet) =>
+          tree.categoryCheckState(
+            facet,
+            categoryPart,
+            selectedAncestors: ancestors,
+          ) !=
+          false,
+    );
+    if (anySelected) {
+      return _MenuItem(
+        label: 'נקה הכל',
+        icon: FluentIcons.arrow_reset_24_regular,
+        check: null,
+        onTap: () => _setCategorySelection(
+          tree.deselectFacets(facets, Set<String>.of(categoryPart)),
+        ),
+      );
     }
+    if (facets.length < 2) return null;
     return _MenuItem(
       label: 'בחר הכל',
       icon: FluentIcons.checkbox_checked_24_regular,
       check: null,
       onTap: () => _setCategorySelection(
-        tree.selectFacets(facets, Set<String>.of(_categoryPart)),
+        tree.selectFacets(facets, Set<String>.of(categoryPart)),
       ),
     );
   }

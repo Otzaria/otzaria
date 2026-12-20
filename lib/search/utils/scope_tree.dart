@@ -297,6 +297,41 @@ class ScopeTree {
     return _consolidateSelection(selection..removeAll(covered));
   }
 
+  /// מבטל את סימון [facets] ואת צאצאיהם, והשאר נשאר מסומן — גם מה שהיה
+  /// מסומן דרך אב משותף (למשל "כל הספרייה"). איחוד אחד בסוף, כמו
+  /// [selectFacets] ("נקה הכל" בסינון, #6944).
+  Set<String> deselectFacets(Iterable<String> facets, Set<String> selection) {
+    final excluded = facets.toSet();
+    final excludedAncestors = ancestorsOfSelectedFacets(excluded);
+    bool isExcluded(String facet) =>
+        excluded.contains(facet) ||
+        ancestorsOfSelectedFacets({facet}).any(excluded.contains);
+    void keepAllBut(List<ScopeNode> nodes, Set<String> result) {
+      for (final node in nodes) {
+        if (excluded.contains(node.facet)) continue;
+        if (excludedAncestors.contains(node.facet)) {
+          keepAllBut(node.children, result);
+        } else {
+          result.add(node.facet);
+        }
+      }
+    }
+
+    final result = <String>{};
+    for (final facet in selection) {
+      if (facet == '/') {
+        keepAllBut(rootNodes, result);
+      } else if (isExcluded(facet)) {
+        continue;
+      } else if (excludedAncestors.contains(facet)) {
+        keepAllBut(nodesByFacet[facet]?.children ?? const [], result);
+      } else {
+        result.add(facet);
+      }
+    }
+    return _consolidateSelection(result);
+  }
+
   Set<String> deselectFacet(String facet, Set<String> selection) {
     if (isAllSelected(selection)) {
       selection
