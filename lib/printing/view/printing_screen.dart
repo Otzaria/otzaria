@@ -1454,9 +1454,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
 
   /// ממיר בלוקים מוכנים לייצוג הפנימי, תוך החלת הסרת ניקוד/טעמים ושמות קודש.
   List<Map<String, String>> _mapPrebuiltBlocks(List<PrintBlock> source) {
-    final stripHtml = widget.preservePrebuiltLineBreaks
+    final strip = widget.preservePrebuiltLineBreaks
         ? stripHtmlPreservingBreaks
         : stripHtmlIfNeeded;
+    String stripHtml(String html) => strip(turSeifLettersOnly(html));
     final result = <Map<String, String>>[];
     for (final block in source) {
       switch (block.kind) {
@@ -1468,18 +1469,14 @@ class _PrintingScreenState extends State<PrintingScreen> {
           result.add({
             'kind': 'commentary',
             'text': stripHtml(
-              turSeifLettersOnly(
-                _applyTextTransforms(block.text, commentary: true),
-              ),
+              _applyTextTransforms(block.text, commentary: true),
             ),
           });
         case PrintBlockKind.heading:
         case PrintBlockKind.text:
           result.add({
             'kind': 'text',
-            'text': stripHtml(
-              turSeifLettersOnly(_applyTextTransforms(block.text)),
-            ),
+            'text': stripHtml(_applyTextTransforms(block.text)),
           });
       }
     }
